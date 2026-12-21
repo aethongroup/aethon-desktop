@@ -78,7 +78,11 @@ jobs:
           else
             M=$(printf '%s' "$ALL" | jq -c '.')
           fi
-          printf 'matrix=%s\n' "$M" >> "$GITHUB_OUTPUT"
+          # fromJson wants the shape GitHub documents for a dynamic matrix: an object with an include
+          # list. A bare array is accepted by jq and refused by GitHub, which then creates no job at all
+          # and fails the run - run 50762840033, where the plan printed "sweeping: FERRY" and no sweep
+          # job existed.
+          printf 'matrix=%s\n' "$(printf '%s' "$M" | jq -c '{include: .}')" >> "$GITHUB_OUTPUT"
           echo "sweeping: $(printf '%s' "$M" | jq -r '[.[].label] | join(", ")')"
 
   sweep:
