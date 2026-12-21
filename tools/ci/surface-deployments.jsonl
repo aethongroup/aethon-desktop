@@ -693,3 +693,4 @@
 {"surface":"datum-dl","deployment_id":"bbc4245a-e63e-4848-82f3-518282da8677","commit":"e6219471d78c8c9f9643cedeaaf47c7c19d9cc57","run_id":50777609963,"workflow":"downloads-page.yml","at":"2026-12-21T10:44:44.440Z"}
 {"surface":"datum-dl","deployment_id":"fa94e3b4-bdce-497d-a888-5cd349631bdc","commit":"e6219471d78c8c9f9643cedeaaf47c7c19d9cc57","run_id":50777483458,"workflow":"downloads-page.yml","at":"2026-12-21T10:52:44.508Z"}
 {"surface":"lucid-aethon","deployment_id":"0e2d7371-07d9-4d1a-9efc-d23ebed933b6","commit":"8c92b13cb73a2a0807819250dbac1a0fc5ced92b","run_id":50782886033,"workflow":"lucid-web-deploy.yml","at":"2026-12-21T10:53:08.299Z"}
+{"surface":"aethonforge","deployment_id":"1c33f41f-0ab9-4de9-80ee-b40b59c13ce5","commit":"17f7bb720208f13e9ecc446b02bb0ceb0a619e34","run_id":50785091215,"run_commit":"03ddd6bcb45ba20b48d01d764c4f4b2865be2843","stamped_commit":true,"workflow":"forge-site-deploy.yml","at":"2026-12-21T10:58:00.047Z"}
