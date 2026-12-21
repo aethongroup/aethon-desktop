@@ -1,0 +1,5 @@
+gate bypassed at 2026-12-21T15:53:24Z
+commit: 5825cac4dbfa0cb60ea93f361737f6416bf75471
+branch: main
+reason: fixture parser fix only; the four properties it now reports are the concurrency lane's to settle
+rules the gate reported: nothing: the gate reported no failing rule when it was bypassed
