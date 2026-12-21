@@ -340,9 +340,11 @@ jobs:
           bash tools/ci/require-secret.sh RELEASE_TOKEN --why "the web package release this step publishes, which the job token cannot write"
           VERSION=$(python3 -c "import json;print(json.load(open('ident-web/version.json'))['version'])")
           SERVER=$(python3 -c "import json;print(json.load(open('ident-web/version.json')).get('server') or 'none')")
-          # The tag shape is the one the download row already uses: ident-web-v<build>-s<server>, both ids
-          # without their own leading v (ident-web-v506d94d-s756d5a4). BUILD and SERVER both carry a v in
-          # version.json, so it is stripped here rather than left to make a second shape nobody parses.
+          # THE RULE, not just this instance: a tag is built from the build id and the server id with their
+          # own prefixes removed, never from the raw strings. The shape is ident-web-v<build>-s<server>
+          # (ident-web-v506d94d-s756d5a4). Both fields carry a leading v in version.json, so copying either
+          # field name straight into the template produces a second shape nobody parses - the first cut of
+          # this step shipped ident-web-v9d87c6c-sv756d5a4 for exactly that reason.
           TAG="ident-web-v${BUILD#v}-s${SERVER#v}"
           OUT="ident-${BUILD}-web.zip"
           # Written by python rather than zip(1): the archive is built from the deployed tree in a fixed order
