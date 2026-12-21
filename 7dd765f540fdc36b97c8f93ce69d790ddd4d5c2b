@@ -1,0 +1,5 @@
+gate bypassed at 2026-12-21T09:29:53Z
+commit: 7dd765f540fdc36b97c8f93ce69d790ddd4d5c2b
+branch: HEAD
+reason: record-only commit; no code changed
+rules the gate reported: i18n-half-strings: lucid packs hold no English sentence;pipe-status: a pipeline used as a verdict reads the command it means to read
