@@ -528,26 +528,42 @@ if [ "$_liveb" = "$B" ]; then
       exit 1
     fi
     if [ "$_rv_rc" = "0" ]; then
-      # The id is a hash of the SOURCE file list, and stamp-build's generated files are not in it - the
-      # build-id step says so in its own notes ("i18n/af.js is in /tmp/deploy-vd120999 and not in the file
-      # list of prism/desk-src/app, so it is not part of the id"). So "the same id" is not "the same
-      # bytes", and on 2026-12-21 this branch published nothing while 98 packs were missing from the site:
-      # the site said vd120999, the tree said vd120999, and every i18n/<lang>.js answered 404. A no-op is
-      # only a no-op when the generated files this tree carries are live too; the probe is cache-busted so
-      # an edge object from an older deployment cannot answer for this one.
-      _gen_missing=""
-      for _g in "$OUT"/i18n/*.js; do
-        [ -e "$_g" ] || continue
-        _gb=$(basename "$_g")
-        [ -e "$APP/i18n/$_gb" ] && continue
-        _code=$(curl -s -o /dev/null -m 10 -w '%{http_code}' "$LIVE_BASE/i18n/$_gb?probe=deploy" || true)
-        [ "$_code" = "200" ] || _gen_missing="$_gen_missing $_gb($_code)"
-      done
-      if [ -n "$_gen_missing" ]; then
-        echo "the site serves $B at version $PV, but the generated files this tree carries are not live:$_gen_missing - the id does not cover generated files, so this is not a no-op; uploading"
+      # THE BYTES, NOT THE ID. The id is a hash of the SOURCE file list, and every file this deploy generates
+      # is outside it - the build-id step says so in its own notes ("i18n/af.js is in /tmp/deploy-vd120999 and
+      # not in the file list of prism/desk-src/app, so it is not part of the id"). So "the same id" is not
+      # "the same bytes", and the two failures this branch has already had were both that gap: on 2026-12-21
+      # it published nothing while 98 packs were missing (the site said vd120999, the tree said vd120999, and
+      # every i18n/<lang>.js answered 404), and the same day it called itself a no-op while the tree had
+      # started writing `repository` into /version.json and the site had no such field. A presence check
+      # cannot see a field that was added to a file that already existed, so the question is not "is this
+      # file live" but "is the file that would be uploaded what is being served".
+      #
+      # So: hash every file this deploy would upload, hash what the site answers for the same path, and a
+      # difference of any kind - bytes, or a path that does not answer 200 - is something to deploy. The
+      # probe is cache-busted so an edge object from an older deployment cannot answer for this one. This
+      # does not touch the guard that stops bytes moving under a version that did not: it only decides
+      # whether there is anything to upload at all.
+      _differs=""; _checked=0; _ndiff=0
+      while IFS= read -r _f; do
+        [ -n "$_f" ] || continue
+        _checked=$((_checked+1))
+        [ "$_checked" -gt 500 ] && { _differs="$_differs (stopped after 500 files)"; break; }
+        _want=$(sha256sum "$OUT/$_f" | cut -d' ' -f1)
+        _tmp=$(mktemp)
+        _code=$(curl -s -o "$_tmp" -m 10 -w '%{http_code}' "$LIVE_BASE/$_f?probe=deploy" || true)
+        if [ "$_code" = "200" ] && [ "$(sha256sum "$_tmp" | cut -d' ' -f1)" = "$_want" ]; then
+          rm -f "$_tmp"; continue
+        fi
+        rm -f "$_tmp"
+        _ndiff=$((_ndiff+1))
+        if [ "$_code" = "200" ]; then _differs="$_differs $_f(bytes differ)"; else _differs="$_differs $_f(http $_code)"; fi
+        [ "$_ndiff" -ge 5 ] && { _differs="$_differs and more"; break; }
+      done < <(cd "$OUT" && find . -type f | sed 's|^\./||' | sort)
+      if [ -n "$_differs" ]; then
+        echo "the site serves $B at version $PV, but the files this deploy would upload are not what it serves:$_differs - the id does not cover them, so this is not a no-op; uploading"
         SKIP_UPLOAD=0
       else
-        echo "no-op: the site already publishes $B at version $PV and prism-web-$B is published, and every generated file this tree carries is live; nothing was deployed and no row was added"
+        echo "no-op: the site already publishes $B at version $PV and prism-web-$B is published, and every one of the $_checked files this deploy would upload is byte-for-byte what the site serves; nothing was deployed and no row was added"
         exit 0
       fi
     else
