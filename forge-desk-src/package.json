@@ -25,6 +25,7 @@
     },
     "files": [
       "main.js",
+      "apply-update.cjs",
       "updatelog.cjs",
       "ota-card.js",
       "barpreload.js",

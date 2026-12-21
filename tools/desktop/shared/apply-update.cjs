@@ -28,13 +28,21 @@ const { spawn } = require('child_process');
 
 // The command the Windows handoff writes and runs. Exported so a check can read the exact text this module would
 // write rather than a copy of it that has drifted.
-function windowsCommand(installerPath, appPath) {
+function windowsCommand(installerPath, appPath, logPath) {
   const q = (v) => '"' + String(v).replace(/"/g, '') + '"';
+  const note = (line) => logPath ? ['echo ' + line + ' >> ' + q(logPath)] : [];
   return [
     '@echo off',
     'ping -n 5 127.0.0.1 >nul',
     'start "" /wait ' + q(installerPath) + ' /S --updated',
+    // THE INSTALLER'S EXIT CODE, WRITTEN DOWN. Added 2026-12-21 after two FORGE pairs (50868080860,
+    // 50885265809) ended with the app gone and nothing installed: the app logged the spawn and quit, the
+    // installer exited, and nothing anywhere recorded what it exited with, so the proof could only say the
+    // version was empty. A silent installer that fails says so in this number and nowhere else.
+    'set RC=%ERRORLEVEL%',
+    ...note('%DATE% %TIME% installer exit %RC%'),
     'start "" ' + q(appPath),
+    ...note('%DATE% %TIME% relaunched the app'),
     '',
   ].join('\r\n');
 }
@@ -49,7 +57,10 @@ function applyWindowsUpdate(opts) {
   if (!fs.existsSync(installerPath)) throw new Error('the downloaded installer is not at ' + installerPath);
   const bytes = fs.statSync(installerPath).size;
   const script = path.join(path.dirname(installerPath), 'apply-update.cmd');
-  fs.writeFileSync(script, windowsCommand(installerPath, appPath));
+  // Beside the installer, which is in the user's temp directory: the proof reads this file after the update to
+  // say what the installer exited with, and it is the only place that number exists.
+  const logPath = path.join(path.dirname(installerPath), 'apply-update.log');
+  fs.writeFileSync(script, windowsCommand(installerPath, appPath, logPath));
   log('installing ' + installerPath + ' (' + bytes + ' bytes): wrote ' + script + ' and handed it to cmd.exe');
   const child = spawn('cmd.exe', ['/c', script], { detached: true, stdio: 'ignore', windowsHide: true });
   log('the command started as pid ' + (child && child.pid) + '; it waits for this process to exit, runs the installer with /wait and /S, then starts the app again');

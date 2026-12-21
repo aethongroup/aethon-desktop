@@ -987,6 +987,7 @@
         "updatelog.cjs",
         "barpreload.js",
         "ota-card.js",
+        "apply-update.cjs",
         "icon.png"
       ],
       "web_dir": "app",

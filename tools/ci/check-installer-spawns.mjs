@@ -128,7 +128,7 @@ for (const hit of found) {
 // copies again with a nicer name.
 {
   const source = join(ROOT, 'tools/desktop/shared/apply-update.cjs');
-  const copies = ['cortex/desk-src/apply-update.cjs'];
+  const copies = ['cortex/desk-src/apply-update.cjs', 'forge-desk-src/apply-update.cjs'];
   let want = null;
   try { want = readFileSync(source); } catch { problems.push('tools/desktop/shared/apply-update.cjs is missing: it is the source of truth for every shell that hands an install over.'); }
   if (want) {

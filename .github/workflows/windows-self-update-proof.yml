@@ -428,6 +428,8 @@ jobs:
         shell: pwsh
         run: |
           $ok = $false
+          $empty = $true
+          $startedAt = Get-Date
           # The same resolver the before-read used, so the number after the update is read the same way as
           # the number before it. An exe hunt here would be a second opinion nobody asked for.
           . ./tools/release/resolve-install.ps1
@@ -435,7 +437,11 @@ jobs:
             Start-Sleep -Seconds 15
             $r2 = Resolve-Install -Product "${{ inputs.label }}"
             $v = $r2.FileVersion
-            Write-Host ("check {0}: installed exe now '{1}' (layout {2}, package '{3}')" -f $i, $v, $r2.Layout, $r2.PackagedVersion)
+            # AN EMPTY READ IS ITS OWN STATE, NAMED AS EMPTY. '' is not a version and must never be printed as one:
+            # on 2026-12-21 a reader saw "after ''" and had to work out whether that meant the update failed, the
+            # app was gone, or the reader was broken. It means one thing: no installed exe where the resolver looks.
+            if ($v) { $empty = $false; Write-Host ("check {0}: installed exe now '{1}' (layout {2}, package '{3}')" -f $i, $v, $r2.Layout, $r2.PackagedVersion) }
+            else { Write-Host ("check {0}: NO INSTALLED EXE - the resolver found nothing under the roots it knows (layout none)" -f $i) }
             # An install that DISAPPEARS is a different failure from an install that stayed where it was, and
             # the version alone cannot tell them apart: '' reads the same whether the update never ran or the
             # installer removed the old build and put nothing back. On 2026-12-21 both FORGE pairs ended that
@@ -488,7 +494,24 @@ jobs:
             exit 1
           }
           if (-not $ok) {
-            Write-Host ("FAIL: pressing Update now did not reach {0} from {1} (version before '{2}', after '{3}')" -f "${{ inputs.to_version }}", "${{ inputs.from_version }}", "${{ inputs.from_version }}", $v)
+            $elapsed = [int]((Get-Date) - $startedAt).TotalSeconds
+            if ($empty) {
+              Write-Host ("FAIL: pressing Update now left NO INSTALLED EXE at all - {0} was installed before the press and the resolver finds nothing now, {1}s later. That is not a slow install and not a version mismatch: the install is gone." -f "${{ inputs.from_version }}", $elapsed)
+            } else {
+              Write-Host ("FAIL: pressing Update now did not reach {0} from {1} (version before '{2}', still '{3}' after {4}s)" -f "${{ inputs.to_version }}", "${{ inputs.from_version }}", "${{ inputs.from_version }}", $v, $elapsed)
+            }
+            # WHAT THE INSTALLER SAID, and what is left of it. The app spawns the installer, so this run never held
+            # its exit code; since 2026-12-21 the shared handoff writes it to apply-update.log beside the installer,
+            # and that file is the only place a silent failure is written down. The installer's own bytes are still
+            # in TEMP after the app quits, so their size and write time say whether it was even run to completion.
+            $handoff = Join-Path $env:TEMP 'apply-update.log'
+            if (Test-Path -LiteralPath $handoff) {
+              Write-Host "--- the handoff's own log ($handoff)"
+              Get-Content -LiteralPath $handoff | ForEach-Object { Write-Host ("  " + $_) }
+            } else { Write-Host "the handoff wrote no apply-update.log at $handoff - the build that ran predates the shared handoff, or the command never ran" }
+            foreach ($t in @(Get-ChildItem $env:TEMP -Filter '*Setup*.exe' -ErrorAction SilentlyContinue | Select-Object -First 3)) {
+              Write-Host ("temp installer on disk: {0} ({1} bytes, written {2})" -f $t.Name, $t.Length, $t.LastWriteTime)
+            }
             exit 1
           }
           # The relaunch: the app must be running again, on the new package.
