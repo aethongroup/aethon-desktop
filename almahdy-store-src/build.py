@@ -1,7 +1,30 @@
 import re,json,os,sys
-b=sys.argv[1] if len(sys.argv)>1 else 'DEV'
-diag='true' if '--diag' in sys.argv else 'false'
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
+# THE LABEL IS PART OF THE VERSION, SO THE BUILD DERIVES IT RATHER THAN DEFAULTING IT.
+# Until 2026-12-21 the label defaulted to DEV, and a cut that moved the number and rebuilt the page without
+# passing one produced a tree that said version 1.0.46 and "b": "DEV". Nothing in this repository noticed;
+# the gate store did, one workflow later, with "the vendored version.json carries no build label ('DEV'), so
+# this gate cannot know which build it is publishing". A bump that leaves DEV behind is a cut nobody finished,
+# so a release number now cannot come out of this build carrying DEV: the label is derived from the version,
+# and an explicit argument still wins for a one-off build.
+def _tree_ver():
+    try:
+        return json.load(open('version.json', encoding='utf8')).get('version') or ''
+    except Exception:
+        return ''
+_VER=_tree_ver()
+_RELEASE=bool(re.fullmatch(r'\d+\.\d+\.\d+', _VER or ''))
+_arg=sys.argv[1] if len(sys.argv)>1 and not sys.argv[1].startswith('--') else ''
+if _arg:
+    b=_arg
+elif _RELEASE:
+    b='almahdy-'+_VER
+else:
+    b='DEV'
+if _RELEASE and b=='DEV':
+    sys.stderr.write('FAIL: version.json says %s and this build was asked for the DEV label. A release number cannot be built under a label no deploy can name - pass the label, or let the build derive it as almahdy-%s.\n' % (_VER,_VER))
+    sys.exit(1)
+diag='true' if '--diag' in sys.argv else 'false'
 core=open('core.js',encoding='utf8').read()
 for f,o in [('index.src.html','index.html'),('worker.src.js','_worker.js'),('sw.src.js','sw.js')]:
     s=open(f,encoding='utf8').read().replace('//@@CORE@@',core).replace('__BUILD__',b).replace('__DIAG__',diag)

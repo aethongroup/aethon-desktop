@@ -1,9 +1,9 @@
 {
   "source_repository": "aethongroup/almahdy",
-  "source_commit": "c2308fd72c4d122323fae05f36306f08b4e7f1e6",
-  "source_commit_date": "2026-12-21T22:11:40+02:00",
-  "source_commit_subject": "1.0.46 carries its label in the tree, not DEV",
-  "copied_at": "2026-12-21T22:11:35+02:00",
+  "source_commit": "b6f4718cb3f69fa7bdb43c997caf6700e6629a8d",
+  "source_commit_date": "2026-12-21T22:13:37+02:00",
+  "source_commit_subject": "A release number cannot be built carrying DEV",
+  "copied_at": "2026-12-21T22:15:15+02:00",
   "copied_by": "Instinct, the APK and wrapper builds lane, at the main agent's instruction and without publishing",
   "excluded": [
     ".git",
