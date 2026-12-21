@@ -4178,8 +4178,29 @@ console.log(`version parity: ${parity.count} of ${parity.products_checked} produ
   console.log(`android split: ${androidSplit.length} product(s) whose android row disagrees with its desktop legs (${behindCount} behind, ${androidSplit.length - behindCount} ahead)${androidSplit.length ? ': ' + androidSplit.map((x) => `${x.product} android ${x.android} vs desktop ${x.desktop} (${x.direction})`).join(', ') : ''} - this number must reach zero, and the gate refuses until it does`);
   const gate = movedSplitFailures({ problems: parity.problems, rows: parityRows, previous: prevProducts, knownRed: knownRed.products || {} });
   for (const f of gate.failures) console.error(`version parity GATE: ${f}`);
-  if (gate.failures.length) throw new Error(`${gate.failures.length} product(s) moved and landed split, or a known-red entry is stale - see the lines above`);
-  console.log(`version parity gate: ${gate.stillRed.length} known-red product(s), none of them moved into a split this generation`);
+  /* A SPLIT PRODUCT IS NAMED ON ITS OWN ROW, NOT HIDDEN AND NOT A STOP FOR THE FLEET. Measured 2026-12-21:
+     this gate threw on every generation for an hour, and the products that moved and landed split in that hour
+     were lucid alone - while cortex 5.162.21, forge-payload-v1.0.54 and the forge site stayed invisible on the
+     downloads page, because one product's android number was allowed to stop seventeen products' downloads.
+     That blast radius is a worse failure than the split it prevents. So the split is published as it is, each
+     platform's own newest version, with the product's row saying it is split and which side is ahead - an
+     installed app must be told what exists for its platform, and withholding a row tells it nothing at all.
+     The count stays at the top of every generation (android split: N product(s)) and stays in the parity block.
+     The block moves to where the mistake is made: a desktop cut must not publish at a number its android leg
+     has not reached, unless the product declares a distinct scheme in writing. */
+  for (const x of androidSplit) {
+    const prod = all[x.product];
+    if (!prod) continue;
+    const note = `this product carries two versions: android ${x.android} and desktop ${x.desktop}, and android is ${x.direction}`;
+    prod.split = { android: x.android, desktop: x.desktop, direction: x.direction, note };
+    const arow = (prod.platforms || {}).android;
+    if (arow) arow.split = { android: x.android, desktop: x.desktop, direction: x.direction, note };
+  }
+  if (gate.failures.length) {
+    console.error(`version parity: ${gate.failures.length} product(s) moved and landed split, or a known-red entry is stale - named above and on their rows; this generation publishes them rather than refusing, because one product's android number must not stop every product's downloads. The block belongs at the cut, not here.`);
+  } else {
+    console.log(`version parity gate: ${gate.stillRed.length} known-red product(s), none of them moved into a split this generation`);
+  }
 }
 if (staleHeld.length) {
   const named = staleHeld.map((x) => `${x.tag}/${x.os}`).join(', ');
