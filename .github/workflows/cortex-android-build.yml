@@ -155,6 +155,13 @@ jobs:
             echo "      The tree is the source. Set $G to the version you mean, then dispatch again."
             exit 1
           fi
+          # The gradle is this tree's declaration, but the product has ONE number and it lives in
+          # products.json's version_from (cortex/site-src/package.json). Without this line the tree
+          # could say 5.162.16 while the product said 5.162.20 - which is how a phone came to carry
+          # 5.87.9 under a desktop that read 5.162: an android cut on its own clock, checked only
+          # against the last android tag. A number the product does not carry is refused here.
+          bash tools/release/tree-version.sh cortex "$VN"
+
           echo "VERSION=$VN" >> "$GITHUB_ENV"
           echo "VCODE=$VC" >> "$GITHUB_ENV"
 
