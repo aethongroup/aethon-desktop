@@ -62,18 +62,22 @@ if [ "${1:-}" = "--selftest" ]; then
   else
     echo "FAIL: a complete reading did not produce the sidecar it promises"; FAILS=$((FAILS+1))
   fi
+  # Each case names the reason it expects, not just the exit code: three of the four refusals here are
+  # COULD-NOT-RUN at exit 3, so "it exited 3" cannot tell a missing badging from a missing dump, and a case
+  # that cannot tell them apart proves neither. The old code also read $? after an if/else, which is the
+  # status of the compound, not of the command it meant to measure.
   CASES=$((CASES+1))
-  if bash "${BASH_SOURCE[0]}" --badging "$T/none.txt" --dump "$T/ui.xml" --apk "$T/app.apk" --out "$T/s2.json" >/dev/null 2>&1; then
-    echo "FAIL: a missing badging was reported as a reading"; FAILS=$((FAILS+1))
-  else
-    [ $? -eq 3 ] && echo "PASS: a missing badging is could-not-run, not an empty screen" || echo "FAIL: a missing badging exited with something other than 3"
-  fi
+  out=$(bash "${BASH_SOURCE[0]}" --badging "$T/none.txt" --dump "$T/ui.xml" --apk "$T/app.apk" --out "$T/s2.json" 2>&1); rc=$?
+  if [ "$rc" != 3 ]; then echo "FAIL: a missing badging exited $rc, not 3"; FAILS=$((FAILS+1))
+  elif ! printf '%s' "$out" | grep -qF 'COULD-NOT-RUN [no-badging]'; then
+    echo "FAIL: a missing badging was refused, but not by [no-badging]: $out"; FAILS=$((FAILS+1))
+  else echo "PASS: a missing badging is could-not-run [no-badging], not an empty screen"; fi
   CASES=$((CASES+1))
-  if bash "${BASH_SOURCE[0]}" --badging "$T/badging.txt" --dump "$T/none.xml" --apk "$T/app.apk" --out "$T/s3.json" >/dev/null 2>&1; then
-    echo "FAIL: a missing dump was reported as a reading"; FAILS=$((FAILS+1))
-  else
-    echo "PASS: a missing dump is could-not-run"
-  fi
+  out=$(bash "${BASH_SOURCE[0]}" --badging "$T/badging.txt" --dump "$T/none.xml" --apk "$T/app.apk" --out "$T/s3.json" 2>&1); rc=$?
+  if [ "$rc" != 3 ]; then echo "FAIL: a missing dump exited $rc, not 3"; FAILS=$((FAILS+1))
+  elif ! printf '%s' "$out" | grep -qF 'COULD-NOT-RUN [no-dump]'; then
+    echo "FAIL: a missing dump was refused, but not by [no-dump]: $out"; FAILS=$((FAILS+1))
+  else echo "PASS: a missing dump is could-not-run [no-dump]"; fi
   echo
   if [ "$FAILS" -gt 0 ]; then echo "FAIL: $FAILS of $CASES cases do not hold"; exit 1; fi
   echo "PASS: all $CASES cases hold"
@@ -91,8 +95,8 @@ while [ $# -gt 0 ]; do
     *) echo "unknown argument: $1"; exit 3 ;;
   esac
 done
-[ -n "$BADGING" ] && [ -f "$BADGING" ] || { echo "COULD-NOT-RUN: no badging at ${BADGING:-<none>}, so the build's own package and version were not read and a first screen cannot be named"; exit 3; }
-[ -n "$DUMP" ] && [ -f "$DUMP" ] || { echo "COULD-NOT-RUN: no UI dump at ${DUMP:-<none>}, so what was on the glass was not read"; exit 3; }
-[ -n "$APK" ] && [ -f "$APK" ] || { echo "COULD-NOT-RUN: no APK at ${APK:-<none>}, so the bytes a frame came from are unknown"; exit 3; }
-[ -n "$OUT" ] || { echo "COULD-NOT-RUN: no --out, so there is nowhere to write the sidecar"; exit 3; }
+[ -n "$BADGING" ] && [ -f "$BADGING" ] || { echo "COULD-NOT-RUN [no-badging]: no badging at ${BADGING:-<none>}, so the build's own package and version were not read and a first screen cannot be named"; exit 3; }
+[ -n "$DUMP" ] && [ -f "$DUMP" ] || { echo "COULD-NOT-RUN [no-dump]: no UI dump at ${DUMP:-<none>}, so what was on the glass was not read"; exit 3; }
+[ -n "$APK" ] && [ -f "$APK" ] || { echo "COULD-NOT-RUN [no-apk]: no APK at ${APK:-<none>}, so the bytes a frame came from are unknown"; exit 3; }
+[ -n "$OUT" ] || { echo "COULD-NOT-RUN [no-out]: no --out, so there is nowhere to write the sidecar"; exit 3; }
 write_sidecar "$BADGING" "$DUMP" "$APK" "$OUT" "$COMMIT"
