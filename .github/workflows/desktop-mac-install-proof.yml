@@ -128,6 +128,16 @@ jobs:
           if [ -z "$APP" ]; then
             FOUND=$(cd "$MNT" && ls -d *.app 2>/dev/null || true)
             N=$(printf '%s\n' "$FOUND" | grep -c . || true)
+            # NO BUNDLE IS ITS OWN CASE, said in its own words. A dmg with nothing to install and a dmg with
+            # two candidates are different faults: one is a broken package, the other is one a person cannot
+            # choose from. Reporting both as "ambiguous" sends the reader to the wrong one, and reporting
+            # neither - which is what an unset variable did here - reads as a step that passed.
+            if [ "$N" = "0" ]; then
+              echo "FAIL: no app bundle in the dmg - the volume carries nothing a person can install"
+              ls -la "$MNT"
+              mkdir -p ev && printf '%s\n' "FAIL" > ev/verdict.txt
+              exit 1
+            fi
             if [ "$N" != "1" ]; then
               echo "FAIL: the dmg carries $N app bundles (${FOUND:-none}), so which one a person installs is ambiguous"
               ls -la "$MNT"
@@ -242,6 +252,7 @@ jobs:
           if [ -z "$APP" ]; then
             FOUND=$(cd "$MNT" && ls -d *.app 2>/dev/null || true)
             N=$(printf '%s\n' "$FOUND" | grep -c . || true)
+            if [ "$N" = "0" ]; then echo "FAIL: no app bundle in the dmg - the volume carries nothing a person can install"; ls -la "$MNT"; exit 1; fi
             if [ "$N" != "1" ]; then echo "FAIL: the dmg carries $N app bundles (${FOUND:-none})"; ls -la "$MNT"; exit 1; fi
             APP="$FOUND"
             echo "the dmg carries one app bundle: $APP"
