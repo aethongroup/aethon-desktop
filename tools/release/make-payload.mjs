@@ -37,6 +37,7 @@
 
 import { createHash } from 'node:crypto';
 import { emitPacks } from '../i18n/pack_source.mjs';
+import { stripComments } from './strip-comments.mjs';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -238,6 +239,17 @@ for (const must of CFG.desktop.files) {
    program names must exist in the staged tree, and a payload that would die at require time does not get
    packed. This reads the STAGED tree, not the source, so it can only pass on what the payload really carries. */
 {
+  /* A require in a comment is not a require. LUCID's updatelog.cjs opens with a header that shows how the
+     shared module is used - require('../../tools/desktop/shell/updatelog.cjs') - and this scanner read that
+     example as a dependency the payload had to carry, so on 2026-12-21 lucid 1.10.110's payload was refused
+     with "updatelog.cjs requires ../../tools/desktop/shell/updatelog.cjs" while that file's only real
+     requires are fs and path. The tree was right and the check was wrong, and a check that refuses every
+     payload of a product because of a line of its documentation stops the product shipping at all.
+     Comments are stripped before scanning: block comments whole, and line comments where // follows the line
+     start or whitespace and is not preceded by a quote or a colon, so "https://..." inside a string keeps
+     its // and a line that merely documents a require is not read as one. A require that is really there
+     is still found - the check's own failure is what proves it, and the planted case is a staged file with
+     an unresolved relative require, which this does not touch. */
   const seen = new Set();
   const missing = [];
   const scan = (rel) => {
@@ -245,7 +257,7 @@ for (const must of CFG.desktop.files) {
     seen.add(rel);
     const full = path.join(stageDesk, rel);
     if (!fs.existsSync(full)) return;
-    const body = fs.readFileSync(full, 'utf8');
+    const body = stripComments(fs.readFileSync(full, 'utf8'));
     for (const m of body.matchAll(/require\(\s*['"](\.\.?\/[^'"]+)['"]\s*\)/g)) {
       const want = m[1];
       const base = path.resolve(path.dirname(full), want);
