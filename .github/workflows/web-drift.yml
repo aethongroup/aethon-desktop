@@ -342,12 +342,28 @@ jobs:
               # <version>", so an earlier run for this version is the memory. This run says so and stops;
               # a person reads that run and decides. Measured 2026-12-21: LUCID's site reached 1.10.100 with
               # no payload at all, and nothing in this job could tell that from a pack that had failed.
+              # THE MEMORY CANNOT BE THE DISPLAY NAME ALONE. run-name is evaluated late: a run that is
+              # still waiting for a runner reports the workflow's own name, not "payload <product>
+              # <version>". Measured 2026-12-21 on LUCID 1.10.101: the pack was dispatched at 03:35:54 and
+              # this job, running at 03:47, listed the workflow's runs and saw no run named for that
+              # version - so it dispatched a second one at 03:48:16. Both were then pending on the same
+              # concurrency group, and nothing had been packed twice yet, which was luck rather than a
+              # rule. So the record is two things now: a finished run that names the version, and a run of
+              # this workflow that has not finished at all - whatever it is called - because a dispatch
+              # that is still waiting is exactly the dispatch this check exists to see.
               PRIOR=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow release-payload.yml --limit 100 \
-                --json displayTitle,createdAt,conclusion \
-                --jq --arg t "payload $PRODUCT $LIVEV" '[.[] | select(.displayTitle==$t)] | sort_by(.createdAt) | last // empty' 2>/dev/null || true)
+                --json displayTitle,createdAt,conclusion,status \
+                --jq --arg t "payload $PRODUCT $LIVEV" '[.[] | select(.displayTitle==$t or ((.status // "completed") != "completed" and .conclusion == null))] | sort_by(.createdAt) | last // empty' 2>/dev/null || true)
               if [ -n "$PRIOR" ]; then
                 PT=$(echo "$PRIOR" | jq -r '.createdAt // "?"')
                 PC=$(echo "$PRIOR" | jq -r '.conclusion // "not finished"')
+                PS=$(echo "$PRIOR" | jq -r '.status // "?"')
+                PN=$(echo "$PRIOR" | jq -r '.displayTitle // "?"')
+                if [ "$PS" != "completed" ]; then
+                  echo "ALREADY WAITING: a payload pack run created at $PT is still '$PS' (named '$PN'), and no payload carries the live build $LIVE. Nothing was dispatched again - a dispatch that is still waiting is a dispatch, and this job cannot see what product it carries until it starts."
+                  echo "action=nothing was dispatched: a payload pack run created at $PT is still '$PS', so a person needs to read it before cutting another" >> "$GITHUB_OUTPUT"
+                  exit 0
+                fi
                 echo "ALREADY DISPATCHED: a payload pack for $PRODUCT $LIVEV was dispatched at $PT and ended '$PC', and no payload carries the live build $LIVE. Nothing was dispatched again; read that run before cutting another."
                 echo "action=nothing was dispatched: a payload pack for $LIVEV was already dispatched at $PT and ended '$PC', so a person needs to read it" >> "$GITHUB_OUTPUT"
                 exit 0

@@ -4470,3 +4470,14 @@ down as a source.
 The family this belongs to, all found in one night: a fixture read as a verdict, a flag quoted without its value,
 a truncated sha reaching checkout, and now a provenance field recording the wrong tree. Each one was a green tick
 over a value nobody read.
+
+2026-12-21: the drift guard's memory was a display name, and the platform sets that name late. web-drift asked
+`gh run list --workflow release-payload.yml` for a run whose displayTitle was "payload <product> <version>", and a
+run that is still waiting for a runner reports the workflow's own name instead. So the LUCID 1.10.101 pack
+dispatched at 03:35:54 was invisible to the job that ran at 03:47, which dispatched a second one at 03:48:16.
+Nothing had been packed twice yet - both were pending on the same concurrency group - and that was luck.
+
+The rule: a guard that remembers "we already did this" must not key on a field that is filled in after the fact.
+Count the unfinished run itself, whatever it is called, and say in the message which state it was in. Fixtures
+prove three cases: a queued unnamed run blocks a dispatch, all-completed-nobody-named allows one, and a named
+completed run still blocks.
