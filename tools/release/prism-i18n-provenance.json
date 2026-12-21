@@ -271,10 +271,10 @@
    "route": "declaration"
   },
   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   },
   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence.": {
    "at": "2026-12-20",
@@ -423,16 +423,16 @@
    "route": "declaration"
   },
   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   },
   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   }
  },
  "ar": {
@@ -461,16 +461,16 @@
    "route": "hand-written"
   },
   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   },
   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   }
  },
  "az": {
@@ -811,16 +811,16 @@
    "route": "declaration"
   },
   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   },
   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   }
  },
  "be": {
@@ -927,10 +927,10 @@
    "route": "declaration"
   },
   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   }
  },
  "bg": {
@@ -1147,16 +1147,16 @@
    "route": "declaration"
   },
   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   },
   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   }
  },
  "bs": {
@@ -1389,16 +1389,16 @@
    "route": "declaration"
   },
   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   },
   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   }
  },
  "ca": {
@@ -1885,16 +1885,16 @@
    "route": "declaration"
   },
   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   },
   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   }
  },
  "cs": {
@@ -2169,16 +2169,16 @@
    "route": "declaration"
   },
   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   },
   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   }
  },
  "cy": {
@@ -2435,16 +2435,16 @@
    "route": "declaration"
   },
   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   },
   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   }
  },
  "da": {
@@ -2653,16 +2653,16 @@
    "route": "declaration"
   },
   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   },
   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   }
  },
  "de": {
@@ -2985,10 +2985,10 @@
    "route": "declaration"
   },
   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   }
  },
  "el": {
@@ -3193,16 +3193,16 @@
    "route": "declaration"
   },
   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   },
   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   }
  },
  "es": {
@@ -3363,16 +3363,16 @@
    "route": "declaration"
   },
   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   },
   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   }
  },
  "et": {
@@ -3629,10 +3629,10 @@
    "route": "declaration"
   },
   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   },
   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence.": {
    "at": "2026-12-20",
@@ -3763,10 +3763,10 @@
    "route": "declaration"
   },
   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   }
  },
  "fa": {
@@ -4351,16 +4351,16 @@
    "route": "declaration"
   },
   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   },
   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   }
  },
  "fy": {
@@ -4973,16 +4973,16 @@
    "route": "declaration"
   },
   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   },
   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   }
  },
  "gl": {
@@ -5245,16 +5245,16 @@
    "route": "declaration"
   },
   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   },
   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   }
  },
  "gu": {
@@ -5397,10 +5397,10 @@
    "route": "declaration"
   },
   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   }
  },
  "ha": {
@@ -5789,16 +5789,16 @@
    "route": "declaration"
   },
   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   },
   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   }
  },
  "haw": {
@@ -5983,16 +5983,16 @@
    "route": "declaration"
   },
   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   },
   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   }
  },
  "he": {
@@ -6475,16 +6475,16 @@
    "route": "declaration"
   },
   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   },
   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   }
  },
  "ht": {
@@ -6861,16 +6861,16 @@
    "route": "declaration"
   },
   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   },
   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   }
  },
  "hu": {
@@ -7151,16 +7151,16 @@
    "route": "declaration"
   },
   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   },
   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   }
  },
  "hy": {
@@ -7345,10 +7345,10 @@
    "route": "declaration"
   },
   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   }
  },
  "id": {
@@ -7557,10 +7557,10 @@
    "route": "declaration"
   },
   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   }
  },
  "ig": {
@@ -7661,16 +7661,16 @@
    "route": "declaration"
   },
   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   },
   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   }
  },
  "is": {
@@ -7843,16 +7843,16 @@
    "route": "declaration"
   },
   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   },
   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   }
  },
  "it": {
@@ -8177,10 +8177,10 @@
    "route": "declaration"
   },
   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   },
   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence.": {
    "at": "2026-12-20",
@@ -8505,10 +8505,10 @@
    "route": "declaration"
   },
   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   }
  },
  "km": {
@@ -8657,10 +8657,10 @@
    "route": "declaration"
   },
   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   },
   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence.": {
    "at": "2026-12-20",
@@ -8791,16 +8791,16 @@
    "route": "declaration"
   },
   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   },
   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   }
  },
  "ko": {
@@ -9071,16 +9071,16 @@
    "route": "declaration"
   },
   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   },
   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   }
  },
  "ky": {
@@ -9357,10 +9357,10 @@
    "route": "declaration"
   },
   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   }
  },
  "lb": {
@@ -9725,16 +9725,16 @@
    "route": "declaration"
   },
   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   },
   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   }
  },
  "lo": {
@@ -9919,10 +9919,10 @@
    "route": "declaration"
   },
   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   }
  },
  "lt": {
@@ -10071,16 +10071,16 @@
    "route": "declaration"
   },
   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   },
   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   }
  },
  "lv": {
@@ -10271,10 +10271,10 @@
    "route": "declaration"
   },
   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   },
   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence.": {
    "at": "2026-12-20",
@@ -10555,16 +10555,16 @@
    "route": "declaration"
   },
   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   },
   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   }
  },
  "mk": {
@@ -10799,10 +10799,10 @@
    "route": "declaration"
   },
   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   },
   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence.": {
    "at": "2026-12-20",
@@ -11049,10 +11049,10 @@
    "route": "declaration"
   },
   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   },
   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence.": {
    "at": "2026-12-20",
@@ -11363,16 +11363,16 @@
    "route": "declaration"
   },
   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   },
   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   }
  },
  "mt": {
@@ -11563,16 +11563,16 @@
    "route": "declaration"
   },
   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   },
   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   }
  },
  "my": {
@@ -11805,10 +11805,10 @@
    "route": "declaration"
   },
   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   }
  },
  "ne": {
@@ -12241,10 +12241,10 @@
    "route": "declaration"
   },
   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   },
   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence.": {
    "at": "2026-12-20",
@@ -12615,10 +12615,10 @@
    "route": "declaration"
   },
   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   }
  },
  "ny": {
@@ -12785,16 +12785,16 @@
    "route": "declaration"
   },
   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   },
   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   }
  },
  "pa": {
@@ -12931,10 +12931,10 @@
    "route": "declaration"
   },
   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   }
  },
  "pl": {
@@ -13149,10 +13149,10 @@
    "route": "declaration"
   },
   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   },
   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence.": {
    "at": "2026-12-20",
@@ -13295,10 +13295,10 @@
    "route": "declaration"
   },
   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   }
  },
  "pt": {
@@ -13477,16 +13477,16 @@
    "route": "declaration"
   },
   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   },
   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   }
  },
  "ro": {
@@ -13851,16 +13851,16 @@
    "route": "declaration"
   },
   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   },
   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   }
  },
  "ru": {
@@ -14155,16 +14155,16 @@
    "route": "declaration"
   },
   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   },
   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   }
  },
  "sd": {
@@ -14809,16 +14809,16 @@
    "route": "declaration"
   },
   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   },
   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   }
  },
  "sl": {
@@ -15087,16 +15087,16 @@
    "route": "declaration"
   },
   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   },
   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   }
  },
  "sm": {
@@ -15515,16 +15515,16 @@
    "route": "declaration"
   },
   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   },
   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   }
  },
  "sn": {
@@ -16195,16 +16195,16 @@
    "route": "declaration"
   },
   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   },
   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   }
  },
  "so": {
@@ -16557,16 +16557,16 @@
    "route": "declaration"
   },
   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   },
   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   }
  },
  "sq": {
@@ -16823,16 +16823,16 @@
    "route": "declaration"
   },
   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   },
   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   }
  },
  "sr": {
@@ -17017,10 +17017,10 @@
    "route": "declaration"
   },
   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   }
  },
  "sv": {
@@ -17211,10 +17211,10 @@
    "route": "declaration"
   },
   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   },
   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence.": {
    "at": "2026-12-20",
@@ -17489,16 +17489,16 @@
    "route": "declaration"
   },
   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   },
   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   }
  },
  "ta": {
@@ -18341,10 +18341,10 @@
    "route": "declaration"
   },
   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   },
   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence.": {
    "at": "2026-12-20",
@@ -18731,10 +18731,10 @@
    "route": "declaration"
   },
   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   }
  },
  "uz": {
@@ -19033,10 +19033,10 @@
    "route": "declaration"
   },
   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   },
   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence.": {
    "at": "2026-12-20",
@@ -19469,10 +19469,10 @@
    "route": "declaration"
   },
   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   }
  },
  "yi": {
@@ -20427,10 +20427,10 @@
    "route": "declaration"
   },
   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.": {
-   "at": "2026-12-20",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the sentence was rewritten plainer (no colon, no enumeration) because the machine route refused the old shape as a list",
-   "route": "declaration"
+   "at": "2026-12-21",
+   "source": "carried",
+   "reason": "carried from the previous wording, awaiting the fact test: the sentence was rewritten plainer and this cell still holds the translation of the wording it replaced",
+   "route": "carried from the previous wording"
   },
   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence.": {
    "at": "2026-12-20",
