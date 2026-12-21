@@ -117,6 +117,11 @@ jobs:
         env:
           BIN: ${{ inputs.binary }}
           WANT: ${{ inputs.from_version }}
+          # The dpkg name, when the caller read one out of the package file name. Without this the input was
+          # declared and never used, so every Linux row fell back to diffing dpkg's package list and taking the
+          # first new name alphabetically - which for a deb that pulls dependencies is a dependency, not the
+          # product. Measured 2026-12-21 in run 50808204559.
+          PKG: ${{ inputs.package }}
         run: |
           set -uo pipefail
           # ONE PLACE THAT RECORDS HOW THIS STEP ENDED. The explicit verdict writes below cover the exits that
