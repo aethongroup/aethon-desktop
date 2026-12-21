@@ -1268,7 +1268,7 @@
         "content_addressed": true,
         "id_def": 4,
         "stamped_in_tree": false,
-        "owner": "aethon-desktop"
+        "owner": "aethongroup/datum-hub"
       }
     }
   },
