@@ -1,0 +1,133 @@
+name: REDLINE site deploy
+# The page at redline-monitor.pages.dev had no source in git: it was deployed anonymously on 2026-12-08 and
+# 2026-12-09, the host record's commit field is empty, and no repository in the org served it. A change that
+# exists nowhere in git is wiped by the next anonymous deploy and cannot be reviewed, so this workflow is the
+# other half of redline-site/: the committed tree is the source, and every deploy names the commit it published.
+#
+# The project name is the host: redline-monitor. The tree is redline-site/ in this repository, and nothing else
+# in it is published - a static deploy with no functions, because the page has none.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'redline-site/**'
+      - '.github/workflows/redline-site-deploy.yml'
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 'true publishes to the live project; false builds and proves the tree and uploads nothing'
+        type: boolean
+        default: true
+      branch:
+        description: 'Pages branch to publish to. main = production; anything else is a preview URL.'
+        type: string
+        default: 'main'
+      note:
+        description: 'what this deploy is for, recorded in the run log'
+        type: string
+        default: ''
+
+concurrency:
+  # One deploy of this surface at a time, and a queued one is not cancelled: a cancelled publish leaves the
+  # host serving the previous bytes while the run reads as the deploy.
+  group: redline-site-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Name the bytes, publish them, then read the host back
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: The Cloudflare token this needs is present
+        env:
+          CF: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          FORGE_CF: ${{ secrets.FORGE_CF_API_TOKEN }}
+        run: |
+          set -e
+          umask 077
+          if [ -n "$CF" ]; then echo "using CLOUDFLARE_API_TOKEN"; printf '%s' "$CF" > "$RUNNER_TEMP/cf-token"
+          elif [ -n "$FORGE_CF" ]; then echo "using FORGE_CF_API_TOKEN"; printf '%s' "$FORGE_CF" > "$RUNNER_TEMP/cf-token"
+          else echo "COULD-NOT-RUN: neither CLOUDFLARE_API_TOKEN nor FORGE_CF_API_TOKEN is set, so nothing can be published"; exit 3; fi
+          echo "CF_API_TOKEN_FILE=$RUNNER_TEMP/cf-token" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: The tree is the page, and it is not empty
+        run: |
+          set -e
+          test -f redline-site/index.html || { echo "REFUSING: redline-site/ has no index.html, so there is no page to publish"; exit 1; }
+          echo "redline-site/ carries:"
+          find redline-site -type f | sort
+          bytes=$(wc -c < redline-site/index.html)
+          echo "index.html is $bytes bytes"
+          test "$bytes" -gt 1000 || { echo "REFUSING: index.html is $bytes bytes, which is not a page"; exit 1; }
+
+      - name: The card links to files, not to the releases listing
+        # The card's six platforms must point at the hub's own file route, which answers 302 to the current file
+        # for that platform. Before this, all six pointed at the releases listing, so every button sent a person
+        # to a page to choose from - the one thing an install page exists to avoid.
+        run: |
+          set -e
+          for os in windows mac mac-intel linux linux-deb android; do
+            grep -q "https://datum-dl.pages.dev/dl/redline/$os" redline-site/index.html || {
+              echo "REFUSING: the card has no link to the hub's $os file route"; exit 1; }
+          done
+          n=$(grep -o 'https://datum-dl.pages.dev/dl/redline/[a-z-]*' redline-site/index.html | sort -u | wc -l)
+          test "$n" = "6" || { echo "REFUSING: the card names $n of the six platform routes"; exit 1; }
+          grep -q 'github.com/aethongroup/redline-downloads/releases' redline-site/index.html || {
+            echo "REFUSING: the releases listing is gone from the card, and it is the only way to an older version"; exit 1; }
+          echo "the card carries all six file routes and keeps the releases listing as the secondary link"
+
+      - name: Name the bytes this deploy publishes
+        # The document the site publishes about itself is written here, from the bytes being uploaded and the
+        # commit they came from, so it cannot drift from either. It is not committed by hand: a committed copy
+        # would name the commit it was written in, which is never the commit it is served from.
+        run: |
+          set -e
+          BUILD=$(sha256sum redline-site/index.html | cut -c1-12)
+          python3 - "$BUILD" "$GITHUB_SHA" <<'PY'
+          import json, sys, datetime, pathlib
+          build, commit = sys.argv[1], sys.argv[2]
+          doc = {
+              "product": "redline-monitor",
+              "build": build,
+              "recipe": "the first 12 hex of the sha256 of index.html, the page as it is served",
+              "source_commit": commit,
+              "builtAt": datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
+          }
+          pathlib.Path('redline-site/version.json').write_text(json.dumps(doc, indent=2) + '\n')
+          print(json.dumps(doc))
+          PY
+
+      - name: Publish
+        if: ${{ inputs.publish != false }}
+        env:
+          CLOUDFLARE_API_TOKEN_FILE: ${{ env.CF_API_TOKEN_FILE }}
+          BRANCH: ${{ inputs.branch || 'main' }}
+        run: |
+          set -e
+          export CLOUDFLARE_API_TOKEN=$(cat "$CLOUDFLARE_API_TOKEN_FILE")
+          npx --yes wrangler@3 pages deploy redline-site --project-name redline-monitor --branch "$BRANCH" --commit-dirty=true
+
+      - name: The host serves the document this deploy wrote
+        if: ${{ inputs.publish != false }}
+        run: |
+          set -e
+          WINDOW=600; START=$(date +%s)
+          while :; do
+            doc=$(curl -fsSL -m 20 https://redline-monitor.pages.dev/version.json 2>/dev/null || true)
+            got=$(printf '%s' "$doc" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("source_commit",""))' 2>/dev/null || true)
+            if [ "$got" = "$GITHUB_SHA" ]; then
+              echo "PASS: redline-monitor serves source_commit $got, read $(( $(date +%s) - START ))s after the upload"
+              printf '%s\n' "$doc"
+              exit 0
+            fi
+            [ $(( $(date +%s) - START )) -ge "$WINDOW" ] && break
+            sleep 10
+          done
+          echo "RED: the host did not serve this deploy's version.json within ${WINDOW}s (it answers source_commit '${got:-<none>}', this deploy is $GITHUB_SHA)"
+          exit 1
