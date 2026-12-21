@@ -8,6 +8,16 @@ name: Al-Hayat room web deploy
 # here before anything is uploaded, and the live origin is read back afterwards: a deploy that did not land
 # is not a deploy, whatever wrangler printed.
 on:
+  # A push to the page is the deploy, the same footing as every other surface. Until 2026-12-21 this
+  # workflow was manual only, and the cost was measured: the page stood at 1.5.58 while the desktop app
+  # was 1.5.38, and nothing in either lane could see the gap. The Android cut it dispatches at the end
+  # already stops when that version is already public, so a push that does not move the page costs a
+  # deploy and prints why it skipped the cut, rather than a number spent on a payload that did not move.
+  push:
+    branches: [main]
+    paths:
+      - 'alhayat-room/**'
+      - 'tools/release/dispatch-apk-cut.mjs'
   workflow_dispatch:
     inputs:
       reason:
