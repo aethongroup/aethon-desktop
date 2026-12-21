@@ -10,3 +10,4 @@ almahdy	https://almahdy-store.pages.dev	its tree lives in aethongroup/almahdy an
 forge	https://aethonforge.pages.dev	its tree lives in aethongroup/forge (public/); only a nightly mirror of the served bytes is here, so a derivation here would measure the mirror, not the tree
 eon	https://aethon-eon.pages.dev	its tree lives in aethongroup/eon (web/public); the site is assembled from that repository, not from this one
 datumhq	https://datumhq.pages.dev	it declares a published pointer (version.json fingerprint) rather than a web tree, so there is no tree here to derive from
+alhayat-room	https://alhayat-room.pages.dev	its /version.json carries no id and no build, so no check can measure what it serves; its build.sh has to write both before this line comes out
