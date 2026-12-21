@@ -507,6 +507,11 @@ RF_RUNS_URL = os.environ.get(
 RF_FULL_READ_EVENTS = ("schedule", "workflow_dispatch")
 RF_FAILED_CONCLUSIONS = ("failure", "timed_out", "startup_failure")
 RF_MAX_CARRIED = int(os.environ.get("RF_MAX_CARRIED", "10"))
+# The workflow file itself, for the cron set. The run list says a schedule run happened; only the file
+# says which cron takes a full read, and those are different questions.
+RF_WORKFLOW_URL = os.environ.get(
+    "RF_WORKFLOW_URL",
+    "https://raw.githubusercontent.com/aethongroup/aethon-desktop/main/.github/workflows/downloads-page.yml")
 BUILD = os.environ.get("RF_BUILD", "https://datum-dl.pages.dev/build.json")
 
 
@@ -566,12 +571,60 @@ def print_generator_row(gen, now=None):
           f"{n['created'].strftime('%Y-%m-%dT%H:%M:%SZ')}, {age:.0f} min old")
 
 
-def staleness_verdict(age, limit, gen, source_stamp, now=None):
+def workflow_crons():
+    """The cron set the workflow carries on the default branch, and which of those it treats as a full read.
+
+    A schedule run in the run list does not say WHICH cron fired it, and this workflow has carried more
+    than one: an hourly sweep (removed 2026-12-20 in ad6ee5253) and the daily full read. A sweep run
+    legitimately carries the previous full read forward, so counting any schedule run as "a run that
+    could take a full read" would blame a run that never had that job - which is exactly the wrong
+    sentence to hand someone at 06:00. The file says which cron takes the full read; read it there.
+    """
+    try:
+        req = urllib.request.Request(RF_WORKFLOW_URL, headers={"User-Agent": "route-freshness"})
+        with urllib.request.urlopen(req, timeout=20) as r:
+            text = r.read().decode("utf-8", "replace")
+    except Exception as e:
+        return {"error": f"the workflow file could not be read ({e})"}
+    crons = re.findall(r"^\s*-\s*cron:\s*['\"]?([^'\"\n]+)", text, re.M)
+    # Which cron takes a full read is the cron that turns DATUM_FULL_RELEASE_LIST on. Matching every
+    # `github.event.schedule == '...'` also caught the sweep step's own `if:` ('*/30 * * * *'), which
+    # is the opposite fact - measured 2026-12-21, the first version printed three full-read crons for a
+    # workflow that carries one.
+    full = []
+    for line in text.splitlines():
+        if "DATUM_FULL_RELEASE_LIST" not in line:
+            continue
+        for c in re.findall(r"github\.event\.schedule\s*==\s*'([^']+)'", line):
+            if c not in full:
+                full.append(c)
+    return {"crons": crons, "full_read_crons": full}
+
+
+def print_cron_row(crons_state):
+    """One line every run: the crons the workflow carries today, and which one takes a full read."""
+    if not crons_state or crons_state.get("error"):
+        print(f"CRONS: unmeasured - {(crons_state or {}).get('error') or 'no read'}")
+        return
+    crons = crons_state.get("crons") or []
+    full = crons_state.get("full_read_crons") or []
+    print(f"CRONS: {len(crons)} cron(s) {crons or '[]'} | takes a full read: {full or 'none'}")
+
+
+def staleness_verdict(age, limit, gen, source_stamp, crons_state=None, now=None):
     """Which kind of staleness this is: the clock that asks for a run, or the run itself.
 
     Returns (word, lines). The word is one of FRESH, RUNS FAILED, GENERATOR RAN, SOURCE DID NOT MOVE,
-    SCHEDULER GAP, UNMEASURED. When the run list could not be read the answer is UNMEASURED and never a
-    scheduler gap, because "nobody asked me to run" is a claim about a list we did not see.
+    RUN SINCE THE SOURCE, FULL READ NOT PROVEN, SCHEDULER GAP, UNMEASURED.
+
+    Three rules keep this honest, and each of them exists because the simpler version was wrong:
+      * The run list cannot say which cron fired a schedule run, so a schedule run is not by itself proof
+        that a full read was due. When the workflow carries more than one cron, the answer is the honest
+        "full read not proven" rather than a defect blamed on the wrong run.
+      * A dispatch may or may not have asked for the full read (its inputs are not in the run list), so
+        it lands in the same honest bucket.
+      * When the run list could not be read the answer is UNMEASURED, never a scheduler gap: "nobody
+        asked me to run" is a claim about a list we did not see.
     """
     if age <= limit:
         return "FRESH", []
@@ -592,20 +645,44 @@ def staleness_verdict(age, limit, gen, source_stamp, now=None):
             f"The cause is the run, not the clock."]
     if asked:
         n = asked[0]
-        return "GENERATOR RAN, SOURCE DID NOT MOVE", [
-            f"VERDICT: GENERATOR RAN, SOURCE DID NOT MOVE - run {n['id']} ({n['event']}) started "
-            f"{n['created'].strftime('%Y-%m-%dT%H:%M:%SZ')}, after this source was written, and the served "
-            f"file is still stamped {source_stamp.strftime('%Y-%m-%dT%H:%M:%S.%fZ') if source_stamp else 'unknown'}. "
-            f"That is ours: the run had its chance and did not publish a new full read."]
+        when = n["created"].strftime("%Y-%m-%dT%H:%M:%SZ")
+        known = bool(crons_state) and not crons_state.get("error")
+        crons = (crons_state or {}).get("crons") or []
+        full = (crons_state or {}).get("full_read_crons") or []
+        if known and n["event"] == "schedule" and full and len(crons) == len(full):
+            return "GENERATOR RAN, SOURCE DID NOT MOVE", [
+                f"VERDICT: GENERATOR RAN, SOURCE DID NOT MOVE - run {n['id']} (schedule) started {when}, "
+                f"after this source was written, and the served file is still stamped "
+                f"{source_stamp.strftime('%Y-%m-%dT%H:%M:%S.%fZ') if source_stamp else 'unknown'}. Every cron "
+                f"in the workflow takes a full read ({full}), so that run was one and did not publish. That is ours."]
+        why = ("a dispatch may not have asked for the full read (its inputs are not in the run list)"
+               if n["event"] == "workflow_dispatch"
+               else (f"the workflow carries {len(crons)} cron(s) {crons} and only {full or 'none'} takes a "
+                     f"full read, so a schedule run may have been another one"
+                     if known else f"the workflow's cron set was not read ({(crons_state or {}).get('error')})"))
+        return "RUN SINCE THE SOURCE, FULL READ NOT PROVEN", [
+            f"VERDICT: RUN SINCE THE SOURCE, FULL READ NOT PROVEN - run {n['id']} ({n['event']}) started {when}, "
+            f"after this source was written, and the file did not move, but {why}. Not evidence of a defect on "
+            f"its own; check whether that run was due to take a full read."]
     newest = gen.get("newest") or {}
     nage = (now - newest["created"]).total_seconds() / 60.0 if newest.get("created") else None
     when = (f"the newest run of any trigger is {newest['id']} ({newest['event']}), {nage:.0f} min old"
             if nage is not None else "no run could be dated")
+    crons_note = ""
+    if crons_state and not crons_state.get("error"):
+        crons = crons_state.get("crons") or []
+        full = crons_state.get("full_read_crons") or []
+        if not full:
+            crons_note = (f" The workflow carries no cron that takes a full read ({crons or 'no cron at all'}), "
+                          f"so nothing will refresh this source on a clock.")
+        else:
+            crons_note = f" The full-read cron is {full}."
     return "SCHEDULER GAP", [
-        f"VERDICT: SCHEDULER GAP - nothing has started a run that could take a full read since this source "
-        f"was written, and nothing failed: {when}. Nothing of ours is broken; the clock that asks the "
-        f"generator to run did not fire. Refresh on demand with a workflow_dispatch of downloads-page.yml "
-        f"with full_release_list=true, which is a different concurrency group and is not evicted by pushes."]
+        f"VERDICT: SCHEDULER GAP - no run of any trigger has started since this source was written, and "
+        f"nothing failed: {when}.{crons_note} Nothing of ours is broken in the runs themselves; the clock "
+        f"that asks the generator to run did not fire, or the cron that did it is gone. Refresh on demand "
+        f"with a workflow_dispatch of downloads-page.yml with full_release_list=true, which is a different "
+        f"concurrency group and is not evicted by pushes."]
 
 
 def source_stamp_guard(dupfeed):
@@ -622,6 +699,8 @@ def source_stamp_guard(dupfeed):
     print(f"SOURCE: duplicate-names.json generated {gen} ({age:.0f} min old)")
     gen_runs = generator_runs()
     print_generator_row(gen_runs)
+    crons_state = workflow_crons()
+    print_cron_row(crons_state)
     try:
         state = json.load(open(RF_STATE))
     except Exception:
@@ -687,7 +766,7 @@ def source_stamp_guard(dupfeed):
               f"published by the downloads-page deploy.")
         # The red above is the same red for two different faults. Name which one this is, from the run
         # list, so the morning's first reader knows whether to wait for a clock or fix a run.
-        _word, _lines = staleness_verdict(age, limit, gen_runs, t)
+        _word, _lines = staleness_verdict(age, limit, gen_runs, t, crons_state)
         for _l in _lines:
             print(_l)
         return 1
@@ -1650,11 +1729,14 @@ def self_test():
 
 
 def self_test_staleness_verdict():
-    """Planted cases for the three kinds of staleness, because the whole point is telling them apart.
+    """Planted cases for every kind of staleness, because the whole point is telling them apart.
 
-    Each case plants a run list and the source stamp a real morning could produce, and asserts the word.
-    The cancelled case is the one that keeps the check honest in the other direction: this repo's supersede
-    rule cancels pushes on purpose, so a cancelled run must never be read as "the run failed".
+    Each case plants a run list, the source stamp and the workflow's cron set that a real morning could
+    produce, and asserts the word. Two cases exist to keep the check honest in the direction that costs
+    someone an hour: a cancelled run is never read as a failure (the supersede rule cancels pushes on
+    purpose), and a schedule run is never called a full read when the workflow carries a cron that is
+    not one - the 2026-12-20 hourly sweep carried the full read forward by design, and a check that
+    blamed it would have sent a reader to fix a run that did exactly what it says.
     """
     now = datetime(2026, 12, 21, 6, 0, tzinfo=timezone.utc)
     stamp = datetime(2026, 12, 20, 4, 20, tzinfo=timezone.utc)
@@ -1664,30 +1746,41 @@ def self_test_staleness_verdict():
                 "conclusion": conclusion, "status": "completed"}
 
     old = run(1, "push", 26)
+    daily_only = {"crons": ["37 3 * * *"], "full_read_crons": ["37 3 * * *"]}
+    daily_and_sweep = {"crons": ["37 3 * * *", "23 * * * *"], "full_read_crons": ["37 3 * * *"]}
+    no_full = {"crons": ["23 * * * *"], "full_read_crons": []}
     cases = [
         ("no run since the source and nothing failed",
-         {"runs": [old], "newest": old}, 1600, "SCHEDULER GAP"),
-        ("a schedule run started after the source and the source did not move",
-         {"runs": [run(2, "schedule", 2), old], "newest": run(2, "schedule", 2)}, 1600,
+         {"runs": [old], "newest": old}, 1600, daily_only, "SCHEDULER GAP"),
+        ("no run since the source and the workflow has no full-read cron",
+         {"runs": [old], "newest": old}, 1600, no_full, "SCHEDULER GAP"),
+        ("the only cron is the full read and its run did not publish",
+         {"runs": [run(2, "schedule", 2), old], "newest": run(2, "schedule", 2)}, 1600, daily_only,
          "GENERATOR RAN, SOURCE DID NOT MOVE"),
+        ("a schedule run after the source while a sweep cron also exists",
+         {"runs": [run(5, "schedule", 2), old], "newest": run(5, "schedule", 2)}, 1600, daily_and_sweep,
+         "RUN SINCE THE SOURCE, FULL READ NOT PROVEN"),
+        ("a dispatch after the source",
+         {"runs": [run(6, "workflow_dispatch", 2), old], "newest": run(6, "workflow_dispatch", 2)}, 1600,
+         daily_only, "RUN SINCE THE SOURCE, FULL READ NOT PROVEN"),
         ("a run after the source failed",
          {"runs": [run(3, "push", 3, "failure"), old], "newest": run(3, "push", 3, "failure")}, 1600,
-         "RUNS FAILED"),
+         daily_only, "RUNS FAILED"),
         ("only a cancelled run after the source",
          {"runs": [run(4, "push", 3, "cancelled"), old], "newest": run(4, "push", 3, "cancelled")}, 1600,
-         "SCHEDULER GAP"),
-        ("the run list could not be read", {"error": "HTTP 403"}, 1600, "UNMEASURED"),
-        ("a source inside its cadence", {"runs": [old], "newest": old}, 60, "FRESH"),
+         daily_only, "SCHEDULER GAP"),
+        ("the run list could not be read", {"error": "HTTP 403"}, 1600, daily_only, "UNMEASURED"),
+        ("a source inside its cadence", {"runs": [old], "newest": old}, 60, daily_only, "FRESH"),
     ]
     bad = 0
-    for name, gen, age, want in cases:
-        got, lines = staleness_verdict(age, 1560, gen, stamp, now=now)
+    for name, gen, age, crons, want in cases:
+        got, lines = staleness_verdict(age, 1560, gen, stamp, crons, now=now)
         ok = got == want
         if not ok:
             bad += 1
         print(f"SELF-TEST staleness: {name} -> {got} "
               f"{'as expected' if ok else 'WRONG, expected ' + want}")
-        if want == "SCHEDULER GAP" and got != "SCHEDULER GAP":
+        if not ok:
             for l in lines:
                 print(f"  {l}")
     print(f"SELF-TEST staleness: {len(cases) - bad} of {len(cases)} cases as expected")
