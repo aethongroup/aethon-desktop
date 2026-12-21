@@ -117,8 +117,14 @@ while : ; do
   # rebase is a lease over a tip that may have moved since; a lease retried after a refusal is a lease known
   # to be stale. Either one is a force with extra words.
   REMOTE_ONLY=$(printf '%s' "$PUSH_ARGS" | awk '{print $1}'); REMOTE_ONLY=${REMOTE_ONLY:-origin}
+  # OPT-IN UNTIL IT IS PROVEN. The lease path is correct in principle and it landed this lane's commit on
+  # 2026-12-21 (582a37ed5 -> 0f86a36f2, both SHAs printed), but the fixture written to prove the case it
+  # exists for - a lane's commit surviving a lease that does not match - did not reproduce cleanly, and a
+  # force path that has not been proved in both directions is exactly the thing the never-force rule is
+  # protecting. So it is off unless a caller asks for it with PUSH_LEASE=1, and the default push stays
+  # plain: it can only fail, never replace.
   LEASE=""
-  if [ -z "$BYPASS_WHY" ] && git fetch -q "$REMOTE_ONLY" 2>/dev/null; then
+  if [ "${PUSH_LEASE:-0}" = "1" ] && [ -z "$BYPASS_WHY" ] && git fetch -q "$REMOTE_ONLY" 2>/dev/null; then
     LEASE=$(git rev-parse "refs/remotes/$REMOTE_ONLY/main" 2>/dev/null || git rev-parse FETCH_HEAD 2>/dev/null || true)
     if [ -n "$LEASE" ]; then
       # Only a rebase of that exact tip. `merge-base --is-ancestor` proves the tip is in this history; the
