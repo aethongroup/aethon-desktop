@@ -1287,6 +1287,19 @@ jobs:
           Get-Process | Where-Object { $_.ProcessName -like "IDENT*" } | ForEach-Object { try { $_.Kill() } catch {} }
           Start-Sleep -Seconds 2
           if ($code -ne 0) { throw "in-app updater check failed" }
+      - name: Keep the updater's own evidence, even if this job is cancelled
+        # A 40-minute job that is cancelled loses its log, and with it the reason its steps failed: run
+        # 50786233801 timed out in the language check after the in-app updater step had already failed, and the
+        # one line that said why is gone with the log. This uploads the updater's report and its log the moment
+        # the step finishes, so the answer survives whatever happens to the job afterwards.
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ota-evidence-${{ matrix.p }}-${{ github.run_id }}
+          path: evidence/ota
+          if-no-files-found: warn
+          retention-days: 14
+
       - name: All 98 languages in the installed app
         if: always() && steps.hostcheck.outcome == 'success'
         shell: pwsh
