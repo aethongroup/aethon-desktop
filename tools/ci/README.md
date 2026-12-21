@@ -27,3 +27,16 @@ check alone was defeated on 2026-12-13 by a lane copying the CI identity out of 
 Everything else. `zero-job-runs.py` and `lint-jq-program.py` are wired into `workflow-hygiene.yml`;
 `generator_output.py` and `utf8stdio.py` are libraries imported by other linters. If you add a script here,
 add its invoker in the same commit, or add it to the list above with one line saying when to reach for it.
+
+## A block that carries any expression must stay small
+
+GitHub caps an expression at 21,000 characters, and a `run:` block that contains even one `${{ ... }}` stops
+being a script and becomes an expression for that check. Measured 2026-12-21: `ident-desktop-release.yml` has a
+single step whose script is 38,991 characters, and the moment an expression was added inside it every dispatch
+of the whole workflow failed with `Exceeded max expression length 21000` - a parse error that names the line
+where the block starts, not the expression that pushed it over, so it reads as "this workflow is broken" rather
+than "this one step is too big to parameterise".
+
+What to do instead: leave the large block alone and pass what it needs through `env:` at the step, which is not
+an expression inside the block. The same rule explains why parameterising a release lane means finding the big
+steps first - they are the ones that will refuse the edit.
