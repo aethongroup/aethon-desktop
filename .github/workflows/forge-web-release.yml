@@ -142,6 +142,35 @@ jobs:
           print("stamped the packed tree: build %s source_commit %s (the committed copy named build %s source_commit %s)" % (build, sha, was["build"], was["source_commit"]))
           PY
           test -s /tmp/forge-src/public/version.json || { echo "FAIL: public/version.json is empty after the stamp, so the packed site would carry no record of what it is"; exit 1; }
+          # THE ID LIVES IN THREE FILES, AND ONLY ONE WAS STAMPED. Measured 2026-12-21 on forge-web-vfd7cc80:
+          # version.json said vfd7cc80 while the packed tree's sw.js still carried const C="forge-vffaa3cb" and
+          # index.html's meta named vffaa3cb - the previous ship's id, because the repository's copy is stamped
+          # at deploy and the pack was taken before that deploy. The site's own deploy refuses exactly this
+          # ("the manifest says web_build ... and the tree's sw.js carries ..."), so the pack could never have
+          # been deployed; and a page whose meta names an older build is the stale verdict in miniature.
+          # All three are stamped from the one derived id, and the step fails if any of them does not read back.
+          python3 - "$ID" <<'PY'
+          import re, sys
+          build = sys.argv[1]
+          bare = build[6:] if build.startswith("forge-") else build
+          sw = "/tmp/forge-src/public/sw.js"
+          src = open(sw, encoding="utf-8").read()
+          if not re.search(r'^const C="[^"]*";', src, re.M):
+              raise SystemExit("FAIL: public/sw.js carries no const C= line, so the packed tree's cache name could not be stamped")
+          src = re.sub(r'^const C="[^"]*";', 'const C="forge-%s";' % bare, src, count=1, flags=re.M)
+          open(sw, "w", encoding="utf-8").write(src)
+          idx = "/tmp/forge-src/public/index.html"
+          html = open(idx, encoding="utf-8").read()
+          if not re.search(r'<meta name="build" content="[^"]*"', html):
+              raise SystemExit("FAIL: public/index.html carries no build meta, so the packed page could not name the build it is")
+          html = re.sub(r'<meta name="build" content="[^"]*"', '<meta name="build" content="%s"' % bare, html, count=1)
+          open(idx, "w", encoding="utf-8").write(html)
+          print("stamped sw.js and the page meta: build %s" % bare)
+          PY
+          grep -q "const C=\"forge-\${ID#forge-}\";" /tmp/forge-src/public/sw.js \
+            || { echo "FAIL: public/sw.js does not carry the derived id after the stamp"; grep -o 'const C="[^"]*"' /tmp/forge-src/public/sw.js; exit 1; }
+          grep -q "<meta name=\"build\" content=\"\${ID#forge-}\"" /tmp/forge-src/public/index.html \
+            || { echo "FAIL: public/index.html does not carry the derived id after the stamp"; grep -o '<meta name="build" content="[^"]*"' /tmp/forge-src/public/index.html; exit 1; }
 
       - name: Pack, then write the manifest from the set that is about to be uploaded
         id: pack
