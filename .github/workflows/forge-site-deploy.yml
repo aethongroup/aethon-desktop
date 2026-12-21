@@ -98,6 +98,18 @@ jobs:
           test -f public/index.html || { echo "REFUSING: forge's main has no public/index.html"; exit 1; }
         id: forge
 
+      - name: The tree's own id stamp agrees with its bytes, before anything is built
+        # THE REFUSAL AT BUILD TIME, NOT AT PACK TIME. Twice on 2026-12-21 a tree moved its number and left
+        # public/sw.js naming the previous build; each time the payload cut refused it after a whole pack run and
+        # a redeploy had been spent. scripts/check-id-stamp.sh is the forge repository's own gate for exactly
+        # this, and it runs here before anything is staged.
+        shell: bash
+        run: |
+          set -e
+          cd /tmp/forge-src
+          test -f scripts/check-id-stamp.sh || { echo "COULD-NOT-RUN: the forge tree has no scripts/check-id-stamp.sh, so the id stamp cannot be checked here"; exit 3; }
+          bash scripts/check-id-stamp.sh
+
       - name: Name the bytes before anything is copied
         shell: bash
         run: |
