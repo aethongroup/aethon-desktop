@@ -679,3 +679,4 @@
 {"surface":"lucid-aethon","deployment_id":"bca176df-07c0-440a-8f09-83f441ef432c","commit":"fb1d9bcc82a20ffda36c65a2f9e2d94a9eadc702","run_id":50770343637,"workflow":"lucid-web-deploy.yml","at":"2026-12-21T09:41:54.282Z"}
 {"surface":"aethon-eon","deployment_id":"5474081c-90ef-4244-941b-7ed54459dc09","commit":"a780155fb49e655760e9515439ffcf492cc28797","by":"host-watch","deployed_from":"aethongroup/eon","workflow":"heads","at":"2026-12-21T09:44:58.634Z"}
 {"surface":"orion-2t5","deployment_id":"e3bfc573-d333-4fc5-a7bf-15da967bc1f4","commit":"9896c8f3d3139ad2e4ac64f1471d8d7b012786a9","by":"host-watch","deployed_from":"aethongroup/orion-web","workflow":"heads","at":"2026-12-21T09:45:05.702Z"}
+{"surface":"datum-dl","deployment_id":"d4d94c6f-b388-4e81-9b45-10d1ad957c4c","commit":"2e693913fd8103722246b8e6f13cde50bdbcb1bd","run_id":50767812099,"workflow":"downloads-page.yml","at":"2026-12-21T09:45:14.230Z"}
