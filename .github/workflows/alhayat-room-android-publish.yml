@@ -194,26 +194,10 @@ jobs:
             --pointer alhayat-room/app/apk.json \
             --served "$SERVED"
 
-      - name: Write the identity document the fleet reader reads
-        shell: bash
-        if: ${{ inputs.feed_only != true }}
-        run: |
-          set -e
-          # assets/version.json, the fleet's one path (tools/release/APK-IDENTITY-SCHEMA.md). The build id is
-          # the room web tree's own derivation, the one the host serves, so the reader can pair build with
-          # build instead of comparing two page stamps that agree whenever the versions agree.
-          ID='${{ steps.webbuild.outputs.id }}'
-          if [ -n "$ID" ]; then
-            python3 tools/release/apk-version-doc.py --product alhayat-room --version "$VERSION" --build "$ID" \
-              --commit "$GITHUB_SHA" --version-code "$VCODE" \
-              --out alhayat-room-android-src/app/src/main/assets/version.json
-          else
-            python3 tools/release/apk-version-doc.py --product alhayat-room --version "$VERSION" --build "" \
-              --note "this feed-only run packages no room web tree, so there is no web build id for the package to name." \
-              --commit "$GITHUB_SHA" --version-code "$VCODE" \
-              --out alhayat-room-android-src/app/src/main/assets/version.json
-          fi
-          cat alhayat-room-android-src/app/src/main/assets/version.json
+      # assets/version.json is written by build-apk.sh, not here. Two writers for one document is how this
+      # repository got two numbers for one day before (tools/ci/ai-day-total.jsonl), and the build script
+      # already derives every field the document needs: the version from the page it wraps, the build id from
+      # AH_WEB_BUILD, the commit from the tree. One writer, one document.
 
       - name: Build the release APK
         if: ${{ inputs.feed_only != true }}

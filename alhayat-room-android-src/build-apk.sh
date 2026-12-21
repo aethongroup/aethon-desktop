@@ -116,9 +116,34 @@ print('declared capabilities: %d (%s)' % (len(caps), ', '.join(c['id'] for c in 
 print('embedded page: %d bytes sha256 %s' % (len(raw), ident['payload']))
 PY
 
+# assets/version.json: the one document the rest of the estate reads (tools/release/APK-IDENTITY-SCHEMA.md).
+# build-identity.json above is this build's own record and is richer; version.json is the path every other
+# product answers from, and this package was the one product in the estate with none. The served 1.5.58 was
+# built at 01:10 on 21 Dec, before the publish workflow learned to write it, so a payload could move under a
+# fixed version and nothing in the bytes could say so. It is written here, in the script every APK build goes
+# through, so a cut and a local build produce the same document rather than one of them producing none.
+#
+# The five fields are the schema's, and the values are the ones this build already derived: the version from
+# the page it wraps, the build id of the room web tree it bundled, the commit it was built from. `payload`
+# is left to the tool's own rule (v + the commit's first seven) because that is what every other lane's
+# document carries; the exact bytes of the page are named in build-identity.json's payload sha256.
+ROOT="$(cd "$HERE/.." && pwd)"
+DOC_COMMIT="${AH_COMMIT:-$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || echo unknown)}"
+if [ -n "${AH_WEB_BUILD:-}" ]; then
+  python3 "$ROOT/tools/release/apk-version-doc.py" --product alhayat-room --version "$PAGE_VN" \
+    --build "$AH_WEB_BUILD" --commit "$DOC_COMMIT" --version-code "$PAGE_VC" \
+    --out "$ASSETS/version.json" \
+    || { echo "FAIL: could not write assets/version.json"; exit 1; }
+else
+  python3 "$ROOT/tools/release/apk-version-doc.py" --product alhayat-room --version "$PAGE_VN" \
+    --build "" --note "this build was not given a room web build id, so the package cannot name the payload it wrapped; a cut passes one in AH_WEB_BUILD." \
+    --commit "$DOC_COMMIT" --version-code "$PAGE_VC" \
+    --out "$ASSETS/version.json" \
+    || { echo "FAIL: could not write assets/version.json"; exit 1; }
+fi
+
 # The same derivation the identity used, passed to gradle as properties. One source, two
 # readers: if these ever disagree the build fails rather than picking one.
-ROOT="$(cd "$HERE/.." && pwd)"
 read -r AH_VC AH_VN <<VER
 $("$ROOT/tools/apk-version.sh" "$PAGE")
 VER
