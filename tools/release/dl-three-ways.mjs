@@ -41,19 +41,32 @@ const get = async (url, as = 'text') => {
 
 /* The releases are asked once per tag, not once per row: five platforms of one product often name two tags. */
 const releaseCache = new Map();
-async function releaseFor(tag) {
+/* THE REPOSITORY COMES FROM THE ROW'S OWN URL, not from a constant. The first version asked
+   aethon-desktop for every tag, and redline's six rows name aethongroup/redline-downloads - whose releases
+   exist - so it reported six dead rows that were alive and pointed at a download that works. A check that
+   invents the address it tests reports the address, not the row. */
+const repoOf = (row) => {
+  const m = /github\.com\/([^/]+)\/([^/]+)\/releases\/download\//.exec(row.url || '') ||
+            /github\.com\/([^/]+)\/([^/]+)\/releases\/download\//.exec(row.door || '');
+  return m ? `${m[1]}/${m[2]}` : REPO;
+};
+async function releaseFor(tag, repo) {
+  const key = `${repo}|${tag}`;
   if (RELEASES_FILE) {
-    if (!releaseCache.has(tag)) {
+    if (!releaseCache.has(key)) {
       const all = JSON.parse(readFileSync(RELEASES_FILE, 'utf8'));
-      releaseCache.set(tag, all[tag] || null);
+      /* The fixture may key a release by "owner/repo|tag" when the row's repository matters, or by the tag
+         alone when it does not. Both are read, because a case that is about hashes should not have to
+         spell a repository it is not testing. */
+      releaseCache.set(key, all[key] ?? all[tag] ?? null);
     }
-    return releaseCache.get(tag);
+    return releaseCache.get(key);
   }
-  if (!releaseCache.has(tag)) {
-    try { releaseCache.set(tag, await get(`https://api.github.com/repos/${REPO}/releases/tags/${tag}`, 'json')); }
-    catch (e) { releaseCache.set(tag, { __error: e.message }); }
+  if (!releaseCache.has(key)) {
+    try { releaseCache.set(key, await get(`https://api.github.com/repos/${repo}/releases/tags/${tag}`, 'json')); }
+    catch (e) { releaseCache.set(key, { __error: e.message }); }
   }
-  return releaseCache.get(tag);
+  return releaseCache.get(key);
 }
 
 const sha = (s) => (s || '').replace(/^sha256:/, '').toLowerCase();
@@ -101,8 +114,9 @@ async function main() {
       } catch (e) { says.route = `unreadable (${e.message})`; }
     } else says.route = 'ok (offline)';
     /* release: the asset the feed names, in the release the feed names. */
-    const rel = await releaseFor(row.tag);
-    if (!rel) says.release = `no release named ${row.tag}`;
+    const repo = repoOf(row);
+    const rel = await releaseFor(row.tag, repo);
+    if (!rel) says.release = `no release named ${row.tag} in ${repo}`;
     else if (rel.__error) says.release = `unreadable (${rel.__error})`;
     else {
       const asset = (rel.assets || []).find((a) => a.name === row.file);
