@@ -1,0 +1,5 @@
+gate bypassed at 2026-12-21T15:54:31Z
+commit: 612acada027fbdd1df9b9a3b8ca17bbac364c39d
+branch: main
+reason: new pre-push rule, proved both ways; gate self-test unchanged
+rules the gate reported: nothing: the gate reported no failing rule when it was bypassed
