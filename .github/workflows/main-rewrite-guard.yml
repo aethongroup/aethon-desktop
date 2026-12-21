@@ -69,12 +69,24 @@ jobs:
           # the guard accused a clean push of rewriting main - the same false accusation it exists to
           # avoid. A shallow clone cannot answer an ancestry question, and the API can: compare says
           # "ahead" or "identical" when before is an ancestor of after, and "diverged" when it is not.
-          CODE=$(curl -s -o /tmp/compare.json -w '%{http_code}' \
+          CODE=$(curl -s -D /tmp/compare.headers -o /tmp/compare.json -w '%{http_code}' \
             -H "Authorization: Bearer ${TOKEN}" \
             -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${GITHUB_REPOSITORY}/compare/${BEFORE}...${AFTER}" || echo 000)
           if [ "$CODE" != "200" ]; then
             echo "COULD-NOT-RUN: the compare API answered $CODE, so no ancestor question was answered. Nothing here says main was or was not rewritten."
+            # THE BODY IS THE EVIDENCE AND IT WAS BEING THROWN AWAY. Measured 2026-12-21, run 50788073339:
+            # this guard stored the API's answer in /tmp/compare.json and reported only the code, so a 403
+            # read the same whether it meant "this token may not read compare" or "rate limit exceeded" -
+            # and those two have different fixes, one of them not a permission at all. A check that
+            # captures the evidence and then reports a code is one step from the blind instruments this
+            # fleet keeps finding: "I could not look" is weaker than "I could not look, and here is what
+            # the thing said when I tried".
+            echo "COULD-NOT-RUN: the API's own answer:"
+            head -c 2000 /tmp/compare.json 2>/dev/null || echo "  (no body was written)"
+            echo ""
+            echo "COULD-NOT-RUN: the rate-limit headers on that answer:"
+            grep -iE '^(x-ratelimit-(limit|remaining|used|reset)|retry-after):' /tmp/compare.headers 2>/dev/null || echo "  (none present)"
             exit 3
           fi
           STATUS=$(python3 -c 'import json;print(json.load(open("/tmp/compare.json")).get("status",""))')
