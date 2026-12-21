@@ -121,7 +121,9 @@ jobs:
           PLANT: ${{ inputs.plant }}
         run: |
           set -uo pipefail
-          cd ..
+          # Each step starts at the checkout root and the probe path is repository-relative.
+          # The app was started from work/ in the step above; that is a different working
+          # directory, not a different tree - so there is no cd .. here.
           PROBE="${{ matrix.probe }}"
           if [ ! -f "$PROBE" ]; then
             echo "COULD-NOT-RUN: this row names $PROBE and it is not in the checkout, so nothing was measured"
