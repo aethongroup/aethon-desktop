@@ -1068,14 +1068,14 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
-          # THE TEST IS THE GENERATION, NOT THE CLOCK. A fixed ten-minute bound is shorter than the
-          # feed's own cadence when a release lands just after a generation, and on 2026-12-21 that
-          # read a correct publish as a failure: run 50845067402 published orion-android-v0.6.7 at
-          # 16:54:41Z while the feed's last generation was 16:46:51Z, and forty rounds of fifteen
-          # seconds could not have found a generation that did not exist yet. So the wait passes when
-          # the feed's own `generated` stamp is newer than the release's published_at AND the row
-          # carries this version; ten minutes stays as the cap on how long we wait for that to
-          # happen. A failure now names the generation it last read and the publish it was waiting on.
+          # THE TEST IS THE GENERATION, NOT THE CLOCK. A fixed ten-minute bound is shorter than the feed's
+          # own cadence when a release lands just after a generation, and on 2026-12-21 that read a correct
+          # publish as a failure: run 50845067402 published orion-android-v0.6.7 at 16:54:41Z while the
+          # feed's last generation was 16:46:51Z, and forty rounds of fifteen seconds could not find a
+          # generation that did not exist yet. So the wait passes when the feed's own `generated` stamp is
+          # newer than the release's published_at AND the row carries this version; ten minutes stays as the
+          # cap. A failure names the generation it last read and the publish it was waiting on, so the next
+          # reader can tell "the feed never rebuilt" from "it rebuilt and still serves the old number".
           BOUND=40   # 40 rounds x 15 s = 10 minutes, the cap rather than the test
           TAG="orion-android-v$VERSION"
           PUB=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq .published_at 2>/dev/null || true)
@@ -1088,28 +1088,28 @@ jobs:
           GEN=""; SEEN=""
           while [ "$i" -lt "$BOUND" ]; do
             i=$((i + 1))
-            read -r GEN SEEN <<<"$(curl -fsS "https://datum-dl.pages.dev/versions.json?cb=$RANDOM" \
-              | python3 -c "
-import json,sys
-d=json.load(sys.stdin)
-o=(d.get('products') or {}).get('orion') or {}
-row=((o.get('platforms') or {}).get('android') or {}).get('version') or ''
-print(d.get('generated') or 'unreadable', row or 'unreadable')
-" 2>/dev/null || echo "unreadable unreadable")"
+            FEED=$(curl -fsS "https://datum-dl.pages.dev/versions.json?cb=$RANDOM" 2>/dev/null || echo "")
+            if [ -n "$FEED" ]; then
+              read -r GEN SEEN <<<"$(printf '%s' "$FEED" | python3 -c 'import json,sys
+          d=json.load(sys.stdin)
+          o=(d.get("products") or {}).get("orion") or {}
+          row=((o.get("platforms") or {}).get("android") or {}).get("version") or ""
+          print(d.get("generated") or "unreadable", row or "unreadable")' 2>/dev/null || echo "unreadable unreadable")"
+            else
+              GEN="unreadable"; SEEN="unreadable"
+            fi
             echo "feed round $i/$BOUND: generated='${GEN:-unreadable}' (must be after $PUB) products.orion.platforms.android.version='${SEEN:-unreadable}' wanted='$VERSION'"
-            if [ "$SEEN" = "$VERSION" ] && python3 -c "
-import sys
-from datetime import datetime
-f=lambda s: datetime.fromisoformat(s.replace('Z','+00:00'))
-sys.exit(0 if f(sys.argv[1]) > f(sys.argv[2]) else 1)
-" "$GEN" "$PUB" 2>/dev/null; then
+            if [ "$SEEN" = "$VERSION" ] && [ "$GEN" != "unreadable" ] && python3 -c 'import sys
+          from datetime import datetime
+          f=lambda s: datetime.fromisoformat(s.replace("Z","+00:00"))
+          sys.exit(0 if f(sys.argv[1]) > f(sys.argv[2]) else 1)' "$GEN" "$PUB" 2>/dev/null; then
               echo "PASS: the feed generation $GEN is newer than the publish at $PUB and it offers $VERSION, which is what this run published"
               exit 0
             fi
             sleep 15
           done
-          # The rounds are asserted in their own statement with their own message, so a loop that never
-          # ran cannot read as a wait that found nothing.
+          # The rounds are asserted in their own statement with their own message, so a loop that never ran
+          # cannot read as a wait that found nothing.
           if [ "$i" -ne "$BOUND" ]; then
             echo "FAIL: the feed wait ran $i of $BOUND round(s), so it did not wait the ten minutes it says."
             exit 1
