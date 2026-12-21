@@ -112,3 +112,41 @@ aethon-translate answers POST only), and different models (m2m100 plus llama ins
 mistral-small-24b alone). Only datum-tr is instrumented. `aethon-translate` is being retired after its
 last caller moves; confirm its request count is zero in `workersInvocationsAdaptive` before deleting it,
 because a worker that answers no requests is the only evidence that nothing still depends on it.
+
+## The door attributes spend; it does not authenticate
+
+Measured 2026-12-21 against the live worker, with synthetic callers on the cheapest possible request
+(`POST /translate`, one string, en->de):
+
+| caller | answer | reached a model? |
+| --- | --- | --- |
+| no `User-Agent` | 403 `unlabelled_caller` | no - and no row in `ai_spend` |
+| a random `User-Agent` (`Mozilla/5.0 ...`) | 403 `unlabelled_caller` | no - and no row in `ai_spend` |
+| `User-Agent: aethon-i18n-second-read/1.0`, copied from a shipped client | 200, then Cloudflare's own refusal | **yes** - the call left the worker |
+| `x-aethon-product: prism` with a curl UA | 200, then Cloudflare's own refusal | yes, by design |
+
+So the check in `callerIsIdentified` is a regular expression over headers the caller controls. It keeps
+the obviously unlabelled out, and it is attribution rather than access control: anyone who copies a
+`User-Agent` out of a shipped binary spends our neurons under a family name. Nothing distributed in an
+app can carry a secret, so narrowing the regex cannot turn this into authentication - the only
+non-copyable options are a per-install credential (revocable, still extractable) or server-side
+attestation, and both are more work than a door whose job is to say who spent what is worth.
+
+One thing that must change: **a refusal writes nothing.** The refusal path in `chargeOrRefuse` returns the
+403 and calls no data point and no `console.log`, and `spendPoint` only fires for a real call with neurons
+above zero. A refused request therefore exists only in the response to that caller - the same shape as a
+`staleAfter` nobody reads. A refusal should record itself (time, reason, the UA or header as received,
+the route, no body) so a spike in refusals is a number rather than a silence. The source lives in
+`aethongroup/prism`; this repository keeps the deploy.
+
+## Workers AI is refusing every call: 4006 account quota (2026-12-21)
+
+Both callers above that passed the door were refused by Cloudflare itself:
+
+    "rejected": "account_quota", "source": "cloudflare", "code": 4006,
+    "message": "Cloudflare refused this call: Workers AI error 4006..."
+
+That is the account's daily Workers AI allocation, not this worker's caps (its own answers are
+`daily_cap_reached` and `rate_limited`). While it stands, nothing reaches a model through this door at
+all - so a fill night cannot run, and an i18n drift gate that is red because cells are stale is red for
+this reason rather than because the fill is broken. Read this before reading any such red as a defect.
