@@ -72,6 +72,12 @@ jobs:
       CONCLUSION: ${{ inputs.conclusion }}
       SHA: ${{ inputs.sha }}
     steps:
+      # The refusal reader is a script in this repository, and a repo script in a job that never checked the
+      # repository out dies at exit 127 with a message that reads like a missing file - the FORGE publish job
+      # did exactly that on 2026-12-21. Nothing is downloaded in this job, so the checkout can be first.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
       - name: Report a red, or close the issue on a green
         run: |
           set -eu
