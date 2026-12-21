@@ -70,10 +70,6 @@
    "owner": "this lane",
    "reason": "The gate's own harness fails: case ok - the feed was never dispatched, and the router was dispatched before it; case slow - expected 12 bounded reads and got 0, and a router that never caught up was not reported as COULD-NOT-MEASURE. 7 checks failed. A harness that cannot demonstrate the rule is not measuring the tree."
   },
-  "The desktop shell's copy of the site is the site build": {
-   "owner": "CORTEX desktop lane",
-   "reason": "desktop version.json, index.html and sw.js must carry derived build vca7b152 for version 5.87.7 and do not. Fix with: node tools/release/desk-copy.mjs . --sync, which preserves desktop-only files and additive translations."
-  },
   "The files this push changed, through the lints that read them": {
    "owner": "LIFT lane",
    "reason": "One job needs attention by name: lift-press-tests.yml::lift, which lift-press-tests.yml's own lints flag."
