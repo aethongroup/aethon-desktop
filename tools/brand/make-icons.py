@@ -19,6 +19,12 @@ Every layer here is derived from one source image and nothing is drawn by hand:
   ic_launcher_foreground.png  the adaptive foreground, the mark inside the 66dp safe zone
   ic_launcher_monochrome.png  a one-colour silhouette taken from the mark's own alpha
 
+The two smallest sizes a launcher ever draws come from the mark's small sibling,
+brand/icons/<product>/source-mark-small.png, when one exists: at 24 and below a mark drawn for 512
+loses its detail, and a product that shows rings at 48 must not show a dot at 16 on a different
+surface. No Android density is that small today - the ladder starts at mdpi 48 - so this changes
+nothing in the res trees yet; it makes the rule hold for the first surface that is.
+
 The mark is the product's brand source when brand/icons/<product>/source-mark.png exists, and
 otherwise the product's own shipped ic_launcher.png - which is the mark it actually uses, just
 coloured. That is deliberate: this tool must not invent a mark, only place the one that exists.
@@ -170,6 +176,35 @@ def trimmed(img):
     return img.crop(box) if box else img
 
 
+SMALL_MAX = 24  # at or below this px size the small sibling is the drawing that reads
+
+
+def small_mark_path(product):
+    """brand/icons/<product>/source-mark-small.png when it exists, else None.
+
+    A small sibling is only ever preferred over the mark for sizes at or below SMALL_MAX. It is never
+    used for the large layers: the small drawing is simplified, and a simplified mark at 192 would be a
+    different mark.
+    """
+    p = os.path.join(ROOT, "brand", "icons", PRODUCTS[product].get("brand", product),
+                     "source-mark-small.png")
+    return p if os.path.exists(p) else None
+
+
+def size_override_path(product, px):
+    """brand/icons/<product>/source-mark-<px>.png, for a size that needs its own drawing."""
+    p = os.path.join(ROOT, "brand", "icons", PRODUCTS[product].get("brand", product),
+                     f"source-mark-{px}.png")
+    return p if os.path.exists(p) else None
+
+
+def mark_for_px(mark, small, px, override=None):
+    """The drawing to use at this pixel size: an exact-size override, then the small master, then the mark."""
+    if override is not None:
+        return override
+    return small if (small is not None and px <= SMALL_MAX) else mark
+
+
 def fitted(mark, canvas_px, fill):
     side = int(round(canvas_px * fill))
     m = trimmed(mark)
@@ -202,6 +237,10 @@ def build(product, layers):
         src = spec["vector"]
     else:
         mark = Image.open(src).convert("RGBA")
+    small = None
+    sp = small_mark_path(product)
+    if sp:
+        small = Image.open(sp).convert("RGBA")
     written = []
     for density, px in DENSITIES.items():
         d = os.path.join(ROOT, spec["res"], "mipmap-" + density)
@@ -216,13 +255,15 @@ def build(product, layers):
         for layer in layers:
             name, size, fill, fn = targets[layer]
             p = os.path.join(d, name)
-            fn(mark, size, fill).save(p)
+            ov_path = size_override_path(product, size)
+            ov = Image.open(ov_path).convert("RGBA") if ov_path else None
+            fn(mark_for_px(mark, small, size, ov), size, fill).save(p)
             written.append(p)
     if "monochrome" in layers:
         # The legacy root copy some manifests point at.
         p = os.path.join(ROOT, spec["res"], "ic_launcher_monochrome.png")
         if os.path.exists(p):
-            silhouette(mark, 432, 0.52).save(p)
+            silhouette(mark_for_px(mark, small, 432), 432, 0.52).save(p)
             written.append(p)
     return (src, written), None
 
