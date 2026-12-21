@@ -53,7 +53,7 @@ function arg(name, dflt = null) {
 
 /* The tag the router reads for a product's web platform. The prefix is <product>-web-v, the same
    shape datum-dl-worker's PRODUCTS table lists, and it is the only thing a product has to get right. */
-export function webTag(product, build, server) {
+export function webTag(product, build, server, version) {
   if (!/^[a-z][a-z0-9-]*$/.test(String(product || ''))) throw new Error('bad product name: ' + product);
   /* The build id is derived from the commit (build-id.py --from-commit), so it is a short sha as often
      as it is a counter. Refusing anything that is not digits made the derived id unpublishable, which is
@@ -71,6 +71,25 @@ export function webTag(product, build, server) {
   const s = String(server || '').replace(/^v/, '');
   if (!s) throw new Error('no server id: the tag carries the pair, so pass --server from build-id.py --server-of (it answers "none" when the tree has no host files)');
   if (!/^(?:none|[0-9a-z][0-9a-z_-]*)$/.test(s)) throw new Error('bad server id: ' + server);
+  /* THE VERSION IS IN THE TAG, AND IT IS NOT REDUNDANT.
+     A tag is a promise about bytes, so it carries the identity of the bytes: the build id (the page's own
+     content) and the server id (the host files). Measured 2026-12-21, that identity is incomplete for one
+     kind of release. EON moved 1.12.33 to 1.12.34 with the page untouched - a desktop-only fix raised the
+     number and the served bytes did not move - so build-id.py answered the same d922... pair, the tag was
+     identical, the zip inside it differed (its version.json said 1.12.34), and the publish correctly
+     refused to replace a published asset. The web row then read 1.12.33 forever, because the row states
+     the version the zip carries, which is the right rule and cannot be satisfied by a name that has no
+     room for the number.
+     So the number joins the name. A bytes-only release keeps the same version, build and server and
+     therefore the SAME TAG it has today - the promise is unchanged for the case it was designed for. A
+     version-only release gets a new tag, a new zip, and a row that is true about its bytes and current at
+     the same time. Do not remove this as redundant: without it, a number that moves without the page
+     cannot reach the download page at all. */
+  if (version) {
+    const v = String(version).replace(/^v/, '');
+    if (!/^[0-9][0-9A-Za-z._-]*$/.test(v)) throw new Error('bad version: ' + version);
+    return `${product}-web-v${v}-${build}-s${s}`;
+  }
   return `${product}-web-v${build}-s${s}`;
 }
 
@@ -412,7 +431,7 @@ async function main() {
   if (!token) throw new Error('no GitHub token: set GITHUB_TOKEN or pass --token-file');
   if (!product || !build) throw new Error('--product and --build are required');
 
-  const tag = webTag(product, build, server);
+  const tag = webTag(product, build, server, version);
   const assetName = `${product}-v${build}-web.zip`;
 
   /* --verify-only: the routes are read on their own, after the feed and the static rules have been
@@ -751,6 +770,8 @@ async function selftest() {
       ['a worker-only change names a different tag', webTag('lucid', 'f1764be', 'v0212d1c'), 'lucid-web-vf1764be-s0212d1c'],
       ['a build-only change names a different tag', webTag('lucid', 'f1764bf', 'v72227a6'), 'lucid-web-vf1764bf-s72227a6'],
       ['a tree with no host files says none in the name', webTag('lucid', 'f1764be', 'none'), 'lucid-web-vf1764be-snone'],
+      ['a version-only release names a new tag, so the number can reach the page', webTag('lucid', 'f1764be', 'v72227a6', '1.0.39'), 'lucid-web-v1.0.39-f1764be-s72227a6'],
+      ['and a bytes-only release at the same version names the same tag it does today', webTag('lucid', 'f1764be', 'v72227a6', '1.0.38'), 'lucid-web-v1.0.38-f1764be-s72227a6'],
     ];
     for (const [name, got, want] of tagCases) {
       const ok = got === want;
