@@ -200,6 +200,71 @@ function Press-Dialog {
   return $false
 }
 
+# A dialog's button, without .NET UI Automation. PowerShell 7 runs on .NET Core, where
+# Add-Type -AssemblyName UIAutomationClient is not guaranteed to resolve, and on run 50759952056 FERRY's
+# offer was a native dialog that the UIA pass never reached. Every Windows message box and TaskDialog is
+# a window of class #32770 whose buttons are child windows of class Button, and BM_CLICK on the one whose
+# text says Update now is the same press a person makes. This is the fallback, and it says which it used.
+$win32Ready = $false
+try {
+  Add-Type -TypeDefinition @"
+using System;
+using System.Text;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+public class ProofDialog {
+  public delegate bool EnumProc(IntPtr h, IntPtr l);
+  [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc cb, IntPtr l);
+  [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr h, EnumProc cb, IntPtr l);
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
+  static string Text(IntPtr h) { var b = new StringBuilder(512); GetWindowText(h, b, 512); return b.ToString(); }
+  static string Cls(IntPtr h) { var b = new StringBuilder(128); GetClassName(h, b, 128); return b.ToString(); }
+  public static List<string[]> Buttons(uint pid) {
+    var outp = new List<string[]>();
+    EnumWindows((h, l) => {
+      uint p; GetWindowThreadProcessId(h, out p);
+      if (p != pid) return true;
+      EnumChildWindows(h, (c, l2) => {
+        if (Cls(c) == "Button") {
+          var t = Text(c);
+          if (!string.IsNullOrEmpty(t)) outp.Add(new string[] { c.ToInt64().ToString(), t, Text(h), Cls(h) });
+        }
+        return true;
+      }, IntPtr.Zero);
+      return true;
+    }, IntPtr.Zero);
+    return outp;
+  }
+  public static bool Click(long handle) {
+    SendMessage(new IntPtr(handle), 0x00F5, IntPtr.Zero, IntPtr.Zero);
+    return true;
+  }
+}
+"@ -ErrorAction Stop
+  $win32Ready = $true
+} catch {
+  Write-Host ("dialog: the Win32 fallback could not be compiled here (" + $_.Exception.Message + ")")
+}
+function Press-DialogWin32 {
+  param([int]$procId)
+  if (-not $win32Ready -or -not $procId) { return $false }
+  $btns = [ProofDialog]::Buttons([uint32]$procId)
+  if (-not $btns -or $btns.Count -eq 0) { return $false }
+  $names = @(); foreach ($b in $btns) { $names += $b[1] }
+  Write-Host ("dialog (win32): this app's buttons: " + ($names -join ' | '))
+  foreach ($b in $btns) {
+    if ($b[1] -match '^(Update now|Open the download|تحديث الآن|تحديث|Install|Install update)$') {
+      [ProofDialog]::Click([int64]$b[0]) | Out-Null
+      Write-Host ("dialog (win32): pressed '" + $b[1] + "' in '" + $b[2] + "'")
+      return $true
+    }
+  }
+  return $false
+}
+
 # ---- 1. wait for an offer --------------------------------------------------------------------------
 $offerPattern = 'offering |available version|lists .*; this build is|update: available'
 $deadline = (Get-Date).AddSeconds($WaitOfferSeconds)
@@ -210,7 +275,7 @@ $connected = Connect-Page -port $Port -seconds 45
 Write-Host ("waiting up to {0}s for this app to offer an update" -f $WaitOfferSeconds)
 while ((Get-Date) -lt $deadline) {
   if (-not $LogPath) { $LogPath = Find-UpdateLog $LogPath; if ($LogPath) { Write-Host ("log: found at " + $LogPath); Set-LogEnv $LogPath } }
-  if (Press-Dialog -procId $ProcessId) { $pressed = $true; $pressedHow = 'native dialog'; break }
+  if ((Press-Dialog -procId $ProcessId) -or (Press-DialogWin32 -procId $ProcessId)) { $pressed = $true; $pressedHow = 'native dialog'; break }
   if ($connected) {
     $page = Press-Page
     if ($page -and $page.pressed) { $pressed = $true; $pressedHow = ('page control ' + $page.pressed.by); break }
