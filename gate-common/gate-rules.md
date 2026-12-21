@@ -837,6 +837,28 @@ What the rule requires:
 **Earned by:** the PRISM 1.0.150 release read on 2026-12-21, where a `head -5` was reported as the complete
 asset list and nearly cut a mac x64 build that already existed.
 
+## 51. A gate that has never been dispatched is not a gate
+
+2026-12-21, the Al-Mahdi 1.0.38 publish. The publish step required a gate-store run measured against
+`almahdy-store-gate.pages.dev`, and refused the run it was given because that run had measured the
+production store. The workflow that creates the gate store, `almahdy-gate-store.yml`, had existed on main
+and had **zero runs**. It looked like coverage in every review that counted workflows; the store it was
+supposed to seed had never been created by it, so the requirement could not be met by anyone.
+
+A workflow file is a claim that a check can run. Only a run says it does.
+
+What the rule requires:
+- A required gate names the workflow that produces it, and the producing workflow has at least one run of
+  its own on record. A requirement whose producer has never run is not coverage; it is a step that will
+  refuse every cut until someone notices.
+- When a step requires evidence from another workflow, it names that workflow in the refusal - not only the
+  run id it was given - so the reader learns which workflow to dispatch rather than which id to hunt.
+- Adding a requirement and adding the thing that satisfies it are one change. A requirement landed alone is
+  a red queued for the next cut.
+
+**Earned by:** the Al-Mahdi 1.0.38 publish on 2026-12-21, which could not name a green gate-store run
+because the gate-store workflow had never been dispatched once.
+
 ## How this file is kept
 
 - A new rule lands here first, with its incident and the date, in the strongest form it was learned in.
