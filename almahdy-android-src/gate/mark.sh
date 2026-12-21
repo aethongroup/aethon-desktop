@@ -101,6 +101,21 @@ corner "$src" "the source mark"
 "$MAGICK" "$src" -trim +repage "$tmp/ink.png"
 echo "mark ink: $("$MAGICK" identify -format '%wx%h' "$tmp/ink.png")"
 
+# THE ADAPTIVE FOREGROUND IS ITS OWN DRAWING. Until now every surface was cut from the store's mark, so the
+# adaptive icon was the brown mark sitting on the blue ground: the launcher masks a background and a foreground
+# together, and the foreground was the one layer that had to be white. 1.0.45 shipped the blue ground and not the
+# foreground, so the home screen still showed the old flat brown mark - and every row in the chain agreed with
+# itself, because the bitmap under the mark had changed.
+# The legacy tile, the round tile, the cover and the splash stay cut from the store's mark: the brown mark is what
+# he asked for everywhere the app draws it. Only the two adaptive layers come from this source.
+fg_src="${FG_SRC:-$(cd "$(dirname "$0")/.." && pwd)/brand/adaptive-foreground.png}"
+[ -f "$fg_src" ] || { echo "FAIL: the adaptive foreground source $fg_src is not there, so the ten adaptive layers would be cut from the store mark again and the launcher would show the old mark on a new ground"; exit 1; }
+# White, and only white: the launcher masks this layer and tints it, and a soft-edged drawing carries grey
+# anti-aliasing on its edges. Colour is forced to white with the alpha kept, so the edges stay soft and every
+# opaque pixel is one colour - which is what the check below requires of every layer it writes.
+"$MAGICK" "$fg_src" -trim +repage -channel RGB -fill white -colorize 100 +channel "$tmp/fgink.png"
+echo "foreground source: $fg_src $("$MAGICK" identify -format '%wx%h' "$fg_src"), ink $("$MAGICK" identify -format '%wx%h' "$tmp/fgink.png")"
+
 for pair in mdpi:1 hdpi:1.5 xhdpi:2 xxhdpi:3 xxxhdpi:4; do
   d=${pair%%:*}; s=${pair##*:}
   lapx=$(awk -v s="$s" 'BEGIN{printf "%d", 48*s}')
@@ -142,7 +157,7 @@ for pair in mdpi:1 hdpi:1.5 xhdpi:2 xxhdpi:3 xxxhdpi:4; do
   adpx=$(awk -v s="$s" 'BEGIN{printf "%d", 108*s + 0.5}')
 
   p="$res/mipmap-$d/ic_launcher_foreground.png"
-  "$MAGICK" "$tmp/ink.png" -resize "${fgpx}x${fgpx}" -background none -gravity center -extent "${adpx}x${adpx}" "PNG32:$p"
+  "$MAGICK" "$tmp/fgink.png" -resize "${fgpx}x${fgpx}" -background none -gravity center -extent "${adpx}x${adpx}" "PNG32:$p"
   dims "$p" "ic_launcher_foreground $d" "$adpx" "$adpx"
   corner "$p" "ic_launcher_foreground $d"
   one_colour "$p" "ic_launcher_foreground $d"
@@ -151,7 +166,7 @@ for pair in mdpi:1 hdpi:1.5 xhdpi:2 xxhdpi:3 xxxhdpi:4; do
   # this layer with the user's own theme, and an icon with no monochrome layer gets a
   # tinted copy of the foreground instead, which is a second invented mark.
   p="$res/mipmap-$d/ic_launcher_monochrome.png"
-  "$MAGICK" "$tmp/ink.png" -resize "${fgpx}x${fgpx}" -background none -gravity center -extent "${adpx}x${adpx}" \
+  "$MAGICK" "$tmp/fgink.png" -resize "${fgpx}x${fgpx}" -background none -gravity center -extent "${adpx}x${adpx}" \
     -channel RGB -fill white -colorize 100 +channel "PNG32:$p"
   dims "$p" "ic_launcher_monochrome $d" "$adpx" "$adpx"
   corner "$p" "ic_launcher_monochrome $d"
