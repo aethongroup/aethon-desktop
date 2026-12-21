@@ -1,0 +1,124 @@
+name: Windows installer while the app is running (diagnostic)
+# Why this exists: FORGE's updater proof (run 50818186675) pressed Update now on an installed 1.0.52, wrote
+# "installing ... spawning it detached" and "the installer started as pid 6560; quitting so it can replace this
+# build", and ten minutes later the version on disk was still 1.0.52 with the app not running again.
+#
+# The same installer bytes were then measured on clean machines with no app running (run 50821433498, sha
+# 580c3f63b05404f3cbed1f8bb9e2177124d73cefc5a1f2b091832a694daabeea) and they installed in every shape: /S alone
+# exit 0 into %LOCALAPPDATA%\Programs\FORGE, /S /D under Program Files exit 0, /S /D under the profile exit 0.
+# So the package and the silent switch are not the defect, and the directory the proof reads is the directory a
+# plain /S install writes to.
+#
+# The one condition that differs between the two measurements is that in the proof the app was alive when the
+# installer started - its own log has the installer at 14:08:12.329 and the app's exit at 14:08:13.647, 1.3 s
+# later. This workflow measures that condition directly: install the from-build, start it, run the to-build's
+# installer while it is running, and read the installer's exit code and the version on disk afterwards.
+#
+# Two argument shapes, because the shell's own call is /S --updated and a shape measured with a different call
+# is a claim about the harness:
+#   S          - /S alone
+#   S-updated  - /S --updated, the exact call forge-desk-src/main.js makes
+#
+# A non-move here is the finding and the job goes red for it. A move means the running-app condition is not the
+# cause and the next question is what else differs in the proof's machine.
+on:
+  workflow_dispatch:
+    inputs:
+      from_tag:
+        description: The installed build the app starts from.
+        required: true
+        default: 'forge-desktop-v1.0.52'
+        type: string
+      to_tag:
+        description: The release whose installer is run while the app is up.
+        required: true
+        default: 'forge-desktop-v1.0.53'
+        type: string
+      asset:
+        description: The installer asset name pattern on both tags.
+        required: true
+        default: 'FORGE-Setup-*.exe'
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ inputs.from_tag }}-${{ inputs.to_tag }}
+  cancel-in-progress: false
+jobs:
+  while-running:
+    name: installer while running (${{ matrix.shape }})
+    runs-on: windows-2022
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shape: [S, S-updated]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            .github
+          sparse-checkout-cone-mode: true
+      - name: Download both installers
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force -Path $env:RUNNER_TEMP\inst | Out-Null
+          gh release download "${{ inputs.from_tag }}" -R "${{ github.repository }}" -p "${{ inputs.asset }}" -D $env:RUNNER_TEMP\inst
+          gh release download "${{ inputs.to_tag }}" -R "${{ github.repository }}" -p "${{ inputs.asset }}" -D $env:RUNNER_TEMP\inst
+          Get-ChildItem $env:RUNNER_TEMP\inst -Filter *.exe | ForEach-Object { "downloaded: $($_.Name) $($_.Length) bytes" }
+          $all = @(Get-ChildItem $env:RUNNER_TEMP\inst -Filter *.exe)
+          if ($all.Count -ne 2) { Write-Host "::error::expected two installers, found $($all.Count)"; exit 3 }
+          # the from-build is the older of the two by name; the FileVersion read below is what decides the result
+          $sorted = $all | Sort-Object Name
+          "FROM_EXE=$($sorted[0].FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "TO_EXE=$($sorted[1].FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "FROM_EXE=$($sorted[0].FullName)"
+          "TO_EXE=$($sorted[1].FullName)"
+      - name: Install the from-build silently and read its version
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $p = Start-Process -FilePath $env:FROM_EXE -ArgumentList '/S' -PassThru -Wait
+          "installer exit: $($p.ExitCode)"
+          $exe = Join-Path $env:LOCALAPPDATA 'Programs\FORGE\FORGE.exe'
+          if (-not (Test-Path $exe)) { Write-Host "::error::the from-build did not install to $exe"; exit 3 }
+          $before = (Get-Item $exe).VersionInfo.FileVersion
+          "version before: '$before'"
+          "APPEXE=$exe" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "VERSION_BEFORE=$before" | Out-File -FilePath $env:GITHUB_ENV -Append
+      - name: Start the app and confirm it is alive
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $app = Start-Process -FilePath $env:APPEXE -PassThru
+          Start-Sleep -Seconds 15
+          $live = Get-Process -Name FORGE -ErrorAction SilentlyContinue
+          if (-not $live) { Write-Host "::error::the app did not stay up, so the running-app condition was not measured"; exit 3 }
+          "the app is running: pid $($live[0].Id), $($live.Count) process(es)"
+          "APPPID=$($live[0].Id)" | Out-File -FilePath $env:GITHUB_ENV -Append
+      - name: Run the to-build's installer while the app is running
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $shape = '${{ matrix.shape }}'
+          $switches = if ($shape -eq 'S-updated') { @('/S', '--updated') } else { @('/S') }
+          "running: $env:TO_EXE $($switches -join ' ')"
+          $live = Get-Process -Name FORGE -ErrorAction SilentlyContinue
+          "the app is alive at the moment the installer starts: $([bool]$live)"
+          $sw = [Diagnostics.Stopwatch]::StartNew()
+          $p = Start-Process -FilePath $env:TO_EXE -ArgumentList $switches -PassThru -Wait
+          $sw.Stop()
+          "installer exit: $($p.ExitCode) after $([int]$sw.Elapsed.TotalSeconds) s"
+          Start-Sleep -Seconds 20
+          $after = (Get-Item $env:APPEXE).VersionInfo.FileVersion
+          $stillLive = Get-Process -Name FORGE -ErrorAction SilentlyContinue
+          "version before: '$env:VERSION_BEFORE', version after: '$after', expected from tag ${{ inputs.to_tag }}"
+          "the app is running after the install: $([bool]$stillLive)"
+          if ($after -eq $env:VERSION_BEFORE) {
+            Write-Host "::error::the installer ran while the app was up and the version did not move ('$after'); exit code $($p.ExitCode). This reproduces the updater proof's non-move."
+            exit 1
+          }
+          "the installer moved the build from '$env:VERSION_BEFORE' to '$after' while the app was running"
