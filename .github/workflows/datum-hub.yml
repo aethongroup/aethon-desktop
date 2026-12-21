@@ -171,8 +171,17 @@ jobs:
           # it. Both documents come from one call, so they cannot disagree about one artifact.
           npm install --no-audit --no-fund
           npm version --no-git-tag-version --allow-same-version "${{ needs.version.outputs.version }}"
+          # THE SAME ID THE PHONE PACKAGE CARRIES. The android leg derives it from the tree with build-id.py
+          # and passes it as --build; these legs passed no --build at all, so the generator fell back to a
+          # commit-shaped id and one version shipped two ids - 1.1.23's APK said vdbafbe2 and its deb said
+          # vbecdd06, both true, neither labelled as the other kind. Derived here, from the same tree, by the
+          # same command, so the two packages of one version state one build.
+          HUB_BUILD=$(python3 "$GITHUB_WORKSPACE/tools/release/build-id.py" hub --from-tree ui)
+          test -n "$HUB_BUILD" || { echo "FAIL: the hub's web tree derived no build id, so this package cannot name the one the phone package carries" >&2; exit 1; }
+          echo "the tree this package carries derives $HUB_BUILD"
           node desktop-identity.mjs \
             --version "${{ needs.version.outputs.version }}" \
+            --build "$HUB_BUILD" \
             --commit "${{ needs.version.outputs.datum_hub_sha }}" \
             --publisher-commit "$GITHUB_SHA" \
             --run-id "$GITHUB_RUN_ID" \
@@ -232,8 +241,17 @@ jobs:
           # it. Both documents come from one call, so they cannot disagree about one artifact.
           npm install --no-audit --no-fund
           npm version --no-git-tag-version --allow-same-version "${{ needs.version.outputs.version }}"
+          # THE SAME ID THE PHONE PACKAGE CARRIES. The android leg derives it from the tree with build-id.py
+          # and passes it as --build; these legs passed no --build at all, so the generator fell back to a
+          # commit-shaped id and one version shipped two ids - 1.1.23's APK said vdbafbe2 and its deb said
+          # vbecdd06, both true, neither labelled as the other kind. Derived here, from the same tree, by the
+          # same command, so the two packages of one version state one build.
+          HUB_BUILD=$(python3 "$GITHUB_WORKSPACE/tools/release/build-id.py" hub --from-tree ui)
+          test -n "$HUB_BUILD" || { echo "FAIL: the hub's web tree derived no build id, so this package cannot name the one the phone package carries" >&2; exit 1; }
+          echo "the tree this package carries derives $HUB_BUILD"
           node desktop-identity.mjs \
             --version "${{ needs.version.outputs.version }}" \
+            --build "$HUB_BUILD" \
             --commit "${{ needs.version.outputs.datum_hub_sha }}" \
             --publisher-commit "$GITHUB_SHA" \
             --run-id "$GITHUB_RUN_ID" \
