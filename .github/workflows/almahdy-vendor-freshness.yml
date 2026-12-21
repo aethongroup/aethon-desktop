@@ -1,0 +1,61 @@
+name: The Al-Mahdi store copy is the head of its source
+
+# aethongroup/almahdy is private and its Actions are billing-blocked, so the store deploys from a copy
+# vendored into almahdy-store-src. A copy nothing compares against its source is a stale artifact with a
+# date on it: on 2026-12-21 it was ten commits behind, including a customer-name matching fix and a
+# truncated-name fix, and only an hourly human-driven sweep noticed. So the comparison runs here, on the
+# branch, and it fails - a copy the deploy builds from gets a check that refuses, not a sync that runs
+# quietly.
+#
+# Exit 3 is a refusal too: without a credential that can read the private source, the freshness was not
+# measured, and an unmeasured copy is not a fresh one. The step says so in words rather than passing.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'almahdy-store-src/**'
+      - 'tools/ci/almahdy-vendor-check.mjs'
+      - '.github/workflows/almahdy-vendor-freshness.yml'
+  schedule:
+    # Once a day, because the source moves without touching this repository: a push-only check would only
+    # ever catch a copy that was already updated.
+    - cron: '20 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  freshness:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: The token this job needs, read before it is used
+        shell: bash
+        env:
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why "reading the private source repository this copy came from"
+      - name: The copy names the head of the source
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -uo pipefail
+          rc=0
+          node tools/ci/almahdy-vendor-check.mjs || rc=$?
+          case "$rc" in
+            0) echo "the vendored copy is the head of aethongroup/almahdy" ;;
+            1) echo "::error::almahdy-store-src is behind aethongroup/almahdy. The store deploys from this copy, so the published app would be built from a tree that no longer exists. Update the copy and PROVENANCE.json in one commit, then run this check again."; exit 1 ;;
+            3) echo "::error::COULD-NOT-RUN: the freshness of almahdy-store-src was not measured (no credential, or a source this token cannot read). An unmeasured copy is not a fresh one."; exit 3 ;;
+            *) echo "::error::the vendor check exited $rc, which is neither pass, behind, nor could-not-run"; exit "$rc" ;;
+          esac
+      - name: Every secret this job needed was read through the guard
+        if: always()
+        run: bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN
