@@ -26,6 +26,7 @@
     "files": [
       "main.js",
       "updatelog.cjs",
+      "ota-card.js",
       "barpreload.js",
       "app/**/*",
       "icon.png",

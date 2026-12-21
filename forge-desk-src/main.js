@@ -125,6 +125,16 @@ function createWindow() {
   win.view.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('app://')) { e.preventDefault(); openExternal(url); } });
   win.bar.webContents.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(BAR_HTML));
   win.view.webContents.once('did-finish-load', aethonMarkFrame);
+  /* The update card. FORGE's desktop page had no update control at all: app/ota.js in this tree is the
+     phone's card and returns early without the AethonUpdate plugin, so on Windows nothing was drawn and
+     nothing called aethonUpdater.check - proof run 50751719150 shows 1.0.41 writing its start line and
+     never asking the feed. Injected after the load so the shipped index.html stays the web build's. */
+  win.view.webContents.once('did-finish-load', () => {
+    try {
+      const cardPath = path.join(__dirname, 'ota-card.js');
+      if (fs.existsSync(cardPath)) win.view.webContents.executeJavaScript(fs.readFileSync(cardPath, 'utf8')).catch(() => {});
+    } catch (e) { try { forgeUpdateLog('update card: could not be injected: ' + ((e && e.message) || e)); } catch (x) {} }
+  });
   win.view.webContents.loadURL('app://forge/index.html');
   win.on('resize', layout); win.on('maximize', layout); win.on('unmaximize', layout);
   win.on('closed', () => { win = null; });

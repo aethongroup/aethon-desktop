@@ -48,7 +48,7 @@
     {
       "product": "FORGE",
       "selector": "#aethonOtaCard [data-now]",
-      "source": "forge-desk-src/app/ota.js",
+      "source": "forge-desk-src/ota-card.js",
       "handle": "data-now"
     },
     {
