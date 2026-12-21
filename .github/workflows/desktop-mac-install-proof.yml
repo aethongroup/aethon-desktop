@@ -124,7 +124,7 @@ jobs:
           # WHICH APP IS ASKED OF THE DMG. A caller that has to name the bundle before it may run is a caller
           # that either guesses or does not run, and a guessed name fails a dmg that is fine. The volume is the
           # authority: exactly one .app or this refuses and says what it saw.
-          APP="${APP}"
+          APP="${APP:-}"
           if [ -z "$APP" ]; then
             FOUND=$(cd "$MNT" && ls -d *.app 2>/dev/null || true)
             N=$(printf '%s\n' "$FOUND" | grep -c . || true)

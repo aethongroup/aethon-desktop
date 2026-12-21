@@ -50,7 +50,7 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "artifactName": "FORGE-Setup.${ext}"
+      "artifactName": "FORGE-Setup-${version}.${ext}"
     },
     "mac": {
       "target": [
@@ -76,7 +76,7 @@
       "category": "Utility;",
       "maintainer": "DATUM <hello@datumhq.pages.dev>",
       "synopsis": "FORGE website builder",
-      "artifactName": "FORGE-Linux-${arch}.${ext}"
+      "artifactName": "FORGE-Linux-${arch}-${version}.${ext}"
     },
     "deb": {
       "afterInstall": "build/after-install.sh"
