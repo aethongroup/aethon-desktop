@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Does the APK still wrap the page the store serves now?
 #
-#   tools/release/apk-page-vs-store.sh --apk <file> --site <url>
+#   tools/release/apk-page-vs-store.sh --apk <file> --site <url> [--version <x.y.z>]
 #   tools/release/apk-page-vs-store.sh --self-test
 #
 # Why this exists. On 2026-12-16 run 49812488984 built an APK against page v9d6997b, a sibling lane
@@ -24,6 +24,18 @@ declare_refusal() { printf '  %-22s %s\n' "$1" "$2" >&2; }
 
 usage() {
   sed -n '2,4p' "$0" | sed 's/^# \{0,1\}//'
+}
+
+carried_label() { # <apk> -> the page label the APK says it wraps (almahdy-1.0.47), or empty
+  if [ -n "${APK_PAGE_STUB_LABEL:-}" ]; then printf '%s' "$APK_PAGE_STUB_LABEL"; return 0; fi
+  unzip -p "$1" assets/version.json 2>/dev/null | python3 -c '
+import json, sys
+try:
+    d = json.load(sys.stdin)
+except Exception:
+    print("")
+    sys.exit(0)
+print(d.get("b") or "")'
 }
 
 carried_id() { # <apk> -> the page id the APK says it wraps, or empty
@@ -51,11 +63,28 @@ except Exception:
 print(d.get("id") or "")'
 }
 
-run() { # <apk> <site>
-  local apk="$1" site="$2" carried live
+run() { # <apk> <site> [version]
+  local apk="$1" site="$2" want="${3:-}" carried live label
   if [ ! -f "$apk" ]; then
     echo "COULD-NOT-RUN: $apk is not a file, so the page inside it was not read"
     return 3
+  fi
+  # THE RULE THIS ROW WAS MISSING, added 2026-12-22. It compared the APK's page id with the store's, and on 1.0.47 both
+  # said v00c93f7 - the APK had been built at 22:44, before the store deploy moved the page - so the two agreed with
+  # each other and the row printed PASS over a package carrying the previous version's page under a new version
+  # number. Two things that are both behind cannot disagree. So when the release's version is named, the APK's own
+  # page label has to name it: almahdy-1.0.47 for 1.0.47. A package wrapping last version's page is refused here.
+  label=$(carried_label "$apk")
+  if [ -n "$want" ]; then
+    if [ -z "$label" ]; then
+      echo "FAIL: the APK carries no page label in assets/version.json, so which version's page it wraps cannot be said. This release is $want."
+      return 1
+    fi
+    case "$label" in
+      *"$want"*) : ;;
+      *) echo "FAIL: the APK carries page label $label and this release is $want - the package wraps another version's page. The build fetched the page before the store deploy moved it, so the app's own copy is behind the number on the tin."
+         return 1 ;;
+    esac
   fi
   carried=$(carried_id "$apk")
   if [ -z "$carried" ]; then
@@ -68,7 +97,7 @@ run() { # <apk> <site>
     return 3
   fi
   if [ "$live" = "$carried" ]; then
-    echo "PASS: the APK wraps page $carried and the store serves $carried"
+    echo "PASS: the APK wraps page $carried${want:+ (label $label, this release is $want)} and the store serves $carried"
     return 0
   fi
   echo "FAIL: this APK was built against page $carried and the store serves $live now. A sibling lane published while this run was going, so the app would open a page nobody checked in this build. Re-cut against the page the store serves now - a retry of this run ships the same APK and the same mismatch."
@@ -80,11 +109,11 @@ self_test() {
   st=$(mktemp -d)
   trap 'rm -rf "$st"' RETURN
 
-  case_run() { # <name> <expected rc> <expected text> <carried> <live> [<real apk>]
-    local name="$1" want_rc="$2" want_txt="$3" c="$4" l="$5" apk="${6:-$st/present.apk}"
+  case_run() { # <name> <expected rc> <expected text> <carried> <live> [<real apk>] [<label>] [<version>]
+    local name="$1" want_rc="$2" want_txt="$3" c="$4" l="$5" apk="${6:-$st/present.apk}" lab="${7:-}" ver="${8:-}"
     [ -f "$apk" ] || : > "$apk"
     rc=0
-    out=$(APK_PAGE_STUB_CARRIED="$c" APK_PAGE_STUB_LIVE="$l" run "$apk" "https://store.example" 2>&1) || rc=$?
+    out=$(APK_PAGE_STUB_CARRIED="$c" APK_PAGE_STUB_LIVE="$l" APK_PAGE_STUB_LABEL="$lab" run "$apk" "https://store.example" "$ver" 2>&1) || rc=$?
     if [ "$rc" -ne "$want_rc" ]; then
       bad=$((bad + 1)); printf 'SELF-TEST FAIL %s: exit %s, wanted %s\n%s\n' "$name" "$rc" "$want_rc" "$out"
     elif ! printf '%s' "$out" | grep -qF "$want_txt"; then
@@ -98,6 +127,15 @@ self_test() {
   # refuses by name and tells the reader to re-cut rather than to retry.
   case_run store-moved 1 "Re-cut against the page the store serves now" v9d6997b v836a098
   case_run store-moved-names-retry 1 "a retry of this run ships the same APK" v9d6997b v836a098
+  # THE CASE THAT ACTUALLY HAPPENED, 1.0.47: the APK was built before the store deploy moved the page, so its own
+  # label says the previous version while the release is the new one - and the old rule passed it, because the APK and
+  # the store both said the same old page. Two things that are both behind cannot disagree.
+  case_run label-behind 1 "the package wraps another version's page" v00c93f7 v00c93f7 "" almahdy-1.0.45 1.0.47
+  case_run label-behind-names-both 1 "carries page label almahdy-1.0.45 and this release is 1.0.47" v00c93f7 v00c93f7 "" almahdy-1.0.45 1.0.47
+  # The same page on both sides and the right label: the quiet case, now with the version named.
+  case_run label-current 0 "PASS: the APK wraps page v836a098" v836a098 v836a098 "" almahdy-1.0.47 1.0.47
+  # A package with no label at all cannot say which version's page it wraps.
+  case_run label-missing 1 "carries no page label" v836a098 v836a098 "" "" 1.0.47
   # The quiet case: one page on both sides.
   case_run same-page 0 "PASS: the APK wraps page v836a098 and the store serves v836a098" v836a098 v836a098
   # A store that did not answer is not a red against the APK.
@@ -134,15 +172,16 @@ PY
   echo "SELF-TEST: every case behaved as declared"
 }
 
-apk=""; site=""
+apk=""; site=""; version=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --apk) apk="${2:-}"; shift 2 ;;
     --site) site="${2:-}"; shift 2 ;;
+    --version) version="${2:-}"; shift 2 ;;
     --self-test) self_test; exit $? ;;
     -h|--help) usage; exit 0 ;;
     *) echo "unknown argument: $1" >&2; usage >&2; exit 2 ;;
   esac
 done
 [ -n "$apk" ] && [ -n "$site" ] || { usage >&2; exit 2; }
-run "$apk" "$site"
+run "$apk" "$site" "${version:-}"
