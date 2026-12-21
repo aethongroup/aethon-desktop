@@ -64,6 +64,11 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: '958e5017e0e74e6858938ea978382ae9'
           GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          # deploy.sh writes its build log outside the published tree, at /downloads/deploy-logs by default -
+          # a laptop path. On a runner that mkdir is refused at the root and the run dies before its first
+          # gate (measured: run 50876044489, "mkdir: Permission denied", one second in). The variable exists
+          # for exactly this, so the log moves and nothing else does: same script, same gates, same refusal.
+          DEPLOY_LOG_DIR: ${{ runner.temp }}/deploy-logs
         run: |
           set -e
           if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
