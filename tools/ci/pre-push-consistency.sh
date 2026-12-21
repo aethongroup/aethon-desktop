@@ -59,6 +59,23 @@ while [ $# -gt 0 ]; do
       out3=$(RULES_FILE="$d/rules" CHANGED_PATHS="lucid-web/app.js" bash "$0" --changed 2>&1); rc3=$?
       printf '%s' "$out3" | grep -q '^FAIL  a rule in another lane' || { echo "self-test FAILED: a rule inside the push did not run"; bad=1; }
       printf '%s' "$out3" | grep -q 'FAIL (3)' || { echo "self-test FAILED: with the lucid rule in scope the failure count is wrong"; bad=1; }
+      # A RULE THAT CANNOT RUN IS NOT A FAILURE, AND THE COUNTER IS WHERE THAT WAS BROKEN. Measured 2026-12-21:
+      # the failed counter was incremented before the exit code was read, so a rule exiting 3 appeared in the
+      # FAIL list and the could-not-run list at once, and a run of seven "reds" was really two reds and four
+      # rules that had measured nothing. Reading the rule's own message could never have shown it - the bug was
+      # in the counting - so the case lives here, where the counting is what is tested.
+      printf 'a rule that measures nothing|sh -c "echo COULD-NOT-RUN: no tree here; exit 3"|\na rule that passes|true|\n' > "$d/blind"
+      out4=$(RULES_FILE="$d/blind" bash "$0" 2>&1); rc4=$?
+      printf '%s' "$out4" | grep -q '^COULD-NOT-RUN  a rule that measures nothing' || { echo "self-test FAILED: a rule exiting 3 was not reported as COULD-NOT-RUN"; bad=1; }
+      if printf '%s' "$out4" | grep -q '^FAIL ('; then echo "self-test FAILED: a rule that measured nothing was counted as a failure as well - that is the double count"; bad=1; fi
+      printf '%s' "$out4" | grep -q '^COULD-NOT-RUN (1)' || { echo "self-test FAILED: the could-not-run bucket did not count the rule once"; bad=1; }
+      [ "$rc4" -eq 1 ] || { echo "self-test FAILED: a must-have rule that could not run exited $rc4, not 1 - a gate that cannot run is a refusal"; bad=1; }
+      # and an EXTERNAL rule that cannot run is reported without refusing, because the tree it needs lives in
+      # another repository and a partial clone must not freeze every push.
+      printf 'generated-tree: another repo owns this tree|sh -c "exit 3"|\na rule that passes|true|\n' > "$d/ext"
+      out5=$(RULES_FILE="$d/ext" bash "$0" 2>&1); rc5=$?
+      printf '%s' "$out5" | grep -q '^COULD-NOT-RUN-external (1)' || { echo "self-test FAILED: an external rule that could not run was not reported in its own bucket"; bad=1; }
+      [ "$rc5" -eq 0 ] || { echo "self-test FAILED: an external rule that could not run refused a push (exit $rc5); a partial clone would be frozen by a tree this repository does not carry"; bad=1; }
       rm -rf "$d"
       [ "$bad" -eq 0 ] && echo "self-test passed: a passing rule passes, a failing rule fails, a rule's own reason reaches the lane, the count is right, and the run exits 1 so the commit stops, and a rule outside the push is skipped and named rather than failed"
       exit "$bad"
@@ -372,9 +389,14 @@ if [ "$failed" -gt 0 ] || [ "$couldnotrun" -gt 0 ]; then
   echo "Fix the tree, or fix what has to agree with it, then commit. Nothing here needs the network."
   exit 1
 fi
+# A PASSING RUN STILL SAYS WHAT IT COULD NOT MEASURE. "All rules passed" over a run where three rules measured
+# nothing is the same lie as calling them reds, one bucket over: the difference is that this one flatters.
 if [ "$skipped" -gt 0 ]; then
   printf 'RESULT: all %s cheap consistency rule(s) in this push passed (%s skipped by scope, %s could not run); the %s inherited rule(s) not run measure none of what this push touches:%s\n' "$ran" "$skipped" "$couldnotrun" "$skipped" "$skipped_names"
-  exit 0
+else
+  printf 'RESULT: all %s cheap consistency rule(s) passed - the strings, the brand names and the build id in this tree agree with each other.\n' "$ran"
 fi
-printf 'RESULT: all %s cheap consistency rule(s) passed - the strings, the brand names and the build id in this tree agree with each other.\n' "$ran"
+if [ "$externalblind" -gt 0 ]; then
+  printf 'COULD-NOT-RUN-external (%s) - these need a tree from another repository, so this checkout could not measure them and CI does. Not a red, and not a pass:%s\n' "$externalblind" "$external_names"
+fi
 exit 0
