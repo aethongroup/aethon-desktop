@@ -1683,6 +1683,37 @@ jobs:
           # behind the position rule is not known - a synthetic 130-rule table applied its last rule - so it
           # is stated as a measurement and nothing more.
 
+      - name: Converge the feed on the newest published release, inside this job
+        # A BURST LEAVES THE FEED BEHIND, and waiting does not fix it.
+        #
+        # Measured 2026-12-21: six releases landed inside twenty minutes (lucid payload, forge payload, prism
+        # desktop, prism android, orion android, prism web). The refresh group allows one run to execute and
+        # one to wait, and a newer arrival displaces the waiting one, so the run that finally executes sees
+        # whatever the API held when it started and the feed settles behind - with nothing red, because every
+        # individual run did its own job correctly. The feed sat at 11:01Z for forty minutes and ORBIT's cut
+        # went red on it: its updater proof polled forty rounds and the android row never moved off 0.6.5.
+        #
+        # So the refresh converges instead of queuing. This asks the same question the gate asks - does every
+        # row name the newest published release that can serve it - and regenerates through the same generator
+        # when the answer is no, bounded to three rounds. It never fails the job: the gate below still makes
+        # the verdict, so a burst costs a minute and a red still means a row is genuinely behind.
+        run: |
+          set -uo pipefail
+          test -f downloads/versions.json || { echo "COULD-NOT-RUN: no downloads/versions.json to converge"; exit 0; }
+          for round in 1 2 3; do
+            if node tools/release/feed-newest-assert.mjs --feed downloads/versions.json --families tools/release/router-families.json > /tmp/converge.txt 2>&1; then
+              echo "round $round: every row names the newest published release that can serve it"
+              exit 0
+            fi
+            echo "round $round: the feed is behind - $(grep -m1 -E 'FAIL|behind' /tmp/converge.txt | cut -c1-300)"
+            if [ "$round" = 3 ]; then
+              echo "three rounds and the feed is still behind; the gate below decides, and its red will name the row"
+              exit 0
+            fi
+            node tools/release/derive-downloads.mjs --out downloads --commit "$GITHUB_SHA" --allow-dropped-fields --no-check-links | tail -3
+            node tools/release/mirror-version-redirects.mjs --dir downloads >/dev/null 2>&1 || true
+            sleep 20
+          done
       - name: A tree the feed gate refuses is not published, whichever path produced it
         # THE SECOND WRITER IS GATED TOO. This job publishes downloads/ to the same datum-dl project the site
         # job publishes to, and until now only the site job ran the feed-newest gate. On 2026-12-17 and 18 the
