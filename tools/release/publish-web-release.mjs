@@ -508,7 +508,10 @@ async function main() {
   const plan = planAssets({
     existing: have, assetName, wantSha,
     existingPair: pairFromBody(release.body),
-    wantPair: { build: 'v' + build, server: server || '' },
+    /* The version belongs in the pair the caller compares, not only in the tag: without it the sibling
+       guard read this deploy's version as unknown, matched it against a release that records none, and
+       refused EON 1.12.34's deploy twice for the change that exists to allow it. */
+    wantPair: { build: 'v' + build, server: server || '', version } ,
     wantVersion: version,
   });
   if (plan.refuse) {
