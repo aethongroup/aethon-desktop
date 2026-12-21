@@ -648,7 +648,7 @@ function hideSpl(){netrep('data landed');if(window.__APPMODE){
 setTimeout(hideSpl,6000);
 function maybeWelcome(){try{if(!WEL_ON||!S||!S.me||DEMO)return;const k='mh_wel_'+S.me.id;if(localStorage.getItem(k)&&!QS.has('welcome'))return;if(!QS.has('welcome')&&!/مدير/.test(S.me.name||''))return;if(document.getElementById('wel'))return;const m=$('#m');m.insertAdjacentHTML('afterbegin',`<div class="wel" id="wel"><img class="wm" src="/icon-512.png?v=__BUILD__" width="64" height="64" alt="" draggable="false"><h2>أهلًا يا ${esc((S.wel&&S.wel.to)||S.me.name||'')}</h2><p>البرنامج ده اتعمل مخصوص عشانك، علشان حسابات التشوينة تبقى أسهل وأوضح.</p><p>أتمنى يعجبك ويفيدك.</p>${(S.wel&&S.wel.from)?`<div class="sg">${esc(S.wel.from)}</div>`:''}<button onclick="closeWel()">تمام</button></div>`)}catch(e){}}
 function closeWel(){try{localStorage.setItem('mh_wel_'+S.me.id,'1')}catch(e){}const e=document.getElementById('wel');if(e)e.remove()}
-let IP=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();IP=e;if(S&&tab=='more')render()});
+/* The beforeinstallprompt listener that lived here is gone with the button it fed: see instCard(). */
 const isApp=()=>!!window.__APPMODE||!!(window.AlmahdyProbe)||/Almahdy-Android\//.test(navigator.userAgent||'')||((window.matchMedia&&(matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches))||navigator.standalone);
 
 /* ===== نسخة كاملة + مسح كل البيانات ===== */
@@ -684,8 +684,38 @@ function wipeType(){modal(`<h3 style="color:var(--r)">تأكيد المسح</h3>
 async function wipeGo(){const v=(document.getElementById('wph')||{}).value||'';const r=await api('wipe',{phrase:v.trim()});if(r.s==200){wiped()}else{modal();toast('ماتمسحش')}}
 
 function stoCard(){const v=localStorage.getItem('mh_persist');const ok=v=='1';return `<div class="card"><div class="row" style="justify-content:space-between;align-items:center"><b>التخزين</b><b class="${ok?'pos':'neg'}">${v==null?'بنتأكد...':ok?'مأمّن':'مش مأمّن'}</b></div><div class="mut" style="margin-top:6px">${ok?'المتصفح ضامن إن بيانات البرنامج على الموبايل ده ماتتمسحش لوحدها.':'المتصفح ممكن يمسح بيانات البرنامج لو الموبايل ضاق. اللي لسه ماتسجلش على السيرفر هو اللي في خطر، فخلّي النت شغال.'}</div></div>`}
-function instCard(){if(isApp())return '';return `<div class="card"><h3>ثبّت البرنامج على الموبايل</h3>${IP?`<div class="mut" style="margin-bottom:10px">هيبقى له أيقونة على الشاشة الرئيسية ويفتح على طول.</div><button class="btn g" onclick="doInst()">تثبيت</button>`:`<div class="mut">من قايمة المتصفح (النقط التلاتة فوق) اختار «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».</div>`}</div>`}
-async function doInst(){if(!IP)return;IP.prompt();try{await IP.userChoice}catch(e){}IP=null;render()}
+/* THE INSTALL CARD OFFERS THE PROGRAM, NOT THE BROWSER'S PROMPT.
+   His rule, 2026-12-21: every program must be a real install, and a web-app prompt is the substitute he
+   refuses. Until today this card offered only beforeinstallprompt - or a sentence sending the person into the
+   browser menu - and isApp() hid it from anyone who already had the APK, so the only people shown it were the
+   ones it could not help. It now links the real APK on the download route, and it states the version that link
+   actually hands over, read from the route rather than from this page's build: on 2026-12-21 the page was
+   1.0.43 while the only published APK was 1.0.32, and a card saying 1.0.43 over a link that gives 1.0.32 would
+   be the same lie in a better wrapper. No build on the route means the card says so and links nothing. */
+let APR=null;
+async function readApk(){
+ try{
+  const r=await fetch('https://datum-dl.pages.dev/version/almahdy/android',{cache:'no-store',headers:{accept:'application/json'}});
+  const j=await r.json().catch(()=>null);
+  if(r.status===200&&j&&j.state==='build'&&j.version)APR={ok:true,version:String(j.version),url:'https://datum-dl.pages.dev/dl/almahdy/android'};
+  else APR={ok:false,why:(j&&(j.code||j.error))?String(j.code||j.error):('HTTP '+r.status)};
+ }catch(e){APR={ok:false,why:'الشبكة ماردتش'}/* the network did not answer */}
+ try{if(S&&tab=='more')render()}catch(e){}
+}
+function instCard(){
+ if(isApp())return '';
+ if(APR===null){readApk();return '<div class="card"><h3>نزّل البرنامج على الموبايل</h3><div class="mut">بنجيب آخر إصدار…</div></div>'}
+ const pv=(String(BUILD).match(/\d+\.\d+\.\d+/)||[''])[0];
+ let b;
+ if(APR.ok){
+  b='<div class="mut" style="margin-bottom:10px">ملف APK بيتثبت على الموبايل وبيشتغل من غير المتصفح.</div>'
+   +'<a class="btn g" style="display:block;text-align:center;text-decoration:none" href="'+esc(APR.url)+'">نزّل الإصدار '+esc(APR.version)+' (APK)</a>';
+  if(pv&&APR.version!==pv)b+='<div class="mut" style="margin-top:8px">الصفحة دي إصدار '+esc(pv)+'، والملف المتاح دلوقتي '+esc(APR.version)+'. نزّل المتاح، وأول ما إصدار '+esc(pv)+' ينزل هتلاقيه هنا.</div>';
+ }else{
+  b='<div class="mut">مفيش ملف APK منشور دلوقتي'+(APR.why?' ('+esc(APR.why)+')':'')+'.</div>';
+ }
+ return '<div class="card"><h3>نزّل البرنامج على الموبايل</h3>'+b+'</div>';
+}
 async function start(){askPersist();applyTheme();$('#nav').innerHTML='';netrep('page build '+BUILD+' start, bridge='+(window.AlmahdyProbe?typeof window.AlmahdyProbe.shell:'none'));drawShell();if(!window.__APPMODE)dropMark('browser-shell');/* in a browser the shell is on screen and the mark has done its job before the state is asked for; inside the wrapper the mark stays until the card has actually painted (shellReady), because dropping it on the DOM write is what left two frames of empty canvas in run 188 */if(DEMO){S=demo();tok='x';render();hideSpl();return}/* demo link is only for previews: without this the page's own opening mark never clears */
  if(tok){let shown=false;const c0=curUid&&localStorage.getItem('mh_cache_'+curUid);if(c0){try{SV=JSON.parse(c0);recompute();loadPersist(SV.me.id);if(!QS.get('tab')&&SV.me.start)tab=SV.me.start;entryEnd();render();shown=true;hideSpl();maybeWelcome()}catch(_){SV=null;S=null}}
  let WHY='srv';try{const r=await api('state');if(r.s==200){loadPersist(r.j.me.id);setServer(r.j);/* الحالة وصلت من السيرفر: الخط ده هو اللي بيقولها، وبمدة من أول الصفحة. الـgate بيقيس المدة من السطر ده بدل ما يخمّن من الشاشة، ومن غير سطر اسمه واضح مفيش حد يعرف إذا كانت وصلت ولا لأ. */try{pgrep('data ready ms='+_ms())}catch(_){}if(!shown&&!QS.get('tab')&&r.j.me&&r.j.me.start)tab=r.j.me.start;setSt(true);entryEnd();render();flush();hideSpl();maybeWelcome();return}WHY=(r.j&&r.j.error=='html')?'bad':'srv';throw new Error('state')}catch(e){if(tok){if(shown){setSt(false,WHY);return}const c=curUid&&localStorage.getItem('mh_cache_'+curUid);if(c){try{SV=JSON.parse(c);recompute();try{pgrep('state from cache ms='+_ms())}catch(_){}loadPersist(SV.me.id);if(!QS.get('tab')&&SV.me.start)tab=SV.me.start;setSt(false,WHY);entryEnd();render();hideSpl();return}catch(_){}}hideSpl();$('#m').innerHTML='<div class="card">'+(WHY=='bad'?'السيرفر رجّع رد مش مفهوم. استنى شوية وجرّب تفتح التطبيق تاني.':'مافيش اتصال، وده أول فتح على الموبايل ده. افتح التطبيق مرة وإنت متصل بالنت.')+'</div>'}return}}
