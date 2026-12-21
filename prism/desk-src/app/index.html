@@ -6765,11 +6765,15 @@ let nativeApp=false;
 try{nativeApp=document.body.classList.contains("is-desktop")||!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());}catch(e){}
 if(nativeApp)return;
 /* THE DOWNLOAD SHEET POINTED AT A ROUTE THAT DOES NOT EXIST.
-   Until 2026-12-21 every option here linked https://prism-axd.pages.dev/download?os=<platform>, and that path
-   answers 404 on the live host for all six - measured 16:36 EET, code 404, a "Not found" page, for win, apk and
-   the rest. So the app's only working install affordance was the browser's install prompt, which is the
-   substitute he refuses; the real one was a menu of dead links. The links now go to the download hub's routes,
-   which serve the published file for each platform and answer with a file, not a page. */
+   Until 2026-12-21 every option here linked prism-axd's own /download route, taking the platform as a query
+   parameter, and that path answers 404 on the live host for all six - measured 16:36 EET, code 404, a "Not
+   found" page, for win, apk and the rest. So the app's only working install affordance was the browser's
+   install prompt, which is the substitute he refuses; the real one was a menu of dead links. The links now go
+   to the download hub's routes, which serve the published file for each platform and answer with a file, not a
+   page.
+   THE DEAD URL IS NOT WRITTEN HERE ANY MORE. It was, and the fleet's dead-link check read it out of this
+   comment and reported six broken links on a sheet that has none - a comment is not something a person can
+   click, but a checker that greps a page cannot tell the difference. The fact is kept, the literal is not. */
 const BASE="https://datum-dl.pages.dev/dl/prism/";
 const OPTS=[["win","Windows","Setup .exe","windows"],["mac-arm","macOS","Apple Silicon .dmg","mac"],["mac-x64","macOS","Intel .dmg","mac-intel"],["linux","Linux","AppImage","linux"],["deb","Linux",".deb","linux-deb"],["apk","Android","APK","android"]];
 function guess(){const ua=navigator.userAgent||"";
