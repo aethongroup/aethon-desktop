@@ -168,6 +168,7 @@ jobs:
           # A curl that fails inside a pipeline is a silent death under set -e with pipefail: on
           # 2026-12-15 this step printed its own script text and then nothing, and the run was red with
           # no reason in it. The fetch is separate from the parse now, and a failure names what came back.
+          VERSION="${{ inputs.version }}"
           SITE_JSON=$(curl -sS -m 30 "$SITE/version.json" 2>/tmp/site.err || true)
           SITE_BUILD=$(printf '%s' "$SITE_JSON" | jq -r '.build // empty' 2>/dev/null || true)
           test -n "$SITE_BUILD" || { echo "FAIL: $SITE/version.json did not answer a build id, so this payload's tag cannot name the tree it will hold. curl said: $(head -c 200 /tmp/site.err 2>/dev/null); the body was: $(printf '%s' "$SITE_JSON" | head -c 200)"; exit 1; }
@@ -190,7 +191,11 @@ jobs:
               TAG="${PREFIX}$(( LAST + 1 ))"
               echo "tag: $TAG (the next counter after $LAST)" ;;
             *)
-              TAG=$(printf '%s' "$FMT" | sed "s/{site_build}/$SITE_BUILD/") ;;
+              # THE VERSION IS PART OF THE NAME, because a tag made of the site's build alone cannot name a
+              # release whose number moved while the page stood still - EON 1.12.33 to 1.12.34 on 2026-12-21
+              # was exactly that, and its web row could not follow. A bytes-only release keeps the same
+              # version and therefore the same tag it makes today; a version-only release makes a new one.
+              TAG=$(printf '%s' "$FMT" | sed "s/{site_build}/$SITE_BUILD/; s/{version}/$VERSION/") ;;
           esac
           test -n "$TAG" || { echo "FAIL: the payload_tag format '$FMT' produced no tag"; exit 1; }
           if [ "$TAG" = "${{ inputs.tag }}" ]; then
