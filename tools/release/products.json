@@ -682,8 +682,7 @@
         "preload.js",
         "package.json",
         "drive-auth.js",
-        "updatelog.cjs",
-        "tools/drive-chain-selftest.js"
+        "updatelog.cjs"
       ],
       "web_dir": "app",
       "must_contain": {
