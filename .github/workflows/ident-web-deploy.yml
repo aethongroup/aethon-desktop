@@ -340,7 +340,10 @@ jobs:
           bash tools/ci/require-secret.sh RELEASE_TOKEN --why "the web package release this step publishes, which the job token cannot write"
           VERSION=$(python3 -c "import json;print(json.load(open('ident-web/version.json'))['version'])")
           SERVER=$(python3 -c "import json;print(json.load(open('ident-web/version.json')).get('server') or 'none')")
-          TAG="ident-web-${BUILD}-s${SERVER}"
+          # The tag shape is the one the download row already uses: ident-web-v<build>-s<server>, both ids
+          # without their own leading v (ident-web-v506d94d-s756d5a4). BUILD and SERVER both carry a v in
+          # version.json, so it is stripped here rather than left to make a second shape nobody parses.
+          TAG="ident-web-v${BUILD#v}-s${SERVER#v}"
           OUT="ident-${BUILD}-web.zip"
           # Written by python rather than zip(1): the archive is built from the deployed tree in a fixed order
           # with fixed timestamps, so the same tree produces the same bytes and a second cut of one build is
@@ -374,9 +377,12 @@ jobs:
           cat "$OUT.sha256"
           # A published package is never replaced: the router resolves /latest/ident/web to a file, and a
           # second release under one tag would let two different zips answer the same address.
-          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "FAIL: release $TAG already exists; a published web package is never replaced. Move the tree so the build id moves."
-            exit 1
+          # A published package is never replaced. A tag that already carries THIS build is the same cut
+          # done twice, which is a redeploy of unchanged bytes and not an error; a tag that carries another
+          # build under this build's name is the thing to refuse.
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body 2>/dev/null | grep -qF "build $BUILD"; then
+            echo "release $TAG already carries build $BUILD; nothing to publish"
+            exit 0
           fi
           gh release create "$TAG" "$OUT" "$OUT.sha256" --repo "$GITHUB_REPOSITORY" \
             --title "IDENT web $VERSION" \
