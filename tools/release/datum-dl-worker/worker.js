@@ -1702,6 +1702,28 @@ function traced(env, name, p) {
   );
 }
 
+/* A PLATFORM THIS PRODUCT DOES NOT BUILD, EXPLAINED BY THE DOCUMENT INSTEAD OF BY A SENTENCE IN THIS FILE.
+
+   /version and /latest answer a withheld row with the generation's own words - the state, the code, the
+   kind and the reason - because the generation is where "this platform is a decision, not a gap" is
+   recorded. /dl answered the same route with a sentence assembled here ("almahdy has no web build."),
+   which is a second, poorer account of the same fact: it drops the reason and it reads like work we have
+   not done. Measured 2026-12-21: the /latest/<product>/<os> splat on the static host lands on /dl, so a
+   person following a withheld platform's link got this file's sentence and the generation's reason was
+   thrown away one hop before it reached them.
+
+   It repeats the document; it never invents a reason. A row the document does not carry still gets the
+   sentence below, unchanged, because "no row" and "we do not offer this, and here is why" are different
+   answers and only the generation can tell them apart. */
+async function withheldFromDocument(env, key, os, repo) {
+  try {
+    var docRead = await documentRows(env, false);
+    var r = latestFromDocument(docRead, key, os, repo);
+    if (r && r.status === 404 && r.body && (r.body.state || r.body.unavailable)) return r.body;
+    return null;
+  } catch (e) { return null; }
+}
+
 function describe(product, os, env, origin, refresh, memo, light) {
   var key = canonical(product);
   var p = PRODUCTS[key];
@@ -1711,8 +1733,15 @@ function describe(product, os, env, origin, refresh, memo, light) {
     return Promise.resolve(jsonOut({ error: "no_asset", product: product, os: os, retired: true, message: retired }, 404));
   }
   var prefixes = prefixesFor(p, os);
-  if (!prefixes) {
-    return Promise.resolve(jsonOut({ error: "not_available", product: product, os: os, message: noBuildMessage(key, os) }, 404));
+  /* No usable prefix means this product does not build this platform: the table carries null for a desk or
+     linux route it has no tag family for, and an array of them for a route it does. `!prefixes.some(Boolean)`
+     is the same question asked of both shapes - before it, only a missing entry reached this branch and a
+     null one fell into the releases walk, which is why /dl/almahdy/windows answered 502 on a cold cache
+     instead of the reason the generation had already recorded for it. */
+  if (!prefixes || !prefixes.some(Boolean)) {
+    return withheldFromDocument(env, key, os, repoFor(key)).then(function (body) {
+      return jsonOut(body || { error: "not_available", product: product, os: os, message: noBuildMessage(key, os) }, 404);
+    });
   }
   var repo = repoFor(key);
   // light: resolve from the feed alone, without the per-platform walk that follows a tag out of the
