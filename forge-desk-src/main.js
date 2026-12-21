@@ -220,14 +220,14 @@ async function updateCheckOnce() {
     const st = /http (\d{3})/.exec(msg);
     if (st && st[1] === '404') return { available: false, current: app.getVersion(), noRelease: true };
     if (st) {
-      ulogForge('update check: the host refused it with HTTP ' + st[1] + ' - retrying with backoff, and this is not offline');
+      forgeUpdateLog('update check: the host refused it with HTTP ' + st[1] + ' - retrying with backoff, and this is not offline');
       return { available: false, refused: true, status: Number(st[1]), error: msg };
     }
     if (/ENOTFOUND|ECONNREFUSED|EAI_AGAIN|ETIMEDOUT|ENETUNREACH|EHOSTUNREACH|timeout/i.test(msg)) {
-      ulogForge('update check: no network (' + msg + ')');
+      forgeUpdateLog('update check: no network (' + msg + ')');
       return { available: false, offline: true, error: msg };
     }
-    ulogForge('update check: the answer was not a version document (' + msg + ')');
+    forgeUpdateLog('update check: the answer was not a version document (' + msg + ')');
     return { available: false, badAnswer: true, error: msg };
   }
 }
@@ -240,10 +240,10 @@ async function updateCheck() {
   for (let i = 1; i <= 3; i++) {
     last = await updateCheckOnce();
     if (!last || !last.refused) return last;
-    ulogForge('update check refused with HTTP ' + last.status + ' (attempt ' + i + ' of 3)');
+    forgeUpdateLog('update check refused with HTTP ' + last.status + ' (attempt ' + i + ' of 3)');
     if (i < 3) await new Promise(r => setTimeout(r, 400 * i * i));
   }
-  ulogForge('update check: refused three times, last HTTP ' + last.status + ' - this build is unchanged and the refusal is recorded');
+  forgeUpdateLog('update check: refused three times, last HTTP ' + last.status + ' - this build is unchanged and the refusal is recorded');
   return last;
 }
 
@@ -316,10 +316,28 @@ ipcMain.handle('update:apply', async () => {
       forgeUpdateLog('the feed row carries no sha256, so the bytes were not checked');
     }
     if (process.platform === 'win32') {
-      spawn(dest, [], {detached: true, stdio: 'ignore'}).unref();
-      forgeUpdateLog('verified; handing the install to a detached command and quitting');
-      setTimeout(() => app.quit(), 1200);
-      return {ok: true, restarting: true};
+      // THE HANDOFF IS THE LAST THING THE LOG COULD NOT SEE. On 2026-12-21 FORGE 1.0.50 downloaded 1.0.51,
+      // verified its sha256, and then said nothing more - no line before the spawn, none after it - so the
+      // proof could not tell a refused spawn from an installer that ran and did nothing, and the version
+      // stayed 1.0.50 with a person having pressed Update now. Every step here is now written down before it
+      // is taken, and a spawn that throws is recorded with its own message instead of being swallowed by the
+      // outer catch, because "the update could not be installed" with no reason is the same silence in a
+      // different place.
+      try {
+        if (!fs.existsSync(dest)) throw new Error('the downloaded installer is not at ' + dest);
+        const st = fs.statSync(dest);
+        forgeUpdateLog('installing ' + dest + ' (' + st.size + ' bytes): spawning it detached');
+        const child = spawn(dest, [], {detached: true, stdio: 'ignore'});
+        if (child && child.pid) forgeUpdateLog('the installer started as pid ' + child.pid + '; quitting so it can replace this build');
+        else forgeUpdateLog('spawn returned no pid for ' + dest + ', so nothing was started');
+        child.unref();
+        setTimeout(() => app.quit(), 1200);
+        return {ok: true, restarting: true};
+      } catch (e) {
+        const m = String((e && e.message) || e);
+        forgeUpdateLog('FAILED to start the installer: ' + m);
+        return {ok: false, reason: 'could not start the installer: ' + m};
+      }
     }
     if (process.platform === 'linux' && process.env.APPIMAGE) {
       const cur = process.env.APPIMAGE;
@@ -334,7 +352,9 @@ ipcMain.handle('update:apply', async () => {
     await shell.openPath(dest);
     return {ok: true, manual: true};
   } catch (e) {
-    return {ok: false, reason: String(e && e.message)};
+    const m = String((e && e.message) || e);
+    forgeUpdateLog('the update did not apply: ' + m);
+    return {ok: false, reason: m};
   }
 });
 

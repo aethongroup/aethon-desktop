@@ -44,11 +44,31 @@
         if (typeof U.onProgress === 'function') {
           U.onProgress(function (p) { if (p && typeof p.pct === 'number') st.textContent = 'Downloading ' + Math.round(p.pct) + '%'; });
         }
+        // THE ANSWER IS KEPT, NOT JUST SHOWN. On 2026-12-21 a press downloaded and verified 1.0.51 and then
+        // nothing happened; the card wrote "The update could not be installed." to a div and the reason died
+        // there, so the proof could say the version had not moved but not why. data-result carries the
+        // updater's own answer as JSON and data-reason the sentence a person reads, so a harness can read
+        // both off the card and a later run can tell a refused download from a refused spawn.
         Promise.resolve(U.apply()).then(function (r) {
-          if (r && r.ok) st.textContent = 'Installing... FORGE will reopen on the new version.';
-          else st.textContent = 'The update could not be installed.';
-        }).catch(function () { st.textContent = 'The update could not be installed.'; });
-      } catch (e) { st.textContent = 'The update could not be installed.'; }
+          var why = r && r.reason ? String(r.reason) : '';
+          if (r && r.ok) { st.textContent = 'Installing... FORGE will reopen on the new version.'; el.setAttribute('data-result', 'ok'); }
+          else {
+            st.textContent = why ? ('The update could not be installed: ' + why) : 'The update could not be installed.';
+            el.setAttribute('data-result', 'failed');
+            el.setAttribute('data-reason', why || 'no reason given');
+          }
+        }).catch(function (e) {
+          var why = String((e && e.message) || e || 'the updater threw');
+          st.textContent = 'The update could not be installed: ' + why;
+          el.setAttribute('data-result', 'threw');
+          el.setAttribute('data-reason', why);
+        });
+      } catch (e) {
+        var why = String((e && e.message) || e);
+        st.textContent = 'The update could not be installed: ' + why;
+        el.setAttribute('data-result', 'threw');
+        el.setAttribute('data-reason', why);
+      }
     };
   }
 
