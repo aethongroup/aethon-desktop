@@ -116,6 +116,12 @@ jobs:
         run: python3 tools/ci/lint-unbounded-reads.py --self-test
       - name: The source-fallback gate's own cases, on every push that touches tools
         run: bash tools/release/i18n-source-fallback_fixtures.sh
+      - name: The PRISM parity rules, judged from a capture instead of a device
+        # prism-parity.sh drives an emulator and had nineteen refusals with no case that made any of them
+        # happen. Its judging half is now a file that takes what the probe returned and nothing else, and
+        # this replays a capture a real run produced (run 48054457157) plus one wrong input per rule. It
+        # needs no device, which is the point: the rules are testable on every push from now on.
+        run: node tools/release/gate/prism-parity-judge.mjs --self-test
       - name: How much of PRISM runs on the English source, counted every push
         # REPORT, NOT A VERDICT, and the difference is the point: 3,264 cells across 99 packs carry the English
         # source and 0 of them are declared, so a blocking step here would be red on every push until the

@@ -159,7 +159,10 @@ P2=$(ask "(function(){var b=document.getElementById('btnPmNew');if(!b)return 'no
 sleep 3
 EDITOR=$(ask "(function(){var o={};['fileIn','stage','btnSrtOut','btnExport'].forEach(function(i){var e=document.getElementById(i);o[i]=!!e;});return JSON.stringify(o);})()")
 note "projects=$P1 new=$P2 editor=$EDITOR"
-printf '%s' "$EDITOR" | grep -q '"fileIn":true' || fail "the editor did not open, so none of the controls below can be reached"
+# Judged by the same rule the capture is replayed through, so there is one implementation of "the editor
+# opened" rather than this grep beside a judge that decides it a second way.
+node "$(dirname "$0")/prism-parity-judge.mjs" --one editor-open --values "$(printf '{"editor":%s}' "${EDITOR:-null}")" \
+  || fail "the editor did not open, so none of the controls below can be reached"
 echo
 echo "=== 0c. the installed app"; elapsed
 V=$(adb_t shell dumpsys package "$PKG" 2>/dev/null | grep -m1 -o 'versionName=[^ ]*' | cut -d= -f2 | tr -d '\r')

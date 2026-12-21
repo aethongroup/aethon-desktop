@@ -1,0 +1,12 @@
+{
+  "run": "48054457157",
+  "commit": "2026-12-08T11:55:29Z run on prism-device-gate",
+  "what": "The values the gate's ask() calls returned in run 48054457157, read out of that run's log rather than written by hand. Only the rules this capture covers are here; the run also refused on the save row, the split parts, full screen and the new-window link, and those rules are not in this file because their inputs were not printed.",
+  "values": {
+    "projects": "clicked",
+    "new": "clicked",
+    "editor": { "fileIn": true, "stage": true, "btnSrtOut": false, "btnExport": true },
+    "bridge": "yes",
+    "picker": "closed"
+  }
+}
