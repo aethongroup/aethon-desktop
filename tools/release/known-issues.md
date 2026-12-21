@@ -3,6 +3,36 @@
 Product defects that are not release blockers. Each one names what was observed, how, and what is
 still unknown, so a later cut can pick it up without re-deriving it.
 
+## FERRY's update offer is a dialog no process of the launched app owns (measured 2026-12-21)
+
+FERRY is the one product whose update offer is a native dialog rather than a card in its own page, and the
+Windows self-update proof cannot find that dialog inside the process it launches.
+
+Observed, run 50760074365, FERRY 0.1.14 -> 0.1.18 on windows-2022:
+
+- FERRY's own `update.log` said `offering 0.1.18 (Update now / Later)` - the offer was made;
+- a UI Automation search over **every** button owned by the process the proof launched found none
+  (no `dialog:` line, which is what that search prints when it finds any);
+- the Win32 enumeration of that process's windows, and of the child `Button` windows under them, found
+  none either;
+- the page behind the dialog is FERRY's own renderer and exposes no update control: its buttons are the
+  hotspot screen's ("Choose files", "Choose folder", "Show my code").
+
+So the offer is drawn by something other than the process the proof launched - the app handing off to a
+second instance, or a helper owning the box. The same app updated successfully on run 50751687879
+(0.1.14 -> 0.1.18, PASS) when the press was `AppActivate("FERRY by DATUM")` followed by ENTER, which is
+also evidence that the dialog exists and is reachable by window, just not by process.
+
+Anyone automating or assisting FERRY has to find the window **by its title**, not by the process it
+launched. And ENTER is not a general answer: the shared shell changed the dialog's default button to
+Later on 2026-12-18 (2022d1ac2), so a press that relies on ENTER now means "not now" on any build cut
+after that date. The proof's Win32 pass acts only on a window whose title names the product, and prints
+the windows that do name it when it finds nothing.
+
+**Still unknown:** which process owns the dialog, and whether that is FERRY's own single-instance handoff
+or something in the shared shell. The next proof run prints every window whose title names FERRY with its
+class and process id; that line settles it.
+
 
 ## datum-dl.pages.dev carries no sentrix row, so the console's Android link cannot leave the Worker (measured 2026-12-19)
 
