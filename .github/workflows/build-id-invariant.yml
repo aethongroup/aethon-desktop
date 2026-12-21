@@ -25,6 +25,9 @@ on:
       - 'tools/release/lucid-stamp.mjs'
       - 'tools/release/stamp-build.mjs'
       - 'tools/release/products.json'
+      - 'tools/release/build-id-pins.json'
+      - 'tools/ci/pin-freshness.py'
+      - 'tools/ci/pin-freshness-test.sh'
       - 'tools/release/stamp-id.mjs'
       - 'tools/release/second-tree.sh'
       - 'tests/build-id-*.mjs'
@@ -54,6 +57,9 @@ on:
       - 'tools/release/lucid-stamp.mjs'
       - 'tools/release/stamp-build.mjs'
       - 'tools/release/products.json'
+      - 'tools/release/build-id-pins.json'
+      - 'tools/ci/pin-freshness.py'
+      - 'tools/ci/pin-freshness-test.sh'
       - 'tools/release/stamp-id.mjs'
       - 'tools/release/second-tree.sh'
       - 'tests/build-id-*.mjs'
@@ -141,6 +147,21 @@ jobs:
         # repository is here. Without it the check now exits 3 naming the product instead of printing a
         # line of prose and passing, so a broken checkout step above is a red and not a quiet exclusion.
         run: node tests/build-id-fleet.mjs --tree eon=.trees/eon
+      - name: Every consumer's pin carries the table main publishes
+        # Adding a product to tools/release/products.json is not finished until every consumer's pin
+        # moves. Four times before 2026-12-21 a consumer applied a table that did not carry a product
+        # main had published (cortex/ident/lucid on 14 Dec, forge on 16 Dec, alhayat-room on 17 Dec,
+        # hub on 21 Dec) and each time the rule was written down afterwards and enforced by nothing.
+        # The check reads each pin out of the consumer's own file, reads the table that pin carries,
+        # and fails naming the consumer when a product is missing or its own entry moved. It compares
+        # only the fields that decide the derivation (id_def, web): a packs release name is a real
+        # change to the table and not a reason to red a consumer.
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -e
+          sh tools/ci/pin-freshness-test.sh tools/ci/pin-freshness.py
+          python3 tools/ci/pin-freshness.py
       - name: A tree that must carry its id actually carries the id it derives
         # The two checks above test the id's PROPERTIES. Neither asks whether a tree's own stamp is that
         # tree's own id, and on 10 Dec that gap cost a release: 3c630f5e changed 96 locale packs and left

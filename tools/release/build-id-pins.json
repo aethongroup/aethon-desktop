@@ -1,0 +1,23 @@
+{
+  "_why": "Every place a consumer pins the tool that derives its build id, or a file that decides how it derives it. A pin is a promise that the rule it applies is the rule the fleet publishes; when tools/release/products.json changes, every pin older than that change applies a table nobody publishes any more. That happened four times before 2026-12-21 (cortex/ident/lucid on 14 Dec, forge on 16 Dec, alhayat-room on 17 Dec, hub on 21 Dec) and each time the rule was written down afterwards and not enforced. tools/ci/pin-freshness.py is the enforcement: it reads the pin out of the consumer's own file, compares its commit with the commit that last changed products.json, and fails naming the consumer when the pin is older.",
+  "_read_by": "tools/ci/pin-freshness.py, on every change to products.json and on every change to this file.",
+  "_not_recorded": "The pin itself is not written here. A record of a pin goes stale the moment the consumer moves it, and then the record and the truth disagree in the direction that looks green. The consumer's own file is the only place the pin is read from.",
+  "consumers": [
+    {
+      "consumer": "eon",
+      "repo": "aethongroup/eon",
+      "path": ".github/workflows/site-deploy.yml",
+      "regex": "^\\s+ref: ([0-9a-f]{40})\\s*$",
+      "product": "eon",
+      "how": "actions/checkout of aethon-desktop at a pinned sha into ./pinned; build-id.py, products.json and the guards are all read from it"
+    },
+    {
+      "consumer": "forge",
+      "repo": "aethongroup/forge",
+      "path": "scripts/build-id.sh",
+      "regex": "^PIN=([0-9a-f]{7,40})$",
+      "product": "forge",
+      "how": "PIN= in scripts/build-id.sh; the script fetches build-id.py from aethon-desktop at that revision"
+    }
+  ]
+}
