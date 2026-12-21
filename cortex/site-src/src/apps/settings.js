@@ -113,11 +113,19 @@ export function renderSettings(body) {
       <div class="row">${[['gradient', 'Gradient'], ['pitch', 'Match night pitch'], ['arena', 'Arena (red and white)'], ['victory', 'Victory rays'], ['nebula', 'Nebula'], ['city-night', 'City night'], ['mount-dusk', 'Mountains dusk']].map(([id, n]) => `<button class="chip ${id === store.get('heroStyle', 'gradient') ? 'cur' : ''}" data-hs="${id}">${t(n)}</button>`).join('')}</div>
       <h3>${t('App')}</h3>
       <p class="muted small">${t('CORTEX works offline: the apps you opened and your language stay available without a connection.')}</p>
-      <button class="ghost" id="st-install" ${canInstall() ? '' : 'disabled'}>${t('Install as an app')}</button>
-      <p class="muted small" id="st-install-note">${installNote()}</p>
       <h3>${t('Desktop installer')}</h3>
-      <p class="muted small">${t('Windows 10 or 11, 64-bit. The installer is not code-signed yet, so Windows SmartScreen will warn: choose More info, then Run anyway. Mac and Linux builds are not available yet.')}</p>
-      <a class="ghost" id="st-desk" href="https://datum-dl.pages.dev/latest/cortex/windows" target="_blank" rel="noopener noreferrer" style="display:inline-block;text-decoration:none">${t('Download for Windows')}</a>
+      <!-- THE INSTALLER ROW IS THE PLATFORMS THE FEED ACTUALLY CARRIES.
+           2026-12-21: this block offered one Windows link beside a sentence saying "Mac and Linux builds are not
+           available yet", while the feed carried cortex at 5.162.16 for windows, mac, mac-intel, linux, linux-deb
+           and android and every hub route answered 200 with a hash matching the feed's own row. A page that
+           refuses to hand over files that exist is the same defect as a dead link, and the person reading it
+           believes us. The row is built from the same six names the feed uses, so a platform with no build can
+           be seen missing here rather than described wrongly. The browser's install prompt went with the button
+           that fed it: a web-app prompt is the substitute he refuses, and the real file is the install path. -->
+      <div class="row" style="flex-wrap:wrap;gap:8px">
+        ${[['windows', 'Windows'], ['mac', 'macOS (Apple silicon)'], ['mac-intel', 'macOS (Intel)'], ['linux', 'Linux (AppImage)'], ['linux-deb', 'Linux (.deb)'], ['android', 'Android']].map(([pf, name]) => `<a class="ghost" href="https://datum-dl.pages.dev/dl/cortex/${pf}" target="_blank" rel="noopener noreferrer" style="display:inline-block;text-decoration:none">${name}</a>`).join('')}
+      </div>
+      <p class="muted small">${t('Download the APK from the DATUM release page. Android may ask you to allow installs from this source the first time.')}</p>
       <h3>${t('Update & Package Manager')}</h3>
       <button class="ghost" id="st-updates">${t('Open')} · ${t('Update & Package Manager')}</button>
       <h3>${t('Favorite apps')}</h3>
@@ -255,14 +263,6 @@ export function renderSettings(body) {
     });
     const up = body.querySelector('#st-updates');
     if (up) up.onclick = () => window.__omni.openAddress('cortex://app/packages');
-    body.querySelector('#st-install').onclick = async () => {
-      const p = window.__omni.installPrompt;
-      if (!p) return;
-      p.prompt();
-      await p.userChoice.catch(() => null);
-      window.__omni.installPrompt = null;
-      draw();
-    };
     // Two presses, not confirm(): a WebView blocks the dialog, so the press would do nothing and say
     // nothing while the person believed their device had been erased.
     const resetBtn = body.querySelector('#st-reset');
@@ -275,12 +275,8 @@ export function renderSettings(body) {
   return draw;
 }
 
-function canInstall() { return !!window.__omni.installPrompt; }
-function installNote() {
-  if (store.get('pwaInstalled', false)) return t('Installed on this device.');
-  if (canInstall()) return t('Your browser can install CORTEX to the home screen.');
-  return t('Install is offered by the browser when it is ready; on most phones: browser menu, then Add to Home screen.');
-}
+/* canInstall() and installNote() fed the browser's install button, which is gone (2026-12-21). The strings they
+   asked for stay in the packs; nothing asks them now, and the install path is the row of real files above. */
 
 function wallName(w) {
   return { aurora: 'Aurora (default)', deep: 'Deep Space', dune: 'Dune' }[w] || w;
