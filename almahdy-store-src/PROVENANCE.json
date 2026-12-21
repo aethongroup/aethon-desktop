@@ -1,9 +1,9 @@
 {
   "source_repository": "aethongroup/almahdy",
-  "source_commit": "a13e4f8cb9ac3c12ee68cb7fcc1b350383913c3a",
-  "source_commit_date": "2026-12-21T16:07:22+02:00",
-  "source_commit_subject": "1.0.42: the version that carries the refused duplicate payment",
-  "copied_at": "2026-12-21T16:08:21+02:00",
+  "source_commit": "049c300a3063162bb4d455a15a69bd44f9cef29b",
+  "source_commit_date": "2026-12-21T16:14:07+02:00",
+  "source_commit_subject": "1.0.43: the page says when its state landed, by a line the gate can time",
+  "copied_at": "2026-12-21T16:14:28+02:00",
   "copied_by": "Instinct, the Al-Mahdi lane",
   "excluded": [
     ".git",
