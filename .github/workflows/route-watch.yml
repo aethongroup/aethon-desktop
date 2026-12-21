@@ -1,0 +1,88 @@
+name: Route watch
+# The route and the feed, read against each other on a clock, with no deploy behind it.
+#
+# Why this exists: on 2026-12-21 FORGE's route answered 1.0.49 for six hundred seconds after 1.0.53 was
+# published and complete, and the first thing to notice was a build lane's own wait, ten minutes into
+# failing. The comparison that would have said so in a minute already existed (latest-vs-version.mjs) but
+# only ran inside the post-deploy readback, where it can only ever see the generation it just wrote.
+#
+# What it costs: the walk is two requests per pair and eighty-four pairs. The feed states its own
+# generation stamp, so a run whose feed carries the stamp an earlier green run proved may hold those rows
+# and measure one control pair for real instead - about four requests. The cache lives here, in
+# actions/cache, and never in the tree: a committed cache is a commit per run, and a commit is for a
+# change, not for a heartbeat.
+#
+# What goes red: nothing on the first read. A release may take one cache lifetime to propagate (the
+# router's redirects carry s-maxage=900), so a disagreement is printed on every run with both tags and
+# its age, and is red only once it is older than 1200s. A watch that reds on the first read after every
+# publish is a watch everybody learns to ignore.
+on:
+  schedule:
+    # Every fifteen minutes: faster than a release can be missed by much, slower than a timer can churn.
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+    inputs:
+      grace_seconds:
+        description: 'How long a pair may disagree before it is red (default 1200: one cache lifetime and a little)'
+        required: false
+        default: '1200'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: route-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      # A rolling cache: restore the newest entry with this prefix, save this run's under its own key.
+      # Both files matter - the cache holds the pairs an earlier green run proved, the state holds how
+      # long each disagreeing pair has been disagreeing, which is the whole basis of the red.
+      - name: Restore the route watch's cache and state
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            /tmp/route-watch-cache.json
+            /tmp/route-watch-state.json
+          key: route-watch-${{ github.run_id }}
+          restore-keys: |
+            route-watch-
+
+      - name: Read the feed and the route
+        id: watch
+        run: |
+          set +e
+          node tools/release/route-watch.mjs \
+            --site https://datum-dl.pages.dev \
+            --cache /tmp/route-watch-cache.json \
+            --state /tmp/route-watch-state.json \
+            --report /tmp/route-watch-report.json \
+            --grace-seconds "${{ github.event.inputs.grace_seconds || '1200' }}" \
+            | tee /tmp/route-watch-out.txt
+          RC=${PIPESTATUS[0]}
+          echo "rc=${RC}" >> "$GITHUB_OUTPUT"
+          {
+            echo '### Route watch'
+            echo '```'
+            cat /tmp/route-watch-out.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          # The self-test runs beside the walk, because a watch that has drifted from the script it reads
+          # is a watch whose green means nothing.
+          node tools/release/route-watch.mjs --self-test | tee -a "$GITHUB_STEP_SUMMARY"
+          exit "$RC"
+
+      - name: Save the cache and state
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            /tmp/route-watch-cache.json
+            /tmp/route-watch-state.json
+          key: route-watch-${{ github.run_id }}

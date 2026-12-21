@@ -378,6 +378,7 @@
     "tools/release/resolve-release.sh",
     "tools/release/resolve-version.mjs",
     "tools/release/route-freshness.py",
+    "tools/release/route-watch.mjs",
     "tools/release/router-deploy-resent.sh",
     "tools/release/router-families.mjs",
     "tools/release/router-parity.mjs",

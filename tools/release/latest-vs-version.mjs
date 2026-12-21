@@ -253,7 +253,7 @@ export async function waitForGeneration({ site, deployment = null, want, waitSec
   }
 }
 
-export async function check({ site = DEFAULT_SITE, deployment = null, products = null, waitFor = null, waitSeconds = 180, settleSeconds = 0, aliasOwner = null, expectCommit = null, expectDeployment = null, apiFetch = null, fetchJson = getJson, size = sizeOf, finalUrl = finalUrlOf, out = say, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), cachePath = null, controlKey = null, cacheSeed = null, stampLabel = null } = {}) {
+export async function check({ site = DEFAULT_SITE, deployment = null, products = null, waitFor = null, waitSeconds = 180, settleSeconds = 0, aliasOwner = null, expectCommit = null, expectDeployment = null, apiFetch = null, fetchJson = getJson, size = sizeOf, finalUrl = finalUrlOf, out = say, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), cachePath = null, controlKey = null, cacheSeed = null, stampLabel = null, onPair = null } = {}) {
   const feed = await fetchJson(`${site}/versions.json`);
   const feedStamp = feed && feed.generated ? String(feed.generated) : null;
   const prods = feed.products || {};
@@ -384,7 +384,9 @@ export async function check({ site = DEFAULT_SITE, deployment = null, products =
       out(r.text);
       agreed += 1;
       green.set(control, { verdict: 'ok', tag: r.tag, size: r.size, provedBy: cache.rows[control].provedBy || null, at: cache.rows[control].at || null });
+      if (onPair) onPair(control, 'ok', { tag: r.tag, size: r.size, text: r.text, control: true });
     } else {
+      if (onPair) onPair(control, r.verdict, { text: r.text, control: true });
       out(`  the control pair ${control} came back ${String(r.verdict).toUpperCase()} (${String(r.text).trim()}), so this cache is not trusted for this run and every pair is measured`);
       cacheUsable = false;
       control = null;
@@ -394,7 +396,7 @@ export async function check({ site = DEFAULT_SITE, deployment = null, products =
 
   for (const name of names) {
     const row = prods[name];
-    if (!row || !row.platforms) { out(`  COULD-NOT-RUN ${name}: the feed names no platforms for it`); unmeasured += 1; continue; }
+    if (!row || !row.platforms) { out(`  COULD-NOT-RUN ${name}: the feed names no platforms for it`); if (onPair) onPair(name, 'unmeasured', { text: 'the feed names no platforms' }); unmeasured += 1; continue; }
     for (const os of Object.keys(row.platforms).sort()) {
       const want = row.platforms[os];
       if (!want || !want.tag) continue;
@@ -406,10 +408,12 @@ export async function check({ site = DEFAULT_SITE, deployment = null, products =
         heldCount += 1;
         agreed += 1;
         green.set(key, { verdict: 'ok', tag: h.tag || null, size: h.size ?? null, provedBy: h.provedBy || null, at: h.at || null });
+        if (onPair) onPair(key, 'held', { tag: h.tag || null, size: h.size ?? null, provedBy: h.provedBy || null });
         continue;
       }
       const r = await checkRow(name, os, want);
       out(r.text);
+      if (onPair) onPair(key, r.verdict, { tag: r.tag || null, size: r.size ?? null, text: r.text, want: { tag: want.tag, size: want.size } });
       if (r.verdict === 'ok') { agreed += 1; green.set(key, { verdict: 'ok', tag: r.tag || null, size: r.size ?? null, provedBy: stampLabel, at: new Date().toISOString() }); }
       else if (r.verdict === 'fail') disagree += 1;
       else if (r.verdict === 'warn') warned += 1;
