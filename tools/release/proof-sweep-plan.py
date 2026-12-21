@@ -137,8 +137,19 @@ def plan(rels_by_repo, decl, only='', platform=''):
                 a_to, a_from = pick_asset(to, '.deb'), pick_asset(frm, '.deb')
                 m_to = VERSION.search(a_to['name'])
                 m_from = VERSION.search(a_from['name'])
+                # A package whose NAME carries no version is not a package that has none: the release tag it was
+                # published under states it, and forge-desktop-v1.0.50 ships FORGE-Linux-amd64.deb with no digit
+                # in the file name at all. The fallback is allowed only because the row then says where the
+                # number came from - a version read from the tag is a fact a reader can weigh, and one that
+                # looks like it came out of the package is an inference wearing a measurement's clothes.
+                to_src = 'asset-name' if m_to else 'tag'
+                from_src = 'asset-name' if m_from else 'tag'
+                if not m_to:
+                    m_to = VERSION.search(to['tag_name'])
+                if not m_from:
+                    m_from = VERSION.search(frm['tag_name'])
                 if not (m_to and m_from):
-                    rows.append(row(key, p['label'], 'linux', 'unparsable', 'no version in the package name (%s / %s), so the row has nothing to hold the update to' % (a_from['name'], a_to['name'])))
+                    rows.append(row(key, p['label'], 'linux', 'unparsable', 'no version in the package name (%s / %s) and none in the release tag either, so the row has nothing to hold the update to' % (a_from['name'], a_to['name'])))
                     continue
                 if not (digest(a_from) and digest(a_to)):
                     rows.append(row(key, p['label'], 'linux', 'unparsable', 'the release publishes no sha256 digest for one of the two packages and this plan will not guess a hash'))
@@ -147,6 +158,7 @@ def plan(rels_by_repo, decl, only='', platform=''):
                 rows.append(row(key, p['label'], 'linux', 'dispatch', '',
                                 from_url=a_from['browser_download_url'], from_sha256=digest(a_from),
                                 from_version=m_from.group(1), to_version=m_to.group(1),
+                                from_version_source=from_src, to_version_source=to_src,
                                 package=mname.group(1) if mname else '', binary=''))
             elif plat == 'windows':
                 c = newest_with(releases, p['tag_prefix'], '.exe')
@@ -307,6 +319,18 @@ def selftest():
          'a family is resolved against its own repository, and the other repo\'s releases are not candidates')
     want(b6['BBB-mac']['status'] == 'dispatch' and b6['BBB-mac']['asset'] == 'BBB-9.9.9-x64.dmg',
          'a bare "v" prefix is safe when the list it reads holds only that repository\'s releases')
+    # The tag fallback, and the honesty that makes it allowed: the row says where the number came from.
+    tagdecl = {'products': [{'label': 'AAA', 'tag_prefix': 'aaa-', 'platforms': ['linux']}], 'android': []}
+    t1 = rel('aaa-desktop-v1.2.4', '2026-12-02T00:00:00Z', ['AAA-Linux-amd64.deb'])
+    t2 = rel('aaa-desktop-v1.2.3', '2026-12-01T00:00:00Z', ['AAA-Linux-amd64.deb'])
+    bt = {r['key']: r for r in plan({DEFAULT_REPO: [t1, t2]}, tagdecl)}
+    want(bt['AAA-linux']['status'] == 'dispatch' and bt['AAA-linux']['to_version'] == '1.2.4',
+         'a package whose name carries no version is measured from the release tag rather than left unparsable')
+    want(bt['AAA-linux']['to_version_source'] == 'tag' and bt['AAA-linux']['from_version_source'] == 'tag',
+         'and the row says the number came from the tag, so it is not mistaken for one read out of the package')
+    t3 = rel('aaa-desktop', '2026-12-02T00:00:00Z', ['AAA-Linux-amd64.deb'])
+    bt2 = {r['key']: r for r in plan({DEFAULT_REPO: [t3, t2]}, tagdecl)}
+    want(bt2['AAA-linux']['status'] == 'unparsable', 'a name with no version and a tag with none is still could-not-measure')
     if fails:
         print('SELF-TEST FAIL: %d case(s)' % len(fails))
         return 1
