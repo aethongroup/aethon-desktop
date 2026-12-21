@@ -218,6 +218,19 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+      - name: The Linux deb sets its own sandbox helper, or the installed hub cannot start
+        # hub-v1.1.23 shipped electron-builder's default postinst, whose chmod 4755 sits in the branch that never
+        # runs during an install: the published package's chrome-sandbox was 0755 and the app aborted for anyone
+        # who installed it. The gate reads the control script out of the built .deb, so a build cannot ship the
+        # template again without this failing here.
+        working-directory: datum-hub
+        shell: bash
+        run: |
+          set -euo pipefail
+          DEB=$(ls dist/*.deb 2>/dev/null | head -1)
+          [ -n "$DEB" ] || { echo "COULD-NOT-RUN: no .deb in dist/, so the package this job built was not read"; exit 3; }
+          bash "$GITHUB_WORKSPACE/tools/release/deb-sandbox-gate.sh" "$DEB"
+
       - name: The hub source, from the repository that owns it
         uses: actions/checkout@v4
         with:
