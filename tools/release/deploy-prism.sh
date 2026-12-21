@@ -519,8 +519,28 @@ if [ "$_liveb" = "$B" ]; then
       exit 1
     fi
     if [ "$_rv_rc" = "0" ]; then
-      echo "no-op: the site already publishes $B at version $PV and prism-web-$B is published; nothing was deployed and no row was added"
-      exit 0
+      # The id is a hash of the SOURCE file list, and stamp-build's generated files are not in it - the
+      # build-id step says so in its own notes ("i18n/af.js is in /tmp/deploy-vd120999 and not in the file
+      # list of prism/desk-src/app, so it is not part of the id"). So "the same id" is not "the same
+      # bytes", and on 2026-12-21 this branch published nothing while 98 packs were missing from the site:
+      # the site said vd120999, the tree said vd120999, and every i18n/<lang>.js answered 404. A no-op is
+      # only a no-op when the generated files this tree carries are live too; the probe is cache-busted so
+      # an edge object from an older deployment cannot answer for this one.
+      _gen_missing=""
+      for _g in "$OUT"/i18n/*.js; do
+        [ -e "$_g" ] || continue
+        _gb=$(basename "$_g")
+        [ -e "$APP/i18n/$_gb" ] && continue
+        _code=$(curl -s -o /dev/null -m 10 -w '%{http_code}' "$LIVE_BASE/i18n/$_gb?probe=deploy" || true)
+        [ "$_code" = "200" ] || _gen_missing="$_gen_missing $_gb($_code)"
+      done
+      if [ -n "$_gen_missing" ]; then
+        echo "the site serves $B at version $PV, but the generated files this tree carries are not live:$_gen_missing - the id does not cover generated files, so this is not a no-op; uploading"
+        SKIP_UPLOAD=0
+      else
+        echo "no-op: the site already publishes $B at version $PV and prism-web-$B is published, and every generated file this tree carries is live; nothing was deployed and no row was added"
+        exit 0
+      fi
     fi
     echo "the site already serves $B but prism-web-$B was never published; skipping the upload and publishing the row for bytes that are already live"
     SKIP_UPLOAD=1
