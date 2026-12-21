@@ -1,10 +1,10 @@
 {
   "product": "lucid",
-  "version": "1.10.109",
-  "build": "vb41310f",
+  "version": "1.10.110",
+  "build": "vf74ac9e",
   "web": "v40213ca",
   "repository": "aethongroup/aethon-desktop",
-  "source_commit": "aaa106a768de1a7bb7380c422d999e6772585a66",
+  "source_commit": "203d5941fc77a0c11f28e3131c5d34d307b0653f",
   "server": "v552c29e",
   "id_def": 4
 }
