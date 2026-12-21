@@ -18,7 +18,7 @@
 set -u
 SITE="${1:-https://lucid-aethon.pages.dev}"
 APP="$(cd "$(dirname "$0")/../.." && pwd)/lucid-web/app.js"
-LINE='بص يا عبد الرحمن، أنا لوسيد. قولي عايز تعمل ايه وأنا أعمله معاك.'
+LINE='أنا لوسيد. قولي عايز تعمل ايه وأنا أعمله معاك.'
 [ -r "$APP" ] || { echo "COULD-NOT-RUN: $APP could not be read, so the voices to ask for are unknown"; exit 3; }
 IDS=$(sed -n "/^const VOICES = \[/,/^\];/p" "$APP" | sed -n "s/.*id: '\([A-Za-z]*\)'.*/\1/p")
 [ -n "$IDS" ] || { echo "COULD-NOT-RUN: no voice ids found in $APP"; exit 3; }

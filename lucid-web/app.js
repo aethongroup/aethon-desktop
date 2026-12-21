@@ -2017,7 +2017,7 @@ const VOICES = [
   { id: 'Leda',          ar: 'ليدا',    en: 'Leda',          dAr: 'صوت بنت صغيرة، مرح.',                          dEn: 'Young female, playful.' },
   { id: 'Zephyr',        ar: 'زفير',    en: 'Zephyr',        dAr: 'صوت ست مشرق، فيه طاقة من غير مبالغة.',         dEn: 'Bright female, energetic without being chirpy.' }
 ];
-const VOICE_LINE = 'بص يا عبد الرحمن، أنا لوسيد. قولي عايز تعمل ايه وأنا أعمله معاك.';
+const VOICE_LINE = 'أنا لوسيد. قولي عايز تعمل ايه وأنا أعمله معاك.';
 function voiceIsAr() { try { return /^ar/i.test(String(document.documentElement.lang || S.lang || '')); } catch (e) { return false; } }
 function voiceChosen() { const v = S.voice; return VOICES.some(x => x.id === v) ? v : ''; }
 /* An unset choice sends nothing, so a build that has never been to settings asks the worker for exactly
