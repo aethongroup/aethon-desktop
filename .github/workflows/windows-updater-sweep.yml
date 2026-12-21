@@ -1,4 +1,4 @@
-name: Windows updater sweep - five products, one report
+name: Windows updater sweep - six products, one report
 
 # WHY. Every declared updater now hands the install over with /S and does not wait - CORTEX, FORGE, PRISM,
 # LUCID and IDENT - and not one of them has ever run on Windows. An empty baseline reads as "done" to everyone
@@ -34,53 +34,64 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  sweep:
-    # A product this run did not ask for is SKIPPED, not green. With only=FERRY, dispatching on
-    # 2026-12-21 produced five jobs that ran no step and concluded success - the same shape as the
-    # "a skipped job is not a success" rule this repository wrote for the publish lanes, and the
-    # reason a filtered sweep could not be told from a full green one.
-    if: ${{ inputs.only == '' || inputs.only == matrix.label }}
+  # The list of products this run sweeps, decided before any job exists.
+  #
+  # WHY A JOB AND NOT AN if. A job-level `if` cannot read `matrix` - GitHub does not offer that context
+  # there - and a workflow file that names it does not parse. The file then goes red on every push as
+  # "<path> / No jobs were run", 0.0s: five of those on 2026-12-21 (50760527241, 50761119920,
+  # 50761501314, 50761745512, 50761779062), which is a red everybody learns to ignore. It is the same
+  # class as a filtered sweep concluding success having run nothing, one layer down.
+  #
+  # So the filter is applied to the matrix itself: a run that asked for one product has a matrix with
+  # one entry, and the other products have no job at all - not a skipped job, not a green one.
+  plan:
     runs-on: ubuntu-latest
-    timeout-minutes: 240
-    strategy:
-      fail-fast: false
-      matrix:
-        # family: the release tag family this product's desktop builds publish under.
-        # label:  the name the installed app calls itself, which the proof finds the install by.
-        include:
-          - family: lucid-desktop
-            label: LUCID
-          - family: prism-desktop
-            label: PRISM
-          - family: ferry
-            label: FERRY
-          - family: cortex-desktop
-            label: CORTEX
-          - family: forge-desktop
-            label: FORGE
-          # IDENT publishes its desktop builds under ident-v<version>, not ident-desktop-v: the sweep
-          # asked for a family with zero releases and reported "only 0 published release(s)" as a red
-          # (run 50751625916). The label stays IDENT, because that is what the installed app calls itself.
-          - family: ident
-            label: IDENT
+    outputs:
+      matrix: ${{ steps.pick.outputs.matrix }}
     steps:
-      - uses: actions/checkout@v4
-      - name: Skip when this run asked for one product
-        id: want
+      - name: Pick the products this run sweeps
+        id: pick
         env:
           ONLY: ${{ inputs.only }}
         run: |
           set -euo pipefail
-          WANT="${{ matrix.label }}"
-          if [ -n "${ONLY:-}" ] && [ "$ONLY" != "$WANT" ]; then
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-            echo "not sweeping $WANT: this run asked for $ONLY"
+          # family: the release tag family this product's desktop builds publish under.
+          # label:  the name the installed app calls itself, which the proof finds the install by.
+          ALL='[
+            {"family":"lucid-desktop","label":"LUCID"},
+            {"family":"prism-desktop","label":"PRISM"},
+            {"family":"ferry","label":"FERRY"},
+            {"family":"cortex-desktop","label":"CORTEX"},
+            {"family":"forge-desktop","label":"FORGE"},
+            {"family":"ident","label":"IDENT"}
+          ]'
+          # IDENT publishes its desktop builds under ident-v<version>, not ident-desktop-v: the sweep
+          # asked for a family with zero releases and reported "only 0 published release(s)" as a red
+          # (run 50751625916). The label stays IDENT, because that is what the installed app calls itself.
+          if [ -n "${ONLY:-}" ]; then
+            M=$(printf '%s' "$ALL" | jq -c --arg l "$ONLY" '[.[] | select(.label == $l)]')
+            N=$(printf '%s' "$M" | jq 'length')
+            if [ "$N" != "1" ]; then
+              echo "FAIL: '$ONLY' is not one of the products this sweep knows (LUCID, PRISM, FERRY, CORTEX, FORGE, IDENT). Nothing was swept."
+              exit 1
+            fi
           else
-            echo "skip=false" >> "$GITHUB_OUTPUT"
+            M=$(printf '%s' "$ALL" | jq -c '.')
           fi
+          printf 'matrix=%s\n' "$M" >> "$GITHUB_OUTPUT"
+          echo "sweeping: $(printf '%s' "$M" | jq -r '[.[].label] | join(", ")')"
+
+  sweep:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
       - name: Find two published Windows builds to pair
         id: pair
-        if: steps.want.outputs.skip == 'false'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           FAMILY: ${{ matrix.family }}
@@ -124,7 +135,7 @@ jobs:
           } >> "$GITHUB_OUTPUT"
       - name: Dispatch the proof and wait for its own conclusion
         id: proof
-        if: steps.want.outputs.skip == 'false' && steps.pair.outputs.could-pair == 'true'
+        if: steps.pair.outputs.could-pair == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           LABEL: ${{ matrix.label }}
@@ -138,8 +149,6 @@ jobs:
             -f from_url="$FROM_URL" -f from_sha256="$FROM_SHA" \
             -f from_version="$FROM_V" -f to_version="$TO_V" \
             -f label="$LABEL" -f expect=update
-          # The run this dispatch created, found by asking rather than by assuming: the newest run of that
-          # workflow created after now minus a minute.
           SINCE=$(date -u -d '-1 minute' +%Y-%m-%dT%H:%M:%SZ)
           # The run this job dispatched, found by the name the proof puts on itself ("<LABEL> <from> -> <to>"),
           # not by "the newest run after a timestamp". On 2026-12-21 six jobs dispatched within 13 s and
@@ -167,7 +176,6 @@ jobs:
             echo "detail=run $RID, $FROM_V -> $TO_V"
           } >> "$GITHUB_OUTPUT"
       - name: One line for this product
-        if: steps.want.outputs.skip == 'false'
         run: |
           set -euo pipefail
           L="${{ matrix.label }}"
