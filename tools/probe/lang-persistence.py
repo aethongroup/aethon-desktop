@@ -42,6 +42,8 @@ _mod = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_mod)
 WS = _mod.WS
 
+# Overwritten from --lang in main(): this is only the value used before the arguments are read, and the row's own
+# spelling is what every case compares against.
 LANG = 'de-DE'
 
 # WHAT THIS PROBE NEEDS TO KNOW ABOUT A PRODUCT, AND WHY NONE OF IT IS ITS OWN TO ASSUME.
@@ -346,7 +348,13 @@ def main():
               'picks the language. Without it there is nothing to click and the pick case would measure '
               'nothing while reporting a language that never changed.')
         return 3
-    global READ, PICK_ANY, PICK, CLOBBER
+    # THE LANGUAGE IS THE ROW'S OWN WORD FOR IT, NOT A CONSTANT IN THIS FILE. Measured 2026-12-21: CORTEX's row
+    # declares --lang de - its data-lang values are base tags - and the clobber case wrote 'de' and then compared
+    # it against the module's hardcoded 'de-DE', so a store that had kept the language exactly as the page wrote it
+    # was reported as having lost it. The harness's own constant was taking the blame onto the product, which is
+    # the same defect as the missing afterAuto key. --lang is now the expected value everywhere LANG is read.
+    global READ, PICK_ANY, PICK, CLOBBER, LANG
+    LANG = a.lang
     built = build(a.store, a.pack, a.picker, a.mark, a.store_shape, a.picker_kind, a.picker_click,
                   a.lang, a.pack_kind)
     READ, PICK_ANY, PICK, CLOBBER = built['read'], built['pick_any'], built['pick'], built['clobber']
