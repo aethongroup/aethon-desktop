@@ -462,7 +462,13 @@ console.log(EMIT_PACKS
  * provenance guard compares that digest, so its input could never repeat and no re-cut of an unchanged
  * version could ever pass it - a gate that cannot be satisfied is not a gate. The staging trees are stamped
  * with one mtime, and tar and gzip are told to carry no clock, no owner and a sorted order, so the same tree
- * packs to the same bytes on any runner. */
+ * packs to the same bytes on any runner.
+ *
+ * THE ONE-TIME BREAK, RECORDED WHERE THE NEXT PERSON WILL READ IT: every payload packed before 2026-12-22
+ * carries a digest from the old scheme, so the first cut after this change disagrees with its predecessor
+ * once even when the content has not moved. That is not a regression and it is not a payload moving under a
+ * version: the archives' bytes genuinely changed, from carrying a clock to not carrying one. From here on the
+ * digest means content, which is the only reading the provenance guard can act on. */
 const FIXED_MTIME = '2020-01-01T00:00:00Z';
 const fixTimes = (dir) => { execFileSync('find', [dir, '-exec', 'touch', '-h', '-d', FIXED_MTIME, '{}', '+']); };
 const tarReproducible = (out, cwd, entries) => execFileSync('tar', [
