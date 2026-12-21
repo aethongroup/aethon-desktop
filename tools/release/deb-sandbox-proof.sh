@@ -219,6 +219,10 @@ PROFILE_ARGS=()
 # A product whose accents live in a stylesheet the checker cannot find by itself: NUR's app.css names no
 # html[data-style] look, so the shared default judged its amber page against teal and refused it.
 if [ -n "${ACCENTS_FROM:-}" ]; then PROFILE_ARGS+=(--accents-from "$ACCENTS_FROM"); fi
+# A product whose accent is computed or rotated cannot be read as hex: pass the file that declares
+# its hues (a stylesheet's --h/--accent, or a palette file's h: entries) and the frame is judged in
+# hue space. Al-Hayat Room rotates six hues, so two launches of one version draw two accents.
+if [ -n "${HUES_FROM:-}" ]; then PROFILE_ARGS+=(--hues-from "$HUES_FROM"); fi
 if [ "$PRODUCT" = FERRY ] && [ -f ferry/page/themes.css ]; then PROFILE_ARGS=(--profile ferry); fi
 if ! python3 "$(dirname "$0")/frame-content.py" --frame "$EV/frame-first.png" ${PROFILE_ARGS[@]+"${PROFILE_ARGS[@]}"} > "$EV/frame-content.txt" 2>&1; then
   echo "FAIL: the window was photographed but the frame has no content in it (see $EV/frame-content.txt):"
