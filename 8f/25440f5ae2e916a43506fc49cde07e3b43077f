@@ -1,0 +1,5 @@
+gate bypassed at 2026-12-21T15:14:55Z
+commit: 8f25440f5ae2e916a43506fc49cde07e3b43077f
+branch: main
+reason: the /latest walker sample; other reds belong to other lanes
+rules the gate reported: nothing: the gate reported no failing rule when it was bypassed
