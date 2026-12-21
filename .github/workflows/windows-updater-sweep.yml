@@ -176,9 +176,23 @@ jobs:
             sleep 30
           done
           CONC=$(gh api "repos/${{ github.repository }}/actions/runs/$RID" --jq '.conclusion')
+          DETAIL="run $RID, $FROM_V -> $TO_V"
+          # A proof that refused is not a product that failed. The proof says COULD-NOT-RUN in its own words
+          # when it never pressed anything - the installed build predates the updater, it keeps no log, or (from
+          # 2026-12-21) the feed never answered with the to-version inside its window. Read that sentence out of
+          # the log and put it in this row, so the row says "could not run, and here is why" instead of filing
+          # the harness's own refusal against the product. The job is still red: unproven is unproven.
+          if [ "${CONC:-}" != "success" ]; then
+            LOG=$(gh run view "$RID" --log 2>/dev/null || true)
+            WHY=$(printf '%s\n' "$LOG" | awk -F'\t' '/COULD-NOT-RUN/{sub(/^[^\t]*\t[^\t]*\t[^\t]*\t/,""); print; exit}')
+            if [ -n "$WHY" ]; then
+              CONC="could-not-run"
+              DETAIL="run $RID, $FROM_V -> $TO_V: $WHY"
+            fi
+          fi
           {
             echo "conclusion=${CONC:-could-not-run}"
-            echo "detail=run $RID, $FROM_V -> $TO_V"
+            echo "detail=$DETAIL"
           } >> "$GITHUB_OUTPUT"
       - name: One line for this product
         run: |

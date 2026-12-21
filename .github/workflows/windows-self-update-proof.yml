@@ -63,6 +63,15 @@ on:
         description: 'Product label, for the artifact name'
         required: true
         default: 'EON'
+      feed_wait_seconds:
+        # How long the run waits for the feed to answer with to_version before it refuses. Added 2026-12-21:
+        # the feed's catch-up was reported as the product's behaviour three times in one day. Ten minutes
+        # covers the deploy that publishes a release and the CDN that serves it; the job's own timeout is
+        # 45 minutes, and this wait is spent before the app is ever launched.
+        description: 'Seconds to wait for the feed to answer with to_version before refusing (default 600)'
+        required: false
+        default: '600'
+        type: string
       first_with_updater:
         # This used to be the literal 1.12.23 in the guard below - EON's first build with an updater - in a
         # workflow every product uses. On LUCID that literal refuses 1.10.49 as "predates the updater" when
@@ -290,6 +299,86 @@ jobs:
             exit 0
           }
           "checksaid=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+
+      - name: The feed has to be answering with the to-version before anything here presses
+        id: feed
+        # Added 2026-12-21. Three runs in one day pressed before the feed had caught up and then reported the
+        # feed's lag as the product's own behaviour: FORGE 1.0.52 -> 1.0.53, CORTEX 5.162.20 -> 5.162.21
+        # (proof 50863432010 pressed at 17:57 for a release published 17:53:32Z, and came back COULD-NOT-PRESS
+        # while the app was right), and the Al-Hayat tag. A proof that waits out a feed and then says "nothing
+        # was offered" is worse than no proof, because it reads as a verdict about the product.
+        #
+        # So this is a PRECONDITION, not a retry. Nothing below presses until the feed itself answers with the
+        # version this run is proving, and if it never does the run refuses with COULD-NOT-RUN and the feed's
+        # own answer. It runs BEFORE the app is launched, because the app asks the feed when it starts: an app
+        # that starts against a stale feed has already made its offer, or its silence, by the time anything
+        # here could wait.
+        #
+        # The URL comes from the installed build - app-config.json's updateBase and slug, read by
+        # read-installed-feed.mjs - because that is the feed the app will ask. A host and a slug written here
+        # would be a second answer to a question the package already answers.
+        #
+        # Skipped under expect: none, where the planted control's whole verdict is that the feed lists nothing
+        # newer and the app has to say so.
+        if: ${{ always() && inputs.expect != 'none' }}
+        shell: bash
+        env:
+          WAIT_SECONDS: ${{ inputs.feed_wait_seconds }}
+        run: |
+          set -uo pipefail
+          TO="${{ inputs.to_version }}"
+          WAIT="${WAIT_SECONDS:-600}"
+          case "$WAIT" in ''|*[!0-9]*) WAIT=600 ;; esac
+          core() { printf '%s' "$1" | sed -E 's/^v//' | cut -d- -f1 | cut -d+ -f1; }
+          URL=""
+          SOURCE=""
+          CFG=""
+          if [ -n "${APPREAD:-}" ]; then CFG=$(node tools/release/read-installed-feed.mjs "$APPREAD" 2>&1) || CFG=""; fi
+          if [ -n "$CFG" ]; then
+            BASE=$(printf '%s' "$CFG" | jq -r '.updateBase // empty' 2>/dev/null)
+            SLUG=$(printf '%s' "$CFG" | jq -r '.slug // empty' 2>/dev/null)
+            if [ -n "$BASE" ] && [ -n "$SLUG" ]; then
+              URL="${BASE%/}/version/$SLUG/windows"
+              SOURCE="the installed build's own app-config.json"
+            fi
+          fi
+          if [ -z "$URL" ]; then
+            # A product with its own main process may carry its feed some other way, and saying so is better
+            # than stopping the run: the label is the name the app calls itself, and the router is one address
+            # for every product. The run says which of the two answers it used, so a row can be read knowing it.
+            SLUG=$(printf '%s' "${{ inputs.label }}" | tr 'A-Z' 'a-z')
+            URL="https://datum-dl.pages.dev/version/$SLUG/windows"
+            SOURCE="derived from the label '${{ inputs.label }}', because the installed build does not say which feed it asks"
+          fi
+          echo "the feed this run waits on: $URL ($SOURCE)"
+          START=$(date +%s)
+          LAST="nothing answered yet"
+          while :; do
+            RESP=$(curl -sS -m 20 -w '\n%{http_code}' "$URL" 2>&1) || true
+            CODE=$(printf '%s' "$RESP" | tail -1)
+            BODY=$(printf '%s' "$RESP" | sed '$d')
+            VER=$(printf '%s' "$BODY" | jq -r '.version // empty' 2>/dev/null)
+            LAST="HTTP $CODE, version '${VER}'"
+            if [ -n "$VER" ] && [ "$(core "$VER")" = "$(core "$TO")" ]; then
+              echo "the feed answers $(core "$VER"): the app has a newer build to find, so what happens next is the updater and not the feed"
+              echo "waited $(( $(date +%s) - START ))s for it"
+              exit 0
+            fi
+            if [ -n "$VER" ] && [ "$(core "$VER")" != "$(core "$TO")" ] && [ "$(printf '%s\n%s\n' "$(core "$VER")" "$(core "$TO")" | sort -V | tail -1)" = "$(core "$VER")" ]; then
+              echo "COULD-NOT-RUN: the feed has moved past this pair. $URL answers $VER and this run proves $TO, so the app would be offered $VER and the version afterwards would not be the one this row names."
+              echo "               Nothing here is a verdict about the updater: the pair this row names is no longer the pair on offer."
+              echo "               Owner: whoever cut $VER. Next: prove $TO -> $VER, or point this row at the pair the feed now serves."
+              exit 3
+            fi
+            if [ $(( $(date +%s) - START )) -ge "$WAIT" ]; then
+              echo "COULD-NOT-RUN: the feed never answered with $TO inside ${WAIT}s, so this run never pressed anything and launched nothing."
+              echo "               $URL last answered: $LAST (source: $SOURCE)"
+              echo "               Nothing here is a verdict about whether ${{ inputs.label }} updates. The app was never started, because a press against a stale feed measures the feed's catch-up and then reads it as the product refusing to update."
+              echo "               Next: re-dispatch once the feed answers $TO, or raise feed_wait_seconds if the deploy is known to be slow."
+              exit 3
+            fi
+            sleep 15
+          done
 
       - name: Press Update now
         # Not gated on the instrument. The instrument has to be in the build that RUNS, and the updated
