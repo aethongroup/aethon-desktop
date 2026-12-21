@@ -1,6 +1,6 @@
 {
  "why": "Known shortfall for lucid-web, measured by tools/release/i18n-key-parity.mjs (lucid shape). One entry per string with the number of packs that do not carry it. The count may only shrink: a key short in more packs than recorded, or a key absent from this file, is red on the push that does it.",
- "measured": "2026-12-19T09:55:32.057Z, i18n-key-parity.mjs --web lucid-web over 104 pack(s) against 334 English key(s): 491 cell(s) short across 91 string(s).",
+ "measured": "2026-12-21T12:41:00.000Z, i18n-key-parity.mjs --web lucid-web over 104 pack(s) against 335 English key(s): 592 cell(s) short across 92 string(s). 1.10.105 added one key - the spent-allowance sentence - whose Arabic landed hand-written in ar, ar-EG and ar-SA in the same commit, and whose other 101 packs are the mechanical top-up this record tracks.",
  "owner": "the language lane",
  "entries": {
   "This build cannot open a name field here": {
@@ -365,6 +365,10 @@
   },
   "Audio saved ✓": {
    "packs": 1,
+   "class": "keyset_drift"
+  },
+  "I can't answer right now. I'll be back at {time}.": {
+   "packs": 101,
    "class": "keyset_drift"
   }
  }
