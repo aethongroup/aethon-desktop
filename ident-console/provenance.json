@@ -10,10 +10,10 @@
   "source_map": "absent: the script ends with a sourceMappingURL comment but the map was never stored, so this bundle cannot be reversed into the tool that produced it",
   "page": {
    "url": "https://sentrix.aethongroup.workers.dev",
-   "build": "ident-console/ab6e55e0cbc8",
+   "build": "ident-console/f63d84ce8035",
    "note": "the page production answered with when this record was written, fetched anonymously at 2026-12-17T11:55:38Z: 270826 bytes of text/html, sha256 829a1317..., carrying <meta name=\"build\" content=\"ident-console/e79cb6a/c466cf19116a\">. It is kept as what it was - a snapshot of the served page at that moment, not a claim about the tree.",
-   "declared_bytes": 415969,
-   "declared_sha256": "3316d783c3c8f6ad3e14dd91e8694ddfbcbe8b1c9aebbb781303c32cb57df516",
+   "declared_bytes": 417040,
+   "declared_sha256": "112a850946b789f78466b0ffa1178cdc595256c05aef1de3e01ce2f28014041e",
    "changed": {
     "commit": "f54013e3b",
     "at": "2026-12-17T12:16:54Z",

@@ -2,6 +2,9 @@
 
 Each line: English // العربي. This file is shown inside the app ("What's new") and used for release notes.
 
+## 2.2.75 - 2026-12-21
+- Opening the console moves the colour one visible step along its ring, and the console keeps the theme the window asked for instead of stepping back to the stored one a moment after opening. // كل مرة تفتح الكونسول اللون بيبقى اتحرك خطوة واضحة على دايرته، والكونسول بيمسك الثيم اللي الشباك طلبه بدل ما يرجع للثيم المحفوظ بعد لحظة من الفتح.
+- IDENT tells the ORION window the colour it is on, so the strip along the top of the window follows the console's own colour as it drifts. // IDENT بقى بيقول لشباك ORION اللون اللي هو عليه، فالشريط اللي فوق الشباك بيمشي مع لون الكونسول وهو بيتحرك.
 ## 2.2.74 - 2026-12-20
 - Each time you open the console the colour has moved one visible step along its ring, starting from the colour it was on when you left, so a reopen seconds later is a different colour rather than the same pale one. // كل مرة تفتح الكونسول اللون بيبقى اتحرك خطوة واضحة على دايرته، من اللون اللي كان عليه لما سبت، فأي فتح تاني بعد ثواني بيبقى لون مختلف مش نفس اللون الباهت.
 ## 2.2.73 - 2026-12-20
