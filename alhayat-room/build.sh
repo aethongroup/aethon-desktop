@@ -14,11 +14,27 @@ cp -r app deploy/public
 # published as a release with no feed behind it. The host still serves one /version.json, composed here, so a
 # reader sees the same document it always did and neither lane can block the other's push.
 python3 - <<'COMPOSE'
-import json
+import json, subprocess, sys
 web = json.load(open("app/version.json"))
 ptr = json.load(open("app/apk.json"))
 out = dict(web); out.update(ptr)
+# THE DOCUMENT HAS TO SAY WHICH BUILD IT IS, or nothing can measure this page.
+#
+# Until 2026-12-21 the composed /version.json carried a version and a pointer and no id, so
+# served-vs-committed could derive what the tree should be (vbee7c28) and had nothing to compare it with:
+# the row read "version.json carries no id and no build" and was an UNEXPECTED GAP - a blind spot, not a
+# pass. The id comes from the same derivation every other product's tree is measured by, over the tree this
+# page is built from, so the two numbers are the same question asked once.
+derived = subprocess.run([sys.executable, "../tools/release/build-id.py", "alhayat-room", "--from-tree", "app"],
+                         capture_output=True, text=True)
+if derived.returncode != 0 or not derived.stdout.strip().startswith("v"):
+    sys.exit("COULD-NOT-RUN: the tree's own id could not be derived (%s), so the composed version.json would "
+             "name no build and nothing could measure this page" % (derived.stderr.strip() or "no output"))
+out["build"] = derived.stdout.strip()
+out["id"] = derived.stdout.strip()
+out["id_def"] = 4
 open("deploy/public/version.json", "w").write(json.dumps(out, ensure_ascii=False, indent=2) + "\n")
+print("composed version.json carries build " + out["build"])
 COMPOSE
 # The build stamp: the served page names itself and the version it is, taken from version.json
 # so the version is typed once. An installed app says which served page it wraps; the shared
