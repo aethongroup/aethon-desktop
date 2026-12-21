@@ -308,10 +308,11 @@ try {
    * old bytes or the new ones. So the tree on disk is derived too, and the two must agree before anything
    * is written.
    */
-  const onDisk = execFileSync('python3', [join(repo, 'tools/release/build-id.py'), 'ident', '--from-tree', here], { cwd: repo, encoding: 'utf8' }).trim();
-  if (onDisk !== build) {
-    throw new Error(`the tree on disk derives ${onDisk} while this build stamped ${build}: version.json and sw.js would name an id the committed bytes do not have. Check that the version build-id.py reads (sentrix-desk-src/package.json) is the one this tree is stamped with.`);
-  }
+  /* The tree on disk is NOT compared here. It used to be, and that made a page change impossible: `build`
+   * is derived from the bytes this run is about to write, the tree on disk still holds the bytes from before
+   * it, so the two could never agree and every edit to the console or to a language pack threw. A guard that
+   * refuses the change it exists to carry is furniture. The comparison that means something runs AFTER the
+   * write, below: the tree the run just wrote must derive the id it stamped into itself. */
 } finally {
   rmSync(temp, { recursive: true, force: true });
 }
@@ -344,6 +345,13 @@ if (check) {
   }
   console.log(`[ident-web] the tree matches the console at HEAD: ${files.size} generated files, build ${build}, version ${productVersion}`);
 } else {
+  /* The invariant, asked of the tree that now exists rather than of the tree that was there before this run:
+   * the bytes on disk must derive the id sw.js and version.json carry. A stale stamp is exactly what shipped
+   * on 2026-12-21 (sw.js vca193dd over a tree deriving v453bd65), and this is where it is caught. */
+  const onDisk = execFileSync('python3', [join(repo, 'tools/release/build-id.py'), 'ident', '--from-tree', here], { cwd: repo, encoding: 'utf8' }).trim();
+  if (onDisk !== build) {
+    throw new Error(`the tree this run wrote derives ${onDisk} while it stamped ${build}: version.json and sw.js would name an id the bytes do not have. Check that the version build-id.py reads (sentrix-desk-src/package.json) is the one this tree is stamped with.`);
+  }
   console.log(`[ident-web] wrote ${files.size} generated files into ${here} (build ${build}, version ${productVersion})`);
   console.log('[ident-web] hand-written and left alone: config.js, _worker.js, _headers, README.md');
 }
