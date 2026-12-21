@@ -137,8 +137,11 @@ function fill(template, values, productName, file) {
 // ---- the guard: is the app already carrying this payload? ------------------------------------------------
 // Every push to a product's tree runs its deploy, and most pushes do not move the payload. Without a guard this
 // would dispatch a cut on every one of them and each would try to publish a release that already exists. So the
-// release tag is read first: a public release for this version means the installable app already follows this
-// payload, which is the whole condition. The tag is the authority rather than the served route because a route
+// release tag is read first: a public release for this version means a build for it was published, so there is
+// nothing new to cut. It does NOT mean the app matches the page: the app's version comes from the tree's
+// version.json, so a deploy that publishes a new payload without moving that version leaves the app opening a
+// page it was never built against. The skip line says that instead of claiming the app follows the payload.
+// The tag is the authority rather than the served route because a route
 // can be an edge copy minutes old and would dispatch a second cut for a build that is already published.
 //
 // A decision, not an action, so the self-test can hold every branch without a network.
@@ -152,11 +155,24 @@ function classify403(status, body) {
   return 'unknown';
 }
 
+/* WHAT A SKIP IS ALLOWED TO CLAIM. Until 2026-12-21 this printed "release <tag> is already public, so the app
+   already follows this payload", and on the room's 12:47Z deploy that sentence was the opposite of the truth:
+   the deploy had just published a new payload, the tree's version.json had not moved, and the app was therefore
+   opening a page it was never built against. A reader takes "already follows this payload" as "the app matches
+   the page". So the line states what was measured - the app's version and that this deploy did not move it -
+   and names the condition it cannot check, which is whether the page's own version moved with it. */
+function skipLine(values, why, tag) {
+  const named = tag && !String(why).includes(tag) ? `, ${tag}` : '';
+  return `nothing dispatched: the app is at ${values.version} and this deploy did not move the version, `
+    + `so the app follows the payload only if the page's own version moved with it (${why}${named}); `
+    + `the tree says versionCode ${values.versionCode || '(none)'}${values.derivedFrom ? `, derived as ${values.derivedFrom}` : ''}`;
+}
+
 function decideRelease(status, body, repo = 'this repository') {
   if (status === 200) {
     let j = {};
     try { j = JSON.parse(body); } catch { return { act: 'dispatch', why: 'the release answered 200 with a body this cannot read, so whether it is public is unknown; the cut is dispatched and its own gates decide' }; }
-    if (j.draft === false) return { act: 'skip', why: `release ${j.tag_name || ''} is already public, so the app already follows this payload` };
+    if (j.draft === false) return { act: 'skip', why: `release ${j.tag_name || ''} is already public` };
     return { act: 'dispatch', why: 'the release exists but is still a draft, so the app does not carry this payload yet' };
   }
   if (status === 404) return { act: 'dispatch', why: 'no release for this version exists yet' };
@@ -174,7 +190,7 @@ function decideRelease(status, body, repo = 'this repository') {
       return {
         act: 'could-not-run',
         kind: 'quota',
-        why: `GitHub answered ${status} and the body says ${reset ? `"${reset[1]}"` : 'a rate limit'}, which is a QUOTA: it resets on its own and the release was never read, so whether the app already follows this payload is unknown. Nothing was dispatched. This is a wait, not a task for anybody.`,
+        why: `GitHub answered ${status} and the body says ${reset ? `"${reset[1]}"` : 'a rate limit'}, which is a QUOTA: it resets on its own and the release was never read, so whether a release for this version already exists is unknown. Nothing was dispatched. This is a wait, not a task for anybody.`,
       };
     }
     if (kind === 'permission') {
@@ -525,6 +541,19 @@ if (has('--self-test')) {
     failures.push(`a public release the route does serve was not a clean skip: ${c.out} | served: ${served.join(' ; ')}`);
   }
 
+  // THE SENTENCE ITSELF. The clean skip above printed "so the app already follows this payload" until 2026-12-21,
+  // when a deploy that had just published a new page under an unmoved version read as "the app matches the page".
+  // The skip states what it measured and names the condition it cannot check. Held here so it cannot drift back.
+  if (!/the app is at 1\.5\.41 and this deploy did not move the version/.test(c.out)) {
+    failures.push(`the skip does not say which version the app is at: ${c.out}`);
+  }
+  if (!/only if the page's own version moved with it/.test(c.out)) {
+    failures.push(`the skip does not name the condition it cannot check: ${c.out}`);
+  }
+  if (/already follows this payload/.test(c.out)) {
+    failures.push(`the skip still claims the app follows the payload, which is the sentence this replaced: ${c.out}`);
+  }
+
   routeStatus = 500; routeBody = '{"message":"nope"}';
   served.length = 0;
   c = await runAsync(['alhayat-room', '--version-file', feed, '--tree', 'deadbeef']);
@@ -621,7 +650,8 @@ if (entry.release_tag && !has('--force')) {
     }
     // Say the numbers the tree carries beside the tag that stopped it. A skip that prints only "already public" cannot be
     // told apart from a skip over a versionCode that was raised on its own, and that is the one case this guard cannot see.
-    say(`nothing dispatched: ${d.why} (${tag}); the tree says version ${values.version}, versionCode ${values.versionCode || '(none)'}${values.derivedFrom ? `, derived as ${values.derivedFrom}` : ''}`);
+    // The sentence itself lives in skipLine() so the self-test can hold it: it once claimed the app followed the payload.
+    say(skipLine(values, d.why, tag));
     process.exit(0);
   }
   if (d && d.act === 'refuse') refuse(`REFUSED: ${d.why}. Nothing was dispatched.`);
