@@ -1,0 +1,35 @@
+name: Desktop file lists - what the payload packs and what the package packs
+# Two lists decide what a desktop product ships: products.json's desktop.files (what the payload carries) and
+# electron-builder's build.files in the product's own package.json (what the AppImage, the dmg and the setup exe
+# carry). Nothing required them to agree, and on 2026-12-21 that cost three legs in one hour on CORTEX 5.162.20:
+# main.js loads icon.png, tb-preload.js and titlebar.html that products.json did not name (run 50847940530), and
+# updater.cjs requires ./apply-update.cjs that build.files did not pack (run 50848810419) - an app that crashes on
+# start with "Cannot find module", one build away from shipping with every gate green.
+#
+# tools/ci/check-desktop-file-lists.mjs holds the two lists to each other and prints the products that disagree. A
+# deliberate difference is written into that file with its reason; a broad glob means the whole tree ships and there
+# is nothing to compare.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'tools/release/products.json'
+      - '*/desk-src/package.json'
+      - '*/desk-src/**/package.json'
+      - 'tools/ci/check-desktop-file-lists.mjs'
+      - '.github/workflows/desktop-file-lists.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  lists:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: The two file lists, product by product
+        shell: bash
+        run: node tools/ci/check-desktop-file-lists.mjs
