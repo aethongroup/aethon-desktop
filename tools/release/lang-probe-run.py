@@ -21,7 +21,10 @@ CONFIG = os.path.join(HERE, 'lang-probe-products.json')
 # What a pointed entry must name: the artefact the probe loads, and how to ask the running page. The probe
 # itself is a file path, because the probe for this behaviour is the app lane's (tools/probe/lang-persistence.py)
 # and there is deliberately no second one.
-REQUIRED = ('payload_tag', 'payload_asset', 'payload_sha256', 'app_dir', 'probe', 'port', 'cases')
+REQUIRED = ('payload_tag', 'payload_asset', 'payload_sha256', 'app_dir', 'probe', 'port')
+# A row says what to run and with what: the interpreter, and the arguments with {port} and {case} substituted.
+# Without this the runner could only invoke one probe by name, which is a matrix with one row.
+DEFAULT_ARGS = ['--port', '{port}', '--case', '{case}']
 
 
 def load(path=CONFIG):
@@ -44,8 +47,14 @@ def problems(decl):
         missing = [k for k in REQUIRED if not p.get(k)]
         if missing:
             out.append('%s is marked pointed but names no %s' % (p.get('label', '?'), ', '.join(missing)))
-        if p.get('pointed') and not isinstance(p.get('cases'), list):
-            out.append('%s is marked pointed but names no cases, so the probe would run nothing' % p.get('label'))
+        if p.get('pointed'):
+            if not p.get('interpreter'):
+                out.append('%s is marked pointed but names no interpreter, so the runner would have to guess what to run' % p.get('label'))
+            args = p.get('args', DEFAULT_ARGS)
+            if not isinstance(args, list) or not args:
+                out.append('%s is marked pointed but names no args, so the probe would be invoked with nothing' % p.get('label'))
+            elif p.get('cases') and not any('{case}' in a for a in args):
+                out.append('%s names cases but its args carry no {case}, so every case would run the same thing' % p.get('label'))
     labels = [p.get('label') for p in decl['products']]
     if len(labels) != len(set(labels)):
         out.append('two products share a label, so a matrix row could not be told apart')
@@ -67,7 +76,8 @@ def selftest():
 
     good = {'products': [
         {'label': 'AAA', 'pointed': True, 'payload_tag': 't', 'payload_asset': 'a', 'payload_sha256': 'b',
-         'app_dir': 'work', 'probe': 'tools/probe/x.py', 'port': 9333, 'cases': ['pick', 'clobber']},
+         'app_dir': 'work', 'probe': 'tools/probe/x.py', 'port': 9333, 'interpreter': 'python3',
+         'args': ['--port', '{port}', '--case', '{case}'], 'cases': ['pick', 'clobber']},
         {'label': 'BBB', 'pointed': False, 'needs': 'a payload'},
     ]}
     want(len(pointed(good)) == 1 and pointed(good)[0]['label'] == 'AAA', 'the matrix carries only pointed products')
@@ -84,6 +94,13 @@ def selftest():
     dup = {'products': [dict(good['products'][0]), dict(good['products'][0])]}
     want(any('share a label' in g for g in problems(dup)), 'two products with one label are refused')
 
+    nointerp = {'products': [{'label': 'AAA', 'pointed': True, 'payload_tag': 't', 'payload_asset': 'a',
+                              'payload_sha256': 'b', 'app_dir': 'work', 'probe': 'p', 'port': 1}]}
+    want(any('names no interpreter' in g for g in problems(nointerp)), 'a pointed row with no interpreter is refused, so nothing is run by guesswork')
+    nocase = {'products': [{'label': 'AAA', 'pointed': True, 'payload_tag': 't', 'payload_asset': 'a',
+                            'payload_sha256': 'b', 'app_dir': 'work', 'probe': 'p', 'port': 1,
+                            'interpreter': 'node', 'args': ['--key', 'k'], 'cases': ['pick']}]}
+    want(any('carry no {case}' in g for g in problems(nocase)), 'a row with cases whose args carry no {case} is refused, because every case would run the same thing')
     if fails:
         print('SELF-TEST FAIL: %d case(s)' % len(fails))
         return 1

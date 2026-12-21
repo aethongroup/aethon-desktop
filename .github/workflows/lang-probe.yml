@@ -92,9 +92,20 @@ jobs:
           [ "$got" = "${{ matrix.payload_sha256 }}" ] || { echo "FAIL: the payload is $got, not the one this row names"; exit 1; }
           tar xzf "/tmp/pl/${{ matrix.payload_asset }}" -C work
           echo "payload verified: ${{ matrix.payload_asset }} sha256 $got"
-      - name: Install the app's own dependencies
+      - name: Install the app's own dependencies, and the electron the probe drives if the payload has none
         shell: bash
-        run: cd work && npm install
+        run: |
+          set -uo pipefail
+          cd work
+          npm install
+          # A payload is a shipped app, not a development tree: CORTEX and FORGE carry an empty devDependencies
+          # and no node_modules/.bin/electron, so requiring the product to ship the harness's dependency would
+          # make those rows unmeasurable for a reason that has nothing to do with their language.
+          if [ ! -x node_modules/.bin/electron ] && [ ! -f node_modules/.bin/electron ]; then
+            echo "no electron in this payload; installing one for the probe to drive"
+            npm install --no-save electron@37 > /tmp/electron.log 2>&1 || { echo "COULD-NOT-RUN: electron did not install, so no window could be driven"; tail -5 /tmp/electron.log; exit 3; }
+          fi
+          test -x node_modules/.bin/electron -o -f node_modules/.bin/electron || { echo "COULD-NOT-RUN: there is no electron to drive"; exit 3; }
       - name: Start the app the way a person does, with its debugging port open
         shell: bash
         run: |
@@ -125,6 +136,11 @@ jobs:
           # The app was started from work/ in the step above; that is a different working
           # directory, not a different tree - so there is no cd .. here.
           PROBE="${{ matrix.probe }}"
+          INTERP="${{ matrix.interpreter }}"
+          if [ -z "$INTERP" ]; then
+            echo "COULD-NOT-RUN: this row names no interpreter, so the runner will not guess what to run"
+            exit 3
+          fi
           if [ ! -f "$PROBE" ]; then
             echo "COULD-NOT-RUN: this row names $PROBE and it is not in the checkout, so nothing was measured"
             exit 3
@@ -140,7 +156,7 @@ jobs:
             if [ "${PLANT:-false}" = "true" ] && [ "$c" = "clobber" ]; then
               echo "PLANTED FAULT: $c is run with --plant, so it must come back red"
               r=0
-              out=$(python3 "$PROBE" --port ${{ matrix.port }} --case "$c" --plant 2>&1) || r=$?
+              out=$("$INTERP" "$PROBE" $(for a in ${{ join(matrix.args, ' ') }}; do printf '%s ' "${a//\{port\}/${{ matrix.port }}}"; done) --plant 2>&1) || r=$?
               echo "$out" | tee -a ev/lang-probe.log
               if [ "$r" = "1" ] && printf '%s' "$out" | grep -q "PLANTED FAULT SEEN"; then
                 echo "PASS: the planted fault was seen, so this case can go red for the right reason"
@@ -150,7 +166,13 @@ jobs:
               rc=1; continue
             fi
             r=0
-            out=$(python3 "$PROBE" --port ${{ matrix.port }} --case "$c" 2>&1) || r=$?
+            ARGS=""
+            for a in ${{ join(matrix.args, ' ') }}; do
+              a="${a//\{port\}/${{ matrix.port }}}"
+              a="${a//\{case\}/$c}"
+              ARGS="$ARGS $a"
+            done
+            out=$("$INTERP" "$PROBE" $ARGS 2>&1) || r=$?
             echo "$out" | tee -a ev/lang-probe.log
             case "$r" in
               0) RESULTS="$RESULTS $c:PASS" ;;

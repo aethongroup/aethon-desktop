@@ -13,7 +13,8 @@
     "the interface stays English, which is the bug that nothing else catches.",
     "storage_merge_field, when present, means the probe sets that one field inside the stored object instead of replacing it. A product whose settings object carries more than the language needs it; without it the app normalises the language back to its default and the probe reports a failure about the product that was really about the harness.",
     "A product is pointed only when the probe can actually read its packs. An entry that is pointed with a stale payload produces a red about the app that is really about the payload, which is the most expensive mistake this file can cause - see LUCID's _previous.",
-    "probe/port/cases: a pointed entry names the probe to run, the debugging port the app must be started with, and the cases to run. tools/probe/lang-persistence.py is the app lane's, measured both ways; there is deliberately no second probe for this behaviour."
+    "probe/port/cases: a pointed entry names the probe to run, the debugging port the app must be started with, and the cases to run. tools/probe/lang-persistence.py is the app lane's, measured both ways; there is deliberately no second probe for this behaviour.",
+    "interpreter/args: a row says what to run and with what. {port} and {case} are substituted; a row with no cases runs its args once. Without this the runner could only ever invoke one probe, which is a matrix with one row - and the parameterised probe (tools/qa/lang-probe.js, --key --value --pack --lang-attr --cdp) could not be reached at all because the runner called python3 by name."
   ],
   "products": [
     {
@@ -31,7 +32,14 @@
       ],
       "_why_pointed": "The app lane's probe, measured both ways on 2026-12-21: on the served 1.10.109 the pick case passes and the clobber case fails - a hidden page's write leaves lucid.v1 with langAuto true and no lang, so a language another page stored is gone. On the fixed tree both pass three runs in a row, and --plant makes the clobber case fail on purpose. The fix is committed and ships with 1.10.110.",
       "_previous": "Pointed at lucid-payload-v63 with tools/qa/lang-probe.js until 2026-12-21 17:52. v63 is a stale payload whose loader document.wrote positional l/<code>.js; the live build writes i18n/<code>.js. Three dispatches accused the product of discarding a picked language and the product was fine.",
-      "_case_order": "clobber runs first, on the page as the app opened it. The pick case leaves the store holding de-DE, and the clobber case needs two different languages to be able to lose one - run after pick it reports COULD-NOT-RUN 'the page starts in de-DE, so the two languages cannot differ', which is the probe being honest about a state it cannot test. Measured 2026-12-21 in run 50841722007."
+      "_case_order": "clobber runs first, on the page as the app opened it. The pick case leaves the store holding de-DE, and the clobber case needs two different languages to be able to lose one - run after pick it reports COULD-NOT-RUN 'the page starts in de-DE, so the two languages cannot differ', which is the probe being honest about a state it cannot test. Measured 2026-12-21 in run 50841722007.",
+      "interpreter": "python3",
+      "args": [
+        "--port",
+        "{port}",
+        "--case",
+        "{case}"
+      ]
     },
     {
       "label": "IDENT",
