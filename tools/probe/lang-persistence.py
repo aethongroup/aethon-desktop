@@ -67,6 +67,19 @@ READ = r"""
 })()
 """ % (LANG, LANG, MARK)
 
+PICK_ANY = r"""
+(() => {
+  const sel = document.getElementById('setLang');
+  if (!sel) return JSON.stringify({ error: 'no #setLang in the document' });
+  const want = 'fr-FR';
+  const offered = Array.prototype.some.call(sel.options, o => o.value === want);
+  if (!offered) return JSON.stringify({ error: 'the picker does not offer ' + want });
+  sel.value = want;
+  sel.onchange({ target: sel });
+  return JSON.stringify({ picked: sel.value });
+})()
+"""
+
 PICK = r"""
 (() => {
   const sel = document.getElementById('setLang');
@@ -187,17 +200,24 @@ def case_pick(page, plant):
 
 
 def case_clobber(page, plant):
-    # Every run starts from a cleared store, so one run cannot inherit the last one's language and the
-    # case always has two different languages in it.
-    page.js("(() => { localStorage.removeItem('lucid.v1'); return JSON.stringify({ cleared: true }); })()")
-    page.call('Page.navigate', url=page.href())
-    time.sleep(0.5)
     state = page.wait_ready()
-    print('fresh store: html lang=%r, store holds %r (langAuto=%r)'
+    print('the page is in html lang=%r, store holds %r (langAuto=%r)'
           % (state['htmlLang'], state['storedLang'], state['storedAuto']))
-    if state['storedLang'] == LANG:
-        print('COULD-NOT-RUN: the page starts in %s, so the two languages cannot differ' % LANG)
-        return 3
+    # The page has to hold a language other than the one the other page stores, or the case proves
+    # nothing. Clearing the store does not do it: the page writes its own settings back on the way out,
+    # which is the very behaviour under test, so it lands in the language it was already in. So pick a
+    # different language through the app's own control instead.
+    if state['storedLang'] == LANG or state['htmlLang'] == LANG:
+        page.js(PICK_ANY)
+        time.sleep(1.5)
+        page.call('Page.navigate', url=page.href())
+        time.sleep(0.5)
+        state = page.wait_ready()
+        print('reset through the picker: html lang=%r, store holds %r (langAuto=%r)'
+              % (state['htmlLang'], state['storedLang'], state['storedAuto']))
+        if state['storedLang'] == LANG or state['htmlLang'] == LANG:
+            print('COULD-NOT-RUN: the page will not leave %s, so the two languages cannot differ' % LANG)
+            return 3
     d = page.js(CLOBBER.replace('__LANG__', LANG).replace('__PLANT__', 'true' if plant else 'false'))
     print('before: %r; the other page stored: %r; after this page left: %r (langAuto=%r)%s'
           % (d['beforeLang'], d['wrote'], d['afterLang'], d['afterAuto'],
