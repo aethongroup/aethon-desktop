@@ -5673,7 +5673,14 @@ window.addEventListener("load",async()=>{
   if(window.__pendingRestore){window.__pendingRestore=false;try{toast(T("t_restore"));}catch(e){}}
   Hist.stack=[];Hist.i=-1;histPush(snapshot());
   document.addEventListener("visibilitychange",()=>{if(document.hidden){pause();previewCacheClear("hidden");}});
-  if("serviceWorker" in navigator){const hadSW=!!navigator.serviceWorker.controller;navigator.serviceWorker.register("sw.js").catch(()=>{});navigator.serviceWorker.addEventListener("controllerchange",()=>{if(hadSW){try{toast(T("t_updated"));}catch(e){}}});}
+  /* A service worker registered over file:// is the blank second launch. The desktop shell loads this page with
+   loadFile (main.js), so the protocol is file:, the worker still registers, and on the next launch it controls
+   the navigation with a cache that holds nothing - an empty document that loaded successfully, with no error in
+   the page and no failed-load line in update.log. LUCID measured it on 2026-12-21 (four processes alive, devtools
+   answering, JavaScript running, no #sidebar in the document); PRISM's shell loads the same page, so the same
+   guard goes here. A worker's cache and the navigation it controls have to share an origin, and file: has none:
+   register only over http/https, where the worker is the thing that makes an update land without a reload. */
+if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)){const hadSW=!!navigator.serviceWorker.controller;navigator.serviceWorker.register("sw.js").catch(()=>{});navigator.serviceWorker.addEventListener("controllerchange",()=>{if(hadSW){try{toast(T("t_updated"));}catch(e){}}});}
 });
 
 /* ---------- v23: splash 3s no-skip, theme, a11y ---------- */
