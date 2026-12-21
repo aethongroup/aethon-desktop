@@ -2,6 +2,8 @@
 
 Each line: English // العربي. This file is shown inside the app ("What's new") and used for release notes.
 
+## 2.2.77 - 2026-12-21
+- The desktop app is called Sentrix now, not IDENT: the app, the installed exe, the uninstaller and the update log all say Sentrix, so the name on the installer matches the name in the app. Your existing settings and data are carried across automatically the first time the renamed app starts, and the old folder is left where it was. // تطبيق الديسكتوب بقى اسمه Sentrix مش IDENT: التطبيق والملف المثبت وملف الإزالة وسجل التحديث كلهم بيقولوا Sentrix، فالاسم اللي على المثبت بقى هو الاسم اللي جوه التطبيق. إعداداتك وبياناتك بتتنقل لوحدها أول مرة التطبيق يفتح بالاسم الجديد، والفولدر القديم بيفضل زي ما هو.
 ## 2.2.75 - 2026-12-21
 - Opening the console moves the colour one visible step along its ring, and the console keeps the theme the window asked for instead of stepping back to the stored one a moment after opening. // كل مرة تفتح الكونسول اللون بيبقى اتحرك خطوة واضحة على دايرته، والكونسول بيمسك الثيم اللي الشباك طلبه بدل ما يرجع للثيم المحفوظ بعد لحظة من الفتح.
 - IDENT tells the ORION window the colour it is on, so the strip along the top of the window follows the console's own colour as it drifts. // IDENT بقى بيقول لشباك ORION اللون اللي هو عليه، فالشريط اللي فوق الشباك بيمشي مع لون الكونسول وهو بيتحرك.
