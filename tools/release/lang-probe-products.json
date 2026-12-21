@@ -10,7 +10,8 @@
     "make the list look finished - fill in what it needs.",
     "The claim a pointed entry proves: the app is switched to a locale, the window reloads, and the page's own",
     "lang attribute and its first visible text come from that locale's pack. It fails when the pack is fetched and",
-    "the interface stays English, which is the bug that nothing else catches."
+    "the interface stays English, which is the bug that nothing else catches.",
+    "storage_merge_field, when present, means the probe sets that one field inside the stored object instead of replacing it. A product whose settings object carries more than the language needs it; without it the app normalises the language back to its default and the probe reports a failure about the product that was really about the harness."
   ],
   "products": [
     {
@@ -22,11 +23,13 @@
       "app_dir": "work",
       "pack": "www/l/de-DE.js",
       "storage_key": "lucid.v1",
-      "storage_value": "{\"lang\":\"de-DE\"}",
+      "storage_value": "de-DE",
       "root": "#app",
       "lang_attr": "de-DE",
       "dir": "ltr",
-      "_why_pointed": "It is the only product with a real Electron window harness in CI today, and the probe has been seen red on this exact payload (2026-12-06: stored de-DE, page stayed lang=en)."
+      "_why_pointed": "It is the only product with a real Electron window harness in CI today, and the probe has been seen red on this exact payload (2026-12-06: stored de-DE, page stayed lang=en).",
+      "storage_merge_field": "lang",
+      "_storage_note": "The app's stored object carries v, reply, theme, accent, font and anim as well as lang, and it rewrites the object on load. Replacing the whole value made the app normalise lang back to en - measured 2026-12-21 in run 50835775721 - so the probe sets the one field inside it instead."
     },
     {
       "label": "IDENT",

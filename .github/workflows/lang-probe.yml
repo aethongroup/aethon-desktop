@@ -113,8 +113,11 @@ jobs:
             echo "COULD-NOT-RUN: this payload carries no $PACK, so the probe has no pack to render and nothing about the languages was measured"
             exit 3
           fi
+          MERGE="${{ matrix.storage_merge_field }}"
+          MERGE_ARG=""
+          if [ -n "$MERGE" ]; then MERGE_ARG="--merge-field $MERGE"; echo "the language is set inside the stored object, field $MERGE, rather than replacing it"; fi
           rc=0
-          node_modules/.bin/electron qa/lang-probe.js --key "$KEY" --value '${{ matrix.storage_value }}' \
+          node_modules/.bin/electron qa/lang-probe.js --key "$KEY" --value '${{ matrix.storage_value }}' $MERGE_ARG \
             --pack "$PACK" --root '${{ matrix.root }}' --lang-attr '${{ matrix.lang_attr }}' --dir '${{ matrix.dir }}' \
             > lang-probe.log 2>&1 || rc=$?
           cat lang-probe.log
