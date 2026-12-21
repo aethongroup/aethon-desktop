@@ -54,8 +54,12 @@ const DEFAULT_PORTION_NEURONS = 5000;
 /* What a cell costs, measured on this account and stated with its source:
  *   translate (m2m100): 0.93 neurons per string, 962 calls costing 811 neurons on 20 Dec.
  *   instruct (scout):   5.4 neurons per call, 1,459.6 over 270 calls on 21 Dec, and flat in string length.
+ *   instruct-8b:        1.1 neurons per call - and this one is the weakest figure here, because it is 928 calls
+ *                       on llama-3.1-8b (1,000.4 neurons on 21 Dec) made by another workload with other prompts,
+ *                       not by a fill. It is a reservation, not a cost: the door settles to the real usage after
+ *                       every call. Replace it with a measured figure as soon as a chunk has run on 8b.
  * The instruct figure is the one that replaced an earlier small-sample estimate of 8.9, which was 65% high. */
-const PER_CELL = { translate: 0.93, instruct: 5.4 };
+const PER_CELL = { translate: 0.93, instruct: 5.4, 'instruct-8b': 1.1 };
 /* How long a refusal holds grants, and how large the first grant after it may be. The window matches the door's
  * own breaker so the two cannot disagree about whether the route is open. */
 const COOL_MINUTES = 15;
