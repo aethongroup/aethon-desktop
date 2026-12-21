@@ -238,6 +238,35 @@ public class ProofDialog {
     }, IntPtr.Zero);
     return outp;
   }
+  // The same list, but every window on the desktop and the process each belongs to. A dialog is not
+  // always owned by the process the proof launched: an app that hands off to a second instance, or a
+  // helper process, puts the box somewhere else, and a pid filter then reports "no dialog" about a
+  // dialog that is on the screen (run 50760074365, FERRY).
+  public static List<string[]> AllButtons() {
+    var outp = new List<string[]>();
+    EnumWindows((h, l) => {
+      uint p; GetWindowThreadProcessId(h, out p);
+      EnumChildWindows(h, (c, l2) => {
+        if (Cls(c) == "Button") {
+          var t = Text(c);
+          if (!string.IsNullOrEmpty(t)) outp.Add(new string[] { c.ToInt64().ToString(), t, Text(h), Cls(h), p.ToString() });
+        }
+        return true;
+      }, IntPtr.Zero);
+      return true;
+    }, IntPtr.Zero);
+    return outp;
+  }
+  public static List<string[]> Windows() {
+    var outp = new List<string[]>();
+    EnumWindows((h, l) => {
+      uint p; GetWindowThreadProcessId(h, out p);
+      var t = Text(h); var c = Cls(h);
+      if (!string.IsNullOrEmpty(t) || c == "#32770") outp.Add(new string[] { t, c, p.ToString() });
+      return true;
+    }, IntPtr.Zero);
+    return outp;
+  }
   public static bool Click(long handle) {
     SendMessage(new IntPtr(handle), 0x00F5, IntPtr.Zero, IntPtr.Zero);
     return true;
@@ -249,12 +278,24 @@ public class ProofDialog {
   Write-Host ("dialog: the Win32 fallback could not be compiled here (" + $_.Exception.Message + ")")
 }
 function Press-DialogWin32 {
-  param([int]$procId)
-  if (-not $win32Ready -or -not $procId) { return $false }
-  $btns = [ProofDialog]::Buttons([uint32]$procId)
-  if (-not $btns -or $btns.Count -eq 0) { return $false }
+  param([int]$procId, [string]$label = '')
+  if (-not $win32Ready) { return $false }
+  $btns = @()
+  if ($procId) { $btns = @([ProofDialog]::Buttons([uint32]$procId)) }
+  if (-not $btns -or $btns.Count -eq 0) {
+    # Nothing in our own process. Ask the whole desktop, but only act on a window that names this product:
+    # the dialog's own title carries the app's name, and a runner has nothing else running.
+    $all = @([ProofDialog]::AllButtons())
+    if ($label) { $btns = @($all | Where-Object { $_[2] -match [regex]::Escape($label) }) } else { $btns = @() }
+    if (-not $btns -or $btns.Count -eq 0) {
+      $wins = @([ProofDialog]::Windows())
+      $named = @($wins | Where-Object { $label -and $_[0] -match [regex]::Escape($label) })
+      if ($named.Count) { Write-Host ("dialog (win32): windows naming '" + $label + "': " + (($named | ForEach-Object { "'" + $_[0] + "' [" + $_[1] + "] pid " + $_[2] }) -join '; ')) }
+      return $false
+    }
+  }
   $names = @(); foreach ($b in $btns) { $names += $b[1] }
-  Write-Host ("dialog (win32): this app's buttons: " + ($names -join ' | '))
+  Write-Host ("dialog (win32): buttons: " + ($names -join ' | '))
   foreach ($b in $btns) {
     if ($b[1] -match '^(Update now|Open the download|تحديث الآن|تحديث|Install|Install update)$') {
       [ProofDialog]::Click([int64]$b[0]) | Out-Null
@@ -275,7 +316,7 @@ $connected = Connect-Page -port $Port -seconds 45
 Write-Host ("waiting up to {0}s for this app to offer an update" -f $WaitOfferSeconds)
 while ((Get-Date) -lt $deadline) {
   if (-not $LogPath) { $LogPath = Find-UpdateLog $LogPath; if ($LogPath) { Write-Host ("log: found at " + $LogPath); Set-LogEnv $LogPath } }
-  if ((Press-Dialog -procId $ProcessId) -or (Press-DialogWin32 -procId $ProcessId)) { $pressed = $true; $pressedHow = 'native dialog'; break }
+  if ((Press-Dialog -procId $ProcessId) -or (Press-DialogWin32 -procId $ProcessId -label $Label)) { $pressed = $true; $pressedHow = 'native dialog'; break }
   if ($connected) {
     $page = Press-Page
     if ($page -and $page.pressed) { $pressed = $true; $pressedHow = ('page control ' + $page.pressed.by); break }
