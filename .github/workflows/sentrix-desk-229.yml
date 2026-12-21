@@ -404,10 +404,27 @@ jobs:
           '@
 
 
+          # THE HARNESS'S OWN DEPENDENCY IS NOT THE PRODUCT'S VERDICT. langall.js requires ws at its first
+          # line, column 38, and no job in this file installed it: run 50891544160 failed three seconds in with
+          # MODULE_NOT_FOUND and the step threw "language check failed", which reads as a finding about the app
+          # while not one language had been measured. Install it, and if it still cannot be loaded say
+          # COULD-NOT-MEASURE rather than let a missing package wear a product verdict.
+          if (-not (Test-Path "node_modules\ws")) {
+            npm install --no-save --silent ws 2>&1 | Out-Null
+          }
+          if (-not (Test-Path "node_modules\ws")) {
+            Write-Host "COULD-NOT-MEASURE: the language check requires the ws module and it could not be installed, so no language was measured"
+            exit 3
+          }
           $env:AETHON_NOGPU = "1"
           node langall.js 2>&1 | Tee-Object -FilePath evidence\lang\log.txt | Select-Object -Last 12
           $code = $LASTEXITCODE
           Get-Process | Where-Object { $_.ProcessName -eq 'Sentrix' } | ForEach-Object { try { $_.Kill() } catch {} }
+          if ((Test-Path evidence\lang\log.txt) -and (Select-String -Path evidence\lang\log.txt -Pattern 'MODULE_NOT_FOUND' -Quiet)) {
+            Write-Host "COULD-NOT-MEASURE: the harness could not load a module it requires, so these rows say nothing about the app:"
+            Select-String -Path evidence\lang\log.txt -Pattern 'Cannot find module|MODULE_NOT_FOUND' | ForEach-Object { Write-Host ("  " + $_.Line) }
+            exit 3
+          }
           if ($code -ne 0) { throw "language check failed" }
 
       - uses: actions/upload-artifact@v4
