@@ -292,7 +292,7 @@ jobs:
           # is that a build id lives in the built tree, never the committed one
           # (tools/release/BUILD-IDENTITY.md). The versionCode is read back out of the gradle file
           # android-apply just wrote, so the document and the manifest cannot disagree about the package.
-          node build-identity.mjs --version "${{ needs.version.outputs.version }}" --commit "$BUILD_ID" --run-id "$GITHUB_RUN_ID"
+          node build-identity.mjs --version "${{ needs.version.outputs.version }}" --commit "${{ needs.version.outputs.datum_hub_sha }}" --run-id "$GITHUB_RUN_ID"
           printf '%s' "$KEYSTORE_B64" | base64 -d > android/app/datum-hub.jks
           npx cap sync android
           cd android
