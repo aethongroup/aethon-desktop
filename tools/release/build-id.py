@@ -139,51 +139,40 @@ def _excluded(rel, patterns):
 
 
 def _version_sources(webdir, product):
-    """Where a tree's version can honestly be read, the stamp's own source first.
+    """Where a tree's version can honestly be read: its own files first, then what sits beside it.
 
-    The desk package beside the tree is what the stamp writes web/version.json FROM, so it is the only
-    source a stamped tree cannot move. version.json is the fallback for a tree pulled back from a live
-    site, where no package exists.
+    The id mixes the product version into the hash of the bytes, so WHERE the version is read decides the id.
+    Until 2026-12-21 the desk package beside the tree came first, which meant the id of a tree depended on a
+    file outside that tree - and on 2026-12-21 that produced a refusal nobody could explain: asked for CORTEX's
+    id, this tool looked in /tmp/orion/cortex/cortex/desk-src/package.json, a path with the product name twice,
+    because one half of it was joined from outside and the outside path already ended in the product name.
+    CORTEX could not be given an id at all while cortex/site-src/package.json sat in the tree carrying 5.162.16.
+
+    So the order is now: the tree's own version.json, then the tree's own package.json, then the desk package
+    beside it. A version document that exists but carries no version falls through - that empty file is a real
+    state, written by a payload pack that does not own the number.
+
+    The desk package stays in the list because it is what the stamp writes version.json FROM, and a tree that
+    has been stamped but not yet written keeps its number there. It is last now, so it can only answer when the
+    tree has no version of its own to give.
     """
-    out = []
-    try:
-        here = os.path.dirname(os.path.abspath(__file__))
-        products = json.load(open(os.path.join(here, "products.json"), encoding="utf-8"))
-        body = products.get(product) if product else None
-        desktop = (body or {}).get("desktop") or {}
-        stamp_app = desktop.get("stamp_app")
-        source = os.path.abspath(FILE_LIST_FROM or webdir).replace(os.sep, "/")
-        if stamp_app and source.endswith("/" + stamp_app):
-            # The desktop app tree (including staged output) derives from the desktop package,
-            # never from the generated version.json copied from the site.
-            return [os.path.join(os.path.dirname(source), "package.json")]
-        desk = desktop.get("dir") or ""
-        if desk:
-            out.append(os.path.join(os.path.dirname(os.path.abspath(webdir)), desk, "package.json"))
-    except Exception:
-        pass
-    # version.json is a build output and, since 2026-12-15, not committed - so on a fresh checkout it is
-    # absent and a definition-4 id had nothing to read the version from. The tree's own package.json is the
-    # source build.mjs stamps FROM ("build stamp: version 5.161.0 is package.json's"), it is committed, and
-    # it is beside public/. It is used only when version.json is missing, so no product whose tree still
-    # carries a version.json can have its id moved by this.
-    # version.json is a build output and, since 2026-12-15, not committed. Two things follow: on a fresh
-    # checkout it is absent, and on a tree a build has already touched it exists but may carry no version
-    # ("version": is written by the payload pack, not by the stamp). Both were seen on 2026-12-15, the second
-    # in CI, where it made this refuse a tree that had a perfectly good package.json beside it.
-    #
-    # So the order is: the desk package (if the product declares one), then version.json, then the tree's own
-    # package.json - the file build.mjs stamps FROM. version.json stays ahead of package.json so no product
-    # whose tree carries a real version can have its id moved by this; it is only the empty one that loses.
-    vj = os.path.join(webdir, "version.json")
-    out.append(vj)
+    out = [os.path.join(webdir, "version.json"), os.path.join(webdir, "package.json")]
     for d in (os.path.abspath(FILE_LIST_FROM) if FILE_LIST_FROM else None,
-              os.path.dirname(os.path.abspath(FILE_LIST_FROM)) if FILE_LIST_FROM else None,
               os.path.dirname(os.path.abspath(webdir))):
         if d:
             cand = os.path.join(d, "package.json")
             if os.path.exists(cand):
                 out.append(cand)
+    try:
+        here = os.path.dirname(os.path.abspath(__file__))
+        products = json.load(open(os.path.join(here, "products.json"), encoding="utf-8"))
+        body = products.get(product) if product else None
+        desktop = (body or {}).get("desktop") or {}
+        desk = desktop.get("dir") or ""
+        if desk:
+            out.append(os.path.join(os.path.dirname(os.path.abspath(webdir)), desk, "package.json"))
+    except Exception:
+        pass
     return out
 
 
