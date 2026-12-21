@@ -221,26 +221,13 @@ const EMIT_PER_PRODUCT_LATEST = false;
 
 const WRITES_SERVED_TREE = Boolean(ASSETS_OUT) || EDGE_FROM_WORKER;
 
-// Import the router's own data and functions. worker.js is an ES module that ends in an export
-// default; append the names we need and import it from a temporary file next to it, so its
-// relative imports (there are none today) would still resolve.
-const src = readFileSync(ROUTER, 'utf8');
-// worker.js already exports familyMatch; adding it again is a duplicate-export error. Export only
-// the names it does not already export, so the shim keeps working if that line ever changes.
-const already = new Set([...src.matchAll(/^export\s*\{([^}]*)\}/gm)]
-  .flatMap((m) => m[1].split(',').map((x) => x.trim().split(/\s+as\s+/).pop()))
-  .filter(Boolean));
-const want = ['PRODUCTS', 'ALIASES', 'PLATFORMS', 'NO_BUILD_REASON', 'RETIRED', 'canonical',
-  'familyMatch', 'prefixesFor', 'scoreAsset', 'bestAsset', 'repoFor', 'routerUrl'];
-const shim = src + `\nexport { ${want.filter((n) => !already.has(n)).join(', ')} };\n`;
-const shimPath = join(tmpdir(), 'dl-router-shim-' + process.pid + '.mjs');
-writeFileSync(shimPath, shim);
-const R = await import(pathToFileURL(shimPath).href);
+// The router's own data and functions, loaded by the shim in feed-row-rules.mjs - one builder for the
+// generator and for a publish, so the two cannot import different names from the same file.
+const R = await loadRouter(ROUTER, { readFileSync, writeFileSync, tmpdir, join, pathToFileURL });
 // The retired tag families are generator data, not part of the router's program: they live in their
 // own module so the deployed bundle and worker.js can be compared literal for literal (see the header
 // of tag-families.js for what that cost).
 const { RETIRED_TAG_FAMILIES, UNROUTED_TAG_FAMILIES } = await import(pathToFileURL(resolve(HERE, 'datum-dl-worker/tag-families.mjs')).href);
-rmSync(shimPath, { force: true });
 
 /* The retired-prefix declaration: one list, read by the router and by parity. A generation refuses when
    the two disagree about which names are retired, because a cut under a name neither measures is a lag
@@ -2117,7 +2104,7 @@ const PROXY_OF = new Map();
 
 /* The row rules live in one module, called from here and from a publish that writes its own row. Built
    once, lazily, because a publish and the generator pass different release lists into the same rules. */
-import { makeRowRules } from './feed-row-rules.mjs';
+import { makeRowRules, loadRouter } from './feed-row-rules.mjs';
 const { versionOf, notesOf, heldFor, resolveOne } = makeRowRules({
   router: R, products: PRODUCTS, label: LABEL, osLabel: OS_LABEL, feeds,
   publicBase: PUBLIC_BASE, publicDoor: PUBLIC_DOOR, proxyOf: PROXY_OF, staleHeld, readHeld, repoDefault: REPO_DEFAULT,

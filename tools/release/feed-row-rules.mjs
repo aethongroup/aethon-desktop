@@ -117,3 +117,32 @@ function resolveOne(product, os) {
 
   return { versionOf, notesOf, heldFor, resolveOne };
 }
+
+/* Load the router's own program and data. worker.js is an ES module that ends in an export default, so
+   the names these rules need are appended and imported from a temporary file beside it - the same shim
+   the generator has always built, moved here so a publish does not build a second, different one. */
+export async function loadRouter(routerPath, { readFileSync, writeFileSync, tmpdir, join, pathToFileURL }) {
+  const src = readFileSync(routerPath, 'utf8');
+  const already = new Set([...src.matchAll(/^export\s*\{([^}]*)\}/gm)]
+    .flatMap((m) => m[1].split(',').map((x) => x.trim().split(/\s+as\s+/).pop()))
+    .filter(Boolean));
+  const want = ['PRODUCTS', 'ALIASES', 'PLATFORMS', 'NO_BUILD_REASON', 'RETIRED', 'canonical',
+    'familyMatch', 'prefixesFor', 'scoreAsset', 'bestAsset', 'repoFor', 'routerUrl'];
+  const shim = src + `\nexport { ${want.filter((n) => !already.has(n)).join(', ')} };\n`;
+  const shimPath = join(tmpdir(), 'dl-router-shim-' + process.pid + '.mjs');
+  writeFileSync(shimPath, shim);
+  return import(pathToFileURL(shimPath).href);
+}
+
+/* WHAT COUNTS AS A RELEASE FOR A ROW. Published and not a prerelease, newest first by the date it was
+   published - a draft is not installable and a release is routinely created as a draft days before it is
+   published. This lived inside the generator's fetch; a publish that passes its own list in has to apply
+   the same rule or it resolves a row from a draft. Measured 2026-12-21 while proving the publish path:
+   without this filter LUCID's windows row came back as 1.10.55, a draft, where the feed says 1.10.109. */
+export function prepareReleases(all) {
+  return all.filter((r) => !r.draft && !r.prerelease).sort((a, b) => {
+    const ta = Date.parse(a.published_at || a.created_at || 0);
+    const tb = Date.parse(b.published_at || b.created_at || 0);
+    return tb - ta;
+  });
+}
