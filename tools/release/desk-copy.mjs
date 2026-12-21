@@ -159,8 +159,44 @@ if (MODE === 'sync') {
     source_commit: sourceCommit,
     files: files.length,
   }, null, 2) + '\n');
+
+  /* THE VERSION THE STAMP WRITES MUST BE THE VERSION THE ID IS DERIVED UNDER, or --sync cannot converge.
+     build-id.py mixes the product version into the tree's id and reads it from the tree's own version.json
+     first; stamp-build treats the desk package.json as the authority and rewrites version.json from it. When
+     the two disagree - the committed version.json said 5.162.18 while the desk package said 5.162.19 on
+     2026-12-21 - the id is derived under 5.162.18, the stamp writes 5.162.19, and the id moves on the very
+     write that was supposed to record it: v5d90811 stamped, v0f7b395 derived, and --check refused a tree the
+     sync had just produced. Measured by reverting one file at a time: version.json was the file that moved it.
+     So the authority is written first, then the derivation and the stamp read one number. */
+  const deskPackageVersion = JSON.parse(readFileSync(join(dirname(DESK), 'package.json'), 'utf8')).version;
+  let before = '';
+  try { before = JSON.parse(readFileSync(join(DESK, 'version.json'), 'utf8')).version || ''; } catch { before = ''; }
+  if (before && before !== deskPackageVersion) {
+    const vp = join(DESK, 'version.json');
+    const doc = JSON.parse(readFileSync(vp, 'utf8'));
+    doc.version = deskPackageVersion;
+    writeFileSync(vp, JSON.stringify(doc, null, 2) + '\n');
+    console.log(`version.json said ${before} and the desk package says ${deskPackageVersion}; wrote the package's number before deriving, so the id and the stamp read one version`);
+  }
+
   execFileSync(process.execPath, [join(TOOLS, 'stamp-build.mjs'), '--src', DESK,
     '--version-from', join(dirname(DESK), 'package.json'), '--accept-version-change'], { stdio: 'inherit' });
+
+  /* The sync is only finished if the tree it wrote passes its own check. A sync that half-applies hands the
+     next person a remedy that cannot work, so the last thing this does is derive again and refuse, by name,
+     when the id it stamped is not the id the bytes have. */
+  try {
+    const finalId = execFileSync('python3', [join(TOOLS, 'build-id.py'), 'cortex', '--from-tree', DESK], { encoding: 'utf8' }).trim();
+    const stampedId = JSON.parse(readFileSync(join(DESK, 'version.json'), 'utf8')).build;
+    if (finalId !== stampedId) {
+      console.error(`FAIL: the sync stamped ${stampedId} and the tree it wrote derives ${finalId}, so this copy would fail its own check. Something the sync writes is inside the id: run --check to see which carrier, and fix the tool rather than the tree.`);
+      process.exit(1);
+    }
+    console.log(`the tree this sync wrote derives the id it stamped: ${finalId}`);
+  } catch (e) {
+    console.error(`COULD-NOT-RUN: the sync could not re-derive the id of the tree it wrote (${String(e.message).split('\n')[0]}), so whether it converged is unknown and nothing here says it did.`);
+    process.exit(3);
+  }
   const keptLine = keptBecauseUnfilled.size
     ? `; kept ${[...keptBecauseUnfilled.entries()].map(([l, n]) => `${l}=${n}`).join(' ')} cell(s) the site has no fill for`
     : '';
