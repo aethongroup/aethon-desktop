@@ -104,6 +104,27 @@ const buildFileSrc = path.join(src, spec.file);
 if (!fs.existsSync(buildFileSrc)) { console.error(`FAIL [stamp-build]: no ${spec.file} in ${src}, so there is no build id to read`); process.exit(1); }
 
 
+/* THE DOCUMENT'S OWN NAME FOR ITS TREE. A version document that names a commit and not the repository the
+ * commit is in forces every reader to guess one, and on 2026-12-21 a check guessed and reported a page 1604
+ * commits behind the repository it had been published from all along. GITHUB_REPOSITORY is the identity of
+ * the job writing the file, so it cannot drift the way a literal can; the literal is the fallback for a run
+ * outside CI (a person stamping a tree on their own machine), and it names this repository because that is
+ * the only tree this tool is run from.
+ *
+ * version.json is blanked out of the tree id (build-id.py), so writing this field cannot move the id - which
+ * is why it can be added to every product's document without re-cutting anything. */
+function versionDoc({ product, build, version, sourceCommit, server, idDef, repo }) {
+  return {
+    product,
+    repository: (repo && String(repo).trim()) || 'aethongroup/aethon-desktop',
+    build,
+    version,
+    source_commit: sourceCommit,
+    server,
+    id_def: Number(idDef),
+  };
+}
+
 /* The rule the version check applies, in one function so --self-test drives the same code the run does: a
  * fixture for a rule the production path never calls is not a fixture for the production path. */
 /* Who owns the number, in one function for the same reason versionVerdict is one: the run and the
@@ -275,13 +296,27 @@ function selfTest() {
   if (!bad) console.log(`ok    the version follows the build: ${followCases.length} cases - one patch up when the content moves and the tree owns its number, stands when a person already moved it, refused when it would sort below the served one, refused when the number has a shared authority, stands on the same bytes, and says so when no served build was given`);
   /* counted here, where all three case lists are in scope: the first version of this line sat above the
      lists it reads and died on a temporal dead zone, which is at least a loud way to be wrong. */
-  const expected = cases.length + authCases.length + followCases.length;
+  /* THE DOCUMENT NAMES ITS TREE. Two cases, because the fallback is the half that can silently be wrong: a
+     document that carries GITHUB_REPOSITORY must name it, and a run outside CI must name this repository
+     rather than an empty string or a guess. */
+  const docCases = [
+    ['a document written in CI names the repository the job ran in', 'aethongroup/aethon-desktop', 'aethongroup/aethon-desktop'],
+    ['a document written outside CI names this repository rather than nothing', '', 'aethongroup/aethon-desktop'],
+    ['and a repository with spaces around it is trimmed', '  aethongroup/eon  ', 'aethongroup/eon'],
+  ];
+  for (const [label, repo, want] of docCases) {
+    ran++;
+    const got = versionDoc({ product: 'lucid', build: 'v1', version: '1.0.0', sourceCommit: 'abc', server: 'v2', idDef: 4, repo }).repository;
+    if (got !== want) { console.log(`FAIL  ${label}: wrote ${JSON.stringify(got)}, expected ${JSON.stringify(want)}`); bad = 1; }
+  }
+  if (!bad) console.log(`ok    the version document names its tree: ${docCases.length} cases - the repository from the job, this repository outside CI, and a value with spaces around it trimmed`);
+  const expected = cases.length + authCases.length + followCases.length + docCases.length;
   if (ran !== expected) {
     console.log(`FAIL  ${ran} case(s) ran and ${expected} are declared, so "all passed" is not something this run can say`);
     return 1;
   }
   if (bad) return 1;
-  console.log(`stamp-build self-test: ${ran} cases ran and passed (${cases.length} version, ${authCases.length} authority, ${followCases.length} build-follows): a tree behind the site refuses and names the file, level and ahead pass, a version that cannot be ordered refuses, the version authority is named rather than guessed, and the version follows the build or refuses to move it`);
+  console.log(`stamp-build self-test: ${ran} cases ran and passed (${cases.length} version, ${authCases.length} authority, ${followCases.length} build-follows): a tree behind the site refuses and names the file, level and ahead pass, a version that cannot be ordered refuses, the version authority is named rather than guessed, the version follows the build or refuses to move it, and the document names the repository that wrote it`);
   return 0;
 }
 
@@ -558,7 +593,7 @@ const servedBuild = opt('--served-build') || null;
     }
   }
 }
-const version = { product, build, version: productVersion, source_commit: buildCommit, server, id_def: Number(idDef) };
+const version = versionDoc({ product, build, version: productVersion, sourceCommit: buildCommit, server, idDef, repo: process.env.GITHUB_REPOSITORY });
 if ('commit' in version) { console.error('FAIL [stamp-build]: version.json would carry a field called commit; the source commit is recorded as source_commit and the build id is the identity'); process.exit(1); }
 const versionPath = path.join(out, 'version.json');
 /* MERGE, not replace. A tree's version.json may carry fields this tool knows nothing about - lucid-web carried
