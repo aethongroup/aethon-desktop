@@ -71,6 +71,32 @@ jobs:
           echo "e2e exit code: $code"
           cat qa/window-controls-e2e.json || true
           test "$code" = "0"
+      - name: The language pack reaches the screen, not just the network (lang-probe)
+        # tools/qa/lang-probe.js had zero callers in 535 workflows (2026-12-21 audit, row 21): "98 languages,
+        # every one works" was measured once, by hand, on 2026-12-06. This is the one place in CI where a real
+        # Electron window already exists, so it is the one place the probe can be attached to today. The other
+        # products have no window harness, and the daily proof sweep names them as unmeasured rather than letting
+        # a green table imply they were checked.
+        shell: bash
+        run: |
+          set -uo pipefail
+          cp tools/qa/lang-probe.js work/qa/lang-probe.js
+          cd work
+          PACK=www/l/de-DE.js
+          if [ ! -f "$PACK" ]; then
+            echo "COULD-NOT-RUN: this payload carries no $PACK, so the probe has no pack to render and nothing about the languages was measured"
+            exit 3
+          fi
+          rc=0
+          node_modules/.bin/electron qa/lang-probe.js --key lucid.v1 --value '{"lang":"de-DE"}' --pack "$PACK" \
+            --root '#app' --lang-attr de-DE --dir ltr > lang-probe.log 2>&1 || rc=$?
+          cat lang-probe.log
+          case "$rc" in
+            0) echo "PASS: the German pack reached the screen and the document named the locale" ;;
+            3) echo "COULD-NOT-RUN: the probe could not open a window on this runner, so it measured nothing"; exit 3 ;;
+            *) echo "FAIL: the German pack did not reach the screen (probe exit $rc) - the interface stayed in English or the direction was wrong"; exit 1 ;;
+          esac
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -78,6 +104,7 @@ jobs:
           path: |
             work/e2e.log
             work/qa/window-controls-e2e.json
+            work/lang-probe.log
           compression-level: 0
 
           retention-days: 3
