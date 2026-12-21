@@ -112,7 +112,27 @@ if [ "${1:-}" = '--self-test' ]; then
   else
     bad=$((bad+1)); echo "FAIL: a line present on the remote was reported missing (exit $rc): $out"
   fi
-  if [ "$bad" = 0 ]; then echo 'commit-record self-test: 6 passed'; exit 0; fi
+  # A SURFACE'S FIRST LINE, IN A TREE THAT CARRIES WORKFLOW FILES. Measured 2026-12-21 on run 50922634121: the record
+  # step wrote the line, the push of HEAD was refused because the commit's tree carries .github/workflows/*, the fallback
+  # then had no ref to append onto (the refused push was the only thing that could have created it), and the run went red
+  # after its deploy had already landed. The local remote has no permission rules, so what this case can prove is the shape
+  # that made the refusal impossible: the ref is created by a commit carrying the record file and NOTHING else.
+  mkdir -p "$T/work/.github/workflows" || exit 1
+  printf 'name: downloads-page\n' > "$T/work/.github/workflows/downloads-page.yml"
+  # Committed locally and not pushed: what this case is about is the shape of the record commit, and whether main
+  # carries the workflow file changes nothing about it. Pushing would only make the fixture contend with the clone
+  # above for main.
+  ( cd "$T/work" && git add -A && git -c user.name=t -c user.email=t@t commit -qm workflows ) >/dev/null 2>&1 || true
+  printf '%s\n' '{"surface":"fresh","deployment_id":"dep-G"}' >> "$T/work/tools/ci/surface-deployments.jsonl"
+  rc=0; out=$( cd "$T/work" && GITHUB_RUN_ID=5 bash tools/ci/commit-record.sh fresh dep-G 2>&1 ) || rc=$?
+  listing=$(git --git-dir="$T/remote" ls-tree -r --name-only refs/records/fresh 2>/dev/null)
+  if [ "$rc" = 0 ] && [ "$listing" = 'tools/ci/surface-deployments.jsonl' ] \
+     && git --git-dir="$T/remote" show refs/records/fresh:tools/ci/surface-deployments.jsonl | grep -qF '"deployment_id":"dep-G"'; then
+    echo 'PASS: a surface with no record ref gets one carrying the record file and nothing else, in a tree that carries workflow files'
+  else
+    bad=$((bad+1)); echo "FAIL: the first line for a surface did not create a record-only ref (exit $rc, tree: ${listing:-none}): $out"
+  fi
+  if [ "$bad" = 0 ]; then echo 'commit-record self-test: 7 passed'; exit 0; fi
   echo "commit-record self-test: FAILED ($bad case(s))"; exit 1
 fi
 
@@ -185,20 +205,14 @@ if ! git commit -q -m "surface record: $SURFACE deployment from run $RUN"; then
 fi
 
 for i in 1 2 3; do
-  if git push origin "HEAD:refs/records/$SURFACE"; then
-    # "Everything up-to-date" is not proof: a push can answer success for a tree that does not carry this line.
-    # Measured 2026-12-16 on run 49844033952: that is exactly how the line for almahdy-store deployment
-    # 3daa8f48 was lost with the run green. Ask the remote.
-    on_remote; ORC=$?
-    if [ "$ORC" = 0 ]; then
-      echo "pushed the record line for $SURFACE deployment $DEPLOYMENT"
-      exit 0
-    fi
-    if [ "$ORC" = 2 ]; then
-      exit 3
-    fi
-    echo "the push reported success but the record does not carry $SURFACE deployment $DEPLOYMENT, so nothing was proved - appending onto the record ref and trying again"
-  fi
+  # NOTHING OF THIS WORKING TREE IS EVER PUSHED. The first attempt here used to be `git push origin HEAD:refs/records/...`,
+  # and on this repository that is refused: the commit's tree carries .github/workflows/*, and a GitHub App token may not
+  # create or update a workflow file. Measured 2026-12-21 on run 50922634121 (almahdy-store, after its deploy had already
+  # landed): "refusing to allow a GitHub App to create or update workflow .github/workflows/downloads-page.yml without
+  # `workflows` permission", three attempts, "DEPLOY LANDED, RECORD NOT ON THE REMOTE". The same refusal then emptied the
+  # fallback too, because the fallback needs the ref to exist and the only thing that could have created it was the push
+  # that was refused. A record line is one file; a commit that carries one file cannot be refused for a workflow it does
+  # not touch.
   # APPEND ONTO THE RECORD REF'S OWN TIP. NOTHING IS REPLAYED ONTO IT, BECAUSE NOTHING BELONGS THERE.
   #
   # This loop used to rebase HEAD onto refs/records/<surface> when the push was rejected. HEAD carries every
@@ -214,11 +228,42 @@ for i in 1 2 3; do
   # resolved by reading the tip again rather than by rewriting a history.
   if ! git fetch -q origin "refs/records/$SURFACE" 2>/dev/null; then
     echo "the record ref could not be fetched, so this attempt has no tip to append onto"
-    continue
+    REC_TIP=""
+  else
+    REC_TIP=$(git rev-parse FETCH_HEAD 2>/dev/null || true)
   fi
-  REC_TIP=$(git rev-parse FETCH_HEAD 2>/dev/null || true)
   if [ -z "$REC_TIP" ]; then
-    echo "the record ref answered no tip, so this attempt has nothing to append onto"
+    # THE FIRST LINE FOR A SURFACE. No record ref exists yet, so there is nothing to append onto and this run creates it.
+    # The commit carries the record file and nothing else: no parent, no other path. That is what makes it pushable from a
+    # repository whose own tree carries workflow files, and it is also the only honest shape - a record ref has no business
+    # carrying a copy of main.
+    REC_BLOB=$(git hash-object -w "$FILE") || { echo "the record file could not be hashed, so this attempt appended nothing"; continue; }
+    # Through an index of its own, because `git mktree` refuses a path with a slash in it - it wants a nested tree
+    # spelled out, and the record file lives at tools/ci/surface-deployments.jsonl. An empty index plus one cacheinfo
+    # entry is the same tree the append path builds, minus every other file.
+    REC_IDX0=$(mktemp -u)
+    if GIT_INDEX_FILE="$REC_IDX0" git read-tree --empty \
+       && GIT_INDEX_FILE="$REC_IDX0" git update-index --add --cacheinfo "100644,$REC_BLOB,$FILE" \
+       && REC_TREE=$(GIT_INDEX_FILE="$REC_IDX0" git write-tree); then
+      :
+    else
+      REC_TREE=""
+    fi
+    rm -f "$REC_IDX0"
+    [ -n "${REC_TREE:-}" ] || { echo "the record tree could not be built, so this attempt appended nothing"; continue; }
+    REC_COMMIT=$(git commit-tree "$REC_TREE" -m "surface record: $SURFACE deployment from run $RUN") || { echo "the record commit could not be built, so this attempt appended nothing"; continue; }
+    echo "record: refs/records/$SURFACE does not exist yet; creating it with $REC_COMMIT, which carries $FILE and nothing else"
+    if git push origin "$REC_COMMIT:refs/records/$SURFACE"; then
+      on_remote; ORC=$?
+      if [ "$ORC" = 0 ]; then
+        echo "pushed the first record line for $SURFACE deployment $DEPLOYMENT (a ref carrying $FILE and nothing else)"
+        exit 0
+      fi
+      if [ "$ORC" = 2 ]; then
+        exit 3
+      fi
+      echo "the first-line push reported success but the record does not carry $SURFACE deployment $DEPLOYMENT - reading again"
+    fi
     continue
   fi
   git show "$REC_TIP:$FILE" > "$FILE.rec-base" 2>/dev/null || : > "$FILE.rec-base"

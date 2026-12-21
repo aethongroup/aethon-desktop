@@ -211,7 +211,12 @@ jobs:
           D=/tmp/dist PROJECT="$PROJECT" BASE="$BASE" bash deploy.sh --publish
 
       - name: Record it, so provenance can trace this surface to this run
-        if: steps.hold.outputs.held != 'true'
+        # NOT FOR A GATE DEPLOY. The gate store is a disposable fixture: a record line for it would claim the product's
+        # store surface moved when production did not, and the record step reads the host's newest deployment for one
+        # project - so a gate deploy measured itself against production's last deployment and refused to record, which
+        # is what happened on run 50925452167 after its upload had already landed. A deploy that landed and a record
+        # that cannot be true is two wrong answers; the gate store is simply not a surface with a provenance line.
+        if: steps.hold.outputs.held != 'true' && inputs.destination != 'gate'
         env:
           # The same fallback the deploy step above already uses. Without it this step asked only for
           # ALMAHDY_CF_API_TOKEN, which is not set in this repository, so it answered "this run holds neither"
@@ -239,7 +244,7 @@ jobs:
         id: rec
 
       - name: Commit the line
-        if: steps.hold.outputs.held != 'true' && steps.rec.outputs.rc == '0'
+        if: steps.hold.outputs.held != 'true' && inputs.destination != 'gate' && steps.rec.outputs.rc == '0'
         run: |
           set -e
           # The same script the other four surfaces use. This step had its own copy of the push loop, and that
