@@ -279,6 +279,41 @@ def version_in_exe(get):
     return f"{ms >> 16}.{ms & 0xFFFF}.{ls >> 16}.{ls & 0xFFFF}", "VS_FIXEDFILEINFO"
 
 
+IDENTITY_FILE = {"linux": "build-identity-linux.json", "mac": "build-identity-mac.json",
+                 "mac-intel": "build-identity-mac.json", "windows": "build-identity-win.json"}
+
+
+def grade_identity(product, os_, row, opener=fetch_bytes):
+    """Grade a row whose artefact carries no identity this file can open, from the identity BESIDE it.
+
+    An AppImage is squashfs and a .dmg is a disk image: neither opens without a platform tool, so the only
+    identity a checker can have for those rows is the one the build publishes next to the artefact.
+    LUCID has published build-identity-{linux,mac,win}.json beside its desktop release since 2026-12-21
+    and every one states the product's version, so the shape exists and the rest of the fleet can copy it.
+    Absent, the row stays UNCOVERED and is named - an identity nobody wrote is not an agreement.
+    """
+    stated = row.get("version")
+    url = row.get("url") or row.get("door")
+    fname = IDENTITY_FILE.get(os_)
+    if not stated or not url or not fname:
+        return ("uncovered", "", None)
+    ident_url = url.rsplit("/", 1)[0] + "/" + fname
+    try:
+        doc = json.loads(opener(ident_url).decode("utf-8", "replace"))
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return ("uncovered", "", None)
+        return ("unread", f"{product}/{os_}: the identity beside the artefact answered {e.code}", None)
+    except Exception as e:
+        return ("unread", f"{product}/{os_}: the identity beside the artefact could not be read ({e})", None)
+    carried = doc.get("version")
+    if not carried:
+        return ("unread", f"{product}/{os_}: {fname} states no version", None)
+    if str(carried) == str(stated):
+        return ("agree", f"{product}/{os_}: row states {stated}, {fname} beside the artefact carries {carried}", "n/a")
+    return ("disagree", f"{product}/{os_}: row states {stated}, {fname} beside the artefact carries {carried}", "n/a")
+
+
 def shape_of(where):
     """Which shape the payload has: its version.json at the root, or under a directory."""
     m = re.search(r"nested: (.+?)\)", where or "")
@@ -364,7 +399,11 @@ def main(argv):
             continue
         for os_, row in sorted(((body or {}).get("platforms") or {}).items()):
             if os_ in UNCOVERED:
-                uncovered.append(f"{product}/{os_}")
+                state, line, _shape = grade_identity(product, os_, row or {})
+                if state == "uncovered":
+                    uncovered.append(f"{product}/{os_}")
+                    continue
+                {"agree": agree, "disagree": disagree, "unread": unread}[state].append(line)
                 continue
             if os_ not in COVERED:
                 continue
@@ -531,6 +570,28 @@ def _selftest():
             bad += 1
     if saved_state is not None:
         globals()["STATE"] = saved_state
+
+    # The identity-beside-the-artefact path: present and agreeing, present and disagreeing, absent.
+    def ident_opener(url):
+        if url.endswith("build-identity-linux.json"):
+            return json.dumps({"version": "1.0.0"}).encode()
+        if url.endswith("build-identity-mac.json"):
+            return json.dumps({"version": "0.9.9"}).encode()
+        raise urllib.error.HTTPError(url, 404, "Not Found", None, None)
+
+    for os_, want in (("linux", "agree"), ("mac", "disagree"), ("mac-intel", "disagree")):
+        st, line, _ = grade_identity("x", os_, {"version": "1.0.0",
+                                                "url": "https://example.invalid/r/t/x.AppImage"},
+                                     opener=ident_opener)
+        if st != want:
+            print(f"FAIL selftest: identity beside a {os_} artefact graded {st}, expected {want} ({line})")
+            bad += 1
+    st, _line, _ = grade_identity("x", "linux", {"version": "1.0.0", "url": "https://example.invalid/r/t/x.AppImage"},
+                                  opener=lambda u: (_ for _ in ()).throw(
+                                      urllib.error.HTTPError(u, 404, "Not Found", None, None)))
+    if st != "uncovered":
+        print(f"FAIL selftest: a row with no identity beside it graded {st}, expected uncovered")
+        bad += 1
 
     if bad:
         return 1
