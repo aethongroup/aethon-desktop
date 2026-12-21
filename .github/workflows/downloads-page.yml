@@ -2181,7 +2181,15 @@ jobs:
           else
             echo "COULD-NOT-MEASURE: no plain /dl/<product>/<platform> rule was found to build a /latest path from, so the /latest family was not asked on the live site."
           fi
-          test "$HEADASKED" -ge 10 || { echo "FAIL: only $HEADASKED head rule(s) were asked, so this proves nothing"; exit 1; }
+          # THE FLOOR WAS TEN BECAUSE THE TABLE HAD A HUNDRED ENTRIES. It has sixteen now - the pairs resolve
+          # through one /dl/* catch-all - so only seven plain rules exist at the head and this refused a table
+          # that was right (run 50925158844: "only 7 head rule(s) were asked, so this proves nothing"). What
+          # the number was for is "the paths every client calls directly were all asked", so that is what is
+          # asserted: every plain rule in the table, up to twenty, and never zero.
+          PLAIN=$(grep -vE '^#|^$' downloads/_redirects | awk 'NF>=3 && $1 !~ /\*/ && $1 !~ /:/' | wc -l | tr -d ' ')
+          EXPECT=$(( PLAIN < 20 ? PLAIN : 20 ))
+          test "$HEADASKED" -ge 1 || { echo "FAIL: no plain rule at the head was asked, so this proves nothing"; exit 1; }
+          test "$HEADASKED" -eq "$EXPECT" || { echo "FAIL: $HEADASKED of the $EXPECT plain rule(s) at the head were asked, so the ones that were skipped are unproved"; exit 1; }
           test "$HEADMISS" -eq 0 || { echo "FAIL: $HEADMISS of the $HEADASKED rules at the head of the table do not answer on the live site - the paths every client uses are dead, and that is not the ceiling"; echo "   the rule(s):$HEADDEAD"; exit 1; }
           if [ "$TAILMISS" -gt 0 ]; then
             echo "COULD-NOT-SERVE: $TAILMISS of the last $TAILASKED rule(s) do not answer. The tree carries $TOTAL and this project applies about a hundred, so the table is being cut: the rule count is the defect, not these rules."
