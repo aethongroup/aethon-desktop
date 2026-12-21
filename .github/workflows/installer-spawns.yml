@@ -38,3 +38,9 @@ jobs:
       - name: Every installer handoff, and whether it is allowed
         shell: bash
         run: node tools/ci/check-installer-spawns.mjs
+      - name: Every file a shell requires is in the list its packer reads
+        # The other half of a handoff: FORGE adopted the shared apply-update and it was in neither of the lists
+        # its packer reads, so 1.0.56 would have built and then crashed on require. This walks each shell's
+        # require graph and holds it to build.files, and holds every vendored copy to the shared module.
+        shell: bash
+        run: node tools/ci/check-pack-lists.mjs
