@@ -1,0 +1,5 @@
+gate bypassed at 2026-12-21T08:00:15Z
+commit: 0a74eb5c8aa3f6714567d62151ab8d4583f3346c
+branch: HEAD
+reason: i18n-half-strings: lucid-web/i18n/chat-title-seeds.js is "not a keyed object literal", so this pass read 105 of 106 packs. Pre-existing and not this change - I touched only lucid-web/index.html, sw.js and version.json. Owner: the i18n/lucid lane.
+rules the gate reported: i18n-half-strings: lucid packs hold no English sentence
