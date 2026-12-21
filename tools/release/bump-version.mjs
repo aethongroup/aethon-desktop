@@ -186,6 +186,21 @@ if (bump.stamp) {
     console.error(`FAIL: the web tree ${bump.stamp} could not be stamped against ${FROM}`); process.exit(3);
   }
 }
+/* THE LABEL IS PART OF THE NUMBER. On 2026-12-21 the Al-Mahdi number moved to 1.0.46 and the page was rebuilt
+   without a label, so the tree said 1.0.46 and "b": "DEV" - and the gate store, one workflow later, refused the
+   build: "carries no build label ('DEV'), so this gate cannot know which build it is publishing". A bump that
+   leaves DEV behind is a cut nobody finished, so a product that declares where its label lives gets that checked
+   as part of bumping, not at the gate that happens to read it. */
+const LC = entry.label_check;
+if (LC) {
+  const a = ['tools/release/label-not-dev.mjs', '--version-file', LC.version_file];
+  if (LC.sw) a.push('--sw', LC.sw);
+  if (LC.page) a.push('--page', LC.page);
+  try { execFileSync('node', a, { stdio: 'inherit' }); } catch (e) {
+    console.error(`FAIL: ${PRODUCT} moved to ${TO} and its tree still carries DEV where a deploy reads it. The label is part of the number: rebuild or restamp with ${TO} before this bump counts as done.`);
+    process.exit(3);
+  }
+}
 try { shell('node tools/release/generated-copies.mjs --update'); } catch (e) { console.error('FAIL: generated-copies --update refused; the copies were not regenerated'); process.exit(3); }
 try { shell('node tools/release/generated-copies.mjs'); } catch (e) {
   console.error('FAIL: generated copies still disagree after the rebuild, so this bump is not finished. The stale copies are named above.');

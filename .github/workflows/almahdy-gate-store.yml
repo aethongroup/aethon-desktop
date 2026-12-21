@@ -91,6 +91,11 @@ jobs:
           GH_TOKEN: ${{ secrets.ALMAHDY_REPO_TOKEN }}
         run: node tools/ci/almahdy-vendor-check.mjs
 
+      - name: The store copy is a release tree, not a DEV one
+        # In front of the build, for the reason the build refused on 2026-12-21: the number moved and the page was
+        # rebuilt without a label, so the tree said 1.0.46 and "b": "DEV". Catching it here names the tree rather
+        # than the store gate, and it is the same rule every product's cut should meet.
+        run: node tools/release/label-not-dev.mjs --version-file almahdy-store-src/version.json --sw almahdy-store-src/sw.js --page almahdy-store-src/index.html
       - name: Build the store the way its own script expects
         shell: bash
         # deploy.sh does not build: it publishes a tree that has already been built and stamped, and

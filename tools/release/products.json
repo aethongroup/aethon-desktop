@@ -868,6 +868,12 @@
     "manifest": "almahdy-payload-manifest.json",
     "assets": {
       "web": "{tag}-web"
+    },
+    "label_check": {
+      "version_file": "almahdy-store-src/version.json",
+      "sw": "almahdy-store-src/sw.js",
+      "page": "almahdy-store-src/index.html",
+      "_note": "Where this product's build label lives, so a bump cannot leave DEV behind on a release tree. The tree itself is in aethongroup/almahdy and is vendored here; the label is derived by build.py from the version, and this is the copy a deploy in this repository reads."
     }
   },
   "datumhq": {

@@ -538,6 +538,10 @@ jobs:
         # that needs it are written together, so a declaration without a reason and a reason without a declaration
         # both stop the build instead of one of them quietly winning.
         run: node tools/android/permissions-agree.mjs --spec almahdy-android-src/permissions.json --manifest almahdy-android-src/app/src/main/AndroidManifest.xml
+      - name: The store copy the APK carries is a release tree, not a DEV one
+        # The APK wraps a page, so the page's label is part of the build. A tree at a release number that still
+        # says DEV builds a package no deploy can name; refused here rather than one workflow later at the gate.
+        run: node tools/release/label-not-dev.mjs --version-file almahdy-store-src/version.json --sw almahdy-store-src/sw.js --page almahdy-store-src/index.html
       - name: Build the APK
         id: build
         shell: bash
