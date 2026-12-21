@@ -87,12 +87,14 @@ def manifest_identity(raw):
             name_idx = struct.unpack_from("<I", raw, off + 20)[0]
             attr_start, attr_size, attr_count = struct.unpack_from("<HHH", raw, off + 24)
             if strings[name_idx] == "manifest":
-                version_name, version_code = None, None
+                version_name, version_code, package_name = None, None, None
                 for i in range(attr_count):
                     a = off + 16 + attr_start + i * attr_size
                     _ns, aname, _raw = struct.unpack_from("<III", raw, a)
                     dtype, data = struct.unpack_from("<BB", raw, a + 15)[0], struct.unpack_from("<I", raw, a + 16)[0]
                     key = strings[aname] if aname < len(strings) else ""
+                    if key == "package":
+                        package_name = strings[data] if dtype == 0x03 and data < len(strings) else str(data)
                     if key in ("versionName", "versionCode"):
                         if key == "versionName":
                             version_name = strings[data] if dtype == 0x03 and data < len(strings) else str(data)
@@ -102,7 +104,7 @@ def manifest_identity(raw):
                         version_code = data
                     elif aname < len(resmap) and resmap[aname] == 0x0101021C:
                         version_name = strings[data] if dtype == 0x03 and data < len(strings) else str(data)
-                return version_name, version_code
+                return version_name, version_code, package_name
         off += csize
     raise ValueError("no <manifest> element in the binary manifest")
 
@@ -119,17 +121,17 @@ def identity_from_apk(data):
                       if n == "version.json" or (n.startswith("assets/") and n.endswith("/version.json"))]
         if "AndroidManifest.xml" not in names:
             raise ValueError("the APK carries no AndroidManifest.xml")
-        version_name, version_code = manifest_identity(z.read("AndroidManifest.xml"))
+        version_name, version_code, package_name = manifest_identity(z.read("AndroidManifest.xml"))
         if not candidates:
             # No identity document is a finding about the package, not a reason to stop reading it: the
             # manifest still states the version and the code, and the versionCode series rule has to be
             # applied to those or five products would go unchecked for the one thing that breaks installs.
-            return None, version_name, version_code
+            return None, version_name, version_code, package_name
         candidates.sort(key=lambda n: (n.count("/"), len(n)))
         where = candidates[0]
         ident = json.loads(z.read(where).decode("utf-8", "replace"))
         ident["_identity_path"] = where
-    return ident, version_name, version_code
+    return ident, version_name, version_code, package_name
 
 
 def identity_version(ident):
@@ -151,15 +153,28 @@ def identity_version_code(ident):
     return pkg.get("versionCode") if isinstance(pkg, dict) else None
 
 
-SERIES_RECORD = os.environ.get("APK_SERIES_RECORD",
-                               os.path.join(os.path.dirname(os.path.abspath(__file__)), "apk-code-series.json"))
+# THE FLOOR AND THE DERIVATION ARE NOT THIS FILE'S TO INVENT. tools/published-versioncode.txt is the one
+# record of what has actually gone out, per applicationId, with a third field naming a package's
+# derivation when it is not the default; tools/check-versioncode.py is the one implementation of the two
+# formulas and the reader of that file. This file asked its own question with its own formula on
+# 2026-12-21 and manufactured a fault for LUCID and FERRY, which have shipped as minor*1000 all along -
+# a second record of the same floor is exactly the defect this repository keeps removing.
+HERE = os.path.dirname(os.path.abspath(__file__))
+FLOORS = os.environ.get("APK_FLOORS", os.path.join(os.path.dirname(HERE), "published-versioncode.txt"))
+CHECKER = os.environ.get("APK_VERSIONCODE_CHECKER", os.path.join(os.path.dirname(HERE), "check-versioncode.py"))
+_checker_mod = None
 
 
-def load_series_record(path=None):
-    try:
-        return json.load(open(path or SERIES_RECORD, encoding="utf-8"))
-    except Exception:
-        return {"series": {}}
+def checker():
+    """tools/check-versioncode.py, loaded by path so its one formula table is the one used here."""
+    global _checker_mod
+    if _checker_mod is None:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("check_versioncode", CHECKER)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        _checker_mod = mod
+    return _checker_mod
 
 
 def next_patch(version):
@@ -169,50 +184,60 @@ def next_patch(version):
     return None
 
 
-def code_series_verdict(product, version, code, record=None):
-    """Can this product take its next release without a versionCode that Android refuses?
+def code_floor_verdict(package, version, code):
+    """Can this package take its next release without a versionCode Android refuses?
 
-    Android refuses an update whose versionCode is not higher than the installed one, so the only thing
-    that matters about the code is the direction it moves in. The fleet scheme (tools/apk-version.sh:
-    major*10000 + minor*100 + patch) is how the next release's code is derived, so a product already
-    shipped ABOVE the scheme would take a LOWER code on its next release and install for nobody.
-
-    Measured 2026-12-21: LUCID carries 20103 where 1.10.103 derives 11103, and FERRY carries 1018 where
-    0.1.18 derives 118. Both are one release away from that. A product BELOW the scheme is safe - its
-    next release moves up - so REDLINE at 69 under 0.8.57 needs nothing.
-
-    A divergent series is allowed when it is RECORDED with its reason in apk-code-series.json, and then
-    the next release must continue it. That is the difference between a decision and an accident.
+    Android compares versionCodes, not names, and refuses an update that is not above the installed one.
+    Two things decide that here, and neither is this file's invention:
+      * the derivation the package actually ships under, read from tools/published-versioncode.txt (a
+        third field names it when it is not the default; LUCID and PRISM are minor*1000);
+      * the floor for that applicationId, read from the same file.
+    Then the monotonic rule, which needs no formula to be correct: the NEXT release's derived code must be
+    above the code this package carries, or the release installs for nobody who already has the app.
     """
-    record = record if record is not None else load_series_record()
-    scheme = derived_code(version)
-    if scheme is None:
-        return 0, [f"SERIES: {version} is not a three-part version, so no scheme code to compare"]
-    entry = (record.get("series") or {}).get(product) or {}
-    recorded = entry.get("code")
-    nxt, next_scheme = next_patch(version), derived_code(next_patch(version) or "")
-    if code == scheme:
-        return 0, [f"SERIES: versionCode {code} is what {version} derives"]
-    if code > scheme:
-        if recorded is None:
-            return 1, [f"SERIES: DIVERGENT AND UNRECORDED - versionCode {code} is above the {scheme} the scheme "
-                       f"gives {version}, and {product} is not in tools/release/apk-code-series.json. The next "
-                       f"release under the scheme is {nxt} at {next_scheme}, which Android refuses as a downgrade "
-                       f"against {code}: {product} is one release away from installing for nobody. Record the "
-                       f"series with its reason, or correct the code before that release."]
-        if int(code) < int(recorded):
-            return 1, [f"SERIES: WENT BACKWARDS - the record has {product} at {recorded} and this package "
-                       f"carries {code}. A versionCode may only ever increase."]
-        return 0, [f"SERIES: DIVERGENT AND RECORDED - versionCode {code} is above the {scheme} the scheme gives "
-                   f"{version}; recorded at {recorded} ({entry.get('version')}) with its reason. The next release "
-                   f"must continue this series at {int(code) + 1} or higher, never the scheme value {next_scheme}."]
-    # below the scheme
-    if recorded is not None:
-        return 1, [f"SERIES: the record has {product} on a divergent series at {recorded} and this package "
-                   f"carries {code}, which is below both the record and the scheme's {scheme}. A versionCode "
-                   f"may only ever increase; the record and the package disagree."]
-    return 0, [f"SERIES: versionCode {code} is below the {scheme} the scheme gives {version}; the next release "
-               f"moves up to the scheme ({nxt} at {next_scheme}) and nothing is refused."]
+    cv = checker()
+    floors, schemes, general = cv.read_floors(FLOORS)
+    scheme = cv.scheme_for(schemes, package)
+    lines, rc = [], 0
+    try:
+        want = cv.derive(version, scheme)
+    except Exception as e:
+        return 3, [f"FLOOR: no versionCode can be derived from {version} ({e})"]
+    floor, why, recorded = cv.floor_for(floors, general, package)
+    if not recorded:
+        rc = 1
+        lines.append(f"FLOOR: {package} has no line in tools/published-versioncode.txt ({why}). A package "
+                     f"nobody wrote down is a package nobody checked: record it with "
+                     f"tools/check-versioncode.py --apk <apk> --record in the commit that ships it.")
+    elif code < floor:
+        rc = 1
+        lines.append(f"FLOOR: versionCode {code} is BELOW the recorded floor {floor} ({why}) - a phone "
+                     f"holding that release refuses this APK.")
+    elif code > floor:
+        lines.append(f"FLOOR: versionCode {code} is above the recorded floor {floor}; the record is behind "
+                     f"this package and should be raised with --record in the same commit that ships it.")
+    else:
+        lines.append(f"FLOOR: versionCode {code} is the recorded floor for {package}.")
+    if code != want:
+        rc = 1
+        lines.append(f"DERIVATION: {version} derives {want} under {cv.formula(scheme)}, and the package "
+                     f"carries {code}.")
+    nxt = next_patch(version)
+    if nxt:
+        try:
+            next_code = cv.derive(nxt, scheme)
+        except Exception:
+            next_code = None
+        if next_code is not None:
+            if next_code <= code:
+                rc = 1
+                lines.append(f"MONOTONIC: the next release {nxt} derives {next_code} under "
+                             f"{cv.formula(scheme)}, which is not above the {code} this package carries - "
+                             f"Android refuses it as a downgrade, so that release would install for nobody "
+                             f"who already has this one.")
+            else:
+                lines.append(f"MONOTONIC: the next release {nxt} derives {next_code}, above {code}.")
+    return rc, lines
 
 
 def main(argv):
@@ -231,7 +256,7 @@ def main(argv):
         print("usage: apk-identity.py --url URL | --file PATH | --selftest")
         return 2
     try:
-        ident, vname, vcode = identity_from_apk(data)
+        ident, vname, vcode, package = identity_from_apk(data)
     except Exception as e:
         print(f"COULD-NOT-RUN: the APK's own identity could not be read ({e})")
         return 3
@@ -248,11 +273,12 @@ def main(argv):
         print("COULD-NOT-RUN: the manifest states no versionName or versionCode, so the package's own pair "
               "was not measured")
         return 3
+    print(f"manifest       package={package}")
     if ident is None:
         # The series rule is applied to the manifest's pair: a versionCode that cannot increase is a worse
         # fault than a missing identity document, and a package with no identity is exactly the one nobody
         # would otherwise check.
-        _rc, _lines = code_series_verdict(str(ident_name), str(vname), int(vcode))
+        _rc, _lines = code_floor_verdict(str(package or ident_name), str(vname), int(vcode))
         for _l in _lines:
             print(_l)
         print("NO IDENTITY DOCUMENT: the package states its version only in its manifest. That is the gap the "
@@ -263,7 +289,7 @@ def main(argv):
               f"says versionName {vname}. That is the package contradicting itself, not a stale row.")
         return 1
     derived = derived_code(stated)
-    series_rc, series_lines = code_series_verdict(str(ident.get("product") or "unknown"), str(stated), int(vcode))
+    series_rc, series_lines = code_floor_verdict(str(package or "unknown"), str(vname), int(vcode))
     for line in series_lines:
         print(line)
     ident_code = identity_version_code(ident)
@@ -289,8 +315,20 @@ def _selftest():
     import os
     import tempfile
 
-    def build_manifest(vname, vcode):
-        strings = ["versionCode", "versionName", "manifest", "android", vname]
+    # The floor file is read by every case, so the planted one is installed before the first main() call
+    # and removed after the last: a self-test that reads the repository's real floor file passes or fails
+    # for reasons outside itself.
+    floors_dir = tempfile.mkdtemp()
+    floors_path = os.path.join(floors_dir, "floors.txt")
+    open(floors_path, "w").write("# planted\n"
+                                 "com.test.plain 11233\n"
+                                 "com.test.minor1000 20103 minor1000\n"
+                                 "com.test.low 30000\n")
+    saved_floors = globals().get("FLOORS")
+    globals()["FLOORS"] = floors_path
+
+    def build_manifest(vname, vcode, package="com.test.plain"):
+        strings = ["versionCode", "versionName", "manifest", "android", vname, package, "package"]
         data = b""
         offsets = []
         for s in strings:
@@ -304,10 +342,10 @@ def _selftest():
             "<IIIII", len(strings), 0, 0, strings_start, 0) + struct.pack("<%dI" % len(strings), *offsets) + data
         resmap = struct.pack("<HHI", 0x0180, 8, 8 + 4 * 4) + struct.pack("<4I", 0, 0x0101021B, 0x0101021C, 0)
         attrs = b""
-        for name_idx, dtype, value in ((0, 0x10, vcode), (1, 0x03, 4)):
+        for name_idx, dtype, value in ((0, 0x10, vcode), (1, 0x03, 4), (6, 0x03, 5)):
             attrs += struct.pack("<III", 0xFFFFFFFF, name_idx, 0xFFFFFFFF) + struct.pack("<HBBI", 8, 0, dtype, value)
         start = struct.pack("<HHI", 0x0102, 16, 16 + 20 + len(attrs)) + struct.pack(
-            "<IIII", 1, 0xFFFFFFFF, 0xFFFFFFFF, 2) + struct.pack("<HHHHHH", 20, 20, 2, 0, 0, 0) + attrs
+            "<IIII", 1, 0xFFFFFFFF, 0xFFFFFFFF, 2) + struct.pack("<HHHHHH", 20, 20, 3, 0, 0, 0) + attrs
         body = pool + resmap + start
         return struct.pack("<HHI", 0x0003, 8, 8 + len(body)) + body
 
@@ -322,7 +360,7 @@ def _selftest():
     bad = 0
     for vname, vcode in (("1.12.33", 11233), ("2.6.24", 20624)):
         got = manifest_identity(build_manifest(vname, vcode))
-        if got != (vname, vcode):
+        if got[:2] != (vname, vcode) or got[2] != "com.test.plain":
             print(f"FAIL selftest: planted {vname}/{vcode} read as {got}")
             bad += 1
     if derived_code("1.12.33") != 11233 or derived_code("2.6.24") != 20624:
@@ -352,22 +390,22 @@ def _selftest():
         if rc != 1 or "DISAGREE" not in buf.getvalue():
             print(f"FAIL selftest: a package contradicting itself exited {rc}")
             bad += 1
-        # The series rule, four planted cases. A code ABOVE the scheme is one release away from an
-        # install nobody gets; a code BELOW it is safe because the next release moves up.
+        # The floor and derivation rule, planted against a floor file shaped like the real one.
+        # the planted floor file installed at the top of this function is the one these cases read
         cases = [
-            ("above the scheme, unrecorded", "x", "1.12.33", 20133, {}, 1, "DIVERGENT AND UNRECORDED"),
-            ("above the scheme, recorded", "x", "1.12.33", 20133,
-             {"series": {"x": {"version": "1.12.33", "code": 20133, "reason": "planted"}}}, 0,
-             "DIVERGENT AND RECORDED"),
-            ("below the scheme, unrecorded", "x", "1.12.33", 11231, {}, 0, "moves up to the scheme"),
-            ("recorded series but the package is below the record", "x", "1.12.33", 20100,
-             {"series": {"x": {"version": "1.12.33", "code": 20133, "reason": "planted"}}}, 1, "WENT BACKWARDS"),
+            ("at its recorded floor", "com.test.plain", "1.12.33", 11233, 0, "is the recorded floor"),
+            ("a minor1000 package", "com.test.minor1000", "1.10.103", 20103, 0, "is the recorded floor"),
+            ("below its recorded floor", "com.test.low", "1.12.33", 11233, 1, "BELOW the recorded floor"),
+            ("no line for the package", "com.test.unrecorded", "1.12.33", 11233, 1, "has no line"),
+            ("next release would not rise", "com.test.plain", "1.12.33", 20133, 1, "MONOTONIC"),
         ]
-        for name, prod, ver, code, record, want, needle in cases:
-            got_rc, lines = code_series_verdict(prod, ver, code, record)
-            if got_rc != want or needle not in " ".join(lines):
-                print(f"FAIL selftest: {name} -> rc {got_rc} ({' '.join(lines)[:120]}), expected {want} with {needle!r}")
+        for name, pkg, ver, code, want, needle in cases:
+            got_rc, lines = code_floor_verdict(pkg, ver, code)
+            joined = " ".join(lines)
+            if got_rc != want or needle not in joined:
+                print(f"FAIL selftest: {name} -> rc {got_rc} ({joined[:140]}), expected {want} with {needle!r}")
                 bad += 1
+
         # no identity documents -> exit 3, never a pass
         empty = os.path.join(d, "empty.apk")
         b = io.BytesIO()
@@ -381,13 +419,16 @@ def _selftest():
             print(f"FAIL selftest: an APK with no identity documents exited {rc}, expected 3")
             bad += 1
 
+    if saved_floors is not None:
+        globals()["FLOORS"] = saved_floors
     if bad:
         return 1
-    print("SELFTEST OK: a planted binary manifest is read for versionName and versionCode; an agreeing pair "
-          "passes; a package whose two documents disagree fails; a versionCode above the scheme fails unless "
-          "the divergent series is recorded, and then it passes with the next code it must carry; a code "
-          "below the scheme passes because the next release moves up; a package that went backwards under a "
-          "recorded series fails; and an APK with no identity is could-not-run rather than a pass")
+    print("SELFTEST OK: a planted binary manifest is read for versionName, versionCode and package; an "
+          "agreeing pair passes; a package whose two documents disagree fails; a package at its recorded "
+          "floor passes and one below it fails; a package with no line in the floor file fails rather than "
+          "being waved through on a general number; a package whose next release would not derive above "
+          "the code it carries fails; a minor1000 package is measured with its own formula; and an APK with "
+          "no identity is could-not-run rather than a pass")
     return 0
 
 
