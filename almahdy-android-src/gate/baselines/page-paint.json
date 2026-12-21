@@ -2,10 +2,10 @@
   "_why": "Each released build's page-paint number on each device image, so a launch is judged against the build before it rather than against a fixed ceiling. An absolute ceiling on a shared runner measures the runner: on 2026-12-22 it failed 1.0.47 at 2657 ms against 1.0.45's 2421 ms, on a runner that had logged 23 kill lines before the app started.",
   "_how": "opening.sh reads the entry for the image it is running on and passes it to frames.py as PAGE_PAINT_PREV_MS (and PAGE_PAINT_PREV_RUNNER_MS when the entry carries a runner baseline). page-paint-verdict.py decides: a build a quarter slower than that entry is refused, and a loaded machine raises the bar for the run instead of failing the app. runner_ms is the same run's trivial-activity start, measured on the emulator before the app launches.",
   "api30": {
-    "version": "1.0.45",
-    "page_ms": 2421,
-    "runner_ms": null,
-    "recorded_at": "2026-12-21T20:39:33Z",
-    "source": "run 50889521608, opening-pre12, APP FIRST PAINT line: the app's own window at +170ms and its page at +2421ms"
+    "version": "1.0.47",
+    "page_ms": 2071,
+    "runner_ms": 1898,
+    "recorded_at": "2026-12-22T01:26:00Z",
+    "source": "run 50917330360 (gate job, opening-pre12): page first paint +2071ms, runner baseline 1898ms, previous entry 1.0.45 at 2421ms - PASS, not materially slower"
   }
 }
