@@ -356,6 +356,11 @@ function done(code) {
   if (!win) { log('a window opened', false, 'no BrowserWindow appeared'); return done(1); }
   if (win.webContents.isLoading()) await new Promise(r => win.webContents.once('did-finish-load', r));
   await wait(1500);
+  // THE ELECTRON PATH HAD NO evalIn. It is defined for the CDP path only, so the service-worker read below
+  // threw "evalIn is not defined" on every electron run and was logged as "the served sw.js could not be
+  // read" - a red about the harness wearing the words of a finding about the product (run 50779893873). The
+  // electron window is the page, so the same helper is one line.
+  const evalIn = (expr) => win.webContents.executeJavaScript(expr);
 
   const before = await win.webContents.executeJavaScript(measure);
   console.log('before: ' + JSON.stringify(before));
