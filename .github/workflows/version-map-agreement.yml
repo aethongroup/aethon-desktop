@@ -62,15 +62,39 @@ jobs:
       - name: Which build the live map belongs to
         id: live
         run: |
-          set -euo pipefail
-          B=$(curl -fsS https://datum-dl.pages.dev/build.json | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{try{console.log(JSON.parse(d).build||JSON.parse(d).commit||"")}catch(e){console.log("")}})')
+          set -uo pipefail
+          # A SERVER ERROR IS NOT A DISAGREEMENT. On 2026-12-21 this step died on "curl: (22) The requested
+          # URL returned error: 500" and the run went red, so a bad minute at the host read as a map that
+          # does not agree with the router - a product finding made out of an instrument's hiccup. One retry,
+          # because a single 500 is usually a blip, and then the line names the status and the URL it asked
+          # and the run carries a warning rather than a failure. Nothing was measured, and the annotation
+          # says exactly that instead of leaving the reader to infer it from an exit code.
+          URL=https://datum-dl.pages.dev/build.json
+          B=""; UNREAD=""
+          for attempt in 1 2; do
+            code=$(curl -sS -o /tmp/build.json -w '%{http_code}' --max-time 30 "$URL" 2>/tmp/curl.err) || code="000"
+            if [ "$code" = "200" ]; then
+              B=$(node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{try{console.log(JSON.parse(d).build||JSON.parse(d).commit||"")}catch(e){console.log("")}})' < /tmp/build.json)
+              break
+            fi
+            UNREAD="$URL answered HTTP $code"
+            echo "attempt $attempt: $UNREAD"
+            [ "$attempt" = "1" ] && sleep 5
+          done
           echo "live build: ${B:-unread}"
           echo "build=$B" >> "$GITHUB_OUTPUT"
+          if [ -z "$B" ]; then
+            echo "unread=${UNREAD:-$URL answered nothing readable}" >> "$GITHUB_OUTPUT"
+            echo "::warning title=COULD-NOT-RUN::$UNREAD, so which build the live map belongs to was not measured and nothing was compared"
+            echo "COULD-NOT-RUN: ${UNREAD:-$URL answered nothing readable}. No route was compared this run, and the map is neither agreed nor disagreed with." >> "$GITHUB_STEP_SUMMARY"
+          fi
           # The cache path has to exist for the key to be saved, including on a run that stops early.
           mkdir -p .vmap-seen && printf '%s\n' "${B:-unread}" > .vmap-seen/build
       - name: Have we already compared this build?
         id: seen
         if: steps.live.outputs.build != ''
+        # The comparison steps below all carry this same condition: a run that could not read the live build
+        # has nothing to compare, and each of them says so rather than passing over an unmeasured map.
         uses: actions/cache@v4
         with:
           path: .vmap-seen
