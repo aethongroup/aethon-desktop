@@ -9,8 +9,12 @@ const inbox = 'https://datumhq.pages.dev/api/inbox?since=9007199254740991';
 const pages = 'https://api.cloudflare.com/client/v4/accounts/958e5017e0e74e6858938ea978382ae9/pages/projects/prism';
 const gh = (token) => ({ Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json' });
 
+/* A probe measures the door, so it says so: the label is the one the door admits for infrastructure, not a
+   product name it would then bill a product for. */
+const DOOR_LABEL = { 'user-agent': 'aethon-translate-client/1.0 (+https://aethongroup.com)', 'x-aethon-product': 'aethon-desktop/door-measurement' };
+
 async function ask(url, init = {}) {
-  const res = await fetch(url, { ...init, redirect: 'error', signal: AbortSignal.timeout(12000) });
+  const res = await fetch(url, { ...init, headers: { ...DOOR_LABEL, ...(init.headers || {}) }, redirect: 'error', signal: AbortSignal.timeout(12000) });
   return { status: res.status, data: init.method === 'HEAD' ? null : await res.json().catch(() => null) };
 }
 function expect(res, code, label, shape = () => true) {

@@ -121,11 +121,16 @@ function judge(src, out) {
 }
 
 /* ---------- route ---------- */
+/* The label names the product being filled. --product wins; otherwise it is read off --web, which is the tree this
+   fill writes into, so a lucid run says lucid rather than borrowing a name. */
+const PRODUCT = String(opt('product', '') || (String(opt('web', 'lucid-web')).match(/^[a-z]+/) || [''])[0] || 'door-measurement').toLowerCase();
+const DOOR_LABEL = { 'user-agent': 'aethon-translate-client/1.0 (+https://aethongroup.com)', 'x-aethon-product': 'aethon-desktop/' + PRODUCT };
+
 async function callRoute(base, route, target, strings) {
   const t0 = Date.now();
   const r = await fetch(fillUrl(base, route === 'instruct' ? '/translate-instruct' : '/translate'), {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    headers: { 'content-type': 'application/json', ...DOOR_LABEL },
     body: JSON.stringify({ strings, source: 'en', target }),
   });
   const text = await r.text();

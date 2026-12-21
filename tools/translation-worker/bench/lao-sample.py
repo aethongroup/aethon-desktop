@@ -1,5 +1,5 @@
 import json,sys,urllib.request,urllib.error,re
-B="https://datum-tr.aethongroup.workers.dev"; H={"content-type":"application/json","user-agent":"tr-lo/1.0"}
+B="https://datum-tr.aethongroup.workers.dev"; H={"content-type":"application/json","user-agent":"tr-lo/1.0","x-aethon-product":"aethon-desktop/door-measurement"}
 d=json.load(open("/downloads/sample-lo-20-62c69865.json")); items=d["items"]
 strings=[i["key"] for i in items]
 cfg=json.loads(sys.argv[1])   # {"label_prompt":bool,"repair":bool}

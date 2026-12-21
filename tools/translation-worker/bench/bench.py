@@ -1,5 +1,5 @@
 import json,urllib.request,urllib.error,re,time,sys
-B="https://datum-tr.aethongroup.workers.dev"; H={"content-type":"application/json","user-agent":"tr-bench/1.0"}
+B="https://datum-tr.aethongroup.workers.dev"; H={"content-type":"application/json","user-agent":"tr-bench/1.0","x-aethon-product":"aethon-desktop/door-measurement"}
 A=json.load(open("bench/set-a-el-labels.json"))
 Bs=json.load(open("bench/set-b-my-strings.json"))
 BRANDS={"cortex","datum","aethon","visual","studio","developer","android","windows","app","os","pdf","qr","usb","wifi","gps","api","ui","ux","id","ai","url","http","https","cortex://","vs","ip","cpu","gpu","ram","ssd","pc","ok","demo"}

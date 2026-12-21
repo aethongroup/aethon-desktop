@@ -39,6 +39,9 @@ if (!WORKER) {
 // Cloudflare answers a bare programmatic client with 1010 before the worker ever sees the request,
 // and the refusal looks like the worker's own. An explicit, identifiable agent avoids it.
 const UA = "aethon-translate-client/1.0 (+https://aethongroup.com)";
+// The product the packs belong to. AETHON_PRODUCT is set by tools/release/i18n-run.sh; without it this client
+// still says something true about itself (it measures the worker) rather than nothing at all.
+const PRODUCT = String(process.env.AETHON_PRODUCT || "door-measurement").toLowerCase();
 const BRANDS = ["ORION", "DATUM", "AETHON", "PRISM", "CORTEX", "FORGE", "WebGPU", "GitHub", "Cloudflare"];
 
 function arg(name, def) {
@@ -172,7 +175,7 @@ async function callWorker(source, target, strings) {
     : { source, target, strings, model: MODEL, max_tokens: 512, label_prompt: true, repair: true };
   const res = await fetch(url, {
     method: "POST",
-    headers: { "content-type": "application/json", accept: "application/json", "user-agent": UA },
+    headers: { "content-type": "application/json", accept: "application/json", "user-agent": UA, "x-aethon-product": "aethon-desktop/" + PRODUCT },
     body: JSON.stringify(body),
   });
   const text = await res.text();

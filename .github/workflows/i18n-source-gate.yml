@@ -242,13 +242,17 @@ jobs:
         # wrapper exists to prevent.
         run: node tools/release/i18n-door-identity.test.mjs
 
-      - name: Which scripts that reach the door still cannot name themselves (report only)
-        # The wrapper makes a call named at run time; it cannot make a file named at rest, and a static checker
-        # cannot see whether a script was run through the wrapper. So this reports and does not fail. Measured
-        # 2026-12-21 at 19a5259: 978 code files read under tools/, 38 of them call the door, 24 set both a user
-        # agent and a product, 5 set one of the two, and 9 set neither. The nine are printed by name on every run,
-        # because a number nobody reads is the same as no number.
-        continue-on-error: true
+      - name: Every script that reaches the door can name itself
+        # This was report-only while nine files could not name themselves: a red that lands on a standing condition
+        # is a red people learn to skip. The list is now empty - measured 2026-12-21: 979 code files read under
+        # tools/, 31 call the door, 31 set both a user agent and a product, 0 set one of the two, 0 set neither -
+        # so the leniency has nothing left to protect and the step blocks. A new script that reaches the door
+        # without naming itself now fails here rather than in next week's bill.
+        #
+        # The selftest runs first: it plants an unnamed client, a named one, the worker's own source and a call to
+        # Google Translate in a temp tree and refuses to pass unless the scan separates all four. The door is a
+        # host, not the word "translate" - the first version of the scanner counted five files that were not
+        # clients of it at all.
         run: |
-          echo "NOT BLOCKING: this lists the files that would be anonymous if run outside tools/release/i18n-run.sh."
-          node tools/release/i18n-door-clients.mjs --dir tools || true
+          node tools/release/i18n-door-clients.mjs --selftest
+          node tools/release/i18n-door-clients.mjs --dir tools

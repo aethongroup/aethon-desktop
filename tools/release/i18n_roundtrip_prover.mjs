@@ -403,11 +403,15 @@ export function verdictTwo(source, target, answer, backs) {
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/* A prover spends the door on strings it did not author. It names the product it is proving when the caller says
+   which one, and says door-measurement when nobody does, rather than borrowing a product name it cannot check. */
+const PROVER_PRODUCT = String(process.env.AETHON_PRODUCT || 'door-measurement').toLowerCase();
+const DOOR_LABEL = { 'user-agent': 'aethon-translate-client/1.0 (+https://aethongroup.com)', 'x-aethon-product': 'aethon-desktop/' + PROVER_PRODUCT };
 async function post(path, body, tries = 3) {
   let last = null;
   for (let i = 0; i < tries; i++) {
     try {
-      const r = await fetch(BASE + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+      const r = await fetch(BASE + path, { method: 'POST', headers: { 'content-type': 'application/json', ...DOOR_LABEL }, body: JSON.stringify(body) });
       const j = await r.json().catch(() => null);
       if (j) return j;
       last = new Error('HTTP ' + r.status + ' with no JSON body');
