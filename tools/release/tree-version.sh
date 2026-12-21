@@ -39,7 +39,14 @@ if [ "$_rc" != 0 ]; then
   echo "SKIP: $PJ has no $P entry, so $P declares no desktop tree and nothing compared the release number $WANT against a tree. Add the product's desktop.dir (or version_from) to $PJ to have this checked."
   exit 0
 fi
+# THE TREE CAN BE SOMEWHERE ELSE, and it is when the payload is packed from the commit the site serves:
+# that commit lives in a worktree beside the checkout, so products.json's relative paths would read the
+# wrong tree and the check would compare the release number against main instead of against the bytes
+# being packed. TREE_ROOT prefixes every declared path; unset means the checkout, which is what every
+# other caller means.
+ROOT="${TREE_ROOT:-}"
 FROM=$(jq -r --arg p "$P" '.[$p].version_from // (if (.[$p].desktop.dir // null) then (.[$p].desktop.dir + "/package.json") else empty end)' "$PJ")
+[ -n "$ROOT" ] && [ -n "$FROM" ] && FROM="$ROOT/$FROM"
 if [ -z "$FROM" ]; then
   echo "SKIP: $PJ declares no desktop tree and no version_from for $P, so there is no tree version to compare $WANT against"
   exit 0
