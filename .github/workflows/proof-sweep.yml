@@ -241,7 +241,7 @@ jobs:
             cat /tmp/apk-identity.txt
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
-          bash tools/release/gate-exit.sh "every published APK's identity document" "$rc" /tmp/apk-identity.txt
+          bash tools/release/gate-exit.sh "the published APK identity documents" "$rc" /tmp/apk-identity.txt
 
   languages:
     # Audit row 21, and the honest half of it. tools/qa/lang-probe.js needs a real window; the only CI harness that

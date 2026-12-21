@@ -91,7 +91,7 @@ jobs:
           # (run 50777821333) failed at the digest check and left no verdict at all, so a measured red was
           # recorded as "the proof ended without writing a verdict". The last step to end wins, and a step that
           # ends 0 says nothing: only the verdict step below turns an absence into a verdict.
-          trap 'rc=$?; case $rc in 0) ;; 1|2|*) mkdir -p ev; if [ "$rc" = "3" ]; then echo "COULD-NOT-RUN: a step ended 3 without saying why" > ev/verdict.txt; else echo "FAIL: a step ended $rc; the step above says what it saw" > ev/verdict.txt; fi ;; esac' EXIT
+          trap 'rc=$?; case $rc in 0) ;; 1|2|*) mkdir -p ev; if [ -s ev/verdict.txt ]; then echo "a step ended $rc after writing its own verdict; the line it wrote is the one this row carries"; else if [ "$rc" = "3" ]; then echo "COULD-NOT-RUN: a step ended 3 without saying why" > ev/verdict.txt; else echo "FAIL: a step ended $rc; the step above says what it saw" > ev/verdict.txt; fi; fi ;; esac' EXIT
           curl -fsSL --retry 3 -o older.deb "$FROM_URL"
           got=$(sha256sum older.deb | cut -d' ' -f1)
           echo "older package $(stat -c%s older.deb) bytes sha256 $got"
@@ -107,7 +107,7 @@ jobs:
           # (run 50777821333) failed at the digest check and left no verdict at all, so a measured red was
           # recorded as "the proof ended without writing a verdict". The last step to end wins, and a step that
           # ends 0 says nothing: only the verdict step below turns an absence into a verdict.
-          trap 'rc=$?; case $rc in 0) ;; 1|2|*) mkdir -p ev; if [ "$rc" = "3" ]; then echo "COULD-NOT-RUN: a step ended 3 without saying why" > ev/verdict.txt; else echo "FAIL: a step ended $rc; the step above says what it saw" > ev/verdict.txt; fi ;; esac' EXIT
+          trap 'rc=$?; case $rc in 0) ;; 1|2|*) mkdir -p ev; if [ -s ev/verdict.txt ]; then echo "a step ended $rc after writing its own verdict; the line it wrote is the one this row carries"; else if [ "$rc" = "3" ]; then echo "COULD-NOT-RUN: a step ended 3 without saying why" > ev/verdict.txt; else echo "FAIL: a step ended $rc; the step above says what it saw" > ev/verdict.txt; fi; fi ;; esac' EXIT
           sudo apt-get update -qq
           sudo apt-get install -y -qq xvfb x11-utils xdotool
           echo "xvfb, xwininfo and xdotool installed"
@@ -130,7 +130,7 @@ jobs:
           # (run 50777821333) failed at the digest check and left no verdict at all, so a measured red was
           # recorded as "the proof ended without writing a verdict". The last step to end wins, and a step that
           # ends 0 says nothing: only the verdict step below turns an absence into a verdict.
-          trap 'rc=$?; case $rc in 0) ;; 1|2|*) mkdir -p ev; if [ "$rc" = "3" ]; then echo "COULD-NOT-RUN: a step ended 3 without saying why" > ev/verdict.txt; else echo "FAIL: a step ended $rc; the step above says what it saw" > ev/verdict.txt; fi ;; esac' EXIT
+          trap 'rc=$?; case $rc in 0) ;; 1|2|*) mkdir -p ev; if [ -s ev/verdict.txt ]; then echo "a step ended $rc after writing its own verdict; the line it wrote is the one this row carries"; else if [ "$rc" = "3" ]; then echo "COULD-NOT-RUN: a step ended 3 without saying why" > ev/verdict.txt; else echo "FAIL: a step ended $rc; the step above says what it saw" > ev/verdict.txt; fi; fi ;; esac' EXIT
           # A .deb's uninstaller is dpkg itself, so the first fact is the package being registered as installed
           # and its own postinst having left a launcher on PATH. Both are read, not assumed.
           # WHICH PACKAGE THIS IS, ASKED OF DPKG. When the caller could not read the control file it passes no
@@ -142,9 +142,16 @@ jobs:
           sudo apt-get install -y -qq ./older.deb || { echo "FAIL: the older package did not install"; dpkg -i older.deb 2>&1 | tail -5; exit 1; }
           if [ -z "${PKG:-}" ]; then
             dpkg-query -W -f='${Package}\n' 2>/dev/null | sort -u > /tmp/pkgs-after.txt || true
-            PKG=$(comm -13 /tmp/pkgs-before.txt /tmp/pkgs-after.txt | head -1)
-            [ -n "${PKG:-}" ] || { echo "FAIL: the package installed and dpkg lists no new package name, so this row cannot say what it is looking at"; exit 1; }
-            echo "the installed package is $PKG, discovered from dpkg rather than taken from an input"
+            # THE NAME COMES FROM THE ARTIFACT, NOT FROM THE DIFF. This used to take the first line of
+            # `comm -13 before after`, which on 2026-12-21 (run 50808204559) was libappindicator3-1 - a
+            # dependency majlis pulls in - so the row graded a package nobody asked about and failed a
+            # product that had installed cleanly. tools/release/deb-package-name.sh reads Package: from the
+            # .deb's own control file, confirms dpkg saw it arrive, and prints the dependencies so the
+            # reader can see what came with it.
+            PKG=$(bash tools/release/deb-package-name.sh ./older.deb /tmp/pkgs-before.txt /tmp/pkgs-after.txt)
+            NAME_RC=$?
+            if [ "$NAME_RC" != 0 ]; then exit "$NAME_RC"; fi
+            [ -n "${PKG:-}" ] || { echo "COULD-NOT-RUN: deb-package-name.sh exited 0 and named no package, so this row cannot say what it is looking at"; exit 3; }
             echo "PKG=$PKG" >> "$GITHUB_ENV"
           fi
           STATUS=$(dpkg-query -W -f='${Status}' "$PKG" 2>/dev/null)
@@ -207,7 +214,7 @@ jobs:
           # (run 50777821333) failed at the digest check and left no verdict at all, so a measured red was
           # recorded as "the proof ended without writing a verdict". The last step to end wins, and a step that
           # ends 0 says nothing: only the verdict step below turns an absence into a verdict.
-          trap 'rc=$?; case $rc in 0) ;; 1|2|*) mkdir -p ev; if [ "$rc" = "3" ]; then echo "COULD-NOT-RUN: a step ended 3 without saying why" > ev/verdict.txt; else echo "FAIL: a step ended $rc; the step above says what it saw" > ev/verdict.txt; fi ;; esac' EXIT
+          trap 'rc=$?; case $rc in 0) ;; 1|2|*) mkdir -p ev; if [ -s ev/verdict.txt ]; then echo "a step ended $rc after writing its own verdict; the line it wrote is the one this row carries"; else if [ "$rc" = "3" ]; then echo "COULD-NOT-RUN: a step ended 3 without saying why" > ev/verdict.txt; else echo "FAIL: a step ended $rc; the step above says what it saw" > ev/verdict.txt; fi; fi ;; esac' EXIT
           Xvfb :99 -screen 0 1280x800x24 >/tmp/xvfb.log 2>&1 &
           sleep 3
           export DISPLAY=:99
@@ -239,7 +246,7 @@ jobs:
           # (run 50777821333) failed at the digest check and left no verdict at all, so a measured red was
           # recorded as "the proof ended without writing a verdict". The last step to end wins, and a step that
           # ends 0 says nothing: only the verdict step below turns an absence into a verdict.
-          trap 'rc=$?; case $rc in 0) ;; 1|2|*) mkdir -p ev; if [ "$rc" = "3" ]; then echo "COULD-NOT-RUN: a step ended 3 without saying why" > ev/verdict.txt; else echo "FAIL: a step ended $rc; the step above says what it saw" > ev/verdict.txt; fi ;; esac' EXIT
+          trap 'rc=$?; case $rc in 0) ;; 1|2|*) mkdir -p ev; if [ -s ev/verdict.txt ]; then echo "a step ended $rc after writing its own verdict; the line it wrote is the one this row carries"; else if [ "$rc" = "3" ]; then echo "COULD-NOT-RUN: a step ended 3 without saying why" > ev/verdict.txt; else echo "FAIL: a step ended $rc; the step above says what it saw" > ev/verdict.txt; fi; fi ;; esac' EXIT
           echo "waiting ${WAIT}s for the app to check its feed and act"
           sleep "$WAIT"
           LOG=$(find "$HOME" -name 'update.log' -type f 2>/dev/null | head -1 || true)

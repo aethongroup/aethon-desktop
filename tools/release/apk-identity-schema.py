@@ -187,6 +187,21 @@ def grade(raw, product=None):
     return "OK", f"{doc.get('product')} {doc.get('version')} build={doc.get('build')}{note}"
 
 
+def fleet_sentence(counts, by_verdict, total):
+    """How many of how many, and which rows under which verdict, in one line.
+
+    Why this exists: the fleet branch printed its table and its COUNT and then exited 1 with no FAIL line
+    of its own. gate-exit.sh carries a gate's own last FAIL line, and with none to carry it fell back to
+    the step's label - which read "every published APK's identity document reported a failure" while three
+    of sixteen rows were OK (run 50808204559, 2026-12-21). The label was the workflow's and the absence
+    was this file's, and the one sentence a reader saw was false about the fleet. A gate that fails must
+    say what it counted.
+    """
+    bad = total - counts.get("OK", 0)
+    parts = [f"{v}={counts.get(v, 0)} ({', '.join(by_verdict[v])})" for v in sorted(by_verdict)]
+    return f"{bad} of {total} published APK identity documents are not OK - " + "; ".join(parts)
+
+
 def main(argv):
     if "--selftest" in argv:
         return _selftest()
@@ -221,6 +236,7 @@ def main(argv):
     print(f"SOURCE: versions.json generated {gen}")
     counts = {}
     bad = []
+    by_verdict = {}
     for product, body in sorted(feed.get("products", {}).items()):
         row = (body.get("platforms") or {}).get("android")
         if not row:
@@ -239,10 +255,20 @@ def main(argv):
         print(f"{product:<14} {row.get('version',''):<9} {verdict:<26} {detail}")
         if verdict != "OK":
             bad.append(product)
+            by_verdict.setdefault(verdict, []).append(product)
+    total = sum(counts.values())
     print("COUNT " + " ".join(f"{k}={v}" for k, v in sorted(counts.items())))
     if counts.get("COULD-NOT-READ"):
+        # A row nobody could read is not a verdict about that product, so this is the could-not-run family
+        # and it names the rows it is blind to before it names anything else.
+        print("COULD-NOT-RUN: " + ", ".join(by_verdict["COULD-NOT-READ"])
+              + f" could not be read, so those rows are not judged - {fleet_sentence(counts, by_verdict, total)}")
         return 3
-    return 0 if not bad else 1
+    if bad:
+        print("FAIL: " + fleet_sentence(counts, by_verdict, total))
+        return 1
+    print(f"PASS: all {total} published APK identity documents are OK")
+    return 0
 
 
 def _selftest():
@@ -275,6 +301,21 @@ def _selftest():
         if verdict != want:
             print(f"FAIL selftest: {name} graded {verdict}, expected {want} ({detail})")
             bad += 1
+    # THE FLEET'S OWN SENTENCE. Canned counts, because the sentence is what went wrong, not the reading:
+    # the fleet branch must state how many of how many and which rows, and must never say "every" about a
+    # fleet where some rows are fine.
+    sent = fleet_sentence({"OK": 3, "FIELD-MISSING": 9, "DOC-AT-WRONG-PATH": 3, "PRODUCT-DISAGREES": 1},
+                          {"FIELD-MISSING": ["almahdy"], "DOC-AT-WRONG-PATH": ["alhayat", "ferry", "prism"],
+                           "PRODUCT-DISAGREES": ["alhayat-room"]}, 16)
+    for want in ("13 of 16", "DOC-AT-WRONG-PATH=3 (alhayat, ferry, prism)",
+                 "PRODUCT-DISAGREES=1 (alhayat-room)"):
+        if want not in sent:
+            print(f"FAIL selftest: the fleet sentence does not say {want!r}: {sent}")
+            bad += 1
+    if "every" in sent:
+        print(f"FAIL selftest: the fleet sentence says 'every' about a fleet that is not every: {sent}")
+        bad += 1
+
     # THE READ OVER HTTP, driven against a server that answers ranges. On 2026-12-21 this reader reported
     # "no end-of-central-directory record, so this is not a zip" about a valid 3102913-byte APK: it had been
     # handed a size from a feed generated before the asset was replaced, asked for a window that no longer
@@ -342,8 +383,9 @@ def _selftest():
         return 1
     print("SELFTEST OK: a full document passes, a missing field and a renamed field are told apart, a null "
           "build needs its reason in words, a document naming another product fails, no document is its "
-          "own verdict rather than a missing field, a stale size is corrected from the server's answer, and "
-          "a body that is not a zip is refused with the url, the size, the first four bytes and the digest")
+          "own verdict rather than a missing field, a stale size is corrected from the server's answer, "
+          "a body that is not a zip is refused with the url, the size, the first four bytes and the digest, "
+          "and the fleet's failure sentence counts how many of how many instead of saying every")
     return 0
 
 
