@@ -84,6 +84,13 @@ jobs:
           node tools/release/lucid-stamp.mjs --dir lucid-web --build "$B" >/tmp/stamp-again.log 2>&1 || { cat /tmp/stamp-again.log; exit 1; }
           if [ -n "$(git status --porcelain lucid-web)" ]; then
             echo "FAIL: stamping lucid-web at $B changed files, so the committed tree does not carry the id its own bytes derive:"
+            # Name the tool, because there are two in this repository that both call themselves stamping and
+            # they do different amounts of work. On 2026-12-21 LUCID 1.10.110 was stamped with
+            # tools/release/stamp-build.mjs - which writes the id but does not cache-bust the page's asset
+            # references or write version.json down to the fields it owns - and this gate failed it while
+            # the id itself was right. The next person to stamp LUCID needs the tool's name in the red.
+            echo "      the tree must be stamped with: node tools/release/lucid-stamp.mjs --dir lucid-web --build $B"
+            echo "      (tools/release/stamp-build.mjs is the other tool: it writes the id and does not do the rest)"
             git status --short lucid-web
             git --no-pager diff --stat lucid-web
             exit 1

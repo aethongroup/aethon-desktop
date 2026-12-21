@@ -95,6 +95,20 @@ const resolveProduct = (dir, flag) => {
   process.exit(1);
 };
 const product = resolveProduct(src, opt('--product'));
+/* Two tools in this repository call themselves stamping, and they do different amounts of work. This one
+ * writes the build id into the id-bearing field and the page's meta; LUCID's page is also stamped by
+ * tools/release/lucid-stamp.mjs, which cache-busts its asset references and writes version.json down to the
+ * fields it owns - and LUCID's gate restamps with THAT tool and requires no file to change. On 2026-12-21
+ * 1.10.110 was stamped with this one: the id was right, the tree still moved under the gate, and the red
+ * said "the committed tree does not carry the id its own bytes derive" about a tree whose id was correct.
+ * So say it here, where the wrong tool is being run, instead of leaving it for the gate to explain.
+ */
+if (String(product) === 'lucid') {
+  console.warn('NOTE [stamp-build]: LUCID\'s web page is stamped by tools/release/lucid-stamp.mjs, which also '
+    + 'cache-busts the page\'s asset references and writes version.json. This tool writes the id only, and '
+    + 'LUCID\'s gate restamps with lucid-stamp.mjs and requires no file to change, so a tree stamped here will '
+    + 'fail that gate. Run: node tools/release/lucid-stamp.mjs --dir lucid-web --build <id>');
+}
 const spec = products[product].web && products[product].web.build;
 if (!spec || !spec.file || !spec.regex) {
   console.error(`FAIL [stamp-build]: products.json has no web.build.file and web.build.regex for ${product}, so there is nothing here that knows where its build id lives. Add the entry: a shared tool that guesses one product's field stamps nothing on the next.`);
