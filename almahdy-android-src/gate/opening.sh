@@ -90,7 +90,48 @@ save_strip() {
 }
 trap save_strip EXIT
 
+# THIS RUNNER'S OWN BASELINE, MEASURED BEFORE THE APP DOES ANYTHING.
+# An absolute ceiling on a shared runner measures the runner: on 2026-12-22 the Android 11 leg failed 1.0.47 at
+# 2657 ms against 1.0.45's 2421 ms, on a machine that had logged 23 kill lines before the app started. So the same
+# emulator, in the same run, starts a trivial activity (Settings) and reports how long that took. The page-paint
+# verdict divides each build's number by its own run's baseline, so a loaded machine raises the bar for that run
+# instead of failing the app - and a build a quarter slower than the last one is still refused.
+runner_baseline() {
+  local t
+  adb shell am force-stop com.android.settings >/dev/null 2>&1 || true
+  t=$(adb shell am start -W -n com.android.settings/.Settings 2>/dev/null | sed -n 's/.*TotalTime: *\([0-9][0-9]*\).*/\1/p' | head -1)
+  adb shell am force-stop com.android.settings >/dev/null 2>&1 || true
+  echo "${t:-}"
+}
+baseline_for_image() {
+  # The previous build's number for this image, from the committed baseline. A missing entry prints nothing, and
+  # the verdict then says could-not-measure rather than pretending the last build was this one.
+  local api key f
+  api=$(adb shell getprop ro.build.version.sdk 2>/dev/null | tr -d '\r')
+  key="api${api}"
+  f="$(dirname "$0")/baselines/page-paint.json"
+  [ -f "$f" ] || return 0
+  python3 - "$f" "$key" <<'PYEOF'
+import json, sys
+try:
+    d = json.load(open(sys.argv[1])).get(sys.argv[2]) or {}
+except Exception:
+    sys.exit(0)
+out = []
+if d.get('page_ms'):
+    out.append('PAGE_PAINT_PREV_MS=%s' % d['page_ms'])
+if d.get('runner_ms'):
+    out.append('PAGE_PAINT_PREV_RUNNER_MS=%s' % d['runner_ms'])
+print(' '.join(out))
+PYEOF
+}
+
 run_strip() {
+  # The runner's own baseline first, before the app has done anything.
+  RUNNER_BASELINE_MS=$(runner_baseline)
+  echo "runner baseline: Settings starts in ${RUNNER_BASELINE_MS:-not measured} ms on this emulator, this run"
+  eval "$(baseline_for_image)"
+  echo "previous build on this image: page ${PAGE_PAINT_PREV_MS:-no number recorded} ms${PAGE_PAINT_PREV_RUNNER_MS:+, baseline ${PAGE_PAINT_PREV_RUNNER_MS} ms}"
   # One capture, shared with every other gate.
   ACT="$ACT" bash "$(dirname "$0")/capture.sh" || exit $?
   adb logcat -d > /tmp/opening-log.txt 2>/dev/null || true
@@ -175,7 +216,9 @@ run_strip() {
   # because the mark was absent from frames that did show one, are different facts and the caller
   # must be able to tell them apart. Run 48486379076's Android 11 leg could not: 14 refused strips
   # were counted as 14 launches in which the mark never painted, and the gate ended on a red.
-  FIRSTFRAME_MS=${FIRSTFRAME_MS:-} PAGE_PAINT_MS=${PAGE_PAINT_MS:-} FRAME_DENSITY=$DENSITY FRAME_FRACTION=$FRACTION FRAME_FILL=${FRAME_FILL:-#12161b} APP_ACTIVITY="$PKG/" FRAME_INSET_TOP=${INSET_TOP:-} FRAME_INSET_BOTTOM=${INSET_BOTTOM:-} python3 almahdy-android-src/gate/frames.py /tmp/frames "$EV/opening-first-launch.png" > /tmp/strip-out.txt 2>&1 || FRAME_RC=$?
+  FIRSTFRAME_MS=${FIRSTFRAME_MS:-} PAGE_PAINT_MS=${PAGE_PAINT_MS:-} \
+  RUNNER_BASELINE_MS=${RUNNER_BASELINE_MS:-} PAGE_PAINT_PREV_MS=${PAGE_PAINT_PREV_MS:-} \
+  PAGE_PAINT_PREV_RUNNER_MS=${PAGE_PAINT_PREV_RUNNER_MS:-} FRAME_DENSITY=$DENSITY FRAME_FRACTION=$FRACTION FRAME_FILL=${FRAME_FILL:-#12161b} APP_ACTIVITY="$PKG/" FRAME_INSET_TOP=${INSET_TOP:-} FRAME_INSET_BOTTOM=${INSET_BOTTOM:-} python3 almahdy-android-src/gate/frames.py /tmp/frames "$EV/opening-first-launch.png" > /tmp/strip-out.txt 2>&1 || FRAME_RC=$?
   cat /tmp/strip-out.txt | tee -a "$EV/verdict.txt"
 }
 
