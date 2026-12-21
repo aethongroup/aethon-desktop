@@ -4558,3 +4558,34 @@ COULD-NOT-RUN, and a FAIL about a language that had not been lost. The rule that
 from a state it can name, and the wiring must not be able to convert its own accident into a verdict. Concretely -
 repository-relative paths with no `cd`, every command substitution capturing its own exit code under `-e`, and an
 ordering where each case begins from the state the previous one left behind only when that state is the point.
+
+## A build that reads the clock cannot be compared with the next one.
+
+Measured twice on 2026-12-21, in two different archivers, and paid for both times.
+
+The tar: a payload packed twice from one tree produced two different archives. The tar was made from a fresh
+checkout, and tar records each member's mtime.
+
+The zip, on eon's web release: four site deploys inside six minutes died on the publisher's own guard -
+"eon-web-vd94bfc1b-s2acb5bf records the same (build, server) pair and carries eon-vd94bfc1b-web.zip with sha256
+c518a634..., while this deploy would put sha256 ec63731d... under that name; one pair is one promise about bytes,
+so both tags cannot stand". The guard was right and the archive was the liar. `zip -qX` strips the extra fields
+and `LC_ALL=C sort` fixes the order, but every entry still carries a DOS timestamp taken from the file's mtime on
+disk, and a fresh checkout stamps every file with the time it was checked out. The step was correct in every way
+except that it hashed the clock.
+
+Proved both directions on that tree, which is the only way this lesson is worth writing: two fresh checkouts built
+the way the step builds them gave `fe3cd1820c0bdc7f...` and `16051d9078ca38b9...` for one tree; the same two
+checkouts with every mtime set to `1980-01-01 00:00` first gave `714830eb6db49dbd...` twice, and the same hash as
+a third build of the original tree.
+
+  a build whose output is meant to be compared must not read the clock: normalise every mtime (and any other
+  filesystem or run metadata the archiver records) before the archive is made, and prove it by building the same
+  tree twice from two fresh checkouts and comparing the hashes. A digest over an archive built from a checkout is
+  a digest of the checkout, not of the tree.
+
+ONE TAG IS UNREPRODUCIBLE BY CONSTRUCTION, AND IT STAYS PUBLISHED. `eon-web-vd94bfc1b-s2acb5bf` carries
+`eon-vd94bfc1b-web.zip` with sha256 `c518a634d326bc3126c5f0e022b72b73a7f31a655b6ab89e9d90a6571b95f920`, built
+before the fix, so no later build of that tree can reproduce it. A published asset is never replaced. Anyone
+comparing that hash and finding a different one from the same tree has found this paragraph, not a discrepancy:
+the next eon version is minted from the fixed tooling and the old tag is history.
