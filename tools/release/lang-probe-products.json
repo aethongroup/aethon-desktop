@@ -20,9 +20,9 @@
     {
       "label": "LUCID",
       "pointed": true,
-      "payload_tag": "lucide-payload-v40213ca",
-      "payload_asset": "lucide-payload-v40213ca-desktop.tar.gz",
-      "payload_sha256": "b87c5d2d3c90e98cb25e04d8f5a247957fb73b639d742106fc0860055b1fe01f",
+      "payload_tag": "lucide-payload-v1.10.110-vf74ac9e",
+      "payload_asset": "lucide-payload-v1.10.110-vf74ac9e-desktop.tar.gz",
+      "payload_sha256": "0ace57ae48cb99e97a676f6f13e25187dca4791dd1483dba7b68b18c96db2db8",
       "app_dir": "work",
       "probe": "tools/probe/lang-persistence.py",
       "port": 9333,
@@ -31,7 +31,7 @@
         "pick"
       ],
       "_why_pointed": "The app lane's probe, measured both ways on 2026-12-21: on the served 1.10.109 the pick case passes and the clobber case fails - a hidden page's write leaves lucid.v1 with langAuto true and no lang, so a language another page stored is gone. On the fixed tree both pass three runs in a row, and --plant makes the clobber case fail on purpose. The fix is committed and ships with 1.10.110.",
-      "_previous": "Pointed at lucid-payload-v63 with tools/qa/lang-probe.js until 2026-12-21 17:52. v63 is a stale payload whose loader document.wrote positional l/<code>.js; the live build writes i18n/<code>.js. Three dispatches accused the product of discarding a picked language and the product was fine.",
+      "_previous": "Pointed at lucide-payload-v40213ca until 2026-12-21 19:20, the build before the clobber fix shipped. Before that it pointed at lucid-payload-v63 with tools/qa/lang-probe.js, a stale payload whose loader document.wrote positional l/<code>.js while the live build writes i18n/<code>.js; three dispatches accused the product of discarding a picked language and the product was fine.",
       "_case_order": "clobber runs first, on the page as the app opened it. The pick case leaves the store holding de-DE, and the clobber case needs two different languages to be able to lose one - run after pick it reports COULD-NOT-RUN 'the page starts in de-DE, so the two languages cannot differ', which is the probe being honest about a state it cannot test. Measured 2026-12-21 in run 50841722007.",
       "interpreter": "python3",
       "args": [
@@ -39,7 +39,8 @@
         "{port}",
         "--case",
         "{case}"
-      ]
+      ],
+      "_verified_on_this_payload": "Run on this tarball, 2026-12-21 19:20 EET, in a real window under xvfb with the debugging port open, digest checked against the release's own first: clobber PASS ('the store kept de-DE after the older page wrote its own settings back'), pick PASS (html lang de-DE, store de-DE with langAuto false, the de-DE pack of 334 entries in memory, the German string 'von DATUM' on the page, and the same after the reload), and clobber --plant FAIL with PLANTED FAULT SEEN, so the probe can go red on this payload for the right reason."
     },
     {
       "label": "IDENT",
@@ -78,24 +79,35 @@
     },
     {
       "label": "CORTEX",
-      "pointed": false,
-      "needs": "a desktop payload that starts: main.js requires ./auth-main and ./updater.cjs, which the tarball does not carry. Once one does, the row is interpreter node, probe tools/qa/lang-probe.js, args --cdp {port} --key omni.lang --value de --pack work/app/i18n/de.json --lang-attr de --dir ltr, no cases.",
-      "payload_found": {
-        "tag": "cortex-payload-vddb9633",
-        "asset": "cortex-payload-vddb9633-desktop.tar.gz",
-        "sha256": "be0084e8cbe9380b15f9ce42aedf4d2ea8f9088cd69eeece5b08de47105f5ed9",
-        "size_bytes": 7810203,
-        "verified": "downloaded and hashed 2026-12-21; digest equals the release's own",
-        "cannot_start": "main.js requires ./auth-main and ./updater.cjs, and the tarball carries neither. Its devDependencies is {} as well, but the missing modules are the first wall: electron is the runner's now, the modules are the payload's."
-      },
-      "probe_config_measured": {
-        "key": "omni.lang",
-        "value": "a plain string, e.g. de (localStorage.setItem(\"omni.lang\", t))",
-        "pack": "work/app/i18n/de.json",
-        "lang_attr": "de",
-        "dir": "ltr",
-        "pack_reads": "1165 strings; 1097 of 1165 translated, 68 equal the English key"
-      }
+      "pointed": true,
+      "payload_tag": "cortex-payload-v5.162.21-v3f52d30",
+      "payload_asset": "cortex-payload-v5.162.21-v3f52d30-desktop.tar.gz",
+      "payload_sha256": "78c346f9933cb741bc900cf124db5d62c17d1d841d7dfc2dfb2b13fd58c3c06b",
+      "app_dir": "work",
+      "probe": "tools/qa/lang-probe.js",
+      "port": 9334,
+      "interpreter": "node",
+      "args": [
+        "--cdp",
+        "{port}",
+        "--key",
+        "omni.lang",
+        "--value",
+        "de",
+        "--pack",
+        "work/app/i18n/de.json",
+        "--lang-attr",
+        "de",
+        "--dir",
+        "ltr",
+        "--case",
+        "{case}"
+      ],
+      "cases": [
+        "pick"
+      ],
+      "_why_pointed": "The first CORTEX payload built after the packer gate (f8f972018): every relative require in it resolves, where cortex-payload-vddb9633 missed ./auth-main and ./updater.cjs and could not start. Measured on this tarball 2026-12-21 19:35 EET in a real window under xvfb, digest checked against the release's own before it was started: the language is stored as omni.lang=de, html lang becomes de, the direction stays ltr, 6 of 6 translated strings from de.json are on the first screen (Anmelden, Datei, Dateien), the page keeps its content (bodyText 314, htmlLength 48582), the stored language survives the reload, and the served sw.js answers no code asset from the cache before the network. 8 of 8 checks passed.",
+      "_cases_not_measured": "clobber, and its planted run, are not measured here and no probe can measure them for CORTEX today: they exist only in tools/probe/lang-persistence.py, which reads LUCID's lucide.v1, window.LUCIDTR, #setLang and the German mark 'von DATUM' as constants. tools/qa/lang-probe.js implements one flow - store the language, reload, assert the pack reached the screen - and takes no --case; the --case in this row's args is inert, passed only because the runner substitutes it, and the row names one case because one flow exists. A CORTEX clobber row needs the app lane to parameterise that probe the way the runner now carries config."
     },
     {
       "label": "EON",
@@ -203,6 +215,6 @@
   "_measurement": {
     "measured_at": "2026-12-21",
     "how": "Releases API for aethongroup/aethon-desktop (1,000 releases), every desktop tarball downloaded and sha256-checked against the release digest, and each payload extracted and read: the package.json, the localStorage key the app writes, the pack path it fetches, and every relative require() resolved against the files the tarball actually carries. PRISM v2714 was also started under xvfb with --remote-debugging-port, which is how the missing module was found rather than inferred.",
-    "what_it_found": "Only LUCID's desktop payload can start. PRISM, CORTEX and FORGE tarballs carry main.js, package.json and app/, and their main.js requires sibling modules the tarball does not contain, so the app throws before it opens a window. A row pointed at one of those produces COULD-NOT-RUN about the payload, which is the mistake this file's note calls the most expensive."
+    "what_it_found": "Two of the four desktop payloads can start: LUCID at 1.10.110 and CORTEX at 5.162.21, both built after the packer gate, both with every relative require resolving, both measured in a real window. PRISM and FORGE still miss modules their own main.js requires (./drive-auth, ./tools/drive-chain-selftest, ./updatelog.cjs; ./updatelog.cjs) and cannot start, so a row pointed at them would produce COULD-NOT-RUN about the payload."
   }
 }
