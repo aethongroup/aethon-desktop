@@ -594,33 +594,6 @@ jobs:
           expected: .github/android-permissions/prism.txt
           source-manifest: prism-android-src/app/src/main/AndroidManifest.xml
 
-      - name: Enable KVM, and say whether it opened
-        # The runner has KVM and the guest was running without it: the runner user is not in the kvm group,
-        # and usermod cannot take effect inside a job that is already running. The udev rule gives /dev/kvm
-        # the right node at the right mode without a group change. This is measured, not assumed - a guest
-        # without KVM cannot bind a texture, and its tile probe exits 3. Run 50797148262 recorded exactly
-        # that ("Failed to bind to texture: invalid color buffer", tile probe exit 3) and then the app's
-        # process was gone with no exception of its own, which is a machine that could not draw.
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-          # The rule alone did not open it on run 50799324975: the node was still not readable and writable for
-          # this user after the trigger. The mode is the thing that has to change, so set it directly as well
-          # and say which of the two did it - a rule that silently does nothing looks exactly like a rule that
-          # worked until someone reads the node.
-          if [ ! -w /dev/kvm ]; then
-            echo "the udev rule alone did not open /dev/kvm; setting the node's mode directly"
-            sudo chmod 666 /dev/kvm 2>&1 || true
-          fi
-          if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then
-            echo "KVM OPENED: $(ls -l /dev/kvm | awk '{print $1, $3, $4}') - the guest this gate runs on is accelerated"
-          else
-            echo "COULD-NOT-RUN: /dev/kvm is not readable and writable for this user even after the udev rule, so the emulator would run unaccelerated. A gate on that machine cannot measure the renderer, and its red would not be evidence about the APK."
-            ls -l /dev/kvm 2>&1 || echo "  /dev/kvm does not exist"
-            exit 3
-          fi
-
       - name: The APK must open and draw a first frame
         uses: ./.github/actions/android-emu
         env:
