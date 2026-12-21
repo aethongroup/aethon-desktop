@@ -145,6 +145,24 @@ def _not_on_page():
 NOT_ON_PAGE = _not_on_page()
 
 
+def load_expected_line():
+    """tools/release/expected-line.py, loaded by path.
+
+    The file name carries a hyphen, so it cannot be imported by name. It is loaded here rather than
+    copied: on 2026-12-21 this line was written twice and both copies got the same sum wrong, and the
+    second was only found by going looking after the first was fixed.
+    """
+    import importlib.util, pathlib
+    path = pathlib.Path(__file__).resolve().parent / 'expected-line.py'
+    try:
+        spec = importlib.util.spec_from_file_location('expected_line', path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod.expected_line
+    except Exception as e:
+        raise RuntimeError(f'{path} could not be loaded ({e})')
+
+
 def norm(s):
     """A product name as letters and digits only.
 
@@ -290,19 +308,15 @@ def main():
     if unknown:
         print(f"INFO page rows that match no feed product: {', '.join(sorted(unknown))}")
 
-    expected = [p for p in sorted(feed_rows) if p not in NOT_ON_PAGE]
-    # The arithmetic has to close. On 2026-12-21 this line read "12 of 16 ... | 5 excluded", which sums
-    # to 17: the excluded count was the whole unlisted list, and datum-tv is still on that list while
-    # its only build row is withheld, so it is not one of the 16. The same fix landed in
-    # page-version-check.py, which prints the same line for the same reason - exclusions are counted
-    # against the products that carry build rows, and an excluded product with no build row today is
-    # named rather than folded into a number it is not part of.
-    excluded_with_rows = sorted(p for p in NOT_ON_PAGE if p in feed_rows)
-    excluded_without_rows = sorted(p for p in NOT_ON_PAGE if p not in feed_rows)
-    print(f"EXPECTED: {len(expected)} of {len(feed_rows)} feed product(s) must have a page row | "
-          f"{len(excluded_with_rows)} of those {len(feed_rows)} excluded with a reason"
-          + (f" | {len(excluded_without_rows)} excluded product(s) carry no build row today: "
-             f"{', '.join(excluded_without_rows)}" if excluded_without_rows else ""))
+    # The arithmetic has to close, and this line comes from tools/release/expected-line.py, the one copy
+    # page-version-check.py calls too. On 2026-12-21 both copies read "12 of 16 ... | 5 excluded", which
+    # sums to 17 because datum-tv was still named as excluded after its only build row was withheld.
+    try:
+        expected_line = load_expected_line()
+    except RuntimeError as e:
+        print(f"COULD-NOT-MEASURE: {e}, so the EXPECTED line was not built")
+        return 3
+    print(expected_line(feed_rows, NOT_ON_PAGE))
     for p in missing_rows(feed_rows, on_page):
         fails.append(f"FAIL page: no row for {p}, while the feed carries {len(feed_rows[p])} build row(s)")
 
@@ -826,6 +840,21 @@ def self_test():
     # 5. The floor. A run that measured no click path must not be able to print OK.
     if not (0 < MIN_ROUTES):
         bad.append("MIN_ROUTES is not positive, so a run could measure nothing and still pass")
+
+    # 6. The EXPECTED line's arithmetic, held by the module that builds it. It is called here so the test
+    #    runs on every self-test of this check instead of only when somebody remembers: the line was
+    #    wrong in two copies at once on 2026-12-21 and the wrongness was invisible to both.
+    try:
+        el = load_expected_line()
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(
+            'expected_line_mod', pathlib.Path(__file__).with_name('expected-line.py'))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        if mod.self_test() != 0:
+            bad.append("expected-line.py's own test failed, so the EXPECTED line's arithmetic is not held")
+    except Exception as e:
+        bad.append(f"expected-line.py could not be tested ({e})")
 
     for line in bad:
         print(f"SELFTEST FAIL: {line}")
