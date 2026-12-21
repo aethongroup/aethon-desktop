@@ -167,9 +167,9 @@ jobs:
           open(idx, "w", encoding="utf-8").write(html)
           print("stamped sw.js and the page meta: build %s" % bare)
           PY
-          grep -q "const C=\"forge-\${ID#forge-}\";" /tmp/forge-src/public/sw.js \
+          grep -q "const C=\"forge-${ID#forge-}\";" /tmp/forge-src/public/sw.js \
             || { echo "FAIL: public/sw.js does not carry the derived id after the stamp"; grep -o 'const C="[^"]*"' /tmp/forge-src/public/sw.js; exit 1; }
-          grep -q "<meta name=\"build\" content=\"\${ID#forge-}\"" /tmp/forge-src/public/index.html \
+          grep -q "<meta name=\"build\" content=\"${ID#forge-}\"" /tmp/forge-src/public/index.html \
             || { echo "FAIL: public/index.html does not carry the derived id after the stamp"; grep -o '<meta name="build" content="[^"]*"' /tmp/forge-src/public/index.html; exit 1; }
 
       - name: Pack, then write the manifest from the set that is about to be uploaded
