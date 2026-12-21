@@ -39,6 +39,13 @@ const PRODUCTS = [
   ['SENTRIX desk', 'sentrix-desk-src/public/i18n'],
 ];
 
+/* The same two facts the fill uses to choose a route, read from the same file, so the census and the fill cannot
+ * disagree about which locales need the expensive route. */
+const M2M_DOC = JSON.parse(fs.readFileSync(path.join(root, 'tools/release/m2m100-languages.json'), 'utf8'));
+const bare = (c) => (/^zh-TW$/i.test(c) ? c : (c.includes('-') ? c.split('-')[0] : c));
+const doorCode = (c) => (M2M_DOC.aliases || {})[bare(c)] || bare(c);
+const routeOf = (c) => (M2M_DOC.languages.includes(doorCode(c)) ? 'm2m' : 'instruct');
+
 const FLEET = ['lucid', 'prism', 'cortex', 'eon', 'nur', 'sentrix', 'ident', 'redline', 'aethon', 'datum', 'ahly', 'alhayat'];
 const sameWord = (k) => {
   const t = String(k).trim();
@@ -114,7 +121,7 @@ function census(dir) {
     const englishShare = answered.length ? englishOnly / answered.length : 0;
     const mostlyEnglish = answered.length > 0 && englishShare >= 0.5;
     const state = missing > 0 ? 'short' : (mostlyEnglish ? 'english' : 'done');
-    return { code, keys: Object.keys(p).length, missing, translated, englishOnly, englishShare, mostlyEnglish, state };
+    return { code, keys: Object.keys(p).length, missing, translated, englishOnly, englishShare, mostlyEnglish, state, route: routeOf(code) };
   });
   return { keys: keys.length, source: useEn ? 'en pack' : 'union of every pack (the en pack here is empty or a fraction of the rest)', rows };
 }
@@ -133,6 +140,8 @@ for (const [name, dir] of targets) {
   out.push({ product: name, dir, readable: true, keys: c.keys, source: c.source, locales: c.rows.length,
     done: done.length, english: english.map((r) => r.code + ' ' + r.translated + '/' + (r.translated + r.englishOnly)),
     echo: echo.map((r) => r.code + ' ' + r.translated + '/' + (r.translated + r.englishOnly) + (r.missing ? ' (-' + r.missing + ' keys)' : '')),
+    missingOnM2M: c.rows.filter((r) => r.route === 'm2m').reduce((a, r) => a + r.missing, 0),
+    missingOnInstruct: c.rows.filter((r) => r.route === 'instruct').reduce((a, r) => a + r.missing, 0),
     short: short.map((r) => r.code + ' -' + r.missing), rows: c.rows });
 }
 if (readPacks === 0) { console.error('COULD-NOT-RUN: no pack was readable in any tree named, so nothing was counted'); process.exit(3); }
@@ -144,7 +153,8 @@ if (argv.includes('--json')) {
   for (const o of out) {
     if (!o.readable) { console.log(`${o.product.padEnd(16)} COULD-NOT-RUN: ${o.dir} is not here`); continue; }
     console.log(`${o.product.padEnd(16)} ${String(o.locales).padStart(3)} locales of ${o.keys} keys (source: ${o.source})`);
-    console.log(`${''.padEnd(16)} done ${o.done} | English with a different label ${o.english.length} | short ${o.short.length}`);
+    console.log(`${''.padEnd(16)} done ${o.done} | English with a different label ${o.english.length} | short ${o.short.length} ` +
+      `(missing cells: ${o.missingOnM2M} on the cheap route, ${o.missingOnInstruct} on instruct)`);
     if (o.echo.length) console.log(`${''.padEnd(16)} English with a different label (>= half their answers are the English key): ${o.echo.slice(0, 12).join(', ')}${o.echo.length > 12 ? ' ...' : ''}`);
     if (o.short.length) console.log(`${''.padEnd(16)} short: ${o.short.slice(0, 12).join(', ')}${o.short.length > 12 ? ' ...' : ''}`);
   }

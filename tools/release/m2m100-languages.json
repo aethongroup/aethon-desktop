@@ -5,6 +5,12 @@
  "declared": 100,
  "why_it_is_here": "The workflow's route default is m2m and its locale default is the eighteen route-only codes. On 2026-12-21 that combination spent 149.7 neurons on sixteen calls, every one answered unsupported_language, and wrote no cell. None of the eighteen is in this list, so the route could not have succeeded: the defaults contradict each other and only the model's own list can say so before the first call.",
  "not_in_it": "The eighteen route-only codes (as dv eo eu haw ku ky la mi mt ny rw sm sn te tg tk ug) are absent from this list, which is why the instruct route exists for them. Cloudflare's own model page does not publish a language list; this one is the model's, and a code accepted here can still be refused upstream, so the fill reports the route's answer per locale rather than trusting this file.",
+ "aliases": {
+  "fil": "tl",
+  "nb": "no",
+  "jw": "jv"
+ },
+ "aliases_note": "Our spelling of a language m2m100 has. Sending our spelling made these three instruct-only and put them on the route that costs about fifteen times more, for a language the cheap route has: 45 missing cells moved from the expensive route to the cheap one on 2026-12-21. zh-TW is deliberately not mapped to zh - zh is Simplified, and a Simplified string in a Traditional pack is a wrong value.",
  "languages": [
   "af",
   "am",

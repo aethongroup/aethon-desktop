@@ -114,10 +114,19 @@ if (!localesArg) console.log('no --locales: running the eighteen route-only code
    defaults alone asks m2m100 for eighteen languages it has never had - on 2026-12-21 that spent 149.7 neurons on
    sixteen calls, every one answered "unsupported_language", and wrote no cell. The route cannot do these, so this
    refuses before the first call instead of after the last, and a mixed list is narrowed rather than paid for. */
-const M2M_LANGS = JSON.parse(fs.readFileSync('tools/release/m2m100-languages.json', 'utf8')).languages;
+const M2M_DOC = JSON.parse(fs.readFileSync('tools/release/m2m100-languages.json', 'utf8'));
+const M2M_LANGS = M2M_DOC.languages;
 const requested = list.length ? list : codes;
 const bare = (c) => (/^zh-TW$/i.test(c) ? c : (c.includes('-') ? c.split('-')[0] : c));
-const m2mCanDo = requested.filter((c) => M2M_LANGS.includes(bare(c)));
+/* THREE OF OUR CODES ARE ANOTHER SPELLING OF A LANGUAGE m2m100 DOES HAVE: fil is tl, nb is no, jw is jv. Sending
+ * our spelling made them instruct-only and put them on the route that costs about fifteen times more, for a
+ * language the cheap route has. The pack keeps its own name; only the code sent to the door is mapped, and the
+ * provenance records the code that was actually sent when the two differ.
+ * zh-TW is deliberately NOT mapped to zh: zh is Simplified, and a Simplified string in a Traditional pack is a
+ * wrong value, not a near miss. */
+const M2M_ALIAS = M2M_DOC.aliases || {};
+const doorCode = (c) => M2M_ALIAS[bare(c)] || bare(c);
+const m2mCanDo = requested.filter((c) => M2M_LANGS.includes(doorCode(c)));
 if (routeMode === 'translate' && m2mCanDo.length === 0) {
   console.error('COULD-NOT-RUN: route m2m (m2m100) has no vocabulary for any of the ' + requested.length +
     ' locale(s) asked for: ' + requested.join(' '));
@@ -134,12 +143,15 @@ if (routeMode === 'translate' && m2mCanDo.length < requested.length) {
 /* With auto, every locale has a route, so nothing is dropped; with a named route, the targets are the ones that
    route can do. */
 const targets = routeMode === 'auto' ? requested : (routeMode === 'translate' ? m2mCanDo : requested);
-const routeFor = (code) => (routeMode === 'auto' ? (M2M_LANGS.includes(bare(code)) ? 'translate' : 'instruct') : routeMode);
+const routeFor = (code) => (routeMode === 'auto' ? (M2M_LANGS.includes(doorCode(code)) ? 'translate' : 'instruct') : routeMode);
 {
   const onM2M = targets.filter((c) => routeFor(c) === 'translate');
   const onInstruct = targets.filter((c) => routeFor(c) === 'instruct');
+  const aliased = onM2M.filter((c) => doorCode(c) !== bare(c));
   console.log('plan: ' + onM2M.length + ' locale(s) on m2m (cheap), ' + onInstruct.length + ' on instruct (about fifteen times ' +
-    'the price per string)' + (onInstruct.length ? ': ' + onInstruct.join(' ') : ''));
+    'the price per string)' + (onInstruct.length ? ': ' + onInstruct.join(' ') : '') +
+    (aliased.length ? '; ' + aliased.length + ' of the cheap ones are our spelling of a language m2m100 has (' +
+      aliased.map((c) => c + ' as ' + doorCode(c)).join(', ') + ')' : ''));
   if (onInstruct.length) console.log('plan: the expensive route is the only one that carries those codes; the cost is ' +
     'printed here, before the first call, so it is chosen rather than discovered');
 }
@@ -272,7 +284,9 @@ for (const code of targets) {
        answered nothing and the run printed filled 0 three times. The route target is the bare code; the
        pack keeps its own name. zh-TW is deliberately not stripped: zh is Simplified, and a Simplified
        string in a Traditional pack is a wrong value, not a near miss. */
-    const target = /^zh-TW$/i.test(code) ? code : (code.includes('-') ? code.split('-')[0] : code);
+    /* The code the door is asked for. On m2m it is the mapped spelling (fil is sent as tl); on instruct it is ours,
+       because that route carries the code we use and mapping it would change what the model is told for no reason. */
+    const target = route === 'translate' ? doorCode(code) : bare(code);
     const payload = route === 'translate'
       ? { strings: batch, source: 'en', target }
       : { strings: batch, source: 'en', target, model: 'llama', max_tokens: 320, concurrency: 4 };
