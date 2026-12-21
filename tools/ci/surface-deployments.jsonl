@@ -764,3 +764,4 @@
 {"surface":"aethon-eon","deployment_id":"a6f5665b-047f-4d7b-8348-3fa4e872106e","commit":"a08bc493af6737d7e00a64b56e3cf72ea2effe63","by":"host-watch","deployed_from":"aethongroup/eon","workflow":"heads","at":"2026-12-21T17:27:56.124Z"}
 {"surface":"orion-2t5","deployment_id":"2aedcf54-5b59-46c0-97aa-04d7e7c6816c","commit":"98d986d271246f13cd8c6cc56913f39116aa8d57","by":"host-watch","deployed_from":"aethongroup/orion-web","run_id":50849080662,"workflow":"heads","at":"2026-12-21T17:28:03.494Z"}
 {"surface":"datum-dl","deployment_id":"a4205a20-1ed8-4030-a7fd-ceb59254599e","commit":"d163e112a273472da055615ce5ac081af19b19c6","run_id":50851319883,"workflow":"downloads-page.yml","at":"2026-12-21T17:27:55.475Z"}
+{"surface":"cortex-datum","deployment_id":"956e9f5a-3851-4e89-8763-c0ce911ceb08","commit":"6ae52b0972755d1b037e25d84096db6fb42a8b2e","run_id":50858736126,"workflow":"cortex-web-deploy.yml","at":"2026-12-21T17:33:20.007Z"}
