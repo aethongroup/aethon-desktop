@@ -27,7 +27,23 @@ console.log(`read ${FILES.length} file(s) of ${FILES.length}: ${FILES.join(', ')
  * fusha for returned, "كذا" is fusha for thus, and none of them is a marker. */
 const EGYPTIAN = ['دلوقتي','دلوقت','عايز','عاوز','كده','اللي','بتاع','بتاعة','بتاعك','بتاعتك','خليك','لسه','أوي','اوي','ازاي','عشان','علشان','مفيش','برضه','معاك','ليك','هتعمل','هتكون','هيحصل','بتشتغل','امتى','إمتى','جوه','بره','شوية','كتير','خالص','مش','عندك','منين','هيكون'];
 const GULF = ['الحين','هسه','هسع','أبغى','تبغى','تبي','وش','شنو','شلون','وشلون','يمدي','ما يمدي','وايد','حيل','مو'];
-const MARKERS = EGYPTIAN.concat(GULF);
+/* Two Egyptian words added 2026-12-21, both vocabulary rather than function words, which is why the first list
+ * could not see them: راجل for رجل (a man) and دافي for دافئ (warm) sat in two voice descriptions in app.js and
+ * the gate read them as fusha. A voice description in a list of voices is product copy, so it is fusha; the one
+ * literal that is allowed to stay Egyptian is Lucid's own voice speaking to him, and that is named below. */
+const EGYPTIAN_WORDS = ['راجل','دافي','ست'];
+const MARKERS = EGYPTIAN.concat(GULF).concat(EGYPTIAN_WORDS);
+/* ست IS SHORT ENOUGH TO NEED PROOF BEFORE IT IS TRUSTED. It is the Egyptian word for a woman (سيدة in fusha) and it
+ * is also the first two letters of ستة (six), ستين (sixty), ستايل (style) and any word built on that root. A marker
+ * that fires on "six" would make this gate cry wolf and get switched off, which is worse than missing three strings.
+ * So the boundary is tested rather than believed: the four cases below run on every invocation, two that must stay
+ * quiet and one that must be caught, and a failure here fails the gate like any other. */
+const BOUNDARY_CASES = [
+  ['عندي ستة أصناف', false],   /* six, not a woman */
+  ['ستايل جديد', false],       /* style */
+  ['في البستان شجرة', false],  /* ست inside a longer word */
+  ['صوت ست واثقة', true],      /* a woman, which is the dialect this marker exists to catch */
+];
 const B = '[\\s،؛:.!؟()"\'–—\\-]';
 const DIALECT = new RegExp('(^|' + B + ')(' + MARKERS.join('|') + ')(?=$|' + B + ')');
 
@@ -103,6 +119,11 @@ if (!control.length) fails.push('the planted dialect sentence was NOT flagged - 
 /* The scanner's own control, on a source built to have exactly the three things that broke it: a comment
  * that talks about dialect, an Egyptian sentence, and a Gulf sentence in a template literal. A scanner
  * that reads the comment gives three literals; one that skips template literals gives one. */
+for (const [sentence, want] of BOUNDARY_CASES) {
+  const hit = dialectHits([sentence]).length > 0;
+  if (hit !== want) fails.push(`the boundary case "${sentence}" was ${hit ? 'flagged' : 'not flagged'} and should have been ${want ? 'flagged' : 'not flagged'} - ست is matching inside a word, which makes this marker noise`);
+}
+
 const PLANT = [
   '/* a note that says دلوقتي and الحين and must not be read as a string */',
   "const a = 'معلش، جرّب تاني بعد شوية.';",
@@ -129,6 +150,13 @@ const allowed = inlineDialect.filter(s => SPEAKS_AS_HIM.test(s));
 const inlineHits = inlineDialect.filter(s => !SPEAKS_AS_HIM.test(s));
 console.log(`app.js inline Arabic: ${inline.length} literals, ${inlineHits.length} dialect` + (inlineHits.length ? ', first: ' + inlineHits[0] : ''));
 if (allowed.length) console.log(`allowed by name: ${allowed.length} literal where Lucid speaks in his dialect (VOICE_LINE - his instruction that the voice talk the way people talk to him)`);
+/* A NAMED ALLOWANCE THAT MATCHES NOTHING IS A FAILURE, and the message says which it is. An allowance can stop
+ * applying two ways: the line it names is rewritten (so the allowance is obsolete) or the line is deleted. Both
+ * leave a rule in this file that looks like a decision and does nothing, which is worse than having no allowance
+ * at all because the next reader takes it as evidence that somebody is watching. This is the fleet's rule that a
+ * recorded gap which disappears is a failure, and it is the same reason a known-gaps entry that stops matching
+ * turns a run red. */
+if (!allowed.length) fails.push('the named allowance for VOICE_LINE matched nothing - the entry is STALE, not the file dirty: either that line was rewritten into fusha (so delete the allowance) or it was deleted. An allowance that can silently stop applying is a hole that looks like a decision');
 if (fushaHits.length) fails.push(`the fusha pack has ${fushaHits.length} dialect value(s), first: ${fushaHits[0]}`);
 if (inlineHits.length) fails.push(`app.js carries ${inlineHits.length} dialect literal(s) that no pack can override, first: ${inlineHits[0]}`);
 if (fails.length) { for (const f of fails) console.log('FAIL ' + f); process.exit(1); }

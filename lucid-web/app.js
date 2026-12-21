@@ -2063,14 +2063,14 @@ function switchTab(name) {
    The preview line is the line he approved, unchanged, and it is identical for every voice: eight clips of
    eight different lines cannot be compared, and he is judging the voice, not the sentence. */
 const VOICES = [
-  { id: 'Kore',          ar: 'كوري',    en: 'Kore',          dAr: 'صوت ست واثقة، مباشرة - الصوت الحالي.',        dEn: 'Confident female, direct - the current voice.' },
+  { id: 'Kore',          ar: 'كوري',    en: 'Kore',          dAr: 'صوت سيدة واثقة، مباشرة - الصوت الحالي.',        dEn: 'Confident female, direct - the current voice.' },
   { id: 'Zubenelgenubi', ar: 'زوبين',   en: 'Zubenelgenubi', dAr: 'صوت رجل هادئ، كصديق يجيب على الهاتف.', dEn: 'Casual male, like a friend answering the phone.' },
-  { id: 'Achird',        ar: 'أتشيرد',  en: 'Achird',        dAr: 'صوت راجل ودود ودافي.',                        dEn: 'Friendly male, warm and approachable.' },
+  { id: 'Achird',        ar: 'أتشيرد',  en: 'Achird',        dAr: 'صوت رجل ودود ودافئ.',                        dEn: 'Friendly male, warm and approachable.' },
   { id: 'Fenrir',        ar: 'فينرير',  en: 'Fenrir',        dAr: 'صوت شب سريع ومتحمس.',                          dEn: 'Young male, quick and lively.' },
-  { id: 'Gacrux',        ar: 'جاكروكس', en: 'Gacrux',        dAr: 'صوت راجل كبير، أهدى وأعمق، بيشرح وهو مطمن.',   dEn: 'Mature male, slower and lower.' },
-  { id: 'Aoede',         ar: 'أويدي',   en: 'Aoede',         dAr: 'صوت ست هادية، خفيف ومريح.',                    dEn: 'Relaxed female, light and easy.' },
+  { id: 'Gacrux',        ar: 'جاكروكس', en: 'Gacrux',        dAr: 'صوت رجل كبير، أهدأ وأعمق، يشرح وهو مطمئن.',   dEn: 'Mature male, slower and lower.' },
+  { id: 'Aoede',         ar: 'أويدي',   en: 'Aoede',         dAr: 'صوت سيدة هادئة، خفيف ومريح.',                    dEn: 'Relaxed female, light and easy.' },
   { id: 'Leda',          ar: 'ليدا',    en: 'Leda',          dAr: 'صوت بنت صغيرة، مرح.',                          dEn: 'Young female, playful.' },
-  { id: 'Zephyr',        ar: 'زفير',    en: 'Zephyr',        dAr: 'صوت ست مشرق، فيه طاقة من غير مبالغة.',         dEn: 'Bright female, energetic without being chirpy.' }
+  { id: 'Zephyr',        ar: 'زفير',    en: 'Zephyr',        dAr: 'صوت سيدة مشرقة، فيه طاقة بلا مبالغة.',         dEn: 'Bright female, energetic without being chirpy.' }
 ];
 const VOICE_LINE = 'أنا لوسيد. قولي عايز تعمل ايه وأنا أعمله معاك.';
 function voiceIsAr() { try { return /^ar/i.test(String(document.documentElement.lang || S.lang || '')); } catch (e) { return false; } }
