@@ -335,8 +335,14 @@ MEASURED=${HEAD:-$COMMIT}
 D=$(mktemp -d) || { echo "COULD-NOT-RUN: no temp dir, so the verdict could not be fetched"; exit 3; }
 trap 'rm -rf "$D"' EXIT
 ART="almahdy-verdict-$VERSION"
-if ! gh run download "$RUN" --repo "$REPO" --name "$ART" --dir "$D" >/dev/null 2>&1; then
-  echo "COULD-NOT-RUN: run $RUN has no readable artifact named $ART, so it left no verdict for this cut. A publish with no verdict from the gate is a publish nobody measured."
+# Keep gh's own words. On 2026-12-21 this step reported "run 50781061457 has no readable artifact named
+# almahdy-verdict-1.0.38" for an artifact that existed and downloaded fine with a token that could read it -
+# so the message asserted the absence of the thing it had failed to fetch. A download that fails must say what
+# failed; "it is not there" and "I could not read it" are different findings and they send you to different
+# places. That is the fourth swallowed stderr on a publish path today.
+if ! err=$(gh run download "$RUN" --repo "$REPO" --name "$ART" --dir "$D" 2>&1 >/dev/null); then
+  echo "COULD-NOT-RUN: the artifact $ART could not be downloaded from run $RUN, so this publish has no verdict from the gate to stand on. gh said: ${err:-<nothing>}"
+  echo "  An artifact that exists and cannot be fetched is a token or permissions problem, not a missing verdict: check that this job can read another run's artifacts before concluding the gate left nothing."
   exit 3
 fi
 V=$(find "$D" -name 'verdict.txt' -type f | head -1)
