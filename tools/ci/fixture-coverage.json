@@ -76,55 +76,147 @@
  },
  "files": {
   "gate-common/nsis-template-guard.sh": {
+   "backed": null,
    "cases": 7,
+   "covered": [],
+   "declared": null,
    "kind": "suite",
-   "refusals": 8,
-   "state": "cases"
+   "refusals": 4,
+   "region": "4c842f309598dac8",
+   "state": "cases",
+   "unbacked_delegations": []
   },
   "gate-common/release-notes.sh": {
-   "cases": 19,
+   "backed": null,
+   "cases": 29,
+   "covered": [],
+   "declared": null,
    "kind": "suite",
-   "refusals": 33,
-   "state": "cases"
+   "refusals": 30,
+   "region": "5d12e230d3ab7613",
+   "state": "cases",
+   "unbacked_delegations": []
   },
   "gate-common/verdict-summary.sh": {
+   "backed": null,
    "cases": 2,
+   "covered": [],
+   "declared": null,
    "kind": "suite",
    "refusals": 16,
-   "state": "cases"
-  },
-  "tools/alhayat-publish.sh": {
-   "cases": 6,
-   "kind": "suite",
-   "refusals": 13,
-   "state": "cases"
-  },
-  "tools/android/apk-release-audit.sh": {
-   "cases": 8,
-   "covered": [],
-   "kind": "suite",
-   "refusals": 13,
    "region": null,
    "state": "cases",
-   "unreadable": []
+   "unbacked_delegations": []
+  },
+  "tools/alhayat-publish.sh": {
+   "backed": null,
+   "cases": 7,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 11,
+   "region": "1005bf9124f55c8f",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/android/apk-release-audit.sh": {
+   "backed": null,
+   "cases": 8,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 10,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/android/build-apk.sh": {
+   "backed": null,
+   "cases": 1,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 6,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
   },
   "tools/android/eon-shade-proof.sh": {
    "backed": null,
-   "cases": 5,
+   "cases": 6,
    "covered": [],
    "declared": null,
    "kind": "suite",
    "refusals": 8,
    "region": "a06ed940c13540d4",
    "state": "cases",
-   "unbacked_delegations": [],
-   "unreadable": []
+   "unbacked_delegations": []
   },
   "tools/android/fixture-provenance.py": {
+   "backed": null,
    "cases": 4,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 4,
+   "region": "04981a7a1286b25c",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/android/gate-home.sh": {
+   "backed": null,
+   "cases": 14,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 7,
+   "region": "bcc0b7a60fb7d676",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/android/pin-signer.sh": {
+   "backed": null,
+   "cases": 15,
+   "covered": [],
+   "declared": null,
    "kind": "suite",
    "refusals": 5,
-   "state": "cases"
+   "region": "5d5b654761303283",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/android/replace/closing-evidence.sh": {
+   "backed": null,
+   "cases": 2,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 9,
+   "region": "4691edc2ff74d1b7",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/android/replace/lint-fleet-state.py": {
+   "backed": null,
+   "cases": 1,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 4,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/android/replace/selftest.sh": {
+   "backed": null,
+   "cases": 2,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 10,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
   },
   "tools/android/self-update-proof.sh": {
    "backed": null,
@@ -135,95 +227,315 @@
    "refusals": 20,
    "region": null,
    "state": "cases",
-   "unbacked_delegations": [],
-   "unreadable": []
+   "unbacked_delegations": []
   },
-  "tools/catalogue/check.mjs": {
-   "cases": 3,
+  "tools/android/tap-field.py": {
+   "backed": null,
+   "cases": 8,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 4,
+   "region": "16fba83bc9f14f9e",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/android/tap-text.py": {
+   "backed": null,
+   "cases": 2,
+   "covered": [],
+   "declared": null,
    "kind": "suite",
    "refusals": 3,
-   "state": "cases"
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/catalogue/check.mjs": {
+   "backed": null,
+   "cases": 3,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 3,
+   "region": "1dc895eaf0275fa7",
+   "state": "cases",
+   "unbacked_delegations": []
   },
   "tools/catalogue/import.mjs": {
+   "backed": null,
    "cases": 3,
+   "covered": [],
+   "declared": null,
    "kind": "suite",
    "refusals": 4,
-   "state": "cases"
+   "region": "ba75f979b8c12270",
+   "state": "cases",
+   "unbacked_delegations": []
   },
   "tools/check-versioncode.py": {
-   "cases": 12,
+   "backed": null,
+   "cases": 15,
+   "covered": [],
+   "declared": null,
    "kind": "suite",
-   "refusals": 4,
-   "state": "cases"
+   "refusals": 3,
+   "region": "6d38c9408da80973",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/android-identity.py": {
+   "backed": null,
+   "cases": 2,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 5,
+   "region": "4739ded7ab27f79b",
+   "state": "cases",
+   "unbacked_delegations": []
   },
   "tools/ci/apk-install-evidence.py": {
+   "backed": null,
    "cases": 6,
    "covered": [],
+   "declared": null,
    "kind": "suite",
    "refusals": 6,
    "region": "8943922b20ec8e8e",
    "state": "cases",
-   "unreadable": []
+   "unbacked_delegations": []
   },
   "tools/ci/apk-permissions.py": {
+   "backed": null,
    "cases": 1,
+   "covered": [],
+   "declared": null,
    "kind": "suite",
    "refusals": 3,
-   "state": "cases"
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
   },
   "tools/ci/assert-tree-sha.sh": {
+   "backed": null,
    "cases": 0,
+   "covered": [],
+   "declared": null,
    "kind": "inline-checked",
    "refusals": 6,
-   "state": "none"
+   "region": null,
+   "state": "none",
+   "unbacked_delegations": []
+  },
+  "tools/ci/cancel-run.mjs": {
+   "backed": null,
+   "cases": 2,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 4,
+   "region": "d36bdfa4a9801a8d",
+   "state": "cases",
+   "unbacked_delegations": []
   },
   "tools/ci/check-push-landed.mjs": {
+   "backed": null,
    "cases": 6,
+   "covered": [],
+   "declared": null,
    "kind": "suite",
-   "refusals": 8,
-   "state": "cases"
+   "refusals": 7,
+   "region": "fa2b15609e356499",
+   "state": "cases",
+   "unbacked_delegations": []
   },
   "tools/ci/check-reporter-needs.mjs": {
-   "cases": 7,
-   "kind": "suite",
-   "refusals": 9,
-   "state": "cases"
-  },
-  "tools/ci/check-scheduled-freshness.py": {
-   "cases": 5,
-   "kind": "suite",
-   "refusals": 14,
-   "state": "cases"
-  },
-  "tools/ci/gate-vs-base.py": {
-   "cases": 12,
+   "backed": null,
+   "cases": 8,
    "covered": [],
-   "kind": "suite",
-   "refusals": 20,
-   "region": "9b8c7fb3df371986",
-   "state": "cases",
-   "unreadable": []
-  },
-  "tools/ci/gate_verdict.py": {
-   "cases": 7,
-   "kind": "suite",
-   "refusals": 3,
-   "state": "cases"
-  },
-  "tools/ci/gates-local.sh": {
-   "cases": 0,
-   "kind": "runner",
-   "refusals": 3,
-   "state": "not-a-suite"
-  },
-  "tools/ci/generated-files.py": {
-   "cases": 6,
-   "covered": [],
+   "declared": null,
    "kind": "suite",
    "refusals": 8,
+   "region": "5d56dde3efb4e52f",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/check-scheduled-freshness.py": {
+   "backed": null,
+   "cases": 5,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 15,
+   "region": "a5b5e32c37d6730e",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/check-workflows.py": {
+   "backed": null,
+   "cases": 4,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 7,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/child-failure.mjs": {
+   "backed": null,
+   "cases": 5,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 3,
+   "region": "5b90f94597ddf126",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/commit-record.sh": {
+   "backed": null,
+   "cases": 4,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 14,
+   "region": "0a5f6e03e8426ece",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/concurrency-fixture.mjs": {
+   "backed": null,
+   "cases": 3,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 3,
+   "region": "43b2c1e6a76f2754",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/credential-copies.mjs": {
+   "backed": null,
+   "cases": 5,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 7,
+   "region": "e290b04e1da960dd",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/dispatch-guard.mjs": {
+   "backed": null,
+   "cases": 9,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 6,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/emu-script-shape-test.sh": {
+   "backed": true,
+   "cases": 9,
+   "covered": [],
+   "declared": 9,
+   "kind": "suite",
+   "refusals": 4,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/expect-refusal.sh": {
+   "backed": null,
+   "cases": 6,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 9,
+   "region": "24a4fde874c94d72",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/family-completeness.mjs": {
+   "backed": null,
+   "cases": 4,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 7,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/feed-base-check.sh": {
+   "backed": null,
+   "cases": 1,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 5,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/fleet-verdicts.py": {
+   "backed": null,
+   "cases": 4,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 5,
+   "region": "1e13b5e511957473",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/gate-vs-base.py": {
+   "backed": null,
+   "cases": 12,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 19,
+   "region": "9b8c7fb3df371986",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/gate_verdict.py": {
+   "backed": null,
+   "cases": 7,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 3,
+   "region": "74f88ec3b14e5bb0",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/gates-local.sh": {
+   "backed": null,
+   "cases": 0,
+   "covered": [],
+   "declared": null,
+   "kind": "runner",
+   "refusals": 3,
+   "region": null,
+   "state": "not-a-suite",
+   "unbacked_delegations": []
+  },
+  "tools/ci/generated-files.py": {
+   "backed": null,
+   "cases": 6,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 6,
    "region": "bd7d326fdb546419",
    "state": "cases",
-   "unreadable": []
+   "unbacked_delegations": []
   },
   "tools/ci/install-apk.sh": {
    "backed": null,
@@ -234,313 +546,955 @@
    "refusals": 13,
    "region": null,
    "state": "cases",
-   "unbacked_delegations": [],
-   "unreadable": []
+   "unbacked_delegations": []
   },
   "tools/ci/install-pre-push-hook.sh": {
-   "cases": 9,
+   "backed": null,
+   "cases": 11,
    "covered": [],
-   "kind": "suite",
-   "refusals": 12,
-   "region": "8ab18cbb3afddf8a",
-   "state": "cases",
-   "unreadable": []
-  },
-  "tools/ci/lint-absent-input.py": {
-   "cases": 7,
-   "kind": "suite",
-   "refusals": 7,
-   "state": "cases"
-  },
-  "tools/ci/lint-apk-install-evidence.py": {
-   "cases": 1,
-   "kind": "suite",
-   "refusals": 3,
-   "state": "cases"
-  },
-  "tools/ci/lint-build-checkout-pin.py": {
-   "cases": 5,
-   "kind": "suite",
-   "refusals": 12,
-   "state": "cases"
-  },
-  "tools/ci/lint-commit-lands.py": {
-   "cases": 7,
-   "covered": [],
-   "kind": "suite",
-   "refusals": 7,
-   "region": "8acc353869cb4787",
-   "state": "cases",
-   "unreadable": []
-  },
-  "tools/ci/lint-continuation-comments.py": {
-   "cases": 7,
-   "kind": "suite",
-   "refusals": 6,
-   "state": "cases"
-  },
-  "tools/ci/lint-defaulted-inputs.py": {
-   "cases": 6,
-   "kind": "suite",
-   "refusals": 14,
-   "state": "cases"
-  },
-  "tools/ci/lint-dispatch-permission.py": {
-   "cases": 8,
-   "covered": [],
-   "kind": "suite",
-   "refusals": 5,
-   "region": "2bcc4b954eeadf3c",
-   "state": "cases",
-   "unreadable": []
-  },
-  "tools/ci/lint-empty-verdict.py": {
-   "cases": 24,
-   "kind": "suite",
-   "refusals": 9,
-   "state": "cases"
-  },
-  "tools/ci/lint-flattened-exit.py": {
-   "cases": 6,
-   "kind": "suite",
-   "refusals": 5,
-   "state": "cases"
-  },
-  "tools/ci/lint-gate-rows.py": {
-   "cases": 5,
-   "kind": "suite",
-   "refusals": 13,
-   "state": "cases"
-  },
-  "tools/ci/lint-job-permissions.py": {
-   "cases": 4,
-   "covered": [],
-   "kind": "suite",
-   "refusals": 7,
-   "region": "8efbd50133719ed9",
-   "state": "cases",
-   "unreadable": []
-  },
-  "tools/ci/lint-job-timeouts.py": {
-   "cases": 3,
-   "covered": [],
-   "kind": "suite",
-   "refusals": 5,
-   "region": "6879b2e06b625b18",
-   "state": "cases",
-   "unreadable": []
-  },
-  "tools/ci/lint-jq-program.py": {
-   "cases": 4,
-   "kind": "suite",
-   "refusals": 6,
-   "state": "cases"
-  },
-  "tools/ci/lint-keystore-environment.py": {
-   "cases": 10,
+   "declared": null,
    "kind": "suite",
    "refusals": 10,
-   "state": "cases"
+   "region": "e0d70134d1d7a87b",
+   "state": "cases",
+   "unbacked_delegations": []
   },
-  "tools/ci/lint-kit-downloads.mjs": {
-   "cases": 4,
+  "tools/ci/lint-absent-input.py": {
+   "backed": null,
+   "cases": 7,
+   "covered": [],
+   "declared": null,
    "kind": "suite",
-   "refusals": 4,
-   "state": "cases"
+   "refusals": 7,
+   "region": "fd25dc1392c18725",
+   "state": "cases",
+   "unbacked_delegations": []
   },
-  "tools/ci/lint-lost-reason.py": {
-   "cases": 4,
-   "kind": "suite",
-   "refusals": 5,
-   "state": "cases"
-  },
-  "tools/ci/lint-pipe-status.py": {
-   "cases": 3,
-   "kind": "suite",
-   "refusals": 5,
-   "state": "cases"
-  },
-  "tools/ci/lint-pipefail-pipes.py": {
-   "cases": 4,
-   "kind": "suite",
-   "refusals": 5,
-   "state": "cases"
-  },
-  "tools/ci/lint-powershell-casts.py": {
-   "cases": 6,
+  "tools/ci/lint-apk-install-evidence.py": {
+   "backed": null,
+   "cases": 1,
+   "covered": [],
+   "declared": null,
    "kind": "suite",
    "refusals": 3,
-   "state": "cases"
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
   },
-  "tools/ci/lint-publish-gate.py": {
-   "cases": 7,
-   "kind": "suite",
-   "refusals": 8,
-   "state": "cases"
-  },
-  "tools/ci/lint-red-says-why.py": {
+  "tools/ci/lint-asset-names-from-tags.py": {
+   "backed": null,
    "cases": 5,
    "covered": [],
+   "declared": null,
    "kind": "suite",
-   "refusals": 14,
-   "region": "971d62dc245c7e89",
+   "refusals": 3,
+   "region": "5e340ba853faddac",
    "state": "cases",
-   "unreadable": [
-    "console.log('FAIL: ...');"
-   ]
+   "unbacked_delegations": []
   },
-  "tools/ci/lint-release-guard.py": {
+  "tools/ci/lint-body-writers.py": {
+   "backed": null,
    "cases": 6,
    "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 3,
+   "region": "6426c1cd2aa1a43e",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/lint-build-checkout-pin.py": {
+   "backed": null,
+   "cases": 5,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 12,
+   "region": "ca86ade4e61845d6",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/lint-cancel-dispatch.py": {
+   "backed": null,
+   "cases": 5,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 5,
+   "region": "3c1a7e64164122ed",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/lint-child-failures.py": {
+   "backed": null,
+   "cases": 5,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 5,
+   "region": "b8b64dbbdae69860",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/lint-commit-lands.py": {
+   "backed": null,
+   "cases": 7,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 6,
+   "region": "8acc353869cb4787",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/lint-committed-evidence.py": {
+   "backed": null,
+   "cases": 6,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 6,
+   "region": "61a8173a7f772531",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/lint-continuation-comments.py": {
+   "backed": null,
+   "cases": 8,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 6,
+   "region": "31f3453814c98799",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/lint-defaulted-inputs.py": {
+   "backed": null,
+   "cases": 16,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 20,
+   "region": "c6a619daa7dd298e",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/lint-direct-publishes.py": {
+   "backed": null,
+   "cases": 9,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 3,
+   "region": "eeca3593318a70e4",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/lint-dispatch-permission.py": {
+   "backed": null,
+   "cases": 8,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 3,
+   "region": "2bcc4b954eeadf3c",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/lint-dispatch-through-guard.py": {
+   "backed": null,
+   "cases": 7,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 12,
+   "region": "4977df8ac697ee8c",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/lint-duplicate-workflow-keys.py": {
+   "backed": null,
+   "cases": 7,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 6,
+   "region": "34cc32567b626ede",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/lint-empty-verdict.py": {
+   "backed": null,
+   "cases": 24,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 9,
+   "region": "4f9bb0337ca1ead7",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/lint-expression-budget.py": {
+   "backed": null,
+   "cases": 3,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 4,
+   "region": "b70019e01e1b8031",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/lint-flattened-exit.py": {
+   "backed": null,
+   "cases": 6,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 5,
+   "region": "d5fc9fb347341880",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/lint-fleet-state.py": {
+   "backed": null,
+   "cases": 1,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 3,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/lint-gate-adapter.py": {
+   "backed": null,
+   "cases": 8,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 4,
+   "region": "5ceb2f8c30e121e4",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/lint-gate-exit-adapter.mjs": {
+   "backed": null,
+   "cases": 5,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 11,
+   "region": "bc051c440575f95c",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/lint-gate-exit-bypass.py": {
+   "backed": null,
+   "cases": 12,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 6,
+   "region": "05d8c66168c97ef0",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/lint-gate-exit-code.py": {
+   "backed": null,
+   "cases": 6,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 4,
+   "region": "b0b6b3cd64c9cb01",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/lint-gate-rows.py": {
+   "backed": null,
+   "cases": 10,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 6,
+   "region": "f19cbf5ed6787478",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/lint-id-def-record.py": {
+   "backed": null,
+   "cases": 7,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 3,
+   "region": "e0a41946e761ad84",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/lint-job-permissions.py": {
+   "backed": null,
+   "cases": 6,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 9,
+   "region": "20cf8099033a1f98",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/lint-job-timeouts.py": {
+   "backed": null,
+   "cases": 4,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 6,
+   "region": "94f8be4a42313bc5",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/lint-jq-program.py": {
+   "backed": null,
+   "cases": 5,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 6,
+   "region": "9a988b0543884427",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/lint-keystore-environment.py": {
+   "backed": null,
+   "cases": 12,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 10,
+   "region": "a0adfbf00538cf76",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/lint-kit-downloads.mjs": {
+   "backed": null,
+   "cases": 4,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 4,
+   "region": "1343a30a5ac1bee4",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/lint-lost-reason.py": {
+   "backed": null,
+   "cases": 4,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 5,
+   "region": "ef449053bcac8665",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/lint-no-feed-revert.py": {
+   "backed": null,
+   "cases": 7,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 3,
+   "region": "a96a409933eb83dd",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/lint-pipe-status.py": {
+   "backed": null,
+   "cases": 9,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 9,
+   "region": "bda63100b5418b97",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/lint-pipefail-pipes.py": {
+   "backed": null,
+   "cases": 4,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 5,
+   "region": "e16409477cb4f754",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/lint-powershell-casts.py": {
+   "backed": null,
+   "cases": 6,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 3,
+   "region": "533c33af677716ef",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/lint-product-lists.py": {
+   "backed": null,
+   "cases": 5,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 4,
+   "region": "8229c91aae592f68",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/lint-publish-gate.py": {
+   "backed": null,
+   "cases": 7,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 8,
+   "region": "f93512de26c5830c",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/lint-publish-provenance.py": {
+   "backed": null,
+   "cases": 4,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 4,
+   "region": "b5bd55a66a8c15f6",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/lint-push-gates.py": {
+   "backed": null,
+   "cases": 13,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 8,
+   "region": "1535384c1a1d0b86",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/lint-readback-proxy.py": {
+   "backed": null,
+   "cases": 9,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 11,
+   "region": "fe53f9138f8d0296",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/lint-readback-waits.py": {
+   "backed": null,
+   "cases": 12,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 7,
+   "region": "5ffad12b73b6bde8",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/lint-red-says-why.py": {
+   "backed": null,
+   "cases": 5,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 12,
+   "region": "971d62dc245c7e89",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/lint-referenced-paths-exist.py": {
+   "backed": null,
+   "cases": 7,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 3,
+   "region": "0c1031384660993d",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/lint-release-atomicity.mjs": {
+   "backed": null,
+   "cases": 5,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 8,
+   "region": "c8e5c8d0b76b2b5a",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/lint-release-guard.py": {
+   "backed": null,
+   "cases": 6,
+   "covered": [],
+   "declared": null,
    "kind": "suite",
    "refusals": 14,
    "region": "6fda43cb08f2c121",
    "state": "cases",
-   "unreadable": []
+   "unbacked_delegations": []
+  },
+  "tools/ci/lint-secret-guards.py": {
+   "backed": null,
+   "cases": 19,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 3,
+   "region": "046be0866c980c7f",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/lint-served-tree-declarations.mjs": {
+   "backed": null,
+   "cases": 7,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 4,
+   "region": "de615b92626e76bd",
+   "state": "cases",
+   "unbacked_delegations": []
   },
   "tools/ci/lint-shared-gate-scripts.py": {
+   "backed": null,
    "cases": 5,
    "covered": [],
+   "declared": null,
    "kind": "suite",
    "refusals": 13,
    "region": "7596652e0aa066a4",
    "state": "cases",
-   "unreadable": []
+   "unbacked_delegations": []
   },
   "tools/ci/lint-shell-declarations.py": {
-   "cases": 4,
+   "backed": null,
+   "cases": 5,
+   "covered": [],
+   "declared": null,
    "kind": "suite",
    "refusals": 7,
-   "state": "cases"
-  },
-  "tools/ci/lint-step-token.py": {
-   "cases": 7,
-   "covered": [],
-   "kind": "suite",
-   "refusals": 3,
-   "region": "a9be30db886c6e2b",
+   "region": "4c99f8b6dbcad027",
    "state": "cases",
-   "unreadable": []
+   "unbacked_delegations": []
   },
-  "tools/ci/lint-swallowed-failures.py": {
-   "cases": 15,
-   "kind": "suite",
-   "refusals": 3,
-   "state": "cases"
-  },
-  "tools/ci/lint-tool-absence.py": {
-   "cases": 8,
-   "kind": "suite",
-   "refusals": 3,
-   "state": "cases"
-  },
-  "tools/ci/lint-utf8-stdout.py": {
-   "cases": 3,
-   "kind": "suite",
-   "refusals": 3,
-   "state": "cases"
-  },
-  "tools/ci/lint-windows-image.py": {
+  "tools/ci/lint-step-phases.mjs": {
+   "backed": null,
    "cases": 5,
-   "kind": "suite",
-   "refusals": 5,
-   "state": "cases"
-  },
-  "tools/ci/lint-workflow-keys.py": {
-   "cases": 5,
-   "kind": "suite",
-   "refusals": 3,
-   "state": "cases"
-  },
-  "tools/ci/lint-workflow-needs.py": {
-   "cases": 1,
-   "kind": "suite",
-   "refusals": 3,
-   "state": "cases"
-  },
-  "tools/ci/lint-workflow-parse.mjs": {
-   "cases": 5,
-   "kind": "suite",
-   "refusals": 9,
-   "state": "cases"
-  },
-  "tools/ci/lint-workflow-permissions.py": {
-   "cases": 6,
    "covered": [],
-   "kind": "suite",
-   "refusals": 6,
-   "region": "4a702d2191a3eb4c",
-   "state": "cases",
-   "unreadable": []
-  },
-  "tools/ci/lint-workflow-readers.py": {
-   "cases": 10,
-   "covered": [],
+   "declared": null,
    "kind": "suite",
    "refusals": 8,
-   "region": "781c432c548ffbc1",
+   "region": "5add62984f4b1d6e",
    "state": "cases",
-   "unreadable": []
+   "unbacked_delegations": []
   },
-  "tools/ci/lint-workflow-shape.py": {
-   "cases": 25,
+  "tools/ci/lint-step-shape.py": {
+   "backed": null,
+   "cases": 6,
    "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 10,
+   "region": "fee6ff91564a815c",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/lint-step-token.py": {
+   "backed": null,
+   "cases": 9,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 5,
+   "region": "243457cb510d9ea5",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/lint-surface-declarations.mjs": {
+   "backed": null,
+   "cases": 5,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 6,
+   "region": "b2058c916438e8e1",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/lint-swallowed-failures.py": {
+   "backed": null,
+   "cases": 16,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 6,
+   "region": "2b3a51d5a51d7e77",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/lint-tool-absence.py": {
+   "backed": null,
+   "cases": 8,
+   "covered": [],
+   "declared": null,
    "kind": "suite",
    "refusals": 3,
-   "region": "744f8a3d6e68bcd3",
+   "region": "adeddf0658b4b134",
    "state": "cases",
-   "unreadable": []
+   "unbacked_delegations": []
+  },
+  "tools/ci/lint-tree-guard-annotation.py": {
+   "backed": null,
+   "cases": 5,
+   "covered": [
+    "error::FAIL: the tree on disk is"
+   ],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 9,
+   "region": "93b1c8ab746eee24",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/lint-unbounded-reads.py": {
+   "backed": null,
+   "cases": 3,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 3,
+   "region": "a7db7abb289e216d",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/lint-updater-refusals.py": {
+   "backed": null,
+   "cases": 11,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 5,
+   "region": "c079b346b2046113",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/lint-utf8-stdout.py": {
+   "backed": null,
+   "cases": 3,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 3,
+   "region": "ec1d0e4dc494eec1",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/lint-windows-image.py": {
+   "backed": null,
+   "cases": 20,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 7,
+   "region": "85e9d962f59f13a1",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/lint-workflow-filenames.py": {
+   "backed": null,
+   "cases": 7,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 3,
+   "region": "0f8dadb59cb8f2e9",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/lint-workflow-keys.py": {
+   "backed": null,
+   "cases": 7,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 3,
+   "region": "a734cca8b50d39d7",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/lint-workflow-needs.py": {
+   "backed": null,
+   "cases": 5,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 7,
+   "region": "c65e6e49b3553eb2",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/lint-workflow-parse.mjs": {
+   "backed": null,
+   "cases": 6,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 9,
+   "region": "5551bbf9d28e3737",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/lint-workflow-permissions.py": {
+   "backed": null,
+   "cases": 6,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 4,
+   "region": "4a702d2191a3eb4c",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/lint-workflow-readers.py": {
+   "backed": null,
+   "cases": 10,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 7,
+   "region": "781c432c548ffbc1",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/lint-workflow-shape.py": {
+   "backed": null,
+   "cases": 28,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 4,
+   "region": "d23bdf6c61172745",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/lint-workflow-shell.py": {
+   "backed": null,
+   "cases": 7,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 7,
+   "region": "8e987bb6ad38788e",
+   "state": "cases",
+   "unbacked_delegations": []
   },
   "tools/ci/main-push-audit.sh": {
+   "backed": null,
    "cases": 14,
-   "kind": "suite",
-   "refusals": 20,
-   "state": "cases"
-  },
-  "tools/ci/org-gate-scripts.py": {
-   "cases": 3,
-   "kind": "suite",
-   "refusals": 14,
-   "state": "cases"
-  },
-  "tools/ci/pre-push-consistency.sh": {
-   "cases": 15,
-   "kind": "suite",
-   "refusals": 22,
-   "state": "cases"
-  },
-  "tools/ci/run-verdict.sh": {
-   "cases": 7,
    "covered": [],
+   "declared": null,
    "kind": "suite",
-   "refusals": 10,
-   "region": "ca324a836be292b5",
-   "state": "cases",
-   "unreadable": []
-  },
-  "tools/ci/setup-clone.sh": {
-   "cases": 4,
-   "covered": [],
-   "kind": "suite",
-   "refusals": 5,
-   "region": "2302c689cacb0f50",
-   "state": "cases",
-   "unreadable": []
-  },
-  "tools/ci/site-deploy-promote-test.sh": {
-   "cases": 4,
-   "covered": [],
-   "kind": "suite",
-   "refusals": 10,
+   "refusals": 13,
    "region": null,
    "state": "cases",
-   "unreadable": []
+   "unbacked_delegations": []
   },
-  "tools/ci/verdict-annotate.sh": {
-   "cases": 7,
+  "tools/ci/nothing-built.sh": {
+   "backed": null,
+   "cases": 1,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 4,
+   "region": "717250272cbb51d8",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/org-gate-scripts.py": {
+   "backed": null,
+   "cases": 3,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 14,
+   "region": "c42a51834202b2d7",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/pre-push-consistency.sh": {
+   "backed": null,
+   "cases": 17,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 25,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/prove-route-no-revert.py": {
+   "backed": null,
+   "cases": 2,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 3,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/provenance-check.mjs": {
+   "backed": null,
+   "cases": 4,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 30,
+   "region": "7cd1ffcd443591e5",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/refusals.sh": {
+   "backed": null,
+   "cases": 18,
+   "covered": [],
+   "declared": null,
    "kind": "suite",
    "refusals": 5,
-   "state": "cases"
+   "region": "839aa3289a898465",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/require-secret.sh": {
+   "backed": null,
+   "cases": 48,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 6,
+   "region": "2b935358faafcb89",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/require-url.sh": {
+   "backed": null,
+   "cases": 5,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 4,
+   "region": "fe3eb24cef75d5fa",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/run-unread-selftests.sh": {
+   "backed": null,
+   "cases": 9,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 9,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/run-verdict.sh": {
+   "backed": null,
+   "cases": 8,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 6,
+   "region": "ca324a836be292b5",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/scan-permission-failures.mjs": {
+   "backed": null,
+   "cases": 7,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 5,
+   "region": "e4621566fcd50bc4",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/served-doc-commit.sh": {
+   "backed": null,
+   "cases": 7,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 23,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/setup-clone.sh": {
+   "backed": null,
+   "cases": 5,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 4,
+   "region": "ebb8899d1a698de2",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/site-deploy-promote-test.sh": {
+   "backed": null,
+   "cases": 10,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 24,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/verdict-annotate.sh": {
+   "backed": null,
+   "cases": 8,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 5,
+   "region": "23737b10fabdfa73",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/version-owes-build.mjs": {
+   "backed": null,
+   "cases": 2,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 6,
+   "region": "451bdda9a4711a8e",
+   "state": "cases",
+   "unbacked_delegations": []
   },
   "tools/ci/web-deploy-order-test.sh": {
    "backed": null,
@@ -551,18 +1505,33 @@
    "refusals": 17,
    "region": null,
    "state": "cases",
-   "unbacked_delegations": [],
-   "unreadable": []
+   "unbacked_delegations": []
   },
   "tools/ci/wrapper-compile.sh": {
+   "backed": null,
    "cases": 8,
+   "covered": [],
+   "declared": null,
    "kind": "suite",
-   "refusals": 14,
-   "state": "cases"
+   "refusals": 12,
+   "region": "632cdb078fe0a847",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ci/zero-job-runs.py": {
+   "backed": null,
+   "cases": 5,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 8,
+   "region": "0c2a2041f30c5270",
+   "state": "cases",
+   "unbacked_delegations": []
   },
   "tools/desktop/assemble.mjs": {
    "backed": null,
-   "cases": 13,
+   "cases": 14,
    "contract": "declared",
    "contract_why": null,
    "covered": [],
@@ -575,6 +1544,7 @@
     "icon-missing",
     "no-credit-package-names-datum",
     "required-flag-missing",
+    "shell-requires-an-unshipped-module",
     "shell-without-index-html",
     "shown-field-says-none",
     "template-not-json",
@@ -583,246 +1553,440 @@
     "win-icon-not-ico"
    ],
    "kind": "declared-contract",
-   "refusals": 13,
-   "region": "ac585afa123e4921",
+   "refusals": 14,
+   "region": "4b1318b9598ce390",
    "state": "cases",
    "unbacked_delegations": [],
-   "unfired": [],
-   "unreadable": []
+   "unfired": []
+  },
+  "tools/desktop/open-proof.py": {
+   "backed": null,
+   "cases": 1,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 9,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
   },
   "tools/desktop/shell/check-package-opens.mjs": {
-   "cases": 14,
+   "backed": null,
+   "cases": 16,
    "covered": [],
+   "declared": null,
    "kind": "suite",
-   "refusals": 9,
-   "region": "d60171031dd00547",
+   "refusals": 10,
+   "region": "04459acb65879820",
    "state": "cases",
-   "unreadable": []
+   "unbacked_delegations": []
   },
   "tools/desktop/splash-frames.mjs": {
+   "backed": null,
    "cases": 5,
    "covered": [],
+   "declared": null,
    "kind": "suite",
-   "refusals": 15,
+   "refusals": 14,
    "region": "4f7b0ae353fc974a",
    "state": "cases",
-   "unreadable": []
+   "unbacked_delegations": []
   },
   "tools/device/alhayat_glass_run.sh": {
+   "backed": null,
    "cases": 1,
    "covered": [],
+   "declared": null,
    "kind": "suite",
-   "refusals": 5,
+   "refusals": 4,
    "region": null,
    "state": "cases",
-   "unreadable": []
+   "unbacked_delegations": []
   },
   "tools/device/apk_smoke_run.sh": {
-   "cases": 0,
-   "kind": "inline-checked",
-   "refusals": 4,
-   "state": "none"
+   "backed": null,
+   "cases": 1,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 5,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
   },
   "tools/device/arabic_check.py": {
+   "backed": null,
    "cases": 0,
    "covered": [],
+   "declared": null,
    "kind": "reached-through-a-runner",
    "refusals": 3,
    "region": null,
    "state": "reached",
-   "unreadable": []
+   "unbacked_delegations": []
   },
   "tools/device/click_check.py": {
+   "backed": null,
    "cases": 0,
    "covered": [],
+   "declared": null,
    "kind": "reached-through-a-runner",
    "refusals": 3,
    "region": null,
    "state": "reached",
-   "unreadable": []
+   "unbacked_delegations": []
   },
   "tools/device/eon_1127_gate_run.sh": {
-   "cases": 1,
-   "kind": "suite",
-   "refusals": 8,
-   "state": "cases"
-  },
-  "tools/device/locale_frames.py": {
+   "backed": null,
    "cases": 1,
    "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 8,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/device/locale_frames.py": {
+   "backed": null,
+   "cases": 1,
+   "covered": [],
+   "declared": null,
    "kind": "suite",
    "refusals": 6,
    "region": null,
    "state": "cases",
-   "unreadable": []
+   "unbacked_delegations": []
   },
   "tools/device/prism_1060_gate_run.sh": {
-   "cases": 0,
-   "kind": "inline-checked",
-   "refusals": 4,
-   "state": "none"
-  },
-  "tools/device/prism_legal_row.py": {
+   "backed": null,
    "cases": 0,
    "covered": [],
+   "declared": null,
+   "kind": "inline-checked",
+   "refusals": 4,
+   "region": null,
+   "state": "none",
+   "unbacked_delegations": []
+  },
+  "tools/device/prism_legal_row.py": {
+   "backed": null,
+   "cases": 0,
+   "covered": [],
+   "declared": null,
    "kind": "reached-through-a-runner",
    "refusals": 4,
    "region": null,
    "state": "reached",
-   "unreadable": []
+   "unbacked_delegations": []
   },
   "tools/device/prism_update_check_run.sh": {
+   "backed": null,
    "cases": 0,
+   "covered": [],
+   "declared": null,
    "kind": "inline-checked",
    "refusals": 5,
-   "state": "none"
+   "region": null,
+   "state": "none",
+   "unbacked_delegations": []
   },
   "tools/device/sentrix_223_run.sh": {
+   "backed": null,
    "cases": 0,
+   "covered": [],
+   "declared": null,
    "kind": "inline-checked",
-   "refusals": 7,
-   "state": "none"
+   "refusals": 8,
+   "region": null,
+   "state": "none",
+   "unbacked_delegations": []
   },
   "tools/device/sentrix_224_run.sh": {
+   "backed": null,
    "cases": 0,
+   "covered": [],
+   "declared": null,
    "kind": "inline-checked",
-   "refusals": 7,
-   "state": "none"
+   "refusals": 8,
+   "region": null,
+   "state": "none",
+   "unbacked_delegations": []
   },
   "tools/device/sentrix_225_run.sh": {
+   "backed": null,
    "cases": 0,
+   "covered": [],
+   "declared": null,
    "kind": "inline-checked",
-   "refusals": 9,
-   "state": "none"
+   "refusals": 10,
+   "region": null,
+   "state": "none",
+   "unbacked_delegations": []
   },
   "tools/device/sentrix_226_run.sh": {
+   "backed": null,
    "cases": 0,
+   "covered": [],
+   "declared": null,
    "kind": "inline-checked",
-   "refusals": 9,
-   "state": "none"
+   "refusals": 10,
+   "region": null,
+   "state": "none",
+   "unbacked_delegations": []
   },
   "tools/device/sentrix_227_run.sh": {
-   "cases": 1,
-   "kind": "suite",
-   "refusals": 9,
-   "state": "cases"
-  },
-  "tools/device/sentrix_228_run.sh": {
-   "cases": 1,
-   "kind": "suite",
-   "refusals": 9,
-   "state": "cases"
-  },
-  "tools/device/sentrix_229_run.sh": {
-   "cases": 1,
-   "kind": "suite",
-   "refusals": 10,
-   "state": "cases"
-  },
-  "tools/device/sentrix_src_gate_run.sh": {
-   "cases": 1,
-   "kind": "suite",
-   "refusals": 18,
-   "state": "cases"
-  },
-  "tools/device/update_check.py": {
-   "cases": 3,
-   "kind": "suite",
-   "refusals": 3,
-   "state": "cases"
-  },
-  "tools/gate/verdict-test.sh": {
-   "cases": 0,
-   "kind": "inline-checked",
-   "refusals": 12,
-   "state": "none"
-  },
-  "tools/gate/verdict.sh": {
-   "cases": 1,
-   "kind": "suite",
-   "refusals": 10,
-   "state": "cases"
-  },
-  "tools/i18n-name-gate.mjs": {
-   "cases": 6,
-   "kind": "suite",
-   "refusals": 3,
-   "state": "cases"
-  },
-  "tools/i18n-pack-gate.mjs": {
-   "cases": 5,
-   "kind": "suite",
-   "refusals": 4,
-   "state": "cases"
-  },
-  "tools/i18n/gen-folder-seeds.mjs": {
-   "cases": 0,
-   "kind": "inline-checked",
-   "refusals": 6,
-   "state": "none"
-  },
-  "tools/i18n/gen-lang-names.mjs": {
+   "backed": null,
    "cases": 1,
    "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 10,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/device/sentrix_228_run.sh": {
+   "backed": null,
+   "cases": 1,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 10,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/device/sentrix_229_run.sh": {
+   "backed": null,
+   "cases": 1,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 11,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/device/sentrix_src_gate_run.sh": {
+   "backed": null,
+   "cases": 1,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 19,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/device/signin_stub/harness.sh": {
+   "backed": null,
+   "cases": 5,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 12,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/device/signin_stub/run-selftest.sh": {
+   "backed": null,
+   "cases": 18,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 3,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/device/update_check.py": {
+   "backed": null,
+   "cases": 3,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 3,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/gate/verdict-test.sh": {
+   "backed": true,
+   "cases": 10,
+   "covered": [],
+   "declared": 10,
+   "kind": "suite",
+   "refusals": 16,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/gate/verdict.sh": {
+   "backed": true,
+   "cases": 2,
+   "covered": [],
+   "declared": 2,
+   "kind": "suite",
+   "refusals": 12,
+   "region": "81e2c83542da850f",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/i18n-name-gate.mjs": {
+   "backed": null,
+   "cases": 7,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 3,
+   "region": "8d7e42085ebc19f2",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/i18n-pack-gate.mjs": {
+   "backed": null,
+   "cases": 5,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 4,
+   "region": "851c62ace48b9223",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/i18n/gen-folder-seeds.mjs": {
+   "backed": null,
+   "cases": 0,
+   "covered": [],
+   "declared": null,
+   "kind": "inline-checked",
+   "refusals": 8,
+   "region": null,
+   "state": "none",
+   "unbacked_delegations": []
+  },
+  "tools/i18n/gen-lang-names.mjs": {
+   "backed": null,
+   "cases": 1,
+   "covered": [],
+   "declared": null,
    "kind": "suite",
    "refusals": 5,
    "region": null,
    "state": "cases",
-   "unreadable": []
+   "unbacked_delegations": []
   },
   "tools/i18n/names-intact.py": {
+   "backed": null,
    "cases": 2,
+   "covered": [],
+   "declared": null,
    "kind": "suite",
    "refusals": 3,
-   "state": "cases"
+   "region": "52d1c792725b3f17",
+   "state": "cases",
+   "unbacked_delegations": []
   },
   "tools/i18n/pack_source.mjs": {
-   "cases": 0,
-   "kind": "inline-checked",
+   "backed": null,
+   "cases": 2,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
    "refusals": 9,
-   "state": "none"
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/ident/payload-marks.mjs": {
+   "backed": null,
+   "cases": 1,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 3,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
   },
   "tools/lang-census.mjs": {
+   "backed": null,
    "cases": 0,
    "covered": [],
+   "declared": null,
    "kind": "runner",
    "refusals": 11,
    "region": null,
    "state": "not-a-suite",
-   "unreadable": []
+   "unbacked_delegations": []
   },
   "tools/live-web-guard.sh": {
+   "backed": null,
    "cases": 1,
+   "covered": [],
+   "declared": null,
    "kind": "suite",
    "refusals": 4,
-   "state": "cases"
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
   },
-  "tools/make-open-mark.py": {
-   "cases": 9,
+  "tools/lucid-pack-pin.mjs": {
+   "backed": null,
+   "cases": 1,
    "covered": [],
+   "declared": null,
    "kind": "suite",
    "refusals": 5,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/make-open-mark.py": {
+   "backed": null,
+   "cases": 12,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 3,
    "region": "44ea2577c8916f2f",
    "state": "cases",
-   "unreadable": []
+   "unbacked_delegations": []
   },
   "tools/packs/packs.mjs": {
+   "backed": null,
    "cases": 3,
    "covered": [],
+   "declared": null,
    "kind": "suite",
    "refusals": 3,
    "region": null,
    "state": "cases",
-   "unreadable": []
+   "unbacked_delegations": []
   },
   "tools/release/ai-account-spend.mjs": {
+   "backed": null,
    "cases": 0,
    "covered": [],
+   "declared": null,
    "kind": "runner",
    "refusals": 5,
    "region": null,
    "state": "not-a-suite",
-   "unreadable": []
+   "unbacked_delegations": []
+  },
+  "tools/release/ai-day-total.mjs": {
+   "backed": null,
+   "cases": 6,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 6,
+   "region": "49737da87326f4a5",
+   "state": "cases",
+   "unbacked_delegations": []
   },
   "tools/release/alhayat-open-proof.sh": {
    "backed": null,
@@ -833,127 +1997,249 @@
    "refusals": 37,
    "region": null,
    "state": "cases",
-   "unbacked_delegations": [],
-   "unreadable": []
+   "unbacked_delegations": []
   },
   "tools/release/android-dispatch-guard.sh": {
-   "cases": 12,
+   "backed": null,
+   "cases": 13,
    "covered": [],
+   "declared": null,
    "kind": "suite",
    "refusals": 20,
    "region": null,
    "state": "cases",
-   "unreadable": []
+   "unbacked_delegations": []
   },
   "tools/release/android_insets_assert.py": {
+   "backed": null,
    "cases": 10,
+   "covered": [],
+   "declared": null,
    "kind": "suite",
-   "refusals": 10,
-   "state": "cases"
+   "refusals": 8,
+   "region": "7a3780722b87aa4f",
+   "state": "cases",
+   "unbacked_delegations": []
   },
   "tools/release/android_raf_assert.py": {
+   "backed": null,
    "cases": 0,
    "covered": [],
+   "declared": null,
    "kind": "reached-through-a-runner",
    "refusals": 3,
    "region": null,
    "state": "reached",
-   "unreadable": []
+   "unbacked_delegations": []
   },
-  "tools/release/apk-behind-fleet.sh": {
-   "cases": 14,
-   "covered": [],
-   "kind": "suite",
-   "refusals": 12,
-   "region": null,
-   "state": "cases",
-   "unreadable": []
-  },
-  "tools/release/apk-icon-pixels.py": {
-   "cases": 0,
-   "kind": "inline-checked",
-   "refusals": 4,
-   "state": "none"
-  },
-  "tools/release/apk-install-proof.sh": {
-   "cases": 14,
-   "covered": [],
-   "kind": "suite",
-   "refusals": 15,
-   "region": null,
-   "state": "cases",
-   "unreadable": []
-  },
-  "tools/release/apk-page-digest.sh": {
+  "tools/release/api-flags-test.sh": {
+   "backed": null,
    "cases": 1,
    "covered": [],
-   "kind": "suite",
-   "refusals": 3,
-   "region": null,
-   "state": "cases",
-   "unreadable": []
-  },
-  "tools/release/apk-version-agrees.py": {
-   "cases": 11,
-   "kind": "suite",
-   "refusals": 7,
-   "state": "cases"
-  },
-  "tools/release/apk-vs-site.py": {
-   "cases": 8,
-   "covered": [],
-   "kind": "suite",
-   "refusals": 6,
-   "region": "631f8210d6bc36ba",
-   "state": "cases",
-   "unreadable": []
-  },
-  "tools/release/ask-feed-rebuild.sh": {
-   "cases": 11,
-   "covered": [],
-   "kind": "suite",
-   "refusals": 13,
-   "region": "d1946ce3e322315c",
-   "state": "cases",
-   "unreadable": [
-    "echo \"  ok $2\"; n=$((n+1)); else echo \"FAIL: $2 (got '$3')\"; fail=1; fi; }"
-   ]
-  },
-  "tools/release/assert-not-found-contract.mjs": {
-   "cases": 4,
-   "covered": [],
-   "kind": "suite",
-   "refusals": 6,
-   "region": "c1e47d27875d07b9",
-   "state": "cases",
-   "unreadable": []
-  },
-  "tools/release/assert-pages-api.sh": {
-   "cases": 13,
-   "covered": [],
-   "kind": "suite",
-   "refusals": 7,
-   "region": "e37fe87a0a0a5d59",
-   "state": "cases",
-   "unreadable": [
-    "echo \"FAIL self-test: $name - expected exit $want, got $got\"; printf '%s\\n' \"$out\" | sed 's/^/    /'; fails=$((fails+1))",
-    "echo \"SELFTEST FAIL: $fails case(s)\"; exit 1; fi"
-   ]
-  },
-  "tools/release/assert-published.mjs": {
-   "cases": 0,
-   "kind": "nobody-runs-it",
-   "refusals": 4,
-   "state": "none"
-  },
-  "tools/release/assert-required-rows.mjs": {
-   "cases": 1,
-   "covered": [],
+   "declared": null,
    "kind": "suite",
    "refusals": 5,
    "region": null,
    "state": "cases",
-   "unreadable": []
+   "unbacked_delegations": []
+  },
+  "tools/release/apk-behind-coverage.py": {
+   "backed": null,
+   "cases": 6,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 5,
+   "region": "e8af305f9d859d8c",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/apk-behind-fleet.sh": {
+   "backed": null,
+   "cases": 20,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 16,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/apk-has-updater.sh": {
+   "backed": null,
+   "cases": 4,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 17,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/apk-icon-pixels.py": {
+   "backed": null,
+   "cases": 0,
+   "covered": [],
+   "declared": null,
+   "kind": "inline-checked",
+   "refusals": 4,
+   "region": null,
+   "state": "none",
+   "unbacked_delegations": []
+  },
+  "tools/release/apk-identity-schema.py": {
+   "backed": null,
+   "cases": 7,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 3,
+   "region": "875a64e9efe49012",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/apk-identity.py": {
+   "backed": null,
+   "cases": 17,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 12,
+   "region": "39ef58bf1e255085",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/apk-install-proof.sh": {
+   "backed": null,
+   "cases": 33,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 55,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/apk-page-digest.sh": {
+   "backed": null,
+   "cases": 2,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 5,
+   "region": "3f7dd33cf8d43b7e",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/apk-page-vs-store.sh": {
+   "backed": null,
+   "cases": 12,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 4,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/apk-version-agrees.py": {
+   "backed": null,
+   "cases": 16,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 4,
+   "region": "9585458ee5ac06bf",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/apk-vs-site.py": {
+   "backed": true,
+   "cases": 25,
+   "covered": [],
+   "declared": 25,
+   "kind": "suite",
+   "refusals": 15,
+   "region": "01b1a66f70a75750",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/ask-feed-rebuild.sh": {
+   "backed": null,
+   "cases": 7,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 12,
+   "region": "d25c0a47ebcfade2",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/assert-live-version.sh": {
+   "backed": null,
+   "cases": 5,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 3,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/assert-not-found-contract.mjs": {
+   "backed": null,
+   "cases": 4,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 4,
+   "region": "c1e47d27875d07b9",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/assert-pages-api.sh": {
+   "backed": null,
+   "cases": 15,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 9,
+   "region": "f380b59b53ddd019",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/assert-published.mjs": {
+   "backed": null,
+   "cases": 17,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 4,
+   "region": "548e2c325ba12e0f",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/assert-required-rows.mjs": {
+   "backed": null,
+   "cases": 3,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 8,
+   "region": "c1bf566c81618584",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/assert-router-shapes.mjs": {
+   "backed": null,
+   "cases": 3,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 11,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
   },
   "tools/release/assert-stamp.sh": {
    "backed": null,
@@ -964,112 +2250,260 @@
    "refusals": 5,
    "region": null,
    "state": "none",
-   "unbacked_delegations": [],
-   "unreadable": []
+   "unbacked_delegations": []
+  },
+  "tools/release/assert-tag-is-free.sh": {
+   "backed": null,
+   "cases": 7,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 13,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/assert-worker-source.sh": {
+   "backed": null,
+   "cases": 2,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 13,
+   "region": "aa4c4831cb480ee4",
+   "state": "cases",
+   "unbacked_delegations": []
   },
   "tools/release/asset-baseline.mjs": {
+   "backed": null,
    "cases": 5,
+   "covered": [],
+   "declared": null,
    "kind": "suite",
    "refusals": 6,
-   "state": "cases"
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
   },
   "tools/release/build-lucid-desktop-linux.sh": {
-   "cases": 3,
+   "backed": true,
+   "cases": 6,
+   "covered": [],
+   "declared": 6,
    "kind": "suite",
-   "refusals": 101,
-   "state": "cases"
+   "refusals": 102,
+   "region": "22e0b80db7dfdcb3",
+   "state": "cases",
+   "unbacked_delegations": []
   },
   "tools/release/build-lucid-desktop-win.sh": {
-   "cases": 4,
+   "backed": null,
+   "cases": 6,
+   "covered": [],
+   "declared": null,
    "kind": "suite",
    "refusals": 116,
-   "state": "cases"
+   "region": "2ed6a83f70d69665",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/build-phone-page.mjs": {
+   "backed": null,
+   "cases": 4,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 3,
+   "region": "d82199d1d3ecd7eb",
+   "state": "cases",
+   "unbacked_delegations": []
   },
   "tools/release/build-prism-apk.sh": {
+   "backed": null,
    "cases": 0,
+   "covered": [],
+   "declared": null,
    "kind": "nobody-runs-it",
    "refusals": 17,
-   "state": "none"
+   "region": null,
+   "state": "none",
+   "unbacked_delegations": []
   },
   "tools/release/build-refusal-fixture.mjs": {
+   "backed": null,
    "cases": 11,
    "covered": [],
+   "declared": null,
    "kind": "suite",
    "refusals": 5,
-   "region": "f07d02aedae2deb8",
+   "region": "130b4ce9be281471",
    "state": "cases",
-   "unreadable": [
-    "console.error(`FAIL: ${p}`);",
-    "console.error(`self-test: FAIL ${label} - expected exit ${code}${fragment ? ` and \"${fragment}\"` : ''}, got exit ${got} "
-   ]
+   "unbacked_delegations": []
   },
   "tools/release/build-refusal-probe.mjs": {
+   "backed": null,
    "cases": 3,
    "covered": [],
+   "declared": null,
    "kind": "suite",
    "refusals": 4,
    "region": "fc91d3f9bbfa9555",
    "state": "cases",
-   "unreadable": [
-    "console.log('FAIL: ' + what); process.exitCode = 1; } else { console.log('  ok ' + what); n++; } };"
-   ]
+   "unbacked_delegations": []
+  },
+  "tools/release/bump-version.mjs": {
+   "backed": null,
+   "cases": 11,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 15,
+   "region": "39e8c0c103e27f1b",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/carrier-audit.mjs": {
+   "backed": null,
+   "cases": 7,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 6,
+   "region": "fe5149058f8e48d1",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/check-availability-declarations.mjs": {
+   "backed": null,
+   "cases": 3,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 8,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
   },
   "tools/release/check-cache-version.mjs": {
+   "backed": null,
    "cases": 0,
    "covered": [],
+   "declared": null,
    "kind": "reached-through-a-runner",
    "refusals": 5,
    "region": null,
    "state": "reached",
-   "unreadable": []
+   "unbacked_delegations": []
   },
   "tools/release/check-cortex-routes.sh": {
-   "cases": 0,
-   "kind": "inline-checked",
-   "refusals": 5,
-   "state": "none"
+   "backed": null,
+   "cases": 11,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 13,
+   "region": "decff58ee5245069",
+   "state": "cases",
+   "unbacked_delegations": []
   },
   "tools/release/check-crlf-guards.sh": {
+   "backed": null,
    "cases": 0,
    "covered": [],
+   "declared": null,
    "kind": "reached-through-a-runner",
    "refusals": 3,
    "region": null,
    "state": "reached",
-   "unreadable": []
+   "unbacked_delegations": []
   },
   "tools/release/check-deploy.mjs": {
-   "cases": 6,
+   "backed": null,
+   "cases": 8,
+   "covered": [],
+   "declared": null,
    "kind": "suite",
    "refusals": 5,
-   "state": "cases"
-  },
-  "tools/release/check-download-links.py": {
-   "cases": 5,
-   "covered": [],
-   "kind": "suite",
-   "refusals": 4,
-   "region": "3e7d15f0f2471f4e",
-   "state": "cases",
-   "unreadable": []
-  },
-  "tools/release/check-inline-csp.mjs": {
-   "cases": 3,
-   "covered": [],
-   "kind": "suite",
-   "refusals": 4,
    "region": null,
    "state": "cases",
-   "unreadable": []
+   "unbacked_delegations": []
+  },
+  "tools/release/check-download-links.py": {
+   "backed": null,
+   "cases": 6,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 5,
+   "region": "3e7d15f0f2471f4e",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/check-inline-csp.mjs": {
+   "backed": null,
+   "cases": 11,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 8,
+   "region": "b7282479e7fd61c2",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/check-inline-scripts.mjs": {
+   "backed": null,
+   "cases": 2,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 5,
+   "region": "1eb7f54bac29ac1c",
+   "state": "cases",
+   "unbacked_delegations": []
   },
   "tools/release/check-package-matches-deployment.py": {
+   "backed": null,
    "cases": 9,
    "covered": [],
+   "declared": null,
    "kind": "suite",
    "refusals": 5,
    "region": "a70108b3cd6a9ce2",
    "state": "cases",
-   "unreadable": []
+   "unbacked_delegations": []
+  },
+  "tools/release/check-packaged-requires.mjs": {
+   "backed": null,
+   "cases": 7,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 3,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/check-packaged-requires.selftest.mjs": {
+   "backed": null,
+   "cases": 32,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 13,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/check-pin-wiring.sh": {
+   "backed": null,
+   "cases": 1,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 6,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
   },
   "tools/release/check-shell-modules-load.mjs": {
    "backed": null,
@@ -1080,14 +2514,18 @@
    "refusals": 4,
    "region": "9d0b7d15f61cb55e",
    "state": "cases",
-   "unbacked_delegations": [],
-   "unreadable": []
+   "unbacked_delegations": []
   },
   "tools/release/check-signer.sh": {
-   "cases": 11,
+   "backed": null,
+   "cases": 13,
+   "covered": [],
+   "declared": null,
    "kind": "suite",
    "refusals": 8,
-   "state": "cases"
+   "region": "144d0f0cd20859a7",
+   "state": "cases",
+   "unbacked_delegations": []
   },
   "tools/release/check-update-card.mjs": {
    "backed": null,
@@ -1100,157 +2538,438 @@
    "refusals": 4,
    "region": "ff4d25cc606b6496",
    "state": "cases",
-   "unbacked_delegations": [],
-   "unreadable": []
+   "unbacked_delegations": []
   },
   "tools/release/check-update-pointer.py": {
+   "backed": null,
    "cases": 0,
+   "covered": [],
+   "declared": null,
    "kind": "inline-checked",
    "refusals": 4,
-   "state": "none"
+   "region": null,
+   "state": "none",
+   "unbacked_delegations": []
+  },
+  "tools/release/check-version-agreement.mjs": {
+   "backed": null,
+   "cases": 2,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 20,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/check-version-docs.mjs": {
+   "backed": null,
+   "cases": 4,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 11,
+   "region": "f277661268ee3cc2",
+   "state": "cases",
+   "unbacked_delegations": []
   },
   "tools/release/check-www-refs.py": {
+   "backed": null,
    "cases": 1,
+   "covered": [],
+   "declared": null,
    "kind": "suite",
    "refusals": 3,
-   "state": "cases"
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
   },
   "tools/release/cleanup-created-release.sh": {
    "backed": null,
-   "cases": 6,
+   "cases": 5,
    "covered": [],
    "declared": null,
    "kind": "suite",
    "refusals": 8,
    "region": null,
    "state": "cases",
-   "unbacked_delegations": [],
-   "unreadable": []
+   "unbacked_delegations": []
   },
   "tools/release/console-clean.mjs": {
-   "cases": 9,
-   "covered": [],
-   "kind": "suite",
-   "refusals": 9,
-   "region": "9ddf74466f441f1f",
-   "state": "cases",
-   "unreadable": []
-  },
-  "tools/release/console-gate.sh": {
-   "cases": 7,
-   "kind": "suite",
-   "refusals": 7,
-   "state": "cases"
-  },
-  "tools/release/console-record-drift.mjs": {
-   "cases": 4,
-   "covered": [],
-   "kind": "suite",
-   "refusals": 4,
-   "region": "8ee1e86a69226ed3",
-   "state": "cases",
-   "unreadable": [
-    "console.log(`${ok ? 'ok  ' : 'FAIL'} ${label}: ${got.verdict}${ok ? '' : ' (wanted ' + want + ')'}`);",
-    "console.log(bad === 0 ? `SELFTEST PASS (${cases.length + 1} cases)` : `SELFTEST FAIL (${bad} of ${cases.length + 1})`);"
-   ]
-  },
-  "tools/release/cortex-open-proof.sh": {
-   "cases": 27,
-   "kind": "suite",
-   "refusals": 24,
-   "state": "cases"
-  },
-  "tools/release/datum-dl-theme.mjs": {
-   "cases": 4,
-   "kind": "suite",
-   "refusals": 7,
-   "state": "cases"
-  },
-  "tools/release/datum-oauth-single-source.mjs": {
-   "cases": 3,
-   "kind": "suite",
-   "refusals": 10,
-   "state": "cases"
-  },
-  "tools/release/deploy-cortex.sh": {
    "backed": null,
-   "cases": 21,
+   "cases": 9,
    "covered": [],
    "declared": null,
    "kind": "suite",
-   "refusals": 20,
-   "region": "aeeba10f15a3faf9",
+   "refusals": 6,
+   "region": "9ddf74466f441f1f",
    "state": "cases",
-   "unbacked_delegations": [],
-   "unreadable": [
-    "echo \"FAIL: $*\" ; exit 1; }"
-   ]
+   "unbacked_delegations": []
+  },
+  "tools/release/console-gate.sh": {
+   "backed": null,
+   "cases": 7,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 4,
+   "region": "827b09458cc20f34",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/console-id-stamp.mjs": {
+   "backed": null,
+   "cases": 3,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 5,
+   "region": "bfcaa139a3cfbe8d",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/console-page-sync.mjs": {
+   "backed": null,
+   "cases": 5,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 3,
+   "region": "75ad53afd11d6148",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/console-page-verify.mjs": {
+   "backed": null,
+   "cases": 4,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 5,
+   "region": "6b59592f877b2b36",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/console-record-drift.mjs": {
+   "backed": null,
+   "cases": 4,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 5,
+   "region": "f3ab349098aa65c0",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/cortex-gate-verdict.sh": {
+   "backed": null,
+   "cases": 1,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 9,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/cortex-open-proof.sh": {
+   "backed": null,
+   "cases": 41,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 60,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/cortex-update-gate.sh": {
+   "backed": null,
+   "cases": 2,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 3,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/cut-preflight.mjs": {
+   "backed": null,
+   "cases": 7,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 3,
+   "region": "313e64706df07cef",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/datum-dl-theme.mjs": {
+   "backed": null,
+   "cases": 4,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 8,
+   "region": "baabee9a51ed58b8",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/datum-oauth-single-source.mjs": {
+   "backed": null,
+   "cases": 3,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 10,
+   "region": "7ad455bfb24d8654",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/datum-tv-parity-check.mjs": {
+   "backed": null,
+   "cases": 4,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 4,
+   "region": "0a7854e77d6ec76f",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/deb-sandbox-gate.sh": {
+   "backed": null,
+   "cases": 4,
+   "covered": [
+    "does not set the sandbox helper unconditionally"
+   ],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 16,
+   "region": "52dfdbc9ed4e23ea",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/deb-sandbox-proof.sh": {
+   "backed": null,
+   "cases": 1,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 14,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/deploy-cortex.sh": {
+   "backed": null,
+   "cases": 37,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 23,
+   "region": "6d75f400dbb3715e",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/deploy-log-reason.sh": {
+   "backed": null,
+   "cases": 9,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 6,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
   },
   "tools/release/deploy-prism.sh": {
-   "cases": 36,
+   "backed": null,
+   "cases": 41,
    "covered": [],
+   "declared": null,
    "kind": "suite",
-   "refusals": 35,
-   "region": "e46ea3e727d752b6",
+   "refusals": 53,
+   "region": "1bb325ee47d7e6b6",
    "state": "cases",
-   "unreadable": []
+   "unbacked_delegations": []
   },
   "tools/release/deploy-readback.sh": {
-   "cases": 19,
+   "backed": null,
+   "cases": 24,
    "covered": [],
+   "declared": null,
    "kind": "suite",
-   "refusals": 18,
-   "region": "6ed763c8338a861c",
+   "refusals": 22,
+   "region": "7305689426dbbfe3",
    "state": "cases",
-   "unreadable": []
+   "unbacked_delegations": []
   },
   "tools/release/deploy-version-has-release.sh": {
-   "cases": 14,
+   "backed": null,
+   "cases": 15,
+   "covered": [],
+   "declared": null,
    "kind": "suite",
    "refusals": 12,
-   "state": "cases"
+   "region": "de5f72b17427816a",
+   "state": "cases",
+   "unbacked_delegations": []
   },
   "tools/release/deployguard.mjs": {
+   "backed": null,
    "cases": 0,
+   "covered": [],
+   "declared": null,
    "kind": "nobody-runs-it",
    "refusals": 6,
-   "state": "none"
+   "region": null,
+   "state": "none",
+   "unbacked_delegations": []
   },
   "tools/release/derive-downloads.mjs": {
-   "cases": 125,
+   "backed": null,
+   "cases": 182,
    "covered": [],
+   "declared": null,
    "kind": "suite",
-   "refusals": 31,
-   "region": "31c8f42c9e05e6f5",
+   "refusals": 41,
+   "region": "3e815e712f4d64bd",
    "state": "cases",
-   "unreadable": []
+   "unbacked_delegations": []
+  },
+  "tools/release/desk-all-three-check.sh": {
+   "backed": null,
+   "cases": 7,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 12,
+   "region": "b29c7d9b294eec06",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/desk-behind-fleet.sh": {
+   "backed": null,
+   "cases": 10,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 10,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/desk-copy.mjs": {
+   "backed": null,
+   "cases": 2,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 13,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/desk-tree-matches-site.sh": {
+   "backed": null,
+   "cases": 4,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 6,
+   "region": "9779494b33f6586c",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/dex-strings.py": {
+   "backed": null,
+   "cases": 5,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 6,
+   "region": "0e639e44eba07b91",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/dispatch.sh": {
+   "backed": null,
+   "cases": 1,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 5,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/dl-hub-route-check.py": {
+   "backed": null,
+   "cases": 5,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 3,
+   "region": "77abfb588cbe77ae",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/dl-static-rules.mjs": {
+   "backed": null,
+   "cases": 8,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 10,
+   "region": "a93ae8e48a1f0c3c",
+   "state": "cases",
+   "unbacked_delegations": []
   },
   "tools/release/dl-worker-drift.mjs": {
+   "backed": null,
    "cases": 6,
    "covered": [],
+   "declared": null,
    "kind": "suite",
    "refusals": 12,
    "region": "592a18ef1f8d5e07",
    "state": "cases",
-   "unreadable": []
+   "unbacked_delegations": []
   },
   "tools/release/door-reconcile.mjs": {
-   "cases": 1,
+   "backed": null,
+   "cases": 2,
+   "covered": [],
+   "declared": null,
    "kind": "suite",
-   "refusals": 14,
-   "state": "cases"
+   "refusals": 17,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
   },
   "tools/release/dots-audit.mjs": {
+   "backed": null,
    "cases": 0,
+   "covered": [],
+   "declared": null,
    "kind": "inline-checked",
    "refusals": 4,
-   "state": "none"
+   "region": null,
+   "state": "none",
+   "unbacked_delegations": []
   },
   "tools/release/draft-janitor.sh": {
-   "cases": 4,
+   "backed": null,
+   "cases": 5,
+   "covered": [],
+   "declared": null,
    "kind": "suite",
-   "refusals": 11,
-   "state": "cases"
+   "refusals": 10,
+   "region": "91db997e1439c584",
+   "state": "cases",
+   "unbacked_delegations": []
   },
   "tools/release/emulator-provenance-gate.sh": {
    "backed": null,
@@ -1261,32 +2980,84 @@
    "refusals": 19,
    "region": null,
    "state": "cases",
-   "unbacked_delegations": [],
-   "unreadable": []
+   "unbacked_delegations": []
   },
-  "tools/release/ensure-release.sh": {
-   "cases": 13,
-   "covered": [],
-   "kind": "suite",
-   "refusals": 10,
-   "region": "178a7a330308d777",
-   "state": "cases",
-   "unreadable": []
-  },
-  "tools/release/export-clean-check.mjs": {
+  "tools/release/engine-start-check.sh": {
+   "backed": null,
    "cases": 5,
    "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 3,
+   "region": "abc960b349ac8fd2",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/ensure-release.sh": {
+   "backed": null,
+   "cases": 19,
+   "covered": [],
+   "declared": null,
    "kind": "suite",
    "refusals": 6,
+   "region": "80b979b846e4e008",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/eon-two-press-drive.sh": {
+   "backed": null,
+   "cases": 16,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 10,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/eon-web-mirror.py": {
+   "backed": null,
+   "cases": 10,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 3,
+   "region": "0aac494d4600806e",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/export-clean-check.mjs": {
+   "backed": null,
+   "cases": 6,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 5,
    "region": "6593e0ef68fc180f",
    "state": "cases",
-   "unreadable": []
+   "unbacked_delegations": []
+  },
+  "tools/release/feed-ask-step.sh": {
+   "backed": null,
+   "cases": 14,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 3,
+   "region": "f62ca872fc212644",
+   "state": "cases",
+   "unbacked_delegations": []
   },
   "tools/release/feed-behind.mjs": {
-   "cases": 3,
+   "backed": null,
+   "cases": 4,
+   "covered": [],
+   "declared": null,
    "kind": "suite",
    "refusals": 4,
-   "state": "cases"
+   "region": "a141837a7cc3f899",
+   "state": "cases",
+   "unbacked_delegations": []
   },
   "tools/release/feed-bytes-verify.py": {
    "backed": null,
@@ -1297,139 +3068,218 @@
    "refusals": 3,
    "region": "6bd4ee8cd7e5c79a",
    "state": "cases",
-   "unbacked_delegations": [],
-   "unreadable": []
+   "unbacked_delegations": []
   },
-  "tools/release/feed-readback.mjs": {
-   "cases": 11,
-   "covered": [],
-   "kind": "suite",
-   "refusals": 4,
-   "region": null,
-   "state": "cases",
-   "unreadable": []
-  },
-  "tools/release/ferry-desktop-open-check.sh": {
-   "cases": 7,
-   "covered": [],
-   "kind": "suite",
-   "refusals": 11,
-   "region": "007244b171905f12",
-   "state": "cases",
-   "unreadable": [
-    "echo \"FAIL self-test: $name: exit $got, wanted $want\"; fi"
-   ]
-  },
-  "tools/release/ferry-open-check.sh": {
-   "cases": 5,
-   "covered": [],
-   "kind": "suite",
-   "refusals": 10,
-   "region": "e98a9614ab6e778a",
-   "state": "cases",
-   "unreadable": [
-    "echo \"FAIL self-test: $name: exit $got, wanted $want\"; fi"
-   ]
-  },
-  "tools/release/ferry-publish-install.sh": {
-   "cases": 7,
-   "covered": [],
-   "kind": "suite",
-   "refusals": 7,
-   "region": "32bff215b7d97e22",
-   "state": "cases",
-   "unreadable": [
-    "echo \"FAIL self-test: $name: exit $got, wanted $want\"; fi"
-   ]
-  },
-  "tools/release/first-install-twenty.sh": {
+  "tools/release/feed-newest-assert.mjs": {
    "backed": null,
    "cases": 6,
    "covered": [],
    "declared": null,
    "kind": "suite",
-   "refusals": 12,
+   "refusals": 5,
+   "region": "d326b9d4352c4632",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/feed-pin-count.mjs": {
+   "backed": null,
+   "cases": 7,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 4,
+   "region": "9433599a441c01b9",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/feed-readback-step.sh": {
+   "backed": null,
+   "cases": 7,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 4,
    "region": null,
    "state": "cases",
-   "unbacked_delegations": [],
-   "unreadable": []
+   "unbacked_delegations": []
+  },
+  "tools/release/feed-readback.mjs": {
+   "backed": null,
+   "cases": 8,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 4,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/ferry-desktop-open-check.sh": {
+   "backed": null,
+   "cases": 8,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 13,
+   "region": "e820a14aacfe225f",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/ferry-open-check.sh": {
+   "backed": null,
+   "cases": 5,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 10,
+   "region": "e98a9614ab6e778a",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/ferry-publish-install.sh": {
+   "backed": null,
+   "cases": 7,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 7,
+   "region": "32bff215b7d97e22",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/first-install-twenty.sh": {
+   "backed": null,
+   "cases": 21,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 16,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/first-screen-sidecar.sh": {
+   "backed": null,
+   "cases": 3,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 12,
+   "region": "02d1246efc591aa8",
+   "state": "cases",
+   "unbacked_delegations": []
   },
   "tools/release/fleet-sweep.mjs": {
+   "backed": null,
    "cases": 4,
    "covered": [
     "COULD-NOT-RUN: the router"
    ],
+   "declared": null,
    "kind": "suite",
-   "refusals": 7,
+   "refusals": 6,
    "region": "0a3cae77e851e9b2",
    "state": "cases",
-   "unreadable": []
+   "unbacked_delegations": []
   },
   "tools/release/forge-desk-source-gate.mjs": {
+   "backed": null,
    "cases": 2,
+   "covered": [],
+   "declared": null,
    "kind": "suite",
    "refusals": 5,
-   "state": "cases"
+   "region": "1a7ded6fdd6b97bb",
+   "state": "cases",
+   "unbacked_delegations": []
   },
   "tools/release/frame-content.py": {
+   "backed": null,
    "cases": 8,
    "covered": [],
-   "kind": "suite",
-   "refusals": 5,
-   "region": "a10a269d5c05a2f4",
-   "state": "cases",
-   "unreadable": []
-  },
-  "tools/release/gate-exit.sh": {
-   "cases": 5,
-   "covered": [],
-   "kind": "suite",
-   "refusals": 8,
-   "region": "0f72c48b9998ed6d",
-   "state": "cases",
-   "unreadable": []
-  },
-  "tools/release/gate-streak.mjs": {
-   "cases": 5,
-   "covered": [],
+   "declared": null,
    "kind": "suite",
    "refusals": 7,
-   "region": "7105ada86629ef9d",
+   "region": "256c462e0fe12512",
    "state": "cases",
-   "unreadable": []
+   "unbacked_delegations": []
+  },
+  "tools/release/gate-exit.sh": {
+   "backed": null,
+   "cases": 30,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 16,
+   "region": "a2a0f6cd632909d0",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/gate-streak.mjs": {
+   "backed": null,
+   "cases": 5,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 5,
+   "region": "91205b075acda217",
+   "state": "cases",
+   "unbacked_delegations": []
   },
   "tools/release/gate/build-refapp.sh": {
-   "cases": 0,
-   "kind": "inline-checked",
-   "refusals": 5,
-   "state": "none"
-  },
-  "tools/release/gate/device-setup.sh": {
-   "cases": 0,
-   "kind": "inline-checked",
-   "refusals": 3,
-   "state": "none"
-  },
-  "tools/release/gate/first-frame.sh": {
+   "backed": null,
    "cases": 0,
    "covered": [],
+   "declared": null,
+   "kind": "inline-checked",
+   "refusals": 5,
+   "region": null,
+   "state": "none",
+   "unbacked_delegations": []
+  },
+  "tools/release/gate/device-setup.sh": {
+   "backed": null,
+   "cases": 0,
+   "covered": [],
+   "declared": null,
+   "kind": "inline-checked",
+   "refusals": 3,
+   "region": null,
+   "state": "none",
+   "unbacked_delegations": []
+  },
+  "tools/release/gate/first-frame.sh": {
+   "backed": null,
+   "cases": 0,
+   "covered": [],
+   "declared": null,
    "kind": "reached-through-a-runner",
    "refusals": 3,
    "region": null,
    "state": "reached",
-   "unreadable": []
+   "unbacked_delegations": []
   },
   "tools/release/gate/harness-smoke.sh": {
+   "backed": null,
    "cases": 0,
+   "covered": [],
+   "declared": null,
    "kind": "inline-checked",
    "refusals": 6,
-   "state": "none"
+   "region": null,
+   "state": "none",
+   "unbacked_delegations": []
   },
   "tools/release/gate/ident-verify.sh": {
-   "cases": 0,
-   "kind": "inline-checked",
-   "refusals": 34,
-   "state": "none"
+   "backed": null,
+   "cases": 1,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 38,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
   },
   "tools/release/gate/launch-ratio.sh": {
    "backed": null,
@@ -1440,14 +3290,18 @@
    "refusals": 22,
    "region": null,
    "state": "none",
-   "unbacked_delegations": [],
-   "unreadable": []
+   "unbacked_delegations": []
   },
   "tools/release/gate/logcat-attribution.sh": {
+   "backed": null,
    "cases": 1,
+   "covered": [],
+   "declared": null,
    "kind": "suite",
    "refusals": 5,
-   "state": "cases"
+   "region": "07134fdaa6b5b610",
+   "state": "cases",
+   "unbacked_delegations": []
   },
   "tools/release/gate/migration.sh": {
    "backed": null,
@@ -1458,8 +3312,7 @@
    "refusals": 16,
    "region": null,
    "state": "none",
-   "unbacked_delegations": [],
-   "unreadable": []
+   "unbacked_delegations": []
   },
   "tools/release/gate/opening-ms.sh": {
    "backed": null,
@@ -1470,8 +3323,7 @@
    "refusals": 10,
    "region": null,
    "state": "none",
-   "unbacked_delegations": [],
-   "unreadable": []
+   "unbacked_delegations": []
   },
   "tools/release/gate/opening.sh": {
    "backed": null,
@@ -1482,8 +3334,7 @@
    "refusals": 14,
    "region": null,
    "state": "cases",
-   "unbacked_delegations": [],
-   "unreadable": []
+   "unbacked_delegations": []
   },
   "tools/release/gate/prism-device.sh": {
    "backed": null,
@@ -1494,8 +3345,18 @@
    "refusals": 9,
    "region": null,
    "state": "none",
-   "unbacked_delegations": [],
-   "unreadable": []
+   "unbacked_delegations": []
+  },
+  "tools/release/gate/prism-parity-judge.mjs": {
+   "backed": null,
+   "cases": 6,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 4,
+   "region": "a795d23ad4903596",
+   "state": "cases",
+   "unbacked_delegations": []
   },
   "tools/release/gate/prism-parity.sh": {
    "backed": null,
@@ -1506,337 +3367,691 @@
    "refusals": 19,
    "region": null,
    "state": "none",
-   "unbacked_delegations": [],
-   "unreadable": []
+   "unbacked_delegations": []
   },
   "tools/release/gate/web-parity-device.sh": {
-   "cases": 0,
-   "kind": "inline-checked",
-   "refusals": 5,
-   "state": "none"
+   "backed": null,
+   "cases": 15,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 22,
+   "region": "895842e682aa1271",
+   "state": "cases",
+   "unbacked_delegations": []
   },
   "tools/release/gate/web-parity.sh": {
-   "cases": 0,
-   "kind": "inline-checked",
-   "refusals": 12,
-   "state": "none"
-  },
-  "tools/release/guard-published.sh": {
-   "cases": 18,
+   "backed": null,
+   "cases": 9,
    "covered": [],
+   "declared": null,
    "kind": "suite",
    "refusals": 13,
-   "region": "77d30700a9a65833",
+   "region": "5d7e226b73f5720a",
    "state": "cases",
-   "unreadable": []
+   "unbacked_delegations": []
   },
-  "tools/release/i18n-english-words.mjs": {
-   "cases": 14,
-   "kind": "suite",
-   "refusals": 10,
-   "state": "cases"
-  },
-  "tools/release/i18n-key-identity.mjs": {
-   "cases": 7,
-   "kind": "suite",
-   "refusals": 5,
-   "state": "cases"
-  },
-  "tools/release/i18n-key-parity.mjs": {
-   "cases": 0,
-   "kind": "inline-checked",
-   "refusals": 3,
-   "state": "none"
-  },
-  "tools/release/i18n-placeholders.mjs": {
-   "cases": 4,
+  "tools/release/guard-published.sh": {
+   "backed": null,
+   "cases": 25,
    "covered": [],
+   "declared": null,
    "kind": "suite",
-   "refusals": 7,
-   "region": null,
+   "refusals": 16,
+   "region": "1a7b232370c90798",
    "state": "cases",
-   "unreadable": []
+   "unbacked_delegations": []
   },
-  "tools/release/i18n-script-gate.mjs": {
-   "cases": 0,
+  "tools/release/host-from-config.sh": {
+   "backed": null,
+   "cases": 1,
    "covered": [],
-   "kind": "inline-checked",
-   "refusals": 6,
-   "region": null,
-   "state": "none",
-   "unreadable": []
-  },
-  "tools/release/i18n-served-gate.mjs": {
-   "cases": 23,
-   "kind": "suite",
-   "refusals": 6,
-   "state": "cases"
-  },
-  "tools/release/i18n_drop_keys.mjs": {
-   "cases": 5,
-   "kind": "suite",
-   "refusals": 3,
-   "state": "cases"
-  },
-  "tools/release/i18n_english_identical.mjs": {
-   "cases": 0,
-   "kind": "inline-checked",
-   "refusals": 7,
-   "state": "none"
-  },
-  "tools/release/i18n_fragment_lint.mjs": {
-   "cases": 3,
+   "declared": null,
    "kind": "suite",
    "refusals": 4,
-   "state": "cases"
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/i18n-english-words.mjs": {
+   "backed": null,
+   "cases": 23,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 12,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/i18n-fallback-scan.mjs": {
+   "backed": null,
+   "cases": 8,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 4,
+   "region": "66c6d9001133a57a",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/i18n-key-identity.mjs": {
+   "backed": null,
+   "cases": 7,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 5,
+   "region": "1fd75157f485dc13",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/i18n-key-parity.mjs": {
+   "backed": null,
+   "cases": 5,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 5,
+   "region": "1c2352db94a37921",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/i18n-known-wrong.mjs": {
+   "backed": null,
+   "cases": 1,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 4,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/i18n-name-transliterations.mjs": {
+   "backed": null,
+   "cases": 12,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 5,
+   "region": "dffd85118839bb0a",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/i18n-placeholders.mjs": {
+   "backed": null,
+   "cases": 5,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 7,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/i18n-product-names.mjs": {
+   "backed": null,
+   "cases": 12,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 3,
+   "region": "4ef1599938919ea6",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/i18n-script-gate.mjs": {
+   "backed": null,
+   "cases": 1,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 6,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/i18n-served-gate.mjs": {
+   "backed": null,
+   "cases": 23,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 5,
+   "region": "e22e2e94ab029843",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/i18n-source-fallback.mjs": {
+   "backed": null,
+   "cases": 1,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 9,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/i18n-two-jobs.mjs": {
+   "backed": null,
+   "cases": 1,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 3,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/i18n_drop_keys.mjs": {
+   "backed": null,
+   "cases": 5,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 3,
+   "region": "5d6472017d76994a",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/i18n_english_identical.mjs": {
+   "backed": null,
+   "cases": 0,
+   "covered": [],
+   "declared": null,
+   "kind": "inline-checked",
+   "refusals": 13,
+   "region": null,
+   "state": "none",
+   "unbacked_delegations": []
+  },
+  "tools/release/i18n_fragment_lint.mjs": {
+   "backed": null,
+   "cases": 3,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 4,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/i18n_gemini_fill.mjs": {
+   "backed": null,
+   "cases": 10,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 3,
+   "region": "c93cfce0e7a8ca3c",
+   "state": "cases",
+   "unbacked_delegations": []
   },
   "tools/release/i18n_ijekavian_rule.mjs": {
+   "backed": null,
    "cases": 6,
    "covered": [],
+   "declared": null,
    "kind": "suite",
    "refusals": 6,
    "region": "9f17e942bf6d2ef0",
    "state": "cases",
-   "unreadable": []
+   "unbacked_delegations": []
   },
   "tools/release/i18n_label_agreement.mjs": {
+   "backed": null,
    "cases": 4,
    "covered": [],
+   "declared": null,
    "kind": "suite",
    "refusals": 5,
    "region": "4405a10a4d6df4b2",
    "state": "cases",
-   "unreadable": []
+   "unbacked_delegations": []
   },
   "tools/release/i18n_pack_diff.mjs": {
-   "cases": 1,
+   "backed": null,
+   "cases": 3,
+   "covered": [],
+   "declared": null,
    "kind": "suite",
-   "refusals": 4,
-   "state": "cases"
+   "refusals": 7,
+   "region": "08e64bc8a327e292",
+   "state": "cases",
+   "unbacked_delegations": []
   },
   "tools/release/i18n_pack_reach.mjs": {
+   "backed": null,
    "cases": 8,
    "covered": [],
+   "declared": null,
    "kind": "suite",
    "refusals": 9,
    "region": "6aa233db2e12421f",
    "state": "cases",
-   "unreadable": []
+   "unbacked_delegations": []
   },
   "tools/release/i18n_plural_forms.mjs": {
-   "cases": 7,
+   "backed": null,
+   "cases": 8,
+   "covered": [],
+   "declared": null,
    "kind": "suite",
    "refusals": 9,
-   "state": "cases"
+   "region": "e57b6f6950a62168",
+   "state": "cases",
+   "unbacked_delegations": []
   },
   "tools/release/i18n_product_gate.mjs": {
+   "backed": null,
    "cases": 0,
+   "covered": [],
+   "declared": null,
    "kind": "inline-checked",
    "refusals": 6,
-   "state": "none"
+   "region": null,
+   "state": "none",
+   "unbacked_delegations": []
   },
   "tools/release/i18n_roundtrip_prover.mjs": {
+   "backed": null,
    "cases": 6,
    "covered": [],
+   "declared": null,
    "kind": "suite",
    "refusals": 6,
    "region": "de627d7ab28f2a57",
    "state": "cases",
-   "unreadable": []
+   "unbacked_delegations": []
   },
   "tools/release/i18n_route_fill.mjs": {
+   "backed": null,
    "cases": 2,
+   "covered": [],
+   "declared": null,
    "kind": "suite",
    "refusals": 3,
-   "state": "cases"
+   "region": "42db0a0afbc858e6",
+   "state": "cases",
+   "unbacked_delegations": []
   },
   "tools/release/i18n_served_gate.mjs": {
+   "backed": null,
    "cases": 0,
    "covered": [],
+   "declared": null,
    "kind": "reached-through-a-runner",
-   "refusals": 6,
+   "refusals": 8,
    "region": null,
    "state": "reached",
-   "unreadable": []
+   "unbacked_delegations": []
+  },
+  "tools/release/i18n_write_guard.mjs": {
+   "backed": null,
+   "cases": 11,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 3,
+   "region": "edd242b6c74fe7ca",
+   "state": "cases",
+   "unbacked_delegations": []
   },
   "tools/release/icon-png-check.py": {
-   "cases": 7,
-   "covered": [],
-   "kind": "suite",
-   "refusals": 5,
-   "region": "36714aeaa67cc7ac",
-   "state": "cases",
-   "unreadable": []
-  },
-  "tools/release/id-def-ratchet.mjs": {
-   "cases": 7,
-   "kind": "suite",
-   "refusals": 10,
-   "state": "cases"
-  },
-  "tools/release/ident-web-browser-test.mjs": {
-   "cases": 1,
-   "covered": [],
-   "kind": "suite",
-   "refusals": 4,
-   "region": "3f729919aa5b1b50",
-   "state": "cases",
-   "unreadable": [
-    "console.log('FAIL: ' + m); };",
-    "console.log('COULD-NOT-RUN: ' + m); };"
-   ]
-  },
-  "tools/release/in-app-update-step.sh": {
-   "cases": 5,
-   "covered": [],
-   "kind": "suite",
-   "refusals": 6,
-   "region": "39bdd5e054ec3b86",
-   "state": "cases",
-   "unreadable": [
-    "echo \"FAIL self-test: $name: exit $got, wanted $want\"; fi"
-   ]
-  },
-  "tools/release/installer-sweep.sh": {
-   "cases": 0,
-   "kind": "inline-checked",
-   "refusals": 10,
-   "state": "none"
-  },
-  "tools/release/latest-version-window.mjs": {
-   "cases": 6,
-   "covered": [],
-   "kind": "suite",
-   "refusals": 3,
-   "region": "cc4784902428c806",
-   "state": "cases",
-   "unreadable": [
-    "console.error('FAIL: ' + what); process.exit(1); } console.log('  ok ' + what); n++; };"
-   ]
-  },
-  "tools/release/latest-version.sh": {
+   "backed": null,
    "cases": 8,
    "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 3,
+   "region": "36714aeaa67cc7ac",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/id-def-ratchet.mjs": {
+   "backed": null,
+   "cases": 15,
+   "covered": [
+    "COULD NOT MEASURE"
+   ],
+   "declared": null,
    "kind": "suite",
    "refusals": 10,
-   "region": null,
+   "region": "dbc4ea8ef301dc1c",
    "state": "cases",
-   "unreadable": []
+   "unbacked_delegations": []
   },
-  "tools/release/launch_phases.py": {
-   "cases": 4,
+  "tools/release/ident-offline-executor.py": {
+   "backed": null,
+   "cases": 10,
+   "covered": [],
+   "declared": null,
    "kind": "suite",
    "refusals": 3,
-   "state": "cases"
+   "region": "7c6ce1a9418de329",
+   "state": "cases",
+   "unbacked_delegations": []
   },
-  "tools/release/layout-widths.mjs": {
-   "cases": 0,
-   "kind": "inline-checked",
-   "refusals": 3,
-   "state": "none"
-  },
-  "tools/release/lucid-chat-chain.mjs": {
-   "cases": 4,
-   "kind": "suite",
-   "refusals": 5,
-   "state": "cases"
-  },
-  "tools/release/lucid-control-selftest.mjs": {
-   "cases": 13,
-   "kind": "suite",
-   "refusals": 5,
-   "state": "cases"
-  },
-  "tools/release/lucid-demote-guard-test.sh": {
+  "tools/release/ident-start-timing.sh": {
+   "backed": null,
    "cases": 1,
    "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 4,
+   "region": "ad520c9a330715ca",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/ident-web-browser-test.mjs": {
+   "backed": null,
+   "cases": 1,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 6,
+   "region": "3f729919aa5b1b50",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/ident-webview.py": {
+   "backed": null,
+   "cases": 8,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 3,
+   "region": "99af94277f28f24d",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/in-app-update-discover.sh": {
+   "backed": null,
+   "cases": 4,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 12,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/in-app-update-step.sh": {
+   "backed": null,
+   "cases": 7,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 7,
+   "region": "0117dabdd54c5a87",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/installer-sweep.sh": {
+   "backed": null,
+   "cases": 0,
+   "covered": [],
+   "declared": null,
+   "kind": "inline-checked",
+   "refusals": 10,
+   "region": null,
+   "state": "none",
+   "unbacked_delegations": []
+  },
+  "tools/release/latest-version-window.mjs": {
+   "backed": null,
+   "cases": 7,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 4,
+   "region": "5b0b26ba903e5817",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/latest-version.sh": {
+   "backed": null,
+   "cases": 8,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 7,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/launch_phases.py": {
+   "backed": null,
+   "cases": 4,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 3,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/layout-widths.mjs": {
+   "backed": null,
+   "cases": 0,
+   "covered": [],
+   "declared": null,
+   "kind": "inline-checked",
+   "refusals": 3,
+   "region": null,
+   "state": "none",
+   "unbacked_delegations": []
+  },
+  "tools/release/like-with-like.mjs": {
+   "backed": null,
+   "cases": 11,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 8,
+   "region": "3f9b3ad7b28cb2f2",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/lucid-chat-chain.mjs": {
+   "backed": null,
+   "cases": 4,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 5,
+   "region": "2149e46c64f357f1",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/lucid-control-selftest.mjs": {
+   "backed": null,
+   "cases": 13,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 5,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/lucid-demote-guard-test.sh": {
+   "backed": null,
+   "cases": 1,
+   "covered": [],
+   "declared": null,
    "kind": "suite",
    "refusals": 9,
    "region": null,
    "state": "cases",
-   "unreadable": []
+   "unbacked_delegations": []
   },
   "tools/release/lucid-script-gate.mjs": {
+   "backed": null,
    "cases": 5,
    "covered": [],
+   "declared": null,
    "kind": "suite",
    "refusals": 4,
-   "region": "aa8922c07b12c424",
+   "region": "7b95eab8102caa3b",
    "state": "cases",
-   "unreadable": []
+   "unbacked_delegations": []
   },
-  "tools/release/lucid-stamp.mjs": {
+  "tools/release/lucid-spend-report.sh": {
+   "backed": null,
    "cases": 7,
    "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 23,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/lucid-stamp.mjs": {
+   "backed": null,
+   "cases": 9,
+   "covered": [],
+   "declared": null,
    "kind": "suite",
    "refusals": 10,
-   "region": "9cfc2d6da8f00ffa",
+   "region": "a71666c142d4c747",
    "state": "cases",
-   "unreadable": [
-    "console.log('  ok ' + name); } else { fail++; console.log('FAIL: ' + name + ' (got ' + JSON.stringify(got) + ')'); } };"
-   ]
+   "unbacked_delegations": []
   },
   "tools/release/lucid-web-version-guard.sh": {
+   "backed": null,
    "cases": 20,
    "covered": [],
+   "declared": null,
    "kind": "suite",
    "refusals": 20,
    "region": null,
    "state": "cases",
-   "unreadable": []
+   "unbacked_delegations": []
   },
   "tools/release/mac-bundle-identity.sh": {
-   "cases": 15,
-   "kind": "suite",
-   "refusals": 12,
-   "state": "cases"
-  },
-  "tools/release/mac-ui-check.mjs": {
-   "cases": 0,
-   "kind": "inline-checked",
-   "refusals": 9,
-   "state": "none"
-  },
-  "tools/release/mirror-live.mjs": {
-   "cases": 1,
+   "backed": null,
+   "cases": 16,
    "covered": [],
+   "declared": null,
    "kind": "suite",
-   "refusals": 6,
+   "refusals": 7,
    "region": null,
    "state": "cases",
-   "unreadable": []
+   "unbacked_delegations": []
+  },
+  "tools/release/mac-ui-check.mjs": {
+   "backed": null,
+   "cases": 1,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 9,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/majlis-rooms-rows.sh": {
+   "backed": null,
+   "cases": 5,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 20,
+   "region": "96510774ba379e92",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/manifest-after-feed.sh": {
+   "backed": null,
+   "cases": 24,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 13,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/mirror-live.mjs": {
+   "backed": null,
+   "cases": 1,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 7,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
   },
   "tools/release/mirror-version-redirects.mjs": {
+   "backed": null,
    "cases": 6,
    "covered": [],
+   "declared": null,
    "kind": "suite",
    "refusals": 4,
-   "region": "13cf9a6598517338",
+   "region": "7c33c8347a13f598",
    "state": "cases",
-   "unreadable": [
-    "console.error('FAIL: ' + what); process.exit(1); } console.log('  ok ' + what); n++; };"
-   ]
+   "unbacked_delegations": []
   },
   "tools/release/native-apps-row.sh": {
-   "cases": 7,
+   "backed": null,
+   "cases": 8,
    "covered": [],
+   "declared": null,
    "kind": "suite",
    "refusals": 9,
    "region": "eefb637a1cb19454",
    "state": "cases",
-   "unreadable": []
+   "unbacked_delegations": []
   },
-  "tools/release/nsis-macro-check.mjs": {
+  "tools/release/no-absolute-path-literal.mjs": {
+   "backed": null,
    "cases": 3,
    "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 6,
+   "region": "c7e0a8bf2ca1cffb",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/no-hand-written-build-id.mjs": {
+   "backed": null,
+   "cases": 3,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 16,
+   "region": "71a2f7848687e4ae",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/no-has-selector.mjs": {
+   "backed": null,
+   "cases": 5,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 6,
+   "region": "aec08cca85a5f730",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/nsis-macro-check.mjs": {
+   "backed": null,
+   "cases": 3,
+   "covered": [],
+   "declared": null,
    "kind": "suite",
    "refusals": 3,
    "region": "cf7cb122779bebe7",
    "state": "cases",
-   "unreadable": [
-    "console.log(`${ok ? 'PASS' : 'FAIL'} ${n}${d ? '  :: ' + d : ''}`); if (!ok) bad++; };",
-    "console.log(bad ? `${bad} FAILED` : 'ALL PASSED');"
-   ]
+   "unbacked_delegations": []
   },
   "tools/release/nur-manifest-from-deploy.sh": {
    "backed": null,
@@ -1847,339 +4062,675 @@
    "refusals": 8,
    "region": null,
    "state": "cases",
-   "unbacked_delegations": [],
-   "unreadable": []
+   "unbacked_delegations": []
   },
   "tools/release/nur-publish-install.sh": {
+   "backed": null,
    "cases": 5,
    "covered": [],
+   "declared": null,
    "kind": "suite",
    "refusals": 6,
    "region": "59497fffc2b5d86f",
    "state": "cases",
-   "unreadable": [
-    "echo \"FAIL self-test: $name: exit $got, wanted $want\"; fi"
-   ]
+   "unbacked_delegations": []
   },
   "tools/release/ota-card-shot.mjs": {
+   "backed": null,
    "cases": 0,
    "covered": [],
+   "declared": null,
    "kind": "runner",
    "refusals": 5,
    "region": null,
    "state": "not-a-suite",
-   "unreadable": []
+   "unbacked_delegations": []
+  },
+  "tools/release/package-identity.py": {
+   "backed": null,
+   "cases": 5,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 8,
+   "region": "9067f42a2fd30f32",
+   "state": "cases",
+   "unbacked_delegations": []
   },
   "tools/release/package-requires-guard.sh": {
-   "cases": 0,
-   "kind": "inline-checked",
+   "backed": null,
+   "cases": 1,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
    "refusals": 6,
-   "state": "none"
-  },
-  "tools/release/page-integrity.mjs": {
-   "cases": 0,
-   "kind": "inline-checked",
-   "refusals": 12,
-   "state": "none"
-  },
-  "tools/release/page-run-verdict.mjs": {
-   "cases": 4,
-   "covered": [],
-   "kind": "suite",
-   "refusals": 13,
-   "region": "4ea7f965108a1178",
-   "state": "cases",
-   "unreadable": []
-  },
-  "tools/release/pages-routes.sh": {
-   "cases": 10,
-   "kind": "suite",
-   "refusals": 5,
-   "state": "cases"
-  },
-  "tools/release/payload-file-guard.sh": {
-   "cases": 4,
-   "kind": "suite",
-   "refusals": 17,
-   "state": "cases"
-  },
-  "tools/release/payload-freshness.sh": {
-   "cases": 24,
-   "covered": [],
-   "kind": "suite",
-   "refusals": 31,
    "region": null,
    "state": "cases",
-   "unreadable": []
+   "unbacked_delegations": []
+  },
+  "tools/release/page-integrity.mjs": {
+   "backed": null,
+   "cases": 5,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 12,
+   "region": "376a7e69a511275a",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/page-run-verdict.mjs": {
+   "backed": null,
+   "cases": 5,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 14,
+   "region": "ab817aadaab3726e",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/page-version-check.py": {
+   "backed": null,
+   "cases": 7,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 7,
+   "region": "b3deb05a7e296986",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/pages-routes.sh": {
+   "backed": null,
+   "cases": 10,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 5,
+   "region": "d3c636d89f7b7b48",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/payload-file-guard.sh": {
+   "backed": null,
+   "cases": 6,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 16,
+   "region": "dbdb212c5526d886",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/payload-freshness.sh": {
+   "backed": null,
+   "cases": 26,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 35,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
   },
   "tools/release/payload-identity.mjs": {
+   "backed": null,
    "cases": 3,
    "covered": [],
+   "declared": null,
    "kind": "suite",
    "refusals": 4,
    "region": "c856cb9cd6b2ea4a",
    "state": "cases",
-   "unreadable": [
-    "console.log((ok ? 'ok: ' : 'FAIL: ') + name + (ok ? '' : ` (wanted ${want}, got ${got}: ${r.bad.join('; ')})`));"
-   ]
+   "unbacked_delegations": []
   },
   "tools/release/payload-provenance.sh": {
+   "backed": null,
    "cases": 27,
+   "covered": [],
+   "declared": null,
    "kind": "suite",
    "refusals": 48,
-   "state": "cases"
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
   },
   "tools/release/payload-readback.sh": {
+   "backed": null,
    "cases": 20,
+   "covered": [],
+   "declared": null,
    "kind": "suite",
    "refusals": 17,
-   "state": "cases"
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/perm-audit.py": {
+   "backed": null,
+   "cases": 5,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 7,
+   "region": "8ffd7c7523ab52f1",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/pin-guard.py": {
+   "backed": null,
+   "cases": 6,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 6,
+   "region": "04e1d9bbc93b87a0",
+   "state": "cases",
+   "unbacked_delegations": []
   },
   "tools/release/platform-freshness.sh": {
-   "cases": 13,
+   "backed": null,
+   "cases": 19,
+   "covered": [],
+   "declared": null,
    "kind": "suite",
-   "refusals": 17,
-   "state": "cases"
+   "refusals": 23,
+   "region": "e1712b165b7c675d",
+   "state": "cases",
+   "unbacked_delegations": []
   },
   "tools/release/prism-fill-keys.mjs": {
+   "backed": null,
    "cases": 0,
    "covered": [],
+   "declared": null,
    "kind": "runner",
    "refusals": 6,
    "region": null,
    "state": "not-a-suite",
-   "unreadable": []
+   "unbacked_delegations": []
   },
   "tools/release/prism-i18n-fill.mjs": {
+   "backed": null,
    "cases": 0,
    "covered": [],
+   "declared": null,
    "kind": "runner",
    "refusals": 4,
    "region": null,
    "state": "not-a-suite",
-   "unreadable": []
+   "unbacked_delegations": []
   },
   "tools/release/prism-packs-gate.mjs": {
+   "backed": null,
    "cases": 1,
    "covered": [],
+   "declared": null,
    "kind": "suite",
    "refusals": 10,
    "region": null,
    "state": "cases",
-   "unreadable": []
+   "unbacked_delegations": []
   },
-  "tools/release/provenance-step.sh": {
-   "cases": 20,
-   "kind": "suite",
-   "refusals": 16,
-   "state": "cases"
-  },
-  "tools/release/publish-gate-corpus.sh": {
-   "cases": 11,
-   "kind": "suite",
-   "refusals": 12,
-   "state": "cases"
-  },
-  "tools/release/publish-gate.sh": {
-   "cases": 2,
-   "kind": "suite",
-   "refusals": 22,
-   "state": "cases"
-  },
-  "tools/release/publish-log-gate.sh": {
-   "cases": 14,
-   "kind": "suite",
-   "refusals": 13,
-   "state": "cases"
-  },
-  "tools/release/publish-release-asset.sh": {
-   "cases": 26,
-   "covered": [
-    "releases carry the tag"
-   ],
-   "kind": "suite",
-   "refusals": 37,
-   "region": "db95b027980eb3ac",
-   "state": "cases",
-   "unreadable": []
-  },
-  "tools/release/publish-wait.sh": {
-   "cases": 15,
-   "kind": "suite",
-   "refusals": 21,
-   "state": "cases"
-  },
-  "tools/release/publish-web-release.mjs": {
+  "tools/release/prism-payload-page.sh": {
+   "backed": null,
    "cases": 9,
    "covered": [],
+   "declared": null,
    "kind": "suite",
-   "refusals": 16,
-   "region": "dcd6e3c547a5a479",
+   "refusals": 10,
+   "region": "7361848a4e1c818d",
    "state": "cases",
-   "unreadable": [
-    "console.log('[web-release] FAIL: ' + plan.refuse);",
-    "console.log('[web-release] FAIL: ' + sib.refuse);",
-    "console.log('[web-release] FAIL: ' + e.message);",
-    "console.log('[web-release] ' + (verdict.ok ? 'PASS' : verdict.code === 3 ? 'COULD-NOT-MEASURE' : 'FAIL') + ': ' + verdic"
-   ]
+   "unbacked_delegations": []
   },
-  "tools/release/published-bytes.sh": {
-   "cases": 20,
-   "kind": "suite",
-   "refusals": 14,
-   "state": "cases"
-  },
-  "tools/release/read-package-credit.mjs": {
-   "cases": 0,
-   "covered": [],
-   "kind": "runner",
-   "refusals": 4,
-   "region": null,
-   "state": "not-a-suite",
-   "unreadable": []
-  },
-  "tools/release/redline-publish-install.sh": {
-   "cases": 5,
-   "covered": [],
-   "kind": "suite",
-   "refusals": 8,
-   "region": "4efe10dbf7c35380",
-   "state": "cases",
-   "unreadable": [
-    "echo \"FAIL self-test: $name: exit $got, wanted $want\"; fi"
-   ]
-  },
-  "tools/release/release-exists.sh": {
-   "cases": 17,
-   "covered": [],
-   "kind": "suite",
-   "refusals": 8,
-   "region": "949ce63a12c7bd27",
-   "state": "cases",
-   "unreadable": []
-  },
-  "tools/release/require-gate-store-run.sh": {
+  "tools/release/probe-with-budget.test.sh": {
    "backed": null,
-   "cases": 26,
-   "contract": "declared",
-   "contract_why": null,
+   "cases": 2,
    "covered": [],
    "declared": null,
-   "declared_ids": [
-    "artifact-missing",
-    "commit-mismatch",
-    "conclusion-missing",
-    "diff-unreadable",
-    "failed-not-a-number",
-    "fetch-failed",
-    "field-missing",
-    "gh-missing",
-    "missing-arguments",
-    "no-source",
-    "red-row",
-    "run-empty",
-    "run-not-completed",
-    "run-not-finished",
-    "run-not-success",
-    "run-unreadable",
-    "source-changed",
-    "status-unreadable",
-    "store-mismatch",
-    "temp-dir",
-    "unknown-argument",
-    "verdict-file-missing",
-    "verdict-not-pass",
-    "version-code-mismatch",
-    "version-mismatch",
-    "wrong-workflow"
-   ],
-   "kind": "declared-contract",
-   "refusals": 26,
-   "region": "e75dbb0805aec0b5",
-   "state": "cases",
-   "unbacked_delegations": [],
-   "unfired": [],
-   "unreadable": []
-  },
-  "tools/release/returning-user.mjs": {
-   "cases": 1,
-   "kind": "suite",
-   "refusals": 3,
-   "state": "cases"
-  },
-  "tools/release/rewrite-body.sh": {
-   "cases": 1,
-   "covered": [],
    "kind": "suite",
    "refusals": 7,
    "region": null,
    "state": "cases",
-   "unreadable": []
+   "unbacked_delegations": []
   },
-  "tools/release/safearea.py": {
-   "cases": 0,
-   "kind": "inline-checked",
-   "refusals": 9,
-   "state": "none"
-  },
-  "tools/release/sha256-from-release.sh": {
-   "cases": 0,
-   "kind": "inline-checked",
-   "refusals": 5,
-   "state": "none"
-  },
-  "tools/release/splash-order.mjs": {
-   "cases": 1,
-   "kind": "suite",
-   "refusals": 6,
-   "state": "cases"
-  },
-  "tools/release/stamp-build.mjs": {
-   "cases": 3,
+  "tools/release/provenance-step.sh": {
+   "backed": null,
+   "cases": 24,
    "covered": [],
+   "declared": null,
    "kind": "suite",
-   "refusals": 19,
-   "region": "4d17e4408da351dc",
+   "refusals": 16,
+   "region": null,
    "state": "cases",
-   "unreadable": []
+   "unbacked_delegations": []
   },
-  "tools/release/stamp-id.mjs": {
-   "cases": 1,
+  "tools/release/publish-gate-corpus.sh": {
+   "backed": null,
+   "cases": 11,
    "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 9,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/publish-gate.sh": {
+   "backed": null,
+   "cases": 6,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 5,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/publish-log-gate.sh": {
+   "backed": null,
+   "cases": 14,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 7,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/publish-platforms.sh": {
+   "backed": null,
+   "cases": 11,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 11,
+   "region": "b8f293157aba607e",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/publish-release-asset.sh": {
+   "backed": null,
+   "cases": 47,
+   "covered": [
+    "releases carry the tag"
+   ],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 31,
+   "region": "9271dbda48e4d7ec",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/publish-verdict.sh": {
+   "backed": null,
+   "cases": 11,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 5,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/publish-wait.sh": {
+   "backed": null,
+   "cases": 19,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 23,
+   "region": "d66d8146829a292f",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/publish-web-parity.sh": {
+   "backed": null,
+   "cases": 12,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 15,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/publish-web-release.mjs": {
+   "backed": null,
+   "cases": 13,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 27,
+   "region": "748e40054b3ec792",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/published-bytes.sh": {
+   "backed": null,
+   "cases": 21,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 14,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/published-versioncode.py": {
+   "backed": null,
+   "cases": 10,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 11,
+   "region": "00f41161cf572a19",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/pull-release.sh": {
+   "backed": true,
+   "cases": 7,
+   "covered": [],
+   "declared": 7,
+   "kind": "suite",
+   "refusals": 5,
+   "region": "6cbb660fd6da4d1c",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/read-package-credit.mjs": {
+   "backed": null,
+   "cases": 0,
+   "covered": [],
+   "declared": null,
+   "kind": "runner",
+   "refusals": 4,
+   "region": null,
+   "state": "not-a-suite",
+   "unbacked_delegations": []
+  },
+  "tools/release/redline-publish-install.sh": {
+   "backed": null,
+   "cases": 5,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 8,
+   "region": "4efe10dbf7c35380",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/refuse-backwards-deploy.selftest.sh": {
+   "backed": null,
+   "cases": 2,
+   "covered": [],
+   "declared": null,
    "kind": "suite",
    "refusals": 3,
    "region": null,
    "state": "cases",
-   "unreadable": []
+   "unbacked_delegations": []
+  },
+  "tools/release/refuse-existing-release.sh": {
+   "backed": null,
+   "cases": 5,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 4,
+   "region": "952e51fb9402e5ae",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/release-exists.sh": {
+   "backed": null,
+   "cases": 22,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 3,
+   "region": "949ce63a12c7bd27",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/reopen-verdict.sh": {
+   "backed": null,
+   "cases": 2,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 4,
+   "region": "78efd51e3eebb1b0",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/require-gate-store-run.sh": {
+   "backed": null,
+   "cases": 0,
+   "contract": "declared",
+   "contract_why": "--refusals exited 1: PASS self-test: no arguments at all is could-not-run, and says nothing was checked -> exit 3, and it said why\nPASS self-test: a completed successful Almahdy run with a matching PASS verdict passes -> exit 0, and it said why\nPASS self-test: a run from another workflow is a failure, naming the workflo",
+   "covered": [],
+   "declared": null,
+   "declared_ids": [],
+   "kind": "declared-contract",
+   "refusals": 0,
+   "region": "25889e8b39a3ccb7",
+   "state": "contract-unreadable",
+   "unbacked_delegations": [],
+   "unfired": []
+  },
+  "tools/release/returning-user.mjs": {
+   "backed": null,
+   "cases": 1,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 3,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/rewrite-body.sh": {
+   "backed": null,
+   "cases": 2,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 7,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/room-parity-check.mjs": {
+   "backed": null,
+   "cases": 4,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 4,
+   "region": "14107a9f5a6cedb4",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/route-freshness.py": {
+   "backed": null,
+   "cases": 22,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 9,
+   "region": "dae7f7ae98ff9d0a",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/row-bytes-agree.py": {
+   "backed": null,
+   "cases": 16,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 12,
+   "region": "39ef58bf1e255085",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/safearea.py": {
+   "backed": null,
+   "cases": 0,
+   "covered": [],
+   "declared": null,
+   "kind": "inline-checked",
+   "refusals": 9,
+   "region": null,
+   "state": "none",
+   "unbacked_delegations": []
+  },
+  "tools/release/served-doc-after-release.sh": {
+   "backed": null,
+   "cases": 16,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 3,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/sha256-from-release.sh": {
+   "backed": null,
+   "cases": 0,
+   "covered": [],
+   "declared": null,
+   "kind": "inline-checked",
+   "refusals": 5,
+   "region": null,
+   "state": "none",
+   "unbacked_delegations": []
+  },
+  "tools/release/signer-identity.py": {
+   "backed": null,
+   "cases": 11,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 10,
+   "region": "c738d99f3713734e",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/splash-order.mjs": {
+   "backed": null,
+   "cases": 1,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 6,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/stamp-build.mjs": {
+   "backed": null,
+   "cases": 8,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 36,
+   "region": "ece51f93b83a116d",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/stamp-id.mjs": {
+   "backed": null,
+   "cases": 2,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 3,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
   },
   "tools/release/tag-exact.sh": {
+   "backed": null,
    "cases": 9,
    "covered": [
     "already exists and names"
    ],
+   "declared": null,
    "kind": "suite",
    "refusals": 13,
    "region": "0816359458f1abb5",
    "state": "cases",
-   "unreadable": []
+   "unbacked_delegations": []
+  },
+  "tools/release/test_press_rules.mjs": {
+   "backed": null,
+   "cases": 1,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 3,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
   },
   "tools/release/tree-carries-its-id.mjs": {
-   "cases": 0,
-   "kind": "inline-checked",
-   "refusals": 5,
-   "state": "none"
+   "backed": null,
+   "cases": 1,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 7,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/tree-drift.mjs": {
+   "backed": null,
+   "cases": 4,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 3,
+   "region": "542dbf790deafb9b",
+   "state": "cases",
+   "unbacked_delegations": []
   },
   "tools/release/tree-parity.mjs": {
+   "backed": null,
    "cases": 1,
+   "covered": [],
+   "declared": null,
    "kind": "suite",
    "refusals": 4,
-   "state": "cases"
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
   },
   "tools/release/tree-version.sh": {
+   "backed": null,
    "cases": 0,
+   "covered": [],
+   "declared": null,
    "kind": "inline-checked",
-   "refusals": 3,
-   "state": "none"
+   "refusals": 4,
+   "region": null,
+   "state": "none",
+   "unbacked_delegations": []
+  },
+  "tools/release/tv-page-agrees.mjs": {
+   "backed": null,
+   "cases": 5,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 4,
+   "region": "2e4c427bf7f92e4c",
+   "state": "cases",
+   "unbacked_delegations": []
   },
   "tools/release/ui-node.py": {
    "backed": null,
@@ -2188,33 +4739,64 @@
    "declared": null,
    "kind": "suite",
    "refusals": 4,
-   "region": "259ea306bc13e004",
+   "region": "c2280325730dc331",
    "state": "cases",
-   "unbacked_delegations": [],
-   "unreadable": []
+   "unbacked_delegations": []
+  },
+  "tools/release/update-route-from-bytes.mjs": {
+   "backed": null,
+   "cases": 6,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 11,
+   "region": "7355d4c30458b3f3",
+   "state": "cases",
+   "unbacked_delegations": []
   },
   "tools/release/updater-host-check.mjs": {
+   "backed": null,
    "cases": 2,
    "covered": [],
+   "declared": null,
    "kind": "suite",
    "refusals": 10,
    "region": "a21241a620ef21d5",
    "state": "cases",
-   "unreadable": [
-    "console.log((r.state === 'current' ? 'ok: ' : 'FAIL: ') + r.state + ' - ' + r.detail);"
-   ]
+   "unbacked_delegations": []
   },
   "tools/release/vendored-live-gate.sh": {
+   "backed": null,
    "cases": 8,
+   "covered": [],
+   "declared": null,
    "kind": "suite",
-   "refusals": 5,
-   "state": "cases"
+   "refusals": 3,
+   "region": "28311bc2dab81cc2",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/verify-existing-draft.sh": {
+   "backed": null,
+   "cases": 9,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 3,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
   },
   "tools/release/verify-published.mjs": {
-   "cases": 4,
+   "backed": null,
+   "cases": 6,
+   "covered": [],
+   "declared": null,
    "kind": "suite",
-   "refusals": 4,
-   "state": "cases"
+   "refusals": 3,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
   },
   "tools/release/verify-release-exact.sh": {
    "backed": null,
@@ -2225,110 +4807,490 @@
    ],
    "declared": null,
    "kind": "suite",
-   "refusals": 20,
-   "region": "ee6dfa7258a8e75c",
+   "refusals": 28,
+   "region": "c24cb5da30bb8a8f",
    "state": "cases",
-   "unbacked_delegations": [],
-   "unreadable": [
-    "echo \"FAIL: $*\"; FAILED=1; }"
-   ]
+   "unbacked_delegations": []
   },
   "tools/release/verify-site.mjs": {
+   "backed": null,
    "cases": 9,
+   "covered": [],
+   "declared": null,
    "kind": "suite",
-   "refusals": 12,
-   "state": "cases"
+   "refusals": 13,
+   "region": "b4fdde81e7a4803a",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/version-agrees.py": {
+   "backed": null,
+   "cases": 11,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 7,
+   "region": "01a2a0a98d048e7e",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/version-document.py": {
+   "backed": null,
+   "cases": 4,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 3,
+   "region": "75f6bb7c633f6fb0",
+   "state": "cases",
+   "unbacked_delegations": []
   },
   "tools/release/version-has-release.sh": {
+   "backed": null,
    "cases": 18,
    "covered": [
     "and no published payload carries version",
     "but there is no",
     "exists only as a draft, so"
    ],
+   "declared": null,
    "kind": "suite",
-   "refusals": 40,
+   "refusals": 41,
    "region": "a8363ccc5d189f4a",
    "state": "cases",
-   "unreadable": []
+   "unbacked_delegations": []
   },
   "tools/release/version-parity.mjs": {
-   "cases": 20,
+   "backed": null,
+   "cases": 27,
+   "covered": [],
+   "declared": null,
    "kind": "suite",
-   "refusals": 3,
-   "state": "cases"
+   "refusals": 5,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
   },
   "tools/release/versioncode-floor.sh": {
-   "cases": 7,
+   "backed": null,
+   "cases": 9,
+   "covered": [],
+   "declared": null,
    "kind": "suite",
-   "refusals": 7,
-   "state": "cases"
+   "refusals": 9,
+   "region": "b60ee0805c28ebd6",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/wait-for-feed.mjs": {
+   "backed": null,
+   "cases": 2,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 3,
+   "region": "b8ea63fdb9f99651",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/web-bytes-guard.sh": {
+   "backed": null,
+   "cases": 12,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 3,
+   "region": "83f6517b9162d21a",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/web-payload-gate.sh": {
+   "backed": null,
+   "cases": 14,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 13,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
   },
   "tools/release/web-tree-stamp.mjs": {
-   "cases": 5,
+   "backed": null,
+   "cases": 7,
+   "covered": [],
+   "declared": null,
    "kind": "suite",
    "refusals": 6,
-   "state": "cases"
+   "region": "483cdbc87d99d4d0",
+   "state": "cases",
+   "unbacked_delegations": []
   },
   "tools/release/window-dots.mjs": {
-   "cases": 1,
+   "backed": null,
+   "cases": 2,
    "covered": [],
+   "declared": null,
    "kind": "suite",
    "refusals": 3,
    "region": null,
    "state": "cases",
-   "unreadable": []
+   "unbacked_delegations": []
   },
   "tools/release/window-title-rule.mjs": {
+   "backed": null,
    "cases": 5,
+   "covered": [],
+   "declared": null,
    "kind": "suite",
    "refusals": 3,
-   "state": "cases"
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/write-build-identity.sh": {
+   "backed": null,
+   "cases": 4,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 12,
+   "region": "e859d503e7fc1a9b",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/release/zip-same-content.sh": {
+   "backed": null,
+   "cases": 4,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 14,
+   "region": "31f175767ad8cf2a",
+   "state": "cases",
+   "unbacked_delegations": []
   },
   "tools/smoke/lucid-island-touch.sh": {
+   "backed": null,
    "cases": 0,
    "covered": [],
+   "declared": null,
    "kind": "runner",
    "refusals": 6,
    "region": null,
    "state": "not-a-suite",
-   "unreadable": []
+   "unbacked_delegations": []
   },
   "tools/smoke/nur-back-row.sh": {
+   "backed": null,
    "cases": 0,
    "covered": [],
+   "declared": null,
    "kind": "runner",
    "refusals": 5,
    "region": null,
    "state": "not-a-suite",
-   "unreadable": []
+   "unbacked_delegations": []
   },
   "tools/splash/eon-offline.sh": {
+   "backed": null,
    "cases": 0,
+   "covered": [],
+   "declared": null,
    "kind": "inline-checked",
    "refusals": 4,
-   "state": "none"
+   "region": null,
+   "state": "none",
+   "unbacked_delegations": []
   },
   "tools/splash/splash-check.sh": {
-   "cases": 9,
+   "backed": null,
+   "cases": 10,
+   "covered": [],
+   "declared": null,
    "kind": "suite",
-   "refusals": 9,
-   "state": "cases"
+   "refusals": 7,
+   "region": "94b659140fdcf460",
+   "state": "cases",
+   "unbacked_delegations": []
   },
   "tools/sw-precache-check.mjs": {
+   "backed": null,
    "cases": 0,
-   "kind": "nobody-runs-it",
+   "covered": [],
+   "declared": null,
+   "kind": "inline-checked",
    "refusals": 4,
-   "state": "none"
+   "region": null,
+   "state": "none",
+   "unbacked_delegations": []
+  },
+  "tools/tests/derive-downloads-loads.sh": {
+   "backed": null,
+   "cases": 15,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 3,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
+  },
+  "tools/tests/version-forward.sh": {
+   "backed": null,
+   "cases": 1,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 13,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": []
   },
   "tools/translation-worker/assert-deployed-names.mjs": {
-   "cases": 8,
+   "backed": null,
+   "cases": 9,
+   "covered": [],
+   "declared": null,
    "kind": "suite",
    "refusals": 5,
-   "state": "cases"
+   "region": "000662a045e65cc7",
+   "state": "cases",
+   "unbacked_delegations": []
   }
  },
- "note": "refusals and self-test assertions per gate file, from tools/ci/lint-fixture-coverage.py; a ratio that may only improve. Both numbers are counts of text, not proof of coverage: a refusal in a shared helper is counted at the helper, and one assertion can exercise several rules. What this record catches is a change that adds a refusal without adding a case.",
+ "note": "refusals and self-test assertions per gate file, from tools/ci/lint-fixture-coverage.py. Both numbers are counts of text, not proof of coverage: a refusal in a shared helper is counted at the helper, and one assertion can exercise several rules. The first column says how much is claimed; proved_red says how much is known - a rule whose removal was watched to turn its case red. That column is empty until somebody does the mutation, and an empty entry means exactly that, not \"not done yet\".",
+ "partial": {
+  "added_with_a_case": [
+   "tools/android/build-apk.sh",
+   "tools/android/gate-home.sh",
+   "tools/android/pin-signer.sh",
+   "tools/android/replace/closing-evidence.sh",
+   "tools/android/replace/lint-fleet-state.py",
+   "tools/android/replace/selftest.sh",
+   "tools/android/tap-field.py",
+   "tools/android/tap-text.py",
+   "tools/ci/android-identity.py",
+   "tools/ci/cancel-run.mjs",
+   "tools/ci/check-workflows.py",
+   "tools/ci/child-failure.mjs",
+   "tools/ci/commit-record.sh",
+   "tools/ci/concurrency-fixture.mjs",
+   "tools/ci/credential-copies.mjs",
+   "tools/ci/dispatch-guard.mjs",
+   "tools/ci/emu-script-shape-test.sh",
+   "tools/ci/expect-refusal.sh",
+   "tools/ci/family-completeness.mjs",
+   "tools/ci/feed-base-check.sh",
+   "tools/ci/fleet-verdicts.py",
+   "tools/ci/lint-asset-names-from-tags.py",
+   "tools/ci/lint-body-writers.py",
+   "tools/ci/lint-cancel-dispatch.py",
+   "tools/ci/lint-child-failures.py",
+   "tools/ci/lint-committed-evidence.py",
+   "tools/ci/lint-direct-publishes.py",
+   "tools/ci/lint-dispatch-through-guard.py",
+   "tools/ci/lint-duplicate-workflow-keys.py",
+   "tools/ci/lint-expression-budget.py",
+   "tools/ci/lint-fleet-state.py",
+   "tools/ci/lint-gate-adapter.py",
+   "tools/ci/lint-gate-exit-adapter.mjs",
+   "tools/ci/lint-gate-exit-bypass.py",
+   "tools/ci/lint-gate-exit-code.py",
+   "tools/ci/lint-id-def-record.py",
+   "tools/ci/lint-no-feed-revert.py",
+   "tools/ci/lint-product-lists.py",
+   "tools/ci/lint-publish-provenance.py",
+   "tools/ci/lint-push-gates.py",
+   "tools/ci/lint-readback-proxy.py",
+   "tools/ci/lint-readback-waits.py",
+   "tools/ci/lint-referenced-paths-exist.py",
+   "tools/ci/lint-release-atomicity.mjs",
+   "tools/ci/lint-secret-guards.py",
+   "tools/ci/lint-served-tree-declarations.mjs",
+   "tools/ci/lint-step-phases.mjs",
+   "tools/ci/lint-step-shape.py",
+   "tools/ci/lint-surface-declarations.mjs",
+   "tools/ci/lint-tree-guard-annotation.py",
+   "tools/ci/lint-unbounded-reads.py",
+   "tools/ci/lint-updater-refusals.py",
+   "tools/ci/lint-workflow-filenames.py",
+   "tools/ci/lint-workflow-shell.py",
+   "tools/ci/nothing-built.sh",
+   "tools/ci/prove-route-no-revert.py",
+   "tools/ci/provenance-check.mjs",
+   "tools/ci/refusals.sh",
+   "tools/ci/require-secret.sh",
+   "tools/ci/require-url.sh",
+   "tools/ci/run-unread-selftests.sh",
+   "tools/ci/scan-permission-failures.mjs",
+   "tools/ci/served-doc-commit.sh",
+   "tools/ci/version-owes-build.mjs",
+   "tools/ci/zero-job-runs.py",
+   "tools/desktop/open-proof.py",
+   "tools/device/signin_stub/harness.sh",
+   "tools/device/signin_stub/run-selftest.sh",
+   "tools/ident/payload-marks.mjs",
+   "tools/lucid-pack-pin.mjs",
+   "tools/release/ai-day-total.mjs",
+   "tools/release/api-flags-test.sh",
+   "tools/release/apk-behind-coverage.py",
+   "tools/release/apk-has-updater.sh",
+   "tools/release/apk-identity-schema.py",
+   "tools/release/apk-identity.py",
+   "tools/release/apk-page-vs-store.sh",
+   "tools/release/assert-live-version.sh",
+   "tools/release/assert-router-shapes.mjs",
+   "tools/release/assert-tag-is-free.sh",
+   "tools/release/assert-worker-source.sh",
+   "tools/release/build-phone-page.mjs",
+   "tools/release/bump-version.mjs",
+   "tools/release/carrier-audit.mjs",
+   "tools/release/check-availability-declarations.mjs",
+   "tools/release/check-inline-scripts.mjs",
+   "tools/release/check-packaged-requires.mjs",
+   "tools/release/check-packaged-requires.selftest.mjs",
+   "tools/release/check-pin-wiring.sh",
+   "tools/release/check-version-agreement.mjs",
+   "tools/release/check-version-docs.mjs",
+   "tools/release/console-id-stamp.mjs",
+   "tools/release/console-page-sync.mjs",
+   "tools/release/console-page-verify.mjs",
+   "tools/release/cortex-gate-verdict.sh",
+   "tools/release/cortex-update-gate.sh",
+   "tools/release/cut-preflight.mjs",
+   "tools/release/datum-tv-parity-check.mjs",
+   "tools/release/deb-sandbox-gate.sh",
+   "tools/release/deb-sandbox-proof.sh",
+   "tools/release/deploy-log-reason.sh",
+   "tools/release/desk-all-three-check.sh",
+   "tools/release/desk-behind-fleet.sh",
+   "tools/release/desk-copy.mjs",
+   "tools/release/desk-tree-matches-site.sh",
+   "tools/release/dex-strings.py",
+   "tools/release/dispatch.sh",
+   "tools/release/dl-hub-route-check.py",
+   "tools/release/dl-static-rules.mjs",
+   "tools/release/engine-start-check.sh",
+   "tools/release/eon-two-press-drive.sh",
+   "tools/release/eon-web-mirror.py",
+   "tools/release/feed-ask-step.sh",
+   "tools/release/feed-newest-assert.mjs",
+   "tools/release/feed-pin-count.mjs",
+   "tools/release/feed-readback-step.sh",
+   "tools/release/first-screen-sidecar.sh",
+   "tools/release/gate/prism-parity-judge.mjs",
+   "tools/release/host-from-config.sh",
+   "tools/release/i18n-fallback-scan.mjs",
+   "tools/release/i18n-known-wrong.mjs",
+   "tools/release/i18n-name-transliterations.mjs",
+   "tools/release/i18n-product-names.mjs",
+   "tools/release/i18n-source-fallback.mjs",
+   "tools/release/i18n-two-jobs.mjs",
+   "tools/release/i18n_gemini_fill.mjs",
+   "tools/release/i18n_write_guard.mjs",
+   "tools/release/ident-offline-executor.py",
+   "tools/release/ident-start-timing.sh",
+   "tools/release/ident-webview.py",
+   "tools/release/in-app-update-discover.sh",
+   "tools/release/like-with-like.mjs",
+   "tools/release/lucid-spend-report.sh",
+   "tools/release/majlis-rooms-rows.sh",
+   "tools/release/manifest-after-feed.sh",
+   "tools/release/no-absolute-path-literal.mjs",
+   "tools/release/no-hand-written-build-id.mjs",
+   "tools/release/no-has-selector.mjs",
+   "tools/release/package-identity.py",
+   "tools/release/page-version-check.py",
+   "tools/release/perm-audit.py",
+   "tools/release/pin-guard.py",
+   "tools/release/prism-payload-page.sh",
+   "tools/release/probe-with-budget.test.sh",
+   "tools/release/publish-platforms.sh",
+   "tools/release/publish-verdict.sh",
+   "tools/release/publish-web-parity.sh",
+   "tools/release/published-versioncode.py",
+   "tools/release/pull-release.sh",
+   "tools/release/refuse-backwards-deploy.selftest.sh",
+   "tools/release/refuse-existing-release.sh",
+   "tools/release/reopen-verdict.sh",
+   "tools/release/room-parity-check.mjs",
+   "tools/release/route-freshness.py",
+   "tools/release/row-bytes-agree.py",
+   "tools/release/served-doc-after-release.sh",
+   "tools/release/signer-identity.py",
+   "tools/release/test_press_rules.mjs",
+   "tools/release/tree-drift.mjs",
+   "tools/release/tv-page-agrees.mjs",
+   "tools/release/update-route-from-bytes.mjs",
+   "tools/release/verify-existing-draft.sh",
+   "tools/release/version-agrees.py",
+   "tools/release/version-document.py",
+   "tools/release/wait-for-feed.mjs",
+   "tools/release/web-bytes-guard.sh",
+   "tools/release/web-payload-gate.sh",
+   "tools/release/write-build-identity.sh",
+   "tools/release/zip-same-content.sh",
+   "tools/tests/derive-downloads-loads.sh",
+   "tools/tests/version-forward.sh"
+  ],
+  "as_of": "2026-12-11",
+  "at": "2026-12-21",
+  "not_recorded_because_no_case": [
+   "tools/android/page-state.py",
+   "tools/android/replace/apk-facts.py",
+   "tools/android/replace/build-probe-apk.sh",
+   "tools/ci/almahdy-vendor-check.mjs",
+   "tools/ci/apply-patch.sh",
+   "tools/ci/host-config-chain.sh",
+   "tools/ci/lint-android-identity.py",
+   "tools/ci/pages-sources.mjs",
+   "tools/ci/push.sh",
+   "tools/device/cortex_layout_probe.mjs",
+   "tools/device/cortex_signin_return_run.sh",
+   "tools/device/lucid-composer-frame.sh",
+   "tools/device/offline-frame.sh",
+   "tools/device/sentrix_signin_return_run.sh",
+   "tools/device/signin_return_run.sh",
+   "tools/device/signin_stub/run.sh",
+   "tools/forge-app-sw-cache.mjs",
+   "tools/i18n/guard-slot-parity.mjs",
+   "tools/new-signing-key.sh",
+   "tools/release/alhayat-bidi-ime.sh",
+   "tools/release/android_webview_tap.py",
+   "tools/release/api-flags.sh",
+   "tools/release/app-feed.mjs",
+   "tools/release/asar-config.py",
+   "tools/release/assert-version-forward.mjs",
+   "tools/release/cut-release.sh",
+   "tools/release/datum-dl-worker/hash-walkback.test.mjs",
+   "tools/release/deb-bin-test.sh",
+   "tools/release/deploy-worker.sh",
+   "tools/release/door-read.sh",
+   "tools/release/eon-web-verify.py",
+   "tools/release/gate-allowance.test.sh",
+   "tools/release/guard-no-native-dialogs.mjs",
+   "tools/release/guard-page-escapes.mjs",
+   "tools/release/i18n-pool-refusal.test.mjs",
+   "tools/release/i18n-script-mismatch.mjs",
+   "tools/release/i18n-second-read-run.mjs",
+   "tools/release/i18n-second-read.mjs",
+   "tools/release/i18n-sense-critical.mjs",
+   "tools/release/i18n_dictionary_candidates.py",
+   "tools/release/lane-url.test.sh",
+   "tools/release/only-the-gate-publishes.sh",
+   "tools/release/page-vs-feed.mjs",
+   "tools/release/pin-def-guard.mjs",
+   "tools/release/push-with-retry.test.sh",
+   "tools/release/stash-hint-fit.sh",
+   "tools/release/voice-previews.sh",
+   "tools/tests/app-feed.sh",
+   "tools/ui/check-vendored.mjs"
+  ],
+  "reread": 278
+ },
+ "proved_red": {},
+ "proved_red_definition": "a rule is proved red when removing it from the gate made a named case fail, and restoring it made the case pass. Per rule, not per file: a file with twelve cases can have one proved rule and eleven unproved ones.",
  "recorded_at": "2026-12-11",
  "recorded_commit": "cc92d2be2"
 }

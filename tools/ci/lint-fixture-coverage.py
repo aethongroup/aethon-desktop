@@ -695,6 +695,61 @@ def main(argv):
               % (len(changes), 'y' if len(changes) == 1 else 'ies',
                  os.path.relpath(RECORD, ROOT), len(was) - len([c for c in changes if c[1] is not None])))
         return 0
+    if '--partial-write' in argv:
+        # A PARTIAL REFRESH, and it says which entries it did not re-read.
+        #
+        # --write refuses while any new file in the tree owes a case, which is the right rule for a file and the
+        # wrong one for a fleet: on 2026-12-21 forty-nine files from other lanes were waiting on cases, so the
+        # record could not be refreshed at all and every number read from it was stale - including the ones
+        # ordering work. A record that re-reads what it can and states plainly what it did not is honest and
+        # stays current; a record frozen until every lane agrees is neither.
+        #
+        # What it will not do is record a new file that owes a case. Those are named, counted and left out, and
+        # the record says the number it covers rather than implying it covers everything.
+        try:
+            prior_doc = json.load(open(RECORD))
+        except (OSError, ValueError):
+            prior_doc = {'files': {}}
+        prior = prior_doc.get('files', {})
+        reread, added, skipped = 0, [], []
+        for rel, cur in now.items():
+            cur.pop('unreadable', None)
+            cur['covered'] = cur.get('covered') or []
+            if rel in prior:
+                prior[rel] = cur; reread += 1
+            elif cur['cases'] > 0:
+                prior[rel] = cur; added.append(rel)
+            else:
+                skipped.append(rel)
+        prior_doc['files'] = prior
+        prior_doc['note'] = ('refusals and self-test assertions per gate file, from tools/ci/lint-fixture-coverage.py. '
+                             'Both numbers are counts of text, not proof of coverage: a refusal in a shared helper is '
+                             'counted at the helper, and one assertion can exercise several rules. The first column '
+                             'says how much is claimed; proved_red says how much is known - a rule whose removal was '
+                             'watched to turn its case red. That column is empty until somebody does the mutation, and '
+                             'an empty entry means exactly that, not "not done yet".')
+        prior_doc.setdefault('recorded_at', datetime.date.today().isoformat())
+        prior_doc.setdefault('recorded_commit', head_commit())
+        prior_doc['proved_red'] = prior_doc.get('proved_red') or {}
+        prior_doc['proved_red_definition'] = ('a rule is proved red when removing it from the gate made a named case '
+                                              'fail, and restoring it made the case pass. Per rule, not per file: a '
+                                              'file with twelve cases can have one proved rule and eleven unproved ones.')
+        prior_doc['partial'] = {
+            'at': datetime.date.today().isoformat(),
+            'reread': reread,
+            'added_with_a_case': sorted(added),
+            'not_recorded_because_no_case': sorted(skipped),
+            'as_of': prior_doc['recorded_at'],
+        }
+        json.dump(prior_doc, open(RECORD, 'w'), indent=1, sort_keys=True)
+        open(RECORD, 'a').write('\n')
+        print('partial refresh: re-read %d entr%s, added %d with a case, left %d new file(s) out because they owe one'
+              % (reread, 'y' if reread == 1 else 'ies', len(added), len(skipped)))
+        print('  the record is current for those %d and as of %s for the rest; it says so in its "partial" block'
+              % (reread + len(added), prior_doc['partial']['as_of']))
+        if skipped:
+            print('  not recorded (new, no case): %s' % ', '.join(sorted(skipped)[:12]) + (' ...' if len(skipped) > 12 else ''))
+        return 0
     if '--write' in argv:
         try:
             prior = json.load(open(RECORD))
