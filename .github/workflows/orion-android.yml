@@ -1064,18 +1064,46 @@ jobs:
         # release that ships a file nobody can find is the failure this asserts against.
         if: steps.build.outputs.signed == 'release' && env.PUBLISH == 'true'
         shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
-          BOUND=40   # 40 rounds x 15 s = 10 minutes
+          # THE TEST IS THE GENERATION, NOT THE CLOCK. A fixed ten-minute bound is shorter than the
+          # feed's own cadence when a release lands just after a generation, and on 2026-12-21 that
+          # read a correct publish as a failure: run 50845067402 published orion-android-v0.6.7 at
+          # 16:54:41Z while the feed's last generation was 16:46:51Z, and forty rounds of fifteen
+          # seconds could not have found a generation that did not exist yet. So the wait passes when
+          # the feed's own `generated` stamp is newer than the release's published_at AND the row
+          # carries this version; ten minutes stays as the cap on how long we wait for that to
+          # happen. A failure now names the generation it last read and the publish it was waiting on.
+          BOUND=40   # 40 rounds x 15 s = 10 minutes, the cap rather than the test
+          TAG="orion-android-v$VERSION"
+          PUB=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq .published_at 2>/dev/null || true)
+          if [ -z "$PUB" ] || [ "$PUB" = "null" ]; then
+            echo "COULD-NOT-RUN: release $TAG has no published_at, so there is no publish time to compare a feed generation against. The next step asserts that the release exists; this one will not guess a time."
+            exit 3
+          fi
+          echo "this run published $TAG at $PUB; the feed generation must be newer than that"
           i=0
-          SEEN=""
+          GEN=""; SEEN=""
           while [ "$i" -lt "$BOUND" ]; do
             i=$((i + 1))
-            SEEN=$(curl -fsS "https://datum-dl.pages.dev/versions.json?cb=$RANDOM" \
-              | python3 -c "import json,sys;d=json.load(sys.stdin);o=(d.get('products') or {}).get('orion') or {};print((((o.get('platforms') or {}).get('android')) or {}).get('version',''))" 2>/dev/null || echo "")
-            echo "feed round $i/$BOUND: products.orion.platforms.android.version='${SEEN:-unreadable}' wanted='$VERSION'"
-            if [ "$SEEN" = "$VERSION" ]; then
-              echo "PASS: the feed offers $VERSION, which is what this run published"
+            read -r GEN SEEN <<<"$(curl -fsS "https://datum-dl.pages.dev/versions.json?cb=$RANDOM" \
+              | python3 -c "
+import json,sys
+d=json.load(sys.stdin)
+o=(d.get('products') or {}).get('orion') or {}
+row=((o.get('platforms') or {}).get('android') or {}).get('version') or ''
+print(d.get('generated') or 'unreadable', row or 'unreadable')
+" 2>/dev/null || echo "unreadable unreadable")"
+            echo "feed round $i/$BOUND: generated='${GEN:-unreadable}' (must be after $PUB) products.orion.platforms.android.version='${SEEN:-unreadable}' wanted='$VERSION'"
+            if [ "$SEEN" = "$VERSION" ] && python3 -c "
+import sys
+from datetime import datetime
+f=lambda s: datetime.fromisoformat(s.replace('Z','+00:00'))
+sys.exit(0 if f(sys.argv[1]) > f(sys.argv[2]) else 1)
+" "$GEN" "$PUB" 2>/dev/null; then
+              echo "PASS: the feed generation $GEN is newer than the publish at $PUB and it offers $VERSION, which is what this run published"
               exit 0
             fi
             sleep 15
@@ -1086,8 +1114,7 @@ jobs:
             echo "FAIL: the feed wait ran $i of $BOUND round(s), so it did not wait the ten minutes it says."
             exit 1
           fi
-          echo "::error::orion-android-v$VERSION published and the feed did not move: products.orion.platforms.android.version still reads '${SEEN:-unreadable}' after ten minutes. The phone will correctly report that there is nothing new, because the number it reads never changed. The feed rebuild is downloads-page.yml, and this workflow's dispatch of it is the step above."
-          exit 1
+          echo "::error::orion-android-v$VERSION published at $PUB and no feed generation newer than that offered it within ten minutes: the last generation read was '${GEN:-unreadable}' and products.orion.platforms.android.version read '${SEEN:-unreadable}'. The phone will correctly report that there is nothing new, because the number it reads never changed. The feed rebuild is downloads-page.yml, and this workflow's dispatch of it is the step above."
 
       - name: A build asked to publish must have published, and a tag must have a release
         # The defect this closes is run 48911928535: dispatched publish=true, prove_update_from=0.5.1, the
