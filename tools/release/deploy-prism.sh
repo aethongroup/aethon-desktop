@@ -891,7 +891,43 @@ echo "== 6/6 route"
 # 2026-12-16, run 49906186049: the site was live on v1a50dd0, the release prism-web-v1a50dd0 was published
 # with its zip, the route served that exact tag, and this line failed the run anyway - which then reported
 # the release as unpublished and told the reader not to redeploy.
-GOTV=$(curl -s -m 20 --connect-timeout 10 "https://aethon-dl.aethongroup.workers.dev/version/prism/web?refresh=1" | tee /tmp/webroute.json | jq -r '.version // empty')
+# A route behind the deploy is the system working, not a defect. Measured 2026-12-21, run 50807842163: the
+# site was live on v7ccba8a at 1.0.150 and this step read prism/web as 1.0.149 a few seconds after the
+# promote; the same URL answered 1.0.150 a minute later. Failing on that made a correct deploy red, and a
+# check that goes red a few times a day for no reason teaches people to read past it. So: poll, print every
+# answer, and only fail when the bound expires - a route that is genuinely stale still fails, later, with the
+# attempts in the log.
+route_read() {
+  curl -s -m 20 --connect-timeout 10 "https://aethon-dl.aethongroup.workers.dev/version/prism/web?refresh=1"
+}
+ROUTE_WAIT_SECONDS="${ROUTE_WAIT_SECONDS:-120}"
+route_ready() {
+  # true when the route already names this build and this version
+  local doc="$1" v b t
+  v=$(printf '%s' "$doc" | jq -r '.version // empty' 2>/dev/null || true)
+  b=$(printf '%s' "$doc" | jq -r '.build // empty' 2>/dev/null || true)
+  t=$(printf '%s' "$doc" | jq -r '.tag // empty' 2>/dev/null || true)
+  [ "$v" = "$PV" ] || return 1
+  if [ -n "$b" ]; then [ "$b" = "$B" ]; else [ "$t" = "prism-web-$B" ]; fi
+}
+attempt=0
+route_deadline=$(( $(date +%s) + ROUTE_WAIT_SECONDS ))
+while :; do
+  attempt=$((attempt + 1))
+  DOC=$(route_read)
+  printf '%s' "$DOC" > /tmp/webroute.json
+  if route_ready "$DOC"; then
+    echo "route: attempt $attempt names $B at $PV"
+    break
+  fi
+  if [ "$(date +%s)" -ge "$route_deadline" ]; then
+    echo "route: attempt $attempt, and $ROUTE_WAIT_SECONDS s of waiting is spent - the route is still behind the deploy"
+    break
+  fi
+  echo "route: attempt $attempt is behind (version $(printf '%s' "$DOC" | jq -r '.version // "unreadable"' 2>/dev/null || echo unreadable)); waiting"
+  sleep 10
+done
+GOTV=$(jq -r '.version // empty' /tmp/webroute.json)
 GOTB=$(jq -r '.build // empty' /tmp/webroute.json 2>/dev/null || true)
 GOTAG=$(jq -r '.tag // empty' /tmp/webroute.json 2>/dev/null || true)
 # The build id is .build when the document carries one and the tag when it does not. Measured 2026-12-16: this
