@@ -56,6 +56,13 @@ on:
         required: true
         default: '8'
         type: string
+  # THE DEFAULT PATH IS THE CLOCK, not a person remembering. 00:20Z is twenty minutes after the Workers AI
+  # pool resets, so a night's fill starts against a whole allocation rather than the end of yesterday's.
+  # A scheduled run has no inputs, so the first step resolves which product tonight's tranche fills: the five
+  # products in the order the language lane set, one a night, by day of year. A dispatch keeps every input it
+  # had and overrides all of it.
+  schedule:
+    - cron: '20 0 * * *'
 permissions:
   contents: read
 concurrency:
@@ -68,7 +75,47 @@ jobs:
     name: Fill one slice, and say what it spent
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    env:
+      # Dispatch inputs win; a scheduled run falls back to what the resolver below chooses. A scheduled run
+      # carries no inputs at all - GitHub fills `inputs` only for a dispatch - so an unguarded `${{ inputs.x }}`
+      # would be an empty string at 00:20Z and the fill would refuse every night, quietly.
+      PRODUCT_IN: $PRODUCT
+      DIR_IN: $DIR
+      REPO_IN: $REPO_IN
+      KIND_IN: $KIND
+      LOCALES_IN: $LOCALES
+      ROUTE_IN: $ROUTE
+      BUDGET_IN: $BUDGET
+      BRANCH_IN: ${{ inputs.branch }}
     steps:
+      - name: Which product tonight, when nobody named one
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -n "${PRODUCT_IN}" ]; then
+            echo "PRODUCT=${PRODUCT_IN}" >> "$GITHUB_ENV"
+            echo "DIR=${DIR_IN}" >> "$GITHUB_ENV"
+            echo "KIND=${KIND_IN}" >> "$GITHUB_ENV"
+            echo "dispatch named $PRODUCT_IN at $DIR_IN, kind $KIND_IN"
+          else
+            # THE ORDER IS THE LANGUAGE LANE'S: cheapest and most embarrassing first. One a night, by day of
+            # year, so a night that cannot finish does not starve the products after it.
+            case $(( 10#$(date -u +%j) % 5 )) in
+              0) P=prism;   D=prism/desk-src/app/i18n;        K=json ;;
+              1) P=eon;     D=eon-web/i18n;                   K=js ;;
+              2) P=cortex;  D=cortex/desk-src/app/i18n;       K=json ;;
+              3) P=ident;   D=ident-web/i18n;                 K=json ;;
+              4) P=sentrix; D=android/sentrix/assets/i18n;    K=json ;;
+            esac
+            echo "PRODUCT=$P" >> "$GITHUB_ENV"
+            echo "DIR=$D" >> "$GITHUB_ENV"
+            echo "KIND=$K" >> "$GITHUB_ENV"
+            echo "tonight's tranche, by day of year: $P at $D, kind $K"
+          fi
+          echo "ROUTE=${ROUTE_IN:-auto}" >> "$GITHUB_ENV"
+          echo "BUDGET=${BUDGET_IN:-8}" >> "$GITHUB_ENV"
+          echo "LOCALES=${LOCALES_IN:-}" >> "$GITHUB_ENV"
+          echo "BRANCH=${BRANCH_IN:-main}" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
 
       # THE PACKS ARE NOT ALWAYS IN THIS REPOSITORY. NUR's live in aethongroup/nur-web, and a dispatch that
@@ -76,10 +123,10 @@ jobs:
       # failure this fleet keeps paying for. When repo names another repository, that tree is checked out and
       # the fill runs inside it; the tool itself still comes from this one, below.
       - name: The product's own repository, when it is not this one
-        if: inputs.repo != ''
+        if: env.REPO_IN != ''
         uses: actions/checkout@v4
         with:
-          repository: ${{ inputs.repo }}
+          repository: $REPO_IN
           path: site-repo
           token: ${{ secrets.RELEASE_TOKEN }}
           fetch-depth: 1
@@ -106,15 +153,15 @@ jobs:
         # and the directory rather than a quiet no-op.
         run: |
           set -uo pipefail
-          if [ -n "${{ inputs.repo }}" ]; then
-            DIR="site-repo/${{ inputs.dir }}"
-            WHERE="${{ inputs.repo }}"
-            [ -d site-repo ] || { echo "FAIL: ${{ inputs.repo }} was named but the checkout produced no site-repo directory, so there is nothing to fill"; exit 1; }
+          if [ -n "$REPO_IN" ]; then
+            DIR="site-repo/$DIR"
+            WHERE="$REPO_IN"
+            [ -d site-repo ] || { echo "FAIL: $REPO_IN was named but the checkout produced no site-repo directory, so there is nothing to fill"; exit 1; }
           else
-            DIR="${{ inputs.dir }}"
+            DIR="$DIR"
             WHERE="$GITHUB_REPOSITORY"
           fi
-          [ -d "$DIR" ] || { echo "FAIL: $WHERE has no ${{ inputs.dir }} in this checkout, so the fill would spend its budget on nothing. Named: repo=$WHERE dir=${{ inputs.dir }}"; exit 1; }
+          [ -d "$DIR" ] || { echo "FAIL: $WHERE has no $DIR in this checkout, so the fill would spend its budget on nothing. Named: repo=$WHERE dir=$DIR"; exit 1; }
           N=$(ls -1 "$DIR" 2>/dev/null | wc -l)
           echo "filling $DIR, $N entries, from $WHERE"
           echo "FILL_DIR=$DIR" >> "$GITHUB_ENV"
@@ -124,20 +171,20 @@ jobs:
         # The script writes the packs it fills into the checkout; nothing is committed from here.
         run: |
           set -uo pipefail
-          args=( "${{ inputs.product }}" "$FILL_DIR" "${{ inputs.kind }}" "${{ inputs.budget_minutes }}" --route "${{ inputs.route }}" )
-          if [ -n "${{ inputs.locales }}" ]; then args+=( --locales "${{ inputs.locales }}" ); fi
+          args=( "$PRODUCT" "$FILL_DIR" "$KIND" "$BUDGET" --route "$ROUTE" )
+          if [ -n "$LOCALES" ]; then args+=( --locales "$LOCALES" ); fi
           # Through the wrapper, so every door call this run makes carries a user agent and a product even if the
           # script's own header line changes: an unnamed client is booked as anonymous, and on 2026-12-21 one
           # anonymous client was 6,497 neurons nobody could attribute to a product or a person.
-          echo "fill: tools/release/i18n-run.sh --product ${{ inputs.product }} node tools/release/i18n_route_fill.mjs ${args[*]}"
-          bash tools/release/i18n-run.sh --product "${{ inputs.product }}" node tools/release/i18n_route_fill.mjs "${args[@]}"
+          echo "fill: tools/release/i18n-run.sh --product $PRODUCT node tools/release/i18n_route_fill.mjs ${args[*]}"
+          bash tools/release/i18n-run.sh --product "$PRODUCT" node tools/release/i18n_route_fill.mjs "${args[@]}"
 
       - name: The product's own check, run on the product's own tree
         # The fleet's bar for a fill is the product's own check-tree, not a count this workflow makes up. NUR's
         # is tools/i18n-chrome.mjs check: a pack may only claim "complete" when every chrome key is filled, none
         # is left as bare English, and every string deliberately left untranslated is named with its reason.
         # A repository that has no such check says so by name rather than passing quietly.
-        if: inputs.repo != ''
+        if: env.REPO_IN != ''
         run: |
           set -uo pipefail
           if [ -f site-repo/tools/i18n-chrome.mjs ]; then
@@ -152,7 +199,7 @@ jobs:
         # The fill writes into a checkout on a runner, and a runner's checkout is thrown away: run 50335207744
         # filled NUR's packs and left them there, so the money bought bytes nobody kept. This commits and pushes
         # them to the product's repository, which is the only place they survive.
-        if: inputs.repo != ''
+        if: env.REPO_IN != ''
         run: |
           set -uo pipefail
           cd site-repo
@@ -165,15 +212,15 @@ jobs:
           git config user.email "ci@aethongroup.dev"
           git add -A
           {
-            echo "i18n: packs filled by the route ${{ inputs.route }}, budget ${{ inputs.budget_minutes }}m"
+            echo "i18n: packs filled by the route $ROUTE, budget $BUDGETm"
             echo
             echo "Filled by .github/workflows/i18n-route-fill.yml run ${{ github.run_id }} in aethongroup/aethon-desktop,"
-            echo "against ${{ inputs.dir }} in this repository. $N path(s) changed. A cell whose back-translation"
+            echo "against $DIR in this repository. $N path(s) changed. A cell whose back-translation"
             echo "disagreed with its key keeps the English and is named in the run's record rather than being"
             echo "written and forgotten."
           } > /tmp/fill-msg.txt
           git commit -q -F /tmp/fill-msg.txt
-          git push origin "HEAD:${{ inputs.branch || 'main' }}" 2>&1 | tail -3
+          git push origin "HEAD:$BRANCH" 2>&1 | tail -3
           echo "committed $N path(s) to $FILL_REPO"
 
       - name: What this run spent, by product and route
@@ -205,7 +252,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: i18n-fill-${{ inputs.product }}-${{ inputs.route }}-${{ github.run_id }}
+          name: i18n-fill-$PRODUCT-$ROUTE-${{ github.run_id }}
           path: |
             ai-spend.jsonl
             /tmp/spend.txt
