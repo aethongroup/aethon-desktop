@@ -2,5 +2,12 @@
   "_why": "A store that must not move while a build is being verified against it. An APK that wraps a page is not a snapshot of that page, so the page has to stand still long enough for the package to be cut and checked against it - and a lane remembering not to push is a habit, not a mechanism. A hold is a committed line naming the version, the reason and what releases it, read by the store's own deploy workflow on every run, whether a push or a dispatch started it. Setting a hold and clearing it are both diffs with a reason on them.",
   "_read_by": "the product's store deploy workflow, as its first step after checkout. While a product is held there, the deploy step and the provenance record are skipped and the run prints the hold - a held store says it is held rather than looking like a broken deploy.",
   "_not_a_version": "A hold names the version the store is standing on. It is not a version to cut against anything else, and it is not a promise about the product's next version.",
-  "holds": {}
+  "holds": {
+    "almahdy": {
+      "version": "1.0.43",
+      "since": "2026-12-21T16:17:07+02:00",
+      "reason": "1.0.43 is published (build v2eb5965, page md5 6ddf4c68) and the store does not move again until the 1.0.43 APK is published and verified against this exact page. This is the one move the cleared entry was for: the yard's payment refusal and the data-ready marker are on the page now, and an APK cut against it will wrap what the store serves.",
+      "release_when": "the 1.0.43 APK is published and verified against this exact page"
+    }
+  }
 }
