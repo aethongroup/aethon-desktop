@@ -145,10 +145,14 @@ jobs:
           # and a one-page installer is the thing this row exists to catch. Two consecutive identical frames
           # mean the ENTER moved nothing, which is the same finding.
           if ($frames.Count -lt 2) { "FAIL: the installer showed " + $frames.Count + " page(s) and the claim is a wizard, so there was no second page to photograph" | Out-File ev/verdict.txt -Encoding utf8; throw ("FAIL: the installer showed " + $frames.Count + " page(s) and the claim is a wizard, so there was no second page to photograph") }
-          $h1 = (Get-FileHash $frames[0].FullName -Algorithm SHA256).Hash
-          $h2 = (Get-FileHash $frames[1].FullName -Algorithm SHA256).Hash
-          if ($h1 -eq $h2) { "FAIL: the second frame is identical to the first, so pressing the default button did not change the page" | Out-File ev/verdict.txt -Encoding utf8; throw "FAIL: the second frame is identical to the first, so pressing the default button did not change the page" }
-          "PASS: the installer showed " + $frames.Count + " page(s) and the second differs from the first" | Out-File -FilePath ev/verdict.txt -Encoding utf8
+          # AT LEAST TWO DISTINCT PAGES, not "frame 2 differs from frame 1". NUR's installer (run 50782488811)
+          # opened on a frame that the first ENTER does not change - a splash - and then advanced on the next
+          # press: frames 3, 4 and 5 all differ. That is a wizard, and calling it a failure was this check being
+          # wrong about installers rather than an installer being wrong. What still fails is a run where every
+          # captured frame is identical, which is the one-page installer this row exists to catch.
+          $distinct = @($frames | ForEach-Object { (Get-FileHash $_.FullName -Algorithm SHA256).Hash } | Sort-Object -Unique).Count
+          if ($distinct -lt 2) { "FAIL: all " + $frames.Count + " frames are identical, so pressing the default button never changed the page and the installer is not a wizard" | Out-File ev/verdict.txt -Encoding utf8; throw ("FAIL: all " + $frames.Count + " frames are identical, so pressing the default button never changed the page and the installer is not a wizard") }
+          "PASS: the installer showed " + $frames.Count + " page(s), " + $distinct + " of them distinct" | Out-File -FilePath ev/verdict.txt -Encoding utf8
 
       - name: The verdict, in a word the caller can read
         if: always()
