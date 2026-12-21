@@ -3,6 +3,26 @@
 Product defects that are not release blockers. Each one names what was observed, how, and what is
 still unknown, so a later cut can pick it up without re-deriving it.
 
+## A desktop leg takes its payload by name, so a bare dispatch builds main instead (measured 2026-12-21)
+
+The CORTEX legs (mac, linux) do not look up the newest payload: `cortex-desk-mac.yml` and
+`cortex-desk-linux.yml` take a `payload` input naming a `cortex-payload-v<build id>` release, because a lookup by
+recency once handed a build a payload cut at an older version with different bytes. The input is declared
+`required: false` in both, so a dispatch with no inputs is accepted with 204 and the run then builds whatever `main`
+holds at that sha, which is not the payload the version was packed from. The Windows leg (`cortex-desk-584.yml`) has
+no payload input at all: it builds from the repo tree and takes `publish`.
+
+The chain for a CORTEX desktop version, in order, with nothing inferred:
+
+1. the site serves the version (`cortex-web-deploy`), and `https://cortex-datum.pages.dev/version.json` reads it;
+2. `release-payload.yml` with `product=cortex` and the version - its tag is the build id the payload holds, so it
+   cannot be typed at dispatch, only read back off the release it created;
+3. the three legs, each with that payload named where it takes one, and `publish: true`;
+4. `cortex-desk-publish.yml` with the version - the only thing that undrafts.
+
+`node build.mjs` is part of step 1, not an afterthought: `cortex/site-src/public/` is committed, and the deploy
+refuses a tree that is not the build of its own source.
+
 ## A fix to a self-updater cannot be proved by the build that carries it (measured 2026-12-21)
 
 The code that performs an update is in the build that is RUNNING, not the one being installed. A 1.0.52 install
