@@ -1,9 +1,9 @@
 {
   "source_repository": "aethongroup/almahdy",
-  "source_commit": "97537823894cbc12091390c56d5a845f56aad1cb",
-  "source_commit_date": "2026-12-21T16:20:12+02:00",
-  "source_commit_subject": "reportread prints what the reader saw in each item cell",
-  "copied_at": "2026-12-21T16:20:32+02:00",
+  "source_commit": "05b02fac936beb8132648f25cc7ba8e221464f66",
+  "source_commit_date": "2026-12-21T16:40:00+02:00",
+  "source_commit_subject": "1.0.44: the install card offers the real APK, in the source tree this time",
+  "copied_at": "2026-12-21T16:40:14+02:00",
   "copied_by": "Instinct, the Al-Mahdi lane",
   "excluded": [
     ".git",
