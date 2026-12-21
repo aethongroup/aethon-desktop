@@ -346,6 +346,18 @@ jobs:
         # So an arrival waits for the generation already in flight and then decides on its own tree, which is
         # what a queue does. Bounded: a stuck run must not hold every later arrival forever, and two decisions
         # are better than none.
+        #
+        # A RELEASE DOES NOT QUEUE BEHIND A PUSH, A SCHEDULE OR A DISPATCH - it queues only behind another
+        # release. The guard exists because of a measured pile-up (2026-12-19: four arrivals in ten minutes,
+        # three cancelled, none finished, the feed answering ORION android 0.5.2 while 0.5.8 was published),
+        # and that pile-up was generations AND publishes racing each other. The publishes are serialised
+        # independently by the deploy jobs' own groups (edge-deploy, deploy-datumhq), so a release may
+        # generate while a push generation is still running; what it must not do is generate over another
+        # release. The reason a release outranks a push is who can see the staleness: a push that waits ten
+        # minutes costs nobody anything, while a published release that waits ten minutes is an installed app
+        # not being offered the build the release page says is out, and the person seeing that has no way to
+        # know it is a queue. Measured 2026-12-21: LUCID 1.10.109 published 15:35:26Z, its run created three
+        # seconds later, and it waited fourteen minutes behind two older push generations.
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           QUEUE_WAIT_SECONDS: '1200'

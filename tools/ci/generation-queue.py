@@ -46,8 +46,26 @@ def decide(self_id, event, runs):
         if newer:
             return "superseded", newer
 
-    # 2. Otherwise: wait for a run that started earlier and is still in flight.
+    # 2. Otherwise: wait for a run that started earlier and is still in flight - EXCEPT that a release does
+    #    not queue behind a push, a schedule or a dispatch.
+    #
+    #    A RELEASE OUTRANKS EARLIER ARRIVALS, and the reason is who can see the staleness. A push that waits
+    #    ten minutes costs nobody anything: its generation is work on a tree that is already in main. A
+    #    published release that waits ten minutes is an installed app not being offered the build the release
+    #    page says is out, and the person who sees that has no way to know it is a queue. Measured
+    #    2026-12-21: LUCID 1.10.109 published at 15:35:26Z, its release run created three seconds later, and
+    #    it sat in this gate for fourteen minutes behind two older push generations while /latest served
+    #    1.10.109 and /version still said 1.10.108.
+    #
+    #    What it still waits for is another RELEASE: two tags are two deliberate acts, and the second must
+    #    not generate over the first. The one-generation-at-a-time rule this gate exists for is kept where
+    #    it matters - the publish jobs carry their own concurrency groups (edge-deploy, deploy-datumhq), so
+    #    two generations may overlap in the CPU and only one publishes at a time. The 2026-12-17 pile-up this
+    #    gate was written for was three generations AND three publishes at once, which those groups now
+    #    prevent independently.
     older = [r for r in rows if r["id"] < self_id and r["status"] in IN_FLIGHT]
+    if event == "release":
+        older = [r for r in older if r["event"] == "release"]
     if older:
         return "wait", older
     return "go", []
@@ -113,9 +131,13 @@ def self_test():
     # A release alone, nothing newer: it goes.
     verdict, _ = decide(10, "release", [])
     ok(verdict == "go", f"a lone release goes ({verdict})")
-    # A release behind an older generation: it waits, as before.
+    # A release behind an older PUSH generation: it goes, because a push that waits costs nobody anything
+    # and a published release that waits is an installed app not being offered the release.
     verdict, _ = decide(10, "release", [{"databaseId": 9, "status": "in_progress", "event": "push"}])
-    ok(verdict == "wait", f"a release behind a generation in flight waits for it ({verdict})")
+    ok(verdict == "go", f"a release does not queue behind a push generation ({verdict})")
+    # A release behind an older RELEASE: it waits, because two tags are two deliberate acts.
+    verdict, _ = decide(10, "release", [{"databaseId": 9, "status": "in_progress", "event": "release"}])
+    ok(verdict == "wait", f"a release still queues behind another release ({verdict})")
     # A release with a NEWER push present: still waits or goes, never superseded.
     verdict, _ = decide(10, "release", [{"databaseId": 11, "status": "in_progress", "event": "push"}])
     ok(verdict != "superseded", f"a newer push does not supersede a release ({verdict})")
