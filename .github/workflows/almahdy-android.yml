@@ -1363,6 +1363,15 @@ jobs:
           # 0 the tag's commit, the asset's bytes and the build identity inside it agree - silent
           # 1 they disagree - the job fails, because that is a release nobody should install
           # 3 it could not be measured - the job carries on and annotates NOT MEASURED with the reason
+          # This step runs on always(), so it also runs when the steps before it were skipped and there is no
+          # tag to record. Handing an empty argument to the script made it print its usage line and exit 2,
+          # which reads as a caller bug (50796021988). Name the missing producer instead: a reader learns where
+          # to look, and the row still says what happened rather than going quiet.
+          if [ -z "${TAG:-}" ]; then
+            echo "NOT MEASURED: the step that names the tag was skipped, so there is no tag to record provenance for. Nothing in this run says which release these bytes belong to."
+            echo "The step that names the tag is 'Name it', which runs only when the gate-store step before it passed; when that step fails, this one has nothing to name."
+            exit 3
+          fi
           bash tools/release/provenance-step.sh "$TAG" --asset "Almahdy-Android-$VERSION-release.apk" --sidecar "Almahdy-Android-$VERSION-release.apk.sha256" --repo "${{ github.repository }}"
 
       - name: Publish the draft, now that its asset is up
@@ -1467,7 +1476,15 @@ jobs:
         # The marker the guard leaves is in this job's temp directory and does not cross a job
         # boundary, so this step sits in the job that called it. In any other job it exits 3 on
         # every run - a real check measuring a job that cannot satisfy it.
-        run: bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN
+        run: |
+          # A skipped prerequisite is the usual reason this fires, and the assertion's own message says the
+          # token was never read without saying why. Name the step that would have read it.
+          rc=0
+          bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN || rc=$?
+          if [ "$rc" -ne 0 ]; then
+            echo "The step that reads RELEASE_TOKEN is 'The token this job needs, read before it is used', which runs only after the release is created; when a step before it fails, no guard call happens and this assertion reports it."
+            exit "$rc"
+          fi
   publish-not-skipped:
     needs: [android, opening-pre12, publish]
     if: always() && inputs.publish == 'true'
