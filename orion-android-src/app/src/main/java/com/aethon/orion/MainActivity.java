@@ -43,6 +43,7 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import androidx.webkit.WebViewAssetLoader;
 import android.widget.FrameLayout;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 
 /**
@@ -629,17 +630,42 @@ public class MainActivity extends Activity {
         ver.setBackgroundColor(Color.parseColor("#99000000"));
         ver.setContentDescription("orion-version-line");
         Log.i(TAG, "version-line=" + ver.getText());
+
+        /* WHICH WEB BUILD THIS PACKAGE CARRIES, in a line of its own above the app version, because
+           they are two different numbers and only one of them used to be visible. The payload is
+           frozen when the APK is cut - gate/fetch-web.py takes the live site at that moment - so an
+           installed app can be days of web builds behind its own versionName, and until this line
+           existed nothing in the app said which web build it held. assets/www/BUILD-STAMP.json is
+           written by the cut itself and names the site build and the moment it was taken. Read from
+           the package, never from the network: the app must be able to say what it is with no
+           connection, which is the same reason the payload is bundled at all. */
+        TextView webLine = new TextView(this);
+        String webBuild = packagedWebBuild();
+        webLine.setText(getString(R.string.web_line, webBuild));
+        webLine.setTextColor(Color.parseColor("#98a2b8"));
+        webLine.setTextSize(11f);
+        webLine.setPadding(18, 6, 18, 6);
+        webLine.setBackgroundColor(Color.parseColor("#99000000"));
+        webLine.setContentDescription("orion-web-line");
+        Log.i(TAG, "web-line=" + webLine.getText());
+        if (webBuild.isEmpty()) webLine.setVisibility(View.GONE);
         ver.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 Updater.checkNow(MainActivity.this);
             }
         });
+        /* The two lines share one column so the web build sits directly above the app version and
+           the version line keeps the bottom corner it has always had. */
+        LinearLayout lines = new LinearLayout(this);
+        lines.setOrientation(LinearLayout.VERTICAL);
+        lines.addView(webLine);
+        lines.addView(ver);
         FrameLayout.LayoutParams vlp = new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
                 android.view.Gravity.BOTTOM | android.view.Gravity.START);
         vlp.setMargins(8, 0, 0, 8);
-        rootView.addView(ver, vlp);
+        rootView.addView(lines, vlp);
 
         /* The window is full screen, so the bars are hidden and swipe back in over the page. Whatever
            the platform reports as a bar or a cutout is padded onto the root view, which puts the
@@ -739,6 +765,42 @@ public class MainActivity extends Activity {
         } catch (Throwable t) {
             Log.i(TAG, "no app for " + uri + ": " + t);
         }
+    }
+
+    /** The ORION web build packaged inside this APK, with the moment it was taken.
+     *
+     *  "" when the package carries neither a BUILD-STAMP.json nor a page stamp: a line that says
+     *  nothing is better than a number nobody can check. The cut writes assets/www/BUILD-STAMP.json
+     *  (.github/workflows/orion-android.yml, "Take the live ORION web and check its viewport"), so
+     *  the first branch is the normal one; the second exists for packages cut before that file did,
+     *  whose page still carries <meta name="build" content="orion-web-vNNN">.
+     */
+    private String packagedWebBuild() {
+        try (java.io.InputStream in = getAssets().open("www/BUILD-STAMP.json")) {
+            java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[4096];
+            int n;
+            while ((n = in.read(buf)) > 0) bos.write(buf, 0, n);
+            org.json.JSONObject o = new org.json.JSONObject(bos.toString("UTF-8"));
+            String stamp = o.optString("stamp", "").trim();
+            String at = o.optString("fetched_at", "").trim();
+            if (stamp.isEmpty()) return "";
+            return at.isEmpty() ? stamp : stamp + ", taken " + at;
+        } catch (Throwable t) {
+            Log.i(TAG, "web-line: no BUILD-STAMP.json in the package (" + t + ")");
+        }
+        try (java.io.InputStream in = getAssets().open("www/index.html")) {
+            byte[] buf = new byte[64 * 1024];
+            int n = in.read(buf);
+            String head = n > 0 ? new String(buf, 0, n, "UTF-8") : "";
+            java.util.regex.Matcher m = java.util.regex.Pattern
+                    .compile("<meta[^>]+name=\"build\"[^>]+content=\"([^\"]+)\"").matcher(head);
+            if (m.find()) return m.group(1);
+            Log.i(TAG, "web-line: the packaged page carries no build meta either");
+        } catch (Throwable t) {
+            Log.i(TAG, "web-line: could not read the packaged page (" + t + ")");
+        }
+        return "";
     }
 
     /** Ask the page to turn a blob: or data: download into bytes and hand them back. */

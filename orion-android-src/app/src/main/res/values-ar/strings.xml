@@ -6,6 +6,7 @@
     <string name="update_later">لاحقًا</string>
     <string name="install_blocked">اسمح لـ ORION بتثبيت التحديثات من الإعدادات، ثم اضغط «حدّث الآن» مرة أخرى.</string>
     <string name="version_line">ORION %1$s</string>
+    <string name="web_line">نسخة الويب %1$s</string>
     <string name="update_checking">جارٍ التحقق من التحديث…</string>
     <string name="update_unreachable">تعذّر الوصول إلى خادم التحديثات. تحقّق من الاتصال ثم اضغط رقم الإصدار مرة أخرى.</string>
     <string name="update_current">لديك أحدث إصدار، %1$s.</string>
