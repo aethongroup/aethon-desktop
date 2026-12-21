@@ -31,7 +31,7 @@ on:
   workflow_dispatch:
     inputs:
       only:
-        description: 'One product label (LUCID, PRISM, FERRY, CORTEX, EON, NUR, ORION, Al-Hayat Room, IDENT, FORGE, DATUM hub). Empty sweeps every declared product.'
+        description: 'One product label (LUCID, PRISM, FERRY, CORTEX, EON, NUR, ORION, Al-Hayat Room, IDENT, FORGE, DATUM hub, MAJLIS). Empty sweeps every declared product.'
         required: false
         default: ''
         type: string
