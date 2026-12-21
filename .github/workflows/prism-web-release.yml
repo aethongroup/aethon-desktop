@@ -117,8 +117,14 @@ jobs:
           # placeholder, and the stamped copy below is checked for $B.
           grep -q 'const CACHE="prism-static-vunstamped"' prism/desk-src/app/sw.js || {
             echo "FAIL: the repo's sw.js carries neither the placeholder nor $B, so this tree cannot be the build being released"; grep -n 'prism-static-v' prism/desk-src/app/sw.js; exit 1; }
+          # --emit-packs, because stamp-build says what it did and means it: "locale packs: NOT regenerated
+          # - a restamp changes the id, not the translations it describes. Pass --emit-packs when the pack
+          # text itself should move." Without it /tmp/out carried 100 .json and no .js, and the check below
+          # failed 98 packs - "cy.js is missing: cy.json has no generated .js" - on a tree whose packs were
+          # fine. Measured 2026-12-21 on vd120999: without the flag 0 .js and 98 failures, with it
+          # "packs ok: 98 .json, 98 generated .js, every one matches its source".
           rm -rf /tmp/out && node tools/release/stamp-build.mjs --src prism/desk-src/app --out /tmp/out \
-            --version-from prism/desk-src/package.json
+            --version-from prism/desk-src/package.json --emit-packs
           # --version-from, and the same authority deploy-prism.sh names (tools/release/deploy-prism.sh:308).
           # Without it stamp-build refuses outright - "no version authority was named" - which is why this
           # workflow could not cut a zip at all, and why prism-web-v329d65a came from the API by hand with a
