@@ -134,6 +134,34 @@ Still unknown: how long the catch-up is. It was under 20 minutes on 2026-12-21 (
 18:13) and the window here is 600 s by default. A deploy that is slower than that is a COULD-NOT-RUN that says so,
 not a press.
 
+## FORGE's Update now removed the app and installed nothing (measured 2026-12-21)
+
+Two pairs, two from-builds, one outcome. 50868080860 (1.0.53 -> 1.0.54) and 50885265809 (1.0.54 -> 1.0.55): the
+app offered the update, downloaded it, matched the sha256, logged the spawn and quit 1.2 s later. A minute after the
+press the install was gone from every root the resolver looks in, and it stayed gone for the next ten minutes:
+
+  C:\Users\runneradmin\AppData\Local\Programs:            (empty - no FORGE directory at all)
+  processes that look like an installer or the app:        (nothing alive)
+  temp installer still present: FORGE-Setup-1.0.55.exe (102540465 bytes)
+
+So the installer ran and exited, having removed the old build and written nothing. It is not a slow install, not a
+read taken too early, and not the uninstall outrunning the install - there was nothing left running to finish it.
+
+The cause is the spawn, not the argument list: 1.0.54 spawned the installer while its own exe was still running and
+quit on a 1.2 s timer, so the installer began replacing an install whose files were still held. `/S --updated` was
+already correct and did not save it, which is why the earlier fix looked complete and was not.
+
+The fix is the shared handoff every other shell uses, tools/desktop/shared/apply-update.cjs: a command that pings
+127.0.0.1 five times so the app exits and releases its exe, runs the installer with /wait and /S, records the
+installer's exit code in apply-update.log beside the installer, then starts the app again itself. CORTEX has shipped
+that shape since 5.162.18 and its 5.162.20 -> 5.162.21 proof passed; FORGE never got the copy. The first FORGE build
+with it is 1.0.56, so the first pair that can pass is 1.0.56 -> 1.0.57 - 1.0.56 cannot prove itself.
+
+Unknown, and worth measuring before anyone calls it closed: whether a real desktop behaves the same way. The runner
+has no interactive session and the app there is launched with a debugging port; the installer's handling of a
+running app is what differs. What is not unknown is that 1.0.55, published with the old handoff, is the build every
+older FORGE install is being offered.
+
 ## CORTEX's updater is proven end to end (measured 2026-12-21)
 
 CORTEX 5.162.20 -> 5.162.21, proof run 50866822500, sweep 50866701817 green. Installed CORTEX-Setup-5.162.20-69.exe
