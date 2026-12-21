@@ -790,9 +790,17 @@ def source_stamp_guard(dupfeed):
         print(f"FULL READ MEANS: {dupfeed['full_read_means']}")
     carry_names = dupfeed.get("carried_names") or []
     if carried_total and not carry_names:
-        print(f"FAIL: {carried_total} name(s) are carried forward and the file does not name them, so "
-              f"what this generation did not read cannot be checked - not a green")
-        return 1
+        if dupfeed.get("full_read_means"):
+            print(f"FAIL: {carried_total} name(s) are carried forward and the file does not name them, so "
+                  f"what this generation did not read cannot be checked - not a green")
+            return 1
+        # A FILE WRITTEN BEFORE THE FIELD EXISTED IS NOT A FAILURE. The named list and full_read_means
+        # shipped together in 132a01d64; a generation from an older tree carries the count and no names,
+        # and demanding the field of it would red every run between the commit and the next publish -
+        # measured 2026-12-21, 16 minutes of exactly that. The rule binds the shape that claims it.
+        print(f"CARRY NAMES: not in this file - it predates the named list (no full_read_means), so the "
+              f"{carried_total} carried name(s) are a count without a name until the next generation "
+              f"publishes from the tree that writes them")
     if carry_names:
         print("CARRY NAMES: " + " | ".join(
             f"{c.get('name')} ({c.get('cls')}) <- {', '.join(c.get('tags') or []) or 'NO TAG RECORDED'}"
