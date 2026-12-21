@@ -788,3 +788,4 @@
 {"surface":"datum-dl","deployment_id":"b94270d7-a77f-487b-bfd9-d6a8a18ded63","commit":"09e39e61c1d97f1134f16c29d01d4f7dbcafbc14","run_id":50896564073,"workflow":"downloads-page.yml","at":"2026-12-21T21:03:53.489Z"}
 {"surface":"datum-dl","deployment_id":"43d36a6d-645c-4733-ac0f-42a9ff632383","commit":"c99e8846c5b5ea1834f37e54f75a15bdce1e1959","run_id":50898304699,"workflow":"downloads-page.yml","at":"2026-12-21T21:12:32.050Z"}
 {"surface":"datum-dl","deployment_id":"9fffff17-d6c8-47b3-b14e-9eb05220c9f7","commit":"bca9178bee6392f4996120777ddaf7d3b8cc3702","run_id":50901106727,"run_conclusion":"failure","failed_step":"Record this deployment here, where it happened","workflow":"downloads-page.yml","at":"2026-12-21T21:24:44.507Z"}
+{"surface":"datum-dl","deployment_id":"2d506682-e66c-40f3-8477-58d70e21915e","commit":"09e39e61c1d97f1134f16c29d01d4f7dbcafbc14","run_id":50903113335,"workflow":"downloads-page.yml","at":"2026-12-21T21:33:39.526Z"}
