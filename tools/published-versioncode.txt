@@ -27,7 +27,7 @@
 app.ferry 1018 minor1000
 app.sentrix 20273 minor100   # IDENT ships under this applicationId and its identity document names the product sentrix: one app continuing one series, not two products sharing a line.
 com.aethon.almahdy 10032 minor100
-com.aethon.eon 11233 minor100
+com.aethon.eon 11234 minor100
 com.aethon.lucid 20030 minor1000
 com.aethon.nur 10015 minor100
 com.aethon.omniverse 58709 minor100   # CORTEX
