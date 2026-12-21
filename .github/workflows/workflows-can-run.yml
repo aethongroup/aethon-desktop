@@ -94,6 +94,53 @@ jobs:
           plant 'matrix.label == A' matrix
           plant 'secrets.TOKEN != 0' secrets
           plant 'env.MODE == x' env
+      - name: The secret-guard assertion cannot outrun the read it asserts on
+        # Measured 2026-12-21: cortex-desk-584.yml's publish job asserted RELEASE_TOKEN with `if: always()`
+        # while the read was gated on inputs.publish, so a proving run executed the assertion with nothing to
+        # assert and no checkout to run the script from, and died at exit 127 on a build that had passed every
+        # check. The rule has to refuse the planted case and accept the gated one, or it is a rule nobody has
+        # seen work. The fixtures are heredocs, not printf: a nested single quote in a printf format ends the
+        # string and the case then tests something else.
+        run: |
+          set -e
+          tmp=$(mktemp -d)
+          cat > "$tmp/guard.yml" <<'YAML'
+          name: planted-guard
+          on: push
+          jobs:
+            a:
+              runs-on: ubuntu-latest
+              steps:
+                - name: read
+                  if: inputs.publish == 'true'
+                  run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why "publishing"
+                - name: assert
+                  if: always()
+                  run: bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN
+          YAML
+          sed -i 's/^          //' "$tmp/guard.yml"
+          if python3 tools/ci/check-workflows.py "$tmp/guard.yml" >/dev/null 2>&1; then
+            echo "FAIL: the checker accepted an always() secret-guard assertion over a conditional read"; exit 1
+          fi
+          cat > "$tmp/guard-ok.yml" <<'YAML'
+          name: planted-guard-ok
+          on: push
+          jobs:
+            a:
+              runs-on: ubuntu-latest
+              steps:
+                - name: read
+                  if: inputs.publish == 'true'
+                  run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why "publishing"
+                - name: assert
+                  if: always() && inputs.publish == 'true'
+                  run: bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN
+          YAML
+          sed -i 's/^          //' "$tmp/guard-ok.yml"
+          if ! python3 tools/ci/check-workflows.py "$tmp/guard-ok.yml" >/dev/null 2>&1; then
+            echo "FAIL: the checker refused the assertion gated like its read, so it would refuse the fixed shape too"; exit 1
+          fi
+          echo "PASS: the checker refuses a secret-guard assertion broader than its read and accepts the matching one"
       - name: The tree-wipe rule can go red
         # The rule that stops a step from following `git rm -rf .`. It has to refuse the planted case, or it is a
         # rule nobody has seen work - and the case it protects against cost a twelve-minute Windows build on

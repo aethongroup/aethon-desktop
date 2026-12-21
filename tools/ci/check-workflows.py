@@ -14,6 +14,10 @@ the matrix context is not offered to jobs.<job_id>.if, so on 2026-12-21 a sweep 
 "<path> / No jobs were run", 0.0s, five times, and this check passed each time because the file was
 valid YAML. A parse check cannot see an expression GitHub will not evaluate; this one rule can.
 
+It also refuses a secret-guard assertion whose `if:` is broader than the guarded read it asserts on: on a
+proving run the read is skipped, so the assertion has nothing to assert and no checkout to run from, and the
+run goes red at exit 127 for a step that was never needed. Measured on 2026-12-21 in cortex-desk-584.yml.
+
 It also refuses a step that empties the working tree unless it is the last step of its job. On 2026-12-19 the
 CORTEX 5.87.7 Windows job ran its evidence-branch step (`git checkout --orphan`, `git rm -rf .`) and then the
 secret-guard assertion after it, which found no tools/ci/require-secret.sh to run and died at exit 127 - on a
@@ -109,6 +113,54 @@ def context_outside_its_place(doc):
     return found
 
 
+
+# An assertion that runs when nothing was read reports a failure that is not one. On 2026-12-21 the CORTEX
+# 5.87.10 publish job asserted RELEASE_TOKEN had been read through the guard with `if: always()`, while both
+# the guarded read and the checkout the script lives in are gated on inputs.publish. A publish=false run -
+# the one a proving build uses - therefore ran `bash tools/ci/require-secret.sh` against a file that was not
+# on disk and died at exit 127, turning a run whose build had passed every check red for a step that had
+# nothing to assert. The build job in the same file already carried the right condition.
+GUARDED_READ = re.compile(r"require-secret\.sh\s+([A-Z][A-Z0-9_]{2,})\b")
+ALWAYS = ("", "always()")
+
+
+def _cond(step):
+    c = step.get("if")
+    return "" if c is None else str(c).strip()
+
+
+def guard_assert_mismatch(doc):
+    """[(job, assert step, its condition, the read's condition)] where the assertion is broader than the read."""
+    found = []
+    for job_name, job in (doc.get("jobs") or {}).items():
+        if not isinstance(job, dict):
+            continue
+        reads = {}
+        for step in (job.get("steps") or []):
+            if not isinstance(step, dict):
+                continue
+            run = str(step.get("run") or "")
+            if "--assert-guarded" in run:
+                continue
+            m = GUARDED_READ.search(run)
+            if m and "--why" in run:
+                reads.setdefault(m.group(1), _cond(step))
+        for step in (job.get("steps") or []):
+            if not isinstance(step, dict):
+                continue
+            run = str(step.get("run") or "")
+            if "--assert-guarded" not in run:
+                continue
+            cond = _cond(step)
+            if cond not in ALWAYS:
+                continue
+            narrower = {k: v for k, v in reads.items() if v not in ALWAYS}
+            if narrower:
+                found.append((job_name, str(step.get("name") or "unnamed step"), cond,
+                              ", ".join("%s on `%s`" % (k, v) for k, v in narrower.items())))
+    return found
+
+
 files = sys.argv[1:] or sorted(glob.glob(".github/workflows/*.yml") + glob.glob(".github/workflows/*.yaml"))
 if not files:
     print("NOT RUN: no workflow files to check")
@@ -136,6 +188,17 @@ for f in files:
                   "jobs.<job_id>.if, so the file is refused when GitHub compiles it and every push produces a run "
                   "named after the path with no job in it - the 2026-12-21 sweep did exactly that five times. %s."
                   % (f, job_name, ctx, expr[:120], ctx, JOB_IF_FORBIDDEN.get(ctx, "move the test onto the step")))
+        continue
+    mismatched = guard_assert_mismatch(doc)
+    if mismatched:
+        bad += 1
+        for job_name, step_name, cond, read_cond in mismatched:
+            print("FAIL %s: job %s asserts a secret was read through the guard (\"%s\") with `if: %s`, while "
+                  "the read it asserts on runs %s. A run where that read is skipped - the proving run every "
+                  "workflow is expected to offer - then executes the assertion with nothing to assert and no "
+                  "checkout to run the script from, which is exit 127 on a build that passed everything. "
+                  "Gate the assertion exactly like the read it asserts on: `if: always() && <the read's "
+                  "condition>`." % (f, job_name, step_name, cond or "nothing", read_cond))
         continue
     wipes = wipe_after_wipe(doc)
     if wipes:
