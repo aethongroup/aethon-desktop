@@ -237,6 +237,26 @@ public class MainActivity extends Activity {
     android.util.Log.i("ForgeOpen", "handoff " + u.getHost()); try { startActivity(new Intent(Intent.ACTION_VIEW, u)); android.util.Log.i("ForgeOpen", "started"); } catch (ActivityNotFoundException e) { android.util.Log.i("ForgeOpen", "no-handler"); }
   }
 
+  /* The last insets the window reported, kept so they can be handed over again once the page can take
+     them: the first ones arrive during the first layout, before the document exists. */
+  private int lastInsetT = -1, lastInsetR = -1, lastInsetB = -1, lastInsetL = -1;
+
+  private void pushInsetsToPage(int t, int r, int b, int l) {
+    lastInsetT = t; lastInsetR = r; lastInsetB = b; lastInsetL = l;
+    pushLastInsets();
+  }
+
+  private void pushLastInsets() {
+    try {
+      if (web == null || lastInsetT < 0) return;
+      final String js = "window.__aethonInsets&&window.__aethonInsets({top:" + lastInsetT
+          + ",right:" + lastInsetR + ",bottom:" + lastInsetB + ",left:" + lastInsetL + "})";
+      web.post(new Runnable() { public void run() {
+        try { web.evaluateJavascript(js, null); } catch (Throwable t) {}
+      } });
+    } catch (Throwable t) {}
+  }
+
   private void immersive(){try{View v=getWindow().getDecorView();v.setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);}catch(Exception e){}}
   @Override public void onWindowFocusChanged(boolean f){super.onWindowFocusChanged(f);if(f)immersive();}
   @Override protected void onCreate(Bundle b) {
@@ -246,6 +266,27 @@ public class MainActivity extends Activity {
     web = new WebView(this);
     android.widget.FrameLayout root = new android.widget.FrameLayout(this); root.addView(web, new android.widget.FrameLayout.LayoutParams(-1, -1)); setContentView(root);
     immersive();
+    /* THE NUMBERS GO TO THE PAGE. This window is immersive, so the bars overlap the page, and until now
+       the page had only env(safe-area-inset-*) to keep out from under them - which on Android is the
+       display cutout and nothing else: 0 on a phone without a notch, whatever the status bar takes. The
+       listener measures the window's real insets and hands them over; the page takes the larger of them
+       and env() at each edge. Device pixels leave here; the page divides by devicePixelRatio. */
+    root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+      @Override public android.view.WindowInsets onApplyWindowInsets(View v, android.view.WindowInsets in) {
+        try {
+          int t, r, bo, l;
+          if (Build.VERSION.SDK_INT >= 30) {
+            android.graphics.Insets sb = in.getInsets(android.view.WindowInsets.Type.systemBars() | android.view.WindowInsets.Type.displayCutout());
+            t = sb.top; r = sb.right; bo = sb.bottom; l = sb.left;
+          } else {
+            t = in.getSystemWindowInsetTop(); r = in.getSystemWindowInsetRight();
+            bo = in.getSystemWindowInsetBottom(); l = in.getSystemWindowInsetLeft();
+          }
+          pushInsetsToPage(t, r, bo, l);
+        } catch (Throwable t) { }
+        return in;
+      }
+    });
     web.setBackgroundColor(0xFF0B0D12);
     WebSettings s = web.getSettings();
     s.setJavaScriptEnabled(true);
@@ -282,6 +323,10 @@ public class MainActivity extends Activity {
       @Override public void onPageStarted(WebView v, String url, android.graphics.Bitmap f) { v.evaluateJavascript(HOOK, null); }
       @Override public void onPageFinished(WebView v, String url) {
         v.evaluateJavascript(HOOK, null);
+        /* The insets usually arrive before this point, and a call into a page that is still loading is
+           dropped - PRISM measured exactly that on its own shell. Now that the page takes the numbers, the
+           last ones are handed over once it can take them. */
+        pushLastInsets();
         // What the page is actually laid out against, read from the running app:
         // the CSS viewport it got, and the four safe-area insets it can see. The
         // window is immersive, so the bars overlap the page and env() is the only
