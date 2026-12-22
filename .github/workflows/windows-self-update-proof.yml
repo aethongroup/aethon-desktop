@@ -88,7 +88,7 @@ on:
         # shared shell's native dialog, and the first Room row pressed the dialog because auto tries it
         # first. A row that claims the page path has to say so, or it is a second measurement of the
         # dialog wearing the page's name.
-        description: 'Which surface to press. auto: native dialog first, then the page (what every row did before this input). page: only the in-page control, and a run that finds none refuses instead of pressing a dialog. dialog: only the native dialog.'
+        description: 'Which answer to give. auto: native dialog first, then the page, and press Update now. page: the in-page control and the confirmation it raises. dialog: only the native dialog. later: press Later instead of updating, then quit and relaunch to see whether the app offers the same build again (the next step does that part).'
         required: false
         default: 'auto'
         type: choice
@@ -96,6 +96,7 @@ on:
           - auto
           - page
           - dialog
+          - later
 permissions:
   contents: read
 concurrency:
@@ -425,6 +426,15 @@ jobs:
             else { Write-Host "the app exited" }
           } else { Write-Host "the app had already exited" }
           if ($rc -ne 0) { Write-Host "::error::no update control was pressed for ${{ inputs.label }} (press script exit $rc)"; exit $rc }
+      - name: After Later - quit, relaunch, and see whether the offer comes back
+        # A person who presses Later is promised the app will ask again. This is the only step that can see
+        # whether it does: the version on disk cannot tell a build that was never offered again from one the
+        # person declined, and nothing else in this file relaunches the app.
+        if: ${{ inputs.press == 'later' }}
+        shell: pwsh
+        run: |
+          & ./tools/desktop/proof/after-later.ps1 -Label "${{ inputs.label }}" -AppExe "$env:APPEXE" -FromVersion "${{ inputs.from_version }}" -ToVersion "${{ inputs.to_version }}"
+
       - name: The app's own update log, whatever happened
         # The press step can fail before the log is ever read - it did on the first run of this file, and the
         # run then said only "no notice appeared", which is the one thing the log would have explained.
@@ -444,6 +454,16 @@ jobs:
           $ok = $false
           $empty = $true
           $startedAt = Get-Date
+          if ("${{ inputs.press }}" -eq "later") {
+            # This row pressed Later on purpose. The version is not expected to move, so report what the install
+            # says and leave the verdict to the Later-path step, which is the only one that can see whether the
+            # offer came back after a relaunch.
+            . ./tools/release/resolve-install.ps1
+            $rl = Resolve-Install -Product "${{ inputs.label }}"
+            Write-Host ("version before: '{0}', version after: '{1}', expected to stay '{0}' because this row pressed Later" -f "${{ inputs.from_version }}", $rl.FileVersion)
+            Write-Host "LATER-PATH: this row did not take the update; staying on ${{ inputs.from_version }} is the expected outcome, not a failure"
+            exit 0
+          }
           # The same resolver the before-read used, so the number after the update is read the same way as
           # the number before it. An exe hunt here would be a second opinion nobody asked for.
           . ./tools/release/resolve-install.ps1

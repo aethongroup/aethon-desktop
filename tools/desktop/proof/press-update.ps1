@@ -42,7 +42,7 @@ param(
   # one is not a measurement of the other. auto is what every row did before this parameter existed: the
   # native dialog first, then the page. page presses only the in-page control and refuses rather than
   # falling back, so a page row cannot quietly become a dialog row. dialog presses only the dialog.
-  [ValidateSet('auto','page','dialog')][string]$PressMode = 'auto'
+  [ValidateSet('auto','page','dialog','later')][string]$PressMode = 'auto'
 )
 
 $ErrorActionPreference = 'Continue'
@@ -182,7 +182,7 @@ function Press-Page {
 
 # ---- a native dialog, pressed by the name on its button --------------------------------------------
 function Press-Dialog {
-  param([int]$procId)
+  param([int]$procId, [string]$Names = '^(Update now|Open the download|تحديث الآن|تحديث|Install|Install update)$')
   if (-not $procId) { return $false }
   try { Add-Type -AssemblyName UIAutomationClient -ErrorAction Stop } catch { Write-Host ("dialog: UI Automation unavailable here (" + $_.Exception.Message + "); a native offer cannot be pressed by name"); return $false }
   try { Add-Type -AssemblyName UIAutomationTypes -ErrorAction Stop } catch {}
@@ -202,7 +202,7 @@ function Press-Dialog {
   Write-Host ("dialog: this app's buttons: " + ($names -join ' | '))
   foreach ($b in $btns) {
     $n = [string]$b.Current.Name
-    if ($n -match '^(Update now|Open the download|تحديث الآن|تحديث|Install|Install update)$') {
+    if ($n -match $Names) {
       $pat = $null
       if ($b.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$pat)) {
         $pat.Invoke()
@@ -292,7 +292,7 @@ public class ProofDialog {
   Write-Host ("dialog: the Win32 fallback could not be compiled here (" + $_.Exception.Message + ")")
 }
 function Press-DialogWin32 {
-  param([int]$procId, [string]$label = '')
+  param([int]$procId, [string]$label = '', [string]$Names = '^(Update now|Open the download|تحديث الآن|تحديث|Install|Install update)$')
   if (-not $win32Ready) { return $false }
   $btns = @()
   if ($procId) { $btns = @([ProofDialog]::Buttons([uint32]$procId)) }
@@ -311,7 +311,7 @@ function Press-DialogWin32 {
   $names = @(); foreach ($b in $btns) { $names += $b[1] }
   Write-Host ("dialog (win32): buttons: " + ($names -join ' | '))
   foreach ($b in $btns) {
-    if ($b[1] -match '^(Update now|Open the download|تحديث الآن|تحديث|Install|Install update)$') {
+    if ($b[1] -match $Names) {
       [ProofDialog]::Click([int64]$b[0]) | Out-Null
       Write-Host ("dialog (win32): pressed '" + $b[1] + "' in '" + $b[2] + "'")
       return $true
@@ -330,6 +330,28 @@ $pageHow = ''
 $pagePressedAt = $null
 $connected = Connect-Page -port $Port -seconds 45
 Write-Host ("waiting up to {0}s for this app to offer an update (press mode '{1}')" -f $WaitOfferSeconds, $PressMode)
+$laterNames = '^(Later|لاحقا|لاحقاً|Not now|Remind me later)$'
+if ($PressMode -eq 'later') {
+  # A Later row measures the other answer to the same dialog. It presses Later and nothing else, and it does
+  # not wait for a handoff: declining is the point, so the app is expected to stay open and do nothing.
+  while ((Get-Date) -lt $deadline) {
+    if (-not $LogPath) { $LogPath = Find-UpdateLog $LogPath; if ($LogPath) { Write-Host ("log: found at " + $LogPath); Set-LogEnv $LogPath } }
+    if ((Press-Dialog -procId $ProcessId -Names $laterNames) -or (Press-DialogWin32 -procId $ProcessId -label $Label -Names $laterNames)) {
+      $pressed = $true; $pressedHow = 'Later in the native dialog'; break
+    }
+    if (Log-Says $LogPath $offerPattern) { Write-Host 'the app says it offered an update; looking for the Later button' }
+    Start-Sleep -Seconds 3
+  }
+  if (-not $pressed) {
+    Write-Host ("COULD-NOT-PRESS: after {0}s no dialog offered a Later button, so nothing was declined and nothing here is a verdict." -f $WaitOfferSeconds)
+    exit 3
+  }
+  Write-Host '--- what this app and this page showed'
+  if ($LogPath) { Write-Host ("app log: " + $LogPath); Read-LogTail $LogPath 40 | ForEach-Object { Write-Host ('  ' + $_) } }
+  Write-Host ("PRESSED: " + $pressedHow)
+  Write-Host 'later: declining is the point, so this run does not wait for a handoff; the next step quits and relaunches the app'
+  exit 0
+}
 while ((Get-Date) -lt $deadline) {
   if (-not $LogPath) { $LogPath = Find-UpdateLog $LogPath; if ($LogPath) { Write-Host ("log: found at " + $LogPath); Set-LogEnv $LogPath } }
   if ($PressMode -ne 'page' -and ((Press-Dialog -procId $ProcessId) -or (Press-DialogWin32 -procId $ProcessId -label $Label))) { $pressed = $true; $pressedHow = 'native dialog'; break }
