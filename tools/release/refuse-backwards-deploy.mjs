@@ -32,27 +32,13 @@
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
+/* The lineage decision is shared, not owned here: every deploy path has the same hole - a queued run from
+   before a fix landing over a newer tree - and a lane that deploys a page can call order()/lineage() from this
+   one module instead of writing its own comparison. See tools/release/deploy-lineage.mjs. */
+import { lineage, order } from './deploy-lineage.mjs';
 
-/* The ordering decision, handed the case that got through on 2026-12-22. A guard nobody has watched refuse
-   the real shape is a guard whose teeth are assumed. */
-if (process.argv.includes('--self-test')) {
-  const cases = [
-    /* the stale queued run: its stamp is the newest on the site, its commit is the older tree */
-    [{ inWhen: 200, liveWhen: 100, inCommit: 'aaaaaaa', liveCommit: 'bbbbbbb', descends: 'yes' }, 'superseded', 'a stale run whose stamp is newer than the live one but whose commit the live tree contains'],
-    [{ inWhen: 100, liveWhen: 200, inCommit: 'bbbbbbb', liveCommit: 'aaaaaaa', descends: 'backwards' }, 'allow', 'a newer tree published after the live one, whatever the stamps say'],
-    [{ inWhen: 100, liveWhen: 200, inCommit: 'aaaaaaa', liveCommit: 'aaaaaaa', descends: 'not established' }, 'covered', 'the same commit, published by a sibling run after this one generated'],
-    [{ inWhen: 200, liveWhen: 100, inCommit: 'aaaaaaa', liveCommit: 'aaaaaaa', descends: 'not established' }, 'allow', 'the same commit, this run is the later generation'],
-    [{ inWhen: 100, liveWhen: 200, inCommit: 'aaaaaaa', liveCommit: 'bbbbbbb', descends: 'not established' }, 'older', 'an unknown lineage whose stamp is older than the live one'],
-    [{ inWhen: 200, liveWhen: 100, inCommit: 'aaaaaaa', liveCommit: 'bbbbbbb', descends: 'not established' }, 'allow', 'an unknown lineage whose stamp is newer than the live one - the case the stamps can still settle'],
-  ];
-  let bad = 0;
-  for (const [input, want, what] of cases) {
-    const got = order(input);
-    if (got === want) console.log('PASS: ' + what);
-    else { console.log(`FAIL: ${what} - order() said ${got}, wanted ${want} (${JSON.stringify(input)})`); bad++; }
-  }
-  process.exit(bad ? 1 : 0);
-}
+/* The cases that exercise order() live beside it, in deploy-lineage.mjs, so there is one set of them and not
+   two that can drift. Run: node tools/release/deploy-lineage.mjs --self-test */
 
 const args = process.argv.slice(2);
 const dir = args[0];
@@ -76,46 +62,6 @@ const parse = (v) => {
   const t = Date.parse(String(v || ''));
   return Number.isFinite(t) ? t : null;
 };
-
-/* WHICH TREE IS NEWER IS A QUESTION ABOUT COMMITS, NOT ABOUT CLOCKS. Until 2026-12-22 this guard ordered two
-   builds by their `generated` stamps, and that is true only while the later stamp always comes from the later
-   tree. It does not: a run that sat in the queue generates its tree LATE from an OLD commit, so its stamp is
-   the newest thing on the site and the tree underneath it is the oldest. Measured that day - run 51044818773
-   was created at 11:22Z from commit 7c6506b8a, before the fix in 919d94520, waited in the queue, generated at
-   11:40:44Z and deployed over a site already serving 919d94520. Every stamp said it was newer. The route it
-   removed - the orbit digest alias - answered 404 fifteen minutes after it had been verified live.
-   So descendancy decides first, and the stamps only break the tie they can actually break: the same commit,
-   or a lineage git cannot establish. */
-function lineage(older, newer) {
-  const known = (c) => /^[0-9a-f]{7,64}$/i.test(String(c || ''));
-  if (!known(older) || !known(newer)) return 'not established';
-  const ask = () => {
-    try {
-      execFileSync('git', ['merge-base', '--is-ancestor', older, newer], { stdio: 'ignore' });
-      return 'yes';
-    } catch (e) {
-      return e && e.status === 1 ? 'no' : 'not established';
-    }
-  };
-  let answer = ask();
-  if (answer === 'not established') {
-    /* A shallow checkout does not hold the other commit. Ask for it once, shallowly, and ask again: a guard
-       that cannot see the lineage is allowed to say so, but it is not allowed to say so before trying. */
-    try {
-      execFileSync('git', ['fetch', '--quiet', '--depth=50', 'origin', newer], { stdio: 'ignore' });
-      answer = ask();
-    } catch { /* still unknown; the caller treats that as unknown */ }
-  }
-  return answer;
-}
-
-/* The whole ordering decision, pure, so --self-test can hand it the case that failed. */
-export function order({ inWhen, liveWhen, inCommit, liveCommit, descends }) {
-  if (inCommit && liveCommit && inCommit === liveCommit) return inWhen < liveWhen ? 'covered' : 'allow';
-  if (descends === 'yes') return 'superseded';        // the live tree is a later one: this run is behind it
-  if (descends === 'backwards') return 'allow';       // this run's tree is the later one: forward
-  return inWhen < liveWhen ? 'older' : 'allow';
-}
 
 const inWhen = parse(incoming.generated);
 if (inWhen === null) {
