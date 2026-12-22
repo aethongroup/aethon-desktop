@@ -92,7 +92,11 @@ jobs:
           sudo apt-get install -y -f >/tmp/apt-fix.log 2>&1 || true
           PKG=$(dpkg-deb -f "$DEB" Package)
           dpkg -s "$PKG" >/dev/null 2>&1 || { echo "FAIL: $PKG is not installed after apt and dpkg -f, so nothing could be started"; tail -20 /tmp/apt.log /tmp/dpkg.log /tmp/apt-fix.log 2>/dev/null; exit 1; }
-          EXEC=$(dpkg-deb -c "$DEB" | awk '/\.\/opt\/.*\/[a-z-]+$/ {print $6; exit}')
+          # dpkg-deb writes the whole listing; piping it into awk and exiting early kills the writer and, under
+          # pipefail, fails the step with "tar: stdout: write error" before anything was measured - which is
+          # what the first run of this probe did.
+          dpkg-deb -c "$DEB" >/tmp/contents.txt 2>/dev/null || true
+          EXEC=$(awk '/\.\/opt\/.*\/[a-z-]+$/ {print $6; exit}' /tmp/contents.txt)
           [ -n "$EXEC" ] || EXEC=/opt/LUCID/lucid-desktop
           [ -x "$EXEC" ] || { echo "FAIL: the installed app is not at $EXEC, so there is nothing to start"; exit 1; }
           echo "exec: $EXEC"
