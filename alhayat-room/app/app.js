@@ -919,30 +919,25 @@ function viewSubjects() {
     <button class="btn-sm quiet" data-go="classroom">${t("classroom_open")}</button>
   </section>` : ""}
   <div class="second one">
-  <section class="sect subgrid">
+  <section class="sect srows">
   ${window.CONTENT.subjects.map((s) => {
     const d = subjDetail(s);
-    return `<div class="subcard">
-      <div class="subcard-h">
-        <span class="ic p${s.id}">${window.APPICON(s.id, 30) || s.code}</span>
-        <div class="tx"><b dir="auto">${tt(s.name)}</b><small dir="auto">${tt(s.desc)}</small></div>
-        <span class="pct">${d.pct}%</span>
+    /* A ROW, NOT A CARD. Six cards of the same weight under one hero is the defect: the reader gets no entry point
+       and every subject claims the same importance. A row carries the same facts - the name, the counts, the next
+       lesson, the percentage - in a line of type separated by a rule, so the hero is the only surface on the screen
+       and the eye has somewhere to start. The bar is neutral, not accent: one accent paint per screen, on the one
+       action, and six bars in the accent colour is the same defect one level down. */
+    return `<div class="srow" data-go="subject/${s.id}">
+      <span class="ic p${s.id}">${window.APPICON(s.id, 28) || s.code}</span>
+      <div class="tx">
+        <b dir="auto">${tt(s.name)}</b>
+        <small dir="auto">${d.done} ${t("of")} ${d.total} ${t("lessons")} · ${d.exDone} ${t("of")} ${d.exTotal} ${t("exercises")}${d.minsLeft ? " · " + d.minsLeft + " " + t("minutes") : ""}</small>
+        <em dir="auto">${d.next ? t("next_lesson") + ": " + tt(d.next.title) : t("all_done")}</em>
       </div>
-      <div class="bar"><i style="width:${d.pct}%"></i></div>
-      <div class="smeta">
-        <span class="chip">${d.done} ${t("of")} ${d.total} ${t("lessons")}</span>
-        <span class="chip">${d.exDone} ${t("of")} ${d.exTotal} ${t("exercises")}</span>
-        <span class="chip">${d.minsLeft ? d.minsLeft + " " + t("minutes") : t("done")}</span>
-      </div>
-      <div class="sline"><span>${t("next_lesson")}</span><b dir="auto">${d.next ? tt(d.next.title) : t("all_done")}</b></div>
-      <div class="sline"><span>${t("last_opened")}</span><b dir="auto">${d.last ? tt(d.last.title) : t("not_started")}</b></div>
-      <div class="sbtns">
-        ${d.next ? `<button class="btn-sm quiet" data-go="lesson/${d.last && lessonDone(d.last) < 1 ? d.last.id : d.next.id}">${d.last ? t("resume") : t("start")}</button>` : ""}
-        <button class="btn-sm plain" data-go="subject/${s.id}">${t("all_lessons")} · ${d.total}</button>
-      </div>
+      <span class="pct">${d.pct}%</span>
+      <span class="srow-go" aria-hidden="true">‹</span>
     </div>`;
   }).join("")}</section>
-
   </div>`;
 }
 

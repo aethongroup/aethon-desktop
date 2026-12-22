@@ -1,9 +1,9 @@
 {
- "version": "1.5.103",
- "webVersion": "1.5.103",
+ "version": "1.5.104",
+ "webVersion": "1.5.104",
  "date": "2026-12-22",
  "notes": {
-  "ar": "الأسطح: لون واحد مسطّح بدل الجرادينت، وظل واحد بدل ظلين، ونصف قطر واحد من التوكن بدل 22px. الزجاج زي ما هو.",
-  "en": "Surfaces: one flat fill instead of a gradient, one shadow instead of two, one radius from the token instead of 22px. Glass unchanged."
+  "ar": "المواد: الست مواد بقوا صفوف تحت الخط، والهيرو بس هو السطح الوحيد في الشاشة.",
+  "en": "Subjects: the six subjects are rows under the rule now, and the hero is the only surface on the screen."
  }
 }

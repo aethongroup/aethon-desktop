@@ -334,6 +334,34 @@ html[data-theme="light"] .banner .go.ghost{color:var(--accent-strong)}
 .st b{display:block;font-family:'JetBrains Mono';font-size:16px;font-weight:700;color:var(--accent);letter-spacing:-.5px}
 .st b span{font-size:10px;color:var(--txt-55);font-weight:500}
 .st small{display:block;font-size:9.5px;color:var(--txt-55);margin-top:3px}
+/* ---------- rows, not cards ----------
+   A list of six cards at one radius and one weight is a wall: the reader gets no entry point, and the hero above it
+   is competing with six copies of itself. A row carries the same facts in type - name, counts, the next lesson, the
+   percentage - separated by a hairline instead of a surface, so the screen has ONE surface (the hero) and the list
+   reads as a list. The bar is neutral on purpose: one accent paint per screen, and six accent bars is the same defect
+   one level down. */
+/* ---------- a spine for the content ----------
+   On a computer the screen was full-width and every block was pushed to the edges: the hero's text at the far right,
+   its three numbers at the far left, and 400px of nothing between them. That is what "content that does not fill the
+   screen" looks like from the inside - not empty space at the bottom, but a column with no width. One measure, centred,
+   and everything on every screen takes it. */
+#view > .hd, #view > .hero, #view > .fold, #view > .sect, #view > .classrow, #view > .second{max-width:1120px;margin-inline:auto}
+@media (min-width:1080px){#view > .hd, #view > .hero, #view > .fold, #view > .sect, #view > .classrow{width:100%}}
+
+/* the list is a grid of rows that fills the width on a computer, and one column on a phone */
+.srows{display:grid;grid-template-columns:1fr;column-gap:44px}
+@media (min-width:1080px){.srows{grid-template-columns:1fr 1fr}}
+.srow{display:flex;align-items:center;gap:12px;padding:12px 2px;border-bottom:1px solid var(--line);cursor:pointer;
+  -webkit-tap-highlight-color:transparent}
+.srow:active{background:rgba(255,255,255,.03)}
+.srow .ic{width:36px;height:36px;border-radius:var(--r-sm);display:grid;place-items:center;flex:0 0 auto;
+  background:var(--accent-soft);border:1px solid var(--accent-line);color:var(--accent);font-family:'Cairo';font-weight:800;font-size:11px}
+.srow .tx{flex:0 1 auto;min-width:0}
+.srow .tx b{display:block;font-size:14.5px;font-weight:700;color:var(--txt)}
+.srow .tx small{display:block;margin-top:3px;font-size:11px;color:var(--txt-55)}
+.srow .tx em{display:block;margin-top:4px;font-style:normal;font-size:11.5px;color:var(--txt-70,var(--txt-55))}
+.srow .pct{font-family:'JetBrains Mono';font-size:12.5px;font-weight:700;color:var(--txt-55);min-width:34px;text-align:end;flex:0 0 auto}
+.srow-go{color:var(--txt-40,var(--txt-55));font-size:16px;line-height:1;flex:0 0 auto;padding-inline-start:2px}
 .subcard{margin-top:10px;background:var(--glass);border:1px solid var(--line);border-radius:var(--r-lg);padding:13px 14px;backdrop-filter:blur(16px)}
 .subcard-h{display:flex;align-items:center;gap:11px}
 .subcard-h .ic{width:42px;height:42px;border-radius:var(--r-sm);display:grid;place-items:center;background:var(--accent-soft);border:1px solid var(--accent-line);color:var(--accent);font-family:'Cairo';font-weight:800;font-size:11.5px;flex:0 0 auto}
@@ -1309,8 +1337,11 @@ html[data-theme="light"] .ws .ws-out pre{background:#F7FAFE}
 .hero-side .hs b span{font-size:12px;color:var(--txt-55)}
 .hero-side .hs small{font-size:10.5px;color:var(--txt-55)}
 @media(min-width:1080px){
-  .hero-band{grid-template-columns:minmax(0,1fr) auto;align-items:end;column-gap:40px}
-  .hero-side{flex-direction:row;gap:34px;justify-content:flex-end}
+  /* the band's two columns hug each other: the title column takes its own width and the numbers start where the
+     title ends. With 1fr on the title, a short headline left 400px of nothing between the words and the numbers,
+     which reads as an empty screen even though every element is on it. */
+  .hero-band{grid-template-columns:auto minmax(0,1fr);align-items:end;column-gap:44px}
+  .hero-side{flex-direction:row;gap:34px;justify-content:flex-start}
 }
 .hero-k{font-size:12px;letter-spacing:.16em;color:var(--muted);display:flex;gap:10px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
 .hero-chip{font-size:11px;letter-spacing:.06em;border:1px solid var(--line);border-radius:999px;padding:2px 9px;color:var(--muted)}
