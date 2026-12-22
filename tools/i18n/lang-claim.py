@@ -58,6 +58,23 @@ def packs_in(path):
         n += 1
     return (n, has_en)
 
+def complete_maps(nat):
+    """The maps that carry every English key.
+
+    The record beside this tool states them, and a live measurement does not: the census emits per-map
+    rows, not a summary. Reading only the record printed "complete maps: none" beside a measurement of
+    Arabic at 218 of 218 keys - the line contradicting the table under it. So a map is complete when its
+    own row carries every key, and the record is used only when there are no rows to read.
+    """
+    if nat.get('complete_maps'):
+        return nat['complete_maps']
+    rows = nat.get('rows') or []
+    total = nat.get('english_keys')
+    if not rows or not total:
+        return []
+    return [r['tag'] for r in rows if r.get('keys') == total]
+
+
 def measure_native(path):
     """Call the census tool for a native dictionary. Returns its parsed row, or {'unmeasured': reason}."""
     tool = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'redline-tr-census.py')
@@ -135,7 +152,7 @@ def report(rows):
                 print('%-8s native dictionary: %d maps over %d English keys, %d of %d cells fall back to English, '
                       'complete maps: %s, hand-written by a person: %s;%s'
                       % (r['product'], nat['maps'], nat['english_keys'], nat['fallback_cells'], nat['cells'],
-                         ', '.join(nat.get('complete_maps') or []) or 'none', ', '.join(hand) or 'none named', src))
+                         ', '.join(complete_maps(nat)) or 'none', ', '.join(hand) or 'none named', src))
         if not r['claims']:
             # A product measured through a native dictionary has no pack count to print, and printing
             # "0 pack(s) ship" beside it would say zero languages again in the line below the one that
