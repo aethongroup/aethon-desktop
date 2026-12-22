@@ -40,6 +40,24 @@ BYPASS_WHY=""
 #       rebase cannot change that answer, though a deploy can - which is fine here, because a deploy is not what
 #       this loop is racing. If it ever grows a "is the base ahead of the deployed shell" row, it comes off this list.
 CONTENT_RULES=" build-id routes-current console-rebuilds version-owes-its-build generated-tree ident-changelog workflow-shell "
+
+# THE CONFIRMATION NEEDS ITS OWN ENVIRONMENT, AND IT IS BETTER TO SAY SO BEFORE THE PUSH THAN AFTER IT.
+# Measured 2026-12-22: a push landed and then printed "COULD-NOT-RUN: the push was not confirmed against the API
+# (token unset)", because GH_TOKEN was not exported into this process while the push itself went out over the
+# clone's own credential. The push was fine and the line was honest, but the reader learned after the fact that
+# the confirmation had never been possible. So the token is resolved here, before the gate, from GH_TOKEN or from
+# the remote's URL when the clone carries one, and when neither exists the push says up front what it will not be
+# able to prove. The token is never printed, only whether there is one and where it came from.
+if [ -z "${GH_TOKEN:-}" ]; then
+  _REMOTE_FOR_TOKEN=$(git remote get-url "${2:-origin}" 2>/dev/null || git remote get-url origin 2>/dev/null || true)
+  GH_TOKEN=$(printf '%s' "$_REMOTE_FOR_TOKEN" | sed -n 's#.*://[^:/]*:\([^@]*\)@.*#\1#p')
+  if [ -n "${GH_TOKEN:-}" ]; then
+    echo "push.sh: GH_TOKEN is not set; the API confirmation will use the credential this clone's remote carries"
+  else
+    echo "push.sh: WARNING: no GH_TOKEN and no credential in the remote URL, so after the push this script will not be able to prove the remote carries it. It will say COULD-NOT-RUN rather than PUSH CONFIRMED. Export GH_TOKEN to get the proof."
+  fi
+  export GH_TOKEN
+fi
 GATE_SLUGS=""
 if [ "${1:-}" = "--no-gate" ]; then
   shift
