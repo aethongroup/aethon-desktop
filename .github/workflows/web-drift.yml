@@ -92,6 +92,35 @@ jobs:
             site: https://aethon-eon.pages.dev
             tag_prefix: eon-android-v
             workflow: eon-android-build.yml
+          # PRISM and IDENT were absent from this matrix until 2026-12-22, and absence is why their drift
+          # went unseen: the fleet check that reads all three readings found PRISM's package carrying vc7d738d
+          # while its site served v76e9376, and IDENT's carrying veac6a49 while its site served vbb69319. Neither
+          # row existed here, so nothing measured them and nothing reported them. A product missing from this
+          # matrix is not a product without drift; it is a product nobody looked at.
+          #
+          # Both are report-only to begin with, for the same reason FORGE and EON are: the measure has to be
+          # shown working on the product before a dispatcher is allowed to act on it. What each needs to become
+          # auto is named on its own row, and neither is a copy of another product's style.
+          - product: prism
+            auto: false
+            site: https://prism-axd.pages.dev
+            tag_prefix: prism-android-v
+            workflow: prism-build-android.yml
+            tree: prism/desk-src/app/build.gradle
+            # To become auto this row needs PRISM's payload style, which is not LUCID's: prism-build-android.yml
+            # takes payload_tag, tag, version, version_code and repackage, where LUCID's derives the code itself
+            # and takes no repackage. repackage=true re-cuts the same payload, so a dispatcher must pass false
+            # for a new payload and true only when the payload is unchanged - a decision, not a derivation.
+          - product: ident
+            auto: false
+            site: https://ident-web.pages.dev
+            tag_prefix: ident-android-v
+            workflow: ident-android.yml
+            tree: ident-web/version.json
+            # To become auto this row needs a decision, not a style: ident-android.yml cuts a store build and a
+            # full build, each with its own version, versionCode and tag (six required inputs), and which
+            # store/full pairing a given payload is meant to become is the caller's choice. A dispatcher that
+            # guessed it would publish one of the two under the other's name.
     steps:
       - uses: actions/checkout@v4
         with:

@@ -1374,10 +1374,19 @@ h2 .tpl-mk { width: 20px; height: 20px; color: var(--gold); vertical-align: -3px
    share one code path, in portrait and in landscape (the side insets matter when the notch is at the
    edge). Values are set here once, at the end of the sheet, so every earlier rule picks them up. */
 :root {
-  --sat: env(safe-area-inset-top, 0px);
-  --sab: env(safe-area-inset-bottom, 0px);
-  --sal: env(safe-area-inset-left, 0px);
-  --sar: env(safe-area-inset-right, 0px);
+  /* THE FOUR INSETS COME FROM TWO SOURCES AND THE LARGER ONE WINS.
+     env(safe-area-inset-*) is what the browser reports; on Android it describes the display cutout and
+     nothing else, so it is 0 on a phone without a notch whatever the status bar takes. The Android shell
+     measures the window's real insets and hands them to the page (window.__aethonInsets, called from
+     MainActivity) in device pixels; the page divides them by devicePixelRatio once, at that boundary, and
+     writes CSS pixels into these variables. Neither source is trusted alone - a browser has no push, a phone without a
+     notch has no env(), and a phone that reports both must not be padded twice.
+     --env-sa* exists so a machine with no notch can be made to report one and both halves measured. It is
+     undefined in production and must stay that way. */
+  --sat: max(var(--env-sat, env(safe-area-inset-top, 0px)), var(--native-sat, 0px));
+  --sab: max(var(--env-sab, env(safe-area-inset-bottom, 0px)), var(--native-sab, 0px));
+  --sal: max(var(--env-sal, env(safe-area-inset-left, 0px)), var(--native-sal, 0px));
+  --sar: max(var(--env-sar, env(safe-area-inset-right, 0px)), var(--native-sar, 0px));
 }
 #topbar { height: calc(48px + var(--sat)); padding-top: var(--sat); padding-inline: calc(10px + var(--sal)) calc(10px + var(--sar)); }
 #screen { top: calc(48px + var(--sat)); padding-inline: var(--sal) var(--sar); }
