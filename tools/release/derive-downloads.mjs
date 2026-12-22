@@ -6031,7 +6031,15 @@ for (const [alias, target] of RENAMED) {
       aliasShapes.add(shape);
       const want = targetDest.get(shape);
       if (want === undefined) continue;              // the target has no such shape: nothing to compare against
-      if (dest !== want) stale.push(`${family}${alias}/${shape} names ${dest} where ${family}${target}/${shape} names ${want}`);
+      /* The destination is compared with the alias's own name swapped for the target's, because the two
+         rules legitimately name different paths for the same build: /version/alhayat/win answers
+         /version/alhayat/windows while /version/alhayat-room/win answers /version/alhayat-room/windows, and
+         those are the same build reached by the two names. A literal comparison called that a mismatch and
+         stopped the whole generation on 2026-12-22, which left the live feed frozen on an older release and
+         a stale row naming a file its release no longer carried. Normalising the name keeps the teeth: a
+         rule pointing at a genuinely different build still differs after the swap. */
+      const same = (a, b) => a === b || a.split(`/${alias}/`).join(`/${target}/`) === b;
+      if (!same(dest, want)) stale.push(`${family}${alias}/${shape} names ${dest} where ${family}${target}/${shape} names ${want}`);
     }
     if (stale.length) {
       console.error(`FAIL: ${alias} is in ALIASES and ${stale.length} of its ${family}* rule(s) name a different build than ${target}'s rule for the same shape, so an old link would land on a stale build:`);
