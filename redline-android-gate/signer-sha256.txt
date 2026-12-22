@@ -1,0 +1,13 @@
+# The certificate every REDLINE APK must carry.
+#
+# Read from the last two published APKs, and cross-checked against the v2 signing block rather than
+# trusting one tool. If a build is signed by anything else it is a different app to Android: it will
+# not install over the one already on a phone, and the update it ships is a reinstall that loses data.
+#
+# Compared by tools/android/apk-release-audit.sh, which takes this value as its second argument and
+# prints the certificate it read whether or not they match.
+#
+# Published APKs this was read from: 0.8.57 / 0.8.56
+# This one is already pinned in redline-android-release.yml as the expected_cert default; this file is
+# the same number in the place every product keeps it.
+59c08e3b0037f07812338db05a598895c3ec58f991ccc1d95bee1ae8c61c87f8

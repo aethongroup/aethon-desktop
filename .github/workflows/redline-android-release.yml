@@ -254,7 +254,12 @@ jobs:
           # The four facts and the certificate, read out of the file rather than the tree, and held to the key
           # published builds carry, which the dispatch names. An APK signed with anything else cannot install
           # over what people already have, so it is not published at all.
-          bash tools/android/apk-release-audit.sh "$APK" "${{ inputs.expected_cert || '59c08e3b0037f07812338db05a598895c3ec58f991ccc1d95bee1ae8c61c87f8' }}"
+          WANT_CERT="${{ inputs.expected_cert }}"
+          # The pin lives in redline-android-gate/signer-sha256.txt, beside every other product's, so the
+          # number a build is checked against is in the tree rather than in a workflow input default. The
+          # input still wins when a run plants a different one on purpose.
+          [ -n "$WANT_CERT" ] || WANT_CERT="$(cat redline-android-gate/signer-sha256.txt)"
+          bash tools/android/apk-release-audit.sh "$APK" "$WANT_CERT"
           sha256sum "$APK" | awk '{print $1}' > "$APK.sha256"
           echo "APK=$APK" >> "$GITHUB_ENV"
 

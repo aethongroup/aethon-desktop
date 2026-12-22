@@ -1,0 +1,12 @@
+# The certificate every NUR APK must carry.
+#
+# Read from the last two published APKs, and cross-checked against the v2 signing block rather than
+# trusting one tool. If a build is signed by anything else it is a different app to Android: it will
+# not install over the one already on a phone, and the update it ships is a reinstall that loses data.
+#
+# Compared by tools/android/apk-release-audit.sh, which takes this value as its second argument and
+# prints the certificate it read whether or not they match.
+#
+# Published APKs this was read from: 1.0.15 / 1.0.14
+
+a79789081692efbf81ddc22fe735a14ee3638f2635b47d6729169ffbba191c8d

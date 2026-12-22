@@ -6,6 +6,7 @@
 # not that the release manifest lacks it. The only evidence is the artefact.
 #
 # usage: bash tools/android/apk-release-audit.sh <apk> [expected-cert-sha256]
+#        SIGNER_ONLY=1 bash tools/android/apk-release-audit.sh <apk> <expected-cert-sha256>   certificate only
 #
 # Asserts, on the packaged file:
 #   usesCleartextTraffic is absent
@@ -102,6 +103,10 @@ aapt2 dump xmltree --file AndroidManifest.xml "$APK" > "$TREE" 2>/dev/null || {
   echo "COULD-NOT-RUN: aapt2 could not read the manifest out of $APK"; exit 3; }
 
 bad=0
+# SIGNER_ONLY=1 runs the certificate comparison and nothing else. A release workflow that already
+# asserts its own manifest facts needs the pin, not a second opinion about the manifest, and a check
+# that fails for a reason unrelated to the question it was added for is how a gate gets bypassed.
+if [ "${SIGNER_ONLY:-0}" != "1" ]; then
 if grep -qi 'usesCleartextTraffic' "$TREE"; then
   echo "FAIL: the release manifest declares usesCleartextTraffic, which a shipped build must not carry"; bad=1
 else
@@ -125,6 +130,8 @@ else
   grep -qi 'provider' "$TREE" && grep -qi 'authorities' "$TREE" \
     && echo "PASS: a provider is declared" \
     || { echo "FAIL: no provider is declared, so nothing can hand the downloaded file to the installer by content URI (a product that installs by PackageInstaller session declares INSTALL_PATH=session instead)"; bad=1; }
+fi
+
 fi
 
 echo "--- signing certificate, read from the file ---"

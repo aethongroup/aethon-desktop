@@ -1,0 +1,13 @@
+# The certificate every EON APK must carry.
+#
+# Read from the last two published APKs, and cross-checked against the v2 signing block rather than
+# trusting one tool. If a build is signed by anything else it is a different app to Android: it will
+# not install over the one already on a phone, and the update it ships is a reinstall that loses data.
+#
+# Compared by tools/android/apk-release-audit.sh, which takes this value as its second argument and
+# prints the certificate it read whether or not they match.
+#
+# Published APKs this was read from: 1.12.34 / 1.12.33
+# EON and PRISM carry the same key. That is not a copy-paste error: both are signed with the same
+# certificate, CN=Sentrix, O=Aethon Group, and the last two published APKs of each agree on it.
+fa3ea50ea74847ac9a012dfff90d55360c59c11c54535726c7fe74ffa3944e76

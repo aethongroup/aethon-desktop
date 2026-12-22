@@ -1,0 +1,12 @@
+# The certificate every AlMahdy APK must carry.
+#
+# Read from the last two published APKs, and cross-checked against the v2 signing block rather than
+# trusting one tool. If a build is signed by anything else it is a different app to Android: it will
+# not install over the one already on a phone, and the update it ships is a reinstall that loses data.
+#
+# Compared by tools/android/apk-release-audit.sh, which takes this value as its second argument and
+# prints the certificate it read whether or not they match.
+#
+# Published APKs this was read from: 1.0.48 / 1.0.47
+
+c7b197270ca95800f522f544436aaed56cb579abe06d493a2857e213a1b57fda

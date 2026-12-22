@@ -1,0 +1,12 @@
+# The certificate every LUCID APK must carry.
+#
+# Read from the last two published APKs, and cross-checked against the v2 signing block rather than
+# trusting one tool. If a build is signed by anything else it is a different app to Android: it will
+# not install over the one already on a phone, and the update it ships is a reinstall that loses data.
+#
+# Compared by tools/android/apk-release-audit.sh, which takes this value as its second argument and
+# prints the certificate it read whether or not they match.
+#
+# Published APKs this was read from: 1.10.115 / 1.10.110
+
+e3ff8677e91b091af53be524363734a8daee037bd37e25e4d58c2935ad05245f
