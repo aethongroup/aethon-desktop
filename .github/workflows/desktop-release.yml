@@ -2238,6 +2238,13 @@ jobs:
         # through it gets the provenance line the fleet's six original paths already carried.
         if: always()
         shell: bash
+        # THE STEP NEEDS A TOKEN. It reads the release list to measure provenance, and gh without
+        # GH_TOKEN answers "To use GitHub CLI in a GitHub Actions workflow, set the GH_TOKEN
+        # environment variable" - so on 2026-12-22 the desktop 1.5.70 finalize could not look at all
+        # and said so only as a warning beside the Node deprecation notices. Read-only: it lists
+        # releases and, when a release could not be measured, records that on the release body.
+        env:
+          GH_TOKEN: ${{ github.token }}   # release-guard-ok: reads the release list and annotates the release body; it publishes nothing
         run: |
           bash tools/release/provenance-step.sh "${{ inputs.tag }}" --repo "${{ github.repository }}"
 

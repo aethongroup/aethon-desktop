@@ -36,6 +36,17 @@ map_rc() {  # map_rc <code> <reason> ; prints the annotation the job needs and r
 
 GH_BIN=${PROVENANCE_GH:-gh}
 
+# A STEP THAT CANNOT AUTHENTICATE IS NOT A BLIND INSTRUMENT, IT IS A BROKEN ONE. The three endings below
+# are about a release the check looked at and could not measure; this is the check not being able to look
+# at anything at all, because gh has no token. On 2026-12-22 the desktop 1.5.70 finalize ran this without
+# GH_TOKEN, so gh answered "To use GitHub CLI in a GitHub Actions workflow, set the GH_TOKEN environment
+# variable", and that came out as a warning between Node deprecation notices. A missing token is a defect
+# in the step, so it is an error with the same could-not-look sentence, and it is not swallowed.
+if [ -z "${GH_TOKEN:-}${GITHUB_TOKEN:-}" ] && [ "${1:-}" != "--self-test" ] && [ "${PROVENANCE_ALLOW_NO_TOKEN:-}" != "1" ]; then
+  echo "::error::COULD NOT LOOK: the release list could not be read (gh has no GH_TOKEN in this step), so $* was not measured"
+  exit 2
+fi
+
 # A publish job that goes green on a measurement it never made is the quiet version of the failure this
 # wrapper was written to stop. The job stays green - an instrument outage must not become an outage of its
 # own - but the release itself now says so, where anyone who reads it will see it. Body only: no asset, no
@@ -75,13 +86,13 @@ self_test() {
   for code in 0 1 3; do
     printf '#!/bin/sh\necho "stub says %s"\nexit %s\n' "$code" "$code" > "$d/stub$code.sh"; chmod +x "$d/stub$code.sh"
   done
-  out=$(PROVENANCE_VERIFY="$d/stub0.sh" "$0" t-v1 --repo x/y 2>&1); rc=$?
+  out=$(GH_TOKEN=stub PROVENANCE_VERIFY="$d/stub0.sh" "$0" t-v1 --repo x/y 2>&1); rc=$?
   [ $rc -eq 0 ] || { echo "self-test FAILED: an agreeing release failed the job (rc=$rc)"; fails=$((fails+1)); }
   printf '%s' "$out" | grep -q '::' && { echo "self-test FAILED: an agreeing release printed an annotation"; fails=$((fails+1)); }
-  out=$(PROVENANCE_VERIFY="$d/stub1.sh" "$0" t-v1 --repo x/y 2>&1); rc=$?
+  out=$(GH_TOKEN=stub PROVENANCE_VERIFY="$d/stub1.sh" "$0" t-v1 --repo x/y 2>&1); rc=$?
   [ $rc -eq 1 ] || { echo "self-test FAILED: a disagreeing release did not fail the job (rc=$rc)"; fails=$((fails+1)); }
   printf '%s' "$out" | grep -q '::error::' || { echo "self-test FAILED: a disagreeing release did not annotate an error"; fails=$((fails+1)); }
-  out=$(PROVENANCE_VERIFY="$d/stub3.sh" "$0" t-v1 --repo x/y 2>&1); rc=$?
+  out=$(GH_TOKEN=stub PROVENANCE_VERIFY="$d/stub3.sh" "$0" t-v1 --repo x/y 2>&1); rc=$?
   [ $rc -eq 0 ] || { echo "self-test FAILED: an unmeasurable release failed the job (rc=$rc) - that is the outage this wrapper exists to prevent"; fails=$((fails+1)); }
   printf '%s' "$out" | grep -q '::warning::' || { echo "self-test FAILED: an unmeasurable release passed without an annotation"; fails=$((fails+1)); }
   printf '%s' "$out" | grep -q 'NOT MEASURED' || { echo "self-test FAILED: the annotation does not say NOT MEASURED in words"; fails=$((fails+1)); }
@@ -106,16 +117,22 @@ exit 0
 G
   chmod +x "$d/gh"
   notes="$d/notes.txt"; : > "$notes"; : > "$cap"
-  CAPTURE="$cap" NOTES="$notes" PROVENANCE_GH="$d/gh" PROVENANCE_VERIFY="$d/stub3.sh" GITHUB_RUN_ID=4242 "$0" t-v1 --repo x/y >/dev/null 2>&1
+  CAPTURE="$cap" NOTES="$notes" GH_TOKEN=stub PROVENANCE_GH="$d/gh" PROVENANCE_VERIFY="$d/stub3.sh" GITHUB_RUN_ID=4242 "$0" t-v1 --repo x/y >/dev/null 2>&1
   grep -q -- '--notes-file' "$cap" || { echo "self-test FAILED: an unmeasurable release did not record the unproven state on the release"; fails=$((fails+1)); }
   grep -q 'Provenance: NOT ESTABLISHED' "$notes" || { echo "self-test FAILED: the body gh was handed does not say the provenance is not established: '$(tr '\n' ' ' < "$notes" | cut -c1-160)'"; fails=$((fails+1)); }
   grep -q 'an earlier body' "$notes" || { echo "self-test FAILED: the annotation replaced the release's own body instead of adding to it"; fails=$((fails+1)); }
   grep -q 'run 4242' "$notes" || { echo "self-test FAILED: the annotation does not name the run that could not measure"; fails=$((fails+1)); }
   : > "$notes"; : > "$cap"
-  CAPTURE="$cap" NOTES="$notes" PROVENANCE_GH="$d/gh" PROVENANCE_VERIFY="$d/stub0.sh" "$0" t-v1 --repo x/y >/dev/null 2>&1
-  CAPTURE="$cap" NOTES="$notes" PROVENANCE_GH="$d/gh" PROVENANCE_VERIFY="$d/stub1.sh" "$0" t-v1 --repo x/y >/dev/null 2>&1
+  CAPTURE="$cap" NOTES="$notes" PROVENANCE_GH="$d/gh" GH_TOKEN=stub PROVENANCE_VERIFY="$d/stub0.sh" "$0" t-v1 --repo x/y >/dev/null 2>&1
+  CAPTURE="$cap" NOTES="$notes" PROVENANCE_GH="$d/gh" GH_TOKEN=stub PROVENANCE_VERIFY="$d/stub1.sh" "$0" t-v1 --repo x/y >/dev/null 2>&1
   grep -q -- '--notes-file' "$cap" && { echo "self-test FAILED: a release whose provenance was measured had its body annotated anyway"; fails=$((fails+1)); }
   [ -s "$notes" ] && { echo "self-test FAILED: a measured release still had a body written for it: '$(tr '\n' ' ' < "$notes" | cut -c1-120)'"; fails=$((fails+1)); }
+  # The token case is a planted error: with no token the step must be red and say could-not-look, and it
+  # must not be mistaken for the "could not measure the release" ending, which stays green on purpose.
+  out=$(env -u GH_TOKEN -u GITHUB_TOKEN PROVENANCE_VERIFY="$d/stub0.sh" "$0" t-v1 --repo x/y 2>&1); rc=$?
+  [ $rc -eq 2 ] || { echo "self-test FAILED: no token did not exit 2 (rc=$rc) - a step that cannot look must not pass"; fails=$((fails+1)); }
+  printf '%s' "$out" | grep -q '::error::COULD NOT LOOK: the release list could not be read' \
+    || { echo "self-test FAILED: no token did not print the could-not-look error"; fails=$((fails+1)); }
   rm -rf "$d"
   if [ $fails -gt 0 ]; then echo "self-test FAILED: $fails case(s)"; return 1; fi
   echo "self-test passed: 0 passes silently, 1 fails the job with an error annotation, 3 publishes with a warning and writes the unproven state into the release body it hands gh - keeping the old body and naming the run - and 0 and 1 never touch the body at all"
