@@ -33,7 +33,8 @@ const report = process.argv.includes('--report');
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
 const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
 
-const products = JSON.parse(read('tools/release/products.json'));
+export function treesOf(root) {
+const products = JSON.parse(fs.readFileSync(path.join(root, 'tools/release/products.json'), 'utf8'));
 const trees = {};
 for (const [name, e] of Object.entries(products)) {
   if (!e || typeof e !== 'object') continue;
@@ -42,6 +43,8 @@ for (const [name, e] of Object.entries(products)) {
   const t = served || web.derive_from || web.dir;
   if (!t || !String(t).includes('/')) continue;
   trees[name] = String(t).replace(/\/+$/, '');
+}
+return trees;
 }
 
 /* Directories a workflow opens only to read a number out of, with the reason. Each is a decision, dated. */
@@ -69,9 +72,12 @@ const dirsRead = (body, tree) => {
   return hits.sort((a, b) => b.split('/').length - a.split('/').length)[0];
 };
 
-const dir = path.join(ROOT, '.github/workflows');
+export function analyse(root) {
+const trees = treesOf(root);
+const dir = path.join(root, '.github/workflows');
 const rows = [];
 const gaps = [];
+if (!fs.existsSync(dir)) return { rows, gaps };
 for (const f of fs.readdirSync(dir).sort()) {
   if (!/\.ya?ml$/.test(f)) continue;
   const body = fs.readFileSync(path.join(dir, f), 'utf8');
@@ -97,8 +103,34 @@ for (const f of fs.readdirSync(dir).sort()) {
     gaps.push([f, n, d]);
   }
 }
+return { rows, gaps };
+}
+
+if (process.argv.includes('--self-test')) {
+  /* TWO PLANTED CASES, because a checker nobody has seen refuse is a checker nobody has seen work: a workflow that
+   * opens a directory its paths do not cover must produce a gap, and one that opens nothing must produce none. */
+  const os = await import('node:os');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gtc-'));
+  fs.mkdirSync(path.join(dir, 'tools/release'), { recursive: true });
+  fs.mkdirSync(path.join(dir, '.github/workflows'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'tools/release/products.json'), JSON.stringify({ demo: { web: { dir: 'demo-web/app' } } }));
+  fs.writeFileSync(path.join(dir, '.github/workflows/gap.yml'),
+    "on:\n  push:\n    paths:\n      - 'tools/**'\njobs:\n  a:\n    steps:\n      - run: cat demo-web/app/index.html\n");
+  let r = analyse(dir);
+  const refused = r.gaps.length === 1 && r.gaps[0][0] === 'gap.yml';
+  fs.rmSync(path.join(dir, '.github/workflows/gap.yml'));
+  fs.writeFileSync(path.join(dir, '.github/workflows/clean.yml'),
+    "on:\n  push:\n    paths:\n      - 'demo-web/app/**'\njobs:\n  a:\n    steps:\n      - run: cat demo-web/app/index.html\n");
+  r = analyse(dir);
+  const passed = r.gaps.length === 0 && r.rows.length === 1;
+  fs.rmSync(dir, { recursive: true, force: true });
+  console.log(`SELFTEST ${refused ? 'PASS' : 'FAIL'}: a workflow that opens a directory its paths do not cover is a gap`);
+  console.log(`SELFTEST ${passed ? 'PASS' : 'FAIL'}: a workflow that covers what it opens is not`);
+  process.exit(refused && passed ? 0 : 1);
+}
 
 const pad = (s, n) => String(s).padEnd(n);
+const { rows, gaps } = analyse(ROOT);
 console.log(pad('workflow', 42) + pad('paths', 7) + 'directories its steps open');
 for (const [f, n, c] of rows) console.log(pad(f, 42) + pad(n, 7) + c);
 console.log('');

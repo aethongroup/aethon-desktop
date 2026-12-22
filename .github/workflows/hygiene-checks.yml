@@ -104,6 +104,14 @@ jobs:
         run: python3 tools/ci/lint-push-gates.py --self-test
       - name: Every push workflow reads the files the push changed, or is declared in the debt file
         run: python3 tools/ci/lint-push-gates.py
+      # A gate wired to its instrument instead of its subject. Three found on 2026-12-22: the room's build-id check
+      # (paths listed six trees and not the room's), prism-layout-widths (triggered by the script that measures, not
+      # by the page measured), ident-console-deploy (compared ident-web without being triggered by it). The
+      # self-test comes first so the check is seen refusing before it is trusted to pass.
+      - name: Every workflow that opens a directory is triggered by that directory
+        run: |
+          node tools/release/gate-trigger-coverage.mjs --self-test
+          node tools/release/gate-trigger-coverage.mjs
       # The product-list lint. Every defect of 2026-12-20 had one shape: a script held its own copy of a
       # decision that lives in a data file, and the copy drifted. This fails on the next copy.
       - name: The product-list lint still catches a planted copy, and a recorded one that grows
