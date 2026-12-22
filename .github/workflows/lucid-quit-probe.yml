@@ -96,8 +96,14 @@ jobs:
           # pipefail, fails the step with "tar: stdout: write error" before anything was measured - which is
           # what the first run of this probe did.
           dpkg-deb -c "$DEB" >/tmp/contents.txt 2>/dev/null || true
-          EXEC=$(awk '/\.\/opt\/.*\/[a-z-]+$/ {print $6; exit}' /tmp/contents.txt)
-          EXEC=${EXEC#./}
+          # The listing's paths are "./opt/LUCID/lucid-desktop": dpkg-deb prints them relative, and an exit
+          # path without its leading slash is a path that does not exist - which is what two runs of this
+          # probe reported as "the installed app is not at ...". The path is rebuilt from the listing's own
+          # token, then anchored at /.
+          EXEC=$(grep -oE '\./opt/[^ ]*/lucid-desktop$' /tmp/contents.txt | head -1)
+          [ -n "$EXEC" ] || EXEC=$(grep -oE '\./opt/[^ ]*/[a-z-]+$' /tmp/contents.txt | head -1)
+          EXEC="/${EXEC#./}"
+          echo "resolved exec from the package listing: $EXEC"
           [ -n "$EXEC" ] || EXEC=/opt/LUCID/lucid-desktop
           [ -x "$EXEC" ] || { echo "FAIL: the installed app is not at $EXEC, so there is nothing to start"; exit 1; }
           echo "exec: $EXEC"
