@@ -913,6 +913,11 @@ function viewSubjects() {
      which is the same information without a second card claiming to be the next step. */
   return `<div class="hd" style="padding-bottom:2px"><div><h1>${t("subjects")}</h1><span class="lic">${o.total} ${t("lessons")} · ${o.exTotal} ${t("exercises")} · ${window.CONTENT.subjects.length} ${t("subjects")}</span></div></div>
   ${subjectsHero()}
+  ${state.classroom === true || state.classroom === "unknown" ? `<section class="classrow" id="classEntry">
+    <div class="classrow-t"><b>${t("classroom")}</b><span>${t("classroom_hint")}</span></div>
+    <p>${t("classroom_frame")}</p>
+    <button class="btn-sm quiet" data-go="classroom">${t("classroom_open")}</button>
+  </section>` : ""}
   <div class="second">
   <section class="sect subgrid">
   ${window.CONTENT.subjects.map((s) => {
@@ -938,11 +943,6 @@ function viewSubjects() {
     </div>`;
   }).join("")}</section>
 
-  ${state.classroom === true || state.classroom === "unknown" ? `<section class="card cont" id="classEntry">
-    <div class="cont-h"><span class="lbl">${t("classroom")}</span><span class="chip">${t("classroom_hint")}</span></div>
-    <b class="cont-t">${t("classroom_frame")}</b>
-    <button class="btn-sm quiet" style="width:auto" data-go="classroom">${t("classroom_open")}</button>
-  </section>` : ""}
   </div>`;
 }
 
