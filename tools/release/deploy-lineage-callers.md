@@ -21,6 +21,7 @@ comparison in one afternoon - neither had found this file.
 | lucid-web-deploy.yml | `refuse-backwards-deploy.mjs /tmp/lucid-incoming --live https://lucid-aethon.pages.dev/version.json` |
 | policies-deploy.yml | `refuse-backwards-deploy.mjs site --live $SITE/build.json` |
 | nur-web-deploy.yml | `refuse-backwards-deploy.mjs` with `--live-repo site-repo`, added 2026-12-22: nur-bpc's build.json is `{"stamp":"nur-web-v283","deployed_at":"..."}` with no commit and no generated, so the guard resolves the stamp through the site repo (deploy.sh commits it back) and prints STAMP-ONLY when it cannot |
+| alhayat-room-web-deploy.yml | `refuse-superseded-worker-deploy.mjs --cf-worker alhayat-room` in its own step immediately before the upload, added 2026-12-22 by the rooms lane: exit 4 ALREADY_COVERED and exit 5 SUPERSEDED stand the run down and say so with both commits, exit 1 fails, and exit 3 COULD-NOT-RUN proceeds because this job is what publishes the Worker - deploying is how that record starts existing. The live commit is the active deployment's `workers/tag`, not the page's `build`, which is a content id from `build-id.py` and not a commit; the deploy passes `--tag $GITHUB_SHA` so there is one to read |
 | cortex-web-deploy.yml | `refuse-backwards-deploy.mjs --site https://cortex-datum.pages.dev --commit $GITHUB_SHA`, its own step, landing with the CORTEX lane: the `--site` mode reads `version.json`'s `build` and `source_commit` |
 
 ## Not guarded, and why the guard does not drop in
