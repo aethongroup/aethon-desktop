@@ -118,6 +118,11 @@ input{font-family:inherit}
 .lic{display:block;font-size:10px;color:var(--txt-55);margin-top:5px}
 .live{font-size:10.5px;font-weight:600;background:var(--s3);border:1px solid var(--hair);border-radius:999px;padding:5px 10px;backdrop-filter:blur(8px);color:var(--txt-80)}
 .live b{color:var(--accent);font-weight:700}
+/* THE PROGRAM'S MARK, IN THE HEADER, ON EVERY SCREEN. This program started its header with empty space: four nav
+   items and nothing that said which program this is, while every other one in the fleet carries its name or its mark.
+   One rule rather than seven edits, so no screen can be the one that forgot it. */
+.hd h1::before{content:"";display:inline-block;width:22px;height:22px;margin-inline-end:9px;vertical-align:-4px;
+  background:url(brand/alhayat-mark-96.png) center/contain no-repeat}
 /* the screen's one action, in the header, where the hand already is */
 /* In a right-to-left header the leading edge IS the right one, so the action sits beside the name rather than at the
    far end of a 1120px column, where it read as stranded and 900px away from the thing it acts on. */
