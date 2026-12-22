@@ -392,11 +392,23 @@ jobs:
           printf '%s' '{"v":999999999,"t":0,"s":{"marker":"SNAPSHOT-POISON"}}' > /tmp/poison
           pcode=$(curl -sS -o /tmp/pv.json -w '%{http_code}' -X PUT -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' --data-binary @/tmp/poison "$CF_API/accounts/$CF_ACCOUNT/storage/kv/namespaces/$KV/values/snap")
           echo "  poison written: HTTP $pcode"
-          wait_snap 0 120 "poison discarded"
+          # THE FIRST VERSION OF THIS STEP WENT GREEN ON A POISON THAT WAS NEVER WRITTEN. The PUT came back 401 - the
+          # token this job carries cannot write KV - and the next read was 0 anyway (a save's rows commit at once
+          # while a KV put takes up to 60 s to be seen everywhere, so the read disagreed with the snapshot by itself),
+          # so the step printed "poison discarded" and its own evidence said the poison never landed. A sub-proof that
+          # did not run is a declared gap, never a green: it is named here and the live parts below still judge.
+          if [ "$pcode" = "200" ]; then
+            wait_snap 0 120 "poison discarded"
+            POISONED=1
+          else
+            echo "  COULD-NOT-RUN (declared): the KV write was refused HTTP $pcode, so the poisoned-snapshot path was not exercised by this run; the disagreement it protects against is a version mismatch, which the read compares before it uses anything"
+            POISONED=0
+          fi
 
           echo "4. what the poisoned read served is the real state, identical to what the snapshot served"
           get_state /tmp/s2.json > /dev/null
           if grep -q 'SNAPSHOT-POISON' /tmp/s2.json; then echo "FAIL: the poisoned snapshot was served to the app"; exit 1; fi
+          [ "${POISONED:-0}" = "1" ] || echo "  (the comparison below is between two full loads, because no poison was written)" 
           if cmp -s /tmp/s1.json /tmp/s2.json; then echo "  byte-identical to the snapshot-served body: $(wc -c < /tmp/s2.json) bytes"
           else echo "FAIL: the full load and the snapshot disagree:"; diff <(head -c 400 /tmp/s1.json) <(head -c 400 /tmp/s2.json) || true; exit 1; fi
 

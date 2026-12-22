@@ -121,8 +121,14 @@ const load=async(env,CT,ro)=>{
     if(rows.some(x=>x.k=='wiped'))throw WIPED;
     const mv=rows.find(x=>x.k=='ver');
     if(mv&&o&&o.s&&o.v===mv.v){CT.snap=1;return JSON.parse(o.s)}
-    CT.snapBad=1;await env.DB.delete('snap')}
-  }catch(e){if(e===WIPED)throw e;CT.snapErr=1;try{await env.DB.delete('snap')}catch(_){}}}
+    /* A DISAGREEMENT IS IGNORED, NOT DELETED. The first version deleted the key here, and the gate store's own proof
+       showed why that is wrong: a save writes the rows and the snapshot, the rows commit at once and a KV put takes up
+       to 60 s to be visible everywhere, so a read in between sees the previous version against the new one - a
+       disagreement that is nobody's fault. Deleting on it threw the cache away after most writes and made the next
+       read a full load, which is the opposite of what the key is for. The version check still means a stale snapshot is
+       never served, and the next save overwrites it. */
+    CT.snapBad=1}
+  }catch(e){if(e===WIPED)throw e;CT.snapErr=1}}
  const S=(await dbLoad(env,CT))||init();
  /* NO WRITES ON A READ. The migrations below each end in save(), so a GET could carry three writes before it answered -
     and on the first request after a deploy that is exactly when it happens. A read now skips them; the next write (a
