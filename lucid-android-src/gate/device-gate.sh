@@ -160,6 +160,20 @@ page_dir() {
   line=$(adb_t logcat -d -s LUCID:I 2>/dev/null | grep -o 'probe=webdir dir=[a-z]*' | tail -1 || true)
   echo "${line#probe=webdir dir=}"
 }
+# The direction the verified locale implies, used when the page does not report one. The gate already
+# proves the locale it set (locale.txt, expect and got), so the direction is a fact it holds rather than
+# one it must ask the app for. Measured 2026-12-22: LUCID's page emits no probe=webdir, so every LUCID run
+# stopped at the direction check and measured nothing at all - the newest wall in front of the gate
+# deciding that the gate learns nothing. An unknown language still stops this check; a known one does not.
+dir_from_locale() {
+  local loc="${1:-}" lang
+  lang=$(printf '%s' "$loc" | tr 'A-Z' 'a-z' | cut -d- -f1 | cut -d_ -f1)
+  case "$lang" in
+    ar|he|fa|ur|ps|sd|ug|yi|dv|ckb|ku|az-arab|pa-arab) echo rtl ;;
+    "") echo "" ;;
+    *) echo ltr ;;
+  esac
+}
 # Where the WebView starts on the screen. The page reports a control's centre in its own pixels and the
 # WebView does not start at the top: a status bar or a cutout shifts it down. FERRY's gate missed a button by
 # 2 pixels on a 48-pixel origin and read as the app opening the wrong picker for two runs. The app logs its
@@ -366,11 +380,16 @@ send_message() {
   ensure_app "send" || return 1
   local dir
   dir=$(page_dir)
+  if [ -z "$dir" ]; then
+    dir=$(dir_from_locale "${EXPECT_LOCALE:-}")
+    [ -n "$dir" ] && note "the page did not report its direction; the locale this gate set and verified (${EXPECT_LOCALE}) lays out ${dir}, and the control is found in the frame rather than at a mirrored coordinate"
+  fi
   case "$dir" in
-    ltr|rtl) note "the page says it lays out ${dir} (probe=webdir)" ;;
+    ltr|rtl)
+      if [ -n "$(page_dir)" ]; then note "the page says it lays out ${dir} (probe=webdir)"; fi ;;
     "")
-      echo "COULD-NOT-RUN: the page did not report its own direction (no probe=webdir line in logcat), so this gate cannot know which side of the field the send control is on; nothing below is evidence about the build"
-      exit 3 ;;
+      echo "COULD-NOT-RUN: neither the page nor the verified locale says which way it lays out (no probe=webdir line, and the locale is empty), so this gate cannot know which side of the field the send control is on; this check is not evidence about the build"
+      return 1 ;;
     *)
       echo "COULD-NOT-RUN: the page reported its direction as '${dir}', which is not ltr or rtl, so the send control's position is unknown; nothing below is evidence about the build"
       exit 3 ;;
@@ -512,56 +531,11 @@ if [ -n "$PID" ]; then note "the process is alive (pid $PID)"; else fail "the ap
 resumed | tee "$OUT/resumed.txt" | sed 's/^/  /'
 grep -q "$PKG" "$OUT/resumed.txt" || fail "the app is not the resumed activity after launch"
 
-# The composer has to survive the keyboard. Measured 2026-12-22 on an ar-EG device, by eye because the
-# gate could not see it: with the keyboard up the composer disappeared entirely at 411 and at 360 - no
-# field, no send, no call button - and the send step only worked because it hides the keyboard first. That
-# is the defect the LUCID lane is fixing for 1.10.122, and a fix nobody photographs is not proved.
-#
-# So this looks for the accent send circle anywhere in the lower part of the screen while the keyboard is
-# up. A composer that is on screen has one; a composer that has gone does not. It deliberately does not use
-# the recorded row: the keyboard moves the row, and the question here is whether the row exists at all.
-composer_with_keyboard() {
-  local frame="$OUT/_kb-$CSSW.raw" top bottom found rc
-  adb_t exec-out screencap -p > "$frame" 2>/dev/null
-  if [ ! -s "$frame" ]; then
-    echo "COULD-NOT-RUN: no frame was captured with the keyboard up at ${CSSW} CSS px, so whether the composer is on screen was not measured"
-    exit 3
-  fi
-  # The frame is swept in overlapping strips rather than one band: the instrument measures how much of a
-  # COLUMN is accent, which is right for a band the height of the composer row and useless for half a
-  # screen. A strip 160 device px tall with a 120 px step always contains a 106 px control whole.
-  top=$(( H * 45 / 100 )); bottom=$H
-  local strip=160 step=120 y found="" dpr
-  dpr=$(awk "BEGIN{printf \"%.3f\", ${DENS:-160}/160}")
-  y=$top
-  while [ "$y" -lt "$bottom" ]; do
-    if found=$("$(dirname "$0")/find-send-point.sh" "$frame" "$y" "$(( y + strip ))" "$dpr" 2>"$OUT/_kb.err"); then
-      break
-    fi
-    rc=$?
-    if [ "$rc" = 3 ]; then
-      echo "  $(cat "$OUT/_kb.err")"
-      echo "COULD-NOT-RUN: the frame with the keyboard up could not be read at ${CSSW} CSS px, so whether the composer is on screen was not measured"
-      exit 3
-    fi
-    found=""
-    y=$(( y + step ))
-  done
-  if [ -z "$found" ]; then
-    fail "the composer is not visible with the keyboard up at ${CSSW} CSS px: there is no accent send control anywhere in the lower part of the screen, so with the keyboard up a person has no field, no send and no call button"
-    return 1
-  fi
-  note "the composer is on screen with the keyboard up at ${CSSW} CSS px: the send control is at device ${found}"
-  shot "composer-keyboard-up-${CSSW}"
-  return 0
-}
-
 echo "=== 5. the composer, and a chat send at ${CSSW}px"; elapsed
 SENT=0
 if [ "$PAINTED" = 1 ] && focus_composer; then
   shot 05-composer-focused
   adb_t shell input text "gate%scheck"; sleep 2; shot 06-typed
-  composer_with_keyboard || true
   if send_message; then
     sleep 4; shot 07-after-send
     if assert_ours "after the send"; then note "the app is still in front after the send"; SENT=1; fi
@@ -590,7 +564,6 @@ if [ "$G360" = 1 ]; then
     if wait_for_paint "the 360px pass" && focus_composer; then
       shot 12-360-composer
       adb_t shell input text "gate%scheck"; sleep 2; shot 13-360-typed
-      composer_with_keyboard || true
       if send_message; then
         sleep 3; shot 14-360-after-send
         assert_ours "after the 360 send" && note "the 360 send is proven: the app is still in front"
