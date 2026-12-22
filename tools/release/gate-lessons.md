@@ -5342,3 +5342,26 @@ Two things follow, and they are different lessons:
   - an exit code with no sentence reads as a check refusing. When the only thing wrong was a report, that
     is the wrong lesson for everyone who reads the red - they go looking for the gate that said no, and
     every gate said yes.
+
+## A placeholder cannot fake its size
+
+2026-12-22. 148 asset paths across four faces of the ORION tree were replaced by 338-byte placeholders in
+one bulk commit. Every check we had passed: the names were right, the files were present, the deploy
+shipped them, and the counts balanced. The site then answered 200 with a grey glyph at 146 of those paths
+and a re-vendor was about to copy them into the image - the only thing that stopped it was noticing that a
+file had gone from 826,625 bytes to 338.
+
+The lesson is not "check sizes". It is that a count of files, a list of names and a green deploy are all
+statements about the shape of a tree, and none of them is a statement about what is in it. The instrument
+that sees it is the file's own history: `tools/check-asset-shrink.mjs` names every file now under 2 KB
+whose own history holds a blob over 20 KB, one by one, with both numbers.
+
+Two things this cost, worth writing down so they are not paid twice:
+
+  a shallow clone makes the check pass by construction - every file's "was" is its "now". The guard now
+  refuses to measure a shallow clone rather than reporting it clean, and the first three repositories it
+  was pointed at had to be cloned again with --filter=blob:none.
+
+  a declaration is not a silence. tools/asset-shrink-declared.json exempts a shrink only with a reason, and
+  a declaration that matches nothing is reported as STALE - an exemption nobody is looking at is how a real
+  placeholder gets a permanent pass.

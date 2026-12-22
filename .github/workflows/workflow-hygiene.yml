@@ -129,6 +129,12 @@ jobs:
         run: python3 tools/release/no-token-in-url.py --fixtures
       - name: No workflow puts a credential in a remote URL or in .git/config
         run: python3 tools/release/no-token-in-url.py
+      # A placeholder cannot fake its size, and size against the file's own history is the only thing that
+      # caught 148 asset paths in the ORION tree on 2026-12-22 - names right, files present, counts balanced.
+      # The loop is over every top-level tree that holds a tracked asset, found from git rather than listed,
+      # and the guard's fixtures run first: a check that cannot fail is not a check.
+      - name: No product tree carries a placeholder where artwork used to be
+        run: bash tools/check-asset-shrink-all.sh
       # An updater that calls a refusal "offline" tells a person with full signal to check their internet.
       # The self-test runs first: it proves the check still catches the shape that hid two days of refusals,
       # including the Java shape EON shipped until 2026-12-19.
