@@ -2335,6 +2335,11 @@ function boot() {
        serves one build's index.html beside another build's app.js, and the screen that comes out of that is
        the blank one above. A shell that is replaced whole cannot be half-old. */
     navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then((reg) => {
+      /* A WORKER ALREADY WAITING IS THE ONE THAT NEVER ACTIVATES. updatefound fires for a worker installed
+         in THIS session; one installed last time and still waiting was never asked to skip, so a student who
+         never saw the notice kept the old shell for as long as the tab lived. It is asked here, on load,
+         unconditionally - the notice is a way to hurry an update, not the only way one can happen. */
+      try { if (reg.waiting) reg.waiting.postMessage({ type: "SKIP_WAITING" }); } catch (_) {}
       try { reg.addEventListener("updatefound", () => { const w = reg.installing; if (w) w.addEventListener("statechange", () => { if (w.state === "installed") { try { w.postMessage({ type: "SKIP_WAITING" }); } catch (_) {} try { reg.waiting && reg.waiting.postMessage({ type: "SKIP_WAITING" }); } catch (_) {} } }); }); } catch (_) {}
       reg.addEventListener("updatefound", () => {
         const w = reg.installing;
@@ -2345,6 +2350,15 @@ function boot() {
       });
     }).catch(() => {});
   }
+  /* ONE RELOAD WHEN THE NEW WORKER TAKES OVER, and never a second: a page that reloads on every
+     controllerchange is a page that can loop. */
+  try {
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (state.workerReloaded) return;
+      state.workerReloaded = true;
+      location.reload();
+    });
+  } catch (_) {}
   resolveIdentity().then(() => { if (LS.get("ah.token", null)) connect(); });
   setTimeout(() => checkForUpdate(false), 1200);
   /* Launch is one check. After that every few hours, never while the app is in the background, and a

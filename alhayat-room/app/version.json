@@ -1,9 +1,9 @@
 {
- "version": "1.5.131",
- "webVersion": "1.5.131",
+ "version": "1.5.132",
+ "webVersion": "1.5.132",
  "date": "2026-12-22",
  "notes": {
-  "ar": "توحيد: سلّم خطوات للخط بدل الأبعاد النصف بكسل، وقيمتين للزوايا (10 للعناصر و16 للأسطح)، والإشارة اللونية بقت للأكشن بس - المختار والحالة والديكور ليهم إشاراتهم.",
-  "en": "Consolidation: one type ladder instead of half-pixel sizes, two corner values (10 for controls, 16 for surfaces), and the accent is the action alone - selected, status and decoration have their own signals."
+  "ar": "التحديث بيوصل من غير ما تستنى الإشعار: العامل القديم اللي كان مستني بيتطلب منه يتنحى أول ما التطبيق يفتح، والصفحة بتعمل تحديث واحد لما الجديد يشتغل.",
+  "en": "Updates arrive without waiting for the notice: a worker left waiting is asked to step aside as soon as the app opens, and the page reloads once when the new one takes over."
  }
 }
