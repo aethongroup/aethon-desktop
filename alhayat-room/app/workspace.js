@@ -214,6 +214,17 @@ window.WS = (() => {
             return `<button class="run" id="wsRun"${can ? "" : ' disabled aria-disabled="true"'} title="${can ? t("run") : t("ws_no_file")}" aria-label="${can ? t("run") : t("ws_no_file")}">${I.play}</button>`; })()}
           </div>
           <div class="ws-list">${treeHTML(buildTree(), 0)}</div>
+          ${(() => {
+            /* WHERE THE CODE GOES, SAID IN THE EDITOR AND NOT ONLY IN A LEGAL PAGE. Fourteen of the seventeen
+               languages are sent to the centre's server to run, because a phone cannot run them; the other three
+               run here. A student should not have to open a privacy page to learn that, and the one most likely to
+               paste something they should not is the one who never will. The line is derived from the language the
+               editor is on, so it cannot drift from what the run button does. */
+            try {
+              const m = window.CODE.lang(state().lang || "javascript").mode;
+              return `<div class="ws-where">${m === "server" ? t("code_on_server") : t("code_in_app")}</div>`;
+            } catch (e) { return ""; }
+          })()}
           <div class="ws-col-f">${files().length} ${files().length === 1 ? t("ws_file_one") : t("ws_file_many")}</div>
         </div>
         <div class="ws-edit">

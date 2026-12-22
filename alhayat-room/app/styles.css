@@ -1060,7 +1060,9 @@ html[data-theme="light"] .ws .ws-acts .run:disabled,html[data-theme="light"] .ws
 .ws .ws-list{flex:1;min-height:52px;overflow:auto;overscroll-behavior:contain}
 /* file names are latin: read left to right, so a name that does not fit loses its end, not its beginning */
 .ws .ws-list .ws-file,.ws .ws-list .ws-dir{direction:ltr;text-align:left}
-.ws .ws-col-f{padding:5px 4px 2px;border-top:1px solid var(--line-2);margin-top:4px;font-size:10px;color:var(--txt-40);text-align:center}
+.ws /* where the code runs, said where the code is written */
+.ws-where{font-size:10.5px;line-height:1.5;color:var(--txt-55);padding:8px 10px 2px;border-top:1px solid var(--line)}
+.ws-col-f{padding:5px 4px 2px;border-top:1px solid var(--line-2);margin-top:4px;font-size:10px;color:var(--txt-40);text-align:center}
 .ws .ws-dir,.ws .ws-file{display:flex;align-items:center;gap:5px;font-size:11.5px;padding:4px 6px;border-radius:7px;cursor:pointer;color:var(--txt-70);white-space:nowrap;overflow:hidden}
 .ws .ws-dir{color:var(--txt-55);font-weight:600}
 .ws .ws-file:hover,.ws .ws-dir:hover{background:var(--s2)}

@@ -1,9 +1,9 @@
 {
- "version": "1.5.94",
- "webVersion": "1.5.94",
+ "version": "1.5.95",
+ "webVersion": "1.5.95",
  "date": "2026-12-22",
  "notes": {
-  "ar": "الإعدادات بقت على نفس النظام: حسابك فوق بزرار واحد، وباقي الإعدادات تحت الخط.",
-  "en": "Settings follows the same shape: your account at the top with one action, the rest of the settings under the rule."
+  "ar": "محرّر الكود بيقول دلوقتي إذا كانت اللغة بتشتغل على سيرفر المركز ولا جوه البرنامج.",
+  "en": "The code editor now says whether the language runs on the centre's server or inside the program."
  }
 }
