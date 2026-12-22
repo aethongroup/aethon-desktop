@@ -37,6 +37,13 @@ on:
       # judges never ran it. The other checks here read tools/ and gate wiring, which are covered. Verified
       # 2026-12-22 against the step's own arguments.
       - 'prism/desk-src/app/i18n/**'
+      # THE TREES THE STAMPER CHECK LOOPS OVER. One of the steps near the end runs the id stamper over
+      # cortex/site-src, lucid-web and eon-web, so a change to any of those without a re-stamp is exactly what it
+      # exists to catch - and none of the three was in the paths, so it could only fire when a tool changed.
+      # Found 2026-12-22 by tools/release/gate-trigger-coverage.mjs, which is the reason that script exists.
+      - 'cortex/site-src/**'
+      - 'lucid-web/**'
+      - 'eon-web/**'
       - '.github/**'
       - 'tools/**'
       - 'gate-common/**'
