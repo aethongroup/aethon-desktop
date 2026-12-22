@@ -61,7 +61,20 @@ jobs:
 
       # The hand route is `sh tools/deploy.sh`, and this is the same command. It builds, refuses a tree the
       # release gate rejected, runs every static and served check, uploads with a pinned wrangler, and
-      # verifies the alias. GITHUB_TOKEN is exported because two of its gates read the published releases
+      # verifies the alias.
+      #
+      # IT ALSO WRITES A COMMIT AFTER THE UPLOAD, AND THAT COMMIT IS NOT IN THE DEPLOYED TREE. deploy.sh's last
+      # act is commit-record.sh, which pushes a "surface record: datumhq deployment from run ..." commit to
+      # site-datum's main - the receipt for this deployment, made after the bytes were built and uploaded. So
+      # when this step returns, site-datum's HEAD is one commit AHEAD of what is on the host, and any check
+      # that compares the host to HEAD is comparing the bytes to their receipt. Measured 2026-12-22: runs 51
+      # and 52 both deployed correctly and both went red on exactly that comparison (51060139482, 51062731513).
+      #
+      # AND THE HOST ANSWERS THE PREVIOUS RUN'S RECORD COMMIT, NOT THIS ONE'S. The record push makes Pages
+      # build that commit minutes later, so a run usually finds the record commit its predecessor pushed. That
+      # one-deploy lag is what made run 50 pass after waiting 192s and runs 51 and 52 fail at the same 300s
+      # wall on the same code - it is a lag, not flakiness, and it is why the read-back below asks for the
+      # BUILD ID rather than for a commit. GITHUB_TOKEN is exported because two of its gates read the published releases
       # and answer COULD-NOT-RUN without it - which is a refusal, not a pass.
       - name: Deploy, with the site's own gates in front of the upload
         env:
