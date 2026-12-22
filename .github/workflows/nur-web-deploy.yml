@@ -51,7 +51,58 @@ jobs:
           git -C site-repo config --local http.https://github.com/.extraheader \
             "AUTHORIZATION: basic $(printf 'x-access-token:%s' "${{ secrets.RELEASE_TOKEN }}" | base64 -w0)"
           git -C site-repo log -1 --format='deploying %h %s'
+      - name: The guard's own tree, aethon-desktop, for tools/release/refuse-backwards-deploy.mjs
+        uses: actions/checkout@v4
+        with:
+          repository: aethongroup/aethon-desktop
+          path: tools-repo
+          ref: main
+          sparse-checkout: tools/release
+          fetch-depth: 1
+      - name: Refuse a deploy the site has already superseded
+        id: guard
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The last moment before anything is published, and the guard is the fleet's own, not a copy.
+          # A run that waited in a queue generated its tree late from an older commit, so its stamp is the
+          # newest thing on the site while the tree under it is the oldest; only the commit graph can tell.
+          # The tree deploy.sh will publish is the one checked out here, so the incoming build is site-repo
+          # HEAD, written out in the shape the guard reads.
+          mkdir -p "$RUNNER_TEMP/incoming"
+          commit=$(git -C site-repo rev-parse HEAD)
+          generated=$(git -C site-repo show -s --format=%cI HEAD)
+          printf '{"generated":"%s","commit":"%s"}\n' "$generated" "$commit" > "$RUNNER_TEMP/incoming/build.json"
+          set +e
+          node tools-repo/tools/release/refuse-backwards-deploy.mjs "$RUNNER_TEMP/incoming" \
+            --live https://nur-bpc.pages.dev/build.json \
+            --live-repo site-repo
+          code=$?
+          set -e
+          case "$code" in
+            0)
+              echo "proceed=true" >> "$GITHUB_OUTPUT"
+              ;;
+            4)
+              # The site already serves this commit from a sibling run. Nothing to publish, nothing wrong.
+              echo "proceed=false" >> "$GITHUB_OUTPUT"
+              echo "ALREADY COVERED: the site already serves commit $commit, so this run has nothing to publish."
+              ;;
+            5)
+              # A later tree is live. Refused here rather than cancelled: a cancelled deploy can leave a
+              # page half-published, and the run keeps its record.
+              echo "proceed=false" >> "$GITHUB_OUTPUT"
+              echo "SUPERSEDED: the site serves a later tree than $commit. Not deploying backwards over it."
+              exit 1
+              ;;
+            *)
+              echo "proceed=false" >> "$GITHUB_OUTPUT"
+              echo "The deploy guard stopped this run with exit $code; both commits are in the log above."
+              exit 1
+              ;;
+          esac
       - name: Publish, stamp, regenerate the manifest and record the deployment
+        if: steps.guard.outputs.proceed == 'true'
         shell: bash
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}

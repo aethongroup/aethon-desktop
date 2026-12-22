@@ -12,6 +12,11 @@
  * step that deploys, so the deploy cannot happen unless the comparison passes.
  *
  * Usage: refuse-backwards-deploy.mjs <dir-with-build.json> [--live URL-or-path] [--first-deploy]
+ *        [--live-repo DIR]
+ *   --live-repo DIR resolves the LIVE commit from a git checkout when the live build.json names a stamp
+ *   but no commit. A page deploy generates its tree at publish time, so its build.json carries a stamp
+ *   (and, on older sites, only a deployed_at) and no commit at all; without this the guard can only say
+ *   "not established" for every such site, which is most of the page deploys in the fleet.
  *   exit 0  the incoming build is newer than, or the same as, what is live
  *   exit 1  the incoming build is older, or its provenance cannot be checked
  *   exit 3  COULD-NOT-RUN: the live build could not be read, so nothing was compared
@@ -49,6 +54,8 @@ if (!dir) {
 const liveIdx = args.indexOf('--live');
 const LIVE = liveIdx >= 0 && args[liveIdx + 1] ? args[liveIdx + 1] : 'https://datum-dl.pages.dev/build.json';
 const FIRST = args.includes('--first-deploy');
+const repoIdx = args.indexOf('--live-repo');
+const LIVE_REPO = repoIdx >= 0 && args[repoIdx + 1] ? args[repoIdx + 1] : null;
 
 let incoming;
 try {
@@ -99,7 +106,12 @@ if (live === null) {
   process.exit(3);
 }
 
-const liveWhen = parse(live.generated);
+/* A page deploy's build.json carries a deployment time and a stamp, not a generation stamp: nur-bpc's
+   reads {"stamp":"nur-web-v283","deployed_at":"2026-12-22T09:17:34Z"} and has no "generated" and no
+   "commit". Reading only "generated" makes every such site unorderable, which is not what the field
+   means - it is the same fact under a different name. */
+const liveWhen = parse(live.generated) ?? parse(live.deployed_at);
+const liveStampText = live.generated ?? live.deployed_at;
 if (liveWhen === null) {
   /* A live build that predates this guard carries a commit and no generated stamp. That happens exactly once
      per project: the deploy that adds the stamp is the first one there is anything to compare. Allowed with a
@@ -115,6 +127,22 @@ if (liveWhen === null) {
   process.exit(1);
 }
 
+/* A page deploy's build.json names a stamp and no commit. The stamp IS in the site repo: deploy.sh commits
+   it back after publishing, so the commit that carries the stamp is the commit that published what the
+   site is serving. Asking the repository beats leaving the lineage unestablished for every page deploy. */
+if ((!live.commit || live.commit === 'unknown') && LIVE_REPO && live.stamp) {
+  try {
+    const found = execFileSync('git', ['log', '--all', '--format=%H', '--grep=' + String(live.stamp), '-1'],
+      { cwd: LIVE_REPO, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    if (found) {
+      live.commit = found;
+      console.log(`deploy guard: the live build names stamp ${live.stamp} and no commit; ${LIVE_REPO} says commit ${found} published it.`);
+    }
+  } catch (e) {
+    console.log(`deploy guard: the live build names stamp ${live.stamp} and no commit, and ${LIVE_REPO} could not resolve it (${e.message}); lineage stays unestablished and the stamps decide.`);
+  }
+}
+
 /* The direction of the lineage, in the words order() takes: 'yes' means the live tree is a later one,
    'backwards' means this run's tree is, and 'not established' leaves the stamps to decide. */
 let descends = 'not established';
@@ -122,6 +150,10 @@ if (live.commit && incoming.commit && live.commit !== incoming.commit) {
   const forward = lineage(incoming.commit, live.commit);
   if (forward === 'yes') descends = 'yes';
   else if (forward === 'no' && lineage(live.commit, incoming.commit) === 'yes') descends = 'backwards';
+}
+
+if (!live.commit || live.commit === 'unknown') {
+  console.log(`deploy guard: STAMP-ONLY - the live build names no commit (stamp ${live.stamp || 'none'}) and no live repo resolved one, so this comparison is by stamps alone. Pass --live-repo to ask the commit graph instead.`);
 }
 
 const verdict = order({ inWhen, liveWhen, inCommit: incoming.commit, liveCommit: live.commit, descends });
@@ -134,7 +166,7 @@ if (verdict === 'covered') {
      the lane learned to ignore its reds. A no-op is said out loud instead, and only for the same commit. */
   console.log('ALREADY COVERED: the live build is newer than this one and carries the same commit, so the live site already has this change and this run has nothing to publish.');
   console.log(`  this run: generated ${incoming.generated}, commit ${incoming.commit}`);
-  console.log(`  live:     generated ${live.generated}, commit ${live.commit}`);
+  console.log(`  live:     generated ${liveStampText}, commit ${live.commit}`);
   console.log('  A sibling run of the same commit published after this run generated its tree. Nothing is deployed and nothing is wrong.');
   process.exit(4);
 }
@@ -145,7 +177,7 @@ if (verdict === 'superseded') {
      the one being served. */
   console.log('SUPERSEDED: the site is already serving a tree that contains this run\'s commit, so this deploy would put an older tree back.');
   console.log(`  this run: generated ${incoming.generated}, commit ${incoming.commit}`);
-  console.log(`  live:     generated ${live.generated}, commit ${live.commit} (a descendant of this run's commit)`);
+  console.log(`  live:     generated ${liveStampText}, commit ${live.commit} (a descendant of this run's commit)`);
   console.log('  Nothing is deployed from this run. The newer generation is live, and a stale run in the queue is not a reason to replace it.');
   process.exit(5);
 }
@@ -153,9 +185,9 @@ if (verdict === 'superseded') {
 if (verdict === 'older') {
   console.error(`REFUSING TO DEPLOY: this build is OLDER than the one being served.`);
   console.error(`  incoming: generated ${incoming.generated}, commit ${incoming.commit}`);
-  console.error(`  live:     generated ${live.generated}, commit ${live.commit}`);
+  console.error(`  live:     generated ${liveStampText}, commit ${live.commit}`);
   console.error('  A deploy path that can publish a day-old artifact publishes the wrong products in public. Regenerate from the tree that holds the change (downloads-page.yml does this) instead of deploying a committed snapshot.');
   process.exit(1);
 }
 
-console.log(`deploy guard: incoming ${incoming.generated} (commit ${incoming.commit}) is not older than live ${live.generated} (commit ${live.commit}) - publishing is allowed`);
+console.log(`deploy guard: incoming ${incoming.generated} (commit ${incoming.commit}) is not older than live ${liveStampText} (commit ${live.commit}) - publishing is allowed`);
