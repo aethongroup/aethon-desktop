@@ -4589,3 +4589,32 @@ ONE TAG IS UNREPRODUCIBLE BY CONSTRUCTION, AND IT STAYS PUBLISHED. `eon-web-vd94
 before the fix, so no later build of that tree can reproduce it. A published asset is never replaced. Anyone
 comparing that hash and finding a different one from the same tree has found this paragraph, not a discrepancy:
 the next eon version is minted from the fixed tooling and the old tag is history.
+
+## A constant that encodes a table's size is a gate with an expiry date.
+
+Measured 2026-12-21 into 2026-12-22, six times in one night, all on the same table.
+
+The download table carried one redirect rule per product-and-platform pair. It reached 106 entries, and every
+entry past the 100th stopped being applied: the four newest products were on the install page as builds and
+answered 404 on the host, for two and a half hours, while the file that carried their rules was correct. The
+table was then cut to sixteen entries with one catch-all, and six gates had to be re-argued because each of them
+had a number in it that described the old table:
+
+  "at least 40 rules name a release asset"        -> a count of rules
+  "at least one /dl/<product>/<os> rule"          -> a count of rules
+  "90 feed row(s) have no /dl rule"               -> a count of rows against rules
+  "at least 10 head rule(s) were asked"           -> a count of probes
+  "the first twenty plain rules"                  -> a sample size
+  and my own checker's "an exact rule per pair"   -> a count of rules again
+
+Every one was right when written and every one was a statement about the size of a thing that later changed size.
+The replacement that survives is a coverage relation, because it says what must be true rather than how many:
+every pair the feed names resolves to its own release asset; every plain rule in the table was asked; every feed
+row is answered by a rule, its own or the catch-all. A relation stays true when the table changes shape; a floor
+of ten or forty becomes a floor of sixteen and is wrong again at the next change.
+
+  when a gate's condition is a number, ask what relation the number was standing in for, assert that instead,
+  and give the predicate a fixture that hands it both answers - one input that must pass and one that must
+  refuse. A coverage relation that has never been seen red is the same as the count it replaced, and the night
+  this was learned is also the night a guard fired on a table that was right, because nobody had ever handed it
+  the passing case.
