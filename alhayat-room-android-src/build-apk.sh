@@ -25,6 +25,16 @@ PAGE="$ASSETS/app.html"
 python3 "$HERE/tools/asset-scripts.py" --page "$PAGE" --src "$(cd "$HERE/../alhayat-room/app" 2>/dev/null && pwd || echo "$HERE/../alhayat-room/app")" --assets "$ASSETS" \
   || { echo "FAIL: the packaged page can ask for a script the package does not carry"; exit 1; }
 
+# THE PAGE MUST BE ABLE TO CLEAR THE STATUS BAR. env(safe-area-inset-top) is the display cutout, not the
+# status bar: on a phone without a notch it is 0 and the top row sits under the bar. app.js defines
+# window.__setInsets and MainActivity calls it on every layout change and again when the page finishes;
+# styles.css takes max(env(), --native-sa-*). Both halves have to be in the composed page, and the committed
+# snapshot under app/src/main/assets carries neither - measured 2026-12-22 - so a path that ships the
+# snapshot ships a page whose top row sits under the bar, and nothing said so. This says so, before an APK
+# exists. The proof that the page is right is a frame, not this reading: tools/android/inset-zero-proof.mjs.
+python3 "$HERE/tools/page-insets.py" --page "$PAGE" \
+  || { echo "FAIL: the packaged page cannot clear the status bar on a WebView that reports no inset"; exit 1; }
+
 # The classroom page, fetched at build time and never copied from the tree: the tree copy is stamped
 # 2.7.5 while the live page is 2.7.7, so a build from the tree would ship a stale classroom inside a
 # current app. The stamp is read back out of the bytes and the build stops if it is not a classroom.
