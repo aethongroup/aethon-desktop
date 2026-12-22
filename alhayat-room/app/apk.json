@@ -1,7 +1,7 @@
 {
-  "versionName": "1.5.118",
-  "versionCode": 10618,
-  "size": 3198194,
-  "sha256": "fe869daf1e5b089a977a041596605ecbbf770eafdfbbc046ac21cd0af96f3b07",
-  "apk": "https://github.com/aethongroup/aethon-desktop/releases/download/alhayat-room-android-v1.5.118/AlHayat-Room-1.5.118.apk"
+  "versionName": "1.5.130",
+  "versionCode": 10630,
+  "size": 3209885,
+  "sha256": "2be38dc18911ef27bd5eab92703b1e35c721408f0d30262a47a8d6edb932b04f",
+  "apk": "https://github.com/aethongroup/aethon-desktop/releases/download/alhayat-room-android-v1.5.130/AlHayat-Room-1.5.130.apk"
 }
