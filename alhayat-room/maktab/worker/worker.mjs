@@ -312,7 +312,14 @@ function refuse(status, error) {
   });
 }
 
-/* ---------- router ---------- */
+/* ---------- router ----------
+ * IDENTITY NEVER COMES FROM ANYTHING THE CALLER SENDS. Not a header, not a query parameter, not a body
+ * field - the session is the only source, and every route below reads it from `me`, which the gate filled
+ * from a token the room verified. `x-room-user` with 'u1' as its default was the worst line in this file:
+ * it did not merely take an identity from a header, it handed one to a caller who sent nothing at all.
+ * A route added below takes `me` or it does not exist, and no session is 401, never "unknown".
+ */
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -460,6 +467,22 @@ export default {
           const fallback = composeReply({ text: lastIn?.body || '', contact: { name: c.contact.name }, orders: c.orders, products, rules, settings: s, away: false });
           return json(suggestRow(res, fallback));
         }
+      }
+
+      if (p === '/api/admin/reset-demo' && method === 'POST') {
+        /* NO DEMO IN A REAL INBOX. The seed exists so the section has something to draw on the day it is
+           switched on; the day it becomes the centre's desk, those names are other people's faces on a
+           student's screen. Admin only, and it has to be asked for in words. */
+        if (me.role !== 'admin') return refuse(403, 'admin_only');
+        const b = await request.json().catch(() => ({}));
+        if (String(b.confirm || '') !== 'EMPTY THE DESK') return refuse(400, 'confirm_required');
+        const gone = {};
+        for (const t of ['messages', 'conversations', 'contacts', 'orders', 'products', 'rules', 'users']) {
+          const n = (await one(env, `SELECT count(*) AS n FROM ${t}`)).n;
+          await run(env, `DELETE FROM ${t}`);
+          gone[t] = n;
+        }
+        return json({ ok: true, emptied: gone, settings_kept: true });
       }
 
       if (p === '/api/inbound' && method === 'POST') {
