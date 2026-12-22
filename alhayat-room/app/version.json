@@ -1,9 +1,9 @@
 {
- "version": "1.5.101",
- "webVersion": "1.5.101",
+ "version": "1.5.102",
+ "webVersion": "1.5.102",
  "date": "2026-12-22",
  "notes": {
-  "ar": "تقدمي بقى على نفس النظام: النسبة فوق بزرار واحد (كمّل أو خلصت)، وسجلك كله تحت الخط.",
-  "en": "Progress follows the same shape: the percentage at the top with one action, the whole record under the rule."
+  "ar": "شيل المسار الميت: محرّر قديم مفيش حاجة بترسمه (codeEd/edHi/edGut/edAc) والأزرار اللي كان بيوصلها. مفيش تغيير في الشكل.",
+  "en": "Removed the dead editor path: the old textarea editor and its four elements are never drawn, so the code that looked for them and the three buttons that wired to it are gone. No visual change."
  }
 }

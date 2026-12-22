@@ -1370,178 +1370,18 @@ function probeClassroom() {
 /* The editor: a textarea he types into, with the painted copy behind it and the numbers beside it.
    The textarea keeps the caret, the selection, the undo stack and the keyboard the phone already
    knows; the copy behind it is the only thing that is coloured, so nothing about typing changed.
-   What was missing from a bare textarea was the two things he named: the colours and the numbers. */
-function wireEditor() {
-  const ed = document.getElementById("codeEd");
-  const hi = document.getElementById("edHi");
-  const gut = document.getElementById("edGut");
-  if (!ed || !hi || !gut) return;
-  const painted = hi.querySelector("code");
-  const sync = () => { hi.scrollTop = ed.scrollTop; hi.scrollLeft = ed.scrollLeft; gut.scrollTop = ed.scrollTop; };
-  const paint = () => {
-    const text = ed.value;
-    painted.innerHTML = window.CODE.highlight(text, state.code.lang);
-    let nums = "";
-    for (let i = 1, n = text.split("\n").length; i <= n; i++) nums += "<i>" + i + "</i>";
-    gut.innerHTML = nums;
-    sync();
-  };
-  const ac = document.getElementById("edAc");
-  let acWord = null;
-  const hideAc = () => { if (ac) { ac.innerHTML = ""; ac.classList.remove("on"); } acWord = null; };
-  const remember = () => { state.code.src[state.code.lang] = ed.value; paint(); };
-
-  /* completions: the language's own keywords plus every name already in the file, offered as chips
-     under the editor. A phone has no room for a popup over the caret, and a chip is one tap. */
-  const suggest = () => {
-    if (!ac) return;
-    const upto = ed.value.slice(0, ed.selectionStart);
-    const m = upto.match(/[A-Za-z_$][\w$]*$/);
-    if (!m || m[0].length < 2) return hideAc();
-    const word = m[0];
-    const pool = new Set(window.CODE.keywords(state.code.lang));
-    (ed.value.match(/[A-Za-z_$][\w$]*/g) || []).forEach((w) => pool.add(w));
-    const hits = [...pool].filter((w) => w !== word && w.startsWith(word)).slice(0, 4);
-    if (!hits.length) return hideAc();
-    acWord = word;
-    ac.innerHTML = hits.map((h) => `<button class="acchip" data-ac="${h}">${h}</button>`).join("");
-    ac.classList.add("on");
-    ac.querySelectorAll("[data-ac]").forEach((b) => b.onclick = () => {
-      const from = ed.selectionStart - acWord.length;
-      ed.setRangeText(b.dataset.ac, from, ed.selectionStart, "end");
-      remember(); hideAc(); ed.focus();
-    });
-  };
-
-  /* pairs: ( [ { " ' ` close themselves, a closer he types over the one that is already there, and
-     Backspace between an empty pair takes both. */
-  const PAIR = { "(": ")", "[": "]", "{": "}", '"': '"', "'": "'", "`": "`" };
-  const CLOSER = { ")": 1, "]": 1, "}": 1, '"': 1, "'": 1, "`": 1 };
-
-  ed.oninput = () => { remember(); suggest(); };
-  ed.onscroll = () => { sync(); hideAc(); };
-  ed.onblur = hideAc;
-  ed.onkeydown = (e) => {
-    const start = ed.selectionStart, end = ed.selectionEnd;
-    if (e.key === "Tab" && ac && ac.classList.contains("on") && acWord) {
-      e.preventDefault();
-      const first = ac.querySelector("[data-ac]");
-      if (first) first.click();
-      return;
-    }
-    if (PAIR[e.key] && !e.ctrlKey && !e.metaKey && !e.altKey) {
-      e.preventDefault();
-      if (end > start) {
-        const picked = ed.value.slice(start, end);
-        ed.setRangeText(e.key + picked + PAIR[e.key], start, end, "end");
-        ed.setSelectionRange(start + 1, start + 1 + picked.length);
-      } else {
-        ed.setRangeText(e.key + PAIR[e.key], start, end, "end");
-        ed.setSelectionRange(start + 1, start + 1);
-      }
-      remember(); suggest();
-      return;
-    }
-    if (CLOSER[e.key] && ed.value[start] === e.key) {
-      e.preventDefault();
-      ed.setSelectionRange(start + 1, start + 1);
-      return;
-    }
-    if (e.key === "Backspace" && start === end && start > 0 &&
-        PAIR[ed.value[start - 1]] === ed.value[start]) {
-      e.preventDefault();
-      ed.setRangeText("", start - 1, start + 1, "end");
-      remember(); hideAc();
-      return;
-    }
-    if (e.key === "Tab") {
-      e.preventDefault();
-      ed.setRangeText("  ", start, end, "end");
-      state.code.src[state.code.lang] = ed.value; paint();
-      return;
-    }
-    if (e.key === "Enter") {
-      const lineStart = ed.value.lastIndexOf("\n", start - 1) + 1;
-      const indent = (ed.value.slice(lineStart, start).match(/^[ \t]*/) || [""])[0];
-      if (indent) {
-        e.preventDefault();
-        ed.setRangeText("\n" + indent, start, end, "end");
-        state.code.src[state.code.lang] = ed.value; paint();
-      }
-    }
-  };
-  paint();
-}
 
 /* اشرح: the explainer reads the code in the editor - the selection if there is one, the whole file if
    not - and says what each line is for, in the app's own language. It is the classroom app's own
    explainer, carried over as it was, so the words are the ones the students already know; it runs in
    the page with no model call and no key, which is why it works with the phone offline. */
-function explainPanel() {
-  const ex = state.code.explain;
-  if (!ex) return "";
-  const esc = (s) => String(s == null ? "" : s).replace(/[&<>]/g, (c) => (c === "&" ? "&amp;" : c === "<" ? "&lt;" : "&gt;"));
-  const rows = (ex.lines || []).filter((l) => l.say).map((l) =>
-    `<div class="exp-row"><span class="exp-n">${l.n}</span><span class="exp-s" dir="auto">${esc(l.say)}</span></div>`).join("");
-  const vars = (ex.vars || []).length
-    ? `<div class="exp-vars"><span class="lbl">${t("explain_vars")}</span>${ex.vars.map((v) => `<span class="exp-var"><b dir="ltr">${esc(v.name)}</b> ${esc(v.role)}</span>`).join("")}</div>`
-    : "";
-  return `<div class="pane exp"><span class="lbl">${t("explain")} · ${ex.scope}</span>
-    <p class="exp-sum" dir="auto">${esc(ex.summary)}</p>
-    ${rows ? `<div class="exp-rows">${rows}</div>` : ""}${vars}</div>`;
-}
 
-function runExplain() {
-  const ed = document.getElementById("codeEd");
-  if (!ed || !window.EXPLAIN) return;
-  /* a selection is explained by whole lines: a sentence about half a line is a sentence about
-     nothing a student can find in his file */
-  let s0 = ed.selectionStart, s1 = ed.selectionEnd;
-  if (s1 > s0) {
-    s0 = ed.value.lastIndexOf("\n", s0 - 1) + 1;
-    const nl = ed.value.indexOf("\n", s1);
-    s1 = nl === -1 ? ed.value.length : nl;
-  }
-  const sel = ed.value.slice(s0, s1);
-  const picked = sel.trim().length > 0;
-  const r = window.EXPLAIN.explain(picked ? sel : ed.value, state.code.lang, state.lang);
-  /* a selection is explained by its own lines, but the numbers beside them stay the file's numbers,
-     so a sentence can be found in the editor it came from */
-  const shift = picked ? ed.value.slice(0, s0).split("\n").length - 1 : 0;
-  const lines = r.lines.map((l) => ({ ...l, n: l.n + shift }));
-  state.code.explain = { summary: r.summary, lines, vars: r.vars, scope: t(picked ? "explain_sel" : "explain_all") };
-  render();
-}
 
 /* What the output panel says. The rule: after a run no panel may claim that nothing has run, and
    before one nothing may claim that something did. HTML's result is the render above, so the panel
    names it instead of contradicting it; a program that ran and printed nothing says exactly that,
    which is the only case where "nothing yet" would have been a lie dressed as an empty state. */
-function outputLine() {
-  const c = state.code;
-  if (c.busy) return t("running");
-  if (c.out) return c.out;
-  if (c.err) return t("out_error_below");
-  if (c.frame) return t("out_above");
-  if (c.ran) return t("out_none");
-  return t("no_output");
-}
 
-async function runCodeNow() {
-  const ed = document.getElementById("codeEd");
-  const langId = state.code.lang;
-  state.code.src[langId] = ed.value;
-  LS.set("ah.code.src", state.code.src);
-  state.code.busy = true; state.code.out = null; state.code.err = null; state.code.frame = null; state.code.ran = false;
-  render();
-  const res = await window.CODE.run(langId, ed.value, ROOM);
-  state.code.busy = false;
-  state.code.ran = true;
-  state.code.out = res.out || null;
-  state.code.err = res.err || null;
-  state.code.frame = res.frame || null;
-  render();
-}
 
 /* The theme: system by default, and a real choice either way. It is an attribute on <html> rather
    than a class on a subtree, so every rule in styles.css can answer to it. */
@@ -1727,13 +1567,6 @@ function wire() {
     const el = list[i];
     if (el) { el.scrollIntoView({ behavior: "smooth", block: "center" }); el.classList.add("hit"); setTimeout(() => el.classList.remove("hit"), 1600); }
   });
-  document.querySelectorAll("[data-clang]").forEach((b) => b.onclick = () => {
-    const ed = document.getElementById("codeEd");
-    if (ed) { state.code.src[state.code.lang] = ed.value; LS.set("ah.code.src", state.code.src); }
-    state.code.lang = b.dataset.clang; LS.set("ah.code.lang", state.code.lang);
-    state.code.out = null; state.code.err = null; state.code.frame = null;
-    render();
-  });
   const ss = document.getElementById("startShare");
   if (ss) ss.onclick = startShare;
   const stp = document.getElementById("stopShare");
@@ -1745,12 +1578,6 @@ function wire() {
     rv.srcObject = state.room.remoteStream;
     rv.play().catch(() => {});
   }
-  const cr = document.getElementById("codeRun");
-  if (cr) cr.onclick = runCodeNow;
-  const eb = document.getElementById("codeExplain");
-  if (eb) eb.onclick = runExplain;
-  const ce = document.getElementById("codeEd");
-  if (ce) wireEditor();
   document.querySelectorAll("[data-go]").forEach((b) => b.onclick = () => go(b.dataset.go));
   document.querySelectorAll("[data-theme]:not(html)").forEach((b) => b.onclick = () => setTheme(b.dataset.theme));
   document.querySelectorAll("[data-lang]").forEach((b) => b.onclick = () => {
