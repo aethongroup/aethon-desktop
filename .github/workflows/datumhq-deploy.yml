@@ -47,7 +47,11 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          # Wrangler, which does the Pages upload, refuses to run on Node 20: on 2026-12-22 the deploy
+          # reached the upload and stopped with "Wrangler requires at least Node.js v22.12.0. You are using
+          # v20.20.2", so the site kept the previous bytes while every gate above it had passed. The
+          # runner's node is the deploy's, not the site's: nothing in site-datum needs 20.
+          node-version: '22'
 
       - name: What this run is for
         run: |
