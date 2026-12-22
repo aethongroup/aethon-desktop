@@ -15,19 +15,21 @@
 #   3 nothing was measured: the release's own state could not be read
 #
 #   bash tools/release/publish-verdict.sh --tag TAG --requested true|false --outcome held|handed-off|"" \
-#        [--control-run ID] [--asset NAME] [--sha256 SHA] [--dispatch-error TEXT] [--repo owner/repo]
+#        [--control-run ID] [--signin-run ID] [--asset NAME] [--sha256 SHA] [--dispatch-error TEXT] \
+#        [--repo owner/repo]
 #   bash tools/release/publish-verdict.sh --self-test
 set -uo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)
 . "$HERE/../gate/verdict.sh" || { echo "COULD-NOT-RUN: the gate exit codes could not be read, so this gate does not know what to exit with"; exit 3; }
 
-TAG=; REQUESTED=false; OUTCOME=; CONTROL_RUN=; ASSET=; SHA=; REPO=${GITHUB_REPOSITORY:-}
+TAG=; REQUESTED=false; OUTCOME=; CONTROL_RUN=; SIGNIN_RUN=; ASSET=; SHA=; REPO=${GITHUB_REPOSITORY:-}
 while [ $# -gt 0 ]; do
   case $1 in
     --tag) TAG=$2; shift 2 ;;
     --requested) REQUESTED=$2; shift 2 ;;
     --outcome) OUTCOME=$2; shift 2 ;;
     --control-run) CONTROL_RUN=$2; shift 2 ;;
+    --signin-run) SIGNIN_RUN=$2; shift 2 ;;
     --asset) ASSET=$2; shift 2 ;;
     --sha256) SHA=$2; shift 2 ;;
     --dispatch-error) ERR=$2; shift 2 ;;
@@ -39,7 +41,7 @@ done
 
 # judge <isDraft:true|false|unreadable> <requested> <outcome> <control-run> : prints the verdict, returns 0/1/3
 judge() {
-  local draft=$1 requested=$2 outcome=$3 crun=$4
+  local draft=$1 requested=$2 outcome=$3 crun=$4 srun=${5:-}
   # ORDER MATTERS: a run that never asked to publish cannot have failed to publish. The order used to read the
   # release first, so a build-only run against a tag that does not exist yet - which is every build-only run,
   # because publish=false creates no release - ended in COULD NOT MEASURE and exited 3. Measured on
@@ -66,10 +68,20 @@ judge() {
     echo "HANDED OFF, NOT PUBLISHED HERE: control gate run $crun will publish $TAG or fail on its own, and its own conclusion is the verdict"
     return 0
   fi
-  if [ "$outcome" = "handed-off" ] && [ -z "$crun" ]; then
+  # A HANDOFF CAN BE TO THE SIGN-IN GATE INSTEAD, and that is a real chain rather than a missing id: when no
+  # green sign-in gate exists for these bytes the build dispatches one, and the sign-in gate dispatches the
+  # control gate that publishes. Until 2026-12-22 this path recorded outcome=handed-off with no run id at
+  # all, so every cut that needed a sign-in gate ended red on "the handoff recorded no control-gate run id"
+  # while a named run was in fact on its way - 1.10.123 and 1.10.124 both died there. The id that exists is
+  # named, the chain is stated, and the verdict says which run is the one to watch.
+  if [ "$outcome" = "handed-off" ] && [ -n "$srun" ]; then
+    echo "HANDED OFF, NOT PUBLISHED HERE: sign-in gate run $srun is running for $TAG, and it dispatches the control gate that publishes or fails on its own. The sign-in gate's conclusion is the next thing to read."
+    return 0
+  fi
+  if [ "$outcome" = "handed-off" ]; then
     # A HANDOFF WITH NO RUN ID IS NOT A HANDOFF: the claim is that a named run will publish this, and a
     # claim with no name cannot be checked. Distinct from "no outcome recorded", which is a wiring fault.
-    echo "FAILED: publish=true was asked and $TAG is still a draft; the handoff recorded no control-gate run id, so there is no run whose conclusion can publish it"
+    echo "FAILED: publish=true was asked and $TAG is still a draft; the handoff recorded neither a control-gate run id nor a sign-in gate run id, so there is no run whose conclusion can publish it"
     return 1
   fi
   if [ "$outcome" = "held" ]; then
@@ -114,8 +126,8 @@ judge() {
 
 self_test() {
   local fails=0 want got out
-  t() {  # t <name> <draft> <requested> <outcome> <crun> <want-rc> <want-text>
-    out=$(judge "$2" "$3" "$4" "$5" 2>&1); got=$?
+  t() {  # t <name> <draft> <requested> <outcome> <crun> <want-rc> <want-text> [srun]
+    out=$(judge "$2" "$3" "$4" "$5" "${8:-}" 2>&1); got=$?
     if [ "$got" != "$6" ] || ! printf '%s' "$out" | grep -q "$7"; then
       echo "SELF-TEST FAIL: $1 -> exit $got (wanted $6) saying '$(printf '%s' "$out" | head -1)' (wanted /$7/)"; fails=$((fails+1))
     else echo "PASS self-test: $1"; fi
@@ -124,7 +136,8 @@ self_test() {
   t "a published release passes" false true held "" 0 "PUBLISHED"
   t "a build-only run passes and says so" true false "" "" 0 "BUILD ONLY"
   t "a handoff to a named control run passes" true true handed-off 999 0 "HANDED OFF, NOT PUBLISHED HERE"
-  t "a handoff with no run id is not a handoff" true true handed-off "" 1 "no control-gate run id"
+  t "a handoff to a named sign-in gate passes and names the chain" true true handed-off "" 0 "sign-in gate run 4242" 4242
+  t "a handoff with no run id is not a handoff" true true handed-off "" 1 "neither a control-gate run id nor a sign-in gate run id"
   t "a held draft fails" true true held "" 1 "nothing is running that will publish it"
   t "an unrecorded outcome on a draft is could-not-run, not a verdict" true true "" "" 3 "no handoff outcome at all"
   t "a handoff that never dispatched says so" true true not-attempted "" 3 "never dispatched"
@@ -143,12 +156,12 @@ self_test() {
   ASSET=; SHA=
   rm -rf "${T:-}"
   if [ $fails -gt 0 ]; then echo "SELF-TEST FAIL: $fails case(s)"; return 1; fi
-  echo "selftest: 9/9 case(s) behaved"
+  echo "selftest: 10/10 case(s) behaved"
   return 0
 }
 if [ "${SELF_TEST:-0}" = "1" ]; then self_test; exit $?; fi
 
 [ -n "$TAG" ] || { echo "COULD NOT MEASURE: no --tag, so there is no release to judge"; exit 3; }
 DRAFT=$(gh release view "$TAG" --repo "${REPO:-.}" --json isDraft --jq .isDraft 2>/dev/null || true)
-judge "${DRAFT:-unreadable}" "$REQUESTED" "$OUTCOME" "$CONTROL_RUN"
+judge "${DRAFT:-unreadable}" "$REQUESTED" "$OUTCOME" "$CONTROL_RUN" "$SIGNIN_RUN"
 exit $?

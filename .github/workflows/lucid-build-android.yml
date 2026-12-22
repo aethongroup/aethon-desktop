@@ -1255,7 +1255,30 @@ jobs:
             # refuse it. So the chain is three dispatches and no poll - this job dispatches the sign-in gate, the
             # sign-in gate dispatches the control gate when it is green, and the control gate publishes. Each link
             # names the run it created, which is what a person needs and what a poll cannot give them.
+            # NAME THE RUN, the same way the control-gate branch below does. A handoff with no id is a
+            # claim nobody can check, and this branch used to record exactly that: on 2026-12-22 it reddened
+            # 1.10.123 and 1.10.124 with "the handoff recorded no control-gate run id" while a sign-in gate
+            # was running for those bytes. "The newest run of that workflow" is a different claim from the
+            # run this dispatch created, so the run is looked up by age and the id is what is recorded.
+            SIGNIN_FOUND=""
+            for i in $(seq 1 12); do
+              sleep 5
+              SIGNIN_FOUND=$(gh run list --repo ${{ github.repository }} --workflow=lucid-signin-gate.yml --limit 10 \
+                --json databaseId,status,createdAt \
+                --jq '[.[] | select((now - (.createdAt|fromdateiso8601)) < 300)] | .[0] | "\(.databaseId) \(.status)"' 2>/dev/null || true)
+              if [ -n "$SIGNIN_FOUND" ] && [ "$SIGNIN_FOUND" != "null null" ]; then break; fi
+            done
+            case "$SIGNIN_FOUND" in
+              ''|'null null')
+                echo "FAIL: the sign-in gate dispatch was accepted and no run appeared within 60s, so whether anything is running to gate and publish $TAG is not known from here."
+                echo "outcome=dispatch-unseen" >> "$GITHUB_OUTPUT"
+                echo "asset=$ASSET" >> "$GITHUB_OUTPUT"
+                echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+                exit 1 ;;
+            esac
+            echo "queued sign-in gate ${SIGNIN_FOUND%% *} (${SIGNIN_FOUND#* }) for $TAG asset=$ASSET sha256=$SHA"
             echo "outcome=handed-off" >> "$GITHUB_OUTPUT"
+            echo "signin-run=${SIGNIN_FOUND%% *}" >> "$GITHUB_OUTPUT"
             echo "asset=$ASSET" >> "$GITHUB_OUTPUT"
             echo "sha=$SHA" >> "$GITHUB_OUTPUT"
             exit 0
@@ -1377,6 +1400,7 @@ jobs:
             --requested "${{ inputs.publish }}" \
             --outcome "${{ steps.handoff.outputs.outcome }}" \
             --control-run "${{ steps.handoff.outputs.control-run }}" \
+            --signin-run "${{ steps.handoff.outputs.signin-run }}" \
             --dispatch-error "${{ steps.handoff.outputs.dispatch-error }}" \
             --asset "${{ steps.handoff.outputs.asset }}" \
             --sha256 "${{ steps.handoff.outputs.sha }}" \
