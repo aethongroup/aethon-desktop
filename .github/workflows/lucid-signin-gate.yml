@@ -7,14 +7,6 @@ name: LUCID sign-in gate
 #
 # Like the device gate, this downloads the PUBLISHED asset and refuses anything whose sha256 is not the
 # one it was told, so it cannot test a different file from the one the user would install.
-permissions:
-  contents: read
-  # actions: write, or this gate cannot start the control gate. Measured 2026-12-22 on run 51016378133:
-  # "could not create workflow dispatch event: HTTP 403: Resource not accessible by integration", and the
-  # message the run left behind said the dispatch "was accepted but no run appeared" - so the record named a
-  # mystery where the log named a 403. The build job already carries this permission for the same reason; the
-  # middle link of the chain never did.
-  actions: write
 
 on:
   workflow_dispatch:
@@ -48,6 +40,12 @@ on:
         type: string
 
 permissions:
+  # actions: write, or this gate cannot start the control gate. Measured 2026-12-22 on run 51016378133:
+  # "could not create workflow dispatch event: HTTP 403: Resource not accessible by integration", and the message
+  # the run left behind said the dispatch "was accepted but no run appeared" - a mystery where the log had a 403.
+  # The build job already carries it for the same reason; the middle link of the chain never did. ONE top-level
+  # block, carrying the union: a second one at the same level is a parse error and takes every dispatch down.
+  actions: write
   # Write, because the APK this gate exists to test is a DRAFT: the Android build leaves it a draft
   # until a gate passes, and a read-only token cannot see a draft at all - the first run died in 36
   # seconds with "release not found", having proved nothing about the APK. This does not loosen the
