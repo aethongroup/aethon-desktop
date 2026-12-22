@@ -978,6 +978,10 @@ def per_product_coverage(feed, dupfeed):
         return None
     read_at = _stamp(dupfeed.get("generated"))
     have, rows = {}, {}
+    # tag/file -> the products the report read that row under. An alias product (ORBIT is ORION under its
+    # previous name) has no releases of its own, so the report can only carry its rows under the product
+    # that published them; this map is what lets that be checked rather than assumed.
+    covers = {}
     for r in (dupfeed.get("newest") or []):
         if not isinstance(r, dict):
             continue
@@ -988,7 +992,10 @@ def per_product_coverage(feed, dupfeed):
         plat = r.get("platform")
         if plat:
             have.setdefault(prod, set()).add(plat)
-    holes, explained = [], []
+        key = (r.get("tag"), r.get("file"))
+        if key[0] and key[1]:
+            covers.setdefault(key, set()).add(prod)
+    holes, explained, aliased = [], [], []
     for prod, body in (feed.get("products") or {}).items():
         plats = ((body or {}).get("platforms") or {})
         if not plats:
@@ -1003,6 +1010,24 @@ def per_product_coverage(feed, dupfeed):
         if not expected:
             continue
         if not rows.get(prod):
+            # AN ALIAS PRODUCT HAS NO RELEASES OF ITS OWN, SO THE REPORT CANNOT HAVE A ROW FOR IT - and that
+            # is not a hole if every row the feed serves under its name is a row the report already read
+            # under another product. Measured 2026-12-22: the feed grew `orbit`, six rows at 0.6.8, all of
+            # them orion-desktop-v0.6.8 / orion-android-v0.6.8 assets; the report read those rows under
+            # orion, so duplicates for them WERE checked, and calling this a blind spot made the check red
+            # on a fact that is structurally true. Proved row by row from the report itself, never assumed:
+            # if any one of the alias's rows is missing from every other product's rows, it stays a hole.
+            alias_rows = [(row.get("tag"), row.get("file")) for row in plats.values() if isinstance(row, dict)]
+            owners = set()
+            # Strict: EVERY row needs a tag and a file, and every one of them needs a reader other than
+            # this product. Filtering the unreadable ones out would make an empty list read as covered.
+            covered = bool(alias_rows) and all(
+                k[0] and k[1] and (covers.get(k, set()) - {prod}) for k in alias_rows)
+            if covered:
+                for k in alias_rows:
+                    owners |= (covers.get(k, set()) - {prod})
+                aliased.append((prod, sorted(owners)))
+                continue
             holes.append("%s has no row at all (the feed lists %d platform(s) that existed when the report ran)"
                          % (prod, len(expected)))
             continue
@@ -1032,6 +1057,11 @@ def per_product_coverage(feed, dupfeed):
         print("DUPLICATE REPORT IS OLDER THAN THE FEED HERE, NOT BLIND: " + ", ".join(parts) +
               " moved after the report's %s read - the next full read covers them, so this is not a hole"
               % dupfeed.get("generated"))
+    if aliased:
+        print("ALIAS PRODUCT(S), COVERED BY THE PRODUCT THAT PUBLISHED THE ROWS: " + ", ".join(
+            "%s -> %s" % (prod, "/".join(owners)) for prod, owners in sorted(aliased)) +
+            " - the feed serves those rows under the old name and the report read every one of them under the "
+            "product that published it, so their duplicates were checked")
     if holes:
         print("DUPLICATE REPORT COVERS LESS THAN THE FEED: " + "; ".join(holes) +
               " - duplicates in those products went unchecked this run, so this is not a green")
@@ -1319,12 +1349,15 @@ def age_of(stamp):
 def self_test_coverage():
     """The coverage check must red on a real blind spot and stay quiet on the feed moving under a daily read.
 
-    Four planted states, each a shape this check has actually met:
+    Seven planted states, each a shape this check has actually met:
       1. a product that gained platforms after the report was read  -> quiet (the alhayat-room case)
       2. a product new since the read                              -> quiet
       3. the same product with its platforms missing although they
          existed when the report ran                               -> red (a blind spot)
       4. a product with no row at all that existed at the read     -> red
+      5. an alias product whose every row the report read under the product that published it -> quiet
+      6. the same alias with one row no product's row matches     -> red
+      7. an alias with no rows in the report at all and no owner  -> red
     """
     read = "2026-12-16T04:16:23.572Z"
 
@@ -1336,6 +1369,28 @@ def self_test_coverage():
         return {"generated": read,
                 "newest": [{"product": "room", "platform": p, "tag": "room-%s" % p} for p in pairs]}
 
+    # 5-7: AN ALIAS PRODUCT HAS NO RELEASES OF ITS OWN. The feed serves ORION's rows under the old name
+    # ORBIT (measured 2026-12-22: six rows, all orion-desktop-v0.6.8 / orion-android-v0.6.8 assets), and the
+    # report can only carry them under the product that published them. Covered when every one of the
+    # alias's rows was read under another product; still a blind spot when any single row was not.
+    def alias_feed(rows):
+        return {"products": {"orbit": {"platforms": {pl: {"published": "2026-12-15T19:00:00Z", "tag": t, "file": f}
+                                                       for pl, (t, f) in rows.items()}}}}
+
+    alias_report = {"generated": read, "newest": [
+        {"product": "orion", "platform": "windows", "tag": "orion-desktop-v0.6.8", "file": "ORION.exe"},
+        {"product": "orion", "platform": "android", "tag": "orion-android-v0.6.8", "file": "ORION.apk"}]}
+    alias_cases = [
+        ("alias covered by its publisher",
+         alias_feed({"windows": ("orion-desktop-v0.6.8", "ORION.exe"),
+                     "android": ("orion-android-v0.6.8", "ORION.apk")}), alias_report, None),
+        ("alias row nobody read",
+         alias_feed({"windows": ("orion-desktop-v0.6.8", "ORION.exe"),
+                     "android": ("orion-android-v9.9.9", "OTHER.apk")}), alias_report, 3),
+        ("alias with no rows at all",
+         alias_feed({"windows": ("ghost-v1", "GHOST.exe")}), alias_report, 3),
+    ]
+
     old = {"linux": "2026-12-15T19:42:11Z", "linux-deb": "2026-12-15T19:42:11Z",
            "windows": "2026-12-15T19:42:11Z", "android": "2026-12-15T20:01:00Z"}
     new = {"mac": "2026-12-16T08:26:49Z", "mac-intel": "2026-12-16T08:26:49Z"}
@@ -1344,7 +1399,7 @@ def self_test_coverage():
         ("new since the read", feed({p: "2026-12-16T08:26:49Z" for p in new}), report([]), None),
         ("blind on platforms that existed", feed({**old, **new}), report(["linux", "windows"]), 3),
         ("no row at all", feed(old), report([]), 3),
-    ]
+    ] + alias_cases
     bad = 0
     for label, f, d, want in cases:
         got = per_product_coverage(f, d)
