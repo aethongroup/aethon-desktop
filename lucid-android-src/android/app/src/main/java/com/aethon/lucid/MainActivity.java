@@ -195,7 +195,15 @@ public class MainActivity extends BridgeActivity {
                screen. Both numbers are logged, so the next run says which one was right. */
             Rect visFrame = new Rect();
             decor.getWindowVisibleDisplayFrame(visFrame);
-            int imeFromFrame = decor.getHeight() - visFrame.bottom;
+            /* AND THE VISIBLE FRAME CARRIES THE NAVIGATION BAR WITH IT. Measured on run 51146381742, the
+               first run with this measurement in it: the shell pushed decor height minus the visible frame's
+               bottom, which is 1037 px at 411 CSS px, and the gate measured the composer 165 px ABOVE the
+               keyboard's top edge - over-lifted by exactly the navigation bar, because the visible display
+               frame excludes the keyboard and the bar together. At 360 the same arithmetic gave 299 + the
+               bar, and it passed only because that run's bar and rounding happened to land inside the
+               tolerance. So the bar is subtracted here, once, where both numbers are known: the keyboard is
+               what the visible frame takes away minus the bar that is not the keyboard. */
+            int imeFromFrame = decor.getHeight() - visFrame.bottom - b;
             ime = Math.max(0, imeFromFrame);
             /* The shared safe-area line, in the shape the gate's parser and android_insets_assert.py
                already read. This wrapper reserved the insets but never said so, and the gate that
