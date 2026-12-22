@@ -357,8 +357,31 @@ def main(out=None):
     if not versions_rule:
         bad.append(('/versions', '-', 'no rule answers /versions, so the aggregate document has no address '
                                        'on this host'))
+    # AN ALIAS ROW IS SATISFIED BY ITS REDIRECT, NOT BY A SECOND COPY OF THE TARGET'S DOCUMENT. A product row
+    # carrying alias_of names another product's builds; the tree answers it with /version/<alias>/* onto the
+    # target, and writing /version/<alias>.json as well would be the same truth in two places - the thing this
+    # morning was spent deleting. So the question for an alias row is not "does a file exist" but "does the
+    # redirect point at the product the row says it is an alias of", and a redirect aimed anywhere else is a red.
+    redirect_map = {}
+    for line in open(out + '/_redirects', encoding='utf8'):
+        parts = line.split()
+        if len(parts) >= 2:
+            redirect_map[parts[0]] = parts[1]
     for product in sorted(d.get('products') or {}):
-        if not any((row or {}).get('url') for row in (((d['products'][product] or {}).get('platforms')) or {}).values()):
+        row = d['products'][product] or {}
+        if not any((r or {}).get('url') for r in ((row.get('platforms')) or {}).values()):
+            continue
+        alias_of = row.get('alias_of')
+        if alias_of:
+            rule = redirect_map.get('/version/%s/*' % product)
+            if not rule:
+                bad.append(('/version/%s' % product, '-', 'the feed carries %s as an alias of %s but this tree '
+                                                          'writes no /version/%s/* redirect for it, so an updater '
+                                                          'asking with the old name gets a 404' % (product, alias_of, product)))
+            elif not rule.startswith('/version/%s/' % alias_of):
+                bad.append(('/version/%s' % product, rule, 'the feed carries %s as an alias of %s but its redirect '
+                                                           'points at %s, so the old name would answer another '
+                                                           'product' % (product, alias_of, rule)))
             continue
         if not os.path.exists('%s/version/%s.json' % (out, product)):
             bad.append(('/version/%s' % product, '-', 'the feed carries %s but this tree has no '
