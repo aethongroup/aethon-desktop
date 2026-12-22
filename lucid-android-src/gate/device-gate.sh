@@ -128,9 +128,15 @@ frame_diff() { python3 "$(dirname "$0")/frame-diff.py" "$1" "$2"; }
 # The composer's centre, from the element's own rect in CSS px converted with the device's real density.
 # The send button's centre, from the same recorded reading of its own rect.
 send_xy() {
-  python3 - "$(dirname "$0")/composer-rect.json" "$1" "${DENS:-160}" <<'PY'
+  # $2 is the page's direction, as the page itself reported it (probe=webdir). In a right-to-left layout
+  # the composer row mirrors and the send control is on the other side of the field, so the recorded
+  # left-to-right centre is a point where the send button is not. The bar is centred in the viewport with
+  # equal margins at both widths measured (383 of 412, 332 of 360), so the mirror of a centre is the
+  # viewport width minus that centre - and the accent-fill check in send_message is what proves the
+  # mirrored point is the button rather than another control.
+  python3 - "$(dirname "$0")/composer-rect.json" "$1" "${DENS:-160}" "${2:-ltr}" <<'PY'
 import json, sys
-path, width, dens = sys.argv[1], int(sys.argv[2]), float(sys.argv[3] or 160)
+path, width, dens, direction = sys.argv[1], int(sys.argv[2]), float(sys.argv[3] or 160), sys.argv[4]
 rects = json.load(open(path))
 r = None
 for k, v in rects.items():
@@ -140,8 +146,19 @@ for k, v in rects.items():
 if not r:
     print(""); raise SystemExit
 dpr = dens / 160.0
-print(int(round((r["left"] + r["right"]) / 2 * dpr)), int(round((r["top"] + r["bottom"]) / 2 * dpr)))
+cx = (r["left"] + r["right"]) / 2.0
+if direction == "rtl":
+    cx = width - cx
+print(int(round(cx * dpr)), int(round((r["top"] + r["bottom"]) / 2 * dpr)))
 PY
+}
+# Which way the page lays out, as the page says. The app logs it at startup beside the WebView origin
+# (LucidUpdatePlugin.tapOrigin). An app that does not say is not a left-to-right app: it is a page whose
+# direction this gate cannot read, and a coordinate check run against it would be measuring a guess.
+page_dir() {
+  local line
+  line=$(adb_t logcat -d -s LUCID:I 2>/dev/null | grep -o 'probe=webdir dir=[a-z]*' | tail -1 || true)
+  echo "${line#probe=webdir dir=}"
 }
 # Where the WebView starts on the screen. The page reports a control's centre in its own pixels and the
 # WebView does not start at the top: a status bar or a cutout shifts it down. FERRY's gate missed a button by
@@ -347,7 +364,18 @@ send_message() {
     note "the keyboard was already away, so Back was not pressed"
   fi
   ensure_app "send" || return 1
-  xy=$(send_xy "$CSSW")
+  local dir
+  dir=$(page_dir)
+  case "$dir" in
+    ltr|rtl) note "the page says it lays out ${dir} (probe=webdir)" ;;
+    "")
+      echo "COULD-NOT-RUN: the page did not report its own direction (no probe=webdir line in logcat), so this gate cannot know which side of the field the send control is on; nothing below is evidence about the build"
+      exit 3 ;;
+    *)
+      echo "COULD-NOT-RUN: the page reported its direction as '${dir}', which is not ltr or rtl, so the send control's position is unknown; nothing below is evidence about the build"
+      exit 3 ;;
+  esac
+  xy=$(send_xy "$CSSW" "$dir")
   if [ -z "$xy" ]; then
     fail "no send-button rect is recorded for ${CSSW} CSS px, so the gate does not know where the send button is on this layout; read it from the QA probe (document.getElementById('sendBtn').getBoundingClientRect()) and add it to composer-rect.json"
     return 1
@@ -359,37 +387,48 @@ send_message() {
   # the gate looked like it had caught the app breaking its own promise. So before tapping, look at what
   # is actually under the point: the send control is the only accent-filled thing in the composer row.
   adb_t exec-out screencap -p > "$OUT/_send-point.png" 2>/dev/null
-  # A recorded coordinate is a claim nobody has re-checked. On 2026-12-12 this step tapped x=314 at 360
-  # CSS px, which was the send button when composer-rect.json was measured and is the voice-call button
-  # since the composer gained one: the run started a call, the microphone dialog took the foreground, and
-  # the gate looked like it had caught the app breaking its own promise. So before tapping, look at what is
-  # actually under the point: the send control is the only accent-filled thing in the composer row.
-  #
-  # The first version of this check used PIL, which is not on the runner, and then treated the python
-  # failure as "the rect is stale" - a could-not-measure reported as a fact, which is the defect this whole
-  # gate exists to catch. It uses ImageMagick (already installed for the splash cut) and keeps the two
-  # endings apart: 3 when it cannot look, 1 only when it looked and the send control is not there.
-  MAGICK=$(command -v magick || command -v convert || true)
-  if [ -z "$MAGICK" ]; then
-    note "COULD NOT MEASURE: no ImageMagick on this runner, so what is under the send point was not sampled; the tap goes ahead and the focus assertion after it is what protects the run"
-  else
-    read -r SX SY <<< "$xy"
-    BOX=$(( 24 * ${DENS:-160} / 160 ))
-    SHARE=$("$MAGICK" "$OUT/_send-point.png" -crop "${BOX}x${BOX}+$(( SX - BOX/2 ))+$(( SY - BOX/2 ))" +repage -alpha off txt:- 2>/dev/null \
-      | awk -F'[(),]' 'NR>1 { r=$3+0; g=$4+0; b=$5+0; n++; if (b-r>25 && b>60 && b>g+25) a++ } END { if (n) printf "%.2f", a/n; else print "" }')
-    if [ -z "$SHARE" ]; then
-      note "COULD NOT MEASURE: the frame at $OUT/_send-point.png could not be sampled, so what is under the send point is unknown; the focus assertion after the tap is what protects the run"
-    else
-      note "the point $xy is $(awk -v s="$SHARE" 'BEGIN{printf "%.0f", s*100}')% accent fill in a ${BOX}px box"
-      # 0.80, not 0.30: the composer bar carries a violet focus ring and the voice button sits inside it,
-      # so a loose threshold passed both. Measured on the frame from run 48922895001: the send button's box
-      # is 92% accent, the voice button's is 68%. A filled circle is what separates them.
-      if awk -v s="$SHARE" 'BEGIN{exit !(s < 0.80)}'; then
-        fail "the send button is not where composer-rect.json records it at this width: only $(awk -v s="$SHARE" 'BEGIN{printf "%.0f", s*100}')% of the ${BOX}px box around $xy is the accent-filled send control, so this tap would hit whatever is there instead. Re-measure it with the QA probe (document.getElementById('sendBtn').getBoundingClientRect()) and update composer-rect.json."
-        return 1
-      fi
-    fi
+  # A recorded coordinate is a claim nobody has re-checked, and a mirror of one is a claim about padding
+  # this gate does not own. So the control is found in the frame instead: the send button is the
+  # accent-filled circle in the composer row, and where it sits on that row is the app's business, in
+  # Arabic or in English. Measured 2026-12-22, the recorded left-to-right point held 0% accent fill in an
+  # Arabic run - a correct measurement of a point the button had moved away from.
+  read -r OX OY <<EOF
+$(weborigin)
+EOF
+  BAND=$(python3 - "$(dirname "$0")/composer-rect.json" "$CSSW" "${DENS:-160}" "${OY:-0}" <<'PYB'
+import json, sys
+path, width, dens, oy = sys.argv[1], int(sys.argv[2]), float(sys.argv[3] or 160), int(sys.argv[4] or 0)
+rects = json.load(open(path))
+for k, v in rects.items():
+    if k.isdigit() and abs(int(k) - width) <= 2:
+        dpr = dens / 160.0
+        print(int(round(v["top"] * dpr)) + oy, int(round(v["bottom"] * dpr)) + oy)
+        break
+PYB
+)
+  if [ -z "$BAND" ]; then
+    echo "COULD-NOT-RUN: no composer rect is recorded for ${CSSW} CSS px, so this gate does not know which rows the composer occupies; nothing below is evidence about the build"
+    exit 3
   fi
+  set -- $BAND
+  found=$("$(dirname "$0")/find-send-point.sh" "$OUT/_send-point.png" "$1" "$2" "$(awk "BEGIN{printf \"%.3f\", ${DENS:-160}/160}")" 2>"$OUT/_send-point.err") || {
+    rc=$?
+    echo "  $(cat "$OUT/_send-point.err")"
+    if [ "$rc" = 3 ]; then
+      echo "COULD-NOT-RUN: the composer row could not be sampled, so nothing below is evidence about the build"
+      exit 3
+    fi
+    if [ "$rc" = 4 ]; then
+      echo "COULD-NOT-RUN: the frame holds two equally accent-filled controls in the composer row, so this gate cannot say which is the send button; nothing below is evidence about the build"
+      exit 3
+    fi
+    fail "$(cat "$OUT/_send-point.err")"
+    return 1
+  }
+  # The found centre replaces the recorded one for the tap, and the difference is printed: a layout that
+  # moved is worth seeing in the log, and it is how the recorded rect gets corrected next time.
+  note "the send control is at device ${found%% *},$(echo "$found" | cut -d' ' -f2) ($(echo "$found" | cut -d' ' -f3) fill of its own box); the rect recorded for ${CSSW} CSS px put it at ${xy}"
+  xy="${found%% *} $(echo "$found" | cut -d' ' -f2)"
   adb_t exec-out screencap > "$before" 2>/dev/null
   tap_in_app $xy "the send button" || return 1
   sleep 6

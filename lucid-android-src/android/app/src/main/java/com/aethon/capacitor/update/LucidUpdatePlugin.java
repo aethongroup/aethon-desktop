@@ -93,6 +93,16 @@ public class LucidUpdatePlugin extends Plugin {
             int[] loc = new int[2];
             w.getLocationOnScreen(loc);
             Log.i("LUCID", "probe=weborigin x=" + loc[0] + " y=" + loc[1]);
+            // The page's own direction, logged beside the origin. A gate that taps a control by coordinate
+            // has to know which way the layout runs: in Arabic the composer row mirrors and the send control
+            // is the accent circle on the left of the field. Measured 2026-12-22, the LUCID gate looked for it
+            // on the right at 412 and 360 CSS px, found 0% accent fill where the button no longer is, and
+            // reported the send control missing - a correct measurement of the wrong point. Read from the page
+            // rather than assumed from the locale, because the app is what decides.
+            w.evaluateJavascript(
+                "(function(){try{var d=document.documentElement;"
+              + "var dir=d.getAttribute('dir')||getComputedStyle(d).direction||getComputedStyle(document.body).direction||'unstated';"
+              + "console.log('probe=webdir dir='+dir);}catch(e){console.log('probe=webdir dir=unreadable');}})()", null);
             w.evaluateJavascript(
                 "(function(){if(window.__lucidClickProbe)return;window.__lucidClickProbe=1;"
               + "document.addEventListener('click',function(e){var t=e.target||{};"
