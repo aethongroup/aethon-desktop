@@ -1136,8 +1136,11 @@ html[data-theme="light"] .ws .ws-out pre{background:#F7FAFE}
 .ah-who b{font-size:13px;color:var(--txt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;unicode-bidi:plaintext}
 .ah-who small{font-size:9.5px;color:var(--txt-55);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;unicode-bidi:plaintext}
 .ah-msgs{max-height:clamp(200px,38vh,300px);overflow:auto;overscroll-behavior:contain;padding:8px 0;display:flex;flex-direction:column;gap:7px}
-.ah-m{max-width:86%;align-self:flex-start;background:var(--glass);border:1px solid var(--line);border-radius:12px 12px 12px 4px;padding:7px 10px}
-.ah-m.mine{align-self:flex-end;background:var(--accent-soft);border-color:var(--accent-line);border-radius:12px 12px 4px 12px}
+/* HE PICKED THE CAPSULE: every bubble is a pill, and the shape alone is what changes - no tail, no
+   soft corner, no material. The horizontal padding carries the curve, so a one-line message is a capsule
+   and a long one is a stadium, not a rounded rectangle. */
+.ah-m{max-width:86%;align-self:flex-start;background:var(--glass);border:1px solid var(--line);border-radius:999px;padding:8px 15px}
+.ah-m.mine{align-self:flex-end;background:var(--accent-soft);border-color:var(--accent-line);border-radius:999px}
 .ah-mtop{display:flex;align-items:center;gap:6px;margin-bottom:2px}
 .ah-mtop b{font-size:10.5px;color:var(--accent)}
 .ah-mtop i{font-style:normal;font-size:9px;color:var(--txt-55);margin-inline-start:auto}
