@@ -5502,3 +5502,29 @@ Two rules come out of it:
   - when a test accepts more than one shape of answer, it accepts any one of them. A list that means "any of
     these" and a list that means "all of these" look identical in a shell loop, and this one was read the wrong
     way round.
+
+## A release list is a page, not a family
+
+Measured twice in one hour on 2026-12-22, both times by the same lane and both times about Al-Hayat.
+
+The phone: a `GET /releases?per_page=100` slice was filtered for `alhayat-android` and its first four rows were
+all drafts, so the lane reported that the family had never published. `alhayat-android-v2.7.14` had been public
+since 2026-12-18; it is older than those drafts, so it sat past the page the lane had read.
+
+The desktop: the same slice showed `alhayat-desktop-v2.6.23` as the newest tag, so 2.6.24 was taken to be the
+next number and a cut was dispatched under it. `alhayat-desktop-v2.6.24` was already public, published
+2026-12-18T19:07:29Z, and the run died at finalize with "alhayat-desktop-v2.6.24 already names 2022d1ac..., and
+this job built c5eb060...".
+
+The rule, with the command, because a resolution is not a check:
+
+    # before saying a version is next, or that a family never published
+    gh api "repos/$REPO/releases/tags/$TAG" --jq '{tag:.tag_name,draft,published_at}' \
+      || echo "the tag does not exist - this is the next number"
+
+    # and to see a family rather than a page, ask for the tag, not the list:
+    gh api "repos/$REPO/git/refs/tags" --paginate --jq '.[].ref' | grep -F "$FAMILY-v"
+
+A 404 from the tag endpoint is a fact; the absence of a row from one page of a list is not. Ordering is by
+created_at, so a published release from an earlier day is always behind the newer drafts and will never appear
+on the page a reader looks at first.
