@@ -190,6 +190,7 @@
     /* the picked screen: three modes, one current */
     mixFiles: 'Files',
     mixRecent: 'Recent transfers',
+    screen_soft: 'Soft cards',
     mixReceive: 'Receive',
     mixSend: 'Send',
     screen_mix: 'The picked screen'
@@ -681,21 +682,23 @@
    * The phase screen is the default because it is the one he asked for - a radar while it looks,
    * a transfer while it moves - and the three directions stay one tap away in settings. */
   function screenMode() {
-    try { return localStorage.getItem('ferry.screen') || 'mix'; } catch (e) { return 'mix'; }
+    try { return localStorage.getItem('ferry.screen') || 'soft'; } catch (e) { return 'soft'; }
   }
   function screenName() {
     var m = screenMode();
     if (m === 'phases') return T('screen_phases');
     if (m === 'mix') return T('screen_mix');
+    if (m === 'soft') return T('screen_soft');
     return T('dir_' + m);
   }
   function applyScreen() {
     var m = screenMode();
+    if (window.FerrySoft) window.FerrySoft.setActive(m === 'soft');
     if (window.FerryMix) window.FerryMix.setActive(m === 'mix');
     if (window.FerryPhases) window.FerryPhases.setActive(m === 'phases');
     if (window.FerryDirs) {
-      window.FerryDirs.setActive(m !== 'phases' && m !== 'mix');
-      if (m !== 'phases' && m !== 'mix') window.FerryDirs.set(m);
+      window.FerryDirs.setActive(m !== 'phases' && m !== 'mix' && m !== 'soft');
+      if (m !== 'phases' && m !== 'mix' && m !== 'soft') window.FerryDirs.set(m);
     }
   }
 
@@ -719,7 +722,7 @@
     // which of the three directions this phone shows; each is a full screen, and the choice is the
     // person's, so it survives a restart
     wrap.appendChild(settingsRow('direction', T('setDirection'), screenName(), function () {
-      var ds = ['mix', 'phases'].concat((window.FerryDirs && window.FerryDirs.dirs) || ['radar']);
+      var ds = ['soft', 'mix', 'phases'].concat((window.FerryDirs && window.FerryDirs.dirs) || ['radar']);
       var now = screenMode();
       var at = ds.indexOf(now);
       var next = ds[(at + 1) % ds.length];
@@ -1346,6 +1349,8 @@
       renderDone();
       // a direction is drawn from the same log, so it is redrawn the moment the log lands rather
       // than at the next tick: the first paint happens before the first read comes back
+      try { if (window.FerrySoft) window.FerrySoft.paint(); } catch (e) {}
+      try { if (window.FerrySoft) window.FerrySoft.paint(); } catch (e) {}
       try { if (window.FerryDirs) window.FerryDirs.paint(); } catch (e) {}
       try { if (window.FerryPhases) window.FerryPhases.paint(); } catch (e) {}
       try { if (window.FerryMix) window.FerryMix.paint(); } catch (e) {}
@@ -1362,6 +1367,7 @@
       /* The screen that lists devices reads this: nearby means on the hotspot now, and this is the
        * only source of it. Kept on the window because the mix screen is a separate module. */
       window.__ferryPresent = state.present;
+      try { if (window.FerrySoft) window.FerrySoft.paint(); } catch (e) {}
       try { if (window.FerryMix) window.FerryMix.paint(); } catch (e) {}
       if (cb) cb();
     });
@@ -1899,13 +1905,14 @@
     hideChrome();
     // the three directions are the app's screens now: they take the space the 03+04 page used
     try {
-      if (window.FerryDirs || window.FerryPhases || window.FerryMix) {
+      if (window.FerrySoft || window.FerryDirs || window.FerryPhases || window.FerryMix) {
         var main = $('mainArea'); if (main) main.hidden = true;
         window.FerryApp = {
           state: state, T: T, fmtBytes: fmtBytes, drawQR: drawQR, openSheet: openSheet,
           showPane: showPane, getJSON: getJSON, toast: toast, reportRects: reportRects,
           hideToast: hideToast
         };
+        if (window.FerrySoft) window.FerrySoft.mount();
         if (window.FerryMix) window.FerryMix.mount();
         if (window.FerryPhases) window.FerryPhases.mount();
         if (window.FerryDirs) window.FerryDirs.mount();
