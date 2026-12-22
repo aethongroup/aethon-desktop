@@ -810,6 +810,23 @@ jobs:
       - name: The keyboard lift says the measured number and refuses the impossible one
         run: node tools/lucid/keyboard-inset.selftest.mjs
 
+  stamp-fixed-point:
+    # A build id derives from a tree that contains the version label, and the label is an input to the id
+    # as well as a document the stamp writes. Derive before writing the label and the id stamped into the
+    # carriers is not the id the stamped tree derives - LUCID's tree derived ve5c8729 with the old label
+    # and vfa9d58a once it said 1.10.123, on 2026-12-22. The invariant caught it afterwards, which is the
+    # wrong end: the carriers were already written and the commit already made. This job plants the cases
+    # that decide whether the guard refuses at stamp time, including the quiet one.
+    name: A stamp refuses an id its own tree cannot reproduce
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: The five steps are in order, or the stamp refuses and says which one moved
+        run: node tools/release/stamp-id.mjs --self-test
+
   verdict-summary:
     # Both LUCID gates published their verdict with `case "${GATE_EXIT:-missing}" in ... *) FAILED`, so a
     # gate that never wrote its exit code - a step that failed earlier, a job cut off - was reported as a

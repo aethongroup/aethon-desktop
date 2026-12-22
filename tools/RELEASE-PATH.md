@@ -63,3 +63,22 @@ refused immediately, with a sentence saying a permission 403 is permanent and po
 above. Both paths are in its self-test, which counts attempts as well as exit codes.
 
 The rule: distinguish a 403 by what it says, never by its status alone.
+
+## "The tree derives X and the carriers say Y" after a stamp
+
+The build id is derived from the tree's bytes, and version.json's version label is one of those bytes. The
+label is therefore an input to the id and also a document the stamp writes, and the two orders are not
+interchangeable. Deriving before the label is written gives an id the stamped tree does not reproduce:
+LUCID's tree derived ve5c8729 while the label still said 1.10.122 and vfa9d58a once it said 1.10.123, on
+2026-12-22, and stamping the first would have shipped an id in every carrier that the bytes contradict.
+
+The order is: bump the package's version, write the label from it, derive the id, stamp the carriers, and
+derive again. `tools/release/stamp-id.mjs` runs those five steps and refuses on any of them being out of
+order - including the last one, which is the only check that can see the circularity from inside a cut:
+
+    node tools/release/stamp-id.mjs --product lucid --dir lucid-web \
+      --stamp 'node tools/release/lucid-stamp.mjs --dir lucid-web --build {build}'
+
+Every tree with a version.json has this shape, so a product's cut should call this rather than its own
+stamper directly. A stamp that leaves the carriers naming an id the tree cannot reproduce is the one
+commit that makes the next gate red for a reason that looks like a gate problem.
