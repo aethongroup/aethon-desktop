@@ -117,6 +117,16 @@ a{color:inherit}
 .folder-chip.on{color:var(--txt);border-color:color-mix(in srgb,var(--accent) 55%,var(--line));background:color-mix(in srgb,var(--accent) 16%,transparent)}
 
 .chat-list{flex:1;overflow:auto;display:flex;flex-direction:column;gap:2px;margin-inline:-4px;padding-inline:4px;scrollbar-width:thin}
+/* A SHORT PHONE STILL HAS TO SHOW ITS CHATS. Measured at 320x568 with a chat open: #chatList was flex:1 1 0%
+   in a 568 px sidebar whose brand, tools, search, chips and download row take all of it, so the list
+   computed to 0 px and a person with chats had an empty column where their chats are. At 320x900 the same
+   list is 276 px and scrolls to its own bottom, so it is the height, not the list. Below 640 px the sidebar
+   scrolls as a whole and the list keeps a floor, so the chats are always reachable and still scroll inside
+   themselves past that floor. */
+@media (max-height:640px){
+  .sidebar{overflow-y:auto}
+  .chat-list{min-height:140px}
+}
 .chat-item{
   display:flex;align-items:center;gap:8px;padding:9px 10px;border-radius:11px;border:1px solid transparent;
   font-size:13.5px;color:color-mix(in srgb,var(--txt) 88%, transparent);cursor:pointer;position:relative;
