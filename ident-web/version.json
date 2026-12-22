@@ -1,9 +1,9 @@
 {
   "product": "ident",
-  "build": "va375a70",
-  "version": "2.2.82",
+  "build": "v68bb286",
+  "version": "2.2.83",
   "server": "v756d5a4",
-  "id_def": 4,
+  "id_def": 5,
   "repository": "aethongroup/aethon-desktop",
-  "source_commit": "f0c95f9a45e68f45325518c917bcfab2d27d172f"
+  "source_commit": "2a65032a6ec40e3c3178ea38b8282745754e0309"
 }

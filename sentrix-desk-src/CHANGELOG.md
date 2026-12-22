@@ -2,6 +2,11 @@
 
 Each line: English // العربي. This file is shown inside the app ("What's new") and used for release notes.
 
+## 2.2.83 - 2026-12-22
+- Every language pack now has a provenance record beside it that says where each translated cell came from, and the phone build ships the same records the web app does. // كل حزمة لغة بقى جانبها سجل مصدر بيقول كل خلية مترجمة جاية منين، ونسخة الموبايل بقت شايل نفس السجلات اللي في الويب.
+- The web app and the phone page carry the build id their own files derive, so a page cannot say it is a build it is not. // الويب وصفحة الموبايل بقوا شايلين معرّف النسخة اللي ملفاتهم نفسها بتطلعه، فمستحيل صفحة تقول إنها نسخة مش هي.
+## 2.2.82 - 2026-12-22
+- IDENT's web app and its desktop read one number again after the web tree had drifted past the number that was served, and the phone page the app carries is rebuilt from the newest language packs. // ويب IDENT والديسكتوب رجعوا بيقروا رقم واحد بعد ما شجرة الويب كانت سبقت الرقم اللي بيتخدم، وصفحة الموبايل اللي جوه التطبيق اتبنت من أحدث حزم اللغات.
 ## 2.2.81 - 2026-12-21
 - The phone app is the console itself in one column: the same eleven tabs in the same order, the account line and Log out, Import and Create with AI, and the same Getting started steps, and an automation still runs with no connection. // التطبيق على الموبايل بقى هو الكونسول نفسه في عمود واحد: نفس الـ١١ تبويب بنفس الترتيب، وسطر الحساب وتسجيل الخروج، وImport وCreate with AI، ونفس خطوات البداية، والأتمتة بتشتغل من غير نت.
 - The phone build updates itself: it asks the download router for the newest Android build and installs it after checking its sha256, and it keeps the same package id and release key as the store build so either installs over the other. // نسخة الموبايل بتحدّث نفسها: بتسأل راوتر التحميل عن أحدث نسخة أندرويد وبتثبتها بعد ما تتأكد من sha256 بتاعتها، وبنفس معرّف الحزمة ومفتاح التوقيع بتاع نسخة المتجر، فأي واحدة بتتثبت فوق التانية.
