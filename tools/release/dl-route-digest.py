@@ -61,7 +61,12 @@ def feed_table(scratch):
     assets = os.path.join(scratch, 'public')
     here = os.path.dirname(os.path.abspath(__file__))
     gen = os.path.join(here, 'derive-downloads.mjs')
-    cmd = ['node', gen, '--out', out, '--assets', assets, '--allow-dropped-fields']
+    # This generation is a throwaway: it exists to read the /latest table the generator writes, and
+    # nothing it produces is ever served. --publishes-nothing is that declaration by name. It used to pass
+    # a bare --allow-dropped-fields, which the generator has refused since 2026-12-22 (exit 2, "a bare flag
+    # cannot say what it lost"), and the same refusal redded downloads-page and four other workflows the
+    # same night. A probe that publishes nothing does not have to license a field drop at all.
+    cmd = ['node', gen, '--out', out, '--assets', assets, '--publishes-nothing']
     proc = subprocess.run(cmd, capture_output=True, text=True)
     rules = os.path.join(assets, '_redirects')
     if proc.returncode != 0 or not os.path.exists(rules):
