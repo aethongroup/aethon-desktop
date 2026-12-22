@@ -6,6 +6,7 @@
 // and this writes the few facts that differ - product name, app id, version, icon, site -
 // into the assembled app. Nothing here knows what ORION or EON is.
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync, copyFileSync, mkdtempSync, rmSync, chmodSync } from 'fs';
+import { dirname } from 'path';
 import { join, extname } from 'path';
 import { tmpdir } from 'os';
 import { spawnSync } from 'child_process';
@@ -408,6 +409,22 @@ chmodSync(join(out, 'build', 'after-install.sh'), 0o755);
 // the template it is copied, and if it is copied it is named in the allowlist.
 for (const f of SHELL_FILES) {
   copyFileSync(join(template, f), join(out, f));
+}
+
+/* update-check.cjs is vendored, and a vendored copy is a copy that drifts. tools/desktop/shared/ holds the
+ * one the products share; the shell carries a byte-identical copy so the packaged app resolves it beside
+ * main.js. Compare the two here, by bytes, and refuse the package that carries a different policy than the
+ * one the shared module says - a silent drift would ship an updater rule nobody edited on purpose. */
+{
+  const vendored = join(template, 'update-check.cjs');
+  const shared = join(dirname(template), 'shared', 'update-check.cjs');
+  if (existsSync(shared) && existsSync(vendored)) {
+    const a = readFileSync(vendored), b = readFileSync(shared);
+    if (!a.equals(b)) {
+      console.log('FAIL: tools/desktop/shell/update-check.cjs differs from tools/desktop/shared/update-check.cjs. The shell carries a vendored copy of the shared policy; copy the shared file over the vendored one rather than editing it in place.');
+      process.exit(1);
+    }
+  }
 }
 
 /* The list above is a list of files beside a program that requires them, and a list beside a program falls
