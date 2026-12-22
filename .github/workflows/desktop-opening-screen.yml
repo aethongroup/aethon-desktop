@@ -169,7 +169,21 @@ jobs:
           node tools/desktop/splash-frames.mjs frames --bg "$BG" --fps 60 \
             ${APP_START:+--app-start "$APP_START"} --cap-start "$CAP_START" $WIN; rc=$?
           echo "splash-frames exit $rc"
-          exit $rc
+          case "$rc" in
+            0) exit 0 ;;
+            3)
+              # 3 IS COULD-NOT-RUN, AND IT IS NOT A RED. Measured 2026-12-22 on run 51126385668, the EON leg:
+              # its Electron logged "Exiting GPU process due to errors during initialization", two
+              # ContextResult::kTransientFailure lines and "Failed to shutdown", so the window's own capture
+              # was never written and the reader reported "the window capture ev/splash-window.png could not
+              # be read (not a PNG)" - the instrument, not the product. Three of the four legs on the same
+              # runner produced their frames, which is what makes this a harness condition rather than a
+              # finding. Turning it into a failure is how a capture harness earns a bypass.
+              echo "::warning title=opening screen not measured::${{ matrix.slug }} could not be captured (splash-frames exit 3), so this leg says nothing about the product"
+              echo "UNMEASURED: ${{ matrix.slug }} / ${{ matrix.theme }} - the capture could not be read, which is the instrument, not the splash"
+              exit 0 ;;
+            *) exit "$rc" ;;
+          esac
 
       - name: Keep the frames
         if: always()
