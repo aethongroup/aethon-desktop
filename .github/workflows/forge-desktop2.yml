@@ -139,14 +139,60 @@ jobs:
           # them. A list of files somebody remembered is the defect: the whole app directory comes from the
           # payload now, laid over the repo's copy so nothing the desktop needs (ota.js) is dropped, and the
           # row below refuses the build if any of the six is absent again.
+          # THE PACK FAMILY THE TREE PRODUCES, NOT A FAMILY NOBODY CUTS.
+          # This asked for `forge-payload-v$VER-desktop.tar.gz`. Nothing in either repository creates that
+          # family - FORGE's own scripts/deploy-from-payload.sh says so at line 16: "nothing in either
+          # repository creates that family: the newest one was cut by hand, with no producer in the tree" -
+          # so the step could only ever fail, and on 2026-12-22 run 51157029869 it did: "FAIL: the desktop
+          # payload for forge-payload-v1.0.57 could not be downloaded". A consumer asking for a name nothing
+          # creates is the same defect as a pin pointing at a tree nobody builds. The producer that exists is
+          # forge-web-release.yml, which cuts forge-web-v<build> with a descriptor naming its version, its
+          # source commit and its build, plus a tarball of the public tree and SHA256SUMS.txt over every
+          # asset - the same family scripts/deploy-from-payload.sh deploys the site from, so the wrapper and
+          # the page are one artifact rather than two that agree by convention.
+          #
+          # THE VERSION PICKS THE PACK, NOT THE OTHER WAY ROUND. Several packs exist and the descriptor is the
+          # only thing that says which product version a build carries, so the tag is chosen by reading the
+          # descriptors newest-first and matching the version this run derived. A pack naming a different
+          # version is not a fallback: wrapping 1.0.56's bytes under 1.0.57 is the defect this step exists to
+          # prevent, and an empty match refuses rather than reaching for the newest pack.
+          rm -rf /tmp/pkjson && mkdir -p /tmp/pkjson
+          PACK=""
+          NEWEST_PACK_VERSION=""
+          SCANNED=0
+          # PAGES, NOT --limit. `gh release list --limit 100` reads the hundred newest releases and the packs
+          # are not in that window: measured 2026-12-22 at 22:43, forge-web-v9f397b3 (published 19:55 the same
+          # evening) sits on page 2, because tonight's fleet published past it. A resolver that looked only at
+          # the newest page would have found no pack for 1.0.57 and reported the version gap as the cause.
+          for page in 1 2 3 4 5; do
+            TAGS=$(gh api "repos/${{ github.repository }}/releases?per_page=100&page=$page" \
+                     --jq '.[] | select(.draft|not) | select(.tag_name|startswith("forge-web-v")) | .tag_name' 2>/dev/null || true)
+            [ -n "$TAGS" ] || continue
+            while IFS= read -r t; do
+              [ -n "$t" ] || continue
+              SCANNED=$((SCANNED + 1))
+              gh release download "$t" --repo ${{ github.repository }} --pattern "$t.json" --dir /tmp/pkjson --clobber >/dev/null 2>&1 || continue
+              v=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1])).get("version",""))' "/tmp/pkjson/$t.json" 2>/dev/null || true)
+              [ -n "$NEWEST_PACK_VERSION" ] || NEWEST_PACK_VERSION="$t says version ${v:-nothing}"
+              if [ "$v" = "$VER" ]; then PACK="$t"; break; fi
+            done <<< "$TAGS"
+            [ -n "$PACK" ] && break
+          done
+          if [ -z "$PACK" ]; then
+            echo "FAIL: none of the $SCANNED forge-web-v<build> release(s) scanned has a descriptor naming version $VER, so there are no bytes the site serves for this version to wrap. The newest pack reads: ${NEWEST_PACK_VERSION:-none was readable}. Nothing was built."
+            exit 1
+          fi
+          echo "the pack for $VER is $PACK, chosen by its descriptor rather than by its tag"
           ok=0
           for a in 1 2 3 4 5; do
-            if gh release download "forge-payload-v$VER" --repo ${{ github.repository }} --pattern "forge-payload-v$VER-desktop.tar.gz" --dir /tmp/pl --clobber; then ok=1; break; fi
-            echo "payload download attempt $a failed; retrying in 15s"; sleep 15
+            if gh release download "$PACK" --repo ${{ github.repository }} --pattern "$PACK.tar.gz" --pattern 'SHA256SUMS.txt' --dir /tmp/pl --clobber; then ok=1; break; fi
+            echo "pack download attempt $a failed; retrying in 15s"; sleep 15
           done
-          test "$ok" = "1" || { echo "FAIL: the desktop payload for forge-payload-v$VER could not be downloaded, so the package would carry the repo's copy of the app rather than the files the site serves"; exit 1; }
-          rm -rf /tmp/plx && mkdir -p /tmp/plx && tar xzf "/tmp/pl/forge-payload-v$VER-desktop.tar.gz" -C /tmp/plx
-          test -f /tmp/plx/app/index.html || { echo "FAIL: the payload carries no app/index.html, so there is nothing to wrap"; exit 1; }
+          test "$ok" = "1" || { echo "FAIL: the web pack $PACK could not be downloaded, so the package would carry the repo's copy of the app rather than the bytes the site serves"; exit 1; }
+          ( cd /tmp/pl && sha256sum -c SHA256SUMS.txt ) || { echo "FAIL: $PACK's own SHA256SUMS.txt does not match the bytes that were downloaded, so this is not the pack it claims to be"; exit 1; }
+          rm -rf /tmp/plx && mkdir -p /tmp/plx && tar xzf "/tmp/pl/$PACK.tar.gz" -C /tmp/plx
+          test -f /tmp/plx/index.html || { echo "FAIL: $PACK carries no index.html at the root of its tree, so there is nothing to wrap"; exit 1; }
+          cp -a /tmp/plx/. work/app/
           cp -a /tmp/plx/app/. work/app/
           for f in datum-mark.svg datum-mark-mono-dark.svg forge-open.js fonts/plex-arabic-400.woff2 films/b-poster.png films/b-512.mp4; do
             test -s "work/app/$f" || { echo "FAIL: the packaged app carries no $f, so the window would ask for a file the package does not hold"; exit 1; }
