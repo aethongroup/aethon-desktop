@@ -41,7 +41,11 @@ const OFFICE = String(process.env.AH_MAKTAB || "") === "1";         // name -> {
 const tokens = new Map();           // token -> name
 const linkCodes = new Map();        // code -> {name, exp}: the one-time code the app shows and the bot redeems
 const linkBy = new Map();           // name -> the one live code for that account
-let linkFails = { n: 0, at: 0 };    // wrong codes in the current hour
+const linkFails = new Map();        // key -> {n, at}: one counter per caller, never one for the room
+const failsOf = (key) => {
+  const f = linkFails.get(key) || { n: 0, at: 0 };
+  return f.at && Date.now() - f.at < 3600000 ? f : { n: 0, at: 0 };
+};
 function mergeView(oldV, newV) {
   // one store keyed by section; the newer entry wins, so a device that only knows
   // some sections can never wipe the others
@@ -455,6 +459,10 @@ const server = http.createServer((req, res) => {
       const reply = (o, code) => { res.writeHead(code || 200, { "Content-Type": "application/json" }); res.end(JSON.stringify(o)); };
       const me = tokens.get(String(m.token || ""));
       if (!me) return reply({ ok: false, error: "no_account" }, 401);
+      const key = "acc:" + me.toLowerCase();
+      const spent = failsOf(key);
+      if (spent.n >= 30) return reply({ ok: false, error: "too_many" }, 429);
+      linkFails.set(key, { n: spent.n + 1, at: spent.at || Date.now() });
       const old = linkBy.get(me.toLowerCase());
       if (old) linkCodes.delete(old);
       let code = "";
@@ -479,17 +487,20 @@ const server = http.createServer((req, res) => {
       const reply = (o, code) => { res.writeHead(code || 200, { "Content-Type": "application/json" }); res.end(JSON.stringify(o)); };
       const raw = String(m.code == null ? "" : m.code).replace(/\s/g, "");
       if (!/^[0-9]{6}$/.test(raw)) return reply({ ok: false, error: "bad_code" }, 400);
-      if (linkFails.at && Date.now() - linkFails.at < 3600000 && linkFails.n >= 30) return reply({ ok: false, error: "too_many" }, 429);
+      const ipKey = "ip:" + (String(req.socket.remoteAddress || "").replace(/^::ffff:/, "") || "unknown");
+      const spent = failsOf(ipKey);
+      if (spent.n >= 30) return reply({ ok: false, error: "too_many" }, 429);
       const hit = linkCodes.get(raw);
       if (!hit || Number(hit.exp) < Date.now()) {
-        linkFails = linkFails.at && Date.now() - linkFails.at < 3600000 ? { n: linkFails.n + 1, at: linkFails.at } : { n: 1, at: Date.now() };
+        linkFails.set(ipKey, { n: spent.n + 1, at: spent.at || Date.now() });
         return reply({ ok: false, error: "bad_code" }, 404);
       }
       const acc = accounts.get(hit.name);
       if (!acc) return reply({ ok: false, error: "no_account" }, 404);
       linkCodes.delete(raw);
       linkBy.delete(String(hit.name).toLowerCase());
-      linkFails = { n: 0, at: 0 };
+      linkFails.delete(ipKey);
+      linkFails.delete("acc:" + String(acc.name).toLowerCase());
       return reply({ ok: true, name: acc.name, token: acc.token });
     });
     return;

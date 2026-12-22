@@ -635,11 +635,31 @@ export class Room {
      asks again. Wrong codes are counted, and too many in an hour stop the route rather than let it be
      guessed through. A code that is not six digits is refused as bad input and does not spend a guess:
      it cannot be one of ours, so counting it would let a bot with a broken parser lock the route. */
+  /* ONE COUNTER PER CALLER, NOT ONE FOR THE ROOM. A single global counter let one person lock every
+     student out of linking for an hour, and "too many" was then true of nobody in particular. An attempt
+     that carries an account counts against that account; an attempt that carries no account yet - a code
+     nobody has claimed - counts against the address it came from. Thirty attempts, one hour, both ways. */
+  failKey(request, me) {
+    if (me) return "lcFails:acc:" + String(me).toLowerCase();
+    const ip = String(request.headers.get("cf-connecting-ip") || request.headers.get("x-forwarded-for") || "")
+      .split(",")[0].trim();
+    return "lcFails:ip:" + (ip || "unknown");
+  }
+  async failsOf(key) {
+    const f = (await this.ctx.storage.get(key)) || { n: 0, at: 0 };
+    return f.at && Date.now() - f.at < 3600000 ? f : { n: 0, at: 0 };
+  }
+
   async linkCode(request, url) {
     const json = { "content-type": "application/json" };
     let body = {}; try { body = await request.json(); } catch {}
     const me = await this.accNameOf(body.token);
     if (!me) return new Response(JSON.stringify({ ok: false, error: "no_account" }), { status: 401, headers: this.cors(json) });
+    const key = this.failKey(request, me);
+    const spent = await this.failsOf(key);
+    if (spent.n >= 30)
+      return new Response(JSON.stringify({ ok: false, error: "too_many" }), { status: 429, headers: this.cors(json) });
+    await this.ctx.storage.put(key, { n: spent.n + 1, at: spent.at || Date.now() });
     const old = await this.ctx.storage.get("lcBy:" + me.toLowerCase());
     if (old) await this.ctx.storage.delete("lc:" + old);
     let code = "";
@@ -660,20 +680,21 @@ export class Room {
     const raw = String(body.code == null ? "" : body.code).replace(/\s/g, "");
     if (!/^[0-9]{6}$/.test(raw))
       return new Response(JSON.stringify({ ok: false, error: "bad_code" }), { status: 400, headers: this.cors(json) });
-    const fails = (await this.ctx.storage.get("lcFails")) || { n: 0, at: 0 };
-    if (fails.at && Date.now() - fails.at < 3600000 && fails.n >= 30)
+    const ipKey = this.failKey(request, null);
+    const fails = await this.failsOf(ipKey);
+    if (fails.n >= 30)
       return new Response(JSON.stringify({ ok: false, error: "too_many" }), { status: 429, headers: this.cors(json) });
     const hit = await this.ctx.storage.get("lc:" + raw);
     if (!hit || Number(hit.exp) < Date.now()) {
-      const fresh = fails.at && Date.now() - fails.at < 3600000 ? { n: fails.n + 1, at: fails.at } : { n: 1, at: Date.now() };
-      await this.ctx.storage.put("lcFails", fresh);
+      await this.ctx.storage.put(ipKey, { n: fails.n + 1, at: fails.at || Date.now() });
       return new Response(JSON.stringify({ ok: false, error: "bad_code" }), { status: 404, headers: this.cors(json) });
     }
     const acc = await this.ctx.storage.get("acc:" + String(hit.name).toLowerCase());
     if (!acc) return new Response(JSON.stringify({ ok: false, error: "no_account" }), { status: 404, headers: this.cors(json) });
     await this.ctx.storage.delete("lc:" + raw);
     await this.ctx.storage.delete("lcBy:" + String(hit.name).toLowerCase());
-    await this.ctx.storage.put("lcFails", { n: 0, at: 0 });
+    await this.ctx.storage.delete(ipKey);
+    await this.ctx.storage.delete(this.failKey(request, acc.name));
     return new Response(JSON.stringify({ ok: true, name: acc.name, token: acc.token }), { headers: this.cors(json) });
   }
 

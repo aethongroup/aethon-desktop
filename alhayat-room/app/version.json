@@ -1,9 +1,9 @@
 {
- "version": "1.5.68",
- "webVersion": "1.5.68",
+ "version": "1.5.69",
+ "webVersion": "1.5.69",
  "date": "2026-12-22",
  "notes": {
-  "ar": "تيليجرام بقى يتربط بكود مرة واحدة من الشات، بدل ما تكتب الاسم والرقم السري جواه. الكود بيخلص بعد عشر دقايق وبيتستخدم مرة واحدة.",
-  "en": "Telegram now links with a one-time code shown in the chat, instead of typing your name and PIN into it. The code expires in ten minutes and works once."
+  "ar": "حد الربط بقى لكل حساب لوحده، ولكل عنوان لو المحاولة لسه من غير حساب. واحد مش هيقدر يقفل الربط على كل الطلبة.",
+  "en": "The linking limit is now per account, and per address for an attempt that has no account yet. One person can no longer lock linking for every student."
  }
 }
