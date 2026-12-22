@@ -458,7 +458,15 @@ const SENTRIX_COMPAT_REASON = "SENTRIX is the legacy updater name; this answer i
 //   route was kept pointing at the old builds "so links already sent keep working", which is the opposite of
 //   what that phrase means: /dl/alhayat/android handed out 2.7.14, the app the owner stopped, while 1.5.27
 //   was live at /dl/alhayat-room. It resolves to Al-Hayat Room now, so an old link installs the current app.
-var ALIASES = { orbit: "orion", alhayat: "alhayat-room" };
+var ALIASES = { orbit: "orion" };
+// ALHAYAT IS NOT AN ALIAS, AND PUTTING IT HERE WAS WRONG FOR ONE DAY. An alias means "the same builds under an
+// old name": both layers follow it, which is right for ORBIT -> ORION. Al-Hayat is not a rename - it is a
+// retirement with a successor app. Following it in the version layer told an installed 2.7.14 that its version
+// was 1.5.70, which is a different app under a different key: the update either fails or installs over nothing.
+// What a retired app must hear is that it is retired, and where the new one is - not a version number it can
+// compare. So the download layer sends the link to the successor and the version layer answers retirement, and
+// those are two different mechanisms. Until the retirement marker lands, alhayat keeps answering for its own
+// last build: a stale number is a smaller wrong than another app's number.
 function sentrixPagesRules(origin) {
   return ["version", "sha256"].flatMap(function (family) {
     var p = "/" + family + "/sentrix";
