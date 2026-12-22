@@ -17,6 +17,19 @@
   // databases are all spoken for and an eleventh is refused by the API, so the inbox was given an object
   // instead - see deploy/src/maktab-db.js for why, and for the schema it creates on first use.
   "durable_objects": { "bindings": [{ "name": "ROOM", "class_name": "Room" }, { "name": "MAKTAB_DB", "class_name": "MaktabDb" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }, { "tag": "v2", "new_sqlite_classes": ["MaktabDb"] }],
+  // THE HISTORY HAS TO MATCH THE PLATFORM'S, TAG FOR TAG. Measured 2026-12-22 on run 50997311405: the live
+  // script was on tag v4 while this file stopped at v2, so wrangler read the script as having no history it
+  // recognised, applied every migration from scratch, and Cloudflare refused it - "Cannot apply
+  // new-sqlite-class migration to class 'Room' that is already depended on by existing Durable Objects
+  // [code: 10074]". v3 and v4 were introduced by another lane's deploys and are TAGS ONLY: no new_classes,
+  // no renamed_classes, no deleted_classes, nothing but the tag. Read back from the API across the last ten
+  // versions (122 to 131), the distinct tags are v2, v3 and v4 and nothing else, which agrees with the
+  // history the other lane reported verbatim. A tag nobody can account for is not added here.
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["Room"] },
+    { "tag": "v2", "new_sqlite_classes": ["MaktabDb"] },
+    { "tag": "v3" },
+    { "tag": "v4" }
+  ],
   "observability": { "enabled": true }
 }

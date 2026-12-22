@@ -217,7 +217,12 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: '958e5017e0e74e6858938ea978382ae9'
         run: |
           set -euo pipefail
-          npx --yes wrangler@4 deploy 2>&1 | tee /tmp/wrangler.log
+          # --keep-vars: the live script carries bindings this repository does not commit - the Telegram bridge's
+          # URL and its key. A deploy from this tree would otherwise drop them, and the hand-off would go quiet
+          # without anything failing. Measured 2026-12-22: BRIDGE_URL and BRIDGE_KEY are bound on the live
+          # script and absent from wrangler.jsonc, which is the right place for the key and the wrong way to
+          # lose it.
+          npx --yes wrangler@4 deploy --keep-vars 2>&1 | tee /tmp/wrangler.log
 
       - name: Record this deployment, from the document the Worker serves
         # This surface is a Worker, so there is no Pages deployment id to read: the evidence is the document
