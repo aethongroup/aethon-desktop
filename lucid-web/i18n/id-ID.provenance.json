@@ -1,0 +1,11 @@
+{
+ "locale": "id-ID",
+ "pack": "id-ID.js",
+ "source": "machine",
+ "engine": null,
+ "reviewed": false,
+ "keys": 334,
+ "translated": 318,
+ "echoed": 16,
+ "evidence": "the pack's own header comment"
+}

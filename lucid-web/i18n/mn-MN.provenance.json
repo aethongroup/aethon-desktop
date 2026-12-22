@@ -1,0 +1,11 @@
+{
+ "locale": "mn-MN",
+ "pack": "mn-MN.js",
+ "source": "machine",
+ "engine": null,
+ "reviewed": false,
+ "keys": 334,
+ "translated": 328,
+ "echoed": 6,
+ "evidence": "the pack's own header comment"
+}

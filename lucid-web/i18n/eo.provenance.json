@@ -1,0 +1,11 @@
+{
+ "locale": "eo",
+ "pack": "eo.js",
+ "source": "machine",
+ "engine": null,
+ "reviewed": false,
+ "keys": 331,
+ "translated": 328,
+ "echoed": 3,
+ "evidence": "the pack's own header comment"
+}

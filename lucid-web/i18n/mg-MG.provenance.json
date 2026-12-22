@@ -1,0 +1,11 @@
+{
+ "locale": "mg-MG",
+ "pack": "mg-MG.js",
+ "source": "machine",
+ "engine": null,
+ "reviewed": false,
+ "keys": 330,
+ "translated": 325,
+ "echoed": 5,
+ "evidence": "the pack's own header comment"
+}

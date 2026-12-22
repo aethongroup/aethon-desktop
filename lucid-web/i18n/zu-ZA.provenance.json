@@ -1,0 +1,11 @@
+{
+ "locale": "zu-ZA",
+ "pack": "zu-ZA.js",
+ "source": "machine",
+ "engine": null,
+ "reviewed": false,
+ "keys": 332,
+ "translated": 327,
+ "echoed": 5,
+ "evidence": "the pack's own header comment"
+}

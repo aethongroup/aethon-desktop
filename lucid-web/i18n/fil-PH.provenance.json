@@ -1,0 +1,11 @@
+{
+ "locale": "fil-PH",
+ "pack": "fil-PH.js",
+ "source": "machine",
+ "engine": null,
+ "reviewed": false,
+ "keys": 333,
+ "translated": 307,
+ "echoed": 26,
+ "evidence": "the pack's own header comment"
+}

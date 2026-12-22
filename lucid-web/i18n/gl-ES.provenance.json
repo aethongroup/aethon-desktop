@@ -1,0 +1,11 @@
+{
+ "locale": "gl-ES",
+ "pack": "gl-ES.js",
+ "source": "machine",
+ "engine": null,
+ "reviewed": false,
+ "keys": 334,
+ "translated": 322,
+ "echoed": 12,
+ "evidence": "the pack's own header comment"
+}

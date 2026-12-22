@@ -1,0 +1,11 @@
+{
+ "locale": "pl-PL",
+ "pack": "pl-PL.js",
+ "source": "machine",
+ "engine": null,
+ "reviewed": false,
+ "keys": 335,
+ "translated": 324,
+ "echoed": 11,
+ "evidence": "the pack's own header comment"
+}

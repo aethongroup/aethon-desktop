@@ -1,0 +1,11 @@
+{
+ "locale": "it-IT",
+ "pack": "it-IT.js",
+ "source": "machine",
+ "engine": null,
+ "reviewed": false,
+ "keys": 334,
+ "translated": 319,
+ "echoed": 15,
+ "evidence": "the pack's own header comment"
+}

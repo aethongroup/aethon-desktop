@@ -1,0 +1,11 @@
+{
+ "locale": "ug-CN",
+ "pack": "ug-CN.js",
+ "source": "machine",
+ "engine": null,
+ "reviewed": false,
+ "keys": 332,
+ "translated": 321,
+ "echoed": 11,
+ "evidence": "the pack's own header comment"
+}

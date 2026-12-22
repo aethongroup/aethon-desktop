@@ -1,0 +1,11 @@
+{
+ "locale": "si-LK",
+ "pack": "si-LK.js",
+ "source": "machine",
+ "engine": null,
+ "reviewed": false,
+ "keys": 333,
+ "translated": 328,
+ "echoed": 5,
+ "evidence": "the pack's own header comment"
+}

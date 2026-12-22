@@ -1,0 +1,11 @@
+{
+ "locale": "ku-TR",
+ "pack": "ku-TR.js",
+ "source": "machine",
+ "engine": null,
+ "reviewed": false,
+ "keys": 331,
+ "translated": 325,
+ "echoed": 6,
+ "evidence": "the pack's own header comment"
+}

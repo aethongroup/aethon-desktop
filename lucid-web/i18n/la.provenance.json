@@ -1,0 +1,11 @@
+{
+ "locale": "la",
+ "pack": "la.js",
+ "source": "machine",
+ "engine": null,
+ "reviewed": false,
+ "keys": 328,
+ "translated": 321,
+ "echoed": 7,
+ "evidence": "the pack's own header comment"
+}

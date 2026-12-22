@@ -1,0 +1,11 @@
+{
+ "locale": "te-IN",
+ "pack": "te-IN.js",
+ "source": "machine",
+ "engine": null,
+ "reviewed": false,
+ "keys": 333,
+ "translated": 329,
+ "echoed": 4,
+ "evidence": "the pack's own header comment"
+}

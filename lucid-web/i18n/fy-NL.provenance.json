@@ -1,0 +1,11 @@
+{
+ "locale": "fy-NL",
+ "pack": "fy-NL.js",
+ "source": "machine",
+ "engine": null,
+ "reviewed": false,
+ "keys": 250,
+ "translated": 245,
+ "echoed": 5,
+ "evidence": "the pack's own header comment"
+}

@@ -1,0 +1,11 @@
+{
+ "locale": "ms-MY",
+ "pack": "ms-MY.js",
+ "source": "machine",
+ "engine": null,
+ "reviewed": false,
+ "keys": 334,
+ "translated": 317,
+ "echoed": 17,
+ "evidence": "the pack's own header comment"
+}

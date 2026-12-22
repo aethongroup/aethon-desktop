@@ -1,0 +1,11 @@
+{
+ "locale": "tr-TR",
+ "pack": "tr-TR.js",
+ "source": "machine",
+ "engine": null,
+ "reviewed": false,
+ "keys": 334,
+ "translated": 326,
+ "echoed": 8,
+ "evidence": "the pack's own header comment"
+}

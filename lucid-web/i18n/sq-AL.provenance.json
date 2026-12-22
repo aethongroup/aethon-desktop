@@ -1,0 +1,11 @@
+{
+ "locale": "sq-AL",
+ "pack": "sq-AL.js",
+ "source": "machine",
+ "engine": null,
+ "reviewed": false,
+ "keys": 334,
+ "translated": 323,
+ "echoed": 11,
+ "evidence": "the pack's own header comment"
+}

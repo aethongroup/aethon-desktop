@@ -1,0 +1,11 @@
+{
+ "locale": "ht-HT",
+ "pack": "ht-HT.js",
+ "source": "machine",
+ "engine": null,
+ "reviewed": false,
+ "keys": 333,
+ "translated": 327,
+ "echoed": 6,
+ "evidence": "the pack's own header comment"
+}

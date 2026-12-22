@@ -1,0 +1,11 @@
+{
+ "locale": "sd-PK",
+ "pack": "sd-PK.js",
+ "source": "machine",
+ "engine": null,
+ "reviewed": false,
+ "keys": 332,
+ "translated": 326,
+ "echoed": 6,
+ "evidence": "the pack's own header comment"
+}

@@ -1,0 +1,11 @@
+{
+ "locale": "sv-SE",
+ "pack": "sv-SE.js",
+ "source": "machine",
+ "engine": null,
+ "reviewed": false,
+ "keys": 335,
+ "translated": 322,
+ "echoed": 13,
+ "evidence": "the pack's own header comment"
+}

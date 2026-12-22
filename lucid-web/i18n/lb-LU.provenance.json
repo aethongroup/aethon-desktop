@@ -1,0 +1,11 @@
+{
+ "locale": "lb-LU",
+ "pack": "lb-LU.js",
+ "source": "machine",
+ "engine": null,
+ "reviewed": false,
+ "keys": 333,
+ "translated": 317,
+ "echoed": 16,
+ "evidence": "the pack's own header comment"
+}

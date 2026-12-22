@@ -1,0 +1,11 @@
+{
+ "locale": "xh-ZA",
+ "pack": "xh-ZA.js",
+ "source": "machine",
+ "engine": null,
+ "reviewed": false,
+ "keys": 332,
+ "translated": 322,
+ "echoed": 10,
+ "evidence": "the pack's own header comment"
+}

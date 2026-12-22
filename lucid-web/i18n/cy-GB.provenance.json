@@ -1,0 +1,11 @@
+{
+ "locale": "cy-GB",
+ "pack": "cy-GB.js",
+ "source": "machine",
+ "engine": null,
+ "reviewed": false,
+ "keys": 330,
+ "translated": 318,
+ "echoed": 12,
+ "evidence": "the pack's own header comment"
+}

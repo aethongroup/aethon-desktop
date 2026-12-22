@@ -1,0 +1,11 @@
+{
+ "locale": "ja-JP",
+ "pack": "ja-JP.js",
+ "source": "machine",
+ "engine": null,
+ "reviewed": false,
+ "keys": 333,
+ "translated": 328,
+ "echoed": 5,
+ "evidence": "the pack's own header comment"
+}

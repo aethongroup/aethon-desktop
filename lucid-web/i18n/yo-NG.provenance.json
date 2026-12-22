@@ -1,0 +1,11 @@
+{
+ "locale": "yo-NG",
+ "pack": "yo-NG.js",
+ "source": "machine",
+ "engine": null,
+ "reviewed": false,
+ "keys": 332,
+ "translated": 316,
+ "echoed": 16,
+ "evidence": "the pack's own header comment"
+}

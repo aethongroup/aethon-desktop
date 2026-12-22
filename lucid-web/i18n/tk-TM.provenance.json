@@ -1,0 +1,11 @@
+{
+ "locale": "tk-TM",
+ "pack": "tk-TM.js",
+ "source": "machine",
+ "engine": null,
+ "reviewed": false,
+ "keys": 332,
+ "translated": 320,
+ "echoed": 12,
+ "evidence": "the pack's own header comment"
+}

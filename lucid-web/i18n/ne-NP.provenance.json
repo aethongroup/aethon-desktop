@@ -1,0 +1,11 @@
+{
+ "locale": "ne-NP",
+ "pack": "ne-NP.js",
+ "source": "machine",
+ "engine": null,
+ "reviewed": false,
+ "keys": 333,
+ "translated": 326,
+ "echoed": 7,
+ "evidence": "the pack's own header comment"
+}

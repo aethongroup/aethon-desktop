@@ -1,0 +1,11 @@
+{
+ "locale": "be-BY",
+ "pack": "be-BY.js",
+ "source": "machine",
+ "engine": null,
+ "reviewed": false,
+ "keys": 334,
+ "translated": 329,
+ "echoed": 5,
+ "evidence": "the pack's own header comment"
+}

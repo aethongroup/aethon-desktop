@@ -1,0 +1,11 @@
+{
+ "locale": "cs-CZ",
+ "pack": "cs-CZ.js",
+ "source": "machine",
+ "engine": null,
+ "reviewed": false,
+ "keys": 334,
+ "translated": 321,
+ "echoed": 13,
+ "evidence": "the pack's own header comment"
+}

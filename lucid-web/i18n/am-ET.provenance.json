@@ -1,0 +1,11 @@
+{
+ "locale": "am-ET",
+ "pack": "am-ET.js",
+ "source": "machine",
+ "engine": null,
+ "reviewed": false,
+ "keys": 331,
+ "translated": 327,
+ "echoed": 4,
+ "evidence": "the pack's own header comment"
+}

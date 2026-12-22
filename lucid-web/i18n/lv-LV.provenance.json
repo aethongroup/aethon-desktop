@@ -1,0 +1,11 @@
+{
+ "locale": "lv-LV",
+ "pack": "lv-LV.js",
+ "source": "machine",
+ "engine": null,
+ "reviewed": false,
+ "keys": 334,
+ "translated": 327,
+ "echoed": 7,
+ "evidence": "the pack's own header comment"
+}

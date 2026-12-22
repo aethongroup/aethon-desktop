@@ -1,0 +1,11 @@
+{
+ "locale": "ha-NG",
+ "pack": "ha-NG.js",
+ "source": "machine",
+ "engine": null,
+ "reviewed": false,
+ "keys": 333,
+ "translated": 324,
+ "echoed": 9,
+ "evidence": "the pack's own header comment"
+}

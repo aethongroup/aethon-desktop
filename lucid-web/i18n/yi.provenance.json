@@ -1,0 +1,11 @@
+{
+ "locale": "yi",
+ "pack": "yi.js",
+ "source": "machine",
+ "engine": null,
+ "reviewed": false,
+ "keys": 331,
+ "translated": 324,
+ "echoed": 7,
+ "evidence": "the pack's own header comment"
+}
