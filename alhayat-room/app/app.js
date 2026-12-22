@@ -1280,8 +1280,8 @@ function viewSettings() {
     <div class="row"><div class="tx"><b>${t("cycle")}</b><small>${c.mode === "cycle" ? t("cycle_hint") : t("pick_pauses_cycle")}</small></div>
       <div class="sw ${c.mode === "cycle" ? "on" : ""}" id="cycleSw"><i></i></div></div>
     <div class="row" style="border-bottom:0;display:block">
-      <b style="font-size:12.5px;color:var(--ink-text)">${t("pick_colour")}</b>
-      <small style="display:block;font-size:10.5px;color:var(--txt-55);margin-top:2px">${t("pick_colour_hint")}</small>
+      <b style="font-size:13px;color:var(--ink-text)">${t("pick_colour")}</b>
+      <small style="display:block;font-size:11px;color:var(--txt-55);margin-top:2px">${t("pick_colour_hint")}</small>
       <div class="swatches">${PALETTE.map((p, i) => `<button class="sw2 ${(c.mode === "cycle" ? i === curIdx() : c.pick === p.id) ? "on" : ""}" data-colour="${p.id}">
         <span class="dot" style="background:hsl(${p.h} ${p.s}% ${p.l}%);color:hsl(${p.h} ${p.s}% ${p.l}%)"></span><span>${state.lang === "ar" ? p.ar : p.en}</span></button>`).join("")}</div>
     </div>
@@ -2278,7 +2278,7 @@ function boot() {
      not - and nothing in that path calls anything that can throw the same way the render did. */
   const sayItPlainly = () => {
     const html = '<div id="plain" style="padding:28px 18px;text-align:center;font:16px/1.8 Cairo,system-ui,sans-serif">'
-      + '<div style="font-size:18px;font-weight:700;margin-bottom:10px">التطبيق محتاج يتقفل ويتفتح</div>'
+      + '<div style="font-size:17px;font-weight:700;margin-bottom:10px">التطبيق محتاج يتقفل ويتفتح</div>'
       + '<div style="opacity:.8">اقفل التطبيق من الزرار الأخير وافتحه تاني. لو فضل كده، كلّم المدرّب.</div></div>';
     try {
       const v = document.getElementById("view");

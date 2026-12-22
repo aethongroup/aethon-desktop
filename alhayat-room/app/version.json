@@ -1,9 +1,9 @@
 {
- "version": "1.5.130",
- "webVersion": "1.5.130",
+ "version": "1.5.131",
+ "webVersion": "1.5.131",
  "date": "2026-12-22",
  "notes": {
-  "ar": "إصلاح: زرار إعدادات الكاميرا كان بيتقارن بنص مترجم، فكان بيختفي لو الطالب غيّر اللغة. بقى بيتقارن بكود الرسالة.",
-  "en": "Fix: the camera-settings button was compared against a translated string, so it vanished if the student changed language. It compares the message code now."
+  "ar": "توحيد: سلّم خطوات للخط بدل الأبعاد النصف بكسل، وقيمتين للزوايا (10 للعناصر و16 للأسطح)، والإشارة اللونية بقت للأكشن بس - المختار والحالة والديكور ليهم إشاراتهم.",
+  "en": "Consolidation: one type ladder instead of half-pixel sizes, two corner values (10 for controls, 16 for surfaces), and the accent is the action alone - selected, status and decoration have their own signals."
  }
 }
