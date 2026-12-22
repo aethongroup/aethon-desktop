@@ -194,6 +194,33 @@ has no interactive session and the app there is launched with a debugging port; 
 running app is what differs. What is not unknown is that 1.0.55, published with the old handoff, is the build every
 older FORGE install is being offered.
 
+## EON's updater is proven, and the feed URL it asked was the one the install named (measured 2026-12-22)
+
+EON 1.12.34 -> 1.12.35, proof run 50970392333, green. Installed EON-1.12.34-x64.exe, the app checked
+https://datum-dl.pages.dev/version/eon/windows, the feed listed 1.12.35, the notice offered "Update now / Later" and the
+press went through the native dialog, the download matched sha256 4950d72e..., the app handed the install over and quit,
+and the version after was 1.12.35 with the app relaunched from its own directory. First read after the press was
+already 1.12.35 - no polling needed.
+
+It is also the first row where the proof's feed precondition read the URL out of the INSTALL rather than deriving it
+from the label: "the feed this run waits on: https://datum-dl.pages.dev/version/eon/windows (the installed build's own
+app-config.json)". EON ships the shared shell, so app-config.json carries updateBase and slug and the harness can ask the
+same feed the app will ask instead of guessing it. FORGE, which carries its own main process, falls back to the label and
+the one router address, and its run says so.
+
+## A fix with two halves, half-copied, is worse than no fix (measured 2026-12-22)
+
+IDENT's Windows handoff spawned the installer with `/S --updated` and quit 1.2 s later, and its own comment said the
+`--updated` half had been copied from the FORGE fix. The half that was not copied is the one that prevents the damage:
+the app has to be gone before the installer touches the install. That is why FORGE 1.0.54 removed its app and installed
+nothing twice, and IDENT carried the same shape with the confidence of a fix behind it.
+
+The lesson for the record: when a fix has two halves, copying one is worse than copying neither, because the copied half
+makes the code read as fixed to everyone who sees the flag. The rule that follows is the shared module and the check -
+a product does not get to hand the installer over its own way, and check-installer-spawns.mjs fails a shell whose copy
+drifts from tools/desktop/shared/apply-update.cjs. IDENT was moved onto it on 2026-12-22; CORTEX and FORGE were already
+there.
+
 ## CORTEX's updater is proven end to end (measured 2026-12-21)
 
 CORTEX 5.162.20 -> 5.162.21, proof run 50866822500, sweep 50866701817 green. Installed CORTEX-Setup-5.162.20-69.exe

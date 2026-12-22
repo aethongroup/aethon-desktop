@@ -12,6 +12,8 @@ const UPDATE_BASE = 'https://datum-dl.aethongroup.workers.dev';
    update.log zero times. Press route for this product: in-app card, so the proof must drive the renderer
    and click the control by its label - there is no native dialog to press ENTER on. */
 const { createUpdateLog } = require('./updatelog.cjs');
+// The shared handoff, vendored byte-identically from tools/desktop/shared/apply-update.cjs.
+const { applyWindowsUpdate } = require('./apply-update.cjs');
 // THE PRODUCT NAME COMES FROM THE APP, not from a literal. This tree builds both IDENT and Sentrix from one
 // source (see ident-desktop-release.yml's `product` input), so a literal here would write 'IDENT' into a
 // Sentrix install's update log and into the card a person reads - the same defect as the installer that says
@@ -209,10 +211,29 @@ async function updateCheck() {
            and a shell that omits it installs a build that cannot tell. FORGE carried the same omission and
            was fixed in forge-desk-src/main.js on 2026-12-21; this is the same one-line change in the other
            shell that had it, not a second idea. */
-        spawn(dest, ['/S', '--updated'], { detached: true, stdio: 'ignore' }).unref();
-        identUpdateLog('verified; handing the install to a detached command with /S and quitting');
-        setTimeout(() => app.quit(), 1200);
-        return { ok: true, restarting: true };
+        /* AND THE THIRD PART, WHICH IDENT WAS MISSING: the app has to be gone before the installer touches the
+           install. The spawn above hands the installer over and quits 1.2 s later, so the installer starts
+           replacing an install whose own exe is still running. That is FORGE 1.0.54 exactly, and on FORGE it
+           removed the app and installed nothing - twice, on two from-builds (runs 50868080860 and 50885265809),
+           with the temp installer still on disk and no installer process left to blame. A person who pressed
+           Update now lost the app.
+           The shared handoff (tools/desktop/shared/apply-update.cjs, copied here verbatim and held
+           byte-identical by tools/ci/check-installer-spawns.mjs) pings 127.0.0.1 five times so this process
+           exits and releases its exe, runs the installer with /wait and /S, writes the installer's exit code
+           down beside it, then starts the app again itself. */
+        try {
+          applyWindowsUpdate({
+            installerPath: dest,
+            appPath: process.execPath,
+            log: (m) => { try { identUpdateLog(m); } catch (e) {} },
+          });
+          setTimeout(() => app.quit(), 600);
+          return { ok: true, restarting: true };
+        } catch (e) {
+          const m = String((e && e.message) || e);
+          identUpdateLog('FAILED to hand the install over: ' + m);
+          return { ok: false, reason: 'could not start the installer: ' + m };
+        }
       }
       if (process.platform === 'linux' && process.env.APPIMAGE) {
         const cur = process.env.APPIMAGE;

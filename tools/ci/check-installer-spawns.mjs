@@ -35,7 +35,7 @@ const SHIPPING = {
   // installer started, the app quit 1.2 s later, and the old build was removed with nothing installed in its
   // place. It now hands the install to the same module CORTEX uses, so it is found by that call.
   'forge-desk-src/main.js': { args: [], handoff: String.raw`applyWindowsUpdate\s*\(`, note: 'FORGE hands the install to the shared apply-update module, which pauses until this process is gone, runs the installer with /wait and /S, and starts the app again' },
-  'sentrix-desk-src/updater.js': { args: ['/S', '--updated'], note: 'IDENT; 93b8513' },
+  'sentrix-desk-src/updater.js': { args: [], handoff: String.raw`applyWindowsUpdate\s*\(`, note: 'IDENT hands the install to the shared apply-update module, which waits for this process to exit, runs /wait and /S, records the installer exit code and starts the app itself' },
   'lucid-desk-src/main.js': { args: ['/S', '--updated'], note: 'LUCID; the fix is in 1.10.107 onward' },
   // PRISM's handoff is its own launcher, which spawns the installer with no arguments. It is not a bare spawn
   // that was overlooked: PRISM 1.0.147 -> 1.0.149 is PROVEN with it, so its installer installs silently by
@@ -128,7 +128,7 @@ for (const hit of found) {
 // copies again with a nicer name.
 {
   const source = join(ROOT, 'tools/desktop/shared/apply-update.cjs');
-  const copies = ['cortex/desk-src/apply-update.cjs', 'forge-desk-src/apply-update.cjs'];
+  const copies = ['cortex/desk-src/apply-update.cjs', 'forge-desk-src/apply-update.cjs', 'sentrix-desk-src/apply-update.cjs'];
   let want = null;
   try { want = readFileSync(source); } catch { problems.push('tools/desktop/shared/apply-update.cjs is missing: it is the source of truth for every shell that hands an install over.'); }
   if (want) {
