@@ -113,6 +113,34 @@ if (pkgFile) {
   try { packageVersion = JSON.parse(fs.readFileSync(path.join(repoRoot, pkgFile), 'utf8')).version || ''; } catch (e) { packageVersion = ''; }
 }
 
+/* STEP 2 IS A WRITE, NOT A REFUSAL. The label belongs to the package: the cut bumps the package and the
+   label follows it. Refusing here would stop every cut at the same wall, which teaches nobody anything -
+   what must be refused is the opposite direction, a label AHEAD of the package, because writing the older
+   number over it would publish newer bytes under an older name (the 1.10.29 shape). */
+function cmpVersion(a, b) {
+  const pa = String(a).split('.').map((x) => parseInt(x, 10) || 0);
+  const pb = String(b).split('.').map((x) => parseInt(x, 10) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const x = pa[i] || 0, y = pb[i] || 0;
+    if (x !== y) return x < y ? -1 : 1;
+  }
+  return 0;
+}
+if (label && packageVersion && label !== packageVersion) {
+  if (cmpVersion(label, packageVersion) < 0) {
+    const vjPath = path.join(dir, 'version.json');
+    const vj = JSON.parse(fs.readFileSync(vjPath, 'utf8'));
+    vj.version = packageVersion;
+    fs.writeFileSync(vjPath, JSON.stringify(vj, null, 2) + '\n');
+    label = packageVersion;
+    console.log(`wrote the label: version.json now says ${packageVersion}, from the package beside the tree`);
+  } else {
+    const pre = orderVerdict({ label, packageVersion, before: 'x', after: 'x' });
+    console.error(`REFUSED (${pre.code}): ${pre.message}`);
+    process.exit(1);
+  }
+}
+
 const before = derive();
 const pre = orderVerdict({ label, packageVersion, before, after: before });
 if (pre.code === 'label' || pre.code === 'derive') {
