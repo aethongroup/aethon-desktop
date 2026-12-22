@@ -1,0 +1,46 @@
+name: language claims
+
+# Every product states how many languages it ships, and this checks the statement against the packs.
+#
+# WHY. FORGE's site says "in 98 languages" and the census read it as 0 shipped, because it was reading a
+# desktop wrapper tree that carries no packs. That number was a claim nothing checked - the same failure as
+# reading a language list as working languages, except this one is in the copy a customer reads. The spec
+# names where each claim is made and which directories honour it, so a drift turns up on its own instead of
+# when somebody remembers to look.
+#
+# A census nobody runs is a snapshot, so this runs daily and on any change to the spec or the readers.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 5 * * *'
+  push:
+    branches: [main]
+    paths:
+      - 'tools/i18n/language-claims.json'
+      - 'tools/i18n/lang-claim.py'
+      - 'tools/i18n/redline-tr-census.py'
+      - 'tools/i18n/redline-native-dict.json'
+      - '.github/workflows/lang-claims.yml'
+
+concurrency:
+  group: lang-claims
+  cancel-in-progress: false
+
+jobs:
+  claims:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      # The fixtures first: a reader that cannot fail is not a check, and this one has already been wrong
+      # once in a way its own output looked fine (a live measurement printed "complete maps: none" above a
+      # table where Arabic carried every key).
+      - name: The reader catches the shapes it was written for, before it judges the fleet
+        run: python3 tools/i18n/lang-claim.py --fixtures
+      # --clone checks out the repositories the spec names, through tools/release/git-auth.sh, so no clone
+      # carries a credential in .git/config. A repository that cannot be cloned is COULD-NOT-RUN naming the
+      # repository and the path, never a count of zero.
+      - name: Every product's claim against the packs it ships
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: python3 tools/i18n/lang-claim.py --spec tools/i18n/language-claims.json --root . --clone
