@@ -817,11 +817,26 @@ function subjectsAction() {
 function subjectsHero() {
   const n = subjectsAction();
   if (!n) return "";
-  return `<section class="hero">
-    <div class="hero-k">${escH(n.k)}</div>
-    <h2 class="hero-t" dir="auto">${n.t}</h2>
-    ${n.m ? `<div class="hero-m" dir="auto">${n.m}</div>` : ""}
-    <div class="hero-act"><button class="hero-btn" data-go="${n.go}">${n.a}</button></div>
+  /* THE NUMBERS ARE CONTEXT FOR THE ACTION, SO THEY SIT BESIDE IT, not stranded under it. As pills under the
+     hero they were a small row in the left half with a large empty area beneath, next to a wall of cards: two
+     unrelated halves rather than one region with a hierarchy, and a third of a 1440 window doing nothing. In
+     the hero band they answer "how far along am I" next to the thing to do, and the demoted region below the
+     rule is only the subjects.
+     They are also no longer accent-coloured: below the hero the screen should carry exactly one accent, and
+     that is the action. */
+  const o = overall();
+  return `<section class="hero hero-band">
+    <div class="hero-main">
+      <div class="hero-k">${escH(n.k)}</div>
+      <h2 class="hero-t" dir="auto">${n.t}</h2>
+      ${n.m ? `<div class="hero-m" dir="auto">${n.m}</div>` : ""}
+      <div class="hero-act"><button class="hero-btn" data-go="${n.go}">${n.a}</button></div>
+    </div>
+    <aside class="hero-side">
+      <div class="hs"><b>${o.done}<span>/${o.total}</span></b><small>${t("stat_lessons")}</small></div>
+      <div class="hs"><b>${o.exDone}<span>/${o.exTotal}</span></b><small>${t("ex_solved")}</small></div>
+      <div class="hs"><b>${o.minsLeft}</b><small>${t("mins_left")}</small></div>
+    </aside>
   </section>
   <div class="fold"><span>${t("under_rule")}</span></div>`;
 }
@@ -899,7 +914,6 @@ function viewSubjects() {
   return `<div class="hd" style="padding-bottom:2px"><div><h1>${t("subjects")}</h1><span class="lic">${o.total} ${t("lessons")} · ${o.exTotal} ${t("exercises")} · ${window.CONTENT.subjects.length} ${t("subjects")}</span></div></div>
   ${subjectsHero()}
   <div class="second">
-  ${statStrip()}
   <section class="sect subgrid">
   ${window.CONTENT.subjects.map((s) => {
     const d = subjDetail(s);
@@ -927,7 +941,7 @@ function viewSubjects() {
   ${state.classroom === true || state.classroom === "unknown" ? `<section class="card cont" id="classEntry">
     <div class="cont-h"><span class="lbl">${t("classroom")}</span><span class="chip">${t("classroom_hint")}</span></div>
     <b class="cont-t">${t("classroom_frame")}</b>
-    <button class="btn ghost" data-go="classroom">${t("classroom_open")}</button>
+    <button class="btn-sm quiet" style="width:auto" data-go="classroom">${t("classroom_open")}</button>
   </section>` : ""}
   </div>`;
 }

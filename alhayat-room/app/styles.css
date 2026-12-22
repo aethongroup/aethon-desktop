@@ -311,7 +311,12 @@ html[data-theme="light"] .banner .go.ghost{color:var(--accent-strong)}
 .subcard-h .tx{flex:1;min-width:0}
 .subcard-h .tx b{display:block;font-family:'Cairo';font-size:14.5px;font-weight:700}
 .subcard-h .tx small{display:block;font-size:10.5px;color:var(--txt-55);margin-top:2px;line-height:1.4}
-.subcard-h .pct{font-family:'JetBrains Mono';font-size:12.5px;color:var(--accent);flex:0 0 auto}
+/* BELOW THE RULE, ONE ACCENT IS THE ONE ACTION ABOVE IT. A card's percentage, its progress bar and its icon
+   were all accent-coloured, so the demoted region carried the accent in its most saturated form on every card
+   - twelve of them at 1440 - while the action at the top had to compete with them. The numbers and the bars
+   are quiet now; the icon keeps a soft tint because it identifies the subject rather than reporting a state. */
+.subcard-h .pct{font-family:'JetBrains Mono';font-size:12.5px;color:var(--txt-55);flex:0 0 auto}
+.subcard .bar i{background:var(--txt-55)}
 .smeta{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
 .sline{display:flex;align-items:baseline;gap:8px;margin-top:8px;font-size:11px;color:var(--txt-55);min-width:0}
 .sline b{color:var(--txt-80);font-weight:600;font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -562,8 +567,14 @@ body.gated .view{padding-bottom:24px}
 
 /* treatment 5 (his pick): mint-to-teal gradient with a drop shadow.
    Same shape, same shadow depth and the same press everywhere; disabled loses the shadow. */
-[data-btns="5"] .btn,
-[data-btns="5"] .btn-sm,
+/* THE TREATMENT IS FOR CONTROLS, NOT FOR WORDS. This rule comes later in the file than .btn-sm.quiet and
+   .btn-sm.plain and matches at the same specificity, so it repainted both of them with the mint gradient and
+   its shadow: measured on المواد, twelve buttons in the demoted region carried background-image
+   linear-gradient(135deg, rgb(90,226,183) ...) while the computed background-color read transparent. That is
+   why the DOM and the picture disagreed. The exclusion belongs here, once, rather than in a stronger selector
+   on every card that will ever want a quiet action. */
+[data-btns="5"] .btn:not(.quiet):not(.plain),
+[data-btns="5"] .btn-sm:not(.quiet):not(.plain),
 [data-btns="5"] .runbtn,
 [data-btns="5"] .go,
 [data-btns="5"] .send{
@@ -1215,6 +1226,19 @@ html[data-theme="light"] .ws .ws-out pre{background:#F7FAFE}
    student should do now - with the whole top of the page, and everything else below a line. The action is
    computed in nextAction(), not taken from the top of a list, and each state gets its own sentence. */
 .hero{padding:22px 0 18px;max-width:800px}
+/* THE HERO BAND IS A BAND, NOT A COLUMN WITH A MARGIN. At 1440 the hero sat in the right half and the left
+   third was empty from the nav to the rule, which reads as a phone layout with a wide margin. The numbers
+   that used to be stranded under it are its second column now. */
+.hero.hero-band{max-width:none;display:grid;gap:18px;align-items:end}
+.hero-side{display:flex;gap:26px;flex-wrap:wrap;padding-bottom:6px}
+.hero-side .hs{display:flex;flex-direction:column;gap:2px}
+.hero-side .hs b{font-family:'JetBrains Mono';font-size:19px;font-weight:700;color:var(--txt)}
+.hero-side .hs b span{font-size:12px;color:var(--txt-55)}
+.hero-side .hs small{font-size:10.5px;color:var(--txt-55)}
+@media(min-width:1080px){
+  .hero-band{grid-template-columns:minmax(0,1fr) auto;align-items:end;column-gap:40px}
+  .hero-side{flex-direction:row;gap:34px;justify-content:flex-end}
+}
 .hero-k{font-size:12px;letter-spacing:.16em;color:var(--muted);display:flex;gap:10px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
 .hero-chip{font-size:11px;letter-spacing:.06em;border:1px solid var(--line);border-radius:999px;padding:2px 9px;color:var(--muted)}
 .hero-chip.ok{border-color:var(--ok);color:var(--ok)}
