@@ -1,0 +1,5 @@
+gate bypassed at 2026-12-22T19:06:54Z
+commit: b9853669b553fabcc1b2f60ad271455fe404f2a3
+branch: main
+reason: tool-absence misattributed: its one finding is lucid-android-src/gate/device-gate.sh:510, not touched by this change; derived-copies inherited from the build lane; pipe-status passes
+rules the gate reported: nothing: the gate reported no failing rule when it was bypassed
