@@ -285,6 +285,29 @@ public class ProofDialog {
     SendMessage(new IntPtr(handle), 0x00F5, IntPtr.Zero, IntPtr.Zero);
     return true;
   }
+  // The window that carries a given word, either in its own title or in any child's text. Chromium's task
+  // dialog can report its two buttons as one control whose text is both labels run together ("Update
+  // nowLater"), and then no name matches a single button - so the caller needs the window itself in order
+  // to give the dialog the answer through its own default button.
+  public static long Find(uint pid, string needle) {
+    long found = 0;
+    EnumWindows((h, l) => {
+      uint p; GetWindowThreadProcessId(h, out p);
+      if (p != pid) return true;
+      bool hit = Text(h).IndexOf(needle, StringComparison.OrdinalIgnoreCase) >= 0;
+      if (!hit) {
+        EnumChildWindows(h, (c, l2) => {
+          if (Text(c).IndexOf(needle, StringComparison.OrdinalIgnoreCase) >= 0) hit = true;
+          return true;
+        }, IntPtr.Zero);
+      }
+      if (hit) { found = h.ToInt64(); return false; }
+      return true;
+    }, IntPtr.Zero);
+    return found;
+  }
+  [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+  public static bool Focus(long h) { return SetForegroundWindow(new IntPtr(h)); }
 }
 "@ -ErrorAction Stop
   $win32Ready = $true
@@ -338,6 +361,36 @@ if ($PressMode -eq 'later') {
     if (-not $LogPath) { $LogPath = Find-UpdateLog $LogPath; if ($LogPath) { Write-Host ("log: found at " + $LogPath); Set-LogEnv $LogPath } }
     if ((Press-Dialog -procId $ProcessId -Names $laterNames) -or (Press-DialogWin32 -procId $ProcessId -label $Label -Names $laterNames)) {
       $pressed = $true; $pressedHow = 'Later in the native dialog'; break
+    }
+    # Chromium's task dialog sometimes reports both buttons as one control whose text is "Update nowLater",
+    # so no single name matches and the name press above cannot fire (run 51121735284: 120 s of
+    # "buttons: Update nowLater" and nothing pressed). Then answer the dialog the way a person does when the
+    # button they want is the default: give it ENTER - and verify which answer it gave, because a default
+    # button is a product decision that can change and this row must not report the wrong one as Later.
+    if ($win32Ready) {
+      $h = [ProofDialog]::Find([uint32]$ProcessId, 'Later')
+      if ($h) {
+        $offersBefore = 0
+        if ($LogPath -and (Test-Path -LiteralPath $LogPath)) { $offersBefore = @(Select-String -LiteralPath $LogPath -Pattern 'downloading ' -ErrorAction SilentlyContinue).Count }
+        [ProofDialog]::Focus($h) | Out-Null
+        Start-Sleep -Milliseconds 700
+        try {
+          Add-Type -AssemblyName System.Windows.Forms -ErrorAction Stop
+          [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+        } catch { Write-Host ("later: could not send ENTER to the dialog (" + $_.Exception.Message + ")") }
+        Start-Sleep -Seconds 6
+        $offersAfter = 0
+        if ($LogPath -and (Test-Path -LiteralPath $LogPath)) { $offersAfter = @(Select-String -LiteralPath $LogPath -Pattern 'downloading ' -ErrorAction SilentlyContinue).Count }
+        $stillUp = $true
+        if ($ProcessId) { $stillUp = [bool](Get-Process -Id $ProcessId -ErrorAction SilentlyContinue) }
+        if ($offersAfter -gt $offersBefore -or -not $stillUp) {
+          Write-Host "COULD-NOT-PRESS: the dialog's default button took the update instead of declining (a download started or the app quit), so this run did not measure Later. Nothing here is a verdict about the Later path."
+          exit 3
+        }
+        $pressed = $true
+        $pressedHow = "the dialog's default button (ENTER), verified by the app staying open with no download"
+        break
+      }
     }
     if (Log-Says $LogPath $offerPattern) { Write-Host 'the app says it offered an update; looking for the Later button' }
     Start-Sleep -Seconds 3
