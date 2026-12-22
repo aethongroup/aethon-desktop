@@ -1,0 +1,63 @@
+name: GitHub rate window
+# One row per fire: how much of each GitHub budget is spent, and when it resets. The installation's REST window is
+# 5,000 requests an HOUR, not a day, so the only way to answer "what burns it" is a curve rather than a total.
+#
+# Why: on 2026-12-22 at 01:11Z the compare API answered 403 with x-ratelimit-remaining 0 and reset fifteen minutes
+# out. A daily figure (30,097 GraphQL calls) was being used to explain an hourly REST refusal, and those are two
+# different budgets - GraphQL points and core requests are counted separately. The curve separates them: a steady
+# slope is a poller, a cliff is a burst of dispatches, and a flat line with a refusal means the refusal was not ours.
+#
+# It costs nothing to read: /rate_limit does not count against any budget. Dispatch only plus an hourly clock.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '7 * * * *'
+permissions:
+  contents: read
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Read the three windows
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -uo pipefail
+          CODE=$(curl -sS -o /tmp/rl.json -w '%{http_code}' --max-time 30 \
+            -H "Authorization: Bearer ${GH_TOKEN}" -H 'accept: application/vnd.github+json' \
+            https://api.github.com/rate_limit || echo 000)
+          echo "rate_limit answered $CODE"
+          if [ "$CODE" != "200" ]; then
+            echo "COULD-NOT-RUN: the rate-limit endpoint did not answer 200, so no row was taken"
+            head -c 400 /tmp/rl.json || true
+            exit 3
+          fi
+          python3 - <<'PY'
+          import json, datetime
+          d = json.load(open('/tmp/rl.json'))
+          rows = []
+          for name in ('core', 'graphql', 'search'):
+              r = d.get('resources', {}).get(name)
+              if not r:
+                  print(f'COULD-NOT-RUN: the answer carries no {name} window, so that row was not taken')
+                  continue
+              reset = datetime.datetime.fromtimestamp(r['reset'], datetime.timezone.utc).strftime('%H:%M:%SZ')
+              rows.append((name, r['used'], r['limit'], r['remaining'], reset))
+          print('| window | used | limit | remaining | resets |')
+          print('|---|---:|---:|---:|---|')
+          for name, used, limit, rem, reset in rows:
+              print(f'| {name} | {used} | {limit} | {rem} | {reset} |')
+          print('')
+          print('A row is a point on a curve, not a verdict. Compare it with the row an hour earlier: a steady rise is')
+          print('a poller, a cliff inside one window is a burst of dispatches, and a flat line with a refusal means the')
+          print('refusal came from something this token does not see.')
+          PY
+      - name: Keep the row
+        if: always()
+        run: |
+          {
+            echo '### GitHub rate windows'
+            echo ''
+            cat /tmp/rl.json 2>/dev/null | python3 -c 'import json,sys;d=json.load(sys.stdin);print(json.dumps({k:{kk:d["resources"][k][kk] for kk in ("used","limit","remaining","reset")} for k in ("core","graphql","search") if k in d.get("resources",{})},indent=1))' 2>/dev/null || echo 'no row'
+          } >> "$GITHUB_STEP_SUMMARY"
