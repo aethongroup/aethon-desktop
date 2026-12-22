@@ -4846,3 +4846,30 @@ not a reference").
   number that matters is not how many were caught but that BOTH were caught by running the check against the repository it
   was written for, before it was trusted. A text check has not been tested until it has been run on the tree and every
   refusal it produces has been read.
+
+## A check that hashes a directory before and after must exclude what the repository has decided not to carry.
+
+Measured 2026-12-22, on the rule that asks whether a generated tree is what its generator produces
+(`tools/ci/generator-current.sh`, wrapped by `tools/ci/generated-tree-rule.sh`).
+
+The comparison hashed the directory before running the generator and again after, and counted any difference as drift.
+CORTEX's `public/i18n/*.js` are generated from the tracked `*.json` packs and gitignored
+(`cortex/site-src/.gitignore:10`), so on a clean checkout the first run reported "changed it" and listed 105 i18n packs
+- every one of them a file the repository has decided never to carry - and the second run in the same directory, with
+those files now on disk, printed "already carries what its generator produces". The tell is exactly that pair: a first
+run that refuses and a second that passes on the same commit is a verdict about the checkout, not about the tree. On a
+CI runner the checkout is always fresh, so the rule was red on every run that touched the tree, and the workflow that
+carries it would have been red forever and read by nobody.
+
+The second defect was in the reporting, not the comparison. The wrapper treated any non-zero exit from the generator as
+"could not run", so a generator that ran perfectly and disagreed was reported as NOT MEASURED with the generator's own
+`ERR_MODULE_NOT_FOUND` line above it - sending the reader to `npm ci` when the answer was "the comparison counted files
+that are never committed". And the exit code printed in that sentence was `0`, because `if ! cmd; then rc=$?` reads the
+status of the negation rather than of the command: a report about the wrong object, produced by the reporting code.
+
+  a check that hashes a directory before and after must compare what a commit would carry - the tracked files the
+  generator changed, plus files it created that are not ignored - and must name ignored output as generated rather than
+  count it as drift. "It ran and disagreed" and "it could not run" are two sentences and must never be one: the first
+  sends a reader to the tree, the second to the machine. And a first run that refuses where the second passes is not a
+  flake to retry; it is the check measuring the machine, and it will be green on the machine that has been building all
+  week and red on every clean runner.

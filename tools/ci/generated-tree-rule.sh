@@ -12,9 +12,15 @@
 # "ERR_MODULE_NOT_FOUND: Cannot find package 'esbuild'", the rule exits 3, and commit 0dde373f3 moved
 # CORTEX's version from 5.162.21 to 5.162.22 without rebuilding the site. Nothing refused it.
 #
-# So this wraps the generator for the push path: it installs what the generator needs when it is told
-# where, and it turns "the tree changed and the generator could not run" into a failure whose message
-# says NOT MEASURED, rather than a could-not-run that a push is allowed to carry.
+# AND THE COMPARISON ITSELF, measured the same night on a fresh checkout of the restamped tree: hashing the
+# directory before and after the generator counts the files the build creates that git ignores. CORTEX's
+# public/i18n/*.js are generated from the tracked *.json packs and gitignored (cortex/site-src/.gitignore:10),
+# so on a clean checkout the first run reported "changed it" and listed 104 i18n packs, and the second run -
+# with those files now on disk - printed "already carries what its generator produces". A rule whose verdict
+# depends on whether somebody built in that directory before is a rule that refuses on every clean runner and
+# passes on the machine that has been building all week. So the comparison here is what a commit would carry:
+# the tracked files the generator changed, plus any file it created that is not gitignored. Ignored outputs are
+# named as generated rather than counted as drift.
 #
 #   bash tools/ci/generated-tree-rule.sh cortex/site-src/public --range origin/main..HEAD \
 #     --install cortex/site-src --mask-key version.json:source_commit -- \
@@ -29,12 +35,12 @@ tree=${1:-}
 [ -n "$tree" ] && shift
 range=
 install=
-mask_specs=()
+mask_note=
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --range) range=${2:-}; shift 2 ;;
     --install) install=${2:-}; shift 2 ;;
-    --mask-key) mask_specs+=("${2:-}"); shift 2 ;;
+    --mask-key) mask_note=${2:-}; shift 2 ;;
     --) shift; break ;;
     *) break ;;
   esac
@@ -44,10 +50,10 @@ if [ -z "$tree" ] || [ -z "$range" ] || [ "$#" -eq 0 ]; then
   echo "COULD-NOT-RUN: usage is generated-tree-rule.sh <tree> --range <range> [--install <dir>] [--mask-key f:k]... -- <generator...>"
   exit 3
 fi
+[ -n "$mask_note" ] && echo "note: $mask_note is written by the generator and compared like any other tracked file; a commit cannot name its own sha, so a tree that masks it here must mask it in the deploy too"
 
 changed=$(git diff --name-only "$range" -- "$tree" 2>/dev/null)
-rc_git=$?
-if [ "$rc_git" -ne 0 ]; then
+if [ $? -ne 0 ]; then
   echo "COULD-NOT-RUN: git could not list what changed under $tree in $range, so whether it needs regenerating was not measured"
   exit 3
 fi
@@ -66,22 +72,31 @@ if [ -n "$install" ]; then
   fi
 fi
 
-mask_args=()
-for m in "${mask_specs[@]:-}"; do
-  [ -n "$m" ] && mask_args+=(--mask-key "$m")
-done
+"$@" > /tmp/generated-tree-generator.log 2>&1
+gen_rc=$?
+if [ "$gen_rc" -ne 0 ]; then
+  tail -3 /tmp/generated-tree-generator.log | sed 's/^/  /'
+  echo "FAIL: NOT MEASURED - $tree changed in $range and its generator could not run (exit $gen_rc), so whether the tree is what its build produces was never answered. A tree nobody could build is not a tree that passed: install the generator's dependencies and run it, or do not ship the change.$install_note"
+  exit 1
+fi
 
-out=$(bash tools/ci/generator-current.sh "$tree" "${mask_args[@]:-}" -- "$@" 2>&1)
-rc=$?
-printf '%s\n' "$out"
+# What a commit would carry: tracked files the generator changed, and files it created that git does not ignore.
+# An ignored output is the build's own working file and is named, not counted - otherwise every clean checkout
+# refuses for files the repository has decided never to carry.
+mapfile -t tracked_changed < <(git diff --name-only -- "$tree" 2>/dev/null)
+mapfile -t untracked_new < <(git ls-files --others --exclude-standard -- "$tree" 2>/dev/null)
+mapfile -t ignored_new < <(git ls-files --others --ignored --exclude-standard -- "$tree" 2>/dev/null)
 
-case "$rc" in
-  0) exit 0 ;;
-  1) exit 1 ;;
-  3)
-    echo "FAIL: NOT MEASURED - $tree changed in $range and its generator could not run, so whether the tree is what its build produces was never answered. A tree nobody could build is not a tree that passed: install the generator's dependencies and run it, or do not ship the change.$install_note"
-    exit 1 ;;
-  *)
-    echo "FAIL: NOT MEASURED - the generator exited $rc, which is not one of 0/1/3, so the tree was not judged$install_note"
-    exit 1 ;;
-esac
+if [ "${#ignored_new[@]}" -gt 0 ]; then
+  echo "generated, gitignored and therefore not drift: ${#ignored_new[@]} file(s), for example $(printf '%s' "${ignored_new[0]}")"
+fi
+
+if [ "${#tracked_changed[@]}" -eq 0 ] && [ "${#untracked_new[@]}" -eq 0 ]; then
+  echo "PASS: $tree already carries what its generator produces"
+  exit 0
+fi
+
+echo "FAIL: $tree is not what its generator produces. Running '$*' changed it:"
+printf '%s\n' "${tracked_changed[@]:-}" "${untracked_new[@]:-}" | sed '/^$/d' | head -20 | sed 's/^/  /'
+echo "  the command above is the one that writes these files; commit its output and push again."
+exit 1
