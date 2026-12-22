@@ -17,12 +17,17 @@
 # applies one: printed beside the row, and never covering a red. An instrument this machine cannot carry -
 # an emulator that will not darken, a page that cannot be asked - is named in tools/ci/gate-waivers.json
 # as nur-android/lock-screen with its reason and date, and until it is, the run is not green on this row.
-nm() {  # <text>
+nm() {  # <text> -> one line the allowance can name: the row id is printed, waived or not
+  # The id is not decoration. tools/release/gate-allowance.sh can only carry a row it can name by id, and
+  # this row printed its text with no id, so run 51153638455 ended exit 3 with the screen-off row already
+  # waived in tools/ci/gate-waivers.json and the allowance refusing anyway: "the gate exited 3 and named no
+  # unmeasured row, so there is nothing this allowance could name". A waiver that the reader cannot match is
+  # a waiver that does not exist. The waived form keeps the date and reason after the id.
   local w
   if w=$(waived nur-android/lock-screen 2>/dev/null); then
-    echo "    NOT MEASURED (waived $w): $1"
+    echo "NOT MEASURED [nur-android/lock-screen] (waived $w): $1"
   else
-    echo "    NOT MEASURED: $1"
+    echo "NOT MEASURED [nur-android/lock-screen]: $1"
     NM=1
   fi
 }

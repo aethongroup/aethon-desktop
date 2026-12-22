@@ -23,10 +23,18 @@ check "one named and one not refuses" 3 "$(run 'a')"
 mk 'echo "COULD-NOT-MEASURE - [recording frames] no launch surface"; exit 3'
 check "a COULD-NOT-MEASURE row is nameable too" 0 "$(run 'recording frames')"
 
+# The shape that actually failed on a phone: run 51153638455 ended exit 3 with the screen-off row waived in
+# tools/ci/gate-waivers.json, the gate printed "    NOT MEASURED [nur-android/lock-screen] (waived ...)"
+# with the indent of the section it lives in, and this reader anchored at column 0 and saw zero rows. A row
+# is named by its id; the indent is layout. Planted so the reader cannot regress to column 0.
+mk 'echo "    NOT MEASURED [nur-android/lock-screen] (waived 2026-12-12: this emulator has no display to darken): the screen did not go off"; exit 3'
+check "an indented waived row is named by its id" 0 "$(run 'nur-android/lock-screen')"
+check "an indented waived row still refuses an empty allowance" 3 "$(run '')"
+
 mk 'exit 3'
 check "a gate that names no row refuses" 3 "$(run 'anything')"
 
 mk 'exit 1'
 check "a non-3 exit is never allowed" 1 "$(run 'anything')"
 
-[ "$fail" = "0" ] && echo "gate allowance: 7 passed" || { echo "gate allowance: FAILED"; exit 1; }
+[ "$fail" = "0" ] && echo "gate allowance: 9 passed" || { echo "gate allowance: FAILED"; exit 1; }

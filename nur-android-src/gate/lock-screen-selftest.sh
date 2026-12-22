@@ -120,7 +120,10 @@ check the-screen-came-back-on 1 0 "came back on by itself"
 # An emulator that will not darken is an instrument this machine does not have, and the repository's
 # waiver is how that is said: printed, and not counted against the run - but a red is still a red.
 plant "10.00 13.00 20.00 23.00" 3 present no "" "2026-12-12: this emulator has no display to darken"
-check a-waived-instrument 0 0 "NOT MEASURED (waived 2026-12-12"
+# The row now prints its id before the waiver, because tools/release/gate-allowance.sh can only carry a row
+# it can name: run 51153638455 reds with this row waived and the allowance refusing, "the gate exited 3 and
+# named no unmeasured row". The assertion carries both halves - the id, and the date of the waiver.
+check a-waived-instrument 0 0 "NOT MEASURED [nur-android/lock-screen] (waived 2026-12-12"
 # A waiver must not cover a red: the same waiver, on a phone that stopped playing, is still a failure.
 plant "10.00 13.00 13.00 13.00" "" absent ok "" "2026-12-12: this emulator has no display to darken"
 check a-waiver-does-not-cover-a-red 0 1 "the recitation stopped when the screen went off"

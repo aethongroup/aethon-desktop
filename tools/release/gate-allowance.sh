@@ -36,7 +36,11 @@ if grep -qE '^FAIL[ :]|^FAIL\||\] FAIL' "$OUT"; then
 fi
 
 # Every row the gate said it could not measure, by the name it gave it.
-mapfile -t ROWS < <(sed -n -E 's/^NOT MEASURED \[([^]]+)\].*/\1/p; s/^ *COULD-NOT-MEASURE - \[([^]]+)\].*/\1/p' "$OUT" | sort -u)
+# The id may be indented: a row printed inside a nested check carries the indent of its section, and the
+# first version of this reader anchored NOT MEASURED at column 0, so the screen-off row in run 51153638455
+# named itself and this still read zero rows. Whitespace before the marker is layout, not meaning; the
+# bracketed id is what is required, and a line without one still matches nothing.
+mapfile -t ROWS < <(sed -n -E 's/^ *NOT MEASURED \[([^]]+)\].*/\1/p; s/^ *COULD-NOT-MEASURE - \[([^]]+)\].*/\1/p' "$OUT" | sort -u)
 if [ "${#ROWS[@]}" -eq 0 ]; then
   echo "gate-allowance: REFUSED - the gate exited 3 and named no unmeasured row, so there is nothing this allowance could name"
   exit 3
@@ -59,7 +63,7 @@ if [ -n "${ALLOW_FILE:-}" ]; then
   {
     echo "The emulator gate could not measure these rows on this run, and this release was published with them named:"
     for r in "${ROWS[@]}"; do
-      echo "- [$r] $(sed -n -E "s/^ *((NOT MEASURED|COULD-NOT-MEASURE) - )?\[$r\] ?//p" "$OUT" | head -1)"
+      echo "- [$r] $(sed -n -E "s/^ *((NOT MEASURED|COULD-NOT-MEASURE) - )?(\\(waived [^)]*\\) )?\[$r\] ?(\\(waived [^)]*\\) )?//p" "$OUT" | head -1)"
     done
   } > "$ALLOW_FILE"
 fi
