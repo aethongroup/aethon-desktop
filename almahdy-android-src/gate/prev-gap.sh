@@ -98,6 +98,12 @@ STUB
   echo "prev-gap self-test: FAILED ($fail of $n)"; exit 1
 fi
 
+# TWO ATTEMPTS, BECAUSE MOST OF THE WAYS THIS FAILS ARE TRANSIENT - the previous APK installing slowly, adb not yet ready after
+# the emulator came up. A single retry removes most of them without weakening the verdict (main's instruction, 2026-12-22).
+# Only after the second attempt does the row go red, and when it does the row's own sentence says the red is about the
+# harness and not the build.
+ATTEMPTS=${PREV_GAP_ATTEMPTS:-2}
+
 APK=""; OUT=""
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -108,4 +114,11 @@ while [ $# -gt 0 ]; do
   esac
 done
 [ -n "$APK" ] || { echo "usage: prev-gap.sh --apk FILE [--out FILE]" >&2; exit 2; }
-measure "$APK" "$OUT"
+rc=3
+for attempt in $(seq 1 "$ATTEMPTS"); do
+  echo "=== previous build's opening gap: attempt $attempt of $ATTEMPTS"
+  measure "$APK" "$OUT"; rc=$?
+  [ "$rc" = 0 ] && exit 0
+done
+echo "COULD-NOT-RUN: the previous build's opening gap was not measured on this runner after ${ATTEMPTS} attempt(s), so this run has no number to read the candidate beside"
+exit 3

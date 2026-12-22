@@ -3341,7 +3341,11 @@ if [ -n "${MARK_AT:-}" ] && [ -n "${SPLASH_REL_AT:-}" ]; then
     echo "opening: $OPEN_LINE"
     case "$OPEN_RC" in
       0) row PASS "$(inp "opening:read")" "${OPEN_LINE}. This launch: device ${DEVICE_MODEL:-unread}, API $(device_sdk), page ${PAGE_BUILD:-unread}, app-mode ${MARK_MODE:-unread}" ;;
-      1) row FAIL "$(inp "opening:read")" "${OPEN_LINE}. The fault this row exists for is the splash OUTLIVING the app's paint, and a gap that grows against the previous build on the same machine is it. This launch: device ${DEVICE_MODEL:-unread}, API $(device_sdk), page ${PAGE_BUILD:-unread}, app-mode ${MARK_MODE:-unread}" ;;
+      1) case "$OPEN_LINE" in
+           # A red about the harness must not wear the clothes of a red about the build: no app-blaming tail on this one.
+           "NO VERDICT"*) row FAIL "$(inp "opening:read")" "${OPEN_LINE}. This launch: device ${DEVICE_MODEL:-unread}, API $(device_sdk), page ${PAGE_BUILD:-unread}, app-mode ${MARK_MODE:-unread}" ;;
+           *) row FAIL "$(inp "opening:read")" "${OPEN_LINE}. The fault this row exists for is the splash OUTLIVING the app's paint, and a gap that grows against the previous build on the same machine is it. This launch: device ${DEVICE_MODEL:-unread}, API $(device_sdk), page ${PAGE_BUILD:-unread}, app-mode ${MARK_MODE:-unread}" ;;
+         esac ;;
       *) row COULD-NOT-MEASURE "$(inp "opening:read")" "${OPEN_LINE}. This launch: device ${DEVICE_MODEL:-unread}, API $(device_sdk), page ${PAGE_BUILD:-unread}, app-mode ${MARK_MODE:-unread}" ;;
     esac
   fi

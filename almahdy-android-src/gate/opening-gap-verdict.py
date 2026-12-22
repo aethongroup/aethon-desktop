@@ -39,11 +39,15 @@ def verdict(candidate, previous, ceiling, where=""):
             line += ". That ceiling is a ceiling on this machine's behaviour, not a claim about a phone: it rests on %s" % where
         return 0, line
     if previous is None:
-        # THE FALLBACK'S OWN SENTENCE, and it must not be mistaken for the absent-artifact sentence the airplane rows print.
-        # This one says a NUMBER is missing; that one says the APK was missing. A reader should never have to work out which.
-        return 1, ("FALLBACK, NO COMPARISON: the platform splash was released %d ms after the app drew its own opening mark, "
-                   "past the %d ms ceiling, and the PREVIOUS BUILD'S OPENING GAP WAS NOT MEASURED on this runner (that is a "
-                   "missing number, not a missing APK), so this reading is judged against the ceiling alone"
+        # NO VERDICT, AND STILL RED. An unmeasured comparison is not a green - but a red about the harness must not wear the
+        # clothes of a red about the build, or the first person to see it chases the app (main's instruction, 2026-12-22).
+        # So the sentence starts with NO VERDICT and says in as many words which thing it is about. It must also be
+        # impossible to confuse with the airplane rows' absent-artifact sentence: this one is about a NUMBER, that one about
+        # the APK file.
+        return 1, ("NO VERDICT: the previous build's opening gap could not be measured on this runner - either its APK never "
+                   "arrived or the measurement failed on both attempts - so this row did NOT judge the app. This red is "
+                   "about the harness, not the build. The candidate's own gap was %d ms against a %d ms ceiling, and that "
+                   "number is not judged here"
                    % (candidate, ceiling))
     if previous <= 0:
         return 1, ("the platform splash was released %d ms after the app drew its own opening mark, past the %d ms ceiling, "
@@ -104,8 +108,11 @@ def self_test():
     code, line = verdict(561, 400, 400)
     ok("more than 40 percent worse fails", code == 1)
     code, line = verdict(448, None, 400)
-    ok("past the ceiling with no previous number fails and says the fallback",
-       code == 1 and "FALLBACK, NO COMPARISON" in line and "missing number, not a missing APK" in line)
+    ok("past the ceiling with no previous number is red, and says NO VERDICT rather than a failure of the build",
+       code == 1 and line.startswith("NO VERDICT:") and "did NOT judge the app" in line
+       and "This red is about the harness, not the build" in line)
+    ok("that sentence cannot be confused with the absent-artifact sentence",
+       "no .apk under apk/" not in line and "APK this job reads" not in line)
     code, line = verdict(None, 120, 400)
     ok("no candidate number is could-not-run", code == 3)
     code, line = verdict(-12, 120, 400)
