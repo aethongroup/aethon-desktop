@@ -5560,3 +5560,33 @@ came back.
 "Where would this live?" is a search, not a decision. The absence of a thing in the repository that owns the
 *product* says nothing about the repository that owns the *deploy* - and a deploy workflow belongs where the
 credential is, which is not always where the code is.
+
+## A red that repeats identically for days is a broken instrument until proven otherwise (2026-12-23)
+
+A red is evidence that somebody looked and the thing was wrong. A red that says the same sentence every run,
+while the thing it describes demonstrably works, is evidence that the instrument cannot see - and it will sit
+there for days because everybody reads it as a known problem rather than as a question.
+
+Measured on 2026-12-22/23, three shapes of the same mistake:
+
+- **The success ending was the only one that did not exit by name.** windows-self-update-proof.yml's last step
+  printed "PASS: a person pressed Update now on a one-click install and the app came back on 1.0.57" and then
+  GitHub reported "Process completed with exit code 1", because a pwsh step that falls off the end exits with
+  $LASTEXITCODE. Every failure path in that step exited by name; the pass path did not. Run 51183985244.
+- **A probe that could not see a dialog the next step pressed.** The accessibility row printed "COULD-NOT-RUN:
+  no update dialog appeared within 150s, so nothing was read" and six seconds later the press step pressed
+  Update now in that same dialog and the update completed. The row was not unmeasurable; the instrument was
+  blind. Labelling it unmeasurable is how it stays blind.
+- **A could-not-measure read as a disagreement.** datumhq's tools/deploy.sh ran verify-clients, which exits 2
+  when it cannot read the live oauth_clients registry, and treated every non-zero exit as "the provider and
+  apps.js disagree". The site did not ship; nothing had been compared. Runs 51178912751 and 51180140740.
+
+The rule that follows, and it is the fleet's, not one lane's:
+
+- **Exit 3 stays red on the job.** An unmeasured thing must be impossible to ignore; a green run that quietly
+  did not check something is how a fleet rots. What changes is the words: the step's name and its annotation
+  must say COULD NOT MEASURE and name what was not measured. Red for visibility, could-not-measure for
+  diagnosis - both, never one.
+- **Inside a gate that is not the verdict, a could-not-measure warns and lets the work continue.** The deploy
+  is not what verify-clients was measuring, so the deploy proceeds and prints the unknown by name.
+- **An instrument that cannot measure a thing that demonstrably exists gets repaired, not relabelled.**
