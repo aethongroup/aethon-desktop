@@ -155,6 +155,18 @@ def run_suite(path, timeout):
         if re.search(r'FAIL|COULD-NOT-RUN|CANNOT MEASURE|PASS|passed|ok\b', line, re.I):
             said = line.strip()[:200]
             break
+    # A FAILURE'S REASON MUST NOT BE A PASS LINE. Measured 2026-12-22, Hygiene full run 50969674615: two
+    # suites print a PASS line for every case they get right and then report the ones they did not -
+    # tools/ci/concurrency-fixture.mjs ("SELFTEST FAIL (11 of 15 cases): 4 of the concurrency properties do
+    # not hold") and tools/release/lift-prism.test.mjs ("lift-prism: 4 of 12 cases failed"). The loop above
+    # took the first verdict-shaped line, which for both was a PASS, so the report read
+    # "FAIL tools/ci/concurrency-fixture.mjs: PASS: the key this fixture reads is evaluated..." - a reason
+    # that argues against its own verdict, which is worse than no reason at all.
+    said_fail = ''
+    for line in out:
+        if re.search(r'FAIL|COULD-NOT-RUN|CANNOT MEASURE', line, re.I):
+            said_fail = line.strip()[:200]
+            break
     if p.returncode == 0:
         return 0, said
     if p.returncode == 1:
@@ -163,7 +175,7 @@ def run_suite(path, timeout):
         # there - measured 2026-12-20, Hygiene full run 50595860202: "FAIL tools/release/frame-content.py:
         # Traceback (most recent call last):" with the exception's own line, the one that names the missing
         # module, never printed. The last line is carried too, and only when it differs.
-        first = said or (out[0].strip()[:200] if out else 'exited 1 with nothing printed')
+        first = said_fail or (out[0].strip()[:200] if out else 'exited 1 with nothing printed')
         # A FAILURE'S OWN EVIDENCE IS NOT ONE LINE. Measured 2026-12-20, Hygiene full run 50601425932:
         # tools/release/ensure-release.sh printed "SELF-TEST FAIL concurrent: 2 leg(s) said they created it
         # and 2 create(s) actually happened" and then the two legs' output, which is the only thing that
@@ -312,6 +324,27 @@ def self_test():
           runner=lambda p, t: (1, 'FAIL: the case that must fail did not'))
     check('a suite that could not run', ['a.sh', 'b.sh', 'c.sh'], ok, 3, 'COULD-NOT-RUN a.sh',
           runner=lambda p, t: (3, 'needs a device'))
+    # A FAILURE'S REASON IS NEVER A PASS LINE. Driven through run_suite - the function the run actually calls -
+    # because the bug was in how it chose the line, not in how verdict() printed it: a suite that prints PASS
+    # lines for the cases it gets right and then reports the rest was reported as "FAIL <path>: PASS: ...".
+    _t = tempfile.mkdtemp()
+    try:
+        _suite = os.path.join(_t, 'pass-then-fail.sh')
+        with open(_suite, 'w', encoding='utf-8') as fh:
+            fh.write('#!/usr/bin/env bash\necho "PASS: the case that works"\necho "SELFTEST FAIL: 4 of 15 cases do not hold"\nexit 1\n')
+        _code, _said = run_suite(_suite, 30)
+        if _code != 1 or 'SELFTEST FAIL' not in _said or _said.startswith('PASS'):
+            bad += 1
+            print('  WRONG a suite that passes some cases and fails: wanted 1 and the FAIL line, got %d %r' % (_code, _said))
+        _ok = os.path.join(_t, 'pass.sh')
+        with open(_ok, 'w', encoding='utf-8') as fh:
+            fh.write('#!/usr/bin/env bash\necho "PASS: every case holds"\nexit 0\n')
+        _code2, _said2 = run_suite(_ok, 30)
+        if _code2 != 0 or 'PASS' not in _said2:
+            bad += 1
+            print('  WRONG a suite that passes: wanted 0 and its PASS line, got %d %r' % (_code2, _said2))
+    finally:
+        shutil.rmtree(_t, ignore_errors=True)
     check('zero suites is printed, never silent',
           ['b.sh', 'c.sh'], {'runs': [], 'skip': {'b.sh': 'needs an emulator'}, 'unread_named': ['c.sh'],
                              'nocase': {'named': nocase() or []}}, 0, 'ran 0 of 2')
