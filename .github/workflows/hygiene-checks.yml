@@ -590,6 +590,16 @@ jobs:
           node tools/release/no-hand-written-build-id.mjs --self-test
           node tools/release/no-hand-written-build-id.mjs .
 
+      - name: A logcat declaration still tells the truth
+        # 2026-12-22: the emulator action now fails a gate whose /tmp/gate-logcat.txt is empty, unless the call site
+        # declares `logcat-declared: none`. Seventy call sites carry that line, and the day one of those products starts
+        # reading the capture the line stays and the step passes. This is the check that refuses it: a workflow that
+        # declares it does not read the capture while it runs a file that names the capture - or names it itself - is a
+        # declaration that is already false, and it is named with the file and the line.
+        run: |
+          node tools/ci/lint-logcat-declarations.mjs --self-test
+          node tools/ci/lint-logcat-declarations.mjs
+
       - name: The parse check still catches a workflow GitHub would refuse to load
         # A push run reads only what it changed; the hourly full run carries this one.
         if: github.event_name != 'push'
