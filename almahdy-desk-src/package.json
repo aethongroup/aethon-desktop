@@ -32,7 +32,14 @@
       "icon.png",
       "package.json"
     ],
-    "linux": {
+    "win": {
+   "target": [
+    "nsis"
+   ],
+   "icon": "icon.ico",
+   "artifactName": "AlMahdy-Windows-${arch}.${ext}"
+  },
+  "linux": {
       "target": [
         "AppImage",
         "deb"

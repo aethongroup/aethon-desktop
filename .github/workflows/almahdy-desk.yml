@@ -1,4 +1,4 @@
-name: Almahdy desktop build (linux)
+name: Almahdy desktop build (linux and windows)
 # Builds the Mahdy desktop packages - a window around the live store, nothing
 # bundled - and proves them by opening the window and photographing it. A green
 # exit code is not the proof here: the picture and the app's own log are.
@@ -125,4 +125,134 @@ jobs:
             almahdy-desk-src/dist/*.deb
           compression-level: 0
 
+          retention-days: 7
+
+  windows:
+    # THE INSTALLER NOBODY HAS EVER RUN. Audited 2026-12-22: this product had one desktop run in its whole history (47719425515,
+    # 2026-12-06, Linux AppImage and deb), package.json carried no win target, and the only Al-Mahdi release was the Android one.
+    # The download feed has had a windows row all along, but it answers "withheld, android_only, product_decision", so nobody
+    # could have installed a Windows build even if one had existed. This job makes the thing the feed can point at, and proves
+    # it the way the Linux leg is proved: install it, open it, and photograph it. A green exit code is not the proof.
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: The tree is the commit this run was created for
+        shell: bash
+        run: |
+          HEAD_SHA=$(git rev-parse HEAD)
+          if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
+            echo "::error::FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            exit 1
+          fi
+          echo "building $GITHUB_SHA, which is what the run record says"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build the NSIS installer
+        shell: bash
+        run: |
+          set -e
+          node -e "const f='almahdy-desk-src/package.json';const j=JSON.parse(require('fs').readFileSync(f,'utf8'));const want='${{ inputs.version }}';if(j.version!==want){console.error('FAIL: this workflow builds '+want+' but the payload it copies is '+j.version+'. Bump the payload first, or build the version it carries.');process.exit(1)}"
+          grep -q "المهدي" almahdy-desk-src/main.js || { echo "FAIL: the shell does not name the store"; exit 1; }
+          grep -q "https://almahdy-store.pages.dev/" almahdy-desk-src/main.js || { echo "FAIL: the shell does not point at the live store"; exit 1; }
+          (cd almahdy-desk-src && npm install --no-audit --no-fund 2>&1 | tail -3)
+          for a in 1 2 3; do
+            ( (cd almahdy-desk-src && npx --yes electron-builder@25.1.8 --win nsis --x64 --publish never) ) && break
+            echo "retry $a"
+            sleep 15
+          done
+          ls -l almahdy-desk-src/dist || true
+          test -n "$(ls almahdy-desk-src/dist/*.exe 2>/dev/null)" || { echo "FAIL: no Windows installer was built"; exit 1; }
+          echo "installer: $(ls almahdy-desk-src/dist/*.exe | head -1) ($(stat -c%s "$(ls almahdy-desk-src/dist/*.exe | head -1)") bytes)"
+      - name: The installer carries the name and the version
+        shell: pwsh
+        run: |
+          $exe = (Get-ChildItem almahdy-desk-src/dist/*.exe | Select-Object -First 1)
+          $v = $exe.VersionInfo
+          "file: $($exe.Name) $($exe.Length) bytes"
+          "ProductName=$($v.ProductName) FileVersion=$($v.FileVersion) ProductVersion=$($v.ProductVersion) Company=$($v.CompanyName)"
+          if ($v.ProductName -notmatch 'المهدي') { Write-Error "FAIL: the installer's ProductName is '$($v.ProductName)', not المهدي"; exit 1 }
+          if ($v.FileVersion -notlike "${{ inputs.version }}*") { Write-Error "FAIL: the installer's FileVersion is '$($v.FileVersion)' and this run built ${{ inputs.version }}"; exit 1 }
+          "PASS: the installer names المهدي and carries ${{ inputs.version }}"
+      - name: Install it, open it, and photograph the window
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force -Path ev | Out-Null
+          $exe = (Get-ChildItem almahdy-desk-src/dist/*.exe | Select-Object -First 1).FullName
+          "installing: $exe /S"
+          Start-Process -FilePath $exe -ArgumentList '/S' -Wait
+          # NSIS per-user install lands under LOCALAPPDATA\Programs; find the exe the installer put there rather than
+          # trusting a path the build chose.
+          $roots = @("$env:LOCALAPPDATA\Programs", "$env:ProgramFiles", "${env:ProgramFiles(x86)}")
+          $installed = $null
+          foreach ($r in $roots) {
+            if (Test-Path $r) {
+              $installed = Get-ChildItem $r -Recurse -Filter *.exe -ErrorAction SilentlyContinue |
+                Where-Object { $_.Name -notlike '*unins*' -and ($_.Name -like '*AlMahdy*' -or $_.Name -like '*almahdy*' -or $_.Name -like '*المهدي*') } |
+                Select-Object -First 1
+              if ($installed) { break }
+            }
+          }
+          if (-not $installed) { Write-Error "FAIL: the installer ran but no Al-Mahdi executable is on this machine, so nothing was installed"; exit 1 }
+          "installed at: $($installed.FullName) ($($installed.Length) bytes)"
+          $env:ALMAHDY_DESK_PROBE = '1'
+          $p = Start-Process -FilePath $installed.FullName -PassThru
+          $title = ''
+          for ($i = 0; $i -lt 45; $i++) {
+            Start-Sleep -Seconds 2
+            $p.Refresh()
+            if ($p.HasExited) { Write-Error "FAIL: the app exited with code $($p.ExitCode) before it drew a window"; exit 1 }
+            $title = $p.MainWindowTitle
+            if ($title) { break }
+          }
+          "window title: '$title'"
+          if ($title -notmatch 'المهدي') { Write-Error "FAIL: the window is titled '$title', not المهدي, so the app is not what opened"; exit 1 }
+          Start-Sleep -Seconds 12
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          $g = [System.Drawing.Graphics]::FromImage($bmp)
+          $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+          $path = Join-Path (Get-Location) 'ev/almahdy-desktop-window.png'
+          $bmp.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
+          $g.Dispose(); $bmp.Dispose()
+          "sample: $path ($((Get-Item $path).Length) bytes, $($b.Width)x$($b.Height))"
+          # A window that never painted is one flat colour; count the distinct colours on a grid so "it opened" and
+          # "it drew the store" are different answers, exactly as the Linux leg does.
+          $img = [System.Drawing.Bitmap]::FromFile($path)
+          $seen = New-Object 'System.Collections.Generic.HashSet[int]'
+          for ($x = 0; $x -lt $img.Width; $x += 4) {
+            for ($y = 0; $y -lt $img.Height; $y += 4) { [void]$seen.Add($img.GetPixel($x, $y).ToArgb()) }
+          }
+          $img.Dispose()
+          "distinct colours in the sample: $($seen.Count)"
+          if ($seen.Count -le 200) { Write-Error "FAIL: the sample is one flat colour, so the window never painted"; exit 1 }
+          "PASS: the installer installed, the window opened named المهدي, and it drew the store"
+          Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+      - name: The sample stays on this runner; its name and size go in the log
+        if: always()
+        shell: bash
+        run: |
+          for f in $(find ev -type f \( -iname '*.png' -o -iname '*.jpg' \) 2>/dev/null | sort); do
+            echo "frame kept on the runner: $f $(wc -c <"$f" 2>/dev/null || echo '?') bytes"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: almahdy-desktop-windows-evidence
+          path: |
+            ev
+            !ev/**/*.png
+            !ev/**/*.jpg
+          compression-level: 0
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: almahdy-desktop-windows-installer
+          path: almahdy-desk-src/dist/*.exe
+          compression-level: 0
           retention-days: 7
