@@ -363,6 +363,8 @@ const https = require('https');
 const http = require('http');
 const { spawn } = require('child_process');
 const UPDATE_BASE = 'https://datum-dl.pages.dev';
+// The shared update-check policy, vendored byte-identically from tools/desktop/shared/update-check.cjs.
+const sharedCheck = require('./update-check.cjs');
 const UPDATE_PRODUCT = 'prism';
 
 /* The updater's own record, the same file the shared shell writes. A packaged Windows app has no stdout
@@ -410,9 +412,21 @@ function getText(url, depth) {
   });
 }
 
-async function updateCheckOnce() {
+async function updateCheckOnce(manual) {
   try {
-    const j = JSON.parse(await getText(UPDATE_BASE + '/version/' + UPDATE_PRODUCT + '/' + updateOs()));
+    const url = UPDATE_BASE + '/version/' + UPDATE_PRODUCT + '/' + updateOs();
+    /* THE POLICY IS THE SHARED ONE: whether to ask, the If-None-Match, and what a 429 means. This
+       function is only what to do with the answer. */
+    const r = await sharedCheck.check({ app, url, manual: !!manual, userAgent: 'aethon-updater' });
+    if (r.kind === 'skipped') return {available: false, skipped: true, why: r.why};
+    if (r.kind === 'not-modified') return {available: false, current: app.getVersion(), unchanged: true};
+    if (r.kind === 'refused') {
+      if (r.status === 404) return {available: false, current: app.getVersion(), noRelease: true};
+      ulog('update check: the host refused it with HTTP ' + r.status + (r.status === 429 ? ' (a quota answer: not retried, and the next automatic check waits)' : ' (not offline)'));
+      return {available: false, refused: true, status: r.status, error: 'http ' + r.status};
+    }
+    if (r.kind === 'error') throw new Error(r.message || 'the check did not answer');
+    const j = JSON.parse(r.body);
     ulog('feed ' + UPDATE_BASE + '/version/' + UPDATE_PRODUCT + '/' + updateOs() + ' lists ' + (j && j.version ? j.version : 'nothing') + '; this build is ' + app.getVersion());
     if (!j || !j.version) return { available: false, current: app.getVersion(), noRelease: true };
     if (cmpVer(j.version, app.getVersion()) > 0) {
@@ -446,19 +460,11 @@ async function updateCheckOnce() {
   }
 }
 
-/* THE CHECK IS RETRIED, AND A REFUSAL IS NOT REMEMBERED AS OFFLINE. Three attempts with backoff, each recorded
-   with its status, and the last answer returned as a refusal rather than as "you have no network" - the shape
-   that let a host refusing every check look like a device that was simply offline. */
-async function updateCheck() {
-  let last = null;
-  for (let i = 1; i <= 3; i++) {
-    last = await updateCheckOnce();
-    if (!last || !last.refused) return last;
-    ulog('update check refused with HTTP ' + last.status + ' (attempt ' + i + ' of 3)');
-    if (i < 3) await new Promise(r => setTimeout(r, 400 * i * i));
-  }
-  ulog('update check: refused three times, last HTTP ' + last.status + ' - this build is unchanged and the refusal is recorded');
-  return last;
+/* ONE ATTEMPT. A refusal used to be retried three times here, so during a quota outage every device
+   spent three requests to be told no again. The shared policy retries a network error or a 5xx and never
+   a 429, and remembers a refusal so the next automatic check waits. */
+async function updateCheck(opts) {
+  return updateCheckOnce(!!(opts && opts.manual));
 }
 
 
@@ -514,7 +520,7 @@ function launchDetached(bin) {
 }
 
 ipcMain.handle('update:apply', async () => {
-  const info = await updateCheck();
+  const info = await updateCheck({ manual: true });
   if (!info.available) return { ok: false, reason: 'none' };
   const name = (info.file || 'aethon-update').replace(/[^\w.\-]/g, '_');
   const dest = path.join(app.getPath('temp'), name);
