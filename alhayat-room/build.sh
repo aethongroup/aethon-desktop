@@ -177,6 +177,11 @@ node maktab/worker/build.mjs || exit 1
 rm -rf deploy/maktab
 mkdir -p deploy/maktab
 cp -r maktab/worker maktab/server deploy/maktab/
+# THE PUBLISHED COPY MUST BE THE SOURCE, BYTE FOR BYTE. wrangler's entry imports ../maktab/worker/worker.mjs,
+# which is this copy; a tree built before a change keeps the old bytes, and a deploy that skips this script
+# would ship them. Measured 2026-12-22: a working tree held the pre-fix worker.mjs with `x-room-user || 'u1'`
+# while the source carried the fix. Exit 3 means could-not-run, never a pass.
+node check/maktab-copy-identity.mjs || exit $?
 cp SHELLS.md deploy/SHELLS.md
 (cd deploy && zip -qr ../alhayat-room-deploy.zip . -x 'node_modules/*')
 echo "built alhayat-room-deploy.zip"
