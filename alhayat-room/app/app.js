@@ -919,7 +919,7 @@ function viewSubjects() {
       <div class="sline"><span>${t("last_opened")}</span><b dir="auto">${d.last ? tt(d.last.title) : t("not_started")}</b></div>
       <div class="sbtns">
         ${d.next ? `<button class="btn-sm quiet" data-go="lesson/${d.last && lessonDone(d.last) < 1 ? d.last.id : d.next.id}">${d.last ? t("resume") : t("start")}</button>` : ""}
-        <button class="btn-sm ghost" data-go="subject/${s.id}">${t("all_lessons")} · ${d.total}</button>
+        <button class="btn-sm plain" data-go="subject/${s.id}">${t("all_lessons")} · ${d.total}</button>
       </div>
     </div>`;
   }).join("")}</section>
