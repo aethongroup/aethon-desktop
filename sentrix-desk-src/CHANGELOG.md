@@ -2,6 +2,8 @@
 
 Each line: English // العربي. This file is shown inside the app ("What's new") and used for release notes.
 
+## 2.2.85 - 2026-12-22
+- The console's API and sign-in paths are answered by the API again instead of by the app page, so a sign-in screen can no longer look alive while every request behind it returns a page. // مسارات الـAPI وتسجيل الدخول في الكونسول رجعت تتجاوب من الـAPI بدل صفحة التطبيق، فمبقاش ينفع شاشة الدخول تبان شغالة وكل طلب وراها بيرجع صفحة.
 ## 2.2.83 - 2026-12-22
 - Every language pack now has a provenance record beside it that says where each translated cell came from, and the phone build ships the same records the web app does. // كل حزمة لغة بقى جانبها سجل مصدر بيقول كل خلية مترجمة جاية منين، ونسخة الموبايل بقت شايل نفس السجلات اللي في الويب.
 - The web app and the phone page carry the build id their own files derive, so a page cannot say it is a build it is not. // الويب وصفحة الموبايل بقوا شايلين معرّف النسخة اللي ملفاتهم نفسها بتطلعه، فمستحيل صفحة تقول إنها نسخة مش هي.
