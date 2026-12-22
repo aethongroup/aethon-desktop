@@ -58,6 +58,9 @@ jobs:
     outputs:
       name: ${{ steps.make.outputs.name }}
       pin: ${{ steps.make.outputs.pin }}
+      # Whether the live Worker could be read at all. A 1027 is the account's daily ceiling, not a verdict
+      # about this deploy, and the deploy must not be blocked by a check that cannot run.
+      measured: ${{ steps.make.outputs.measured }}
     steps:
       - name: Make an account and leave some progress on the live Worker
         id: make
@@ -84,12 +87,27 @@ jobs:
           # so the deploy this job guards never ran and the app kept offering 1.5.17 while 1.5.18 was on the
           # release. ping is served by the room's Durable Object, so a 200 with ok:true here proves the route
           # and the binding as well as reach - a stronger liveness proof than a static asset would give.
-          PING=$(curl -fsS -m 10 -X POST "$BASE/ping" -H 'content-type: application/json' \
-                 -d '{"device":"deploy-probe"}' 2>/dev/null || true)
-          echo "worker ping: ${PING:-no reply}"
+          echo "measured=true" >> "$GITHUB_OUTPUT"
+          # A CHECK THAT CANNOT RUN HAS NO VERDICT. On 2026-12-22 the account hit its free daily request
+          # ceiling at 14:05Z and every Worker answered Cloudflare error 1027. This probe read that as "no
+          # reply" and exited 3, which failed the job, which blocked the deploy that needs it - so a fix
+          # sitting in git could not reach the wire while the room stayed on the old build. A rate-limited
+          # Worker says nothing about the deploy, so it is COULD-NOT-MEASURE: the deploy proceeds, the
+          # durability check is skipped by name, and the run says which of the two it was.
+          STATUS=$(curl -sS -m 10 -o /tmp/ping.body -w '%{http_code}' -X POST "$BASE/ping" \
+                   -H 'content-type: application/json' -d '{"device":"deploy-probe"}' 2>/dev/null || echo 000)
+          PING=$(cat /tmp/ping.body 2>/dev/null || true)
+          echo "worker ping: HTTP $STATUS ${PING:-no reply}"
           case "$PING" in
             *'"ok":true'*) ;;
             *)
+              if [ "$STATUS" = "429" ] || grep -q 'Error 1027\|temporarily rate limited' /tmp/ping.body 2>/dev/null; then
+                echo "measured=false" >> "$GITHUB_OUTPUT"
+                echo "COULD-NOT-MEASURE: the live Worker is rate limited (HTTP $STATUS, Cloudflare 1027), which is the"
+                echo "account's daily ceiling and not a statement about this deploy. No account was made, the"
+                echo "durability check is skipped by name below, and the deploy proceeds."
+                exit 0
+              fi
               echo "COULD-NOT-RUN: the live Worker did not answer $BASE/ping with ok:true, so no account was made and nothing was proved"
               exit 3 ;;
           esac
@@ -426,15 +444,20 @@ jobs:
           set -uo pipefail
           V=$(node -p "(require('./alhayat-room/app/version.json').webVersion) || (require('./alhayat-room/app/version.json').version)")
           echo "web label this run built: $V"
-          for i in $(seq 1 36); do
-            curl -fsS "https://alhayat-room.aethongroup.workers.dev/sw.js?r=$RANDOM" -o /tmp/live-sw.js || true
-            curl -fsS "https://alhayat-room.aethongroup.workers.dev/?r=$RANDOM" -o /tmp/live-index.html || true
+          # EIGHTEEN POLLS, TWENTY SECONDS APART, AND NO CACHE-BUSTER. Thirty-six polls two files deep is
+          # seventy-two requests, and ?r=$RANDOM made every one of them a guaranteed cache miss at the edge -
+          # our own CI spending the account's daily Worker budget, which is the rule this fleet adopted on
+          # 2026-12-22 and then broke here. Cache-Control: no-cache revalidates without inventing a new URL,
+          # and the window is the same six minutes because the gap is longer, not the count.
+          for i in $(seq 1 18); do
+            curl -fsS -H 'cache-control: no-cache' "https://alhayat-room.aethongroup.workers.dev/sw.js" -o /tmp/live-sw.js || true
+            curl -fsS -H 'cache-control: no-cache' "https://alhayat-room.aethongroup.workers.dev/" -o /tmp/live-index.html || true
             if grep -q "const VERSION = \"$V\";" /tmp/live-sw.js 2>/dev/null \
                && grep -q "alhayat-room-web-$V" /tmp/live-index.html 2>/dev/null; then
               echo "live: page alhayat-room-web-$V, service worker cache alhayat-$V"
               exit 0
             fi
-            sleep 10
+            sleep 20
           done
           if [ -s /tmp/live-sw.js ] || [ -s /tmp/live-index.html ]; then
             echo "FAIL: the site serves a different build from the one this run deployed, six minutes after the upload."
@@ -451,7 +474,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - name: Say plainly that durability was not measured
+        if: needs.before.outputs.measured != 'true'
+        run: |
+          echo "NOT MEASURED: the live Worker was rate limited before the deploy (Cloudflare 1027), so no account"
+          echo "was made and this run proves nothing about an account surviving a deploy. That is a missing"
+          echo "measurement, not a pass: the next deploy on a live Worker measures it."
       - name: Sign in with the same name and PIN, and require the progress to still be there
+        if: needs.before.outputs.measured == 'true'
         shell: bash
         env:
           NAME: ${{ needs.before.outputs.name }}
@@ -462,7 +492,9 @@ jobs:
           echo "looking for $NAME after the deploy"
 
           REPLY=""
-          for i in $(seq 1 10); do
+          # FOUR TRIES, FIFTEEN SECONDS APART. Ten tries six seconds apart was another burst: on a Worker
+          # that is answering slowly it spent forty requests to learn what the fourth told it.
+          for i in $(seq 1 4); do
             REPLY=$(curl -fsS -m 15 -X POST "$BASE/account" -H 'content-type: application/json' \
               -d "{\"mode\":\"login\",\"name\":\"$NAME\",\"pin\":\"$PIN\"}" || true)
             if [ -z "$REPLY" ]; then
@@ -472,7 +504,7 @@ jobs:
             fi
             if grep -q '"ok":true' <<< "$REPLY"; then break; fi
             echo "  attempt $i: $REPLY"
-            sleep 6
+            sleep 15
           done
 
           [ -n "$REPLY" ] || { echo "COULD-NOT-RUN: the Worker never answered the sign-in, so nothing was proved either way"; exit 3; }

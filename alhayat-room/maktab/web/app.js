@@ -1149,8 +1149,10 @@ async function ensureView() {
 }
 
 /* ---------- realtime ---------- */
+let streamWait = 4000;
 function connectStream() {
   const es = new EventSource('/api/stream');
+  es.addEventListener('message', () => { streamWait = 4000; }, { once: true });
   es.addEventListener('inbound', async (ev) => {
     const d = JSON.parse(ev.data);
     await refresh();
@@ -1159,7 +1161,20 @@ function connectStream() {
   });
   es.addEventListener('message', async () => { if (S.view === 'inbox') { await loadConvs(); render(); } });
   es.addEventListener('conversation', async () => { await loadConvs(); if (S.view === 'inbox') render(); });
-  es.onerror = () => { es.close(); setTimeout(connectStream, 4000); };
+  /* FOUR SECONDS, FOREVER, WITH NO STATUS CHECK. This loop reconnected on a quota answer (Cloudflare 1027)
+     exactly as fast as on a network blip, so a staff tab kept spending the account's daily budget on
+     failures for as long as the ceiling lasted. Measured 2026-12-22. Same rule as the room's own stream: a
+     429 is remembered for an hour and not retried, anything else backs off. */
+  es.onerror = async () => {
+    es.close();
+    const until = Number(localStorage.getItem('maktab.refusedUntil') || 0);
+    if (until > Date.now()) return;
+    let limited = false;
+    try { const r = await fetch('/api/bootstrap', { cache: 'no-store' }); limited = r.status === 429; } catch (e) {}
+    if (limited) { localStorage.setItem('maktab.refusedUntil', String(Date.now() + 3600000)); return; }
+    streamWait = Math.min((streamWait || 4000) * 2, 120000);
+    setTimeout(connectStream, streamWait);
+  };
 }
 
 /* ---------- boot ---------- */

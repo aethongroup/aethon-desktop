@@ -1,9 +1,9 @@
 {
- "version": "1.5.73",
- "webVersion": "1.5.73",
+ "version": "1.5.76",
+ "webVersion": "1.5.76",
  "date": "2026-12-22",
  "notes": {
-  "ar": "المكتب اتقفل للعالم ومفيش /maktab ولا /api على الإنتاج، والبيانات التجريبية اتمسحت. البوابة جوه الكود واتجرّبت قبل القفل.",
-  "en": "The office is closed to the world: no /maktab and no /api in production, and the demo data is gone. The gate is in the code and was measured before the closure."
+  "ar": "الغرفة بقت بتفهم الرفض: ٤٢٩ أو ١٠٢٧ بيتسجّل ومش بيتكرر، والغرفة بتقول الخدمة مشغولة بدل ما تعيد الاتصال كل ثانيتين. والبصمة اللي كانت بتتبعت مع كل اتصال بقت ٢٠ ثانية.",
+  "en": "The room now understands a refusal: a 429/1027 is remembered and never retried, the page says the service is at its limit instead of reconnecting every two seconds, and the stream hint is 20 seconds rather than 2."
  }
 }

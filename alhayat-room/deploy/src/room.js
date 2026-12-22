@@ -116,7 +116,12 @@ export class Room {
         const client = { id, name, device, acc: accName, seen: Date.now(), pic: myPic,
                          write: (s) => controller.enqueue(enc.encode(s)) };
         self.clients.set(id, client);
-        client.write("retry: 2000\n\n");
+        /* A RETRY HINT IS A PROMISE ABOUT HOW OFTEN TO COME BACK, AND 2 SECONDS WAS WRONG. Every open room tab
+           and every phone obeyed it, so on a quota answer (Cloudflare 1027) the fleet spent the budget on
+           failures, faster than a student could read the message. Measured 2026-12-22, the ceiling hit at
+           14:05Z. Twenty seconds is a reconnect, not a poll; the page decides for itself whether to come back
+           at all, and a 429 is never retried (see es.onerror in app.js). */
+        client.write("retry: 20000\n\n");
         self.send(client, "hello", { you: device || id, people: self.presence(), history: self.history, groups: myGroups });
         self.broadcastPresence();
       },

@@ -652,6 +652,8 @@ function connect() {
     (tok ? "&token=" + encodeURIComponent(tok) : ""));
   es.addEventListener("hello", (e) => {
     const d = JSON.parse(e.data);
+    state.room.retryMs = 5000;
+    LS.set("ah.refusedUntil", 0);
     state.room.me = d.you;
     state.room.people = d.people;
     state.room.messages = d.history || [];
@@ -674,7 +676,40 @@ function connect() {
     state.room.messages = state.room.messages.concat([JSON.parse(e.data)]).slice(-60);
     if (state.route === "room") render();
   });
-  es.onerror = () => { state.room.connected = false; state.room.conn = "reconnecting"; if (state.route === "room") render(); };
+  /* A REFUSAL IS NOT A DROP, AND EventSource CANNOT TELL THEM APART. It retries by itself, on the hint the
+     stream sends, so a 429 (Cloudflare 1027, the account's daily ceiling) looked exactly like a blip: every
+     open tab and every phone reconnected every two seconds for as long as the window lasted, spending the
+     budget on failures. Measured 2026-12-22. So an error closes the stream and this decides: one cheap probe
+     asks the Worker what it said, a 429 is REMEMBERED for an hour and the room says so instead of trying, and
+     anything else reconnects with a growing gap. */
+  es.onerror = async () => {
+    state.room.connected = false;
+    try { es.close(); } catch (e) {}
+    const until = Number(LS.get("ah.refusedUntil", 0)) || 0;
+    if (until > Date.now()) { state.room.conn = "refused"; state.room.refusedUntil = until; if (state.route === "room") render(); return; }
+    if (LS.get("ah.refusedUntil", 0)) LS.set("ah.refusedUntil", 0);
+    if (state.room.probing) return;
+    state.room.probing = true;
+    let limited = false;
+    try {
+      const r = await fetch(ROOM + "/ping", { method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ device: DEVICE }) });
+      limited = r.status === 429;
+    } catch (e) {}
+    state.room.probing = false;
+    if (limited) {
+      const u = Date.now() + 3600000;
+      LS.set("ah.refusedUntil", u);
+      state.room.conn = "refused"; state.room.refusedUntil = u;
+      if (state.route === "room") render(); else if (state.route !== "welcome") nav();
+      return;
+    }
+    state.room.conn = "reconnecting"; if (state.route === "room") render();
+    clearTimeout(state.room.retry);
+    const wait = state.room.retryMs || 5000;
+    state.room.retryMs = Math.min(wait * 2, 120000);
+    state.room.retry = setTimeout(() => { try { connect(); } catch (e) {} }, wait);
+  };
   if (state.room.beat) clearInterval(state.room.beat);
   state.room.beat = setInterval(() => {
     fetch(ROOM + "/ping", { method: "POST", headers: { "content-type": "application/json" },
