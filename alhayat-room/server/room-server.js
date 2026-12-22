@@ -260,6 +260,38 @@ const server = http.createServer((req, res) => {
     return res.end(JSON.stringify(acc ? statsFor(acc.name) : { ok: false }));
   }
 
+  /* THE NODE SERVER ANSWERS EVERY ROUTE THE WORKER DOES, because check/routes.mjs walks the Worker's route
+     list and fails the build for a route this server does not serve. Same rule as the Worker: the author or
+     the centre's staff may take a message back, and nobody else. */
+  if (url.pathname === "/msg/delete" && req.method === "POST") {
+    let body = "";
+    req.on("data", (d) => { body += d; if (body.length > 4000) req.destroy(); });
+    req.on("end", () => {
+      let m = {}; try { m = JSON.parse(body || "{}"); } catch { m = {}; }
+      const reply = (o, code) => { res.writeHead(code || 200, { "Content-Type": "application/json" }); res.end(JSON.stringify(o)); };
+      const acc = accounts.get(tokens.get(String(m.token || "")) || "");
+      if (!acc) return reply({ ok: false, error: "no_account" }, 401);
+      const want = String(m.id || "");
+      const staff = acc.role === "admin" || acc.role === "teacher";
+      const gid = String(m.group || "");
+      if (gid) {
+        const list = gmsgs.get(gid) || [];
+        const i = list.findIndex((x) => x.id === want);
+        if (i < 0) return reply({ ok: true, removed: 0 });
+        if (list[i].from !== acc.name && !staff) return reply({ ok: false, error: "not_owner" }, 403);
+        list.splice(i, 1);
+        gmsgs.set(gid, list);
+        return reply({ ok: true, removed: 1 });
+      }
+      const j = history.findIndex((x) => x.id === want);
+      if (j < 0) return reply({ ok: true, removed: 0 });
+      if (history[j].from !== acc.name && !staff) return reply({ ok: false, error: "not_owner" }, 403);
+      history.splice(j, 1);
+      return reply({ ok: true, removed: 1 });
+    });
+    return;
+  }
+
   if (url.pathname === "/msg/state" && req.method === "POST") {
     let body = "";
     req.on("data", (d) => { body += d; if (body.length > 4000) req.destroy(); });

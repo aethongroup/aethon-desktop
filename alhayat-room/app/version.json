@@ -1,9 +1,9 @@
 {
- "version": "1.5.64",
- "webVersion": "1.5.64",
+ "version": "1.5.65",
+ "webVersion": "1.5.65",
  "date": "2026-12-22",
  "notes": {
-  "ar": "لما التحديث يفشل بسبب مفتاح التوقيع، الكارت بيقول كده بدل ما يلوم الشبكة. والصفحة بتحترم حواف الشاشة، فمفيش حاجة تحت شريط الحالة.",
-  "en": "When an update fails because of a signing key, the card says so instead of blaming the network. The page answers the shell's insets, so nothing sits under the status bar."
+  "ar": "الرسالة تقدر تترجع، صاحبها أو إدارة المركز بس. والإشارة بقت بتحمل حساب اللي بعتها، عشان المشاركة تفضل شغالة بعد ما السيرفر يتشدّد.",
+  "en": "A message can be taken back by its author or the centre's staff. A signal now carries the account that sent it, so screen sharing keeps working once the server stops accepting anonymous signals."
  }
 }

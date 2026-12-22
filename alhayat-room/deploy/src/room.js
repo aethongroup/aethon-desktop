@@ -340,7 +340,54 @@ export class Room {
       this.broadcast("message", entry);
       delivered = this.clients.size;
     }
-    /* THE CHAT DOES NOT CARE WHICH PLATFORM A STUDENT IS ON. A group message is handed to the bridge, which
+    /* A MESSAGE CAN BE TAKEN BACK, AND ONLY BY SOMEONE ENTITLED TO TAKE IT BACK.
+     Measured 2026-12-22: a probe message was posted into the live open room to prove that a spoofed name is
+     ignored, and there was no route to remove it - so the only way to take a mistake out of a student's chat
+     was to edit the Durable Object's storage by hand, which is not a thing to do to a store of real accounts.
+     A room that cannot forget keeps every mistake for ever.
+     Two people may delete: the account that wrote it, and the centre's own staff (admin or teacher, from
+     AH_STAFF). Everyone else is refused by name, and a message that is not there is not an error - it is
+     already gone, which is what the caller wanted. */
+  async msgDelete(request) {
+    const json = { "content-type": "application/json" };
+    let body = {};
+    try { body = await request.json(); } catch {}
+    const me = await this.accNameOf(body.token);
+    if (!me) return new Response(JSON.stringify({ ok: false, error: "no_account" }),
+      { status: 401, headers: this.cors(json) });
+    const id = String(body.id || "");
+    if (!id) return new Response(JSON.stringify({ ok: false, error: "bad_input" }),
+      { status: 400, headers: this.cors(json) });
+    const role = this.roleOf(me);
+    const staff = role === "admin" || role === "teacher";
+    const gid = String(body.group || "");
+    if (gid) {
+      const g = await this.groupGet(gid);
+      if (!g) return new Response(JSON.stringify({ ok: false, error: "no_group" }), { status: 404, headers: this.cors(json) });
+      const box = await this.gbox(gid);
+      const i = box.findIndex((m) => m && m.id === id);
+      if (i < 0) return new Response(JSON.stringify({ ok: true, removed: 0 }), { headers: this.cors(json) });
+      if (box[i].from !== me && !staff) return new Response(JSON.stringify({ ok: false, error: "not_owner" }),
+        { status: 403, headers: this.cors(json) });
+      box.splice(i, 1);
+      await this.gboxPut(gid, box);
+      for (const c of this.clients.values()) {
+        if (c.acc && g.members.indexOf(c.acc) >= 0) this.send(c, "delete", { id, group: gid });
+      }
+      return new Response(JSON.stringify({ ok: true, removed: 1 }), { headers: this.cors(json) });
+    }
+    await this.ensure();
+    const j = this.history.findIndex((m) => m && m.id === id);
+    if (j < 0) return new Response(JSON.stringify({ ok: true, removed: 0 }), { headers: this.cors(json) });
+    if (this.history[j].from !== me && !staff) return new Response(JSON.stringify({ ok: false, error: "not_owner" }),
+      { status: 403, headers: this.cors(json) });
+    this.history.splice(j, 1);
+    await this.ctx.storage.put("history", this.history);
+    this.broadcast("delete", { id });
+    return new Response(JSON.stringify({ ok: true, removed: 1 }), { headers: this.cors(json) });
+  }
+
+  /* THE CHAT DOES NOT CARE WHICH PLATFORM A STUDENT IS ON. A group message is handed to the bridge, which
        sends it to the Telegram of every linked member and to nobody else. The hand-off never blocks the send
        and a bridge that is down cannot break the chat: the message is already stored and delivered here. */
     if (g) this.ctx.waitUntil(this.toBridge({ group: g.id, title: g.title, members: g.members, entry }));

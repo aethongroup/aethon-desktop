@@ -1504,7 +1504,10 @@ function otherDevices() { return state.room.people.filter((p) => p.id !== state.
 async function signalSend(to, data) {
   try {
     await fetch(ROOM + "/signal", { method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ from: myDevice(), to, data }) });
+      /* THE SIGNAL CARRIES THE ACCOUNT THAT SENT IT. Harmless while the server ignores it, and the thing the
+         server needs once it stops relaying signals from devices it cannot name. Shipped one release ahead of
+         that change on purpose: a student on an older build keeps screen sharing until their app updates. */
+      body: JSON.stringify({ token: LS.get("ah.token", null), from: myDevice(), to, data }) });
   } catch {}
 }
 
