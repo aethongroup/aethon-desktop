@@ -532,7 +532,13 @@ function quitNow(why) {
      so there is no flush at quit to lose. Whoever changes the save path to defer work to exit has to change
      this line with it, because nothing here will wait for them: the exit is immediate by design, and the
      reason is that a quit somebody asked for has already cost them more than any flush is worth. */
-  try { app.exit(0); } catch (e) { try { process.exit(0); } catch (e2) {} }
+  /* process.exit, NOT app.exit, and the difference is the whole point of this line. app.exit(0) posts the
+     exit to Electron's message loop, and that loop is the thing already stalled waiting for windows whose
+     renderers are gone - measured twice on 2026-12-22: 1.10.118 and then 1.10.119 both logged "quit:
+     before-quit - exiting now" and both processes were still alive ten seconds later, when the rig escalated
+     to SIGKILL. app.exit was called in both, from a before-quit that had already begun, and it did nothing.
+     process.exit ends this process synchronously, in the frame that calls it, with no loop to wait for. */
+  try { process.exit(0); } catch (e) { try { app.exit(0); } catch (e2) {} }
 }
 app.on('before-quit', () => quitNow('before-quit'));
 for (const sig of ['SIGTERM', 'SIGINT', 'SIGHUP']) {
