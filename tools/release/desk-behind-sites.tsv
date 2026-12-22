@@ -21,3 +21,11 @@ cortex-desktop		https://cortex-datum.pages.dev		CORTEX desktop	CORTEX lane
 # desk-behind-fleet). A product that is not in this file is a product nobody is watching, which is the rule
 # at the top of it. The row is added now; its release carries no build-identity document yet, so it will read
 # COULD-NOT-RUN until the CORTEX desktop leg publishes one, and that is the honest state rather than a pass.
+# AL-HAYAT was the other family that publishes desktop releases and had no row at all - two of them, the
+# classroom wrapper and the room wrapper. Added 2026-12-22 after the room's macOS download was found at 1.5.75
+# while the page served 1.5.130: fifty-five versions, unnoticed, because nothing measured this product.
+# What the first run will say, so nobody reads it as a new failure: these releases publish no
+# build-identity-<container>.json yet (2.6.25 carries a windows.build.txt and checksums, not an identity
+# document), so the honest verdict is COULD-NOT-RUN named with the tag - the finding, not a gap in this file.
+alhayat-desktop		https://alhayat-789.pages.dev		AL-HAYAT desktop	Al-Hayat lane
+alhayat-room-desktop		https://alhayat-room.aethongroup.workers.dev		AL-HAYAT ROOM desktop	Al-Hayat lane
