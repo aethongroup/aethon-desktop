@@ -866,3 +866,4 @@
 {"surface":"datum-dl","deployment_id":"eca462ca-f921-4d05-8227-e8d67601293a","commit":"12c37e17b9bfb4841bc5b314609c125afd34c919","run_id":50994339325,"workflow":"downloads-page.yml","at":"2026-12-22T07:02:36.329Z"}
 {"surface":"lucid-aethon","deployment_id":"4ac2902b-a963-426c-a292-65208fabd52e","commit":"c3d8a58e83aecd4333ca24e40c8bdd90f3b0a365","run_id":50993235118,"workflow":"lucid-web-deploy.yml","at":"2026-12-22T06:56:20.590Z"}
 {"surface":"cortex-datum","deployment_id":"2aa29acc-af2d-4652-92ae-72659e3df6c1","commit":"8d640f70f3b3bed99adb4fc11a6126089c3a3117","run_id":51000826646,"workflow":"cortex-web-deploy.yml","at":"2026-12-22T07:32:03.228Z"}
+{"surface":"cortex-datum","deployment_id":"d87493e4-80f0-47b0-9b91-1a1228887c59","commit":"8069a395a9d04a755b8f6e8c833a8e78322afcca","run_id":51006149805,"workflow":"cortex-web-deploy.yml","at":"2026-12-22T08:04:19.033Z"}
