@@ -1,0 +1,18 @@
+{
+  "_note": "Products that COMMIT an output their own build writes. The check regenerates each and compares the committed copy byte for byte: a committed output that no longer matches its generator is a copy a person can mistake for the truth, and a change to a shared generator makes every committed output of it stale at once. Add a product here only when its build is deterministic and runnable in CI.",
+  "products": [
+    {
+      "name": "cortex",
+      "dir": "cortex/site-src",
+      "build": "node build.mjs",
+      "generated": [
+        "public/manifest-files.json",
+        "public/app.js",
+        "public/sw.js",
+        "public/version.json",
+        "public/index.html",
+        "public/i18n-src.json"
+      ]
+    }
+  ]
+}

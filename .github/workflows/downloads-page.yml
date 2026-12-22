@@ -298,7 +298,7 @@ concurrency:
   # stays its own key because it is a different job, and a manual dispatch keeps its key so two people asking
   # are still two rebuilds. Two arrivals for one commit are one rebuild.
   group: ${{ github.workflow }}-${{ inputs.full_release_list == 'true' && 'full-read' || format('{0}-{1}', github.event_name == 'workflow_dispatch' && 'manual' || 'commit', github.sha) }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 env:
   DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}

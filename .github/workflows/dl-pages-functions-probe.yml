@@ -36,7 +36,7 @@ permissions:
 concurrency:
   # Its own group: it must never queue behind, or hold up, the real deploy.
   group: dl-pages-functions-probe
-  cancel-in-progress: true
+  cancel-in-progress: false
 env:
   ACCOUNT: 958e5017e0e74e6858938ea978382ae9
   PROJECT: datum-dl

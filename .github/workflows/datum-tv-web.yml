@@ -14,6 +14,12 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  # A publish never cancels: a cancelled publish leaves the previous bytes live while every check
+  # downstream reads the new tree. Serialise, never cancel - see tools/release/gate-lessons.md.
+  group: datum-tv-web-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   web:
     runs-on: ubuntu-latest

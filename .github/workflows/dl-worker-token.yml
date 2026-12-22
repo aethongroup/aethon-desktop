@@ -16,7 +16,7 @@ concurrency:
   # test workflow cancels its own older run on the same branch; a deploy never does, because a cancelled
   # deploy that never re-runs leaves the tree ahead of the site.
   group: ${{ github.workflow }}-${{ github.sha }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   token:
     runs-on: ubuntu-latest

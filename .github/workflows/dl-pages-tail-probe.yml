@@ -36,7 +36,7 @@ permissions:
   actions: read
 concurrency:
   group: dl-pages-tail-probe
-  cancel-in-progress: true
+  cancel-in-progress: false
 env:
   ACCOUNT: 958e5017e0e74e6858938ea978382ae9
   PROJECT: ${{ inputs.project }}
