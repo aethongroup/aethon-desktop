@@ -42,9 +42,22 @@ function walk(dir, out = []) {
   return out;
 }
 
+// A COMMENT IS NOT A DECLARATION AND NOT A REFERENCE. The first version of this file matched the raw text, so the step in
+// hygiene-checks.yml that RUNS this check - whose comment explains the rule and names both the key and the capture path -
+// was read as a workflow that declares `none` while naming the capture, and refused itself. The check fired on its own
+// description of itself, which is the same class of defect as matching a directory name: the pattern was wider than the
+// fact. Comments are stripped before anything is matched, so only a real key and a real reference count.
+function stripComments(text) {
+  return text
+    .split('\n')
+    .filter((l) => !/^\s*#/.test(l))
+    .map((l) => l.replace(/\s+#.*$/, ''))
+    .join('\n');
+}
+
 function references(root, file) {
   let text;
-  try { text = readFileSync(file, 'utf8'); } catch { return false; }
+  try { text = stripComments(readFileSync(file, 'utf8')); } catch { return false; }
   if (!text.includes(CAPTURE)) return false;
   // A binary file that happens to contain the bytes is not a reference a reader can act on.
   return !text.includes('\u0000');
@@ -63,10 +76,15 @@ export function check(root) {
   const violations = [];
   const declarations = [];
   for (const wf of workflows) {
-    const text = readFileSync(join(root, wf), 'utf8');
-    const lines = text.split('\n');
+    const raw = readFileSync(join(root, wf), 'utf8');
+    const text = stripComments(raw);
+    const lines = raw.split('\n');
     const declLines = [];
-    lines.forEach((l, i) => { if (/logcat-declared:\s*none/.test(l)) declLines.push(i + 1); });
+    lines.forEach((l, i) => {
+      if (/^\s*#/.test(l)) return;                       // a comment is not a declaration
+      const code = l.replace(/\s+#.*$/, '');
+      if (/logcat-declared:\s*none/.test(code)) declLines.push(i + 1);
+    });
     if (!declLines.length) continue;
     declarations.push({ workflow: wf, lines: declLines });
     // The workflow names the capture itself, or runs a file that does. Nothing looser: a directory name is not a reference.
@@ -75,7 +93,9 @@ export function check(root) {
     }
     for (const ref of referencing) {
       if (text.includes(ref)) {
-        violations.push({ workflow: wf, line: declLines[0], reference: ref, why: 'runs this file, which names the capture' });
+        const isWorkflow = ref.startsWith('.github/workflows/');
+        violations.push({ workflow: wf, line: declLines[0], reference: ref,
+          why: isWorkflow ? 'is a workflow that names the capture' : 'runs this file, which names the capture' });
       }
     }
   }
@@ -122,6 +142,14 @@ function selfTest() {
     case_('a workflow that names the capture itself is refused',
       r2.violations.some((v) => v.workflow === '.github/workflows/d.yml' && v.why === 'names the capture itself'),
       JSON.stringify(r2.violations.map((v) => v.workflow + ':' + v.why)));
+    // THE FALSE POSITIVE THAT LANDED AND WAS CAUGHT IN MINUTES: the workflow that runs this check explains the rule in a
+    // comment, naming the key and the capture path. A comment is not a declaration and not a reference.
+    writeFileSync(join(root, '.github/workflows/f.yml'),
+      `jobs:\n  g:\n    steps:\n      # this check refuses a workflow that declares \`logcat-declared: none\` while naming ${CAPTURE}\n      - run: node tools/ci/lint-logcat-declarations.mjs\n`);
+    const r4 = check(root);
+    case_('a comment that explains the rule is not a declaration and not a reference',
+      !r4.violations.some((v) => v.workflow === '.github/workflows/f.yml'),
+      JSON.stringify(r4.violations.filter((v) => v.workflow === '.github/workflows/f.yml')));
     // A directory name is not a reference: a workflow that mentions tools/android for something else must not be refused.
     writeFileSync(join(root, '.github/workflows/e.yml'),
       'jobs:\n  g:\n    steps:\n      - run: cat tools/android/publish-destinations.txt\n      - uses: ./.github/actions/android-emu\n        with:\n          logcat-declared: none\n          script: bash prod-b/gate/gate.sh\n');
