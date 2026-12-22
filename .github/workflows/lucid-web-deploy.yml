@@ -365,6 +365,14 @@ jobs:
           PY
 
       - name: The bytes do not move under a version that did not
+        # A PUSH THAT IS NOT A CUT STANDS DOWN HERE, not red. When the carrier audit has already decided this
+        # tree is between cuts - its carriers name what the site serves, and the bytes have moved since - then
+        # the bytes have moved under a version that did not, by definition, and this step would red on every
+        # ordinary push. That is the red nobody can act on, which teaches a fleet to read red as normal. The
+        # rule still holds where it matters: a tree that is NOT between cuts and moves its bytes under an
+        # unchanged version is refused below, exactly as before.
+        if: env.BETWEEN_CUTS != '1'
+
         # 14 Dec, the case this exists for: 409d3812d changed the web tree and the site served the new bytes
         # while the label stayed 1.10.36. A payload re-cut at 1.10.36 was then refused by its own guard - an
         # installed phone compares versions, so it would have reached nobody - and the release had to wait
