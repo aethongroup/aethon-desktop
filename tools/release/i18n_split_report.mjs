@@ -6,11 +6,12 @@
 // counted the same way, because the pack cannot tell them apart from a gap - the honest number is the
 // one the gate would print, not the one that flatters.
 import fs from 'fs'; import path from 'path'; import vm from 'vm';
+import { eonAndroidPacks, eonTreeDir } from './eon-tree.mjs';
 const dirs = [
   ['PRISM', ['prism/desk-src/app/i18n', 'json']],
   ['CORTEX', ['cortex/desk-src/app/i18n', 'json']],
   ['FORGE', ['forge-site/i18n', 'json'], ['forge-site/i18n/apps', 'json']],
-  ['EON', ['eon-android-src/www/i18n', 'js']],
+  ['EON', [eonAndroidPacks(), 'js']],
   ['LUCID', ['lucid-web/i18n', 'js']],
 ];
 const skip = { skip: new Set(), cannotTell: new Set(), unreliable: {} };

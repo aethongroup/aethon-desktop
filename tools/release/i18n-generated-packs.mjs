@@ -16,6 +16,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { eonAndroidPacks } from './eon-tree.mjs';
 
 const argv = process.argv.slice(2);
 const opt = (n, d) => { const i = argv.indexOf('--' + n); return i >= 0 ? argv[i + 1] : d; };
@@ -32,7 +33,7 @@ const PRODUCTS = [
   { name: 'LUCID', packs: 'lucid-web/i18n', ext: '.js', skip: ['en', 'folder-seeds', 'index', 'notice'],
     sources: ['lucid-web/i18n-src.json'] },
   { name: 'EON web', packs: 'eon-web/i18n', ext: '.js', skip: ['en', 'index', 'notice'], sources: [] },
-  { name: 'EON android', packs: 'eon-android-src/www/i18n', ext: '.js', skip: ['en', 'index', 'notice'], sources: [] },
+  { name: 'EON android', packs: eonAndroidPacks(), ext: '.js', skip: ['en', 'index', 'notice'], sources: [] },
   { name: 'SENTRIX', packs: 'sentrix-desk-src/public/i18n', ext: '.json', skip: ['en', 'index', 'notice', 'manual'], sources: [] },
 ];
 const at = (rel) => (ROOT === '.' ? rel : `${ROOT}/${rel}`);

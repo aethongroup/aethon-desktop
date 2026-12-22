@@ -60,7 +60,12 @@ export const TREES = {
   // and make it look right, which is the shape this repository keeps paying for; refreshing it would recreate
   // the same trap for the next reader. So it is named here as generated, with the reason, and every check
   // that reads a tree as truth skips it by name instead of measuring a file that is not evidence.
-  'eon-android-src/www': { generated: 'eon-android-build.yml:179-180 replaces this directory from eon-tree/web/public at the ref being built, so the committed copy is never what ships and must never be read as evidence', page: 'index.html', sw: 'sw.js', cachePrefix: 'eon-', cacheBuild: '^([0-9]+\\.[0-9]+)-', version: 'version.json', deriveProduct: null },
+  // eon-android-src/www is GONE, and that is the fix: it was a committed copy of aethongroup/eon's web tree
+  // that eon-android-build.yml deletes and recreates from eon-tree/web/public at the ref being built. A
+  // descriptor here said "generated, never read as evidence", and six i18n gates and the oauth check read
+  // it anyway. A file that must never be read as evidence is better deleted than labelled; the readers now
+  // resolve aethongroup/eon through tools/release/eon-tree.mjs, and eon-android-src/GENERATED-www.md keeps
+  // the explanation of what used to be here.
   // The reconstruction, kept until its readers are moved: it is not the served tree.
   // The reconstruction is not the served tree, so a derivation over it would describe bytes nothing ships.
   'eon-web': { page: 'index.html', sw: 'sw.js', cachePrefix: 'eon-', cacheMarker: 'v', cacheBuild: '^([0-9]+\\.[0-9]+)-', version: 'version.json', deriveProduct: null },

@@ -21,6 +21,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { eonAndroidPacks } from './eon-tree.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const argv = process.argv.slice(2);
@@ -33,7 +34,7 @@ const PRODUCTS = [
   ['CORTEX site', 'cortex/site-src/public/i18n'],
   ['CORTEX desk', 'cortex/desk-src/app/i18n'],
   ['EON web', 'eon-web/i18n'],
-  ['EON android', 'eon-android-src/www/i18n'],
+  ['EON android', eonAndroidPacks()],
   ['IDENT', 'ident-web/i18n'],
   ['SENTRIX android', 'android/sentrix/assets/i18n'],
   ['SENTRIX desk', 'sentrix-desk-src/public/i18n'],

@@ -14,6 +14,7 @@
 import fs from 'fs';
 import path from 'path';
 import vm from 'vm';
+import { eonAndroidPacks, eonTreeDir } from './eon-tree.mjs';
 
 const INSTRUCTION_LINE = /^\s*(should be|should read|means|meaning|translate|translation|do not|don't|instead of|note that|note:|i\.e\.|e\.g\.|use |keep )/i;
 const OPTIONS_ARTIFACT = /\n\s*@@/;
@@ -42,7 +43,7 @@ const PRODUCTS = [
   ['LUCID', 'lucid-web/i18n', 'js'],
   // EON ships from the Android tree, which is where the packs are built from; the web copy is a
   // mirror, so both are scanned and neither is assumed to agree with the other.
-  ['EON', 'eon-android-src/www/i18n', 'js'],
+  ['EON', eonAndroidPacks(), 'js'],
   ['EON-web', 'eon-web/i18n', 'js'],
   ['CORTEX', 'cortex/desk-src/app/i18n', 'json'],
   ['FORGE', 'forge-site/i18n', 'json'],

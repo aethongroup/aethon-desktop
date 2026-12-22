@@ -16,6 +16,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
+import { eonAndroidPacks, eonTreeDir } from './eon-tree.mjs';
 
 const argv = process.argv.slice(2);
 const opt = (n, d) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : d; };
@@ -28,7 +29,7 @@ const PRODUCTS = [
   // deploys, and an audit that reads it describes a tree no person receives.
   ['CORTEX', [['cortex/site-src/public/i18n', 'json']]],
   ['FORGE', [['forge-site/i18n', 'json'], ['forge-site/i18n/apps', 'json']]],
-  ['EON', [['eon-web/i18n', 'js'], ['eon-android-src/www/i18n', 'js']]],
+  ['EON', [['eon-web/i18n', 'js'], [eonAndroidPacks(), 'js']]],
   ['LUCID', [['lucid-web/i18n', 'js']]],
 ];
 

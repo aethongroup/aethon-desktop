@@ -25,6 +25,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { eonTreeDir } from './eon-tree.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..', '..');
@@ -36,7 +37,7 @@ const TEMPLATE_PATH = path.join(HERE, 'datum-auth-page.html');
    sent, so the callback is a rule, not a footnote. */
 const SURFACES = [
   { name: 'lucid',      dir: 'lucid-web',            origin: 'https://lucid-aethon.pages.dev', callback: { via: 'redirects', file: '_redirects', target: 'index.html' } },
-  { name: 'eon',        dir: 'eon-android-src/www',  origin: 'https://aethon-eon.pages.dev',   callback: { via: 'file', file: 'auth/index.html' }, page: 'own' },
+  { name: 'eon',        dir: eonTreeDir(),  origin: 'https://aethon-eon.pages.dev',   callback: { via: 'file', file: 'auth/index.html' }, page: 'own' },
   /* A reconstruction of aethon-eon.pages.dev, not the tree it serves: eon-web was pulled back down from
      the host by eon-web-recover.py. It still loads the handler and the shared account control, so it stays
      a surface and is checked like one - but the served source is eon-android-src/www above, and a change

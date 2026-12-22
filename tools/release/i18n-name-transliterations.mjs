@@ -13,6 +13,7 @@
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { createRequire } from 'node:module';
+import { eonAndroidPacks } from './eon-tree.mjs';
 const require = createRequire(import.meta.url);
 
 const argv = process.argv.slice(2);
@@ -30,7 +31,7 @@ const DIRS = [
   ['CORTEX desk', 'cortex/desk-src/app/i18n', 'json'],
   ['PRISM', 'prism/desk-src/app/i18n', 'json'],
   ['EON web', 'eon-web/i18n', 'js'],
-  ['EON android', 'eon-android-src/www/i18n', 'js'],
+  ['EON android', eonAndroidPacks(), 'js'],
   ['SENTRIX', 'sentrix-desk-src/public/i18n', 'json'],
 ];
 const readJson = (f) => { const d = JSON.parse(fs.readFileSync(f, 'utf8')); const o = {}; for (const [k, v] of Object.entries(d)) if (typeof v === 'string') o[k] = v; return o; };

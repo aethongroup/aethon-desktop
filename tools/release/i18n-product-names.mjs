@@ -20,6 +20,7 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import vm from 'node:vm';
+import { eonAndroidPacks } from './eon-tree.mjs';
 
 const argv = process.argv.slice(2);
 const opt = (n, d) => { const i = argv.indexOf('--' + n); return i >= 0 ? argv[i + 1] : d; };
@@ -30,7 +31,7 @@ const DIRS = [
   ['CORTEX desk', 'cortex/desk-src/app/i18n', 'json'],
   ['PRISM', 'prism/desk-src/app/i18n', 'json'],
   ['EON web', 'eon-web/i18n', 'js'],
-  ['EON android', 'eon-android-src/www/i18n', 'js'],
+  ['EON android', eonAndroidPacks(), 'js'],
   ['SENTRIX', 'sentrix-desk-src/public/i18n', 'json'],
 ];
 const escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

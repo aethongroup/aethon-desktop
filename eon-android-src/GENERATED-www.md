@@ -1,6 +1,6 @@
-# `www/` is generated, not source
+# `www/` used to live here, and it was generated, not source
 
-`eon-android-src/www` is a **snapshot**, not a tree anyone edits. `eon-android-build.yml` deletes it and
+`eon-android-src/www` **has been removed from this repository**. It was a snapshot, not a tree anyone edits: `eon-android-build.yml` deletes it and
 recreates it from `eon-tree/web/public` at the ref being built:
 
     rm -rf eon-android-src/www && mkdir -p eon-android-src/www
@@ -23,8 +23,10 @@ every check that reads a tree as truth skips it by name.
   "EON android" packs.
 
 A committed copy of a generated thing must either not exist or be proven identical to its source. This
-one is neither: it exists, and nothing compares it to `aethon-eon@<ref>/web/public`. Until something
-does, every gate above is measuring an old build and reporting it as the product.
+one was neither, so it is gone rather than labelled. The readers now resolve `aethongroup/eon` through
+`tools/release/eon-tree.mjs` - `EON_TREE_DIR`, then `./eon-tree/web/public`, then a clone of the repo at
+`EON_REF` (default `main`) - and a reader that cannot reach any of them says COULD-NOT-RUN naming the
+repo and the ref instead of measuring a tree it did not read.
 
 The note lives beside the directory rather than inside it because anything inside `www/` ships in the
 APK.

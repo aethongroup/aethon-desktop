@@ -23,6 +23,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
+import { eonAndroidPacks } from './eon-tree.mjs';
 
 /* Brace tokens and printf tokens, because a product may use either and a translated %s is the same defect as a
    translated {when}. The pattern is written against the grammar of a placeholder, not against the one example
@@ -150,7 +151,7 @@ const SURFACES = {
   'cortex-desk': { packs: 'cortex/desk-src/app/i18n', en: 'cortex/desk-src/app/i18n/en.json' },
   'prism': { packs: 'prism/desk-src/app/i18n', en: 'prism/desk-src/app/i18n/en.json' },
   'eon-web': { packs: 'eon-web/i18n', keys: null },
-  'eon-android': { packs: 'eon-android-src/www/i18n', keys: null },
+  'eon-android': { packs: eonAndroidPacks(), keys: null },
   'sentrix-console': { all: 'sentrix-desk-src/src/ui/i18n-all.json' },
   'forge': { packs: 'public/i18n', en: 'public/i18n/en.json' },
 };
