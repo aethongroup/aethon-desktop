@@ -3,11 +3,11 @@
   "source": {
     "repo": "aethongroup/eon",
     "path": "web/public",
-    "commit": "c8a71a4fec6df3833365d3f430564573f0100226",
-    "subject": "EON web: the page answers the shell's insets, and divides its device pixels once",
+    "commit": "1b6400fe71467165bbf8ab07cdea5ba1f4d2e121",
+    "subject": "EON: the tree carries the stamp its own bytes derive",
     "product": "eon",
-    "version": "1.12.34",
-    "build": "d94bfc1b"
+    "version": "1.12.35",
+    "build": "6eca25e7"
   },
   "generated_by": "tools/release/eon-web-mirror.py --source <clone> --commit <sha>",
   "note": "eon-web is a copy of aethongroup/eon web/public at this commit, not a source: edit aethongroup/eon and re-run the mirror. Nothing in this tree is written by hand, and no webfont ships - the served stylesheet references none, so eon-web/fonts was a local artifact and is not here.",
@@ -77,7 +77,7 @@
     {
       "path": "eon.js",
       "bytes": 190061,
-      "sha256": "bde466bb9d7e78de00cfed380b93bc71dee659a17c2f1f86643829a55ac0cfc7"
+      "sha256": "bd1ca86546d7c22c492f2d734121dd0cd563747ccdf1975a6dbce350aff1c215"
     },
     {
       "path": "favicon-16.png",
@@ -637,7 +637,7 @@
     {
       "path": "index.html",
       "bytes": 26959,
-      "sha256": "af9cf1384faf440fd92d3cf2225a1b7397dfd8831bf6c2dc4b1846648924c4ee"
+      "sha256": "a3fe209fba024612230e8f5d221ff6783219b887c55e286571baaee0d335f5f5"
     },
     {
       "path": "manifest.webmanifest",
@@ -647,7 +647,7 @@
     {
       "path": "sw.js",
       "bytes": 3019,
-      "sha256": "1b022e299169fd0fedf451998f78c0cc08fcf5c4e27a5179cb6f945af42be8e1"
+      "sha256": "0ad002c9e2e688e15d646b4b366428c157eac3e3b99a7b7b960886d61f31b3eb"
     },
     {
       "path": "tracking-ar.js",
@@ -657,7 +657,7 @@
     {
       "path": "version.json",
       "bytes": 158,
-      "sha256": "d6437502927874cd69f38d2505df6c57952a7380af110af39250aee333d6ffc9"
+      "sha256": "17ac8f6b6eed4d3ac65ea058bc2b0587d63039323a033fd897475a23197b6eb6"
     }
   ],
   "unserved": [
