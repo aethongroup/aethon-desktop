@@ -1253,6 +1253,17 @@ html[data-theme="light"] .ws .ws-out pre{background:#F7FAFE}
    third was empty from the nav to the rule, which reads as a phone layout with a wide margin. The numbers
    that used to be stranded under it are its second column now. */
 .hero.hero-band{max-width:none;display:grid;gap:18px;align-items:end}
+/* ONE PLACE DECIDES WHAT CARRIES THE ACCENT. Below the dashed rule a screen is a list of choices, and a list of
+   choices with an accent on every control is the twelve-green-buttons defect one screen further on. So the rule
+   is here, once: inside a demoted region nothing carries the accent - not the treatment, not a ghost button, not
+   the banner button's class. The one accent on a screen is the hero's action, and a screen that needs a second
+   has to say so by putting it above the rule. */
+.second .btn,
+.second .btn-sm,
+.second .go,
+.second .runbtn{background:transparent;background-image:none;box-shadow:none;border:1px solid var(--line);color:var(--txt);font-weight:600}
+.second .btn-sm.plain{border:0;color:var(--muted);text-decoration:underline;text-underline-offset:3px}
+.second .btn-sm.quiet{border:1px solid var(--line)}
 /* the exercise the hero names, once its action has taken the student there */
 .exq.hit{box-shadow:0 0 0 2px var(--accent-line);border-radius:14px;transition:box-shadow .3s ease}
 /* THE CLASSROOM IS NOT A SUBJECT. It is the program's own Arabic content, so it gets a row of its own shape
