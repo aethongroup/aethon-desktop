@@ -3,8 +3,8 @@
   "source": {
     "repo": "aethongroup/eon",
     "path": "web/public",
-    "commit": "1b6400fe71467165bbf8ab07cdea5ba1f4d2e121",
-    "subject": "EON: the tree carries the stamp its own bytes derive",
+    "commit": "85d245de5034982e054201105961c0ba2ca04ef9",
+    "subject": "EON: the release number reaches its copies",
     "product": "eon",
     "version": "1.12.35",
     "build": "6eca25e7"
@@ -77,7 +77,7 @@
     {
       "path": "eon.js",
       "bytes": 190061,
-      "sha256": "bd1ca86546d7c22c492f2d734121dd0cd563747ccdf1975a6dbce350aff1c215"
+      "sha256": "25a699cf55c4564e328295340e033cda244eace6ebb6fb878c92e2d8be83487c"
     },
     {
       "path": "favicon-16.png",
@@ -637,7 +637,7 @@
     {
       "path": "index.html",
       "bytes": 26959,
-      "sha256": "a3fe209fba024612230e8f5d221ff6783219b887c55e286571baaee0d335f5f5"
+      "sha256": "00197f3d5f034ccc4c8801f7003bfdd9b3c274d4ea877622acfed76d7fb9c9b8"
     },
     {
       "path": "manifest.webmanifest",
@@ -647,7 +647,7 @@
     {
       "path": "sw.js",
       "bytes": 3019,
-      "sha256": "0ad002c9e2e688e15d646b4b366428c157eac3e3b99a7b7b960886d61f31b3eb"
+      "sha256": "2b59dc91eb9d4f624007da54263b63309825a43ccd372c185d7c269f215d09f3"
     },
     {
       "path": "tracking-ar.js",
