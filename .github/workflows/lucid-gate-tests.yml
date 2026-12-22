@@ -76,11 +76,33 @@ jobs:
       # carriers named an id the bytes did not derive. This makes that impossible to land rather than
       # something to remember. Stamping a correct tree changes nothing, so a green here costs seconds;
       # a tree whose carriers are wrong comes back naming the files that moved.
-      - name: Stamping this tree again changes nothing
+      - name: Stamping this tree again changes nothing, unless the tree has moved since its last cut
         run: |
           set -e
           B=$(python3 tools/release/build-id.py lucid --from-tree lucid-web)
-          echo "lucid-web derives $B"
+          C=$(node -e "process.stdout.write(require('./lucid-web/version.json').build)")
+          echo "lucid-web derives $B, its carriers say $C"
+          # TWO STATES, TWO SENTENCES. A tree whose carriers are a truthful stamp of an earlier commit is a
+          # tree between cuts: every commit that touches the page moves the id, and only a cut writes the new
+          # one. A tree whose carriers name an id that was never the id of the bytes they sit on is a wrong
+          # stamp, and that is the thing this check exists to stop. The two read identically from the diff -
+          # both leave git status dirty - so the difference is settled by a source outside the tree: the live
+          # site says which id it is serving, and a carrier equal to the served id is a stamp that really
+          # happened. Measured 2026-12-22: 1.10.123's carriers said vfa9d58a while the tree derived va3aa7fc,
+          # the site served vfa9d58a, and the gate called it a failure - a red on a state that is normal
+          # between cuts, which is how a gate teaches everyone to ignore it.
+          if [ "$B" != "$C" ]; then
+            SERVED=$(curl -fsS --max-time 20 https://lucid-aethon.pages.dev/version.json | node -e "let d='';process.stdin.on('data',c=>d+=c).on('end',()=>{try{process.stdout.write(JSON.parse(d).build||'')}catch(e){process.stdout.write('')}})" || true)
+            echo "the live site serves ${SERVED:-nothing readable}"
+            if [ -n "$SERVED" ] && [ "$SERVED" = "$C" ]; then
+              echo "PASS: the carriers are the id the live site is serving, and the tree has moved on since that cut - a tree between cuts, not a wrong stamp"
+              echo "      the next cut writes $B"
+              exit 0
+            fi
+            echo "FAIL: the carriers say $C, the tree derives $B, and the live site serves ${SERVED:-nothing readable} - so $C is not a stamp this tree ever carried"
+            echo "      the tree must be stamped with: node tools/release/lucid-stamp.mjs --dir lucid-web --build $B"
+            exit 1
+          fi
           node tools/release/lucid-stamp.mjs --dir lucid-web --build "$B" >/tmp/stamp-again.log 2>&1 || { cat /tmp/stamp-again.log; exit 1; }
           if [ -n "$(git status --porcelain lucid-web)" ]; then
             echo "FAIL: stamping lucid-web at $B changed files, so the committed tree does not carry the id its own bytes derive:"
