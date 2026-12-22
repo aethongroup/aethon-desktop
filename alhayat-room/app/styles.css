@@ -1532,3 +1532,13 @@ html[data-theme="light"] .ws .ws-out pre{background:#F7FAFE}
    row of a list ends the list, and the rule applies to every group rather than to the one row that was noticed. */
 .srows > .srow:last-child{border-bottom:0}
 .classrow{border-bottom:0}
+
+/* the office composer: a field and one action, under the thread, inside the same column */
+.office-compose{padding:14px 2px 4px}
+.office-compose .lbl{display:block;font-size:10px;letter-spacing:.14em;color:var(--muted);margin-bottom:8px}
+.office-compose textarea{width:100%;box-sizing:border-box;background:var(--s2);border:1px solid var(--line);border-radius:var(--r-sm);
+  padding:12px 13px;font-family:'Cairo';font-size:13.5px;color:var(--txt);resize:vertical;min-height:84px;line-height:1.7}
+.office-compose .office-act{display:flex;align-items:center;gap:12px;margin-top:10px}
+.office-compose .office-act .btn-sm{flex:0 0 auto;padding:10px 18px}
+.srow.om.me .tx b{color:var(--txt)}
+.srow.om .tx em{color:var(--txt-70,var(--txt-55))}

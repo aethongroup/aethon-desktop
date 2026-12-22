@@ -104,6 +104,9 @@ const state = {
   pic: LS.get("ah.pic", null),            // his picture: the device keeps it, the account owns it
   picAt: LS.get("ah.picAt", 0),
   cam: null, camBusy: false, picMsg: "", avatars: false,
+  officeMsgs: null,          // the student's own thread with the centre, null until it has been read
+  officeErr: null,
+  officeBusy: false,
   code: { lang: LS.get("ah.code.lang", "javascript"), src: LS.get("ah.code.src", {}), out: null, err: null, frame: null, busy: false, ran: false, explain: null },
   colour: LS.get("ah.colour", { mode: "cycle", pos: 0, dir: 1, seg: 30000 }),
   theme: QS.get("theme") || LS.get("ah.theme", "dark"),   // system | light | dark
@@ -1152,6 +1155,71 @@ const LEGAL = {
   privacy: "https://datum-legal.pages.dev/alhayat/privacy",
   terms: "https://datum-legal.pages.dev/alhayat/terms"
 };
+/* ---------- the office, from the student's side ----------
+   The route exists on the room worker (POST /room/<room>/office, token is the identity) and this is the screen that
+   calls it: the thread as rows, a composer at the bottom, and nothing else. The staff desk's own face is not here and
+   is not being designed tonight - this is the student's door, which is item 1. */
+/* an error code is for the log, not for the student: every code the route can return has a sentence here */
+function officeErrText(code) {
+  if (code === "slow_down") return t("office_err_slow");
+  if (code === "bad_text") return t("office_err_empty");
+  if (code === "no_account") return t("office_err_account");
+  return t("office_err_offline");
+}
+function viewOffice() {
+  if (state.office === false) {
+    return `<div class="hd"><div><h1>${t("office")}</h1></div></div>
+      <section class="card"><div class="empty">${t("office_off")}</div></section>`;
+  }
+  const rows = (state.officeMsgs || []).map((m) => `<div class="srow om${m.from === "student" ? " me" : ""}">
+    <div class="tx"><b dir="auto">${m.from === "student" ? t("office_you") : t("office_centre")}</b>
+      <small dir="auto">${new Date(Number(m.at) || 0).toLocaleString(state.lang === "ar" ? "ar-EG" : "en-GB", { dateStyle: "short", timeStyle: "short" })}</small>
+      <em dir="auto" style="white-space:pre-wrap">${escH(m.text || "")}</em></div></div>`).join("");
+  const body = state.officeMsgs === null
+    ? `<div class="srow" style="cursor:default"><div class="tx"><b style="font-weight:600;color:var(--txt-55)">${state.officeErr ? escH(officeErrText(state.officeErr)) : t("office_loading")}</b></div></div>`
+    : (rows || `<div class="srow" style="cursor:default"><div class="tx"><b style="font-weight:600;color:var(--txt-55)">${t("office_empty")}</b>
+        <small>${t("office_empty_hint")}</small></div></div>`);
+  return `<div class="hd"><div><h1>${t("office")}</h1><span class="lic">${t("office_hint_student")}</span></div></div>
+  <div class="second one">
+    <section class="sect srows">${body}</section>
+    <section class="sect office-compose">
+      <label class="lbl" for="officeText">${t("office_write")}</label>
+      <textarea id="officeText" rows="3" maxlength="2000" dir="auto" placeholder="${t("office_placeholder")}"></textarea>
+      <div class="office-act">
+        <button class="btn-sm quiet" id="officeSend" ${state.officeBusy ? "disabled" : ""}>${state.officeBusy ? t("office_sending") : t("office_send")}</button>
+        ${state.officeErr ? `<span class="why" style="color:var(--danger)">${escH(officeErrText(state.officeErr))}</span>` : ""}
+      </div>
+    </section>
+  </div>`;
+}
+async function loadOffice() {
+  const token = LS.get("ah.token", null);
+  if (!token) { state.officeErr = "no_account"; render(); return; }
+  try {
+    const r = await fetch(ROOM + "/office", { method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ token, since: 0 }) });
+    const d = await r.json();
+    state.officeMsgs = d && d.ok && Array.isArray(d.messages) ? d.messages : [];
+    state.officeErr = d && d.ok ? null : (d && d.error) || "failed";
+  } catch (e) { state.officeErr = "offline"; state.officeMsgs = []; }
+  if (state.route === "office") render();
+}
+async function sendOffice() {
+  const el = document.getElementById("officeText");
+  const text = el ? String(el.value || "").trim() : "";
+  const token = LS.get("ah.token", null);
+  if (!text || !token || state.officeBusy) return;
+  state.officeBusy = true; state.officeErr = null; render();
+  try {
+    const r = await fetch(ROOM + "/office", { method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ token, text }) });
+    const d = await r.json();
+    if (d && d.ok) { state.officeMsgs = null; await loadOffice(); }
+    else state.officeErr = (d && d.error) || "failed";
+  } catch (e) { state.officeErr = "offline"; }
+  state.officeBusy = false;
+  if (state.route === "office") render();
+}
 function legalRow() {
   const open = (u) => {
     const nat = nativeUpd();
@@ -1224,6 +1292,10 @@ function viewSettings() {
   </section>
   ${state.avatars ? avatarSheet() : ""}
   ${state.cam ? camSheet() : ""}
+  ${state.office ? `<section class="sect setlist"><div class="srow" data-go="office">
+    <div class="tx"><b>${t("office")}</b><small>${t("office_hint_student")}</small></div>
+    <span class="srow-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M15 5 L8 12 L15 19"/></svg></span>
+  </div></section>` : ""}
   ${legalRow()}
   </div>`;
 }
@@ -1465,6 +1537,7 @@ function render() {
     else if (route === "settings") html = viewSettings();
     else if (route === "code") html = viewCode();
     else if (route === "classroom") html = viewClassroom();
+    else if (route === "office") html = viewOffice();
     else if (route === "welcome") html = viewWelcome();
   } catch (e) {
     state.renderError = { route: state.route, message: String(e && e.message || e) };
@@ -1511,6 +1584,7 @@ function render() {
       state.view[sec] = { route: state.route, scroll: v.scrollTop, at: Date.now() };
     }, { passive: true });
   }
+  if (route === "office" && state.officeMsgs === null && !state.officeErr) setTimeout(() => { try { loadOffice(); } catch (e) {} }, 0);
   document.body.classList.toggle("gated", route === "welcome");
   if (route === "welcome") {
     document.getElementById("nav").innerHTML = "";
@@ -1605,6 +1679,8 @@ function wire() {
   document.querySelectorAll("[data-colour]").forEach((b) => b.onclick = () => setColour(b.dataset.colour));
   const run = document.getElementById("runBtn");
   if (run) run.onclick = runCode;
+  const os = document.getElementById("officeSend");
+  if (os) os.onclick = sendOffice;
   const send = document.getElementById("sendBtn");
   if (send) send.onclick = sendMsg;
   const msg = document.getElementById("msg");
