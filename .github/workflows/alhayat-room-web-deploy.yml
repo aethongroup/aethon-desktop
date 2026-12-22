@@ -248,6 +248,26 @@ jobs:
         run: bash tools/ci/commit-record.sh alhayat-room
 
 
+  # Runs after the deploy has landed and been read back. The account is the one made before it.
+      - name: Every secret this job needed was read through the guard
+        shell: bash
+        if: always()
+        run: bash tools/ci/require-secret.sh --assert-guarded CF_API_TOKEN
+
+  apk-cut:
+    needs: [deploy]
+    if: needs.deploy.outputs.held != '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    # The cut is dispatched from the version file this deploy just served. It is its own job because a
+    # dispatch that could not run is not the deploy breaking, and it must not turn the deploy job red.
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: Every secret this job needed was read through the guard
+        shell: bash
+        run: bash tools/ci/require-secret.sh --assert-guarded CF_API_TOKEN
       # THE APP FOLLOWS THE PAYLOAD, from here, without anyone remembering.
       #
       # The rule is months old - every app carries what its web version carries - and it was enforced by memory.
@@ -267,15 +287,11 @@ jobs:
           set -euo pipefail
           node tools/release/dispatch-apk-cut.mjs alhayat-room --version-file alhayat-room/app/version.json --tree "${{ github.sha }}"
 
-  # Runs after the deploy has landed and been read back. The account is the one made before it.
-      - name: Every secret this job needed was read through the guard
-        shell: bash
-        if: always()
-        run: bash tools/ci/require-secret.sh --assert-guarded CF_API_TOKEN
-
   readback:
     needs: [deploy]
-    if: needs.deploy.outputs.held != '1'
+    # always(): the readback answers 'does the live origin serve this build', which is still the question when
+    # a later step in the deploy job could not run.
+    if: always() && needs.deploy.outputs.held != '1'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
