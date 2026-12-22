@@ -87,6 +87,8 @@ jobs:
             # with the ORION/CORTEX input set: an auto dispatch would fail at once with "Required input
             # 'payload_tag' not provided", which is run 48777661824's failure in a new place.
             inputs_style: lucid
+            payload_prefix: lucide-payload-
+            manifest: lucid-payload-manifest.json
           - product: eon
             auto: false
             site: https://aethon-eon.pages.dev
@@ -107,6 +109,9 @@ jobs:
             tag_prefix: prism-android-v
             workflow: prism-build-android.yml
             tree: prism/desk-src/app/build.gradle
+            inputs_style: prism
+            payload_prefix: prism-payload-
+            manifest: prism-payload-manifest.json
             # To become auto this row needs PRISM's payload style, which is not LUCID's: prism-build-android.yml
             # takes payload_tag, tag, version, version_code and repackage, where LUCID's derives the code itself
             # and takes no repackage.
@@ -273,6 +278,9 @@ jobs:
           STYLE: ${{ matrix.inputs_style || '' }}
           TREE: ${{ matrix.tree || '' }}
           PRODUCT: ${{ matrix.product }}
+          TAGPREFIX: ${{ matrix.tag_prefix }}
+          PAYLOAD_PREFIX: ${{ matrix.payload_prefix || '' }}
+          MANIFEST: ${{ matrix.manifest || '' }}
         run: |
           set -e
           echo "packaged $PKG | live $LIVE"
@@ -336,7 +344,16 @@ jobs:
                 ;;
             esac
           fi
-          if [ "${STYLE:-}" = "lucid" ]; then
+          if [ "${STYLE:-}" = "lucid" ] || [ "${STYLE:-}" = "prism" ]; then
+            # ONE BLOCK, TWO PRODUCTS. LUCID and PRISM both pack from a payload release and both attach to a
+            # <product>-android-v tag; what differs is the payload family's name, its manifest asset, and PRISM's
+            # repackage input. Copying this block for PRISM would have been the second copy of a rule that has
+            # been wrong once already (the payload scan below is blind to a build-named payload on its first
+            # writing), so the differences are named here and nowhere else.
+            case "${STYLE:-}" in
+              prism) PFX="prism-payload-"; MAN="prism-payload-manifest.json"; PROD=prism ;;
+              *)     PFX="lucide-payload-"; MAN="lucid-payload-manifest.json"; PROD=lucid ;;
+            esac
             # LUCID packs from a payload release and attaches to a lucid-android-v tag. The payload is the
             # newest one for the product: a build from an older payload would package a web tree the site
             # has already replaced, which is the drift this job exists to close.
@@ -362,18 +379,18 @@ jobs:
             # release lucide-payload-vc3144b7 already exists" - a run reporting failure for work already
             # done. Two changes: ask for the derived name first, which is the payload that must carry this
             # build if any does, and widen the scan so a build-named payload is in it at all.
-            DERIVED="lucide-payload-$LIVE"
+            DERIVED="$PFX$LIVE"
             if gh release view "$DERIVED" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
               rm -f /tmp/pm.json
-              gh release download "$DERIVED" --repo "$GITHUB_REPOSITORY" --pattern 'lucid-payload-manifest.json' -O /tmp/pm.json 2>/dev/null || true
+              gh release download "$DERIVED" --repo "$GITHUB_REPOSITORY" --pattern "$MAN" -O /tmp/pm.json 2>/dev/null || true
               W=$(jq -r '.web_build // ""' /tmp/pm.json 2>/dev/null || true)
               echo "  payload $DERIVED (named for the live build) carries web build ${W:-<none>}"
               [ "$W" = "$LIVE" ] && PAYLOAD="$DERIVED"
             fi
             [ -n "$PAYLOAD" ] || for t in $(gh release list --repo "$GITHUB_REPOSITORY" --limit 1000 --json tagName,createdAt \
-                --jq '[.[] | select(.tagName|test("^luci(de)?-payload-v[0-9a-z]+$"))] | sort_by(.createdAt) | reverse | .[0:6] | .[].tagName'); do
+                --jq --arg p "$PFX" '[.[] | select(.tagName|test("^" + $p + "v[0-9a-z]+$"))] | sort_by(.createdAt) | reverse | .[0:6] | .[].tagName'); do
               rm -f /tmp/pm.json
-              gh release download "$t" --repo "$GITHUB_REPOSITORY" --pattern 'lucid-payload-manifest.json' -O /tmp/pm.json 2>/dev/null || continue
+              gh release download "$t" --repo "$GITHUB_REPOSITORY" --pattern "$MAN" -O /tmp/pm.json 2>/dev/null || continue
               W=$(jq -r '.web_build // ""' /tmp/pm.json 2>/dev/null || true)
               echo "  payload $t carries web build ${W:-<none>}"
               if [ "$W" = "$LIVE" ]; then PAYLOAD="$t"; break; fi
@@ -415,8 +432,8 @@ jobs:
                 exit 0
               fi
               LASTN=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 1000 --json tagName \
-                --jq '[.[] | .tagName | select(test("^luci(de)?-payload-v[0-9]+$")) | sub("^luci(de)?-payload-v";"") | tonumber] | max // 0')
-              PTAG="lucide-payload-v$(( ${LASTN:-0} + 1 ))"
+                --jq --arg p "$PFX" '[.[] | .tagName | select(test("^" + $p + "v[0-9]+$")) | sub("^" + $p + "v";"") | tonumber] | max // 0')
+              PTAG="${PFX}v$(( ${LASTN:-0} + 1 ))"
               # The version this payload will record was read when this job started. If the site has moved
               # since, the payload would carry a version that is already stale, and run 49269670811 did
               # exactly that at 10:53:27: dispatched with version=1.10.36 while the site served 1.10.37. It
@@ -435,7 +452,7 @@ jobs:
               fi
               echo "no payload carries the live build $LIVE; packing $PTAG from this tree for version $LIVEV (re-read just now)"
               gh workflow run release-payload.yml --repo "$GITHUB_REPOSITORY" --ref main \
-                -f product=lucid -f tag="$PTAG" -f version="$LIVEV" \
+                -f product="$PROD" -f tag="$PTAG" -f version="$LIVEV" \
                 || { echo "FAIL: could not dispatch the payload pack for $PTAG"; exit 1; }
               # Wait for the payload release itself rather than for a run id: a release that exists and whose
               # manifest carries the live build is the thing the build needs, and a run that "succeeded"
@@ -444,7 +461,7 @@ jobs:
               for i in $(seq 1 40); do
                 sleep 15
                 rm -f /tmp/pm.json
-                gh release download "$PTAG" --repo "$GITHUB_REPOSITORY" --pattern 'lucid-payload-manifest.json' -O /tmp/pm.json 2>/dev/null || continue
+                gh release download "$PTAG" --repo "$GITHUB_REPOSITORY" --pattern "$MAN" -O /tmp/pm.json 2>/dev/null || continue
                 W=$(jq -r '.web_build // ""' /tmp/pm.json 2>/dev/null || true)
                 if [ -n "$W" ]; then
                   if [ "$W" = "$LIVE" ]; then
@@ -466,8 +483,23 @@ jobs:
               PAYLOAD="$PACKED"
             fi
             echo "dispatching $WF at $NEXT (versionCode $VCODE) from payload $PAYLOAD"
+            if [ "${STYLE:-}" = "prism" ]; then
+              # repackage is a claim about the payload - true means re-cutting one that has already been cut -
+              # and a guessed one can publish a package whose bytes do not match its name. cut-repackage reads it
+              # from the release record and REFUSES when the record cannot answer; a refusal here dispatches
+              # nothing, which is the only safe answer to "I cannot tell".
+              RP=$(node tools/release/cut-repackage.mjs "$PROD" "$PAYLOAD" --prefix "$TAGPREFIX") || {
+                echo "REFUSED: whether $PAYLOAD is a re-cut could not be decided, so nothing was dispatched. That is not a drift left open; it is a dispatch that would have guessed."; exit 2; }
+              echo "$RP"
+              REPACKAGE=$(printf '%s' "$RP" | sed -n 's/^repackage=\(true\|false\).*/\1/p')
+              [ -n "$REPACKAGE" ] || { echo "FAIL: cut-repackage decided nothing usable (got '$RP')"; exit 1; }
+              gh workflow run "$WF" --repo "$GITHUB_REPOSITORY" --ref main \
+                -f payload_tag="$PAYLOAD" -f tag="$TAGPREFIX$NEXT" -f version="$NEXT" -f version_code="$VCODE" -f repackage="$REPACKAGE" -f publish=true
+              echo "action=dispatched $WF at $NEXT (versionCode $VCODE) from $PAYLOAD, repackage=$REPACKAGE" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
             gh workflow run "$WF" --repo "$GITHUB_REPOSITORY" --ref main \
-              -f payload_tag="$PAYLOAD" -f tag="lucid-android-v$NEXT" -f version="$NEXT" -f version_code="$VCODE" -f publish=true
+              -f payload_tag="$PAYLOAD" -f tag="$TAGPREFIX$NEXT" -f version="$NEXT" -f version_code="$VCODE" -f publish=true
             echo "action=dispatched $WF at $NEXT (versionCode $VCODE) from $PAYLOAD" >> "$GITHUB_OUTPUT"
             exit 0
           fi

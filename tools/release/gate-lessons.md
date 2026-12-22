@@ -5000,3 +5000,35 @@ two back in step triggered nothing at all. The fix waited for a person to dispat
 gate itself.
 
   a gate whose input is not watched by its own workflow turns a five-minute fix into a remembered step.
+
+## A pattern that cannot match the value is indistinguishable from a value that is not there.
+
+Measured 2026-12-22, twice in one night and from opposite directions.
+
+`web-drift.yml` read the page inside each APK for its build id with `<meta name="build" content="[0-9]+">`. CORTEX
+ships `<meta name="build" content="v3f52d30">`. Run against the same file the old pattern returns nothing and the
+widened one returns the id, so the leg reported "NO PACKAGED BUILD NUMBER in CORTEX-Android-5.162.21-release.apk -
+recorded as NOT MEASURED, not as a pass" on every run, and CORTEX's drift was therefore never dispatched. The product
+was naming its own build the whole time.
+
+`tools/release/cut-repackage.mjs` read one page of a hundred releases and asked whether PRISM's Android family
+existed. It did not appear there, because PRISM's newest Android release is older than a hundred releases. The
+script answered "the family is empty" for a product that has a family. It now pages, and stops after five.
+
+  a reader that cannot reach the value reports the same thing as a reader that reached it and found nothing.
+
+That is why every check here states what it read, where it read it, and how far it looked - and why "not found" is
+only allowed to mean not found when the reach is proven. The same sentence covers a glob that misses a tree, a
+pattern that cannot match an id shape, a page of a list taken for the list, and a matrix row that was never added.
+
+## Where a package names its build.
+
+Written down because two readers disagreed about it and the disagreement cost three hours of a product's drift.
+
+The build id is in the page the package carries: `assets/index.html` for CORTEX, LUCID, PRISM, IDENT, EON and
+DATUM-TV, `assets/app.html` for AL-HAYAT ROOM, as `<meta name="build" content="...">`. The value is either digits or
+a `v`-prefixed hex id, and both shapes are legal. Where a product also ships `assets/*/version.json`, that file
+carries the same id in its `build` field, and it is a convenience rather than the source: not every package ships
+one. A reader that needs the packaged build reads the page, accepts both id shapes, and falls back to version.json
+only when the page is absent. A reader that reads version.json first will call a package unmeasurable the first time
+a product stops shipping it.
