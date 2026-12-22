@@ -47,6 +47,11 @@ on:
         required: false
         default: 'false'
         type: string
+      required_gates:
+        description: "Comma list of gates this release must have passed before it may publish. 'device' is understood: the device gate must have written a PASS for this exact asset and sha256 onto the release. Defaults to 'device', because a release whose change is only measurable on a device must not publish on the control gate's verdict alone - that is what published 1.10.127 with an unmeasured keyboard on 2026-12-22. Pass an empty string to publish without it, and the run says so in as many words."
+        required: false
+        default: 'device'
+        type: string
       stub_plant:
         description: 'fail makes the stub-provider proof fail on purpose, so the refusal that stops a publish without it can be seen. Only meaningful with publish=true.'
         required: false
@@ -328,6 +333,30 @@ jobs:
             echo "REFUSING to publish: ${{ inputs.tag }} cannot be shown to carry what its tag names (or the release could not be read), so making it public would publish an unproven label. The release is still a draft."
             exit 1
           fi
+          # A RELEASE THAT HAS NOT BEEN MEASURED BY THE GATE THAT MEASURES IT MUST NOT PUBLISH. The control gate
+          # drives a task and reads the panel; it does not open the keyboard, and on 2026-12-22 it published
+          # lucid-android-v1.10.127 at 14:10:42Z while the device gate had measured nothing twice. Publishing on
+          # one gate's green while the change is only measurable by another is a skipped check reported as a
+          # pass. The device gate writes its verdict onto the release it measured, carrying the asset's sha256;
+          # this reads it, and refuses with the reason rather than publishing quietly.
+          REQ="${{ inputs.required_gates }}"
+          if printf '%s' "$REQ" | tr ',' '\n' | grep -qx 'device'; then
+            APK_ASSET=$(gh release view "${{ inputs.tag }}" --repo ${{ github.repository }} --json assets \
+              --jq '.assets[] | select(.name | endswith(".apk")) | .name' | head -1)
+            APK_SHA=$(gh release view "${{ inputs.tag }}" --repo ${{ github.repository }} --json assets \
+              --jq '.assets[] | select(.name | endswith(".apk")) | .digest' | sed 's/^sha256://' | head -1)
+            if [ -z "$APK_ASSET" ] || [ -z "$APK_SHA" ]; then
+              echo "COULD-NOT-MEASURE: ${{ inputs.tag }} carries no .apk with a digest, so the device gate's verdict cannot be tied to a file. Nothing was published."
+              exit 3
+            fi
+            if ! bash tools/release/require-device-gate.sh "${{ inputs.tag }}" "$APK_ASSET" "$APK_SHA"; then
+              echo "REFUSING to publish: this release requires a device gate that passed on $APK_ASSET sha256 $APK_SHA, and the release does not carry one. It stays a draft. Dispatch lucid-device-gate for this tag and asset; its verdict is written onto the release and this gate then publishes on it."
+              exit 1
+            fi
+          else
+            echo "PUBLISHING WITHOUT THE DEVICE GATE, as this dispatch asked (required_gates='$REQ'): nothing in this run measured the product on a device beyond the control task, and this release will say so by carrying no device-gate line."
+          fi
+
           # Exact is not complete. verify-release-exact.sh above proves the ONE asset this run names matches its
           # tag; it says nothing about the other platforms the family builds, and that is the gap that let
           # lucid-desktop-v1.10.66 be public with mac and windows and no linux for 29 minutes while every check

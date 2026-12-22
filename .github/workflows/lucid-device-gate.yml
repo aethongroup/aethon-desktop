@@ -154,6 +154,27 @@ jobs:
           # absent), which is its 3 - nothing was measured.
           bash tools/release/gate-exit.sh "the LUCID device gate" "${GATE_EXIT:-$rc}" /tmp/verdict.txt || exit $?
 
+      # WHAT THIS RUN MEASURED, ON THE RELEASE ITSELF. A publisher cannot search a run log, and on
+      # 2026-12-22 the android chain published 1.10.127 while this gate had measured nothing twice. The
+      # line carries the asset's own sha256 so it can only ever vouch for the file it measured, and it is
+      # written whatever the verdict - NOT RUN and COULD-NOT-RUN are facts a publisher needs, not silence.
+      - name: Write this run's verdict onto the release it measured
+        if: always()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          ASSET: ${{ inputs.asset }}
+          SHA: ${{ inputs.sha256 }}
+          GATE_EXIT: ${{ env.GATE_EXIT }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -uo pipefail
+          # No verdict recorded means the gate never got as far as writing one, which is COULD-NOT-RUN -
+          # never a pass, and never an absent line that a reader could mistake for one.
+          bash tools/release/record-device-gate.sh "$TAG" "$ASSET" "$SHA" "${GATE_EXIT:-3}" "$RUN_ID" || \
+            echo "the verdict could not be written onto the release; nothing about this run is recorded there"
+
       - name: Keep the evidence, whatever happened
         if: always()
         uses: actions/upload-artifact@v4
