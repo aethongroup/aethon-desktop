@@ -156,6 +156,14 @@ export class Room {
      has been until now, so nothing changes for a single student.
      AH_MAKTAB says whether this Worker actually serves the inbox's routes and assets. Until it does, the
      room must not draw a frame pointing at nothing: the chat stays, and the office does not appear. */
+  /* REVOKING A ROLE IS NOT INSTANT, AND THIS IS WHERE IT SHOWS. AH_STAFF is read from this object's own
+     env, and a Durable Object keeps the env it was started with until its instance is replaced. Measured
+     2026-12-22: the AH_STAFF secret was deleted from the Worker at 10:33:33Z, and /whoami still answered
+     role "admin" at 10:33:46 and 10:33:54, turning to "student" at 10:34:02 - about thirty seconds, ended
+     by the instance restarting, not by the deletion. That is true of every secret every Worker here reads
+     inside a Durable Object: the settings page shows the secret gone while a live instance still holds it.
+     Treat a revocation as "takes effect when the instance turns over", and redeploy (or otherwise restart)
+     when it has to be immediate. */
   roleOf(name) {
     const raw = String((this.env && this.env.AH_STAFF) || "");
     const want = String(name || "").trim();
