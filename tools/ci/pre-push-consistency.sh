@@ -132,6 +132,11 @@ generator-loads: the download generator loads its own module|bash tools/tests/de
 # config with that table and asserts the binding is not called drift, asserts real drift still fails, and
 # asserts declared() reads TABLE_KIND instead of carrying a list of its own.
 vars-drift-tables: both readers of a wrangler config know every binding table|bash tests/worker-vars-drift-tables.sh|tools/release/
+# push.sh pushes the branch it is told to push. Measured 2026-12-22: a lane committed on a side branch, ran
+# `push.sh origin main`, and the script pushed the clone's stale local main twice while the work sat on the
+# other branch - and a push it could not prove exited 0. The fixture refuses the wrong-branch push and proves
+# the refusal happens before anything is sent.
+push-refspec-branch: push.sh pushes the branch it is told to push, and refuses otherwise|bash tests/push-refspec-branch.sh|tools/ci/
 # One reference implementation of "ask on the control", copied verbatim into each product. Three
 # implementations with three behaviours is the defect; a copy that drifts from the reference is how it comes
 # back. The check exits 3 when it cannot locate the reference or the manifest, and this runner treats a

@@ -109,6 +109,33 @@ if [ -n "$BYPASS_WHY" ]; then
     && echo "push.sh: recorded on refs/notes/gate-bypass for $(git rev-parse --short HEAD)"
 fi
 
+# THE REFSPEC MUST NAME THE BRANCH THIS CLONE IS STANDING ON.
+#
+# Measured 2026-12-22: a lane committed on a side branch, ran `push.sh origin main`, and this script pushed the
+# clone's stale local `main` - twice - while the commit it had just written sat on another branch. The remote
+# refused both, and the only reason a wrong sha was never reported as landed is the post-push API check at the
+# bottom of this file. That check is the last line of defence, not the first: a push aimed at a branch nobody is
+# looking at can carry an older commit and, if that older commit happens to be a fast-forward, land it under a
+# message about work it does not contain. So the target and HEAD are compared here, before anything is sent,
+# and the sentence names both. `HEAD:main` and other explicit refspecs are left alone: the caller has said
+# which commit they mean.
+_push_remote=${1:-origin}
+_push_refspec=${2:-}
+if [ -n "$_push_refspec" ]; then
+  case "$_push_refspec" in
+    *:*) : ;;                                            # an explicit src:dst says which commit is meant
+    *)
+      _cur=$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo '?')
+      _want_tip=$(git rev-parse --verify -q "refs/heads/$_push_refspec" 2>/dev/null || true)
+      _head=$(git rev-parse --verify -q HEAD 2>/dev/null || true)
+      if [ "$_cur" != "$_push_refspec" ] && [ "$_want_tip" != "$_head" ]; then
+        echo "push.sh: REFUSED - you asked for '$_push_refspec' but this clone is on '$_cur', and refs/heads/$_push_refspec does not point at HEAD (${_head%????????????????????????}). Pushing $_push_refspec would send a different commit from the one you wrote. Nothing was pushed. Say the branch you are on, or push 'HEAD:$_push_refspec' if that is what you mean."
+        exit 2
+      fi
+      ;;
+  esac
+fi
+
 # THE PUSH, AND THE RACE IT LOSES WHEN THE TIP MOVES UNDER IT.
 #
 # A fast-forward push is refused when somebody else's commit lands between this clone's fetch and its
@@ -373,6 +400,10 @@ REMOTE_URL=$(git remote get-url "${1:-origin}" 2>/dev/null || true)
 SLUG=$(printf '%s' "$REMOTE_URL" | sed -E 's#.*github\.com[:/]##; s#\.git$##')
 if [ -z "${GH_TOKEN:-}" ] || [ -z "$SLUG" ] || [ -z "$PUSHED_SHA" ]; then
   echo "push.sh: COULD-NOT-RUN: the push was not confirmed against the API (token ${GH_TOKEN:+set}${GH_TOKEN:-unset}, remote '${SLUG:-unknown}', sha '${PUSHED_SHA:-unknown}'). The push command itself exited 0; whether the remote carries it is unproved."
+  # AND IT EXITS 3, NOT 0. A push that could not be proved is neither a pass nor a red, and a caller that reads
+  # exit 0 as "landed" is the same defect one layer up: measured 2026-12-22 while writing tests/push-refspec-branch.sh,
+  # where the unproved push exited 0 and the only thing distinguishing it from a confirmed one was a line in the log.
+  exit 3
 else
   CODE=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/$SLUG/commits/$PUSHED_SHA" || echo 000)
   if [ "$CODE" = "200" ]; then
