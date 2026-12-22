@@ -1927,118 +1927,15 @@ function classifyRefusal(status, getHeader) {
   if (status >= 500) return 'the server: ' + status + ', which is not about this run';
   return 'HTTP ' + status;
 }
-async function feedRest(repo, stopBefore = null, cap = 50, allowCapHit = false) {
-  // Page until a short page rather than for a fixed number of pages, and make hitting the cap an error:
-  // a feed built from part of the release list looks complete and is not.
-  //
-  // And stop as soon as a page is older than the previous generation: on 2026-12-13 the whole history
-  // was 11 pages of 100, read on every invocation of every workflow, and 12 of the ~15 GitHub API
-  // requests a run made were that list - against a 1,000-per-hour-per-repository budget for
-  // GITHUB_TOKEN that a burst of runs exhausts. A family with nothing newer than the previous
-  // generation is carried forward from that feed instead of being re-derived from a page that no
-  // longer reaches back to it (the obvious stop rule - stop once every family's tag has been seen -
-  // does not work: it needed all 11 pages and still had two families unseen).
-  const CAP = cap;
-  const all = [];
-  for (let page = 1; page <= CAP; page++) {
-    const url = `https://api.github.com/repos/${repo}/releases?per_page=100&page=${page}`;
-    let res = null, why = '';
-    for (let attempt = 1; attempt <= 4; attempt++) {
-      res = await fetch(url, { signal: AbortSignal.timeout(FETCH_MS), headers });
-      if (res.ok) break;
-      /* GitHub stops serving the releases list past 1,000 results and says so with HTTP 422 and
-         "Only the first 1000 results are available". That is a ceiling, not a refusal to retry and
-         not a stack trace: on 2026-12-15 the regeneration step walked into it at page 11 and died
-         five seconds after it had finally started running, with the API's own sentence in the log.
-         The read stops here and says what it could not reach, in the same voice as the page cap. */
-      if (res.status === 422) {
-        let body = '';
-        try { body = (await res.clone().text()).replace(/\s+/g, ' ').slice(0, 160); } catch { body = '(no body)'; }
-        if (/first 1000 results/i.test(body)) {
-          throw new Error(`the release listing for ${repo} cannot be read past GitHub's 1,000-result ceiling: the API answered 422 (${body}). The feed is never built from part of a list, so this run stops here - a named boundary, not an API failure - and the next step is a read that pages by a since cursor instead of by page number.`);
-        }
-      }
-      let body = '';
-      try { body = (await res.text()).replace(/\s+/g, ' ').slice(0, 200); } catch { body = '(no body)'; }
-      const reset = res.headers.get('x-ratelimit-reset');
-      const remaining = res.headers.get('x-ratelimit-remaining');
-      const retryAfter = res.headers.get('retry-after');
-      why = `api.github.com answered HTTP ${res.status} (${classifyRefusal(res.status, (h) => res.headers.get(h))})`
-        + `; x-ratelimit-remaining=${remaining === null ? 'none' : remaining}`
-        + `; x-ratelimit-reset=${reset === null ? 'none' : reset}`
-        + `; retry-after=${retryAfter === null ? 'none' : retryAfter}`
-        + `; body=${body}`;
-      // A spent quota is not retried out. If the reset is more than a minute away, nothing this run can
-      // do will change the answer, so three requests that cannot succeed are three requests wasted and
-      // the red that follows reads like a route problem rather than a budget. Say what could not be read
-      // and exit 3, which is could-not-measure, not a verdict about the releases.
-      if (res.status === 403 && remaining === '0') {
-        const resetAt = reset === null ? NaN : Number(reset);
-        const seconds = Number.isFinite(resetAt) ? Math.max(0, resetAt - Math.floor(Date.now() / 1000)) : null;
-        if (seconds === null || seconds > 60) {
-          /* Two different causes wear the same header, and they are fixed in different places: a spent
-             account budget (5,000 core requests an hour) and a secondary limit on a burst of requests.
-             On 2026-12-13 this line called a secondary limit "the account's API quota is spent" while
-             /rate_limit reported 4,797 of 5,000 left, and the person reading the log was sent to the
-             wrong place. So the message now names the host, what it answered, what the body said, and
-             the one request that tells the two apart. */
-          const secondary = /secondary rate limit/i.test(why);
-          console.log(`COULD-NOT-RUN: the release feed for ${repo} could not be read`
-            + (seconds === null ? ' and the response named no reset time' : ` until ${new Date(resetAt * 1000).toISOString()} (${seconds}s away)`)
-            + `. ${secondary
-              ? 'The body names a secondary rate limit, so this is a burst limit on the token, not a spent account budget - the budget itself is unaffected and re-running later is the whole fix'
-              : 'The body names no secondary limit, so a spent account budget is the likelier cause; https://api.github.com/rate_limit says which, and it is one request'}
-            . Nothing was generated and nothing was said about the releases. The read that was refused: ${why}`);
-          process.exit(3);
-        }
-      }
-      const waitable = res.status === 429 || res.status === 403 || res.status >= 500;
-      if (!waitable || attempt === 4) break;
-      const pause = retryAfter ? Number(retryAfter) * 1000 : Math.min(30000, 2000 * Math.pow(2, attempt - 1));
-      console.error(`release feed for ${repo} answered ${res.status} on attempt ${attempt}, waiting ${Math.round(pause / 1000)}s: ${why}`);
-      await sleep(pause);
-    }
-    if (!res || !res.ok) {
-      throw new Error(`release feed for ${repo} answered ${res ? res.status : 'nothing'}: ${why}. The token this run holds is ${token ? 'set' : 'EMPTY'}`);
-    }
-    const batch = await res.json();
-    all.push(...batch);
-    if (batch.length < 100) break;
-    /* THE READ DOES NOT STOP EARLY ANY MORE, and this is why. The releases list is ordered by creation,
-       and a release here is routinely created as a draft days before it is published: on 2026-12-15
-       cortex-desktop-v5.87.4 was created 19:14:53Z on 14 Dec and published 06:38:50Z on 15 Dec, and
-       cortex-desktop-v5.87.4-r51 was created before 01:29 on 14 Dec and published 20:03 that evening.
-       Both sit past any page whose boundary is drawn by creation, so a stop on "the page's oldest entry
-       is before the previous generation" missed both - once as the original rule, and again as a version
-       that stopped on a page carrying no draft, because the workflow's token cannot see drafts at all.
-       There is no page boundary that is sound for "published since", so the read takes the whole list:
-       the cap bounds it, and the list is five pages today, which is a cost this repository can pay for a
-       feed that cannot silently miss a release. stopBefore is still computed and printed, so a reader can
-       see where a stop would have fallen and what it would have skipped. */
-    if (stopBefore && page === 1) {
-      console.log(`release list for ${repo}: reading every page, because no page boundary is sound for "published since" (a stop would have fallen at ${new Date(stopBefore).toISOString()})`);
-    }
-    if (page === CAP) {
-      if (!allowCapHit) throw new Error(`the release listing for ${repo} hit the ${CAP}-page cap with a full page, so the feed would be built from part of the releases`);
-      console.log(`deeper read for ${repo}: stopped at the ${CAP}-page ceiling, which is as far as this read goes without crossing GitHub's 1,000-result limit`);
-      break;
-    }
-  }
-  return all.filter((r) => !r.draft && !r.prerelease).sort((a, b) => {
-    const ta = Date.parse(a.published_at || a.created_at || 0);
-    const tb = Date.parse(b.published_at || b.created_at || 0);
-    return tb - ta;
-  });
-}
-
 /* The release list, read by cursor through GraphQL.
  *
  * It was read over REST by page number until 2026-12-15, when this repository crossed GitHub's
  * 1,000-result ceiling for the releases list: every run died at page 11 with the API's own sentence
  * ("Only the first 1000 results are available"). No REST parameter pages past that ceiling, and a
- * boundary drawn on "published since" is unsound here for the reason feedRest records at length - a
- * release is routinely created as a draft days before it is published, so it sits past any page
- * boundary and a stop misses it. GraphQL pages by cursor with no ceiling and answers the fields this
+ * boundary drawn on "published since" is unsound here - a release is routinely created as a draft days
+ * before it is published, so it sits past any page boundary and a stop misses it - and the page-number
+ * read is refused outright now: it stops at result 1,000, and a feed built from part of a list looks
+ * complete and is not. GraphQL pages by cursor with no ceiling and answers the fields this
  * file uses, so the read is complete instead of bounded.
  *
  * What is still refused, and must stay refused, because a feed built from part of a list looks
@@ -2046,14 +1943,20 @@ async function feedRest(repo, stopBefore = null, cap = 50, allowCapHit = false) 
  *   - a release whose asset list is itself truncated at a page of 100;
  *   - an answer carrying errors, or one this code cannot read;
  *   - a full page at the cap, which says the list goes deeper than this read went.
- * A token is required: the GraphQL API refuses anonymous reads. A run without one falls back to the
- * REST read and says so, because that is the read a person gets locally and it stops at the ceiling.
+ * A token is required: the GraphQL API refuses anonymous reads. A run without one stops as could-not-run
+ * and names the names it looked for. It does not fall back to the page-number read - that read stops at
+ * result 1,000, and a feed built from part of a list is indistinguishable from a complete one.
  */
 async function feed(repo, stopBefore = null, cap = 50, allowCapHit = false) {
   if (!token) {
-    console.log(`release list for ${repo}: no token in this run (looked for GITHUB_TOKEN, GH_TOKEN${TOKEN_FILE ? ' and ' + TOKEN_FILE : ''}), so the list is read over REST, which stops at GitHub's 1,000-result ceiling; every publishing run holds a token and reads it by cursor`);
-    if (process.env.CI) console.log(`::warning::release list for ${repo} is being read over REST because this step exports no token under either name, so it will stop at result 1,000. The cursor read exists and needs one of those names set.`);
-    return feedRest(repo, stopBefore, cap, allowCapHit);
+    /* NO TOKEN IS COULD-NOT-RUN, NOT A DEGRADED READ. This used to fall back to the page-number REST read,
+       which stops at GitHub's 1,000-result ceiling - so the run generated a feed from part of a list and the
+       result looked exactly like a complete one. That fallback existed because once there was no other read;
+       there is one now, and a wrong mode kept for a caller that does not exist is a mode somebody will
+       eventually call and believe. Measured 2026-12-22: run 51044589831 took that path because the step
+       exported GH_TOKEN and this file read GITHUB_TOKEN, and it died at result 1,000 five minutes in. */
+    console.log(`COULD-NOT-RUN: the release list for ${repo} cannot be read without a token. Looked for GITHUB_TOKEN and GH_TOKEN${TOKEN_FILE ? ' and ' + TOKEN_FILE : ''}, and found none. The only complete read is by cursor, the GraphQL API refuses anonymous reads, and the page-number REST read stops at GitHub's 1,000-result ceiling - a feed built from part of a list looks complete and is not. Nothing was generated and nothing was said about the releases.`);
+    process.exit(3);
   }
   const CAP = cap;
   const all = [];
