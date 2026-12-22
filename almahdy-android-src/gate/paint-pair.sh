@@ -65,7 +65,25 @@ run_pair() {  # $1 prev apk  $2 cand apk  $3 launches  $4 prev out  $5 cand out
   pmed=$(median $pnums); cmed=$(median $cnums)
   echo "PREVIOUS BUILD PAGE PAINT: $pmed ms (median of $n launch(es):$(printf '%s' "$pnums" | sed 's/ / /g')), measured on this runner"
   echo "CANDIDATE PAGE PAINT: $cmed ms (median of $n launch(es):$(printf '%s' "$cnums" | sed 's/ / /g')), measured on this runner"
+  # THE SIX NUMBERS ARE PRINTED WHATEVER THE VERDICT IS. A reader who sees only "PASS: 2060 against 2000" cannot
+  # tell a build that is 60 ms slower from one that is 60 ms apart on a machine that moves 200 ms between
+  # launches, and those are different facts about the app.
   echo "the six numbers, so the spread is visible: previous$(printf '%s' "$pnums") | candidate$(printf '%s' "$cnums")"
+  # AND WHEN THE GAP IS SMALLER THAN THE SPREAD, SAY THAT IN WORDS. This is the finding that decides whether
+  # the bundled shell costs anything at all: if the two medians sit inside the launch-to-launch variation, the
+  # pair cannot tell the builds apart - which is not a pass for "no regression" and not a red, it is the honest
+  # statement that this run measured no difference it can name.
+  local pmin pmax cmin cmax pspread cspread gap widest
+  pmin=$(printf '%s\n' $pnums | sort -n | head -1); pmax=$(printf '%s\n' $pnums | sort -n | tail -1)
+  cmin=$(printf '%s\n' $cnums | sort -n | head -1); cmax=$(printf '%s\n' $cnums | sort -n | tail -1)
+  pspread=$((pmax - pmin)); cspread=$((cmax - cmin))
+  gap=$((cmed - pmed)); [ "$gap" -lt 0 ] && gap=$((-gap))
+  widest=$pspread; [ "$cspread" -gt "$widest" ] && widest=$cspread
+  if [ "$gap" -le "$widest" ]; then
+    echo "THE DIFFERENCE IS INSIDE THE LAUNCH-TO-LAUNCH SPREAD: the medians differ by ${gap} ms, while the launches themselves moved ${pspread} ms on the previous build (${pmin}-${pmax}) and ${cspread} ms on the candidate (${cmin}-${cmax}). This pair cannot tell the two builds apart on this runner; it does not show that the candidate is slower, and it is not evidence that it is the same."
+  else
+    echo "the medians differ by ${gap} ms, which is wider than the launch-to-launch spread on either side (${pspread} ms previous, ${cspread} ms candidate), so this pair can tell them apart"
+  fi
   [ -n "$pout" ] && printf '%s\n' "$pmed" > "$pout"
   [ -n "$cout" ] && printf '%s\n' "$cmed" > "$cout"
   # The verdict is taken on the medians, from one machine, with the previous build measured here.
@@ -117,6 +135,20 @@ STUB
   else
     echo "ok a 3 percent slower candidate on three interleaved launches passes, medians 2000 and 2060, order prev,cand x3"
   fi
+  # Case 1b: the same PASS, with the six numbers printed and the inside-the-spread sentence, so a future
+  # reader sees the distribution rather than only the median.
+  if ! printf '%s' "$out" | grep -q "the six numbers, so the spread is visible"; then
+    echo "SELFTEST FAIL: a passing pair did not print its six numbers"; fail=1
+  else echo "ok a passing pair prints all six numbers"; fi
+  printf '2000\n2300\n1980\n' > "$T/seq.prev.apk"
+  printf '2060\n2400\n2010\n' > "$T/seq.cand.apk"
+  : > "$T/order"; rm -f "$T"/count.* "$T/current"
+  out=$(run_pair "$T/prev.apk" "$T/cand.apk" 3 "$T/p.txt" "$T/c.txt" 2>&1); rc=$?
+  if [ "$rc" != 0 ] || ! printf '%s' "$out" | grep -q "THE DIFFERENCE IS INSIDE THE LAUNCH-TO-LAUNCH SPREAD"; then
+    echo "SELFTEST FAIL: a pair whose medians sit inside the spread was not named as such (exit $rc)"; echo "$out" | sed 's/^/    /'; fail=1
+  else echo "ok a pair whose medians sit inside the launch-to-launch spread says so in words"; fi
+  printf '2000\n2040\n1980\n' > "$T/seq.prev.apk"
+
   # Case 2: the same shape with a real regression -> exit 1, so the pair can fail.
   printf '3000\n3050\n2980\n' > "$T/seq.cand.apk"
   : > "$T/order"; rm -f "$T"/count.* "$T/current"
