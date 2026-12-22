@@ -2,6 +2,9 @@
 
 Each line: English // العربي. This file is shown inside the app ("What's new") and used for release notes.
 
+## 2.2.81 - 2026-12-21
+- The phone app is the console itself in one column: the same eleven tabs in the same order, the account line and Log out, Import and Create with AI, and the same Getting started steps, and an automation still runs with no connection. // التطبيق على الموبايل بقى هو الكونسول نفسه في عمود واحد: نفس الـ١١ تبويب بنفس الترتيب، وسطر الحساب وتسجيل الخروج، وImport وCreate with AI، ونفس خطوات البداية، والأتمتة بتشتغل من غير نت.
+- The phone build updates itself: it asks the download router for the newest Android build and installs it after checking its sha256, and it keeps the same package id and release key as the store build so either installs over the other. // نسخة الموبايل بتحدّث نفسها: بتسأل راوتر التحميل عن أحدث نسخة أندرويد وبتثبتها بعد ما تتأكد من sha256 بتاعتها، وبنفس معرّف الحزمة ومفتاح التوقيع بتاع نسخة المتجر، فأي واحدة بتتثبت فوق التانية.
 ## 2.2.80 - 2026-12-21
 - The window controls now sit inside the header on the same row as the name and take their room from the header's own end padding and spacing, so the header keeps its exact height at every width - it no longer wraps to an extra row at 1366 or at 1100. // أزرار النافذة بقت جوه الهيدر على نفس سطر الاسم، وبتاخد مكانها من الحشو والمسافات اللي في آخر الهيدر، فالهيدر حافظ على طوله بالظبط في كل المقاسات، ومبقاش بياخد سطر زيادة عند 1366 ولا عند 1100.
 ## 2.2.79 - 2026-12-21
