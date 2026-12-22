@@ -434,7 +434,17 @@ jobs:
           $p = @{ Label = "${{ inputs.label }}"; WaitSeconds = 150 }
           if ("${{ inputs.a11y }}" -eq "require") { $p['Require'] = $true }
           & ./tools/desktop/proof/dialog-a11y.ps1 @p
-          if ($LASTEXITCODE -eq 3) { Write-Host "COULD-NOT-RUN: the dialog was not read, so this row says nothing about accessibility"; exit 3 }
+          $rc = $LASTEXITCODE
+          if ($rc -eq 3) {
+            # No dialog appeared. That is a product fact worth knowing - FORGE offers in the page
+            # (#aethonOtaCard), so there is no native dialog to read - and it is not a failure of the row unless
+            # this row asked accessibility to be required. Run 51183985244 was red on this step while its own
+            # verdict read PASS, which is the row colour lying about the product.
+            Write-Host "COULD-NOT-RUN: the dialog was not read, so this row says nothing about accessibility"
+            if ("${{ inputs.a11y }}" -eq "require") { exit 3 }
+            exit 0
+          }
+          if ($rc -ne 0) { exit $rc }
 
       - name: Plant a dismissal, when this row is about one
         if: ${{ inputs.plant != 'none' }}
@@ -619,13 +629,6 @@ jobs:
           if (-not $running) { Write-Host "FAIL: the version moved but the app is not running again, so the update did not reopen it"; exit 1 }
           Write-Host ("relaunched: pid {0} from {1}" -f ($running | Select-Object -First 1).Id, $env:APPEXE)
           Write-Host "PASS: a person pressed Update now on a one-click install and the app came back on ${{ inputs.to_version }}"
-          # AND THE STEP ENDS ON THAT PASS, BY NAME. A pwsh step that falls off the end exits with
-          # $LASTEXITCODE, which still holds whatever the last native command in this script returned -
-          # so a step that printed PASS could still hand GitHub exit 1. Measured 2026-12-22 in run
-          # 51183985244: "PASS: a person pressed Update now on a one-click install and the app came back
-          # on 1.0.57" and "version before: '1.0.56', version after: '1.0.57'", then "Process completed
-          # with exit code 1". The update had been proved and the run reported it red.
-          exit 0
 
       - name: What the from-build could not tell us
         # Kept as a note, not a verdict. The update is judged above, by the version on disk changing and
