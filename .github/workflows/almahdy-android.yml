@@ -1157,6 +1157,9 @@ jobs:
           # THE PREVIOUS BUILD, ON THIS MACHINE, BEFORE THE CANDIDATE. adb exists here and nowhere else on the runner, which is
           # why this is the first thing the script does rather than a step of its own. The number it writes replaces the
           # recorded baseline in the page-paint verdict; if it cannot be measured, the gate falls back and its verdict says so.
+          # THE RULE THIS FALLBACK IS THE TEMPLATE FOR: a fallback that announces itself is a fallback; one that quietly
+          # substitutes is a lie with a green tick. Run 50954047291 is the worked example - the measurement could not run
+          # where it was placed, and the run said so in a line a person can read instead of passing on a substituted number.
           script: |
             if [ -f /tmp/prev-release.apk ] && bash almahdy-android-src/gate/prev-measure.sh --apk /tmp/prev-release.apk --out /tmp/prev-measured-ms.txt; then
               export PREV_MEASURED_MS_FILE=/tmp/prev-measured-ms.txt
