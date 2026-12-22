@@ -68,6 +68,17 @@ def main():
                     continue      # a service worker is registered by the page, not loaded into it as a script
                 wanted.setdefault(name, set()).add(fn)
 
+    # AND THE TAGS THE DOCUMENT ITSELF NAMES. The scan above only sees a script the page's CODE loads
+    # (.src = "..." or import()). A <script src="chat.js?v=2"> in the document is inlined by the bundler
+    # instead - but on 2026-12-22 the bundler inlined seven names from a list and chat.js was not one of them,
+    # so the packaged page asked its own server for a script the APK did not carry and the chat section never
+    # ran. Nothing here looked, because a document tag was assumed to be the bundler's business. It is checked
+    # here now: whatever the packaged page asks for by name, the package must carry.
+    for ref in re.findall(r'<script[^>]+src="([^"]+)"[^>]*>', page):
+        name = ref.split('?')[0]
+        if name.startswith('http') or '/' in name:
+            continue
+        wanted.setdefault(name, set()).add('the packaged page')
     missing, inlined, shipped = [], [], []
     for name, who in sorted(wanted.items()):
         if name in ('app.js',):

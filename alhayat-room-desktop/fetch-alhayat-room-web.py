@@ -366,26 +366,22 @@ def main():
     # 1.5.73: the room screen said "بيعيد الاتصال…" and listed 0 groups while the phone beside it listed the
     # group. The Android bundler has rewritten this line since the app existed; the desktop fetcher never did.
     # One rule in one place (tools/release/room_base.py) is now called by both.
-    app_js = os.path.join(dest, 'app.js')
     room_base_mod = _room_base()
     if room_base_mod is None:
         fail('tools/release/room_base.py was not found, so the page was not told where its room is and the '
              'package would open and never connect')
-    if os.path.exists(app_js):
-        room_base_url = fetched_from.rstrip('/') + '/room/hayat'
-        try:
-            src = open(app_js, encoding='utf-8').read()
-            out, inject = room_base_mod.rewrite(src, room_base_url)
-            open(app_js, 'w', encoding='utf-8').write(out)
-            idx = os.path.join(dest, 'index.html')
-            page_html = open(idx, encoding='utf-8').read()
-            if 'window.AH_ROOM_BASE' not in page_html:
-                page_html = page_html.replace('</head>', inject + '\n</head>', 1)
-                open(idx, 'w', encoding='utf-8').write(page_html)
-            print('  the page is told its room is %s' % room_base_url)
-        except room_base_mod.RoomBaseNotFound as e:
-            fail('the page could not be told where its room is (%s), so the package would open and never '
-                 'connect' % e)
+    room_base_url = fetched_from.rstrip('/') + '/room/hayat'
+    try:
+        rewritten, injected_into = room_base_mod.apply_to_dir(dest, room_base_url)
+    except room_base_mod.RoomBaseNotFound as e:
+        fail('the page could not be told where its room is (%s), so the package would open and never '
+             'connect' % e)
+    # EVERY script that declares the room, not just app.js: 1.5.74 rewrote app.js and shipped, and its chat
+    # section still listed 0 groups because chat.js carries its own copy of the line in another shape.
+    if not rewritten:
+        fail('no script in the package declares the room server, so nothing was told where it is')
+    print('  the page is told its room is %s (rewritten: %s; base injected into %s)'
+          % (room_base_url, ', '.join(rewritten), injected_into or 'nothing - already present'))
 
     identity = {
         'product': PRODUCT,

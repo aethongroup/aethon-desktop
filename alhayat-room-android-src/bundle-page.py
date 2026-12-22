@@ -17,6 +17,20 @@ Two things are injected and must not be lost:
 """
 import argparse, base64, json, os, re, sys
 
+def _room_base():
+    """tools/release/room_base.py, from wherever this build was checked out."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    for cand in (here, os.path.dirname(here), '/workspace', os.getcwd()):
+        root = os.path.abspath(cand)
+        for up in (root, os.path.dirname(root), os.path.dirname(os.path.dirname(root))):
+            p = os.path.join(up, 'tools', 'release')
+            if os.path.exists(os.path.join(p, 'room_base.py')):
+                sys.path.insert(0, p)
+                import room_base
+                return room_base
+    sys.exit('refusing: tools/release/room_base.py was not found, so no script was told where the room is')
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--src', required=True)
@@ -82,23 +96,32 @@ def main():
     html = html.replace('<link rel="manifest" href="manifest.webmanifest">', '')
     html = html.replace('brand/alhayat-centre.png', datauri('brand/alhayat-centre.png', 'image/png'))
 
-    for js in ('i18n.js', 'content.js', 'sim.js', 'code.js', 'workspace.js', 'explain.js', 'app.js'):
-        src = read(js).decode('utf-8')
-        if js == 'app.js':
-            old = ('const ROOM = LS.get("ah.room", location.protocol === "https:" ? '
-                   'location.origin + "/room/hayat" : "http://127.0.0.1:8100")')
-            new = ('const ROOM = (window.AH_ROOM_BASE || LS.get("ah.room", '
-                   'location.protocol === "https:" ? location.origin + "/room/hayat" '
-                   ': "http://127.0.0.1:8100"))')
-            if old not in src:
-                sys.exit('refusing: the room base line is not where this script expects it')
-            src = src.replace(old, new)
-            src = re.sub(r'navigator\.serviceWorker\.register\([^)]*\)', 'Promise.resolve()', src)
+    # WHICH SCRIPTS THE PAGE LOADS IS THE DOCUMENT'S ANSWER, NOT A LIST IN THIS FILE. This walked a tuple of
+    # seven names until 2026-12-22. index.html names eight - the eighth is <script src="chat.js?v=2"> - so
+    # chat.js was neither inlined nor in assets, and the packaged page asked the local server for a script the
+    # APK did not carry, got the page back, and the chat section never ran on the phone. Same shape as
+    # 1.5.36's content.js, one year later, in the same file: a list of names is a second source for what the
+    # page references, and the second source is the one that goes stale.
+    # The tags are read now, the ?v= is not part of the filename, and a script the document names and the
+    # source does not carry is refused instead of skipped.
+    room_base_mod = _room_base()
+    for ref in re.findall(r'<script[^>]+src="([^"]+)"[^>]*>\s*</script>', html):
+        name = ref.split('?')[0]
+        if name.startswith('http') or '/' in name:
+            sys.exit('refusing: the page loads a script from outside the package: %s' % ref)
+        if not os.path.exists(os.path.join(S, name)):
+            sys.exit('refusing: the page loads %s and %s does not carry it, so the package would ask its own '
+                     'server for a script it does not have' % (ref, S))
+        src = read(name).decode('utf-8')
+        # EVERY script that declares the room, through the one shared rule - app.js and chat.js each carry
+        # their own copy of that line in their own shape, and 1.5.74 shipped with only one of them rewritten.
+        src, _ = room_base_mod.rewrite(src, a.room_base, name)
+        src = re.sub(r'navigator\.serviceWorker\.register\([^)]*\)', 'Promise.resolve()', src)
         # the centre mark is drawn from a template string in app.js as well as from index.html
         src = src.replace('brand/alhayat-centre.png',
                           datauri('brand/alhayat-centre.png', 'image/png'))
         src = src.replace('</script>', '<\\/script>')
-        html = html.replace('<script src="%s"></script>' % js, '<script>\n%s\n</script>' % src)
+        html = html.replace('<script src="%s"></script>' % ref, '<script>\n%s\n</script>' % src)
 
     # every brand image the page names, not just the centre mark. The mark arrived after this script was
     # written and the script refused the whole composition for it - which is why the packaged page stayed at
@@ -144,6 +167,11 @@ def main():
     html = html.replace('</head>', '<meta name="build" content="alhayat-room-web-%s">\n</head>' % shell_v, 1)
     print('room shell: alhayat-room-web-%s, from %s/version.json' % (shell_v, S))
     left = sorted(set(re.findall(r'["\']((?:icons|brand|fonts)/[^"\']+)["\']', html)))
+    # and any script or stylesheet the page still asks for by name: a packaged page that fetches its own code
+    # from a server that answers every unknown path with this same page is the failure above, and it was only
+    # ever checked for images and fonts.
+    left += sorted(set(re.findall(r'<(?:script|link)[^>]+(?:src|href)="((?!https?:|data:|#)[^"]+\.(?:js|css))"',
+                                  html)))
     if left:
         sys.exit('refusing: the page still points at files it would have to fetch: %s' % left)
     os.makedirs(os.path.dirname(a.out), exist_ok=True)
