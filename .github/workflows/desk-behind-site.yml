@@ -11,6 +11,13 @@ name: Desktop releases against the sites they package
 # until they are next cut. A check that is red for a reason nobody can act on is furniture. It gets a schedule
 # once the fleet has been cut once with the document.
 on:
+  # ON A CLOCK, as of 2026-12-22. It was dispatch-only because every release cut before 2026-12-14 publishes no
+  # identity document, so a scheduled run would have been red on families that are unmeasurable rather than
+  # wrong. That reason has expired: the fleet has been cut with the document since, and the two things this now
+  # also does - require the document on each family's newest release, and name a family that publishes desktop
+  # releases with no row in the tsv - are exactly what nobody was watching while it was dispatch-only.
+  schedule:
+    - cron: '53 * * * *'
   workflow_dispatch:
     inputs:
       only:
@@ -46,6 +53,14 @@ jobs:
           bash tools/release/desk-behind-fleet.sh --self-test > /tmp/desk-behind-fleet-self-test.log 2>&1 || rc=$?
           cat /tmp/desk-behind-fleet-self-test.log
           bash tools/release/gate-exit.sh "desk-behind-fleet.sh --self-test" "$rc" /tmp/desk-behind-fleet-self-test.log
+      - name: Every desktop release carries its identity document, and every publishing family is watched
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        # The half that was never on a clock: open the newest published release of each desktop family and
+        # require build-identity-<container>.json, and name a family that publishes desktop releases with no row
+        # in desk-behind-sites.tsv as UNWATCHED rather than never asking about it.
+        run: bash tools/release/desk-identity-present.sh --repo "$GITHUB_REPOSITORY"
+
       - name: Which desktop releases package a web build older than their site's
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
