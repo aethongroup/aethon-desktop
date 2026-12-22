@@ -102,12 +102,16 @@ public class LucidUpdatePlugin extends Plugin {
             w.evaluateJavascript(
                 "(function(){try{var d=document.documentElement;"
               + "var dir=d.getAttribute('dir')||getComputedStyle(d).direction||getComputedStyle(document.body).direction||'unstated';"
-              + "console.log('probe=webdir dir='+dir);}catch(e){console.log('probe=webdir dir=unreadable');}})()", null);
+              + "var m='probe=webdir dir='+dir;console.log(m);"
+              + "try{if(window.LucidAndroid&&window.LucidAndroid.probe)window.LucidAndroid.probe(m);}catch(e2){}}"
+              + "catch(e){var m2='probe=webdir dir=unreadable';console.log(m2);"
+              + "try{if(window.LucidAndroid&&window.LucidAndroid.probe)window.LucidAndroid.probe(m2);}catch(e3){}}})()", null);
             w.evaluateJavascript(
                 "(function(){if(window.__lucidClickProbe)return;window.__lucidClickProbe=1;"
               + "document.addEventListener('click',function(e){var t=e.target||{};"
-              + "console.log('probe=click tag='+(t.tagName||'?')+' id='+(t.id||'')+' cls='+(t.className||'')"
-              + "+' text='+String((t.textContent||'').trim()).slice(0,24));},true);})()", null);
+              + "var m='probe=click tag='+(t.tagName||'?')+' id='+(t.id||'')+' cls='+(t.className||'')"
+              + "+' text='+String((t.textContent||'').trim()).slice(0,24);console.log(m);"
+              + "try{if(window.LucidAndroid&&window.LucidAndroid.probe)window.LucidAndroid.probe(m);}catch(e2){}},true);})()", null);
             probeLogged = true;
         } catch (Throwable t) {
             Log.w("LUCID", "probe: the WebView origin could not be read: " + t);

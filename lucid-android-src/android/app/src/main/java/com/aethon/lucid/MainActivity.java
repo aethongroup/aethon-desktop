@@ -399,6 +399,20 @@ public class MainActivity extends BridgeActivity {
 
     /* Files a browser download cannot deliver inside a WebView. Both methods arrive on the
        JavaScript bridge's background thread, so anything touching the UI is posted back. */
+    /* A PROBE CHANNEL THAT REACHES LOGCAT. The page reports two facts the gates read: its layout direction
+       and every click it sees. Both were written with console.log, and this app installs no WebChromeClient,
+       so no console message has ever reached logcat - measured 2026-12-22, a full gate logcat carried zero
+       CONSOLE lines and zero probe= lines. The gate then reported "the page logged no click, so this tap is
+       not evidence about the app" for every tap, at both widths and every offset, while the taps themselves
+       were landing. An instrument that cannot see is not evidence that nothing happened, and the gate could
+       not tell the difference. This method is the missing channel: the page calls it, the message lands in
+       logcat under the LUCID tag the gate already reads. */
+    @android.webkit.JavascriptInterface
+    public void probe(String line) {
+        if (line == null) return;
+        Log.i(TAG, line.length() > 400 ? line.substring(0, 400) : line);
+    }
+
     public class NativeBridge {
         private byte[] bytes(String b64) {
             try { return android.util.Base64.decode(b64, android.util.Base64.DEFAULT); }

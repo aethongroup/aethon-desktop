@@ -88,6 +88,22 @@
       if (lift !== last) {
         last = lift;
         root.style.setProperty('--kb', lift + 'px');
+        /* The numbers the geometry is decided from, reported so a gate can read them instead of inferring
+           them from a screenshot. Measured 2026-12-22: at 411 CSS px the composer sat behind the keyboard
+           and two successive explanations were guesses, because nothing on the device said what innerHeight,
+           the layout box and the visual viewport actually were at that moment. */
+        try {
+          var probe = 'probe=kb inner=' + win.innerHeight + ' client=' + root.clientHeight
+            + ' vv=' + Math.round(vv ? vv.height : -1) + ' lift=' + lift
+            + ' composer=' + (function () {
+              try {
+                var el = doc.querySelector('#composer') || doc.querySelector('.composer');
+                return el ? Math.round(el.getBoundingClientRect().bottom) : -1;
+              } catch (e) { return -1; }
+            })();
+          if (win.console && win.console.log) win.console.log(probe);
+          if (win.LucidAndroid && win.LucidAndroid.probe) win.LucidAndroid.probe(probe);
+        } catch (e) { /* a probe that fails must not break the layout */ }
       }
       return lift;
     }
