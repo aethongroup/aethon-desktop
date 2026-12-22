@@ -221,7 +221,11 @@ window.WS = (() => {
                paste something they should not is the one who never will. The line is derived from the language the
                editor is on, so it cannot drift from what the run button does. */
             try {
-              const m = window.CODE.lang(state().lang || "javascript").mode;
+              /* the code language, not the interface language: state().lang is 'ar' or 'en', and asking CODE
+                 about that returns the default, so the line read "runs in the app" for bash - measured. */
+              const st = state();
+              const cl = (st.code && st.code.lang) || LS.get("ah.code.lang", "javascript");
+              const m = window.CODE.lang(cl).mode;
               return `<div class="ws-where">${m === "server" ? t("code_on_server") : t("code_in_app")}</div>`;
             } catch (e) { return ""; }
           })()}
