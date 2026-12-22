@@ -82,25 +82,35 @@ jobs:
           npx --yes wrangler@4 pages deploy /tmp/refusal --project-name=lucid-aethon --branch="$BRANCH" --commit-dirty=true 2>&1 | tee /tmp/dep.txt
           grep -qE 'Deployment complete|Success' /tmp/dep.txt || { echo 'FAIL: wrangler did not report a completed deployment'; exit 1; }
           SITE="https://$BRANCH.lucid-aethon.pages.dev"
-          # THE ALIAS HAS TO SERVE BEFORE ANYTHING IS GRADED ON IT. On 2026-12-19 (run 50493233705) wrangler
-          # reported a completed deployment and the alias answered 404 text/html to the probe seconds later,
-          # so the probe was never given its subject: it refused to grade (exit 3, which is right) and the
-          # whole run said nothing about the refusal path while reading as a product failure. The deploy is
-          # what has to prove it landed, here, before the probe is asked anything.
+          # THE ALIAS HAS TO SERVE BEFORE ANYTHING IS GRADED ON IT, AND "SERVE" MEANS THE SURFACE THE PROBE
+          # USES. On 2026-12-19 (run 50493233705) wrangler reported a completed deployment and the alias
+          # answered 404 text/html to the probe seconds later, so the probe was never given its subject: it
+          # refused to grade (exit 3, which is right) and the whole run said nothing about the refusal path
+          # while reading as a product failure.
+          # The first fix for that polled GET "$SITE/" and stopped at the first 200. On 2026-12-22 (run
+          # 50936363261) that 200 came from the static layer while the Worker's route was still settling: the
+          # root served the page, POST /api/chat answered 404 text/html, and the probe again had no subject.
+          # The gate was measuring the root instead of the route. It now sends the request the probe sends, to
+          # the path the probe posts to, and it is satisfied only by an answer carrying this run's marker -
+          # which is the same proof the probe demands, obtained before the probe is asked for anything.
           code=""; tries=0
-          for i in $(seq 1 30); do
+          for i in $(seq 1 40); do
             tries=$i
-            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$SITE/" || echo 000)
-            [ "$code" = "200" ] && break
+            code=$(curl -s -D /tmp/ready.h -o /tmp/ready.txt -w '%{http_code}' --max-time 15 \
+              -X POST "$SITE/api/chat" -H 'content-type: application/json' \
+              -d '{"messages":[{"role":"user","content":"ready?"}]}' || echo 000)
+            if [ "$code" = "200" ] && grep -q '"choices"' /tmp/ready.txt && grep -qi "^x-lucid-probe: $GITHUB_RUN_ID" /tmp/ready.h; then break; fi
+            code="not-yet"
             sleep 4
           done
           if [ "$code" != "200" ]; then
-            echo "FAIL: the preview alias $SITE never served the copy under test - $tries attempt(s) over about $((tries*4))s, last HTTP $code."
+            echo "FAIL: the preview alias $SITE never served the copy under test on POST /api/chat - $tries attempt(s) over about $((tries*4))s."
+            echo "      Last answer: HTTP $(head -1 /tmp/ready.h 2>/dev/null | tr -d '\r'), body starts $(head -c 80 /tmp/ready.txt 2>/dev/null | tr -d '\n')."
             echo "      The probe was therefore never given its subject, so nothing about LUCID's refusal path was measured."
-            echo "      This is the deploy's failure, not the app's: the copy was built and uploaded, and the alias did not answer."
+            echo "      This is the deploy's or the route's failure, not the app's: the copy was built and uploaded, and the route did not answer."
             exit 1
           fi
-          echo "the alias answers HTTP 200 after $tries attempt(s): $SITE"
+          echo "POST /api/chat answers HTTP 200 with this run's marker after $tries attempt(s): $SITE"
           echo "SITE=$SITE" >> "$GITHUB_ENV"
           echo "deployed the broken copy at $SITE; nothing else reads it"
       - name: The refusal is visible, and the probe is shown to be able to fail
