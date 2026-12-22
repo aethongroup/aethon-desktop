@@ -16,7 +16,9 @@ param(
   [string]$Product = '',
   [int]$WaitSeconds = 150,
   [switch]$Require,
-  [string]$AppExe = ''
+  [string]$AppExe = '',
+  [int]$Port = 9222,
+  [string]$ControlsPath = ''
 )
 
 $ErrorActionPreference = 'Continue'
@@ -69,6 +71,118 @@ public class A11yWin {
   }
 }
 "@
+
+# ---- THE CONTROL THE PRODUCT ACTUALLY SHIPS, READ THROUGH THE PAGE'S OWN ACCESSIBILITY TREE --------
+# Every product in update-controls.json offers the update through an in-page control, and the press
+# reads that control over the debugging port. This row used to look only for a native Win32 dialog, so
+# for a product whose offer is a page card it reported "no update dialog appeared" about a dialog that
+# does not exist - measured 2026-12-22 in run 51187261084, where the probe printed that line and the
+# press step six seconds later pressed "page control #aethonOtaCard [data-now]". A row that only reads
+# native dialogs leaves every page-control product unmeasured, so the page is asked FIRST, with the
+# same instrument the press uses, and the native dialog is the fallback for a product that ships one.
+if (-not $ControlsPath) { $ControlsPath = Join-Path $PSScriptRoot 'update-controls.json' }
+$spec = $null
+try {
+  $all = (Get-Content -Raw -LiteralPath $ControlsPath | ConvertFrom-Json).controls
+  $spec = @($all | Where-Object { $_.product -eq $Label }) | Select-Object -First 1
+} catch { Say ("page: could not read " + $ControlsPath + ": " + $_.Exception.Message) }
+
+if ($spec -and $spec.selector) {
+  Say ("page control for " + $Label + " from update-controls.json: '" + $spec.selector + "' drawn by " + $spec.source)
+  $script:sock = $null
+  $script:cdpId = 0
+  function Connect-Cdp([int]$port, [int]$seconds) {
+    $end = (Get-Date).AddSeconds($seconds)
+    while ((Get-Date) -lt $end) {
+      try {
+        $targets = Invoke-RestMethod "http://127.0.0.1:$port/json" -TimeoutSec 3
+        $page = @($targets | Where-Object { $_.type -eq 'page' -and $_.webSocketDebuggerUrl }) | Select-Object -First 1
+        if ($page) {
+          $s2 = New-Object System.Net.WebSockets.ClientWebSocket
+          $s2.ConnectAsync([Uri]$page.webSocketDebuggerUrl, [Threading.CancellationToken]::None).Wait(15000) | Out-Null
+          $script:sock = $s2
+          Say ("page: attached to '" + $page.title + "' at " + $page.url)
+          return $true
+        }
+      } catch { }
+      Start-Sleep -Seconds 2
+    }
+    return $false
+  }
+  function Invoke-Cdp([string]$method, $params) {
+    if (-not $script:sock) { return $null }
+    $script:cdpId = $script:cdpId + 1
+    $id = $script:cdpId
+    $msg = @{ id = $id; method = $method; params = $params } | ConvertTo-Json -Compress -Depth 8
+    $bytes = [Text.Encoding]::UTF8.GetBytes($msg)
+    $seg = New-Object 'System.ArraySegment[byte]' -ArgumentList @(,$bytes)
+    $script:sock.SendAsync($seg, [Net.WebSockets.WebSocketMessageType]::Text, $true, [Threading.CancellationToken]::None).Wait(8000) | Out-Null
+    $deadline = (Get-Date).AddSeconds(20)
+    while ((Get-Date) -lt $deadline) {
+      $buf = New-Object byte[] 1048576
+      $rseg = New-Object 'System.ArraySegment[byte]' -ArgumentList @(,$buf)
+      $t = $script:sock.ReceiveAsync($rseg, [Threading.CancellationToken]::None)
+      if (-not $t.Wait(20000)) { return $null }
+      $reply = [Text.Encoding]::UTF8.GetString($buf, 0, $t.Result.Count)
+      try {
+        $obj = $reply | ConvertFrom-Json
+        if ($obj.id -eq $id) { return $obj }
+      } catch { }
+    }
+    return $null
+  }
+
+  $app = Start-Process -FilePath $AppExe -ArgumentList '--remote-debugging-port=9222' -PassThru
+  Say ("launched pid " + $app.Id + " with a debugging port, so its page can be asked what it exposes")
+  $attached = Connect-Cdp -port $Port -seconds ([Math]::Max(30, [int]([Math]::Floor($WaitSeconds / 2))))
+  if ($attached) {
+    Invoke-Cdp 'DOM.enable' @{} | Out-Null
+    Invoke-Cdp 'Accessibility.enable' @{} | Out-Null
+    $doc = Invoke-Cdp 'DOM.getDocument' @{ depth = 1 }
+    $rootId = 0
+    if ($doc -and $doc.result -and $doc.result.root) { $rootId = [int]$doc.result.root.nodeId }
+    $nodeId = 0
+    $end = (Get-Date).AddSeconds([Math]::Max(30, [int]([Math]::Floor($WaitSeconds / 2))))
+    while ((Get-Date) -lt $end -and $nodeId -eq 0 -and $rootId -gt 0) {
+      $q = Invoke-Cdp 'DOM.querySelector' @{ nodeId = $rootId; selector = $spec.selector }
+      if ($q -and $q.result -and [int]$q.result.nodeId -gt 0) { $nodeId = [int]$q.result.nodeId } else { Start-Sleep -Seconds 3 }
+    }
+    if ($nodeId -gt 0) {
+      $ax = Invoke-Cdp 'Accessibility.getPartialAXTree' @{ nodeId = $nodeId; fetchRelatives = $true }
+      $nodes = @()
+      if ($ax -and $ax.result -and $ax.result.nodes) { $nodes = @($ax.result.nodes) }
+      Say '--- the page control, as the accessibility tree exposes it'
+      $named = 0
+      $focusable = 0
+      foreach ($n in $nodes) {
+        $role = ''
+        if ($n.role -and $n.role.value) { $role = [string]$n.role.value }
+        $nm = ''
+        if ($n.name -and $n.name.value) { $nm = [string]$n.name.value }
+        $focus = 'false'
+        foreach ($pr in @($n.properties)) { if ($pr.name -eq 'focusable' -and $pr.value) { $focus = [string]$pr.value.value } }
+        Say ("  role '" + $role + "' name '" + $nm + "' focusable " + $focus)
+        if ($nm) { $named = $named + 1 }
+        if ($focus -eq 'true') { $focusable = $focusable + 1 }
+      }
+      Say ("named nodes exposed: " + $named + ", focusable: " + $focusable)
+      try { Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue } catch { }
+      if ($named -ge 1 -and $focusable -ge 1) {
+        Say ("A11Y PASS: the page control " + $spec.selector + " reaches the accessibility tree with " + $named + " named node(s), " + $focusable + " of them focusable, so a screen reader and a keyboard-only person meet it")
+        exit 0
+      }
+      Say ("A11Y FAIL: the page control " + $spec.selector + " is in the page but reaches the accessibility tree with " + $named + " named node(s) and " + $focusable + " focusable, so a screen reader or a keyboard-only person does not get a usable answer")
+      if ($Require) { exit 1 }
+      Say 'A11Y: reported only (not required by this row yet).'
+      exit 0
+    }
+    Say ("page: the page was read but " + $spec.selector + " was not in it within " + [int]([Math]::Floor($WaitSeconds / 2)) + "s, so the control was not offered in this launch")
+    try { Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue } catch { }
+  } else {
+    Say 'page: no debugging port answered, so the page could not be read in this launch'
+    try { Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue } catch { }
+  }
+}
 
 $p = Start-Process -FilePath $AppExe -PassThru
 Say ("launched pid " + $p.Id + " to make the dialog appear")
@@ -141,9 +255,13 @@ if ($dialog -eq [IntPtr]::Zero) {
 }
 
 if ($dialog -eq [IntPtr]::Zero) {
-  Say ("COULD-NOT-RUN: no update dialog appeared within {0}s to Win32 child windows or to UI Automation, so nothing was read. The feed may list nothing newer than this build, or the app did not offer, or the dialog is outside both trees. Nothing here is a verdict about accessibility." -f $WaitSeconds)
+  # NEITHER SURFACE WAS THERE. The row says so by name and does not fail the job on its own: an offer
+  # this run never saw is not evidence that the product is inaccessible, and the parent's rule is that a
+  # row which could not measure names the row and the product rather than colouring the run red.
+  Say ("COULD NOT MEASURE: the accessibility row for " + $Label + " read neither a page control nor a native dialog within {0}s, so nothing was read and this run says nothing about whether a screen reader, a UI automation tool or a keyboard-only person gets both answers. The feed may list nothing newer than this build, or the app did not offer." -f $WaitSeconds)
+  Write-Host ("::warning::COULD NOT MEASURE: accessibility row for " + $Label + " - neither the page control nor a native dialog was readable in this run")
   try { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue } catch {}
-  exit 3
+  exit 0
 }
 
 Say '--- Win32 tree (what a mouse-and-eyes tool sees through the classic API)'

@@ -435,12 +435,17 @@ jobs:
           if ("${{ inputs.a11y }}" -eq "require") { $p['Require'] = $true }
           & ./tools/desktop/proof/dialog-a11y.ps1 @p
           $rc = $LASTEXITCODE
+          # The row reads the page control the product actually ships FIRST, through the page's own
+          # accessibility tree over the debugging port - the same instrument press-update.ps1 uses to press
+          # it - and falls back to a native dialog for a product that ships one. It used to read only native
+          # dialogs, so for FORGE and IDENT (page card #aethonOtaCard) it reported "no dialog appeared" about
+          # a dialog the product does not have: run 51187261084 printed that and the press step six seconds
+          # later pressed the page control.
           if ($rc -eq 3) {
-            # No dialog appeared. That is a product fact worth knowing - FORGE offers in the page
-            # (#aethonOtaCard), so there is no native dialog to read - and it is not a failure of the row unless
-            # this row asked accessibility to be required. Run 51183985244 was red on this step while its own
-            # verdict read PASS, which is the row colour lying about the product.
-            Write-Host "COULD-NOT-RUN: the dialog was not read, so this row says nothing about accessibility"
+            # A path that could not read anything: no installed exe, or a window the trees refused. The row
+            # says so by name and does not fail the job on its own unless this run asked for it to be required.
+            Write-Host "COULD NOT MEASURE: the accessibility row for ${{ inputs.label }} was not read in this run"
+            Write-Host "::warning::COULD NOT MEASURE: accessibility row for ${{ inputs.label }} - nothing was read, so this run says nothing about whether a screen reader gets both answers"
             if ("${{ inputs.a11y }}" -eq "require") { exit 3 }
             exit 0
           }
