@@ -1,0 +1,179 @@
+{
+ "why": "Known shortfall for IDENT, measured by tools/release/i18n-key-parity.mjs (json shape) against the product's own en.json. One entry per string with the number of packs that do not carry it. The count may only shrink: a key short in more packs than recorded, or a key absent from this file, is red on the push that does it. Measured when the en.json existed and the fill had not run, so this is the state the fill starts from, not a baseline that excuses it.",
+ "measured": "2026-12-22T23:09:34Z, measured over 96 pack(s) against 417 English key(s): 4104 cell(s) short across 43 string(s).",
+ "owner": "the language lane",
+ "entries": {
+  "6-digit code": {
+   "packs": 96,
+   "class": "keyset_drift"
+  },
+  "6-digit code, or a recovery code": {
+   "packs": 96,
+   "class": "keyset_drift"
+  },
+  "Account disabled": {
+   "packs": 96,
+   "class": "keyset_drift"
+  },
+  "Already verified.": {
+   "packs": 96,
+   "class": "keyset_drift"
+  },
+  "Ask for a code from an authenticator app (Google Authenticator, Authy, 1Password...) after your password.": {
+   "packs": 96,
+   "class": "keyset_drift"
+  },
+  "Code sent. Check your email.": {
+   "packs": 96,
+   "class": "keyset_drift"
+  },
+  "Do not require company login": {
+   "packs": 96,
+   "class": "keyset_drift"
+  },
+  "Email sending is not set up yet.": {
+   "packs": 96,
+   "class": "keyset_drift"
+  },
+  "Fix it, then press Resume below: {{n}} finished steps are not repeated.": {
+   "packs": 96,
+   "class": "keyset_drift"
+  },
+  "For scripts and integrations of this workspace. They cannot manage people, secrets, billing or other tokens. Shown once when created.": {
+   "packs": 96,
+   "class": "keyset_drift"
+  },
+  "Nothing is waiting for a decision on the server.": {
+   "packs": 96,
+   "class": "keyset_drift"
+  },
+  "Only finished runs are deleted, never running or waiting ones. An operator can set a retention period to do it automatically.": {
+   "packs": 96,
+   "class": "keyset_drift"
+  },
+  "Open in authenticator app": {
+   "packs": 96,
+   "class": "keyset_drift"
+  },
+  "Open your authenticator app and enter the code for IDENT.": {
+   "packs": 96,
+   "class": "keyset_drift"
+  },
+  "Require it (owners can still use a password)": {
+   "packs": 96,
+   "class": "keyset_drift"
+  },
+  "Require it for everyone": {
+   "packs": 96,
+   "class": "keyset_drift"
+  },
+  "Resend verification": {
+   "packs": 96,
+   "class": "keyset_drift"
+  },
+  "Run here": {
+   "packs": 96,
+   "class": "keyset_drift"
+  },
+  "Runs on this device": {
+   "packs": 96,
+   "class": "keyset_drift"
+  },
+  "Scan this code with your authenticator app, or add the key by hand (choose \"enter a setup key\"). Then type the code it shows.": {
+   "packs": 96,
+   "class": "keyset_drift"
+  },
+  "Search workflows (name, tag or node type)": {
+   "packs": 96,
+   "class": "keyset_drift"
+  },
+  "Sending nodes (email, Slack, WhatsApp and similar) stay off until your email is verified.": {
+   "packs": 96,
+   "class": "keyset_drift"
+  },
+  "Signs you out of all other browsers and devices.": {
+   "packs": 96,
+   "class": "keyset_drift"
+  },
+  "Terms of use": {
+   "packs": 96,
+   "class": "keyset_drift"
+  },
+  "The server could not answer just now. Try again.": {
+   "packs": 96,
+   "class": "keyset_drift"
+  },
+  "Token name, e.g. CI robot": {
+   "packs": 96,
+   "class": "keyset_drift"
+  },
+  "Type your email": {
+   "packs": 96,
+   "class": "keyset_drift"
+  },
+  "Type your password": {
+   "packs": 96,
+   "class": "keyset_drift"
+  },
+  "email is required": {
+   "packs": 96,
+   "class": "keyset_drift"
+  },
+  "password is required": {
+   "packs": 96,
+   "class": "keyset_drift"
+  },
+  "too many failed logins, try again in 15 minutes": {
+   "packs": 96,
+   "class": "keyset_drift"
+  },
+  "wrong email or password": {
+   "packs": 96,
+   "class": "keyset_drift"
+  },
+  "Add a DNS TXT record named {name} with the value {value}.": {
+   "packs": 94,
+   "class": "keyset_drift"
+  },
+  "Could not reach the URL: {reason}": {
+   "packs": 94,
+   "class": "keyset_drift"
+  },
+  "Delete finished runs older than {days} days? This cannot be undone.": {
+   "packs": 94,
+   "class": "keyset_drift"
+  },
+  "Delete secret {name}?": {
+   "packs": 94,
+   "class": "keyset_drift"
+  },
+  "Delete user {email}?": {
+   "packs": 94,
+   "class": "keyset_drift"
+  },
+  "From {source} to {target}": {
+   "packs": 94,
+   "class": "keyset_drift"
+  },
+  "New password for {email} (8+ characters)": {
+   "packs": 94,
+   "class": "keyset_drift"
+  },
+  "Runs deleted: {count}.": {
+   "packs": 94,
+   "class": "keyset_drift"
+  },
+  "Type the workspace name to confirm: {name}": {
+   "packs": 94,
+   "class": "keyset_drift"
+  },
+  "{date}. Runs: {runs}. Failed: {failed}.": {
+   "packs": 94,
+   "class": "keyset_drift"
+  },
+  "account_disabled": {
+   "packs": 92,
+   "class": "keyset_drift"
+  }
+ }
+}

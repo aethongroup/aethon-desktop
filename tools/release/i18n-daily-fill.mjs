@@ -80,9 +80,28 @@ const CONFIG = {
     debt: path.join(ROOT, 'tools/release/i18n-key-parity-prism.json'),
     baseline: null, ceiling: null,
   },
+  /* CORTEX and IDENT are the two products whose packs this driver could not reach, so their gaps were filled by
+     ad-hoc calls with no prover and no spend ledger. They answer in the same JSON shape as PRISM and each keeps a
+     per-locale provenance directory of its own, so the driver records an origin for every cell it writes. */
+  cortex: {
+    dir: path.join(ROOT, 'cortex/desk-src/app/i18n'), repo: null, shape: 'json', ext: '.json',
+    provenance: path.join(ROOT, 'cortex/desk-src/app/i18n/provenance'),
+    debt: path.join(ROOT, 'tools/release/i18n-key-parity-cortex.json'),
+    baseline: null, ceiling: null,
+  },
+  ident: {
+    dir: path.join(ROOT, 'ident-web/i18n'), repo: null, shape: 'json', ext: '.json',
+    provenance: path.join(ROOT, 'ident-web/i18n/provenance'),
+    debt: path.join(ROOT, 'tools/release/i18n-key-parity-ident.json'),
+    baseline: null, ceiling: null,
+  },
   stash: {
     dir: path.join(ROOT, 'stash-android-src/app/assets/locales'), repo: null, shape: 'properties', ext: '.properties',
-    provenance: null,
+    /* STASH carried no record of where its strings came from, so 2,632 of its 12,416 cells were English echoes with
+       nothing to audit. The per-locale records beside the packs now state what is measurable - how many cells are
+       echoes, how many are translated, that no origin is known for any of them - and every cell this driver writes
+       from here appends its own origin. */
+    provenance: path.join(ROOT, 'stash-android-src/app/assets/locales/provenance'),
     debt: path.join(ROOT, 'tools/release/i18n-key-parity-stash.json'),
     baseline: null, ceiling: null,
   },

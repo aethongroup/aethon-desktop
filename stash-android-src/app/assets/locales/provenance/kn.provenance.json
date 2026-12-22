@@ -1,0 +1,14 @@
+{
+ "locale": "kn",
+ "pack": "kn.properties",
+ "source": "unknown",
+ "engine": null,
+ "reviewed": false,
+ "keys": 128,
+ "translated": 102,
+ "echoed": 26,
+ "evidence": "no evidence in the pack: no fill log, no per-cell record and no sidecar existed for STASH before this file, so an origin is not claimed for any cell",
+ "origin_default": "unknown",
+ "origin": {},
+ "reviewed_keys": []
+}
