@@ -198,6 +198,29 @@ jobs:
             --commit "${{ steps.forge.outputs.sha }}"
           cat /tmp/stage/public/version.json
 
+      # The language picker reads /i18n/index.json and nothing else. That file was never written by any
+      # workflow, so the picker fell back to en and ar while fifteen packs sat in the same directory on the
+      # host: measured on 2026-12-22, aethonforge.pages.dev/i18n/index.json answered 404 and de, fr, es, it,
+      # pt, ru, tr, ja, ko, zh-CN, hi, id, fa, ur and sw all answered 200 with about 441 keys each. The index
+      # is generated here, from the packs this deployment actually carries, so the offered set is the shipped
+      # set and cannot drift from it.
+      - name: Write the language index from the packs this deployment carries
+        shell: bash
+        run: |
+          set -e
+          python3 - <<'PYIDX'
+          import glob, json, os, sys
+          d = '/tmp/stage/public/i18n'
+          packs = sorted(os.path.basename(f)[:-5] for f in glob.glob(os.path.join(d, '*.json'))
+                         if os.path.basename(f) != 'index.json')
+          if not packs:
+              print('REFUSING: %s carries no packs, so the index would offer nothing' % d)
+              sys.exit(1)
+          doc = {'languages': packs, 'count': len(packs), 'generated_by': 'forge-site-deploy.yml'}
+          json.dump(doc, open(os.path.join(d, 'index.json'), 'w'), indent=1, sort_keys=True)
+          print('i18n/index.json: %d languages - %s' % (len(packs), ', '.join(packs)))
+          PYIDX
+
       - name: Name the deployment
         shell: bash
         run: |
