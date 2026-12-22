@@ -111,8 +111,7 @@ jobs:
           declare -A URL
           for name in a b c d; do
             d="probe-$name"
-            bash tools/release/toolchain-floor.sh --node-floor 22.12 --tool 'wrangler@4' || exit 3
-            out=$(npx --yes wrangler@4 pages deploy "$d" --project-name "$PROJECT" --branch "probe-$name" --commit-dirty=true 2>&1)
+            out=$(bash "$GITHUB_WORKSPACE/tools/release/wrangler.sh" pages deploy "$d" --project-name "$PROJECT" --branch "probe-$name" --commit-dirty=true 2>&1)
             echo "$out" | tail -6
             url=$(printf '%s\n' "$out" | grep -oE 'https://[a-z0-9]+\.'"$PROJECT"'\.pages\.dev' | tail -1)
             if [ -z "$url" ]; then

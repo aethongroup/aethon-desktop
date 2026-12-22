@@ -60,12 +60,10 @@ jobs:
             cp -a "$src" "/tmp/trials/$d"
           done
           # The orphan from the first attempt: it holds the slot and carries nothing anyone was given.
-          bash tools/release/toolchain-floor.sh --node-floor 22.12 --tool 'wrangler@4' || exit 3
-          npx --yes wrangler@4 pages project delete alhayat-dir7 --yes > /tmp/del.log 2>&1 || true
+          bash "$GITHUB_WORKSPACE/tools/release/wrangler.sh" pages project delete alhayat-dir7 --yes > /tmp/del.log 2>&1 || true
           grep -qi 'error' /tmp/del.log && { echo "note: deleting the orphan alhayat-dir7 said:"; sed 's/^/   /' /tmp/del.log | tail -4; }
           for attempt in 1 2; do
-            bash tools/release/toolchain-floor.sh --node-floor 22.12 --tool 'wrangler@4' || exit 3
-            if npx --yes wrangler@4 pages project create alhayat-trials --production-branch main > /tmp/create.log 2>&1; then
+            if bash "$GITHUB_WORKSPACE/tools/release/wrangler.sh" pages project create alhayat-trials --production-branch main > /tmp/create.log 2>&1; then
               echo "project alhayat-trials created (attempt $attempt)"; break
             fi
             if grep -qi 'already exists\|already taken' /tmp/create.log; then echo "project alhayat-trials already exists"; break; fi
@@ -73,8 +71,7 @@ jobs:
             [ "$attempt" = 2 ] && { echo "FAIL: neither attempt created the project"; exit 1; }
             sleep 5
           done
-          bash tools/release/toolchain-floor.sh --node-floor 22.12 --tool 'wrangler@4' || exit 3
-          npx --yes wrangler@4 pages deploy /tmp/trials --project-name alhayat-trials --branch main --commit-dirty=true 2>&1 | tail -8
+          bash "$GITHUB_WORKSPACE/tools/release/wrangler.sh" pages deploy /tmp/trials --project-name alhayat-trials --branch main --commit-dirty=true 2>&1 | tail -8
       - name: Ask each URL what it serves
         run: |
           set -uo pipefail

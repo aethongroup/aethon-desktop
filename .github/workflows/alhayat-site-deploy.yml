@@ -103,8 +103,7 @@ jobs:
           : "${CLOUDFLARE_API_TOKEN:?CLOUDFLARE_API_TOKEN is not set, so nothing can be published}"
           : "${CLOUDFLARE_ACCOUNT_ID:?CLOUDFLARE_ACCOUNT_ID is not set, so the account is unknown}"
           cd site-src
-          bash tooling/tools/release/toolchain-floor.sh --node-floor 22.12 --tool 'wrangler@4' || exit 3
-          npx --yes wrangler@4 pages deploy site --project-name alhayat --branch main --commit-dirty=false 2>&1 | tee /tmp/wrangler.log
+          bash "$GITHUB_WORKSPACE/tooling/tools/release/wrangler.sh" pages deploy site --project-name alhayat --branch main --commit-dirty=false 2>&1 | tee /tmp/wrangler.log
       - name: The deployment record line, written by the run that made the deployment
         # THE DEPLOY IS REAL WHETHER OR NOT THIS LINE EXISTS, and a real deployment with no line is what makes a
         # provenance check noise: surface provenance (22:46 on f0a0360) named alhayat-789 as "a surface serving a

@@ -207,7 +207,7 @@ jobs:
           cp ident-console/dist/worker.mjs bundlecheck/worker.mjs
           cd bundlecheck
           printf 'name = "sentrix"\nmain = "worker.mjs"\ncompatibility_date = "2026-11-20"\n' > wrangler.toml
-          npx --yes wrangler@3 deploy --dry-run --outdir out 2>&1 | tail -5
+          bash "$GITHUB_WORKSPACE/tools/release/wrangler3.sh" deploy --dry-run --outdir out 2>&1 | tail -5
           bytes=$(stat -c%s out/worker.js)
           sha=$(sha256sum out/worker.js | cut -d' ' -f1)
           echo "bundle this run would upload: $bytes bytes, sha256 $sha"
@@ -316,7 +316,7 @@ jobs:
           database_id = "6387d9dc-030b-4c83-9710-f569bef8ffc3"
           TOML
           cat vars.toml >> wrangler.toml
-          npx --yes wrangler@3 deploy 2>&1 | tail -20
+          bash "$GITHUB_WORKSPACE/tools/release/wrangler3.sh" deploy 2>&1 | tail -20
 
       - name: The record names the bytes this run just put live
         shell: bash
@@ -382,7 +382,7 @@ jobs:
             echo "ROLLING BACK: the deployed page does not start, putting the previous script back"
             cd work
             cp live-before.mjs worker.mjs
-            CLOUDFLARE_API_TOKEN="$CF" CLOUDFLARE_ACCOUNT_ID="$ACCOUNT" npx --yes wrangler@3 deploy 2>&1 | tail -10
+            CLOUDFLARE_API_TOKEN="$CF" CLOUDFLARE_ACCOUNT_ID="$ACCOUNT" bash "$GITHUB_WORKSPACE/tools/release/wrangler3.sh" deploy 2>&1 | tail -10
             curl -sS -m 30 -o /dev/null -w 'after rollback: page http %{http_code}\n' "$SITE/"
             # The record was written right after the upload, so after a rollback it names a build
             # production no longer serves. Measured on run 49006971755: it recorded 1374008, the page

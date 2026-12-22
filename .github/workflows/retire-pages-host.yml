@@ -75,7 +75,7 @@ jobs:
           <body><p>This address has moved to <a href="$TARGET/">$TARGET</a>.</p></body></html>
           HTML
             echo "== $p"
-            if npx --yes wrangler@3 pages deploy "$dir" --project-name "$p" --branch main --commit-dirty=true 2>&1 | tail -4; then
+            if bash "$GITHUB_WORKSPACE/tools/release/wrangler3.sh" pages deploy "$dir" --project-name "$p" --branch main --commit-dirty=true 2>&1 | tail -4; then
               echo "deployed $p"
             else
               echo "FAIL: $p could not be deployed - it is still serving whatever it served before"

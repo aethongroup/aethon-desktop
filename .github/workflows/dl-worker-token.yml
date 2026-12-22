@@ -60,8 +60,8 @@ jobs:
           echo "GH_DL_TOKEN answered 200 on this repository, so the push below replaces a working token with a working token"
           grep -q 'name = "aethon-dl"' wrangler.toml || { echo "FAIL: wrangler.toml is not the worker the routes live on"; exit 1; }
           grep -q 'name = "datum-dl"' wrangler.datum-dl.toml || { echo "FAIL: wrangler.datum-dl.toml is not the legacy hostname"; exit 1; }
-          printf '%s' "$GH" | npx --yes wrangler@3 secret put GH_TOKEN -c wrangler.toml 2>&1 | tail -6
-          printf '%s' "$GH" | npx --yes wrangler@3 secret put GH_TOKEN -c wrangler.datum-dl.toml 2>&1 | tail -6
+          printf '%s' "$GH" | bash "$GITHUB_WORKSPACE/tools/release/wrangler3.sh" secret put GH_TOKEN -c wrangler.toml 2>&1 | tail -6
+          printf '%s' "$GH" | bash "$GITHUB_WORKSPACE/tools/release/wrangler3.sh" secret put GH_TOKEN -c wrangler.datum-dl.toml 2>&1 | tail -6
 
       - name: Both hostnames can answer a fresh question
         shell: bash

@@ -295,7 +295,7 @@ jobs:
           set -euo pipefail
           W=pinned/tools/translation-worker
           grep -q 'name = "datum-tr"' "$W/wrangler.toml" || { echo "FAIL: the pinned tree's wrangler.toml does not deploy the worker the routes live on"; exit 1; }
-          npx --yes wrangler@3 deploy -c "$W/wrangler.toml" 2>&1 | tail -12
+          bash "$GITHUB_WORKSPACE/tools/release/wrangler3.sh" deploy -c "$W/wrangler.toml" 2>&1 | tail -12
 
       - name: The live route says it is alive and nothing more
         shell: bash
@@ -500,7 +500,7 @@ jobs:
             exit 1
           fi
           echo "rolling back $WORKER to $PREV_VERSION"
-          npx --yes wrangler@3 rollback "$PREV_VERSION" --name "$WORKER" -y -m "readback failed after deploy" 2>&1 | tail -4
+          bash "$GITHUB_WORKSPACE/tools/release/wrangler3.sh" rollback "$PREV_VERSION" --name "$WORKER" -y -m "readback failed after deploy" 2>&1 | tail -4
       - name: Every secret this run needed was read through the guard
         if: always()
         # The half that survives the next workflow: a run that never called the guard cannot report

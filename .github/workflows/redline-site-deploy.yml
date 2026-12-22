@@ -122,7 +122,7 @@ jobs:
         run: |
           set -e
           export CLOUDFLARE_API_TOKEN=$(cat "$CLOUDFLARE_API_TOKEN_FILE")
-          npx --yes wrangler@3 pages deploy redline-site --project-name redline-monitor --branch "$BRANCH" --commit-dirty=true
+          bash "$GITHUB_WORKSPACE/tools/release/wrangler3.sh" pages deploy redline-site --project-name redline-monitor --branch "$BRANCH" --commit-dirty=true
 
       - name: The host serves the document this deploy wrote
         if: ${{ github.event_name == 'push' || inputs.publish != false }}

@@ -1945,7 +1945,7 @@ jobs:
           # the annotation. A red that names nothing sends someone to the log to guess, and the two runs
           # of that commit disagreed - the sibling deployed the same tree - so the difference mattered.
           set +e
-          npx --yes wrangler@4 pages deploy downloads --project-name "$PROJECT" --branch main --commit-dirty=true 2>&1 | tee /tmp/deploy.txt
+          bash "$GITHUB_WORKSPACE/tools/release/wrangler.sh" pages deploy downloads --project-name "$PROJECT" --branch main --commit-dirty=true 2>&1 | tee /tmp/deploy.txt
           WRANGLER_RC=${PIPESTATUS[0]}
           set -e
           if [ "$WRANGLER_RC" -ne 0 ]; then

@@ -89,7 +89,7 @@ jobs:
             # pipefail inside the function too: the subshell that runs it does not inherit the step's, and
             # without it the pipeline's status is tail's, so a refused deploy would read as success.
             set -o pipefail
-            npx --yes wrangler@3 pages deploy public \
+            bash "$GITHUB_WORKSPACE/tools/release/wrangler3.sh" pages deploy public \
               --project-name majlisrooms \
               --branch "$BRANCH" \
               --commit-hash "$SHA" \

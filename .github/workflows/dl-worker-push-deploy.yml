@@ -351,8 +351,8 @@ jobs:
         run: |
           set -euo pipefail
           grep -q 'name = "aethon-dl"' wrangler.toml || { echo "FAIL: wrangler.toml does not deploy the worker the routes live on"; exit 1; }
-          npx --yes wrangler@3 deploy --assets ./public 2>&1 | tail -8
-          npx --yes wrangler@3 deploy -c wrangler.datum-dl.toml 2>&1 | tail -8
+          bash "$GITHUB_WORKSPACE/tools/release/wrangler3.sh" deploy --assets ./public 2>&1 | tail -8
+          bash "$GITHUB_WORKSPACE/tools/release/wrangler3.sh" deploy -c wrangler.datum-dl.toml 2>&1 | tail -8
           sleep 5
 
       - name: The routes an app asks must answer, and one of them must hand back an executable
@@ -495,8 +495,8 @@ jobs:
           n=$(wc -l < /tmp/corrected.txt)
           echo "$n route(s) corrected from the router's own answer: $(paste -sd, /tmp/corrected.txt)"
           ( cd tools/release/datum-dl-worker \
-            && npx --yes wrangler@3 deploy --assets ./public 2>&1 | tail -6 \
-            && npx --yes wrangler@3 deploy -c wrangler.datum-dl.toml 2>&1 | tail -6 )
+            && bash "$GITHUB_WORKSPACE/tools/release/wrangler3.sh" deploy --assets ./public 2>&1 | tail -6 \
+            && bash "$GITHUB_WORKSPACE/tools/release/wrangler3.sh" deploy -c wrangler.datum-dl.toml 2>&1 | tail -6 )
           sleep 5
           # The same rule, asked again of the routes that changed. A route still answering something
           # other than what /version names fails this run, and the rollback below puts back the worker
@@ -517,7 +517,7 @@ jobs:
           OUTCOME="rolled back"
           echo "the readback failed, so the router is going back to the version that was serving before this push"
           if [ -n "${PREV_AETHON:-}" ]; then
-            npx --yes wrangler@3 rollback "$PREV_AETHON" --name aethon-dl -y -m "readback failed after a push deploy" 2>&1 | tail -4 \
+            bash "$GITHUB_WORKSPACE/tools/release/wrangler3.sh" rollback "$PREV_AETHON" --name aethon-dl -y -m "readback failed after a push deploy" 2>&1 | tail -4 \
               && echo "rolled aethon-dl back to $PREV_AETHON" \
               || { echo "FAIL: could not roll aethon-dl back to $PREV_AETHON - it needs a hand"; OUTCOME="ROLLBACK FAILED"; }
           else
@@ -525,7 +525,7 @@ jobs:
             OUTCOME="nothing to roll back to"
           fi
           if [ -n "${PREV_DATUM:-}" ]; then
-            npx --yes wrangler@3 rollback "$PREV_DATUM" --name datum-dl -y -m "readback failed after a push deploy" 2>&1 | tail -4 \
+            bash "$GITHUB_WORKSPACE/tools/release/wrangler3.sh" rollback "$PREV_DATUM" --name datum-dl -y -m "readback failed after a push deploy" 2>&1 | tail -4 \
               && echo "rolled datum-dl back to $PREV_DATUM" || echo "FAIL: could not roll datum-dl back to $PREV_DATUM - it needs a hand"
           fi
           PROBE=$(curl -sS -o /dev/null -w '%{http_code} -> %{redirect_url}' --max-time 25 "$U/latest/orion/android" || echo "000 -> nothing")

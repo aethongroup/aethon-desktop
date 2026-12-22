@@ -33,7 +33,7 @@ jobs:
             [Ss][Ee][Ll][Ee][Cc][Tt]*) : ;;
             *) echo "FAIL: this workflow runs SELECTs only"; exit 1 ;;
           esac
-          npx --yes wrangler@3 d1 execute cortex-cloud-db --remote --command "$SQL" --json 2>&1 | tail -c 2000
+          bash "$GITHUB_WORKSPACE/tools/release/wrangler3.sh" d1 execute cortex-cloud-db --remote --command "$SQL" --json 2>&1 | tail -c 2000
       - name: List the cortex tables in each database
         if: ${{ inputs.sql == '' }}
         env:
@@ -44,8 +44,8 @@ jobs:
           for DB in omniverse-db:f7f93fa6-c335-4cb9-8773-599f0cdaae07 cortex-cloud-db:9497d0a0-e9a8-488d-b060-95b5e097db8b; do
             NAME=${DB%%:*}; ID=${DB##*:}
             echo "===== $NAME ($ID)"
-            npx --yes wrangler@3 d1 execute "$NAME" --remote --command "SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'cortex%' ORDER BY name" --json 2>&1 | tail -c 1200 || true
+            bash "$GITHUB_WORKSPACE/tools/release/wrangler3.sh" d1 execute "$NAME" --remote --command "SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'cortex%' ORDER BY name" --json 2>&1 | tail -c 1200 || true
             echo
-            npx --yes wrangler@3 d1 execute "$NAME" --remote --command "SELECT (SELECT COUNT(*) FROM cortex_users) AS users, (SELECT COUNT(*) FROM cortex_auditor_users) AS auditors" --json 2>&1 | tail -c 600 || true
+            bash "$GITHUB_WORKSPACE/tools/release/wrangler3.sh" d1 execute "$NAME" --remote --command "SELECT (SELECT COUNT(*) FROM cortex_users) AS users, (SELECT COUNT(*) FROM cortex_auditor_users) AS auditors" --json 2>&1 | tail -c 600 || true
             echo
           done

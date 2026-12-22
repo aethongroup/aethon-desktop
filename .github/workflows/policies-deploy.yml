@@ -288,7 +288,7 @@ jobs:
         run: |
           set -euo pipefail
           find site -type f | sort
-          npx --yes wrangler@3 pages deploy site --project-name="$PROJECT" --branch=main --commit-dirty=true 2>&1 | tee /tmp/deploy.txt
+          bash "$GITHUB_WORKSPACE/tools/release/wrangler3.sh" pages deploy site --project-name="$PROJECT" --branch=main --commit-dirty=true 2>&1 | tee /tmp/deploy.txt
           grep -qE 'Deployment complete|Success' /tmp/deploy.txt || { echo "FAIL: the deploy did not report success"; exit 1; }
           # The deployment's own address, asked before the alias is read.
           #

@@ -29,5 +29,5 @@ jobs:
           set -uo pipefail
           for t in cortex_users cortex_auditor_users cortex_auditor_memberships; do
             echo "--- $t"
-            npx --yes wrangler@3 d1 execute cortex-cloud-db --remote --command "PRAGMA table_info($t)" --json 2>&1 | grep -oE '"name": "[a-z_]*"' | sed 's/.*: "//;s/"//' | grep -E 'mfa|suspended' | tr '\n' ' '; echo
+            bash "$GITHUB_WORKSPACE/tools/release/wrangler3.sh" d1 execute cortex-cloud-db --remote --command "PRAGMA table_info($t)" --json 2>&1 | grep -oE '"name": "[a-z_]*"' | sed 's/.*: "//;s/"//' | grep -E 'mfa|suspended' | tr '\n' ' '; echo
           done

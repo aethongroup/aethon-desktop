@@ -55,7 +55,7 @@ jobs:
           [ "${{ inputs.confirm }}" = "publish" ] || { echo "FAIL: confirm was not the word publish" >&2; exit 1; }
           test -d datum-tv/web || { echo "FAIL: datum-tv/web is not in this checkout" >&2; exit 1; }
           test -n "$CLOUDFLARE_API_TOKEN" || { echo "FAIL: no Cloudflare API token in this repository's secrets" >&2; exit 1; }
-          OUT=$(npx --yes wrangler@3 pages deploy datum-tv/web --project-name=datum-tv --branch=main --commit-dirty=true 2>&1 | tee /dev/stderr)
+          OUT=$(bash "$GITHUB_WORKSPACE/tools/release/wrangler3.sh" pages deploy datum-tv/web --project-name=datum-tv --branch=main --commit-dirty=true 2>&1 | tee /dev/stderr)
           DEPLOY_URL=$(printf '%s\n' "$OUT" | grep -o 'https://[A-Za-z0-9.-]*\.pages\.dev' | tail -1)
           [ -n "$DEPLOY_URL" ] || { echo "FAIL: wrangler returned no *.pages.dev URL, so where this deployed is not known"; exit 1; }
           HOST=${DEPLOY_URL#https://}

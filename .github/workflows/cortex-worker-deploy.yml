@@ -45,7 +45,7 @@ jobs:
           set -euo pipefail
           cd cortex/site-src
           test -f api-d1/cortex-wrangler.toml || { echo "FAIL: api-d1/cortex-wrangler.toml is not in this tree"; exit 1; }
-          npx --yes wrangler@3 deploy --config api-d1/cortex-wrangler.toml 2>&1 | tee /tmp/deploy.log
+          bash "$GITHUB_WORKSPACE/tools/release/wrangler3.sh" deploy --config api-d1/cortex-wrangler.toml 2>&1 | tee /tmp/deploy.log
           URL=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' /tmp/deploy.log | sed -n '1p')
           [ -n "$URL" ] || { echo "FAIL: wrangler printed no workers.dev URL, so where this deployed is not known"; exit 1; }
           echo "WORKER_URL=$URL" >> "$GITHUB_ENV"

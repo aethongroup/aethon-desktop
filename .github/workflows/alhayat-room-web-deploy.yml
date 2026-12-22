@@ -222,8 +222,7 @@ jobs:
           # without anything failing. Measured 2026-12-22: BRIDGE_URL and BRIDGE_KEY are bound on the live
           # script and absent from wrangler.jsonc, which is the right place for the key and the wrong way to
           # lose it.
-          bash tools/release/toolchain-floor.sh --node-floor 22.12 --tool 'wrangler@4' || exit 3
-          npx --yes wrangler@4 deploy --keep-vars 2>&1 | tee /tmp/wrangler.log
+          bash "$GITHUB_WORKSPACE/tools/release/wrangler.sh" deploy --keep-vars 2>&1 | tee /tmp/wrangler.log
 
       - name: Record this deployment, from the document the Worker serves
         # This surface is a Worker, so there is no Pages deployment id to read: the evidence is the document

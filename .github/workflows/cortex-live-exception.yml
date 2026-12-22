@@ -19,7 +19,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -uo pipefail
-          npx --yes wrangler@3 tail cortex-cloud-api --format json > /tmp/tail.jsonl 2>/tmp/tail.err &
+          bash "$GITHUB_WORKSPACE/tools/release/wrangler3.sh" tail cortex-cloud-api --format json > /tmp/tail.jsonl 2>/tmp/tail.err &
           TAILPID=$!
           # The tail has to be streaming before the request goes out, or the request is captured and the
           # throw is missed. wrangler prints a connection line when it is attached; wait for it, then a beat.

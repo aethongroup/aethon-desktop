@@ -93,8 +93,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: '958e5017e0e74e6858938ea978382ae9'
         run: |
           set -uo pipefail
-          bash tools/release/toolchain-floor.sh --node-floor 22.12 --tool 'wrangler@4' || exit 3
-          npx --yes wrangler@4 pages deploy tools/release/shortlink --project-name '${{ inputs.project }}' --branch main --commit-dirty=true 2>&1 | tee /tmp/deploy.txt
+          bash "$GITHUB_WORKSPACE/tools/release/wrangler.sh" pages deploy tools/release/shortlink --project-name '${{ inputs.project }}' --branch main --commit-dirty=true 2>&1 | tee /tmp/deploy.txt
           grep -qE 'Deployment complete|Uploaded|Success' /tmp/deploy.txt || { echo "FAIL: wrangler printed no success line"; exit 1; }
       - name: Read the short link back from the host
         if: inputs.action == 'deploy'

@@ -420,7 +420,7 @@ jobs:
           # --commit-hash: without it the host records a deployment with no commit, and the record step then
           # cannot prove which deployment is this run's (measured on run 49749993180, which published and then
           # could not record). The commit named is forge's own, which is the tree that was built.
-          npx --yes wrangler@3 pages deploy public --project-name aethonforge --branch "${{ inputs.branch }}" \
+          bash "$GITHUB_WORKSPACE/tools/release/wrangler3.sh" pages deploy public --project-name aethonforge --branch "${{ inputs.branch }}" \
             --commit-hash "${{ steps.forge.outputs.sha }}" \
             --commit-message "forge $(cat /tmp/forge-src/VERSION) from aethongroup/forge@${{ steps.forge.outputs.sha }}"
 

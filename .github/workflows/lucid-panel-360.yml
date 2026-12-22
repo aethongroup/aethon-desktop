@@ -67,8 +67,7 @@ jobs:
         if: ${{ inputs.url == '' || inputs.url == null }}
         run: |
           set -e
-          bash tools/release/toolchain-floor.sh --node-floor 22.12 --tool 'wrangler@4' || exit 3
-          npx --yes wrangler@4 pages dev lucid-web --port 8788 --kv LUCID_KV --d1 LUCID_DB=lucid-local --compatibility-date 2026-01-01 > /tmp/lucid-dev.log 2>&1 &
+          bash "$GITHUB_WORKSPACE/tools/release/wrangler.sh" pages dev lucid-web --port 8788 --kv LUCID_KV --d1 LUCID_DB=lucid-local --compatibility-date 2026-01-01 > /tmp/lucid-dev.log 2>&1 &
           for i in $(seq 1 90); do curl -sf -o /dev/null http://127.0.0.1:8788/ && break; sleep 1; done
           curl -sf -o /dev/null http://127.0.0.1:8788/ || { echo 'FAIL: the local server never answered'; tail -30 /tmp/lucid-dev.log; exit 1; }
           echo 'local server is up on 8788'
