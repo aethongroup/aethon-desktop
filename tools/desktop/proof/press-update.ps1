@@ -142,7 +142,7 @@ function Press-ByKeyboard {
   # can reach it. This walks the real tab order with real Tab key events, stops when the shipped control has
   # focus, says what a person would hear, and fires it with Enter rather than a synthetic click. If Tab never
   # reaches it, that is the finding: a focusable node the tab order skips is not reachable.
-  param([string]$Selector, [int]$MaxTabs = 40)
+  param([string]$Selector, [int]$Ceiling = 400)
   if (-not $script:sock) { Write-Host 'keyboard: no page connection, so the tab order cannot be walked'; return $null }
   $hitExpr = @"
 (() => {
@@ -152,19 +152,33 @@ function Press-ByKeyboard {
   const label = a ? (a.getAttribute('aria-label') || (a.innerText || a.value || '').trim().slice(0, 80)) : '';
   const role = a ? (a.getAttribute('role') || a.tagName.toLowerCase()) : '';
   const dis = a ? (a.disabled === true || a.getAttribute('aria-disabled') === 'true') : false;
-  return JSON.stringify({ hit: hit, id: a ? (a.id || '') : '', label: label, role: role, disabled: dis });
+  const node = a ? ((a.tagName || '').toLowerCase() + '#' + (a.id || '') + '[' + role + ']') : 'none';
+  return JSON.stringify({ hit: hit, id: a ? (a.id || '') : '', label: label, role: role, disabled: dis, node: node });
 })()
 "@
   Send-Cdp 'Runtime.evaluate' @{ expression = 'try { document.activeElement && document.activeElement.blur(); } catch (e) {} window.scrollTo(0,0); document.body.focus(); 1'; returnByValue = $true } | Out-Null
   Start-Sleep -Milliseconds 300
-  for ($i = 1; $i -le $MaxTabs; $i++) {
+  # THE STOPPING RULE IS A CYCLE, NOT A COUNT. A fixed number of tabs is a guess about how long the tab order is,
+  # and a page with more focusables than the guess reports NOT REACHABLE about a control that is perfectly
+  # reachable - a false finding, which is worse than no measurement. So: stop when the control has focus, or when
+  # focus comes back to the node it started on, which is the tab order having gone all the way round. The ceiling
+  # is only a runaway guard, and reaching it is reported as a runaway, never as unreachable.
+  $startNode = ''
+  $first = Invoke-Page '(() => { const a = document.activeElement; return a ? ((a.tagName||"").toLowerCase() + "#" + (a.id||"") + "[" + (a.getAttribute("role") || a.tagName.toLowerCase()) + "]") : "none"; })()'
+  if ($first) { $startNode = [string]$first }
+  Write-Host ("keyboard: starting from '" + $startNode + "' and tabbing until the control or the order comes round")
+  for ($i = 1; $i -le $Ceiling; $i++) {
     Send-Cdp 'Input.dispatchKeyEvent' @{ type = 'rawKeyDown'; windowsVirtualKeyCode = 9; nativeVirtualKeyCode = 9; key = 'Tab'; code = 'Tab' } | Out-Null
     Send-Cdp 'Input.dispatchKeyEvent' @{ type = 'keyUp'; windowsVirtualKeyCode = 9; nativeVirtualKeyCode = 9; key = 'Tab'; code = 'Tab' } | Out-Null
     Start-Sleep -Milliseconds 150
     $raw = Invoke-Page $hitExpr
     if (-not $raw) { continue }
     try { $info = $raw | ConvertFrom-Json } catch { continue }
-    Write-Host ("keyboard: tab {0} -> id '{1}' role '{2}' name '{3}'{4}" -f $i, $info.id, $info.role, $info.label, $(if ($info.disabled) { ' (disabled)' } else { '' }))
+    Write-Host ("keyboard: tab {0} -> '{1}' role '{2}' name '{3}'{4}" -f $i, $info.node, $info.role, $info.label, $(if ($info.disabled) { ' (disabled)' } else { '' }))
+    if ($i -gt 1 -and $info.node -and $info.node -eq $startNode) {
+      Write-Host ("keyboard: the tab order came back to '" + $startNode + "' after " + $i + " tab(s) without reaching " + $Selector + ", so the control is genuinely not in it")
+      return @{ pressed = $false; tabs = $i; label = ''; why = 'unreachable' }
+    }
     if ($info.hit) {
       if ($info.disabled) { Write-Host ("keyboard: the control took focus at tab {0} but is disabled, so Enter would do nothing" -f $i); return @{ pressed = $false; tabs = $i; label = $info.label; why = 'disabled' } }
       Write-Host ("keyboard: the shipped control has focus after {0} tab(s); a person would hear '{1}'" -f $i, $info.label)
@@ -174,8 +188,8 @@ function Press-ByKeyboard {
       return @{ pressed = $true; tabs = $i; label = $info.label; why = 'enter' }
     }
   }
-  Write-Host ("keyboard: {0} Tab(s) never reached {1}, so a keyboard-only person cannot get to this control" -f $MaxTabs, $Selector)
-  return @{ pressed = $false; tabs = $MaxTabs; label = ''; why = 'unreachable' }
+  Write-Host ("keyboard: RUNAWAY - {0} Tab(s) and focus had not come back round to '{1}', so the walk was stopped. That is not a verdict about whether {2} is reachable; a tab order this long is itself worth looking at." -f $Ceiling, $startNode, $Selector)
+  return @{ pressed = $false; tabs = $Ceiling; label = ''; why = 'runaway' }
 }
 
 $spec = Get-Content -Raw -LiteralPath $ControlsPath | ConvertFrom-Json
@@ -641,16 +655,17 @@ if ($PressMode -eq 'keyboard') {
   while ((Get-Date) -lt $kbDeadline) {
     $kb = Press-ByKeyboard -Selector $kbSelector
     if ($kb -and $kb.pressed) { break }
-    if ($kb -and $kb.why -eq 'unreachable') { break }
+    if ($kb -and ($kb.why -eq 'unreachable' -or $kb.why -eq 'runaway')) { break }
     Start-Sleep -Seconds 5
   }
   if (-not $kb) { Write-Host 'COULD-NOT-PRESS: the keyboard walk never ran, so nothing here is a verdict about reachability'; exit 3 }
   if (-not $kb.pressed) {
-    if ($kb.why -eq 'disabled') { Write-Host ("KEYBOARD: NOT REACHABLE - the control took focus after " + $kb.tabs + " tab(s) but is disabled") }
-    else { Write-Host ("KEYBOARD: NOT REACHABLE - " + $kb.tabs + " Tab(s) from the top of the page never reached " + $kbSelector) }
-    exit 4
+    if ($kb.why -eq 'disabled') { Write-Host ("KEYBOARD: NOT REACHABLE - the control took focus after " + $kb.tabs + " tab(s) but is disabled"); exit 4 }
+    elseif ($kb.why -eq 'runaway') { Write-Host ("COULD-NOT-MEASURE: the tab walk hit its " + $kb.tabs + "-tab runaway guard before the order came round, so reachability was not measured"); exit 3 }
+    else { Write-Host ("KEYBOARD: NOT REACHABLE - " + $kb.tabs + " Tab(s) from the top of the page and the order came back round without reaching " + $kbSelector); exit 4 }
   }
-  Write-Host ("PRESSED: '" + $kbSelector + "' with Enter after " + $kb.tabs + " tab(s); a person would hear '" + $kb.label + "'")
+  $where = if ($kb.tabs -le 5) { 'in the first few tabs' } else { 'deeper in the page, after ' + $kb.tabs + ' tabs' }
+  Write-Host ("PRESSED: '" + $kbSelector + "' with Enter after " + $kb.tabs + " tab(s), " + $where + "; a person would hear '" + $kb.label + "'")
 }
 if ($PressMode -eq 'later') {
   # A Later row measures the other answer to the same dialog. It presses Later and nothing else, and it does
