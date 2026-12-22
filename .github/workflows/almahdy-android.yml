@@ -1160,13 +1160,11 @@ jobs:
           # THE RULE THIS FALLBACK IS THE TEMPLATE FOR: a fallback that announces itself is a fallback; one that quietly
           # substitutes is a lie with a green tick. Run 50954047291 is the worked example - the measurement could not run
           # where it was placed, and the run said so in a line a person can read instead of passing on a substituted number.
-          script: |
-            if [ -f /tmp/prev-release.apk ] && bash almahdy-android-src/gate/prev-measure.sh --apk /tmp/prev-release.apk --out /tmp/prev-measured-ms.txt; then
-              export PREV_MEASURED_MS_FILE=/tmp/prev-measured-ms.txt
-            else
-              echo "COULD-NOT-RUN: the previous build was not measured on this runner; the gate falls back to the recorded baseline and its verdict says so"
-            fi
-            PKG=com.aethon.almahdy ACT=com.aethon.almahdy/.MainActivity FRACTION=0.296 FRAME_FILL='#12161b' PAINT_REQUIRED=0 CAPTURE_SIZE=540x960 CAPTURE_DENSITY=240 CAPTURE_MODE=marks bash almahdy-android-src/gate/opening.sh
+          # ONE LINE, AND IT HAS TO BE. This action hands the script to `sh -c` one line at a time, so a multi-line if/then/fi
+          # arrives as an unterminated `if` - run 50960060228: "/usr/bin/sh: 1: Syntax error: end of file unexpected
+          # (expecting "fi")", and the opening was not measured at all. Every line of a script here must be a whole command.
+          script: >-
+            if [ -f /tmp/prev-release.apk ] && bash almahdy-android-src/gate/prev-measure.sh --apk /tmp/prev-release.apk --out /tmp/prev-measured-ms.txt; then export PREV_MEASURED_MS_FILE=/tmp/prev-measured-ms.txt; else echo "COULD-NOT-RUN: the previous build was not measured on this runner; the gate falls back to the recorded baseline and its verdict says so"; fi; PKG=com.aethon.almahdy ACT=com.aethon.almahdy/.MainActivity FRACTION=0.296 FRAME_FILL='#12161b' PAINT_REQUIRED=0 CAPTURE_SIZE=540x960 CAPTURE_DENSITY=240 CAPTURE_MODE=marks bash almahdy-android-src/gate/opening.sh
       # Same rule as the API 33 leg: the frames are photographs of the yard's screen, so they stay on
       # the runner and this step says what they were and how big.
       - name: Say what was captured on Android 11, without publishing it
@@ -1732,7 +1730,11 @@ jobs:
       - name: Say what the two rows measured, without publishing it
         if: always()
         run: |
-          for f in ev-airplane/*.png; do [ -f "$f" ] && echo "evidence: $f ($(stat -c%s "$f") bytes)"; done
+          if ! ls ev-airplane/*.png >/dev/null 2>&1; then
+            echo "no screenshot was captured, so there is nothing to look at: the rows above say why they did not run"
+            exit 1
+          fi
+          for f in ev-airplane/*.png; do echo "evidence: $f ($(stat -c%s "$f") bytes)"; done
 
   publish-not-skipped:
     needs: [android, opening-pre12, publish]
