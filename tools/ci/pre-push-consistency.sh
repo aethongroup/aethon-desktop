@@ -125,6 +125,13 @@ workflow-yaml: a workflow GitHub would refuse|python3 tools/ci/check-workflows.p
 # This runs the generator and asserts only that it gets past loading its own module, with a planted copy
 # that must go red, so a network failure is not mistaken for a defect and a missing import cannot pass.
 generator-loads: the download generator loads its own module|bash tools/tests/derive-downloads-loads.sh|tools/release/
+# tools/release/worker-vars-drift.py has two readers of one wrangler config, and on 2026-12-22 they disagreed:
+# the tomllib path did not know [[analytics_engine_datasets]], so aethon-dl and datum-dl - which both declare
+# DL_ANALYTICS there - were reported "LIVE and not declared" on runs 51103448588 and 51105145797, and the
+# download lane's deploy stopped. The fix is on main; this fixture is the rule that keeps it. It reads a
+# config with that table and asserts the binding is not called drift, asserts real drift still fails, and
+# asserts declared() reads TABLE_KIND instead of carrying a list of its own.
+vars-drift-tables: both readers of a wrangler config know every binding table|bash tests/worker-vars-drift-tables.sh|tools/release/
 # One reference implementation of "ask on the control", copied verbatim into each product. Three
 # implementations with three behaviours is the defect; a copy that drifts from the reference is how it comes
 # back. The check exits 3 when it cannot locate the reference or the manifest, and this runner treats a
