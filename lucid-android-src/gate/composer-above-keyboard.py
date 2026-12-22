@@ -219,6 +219,17 @@ def main():
         print('usage: composer-above-keyboard.py FRAME [--dpr N] [--max-gap-dp N] [--composer-bottom PX] | --self-test', file=sys.stderr)
         return 3
     frame = args[0]
+    if '--keyboard-top' in args:
+        # One number, for the probe that puts every keyboard figure in one block. It prints the keyboard's
+        # top edge in device pixels, or nothing readable as a number when there is no keyboard in the frame.
+        img = read_ppm(frame)
+        if img is None:
+            print('UNREADABLE')
+            return 3
+        w, h, buf = img
+        top = keyboard_top(w, h, buf)
+        print(top if top is not None else 'NONE')
+        return 0 if top is not None else 2
     dpr = 2.628
     max_gap = MAX_GAP_DP
     cb = None

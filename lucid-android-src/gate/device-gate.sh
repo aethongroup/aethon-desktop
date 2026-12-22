@@ -380,6 +380,32 @@ keyboard_above_check() {
     *) note "COULD-NOT-RUN: the composer's position against the keyboard could not be read at ${CSSW} CSS px (exit ${rc}); the run carries on and this check is not evidence either way"; return 0 ;;
   esac
 }
+# ONE BLOCK PER WIDTH, EVERY KEYBOARD NUMBER AT THE SAME INSTANT. Twice tonight a fix was fitted to a gap
+# instead of measured: the density multiply that turned 299 into 785, and the navigation-bar subtraction that
+# was 0 at 411 and moved 360 the wrong way. Both were arithmetic that fit. This probe prints the shell's
+# numbers and the frame's own reading side by side, with the keyboard up and again with it down, so the
+# relationship is visible rather than inferred - and a number that does not change when the keyboard closes
+# is the one that was lying.
+kb_probe() {
+  local w="$CSSW" frame line top
+  probe_one() { # <state>
+    frame="$OUT/_probe-${1}-${w}.png"
+    adb_t exec-out screencap -p > "$frame" 2>/dev/null
+    line=$(adb_t logcat -d 2>/dev/null | grep 'insets status=' | tail -1 | tr -d '\r')
+    top=$(python3 "$(dirname "$0")/composer-above-keyboard.py" "$frame" --keyboard-top 2>/dev/null || echo "?")
+    echo "    ${1}: frame keyboard top edge = ${top}"
+    echo "    ${1}: shell last insets line = ${line:-<none>}"
+  }
+  echo "  === keyboard probe at ${w} css px"
+  adb_t shell input keyevent 4 >/dev/null 2>&1; sleep 2
+  probe_one down
+  ensure_app "probe" >/dev/null 2>&1 || true
+  tap_in_app "$(composer_xy "$w")" "the composer for the probe" >/dev/null 2>&1 || true
+  sleep 3
+  probe_one up
+  adb_t shell input keyevent 4 >/dev/null 2>&1; sleep 1
+}
+
 focus_composer() {
   local xy
   ensure_app "composer" || return 1
@@ -650,6 +676,8 @@ resumed | tee "$OUT/resumed.txt" | sed 's/^/  /'
 grep -q "$PKG" "$OUT/resumed.txt" || fail "the app is not the resumed activity after launch"
 
 echo "=== 5. the composer, and a chat send at ${CSSW}px"; elapsed
+# The probe runs before the checks at this width, so its block is in the log whatever the checks then decide.
+kb_probe
 SENT=0
 if [ "$PAINTED" = 1 ] && focus_composer; then
   shot 05-composer-focused
