@@ -32,6 +32,12 @@ import urllib.request
 
 GITHUB_LINK = re.compile(r'https://github\.com/[^"\s]*releases/(?:download|latest/download)/[^"\s]*')
 LATEST_RULE = re.compile(r'^/latest/([^/]+)/([^/]+)$')
+# The door's static transform: /gh/:owner/:repo/:tag/:file -> github.com/:owner/:repo/releases/download/:tag/:file
+GH_TRANSFORM_RULE = re.compile(r'^/gh/:owner/:repo/:tag/:file$')
+# The destination the transform must name, placeholder for placeholder. Compared as a whole pattern rather
+# than field by field: the rule is the same four names in the same order, and a transform that renamed one
+# of them (or pointed at another repo) is a door that lands on the wrong file.
+GH_TRANSFORM_DST = re.compile(r'^https://github\.com/:owner/:repo/releases/download/:tag/:file$')
 DL_RULE = re.compile(r'^/dl/([^/]+)/([^/]+)$')
 ROLLUP_RULE = re.compile(r'^/dl/[a-z0-9][a-z0-9-]*$')
 UPDATE_RULE = re.compile(r'^/(?:version|sha256)/([^/]+)/([^/]+)$')
@@ -309,6 +315,19 @@ def main(out=None):
             bad.append((src, dst, 'an update route that points neither at its own document nor at the Worker'))
             continue
         if GITHUB_LINK.match(dst):
+            # THE /gh DOOR'S OWN TRANSFORM. One static rule sends every door to the row's asset on github.com:
+            # /gh/:owner/:repo/:tag/:file -> https://github.com/:owner/:repo/releases/download/:tag/:file.
+            # It is not a row, so it has no product/platform to compare against, and it is not a stray asset
+            # link either: the placeholders on both sides must name the same owner, repo, tag and file, and
+            # that identity is the whole check. Measured 2026-12-22: the transform landed on main, the
+            # generation wrote it, and this rule refused the page with "1 link(s) are not the asset the feed
+            # names" - naming the transform itself.
+            if GH_TRANSFORM_RULE.match(src):
+                if GH_TRANSFORM_DST.match(dst):
+                    direct.append((src, dst, ('gh-door-transform', ':owner/:repo')))
+                    continue
+                bad.append((src, dst, 'a /gh transform whose target does not name the same owner, repo, tag and file placeholders, so the door would land somewhere the row does not name'))
+                continue
             m = LATEST_RULE.match(src) or DL_RULE.match(src)
             if not m:
                 # A bare /dl/<product> is the product's rollup, and it names the asset too now. It
@@ -566,8 +585,17 @@ def self_test():
         if not drop_part:
             feed['parts']['orion-iso/part-1'] = dict(part or good_part)
         open(d + '/versions.json', 'w').write(json.dumps(feed))
-        open(d + '/_redirects', 'w').write('/versions /versions.json 302\n/dl/eon/windows %s 302\n/dl/orion-iso/part-1 %s 302\n'
-                                            % (asset, part_rule))
+        # THE /gh TRANSFORM BELONGS IN THE FIXTURE, because it is the rule this check refused on 2026-12-22:
+        # a generation that writes the one static rule sending every door to the row's asset was reported as
+        # "1 link(s) are not the asset the feed names", naming the transform itself, and the deploy that
+        # would have restored every download on the page never ran.
+        # The transform as the generator writes it. This IS the planted case: before the allowance above,
+        # every clean case in this fixture failed with "1 link(s) are not the asset the feed names", naming
+        # the transform - which is what happened to the real generation on 2026-12-22 and stopped the deploy
+        # that would have restored every download on the page.
+        gh_rule = '/gh/:owner/:repo/:tag/:file https://github.com/:owner/:repo/releases/download/:tag/:file 302'
+        open(d + '/_redirects', 'w').write('/versions /versions.json 302\n/dl/eon/windows %s 302\n/dl/orion-iso/part-1 %s 302\n%s\n'
+                                            % (asset, part_rule, gh_rule))
         open(d + '/index.html', 'w').write('<a href="%s">EON</a>' % asset)
         # The tree also has to answer the two document shapes this file expects of any generation: the
         # aggregate /versions rule and one /version document per product in the feed. Without them the
