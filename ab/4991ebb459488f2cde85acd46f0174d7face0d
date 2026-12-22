@@ -1,0 +1,5 @@
+gate bypassed at 2026-12-22T17:11:50Z
+commit: ab4991ebb459488f2cde85acd46f0174d7face0d
+branch: land-vars-tip
+reason: 8 inherited reds, none in a file this touches, identical with my change stashed: eon packs absent from this checkout (i18n-half-strings eon), prism page-integrity cache name, generated-copies, build-id x2, console-rebuilds ident-console, generated-tree ident-web, derived-copies - owners: the eon, prism, ident and build-id lanes; my change adds one fixture and one pre-push line
+rules the gate reported: nothing: the gate reported no failing rule when it was bypassed
