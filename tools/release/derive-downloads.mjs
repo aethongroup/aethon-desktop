@@ -180,7 +180,7 @@ if (NO_CHECK_LINKS && !process.argv.includes('--allow-dropped-fields')) {
 }
 const CHECK_LINKS = !NO_CHECK_LINKS;
 console.log(`link check: ${CHECK_LINKS ? 'on - every row that names a file is fetched and the bytes hashed' : 'OFF - this generation publishes nothing (--no-check-links with --allow-dropped-fields)'}`);
-import { carryDisagreement, classifyCarriedLong } from './carry-verdict.mjs';
+import { carryDisagreement, classifyCarriedLong, carryComparison, staleComparisons, COMPARISON_FIELDS } from './carry-verdict.mjs';
 const ASSETS_OUT = arg('assets', null) ? resolve(String(arg('assets', null))) : null;
 // Whether this run writes a tree somebody will serve, and which of the two trees it is. The answer
 // decides one thing below: whether a missing /latest family is a warning or a refusal. On the page a
@@ -349,7 +349,7 @@ function compareVersions(a, b) {
  * There is still no product-level version anywhere in this file, on purpose: the desktop, Android and web
  * lines move independently, and a bare number answered whichever line published last.
  */
-function annotateAgainstSite(platforms, site) {
+function annotateAgainstSite(platforms, site, measuredAt = null) {
   if (!site || !site.declared) return;
   const readFrom = site.versionSource || site.app || 'the product site';
   for (const os of Object.keys(platforms)) {
@@ -358,11 +358,12 @@ function annotateAgainstSite(platforms, site) {
     const cmp = compareVersions(row.version, site.declared);
     if (cmp === 'unparsed') {
       row.notComparable = { row: row.version, site: site.declared, readFrom,
-        why: 'the two numbers are not both x.y.z, so they were not compared' };
+        why: 'the two numbers are not both x.y.z, so they were not compared',
+        ...(measuredAt ? { measuredAt } : {}) };
       continue;
     }
-    if (cmp < 0) row.behind = { row: row.version, site: site.declared, readFrom };
-    else if (cmp > 0) row.aheadOfSite = { row: row.version, site: site.declared, readFrom };
+    if (cmp < 0) row.behind = { row: row.version, site: site.declared, readFrom, ...(measuredAt ? { measuredAt } : {}) };
+    else if (cmp > 0) row.aheadOfSite = { row: row.version, site: site.declared, readFrom, ...(measuredAt ? { measuredAt } : {}) };
   }
 }
 
@@ -1538,6 +1539,23 @@ if (process.argv.includes('--self-test')) {
     if (carryDisagreement(noted, { disagreement: { fresh: true } }, '/latest/forge/windows', unread)) {
       failures.push('a fresh note this generation was overwritten by a carried one');
     }
+
+    // A comparison field is carried only when the site was not read this generation, and it keeps the date it
+    // was measured. The case that makes it fail is 2026-12-22: a spent allowance meant no site reading, seven
+    // notComparable fields vanished from the generation, and the deploy was refused for claiming less.
+    const cmpField = { row: '2.2.83', site: '2.2.80', readFrom: 'https://ident.test/version.json', measuredAt: '2026-12-22T10:00:00.000Z' };
+    const carriedCmp = carryComparison(cmpField, false, '2026-12-22T09:00:00.000Z');
+    if (!carriedCmp) failures.push('a comparison the site could not re-measure was dropped instead of carried');
+    else {
+      if (carriedCmp.measuredAt !== '2026-12-22T10:00:00.000Z') failures.push('a carried comparison lost the date it was measured, so its age cannot be judged: ' + carriedCmp.measuredAt);
+      if (carriedCmp.carried_count !== 1) failures.push('a carried comparison did not count its generations: ' + carriedCmp.carried_count);
+      if (!/^Not measured since 2026-12-22T10:00:00\.000Z/.test(String(carriedCmp.note))) failures.push('a carried comparison does not say when it was measured in the sentence a reader sees: ' + carriedCmp.note);
+    }
+    if (carryComparison(cmpField, true, null)) failures.push('a comparison was carried even though the site WAS read, so a fresh reading can be overwritten by an old one');
+    const nowMs = Date.parse('2026-12-22T12:00:00.000Z');
+    if (staleComparisons([{ lastMeasured: '2026-12-21T10:00:00.000Z' }], nowMs, 24).length !== 1) failures.push('a comparison carried past the limit was not flagged, so an unmeasured row can sit in the feed for ever');
+    if (staleComparisons([{ lastMeasured: '2026-12-22T10:00:00.000Z' }], nowMs, 24).length !== 0) failures.push('a comparison carried inside the limit was flagged as stale');
+    if (staleComparisons([{ lastMeasured: null }], nowMs, 24).length !== 1) failures.push('a carried comparison with no date was treated as fresh, which is the way to never look again');
   }
 
   // A web row's version comes from its bytes, never from the live app. The case that makes it fail is the
@@ -3853,7 +3871,7 @@ for (const product of Object.keys(PRODUCTS)) {
   // names the platform: /version/<product>/<os>. Nothing downstream should have to guess which
   // platform a bare version belongs to, and nothing here will tell it wrongly.
   /* The row beside the site's own number, where the two can be compared. A field, not a state. */
-  annotateAgainstSite(platforms, webLines[product]);
+  annotateAgainstSite(platforms, webLines[product], generated);
 
   /* Exactly one answer per supported platform: here is the build, or here is why there is not. A cell
      with both is a row that says "not published" while pointing at a build, which is the same lie as
@@ -3982,6 +4000,10 @@ const droppedFields = [];
 /* Notes carried forward unread, listed so the run log says which rows rest on an earlier measurement
    rather than on this generation's. */
 const carriedNotes = [];
+/* Comparisons carried because this generation could not read the product site. Reported, and refused past
+   the staleness limit, so an unmeasured row keeps its date and cannot become a way to never look again. */
+const carriedComparisons = [];
+const STALE_COMPARISON_HOURS = 24;
 /* Notes carried more than three generations. A warning, never a refusal: the note is truthful for as long
    as it says when it was measured, and refusing on age would take the site down for a reason nobody reading
    the page could act on. */
@@ -4043,6 +4065,25 @@ if (previousFeed && previousFeed.products) {
         // note, and this guard stopped every downloads-page deploy in the org, twice in eight minutes.
         if (field === 'compare' && prevRow && nextRow && prevRow.version && nextRow.version
             && prevRow.version === nextRow.version) continue;
+        /* A comparison field is a measurement of the product's own site, and a generation that could not
+           read the site writes none of it. Measured 2026-12-22: the router's allowance was spent, every read
+           answered 429, and ident/{windows,linux,linux-deb,mac,mac-intel,android,web}.notComparable vanished
+           from the generation - so this guard refused the deploy, correctly, and the two ways out it offered
+           were both wrong. Re-walking the door spends the allowance this run exists to protect; publishing
+           the feed says ident has no comparable shape, which is false. The comparison is carried instead,
+           with the date it was last taken, and a carried one older than STALE_COMPARISON_HOURS stops the
+           run: a row nobody has been able to measure for a day is a problem, not a calm state. */
+        if (COMPARISON_FIELDS.includes(field)) {
+          const wl = webLines[product];
+          const carried = carryComparison(prevRow[field], Boolean(wl && wl.declared),
+            (previousFeed && previousFeed.generated) || null);
+          if (carried) {
+            nextRow[field] = carried;
+            carriedComparisons.push({ row: `${product}/${os}.${field}`, lastMeasured: carried.measuredAt,
+              carried_count: carried.carried_count, why: wl && wl.why ? wl.why : 'the site was not read this generation' });
+            continue;
+          }
+        }
         /* A disagreement note that vanished because the edge could not be READ is not a resolution. On
            2026-12-13 the account's Workers allowance was spent, every edge read answered 429, and the four
            FORGE notes disappeared from the generation - which the guard correctly refused, and which then
@@ -4220,6 +4261,18 @@ if (previousFeed && previousFeed.products) {
         droppedFields.push(`${product}/${os}.${field}`);
       }
     }
+  }
+}
+if (carriedComparisons.length) {
+  console.log(`comparisons carried because the product site could not be read this generation: ${carriedComparisons.length}`);
+  for (const c of carriedComparisons) console.log(`  ${c.row} (last measured ${c.lastMeasured || 'an unrecorded time'}, carried ${c.carried_count} generation(s); ${c.why})`);
+  const stale = staleComparisons(carriedComparisons, Date.now(), STALE_COMPARISON_HOURS);
+  if (stale.length) {
+    console.error(`FAIL: ${stale.length} carried comparison(s) are older than ${STALE_COMPARISON_HOURS}h, so the site has not been readable for a day and this feed would be describing a product nobody has looked at:`);
+    for (const c of stale) console.error(`  ${c.row} (last measured ${c.lastMeasured || 'an unrecorded time'})`);
+    console.error('      A carried comparison is honest while it has a date on it. Past the limit it is a measurement');
+    console.error('      problem wearing a state, and the fix is to make the site readable, not to publish over it.');
+    process.exit(1);
   }
 }
 if (droppedFields.length) {

@@ -31,3 +31,41 @@ export function classifyCarriedLong(entries, answeredRoutes) {
   }
   return { unanswered, unasked };
 }
+
+/* THE COMPARISON FIELDS ARE MEASUREMENTS, NOT FACTS ABOUT THE RELEASE.
+   `notComparable`, `behind` and `aheadOfSite` say what the product's own site stated when a generation
+   read it. A generation that could not read the site writes none of them, and on 2026-12-22 that dropped
+   seven of them from the live feed - ident/{windows,linux,linux-deb,mac,mac-intel,android,web} - because
+   the router's allowance was spent and every read answered 429. The feed-shrink guard refused the
+   generation, which is right, and then offered two wrong ways out: re-walk the door that is refusing us,
+   or publish a feed saying ident has no comparable shape. The shape exists; nobody looked.
+   So the last published comparison is carried, and it says when it was measured. */
+export const COMPARISON_FIELDS = ['notComparable', 'behind', 'aheadOfSite'];
+
+export function carryComparison(prevField, siteDeclaredThisRun, fallbackMeasuredAt = null) {
+  if (!prevField) return null;
+  if (siteDeclaredThisRun) return null;   // the site was read: this generation decides, in both directions
+  const carried = Number(prevField.carried_count) || 0;
+  const lastMeasured = prevField.measuredAt || fallbackMeasuredAt || null;
+  return {
+    ...prevField,
+    carried_forward: true,
+    carried_count: carried + 1,
+    measuredAt: lastMeasured,
+    carried_reason: `Not measured now: this generation could not read the site's version, so the comparison `
+      + `measured at ${lastMeasured || 'an unrecorded time'} is carried forward ${carried + 1} generation(s)`,
+    note: `Not measured since ${lastMeasured || 'an unrecorded time'}: the product site could not be read, so `
+      + `this is the last comparison taken, not today's`,
+  };
+}
+
+/* A carried comparison with a date on it is honest. One carried past the limit is a measurement problem
+   wearing a state, and the whole point of keeping it is that somebody notices: a row nobody has been able
+   to measure for a day must stop the run rather than sit in the feed looking calm. */
+export function staleComparisons(entries, nowMs, hours) {
+  const limit = hours * 3600 * 1000;
+  return (entries || []).filter((e) => {
+    const t = Date.parse(e.lastMeasured || '');
+    return !Number.isFinite(t) || (nowMs - t) > limit;
+  });
+}
