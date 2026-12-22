@@ -208,7 +208,7 @@ jobs:
           rm -rf /tmp/plx && mkdir -p /tmp/plx && tar xzf "/tmp/pl/$PACK.tar.gz" -C /tmp/plx
           test -f /tmp/plx/index.html || { echo "FAIL: $PACK carries no index.html at the root of its tree, so there is nothing to wrap"; exit 1; }
           cp -a /tmp/plx/. work/app/
-          cp -a /tmp/plx/app/. work/app/
+          # (the pack tarball's root is the public tree itself; the old payload laid its files under app/)
           for f in datum-mark.svg datum-mark-mono-dark.svg forge-open.js fonts/plex-arabic-400.woff2 films/b-poster.png films/b-512.mp4; do
             test -s "work/app/$f" || { echo "FAIL: the packaged app carries no $f, so the window would ask for a file the package does not hold"; exit 1; }
           done
