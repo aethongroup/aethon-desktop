@@ -205,6 +205,7 @@ jobs:
         with:
           ref: ${{ github.sha }}
       - name: The token this job needs, read before it is used
+        id: guard_cf
         # This job reads the secret and refuses when it is empty; the guard is the same refusal in one
         # place, and it leaves the marker the assertion at the end of this job asks for. Both are in this
         # job because a marker does not cross a job boundary.
@@ -591,6 +592,7 @@ jobs:
         run: node tools/release/check-deploy.mjs lucid-web
 
       - name: Deploy
+        id: deploy
         if: env.ALREADY_COVERED != '1'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
@@ -619,16 +621,41 @@ jobs:
 
       - name: The deployed site answers its API as data, not with the shell page
         if: env.ALREADY_COVERED != '1'
+        # A COULD-NOT-MEASURE MUST NOT TAKE THE REST OF THE DEPLOY WITH IT. Measured twice on 2026-12-22
+        # (51193324311 at 23:04Z and 51148185932 at 19:23Z): the account answered no Pages Function at all,
+        # this step said CANNOT MEASURE, named the control route as the alibi, and exited 3 - and because a
+        # failed step skips every later step in the job, the publish of the web download, the router ask and
+        # the surface record never ran. In both runs the site WAS deployed and correct; only the record of it
+        # was missing, and the job then ended on a second, misleading red from the secret assertion. So the
+        # verdict stays exactly what it was and stops being a wall: this step records its own exit code, the
+        # steps that write the record still run, and the last step of the job ends the run on that same code,
+        # so a run that could not measure still cannot report clean.
+        # THE STEP ALWAYS EXITS 0 AND RECORDS ITS CODE. The verdict step at the end of this job is the only
+        # place a code becomes a conclusion, so a run that could not measure still cannot report clean.
         # The fail-open class: a Pages site deployed without its Functions bundle answers every /api/* path
         # with index.html - a 200, alive-looking, wrong, and no error anywhere. One request per deploy closes
         # it. The control route is the account-wide alibi, because a 404 from a missing bundle and a 404 from
         # an account-wide Functions outage are the same bytes: the gate asks an independent route on the same
         # account before it blames this deployment, and a pass never consults the control at all.
         run: |
-          set -e
-          test -n "$SITE" || { echo "FAIL: no SITE, so there is no deployment to ask"; exit 1; }
+          set -uo pipefail
+          if [ -z "$SITE" ]; then
+            echo "FAIL: no SITE, so there is no deployment to ask"
+            echo "api_health_after_deploy=1" >> "${RUNNER_TEMP:-/tmp}/lucid-deploy-measurements.txt"
+            exit 0
+          fi
+          set +e
           ASSERT_PAGES_API_CONTROL="${{ vars.ASSERT_PAGES_API_CONTROL }}" \
             bash tools/release/assert-pages-api.sh "$SITE" /api/health --expect-json
+          rc=$?
+          set -e
+          echo "api_health_after_deploy=$rc" >> "${RUNNER_TEMP:-/tmp}/lucid-deploy-measurements.txt"
+          case "$rc" in
+            0) echo "the deployed site answered /api/health as data" ;;
+            3) echo "::notice title=API not measured::the account is not answering Pages Functions, so /api/health was not measured on this deploy. The publish, the router ask and the record still run, and this run ends on this same code so it cannot report clean." ;;
+            *) echo "::error title=The deployed site did not answer its API as data::/api/health was not data and the control route did not explain it. The publish and the record still run, so the record matches what was deployed; this run ends red." ;;
+          esac
+          exit 0
 
       - name: Preview runs stop here, and say what they deployed
         if: ${{ inputs.preview == '1' }}
@@ -671,8 +698,14 @@ jobs:
 
       - name: The API still answers as an API (no Functions bundle means the shell page answers /api/*)
         if: env.ALREADY_COVERED != '1'
+        # THE SAME STAND-DOWN AS THE STEP ABOVE, for the same two runs (51193324311, 51148185932). This is
+        # the second of the job's two API measurements and it was behind the same wall: exiting 3 skipped the
+        # publish, the router ask and the record. The known-bad half stays a hard failure - a check that
+        # cannot see the shell page is a check nobody has - and it is recorded as a failure rather than
+        # raised here, because the verdict step at the end is where a code becomes a conclusion.
         run: |
-          set -e
+          set -uo pipefail
+          MEAS="${RUNNER_TEMP:-/tmp}/lucid-deploy-measurements.txt"
           # A preview alias is a static deployment: Pages serves the Functions bundle from the production
           # deployment, and the alias answers 404 for /api/health by platform design (measured on run
           # 48525749644: 404, text/html, 16139 bytes - the 404 page, not a bundle). So a preview cannot
@@ -682,10 +715,18 @@ jobs:
           if [ "${PREVIEW}" = 1 ]; then echo "NOT CHECKED (preview): /api/health is served by the production deployment's Functions bundle, and this alias answers 404 for it by platform design, so this run cannot judge the API"; exit 0; fi
           # Known-bad case first: the shell page must FAIL this check, or the check proves nothing.
           if ASSERT_PAGES_API_CONTROL="${{ vars.ASSERT_PAGES_API_CONTROL }}" bash tools/release/assert-pages-api.sh "$SITE" / >/tmp/api-bad.txt 2>&1; then
-            cat /tmp/api-bad.txt; echo 'FAIL: the API check passed on the shell page, so it cannot be trusted'; exit 1
+            cat /tmp/api-bad.txt
+            echo 'FAIL: the API check passed on the shell page, so it cannot be trusted'
+            echo "api_check_selftest=1" >> "$MEAS"
+            exit 0
           fi
           echo 'the check refuses the shell page, as it must'
+          set +e
           ASSERT_PAGES_API_CONTROL="${{ vars.ASSERT_PAGES_API_CONTROL }}" bash tools/release/assert-pages-api.sh "$SITE" api/health --expect-json
+          rc=$?
+          set -e
+          echo "api_health_confirmed=$rc" >> "$MEAS"
+          exit 0
 
       - name: Prove it against the change itself
         if: env.ALREADY_COVERED != '1'
@@ -775,6 +816,7 @@ jobs:
           exit $fail
 
       - name: The token this job needs, read before it is used
+        id: guard_release
         # THIS JOB IS WHERE THE TOKEN IS USED, so the guard belongs here and nowhere else. The marker
         # it leaves lives in this job's $RUNNER_TEMP: a call in another job cannot be seen by the
         # assertion at the end of this one, and a call in a job that reads no secret is a read that
@@ -1141,7 +1183,12 @@ jobs:
       # environment, so the host records this run's commit. alhayat's record takes its site tree's
       # commit instead because its host names bench-alhayat's.
       - name: Record it, so provenance can trace this surface to this run
-        if: env.ALREADY_COVERED != '1' && inputs.preview != '1'
+        if: always() && env.ALREADY_COVERED != '1' && inputs.preview != '1' && steps.deploy.outcome == 'success'
+        # THE RECORD FOLLOWS THE DEPLOY, NOT THE MEASUREMENTS. A measurement that could not be taken (the
+        # account answering no Pages Function, say) used to skip this step, so a deploy that really happened
+        # left no line saying it did - and the next reader had a run marked failure and no record to set
+        # against it. The deploy's own outcome is what makes a record true; a red measurement does not make
+        # the deployment not have happened, and the run is still red where the measurement said so.
         shell: bash
         env:
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
@@ -1157,7 +1204,7 @@ jobs:
         id: rec
 
       - name: Commit the line
-        if: env.ALREADY_COVERED != '1' && inputs.preview != '1' && steps.rec.outcome == 'success'
+        if: always() && env.ALREADY_COVERED != '1' && inputs.preview != '1' && steps.deploy.outcome == 'success' && steps.rec.outcome == 'success'
         shell: bash
         run: |
           set -euo pipefail
@@ -1172,9 +1219,64 @@ jobs:
         if: always() && env.ALREADY_COVERED != '1'
         # The half that survives the next workflow: a run that never called the guard cannot report
         # success, because this step asks for the marker the guard leaves and exits 3 without it.
-        run: bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN
+        #
+        # AND IT STANDS DOWN OUT LOUD WHEN THE JOB NEVER REACHED THE READ. Before this, a step failing
+        # earlier skipped the read, and this assertion then said "this run never read RELEASE_TOKEN" - a red
+        # about a guard nothing ever asked to do anything, printed under a run whose real red was one step
+        # above it (51193324311, 51148185932, both 2026-12-22). A job that never reached the consumer
+        # produced nothing with that token, so there is no marker to ask for and the failure above is the
+        # verdict. A read step that was DELETED is not skipped - it is absent - so the assertion still fires
+        # on it, which is the case this check exists for.
+        run: |
+          set -uo pipefail
+          if [ "${{ steps.guard_release.outcome }}" = "skipped" ]; then
+            echo "NOT CHECKED: the step that reads RELEASE_TOKEN was skipped, because a step before it failed. Nothing this job produced used that token, so there is no marker to ask for, and the red above is the verdict."
+            exit 0
+          fi
+          bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN
       - name: Every secret this job needed was read through the guard
         shell: bash
         if: always() && env.ALREADY_COVERED != '1'
-        run: bash tools/ci/require-secret.sh --assert-guarded CF_API_TOKEN
+        run: |
+          set -uo pipefail
+          if [ "${{ steps.guard_cf.outcome }}" = "skipped" ]; then
+            echo "NOT CHECKED: the step that reads CF_API_TOKEN was skipped, because a step before it failed. Nothing this job produced used that token, so there is no marker to ask for, and the red above is the verdict."
+            exit 0
+          fi
+          bash tools/ci/require-secret.sh --assert-guarded CF_API_TOKEN
+      - name: The verdict this run ends on, from the API measurements
+        # THE ONLY PLACE A MEASUREMENT CODE BECOMES A CONCLUSION. The two API steps above no longer fail the
+        # job on their own: they append "<name>=<exit>" to one file in $RUNNER_TEMP (which survives between
+        # steps of a job, the same way the secret guard's marker does) and exit 0. That is what lets the
+        # publish, the router ask and the record run on a deploy whose API could not be measured - and this
+        # step is what stops that from being a pass. 0 is measured; 3 is could-not-run and ends the run on 3
+        # with the sentence naming what was not measured; anything else is the fail-open class and ends it red.
+        if: always() && env.ALREADY_COVERED != '1'
+        run: |
+          set -uo pipefail
+          f="${RUNNER_TEMP:-/tmp}/lucid-deploy-measurements.txt"
+          if [ ! -s "$f" ]; then
+            echo "NOT CHECKED: no API measurement ran in this job, because a step before them failed. Nothing about the API is concluded, and the red above is the verdict."
+            exit 0
+          fi
+          worst=0
+          while IFS='=' read -r name rc; do
+            [ -n "$name" ] || continue
+            case "$rc" in
+              0) echo "measured: $name answered as data" ;;
+              3) echo "COULD-NOT-RUN: $name was not measured on this deploy"
+                 [ "$worst" = 1 ] || worst=3 ;;
+              *) echo "FAIL: $name did not come back as data (exit $rc)"
+                 worst=1 ;;
+            esac
+          done < "$f"
+          if [ "$worst" = 1 ]; then
+            echo "FAIL: an API measurement on this deploy did not come back as data, and the control route did not explain it. The deploy, the publish and the record above still happened, so the site's record matches what was deployed."
+            exit 1
+          fi
+          if [ "$worst" = 3 ]; then
+            echo "COULD-NOT-RUN: the account is not answering Pages Functions, so /api/health was not measured on this deploy and nothing about the API is concluded. The deploy, the publish, the router ask and the record above are what this run produced; grade the API again once the account answers as data."
+            exit 3
+          fi
+          echo "the deployed site answered its API as data, measured by every step that asked"
 

@@ -104,6 +104,36 @@ jobs:
           set -e
           NEWEST_SITE_COMMIT=$(git log -1 --format=%H -- lucid-web tools/release/site-zip.mjs tools/release/verify-site.mjs)
           echo "site commit in this tree: $NEWEST_SITE_COMMIT"
+          # ASK THE SITE; DO NOT INFER THE SERVED BYTES FROM A RUN'S CONCLUSION. On 2026-12-22 (run 51193324311)
+          # the deploy uploaded 1.10.131, served it, and then failed a step because the account answered no
+          # Pages Function. This step read "completed/failure" and printed "so the live site is the previous
+          # tree and nothing measured here would be about this commit" - and the live site WAS this tree:
+          # version.json named 1.10.131, vde93426 and commit 7a518afc at 23:06:01Z. A run's conclusion is a
+          # fact about the run. Which bytes the host serves is a fact only the host can state, and it states
+          # it in version.json's commit field, so that is what this step reads first.
+          SERVED_COMMIT=$(curl -sS --max-time 20 -H 'Cache-Control: no-cache' "https://lucid-aethon.pages.dev/version.json" 2>/dev/null \
+            | python3 -c "import json,sys;print(json.load(sys.stdin).get('commit') or '')" 2>/dev/null || true)
+          echo "the site itself names commit '${SERVED_COMMIT:-nothing}'"
+          if [ -n "$SERVED_COMMIT" ]; then
+            if ! git cat-file -e "${SERVED_COMMIT}^{commit}" 2>/dev/null; then git fetch -q origin "$SERVED_COMMIT" 2>/dev/null || true; fi
+            # Containment, not equality: a commit after the newest site commit can only touch files the site
+            # does not serve, so a site naming such a descendant is serving this tree's bytes. Equality alone
+            # would red on every push that touched a tool or a workflow and redeployed the same site.
+            if git cat-file -e "${SERVED_COMMIT}^{commit}" 2>/dev/null \
+               && git merge-base --is-ancestor "$NEWEST_SITE_COMMIT" "$SERVED_COMMIT"; then
+              echo "the site is serving this tree's site bytes: it names $SERVED_COMMIT, and $NEWEST_SITE_COMMIT - the newest commit that touches the site - is contained in it. Measuring the site, whatever the deploy run's own conclusion says about that run."
+              { echo "**The site names this tree**: it serves $SERVED_COMMIT, which contains $NEWEST_SITE_COMMIT."; echo; } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+              exit 0
+            fi
+          fi
+          # An unreadable version.json is not a verdict about the site. The steps after this one measure the
+          # site properly and will say if it is down; this step's only job is which kind of drift this is, and
+          # it cannot do that job with nothing to compare. Measured locally: an unset redirect target turned a
+          # passing path into a failure, which is the same class of mistake as reading a run for a site fact.
+          if [ -z "$SERVED_COMMIT" ]; then
+            echo "COULD-NOT-RUN: the site's own version.json could not be read, so which commit the host serves was not established. This is not a verdict about the site, and nothing below it is measured."
+            exit 3
+          fi
           LAST=$(gh api "repos/${{ github.repository }}/actions/workflows/lucid-web-deploy.yml/runs?per_page=1" --jq '.workflow_runs[0] | "\(.id) \(.head_sha) \(.created_at) \(.conclusion)"' 2>/dev/null || true)
           echo "last web deploy run: ${LAST:-unreadable}"
           # LAST is assigned on the line above whether or not the read worked, so there is no default to
@@ -115,7 +145,7 @@ jobs:
           fi
           if [ "$DEPLOY_SHA" != "$NEWEST_SITE_COMMIT" ]; then
             echo "::warning::THE DEPLOY WAS NEVER DISPATCHED for this tree. The newest site commit is $NEWEST_SITE_COMMIT and the last web deploy ran on $DEPLOY_SHA (run $LAST). A push deploys nothing unless the deploy workflow triggers on it."
-            { echo "**The deploy was never dispatched** for $NEWEST_SITE_COMMIT."; echo; echo "Last web deploy run: $LAST"; } >> "$GITHUB_STEP_SUMMARY"
+            { echo "**The deploy was never dispatched** for $NEWEST_SITE_COMMIT."; echo; echo "Last web deploy run: $LAST"; } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
           else
             DEPLOY_ID=$(printf '%s' "$LAST" | awk '{print $1}')
             DEPLOY_CONC=$(printf '%s' "$LAST" | awk '{print $4}')
@@ -137,13 +167,13 @@ jobs:
                   case "$STATE" in
                     completed/success) echo "the deploy finished green; measuring the site it published" ;;
                     completed/*)
-                      echo "FAIL: the deploy for this tree ($DEPLOY_ID) finished $STATE, so the live site is the previous tree and nothing measured here would be about this commit. Read that run."; exit 1 ;;
+                      echo "FAIL: the deploy for this tree ($DEPLOY_ID) finished $STATE, and the site names commit '${SERVED_COMMIT:-nothing}', which does not contain $NEWEST_SITE_COMMIT - so nothing measured here would be about this commit. Read that run."; exit 1 ;;
                     *)
                       echo "COULD-NOT-RUN: the deploy for this tree ($DEPLOY_ID) was still $STATE after 900s, so the live site may not be this tree yet. Nothing was measured, and this is not a verdict about the site."; exit 3 ;;
                   esac
                 fi ;;
               *)
-                echo "FAIL: the newest deploy for this tree ($DEPLOY_ID) finished $DEPLOY_CONC, so the live site is not this tree. Read that run."; exit 1 ;;
+                echo "FAIL: the newest deploy for this tree ($DEPLOY_ID) finished $DEPLOY_CONC, and the site names commit '${SERVED_COMMIT:-nothing}', which does not contain $NEWEST_SITE_COMMIT - so the live site is not this tree. Read that run."; exit 1 ;;
             esac
           fi
       - name: The id to compare against is derived from this tree, not read from sw.js
