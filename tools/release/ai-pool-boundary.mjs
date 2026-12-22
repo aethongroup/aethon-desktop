@@ -18,6 +18,17 @@
  * in our tree, 4006/account_quota is the allocation, pool_cooling is the door's breaker. Folding them into
  * "refused" is what sent a reader to the wrong fix twice tonight.
  *
+ * A ROW INSIDE THE BREAKER IS NOT A SAMPLE OF THE POOL. Measured 2026-12-22: the 01:24Z probe was refused
+ * locally with pool_cooling until 01:38:11Z and Cloudflare was never asked; the 01:45Z probe, outside it,
+ * reached Cloudflare and got 4006 on a model and a cell unrelated to the first. So fifteen minutes after any
+ * refusal is the earliest a probe can say anything at all, and a series that counts only 4006-versus-200 will
+ * read the cooling rows as neither. Mark them, do not count them, and do not read a cooling row as evidence
+ * about the pool or about a model id.
+ *
+ * Standing fact from that night: the pool was still empty 105 minutes into the UTC day, on the replacement
+ * model id (@cf/meta/llama-3.1-8b-instruct-fp8-fast) and on a cell that had nothing to do with the deprecated
+ * one - so the deprecation question stays open and a 4006 from any model says nothing about that model.
+ *
  *   node tools/release/ai-pool-boundary.mjs                      # one probe, appended to the default log
  *   node tools/release/ai-pool-boundary.mjs --log /tmp/p.jsonl   # somewhere else
  *   node tools/release/ai-pool-boundary.mjs --report             # print the series and the boundary so far
