@@ -37,6 +37,17 @@ on:
         type: choice
         options: ['false', 'true']
         default: 'false'
+      mac_runner:
+        # WHICH MACOS MACHINE, AS A DECLARED CHOICE. On 2026-12-22 this job sat queued on macos-15-intel with
+        # zero steps and no runner ever offered (run 51157165070, 16 minutes, then cancelled by the platform -
+        # not by this workflow: cancel-in-progress is false and nothing here calls cancel). The shared desktop
+        # workflow carries the same choice for the same reason. Empty keeps macos-15-intel, so a dispatch that
+        # names nothing behaves exactly as it did before; the guard job refuses a label this lane does not
+        # know rather than passing an unknown string to runs-on.
+        description: 'The macOS runner label. Empty keeps macos-15-intel; macos-13 is the other Intel label.'
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: read
@@ -45,8 +56,30 @@ env:
   DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
 
 jobs:
+  runner-label:
+    # A label nobody offers is a job that sits and is then dropped, which is what happened tonight. This job
+    # is the only place the list lives: two labels, both Intel, because the app this lane packages is x64.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      label: ${{ steps.pick.outputs.label }}
+    steps:
+      - id: pick
+        shell: bash
+        env:
+          WANT: ${{ inputs.mac_runner }}
+        run: |
+          set -e
+          LABEL="${WANT:-macos-15-intel}"
+          case "$LABEL" in
+            macos-15-intel|macos-13) ;;
+            *) echo "REFUSED: '$LABEL' is not a macOS label this lane knows. Use macos-15-intel (default) or macos-13." >&2; exit 1 ;;
+          esac
+          echo "this release builds on $LABEL"
+          echo "label=$LABEL" >> "$GITHUB_OUTPUT"
   mac:
-    runs-on: macos-15-intel
+    needs: runner-label
+    runs-on: ${{ needs.runner-label.outputs.label }}
     timeout-minutes: 60
     steps:
       - name: The Worker host is configured

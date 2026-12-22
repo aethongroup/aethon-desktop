@@ -36,6 +36,17 @@ on:
         required: false
         default: 'false'
         type: string
+      mac_runner:
+        # PLUMBING, NOT A DEFAULT. macos-15-intel sat queued with zero steps and no runner offered on two
+        # cuts tonight (nur-desktop 51158926106 and ident-mac 51157165070, 15 and 16 minutes, then cancelled
+        # by the platform), and the shared workflow already carries the choice for exactly that reason. Empty
+        # keeps the shared workflow's own default, so a dispatch that names nothing behaves as it always did.
+        # The shared workflow refuses a label it does not know; this passes the string through and does not
+        # widen that list.
+        description: 'The macOS runner label for the desktop leg (empty = the shared workflow default, macos-15-intel; macos-13 is the other Intel label).'
+        required: false
+        default: ''
+        type: string
       platforms:
         description: 'Which legs to build: all, or one. none builds nothing and finalizes nothing - this workflow attaches the assets its own legs built, so a release whose assets came from an earlier run cannot be published from here'
         required: false
@@ -143,6 +154,7 @@ jobs:
       platforms: ${{ inputs.platforms }}
       allow_missing: ${{ inputs.allow_missing }}
       mac_unrun_note: ${{ inputs.mac_unrun_note }}
+      mac_runner: ${{ inputs.mac_runner }}
       # Nur desktop ships Windows and Linux. Nur's Android app is a different product on a different
       # version, so the shared script's default phrase would put a false sentence in a public note.
       others_phrase: Windows and Linux
