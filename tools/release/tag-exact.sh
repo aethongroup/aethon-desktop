@@ -50,8 +50,13 @@ create_tag() {
 # given". That message sent a reader to check a credential for what was a version collision - the
 # instrument's confusion described as the world's state. So the remote is asked before anything is
 # created, and a collision is reported as a collision.
-remote_tag_sha() {  # prints the commit the tag names on the remote, or "none"
-  local tag="$1" out="" peel=""
+# Three answers, not two: the commit, "none" when the remote was asked and does not carry the tag,
+# and "unreadable" when the remote could not be asked at all. Collapsing the last two into "none" is
+# how this reported "the remote does not carry it" for a remote that was never read - the same
+# instrument confusion, one layer down. git ls-remote is the authority for the difference: it exits 0
+# with empty output when the tag is genuinely absent, and non-zero when it cannot reach the remote.
+remote_tag_sha() {  # prints the commit, "none" (asked, absent) or "unreadable" (could not ask)
+  local tag="$1" out="" peel="" asked=no
   if [ -n "$REPO" ] && command -v gh >/dev/null 2>&1 && [ -n "${GH_TOKEN:-}" ]; then
     out=$(gh api "repos/$REPO/git/ref/tags/$tag" --jq '.object.sha' 2>/dev/null) || out=""
     if [ -n "$out" ]; then
@@ -62,11 +67,15 @@ remote_tag_sha() {  # prints the commit the tag names on the remote, or "none"
       printf '%s' "$out"; return 0
     fi
   fi
-  peel=$(git ls-remote --tags origin "refs/tags/$tag^{}" 2>/dev/null | awk '{print $1}' | head -1)
-  out=$(git ls-remote --tags origin "refs/tags/$tag" 2>/dev/null | awk '{print $1}' | head -1)
+  local lsout
+  if lsout=$(git ls-remote --tags origin "refs/tags/$tag^{}" "refs/tags/$tag" 2>/dev/null); then
+    asked=yes
+    peel=$(printf '%s\n' "$lsout" | awk '/\^\{\}$/{print $1; exit}')
+    out=$(printf '%s\n' "$lsout" | awk '!/\^\{\}$/{print $1; exit}')
+  fi
   if [ -n "$peel" ]; then printf '%s' "$peel"; return 0; fi
   if [ -n "$out" ]; then printf '%s' "$out"; return 0; fi
-  printf 'none'
+  if [ "$asked" = yes ]; then printf 'none'; else printf 'unreadable'; fi
 }
 
 release_state() {  # a human sentence about the release on that tag, or empty when there is none
@@ -87,6 +96,13 @@ judge() {
   if [ "$have" = none ]; then
     # Not in this checkout is not the same as not in the repository.
     remote=$(remote_tag_sha "$tag")
+    if [ "$remote" = unreadable ]; then
+      echo "COULD NOT LOOK: this checkout does not carry $tag and the remote could not be asked, so"
+      echo "      whether the tag already exists is unknown. Creating it now could collide with a"
+      echo "      published version, so nothing was created. The instrument is the remote read"
+      echo "      (gh api with GH_TOKEN, then git ls-remote origin), not the tag and not the version."
+      return 3
+    fi
     if [ "$remote" != none ]; then
       echo "note: $tag exists on the remote; this checkout had not fetched it"
       have="$remote"
@@ -98,6 +114,12 @@ judge() {
       if ! create_err=$(create_tag "$tag" "$want" 2>&1); then
         # Ask again before reporting: a create that lost a race with another run is a collision too.
         again=$(remote_tag_sha "$tag")
+        if [ "$again" = unreadable ]; then
+          echo "COULD NOT LOOK: creating tag $tag at $want failed, and the remote could not be asked"
+          echo "      afterwards, so a collision and a credential problem cannot be told apart."
+          echo "      the create call said: ${create_err:-no output}"
+          return 3
+        fi
         if [ "$again" != none ]; then
           have="$again"
           echo "note: $tag was created by something else while this step ran"
