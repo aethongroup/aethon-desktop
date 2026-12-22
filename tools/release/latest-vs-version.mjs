@@ -314,6 +314,22 @@ export async function check({ site = DEFAULT_SITE, deployment = null, products =
     }
     const versionTag = ver.tag || ver.version || null;
     const latestTag = tagIn(latest.url);
+    /* A RETIRED PRODUCT IS EXPECTED TO DISAGREE WITH ITSELF. Its /version answer is its own last build, because
+       that is what makes the retirement a no-op to the copy still installed, while its /latest link goes to the
+       app that replaced it. So the comparison is against the SUCCESSOR's version, and a row that says retired_of
+       is measured that way instead of being reported as a link handing out another build. */
+    if (want && want.retired_of) {
+      let succVer = null;
+      try { succVer = await fetchJson(`${versionBase}/version/${want.retired_of}/${os}`); } catch { succVer = null; }
+      const succTag = succVer && (succVer.tag || succVer.version || null);
+      if (!succTag) {
+        return { verdict: 'unmeasured', tag: latestTag, size: null, text: `  COULD-NOT-RUN ${name}/${os}: this product is retired in favour of ${want.retired_of}, and the successor's version document could not be read, so whether /latest lands on the successor was not measured` };
+      }
+      if (latestTag && latestTag === succTag) {
+        return { verdict: 'ok', tag: latestTag, size: null, text: `  ok   ${name}/${os}: retired in favour of ${want.retired_of}, and /latest serves the successor's ${succTag} while /version keeps this product's own ${versionTag} - the two answers differ on purpose` };
+      }
+      return { verdict: 'fail', tag: latestTag, size: null, text: `  FAIL ${name}/${os}: retired in favour of ${want.retired_of}, whose version is ${succTag}, but /latest lands on ${latestTag || latest.url} - a link to a build that is not the successor's` };
+    }
     if (!latestTag) {
       const servedFile = fileIn(latest.url);
       if (servedFile && want.file && servedFile === want.file) {

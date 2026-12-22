@@ -3658,6 +3658,15 @@ const addAliasRows = () => {
     if (!all[target] || all[alias]) continue;
     all[alias] = Object.assign({}, all[target], { product: alias, alias_of: target });
   }
+  /* A RETIRED PRODUCT KEEPS ITS OWN ROW AND SAYS WHERE IT WENT. Its /version answer is its own last build (the
+     no-op the shipped client needs) while its /dl and /latest links go to the successor, so a comparison gate
+     that expects the two to agree has to be told which of the two shapes it is looking at. retired_of is that
+     sentence, and it is what latest-vs-version reads to compare the link against the successor instead. */
+  for (const [oldName, spec] of Object.entries(RETIRED_REDIRECTS)) {
+    if (!all[oldName] || !spec || !spec.to) continue;
+    all[oldName].retired_of = spec.to;
+    if (spec.message) all[oldName].retired_message = spec.message;
+  }
 };
 /* Rows whose file the door would not hand out for the same release. Empty on a healthy generation; a name here
    stops the run, because a page that names one file and a door that serves another is the defect a person
