@@ -370,7 +370,14 @@ jobs:
                       "tools/release/datum-dl-worker/wrangler.datum-dl.toml datum-dl"; do
             set -- $pair
             echo "== $2"
-            python3 tools/release/worker-vars-drift.py --config "$1" --worker "$2" || rc=$?
+            # GH_TOKEN IS LIVE-ONLY ON PURPOSE AND ALWAYS WILL BE. A Worker secret is set with `wrangler secret put` and is
+            # never declared in a config file, so the drift check can never see it as declared - it is named here the way
+            # the room lane names BRIDGE_URL and BRIDGE_KEY. Measured 2026-12-22 on run 51100993560: without this the check
+            # reported it as "LIVE and not declared" on both router workers, which is true of every secret in every Worker
+            # and is not drift. DL_ANALYTICS is deliberately NOT excused here: it is declared in
+            # [[analytics_engine_datasets]], and the reason it looked undeclared was this check's own parser, which is
+            # fixed in tools/release/worker-vars-drift.py rather than excused in a list.
+            python3 tools/release/worker-vars-drift.py --config "$1" --worker "$2" --allow-live-only GH_TOKEN || rc=$?
           done
           # 3 is could-not-run: the settings could not be read, so nothing about the vars was established.
           [ "$rc" -eq 3 ] && { echo "::warning::the live vars were not read, so this deploy cannot say they match the configs"; exit 0; }

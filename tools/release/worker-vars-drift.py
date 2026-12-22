@@ -122,7 +122,14 @@ def declared(config_path):
     return out
 
 
-TABLE_KIND = {'kv_namespaces': 'kv', 'd1_databases': 'd1', 'r2_buckets': 'r2', 'queues': 'queue'}
+# EVERY BINDING TABLE WRANGLER CAN DECLARE, not the four this started with. Measured 2026-12-22 on run
+# 51100993560: the router's config declares DL_ANALYTICS in [[analytics_engine_datasets]] and this map did not
+# know that table, so the binding was read as absent from the config and reported as LIVE AND NOT DECLARED - a
+# true fact about the parser wearing the words of a real finding. A binding table missing from this map turns
+# every correct deploy into a red, and a red that is wrong teaches the next person to bypass the check.
+TABLE_KIND = {'kv_namespaces': 'kv', 'd1_databases': 'd1', 'r2_buckets': 'r2', 'queues': 'queue',
+              'analytics_engine_datasets': 'analytics_engine', 'services': 'service',
+              'vectorize': 'vectorize', 'hyperdrive': 'hyperdrive', 'dispatch_namespaces': 'dispatch'}
 VARS_KEY = __import__('re').compile(r'^\s*([A-Za-z0-9_]+)\s*=')
 
 
