@@ -674,6 +674,7 @@ jobs:
           cd ..
           # No --commit-dirty here. The tree is the commit; the flag would be a claim about it that nobody
           # checked, and it was the flag that let a dirty upload look ordinary.
+          bash tools/release/toolchain-floor.sh --node-floor 22.12 --tool 'wrangler@4' || exit 3
           npx --yes wrangler@4 pages deploy site-src/site --project-name alhayat --branch main \
             --commit-hash "$SITE_COMMIT" --commit-message "publish: $VERSION" 2>&1 | tee /tmp/wr.log | tail -6
           DEP=$(grep -oE 'https://[a-z0-9]+\.alhayat-789\.pages\.dev' /tmp/wr.log | head -1)

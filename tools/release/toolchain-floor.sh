@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Assert the runtime this step will actually use clears the floor its tool declares.
+#
+# A tool that refuses to start is not a build that is wrong, and a red run that shows the tool's own
+# refusal reads exactly like a red build. Measured 2026-12-22: datumhq-deploy ran `npx wrangler@4`
+# on a runner pinned to node 20 and wrangler answered "Wrangler requires at least Node.js v22.12.0.
+# You are using v20.20.2" - the site's own gates had all passed above it, and the run said nothing
+# about a toolchain. So the floor is asserted here, before the tool runs, with a named verdict.
+#
+# usage: toolchain-floor.sh --node-floor 22.12 --tool 'wrangler@4'
+# exit 3 is the could-not-run class: the instrument is the runner's node, not the thing being built.
+set -u
+NODE_FLOOR=""; TOOL=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --node-floor) NODE_FLOOR="${2:-}"; shift 2 ;;
+    --tool)       TOOL="${2:-}";       shift 2 ;;
+    *) echo "usage: toolchain-floor.sh --node-floor X.Y[.Z] --tool NAME"; exit 2 ;;
+  esac
+done
+[ -n "$NODE_FLOOR" ] && [ -n "$TOOL" ] || { echo "usage: toolchain-floor.sh --node-floor X.Y[.Z] --tool NAME"; exit 2; }
+
+if ! command -v node >/dev/null 2>&1; then
+  echo "TOOLCHAIN BELOW FLOOR: $TOOL declares Node >= $NODE_FLOOR and this runner has no node on PATH,"
+  echo "      so the tool cannot start. This is a fact about the runner, not about what is being built."
+  exit 3
+fi
+NODE_PATH_RESOLVED=$(command -v node)
+have=$(node -p 'process.versions.node' 2>/dev/null) || have=""
+if [ -z "$have" ]; then
+  echo "TOOLCHAIN BELOW FLOOR: $TOOL declares Node >= $NODE_FLOOR and the node at $NODE_PATH_RESOLVED"
+  echo "      would not report its version, so the floor cannot be checked. The instrument is the node"
+  echo "      on PATH; a tool refusing after this point would be indistinguishable from a bad build."
+  exit 3
+fi
+if ! awk -v h="$have" -v n="$NODE_FLOOR" 'BEGIN{
+      split(h,a,"."); split(n,b,".");
+      for (i=1;i<=3;i++){ x=a[i]+0; y=b[i]+0; if (x>y) exit 0; if (x<y) exit 1 }
+      exit 0 }'; then
+  echo "TOOLCHAIN BELOW FLOOR: $TOOL declares Node >= $NODE_FLOOR; this runner resolves node v$have"
+  echo "      at $NODE_PATH_RESOLVED. The tool will refuse when it starts, and that refusal is not a"
+  echo "      finding about the build. Move the runner's node up, or pin a tool version whose floor it clears."
+  exit 3
+fi
+echo "toolchain: node v$have at $NODE_PATH_RESOLVED clears the $TOOL floor of $NODE_FLOOR"

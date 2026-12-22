@@ -564,6 +564,7 @@ jobs:
           fi
           echo "SITE=$SITE" >> "$GITHUB_ENV"
           echo "BRANCH=$BRANCH" >> "$GITHUB_ENV"
+          bash tools/release/toolchain-floor.sh --node-floor 22.12 --tool 'wrangler@4' || exit 3
           npx --yes wrangler@4 pages deploy lucid-web --project-name=lucid-aethon --branch="$BRANCH" --commit-dirty=$([ -z "$(git status --porcelain -- lucid-web)" ] && echo false || echo true) 2>&1 | tee /tmp/deploy.txt
           grep -qE 'Deployment complete|Success' /tmp/deploy.txt || { echo 'FAIL: wrangler did not report a completed deployment'; exit 1; }
           grep -qF 'lucid-aethon.pages.dev' /tmp/deploy.txt || { echo 'FAIL: the deploy output named no pages.dev URL, so which site this run touched cannot be established'; exit 1; }

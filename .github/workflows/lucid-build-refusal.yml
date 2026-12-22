@@ -79,6 +79,7 @@ jobs:
           set -euo pipefail
           test -n "$CLOUDFLARE_API_TOKEN" || { echo 'FAIL: CF_API_TOKEN is not set for this repository'; exit 1; }
           BRANCH="refusal-$GITHUB_RUN_ID"
+          bash tools/release/toolchain-floor.sh --node-floor 22.12 --tool 'wrangler@4' || exit 3
           npx --yes wrangler@4 pages deploy /tmp/refusal --project-name=lucid-aethon --branch="$BRANCH" --commit-dirty=true 2>&1 | tee /tmp/dep.txt
           grep -qE 'Deployment complete|Success' /tmp/dep.txt || { echo 'FAIL: wrangler did not report a completed deployment'; exit 1; }
           SITE="https://$BRANCH.lucid-aethon.pages.dev"

@@ -78,6 +78,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ env.ACCOUNT }}
         run: |
           set -uo pipefail
+          bash tools/release/toolchain-floor.sh --node-floor 22.12 --tool 'wrangler@4' || exit 3
           npx --yes wrangler@4 pages deploy tree --project-name "$PROJECT" --branch probe-routes --commit-dirty=true > /tmp/deploy.txt 2>&1
           rc=$?
           tail -10 /tmp/deploy.txt

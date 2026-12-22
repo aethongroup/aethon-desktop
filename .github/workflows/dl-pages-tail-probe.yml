@@ -81,6 +81,7 @@ jobs:
           if [ "$age" -lt "$SETTLE" ]; then echo "waiting $((SETTLE - age))s so the deployment is older than ${SETTLE}s before the request"; sleep $((SETTLE - age)); fi
           url="${alias:-https://$dep.$PROJECT.pages.dev}"
           : > /tmp/tail.txt
+          bash tools/release/toolchain-floor.sh --node-floor 22.12 --tool 'wrangler@4' || exit 3
           npx --yes wrangler@4 pages deployment tail "$dep" --project-name "$PROJECT" --format pretty > /tmp/tail.txt 2>&1 &
           tailpid=$!
           sleep 12
