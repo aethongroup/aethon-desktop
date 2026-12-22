@@ -1,0 +1,123 @@
+name: A version move ships with its regenerated copies
+# The rule this runs existed only as a command a lane could choose to run: tools/ci/version-owes-build.mjs
+# and the generated-tree rule live in tools/ci/pre-push-consistency.sh, which tools/ci/push.sh calls and a
+# git hook may call. Nothing at the remote ran either of them. The three workflows that mention the script
+# only print a notice telling a lane to run it by hand, and the notice explains why a hook is not a safety
+# net here: "A lane working in these sandboxes cannot: git is configured there with core.hooksPath=/dev/null
+# on every call, so a hook installed in .git/hooks would never fire." A rule a lane may run is a rule a lane
+# may skip, and the fold running it afterwards on main is an audit, not a gate.
+#
+# Measured 2026-12-22: commit 0dde373f3 moved cortex/site-src/package.json from 5.162.21 to 5.162.22 and
+# never rebuilt the site tree. The rule refuses that commit in as many words when it is asked, and nothing
+# asked. The site went on serving the 5.162.21 build under a tree that derives a different id.
+#
+# Two checks, and they answer different questions:
+#   1. A version move carries its regenerated copies in the SAME COMMIT. Judged per commit, because a
+#      build earlier in the same push licensing a later bump is the hole that let the above through.
+#   2. The tree is what its build produces, and a tree that changed while its build could not run is not
+#      verified - NOT MEASURED is a failure here, not a could-not-run a push may carry.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/version-ships-its-build.yml'
+      - 'tools/ci/version-owes-build.json'
+      - 'tools/ci/version-owes-build.mjs'
+      - 'tools/ci/generated-tree-rule.sh'
+      - 'tools/ci/generator-current.sh'
+      - 'cortex/site-src/package.json'
+      - 'cortex/site-src/public/**'
+      - 'lucid-desk-src/package.json'
+      - 'lucid-web/**'
+  pull_request:
+    paths:
+      - '.github/workflows/version-ships-its-build.yml'
+      - 'tools/ci/version-owes-build.json'
+      - 'tools/ci/version-owes-build.mjs'
+      - 'tools/ci/generated-tree-rule.sh'
+      - 'tools/ci/generator-current.sh'
+      - 'cortex/site-src/package.json'
+      - 'cortex/site-src/public/**'
+      - 'lucid-desk-src/package.json'
+      - 'lucid-web/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  # One run per workflow per ref, and a new push supersedes its predecessor: this checks and publishes
+  # nothing (tools/ci/concurrency-rule.md, rules 1 and 2).
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  version-ships-its-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The rule reads history: it judges each commit in the range, not the tip's working tree.
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: The range this run judges
+        id: range
+        shell: bash
+        # A push judges what the push carried; a pull request judges what it adds to its base, which is the
+        # merge base and not the base tip - the base may have moved on with other lanes' commits, and those
+        # are not this change's to answer for.
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            base=$(git merge-base "origin/${{ github.base_ref }}" HEAD)
+            echo "range=${base}..HEAD" >> "$GITHUB_OUTPUT"
+          elif [ -n "${{ github.event.before }}" ] && [ "${{ github.event.before }}" != "0000000000000000000000000000000000000000" ]; then
+            echo "range=${{ github.event.before }}..${{ github.sha }}" >> "$GITHUB_OUTPUT"
+          else
+            # A new branch, or a dispatch: there is no push to judge, so judge the tip's own commit.
+            echo "range=HEAD^..HEAD" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: A version move carries its regenerated copies in the same commit
+        shell: bash
+        # Through the adapter, so 3 (could not look) fails the job and the annotation keeps the rule's own
+        # sentence rather than a paraphrase of it.
+        run: |
+          set +e
+          node tools/ci/version-owes-build.mjs --range "${{ steps.range.outputs.range }}" > /tmp/version-owes.log 2>&1
+          rc=$?
+          cat /tmp/version-owes.log
+          bash tools/release/gate-exit.sh "a version move ships with its regenerated copies" "$rc" /tmp/version-owes.log
+
+      - name: Did this range touch the CORTEX site tree
+        id: cortex-tree
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -n "$(git diff --name-only "${{ steps.range.outputs.range }}" -- cortex/site-src/)" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "nothing under cortex/site-src/ changed in ${{ steps.range.outputs.range }}, so its generator was not run"
+          fi
+
+      - name: The CORTEX site tree is what its build produces, and a tree nobody could build is not verified
+        if: steps.cortex-tree.outputs.changed == 'true'
+        shell: bash
+        # --install, because a rule that reports "not measured" for want of a dependency is a rule that only
+        # works on the machine where somebody installed it by hand. The wrapper turns a generator that still
+        # cannot run into a failure that says NOT MEASURED, rather than a could-not-run a push may carry.
+        run: |
+          set +e
+          bash tools/ci/generated-tree-rule.sh cortex/site-src/public \
+            --range "${{ steps.range.outputs.range }}" \
+            --install cortex/site-src \
+            --mask-key version.json:source_commit \
+            -- sh -c 'cd cortex/site-src && node build.mjs' > /tmp/generated-tree.log 2>&1
+          rc=$?
+          cat /tmp/generated-tree.log
+          bash tools/release/gate-exit.sh "the CORTEX site tree is what its build produces" "$rc" /tmp/generated-tree.log
