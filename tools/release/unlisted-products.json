@@ -25,6 +25,11 @@
       "product": "cortex-full",
       "since": "2026-12-15",
       "reason": "a build variant of CORTEX, not a separate product: same product, larger payload. Listing a second CORTEX package beside the first would put a person on an older build with no way to know."
+    },
+    {
+      "product": "orbit",
+      "since": "2026-12-22",
+      "reason": "ORBIT is ORION under its previous name; /version/orbit redirects to orion and the page lists it once."
     }
   ]
 }
