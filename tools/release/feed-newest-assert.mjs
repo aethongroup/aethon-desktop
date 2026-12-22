@@ -47,7 +47,13 @@ const GRACE = Number(arg('grace-seconds', '180'));
 const FEED = resolve(arg('feed', fileURLToPath(new URL('../../downloads/versions.json', import.meta.url))));
 const FAMILIES = resolve(arg('families', fileURLToPath(new URL('./router-families.json', import.meta.url))));
 const RELEASES_JSON = arg('releases-json', '');
-const TOKEN = process.env.GITHUB_TOKEN || process.env.RELEASE_TOKEN || '';
+/* GH_TOKEN IS WHAT MOST OF THIS REPOSITORY'S STEPS SET. This read GITHUB_TOKEN or RELEASE_TOKEN only, so a step
+   that exported GH_TOKEN ran every probe unauthenticated and the calls counted against the IP's limit rather than
+   the app's - measured 2026-12-22, when the convergence step in downloads-page.yml (which sets no token at all)
+   collected eight 429s in one run while the gate step beside it, which does set GITHUB_TOKEN, read the same rows
+   without trouble. A reader that is quietly anonymous is a reader whose limits arrive early and whose refusals look
+   like the account's. */
+const TOKEN = process.env.GITHUB_TOKEN || process.env.GH_TOKEN || process.env.RELEASE_TOKEN || '';
 
 /* One predicate per platform, and each one is "can this file serve that row" rather than "does the name
    look like it". A mac row is served by a dmg that is not the Intel one; a mac-intel row by the Intel

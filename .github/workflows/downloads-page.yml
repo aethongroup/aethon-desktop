@@ -1761,6 +1761,9 @@ jobs:
           # is stated as a measurement and nothing more.
 
       - name: Converge the feed on the newest published release, inside this job
+        # THE TOKEN, BECAUSE THIS STEP PROBES ZIPS. Without it every probe is anonymous and counts against the IP's
+        # limit rather than the app's: measured 2026-12-22, eight prism-web rows answered 429 in one run here while
+        # the gate step below, which does carry GITHUB_TOKEN, read the same rows without trouble.
         # A BURST LEAVES THE FEED BEHIND, and waiting does not fix it.
         #
         # Measured 2026-12-21: six releases landed inside twenty minutes (lucid payload, forge payload, prism
@@ -1774,6 +1777,8 @@ jobs:
         # row name the newest published release that can serve it - and regenerates through the same generator
         # when the answer is no, bounded to three rounds. It never fails the job: the gate below still makes
         # the verdict, so a burst costs a minute and a red still means a row is genuinely behind.
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -uo pipefail
           test -f downloads/versions.json || { echo "COULD-NOT-RUN: no downloads/versions.json to converge"; exit 0; }
