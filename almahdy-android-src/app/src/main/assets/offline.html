@@ -2,15 +2,17 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>المهدي</title>
 <style>
- :root{--bg:#0b1118;--fg:#e8eef5;--mut:#9db0c6;--g:#1f7a30}
+ :root{--bg:#0b1118;--fg:#e8eef5;--mut:#9db0c6}
  html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:Cairo,system-ui,sans-serif}
  body{display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box}
  .w{max-width:420px;width:100%;text-align:center}
  .m{width:72px;height:72px;margin:0 auto 18px}
  h1{font-size:22px;margin:0 0 10px}
- p{color:var(--mut);line-height:1.9;font-size:15px;margin:0 0 18px}
- a.b{display:block;text-decoration:none;background:#F4EFE8;color:#0b1118;border-radius:12px;padding:14px;font-size:16px}
- .s{color:var(--mut);font-size:13px;margin-top:14px;line-height:1.8}
+ p{color:var(--mut);line-height:1.9;font-size:15px;margin:0 0 14px}
+ button{width:100%;background:#F4EFE8;color:#0b1118;border:0;border-radius:12px;padding:14px;font-family:inherit;font-size:16px}
+ button[disabled]{opacity:.6}
+ #st{color:var(--mut);font-size:14px;margin-top:12px;min-height:20px;line-height:1.8}
+ .s{color:var(--mut);font-size:13px;margin-top:10px;line-height:1.8}
 </style></head><body><div class="w">
  <svg class="m" viewBox="0 0 256 256" fill="#F4EFE8" aria-hidden="true">
   <rect x="94.7" y="49.3" width="66.6" height="39.7" rx="9"/><rect x="55.7" y="100.5" width="66.6" height="39.7" rx="9"/>
@@ -19,7 +21,22 @@
   <rect x="56.3" y="209.8" width="143.4" height="11.5" rx="5.6"/>
  </svg>
  <h1>مفيش نت دلوقتي</h1>
- <p>البرنامج محتاج النت أول مرة يفتح، عشان ينزّل شاشته وحساباته. أول ما الشبكة ترجع، دوس تحت وهيفتح عادي. حاجة اتسجلت قبل كده على الموبايل ده مش هتتأثر.</p>
- <a class="b" href="__SITE__">جرّب تاني</a>
- <div class="s">لو النت شغال وبرضه مش بيفتح، اقفل البرنامج وافتحه تاني.</div>
-</div></body></html>
+ <p>البرنامج محتاج النت أول مرة يفتح، عشان ينزّل شاشته وحساباته. اللي اتسجل قبل كده على الموبايل زي ما هو، ومش هيتغير.</p>
+ <button id="rt" onclick="tryNet()">جرّب تاني</button>
+ <div id="st"></div>
+ <div class="s">أو اقفل البرنامج وافتحه تاني لما الشبكة ترجع.</div>
+</div>
+<script>
+var SITE = "__SITE__";
+function say(t){ document.getElementById('st').textContent = t; }
+function tryNet(){
+  var b = document.getElementById('rt');
+  b.disabled = true; say('بنجرّب…');
+  var done = false;
+  var timer = setTimeout(function(){ if(done) return; done = true; b.disabled = false; say('لسه مفيش نت — جرّب تاني لما الشبكة ترجع.'); }, 5000);
+  fetch(SITE + 'version.json?t=' + Date.now(), {cache:'no-store'})
+    .then(function(r){ if(!r.ok) throw new Error('http ' + r.status); return r.json(); })
+    .then(function(){ if(done) return; done = true; clearTimeout(timer); say('النت رجع — بنفتح البرنامج…'); location.replace(SITE); })
+    .catch(function(){ if(done) return; done = true; clearTimeout(timer); b.disabled = false; say('لسه مفيش نت — جرّب تاني لما الشبكة ترجع.'); });
+}
+</script></body></html>
