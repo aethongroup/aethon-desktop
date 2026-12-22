@@ -48,6 +48,39 @@ verdict rests on the version on disk and on the line the updated build wrote whe
 proof is for, but a future row that has to explain a silent build will need the pre-fetch line that EON and
 CORTEX already write.
 
+## Pressing Later means never being told again, for that version (measured 2026-12-22)
+
+Run 51124118134's sibling, the Later row: proof run 51124118101, green on its own terms, and its finding is the
+one that matters. Room 1.5.73 installed, feed offering 1.5.75, a person presses Later, quits, relaunches.
+
+Before the relaunch the app's log reads: "feed ... lists 1.5.75; this build is 1.5.73" then "offering 1.5.75
+(Update now / Later)". After the quit and relaunch at 17:36:46 it reads: "start Al-Hayat Room 1.5.73", two
+"check https://datum-dl.pages.dev/version/alhayat-room/windows" lines, and then "feed ... lists 1.5.75; this
+build is 1.5.73" with NO offering line. The app asked, saw a newer build, and stayed silent. The row's verdict
+line is "LATER-PATH: NO-OFFER - after 120s the app did not offer 1.5.75 again on a fresh launch", with the app
+still running on 1.5.73.
+
+The cause is in the shared shell, not in Room: tools/desktop/shell/main.js keeps userData/update-dismissed.json,
+rememberDismissed(version) writes it when the person presses Later (response 1), and checkForUpdateOnce does
+"if (quiet && dismissedVersion() === String(entry.version)) return;" before it offers. So the dismissal is
+permanent for that version, with no expiry and no retry interval, and the quiet check is the one every launch
+does. Every product on the shared shell inherits it: EON, CORTEX, FORGE, IDENT, PRISM, LUCID and Room.
+
+What this does NOT say, and must not be read into it: the in-page control is a different path. The page asks
+through its own bridge (update:ask), which does not consult the dismissal, so the page may still draw its
+"تحديث" button after a dismissal. Nobody has measured that, and this row did not look at the page after the
+relaunch. That is the next measurement, not a conclusion.
+
+Owner and next action: the shared shell's update code. Either a dismissal should expire (offer again after a
+bounded interval, or when a newer version than the dismissed one appears), or the product should say what the
+person is meant to do instead - an explicit "check for updates" the person can reach. The current behaviour
+leaves a person who declined once on an old build with no notice, which is the state the rule about apps
+updating themselves from inside exists to prevent.
+
+Also worth recording from this row: the dialog reported its two buttons as one control ("Update nowLater"), so
+the row answered it with the default button and verified the answer - the app stayed open with no download,
+which means the default is Later, consistent with the shell change of 2026-12-18.
+
 ## The in-page path on a build that is behind the feed, and a lag row with the generator in it (measured 2026-12-22)
 
 Room 1.5.73 -> 1.5.75, proof run 51119313650, green, press mode page. This is the pair that matters for the
