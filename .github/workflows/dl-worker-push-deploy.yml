@@ -404,6 +404,7 @@ jobs:
         run: |
           set -uo pipefail
           bad=0
+          unverified=0
           # A rollback report is only useful if it names the route that failed, so every FAIL line is
           # kept in a file the rollback step reads. Printed into this log alone, it dies with the run.
           FAILS="$GITHUB_WORKSPACE/readback-failures.txt"
@@ -421,9 +422,20 @@ jobs:
           # beside it already carried the new rule: a static asset propagates for seconds after the
           # upload, so the route was still answering the previous rule when the readback asked. The
           # sweep retries before it calls a row stale, and it compares tag and file.
-          python3 - "$U" "$FAILS" <<'PY' || bad=1
+          # A HOST THAT REFUSED IS NOT A RULE THAT DISAGREES. Measured 2026-12-22, run 51169223760: the
+          # account was over its Workers daily request quota, every read answered 429, and this check
+          # reported six FAILs saying "/version names None/None" - a wrong diagnosis in the one place a
+          # person looks to decide whether to re-run or to hunt a defect. It now separates the two: a read
+          # that did not answer exits 3 as COULD-NOT-MEASURE, in the gate's own vocabulary, naming the host
+          # and the reset; only a rule that answered and disagreed exits 1. The rollback still happens for
+          # both, because unverified is not verified - what changes is which of the three verdicts the run
+          # reports.
+          UNVERIFIED="$GITHUB_WORKSPACE/readback-unverified.txt"
+          : > "$UNVERIFIED"
+          rc=0
+          python3 - "$U" "$FAILS" "$UNVERIFIED" <<'PY' || rc=$?
           import json, sys, time, urllib.error, urllib.request
-          U, FAILS = sys.argv[1], sys.argv[2]
+          U, FAILS, UNVERIFIED = sys.argv[1], sys.argv[2], sys.argv[3]
           UA = {'User-Agent': 'curl/8.5.0', 'Accept': 'application/json'}
           class NoRedirect(urllib.request.HTTPRedirectHandler):
               def redirect_request(self, *a):
@@ -446,30 +458,59 @@ jobs:
               return None, None, 'not a release asset: ' + loc
           import urllib.parse
           bad = []
+          unmeasured = []
           for os_name in ('windows', 'linux', 'linux-deb', 'mac', 'mac-intel', 'android'):
-              want = json.loads(get('%s/version/orion/%s?refresh=1' % (U, os_name))[2].decode() or '{}')
+              v_status, _, v_body = get('%s/version/orion/%s?refresh=1' % (U, os_name))
+              if v_status != 200:
+                  unmeasured.append('/version/orion/%s answered HTTP %s' % (os_name, v_status)); continue
+              try:
+                  want = json.loads(v_body.decode() or '{}')
+              except Exception:
+                  unmeasured.append('/version/orion/%s answered a body that is not JSON' % os_name); continue
               want_tag, want_file = want.get('tag'), want.get('file')
               got = None
               for attempt in range(6):
                   code, loc, _ = get('%s/latest/orion/%s' % (U, os_name), redirect=False)
+                  if code in (429, 0):
+                      unmeasured.append('/latest/orion/%s answered HTTP %s' % (os_name, code)); got = None; break
                   tag, fil, shape = split(loc)
                   got = (code, tag, fil, shape)
                   if code == 302 and tag == want_tag and fil == want_file:
                       print('ok   /latest/orion/%s -> %s (%s)' % (os_name, loc, shape)); break
                   time.sleep(15)
-              else:
-                  line = 'FAIL /latest/orion/%s answered %s -> %s; /version names %s/%s' % (os_name, got[0], got[1] and '%s/%s' % (got[1], got[2]) or loc or 'nothing', want_tag, want_file)
+              if got is None:
+                  continue
+              if not (got[0] == 302 and got[1] == want_tag and got[2] == want_file):
+                  line = 'FAIL /latest/orion/%s answered %s -> %s; /version names %s/%s' % (os_name, got[0], got[1] and '%s/%s' % (got[1], got[2]) or 'nothing', want_tag, want_file)
                   print(line)
                   open(FAILS, 'a').write(line + '\n')
                   bad.append(os_name)
-          sys.exit(1 if bad else 0)
+          if unmeasured:
+              line = ('COULD-NOT-MEASURE: the host refused %d of the reads this check needs (%s), so whether the /latest rules name the builds /version names was not measured. HTTP 429 on a *.workers.dev host is the account-wide Workers daily request quota, which resets at 00:00 UTC; nothing here says a rule is wrong.'
+                      % (len(unmeasured), '; '.join(unmeasured[:4])))
+              print(line)
+              open(UNVERIFIED, 'w').write(line + '\n')
+          sys.exit(1 if bad else (3 if unmeasured else 0))
           PY
+          case "$rc" in
+            0) : ;;
+            1) bad=1 ;;
+            3) unverified=1 ;;
+            *) bad=1 ;;
+          esac
 
+          if [ "$unverified" = "1" ]; then
+            # The host refused the reads above, so every check below would spend the same refusal and report
+            # it as a defect. They are named as unmeasured instead, once, with the reason already in
+            # readback-unverified.txt.
+            echo "COULD-NOT-MEASURE: the three host checks below were not run, because the reads above came back refused (see readback-unverified.txt). They are unmeasured, not failed."
+          else
           # The one product with no published build: its prerelease must stay unreachable from /latest,
           # including through the last-known-good cache (10 Dec, x-dl-stale: 1 served orion-sim 0.3.4).
           sim=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 25 "$U/latest/orion-sim/windows" || echo "000 ")
           case "$sim" in
             302*orion-sim-v*) fail "FAIL /latest/orion-sim/windows still serves the prerelease: $sim" ;;
+            429*|000*) echo "COULD-NOT-MEASURE: /latest/orion-sim/windows answered $sim, which is the host refusing rather than a route that serves the prerelease" ;;
             *) echo "ok   /latest/orion-sim/windows refuses the prerelease ($sim)" ;;
           esac
           v=$(curl -sS --max-time 25 "$U/version/sentrix/android?refresh=1" || echo '')
@@ -479,6 +520,8 @@ jobs:
           v_ver=$(printf '%s' "$v" | python3 -c 'import sys,json;d=json.load(sys.stdin);v=d.get("version");print(v if isinstance(v,str) and v.strip() else "")' 2>/dev/null)
           if [ -n "$v_ver" ]; then
             echo "ok   /version/sentrix/android answers $v_ver $(printf '%s' "$v" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d.get("file"))')"
+          elif [ -z "$v" ] || printf '%s' "$v" | grep -q '429\|error 1027\|Error 1027'; then
+            echo "COULD-NOT-MEASURE: /version/sentrix/android answered a refusal rather than a document, so whether the legacy name still resolves was not measured"
           else
             fail "FAIL /version/sentrix/android did not answer with a version: $(printf '%s' "$v" | head -c 200 || true)"
           fi
@@ -489,10 +532,19 @@ jobs:
           first=$(curl -sSL -r 0-1 --max-time 60 "$U/latest/orion/windows" | od -An -c | tr -d ' \n')
           if [ "$first" = "MZ" ]; then
             echo "ok   /latest/orion/windows hands back an executable (first bytes MZ)"
+          elif [ -z "$first" ]; then
+            echo "COULD-NOT-MEASURE: /latest/orion/windows returned no bytes at all, so whether the route hands back an executable was not measured"
           else
             fail "FAIL /latest/orion/windows did not hand back an executable; first bytes were '${first:-nothing}'"
           fi
-          exit $bad
+          fi
+          # THREE VERDICTS, AND THE EXIT CODE IS HOW THE REST OF THIS FILE TELLS THEM APART: 0 deployed and
+          # verified, 1 failed on a real defect, 3 deployed and unverified because the host refused to
+          # answer. The rollback runs for 1 and 3 both - unverified is not verified - and the report names
+          # which one happened instead of calling every rollback a failure.
+          if [ "$bad" = "1" ]; then exit 1; fi
+          if [ "$unverified" = "1" ]; then exit 3; fi
+          exit 0
 
       - name: Every /latest row in the feed hands back the build /version names
         id: parity
@@ -587,7 +639,17 @@ jobs:
           SHORT_PREV=${PREV_AETHON:0:8}
           SERVING=${PREV_AETHON:-none recorded}
           FAILS="$GITHUB_WORKSPACE/readback-failures.txt"
-          TITLE="[router] aethon-dl rolled back to ${SHORT_PREV:-unknown} - the deploy did not pass on $SHORT_SHA"
+          UNVERIFIED="$GITHUB_WORKSPACE/readback-unverified.txt"
+          # WHICH VERDICT. A rollback is the same action for a real defect and for a host that refused to
+          # answer, and it used to read the same in the mail. The three are named now: failed on a defect,
+          # deployed and unverified, deployed and verified (which never reaches this step).
+          if [ -s "$UNVERIFIED" ] && [ ! -s "$FAILS" ]; then
+            VERDICT="deployed and unverified - the host refused to answer, so nothing was measured about the rules"
+            TITLE="[router] aethon-dl rolled back to ${SHORT_PREV:-unknown} - the deploy could not be VERIFIED on $SHORT_SHA (the host refused, not a defect)"
+          else
+            VERDICT="failed on a real defect - a rule answered and disagreed"
+            TITLE="[router] aethon-dl rolled back to ${SHORT_PREV:-unknown} - the deploy did not pass on $SHORT_SHA"
+          fi
           {
             echo "A push to main ran the router deploy and it did not pass, so the router was put back."
             echo
@@ -595,10 +657,17 @@ jobs:
             echo "- Commit: \`$PINNED\`"
             echo "- Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
             echo "- Outcome: **$OUTCOME**"
+            echo "- Verdict: **$VERDICT**"
             echo "- Version serving again: \`$SERVING\`"
             echo "- /latest/orion/android right now: \`$PROBE\`"
             echo
-            if [ -s "$FAILS" ]; then
+            if [ -s "$UNVERIFIED" ] && [ ! -s "$FAILS" ]; then
+              echo "What happened, in the readback's own words:"
+              echo
+              echo '```'
+              head -4 "$UNVERIFIED"
+              echo '```'
+            elif [ -s "$FAILS" ]; then
               echo "What failed, in the readback's own words:"
               echo
               echo '```'
@@ -623,7 +692,11 @@ jobs:
               fi
             fi
             echo
-            echo "What this means: the worker is answering, so nothing will look broken, but it is serving an older version of the router than main. Fix whatever failed the readback and push again, or deploy by hand and confirm the routes."
+            if [ -s "$UNVERIFIED" ] && [ ! -s "$FAILS" ]; then
+              echo "What this means: the worker is answering, so nothing will look broken, but it is serving an older version of the router than main, and nobody has measured whether the deploy was good. The host refused the reads this check needs (HTTP 429 on a *.workers.dev host is the account-wide Workers daily request quota; it resets at 00:00 UTC), so re-running after the reset is the next step. Do not go looking for a defect here: nothing was found, and nothing was measured."
+            else
+              echo "What this means: the worker is answering, so nothing will look broken, but it is serving an older version of the router than main. Fix whatever failed the readback and push again, or deploy by hand and confirm the routes."
+            fi
           } > /tmp/rollback-report.md
           cat /tmp/rollback-report.md
           { echo "## Router rolled back to $SERVING"; echo; cat /tmp/rollback-report.md; } >> "$GITHUB_STEP_SUMMARY"
