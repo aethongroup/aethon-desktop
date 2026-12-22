@@ -5546,3 +5546,17 @@ lines is a count of the clone, not of the tree.
 This is the same family as the two that came before it tonight: a checker that reported a tree it had not
 read, and a step that exited without saying what it ran. An instrument that answers confidently about a
 window it did not read is indistinguishable from a finding until somebody asks it what it looked at.
+
+## Before adding a workflow, list the workflows and read the ones whose names mention the product (2026-12-23)
+
+A file that already exists is the cheapest thing to find and the most expensive thing to overwrite. On
+2026-12-23 the nur-web publisher was reported missing because `nur-web/.github/workflows` is a 404 - and a
+working 140-line publisher already sat in aethon-desktop at `.github/workflows/nur-web-deploy.yml`, added in
+cc85863ab, green at 19:45:24Z that evening. A new file was written at that same path, the working one went
+with it, and the replacement failed on its first run. It was restored in bd19e81e9, but the run it cost and
+the deploy it put at risk were both avoidable by `ls .github/workflows | grep -i <product>` and reading what
+came back.
+
+"Where would this live?" is a search, not a decision. The absence of a thing in the repository that owns the
+*product* says nothing about the repository that owns the *deploy* - and a deploy workflow belongs where the
+credential is, which is not always where the code is.
