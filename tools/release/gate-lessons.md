@@ -5288,3 +5288,21 @@ against files beside it rather than against what the build emits; a namespace ga
 measured" for a product whose loader it could not see; a tag read that said "not on the remote" for a
 remote it never asked; a deploy that failed on a tool refusing to start while every gate above it was
 green. Each one was a fact about the instrument reported as a fact about the world.
+
+## The live worker's vars are the truth, and `--keep-vars` makes the config file a liar.
+
+`wrangler deploy --keep-vars` keeps every var that is no longer in the config. Measured 2026-12-22 on
+Al-Hayat's rooms worker: a var deleted from `wrangler.jsonc` stayed live on the worker, and a route the
+config said was off was still open. Deleting the line closed nothing, and nothing in the repository
+could have said so - the repository is the side that drifted.
+
+  an artefact and an intent that are compared by nobody will disagree, and this one is worse than the
+  others because the drift is invisible from the tree: you have to ask the live worker. Declaring the
+  var with an explicit off value ("AH_MAKTAB": "0") works, because a declared var is applied while
+  keep-vars will not delete one - but that is a workaround, not the check.
+
+tools/release/worker-vars-drift.py is the check: it reads the declared vars and bindings from the config,
+reads the worker's own settings from the Cloudflare API, and names the difference in both directions - a
+var live and not declared (survived its own removal, or set by hand) and a var declared and not live
+(what runs now is not what the tree says). Either side unreadable is COULD-NOT-RUN naming which; it never
+reports "no difference" from a side it did not read.
