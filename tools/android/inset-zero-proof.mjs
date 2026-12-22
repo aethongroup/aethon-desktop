@@ -94,6 +94,10 @@ const chrome = chromePath();
    Its own sha256 goes into the copy's script-src, which is the mechanism the page already uses for its own
    inline scripts. The copy is written beside the page and deleted afterwards; the real file is untouched. */
 function withCspFor(html, probe) {
+  // A CACHE QUERY IS NOT FETCHED FROM A file:// URL, and app.css?v=5262-6b3ccec6 is how CORTEX loads its own
+  // stylesheet: without this the rule under test never arrived and a working page measured as broken. The
+  // copy strips the query and nothing else.
+  html = html.replace(/(href|src)="([^"?]+)\?[^"]*"/g, '$1="$2"');
   // The browser hashes the text BETWEEN the tags, exactly - one leading newline too many and the hash does
   // not match, the probe is refused, and the page reports nothing at all.
   const i = probe.indexOf('<script>') + '<script>'.length;
@@ -146,7 +150,8 @@ function measure(target) {
   // stylesheets by relative path, and a copy elsewhere finds none of them - the room's handler lives in
   // app.js, so a copy would report "the page defines no window.__setInsets" about a page that defines it.
   const dir = dirname(pageAbs);
-  const file = join(dir, `.inset-proof-${target.name}.html`);
+  const name = `.inset-proof-${target.name}.html`;
+  const file = join(dir, name);
   writeFileSync(file, withCspFor(html, probe) + probe);
 
   let dom = '';
@@ -196,7 +201,7 @@ let refused = 0;
 let couldNotRun = 0;
 for (const t of TARGETS) {
   if (only && t.name !== only) continue;
-  const r = measure(t);
+  const r = await measure(t);
   results.push({ name: t.name, ...r });
   if (r.state === 'fail') refused += 1;
   if (r.state === 'could-not-run') {
