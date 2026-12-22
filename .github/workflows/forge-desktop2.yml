@@ -51,6 +51,13 @@ jobs:
             flag: --linux
             name: linux
     runs-on: ${{ matrix.os }}
+    # WHAT THIS RUN WRAPPED, CARRIED TO THE JOB THAT PUBLISHES. The identity document says which page a
+    # release carries; it can only say that if the leg that read the page tells the leg that publishes.
+    # Empty in the carry mode (publish_artifact_run_id set), where the installers job does not run - and the
+    # publish step then says the document cannot be written rather than writing one with nothing in it.
+    outputs:
+      shell_stamp: ${{ steps.build.outputs.shell_stamp }}
+      pack_tag: ${{ steps.build.outputs.pack_tag }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -101,6 +108,7 @@ jobs:
         with:
           node-version: 22
       - name: Build FORGE installers from the repository source
+        id: build
         shell: bash
         env:
           # The pack set comes from a release asset, and without a token that is an anonymous call against
@@ -241,6 +249,10 @@ jobs:
           SHELL_SHA=$(sha256sum work/app/index.html | cut -d' ' -f1)
           SHELL_BYTES=$(stat -c%s work/app/index.html)
           echo "fetch: $SITE -> $SHELL_BYTES byte index.html, shell stamp $SHELL_STAMP, sha256 $SHELL_SHA"
+          # Carried to the publish job, which writes the identity document from these two values. Written
+          # where they are measured, not re-derived later: a second reading of the site would describe the
+          # page as it is at publish time rather than the page that went into these bytes.
+          printf 'shell_stamp=%s\npack_tag=%s\n' "$SHELL_STAMP" "$PACK" >> "$GITHUB_OUTPUT"
           printf '{"site":"%s","stamp":"%s","index_sha256":"%s","index_bytes":%s,"fetched_at":"%s"}\n' "$SITE" "$SHELL_STAMP" "$SHELL_SHA" "$SHELL_BYTES" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > work/app/BUILD-STAMP.json
           (cd work && npm install)
           node -e "const f='work/package.json';const j=JSON.parse(require('fs').readFileSync(f,'utf8'));j.version=process.env.VER;j.homepage='https://github.com/aethongroup/aethon-desktop';j.author={name:'DATUM',email:'hello@aethongroup.pages.dev'};j.build.linux.maintainer='DATUM <hello@aethongroup.pages.dev>';require('fs').writeFileSync(f,JSON.stringify(j,null,2));console.log('packaging version '+j.version)"
@@ -704,6 +716,42 @@ jobs:
             exit 1
           fi
           echo "$WANT assets written; the release stays a draft until its body says what they are"
+
+      - name: The identity document, so which page this release wraps is readable afterwards
+        # THE MISSING HALF OF A RELEASE'S PROVENANCE. desk-identity-present.sh compares every publishing
+        # family's newest release against the document that says which web build it packaged, and on
+        # 2026-12-22 it reported "MISSING: forge-desktop's newest published release forge-desktop-v1.0.56
+        # carries no build-identity-*.json, so which web build it packaged cannot be read from the release".
+        # The facts were known in this run and thrown away with the runner. Same shape as PRISM's lane,
+        # which publishes one document per container.
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
+        run: |
+          set -uo pipefail
+          TAG="forge-desktop-v$VER"
+          STAMP='${{ needs.installers.outputs.shell_stamp }}'
+          PACK='${{ needs.installers.outputs.pack_tag }}'
+          if [ -z "$STAMP" ]; then
+            echo "COULD-NOT-RUN: this run did not build, so the page it wrapped is not known here and no identity document was written. That is a fact about this path, not about the release."
+            exit 0
+          fi
+          HAVE=$(gh release view "$TAG" --repo ${{ github.repository }} --json assets --jq '[.assets[].name] | join(" ")')
+          wrote=0
+          for pair in "win:.exe" "linux:.AppImage"; do
+            C=${pair%%:*}; PAT=${pair#*:}
+            printf '%s' "$HAVE" | grep -q -- "$PAT" || continue
+            node tools/release/desk-identity.mjs --product forge --container "$C" \
+              --build "$STAMP" --version "$VER" --commit "$GITHUB_SHA" --payload "$PACK" \
+              --out "build-identity-$C.json" || { echo "FAIL: the identity document for $C could not be written"; exit 1; }
+            bash tools/release/publish-release-asset.sh "$TAG" "build-identity-$C.json" \
+              || { echo "FAIL: build-identity-$C.json could not be attached to $TAG"; exit 1; }
+            gh release view "$TAG" --repo ${{ github.repository }} --json assets --jq '.assets[].name' \
+              | grep -qx "build-identity-$C.json" \
+              || { echo "FAIL: build-identity-$C.json is not on the release after the upload"; exit 1; }
+            echo "identity document on the release: build-identity-$C.json (page build $STAMP, pack ${PACK:-unstated})"
+            wrote=$((wrote + 1))
+          done
+          test "$wrote" -gt 0 || { echo "FAIL: $TAG carries neither a .exe nor an .AppImage, so no identity document could describe it"; exit 1; }
 
       - name: Say in the release body what these bytes are and where they came from
         # This path uploads with --clobber, so a body written by an earlier run would survive a replacement and
