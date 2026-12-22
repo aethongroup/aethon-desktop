@@ -43,3 +43,17 @@ The site had no deploy path with a producer in the tree: `scripts/deploy-from-pa
 verifies the tarball against `SHA256SUMS.txt`, checks the descriptor's build against the tree's own three copies
 and re-derives the id from the descriptor's `source_commit`, and refuses by name when any of those is missing or
 disagrees. There is no fallback to the old family (aethongroup/forge `3a86597`).
+
+## A commit body that still describes the withdrawn step
+
+Commit `07f560a47` ("FORGE: the chat top row clears the status bar and the cutout") ends by saying the
+`forge-payload-v` release has to be re-cut before the next FORGE APK build, or the phone keeps the old page. That
+sentence describes a step with no producer: `forge-payload-v<version>` has consumers and no creator in either
+repository, the family was withdrawn in favour of `forge-web-v<build>`, and the workflow that writes the new family
+is `forge-web-release.yml`. The APK pins to the newest of those (`forge-android.yml` selects the newest published
+`forge-payload-` tag, which is the remaining consumer to move).
+
+The page change itself is correct and shipped; only the landing step in its body is wrong. What the phone actually
+needs is the next `forge-web-v<build>`, not a re-cut of a family nothing creates.
+
+A commit body is history and history is closed, so this note is the correction rather than a rewrite.
