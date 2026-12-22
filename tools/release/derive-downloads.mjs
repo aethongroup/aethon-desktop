@@ -5935,6 +5935,36 @@ lines.push('/dl/* https://aethon-dl.aethongroup.workers.dev/dl/:splat 302');
 lines.push('/latest/* https://aethon-dl.aethongroup.workers.dev/latest/:splat 302');
 lines.push('/latest/:product https://aethon-dl.aethongroup.workers.dev/latest/:product 302');
 lines.push('/sha256/:product https://aethon-dl.aethongroup.workers.dev/sha256/:product 302');
+/* THE DOOR A PERSON IS HANDED IS A PATH, NOT A PRODUCT, SO IT NEEDS ONE RULE AND NOT NINETY-SIX.
+ *
+ * The link on the page and the link a person forwards is /gh/<owner>/<repo>/<tag>/<file> on this host
+ * (doorFromUrl, above). The same bytes on github.com live at
+ * /<owner>/<repo>/releases/download/<tag>/<file>, so the door's whole job is a path transform - and a
+ * transform is one dynamic rule, which the table can afford, where one rule per row is 96 and the table
+ * cannot (measured: 106 entries lost everything past the 100th on 2026-12-21, and four downloads died).
+ *
+ * Why it matters now: on 2026-12-22 every one of those doors answered 302 into aethon-dl, and aethon-dl
+ * answered 1027 from 14:05Z, so every download on the page was dead while the files were untouched. With
+ * this rule the door answers from the static table, lands on the row's own url, and costs no Function.
+ *
+ * When a row's url is not a public release asset - a private repository, or a visibility answer nobody
+ * could read - its door must keep the Worker, because github.com would answer 404 to a person without our
+ * token. Those rows are counted and named below, and while any exist the transform is not written: one
+ * transform cannot tell a public row from a private one, so it is all rows or none. */
+const ghDoorRows = [];
+for (const product of Object.keys(all)) {
+  for (const os of Object.keys((all[product] && all[product].platforms) || {})) {
+    const row = all[product].platforms[os];
+    if (!row || !row.url) continue;
+    if (!/^https:\/\/github\.com\/[^/]+\/[^/]+\/releases\/download\//.test(String(row.url))) ghDoorRows.push(`${product}/${os}`);
+  }
+}
+const GH_DOOR_TRANSFORM = '/gh/:owner/:repo/:tag/:file https://github.com/:owner/:repo/releases/download/:tag/:file 302';
+const ghDoorStatic = ghDoorRows.length === 0;
+if (ghDoorStatic) lines.push(GH_DOOR_TRANSFORM);
+console.log(ghDoorStatic
+  ? 'gh doors: every row hands out /gh/<owner>/<repo>/<tag>/<file>, answered by one static transform to github.com - no Function, no allowance'
+  : `gh doors: ${ghDoorRows.length} row(s) keep the Worker door because their url is not a public release asset (${ghDoorRows.slice(0, 8).join(', ')}${ghDoorRows.length > 8 ? ', and ' + (ghDoorRows.length - 8) + ' more' : ''}), so the transform is not written for any row`);
 lines.push('/gh/* https://aethon-dl.aethongroup.workers.dev/gh/:splat 302');
 lines.push('/artifacts/* https://aethon-dl.aethongroup.workers.dev/artifacts/:splat 302');
 /* The host serves a file at its own path, so a document a client asks for by name needs no rule at all:
@@ -5979,6 +6009,9 @@ function writeExtensionlessSiblings() {
 const aliasFamilySources = [...new Set(lines.map((l) => String(l).trim().split(' ')[0])
   .filter((src) => RENAMED.some(([alias]) => ALIAS_FAMILIES.some((family) => src === `/${family}/${alias}/*` || src === `/${family}/${alias}`))))];
 const CRITICAL_FIRST = [...aliasFamilySources, '/latest/*', '/versions', '/versions/', '/build', '/build/', '/dl/versions*',
+  /* The transform has to be ordered ahead of the /gh catch-all it refines, and it is only in the list
+     when it was written - a name in this list with no rule behind it refuses the table below. */
+  ...(ghDoorStatic ? [GH_DOOR_TRANSFORM.split(' ')[0]] : []),
   '/gh/*', '/artifacts/*', '/latest/:product', '/sha256/:product',
   ...timedCompatibilityRules.map((rule) => rule.split(' ')[0])];
 /* The eight paths a person was actually given a link to come next, ahead of every other download rule.
@@ -6004,6 +6037,17 @@ const ordered = [
     throw new Error('refusing to write the table: ' + listedNoRule.join(', ')
       + ' are in CRITICAL_FIRST and no rule is written for them, so the head of the table is ordered around a path nothing answers');
   }
+}
+/* THE TRANSFORM MUST SIT ABOVE THE CATCH-ALL IT REFINES, OR IT IS DEAD TEXT THAT READS LIKE A FIX.
+   _redirects is ordered and the first match wins, so a transform ordered after /gh/* would never fire and
+   nothing would say so. This is checked on the table about to be written, not on the list that was meant
+   to order it - the list is a promise, and this file has been bitten by promises before. */
+if (ghDoorStatic) {
+  const transformSource = GH_DOOR_TRANSFORM.split(' ')[0];
+  const tIdx = ordered.findIndex((l) => sourceOf(l) === transformSource);
+  const cIdx = ordered.findIndex((l) => sourceOf(l) === '/gh/*');
+  if (tIdx < 0) throw new Error('refusing to write the table: the /gh door was decided static and no rule carries the transform');
+  if (cIdx >= 0 && tIdx > cIdx) throw new Error('refusing to write the table: the /gh transform is ordered after the /gh catch-all, so it could never fire');
 }
 /* EVERY BUILD ROW THE FEED CARRIES HAS A /dl RULE, OR THE GENERATION STOPS.
  *
