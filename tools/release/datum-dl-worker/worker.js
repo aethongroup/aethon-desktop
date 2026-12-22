@@ -379,6 +379,13 @@ var PRODUCTS = {
   // shared desktop workflow, which puts Linux, Windows and macOS assets on one tag, so the same
   // prefix answers both the desk and the mac route rather than a second family nobody has.
   nur: { desk: ["nur-desktop-v"], mac: ["nur-desktop-v"], android: ["nur-android-v"], web: null },
+  // ORBIT is the system's own shell - the thing a device boots into - and not a program a person installs from a
+  // browser. Its browser surface at orion-2t5.pages.dev is a preview of the interface, and there is no separate web
+  // package to download. This entry exists so the absence is a declaration rather than an omission: without it,
+  // assert-required-rows.mjs could only say "orbit is not in the router's product table at all", which is a
+  // sentence about this file and not about the product. /dl/orbit/<os> keeps answering through the orbit->orion
+  // alias above; this entry declares no families of its own.
+  orbit: { web: null },
   // Al-Hayat is the classroom app at alhayat-789.pages.dev. Its desktop package publishes Linux,
   // Windows and macOS assets on one tag from the shared desktop workflow, so the same prefix
   // answers the desk and the mac route; its Android build publishes separately because the APK is
