@@ -47,3 +47,16 @@ STASH        6d1a0123f59c6dd0b1e7075ce2269e92b830992e04ec5a7aafe9131b0221d1fb   
 # cannot install a b1b8971f build over it: 1.5.11 has to be uninstalled first. The line below is the key
 # every new build must carry, and it is the one the check compares against.
 ALHAYAT-ROOM b1b8971f94a8aeb2fa5ed8004cb5546d9fdce26cea9be0243b72a3fdbf6f99cf    alhayat-room-android-v1.5.12
+
+# DATUM TV changed its key, and this line is the change. Measured 2026-12-22 from the published APKs
+# themselves with keytool -printcert -jarfile, not from a declaration: every build up to and including
+# 1.0.6 carries A2:3D:21:03:0A:D9:F7:69:E0:1A:8F:4E:55:E5:08:2E:1A:91:F6:9E:2F:39:F1:22:73:D8:06:94:E4:52:D3:5E
+# (a23d21030ad9f769e01a8f4e55e5082e1a91f69e2f39f12273d80694e452d35e, valid from 2026-12-16T18:48:58Z), and
+# 1.0.7 carries 87:86:9B:2E:...:D5:D6 (87869b2e377c052e458ba67b631a61c724fa038afeb2348a456671c6eb48d5d6,
+# valid from 2026-12-19T20:21:59Z). Same package, com.datum.tv, same subject (O=DATUM, OU=DATUM TV).
+# aethongroup/aethon-android-keys holds no DATUM TV key, so re-cutting under the old key is not available
+# and the old lineage cannot be repaired from this repository. The decision on 2026-12-22 is to pin the
+# new key: 1.0.7 and everything after it must carry 87869b2e, and a phone that installed 1.0.6 or earlier
+# has to uninstall it once before 1.0.7 will install over it. That is one reinstall, said plainly, and it
+# is cheaper now than a deferral. datum-tv-android.yml already compares the release against this digest.
+DATUM-TV     87869b2e377c052e458ba67b631a61c724fa038afeb2348a456671c6eb48d5d6    datum-tv-android-v1.0.7
