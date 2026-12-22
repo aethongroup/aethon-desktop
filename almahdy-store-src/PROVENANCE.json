@@ -1,9 +1,9 @@
 {
   "source_repository": "aethongroup/almahdy",
-  "source_commit": "a3ad72caee79b5eb8992848ccc2907d3617319a3",
-  "source_commit_date": "2026-12-22T16:17:07+02:00",
-  "source_commit_subject": "update check: the helper says why a 304 is still a request",
-  "copied_at": "2026-12-22T16:17:11+02:00",
+  "source_commit": "7a8980590783e12f51c875f9fbac34fc4742f308",
+  "source_commit_date": "2026-12-22T16:18:09+02:00",
+  "source_commit_subject": "update check: a skipped check has no verdict, and a 304 does",
+  "copied_at": "2026-12-22T16:18:13+02:00",
   "copied_by": "Instinct, the APK and wrapper builds lane, at the main agent's instruction and without publishing",
   "excluded": [
     ".git",

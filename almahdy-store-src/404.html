@@ -317,6 +317,11 @@ button:disabled,.btn:disabled{opacity:.38;filter:saturate(.35);box-shadow:none!i
  * update check. It asks every time it runs, by definition, because that is the question it answers: "is the
  * network back NOW". Putting a cadence on a probe does not save a request, it breaks the one thing the page
  * does. Only a check gets a floor.
+ *
+ * AND A SKIPPED CHECK HAS NO VERDICT. A 304 has one - the feed answered "nothing has changed" - so it may set a
+ * state that says so. A check the cadence skipped measured nothing at all, so it must not claim "up to date":
+ * the previous answer stands and the log says the check was skipped. "Up to date because we did not look" is the
+ * instrument-that-lies problem this file exists to remove.
  */
 
 (function (global) {
