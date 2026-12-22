@@ -185,7 +185,9 @@ function Press-Dialog {
   param([int]$procId, [string]$Names = '^(Update now|Open the download|تحديث الآن|تحديث|Install|Install update)$')
   if (-not $procId) { return $false }
   try { Add-Type -AssemblyName UIAutomationClient -ErrorAction Stop } catch { Write-Host ("dialog: UI Automation unavailable here (" + $_.Exception.Message + "); a native offer cannot be pressed by name"); return $false }
-  try { Add-Type -AssemblyName UIAutomationTypes -ErrorAction Stop } catch {}
+  # The types assembly is what the patterns come from; without it a press can still find an element but cannot
+  # invoke it. Say so instead of discovering it as "no button found" later.
+  try { Add-Type -AssemblyName UIAutomationTypes -ErrorAction Stop } catch { Write-Host ("dialog: UI Automation types unavailable here (" + $_.Exception.Message + "); an element can be found but not invoked") }
   $AE = [System.Windows.Automation.AutomationElement]
   # Every button this process owns, wherever it is in the tree. The first version of this searched only
   # the root's top-level children, and on run 50755982948 it found no window with buttons for FERRY while
@@ -418,7 +420,11 @@ function Press-DialogUia {
         Write-Host ("dialog (uia): pressed '" + $want + "' by its rectangle")
         return $true
       }
-    } catch { }
+    } catch {
+      # The rectangle read can fail on an element that went away between find and read. It is one attempt out of
+      # several, so it does not end the search - but it is never silent.
+      Say-Once ('uiaRect' + $want) ("dialog (uia): could not read the rectangle of '" + $want + "' (" + $_.Exception.Message + ")")
+    }
   }
   Say-Once 'uiaNoName' ("dialog (uia): the dialog answered to none of the names; found: " + ($(if ($seen.Count) { $seen -join ', ' } else { 'none of them' })))
   return $false
@@ -695,7 +701,9 @@ $end = (Get-Date).AddSeconds($WaitHandoffSeconds)
 $saw = $false
 while ((Get-Date) -lt $end) {
   if (Log-Says $LogPath $handoff) { $saw = $true; break }
-  if ($ProcessId) { try { $proc = Get-Process -Id $ProcessId -ErrorAction SilentlyContinue; if (-not $proc) { $saw = $true; break } } catch {} }
+  # A process that has gone is the handoff's other signal; a throw here means the same thing, so this is the one
+  # catch in the file that neither reports nor rethrows on purpose - the loop's next line reads the log anyway.
+  if ($ProcessId) { try { $proc = Get-Process -Id $ProcessId -ErrorAction SilentlyContinue; if (-not $proc) { $saw = $true; break } } catch { } }
   Start-Sleep -Seconds 3
 }
 Write-Host '--- the app log after the press'

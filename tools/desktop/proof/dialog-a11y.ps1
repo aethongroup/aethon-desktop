@@ -132,7 +132,11 @@ function Walk($el, $depth) {
       Walk $child ($depth + 1)
       $child = $walker.GetNextSibling($child)
     }
-  } catch { }
+  } catch {
+    # An element that vanishes mid-walk is normal in a dialog that is closing; the tree printed so far stands.
+    # Counted rather than swallowed, so a walk that fell over early is visible in the output.
+    $script:walkErrors = 1 + [int]$script:walkErrors
+  }
 }
 $root = [System.Windows.Automation.AutomationElement]::FromHandle($dialog)
 if (-not $root) {
@@ -142,6 +146,7 @@ if (-not $root) {
 }
 Walk $root 0
 
+if ([int]$script:walkErrors -gt 0) { Say ("note: {0} element(s) in the tree could not be read (they went away mid-walk); everything above was read" -f $script:walkErrors) }
 Say '--- verdict'
 $distinct = @($names | Select-Object -Unique)
 Say ("button names exposed: " + ($(if ($distinct.Count) { $distinct -join ' | ' } else { '(none)' })))
