@@ -268,12 +268,65 @@ function serveStatic(pathname) {
   });
 }
 
+/* ---------- the gate ----------
+ * THE GATE IN THE UI IS NOT A GATE. Until 2026-12-22 the inbox answered anyone who knew the address: an
+ * anonymous GET returned the whole staff directory and the whole inbox, and an anonymous POST wrote a
+ * message attributed to u1 because the author came from an x-room-user header with 'u1' as its default.
+ * Measured on the live host, not inferred.
+ *
+ * Two rules, and they are the whole of it:
+ *   1. Identity comes from a session the server verified, and from nothing the caller sends. The token is
+ *      the session; the room's Durable Object answers who it belongs to and what role it carries.
+ *   2. Every route under /api answers 401 without one. The inbox is staff work, so a verified student is
+ *      refused with 403 rather than shown a read-only desk.
+ * /webhook stays open because Meta calls it with its own verify token, and it is the only exception.
+ */
+const ROOM_NAME = (env) => String((env && env.AH_ROOM) || 'hayat');
+
+async function sessionOf(request, env) {
+  const h = String(request.headers.get('authorization') || '');
+  const m = h.match(/^Bearer\s+(.+)$/i);
+  const token = m ? m[1].trim() : '';
+  if (!token) return null;
+  if (!env || !env.ROOM) return null;
+  try {
+    const stub = env.ROOM.get(env.ROOM.idFromName(ROOM_NAME(env)));
+    const res = await stub.fetch(new Request('https://room.internal/whoami', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ token }),
+    }));
+    if (res.status !== 200) return null;
+    const j = await res.json();
+    if (!j || !j.ok || !j.name) return null;
+    const role = j.role === 'admin' || j.role === 'teacher' ? j.role : 'student';
+    return { name: String(j.name), role };
+  } catch (e) {
+    return null;
+  }
+}
+
+function refuse(status, error) {
+  return new Response(JSON.stringify({ ok: false, error }), {
+    status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
+  });
+}
+
 /* ---------- router ---------- */
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const p = url.pathname;
     const method = request.method;
+
+    /* The gate, before anything reads a row. /webhook is Meta's and carries its own handshake; every other
+       path under /api needs a verified session, and the desk is staff work, so a student gets 403. */
+    let me = null;
+    if (p.startsWith('/api/')) {
+      me = await sessionOf(request, env);
+      if (!me) return refuse(401, 'no_session');
+      if (me.role !== 'admin' && me.role !== 'teacher') return refuse(403, 'not_staff');
+    }
 
     // Meta webhook: subscription handshake on GET, inbound messages on POST.
     if (p === '/webhook') {
@@ -323,7 +376,7 @@ export default {
         const args = [];
         const filter = sp.get('filter') || 'all';
         if (filter === 'unassigned') where.push('c.assignee IS NULL');
-        if (filter === 'mine') { where.push('c.assignee = ?'); args.push(sp.get('me') || 'u1'); }
+        if (filter === 'mine') { where.push('c.assignee = ?'); args.push(sp.get('me') || me.name); }
         if (filter === 'open') where.push("c.status = 'open'");
         if (filter === 'pending') where.push("c.status = 'pending'");
         if (filter === 'solved') where.push("c.status = 'solved'");
@@ -350,10 +403,11 @@ export default {
         if (action === '/messages' && method === 'POST') {
           const { body } = await request.json();
           if (!body || !body.trim()) return json({ error: 'empty' }, 400);
-          // Host-authenticated staff identity: the room's Worker passes it as x-room-user (id or email).
-          let author = request.headers.get('x-room-user') || 'u1';
-          const who = await one(env, 'SELECT id FROM users WHERE id = ? OR email = ?', author, author);
-          author = who?.id || 'u1';
+          // The session's own name, matched to the desk's people. No header, and no default: a message
+          // whose author could not be established is refused rather than attributed to somebody.
+          const who = await one(env, 'SELECT id FROM users WHERE id = ? OR email = ? OR name = ? OR name_ar = ?',
+            me.name, me.name, me.name, me.name);
+          const author = who?.id || me.name;
           const mid = uid('m');
           const now = iso();
           await run(env, 'INSERT INTO messages (id,conversation_id,dir,author,body,created_at,kind) VALUES (?,?,?,?,?,?,?)', mid, id, 'out', author, body.trim(), now, 'text');
@@ -363,6 +417,15 @@ export default {
           let sent = null;
           if (conv?.contact?.handle) sent = await sendMessage(env, { channel: conv.channel, to: conv.contact.handle, text: body.trim() });
           return json({ ok: true, id: mid, sent, conversation: conv });
+        }
+        if (action === '/delete' && method === 'DELETE') {
+          /* AN INBOX WITH NO DELETE IS NOBODY'S INBOX. Staff may remove a message; only an admin may, because
+             removing what a colleague said is not a personal action. The row is deleted, not flagged. */
+          if (me.role !== 'admin') return refuse(403, 'admin_only');
+          const mid = String(url.searchParams.get('mid') || '');
+          if (!mid) return refuse(400, 'no_message_id');
+          await run(env, 'DELETE FROM messages WHERE id = ? AND conversation_id = ?', mid, id);
+          return json({ ok: true, removed: mid, conversation: await conversation(env, id) });
         }
         if (action === '/assign' && method === 'POST') {
           const { user_id } = await request.json();

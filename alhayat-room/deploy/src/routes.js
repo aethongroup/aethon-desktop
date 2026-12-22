@@ -5,14 +5,14 @@
    named sub-path (/group/create), because the groups API its lane is building against
    has both and the page calls them all under the same /room/<room> prefix. */
 export const ROOM_ROUTES = ["events", "send", "name", "run", "ping", "signal", "account", "progress", "pic",
-                            "groups", "dm", "stats"];
+                            "groups", "dm", "stats", "whoami"];
 export const ROOM_SUBROUTES = ["group/create", "group/join", "group/add", "group/leave", "group/msgs", "msg/state", "msg/delete", "group/delete", "link/code", "link/redeem"];
 export const ROOM_ALL = ROOM_ROUTES.concat(ROOM_SUBROUTES);
 
 export const ROOM_HANDLERS = {
   events: "events", send: "post", name: "name", run: "run", ping: "ping",
   signal: "signal", account: "account", progress: "progress", pic: "pic",
-  groups: "groups", dm: "dm", stats: "stats",
+  groups: "groups", dm: "dm", stats: "stats", whoami: "whoami",
   "group/create": "groupCreate", "group/join": "groupJoin", "group/add": "groupAdd",
   "group/leave": "groupLeave", "group/msgs": "groupMsgs", "msg/state": "msgState",
   "msg/delete": "msgDelete", "group/delete": "groupDelete",

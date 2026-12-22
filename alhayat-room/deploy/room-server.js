@@ -506,6 +506,20 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  /* WHO IS THIS TOKEN, mirrored for the build check the same way every other route is. */
+  if (url.pathname === "/whoami" && req.method === "POST") {
+    let body = "";
+    req.on("data", (d) => { body += d; if (body.length > 100000) req.destroy(); });
+    req.on("end", () => {
+      let m = {}; try { m = JSON.parse(body || "{}"); } catch {}
+      const reply = (o, code) => { res.writeHead(code || 200, { "Content-Type": "application/json" }); res.end(JSON.stringify(o)); };
+      const me = tokens.get(String(m.token || ""));
+      if (!me) return reply({ ok: false, error: "no_account" }, 401);
+      return reply({ ok: true, name: me, role: roleOf(me), office: OFFICE });
+    });
+    return;
+  }
+
   if (url.pathname === "/account" && req.method === "POST") {
     let body = "";
     req.on("data", (d) => { body += d; if (body.length > 100000) req.destroy(); });

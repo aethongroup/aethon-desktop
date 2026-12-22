@@ -1,9 +1,9 @@
 {
- "version": "1.5.70",
- "webVersion": "1.5.70",
+ "version": "1.5.71",
+ "webVersion": "1.5.71",
  "date": "2026-12-22",
  "notes": {
-  "ar": "فقاعات الشات بقت حبّة كاملة: كل رسالة كبسولة، والشكل وحده هو اللي اتغير.",
-  "en": "Chat bubbles are now full capsules: every message is a pill, and the shape alone is what changed."
+  "ar": "باب المكتب بقى على السيرفر: مفيش قراية ولا كتابة في الإنبوكس من غير جلسة متحقّقة، والطالب بيترفض، والهوية بقت من الجلسة مش من هيدر.",
+  "en": "The office door is on the server now: no read or write of the inbox without a verified session, a student is refused, and identity comes from the session rather than a header."
  }
 }

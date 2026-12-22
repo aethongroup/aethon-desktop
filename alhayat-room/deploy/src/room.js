@@ -209,6 +209,18 @@ export class Room {
       { headers: this.cors(json) });
   }
 
+  /* WHO IS THIS TOKEN. One answer, and the only one anything else may use to learn who a caller is:
+     the token is the session, and a name sent in a header is a claim, not an identity. The inbox's routes
+     are not public and must never have been; this is what lets them ask the room instead of trusting a
+     header. A token that is not ours gets 401, and the role comes from AH_STAFF here, not from the caller. */
+  async whoami(request) {
+    const json = { "content-type": "application/json" };
+    let body = {}; try { body = await request.json(); } catch {}
+    const name = await this.accNameOf(body.token);
+    if (!name) return new Response(JSON.stringify({ ok: false, error: "no_account" }), { status: 401, headers: this.cors(json) });
+    return new Response(JSON.stringify({ ok: true, name, role: this.roleOf(name), office: this.officeServed() }), { headers: this.cors(json) });
+  }
+
   /* his picture belongs to the account: one small square, replaced only when it is newer */
   async pic(request) {
     const json = { "content-type": "application/json" };
