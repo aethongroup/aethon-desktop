@@ -226,13 +226,17 @@ case "$CASE" in
     launch; sleep 8
     C=$(shot "$OUT/airplane-cached.png"); B=$(page_build); BL=$(bundled_line)
     say "painted: ${B:-no page build} ($C colours; radio: $(radio_state); bundled shell served ${BL} time(s))"
-    if [ "${BL:-0}" -ge 1 ] && [ "$RC" != 3 ]; then
-      # THE OUTCOME THE ROW EXISTS FOR IS MET, BY THE OTHER MECHANISM, AND THE ROW SAYS SO. With the shell bundled, a cold
-      # start with no signal paints the app either way; what changes is which copy painted, and a row that hid that would be
-      # claiming the cache works when the package did the work.
+    verdict_cached "$B" "$VERSION" "$C"; RC=$?
+    # AFTER THE VERDICT, NEVER BEFORE IT. This note read $RC to decide whether to print, and it sat above the line that sets
+    # RC - so under `set -u` the row died with "RC: unbound variable" the first time the bundled shell actually painted
+    # (run 51008517064, row A: "painted: almahdy-1.0.49 ... bundled shell served 1 time(s)", then the crash). The proof
+    # main asked for was on the screen and the script fell over before it could say so.
+    # THE OUTCOME THE ROW EXISTS FOR IS MET, BY THE OTHER MECHANISM, AND THE ROW SAYS SO. With the shell bundled, a cold
+    # start with no signal paints the app either way; what changes is which copy painted, and a row that hid that would be
+    # claiming the cache works when the package did the work.
+    if [ "${BL:-0}" -ge 1 ] && [ "${RC:-0}" != 3 ]; then
       echo "the cached page did not serve with the radio off; the shell this APK carries did (build ${B:-unread})"
     fi
-    verdict_cached "$B" "$VERSION" "$C"; RC=$?
     airplane_off >/dev/null
     exit "$RC" ;;
   first)
