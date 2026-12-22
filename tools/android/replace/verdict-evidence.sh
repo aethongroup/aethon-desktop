@@ -6,8 +6,9 @@
 # nothing:
 #
 #   NOT RUN (exit 78)  the guest never brought the app to the front, so the state a person updates from was
-#                      never reached. Green in the run list by design (tools/release/gate-exit.sh), and the
-#                      line says so - but it is not a verdict on the build and must never be written as one.
+#                      never reached. Since 2026-12-22 that is a red run (tools/release/gate-exit.sh), which is
+#                      what a reader of the run list needs; the line still says so in words, and it is not a
+#                      verdict on the build and must never be written as one.
 #   INJECTED FAULT     a run told to make the launch fault on purpose (GATE_INJECT_LAUNCH_FAULT=1, used to
 #                      prove the NOT RUN path). It says so on every launch attempt, and its verdict line is a
 #                      NOT RUN line as well; the log check is the belt to that braces, so a run whose log
