@@ -824,7 +824,7 @@ jobs:
           # being written. forge-mac-v1.0.39 was public 26 seconds before its dmgs finished uploading.
           gh release create "$TAG" --draft \
             --title "FORGE Android $VERSION" \
-            --notes "FORGE on Android $VERSION (versionCode $VCODE). Page: $PAGE_BUILD from pack $PAYLOAD_TAG (pack tarball sha256 $PAYLOAD_SHA, index.html sha256 $PAGE_SHA). Built from $(git rev-parse --short HEAD). Permissions: the web app's six. Signed by the same key as 1.0.8."
+            --notes "FORGE on Android $VERSION (versionCode $VCODE). Page: $PAGE_BUILD from pack $PAYLOAD_TAG (pack tarball sha256 $PAYLOAD_SHA, index.html sha256 $PAGE_SHA). The pack descriptor names the page's build and the tarball's digest; it carries no site_build_at_pack, so whether that page is the one the site serves is asked of the site at build time rather than read from the pack. Built from $(git rev-parse --short HEAD). Permissions: the web app's six. Signed by the same key as 1.0.8."
           gh release upload "$TAG" "$APK" "$APK.sha256"
           gh release view "$TAG" --json assets -q '.assets[] | "\(.name) \(.size) \(.digest // "")"'
           GOT=$(gh release view "$TAG" --json assets --jq '[.assets[] | select(.size > 0)] | length')
