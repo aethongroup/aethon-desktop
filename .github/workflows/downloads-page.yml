@@ -1210,7 +1210,14 @@ jobs:
           # the one thing here that a spent Workers allowance can take away, and these four files are
           # what every other workflow fetches to build. Same tag, same file, no metered host in between.
           KIT_URL="https://github.com/aethongroup/aethon-desktop/releases/download/$spec"
-          code=$(curl -sSL -o /tmp/kit.bin -w '%{http_code}' "$KIT_URL") || code=000
+          # THE REQUEST CARRIES THE TOKEN, BECAUSE THE REPOSITORY IT ASKS IS NOT PUBLIC. Measured 2026-12-22, run
+          # 50981395818: this step fetched the asset with no Authorization header and got HTTP 403 at the end of the
+          # follow - "setup-kit-v2/kit.tgz ended at HTTP 403", a sentence that names the file when the fault was the
+          # request. A release asset of a private repository is not downloadable anonymously, and this run has a
+          # token that can read its own repository. curl does not forward the header across hosts, which is correct
+          # here: GitHub's asset host redirects to a signed URL where the signature is the credential.
+          code=$(curl -sSL -o /tmp/kit.bin -w '%{http_code}' \
+            -H "Authorization: Bearer ${GITHUB_TOKEN}" "$KIT_URL") || code=000
             # A throttle is not a verdict about the file. On 2026-12-12 the account's Workers daily
             # quota was spent and the router answered 429; this step read that as "it was not mirrored",
             # a sentence about the file when the truth was a sentence about the account. The two answers
@@ -1224,7 +1231,15 @@ jobs:
                 unmeasured="$unmeasured $spec($code)"
                 continue ;;
               *)
-                echo "FAIL: $spec ended at HTTP $code after following the worker's redirect, so it was not mirrored"
+                echo "FAIL: $spec ended at HTTP $code after following the redirect, so it was not mirrored"
+                # WHICH HOP REFUSED, SAID OUT LOUD. A 403 at the end of a follow is either this host refusing the
+                # request or the asset host refusing the redirect, and the two have different repairs. The chain
+                # below prints every hop's status and the location it sent, so the next run does not have to guess
+                # a third time; the body's first line says why.
+                echo "  chain:"
+                curl -sS -o /dev/null -D - --max-time 20 -H "Authorization: Bearer ${GITHUB_TOKEN}" "$KIT_URL" 2>&1 \
+                  | grep -iE '^HTTP/|^location:' | head -8 | sed 's/^/    /' || true
+                echo "  the body's first line:"
                 head -c 300 /tmp/kit.bin || true
                 exit 1 ;;
             esac
