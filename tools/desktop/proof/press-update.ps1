@@ -19,6 +19,11 @@
   TWO SURFACES, TWO ROWS. Some products offer the update twice: an in-page control and a native dialog.
   Pressing one is not a measurement of the other, so the caller says which surface this row is about with
   -PressMode. Al-Hayat Room is the first product where both exist and both are reachable by a person.
+  In page mode the page press is only the first half when the shell confirms installs through its own dialog:
+  Room's #doUpdate asks the shell for its confirmation, and the shell refuses an install its dialog did not
+  authorize (main.js: update:apply calls checkForUpdate({quiet:false}), and armUpdate is a no-op kept for page
+  compatibility). So page mode presses the page control and then the dialog that press raises, which is what a
+  person does; dialog mode presses only the dialog the shell raises on its own. The row says which it was.
 
   WHAT IT DOES NOT DO. It does not decide whether the update happened. It presses, prints what the
   app and the page said, and exits 0. The version on disk is the verdict and the next step reads it.
@@ -321,23 +326,55 @@ $deadline = (Get-Date).AddSeconds($WaitOfferSeconds)
 $pressed = $null
 $pressedHow = ''
 $page = $null
+$pageHow = ''
+$pagePressedAt = $null
 $connected = Connect-Page -port $Port -seconds 45
-Write-Host ("waiting up to {0}s for this app to offer an update" -f $WaitOfferSeconds)
+Write-Host ("waiting up to {0}s for this app to offer an update (press mode '{1}')" -f $WaitOfferSeconds, $PressMode)
 while ((Get-Date) -lt $deadline) {
   if (-not $LogPath) { $LogPath = Find-UpdateLog $LogPath; if ($LogPath) { Write-Host ("log: found at " + $LogPath); Set-LogEnv $LogPath } }
   if ($PressMode -ne 'page' -and ((Press-Dialog -procId $ProcessId) -or (Press-DialogWin32 -procId $ProcessId -label $Label))) { $pressed = $true; $pressedHow = 'native dialog'; break }
-  if ($connected -and $PressMode -ne 'dialog') {
+  if ($connected -and $PressMode -ne 'dialog' -and -not $pagePressedAt) {
     $page = Press-Page
-    if ($page -and $page.pressed) { $pressed = $true; $pressedHow = ('page control ' + $page.pressed.by); break }
+    if ($page -and $page.pressed) {
+      $pageHow = [string]$page.pressed.by
+      $pagePressedAt = Get-Date
+      if ($PressMode -eq 'auto') { $pressed = $true; $pressedHow = ('page control ' + $pageHow); break }
+      Write-Host ("page control pressed: " + $pageHow + " - waiting for the confirmation the shell raises, if it raises one")
+    }
+  }
+  if ($PressMode -eq 'page' -and $pagePressedAt) {
+    if ((Press-Dialog -procId $ProcessId) -or (Press-DialogWin32 -procId $ProcessId -label $Label)) {
+      $pressed = $true
+      $pressedHow = ('page control ' + $pageHow + ', then the confirmation dialog that press raised')
+      break
+    }
+    if (((Get-Date) - $pagePressedAt).TotalSeconds -gt 90) {
+      # The page press happened and nothing asked to be confirmed. That is still a page-path press, and the
+      # version on disk is the verdict - but say which half was reached.
+      $pressed = $true
+      $pressedHow = ('page control ' + $pageHow + ' (no confirmation dialog appeared within 90s)')
+      break
+    }
   }
   if (Log-Says $LogPath $offerPattern) { Write-Host 'the app says it offered an update; looking once more for the control' }
   Start-Sleep -Seconds 3
 }
 
 # ---- 2. press it ------------------------------------------------------------------------------------
-if (-not $pressed -and $connected -and $PressMode -ne 'dialog') {
+if (-not $pressed -and $connected -and $PressMode -ne 'dialog' -and -not $pagePressedAt) {
   $page = Press-Page
-  if ($page -and $page.pressed) { $pressed = $true; $pressedHow = ('page control ' + $page.pressed.by) }
+  if ($page -and $page.pressed) {
+    $pageHow = [string]$page.pressed.by
+    $pressed = $true; $pressedHow = ('page control ' + $pageHow)
+    if ($PressMode -eq 'page') {
+      for ($i = 0; $i -lt 30; $i++) {
+        if ((Press-Dialog -procId $ProcessId) -or (Press-DialogWin32 -procId $ProcessId -label $Label)) {
+          $pressedHow = ('page control ' + $pageHow + ', then the confirmation dialog that press raised'); break
+        }
+        Start-Sleep -Seconds 3
+      }
+    }
+  }
 }
 
 Write-Host '--- what this app and this page showed'
