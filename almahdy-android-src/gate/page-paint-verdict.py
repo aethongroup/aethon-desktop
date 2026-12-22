@@ -7,9 +7,20 @@ the run carried 23 kill lines from the emulator before the app had done anything
 runner measures the runner as much as the app, and raising 2500 to 2700 would only move the coin flip.
 
 So the question is the one anybody actually cares about: is this build materially slower than the last one on the same
-image? And because the machine's load moves the absolute number, the run measures its own baseline - a trivial activity
-started on the same emulator, in the same run - and the comparison is made between ratios, so a loaded machine raises
-the bar for that run instead of failing the app.
+image? The run also measures its own baseline - a trivial activity started on the same emulator, in the same run - and
+prints it, because the machine's load moves the absolute number and a reader needs it to read the number correctly.
+
+THE DECISION IS THE REGRESSION IN THE PAGE NUMBER, NOT A RATIO OF IT. The first version of this file compared ratios
+(page/baseline now against page/baseline then), on the reasoning that a loaded machine would raise the bar. Measured
+2026-12-22 on run 50927303502 it did the opposite: 1.0.48 was refused as "materially slower ... 1673 ms against 2071 ms"
+when its page was FASTER in absolute terms and its app source was byte-identical to 1.0.47's - only build.gradle's
+versionCode and the label in the store page differed. The baseline had moved 1898 -> 1168 ms (1.63x faster machine) while
+the page moved 2071 -> 1673 ms (1.24x), because a trivial activity start and a WebView page paint are not the same work and
+do not scale together. Normalising one by the other turned a faster build into a red one, which is the kind of gate that
+teaches a lane to ignore it.
+
+So the baseline is evidence, printed, and never an input to the verdict: a high baseline cannot launder a slower build,
+and a fast machine cannot manufacture a regression.
 
   page-paint-verdict.py --page 2657 --prev-page 2421 [--runner 900 --prev-runner 880] [--ceiling 2500]
   page-paint-verdict.py --self-test
@@ -30,18 +41,23 @@ def verdict(page, prev, runner=None, prev_runner=None, tol=TOL, ceiling=None):
         if ceiling is not None and page > ceiling:
             lines.append('WARNING: %.0f ms is over the %.0f ms ceiling, which is a warning and not a verdict.' % (page, ceiling))
         return 3, lines
-    basis = 'absolute'
+    basis = 'the page number'
     slower = page > prev * tol
     if runner and prev_runner:
-        basis = 'ratio to this run\'s own baseline'
-        ratio_now = float(page) / float(runner)
-        ratio_prev = float(prev) / float(prev_runner)
-        slower = ratio_now > ratio_prev * tol
-        lines.append('this run: page %.0f ms, baseline %.0f ms, ratio %.3f | previous build: page %.0f ms, baseline '
-                     '%.0f ms, ratio %.3f' % (page, runner, ratio_now, prev, prev_runner, ratio_prev))
+        lines.append('this run: page %.0f ms, baseline %.0f ms | previous build: page %.0f ms, baseline %.0f ms'
+                     % (page, runner, prev, prev_runner))
+        if runner > prev_runner * 1.2:
+            lines.append('the machine this run measured on is %.0f%% slower than the previous build\'s by its own '
+                         'baseline (%.0f ms against %.0f ms), so the two page numbers were not measured on identical '
+                         'machines - the baseline is printed as evidence and does not decide this build'
+                         % ((float(runner) / float(prev_runner) - 1) * 100, runner, prev_runner))
+        elif prev_runner > runner * 1.2:
+            lines.append('the machine this run measured on is %.0f%% faster than the previous build\'s by its own '
+                         'baseline (%.0f ms against %.0f ms), so a page number equal to the last one here is not the '
+                         'same work - the baseline is printed as evidence and does not decide this build'
+                         % ((1 - float(runner) / float(prev_runner)) * 100, runner, prev_runner))
     else:
-        lines.append('this run: page %.0f ms | previous build: page %.0f ms (no runner baseline on both sides, so the '
-                     'comparison is absolute)' % (page, prev))
+        lines.append('this run: page %.0f ms | previous build: page %.0f ms (no runner baseline on both sides)' % (page, prev))
     if slower:
         lines.append('FAIL: this build is materially slower than the previous one (%s, tolerance %.2fx): %.0f ms against '
                      '%.0f ms' % (basis, tol, page, prev))
@@ -74,6 +90,19 @@ def self_test():
     case('9.7 percent slower passes on the absolute basis too, over the ceiling', c == 0 and any('WARNING' in x for x in l))
     c, l = verdict(2400, 2400, runner=1800, prev_runner=900)
     case('a slow machine with the same page time passes', c == 0)
+    # THE CASE THAT WENT RED ON RUN 50927303502, WITH ITS OWN NUMBERS. Same app source as 1.0.47, a faster machine, and a
+    # page number 19 percent better - refused as materially slower by the ratio rule. It has to pass now, and the log has
+    # to say out loud that the two numbers came off different machines.
+    c, l = verdict(1673, 2071, runner=1168, prev_runner=1898)
+    case('a faster page on a faster machine passes, and the baseline difference is printed',
+    c == 0 and any('faster than the previous build' in x for x in l))
+    c, l = verdict(1673, 2071, runner=2500, prev_runner=1898)
+    case('the same page number on a much slower machine still passes and says the machine was slower',
+    c == 0 and any('slower than the previous build' in x for x in l))
+    # And the pair this file exists for: 40 percent slower must go red whatever the baseline says, including a baseline
+    # that is itself 40 percent slower - a high baseline may not launder a regression.
+    c, l = verdict(3400, 2400, runner=1400, prev_runner=1000)
+    case('a 40 percent regression on a slower machine is still refused', c == 1)
     c, l = verdict(2657, None)
     case('no previous number is could-not-measure, not a pass', c == 3)
     print(('SELF-TEST PASS: %d cases' % n) if not fail else ('SELF-TEST FAILED: %d of %d' % (fail, n)))
