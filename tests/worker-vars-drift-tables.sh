@@ -15,8 +15,9 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT" || exit 1
 CHECK="tools/release/worker-vars-drift.py"
 fails=0
-pass() { echo "PASS $1"; }
-fail() { echo "FAIL $1 :: $2"; fails=$((fails + 1)); }
+cases=0
+pass() { echo "PASS $1"; cases=$((cases + 1)); }
+fail() { echo "FAIL $1 :: $2"; fails=$((fails + 1)); cases=$((cases + 1)); }
 
 [ -f "$CHECK" ] || { echo "FAIL: $CHECK is missing, so this fixture cannot check anything"; exit 1; }
 
@@ -63,7 +64,14 @@ esac
 # this box has python 3.10 - a test that can only run on the runner is a test nobody here can see fail.
 python3 "$ROOT/tests/worker-vars-drift-tables-readers.py" "$CHECK"
 rc=$?
-[ "$rc" = 0 ] || fail "one map, two readers" "declared() does not read TABLE_KIND (see the line above)"
+if [ "$rc" = 0 ]; then pass "declared() reads TABLE_KIND, and every table in the map is read"; else fail "one map, two readers" "declared() does not read TABLE_KIND (see the line above)"; fi
 
+# A SUITE THAT LOSES A CASE MUST NOT GO QUIETER. On 2026-12-22 a suite in site-datum went from 1 case
+# to 0 in the same commit that broke the rule it guarded, and the guard read green. The count is written
+# down here so deleting a case is a failure, not a quieter pass.
+if [ "$cases" -ne 3 ]; then
+  echo "FAIL case count :: $cases case(s) ran and 3 are written down - a case was removed or never ran"
+  fails=$((fails + 1))
+fi
 if [ "$fails" = 0 ]; then echo "PASS: both readers know every binding table, and real drift still fails"; fi
 exit "$fails"

@@ -13,8 +13,9 @@ set -uo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 SRC="$ROOT/tools/ci/push.sh"
 fails=0
-pass() { echo "PASS $1"; }
-fail() { echo "FAIL $1 :: $2"; fails=$((fails + 1)); }
+cases=0
+pass() { echo "PASS $1"; cases=$((cases + 1)); }
+fail() { echo "FAIL $1 :: $2"; fails=$((fails + 1)); cases=$((cases + 1)); }
 
 [ -f "$SRC" ] || { echo "FAIL: $SRC is missing, so this fixture cannot check anything"; exit 1; }
 
@@ -48,7 +49,7 @@ case "$out" in
   *) fail "refuses the wrong branch" "the refusal did not name the branch this clone is on: $out" ;;
 esac
 case "$out" in
-  *'Nothing was pushed'*) : ;;
+  *'Nothing was pushed'*) pass "the refusal says nothing was pushed" ;;
   *) fail "refuses the wrong branch" "the refusal does not say nothing was pushed: $out" ;;
 esac
 REMOTE_MAIN=$(git --git-dir="$tmp/remote.git" rev-parse main)
@@ -62,5 +63,12 @@ case "$out" in
   *) pass "an explicit HEAD:main is not treated as a wrong-branch push" ;;
 esac
 
+# A SUITE THAT LOSES A CASE MUST NOT GO QUIETER. On 2026-12-22 a suite in site-datum went from 1 case
+# to 0 in the same commit that broke the rule it guarded, and the guard read green. The count is written
+# down here so deleting a case is a failure, not a quieter pass.
+if [ "$cases" -ne 3 ]; then
+  echo "FAIL case count :: $cases case(s) ran and 3 are written down - a case was removed or never ran"
+  fails=$((fails + 1))
+fi
 if [ "$fails" = 0 ]; then echo "PASS: push.sh refuses a push of a branch this clone is not on, and says so"; fi
 exit "$fails"

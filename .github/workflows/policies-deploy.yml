@@ -264,11 +264,26 @@ jobs:
       - name: Refuse to publish a build older than the one the site serves
         if: ${{ inputs.dry_run != 'true' }}
         run: |
+          # THE GUARD'S OWN LINES GO INTO THE RUN PAGE, AND A SILENT GUARD IS A FAILURE.
+          # This workflow had zero runs until 2026-12-22, so this step had never executed against a real tree:
+          # an unexecuted gate reads green forever and has never looked at anything. Its sibling in
+          # nur-web-deploy captures only the exit code and turns it into proceed=true/false, which leaves the
+          # comparison it made out of the run page - a boolean is not evidence. So the output is kept, printed,
+          # written to the job summary, and checked: an exit 0 that says nothing about what it compared did not
+          # measure anything, and that is could-not-run rather than a pass.
           rc=0
-          (
-          set -euo pipefail
-          node tools/release/refuse-backwards-deploy.mjs site --live "$SITE/build.json"
-          ) || rc=$?
+          out=$(mktemp)
+          set +e
+          node tools/release/refuse-backwards-deploy.mjs site --live "$SITE/build.json" 2>&1 | tee "$out"
+          rc=${PIPESTATUS[0]}
+          set -e
+          if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+            { echo '### Deploy guard: is this build older than the one the site serves?'; echo '```'; cat "$out"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [ "$rc" -eq 0 ] && ! grep -qE '^(deploy guard|ALREADY COVERED|SUPERSEDED):' "$out"; then
+            echo "COULD-NOT-RUN: the guard exited 0 without printing what it compared, so whether this build is newer than the live one was not measured"
+            exit 3
+          fi
           # Exit 4 is the guard's fourth meaning: the live build is newer than this run's AND carries the
           # same commit, so a sibling run of this commit published first. That is a no-op, not a failure -
           # painting it red teaches everyone to re-run until green. The step ends green, says so about this
