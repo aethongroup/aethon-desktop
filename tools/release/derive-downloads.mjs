@@ -4041,6 +4041,14 @@ function checkOwedPaid(nextRow) {
 // Disagreement notes this generation dropped because the two layers now agree on the tag. Same idea as
 // droppedHeld: an absence that is a state, listed so the guard can tell it from a field the generator lost.
 const droppedResolved = [];
+/* COMPARISONS THIS GENERATION RESOLVED. A row that was behind its product's site and no longer is carries no
+   `behind`, because there is nothing left to say. Measured 2026-12-22: forge/web.behind disappeared in a
+   generation whose site read had succeeded and whose row had caught up, and the guard below refused the
+   deploy as "claiming less than the rows they replace" - the third release gate that night stopped by a field
+   that had answered its question. The comparison is only a resolution when the site WAS read this pass; when
+   it was not, the field is carried with its date instead (the branch below), because an unread site is not a
+   caught-up row. */
+const droppedComparisonResolved = [];
 /* Which /latest routes the edge actually answered for this generation. A route absent from this set was
    not read - a 429 from a spent allowance, a timeout, a 5xx - and an absence of evidence is not evidence
    that the two layers now agree. The guard below uses it to tell a note that was resolved from a note
@@ -4079,6 +4087,10 @@ if (previousFeed && previousFeed.products) {
            the feed says ident has no comparable shape, which is false. The comparison is carried instead,
            with the date it was last taken, and a carried one older than STALE_COMPARISON_HOURS stops the
            run: a row nobody has been able to measure for a day is a problem, not a calm state. */
+        if (COMPARISON_FIELDS.includes(field) && webLines[product] && webLines[product].declared) {
+          droppedComparisonResolved.push(`${product}/${os}.${field} (the site was read this generation and the row no longer disagrees with it)`);
+          continue;
+        }
         if (COMPARISON_FIELDS.includes(field)) {
           const wl = webLines[product];
           const carried = carryComparison(prevRow[field], Boolean(wl && wl.declared),
@@ -4311,6 +4323,10 @@ if (droppedHeld.length) {
 if (droppedResolved.length) {
   console.log(`disagreement notes dropped because the router now names the row's own tag: ${droppedResolved.length}`);
   for (const d of droppedResolved) console.log('  ' + d);
+}
+if (droppedComparisonResolved.length) {
+  console.log(`comparisons dropped because the row caught up with its own site: ${droppedComparisonResolved.length}`);
+  for (const d of droppedComparisonResolved) console.log('  ' + d);
 }
 if (carriedNotes.length) {
   /* Said out loud, in the run log, because a note resting on an earlier measurement is a fact a reader of
