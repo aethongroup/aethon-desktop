@@ -86,4 +86,13 @@ jobs:
             } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
             exit 0
           fi
+          # A STEP THAT CAN FAIL WITHOUT SAYING ANYTHING COSTS THE NEXT PERSON THE WHOLE NIGHT. Measured
+          # 2026-12-22, run 51171250032: this step exited 1 with no output at all - no FAIL, no SUMMARY, not
+          # even a blank line of the reader's - and the only record was "Process completed with exit code 1".
+          # Every exit path in the reader prints, so the silence is either a path nobody has found yet or a
+          # failure before the reader started; either way the step says so itself now instead of leaving the
+          # reader of the log to guess. The exit code is passed through unchanged.
+          if [ -z "${out:-}" ]; then
+            echo "FAIL: release-body-commit.mjs exited $rc and printed nothing at all, so the cause of this red is not in its output. Nothing here says a release body is wrong. This is a defect in the reader or in how this step invoked it."
+          fi
           exit "$rc"
