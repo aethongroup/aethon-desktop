@@ -45,7 +45,6 @@ tools/release/assert-live-version.sh 2 carried over 2026-12-17, not yet given a 
 tools/release/alhayat-open-proof.sh 2 carried over 2026-12-17, not yet given a deadline
 tools/live-web-guard.sh 1 carried over 2026-12-17, not yet given a deadline
 tools/ci/record-deployment.mjs 2 carried over 2026-12-17, not yet given a deadline
-tools/release/stamp-id.mjs 1 carried over 2026-12-17, not yet given a deadline
 tools/release/refuse-backwards-deploy.mjs 1 carried over 2026-12-17, not yet given a deadline
 tools/release/lucid-vision-route.mjs 1 carried over 2026-12-17, not yet given a deadline
 tools/release/lucid-translate-route.mjs 1 carried over 2026-12-17, not yet given a deadline

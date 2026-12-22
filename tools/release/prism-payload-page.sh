@@ -33,7 +33,7 @@
 set -uo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-STAMP_ID="$HERE/stamp-id.mjs"
+STAMP_ID="$HERE/read-build-id.mjs"
 
 page_id() {
   node "$STAMP_ID" --page "$1" 2>/dev/null

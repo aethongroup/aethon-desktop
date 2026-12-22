@@ -4440,6 +4440,23 @@
    "state": "cases",
    "unbacked_delegations": []
   },
+  "tools/release/read-build-id.mjs": {
+   "backed": null,
+   "cases": 5,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 6,
+   "region": "6c5b48ce9450a7f5",
+   "state": "cases",
+   "unbacked_delegations": [],
+   "unreadable": [
+    "console.error(`${result.code === 1 ? 'MISMATCH' : 'COULD-NOT-RUN'}: ${result.message}`);",
+    "console.error(`FAIL: ${what} ${shape}`);",
+    "console.log(`FAIL ${name}${detail ? ' - ' + detail : ''}`); fails++; }",
+    "console.log(fails ? `FAIL: ${fails} case(s)` : 'VERDICT PASS: 11 cases');"
+   ]
+  },
   "tools/release/read-package-credit.mjs": {
    "backed": null,
    "cases": 0,

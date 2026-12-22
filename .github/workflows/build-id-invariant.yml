@@ -29,6 +29,10 @@ on:
       - 'tools/ci/pin-freshness.py'
       - 'tools/ci/pin-freshness-test.sh'
       - 'tools/release/stamp-id.mjs'
+      # The reader is a path this job reads, and it is a separate file on purpose: on 2026-12-22 a rewrite
+      # of stamp-id.mjs took its modes away and this job went red on every push for six hours without a
+      # path that would have run on the rewrite.
+      - 'tools/release/read-build-id.mjs'
       - 'tools/release/second-tree.sh'
       - 'tests/build-id-*.mjs'
       # EVERY WEB TREE THE INVARIANT READS. These were three narrow paths - lucid-web, prism/desk-src/app,
@@ -68,6 +72,10 @@ on:
       - 'tools/ci/pin-freshness.py'
       - 'tools/ci/pin-freshness-test.sh'
       - 'tools/release/stamp-id.mjs'
+      # The reader is a path this job reads, and it is a separate file on purpose: on 2026-12-22 a rewrite
+      # of stamp-id.mjs took its modes away and this job went red on every push for six hours without a
+      # path that would have run on the rewrite.
+      - 'tools/release/read-build-id.mjs'
       - 'tools/release/second-tree.sh'
       - 'tests/build-id-*.mjs'
       # EVERY WEB TREE THE INVARIANT READS. These were three narrow paths - lucid-web, prism/desk-src/app,
@@ -297,7 +305,7 @@ jobs:
     steps:
       - name: The same rules run in the lane, before the push
         run: |
-          echo "::notice::Run 'bash tools/ci/pre-push-consistency.sh' before you push: it is the same checks this job just ran, and it answers in seconds. On your own machine you can make it a pre-push hook with 'bash tools/ci/install-pre-push-hook.sh'. A lane working in these sandboxes cannot: git is configured there with core.hooksPath=/dev/null on every call, so a hook installed in .git/hooks would never fire."
+          echo "::notice::Run 'bash tools/ci/pre-push-consistency.sh' before you push. It runs three of the rules this job runs - a tree carrying the id its own bytes derive, a tree describing bytes it no longer has, and a published pointer whose markers agree with the id it names - offline, in seconds. It does not run the rest of this job: the fleet sweep, the pins, and the two-tree build need a checkout of the other repositories and a build. On your own machine you can make it a pre-push hook with 'bash tools/ci/install-pre-push-hook.sh'. A lane working in these sandboxes cannot: git is configured there with core.hooksPath=/dev/null on every call, so a hook installed in .git/hooks would never fire."
 
   second-tree:
     name: A build may not generate content the repository does not hold

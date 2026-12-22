@@ -704,8 +704,10 @@ product_spec = {}
 
 if len(sys.argv) == 4 and sys.argv[2] == "--published-pointer":
     # Reading a deployed pointer is not deriving an id from a tree. Reuse the
-    # shared reader so one implementation checks all the derived markers.
-    reader = os.path.join(os.path.dirname(os.path.abspath(__file__)), "stamp-id.mjs")
+    # shared reader so one implementation checks all the derived markers. It is
+    # tools/release/read-build-id.mjs, not stamp-id.mjs: that file writes the id
+    # now, and the pointer mode went with the rewrite on 2026-12-22 (07d7556eb).
+    reader = os.path.join(os.path.dirname(os.path.abspath(__file__)), "read-build-id.mjs")
     try:
         sys.exit(subprocess.call(["node", reader, "--product", sys.argv[1], "--published-pointer", sys.argv[3]]))
     except OSError as err:

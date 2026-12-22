@@ -18,7 +18,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
-import { idFromSw } from './stamp-id.mjs';
+import { idFromSw } from './read-build-id.mjs';
 import { pathToFileURL } from 'node:url';
 
 /* THIS FILE'S SELF-TEST RUNS ONLY WHEN THIS FILE IS THE PROGRAM.
@@ -41,7 +41,7 @@ if ((IS_PROGRAM && process.argv.includes('--self-test'))) {
   const os = await import('node:os');
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'page-integrity-self-'));
   const realSw = fs.readFileSync(path.join(process.cwd(), 'prism/desk-src/app/sw.js'), 'utf8');
-  const realId = execFileSync('node', ['tools/release/stamp-id.mjs', '--sw', path.join(process.cwd(), 'prism/desk-src/app/sw.js')], { encoding: 'utf8' }).trim();
+  const realId = execFileSync('node', ['tools/release/read-build-id.mjs', '--sw', path.join(process.cwd(), 'prism/desk-src/app/sw.js')], { encoding: 'utf8' }).trim();
   const write = (name, html, sw = realSw) => {
     const dir = path.join(tmp, name);
     fs.mkdirSync(dir, { recursive: true });
@@ -131,7 +131,7 @@ for (const [i, source] of scripts.entries()) {
 if (bad) failed++;
 console.log(`inline scripts: ${scripts.length} compiled, ${bad} broken`);
 
-/* The id's shape lives in tools/release/stamp-id.mjs, not in a pattern here: this file read the cache
+/* The id's shape lives in tools/release/read-build-id.mjs, not in a pattern here: this file read the cache
    name as vNNN and reported a v92be51a build as disagreeing with a cache name that in fact matched. */
 /* The product's own field, from products.json: this runs on PRISM's tree today (prism-mirror-deploy.sh,
    prism-page-integrity.yml, pre-push-consistency.sh all pass prism/desk-src/app), but the reader no longer

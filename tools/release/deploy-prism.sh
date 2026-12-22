@@ -847,11 +847,11 @@ bash "$(dirname "$0")/assert-live-version.sh" "https://${PROJECT}-axd.pages.dev"
 [ "$VRC" = "0" ] || { echo "FAIL: /version.json does not name this deploy (exit $VRC: 0 verified, 1 disagrees, 3 could not measure); the shared reader's own sentence is above"; exit 1; }
 # What stays PRISM's own: the page stamp. The alias can serve the right document while the page still carries
 # another id, and no version document can answer for the page.
-# The stamp is read by tools/release/stamp-id.mjs, the one reader for the id's shape. A digits-only pattern
+# The stamp is read by tools/release/read-build-id.mjs, the one reader for the id's shape. A digits-only pattern
 # here turned a v92be51a page into "v92" and then reported the page as disagreeing with /version.json about a
 # build that was in fact correct.
 curl -fsS -m 20 --connect-timeout 10 "$LIVE_BASE/" -o /tmp/live-page.html
-PAGEB=$(node tools/release/stamp-id.mjs --page /tmp/live-page.html) \
+PAGEB=$(node tools/release/read-build-id.mjs --page /tmp/live-page.html) \
   || { echo "FAIL: the live page carries no build id, so there is nothing to compare with /version.json"; exit 1; }
 [ -n "$PAGEB" ] || { echo "FAIL: the live page carries no build id, so there is nothing to compare with /version.json"; exit 1; }
 [ "$PAGEB" = "$B" ] || { echo "FAIL: the page carries '$PAGEB' while this deploy is $B"; exit 1; }
