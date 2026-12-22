@@ -1,80 +1,96 @@
 #!/usr/bin/env node
-/* Build a release body from the changelog entry for the version being cut.
+/* The body every release carries: the exact commit it was built from, and what was audited before it went
+ * out. Generated from the build, never typed by a person.
  *
- * Until 2026-12-22 the desktop release carried its notes as a literal typed into the workflow, and
- * CHANGELOG.md carried a second copy in a different form. 2.2.81 went out on Android with its notes
- * only in the GitHub release body, so the changelog gate - which reads CHANGELOG.md - saw a release
- * with no notes and a version with no entry, while the release page showed both. Two sources for one
- * fact is how a version gets spent on nothing.
+ * REDLINE's is the reference, and it is right by accident rather than by mechanism:
  *
- * So the body is generated: the entry for the version, then the release-mechanics footer that is not
- * notes (what was built, what is unsigned, what is not tested). The workflow refuses to publish when
- * the entry is missing, because an empty body on a release page reads as "nothing changed".
+ *   Built from aethongroup/overdrive at 65820bd176f477c35cd87f9d886db600ea0fc4b2, audited before
+ *   publication: no cleartext traffic, INTERNET and REQUEST_INSTALL_PACKAGES declared, an update provider
+ *   present, and the signing certificate checked against the published key.
  *
- *   node tools/release/release-body.mjs --version 2.2.81 [--out body.md]
+ * Four minutes between that commit and the release, and every claim in the body can be checked. The fleet
+ * mostly does not do this: measured 2026-12-22, lucid-desktop-v1.10.122 and nur-audio-925-v1 carry no
+ * commit at all, alhayat-room-android-v1.5.73 carries a seven-character one (a name a checkout can move
+ * under), and orion-os's proof releases name a run id and never a tree. None of those publishers lacked the
+ * sha - they publish from a checkout that knows it. They typed prose instead.
+ *
+ * So this is the mechanism: a publisher calls it, and it refuses rather than emitting a body with a hole.
+ *   node tools/release/release-body.mjs --commit <40-hex> --product redline --version 0.8.57 \
+ *        --audit "no cleartext traffic" --audit "INTERNET and REQUEST_INSTALL_PACKAGES declared" \
+ *        --audit "an update provider present" --audit "the signing certificate checked against the published key"
+ *   node tools/release/release-body.mjs --hand-uploaded --product cortex --version 5.162.23
  *   node tools/release/release-body.mjs --self-test
- *
- * Exit: 0 written, 1 the changelog has no entry for that version, 3 the changelog could not be read.
  */
-import fs from 'node:fs';
-import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 
-const root = process.cwd();
-const args = process.argv.slice(2);
-const val = (name, dflt) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : dflt; };
+const SHA = /^[0-9a-f]{40}$/;
 
-if (args.includes('--self-test')) {
-  const tmp = fs.mkdtempSync('/tmp/release-body-');
-  const cl = path.join(tmp, 'CHANGELOG.md');
-  fs.writeFileSync(cl, '# Changelog\n\n## 9.9.9 - 2026-01-01\n- A line. // سطر.\n- Another. // تاني.\n## 9.9.8 - 2026-01-01\n- Old. // قديم.\n');
-  const entry = extract(fs.readFileSync(cl, 'utf8'), '9.9.9');
-  const okEntry = entry.includes('A line.') && entry.includes('سطر.') && !entry.includes('Old.');
-  const refuses = extract(fs.readFileSync(cl, 'utf8'), '9.9.7') === null;
-  console.log('self-test: entry carries both languages %s; a version with no entry refuses %s', okEntry, refuses);
-  if (!okEntry || !refuses) { console.log('FAIL: the generator cannot do the one thing it is for'); process.exit(1); }
-  console.log('PASS');
-  process.exit(0);
-}
-
-function extract(text, version) {
-  const lines = text.split('\n');
-  const head = new RegExp('^##\\s+' + version.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(\\s|$)');
-  const start = lines.findIndex(l => head.test(l));
-  if (start < 0) return null;
-  const out = [];
-  for (let i = start + 1; i < lines.length; i++) {
-    if (/^##\s+/.test(lines[i])) break;
-    out.push(lines[i]);
+function build({ commit, product, version, audit, handUploaded, extra }) {
+  if (handUploaded) {
+    /* A HAND UPLOAD SAYS SO. An empty field reads as a product with less to say; the sentence reads as a
+     * release somebody made by hand, which is what a reader needs to know about the bytes. */
+    return [
+      `No commit: ${product} ${version} was uploaded by hand, so there is no tree this body can name.`,
+      ...(audit.length ? ['', 'Audited before publication: ' + list(audit) + '.'] : []),
+      ...(extra ? ['', extra] : []),
+    ].join('\n');
   }
-  return out.join('\n').trim();
+  if (!commit) throw new Error('no commit was given, and a release that cannot state its commit should not publish');
+  if (!SHA.test(commit)) {
+    throw new Error(`the commit "${commit}" is not a full 40-hex sha. A short sha is a name a checkout can move under - ` +
+      'alhayat-room-android-v1.5.73 named 3066174, which is not a pinned tree - so it is refused rather than written');
+  }
+  let resolved = null;
+  try { resolved = execFileSync('git', ['rev-parse', '--verify', `${commit}^{commit}`], { stdio: 'pipe' }).toString().trim(); }
+  catch { throw new Error(`the commit ${commit} does not resolve in this checkout, so this body would name a tree nobody can look at`); }
+  if (resolved !== commit) throw new Error(`the commit ${commit} resolves to ${resolved}, so the body would name a different tree`);
+  return [
+    `Built from ${commit}, audited before publication: ${list(audit)}.`,
+    ...(extra ? ['', extra] : []),
+  ].join('\n');
 }
 
-const version = val('--version');
-if (!version) { console.error('usage: release-body.mjs --version <v> [--out file]'); process.exit(2); }
-const changelog = path.join(root, val('--changelog', 'sentrix-desk-src/CHANGELOG.md'));
-let text;
-try { text = fs.readFileSync(changelog, 'utf8'); }
-catch { console.error('COULD-NOT-RUN: %s could not be read, so the body was not built', changelog); process.exit(3); }
+const list = (items) => {
+  if (!items.length) return 'nothing recorded, which is itself a finding';
+  if (items.length === 1) return items[0];
+  return items.slice(0, -1).join(', ') + ', and ' + items[items.length - 1];
+};
 
-const entry = extract(text, version);
-if (entry === null) {
-  console.error('REFUSED: CHANGELOG.md has no entry for %s. Add one before releasing; a release page with no notes reads as "nothing changed".', version);
+function selfTest() {
+  let pass = 0, fail = 0;
+  const t = (name, fn, want) => {
+    let got;
+    try { got = fn(); } catch (e) { got = 'THREW: ' + e.message; }
+    const ok = typeof want === 'string' ? String(got).includes(want) : want(got);
+    if (ok) { pass++; console.log(`PASS self-test: ${name}`); } else { fail++; console.log(`FAIL self-test: ${name} -> ${got}`); }
+  };
+  const head = execFileSync('git', ['rev-parse', 'HEAD'], { stdio: 'pipe' }).toString().trim();
+  t('a full sha with audits is written', () => build({ commit: head, product: 'x', version: '1', audit: ['no cleartext traffic', 'the signing certificate checked'] }), (s) => s.startsWith(`Built from ${head}, audited before publication: no cleartext traffic, and the signing certificate checked.`));
+  t('a short sha is refused', () => build({ commit: head.slice(0, 7), product: 'x', version: '1', audit: [] }), 'not a full 40-hex sha');
+  t('a commit that does not resolve is refused', () => build({ commit: 'f'.repeat(40), product: 'x', version: '1', audit: [] }), 'does not resolve');
+  t('no commit at all is refused', () => build({ commit: '', product: 'x', version: '1', audit: [] }), 'cannot state its commit');
+  t('a hand upload says so', () => build({ handUploaded: true, product: 'cortex', version: '5.162.23', audit: [] }), 'uploaded by hand');
+  t('a hand upload with no audit does not pretend to have one', () => build({ handUploaded: true, product: 'x', version: '1', audit: [] }), (s) => !s.includes('Audited'));
+  t('no audit recorded is said out loud', () => build({ commit: head, product: 'x', version: '1', audit: [] }), 'nothing recorded, which is itself a finding');
+  console.log(`self-test: ${pass}/${pass + fail} - ${fail} failed`);
+  return fail ? 1 : 0;
+}
+
+const argv = process.argv.slice(2);
+if (argv.includes('--self-test')) process.exit(selfTest());
+const opt = (k, d = '') => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
+const all = (k) => argv.reduce((acc, a, i) => (a === k ? [...acc, argv[i + 1]] : acc), []);
+try {
+  const body = build({
+    commit: opt('--commit'),
+    product: opt('--product'),
+    version: opt('--version'),
+    audit: all('--audit'),
+    handUploaded: argv.includes('--hand-uploaded'),
+    extra: opt('--extra'),
+  });
+  process.stdout.write(body + '\n');
+} catch (e) {
+  console.error(`REFUSED: ${e.message}`);
   process.exit(1);
 }
-
-/* Each changelog line is "English // Arabic". The release page shows them as a pair rather than one
-   long line, so the Arabic is not pushed off the edge of a phone. */
-const bullets = entry.split('\n').map(l => l.replace(/^-\s*/, '').trim()).filter(Boolean);
-const notes = bullets.map(b => {
-  const k = b.indexOf(' // ');
-  return k < 0 ? '- ' + b : '- ' + b.slice(0, k).trim() + '\n  ' + b.slice(k + 4).trim();
-}).join('\n');
-
-const footerPath = path.join(root, val('--footer', 'tools/release/ident-desktop-release-footer.md'));
-let footer = '';
-try { footer = fs.readFileSync(footerPath, 'utf8').trim().replace(/\{\{version\}\}/g, version); } catch { footer = ''; }
-
-const body = '## What is new in ' + version + '\n' + notes + (footer ? '\n\n---\n\n' + footer : '') + '\n';
-const out = val('--out');
-if (out) { fs.writeFileSync(out, body); console.log('wrote %s: %d bytes, from the changelog entry for %s', out, Buffer.byteLength(body), version); }
-else process.stdout.write(body);
