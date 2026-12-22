@@ -2,6 +2,11 @@
 # Builds the deploy zip from this tree. Nothing is hand-assembled outside it.
 set -euo pipefail
 cd "$(dirname "$0")"
+# THE WORKER HAS TO PARSE BEFORE ANYTHING ELSE IS ASKED ABOUT IT. Measured 2026-12-22 on run 50999642967:
+# a method was added inside post()'s body, every check below passed because they run the node server, and the
+# failure only appeared in wrangler's esbuild - "Expected => but found (" at src/room.js:351 - after the
+# deploy job had already started. A parse check costs a second and moves that red into the build.
+for f in deploy/src/*.js; do node --check "$f" || { echo "FAIL: $f does not parse"; exit 1; }; done
 node check/routes.mjs
 node check/two-writers.mjs
 node check/chat-section.mjs

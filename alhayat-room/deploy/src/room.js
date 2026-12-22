@@ -340,7 +340,15 @@ export class Room {
       this.broadcast("message", entry);
       delivered = this.clients.size;
     }
-    /* A MESSAGE CAN BE TAKEN BACK, AND ONLY BY SOMEONE ENTITLED TO TAKE IT BACK.
+    /* THE CHAT DOES NOT CARE WHICH PLATFORM A STUDENT IS ON. A group message is handed to the bridge, which
+       sends it to the Telegram of every linked member and to nobody else. The hand-off never blocks the send
+       and a bridge that is down cannot break the chat: the message is already stored and delivered here. */
+    if (g) this.ctx.waitUntil(this.toBridge({ group: g.id, title: g.title, members: g.members, entry }));
+    return new Response(JSON.stringify({ ok: true, id: entry.id, delivered }),
+      { headers: this.cors(json) });
+  }
+
+  /* A MESSAGE CAN BE TAKEN BACK, AND ONLY BY SOMEONE ENTITLED TO TAKE IT BACK.
      Measured 2026-12-22: a probe message was posted into the live open room to prove that a spoofed name is
      ignored, and there was no route to remove it - so the only way to take a mistake out of a student's chat
      was to edit the Durable Object's storage by hand, which is not a thing to do to a store of real accounts.
@@ -385,14 +393,6 @@ export class Room {
     await this.ctx.storage.put("history", this.history);
     this.broadcast("delete", { id });
     return new Response(JSON.stringify({ ok: true, removed: 1 }), { headers: this.cors(json) });
-  }
-
-  /* THE CHAT DOES NOT CARE WHICH PLATFORM A STUDENT IS ON. A group message is handed to the bridge, which
-       sends it to the Telegram of every linked member and to nobody else. The hand-off never blocks the send
-       and a bridge that is down cannot break the chat: the message is already stored and delivered here. */
-    if (g) this.ctx.waitUntil(this.toBridge({ group: g.id, title: g.title, members: g.members, entry }));
-    return new Response(JSON.stringify({ ok: true, id: entry.id, delivered }),
-      { headers: this.cors(json) });
   }
 
   async toBridge(payload) {
