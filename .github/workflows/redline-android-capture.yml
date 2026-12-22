@@ -27,7 +27,12 @@ on:
       token_secret:
         description: 'Name of the stored secret used to read that repository'
         required: true
-        default: 'FORGE_ORG_READ_TOKEN'
+        # RELEASE_TOKEN, not FORGE_ORG_READ_TOKEN: measured 2026-12-22 07:01Z in token-reach-probe run
+        # 50995867359, RELEASE_TOKEN reads aethongroup/overdrive and FORGE_ORG_READ_TOKEN is refused
+        # (git exit 128), which is the repository this lane exists to build. The old default named a
+        # credential whose reach had narrowed to everything except its purpose, and it died on 2026-12-19.
+        # The input stays so a dispatcher can still name another secret.
+        default: 'RELEASE_TOKEN'
       ref:
         description: 'Branch or commit in that repository to build'
         required: true

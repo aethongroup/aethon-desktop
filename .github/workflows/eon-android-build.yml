@@ -188,7 +188,9 @@ jobs:
           # and the version assertions hold both ends to the same number, so a build cannot ship an
           # app ahead of its own site or behind it.
           if [ -z "${ORG_TOKEN:-}" ]; then
-            echo "FAIL: no FORGE_ORG_READ_TOKEN, so the eon tree cannot be read and the payload cannot"
+            # This step reads EON_READ_TOKEN. It used to name FORGE_ORG_READ_TOKEN in its refusal, so a
+            # person reading the red went and looked at a secret this job never reads.
+            echo "FAIL: no EON_READ_TOKEN, so the eon tree cannot be read and the payload cannot"
             echo "      come from the tree. Falling back to the live site here is the defect this step"
             echo "      exists to stop, so the build stops instead."
             exit 1
