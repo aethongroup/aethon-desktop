@@ -371,7 +371,20 @@ jobs:
         shell: bash
         run: |
           echo "the build will be stamped: versionName=$VERSION versionCode=$VCODE (the tree's own values)"
-          python3 tools/release/version-agrees.py --tree cortex-android-src/app/build.gradle --version "$VERSION" --version-code "$VCODE"
+          # The tree no longer declares the pair as literals, so there is nothing in build.gradle for
+          # version-agrees.py to parse - measured 2026-12-22, run 50978036302: this step answered
+          # "COULD-NOT-RUN: ... declares no versionName and no versionCode" after the file started reading
+          # cortex/site-src/package.json, which is the check doing the right thing rather than passing blind.
+          # What is worth comparing now is the pair the build will be stamped with against the product's one
+          # file, so a stamp step that writes something else is refused here rather than shipped.
+          PJ=cortex/site-src/package.json
+          WANT_VN=$(jq -r .version "$PJ")
+          WANT_VC=$(printf '%s' "$WANT_VN" | awk -F. '{ printf "%d", $1*10000 + $2*100 + $3 }')
+          if [ "$WANT_VN" != "$VERSION" ] || [ "$WANT_VC" != "$VCODE" ]; then
+            echo "FAIL: the build would be stamped $VERSION/$VCODE but $PJ says $WANT_VN/$WANT_VC, so the tree and the product disagree."
+            exit 1
+          fi
+          echo "the product agrees: $PJ says $WANT_VN/$WANT_VC"
       - name: Stamp the version
         run: |
           set -e
