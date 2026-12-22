@@ -134,6 +134,23 @@ Still unknown: how long the catch-up is. It was under 20 minutes on 2026-12-21 (
 18:13) and the window here is 600 s by default. A deploy that is slower than that is a COULD-NOT-RUN that says so,
 not a press.
 
+## A trigger that fires is not a delivery that lands (measured 2026-12-22)
+
+IDENT 2.2.81 was published at 02:57:40Z with all its assets complete at 02:57:17Z, and the ident feed did not name it
+until the generation stamped 04:11:09.429Z - 73 minutes later. Nothing was missing and nobody had to remember
+anything: feed-on-release fired and feed-freshness ran at 03:40, 03:51 and 04:04, and each time it found a new release
+and dispatched the generation.
+
+What failed was the generation reaching the deploy. In that window downloads-page runs at 03:37, 03:38 and 03:45 were
+CANCELLED, the 03:47 one FAILED, and the first one that finished and deployed was 04:08. So the ask worked and the
+delivery did not, which is a different fault with a different owner - and it is invisible from the trigger's side,
+where everything is green.
+
+It self-heals inside the hour, so this is not urgent. What it means for anyone reading a proof: "the feed has not
+moved" is not evidence that the publish path forgot to ask. Check whether a generation ran and finished before
+concluding anything about the trigger. And if several releases landing in a burst reliably cancels generations, the
+burst is a condition the job should handle rather than a race it keeps losing.
+
 ## Withdrawing a build does not withdraw it from the feed (measured 2026-12-21)
 
 FORGE 1.0.55 was held at 22:05 by turning forge-desktop-v1.0.55 into a prerelease with the reason in its body.
