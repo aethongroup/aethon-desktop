@@ -40,7 +40,8 @@
     "path": "eon"
    },
    "moved_from": "eon-android-src/www",
-   "note": "the www tree left this repository on 2026-12-22 (a1776e2b9: EON www stopped being committed here) and lives in aethongroup/eon at android/www; the old path is named here so the next move is visible rather than silent"
+   "note": "the www tree left this repository on 2026-12-22 (a1776e2b9: EON www stopped being committed here) and lives in aethongroup/eon at android/www; the old path is named here so the next move is visible rather than silent. English is the source rather than a pack - the i18n directory carries 97 locale packs and no en.js - so the count is 97 plus English, and the row says 98 only because english_is_source is declared here",
+   "english_is_source": true
   },
   {
    "name": "IDENT",

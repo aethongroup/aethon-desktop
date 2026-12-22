@@ -158,6 +158,11 @@ def run(spec, root='.', clone_ok=False):
             else:
                 seen.append((d, got[0] + (1 if got[1] else 0)))
                 shipped = max(shipped, got[0]); has_en = has_en or got[1]
+        # A product whose English is the source strings rather than a pack still ships English. EON's i18n
+        # directory holds 97 locale packs and no en.js, so counting packs alone reads 97 against a claim of
+        # 98 and calls a true statement false. The spec declares it rather than the reader guessing it.
+        if prod.get('english_is_source'):
+            has_en = True
         # A product whose languages are not in a pack directory at all. REDLINE's 95 languages are an
         # object Tr in the Android app, keyed by tag with the English text as the key; a census that counts
         # directories reads that as zero languages, which is a number somebody acts on. So the surface is
