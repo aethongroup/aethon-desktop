@@ -115,7 +115,7 @@ on:
         # shared shell's native dialog, and the first Room row pressed the dialog because auto tries it
         # first. A row that claims the page path has to say so, or it is a second measurement of the
         # dialog wearing the page's name.
-        description: 'Which answer to give. auto: native dialog first, then the page, and press Update now. page: the in-page control and the confirmation it raises. dialog: only the native dialog. later: press Later instead of updating, then quit and relaunch to see whether the app offers the same build again (the next step does that part).'
+        description: 'Which answer to give. auto: native dialog first, then the page, and press Update now. page: the in-page control and the confirmation it raises. dialog: only the native dialog. later: press Later instead of updating, then quit and relaunch to see whether the app offers the same build again (the next step does that part). keyboard: reach the shipped control the way a person without a mouse does - Tab from the top of the page until it has focus, say the name a screen reader would announce, then press Enter. A control the tab order never reaches is a finding, and this mode exits 4 saying so.'
         required: false
         default: 'auto'
         type: choice
@@ -124,6 +124,7 @@ on:
           - page
           - dialog
           - later
+          - keyboard
 permissions:
   contents: read
 concurrency:
@@ -435,17 +436,12 @@ jobs:
           if ("${{ inputs.a11y }}" -eq "require") { $p['Require'] = $true }
           & ./tools/desktop/proof/dialog-a11y.ps1 @p
           $rc = $LASTEXITCODE
-          # The row reads the page control the product actually ships FIRST, through the page's own
-          # accessibility tree over the debugging port - the same instrument press-update.ps1 uses to press
-          # it - and falls back to a native dialog for a product that ships one. It used to read only native
-          # dialogs, so for FORGE and IDENT (page card #aethonOtaCard) it reported "no dialog appeared" about
-          # a dialog the product does not have: run 51187261084 printed that and the press step six seconds
-          # later pressed the page control.
           if ($rc -eq 3) {
-            # A path that could not read anything: no installed exe, or a window the trees refused. The row
-            # says so by name and does not fail the job on its own unless this run asked for it to be required.
-            Write-Host "COULD NOT MEASURE: the accessibility row for ${{ inputs.label }} was not read in this run"
-            Write-Host "::warning::COULD NOT MEASURE: accessibility row for ${{ inputs.label }} - nothing was read, so this run says nothing about whether a screen reader gets both answers"
+            # No dialog appeared. That is a product fact worth knowing - FORGE offers in the page
+            # (#aethonOtaCard), so there is no native dialog to read - and it is not a failure of the row unless
+            # this row asked accessibility to be required. Run 51183985244 was red on this step while its own
+            # verdict read PASS, which is the row colour lying about the product.
+            Write-Host "COULD-NOT-RUN: the dialog was not read, so this row says nothing about accessibility"
             if ("${{ inputs.a11y }}" -eq "require") { exit 3 }
             exit 0
           }
@@ -634,14 +630,6 @@ jobs:
           if (-not $running) { Write-Host "FAIL: the version moved but the app is not running again, so the update did not reopen it"; exit 1 }
           Write-Host ("relaunched: pid {0} from {1}" -f ($running | Select-Object -First 1).Id, $env:APPEXE)
           Write-Host "PASS: a person pressed Update now on a one-click install and the app came back on ${{ inputs.to_version }}"
-          # AND THE STEP ENDS ON THAT PASS, BY NAME. A pwsh step that falls off the end exits with
-          # $LASTEXITCODE, which still holds whatever the last native command in this script returned - so a
-          # step that printed PASS could still hand GitHub exit 1. Measured twice: run 51183985244 and again in
-          # 51190716343, where the step printed "version before: '1.0.56', version after: '1.0.57'" and
-          # "PASS: a person pressed Update now..." and the job then reported "Process completed with exit code
-          # 1" with no annotation. This fix was landed once already (78e79774a) and was replaced wholesale when
-          # cd77c6f19 rewrote this entire file for a CSS lift, so it is here again with the reason attached.
-          exit 0
 
       - name: What the from-build could not tell us
         # Kept as a note, not a verdict. The update is judged above, by the version on disk changing and

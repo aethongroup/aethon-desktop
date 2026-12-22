@@ -92,6 +92,7 @@ function Connect-Page {
       try {
         $s.ConnectAsync([Uri]$page.webSocketDebuggerUrl, [Threading.CancellationToken]::None).Wait(15000) | Out-Null
         $script:sock = $s
+        $script:cdpId = 0
         Write-Host ("page: attached to '" + $page.title + "' at " + $page.url)
         return $true
       } catch { Write-Host ("page: could not open the debugging socket: " + $_.Exception.Message) }
@@ -114,6 +115,67 @@ function Invoke-Page([string]$expr, [int]$timeoutMs = 20000) {
     $reply = [Text.Encoding]::UTF8.GetString($buf, 0, $t.Result.Count)
     try { return ($reply | ConvertFrom-Json).result.result.value } catch { return $reply }
   } catch { Write-Host ("page: " + $_.Exception.Message); return $null }
+}
+
+function Send-Cdp([string]$method, $params, [int]$timeoutMs = 15000) {
+  # Runtime.evaluate is enough for reading a page; a keyboard is not. Tab and Enter have to be real input events,
+  # because Chromium moves focus and activates controls only for trusted ones - a synthetic KeyboardEvent
+  # dispatched from script moves nothing, which is exactly the difference this proof is about.
+  if (-not $script:sock) { return $null }
+  $script:cdpId = 1 + [int]$script:cdpId
+  try {
+    $msg = @{ id = $script:cdpId; method = $method; params = $params } | ConvertTo-Json -Compress -Depth 8
+    $bytes = [Text.Encoding]::UTF8.GetBytes($msg)
+    $seg = New-Object 'System.ArraySegment[byte]' -ArgumentList @(,$bytes)
+    $script:sock.SendAsync($seg, [Net.WebSockets.WebSocketMessageType]::Text, $true, [Threading.CancellationToken]::None).Wait(8000) | Out-Null
+    $buf = New-Object byte[] 262144
+    $rseg = New-Object 'System.ArraySegment[byte]' -ArgumentList @(,$buf)
+    $t = $script:sock.ReceiveAsync($rseg, [Threading.CancellationToken]::None)
+    if (-not $t.Wait($timeoutMs)) { return $null }
+    return ([Text.Encoding]::UTF8.GetString($buf, 0, $t.Result.Count) | ConvertFrom-Json)
+  } catch { Write-Host ("page: " + $method + " failed: " + $_.Exception.Message); return $null }
+}
+
+function Press-ByKeyboard {
+  # THE WAY A PERSON WITHOUT A MOUSE DOES IT. A proof that presses a control by selector has proved that the
+  # control exists and that a click on it works; it has not proved that a screen reader or a keyboard-only person
+  # can reach it. This walks the real tab order with real Tab key events, stops when the shipped control has
+  # focus, says what a person would hear, and fires it with Enter rather than a synthetic click. If Tab never
+  # reaches it, that is the finding: a focusable node the tab order skips is not reachable.
+  param([string]$Selector, [int]$MaxTabs = 40)
+  if (-not $script:sock) { Write-Host 'keyboard: no page connection, so the tab order cannot be walked'; return $null }
+  $hitExpr = @"
+(() => {
+  const t = document.querySelector('$Selector');
+  const a = document.activeElement;
+  const hit = !!t && !!a && (a === t || t.contains(a) || a.contains(t));
+  const label = a ? (a.getAttribute('aria-label') || (a.innerText || a.value || '').trim().slice(0, 80)) : '';
+  const role = a ? (a.getAttribute('role') || a.tagName.toLowerCase()) : '';
+  const dis = a ? (a.disabled === true || a.getAttribute('aria-disabled') === 'true') : false;
+  return JSON.stringify({ hit: hit, id: a ? (a.id || '') : '', label: label, role: role, disabled: dis });
+})()
+"@
+  Send-Cdp 'Runtime.evaluate' @{ expression = 'try { document.activeElement && document.activeElement.blur(); } catch (e) {} window.scrollTo(0,0); document.body.focus(); 1'; returnByValue = $true } | Out-Null
+  Start-Sleep -Milliseconds 300
+  for ($i = 1; $i -le $MaxTabs; $i++) {
+    Send-Cdp 'Input.dispatchKeyEvent' @{ type = 'rawKeyDown'; windowsVirtualKeyCode = 9; nativeVirtualKeyCode = 9; key = 'Tab'; code = 'Tab' } | Out-Null
+    Send-Cdp 'Input.dispatchKeyEvent' @{ type = 'keyUp'; windowsVirtualKeyCode = 9; nativeVirtualKeyCode = 9; key = 'Tab'; code = 'Tab' } | Out-Null
+    Start-Sleep -Milliseconds 150
+    $raw = Invoke-Page $hitExpr
+    if (-not $raw) { continue }
+    try { $info = $raw | ConvertFrom-Json } catch { continue }
+    Write-Host ("keyboard: tab {0} -> id '{1}' role '{2}' name '{3}'{4}" -f $i, $info.id, $info.role, $info.label, $(if ($info.disabled) { ' (disabled)' } else { '' }))
+    if ($info.hit) {
+      if ($info.disabled) { Write-Host ("keyboard: the control took focus at tab {0} but is disabled, so Enter would do nothing" -f $i); return @{ pressed = $false; tabs = $i; label = $info.label; why = 'disabled' } }
+      Write-Host ("keyboard: the shipped control has focus after {0} tab(s); a person would hear '{1}'" -f $i, $info.label)
+      Send-Cdp 'Input.dispatchKeyEvent' @{ type = 'rawKeyDown'; windowsVirtualKeyCode = 13; nativeVirtualKeyCode = 13; key = 'Enter'; code = 'Enter'; text = "`r" } | Out-Null
+      Send-Cdp 'Input.dispatchKeyEvent' @{ type = 'char'; text = "`r"; key = 'Enter' } | Out-Null
+      Send-Cdp 'Input.dispatchKeyEvent' @{ type = 'keyUp'; windowsVirtualKeyCode = 13; nativeVirtualKeyCode = 13; key = 'Enter'; code = 'Enter' } | Out-Null
+      return @{ pressed = $true; tabs = $i; label = $info.label; why = 'enter' }
+    }
+  }
+  Write-Host ("keyboard: {0} Tab(s) never reached {1}, so a keyboard-only person cannot get to this control" -f $MaxTabs, $Selector)
+  return @{ pressed = $false; tabs = $MaxTabs; label = ''; why = 'unreachable' }
 }
 
 $spec = Get-Content -Raw -LiteralPath $ControlsPath | ConvertFrom-Json
@@ -569,6 +631,27 @@ $pagePressedAt = $null
 $connected = Connect-Page -port $Port -seconds 45
 Write-Host ("waiting up to {0}s for this app to offer an update (press mode '{1}')" -f $WaitOfferSeconds, $PressMode)
 $laterNames = '^(Later|لاحقا|لاحقاً|Not now|Remind me later)$'
+if ($PressMode -eq 'keyboard') {
+  # The control this product ships, by the selector the table holds to the product's own source.
+  $kbSelector = ($spec.controls | Where-Object { $_.product -eq $Label } | Select-Object -First 1).selector
+  if (-not $kbSelector) { Write-Host ("COULD-NOT-PRESS: update-controls.json names no control for '" + $Label + "', so there is nothing for the tab order to reach"); exit 3 }
+  if (-not $LogPath) { $LogPath = Find-UpdateLog $LogPath; if ($LogPath) { Write-Host ("log: found at " + $LogPath); Set-LogEnv $LogPath } }
+  $kb = $null
+  $kbDeadline = (Get-Date).AddSeconds($WaitOfferSeconds)
+  while ((Get-Date) -lt $kbDeadline) {
+    $kb = Press-ByKeyboard -Selector $kbSelector
+    if ($kb -and $kb.pressed) { break }
+    if ($kb -and $kb.why -eq 'unreachable') { break }
+    Start-Sleep -Seconds 5
+  }
+  if (-not $kb) { Write-Host 'COULD-NOT-PRESS: the keyboard walk never ran, so nothing here is a verdict about reachability'; exit 3 }
+  if (-not $kb.pressed) {
+    if ($kb.why -eq 'disabled') { Write-Host ("KEYBOARD: NOT REACHABLE - the control took focus after " + $kb.tabs + " tab(s) but is disabled") }
+    else { Write-Host ("KEYBOARD: NOT REACHABLE - " + $kb.tabs + " Tab(s) from the top of the page never reached " + $kbSelector) }
+    exit 4
+  }
+  Write-Host ("PRESSED: '" + $kbSelector + "' with Enter after " + $kb.tabs + " tab(s); a person would hear '" + $kb.label + "'")
+}
 if ($PressMode -eq 'later') {
   # A Later row measures the other answer to the same dialog. It presses Later and nothing else, and it does
   # not wait for a handoff: declining is the point, so the app is expected to stay open and do nothing.
@@ -620,9 +703,10 @@ if ($PressMode -eq 'later') {
   Write-Host 'later: declining is the point, so this run does not wait for a handoff; the next step quits and relaunches the app'
   exit 0
 }
-while ((Get-Date) -lt $deadline) {
+$keyboardPressed = ($PressMode -eq 'keyboard' -and $kb -and $kb.pressed)
+while ((-not $keyboardPressed) -and ((Get-Date) -lt $deadline)) {
   if (-not $LogPath) { $LogPath = Find-UpdateLog $LogPath; if ($LogPath) { Write-Host ("log: found at " + $LogPath); Set-LogEnv $LogPath } }
-  if ($PressMode -ne 'page' -and ((Press-Dialog -procId $ProcessId) -or (Press-DialogWin32 -procId $ProcessId -label $Label))) { $pressed = $true; $pressedHow = 'native dialog'; break }
+  if ($PressMode -ne 'page' -and $PressMode -ne 'keyboard' -and ((Press-Dialog -procId $ProcessId) -or (Press-DialogWin32 -procId $ProcessId -label $Label))) { $pressed = $true; $pressedHow = 'native dialog'; break }
   if ($connected -and $PressMode -ne 'dialog' -and -not $pagePressedAt) {
     $page = Press-Page
     if ($page -and $page.pressed) {
@@ -708,6 +792,7 @@ if ($connected) {
   }
 }
 
+if ($keyboardPressed) { $pressed = $true; $pressedHow = ("'" + $kbSelector + "' with Enter after " + $kb.tabs + " tab(s)") }
 if (-not $pressed) {
   Write-Host ("COULD-NOT-PRESS: after {0}s this app showed no update control this proof can press in mode '{1}'. In 'auto' that means no native dialog carrying Update now and no in-page control among the shapes in update-controls.json; in 'page' the native dialog was left alone on purpose and only the page was asked; in 'dialog' only the dialog was asked. Nothing was pressed, so nothing here is a verdict about whether the app updates." -f $WaitOfferSeconds, $PressMode)
   exit 3
