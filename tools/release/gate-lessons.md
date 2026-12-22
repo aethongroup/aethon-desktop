@@ -5611,3 +5611,19 @@ Use that harness rather than a second one. The README there carries the env, the
 slow block was, because a cold landing on a course route is taken over by the door at 700 ms - delete the
 block; `ABSENT` from the harness is the instrument doing its job, and an unproved block shipped anyway is the
 defect this rule exists to stop.
+
+## A guard whose failure mode is an early exit must be called in a form that cannot abort the step (2026-12-23)
+
+`tools/release/compare-mirror.sh` exits 3 for COULD-NOT-MEASURE - the mirror host answered 429 quota, so the
+comparison says nothing and is not drift. The step in `downloads-page.yml` that calls it has a case for 3 that
+turns it into a warning, written on 2026-12-22 after run 51128131409 for exactly this reason. It still failed
+every generation from 21:05Z that evening, because the call above it read `bash tools/release/compare-mirror.sh;
+rc=$?` and the step's shell runs with `-e`: the script's 3 ended the step at that line, and the case written to
+honour it never ran. The fix that made the script honest was defeated one line above the case that honours it,
+and the visible result was a red generator with the feed still advancing - the deploy lands before this check,
+so the cost was every readback step after it, skipped each time.
+
+`rc=0; bash ... || rc=$?` keeps the status without tripping `-e`. The general rule: when a command's exit code is
+a value to be classified rather than a verdict, never let the shell decide what it means. Read it in a form the
+shell cannot abort on, then classify it, and print the class. A gate that can only say "failed" about a command
+that was trying to say "unmeasured" is a gate that reports the wrong thing in a tidy way.
