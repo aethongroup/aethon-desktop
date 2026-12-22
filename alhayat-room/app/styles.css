@@ -1217,15 +1217,24 @@ html[data-theme="light"] .ws .ws-out pre{background:#F7FAFE}
    columns rather than one long scroll. */
 @media (min-width:1080px){
   .view{max-width:1180px;margin:0 auto;padding:0 34px}
-  .hero{display:grid;grid-template-columns:1fr 300px;grid-template-areas:"k k" "t side" "m side" "a side";gap:4px 44px;max-width:none;padding:26px 0 20px;align-items:start}
-  .hero-k{grid-area:k}
-  .hero-t{grid-area:t;font-size:46px;margin:0}
-  .hero-m{grid-area:m;margin:10px 0 0}
-  .hero-act{grid-area:a;margin-top:18px}
-  .hero::after{content:"";grid-area:side}
-  .second{display:grid;grid-template-columns:1.3fr 1fr;gap:36px;align-items:start}
-  .second > .ppl,.second > .card.share{grid-column:1 / -1}
-  .second > .sect.chatsec{grid-column:2}
-  .second > .sect:not(.chatsec){grid-column:1}
-  .second > .sect{margin-top:0}
+  .hero{display:block;max-width:860px;padding:26px 0 22px;text-align:start}
+  .hero-t{font-size:46px;margin:0 0 8px}
+  .hero-m{margin:0 0 18px}
+  /* THE TWO COLUMNS ARE THE SECTION, NOT A HOLE BESIDE THE HERO: subjects on the reading side (column 1 in
+     RTL), the chat beside it in a narrower column, both starting at the same y. Measured after the change
+     rather than assumed - see the numbers in the report. */
+  .second{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);column-gap:40px;row-gap:26px;align-items:start}
+  .second > .ppl{grid-column:1 / -1}
+  .second > .sect{margin-top:0;min-width:0}
+  .second > .sect:not(.chatsec){grid-column:1;grid-row:1}
+  .second > .sect.chatsec{grid-column:2;grid-row:1}
+  .second > .card.share{grid-column:1 / -1}
+  /* A DESKTOP WINDOW HAS ITS OWN NAVIGATION. The phone's floating pill at the bottom of a 1440 window is the
+     exact thing he named at 15:02 («تاب بار الموبايل قاعد في نص نافذة ١٤٤٠»): a phone control in a window. */
+  .nav{position:fixed;top:0;left:0;right:0;bottom:auto;height:58px;width:auto;max-width:none;transform:none;
+       border-radius:0;border:0;border-bottom:1px solid var(--line);box-shadow:none;
+       justify-content:center;gap:6px;padding:0 20px;background:color-mix(in oklab,var(--bg) 92%,transparent)}
+  .nav button{flex-direction:row;gap:8px;font-size:13px;padding:8px 14px;border-radius:10px}
+  .nav button svg{width:17px;height:17px}
+  body{padding-top:58px}
 }

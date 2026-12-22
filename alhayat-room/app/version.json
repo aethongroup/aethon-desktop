@@ -1,9 +1,9 @@
 {
- "version": "1.5.77",
- "webVersion": "1.5.77",
+ "version": "1.5.78",
+ "webVersion": "1.5.78",
  "date": "2026-12-22",
  "notes": {
-  "ar": "الشاشة الأولى بقت قرار واحد: الخطوة الجاية للطالب في النص، وكل حاجة تانية تحت خط. والخطوة بتتغير حسب الحالة: درس شغال، حلقة لايف، الغرفة مشغولة، أو مفيش حاجة بادئة. وعلى الكمبيوتر الصفحة بقت عمودين مش موبايل ممدود.",
-  "en": "The first screen is one decision: the student's next action owns the top, everything else sits under a line. The action is chosen from the state - a lesson in progress, a live session, a refused room, or nothing started - and the desktop is two columns rather than a stretched phone."
+  "ar": "الكمبيوتر بقى نافذة: تاب بار فوق بدل بيضة الموبايل اللي كانت في النص، وعمودين حقيقيين تحت الخط، والعنوان بقى عربي بيقول الخطوة الجاية.",
+  "en": "The desktop is a window: a top navigation bar instead of the phone pill, two real columns under the rule, and the hero in Arabic naming the next action."
  }
 }

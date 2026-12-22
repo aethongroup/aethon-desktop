@@ -776,14 +776,14 @@ function nextAction() {
              a: "ادخل الحلقة", go: "room" };
   }
   if (target) {
-    return { k: "الدرس الجاي · " + tt(target.subject.name), t: tt(target.lesson.title),
-             m: lessonLine(target.lesson) + " · " + target.lesson.mins + " " + t("minutes"),
+    return { k: "الدرس الجاي · " + tt(target.subject.name), t: "كمّل درس " + tt(target.subject.name),
+             m: tt(target.lesson.title) + " · " + lessonLine(target.lesson) + " · " + target.lesson.mins + " " + t("minutes"),
              a: "كمّل الدرس", go: "lesson/" + target.lesson.id };
   }
   const first = window.CONTENT && window.CONTENT.subjects && window.CONTENT.subjects[0];
   if (first) {
     const st = subjectStats(first);
-    return { k: "ابدأ من هنا", t: tt(first.name),
+    return { k: "ابدأ من هنا", t: "ابدأ درس " + tt(first.name),
              m: st.next ? t("next_lesson") + ": " + tt(st.next.title) : tt(first.desc),
              a: "افتح أول درس", go: "subject/" + first.id };
   }
