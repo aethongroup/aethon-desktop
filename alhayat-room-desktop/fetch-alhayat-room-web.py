@@ -121,6 +121,26 @@ UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
       '(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36 alhayat-build')
 
 
+
+def _classroom_host():
+    """The classroom page's host, from the one config that names product hosts."""
+    import json as _json
+    env = os.environ.get('AH_CLASSROOM_URL')
+    if env:
+        return env
+    here = os.path.dirname(os.path.abspath(__file__))
+    for up in (here, os.path.dirname(here), os.path.dirname(os.path.dirname(here))):
+        cand = os.path.join(up, 'tools', 'release', 'product-hosts.json')
+        if os.path.exists(cand):
+            try:
+                doc = _json.load(open(cand, encoding='utf-8'))
+                host = (doc.get('hosts') or {}).get('alhayat-room-classroom')
+                return host or ''
+            except Exception:
+                return ''
+    return ''
+
+
 def fail(msg):
     print('FAIL: ' + msg)
     sys.exit(1)
@@ -411,6 +431,30 @@ def main():
         fail('no script in the package declares the room server, so nothing was told where it is')
     print('  the page is told its room is %s (rewritten: %s; base injected into %s)'
           % (room_base_url, ', '.join(rewritten), injected_into or 'nothing - already present'))
+
+    # THE CLASSROOM PAGE TRAVELS WITH THE APP, AS IT DOES IN THE APK. Measured 2026-12-22: the phone carries
+    # assets/classroom.html (a whole screen, fetched at build time from the classroom host) and the desktop
+    # package carried nothing, so on the computer that screen simply does not exist while the phone has it.
+    # Same source and same stamp rule as the APK's build-apk.sh: the host comes from
+    # tools/release/product-hosts.json (alhayat-room-classroom), and a page that is not a classroom refuses.
+    classroom_url = _classroom_host()
+    if classroom_url:
+        try:
+            cbody, ctype, cfinal = get(classroom_url, timeout=60)
+        except Exception as e:
+            fail('the classroom page could not be fetched from %s (%s), so the computer would open an app '
+                 'with a screen missing that the phone has' % (classroom_url, e))
+        stamps = sorted(set(re.findall(rb'alhayat-web-[0-9][0-9.]*', cbody)))
+        stamp = stamps[-1].decode() if stamps else ''
+        if not re.match(r'^alhayat-web-2\.', stamp or ''):
+            fail('%s does not carry a classroom stamp (found: %s), so it is not the classroom page and it '
+                 'will not be packed under that name' % (classroom_url, stamp or 'none'))
+        csha = hashlib.sha256(cbody).hexdigest()
+        open(os.path.join(dest, 'classroom.html'), 'wb').write(cbody)
+        files.append({'path': 'classroom.html', 'bytes': len(cbody), 'sha256': csha})
+        print('  classroom page: %s, %d bytes, from %s' % (stamp, len(cbody), classroom_url))
+    else:
+        print('  no classroom host is configured, so no classroom page travels (the phone has one)')
 
     identity = {
         'product': PRODUCT,
