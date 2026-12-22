@@ -93,17 +93,28 @@ else
 fi
 
 if [ -n "$BYPASS_WHY" ]; then
-  # What was skipped, in the gate's own words. The gate is read-only, so running it here costs time and
-  # changes nothing - and without it the receipt would say "bypassed" and not what for.
-  # Only the FAILED rules, not the inherited ones: the summary lists both, and a receipt that names every
-  # rule the push did not run would be a wall of text nobody reads. The failed block is the lines under
-  # "RESULT: N ... failed ..." and stops at the first line that is not one of them.
-  SKIPPED=$(bash tools/ci/pre-push-consistency.sh --changed 2>&1 \
-    | awk '/^RESULT: .*failed/{f=1;next} f && /^  - /{sub(/^  - /,"");printf "%s;",$0;next} f{exit}' \
-    | sed 's/;$//')
+  # What was skipped, in the gate's own words, AND what the gate would have done about it. The gate is
+  # read-only, so running it here costs time and changes nothing - and without it the receipt would say
+  # "bypassed" and not what for.
+  # Measured 2026-12-22: the receipt said "the gate reported no failing rule when it was bypassed" while the
+  # gate had reported one. This extraction looked for a "RESULT: ... failed" line the runner stopped
+  # printing, so it matched nothing and fell through to the sentence for a clean run. A receipt that cannot
+  # see the failure it was written for is worse than no receipt: it reads as "there was nothing there".
+  # Two things are recorded now, both from the same run: the failing rules, anchored on the shape the runner
+  # prints today ("FAIL (N) - ..." then "  - <rule>: ..."), and the classification the normal path makes
+  # with gate-baseline.sh --compare, so a receipt says whether the bypass was even needed.
+  GATE_TMP=$(mktemp) || { echo "FAIL: no temp file for the gate's output, so this bypass cannot leave a receipt"; exit 3; }
+  bash tools/ci/pre-push-consistency.sh --changed > "$GATE_TMP" 2>&1
+  SKIPPED=$(awk '/^FAIL \([0-9]+\)/{f=1;next} f && /^  - /{sub(/^  - /,"");printf "%s;",$0;next} f{exit}' "$GATE_TMP" | sed 's/;$//')
   [ -n "$SKIPPED" ] || SKIPPED="nothing: the gate reported no failing rule when it was bypassed"
-  NOTE=$(printf 'gate bypassed at %s\ncommit: %s\nbranch: %s\nreason: %s\nrules the gate reported: %s' \
-    "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(git rev-parse HEAD)" "$(git rev-parse --abbrev-ref HEAD)" "$BYPASS_WHY" "$SKIPPED")
+  if WOULD=$(bash tools/ci/gate-baseline.sh --compare "$GATE_TMP" 2>&1); then
+    WOULD="the gate would have continued without this bypass: $WOULD"
+  else
+    WOULD="the gate would have refused this push on a rule this change broke: $WOULD"
+  fi
+  rm -f "$GATE_TMP"
+  NOTE=$(printf 'gate bypassed at %s\ncommit: %s\nbranch: %s\nreason: %s\nrules the gate reported: %s\nwhat the gate would have done: %s' \
+    "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(git rev-parse HEAD)" "$(git rev-parse --abbrev-ref HEAD)" "$BYPASS_WHY" "$SKIPPED" "$WOULD")
   printf 'push.sh: bypass receipt:\n%s\n' "$NOTE"
   git notes --ref=gate-bypass add -f -m "$NOTE" HEAD \
     && echo "push.sh: recorded on refs/notes/gate-bypass for $(git rev-parse --short HEAD)"
@@ -212,6 +223,7 @@ PUSH_BUDGET=${PUSH_BUDGET:-900}
 STARTED_AT=$(date +%s)
 elapsed() { echo $(( $(date +%s) - STARTED_AT )); }
 report_unpushed() { # <why>
+  echo "push.sh: NO VERDICT: the gate did not reach a decision on this attempt, so a FAIL line printed above it is a rule reporting, not the gate deciding, and must not be read as one - and must not be bypassed as one. Re-run to get the verdict."
   echo "push.sh: STOPPED ($1) at attempt $attempt after $(elapsed)s of a ${PUSH_BUDGET}s ceiling. Nothing was pushed. This clone holds the commit locally on $(git rev-parse --short HEAD) and has been rebased onto the tip it fetched; re-run when the push traffic settles. Each attempt re-gates, so a caller must not wrap this script in a timeout shorter than ${PUSH_BUDGET}s."
 }
 trap 'report_unpushed "interrupted"; exit 130' INT TERM
