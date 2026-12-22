@@ -174,11 +174,30 @@ jobs:
           test -s "$RUNNER_TEMP/ferry-release.jks" || { echo "FAIL: the keystore secret did not decode to a file"; exit 1; }
           echo "keystore decoded: $(stat -c%s "$RUNNER_TEMP/ferry-release.jks") bytes"
 
+      - name: Write the identity the package will carry
+        shell: bash
+        run: |
+          set -e
+          # build.sh requires this document (ferry/android/build.sh line 81) and copies it into assets/ before
+          # aapt2 links, so the package states what it is without build.sh assembling a second opinion from
+          # arguments. Without this step the build stops at build.sh:81 - which is exactly what the tag runs did.
+          SRC=$(cat "$GITHUB_WORKSPACE/source-sha.txt")
+          test -n "$SRC" || { echo "FAIL: source-sha.txt is empty, so the identity cannot name its commit"; exit 1; }
+          # The five names are the fleet's schema: product, version, build, commit, payload. build is null on
+          # purpose - FERRY packages no web page, so there is no web build id to name - and the note says so in
+          # words, which is the only form of null the schema accepts. payload is derived from the commit.
+          printf '{"product":"ferry","version":"%s","build":null,"note":"FERRY packages no web page: the app is the payload, so there is no web build id for this package to be behind. payload names the bytes it carries.","commit":"%s","payload":"v%s","versionCode":%s,"builtAt":"%s","runId":"%s"}\n' \
+            "$VERSION" "$SRC" "${SRC:0:7}" "$VERSION_CODE" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$GITHUB_RUN_ID" \
+            > "$GITHUB_WORKSPACE/ferry-build-identity.json"
+          cat "$GITHUB_WORKSPACE/ferry-build-identity.json"
+
       - name: Build and sign with the product's own script
         shell: bash
         env:
           KEYSTORE_B64: ${{ secrets.FERRY_KEYSTORE_B64 }}
           KS_PASS: ${{ secrets.FERRY_KS_PASS }}
+          # The document the step above wrote. build.sh copies it into assets/ before aapt2 links.
+          FERRY_IDENTITY_FILE: ${{ github.workspace }}/ferry-build-identity.json
         run: |
           set -e
           # build.sh refuses to mint a throwaway key unless FERRY_ALLOW_NEW_KEY=1, which is the guard that keeps
