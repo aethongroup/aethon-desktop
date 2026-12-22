@@ -226,7 +226,16 @@ def main():
                 body, ct, final = get(url, timeout=20)
                 break
             except urllib.error.HTTPError as e:
-                if e.code in (429, 500, 502, 503, 504) and attempt < 2:
+                # A 429 IS NOT A FLAKE AND IS NOT RETRIED. It is a quota answer with an hour or more of life
+                # in it: three tries with backoff would spend three requests to be told no, on every machine
+                # at once, which is the opposite of what a fleet should do while the account is at its
+                # ceiling. Measured 2026-12-22: the ceiling was hit at 14:05Z and every Worker answered
+                # 1027. A 429 is stored as the answer and the build stops; a timeout, a connection error
+                # and a 5xx are retried, because those are the shapes a flake takes.
+                if e.code == 429:
+                    return {'path': path, 'error': 'HTTP 429 (a quota answer, not retried: it outlives a '
+                                                   'retry, so the build stops here and the caller waits)'}
+                if e.code in (500, 502, 503, 504) and attempt < 2:
                     last = 'HTTP %s' % e.code
                     time.sleep(1.5 * (attempt + 1))
                     continue
