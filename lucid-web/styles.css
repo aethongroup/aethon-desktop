@@ -963,10 +963,10 @@ html[data-theme="light"] ::selection{background:color-mix(in srgb,var(--accent) 
    reading of the visual viewport (keyboard-inset.js) and --kbl is the largest of the three. Every
    composer padding below uses --kbl, including the design passes, because a design pass that wrote
    `padding ... !important` was silently dropping the inset rule that came before it. */
-:root{--sat:max(env(safe-area-inset-top,0px),var(--native-sat,0px));--sab:max(env(safe-area-inset-bottom,0px),var(--native-sab,0px));--sal:max(env(safe-area-inset-left,0px),var(--native-sal,0px));--sar:max(env(safe-area-inset-right,0px),var(--native-sar,0px));--ime:0px;--kb:0px;--kbl:max(var(--sab),var(--ime),var(--kb))}
+:root{--sat:max(env(safe-area-inset-top,0px),var(--native-sat,0px));--sab:max(env(safe-area-inset-bottom,0px),var(--native-sab,0px));--sal:max(env(safe-area-inset-left,0px),var(--native-sal,0px));--sar:max(env(safe-area-inset-right,0px),var(--native-sar,0px));--ime:0px;--kb:0px;--kbl:max(var(--sab),var(--kb))}
 /* these come after the design passes above, which reset the same paddings without the insets */
 .topbar{padding-top:calc(12px + var(--sat));padding-inline-start:calc(14px + var(--sal));padding-inline-end:calc(14px + var(--sar))}
-.composer-wrap{padding-bottom:calc(12px + max(var(--sab) + 30px,var(--ime),var(--kb)));padding-inline-start:calc(14px + var(--sal));padding-inline-end:calc(14px + var(--sar))}
+.composer-wrap{padding-bottom:calc(12px + max(var(--sab) + 30px,var(--kb)));padding-inline-start:calc(14px + var(--sal));padding-inline-end:calc(14px + var(--sar))}
 /* the privacy line is pinned to the bottom, clear of the gesture bar, and the composer above it
    is padded by its height so the two never overlap */
 .privacy-row{position:fixed;inset-inline:0;bottom:0;z-index:6;text-align:center;padding:6px 12px calc(6px + var(--sab));pointer-events:none;line-height:1.4}

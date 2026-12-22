@@ -77,6 +77,30 @@ const cases = [
     why: 'a broken measurement reads as no keyboard, never as a lift'
   },
   {
+    name: 'the window already shrank by the keyboard (resized shell)',
+    input: { innerHeight: 1048, restingHeight: 1920, vvHeight: 1048, shellIme: 0 },
+    want: 0,
+    why: 'run 51049050695: the row moved 1137px for an 872px keyboard, which is the lift counted twice'
+  },
+  {
+    name: 'the window shrank AND the visual viewport shrank with it',
+    input: { innerHeight: 1048, restingHeight: 1920, vvHeight: 1048, vvOffsetTop: 0, shellIme: 872 },
+    want: 0,
+    why: 'the shell resized the window and also claims 872: neither is added on top of the resize'
+  },
+  {
+    name: 'a window that is a little shorter but not by a keyboard',
+    input: { innerHeight: 1800, restingHeight: 1920, vvHeight: 1800 },
+    want: 0,
+    why: 'a URL bar is not a keyboard and must not be treated as a resize by one'
+  },
+  {
+    name: 'the window did not resize, so the viewport lift is real',
+    input: { innerHeight: 1920, restingHeight: 1920, vvHeight: 1048 },
+    want: 872,
+    why: 'the normal case on this phone: 872px of keyboard, the row lifted exactly that'
+  },
+  {
     name: 'a keyboard taller than the ceiling is clamped to it',
     input: { innerHeight: 1000, vvHeight: 60 },
     want: 850,

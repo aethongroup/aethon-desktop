@@ -25,6 +25,10 @@
      number that arrived from the wrong place. */
   var FLOOR_RATIO = 0.12;
   var CEIL_RATIO = 0.85;
+  /* How much shorter than its resting height a window has to be before it counts as resized by the
+     keyboard rather than as a normal viewport change. 0.92 leaves room for a URL bar or a rotated
+     phone and is nowhere near a keyboard, which is at least a quarter of the window. */
+  var SHRINK_RATIO = 0.92;
 
   function num(v) {
     v = typeof v === 'number' ? v : parseFloat(v);
@@ -37,6 +41,16 @@
     if (!inner) return 0;
     var floor = inner * (o.minRatio == null ? FLOOR_RATIO : o.minRatio);
     var ceil = inner * (o.maxRatio == null ? CEIL_RATIO : o.maxRatio);
+
+    /* THE WINDOW ALREADY SHRANK, SO THE KEYBOARD IS ALREADY ACCOUNTED FOR.
+       This is the other half of the same measurement. When the shell resizes the window instead of
+       leaving it alone, the layout viewport is already short by the keyboard, and lifting the composer
+       again counts it twice: on the phone, run 51049050695, the row moved 1137px for an 872px keyboard
+       and left a third of the screen dead between the field and the keys. A window that is materially
+       shorter than the tallest one this page has seen is a window the keyboard has already been taken
+       out of, so the answer here is zero and the layout's own shrink does the work. */
+    var resting = num(o.restingHeight);
+    if (resting && inner < resting * (o.shrinkRatio == null ? SHRINK_RATIO : o.shrinkRatio)) return 0;
 
     /* The visual viewport is the source that cannot lie low: the layout viewport stays put while the
        keyboard opens, and the visual viewport is what is left above it. */
@@ -60,6 +74,11 @@
     var root = doc.documentElement;
     var last = null;
     var timer = null;
+    /* The tallest this window has been in the current orientation. It is the reference the shrink test
+       needs, and it resets when the screen turns, because a landscape window is legitimately shorter
+       than a portrait one and that is not a keyboard. */
+    var resting = 0;
+    var lastWidth = 0;
 
     function shellIme() {
       try { return parseFloat(win.getComputedStyle(root).getPropertyValue('--ime')) || 0; }
@@ -68,8 +87,11 @@
 
     function apply() {
       var vv = win.visualViewport;
+      if (win.innerWidth !== lastWidth) { lastWidth = win.innerWidth; resting = 0; }
+      if (win.innerHeight > resting) resting = win.innerHeight;
       var lift = compute({
         innerHeight: win.innerHeight,
+        restingHeight: resting,
         vvHeight: vv ? vv.height : 0,
         vvOffsetTop: vv ? vv.offsetTop : 0,
         shellIme: shellIme()
