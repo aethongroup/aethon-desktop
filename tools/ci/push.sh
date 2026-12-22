@@ -30,6 +30,15 @@ BYPASS_WHY=""
 # So the skip after a rebase is limited to rules named here as content-only: they rebuild the pushed tree from
 # itself and compare, and the base cannot change their answer. Anything not listed re-runs the gate, which is the
 # safe direction to fail. Adding a rule here is a claim about what that rule reads, so make it deliberately.
+# Every name here was checked against its rule's own inputs, and they are not all content rules for the same reason:
+#   build-id, routes-current, console-rebuilds, version-owes-its-build, generated-tree, ident-changelog
+#       rebuild something from the pushed tree and compare it with what the tree carries. The base is not an input.
+#       ident-changelog was the doubtful one and is settled: it runs sentrix-desk-src/scripts/release-notes.js, which
+#       reads package.json and CHANGELOG.md and nothing else - no git call, so no branch history can move its answer.
+#   workflow-shell
+#       base-independent for a different reason: it compares the tree's shell pin against the DEPLOYED shell. A
+#       rebase cannot change that answer, though a deploy can - which is fine here, because a deploy is not what
+#       this loop is racing. If it ever grows a "is the base ahead of the deployed shell" row, it comes off this list.
 CONTENT_RULES=" build-id routes-current console-rebuilds version-owes-its-build generated-tree ident-changelog workflow-shell "
 GATE_SLUGS=""
 if [ "${1:-}" = "--no-gate" ]; then
