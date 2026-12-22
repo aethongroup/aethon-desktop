@@ -5414,3 +5414,31 @@ clone, and they refuse to measure one whose historical blobs they cannot read.
 The same rule applied to a different instrument, the same day: a re-vendor run exited 1 with nothing
 printed after its last line, and the reason was invisible until the script printed its own exit code. An
 instrument that cannot say what it found has not found nothing.
+
+## A refusal names a cause it measured, or it says only what it saw
+
+2026-12-22. The re-vendor refused a build with "families: 26 of 798 icon files the picker can ask for are
+not in the image (assets/1/sec-l.svg, ...); a user who picks that family sees blank tiles". The count was
+measured. The cause was invented: the module says a family with no mark for an app falls back to the default
+pack, so the tile is drawn. And the gap itself was our reading - the picker's numbered rows declare no ids,
+and the fetch read "declares none" as "carries the global list", so it demanded 26 files those packs were
+never supposed to have.
+
+Two people then spent a while looking at artwork for a defect that was in the reader. A wrong reason on a
+real failure is more expensive than the failure: it aims the next hour at the wrong object and it survives
+in the log as if it were evidence.
+
+The rule: a refusal prints the numbers it measured and, where it has not measured a cause, says only what it
+saw. "26 files are named here and 26 are absent" is a finding. "So a user sees blank tiles" is a claim about
+the runtime, and unless the runtime was read, it does not go in the message.
+
+## Known, open: the numbered icon packs have no mark for every app the shell carries
+
+The thirteen numbered families (1, 2, 3, 4, 4b, 5-10, w6, w18) carry their own set of twenty-eight ids and
+have no mark for 'sec', which is an app id this build has a window for. The four face packs do carry one
+(face-mac 343 bytes, face-android 362, face-linux 278, face-win 278), and no commit in orion-web or in the
+vendored tree has ever held assets/1/sec-l.svg; the live site answers 404 for it.
+
+This is not a hole to fill with an invented mark. It belongs to the icon-set work: thirteen packs, each in
+its own hand, need a mark for every app id the shell carries. Until then the fetch prints it as a FINDING
+naming the packs and the ids, and the finding line is the evidence that the set is still short.
