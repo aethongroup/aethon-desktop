@@ -103,6 +103,11 @@ on:
         required: false
         default: ''
         type: string
+      mac_runner:
+        description: 'The macOS runner label. Default macos-15-intel. macos-13 is the other Intel label; macos-14 and macos-latest are arm64 hosts, so naming one of those changes which machine builds BOTH dmgs - a deliberate choice, not a free swap. Any other value is refused before a job queues.'
+        required: false
+        default: 'macos-15-intel'
+        type: string
       icon:
         description: 'PNG at 1024, and it cannot be an .ico: assemble.mjs copies this file into build/icon.png and the app itself loads it (main.js sets the window icon from it, splash.html shows it with a relative img src). Every leg builds from it.'
         required: true
@@ -213,6 +218,11 @@ on:
       # checkout below is the caller's ref, which is how FERRY's desktop release failed on
       # 2026-12-13 with "no ferry/VERSION-ORDER" while the file existed one branch away.
       source_ref: { required: false, type: string, default: '' }
+      # Which macOS machine builds this product. Empty keeps macos-15-intel, so every caller that does
+      # not name one behaves exactly as before. Measured 2026-12-22: macos-15-intel sat queued and was
+      # cancelled for three cuts across two products, so the label is a declared choice now rather than
+      # a string inside one job.
+      mac_runner: { required: false, type: string, default: '' }
       version_order_file: { required: false, type: string, default: '' }
       version_order_family: { required: false, type: string, default: '' }
 
@@ -285,6 +295,22 @@ jobs:
             exit 1
           fi
           echo "source_ref is a branch or tag: $SOURCE_REF"
+      - name: the macOS runner is a label GitHub serves
+        env:
+          MAC_RUNNER: ${{ inputs.mac_runner }}
+        run: |
+          LABEL="${MAC_RUNNER:-macos-15-intel}"
+          case "$LABEL" in
+            macos-15-intel|macos-13)
+              echo "$LABEL is an Intel host: it builds both dmgs, as every cut so far has." ;;
+            macos-14|macos-latest)
+              echo "$LABEL is an arm64 host. It builds the same two dmgs from a different machine than every"
+              echo "cut so far, so the first cut on it is also a test of the x64 dmg. Named on purpose, allowed." ;;
+            *)
+              echo "REFUSED: '$LABEL' is not a macOS label this workflow knows. Use macos-15-intel (default) or"
+              echo "macos-13 for an Intel host."
+              exit 1 ;;
+          esac
 
   linux:
     needs: [dispatch-guard]
@@ -1203,7 +1229,7 @@ jobs:
     needs: [dispatch-guard]
     # A release builds all three; finishing a release whose other legs already published builds one.
     if: inputs.platforms == 'all' || inputs.platforms == 'mac'
-    runs-on: macos-15-intel
+    runs-on: ${{ inputs.mac_runner != '' && inputs.mac_runner || 'macos-15-intel' }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
