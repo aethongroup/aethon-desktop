@@ -986,6 +986,41 @@ jobs:
             --tag "orion-android-v$VERSION" \
             --asset "$APK" \
             --want "$APK.sha256"
+      - name: Tell the web tree which Android build exists
+        # ORION's version.json carries a surfaces block with web, simulator and android. Web and simulator
+        # it derives from its own bytes; android it cannot, because no Android version lives in orion-web at
+        # all. So the cut writes it, here, after the release is published - never by hand, and never with a
+        # number somebody guessed. The reader refuses a file with no build id in it, and treats a file older
+        # than the APK release it names as a red rather than a pass: a missing file says "not known", a
+        # stale one says a confident wrong thing, which is worse.
+        if: steps.build.outputs.signed == 'release' && env.PUBLISH == 'true'
+        shell: bash
+        env:
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -euo pipefail
+          BUILD=$(python3 -c "import json;print((json.load(open('orion-android-src/app/src/main/assets/www/version.json')) or {}).get('build',''))" 2>/dev/null || true)
+          test -n "$BUILD" || { echo "FAIL: the packaged tree carries no build id, so android-build.json would name no build and was not written"; exit 1; }
+          TAG="orion-android-v$VERSION"
+          test -n "${RELEASE_TOKEN:-}" || { echo "COULD NOT WRITE: this run holds no RELEASE_TOKEN, so orion-web/android-build.json was not written and ORION's surfaces.android stays 'not known'"; exit 3; }
+          printf '{\n  "product": "orion",\n  "version": "%s",\n  "build": "%s",\n  "built_at": "%s",\n  "release_tag": "%s",\n  "written_by": "orion-android.yml run %s"\n}\n' \
+            "$VERSION" "$BUILD" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$TAG" "$GITHUB_RUN_ID" > /tmp/android-build.json
+          python3 -c "import json;d=json.load(open('/tmp/android-build.json'));assert d['build'] and d['version'] and d['release_tag'], d" || { echo "FAIL: the file this step built does not carry a version, a build id and a release tag"; exit 1; }
+          WORK=$(mktemp -d)
+          git clone --quiet --depth 1 "https://x-access-token:${RELEASE_TOKEN}@github.com/aethongroup/orion-web" "$WORK/orion-web" 2>/tmp/clone.err \
+            || { echo "COULD NOT WRITE: this run's token cannot clone aethongroup/orion-web, so android-build.json was not written: $(tail -1 /tmp/clone.err)"; exit 3; }
+          cp /tmp/android-build.json "$WORK/orion-web/android-build.json"
+          cd "$WORK/orion-web"
+          git add android-build.json
+          if git diff --cached --quiet; then
+            echo "android-build.json already names $VERSION / $BUILD; nothing to write"
+            exit 0
+          fi
+          git -c user.name="orion-android-cut" -c user.email="ci@aethongroup.com" \
+            commit -q -m "orion android: the cut records which Android build exists ($VERSION, $BUILD)"
+          git push -q "https://x-access-token:${RELEASE_TOKEN}@github.com/aethongroup/orion-web.git" HEAD:main 2>/tmp/push.err \
+            || { echo "COULD NOT WRITE: aethongroup/orion-web refused this run's push, so android-build.json was not written and ORION's surfaces.android stays 'not known': $(tail -1 /tmp/push.err)"; exit 3; }
+          echo "wrote orion-web/android-build.json: version $VERSION, build $BUILD, tag $TAG"
       - name: Advertise this candidate, then prove the feed carries it and the candidate is served
         # The pin path is the design: nothing goes public until the candidate has been proven reachable. It
         # never worked, and the reason was one suffix - the poll read /version/orion/android.json, which the
