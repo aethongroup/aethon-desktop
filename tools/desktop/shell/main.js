@@ -377,7 +377,10 @@ function menu() {
         detail: aboutText({ product: PRODUCT, appVersion: app.getVersion(), dir: __dirname, platform: process.platform })
       }) },
       { type: 'separator' },
-      { label: 'Check for updates…', click: () => checkForUpdate({ quiet: false }) },
+      /* An explicit ask, so it ignores any dismissal and always answers: either the offer, or the sentence
+         that this build is the newest. A person who pressed Later once needs a way back that is not "wait
+         seven days", and a proof needs a path it can drive that is the same one a person uses. */
+      { label: 'Check for updates…', accelerator: 'CommandOrControl+Shift+U', click: () => checkForUpdate({ quiet: false, force: true }) },
       { type: 'separator' },
       { role: 'quit' }
     ] },
@@ -578,12 +581,32 @@ const updateLog = createUpdateLog({ app, product: PRODUCT });
 const UPDATE_LOG = updateLog.file();
 function ulog(m) { updateLog.write(m); }
 
+/* A DISMISSAL IS A PROMISE TO ASK AGAIN, NOT A PROMISE TO FORGET THE PRODUCT.
+   Measured 2026-12-22 (proof run 51124118101): a person pressed Later on 1.5.75, quit, relaunched, and the
+   app read the feed, saw 1.5.75 was newer and said nothing - because this file remembered the version and
+   the launch check is a quiet one. Nothing expired it, so that person was on 1.5.73 with no way to be told
+   again. Three rules now:
+     1. it lapses after DISMISS_DAYS, so the offer comes back;
+     2. a strictly newer version ignores it - the person declined 1.5.75, not everything after it;
+     3. an explicit check (the menu item, the product's own update button) ignores it always, and says when
+        the build is current.
+   A record written before this rule has no timestamp. It is treated as lapsed rather than as permanent:
+   everyone who pressed Later under the old rule was stranded, and offering again is the way out. */
 const DISMISSED_FILE = path.join(app.getPath('userData'), 'update-dismissed.json');
+const DISMISS_DAYS = 7;
+function dismissedRecord() {
+  try { return JSON.parse(fs.readFileSync(DISMISSED_FILE, 'utf8')) || {}; } catch (e) { return {}; }
+}
 function dismissedVersion() {
-  try { return JSON.parse(fs.readFileSync(DISMISSED_FILE, 'utf8')).version || ''; } catch (e) { return ''; }
+  const r = dismissedRecord();
+  if (!r.version) return '';
+  const at = r.at ? Date.parse(r.at) : NaN;
+  if (!Number.isFinite(at)) return '';
+  const days = (Date.now() - at) / 86400000;
+  return days < DISMISS_DAYS ? String(r.version) : '';
 }
 function rememberDismissed(v) {
-  try { fs.writeFileSync(DISMISSED_FILE, JSON.stringify({ version: v })); } catch (e) { /* a read-only profile still gets the notice next launch */ }
+  try { fs.writeFileSync(DISMISSED_FILE, JSON.stringify({ version: v, at: new Date().toISOString() })); } catch (e) { /* a read-only profile still gets the notice next launch */ }
 }
 
 /* THE FEED IS ASKED IN ONE PLACE. The tray dialog and the product's own page are two ways of saying the
@@ -661,7 +684,9 @@ ipcMain.handle('update:apply', async (event) => {
       !event.senderFrame || event.senderFrame !== win.webContents.mainFrame) {
     throw new Error('update requests must come from the main window');
   }
-  return checkForUpdate({ quiet: false });
+  // The page's own update control is a person asking, so it forces: a dismissal must not silence the
+  // button the person pressed after declining once.
+  return checkForUpdate({ quiet: false, force: true });
 });
 
 let updateInProgress = false;
@@ -674,6 +699,7 @@ async function checkForUpdate(opts) {
 
 async function checkForUpdateOnce(opts) {
   const quiet = !opts || opts.quiet !== false;
+  const force = !!(opts && opts.force);
   const say = (o) => (quiet ? Promise.resolve() : dialog.showMessageBox(win, o));
   if (!UPDATE_BASE || !SLUG) {
     console.log('[update] this package carries no update feed');
@@ -694,9 +720,17 @@ async function checkForUpdateOnce(opts) {
   }
   if (!newerVersion(entry.version, current)) {
     console.log('[update] ' + current + ' is the newest (' + PLATFORM_KEY + ' feed: ' + entry.version + ')');
+    ulog('current ' + current + '; the feed lists ' + entry.version + ' for ' + PLATFORM_KEY);
     return say({ type: 'info', message: PRODUCT + ' ' + current + ' is the newest version.', detail: 'The feed lists ' + entry.version + ' for ' + PLATFORM_KEY + '.' });
   }
-  if (quiet && dismissedVersion() === String(entry.version)) return;
+  const dismissed = dismissedVersion();
+  if (!force && quiet && dismissed && dismissed === String(entry.version)) {
+    ulog('dismissal of ' + dismissed + ' is still open (within ' + DISMISS_DAYS + ' days); not offering ' + entry.version + ' on a quiet check');
+    return;
+  }
+  if (!force && quiet && dismissed && dismissed !== String(entry.version)) {
+    ulog('a different version was dismissed (' + dismissed + '), and the feed now lists ' + entry.version + ', so the dismissal does not apply');
+  }
   const url = String(entry.url || '');
   /* The button says what it does on this platform. Windows installs the update in place and reopens
      the app; macOS and Linux packages are not silent-installable the same way, so there the verified

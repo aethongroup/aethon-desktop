@@ -435,6 +435,15 @@ jobs:
         run: |
           & ./tools/desktop/proof/after-later.ps1 -Label "${{ inputs.label }}" -AppExe "$env:APPEXE" -FromVersion "${{ inputs.from_version }}" -ToVersion "${{ inputs.to_version }}"
 
+      - name: The three rules about Later - lapses, newer wins, and the explicit check
+        # Only a Later row can measure these: each one is about what happens to a dismissal. The installed
+        # build in this pair is the shell it ships with, so this step says what THAT build does - which is
+        # the baseline the fix is judged against, not a verdict on the fix itself.
+        if: ${{ inputs.press == 'later' }}
+        shell: pwsh
+        run: |
+          & ./tools/desktop/proof/dismissal-cases.ps1 -Label "${{ inputs.label }}" -AppExe "$env:APPEXE" -FromVersion "${{ inputs.from_version }}" -ToVersion "${{ inputs.to_version }}"
+
       - name: The app's own update log, whatever happened
         # The press step can fail before the log is ever read - it did on the first run of this file, and the
         # run then said only "no notice appeared", which is the one thing the log would have explained.
