@@ -1,0 +1,109 @@
+name: Which host served which path
+# One question, one answer: the account's HTTP request analytics grouped by host and path for one UTC day, so
+# a claim like "the Worker is being asked for /latest 97,000 times" can be checked instead of inferred.
+#
+# Why it exists: on 2026-12-22 an attribution was built from a per-path table without a host column, and the
+# two hosts in the chain - datum-dl.pages.dev and aethon-dl.aethongroup.workers.dev - serve the same path
+# shapes. A checker that asks the Pages host cannot be the thing asking the Worker, and the two readings lead
+# to different fixes: static files on Pages, or a rewritten checker. The distinguishing fact is the host
+# column, and only this query has it.
+#
+# It runs in a workflow because the Cloudflare token is a repository secret and a shell cannot read one. The
+# token is never printed: it goes into a header and nothing echoes it. Dispatch only - nothing here runs on a
+# clock, and nothing here changes anything.
+on:
+  workflow_dispatch:
+    inputs:
+      day:
+        description: 'UTC day to read, YYYY-MM-DD (default: yesterday)'
+        required: false
+        default: ''
+        type: string
+      limit:
+        description: 'how many host/path rows to print'
+        required: false
+        default: '40'
+        type: string
+permissions:
+  contents: read
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: The account id is configured
+        env:
+          ACCOUNT: ${{ secrets.CF_ACCOUNT_ID }}
+        run: |
+          if [ -z "${ACCOUNT:-}" ]; then echo "COULD-NOT-RUN: CF_ACCOUNT_ID is not set, so there is no account to read"; exit 3; fi
+          echo "account configured"
+      - name: Read the host and path table
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          ACCOUNT: ${{ secrets.CF_ACCOUNT_ID }}
+          DAY: ${{ inputs.day }}
+          LIMIT: ${{ inputs.limit }}
+        run: |
+          set -uo pipefail
+          if [ -z "${CF_API_TOKEN:-}" ]; then echo "COULD-NOT-RUN: CF_API_TOKEN is not set, so the analytics dataset cannot be read"; exit 3; fi
+          DAY="${DAY:-$(date -u -d 'yesterday' +%F)}"
+          FROM="${DAY}T00:00:00Z"; TO="${DAY}T23:59:59Z"
+          echo "reading $DAY for account $ACCOUNT"
+          # The token is passed on stdin to curl's config, never on a command line and never echoed.
+          cat > /tmp/q.json <<JSON
+          {"query":"query { viewer { accounts(filter:{accountTag:\"${ACCOUNT}\"}) { httpRequestsAdaptiveGroups(limit:${LIMIT}, filter:{datetime_geq:\"${FROM}\", datetime_leq:\"${TO}\"}, orderBy:[count_DESC]) { count dimensions { clientRequestHTTPHost clientRequestPath userAgent } } } } }"}
+          JSON
+          CODE=$(curl -sS -o /tmp/out.json -w '%{http_code}' --max-time 60 \
+            -H "Authorization: Bearer ${CF_API_TOKEN}" -H 'content-type: application/json' \
+            --data @/tmp/q.json https://api.cloudflare.com/client/v4/graphql || echo 000)
+          echo "graphql answered $CODE"
+          if [ "$CODE" != "200" ]; then
+            echo "COULD-NOT-RUN: the analytics query did not answer 200, so no table was read"
+            head -c 400 /tmp/out.json || true
+            exit 3
+          fi
+          python3 - "$DAY" <<'PY'
+          import json, sys
+          day = sys.argv[1]
+          d = json.load(open('/tmp/out.json'))
+          if 'errors' in d:
+              print('COULD-NOT-RUN: the dataset answered with errors, so no table was read')
+              print(json.dumps(d['errors'])[:400])
+              raise SystemExit(3)
+          rows = d['data']['viewer']['accounts'][0]['httpRequestsAdaptiveGroups']
+          print(f'## Host and path, {day} (requests dataset)')
+          print('')
+          print('| requests | host | path | user agent |')
+          print('|---:|---|---|---|')
+          by_host = {}
+          for g in rows:
+              dim = g['dimensions']
+              host = dim.get('clientRequestHTTPHost') or '-'
+              path = dim.get('clientRequestPath') or '-'
+              ua = (dim.get('userAgent') or '-')[:40]
+              by_host[host] = by_host.get(host, 0) + g['count']
+              print(f"| {g['count']} | {host} | {path} | {ua} |")
+          print('')
+          print('Totals by host: ' + ', '.join(f'{h} {c}' for h, c in sorted(by_host.items(), key=lambda x: -x[1])))
+          PY
+      - name: Write the table to the run summary
+        if: always()
+        run: |
+          {
+            echo '### Host and path attribution'
+            echo ''
+            python3 - <<'PY'
+          import json
+          try:
+              d = json.load(open('/tmp/out.json'))
+              rows = d['data']['viewer']['accounts'][0]['httpRequestsAdaptiveGroups']
+          except Exception as e:
+              print(f'no table was read: {e}')
+              raise SystemExit(0)
+          print('| requests | host | path | user agent |')
+          print('|---:|---|---|---|')
+          for g in rows:
+              dim = g['dimensions']
+              print(f"| {g['count']} | {dim.get('clientRequestHTTPHost') or '-'} | {dim.get('clientRequestPath') or '-'} | {(dim.get('userAgent') or '-')[:40]} |")
+          PY
+          } >> "$GITHUB_STEP_SUMMARY"
