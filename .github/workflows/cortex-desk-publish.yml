@@ -179,6 +179,10 @@ jobs:
         # release went out or stopped at a gate.
         if: always()
         shell: bash
+        env:
+          # The provenance step reads the release list with gh, and gh without a token answers "set the
+          # GH_TOKEN environment variable" and measures nothing. Same line as every other publishing path.
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}   # release-guard-ok: reads the release list and annotates a release body; it publishes nothing
         run: |
           TAG="${{ inputs.tag }}"
           [ -n "$TAG" ] || TAG="cortex-desktop-v$VERSION"

@@ -2001,19 +2001,28 @@ jobs:
           #     other legs are already on the tag), so it is not a failure and not a waiver.
           # The macOS row in the feed keeps answering the previous version, which is honest, and the note says
           # in the generator's own words what a Mac user gets instead.
-          gone() { case "${1:-}" in failure|cancelled|timed_out) return 0 ;; *) return 1 ;; esac; }
+          # THE EXEMPTION IS ABOUT CAUSE, NOT ABOUT macOS. cancelled, timed_out and abandoned all mean GitHub
+          # never ran our code - no machine, no runner - and none of them is a statement about our build.
+          # failure is different: that is our code or our machine saying no, and a release must not go out
+          # with a platform that failed to build. So the waiver covers infrastructure and never covers failure.
+          infra() { case "${1:-}" in cancelled|timed_out|abandoned) return 0 ;; *) return 1 ;; esac; }
+          gone() { case "${1:-}" in failure|cancelled|timed_out|abandoned) return 0 ;; *) return 1 ;; esac; }
           if gone "$LINUX_RESULT" || gone "$WINDOWS_RESULT"; then
             echo "FAIL: linux ended '$LINUX_RESULT' and windows ended '$WINDOWS_RESULT'. Only macOS may be missing from a release - linux and windows can always be built, so a release without one of them is a failure and not a capacity accident. Nothing is published."
             exit 1
           fi
-          if [ -z "$ALLOW" ] && gone "$MAC_RESULT"; then
+          if [ -z "$ALLOW" ] && [ "$MAC_RESULT" = "failure" ]; then
+            echo "FAIL: the macOS leg failed. That is our build saying no, not a machine we never got, so it is not waived: nothing is published and the version waits."
+            exit 1
+          fi
+          if [ -z "$ALLOW" ] && infra "$MAC_RESULT"; then
             # SAY WHICH KIND OF CANCELLED. A macOS job that was never given a runner is a capacity accident and
             # reads identically to a job that ran and was killed, unless the run says which it was. Measured on
             # run 49821329335: the mac job sat 14:34:53 to 14:52:36 with ZERO steps and an EMPTY runner name -
             # queued, never picked up. So the run asks the API for that job's own record and prints the answer,
             # and when the evidence says queued it says "queued and never got a runner" instead of "cancelled".
             # Bounded and non-failing: if the API cannot be read, it says so and carries on.
-            if [ "$MAC_RESULT" = "cancelled" ]; then
+            if [ "$MAC_RESULT" = "cancelled" ] || [ "$MAC_RESULT" = "abandoned" ]; then
               MAC_JOB=$(curl -sS -H "Authorization: Bearer $GH_TOKEN" \
                 "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/jobs?per_page=100" 2>/dev/null \
                 | jq -r '[.jobs[] | select((.name|ascii_downcase)|startswith("mac"))] | .[0] | "\(.conclusion // "no-conclusion")|\((.steps|length))|\(.runner_name // "EMPTY")|\(.started_at // "none")|\(.completed_at // "none")"' 2>/dev/null || true)
@@ -2028,6 +2037,13 @@ jobs:
               fi
             fi
             echo "note: macOS ended '$MAC_RESULT' while linux and windows both built, so this release is finished without macOS and the note says so in the feed's own words. The macOS row in the feed keeps answering the previous version."
+            # PUBLISHING WITH A NAMED HOLE IS NOT PUBLISHING QUIETLY. Two things have to be true when the
+            # waiver applies: the release body says which platform is missing and why in plain words, and a
+            # row goes red so it is tracked rather than forgotten. The red row is this annotation; the words
+            # are MAC_UNRUN_NOTE, which the note generator writes into the body and the feed.
+            MAC_UNRUN_NOTE="${MAC_UNRUN_NOTE:-GitHub never gave this build a macOS machine: the macOS leg ended '$MAC_RESULT' with no runner, so this version has no Mac download yet. The Mac download for the previous version is still there and still works.}"
+            export MAC_UNRUN_NOTE
+            echo "::error::macOS is missing from $TAG for an infrastructure reason ('$MAC_RESULT', no runner), not a build failure. The release publishes with that hole named in its body and in the feed, and this row is red so it is tracked."
             ALLOW=mac
             OTHERS_PHRASE="${OTHERS_PHRASE:-Windows and Linux}"
             export OTHERS_PHRASE

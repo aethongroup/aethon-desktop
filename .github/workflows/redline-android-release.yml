@@ -383,6 +383,10 @@ jobs:
         # it cannot measure is annotated loudly rather than passed quietly.
         if: always()
         shell: bash
+        env:
+          # gh cannot read a release list without a token, and this lane's releases live in
+          # aethongroup/redline-downloads, which the job token cannot see.
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}   # release-guard-ok: reads the release list and annotates a release body; it publishes nothing
         run: |
           bash tools/release/provenance-step.sh "redline-android-v${{ inputs.version }}" \
             --repo aethongroup/redline-downloads \
