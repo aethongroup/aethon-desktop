@@ -1,7 +1,12 @@
 {
   "note": "A product whose version moved must carry its regenerated output in the same commit. Only products whose output directory is known mechanically belong here; adding one is adding a line.",
   "products": {
-    "cortex/site-src/package.json": ["cortex/site-src/public/"],
-    "lucid-desk-src/package.json": ["lucid-web/"]
-  }
+    "cortex/site-src/package.json": [
+      "cortex/site-src/public/"
+    ],
+    "lucid-desk-src/package.json": [
+      "lucid-web/"
+    ]
+  },
+  "why_the_list_is_short": "Counted on 2026-12-22 by listing every version-bearing file the repo tracks (version.json, VERSION, package.json; node_modules excluded) and asking, for each, whether its built output is committed somewhere OTHER than where the version file sits. 24 files, three shapes, and only the third can go stale:\n  1. the version file and the output are the same directory (ident-web, eon-web, datum-tv/web, almahdy-store-src, the desk app trees) - a version move IS a byte move, so an entry here would compare a file with its own directory;\n  2. the output is never committed (alhayat-room builds deploy/public at deploy time; PRISM's site runs stamp-build.mjs --out /tmp/out per release) - nothing is held, so nothing can go stale;\n  3. the version file is in a source dir and the output is committed elsewhere - cortex and lucid, which are the two below.\nSo a short list here is the answer, not an omission: do not extend it to every product with a version, because the entries that shape 1 would add read as coverage while checking nothing. A product that is versioned but holds no built copy needs no line; one whose committed stamp can disagree with the tree it sits in needs its own rule, not this one."
 }
