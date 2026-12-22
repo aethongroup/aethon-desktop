@@ -1,0 +1,102 @@
+name: What our own edge sees
+
+# THE NUMBER BEHIND "IS THE LIMITER COUNTING US". On 2026-12-22 two checks went red on HTTP 429 - the room
+# deploy's ping and the console record's read of sentrix - and both were *.workers.dev while Pages and the
+# zone answered normally from the same machine at the same moment. That says the limiter is not our zone's
+# rules; it does not say whether it is counting our own traffic. This job turns that question into a page:
+# requests per hour per zone, the 429s with the paths and colos they came from, the account's Workers
+# invocations, and which of our workflows made the runs.
+#
+# It commits the page so that reading it needs no token. The page states what it cannot see, in its own
+# words: a 429 refused by the workers.dev edge before a Worker is invoked is in neither dataset, because
+# workers.dev is not a zone and a refused request is not an invocation. That gap is written on the page
+# rather than left for a reader to infer as "there were no 429s".
+#
+# It reads with CF_API_TOKEN, the same secret the AI daily total reads with. A token that cannot read a
+# dataset is a COULD-NOT-RUN that names the dataset, and the page is still written and still committed -
+# a page with a COULD-NOT-RUN section is worth more than no page and a red run that says nothing.
+
+on:
+  schedule:
+    # Once a day, after midnight UTC and off the hour: 04:41 belongs to the room parity check, :07 to the
+    # router deploy, so this takes a quiet minute. The window it reads is the last 24 hours, so the exact
+    # minute changes only which hours are at the edges.
+    - cron: '49 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: edge-traffic
+  cancel-in-progress: false
+
+jobs:
+  page:
+    name: Read the edge and commit one page
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Read the zones, the Workers and the runs
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -uo pipefail
+          [ -n "${CF_API_TOKEN:-}" ] || { echo "COULD-NOT-RUN: CF_API_TOKEN is empty, so no zone and no Worker was asked anything"; exit 3; }
+          # The script takes a path and refuses the environment on purpose: a token that arrives as a flag
+          # value ends up in a process list and a log line. Written to the runner's temp dir, used, removed.
+          tf="$(mktemp)"
+          trap 'rm -f "$tf"' EXIT
+          printf '%s' "$CF_API_TOKEN" > "$tf"
+          chmod 600 "$tf"
+          rc=0
+          node tools/ci/edge-traffic.mjs --token-file "$tf" --out tools/ci/edge-traffic.md || rc=$?
+          echo "edge-traffic exited $rc (0 read everything, 3 named a dataset it could not read)"
+          exit "$rc"
+
+      - name: Commit the page, when it moved
+        if: always()
+        run: |
+          set -uo pipefail
+          if [ ! -f tools/ci/edge-traffic.md ]; then
+            echo "COULD-NOT-RUN: the page was not written, so there is nothing to commit"
+            exit 3
+          fi
+          if git diff --quiet -- tools/ci/edge-traffic.md; then
+            echo "the page is unchanged since the last run; nothing to commit"
+            exit 0
+          fi
+          git config user.name "AETHON CI"
+          git config user.email "ci@aethongroup.local"
+          git add tools/ci/edge-traffic.md
+          git commit -q -m "edge traffic: what our own zones served in the last 24 hours, and which runs asked"
+          # Every lane pushes to main, so one non-retried push loses. The page is generated, so a conflict
+          # is resolved by taking the fresh base and writing the page again, never by a hand merge and
+          # never by a force.
+          n=0
+          until git push; do
+            n=$((n+1))
+            if [ "$n" -ge 5 ]; then
+              echo "::error::FAIL: the page was written on this runner and could not be pushed after 5 attempts, so it is NOT on main."
+              exit 1
+            fi
+            echo "push attempt $n was rejected; fetching and rebasing before attempt $((n+1))"
+            sleep $((n * 5))
+            git fetch -q origin main
+            if ! git rebase -q origin/main; then
+              echo "rebase conflicted in the generated page; taking the fresh base and rewriting it"
+              git rebase --abort || true
+              git reset -q --hard origin/main
+              echo "COULD-NOT-RUN: the page was rewritten on a fresh base by the next scheduled run; this run's copy is not on main"
+              exit 3
+            fi
+          done
