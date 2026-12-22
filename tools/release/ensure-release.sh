@@ -218,6 +218,33 @@ case "$rel" in
   *) echo "::error::COULD-NOT-RUN: could not read whether $tag exists in $repo, so nothing was created"; exit 3 ;;
 esac
 
+# A RELEASE WITH NO BODY CANNOT BE TRACED BACK TO A COMMIT. Measured 2026-12-22: 197 of 300 published releases
+# name no commit at all, and whole publishers - lucide-payload, lucid-web, and every PRISM tag cut so far - are in
+# that list because their body was typed prose or nothing. Every leg of a cut comes through here, so this is where
+# the rule can bite without any publisher remembering it: if the caller passes no --notes and no --notes-file, the
+# body is generated from the commit the release is being cut from.
+has_body=no
+for a in "$@"; do
+  case "$a" in
+    --notes|--notes=*|--notes-file|--notes-file=*|-n) has_body=yes ;;
+  esac
+done
+if [ "$has_body" = no ]; then
+  product=$(printf '%s' "$tag" | sed -E 's/-v[0-9].*$//; s/-[0-9a-f]{7,}.*$//')
+  version=$(printf '%s' "$tag" | sed -nE 's/.*-v([0-9][0-9A-Za-z.\-]*).*/\1/p')
+  commit=$(git -C "${RELEASE_BODY_REPO:-.}" rev-parse HEAD 2>/dev/null || true)
+  bodyfile=$(mktemp)
+  if [ -n "$commit" ] && node "$HERE/release-body.mjs" --commit "$commit" --product "$product" \
+       --version "${version:-unknown}" --audit "the commit this release was cut from, read here rather than typed" \
+       > "$bodyfile" 2>/dev/null && [ -s "$bodyfile" ]; then
+    echo "no body was given for $tag, so one was generated from commit $commit"
+    set -- "$@" --notes-file "$bodyfile"
+  else
+    echo "::error::FAIL: $tag would be created with no body and none could be generated (no commit readable here), so a reader could not trace it back. Pass --notes-file, or cut from a checkout that knows its commit."
+    exit 1
+  fi
+fi
+
 if out=$(gh release create "$tag" --repo "$repo" "$@" 2>&1); then
   printf '%s\n' "$out"
   echo "release $tag created by this run"
