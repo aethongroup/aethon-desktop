@@ -21,6 +21,10 @@ function shell(response) {
     win, UPDATE_BASE: 'https://feed.example.invalid', UPDATE_FEED: 'https://feed.example.invalid',
     SLUG: 'fixture', PRODUCT: 'Fixture', PLATFORM_KEY: 'windows', process: { platform: 'win32' },
     newerVersion: () => true, app: { getVersion: () => '1.0.0' }, ulog: () => {},
+    // The slice consults the dismissal on every check, so the sandbox has to give it one. Without these the
+    // first two cases died on a ReferenceError before judging anything: a case that throws is not a case that
+    // failed, and a job that goes red for a broken test reads as a red about the shell.
+    dismissedVersion: () => null, DISMISS_DAYS: 7, console: { log: () => {} },
     rememberDismissed: () => {}, fetchFeedRow: async () => { actions.push('feed'); return { ok: true, entry: expected }; },
     dialog: { showMessageBox: async () => { actions.push('confirmation'); return { response }; } },
     applyUpdate: async (row) => { actions.push(['install', row]); }
