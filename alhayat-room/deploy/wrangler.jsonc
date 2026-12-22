@@ -30,7 +30,7 @@
   // deploy from this tree, and that same flag keeps a var the config no longer mentions. Removing
   // AH_MAKTAB here did nothing on 2026-12-22 - the live script still carried "1" and /maktab still
   // answered. A declared "0" is applied, and the code reads this as off.
-  "vars": { "AH_MAKTAB": "0" },
+  "vars": { "AH_MAKTAB": "0", "AH_MAKTAB_SEED": "0" },
   // MAKTAB_DB is the inbox's database: a Durable Object with its own SQLite, not a D1. The account's ten
   // databases are all spoken for and an eleventh is refused by the API, so the inbox was given an object
   // instead - see deploy/src/maktab-db.js for why, and for the schema it creates on first use.

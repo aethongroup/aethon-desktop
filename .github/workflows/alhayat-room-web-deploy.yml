@@ -222,7 +222,28 @@ jobs:
           # without anything failing. Measured 2026-12-22: BRIDGE_URL and BRIDGE_KEY are bound on the live
           # script and absent from wrangler.jsonc, which is the right place for the key and the wrong way to
           # lose it.
+          #
+          # AND THE FLAG PROTECTS EVERYTHING ELSE TOO. It keeps BRIDGE_URL and BRIDGE_KEY from being wiped,
+          # and it keeps any other plain-text var the config no longer declares - so the only way to turn a
+          # feature off through a var is an explicit value, never its absence. Measured 2026-12-22: AH_MAKTAB
+          # was removed from wrangler.jsonc, this step deployed green, and the live script still carried "1"
+          # and the office stayed open. The step below names any such difference on every deploy.
           bash "$GITHUB_WORKSPACE/tools/release/wrangler.sh" deploy --keep-vars 2>&1 | tee /tmp/wrangler.log
+
+      - name: The live vars are the declared vars, or the difference has a name
+        if: always() && env.HELD != '1'
+        shell: bash
+        working-directory: alhayat-room
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: '958e5017e0e74e6858938ea978382ae9'
+        run: |
+          set -uo pipefail
+          node check/vars-vs-live.mjs --config deploy/wrangler.jsonc --script alhayat-room
+          rc=$?
+          # 3 is could-not-run: the settings could not be read, so nothing about the vars was established.
+          [ "$rc" -eq 3 ] && { echo "::warning::the live vars were not read, so this deploy cannot say they match the file"; exit 0; }
+          exit "$rc"
 
       - name: Record this deployment, from the document the Worker serves
         # This surface is a Worker, so there is no Pages deployment id to read: the evidence is the document
