@@ -105,7 +105,11 @@ async function save(env,S,CT){const D=env.LEDGER;const nd=splitS(S);const lv=CT.
  const res=await D.batch(st);
  if(res[res.length-1].meta.changes!==1)throw CONFLICT;
  CT.lv=lv+1;CT.docs=nd;CT.bak=null}
-const load=async(env,CT)=>{const S=(await dbLoad(env,CT))||init();
+const load=async(env,CT,ro)=>{const S=(await dbLoad(env,CT))||init();
+ /* NO WRITES ON A READ. The migrations below each end in save(), so a GET could carry three writes before it answered -
+    and on the first request after a deploy that is exactly when it happens. A read now skips them; the next write (a
+    login, an op) runs them, and until then the document is served as it stands. */
+ if(ro)return S;
  if(!S.mig7b){const all={};PK.forEach(k=>all[k]=true);S.users.forEach(u=>{if(u.role!='admin')return;u.perm=u.perm||all;if(u.su&&!u.owner)u.owner=true});if(!S.users.some(u=>u.su)){const o=S.users.find(u=>u.role=='admin');if(o)o.su=true}S.mig7b=1;S.v=(S.v||1)+1;await save(env,S,CT)}
  if(!S.mig23){if(!S.camkey)S.camkey=(uid()+uid()+uid()).slice(0,24);if(!Array.isArray(S.cams))S.cams=[];if(!Array.isArray(S.cnt))S.cnt=[];if(!Array.isArray(S.mats)||!S.mats.length)S.mats=CMATS.map(x=>JSON.parse(JSON.stringify(x)));if(S.camauto===undefined)S.camauto=false;S.mig23=1;S.v=(S.v||1)+1;await save(env,S,CT)}
  {let sc=0;const cm=today().slice(0,7);for(const w of S.workers){if(!w.sal||!w.salM)continue;let m=w.salM,n=0;while(m<=cm&&n<240){if(!S.log.some(l=>l.sal===1&&l.w==w.id&&(l.d||'').slice(0,7)==m)){S.log.push({id:'l'+uid(),w:w.id,t:'earn',a:w.sal,d:m+'-01',note:'مرتب شهر '+m,by:'تلقائي',sal:1});sc++}m=nxMo(m);n++}}
@@ -137,7 +141,11 @@ async function handle(req,env){
   await D.prepare('DELETE FROM meta').run();
   await save(env,S2,{lv:0,docs:{},bak:null});
   const tk=uid()+uid()+uid();await env.DB.put('s:'+tk,'u1',{expirationTtl:60*60*24*120});return J({ok:1,token:tk})}
- let S=await load(env,CT);
+ /* AN ANONYMOUS REQUEST MUST NOT READ THE LEDGER. Until 2026-12-22 every /api/* call loaded the whole document before it
+    looked at the token, so a 401 cost a full read. The token is a KV key: if it is not there, the answer is 401 and the
+    document is never touched. */
+ if(p=='/api/state'){const tk0=(req.headers.get('authorization')||'').replace(/^Bearer\s+/i,'');if(!tk0||!(await env.DB.get('s:'+tk0)))return J({error:'auth'},401)}
+ let S=await load(env,CT,req.method==='GET');
  /* نافذة التسجيل: الحساب اللي لسه ماعملش رمز يقدر يعمله بس لو التسجيل مفتوح له ولسه ماخلصش.
     أول تشغيل بعد التحديث بيفتحها 48 ساعة للحسابات اللي ملهاش رمز، وبعد كده بتتقفل لوحدها. */
  if(!S.enrSeed){const _now=Date.now(),_un=_now+48*3600*1000;S.enrUntil=_un;for(const u of S.users){if(!u.hash&&!u.enr)u.enr=_un}S.enrSeed=1;S.v++;await save(env,S,CT)}
