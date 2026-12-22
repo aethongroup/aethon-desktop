@@ -1,9 +1,9 @@
 {
- "version": "1.5.136",
- "webVersion": "1.5.136",
+ "version": "1.5.137",
+ "webVersion": "1.5.137",
  "date": "2026-12-22",
  "notes": {
-  "ar": "لو المواد ماجتش، الباب بيقول كده: عنوان وجملة كاملة وزرار «جرّب تجيب المواد تاني» - بدل ما الطالب يشوف باب فاضي من غير سبب.",
-  "en": "If the subjects do not arrive, the door says so: a title, a full sentence and a retry - instead of a door that looks like a first visit."
+  "ar": "لو المواد ماجتش، السبب بيظهر فوق فورم الدخول - عنوان وجملة وزرار محاولة تاني - قبل ما الطالب يكتب أي حاجة.",
+  "en": "If the subjects do not arrive, the reason now sits above the login form - title, sentence and a retry - before the student types anything."
  }
 }

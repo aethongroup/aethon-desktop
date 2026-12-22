@@ -1583,3 +1583,11 @@ html[data-theme="light"] .ws .ws-out pre{background:#F7FAFE}
 .coursestate b{font-size:15px;color:var(--txt)}
 .coursestate span{font-size:12px;line-height:1.65;color:var(--txt-70);max-width:56ch}
 .coursestate .btn-sm{margin-top:8px}
+
+/* A STATE IS A BLOCK WITH A SENTENCE. A course that loaded and carries no subjects used to render a section
+   header with nothing under it, which reads as a bug rather than as an account with no subjects yet. */
+.coursestate{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:16px;margin:12px 0 0;
+  background:var(--glass);border:1px solid var(--line);border-radius:var(--r-sfc);max-width:640px}
+.coursestate b{font-size:15px;color:var(--txt)}
+.coursestate span{font-size:12px;line-height:1.65;color:var(--txt-70);max-width:56ch}
+.coursestate .btn-sm{margin-top:8px}

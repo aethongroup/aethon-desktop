@@ -906,6 +906,8 @@ ${window.CHAT ? window.CHAT.section() : ""}
           <small class="snext">${st.done}/${st.total} ${t("lessons")} · ${t("next_lesson")}: <b dir="auto">${tt(st.next.title)}</b></small></span>
         <span class="ar">${fwdArrow()}</span></button>`;
     }).join("") : `<div class="pn" style="margin-top:6px">${t("ws_loading_course")}</div>`}
+    ${window.CONTENT && window.CONTENT.subjects && window.CONTENT.subjects.length === 0 ? `<div class="coursestate">
+      <b>${t("course_empty_t")}</b><span>${t("course_empty_m")}</span></div>` : ""}
   </section>
   <section class="card share">
     <div class="share-h">
@@ -1330,6 +1332,10 @@ function viewWelcome() {
      for them once and does not need them while entering. */
   return `<div class="wel">
     <div class="wel-h"><img class="cmark" src="brand/alhayat-mark-148.png" alt=""><h1>الحياة</h1></div>
+    ${state.contentState === 'failed' ? `<section class="coursestate" id="doorOffline">
+      <b>${t("door_offline_t")}</b>
+      <span>${t("door_offline_m")}</span>
+      <button class="btn-sm" id="doorRetry">${t("door_retry")}</button></section>` : ""}
     <section class="hero hero-band wel-hero">
       <div class="hero-main">
         <div class="hero-k">${t("enter_k")}</div>
@@ -1341,10 +1347,6 @@ function viewWelcome() {
         </div>
       </div>
     </section>
-    ${state.contentState === 'failed' ? `<section class="coursestate" id="doorOffline">
-      <b>${t("door_offline_t")}</b>
-      <span>${t("door_offline_m")}</span>
-      <button class="btn-sm" id="doorRetry">${t("door_retry")}</button></section>` : ""}
     <div class="fold"><span>${t("under_rule_door")}</span></div>
     <div class="second one">
       <section class="card"><div class="row" style="border-bottom:0"><div class="tx"><b>${t("forgot_pin_t")}</b><small>${t("forgot_pin_body")}</small></div></div></section>
