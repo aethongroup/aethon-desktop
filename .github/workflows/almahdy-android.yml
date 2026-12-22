@@ -433,6 +433,10 @@ jobs:
           python3 almahdy-android-src/gate/page-paint-verdict.py --self-test
           # The centring rule: the mark, the two windows it can be centred in, and a mark that is centred in neither.
           python3 almahdy-android-src/gate/frames.py --self-test
+          # What the gate does when it could not measure: the rows that say so, the insets that stay empty rather than
+          # becoming a zero, the exit chain that answers 3, and the previous build measured on this runner.
+          bash almahdy-android-src/gate/tests/could-not-run-test.sh
+          bash almahdy-android-src/gate/prev-measure.sh --self-test
           # What the adaptive foreground is, against the release on the route. The line goes into the release body, so
           # the sentence a person reads about the icon is the check's own, not a description of it. A cut that claims
           # the icon changed cannot ship a foreground identical to the last release's.
@@ -1106,6 +1110,33 @@ jobs:
           fi
           command -v ffprobe >/dev/null || { echo "COULD-NOT-RUN: ffmpeg is installed but ffprobe is not on PATH, so nothing here can read a recording"; exit 3; }
           ffprobe -version | head -1
+      - name: Measure the previous build on this runner, before the candidate
+        # THE MACHINE IS REMOVED, NOT CORRECTED FOR. The page-paint row compared the candidate's number with one recorded
+        # from an earlier run on a different machine, and every correction for the difference was wrong in one direction or
+        # the other (2026-12-22). So the previous release's own APK - the one on the product's download route - is installed
+        # on THIS emulator, launched once, and read with the same "pagepaint ms=" line the candidate is judged on. Two
+        # numbers, one machine. A previous build that cannot be measured is COULD-NOT-RUN here, and the gate then falls back
+        # to the recorded baseline and says so.
+        shell: bash
+        run: |
+          set -uo pipefail
+          OUT=/tmp/prev-measured-ms.txt
+          rm -f "$OUT"
+          URL=$(curl -fsSL --max-time 25 https://datum-dl.pages.dev/version/almahdy/android \
+                | python3 -c 'import json,sys;d=json.load(sys.stdin);print(d.get("url") or "https://datum-dl.pages.dev/dl/almahdy/android")' 2>/dev/null) \
+            || URL=https://datum-dl.pages.dev/dl/almahdy/android
+          echo "the previous release is at $URL"
+          if ! curl -fsSL --max-time 120 -o /tmp/prev-release.apk "$URL"; then
+            echo "COULD-NOT-RUN: the previous release's APK could not be downloaded, so the previous build was not measured on this runner and the gate will fall back to the recorded baseline"
+            exit 0
+          fi
+          echo "downloaded $(stat -c%s /tmp/prev-release.apk) bytes, sha256 $(sha256sum /tmp/prev-release.apk | cut -d' ' -f1)"
+          if bash almahdy-android-src/gate/prev-measure.sh --apk /tmp/prev-release.apk --out "$OUT"; then
+            echo "PREV_MEASURED_MS_FILE=$OUT" >> "$GITHUB_ENV"
+          else
+            echo "COULD-NOT-RUN: the previous build was not measured on this runner; the gate will fall back to the recorded baseline and say so in its verdict"
+          fi
+
       - name: Cold start on Android 11, frame by frame
         id: opening
         if: steps.apk.outputs.found == 'true'
