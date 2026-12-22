@@ -184,6 +184,39 @@ const cortexMac = await ask('/version/cortex/mac');
 ok(cortexMac.status === 200 && cortexMac.json && cortexMac.json.version === '5.85.0' && /\.dmg$/.test((cortexMac.json && cortexMac.json.file) || ''), '/version/cortex/mac answers the 5.85.0 dmg once it exists', cortexMac.status + ' ' + JSON.stringify(cortexMac.json && cortexMac.json.file));
 const cortexWeb = await ask('/version/cortex/web');
 ok(cortexWeb.status === 404 && /live site/i.test(cortexWeb.body), '/version/cortex/web says the live site is the web version', cortexWeb.body.slice(0, 200));
+/* A RENAME HAS TO BE HONOURED ON EVERY FAMILY, so this asks each family rather than the one that was
+   reported. Measured 2026-12-22: /sha256/orbit/windows answered 404 on the Pages host while /version, /latest
+   and /dl all answered the old name - and the family that was missed is the one an updater asks first when it
+   verifies a digest before installing, so a 404 there does not fall back, it skips the update.
+   The families are enumerated from the worker's own matchers, not from a list written here: a list beside the
+   routes is a second copy of them, and a second copy is what missed the fourth family in the first place. */
+const familiesFromRouter = (() => {
+  const src = fs.readFileSync(SRC, 'utf8');
+  const found = new Set();
+  const re = /\^\\\/(?:\(\?:dl\\\/\)\?)?([a-z0-9]+)\\\/\(\[a-z0-9-\]\+\)/g;
+  let m;
+  while ((m = re.exec(src))) found.add(m[1]);
+  return [...found].sort();
+})();
+ok(familiesFromRouter.join(',') === 'dl,latest,sha256,version',
+  'the families this case walks are the router\'s own product-keyed families, all four of them', familiesFromRouter.join(','));
+for (const family of familiesFromRouter) {
+  const canonical = await ask(`/${family}/orion/windows`);
+  const alias = await ask(`/${family}/orbit/windows`);
+  const sameStatus = canonical.status === alias.status;
+  ok(sameStatus, `/${family}/orbit/windows answers what /${family}/orion/windows answers (${canonical.status})`,
+    alias.status + ' vs ' + canonical.status + ' ' + alias.body.slice(0, 120));
+  if (!sameStatus) continue;
+  if (canonical.status === 302) {
+    const cf = canonical.location.split('/').pop();
+    const af = alias.location.split('/').pop();
+    ok(cf === af, `/${family}/orbit/windows redirects to the same file the current name does`, af + ' vs ' + cf);
+  } else if (canonical.status === 200) {
+    ok(canonical.body === alias.body, `/${family}/orbit/windows returns the same body as the current name`,
+      alias.body.slice(0, 80) + ' vs ' + canonical.body.slice(0, 80));
+  }
+}
+
 const orionLatest = await ask('/latest/orion/windows');
 ok(orionLatest.status === 302 && /orion-desktop-v0\.5\.2/.test(orionLatest.location), '/latest/orion/windows reaches the desktop build', orionLatest.status + ' ' + orionLatest.location);
 ok(!/orion-sim/i.test(orionLatest.location), '/latest/orion/windows never redirects into orion-sim', orionLatest.location);

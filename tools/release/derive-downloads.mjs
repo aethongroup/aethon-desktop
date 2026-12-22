@@ -73,6 +73,11 @@ import { inflateRawSync } from 'node:zlib';
 
 const HERE = dirname(new URL(import.meta.url).pathname);
 const ROUTER = resolve(HERE, 'datum-dl-worker/worker.js');
+/* The product-keyed route families an old name has to answer on. Declared here, at the top, because the writer,
+   the check and the self-test all read this one definition - and a list declared beside only one of its readers
+   is how the fourth family went missing. Which four and why the others are not families: see the note beside the
+   alias rules, and productFamiliesFromRouter below, which holds this list to the router's own matchers. */
+const ALIAS_FAMILIES = ['dl', 'latest', 'version', 'sha256'];
 
 /* Read a response body to its end and hash it. Three answers, never two: a body that ended (gotSha set),
    a body that failed mid-read (error set, gotSha empty), and a body that ended short of the length its
@@ -997,6 +1002,53 @@ if (process.argv.includes('--self-test')) {
   }
   if (checkOwedPaid({}) || checkOwedPaid(null)) {
     failures.push('a row with no check at all was read as having paid its checkOwed debt');
+  }
+
+  /* The alias families, both ways round. Measured 2026-12-22: /sha256/orbit/windows answered 404 on the Pages
+     host while the other three families answered the old name, and the check that saw it only printed a NOTE.
+     These cases are the fixture the refusal is now held to - a guard nobody has watched fire is a guard nobody
+     knows the shape of. */
+  {
+    const fams = ['dl', 'latest', 'version', 'sha256'];
+    const aliases = [['orbit', 'orion']];
+    const sources = (table) => table.map((l) => String(l).trim().split(' ')[0]);
+    const full = [
+      '/dl/orbit/windows https://example.invalid/ORION.exe 302',
+      '/latest/orbit/windows /dl/orbit/windows 302',
+      '/version/orbit/* /version/orion/:splat 302',
+      '/version/orbit /version/orion 302',
+      '/sha256/orbit/* /sha256/orion/:splat 302',
+      '/sha256/orbit /sha256/orion 302',
+    ];
+    const clean = aliasFamilyGaps(sources(full), aliases, fams);
+    if (clean.length) failures.push('an alias carrying a rule on all four families was reported as a gap: ' + JSON.stringify(clean));
+    const noDigest = full.filter((l) => !l.startsWith('/sha256/'));
+    const gap = aliasFamilyGaps(sources(noDigest), aliases, fams);
+    if (gap.length !== 1 || gap[0].family !== 'sha256' || gap[0].kind !== 'no-rules') {
+      failures.push('an alias with no rule at all on the sha256 family was not refused as that family missing: ' + JSON.stringify(gap));
+    }
+    /* A family that answers with one rule per platform and no splat is healthy, not partial: /dl and /latest are
+       written that way for every product, so a gap reported here would refuse a correct table. */
+    const perShape = ['/dl/orbit/windows u 302', '/latest/orbit/windows u 302', '/version/orbit/* /version/orion/:splat 302', '/sha256/orbit u 302'];
+    const shapeGaps = aliasFamilyGaps(sources(perShape), aliases, fams);
+    if (shapeGaps.length) failures.push('a family answering with a bare or per-platform rule and no splat was reported as missing: ' + JSON.stringify(shapeGaps));
+    /* The case that would otherwise refuse a correct table: /dl and /latest carry one catch-all onto the Worker
+       and no rule naming the alias at all, and the Worker canonicalises the old name there. A guard that cannot
+       tell that from a missing family is a guard that stops the feed on a healthy tree. */
+    const catchAlls = ['/dl/* https://x/dl/:splat 302', '/latest/* https://x/latest/:splat 302',
+      '/version/orbit/* /version/orion/:splat 302', '/sha256/orbit/* /sha256/orion/:splat 302'];
+    const viaCatchAll = aliasFamilyGaps(sources(catchAlls), aliases, fams);
+    if (viaCatchAll.length) failures.push('a family answered through its catch-all was reported as missing for the alias: ' + JSON.stringify(viaCatchAll));
+    /* The enumeration is read against the router itself, so the case that matters most is the one where it
+       cannot see anything: an instrument that finds no family must not report a complete list. */
+    const fromRouter = productFamiliesFromRouter(readFileSync(ROUTER, 'utf8'));
+    if (fromRouter.join(',') !== 'dl,latest,sha256,version') {
+      failures.push('the router source was read as answering the product families [' + fromRouter.join(', ') + '], not dl, latest, sha256, version');
+    }
+    if (productFamiliesFromRouter('no matchers in this string').length) {
+      failures.push('a source with no route matchers produced a family list instead of an empty one');
+    }
+    if (!ALIAS_FAMILIES.length) failures.push('the alias family list is empty');
   }
 
   if (failures.length) {
@@ -4881,6 +4933,27 @@ for (const product of Object.keys(PRODUCTS)) {
 //   platform alias - a platform name the routes used to accept, mac-arm64 and mac-x64
 // Every row must produce a rule; the build fails below if one does not.
 const RENAMED = Object.entries(ALIASES);
+/* THE FOUR FAMILIES AN OLD PRODUCT NAME HAS TO ANSWER ON, AND WHY THE OTHER ROUTES ARE NOT FAMILIES HERE.
+   The router answers seven route families. /gh/<owner>/<repo>/<tag>/<file>, /releases and /artifacts name a
+   repository, a release list or a build artifact, so there is no old product name in them to translate and an
+   alias has nothing to do there. The four below take a product as their first segment, and those are the four a
+   rename has to reach.
+
+   A RENAME HONOURED ON THREE OF FOUR IS A RENAME THAT WORKS UNTIL A CLIENT ASKS THE FOURTH. Measured
+   2026-12-22: datum-dl.pages.dev/version/orbit/windows answered 302, /dl/orbit/windows answered 302,
+   /latest/orbit/windows answered 302, and /sha256/orbit/windows answered 404 with the site's own "There is no
+   download at this address" page, while /sha256/orion/windows answered 200 with the digest. The Worker host
+   (aethon-dl.aethongroup.workers.dev) answered the orbit digest correctly, because the Worker canonicalises the
+   name in one place - so the hole was only ever in this generator's table, which wrote alias rules for three
+   families and never wrote the fourth.
+
+   The client that asks this family first is an updater that verifies a digest before it installs, which is the
+   correct thing to do. A 404 there does not fall back to anything: it skips the update or fails its own
+   verification, and it looks exactly like a product that stopped publishing.
+
+   ONE LIST, read by the rules that are written and by the check that counts them. Two lists drift, and a list
+   beside a table is how the fourth family was missed: this generator already carried the four family names
+   inside the check, which found the gap and printed it as a NOTE for a whole day. */
 const LEGACY_SHAPES = [(product, os) => `/${product}/${os}`];
 const PLATFORM_ALIASES = { 'mac-arm64': 'mac', 'mac-x64': 'mac-intel' };
 const allKeys = () => Object.keys(PRODUCTS).concat(Object.keys(ALIASES));
@@ -4914,6 +4987,17 @@ for (const [alias, target] of RENAMED) {
      /latest alias rules above are written from, so this cannot drift from them. */
   lines.push(`/version/${alias}/* /version/${target}/:splat 302`);
   lines.push(`/version/${alias} /version/${target} 302`);
+
+  /* THE DIGEST FAMILY, WRITTEN FROM THE SAME LIST AS THE OTHER THREE. The paragraph above is the same argument
+     one family over, and it was made for /version and then not made for /sha256: measured 2026-12-22,
+     /sha256/orbit/windows answered 404 on this host while /sha256/orion/windows answered 200 and all three of
+     the other families answered the old name. A redirect onto the canonical file rather than a copy of it,
+     for the reason the /version rule is one: the tree already holds every canonical digest, so a splat costs a
+     single entry in a table measured against a hundred and keeps one document behind two addresses. The bare
+     form goes to the Worker through /sha256/:product, which canonicalises the name itself, so the second line
+     is what keeps this family answering even if that generic rule is ever the one a table cut takes. */
+  lines.push(`/sha256/${alias}/* /sha256/${target}/:splat 302`);
+  lines.push(`/sha256/${alias} /sha256/${target} 302`);
 
   /* Every desktop app's update bridge asks /version/<product>/win, and this tree only ever wrote the long
      spelling: measured 2026-12-19, /version/redline/windows answered 0.8.52 while /version/redline/win
@@ -5828,7 +5912,13 @@ function writeExtensionlessSiblings() {
 /* The table holds about a hundred entries on this project - measured, not assumed: 99 applied and the
    hundredth did not, on two deployments - and a table that stops partway drops its TAIL. So the rules
    that must never be the ones dropped go first, and the per-product download rules follow. */
-const CRITICAL_FIRST = ['/latest/*', '/versions', '/versions/', '/build', '/build/', '/dl/versions*',
+/* An old name's rules are a client's update path, not a convenience, so they sit at the head of the table with
+   the other promises. Computed from the lines this run actually wrote, not named by hand: the check below
+   refuses a CRITICAL_FIRST entry that no rule answers, and a hand-kept list is the same second copy of a fact
+   this whole change is about. */
+const aliasFamilySources = [...new Set(lines.map((l) => String(l).trim().split(' ')[0])
+  .filter((src) => RENAMED.some(([alias]) => ALIAS_FAMILIES.some((family) => src === `/${family}/${alias}/*` || src === `/${family}/${alias}`))))];
+const CRITICAL_FIRST = [...aliasFamilySources, '/latest/*', '/versions', '/versions/', '/build', '/build/', '/dl/versions*',
   '/gh/*', '/artifacts/*', '/latest/:product', '/sha256/:product',
   ...timedCompatibilityRules.map((rule) => rule.split(' ')[0])];
 /* The eight paths a person was actually given a link to come next, ahead of every other download rule.
@@ -6028,6 +6118,62 @@ if (ASSETS_OUT) {
   console.log(`static rules read back: ${agree} rule(s) name the same tag and file as their /version sidecar`);
 }
 
+/* ENUMERATE THE FAMILIES FROM THE ROUTER AND HOLD THE LIST ABOVE TO THEM, because the way to know a family was
+   missed is to ask the owner of the routes which ones there are - not to read the list that was already wrong
+   once. The router's matchers are the source: a product-keyed family is one whose matcher is
+   /^\/<family>\/([a-z0-9-]+)... - one product segment followed by a platform. /gh and /artifacts take repo,
+   tag and file segments with dots and slashes in them, so they are not matched, and that is the distinction
+   rather than an exclusion list somebody maintains.
+
+   Two ways this can go wrong and both refuse the generation: a family the router answers and this list does not
+   carry (an old name would answer on four routes and 404 on the fifth), and an enumeration that found too few
+   families to be looking at the router at all (a check that cannot see must never report a clean list). */
+export function productFamiliesFromRouter(src) {
+  const found = new Set();
+  const re = /\^\\\/(?:\(\?:dl\\\/\)\?)?([a-z0-9]+)\\\/\(\[a-z0-9-\]\+\)/g;
+  let m;
+  while ((m = re.exec(String(src || '')))) found.add(m[1]);
+  return [...found].sort();
+}
+{
+  const found = productFamiliesFromRouter(readFileSync(ROUTER, 'utf8'));
+  if (found.length < 4) {
+    throw new Error('refusing to write the feed: the router source names ' + found.length + ' product route family(ies)'
+      + (found.length ? ' (' + found.join(', ') + ')' : '') + ', so this enumeration could not see the routes it is meant to be checking the alias list against');
+  }
+  const notListed = found.filter((f) => !ALIAS_FAMILIES.includes(f));
+  if (notListed.length) {
+    throw new Error('refusing to write the feed: the router answers ' + notListed.join(', ')
+      + ' as product route family(ies) and ALIAS_FAMILIES does not carry them, so an old product name would answer on '
+      + ALIAS_FAMILIES.join(', ') + ' and 404 on ' + notListed.join(', '));
+  }
+}
+
+/* Which families an alias answers NOTHING on. One question, one answer: a family with no rule at all is the
+   defect, and how many shapes a family carries once it has one is a separate reading of the table (the loop
+   below notes it). /dl and /latest answer the old name with one rule per platform and never with a splat, so a
+   splat test folded in here would call two healthy families broken - which is exactly what the first version of
+   this function did when its own self-test ran it.
+   Pure, so --self-test can hand it a table: a guard whose predicate cannot be given a fixture is a guard nobody
+   has watched fire, and this one spent a day as a NOTE. */
+export function aliasFamilyGaps(tableSources, aliases, families) {
+  const gaps = [];
+  for (const [alias, target] of aliases) {
+    for (const family of families) {
+      /* A family that carries one catch-all answers every name through it, and /dl and /latest are written that
+         way on purpose: /dl/* and /latest/* go to the Worker, which canonicalises the product name itself. So the
+         question is not "is there a rule naming the alias" but "does anything in this table answer
+         /<family>/<alias>/<platform>" - and before 2026-12-22 nothing answered that for sha256. */
+      if (tableSources.includes(`/${family}/*`)) continue;
+      const bare = `/${family}/${alias}`;
+      const prefix = bare + '/';
+      const carried = tableSources.filter((s) => s === bare || s.startsWith(prefix));
+      if (!carried.length) gaps.push({ alias, target, family, kind: 'no-rules' });
+    }
+  }
+  return gaps;
+}
+
 /* An alias is a historical name, not a second product: sentrix is what IDENT was called before the
    rename, and the alias exists so that a link written against the old name still lands on the current
    build. That makes the question worth asking "does every route the alias carries resolve to the same
@@ -6046,8 +6192,24 @@ if (ASSETS_OUT) {
    of the target's rule for the same shape. A route the alias does not carry is counted and reported,
    not failed - an old link that 404s is a lesser fault than an old link that lands on the wrong
    build, and inventing rows to make a count agree would be worse than both. */
+/* A FAMILY WITH NO RULE FOR THE ALIAS IS A REFUSAL, NOT A NOTE. The note below was true on 2026-12-22 -
+   "orbit carries 0 of 5 sha256/* shape(s)" - and the generation went on to publish a table in which the digest
+   family answered 404 for the old name while the other three answered it. A family an alias has never carried is
+   not "fewer platforms": it is a family that never learned the rename, and nothing downstream can tell the
+   difference between that and a product that stopped publishing. Partial coverage inside a family stays a note,
+   because a platform an alias genuinely does not carry is a lesser fault than a wrong build. */
+{
+  const sources = lines.map((l) => String(l).trim().split(' ')[0]);
+  const hard = aliasFamilyGaps(sources, RENAMED, ALIAS_FAMILIES).filter((g) => g.kind === 'no-rules');
+  if (hard.length) {
+    console.error(`FAIL: ${hard.length} alias family(ies) answer nothing at all, so an old name 404s on a family the current name answers:`);
+    for (const g of hard) console.error(`  ${g.alias} answers nothing on /${g.family}/* while ${g.target} answers there`);
+    console.error('The rule is written from ALIAS_FAMILIES, so a family in this list with no rule is a bug in the writer, not a table to hand-edit.');
+    process.exit(1);
+  }
+}
 for (const [alias, target] of RENAMED) {
-  for (const family of ['/dl/', '/latest/', '/version/', '/sha256/']) {
+  for (const family of ALIAS_FAMILIES.map((f) => `/${f}/`)) {
     const prefixA = `${family}${alias}/`;
     const prefixT = `${family}${target}/`;
     const destOf = (line, prefix) => {
@@ -6081,8 +6243,13 @@ for (const [alias, target] of RENAMED) {
       process.exit(1);
     }
     const missing = [...targetDest.keys()].filter((shape) => !aliasShapes.has(shape));
-    if (missing.length) {
+    /* A splat answers every shape, so the shapes it does not list are not gaps. Before the sha256 rule existed
+       this family carried nothing at all and the NOTE below was the only thing that spoke - and a note about an
+       absent shape reads like a shape nobody uses, which is why the zero-rule case is a refusal above. */
+    if (missing.length && !aliasShapes.has('*')) {
       console.log(`NOTE: ${alias} carries ${aliasShapes.size} of ${target}'s ${targetDest.size} ${family}* shape(s); ${missing.length} absent (${missing.join(', ')}) - an old link to one of those 404s rather than landing on the wrong build`);
+    } else if (aliasShapes.has('*')) {
+      console.log(`alias coverage: ${alias} answers every ${family}* shape through one splat onto ${target}`);
     }
   }
 }
