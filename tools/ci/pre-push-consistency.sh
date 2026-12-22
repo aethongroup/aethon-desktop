@@ -188,6 +188,9 @@ parses: every .mjs and .js under tools/ is a module node can load|bash tools/ci/
 # one language over: the file every push goes through is the last file that should rely on somebody's memory.
 # Scoped to tools/ and to .sh, so it costs a syntax pass over the scripts, not the tree.
 shell-parses: every .sh under tools/ parses|bash tools/ci/shell-check-all.sh|tools/
+# A rule with a fixture that proves both directions is a rule; one without is a hope. This runs every
+# tools/ci/*.test.sh, so the next person wires a fixture by writing one file beside the rule it proves.
+rule-fixtures: every rule's own test passes, and each one proves its rule refuses as well as passes|bash tools/ci/run-rule-fixtures.sh|tools/ci/
 # A DERIVED TREE IS REGENERATED IN THE BUILD OR THE BUILD FAILS. On 2026-12-21 the ident commit changed the
 # console and did not regenerate the page that ships inside the APK, and the whole tree was red until a
 # person read "Run node tools/release/build-phone-page.mjs" out of a deploy failure. The same class as the

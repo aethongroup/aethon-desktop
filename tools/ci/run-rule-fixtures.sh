@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Every rule's own test, run as part of the gate.
+#
+# A rule with a fixture that proves both directions is a rule; one without is a hope. The repository has had three
+# rules tonight that reported green while they could not fail - a self-test pointed at a placeholder the build had
+# already rewritten, a must-fail case that was missing from the only rule with no fixture, and a comparison whose two
+# inputs were the same file. Each was found by a person reading the code, which is not a method.
+#
+# This runs every tools/ci/*.test.sh and refuses on the first that fails. It is cheap (two files, both under a second)
+# and it grows by adding a file beside the rule it proves, which is the smallest possible step for the next person.
+set -uo pipefail
+shopt -s nullglob
+files=(tools/ci/*.test.sh)
+if [ ${#files[@]} -eq 0 ]; then
+  echo "COULD-NOT-RUN: no tools/ci/*.test.sh exists, so this rule measured nothing. A rule with no fixture is a rule nobody has seen refuse."
+  exit 3
+fi
+bad=0
+for f in "${files[@]}"; do
+  out=$(bash "$f" 2>&1) || { bad=$((bad + 1)); echo "FAIL: $f"; printf '%s\n' "$out" | tail -6 | sed 's/^/    /'; continue; }
+  echo "ok   $(basename "$f")"
+done
+if [ "$bad" -gt 0 ]; then
+  echo "FAIL: $bad of ${#files[@]} rule fixture(s) did not pass. A fixture that fails is a rule whose own proof does not hold."
+  exit 1
+fi
+echo "PASS: ${#files[@]} rule fixture(s) pass, each proving its rule refuses as well as passes"
