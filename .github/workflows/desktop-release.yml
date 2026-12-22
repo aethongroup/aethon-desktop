@@ -780,14 +780,21 @@ jobs:
           # alhayat-room-desktop-v1.5.29, so this checksum describes nothing" - after all three legs had
           # built green. `sha256sum` already prints the name as it is, and both readers take the name from
           # the line's remainder, so nothing needs rewriting for a space.
-          sha256sum *.AppImage *.deb > "$PRODUCT-$VERSION-linux.sha256"
+          # THE IDENTITY DOCUMENT, written in the same step that names the page and hashes the artefact, so it
+          # cannot be written afterwards from memory. `build` is the shell the PACKAGED page carries, read out of
+          # the fetched page in this job; an empty one is a failure, not a document claiming a build it cannot name.
+          [ -n "${SHELL_BUILD:-}" ] || { echo "FAIL: the packaged page carries no build id, so no identity document can say what this build wrapped"; exit 1; }
+          printf '{"product":"%s","container":"linux","build":"%s","version":"%s","source_commit":"%s"}\n' \
+            "$PRODUCT" "$SHELL_BUILD" "$VERSION" "$GITHUB_SHA" > "$PRODUCT-$VERSION.build-identity-linux.json"
+          cat "$PRODUCT-$VERSION.build-identity-linux.json"
+          sha256sum *.AppImage *.deb "$PRODUCT-$VERSION.build-identity-linux.json" > "$PRODUCT-$VERSION-linux.sha256"
           cat "$PRODUCT-$VERSION-linux.sha256"
           # This leg creates nothing. A release created by whichever leg got there first is the state
           # that gets orphaned: cancel the run and a draft sits there with one platform on it, invisible
           # and wedging the next deploy of this product. The files are staged and handed to finalize,
           # which is the only job that makes a release, and it makes it whole or not at all.
           mkdir -p "$GITHUB_WORKSPACE/staged"
-          cp *.AppImage *.deb "$PRODUCT-$VERSION-linux.sha256" "$GITHUB_WORKSPACE/staged/"
+          cp *.AppImage *.deb "$PRODUCT-$VERSION-linux.sha256" "$PRODUCT-$VERSION.build-identity-linux.json" "$GITHUB_WORKSPACE/staged/"
       - uses: actions/upload-artifact@v4
         with:
           name: release-linux
@@ -1194,14 +1201,21 @@ jobs:
           cat "$PRODUCT-$VERSION-windows.build.txt"
           # no space-to-dot rewrite: the sidecar has to name the file that is actually uploaded (see the
           # Linux leg's note; the same rewrite made every product whose name carries a space unshippable)
-          sha256sum *.exe latest.yml "$PRODUCT-$VERSION-windows.build.txt" > "$PRODUCT-$VERSION-windows.sha256"
+          # THE IDENTITY DOCUMENT, written in the same step that names the page and hashes the artefact, so it
+          # cannot be written afterwards from memory. `build` is the shell the PACKAGED page carries, read out of
+          # the fetched page in this job; an empty one is a failure, not a document claiming a build it cannot name.
+          [ -n "${SHELL_BUILD:-}" ] || { echo "FAIL: the packaged page carries no build id, so no identity document can say what this build wrapped"; exit 1; }
+          printf '{"product":"%s","container":"windows","build":"%s","version":"%s","source_commit":"%s"}\n' \
+            "$PRODUCT" "$SHELL_BUILD" "$VERSION" "$GITHUB_SHA" > "$PRODUCT-$VERSION.build-identity-windows.json"
+          cat "$PRODUCT-$VERSION.build-identity-windows.json"
+          sha256sum *.exe latest.yml "$PRODUCT-$VERSION-windows.build.txt" "$PRODUCT-$VERSION.build-identity-windows.json" > "$PRODUCT-$VERSION-windows.sha256"
           cat "$PRODUCT-$VERSION-windows.sha256"
           # This leg creates nothing. A release created by whichever leg got there first is the state
           # that gets orphaned: cancel the run and a draft sits there with one platform on it, invisible
           # and wedging the next deploy of this product. The files are staged and handed to finalize,
           # which is the only job that makes a release, and it makes it whole or not at all.
           mkdir -p "$GITHUB_WORKSPACE/staged"
-          cp *.exe latest.yml "$PRODUCT-$VERSION-windows.sha256" "$PRODUCT-$VERSION-windows.build.txt" "$GITHUB_WORKSPACE/staged/"
+          cp *.exe latest.yml "$PRODUCT-$VERSION-windows.sha256" "$PRODUCT-$VERSION-windows.build.txt" "$PRODUCT-$VERSION.build-identity-windows.json" "$GITHUB_WORKSPACE/staged/"
       - uses: actions/upload-artifact@v4
         with:
           name: release-windows
@@ -1562,14 +1576,21 @@ jobs:
           set -e
           cd work/app/dist
           # no space-to-dot rewrite: the sidecar has to name the file that is actually uploaded
-          sha256sum *.dmg > "$PRODUCT-$VERSION-mac.sha256"
+          # THE IDENTITY DOCUMENT, written in the same step that names the page and hashes the artefact, so it
+          # cannot be written afterwards from memory. `build` is the shell the PACKAGED page carries, read out of
+          # the fetched page in this job; an empty one is a failure, not a document claiming a build it cannot name.
+          [ -n "${SHELL_BUILD:-}" ] || { echo "FAIL: the packaged page carries no build id, so no identity document can say what this build wrapped"; exit 1; }
+          printf '{"product":"%s","container":"mac","build":"%s","version":"%s","source_commit":"%s"}\n' \
+            "$PRODUCT" "$SHELL_BUILD" "$VERSION" "$GITHUB_SHA" > "$PRODUCT-$VERSION.build-identity-mac.json"
+          cat "$PRODUCT-$VERSION.build-identity-mac.json"
+          sha256sum *.dmg "$PRODUCT-$VERSION.build-identity-mac.json" > "$PRODUCT-$VERSION-mac.sha256"
           cat "$PRODUCT-$VERSION-mac.sha256"
           # This leg creates nothing. A release created by whichever leg got there first is the state
           # that gets orphaned: cancel the run and a draft sits there with one platform on it, invisible
           # and wedging the next deploy of this product. The files are staged and handed to finalize,
           # which is the only job that makes a release, and it makes it whole or not at all.
           mkdir -p "$GITHUB_WORKSPACE/staged"
-          cp *.dmg "$PRODUCT-$VERSION-mac.sha256" "$GITHUB_WORKSPACE/staged/"
+          cp *.dmg "$PRODUCT-$VERSION-mac.sha256" "$PRODUCT-$VERSION.build-identity-mac.json" "$GITHUB_WORKSPACE/staged/"
       - uses: actions/upload-artifact@v4
         with:
           name: release-mac
