@@ -634,6 +634,14 @@ jobs:
           if (-not $running) { Write-Host "FAIL: the version moved but the app is not running again, so the update did not reopen it"; exit 1 }
           Write-Host ("relaunched: pid {0} from {1}" -f ($running | Select-Object -First 1).Id, $env:APPEXE)
           Write-Host "PASS: a person pressed Update now on a one-click install and the app came back on ${{ inputs.to_version }}"
+          # AND THE STEP ENDS ON THAT PASS, BY NAME. A pwsh step that falls off the end exits with
+          # $LASTEXITCODE, which still holds whatever the last native command in this script returned - so a
+          # step that printed PASS could still hand GitHub exit 1. Measured twice: run 51183985244 and again in
+          # 51190716343, where the step printed "version before: '1.0.56', version after: '1.0.57'" and
+          # "PASS: a person pressed Update now..." and the job then reported "Process completed with exit code
+          # 1" with no annotation. This fix was landed once already (78e79774a) and was replaced wholesale when
+          # cd77c6f19 rewrote this entire file for a CSS lift, so it is here again with the reason attached.
+          exit 0
 
       - name: What the from-build could not tell us
         # Kept as a note, not a verdict. The update is judged above, by the version on disk changing and
