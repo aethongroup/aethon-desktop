@@ -1221,7 +1221,7 @@ function viewWelcome() {
     </section>
     <div class="fold"><span>${t("under_rule_door")}</span></div>
     <div class="second one">
-      <section class="card"><div class="row" style="border-bottom:0"><div class="tx"><b>${t("forgot_pin_t")}</b><small>${t("forgot_pin")}</small></div></div></section>
+      <section class="card"><div class="row" style="border-bottom:0"><div class="tx"><b>${t("forgot_pin_t")}</b><small>${t("forgot_pin_body")}</small></div></div></section>
       <section class="card"><div class="row" style="border-bottom:0"><div class="tx"><b>${t("about_name")}</b><small>${t("licence")}</small></div><img class="cmark sm" src="brand/alhayat-mark-148.png" alt=""></div></section>
     </div>
   </div>`;
