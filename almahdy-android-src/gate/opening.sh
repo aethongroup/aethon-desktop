@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# tools/ci/lint-tool-absence.py: read without an assertion, so assert it here.
+command -v adb >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no adb on this machine, so nothing was proved here"; exit 3; }
 # The opening screen of any wrapper, on a phone with no system splash (Android 11)
 # or with one (Android 12+): install a built APK, record the cold start frame by
 # frame on the device, and check what the first screen actually is.

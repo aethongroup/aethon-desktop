@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# tools/ci/lint-tool-absence.py: these are read without an assertion, so assert them here.
+command -v curl >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no curl on this machine, so nothing was proved here"; exit 3; }
 
 # WHICH SCRIPT IS RUNNING, printed with its own hash and line count before anything is measured. On
 # 2026-12-17 this gate crashed with "run.sh: line 1275: VR_JSON: unbound variable" while the file at that

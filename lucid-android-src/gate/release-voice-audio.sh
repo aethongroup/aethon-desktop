@@ -12,6 +12,11 @@
 # exit: 0 an active track from the app's uid was seen while the preview played, 1 it was not,
 #       3 nothing could be measured (install, launch, or the audio state unreadable)
 set -uo pipefail
+# A TOOL THAT IS NOT THERE IS NOT A WRONG ANSWER. tools/ci/lint-tool-absence.py names this file: it
+# reads a count or a verdict out of unzip without checking the tool exists, so on a machine without it
+# the script would report a fact about the machine as a verdict about the work. Asserted here, once,
+# and its absence is could-not-run.
+command -v unzip >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no unzip on this machine, so nothing was proved here"; exit 3; }
 APK="${1:?apk}"; OUT="${2:?out}"; mkdir -p "$OUT"
 GEAR_X="${3:-}"; GEAR_Y="${4:-}"; PREV_X="${5:-}"; PREV_Y="${6:-}"
 

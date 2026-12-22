@@ -25,6 +25,11 @@
 #   - An empty screencap, a blank frame, a control that is not there and a step that did not run are all
 #     failures. Absence of the gate's own input is never a pass.
 set -u
+# A TOOL THAT IS NOT THERE IS NOT A WRONG ANSWER. tools/ci/lint-tool-absence.py names this file: it
+# reads a count or a verdict out of python3 without checking the tool exists, so on a machine without it
+# the script would report a fact about the machine as a verdict about the work. Asserted here, once,
+# and its absence is could-not-run.
+command -v python3 >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no python3 on this machine, so nothing was proved here"; exit 3; }
 PKG=com.aethon.lucid
 APK="${APK:?set APK to the published apk path}"
 # The version comes from the tag being gated, so the gate is not tied to one release.

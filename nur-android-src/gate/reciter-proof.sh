@@ -27,6 +27,8 @@
 # usage: reciter-proof.sh [wanted-folder]
 #        reciter-proof.sh MaherAlMuaiqly128kbps
 set -uo pipefail
+# tools/ci/lint-tool-absence.py: read without an assertion, so assert it here.
+command -v adb >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no adb on this machine, so nothing was proved here"; exit 3; }
 
 PKG=${PKG:-com.aethon.nur}
 WANT=${1:-MaherAlMuaiqly128kbps}

@@ -6,6 +6,8 @@
 # 360, whether the settings panel scrolls, whether a sent message becomes a node - come from this
 # variant, and every report says which binary each verdict came from.
 set -uo pipefail
+# tools/ci/lint-tool-absence.py: these are read without an assertion, so assert them here.
+command -v curl >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no curl on this machine, so nothing was proved here"; exit 3; }
 # The repository root, captured before this script cd's into the unpacked copy. A tool called by a relative
 # path after that cd resolves inside the copy, where it does not exist.
 REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
