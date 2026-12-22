@@ -13,7 +13,11 @@ const m = /function untitledChatTitle\([\s\S]*?\n\}/.exec(src);
 if (!m) { console.log('FAIL: the rule is not in app.js'); process.exit(1); }
 const sandbox = {}; vm.createContext(sandbox); vm.runInContext(m[0], sandbox);
 const rule = sandbox.untitledChatTitle;
-const seedsSrc = fs.readFileSync('lucid-web/i18n/chat-title-seeds.js','utf8');
+// The shipped path, which is what index.html loads: lucid-web/seeds/chat-title-seeds.js. This read was
+// pointed at lucid-web/i18n/, where the file does not exist on main, so the whole test died with ENOENT
+// before its first case and every run carrying it went red - a check that reports nothing because it
+// cannot find its own input. Measured on run 51013774574 (LUCID 1.10.121, commit 59a407d).
+const seedsSrc = fs.readFileSync('lucid-web/seeds/chat-title-seeds.js','utf8');
 const sbox = { window: {} }; vm.createContext(sbox); vm.runInContext(seedsSrc, sbox);
 const seeds = sbox.window.LUCID_CHAT_TITLE_SEEDS.words;
 const labels = new Set(['New chat', 'নতুন চ্যাট']);
