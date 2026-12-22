@@ -147,11 +147,10 @@ jobs:
         # that skips when its tool is missing is a guard nobody watches, so the tool is installed here.
         run: |
           set -euo pipefail
-          if ! command -v magick >/dev/null && ! command -v convert >/dev/null; then
-            sudo apt-get update -qq
-            sudo apt-get install -y -qq imagemagick
-          fi
-          command -v magick >/dev/null || command -v convert >/dev/null || { echo "FAIL: ImageMagick could not be installed, so the finder cannot be tested here and this step will not pretend otherwise"; exit 1; }
+          # The shared check, not a second install pattern: it installs when apt is there, re-checks the
+          # binary, and exits 3 naming what is missing - which is the fleet's "this gate cannot measure
+          # anything without X" answer, not a step that quietly passes.
+          bash tools/ci/require-binaries.sh imagemagick
           bash lucid-android-src/gate/find-send-point-selftest.sh
       # A release must not publish on another gate's verdict. Every case here is a release body a publisher
       # could really be handed: a pass for these bytes, a pass for another file, a NOT RUN, no line at all,

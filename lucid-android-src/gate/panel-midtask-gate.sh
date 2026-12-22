@@ -1047,7 +1047,14 @@ if tap_start stall; then
   HOME_WANT=$(adb_t shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME 2>/dev/null | tr -d '\r' | tail -1 | sed -n 's#^\([^/]*\)/.*#\1#p')
   sleep 2
   if dump_ui "$OUT/ui-after-home.xml"; then HOME_PKG=$(dump_package "$OUT/ui-after-home.xml"); else HOME_PKG=""; fi
-  need HOME_WANT "${HOME_WANT:-}" "which package was meant to take the screen away" || true
+  # NO `|| true` HERE. It read as a discarded check, and a check whose failure looks discarded is one
+  # somebody deletes while tidying up. need() already records a harness fault and this gate exits 3 on any
+  # harness fault, so the run cannot pass on an absent HOME_WANT either way; what the `|| true` bought was a
+  # line that looked like it did nothing. This script has no `set -e`, so nothing aborts here - the leg
+  # simply says what it cannot do next.
+  if ! need HOME_WANT "${HOME_WANT:-}" "which package was meant to take the screen away"; then
+    note "the stall leg cannot say which package took the screen away, so whether the screen was left alone is NOT MEASURED this run (a harness fault, which ends this gate as NOT REACHED)"
+  fi
   SCREEN_TAKEN_BY="Home (${HOME_WANT:-NOT GIVEN})"
   # The app brings its own screen back when it notices the person is elsewhere: run 48495056300's log has
   # "no switch yet; other windows were [com.android.systemui,]; bringing Settings back and looking again",
