@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Generate the word set the LUCID folder migration tests against.
 //
-//   node tools/i18n/gen-folder-seeds.mjs [--dir lucid-web/i18n] [--out lucid-web/i18n/folder-seeds.js]
+//   node tools/i18n/gen-folder-seeds.mjs [--dir lucid-web/i18n] [--out lucid-web/seeds/folder-seeds.js]
 //   node tools/i18n/gen-folder-seeds.mjs --check
 //
 // A folder chip used to be born with its name already translated, so a chip kept the language of the
@@ -29,12 +29,14 @@ const KEYS = ['Work', 'Study'];
    knowing every word the label was written in, which is this set. */
 const CHAT_KEY = 'New chat';
 const dir = arg('dir', 'lucid-web/i18n');
-const out = arg('out', path.join(dir, 'folder-seeds.js'));
+const out = arg('out', 'lucid-web/seeds/folder-seeds.js');
 const check = process.argv.includes('--check');
 
 if (!fs.existsSync(dir)) { console.error(`FAIL: no pack directory at ${dir}`); process.exit(2); }
 
-const files = fs.readdirSync(dir).filter((f) => f.endsWith('.js') && f !== 'folder-seeds.js' && f !== 'chat-title-seeds.js').sort();
+// The seed files used to live in this directory, which made them look like packs to every scanner that
+// globs it. They live in lucid-web/seeds/ now, so this list is packs only and needs no exceptions.
+const files = fs.readdirSync(dir).filter((f) => f.endsWith('.js')).sort();
 if (!files.length) { console.error(`FAIL: no packs in ${dir}`); process.exit(1); }
 
 // One entry per (pack, key) that answers, so the gate can name the pack that is missing.
@@ -133,6 +135,7 @@ if (check) {
   }
   console.log(`ok: ${out} matches ${files.length} packs (${Object.keys(sorted).length} seed words, none used for both keys)`);
 } else {
+  fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.writeFileSync(out, text);
   fs.writeFileSync(outChat, chatText);
   console.log(`wrote ${out}: ${Object.keys(sorted).length} seed words from ${files.length} packs`);

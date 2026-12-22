@@ -51,7 +51,7 @@
       "command": "python3 tools/make-open-mark.py --only lucid"
     },
     {
-      "file": "lucid-web/i18n/folder-seeds.js",
+      "file": "lucid-web/seeds/folder-seeds.js",
       "source": [
         "lucid-web/i18n"
       ],
