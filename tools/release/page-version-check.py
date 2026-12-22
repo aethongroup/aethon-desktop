@@ -67,10 +67,35 @@ EXPECTED = []
 SLUG = {}   # filled from the feed: the page label is the product key, upper-cased
 
 
+def _sweep():
+    """tools/release/route-sweep.py, loaded by path (the file name carries a hyphen)."""
+    import importlib.util, pathlib
+    path = pathlib.Path(__file__).resolve().parent / 'route-sweep.py'
+    spec = importlib.util.spec_from_file_location('route_sweep', path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+SWEEP = _sweep()
+ANSWERS = SWEEP.Counter()
+
+
 def fetch(url, timeout=30):
+    # THE SAME ROUTES ARE ASKED BY THREE CHECKS. route-freshness owns the sweep and this reads its last
+    # answer when it is fresh, so a route is asked once a window instead of once per check; the age of the
+    # answer travels with the verdict. A failed read is never recorded, so nothing here can turn one 429
+    # into three red checks.
+    cached, age = SWEEP.read(url)
+    if cached is not None and isinstance(cached, str):
+        ANSWERS.note_reuse(age)
+        return 200, cached
     req = urllib.request.Request(url, headers={"User-Agent": "page-version-check", "Cache-Control": "no-cache"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
-        return r.status, r.read().decode("utf-8", "replace")
+        body = r.read().decode("utf-8", "replace")
+    ANSWERS.note_fetch()
+    SWEEP.record(url, body)
+    return r.status, body
 
 
 def fetch_retry(url, timeout=25, tries=2):
@@ -159,6 +184,9 @@ def main():
         print(f"COULD-NOT-RUN: {e}, so the EXPECTED line this verdict rests on was not built")
         return 3
     print(expected_line(feed_rows, NOT_ON_PAGE))
+    answers_line = ANSWERS.line()
+    if answers_line:
+        print(answers_line)
     # WHAT THIS CHECK DOES NOT COVER, SAID OUT LOUD. On 2026-12-20 it was green while the served page still
     # carried the retired Al-Hayat 2.7.14 APK and the 2.6.24 desktop set - because "alhayat" is one of the
     # excluded keys, so the page row it kept was never in the expected set and its absence was never in

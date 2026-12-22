@@ -31,11 +31,39 @@ PINS = os.environ.get("PIN_GUARD_PINS", os.path.join(os.path.dirname(os.path.abs
 STATE = os.environ.get("PIN_GUARD_STATE", "/downloads/watch/pin-guard.state.json")
 
 
+def _sweep():
+    """tools/release/route-sweep.py, loaded by path (the file name carries a hyphen)."""
+    import importlib.util
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "route-sweep.py")
+    spec = importlib.util.spec_from_file_location("route_sweep", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+SWEEP = _sweep()
+ANSWERS = SWEEP.Counter()
+
+
 def get(url, as_json=True):
+    # THE ROUTES THIS GUARD READS ARE ALSO READ BY page-version-check AND route-freshness. route-freshness
+    # owns the sweep; a fresh answer here is read from it and its age travels with the verdict, so the same
+    # route is asked once a window rather than once per check. A 429 or a timeout is never recorded.
+    cached, age = SWEEP.read(url)
+    if cached is not None:
+        ANSWERS.note_reuse(age)
+        if as_json:
+            try:
+                return json.loads(cached) if isinstance(cached, str) else cached
+            except Exception:
+                return None
+        return cached
     req = urllib.request.Request("%s?cb=%d" % (url, int(time.time())) if "?" not in url else url,
                                  headers={"User-Agent": "aethon-pin-guard", "Cache-Control": "no-cache"})
     with urllib.request.urlopen(req, timeout=45) as r:
         body = r.read().decode("utf-8", "replace")
+    ANSWERS.note_fetch()
+    SWEEP.record(url, body)
     if as_json:
         try:
             return json.loads(body)
@@ -191,6 +219,9 @@ def main():
         print("COULD-NOT-RUN: the feed answered without a stamp")
         return 3
     print("SOURCE: versions.json generated %s" % feed["generated"])
+    answers_line = ANSWERS.line()
+    if answers_line:
+        print(answers_line)
 
     state = load_state()
     errors, notices = [], []
