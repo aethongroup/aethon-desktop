@@ -1734,7 +1734,11 @@ jobs:
             2) ;;
             *) echo "COULD-NOT-RUN: could not establish that tag $TAG is absent; nothing was published or deleted"; exit 3 ;;
           esac
-          gh release create $TAG --draft --target "$GITHUB_SHA" win/*.exe win/*.sha256 lin/*.AppImage lin/*.AppImage.sha256 lin/*.deb lin/*.deb.sha256 --repo ${{ github.repository }} --title "${{ matrix.p }} Desktop v${{ matrix.ver }}" --notes "IDENT desktop app v${{ matrix.ver }}: the full automation engine on your computer, with its own database - it works offline. This is the Sentrix desktop app renamed: the window, the taskbar, the shortcut, the installer and the published files all say IDENT. Windows Setup with a random setup style each run, plus Linux AppImage and deb. Unsigned: Windows SmartScreen may warn (More info, Run anyway). Known limit: Setup still fails when the install folder has a space in its path, such as an Arabic folder name with a space - install to a plain path. Tested on a CI runner (installer three times with a different style each time, an install over the last Sentrix build with the data it had created, app flows offline and online, in-app updater); not tested on a physical machine. Built with setup host kit-v9 (sha256 6400dc2837fe51a2f0e185739dd6a8b01bcc18538b8784d9bfccd4b606d936be), the same host that is inside 2.2.24. A run interrupted by a crash now waits for Resume when it had already sent, written or called something, and a run that only did logic, data or trigger steps still resumes on its own."
+          node tools/release/release-body.mjs --version "$VER" --out "$RUNNER_TEMP/release-body.md" || {
+            echo "REFUSED: CHANGELOG.md has no entry for $VER, so this release would publish notes that nobody wrote. Nothing was published."
+            exit 1
+          }
+          gh release create $TAG --draft --target "$GITHUB_SHA" win/*.exe win/*.sha256 lin/*.AppImage lin/*.AppImage.sha256 lin/*.deb lin/*.deb.sha256 --repo ${{ github.repository }} --title "${{ matrix.p }} Desktop v${{ matrix.ver }}" --notes-file "$RUNNER_TEMP/release-body.md"
           # A draft carries no tag yet, so the tag cannot be read here: asking git/ref/tags/$TAG one second
           # after creating the draft is a 404 every time (run 49587477499), which turned a correct draft into a
           # red and left the release unreadable by tag. What the draft does carry is target_commitish, which is
