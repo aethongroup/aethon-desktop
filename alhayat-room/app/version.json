@@ -1,9 +1,9 @@
 {
- "version": "1.5.58",
- "webVersion": "1.5.58",
- "date": "2026-12-20",
+ "version": "1.5.59",
+ "webVersion": "1.5.59",
+ "date": "2026-12-22",
  "notes": {
-  "ar": "زرار التشغيل بقى رمز بس، من غير كلمة، والقارئ الشاشي لسه بيسمعه.",
-  "en": "The run control is a symbol now, with no word beside it; a screen reader still hears its label."
+  "ar": "قسم المكتب بقى له عنوان وزرار رجوع، والأسماء بتظهر بالعربي لما يكون موجود، والاسم اللاتيني بيقول ليه.",
+  "en": "The office section has a title and a way back; names show in Arabic when there is one, and a Latin name says why it is Latin."
  }
 }
