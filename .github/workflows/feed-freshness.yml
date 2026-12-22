@@ -30,6 +30,44 @@ on:
     # asks for a publish when the live feed is actually behind, so a quiet day is cheap.
     - cron: '*/30 * * * *'
   workflow_dispatch:
+  # A publish should be answered in a minute, not by the next half hour, so a lane that finishes asks
+  # here. These sixteen were feed-on-release.yml's whole reason to exist: that workflow listened for a
+  # publishing run and then dispatched this one, so every publish cost two runs, two checkouts and two
+  # API reads before the cheap question was even asked.
+  #
+  # Collapsed on 2026-12-22 into this file's own trigger list. The question feed-on-release asked - did
+  # the feed move - is this job's own gate one step in: the gate reads the live feed's generated stamp and
+  # the release list, and when nothing downloadable was published after that stamp it stops before the
+  # generation. So the listen and the probe are the same question asked once, and the run that used to
+  # spend two of everything to ask it now spends one.
+  #
+  # What this does not fix, and did not before: a workflow_run event carries no "did this run publish"
+  # field, so a run of these sixteen that published nothing still arrives here. The gate is what makes
+  # that arrival cheap - one fetch and one release-list read - rather than a full generation.
+  #
+  # A name that does not exist yet cannot be listed, and several lanes cut a fresh one-off workflow file
+  # per version (eon-desk-1.1.19.yml, eon-desk-1.1.20.yml, ...). For those the cron above is the backstop,
+  # and a publishing step that can ask directly does (lucid-web-deploy.yml and prism-web-release.yml both
+  # dispatch this workflow themselves).
+  workflow_run:
+    workflows:
+      - "Almahdy Android build, gate and publish"
+      - "CORTEX Android build (rebuild over the installed app)"
+      - "EON Android build and gate"
+      - "FORGE Android build, gate and publish"
+      - "Build FORGE desktop"
+      - "Build FORGE desktop (Windows and Linux)"
+      - "IDENT Android build, verify and publish"
+      - "IDENT desktop release (parameterised)"
+      - "LUCID Android build and publish"
+      - "LUCID desktop build and publish - macos"
+      - "Nur Android build, gate and publish"
+      - "ORION Android build, gate and publish"
+      - "PRISM Android build and publish"
+      - "PRISM desktop build and publish"
+      - "PRISM desktop macos build and publish"
+      - "Desktop release"
+    types: [completed]
 
 permissions:
   contents: read
@@ -74,6 +112,11 @@ env:
 jobs:
   fresh:
     runs-on: ubuntu-latest
+    # A cancelled publishing run published nothing that can be assumed either way, so it is skipped. Every
+    # other conclusion is answered, including a red one: measured 2026-12-09, the PRISM web release run
+    # 4835... created prism-web-v147e584 and then failed its own post-publish check, and a lane that
+    # publishes and then fails still published. Only a cancelled run did not finish.
+    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion != 'cancelled' }}
     # The wait below is twenty minutes and it watches the publisher run it created, which is another ten to
     # twenty. Fifteen minutes would have killed the job in the middle of the wait and reported a cancelled
     # run rather than a measured one - the same shape as the short window, one level up.
@@ -513,3 +556,32 @@ jobs:
               exit 1 ;;
           esac
           echo "the live feed names every published build at the end of this job"
+
+      # THE ROUTER'S STATIC RULES COME FROM THE SAME FEED THIS RUN ASKED FOR. /latest/<product>/<os> is a
+      # static rule that dl-worker-deploy.yml generates from the feed, so a feed that moved without a router
+      # deploy leaves every /latest route naming the build before the release. feed-on-release.yml carried
+      # this as a dispatch-and-wait with its own retry arithmetic, its own reading of an empty run list and
+      # its own definition of "unreadable"; tools/release/ask-router-deploy.sh is the same request that five
+      # publish lanes already make, with a self-test and one rule this copy did not have - ask once per
+      # commit, because a duplicate queues behind the shared deploy group and cancels the run already
+      # waiting there rather than making the deploy faster.
+      #
+      # Asked only when this run actually asked the publisher for a new feed. When the gate skipped, nothing
+      # downloadable was published after the live feed's stamp, so the feed did not move and the rules
+      # derived from it cannot have moved either. A refusal is named rather than swallowed: exit 1 is a
+      # dispatch the API refused, exit 3 is a read that could not be made, and neither is allowed to read as
+      # "the router is fine".
+      - name: Ask the router to regenerate the static /latest rules
+        if: steps.gate.outputs.skip != 'true' && steps.behind.outputs.behind == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -uo pipefail
+          bash tools/release/ask-router-deploy.sh --self-test
+          rc=0
+          bash tools/release/ask-router-deploy.sh "$GITHUB_SHA" || rc=$?
+          case "$rc" in
+            0) echo "the router deploy was asked for $GITHUB_SHA, or one for that commit is already in flight" ;;
+            3) echo "COULD-NOT-RUN: the router deploy could not be asked (exit 3), so whether the static /latest rules move was not measured"; exit 3 ;;
+            *) echo "FAIL: the router deploy dispatch was refused (exit $rc), so the /latest rules stay on the previous feed"; exit 1 ;;
+          esac
