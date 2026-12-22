@@ -1591,9 +1591,20 @@ jobs:
 
   deploy:
     needs: [decide, page]
+    outputs:
+      # yes once this run has uploaded a generation, whatever happens after. The verdict reads it so a run
+      # that published and then failed is reported as published-and-then-failed, not as not-measured.
+      uploaded: ${{ steps.publish.outputs.uploaded }}
+      deployment: ${{ steps.publish.outputs.deployment }}
     # !cancelled() so a skipped page job does not skip this one by itself, and the restore disjunct is
     # false on every run that does not name a run: a normal run takes the path it always took.
-    if: ${{ !cancelled() && inputs.skip_deploy != 'true' && (inputs.restore_from_run != '' || (needs.page.result == 'success' && needs.page.outputs.deployed == 'yes')) }}
+    # ONLY A RUN ON MAIN DEPLOYS THE SITE. Measured 2026-12-22: run 51117076584, the Al-Hayat Room 1.5.79
+    # Android RELEASE run on product branch alhayat-room-android-v1.5.79 at f4250f5, deployed the production
+    # download project from its own branch tree - build.json on the live host named f4250f5, the branch
+    # point, which predates the /gh transform on main. So a product release published a tree main had
+    # already moved past and undid the transform's deployment, and nothing on the release page would have
+    # suggested it. A release adds its release to the feed; the site is deployed by a run on main, from main.
+    if: ${{ !cancelled() && inputs.skip_deploy != 'true' && github.ref == 'refs/heads/main' && (inputs.restore_from_run != '' || (needs.page.result == 'success' && needs.page.outputs.deployed == 'yes')) }}
     concurrency:
       # This is the feed's own upload slot, named for what it is. It was called edge-deploy until 2026-12-21,
       # and the measurements quoted above name it that way because that is what it was called when they were
@@ -1940,6 +1951,7 @@ jobs:
           node tools/release/check-dl-rules.mjs --tree downloads
 
       - name: Deploy to the datum-dl Pages project
+        id: publish
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: '958e5017e0e74e6858938ea978382ae9'
@@ -2027,6 +2039,13 @@ jobs:
           # alias lags the deploy by up to a minute and a version document cached for another minute after that.
           # A step cannot see another step's shell variables, so the address is handed on here.
           echo "DEPLOYED_AT=$DEPLOYED_AT" >> "$GITHUB_ENV"
+          # THIS RUN PUBLISHED, AND THAT IS A FACT ABOUT THE RUN WHETHER OR NOT LATER STEPS PASS. Measured
+          # 2026-12-22: run 51117076584 uploaded a generation and then exited 3, and the verdict called it
+          # "the deploy of that generation: NOT MEASURED - failure" and "this run published no generation and
+          # read nothing back". Both false, and the feed moved while two runs denied it. A later step cannot
+          # un-publish this, so the fact is recorded here, at the upload, and named in the verdict.
+          echo "uploaded=yes" >> "$GITHUB_OUTPUT"
+          echo "deployment=$DEPLOYED_AT" >> "$GITHUB_OUTPUT"
           # The verdict, and the reason it is not folded into one red, lives in deploy-readback.sh so
           # four deploy paths cannot drift apart.
           set +e
@@ -3786,6 +3805,16 @@ jobs:
           # UNMEASURED with those sentences and does not red. It reads the annotations rather than guessing:
           # if they cannot be read nothing matches and the FAIL branches below run exactly as before, so a
           # read that fails can never buy a green.
+          # A RUN THAT UPLOADED AND THEN FAILED IS NOT A RUN THAT MEASURED NOTHING. Measured 2026-12-22: run
+          # 51117076584 uploaded a generation to the live project and then exited 3, and this job called it
+          # "the deploy of that generation: NOT MEASURED - failure" and "this run published no generation and
+          # read nothing back". Both were false, and the live host moved while two runs denied it - which is
+          # why an hour went into looking for a rewrite that did not happen. The upload records itself, so
+          # this says what actually happened: published, then failed, and it names the deployment.
+          if [ "${{ needs.deploy.outputs.uploaded }}" = "yes" ] && [ "${{ needs.deploy.result }}" = "failure" ]; then
+            echo "PUBLISHED THEN FAILED: this run uploaded a generation to the live project (deployment ${{ needs.deploy.outputs.deployment }}) and a later step failed after it. The host serves this generation, so the red is about what was checked after the upload, not about whether the site moved."
+            exit 1
+          fi
           if [ "${{ needs.deploy.result }}" = "failure" ] || [ "${{ needs.site.result }}" = "failure" ] || [ "${{ needs.alias.result }}" = "failure" ]; then
             ANS=""
             for u in $(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/jobs?per_page=100" --jq '[.jobs[] | select(.conclusion=="failure") | .check_run_url] | .[]' 2>/dev/null || true); do
