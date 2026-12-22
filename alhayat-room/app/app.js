@@ -1687,7 +1687,7 @@ async function resolveIdentity() {
 /* ---------- update flow ---------- */
 async function serverVersion() {
   try {
-    const r = await fetch("version.json?t=" + Date.now(), { cache: "no-store" });
+    const r = await fetch("version.json", { cache: "no-cache" });
     if (!r.ok) return null;
     return await r.json();
   } catch { return null; }
