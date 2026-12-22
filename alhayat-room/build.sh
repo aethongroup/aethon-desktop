@@ -77,8 +77,18 @@ const out = "deploy/public/sw.js";
 const s = fs.readFileSync(out, "utf8");
 const line = "const VERSION = \"__BUILD__\";";
 if (s.indexOf(line) === -1) throw new Error("the copied sw.js lost its placeholder before the build could fill it");
-fs.writeFileSync(out, s.replace(line, "const VERSION = \"" + v + "\";"));
-console.log("service worker cache: alhayat-" + v);
+// CONTENT-ADDRESSED, NOT JUST VERSIONED. The name carries a hash of the built payload as well as the
+// version, so a deploy that changes a file without bumping the number still gives the browser a reason to
+// install a new worker. With the version alone, a page edited without a bump was served from the old cache
+// for ever, and the worker could not tell that deploy from the last one - measured on the fleet 2026-12-22.
+const crypto = require("crypto");
+const h = crypto.createHash("sha256");
+for (const f of ["index.html", "app.js", "styles.css", "i18n.js"]) {
+  try { h.update(fs.readFileSync("deploy/public/" + f)); } catch (e) { h.update(f); }
+}
+const stamp = v + "-" + h.digest("hex").slice(0, 8);
+fs.writeFileSync(out, s.replace(line, "const VERSION = \"" + stamp + "\";"));
+console.log("service worker cache: alhayat-" + stamp);
 '
 # The page reads its own version from a marker the build writes into the head, the same marker the
 # Android bundler writes into the packaged page. One mechanism, so a served page and a packaged page
