@@ -444,21 +444,14 @@ jobs:
           # Equality of commits was the first shape of this rule and it was too tight: any push between
           # packing and cutting broke a cut that was fine. Ancestry alone is too loose. Both together say
           # the thing that matters - this payload's files are the files being built.
-          # WHERE THIS FACT LIVES MOVED, AND THE READER DID NOT. make-payload.mjs deleted packed_by_commit
-          # from payload.json on 2026-12-22 because it made one tree pack to a different digest on every run
-          # (prism-payload-v2715 differed from its own re-pack in that file alone), and kept the fact in
-          # lucid-payload-manifest.json, which is the file this step already reads web_build from two lines
-          # down. This line was still reading the web tree's version.json, where it has never been written,
-          # so the cut of 1.10.113 refused a payload whose provenance was recorded all along (run
-          # 50938817747: "the payload records no packed_by_commit"). The check is right; its input was wrong.
-          PACKED=$(python3 -c 'import json
-for p in ("/tmp/manifest.json","/tmp/payload.json"):
-    try:
-        v=json.load(open(p)).get("packed_by_commit")
-    except Exception:
-        continue
-    if v:
-        print(v); break')
+          # WHERE THIS FACT LIVES MOVED, AND THE READER DID NOT. make-payload.mjs stopped writing
+          # packed_by_commit into payload.json on 2026-12-22 because it made one tree pack to a different
+          # digest on every run (prism-payload-v2715 differed from its own re-pack in that file alone), and
+          # kept the fact in lucid-payload-manifest.json - the file this step already reads web_build from a
+          # few lines down. This line was still reading the web tree's version.json, where it has never been
+          # written, so the cut of 1.10.113 refused a payload whose provenance was recorded all along (run
+          # 50938817747, "the payload records no packed_by_commit"). The check is right; its input was wrong.
+          PACKED=$(python3 -c 'import json,os;c=["/tmp/manifest.json","/tmp/payload.json"];v=[(json.load(open(p)).get("packed_by_commit") or "") for p in c if os.path.exists(p)];print(next((x for x in v if x),""))')
           test -n "$PACKED" || { echo "FAIL: neither the payload manifest nor payload.json records packed_by_commit, so there is no way to know which tree this APK would carry"; exit 1; }
           CUT='${{ github.sha }}'
           CMP=/tmp/payload-ancestry.json
