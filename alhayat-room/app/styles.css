@@ -285,7 +285,7 @@ html[data-theme="light"] .banner .go.ghost{color:var(--accent-strong)}
 /* a quiet action: the second thing on a card, not a second accent. Direction 2 gives the top of a screen one
    action and makes everything else visibly second, and a card with two accent buttons breaks that rule once
    per card. */
-.btn-sm.quiet{background:transparent;border:1px solid var(--line);color:var(--txt);font-weight:600}
+.btn-sm.quiet{background:transparent;border:1px solid var(--line)!important;color:var(--txt)!important;font-weight:600}
 /* the third weight on a card: a way in that is a word, not a control. Direction 2 gives the top of a screen one
    action; a card that answers with two buttons of the same weight re-learns the defect one card at a time. */
 .btn-sm.plain{background:transparent;border:0;color:var(--muted);font-weight:600;text-decoration:underline;text-underline-offset:3px}
@@ -1267,7 +1267,7 @@ html[data-theme="light"] .ws .ws-out pre{background:#F7FAFE}
 .second .go,
 .second .runbtn{background:transparent!important;background-image:none!important;box-shadow:none!important;border:1px solid var(--line);color:var(--txt);font-weight:600}
 .second .btn-sm.plain{border:0;color:var(--muted);text-decoration:underline;text-underline-offset:3px}
-.second .btn-sm.quiet{border:1px solid var(--line)}
+.second .btn-sm.quiet{border:1px solid var(--line)!important}
 /* the exercise the hero names, once its action has taken the student there */
 .exq.hit{box-shadow:0 0 0 2px var(--accent-line);border-radius:14px;transition:box-shadow .3s ease}
 /* THE CLASSROOM IS NOT A SUBJECT. It is the program's own Arabic content, so it gets a row of its own shape
