@@ -139,6 +139,21 @@ fi
 SURFACE=${1:?usage: commit-record.sh <surface> [deployment-id] [file]}
 DEPLOYMENT=${2:-}
 FILE=${3:-tools/ci/surface-deployments.jsonl}
+
+# THE MODE COMES FROM THE FILE, NOT FROM A CONSTANT. A helper that writes 100644 for everything silently strips
+# the executable bit from anything it commits, and the gate that calls it then dies with "Permission denied" - a
+# permissions failure that looks like the product's and is really the tooling's. Measured in the LUCID lane's
+# commit helper on 2026-12-22; this file carried the same constant at both of its update-index calls. The record
+# is a .jsonl today and never executable, so nothing was broken here yet - which is exactly why the constant is
+# worth removing now rather than after someone points the helper at a script.
+rec_mode() {  # <path> -> 100755 when any execute bit is set, otherwise 100644
+  if [ -x "$1" ]; then echo 100755; return; fi
+  m=$(stat -c '%a' "$1" 2>/dev/null || echo 644)
+  case "$m" in
+    *[1357]) echo 100755 ;;
+    *) echo 100644 ;;
+  esac
+}
 RUN=${GITHUB_RUN_ID:-manual}
 
 # The id the record step just wrote, when the caller does not name it: the last line for this surface.
@@ -243,7 +258,7 @@ for i in 1 2 3; do
     # entry is the same tree the append path builds, minus every other file.
     REC_IDX0=$(mktemp -u)
     if GIT_INDEX_FILE="$REC_IDX0" git read-tree --empty \
-       && GIT_INDEX_FILE="$REC_IDX0" git update-index --add --cacheinfo "100644,$REC_BLOB,$FILE" \
+       && GIT_INDEX_FILE="$REC_IDX0" git update-index --add --cacheinfo "$(rec_mode "$FILE"),$REC_BLOB,$FILE" \
        && REC_TREE=$(GIT_INDEX_FILE="$REC_IDX0" git write-tree); then
       :
     else
@@ -287,7 +302,7 @@ for i in 1 2 3; do
   REC_BLOB=$(git hash-object -w "$FILE.rec-merged")
   REC_IDX=$(mktemp -u)
   if GIT_INDEX_FILE="$REC_IDX" git read-tree "$REC_TIP" \
-     && GIT_INDEX_FILE="$REC_IDX" git update-index --add --cacheinfo "100644,$REC_BLOB,$FILE" \
+     && GIT_INDEX_FILE="$REC_IDX" git update-index --add --cacheinfo "$(rec_mode "$FILE"),$REC_BLOB,$FILE" \
      && REC_TREE=$(GIT_INDEX_FILE="$REC_IDX" git write-tree); then
     REC_COMMIT=$(git commit-tree "$REC_TREE" -p "$REC_TIP" -m "surface record: $SURFACE deployment from run $RUN")
   else
