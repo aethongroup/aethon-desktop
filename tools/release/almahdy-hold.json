@@ -1,15 +1,16 @@
 {
-  "_why": "A store that must not move while a build is being verified against it. An APK that wraps a page is not a snapshot of that page, so the page has to stand still long enough for the package to be cut and checked against it - and a lane remembering not to push is a habit, not a mechanism. A hold is a committed line naming the version, the reason and what releases it, read by the store's own deploy workflow on every run, whether a push or a dispatch started it. Setting a hold and clearing it are both diffs with a reason on them.",
-  "_scope": "This file is named for the one product it holds. Its reader (tools/ci/almahdy-hold-gate.sh) reads the 'almahdy' key and nothing else, so an entry for any other product here would be a line nobody enforces. When a second product needs a hold, the gate takes --product and this file takes its plural name back.",
-  "_boundary": "The gate can hold a store at a version. It cannot stop a lane deleting an entry: a hold you can delete is still a switch. What makes the entry a decision rather than a habit is the diff that removes it - with a reason on it, and a record of who removed it. Until then the store stands where the hold put it.",
-  "_read_by": "the product's store deploy workflow, as its first step after checkout. While a product is held there, the deploy step and the provenance record are skipped and the run prints the hold - a held store says it is held rather than looking like a broken deploy.",
-  "_not_a_version": "A hold names the version the store is standing on. It is not a version to cut against anything else, and it is not a promise about the product's next version.",
-  "holds": {
-    "almahdy": {
-      "version": "1.0.49",
-      "since": "2026-12-22T04:23:30+02:00",
-      "reason": "1.0.49 carries the page a first launch shows when there is no signal: a bundled offline page, loaded when the main frame fails, that says the app needs the network the first time and offers a retry that reports what happened. The store stands here while the 1.0.49 package is cut and verified against it.",
-      "release_when": "the 1.0.49 APK is published and the store serves 1.0.49's page"
-    }
+ "_why": "A store that must not move while a build is being verified against it. An APK that wraps a page is not a snapshot of that page, so the page has to stand still long enough for the package to be cut and checked against it - and a lane remembering not to push is a habit, not a mechanism. A hold is a committed line naming the version, the reason and what releases it, read by the store's own deploy workflow on every run, whether a push or a dispatch started it. Setting a hold and clearing it are both diffs with a reason on them.",
+ "_scope": "This file is named for the one product it holds. Its reader (tools/ci/almahdy-hold-gate.sh) reads the 'almahdy' key and nothing else, so an entry for any other product here would be a line nobody enforces. When a second product needs a hold, the gate takes --product and this file takes its plural name back.",
+ "_boundary": "The gate can hold a store at a version. It cannot stop a lane deleting an entry: a hold you can delete is still a switch. What makes the entry a decision rather than a habit is the diff that removes it - with a reason on it, and a record of who removed it. Until then the store stands where the hold put it.",
+ "_read_by": "the product's store deploy workflow, as its first step after checkout. While a product is held there, the deploy step and the provenance record are skipped and the run prints the hold - a held store says it is held rather than looking like a broken deploy.",
+ "_not_a_version": "A hold names the version the store is standing on. It is not a version to cut against anything else, and it is not a promise about the product's next version.",
+ "holds": {
+  "almahdy": {
+   "version": "1.0.49",
+   "since": "2026-12-22T04:23:30+02:00",
+   "reason": "1.0.49 exists as a tree and its own feature has passed its gate: in run 50989917515 the two airplane rows went green, so the bundled offline page works when the phone has no signal. The store stands here because the emulator install-and-open check has not passed: that run redded on one row - [launch log: refused] the data marker - because the page never printed 'data ready ms=' in the six seconds the row kept reading after the opening ended, so the app was on screen with its frame and nothing in it. Six attempts have failed (50954047291, 50959866581, 50960060228, 50973634991, 50981524933, 50989917515) and none published. This hold is not waiting on a cut being made; it is waiting on that gate passing.",
+   "release_when": "the emulator install-and-open check passes for 1.0.49 - the launch row 'the data marker' reads a 'data ready ms=' line - and the 1.0.49 APK is published, and the store serves 1.0.49's page",
+   "waiting_on": "the 1.0.49 offline gate (green in 50989917515) and the emulator launch row 'the data marker' (red in 50989917515); not a package that has yet to be cut"
   }
+ }
 }
