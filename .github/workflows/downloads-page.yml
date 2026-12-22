@@ -218,11 +218,18 @@ concurrency:
   # collapses a storm to one running generation and one pending arrival - the 2026-12-10 shape this file already
   # calls correct - so a burst of five dispatches costs one generation instead of five.
   #
-  # cancel-in-progress stays false, and that is not an oversight: it is the measurement at the top of this block.
-  # Under true the arriving run kills the one in flight, and on 2026-12-12 nine runs produced zero failures,
-  # eight cancellations and a /version document stale for over half an hour. Superseding the WAITING arrival is
-  # free; killing the RUNNING one is what starves the feed. The deploy jobs keep edge-deploy with false as well,
-  # so a deploy that has started is never killed by any of this.
+  # CANCEL-IN-PROGRESS IS TRUE SINCE c9dd9149 (2026-12-21), AND THAT IS THE SAME DECISION AS THE KEY, NOT A
+  # REVERSAL OF THE PARAGRAPH ABOVE. The measurement above stands: killing the running arrival starves the feed
+  # WHEN ONE GROUP HOLDS EVERY ARRIVAL. The key is now one commit per group, so what true kills is a second
+  # arrival about the same tree - the same page, generated twice, with the second one replacing the first. That
+  # is the "one rebuild per commit" decision, and the two settings are only correct together: true with a shared
+  # key is the 2026-12-12 starvation, and false with this key rebuilds one commit twice. tools/ci/
+  # concurrency-fixture.mjs models both and asserts the pair; it refuses the combination that would make either
+  # one a coincidence. The deploy jobs keep feed-rebuild and deploy-datumhq with false as well, so a deploy that
+  # has started is never killed by any of this.
+  #
+  # WHAT WOULD MAKE IT WRONG AGAIN: a key that stops naming the commit. If this line ever goes back to a constant,
+  # or to something coarser than the tree, cancel-in-progress has to go back to false in the same commit.
   #
   # THE KEY NAMES THE RELEASE, AND EVERYTHING ELSE SHARES ONE GROUP. Two arrivals about the same tag are the
   # same page and supersede each other; two arrivals about different tags are different pages and must not.

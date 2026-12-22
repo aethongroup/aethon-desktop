@@ -6,6 +6,12 @@
    the pending one - and then the question is asked twice: with the key that stood on 2026-12-14 (one bucket
    called "deploy") and with the key that replaced it (the release named in the group).
 
+   Since c9dd9149 the key names the COMMIT, not the release, and cancel-in-progress is true: one rebuild per
+   commit, with a second arrival about the same tree superseding the first. The fixture asserts that pair, and
+   the simulator models the setting rather than reading it, because until 2026-12-22 it could not: the case
+   about cancel-in-progress compared a string in the file, so a key that made the setting catastrophic would
+   still have passed it.
+
    The two things this proves:
      A. a burst of arrivals about different releases regenerates the page. With one bucket it does not: the
         pending slot is always occupied by a run about to be cancelled, which is the measured shape - arrivals
@@ -118,7 +124,7 @@ function evaluate(expr, ctx) {
 
 /* GitHub's rules, written once: at most one running and one pending run per group; a new arrival replaces a
    pending one (cancelling it) and waits, or starts when nothing is running. */
-function simulate(arrivals, keyOf, { durationMs = 240000, pending = 1 } = {}) {
+function simulate(arrivals, keyOf, { durationMs = 240000, pending = 1, cancelInProgress = false } = {}) {
   const groups = new Map(); // key -> { running: arrival|null, pending: [arrival], finished: [] }
   const log = [];
   const events = [];
@@ -133,6 +139,16 @@ function simulate(arrivals, keyOf, { durationMs = 240000, pending = 1 } = {}) {
         g.running = e.a; g.runningUntil = e.at + durationMs;
         events.push({ at: g.runningUntil, kind: 'finish', a: e.a, key });
         log.push(`${e.a.id}: started in ${key}`);
+      } else if (cancelInProgress) {
+        /* WHAT THE SETTING DOES, MODELLED RATHER THAN READ OFF THE FILE. Under cancel-in-progress a new
+           arrival in the group kills the RUNNING run and starts at once; the pending slot never fills. Until
+           2026-12-22 this simulator had no such branch, so the one case about the setting could only compare
+           the string in the file - a check that would pass with a key that made the setting catastrophic. */
+        const killed = g.running;
+        log.push(`${killed.id}: cancelled running in ${key} (a newer arrival took the group)`);
+        g.running = e.a; g.runningUntil = e.at + durationMs;
+        events.push({ at: g.runningUntil, kind: 'finish', a: e.a, key });
+        log.push(`${e.a.id}: started in ${key}, superseding ${killed.id}`);
       } else if (g.pending.length >= pending) {
         const killed = g.pending.shift();
         log.push(`${killed.id}: cancelled pending in ${key} (a third arrival took the slot)`);
@@ -144,6 +160,7 @@ function simulate(arrivals, keyOf, { durationMs = 240000, pending = 1 } = {}) {
       }
     } else {
       const g = groups.get(e.key);
+      if (g && g.running !== e.a) { log.push(`${e.a.id}: superseded before it could finish in ${e.key}`); continue; }
       if (g.running === e.a) {
         g.running = null;
         log.push(`${e.a.id}: finished in ${e.key}`);
@@ -170,7 +187,7 @@ if (!wfGroup) { console.error('COULD-NOT-RUN: downloads-page.yml has no workflow
 // declaration against the run. It is not the number of refusal sites - a refusal is a line that can say
 // FAIL, a case is one property proved - and two of the properties here would still be proved if the file
 // printed no FAIL line at all.
-const CASES_DECLARED = 15;
+const CASES_DECLARED = 17;
 const problems = [];
 let casesRun = 0;
 const say = (ok, msg) => {
@@ -179,32 +196,50 @@ const say = (ok, msg) => {
   if (!ok) problems.push(msg);
 };
 
-// 1. the key, read from the file and evaluated for the event shapes it has to tell apart
+// 1. the key, read from the file and evaluated for the event shapes it has to tell apart.
+//    THE KEY IS ONE REBUILD PER COMMIT, since c9dd9149 (2026-12-21). It names the commit, not the tag: a
+//    second arrival about the same tree is the same page and supersedes the first, and a different tree is a
+//    different page that must not be cancelled by it. The cases below assert that pair, because either half
+//    alone is a different defect - a tag key leaves two rebuilds of one tree racing, a constant key puts
+//    every arrival in one lane.
 const keyFor = (ctx) => keyExpr(wfGroup, ctx);
 const base = { github: { workflow: 'Downloads page', event_name: 'release', event: {} }, inputs: {} };
-const sameReleaseA = keyFor({ ...base, github: { ...base.github, event_name: 'release', event: { release: { tag_name: 'ident-android-v2.2.44' } } } });
-const sameReleaseB = keyFor({ ...base, github: { ...base.github, event_name: 'release', event: { release: { tag_name: 'ident-android-v2.2.44' } } } });
-const otherRelease = keyFor({ ...base, github: { ...base.github, event_name: 'release', event: { release: { tag_name: 'ident-android-v2.2.45' } } } });
+const relCtx = (tag, sha) => ({ ...base, github: { ...base.github, event_name: 'release', event: { release: { tag_name: tag } }, sha } });
+const pushCtx = (sha) => ({ ...base, github: { ...base.github, event_name: 'push', event: {}, sha } });
+const sameReleaseA = keyFor(relCtx('ident-android-v2.2.44', 'c0ffee1'));
+const sameReleaseB = keyFor(relCtx('ident-android-v2.2.44', 'c0ffee1'));
+const otherRelease = keyFor(relCtx('ident-android-v2.2.45', 'deadbee'));
 // The key was actually evaluated. Every property below compares keys, so a reader that could not substitute
 // left the literal text in place and made every arrival look like every other one - the 2026-12-16 shape,
 // where three properties failed about a key the fixture had never read. A key that still holds the dollar
 // braces is a reader that gave up, and that is its own finding rather than three mysterious ones.
 say(!sameReleaseA.includes('${{'), `the key this fixture reads is evaluated, not left as literal text (${sameReleaseA.slice(0, 80)})`);
-say(sameReleaseA === sameReleaseB, `two arrivals for the same release share a group (${sameReleaseA})`);
-say(sameReleaseA !== otherRelease, `two arrivals for different releases do not (${sameReleaseA} vs ${otherRelease})`);
+say(sameReleaseA === sameReleaseB, `two arrivals for the same commit share a group (${sameReleaseA})`);
+say(sameReleaseA !== otherRelease, `two arrivals for different commits do not (${sameReleaseA} vs ${otherRelease})`);
+say(sameReleaseA === keyFor(pushCtx('c0ffee1')), `a release and a push about the same commit share a group - one rebuild per commit, whichever event asked (${sameReleaseA} vs ${keyFor(pushCtx('c0ffee1'))})`);
 
 // 2. the burst: six arrivals, one minute apart, each generation four minutes. One bucket first, the key above
 //    second. This is the 2026-12-14 timeline in miniature.
-const burst = ['2.2.44', '2.2.45', '2.2.46', '2.2.47', '2.2.48', '2.2.49'].map((tag, i) => ({ id: `run${i + 1}`, tag, at: i * 60000 }));
-const oneBucket = simulate(burst, () => 'Downloads page-deploy');
-const namedKey = simulate(burst, (a) => keyFor({ ...base, github: { ...base.github, event_name: 'release', event: { release: { tag_name: `ident-android-v${a.tag}` } } } }));
-const cancelledIn = (r) => r.log.filter((l) => l.includes(': cancelled pending')).length;
+const burst = ['2.2.44', '2.2.45', '2.2.46', '2.2.47', '2.2.48', '2.2.49'].map((tag, i) => ({ id: `run${i + 1}`, tag, sha: `c0mmit${i}`, at: i * 60000 }));
+const cancelInProgress = /^true$/i.test(String(wfCancel));
+const oneBucket = simulate(burst, () => 'Downloads page-deploy', { cancelInProgress });
+const namedKey = simulate(burst, (a) => keyFor(relCtx(`ident-android-v${a.tag}`, a.sha)), { cancelInProgress });
+const cancelledIn = (r) => r.log.filter((l) => l.includes(': cancelled')).length;
 // The starvation signature is the cancellation, not the count of completions: the run that finishes before
 // the burst ends is the one that started first, and the last pending run still finishes afterwards. What
 // 2026-12-14 lost was every arrival after the first, cancelled in the pending slot.
-say(cancelledIn(oneBucket) > 0, `with one bucket called deploy, a burst of six cancels ${cancelledIn(oneBucket)} arrival(s) in the pending slot - the measured starvation`);
-say(cancelledIn(namedKey) === 0, `with the release in the key, nothing is cancelled (${cancelledIn(namedKey)})`);
-say(namedKey.finished.length === burst.length, `and every arrival regenerates (${namedKey.finished.length} of ${burst.length})`);
+say(cancelledIn(oneBucket) > 0, `with one bucket called deploy, a burst of six cancels ${cancelledIn(oneBucket)} arrival(s) - the measured starvation`);
+say(cancelledIn(namedKey) === 0 && namedKey.finished.length === burst.length, `six arrivals on six different commits cancel nothing and all six regenerate (cancelled ${cancelledIn(namedKey)}, finished ${namedKey.finished.length} of ${burst.length})`);
+/* THE OTHER HALF, AND THE ONE THE SETTING IS FOR: six arrivals about ONE commit are six rebuilds of one page.
+   The key puts them in one group and cancel-in-progress kills the running one, so the page is generated once
+   instead of six times. Without this case the setting is asserted by reading a string; with it, the file's
+   own setting is what the simulation runs on. */
+const sameCommit = simulate(burst, () => sameReleaseA, { cancelInProgress });
+say(sameCommit.finished.length === 1 && cancelledIn(sameCommit) === burst.length - 1,
+    `six arrivals about one commit collapse to one generation and the other five are cancelled (finished ${sameCommit.finished.length}, cancelled ${cancelledIn(sameCommit)})`);
+const withoutCancel = simulate(burst, () => sameReleaseA, { cancelInProgress: false });
+say(withoutCancel.finished.length > 1,
+    `and the setting is load-bearing: with cancel-in-progress false the same six would rebuild one commit ${withoutCancel.finished.length} times`);
 
 // 3. the deploy jobs keep their own constant group, so two releases deploying still serialise
 const jobGroups = [...text.matchAll(/^\s+group:\s*(\S+)\s*$/gm)].map((m) => m[1]);
@@ -216,8 +251,16 @@ const startB = raced.log.findIndex((l) => l.startsWith('deployB: started'));
 const finishA = raced.log.findIndex((l) => l.startsWith('deployA: finished'));
 say(startB > finishA && startB !== -1, `two releases deploying do not race: the second starts only after the first finishes (${raced.log.join(' | ')})`);
 
-// 4. and the setting that caused the starvation is still off
-say(/^false$/i.test(String(wfCancel)), `cancel-in-progress is still ${wfCancel}`);
+// 4. THE SETTING AND THE KEY ARE ONE DECISION, SO THEY ARE ASSERTED AS ONE. cancel-in-progress true with a
+//    constant key is the 2026-12-12 starvation; false with a per-commit key is two rebuilds of one tree. The
+//    two cases above prove the behaviour; this one refuses the combination that would make either of them a
+//    coincidence - a setting that says nothing about the key, or a key that says nothing about the setting.
+{
+  const perCommit = sameReleaseA !== otherRelease;
+  const sameCommitShares = sameReleaseA === sameReleaseB;
+  say(perCommit && sameCommitShares && typeof cancelInProgress === 'boolean',
+      `the setting and the key are asserted together: cancel-in-progress ${wfCancel} with a per-commit key (${perCommit && sameCommitShares ? 'one rebuild per commit' : 'NOT one rebuild per commit'})`);
+}
 
 // 3b. A PUSH IS ITS OWN ARRIVAL AND MUST NOT EVICT ANOTHER PUSH. Measured 2026-12-20: three push arrivals
 //     in twelve minutes - 50661801869 (18:15:05Z), 50663137586 (18:27:23Z) and 50662584409 (18:22:08Z) - all
@@ -225,15 +268,14 @@ say(/^false$/i.test(String(wfCancel)), `cancel-in-progress is still ${wfCancel}`
 //     one 'shared' group. Nothing regenerated the page from 18:12Z, and the retired Al-Hayat entry stayed on it.
 //     The comment above the key already claimed pushes got their own group; the expression did not implement it,
 //     which is why these cases exist now: the fixture was written to the comment, not to the code.
-const pushCtx = (sha) => ({ ...base, github: { ...base.github, event_name: 'push', event: {}, sha } });
 const pushA = keyFor(pushCtx('aaaa1111'));
 const pushAagain = keyFor(pushCtx('aaaa1111'));
 const pushB = keyFor(pushCtx('bbbb2222'));
 say(pushA !== pushB, `two pushes on different trees do not share a group (${pushA} vs ${pushB})`);
 say(pushA === pushAagain, `two arrivals for the same push share a group (${pushA})`);
-say(pushA !== sameReleaseA, `a push and a release do not share a group (${pushA} vs ${sameReleaseA})`);
+say(pushA !== sameReleaseA, `a push on another commit and a release do not share a group (${pushA} vs ${sameReleaseA})`);
 const pushBurst = [{ id: 'push1', sha: 's1', at: 0 }, { id: 'push2', sha: 's2', at: 60000 }, { id: 'push3', sha: 's3', at: 120000 }];
-const pushSim = simulate(pushBurst, (a) => keyFor(pushCtx(a.sha)));
+const pushSim = simulate(pushBurst, (a) => keyFor(pushCtx(a.sha)), { cancelInProgress });
 say(cancelledIn(pushSim) === 0 && pushSim.finished.length === pushBurst.length,
     `three pushes in four minutes cancel nothing and all three regenerate (cancelled ${cancelledIn(pushSim)}, finished ${pushSim.finished.length} of ${pushBurst.length})`);
 

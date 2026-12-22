@@ -241,7 +241,11 @@ jobs:
           APK=$(ls apk/*.apk | head -1)
           echo "apk: $(basename "$APK") $(stat -c%s "$APK") bytes sha256 $(sha256sum "$APK" | cut -d' ' -f1)"
           PKG=""
-          for p in assets/www/version.json assets/public/version.json www/version.json; do
+          # assets/version.json is where a Capacitor package puts it, and PRISM's sits there: measured
+          # 2026-12-22 by opening PRISM-Android-1.0.154-release.apk, whose version.json and build-identity.json
+          # are both at assets/. Without this path the read fell through to the page's meta tag, which happened
+          # to carry the same id - a package without that tag would have gone back to NO PACKAGED BUILD NUMBER.
+          for p in assets/version.json assets/www/version.json assets/public/version.json www/version.json; do
             if unzip -p "$APK" "$p" > /tmp/pkgv.json 2>/dev/null; then
               PKG=$(python3 -c "import json;print((json.load(open('/tmp/pkgv.json')) or {}).get('build',''))" 2>/dev/null || true)
               [ -n "$PKG" ] && break
@@ -260,7 +264,7 @@ jobs:
                 # v3f52d30, so cortex's drift was recorded as unmeasurable every three hours and no cut was
                 # ever dispatched for it. A reading that cannot see the value it is looking for reports quiet.
                 PKG=$(grep -oE '<meta name="build" content="v?[0-9a-f]{6,}"' /tmp/pkgindex.html | head -1 | grep -oE 'v?[0-9a-f]{6,}' || true)
-                [ -n "$PKG" ] && { echo "packaged build read from $p"; break; }
+                [ -n "$PKG" ] && { PKG_FROM="the page's <meta name=build> in $p, because no version document was found at any known path"; echo "packaged build read from $p"; break; }
               fi
             done
           fi
@@ -272,9 +276,21 @@ jobs:
             exit 0
           fi
           echo "packaged build: $PKG"
+          # A FALLBACK THAT QUIETLY RESCUES A READING IS HOW A READER STOPS NOTICING IT HAS STOPPED WORKING.
+          # The version-document paths above are the intended read; the page's meta tag is the rescue. When the
+          # rescue is what answered, this says so in the log, in the annotation and on the row, so the next
+          # package that loses the meta tag too shows up as a reader that has stopped rather than as a product
+          # with no build. Measured 2026-12-22: PRISM's document is at assets/version.json, which was not in the
+          # list, so this run was rescued by the meta tag and nothing said so.
+          PKG_SRC="version document"
+          [ -n "${PKG_FROM:-}" ] && PKG_SRC="$PKG_FROM"
+          if [ -n "${PKG_FROM:-}" ]; then
+            echo "::warning title=Packaged build read from the fallback::$(basename "$APK") has no version document at any known path, so its build was read from $PKG_FROM. The intended read is a version document; a package that also loses the meta tag will be recorded as NOT MEASURED."
+          fi
           echo "state=measured" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "build=$PKG" >> "$GITHUB_OUTPUT"
+          echo "source=$PKG_SRC" >> "$GITHUB_OUTPUT"
 
       - name: Compare, and rebuild when the package is behind
         id: compare
@@ -283,6 +299,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           LIVE: ${{ steps.live.outputs.build }}
           PKG: ${{ steps.pkg.outputs.build }}
+          PKG_SRC: ${{ steps.pkg.outputs.source }}
           TAG: ${{ steps.pkg.outputs.tag }}
           WF: ${{ matrix.workflow }}
           SITE: ${{ matrix.site }}
@@ -557,6 +574,7 @@ jobs:
           elif [ "$PKG_STATE" = unmeasurable ]; then STATE=unmeasurable; REASON=$PKG_REASON
           fi
           [ -n "$CMP_ACTION" ] && REASON="$REASON; $CMP_ACTION"
+          [ -n "${PKG_SRC:-}" ] && [ "$PKG_SRC" != "version document" ] && REASON="$REASON; the package's build was read from $PKG_SRC"
           jq -n --arg product "$PRODUCT" --arg status "$STATE" --arg detail "$REASON" \
                 --arg live "$LIVE" --arg packaged "$PKG" --arg tag "$TAG" \
             '{product:$product, status:$status, detail:$detail, live:$live, packaged:$packaged, tag:$tag}' \
