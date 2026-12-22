@@ -392,8 +392,12 @@ jobs:
               echo "  payload $DERIVED (named for the live build) carries web build ${W:-<none>}"
               [ "$W" = "$LIVE" ] && PAYLOAD="$DERIVED"
             fi
+            # `gh --jq` TAKES AN EXPRESSION AND NOTHING ELSE. It is not jq: `--arg` is a jq flag, so gh read
+            # it as an unknown flag and the "p" after it as an unknown command - "unknown command \"p\" for
+            # \"gh release list\"" - and the whole step died on PRISM's drift job (run 50965384202) while the
+            # other products never reached this line. The filter runs in jq, where --arg belongs.
             [ -n "$PAYLOAD" ] || for t in $(gh release list --repo "$GITHUB_REPOSITORY" --limit 1000 --json tagName,createdAt \
-                --jq --arg p "$PFX" '[.[] | select(.tagName|test("^" + $p + "v[0-9a-z]+$"))] | sort_by(.createdAt) | reverse | .[0:6] | .[].tagName'); do
+                | jq -r --arg p "$PFX" '[.[] | select(.tagName|test("^" + $p + "v[0-9a-z]+$"))] | sort_by(.createdAt) | reverse | .[0:6] | .[].tagName'); do
               rm -f /tmp/pm.json
               gh release download "$t" --repo "$GITHUB_REPOSITORY" --pattern "$MAN" -O /tmp/pm.json 2>/dev/null || continue
               W=$(jq -r '.web_build // ""' /tmp/pm.json 2>/dev/null || true)
@@ -421,7 +425,7 @@ jobs:
               # that is still waiting is exactly the dispatch this check exists to see.
               PRIOR=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow release-payload.yml --limit 100 \
                 --json displayTitle,createdAt,conclusion,status \
-                --jq --arg t "payload $PRODUCT $LIVEV" '[.[] | select(.displayTitle==$t or ((.status // "completed") != "completed" and .conclusion == null))] | sort_by(.createdAt) | last // empty' 2>/dev/null || true)
+                | jq -c --arg t "payload $PRODUCT $LIVEV" '[.[] | select(.displayTitle==$t or ((.status // "completed") != "completed" and .conclusion == null))] | sort_by(.createdAt) | last // empty' 2>/dev/null || true)
               if [ -n "$PRIOR" ]; then
                 PT=$(echo "$PRIOR" | jq -r '.createdAt // "?"')
                 PC=$(echo "$PRIOR" | jq -r '.conclusion // "not finished"')
@@ -437,7 +441,7 @@ jobs:
                 exit 0
               fi
               LASTN=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 1000 --json tagName \
-                --jq --arg p "$PFX" '[.[] | .tagName | select(test("^" + $p + "v[0-9]+$")) | sub("^" + $p + "v";"") | tonumber] | max // 0')
+                | jq -r --arg p "$PFX" '[.[] | .tagName | select(test("^" + $p + "v[0-9]+$")) | sub("^" + $p + "v";"") | tonumber] | max // 0')
               PTAG="${PFX}v$(( ${LASTN:-0} + 1 ))"
               # The version this payload will record was read when this job started. If the site has moved
               # since, the payload would carry a version that is already stale, and run 49269670811 did
