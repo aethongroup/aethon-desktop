@@ -550,10 +550,17 @@ async function applyUpdate(entry) {
     // version instead of a dialog over a half-replaced install.
     const script = path.join(dir, 'apply-update.cmd');
     const q = (v) => '"' + v + '"';
+    /* THE INSTALLER'S ANSWER IS WRITTEN DOWN, because "it did not update" without a reason costs a night
+       every time. `start /wait` returns the installer's exit code and the old script threw it away, so an
+       install that ran and failed and an install that never ran looked identical from here: a version that
+       did not move. The batch now records the code beside the log, and the next start of this app writes
+       that line into update.log (see reportLastInstall). */
+    const rcFile = path.join(app.getPath('userData'), 'apply-update.log');
     fs.writeFileSync(script, [
       '@echo off',
       'ping -n 5 127.0.0.1 >nul',
       'start "" /wait ' + q(dest) + ' /S',
+      'echo installer ' + name + ' exit %ERRORLEVEL% at %DATE% %TIME%>> ' + q(rcFile),
       'start "" ' + q(process.execPath),
       ''
     ].join('\r\n'));
@@ -580,6 +587,21 @@ const { createUpdateLog } = require('./updatelog.cjs');
 const updateLog = createUpdateLog({ app, product: PRODUCT });
 const UPDATE_LOG = updateLog.file();
 function ulog(m) { updateLog.write(m); }
+
+/* What the last update attempt's installer returned, if it left a word behind. The batch that hands the
+   install over writes it, and this reads it once on the next start: a failed install that says "exit 2" is a
+   finding, and one that says nothing at all is a finding too - it means the installer never started. */
+function reportLastInstall() {
+  const f = path.join(app.getPath('userData'), 'apply-update.log');
+  try {
+    if (!fs.existsSync(f)) return;
+    const said = fs.readFileSync(f, 'utf8').trim();
+    try { fs.unlinkSync(f); } catch (e) {}
+    ulog(said ? ('the last update attempt: ' + said.replace(/\r?\n/g, ' | ')) : 'the last update attempt wrote an empty record');
+  } catch (e) {
+    ulog('the last update attempt left a record this build could not read: ' + e.message);
+  }
+}
 
 /* A DISMISSAL IS A PROMISE TO ASK AGAIN, NOT A PROMISE TO FORGET THE PRODUCT.
    Measured 2026-12-22 (proof run 51124118101): a person pressed Later on 1.5.75, quit, relaunched, and the
@@ -816,6 +838,7 @@ if (!lock) {
     ENGINE_PORT = await startEngine();
     create();
     // Noticed after the window is up, so the first thing on screen is the product and not a dialog.
+    reportLastInstall();
     ulog(DISMISS_RULES_LINE);
     setTimeout(() => { checkForUpdate({ quiet: true }).catch((e) => console.log('[update] ' + e.message)); }, 12000);
     if (process.platform === 'darwin' && app.dock) {

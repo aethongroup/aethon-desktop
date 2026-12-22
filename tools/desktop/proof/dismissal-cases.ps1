@@ -24,7 +24,13 @@ param(
 $ErrorActionPreference = 'Continue'
 $fail = 0
 $skip = 0
-function Say([string]$m) { Write-Host $m }
+$script:said = @()
+function Say([string]$m) {
+  Write-Host $m
+  # A case that produces no verdict reads as a case that passed. Every CASE line is recorded here so the end
+  # of the script can name a missing one instead of letting silence look like a pass.
+  if ($m -match '^CASE ([A-D]) ') { $script:said += $matches[1] }
+}
 
 $userData = $null
 if ($env:UPDATELOG) { $userData = Split-Path $env:UPDATELOG -Parent }
@@ -121,6 +127,11 @@ if ($sent) {
 }
 
 Stop-App
+$missing = @(@('A','B','C','D') | Where-Object { $script:said -notcontains $_ })
+if ($missing.Count -gt 0) {
+  Say ("FAIL: no verdict for case(s) " + ($missing -join ', ') + " - a case that produces no verdict reads as a case that passed, so this row fails by name instead")
+  exit 1
+}
 if ($fail -gt 0) { Say ("FAIL: {0} of the rules about Later did not hold in this build" -f $fail); exit 1 }
 if ($skip -gt 0) { Say ("PASS ON THIS BUILD'S TERMS: {0} case(s) skipped because the build predates the rule; the rest held. This is not proof of the fix - run it again on a build whose log carries the rule line." -f $skip); exit 0 }
 Say "PASS: a dismissal lapses, a strictly newer version ignores it, a fresh one is respected, and an explicit check always offers"
