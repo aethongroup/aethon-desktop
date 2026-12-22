@@ -2112,7 +2112,10 @@ jobs:
           # so the head must always answer and the tail is what a ceiling takes first. The two verdicts
           # are kept apart: a head miss is this deployment being broken; a tail miss is the ceiling,
           # printed with a count so it cannot be mistaken for health.
-          HEAD=$(grep -vE '^#|^$' downloads/_redirects | awk 'NF>=3 && $1 !~ /\*/ && $1 !~ /:/ {print $1}' | sed -n '1,20p')
+          # EVERY PLAIN RULE, NOT A SAMPLE OF TWENTY. The cap was another constant that encodes a table's size:
+          # at twenty it would leave the rest unproved while printing a green. A plain rule is one a client can
+          # call by name, so all of them are asked and the assertion below requires that all of them were.
+          HEAD=$(grep -vE '^#|^$' downloads/_redirects | awk 'NF>=3 && $1 !~ /\*/ && $1 !~ /:/ {print $1}')
           TAIL=$(grep -vE '^#|^$' downloads/_redirects | awk 'NF>=3 && $1 !~ /\*/ && $1 !~ /:/ {print $1}' | tail -10)
           TOTAL=$(grep -vcE '^#|^$' downloads/_redirects)
           echo "the tree carries $TOTAL rule(s); asking the first 20 and the last 10 plain ones"
@@ -2187,7 +2190,7 @@ jobs:
           # the number was for is "the paths every client calls directly were all asked", so that is what is
           # asserted: every plain rule in the table, up to twenty, and never zero.
           PLAIN=$(grep -vE '^#|^$' downloads/_redirects | awk 'NF>=3 && $1 !~ /\*/ && $1 !~ /:/' | wc -l | tr -d ' ')
-          EXPECT=$(( PLAIN < 20 ? PLAIN : 20 ))
+          EXPECT=$PLAIN
           test "$HEADASKED" -ge 1 || { echo "FAIL: no plain rule at the head was asked, so this proves nothing"; exit 1; }
           test "$HEADASKED" -eq "$EXPECT" || { echo "FAIL: $HEADASKED of the $EXPECT plain rule(s) at the head were asked, so the ones that were skipped are unproved"; exit 1; }
           test "$HEADMISS" -eq 0 || { echo "FAIL: $HEADMISS of the $HEADASKED rules at the head of the table do not answer on the live site - the paths every client uses are dead, and that is not the ceiling"; echo "   the rule(s):$HEADDEAD"; exit 1; }

@@ -672,6 +672,17 @@ if (process.argv.includes('--self-test')) {
     if (withheld.length !== 0) failures.push('a withheld row was counted as a missing route: ' + JSON.stringify(withheld));
     const nothing = rowsWithoutDlRules({}, []);
     if (nothing.length !== 0) failures.push('an empty feed reported missing routes');
+    /* THE CATCH-ALL IS THE ANSWER, AND IT MUST BE SEEN BOTH WAYS. On 2026-12-21 this guard fired on a table
+       that was right - the catch-all answers every /dl path, so a row with no line of its own is reachable -
+       and the generation stopped. The predicate is a function so it can be handed both tables here: one with
+       the catch-all, which must not be read as "no rule", and one without it, which must be. */
+    const CATCH = '/dl/* https://aethon-dl.aethongroup.workers.dev/dl/:splat 302';
+    if (!hasDlCatchAll([CATCH])) failures.push('a table carrying the /dl catch-all was not recognised as answering every row');
+    if (hasDlCatchAll(['/dl/ferry/windows https://github.com/aethongroup/aethon-desktop/releases/download/ferry-v0.1.17/FERRY-0.1.17-x64.exe 302']))
+      failures.push('a table with no catch-all was read as answering every row');
+    if (hasDlCatchAll([])) failures.push('an empty table was read as carrying the catch-all');
+    if (hasDlCatchAll(['/dl/* https://elsewhere.example/dl/:splat 302']))
+      failures.push('a catch-all onto some other host was read as the one this table writes');
   }
   /* The two lines the page gained: the sentence from the feed's own map, and the reason in place of an empty
      card. Both are asserted as markup, so deleting either one fails here rather than being found in a screenshot
@@ -5697,13 +5708,19 @@ const ordered = [
  * which is worse than a missing row: the page offers it, /version names it, and the link answers the site's 404.
  * So this compares the two sets and refuses the generation. It is a comparison, not a repair - a row missing from
  * `resolved` is a fact about that row's link check, and inventing a rule for it here would hide it. */
+/** Does this table carry the one rule that answers every /dl path? Named so it can be tested both ways: a
+ *  guard whose predicate cannot be handed a table in a fixture is a guard nobody has seen fire. */
+export function hasDlCatchAll(lines) {
+  return (lines || []).some((l) => /^\/dl\/\* https:\/\/aethon-dl\.aethongroup\.workers\.dev\/dl\/:splat 302$/.test(String(l).trim()));
+}
+
 /* ...AND SINCE 2026-12-22 THE RULE IS RESOLUTION, NOT A LINE PER ROW. The guard above was written when every
  * row got its own /dl line; the table now carries one /dl/* catch-all onto the Worker instead, because a table
  * that grows one entry per product reached 106 entries and stopped applying everything past the 100th (see
  * EMIT_PAIR_RULES). A row is reachable when a rule answers its path - its own line, or the catch-all - so the
  * comparison is against what the table actually resolves, and a table with neither still refuses. */
 {
-  const hasCatchAll = lines.some((l) => /^\/dl\/\* https:\/\/aethon-dl\.aethongroup\.workers\.dev\/dl\/:splat 302$/.test(l));
+  const hasCatchAll = hasDlCatchAll(lines);
   if (!hasCatchAll) {
     const missingRules = rowsWithoutDlRules(all, lines.map(sourceOf));
     if (missingRules.length) {
