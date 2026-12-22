@@ -35,7 +35,14 @@ export function preflight({ versionFile, pointer, served }) {
 
   if (served) {
     const have = Number(served.versionCode || 0);
-    if (Number.isFinite(have) && have > 0 && want <= have)
+    /* EQUAL IS NOT A REFUSAL, IT IS NOTHING TO DO. A deploy dispatches the cut for the version it just served, so
+     * the second deploy of the same version asks for a code the host already carries - and this refused it,
+     * which reddened the publish run 50948871129 at exit 2 with "the host already serves 10562". Nothing was
+     * wrong: the phone already had that build. Only a cut that would write a LOWER code than the host carries
+     * is a backwards move, and that is what stays refused. */
+    if (Number.isFinite(have) && have > 0 && want === have)
+      return { code: 0, want, why: `nothing to do: the host already serves versionCode ${have}, which is what this cut would write (from ${web.webVersion || web.version}). No phone is offered anything, and nothing is rebuilt.` };
+    if (Number.isFinite(have) && have > 0 && want < have)
       return { code: 2, why: `REFUSED: this cut would write versionCode ${want} (from ${web.webVersion || web.version}) and the host already serves ${have}. A pointer may only move forward: writing this would offer a phone an older build as an update. Nothing was built.` };
   }
   return { code: 0, want, why: `ok: this cut would write versionCode ${want} (from ${web.webVersion || web.version})${served ? `, ahead of the ${Number(served.versionCode || 0)} the host serves` : ''}` };
@@ -61,6 +68,10 @@ if (has('--self-test')) {
   check('a version.json that still carries pointer fields is refused', r.code === 2 && /two writers/.test(r.why), r);
 
   r = preflight({ versionFile: split, pointer: ptr, served: { versionCode: 10545 } });
+  check('a second deploy of the same version has nothing to cut and is not a failure', r.code === 0 && /nothing to do/.test(r.why), r);
+
+  const ahead = w('ahead.json', { version: '1.5.44', webVersion: '1.5.44' });
+  r = preflight({ versionFile: ahead, pointer: ptr, served: { versionCode: 10545 } });
   check('a pointer that would move the route backwards is refused', r.code === 2 && /only move forward/.test(r.why), r);
 
   r = preflight({ versionFile: split, pointer: ptr, served: { versionCode: 10546 } });
