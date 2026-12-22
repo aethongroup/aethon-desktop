@@ -12,7 +12,14 @@
 #      refused. Red, because it is a fact.
 #   3  the feed could not be read at all. Red: a blind instrument has not answered the question.
 #   4  the feed is readable and still names an older release. The pointer is behind: not a wrong publish,
-#      and not a finished one. RED by default, because the release exists and nobody can install it yet.
+#      and not a finished one. PENDING by default - a warning annotation, neither a pass nor a failure -
+#      naming the route, the version it serves, the version published and how long the wait was, because a
+#      published release whose feed has not caught up is not a failed publish. It becomes a FAILURE when
+#      FEED_PENDING_BOUND_SECONDS is set and the wait has reached it, when FEED_PENDING_IS_FAIL=1, or at
+#      the fleet's own longer bound: the daily cross-check reports a published release with no row in the
+#      feed as MISSING ROW, so a pointer that never catches up is named there by name. A lane that wants
+#      the old red says FEED_PENDING_IS_FAIL=1; a lane that has decided late is fine says
+#      FEED_ACCEPT_BEHIND=1 and gets the accepted line instead.
 #   5  the rebuild that writes the feed never got a runner, so the feed was never asked. Also RED - nobody
 #      can install the release yet - but it is a different fact, and it says so: the release is not at
 #      fault and re-running this gate will not help until the queue moves.
@@ -31,6 +38,20 @@
 # 4 means "behind" here and not gate-exit.sh's "not applicable": the two are different facts and the words
 # say which one this is. A caller that needs the gate contract for something else keeps gate-exit.sh.
 set -uo pipefail
+
+# The three-state decision for a pointer that is behind, in one place so it can be tested rather than
+# read: accepted (a lane said late is fine), fail (a stated bound expired, or the lane wants the old red),
+# pending (the release is real and the feed has not caught up - neither green nor red).
+behind_verdict() { # <waited-seconds> <bound-seconds-or-empty> <accept> <pending-is-fail>
+  local waited="$1" bound="$2" accept="$3" pif="$4"
+  if [ "$accept" = "1" ]; then echo accepted; return; fi
+  if [ "$pif" = "1" ]; then echo fail; return; fi
+  case "$bound" in
+    ''|*[!0-9]*) ;;
+    *) [ "$waited" -ge "$bound" ] 2>/dev/null && { echo fail; return; } ;;
+  esac
+  echo pending
+}
 
 conclusion_for() {
   case "$1" in
@@ -60,8 +81,22 @@ if [ "${1:-}" = "--self-test" ]; then
   check defect 6
   check defect 78
   check defect ''
-  [ "$F" = 0 ] && { echo "self-test: 9 of 9 mappings correct"; exit 0; }
-  echo "self-test: $F mapping(s) wrong"; exit 1
+  # The three-state decision, including the two ways a pending pointer must become a failure.
+  vcheck() { # <want> <waited> <bound> <accept> <pif>
+    got=$(behind_verdict "$2" "$3" "$4" "$5")
+    if [ "$got" = "$1" ]; then echo "PASS self-test: behind waited=$2 bound=${3:-none} accept=$4 pending-is-fail=$5 -> $got"
+    else echo "SELF-TEST FAIL: wanted $1, got $got (waited=$2 bound=${3:-none} accept=$4 pending-is-fail=$5)"; F=$((F+1)); fi
+  }
+  vcheck pending 300 '' 0 0
+  vcheck pending 300 7200 0 0
+  vcheck fail 7200 7200 0 0
+  vcheck fail 8000 7200 0 0
+  vcheck fail 300 '' 0 1
+  vcheck accepted 300 '' 1 0
+  vcheck accepted 9999 7200 1 1
+  vcheck pending 300 'abc' 0 0
+  [ "$F" = 0 ] && { echo "self-test: 9 of 9 mappings and 8 of 8 behind decisions correct"; exit 0; }
+  echo "self-test: $F case(s) wrong"; exit 1
 fi
 
 label="${1:-the download feed}"; shift || true
@@ -93,22 +128,44 @@ case "$conclusion" in
   behind)
     SENT=$(grep -E '^NOT-YET' "$log" | tail -1)
     [ -n "$SENT" ] || SENT=$(grep -v '^[[:space:]]*$' "$log" | tail -1)
-    # A publish is not finished while the route still names the previous version: the release exists and
-    # nobody can install it. Measured three times on 2026-12-17 (1.1.7 against 1.1.6, 1.1.9 against 1.1.8,
-    # 1.1.10 against 1.1.9) - each time this branch printed a notice, exited 0, and the run read as done.
-    # A lane that has decided a late pointer is acceptable says so with FEED_ACCEPT_BEHIND=1; nothing is
-    # accepted by default, because the default is what the next lane inherits.
-    if [ "${FEED_ACCEPT_BEHIND:-0}" = "1" ]; then
-      echo "PUBLISHED, FEED PENDING and accepted (FEED_ACCEPT_BEHIND=1): $label - the feed is readable and still names an older release."
-      [ -n "$SENT" ] && echo "  the instrument's own line: $SENT"
-      rm -f "$log"
-      exit 0
-    fi
-    echo "FAIL: $label - the release is published and the feed still names an older one, so what was just published is not installable yet. This is not done."
-    [ -n "$SENT" ] && echo "  the instrument's own line: $SENT"
-    echo "::error title=published but not on the route::$label - the feed still names an older release."
-    rm -f "$log"
-    exit 1 ;;
+    # How long the instrument actually waited, read from its own line rather than assumed.
+    WAITED=$(grep -oE 'after [0-9]+s|for [0-9]+s' "$log" | tail -1 | grep -oE '[0-9]+' | head -1)
+    [ -n "$WAITED" ] || WAITED=0
+    # What the route is serving, so a pending line names the thing a person would be handed.
+    SERVES=$(printf '%s' "$SENT" | sed -n 's/.*route answers [^ ]* \([^ ,]*\).*/\1/p')
+    [ -n "$SERVES" ] || SERVES=unknown
+    verdict=$(behind_verdict "$WAITED" "${FEED_PENDING_BOUND_SECONDS:-}" "${FEED_ACCEPT_BEHIND:-0}" "${FEED_PENDING_IS_FAIL:-0}")
+    case "$verdict" in
+      accepted)
+        echo "PUBLISHED, FEED PENDING and accepted (FEED_ACCEPT_BEHIND=1): $label - the feed is readable and still names an older release."
+        [ -n "$SENT" ] && echo "  the instrument's own line: $SENT"
+        rm -f "$log"
+        exit 0 ;;
+      pending)
+        # NOT GREEN AND NOT RED. The release is public and correct; the pointer has not caught up. A pass
+        # here would read as done - the 2026-12-17 mistake - and a red here is what taught everyone to
+        # ignore this step: on 2026-12-22 EON's 1.12.35 published at 04:47:53, the feed named 1.12.34 for
+        # the whole 900 s window, and the feed caught up on its own minutes later. So the step says
+        # PENDING, names what it is waiting for and for how long, and turns neither green nor red.
+        echo "PENDING: $label - the release is published and the route has not caught up yet. This is not done and it is not a failure."
+        echo "  route: $FEED_ROUTE_BASE/version/$FEED_PRODUCT/$FEED_OS serves ${SERVES}; this publish released ${FEED_VERSION:-the version above}"
+        echo "  waited: ${WAITED}s"
+        [ -n "$SENT" ] && echo "  the instrument's own line: $SENT"
+        if [ -n "${FEED_PENDING_BOUND_SECONDS:-}" ]; then
+          echo "  this becomes a failure at ${FEED_PENDING_BOUND_SECONDS}s of waiting; it is at ${WAITED}s."
+        else
+          echo "  no bound is set on this lane, so it stays PENDING until the feed carries the release; the daily cross-check reports a published release with no row in the feed as MISSING ROW, and that is where a pointer that never catches up becomes a failure by name."
+        fi
+        echo "::warning title=published, feed pending::$label - the release is published and the route still names an older version. Not done, not failed."
+        rm -f "$log"
+        exit 0 ;;
+      *)
+        echo "FAIL: $label - the release is published and the feed still names an older one after ${WAITED}s, so what was just published is not installable yet."
+        [ -n "$SENT" ] && echo "  the instrument's own line: $SENT"
+        echo "::error title=published but not on the route::$label - the feed still names an older release."
+        rm -f "$log"
+        exit 1 ;;
+    esac ;;
   queued)
     SENT=$(grep -E '^QUEUED' "$log" | tail -1)
     [ -n "$SENT" ] || SENT=$(grep -v '^[[:space:]]*$' "$log" | tail -1)

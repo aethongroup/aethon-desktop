@@ -482,6 +482,9 @@ if [ -n "${FEED_PRODUCT:-}" ] && [ -n "${FEED_OS:-}" ] && [ -n "${FEED_VERSION:-
         # anything else stays a FAIL below - that one is a fact, not lateness.
         echo "NOT-YET: the route answers $FEED_PRODUCT/$FEED_OS $got and this publish released $FEED_VERSION,"
         echo "      with a url and a sha256, so the pointer is behind rather than wrong. Nothing on the previous version can see this one yet."
+        # The route's own file and digest, so the pending line a caller prints can name the thing a person
+        # would be handed rather than only the version it is not.
+        echo "      what the route serves now: $got -> $(printf '%s' "$url" | head -c 200) sha256 $(printf '%s' "$sha" | head -c 64)"
         echo "      After ${FEED_WAIT_SECONDS:-900}s that is lateness past the bound, not a failed publish. Re-run downloads-page.yml, then check $FEED_ROUTE_BASE/version/$FEED_PRODUCT/$FEED_OS."
         # 4, not 3: a readable pointer naming an older version is behind, not blind, and not a failed publish.
         exit 4
