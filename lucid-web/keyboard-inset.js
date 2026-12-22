@@ -88,6 +88,16 @@
       if (lift !== last) {
         last = lift;
         root.style.setProperty('--kb', lift + 'px');
+        /* THE KEYBOARD COVERS THE SAFE AREA, SO IT MUST NOT BE PADDED FOR TWICE. --kbl is max(--sab, --kb)
+           in the stylesheet; with the keyboard up that max is the keyboard, but the composer then adds the
+           safe area again on top and the gate measured the result - run 51188959207, the composer 165 px
+           (63 CSS px) above the keyboard's top edge at 411 while the shell's numbers said the keyboard was
+           872 px and the visible frame ended at 1048. So while a keyboard is up, --kbl is the keyboard and
+           nothing else; with none it is cleared and the stylesheet's max() takes over. */
+        try {
+          if (lift > 0) root.style.setProperty('--kbl', lift + 'px');
+          else root.style.removeProperty('--kbl');
+        } catch (e) { /* a failed override must not break the layout */ }
         /* The numbers the geometry is decided from, reported so a gate can read them instead of inferring
            them from a screenshot. Measured 2026-12-22: at 411 CSS px the composer sat behind the keyboard
            and two successive explanations were guesses, because nothing on the device said what innerHeight,

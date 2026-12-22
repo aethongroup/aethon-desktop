@@ -203,7 +203,12 @@ public class MainActivity extends BridgeActivity {
                bar, and it passed only because that run's bar and rounding happened to land inside the
                tolerance. So the bar is subtracted here, once, where both numbers are known: the keyboard is
                what the visible frame takes away minus the bar that is not the keyboard. */
-            int imeFromFrame = decor.getHeight() - visFrame.bottom - Math.round(b);
+            /* NO BAR SUBTRACTION. Probe run 51188959207, keyboard up at 411: "ime=872 imeFrame=788
+               decorH=1920 visBottom=1048 navBottom=63 gesture=84". Decor height minus the visible frame's
+               bottom is 872, which is exactly the keyboard the frame shows (top edge at 1048 of 1920);
+               subtracting the 84 px gesture inset made it 788, 84 px short. The over-lift was never here -
+               it is the page padding the composer by the keyboard and by the safe area together. */
+            int imeFromFrame = decor.getHeight() - visFrame.bottom;
             ime = Math.max(0, imeFromFrame);
             /* The shared safe-area line, in the shape the gate's parser and android_insets_assert.py
                already read. This wrapper reserved the insets but never said so, and the gate that
