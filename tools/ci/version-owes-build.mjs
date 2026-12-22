@@ -10,6 +10,14 @@
 // The map is a file, not a guess: a product whose output directory cannot be derived mechanically
 // is not in it, and a product not in it is not judged here. Adding a product is adding a line.
 //
+// Judged per commit, not per range. A range-level check asks "did anything under the output directory
+// change anywhere in this push", and a build that landed earlier in the same push then licenses every
+// version move after it. Measured 2026-12-22 on 0dde373f3: over its own commit the rule refused it
+// ("cortex/site-src/package.json: 5.162.21 -> 5.162.22, and nothing under cortex/site-src/public/
+// changed with it"), and over e0b19e25d^..0dde373f3 - a range that also carries the build commit
+// e0b19e25d - it printed "ok - 2 moved version(s), each carrying its output" and exited 0. One build
+// anywhere in a push is not what this rule's name says, so each commit is now judged on its own diff.
+//
 //   node tools/ci/version-owes-build.mjs --range origin/main..HEAD
 //   node tools/ci/version-owes-build.mjs --self-test
 //
@@ -35,29 +43,33 @@ function readVersion(root, file, rev) {
 }
 
 function judge(root, range, map, { quiet = false } = {}) {
-  let changed;
-  try { changed = git(['diff', '--name-only', range], root).split('\n').filter(Boolean); }
+  let commits;
+  try { commits = git(['rev-list', '--reverse', range], root).split('\n').filter(Boolean); }
   catch (e) {
     const why = String((e.stderr && String(e.stderr).trim()) || e.message || e).split('\n')[0];
-    return { code: 3, message: `COULD-NOT-RUN: git could not list the changes in ${range} (${why}), so no version was judged` };
+    return { code: 3, message: `COULD-NOT-RUN: git could not list the commits in ${range} (${why}), so no version was judged` };
   }
-  const [from] = range.split('..');
   const problems = [];
   const judged = [];
-  for (const [pkg, outs] of Object.entries(map)) {
-    if (!changed.includes(pkg)) continue;
-    const before = readVersion(root, pkg, from);
-    const after = readVersion(root, pkg, null);
-    if (before == null || after == null) {
-      return { code: 3, message: `COULD-NOT-RUN: ${pkg} could not be read in both ${from} and the working tree, so its version was not judged` };
+  for (const commit of commits) {
+    let changed;
+    try { changed = git(['diff', '--name-only', `${commit}^..${commit}`], root).split('\n').filter(Boolean); }
+    catch { continue; }  // a root commit has no parent, so there is no move in it to judge
+    for (const [pkg, outs] of Object.entries(map)) {
+      if (!changed.includes(pkg)) continue;
+      const before = readVersion(root, pkg, `${commit}^`);
+      const after = readVersion(root, pkg, commit);
+      if (before == null || after == null) {
+        return { code: 3, message: `COULD-NOT-RUN: ${pkg} could not be read in both ${commit}^ and ${commit}, so its version was not judged` };
+      }
+      if (before === after) continue;
+      judged.push(`${commit.slice(0, 9)} ${pkg} ${before} -> ${after}`);
+      const carried = changed.some((f) => outs.some((o) => f.startsWith(o)));
+      if (!carried) problems.push({ commit, pkg, before, after, outs });
     }
-    if (before === after) continue;
-    judged.push(`${pkg} ${before} -> ${after}`);
-    const carried = changed.some((f) => outs.some((o) => f.startsWith(o)));
-    if (!carried) problems.push({ pkg, before, after, outs });
   }
   if (problems.length) {
-    const lines = problems.map((p) => `  ${p.pkg}: ${p.before} -> ${p.after}, and nothing under ${p.outs.join(' or ')} changed with it`);
+    const lines = problems.map((p) => `  ${p.commit.slice(0, 9)} ${p.pkg}: ${p.before} -> ${p.after}, and nothing under ${p.outs.join(' or ')} changed in that commit`);
     return { code: 1, message: `FAIL: a version moved and its build did not move with it. Rebuild and commit the output in the same commit as the version:\n${lines.join('\n')}` };
   }
   if (!quiet) {
@@ -95,9 +107,22 @@ if (argv.includes('--self-test')) {
   const mid2 = run(['rev-parse', 'HEAD']).trim();
   write('prod/out/index.html', 'c'); run(['add', '-A']); run(['commit', '-qm', 'output only']);
   expect('output alone', 0, judge(root, `${mid2}..HEAD`, map, { quiet: true }).code);
+  // 3b. the case this was rewritten for: a build earlier in the range does not license a later bump.
+  // Measured 2026-12-22 - e0b19e25d (the built tree) and 0dde373f3 (the bump alone) in one range printed
+  // "ok - 2 moved version(s)" and exited 0, because the range check only asked whether ANY file under the
+  // output directory changed anywhere in it.
+  const mid3 = run(['rev-parse', 'HEAD']).trim();
+  write('prod/package.json', '{"version":"1.0.3"}'); write('prod/out/index.html', 'd');
+  run(['add', '-A']); run(['commit', '-qm', 'bump with build again']);
+  write('prod/package.json', '{"version":"1.0.4"}');
+  run(['add', '-A']); run(['commit', '-qm', 'bump alone, after a build in the same range']);
+  const rangeCase = judge(root, `${mid3}..HEAD`, map, { quiet: true });
+  expect('a build earlier in the range does not license a later bump', 1, rangeCase.code);
+  expect('and it names the commit that moved alone', true, /1\.0\.3 -> 1\.0\.4, and nothing under prod\/out\/ changed in that commit/.test(rangeCase.message));
+
   // 4. a range git cannot read: could not run
   expect('unreadable range', 3, judge(root, 'nosuchref..HEAD', map, { quiet: true }).code);
-  console.log(failures ? `SELF-TEST FAILED: ${failures}` : 'SELF-TEST OK: 5 checks, the rule reds on a version without its build and stays quiet otherwise');
+  console.log(failures ? `SELF-TEST FAILED: ${failures}` : 'SELF-TEST OK: 7 checks, the rule reds on a version without its own build - including when an earlier commit in the same range carried one - and stays quiet otherwise');
   process.exit(failures ? 1 : 0);
 }
 
