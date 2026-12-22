@@ -50,3 +50,13 @@ first: the Nur lane wrote a second module (withdrawn by that lane on the duplica
 lane wrote its own guard step. That is what this file is for. If you are about to write a comparison for a
 deploy path, it goes here in the same commit, and the guard's header points at this file so the next lane
 finds it before writing one.
+
+## Reading `build.json`
+
+Read it cache-busted - `Cache-Control: no-cache`, or a cache-busting query - and do not use it as the
+site's freshness at minute granularity. On 2026-12-22 the edge served a `build.json` from an earlier
+deploy while `/` had already moved: a mirror refresh read it, agreed with itself, published the older
+tree, and the site's own page named a different build seconds later. Where the page carries its own
+`<meta name="build">`, compare that; where a decision needs the publish time, take `generated` from a
+cache-busted read. A stale `generated` overstates the age, so it can only make a grace window expire
+sooner - never later - which is the safe direction to be wrong in.
