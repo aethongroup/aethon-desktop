@@ -247,6 +247,18 @@ def is_quota(status):
     return status == 429
 
 
+# A 404 THAT IS THE SITE'S OWN HTML IS NOT NECESSARILY A ROUTE THAT DOES NOT EXIST. The router answers its
+# own paths in JSON - a row with no build says so in words - so HTML on /version, /latest or /dl means the
+# Function did not run. Pages Functions draw from the same Workers request quota as the scripts (measured
+# 2026-12-22 by another lane on LUCID: health and chat endpoints answering 404 with the site's HTML while
+# the static page answered 200), so at the ceiling every Function-backed route falls through to the static
+# 404 and a check that grades that as "this download is dead" reports an outage as a product defect.
+# It cannot be told apart from a genuinely missing row by status alone, so it is COULD-NOT-MEASURE and the
+# line names both possibilities instead of choosing one.
+def is_function_fallthrough(status, ctype):
+    return status == 404 and str(ctype).lower().startswith("text/html")
+
+
 def probe(u):
     final, status, ctype, length, hops = chain(u)
     return u, status, ctype, length, hops, final
@@ -508,6 +520,12 @@ def main():
                 return ("quota", f"COULD-NOT-MEASURE link {slug}/{plat} answered 429 {ctype or '-'} {length}b "
                                  f"after {hops} hop(s) (ends at {final}) - a quota answer, not a dead link",
                         slug, plat, u, None, None)
+            if is_function_fallthrough(status, ctype):
+                return ("quota", f"COULD-NOT-MEASURE link {slug}/{plat} answered 404 with the site's own HTML "
+                                 f"after {hops} hop(s) (ends at {final}) - the router answers its own paths in "
+                                 f"JSON, so either this row has no build or the Function was not served "
+                                 f"(a Pages Function draws on the Workers quota); this run cannot tell which",
+                        slug, plat, u, None, None)
             return ("fail", f"FAIL link {slug}/{plat} answers {status} {ctype or '-'} {length}b after {hops} "
                             f"hop(s) (ends at {final})", slug, plat, u, None, None)
         want = feed_sha.get((slug, plat))
@@ -650,6 +668,12 @@ def main():
             could_not_run.append(f"COULD-NOT-MEASURE route {kind} {slug}/{plat} answered 429 {ctype or '-'} "
                                  f"{length}b after {hops} hop(s) (ends at {final}) - a quota answer, not a dead link")
             continue
+        if is_function_fallthrough(status, ctype):
+            could_not_run.append(f"COULD-NOT-MEASURE route {kind} {slug}/{plat} answered 404 with the site's own "
+                                 f"HTML after {hops} hop(s) (ends at {final}) - the router answers its own paths in "
+                                 f"JSON, so either this row has no build or the Function was not served (a Pages "
+                                 f"Function draws on the Workers quota); this run cannot tell which")
+            continue
         age, tag, ts = release_age(slug, plat)
         bad = (f"FAIL route {kind} {slug}/{plat} answers {status} {ctype or '-'} {length}b after {hops} hop(s) "
                f"(ends at {final})")
@@ -681,6 +705,11 @@ def main():
         if is_quota(status):
             could_not_run.append(f"COULD-NOT-MEASURE worker: {WORKER} answered 429 {ctype or '-'} {length}b to a "
                                  f"sidecar it publishes - a quota answer, not a dead worker")
+        elif is_function_fallthrough(status, ctype):
+            could_not_run.append(f"COULD-NOT-MEASURE worker: {WORKER} answered 404 with HTML to a sidecar it "
+                                 f"publishes - the Worker answers JSON, so either the sidecar is missing or the "
+                                 f"Function was not served (a Pages Function draws on the Workers quota); this "
+                                 f"run cannot tell which")
         else:
             fails.append(f"FAIL worker: {WORKER} answered {status} {ctype or '-'} {length}b to a sidecar it publishes")
 
@@ -812,6 +841,15 @@ def self_test():
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         try:
             final, st, ct, ln, hops = chain(f"http://127.0.0.1:{port}/latest/x/android")
+            # A QUOTA ANSWER AND A FUNCTION THAT DID NOT RUN ARE NOT DEAD ROUTES. Both are graded
+            # could-not-measure, and a plain 404 that is NOT the site's HTML still fails - the case that
+            # proves the new classifiers did not turn every miss into an excuse.
+            if not is_quota(429) or is_quota(404) or is_quota(200):
+                bad.append("is_quota does not name exactly a 429")
+            if not is_function_fallthrough(404, "text/html; charset=utf-8"):
+                bad.append("a 404 with the site's own HTML is not recognised as a Function fall-through")
+            if is_function_fallthrough(404, "application/json") or is_function_fallthrough(200, "text/html"):
+                bad.append("a JSON 404 or a 200 HTML is being called a Function fall-through")
             if not serves_bytes(st, ct, ln) or hops != 2:
                 bad.append(f"a two-hop relative chain ending at bytes was graded {st} {ct} {ln}b in {hops} hop(s)")
             _f2, st2, ct2, ln2, hops2 = chain(f"http://127.0.0.1:{port}/html")
