@@ -30,6 +30,23 @@ function nativeUpd() {
   return n && typeof n.versionCode === "function" ? n : null;
 }
 
+/* Where a person goes when the phone will not take the update. Both are the download route the site's
+   own row uses - the first is the download worker, the second its mirror - and each answers with the
+   asset the feed names (checked 2026-12-22: both redirect to the alhayat-room v-tag release asset).
+   They are in the page because the one time the card below is shown is the one time the in-app updater
+   cannot work, so a link somebody has to be sent by hand is a link that will not arrive. */
+const UPDATE_DOWNLOAD_LINKS = [
+  "https://aethon-dl.aethongroup.workers.dev/dl/alhayat-room/android",
+  "https://datum-dl.pages.dev/dl/alhayat-room/android",
+];
+/* A link the page cannot open itself. Inside the package the page lives on 127.0.0.1 and the WebView has
+   no downloader, so the shell's own opener is asked for the address; in a browser a new tab is right. */
+function openDownload(url) {
+  const nat = nativeUpd();
+  if (nat && typeof nat.openUrl === "function") { try { nat.openUrl(url); return; } catch {} }
+  try { window.open(url, "_blank", "noopener"); } catch { location.href = url; }
+}
+
 /* ---------- state ---------- */
 const LS = {
   get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } },
@@ -61,7 +78,7 @@ const state = {
   theme: QS.get("theme") || LS.get("ah.theme", "dark"),   // system | light | dark
   route: SCREEN_OK ? WANT_SCREEN : "room",
   banner: null,                                  // {version, notes}
-  updateState: "idle"                            // idle | checking | ready | applying
+  updateState: "idle"                            // idle | checking | ready | applying | blocked
 };
 const t = (k) => (window.I18N[state.lang] || window.I18N.ar)[k] || k;
 /* Latin runs inside Arabic text get isolated so punctuation does not jump */
@@ -802,6 +819,7 @@ function viewProgress() {
 function viewSettings() {
   const c = state.colour;
   const upTxt = state.banner ? `${t("update_ready")} · ${state.banner.version}`
+    : state.updateState === "blocked" ? t("upd_key_title")
     : state.updateState === "checking" ? t("check_updates") + "…" : t("up_to_date");
   return `<div class="hd"><div><h1>${t("settings")}</h1><span class="lic">${t("about")}</span></div></div>
   ${picCard()}
@@ -1662,13 +1680,22 @@ window.__upd = function (kind, a, b, c) {
      the number in it rather than as an empty feed, and a check that failed says what failed. Both are said
      out loud on a manual check - an Update button that ends in silence is the one answer this row must not
      give. The phone half never sends these two; a shell that does is answered here rather than ignored. */
-  if (kind === "uptodate" || kind === "failed") {
+  if (kind === "uptodate" || kind === "failed" || kind === "keychange") {
+    /* THE ONE FAILURE THAT NAMES ITS CAUSE. A signing-key mismatch is said here, before the banner is
+       even consulted, because a reason that can be dropped by a cleared banner is a reason that goes
+       missing exactly when it is needed.
+       Two ways to arrive: 'keychange', which is Updater.java comparing the two certificates before the
+       installer is asked - but only on API 28 and up; and ('failed','install','conflict'), which is the
+       installer's own UPDATE_INCOMPATIBLE where that check is skipped. Same cause, same two steps. */
+    if (kind === "keychange" || (kind === "failed" && a === "install" && b === "conflict")) {
+      sayKeyChanged(); return;
+    }
     state.updateState = "idle"; state.banner = null;
     /* A FAILURE AFTER A TAP IS ALWAYS SAID. This only spoke when the student had reached the banner through a
        manual check in Settings; an install that failed after he pressed the button on the banner cleared the
        banner and said nothing at all, which is exactly what he recorded on 1.5.28 - the ripple, then nothing.
        "Nothing newer" stays quiet unless he asked, because that is not news; "it did not install" is. */
-    if (kind === "failed") toast(t("update_fail") + (a ? " · " + String(a) : ""));
+    if (kind === "failed") toast(failureWords(a, b));
     else if (state.manualCheck) toast(t("up_to_date") + " · " + (String(b || a || "") || APP_VERSION));
     if (state.route === "settings") render(); else drawBanner();
     return;
@@ -1702,15 +1729,60 @@ window.__upd = function (kind, a, b, c) {
   else if (kind === "verifying" || kind === "installing" || kind === "confirm") state.updateState = "applying";
   else if (kind === "installed") state.updateState = "idle";
   else if (kind === "needsource" || kind === "noperm") { state.updateState = "ready"; toast(t("update_source")); }
-  else if (kind === "failed" || kind === "badhash" || kind === "keychange") {
-    state.updateState = "idle"; state.banner = null; toast(t("update_fail")); drawBanner(); return;
+  /* 'failed' and 'badhash' still say the retryable thing: a download can be retried, a wrong-hash file
+     can be fetched again, and a key mismatch - which cannot - is answered above. */
+  else if (kind === "failed") {
+    state.updateState = "idle"; state.banner = null; toast(failureWords(a, b)); drawBanner(); return;
+  }
+  else if (kind === "badhash") {
+    state.updateState = "idle"; state.banner = null; toast(t("upd_badhash")); drawBanner(); return;
   }
   if (state.route === "settings") render(); else drawBanner();
 };
 
+/* THE ONE UPDATE FAILURE THAT SAYS WHAT IT IS, AND WHAT TO DO.
+   The words for the reason are the native row's own (nativeui/UpdateRow.java), which said this
+   correctly and was unreachable while NATIVE_UI is false - so the build that could explain the problem
+   was never the build anybody was running. It lives in the page now, in both languages, with the two
+   steps that do work and both addresses they work from. */
+function sayKeyChanged() {
+  state.updateState = "blocked";
+  state.banner = null;
+  if (state.route === "settings") render(); else drawBanner();
+}
+
+/* WHICH FAILURE IT WAS, IN WORDS A PERSON CAN ACT ON.
+   The shell reports the step and a short code ('install'/'download', then 'net', 'storage', 'cancelled',
+   'blocked', 'invalid', 'statusN'). The page used to paste the step word onto the end of the sentence, so
+   a person read "could not reach the update right now · download" - the second half is the shell's own
+   name for what it was doing, and it also called a full disk a network problem. Each code with a known
+   cause now gets the sentence the native row already carried; the rest keep the retryable line, because
+   for a download most of them are. A key mismatch never reaches here - it is answered above. */
+function failureWords(a, b) {
+  if (b === "storage" || (a === "download" && b === "disk")) return t("upd_no_space");
+  if (b === "cancelled") return t("upd_cancelled");
+  if (a === "install") return t("upd_install_failed");
+  return t("update_fail");
+}
+
 function drawBanner() {
   const slot = document.getElementById("bannerSlot");
-  document.body.classList.toggle("has-banner", !!state.banner);
+  const blocked = state.updateState === "blocked";
+  document.body.classList.toggle("has-banner", !!(state.banner || blocked));
+  if (blocked) {
+    slot.innerHTML = `<div class="banner blocked" role="alert"><div class="tx">
+      <b>${t("upd_key_title")}</b>
+      <small>${t("upd_key_why")}</small>
+      <small>${t("upd_key_steps")}</small>
+      <small>${t("upd_key_keeps")}</small></div>
+      <div class="updlinks"><button class="go" id="updDl1">${t("upd_key_get")}</button>
+      <button class="go ghost" id="updDl2">${t("upd_key_mirror")}</button>
+      <button class="quiet" id="updOk">${t("upd_key_ok")}</button></div></div>`;
+    document.getElementById("updDl1").onclick = () => openDownload(UPDATE_DOWNLOAD_LINKS[0]);
+    document.getElementById("updDl2").onclick = () => openDownload(UPDATE_DOWNLOAD_LINKS[1]);
+    document.getElementById("updOk").onclick = () => { state.updateState = "idle"; drawBanner(); };
+    return;
+  }
   if (!state.banner) { slot.innerHTML = ""; return; }
   const v = state.banner;
   slot.innerHTML = `<div class="banner"><div class="tx"><b>${t("update_ready")} · ${v.version}</b>

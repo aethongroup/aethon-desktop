@@ -240,6 +240,17 @@ input{font-family:inherit}
 .banner .tx b{display:block;font-size:12px;color:#fff;font-weight:700}
 .banner .tx small{display:block;font-size:10.5px;color:var(--txt-55);margin-top:2px}
 .banner .go{background:var(--accent);color:#10251F;border-radius:11px;padding:8px 12px;font-size:11.5px;font-weight:800;flex:0 0 auto}
+/* the update that cannot install: the reason, the two steps, and the two addresses, in one card that
+   stays until it is dismissed - a toast is gone in two seconds and cannot carry a link */
+.banner.blocked{display:block}
+.banner.blocked .tx{width:auto}
+.banner.blocked .tx small{margin-top:3px;line-height:1.65}
+.banner .updlinks{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:9px}
+.banner .go.ghost{background:var(--accent-soft);border:1px solid var(--accent-line);color:var(--accent)}
+.banner .quiet{background:transparent;border:0;color:var(--txt-55);font-size:11px;padding:8px 4px}
+/* the accent as text on a pale page needs the ink, the same rule the day theme already applies to
+   .btn.ghost - the mint measured 1.4:1 against the light page */
+html[data-theme="light"] .banner .go.ghost{color:var(--accent-strong)}
 .sheet-wrap{position:absolute;inset:0;z-index:50;background:rgba(6,10,14,.5);display:flex;align-items:flex-end;backdrop-filter:blur(2px)}
 .sheet{width:100%;background:rgba(20,30,40,.92);border:1px solid var(--line);border-radius:22px 22px 0 0;padding:14px 18px 22px;backdrop-filter:blur(24px)}
 .sheet .grab{width:38px;height:4px;border-radius:2px;background:var(--hair);margin:0 auto 12px}
