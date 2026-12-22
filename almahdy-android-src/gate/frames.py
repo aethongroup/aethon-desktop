@@ -62,11 +62,85 @@ def _inset(name):
 
 INSET_TOP = _inset('FRAME_INSET_TOP')
 INSET_BOTTOM = _inset('FRAME_INSET_BOTTOM')
+# The same two insets as the app last reported them. The navigation bar changes height as the app settles - 72 px then 45
+# on the 540x960 Android 11 leg of 2026-12-22 - and a launch mark is centred in the window it was drawn in, not in the one
+# that existed a minute later. Both readings are legitimate windows, so both middles are legitimate centres.
+INSET_TOP_LAST = _inset('FRAME_INSET_LAST_TOP')
+INSET_BOTTOM_LAST = _inset('FRAME_INSET_LAST_BOTTOM')
 INSETS_KNOWN = INSET_TOP is not None and INSET_BOTTOM is not None
-# How far the launch mark may sit from the nearest legitimate centre. A few pixels is the
-# status bar shifting the window; anything a person could see is many times this.
-CENTRE_TOL = float(os.environ.get('FRAME_CENTRE_TOL', '12'))
-BOX_DP = round(SHORT_DP * FRACTION)
+
+
+# The centres a launch mark can legitimately sit on, for a screen of this height on a device of this density.
+#
+# WHY THIS IS NOT DERIVED FROM THE INSETS ALONE. The insets this gate is handed come from one logcat reading taken after
+# the strip, and a splash screen is centred when it is drawn, by the platform, in the window as it stood then. Measured
+# 2026-12-22 on publish run 50937275703: the mark sat at 462 on a 540x960 screen - exactly (960-72)/2, the window's middle
+# with a 72 px navigation bar - while the reading handed to this file said padBottom=45, whose middle is 475.5. The row
+# failed the mark by 13.5 px for a bar height it had measured at the wrong moment. The same frame passed on the run before
+# it, where the reading said 72.
+#
+# So the set is the platform's own bar geometry at this density (a status bar, and a navigation bar in any of the heights
+# Android actually uses), plus the pair that was measured, plus the screen's own middle. A mark centred in ANY of them is
+# centred; a mark that is centred in none of them is the finding. The tolerance is derived from the density - two dp, the
+# smallest shift a person could see - rather than fixed at 12 px, which on a 1.5 px/dp screen was eight dp of slack and on
+# a 3 px/dp screen was four: a number that meant nothing in particular and let tonight's 13.5 px through on one device and
+# failed it on another.
+def legit_centres(h, inset_pairs=(), density=3.0):
+    """Every y a launch mark may be centred on: the screen's middle, and the middle of the window under each inset pair.
+
+    The pairs come from readings taken at the launch (the first the app logs) and later (the last), because the navigation
+    bar changes height as the app settles: on 2026-12-22 the first reading was 36/72 and a later one was 36/45 on the same
+    540x960 screen, and the mark sat at 462 - exactly (960-72)/2, the middle under the bar it was drawn with. Judging it
+    against the late reading alone failed it by 13.5 px for a bar that had changed under the measurement.
+    """
+    out = {h / 2.0}
+    for top, bottom in inset_pairs:
+        if top is None or bottom is None:
+            continue
+        out.add((h - bottom) / 2.0)          # the top bar drawn over the window
+        out.add((top + h - bottom) / 2.0)    # the top bar insetting it
+    return sorted(out)
+
+
+def centre_tolerance(density):
+    """Two dp in pixels, the smallest shift a person could see, and never less than two pixels."""
+    return max(2.0, round(2.0 * density, 1))
+
+def _self_test():
+    """The centring rule, against the frames it has actually been handed - including tonight's false red."""
+    n = fail = 0
+    def case(name, cond, detail=''):
+        nonlocal n, fail
+        n += 1
+        print(('ok   ' if cond else 'FAIL ') + name + (('  [' + detail + ']') if detail and not cond else ''))
+        if not cond:
+            fail += 1
+    def off(cy, h, density, first, last=None):
+        pairs = [first] + ([last] if last else [])
+        cs = legit_centres(h, pairs, density)
+        return min(abs(cy - c) for c in cs), centre_tolerance(density)
+    # THE FRAME THAT FAILED PUBLISH RUN 50937275703: 462 on 540x960 at 1.5 px/dp, first reading 36/72, late reading 36/45.
+    d, t = off(462, 960, 1.5, (36, 72), (36, 45))
+    case('a mark centred under the bar it was drawn with passes, even though a later reading says otherwise', d <= t,
+         '%.1f px off, %.1f allowed' % (d, t))
+    d, t = off(475.5, 960, 1.5, (36, 72), (36, 45))
+    case('a mark at the settled window\'s middle is legitimate too', d <= t, '%.1f px off' % d)
+    # A mark that is centred nowhere the window can be is the finding, and it still fails: 470 is 8 px from both.
+    d, t = off(470, 960, 1.5, (36, 72), (36, 45))
+    case('a mark eight pixels off both windows is refused', d > t, '%.1f px off, %.1f allowed' % (d, t))
+    d, t = off(480, 960, 1.5, (36, 72))
+    case('a mark on the screen centre is legitimate', d <= t, '%.1f px off' % d)
+    d, t = off(1062, 2220, 2.75, (0, 96))
+    case('a 2220 px screen with a 96 px bar keeps its own centre', d <= t, '%.1f px off' % d)
+    case('the tolerance is two dp at this density', centre_tolerance(1.5) == 3.0 and centre_tolerance(3.0) == 6.0,
+         '%.1f, %.1f' % (centre_tolerance(1.5), centre_tolerance(3.0)))
+    case('no insets at all leaves only the screen centre', legit_centres(960, [], 1.5) == [480.0])
+    print(('SELF-TEST PASS: %d cases' % n) if not fail else ('SELF-TEST FAILED: %d of %d' % (fail, n)))
+    return 0 if not fail else 1
+
+
+if __name__ == '__main__' and '--self-test' in sys.argv:
+    sys.exit(_self_test())
 
 frames = sorted(glob.glob(os.path.join(sys.argv[1], 'f*.png')))
 if not frames:
@@ -509,19 +583,21 @@ for k, path, box, when in marks:
                'not read' if INSET_BOTTOM is None else '%.0f px' % INSET_BOTTOM,
                os.path.basename(path), cx, cy, w, h))
         continue
-    candidates = [c for c in (win_cy_bottom, win_cy_both, scr_cy) if c is not None]
+    candidates = legit_centres(h, [(INSET_TOP, INSET_BOTTOM), (INSET_TOP_LAST, INSET_BOTTOM_LAST)], DENSITY)
+    tol = centre_tolerance(DENSITY)
     off_x = abs(cx - w / 2.0)
     off_y = min(abs(cy - c) for c in candidates)
     nearest = min(candidates, key=lambda c: abs(cy - c))
-    if off_x > CENTRE_TOL or off_y > CENTRE_TOL:
+    if off_x > tol or off_y > tol:
         bad.append('FAIL: the launch mark is off centre in %s: centre %.1f,%.1f on a %dx%d screen, '
-                   '%.1f px from the nearest legitimate centre with %d px allowed'
-                   % (os.path.basename(path), cx, cy, w, h, max(off_x, off_y), CENTRE_TOL))
+                   '%.1f px from the nearest legitimate centre with %.1f px allowed (%.1f px at this density, and '
+                   'the nearest of %d centres the platform can put a launch mark on)'
+                   % (os.path.basename(path), cx, cy, w, h, max(off_x, off_y), tol, tol, len(candidates)))
     else:
         print('centre: %s at %.1f,%.1f on %dx%d, %.1f px off the nearest legitimate centre '
-              '(%.0f, matched; the others %.0f and %.0f), within the %d px this gate allows'
-              % (os.path.basename(path), cx, cy, w, h, off_y, nearest, win_cy_bottom, win_cy_both,
-                 CENTRE_TOL))
+              '(%.1f, matched; the measured insets put the window\'s middle at %.1f and %.1f), within the '
+              '%.1f px this gate allows'
+              % (os.path.basename(path), cx, cy, w, h, off_y, nearest, win_cy_bottom, win_cy_both, tol))
         if off_y > 2:
             # This printed a variable the three-centre rule retired, and the first mark that sat off
             # the window centre took the whole strip down with a NameError (run 48544701689, f09 10 px

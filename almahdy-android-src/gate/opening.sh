@@ -193,8 +193,17 @@ run_strip() {
   # the first read, so the run says which tool it could not find instead of measuring nothing.
   command -v adb >/dev/null 2>&1 \
     || { echo "COULD NOT RUN: adb is not on this machine, so the launch window's density, its insets and the strip were not measured - each read below hides its own stderr, and a missing tool would have arrived as an empty measurement"; exit 3; }
-  INSET_BOTTOM=$(adb logcat -d 2>/dev/null | tr -d '\r' | grep -o "padBottom=[0-9]*" | tail -1 | cut -d= -f2 || true)
-  INSET_TOP=$(adb logcat -d 2>/dev/null | tr -d '\r' | grep -o "padTop=[0-9]*" | tail -1 | cut -d= -f2 || true)
+  # BOTH ENDS OF THE READING, NOT JUST THE LAST. The navigation bar changes height as the app settles - on the 540x960
+  # Android 11 leg of 2026-12-22 the first insets the app logged were 36/72 and a later one was 36/45 - and the launch
+  # mark is centred in the window it was drawn in. Taking only the last reading judged that mark against a window that
+  # did not exist yet when it was drawn, and failed it by 13.5 px. Both are passed; frames.py treats both middles as
+  # legitimate and the screen's as a third.
+  INSET_BOTTOM_ALL=$(adb logcat -d 2>/dev/null | tr -d '\r' | grep -o "padBottom=[0-9]*" | cut -d= -f2 || true)
+  INSET_TOP_ALL=$(adb logcat -d 2>/dev/null | tr -d '\r' | grep -o "padTop=[0-9]*" | cut -d= -f2 || true)
+  INSET_BOTTOM=$(printf '%s\n' "$INSET_BOTTOM_ALL" | head -1)
+  INSET_TOP=$(printf '%s\n' "$INSET_TOP_ALL" | head -1)
+  INSET_BOTTOM_LAST=$(printf '%s\n' "$INSET_BOTTOM_ALL" | tail -1)
+  INSET_TOP_LAST=$(printf '%s\n' "$INSET_TOP_ALL" | tail -1)
   if [ -z "${INSET_BOTTOM:-}" ] || [ -z "${INSET_TOP:-}" ]; then
     # Two readings, and only an agreeing pair is used: a single dumpsys read is one sample, and an
     # inset read once is the kind of value this gate has been burned by (run 48463610931's permission
@@ -210,7 +219,7 @@ run_strip() {
     [ -n "${INSET_TOP:-}" ] || INSET_TOP=$(printf '%s' "$DUMPSYS_INSETS" \
       | sed -nE 's/.*statusBar[^0-9]*([0-9]+).*/\1/p' | head -1)
   fi
-  echo "launch window insets: status bar ${INSET_TOP:-not reported}, navigation bar ${INSET_BOTTOM:-not reported}"
+  echo "launch window insets: status bar ${INSET_TOP:-not reported}, navigation bar ${INSET_BOTTOM:-not reported} at the launch; ${INSET_TOP_LAST:-not reported}/${INSET_BOTTOM_LAST:-not reported} once the app had settled"
   FRAME_RC=0
   # The judge's own words are kept: whether it refused the strip because it never saw a launch, or
   # because the mark was absent from frames that did show one, are different facts and the caller
@@ -218,7 +227,7 @@ run_strip() {
   # were counted as 14 launches in which the mark never painted, and the gate ended on a red.
   FIRSTFRAME_MS=${FIRSTFRAME_MS:-} PAGE_PAINT_MS=${PAGE_PAINT_MS:-} \
   RUNNER_BASELINE_MS=${RUNNER_BASELINE_MS:-} PAGE_PAINT_PREV_MS=${PAGE_PAINT_PREV_MS:-} \
-  PAGE_PAINT_PREV_RUNNER_MS=${PAGE_PAINT_PREV_RUNNER_MS:-} FRAME_DENSITY=$DENSITY FRAME_FRACTION=$FRACTION FRAME_FILL=${FRAME_FILL:-#12161b} APP_ACTIVITY="$PKG/" FRAME_INSET_TOP=${INSET_TOP:-} FRAME_INSET_BOTTOM=${INSET_BOTTOM:-} python3 almahdy-android-src/gate/frames.py /tmp/frames "$EV/opening-first-launch.png" > /tmp/strip-out.txt 2>&1 || FRAME_RC=$?
+  PAGE_PAINT_PREV_RUNNER_MS=${PAGE_PAINT_PREV_RUNNER_MS:-} FRAME_DENSITY=$DENSITY FRAME_FRACTION=$FRACTION FRAME_FILL=${FRAME_FILL:-#12161b} APP_ACTIVITY="$PKG/" FRAME_INSET_TOP=${INSET_TOP:-} FRAME_INSET_BOTTOM=${INSET_BOTTOM:-} FRAME_INSET_LAST_TOP=${INSET_TOP_LAST:-} FRAME_INSET_LAST_BOTTOM=${INSET_BOTTOM_LAST:-} python3 almahdy-android-src/gate/frames.py /tmp/frames "$EV/opening-first-launch.png" > /tmp/strip-out.txt 2>&1 || FRAME_RC=$?
   cat /tmp/strip-out.txt | tee -a "$EV/verdict.txt"
 }
 

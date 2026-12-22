@@ -431,6 +431,8 @@ jobs:
           # machine does not launder that, and a build 9.7 percent slower over the old ceiling passes with the
           # ceiling printed as a warning. A rule that decides a publish has to be able to fail on its own.
           python3 almahdy-android-src/gate/page-paint-verdict.py --self-test
+          # The centring rule: the mark, the two windows it can be centred in, and a mark that is centred in neither.
+          python3 almahdy-android-src/gate/frames.py --self-test
           # What the adaptive foreground is, against the release on the route. The line goes into the release body, so
           # the sentence a person reads about the icon is the check's own, not a description of it. A cut that claims
           # the icon changed cannot ship a foreground identical to the last release's.
@@ -851,7 +853,15 @@ jobs:
           # with: a version number and the page that version opens are then tied
           # together in one report. If the site moved during the run, this says so
           # instead of the build looking green over a page nobody checked.
-          curl -fsS -o /tmp/page-end.html "$SITE/" || { echo "COULD-NOT-RUN: the store could not be read at the end of this run, so whether it still serves the page this build was ordered with was not measured. That is a fact about this runner's network or the host's availability, not a finding about the app."; exit 3; }
+          # WHICH HOST. On a gate run the store this build was ordered against is the one it embeds, so this reads it. On a
+          # publish run the app's page comes from the gate store and the LIVE store is still a version behind until the
+          # publish job deploys it - so reading the live store here compared the page against a host that had not been
+          # asked to move yet, and refused every honest publish (run 50937275703: "the store now serves
+          # a520574189babe1c8538ac126af0c160, not the d099e61d... this build was ordered with"). The live store is
+          # compared against the package after the deploy, by the publish job's own step, which is where it belongs.
+          PAGESRC="${PAGE_SITE:-$SITE}"
+          echo "the page this build was ordered with is read from $PAGESRC"
+          curl -fsS -o /tmp/page-end.html "$PAGESRC/" || { echo "COULD-NOT-RUN: the store could not be read at the end of this run, so whether it still serves the page this build was ordered with was not measured. That is a fact about this runner's network or the host's availability, not a finding about the app."; exit 3; }
           END=$(md5sum /tmp/page-end.html | cut -d' ' -f1)
           echo "page at the end of this run: $(stat -c%s /tmp/page-end.html) bytes md5 $END"
           echo "page this build was ordered with: $PAGE_MD5"
@@ -864,7 +874,7 @@ jobs:
             # edited in place; a page whose id moved is a different page. The refusal is the same either
             # way - the APK opens a page nobody checked - but which of the two happened is printed, so
             # the next reader is not left to guess whether a person needs to look at the site.
-            END_STAMP=$(curl -fsS "$SITE/version.json" 2>/dev/null | python3 -c 'import sys,json;d=json.load(sys.stdin);print(d.get("id") or d.get("b") or "")' 2>/dev/null) || END_STAMP=""
+            END_STAMP=$(curl -fsS "$PAGESRC/version.json" 2>/dev/null | python3 -c 'import sys,json;d=json.load(sys.stdin);print(d.get("id") or d.get("b") or "")' 2>/dev/null) || END_STAMP=""
             echo "content id at the end of this run: ${END_STAMP:-could not be read}"
             echo "content id this build was ordered with: ${PAGE_STAMP:-not recorded}"
             if [ -z "$END_STAMP" ]; then
@@ -874,7 +884,7 @@ jobs:
             else
               echo "  the page is a different build: ${PAGE_STAMP:-none} -> $END_STAMP, so a deploy published while this run was going"
             fi
-            echo "FAIL: the store now serves $END, not the $PAGE_MD5 this build was ordered with - the app opens a page nobody checked"
+            echo "FAIL: $PAGESRC now serves $END, not the $PAGE_MD5 this build was ordered with - the app opens a page nobody checked"
             exit 1
           fi
 
