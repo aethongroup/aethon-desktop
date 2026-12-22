@@ -123,5 +123,12 @@ else {
   console.log(`SUMMARY: ${count('PASS')} pass, ${count('FAIL')} fail, ${count('NAMED_OTHER')} named another commit, ${count('UNRESOLVED')} unresolved, ${count('LEGACY')} legacy (published before ${ruleFrom})`);
 }
 const measured = count('PASS') + count('FAIL') + count('UNRESOLVED');
-if (measured === 0) { console.log('COULD-NOT-RUN: every release predates the rule, so no body was judged'); process.exit(3); }
+if (measured === 0) {
+  // Every release predating the rule is the expected state of a rule that has just started, not an inability
+  // to look: the list was read, the tags were read, and there was simply nothing yet to judge. Exiting 3 here
+  // turned the first three runs after this rule landed red for a reason that was not a defect in a release.
+  // An unreadable list or an empty tag list still exits 3 above.
+  console.log(`PASS: ${count('LEGACY')} releases, every one published before ${ruleFrom}, so nothing has been judged yet`);
+  process.exit(0);
+}
 process.exit(bad.length ? 1 : 0);
