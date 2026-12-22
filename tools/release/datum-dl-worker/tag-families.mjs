@@ -73,5 +73,16 @@ export const FOREIGN_REPO_PRODUCTS = [
       + 'which is the repository its family prefix points at and where his download page and the app\'s own '
       + 'updater look. A redline-android-v* release cut in this repository matched no family prefix, so it '
       + 'was invisible to every route until the route watch redded on it (12 Dec 2026, removed 13 Dec).'
+  },
+  {
+    product: 'majlis',
+    repo: 'aethongroup/majlis-desktop',
+    why: 'MAJLIS publishes from its own repository under a bare v-prefix (v1.1.0 onward), and the router '
+      + 'names that repository on its majlis entry so its routes resolve there rather than against this one. '
+      + 'Nothing in this repository classifies those releases, and until this line existed every run of the '
+      + 'release-classification check failed with "majlis releases from aethongroup/majlis-desktop and is not '
+      + 'declared in FOREIGN_REPO_PRODUCTS" - a red that named the real fact and could not be cleared by any '
+      + 'product shipping, because the declaration was the thing missing. Written 2026-12-22, the day after '
+      + 'the router claimed the family (2026-12-21).'
   }
 ];
