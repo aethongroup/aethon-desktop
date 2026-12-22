@@ -167,8 +167,20 @@ L.push('## What this page cannot see');
 L.push('');
 L.push('A 429 served by the `*.workers.dev` edge **before** a Worker is invoked is in neither table below: `workers.dev` is not a zone, so it is not in the zone request counts, and a request refused at the edge is not an invocation, so it is not in the Workers counts. A `1027` on a `workers.dev` host is absent from this page by construction, not because it did not happen. Naming which client caused one needs the Worker to write its own Analytics Engine datapoint, or a Logpush job; neither exists for these hosts today.');
 L.push('');
+/* THE ZONE HALF IS NOT READ ON PURPOSE, AND THE PAGE SAYS SO. The Workers dataset answered the question this
+   page exists for - aethon-dl at 110,670 invocations in 24h, 4,600 an hour, zero errors, which is the
+   installed fleet asking for updates and not our checks. Reading the zones as well means widening
+   CF_API_TOKEN to zone analytics, and on 2026-12-22 that was considered and declined: a wider token is a
+   cost with no decision hanging on it. A gap left unexplained is a gap somebody later tries to fill, so it
+   is written here as a decision with its date rather than as a failure. */
+L.push('## The zone half is deliberately not read');
+L.push('');
+L.push('This page reads the account\'s Workers analytics, which answered the question it was built for. It does not read per-zone request counts: that needs `CF_API_TOKEN` widened to zone analytics, and on 2026-12-22 that was considered and declined - a wider token is a cost with no decision hanging on it, since the Workers dataset already names the volume. If a later question needs the zone half, the widening is a decision to take deliberately, not a gap to patch quietly.');
+L.push('');
 if (unread.length) {
   L.push('## COULD-NOT-RUN');
+  L.push('');
+  L.push('Datasets this run tried to read and could not. Each one is named, and none of them is reported as zero:');
   L.push('');
   for (const u of unread) L.push(`- ${u}`);
   L.push('');
@@ -181,7 +193,7 @@ L.push('## Requests per hour, per zone');
 L.push('');
 L.push('_Read with the limit above: these are zone numbers only. A 429 refused at the workers.dev edge is not among them._');
 L.push('');
-if (!zoneRows.length) L.push('_no zone was read_');
+if (!zoneRows.length) L.push('_No zone was read, and that is a decision rather than a failure - see "The zone half is deliberately not read" above._');
 for (const z of zoneRows) {
   const hours = new Map();
   let total = 0, n429 = 0;
