@@ -1,14 +1,10 @@
 {
  "locale": "az",
  "pack": "az.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 374,
  "translated": 357,
  "echoed": 17,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
  "origin": {},
  "reviewed_keys": []
 }

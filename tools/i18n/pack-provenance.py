@@ -168,10 +168,23 @@ def write_records(rows):
         # wrote that cell, which is the thing this file exists to hold.
         origin = dict(old.get('origin') or {})
         reviewed = list(old.get('reviewed_keys') or [])
-        rec = {'locale': r['locale'], 'pack': r['pack'], 'source': r['source'], 'engine': r['engine'],
+        # A FIELD THAT ASSERTS NOTHING IS NOT A RECORD. Until 2026-12-22 every pack whose header said nothing about
+        # its origin got source "unknown", engine null, evidence "no evidence in the pack" and origin_default
+        # "unknown" - so 96 IDENT files and 400 across the fleet read as diligence while recording nothing, and the
+        # interface told the reader "machine translation, may contain errors" on the strength of a file that had
+        # never established it. A missing field is honest; a field that says unknown is not. The measured counts
+        # stay - keys, translated, echoed, reviewed - because those are facts about the pack.
+        rec = {'locale': r['locale'], 'pack': r['pack'],
                'reviewed': r['reviewed'], 'keys': r['keys'], 'translated': r['translated'],
-               'echoed': r['echoed'], 'evidence': r['evidence'],
-               'origin_default': r['origin_default'], 'origin': origin, 'reviewed_keys': reviewed}
+               'echoed': r['echoed'], 'origin': origin, 'reviewed_keys': reviewed}
+        if r['source'] and r['source'] != 'unknown':
+            rec['source'] = r['source']
+        if r['engine']:
+            rec['engine'] = r['engine']
+        if r['evidence'] and r['evidence'] != 'no evidence in the pack':
+            rec['evidence'] = r['evidence']
+        if r['origin_default'] and r['origin_default'] != 'unknown':
+            rec['origin_default'] = r['origin_default']
         with open(r['record'], 'w', encoding='utf-8') as f:
             json.dump(rec, f, ensure_ascii=False, indent=1)
             f.write('\n')

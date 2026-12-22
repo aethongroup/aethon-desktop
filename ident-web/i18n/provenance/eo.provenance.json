@@ -1,14 +1,10 @@
 {
  "locale": "eo",
  "pack": "eo.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 374,
  "translated": 358,
  "echoed": 16,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
  "origin": {},
  "reviewed_keys": []
 }

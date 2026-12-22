@@ -1,14 +1,10 @@
 {
  "locale": "ku",
  "pack": "ku.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 374,
  "translated": 287,
  "echoed": 87,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
  "origin": {},
  "reviewed_keys": []
 }

@@ -1,14 +1,10 @@
 {
  "locale": "ka",
  "pack": "ka.json",
- "source": "unknown",
- "engine": null,
  "reviewed": false,
  "keys": 374,
  "translated": 362,
  "echoed": 12,
- "evidence": "no evidence in the pack",
- "origin_default": "unknown",
  "origin": {},
  "reviewed_keys": []
 }
