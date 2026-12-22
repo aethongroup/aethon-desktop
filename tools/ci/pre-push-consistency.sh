@@ -76,6 +76,19 @@ while [ $# -gt 0 ]; do
       out5=$(RULES_FILE="$d/ext" bash "$0" 2>&1); rc5=$?
       printf '%s' "$out5" | grep -q '^COULD-NOT-RUN-external (1)' || { echo "self-test FAILED: an external rule that could not run was not reported in its own bucket"; bad=1; }
       [ "$rc5" -eq 0 ] || { echo "self-test FAILED: an external rule that could not run refused a push (exit $rc5); a partial clone would be frozen by a tree this repository does not carry"; bad=1; }
+      # A RULE THAT WRITES WHAT IT READS IS NOT A CHECK. Measured 2026-12-22: derived-copies runs ident-console's
+      # build, which regenerates android/sentrix/assets/index.html in place, so each gate run left the tree
+      # different from the one the next run read and generated-copies flapped NEW RED, PASS, PASS, NEW RED on
+      # one unchanged commit. This proves both halves on a real tracked file: the rule is failed for it, and the
+      # bytes it changed are the bytes that are there afterwards.
+      probe=.gitignore
+      cp "$probe" "$d/probe.orig"
+      printf 'a rule that rewrites the file it reads|sh -c "echo mutated >> .gitignore"|\n' > "$d/mut"
+      out6=$(RULES_FILE="$d/mut" bash "$0" 2>&1); rc6=$?
+      printf '%s' "$out6" | grep -q '^FAIL  a rule that rewrites the file it reads' || { echo "self-test FAILED: a rule that changed the tree it reads was not failed"; bad=1; }
+      printf '%s' "$out6" | grep -q 'it rewrote the tree it reads' || { echo "self-test FAILED: the mutation was not named, so the reader cannot see what moved"; bad=1; }
+      cmp -s "$probe" "$d/probe.orig" || { echo "self-test FAILED: the runner did not put back the bytes a rule changed, so the next rule reads a different tree"; cp "$d/probe.orig" "$probe"; bad=1; }
+      [ "$rc6" -eq 1 ] || { echo "self-test FAILED: a rule that mutates its subject exited $rc6, not 1"; bad=1; }
       rm -rf "$d"
       [ "$bad" -eq 0 ] && echo "self-test passed: a passing rule passes, a failing rule fails, a rule's own reason reaches the lane, the count is right, and the run exits 1 so the commit stops, and a rule outside the push is skipped and named rather than failed"
       exit "$bad"
@@ -305,11 +318,30 @@ while IFS= read -r line; do
   fi
   ran=$((ran + 1))
   # 3 seconds of the lane's time is the budget per rule; a rule that needs more is a build, not a check.
-  if timeout 300 bash -c "$cmd" > "$TMP/out" 2>&1; then
+  # A RULE THAT WRITES WHAT IT READS IS NOT A CHECK. Measured 2026-12-22: derived-copies runs ident-console's
+  # build, which regenerates android/sentrix/assets/index.html in place, so every gate run left the tree
+  # different from the one the next run read - generated-copies reported NEW RED, PASS, PASS, NEW RED across
+  # four runs of one unchanged commit, and a verdict about its own last run is not a verdict about this one.
+  # The tracked bytes are snapshotted without touching the worktree (git stash create writes a commit), and
+  # whatever a rule changed is put back from that snapshot. A developer's own uncommitted edits survive,
+  # because they are in the snapshot instead of being checked out over.
+  before_tree=$(git stash create 2>/dev/null || true)
+  [ -n "$before_tree" ] || before_tree=$(git rev-parse HEAD 2>/dev/null || true)
+  timeout 300 bash -c "$cmd" > "$TMP/out" 2>&1; rule_rc=$?
+  touched=$(git diff --name-only "$before_tree" -- . 2>/dev/null | head -20)
+  if [ -n "$touched" ]; then
+    while IFS= read -r p; do
+      [ -n "$p" ] || continue
+      git checkout -q "$before_tree" -- "$p" 2>/dev/null || true
+      git reset -q -- "$p" 2>/dev/null || true
+    done <<< "$touched"
+    [ "$rule_rc" -eq 0 ] && rule_rc=97
+  fi
+  if [ "$rule_rc" -eq 0 ]; then
     passed=$((passed + 1))
     printf 'PASS  %s\n' "$name"
   else
-    rc=$?
+    rc=$rule_rc
     # Exit 3 is this repo's convention for COULD-NOT-RUN: the rule measured nothing (tools/ci/run-verdict.sh,
     # tools/release/ident-offline-executor.py). It is counted apart from a red, and it is not a pass. On
     # 2026-12-19 build-id exited 3 because eon's tree is not in that clone, and the gate printed the rule as
@@ -333,6 +365,11 @@ while IFS= read -r line; do
       failed=$((failed + 1)); failed_names="$failed_names
   - $name"
       printf 'FAIL  %s\n' "$name"
+      # Exit 97 is this runner's own code for "the rule rewrote the tree it reads". It is a failure and not a
+      # could-not-run: the rule measured something, and what it measured was a tree it had already changed.
+      if [ "$rc" -eq 97 ]; then
+        printf '      it rewrote the tree it reads, and the bytes were put back: %s\n' "$(printf '%s' "$touched" | tr '\n' ' ')"
+      fi
     fi
     # Every line the rule printed, verbatim and unfiltered. This used to grep for FAIL|Error|error|missing|
     # tracked|differ, so a rule whose words were COULD-NOT-MEASURE or COULD-NOT-RUN printed nothing and read
