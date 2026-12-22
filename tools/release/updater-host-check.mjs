@@ -72,7 +72,19 @@ if (stateArg) {
 
 // One predicate for every answer a route can give, so the three outcomes cannot drift apart:
 // a version is a pass, a throttle is not a verdict, everything else is the host not answering.
+// THE TWO 429s ARE NOT THE SAME FACT. A transient throttle clears in seconds and is worth three attempts; the
+// account limit (Cloudflare error code 1027) does not clear until the daily allowance resets, so retrying it
+// inside a run spends the run on failures and reports nothing. Measured 2026-12-22: three releases were blocked
+// in one evening by 1027, and each block cost a run that retried a limit that could not move.
+// The same limit is worded two ways depending on which host answers: the Worker sends the 17-byte body
+// "error code: 1027", and Cloudflare's own block page says "Error 1027" in a 53 KB HTML page. Both are the
+// account limit; matching only the first is why a live run called it a transient throttle and retried it.
+const ACCOUNT_LIMIT = /error code:?\s*1027|error\s*1027|\b1027\b|exceeded its (?:limits|daily)|account (?:is|has been) (?:suspended|limited)/i;
+
 export function judgeRoute(status, body) {
+  if (status === 429 && ACCOUNT_LIMIT.test(String(body))) {
+    return { kind: 'account-limit', detail: 'answered 429 with the account limit (Cloudflare error 1027), which does not clear until the daily allowance resets at 00:00 UTC (02:00 Africa/Cairo) - retrying it inside a run measures nothing' };
+  }
   if (status === 429) return { kind: 'throttled', detail: 'answered 429 (the host is rate-limiting requests)' };
   if (status !== 200) return { kind: 'bad', detail: 'answered ' + status + ' - ' + String(body).slice(0, 120).replace(/\s+/g, ' ') };
   let j;
@@ -89,6 +101,9 @@ if (args.includes('--selftest')) {
     [404, 'not found', 'bad'],
     [500, 'boom', 'bad'],
     [429, '<html>temporarily rate limited</html>', 'throttled'],
+    [429, 'error code: 1027', 'account-limit'],
+    [429, '<html><title>Access denied | Error 1027</title>error code: 1027</html>', 'account-limit'],
+    [429, '<html><body><h1>Error 1027</h1>This account has been temporarily limited.</body></html>', 'account-limit'],
   ];
   let wrong = 0;
   for (const [status, body, want] of cases) {
@@ -128,22 +143,45 @@ try { host = new URL(base).host; } catch {
 }
 console.log('update host from ' + source + ': ' + host);
 
-let bad = 0, throttled = 0;
+let bad = 0, throttled = 0, limited = 0;
+// A transient throttle is worth three attempts with backoff; the account limit is not attempted twice.
+const BACKOFF_MS = [2000, 5000, 10000];
+async function ask(url) {
+  let last;
+  for (let attempt = 0; attempt <= BACKOFF_MS.length; attempt++) {
+    let res, body;
+    try {
+      res = await fetch(url, { signal: AbortSignal.timeout(20000), headers: { 'user-agent': 'aethon-updater-check' } });
+      body = await res.text();
+    } catch (e) {
+      return { err: e };
+    }
+    const v = judgeRoute(res.status, body);
+    if (v.kind !== 'throttled') return { v };
+    last = v;
+    if (attempt < BACKOFF_MS.length) {
+      console.log('retrying in ' + BACKOFF_MS[attempt] / 1000 + 's: ' + url + ' answered 429 (attempt ' + (attempt + 1) + ' of ' + (BACKOFF_MS.length + 1) + ')');
+      await new Promise((r) => setTimeout(r, BACKOFF_MS[attempt]));
+    }
+  }
+  return { v: last };
+}
 for (const os of oses) {
   const url = base + '/version/' + product + '/' + os;
-  let res, body;
-  try {
-    res = await fetch(url, { signal: AbortSignal.timeout(20000), headers: { 'user-agent': 'aethon-updater-check' } });
-    body = await res.text();
-  } catch (e) {
-    console.log('FAIL: the update host ' + host + ' did not answer ' + url + ' (' + (e && e.cause && e.cause.code ? e.cause.code : e.message) + ') - an app asking this host can never see a release');
+  const { v, err } = await ask(url);
+  if (err) {
+    console.log('FAIL: the update host ' + host + ' did not answer ' + url + ' (' + (err && err.cause && err.cause.code ? err.cause.code : err.message) + ') - an app asking this host can never see a release');
     bad++;
     continue;
   }
-  const v = judgeRoute(res.status, body);
   if (v.kind === 'ok') { console.log('ok: ' + host + ' answers ' + product + '/' + os + ' ' + v.detail); continue; }
-  if (v.kind === 'throttled') {
+  if (v.kind === 'account-limit') {
     console.log('COULD-NOT-MEASURE: the update host ' + host + ' ' + v.detail + ' for ' + url + ' - nothing here is a verdict about the build');
+    limited++;
+    continue;
+  }
+  if (v.kind === 'throttled') {
+    console.log('COULD-NOT-MEASURE: the update host ' + host + ' ' + v.detail + ' for ' + url + ' after three attempts with backoff - nothing here is a verdict about the build');
     throttled++;
     continue;
   }
@@ -155,8 +193,11 @@ if (bad) {
   console.log('FAIL: ' + bad + ' of ' + oses.length + ' route(s) on ' + host + ' did not answer. A dead update host is red here; a reachable host with no newer build is green.' + (throttled ? ' ' + throttled + ' more were throttled and are not counted in that number.' : ''));
   process.exit(1);
 }
-if (throttled) {
-  console.log('COULD-NOT-MEASURE: ' + throttled + ' of ' + oses.length + ' route(s) on ' + host + ' answered 429, so whether the app can see a release is unmeasured. This is the host refusing to look, not the build being wrong: re-run when it answers.');
+if (limited || throttled) {
+  const why = limited
+    ? limited + ' of ' + oses.length + ' route(s) on ' + host + ' answered 429 with the account limit (Cloudflare error 1027). That limit resets with the daily allowance at 00:00 UTC, 02:00 Africa/Cairo, and no retry inside this run can move it.'
+    : throttled + ' of ' + oses.length + ' route(s) on ' + host + ' answered 429 after three attempts with backoff.';
+  console.log('COULD-NOT-MEASURE: ' + why + ' Whether the app can see a release is unmeasured; this is the host refusing to look, not the build being wrong.');
   process.exit(3);
 }
 console.log('PASS: every route the app asks on ' + host + ' answered with a version');
