@@ -3685,9 +3685,19 @@ jobs:
             }
             note "the decide step: is the feed behind this generation" "${{ needs.decide.result }}" "the run could not decide, so nothing after it was asked"
             note "the page and feed generation" "${{ needs.page.result }}" "decide said the feed was already current, or the generation refused itself"
+            # THE ROWS ABOVE THE VERDICT HAVE TO AGREE WITH IT. Measured 2026-12-22 on run 51128131409: the
+            # verdict printed "PUBLISHED THEN FAILED ... deployment https://1c034fb7.datum-l.pages.dev" and
+            # the table three lines above it still said "the deploy job did not publish, so the site had
+            # nothing to carry" and "NOT MEASURED - failure". The host was serving that generation while the
+            # summary denied it, which is the same defect the branch below was added to fix, one layer in.
+            if [ "${{ needs.deploy.outputs.uploaded }}" = "yes" ]; then
+              UPLOADED="published generation ${{ needs.deploy.outputs.deployment }}"
+            else
+              UPLOADED="did not publish"
+            fi
             note "the deploy of that generation" "${{ needs.deploy.result }}" "a newer generation superseded this one, or the page job did not produce one"
             note "the held-path check and the read-back" "${{ needs.deploy.result }}" "both run inside the deploy job, which did not run"
-            note "the site deploy" "${{ needs.site.result }}" "the deploy job did not publish, so the site had nothing to carry"
+            note "the site deploy" "${{ needs.site.result }}" "the deploy job $UPLOADED, so the site had nothing to carry"
             note "the alias and the edge read" "${{ needs.alias.result }}" "nothing was published for it to point at"
             echo "MEASURED $measured of $total"
             echo "| what | verdict | why not |"
