@@ -123,6 +123,7 @@ export function check(feed, releasesByRepo, families, sources = {}, defaultRepo 
      rather than never looked at. */
   const superseded = [];
   const unmeasured = [];
+  const unjudged = [];
   /* When the feed itself was generated. A row cannot name a file that did not exist yet, so an asset
      attached after this stamp is a fact about the ORDER of two jobs, not a stale row - and saying
      "stale" about it sends someone to re-pin a table that was right when it was written. Measured
@@ -181,7 +182,15 @@ export function check(feed, releasesByRepo, families, sources = {}, defaultRepo 
             else if (!superseded.some((x) => x.tag === c.tag)) superseded.push({ row: `${product}/${platform}`, tag: c.tag, published: c.published, why: s.why });
             return false;
           }
-          if (s.state === 'could-not-measure') { unmeasured.push({ row: `${product}/${platform}`, tag: c.tag, file: c.asset, why: s.why }); }
+          if (s.state === 'could-not-measure') {
+            unmeasured.push({ row: `${product}/${platform}`, tag: c.tag, file: c.asset, why: s.why });
+            /* AN UNMEASURED CANDIDATE DOES NOT COUNT AS ABLE TO SERVE. Until 2026-12-22 it was judged "as if it
+               can", which meant that under rate limiting a newer release this run could not read made the row
+               look CURRENT - the gate got quieter the harder it was pushed, and reported a healthier feed than
+               existed. A candidate that could not be read and is newer than the row makes the row unjudged: it
+               is not a pass and it is not a failure, it is COULD-NOT-MEASURE, and the run says so. */
+            if (newerThan(c, { tag: row.tag, published: row.published || '' })) unjudged.push({ row: `${product}/${platform}`, tag: c.tag, file: c.asset, why: s.why });
+          }
           return true;
         });
       }
@@ -194,6 +203,7 @@ export function check(feed, releasesByRepo, families, sources = {}, defaultRepo 
       for (const r of regressions) {
         out.regressions.push({ row: `${product}/${platform}`, names: row.tag, later: r.tag, published: r.published, file: r.asset });
       }
+      if (unjudged.some((u) => u.row === `${product}/${platform}`)) continue;
       const eligible = judged.filter((c) => !regressions.includes(c));
       if (!eligible.length) continue;
       const newest = eligible.reduce((best, c) => (newerThan(c, best) ? c : best), eligible[0]);
@@ -218,7 +228,7 @@ export function check(feed, releasesByRepo, families, sources = {}, defaultRepo 
       }
     }
   }
-  return { failures, late, skipped, unseen, unservable, superseded, unmeasured, regressions: out.regressions };
+  return { failures, late, skipped, unseen, unservable, superseded, unmeasured, unjudged, regressions: out.regressions };
 }
 
 async function readRepoReleases(repo) {
@@ -272,13 +282,25 @@ function zipRootNames(buf) {
   return names;
 }
 
+/* A 429 IS A STATEMENT ABOUT THE ACCOUNT'S RATE, NOT ABOUT THIS FILE, AND IT IS NEARLY ALWAYS TRANSIENT.
+   Measured 2026-12-22: one run of this assertion against the live feed collected eight 429s in a row - every
+   prism-web row - because every lane was regenerating at once. A single attempt turns a busy minute into eight
+   rows the gate cannot see, so the probe retries with backoff before it gives up, and says how many attempts it
+   made when it does. */
+const RETRY_DELAYS_MS = [1000, 4000];
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function webZipState(assetUrl) {
   try {
-    const res = await fetch(assetUrl, {
-      headers: { accept: 'application/octet-stream', ...(TOKEN ? { authorization: `Bearer ${TOKEN}` } : {}) },
-      signal: AbortSignal.timeout(120000)
-    });
-    if (!res.ok) return { state: 'could-not-measure', why: `the zip answered ${res.status}` };
+    let res;
+    for (let attempt = 0; ; attempt++) {
+      res = await fetch(assetUrl, {
+        headers: { accept: 'application/octet-stream', ...(TOKEN ? { authorization: `Bearer ${TOKEN}` } : {}) },
+        signal: AbortSignal.timeout(120000)
+      });
+      if (res.status !== 429 || attempt >= RETRY_DELAYS_MS.length) break;
+      await sleep(RETRY_DELAYS_MS[attempt]);
+    }
+    if (!res.ok) return { state: 'could-not-measure', why: `the zip answered ${res.status}${res.status === 429 ? ` after ${RETRY_DELAYS_MS.length + 1} attempts` : ''}` };
     const names = zipRootNames(Buffer.from(await res.arrayBuffer()));
     if (!names) return { state: 'could-not-measure', why: 'the zip central directory could not be read' };
     const missing = WEB_ROOT.filter((n) => !names.includes(n));
@@ -400,8 +422,15 @@ function selfTest() {
   ok(r.failures.length === 1 && r.failures[0].newest === 'forge-web-vaacfd55',
     'a newer zip that DOES carry the site at its root still makes the row stale - the fix cannot be used to hide a real one');
   r = check(webFeed, webReleases, webFamilies, {}, REPO, { 'forge-web-vaacfd55': { state: 'could-not-measure', why: 'the zip answered 403' } });
-  ok(r.failures.length === 1 && r.unmeasured.length === 1 && /403/.test(r.unmeasured[0].why),
-    'a zip that could not be read is recorded as unmeasured, and does not quietly become a pass');
+  /* CHANGED 2026-12-22, and the change is stricter rather than looser. This used to assert the row came out as a
+     FAILURE, because an unreadable newer zip was judged "as if it can serve". That made a rate-limited run report
+     a row as behind on evidence it did not have. The row is now unjudged: neither a pass nor a failure, and the
+     run exits 3 so nothing can quote it as a clean read. */
+  ok(r.failures.length === 0 && r.unmeasured.length === 1 && r.unjudged.length === 1 && /403/.test(r.unmeasured[0].why),
+    'a zip that could not be read leaves the row unjudged - not a pass, and not a failure on evidence nobody has');
+  r = check(webFeed, webReleases, webFamilies, {}, REPO, { 'forge-web-vaacfd55': { state: 'could-not-measure', why: 'the zip answered 429 after 3 attempts' } });
+  ok(r.unjudged.length === 1 && /429/.test(r.unjudged[0].why),
+    'a throttled zip is named as throttling in the row it left unjudged, so a busy minute is not read as a fault');
 
   /* THE AGE OF THE UNSERVABLE ZIP, which is the other half of that case. Run 50322218734 (2026-12-18) named
      forge-web-v242b36f - a release from a week earlier, already superseded - as a packaging defect to repack.
@@ -585,7 +614,7 @@ for (const list of Object.values(releases)) {
    50321735686, where the gate found 0 rows behind and then threw "regressions is not defined", so a correct tree
    was refused by the printer. A self-test that only drives check() cannot see that; the fixture below runs the
    whole CLI over a feed and asserts it exits 0. */
-const { failures, late, skipped, unseen, unservable, superseded, unmeasured, regressions } = check(feed, releases, record.families, record.raw, REPO, webServes);
+const { failures, late, skipped, unseen, unservable, superseded, unmeasured, unjudged, regressions } = check(feed, releases, record.families, record.raw, REPO, webServes);
 /* The lines about web zips, as a function, because the line a reader acts on is part of the behaviour: run
    50322218734 sent its reader to repack a release from a week earlier. Testable output, not a console.log. */
 export function webPackNotes(unservable, superseded) {
@@ -598,7 +627,26 @@ export function webPackNotes(unservable, superseded) {
 }
 for (const line of webPackNotes(unservable, superseded)) console.log(line);
 if (unmeasured.length) {
-  for (const u of unmeasured) console.error(`COULD-NOT-MEASURE ${u.tag}: ${u.why}, so whether it can serve ${u.row} was not measured; the row is judged as if it can.`);
+  /* ONE LINE FOR A RUN OF 429s. Eight identical refusals read as eight separate problems and send a reader
+     looking for eight causes; the fact is one - the account was rate-limited for a minute. */
+  const throttled = unmeasured.filter((u) => /\b429\b/.test(u.why));
+  for (const u of unmeasured) {
+    if (throttled.includes(u)) continue;
+    console.error(`COULD-NOT-MEASURE ${u.tag}: ${u.why}, so whether it can serve ${u.row} was not measured.`);
+  }
+  if (throttled.length) {
+    console.error(`COULD-NOT-MEASURE ${throttled.length} release(s) answered 429 after retrying (${throttled.map((u) => u.tag).join(', ')}), so the rows that depend on them were not measured. That is the account's rate for this minute, not ${throttled.length} separate faults.`);
+  }
+}
+/* A ROW NOBODY COULD JUDGE IS NOT GREEN. It is not a failure either - nothing was shown to be behind - so it is
+   exit 3, the same answer this file gives when a family was never read, and for the same reason: a run that did
+   not measure something must not be quoted later as one that found nothing wrong. */
+if (unjudged.length) {
+  for (const u of unjudged) {
+    console.error(`COULD-NOT-MEASURE ${u.row}: ${u.tag} is newer than the release this row names and its zip could not be read (${u.why}), so whether the row is behind was not measured. The row is neither a pass nor a failure.`);
+  }
+  console.error(`COULD-NOT-RUN: ${unjudged.length} row(s) could not be judged because a newer release could not be read, so this run says nothing about them.`);
+  process.exit(3);
 }
 console.log(`feed generated ${feed.generated || 'unknown'}; ${failures.length} row(s) behind, ${late.length} row(s) whose file attached after that generation, ${skipped.length} row(s) skipped, ${unseen.length} row(s) not judged`);
 if (late.length) {
