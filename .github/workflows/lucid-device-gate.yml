@@ -42,7 +42,10 @@ on:
         type: boolean
 
 permissions:
-  contents: read
+  # write, because this gate records its own verdict on the release it measured - the line the publisher
+  # reads before it may publish. With contents: read that write was refused and the step fell through its
+  # own `|| echo`, so on 2026-12-22 a NOT RUN and a COULD-NOT-RUN both left the release saying nothing.
+  contents: write
 
 concurrency:
   group: lucid-device-gate-${{ inputs.tag }}
