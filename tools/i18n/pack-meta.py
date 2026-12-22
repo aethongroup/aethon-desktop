@@ -115,7 +115,13 @@ def hand_claim_broken(meta, pack_path):
     if isinstance(claimed, int) and now is not None and now != claimed:
         return (claimed, now)
     return None
-SKIP = {'index.json', 'provenance.json', 'README.md'}
+# English is the source language, not a translation of one, so en is not a pack that owes a record of who
+# wrote it: the record would have to name an author for the key space itself. ORBIT's copy of this gate has
+# always skipped en.json for that reason, and this copy did not - so IDENT's en.json, landed on 2026-12-22 as
+# the product's English key space, was reported as a NEW pack that cannot say who wrote it. That is a false
+# defect: the file is the source, and a rule that demands an author for the source is a rule that cannot be
+# satisfied honestly. Every non-English pack that says nothing is still unrecorded and still fails.
+SKIP = {'index.json', 'provenance.json', 'README.md', 'en.json', 'en.js'}
 # A pack is a file named for a locale. LUCID keeps its side records in the same directory (origin.json,
 # complete.json, unreferenced.json, brand-debt.json) and counting those as packs with no _meta would report
 # four defects that are not packs at all - a count that is wrong in the direction of more work.
@@ -254,6 +260,7 @@ def main():
     unrecorded = []
     stale_hand = []
     scanned = set()
+    english_source = 0
     for r in rows:
         d = os.path.join(a.root, r['dir'])
         if not r['packs']:
@@ -261,6 +268,8 @@ def main():
         for f in glob.glob(os.path.join(d, '*.json')) + glob.glob(os.path.join(d, '*.js')):
             stem = os.path.basename(f).rsplit('.', 1)[0]
             if os.path.basename(f) in SKIP or not LOCALE.match(stem):
+                if os.path.basename(f) in ('en.json', 'en.js') and os.path.isdir(d):
+                    english_source += 1
                 continue
             ident = '%s|%s' % (r['product'], os.path.basename(f))
             scanned.add(ident)
@@ -311,6 +320,10 @@ def main():
     if bad:
         print('%d product(s) carry packs that cannot say who wrote them' % bad)
 
+    if english_source:
+        print('English source pack(s) not counted as translations: %d - en is the key space itself, not a '
+              'translation of one, so it owes no author. Named so the exemption is visible rather than silent.'
+              % english_source)
     new = [p for p in unrecorded if base is None or p not in base]
     # Only the packs this run actually looked at can be "recorded since": a scan of one directory must not
     # report the other products' baselined packs as fixed, which is what a plain set difference did.
