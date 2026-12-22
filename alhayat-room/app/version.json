@@ -1,9 +1,9 @@
 {
- "version": "1.5.65",
- "webVersion": "1.5.65",
+ "version": "1.5.66",
+ "webVersion": "1.5.66",
  "date": "2026-12-22",
  "notes": {
-  "ar": "الرسالة تقدر تترجع، صاحبها أو إدارة المركز بس. والإشارة بقت بتحمل حساب اللي بعتها، عشان المشاركة تفضل شغالة بعد ما السيرفر يتشدّد.",
-  "en": "A message can be taken back by its author or the centre's staff. A signal now carries the account that sent it, so screen sharing keeps working once the server stops accepting anonymous signals."
+  "ar": "الغرفة بقت محتاجة حساب عشان تسمع أو تشارك الشاشة، واللي على نسخة قديمة هيتحدّث لوحده.",
+  "en": "The room now needs an account to listen or share a screen. A build from before this release updates itself."
  }
 }

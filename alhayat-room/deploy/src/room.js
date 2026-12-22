@@ -97,6 +97,11 @@ export class Room {
     const tok = String(url.searchParams.get("token") || "");
     let accName = null;
     if (tok) { accName = (await this.ctx.storage.get("tok:" + tok)) || null; if (accName) name = accName; }
+    /* A STREAM NEEDS AN ACCOUNT. This used to open for anyone, which let a listener with no account read the
+       open room's history. The app already sends its token whenever it has one, and it reconnects after the
+       account syncs, so a cold start without a token simply connects a moment later. */
+    if (!accName) return new Response(JSON.stringify({ ok: false, error: "no_account" }),
+      { status: 401, headers: this.cors({ "content-type": "application/json" }) });
     /* groups are membership of the ACCOUNT, never the device: a second phone is in the same groups */
     const myGroups = accName ? await this.groupsFor(accName) : [];
     const acc0 = await this.ctx.storage.get("acc:" + String(name).toLowerCase());
@@ -256,20 +261,17 @@ export class Room {
     let body = {};
     try { body = await request.json(); } catch {}
     /* A signal's sender is a device, and a device belongs to the account whose token opened its stream.
-       The check below refuses a signal whose device cannot be tied to the caller's account - but only when
-       the caller sends a token at all. Builds already installed on students' phones do not send one, and
-       refusing them would take screen sharing away from every one of them, so a token-less signal is still
-       relayed. Closing this needs the client change first; see the note in the handoff. */
+       Both halves are now required: the caller must carry a token, and the device it claims must be one of
+       that account's connected devices. The client ships the token in the same release; a build that does
+       not send one gets 401 and its screen sharing stops, which is the price of the name being real. */
     const me = await this.accNameOf(body.token);
     const from = String(body.from || "");
-    if (body.token && !me) return new Response(JSON.stringify({ ok: false, error: "no_account" }),
+    if (!me) return new Response(JSON.stringify({ ok: false, error: "no_account" }),
       { status: 401, headers: this.cors({ "content-type": "application/json" }) });
-    if (me) {
-      let mine = false;
-      for (const c of this.clients.values()) if (c.device === from && c.acc === me) mine = true;
-      if (!mine) return new Response(JSON.stringify({ ok: false, error: "not_your_device" }),
-        { status: 403, headers: this.cors({ "content-type": "application/json" }) });
-    }
+    let mine = false;
+    for (const c of this.clients.values()) if (c.device === from && c.acc === me) mine = true;
+    if (!mine) return new Response(JSON.stringify({ ok: false, error: "not_your_device" }),
+      { status: 403, headers: this.cors({ "content-type": "application/json" }) });
     const to = body.to ? String(body.to) : null;
     for (const c of this.clients.values()) if (c.device === from) c.seen = Date.now();
     let sent = 0;
