@@ -230,7 +230,7 @@ jobs:
           # so a missing row does not blind the coverage it would otherwise be reported alongside.
           ROWS_RC=0
           node tools/release/assert-required-rows.mjs /tmp/site-feed.json || ROWS_RC=$?
-          echo "required-rows: exit $ROWS_RC (0 every row still there, 1 a row the snapshot carried is gone, 2 a product has no web row and no decision, 3 could not measure)"
+          echo "required-rows: exit $ROWS_RC (0 every row still there and the list is current, 1 a row the snapshot carried is gone, 2 a product has no web row and no decision, 3 could not measure, 4 the list is stale)"
           python3 - <<'PY'
           import json, re
           d = json.load(open('/tmp/site-feed.json'))
@@ -298,6 +298,12 @@ jobs:
             0) ;;
             1) echo "FAIL: a row the snapshot carried is gone from the feed, named above, so this run covered fewer rows than it did and its greens do not speak for the ones that went missing"; exit 1 ;;
             2) echo "FAIL: a product has no web row and no product decision, named above. This is the every-product-installs-from-the-browser rule, not coverage: every row this run was meant to check is present"; exit 1 ;;
+            # Added 2026-12-22. The rows the feed carries and the snapshot has never heard of used to be
+            # printed as "free, and checked": the watch did check them, but the file could sit at a ten-day-old
+            # set while "every product is on Windows, Android and Linux" was measured against it. The watch
+            # still checks every row; what this refuses is a completeness claim measured against a list
+            # nobody has refreshed. The fix is one commit adding the named pairs, with the reason in it.
+            4) echo "FAIL: the required-row list is stale - the feed carries rows it has never heard of, named above. The watch checked them; the coverage claim is measured against a list that is no longer the feed. Add them to tools/release/dl-required-rows.json in a commit"; exit 1 ;;
             *) echo "COULD-NOT-RUN: the required-row assertion answered $ROWS_RC, which is neither a pass nor either named failure, so nothing here says whether the routes were covered"; exit 3 ;;
           esac
           test "$RULES" -ge 40 || { echo "FAIL: the site's own feed yielded only $RULES rules, so this check would be weaker than the site"; exit 1; }

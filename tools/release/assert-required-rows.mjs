@@ -5,9 +5,16 @@
  * that disappears takes its own check with it and the run still prints green over whatever is left. That
  * is the one change the watch exists to catch, and it was the one it could not see.
  *
- * So: the pairs the feed carried on 2026-12-13 are written down in dl-required-rows.json, and every one of
- * them must still be there before anything is looped over. Rows added later are free - the watch checks the
- * feed plus this list - and a row that disappears is a red naming it.
+ * So: the pairs the feed carries are written down in dl-required-rows.json, and every one of them must
+ * still be there before anything is looped over. A row that disappears is a red naming it.
+ *
+ * AND THE LIST HAS TO BE CURRENT, NOT MERELY NON-SHRINKING. Until 2026-12-22 a row the feed carried and the
+ * file had never heard of printed as "free, and checked" - true of the watch, false of the claim it was
+ * feeding: "every product is on Windows, Android and Linux" was measured against a set written on
+ * 2026-12-13 while 17 of the feed's 90 rows had arrived since (every alhayat-room and hub row, datum-tv's
+ * Android one, ident's web one, and five of majlis's). So an unrecorded pair is exit 4 now, named, and the
+ * fix is one commit adding it with the reason. The watch already checks those rows either way; what the
+ * code refuses is a completeness sentence measured against a list nobody has refreshed.
  *
  * One rule here is a promise rather than a snapshot: every product must carry a web row, because "every
  * program installs from the browser" is what the user told people. Whether a product is exempt is read from
@@ -16,8 +23,9 @@
  * feed is the source that says a build is owed.
  *
  *   node tools/release/assert-required-rows.mjs /tmp/site-feed.json
- * exit 0 every required row is present / 1 a row the snapshot carried is gone / 2 a product has no web row
- * and no product decision / 3 the feed or the list could not be read.
+ * exit 0 every required row is present and the snapshot is current / 1 a row the snapshot carried is gone /
+ * 2 a product has no web row and no product decision / 3 the feed or the list could not be read /
+ * 4 the snapshot is stale - the feed carries rows it has never heard of.
  *
  * TWO ANSWERS THAT WERE ONE. Both a vanished row and a product with no web row used to exit 1, and the
  * workflow around this file turned that 1 into "this run covered fewer rows than the feed carried".
@@ -54,8 +62,13 @@ function webFamiliesFrom(text) {
   const out = {};
   for (const pm of m[1].matchAll(/^\s*"?([A-Za-z0-9_-]+)"?\s*:\s*\{([^}]*)\}/gm)) {
     const web = /web\s*:\s*(null|\[[^\]]*\])/.exec(pm[2]);
-    if (!web) continue;
-    out[pm[1]] = web[1] === 'null' ? [] : [...web[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]);
+    /* A PRODUCT WITH NO web KEY IS IN THE TABLE AND DECLARES NO WEB FAMILY - it is not missing from the
+       table. Measured 2026-12-22: majlis was added on 2026-12-21 as `{ repo, desk: ["v"] }` with no web key,
+       and this parser skipped it, so the run reported "it is not in the router's product table at all" -
+       a sentence about the table that was false, pointing a reader at the wrong file. The two states are
+       different and both are now read: absent from the table (undefined) versus present with no web
+       family ([]). */
+    out[pm[1]] = !web ? [] : (web[1] === 'null' ? [] : [...web[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]));
   }
   return out;
 }
@@ -82,9 +95,10 @@ const DECIDED_KINDS = new Set(['product_decision', 'release_policy']);
    comes first because a row that has gone is a route nobody is checking any more; a product with no web
    row is a product gap. They are different sentences to different people, and one code for both is how
    this run told its reader to hunt a missing row when a product had no web build. */
-function verdictCode(missingCount, gapCount) {
+function verdictCode(missingCount, gapCount, staleCount = 0) {
   if (missingCount > 0) return 1;
   if (gapCount > 0) return 2;
+  if (staleCount > 0) return 4;
   return 0;
 }
 
@@ -119,6 +133,13 @@ if ((IS_PROGRAM && process.argv.includes('--self-test'))) {
   ok(verdictCode(1, 0) === 1, 'a gone row is 1');
   ok(verdictCode(0, 2) === 2, 'a broken web rule is 2, not 1');
   ok(verdictCode(3, 4) === 1, 'both wrong answers 1, and the coverage failure is the one named first');
+  /* A LIST THAT HAS GONE STALE IS ITS OWN ANSWER. Rows the feed carries and the snapshot has never heard
+     of used to be printed as "free, and checked", so the file could sit at a ten-day-old set and the
+     completeness sentence would keep quoting it. Measured 2026-12-22: 17 of the feed's 90 rows were not in
+     the snapshot, including every alhayat-room and hub row and datum-tv's Android one. */
+  ok(verdictCode(0, 0, 3) === 4, 'a stale list is 4, not a pass');
+  ok(verdictCode(1, 0, 3) === 1, 'a gone row outranks a stale list');
+  ok(verdictCode(0, 2, 3) === 2, 'a broken web rule outranks a stale list');
   if (bad) { console.log(`self-test FAILED: ${bad} of ${n}`); process.exit(1); }
   console.log(`self-test: ${n} checks passed`);
   process.exit(0);
@@ -149,8 +170,16 @@ for (const [prod, body] of Object.entries(feed.products || {})) {
 const required = req.required_pairs || [];
 const missing = required.filter((p) => !have.has(p));
 const added = [...have].filter((p) => !required.includes(p)).sort();
-console.log(`required rows: ${required.length}, the feed carries ${have.size}, of which ${added.length} were not in the snapshot (free, and checked)`);
-if (added.length) console.log(`   new since the snapshot: ${added.join(", ")}`);
+console.log(`required rows: ${required.length}, the feed carries ${have.size}, of which ${added.length} are not in the snapshot`);
+if (added.length) {
+  /* THE SNAPSHOT MUST BE CURRENT, NOT MERELY NON-SHRINKING. A row the feed carries and the file has never
+     heard of used to be printed as "free, and checked", which is true of the watch and false of the claim:
+     "every product is on Windows, Android and Linux" was being measured against a set written on
+     2026-12-13 while 17 of the feed's 90 rows had arrived since. So an unrecorded pair is a red that names
+     itself, and the fix is one commit adding it - the watch still checks the row either way. */
+  console.error(`STALE: ${added.length} row(s) the feed carries are not in the snapshot taken ${req.taken_at}: ${added.join(", ")}`);
+  console.error(`   Add them to tools/release/dl-required-rows.json in a commit. The watch already checks them; what this refuses is a coverage claim measured against a list nobody has refreshed.`);
+}
 
 /* THE PROMISE, READ FROM BOTH SOURCES THAT KNOW IT. The router's table says whether a web row is expected;
    the feed's own products[<product>].unavailable.web says whether its absence is a decision or a gap. They are
@@ -189,13 +218,19 @@ if (req.web_everywhere) {
   console.log("the every-product-has-a-web-row rule is switched off in the required-row list");
 }
 
+if (added.length) {
+  failed = true;
+}
 if (missing.length) {
   failed = true;
   console.error(`FAIL: ${missing.length} row(s) the feed carried on ${req.taken_at} are gone: ${missing.join(", ")}`);
   console.error("   A row disappearing is a red, not a smaller green: the watch would otherwise stop checking it and still pass.");
 }
 if (failed) {
-  console.error(`RESULT: ${verdictCode(missing.length, gaps.length) === 1 ? 'a required row is gone, so this run covered fewer rows than the snapshot carried' : 'the every-product-has-a-web-row rule broke; every row this run was meant to check is present'}`);
-  process.exit(verdictCode(missing.length, gaps.length));
+  const code = verdictCode(missing.length, gaps.length, added.length);
+  console.error(`RESULT: ${code === 1 ? 'a required row is gone, so this run covered fewer rows than the snapshot carried'
+    : code === 2 ? 'the every-product-has-a-web-row rule broke; every row this run was meant to check is present'
+    : 'the snapshot is stale: the feed carries rows it has never heard of, so a completeness claim would be measured against an old list'}`);
+  process.exit(code);
 }
 console.log(`OK: every one of the ${required.length} rows in the snapshot is still in the feed`);
