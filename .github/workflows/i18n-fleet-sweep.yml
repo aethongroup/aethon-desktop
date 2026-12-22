@@ -1,0 +1,176 @@
+name: i18n fleet sweep
+
+# WHY THIS WORKFLOW EXISTS, AND WHY IT CLONES RATHER THAN READS THIS TREE.
+# Every i18n gate in this repository reads the product trees vendored here (lucid-web/i18n,
+# cortex/desk-src/app/i18n, prism/desk-src/app/i18n, eon-android-src/www/i18n). Three of the eight
+# products keep their source in private repositories - aethongroup/forge, aethongroup/ferry and the
+# REDLINE repositories - so a sweep run from a local clone of this repository can never see their packs.
+# Measured 2026-12-22: a sweep from a clone covered five products and reported the other three as
+# absences, and a report that lists absences beside results reads as a fleet-wide result. That is the
+# defect this job closes: it checks the private repositories out with a token, so the products stop
+# being absences, and it refuses to call a partial run a fleet result.
+#
+# NOT ON PUSH. This clones four private repositories and takes minutes; a copy of it on every push that
+# touches a pack would be noise nobody reads. Dispatch it, or add it to a schedule in the same change
+# that gives it a nightly budget.
+#
+# WHAT IT DOES NOT DO: it does not deploy, it does not write to any product tree, and it does not push.
+# It reads, counts, and fails.
+
+on:
+  workflow_dispatch:
+    inputs:
+      note:
+        description: 'why this sweep is being run, recorded in the log'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: i18n-fleet-sweep
+  cancel-in-progress: false
+
+jobs:
+  sweep:
+    name: Read every product repository, then check keys exactly
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check this tree out
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: The read token is present
+        id: tok
+        env:
+          ORG: ${{ secrets.FORGE_ORG_READ_TOKEN }}
+          REL: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -eu
+          umask 077
+          if [ -n "${ORG:-}" ]; then echo "using FORGE_ORG_READ_TOKEN"; printf '%s' "$ORG" > "$RUNNER_TEMP/read-token"
+          elif [ -n "${REL:-}" ]; then echo "using RELEASE_TOKEN"; printf '%s' "$REL" > "$RUNNER_TEMP/read-token"
+          else
+            echo "COULD-NOT-RUN: neither FORGE_ORG_READ_TOKEN nor RELEASE_TOKEN is set."
+            echo "Without one of them the private product repositories cannot be read, and a sweep that"
+            echo "cannot read them is the exact run this workflow exists to stop reporting as a fleet result."
+            exit 3
+          fi
+          echo "TOK=$RUNNER_TEMP/read-token" >> "$GITHUB_ENV"
+
+      - name: Clone every product repository, and write down which ones were read
+        run: |
+          set -u
+          mkdir -p "$RUNNER_TEMP/fleet"
+          : > "$RUNNER_TEMP/coverage.tsv"
+          token=$(cat "$TOK")
+          clone_one() {
+            name="$1"; repo="$2"
+            if git clone --depth 1 -q "https://x-access-token:${token}@github.com/${repo}.git" "$RUNNER_TEMP/fleet/$name" 2>"$RUNNER_TEMP/$name.err"; then
+              printf '%s\tread\t%s\n' "$name" "$repo" >> "$RUNNER_TEMP/coverage.tsv"
+              echo "read      $repo -> fleet/$name"
+            else
+              printf '%s\tunread\t%s\n' "$name" "$repo" >> "$RUNNER_TEMP/coverage.tsv"
+              echo "COULD NOT READ $repo: $(tail -n 2 "$RUNNER_TEMP/$name.err" | tr '\n' ' ')"
+            fi
+          }
+          clone_one forge     aethongroup/forge
+          clone_one ferry     aethongroup/ferry
+          clone_one redline   aethongroup/redline
+          clone_one overdrive aethongroup/overdrive
+          echo "--- coverage so far"
+          cat "$RUNNER_TEMP/coverage.tsv"
+
+      - name: The checker can still go red (its own fixtures, both directions)
+        run: python3 tools/i18n/exact-key-check.py --fixtures
+
+      - name: Every English pack in every tree the sweep could read, checked exactly
+        run: |
+          set -u
+          : > "$RUNNER_TEMP/results.tsv"
+          check_tree() {
+            label="$1"; tree="$2"
+            found=0
+            # Pack directories are discovered, not assumed: the private repositories keep their packs
+            # where their own authors put them, and a hard-coded path here would report a product clean
+            # because the path did not exist.
+            # KNOWN LIMIT, stated so it is not read as a pass: this looks for en.json. A product whose
+            # English source is a JavaScript pack (en.js) is recorded as exit 3, unchecked - it shows in
+            # the coverage table as a product this run did not answer for, never as a clean one.
+            while IFS= read -r en; do
+              found=$((found+1))
+              rel=$(dirname "${en#$tree/}")
+              printf '== %s  packs: %s\n' "$label" "$rel"
+              rc=0
+              python3 tools/i18n/exact-key-check.py --root "$tree" --packs "$rel" || rc=$?
+              printf '%s\t%s\t%s\n' "$label" "$rel" "$rc" >> "$RUNNER_TEMP/results.tsv"
+            done < <(find "$tree" -maxdepth 6 -type f -name en.json \
+                       -not -path '*/node_modules/*' -not -path '*/.git/*' 2>/dev/null | sort)
+            if [ "$found" -eq 0 ]; then
+              printf '%s\t-\t3\n' "$label" >> "$RUNNER_TEMP/results.tsv"
+              echo "NOT CHECKED $label: no en.json anywhere in the tree (read $found pack directories)"
+            else
+              echo "checked $label: $found English pack source(s)"
+            fi
+          }
+          for name in forge ferry redline overdrive; do
+            tree="$RUNNER_TEMP/fleet/$name"
+            if [ -d "$tree" ]; then check_tree "$name" "$tree"
+            else echo "NOT CHECKED $name: the repository was not read, so this run says nothing about it"; fi
+          done
+          # The vendored trees this repository already carries, checked the same way, so one run covers
+          # the public products too instead of needing a second workflow for them.
+          for name in lucid-web cortex prism eon-android-src orion-web ident-web; do
+            if [ -d "$name" ]; then check_tree "$name" "$PWD/$name"; fi
+          done
+
+      - name: Coverage, said out loud, and a partial run never passes
+        if: always()
+        run: |
+          set -u
+          echo "=============== i18n fleet sweep coverage"
+          read_n=0; total=0
+          if [ -f "$RUNNER_TEMP/coverage.tsv" ]; then
+            while IFS=$'\t' read -r name state repo; do
+              total=$((total+1))
+              if [ "$state" = "read" ]; then read_n=$((read_n+1)); fi
+              printf '  %-10s %-7s %s\n' "$name" "$state" "$repo"
+            done < "$RUNNER_TEMP/coverage.tsv"
+          fi
+          echo "  repositories read: $read_n of $total"
+          rows=0
+          if [ -f "$RUNNER_TEMP/results.tsv" ]; then rows=$(wc -l < "$RUNNER_TEMP/results.tsv"); fi
+          echo "  pack sources listed: $rows"
+          if [ "$rows" -gt 0 ]; then
+            awk -F'\t' '{print "  " $1 "  packs=" $2 "  exit=" $3}' "$RUNNER_TEMP/results.tsv"
+          fi
+          # A defect (exit 1 from the checker) is a red. A product that could not be read is not a pass
+          # and not a defect: it is a COULD-NOT-RUN, and the run must say so in a way that cannot be read
+          # as a green fleet.
+          defects=0; unchecked=0; checked=0
+          if [ "$rows" -gt 0 ]; then
+            defects=$(awk -F'\t' '$3==1' "$RUNNER_TEMP/results.tsv" | wc -l)
+            unchecked=$(awk -F'\t' '$3==3' "$RUNNER_TEMP/results.tsv" | wc -l)
+            checked=$(awk -F'\t' '$3!=3' "$RUNNER_TEMP/results.tsv" | wc -l)
+          fi
+          unread=0
+          if [ -f "$RUNNER_TEMP/coverage.tsv" ]; then unread=$(awk -F'\t' '$2=="unread"' "$RUNNER_TEMP/coverage.tsv" | wc -l); fi
+          echo "  checked: $checked  defective: $defects  unread repositories: $unread  unchecked products: $unchecked"
+          if [ "$defects" -gt 0 ]; then
+            echo "FAIL: $defects pack source(s) carry a key that does not exist exactly. Each is printed above with its file and line."
+            exit 1
+          fi
+          if [ "$checked" -le 0 ]; then
+            echo "COULD-NOT-RUN: not one pack source was checked, so this run answers nothing."
+            exit 3
+          fi
+          if [ "$unread" -gt 0 ] || [ "$unchecked" -gt 0 ]; then
+            echo "COULD-NOT-RUN: $unread repository(ies) could not be read and $unchecked product(s) had no English pack source."
+            echo "This run covers $checked pack source(s) and is NOT a fleet result. Do not report it as one."
+            exit 3
+          fi
+          echo "PASS: every key the interface asks for exists exactly, in every pack source this run could read."
