@@ -5271,3 +5271,20 @@ A check may still cancel itself: a run that has been overtaken is measuring a tr
 and seventeen hygiene runs queued in seventy minutes measured the same tree seventeen times. The
 distinction is not "check or publish" in the abstract, it is whether a cancelled run can leave a
 surface or a version in a state someone else will read.
+
+## A guard must know whether a file is written by the build or carried by the repository.
+
+The two absences mean opposite things. A missing file that the build writes means nothing was built. A
+missing file the repository carries means something was lost. Reporting the first as the second sends a
+reader to inspect a file that never existed, and reporting the second as the first lets a lost file sit
+there looking like a build that has not run yet.
+
+  before deciding what an absence means, say which kind of file it is. The guard in
+  cortex/site-src/tools/guard-build-stamp.mjs asks it in its own header, and the same question belongs
+  in every guard that reads a path: is this path produced here, or does the repository carry it?
+
+This is the shape of most of the reds read on 2026-12-22, in different clothes: a manifest compared
+against files beside it rather than against what the build emits; a namespace gate that reported "not
+measured" for a product whose loader it could not see; a tag read that said "not on the remote" for a
+remote it never asked; a deploy that failed on a tool refusing to start while every gate above it was
+green. Each one was a fact about the instrument reported as a fact about the world.
