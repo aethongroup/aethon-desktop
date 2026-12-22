@@ -3649,6 +3649,16 @@ const versionDir = join(OUT, 'version');
 mkdirSync(versionDir, { recursive: true });
 const all = {};
 const availabilityGaps = [];
+/* AN ALIAS GETS A ROW OF ITS OWN IN THE FEED, because the rules generated for it have to be justified by
+   something the feed names. /dl/orbit/<os> points at ORION's assets, and without an orbit row the link gate read
+   those six rules as pointing at "an asset nothing here names" - correct, from where it was looking. The row is a
+   copy of the target's, with the alias's own name on it, so the two names cannot drift. */
+const addAliasRows = () => {
+  for (const [alias, target] of Object.entries(ALIASES)) {
+    if (!all[target] || all[alias]) continue;
+    all[alias] = Object.assign({}, all[target], { product: alias, alias_of: target });
+  }
+};
 /* Rows whose file the door would not hand out for the same release. Empty on a healthy generation; a name here
    stops the run, because a page that names one file and a door that serves another is the defect a person
    cannot see and a phone cannot survive. */
@@ -4644,6 +4654,7 @@ const freshness = {
   time_backstop: staleAfter,
   time_backstop_means: 'may be behind. It cannot mean "current": a document cannot see a release it was not built with',
 };
+addAliasRows();
 const versionsBody = JSON.stringify({ generated, staleAfter, freshness, generator: GENERATOR, version_parity: parity, products: all, parts }, null, 2) + '\n';
 // A windowed generation cannot write the served report, but the tree it deploys must still carry one:
 // the last full read travels with it, or the site answers 404 for /duplicate-names.json (measured
@@ -5595,6 +5606,7 @@ if (ASSETS_OUT) {
        the write that runs when --edge-from-worker is passed, which is exactly what the publisher passes.
        Two writers of one document is the shape that lets a field exist in the generation and vanish from
        the artifact; both write the same body now. */
+    addAliasRows();
     writeFileSync(join(OUT, 'versions.json'), JSON.stringify({ generated, staleAfter, doorMaxAgeSeconds: DOOR_MAX_AGE_SECONDS, freshness, generator: GENERATOR, version_parity: parity, products: all, parts }, null, 2) + '\n');
     /* The page was rendered before the Worker was asked, so it offered rows the feed had not judged yet:
        on 2026-12-12 one generation's page advertised the FORGE 1.0.38 installer eleven times while its
