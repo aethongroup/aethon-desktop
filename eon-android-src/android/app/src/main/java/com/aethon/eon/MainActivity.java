@@ -146,6 +146,33 @@ public class MainActivity extends BridgeActivity {
        safe-area padding from env(safe-area-inset-*), so the cutout, the rounded corners and the gesture area
        still keep content clear; hiding the bars does not mean running content off the edge. Android brings
        the bars back on a swipe from the edge, which is the expected behaviour, so nothing here traps them. */
+    /* The last numbers the window reported, kept so they can be handed over again once the page can take
+       them: the first insets arrive during the first layout, which is usually before the document exists,
+       and a call into a page that is still loading is dropped. */
+    private int lastInsetT = -1, lastInsetR = -1, lastInsetB = -1, lastInsetL = -1;
+
+    private void pushInsetsToPage(int t, int r, int b, int l) {
+        lastInsetT = t; lastInsetR = r; lastInsetB = b; lastInsetL = l;
+        pushLastInsets();
+    }
+
+    /* The page pads; the shell only measures. It used to leave the whole job to env(safe-area-inset-*), which
+       on Android describes the display cutout and nothing else - 0 on a phone without a notch, whatever the
+       status bar takes - so the top row sat under the bar on every such phone. These are device pixels: the
+       page divides by devicePixelRatio at this boundary and nowhere else. */
+    private void pushLastInsets() {
+        try {
+            if (getBridge() == null || getBridge().getWebView() == null) return;
+            if (lastInsetT < 0) return;
+            final WebView wv = getBridge().getWebView();
+            final String js = "window.__aethonInsets&&window.__aethonInsets({top:" + lastInsetT
+                    + ",right:" + lastInsetR + ",bottom:" + lastInsetB + ",left:" + lastInsetL + "})";
+            wv.post(new Runnable() { public void run() {
+                try { wv.evaluateJavascript(js, null); } catch (Throwable t) {}
+            } });
+        } catch (Throwable t) {}
+    }
+
     private void goFullscreen() {
         try {
             android.view.Window w = getWindow();
@@ -276,6 +303,11 @@ public class MainActivity extends BridgeActivity {
                     if (once) return;
                     once = true;
                     mark("webview-first-frame");
+                    /* The insets usually arrive before this frame, and a call into a page that has not drawn
+                       yet is dropped. PRISM measured exactly that on its own shell. Now that the page can
+                       take the numbers, the last ones are handed over the moment it has something to take
+                       them. */
+                    pushLastInsets();
                     wv.post(new Runnable() {
                         public void run() {
                             try { wv.getViewTreeObserver().removeOnDrawListener(holder[0]); } catch (Throwable t) {}
@@ -318,6 +350,23 @@ public class MainActivity extends BridgeActivity {
                                     + " padded=page measured=flags");
                         }
                     } catch (Throwable t) { android.util.Log.i("EONInsets", "insets unreadable: " + t); }
+                    /* THE NUMBERS GO TO THE PAGE, WHICH IS WHAT PADS. Until this line the listener measured and
+                       returned the insets untouched, and the page had nothing but env(safe-area-inset-*) -
+                       which on Android is the display cutout and nothing else: 0 on a phone without a notch,
+                       whatever the status bar takes. Device pixels, not CSS: the page divides by its own
+                       devicePixelRatio at this boundary (window.__aethonInsets in web/public/index.html). */
+                    try {
+                        int t2, r2, b2, l2;
+                        if (android.os.Build.VERSION.SDK_INT >= 30) {
+                            android.graphics.Insets sb = in.getInsets(android.view.WindowInsets.Type.systemBars()
+                                    | android.view.WindowInsets.Type.displayCutout());
+                            t2 = sb.top; r2 = sb.right; b2 = sb.bottom; l2 = sb.left;
+                        } else {
+                            t2 = in.getSystemWindowInsetTop(); r2 = in.getSystemWindowInsetRight();
+                            b2 = in.getSystemWindowInsetBottom(); l2 = in.getSystemWindowInsetLeft();
+                        }
+                        pushInsetsToPage(t2, r2, b2, l2);
+                    } catch (Throwable t) { android.util.Log.i("EONInsets", "push failed: " + t); }
                     return in;
                 }
             });
