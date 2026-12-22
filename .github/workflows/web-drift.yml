@@ -113,7 +113,10 @@ jobs:
             site: https://prism-axd.pages.dev
             tag_prefix: prism-android-v
             workflow: prism-build-android.yml
-            tree: prism/desk-src/app/build.gradle
+            # The guard reads the file the CUT reads. It named prism/desk-src/app/build.gradle, which is the web
+            # app and has no build.gradle at all, so the guard could only ever answer COULD-NOT-RUN - a reader
+            # pointed at a path that does not exist reports the same thing as a product with no version.
+            tree: prism-android-src/app/build.gradle
             inputs_style: prism
             payload_prefix: prism-payload-
             manifest: prism-payload-manifest.json
