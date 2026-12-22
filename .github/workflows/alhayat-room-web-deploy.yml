@@ -256,6 +256,12 @@ jobs:
           # feature off through a var is an explicit value, never its absence. Measured 2026-12-22: AH_MAKTAB
           # was removed from wrangler.jsonc, this step deployed green, and the live script still carried "1"
           # and the office stayed open. The step below names any such difference on every deploy.
+          # AND A SECRET MOVES SLOWER THAN A DEPLOY. Measured 2026-12-22 while closing the office inbox:
+          # after the secret was written, the new value was not visible to requests for about thirty seconds,
+          # because the Durable Object keeps the env it started with until it moves. A check that reads a
+          # secret back a second after writing it therefore reads the OLD value, and reports either a false
+          # pass or a false failure depending on which way it is written. Assert on the behaviour that
+          # depends on the secret, or wait for the object to move - never on the secret's own presence.
           # --tag records the commit on the version, which is what the lineage guard above reads on the next
           # deploy: a Worker whose deployments carry no tag cannot be compared with anything, and the page's
           # own "build" is a content id, not a commit.
