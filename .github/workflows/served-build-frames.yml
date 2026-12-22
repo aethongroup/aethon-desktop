@@ -70,6 +70,26 @@ jobs:
           got="$(sha256sum "artefact/${{ inputs.asset }}" | cut -d' ' -f1)"
           [ "$got" = "${{ inputs.sha256 }}" ] || { echo "FAIL: the artefact is $got, not the one this run was told to photograph"; exit 1; }
           echo "artefact verified: ${{ inputs.asset }} sha256 $got"
+      - name: The deployment says which build it is, or nothing is photographed
+        # The caller names the release; this asks the deployment. A frame is only a picture of the shipped
+        # build if the page being photographed says the same build id as the tree on that release, and a page
+        # that cannot say what it is refuses the run rather than producing a picture nobody can attribute.
+        run: |
+          set -uo pipefail
+          case "${{ inputs.asset }}" in
+            *.zip) unzip -q "artefact/${{ inputs.asset }}" -d tree || { echo "COULD-NOT-RUN: the asset would not unpack"; exit 3; } ;;
+            *.tar.gz|*.tgz) mkdir -p tree && tar xzf "artefact/${{ inputs.asset }}" -C tree || { echo "COULD-NOT-RUN: the asset would not unpack"; exit 3; } ;;
+            *) echo "COULD-NOT-RUN: ${{ inputs.asset }} is not a web tree this step can read, so the served build cannot be tied to it"; exit 3 ;;
+          esac
+          node tools/release/served-build-id.mjs --url "${{ inputs.url }}" --tree tree --json > /tmp/build-id.json
+          r=$?
+          cat /tmp/build-id.json || true
+          case "$r" in
+            0) echo "BUILD_ID=$(jq -r .served /tmp/build-id.json)" >> "$GITHUB_ENV"
+               echo "PASS: the deployment serves $(jq -r .served /tmp/build-id.json) and so does the release tree" ;;
+            3) echo "COULD-NOT-RUN: the served page does not say what build it is, so no frame may be called a picture of it"; exit 3 ;;
+            *) echo "FAIL: the deployment is not serving the release tree this run names"; exit 1 ;;
+          esac
       - name: The capture's own cases run before it is trusted to capture
         run: node tools/release/served-frames.mjs --selftest
       - uses: actions/setup-node@v4
@@ -101,8 +121,9 @@ jobs:
             mkdir -p "shots/w$w" && mv shots/served-$w.png "shots/w$w/" 2>/dev/null || true
             node tools/release/frame-provenance.mjs --write --dir "shots/w$w" \
               --tag "${{ inputs.tag }}" --asset "${{ inputs.asset }}" --asset-sha256 "${{ inputs.sha256 }}" \
-              --width "$w" --asset-file "artefact/${{ inputs.asset }}"
-            node tools/release/frame-provenance.mjs --check --dir "shots/w$w" --asset-file "artefact/${{ inputs.asset }}"
+              --build-id "$BUILD_ID" --width "$w" --asset-file "artefact/${{ inputs.asset }}"
+            node tools/release/frame-provenance.mjs --check --dir "shots/w$w" --asset-file "artefact/${{ inputs.asset }}" \
+              --build-id "$BUILD_ID"
           done
           find shots -type f | sort
       - name: A picture with no provenance must not leave this job

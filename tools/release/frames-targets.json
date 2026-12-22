@@ -1,0 +1,57 @@
+{
+ "_note": [
+  "Which products the served-build frame clock photographs, and what it needs to do it: the served page, the",
+  "release tag whose web tree that deployment serves, the asset on that release, and the sha256 that asset must",
+  "have. The capture refuses a frame whose page does not name the same build id as the tree, so a row here is a",
+  "promise that the two can be tied together.",
+  "A row with pointed=false is NAMED in every run with what it needs. Do not delete a row to make the list look",
+  "finished: a product silently absent from a green table is how 'these pictures are of the shipped build' stayed",
+  "unmeasured while frames were sent."
+ ],
+ "targets": [
+  {
+   "label": "PRISM",
+   "pointed": true,
+   "url": "https://prism-axd.pages.dev",
+   "tag": "prism-web-vcfbb1ee",
+   "asset": "prism-vcfbb1ee-web.zip",
+   "sha256": "f9f38350a8f91b071bb20936f8b966992ce551d3208226f90dd3a44d4810a1f8",
+   "verified": "2026-12-22 15:07: the served version.json says build vcfbb1ee and the release tree's version.json says vcfbb1ee"
+  },
+  {
+   "label": "LUCID",
+   "pointed": false,
+   "needs": "the site now serves build v1f057f8 (version.json, read 2026-12-22 15:07) and the newest web tree asset is lucid-web-v1.10.121-4c93ad0-sf869492 (v4c93ad0); the clock refuses to photograph a deployment that is not the release it names, so this row waits for the asset that matches what is served"
+  },
+  {
+   "label": "IDENT",
+   "pointed": false,
+   "needs": "the served page is the Worker console, whose id is the console page id (ident-console/...), not the ident-web tree's build; a row needs the served URL that is a deployment of the web zip, or a console-to-tree identity the capture can compare"
+  },
+  {
+   "label": "FORGE",
+   "pointed": false,
+   "needs": "a release asset holding the web tree the site deploys (the site says build v82ad551; no forge web tree asset is published in the newest forty releases)"
+  },
+  {
+   "label": "CORTEX",
+   "pointed": false,
+   "needs": "a release asset holding the site tree; the site deploys from cortex/site-src and publishes no web zip"
+  },
+  {
+   "label": "EON",
+   "pointed": false,
+   "needs": "a release asset holding the web tree (eon-web publishes a zip on some cuts, none in the newest forty releases)"
+  },
+  {
+   "label": "PRISM",
+   "pointed": false,
+   "needs": "a release asset holding the web tree; prism-payload-v* carries one, and the served page's build id has not been tied to it yet"
+  },
+  {
+   "label": "NUR",
+   "pointed": false,
+   "needs": "a release asset holding the web tree; nur-web-v283 is the served stamp and no asset names it"
+  }
+ ]
+}

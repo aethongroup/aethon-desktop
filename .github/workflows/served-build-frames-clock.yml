@@ -1,0 +1,66 @@
+name: Served build frames on a clock
+
+# Audit row 19. The capture existed and could prove a frame's provenance, but it only ran when a person
+# dispatched it, so a delivery could go out with hand-taken screenshots of a tree nobody served. This puts it
+# on a clock: every target in tools/release/frames-targets.json is photographed through the capture workflow,
+# and a product that is not ready to be photographed is NAMED with what it needs, not skipped silently.
+#
+# The capture itself refuses to produce a frame when the served page does not say what build it is, or when the
+# page and the release tree disagree. This workflow only decides who gets photographed.
+
+on:
+  schedule:
+    - cron: '23 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      only:
+        description: 'One product label from the targets file. Empty means every pointed target'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  actions: write
+  contents: read
+
+concurrency:
+  group: served-build-frames-clock
+  cancel-in-progress: false
+
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/release/frames-targets.json
+          sparse-checkout-cone-mode: false
+      - name: Every target is photographed, or named as unmeasured with what it needs
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ONLY: ${{ inputs.only }}
+        run: |
+          set -uo pipefail
+          r=0; pointed=0; named=0
+          for row in $(jq -r '.targets[] | @base64' tools/release/frames-targets.json); do
+            j() { printf '%s' "$row" | base64 -d | jq -r "$1"; }
+            label=$(j .label)
+            if [ -n "${ONLY:-}" ] && [ "$label" != "$ONLY" ]; then continue; fi
+            if [ "$(j .pointed)" != "true" ]; then
+              echo "UNMEASURED $label: $(j .needs)"
+              named=$((named+1)); continue
+            fi
+            gh workflow run served-build-frames.yml --repo "$GITHUB_REPOSITORY" \
+              -f label="$label" -f url="$(j .url)" -f tag="$(j .tag)" \
+              -f asset="$(j .asset)" -f sha256="$(j .sha256)" \
+              || { echo "FAIL: could not dispatch the capture for $label"; r=1; }
+            echo "dispatched $label: $(j .url) at $(j .tag)"
+            pointed=$((pointed+1))
+          done
+          echo "SUMMARY: $pointed photographed, $named named as unmeasured"
+          if [ "$pointed" = "0" ]; then
+            echo "COULD-NOT-RUN: no target was pointed, so no picture of a served build was taken"
+            exit 3
+          fi
+          exit $r

@@ -6,15 +6,16 @@
  * from a preview tree and a frame from the shipped build are indistinguishable a week later. Audit row 25b.
  *
  * So a frame carries its provenance in two places: the file name and a sidecar beside it. The sidecar names the
- * release tag, the asset, the sha256 of that asset, the width, and the sha256 of the frame itself. A delivery
+ * release tag, the asset, the sha256 of that asset, the BUILD ID THE DEPLOYMENT SAID IT WAS SERVING (read by
+ * served-build-id.mjs, never typed in by the caller), the width, and the sha256 of the frame itself. A delivery
  * step calls --check and refuses a directory where any frame is missing its sidecar, where the sidecar names a
  * different asset than the bytes on disk, or where the frame's own hash is not the one recorded - so a picture
  * cannot be swapped after the fact either.
  *
  * Usage:
  *   frame-provenance.mjs --write --dir shots --tag ident-v2.2.77 --asset IDENT-Setup-2.2.77.exe \
- *     --asset-sha256 <hex> --width 1440 --asset-file /tmp/artefact.exe
- *   frame-provenance.mjs --check --dir shots [--asset-file /tmp/artefact.exe]
+ *     --asset-sha256 <hex> --build-id v70e850a27fdf --width 1440 --asset-file /tmp/artefact.exe
+ *   frame-provenance.mjs --check --dir shots [--asset-file /tmp/artefact.exe] [--build-id <id>]
  *   frame-provenance.mjs --selftest
  *
  * Exit: 0 everything named and consistent, 1 a frame is unattributed or disagrees, 3 nothing to check.
@@ -39,7 +40,7 @@ function write(dir, meta, assetFile) {
   if (assetFile) meta.asset_sha256_measured = sha256(readFileSync(assetFile));
   for (const f of frames(dir)) {
     const stem = basename(f, extname(f));
-    const want = `${meta.tag}_${meta.asset}_${meta.width}_${stem}${extname(f)}`;
+    const want = `${meta.tag}_${meta.asset}_b${meta.build_id}_${meta.width}_${stem}${extname(f)}`;
     const to = join(dir, want);
     if (to !== join(dir, f)) renameSync(join(dir, f), to);
     const sidecar = {
@@ -54,7 +55,7 @@ function write(dir, meta, assetFile) {
   return out;
 }
 
-function check(dir, assetFile) {
+function check(dir, assetFile, wantBuild) {
   const fs_ = frames(dir);
   if (!fs_.length) return { code: 3, problems: ['no frames in ' + dir], frames: 0 };
   const problems = [];
@@ -64,9 +65,10 @@ function check(dir, assetFile) {
     if (!existsSync(side)) { problems.push(`${f}: no sidecar, so nothing says which release this picture is of`); continue; }
     let meta;
     try { meta = JSON.parse(readFileSync(side, 'utf8')); } catch { problems.push(`${f}: the sidecar is not JSON`); continue; }
-    for (const k of ['tag', 'asset', 'asset_sha256', 'width', 'frame_sha256']) {
+    for (const k of ['tag', 'asset', 'asset_sha256', 'build_id', 'width', 'frame_sha256']) {
       if (!meta[k]) problems.push(`${f}: the sidecar names no ${k}`);
     }
+    if (wantBuild && meta.build_id && meta.build_id !== wantBuild) problems.push(`${f}: the sidecar names build ${meta.build_id} and the deployment serves ${wantBuild}`);
     if (meta.frame !== f) problems.push(`${f}: the sidecar describes ${meta.frame || '(nothing)'}`);
     const now = sha256(readFileSync(join(dir, f)));
     if (meta.frame_sha256 && meta.frame_sha256 !== now) problems.push(`${f}: the picture is ${now.slice(0, 12)} and the sidecar recorded ${String(meta.frame_sha256).slice(0, 12)} - it was changed after it was attributed`);
@@ -84,10 +86,13 @@ function selftest() {
     writeFileSync(asset, 'the published bytes');
     writeFileSync(join(dir, 'shot-1440.png'), 'pixels-at-1440');
     writeFileSync(join(dir, 'shot-390.png'), 'pixels-at-390');
-    const meta = { tag: 'ident-v2.2.77', asset: 'IDENT-Setup-2.2.77.exe', asset_sha256: sha256(readFileSync(asset)), width: 1440 };
+    const meta = { tag: 'ident-v2.2.77', asset: 'IDENT-Setup-2.2.77.exe', asset_sha256: sha256(readFileSync(asset)), build_id: 'v70e850a27fdf', width: 1440 };
     const wrote = write(dir, meta, asset);
     want(wrote.length === 2, 'both frames are attributed');
     want(wrote.every((f) => f.includes('ident-v2.2.77') && f.includes('IDENT-Setup-2.2.77.exe')), 'the tag and the asset are in the file name');
+    want(wrote.every((f) => f.includes('b v70e850a27fdf'.replace(' ', ''))), 'the build id the deployment served is in the file name');
+    want(check(dir, asset, 'v70e850a27fdf').code === 0, 'a set attributed to the build the deployment serves passes');
+    want(check(dir, asset, 'vSOMETHINGELSE').code === 1, 'a set attributed to another build than the one served is refused');
     want(check(dir, asset).code === 0, 'a complete set passes');
 
     writeFileSync(join(dir, 'loose.png'), 'a picture with no provenance');
@@ -116,15 +121,15 @@ function selftest() {
 
 if (has('selftest')) process.exit(selftest());
 const dir = arg('dir');
-if (!dir) { console.error('usage: frame-provenance.mjs --write|--check --dir <shots> [--tag --asset --asset-sha256 --width --asset-file] | --selftest'); process.exit(2); }
+if (!dir) { console.error('usage: frame-provenance.mjs --write|--check --dir <shots> [--tag --asset --asset-sha256 --build-id --width --asset-file] | --selftest'); process.exit(2); }
 if (has('write')) {
-  const meta = { tag: arg('tag'), asset: arg('asset'), asset_sha256: arg('asset-sha256'), width: arg('width') };
-  if (!meta.tag || !meta.asset || !meta.asset_sha256 || !meta.width) { console.error('FAIL: --write needs --tag, --asset, --asset-sha256 and --width'); process.exit(1); }
+  const meta = { tag: arg('tag'), asset: arg('asset'), asset_sha256: arg('asset-sha256'), build_id: arg('build-id'), width: arg('width') };
+  if (!meta.tag || !meta.asset || !meta.asset_sha256 || !meta.build_id || !meta.width) { console.error('FAIL: --write needs --tag, --asset, --asset-sha256, --build-id and --width - a picture with no build id cannot say which deployment it is of'); process.exit(1); }
   for (const f of write(dir, meta, arg('asset-file'))) console.log('attributed ' + f);
   process.exit(0);
 }
-const r = check(dir, arg('asset-file'));
+const r = check(dir, arg('asset-file'), arg('build-id'));
 for (const p of r.problems) console.log('FAIL: ' + p);
-if (r.code === 0) console.log(`PASS: ${r.frames} frame(s), each naming its release, its asset and its own hash`);
+if (r.code === 0) console.log(`PASS: ${r.frames} frame(s), each naming its release, its asset, the build the deployment serves and its own hash`);
 if (r.code === 3) console.log('COULD-NOT-RUN: ' + r.problems.join('; '));
 process.exit(r.code);
