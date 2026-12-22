@@ -437,6 +437,16 @@ jobs:
           code=""; url=""; read -r code url < kit.code || true
           echo "kit: HTTP ${code:-000} from $KIT_URL (final ${url:-none}), $(stat -c%s kit.tgz 2>/dev/null || echo 0) bytes"
           got=$(sha256sum kit.tgz | cut -d' ' -f1)
+          case "${code:-000}" in
+            429|1027)
+              # A HOST THAT REFUSED TO LOOK IS NOT A KIT THAT CHANGED. Measured 2026-12-22 in run
+              # 51190842023: the fetch answered 429 with a 53 KB error page, and the line below reported
+              # it as "the kit is <sha>, this workflow pins <sha>" - a hash mismatch about a download
+              # that never happened. 1027 is the same limit worded by the edge instead of the Worker.
+              echo "COULD-NOT-MEASURE: the setup kit was not fetched - ${KIT_URL:-the kit url} answered HTTP ${code} (the download host's request limit), so the kit's bytes were never compared to the pin. This is the host refusing to look, not the kit changing. Re-run when it answers 200."
+              exit 3
+              ;;
+          esac
           if [ "$got" != "$KIT_SHA" ]; then echo "FAIL: the kit is $got (HTTP ${code:-000}), this workflow pins $KIT_SHA"; exit 1; fi
           echo "kit sha256 $got matches the pin (HTTP ${code:-000})"
           tar -xzf kit.tgz
