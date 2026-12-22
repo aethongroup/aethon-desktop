@@ -5,6 +5,14 @@
     python3 tools/i18n/pack-provenance.py --root <product tree> --packs <dir> --check
     python3 tools/i18n/pack-provenance.py --fixtures
 
+A LESSON THAT BELONGS IN THIS FILE, NOT ONLY IN A REPORT. The first version of this tool wrote its records
+into the pack directory, and four other scanners glob that directory: for four hours on 2026-12-22 the
+half-strings gate read 400 provenance records as packs and reported 927 "pack keys that are not the English
+key" in CORTEX and 776 in PRISM, when both had zero. The author knew exactly what this tool did with that
+directory and never asked what the other four did. Before adding files to a shared directory, list who scans
+it. It is the same fault as a checker that reads a different source from the one the product writes, with the
+sign flipped: right about the file, wrong about the directory.
+
 WHY. On 2026-12-22 the four-number table (listed / machine / reviewed / complete) could be filled for two
 of eight products. SENTRIX writes a _meta block into each pack; ORBIT keeps a per-locale provenance file.
 The other five record nothing, so for them "machine-written" and "reviewed by a person" are not zero -
