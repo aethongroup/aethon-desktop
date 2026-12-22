@@ -123,6 +123,25 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+      - name: The tools this gate needs are installed before it needs them
+        # Measured 2026-12-22 on this workflow's first two real runs: it died at the ABI read with exit 127 twice,
+        # once because unzip was not on the image and once because adb was not either. A gate whose dependencies
+        # were never installed is a check that has been quietly off, and the fix is to install them rather than to
+        # keep naming their absence. Both come from the distribution, and if either cannot be installed the job says
+        # so and stops - it must not reach a measurement it cannot take.
+        run: |
+          set -euo pipefail
+          missing=""
+          command -v unzip >/dev/null 2>&1 || missing="$missing unzip"
+          command -v adb   >/dev/null 2>&1 || missing="$missing adb"
+          if [ -n "$missing" ]; then
+            echo "installing:$missing"
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq $missing
+          fi
+          command -v unzip >/dev/null || { echo "COULD-NOT-RUN: unzip is not installed and could not be, so the APK's ABIs cannot be read"; exit 3; }
+          command -v adb   >/dev/null || { echo "COULD-NOT-RUN: adb is not installed and could not be, so no device can be driven"; exit 3; }
+          echo "unzip and adb are present: $(unzip -v | head -1 | awk '{print $2}') / $(adb version | head -1)"
       - name: The token this job needs, read before it is used
         # A lane that cannot read its token must refuse, not report clean. tools/ci/require-secret.sh
         # exits 3 naming the secret and this reason when the value is empty or its probe fails, and

@@ -3133,7 +3133,15 @@ jobs:
     # that skips `deploy`. On 2026-12-11 that made the whole workflow green while the site job, the only
     # thing that would have caught five pins naming 1.12.16 under a live 1.12.17, never ran at all.
     needs: [decide, page, deploy]
-    if: needs.page.result == 'success' && inputs.skip_deploy != 'true'
+    # A FAILED POST-DEPLOY READ MUST NOT DECIDE WHETHER THE SITE IS PUBLISHED. Measured 2026-12-22: run 50981770340's
+    # deploy job published the page and then went red on its own read-back ("/version/cortex did not answer 200 ...",
+    # "/dl/orion/android redirects to ... and versions.json names ..."), and because `needs:` includes a failed job
+    # this site job was skipped - so a ruler that could not measure held back a page that had already been served,
+    # and datumhq did not rebuild for hours. The site job's own rule stays exactly as it was ("page success, not
+    # deploy success", for the reason in the comment above); what changes is that a failed deploy job no longer
+    # cancels it. The read's result is still reported, in its own job, where a person can see that the page went out
+    # without its post-check - that is a fact to be shown, not a gate to be held.
+    if: ${{ !cancelled() && needs.page.result == 'success' && inputs.skip_deploy != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     # THE LOOK FREEZE IS NOT HELD BY A CHECK. It is held by the pin table lagging the releases: the pins
