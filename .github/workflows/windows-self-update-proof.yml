@@ -3,7 +3,7 @@ name: Windows self-update - a person presses Update now and the app comes back n
 # reading it, instead of taking the newest run after a timestamp. On 2026-12-21 two products
 # dispatched 44 ms apart and CORTEX's row was given FERRY's run 50751687935 - a real red,
 # filed against the wrong product, while FERRY's own pass (50751687879) was never read.
-run-name: Windows self-update ${{ inputs.label }} ${{ inputs.from_version }} -> ${{ inputs.to_version }}${{ inputs.press != 'auto' && format(' [{0}]', inputs.press) || '' }}
+run-name: Windows self-update ${{ inputs.label }} ${{ inputs.from_version }} -> ${{ inputs.to_version }}${{ inputs.press != 'auto' && format(' [{0}]', inputs.press) || '' }}${{ inputs.plant != 'none' && format(' [planted {0}]', inputs.plant) || '' }}
 
 # What this proves, on a real machine with the bytes a person downloads: install the older published
 # build, let it notice the newer one, press the button the notice offers, and read the version out of
@@ -82,6 +82,18 @@ on:
         required: false
         default: ''
         type: string
+      plant:
+        # A dismissal is profile state, not a build property, so a row that is about one has to plant it. The
+        # file the shell reads is userData/update-dismissed.json; the two directories below are the two names
+        # the product's profile can carry, and planting in both costs nothing and guesses nothing.
+        description: 'Plant a dismissal before launching. none: as a person who never declined. this_version: the version the feed offers. older_version: the version installed, so a strictly newer offer should ignore it.'
+        required: false
+        default: 'none'
+        type: choice
+        options:
+          - none
+          - this_version
+          - older_version
       press:
         # Added 2026-12-22. A product can offer the update on two surfaces and pressing one is not a
         # measurement of the other. Al-Hayat Room shows an in-page control (#doUpdate, "تحديث") AND the
@@ -104,7 +116,7 @@ concurrency:
   # sets kept running, which is how the runner pool reached 227 in progress and 53 queued. A build or
   # test workflow cancels its own older run on the same branch; a deploy never does, because a cancelled
   # deploy that never re-runs leaves the tree ahead of the site.
-  group: ${{ github.workflow }}-${{ inputs.label }}-${{ inputs.press }}
+  group: ${{ github.workflow }}-${{ inputs.label }}-${{ inputs.press }}-${{ inputs.plant }}
   cancel-in-progress: true
   # 2026-12-12, after a batch: this workflow is dispatched by hand, one run per product, and a cancelled
   # proof is a product whose evidence silently never existed. Nine dispatched together came back as seven
@@ -394,6 +406,22 @@ jobs:
             fi
             sleep 15
           done
+
+      - name: Plant a dismissal, when this row is about one
+        if: ${{ inputs.plant != 'none' }}
+        shell: pwsh
+        run: |
+          $v = if ("${{ inputs.plant }}" -eq "older_version") { "${{ inputs.from_version }}" } else { "${{ inputs.to_version }}" }
+          $dirs = @()
+          if ($env:APPDATA) { $dirs += (Join-Path $env:APPDATA "${{ inputs.label }}") }
+          if ($env:APPREAD) { $dirs += (Join-Path $env:APPDATA (Split-Path $env:APPREAD -Leaf)) }
+          if (-not $dirs -or $dirs.Count -eq 0) { Write-Host "::error::no profile directory to plant a dismissal in"; exit 1 }
+          foreach ($d in $dirs) {
+            New-Item -ItemType Directory -Force -Path $d | Out-Null
+            @{ version = $v; at = (Get-Date).ToUniversalTime().ToString('o') } | ConvertTo-Json -Compress |
+              Set-Content -LiteralPath (Join-Path $d 'update-dismissed.json') -Encoding utf8
+            Write-Host ("planted a dismissal of " + $v + " in " + $d)
+          }
 
       - name: Press Update now
         # Not gated on the instrument. The instrument has to be in the build that RUNS, and the updated
