@@ -95,6 +95,15 @@ jobs:
           # the declaration still decides which platforms must ship together, a missing platform is still
           # refused, and the version-forward guard now runs inside publish-platforms.sh.
           #
+          # 2026-12-22: the reason above has moved. All three desk legs now write build-identity-<container>.json
+          # and upload it to the release (the step "The release says which web build it packaged" in
+          # cortex-desk-584.yml, cortex-desk-linux.yml and cortex-desk-mac.yml), because a gate that reads that
+          # file found cortex-desktop-v5.162.21 carrying none. This step stays on publish-platforms.sh: it is the
+          # publisher the mac and linux lanes use and it already refuses a release whose declared platforms are
+          # not all there. What is still open is asserting the identity documents here rather than only writing
+          # them - publish-gate.sh does that with an --expect file that has to name every container exactly, and
+          # a wrong name there would block every CORTEX publish, so it is its own change with its own proof.
+          #
           # allow_missing keeps its meaning as data rather than as an override: when a person names a platform,
           # the release's own platform set is written from the assets it actually carries, and only then may a
           # release go public with that platform absent - the page says what it does not have.

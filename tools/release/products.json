@@ -760,7 +760,11 @@
         "carriers_not_written_by_the_stamper": {
           "public/manifest-files.json": "written by cortex/site-src/build.mjs, which hashes every served file and counts them; the shared stamper refuses to leave a carrier it cannot re-derive rather than let a tree leave with two ids (measured 2026-12-14). So while this manifest disagrees with the tree, a stamp of this tree cannot complete, and build-id-fleet names the stamp as not measured instead of reporting a red against CORTEX (2026-12-17). Once the manifest is in step the stamp runs normally, and the carrier-agreement itself is checked by tools/release/tree-carries-its-id.mjs, not here."
         },
-        "owner": "aethon-desktop"
+        "owner": "aethon-desktop",
+        "not_page_bytes": [
+          "PAYLOAD-STAMP.json"
+        ],
+        "_note_not_page_bytes": "PAYLOAD-STAMP.json is the copy's record of which builds it carries, and a record that describes a tree cannot be inside the id it describes: on 2026-12-22 adding one field to it moved the desk id from vba2ee33 to vd5d5502, so the record and the id chased each other and no sync could converge. The site build is compared separately by tools/release/desk-tree-matches-site.sh, and a different site build means different bytes in the tree anyway."
       },
       "published_pointer": {
         "file": "version.json",
