@@ -5098,3 +5098,23 @@ other, and the branch nobody tests is the one that will be read at 2am.
   a failure that calls for different actions must not be reported as one failure. Say which reason, quote the tool's
   own last line, and keep "it ran and refused" apart from "it could not start" - the first sends a reader to the tree,
   the second to the machine. "It failed" is not a message; the exit code and the tool's own words are.
+
+## A refusal that says what not to do is worth as much as one that says what to do, and it is rarer.
+
+Two messages from 2026-12-22, both worth keeping word for word.
+
+The payload guard, refusing PRISM's pack: "the payload moved and the version did not: version 1.0.153 carries payload
+6da1f01d..., and the release before it at version 1.0.153 carried adaac9d8... (web build vc7d738d -> v76e9376). An
+installed phone compares versions, so this payload would never reach it. Bump the version, or publish the payload
+under the version it belongs to." It names the consequence - a payload nobody would ever receive - and not only the
+rule that was broken. A reader who knows the consequence can tell whether the rule applies to them.
+
+PRISM's deploy, refusing its own release half: "FAIL: the deploy published v76e9376 but the release-and-route proof
+behind it did not pass ... if the release is missing, rerun prism-web-release.yml for v76e9376; if the route serves a
+different tag or version, the route check is what to read. That is not a failed deploy - do not redeploy to fix it."
+The last sentence is the one to copy. The site is live and correct; a person reading "FAIL" will redeploy, and
+redeploying is the one action that cannot help. A refusal that names the wrong repair is a refusal that causes the
+damage it exists to prevent.
+
+  a refusal that names the consequence, the repair, and the repair that must not be attempted is worth more than one
+  that names only the rule.
