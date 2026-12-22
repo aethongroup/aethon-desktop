@@ -2066,6 +2066,24 @@ jobs:
           # else in this input is a mistake, and a mistake here is what turns "a platform that did not
           # publish is not a release" into a release that quietly lacks one.
           ALLOW="${ALLOW_MISSING:-}"
+          # AUTO: THE RELEASE'S OWN RESULT DECIDES, NOT A FLAG TYPED BEFORE THE RUN. Measured 2026-12-22 on
+          # three Al-Hayat 1.5.75 attempts: a dispatcher cannot know whether a macOS machine will appear, so
+          # the flag was wrong in one direction or the other every time - empty when mac never got a runner
+          # (the release stayed a draft), and mac when mac then built (the release stayed a draft again, and
+          # the cleanup deleted the finished bytes with it). Both refusals were correct; the input was the
+          # defect. auto means: mac built, so nothing is missing; mac did not, so mac is the one platform
+          # this release names as missing. The note is then written from what happened, which cannot be
+          # wrong, instead of from what someone expected.
+          if [ "$ALLOW" = "auto" ]; then
+            case "${MAC_RESULT:-}" in
+              success|skipped) ALLOW=""; echo "auto: macOS ended '${MAC_RESULT}', so nothing is missing and no sentence is written." ;;
+              *) ALLOW="mac"; echo "auto: macOS ended '${MAC_RESULT:-none}', so the release names macOS as the one platform it does not carry." ;;
+            esac
+            if [ "$ALLOW" = "mac" ] && [ -z "${OTHERS_PHRASE:-}" ]; then
+              OTHERS_PHRASE="Windows and Linux"
+              echo "auto: the missing-macOS sentence names the platforms that did publish: $OTHERS_PHRASE"
+            fi
+          fi
           # A macOS leg that could not be acquired must not hold a release hostage. On 2026-12-14 every desktop
           # release sat as a draft because macos-15-intel never got a runner, and Al-Hayat shipped with no mac
           # by hand. The rule here is narrow on purpose:
@@ -2091,7 +2109,9 @@ jobs:
             echo "FAIL: the macOS leg failed. That is our build saying no, not a machine we never got, so it is not waived: nothing is published and the version waits."
             exit 1
           fi
-          if [ -z "$ALLOW" ] && infra "$MAC_RESULT"; then
+          # The explanation of WHY a macOS leg is absent runs whoever asked for it, so a release that names
+          # the hole also says whether the hole was a machine we never got.
+          if infra "$MAC_RESULT"; then
             # SAY WHICH KIND OF CANCELLED. A macOS job that was never given a runner is a capacity accident and
             # reads identically to a job that ran and was killed, unless the run says which it was. Measured on
             # run 49821329335: the mac job sat 14:34:53 to 14:52:36 with ZERO steps and an EMPTY runner name -

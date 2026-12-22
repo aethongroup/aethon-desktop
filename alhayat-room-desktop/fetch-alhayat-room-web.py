@@ -31,6 +31,7 @@ import json
 import os
 import re
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -212,13 +213,32 @@ def main():
     open(os.path.join(dest, 'index.html'), 'wb').write(page)
 
     def one(path):
+        # A SINGLE READ TIMEOUT IS NOT A MISSING FILE. Measured 2026-12-22 on the Windows runner of run
+        # 51076727303: /explain.js came back "The read operation timed out" while the same host answered 200
+        # from the same machine inside the same minute, and one flake cost a whole cut - the third attempt
+        # at 1.5.75 died with linux and mac built. So a timeout, a connection error, or a 5xx is tried
+        # again; a 404 is NOT, because a 404 is the answer this fetcher exists to catch (a stylesheet's
+        # url(...) that the site does not serve is fatal, and retrying it would only delay the refusal).
         url = site + path
-        try:
-            body, ct, final = get(url, timeout=20)
-        except urllib.error.HTTPError as e:
-            return {'path': path, 'error': 'HTTP %s' % e.code}
-        except Exception as e:
-            return {'path': path, 'error': str(e)}
+        last = ''
+        for attempt in range(3):
+            try:
+                body, ct, final = get(url, timeout=20)
+                break
+            except urllib.error.HTTPError as e:
+                if e.code in (429, 500, 502, 503, 504) and attempt < 2:
+                    last = 'HTTP %s' % e.code
+                    time.sleep(1.5 * (attempt + 1))
+                    continue
+                return {'path': path, 'error': 'HTTP %s' % e.code}
+            except Exception as e:
+                last = str(e)
+                if attempt < 2:
+                    time.sleep(1.5 * (attempt + 1))
+                    continue
+                return {'path': path, 'error': last}
+        else:
+            return {'path': path, 'error': last}
         # The fallback this refuses is the app's own index.html served under another name, and it is
         # recognised by its bytes, not by its content type: /privacy/ and /terms/ are real pages and
         # are HTML too, so a content-type rule refused them and would have let the fallback through
