@@ -910,8 +910,19 @@ jobs:
           git config user.email "release@datum.invalid"
           git add tools/release/datum-hub.pin
           git commit -q -m "hub: the pin follows ${{ needs.version.outputs.tag }} to $MAIN"
+          # A REJECTED PUSH IS A RED ABOUT THE WORLD MOVING, NOT ABOUT THE PIN. main can take another commit
+          # between this step's checkout and its push. pins-follow-releases.yml was rejected non-fast-forward
+          # for exactly that on 2026-12-20 and now rebases and retries rather than reporting a pin problem that
+          # is not one; this step does the same, and only a failure after the retry is a failure.
           if ! git push -q origin HEAD:main; then
-            echo "FAIL: the release is public and the pin was NOT pushed. It still names $CUR and $HUB_REPO main is $MAIN; bump it before the next hub release, because the next build would ship the older tree." >&2
-            exit 1
+            echo "the pin push was rejected - main took another commit since this step checked out. Rebasing onto what main is now and pushing once more." >&2
+            if ! git pull --rebase --autostash origin main; then
+              echo "FAIL: the release is public, the pin push was rejected and the rebase onto main could not be completed. The pin still names $CUR, $HUB_REPO main is $MAIN, and this run's bump commit is $(git rev-parse --short=9 HEAD 2>/dev/null || echo unknown)." >&2
+              exit 1
+            fi
+            if ! git push -q origin HEAD:main; then
+              echo "FAIL: the release is public and the pin was NOT pushed, after a rebase and a retry. It still names $CUR and $HUB_REPO main is $MAIN; bump it before the next hub release, because the next build would ship the older tree. The commit that could not land is $(git rev-parse --short=9 HEAD 2>/dev/null || echo unknown)." >&2
+              exit 1
+            fi
           fi
           echo "pin moved: $CUR -> $MAIN"
