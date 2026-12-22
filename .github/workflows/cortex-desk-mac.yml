@@ -432,53 +432,6 @@ jobs:
       # family, and a second caller is how two legs each decided a release was complete from what they could
       # see. Removed 2026-12-18 with the move to tools/release/publish-platforms.sh, whose own header says why
       # one writer decides "is this release complete". This leg uploads its dmg and its sha256, and stops.
-      - name: The release says which web build it packaged
-        # WHY THIS EXISTS. A gate that reads build-identity-<container>.json off every desktop release found
-        # cortex-desktop-v5.162.21 carrying none. The LUCID and PRISM desktop releases carry one and CORTEX's
-        # did not, so a CORTEX download could not say which web build it packaged without being opened.
-        #
-        # Written by the fleet's own writer in the fleet's own shape: tools/release/desk-identity.mjs, the tool
-        # the LUCID legs call, so the gate reads the same document it reads for the other products rather than a
-        # CORTEX-shaped one it has to special-case.
-        #
-        # The build id and the sha come from cortex/desk-src/app/PAYLOAD-STAMP.json - the record desk-copy.mjs
-        # wrote when it synced this tree, and the value tools/release/desk-tree-matches-site.sh proved equal to
-        # the build the site serves before anything was packaged. That is the same source the release body
-        # records, so the document and the body cannot name different site builds. --commit is that payload's
-        # source commit, the tree the packaged web was built from; the harness commit is kept beside it under
-        # its own name, because on 2026-12-21 writing the harness commit into the source field put a commit in
-        # every identity document that the tree built was not.
-        shell: bash
-        env:
-          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
-        run: |
-          set -euo pipefail
-          STAMPFILE=cortex/desk-src/app/PAYLOAD-STAMP.json
-          test -f "$STAMPFILE" || { echo "COULD-NOT-RUN: no $STAMPFILE, so which site build this package carries was not read and no identity was written"; exit 3; }
-          BUILD=$(node -p "require('./'+process.argv[1]).site_build||''" "$STAMPFILE")
-          SRC=$(node -p "require('./'+process.argv[1]).source_commit||''" "$STAMPFILE")
-          test -n "$BUILD" || { echo "COULD-NOT-RUN: $STAMPFILE names no site_build, so there is no build id to record"; exit 3; }
-          TAG="cortex-desktop-v$VERSION"
-          node tools/release/desk-identity.mjs --product cortex --container mac \
-            --build "$BUILD" --version "$VERSION" --commit "$SRC" --harness-commit "$GITHUB_SHA" \
-            --note 'the site build this package was synced from, recorded by tools/release/desk-copy.mjs in cortex/desk-src/app/PAYLOAD-STAMP.json and checked against the live site before packaging' \
-            --payload "${PAYLOAD_TAG:-}"  --out build-identity-mac.json
-          cat build-identity-mac.json
-          gh release upload "$TAG" build-identity-mac.json --repo "$GITHUB_REPOSITORY" --clobber
-          # Read it back, because an upload that exits 0 is the client's word. Three answers, three sentences:
-          # present is a pass, absent after 60s is a FAIL, and a release this step cannot read is COULD-NOT-RUN -
-          # a gate that goes quiet when it cannot look is the shape this repository keeps paying for.
-          for i in $(seq 1 12); do
-            if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' > /tmp/assets.txt 2>/tmp/assets.err; then
-              grep -qxF "build-identity-mac.json" /tmp/assets.txt && { echo "build-identity-mac.json is on $TAG"; exit 0; }
-            else
-              echo "COULD-NOT-RUN: could not read the assets of $TAG: $(head -1 /tmp/assets.err)"; exit 3
-            fi
-            sleep 5
-          done
-          echo "FAIL: build-identity-mac.json is not on $TAG 60s after it was uploaded, so this release still cannot say which web build it packaged"
-          exit 1
-
       - name: This leg does not publish
         if: inputs.publish == true
         shell: bash

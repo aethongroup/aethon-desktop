@@ -40,10 +40,6 @@ const harness = arg('harness-commit').trim();
 const payload = arg('payload').trim();
 const product = arg('product', 'lucid');
 const out = arg('out');
-// The default note describes how the LUCID legs read their build (out of the packaged sw.js). A product that
-// reads it from somewhere else passes its own sentence rather than shipping a document whose own words are
-// false about where the number came from.
-const noteOverride = arg('note').trim();
 
 const die = (why) => { console.log('COULD-NOT-RUN: ' + why); process.exit(3); };
 
@@ -79,8 +75,8 @@ const doc = {
   harness_commit: harness || null,
   payload: payload || null,
   cut_at: new Date().toISOString(),
-  note: noteOverride || ('Written by the leg that built this container, from the sw.js it packaged. Read by '
-      + 'tools/release/desk-behind-fleet.sh, which compares build with the build its site serves.')
+  note: 'Written by the leg that built this container, from the sw.js it packaged. Read by '
+      + 'tools/release/desk-behind-fleet.sh, which compares build with the build its site serves.'
 };
 fs.writeFileSync(out, JSON.stringify(doc, null, 1) + '\n');
 console.log('identity: ' + out + ' -> ' + JSON.stringify({ container, build, version }));
