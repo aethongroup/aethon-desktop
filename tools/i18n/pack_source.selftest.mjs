@@ -14,7 +14,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { emitPacks } from './pack_source.mjs';
+import { emitPacks, loaderNamespace, checkLoaderNamespace } from './pack_source.mjs';
 
 let fails = 0;
 const ok = (name, cond, detail = '') => {
@@ -91,6 +91,29 @@ try {
     "window.LUCID_LANGS = [['en-US','English'],['ar-EG','x']];\n");
   r = emitPacks(jsmodel, quiet);
   ok('.js-only product generates nothing and refuses nothing', r.packs.length === 0 && r.skipped.length === 0, JSON.stringify(r));
+
+  /* 7. THE DEFECT THIS FILE WAS FIXED FOR, PLANTED. LUCID's loader reads window.LUCIDTR; 1.10.121's APK
+   *    shipped every pack as window.__I18NPACK, so Arabic fell back to English on the phone while every
+   *    count said 104 of 104. Two cases: the loader's namespace is read out of the app, and a pack that
+   *    does not define it is a red row rather than a translated language. */
+  const nsApp = app('nsapp', { 'ar.json': flat({ 'New chat': 'محادثة جديدة' }) },
+    "const packOf = (code) => (window.LUCIDTR && window.LUCIDTR[code]) || {};\nif (window.LUCIDTR && window.LUCIDTR['ar']) {}\n");
+  ok('the namespace is read out of the app that reads it', loaderNamespace(nsApp) === 'LUCIDTR', String(loaderNamespace(nsApp)));
+  emitPacks(nsApp, quiet);
+  const emitted = fs.readFileSync(path.join(nsApp, 'i18n', 'ar.js'), 'utf8');
+  ok('an emitted pack defines the namespace the loader reads', /^window\.LUCIDTR=window\.LUCIDTR\|\|\{};/.test(emitted), emitted.slice(0, 60));
+  ok('a pack in the loader namespace passes the package check', checkLoaderNamespace(nsApp, quiet) === 0, 'rc');
+  fs.writeFileSync(path.join(nsApp, 'i18n', 'ar.js'), 'window.__I18NPACK={"New chat":"محادثة جديدة"};\n');
+  ok('a pack in the wrong namespace is refused, not counted as complete', checkLoaderNamespace(nsApp, quiet) === 1, 'rc');
+
+  /* 8. A hand-written pack is not a stale generated one: LUCID's ar.js carries a header and 335 keys where
+   *    its .json carries 333, so regenerating it would drop the header and lose two strings. */
+  const hand = app('hand', { 'ar.json': flat({ 'New chat': 'x' }) },
+    "const packOf = (code) => (window.LUCIDTR && window.LUCIDTR[code]) || {};\n");
+  const handwritten = '/* ar - written by hand */\nwindow.LUCIDTR = window.LUCIDTR || {};\nwindow.LUCIDTR["ar"] = {"New chat":"محادثة جديدة","Only in the hand file":"نص"};\n';
+  fs.writeFileSync(path.join(hand, 'i18n', 'ar.js'), handwritten);
+  const kept = emitPacks(hand, quiet);
+  ok('a hand-written pack is kept as it is', kept.written === 0 && fs.readFileSync(path.join(hand, 'i18n', 'ar.js'), 'utf8') === handwritten, String(kept.written));
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }

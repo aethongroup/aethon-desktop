@@ -566,6 +566,14 @@ jobs:
           test -f lucid-android-src/android/app/src/main/assets/public/index.html || { echo "FAIL: the app has no bundled index.html"; exit 1; }
           grep -q DATUM lucid-android-src/android/app/src/main/assets/public/index.html || { echo "FAIL: the bundled web does not say DATUM"; exit 1; }
           python3 visible_check.py lucid-android-src/android/app/src/main/assets/public || { echo "FAIL: visible uppercase AETHON in the bundled web"; exit 1; }
+          # A PACK THAT EXISTS AND CANNOT BE LOADED IS NOT A TRANSLATED LANGUAGE. LUCID 1.10.121's APK
+          # carried i18n/ar.js with 333 Egyptian Arabic strings wrapped in window.__I18NPACK, while the
+          # loader reads window.LUCIDTR: Arabic fell back to English on every Android phone, and every
+          # completeness count said 104 of 104 because it counted keys in a file rather than asking whether
+          # the app could read it. This asks the loader's own question, on the tree that is about to be
+          # packaged, before the APK is built.
+          node tools/i18n/pack_source.mjs check-ns --dir lucid-android-src/android/app/src/main/assets/public \
+            || { echo "FAIL: a packaged i18n pack does not define the namespace the app reads, so that language would load nothing"; exit 1; }
           # The build's own identity, inside the APK. A tag is a claim about provenance that nobody
           # checked: 1.9.95 was published carrying a branch-only experiment whose tag did not contain it,
           # and six hours later that APK was trusted as a known-good control on the strength of its name.

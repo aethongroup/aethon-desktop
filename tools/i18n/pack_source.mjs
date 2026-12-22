@@ -25,7 +25,42 @@ import { execFileSync } from 'node:child_process';
 
 const HEADER = 'window.__I18NPACK=';
 
-export function packJs(jsonText) {
+/* THE NAMESPACE THE APP ACTUALLY READS, read out of the app rather than assumed.
+ *
+ * One constant was wrong for one product and it cost the language nobody can afford to lose: LUCID's
+ * loader reads window.LUCIDTR (app.js: `const packOf = (code) => (window.LUCIDTR && window.LUCIDTR[code])`),
+ * while this emitter wrote every pack as window.__I18NPACK=. The site serves hand-written .js and was fine;
+ * the payload regenerates ar.js from ar.json, so the APK shipped 333 Egyptian Arabic strings wrapped in a
+ * namespace nothing reads and the whole interface fell back to English. Measured on lucid-android-v1.10.121
+ * (apk sha256 0ff8fd4f4bd4b381969627b91077390c9d9d0a7e97e02ec69ec8e86bf16f0a12): 104 of 105 packs identical
+ * to the web's, ar.js the only one different, and it differed in format, not in content.
+ *
+ * So the header comes from the app's own code. A tree whose loader reads window.X[code] gets window.X;
+ * a tree with no such reader keeps the wire format it had. */
+export function loaderNamespace(appDir) {
+  const counts = new Map();
+  for (const f of ['app.js', 'i18n.js', 'main.js']) {
+    let text;
+    try { text = fs.readFileSync(path.join(appDir, f), 'utf8'); } catch { continue; }
+    const re = /window\.([A-Z][A-Z0-9_]{2,})\s*(?:&&|\[|\))/g;
+    let m;
+    while ((m = re.exec(text))) {
+      const name = m[1];
+      if (name === '__I18NPACK') continue;
+      counts.set(name, (counts.get(name) || 0) + 1);
+    }
+  }
+  let best = null; let n = 0;
+  for (const [name, c] of counts) if (c > n) { best = name; n = c; }
+  return best;
+}
+
+export function packJs(jsonText, ns = null, code = null) {
+  if (ns && code) {
+    /* The shape the loader indexes: one object per language, merged rather than replaced, so a pack loaded
+     * on its own cannot drop the languages already on the page. */
+    return 'window.' + ns + '=window.' + ns + '||{};\nwindow.' + ns + '[' + JSON.stringify(code) + ']=' + jsonText.trim() + ';';
+  }
   return HEADER + jsonText.trim() + ';';
 }
 
@@ -120,12 +155,28 @@ export function emitPacks(appDir, log = console.log) {
     }).join(', '));
   }
   let written = 0;
+  const ns = loaderNamespace(appDir);
+  if (ns) log(`${p.dir}: packs are emitted into window.${ns}, which is what this app reads`);
   for (const j of p.json) {
     const text = fs.readFileSync(path.join(p.dir, j), 'utf8');
     const js = j.replace(/\.json$/, '.js');
-    const want = packJs(text);
+    const want = packJs(text, ns, j.replace(/\.json$/, ''));
     const target = path.join(p.dir, js);
-    if (fs.existsSync(target) && fs.readFileSync(target, 'utf8') === want) continue;
+    if (fs.existsSync(target)) {
+      const have = fs.readFileSync(target, 'utf8');
+      if (have === want) continue;
+      /* A HAND-WRITTEN PACK IS NOT A STALE GENERATED ONE. LUCID's ar.js is written by a person, carries a
+       * header saying so, and holds 335 keys where its .json holds 333 - so regenerating it from the .json
+       * both drops the header and loses two strings. This emitter's job is to produce the .js from the
+       * .json; where a person already wrote the .js, the .json is not the source and this must not overwrite
+       * it. Anything that is not already in one of the generated shapes is left alone and judged by
+       * check-ns instead, which asks whether the loader can read it. */
+      const generatedShape = /^\s*(?:window\.__I18NPACK=|window\.[A-Z][A-Z0-9_]*\s*=\s*window\.[A-Z][A-Z0-9_]*\s*\|\|)/.test(have);
+      if (!generatedShape) {
+        log(`${js}: hand-written, kept as it is (its ${j} is not its source)`);
+        continue;
+      }
+    }
     fs.writeFileSync(target, want);
     written += 1;
   }
@@ -135,6 +186,7 @@ export function emitPacks(appDir, log = console.log) {
 }
 
 export function checkPacks(appDir, log = console.log) {
+  const ns = loaderNamespace(appDir);
   const p = packsIn(appDir);
   if (!p) { console.error(`FAIL [packs]: no i18n/ directory in ${appDir}`); return 1; }
   if (!p.json.length) {
@@ -154,7 +206,7 @@ export function checkPacks(appDir, log = console.log) {
     const js = j.replace(/\.json$/, '.js');
     const target = path.join(p.dir, js);
     if (!fs.existsSync(target)) { fails.push(`${js} is missing: ${j} has no generated .js, so a device that loads the script tag gets nothing`); continue; }
-    const want = packJs(fs.readFileSync(path.join(p.dir, j), 'utf8'));
+    const want = packJs(fs.readFileSync(path.join(p.dir, j), 'utf8'), ns, j.replace(/\.json$/, ''));
     const have = fs.readFileSync(target, 'utf8');
     if (have !== want) fails.push(`${js} is stale against ${j} at key ${firstDifferingKey(fs.readFileSync(path.join(p.dir, j), 'utf8'), have)}`);
   }
@@ -166,6 +218,41 @@ export function checkPacks(appDir, log = console.log) {
     return 1;
   }
   log(`packs ok: ${p.json.length} .json, ${p.json.length} generated .js, every one matches its source in ${p.dir}`);
+  return 0;
+}
+
+/* EVERY PACK THAT IS IN THE PACKAGE MUST DEFINE THE NAMESPACE ITS LOADER READS.
+ *
+ * This exists because a pack can be complete and dead at the same time. LUCID 1.10.121's APK carried
+ * i18n/ar.js with 333 of its own Egyptian Arabic strings, and every completeness count said 104 of 104,
+ * because the count read the file's keys and never asked whether the app could load it. The loader reads
+ * window.LUCIDTR; the file defined window.__I18NPACK; Arabic fell back to English on every Android phone.
+ *
+ * A count of keys in a file is not a measurement of a language a person can read. This is. */
+export function checkLoaderNamespace(appDir, log = console.log) {
+  const ns = loaderNamespace(appDir);
+  const dir = path.join(appDir, 'i18n');
+  if (!fs.existsSync(dir)) { console.error(`FAIL [pack-ns]: no i18n/ directory in ${appDir}, so no pack was checked`); return 1; }
+  if (!ns) {
+    log(`pack-ns: ${appDir} has no loader that reads a window namespace, so there is nothing to compare (not measured)`);
+    return 0;
+  }
+  const NOT_PACKS = new Set(['folder-seeds.js', 'chat-title-seeds.js', 'index.json']);
+  const packs = fs.readdirSync(dir).filter((f) => f.endsWith('.js') && !NOT_PACKS.has(f)).sort();
+  if (!packs.length) { console.error(`FAIL [pack-ns]: ${dir} holds no .js pack, so nothing was checked`); return 1; }
+  const needle = new RegExp('window\\.' + ns + '\\b');
+  const dead = [];
+  for (const f of packs) {
+    const text = fs.readFileSync(path.join(dir, f), 'utf8');
+    if (!needle.test(text)) dead.push(f);
+  }
+  if (dead.length) {
+    for (const f of dead.slice(0, 20)) console.error(`FAIL [pack-ns]: ${f} does not define window.${ns}, which is what this app reads, so this pack loads nothing`);
+    if (dead.length > 20) console.error(`FAIL [pack-ns]: ... and ${dead.length - 20} more`);
+    console.error(`FAIL [pack-ns]: ${dead.length} of ${packs.length} packs in ${dir} cannot be read by the loader`);
+    return 1;
+  }
+  log(`pack-ns ok: all ${packs.length} packs in ${dir} define window.${ns}, the namespace this app reads`);
   return 0;
 }
 
@@ -197,6 +284,7 @@ if (isMain) {
   if (cmd === 'emit') process.exit(emitPacks(opt('--dir', '.')) ? 0 : 0);
   if (cmd === 'check') process.exit(checkPacks(opt('--dir', '.')));
   if (cmd === 'tracked') process.exit(trackedPacks(opt('--tree', 'prism/desk-src/app'), opt('--root', '.')));
-  console.error('usage: pack_source.mjs emit|check --dir <app dir>   |   tracked [--tree <path>] [--root <repo>]');
+  if (cmd === 'check-ns') process.exit(checkLoaderNamespace(opt('--dir', '.')));
+  console.error('usage: pack_source.mjs emit|check|check-ns --dir <app dir>   |   tracked [--tree <path>] [--root <repo>]');
   process.exit(2);
 }
