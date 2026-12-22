@@ -4833,3 +4833,16 @@ the directory, and is not refused".
   work. Count the refusals, read three of them, and if they are honest, narrow the rule until they pass and keep the case
   that proves the narrowing - otherwise the fix is a switch somebody flips off, and the real defect it was written for
   outlives it.
+
+The same check was wrong a second time twenty minutes later, and the count is the point: ONE refusal, in the workflow that
+runs the check. Its step explains the rule in a comment, so the comment named both the key (`logcat-declared: none`) and the
+capture path, and the check read a sentence describing the rule as the rule being broken. A check that refuses itself on its
+own description of itself is not a near miss, it is the same defect as the directory name with a smaller blast radius:
+matching raw text is wider than the fact. The fix is the same shape - strip comments before matching, skip a declaration
+line that starts with a comment marker, and hold it with a case ("a comment that explains the rule is not a declaration and
+not a reference").
+
+  two false positives in twenty minutes, forty-three refusals and then one, both from matching wider than the fact. The
+  number that matters is not how many were caught but that BOTH were caught by running the check against the repository it
+  was written for, before it was trusted. A text check has not been tested until it has been run on the tree and every
+  refusal it produces has been read.
