@@ -149,6 +149,34 @@ Keep the evidence with the verdict. On the fetch case the live site matched 951 
 connection was cut - the site was healthy and the connection was not, and before the split those two were
 indistinguishable in the verdict.
 
+## A version number shared by a family is spent once, the moment a tree under it is served. Every commit after a serve needs a new number.
+
+2026-12-22, alhayat-room. The web deploy was refused with the sentence that is the whole lesson:
+
+    FAIL: alhayat-room's web tree derives v55d0c02 and https://alhayat-room.aethongroup.workers.dev already
+    serves v74bdae1, and both are labelled 1.5.62. An installed app compares versions, so a payload cut at
+    1.5.62 would be refused by its own guard and this release would reach nobody - and 1.5.62 is one number
+    for the whole alhayat-room family, so it is burned for the desktop payload and the APK too.
+
+Three facts in one refusal, and each one costs a release if it is missed:
+
+- The number is spent when a tree under it is SERVED, not when it is committed. 1.5.62 went live at 01:17Z;
+  the commits after that were correct and could not ship.
+- It is spent for the whole FAMILY at once. The room shares one number across the web page, the desktop payload
+  and the APK, so a web serve burns the APK's number too - the failure is not local to the surface that served.
+- An installed app compares versions, so a payload cut under a spent number is refused by its own guard. The
+  release does not fail at the store or at the phone; it fails to reach anyone, and nothing at that end points
+  back at the deploy that caused it.
+
+The guard is `tools/release/web-bytes-guard.sh`, it runs at the site's edge because the site is what a payload is
+packed against, and it has a fixture that has been seen refusing: `bash tools/release/web-bytes-guard.sh
+--self-test` runs 16 cases and one of them is a collision - served 1.5.20/vOTHER01 against tree 1.5.20/v9e0a206 -
+which is exactly the shape that fired here. A guard with a planted collision is why this one is worth trusting;
+four guards tonight were found with no such case.
+
+The fix is not a new number alone: the family moves together. Bump the web label and the desk package, re-stamp,
+then deploy, and report the three readings - what the tree derives, what the host serves, what the APK carries.
+
 ## A held deploy is HELD: it names the run it waits for, and the run list says so. Nothing wears the green of a thing that happened.
 
 2026-12-22, 00:31 UTC. The Al-Hayat room web deploy for 1.5.60 ran and reported **success**. The host still
