@@ -222,15 +222,33 @@ jobs:
           # "there is no payload release" - a claim about the world made from a read that failed. On
           # 2026-12-21 that cost two dispatches against a payload that was public and readable through this
           # API the whole time. Three endings, named: 200 there, 404 not there, anything else unread.
-          REL_CODE=$(curl -sS -o /tmp/payload-release.json -w '%{http_code}' \
-            -H "Authorization: Bearer ${GH_TOKEN:-}" -H 'Accept: application/vnd.github+json' \
-            "https://api.github.com/repos/${{ github.repository }}/releases/tags/$WANT" || echo 000)
+          # A RATE LIMIT IS NOT A MISSING RELEASE, AND IT IS NOT A BROKEN BUILD. On 2026-12-22 (run
+          # 50943334284) this read answered 403 "API rate limit exceeded for installation" while the
+          # release was public and readable through the same API with another token, and the cut stopped
+          # before it built anything. The installation token is shared by every run in the repository, so
+          # a fleet-wide flood limits this read too. A limit is waited out - four tries, fifteen seconds
+          # apart - and if it is still limited the step ends in exit 3, the code this repository uses for
+          # "the check did not look", because nothing here says anything about the payload.
+          REL_CODE=000
+          for rel_try in 1 2 3 4; do
+            REL_CODE=$(curl -sS -o /tmp/payload-release.json -w '%{http_code}' \
+              -H "Authorization: Bearer ${GH_TOKEN:-}" -H 'Accept: application/vnd.github+json' \
+              "https://api.github.com/repos/${{ github.repository }}/releases/tags/$WANT" || echo 000)
+            [ "$REL_CODE" = "200" ] && break
+            [ "$REL_CODE" = "404" ] && break
+            if grep -q 'rate limit' /tmp/payload-release.json 2>/dev/null; then
+              echo "the payload release read was rate limited (try $rel_try of 4); waiting 15s"
+              sleep 15
+              continue
+            fi
+            break
+          done
           case "$REL_CODE" in
             200) echo "$WANT is a payload release; its packed commit is checked once it is unpacked" ;;
             404) echo "FAIL: there is no payload release $WANT. Cut one with the release chain workflow, or pass payload_run_id for a preview pack."; exit 1 ;;
-            *)   echo "FAIL: the payload release $WANT could not be read (HTTP $REL_CODE), so whether it exists is unknown and nothing was built."
+            *)   echo "COULD-NOT-MEASURE: the payload release $WANT could not be read (HTTP $REL_CODE), so whether it exists is unknown and nothing was built."
                  echo "      the API said: $(jq -r '.message // empty' /tmp/payload-release.json 2>/dev/null | head -1)"
-                 exit 1 ;;
+                 exit 3 ;;
           esac
 
       - name: The payload from the run that packed it, when it was a preview
