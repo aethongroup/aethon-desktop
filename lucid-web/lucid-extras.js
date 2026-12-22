@@ -455,3 +455,41 @@
     }, ms);
   });
 })();
+
+/* PLACEMENT OF THE PREFERENCE CONTROLS (2026-12-22). The settings gear and the interface-language
+   picker sat at the very bottom of the sidebar, under New chat, in one row. The gear belongs with the
+   account controls, and a preference control belongs beside the control it sits next to in kind - the
+   day/night toggle for the picker, in the header. At phone width the sidebar is the drawer and the
+   header row has no room for another two controls, so both stay in the drawer's foot there.
+   One element each, moved by width: never a second copy, so there is never a second state to keep
+   in step, and both ids keep the handlers app.js already bound to them. */
+(function () {
+  /* This file loads before the sidebar markup, so the nodes are looked up after the parse,
+     and once more on load: app.js runs later and a move made too early would be undone by a
+     repaint that rebuilds the row. place() only moves a node when it is in the wrong parent,
+     so running it twice costs nothing. */
+  function init() {
+  var gear = document.getElementById('settingsBtn');
+  var lang = document.getElementById('langQuick');
+  var foot = document.querySelector('.side-foot');
+  var actions = document.querySelector('.top-actions');
+  var theme = document.getElementById('themeBtn');
+  if (!gear || !foot || !actions) return;
+  var wide = window.matchMedia('(min-width:901px)');
+  function place() {
+    if (wide.matches) {
+      if (gear.parentNode !== actions) actions.insertBefore(gear, actions.firstChild);
+      if (lang && theme && lang.parentNode !== actions) actions.insertBefore(lang, theme);
+    } else {
+      if (gear.parentNode !== foot) foot.appendChild(gear);
+      if (lang && lang.parentNode !== foot) foot.insertBefore(lang, foot.firstChild);
+    }
+  }
+  place();
+  if (wide.addEventListener) wide.addEventListener('change', place);
+  else if (wide.addListener) wide.addListener(place);
+  window.addEventListener('load', place);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();

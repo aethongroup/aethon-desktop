@@ -1,18 +1,20 @@
 <!DOCTYPE html>
 <html lang="en" dir="ltr" data-theme="dark">
 <head>
-<meta name="lucid-build" content="v95cafac">
-<meta name="build" content="v95cafac">
+<meta name="lucid-build" content="v26527c8">
+<meta name="build" content="v26527c8">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<script>/* The shell measures the system bars and the keyboard and writes the real insets here; in a
-   browser this never fires and the CSS falls back to env(safe-area-inset-*). */
+<script>/* The shell measures the system bars and the keyboard and writes them here as --native-*; in a
+   browser this never fires and the CSS falls back to env(safe-area-inset-*). The page takes the larger
+   of the two (see the safe-area block in styles.css), so a push that is dropped - or one that arrives
+   before this document exists - leaves the env() value in place instead of zero. */
 window.__lucidPackaged=(function(){try{return location.protocol==='file:'||/^(localhost|127\.0\.0\.1)$/.test(location.hostname)||!!window.Capacitor}catch(e){return false}})();
 window.__aethonInsets=function(i){try{if(!i)return;var r=document.documentElement.style;
-if(i.top!=null)r.setProperty('--sat',i.top+'px');
-if(i.bottom!=null)r.setProperty('--sab',i.bottom+'px');
-if(i.left!=null)r.setProperty('--sal',i.left+'px');
-if(i.right!=null)r.setProperty('--sar',i.right+'px');
+if(i.top!=null)r.setProperty('--native-sat',i.top+'px');
+if(i.bottom!=null)r.setProperty('--native-sab',i.bottom+'px');
+if(i.left!=null)r.setProperty('--native-sal',i.left+'px');
+if(i.right!=null)r.setProperty('--native-sar',i.right+'px');
 if(i.ime!=null)r.setProperty('--ime',i.ime+'px')}catch(e){}};
 </script>
 
@@ -97,8 +99,8 @@ html[data-theme="light"] #otacard .ota-why{color:#B4232A}
      stylesheet preloaded instead of blocking, the shell's styles could land after app.js had already
      finished - so "the chrome is styled" became the last thing to arrive. A change that costs the
      thing it was meant to help is not a change. -->
-<link rel="stylesheet" href="looks.css?v=95cafac">
-<link rel="stylesheet" href="styles.css?v=95cafac">
+<link rel="stylesheet" href="looks.css?v=26527c8">
+<link rel="stylesheet" href="styles.css?v=26527c8">
 <link rel="stylesheet" href="theme/palettes.css">
 <link rel="stylesheet" href="theme/accent-row.css">
 <script>/* The three questions the stylesheets used to ask with :has(), answered here and written as attributes.
@@ -120,7 +122,7 @@ html[data-theme="light"] #otacard .ota-why{color:#B4232A}
       var b=document.body; if(!b) return;
       if(document.querySelector('.sheet:not([hidden]),.modal:not([hidden]),.voice:not([hidden])')) b.setAttribute('data-overlay','open');
       else b.removeAttribute('data-overlay');
-      if(document.querySelector('.composer .call-btn.live')) b.setAttribute('data-call-live','1');
+      if(document.querySelector('.call-btn.live')) b.setAttribute('data-call-live','1');
       else b.removeAttribute('data-call-live');
       if(document.querySelector('#otacard.up')) b.setAttribute('data-otacard-up','1');
       else b.removeAttribute('data-otacard-up');
@@ -142,11 +144,11 @@ html[data-theme="light"] #otacard .ota-why{color:#B4232A}
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',start); else start();
   return sync;
 })();</script>
-<link rel="stylesheet" href="redesign.css?v=95cafac">
+<link rel="stylesheet" href="redesign.css?v=26527c8">
 <link rel="stylesheet" href="looks-bento.css">
 <link rel="stylesheet" href="palette-glass.css">
-<link rel="stylesheet" href="looks-pill.css?v=95cafac">
-<script src="arabic-tracking.js?v=95cafac"></script>
+<link rel="stylesheet" href="looks-pill.css?v=26527c8">
+<script src="arabic-tracking.js?v=26527c8"></script>
 </head>
 <body>
 <!-- The first paint must be the opening screen's colour, not the app's. The cover itself is built by
@@ -186,19 +188,19 @@ setTimeout(function(){var p=document.getElementById('lucidopen-pre');if(p&&p.par
      interface stayed English while the pack loaded cleanly. */
   if(l!=='en')document.write('<script src="i18n/'+l+'.js?v='+v+'"><\/script>');
 }catch(e){}})();</script>
-<script src="lucid-open.js?v=95cafac"></script>
+<script src="lucid-open.js?v=26527c8"></script>
 <script>/* One screen, then the app. The opening screen is always LUCID's dark, whatever theme is
    saved, because the Android launch drawable is that same dark frame - a light opening screen
    after a dark native splash would read as two screens. */</script>
 <script>(function(){try{LUCIDOpen.play()}catch(e){}})()</script>
-<script src="native.js?v=95cafac"></script>
+<script src="native.js?v=26527c8"></script>
 <script>window.__datumOAuthAuto = true;</script>
 <script src="https://datumhq.pages.dev/datum-oauth.v1.js?v=72ad38ca" defer></script>
 
-<script src="lucid-device.js?v=95cafac"></script>
-<script src="lucid-control.js?v=95cafac"></script>
-<script src="lucid-extras.js?v=95cafac"></script>
-<script src="lucid-union.js?v=95cafac" defer></script>
+<script src="lucid-device.js?v=26527c8"></script>
+<script src="lucid-control.js?v=26527c8"></script>
+<script src="lucid-extras.js?v=26527c8"></script>
+<script src="lucid-union.js?v=26527c8" defer></script>
 <div class="app" id="app">
 
   <!-- ============ SIDEBAR ============ -->
@@ -283,6 +285,7 @@ setTimeout(function(){var p=document.getElementById('lucidopen-pre');if(p&&p.par
     <div class="composer-wrap">
       <div class="daily-line" id="dailyLine" hidden></div>
       <div class="attachments" id="attachments" hidden></div>
+      <div class="composer-row">
       <form class="composer" id="composer">
         <input type="file" id="fileInput" multiple hidden accept="image/*,.txt,.md,.json,.csv,.js,.ts,.html,.css,.py,.pdf,.docx,.xlsx">
         <div class="composer-tools">
@@ -291,6 +294,9 @@ setTimeout(function(){var p=document.getElementById('lucidopen-pre');if(p&&p.par
           <button type="button" class="icon-btn" id="attachBtn" title="Attach" data-i18n-title="Attach" aria-label="Attach" data-i18n-aria="Attach"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11l-8.5 8.5a5 5 0 01-7-7L13 4a3.5 3.5 0 015 5l-8.5 8.5a2 2 0 01-3-3L14 7.5"/></svg></button>
           <button type="button" class="icon-btn web-chip" id="webChip" title="Search the web" data-i18n-title="Search the web" aria-label="Search the web" data-i18n-aria="Search the web"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><span class="vh" data-i18n="Web">Web</span></button>
           </div>
+          </div><!-- .composer-tools: the tool row closes here, before the field. It was left open, so the
+          field, the send button and everything added after the form were parsed into it - which is how a
+          control placed outside the composer still ended up painted inside it. -->
         <textarea id="input" rows="1" placeholder="Message Lucid…" data-i18n-ph="typeMsg" autocomplete="off"></textarea>
         <!-- One container for the two controls, not two circles with a gap between them: he asked for «الاتنين
              في مكان واحد». Inside, send comes first in the DOM so that in Arabic - the row is RTL - the call
@@ -300,9 +306,17 @@ setTimeout(function(){var p=document.getElementById('lucidopen-pre');if(p&&p.par
         <button type="submit" class="send-btn" id="sendBtn" title="Send" data-i18n-title="Send">
           <span id="sendIco"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V6m0 0l-6 6m6-6l6 6"/></svg></span>
         </button>
-        <button type="button" class="call-btn" id="micBtn" title="Voice call" data-i18n-title="Voice call" aria-label="Voice call" data-i18n-aria="Voice call"><span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span></button>
         </div>
       </form>
+      <!-- The call control is its own button beside the field, not a second circle inside the send slot.
+           He looked at a filled orb sitting where send sits and read it as send; a control that is the call
+           has to look like the call and stand where the call stands. It rides the input's line the way the
+           + does on the other side, and in Arabic the row is RTL, so it takes the end of the row and the
+           + takes the start without either being pinned. A handset, never a waveform: a waveform in a
+           circle is the microphone, and the three controls - attach, send, call - must be tellable apart
+           without reading anything. -->
+      <button type="button" class="call-btn" id="micBtn" title="Voice call" data-i18n-title="Voice call" aria-label="Voice call" data-i18n-aria="Voice call"><svg class="ic hs" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.5 16.9v2.6a2 2 0 0 1-2.2 2 19.4 19.4 0 0 1-8.5-3 19.1 19.1 0 0 1-5.9-5.9 19.4 19.4 0 0 1-3-8.6A2 2 0 0 1 3.9 2h2.6a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.6a2 2 0 0 1-.5 2.1L7.6 9.5a15.6 15.6 0 0 0 5.9 5.9l1.1-1.1a2 2 0 0 1 2.1-.5c.8.3 1.7.6 2.6.7a2 2 0 0 1 1.7 2z"/></svg></button>
+      </div>
       <!-- The + rides the input's line, not a row under it. He set that as the rule on 2026-12-17: a
            secondary control that attaches to an input sits beside it, on the same line. So the tool
            container is a child of the form and comes first in it, which in Arabic - the form is RTL -
@@ -445,10 +459,10 @@ setTimeout(function(){var p=document.getElementById('lucidopen-pre');if(p&&p.par
 </div>
 
 <div class="toasts" id="toasts"></div>
-<script src="seeds/folder-seeds.js?v=95cafac"></script>
-<script src="seeds/chat-title-seeds.js?v=95cafac"></script>
-<script src="i18n.js?v=95cafac"></script>
-<script src="app.js?v=95cafac"></script>
+<script src="seeds/folder-seeds.js?v=26527c8"></script>
+<script src="seeds/chat-title-seeds.js?v=26527c8"></script>
+<script src="i18n.js?v=26527c8"></script>
+<script src="app.js?v=26527c8"></script>
 <script>/* In-app update card. Driven by a window hook so it can be tested without hand-clicking. */
 (function(){
   /* The build the app reports to its own updater is the build it actually is. This was a literal

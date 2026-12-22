@@ -949,12 +949,16 @@ html[data-theme="light"] .ghost-btn{background:#FFFFFF;color:var(--txt);border-c
 html[data-theme="light"] ::selection{background:color-mix(in srgb,var(--accent) 26%,transparent)}
 
 /* ---------- safe areas ----------
-   The browser reports env(safe-area-inset-*), but Android reports 0 for the status bar: on a phone
-   the WebView is edge-to-edge and env() only knows about a display cutout, so a phone without a
-   notch gets 0 and the top bar and the privacy row sit under the system bars. The shell measures the
-   real insets and writes --sat/--sab/--sal/--sar (and --ime for the keyboard) on the root element;
-   env() stays as the fallback for a plain browser and for iOS. */
-:root{--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px);--ime:0px}
+   Two sources, and the page keeps both. The browser reports env(safe-area-inset-*), but Android
+   reports 0 for the status bar: on a phone the WebView is edge-to-edge and env() only knows about a
+   display cutout, so a phone without a notch gets 0 and the top bar and the privacy row sit under the
+   system bars. So the shell measures the real insets and writes them as --native-sat/--native-sab/
+   --native-sal/--native-sar (and --ime for the keyboard), and the page takes the larger of the two.
+   Taking the shell's number ALONE is what this file did until 1.10.121: it wrote --sat straight over
+   the env() value, so the page was right when the push landed and had nothing to fall back on when it
+   did not - and the push is dropped when it arrives before the document exists, which is the first
+   paint, the one a person actually sees. max() of the two is correct in both cases. */
+:root{--sat:max(env(safe-area-inset-top,0px),var(--native-sat,0px));--sab:max(env(safe-area-inset-bottom,0px),var(--native-sab,0px));--sal:max(env(safe-area-inset-left,0px),var(--native-sal,0px));--sar:max(env(safe-area-inset-right,0px),var(--native-sar,0px));--ime:0px}
 /* these come after the design passes above, which reset the same paddings without the insets */
 .topbar{padding-top:calc(12px + var(--sat));padding-inline-start:calc(14px + var(--sal));padding-inline-end:calc(14px + var(--sar))}
 .composer-wrap{padding-bottom:calc(12px + max(var(--sab) + 30px,var(--ime)));padding-inline-start:calc(14px + var(--sal));padding-inline-end:calc(14px + var(--sar))}
@@ -1230,3 +1234,81 @@ html[dir="rtl"] .nb-cite{padding:4px 10px 4px 0}
   border-color:color-mix(in srgb,var(--accent) 55%,var(--line2));
   background:color-mix(in srgb,var(--accent) 18%,transparent);
 }
+
+/* ==========================================================================
+   FLOOR LIGHT — a soft band of the accent along the bottom edge of the
+   surface: brightest at the very edge and fading up into nothing. It is the
+   only light in the room, so the orb stays plain and the page above is calm.
+   The colour is the current accent, so the band moves when the accent moves.
+   ========================================================================== */
+body::after{
+  content:"";position:fixed;left:0;right:0;bottom:0;height:clamp(72px,12dvh,118px);z-index:0;pointer-events:none;
+  background:
+    linear-gradient(0deg, color-mix(in srgb,var(--accent) 78%,transparent) 0 1.5px, transparent 1.5px),
+    radial-gradient(80% 100% at 50% 100%,
+      color-mix(in srgb,var(--accent) 38%,transparent) 0%,
+      color-mix(in srgb,var(--accent) 13%,transparent) 36%,
+      transparent 72%);
+}
+html[data-theme="light"] body::after{
+  background:
+    linear-gradient(0deg, color-mix(in srgb,var(--accent) 70%,transparent) 0 1.5px, transparent 1.5px),
+    radial-gradient(80% 100% at 50% 100%,
+      color-mix(in srgb,var(--accent) 30%,transparent) 0%,
+      color-mix(in srgb,var(--accent) 10%,transparent) 38%,
+      transparent 74%);
+}
+/* the app paints above the band; the band sits above the page colour */
+.app{position:relative;z-index:1}
+/* one light only: the page above the band carries no second wash */
+body{background:var(--bg) !important;background-attachment:fixed}
+html[data-theme="light"] body{background:var(--bg) !important}
+.orb-hero,html[data-theme="light"] .orb-hero{box-shadow:none}
+/* the call screen: the same light from the same place, on its own surface.
+   The band stays a band: its glow is measured in pixels, not in screen height. */
+.voice{
+  background:
+    linear-gradient(0deg, color-mix(in srgb,var(--accent) 75%,transparent) 0 1.5px, transparent 1.5px),
+    radial-gradient(78% 132px at 50% 100%,
+      color-mix(in srgb,var(--accent) 36%,transparent) 0%,
+      color-mix(in srgb,var(--accent) 12%,transparent) 38%,
+      transparent 74%),
+    rgba(5,4,16,.97);
+}
+html[data-theme="light"] .voice{
+  background:
+    linear-gradient(0deg, color-mix(in srgb,var(--accent) 92%,transparent) 0 2px, transparent 2px),
+    radial-gradient(78% 160px at 50% 100%,
+      color-mix(in srgb,var(--accent) 46%,transparent) 0%,
+      color-mix(in srgb,var(--accent) 16%,transparent) 40%,
+      transparent 76%),
+    linear-gradient(180deg,#FBFAFF,#F4F2FC);
+}
+/* the call screen's own surface is the card the look draws (looks-pill sets its
+   fill with html[data-theme] .voice-card), so the band goes on that card, at a
+   specificity that outranks the look. Same accent, same thin edge, same fill. */
+html[data-theme] .voice .voice-card{
+  background:
+    linear-gradient(0deg, color-mix(in srgb,var(--accent) 78%,transparent) 0 1.5px, transparent 1.5px),
+    radial-gradient(80% 170px at 50% 100%,
+      color-mix(in srgb,var(--accent) 34%,transparent) 0%,
+      color-mix(in srgb,var(--accent) 11%,transparent) 40%,
+      transparent 74%),
+    color-mix(in srgb,var(--accent) 8%,var(--panel)) !important;
+}
+html[data-theme="light"] .voice .voice-card{
+  background:
+    linear-gradient(0deg, color-mix(in srgb,var(--accent) 85%,transparent) 0 2px, transparent 2px),
+    radial-gradient(80% 170px at 50% 100%,
+      color-mix(in srgb,var(--accent) 30%,transparent) 0%,
+      color-mix(in srgb,var(--accent) 10%,transparent) 40%,
+      transparent 74%),
+    color-mix(in srgb,var(--accent) 8%,var(--panel)) !important;
+}
+/* the call orb is plain: the band is the light, not a halo around the orb */
+.voice .orb-hero,.voice #voiceOrb{box-shadow:0 0 26px color-mix(in srgb,var(--accent) 34%,transparent),0 0 0 8px rgba(255,255,255,.05)!important}
+html[data-theme="light"] .voice .orb-hero,html[data-theme="light"] .voice #voiceOrb{box-shadow:0 0 22px color-mix(in srgb,var(--accent) 18%,transparent),0 0 0 8px rgba(255,255,255,.4)!important}
+/* the light passes the composer instead of being cut off by it, and a lit
+   strip of floor stays visible under the composer card */
+.composer-wrap{background:linear-gradient(180deg,transparent,color-mix(in srgb,var(--bg) 42%,transparent) 55%);padding-bottom:calc(14px + var(--sab))}
+html[data-theme="light"] .composer-wrap{background:linear-gradient(180deg,transparent,color-mix(in srgb,var(--bg) 52%,transparent) 55%)}
