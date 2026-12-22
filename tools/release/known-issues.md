@@ -48,6 +48,33 @@ verdict rests on the version on disk and on the line the updated build wrote whe
 proof is for, but a future row that has to explain a silent build will need the pre-fetch line that EON and
 CORTEX already write.
 
+## Room's in-page update control is a two-step path on Windows, and both halves are proved (measured 2026-12-22)
+
+Two rows, two starting surfaces, both green:
+
+  dialog  run 51016406336  auto   the shell raised its own dialog on start; pressed Update now; 1.5.58 -> 1.5.67
+  page    run 51023605547  page   pressed #doUpdate in the page, then the confirmation that press raised;
+                                 1.5.58 -> 1.5.67, sha256 7b1f11ef..., relaunched pid 2008
+
+The page path is two steps on Windows because the shell refuses an install its own dialog did not authorize:
+Room's page applyUpdate calls AlHayatNative.installUpdate, the shell's update:apply handler calls
+checkForUpdate({quiet:false}), and that raises the shell's message box. armUpdate is a no-op kept for page
+compatibility, and the smoke test asserts "declining the native dialog prevents installation". So a person
+pressing تحديث gets the confirmation dialog and then presses Update now; the in-page control is the start of
+that path, not an alternative to it.
+
+The first page attempt (51018968628) was red and the red was the instrument, not the product. Page mode pressed
+#doUpdate and then refused to press anything else, so nothing completed the path the press had started: the log
+shows "PRESSED: page control #doUpdate", no download, no sha, no handoff, and 1.5.58 read back after 606 s. Fixed
+in bb8a36b, which teaches page mode to press the confirmation the page's own press raises and to say both halves
+in its PRESSED line. Recorded here because a row that reads like a product failing when the harness declined to
+finish the path it started is exactly the class this lane exists to remove - and because the first reading of that
+red would otherwise stand as "the page button does nothing", which is false.
+
+For anyone adding a page row for another product: check what the product's page press actually does before
+declaring a mode. A page control that hands off to a shell dialog needs both presses; a page control that
+installs in-process needs only the first, and page mode presses the second only if one appears.
+
 ## Al-Hayat Room's Windows updater is proven, and it has two update surfaces (measured 2026-12-22)
 
 Al-Hayat Room 1.5.58 -> 1.5.67, proof run 51016406336, green. First installed-Windows measurement this product
