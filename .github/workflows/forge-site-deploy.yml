@@ -103,6 +103,12 @@ jobs:
         # public/sw.js naming the previous build; each time the payload cut refused it after a whole pack run and
         # a redeploy had been spent. scripts/check-id-stamp.sh is the forge repository's own gate for exactly
         # this, and it runs here before anything is staged.
+        # The token is not optional: scripts/build-id.sh fetches the fleet tool at a pinned commit from
+        # api.github.com, and without GITHUB_TOKEN in its environment it prints a FAIL line and no id - which
+        # the gate reports as "printed no build id". That is what refused this deploy on 2026-12-22 while the
+        # same script derived v9f397b3 fine in a clone with a token.
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: bash
         run: |
           set -e
