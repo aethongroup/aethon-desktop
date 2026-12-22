@@ -115,6 +115,12 @@ export function book(row = {}) {
     ok: row.ok === false ? false : true,
     ms: row.ms == null ? null : Math.round(Number(row.ms)),
     refused: !!row.refused,
+    /* A total with no denominator is a number nobody can act on: 21,528 neurons over 4,240 calls says nothing
+       about how many of those calls came back with something. So every row names what happened to it, and the
+       upstream code when there was one - "cloudflare 4006" is the shape a spent allocation arrives in, and a
+       report that cannot show it is a report of what we hoped happened. */
+    status: row.status ? String(row.status) : (row.refused ? 'refused' : (row.ok === false ? 'empty' : 'answered')),
+    code: row.code ? String(row.code).slice(0, 40) : undefined,
     note: row.note ? String(row.note).slice(0, 200) : undefined,
   };
   return out;
@@ -157,6 +163,44 @@ export function spend(row = {}, sink) {
   return out;
 }
 
+/* The daily line the total never stood alone in: calls, what answered, what refused, what came back empty, the
+   neurons, and the codes that were seen. Reads the same append-only ledger; no second file, no second writer. */
+function dayReport(day) {
+  if (!fs.existsSync(LEDGER)) {
+    console.error('COULD-NOT-RUN: no ledger at ' + LEDGER + ', so this day has no rows to count');
+    return 3;
+  }
+  const rows = fs.readFileSync(LEDGER, 'utf8').split('\n').filter(Boolean)
+    .map((l) => { try { return JSON.parse(l); } catch (e) { return null; } }).filter(Boolean)
+    .filter((r) => String(r.ts || '').slice(0, 10) === day);
+  if (!rows.length) {
+    console.error('COULD-NOT-RUN: no row in ' + LEDGER + ' carries the day ' + day + ', so nothing was counted');
+    return 3;
+  }
+  const st = { answered: 0, refused: 0, empty: 0 };
+  const codes = new Map();
+  const byProduct = new Map();
+  let neurons = 0;
+  let unknown = 0;
+  for (const r of rows) {
+    const k = st[r.status] === undefined ? 'answered' : r.status;
+    st[k]++;
+    if (r.code) codes.set(r.code, (codes.get(r.code) || 0) + 1);
+    if (r.neurons == null) unknown++; else neurons += r.neurons;
+    const p = byProduct.get(r.product) || { answered: 0, refused: 0, empty: 0, neurons: 0 };
+    p[k]++;
+    if (r.neurons != null) p.neurons += r.neurons;
+    byProduct.set(r.product, p);
+  }
+  console.log(day + ': ' + rows.length + ' call(s) - ' + st.answered + ' answered, ' + st.refused + ' refused, '
+    + st.empty + ' empty; ' + neurons.toFixed(1) + ' neurons' + (unknown ? ' plus ' + unknown + ' with no published rate' : ''));
+  for (const [code, n] of [...codes.entries()].sort((a, b) => b[1] - a[1])) console.log('  refused/failed code ' + code + ': ' + n);
+  for (const [p, a] of [...byProduct.entries()].sort((x, y) => y[1].neurons - x[1].neurons)) {
+    console.log('  ' + p.padEnd(22) + a.answered + ' answered, ' + a.refused + ' refused, ' + a.empty + ' empty, ' + a.neurons.toFixed(1) + ' neurons');
+  }
+  return 0;
+}
+
 function report(days) {
   if (!fs.existsSync(LEDGER)) {
     console.log(`no ledger at ${LEDGER} yet: no call has booked its spend from this machine`);
@@ -194,6 +238,9 @@ const args = process.argv.slice(2);
 const invokedDirectly = process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname);
 if (!invokedDirectly) {
   /* imported: no CLI, no output */
+} else if (args.includes('--day')) {
+  const i = args.indexOf('--day');
+  process.exit(dayReport(args[i + 1] || new Date().toISOString().slice(0, 10)));
 } else if (args.includes('--report')) {
   const i = args.indexOf('--days');
   process.exit(report(i >= 0 ? Number(args[i + 1]) || 1 : 1));
