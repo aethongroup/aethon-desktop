@@ -1201,14 +1201,28 @@ function viewWelcome() {
      immediately, not that he picks a route first: so the two fields and one button, and the button decides.
      A name and PIN that match an account sign in; a name that has no account yet creates one and signs in.
      There is no second confirmation screen, and the room is the next screen rather than a button here. */
+  /* DIRECTION 2 AT THE DOOR: one action, and it is the only thing above the line. The door already had one
+     button, but it also carried the licence and the forgot-PIN line inside the same card, so three different
+     kinds of thing sat at the same weight on the first screen of the program. The fields and the button are the
+     action; the licence and the way back in when the PIN is forgotten are under the rule, where a person looks
+     for them once and does not need them while entering. */
   return `<div class="wel">
-    <div class="wel-h"><img class="cmark" src="brand/alhayat-mark-148.png" alt=""><h1>الحياة</h1><span class="lic">${t("licence")}</span></div>
-    <div class="card wel-card">
-      <input id="nameIn" class="namein" placeholder="${t("name_ph")}" maxlength="40" autocomplete="username">
-      <input id="pinIn" class="namein" placeholder="${t("pin_ph")}" inputmode="numeric" maxlength="8" autocomplete="current-password">
-      <div class="why" id="nameErr" hidden></div>
-      <button class="btn" id="nameBtn">${t("enter")}</button>
-      <small class="wel-quiet">${t("forgot_pin")}</small>
+    <div class="wel-h"><img class="cmark" src="brand/alhayat-mark-148.png" alt=""><h1>الحياة</h1></div>
+    <section class="hero hero-band wel-hero">
+      <div class="hero-main">
+        <div class="hero-k">${t("enter_k")}</div>
+        <div class="card wel-card">
+          <input id="nameIn" class="namein" placeholder="${t("name_ph")}" maxlength="40" autocomplete="username">
+          <input id="pinIn" class="namein" placeholder="${t("pin_ph")}" inputmode="numeric" maxlength="8" autocomplete="current-password">
+          <div class="why" id="nameErr" hidden></div>
+          <button class="btn" id="nameBtn">${t("enter")}</button>
+        </div>
+      </div>
+    </section>
+    <div class="fold"><span>${t("under_rule_door")}</span></div>
+    <div class="second one">
+      <section class="card"><div class="row" style="border-bottom:0"><div class="tx"><b>${t("forgot_pin_t")}</b><small>${t("forgot_pin")}</small></div></div></section>
+      <section class="card"><div class="row" style="border-bottom:0"><div class="tx"><b>${t("about_name")}</b><small>${t("licence")}</small></div><img class="cmark sm" src="brand/alhayat-mark-148.png" alt=""></div></section>
     </div>
   </div>`;
 }

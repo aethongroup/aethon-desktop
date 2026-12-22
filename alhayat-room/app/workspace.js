@@ -248,7 +248,7 @@ window.WS = (() => {
         </div>
       </div>
       <div class="ws-out" id="wsOut" hidden></div>
-      <div class="ws-hint">${l ? t("ws_runs") + " · " + CODE.lang(l).name : t("ws_pick")}</div>
+      <div class="ws-hint">${l ? t(CODE.lang(l).mode === "server" ? "ws_runs_server" : "ws_runs_here") + " · " + CODE.lang(l).name : t("ws_pick")}</div>
     </section>`;
   }
 
