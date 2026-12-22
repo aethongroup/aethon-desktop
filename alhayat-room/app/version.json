@@ -1,9 +1,9 @@
 {
- "version": "1.5.133",
- "webVersion": "1.5.133",
+ "version": "1.5.134",
+ "webVersion": "1.5.134",
  "date": "2026-12-22",
  "notes": {
-  "ar": "المواد: المادة اللي انت ماشي فيها بقت بلوك أكبر، والباقي ليستة أهدى - الصفوف بقت 82px والمادة الحالية 97px بعد ما كانوا كلهم 88.",
-  "en": "Subjects: the subject you are working through is a bigger block and the rest are a quieter list - rows at 82px with the current one at 97px, where all six were 88px."
+  "ar": "المواد: المادة اللي انت ماشي فيها بقت بلوك بزرار «كمّل الدرس» جواه، والباقي ليستة صغيرة - 151px مقابل 72px، يعني ضعف الصف.",
+  "en": "Subjects: the subject you are on is a block with its own continue action, and the rest are a compact list - 151px against 72px, twice a plain row."
  }
 }

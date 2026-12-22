@@ -935,7 +935,7 @@ function viewSubjects() {
   </section>` : ""}
   <div class="second one">
   <section class="sect srows">
-  ${window.CONTENT.subjects.map((s) => {
+  ${window.CONTENT.subjects.map((s, i) => {
     const d = subjDetail(s);
     /* A ROW, NOT A CARD. Six cards of the same weight under one hero is the defect: the reader gets no entry point
        and every subject claims the same importance. A row carries the same facts - the name, the counts, the next
@@ -951,6 +951,7 @@ function viewSubjects() {
       </div>
       <span class="pct">${d.pct}%</span>
       <span class="srow-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M15 5 L8 12 L15 19"/></svg></span>
+      ${i === 0 ? `<span class="srow-act">${t(d.next ? "continue_lesson" : "start_lesson")}</span>` : ""}
     </div>`;
   }).join("")}</section>
   </div>`;
