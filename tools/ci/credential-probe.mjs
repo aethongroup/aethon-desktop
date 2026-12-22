@@ -87,7 +87,13 @@ async function measure(c, token, req = ask) {
   } catch (e) {
     // Only our own expect messages are safe and useful to record; never interpolate network errors.
     const msg = /: (HTTP \d+, expected \d+|expected response shape not present)$/.test(e.message) ? e.message : 'request did not return a usable response';
-    return { proven: false, status: e.status === 401 ? 'rejected' : 'not-measured', result: `COULD-NOT-PROVE: ${msg}` };
+    /* A REFUSAL MUST BE NAMED, AND 401 IS NOT 403. Measured 2026-12-22: GH_DL_TOKEN and FORGE_ORG_READ_TOKEN
+       answer 401 (the token is not accepted at all) while the PAT that could not comment on an issue answers 403
+       (the token is valid and not allowed to do this). Those have different repairs - issue or place a credential
+       versus widen one - and this line used to report both of them as one state, with 403 landing in
+       'not-measured', which says "we could not tell" about a refusal the server had already named. */
+    const status = e.status === 401 ? 'rejected' : e.status === 403 ? 'forbidden' : 'not-measured';
+    return { proven: false, status, result: `COULD-NOT-PROVE: ${msg}` };
   }
 }
 
@@ -109,6 +115,11 @@ async function selfTest() {
   assert.equal(r.proven, false);
   assert.ok(!r.result.includes('fixture secret'));
   assert.equal((await measure(c('GH_DL_TOKEN'), 'fixture', scripted([unauthorized]))).status, 'rejected');
+  /* A valid token that is not allowed to do this is its own state. Before this case existed, a 403 was recorded
+     as 'not-measured' - the same bucket as a secret that was never given - so the two faults a reader most needs
+     to tell apart were the two this probe merged. */
+  assert.equal((await measure(c('GH_DL_TOKEN'), 'fixture', scripted([{ status: 403, data: {} }]))).status, 'forbidden');
+  assert.equal((await measure(c('GH_DL_TOKEN'), 'fixture', scripted([{ status: 500, data: {} }]))).status, 'not-measured');
   /* A LISTED CREDENTIAL WITH NO PROBE KILLED THE WHOLE JOB, so the map and the registry are checked to
      agree here rather than at 05:16 on a runner: every credential the registry selects must have one. */
   const { credentials } = JSON.parse(readFileSync(new URL('./credential-probes.json', import.meta.url), 'utf8'));
