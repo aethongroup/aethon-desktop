@@ -177,6 +177,9 @@ function replyLabel(text, res, fallbackRule) {
 
 /* ---------- inbound handling ---------- */
 async function inbound(env, { channel = 'whatsapp', handle, name, body }) {
+  /* A message with no handle names nobody: it used to create a contact with no name and no handle, which is a
+   * row that can never be written to and shows up in the inbox as a blank line. The route refuses that shape. */
+  if (!handle || !String(handle).trim()) return json({ error: 'inbound needs a handle' }, 400);
   const s = await settings(env);
   const rules = await all(env, 'SELECT * FROM rules WHERE enabled = 1');
   const now = iso();
@@ -283,6 +286,7 @@ export default {
       const handled = [];
       for (const ev of events) {
         const res = await inbound(env, { channel: ev.channel, handle: ev.handle, name: ev.name, body: ev.body });
+        if (res instanceof Response) { handled.push({ refused: true }); continue; }
         let sent = null;
         if (res.reply && res.reply.body) sent = await sendMessage(env, { channel: ev.channel, to: ev.handle, text: res.reply.body });
         handled.push({ conversation: res.conversation, reply: res.reply?.kind || null, sent });
@@ -383,7 +387,12 @@ export default {
         }
       }
 
-      if (p === '/api/inbound' && method === 'POST') return json(await inbound(env, await request.json()));
+      if (p === '/api/inbound' && method === 'POST') {
+        // inbound answers a Response when it refuses the shape (a message that names no sender) and a plain
+        // object when it accepts one; wrapping the Response in json() would have made a 400 read as 200 {}.
+        const res = await inbound(env, await request.json());
+        return res instanceof Response ? res : json(res);
+      }
       if (p === '/api/analytics') return json(await analytics(env, Number(url.searchParams.get('days') || 7)));
 
       if (p === '/api/automations' && method === 'GET') {

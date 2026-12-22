@@ -12,7 +12,7 @@
   // AH_MAKTAB_SEED fills the inbox's object with the demo desk on first use. The section has to draw something
   // on the day it is switched on, and the room around it is demo data under the demo banner; a real deployment
   // sets this to "0" and the object stays empty until the centre's own messages arrive.
-  "vars": { "AH_MAKTAB": "0", "AH_MAKTAB_SEED": "1" },
+  "vars": { "AH_MAKTAB": "1", "AH_MAKTAB_SEED": "1" },
   // MAKTAB_DB is the inbox's database: a Durable Object with its own SQLite, not a D1. The account's ten
   // databases are all spoken for and an eleventh is refused by the API, so the inbox was given an object
   // instead - see deploy/src/maktab-db.js for why, and for the schema it creates on first use.

@@ -48,6 +48,17 @@ export class MaktabDb {
         for (const st of statements(SEED_SQL)) sql.exec(st);
       }
     }
+    /* One repair, once. A contact with no handle is unreachable by construction - nothing can be delivered to it
+     * and nothing can be looked up by it - and the inbound route used to make one for a message that named no
+     * sender. The route refuses that shape now; this removes the rows already made that way, and records that it
+     * ran so it never runs again. */
+    const repaired = [...sql.exec("SELECT v FROM _maktab_schema WHERE k = 'repair-nohandle'")][0];
+    if (!repaired) {
+      sql.exec("DELETE FROM messages WHERE conversation_id IN (SELECT id FROM conversations WHERE contact_id IN (SELECT id FROM contacts WHERE handle IS NULL))");
+      sql.exec("DELETE FROM conversations WHERE contact_id IN (SELECT id FROM contacts WHERE handle IS NULL)");
+      sql.exec("DELETE FROM contacts WHERE handle IS NULL");
+      sql.exec("INSERT INTO _maktab_schema (k, v) VALUES ('repair-nohandle', '1')");
+    }
     this.ready = true;
   }
 

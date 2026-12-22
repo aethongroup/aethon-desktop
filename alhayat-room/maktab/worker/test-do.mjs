@@ -51,6 +51,8 @@ check('assignment answers 200', assigned.status === 200, JSON.stringify({ status
 
 const inb = await call('/api/inbound', { method: 'POST', body: JSON.stringify({ handle: '+20 100 000 0009', name: 'عميل جديد', channel: 'whatsapp', body: 'الضمان كام سنة؟' }) });
 check('an inbound message is accepted and answered', inb.status === 200 && !!inb.body.reply, JSON.stringify({ status: inb.status, kind: inb.body.reply && inb.body.reply.kind }));
+const inbBad = await call('/api/inbound', { method: 'POST', body: JSON.stringify({ channel: 'whatsapp', body: 'no sender named' }) });
+check('an inbound with no handle is refused, so no blank contact is made', inbBad.status === 400, JSON.stringify({ status: inbBad.status, error: inbBad.body && inbBad.body.error }));
 
 const an = await call('/api/analytics?days=7');
 check('analytics answers 200 with a series', an.status === 200 && Array.isArray(an.body.series), JSON.stringify({ status: an.status, series: an.body.series && an.body.series.length }));
