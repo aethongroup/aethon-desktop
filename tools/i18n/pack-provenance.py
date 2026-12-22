@@ -108,11 +108,20 @@ def scan(root, packs_rel, en_name=None):
         rows.append({'locale': locale, 'pack': os.path.basename(p), 'keys': len(pairs),
                      'translated': translated, 'echoed': len(pairs) - translated,
                      'source': source, 'engine': engine, 'reviewed': bool(reviewed), 'evidence': why,
-                     'record': os.path.join(d, locale + '.provenance.json')})
+                     'record': os.path.join(d, 'provenance', locale + '.provenance.json')})
     return rows
+
+# WHERE A RECORD LIVES, AND WHY IT MOVED. The first version wrote <locale>.provenance.json into the pack
+# directory itself. Every other scanner in this repository globs *.json there, so four gates read 400
+# provenance files as packs: the half-strings gate reported 927 "pack keys that are not the English key" in
+# CORTEX and 776 in PRISM, and both products have zero. A record belongs beside the packs, not among them:
+# it now goes in <packs>/provenance/, which is ORBIT's shape (it keeps its records in tools/provenance,
+# outside lang/). Nothing that scans a pack directory can see it, including a scanner written later by
+# someone who has never heard of this file.
 
 def write_records(rows):
     for r in rows:
+        os.makedirs(os.path.dirname(r['record']), exist_ok=True)
         rec = {'locale': r['locale'], 'pack': r['pack'], 'source': r['source'], 'engine': r['engine'],
                'reviewed': r['reviewed'], 'keys': r['keys'], 'translated': r['translated'],
                'echoed': r['echoed'], 'evidence': r['evidence']}
@@ -152,7 +161,7 @@ def fixtures():
     write_records(rows)
     rc = 0 if all(os.path.exists(r['record']) for r in rows) else 1
     check('check green after writing', rc, 0)
-    rec = read_json(os.path.join(d, 'ar.provenance.json'))
+    rec = read_json(os.path.join(d, 'provenance', 'ar.provenance.json'))
     check('record carries echo', rec['echoed'], 1)
     shutil.rmtree(d)
     # exit 3 when nothing was read
