@@ -165,6 +165,10 @@ cp server/room-server.js deploy/room-server.js
 # The object's class carries copies of the schema and the demo seed; check-maktab-copy.mjs refuses a build where
 # they differ from the .sql files in the tree.
 node check-maktab-copy.mjs || exit 1
+# ...and the inbox's own web/ has to become worker/static.mjs here, or the deploy ships whatever static.mjs was
+# last written by hand. It was five days stale on 2026-12-22: the served app.js was the 20 December build, so a
+# change to web/app.js would have been green in the build and absent from the host.
+node maktab/worker/build.mjs || exit 1
 rm -rf deploy/maktab
 mkdir -p deploy/maktab
 cp -r maktab/worker maktab/server deploy/maktab/
