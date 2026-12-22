@@ -1968,8 +1968,35 @@ function download(name, text, type) {
 }
 
 /* ---------------- settings UI ---------------- */
+/* THE SHEET'S MOTION, ON EVERY SHEET. .modal-card carries animation:sheetUp, but a card that is built once
+   and shown later has already spent that animation: the element exists, hidden, and by the time it is
+   displayed the animation is over - measured on 1.10.110, Code Canvas's card reported animationName none,
+   transform none and opacity 1 on its first frame, while the settings sheet (built fresh each time it is
+   first opened) reported sheetUp and a transform running from translateY(24px) to 0. So the animation is
+   restarted when a sheet is opened and played in reverse when it is closed, which is also the leave that
+   none of the four had: they all hid themselves in one step. A person on a phone closes these with a
+   thumb, and a card that vanishes is the thing he asked to stop. */
+function sheetCard(el) { return el ? el.querySelector('.modal-card, .sheet-card') : null; }
+function sheetIn(el) {
+  const c = sheetCard(el);
+  if (!c) return;
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  c.style.animation = 'none';
+  void c.offsetWidth;              /* force the style to be recomputed, or the restart is a no-op */
+  c.style.animation = '';
+}
+function sheetOut(el, done) {
+  const fin = () => { const c = sheetCard(el); if (c) c.style.animation = ''; if (el) el.hidden = true; if (done) done(); };
+  const c = sheetCard(el);
+  if (!c || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) { fin(); return; }
+  c.style.animation = 'sheetDown .2s cubic-bezier(.2,.8,.2,1) both';
+  c.addEventListener('animationend', fin, { once: true });
+  setTimeout(() => { if (el && !el.hidden) fin(); }, 400);   /* a frame that never arrives must not trap the sheet open */
+}
+
 function openSettings(tab) {
   $('#settings').hidden = false;
+  sheetIn($('#settings'));
   if (tab) switchTab(tab);
   syncSettings();
 }
@@ -2905,8 +2932,8 @@ function wire() {
 
   $('#themeBtn').onclick = () => { S.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; save(); applyTheme(); };
   $('#settingsBtn').onclick = () => { openSettings('general'); closeSidebar(); };
-  $('#closeSettings').onclick = () => { $('#settings').hidden = true; };
-  $('#settings').onclick = (e) => { if (e.target.id === 'settings') $('#settings').hidden = true; };
+  $('#closeSettings').onclick = () => sheetOut($('#settings'));
+  $('#settings').onclick = (e) => { if (e.target.id === 'settings') sheetOut($('#settings')); };
   $('#settingsTabs').onclick = (e) => { if (e.target.dataset.tab) switchTab(e.target.dataset.tab); };
 
   /* Switching language repaints in place. Every other product in this house switches live - EON,
@@ -3209,7 +3236,7 @@ function cvBuild() {
     '<div class="cv-foot"><span id="cvStat"></span><span>Ctrl+Enter</span></div></div>';
   document.body.appendChild(m);
   m.addEventListener('click', e => { if (e.target === m) m.hidden = true; });
-  $('#cvClose').onclick = () => { m.hidden = true; };
+  $('#cvClose').onclick = () => sheetOut(m);
   m.querySelectorAll('[data-cvmode]').forEach(b => b.onclick = () => cvSetMode(b.dataset.cvmode));
   m.querySelectorAll('[data-cvfile]').forEach(b => b.onclick = () => cvSetFile(b.dataset.cvfile));
   $('#cvRun').onclick = cvRun;
@@ -3247,6 +3274,7 @@ function openCanvas() {
   const run = $('#cvRun'); if (run) run.textContent = t('Run');
   document.querySelectorAll('#canvas [data-cvmode]').forEach(b => b.textContent = t(b.dataset.cvmode === 'code' ? 'Code' : b.dataset.cvmode === 'split' ? 'Split' : 'Preview'));
   $('#canvas').hidden = false;
+  sheetIn($('#canvas'));
   cvSync(); cvRun();
 }
 
@@ -3263,7 +3291,7 @@ function dfBuild() {
     '<div class="cv-foot"><span id="dfStat"></span></div></div>';
   document.body.appendChild(m);
   m.addEventListener('click', e => { if (e.target === m) m.hidden = true; });
-  $('#dfClose').onclick = () => { m.hidden = true; };
+  $('#dfClose').onclick = () => sheetOut(m);
   $('#dfGo').onclick = dfRun;
 }
 function dfDiff(a, b) {
@@ -3299,6 +3327,7 @@ function openDiff() {
   const h = $('#diff .sheet-head h2'); if (h) h.textContent = t('File comparison');
   const g = $('#dfGo'); if (g) g.textContent = t('Compare');
   $('#diff').hidden = false;
+  sheetIn($('#diff'));
   dfRun();
 }
 
@@ -3508,8 +3537,10 @@ function tmRun(raw) {
 }
 
 function tmClose() {
-  const m = $('#term'); if (m) m.hidden = true;
-  document.body.classList.remove('tm-open');
+  const m = $('#term');
+  if (!m) { document.body.classList.remove('tm-open'); return; }
+  /* tm-open only comes off once the sheet has finished leaving, or the layout shifts under the motion. */
+  sheetOut(m, () => document.body.classList.remove('tm-open'));
 }
 
 function openTerm() {
@@ -3517,6 +3548,7 @@ function openTerm() {
   const h = $('#termTitle'); if (h) h.textContent = t('Terminal');
   const st = $('#termStop'); if (st) st.textContent = t('Stop');
   $('#term').hidden = false;
+  sheetIn($('#term'));
   document.body.classList.add('tm-open');
   if (!TM.blocks.length) {
     tmBlock('note', t('Sandbox. It reads and edits the Code Canvas project on this device, nothing else.'));
