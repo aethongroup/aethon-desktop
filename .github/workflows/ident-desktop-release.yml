@@ -1789,6 +1789,11 @@ jobs:
         env:
           WANT: ${{ matrix.ver }}
           TAGINPUT: $TAG
+          # This step reads the release record with gh, and gh answers nothing without a token: run
+          # 50956220575 published ident-v2.2.81 with all six assets, then this step exited 3 with "To use
+          # GitHub CLI in a GitHub Actions workflow, set the GH_TOKEN environment variable" and could not
+          # say whether the file was in it. Every other step here that calls gh sets this.
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -uo pipefail
           t="${TAGINPUT:-}"; [ -n "$t" ] || t="ident-v$WANT"
