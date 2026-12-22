@@ -20,6 +20,12 @@ on:
         required: false
         default: main
         type: string
+      republish:
+        description: 'Publish even though the tree hashes to exactly what the site already serves. Only for a change that lives in a DERIVED file the digest does not cover - version.json or apk-bundle.json, both of which are written at deploy time and excluded from the id on purpose. Measured 2026-12-22: a fix to version_json.py changed nothing in the digest, so the deploy refused with "this tree hashes to 93377c009c61a308, which is exactly what the site already serves" and the honest sentence could not go live. Never for a change to a served file: that changes the digest and needs no override.'
+        required: false
+        type: choice
+        options: ['false', 'true']
+        default: 'false'
 permissions:
   contents: read
 concurrency:
@@ -131,7 +137,9 @@ jobs:
           cd site-repo
           # Not detached: the call is what keeps it alive, and a detached child on a runner is a child whose
           # output nobody reads.
-          bash deploy.sh "${{ inputs.branch }}"
+          # --republish is passed by name, only when this run asked for it, and the reason is in the input's
+          # own description: a derived file changed and nothing served did.
+          bash deploy.sh "${{ inputs.branch }}" $([ "${{ inputs.republish }}" = "true" ] && echo --republish)
       - name: What the host says it serves, read after the deploy
         shell: bash
         run: |
