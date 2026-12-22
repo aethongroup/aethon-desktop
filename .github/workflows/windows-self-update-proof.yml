@@ -94,6 +94,21 @@ on:
           - none
           - this_version
           - older_version
+      a11y:
+        # Added 2026-12-22. The update offer is the one dialog every product on the shared shell shows, and a
+        # person who cannot see it or cannot use a mouse meets it through the accessibility tree. Twice that
+        # night the Win32 enumeration returned ONE button whose text was both labels run together ("buttons:
+        # Update nowLater"), which is either a defect in the dialog or a defect in the enumeration. This step
+        # reads both trees and prints them, so the answer is evidence. off: do not look. report: print the
+        # verdict and keep going. require: fail the row when the dialog does not expose two named buttons.
+        description: 'Read the update dialog''s accessibility tree. off: skip. report: print the verdict. require: fail the row if the two buttons are not two named controls.'
+        required: false
+        default: 'report'
+        type: choice
+        options:
+          - off
+          - report
+          - require
       press:
         # Added 2026-12-22. A product can offer the update on two surfaces and pressing one is not a
         # measurement of the other. Al-Hayat Room shows an in-page control (#doUpdate, "تحديث") AND the
@@ -406,6 +421,17 @@ jobs:
             fi
             sleep 15
           done
+
+      - name: What the update dialog exposes to anything that is not a mouse
+        if: ${{ inputs.a11y != 'off' }}
+        shell: pwsh
+        run: |
+          # The dialog is read on a launch of its own and never answered: answering writes a dismissal and
+          # would change what the press below measures. The app is killed once the trees are printed.
+          $p = @{ Label = "${{ inputs.label }}"; WaitSeconds = 150 }
+          if ("${{ inputs.a11y }}" -eq "require") { $p['Require'] = $true }
+          & ./tools/desktop/proof/dialog-a11y.ps1 @p
+          if ($LASTEXITCODE -eq 3) { Write-Host "COULD-NOT-RUN: the dialog was not read, so this row says nothing about accessibility"; exit 3 }
 
       - name: Plant a dismissal, when this row is about one
         if: ${{ inputs.plant != 'none' }}
