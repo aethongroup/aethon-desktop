@@ -1,9 +1,9 @@
 {
- "version": "1.5.132",
- "webVersion": "1.5.132",
+ "version": "1.5.133",
+ "webVersion": "1.5.133",
  "date": "2026-12-22",
  "notes": {
-  "ar": "التحديث بيوصل من غير ما تستنى الإشعار: العامل القديم اللي كان مستني بيتطلب منه يتنحى أول ما التطبيق يفتح، والصفحة بتعمل تحديث واحد لما الجديد يشتغل.",
-  "en": "Updates arrive without waiting for the notice: a worker left waiting is asked to step aside as soon as the app opens, and the page reloads once when the new one takes over."
+  "ar": "المواد: المادة اللي انت ماشي فيها بقت بلوك أكبر، والباقي ليستة أهدى - الصفوف بقت 82px والمادة الحالية 97px بعد ما كانوا كلهم 88.",
+  "en": "Subjects: the subject you are working through is a bigger block and the rest are a quieter list - rows at 82px with the current one at 97px, where all six were 88px."
  }
 }

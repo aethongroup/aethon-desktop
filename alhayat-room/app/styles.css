@@ -391,7 +391,7 @@ html[data-theme="light"] .banner .go.ghost{color:var(--accent-strong)}
 /* the list is a grid of rows that fills the width on a computer, and one column on a phone */
 .srows{display:grid;grid-template-columns:1fr;column-gap:44px}
 @media (min-width:1080px){.srows{grid-template-columns:1fr 1fr}}
-.srow{display:flex;align-items:center;gap:12px;padding:12px 2px;border-bottom:1px solid var(--line);cursor:pointer;
+.srow{display:flex;align-items:center;gap:12px;padding:9px 2px;border-bottom:1px solid var(--line);cursor:pointer;
   -webkit-tap-highlight-color:transparent}
 .srow:active{background:rgba(255,255,255,.03)}
 .srow .ic{width:36px;height:36px;border-radius:var(--r-ctl);display:grid;place-items:center;flex:0 0 auto;
@@ -1560,3 +1560,11 @@ html[data-theme="light"] .ws .ws-out pre{background:#F7FAFE}
 .officefit .office-compose{flex:0 0 auto;margin-top:auto}
 @media (min-width:1080px){#view > .officefit{min-height:calc(100vh - 58px - 150px)}}
 @media (max-width:1079px){#view > .officefit{min-height:calc(100vh - var(--navh,76px) - 150px)}}
+/* THE ROW YOU ARE ON IS A BLOCK, THE REST ARE A LIST. Measured on the live code 2026-12-23: six subject rows,
+   heights 88, 88, 88, 88, 88, 87 - one height for six rows, so the subject a student is working through and
+   one they have never opened carried the same weight. The first row is the one the hero names, so it takes
+   the surface and the height; the rest are cut, and the difference is a number rather than an opinion. */
+.srows .srow:first-child{background:var(--glass);border:1px solid var(--line-2);border-radius:var(--r-sfc);
+  padding:20px 14px;margin-bottom:12px;border-bottom:1px solid var(--line-2)}
+.srows .srow:first-child .tx b{font-size:15px}
+.srows .srow:first-child .ic{width:44px;height:44px}
