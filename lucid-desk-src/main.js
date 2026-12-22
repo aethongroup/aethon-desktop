@@ -527,10 +527,21 @@ function quitNow(why) {
   quitting = true;
   try { updLog('quit: ' + why + ' - exiting now'); } catch (e) {}
   try { if (agentClient) agentClient.stop(); } catch (e) {}
+  /* THIS EXITS WITHOUT FINISHING ANYTHING IN FLIGHT, AND IT IS ONLY SAFE BECAUSE OF ONE PROPERTY OF THIS APP:
+     LUCID writes its state on every change - localStorage and IndexedDB, on the write, not on the way out -
+     so there is no flush at quit to lose. Whoever changes the save path to defer work to exit has to change
+     this line with it, because nothing here will wait for them: the exit is immediate by design, and the
+     reason is that a quit somebody asked for has already cost them more than any flush is worth. */
   try { app.exit(0); } catch (e) { try { process.exit(0); } catch (e2) {} }
 }
 app.on('before-quit', () => quitNow('before-quit'));
 for (const sig of ['SIGTERM', 'SIGINT', 'SIGHUP']) {
   try { process.on(sig, () => quitNow(sig)); } catch (e) {}
 }
+/* PLATFORM MATTERS HERE, AND THE ANSWER IS NOT THE SAME ON ALL THREE. On Windows and Linux, closing the last
+   window is quitting, so that path takes the immediate exit. On macOS closing the last window leaves the app
+   running in the dock and quitting is a separate act - Command-Q, the menu, or a signal - and those all reach
+   quitNow through before-quit. Taking the immediate path on window-all-closed on the Mac would make LUCID quit
+   when its window closes, which is not how a Mac app behaves and which somebody would notice as wrong without
+   being able to say why. */
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') quitNow('window-all-closed'); });
