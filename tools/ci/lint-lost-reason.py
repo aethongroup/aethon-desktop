@@ -28,6 +28,15 @@ A frozen count is debt this tree already carried. A line that landed after the f
 thing: it is carried under "carried" in the baseline with the lane that owns the file named in the
 reason, and the reason is printed on every run. That is the middle between editing another lane's script
 to make a row green and quietly absorbing a defect that landed an hour ago.
+
+THIS IS THE ONE INSTRUMENT FOR THIS CLASS, and that was measured on 2026-12-22 before anybody wrote a
+second one. A hand sweep of the same question - "which gate can exit non-zero without printing anything" -
+read 1083 scripts, flagged 150 files, then 102, then 79 as comment lines, JSDoc, triple-quoted fixtures,
+self-test blocks and printing-through-a-function were removed one class at a time. Every remaining hit it
+was read by hand was a false positive except one (tools/device/launch-visual.sh, whose two silent exits are
+already counted in this baseline). So the class is measured, and what was wrong that night was the age of
+the baseline, not a hole in the instrument: 97 files had grown since the last --write. If you find yourself
+about to write a checker for "a red that names nothing", run this one instead and look at its growth.
 """
 
 import json
