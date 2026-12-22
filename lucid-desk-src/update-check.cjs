@@ -1,0 +1,216 @@
+'use strict';
+// One version check, vendored into every desktop shell. THIS FILE IS THE SOURCE OF TRUTH.
+//
+// Why it exists (2026-12-22). The account's free Worker allowance ran out for the second time in ten days, and
+// an audit of every updater found the fleet was built to spend the allowance as fast as possible: no app stored
+// when it last checked, so every launch asked; no app sent If-None-Match, so no app could ever be told "nothing
+// changed"; and one app pointed at a hostname the others did not, so the same document had two answers depending
+// on which app asked. The endpoint was already right - max-age=60, an ETag, and a real 304 - and none of it was
+// being used.
+//
+// Four rules, measured rather than preferred:
+//
+//   1. Ask at most once per MAX_AGE_MS automatically. A person asking always gets through.
+//   2. Send If-None-Match with the ETag we were given, and treat 304 as an answer, not as a failure.
+//   3. Never retry a 429. It is a quota answer with an hour or more of life in it, so a retry spends three
+//      requests to be told no again - the fleet amplifying the outage it is in. Retry only a network error or a
+//      5xx, and when a 429 does arrive, remember when: the cadence window starts from the refusal.
+//   4. One hostname for one document. The callers pass the URL; this file never invents one.
+//
+// The state lives beside the update log the shells already write, so a reader looking at an install sees both.
+
+/* WHY A 304 IS STILL A REQUEST, AND WHY THE FLOOR IS THE WHOLE POINT.
+ *
+ * Two different mistakes emptied the account's allowance, and fixing only one of them fixes nothing:
+ *
+ *   A URL with a timestamp in it can never be answered from any cache, so every launch costs a document. That is
+ *   the loud mistake, and removing it feels like the fix.
+ *
+ *   But a revalidated read is still a request. A 304 is cheaper than a document - no body, an edge answer, a few
+ *   hundred bytes - and it is still a Worker invocation on the account's counter. The only launch that costs
+ *   nothing is the one that does not ask. That is what the four-hour floor is for: the floor, not the ETag, is
+ *   what makes a launch free. The ETag is what makes the first ask after the floor cheap.
+ *
+ * AND A PROBE IS EXEMPT. A connectivity probe - the offline page asking whether the network is back - is not an
+ * update check. It asks every time it runs, by definition, because that is the question it answers: "is the
+ * network back NOW". Putting a cadence on a probe does not save a request, it breaks the one thing the page
+ * does. Only a check gets a floor.
+ */
+
+const fs = require('fs');
+const path = require('path');
+const https = require('https');
+const http = require('http');
+
+const HOUR = 3600 * 1000;
+const MAX_AGE_MS = 4 * HOUR;
+
+/* decide() is pure so the rule can be tested without a clock, a file or a network. It answers whether to ask,
+ * not what to do with the answer. A refusal and a check both start the same window: after a 429 the app is
+ * quieter than after a 200, not louder. */
+function decide(state, now, maxAgeMs, manual) {
+  const s = state || {};
+  if (manual) return { go: true, why: 'manual' };
+  const lastCheck = Number(s.lastCheckAt) || 0;
+  const lastRefusal = Number(s.refusedAt) || 0;
+  const last = Math.max(lastCheck, lastRefusal);
+  const age = now - last;
+  if (last && age >= 0 && age < maxAgeMs) {
+    return { go: false, why: lastRefusal >= lastCheck ? 'refused-recently' : 'checked-recently', ageMs: age };
+  }
+  return { go: true, why: 'due' };
+}
+
+function statePath(app) {
+  try { return path.join(app.getPath('userData'), 'update-check.json'); } catch (e) { return ''; }
+}
+
+function readState(app) {
+  const p = statePath(app);
+  if (!p) return {};
+  try { return JSON.parse(fs.readFileSync(p, 'utf8')) || {}; } catch (e) { return {}; }
+}
+
+function writeState(app, next) {
+  const p = statePath(app);
+  if (!p) return;
+  try { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, JSON.stringify(next)); } catch (e) { /* a read-only profile checks again next launch, which is the old behaviour */ }
+}
+
+/* One GET, with the redirects the download host actually answers, and no retry of its own: the retry policy
+ * lives in check() so there is one place that decides what is worth asking twice. */
+function getOnce(url, { etag, timeoutMs, userAgent, depth } = {}) {
+  return new Promise((resolve) => {
+    let mod;
+    try { mod = url.startsWith('https:') ? https : http; } catch (e) { return resolve({ kind: 'error', message: 'bad url: ' + url }); }
+    const headers = { 'user-agent': userAgent || 'aethon-updater' };
+    if (etag) headers['if-none-match'] = etag;
+    let req;
+    try {
+      req = mod.get(url, { headers }, (res) => {
+        const status = res.statusCode || 0;
+        if ([301, 302, 303, 307, 308].includes(status) && res.headers.location && (depth || 0) < 5) {
+          res.resume();
+          return resolve(getOnce(new URL(res.headers.location, url).toString(), { etag, timeoutMs, userAgent, depth: (depth || 0) + 1 }));
+        }
+        if (status === 304) { res.resume(); return resolve({ kind: 'not-modified', status }); }
+        let body = '';
+        res.setEncoding('utf8');
+        res.on('data', (c) => { body += c; });
+        res.on('end', () => {
+          if (status >= 400) return resolve({ kind: 'refused', status, body: body.slice(0, 300) });
+          resolve({ kind: 'ok', status, body, etag: res.headers.etag || '' });
+        });
+      });
+    } catch (e) {
+      return resolve({ kind: 'error', message: String((e && e.message) || e) });
+    }
+    req.on('error', (e) => resolve({ kind: 'error', message: String((e && e.message) || e) }));
+    req.setTimeout(timeoutMs || 8000, () => { req.destroy(new Error('timeout')); });
+  });
+}
+
+/* isRetryable(): a 429 is not, and that is the whole point of this file. A 5xx or a network error might be
+ * gone in two seconds; a quota answer will not be. */
+function isRetryable(r) {
+  if (!r) return false;
+  if (r.kind === 'error') return true;
+  if (r.kind === 'refused') return r.status >= 500;
+  return false;
+}
+
+/* check() is the whole policy: whether to ask, what to send, what to remember. It never throws - an updater
+ * that dies on a network error tells nobody anything. */
+async function check({ app, url, manual, maxAgeMs, userAgent, timeoutMs, getOnce: injected, now } = {}) {
+  const clock = typeof now === 'function' ? now : Date.now;
+  const state = readState(app);
+  const window = maxAgeMs || MAX_AGE_MS;
+  const d = decide(state, clock(), window, !!manual);
+  if (!d.go) return { kind: 'skipped', why: d.why, ageMs: d.ageMs, state };
+
+  const get = injected || getOnce;
+  let r = await get(url, { etag: state.etag || '', timeoutMs, userAgent });
+  for (let attempt = 2; isRetryable(r) && attempt <= 3; attempt++) {
+    await new Promise((res) => setTimeout(res, 400 * (attempt - 1) * (attempt - 1)));
+    r = await get(url, { etag: state.etag || '', timeoutMs, userAgent });
+  }
+
+  const at = clock();
+  if (r.kind === 'ok') {
+    writeState(app, { lastCheckAt: at, etag: r.etag || '', lastVersion: state.lastVersion || '' });
+    return { kind: 'ok', body: r.body, etag: r.etag || '', state };
+  }
+  if (r.kind === 'not-modified') {
+    writeState(app, { ...state, lastCheckAt: at });
+    return { kind: 'not-modified', state };
+  }
+  if (r.kind === 'refused' && r.status === 429) {
+    // Not retried, and remembered: the cadence window starts here, so a fleet at the ceiling goes quiet instead
+    // of spending the rest of the allowance asking to be refused again.
+    writeState(app, { ...state, refusedAt: at, refusedStatus: 429 });
+    return { kind: 'refused', status: 429, body: r.body, retried: false, state };
+  }
+  if (r.kind === 'refused') {
+    writeState(app, { ...state, refusedAt: at, refusedStatus: r.status });
+    return { kind: 'refused', status: r.status, body: r.body, retried: true, state };
+  }
+  return { kind: 'error', message: r.message || 'the check did not answer', state };
+}
+
+function selfTest() {
+  let pass = 0, fail = 0;
+  const t = (name, got, want) => {
+    const ok = JSON.stringify(got) === JSON.stringify(want);
+    if (ok) { pass++; console.log('PASS self-test: ' + name); }
+    else { fail++; console.log('FAIL self-test: ' + name + ' -> ' + JSON.stringify(got) + ', wanted ' + JSON.stringify(want)); }
+  };
+  const H = HOUR;
+  t('a fresh install asks', decide({}, 1000, 4 * H, false), { go: true, why: 'due' });
+  t('a check an hour ago does not ask', decide({ lastCheckAt: 1000 }, 1000 + H, 4 * H, false), { go: false, why: 'checked-recently', ageMs: H });
+  t('a check five hours ago asks', decide({ lastCheckAt: 1000 }, 1000 + 5 * H, 4 * H, false), { go: true, why: 'due' });
+  t('a manual check always asks', decide({ lastCheckAt: 1000 }, 1000 + 1, 4 * H, true), { go: true, why: 'manual' });
+  t('a refusal a minute ago does not ask', decide({ lastCheckAt: 1000, refusedAt: 1000 + H }, 1000 + H + 60, 4 * H, false), { go: false, why: 'refused-recently', ageMs: 60 });
+  t('a refusal older than the window asks again', decide({ refusedAt: 1000 }, 1000 + 5 * H, 4 * H, false), { go: true, why: 'due' });
+  t('429 is never retried', isRetryable({ kind: 'refused', status: 429 }), false);
+  t('503 is retried', isRetryable({ kind: 'refused', status: 503 }), true);
+  t('a network error is retried', isRetryable({ kind: 'error', message: 'ENOTFOUND' }), true);
+  t('a 404 is not retried', isRetryable({ kind: 'refused', status: 404 }), false);
+  t('a 304 is not retried', isRetryable({ kind: 'not-modified', status: 304 }), false);
+
+  return { pass, fail };
+}
+
+if (require.main === module) {
+  const r = selfTest();
+  // The three shapes that need the file and the fake network, kept out of the pure block above.
+  const fsMod = require('fs');
+  const tmp = '/tmp/self-test-userdata';
+  const app = { getPath: () => tmp };
+  (async () => {
+    let calls = 0;
+    const okGet = async (url, o) => { calls++; return { kind: 'ok', status: 200, body: '{"version":"1.0.1"}', etag: '"abc"' }; };
+    const a = await check({ app, url: 'https://x/version/a/b', manual: false, getOnce: okGet, now: () => 1000 });
+    if (a.kind === 'ok' && calls === 1) { r.pass++; console.log('PASS self-test: a 200 is stored with its etag'); } else { r.fail++; console.log('FAIL self-test: a 200 is stored with its etag -> ' + JSON.stringify(a) + ' calls=' + calls); }
+    const b = await check({ app, url: 'https://x/version/a/b', manual: false, getOnce: okGet, now: () => 1000 + 60 * 1000 });
+    if (b.kind === 'skipped' && calls === 1) { r.pass++; console.log('PASS self-test: the second launch a minute later does not ask'); } else { r.fail++; console.log('FAIL self-test: the second launch a minute later does not ask -> ' + JSON.stringify(b) + ' calls=' + calls); }
+    let seenEtag = null;
+    const nmGet = async (url, o) => { calls++; seenEtag = o.etag; return { kind: 'not-modified', status: 304 }; };
+    const c = await check({ app, url: 'https://x/version/a/b', manual: true, getOnce: nmGet, now: () => 1000 + 5 * HOUR });
+    if (c.kind === 'not-modified' && seenEtag === '"abc"') { r.pass++; console.log('PASS self-test: a manual check sends the stored etag and a 304 is an answer'); } else { r.fail++; console.log('FAIL self-test: a manual check sends the stored etag and a 304 is an answer -> ' + JSON.stringify(c) + ' etag=' + seenEtag); }
+    let n429 = 0;
+    const r429 = async () => { n429++; return { kind: 'refused', status: 429, body: 'error code: 1027' }; };
+    const d = await check({ app, url: 'https://x/version/a/b', manual: true, getOnce: r429, now: () => 1000 + 9 * HOUR });
+    if (d.kind === 'refused' && d.status === 429 && n429 === 1) { r.pass++; console.log('PASS self-test: a 429 costs one request, not three'); } else { r.fail++; console.log('FAIL self-test: a 429 costs one request, not three -> ' + JSON.stringify(d) + ' calls=' + n429); }
+    const e = await check({ app, url: 'https://x/version/a/b', manual: false, getOnce: r429, now: () => 1000 + 9 * HOUR + 60 * 1000 });
+    if (e.kind === 'skipped' && e.why === 'refused-recently') { r.pass++; console.log('PASS self-test: after a 429 the next launch goes quiet instead of asking again'); } else { r.fail++; console.log('FAIL self-test: after a 429 the next launch goes quiet instead of asking again -> ' + JSON.stringify(e)); }
+    let n5 = 0;
+    const r5 = async () => { n5++; return { kind: 'refused', status: 503, body: 'nope' }; };
+    await check({ app, url: 'https://x/version/a/b', manual: true, getOnce: r5, now: () => 1000 + 20 * HOUR });
+    if (n5 === 3) { r.pass++; console.log('PASS self-test: a 503 is retried three times and no more'); } else { r.fail++; console.log('FAIL self-test: a 503 is retried three times and no more -> calls=' + n5); }
+    try { fsMod.rmSync(tmp, { recursive: true, force: true }); } catch (e2) {}
+    console.log('self-test: ' + r.pass + '/' + (r.pass + r.fail) + ' - ' + r.fail + ' failed');
+    process.exit(r.fail ? 1 : 0);
+  })();
+}
+
+module.exports = { check, decide, isRetryable, getOnce, readState, writeState, MAX_AGE_MS };
