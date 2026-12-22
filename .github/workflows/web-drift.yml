@@ -109,18 +109,29 @@ jobs:
             tree: prism/desk-src/app/build.gradle
             # To become auto this row needs PRISM's payload style, which is not LUCID's: prism-build-android.yml
             # takes payload_tag, tag, version, version_code and repackage, where LUCID's derives the code itself
-            # and takes no repackage. repackage=true re-cuts the same payload, so a dispatcher must pass false
-            # for a new payload and true only when the payload is unchanged - a decision, not a derivation.
+            # and takes no repackage.
+            #
+            # repackage is now derived rather than asked, by tools/release/cut-repackage.mjs: true only when a
+            # release in the prism-android-v* family already names this payload, false when the family names its
+            # payloads and none names this one, and REFUSED when the family's bodies never name a payload at all -
+            # because a guessed repackage can publish a package whose bytes do not match its name. It reads up to
+            # five pages of releases, because PRISM's newest Android release is older than the first hundred
+            # releases this repository has published and a single page answered "the family is empty" for a
+            # product that has one. Proven against the live family: prism-payload-v2716 is a re-cut (true),
+            # prism-payload-v2715 is new (false).
           - product: ident
             auto: false
             site: https://ident-web.pages.dev
             tag_prefix: ident-android-v
             workflow: ident-android.yml
             tree: ident-web/version.json
-            # To become auto this row needs a decision, not a style: ident-android.yml cuts a store build and a
-            # full build, each with its own version, versionCode and tag (six required inputs), and which
-            # store/full pairing a given payload is meant to become is the caller's choice. A dispatcher that
-            # guessed it would publish one of the two under the other's name.
+            # To become auto this row needs a style, and the decision behind it is made: the FULL build is what
+            # a drift closes, because the full build is what the site's own users install. ident-android.yml
+            # takes six inputs - a version, versionCode and tag for the store build and for the full build - and
+            # a drift dispatch passes the three the full build needs and nothing for the store build. A store
+            # build is its own dispatch with its own tag, decided by whoever is doing the store submission, and
+            # we have no store submission today. That is why the pairing is not derived: there is nothing to
+            # derive it from, and a dispatcher that guessed would publish one of the two under the other's name.
     steps:
       - uses: actions/checkout@v4
         with:
@@ -224,7 +235,13 @@ jobs:
           if [ -z "$PKG" ]; then
             for p in assets/index.html assets/www/index.html www/index.html; do
               if unzip -p "$APK" "$p" > /tmp/pkgindex.html 2>/dev/null; then
-                PKG=$(grep -oE '<meta name="build" content="[0-9]+"' /tmp/pkgindex.html | head -1 | grep -oE '[0-9]+' || true)
+                # THE ID IS NOT ALWAYS DIGITS. This read `<meta name="build" content="[0-9]+">` and so could
+                # not see CORTEX's, which is `content="v3f52d30"` - the hex id its /version.json also carries.
+                # Measured 2026-12-22: the leg reported "NO PACKAGED BUILD NUMBER in
+                # CORTEX-Android-5.162.21-release.apk" on every run while the page inside that APK said
+                # v3f52d30, so cortex's drift was recorded as unmeasurable every three hours and no cut was
+                # ever dispatched for it. A reading that cannot see the value it is looking for reports quiet.
+                PKG=$(grep -oE '<meta name="build" content="v?[0-9a-f]{6,}"' /tmp/pkgindex.html | head -1 | grep -oE 'v?[0-9a-f]{6,}' || true)
                 [ -n "$PKG" ] && { echo "packaged build read from $p"; break; }
               fi
             done
