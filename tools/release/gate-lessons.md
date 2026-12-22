@@ -4873,3 +4873,23 @@ status of the negation rather than of the command: a report about the wrong obje
   sends a reader to the tree, the second to the machine. And a first run that refuses where the second passes is not a
   flake to retry; it is the check measuring the machine, and it will be green on the machine that has been building all
   week and red on every clean runner.
+
+## A tool that half-completes must not exit looking finished.
+
+On 2026-12-22 the EON safe-area page change moved `web/public`'s bytes and left its stamp describing the old ones, so
+the deploy refused the tree. The stamp is derived, and the tools that derive it both work: `derive-build.mjs` reads
+the host, refuses to guess one, and steps the release number when the content moved; `sync-builds.mjs` refuses when
+the stamp disagrees with the bytes. The defect was that neither is called by the build that moves the bytes, so the
+step existed only in someone's memory.
+
+Fixing that exposed a second thing, and it is the one worth remembering. `derive-build.mjs` stepped 1.12.34 to
+1.12.35, wrote `VERSION.json`, and then `set-version.mjs` refused - the install floor lives in another repository and
+the clone had no copy. The tool exited 1, which was right, and its last line was "Nothing was published", which reads
+as a clean stop. It was not one: the tree was half-stamped, and a second run finished only because the number was by
+then already ahead. A reader following the message once would have concluded the work was done.
+
+  a tool that does part of its work and then cannot finish must leave the tree exactly as it found it, and must say
+  that it did - restoring the file it wrote, and naming the reason as COULD-NOT-RUN rather than as a refusal by the
+  tree. "Nothing was published" is true of a half-written tree and is not the sentence a reader needs; "the tree is as
+  it was" is. And where a step can be done in one run rather than two, one run is the fix: a second run that exists
+  because the first stopped half way is a step a person has to remember, which is where this started.
