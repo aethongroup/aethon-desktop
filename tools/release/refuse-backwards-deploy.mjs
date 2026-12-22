@@ -33,6 +33,27 @@ import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 
+/* The ordering decision, handed the case that got through on 2026-12-22. A guard nobody has watched refuse
+   the real shape is a guard whose teeth are assumed. */
+if (process.argv.includes('--self-test')) {
+  const cases = [
+    /* the stale queued run: its stamp is the newest on the site, its commit is the older tree */
+    [{ inWhen: 200, liveWhen: 100, inCommit: 'aaaaaaa', liveCommit: 'bbbbbbb', descends: 'yes' }, 'superseded', 'a stale run whose stamp is newer than the live one but whose commit the live tree contains'],
+    [{ inWhen: 100, liveWhen: 200, inCommit: 'bbbbbbb', liveCommit: 'aaaaaaa', descends: 'backwards' }, 'allow', 'a newer tree published after the live one, whatever the stamps say'],
+    [{ inWhen: 100, liveWhen: 200, inCommit: 'aaaaaaa', liveCommit: 'aaaaaaa', descends: 'not established' }, 'covered', 'the same commit, published by a sibling run after this one generated'],
+    [{ inWhen: 200, liveWhen: 100, inCommit: 'aaaaaaa', liveCommit: 'aaaaaaa', descends: 'not established' }, 'allow', 'the same commit, this run is the later generation'],
+    [{ inWhen: 100, liveWhen: 200, inCommit: 'aaaaaaa', liveCommit: 'bbbbbbb', descends: 'not established' }, 'older', 'an unknown lineage whose stamp is older than the live one'],
+    [{ inWhen: 200, liveWhen: 100, inCommit: 'aaaaaaa', liveCommit: 'bbbbbbb', descends: 'not established' }, 'allow', 'an unknown lineage whose stamp is newer than the live one - the case the stamps can still settle'],
+  ];
+  let bad = 0;
+  for (const [input, want, what] of cases) {
+    const got = order(input);
+    if (got === want) console.log('PASS: ' + what);
+    else { console.log(`FAIL: ${what} - order() said ${got}, wanted ${want} (${JSON.stringify(input)})`); bad++; }
+  }
+  process.exit(bad ? 1 : 0);
+}
+
 const args = process.argv.slice(2);
 const dir = args[0];
 if (!dir) {
@@ -55,6 +76,46 @@ const parse = (v) => {
   const t = Date.parse(String(v || ''));
   return Number.isFinite(t) ? t : null;
 };
+
+/* WHICH TREE IS NEWER IS A QUESTION ABOUT COMMITS, NOT ABOUT CLOCKS. Until 2026-12-22 this guard ordered two
+   builds by their `generated` stamps, and that is true only while the later stamp always comes from the later
+   tree. It does not: a run that sat in the queue generates its tree LATE from an OLD commit, so its stamp is
+   the newest thing on the site and the tree underneath it is the oldest. Measured that day - run 51044818773
+   was created at 11:22Z from commit 7c6506b8a, before the fix in 919d94520, waited in the queue, generated at
+   11:40:44Z and deployed over a site already serving 919d94520. Every stamp said it was newer. The route it
+   removed - the orbit digest alias - answered 404 fifteen minutes after it had been verified live.
+   So descendancy decides first, and the stamps only break the tie they can actually break: the same commit,
+   or a lineage git cannot establish. */
+function lineage(older, newer) {
+  const known = (c) => /^[0-9a-f]{7,64}$/i.test(String(c || ''));
+  if (!known(older) || !known(newer)) return 'not established';
+  const ask = () => {
+    try {
+      execFileSync('git', ['merge-base', '--is-ancestor', older, newer], { stdio: 'ignore' });
+      return 'yes';
+    } catch (e) {
+      return e && e.status === 1 ? 'no' : 'not established';
+    }
+  };
+  let answer = ask();
+  if (answer === 'not established') {
+    /* A shallow checkout does not hold the other commit. Ask for it once, shallowly, and ask again: a guard
+       that cannot see the lineage is allowed to say so, but it is not allowed to say so before trying. */
+    try {
+      execFileSync('git', ['fetch', '--quiet', '--depth=50', 'origin', newer], { stdio: 'ignore' });
+      answer = ask();
+    } catch { /* still unknown; the caller treats that as unknown */ }
+  }
+  return answer;
+}
+
+/* The whole ordering decision, pure, so --self-test can hand it the case that failed. */
+export function order({ inWhen, liveWhen, inCommit, liveCommit, descends }) {
+  if (inCommit && liveCommit && inCommit === liveCommit) return inWhen < liveWhen ? 'covered' : 'allow';
+  if (descends === 'yes') return 'superseded';        // the live tree is a later one: this run is behind it
+  if (descends === 'backwards') return 'allow';       // this run's tree is the later one: forward
+  return inWhen < liveWhen ? 'older' : 'allow';
+}
 
 const inWhen = parse(incoming.generated);
 if (inWhen === null) {
@@ -108,13 +169,23 @@ if (liveWhen === null) {
   process.exit(1);
 }
 
-if (inWhen < liveWhen && live.commit && incoming.commit && live.commit === incoming.commit) {
+/* The direction of the lineage, in the words order() takes: 'yes' means the live tree is a later one,
+   'backwards' means this run's tree is, and 'not established' leaves the stamps to decide. */
+let descends = 'not established';
+if (live.commit && incoming.commit && live.commit !== incoming.commit) {
+  const forward = lineage(incoming.commit, live.commit);
+  if (forward === 'yes') descends = 'yes';
+  else if (forward === 'no' && lineage(live.commit, incoming.commit) === 'yes') descends = 'backwards';
+}
+
+const verdict = order({ inWhen, liveWhen, inCommit: incoming.commit, liveCommit: live.commit, descends });
+
+if (verdict === 'covered') {
   /* The same commit, published by a sibling run after this one generated its tree. Run 49816527947
      (2026-12-16) is the case: a push run and a release run on 49769881 were created in the same second,
      the release run's deploy published at 14:13:39.801Z, and four seconds after it finished this run's
      deploy refused its own 14:13 tree as older. Nothing was wrong with the site and the run went red, so
-     the lane learned to ignore its reds. A no-op is said out loud instead, and only for the same commit:
-     a newer build of a DIFFERENT commit is a real ordering question and stays a refusal. */
+     the lane learned to ignore its reds. A no-op is said out loud instead, and only for the same commit. */
   console.log('ALREADY COVERED: the live build is newer than this one and carries the same commit, so the live site already has this change and this run has nothing to publish.');
   console.log(`  this run: generated ${incoming.generated}, commit ${incoming.commit}`);
   console.log(`  live:     generated ${live.generated}, commit ${live.commit}`);
@@ -122,33 +193,18 @@ if (inWhen < liveWhen && live.commit && incoming.commit && live.commit === incom
   process.exit(4);
 }
 
-if (inWhen < liveWhen && live.commit && incoming.commit && live.commit !== incoming.commit) {
-  /* A later generation has already published. On a linear main the later commit's tree contains this
-     run's change, so nothing is lost by standing down - but only when the lineage can be shown, because
-     "a later tree probably contains mine" is the assumption that publishes the wrong thing. Descendancy
-     is asked of git in this tree; a commit this clone does not have, or a different line of history,
-     answers "not established" and falls through to the refusal below. */
-  const known = (c) => /^[0-9a-f]{7,64}$/i.test(String(c || ''));
-  let descends = 'not established';
-  if (known(incoming.commit) && known(live.commit)) {
-    try {
-      execFileSync('git', ['merge-base', '--is-ancestor', incoming.commit, live.commit], { stdio: 'ignore' });
-      descends = 'yes';
-    } catch (e) {
-      descends = e && e.status === 1 ? 'no' : 'not established';
-    }
-  }
-  if (descends === 'yes') {
-    console.log('SUPERSEDED: a later generation has already published, and this run\'s commit is in its history, so the live page already carries this change.');
-    console.log(`  this run: generated ${incoming.generated}, commit ${incoming.commit}`);
-    console.log(`  live:     generated ${live.generated}, commit ${live.commit} (descendant of this run's commit)`);
-    console.log('  Nothing is deployed from this run, and nothing is wrong: the newer generation is live.');
-    process.exit(5);
-  }
-  console.log(`deploy guard: the live build is newer and carries a different commit, and descendancy is ${descends}, so this is judged by the ordering rule below.`);
+if (verdict === 'superseded') {
+  /* A later tree is already live, whatever the clocks say. This is the case that published an older tree over
+     a newer one on 2026-12-22: the incoming stamp was the newest on the site and the commit was an ancestor of
+     the one being served. */
+  console.log('SUPERSEDED: the site is already serving a tree that contains this run\'s commit, so this deploy would put an older tree back.');
+  console.log(`  this run: generated ${incoming.generated}, commit ${incoming.commit}`);
+  console.log(`  live:     generated ${live.generated}, commit ${live.commit} (a descendant of this run's commit)`);
+  console.log('  Nothing is deployed from this run. The newer generation is live, and a stale run in the queue is not a reason to replace it.');
+  process.exit(5);
 }
 
-if (inWhen < liveWhen) {
+if (verdict === 'older') {
   console.error(`REFUSING TO DEPLOY: this build is OLDER than the one being served.`);
   console.error(`  incoming: generated ${incoming.generated}, commit ${incoming.commit}`);
   console.error(`  live:     generated ${live.generated}, commit ${live.commit}`);

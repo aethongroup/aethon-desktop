@@ -34,5 +34,12 @@ case_run "a later generation of a descendant commit is SUPERSEDED, not a failure
 case_run "a live commit that is NOT a descendant still refuses"                     "$W/incB" "$W/liveC.json" 1 "REFUSING TO DEPLOY"
 case_run "a live commit this clone does not have refuses rather than assuming"      "$W/incA" "$W/liveX.json" 1 "REFUSING TO DEPLOY"
 case_run "the same commit is still ALREADY COVERED"                                 "$W/incA" "$W/liveA.json" 4 "ALREADY COVERED"
+# THE CASE THAT GOT THROUGH ON 2026-12-22, planted: a run that sat in the queue generates its tree LATE from
+# an OLD commit, so its stamp is the newest on the site and the tree under it is the oldest. Run 51044818773
+# did exactly this over 919d94520 and took the orbit digest alias off the site for a quarter of an hour.
+# Ordered by stamps this is "newer, allow"; ordered by commits it is a deploy going backwards.
+mkdir -p "$W/incA-late"
+printf '{"generated":"2026-12-19T12:09:59.000Z","commit":"%s"}\n' "$A" > "$W/incA-late/build.json"
+case_run "a stale run whose stamp is NEWER than live still cannot deploy an older tree" "$W/incA-late" "$W/liveB.json" 5 "SUPERSEDED"
 [ "$fails" = 0 ] || { echo "SELF-TEST FAILED: $fails case(s)"; exit 1; }
-echo "SELF-TEST PASSED: 4 case(s)"
+echo "SELF-TEST PASSED: 5 case(s)"
