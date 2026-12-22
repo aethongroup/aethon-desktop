@@ -29,6 +29,13 @@
 #   0  the tree is what its generator produces
 #   1  it is not, or it changed and the generator could not run - the message says which
 #   3  nothing under the tree changed in the range, so there was nothing to regenerate
+#
+# ONE RULE, ONE PRODUCT, FOR NOW. tools/ci/version-owes-build.json maps two products, but the only build in the
+# fleet that refuses a dirty tree - and therefore the only one that needs a wrapper to tell a refusal from a
+# crash - is CORTEX's, so this file names cortex/site-src/public at its call sites. The day a second product
+# grows a dirty-tree guard, this file either takes the product as an argument and generalises, or it becomes two
+# rules with the same name; two rules with one name is how a fleet ends up with two behaviours under one word.
+# That note lives here rather than in a todo because whoever adds the second guard is editing this file.
 set -uo pipefail
 
 tree=${1:-}

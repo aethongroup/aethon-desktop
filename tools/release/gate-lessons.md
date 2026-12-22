@@ -5078,3 +5078,23 @@ This is the tenth instance tonight of a check answering a slightly different que
 only one that undermines the others: every guard with a planted case is worth nothing if its case runs through a stub
 that cannot express what the real tool does. OPEN, for a deliberate pass rather than a sweep at 4am: every other
 fixture written this night that shells out to a stubbed tool, checked for a flag the stub silently ignores.
+
+## When a step can fail for reasons that call for different actions, the message must say which reason.
+
+Measured 2026-12-22, in the wrapper written the same night to stop a generated tree going unjudged
+(`tools/ci/generated-tree-rule.sh`).
+
+Every non-zero exit from the generator was reported as one thing: "could not start ... install what it needs". A dirty
+tree then came out as a missing dependency. CORTEX's build refuses a dirty tree on purpose - an id stamped over
+uncommitted bytes names bytes no commit describes, and it says so: "this tree is not its commit (52ad28dc2), so it
+cannot carry that commit's id: package.json". The wrapper turned that into advice to run `npm ci`, and the reader would
+have installed a dependency that was already there while the real instruction was "commit the tree the generator
+produces". Two refusals, opposite actions, one sentence.
+
+The fix is a split by cause, and it is only worth anything if both branches are proved: the dirty tree with its
+dependencies present, and the same tree with none. A message tested on one branch is a message that is wrong on the
+other, and the branch nobody tests is the one that will be read at 2am.
+
+  a failure that calls for different actions must not be reported as one failure. Say which reason, quote the tool's
+  own last line, and keep "it ran and refused" apart from "it could not start" - the first sends a reader to the tree,
+  the second to the machine. "It failed" is not a message; the exit code and the tool's own words are.
