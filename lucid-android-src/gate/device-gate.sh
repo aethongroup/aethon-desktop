@@ -387,23 +387,32 @@ keyboard_above_check() {
 # relationship is visible rather than inferred - and a number that does not change when the keyboard closes
 # is the one that was lying.
 kb_probe() {
-  local w="$CSSW" frame line top
+  local w="$CSSW" xy
   probe_one() { # <state>
-    frame="$OUT/_probe-${1}-${w}.png"
-    adb_t exec-out screencap -p > "$frame" 2>/dev/null
-    line=$(adb_t logcat -d 2>/dev/null | grep 'insets status=' | tail -1 | tr -d '\r')
+    local frame="$OUT/_probe-${1}-${w}.png" line top
+    adb_t exec-out screencap -p > "$frame" 2>/dev/null || true
+    line=$(adb_t logcat -d 2>/dev/null | grep 'insets status=' | tail -1 | tr -d '\r' || true)
     top=$(python3 "$(dirname "$0")/composer-above-keyboard.py" "$frame" --keyboard-top 2>/dev/null || echo "?")
     echo "    ${1}: frame keyboard top edge = ${top}"
     echo "    ${1}: shell last insets line = ${line:-<none>}"
   }
   echo "  === keyboard probe at ${w} css px"
-  adb_t shell input keyevent 4 >/dev/null 2>&1; sleep 2
+  # A PROBE MUST NOT FAIL THE GATE. The first version called tap_in_app with the coordinates as one quoted
+  # argument, which broke the tap, recorded a failure, and ended the run at exit 1 with only the keyboard-down
+  # block printed - the measurement the whole night was waiting for, lost to a quoting mistake in the
+  # instrument that was meant to end the guessing. The tap here is a raw adb input, and every step is || true.
+  adb_t shell input keyevent 4 >/dev/null 2>&1 || true; sleep 2
   probe_one down
-  ensure_app "probe" >/dev/null 2>&1 || true
-  tap_in_app "$(composer_xy "$w")" "the composer for the probe" >/dev/null 2>&1 || true
-  sleep 3
-  probe_one up
-  adb_t shell input keyevent 4 >/dev/null 2>&1; sleep 1
+  xy=$(composer_xy "$w" 2>/dev/null || true)
+  if [ -n "${xy:-}" ]; then
+    # shellcheck disable=SC2086
+    adb_t shell input tap $xy >/dev/null 2>&1 || true
+    sleep 3
+    probe_one up
+    adb_t shell input keyevent 4 >/dev/null 2>&1 || true; sleep 1
+  else
+    echo "    up: NOT MEASURED - no composer rect is recorded for ${w} css px, so the probe has nothing to tap"
+  fi
 }
 
 focus_composer() {
