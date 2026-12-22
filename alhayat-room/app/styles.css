@@ -42,11 +42,18 @@
   --hair:rgba(255,255,255,.14);
   --hair-2:var(--s3);
   --page:#0F1620;
-  --card-shadow:0 8px 26px rgba(0,0,0,.22),0 0 22px hsl(var(--h) var(--s) var(--l) / .05);
+  /* ONE shadow, and it is a shadow. The second term used to be 0 0 22px of the accent colour - a glow under
+   every card, which is the loudest generated-looking tell there is: it lights the surface instead of seating
+   it. A card needs to sit on the page, not emit. */
+  --card-shadow:0 8px 26px rgba(0,0,0,.22);
   --raise-shadow:none;
   --glass-blur:blur(16px);
 
-  --r-lg:18px; --r-md:16px; --r-sm:12px;
+  /* TWO radii, and every surface or control takes one of them by name. This was 18/16/12 - three values two
+     pixels apart, which is one radius wearing three names, and 33 distinct border-radius values lived in this
+     file. A difference the eye cannot see is not a hierarchy; it is noise that makes every block look the
+     same weight while pretending to rank them. */
+  --r-lg:16px; --r-md:16px; --r-sm:12px;
 
   /* ---------- the safe-area insets, declared once ----------
      Everything that has to stay out of the notch and the gesture bar reads these four variables.
@@ -329,7 +336,7 @@ html[data-theme="light"] .banner .go.ghost{color:var(--accent-strong)}
 .st small{display:block;font-size:9.5px;color:var(--txt-55);margin-top:3px}
 .subcard{margin-top:10px;background:var(--glass);border:1px solid var(--line);border-radius:var(--r-lg);padding:13px 14px;backdrop-filter:blur(16px)}
 .subcard-h{display:flex;align-items:center;gap:11px}
-.subcard-h .ic{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;background:var(--accent-soft);border:1px solid var(--accent-line);color:var(--accent);font-family:'Cairo';font-weight:800;font-size:11.5px;flex:0 0 auto}
+.subcard-h .ic{width:42px;height:42px;border-radius:var(--r-sm);display:grid;place-items:center;background:var(--accent-soft);border:1px solid var(--accent-line);color:var(--accent);font-family:'Cairo';font-weight:800;font-size:11.5px;flex:0 0 auto}
 .subcard-h .tx{flex:1;min-width:0}
 .subcard-h .tx b{display:block;font-family:'Cairo';font-size:14.5px;font-weight:700}
 .subcard-h .tx small{display:block;font-size:10.5px;color:var(--txt-55);margin-top:2px;line-height:1.4}
@@ -381,7 +388,7 @@ html[data-theme="light"] .banner .go.ghost{color:var(--accent-strong)}
 .wel-h{text-align:center;margin-bottom:18px}
 .wel-h h1{margin:0;font-family:'Cairo';font-size:30px;font-weight:800;letter-spacing:-.5px}
 .wel-card{padding:16px}
-.namein{width:100%;margin-top:12px;background:var(--s2);border:1px solid var(--line);border-radius:12px;padding:12px 13px;font-size:14px;color:#fff;outline:0;font-family:'Cairo'}
+.namein{width:100%;margin-top:12px;background:var(--s2);border:1px solid var(--line);border-radius:var(--r-sm);padding:12px 13px;font-size:14px;color:#fff;outline:0;font-family:'Cairo'}
 .namein::placeholder{color:var(--txt-55)}
 
 /* the name step is a gate: no navigation until he is in */
@@ -882,11 +889,18 @@ html[data-theme="dark"] .les,
 html[data-theme="dark"] .exq,
 html[data-theme="dark"] .st,
 html[data-theme="dark"] .sheet{
-  background:linear-gradient(180deg,rgba(255,255,255,.085),rgba(255,255,255,.042)) !important;
+  /* THE ONE RULE THAT MADE EVERY SCREEN LOOK GENERATED. It painted every surface in the program with a vertical
+     gradient, a 40px drop shadow, an inset highlight, a saturating blur and a 22px radius - so a lesson row, a
+     subject card and a sheet were the same object at the same weight on every screen, and the radius in the token
+     layer never reached any of them. Measured on المواد before this change: every .subcard computed 22px radius and
+     `rgba(0,0,0,.45) 0 18px 40px` plus an inset white line. Now the surface is the flat glass fill the rest of the
+     program uses, one shadow that seats it instead of lifting it, and the radius comes from --r-lg. The blur stays:
+     glass is his pick and this is where it is doing real work. */
+  background:rgba(255,255,255,.055) !important;
   border:1px solid rgba(255,255,255,.14) !important;
-  box-shadow:0 18px 40px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.18) !important;
+  box-shadow:0 8px 26px rgba(0,0,0,.22) !important;
   -webkit-backdrop-filter:blur(18px) saturate(140%); backdrop-filter:blur(18px) saturate(140%);
-  border-radius:22px !important;
+  border-radius:var(--r-lg) !important;
 }
 html[data-theme="dark"] #nav{
   /* it was rgba(9,14,22,.62): the last near-black surface left once the top band went. Same glass as the cards, a
