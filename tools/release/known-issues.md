@@ -48,6 +48,32 @@ verdict rests on the version on disk and on the line the updated build wrote whe
 proof is for, but a future row that has to explain a silent build will need the pre-fetch line that EON and
 CORTEX already write.
 
+## Al-Hayat Room's Windows updater is proven, and it has two update surfaces (measured 2026-12-22)
+
+Al-Hayat Room 1.5.58 -> 1.5.67, proof run 51016406336, green. First installed-Windows measurement this product
+has ever had; the earlier green was Android only. Installed Al-Hayat.Room-1.5.58-x64.exe (88,208,243 bytes,
+sha256 700e2c9c..., which is the digest its own windows.sha256 asset carries) into
+C:\Users\runneradmin\AppData\Local\Programs\alhayat-room, packaged version 1.5.58 agreeing with the exe.
+Version before 1.5.58. The app's log then reads: "check https://datum-dl.pages.dev/version/alhayat-room/windows"
+twice, "feed ... lists 1.5.67; this build is 1.5.58", "offering 1.5.67 (Update now / Later)", a download of
+Al-Hayat.Room-1.5.67-x64.exe (88,212,609 bytes) whose sha256 matched 7b1f11ef..., then "verified; handing the
+install to a detached command and quitting". Version after 1.5.67, relaunched pid 2712 from the same directory.
+
+Two things this row found that nobody had written down:
+
+1. The feed URL came out of the INSTALL, not the label: "the feed this run waits on:
+   https://datum-dl.pages.dev/version/alhayat-room/windows (the installed build's own app-config.json)". So Room
+   carries the shared shell's app-config, and the label fallback was not used.
+2. Room has TWO update surfaces. The page carries its own control, "#doUpdate.go" with the buttons "تحديث" and
+   "ادخل", and the shell raises its own native dialog. The proof pressed the native dialog ("pressed 'Update now'
+   in 'alhayat-room'"), so the in-page #doUpdate.go path is still unmeasured. A row that presses the page button
+   would be a second, separate measurement, not a re-run of this one.
+
+For anyone pairing Room again: the release tag is alhayat-room-desktop-v<version> and the label that resolves the
+install is alhayat-room (the directory name). The artifact's build.txt names commit 4f340e6 as what it was built
+from, 18 commits ahead of the tag commit 0e95d32, and both carry the shared shell; the sweep pins the tag commit,
+so a row's from_commit is what the tag says, not what build.txt says.
+
 ## EON's web zip is published under two tags, and the bytes differ (measured 2026-12-21)
 
 `eon-vd94bfc1b-web.zip` exists under two tags from today:
