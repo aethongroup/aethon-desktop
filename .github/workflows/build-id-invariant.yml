@@ -42,6 +42,13 @@ on:
       - 'prism/desk-src/**'
       - 'cortex/site-src/**'
       - 'web/public/**'
+      # THE TWO TREES WHOSE ID IS DERIVED RATHER THAN STAMPED. tree-carries-its-id.mjs skips a product whose
+      # carrier is written by the build (alhayat-room derives its id from app/, datum-tv from web/), so for those
+      # two the fleet test is the only thing that measures the id at all - and neither tree was in this list, so a
+      # change to either page never ran the check that can see it. Measured 2026-12-22: the room's page changed
+      # five times tonight and this workflow did not run once.
+      - 'alhayat-room/app/**'
+      - 'datum-tv/web/**'
   pull_request:
     # The same paths as the push trigger. This is a check a lane needs before merging, so it runs
     # on the pull request rather than on every push to every branch. Read-only: nothing here
