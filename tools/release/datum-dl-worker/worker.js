@@ -3044,4 +3044,5 @@ export default {
 
 // Named for the tests: the family boundary is the rule that keeps one product's tags out of
 // another's route, and a rule with no test is a rule that comes back.
-export { familyMatch, routerUrl, githubAssetUrl, boundAsset, unboundUrlIn, staleJson, cdnCache, edgeCached, sentrixPagesRules };
+export { familyMatch, routerUrl, githubAssetUrl, boundAsset, unboundUrlIn, staleJson, cdnCache, edgeCached, sentrixPagesRules,
+         SENTRIX_COMPAT_UNTIL, SENTRIX_COMPAT_REASON };
