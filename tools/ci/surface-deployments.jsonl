@@ -852,3 +852,7 @@
 {"surface":"datum-dl","deployment_id":"86b5daf5-6172-4653-879d-1cb2da7d7658","commit":"09107a066dd3666c1d2c4f861f79255971e5fad8","run_id":50975165291,"workflow":"downloads-page.yml","at":"2026-12-22T05:14:17.990Z"}
 {"surface":"datum-dl","deployment_id":"86b5daf5-6172-4653-879d-1cb2da7d7658","commit":"09107a066dd3666c1d2c4f861f79255971e5fad8","run_id":50973673469,"workflow":"downloads-page.yml","at":"2026-12-22T05:14:32.850Z"}
 {"surface":"datum-dl","deployment_id":"5751072f-0cce-4b52-99f7-bc5515ec9c9f","commit":"cd20b9eb0a1c7e59002a8c64131a7f1f8a6975b2","run_id":50979299933,"workflow":"downloads-page.yml","at":"2026-12-22T05:26:42.127Z"}
+{"surface":"aethon-eon","deployment_id":"bbdb8386-ea19-4ec6-a8f1-159fc6305e8c","commit":"85d245de5034982e054201105961c0ba2ca04ef9","by":"host-watch","deployed_from":"aethongroup/eon","workflow":"heads","at":"2026-12-22T04:38:05.263Z"}
+{"surface":"lucid-aethon","deployment_id":"2f4b3f83-0211-4463-8c96-94c25468c473","commit":"ededd95818992c5ba0cd09845cd02dd249a563fe","run_id":50972775831,"workflow":"lucid-web-deploy.yml","at":"2026-12-22T04:38:23.144Z"}
+{"surface":"lucid-aethon","deployment_id":"e94bcb53-adf4-4df3-bf55-ba4dbd530ed8","commit":"1f07cdc6ea418c60f61b6b5d818ff222ac975524","run_id":50973018534,"workflow":"lucid-web-deploy.yml","at":"2026-12-22T04:49:00.283Z"}
+{"surface":"datum-dl","deployment_id":"8b996a25-3bfc-421b-8fa9-9c7bb3993cb0","commit":"2697b65ece1b6985bed5a7c229d8add882a60c54","run_id":50981770340,"workflow":"downloads-page.yml","at":"2026-12-22T05:39:31.185Z"}
