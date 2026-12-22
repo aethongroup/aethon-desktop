@@ -696,41 +696,21 @@ jobs:
     permissions:
       contents: read
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: The route check's own cases, before it is used to judge the fleet
+        shell: bash
+        run: bash tools/release/dl-route-health.sh --self-test
       - name: Every route that needs the Worker's GitHub token still answers
         shell: bash
-        run: |
-          set -uo pipefail
-          # Both routes and both hosts, because they fail differently: /sha256 answered feed_unreadable
-          # on 2026-12-16 while /version still answered from the edge cache, and a check that read one
-          # of them would have called half an outage a fault.
-          bad=0; ok=0
-          for H in aethon-dl datum-dl; do
-            for P in ident/android eon/windows; do
-              for R in sha256 version; do
-                CODE=$(curl -sS -m 30 -o /tmp/health.out -w '%{http_code}' "https://$H.aethongroup.workers.dev/$R/$P" || echo 000)
-                TEXT=$(head -c 200 /tmp/health.out | tr -d '\n')
-                echo "  $H/$R/$P -> HTTP $CODE $TEXT"
-                case "$CODE" in
-                  401|403|503|000) echo "  FAIL: $H/$R/$P answered $CODE - the Worker could not read GitHub for it"; bad=1; continue ;;
-                esac
-                if grep -q 'feed_unreadable' <<< "$TEXT"; then
-                  echo "  FAIL: $H/$R/$P says feed_unreadable, the Worker's own name for a GitHub read that was refused"; bad=1; continue
-                fi
-                [ "$CODE" = "200" ] && ok=$((ok+1))
-              done
-            done
-          done
-          if [ "$bad" != "0" ]; then
-            echo "FAIL: a route that needs the Worker's GitHub token did not answer. That is the shape of the 2026-12-16 outage: token rotated, every /sha256 route 503 feed_unreadable, scheduled run green."
-            exit 1
-          fi
-          # A host that answered everything with 404 would pass the assertions above, which only know
-          # what a failure looks like. Eight reads are asked for; fewer than four answers is not health.
-          if [ "$ok" -lt 4 ]; then
-            echo "FAIL: only $ok of 8 route reads answered 200, so this check cannot tell a working token from a Worker that names nothing"
-            exit 1
-          fi
-          echo "PASS: $ok of 8 route reads answered 200, and none answered 401, 403, 503 or feed_unreadable"
+        run: bash tools/release/dl-route-health.sh
+        # THE VERDICTS ARE THE SCRIPT'S, AND ONE OF THEM IS COULD NOT MEASURE. On 2026-12-22 this step ran
+        # inline, every answer was HTTP 429 because the account was over its Workers quota, and it printed
+        # "FAIL: only 0 of 8 route reads answered 200, so this check cannot tell a working token from a Worker
+        # that names nothing" - a failure borrowed for a read that never happened, pointing at the token. A
+        # rate limit says nothing about a credential: 429 now exits 3 with the host, the routes and the reset
+        # named, and the script's self-test plants the all-429 read so that sentence cannot come back as a red.
 
   # --- what a run that deployed nothing actually did ----------------------------------------------
   #
