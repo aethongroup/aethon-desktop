@@ -242,7 +242,11 @@ html[data-theme="light"] .composer{
  * out of the accessibility tree, so there is never a second button a person can reach. */
 .send-group{display:grid}
 .send-group > *{grid-area:1/1}
-.composer:not(.has-text) .send-btn{visibility:hidden;pointer-events:none}
+/* Send is visible in every state, in the app's own accent, the same weight as the call beside the field.
+   It used to be hidden until the field had text and painted as a transparent ghost otherwise, which left a
+   dark empty circle sitting where the most-used control belongs - he read it as a dead button. A control
+   that does nothing until there is something to send can still look like a control. */
+.composer .send-btn{visibility:visible}
 /* The call no longer shares the composer's slot: it is its own button beside the field (placement he chose
    on 2026-12-22), so there is no swap to run and no ghost state to paint. One control, one place, visible
    in every state. */
@@ -263,7 +267,7 @@ body[data-call-live] .composer .send-btn{visibility:hidden !important;pointer-ev
    control would keep its violet while it is listening. */
 .call-btn.live{background:var(--danger) !important;box-shadow:0 8px 22px rgba(220,38,38,.4) !important;color:#fff !important}
 html[data-theme="light"] .send-group{background:rgba(20,20,40,.04);border-color:rgba(20,20,40,.08)}
-.composer .send-btn{width:40px;height:40px;border-radius:50%;background:transparent !important;box-shadow:none !important;color:var(--doc-muted) !important}
+.composer .send-btn{width:46px;height:46px;border-radius:50%;background:linear-gradient(140deg,#9070FF,#6A4DF0) !important;box-shadow:0 8px 22px rgba(124,92,255,.42) !important;color:#fff !important}
 .composer.has-text .send-btn{background:linear-gradient(140deg,#9070FF,#6A4DF0) !important;box-shadow:0 8px 22px rgba(124,92,255,.42) !important;color:#fff !important}
 .daily-line{max-width:760px;margin:0 auto 6px;font-size:11px;color:var(--doc-muted);text-align:center}
 
