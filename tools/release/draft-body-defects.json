@@ -1,0 +1,56 @@
+{
+ "note": "Draft release bodies that carry the merged sentence - the site's address took the commits' place, so the shell line reads 'built from the shell <name> that <url>; built by linux <sha>; ... was serving when this package fetched it'. Found by the rooms lane on 2026-12-22 in a scan of every release in aethon-desktop; the writer now refuses the malformed input, so nothing published from here carries it. These are DRAFTS and are deliberately left alone: a draft that is never published needs no rewrite. The one published body that carried it, eon-desktop-v1.12.35, was corrected on 2026-12-22 without touching its assets. This list exists so nobody rediscovers the set by hand; if a draft here is published as it stands, its body needs the same correction first.",
+ "recorded": "2026-12-22",
+ "published_and_corrected": [
+  {
+   "tag": "eon-desktop-v1.12.35",
+   "release_id": 492219363
+  }
+ ],
+ "drafts": [
+  {
+   "tag": "nur-desktop-v1.0.16",
+   "product": "nur"
+  },
+  {
+   "tag": "orion-desktop-v0.6.3",
+   "product": "orion"
+  },
+  {
+   "tag": "nur-desktop-v0.1.10",
+   "product": "nur"
+  },
+  {
+   "tag": "alhayat-room-desktop-v1.5.32",
+   "product": "alhayat"
+  },
+  {
+   "tag": "alhayat-desktop-v2.6.23",
+   "product": "alhayat"
+  },
+  {
+   "tag": "alhayat-room-desktop-v1.5.21",
+   "product": "alhayat"
+  },
+  {
+   "tag": "alhayat-room-desktop-v1.5.20",
+   "product": "alhayat"
+  },
+  {
+   "tag": "alhayat-room-desktop-v1.5.15",
+   "product": "alhayat"
+  },
+  {
+   "tag": "alhayat-room-desktop-v1.5.11",
+   "product": "alhayat"
+  },
+  {
+   "tag": "nur-desktop-v0.1.8",
+   "product": "nur"
+  },
+  {
+   "tag": "eon-desktop-v1.12.25",
+   "product": "eon"
+  }
+ ]
+}
