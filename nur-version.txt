@@ -1,0 +1,10 @@
+# Nur's version, in one place, for every platform that ships it.
+#
+# The number belongs to the product, not to one platform's build system: a desktop-only release must not
+# mean editing an android file. So this file carries it, every leg that ships Nur reads it, and a gate
+# refuses a dispatch that disagrees with it.
+#
+# nur-android-src/app/build.gradle keeps its own copy because gradle needs one at build time, and the
+# android leg refuses the tree when the two disagree, so neither copy can drift without a red.
+version=1.0.17
+version_code=10017

@@ -94,6 +94,26 @@ jobs:
       # deployment it is sitting inside, so neither build keeps one: this job installs the deployment's own
       # manifest for the run (nur-manifest-from-deploy.sh), and the desktop fetcher asks the site for it.
       # The copy that used to be committed here was deleted and gitignored on 10 Dec for that reason.
+      - name: The version file and the android build system agree before anything is built
+        # nur-version.txt carries the product's number and gradle needs a copy at build time. Two copies
+        # that are never compared are one copy and one rumour, so they are compared here, before the
+        # build: run 51151101074 was dispatched for 1.0.16 while the tree still said 1.0.15 and died at
+        # the android gate without building anything, which is the right outcome found the slow way.
+        shell: bash
+        run: |
+          set -e
+          [ -s nur-version.txt ] || { echo "FAIL: nur-version.txt is missing or empty, so nothing says which version this product is"; exit 1; }
+          FILE_VERSION=$(sed -n 's/^version=//p' nur-version.txt | tr -d ' \r')
+          FILE_CODE=$(sed -n 's/^version_code=//p' nur-version.txt | tr -d ' \r')
+          GRADLE_VERSION=$(sed -n 's/.*versionName "\([^"]*\)".*/\1/p' nur-android-src/app/build.gradle | head -1)
+          GRADLE_CODE=$(sed -n 's/.*versionCode \([0-9]*\).*/\1/p' nur-android-src/app/build.gradle | head -1)
+          echo "nur-version.txt: $FILE_VERSION / $FILE_CODE; build.gradle: $GRADLE_VERSION / $GRADLE_CODE; dispatch: ${{ inputs.version }} / ${{ inputs.version_code }}"
+          [ "$GRADLE_VERSION" = "$FILE_VERSION" ] || { echo "FAIL: nur-version.txt says $FILE_VERSION and build.gradle says $GRADLE_VERSION"; exit 1; }
+          [ "$GRADLE_CODE" = "$FILE_CODE" ] || { echo "FAIL: nur-version.txt says version_code $FILE_CODE and build.gradle says $GRADLE_CODE"; exit 1; }
+          [ "${{ inputs.version }}" = "$FILE_VERSION" ] || { echo "FAIL: the dispatch asks for ${{ inputs.version }} and nur-version.txt says $FILE_VERSION"; exit 1; }
+          [ "${{ inputs.version_code }}" = "$FILE_CODE" ] || { echo "FAIL: the dispatch asks for version_code ${{ inputs.version_code }} and nur-version.txt says $FILE_CODE"; exit 1; }
+          echo "the file, gradle and the dispatch all say $FILE_VERSION / $FILE_CODE"
+
       - name: The version this run would carry is newer than the newest published one
         shell: bash
         env:

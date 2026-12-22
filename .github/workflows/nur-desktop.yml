@@ -99,6 +99,24 @@ jobs:
             exit 1
           fi
           echo "this build must ship shell: $SHELL_EXPECTED"
+      - name: The version is the product's, read from the file that carries it
+        # The version used to be a free input, and on 2026-12-22 the phone's number was typed into the
+        # desktop's field: a draft was cut as nur-desktop-v1.0.16 while the desktop line was 0.1.x, and
+        # the finalize job then refused it because that tag already named another tree. The number
+        # belongs to the product, so nur-version.txt carries it and this refuses a dispatch that
+        # disagrees with it - the same shape as the android leg's gate against build.gradle.
+        shell: bash
+        run: |
+          set -e
+          [ -s nur-version.txt ] || { echo "FAIL: nur-version.txt is missing or empty, so nothing says which version this product is"; exit 1; }
+          FILE_VERSION=$(sed -n 's/^version=//p' nur-version.txt | tr -d ' \r')
+          [ -n "$FILE_VERSION" ] || { echo "FAIL: nur-version.txt carries no version= line"; exit 1; }
+          WANT='${{ inputs.version }}'
+          echo "the product's version is $FILE_VERSION; this dispatch asked for $WANT"
+          if [ "$WANT" != "$FILE_VERSION" ]; then
+            echo "FAIL: this dispatch asks for $WANT and nur-version.txt says $FILE_VERSION. The number belongs to the product: move it in that file, commit, then dispatch."
+            exit 1
+          fi
   release:
     needs: preflight
     uses: ./.github/workflows/desktop-release.yml
