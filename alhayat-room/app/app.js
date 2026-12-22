@@ -255,12 +255,29 @@ function tick(now) {
 }
 requestAnimationFrame(tick);
 
+/* WHICH COLOUR IS ON, NOT WHICH WAS LAST PICKED. The chooser used to mark only a manual pick, so while the
+   rotation was running nothing in the list looked selected - he read that as the colours being off. The list
+   now marks the entry the rotation is nearest, so it moves with the app and always has one lit. */
+function curIdx() {
+  let best = 0, bd = Infinity;
+  PALETTE.forEach((p, i) => {
+    const d = Math.abs(shortDelta(p.h, cur.h));
+    if (d < bd) { bd = d; best = i; }
+  });
+  return best;
+}
+
 function setColour(id) {
   const idx = PALETTE.findIndex((x) => x.id === id);
   if (idx < 0) return;
   const target = PALETTE[idx];
   anim = { fromH: cur.h, toH: target.h, fromS: cur.s, toS: target.s, fromL: cur.l, toL: target.l, start: performance.now(), dur: 700, pos: idx };
   state.colour.pick = id;
+  /* PICKING IS A CHOICE AND THE ROTATION IS THE APP MOVING BY ITSELF - so a pick stops the rotation, the switch
+     above it goes off where he can see it, and the line beside the switch says why. Before this, a pick jumped
+     the colour and the rotation carried on from there, so his choice was overridden in seconds and nothing on
+     the screen had said it would be. */
+  state.colour.mode = "fixed";
   state.colour.pos = idx;
   dir = idx >= PALETTE.length - 1 ? -1 : 1;
   state.colour.dir = dir;
@@ -895,12 +912,12 @@ function viewSettings() {
       <div class="seg" style="width:132px"><button data-lang="ar" class="${state.lang === "ar" ? "on" : ""}">${t("ar")}</button><button data-lang="en" class="${state.lang === "en" ? "on" : ""}">${t("en")}</button></div></div>
   </section>
   <section class="card">
-    <div class="row"><div class="tx"><b>${t("cycle")}</b><small>${t("cycle_hint")}</small></div>
+    <div class="row"><div class="tx"><b>${t("cycle")}</b><small>${c.mode === "cycle" ? t("cycle_hint") : t("pick_pauses_cycle")}</small></div>
       <div class="sw ${c.mode === "cycle" ? "on" : ""}" id="cycleSw"><i></i></div></div>
     <div class="row" style="border-bottom:0;display:block">
       <b style="font-size:12.5px;color:var(--ink-text)">${t("pick_colour")}</b>
       <small style="display:block;font-size:10.5px;color:var(--txt-55);margin-top:2px">${t("pick_colour_hint")}</small>
-      <div class="swatches">${PALETTE.map((p) => `<button class="sw2 ${c.pick === p.id ? "on" : ""}" data-colour="${p.id}">
+      <div class="swatches">${PALETTE.map((p, i) => `<button class="sw2 ${(c.mode === "cycle" ? i === curIdx() : c.pick === p.id) ? "on" : ""}" data-colour="${p.id}">
         <span class="dot" style="background:hsl(${p.h} ${p.s}% ${p.l}%);color:hsl(${p.h} ${p.s}% ${p.l}%)"></span><span>${state.lang === "ar" ? p.ar : p.en}</span></button>`).join("")}</div>
     </div>
   </section>
