@@ -1109,8 +1109,12 @@ function viewProgress() {
      subjects as rows and the finished lessons as rows under the same hairlines. The cards carried a bar, the unit
      breakdown and two buttons each, which is six repeats of chrome on a screen whose whole job is one number. The
      units still exist - they are on the subject screen, where a unit is something you can act on. */
-  return `<div class="hd"><div><h1>${t("progress")}</h1></div>
-    ${target ? `<button class="hd-act" data-go="lesson/${target.lesson.id}">${escH(t("resume"))}</button>` : ""}</div>
+  /* NO ACTION ON A PROGRESS SCREEN, and that is the rule working rather than failing. At most one action means at most
+     one; «كمّل» on المواد means continue the lesson he is in, which is a real next step, and the same button here would
+     repeat another screen's verb in the most prominent place on a screen that is a report. Every row already opens
+     what it counts, so the report has nothing to do that the rows cannot. This is the first screen where the answer to
+     "what is the one action" is "there isn't one", and the header says only what the screen is. */
+  return `<div class="hd"><div><h1>${t("progress")}</h1></div></div>
   ${hero}
   <div class="second one">
   <section class="sect srows">
@@ -1176,26 +1180,28 @@ function viewSettings() {
       <div class="hero-k">${upd ? escH(t("update_ready") + " · " + state.banner.version) : escH(t("account"))}</div>
       <h2 class="hero-t" dir="auto">${upd ? escH(t("update_ready")) : escH(nm || t("guest"))}</h2>
       <div class="hero-m">${escH(upd ? t("update_available_hint") : t("licence"))}</div>
-      <div class="hero-act"><button class="hero-btn" ${upd ? 'id="heroUpdate"' : 'data-scroll="#picCard"'}>${upd ? escH(t("update_now")) : escH(t("pic_title"))}</button></div>
     </div>
     <aside class="hero-side">
       <div class="hs"><b>${escH(APP_VERSION)}</b><small>${escH(t("version"))}</small></div>
     </aside>
   </section>
   <div class="fold"><span>${escH(t("under_rule_settings"))}</span></div>`;
-  return `<div class="hd"><div><h1>${t("settings")}</h1></div></div>
+  /* the screen's one action is in the header, like المواد and تقدمي; it is the update when one is waiting, because
+     that is the only thing here with a deadline, and the picture otherwise, because that is what people come for */
+  return `<div class="hd"><div><h1>${t("settings")}</h1></div>
+    <button class="hd-act" ${upd ? 'id="heroUpdate"' : 'data-scroll="#picCard"'}>${upd ? escH(t("update_now")) : escH(t("pic_title"))}</button></div>
   ${hero}
   <div class="second one">
   ${picCard()}
-  <section class="card" style="margin-top:var(--gap-sect)">
+  <section class="sect setlist">
     <div class="row"><div class="tx"><b>${t("theme")}</b><small>${t("theme_hint")}</small></div>
       <div class="seg" style="width:186px"><button data-theme="system" class="${state.theme === "system" ? "on" : ""}">${t("theme_system")}</button><button data-theme="light" class="${state.theme === "light" ? "on" : ""}">${t("theme_light")}</button><button data-theme="dark" class="${state.theme === "dark" ? "on" : ""}">${t("theme_dark")}</button></div></div>
   </section>
-  <section class="card" style="margin-top:var(--gap-sect)">
+  <section class="sect setlist">
     <div class="row"><div class="tx"><b>${t("lang")}</b><small>${t("lang_hint")}</small></div>
       <div class="seg" style="width:132px"><button data-lang="ar" class="${state.lang === "ar" ? "on" : ""}">${t("ar")}</button><button data-lang="en" class="${state.lang === "en" ? "on" : ""}">${t("en")}</button></div></div>
   </section>
-  <section class="card">
+  <section class="sect setlist">
     <div class="row"><div class="tx"><b>${t("cycle")}</b><small>${c.mode === "cycle" ? t("cycle_hint") : t("pick_pauses_cycle")}</small></div>
       <div class="sw ${c.mode === "cycle" ? "on" : ""}" id="cycleSw"><i></i></div></div>
     <div class="row" style="border-bottom:0;display:block">
@@ -1205,12 +1211,12 @@ function viewSettings() {
         <span class="dot" style="background:hsl(${p.h} ${p.s}% ${p.l}%);color:hsl(${p.h} ${p.s}% ${p.l}%)"></span><span>${state.lang === "ar" ? p.ar : p.en}</span></button>`).join("")}</div>
     </div>
   </section>
-  <section class="card">
+  <section class="sect setlist">
     <div class="row"><div class="tx"><b>${t("version")}</b><small>${upTxt}</small></div><span class="v" id="verLabel">${APP_VERSION}</span></div>
     <div class="row" style="border-bottom:0"><div class="tx"><b>${t("check_updates")}</b><small>${t("update_available_hint")}</small></div>
       <button class="go" id="checkBtn">${t("check_updates")}</button></div>
   </section>
-  <section class="card" style="margin-top:var(--gap-sect)">
+  <section class="sect setlist">
     <div class="row"><div class="tx"><b>${t("about_name")}</b><small>${t("licence")}</small></div><img class="cmark sm" src="brand/alhayat-mark-148.png" alt=""></div>
     <div class="row" style="border-bottom:0"><div class="tx"><b>${t("updates")}</b><small>${t("about_hint")}</small></div></div>
   </section>
@@ -2039,6 +2045,16 @@ function failureWords(a, b) {
 
 function drawBanner() {
   const slot = document.getElementById("bannerSlot");
+  /* THE APP COMES FIRST. The notice used to sit above the header, so on a phone the order was the clock, news about
+     the program, and only then the program's mark and the screen's name - and a sticky header would have stuck under
+     a banner instead of at the top of the screen. It is placed inside the content, directly under the header, and
+     taken out again on every pass so a re-render cannot leave a copy behind. */
+  document.querySelectorAll("#view > .banner").forEach((e) => e.remove());
+  /* NOT PLACED UNDER THE HEADER YET. Moving the notice into the view to sit under the header works in the DOM - it is
+     a sibling of the header, measured - but the header's own box reaches 96px and its stacking order draws over the
+     notice, so the frame showed a ghost with the text hidden. The fix is for the notice to be rendered BY the view
+     (one markup fragment, in the screen's own header block) rather than moved into it afterwards. Until that is done
+     the notice stays in its slot above the content, where it is legible. */
   const blocked = state.updateState === "blocked";
   document.body.classList.toggle("has-banner", !!(state.banner || blocked));
   if (blocked) {
@@ -2060,6 +2076,17 @@ function drawBanner() {
   slot.innerHTML = `<div class="banner"><div class="tx"><b>${t("update_ready")} · ${v.version}</b>
     <small>${tt(v.notes || {})}</small></div><button class="go" id="doUpdate">${t("update_now")}</button></div>`;
   document.getElementById("doUpdate").onclick = applyUpdate;
+}
+/* the notice belongs to the screen, so it is drawn under the screen's header and moves with it */
+function placeBanner() {
+  const slot = document.getElementById("bannerSlot");
+  const bar = slot.firstElementChild;
+  const view = document.getElementById("view");
+  const hd = view && view.querySelector(".hd");
+  /* a SIBLING of the header inside the view, not a child of it: the header is a flex row, so a child of it becomes a
+     flex item and the notice wrapped onto a second line inside the header's own box, where the header's stacking
+     order drew over it. The parent is checked rather than assumed. */
+  if (bar && hd && hd.parentElement === view) view.insertBefore(bar, hd.nextSibling);
 }
 function toast(msg) {
   const el = document.createElement("div");

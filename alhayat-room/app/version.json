@@ -1,9 +1,9 @@
 {
- "version": "1.5.110",
- "webVersion": "1.5.110",
+ "version": "1.5.113",
+ "webVersion": "1.5.113",
  "date": "2026-12-22",
  "notes": {
-  "ar": "أيقونتين جداد للكورس وتقدمي، وعلامة البرنامج في شريط التابات على الكمبيوتر، والإشعار جوه الهامش.",
-  "en": "Two new icons for the course and progress tabs, the mark in the nav row on a computer, and the update row inside the content margin."
+  "ar": "شريط التابات على الكمبيوتر بقى على عمود المحتوى، وتقدمي مابقاش فيه زرار، والإعدادات بقت قائمة اختيارات.",
+  "en": "The desktop nav runs on the content column, تقدمي has no action, and settings is a list of choices."
  }
 }

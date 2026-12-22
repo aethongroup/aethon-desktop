@@ -1431,9 +1431,13 @@ html[data-theme="light"] .ws .ws-out pre{background:#F7FAFE}
   .second > .card.share{grid-column:1 / -1}
   /* A DESKTOP WINDOW HAS ITS OWN NAVIGATION. The phone's floating pill at the bottom of a 1440 window is the
      exact thing he named at 15:02 («تاب بار الموبايل قاعد في نص نافذة ١٤٤٠»): a phone control in a window. */
+  /* ONE COLUMN FOR THE WHOLE PAGE: the bar runs the window, its contents run the content column, so the mark starts on
+     the column's leading edge and the last item ends on its trailing edge - the same edges the hero and every rule
+     below them take. */
   .nav{position:fixed;top:0;left:0;right:0;bottom:auto;height:58px;width:auto;max-width:none;transform:none;
        border-radius:0;border:0;border-bottom:1px solid var(--line);box-shadow:none;
-       justify-content:center;gap:6px;padding:0 20px;background:color-mix(in oklab,var(--bg) 92%,transparent)}
+       justify-content:space-between;gap:6px;padding:0 max(20px, calc((100% - 980px) / 2));
+       background:color-mix(in oklab,var(--bg) 92%,transparent)}
   /* the filled pill for the current screen is the phone's shape; on a computer the current screen is a word with a
      rule under it, which is what the header is for. */
   .nav button{flex-direction:row;gap:8px;font-size:13px;padding:8px 14px;border-radius:0;background:transparent}
@@ -1466,3 +1470,12 @@ html[data-theme="light"] .ws .ws-out pre{background:#F7FAFE}
 
 /* a finished lesson's tick, in the row's own tile: neutral, because the accent on this screen is the one action */
 .srow .ic.done-ic{background:transparent;border:1px solid var(--line);color:var(--txt-55);font-size:13px}
+
+/* ---------- a settings screen is a list of choices, not a stack of cards ----------
+   Five cards, each holding one or two rows, at the same radius and the same weight: the surface was doing the grouping
+   that a heading and a hairline do better, and every choice looked as important as every other. The rows keep their
+   controls; the cards around them are gone. */
+.setlist{display:block;margin-top:6px}
+.setlist .row{padding:12px 2px;border-bottom:1px solid var(--line)}
+.setlist .row:last-child{border-bottom:0}
+.setlist + .setlist{margin-top:2px}
