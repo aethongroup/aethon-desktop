@@ -23,6 +23,15 @@ ROOT=$(git rev-parse --show-toplevel 2>/dev/null) || { echo "FAIL: not in a git 
 cd "$ROOT" || exit 1
 
 BYPASS_WHY=""
+
+# WHICH RULES MEASURE THE COMMIT, AND WHICH MEASURE THE WORLD AROUND IT. A rebase leaves the diff alone but moves
+# the base, and a rule that reads the base - a pin row, a drift check, "is this commit in the base's history" - was
+# measured against the old main. Re-using that result would be a green from another run wearing this run's name.
+# So the skip after a rebase is limited to rules named here as content-only: they rebuild the pushed tree from
+# itself and compare, and the base cannot change their answer. Anything not listed re-runs the gate, which is the
+# safe direction to fail. Adding a rule here is a claim about what that rule reads, so make it deliberately.
+CONTENT_RULES=" build-id routes-current console-rebuilds version-owes-its-build generated-tree ident-changelog workflow-shell "
+GATE_SLUGS=""
 if [ "${1:-}" = "--no-gate" ]; then
   shift
   if [ "${1:-}" = "--why" ]; then BYPASS_WHY=${2:-}; shift 2 || true; fi
@@ -50,6 +59,9 @@ else
       rm -f "$GATE_OUT"; exit 1
     fi
   fi
+  # What the gate actually ran, by the rule slugs it printed. Kept past the temp file because the retry loop
+  # asks whether this run's rules are all content rules before it re-uses this result.
+  GATE_SLUGS=$(grep -oE '^[[:space:]]*- [a-zA-Z0-9_-]+:' "$GATE_OUT" 2>/dev/null | sed -E 's/^[[:space:]]*- ([a-zA-Z0-9_-]+):.*/\1/' | sort -u | tr '\n' ' ')
   rm -f "$GATE_OUT"
 fi
 
@@ -240,9 +252,28 @@ while : ; do
       # result stands and this attempt goes straight to the push instead of spending forty seconds re-reading
       # bytes it has already read - which is what made this loop unable to ever win the race.
       NOW_PATCH=$(patch_id_of "$UPSTREAM")
-      if [ -n "$GATED_PATCH" ] && [ "$NOW_PATCH" = "$GATED_PATCH" ] && [ -z "$BYPASS_WHY" ]; then
-        echo "push.sh: the base moved and the diff did not (patch-id $GATED_PATCH), so the gate result for this exact change stands; pushing now without re-reading it"
+      CONTENT_ONLY=1
+      if [ -z "$GATE_SLUGS" ]; then
+        # The gate printed no rule names, so there is nothing to say it measured the commit rather than the base.
+        CONTENT_ONLY=0
+      else
+        for slug in $GATE_SLUGS; do
+          case "$CONTENT_RULES" in
+            *" $slug "*) : ;;
+            *) CONTENT_ONLY=0; UNLISTED_RULE=$slug ;;
+          esac
+        done
+      fi
+      if [ -n "$GATED_PATCH" ] && [ "$NOW_PATCH" = "$GATED_PATCH" ] && [ -z "$BYPASS_WHY" ] && [ "$CONTENT_ONLY" = "1" ]; then
+        echo "push.sh: the base moved and the diff did not (patch-id $GATED_PATCH), and every rule this gate ran measures the commit rather than the base ($GATE_SLUGS); pushing now without re-reading it"
         continue
+      fi
+      if [ -n "$GATED_PATCH" ] && [ "$NOW_PATCH" = "$GATED_PATCH" ] && [ "$CONTENT_ONLY" != "1" ]; then
+        if [ -n "${UNLISTED_RULE:-}" ]; then
+          echo "push.sh: the diff is unchanged but rule '$UNLISTED_RULE' is not a content rule, so its result may depend on the base; the gate runs again on this base"
+        else
+          echo "push.sh: the diff is unchanged but the gate reported no rule names, so there is nothing to say it measured the commit rather than the base; the gate runs again on this base"
+        fi
       fi
       # THE CHANGE ITSELF IS DIFFERENT, SO THE GATE RUNS AGAIN - unless the caller bypassed it on purpose, in
       # which case the bypass and its receipt are what this push is carrying and re-running the gate would only
