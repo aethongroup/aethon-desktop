@@ -1364,13 +1364,17 @@ function viewClassroom() {
   }
   return `<div class="classfit"><div class="hd"><div><h1>${t("classroom")}</h1><span class="lic">${t("classroom_hint")}</span></div>
     <button class="btn" style="width:auto;margin:0;padding:8px 14px" data-go="subjects">${t("classroom_back")}</button></div>
-    <iframe id="classFrame" src="classroom.html" title="${t("classroom")}" loading="eager"
+    <iframe id="classFrame" src="classroom.html?embed=1" title="${t("classroom")}" loading="eager"
       onerror="try{document.getElementById('classFrame').outerHTML='<div class=\'empty\'>'+window.I18N[document.documentElement.lang].classroom_missing+'</div>'}catch(e){}"></iframe></div>`;
 }
 function probeClassroom() {
   /* HEAD, not GET: the file is 900 KB and the answer needed is one bit. An answer of 404 is a no; a request
      that cannot be made at all is not a no, it is a question this origin cannot answer, and the package is
      the origin that cannot answer it - so null stays "draw the entry". */
+  /* THE FRAME SAYS IT IS A FRAME. `?embed=1` is how the classroom page can tell it is inside another program's chrome
+     and keep its own status lines to itself. It is a request, not a fix: the classroom page currently raises a toast
+     that reads «You are on the server as Student 36. Cha…» - a debug line, in English, drawn over this app's bottom
+     edge - and that belongs to the classroom page's lane, recorded rather than translated or hidden here. */
   try {
     fetch("classroom.html", { method: "HEAD" }).then((r) => {
       const had = state.classroom;
