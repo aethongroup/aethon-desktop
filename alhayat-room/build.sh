@@ -14,7 +14,7 @@ node check/chat-section.mjs
 # written for, the second time putting a 140px card on the oldest message in the office thread. The rule now
 # requires .lead, every list declares lead or plain, and this check fails the build when one does not - with its
 # own planted cases, because a check that has never caught anything is a check nobody knows the shape of.
-node check/positional-rules.mjs --self-test
+node ../tools/checks/positional-rules.mjs --self-test app/styles.css --markup app/app.js --list-class srows
 # THE HARNESS'S OWN RULE, CHECKED WHERE IT IS USED: a number and a frame reported together must come from the same
 # page. It was a sentence in the README until 2026-12-23, when the office thread's numbers were right and the frame
 # beside them showed the empty thread.
