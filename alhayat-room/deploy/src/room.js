@@ -186,11 +186,37 @@ export class Room {
     return String((this.env && this.env.AH_MAKTAB) || "") === "1";
   }
 
-  /* accounts: a name and a PIN, hashed, and the progress that belongs to them */
-  async hash(salt, pin) {
+  /* accounts: a name and a PIN, hashed, and the progress that belongs to them.
+
+     THE PIN IS FOUR DIGITS, SO THE HASH HAS TO BE SLOW. It was one SHA-256 of salt+PIN: ten thousand candidates
+     is a fraction of a second, so anyone who could read this store had every PIN in the centre, and no privacy
+     page could honestly say otherwise. PBKDF2-SHA256 at 210,000 iterations through WebCrypto (native in Workers)
+     with a per-account salt, and the cost written here with the number so it is a decision somebody can revisit.
+
+     THE OLD FORM IS STILL READABLE, ONCE. Accounts created before this change carry `hash` and no `alg`; they are
+     verified with the old function and rewritten with the new one on the first successful login, which is the
+     only moment the PIN exists in a form we can hash. `alg` on the stored account is what says which form it is
+     in, and an account with no `alg` is the old one - a value, not an absence to be guessed at. */
+  static get PIN_ITERS() { return 210000; }
+  async hashLegacy(salt, pin) {
     const data = new TextEncoder().encode(salt + "|" + pin);
     const buf = await crypto.subtle.digest("SHA-256", data);
     return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  }
+  async hash(salt, pin) {
+    const enc = new TextEncoder();
+    const key = await crypto.subtle.importKey("raw", enc.encode(String(pin)), "PBKDF2", false, ["deriveBits"]);
+    const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: enc.encode(salt), iterations: Room.PIN_ITERS }, key, 256);
+    return [...new Uint8Array(bits)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  }
+  /* a constant-time-ish compare: the values are hex strings of equal length, and a plain !== leaks where they
+     first differ. Not a timing oracle anyone will use over the network, but it costs nothing to not write it. */
+  same(a, b) {
+    const x = String(a || ""), y = String(b || "");
+    if (x.length !== y.length) return false;
+    let d = 0;
+    for (let i = 0; i < x.length; i++) d |= x.charCodeAt(i) ^ y.charCodeAt(i);
+    return d === 0;
   }
 
   async account(request) {
@@ -207,14 +233,27 @@ export class Room {
       if (existing) return new Response(JSON.stringify({ ok: false, error: "taken" }), { headers: this.cors(json) });
       const salt = crypto.randomUUID().slice(0, 16);
       const token = crypto.randomUUID();
-      const acc = { name, salt, hash: await this.hash(salt, pin), token, progress: {}, view: {} };
+      const acc = { name, salt, alg: "pbkdf2-sha256", iters: Room.PIN_ITERS, hash: await this.hash(salt, pin),
+                    token, progress: {}, view: {}, lastSeen: Date.now() };
       await this.ctx.storage.put(key, acc);
       await this.ctx.storage.put("tok:" + token, name);
       return new Response(JSON.stringify({ ok: true, created: true, token, name, role: this.roleOf(name), office: this.officeServed(), progress: {}, view: {}, pic: null, picAt: 0 }), { headers: this.cors(json) });
     }
     if (!existing) return new Response(JSON.stringify({ ok: false, error: "no_account" }), { headers: this.cors(json) });
-    if (existing.hash !== (await this.hash(existing.salt, pin)))
-      return new Response(JSON.stringify({ ok: false, error: "wrong_pin" }), { headers: this.cors(json) });
+    /* the check, in whichever form the account is stored, and the migration on the one login where the PIN is
+       in hand. A failed check changes nothing - a wrong PIN must not rewrite the account. */
+    if (existing.alg === "pbkdf2-sha256") {
+      if (!this.same(existing.hash, await this.hash(existing.salt, pin)))
+        return new Response(JSON.stringify({ ok: false, error: "wrong_pin" }), { headers: this.cors(json) });
+    } else {
+      if (!this.same(existing.hash, await this.hashLegacy(existing.salt, pin)))
+        return new Response(JSON.stringify({ ok: false, error: "wrong_pin" }), { headers: this.cors(json) });
+      existing.alg = "pbkdf2-sha256";
+      existing.iters = Room.PIN_ITERS;
+      existing.hash = await this.hash(existing.salt, pin);
+    }
+    existing.lastSeen = Date.now();
+    await this.ctx.storage.put(key, existing);
     return new Response(JSON.stringify({ ok: true, token: existing.token, name: existing.name,
       role: this.roleOf(existing.name), office: this.officeServed(),
       progress: existing.progress || {}, view: existing.view || {},
