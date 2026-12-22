@@ -468,7 +468,8 @@ function nav() {
     ["progress", I.chart, "nav_progress"],
     ["settings", I.gear, "nav_settings"]
   ];
-  const active = state.route.startsWith("lesson") || state.route.startsWith("subject") ? "subjects" : state.route;
+  const active = state.route === "classroom" ? "subjects"
+    : state.route.startsWith("lesson") || state.route.startsWith("subject") ? "subjects" : state.route;
   document.getElementById("nav").innerHTML = items.map(([r, ic, k]) =>
     `<button data-nav="${r}" class="${active === r ? "on" : ""}">${ic}<span>${t(k)}</span></button>`).join("");
 }
@@ -889,7 +890,13 @@ function viewSubjects() {
         <button class="btn-sm ghost" data-go="subject/${s.id}">${t("all_lessons")} · ${d.total}</button>
       </div>
     </div>`;
-  }).join("")}</section>`;
+  }).join("")}</section>
+
+  ${state.classroom === true || state.classroom === "unknown" ? `<section class="card cont" id="classEntry">
+    <div class="cont-h"><span class="lbl">${t("classroom")}</span><span class="chip">${t("classroom_hint")}</span></div>
+    <b class="cont-t">${t("classroom_frame")}</b>
+    <button class="btn ghost" data-go="classroom">${t("classroom_open")}</button>
+  </section>` : ""}`;
 }
 
 function viewSubject(id) {
@@ -1134,6 +1141,43 @@ function viewCode() {
   <div id="wsHost"></div></div>`;
 }
 
+/* THE CLASSROOM, ON A COMPUTER. On the phone this is a native screen (ClassroomScreen.java) that serves the
+   packaged classroom.html inside the app's own chrome and gives it a way back. The computer had neither: the
+   file was in the package from 1.5.79 and nothing opened it, so the lessons engine the students already know
+   was bytes on a disk. This is the same screen in the page's own view layer - the app's header, the app's
+   back, the engine in a frame between them - not a second design for it.
+
+   The lessons are Arabic, and that is not a defect to patch over: the header says so in whichever language
+   the shell is in, which is what makes a shell in English with Arabic lessons read as deliberate.
+
+   Whether the file is there is asked, not assumed. On the served page there is no classroom.html (the build
+   fetches it into the package from its own host), so the entry is drawn only where the bytes are - a door
+   that opens on "not found" is the dead link he named. A probe that cannot answer at all (a file:// origin,
+   which is how the package loads) counts as present: that is the case that carries the file. */
+function viewClassroom() {
+  if (state.classroom === false) {
+    return `<div class="classfit"><div class="hd"><div><h1>${t("classroom")}</h1><span class="lic">${t("classroom_hint")}</span></div></div>
+      <section class="card"><div class="empty">${t("classroom_missing")}</div>
+      <button class="btn ghost" data-go="subjects">${t("classroom_back")}</button></section></div>`;
+  }
+  return `<div class="classfit"><div class="hd"><div><h1>${t("classroom")}</h1><span class="lic">${t("classroom_hint")}</span></div>
+    <button class="btn" style="width:auto;margin:0;padding:8px 14px" data-go="subjects">${t("classroom_back")}</button></div>
+    <iframe id="classFrame" src="classroom.html" title="${t("classroom")}" loading="eager"
+      onerror="try{document.getElementById('classFrame').outerHTML='<div class=\'empty\'>'+window.I18N[document.documentElement.lang].classroom_missing+'</div>'}catch(e){}"></iframe></div>`;
+}
+function probeClassroom() {
+  /* HEAD, not GET: the file is 900 KB and the answer needed is one bit. An answer of 404 is a no; a request
+     that cannot be made at all is not a no, it is a question this origin cannot answer, and the package is
+     the origin that cannot answer it - so null stays "draw the entry". */
+  try {
+    fetch("classroom.html", { method: "HEAD" }).then((r) => {
+      const had = state.classroom;
+      state.classroom = r.ok ? true : (r.status === 404 ? false : "unknown");
+      if (had !== state.classroom && state.route === "subjects") render();
+    }).catch(() => { state.classroom = "unknown"; if (state.route === "subjects") render(); });
+  } catch (e) { state.classroom = "unknown"; }
+}
+
 /* The editor: a textarea he types into, with the painted copy behind it and the numbers beside it.
    The textarea keeps the caret, the selection, the undo stack and the keyboard the phone already
    knows; the copy behind it is the only thing that is coloured, so nothing about typing changed.
@@ -1374,6 +1418,7 @@ function render() {
     else if (route === "progress") html = viewProgress();
     else if (route === "settings") html = viewSettings();
     else if (route === "code") html = viewCode();
+    else if (route === "classroom") html = viewClassroom();
     else if (route === "welcome") html = viewWelcome();
   } catch (e) {
     state.renderError = { route: state.route, message: String(e && e.message || e) };
@@ -2011,6 +2056,7 @@ function boot() {
   clock(); setInterval(clock, 20000);
   battery(); setInterval(battery, 60000);
   askPermissionsAtFirstOpen();
+  probeClassroom();
   /* A cold start with no name has nothing to show but the door, and the door needs none of the course. The
      default route is the room, and the room is made of the course, so without this the first paint waited
      for 158 KB of lessons: measured on the live host 2026-12-19, the door painted at 1,259 ms on this build
