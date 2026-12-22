@@ -5528,3 +5528,21 @@ The rule, with the command, because a resolution is not a check:
 A 404 from the tag endpoint is a fact; the absence of a row from one page of a list is not. Ordering is by
 created_at, so a published release from an earlier day is always behind the newer drafts and will never appear
 on the page a reader looks at first.
+
+## A shallow clone answers blame about a window it never read (2026-12-22)
+
+Asking "which commit added these lines" on a shallow clone gets a confident answer, and it is wrong in the
+most believable possible way: every line older than the clone's boundary is attributed to the boundary
+commit itself, so a long history reads as one enormous commit. Measured on aethon-desktop: the clone held
+349 commits, and blame put 492 of 499 lines across 93 of 97 files on `38247c437`, the oldest commit present -
+which reads exactly like "one commit tonight broke ninety-three files". Unshallowed to 13397 commits, the
+same question gave 240 commits, the largest carrying 13 lines, 141 of them carrying one line each.
+
+The numbers to remember: 349 commits shallow, 13397 unshallowed. Check `git rev-parse --is-shallow-repository`
+before any blame-based count, and if it says true, `git fetch --unshallow` first. `git blame` prefixes a
+boundary commit with `^`; that caret is the instrument saying it does not know, and a count built on those
+lines is a count of the clone, not of the tree.
+
+This is the same family as the two that came before it tonight: a checker that reported a tree it had not
+read, and a step that exited without saying what it ran. An instrument that answers confidently about a
+window it did not read is indistinguishable from a finding until somebody asks it what it looked at.
