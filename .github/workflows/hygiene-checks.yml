@@ -706,11 +706,27 @@ jobs:
           # fields are blanked before hashing. That guard imports esbuild, so the install is part of running it.
           case " $TREES " in
             *" cortex/site-src "*)
-              if ! ( cd cortex/site-src && npm ci --no-audit --no-fund > /dev/null 2>&1 ); then
-                echo "COULD-NOT-RUN: npm ci failed in cortex/site-src, so its content id was not measured"
+              # The install's own output is kept and shown when it fails. It used to go to /dev/null, so a red
+              # said only that npm ci failed and the next reader had no way to tell a registry outage from a
+              # lockfile that disagrees with package.json.
+              if ! ( cd cortex/site-src && npm ci --no-audit --no-fund > /tmp/npmci.log 2>&1 ); then
+                echo "COULD-NOT-RUN: npm ci failed in cortex/site-src, so its content id was not measured. Its last lines:"
+                tail -8 /tmp/npmci.log
                 exit 3
               fi
-              ( cd cortex/site-src && node tools/guard-build-stamp.mjs ) || rc=1
+              # npm ci INSTALLS DEPENDENCIES; IT DOES NOT BUILD THE SITE. public/version.json is a build output and
+              # this job never writes it, so the guard is asked only when the tree was built here - and when it was
+              # not, the guard answers COULD-NOT-RUN and this step passes that verdict through. On 2026-12-22 this
+              # step reported "build stamp: FAIL - cannot read public/version.json", which sent the reader to a file
+              # instead of to the fact that nothing had built the tree.
+              g=0
+              ( cd cortex/site-src && node tools/guard-build-stamp.mjs ) || g=$?
+              case "$g" in
+                0) ;;
+                3) echo "COULD-NOT-RUN: cortex/site-src was not built in this job - npm ci succeeded and public/version.json, which the build writes, is not here - so the four-way stamp comparison was not measured. It is measured where the tree IS built: build.mjs runs this guard inside every build, and build-id-invariant.yml builds the tree and compares it with the committed one."
+                   if [ "$rc" = 0 ]; then rc=3; fi ;;
+                *) rc=1 ;;
+              esac
               ;;
           esac
           exit $rc
