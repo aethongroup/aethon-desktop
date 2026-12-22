@@ -20,6 +20,15 @@ Measured 2026-12-23, three times in one night, in three different disguises:
 
 So the harness refuses to report a screen it cannot vouch for, and it can now reach the state it is testing
 instead of hoping to catch it.
+And one rule for the pair every report carries:
+
+> A number and a frame reported together must come from the same page.
+
+A step that navigates before it photographs measures one thing and shows another. Measured 2026-12-23: the office
+thread's heights came back 68, 68, 68, 68, 68, 67 - correct - and the frame beside them showed the empty thread,
+because `run.mjs` navigates again for its screenshot. That is why `seed-shot.mjs` exists: seed, measure and
+capture in one page, so the pair is one observation rather than two. If you report a measurement and a picture in
+the same breath, take both from the same run and say which run.
 
 ## What it refuses (every run, printed whether it passes or fails)
 
