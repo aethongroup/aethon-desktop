@@ -51,6 +51,11 @@ on:
         required: false
         default: ''
         type: string
+      mac_runner:
+        description: 'The macOS runner label for this cut. Empty keeps macos-15-intel; macos-13 is the other Intel label, macos-14 and macos-latest are arm64 hosts.'
+        required: false
+        default: ''
+        type: string
 permissions:
   contents: write
   actions: write   # the shared workflow's finalize job asks for it, to dispatch the feed rebuild
@@ -84,6 +89,7 @@ jobs:
       platforms: ${{ inputs.platforms }}
       source_ref: ${{ inputs.source_ref }}
       allow_missing: ${{ inputs.allow_missing }}
+      mac_runner: ${{ inputs.mac_runner }}
       # The room's Android app is its own product with its own tag family: alhayat-room-android-v1.5.12
       # was published tonight while this desktop release is alhayat-room-desktop-v1.5.21, because the APK
       # takes its version from the page at cut time and the desktop climbs its own series. So no .apk
