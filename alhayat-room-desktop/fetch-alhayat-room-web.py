@@ -39,6 +39,18 @@ from concurrent.futures import ThreadPoolExecutor
 # What a bundle leaves out of the site it fetches lives in one place - tools/release/fetch_rules.py -
 # so it is the same rule in every product rather than a copy in each fetcher. Found by walking up from
 # this file, and a fetcher that cannot find it stops rather than shipping whatever it was handed.
+def _room_base():
+    import sys as _s
+    from pathlib import Path as _P
+    for base in _P(__file__).resolve().parents:
+        cand = base / 'tools' / 'release'
+        if (cand / 'room_base.py').exists():
+            _s.path.insert(0, str(cand))
+            import room_base
+            return room_base
+    return None
+
+
 def _fetch_rules():
     import sys as _s
     from pathlib import Path as _P
@@ -275,6 +287,105 @@ def main():
             fail('%d script(s) the page loads at runtime could not be fetched from %s, so the package would '
                  'ship a page whose own code asks for files it does not carry' % (len(bad), site))
         files.extend(more)
+
+    # WHAT A STYLESHEET ASKS FOR, AND WHAT THE CODE ASKS FOR BY NAME. The document's attributes and the
+    # scripts assigned at runtime were the whole rule, and it left the package without a single font file or
+    # a single icon: measured 2026-12-22 on the 1.5.73 desktop cut, "fetched 16 file(s)" - index.html, seven
+    # scripts, three @font-face stylesheets, two brand images, styles.css and the manifest - while the same
+    # page on the site also pulls 48 .woff2 files and the seven program icons app.js builds an <img> for
+    # (word, excel, powerpoint, access, outlook, notes, english). The fonts are named only inside the CSS,
+    # the icons only inside app.js's PROGRAM table, so the fetcher never saw either, and the desktop app
+    # opened with system-font Arabic and blank boxes where the program icons belong - the phone, which
+    # inlines everything, looked complete beside it.
+    #
+    # CSS url() IS A HARD REFERENCE. A stylesheet naming a font or an image that does not exist is a broken
+    # package, so a url() the site cannot serve fails the fetch.
+    css_refs = set()
+    for f in files:
+        rel = f.get('path') or ''
+        if not rel.endswith('.css'):
+            continue
+        try:
+            body = open(os.path.join(dest, rel), encoding='utf-8', errors='replace').read()
+        except OSError:
+            continue
+        for m in re.finditer(r'url\(\s*["\']?([^"\)\']+)["\']?\s*\)', body):
+            u = m.group(1).strip()
+            if not u or u.startswith(('data:', 'http:', 'https:', '//', '#')):
+                continue
+            joined = urllib.parse.urljoin('/' + rel, u)
+            if not joined.startswith('/'):
+                continue
+            css_refs.add(urllib.parse.urlparse(joined).path)
+    have = {f.get('path') for f in files}
+    css_extra = sorted(r for r in css_refs if r.lstrip('/') not in have and not excluded(r))
+    if css_extra:
+        print('  the stylesheets ask for these, so they travel too: %d file(s)' % len(css_extra))
+        with ThreadPoolExecutor(max_workers=8) as ex:
+            more = list(ex.map(one, css_extra))
+        bad = [r for r in more if r.get('error')]
+        for r in more:
+            if r.get('error'):
+                print('  %-40s %s' % (r['path'], r['error']))
+        if bad:
+            fail('%d file(s) a stylesheet asks for could not be fetched from %s, so the package would render '
+                 'in a fallback font or with a missing image' % (len(bad), site))
+        files.extend(more)
+
+    # AN ASSET NAME INSIDE THE CODE IS A REFERENCE UNTIL IT IS NOT. These are found by their extension, so a
+    # lesson that shows a student `logo.png` in a code sample produces a name the site does not serve. That
+    # is why a 404 here is reported and not fatal, while the same 404 from a stylesheet above is. A file
+    # that does exist is fetched and travels: app.js's PROGRAM table is how seven icons reach the page.
+    have = {f.get('path') for f in files}
+    js_refs = set()
+    for f in files:
+        rel = f.get('path') or ''
+        if not rel.endswith('.js'):
+            continue
+        try:
+            body = open(os.path.join(dest, rel), encoding='utf-8', errors='replace').read()
+        except OSError:
+            continue
+        for m in re.finditer(r'["\']([A-Za-z0-9_][A-Za-z0-9_./-]*\.(?:svg|png|jpe?g|webp|gif|ico|woff2?|ttf|otf))["\']', body):
+            js_refs.add('/' + m.group(1).lstrip('/'))
+    js_extra = sorted(r for r in js_refs if r.lstrip('/') not in have and not excluded(r))
+    if js_extra:
+        print('  the code names these assets, so they travel too: %d candidate(s)' % len(js_extra))
+        with ThreadPoolExecutor(max_workers=8) as ex:
+            more = list(ex.map(one, js_extra))
+        ok = [r for r in more if not r.get('error')]
+        gone = [r for r in more if r.get('error')]
+        for r in gone:
+            print('  not served (reported, not fatal - a name in a code sample looks the same): %s' % r['path'])
+        files.extend(ok)
+
+    # THE PAGE MUST KNOW WHERE ITS OWN ROOM IS. It computes its server from the origin it was loaded from -
+    # location.origin + "/room/hayat" on https, and 127.0.0.1:8100 otherwise - which is right on the site and
+    # wrong in every package: the desktop window loads the page from file:// and the Android app from
+    # 127.0.0.1:<port>, so both ask a port nothing listens on. Measured 2026-12-22 on the shipped desktop
+    # 1.5.73: the room screen said "بيعيد الاتصال…" and listed 0 groups while the phone beside it listed the
+    # group. The Android bundler has rewritten this line since the app existed; the desktop fetcher never did.
+    # One rule in one place (tools/release/room_base.py) is now called by both.
+    app_js = os.path.join(dest, 'app.js')
+    room_base_mod = _room_base()
+    if room_base_mod is None:
+        fail('tools/release/room_base.py was not found, so the page was not told where its room is and the '
+             'package would open and never connect')
+    if os.path.exists(app_js):
+        room_base_url = fetched_from.rstrip('/') + '/room/hayat'
+        try:
+            src = open(app_js, encoding='utf-8').read()
+            out, inject = room_base_mod.rewrite(src, room_base_url)
+            open(app_js, 'w', encoding='utf-8').write(out)
+            idx = os.path.join(dest, 'index.html')
+            page_html = open(idx, encoding='utf-8').read()
+            if 'window.AH_ROOM_BASE' not in page_html:
+                page_html = page_html.replace('</head>', inject + '\n</head>', 1)
+                open(idx, 'w', encoding='utf-8').write(page_html)
+            print('  the page is told its room is %s' % room_base_url)
+        except room_base_mod.RoomBaseNotFound as e:
+            fail('the page could not be told where its room is (%s), so the package would open and never '
+                 'connect' % e)
 
     identity = {
         'product': PRODUCT,
