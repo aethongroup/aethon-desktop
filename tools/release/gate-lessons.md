@@ -5195,3 +5195,26 @@ Two more from the same file, both about measuring the wrong element rather than 
     `cortex-mix.css:46` - same specificity, later, and `!important` on `padding:0 18px` - reset it. The number
     arrived at `--native-sat` and `--sat` and stopped there. Compute the cascade, name the winner, fix the
     winner; a fourth rule added to a fight between three makes the result depend on source order.
+
+## A look change carries its names in the commit that changes the path
+
+2026-12-22. The install page's cards drew empty boxes where their product marks belong, and the fix changed
+install/app.js and five icon files. The look guard refused the deploy - "6 of 230 covered path(s) differ and
+are not named for this deploy" - and it was right, but not for the reason it first looked like.
+
+`tools/look-digest-guard.mjs` counts a Look-Change line only when the commit carrying it ALSO changes that
+path, and it asks which commit is the NEWEST one that changed the path. So:
+
+  a change and its names belong in ONE commit. Pushing the change and naming it in a follow-up covers nothing;
+  an empty commit that carries the trailers covers nothing at all, because it changes no path;
+  and a later commit cannot name a path it does not touch - which is the rule working, since the reason is
+    meant to travel with the change it justifies.
+
+The wrong repair is the one that was tried first: re-encoding the five images with a metadata chunk so their
+path became the newest commit, and then naming them there. It satisfies the digest and satisfies nothing else -
+the bytes changed for a reason that has nothing to do with the page, and the next reader sees five re-encoded
+assets and no reason for them. A digest is not the thing being protected; the history a person reads is.
+
+What to do instead, in this order: put the change and its Look-Change lines in the same commit before the
+first push; if it has already been pushed, make a new commit that really changes those paths for a real
+reason and carries their names. Never touch an asset to satisfy a digest.
