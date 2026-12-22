@@ -33,19 +33,28 @@ jobs:
     steps:
       - name: The account id is configured
         env:
-          ACCOUNT: ${{ secrets.CF_ACCOUNT_ID }}
+          # Both names are in use in this repository (CLOUDFLARE_ACCOUNT_ID in 36 workflows, CF_ACCOUNT_ID in 7),
+          # and the first dispatch of this workflow failed on the empty one. Take whichever is set and say which.
+          ACCOUNT_A: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          ACCOUNT_B: ${{ secrets.CF_ACCOUNT_ID }}
         run: |
-          if [ -z "${ACCOUNT:-}" ]; then echo "COULD-NOT-RUN: CF_ACCOUNT_ID is not set, so there is no account to read"; exit 3; fi
+          ACCOUNT="${ACCOUNT_A:-${ACCOUNT_B:-}}"
+          if [ -z "$ACCOUNT" ]; then echo "COULD-NOT-RUN: neither CLOUDFLARE_ACCOUNT_ID nor CF_ACCOUNT_ID is set, so there is no account to read"; exit 3; fi
           echo "account configured"
       - name: Read the host and path table
         env:
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
-          ACCOUNT: ${{ secrets.CF_ACCOUNT_ID }}
+          TOKEN_B: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACCOUNT_A: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          ACCOUNT_B: ${{ secrets.CF_ACCOUNT_ID }}
           DAY: ${{ inputs.day }}
           LIMIT: ${{ inputs.limit }}
         run: |
           set -uo pipefail
-          if [ -z "${CF_API_TOKEN:-}" ]; then echo "COULD-NOT-RUN: CF_API_TOKEN is not set, so the analytics dataset cannot be read"; exit 3; fi
+          CF_API_TOKEN="${CF_API_TOKEN:-${TOKEN_B:-}}"
+          ACCOUNT="${ACCOUNT_A:-${ACCOUNT_B:-}}"
+          if [ -z "${CF_API_TOKEN:-}" ]; then echo "COULD-NOT-RUN: neither CF_API_TOKEN nor CLOUDFLARE_API_TOKEN is set, so the analytics dataset cannot be read"; exit 3; fi
+          if [ -z "${ACCOUNT:-}" ]; then echo "COULD-NOT-RUN: no account id is set, so there is nothing to filter on"; exit 3; fi
           DAY="${DAY:-$(date -u -d 'yesterday' +%F)}"
           FROM="${DAY}T00:00:00Z"; TO="${DAY}T23:59:59Z"
           echo "reading $DAY for account $ACCOUNT"
