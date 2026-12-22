@@ -946,19 +946,38 @@ function viewSubjects() {
   </div>`;
 }
 
+/* الدروس: the same block as المواد, one level down. المواد answers "what now" for the program, this answers it
+   for one subject, and الدرس answers it for one lesson - so each screen has one thing at the top at its own
+   level, which is the descent the direction is made of. A subject screen with no hero would break that descent
+   at exactly the level where the student has already chosen a subject.
+   The numbers are this subject's, not the program's: the same three numbers copied down a level would be a lie
+   by the second screen. The label names the subject and its progress, the shape settled on الدرس - no
+   repetition of the heading. */
 function viewSubject(id) {
   const s = window.CONTENT.subjects.find((x) => x.id === id);
   if (!s) return `<div class="empty">—</div>`;
   const st = subjectStats(s);
   const sd = subjDetail(s);
+  const next = sd.next || s.units[0] && s.units[0].lessons[0] || null;
+  const nextDone = next ? lessonDone(next) : 0;
+  const hero = next ? `<section class="hero hero-band">
+    <div class="hero-main">
+      <div class="hero-k">${tt(s.name)} · ${st.done}/${st.total}</div>
+      <h2 class="hero-t" dir="auto">${nextDone > 0 ? t("continue") : t("start")} · ${tt(next.title)}</h2>
+      <div class="hero-m" dir="auto">${next.ex.length} ${t("exercises")} · ${next.mins} ${t("minutes")}</div>
+      <div class="hero-act"><button class="hero-btn" data-go="lesson/${next.id}">${nextDone > 0 ? t("resume") : t("start")}</button></div>
+    </div>
+    <aside class="hero-side">
+      <div class="hs"><b>${st.done}<span>/${st.total}</span></b><small>${t("stat_lessons")}</small></div>
+      <div class="hs"><b>${sd.exDone}<span>/${sd.exTotal}</span></b><small>${t("ex_solved")}</small></div>
+      <div class="hs"><b>${sd.minsLeft}</b><small>${t("mins_left")}</small></div>
+    </aside>
+  </section>
+  <div class="fold"><span>${t("under_rule_subject")}</span></div>` : "";
   return `<button class="back" data-go="subjects">${backArrow()}${t("back")}</button>
   <div class="hd"><div><h1>${tt(s.name)}</h1><span class="lic">${tt(s.desc)}</span></div></div>
-  <div class="stats" style="margin-top:12px">
-    <div class="st"><b>${st.done}<span>/${st.total}</span></b><small>${t("stat_lessons")}</small></div>
-    <div class="st"><b>${sd.exDone}<span>/${sd.exTotal}</span></b><small>${t("ex_solved")}</small></div>
-    <div class="st"><b>${sd.minsLeft}</b><small>${t("mins_left")}</small></div>
-  </div>
-  ${sd.next ? `<button class="btn-sm" style="width:100%;margin-top:10px" data-go="lesson/${sd.next.id}">${t("next_lesson")} · ${tt(sd.next.title)}</button>` : ""}
+  ${hero}
+  <div class="second one">
   ${s.units.map((u) => `<div class="unit"><h3 class="unit-h">${tt(u.title)}</h3>
     ${u.lessons.map((l, i) => {
       const d = lessonDone(l);
@@ -968,7 +987,8 @@ function viewSubject(id) {
         <span class="tt"><b dir="auto">${tt(l.title)}</b><small>${l.ex.length} ${t("exercises")} · ${l.mins} ${t("minutes")}${got ? " · " + got + " " + t("answered") : ""}</small>
           <span class="bar" style="height:3px;margin-top:6px"><i style="width:${Math.round(d * 100)}%"></i></span></span>
         <span class="go">${fwdArrow()}</span></button>`;
-    }).join("")}</div>`).join("")}`;
+    }).join("")}</div>`).join("")}
+  </div>`;
 }
 
 /* THE LESSON'S NEXT ACTION IS AN EXERCISE, NOT A LESSON. On this screen the question "what do I do now" has

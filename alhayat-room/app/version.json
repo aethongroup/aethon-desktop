@@ -1,9 +1,9 @@
 {
- "version": "1.5.85",
- "webVersion": "1.5.85",
+ "version": "1.5.86",
+ "webVersion": "1.5.86",
  "date": "2026-12-22",
  "notes": {
-  "ar": "التمارين بقت العمود الأول على اليمين في الدرس، والهدف بقى هادي، والرقم في نفس الناحية في كل عرض.",
-  "en": "In a lesson the exercises are the first column on the right, the goal note is quiet, and the numbers keep one side at every width."
+  "ar": "الدروس بقت بنفس نظام المواد: الخطوة الجاية في المادة فوق بزرار واحد، وأرقام المادة نفسها تحتها، والدروس تحت الخط.",
+  "en": "A subject now works like المواد: the next step in that subject at the top with one button, that subject's own numbers beside it, and its lessons under the rule."
  }
 }
