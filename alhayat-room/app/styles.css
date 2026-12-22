@@ -1258,10 +1258,14 @@ html[data-theme="light"] .ws .ws-out pre{background:#F7FAFE}
    is here, once: inside a demoted region nothing carries the accent - not the treatment, not a ghost button, not
    the banner button's class. The one accent on a screen is the hero's action, and a screen that needs a second
    has to say so by putting it above the rule. */
+/* !important, once, with the reason: the treatment above is a theme whose selector carries an attribute plus a
+   class plus two :not()s, so it outranks any sane selector written here - measured, the settings picture card's
+   three buttons stayed green under a plain .second .btn-sm rule. A theme is a default; a demoted region is a
+   decision, and the decision wins. */
 .second .btn,
 .second .btn-sm,
 .second .go,
-.second .runbtn{background:transparent;background-image:none;box-shadow:none;border:1px solid var(--line);color:var(--txt);font-weight:600}
+.second .runbtn{background:transparent!important;background-image:none!important;box-shadow:none!important;border:1px solid var(--line);color:var(--txt);font-weight:600}
 .second .btn-sm.plain{border:0;color:var(--muted);text-decoration:underline;text-underline-offset:3px}
 .second .btn-sm.quiet{border:1px solid var(--line)}
 /* the exercise the hero names, once its action has taken the student there */
