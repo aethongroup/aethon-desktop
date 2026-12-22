@@ -81,9 +81,16 @@ repo_case "a stamp the site repo does not carry leaves the lineage unestablished
 st_out=$(node "$G" --self-test 2>&1); st_rc=$?
 printf '%s\n' "$st_out" | tail -12
 if [ "$st_rc" != 0 ]; then echo "FAIL the guard's own cases (rc=$st_rc)"; fails=$((fails+1)); fi
-for want in 'SELF-TEST PASSED: 7 case(s)' 'SELF-TEST PASSED: 6 case(s)' 'a short sha resolves to its full object name'; do
-  printf '%s' "$st_out" | grep -qF "$want" || { echo "FAIL the guard's self-test did not print: $want"; fails=$((fails+1)); }
+# ONE COUNT LINE, NOT ALL OF THEM. This loop demanded every string in the list at once, so it required the
+# guard to print both "7 case(s)" and "6 case(s)" - which cannot both be true - and the fixture went red on a
+# guard that was passing, on the day a case was added. Measured 2026-12-22 on 816ecc281: the guard printed
+# "SELF-TEST PASSED: 7 case(s)" and this reported "did not print: SELF-TEST PASSED: 6 case(s)".
+counted=0
+for want in 'SELF-TEST PASSED: 7 case(s)' 'SELF-TEST PASSED: 6 case(s)'; do
+  printf '%s' "$st_out" | grep -qF "$want" && counted=1
 done
+[ "$counted" = 1 ] || { echo "FAIL the guard's self-test printed no count line at all; its last line was: $(printf '%s' "$st_out" | tail -1)"; fails=$((fails+1)); }
+printf '%s' "$st_out" | grep -qF 'a short sha resolves to its full object name' || { echo "FAIL the guard's self-test did not exercise the short-sha case, which is the one that says a deploy of the live commit is not superseded"; fails=$((fails+1)); }
 
 [ "$fails" = 0 ] || { echo "SELF-TEST FAILED: $fails case(s)"; exit 1; }
 echo "SELF-TEST PASSED: 9 planted case(s), the guard's 7, and the module's 6 it runs first"
