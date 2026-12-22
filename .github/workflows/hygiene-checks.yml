@@ -353,6 +353,7 @@ jobs:
         run: |
           set -e
           for f in tools/release/payload-file-guard.sh \
+                   tools/icon-mark-check.py \
                    tools/release/icon-png-check.py \
                    tools/make-open-mark.py \
                    tools/release/draft-janitor.sh \
@@ -365,6 +366,24 @@ jobs:
               *)    bash "$f" --self-test ;;
             esac
           done
+      - name: Every shipped icon still draws its approved mark (report, not yet a gate)
+        # icon-png-check.py checks format and size and icon-gate.mjs checks that a named file exists and
+        # decodes; neither compares the drawing, so the wrong drawing at the right size passed - the DATUM
+        # site served a stale SENTRIX mark and nothing noticed. tools/icon-mark-check.py compares each icon
+        # to the product's approved master by content. It is a report here, not a gate, because the tree
+        # still carries sixteen real mismatches (NUR's launcher foreground, EON's web favicon, the ALMAHDY
+        # master, SENTRIX's desktop icon, LUCID's plated 180, AL-HAYAT's small master). Flip this to a
+        # gate the day that list is empty: delete the "|| true" and the warning, and let the exit code fail.
+        shell: bash
+        run: |
+          set +e
+          python3 tools/icon-mark-check.py --root . > "$RUNNER_TEMP/icon-mark.txt" 2>&1
+          RC=$?
+          set -e
+          cat "$RUNNER_TEMP/icon-mark.txt"
+          if [ "$RC" != "0" ]; then
+            echo "::warning::icons that do not carry their approved mark: $(grep -c '^MISMATCH' "$RUNNER_TEMP/icon-mark.txt") - see the list above"
+          fi
       - name: The export checker still sees the editor's selection box, and passes a file without one
         # tools/release/export-clean-check.mjs reads the picture rather than the source: it decodes the video and
         # looks for a dashed white outline, 8 px on and 6 px off, repeated along a straight row - the mark only
