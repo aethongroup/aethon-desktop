@@ -391,7 +391,12 @@ jobs:
             # runner while generating nothing, each with a twenty-minute deadline to drain by. A gate that
             # cannot tell the state it guards from the state of waiting for it is the same defect as a stale
             # page accusing a router it never asked.
+            # THE BRANCH IS PASSED BECAUSE THE RULE IS ABOUT ONE BRANCH. "A newer push's tree contains this
+            # one" is true on main, which is linear, and false across branches: measured 2026-12-22, a push to
+            # a product branch cut before main's commit superseded two main generations in a row, both
+            # finished green having measured nothing, and the feed stayed on its older generation.
             verdict=$(python3 tools/ci/generation-queue.py --self "$self" --event "$GITHUB_EVENT_NAME" \
+              --branch "$GITHUB_REF_NAME" \
               --runs-json /tmp/generation-queue-runs.json 2>/tmp/generation-queue.err) || verdict=go
             case "$verdict" in
               superseded*)
@@ -399,7 +404,7 @@ jobs:
                 # WASTED WORK, NOT WORK THAT MUST HAPPEN. Do not turn this back into a queue: a queue here
                 # spends a runner per arrival to generate a page a newer tree is already generating. A
                 # release is never superseded - a tag is a deliberate act and two tags are never the same work.
-                echo "SUPERSEDED: run(s) ${verdict#superseded } are newer pushes already in flight, and a newer push's tree contains this one. This run generates nothing; the newer run answers for this tree."
+                echo "SUPERSEDED: run(s) ${verdict#superseded } are newer pushes on THIS branch (${GITHUB_REF_NAME}) already in flight, and a newer push on one branch contains the older one. This run generates nothing; the newer run answers for this tree."
                 echo "superseded=true" >> "$GITHUB_OUTPUT"
                 exit 0
                 ;;

@@ -22,6 +22,7 @@ Usage:
   generation-queue.py --self-test
 """
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -29,8 +30,20 @@ from pathlib import Path
 IN_FLIGHT = {"in_progress", "queued", "pending", "waiting", "requested"}
 
 
-def decide(self_id, event, runs):
-    """The decision for one arrival. Pure: no clock, no network, no state."""
+def decide(self_id, event, runs, branch="main"):
+    """The decision for one arrival. Pure: no clock, no network, no state.
+
+    THE BRANCH IS PART OF THE RULE. "A newer push's tree contains this one" is true on one branch: main is
+    linear, so a later push to main carries every earlier commit. It says nothing across branches, and a
+    product branch cut before a commit does not contain that commit. Measured 2026-12-22, twice in one
+    evening: run 51116158997 on main (ffa93a5, carrying the /gh door transform) was superseded by
+    51116259848, and that by 51117074377, a push to alhayat-room-android-v1.5.79 at f4250f5 - which is the
+    commit the patch was applied ON, not a tree that contains it. Both cancelled runs finished green having
+    measured nothing, the feed stayed on its 16:35Z generation, and the door kept pointing at the Worker.
+    Rule 1 therefore compares the branch as well as the id: two pushes to main still supersede each other,
+    which is the behaviour that stopped the pile-up, and a run whose own branch is unknown is never
+    superseded by a push - not knowing which branch it is on is not a licence to cancel it.
+    """
     self_id = int(self_id)
     rows = []
     for r in runs:
@@ -38,11 +51,13 @@ def decide(self_id, event, runs):
             rid = int(r.get("databaseId") or r.get("id"))
         except (TypeError, ValueError):
             continue
-        rows.append({"id": rid, "status": str(r.get("status") or ""), "event": str(r.get("event") or "")})
+        rows.append({"id": rid, "status": str(r.get("status") or ""), "event": str(r.get("event") or ""),
+                     "branch": str(r.get("headBranch") or r.get("branch") or "main")})
 
-    # 1. A push whose tree a newer push already carries is wasted work.
-    if event == "push":
-        newer = [r for r in rows if r["id"] > self_id and r["event"] == "push" and r["status"] in IN_FLIGHT]
+    # 1. A push whose tree a newer push ON THE SAME BRANCH already carries is wasted work.
+    if event == "push" and branch:
+        newer = [r for r in rows if r["id"] > self_id and r["event"] == "push"
+                 and r["status"] in IN_FLIGHT and r["branch"] == branch]
         if newer:
             return "superseded", newer
 
@@ -151,6 +166,31 @@ def self_test():
     ok(verdict == "go", f"a release does not queue behind a push generation ({verdict})")
     # A release behind an older RELEASE: it waits, because two tags are two deliberate acts.
     verdict, _ = decide(10, "release", [{"databaseId": 9, "status": "in_progress", "event": "release"}])
+
+    # THE PAIR THAT COST TWO GENERATIONS ON 2026-12-22, planted exactly as it happened.
+    # A push to main carrying a real change (51116158997, ffa93a5, the /gh door transform) was superseded by
+    # a push to a product branch (51117074377, alhayat-room-android-v1.5.79, f4250f5) whose tree is the
+    # commit the patch was applied ON. The branch push does not contain the change, so cancelling main for it
+    # loses the change and leaves the feed on an older generation while a green run says otherwise.
+    branch_cut_before = [{"databaseId": 51117074377, "status": "in_progress", "event": "push",
+                          "headBranch": "alhayat-room-android-v1.5.79"}]
+    verdict, _ = decide(51116158997, "push", branch_cut_before, "main")
+    ok(verdict != "superseded",
+       f"a push to a product branch cut before main's commit does NOT supersede a main push ({verdict})")
+    # And the inverse, which must stay: two pushes to main, the newer one carries the older one.
+    two_main = [{"databaseId": 51116259848, "status": "in_progress", "event": "push", "headBranch": "main"}]
+    verdict, _ = decide(51116158997, "push", two_main, "main")
+    ok(verdict == "superseded", f"a newer push to main still supersedes an older one ({verdict})")
+    # A run whose own branch could not be read is never cancelled on a guess.
+    verdict, _ = decide(51116158997, "push", two_main, "")
+    ok(verdict != "superseded", f"a push with no known branch is not superseded on a guess ({verdict})")
+    # The other direction: a branch push is not superseded by a newer push to main either, for the same reason.
+    verdict, _ = decide(51117074377, "push", two_main, "alhayat-room-android-v1.5.79")
+    ok(verdict != "superseded", f"a branch push is not superseded by a newer push to main ({verdict})")
+    # Re-established here rather than inherited from a verdict a case above overwrote: this assertion read
+    # whatever the previous line left behind, which is the same defect as a check that reports on the wrong tree.
+    verdict, _ = decide(10, "release", [{"databaseId": 9, "status": "in_progress", "event": "release",
+                                         "headBranch": "main"}])
     ok(verdict == "wait", f"a release still queues behind another release ({verdict})")
     # A release with a NEWER push present: still waits or goes, never superseded.
     verdict, _ = decide(10, "release", [{"databaseId": 11, "status": "in_progress", "event": "push"}])
@@ -202,6 +242,7 @@ def main(argv):
     if "--self-test" in argv:
         return self_test()
     self_id = event = runs_json = None
+    branch = os.environ.get("GITHUB_REF_NAME") or ""
     for i, a in enumerate(argv):
         if a == "--self" and i + 1 < len(argv):
             self_id = argv[i + 1]
@@ -209,6 +250,8 @@ def main(argv):
             event = argv[i + 1]
         elif a == "--runs-json" and i + 1 < len(argv):
             runs_json = argv[i + 1]
+        elif a == "--branch" and i + 1 < len(argv):
+            branch = argv[i + 1]
     if not self_id or not event:
         print("usage: generation-queue.py --self ID --event EVENT [--runs-json FILE]", file=sys.stderr)
         return 2
@@ -222,13 +265,13 @@ def main(argv):
         try:
             out = subprocess.run(
                 ["gh", "run", "list", "--workflow", "downloads-page.yml", "--limit", "20",
-                 "--json", "databaseId,status,event"],
+                 "--json", "databaseId,status,event,headBranch"],
                 capture_output=True, text=True, timeout=60, check=True).stdout
             runs = json.loads(out or "[]")
         except (subprocess.SubprocessError, ValueError) as e:
             print(f"unreadable {e}", file=sys.stderr)
             return 3
-    verdict, rows = decide(self_id, event, runs)
+    verdict, rows = decide(self_id, event, runs, branch)
     if verdict == "superseded":
         print("superseded " + " ".join(str(r["id"]) for r in rows))
         return 0
