@@ -126,18 +126,32 @@ try {
 const ci = [];
 for (const repo of REPOS) {
   try {
-    const r = await fetch(`https://api.github.com/repos/aethongroup/${repo}/actions/runs?per_page=100`, {
-      headers: { authorization: `Bearer ${GH}`, accept: 'application/vnd.github+json' },
-    });
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    const j = await r.json();
-    const inWindow = (j.workflow_runs || []).filter((x) => x.created_at >= SINCE);
+    /* PAGE THE RUN LIST, DO NOT TRUST ONE PAGE. Measured 2026-12-22 on the first page this produced:
+       aethon-desktop read "100 runs in the last hour", which was the per_page cap - every one of the 100
+       runs fetched was inside the hour - and the column was printed as if it were a count. A number that
+       cannot tell "100" from "more than 100" must not be printed as 100, so the list is paged until a page
+       comes back short or the window is exhausted, and a run list that could not be paged to the end says
+       so on the page. */
+    const all = [];
+    let complete = false;
+    for (let page = 1; page <= 10; page++) {
+      const r = await fetch(`https://api.github.com/repos/aethongroup/${repo}/actions/runs?per_page=100&page=${page}`, {
+        headers: { authorization: `Bearer ${GH}`, accept: 'application/vnd.github+json' },
+      });
+      if (!r.ok) throw new Error(`HTTP ${r.status} on page ${page}`);
+      const j = await r.json();
+      const batch = j.workflow_runs || [];
+      all.push(...batch);
+      const oldest = batch.length ? Date.parse(batch[batch.length - 1].created_at) : 0;
+      if (batch.length < 100 || (oldest && oldest < Date.parse(SINCE))) { complete = true; break; }
+    }
+    const inWindow = all.filter((x) => x.created_at >= SINCE);
     const lastHour = inWindow.filter((x) => Date.parse(x.created_at) >= Date.now() - 3600e3);
     const byName = new Map();
     for (const x of inWindow) byName.set(x.name, (byName.get(x.name) || 0) + 1);
     const byNameHour = new Map();
     for (const x of lastHour) byNameHour.set(x.name, (byNameHour.get(x.name) || 0) + 1);
-    ci.push({ repo, total: inWindow.length, lastHour: lastHour.length, byName, byNameHour, capped: (j.workflow_runs || []).length >= 100 });
+    ci.push({ repo, total: inWindow.length, lastHour: lastHour.length, byName, byNameHour, complete });
   } catch (e) {
     unread.push(`the run list for ${repo} (${e.message})`);
   }
@@ -226,11 +240,13 @@ L.push('## Which of our workflows made the runs');
 L.push('');
 L.push('Runs, not requests: a run that asks one host ten times counts once. This names the lane that is asking; it does not measure what it asks for.');
 L.push('');
+L.push('A count marked `+` means the run list could not be paged to the end of the window, so it is a floor and not a total. Unmarked counts are complete.');
+L.push('');
 L.push('| repo | runs in 24h | runs in the last hour | most runs in 24h |');
 L.push('| --- | ---: | ---: | --- |');
 for (const c of ci) {
   const top = [...c.byName.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([n, k]) => `${n} (${k})`).join('; ');
-  L.push(`| ${c.repo} | ${c.total}${c.capped ? '+' : ''} | ${c.lastHour} | ${top || '-'} |`);
+  L.push(`| ${c.repo} | ${c.total}${c.complete ? '' : '+'} | ${c.lastHour}${c.complete ? '' : '+'} | ${top || '-'} |`);
 }
 L.push('');
 L.push('Runs in the last hour, by workflow (where a workflow is responsible for most of a repository\'s traffic, this is the line that names it):');
