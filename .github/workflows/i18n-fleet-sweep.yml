@@ -52,7 +52,21 @@ jobs:
         run: |
           set -eu
           umask 077
-          if [ -n "${ORG:-}" ]; then echo "using FORGE_ORG_READ_TOKEN"; printf '%s' "$ORG" > "$RUNNER_TEMP/read-token"
+          # A TOKEN THAT IS SET IS NOT A TOKEN THAT WORKS. Measured 2026-12-22: FORGE_ORG_READ_TOKEN is present in
+          # this repository's secrets and answers HTTP 401 to GitHub (fleet credential probe 50981486313, and every
+          # ledger row since 2026-12-21), while RELEASE_TOKEN reads the org. The old line preferred the org token on
+          # its being non-empty, so this sweep wrote the dead token to read-token and every clone failed - which
+          # surfaced as a coverage guard failing, three repositories unread, and no line saying why. So the org
+          # token is proved before it is used, and a token that is not accepted is named and stepped over rather
+          # than allowed to decide the run.
+          use_org=no
+          if [ -n "${ORG:-}" ]; then
+            CODE=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 \
+              -H "Authorization: Bearer $ORG" https://api.github.com/orgs/aethongroup)
+            if [ "$CODE" = "200" ]; then use_org=yes
+            else echo "FORGE_ORG_READ_TOKEN answered HTTP $CODE on the org, so it cannot read the product repositories; falling back"; fi
+          fi
+          if [ "$use_org" = yes ]; then echo "using FORGE_ORG_READ_TOKEN"; printf '%s' "$ORG" > "$RUNNER_TEMP/read-token"
           elif [ -n "${REL:-}" ]; then echo "using RELEASE_TOKEN"; printf '%s' "$REL" > "$RUNNER_TEMP/read-token"
           else
             echo "COULD-NOT-RUN: neither FORGE_ORG_READ_TOKEN nor RELEASE_TOKEN is set."
