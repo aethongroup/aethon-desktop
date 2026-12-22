@@ -152,6 +152,14 @@ input{font-family:inherit}
 .sect-h{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:var(--gap-head)}
 .sect-h h2{margin:0;font-size:14px;font-weight:700;font-family:'Cairo';letter-spacing:-.2px}
 .sect-h span{font-size:10.5px;color:var(--txt-55)}
+/* THE COUNT BELONGS BESIDE THE HEADING, ON THE READING SIDE. .sect-h is space-between, which is right where the
+   heading and its number are the two ends of a section (the room's chat), and wrong inside a column whose
+   heading and count are one thought: «التمارين» at the right edge and «0/4» at the far left, at both widths -
+   the same spread-to-two-edges defect that was fixed on المواد's chat heading, in a new place. */
+.lex .sect-h{justify-content:flex-start;gap:10px}
+/* and the question under the hero heading is a line of the block, not a caption in the middle of it */
+.hero-m{text-align:start}
+[dir="rtl"] .hero-m{text-align:right}
 .subj{margin-top:var(--gap-card);display:flex;align-items:center;gap:12px;padding:14px;background:var(--glass);border:1px solid var(--line);border-radius:var(--r-lg);backdrop-filter:blur(16px);width:100%;text-align:start;transition:border-color .3s,background .3s}
 .subj+.subj{margin-top:var(--gap-card)}
 .subj:active{background:var(--glass-3)}
