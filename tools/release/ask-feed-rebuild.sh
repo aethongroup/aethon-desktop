@@ -329,13 +329,33 @@ else
       *) : ;;
     esac
   fi
+  # A job that exists with zero steps was never started: the account's payments failed, or the workflow was
+  # refused before a runner was assigned. Its conclusion reads "failure", but nothing ran, so the red below has
+  # to say that instead of blaming the rebuild. Measured 2026-12-22: every workflow in aethongroup/overdrive is
+  # refused this way and its run list shows a plain failure. The job count is not the tell here (the jobs exist);
+  # the step count is.
+  never_started=no
+  case "$state" in
+    completed/*)
+      steps_seen=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/jobs" --jq '[.jobs[] | (.steps | length)] | add // 0' 2>/dev/null || echo unknown)
+      case "$steps_seen" in
+        0) never_started=yes ;;
+        *) : ;;
+      esac ;;
+  esac
   case "$state" in
     completed/cancelled) [ "$queued_only" = yes ] || {
       echo "FAIL: the feed rebuild run $run_url was cancelled after it started, so the routes still answer the last deploy."
       echo "      Read that run: this is its failure, not a timeout waiting for it."; } ;;
     completed/failure|completed/timed_out|completed/*)
-      echo "FAIL: the feed rebuild run $run_url finished $state, so the routes still answer the last deploy."
-      echo "      Read that run: this is its failure, not a timeout waiting for it."
+      if [ "$never_started" = yes ]; then
+        echo "FAIL: the feed rebuild run $run_url finished $state with jobs that ran zero steps, so it never"
+        echo "      started and nothing about the feed was measured by it. The routes still answer the last"
+        echo "      deploy, which is the fact that matters; the run's colour is not a finding about the rebuild."
+      else
+        echo "FAIL: the feed rebuild run $run_url finished $state, so the routes still answer the last deploy."
+        echo "      Read that run: this is its failure, not a timeout waiting for it."
+      fi
       ;;
     *)
       echo "FAIL: the feed rebuild run $run_url was still $state after ${FEED_REBUILD_WAIT_SECONDS:-1500}s, so the routes"

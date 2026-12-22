@@ -289,6 +289,18 @@ while IFS=$'\t' read -r id tag created nassets target assets; do
         | select((.name // "") | test($slug; "i")) ] | sort_by(.created_at) | last
       | if . == null then "" else "\(.id) \(.conclusion) \(.name)" end' "$tmp/runs.json" 2>/dev/null)
   fi
+  # A RUN THAT NEVER STARTED A STEP IS NOT A LATER FAILURE. Measured 2026-12-22: aethongroup/overdrive refuses
+  # every job before it starts (the account's payments failed), and the run list shows those as plain failures.
+  # Counting one as "a later run failed" would let this janitor delete a draft that is the only copy of a build,
+  # on the strength of a run that measured nothing. The tell is in the API, not the conclusion: zero steps.
+  if [ -n "$later_fail" ]; then
+    lf_id=${later_fail%% *}
+    lf_steps=$(gh api "repos/$REPO/actions/runs/$lf_id/jobs" --jq '[.jobs[] | (.steps | length)] | add // 0' 2>/dev/null || echo unknown)
+    if [ "$lf_steps" = "0" ]; then
+      printf 'KEPT    %-34s id=%s  reason: the later run %s ran zero steps, so it is not a later failure - nothing was measured by it\n' "$tag" "$id" "$lf_id"
+      continue
+    fi
+  fi
   if [ -n "$expected" ] && [ -n "$runid" ] && { [ "$concl" = "cancelled" ] || [ "$concl" = "failure" ]; } \
      && [ "$nassets" -lt "$expected" ] && [ -n "$later_fail" ]; then
     printf 'DELETE  %-34s id=%s  WEDGED: run %s %s, %s of %s expected asset(s), and a later run failed (%s)\n' \
