@@ -1574,3 +1574,12 @@ html[data-theme="light"] .ws .ws-out pre{background:#F7FAFE}
 .srows .srow:first-child .tx b{font-size:17px}
 .srow-act{grid-area:act;display:block;text-align:center;background:var(--accent);color:#10251F;font-weight:800;
   font-size:13px;padding:11px 14px;border-radius:var(--r-ctl)}
+
+/* A STATE IS A BLOCK WITH A SENTENCE. The door is where a student lands when the course does not arrive, so the
+   sentence belongs here: what happened, that signing in still works, and a retry. It used to say nothing at all,
+   which made a failed load look like a first visit. */
+.coursestate{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:16px;margin:12px 0 0;
+  background:var(--glass);border:1px solid var(--line);border-radius:var(--r-sfc);max-width:640px}
+.coursestate b{font-size:15px;color:var(--txt)}
+.coursestate span{font-size:12px;line-height:1.65;color:var(--txt-70);max-width:56ch}
+.coursestate .btn-sm{margin-top:8px}

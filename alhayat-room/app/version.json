@@ -1,9 +1,9 @@
 {
- "version": "1.5.135",
- "webVersion": "1.5.135",
+ "version": "1.5.136",
+ "webVersion": "1.5.136",
  "date": "2026-12-22",
  "notes": {
-  "ar": "المواد: الهيرو بقى بيقول انت فين (الدرس، كام تمرين، كام دقيقة) بدل ما يقولك كمّل، والزرار بقى في مكان واحد جوه البلوك.",
-  "en": "Subjects: the hero now states where you are - the lesson, how many exercises, how long left - instead of telling you to continue; the button lives in one place, on the block."
+  "ar": "لو المواد ماجتش، الباب بيقول كده: عنوان وجملة كاملة وزرار «جرّب تجيب المواد تاني» - بدل ما الطالب يشوف باب فاضي من غير سبب.",
+  "en": "If the subjects do not arrive, the door says so: a title, a full sentence and a retry - instead of a door that looks like a first visit."
  }
 }

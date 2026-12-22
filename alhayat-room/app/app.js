@@ -615,6 +615,14 @@ function picCard() {
     ${state.camBusy ? `<div class="why" style="margin-top:9px;color:var(--txt-70)">${t("pic_working")}</div>` : ""}
   </section>`;
 }
+function wireDoorRetry() {
+  const b = document.getElementById("doorRetry");
+  if (b) b.onclick = () => {
+    b.disabled = true;
+    ensureContent().then(() => { state.contentState = 'ready'; firstScreen(); })
+                   .catch(() => { state.contentState = 'failed'; render(); });
+  };
+}
 function wirePic() {
   const fileIn = document.getElementById("picFile");
   if (fileIn) {
@@ -1333,6 +1341,10 @@ function viewWelcome() {
         </div>
       </div>
     </section>
+    ${state.contentState === 'failed' ? `<section class="coursestate" id="doorOffline">
+      <b>${t("door_offline_t")}</b>
+      <span>${t("door_offline_m")}</span>
+      <button class="btn-sm" id="doorRetry">${t("door_retry")}</button></section>` : ""}
     <div class="fold"><span>${t("under_rule_door")}</span></div>
     <div class="second one">
       <section class="card"><div class="row" style="border-bottom:0"><div class="tx"><b>${t("forgot_pin_t")}</b><small>${t("forgot_pin_body")}</small></div></div></section>
@@ -1584,6 +1596,7 @@ function render() {
   nav();
   wire();
   wirePic();
+  wireDoorRetry();
   if (!state.viewScrollBound) {
     state.viewScrollBound = true;
     document.getElementById("view").addEventListener("scroll", () => {
@@ -2326,7 +2339,7 @@ function boot() {
     ensureContent().then(() => {
       if (settled) { if (LS.get("ah.name", null)) firstScreen(); return; }
       settled = true; clearTimeout(patience); firstScreen();
-    }).catch(() => { clearTimeout(patience); toDoor(); });
+    }).catch(() => { clearTimeout(patience); state.contentState = 'failed'; toDoor(); });
   } else {
     firstScreen();
     /* The course is walked once here, behind the door, so that the tap on ادخل does not pay for the first
