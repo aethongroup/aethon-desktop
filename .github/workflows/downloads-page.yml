@@ -424,7 +424,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          live=$(curl -sS --max-time 20 "$SITE/build.json" 2>/dev/null \
+          live=$(curl -A "$UA" -sS --max-time 20 "$SITE/build.json" 2>/dev/null \
             | python3 -c "import json,sys;print(json.load(sys.stdin).get('commit',''))" 2>/dev/null || true)
           # pagination-cap-ok: the run list is newest-first and only the most recent successful run is
           # read, so the newest page is the whole answer; a second page could only hold older runs, which
@@ -556,7 +556,7 @@ jobs:
                    | (.products // {}) |= with_entries(.value |= del(.generated))' "$1";
           }
           want=$(strip downloads/versions.json)
-          got=$(curl -sS --max-time 20 "$SITE/versions.json" -o /tmp/live-versions.json && strip /tmp/live-versions.json || echo '{}')
+          got=$(curl -A "$UA" -sS --max-time 20 "$SITE/versions.json" -o /tmp/live-versions.json && strip /tmp/live-versions.json || echo '{}')
           # A live feed whose rows are missing checkedAt is behind this workflow even when every version,
           # tag, url, size and sha256 matches, because this generation is the one that would put them
           # there. On 10 Dec the fields were live on 63 of 63 rows at 11:22:58Z and on 0 of 63 at 11:31Z:
@@ -603,6 +603,10 @@ jobs:
     needs: decide
     if: needs.decide.outputs.run == 'true' && inputs.restore_from_run == ''
     runs-on: ubuntu-latest
+    env:
+      # Named so the edge table can attribute the request. curl/8 stays in the string on purpose: a rule
+      # keyed on curl keeps answering, and the workflow name is what a person reading the table needs.
+      UA: "curl/8 aethon-dl-checks/1 (+https://github.com/aethongroup/aethon-desktop)"
     timeout-minutes: 25
     outputs:
       # Empty unless this generation quarantined a row: the generator exits 1 for that on purpose, after
@@ -702,7 +706,7 @@ jobs:
             echo "COULD-NOT-RUN: DL_WORKER_HOST is not set in this run, so no route was probed and nothing here may be read as a pass."
             exit 3
           fi
-          code=$(curl -sS -o /tmp/probe-body -w '%{http_code}' --max-time 25 "$WORKER/version/prism" || echo 000)
+          code=$(curl -A "$UA" -sS -o /tmp/probe-body -w '%{http_code}' --max-time 25 "$WORKER/version/prism" || echo 000)
           echo "probe: $WORKER/version/prism answered $code"
           case "$code" in
             200)
@@ -848,23 +852,8 @@ jobs:
             exit 1
           fi
           test "${ROWS:-0}" -ge 20 || { echo "FAIL: only ${ROWS:-0} download row(s) carry both a door and a data-fallback, which is fewer than the fleet has platforms - a page that renders fewer rows than the fleet has platforms is a page missing downloads"; exit 1; }
-          # Every door asked once. A door that answers nothing is a download that does not happen, and the
-          # page's fallback is for the person, not for this check: this run has to find it.
-          DEAD=0; ASKED=0; UNMEASURED=0
-          while read -r u; do
-            [ -n "$u" ] || continue
-            ASKED=$((ASKED+1))
-            CODE=$(curl -s -o /dev/null -w '%{http_code}' -I --max-time 8 "$u" || echo 000)
-            case "$CODE" in
-              2*|3*) : ;;
-              000) UNMEASURED=$((UNMEASURED+1)); echo "  could not measure $u (no answer within 8s)" ;;
-              *) DEAD=$((DEAD+1)); echo "  door answered $CODE: $u" ;;
-            esac
-          done < /tmp/doors.txt
-          echo "doors asked: $ASKED; answered nothing: $DEAD; could not be measured: $UNMEASURED"
-          test "$DEAD" -eq 0 || { echo "FAIL: $DEAD door(s) on the page do not answer, so the download a person taps does not happen"; exit 1; }
-          test "$UNMEASURED" -eq 0 || { echo "COULD-NOT-MEASURE: $UNMEASURED door(s) gave no answer within 8s, so whether they serve a file was not measured - this is not a pass"; exit 3; }
-          test "$OLD" -eq 0 || { echo "FAIL: $OLD download link(s) on the page still name the router host, so a person clicking one sees the old company name"; exit 1; }
+          # The door walk lives in its own step below, so it runs when this generation is not what the
+          # site already serves. It was here, inside the generation, and it walked every door on every run.
 
       - name: Is this generation already what the site serves?
         # A publisher that regenerates what is already live has done nothing, and doing nothing costs a
@@ -876,8 +865,8 @@ jobs:
         id: identical
         run: |
           set -uo pipefail
-          if ! curl -sS --max-time 25 https://datum-dl.pages.dev/versions.json -o /tmp/live-feed.json \
-             || ! curl -sS --max-time 25 https://datum-dl.pages.dev/ -o /tmp/live-page.html; then
+          if ! curl -A "$UA" -sS --max-time 25 https://datum-dl.pages.dev/versions.json -o /tmp/live-feed.json \
+             || ! curl -A "$UA" -sS --max-time 25 https://datum-dl.pages.dev/ -o /tmp/live-page.html; then
             echo "same=no" >> "$GITHUB_OUTPUT"
             echo "could not read the live site, so identity is not claimed and this run continues as a publish"
             exit 0
@@ -905,6 +894,40 @@ jobs:
               sys.exit(0)
           note('NOTHING TO PUBLISH: the feed and the page this generation wrote are what the site already serves, timestamps aside. No deploy is handed on and nothing was uploaded. This is a skip, not a pass: nothing was checked, because nothing changed.', True)
           PY
+
+      - name: Every door on the page answers
+        # Every door asked once. A door that answers nothing is a download that does not happen, and the
+        # page's fallback is for the person, not for this check: this run has to find it.
+        #
+        # WHY THIS IS ITS OWN STEP, AND WHY IT WAITS. On 2026-12-22 the edge's own per-path table showed
+        # 115,414 requests to aethon-dl in a day, 91,472 of them with no useful user agent, walking 90 to 96
+        # distinct paths across /latest, /dl and /gh - about one walk of every path every three minutes. It
+        # was this loop: 90-odd doors, once per run, and this workflow ran 310 times in 24 hours (53 push,
+        # 27 release and the rest dispatch, measured with the Actions API at 2026-12-22T15:40Z). Nearly all
+        # of those runs found nothing to publish. So the walk now happens when this generation is not what
+        # the site already serves, or on the daily run, and it names itself: a request that does not say who
+        # it is cannot be attributed to a workflow by anyone reading the table tomorrow.
+        if: steps.identical.outputs.same != 'yes' || github.event_name == 'schedule'
+        run: |
+          set -uo pipefail
+          OLD=$(grep -o 'https://aethon-dl\.aethongroup\.workers\.dev/gh/[^"]*' downloads/index.html | sort -u | wc -l || true)
+          # Every door asked once. A door that answers nothing is a download that does not happen, and the
+          # page's fallback is for the person, not for this check: this run has to find it.
+          DEAD=0; ASKED=0; UNMEASURED=0
+          while read -r u; do
+            [ -n "$u" ] || continue
+            ASKED=$((ASKED+1))
+            CODE=$(curl -A "$UA" -s -o /dev/null -w '%{http_code}' -I --max-time 8 "$u" || echo 000)
+            case "$CODE" in
+              2*|3*) : ;;
+              000) UNMEASURED=$((UNMEASURED+1)); echo "  could not measure $u (no answer within 8s)" ;;
+              *) DEAD=$((DEAD+1)); echo "  door answered $CODE: $u" ;;
+            esac
+          done < /tmp/doors.txt
+          echo "doors asked: $ASKED; answered nothing: $DEAD; could not be measured: $UNMEASURED"
+          test "$DEAD" -eq 0 || { echo "FAIL: $DEAD door(s) on the page do not answer, so the download a person taps does not happen"; exit 1; }
+          test "$UNMEASURED" -eq 0 || { echo "COULD-NOT-MEASURE: $UNMEASURED door(s) gave no answer within 8s, so whether they serve a file was not measured - this is not a pass"; exit 3; }
+          test "$OLD" -eq 0 || { echo "FAIL: $OLD download link(s) on the page still name the router host, so a person clicking one sees the old company name"; exit 1; }
 
       - name: Every row that names a file carries the check that read it
         # The generation above runs the link check, and a flag is a habit: this reads the artifact that is
@@ -1111,7 +1134,7 @@ jobs:
             echo "FAIL: CF_API_TOKEN is not readable in this run, so the project's settings were not read and the deploy below would have failed with an API error instead of saying the token was missing."
             exit 1
           fi
-          curl -sS -H "Authorization: Bearer $CF" \
+          curl -A "$UA" -sS -H "Authorization: Bearer $CF" \
             "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/pages/projects/$PROJECT" -o /tmp/proj.json
           python3 - <<'PY'
           import json
@@ -1136,7 +1159,7 @@ jobs:
           CF: ${{ secrets.CF_API_TOKEN }}
         run: |
           set -euo pipefail
-          curl -sS -X PATCH -H "Authorization: Bearer $CF" -H 'content-type: application/json' \
+          curl -A "$UA" -sS -X PATCH -H "Authorization: Bearer $CF" -H 'content-type: application/json' \
             -d '{"deployment_configs":{"production":{"single_page_application":false},"preview":{"single_page_application":false}}}' \
             "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/pages/projects/$PROJECT" -o /tmp/spa.json
           python3 -c "import json;d=json.load(open('/tmp/spa.json'));print('spa patch ok:',d.get('success'),[e.get('message') for e in (d.get('errors') or [])])"
@@ -1224,7 +1247,7 @@ jobs:
           # then 200, 73,862 bytes, with and without a token. So the asset is readable anonymously and the header was
           # a guess that cost a run. It is gone; what stays is the chain print below, so the next refusal says which
           # hop made it.
-          code=$(curl -sSL -o /tmp/kit.bin -w '%{http_code}' "$KIT_URL") || code=000
+          code=$(curl -A "$UA" -sSL -o /tmp/kit.bin -w '%{http_code}' "$KIT_URL") || code=000
             # A throttle is not a verdict about the file. On 2026-12-12 the account's Workers daily
             # quota was spent and the router answered 429; this step read that as "it was not mirrored",
             # a sentence about the file when the truth was a sentence about the account. The two answers
@@ -1244,7 +1267,7 @@ jobs:
                 # below prints every hop's status and the location it sent, so the next run does not have to guess
                 # a third time; the body's first line says why.
                 echo "  chain:"
-                curl -sS -o /dev/null -D - --max-time 20 "$KIT_URL" 2>&1 \
+                curl -A "$UA" -sS -o /dev/null -D - --max-time 20 "$KIT_URL" 2>&1 \
                   | grep -iE '^HTTP/|^location:' | head -8 | sed 's/^/    /' || true
                 echo "  the body's first line:"
                 head -c 300 /tmp/kit.bin || true
@@ -1287,7 +1310,7 @@ jobs:
             echo "the site already serves this generation, so there is nothing to deploy and no deploy job is handed on"
             exit 0
           fi
-          live=$(curl -sS --max-time 20 "$SITE/build.json" 2>/dev/null \
+          live=$(curl -A "$UA" -sS --max-time 20 "$SITE/build.json" 2>/dev/null \
             | python3 -c "import json,sys;print(json.load(sys.stdin).get('commit',''))" 2>/dev/null || true)
           echo "the edge serves generation ${live:-unreadable}; this generation is ${GITHUB_SHA}"
           echo "live=${live:-unreadable}" >> "$GITHUB_OUTPUT"
@@ -1318,7 +1341,7 @@ jobs:
           # Read the edge back rather than trusting the record: build.json is the fact. Printed, never
           # asserted - a run that found its own generation already live is not a failure - so a person
           # reading a green run can see which generation is actually being served.
-          live=$(curl -sS --max-time 20 "$SITE/build.json" 2>/dev/null || true)
+          live=$(curl -A "$UA" -sS --max-time 20 "$SITE/build.json" 2>/dev/null || true)
           echo "the edge serves: ${live:-unreadable}"
           test -n "$live" || { echo "::warning::the edge's build.json could not be read, so what is deployed right now is unknown"; }
 
@@ -1366,7 +1389,7 @@ jobs:
           # red - the site job's own gate decides whether the pins are current - but it is the reason the
           # next job stops, and it is named here instead of inferred from that stop.
           before=$(timeout 30 gh run list --repo "$GITHUB_REPOSITORY" --workflow pins-follow-releases.yml --limit 1 --json databaseId --jq '.[0].databaseId // 0' 2>/dev/null || echo 0)
-          code=$(curl -sS -o /tmp/dispatch.json -w '%{http_code}' -X POST \
+          code=$(curl -A "$UA" -sS -o /tmp/dispatch.json -w '%{http_code}' -X POST \
             -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/workflows/pins-follow-releases.yml/dispatches" \
             -d '{"ref":"main"}')
@@ -1555,6 +1578,10 @@ jobs:
       group: feed-rebuild
       cancel-in-progress: false
     runs-on: ubuntu-latest
+    env:
+      # Named so the edge table can attribute the request. curl/8 stays in the string on purpose: a rule
+      # keyed on curl keeps answering, and the workflow name is what a person reading the table needs.
+      UA: "curl/8 aethon-dl-checks/1 (+https://github.com/aethongroup/aethon-desktop)"
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
@@ -1606,7 +1633,7 @@ jobs:
           # this job long. So a run that is no longer the newest publishes and then stands down, and the
           # newest run does the reading. If the question cannot be answered the answer is "newest": a
           # check that cannot see must not skip itself.
-          newer=$(curl -sS --max-time 20 -H "Authorization: Bearer $GH_TOKEN" \
+          newer=$(curl -A "$UA" -sS --max-time 20 -H "Authorization: Bearer $GH_TOKEN" \
             "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/workflows/downloads-page.yml/runs?per_page=20" \
             | jq -r --argjson me "$GITHUB_RUN_ID" '
                 [ .workflow_runs[]
@@ -1652,7 +1679,7 @@ jobs:
           gh run download "${{ inputs.restore_from_run }}" --repo "$GITHUB_REPOSITORY" --name edge-tree --dir downloads
           test -f downloads/build.json || { echo "FAIL: the tree from run ${{ inputs.restore_from_run }} carries no build.json, so which generation it is cannot be said"; exit 1; }
           echo "RESTORE: deploying the tree from run ${{ inputs.restore_from_run }}, build $(python3 -c "import json;print(json.load(open('downloads/build.json'))['commit'])")"
-          live=$(curl -sS --max-time 20 https://datum-dl.pages.dev/build.json 2>/dev/null | python3 -c "import json,sys;print(json.load(sys.stdin).get('commit',''))" 2>/dev/null || true)
+          live=$(curl -A "$UA" -sS --max-time 20 https://datum-dl.pages.dev/build.json 2>/dev/null | python3 -c "import json,sys;print(json.load(sys.stdin).get('commit',''))" 2>/dev/null || true)
           echo "RESTORE: the edge serves ${live:-unreadable} now, and this replaces it on purpose: the live deployment answers no /dl and no /gh path at all."
 
       - name: This generation keeps every row the site already serves
@@ -1713,7 +1740,7 @@ jobs:
             echo "COULD-NOT-MEASURE: downloads/versions.json carries no generated moment, so whether this tree is still the newest could not be measured; the built-not-served gate below still runs and is the thing that decides"
             exit 0
           fi
-          curl -fsS --max-time 30 -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
+          curl -A "$UA" -fsS --max-time 30 -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
             "https://api.github.com/repos/${{ github.repository }}/releases?per_page=100" -o /tmp/rels.json \
             || { echo "COULD-NOT-MEASURE: the releases API could not be read, so whether a publish landed after $gen was not measured; the gate below still decides"; exit 0; }
           rc=0
@@ -2050,7 +2077,7 @@ jobs:
           # case the line is wrong rather than merely late, and a wrong line is worse than none: it would let
           # provenance grade a run against a deployment it never made. The recorder's own answer carries no
           # address, so the account is asked directly rather than the check being quietly skipped.
-          ADDR_JSON=$(curl -sS --max-time 20 -H "Authorization: Bearer $CF_API_TOKEN" \
+          ADDR_JSON=$(curl -A "$UA" -sS --max-time 20 -H "Authorization: Bearer $CF_API_TOKEN" \
             "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/datum-dl/deployments/$REC_ID" 2>&1) || ADDR_JSON=""
           REC_URL=$(printf '%s' "$ADDR_JSON" | jq -r '.result.url // empty' 2>/dev/null || true)
           if [ -z "$REC_URL" ]; then
@@ -2105,7 +2132,7 @@ jobs:
           # printed, so a run that passed on the third read says so rather than looking like a clean first
           # read.
           bad=0
-          ask() { curl -fsSL --max-time 30 "$1/version/$2/windows?cb=$RANDOM" 2>/dev/null || true; }
+          ask() { curl -A "$UA" -fsSL --max-time 30 "$1/version/$2/windows?cb=$RANDOM" 2>/dev/null || true; }
           for p in redline prism; do
             attempt=0
             while :; do
@@ -2173,7 +2200,7 @@ jobs:
           HEAD_REREAD_SECONDS="${HEAD_REREAD_SECONDS:-120}"
           for src in $HEAD; do
             HEADASKED=$((HEADASKED + 1))
-            CODE=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$SITE$src" || echo 000)
+            CODE=$(curl -A "$UA" -s -o /dev/null -w '%{http_code}' --max-time 20 "$SITE$src" || echo 000)
             case "$CODE" in 200|301|302|303|307|308) ;; *) HEADMISS=$((HEADMISS + 1)); HEADDEAD="$HEADDEAD $src:$CODE"; echo "   MISS(head) $src -> $CODE" ;; esac
           done
           if [ "$HEADMISS" -gt 0 ]; then
@@ -2184,7 +2211,7 @@ jobs:
               STILL=""; STILLN=0
               for pair in $HEADDEAD; do
                 src=${pair%:*}; was=${pair##*:}
-                CODE=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$SITE$src" || echo 000)
+                CODE=$(curl -A "$UA" -s -o /dev/null -w '%{http_code}' --max-time 20 "$SITE$src" || echo 000)
                 case "$CODE" in
                   200|301|302|303|307|308) echo "   ANSWERED on re-read: $src -> $CODE (first read $was)" ;;
                   *) STILL="$STILL $src:$CODE"; STILLN=$((STILLN + 1)) ;;
@@ -2196,7 +2223,7 @@ jobs:
           TAILMISS=0; TAILASKED=0
           for src in $TAIL; do
             TAILASKED=$((TAILASKED + 1))
-            CODE=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$SITE$src" || echo 000)
+            CODE=$(curl -A "$UA" -s -o /dev/null -w '%{http_code}' --max-time 20 "$SITE$src" || echo 000)
             case "$CODE" in 200|301|302|303|307|308) ;; *) TAILMISS=$((TAILMISS + 1)) ;; esac
           done
           echo "head: $HEADASKED asked, $HEADMISS did not answer | tail: $TAILASKED asked, $TAILMISS did not answer"
@@ -2213,8 +2240,8 @@ jobs:
             # verdict - and the verdict is the last read, not the first.
             CODE=000; LOC=""
             for attempt in 1 2 3; do
-              CODE=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$SITE$ASK" || echo 000)
-              LOC=$(curl -s -o /dev/null -w '%{redirect_url}' --max-time 20 "$SITE$ASK" || true)
+              CODE=$(curl -A "$UA" -s -o /dev/null -w '%{http_code}' --max-time 20 "$SITE$ASK" || echo 000)
+              LOC=$(curl -A "$UA" -s -o /dev/null -w '%{redirect_url}' --max-time 20 "$SITE$ASK" || true)
               case "$CODE" in 301|302|303|307|308) break ;; esac
               [ "$attempt" = 3 ] || { echo "   /latest read $attempt: $CODE, reading again in 15s"; sleep 15; }
             done
@@ -2452,17 +2479,17 @@ jobs:
           # never arrives is not a verdict about the deployment. Measured 2026-12-16 - the door check gave up
           # after one ask and a correct link read as dead. Each read below is asked twice, two seconds apart,
           # and one that still cannot answer ends this step as a could-not-run with the address named.
-          ask() { # ask <url> [curl args...]
+          ask() { # ask <url> [curl -A "$UA" args...]
             local url=$1; shift
             local i rc=0 out=""
             set +e
             for i in 1 2; do
-              out=$(command curl -sS "$@" --max-time 25 "$url" 2>/dev/null); rc=$?
+              out=$(command curl -A "$UA" -sS "$@" --max-time 25 "$url" 2>/dev/null); rc=$?
               [ "$rc" = "0" ] && { printf '%s' "$out"; set -e; return 0; }
-              echo "  $url did not answer (curl exit $rc), attempt $i of 2"; sleep 2
+              echo "  $url did not answer (curl -A "$UA" exit $rc), attempt $i of 2"; sleep 2
             done
             set -e
-            echo "COULD-NOT-RUN: $url did not answer after two attempts (curl exit $rc), so whether this deployment's rules are live was not measured"
+            echo "COULD-NOT-RUN: $url did not answer after two attempts (curl -A "$UA" exit $rc), so whether this deployment's rules are live was not measured"
             exit 0
           }
           fn=$(ask "$SITE/versions/" -o /tmp/fn-versions.out -L --max-redirs 5 -w '%{http_code}')
@@ -2540,11 +2567,11 @@ jobs:
             case "$-" in *e*) was_e=1 ;; esac
             set +e
             for i in 1 2; do
-              command curl "$@"; rc=$?
+              command curl -A "$UA" "$@"; rc=$?
               [ "$rc" = "0" ] && break
               case "$rc" in
                 28|7|35|52|56)
-                  echo "  read attempt $i of 2 did not complete (curl exit $rc): $*"; sleep 5 ;;
+                  echo "  read attempt $i of 2 did not complete (curl -A "$UA" exit $rc): $*"; sleep 5 ;;
                 *) break ;;
               esac
             done
@@ -2569,7 +2596,7 @@ jobs:
           # current, and the console printed 2.2.24 while the buttons served 2.2.32.
           LIVE_COMMIT=""
           for i in $(seq 1 30); do
-            LIVE_COMMIT=$(curl -sS --max-time 20 "$SITE/build.json" | python3 -c "import json,sys;print(json.load(sys.stdin).get('commit',''))" 2>/dev/null || true)
+            LIVE_COMMIT=$(curl -A "$UA" -sS --max-time 20 "$SITE/build.json" | python3 -c "import json,sys;print(json.load(sys.stdin).get('commit',''))" 2>/dev/null || true)
             [ "$LIVE_COMMIT" = "$GITHUB_SHA" ] && { echo "live build commit matches this run: $LIVE_COMMIT"; break; }
             echo "live build commit is '$LIVE_COMMIT', waiting for $GITHUB_SHA ($i)"; sleep 5
           done
@@ -2589,7 +2616,7 @@ jobs:
           # The hop is checked by name first: a redirect anywhere else would be answering some other document.
           for alias in versions build; do
             if [ "$alias" = "versions" ]; then twin="versions.json"; else twin="build.json"; fi
-            loc=$(curl -sSI --max-time 20 "$SITE/$alias" | tr -d '\r' | awk 'tolower($1)=="location:"{print $2; exit}')
+            loc=$(curl -A "$UA" -sSI --max-time 20 "$SITE/$alias" | tr -d '\r' | awk 'tolower($1)=="location:"{print $2; exit}')
             # The shape test, and a second, separate one: where the Location points. A body that differs
             # and a redirect that leaves the host are different failures, and the guard names each as
             # itself rather than reporting one in the other's words. curl -L would follow either, so the
@@ -2608,14 +2635,14 @@ jobs:
               /*) ;;
               *) echo "FAIL: /$alias redirects to '$loc', which is neither a path on this host nor an absolute URL"; exit 1 ;;
             esac
-            code=$(curl -sS -o "/tmp/alias-$alias.json" -L --max-redirs 5 -w '%{http_code}' --max-time 20 "$SITE/$alias")
+            code=$(curl -A "$UA" -sS -o "/tmp/alias-$alias.json" -L --max-redirs 5 -w '%{http_code}' --max-time 20 "$SITE/$alias")
             test "$code" = "200" || { echo "FAIL: /$alias answered $code after following its redirect, not a 200 carrying the document"; exit 1; }
             ok=""
             for i in $(seq 1 12); do
-              curl -sS --max-time 20 "$SITE/$twin" -o "/tmp/twin-$alias.json" || true
+              curl -A "$UA" -sS --max-time 20 "$SITE/$twin" -o "/tmp/twin-$alias.json" || true
               if python3 -c "import json,sys; a=json.load(open('/tmp/alias-$alias.json')); b=json.load(open('/tmp/twin-$alias.json')); sys.exit(0 if a==b else 1)" 2>/dev/null; then ok=yes; break; fi
               echo "/$alias is not yet the document /$twin serves ($i)"; sleep 8
-              code=$(curl -sS -o "/tmp/alias-$alias.json" -L --max-redirs 5 -w '%{http_code}' --max-time 20 "$SITE/$alias")
+              code=$(curl -A "$UA" -sS -o "/tmp/alias-$alias.json" -L --max-redirs 5 -w '%{http_code}' --max-time 20 "$SITE/$alias")
               test "$code" = "200" || { echo "FAIL: /$alias answered $code after following its redirect, not a 200 carrying the document"; exit 1; }
             done
             test -n "$ok" || { echo "FAIL: /$alias does not answer the same document as /$twin, so the alias is a second copy that can drift"; head -c 200 "/tmp/alias-$alias.json"; exit 1; }
@@ -2625,7 +2652,7 @@ jobs:
           STAMP=$(grep -m1 -o 'generated ([^)]*)' downloads/index.html | sed 's/generated (//;s/)//')
           echo "generated stamp: $STAMP"
           for i in $(seq 1 20); do
-            BODY=$(curl -sS --max-time 20 "$SITE/" || true)
+            BODY=$(curl -A "$UA" -sS --max-time 20 "$SITE/" || true)
             # A herestring, not a pipe: `printf ... | grep -q` under `set -o pipefail` fails the pipeline
             # when grep exits on the first match and printf takes SIGPIPE - measured 2026-12-12 on run
             # 48887392892, which printed "live page carries the stamp" and then failed the same assertion
@@ -2666,9 +2693,9 @@ jobs:
           WORKER_CODE=""
           LIVE_CODE=""
           for i in $(seq 1 30); do
-            WORKER_CODE=$(curl -sS -o /tmp/worker-cortex.json -w '%{http_code}' --max-time 20 "$WORKER_HOST/version/cortex" || echo 000)
+            WORKER_CODE=$(curl -A "$UA" -sS -o /tmp/worker-cortex.json -w '%{http_code}' --max-time 20 "$WORKER_HOST/version/cortex" || echo 000)
             if [ "$WORKER_CODE" = "200" ]; then
-              LIVE_CODE=$(curl -sS -o /tmp/live-cortex.json -w '%{http_code}' --max-time 20 "$SITE/version/cortex" || echo 000)
+              LIVE_CODE=$(curl -A "$UA" -sS -o /tmp/live-cortex.json -w '%{http_code}' --max-time 20 "$SITE/version/cortex" || echo 000)
               if [ "$LIVE_CODE" = "200" ]; then CORTEX_MEASURED=1; break; fi
               echo "the Worker answers /version/cortex 200 and the mirror answered $LIVE_CODE, waiting ($i)"; sleep 10
             else
@@ -2700,7 +2727,7 @@ jobs:
             # Judging the first answer refused the thing the rule exists to do (measured 2026-12-14: /versions/
             # answers 302 text/plain to a bare request and 200 application/json once followed), so the probe
             # follows the rule and judges the document a person actually receives.
-            out=$(curl -sSL -o /dev/null -w '%{http_code} %{content_type} %{num_redirects}' --max-time 20 "$SITE$path" || echo '000 0 0')
+            out=$(curl -A "$UA" -sSL -o /dev/null -w '%{http_code} %{content_type} %{num_redirects}' --max-time 20 "$SITE$path" || echo '000 0 0')
             code=${out%% *}; rest=${out#* }; ct=${rest%% *}; hops=${rest#* }
             if [ "$code" != "200" ]; then echo "FAIL: $path answered $code, not a 200, after $hops redirect(s) - $what"; exit 1; fi
             case "$ct" in application/json*) ;; *) echo "FAIL: $path answered '$ct', not application/json, after $hops redirect(s) - $what"; exit 1;; esac
@@ -2709,7 +2736,7 @@ jobs:
           check_json_200 "/versions/" "the tree published with its _redirects, so /versions/ is a rule onto versions.json"
           check_json_200 "/version/prism/windows" "the rule is present and the JSON body the generator writes is there"
 
-          DL_HDR=$(curl -sS -o /dev/null -D - --max-time 20 "$SITE/dl/ferry/windows" || true)
+          DL_HDR=$(curl -A "$UA" -sS -o /dev/null -D - --max-time 20 "$SITE/dl/ferry/windows" || true)
           DL_CODE=$(printf '%s' "$DL_HDR" | head -1 | awk '{print $2}')
           DL_LOC=$(printf '%s' "$DL_HDR" | tr -d '\r' | grep -i '^location:' | head -1 | cut -d' ' -f2-)
           case "$DL_CODE" in 30[12378]) ;; *) echo "FAIL: /dl/ferry/windows answered '$DL_CODE', not a 3xx - a person's download path must end in a redirect, and a 200 here is the old failure in a new coat: the status looks fine and the person gets a page"; exit 1;; esac
@@ -2719,7 +2746,7 @@ jobs:
           GH_TAG=$(python3 -c "import json;d=json.load(open('downloads/versions.json'));r=d['products']['ident']['platforms']['windows'];print(r.get('tag') or '')")
           GH_FILE=$(python3 -c "import json;d=json.load(open('downloads/versions.json'));r=d['products']['ident']['platforms']['windows'];print(r.get('file') or '')")
           test -n "$GH_TAG" -a -n "$GH_FILE" || { echo "FAIL: this tree's own feed names no windows build for IDENT (tag '$GH_TAG', file '$GH_FILE'), so the /gh probe has nothing true to ask for"; exit 1; }
-          GH_HDR=$(curl -sS -o /dev/null -D - --max-time 20 "$SITE/gh/aethongroup/aethon-desktop/$GH_TAG/$GH_FILE" || true)
+          GH_HDR=$(curl -A "$UA" -sS -o /dev/null -D - --max-time 20 "$SITE/gh/aethongroup/aethon-desktop/$GH_TAG/$GH_FILE" || true)
           GH_CODE=$(printf '%s' "$GH_HDR" | head -1 | awk '{print $2}')
           GH_LOC=$(printf '%s' "$GH_HDR" | tr -d '\r' | grep -i '^location:' | head -1 | cut -d' ' -f2-)
           case "$GH_CODE" in 30[12378]) ;; *) echo "FAIL: /gh/aethongroup/aethon-desktop/$GH_TAG/$GH_FILE answered '$GH_CODE', not a 3xx - links already in someone's hands point at /gh on this host"; exit 1;; esac
@@ -2732,7 +2759,7 @@ jobs:
           echo "/gh/<tag>/<file> answers $GH_CODE to $GH_LOC"
 
           if [ "$CORTEX_MEASURED" = "1" ]; then
-            CT=$(curl -sSI --max-time 20 "$SITE/version/cortex" | tr -d '\r' | grep -i '^content-type:' || true)
+            CT=$(curl -A "$UA" -sSI --max-time 20 "$SITE/version/cortex" | tr -d '\r' | grep -i '^content-type:' || true)
             case "$CT" in *application/json*) ;; *) echo "FAIL: /version/cortex answered '$CT', not JSON - a shell page wearing a 200 is the defect this route exists to remove"; head -c 200 /tmp/live-cortex.json; exit 1;; esac
             WORKER_BODY="$WORKER_BODY" python3 - <<'PYVER'
           import json, os, sys
@@ -2761,7 +2788,7 @@ jobs:
             # by the old one's answer.
             CC=""
             for i in $(seq 1 12); do
-              CC=$(curl -sSI --max-time 20 "$SITE/version/cortex" | tr -d '\r' | grep -i '^cache-control:' || true)
+              CC=$(curl -A "$UA" -sSI --max-time 20 "$SITE/version/cortex" | tr -d '\r' | grep -i '^cache-control:' || true)
               case "$CC" in *max-age=0*|'') echo "cache-control not yet the new one ($i): $CC"; sleep 5;; *) break;; esac
             done
             echo "live cache-control: $CC"
@@ -2779,7 +2806,7 @@ jobs:
             # the new one rather than judging it by the old one's answer.
             ACAO=""
             for i in $(seq 1 12); do
-              ACAO=$(curl -sSI --max-time 20 "$SITE/version/cortex" | tr -d '\r' | grep -i '^access-control-allow-origin:' || true)
+              ACAO=$(curl -A "$UA" -sSI --max-time 20 "$SITE/version/cortex" | tr -d '\r' | grep -i '^access-control-allow-origin:' || true)
               grep -qi 'access-control-allow-origin:[[:space:]]*\*' <<< "$ACAO" && break
               echo "access-control-allow-origin not yet the new one ($i): $ACAO"; sleep 5
             done
@@ -2788,8 +2815,8 @@ jobs:
           fi
 
           # /sha256 answers as data too, and the same rule applies: compare the content, not the hop.
-          WORKER_SHA=$(curl -sS --max-time 20 "$WORKER_HOST/sha256/eon/windows" | tr -d '\r\n')
-          LIVE_SHA=$(curl -sS --max-time 20 "$SITE/sha256/eon/windows" | tr -d '\r\n')
+          WORKER_SHA=$(curl -A "$UA" -sS --max-time 20 "$WORKER_HOST/sha256/eon/windows" | tr -d '\r\n')
+          LIVE_SHA=$(curl -A "$UA" -sS --max-time 20 "$SITE/sha256/eon/windows" | tr -d '\r\n')
           echo "sha256/eon/windows: live '${LIVE_SHA:0:16}...' worker '${WORKER_SHA:0:16}...'"
           test -n "$LIVE_SHA" || { echo "FAIL: the mirror answered nothing for /sha256/eon/windows, so the document a client reads at its own path is missing - that is this deployment's own defect and not a comparison"; exit 1; }
           if [ -z "$WORKER_SHA" ]; then
@@ -2808,7 +2835,7 @@ jobs:
           # the address people saved: it is the stable name for a build, so when a release URL changes the
           # rule changes and no saved link breaks. Pointing /latest straight at github.com would work today
           # and would move that stable address out of the chain.
-          LATEST_HOP=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 20 "$SITE/latest/eon/windows")
+          LATEST_HOP=$(curl -A "$UA" -sS -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 20 "$SITE/latest/eon/windows")
           echo "/latest/eon/windows -> $LATEST_HOP"
           case "$LATEST_HOP" in 302\ "$SITE"/*) ;; *) echo "FAIL: /latest/eon/windows answered '$LATEST_HOP' - the first hop left datum-dl. /dl/<product>/<os> is the address people saved, so the chain starts here and the release URL is the rule's business: point /latest at /dl/<product>/<os>, not straight at github"; exit 1;; esac
 
@@ -2818,7 +2845,7 @@ jobs:
           # with a better number. Both bodies are printed, and the reason is compared to the feed's.
           NB=$(python3 -c "import json;d=json.load(open('downloads/versions.json'));print(' '.join(k for k,v in d['products'].items() if v.get('no_builds')) or 'none')")
           echo "products with no build in this generation: $NB"
-          curl -sSL --max-time 20 "$SITE/version/cortex/windows" -o /tmp/build-row.json || true
+          curl -A "$UA" -sSL --max-time 20 "$SITE/version/cortex/windows" -o /tmp/build-row.json || true
           echo "build route /version/cortex/windows body:"; cat /tmp/build-row.json; echo
           # No assertion here. This step reads the row and prints it; whether the route is serving the
           # bytes the release names is decided in one place - the served-bytes step, which hashes what
@@ -2828,7 +2855,7 @@ jobs:
           # reason) now lives in served-bytes.mjs, where the waiting already is. One fact, one decider.
           for P in $NB; do
             [ "$P" = "none" ] && break
-            curl -sSL -o /tmp/nb.json -w "no-build route /version/$P/windows answered %{http_code} %{content_type} after following the redirect\n" --max-time 20 "$SITE/version/$P/windows" || true
+            curl -A "$UA" -sSL -o /tmp/nb.json -w "no-build route /version/$P/windows answered %{http_code} %{content_type} after following the redirect\n" --max-time 20 "$SITE/version/$P/windows" || true
             echo "no-build route body:"; cat /tmp/nb.json; echo
             python3 - "$P" <<'PYNB'
           import json, sys
@@ -2858,7 +2885,7 @@ jobs:
           # A path with no rule must not answer 200 with the page: that is how a broken asset path
           # hides. If it does, single-page-application handling is on for this project and has to be
           # turned off, because every missing feed would then read as healthy.
-          CODE=$(curl -sS -o /tmp/nf.html -w '%{http_code}' --max-time 20 "$SITE/no-such-product/windows")
+          CODE=$(curl -A "$UA" -sS -o /tmp/nf.html -w '%{http_code}' --max-time 20 "$SITE/no-such-product/windows")
           echo "unknown path answered $CODE"
           test "$CODE" = "404" || { echo "FAIL: an unknown path answered $CODE, so a missing file cannot be told from a real one"; exit 1; }
           grep -q 'There is no download at this address' /tmp/nf.html || { echo "FAIL: the 404 body is not our 404 page"; head -c 200 /tmp/nf.html; exit 1; }
@@ -2868,7 +2895,7 @@ jobs:
           # deployment, which answered this path with the page. Retry, then judge.
           SHA=""
           for i in $(seq 1 12); do
-            SHA=$(curl -sSL --max-time 20 "$SITE/sha256/eon/windows" | tr -d '\n')
+            SHA=$(curl -A "$UA" -sSL --max-time 20 "$SITE/sha256/eon/windows" | tr -d '\n')
             case "$SHA" in
               *'<html'*|'') echo "sha256 route not the new one yet ($i)"; sleep 5;;
               *) break;;
@@ -2880,11 +2907,11 @@ jobs:
           # correctly by the one consumer that parses this (LUCID takes the first field), so the check
           # accepts either rather than forcing the Worker to imitate a file that no longer answers.
           grep -qE '^[0-9a-f]{64}([[:space:]]+[^[:space:]]+)?$' <<< "$SHA" || { echo "FAIL: /sha256/eon/windows is not a sha256 line: '$SHA'"; exit 1; }
-          SHACODE=$(curl -sSL -o /dev/null -w '%{http_code}' --max-time 20 "$SITE/sha256/no-such-product/windows")
+          SHACODE=$(curl -A "$UA" -sSL -o /dev/null -w '%{http_code}' --max-time 20 "$SITE/sha256/no-such-product/windows")
           echo "sha256 for an unknown key answered $SHACODE"
           test "$SHACODE" = "404" || { echo "FAIL: /sha256 for an unknown key answered $SHACODE instead of 404"; exit 1; }
 
-          ROOT=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 "$SITE/")
+          ROOT=$(curl -A "$UA" -sS -o /dev/null -w '%{http_code}' --max-time 20 "$SITE/")
           test "$ROOT" = "200" || { echo "FAIL: / answered $ROOT after the 404 page was added"; exit 1; }
           echo "unknown path 404s with our page, and / still answers 200"
 
@@ -2894,19 +2921,19 @@ jobs:
           # digest against the row for that product and platform. It used to demand the bytes from our own
           # host with nothing naming GitHub - the 11 December shape, when a Function streamed them - which
           # called a working redirect a failure. Host identity was never the guarantee.
-          row=$(curl -sS --max-time 25 "$SITE/versions.json" | python3 -c 'import json,sys;d=json.load(sys.stdin);r=((d.get("products") or {}).get("orion",{}).get("platforms") or {}).get("android") or {};print(json.dumps({k:r.get(k) for k in ("url","size","sha256","file")}))' 2>/dev/null || echo '{}')
+          row=$(curl -A "$UA" -sS --max-time 25 "$SITE/versions.json" | python3 -c 'import json,sys;d=json.load(sys.stdin);r=((d.get("products") or {}).get("orion",{}).get("platforms") or {}).get("android") or {};print(json.dumps({k:r.get(k) for k in ("url","size","sha256","file")}))' 2>/dev/null || echo '{}')
           field(){ python3 -c 'import json,sys;print(json.loads(sys.argv[1]).get(sys.argv[2]) or "")' "$1" "$2"; }
           ROW_URL=$(field "$row" url)
           ROW_SIZE=$(field "$row" size)
           ROW_SHA=$(field "$row" sha256)
           test -n "$ROW_URL" -a -n "$ROW_SIZE" || { echo "COULD-NOT-RUN: versions.json names no url and size for orion/android, so what the download should be is unknown"; exit 1; }
           HDR=/tmp/dl-headers.txt
-          FIRST=$(curl -sS -o /dev/null -D "$HDR" -w '%{http_code}' --max-time 30 "$SITE/dl/orion/android" || true)
+          FIRST=$(curl -A "$UA" -sS -o /dev/null -D "$HDR" -w '%{http_code}' --max-time 30 "$SITE/dl/orion/android" || true)
           test "$FIRST" = "302" || { echo "FAIL: /dl/orion/android answered $FIRST, not the 302 onto the release asset its row names"; grep -i '^location:' "$HDR" | head -2; exit 1; }
           LOC=$(grep -i '^location:' "$HDR" | head -1 | cut -d' ' -f2- | tr -d '\r')
           test "$LOC" = "$ROW_URL" || { echo "FAIL: /dl/orion/android redirects to $LOC and versions.json names $ROW_URL for that row"; exit 1; }
           echo "/dl/orion/android followed a redirect: 302 -> $LOC"
-          FINAL=$(curl -sS -L --max-redirs 5 -o /tmp/dl.bin -w '%{http_code} %{url_effective}' --max-time 240 "$SITE/dl/orion/android" || true)
+          FINAL=$(curl -A "$UA" -sS -L --max-redirs 5 -o /tmp/dl.bin -w '%{http_code} %{url_effective}' --max-time 240 "$SITE/dl/orion/android" || true)
           echo "the asset host answered ${FINAL%% *} at $(sed -E 's#^(https?://[^/]+).*#\1#' <<< "${FINAL#* }")"
           case "$FINAL" in 200\ *) ;; *) echo "FAIL: following /dl/orion/android ended in '${FINAL}', not a 200 carrying the file"; exit 1;; esac
           GOT=$(wc -c < /tmp/dl.bin)
@@ -2921,7 +2948,7 @@ jobs:
 
           # A resumed download must resume through the same hop: the range request keeps its 206 and its
           # Content-Range, which is what a client that already has the first megabytes depends on.
-          RANGE=$(curl -sS -L --max-redirs 5 -o /tmp/dl-part.bin -D /tmp/dl-range.txt -w '%{http_code}' -r 0-1023 --max-time 60 "$SITE/dl/orion/android")
+          RANGE=$(curl -A "$UA" -sS -L --max-redirs 5 -o /tmp/dl-part.bin -D /tmp/dl-range.txt -w '%{http_code}' -r 0-1023 --max-time 60 "$SITE/dl/orion/android")
           echo "a 1024-byte range request through the hop answered $RANGE"
           test "$RANGE" = "206" || { echo "FAIL: a range request to /dl/orion/android answered $RANGE instead of 206, so a resumed download starts again"; exit 1; }
           grep -qi '^content-range: bytes 0-1023/' /tmp/dl-range.txt || { echo "FAIL: a 206 came back without a matching Content-Range"; grep -i '^content-' /tmp/dl-range.txt | head -3; exit 1; }
@@ -2929,15 +2956,15 @@ jobs:
 
           # The big one, by headers only: a 90 MB exe is not fetched to prove a name. Same rule - the
           # answer at the end of the hop must be the file the row names.
-          WANT_WIN=$(curl -sS --max-time 25 "$SITE/version/orion/windows" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("file") or "")' || true)
+          WANT_WIN=$(curl -A "$UA" -sS --max-time 25 "$SITE/version/orion/windows" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("file") or "")' || true)
           test -n "$WANT_WIN" || { echo "COULD-NOT-RUN: /version/orion/windows did not name a file, so what /dl/orion/windows should hand back is unknown"; exit 1; }
-          WHDR=$(curl -sSIL --max-redirs 5 --max-time 60 "$SITE/dl/orion/windows" | tr -d '\r')
+          WHDR=$(curl -A "$UA" -sSIL --max-redirs 5 --max-time 60 "$SITE/dl/orion/windows" | tr -d '\r')
           CD=$(grep -i '^content-disposition:' <<< "$WHDR" | tail -1 | tr -d '"' | sed 's/.*filename=//')
           test "$CD" = "$WANT_WIN" || { echo "FAIL: /dl/orion/windows hands back '${CD:-nothing}' and /version names $WANT_WIN"; exit 1; }
           echo "/dl/orion/windows followed a redirect and the file it lands on is $WANT_WIN, the one /version names"
 
           # And a /dl path the table does not hold: it must still answer a redirect rather than a 404.
-          RC=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 20 "$SITE/dl/cortex")
+          RC=$(curl -A "$UA" -sS -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 20 "$SITE/dl/cortex")
           echo "/dl/cortex -> $RC"
 
       - name: Say the read-back did not run
@@ -2970,7 +2997,7 @@ jobs:
           # Two facts, not one. A commit is not a generation: several generations share one commit, so a
           # commit alone cannot say which build the edge is on - and on 2026-12-16 an hour went into
           # deciding whether the edge was behind because the run printed a sha and no stamp.
-          body=$(curl -sS --max-time 20 "$SITE/build.json" 2>/dev/null || true)
+          body=$(curl -A "$UA" -sS --max-time 20 "$SITE/build.json" 2>/dev/null || true)
           live=$(printf '%s' "$body" | python3 -c "import json,sys;print(json.load(sys.stdin).get('commit',''))" 2>/dev/null || true)
           live_gen=$(printf '%s' "$body" | python3 -c "import json,sys;print(json.load(sys.stdin).get('generated',''))" 2>/dev/null || true)
           echo "PUBLISHED GENERATION ${live:-unreadable} generated ${live_gen:-unreadable} from run ${GITHUB_RUN_ID} at $(date -u +%FT%TZ)"
@@ -3043,8 +3070,17 @@ jobs:
     # the feed states, dispatches the router deploy when they disagree, and fails the generation if the edge
     # still disagrees afterwards. A generation that leaves the edge serving a snapshot has not happened.
     needs: [decide, page, deploy]
-    if: needs.page.result == 'success' && inputs.skip_deploy != 'true'
+    # A walk that spends the allowance it exists to protect is not a guard. This job reads the edge for
+    # every row the feed resolves; measured 2026-12-22 it ran on all 310 runs in a day, including the
+    # ones that found nothing to publish. It now runs when the page job handed a generation to deploy
+    # (deployed=no means the edge already serves this one) and once a day regardless, so a drift that
+    # nothing publishes still gets found within a day.
+    if: needs.page.result == 'success' && inputs.skip_deploy != 'true' && (needs.page.outputs.deployed != 'no' || github.event_name == 'schedule' || inputs.restore_from_run != '')
     runs-on: ubuntu-latest
+    env:
+      # Named so the edge table can attribute the request. curl/8 stays in the string on purpose: a rule
+      # keyed on curl keeps answering, and the workflow name is what a person reading the table needs.
+      UA: "curl/8 aethon-dl-checks/1 (+https://github.com/aethongroup/aethon-desktop)"
     timeout-minutes: 25
     # No edge-deploy group here. This job reads the edge and dispatches the router deploy; it does
     # not publish the datum-dl project, so it must not hold the slot that job needs. Measured
@@ -3094,7 +3130,7 @@ jobs:
           # the retry ladder paid a fresh cold start and the step reported COULD-NOT-RUN three times for a host
           # that was healthy. One throwaway read with a budget longer than the cold start turns that into one
           # wake. The verdicts below are unchanged: a host that cannot be read is still COULD-NOT-RUN.
-          warm=$(curl -s -o /dev/null -w '%{http_code} %{time_total}' --max-time 40 \
+          warm=$(curl -A "$UA" -s -o /dev/null -w '%{http_code} %{time_total}' --max-time 40 \
                    "$WORKER/version/cortex/linux?cb=warm-$GITHUB_RUN_ID" || echo '000 0')
           echo "router warm-up: $warm (status seconds) - paid here so the reads below measure a warm host"
 
@@ -3213,6 +3249,10 @@ jobs:
     # without its post-check - that is a fact to be shown, not a gate to be held.
     if: ${{ !cancelled() && needs.page.result == 'success' && inputs.skip_deploy != 'true' }}
     runs-on: ubuntu-latest
+    env:
+      # Named so the edge table can attribute the request. curl/8 stays in the string on purpose: a rule
+      # keyed on curl keeps answering, and the workflow name is what a person reading the table needs.
+      UA: "curl/8 aethon-dl-checks/1 (+https://github.com/aethongroup/aethon-desktop)"
     timeout-minutes: 25
     # THE LOOK FREEZE IS NOT HELD BY A CHECK. It is held by the pin table lagging the releases: the pins
     # disagree with the cards, check-versions refuses, and nothing deploys. A deploy that carries pin
@@ -3431,8 +3471,8 @@ jobs:
           # reconstruct it from two build.json reads. Reported, never a gate: the two are allowed to differ
           # for exactly as long as a gate is refusing, and rolling the door back would take away the only
           # copy that was actually measured.
-          door=$(curl -sS --max-time 20 "https://datum-dl.pages.dev/build.json?cb=$(date +%s)" 2>/dev/null || true)
-          hub=$(curl -sS --max-time 20 "https://datumhq.pages.dev/build.json?cb=$(date +%s)" 2>/dev/null || true)
+          door=$(curl -A "$UA" -sS --max-time 20 "https://datum-dl.pages.dev/build.json?cb=$(date +%s)" 2>/dev/null || true)
+          hub=$(curl -A "$UA" -sS --max-time 20 "https://datumhq.pages.dev/build.json?cb=$(date +%s)" 2>/dev/null || true)
           field() { printf '%s' "$1" | python3 -c "import sys,json;d=json.load(sys.stdin);print(d.get('$2') or 'unknown')" 2>/dev/null || echo unknown; }
           door_t=$(field "$door" generated); door_b=$(field "$door" build)
           hub_t=$(field "$hub" generated); hub_b=$(field "$hub" build)
@@ -3548,7 +3588,7 @@ jobs:
           # stops at the first read that matches, and it prints every read it takes.
           commit=""; generated=""
           for i in $(seq 1 12); do
-            body=$(curl -sS --max-time 20 "$SITE/build.json" 2>/dev/null || true)
+            body=$(curl -A "$UA" -sS --max-time 20 "$SITE/build.json" 2>/dev/null || true)
             commit=$(printf '%s' "$body" | python3 -c "import json,sys;print(json.load(sys.stdin).get('commit',''))" 2>/dev/null || true)
             generated=$(printf '%s' "$body" | python3 -c "import json,sys;print(json.load(sys.stdin).get('generated',''))" 2>/dev/null || true)
             echo "read $i: the alias serves commit '${commit:-unreadable}' generated '${generated:-unreadable}'; this run is $GITHUB_SHA"
@@ -3579,7 +3619,7 @@ jobs:
           # feed was written from. A site stamp at or after the feed's means a later tree is serving and this
           # run was superseded; an older one means the site IS behind the feed this run wrote, whatever the
           # commit ids say.
-          feed_body=$(curl -sS --max-time 20 "$SITE/versions.json" 2>/dev/null || true)
+          feed_body=$(curl -A "$UA" -sS --max-time 20 "$SITE/versions.json" 2>/dev/null || true)
           feed_gen=$(printf '%s' "$feed_body" | python3 -c "import json,sys;print(json.load(sys.stdin).get('generated',''))" 2>/dev/null || true)
           if [ -z "${generated:-}" ] || [ -z "${feed_gen:-}" ]; then
             echo "COULD-NOT-MEASURE: the alias serves commit '${commit:-unreadable}' and this run is $GITHUB_SHA, and the generation stamps could not both be read - the site's is '${generated:-unreadable}', the feed's is '${feed_gen:-unreadable}'. Whether the site is behind the feed was not measured. Neither a pass nor a failure, and not green."
@@ -3724,9 +3764,9 @@ jobs:
             # site was deployed from, versions.json the stamp the feed was generated from. A site stamp at
             # or after the feed's means the cancelled deploy was superseded by a later tree and nothing is
             # behind; an older one means the site IS behind, whatever any run somewhere concluded.
-            site_gen=$(curl -sS --max-time 20 "$SITE/build.json" 2>/dev/null \
+            site_gen=$(curl -A "$UA" -sS --max-time 20 "$SITE/build.json" 2>/dev/null \
               | python3 -c "import json,sys;print(json.load(sys.stdin).get('generated',''))" 2>/dev/null || true)
-            feed_gen=$(curl -sS --max-time 20 "$SITE/versions.json" 2>/dev/null \
+            feed_gen=$(curl -A "$UA" -sS --max-time 20 "$SITE/versions.json" 2>/dev/null \
               | python3 -c "import json,sys;print(json.load(sys.stdin).get('generated',''))" 2>/dev/null || true)
             if [ -z "${site_gen:-}" ] || [ -z "${feed_gen:-}" ]; then
               echo "COULD-NOT-MEASURE: the downloads-site deploy was cancelled before it started, and the live site's build.json (generated '${site_gen:-unreadable}') or the feed (generated '${feed_gen:-unreadable}') could not be read, so whether the site is behind the feed was not measured. Neither a pass nor a failure, and not green."
