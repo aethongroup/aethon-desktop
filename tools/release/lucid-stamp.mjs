@@ -257,4 +257,16 @@ if (out) {
   fs.writeFileSync(swPath, swStamped);
   fs.writeFileSync(htmlPath, stamped);
 }
+/* THE FILES THIS TOUCHED, NAMED, BECAUSE A STAMPING COMMIT THAT CARRIES ONLY THE HAND-EDITED FILES LEAVES A
+   DRIFT BEHIND. On 2026-12-22 a commit carried app.js, version.json and sw.js from a stamp but not
+   index.html, so the committed tree had index.html naming the previous build while sw.js named the new one,
+   and the deploy refused it with "a served file still names an id that is not the one its tree derives".
+   The stamper knew the whole set; it just never said it. --files-out writes the list for a commit step to
+   read, and the last line always names them so a person cannot miss it either. */
+const written = out
+  ? [path.join(out, 'sw.js'), path.join(out, 'index.html'), path.join(out, 'version.json')]
+  : [swPath, htmlPath, path.join(dir, 'version.json')];
+const filesOut = opt('files-out', '');
+if (filesOut) fs.writeFileSync(filesOut, written.join('\n') + '\n');
 console.log(`stamped ${build} (from the commit, not from a number in the tree): ${found.join(' ')}, ${bumped} asset reference(s) cache-busted to v${num}, version.json carries ${productVersion}`);
+console.log(`stamped files, commit every one of them: ${written.join(' ')}`);
