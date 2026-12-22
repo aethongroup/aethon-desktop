@@ -47,6 +47,36 @@ DESKTOP_PLATFORMS='windows linux linux-deb mac'
 # tell from an oversight.
 RETIRED="prism prism-mac"
 
+# A FAMILY IS NOT ALWAYS IN THIS REPOSITORY. redline-desktop publishes its desktop releases into
+# aethongroup/redline-downloads, where the tag is the plain v<version> rather than redline-desktop-v<version> -
+# products.json's own note says so and says a reader must pass --repo. Read against this repository it looked
+# UNWATCHED, which is a declaration disagreeing with a tag prefix only because the tags were never here. The two
+# fields are read per family: "repo" names the repository, "tag_prefix" the tag shape inside it. Absent, the
+# family is read from --repo with <family>-v, which is every other family.
+repo_of() { # <family> -> the repository its releases are published in
+  local r
+  r=$(jq -r --arg f "$1" '.release_platforms[$f].repo // empty' "$HERE/products.json" 2>/dev/null)
+  printf '%s\n' "${r:-$REPO}"
+}
+
+prefix_of() { # <family> -> the tag prefix inside that repository
+  local pre
+  pre=$(jq -r --arg f "$1" '.release_platforms[$f].tag_prefix // empty' "$HERE/products.json" 2>/dev/null)
+  printf '%s\n' "${pre:-$1-v}"
+}
+
+# The tag list of a repository that is not --repo, read once per run and kept, because ls-remote on a second
+# repository is a network call per family otherwise.
+TAGLIST_DIR=""
+tags_of() { # <repo> -> its tags, one per line
+  local repo=$1 f
+  [ "$repo" = "$REPO" ] && { printf '%s\n' "$TAGS"; return 0; }
+  [ -n "$TAGLIST_DIR" ] || TAGLIST_DIR=$(mktemp -d)
+  f="$TAGLIST_DIR/$(printf '%s' "$repo" | tr '/.' '__')"
+  [ -r "$f" ] || timeout -k 10 120 git ls-remote --tags --refs "https://github.com/$repo" 2>/dev/null | sed 's|.*refs/tags/||' > "$f"
+  cat "$f"
+}
+
 read_releases() { # sets RELEASES_JSON (fixture mode) or TAGS (live mode)
   if [ -n "$RELEASES" ]; then
     [ -r "$RELEASES" ] || { echo "COULD-NOT-RUN: the release list $RELEASES cannot be read"; return 3; }
@@ -87,15 +117,17 @@ family_version() {
       | last // ""' 2>/dev/null | sed "s/^${family}-v//"
     return 0
   fi
-  tags=$(printf '%s\n' "$TAGS" | grep -E "^${family}-v[0-9]" | sort -Vr | head -4)
+  local repo pre
+  repo=$(repo_of "$family"); pre=$(prefix_of "$family")
+  tags=$(tags_of "$repo" | grep -E "^${pre}[0-9]" | sort -Vr | head -4)
   if [ -z "$tags" ]; then printf 'UNWATCHED'; return 0; fi
   for t in $tags; do
-    json=$(timeout -k 10 45 gh api "repos/$REPO/releases/tags/$t" 2>/dev/null) || continue
+    json=$(timeout -k 10 45 gh api "repos/$repo/releases/tags/$t" 2>/dev/null) || continue
     ok=$(printf '%s' "$json" | jq -r --arg exts "$exts" '
       select(.draft==false)
       | select([.assets[].name] | any(. as $n | ($exts|split("|")) | any(. as $e | $e != "" and ($n|endswith($e)))))
       | "yes"' 2>/dev/null)
-    if [ "$ok" = "yes" ]; then printf '%s' "${t#${family}-v}"; return 0; fi
+    if [ "$ok" = "yes" ]; then printf '%s' "${t#${pre}}"; return 0; fi
   done
   printf ''
 }
@@ -119,7 +151,7 @@ check_all() {
   products=$(for f in $families; do product_of "$f"; done | sort -u)
   for p in $products; do
     [ -z "$ONLY_PRODUCT" ] || [ "$p" = "$ONLY_PRODUCT" ] || continue
-    local names="" versions="" first=""
+    local names="" versions="" first="" first_name=""
     for f in $families; do
       [ "$(product_of "$f")" = "$p" ] || continue
       case " $RETIRED " in
@@ -143,9 +175,9 @@ check_all() {
           continue
         fi
         names="$names $f/$plat"
-        if [ -z "$first" ]; then first=$v; fi
+        if [ -z "$first" ]; then first=$v; first_name="$f/$plat"; fi
         if [ "$v" != "$first" ]; then
-          echo "DISAGREE: $p is $first on $f/$plat and $v on $f/$plat (first seen $first) - one product, two numbers"
+          echo "DISAGREE: $p is $first on $first_name and $v on $f/$plat - one product, two numbers"
           bad=1
         fi
         versions="$versions $v"

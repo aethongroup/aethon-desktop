@@ -56,18 +56,26 @@ newest_release() { # <family> -> the newest published tag of that family
   fi
 }
 
-identity_of() { # <tag> -> the identity asset name, or empty
+identity_of() { # <tag> -> the identity asset name, or empty; 3 when the release itself could not be read
+  # A release that cannot be read is not a release without a document. Both are silent as an empty string, so the
+  # two are separated here: on 2026-12-22 this function ran without a token in the environment and every family in
+  # the fleet reported MISSING, including prism-desktop-v1.0.155 and lucid-desktop-v1.10.119, which do carry the
+  # document. An unreadable release is could-not-look and must never be counted as a finding.
   local tag=$1 json
   if [ -n "$RELEASES_FILE" ]; then
-    jq -r --arg t "$tag" '[.[] | select(.tag_name==$t) | .assets[].name | select(startswith("build-identity-"))] | first // ""' "$RELEASES_FILE" 2>/dev/null
+    jq -r --arg t "$tag" '[.[] | select(.tag_name==$t) | .assets[].name | select(startswith("build-identity-"))] | first // ""' "$RELEASES_FILE" 2>/dev/null || return 3
   else
-    json=$(timeout -k 10 45 gh api "repos/$REPO/releases/tags/$tag" 2>/dev/null) || return 0
-    printf '%s' "$json" | jq -r '[.assets[].name | select(startswith("build-identity-"))] | first // ""' 2>/dev/null
+    json=$(timeout -k 10 45 gh api "repos/$REPO/releases/tags/$tag" 2>/dev/null) || return 3
+    [ -n "$json" ] || return 3
+    printf '%s' "$json" | jq -r '[.assets[].name | select(startswith("build-identity-"))] | first // ""' 2>/dev/null || return 3
   fi
 }
 
 check_all() {
   local watched publishing fam tag id bad=0 seen=""
+  if [ -n "$RELEASES_FILE" ] && [ ! -r "$RELEASES_FILE" ]; then
+    echo "COULD-NOT-RUN: the release list $RELEASES_FILE cannot be read, so no identity document was checked"; return 3
+  fi
   watched=$(tsv_families) || return 3
   publishing=$(desk_families)
   [ -n "$publishing" ] || { echo "COULD-NOT-RUN: no desktop family tag could be read, so nothing was checked"; return 3; }
@@ -84,7 +92,10 @@ check_all() {
       echo "MISSING: $fam is in the tsv and no published release of it could be read, so its identity document was not checked"
       bad=1; continue
     fi
-    id=$(identity_of "$tag")
+    id=$(identity_of "$tag"); local rc=$?
+    if [ "$rc" -ne 0 ]; then
+      echo "COULD-NOT-RUN: $fam's newest published release $tag could not be read, so whether it carries an identity document was not measured"; bad=1; continue
+    fi
     if [ -n "$id" ]; then echo "ok   $fam: $tag carries $id"
     else echo "MISSING: $fam's newest published release $tag carries no build-identity-*.json, so which web build it packaged cannot be read from the release"; bad=1; fi
     seen="$seen $fam"
@@ -110,8 +121,17 @@ J
   grep -q 'MISSING: forge-desktop' /tmp/dip.out || { echo "FAIL the release without a document is not named"; bad=$((bad+1)); }
   grep -q 'UNWATCHED: unwatched-desktop' /tmp/dip.out || { echo "FAIL a publishing family with no tsv row is not named unwatched"; bad=$((bad+1)); }
   grep -q 'ok   lucid-desktop' /tmp/dip.out || { echo "FAIL a family that does carry the document is not reported ok"; bad=$((bad+1)); }
+  # The fourth case is the instrument, not the fleet: an unreadable release is could-not-look, never MISSING.
+  if RELEASES_FILE=/nonexistent/rel.json identity_of some-tag >/dev/null 2>&1; then
+    echo "FAIL an unreadable release reported success instead of could-not-look"; bad=$((bad+1)); else
+    rc=$?; [ "$rc" = 3 ] || { echo "FAIL an unreadable release exited $rc instead of 3"; bad=$((bad+1)); }
+  fi
+  if RELEASES_FILE=/nonexistent/rel.json check_all >/tmp/dip2.out 2>&1; then
+    echo "FAIL an unreadable release list did not stop the run"; bad=$((bad+1)); else
+    rc=$?; [ "$rc" = 3 ] || { echo "FAIL an unreadable release list exited $rc instead of 3"; bad=$((bad+1)); }
+  fi
   rm -rf "$tmp"
-  [ "$bad" -eq 0 ] && { echo 'SELF-TEST OK: 3 assertions - the document present passes, a release without it is refused by name, and a publishing family with no tsv row is named unwatched'; exit 0; }
+  [ "$bad" -eq 0 ] && { echo 'SELF-TEST OK: 5 assertions - the document present passes, a release without it is refused by name, a publishing family with no tsv row is named unwatched, and an unreadable release or release list is could-not-look rather than a finding'; exit 0; }
   echo "selftest FAILED: $bad"; exit 1
 fi
 
