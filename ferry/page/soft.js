@@ -525,8 +525,9 @@
   }
 
   function applyScheme() {
-    var n = '1';
-    try { n = localStorage.getItem('ferry.sf') || '1'; } catch (e) {}
+    // his pick: scheme 5, ice
+    var n = '5';
+    try { n = localStorage.getItem('ferry.sf') || '5'; } catch (e) {}
     document.documentElement.setAttribute('data-sf', n);
   }
 

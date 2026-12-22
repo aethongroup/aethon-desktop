@@ -471,9 +471,11 @@ html[data-theme="dark"] .sf-core .sf-chip { background: var(--sf-field-2); }
 
 .sf-pills {
   display: flex;
-  gap: var(--u2);
-  justify-content: flex-end;
+  gap: var(--u3);
+  justify-content: flex-start;
+  align-items: stretch;
 }
+.sf-pill { min-height: 44px; }
 .sf-pill {
   font: inherit;
   font-size: 13.5px;
