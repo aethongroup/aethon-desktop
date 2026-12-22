@@ -1252,14 +1252,27 @@ jobs:
             exit 0
           fi
           echo "handing $TAG / $ASSET ($SHA) to the control gate, control $CONTROL_TAG / $CONTROL_ASSET ($CSHA)"
-          gh workflow run lucid-control-gate.yml --repo ${{ github.repository }} --ref main \
+          if ! gh workflow run lucid-control-gate.yml --repo ${{ github.repository }} --ref main \
             -f tag="$TAG" \
             -f asset="$ASSET" \
             -f sha256="$SHA" \
             -f control_tag="$CONTROL_TAG" \
             -f control_asset="$CONTROL_ASSET" \
             -f control_sha256="$CONTROL_SHA" \
-            -f publish=true
+            -f publish=true 2>/tmp/control-dispatch.err; then
+            # THE RECORD IS WRITTEN ON THE FAILING PATH TOO. Until 2026-12-22 it was not, and the verdict step
+            # then said "this run recorded no handoff outcome ... COULD-NOT-RUN on that half, and a draft nobody
+            # is publishing" - a conclusion about the world drawn from a missing row. What was true is that the
+            # dispatch itself was refused, and the log said why (HTTP 403, no actions: write on this workflow).
+            ERRTXT=$(tail -2 /tmp/control-dispatch.err | tr '\n' ' ')
+            echo "FAIL: the control gate could not be dispatched for $TAG: $ERRTXT"
+            echo "      The APK is built and attached to the draft; nothing was published."
+            echo "outcome=dispatch-failed" >> "$GITHUB_OUTPUT"
+            echo "dispatch-error=$ERRTXT" >> "$GITHUB_OUTPUT"
+            echo "asset=$ASSET" >> "$GITHUB_OUTPUT"
+            echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+            exit 1
+          fi
           # Name the run this dispatch created. "The newest run of that workflow" is a different claim: a
           # person's dispatch landing in the same minute would be named instead of this one, and the run id
           # is what the next reader checks.
@@ -1272,7 +1285,12 @@ jobs:
             if [ -n "$FOUND" ] && [ "$FOUND" != "null null" ]; then break; fi
           done
           case "$FOUND" in
-            ''|'null null') echo "FAIL: the dispatch was accepted but no control-gate run appeared within 60s; $TAG is a green draft nothing will publish. Read the workflow's run list before cutting again."; exit 1;;
+            ''|'null null')
+              echo "FAIL: the dispatch was accepted and no control-gate run appeared within 60s, so whether anything is running to publish $TAG is not known from here. Read the workflow's run list before cutting again - an accepted dispatch that produces no run is a fact to explain, not to retry around."
+              echo "outcome=dispatch-unseen" >> "$GITHUB_OUTPUT"
+              echo "asset=$ASSET" >> "$GITHUB_OUTPUT"
+              echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+              exit 1 ;;
           esac
           echo "queued control gate ${FOUND%% *} (${FOUND#* }) for $TAG asset=$ASSET sha256=$SHA"
           echo "outcome=handed-off" >> "$GITHUB_OUTPUT"
@@ -1350,6 +1368,7 @@ jobs:
             --requested "${{ inputs.publish }}" \
             --outcome "${{ steps.handoff.outputs.outcome }}" \
             --control-run "${{ steps.handoff.outputs.control-run }}" \
+            --dispatch-error "${{ steps.handoff.outputs.dispatch-error }}" \
             --asset "${{ steps.handoff.outputs.asset }}" \
             --sha256 "${{ steps.handoff.outputs.sha }}" \
             --repo "${{ github.repository }}"

@@ -15,7 +15,7 @@
 #   3 nothing was measured: the release's own state could not be read
 #
 #   bash tools/release/publish-verdict.sh --tag TAG --requested true|false --outcome held|handed-off|"" \
-#        [--control-run ID] [--asset NAME] [--sha256 SHA] [--repo owner/repo]
+#        [--control-run ID] [--asset NAME] [--sha256 SHA] [--dispatch-error TEXT] [--repo owner/repo]
 #   bash tools/release/publish-verdict.sh --self-test
 set -uo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)
@@ -30,6 +30,7 @@ while [ $# -gt 0 ]; do
     --control-run) CONTROL_RUN=$2; shift 2 ;;
     --asset) ASSET=$2; shift 2 ;;
     --sha256) SHA=$2; shift 2 ;;
+    --dispatch-error) ERR=$2; shift 2 ;;
     --repo) REPO=$2; shift 2 ;;
     --self-test) SELF_TEST=1; shift ;;
     *) echo "unknown argument: $1"; exit 2 ;;
@@ -76,6 +77,19 @@ judge() {
     fi
     return 1
   fi
+  if [ "$outcome" = "dispatch-failed" ]; then
+    # A DISPATCH THAT WAS REFUSED IS NOT A DRAFT NOBODY IS PUBLISHING. The run recorded the refusal and the
+    # reason; saying "COULD-NOT-RUN on that half" here would turn a measured failure into a mystery, and on
+    # 2026-12-22 that is exactly what sent a reader to the run list while the log named an HTTP 403.
+    echo "FAILED: publish=true was asked and $TAG is still a draft, and the control gate could not be dispatched: $ERR"
+    echo "  The APK is built and attached to the draft; nothing was published."
+    return 1
+  fi
+  if [ "$outcome" = "dispatch-unseen" ]; then
+    echo "FAILED: publish=true was asked and $TAG is still a draft; the control-gate dispatch was accepted and no run appeared within 60s, so whether anything is running to publish it is not known from here"
+    echo "  The APK is built and attached to the draft; nothing was published."
+    return 1
+  fi
   echo "FAILED: publish=true was asked and $TAG is still a draft, and this run recorded no handoff outcome, so whether anything is running to publish it was not recorded - COULD-NOT-RUN on that half, and a draft nobody is publishing is still a publish that did not happen"
   return 1
 }
@@ -95,6 +109,9 @@ self_test() {
   t "a handoff with no run id is not a handoff" true true handed-off "" 1 "recorded no handoff outcome"
   t "a held draft fails" true true held "" 1 "nothing is running that will publish it"
   t "an unrecorded outcome on a draft fails" true true "" "" 1 "recorded no handoff outcome"
+  ERR="HTTP 403: Resource not accessible by integration"
+  t "a refused dispatch names the refusal, not a mystery" true true dispatch-failed "" 1 "could not be dispatched"
+  t "an accepted dispatch that produced no run says what it does not know" true true dispatch-unseen "" 1 "no run appeared within 60s"
   t "an unreadable release is could-not-measure" unreadable true held "" 3 "COULD NOT MEASURE"
   # The production shape: publish=false creates no release, so there is nothing to read, and the run still did
   # exactly what it was asked. This case is the one that failed on run 50532715255 and is why judge() reads
