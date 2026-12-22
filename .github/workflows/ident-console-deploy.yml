@@ -19,6 +19,11 @@ on:
   push:
     branches: [main]
     paths:
+      # THE OTHER SIDE OF THE COMPARISON. This job runs `node ident-web/build.mjs --check`, which notices when the
+      # console's output and ident-web have drifted apart - and ident-web was not in its paths, so the drift could
+      # only be caught when the console changed, never when the tree it is compared against changed. Verified
+      # 2026-12-22 by reading that step against the paths above it.
+      - 'ident-web/**'
       - 'ident-console/**'
       # The provenance record lives under ident-console/** and is written by this workflow itself. Without
       # this negation a record correction is a push that deploys: measured 2026-12-13, a commit that only
