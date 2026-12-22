@@ -475,7 +475,6 @@
     var rows = filesCard(); rows.classList.add('sf-a-rows'); grid.appendChild(rows);
     var sess = sessionCard(); sess.classList.add('sf-a-sess'); grid.appendChild(sess);
     wrap.appendChild(grid);
-    wrap.appendChild(pills());
     return wrap;
   }
 
