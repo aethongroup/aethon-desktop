@@ -1,5 +1,20 @@
 # Al-Hayat room — deploy package
 
+> **public/ IS GENERATED. DO NOT EDIT IT, AND DO NOT DEPLOY IT AS YOU FIND IT.**
+>
+> The live page is served from `public/`, and the only thing that keeps `public/` equal to the app tree is
+> `.github/workflows/alhayat-room-web-deploy.yml`: on every push to `alhayat-room/**` it copies `alhayat-room/app/`
+> into `public/`, derives the build stamp, runs the copy and stamp gates, uploads, and reads the live origin back.
+>
+> Measured 2026-12-22 21:55 EET: `public/version.json` said **1.5.73** while the tree was at **1.5.129**. A hand-run
+> `npx wrangler deploy` from this directory would have served six pushes' worth of old bytes and printed success.
+> Nothing in the command would have looked wrong.
+>
+> So: deploy this Worker by pushing to `alhayat-room/**` (or dispatching that workflow), never by running wrangler
+> here by hand. If you must deploy by hand for a reason the workflow cannot serve, sync `alhayat-room/app/` into
+> `public/` first and read `public/version.json` back before you deploy.
+
+
 What is in here:
 
 - `src/index.js` — the Worker. Sends `/room/<id>/events` and `/room/<id>/send` to that room's Durable Object; everything else is the app.
