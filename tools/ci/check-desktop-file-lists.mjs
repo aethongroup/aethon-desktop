@@ -35,6 +35,22 @@ const ALLOWED = {
 // Globs are not file names: the web tree is declared as web_dir and matched by a pattern.
 const isPattern = (f) => f.includes('*');
 
+// A pattern in the builder's list still packs the files under it, so a literal name in products.json that a
+// pattern covers is not a difference - it is the same file named twice, once by name and once by directory.
+// Measured 2026-12-22: PRISM's build.files carries tools/**/* and products.json names
+// tools/drive-chain-selftest.js, and this check called that "named in products.json but not packed by
+// electron-builder ... the app throws Cannot find module on start" about a file the package does carry.
+// A gate that reports a missing module the package ships is a gate that will be read past on the day a
+// module really is missing, so patterns are resolved here rather than filtered out.
+const patternToRegExp = (pat) => new RegExp('^' + pat
+  .replace(/[.+^${}()|[\]\\]/g, '\\$&')
+  .replace(/\*\*\//g, '\u0000')
+  .replace(/\*\*/g, '\u0001')
+  .replace(/\*/g, '[^/]*')
+  .replace(/\u0000/g, '(?:.*/)?')
+  .replace(/\u0001/g, '.*') + '$');
+const coveredByPattern = (file, patterns) => patterns.some((pat) => patternToRegExp(pat).test(file));
+
 function readJson(p) { return JSON.parse(readFileSync(p, 'utf8')); }
 
 const products = readJson(join(ROOT, 'tools/release/products.json'));
@@ -63,7 +79,8 @@ for (const [name, entry] of Object.entries(table)) {
   }
   const prodSet = new Set(desktop.files.filter((f) => !isPattern(f)));
   const buildSet = new Set(builder.filter((f) => !isPattern(f)));
-  const onlyProducts = [...prodSet].filter((f) => !buildSet.has(f) && !allow.onlyProducts.includes(f) && !(allow.builderResources || []).includes(f));
+  const builderPatterns = builder.filter((f) => isPattern(f) && f !== '**/*' && f !== '*');
+  const onlyProducts = [...prodSet].filter((f) => !buildSet.has(f) && !coveredByPattern(f, builderPatterns) && !allow.onlyProducts.includes(f) && !(allow.builderResources || []).includes(f));
   const onlyBuilder = [...buildSet].filter((f) => !prodSet.has(f) && !allow.onlyBuilder.includes(f) && !(allow.builderResources || []).includes(f));
   checked++;
   if (onlyProducts.length || onlyBuilder.length) {
