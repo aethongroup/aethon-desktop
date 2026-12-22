@@ -48,7 +48,12 @@ APPS = {
     # the runner happens to have. And eon-web is NOT a copy this generator writes: aethongroup/eon owns web/
     # and generates its own eon-open.js from its own mark at 303x337 with its own recipe, so writing this
     # 96px blob over it would break the mirror check that keeps eon-web equal to the pinned commit.
-    'eon': ('eon-android-src/www/eon-open.js', 'eon-android-src/www/eon-mark.png', 'THUMB', 96, 80, 'pil'),
+    # eon: NO ENTRY, and the absence is the fix. This generator used to write 96px blobs into
+    # eon-android-src/www/eon-open.js - a committed copy of aethongroup/eon's web tree that
+    # eon-android-build.yml deletes and recreates from eon-tree/web/public at the ref being built. So the
+    # write landed in a file the next build replaced, which means it was never a change. EON's own mark is
+    # generated in aethongroup/eon, from its own mark at 303x337 with its own recipe; that is where it
+    # belongs, and the snapshot is no longer in this repository at all.
     'lucid': ('lucid-web/lucid-open.js', 'lucid-web/lucid-ball.webp', 'THUMB', 320, 82, 'pil'),
     # cortex: the constant is DEFAULT_MARK, not INLINE_MARK - the live site's own copy of the splash
     # renamed it and the desk tree is vendored from the site, so the generator was looking for a name
