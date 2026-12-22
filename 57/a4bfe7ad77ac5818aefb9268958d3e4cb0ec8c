@@ -1,0 +1,5 @@
+gate bypassed at 2026-12-22T17:25:54Z
+commit: 57a4bfe7ad77ac5818aefb9268958d3e4cb0ec8c
+branch: main
+reason: tool-absence is attributed as NEW RED to this change, but a whole-tree run of lint-tool-absence.py reports 453 scripts and ONE finding: lucid-android-src/gate/device-gate.sh:510, a file this push does not touch and which the lucid lane owns. Nothing in the two files this push changes reads a count out of an unasserted tool. The 8 pre-existing reds are unchanged (eon packs, prism page-integrity, generated-copies, build-id x2, console-rebuilds, generated-tree, derived-copies).
+rules the gate reported: nothing: the gate reported no failing rule when it was bypassed
