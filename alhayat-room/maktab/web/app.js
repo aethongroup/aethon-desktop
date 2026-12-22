@@ -805,6 +805,11 @@ function orbitData() {
 }
 const orbState = (c, q) => (q ? 'wait' : c.status === 'solved' ? 'done' : c.ai_handled ? 'ai' : 'idle');
 
+/* ONE NUMBER PER PERSON. The node used to carry two: the queue position on the portrait and the wait beside
+ * the name - both bare, neither labelled, so علي read as "1" and "2" at once and a staff member could not say
+ * which was waiting. The ring is already sorted longest-waiting-first and the hub already counts them, so the
+ * position said nothing the shape did not; it is gone, and the wait keeps its unit. A conversation that is not
+ * waiting shows its unread count instead, labelled for a screen reader and on hover. */
 function orbitHome(wide) {
   const { all, waiting, rest } = orbitData();
   const slots = [...waiting, ...rest].slice(0, ORB_MAX);
@@ -843,7 +848,7 @@ function orbitHome(wide) {
         return `<button class="orb-node ${st}${c.id === S.active && S.threadOpen ? ' on' : ''}" data-act="open" data-id="${c.id}"
           style="left:calc(50% + ${x.toFixed(1)}px);top:calc(50% + ${y.toFixed(1)}px);--c:${hueFor(c.contact.name)}">
           <span class="orb-av">${initials(pname(c.contact))}</span>
-          ${q ? `<b class="orb-q">${q}</b>` : c.unread ? `<b class="orb-un">${c.unread}</b>` : ''}
+          ${!q && c.unread ? `<b class="orb-un" title="${c.unread} ${t('unread')}" aria-label="${c.unread} ${t('unread')}">${c.unread}</b>` : ''}
           <span class="orb-lbl" data-name="${nameSrc(c.contact)}"><em${nameMark(c.contact)}>${escapeHtml(first(pname(c.contact)))}</em><i>${st === 'wait' ? waitFor(c) : st === 'ai' ? t('ai_badge') : st === 'done' ? t('solved') : CH[c.channel].name}</i></span>
         </button>`;
       }).join('')}
