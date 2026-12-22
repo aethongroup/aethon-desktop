@@ -101,6 +101,18 @@ const cases = [
     why: 'the normal case on this phone: 872px of keyboard, the row lifted exactly that'
   },
   {
+    name: 'split-screen, the shell did not resize: the keyboard still lifts',
+    input: { innerHeight: 600, restingHeight: 600, vvHeight: 400 },
+    want: 200,
+    why: 'a short window is not a keyboard; against the tallest-ever baseline this case lifts nothing and the composer sits under the keys'
+  },
+  {
+    name: 'split-screen, the shell resized: nothing is added on top of the resize',
+    input: { innerHeight: 400, restingHeight: 600, vvHeight: 400 },
+    want: 0,
+    why: 'the window shrank by exactly the keyboard, so the layout already did the work'
+  },
+  {
     name: 'a keyboard taller than the ceiling is clamped to it',
     input: { innerHeight: 1000, vvHeight: 60 },
     want: 850,

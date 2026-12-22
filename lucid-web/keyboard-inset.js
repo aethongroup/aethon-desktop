@@ -74,11 +74,14 @@
     var root = doc.documentElement;
     var last = null;
     var timer = null;
-    /* The tallest this window has been in the current orientation. It is the reference the shrink test
-       needs, and it resets when the screen turns, because a landscape window is legitimately shorter
-       than a portrait one and that is not a keyboard. */
+    /* THE BASELINE IS THE LAST HEIGHT SEEN WITH NOTHING FOCUSED, not the tallest ever seen.
+       The tallest-ever baseline is right on a full-screen app and wrong in split-screen or a freeform
+       window: there the window is already short with no keyboard, so every height reads as a shrink and
+       the page adds zero even when the keyboard is up and the shell did not resize - the composer sits
+       under the keys again. The last unfocused height is a baseline that survives both shapes: a
+       further shrink from it is a keyboard, and a window that is merely short is not. */
     var resting = 0;
-    var lastWidth = 0;
+    var focused = false;
 
     function shellIme() {
       try { return parseFloat(win.getComputedStyle(root).getPropertyValue('--ime')) || 0; }
@@ -87,8 +90,8 @@
 
     function apply() {
       var vv = win.visualViewport;
-      if (win.innerWidth !== lastWidth) { lastWidth = win.innerWidth; resting = 0; }
-      if (win.innerHeight > resting) resting = win.innerHeight;
+      if (!focused) resting = win.innerHeight;
+      if (!resting) resting = win.innerHeight;
       var lift = compute({
         innerHeight: win.innerHeight,
         restingHeight: resting,
@@ -123,8 +126,8 @@
     }
     win.addEventListener('resize', apply);
     win.addEventListener('orientationchange', apply);
-    doc.addEventListener('focusin', function () { apply(); poll(true); });
-    doc.addEventListener('focusout', function () { poll(false); win.setTimeout(apply, 60); });
+    doc.addEventListener('focusin', function () { focused = true; apply(); poll(true); });
+    doc.addEventListener('focusout', function () { focused = false; poll(false); win.setTimeout(apply, 60); });
 
     return { apply: apply, compute: compute };
   }
