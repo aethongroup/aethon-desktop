@@ -27,6 +27,27 @@ cron is removed because a clock cannot supply a pair list.
 Still the lane's to assert, not the workflow's: that the from-build carries the handoff, and that it carries it
 in the shared shape rather than a drifted copy. Pinning from_commit only pins which build was read.
 
+## PRISM's updater is proven, and its from-build could not say which feed it asked (measured 2026-12-22)
+
+PRISM 1.0.153 -> 1.0.154, proof run 50994744793, green. Installed PRISM-Setup-1.0.153.exe (124,175,249 bytes,
+sha256 f22ab667...), version before 1.0.153. The app's own log shows the whole path: "feed
+https://datum-dl.pages.dev/version/prism/windows lists 1.0.154; this build is 1.0.153", "offering 1.0.154 (Update
+now / Later, in the app)", a download of PRISM-Setup-1.0.154.exe (124,174,676 bytes) whose sha256 matched
+5231e0a7..., then "verified; handing the install to a detached command and quitting". The install ran, the app
+came back as 1.0.154 (installed exe FileVersion and the packaged app both), relaunched pid 4560 from
+C:\Users\runneradmin\AppData\Local\Programs\prism-desktop\PRISM.exe, and the new build's first log line reads
+1.0.154.
+
+This closes the fault recorded on 2026-12-21 (run 50751696420): pressing Update now on an installed 1.0.144 did
+nothing while 1.0.146 was published. The fix is in the 1.0.147 to 1.0.149 range, which was proved green at
+12:16Z the same day, and 1.0.153 is five cuts later and still updates itself.
+
+What the row cannot say: 1.0.153 writes update.log but records nothing before it asks the feed and nothing when
+that ask fails, so the run cannot name the host it asked or tell a timeout from a feed that listed nothing. Its
+verdict rests on the version on disk and on the line the updated build wrote when it started, which is what the
+proof is for, but a future row that has to explain a silent build will need the pre-fetch line that EON and
+CORTEX already write.
+
 ## EON's web zip is published under two tags, and the bytes differ (measured 2026-12-21)
 
 `eon-vd94bfc1b-web.zip` exists under two tags from today:
