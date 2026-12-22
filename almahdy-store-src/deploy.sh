@@ -71,8 +71,12 @@ node gate/routegate.mjs "$D/index.html" "$D/_worker.js" || { echo "STOP: a route
 rc=0; node gate/smoke.mjs --file "$D/index.html" || rc=$?
 if [ "$rc" = 3 ]; then echo "COULD-NOT-RUN: the smoke gate could not measure the page (no browser answered), so nothing here is a verdict about the built page and nothing was published"; exit 6; fi
 [ "$rc" = 0 ] || { echo "STOP: the built page does not render a login"; exit 9; }
+# The guard's own cases first: a navigation the browser refused and a page that never executed are COULD-NOT-RUN, a page
+# that loaded without guarding its throw is the failure. Run 50953474808 taught this the hard way - "got []" on every probe
+# read as a blank page and was the runner.
+node gate/bootguard.mjs --self-test || { echo "STOP: the boot guard does not decide its own cases, so its verdict below means nothing"; exit 9; }
 rc=0; node gate/bootguard.mjs --file "$D/index.html" || rc=$?
-if [ "$rc" = 3 ]; then echo "COULD-NOT-RUN: the boot guard could not measure the page (no browser answered), so nothing here is a verdict about the built page and nothing was published"; exit 6; fi
+if [ "$rc" = 3 ]; then echo "COULD-NOT-RUN: the boot guard could not measure the page (no browser answered, or it answered and never loaded the page), so nothing here is a verdict about the built page and nothing was published"; exit 6; fi
 [ "$rc" = 0 ] || { echo "STOP: a throw while loading leaves a blank page"; exit 9; }
 [ -s "$TOK" ] || { echo "STOP: no deploy token file"; exit 1; }
 echo "dist ok: $(ls "$D" | tr '\n' ' ')"

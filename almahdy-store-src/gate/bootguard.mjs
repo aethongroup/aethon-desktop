@@ -14,6 +14,22 @@ import os from 'os';
 const argv = process.argv.slice(2);
 const arg = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
 const FILE = arg('--file', '');
+if (argv.includes('--self-test')) {
+  const cases = [
+    ['a navigation the browser refused is could-not-run', classify('net::ERR_CONNECTION_REFUSED', [], {mainLen: 0, body: ''}), 3],
+    ['a page with no content and no errors is could-not-run, not a blank page', classify(null, [], {mainLen: 0, body: ''}), 3],
+    ['a page that loaded and threw nothing is refused', classify(null, [], {mainLen: 900, body: 'أهلًا'}), 1],
+    ['a page whose throw fired and guarded itself passes', classify(null, ['BOOTGUARD-SELFTEST: thrown on purpose'], {mainLen: 900, body: 'حصل خطأ'}), 0],
+  ];
+  let bad = 0;
+  for (const [name, got, want] of cases) {
+    const okc = got.code === want;
+    console.log((okc ? 'ok   ' : 'FAIL ') + name + (okc ? '' : ' — got exit ' + got.code + ', wanted ' + want + ': ' + got.why));
+    if (!okc) bad++;
+  }
+  console.log(bad ? 'BOOTGUARD SELF-TEST FAILED: ' + bad + ' of ' + cases.length : 'BOOTGUARD SELF-TEST PASS: ' + cases.length + ' cases');
+  process.exit(bad ? 1 : 0);
+}
 if (!FILE) { console.log('BOOTGUARD FAIL: no --file given, so nothing was loaded'); process.exit(1); }
 const SRC = path.resolve(FILE);
 if (!fs.existsSync(SRC)) { console.log('BOOTGUARD FAIL: ' + SRC + ' does not exist, so nothing was loaded'); process.exit(1); }
@@ -43,6 +59,26 @@ fs.writeFileSync(path.join(tmp, 'index.html'), injected);
 
 const PORT = 9800 + Math.floor(Math.random() * 400);
 let server = null;
+/* THREE ANSWERS, NOT TWO. Measured 2026-12-22 on gate-store deploy run 50953474808: the guard printed "got []" for every
+   probe and "the screen is not empty — got 0", which is what a page that never executed looks like - and what a page that
+   executed and threw also looks like to a probe that got nothing back. The same bytes passed on the next attempt, so the
+   first red was the runner and it taught the lane to re-dispatch. A red that teaches re-dispatch is the worst kind: the next
+   time the page really is blank, the re-dispatch waves the defect through.
+
+   So: a navigation that failed, or a page with no document content and no script errors at all, is COULD-NOT-RUN (exit 3)
+   and names the runner. A page that loaded and did not guard its own throw is the failure it always was (exit 1). */
+function classify(navError, errors, st) {
+  if (navError) return { code: 3, why: 'the browser could not load the page at all (' + navError + '), so nothing about the page was measured - this is the runner, not the product' };
+  const mainLen = st && typeof st.mainLen === 'number' ? st.mainLen : 0;
+  const body = st && typeof st.body === 'string' ? st.body : '';
+  const fired = Array.isArray(errors) && errors.some(e => /BOOTGUARD-SELFTEST/.test(e));
+  if (!fired && mainLen === 0 && body.length === 0) {
+    return { code: 3, why: 'the page never executed in this browser - no document content, no script errors, nothing to inspect - so this is the runner, not the product' };
+  }
+  if (!fired) return { code: 1, why: 'the page loaded but the injected throw never fired, so the guard was not exercised' };
+  return { code: 0, why: 'the page loaded and the throw fired' };
+}
+
 async function serve(d) {
   const http = await import('http');
   const types = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.css': 'text/css', '.webmanifest': 'application/manifest+json', '.ico': 'image/x-icon'};
@@ -87,7 +123,8 @@ const chrome = spawn(process.env.CHROME || 'google-chrome',
   await send('Runtime.enable');
   await send('Page.enable');
   await send('Emulation.setDeviceMetricsOverride', {width: 390, height: 844, deviceScaleFactor: 2, mobile: true});
-  await send('Page.navigate', {url: target});
+  const nav = await send('Page.navigate', {url: target});
+  if (nav && nav.errorText) console.log('the browser refused the navigation: ' + nav.errorText);
   await new Promise(r => setTimeout(r, 7000));
   const q = async expr => {
     const r = await send('Runtime.evaluate', {returnByValue: true, expression: expr, timeout: 20000});
@@ -101,7 +138,10 @@ const chrome = spawn(process.env.CHROME || 'google-chrome',
       splash:!!document.getElementById('spl'), mainLen:m?m.innerHTML.length:0,
       text:n?String(n.innerText||'').replace(/\\s+/g,' ').trim().slice(0,300):'',
       body:String(document.body.innerText||'').replace(/\\s+/g,' ').trim().slice(0,200)}})()`);
-  if (!st) done(1, ['BOOTGUARD FAIL: the page could not be inspected after load']);
+  if (!st) done(3, ['BOOTGUARD COULD-NOT-RUN: the page could not be inspected after load, so nothing about the built page was measured - that is the browser, not the product']);
+  const verdict = classify(nav && nav.errorText, errors, st);
+  if (verdict.code === 3) done(3, ['BOOTGUARD COULD-NOT-RUN: ' + verdict.why]);
+  if (verdict.code === 1 && !errors.length) done(1, ['BOOTGUARD FAIL: ' + verdict.why]);
   const ok = (name, cond, got) => rows.push((cond ? 'PASS' : 'FAIL') + ': ' + name + (cond ? '' : ' — got ' + JSON.stringify(got)));
   ok('the injected throw fired while the page loaded', errors.some(e => /BOOTGUARD-SELFTEST/.test(e)), errors.slice(0, 3));
   ok('the guard put a notice on screen', st.notice === true && st.visible === true, {notice: st.notice, visible: st.visible});
