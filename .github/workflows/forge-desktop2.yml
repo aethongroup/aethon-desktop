@@ -160,6 +160,7 @@ jobs:
           PACK=""
           NEWEST_PACK_VERSION=""
           SCANNED=0
+          PAGE_STOP=0
           # PAGES, NOT --limit. `gh release list --limit 100` reads the hundred newest releases and the packs
           # are not in that window: measured 2026-12-22 at 22:43, forge-web-v9f397b3 (published 19:55 the same
           # evening) sits on page 2, because tonight's fleet published past it. A resolver that looked only at
@@ -176,10 +177,17 @@ jobs:
               [ -n "$NEWEST_PACK_VERSION" ] || NEWEST_PACK_VERSION="$t says version ${v:-nothing}"
               if [ "$v" = "$VER" ]; then PACK="$t"; break; fi
             done <<< "$TAGS"
+            PAGE_STOP=$page
             [ -n "$PACK" ] && break
           done
           if [ -z "$PACK" ]; then
-            echo "FAIL: none of the $SCANNED forge-web-v<build> release(s) scanned has a descriptor naming version $VER, so there are no bytes the site serves for this version to wrap. The newest pack reads: ${NEWEST_PACK_VERSION:-none was readable}. Nothing was built."
+            # SAY WHETHER IT STOPPED LOOKING. "None of the packs" and "none of the packs I read before I
+            # stopped" are different facts: the first says the version has no bytes, the second says the
+            # search was too short - and tonight the pack for 1.0.57 was already on page 2, so the next
+            # fleet speed-up would turn this refusal into a lie about the version rather than about the
+            # search. Both are refusals; only one of them is a statement about the product.
+            echo "FAIL: no forge-web-v<build> release's descriptor names version $VER among the $SCANNED pack(s) read across $((PAGE_STOP)) page(s) of the release list, which is where this search stopped looking rather than the end of the family. The newest pack reads: ${NEWEST_PACK_VERSION:-none was readable}. Nothing was built."
+            echo "      If $VER's pack was cut earlier than the pages read, raise the page bound in this step rather than changing the version."
             exit 1
           fi
           echo "the pack for $VER is $PACK, chosen by its descriptor rather than by its tag"
