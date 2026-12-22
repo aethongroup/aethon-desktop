@@ -254,12 +254,15 @@ jobs:
         run: bash tools/ci/commit-record.sh alhayat-room
 
 
-  # Runs after the deploy has landed and been read back. The account is the one made before it.
+      # The assertion the deploy job's own read at the top of this job earns. It sits here, last, so a deploy
+      # that skipped the guard cannot finish green: the marker is written per job, and this job is where the
+      # token is read and used.
       - name: Every secret this job needed was read through the guard
         shell: bash
         if: always()
         run: bash tools/ci/require-secret.sh --assert-guarded CF_API_TOKEN
 
+  # Runs after the deploy has landed and been read back. The account is the one made before it.
   apk-cut:
     needs: [deploy]
     if: needs.deploy.outputs.held != '1'
@@ -267,13 +270,21 @@ jobs:
     timeout-minutes: 8
     # The cut is dispatched from the version file this deploy just served. It is its own job because a
     # dispatch that could not run is not the deploy breaking, and it must not turn the deploy job red.
+    #
+    # THIS JOB DOES NOT TOUCH CF_API_TOKEN, and it used to assert that it had. Measured 2026-12-22 on run
+    # 50945704028: the job carried `require-secret.sh --assert-guarded CF_API_TOKEN` and nothing in it read
+    # that token, so the assertion failed with COULD-NOT-RUN and took the job, and the dispatch below it,
+    # with it. The grep that decides it, over this job's own region of the file, finds the token name once -
+    # in the assertion itself - and the only secret any step here uses is GITHUB_TOKEN, which Actions
+    # supplies and the guard does not read. tools/release/dispatch-apk-cut.mjs mentions neither CF_API_TOKEN
+    # nor CLOUDFLARE: it dispatches with GH_TOKEN. So the declaration was the lie, not the read: a Cloudflare
+    # deploy token in a job whose whole job is to ask GitHub for an APK cut. The assertion is deleted rather
+    # than satisfied with a read, because a token read added to make a check pass is a credential held for
+    # no reason. A guard that fails closed is what found this.
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
-      - name: Every secret this job needed was read through the guard
-        shell: bash
-        run: bash tools/ci/require-secret.sh --assert-guarded CF_API_TOKEN
       # THE APP FOLLOWS THE PAYLOAD, from here, without anyone remembering.
       #
       # The rule is months old - every app carries what its web version carries - and it was enforced by memory.
@@ -281,8 +292,7 @@ jobs:
       # dispatch-apk-cut.mjs in this repository): the version and versionCode come out of alhayat-room/app/version.json,
       # the file this deploy just served, and never out of anything typed here.
       #
-      # It runs after the deploy and its read-back, and before the secret guard, so it runs only when the deploy
-      # itself succeeded. A release for that version already public stops the step - the app already follows this
+      # It runs after the deploy and its read-back, so it runs only when the deploy itself succeeded. A release for that version already public stops the step - the app already follows this
       # payload, and most deploys do not move it - and it prints the numbers it read so a skip is never silent.
       - name: The Android app follows the payload this deploy just made live
         if: env.HELD != '1'
