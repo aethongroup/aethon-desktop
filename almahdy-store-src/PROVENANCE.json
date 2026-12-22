@@ -1,9 +1,9 @@
 {
   "source_repository": "aethongroup/almahdy",
-  "source_commit": "987138cc6de9a35a33db4ecfa89ce491e9d6b818",
-  "source_commit_date": "2026-12-22T16:15:53+02:00",
-  "source_commit_subject": "update check: no cache-busting URL, and a four-hour floor",
-  "copied_at": "2026-12-22T16:15:58+02:00",
+  "source_commit": "a3ad72caee79b5eb8992848ccc2907d3617319a3",
+  "source_commit_date": "2026-12-22T16:17:07+02:00",
+  "source_commit_subject": "update check: the helper says why a 304 is still a request",
+  "copied_at": "2026-12-22T16:17:11+02:00",
   "copied_by": "Instinct, the APK and wrapper builds lane, at the main agent's instruction and without publishing",
   "excluded": [
     ".git",

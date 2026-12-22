@@ -19,6 +19,24 @@
 //
 // The state lives beside the update log the shells already write, so a reader looking at an install sees both.
 
+/* WHY A 304 IS STILL A REQUEST, AND WHY THE FLOOR IS THE WHOLE POINT.
+ *
+ * Two different mistakes emptied the account's allowance, and fixing only one of them fixes nothing:
+ *
+ *   A URL with a timestamp in it can never be answered from any cache, so every launch costs a document. That is
+ *   the loud mistake, and removing it feels like the fix.
+ *
+ *   But a revalidated read is still a request. A 304 is cheaper than a document - no body, an edge answer, a few
+ *   hundred bytes - and it is still a Worker invocation on the account's counter. The only launch that costs
+ *   nothing is the one that does not ask. That is what the four-hour floor is for: the floor, not the ETag, is
+ *   what makes a launch free. The ETag is what makes the first ask after the floor cheap.
+ *
+ * AND A PROBE IS EXEMPT. A connectivity probe - the offline page asking whether the network is back - is not an
+ * update check. It asks every time it runs, by definition, because that is the question it answers: "is the
+ * network back NOW". Putting a cadence on a probe does not save a request, it breaks the one thing the page
+ * does. Only a check gets a floor.
+ */
+
 const fs = require('fs');
 const path = require('path');
 const https = require('https');
