@@ -205,10 +205,16 @@ function chatBadge(ar, retrySeconds, attempted, oursOnly, allocSpent) {
        app rather than as a spent allowance. So this answers with its own code and the instant it comes
        back, and the client renders that instant as a clock in the person's own timezone. No provider and
        no unit is named: "allowance" is what a person needs to know, not which cloud counted it. */
-    const reset = nextUtcMidnight();
-    en = 'I cannot answer right now: the free allowance for today is used up. It comes back at midnight UTC.';
-    arT = 'مش قادر أرد دلوقتي: حصة النهارده المجانية خلصت. بترجع تاني بعد نص الليل بتوقيت UTC.';
-    return jsonReply(ar ? arT : en, 'badge', 'allocation', 0, reset);
+    /* NO TIME IS PROMISED, because we cannot compute one. This used to say "It comes back at midnight UTC"
+       and hand the client nextUtcMidnight() to render as a clock on the person's own screen. Measured on
+       2026-12-22: the pool was still empty at 00:31Z, half an hour after the midnight this promised, so the
+       sentence and the clock were both false - and a wrong time is worse than no time, because someone waits
+       for it and comes back to the same refusal. What the person is told is what is true: it is used up, it
+       comes back on its own, and we do not know when. If a provider ever tells us the instant in its own
+       response, resets_at carries that instant and the client renders it; our own arithmetic does not. */
+    en = 'I cannot answer right now: the free allowance for today is used up. It comes back on its own, and I cannot tell you exactly when.';
+    arT = 'مش قادر أرد دلوقتي: حصة النهارده المجانية خلصت. بترجع لوحدها، ومش عارف أقولك امتى بالظبط.';
+    return jsonReply(ar ? arT : en, 'badge', 'allocation', 0, 0);
   }
   if (!attempted) {
     en = 'No model could be reached just now. Try again in a moment.';

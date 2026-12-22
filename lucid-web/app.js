@@ -1590,10 +1590,18 @@ async function* callProvider(provider, model, messages, signal) {
                old line here said "Try again" for every code, which on 2026-12-21 told a person to send the
                message again in a few seconds when the answer was fourteen hours away. */
             const at = Number(c.resets_at || 0);
-            if (c.lucid_code === 'allocation' && at > 0) {
-              const d = new Date(at);
-              const hh = String(d.getHours()).padStart(2, '0'), mm = String(d.getMinutes()).padStart(2, '0');
-              return t("I can't answer right now. I'll be back at {time}.", { time: hh + ':' + mm });
+            if (c.lucid_code === 'allocation') {
+              /* An instant only when a provider gave us one. It used to be computed here as midnight UTC,
+                 and on 2026-12-22 the pool was still empty half an hour past that midnight, so the clock on
+                 the person's screen named a moment that had already passed. With no instant, the worker's
+                 own sentence is the answer - it says the allowance is used up and does not promise a time. */
+              if (at > 0) {
+                const d = new Date(at);
+                const hh = String(d.getHours()).padStart(2, '0'), mm = String(d.getMinutes()).padStart(2, '0');
+                return t("I can't answer right now. I'll be back at {time}.", { time: hh + ':' + mm });
+              }
+              const own = (c.choices && c.choices[0] && c.choices[0].message && c.choices[0].message.content) || '';
+              if (own) return own;
             }
             const wait = secs > 0 ? ' · ' + Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0') : '';
             return t('Try again') + wait;
