@@ -165,7 +165,7 @@ jobs:
               | jq -r '[.jobs[] | select(.name=="publish")][0] | if . then .status + "/" + (.conclusion // "-") else "absent" end')
           fi
           node tools/release/room-deploy-hold.mjs --cut "$CUT" --publish "$PUB" --age-minutes "$AGE" \
-            --max-minutes 20 --version "$V" --github-env | tee -a "$GITHUB_STEP_SUMMARY"
+            --max-minutes 20 --version "$V" --run "$CUT" --github-env | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: The bytes do not move under a version that did not
         if: env.HELD != '1'
