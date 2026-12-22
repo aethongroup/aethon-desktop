@@ -385,13 +385,27 @@ jobs:
             exit 1
           fi
           echo "the product agrees: $PJ says $WANT_VN/$WANT_VC"
-      - name: Stamp the version
+      - name: The build stamps the product's version, and nothing rewrites the tree
+        # This step used to sed the two numbers into build.gradle and grep them back. That was the third reader of
+        # a literal that no longer exists: measured 2026-12-22, run 50978929796, after the file began reading
+        # cortex/site-src/package.json, the seds matched nothing and the grep exited 1 with no line of its own.
+        # Nothing needs rewriting now - gradle reads the product's file itself, so the version the APK is built
+        # with IS the product's version, and a step that rewrote it could only make them differ.
         run: |
           set -e
           G=cortex-android-src/app/build.gradle
-          sed -i -E "s/versionCode [0-9]+/versionCode $VCODE/" "$G"
-          sed -i -E "s/versionName \"[^\"]*\"/versionName \"$VERSION\"/" "$G"
-          grep -E "versionCode $VCODE|versionName \"$VERSION\"" "$G"
+          PJ=cortex/site-src/package.json
+          if ! grep -q 'versionName productVersion.version' "$G" || ! grep -q 'versionCode(versionParts' "$G"; then
+            echo "FAIL: $G no longer takes its version from $PJ, so this build would carry a number nothing states."
+            exit 1
+          fi
+          WANT_VN=$(jq -r .version "$PJ")
+          WANT_VC=$(printf '%s' "$WANT_VN" | awk -F. '{ printf "%d", $1*10000 + $2*100 + $3 }')
+          if [ "$WANT_VN" != "$VERSION" ] || [ "$WANT_VC" != "$VCODE" ]; then
+            echo "FAIL: the build is stamped $VERSION/$VCODE but $PJ says $WANT_VN/$WANT_VC."
+            exit 1
+          fi
+          echo "the build will carry $WANT_VN/$WANT_VC, read from $PJ by $G - the tree is not rewritten"
 
       - name: Build and sign
         # -PfeedBase only when a dispatch names one: an empty input must leave the default alone rather
