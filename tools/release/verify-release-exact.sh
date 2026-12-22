@@ -62,8 +62,22 @@ verify() { # tag repo asset dir sidecar
   fi
   if [ -z "$asset" ]; then
     asset=$(printf '%s' "$rel" | jq -r '[.assets[].name|select(endswith(".apk"))]|first // ""')
+    # A DESKTOP RELEASE WILL NEVER CARRY AN .apk, and defaulting to one made this check say "could not look"
+    # about an artifact the release was never going to have. Measured on redline-desktop-v0.8.57, whose body
+    # still tells every reader "COULD NOT LOOK: the release carries no .apk asset" - a true sentence produced
+    # by a check aimed at the wrong thing, which is worse than no check because it trains a reader to skip it.
+    # So when there is no .apk, the build artifacts the release DOES carry are named and the caller is told to
+    # choose. Nothing is guessed: a release with one plausible artifact still needs --asset, because "the only
+    # one that looks like a build" is an assumption about a family this script does not know.
+    if [ -z "$asset" ]; then
+      local others
+      others=$(printf '%s' "$rel" | jq -r '[.assets[].name|select(test("\\.(exe|dmg|AppImage|deb)$"))]|join(", ")')
+      if [ -n "$others" ]; then
+        couldnot "the release $tag carries no .apk asset; it carries $others. This family builds a desktop artifact, so name the one that is the build with --asset and this check will verify its bytes against the tag"
+      fi
+    fi
   fi
-  [ -n "$asset" ] || couldnot "the release $tag carries no .apk asset, so there are no bytes to check against the tag"
+  [ -n "$asset" ] || couldnot "the release $tag carries neither an .apk nor a desktop artifact this check knows, so there are no bytes to check against the tag - and what it does carry was not guessed at"
   local draft; draft=$(printf '%s' "$rel" | jq -r '.draft')
   echo "release $tag: draft=$draft, asset=$asset"
 
@@ -279,6 +293,20 @@ STUBEOF
   setup "$C" 1.10.2 "{\"object\":{\"type\":\"commit\",\"sha\":\"$C\"}}"
   rc=$(run lucid-android-v1.10.2); [ "$rc" = 0 ] || { echo "FAIL agreeing release should pass -> $rc"; tail -3 /tmp/vre.out; failed=$((failed+1)); }
 
+  # A DESKTOP RELEASE WILL NEVER CARRY AN .apk, and defaulting to one made this check say "could not look"
+  # about an artifact the release was never going to have - the sentence redline-desktop-v0.8.57 still carries
+  # on its public body. With no --asset it must name what the release does carry and ask which one is the
+  # build; it must not guess, and it must not pretend the release is empty.
+  printf '%s' '{"tag_name":"lucid-android-v1.10.2","draft":false,"assets":[{"name":"REDLINE-Setup-0.8.57.exe"},{"name":"REDLINE-0.8.57-linux.AppImage"},{"name":"REDLINE-0.8.57-linux.deb"}]}' > "$FIX/release.json"
+  rc=$(run lucid-android-v1.10.2); [ "$rc" = 3 ] || { echo "FAIL a release with no .apk must be COULD-NOT-LOOK, not a guess -> $rc"; tail -3 /tmp/vre.out; failed=$((failed+1)); }
+  grep -q "it carries REDLINE-Setup-0.8.57.exe, REDLINE-0.8.57-linux.AppImage, REDLINE-0.8.57-linux.deb" /tmp/vre.out || { echo "FAIL the refusal names the artifacts the release does carry"; tail -3 /tmp/vre.out; failed=$((failed+1)); }
+  grep -q "name the one that is the build with --asset" /tmp/vre.out || { echo "FAIL the refusal asks for the asset rather than choosing one"; tail -3 /tmp/vre.out; failed=$((failed+1)); }
+
+  # And a release carrying nothing this check knows is named as such, not guessed at.
+  printf '%s' '{"tag_name":"lucid-android-v1.10.2","draft":false,"assets":[{"name":"notes.txt"}]}' > "$FIX/release.json"
+  rc=$(run lucid-android-v1.10.2); [ "$rc" = 3 ] || { echo "FAIL a release with no artifact this check knows must be COULD-NOT-LOOK -> $rc"; tail -3 /tmp/vre.out; failed=$((failed+1)); }
+  grep -q "neither an .apk nor a desktop artifact this check knows" /tmp/vre.out || { echo "FAIL the refusal says what it could not find"; tail -3 /tmp/vre.out; failed=$((failed+1)); }
+
   setup "$D" 1.10.2 "{\"object\":{\"type\":\"commit\",\"sha\":\"$C\"}}"
   rc=$(run lucid-android-v1.10.2); [ "$rc" = 1 ] || { echo "FAIL a tag naming another commit must refuse -> $rc"; failed=$((failed+1)); }
   grep -q "names commit $C and the APK inside it says it was built from $D" /tmp/vre.out || { echo "FAIL the refusal names both commits"; tail -3 /tmp/vre.out; failed=$((failed+1)); }
@@ -391,7 +419,7 @@ STUBEOF
 
   rm -rf "$STUB" "$FIX"
   if [ "$failed" -gt 0 ]; then echo "selftest FAILED: $failed case(s)"; exit 1; fi
-  echo "selftest passed: agreeing release passes (plain and annotated tag); a DRAFT with no tag ref passes on its own target_commitish, refuses when that names another commit, and is COULD-NOT-LOOK when it names a branch - and a published release whose ref cannot be read is still COULD-NOT-LOOK; a sidecar opening with a \"# built on\" header still passes and one with no hash line is COULD-NOT-LOOK; another commit, another version and wrong bytes refuse and name both values; no checksum and an unreadable release are COULD-NOT-LOOK; and a DESKTOP release is measured from the build record the leg wrote beside the installer - agreeing passes, a record naming another commit refuses naming both, and a release with no record is COULD-NOT-LOOK"
+  echo "selftest passed: agreeing release passes (plain and annotated tag); a release with no .apk names the artifacts it does carry instead of asking for one it never had; a DRAFT with no tag ref passes on its own target_commitish, refuses when that names another commit, and is COULD-NOT-LOOK when it names a branch - and a published release whose ref cannot be read is still COULD-NOT-LOOK; a sidecar opening with a \"# built on\" header still passes and one with no hash line is COULD-NOT-LOOK; another commit, another version and wrong bytes refuse and name both values; no checksum and an unreadable release are COULD-NOT-LOOK; and a DESKTOP release is measured from the build record the leg wrote beside the installer - agreeing passes, a record naming another commit refuses naming both, and a release with no record is COULD-NOT-LOOK"
   exit 0
 fi
 
