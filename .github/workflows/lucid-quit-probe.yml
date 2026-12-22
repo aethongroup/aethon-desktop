@@ -1,0 +1,112 @@
+name: LUCID quit probe - a deb, a SIGTERM, and whether the process is gone
+
+# ONE MEASUREMENT: install a packaged LUCID, let it start, send SIGTERM the way a session logout or a package
+# manager does, and say whether the process exited on its own. Nothing else - no second launch, no page reads,
+# no screenshots, no release.
+#
+# Why it exists. The quit behaviour of the packaged app was proved only by the full second-launch rig, which
+# needs a published deb, and every attempt at it cost a desktop cut of about forty minutes. Three attempts on
+# 2026-12-22 spent two hours on one property. This workflow takes the deb from anywhere - a release asset, or
+# the artifact of a build-only run - so the next hypothesis costs minutes.
+#
+# IT PRINTS THE RIG'S OWN LINE. When the process is still there after ten seconds this prints exactly
+# "the app did not exit on SIGTERM after 10s; escalating", the same words the rig prints, so a result from here
+# and a result from the rig can be compared without wondering which one is being read.
+#
+# AND IT PRINTS THE APP'S OWN WORDS. update.log's "quit: ..." lines are what turned two failures into a
+# mechanism on 2026-12-22 - "quit: before-quit - exiting now" in a process that was still alive ten seconds
+# later. A probe that only said "it did not exit" would have hidden the half that explained it.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag holding the deb (leave empty when using artifact_run_id)'
+        required: false
+        default: ''
+        type: string
+      asset:
+        description: 'The deb asset name on that release'
+        required: false
+        default: 'lucid-desktop_1.10.120_amd64.deb'
+        type: string
+      sha256:
+        description: 'The sha256 that asset must have. Read it from the release; never type it from a report.'
+        required: false
+        default: ''
+        type: string
+      artifact_run_id:
+        description: 'Instead of a release: the run whose artifact holds the deb (a build-only desktop run)'
+        required: false
+        default: ''
+        type: string
+      artifact_name:
+        description: 'The artifact name in that run'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Get the deb, from the release or from a run's artifact
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/deb"
+          if [ -n "${{ inputs.artifact_run_id }}" ]; then
+            [ -n "${{ inputs.artifact_name }}" ] || { echo "FAIL: artifact_run_id was given with no artifact_name"; exit 1; }
+            gh run download "${{ inputs.artifact_run_id }}" --repo "${{ github.repository }}" \
+              --name "${{ inputs.artifact_name }}" --dir "$RUNNER_TEMP/deb"
+          else
+            [ -n "${{ inputs.tag }}" ] || { echo "FAIL: give either tag+asset or artifact_run_id+artifact_name"; exit 1; }
+            [ -n "${{ inputs.sha256 }}" ] || { echo "FAIL: sha256 is required for a release asset, and it is read from the release rather than typed"; exit 1; }
+            gh release download "${{ inputs.tag }}" --repo "${{ github.repository }}" \
+              --pattern "${{ inputs.asset }}" --dir "$RUNNER_TEMP/deb"
+          fi
+          DEB=$(find "$RUNNER_TEMP/deb" -name '*.deb' | head -1)
+          [ -n "$DEB" ] || { echo "FAIL: no .deb in what was downloaded, so there is nothing to install"; find "$RUNNER_TEMP/deb" -maxdepth 3 | head; exit 1; }
+          if [ -n "${{ inputs.sha256 }}" ]; then
+            GOT=$(sha256sum "$DEB" | cut -d' ' -f1)
+            [ "$GOT" = "${{ inputs.sha256 }}" ] || { echo "FAIL: the deb is $GOT and this run was told ${{ inputs.sha256 }}"; exit 1; }
+          fi
+          echo "DEB=$DEB" >> "$GITHUB_ENV"
+          echo "deb: $DEB ($(stat -c %s "$DEB") bytes)"
+
+      - name: Install it, start it, and send SIGTERM the way a logout does
+        run: |
+          set -euo pipefail
+          sudo apt-get install -y -f ./"$DEB" >/tmp/apt.log 2>&1 || sudo dpkg -i "$DEB" >/tmp/dpkg.log 2>&1 || { echo "FAIL: the deb would not install"; tail -20 /tmp/apt.log /tmp/dpkg.log 2>/dev/null; exit 1; }
+          EXEC=$(dpkg-deb -c "$DEB" | awk '/\.\/opt\/.*\/[a-z-]+$/ {print $6; exit}')
+          [ -n "$EXEC" ] || EXEC=/opt/LUCID/lucid-desktop
+          [ -x "$EXEC" ] || { echo "FAIL: the installed app is not at $EXEC, so there is nothing to start"; exit 1; }
+          echo "exec: $EXEC"
+          export DISPLAY=:99
+          Xvfb :99 -screen 0 1440x900x24 >/tmp/xvfb.log 2>&1 &
+          sleep 3
+          PROFILE="$RUNNER_TEMP/profile"; mkdir -p "$PROFILE"
+          "$EXEC" --user-data-dir="$PROFILE" >/tmp/app.out 2>&1 &
+          sleep 25
+          pgrep -a -f "$EXEC" | head -5 || { echo "FAIL: the app is not running after 25s, so the quit was never tested"; exit 1; }
+          pkill -f "$EXEC" >/dev/null 2>&1 || true
+          for i in $(seq 1 10); do pgrep -f "$EXEC" >/dev/null || break; sleep 1; done
+          # THE APP'S OWN WORDS FIRST, whatever happened: these lines are the difference between "it did not
+          # exit" and "it tried to exit and could not".
+          echo "== what the app said about quitting"
+          find "$PROFILE" -maxdepth 2 -name 'update.log' -exec grep -a 'quit:' {} \; 2>/dev/null || echo "(no quit: line in the app's log)"
+          if pgrep -f "$EXEC" >/dev/null; then
+            echo "the app did not exit on SIGTERM after 10s; escalating"
+            pkill -9 -f "$EXEC" >/dev/null 2>&1 || true
+            sleep 2
+            echo "::error title=the app does not exit on SIGTERM::the process was still alive ten seconds after SIGTERM and had to be killed. The app's own quit lines are above."
+            exit 1
+          fi
+          echo "the app exited on SIGTERM without escalation"
