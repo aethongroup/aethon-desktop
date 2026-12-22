@@ -5602,7 +5602,16 @@ function pmRender(){
   for(const e of ix){
     const row=document.createElement("div");row.className="prow"+(e.pid===S.pid?" cur":"");
     const info=document.createElement("div");info.className="pinfo";
-    const nm=document.createElement("div");nm.className="pname";nm.textContent=(e.name||T("untitled"))+(e.dupN?" "+T("dup"):"");
+    /* A project's name is the person's, so it is shown as stored - with one exception. An unnamed
+       project stores no name and falls back to T("untitled"), which follows the interface language.
+       But a name written into the record while the interface was English is a stored copy of that
+       English default, and painting it verbatim shows English inside an Arabic list. Comparing the
+       stored name against the English default tells the two apart without touching the record: this
+       is a display rule, so a project nobody has named stays translatable in every language.
+       Measured on the live site 2026-12-22: with the interface in Arabic, T("untitled") returned
+       the Arabic string while the row painted "Untitled Project", because pmGetIndex() carried
+       name:"Untitled Project" for that project. */
+    const nm=document.createElement("div");nm.className="pname";nm.textContent=(e.name&&e.name!==I18N.en.untitled?e.name:T("untitled"))+(e.dupN?" "+T("dup"):"");
     nm.style.cursor="text";nm.title=T("projectName");
     nm.onclick=async()=>{
       const nn=await askText(T("projectName"),e.name||"");
