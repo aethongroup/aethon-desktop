@@ -319,6 +319,8 @@ jobs:
   # deploys, because the check still runs before every deploy that happens.
   decide:
     runs-on: ubuntu-latest
+    env:
+      UA: "curl/8 aethon-dl-checks/1 (+https://github.com/aethongroup/aethon-desktop)"
     # The queue guard above can wait up to QUEUE_WAIT_SECONDS (20 minutes) for the generation in flight, so
     # this job's own ceiling has to sit above that wait. A job timeout under the wait would kill the arrival
     # that was behaving correctly and leave the arrival that misbehaved untouched.
@@ -3077,10 +3079,6 @@ jobs:
     # nothing publishes still gets found within a day.
     if: needs.page.result == 'success' && inputs.skip_deploy != 'true' && (needs.page.outputs.deployed != 'no' || github.event_name == 'schedule' || inputs.restore_from_run != '')
     runs-on: ubuntu-latest
-    env:
-      # Named so the edge table can attribute the request. curl/8 stays in the string on purpose: a rule
-      # keyed on curl keeps answering, and the workflow name is what a person reading the table needs.
-      UA: "curl/8 aethon-dl-checks/1 (+https://github.com/aethongroup/aethon-desktop)"
     timeout-minutes: 25
     # No edge-deploy group here. This job reads the edge and dispatches the router deploy; it does
     # not publish the datum-dl project, so it must not hold the slot that job needs. Measured
@@ -3088,6 +3086,7 @@ jobs:
     # one generation occupied it for twenty-six minutes while generations arrived every one to
     # four minutes and nothing could land. The router deploy has its own group, keyed on the worker.
     env:
+      UA: "curl/8 aethon-dl-checks/1 (+https://github.com/aethongroup/aethon-desktop)"
       SITE: https://datum-dl.pages.dev
       # The host lives in DL_WORKER_HOST, and the hygiene lint refuses a second copy of it anywhere in
       # the tree. This job was the one place it was typed out; the address is the same either way.
@@ -3576,6 +3575,8 @@ jobs:
     # assertion and the only evidence about this run's deployment was skipped with it.
     if: always() && needs.deploy.result == 'success' && inputs.skip_deploy != 'true'
     runs-on: ubuntu-latest
+    env:
+      UA: "curl/8 aethon-dl-checks/1 (+https://github.com/aethongroup/aethon-desktop)"
     timeout-minutes: 10
     steps:
       - name: The alias still serves the generation this run deployed
@@ -3652,6 +3653,8 @@ jobs:
     # Unchanged on a normal run: the second clause is only ever false when a restore skipped the page job.
     if: always() && inputs.skip_deploy != 'true' && (inputs.restore_from_run == '' || needs.page.result == 'success')
     runs-on: ubuntu-latest
+    env:
+      UA: "curl/8 aethon-dl-checks/1 (+https://github.com/aethongroup/aethon-desktop)"
     timeout-minutes: 5
     steps:
       - name: Green means the site job ran and passed
