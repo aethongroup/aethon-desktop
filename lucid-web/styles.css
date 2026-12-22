@@ -37,7 +37,12 @@ html[data-theme="light"]{
   --code-bg:#F7F7FB; --code-fg:#16161E; --code-ph:rgba(22,22,30,.42);
 }
 *{box-sizing:border-box}
-html,body{height:100%}
+/* The shell is one window, not a document: nothing lives below the composer, so the page itself must not
+   scroll. Measured on 1.10.111 at 390x844 with a listening session up: the document was 764 px against a
+   701 px viewport and window.scrollTo(0,200) landed at 63 - sixty-three pixels of stray scroll under a
+   full-screen listening view, which on a phone is the whole app sliding under the thumb. Every region that
+   can be longer than its box scrolls inside itself (the chat list, the sheets, the canvas panes). */
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 body{
   margin:0; background:
     radial-gradient(1100px 700px at 80% -10%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 60%),
