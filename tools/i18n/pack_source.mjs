@@ -39,7 +39,25 @@ const HEADER = 'window.__I18NPACK=';
  * a tree with no such reader keeps the wire format it had. */
 export function loaderNamespace(appDir) {
   const counts = new Map();
-  for (const f of ['app.js', 'i18n.js', 'main.js']) {
+  /* Every script the page loads is a candidate loader, not three fixed names.
+   *
+   * Measured 2026-12-22: EON's loader is eon.js, which reads window.EONTR in the guard that decides
+   * whether a pack is already on the page (`if(c==='en'||(window.EONTR&&window.EONTR[c]))`). Scanning
+   * app.js, i18n.js and main.js found nothing, so check-ns reported "no loader that reads a window
+   * namespace ... (not measured)" for both of EON's trees - a gate that can only see one loading style
+   * exempts every product that uses another, and it does it by printing a word that reads like a pass.
+   * The page names its own entry points, so the page is asked. */
+  const candidates = new Set(['app.js', 'i18n.js', 'main.js']);
+  try {
+    const html = fs.readFileSync(path.join(appDir, 'index.html'), 'utf8');
+    for (const m of html.matchAll(/<script[^>]+src=["']([^"'?#]+)/g)) {
+      const src = m[1];
+      if (/^[a-z]+:/i.test(src) || src.startsWith('//')) continue;   // another origin is not this app
+      if (src.startsWith('i18n/')) continue;                          // a pack is not a loader
+      candidates.add(src.replace(/^\.\//, ''));
+    }
+  } catch { /* no page: the fixed names are all there is to try */ }
+  for (const f of candidates) {
     let text;
     try { text = fs.readFileSync(path.join(appDir, f), 'utf8'); } catch { continue; }
     const re = /window\.([A-Z][A-Z0-9_]{2,})\s*(?:&&|\[|\))/g;
@@ -238,7 +256,13 @@ export function checkLoaderNamespace(appDir, log = console.log) {
     return 0;
   }
   const NOT_PACKS = new Set(['folder-seeds.js', 'chat-title-seeds.js', 'index.json']);
-  const packs = fs.readdirSync(dir).filter((f) => f.endsWith('.js') && !NOT_PACKS.has(f)).sort();
+  /* A file in i18n/ whose name is not a language code is not a pack, and this is the same allowlist the
+   * rest of this module uses. Without it, EON's own i18n/index.js (the language index the page loads
+   * before any pack) and i18n/provenance.js (the provenance declaration) were read as two dead packs:
+   * the gate found the loader at last and then failed the product for files that were never languages. */
+  const packs = fs.readdirSync(dir)
+    .filter((f) => f.endsWith('.js') && !NOT_PACKS.has(f) && CODE.test(f.replace(/\.js$/, '')))
+    .sort();
   if (!packs.length) { console.error(`FAIL [pack-ns]: ${dir} holds no .js pack, so nothing was checked`); return 1; }
   const needle = new RegExp('window\\.' + ns + '\\b');
   const dead = [];

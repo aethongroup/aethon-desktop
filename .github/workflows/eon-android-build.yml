@@ -206,6 +206,9 @@ jobs:
             echo "      Packaging it would put a version number on the app that the tree does not have."
             exit 1
           fi
+          # www/ is generated: this line deletes the committed snapshot and replaces it from the tree.
+          # The committed copy is stale by design - eon-android-src/GENERATED-www.md says what it is and
+          # which gates still read it as if it were truth.
           rm -rf eon-android-src/www && mkdir -p eon-android-src/www
           cp -a eon-tree/web/public/. eon-android-src/www/
           echo "payload: $(find eon-android-src/www -type f | wc -l) files, copied from the tree"
