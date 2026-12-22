@@ -143,9 +143,19 @@ if ($spec -and $spec.selector) {
     if ($doc -and $doc.result -and $doc.result.root) { $rootId = [int]$doc.result.root.nodeId }
     $nodeId = 0
     $end = (Get-Date).AddSeconds([Math]::Max(30, [int]([Math]::Floor($WaitSeconds / 2))))
-    while ((Get-Date) -lt $end -and $nodeId -eq 0 -and $rootId -gt 0) {
-      $q = Invoke-Cdp 'DOM.querySelector' @{ nodeId = $rootId; selector = $spec.selector }
-      if ($q -and $q.result -and [int]$q.result.nodeId -gt 0) { $nodeId = [int]$q.result.nodeId } else { Start-Sleep -Seconds 3 }
+    while ((Get-Date) -lt $end -and $nodeId -eq 0) {
+      # THE DOCUMENT IS RE-READ EVERY TIME ROUND, because node ids belong to the document that produced
+      # them. A desktop app opens on its own splash and navigates to the app a moment later; querying the
+      # first document for the rest of the wait asks a page that no longer exists, and answers "no such
+      # element" for ever. Measured 2026-12-22 in run 51190716343: the row waited 150 s and reported the
+      # control was not offered, and the press step pressed it seconds later.
+      $d2 = Invoke-Cdp 'DOM.getDocument' @{ depth = 1 }
+      if ($d2 -and $d2.result -and $d2.result.root) { $rootId = [int]$d2.result.root.nodeId }
+      if ($rootId -gt 0) {
+        $q = Invoke-Cdp 'DOM.querySelector' @{ nodeId = $rootId; selector = $spec.selector }
+        if ($q -and $q.result -and [int]$q.result.nodeId -gt 0) { $nodeId = [int]$q.result.nodeId; break }
+      }
+      Start-Sleep -Seconds 3
     }
     if ($nodeId -gt 0) {
       $ax = Invoke-Cdp 'Accessibility.getPartialAXTree' @{ nodeId = $nodeId; fetchRelatives = $true }
