@@ -1,0 +1,5 @@
+gate bypassed at 2026-12-22T06:49:48Z
+commit: 2236e4e6b7e2e44220df96ee04280af04850bb51
+branch: main
+reason: generated-copies flaps on an unchanged tree (four consecutive gate runs of one commit: NEW RED, PASS, PASS, NEW RED, nothing edited between them, and each run leaves android/sentrix/assets/index.html modified - a check that writes what it checks). This commit is one workflow file, .github/workflows/lucid-quit-probe.yml, actionlint clean, no duplicate keys, check-workflows ok.
+rules the gate reported: nothing: the gate reported no failing rule when it was bypassed
