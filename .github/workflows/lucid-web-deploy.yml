@@ -360,6 +360,13 @@ jobs:
         # exit code and the sentence printed.
         run: bash tools/release/web-bytes-guard.sh lucid
 
+      - name: This number has not already served other bytes
+        # The bytes guard above refuses a change that moves the build under an unchanged number IN THIS
+        # DEPLOY. This answers the other half: the number was spent by an EARLIER deploy, and the change
+        # needs the next one. Same rule, stated once in tools/release/web-version-spent.sh and applied to
+        # every product that serves a page; the five planted cases live in that file.
+        run: bash tools/release/web-version-spent.sh lucid --package lucid-desk-src/package.json --tree lucid-web --site https://lucid-aethon.pages.dev
+
       - name: version.json carries the product version, not only a build id
         # The download feed reads this field for its web row, and a version.json without it published a
         # null row: the site could only answer "which build" and never "which version". The number comes
