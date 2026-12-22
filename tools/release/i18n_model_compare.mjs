@@ -124,6 +124,14 @@ if (!LONG_JSON) {
     }
     console.log(`${code}: ${ls} same, ${ld} different, ${lr} refused, ${lq} quota`);
     if (lq === sample.length) {
+      /* THE FILE HAS TO CARRY A SUMMARY TOO. The stop path wrote `res` before the summary was built, so a run that
+         ended on 4006 produced a JSON with no summary key at all - a reader that asks for .summary.agreement gets a
+         crash instead of "the pool was empty", which is the same refusal-becomes-nothing shape one layer out. */
+      const askedN0 = same + diff;
+      res.summary = { asked: askedN0, same, different: diff, refused, quota_exhausted: quota,
+        agreement: askedN0 ? +(same / askedN0).toFixed(3) : null,
+        stopped: 'the route is out of its daily free allocation (4006); nothing further was asked',
+        note: 'agreement is the cheap model matching the 70b value after whitespace normalisation; refused and quota cells are not disagreements and are excluded from the denominator' };
       fs.writeFileSync(OUT, JSON.stringify(res, null, 1));
       console.log('STOP: the route is out of its daily free allocation (4006). Rerun after the 00:00 UTC reset.');
       process.exit(2);
