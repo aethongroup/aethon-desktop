@@ -56,8 +56,11 @@ if [ "${1:-}" = "--self-test" ]; then
 del=0
 for a in "$@"; do
   case "$a" in
+    *actions/runs/[0-9]*) printf '{"conclusion":%s}\n' "$(if [ -n "${GH_CONCL:-}" ]; then printf '"%s"' "$GH_CONCL"; else echo null; fi)"; exit 0 ;;
     *actions/runs*) cat "$GH_RUNS"; exit 0 ;;
-    *actions/artifacts*) cat "${GH_ARTIFACTS:-/dev/null}" 2>/dev/null || true; exit 0 ;;
+    *actions/artifacts*)
+      if [ -n "${GH_ARTIFACTS:-}" ]; then printf '%s\n' "$GH_ARTIFACTS"; else echo '{"artifacts":[]}'; fi
+      exit 0 ;;
     *"releases?"*)
       case "${GH_MODE:-ok}" in
         readfail) echo "gh: HTTP 404 Not Found" >&2; exit 1 ;;
@@ -118,6 +121,13 @@ JSON
   # nothing is running, and without this it reads as "not published yet".
   row "an old draft with nothing running is a stopped chain, and it names the missing link" 0 "the sign-in gate" \
     env PATH="$ST/bin:$PATH" bash "$SELF" --repo fixture/repo
+  # The link nobody could see before: a green sign-in gate and nothing that will publish. The stub now answers the
+  # evidence list and a run's conclusion, so this branch is proved from a fixture rather than by the first real
+  # occurrence.
+  row "a green sign-in gate and no publisher is a stopped chain naming the control gate" 0 "the control gate" \
+    env PATH="$ST/bin:$PATH" GH_ARTIFACTS='{"artifacts":[{"workflow_run":{"id":900}}]}' GH_CONCL=success bash "$SELF" --repo fixture/repo
+  row "a sign-in gate that ended without success is a stopped chain naming the gate" 0 "concluded without success" \
+    env PATH="$ST/bin:$PATH" GH_ARTIFACTS='{"artifacts":[{"workflow_run":{"id":900}}]}' GH_CONCL=failure bash "$SELF" --repo fixture/repo
   row "a draft whose chain is still moving is not called stopped" 0 "are in flight" \
     env PATH="$ST/bin:$PATH" GH_RUNLIST='[{"status":"in_progress","displayTitle":"lucid-android-v9.9.9 cut","createdAt":"2026-12-22T03:00:00Z"}]' bash "$SELF" --repo fixture/repo
 
@@ -332,7 +342,7 @@ PYAGE
         else
           GREEN=no; UNREAD=no
           for r in $RUNS; do
-            c=$(gh api "/repos/$REPO/actions/runs/$r" --jq '.conclusion // ""' 2>/dev/null) || { UNREAD=yes; continue; }
+            c=$(gh api "/repos/$REPO/actions/runs/$r" 2>/dev/null | jq -r '.conclusion // ""' 2>/dev/null) || { UNREAD=yes; continue; }
             [ "$c" = success ] && GREEN=yes
           done
           if [ "$GREEN" = yes ]; then
