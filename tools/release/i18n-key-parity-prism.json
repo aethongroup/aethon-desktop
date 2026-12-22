@@ -1,2117 +1,9 @@
 {
  "why": "Known shortfall for prism/desk-src/app, measured by tools/release/i18n-key-parity.mjs (json shape). One entry per string with the number of packs that do not carry it. The count may only shrink: a key short in more packs than recorded, or a key absent from this file, is red on the push that does it.",
- "measured": "2026-12-22T06:23:09.628Z, i18n-key-parity.mjs --web prism/desk-src/app over 99 pack(s) against 644 English key(s): 1282 cell(s) short across 644 string(s).",
+ "measured": "2026-12-15T10:32:06.677Z, i18n-key-parity.mjs --web prism/desk-src/app over 98 pack(s) against 633 English key(s): 630 cell(s) short across 628 string(s).",
  "owner": "the language lane",
  "entries": {
-  "+ Cue": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "+ New project": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "+ Track": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "3-2-1 countdown": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "3s countdown": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "<b>Add media</b>: open the Media tab and import videos, photos or audio.": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "<b>Edit</b>: tap a clip, then split, add text, effects or keyframes.": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "<b>Export</b>: save MP4, WebM or GIF. Everything stays on your device.": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "A PRODUCT OF DATUM TECHNOLOGY GROUP": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "A Product of DATUM Technology Group": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "ALLOWED": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "ASK": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "About & shortcuts": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "About and shortcuts": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Accent": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Accent 2": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Add captions": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Add design layer": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Add layer": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Add lines": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Add reminder": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Add sample clip": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Add scene": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Add source": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Added to media": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Added to timeline": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Added to your media": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Adjust": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Alignment": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "All files access": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Allow": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Allow PRISM to install updates": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Ambient": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Analyzing beats…": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Android needs permission for PRISM to install its own updates. Turn on Allow from this source, then come back.": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Animate": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Appearance": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Arabic title": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Arrow": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "As typed": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Audio": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Audio detached": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Audio only, no video (WAV)": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Audio skipped (unsupported)": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Audio source": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Aurora": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Auto captions": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Auto captions are not available right now. Your audio and captions were not changed.": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Auto captions have reached today's free limit. They come back when it resets at midnight UTC. Your audio and captions were not changed.": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "B&W": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "BLOCKED": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Back": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Back online": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Background": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Balanced": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Battery (run in background)": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Beat markers": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Best quality": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Blend": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Blend mode": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Block": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Blur": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Blur fill": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Blur up": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Boing": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Bold": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Bold title": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Border": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Bottom": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Bounce in": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Boxed": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Bright": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Brightness": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Broadcast": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Brush": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Brush color": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Brush opacity": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Brush size": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Bubble": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Build scenes like OBS: add sources (camera, screen, image, text), drag to arrange, then record the mix. Live RTMP streaming to YouTube/Twitch/TikTok runs from the desktop app.": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "CHECK": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Camera": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Camera + mic": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Cancel": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Cancelled": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Cancelled. Your captions were not changed.": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Canvas background": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Canvas size": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Caption studio": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Caption text": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Captions": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Captions added": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Case": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Center": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Check for updates": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Checking for updates": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Chill": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Chime": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Chipmunk": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Choose a file": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Choose photo": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Chroma key": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Cinema": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Cinematic": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Circle": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Clear paint": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Click": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Clip split": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Close": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Close the broadcast": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Close the creator studio": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Close the photo studio": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Coin": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Cold": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Color": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Colour": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Colours": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Comic": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Connect Google Drive": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Connected": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Contacts": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Continue with GitHub": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Continue with Google": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Continue with email": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Contrast": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Copy": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Copy FX": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Corner cut": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Corners": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Could not add": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Could not reach the update list": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Could not read this subtitle file": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Could not save the file. Tap to try again.": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Could not start: permission denied or not supported": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Creator studio": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Crop": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Curve": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Cut video, add text and shapes, export. All on this device.": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "DATUM PRESENTS": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "DATUM account": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Dark": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Darken": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Date · Place": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Deep": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Default colour": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Delete": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Delete clip": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Delete cue": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Delete layer": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Delete this project? Its media files stay on this device.": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Design layer added": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Difference": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Ding": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Disconnect": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Discount offer": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Display over other apps": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Done": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Download GIF": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Download MP4": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Download PNG": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Download WebM": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Download all": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Download app": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Drag on preview to move the selected layer": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Drag on the canvas to paint. The eraser removes parts of the selected layer.": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Drag to move the selected layer. Tap a layer to select it.": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Draw layer": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Drawing": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Dreamy": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Duck other audio": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Due": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Duplicate": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Duration": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Ease in": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Ease in-out": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Ease out": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Echo": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Edge softness": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Edit": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Effects": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Effects copied": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Effects pasted onto clip": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Emoji": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Encoding": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "End card": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Enter a part length in minutes": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Epic": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Eraser": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Error": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Event invitation": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Event name": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Export": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Export .srt": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Export failed": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Export options": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Export project": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Export ready": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Exported": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Fade": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Fade in": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Fade out": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Fade up": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Faded": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Fast to slow": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Fill": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Filled": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Filter": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Fit": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Flip": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Flip horizontal": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Flip vertical": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Float": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Folder": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Follow for more": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Follow the phone": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Font": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Format": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Frame frozen": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Frame rate": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Free": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Full": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Fullscreen preview": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "GIF has no sound; first 10 seconds only": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Generate music loop": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Get the right canvas for each platform, export, then post it in the platform app. Mark what you did to keep track.": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Glad you are here": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Glitch": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Go!": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Gold": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Gold script": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Google Drive": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Google blocked the connection": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Gradient": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Grayscale": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Grid": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Heart": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Heartbeat": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Hide": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Horn": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Hue": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Ice": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Image": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Image / logo": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Impact": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Import": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Import .srt": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Import subtitles": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Import videos / photos": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "In-point": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Install app": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Intro animation": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Invert": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Iris": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Jazz": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Jump to this cue": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Ken Burns": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Keyframe easing": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Keyframe removed": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Keyframe set": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Language pack unavailable, showing English": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Laser": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Last project restored": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Later": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Layers, masks, filters, text. Real photo editing on your device.": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Left": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Letter spacing": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Licences": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Lighten": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Line": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Line height": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Line strength": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Linear": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Lo-Fi": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Location": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Lock": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Long projects take a while: frames render one by one on your phone.": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Loop": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Lower third": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Lowers other audio while this clip plays": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "MP4 encoder not supported here, using WebM fallback": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Main point goes here": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Marker": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Mask": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Media": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Media replaced": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Microphone": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Microphone unavailable": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Middle": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Minimal": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Minimize": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Mixing audio": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "More": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Motion preset": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Move": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Move clip to another track": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Move the playhead, change a value, tap ◆ to set a keyframe. Values animate between keyframes.": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Multi-select": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Multi-select on: tap clips to add or remove them": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Multiply": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Music": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Music loop added": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Mute": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "N/A": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "NEW": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Navigation": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Neon": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "New": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "New folder name": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "New project created": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "New text": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "No audio in clips": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "No captions yet. Add a cue at the playhead, or paste your script.": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "No clear beats found": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "No media yet. Import videos or photos from your phone, or add a sample clip.": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "No projects yet. Your work saves here on this device.": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "No speech was found in this audio, so nothing was added.": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "No text clips to export": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "No {d} was found on this device.": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "None": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Normal": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Not connected": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Nothing scheduled yet.": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Nothing to add": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Notification": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Notification access": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Notifications": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Nudge": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Nudge clip (Shift 1 s, Ctrl shorten / lengthen)": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "OK": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "OR": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Off": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Offline mode: work is saved on this device": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Offline: your work stays saved on this device": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "On-device stats: only what this app tracked on this device. No account, no upload.": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "One account for every DATUM app. Optional.": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "One style writes to every caption on the timeline. Tap a cue to jump to it.": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Online": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Only $99": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Opacity": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Open": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Open in Drive": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Open settings": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Open your browser or device settings, allow it for PRISM, then come back here.": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Or from your media": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Outline": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Outline width": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Overlay": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "PRISM asks only for access to the files it creates. It cannot see the rest of your Drive.": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "PRISM asks the system when a feature needs access. Status below is what the device reports right now. The install permission is used for one thing: installing this app's own updates.": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "PRISM asks when a feature needs access, and your browser remembers your answer.": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "PRISM could not reach the caption service. Check your connection and try again. Your captions were not changed.": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "PRISM could not read audio from this file. Try a video or an audio file.": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "PRISM transcribes the audio on Cloudflare's servers and adds a caption track. Nothing is sent until you press Transcribe.": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "PRISM was updated": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "PRISM will create a folder called {f} in your Drive.": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "PRISM {v} is ready. You have {cur}.": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "PRISM | DATUM Technology Group": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Paint": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Paint mode: drag on the preview to draw": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Pan down": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Pan left": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Pan right": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Pan up": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Panel": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Paste FX": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Paste SRT subtitles (timings kept) or one line per caption (lines start at the playhead).": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Paste script": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Pause": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Paused": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Permissions": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Photo": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Photo exports": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Photo slideshow": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Photo studio": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Photo tools": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Pick a file from this device and PRISM will upload it into its folder in your Drive.": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Pill": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Pixelate": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Play": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Play / Pause": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Pop": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Position": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Position X": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Position Y": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Position presets": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Posted": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Posts marked": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Prepare export": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Preparing the audio…": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Preparing…": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Preset": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Presets": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Product name": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Product promotion": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Project duplicated": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Project name": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Project opened": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Project saved on this device": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Project templates": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Projects": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Publish": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Pulse": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Quality": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Quick tip": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Quote card": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Recent activity": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Reconnect": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Record": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Record mix": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Recording voiceover… tap 🎙 to stop": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Recordings": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Recording…": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Rectangle": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Redo": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Reels intro": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
   "Refresh": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Reminder title": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Rendering frames": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Rendering part": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Replace": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Reset": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Reset FX": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Resolution": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Resume": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Retro": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Retry": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Reverse": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Reversed: video and export audio run backwards; live preview shows frames only, muted": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Right": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Ripple delete": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Riser": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Robot": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Rotate": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Rotation": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Rounded": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "SALE": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Sample failed: ": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Sample photo": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Saturation": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Save JPG to media": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Save PNG and add to timeline": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Save PNG frame": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Save PNG to media": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Saved on this device. Tap a project to open it.": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Saved to Drive": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Saved to media": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Saved to {p}": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Saving…": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Scale": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Scene": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Schedule": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Screen": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Screen + camera bubble": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Screen capture": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Screen recording needs screen access that Android only gives to a native recorder.": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Search": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Seconds per line": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Select a clip first": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Select a cue first": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Select clip & move playhead": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Send a file": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Sending to: {f} in your Drive": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Sepia": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Settings": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Shadow": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Shadow blur": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Shake": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Shape": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Share": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Shop now": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Show / hide layer": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Show the whole timeline": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Shown once per device.": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Shutter": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Sign in": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Sign out": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Size": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Slide from bottom": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Slide from left": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Slide from right": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Slide from top": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Slide in": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Slideshow from photos": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Slow to fast": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Slow-mo middle": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Small file": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Snare": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Something went wrong. Your project is safe.": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Sound effect added": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Sound effects": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Speech bubble": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Speed": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Speed ramp": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Spin": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Spin in": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Split": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Split all": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Split and export each part": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Split at playhead": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Split into parts": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Square 1:1": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Star": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Start": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Start preview": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Stats": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Step 1": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Step 2": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Step 3": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Sticker": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Stickers": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Stop and add to media": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Stop preview": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Stop recording": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Stop the recording first": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Storage & files": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Story announcement": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Studio": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Subscribe": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Subtitle": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Subtitle here": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Sunset": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Swipe": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Swipe up": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "T Text": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Tap a file to add it at the playhead.": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Temperature": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Templates": {
    "packs": 2,
    "class": "keyset_drift"
   },
@@ -2119,463 +11,2507 @@
    "packs": 2,
    "class": "keyset_drift"
   },
-  "Text": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Text content": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Text templates": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Text track": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Thanks for watching": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "That audio is {d} minutes long. Auto captions handle up to {m} minutes, so nothing was sent.": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence.": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "The connection did not finish. Try again.": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "The download did not match its checksum, so it was deleted": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "The transcriber failed on this audio. Your captions were not changed.": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "This combination is not readable: {pairs}. The minimum is 4.5:1. It is shown, but it is not saved, so the last readable setting stays.": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "This page cannot ask for access here. Open PRISM from its https link or the installed app.": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "This panel": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "This project has no audio yet. Import a video or an audio file first.": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "This template needs an empty timeline": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "TikTok hook": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Timeline is empty. Add media first.": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Tint": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Title intro": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Tolerance": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Top": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Track": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Track is locked": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Transcribe": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Transcribing part {n} of {t}… {s}s": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Transform": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Transition in": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Transition out": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Triangle": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Trim the start (Shift 1 s)": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Try a sample photo": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Try again": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Tutorial steps": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Typewriter": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "UPPERCASE": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Undo": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Undo / Redo": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Undo stroke": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Untitled Project": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Up to 50% off": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Up to {m} minutes of audio per run, about 35 seconds per 2 minutes. Nothing is uploaded until you press Transcribe.": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Upbeat": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Update available": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Update downloaded and verified": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Update now": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Upload failed": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Uploading {p}%": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Uploads": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Usage access": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Vertical 9:16": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Vertical story": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Video": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Video & Design Studio": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Video exports": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Vignette": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Vivid": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Voice": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Voiceover": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Volume": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Wait for it…": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Warm": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Waveform zoom": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Weight": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Welcome": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Welcome back": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Welcome to PRISM": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Whoosh": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Wide 16:9": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Wipe": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Wobble": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Words per card": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "You are invited": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "You are on the latest version ({v})": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "You enter your password on the secure DATUM page, never inside this app.": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "YouTube Short": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Your Drive connection expired. Reconnect to finish this upload.": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Your title": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Zap": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Zoom": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Zoom in": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "Zoom out": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "by DATUM": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "cue": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "cues": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "keys": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "minutes": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "not saved": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "saved": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "text on background": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "text on panel": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "total": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "{d} access was denied. Allow it in your device, browser or app settings, then tap Retry.": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "{d} is being used by another app. Close it and try again.": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "{n} beat markers added": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "{n} captions added": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "{n} clips deleted": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "{n} clips duplicated": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "العربية": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
   "— Author": {
-   "packs": 2,
+   "packs": 1,
    "class": "keyset_drift"
   },
   "“A great quote goes here.”": {
-   "packs": 2,
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "{d} access was denied. Allow it in your device, browser or app settings, then tap Retry.": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "{d} is being used by another app. Close it and try again.": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "{n} beat markers added": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "{n} captions added": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "{n} clips deleted": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "{n} clips duplicated": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "+ Cue": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "+ New project": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "+ Track": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "<b>Add media</b>: open the Media tab and import videos, photos or audio.": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "<b>Edit</b>: tap a clip, then split, add text, effects or keyframes.": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "<b>Export</b>: save MP4, WebM or GIF. Everything stays on your device.": {
+   "packs": 1,
    "class": "keyset_drift"
   },
   "⏺  Record": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "ⓘ  About & shortcuts": {
-   "packs": 2,
+   "packs": 1,
    "class": "keyset_drift"
   },
   "◆ Keyframe at playhead": {
-   "packs": 2,
+   "packs": 1,
    "class": "keyset_drift"
   },
   "◐  Light / dark": {
-   "packs": 2,
+   "packs": 1,
    "class": "keyset_drift"
   },
   "♪ Detach audio": {
-   "packs": 2,
+   "packs": 1,
    "class": "keyset_drift"
   },
   "✏ Design": {
-   "packs": 2,
+   "packs": 1,
    "class": "keyset_drift"
   },
   "✦ Sticker": {
-   "packs": 2,
+   "packs": 1,
    "class": "keyset_drift"
   },
   "❄ Freeze frame": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
    "packs": 1,
    "class": "keyset_drift"
   },
-  "No build for this platform": {
+  "3-2-1 countdown": {
    "packs": 1,
    "class": "keyset_drift"
   },
-  "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.": {
+  "3s countdown": {
    "packs": 1,
    "class": "keyset_drift"
   },
-  "Up to date": {
+  "A Product of DATUM Technology Group": {
    "packs": 1,
    "class": "keyset_drift"
   },
-  "Update check failed": {
+  "A PRODUCT OF DATUM TECHNOLOGY GROUP": {
    "packs": 1,
    "class": "keyset_drift"
   },
-  "Update ready": {
+  "About & shortcuts": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "About and shortcuts": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Accent": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Accent 2": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Add captions": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Add design layer": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Add layer": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Add lines": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Add reminder": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Add sample clip": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Add scene": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Add source": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Added to media": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Added to timeline": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Added to your media": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Adjust": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Alignment": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "All files access": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Allow PRISM to install updates": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "ALLOWED": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Ambient": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Analyzing beats…": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Android needs permission for PRISM to install its own updates. Turn on Allow from this source, then come back.": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Animate": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Appearance": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Arabic title": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Arrow": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "As typed": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "ASK": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Audio": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Audio detached": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Audio only, no video (WAV)": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Audio skipped (unsupported)": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Audio source": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Aurora": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Auto captions": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Auto captions are not available right now. Your audio and captions were not changed.": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "B&W": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Back": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Back online": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Background": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Balanced": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Battery (run in background)": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Beat markers": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Best quality": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Blend": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Blend mode": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Block": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "BLOCKED": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Blur": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Blur fill": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Blur up": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Boing": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Bold": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Bold title": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Border": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Bottom": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Bounce in": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Boxed": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Bright": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Brightness": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Broadcast": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Brush": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Brush color": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Brush opacity": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Brush size": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Bubble": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Build scenes like OBS: add sources (camera, screen, image, text), drag to arrange, then record the mix. Live RTMP streaming to YouTube/Twitch/TikTok runs from the desktop app.": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "by DATUM": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Camera": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Camera + mic": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Cancel": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Cancelled": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Cancelled. Your captions were not changed.": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Canvas background": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Canvas size": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Caption studio": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Caption text": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Captions": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Captions added": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Case": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Center": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "CHECK": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Check for updates": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Checking for updates": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Chill": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Chime": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Chipmunk": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Choose a file": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Choose photo": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Chroma key": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Cinema": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Cinematic": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Circle": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Clear paint": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Click": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Clip split": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Close": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Close the broadcast": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Close the creator studio": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Close the photo studio": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Coin": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Cold": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Color": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Colour": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Colours": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Comic": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Connect Google Drive": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Connected": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Contacts": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Continue with email": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Continue with GitHub": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Continue with Google": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Contrast": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Copy": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Copy FX": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Corner cut": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Corners": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Could not add": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Could not reach the update list": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Could not read this subtitle file": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Could not save the file. Tap to try again.": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Could not start: permission denied or not supported": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Creator studio": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Crop": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "cue": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "cues": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Curve": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Cut video, add text and shapes, export. All on this device.": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Dark": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Darken": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Date · Place": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "DATUM account": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "DATUM PRESENTS": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Deep": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Default colour": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Delete": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Delete clip": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Delete cue": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Delete layer": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Delete this project? Its media files stay on this device.": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Design layer added": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Difference": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Ding": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Disconnect": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Discount offer": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Display over other apps": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Done": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Download all": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Download app": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Download GIF": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Download MP4": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Download PNG": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Download WebM": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Drag on preview to move the selected layer": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Drag on the canvas to paint. The eraser removes parts of the selected layer.": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Drag to move the selected layer. Tap a layer to select it.": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Draw layer": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Drawing": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Dreamy": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Duck other audio": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Due": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Duplicate": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Duration": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Ease in": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Ease in-out": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Ease out": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Echo": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Edge softness": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Edit": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Effects": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Effects copied": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Effects pasted onto clip": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Emoji": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Encoding": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "End card": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Enter a part length in minutes": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Epic": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Eraser": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Error": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Event invitation": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Event name": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Export": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Export .srt": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Export failed": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Export options": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Export project": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Export ready": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Exported": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Fade": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Fade in": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Fade out": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Fade up": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Faded": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Fast to slow": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Fill": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Filled": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Filter": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Fit": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Flip": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Flip horizontal": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Flip vertical": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Float": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Folder": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Follow for more": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Follow the phone": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Font": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Format": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Frame frozen": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Frame rate": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Free": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Full": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Fullscreen preview": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Generate music loop": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Get the right canvas for each platform, export, then post it in the platform app. Mark what you did to keep track.": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "GIF has no sound; first 10 seconds only": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Glad you are here": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Glitch": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Go!": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Gold": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Gold script": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Google blocked the connection": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Google Drive": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Gradient": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Grayscale": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Grid": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Heart": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Heartbeat": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Hide": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Horn": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Hue": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "ⓘ  About & shortcuts": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Ice": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Image / logo": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Impact": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Import": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Import .srt": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Import subtitles": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Import videos / photos": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "In-point": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Install app": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Intro animation": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Invert": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Iris": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Jazz": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Jump to this cue": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Ken Burns": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Keyframe easing": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Keyframe removed": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Keyframe set": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "keys": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Laser": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Last project restored": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Later": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Layers, masks, filters, text. Real photo editing on your device.": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Left": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Letter spacing": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Licences": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Lighten": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Line": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Line height": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Line strength": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Linear": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Lo-Fi": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Location": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Lock": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Long projects take a while: frames render one by one on your phone.": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Loop": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Lower third": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Lowers other audio while this clip plays": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Main point goes here": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Marker": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Mask": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Media": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Media replaced": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Microphone": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Microphone unavailable": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Middle": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Minimal": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "minutes": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Mixing audio": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "More": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Motion preset": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Move": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Move clip to another track": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Move the playhead, change a value, tap ◆ to set a keyframe. Values animate between keyframes.": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "MP4 encoder not supported here, using WebM fallback": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Multi-select": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Multi-select on: tap clips to add or remove them": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Multiply": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Music": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Music loop added": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Mute": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "N/A": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Navigation": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Neon": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "New": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "NEW": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "New folder name": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "New project created": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "New text": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "No {d} was found on this device.": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "No audio in clips": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "No captions yet. Add a cue at the playhead, or paste your script.": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "No clear beats found": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "No media yet. Import videos or photos from your phone, or add a sample clip.": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "No projects yet. Your work saves here on this device.": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "No speech was found in this audio, so nothing was added.": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "No text clips to export": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "None": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Normal": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Not connected": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "not saved": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Nothing scheduled yet.": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Nothing to add": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Notification": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Notification access": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Notifications": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Nudge": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Nudge clip (Shift 1 s, Ctrl shorten / lengthen)": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Off": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Offline mode: work is saved on this device": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Offline: your work stays saved on this device": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "OK": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "On-device stats: only what this app tracked on this device. No account, no upload.": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "One account for every DATUM app. Optional.": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "One style writes to every caption on the timeline. Tap a cue to jump to it.": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Online": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Only $99": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Opacity": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Open": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Open in Drive": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Open settings": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "OR": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Or from your media": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Outline": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Outline width": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Overlay": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Paint": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Paint mode: drag on the preview to draw": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Pan down": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Pan left": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Pan right": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Pan up": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Panel": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Paste FX": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Paste script": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Paste SRT subtitles (timings kept) or one line per caption (lines start at the playhead).": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Pause": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Paused": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Photo exports": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Photo slideshow": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Photo studio": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Photo tools": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Pick a file from this device and PRISM will upload it into its folder in your Drive.": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Pill": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Pixelate": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Play": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Play / Pause": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Pop": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Position": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Position presets": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Position X": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Position Y": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Posted": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Posts marked": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Prepare export": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Preparing the audio…": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Preparing…": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Preset": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Presets": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "PRISM {v} is ready. You have {cur}.": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "PRISM | DATUM Technology Group": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "PRISM asks only for access to the files it creates. It cannot see the rest of your Drive.": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "PRISM could not reach the caption service. Check your connection and try again. Your captions were not changed.": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "PRISM could not read audio from this file. Try a video or an audio file.": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "PRISM transcribes the audio on Cloudflare's servers and adds a caption track. Nothing is sent until you press Transcribe.": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "PRISM will create a folder called {f} in your Drive.": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Product name": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Product promotion": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Project duplicated": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Project name": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Project opened": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Project saved on this device": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Project templates": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Projects": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Publish": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Pulse": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Quality": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Quick tip": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Quote card": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Recent activity": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Reconnect": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Record": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Record mix": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Recording voiceover… tap 🎙 to stop": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Recording…": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Recordings": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Rectangle": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Redo": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Reels intro": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Reminder title": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Rendering frames": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Rendering part": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Replace": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Reset": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Reset FX": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Resolution": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Resume": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Retro": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Retry": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Reverse": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Reversed: video and export audio run backwards; live preview shows frames only, muted": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Right": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Ripple delete": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Riser": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Robot": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Rotate": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Rotation": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Rounded": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "SALE": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Saturation": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Save JPG to media": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Save PNG and add to timeline": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Save PNG frame": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Save PNG to media": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "saved": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Saved on this device. Tap a project to open it.": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Saved to {p}": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Saved to Drive": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Saved to media": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Saving…": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Scale": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Scene": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Schedule": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Screen": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Screen + camera bubble": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Screen capture": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Screen recording needs screen access that Android only gives to a native recorder.": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Search": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Seconds per line": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Select a clip first": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Select a cue first": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Select clip & move playhead": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Send a file": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Sending to: {f} in your Drive": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Sepia": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Shadow": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Shadow blur": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Shake": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Shape": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Share": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Shop now": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Show / hide layer": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Show the whole timeline": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Shown once per device.": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Shutter": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Sign in": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Sign out": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Size": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Slide from bottom": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Slide from left": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Slide from right": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Slide from top": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Slide in": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Slideshow from photos": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Slow to fast": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Slow-mo middle": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Small file": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Snare": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Something went wrong. Your project is safe.": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Sound effect added": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Sound effects": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Speech bubble": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Speed": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Speed ramp": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Spin": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Spin in": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Split": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Split all": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Split and export each part": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Split at playhead": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Split into parts": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Square 1:1": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Star": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Start": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Start preview": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Stats": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Step 1": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Step 2": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Step 3": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Sticker": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Stickers": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Stop and add to media": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Stop preview": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Stop recording": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Stop the recording first": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Storage & files": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Story announcement": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Subscribe": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Subtitle": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Subtitle here": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Sunset": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Swipe": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Swipe up": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "T Text": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Tap a file to add it at the playhead.": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Temperature": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Templates": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Text": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Text content": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "text on background": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "text on panel": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Text templates": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Text track": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Thanks for watching": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "That audio is {d} minutes long. Auto captions handle up to {m} minutes, so nothing was sent.": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "The connection did not finish. Try again.": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "The download did not match its checksum, so it was deleted": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "The transcriber failed on this audio. Your captions were not changed.": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "This combination is not readable: {pairs}. The minimum is 4.5:1. It is shown, but it is not saved, so the last readable setting stays.": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "This page cannot ask for access here. Open PRISM from its https link or the installed app.": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "This panel": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "This project has no audio yet. Import a video or an audio file first.": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "This template needs an empty timeline": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "TikTok hook": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Timeline is empty. Add media first.": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Tint": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Title intro": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Tolerance": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Top": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "total": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Track": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Track is locked": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Transcribe": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Transcribing part {n} of {t}… {s}s": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Transform": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Transition in": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Transition out": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Triangle": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Trim the start (Shift 1 s)": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Try a sample photo": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Try again": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Tutorial steps": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Typewriter": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Undo": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Undo / Redo": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Undo stroke": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Untitled Project": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Up to {m} minutes of audio per run, about 35 seconds per 2 minutes. Nothing is uploaded until you press Transcribe.": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Up to 50% off": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Upbeat": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Update available": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Update downloaded and verified": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Update now": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Upload failed": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Uploading {p}%": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Uploads": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "UPPERCASE": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Usage access": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Vertical 9:16": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Vertical story": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Video": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Video & Design Studio": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Video exports": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Vignette": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Vivid": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Voice": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Voiceover": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Volume": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Wait for it…": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Warm": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Waveform zoom": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Weight": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Welcome": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Welcome back": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Welcome to PRISM": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Whoosh": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Wide 16:9": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Wipe": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Wobble": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "You are invited": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "You are on the latest version ({v})": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "You enter your password on the secure DATUM page, never inside this app.": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Your Drive connection expired. Reconnect to finish this upload.": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Your title": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "YouTube Short": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Zap": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Zoom": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Zoom in": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Zoom out": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "العربية": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Open your browser or device settings, allow it for PRISM, then come back here.": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Allow": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Settings": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Permissions": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "PRISM asks the system when a feature needs access. Status below is what the device reports right now. The install permission is used for one thing: installing this app's own updates.": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "PRISM asks when a feature needs access, and your browser remembers your answer.": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Photo": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Studio": {
    "packs": 1,
    "class": "keyset_drift"
   }
