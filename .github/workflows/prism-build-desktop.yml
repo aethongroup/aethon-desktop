@@ -142,6 +142,15 @@ jobs:
             exit 1
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
+      - name: No carried caption cell ships without having been read
+        shell: bash
+        # A carried translation is one that was translated from an older sentence and moved onto a new one.
+        # On 2026-12-21, 107 of them landed on PRISM's two plainer caption sentences and nobody read them; 35
+        # were wrong in meaning, including one that was corporate text about an oil block. The gate refuses a
+        # carried cell with no audit entry, and one judged not-a-translation with no decision saying what will
+        # replace it. It runs here, before anything is packaged, because a gate that runs after the publish has
+        # already shipped the thing it exists to stop.
+        run: python3 tools/release/prism-caption-carried-gate.py --tree .
       - name: Take the payload the manifest names, and prove its bytes
         id: payload
         shell: bash

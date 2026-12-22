@@ -1,0 +1,1214 @@
+{
+ "what": "PRISM's two plainer caption sentences, audited after they were carried onto the new keys on 2026-12-21",
+ "why": "the carry moved the previous wording's translations onto the new sentences; nothing had fact-tested them, and they were live in the app",
+ "sentences": {
+  "S1": "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+  "S2": "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
+ },
+ "method": "each carried value was back-translated to English by the same route and read by hand against the sentence's facts; tools/release/prism-caption-fact-test.py is the mechanical first pass and its selftest carries the planted cases",
+ "counts": {
+  "cells": 107,
+  "hand": {
+   "pass": 35,
+   "imprecise": 37,
+   "wrong": 35
+  },
+  "tool": {
+   "pass": 33,
+   "incomplete": 57,
+   "not-a-translation": 17
+  }
+ },
+ "notable": [
+  "kk/S2 is corporate text about an oil block in the South Torgay basin - not a translation of anything",
+  "pa/S2 is a copyright line about tattoo art",
+  "xh/S2 tells the reader to select one to three clips and delete them from the video",
+  "ps/S2 says the .srt is written without a signal for every spoken line, a negation that reverses the fact",
+  "hy/S2, eu/S2 and ku/S2 change one to three words to one or three; my/S2 to three to five letters; sm/S2 to one third of the words",
+  "zu/S1 says export writes a single .srt for all subtitles, the opposite of the sentence"
+ ],
+ "cells": {
+  "S1|af": {
+   "locale": "af",
+   "sentence": "S1",
+   "hand": "pass",
+   "tool": "pass",
+   "reasons": [],
+   "value": "Hierdie projek het {n} onderskrifbane, dus skryf die uitvoer een .srt per baan, vernoem na die baan. 'n Speler wat een lêer met twee sprekers gegee word, sal albei terselfdertyd wys.",
+   "back_translation": "This project has {n} subtitle tracks, so write the output one .srt file per track, named after the track. A player given one file with two speakers will show both simultaneously."
+  },
+  "S1|am": {
+   "locale": "am",
+   "sentence": "S1",
+   "hand": "imprecise",
+   "tool": "incomplete",
+   "reasons": [
+    "srt",
+    "speaker",
+    "same-time"
+   ],
+   "value": "ይህ ፕሮጀክት {n} ካፒሽን ትራኮችን አለው፣ እንደሆነም ኤክስፖርቱ በትራክ ስም አንድ ስርት ለአንድ ትራክ ስራያል። አንድ ፈለጋ ሁለት ንግጎችን በአንድ ፋይል ያገኘ ቢሆን ሁለቱንም አንድ ላይ ያሳያል።",
+   "back_translation": "This project has caption tracks, namely one subtitle per one track file. If one finds two captions in one file it will display both on top of each other."
+  },
+  "S1|ar": {
+   "locale": "ar",
+   "sentence": "S1",
+   "hand": "pass",
+   "tool": "incomplete",
+   "reasons": [
+    "same-time"
+   ],
+   "value": "المشروع ده فيه {n} مسارات ترجمة، فالتصدير بيكتب ملف srt لكل مسار باسمه. لو الملف فيه اتنين بيتكلموا مع بعض، المشغّل هيعرضهم فوق بعض.",
+   "back_translation": "This project has {n} translation tracks, so on export it writes an srt file for each track with its name. If a file has two people talking to each other, the player will display them on top of each other."
+  },
+  "S1|az": {
+   "locale": "az",
+   "sentence": "S1",
+   "hand": "pass",
+   "tool": "pass",
+   "reasons": [],
+   "value": "Bu layihədə {n} subtitr yoludur, buna görə eksport hər bir yol üçün yolun adı ilə adlandırılmış bir .srt fayl yazır. Bir oynatcıya iki danışan olan bir fayl verilsə, hər ikisini eyni anda göstərər.",
+   "back_translation": "This project has {n} subtitle tracks, so export writes a .srt file named after each track. If a player is given a file with two speakers, it will display both at the same time."
+  },
+  "S1|bn": {
+   "locale": "bn",
+   "sentence": "S1",
+   "hand": "imprecise",
+   "tool": "incomplete",
+   "reasons": [
+    "srt"
+   ],
+   "value": "এই প্রকল্পটিতে {n} বর্ণনা ট্র্যাক রয়েছে, তাই রপ্তানি প্রতিটি ট্র্যাকের নামে একটি ফাইল লিখে, একটি প্লেয়ার যদি একটি ফাইলে দুইজন বক্তা পায় তবে একসাথে উভয়ই দেখাবে",
+   "back_translation": "This project has {n} description tracks, so export will write one file per track name, and if a player encounters two speakers in one file, it will show both together"
+  },
+  "S1|bs": {
+   "locale": "bs",
+   "sentence": "S1",
+   "hand": "imprecise",
+   "tool": "incomplete",
+   "reasons": [
+    "speaker",
+    "same-time"
+   ],
+   "value": "Ovaj projekat ima {n} natpise, tako da izvoz piše jedan .srt po stazi, nazvanu po stazi.",
+   "back_translation": "This project has {n} captions, so export writes one .srt per track, named after the track."
+  },
+  "S1|ceb": {
+   "locale": "ceb",
+   "sentence": "S1",
+   "hand": "imprecise",
+   "tool": "incomplete",
+   "reasons": [
+    "speaker",
+    "same-time"
+   ],
+   "value": "Kini nga proyekto adunay {n} subtitles tracks, sa diha nga ang export nag-usab usa ka .srt matag track, nga gitawag sa ngalan sa track.",
+   "back_translation": "This project has {n} subtitle tracks, when the export changes it creates one .srt file for each track, named after the track name."
+  },
+  "S1|cs": {
+   "locale": "cs",
+   "sentence": "S1",
+   "hand": "imprecise",
+   "tool": "incomplete",
+   "reasons": [
+    "speaker",
+    "same-time"
+   ],
+   "value": "Tento projekt má stopy {n} titulků, takže export píše jednu .srt na stopu, pojmenovanou po stopě.",
+   "back_translation": "This project has {n} subtitle tracks, so export writes one .srt per track, named after the track."
+  },
+  "S1|cy": {
+   "locale": "cy",
+   "sentence": "S1",
+   "hand": "pass",
+   "tool": "pass",
+   "reasons": [],
+   "value": "Mae gan y prosiect hwn {n} traciau teitl, felly mae'r allforio yn ysgrifennu un .srt fesul trac, wedi'u henwi ar ôl y trac. Bydd chwaraewr a roddwyd un ffeil iddo gyda dwy siaradwr yn eu dangos ill dau ar unwaith.",
+   "back_translation": "This project has {n} title tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers will display both at once."
+  },
+  "S1|da": {
+   "locale": "da",
+   "sentence": "S1",
+   "hand": "imprecise",
+   "tool": "incomplete",
+   "reasons": [
+    "speaker",
+    "same-time"
+   ],
+   "value": "Dette projekt har {n} undertekster spor, så eksporten skriver en .srt pr. spor, opkaldt efter sporet.",
+   "back_translation": "This project has {n} subtitle tracks, so the export will write one .srt per track, named after the track."
+  },
+  "S1|eo": {
+   "locale": "eo",
+   "sentence": "S1",
+   "hand": "pass",
+   "tool": "pass",
+   "reasons": [],
+   "value": "Ĉi tiu projekto havas {n} subtitol-trakoj, do la eksporto skribas unu .srt por trako, nomitan laŭ la trako. Ludilo donita unu dosieron kun du parolantoj montrus ambaŭ samtempe.",
+   "back_translation": "This project has {n} subtitle tracks, so export writes one .srt per track, named after the track. A player given one file with two speakers would show both at the same time."
+  },
+  "S1|es": {
+   "locale": "es",
+   "sentence": "S1",
+   "hand": "pass",
+   "tool": "pass",
+   "reasons": [],
+   "value": "Este proyecto tiene {n} pistas de subtítulos, por lo que la exportación escribe un archivo .srt por pista, nombrado según la pista. Un reproductor que reciba un archivo con dos oradores mostraría ambos al mismo tiempo.",
+   "back_translation": "This project has {n} subtitle tracks, so export writes one .srt file per track, named by track. A player receiving a file with two speakers would display both at the same time."
+  },
+  "S1|et": {
+   "locale": "et",
+   "sentence": "S1",
+   "hand": "imprecise",
+   "tool": "incomplete",
+   "reasons": [
+    "speaker",
+    "same-time"
+   ],
+   "value": "Sellel projektil on {n} subtiitrid, nii et eksport kirjutab ühe .srt-i rada kohta, mis on nime saanud trahvi järgi.",
+   "back_translation": "This project has {n} subtitles, so export will write one .srt track per, named after the fine."
+  },
+  "S1|fr": {
+   "locale": "fr",
+   "sentence": "S1",
+   "hand": "pass",
+   "tool": "pass",
+   "reasons": [],
+   "value": "Ce projet comporte {n} pistes de légendes, l'exportation écrit donc un fichier .srt par piste, nommé d'après la piste. Un lecteur qui reçoit un fichier avec deux intervenants affichera les deux en même temps.",
+   "back_translation": "This project has {n} legend tracks, so export writes one .srt file per track, named after the track. A player receiving a file with two speakers will display both at the same time."
+  },
+  "S1|ga": {
+   "locale": "ga",
+   "sentence": "S1",
+   "hand": "pass",
+   "tool": "pass",
+   "reasons": [],
+   "value": "Tá {n} rian theidil ag an tionscadal seo, mar sin scríobhann an eisiúint .srt amháin in aghaidh gach rian, ainmnithe i ndiaidh na rian. Taispeánfaidh imreoir a bhfuil comhad amháin aige le dhá chainteoir iad araon ag an am céanna.",
+   "back_translation": "This project has {n} audio tracks, so the release writes one .srt file per track, named after the track. A player with one file and two speakers will display them both at the same time."
+  },
+  "S1|gl": {
+   "locale": "gl",
+   "sentence": "S1",
+   "hand": "pass",
+   "tool": "pass",
+   "reasons": [],
+   "value": "Este proxecto ten {n} pistas de subtítulos, polo que a exportación escribe un .srt por pista, nomeado segundo a pista. Un reprodutor dado un ficheiro con dous falantes amosaría ambos ao mesmo tempo.",
+   "back_translation": "This project has {n} subtitle tracks, so export writes one .srt per track, named by track. A player given a file with two speakers would show both at the same time."
+  },
+  "S1|ha": {
+   "locale": "ha",
+   "sentence": "S1",
+   "hand": "wrong",
+   "tool": "not-a-translation",
+   "reasons": [
+    "never names tracks"
+   ],
+   "value": "Aikin wannan ya {n} jerin sunayen, don haka fitowar sauti ta rubuta daya fayil .srt kowace jerin, mai suna bayan jerin. Mai wakiltar da aka baiwa fayil daya da masu magana biyu zai nuna su gaba daya.",
+   "back_translation": "This task has {n} lists, so the audio output will write one .srt file per list, named after the list. The representative given one file with two speakers will show them all together.",
+   "decision": "fresh retranslation of the current English sentence is queued and will be marked awaiting native review; it is blocked on PRISM's share of the day at the translate door (product_cap_reached, 2026-12-21), and this cell stands in the meantime because the alternative on the table was English under a locale label"
+  },
+  "S1|haw": {
+   "locale": "haw",
+   "sentence": "S1",
+   "hand": "wrong",
+   "tool": "incomplete",
+   "reasons": [
+    "per-each",
+    "speaker",
+    "same-time"
+   ],
+   "value": "He pahuhopu kēia me {n} ala helu ʻōlelo, nā lā, ka hoʻoponopono ʻana i kuʻu ai i ka .srt ʻia ma ka ala, i kapa ʻia ma ka ala. He pāʻani i hoʻoponopono ʻia me kahi faila me nā leʻa ʻelua e hoʻokahi ʻia ana ma ka manawa ʻē aʻe.",
+   "back_translation": "This contains {n} language tracks, days, editing my .srt file on the path, named on the path. It is a game edited with a file with two tabs merged at a time.",
+   "decision": "fresh retranslation of the current English sentence is queued and will be marked awaiting native review; it is blocked on PRISM's share of the day at the translate door (product_cap_reached, 2026-12-21), and this cell stands in the meantime because the alternative on the table was English under a locale label"
+  },
+  "S1|hr": {
+   "locale": "hr",
+   "sentence": "S1",
+   "hand": "pass",
+   "tool": "pass",
+   "reasons": [],
+   "value": "Ovaj projekt ima {n} titlovnih tragova, pa izvoz piše jedan .srt po tragu, nazvan po tragu. Reproduktor koji prima jedan datoteku s dva govornika prikazivao bi oba istovremeno.",
+   "back_translation": "This project has {n} title tracks, so export writes one .srt per track, named after the track. A player that takes one file with two speakers would display both simultaneously."
+  },
+  "S1|ht": {
+   "locale": "ht",
+   "sentence": "S1",
+   "hand": "wrong",
+   "tool": "incomplete",
+   "reasons": [
+    "speaker",
+    "same-time"
+   ],
+   "value": "Pwojè sa a gen {n} pist kaptyon, kidonk ekspòtasyon an ekri yon .srt pou chak pist, apye sou non pist la. Yon jwe ki bay yon fichye ak de pale yo pral montre toude twa.",
+   "back_translation": "This project has {n} caption tracks, so the export will write a .srt for each track, based on the track name. A player given a file with two languages will show all three.",
+   "decision": "fresh retranslation of the current English sentence is queued and will be marked awaiting native review; it is blocked on PRISM's share of the day at the translate door (product_cap_reached, 2026-12-21), and this cell stands in the meantime because the alternative on the table was English under a locale label"
+  },
+  "S1|hu": {
+   "locale": "hu",
+   "sentence": "S1",
+   "hand": "imprecise",
+   "tool": "incomplete",
+   "reasons": [
+    "named",
+    "speaker",
+    "same-time"
+   ],
+   "value": "Ez a projekt {n} feliratokkal rendelkezik, így az export egy .srt-t ír a pályánként, a pályára utalva.",
+   "back_translation": "This project has {n} captions, so export writes a .srt per track, referencing the track."
+  },
+  "S1|ig": {
+   "locale": "ig",
+   "sentence": "S1",
+   "hand": "wrong",
+   "tool": "not-a-translation",
+   "reasons": [
+    "never names tracks"
+   ],
+   "value": "Ọrụ a nwere {n} ụzọ akụkụ, ya mere mbupụ a na-ede otu .srt kwa ụzọ, a na-akpọ ya aha ụzọ ahụ. Onye na-egwu ihe nkiri a nyere otu faịlụ na ndị na-ekwu okwu abụọ ga-egosi ha abụọ n'otu oge.",
+   "back_translation": "This job has {n} side tasks, so this export writes one .srt file per task, named after the task name. The video player provided will display one file and two speakers will show them both at the same time.",
+   "decision": "fresh retranslation of the current English sentence is queued and will be marked awaiting native review; it is blocked on PRISM's share of the day at the translate door (product_cap_reached, 2026-12-21), and this cell stands in the meantime because the alternative on the table was English under a locale label"
+  },
+  "S1|is": {
+   "locale": "is",
+   "sentence": "S1",
+   "hand": "wrong",
+   "tool": "incomplete",
+   "reasons": [
+    "speaker",
+    "same-time"
+   ],
+   "value": "Þessi verkefni innihalda {n} textaspára, þannig að útflutningurinn skrifar einn .srt skrá fyrir hvern spára, nefnd eftir spáranum. Leikjari sem fær einn skrá með tvo talmenn mun sýna báða í einu.",
+   "back_translation": "This project contains {n} text tracks, so the export writes one .srt file per track, named after the track. A player that receives one file with two language tracks will display both as one.",
+   "decision": "fresh retranslation of the current English sentence is queued and will be marked awaiting native review; it is blocked on PRISM's share of the day at the translate door (product_cap_reached, 2026-12-21), and this cell stands in the meantime because the alternative on the table was English under a locale label"
+  },
+  "S1|ja": {
+   "locale": "ja",
+   "sentence": "S1",
+   "hand": "pass",
+   "tool": "incomplete",
+   "reasons": [
+    "srt"
+   ],
+   "value": "このプロジェクトには{n}個のキャプショントラックがあります。したがって、エクスポートではトラックごとに１つの字幕ファイルを書き出し、ファイル名はトラック名に基づいて命名されます。２人の話者が含まれる１つのファイルを再生するプレーヤーは、両方の話者を同時に表示します。",
+   "back_translation": "This project contains {n} caption tracks. Therefore, when exporting, one subtitle file will be written out per track, and the file name will be based on the track name. A player playing a single file containing two speakers will display both speakers simultaneously."
+  },
+  "S1|km": {
+   "locale": "km",
+   "sentence": "S1",
+   "hand": "imprecise",
+   "tool": "not-a-translation",
+   "reasons": [
+    "never names tracks"
+   ],
+   "value": "គម្រោងនេះមាន {n} ផ្លូវការណ៍ចំណងជើង ដូច្នេះការនាំចេញនឹងសរសេរមួយ ឯកសារ សម្រាប់ផ្លូវការណ៍នីមួយៗ ដែលមានឈ្មោះតាមផ្លូវការណ៍។ កម្មវិធីចាក់បញ្ចាំងដែលទទួលបានឯកសារមួយដែលមានអ្នកនិយាយពីរនាក់ នឹងបង្ហាញទាំងពីរដោយស្ទាក់ស្ទារ។",
+   "back_translation": "This project has {n} official transcripts, so the export will write one document per transcript, named after the transcript. A playback program receiving a document with two speakers will display both simultaneously."
+  },
+  "S1|kn": {
+   "locale": "kn",
+   "sentence": "S1",
+   "hand": "imprecise",
+   "tool": "incomplete",
+   "reasons": [
+    "srt"
+   ],
+   "value": "ಈ ಯೋಜನೆಯು {n} ಉಪಶೀರ್ಷಿಕೆ ಹಾದಿಗಳನ್ನು ಹೊಂದಿದೆ, ಆದ್ದರಿಂದ ರಫ್ತು ಪ್ರತಿ ಹಾದಿಗೆ ಒಂದು ಸಂಕೇತವನ್ನು ಬರೆಯುತ್ತದೆ, ಹಾದಿಯ ಹೆಸರಿನ ಪ್ರಕಾರ ಹೆಸರಿಸಲಾಗಿದೆ. ಎರಡು ಮಾತನಾಡುವವರೊಂದಿಗೆ ಒಂದು ಕಡತವನ್ನು ನೀಡಲಾದ ಆಟವಾದರು ಎರಡನ್ನೂ ಒಮ್ಮೆಗೆ ತೋರಿಸುತ್ತದೆ",
+   "back_translation": "This project has {n} subtitle paths, so export writes one file per path, named according to the path name. Given a game with two speakers in one file, it shows both at once"
+  },
+  "S1|ku": {
+   "locale": "ku",
+   "sentence": "S1",
+   "hand": "wrong",
+   "tool": "not-a-translation",
+   "reasons": [
+    "never names tracks"
+   ],
+   "value": "Ev projeyê {n} rêzên serêşnîyê hene, wiha derçik dike yek .srt ji bo her rêzê, bi navê rêzê. Pleyerê ku yek pêşkêş dike ku du axêver dike, her du jî di nîşan bide.",
+   "back_translation": "Each project has {n} header rows, so it exports one .srt for each row, named after the row. A player that presents one makes two downloads available, both of which are shown.",
+   "decision": "fresh retranslation of the current English sentence is queued and will be marked awaiting native review; it is blocked on PRISM's share of the day at the translate door (product_cap_reached, 2026-12-21), and this cell stands in the meantime because the alternative on the table was English under a locale label"
+  },
+  "S1|lb": {
+   "locale": "lb",
+   "sentence": "S1",
+   "hand": "imprecise",
+   "tool": "incomplete",
+   "reasons": [
+    "speaker",
+    "same-time"
+   ],
+   "value": "Dëse Projet huet {n} Subtitles, also den Export schreift e .srt pro Trac, genannt no der Trac.",
+   "back_translation": "This project has {n} subtitles, so export writes a .srt per track, named after the track."
+  },
+  "S1|lt": {
+   "locale": "lt",
+   "sentence": "S1",
+   "hand": "imprecise",
+   "tool": "incomplete",
+   "reasons": [
+    "speaker",
+    "same-time"
+   ],
+   "value": "Šis projektas turi {n} antraštes takelius, todėl eksporto rašo vieną .srt už takelį, pavadintą po takelio.",
+   "back_translation": "This project has {n} subtitle tracks, so export writes one .srt per track, named after the track."
+  },
+  "S1|lv": {
+   "locale": "lv",
+   "sentence": "S1",
+   "hand": "wrong",
+   "tool": "incomplete",
+   "reasons": [
+    "speaker",
+    "same-time"
+   ],
+   "value": "Šajā projektā ir {n} subtitru dziesmas, tāpēc eksports raksta vienu .srt par dziesmu, kas nosaukta pēc dziesmas.",
+   "back_translation": "This project has {n} subtitled songs, so export writes one .srt per song, named after the song.",
+   "decision": "fresh retranslation of the current English sentence is queued and will be marked awaiting native review; it is blocked on PRISM's share of the day at the translate door (product_cap_reached, 2026-12-21), and this cell stands in the meantime because the alternative on the table was English under a locale label"
+  },
+  "S1|mg": {
+   "locale": "mg",
+   "sentence": "S1",
+   "hand": "imprecise",
+   "tool": "incomplete",
+   "reasons": [
+    "speaker",
+    "same-time"
+   ],
+   "value": "Projekta ity dia manana {n} lalàna soratra, ka ny exportation mampitahana ny .srt iray per lalàna, anarana azy araka ny lalàna. Mpitsabo iray nomena ny iray rakipahalalana amin'ny mpigova roa dia hitazona izy roa iray.",
+   "back_translation": "This project has {n} text tracks, and export creates one .srt file per track, naming it after the track. A single style applied to two viewers will keep them in sync."
+  },
+  "S1|ml": {
+   "locale": "ml",
+   "sentence": "S1",
+   "hand": "imprecise",
+   "tool": "incomplete",
+   "reasons": [
+    "srt"
+   ],
+   "value": "ഈ പ്രോജക്റ്റിൽ {n} ക്യാപ്ഷൻ ട്രാക്കുകൾ ഉണ്ട്, അതിനാൽ എക്സ്പോർട്ട് ഓരോ ട്രാക്കിനും ഒരു സബ്ടൈറ്റിൽ ഫയൽ എഴുതുന്നു, ട്രാക്കിന്റെ പേരിൽ നിന്നും. ഒരു പ്ലേയർ രണ്ട് സംവാദകരുള്ള ഒരു ഫയൽ നൽകിയാൽ രണ്ടും ഒരേസമയം കാണിക്കും.",
+   "back_translation": "This project has {n} caption tracks, so export writes a file for each track as a subtitle, named after the track. If a player is given a file with two speakers it will show both at the same time."
+  },
+  "S1|mr": {
+   "locale": "mr",
+   "sentence": "S1",
+   "hand": "wrong",
+   "tool": "incomplete",
+   "reasons": [
+    "srt"
+   ],
+   "value": "या प्रकल्पामध्ये {n} कॅप्शन मार्ग आहेत, म्हणून निर्यात प्रत्येक मार्गासाठी एक .सारांश लिहिते, ज्याचे नाव मार्गानुसार आहे. एका फाइलमध्ये दोन वक्त्यांसह दिलेला प्लेयर एकाच वेळी दोन्ही दर्शवेल.",
+   "back_translation": "This project has {n} caption paths, so export writes one .summary file per path, named after the path. A player given two speakers in one file will display both at once.",
+   "decision": "fresh retranslation of the current English sentence is queued and will be marked awaiting native review; it is blocked on PRISM's share of the day at the translate door (product_cap_reached, 2026-12-21), and this cell stands in the meantime because the alternative on the table was English under a locale label"
+  },
+  "S1|ms": {
+   "locale": "ms",
+   "sentence": "S1",
+   "hand": "imprecise",
+   "tool": "incomplete",
+   "reasons": [
+    "speaker"
+   ],
+   "value": "Projek ini mempunyai {n} trek keterangan, jadi eksport menulis satu .srt setiap trek, dinamakan sempena trek. Pemain yang diberi satu fail dengan dua pembesar suara akan menunjukkan kedua-duanya serentak.",
+   "back_translation": "This project has {n} description tracks, so export writes one .srt per track, named after the track. Players given one file with two audio amplifications will display both simultaneously."
+  },
+  "S1|mt": {
+   "locale": "mt",
+   "sentence": "S1",
+   "hand": "pass",
+   "tool": "pass",
+   "reasons": [],
+   "value": "Dan il-proġett għandu {n} trekki ta' kapturi, għalhekk l-esportazzjoni teskrivi .srt wieħed għal kull trekk, imsemmi wara t-trekk. Plejer li jingħata fajl wieħed bi żewġ speaker juri ż-żewġ speakers fl-istess ħin.",
+   "back_translation": "This project has {n} capture tracks, so the export writes one .srt file per track, named after the track. A player given a single file with two speakers shows both speakers at the same time."
+  },
+  "S1|nl": {
+   "locale": "nl",
+   "sentence": "S1",
+   "hand": "pass",
+   "tool": "pass",
+   "reasons": [],
+   "value": "Dit project heeft {n} ondertitelingsporen, dus de export schrijft één .srt-bestand per spoor, genoemd naar het spoor. Een speler die één bestand met twee sprekers krijgt, toont beide tegelijk.",
+   "back_translation": "This project has {n} subtitle tracks, so export writes one .srt file per track, named after the track. A player given one file with two speakers shows both at once."
+  },
+  "S1|ny": {
+   "locale": "ny",
+   "sentence": "S1",
+   "hand": "imprecise",
+   "tool": "incomplete",
+   "reasons": [
+    "speaker",
+    "same-time"
+   ],
+   "value": "Projektiyi ili ndi {n} makhadi a kuwongolera, koma export inayambira moja .srt kwa makhadi, inayitwa kwa makhadi. Player ikhoza kukonzekera moja faili yeniyenera mavumi awiri, ingathekeza zonsezi.",
+   "back_translation": "The project has {n} video tracks to manage, but export starts one .srt file per track, named after the track. Player can load one file that contains multiple streams, it will play all of them."
+  },
+  "S1|pl": {
+   "locale": "pl",
+   "sentence": "S1",
+   "hand": "pass",
+   "tool": "pass",
+   "reasons": [],
+   "value": "Ten projekt zawiera {n} ścieżek napisów, więc eksport zapisuje jeden plik .srt na ścieżkę, nazwany od ścieżki. Odtwarzacz otrzymujący jeden plik z dwoma osobami mówiącymi wyświetla obie jednocześnie.",
+   "back_translation": "This project contains {n} subtitle tracks, so export saves one .srt file per track, named after the track. A player receiving one file with two people speaking displays both simultaneously."
+  },
+  "S1|pt": {
+   "locale": "pt",
+   "sentence": "S1",
+   "hand": "pass",
+   "tool": "pass",
+   "reasons": [],
+   "value": "Este projeto tem {n} faixas de legendas, por isso a exportação escreve um .srt por faixa, nomeado de acordo com a faixa. Um player que receba um arquivo com dois falantes exibiria ambos ao mesmo tempo.",
+   "back_translation": "This project has {n} subtitle tracks, so export writes one .srt per track, named according to the track. A player receiving a file with two speakers would display both at the same time."
+  },
+  "S1|ro": {
+   "locale": "ro",
+   "sentence": "S1",
+   "hand": "pass",
+   "tool": "pass",
+   "reasons": [],
+   "value": "Acest proiect are {n} piste de subtitrare, astfel încât exportul scrie un fișier .srt pentru fiecare pistă, numit după pistă. Un player care primește un fișier cu doi vorbitori îi va afișa pe amândoi simultan.",
+   "back_translation": "This project has {n} subtitle tracks, so export writes a .srt file for each track, named after the track. A player receiving a file with two speakers will display both simultaneously."
+  },
+  "S1|rw": {
+   "locale": "rw",
+   "sentence": "S1",
+   "hand": "wrong",
+   "tool": "not-a-translation",
+   "reasons": [
+    "never names tracks"
+   ],
+   "value": "Urukurikirano ruri {n} ingene ya masomo, kubera ko uandikaji wa export ruganda .srt moja kwa kila ingene, ritwa ryayo ni izina rya ingene. Pleya iri na fayili moja na abacuranzi babiri bizobasomya babiri muri kanwa.",
+   "back_translation": "The playlist has {n} lessons, because each lesson exports one .srt file, and its name is the lesson name. The player has one file and two speakers who will read two in the voice.",
+   "decision": "fresh retranslation of the current English sentence is queued and will be marked awaiting native review; it is blocked on PRISM's share of the day at the translate door (product_cap_reached, 2026-12-21), and this cell stands in the meantime because the alternative on the table was English under a locale label"
+  },
+  "S1|sk": {
+   "locale": "sk",
+   "sentence": "S1",
+   "hand": "imprecise",
+   "tool": "incomplete",
+   "reasons": [
+    "speaker",
+    "same-time"
+   ],
+   "value": "Tento projekt má {n} titulky skladieb, takže export píše jednu .srt na skladbu, pomenovanú podľa skladby.",
+   "back_translation": "This project has {n} track titles, so export writes one .srt per track, named after the track."
+  },
+  "S1|sl": {
+   "locale": "sl",
+   "sentence": "S1",
+   "hand": "wrong",
+   "tool": "incomplete",
+   "reasons": [
+    "speaker",
+    "same-time"
+   ],
+   "value": "Ta projekt ima {n} podnapise skladb, tako da izvoz piše eno .srt na skladbo, imenovano po skladbi.",
+   "back_translation": "This project has {n} song subtitles, so export writes one .srt per song, named after the song.",
+   "decision": "fresh retranslation of the current English sentence is queued and will be marked awaiting native review; it is blocked on PRISM's share of the day at the translate door (product_cap_reached, 2026-12-21), and this cell stands in the meantime because the alternative on the table was English under a locale label"
+  },
+  "S1|sm": {
+   "locale": "sm",
+   "sentence": "S1",
+   "hand": "wrong",
+   "tool": "incomplete",
+   "reasons": [
+    "per-each"
+   ],
+   "value": "O le faʻamalosi lenei ua {n} faʻamau faʻaupuga, o lea o le faʻasalalau faʻatupeina ai se .srt mo ia faʻamau, o le igoa o le faʻamau. O se pleya faʻaaoaina se faʻafanua ma tagata tautalaga e lua o le a faʻaalia uma i le taimi e tasi.",
+   "back_translation": "This subtitle has {n} lines of text, which will be broadcast to support an .srt for that subtitle, the name of the subtitle. A recognizable player will display both a definition and two narrators at the same time.",
+   "decision": "fresh retranslation of the current English sentence is queued and will be marked awaiting native review; it is blocked on PRISM's share of the day at the translate door (product_cap_reached, 2026-12-21), and this cell stands in the meantime because the alternative on the table was English under a locale label"
+  },
+  "S1|sn": {
+   "locale": "sn",
+   "sentence": "S1",
+   "hand": "imprecise",
+   "tool": "incomplete",
+   "reasons": [
+    "speaker"
+   ],
+   "value": "Projekti riyo rine {n} makati ematrekki, kwa hiyo, kubuda kunyora .srt imwe chete kwa trekki, inonziwa kwa trekki. Player ikapiwa faili imwe ine mavhoti maviri atadisaiva zvese kwa wakati mmoja.",
+   "back_translation": "The project has {n} tracks, so, exporting a single .srt file per track, named after the track. When the player is given a file with two subtitles it displays both at the same time."
+  },
+  "S1|so": {
+   "locale": "so",
+   "sentence": "S1",
+   "hand": "wrong",
+   "tool": "incomplete",
+   "reasons": [
+    "speaker",
+    "same-time"
+   ],
+   "value": "Mashruucaan wuxuu leeyahay {n} tiro ku saabsan qaybaha, sababtoo ah daabacaadda waxay qoraysaa mid .srt u kala duwan tiro, magaca ugu horeysa tiro. Player ka heli karta mid ka mid ah faylka laba hadalayaal ah waxay ku muujiyaan labadaba mar kasta.",
+   "back_translation": "The project has {n} tracks concerning parts, because the printer writes one .srt file per track, the first track named track. The player can pick one of the two bilingual files which show both each time.",
+   "decision": "fresh retranslation of the current English sentence is queued and will be marked awaiting native review; it is blocked on PRISM's share of the day at the translate door (product_cap_reached, 2026-12-21), and this cell stands in the meantime because the alternative on the table was English under a locale label"
+  },
+  "S1|sq": {
+   "locale": "sq",
+   "sentence": "S1",
+   "hand": "imprecise",
+   "tool": "incomplete",
+   "reasons": [
+    "speaker"
+   ],
+   "value": "Ky projekt ka {n} shpresa titujsh, kështu që eksporti shkruan një .srt për çdo shpurse, të emërtuar sipas shpursës. Një lojtar i dhënë një skedar me dy folës do t'i shfaqë të dy njëherësh.",
+   "back_translation": "This project has {n} subtitle tracks, so export writes one .srt for each track, named after the track. A player given a file with two tracks will display both simultaneously."
+  },
+  "S1|sv": {
+   "locale": "sv",
+   "sentence": "S1",
+   "hand": "pass",
+   "tool": "pass",
+   "reasons": [],
+   "value": "Det här projektet har {n} undertextspår, så exporten skriver ut en fil med .srt-tillägg per spår, namngiven efter spåret. En spelare som får en fil med två talspersoner skulle visa båda på samma gång.",
+   "back_translation": "This project has {n} subtitle tracks, so the export writes out one .srt file per track, named after the track. A player given a file with two speakers would display both at the same time."
+  },
+  "S1|sw": {
+   "locale": "sw",
+   "sentence": "S1",
+   "hand": "wrong",
+   "tool": "not-a-translation",
+   "reasons": [
+    "never names tracks"
+   ],
+   "value": "Mradi huu una {n} vinyago vya maelezo, kwa hivyo uwekaji unandika moja .srt kwa kila vinyago, kwa jina la vinyago. Mchezaji aliyepewa kifile kimoja na wazungumzaji wawili angeonyesha wote wawili kwa wakati mmoja.",
+   "back_translation": "This project has {n} info objects, so rendering writes one .srt per object, by object name. A given player with one file and two speakers would display both at the same time.",
+   "decision": "fresh retranslation of the current English sentence is queued and will be marked awaiting native review; it is blocked on PRISM's share of the day at the translate door (product_cap_reached, 2026-12-21), and this cell stands in the meantime because the alternative on the table was English under a locale label"
+  },
+  "S1|tl": {
+   "locale": "tl",
+   "sentence": "S1",
+   "hand": "pass",
+   "tool": "pass",
+   "reasons": [],
+   "value": "Ang proyektong ito ay may {n} mga track ng caption, kaya ang pag-eksport ay sumusulat ng isang .srt bawat track, na pinangalanan ayon sa track. Ang isang player na binigyan ng isang file na may dalawang nagsasalita ay ipakikita ang dalawa nang sabay.",
+   "back_translation": "This project has {n} caption tracks, so export writes one .srt per track, named according to the track. A player given a file with two speakers will display both simultaneously."
+  },
+  "S1|uz": {
+   "locale": "uz",
+   "sentence": "S1",
+   "hand": "pass",
+   "tool": "pass",
+   "reasons": [],
+   "value": "Ushbu loyiha {n} ta skrip-trassaga ega, shuning uchun eksport har bir trekka .srt faylini yozadi, trek nomi bilan nomlanadi. Agar o'yinchiga ikki nafar spiker bilan birga bitta fayl berilsa, ular ikkalasi ham bir vaqtda ko'rsatiladi.",
+   "back_translation": "This project has {n} script-tracks, so export writes one .srt file per track, named after the track name. If a player is given one file with two speakers, they are both displayed at the same time."
+  },
+  "S1|zu": {
+   "locale": "zu",
+   "sentence": "S1",
+   "hand": "wrong",
+   "tool": "incomplete",
+   "reasons": [
+    "per-each",
+    "named",
+    "speaker",
+    "same-time"
+   ],
+   "value": "Lombhaliwa leprojekti {n} izakhiwo zokubhala, kanti ukusondela kubhala ifayili eyisipho .srt kuzo zonke izakhiwo, ezishintshwe ngokuthiwa kwizakhiwo. Iplayer esithunyelwe ifayili eyisipho enezingxoxi eziwili zonke zizobonakala zisapho.",
+   "back_translation": "Export project {n} subtitles, while exporting a single .srt file to all subtitles, modified according to the project settings. The exported player has a single file with two audio tracks and all subtitles will be visible by default.",
+   "decision": "fresh retranslation of the current English sentence is queued and will be marked awaiting native review; it is blocked on PRISM's share of the day at the translate door (product_cap_reached, 2026-12-21), and this cell stands in the meantime because the alternative on the table was English under a locale label"
+  },
+  "S2|am": {
+   "locale": "am",
+   "sentence": "S2",
+   "hand": "wrong",
+   "tool": "incomplete",
+   "reasons": [
+    "in-video",
+    "srt",
+    "per-sentence"
+   ],
+   "value": "በስክሪን ላይ ያለው በእንደዚህ አይነት ማስታወሻ ነው፡ ካርድን ከአንድ እስከ ሦስት ቃላት የተቃጠሉት፡ በቪዲዮ ላይ የተቃጠሉት። እብኝት ለሌሎች ፕሌየሮች እና ኤዲተሮች ነው፡ ስለሆነም አንድ ምልክት ከአንድ ተናጋሪ ንግግር ነው።",
+   "back_translation": "This is a notification on the screen like this one card from one to three words were removed from a video is a gift for other players and editors because one symbol is from one speaker speech",
+   "decision": "fresh retranslation of the current English sentence is queued and will be marked awaiting native review; it is blocked on PRISM's share of the day at the translate door (product_cap_reached, 2026-12-21), and this cell stands in the meantime because the alternative on the table was English under a locale label"
+  },
+  "S2|ar": {
+   "locale": "ar",
+   "sentence": "S2",
+   "hand": "imprecise",
+   "tool": "incomplete",
+   "reasons": [
+    "cue"
+   ],
+   "value": "اللي على الشاشة هو الترجمة نفسها: بطاقات من كلمة لتلات كلمات، وبتتحرق في الفيديو. ملف الـ srt لبرامج ومحرّري الفيديو التانيين، فمكتوب جملة واحدة لكل تسمية.",
+   "back_translation": "On-screen text is the translation itself: cards with one to three words, and they burn in the video. SRT file for other video programs and editors, with one sentence per label."
+  },
+  "S2|az": {
+   "locale": "az",
+   "sentence": "S2",
+   "hand": "pass",
+   "tool": "pass",
+   "reasons": [],
+   "value": "Ekranda olan şey öz adıdır: bir-üç sözlü kartlar, videoya yandırılmışdır. .srt digər oyunçular və redaktorlar üçündir, bu yüzden danışılan cümə başına bir cue yazılır.",
+   "back_translation": "What is on the screen is the subtitle: one-three word cards, burned into the video. .srt is for other players and editors, so one cue is written per spoken sentence."
+  },
+  "S2|be": {
+   "locale": "be",
+   "sentence": "S2",
+   "hand": "imprecise",
+   "tool": "incomplete",
+   "reasons": [
+    "srt"
+   ],
+   "value": "Што знаходзіцца на экране, гэта сам падпіс: карткі ад аднаго да трох слоў, выгарэлыя ў відэа. Файл з падпісамі для іншых прайгравачаў і рэдактараў запісваецца па аднаму сигналу для кожнага сказанага сказа.",
+   "back_translation": "What is on the screen is the caption itself: cards from one to three words, burned into the video. A file with captions for other players and editors is recorded with one signal for each spoken sentence."
+  },
+  "S2|bn": {
+   "locale": "bn",
+   "sentence": "S2",
+   "hand": "pass",
+   "tool": "pass",
+   "reasons": [],
+   "value": "পর্দায় যা আছে তা হল ক্যাপশন নিজেই: এক থেকে তিনটি শব্দের কার্ড, ভিডিওতে পোড়ানো। এসআরটি অন্যান্য প্লেয়ার এবং এডিটরদের জন্য, তাই এটি একটি বক্তৃতা বাক্য প্রতি একটি সংকেত হিসাবে লেখা হয়েছে।",
+   "back_translation": "What is on the screen is the caption itself: one to three word cards burned into the video. SRT is for other players and editors, so it is written as one signal per sentence of speech."
+  },
+  "S2|bs": {
+   "locale": "bs",
+   "sentence": "S2",
+   "hand": "imprecise",
+   "tool": "incomplete",
+   "reasons": [
+    "in-video"
+   ],
+   "value": "Što je na ekranu jeste sam natpis: kartice od jedne do tri riječi, unesene u video. Datoteka .srt je za druge reproduktore i uređivače, pa je napisana jedna oznaka po izgovorenoj rečenici.",
+   "back_translation": "What is on the screen is just the caption: cards from one to three words, entered into the video. The .srt file is for other players and editors, so one tag is written per spoken sentence."
+  },
+  "S2|ceb": {
+   "locale": "ceb",
+   "sentence": "S2",
+   "hand": "pass",
+   "tool": "pass",
+   "reasons": [],
+   "value": "Unsa ang naa sa screen mao ang caption mismo: mga card nga adunay usa hangtod tulo ka pulong, gisunog sa video. Ang .srt alang sa ubang mga player ug editor, busa gisulat kini usa ka cue sa matag gipulong pangungom.",
+   "back_translation": "What is on the screen is the caption itself: cards with one to three words, burned into the video. The .srt is for other players and editors, so it is written as a cue for each spoken phrase."
+  },
+  "S2|cs": {
+   "locale": "cs",
+   "sentence": "S2",
+   "hand": "imprecise",
+   "tool": "incomplete",
+   "reasons": [
+    "cue"
+   ],
+   "value": "Co je na obrazovce je samotný titulek: karty jednoho až tří slov, spálené do videa. .srt je pro ostatní hráče a editory, takže je napsán jeden tip na mluvenou větu.",
+   "back_translation": "What is on the screen is the title itself: one to three word cards burned into the video. .srt is for other players and editors, so one tip per spoken sentence is written."
+  },
+  "S2|cy": {
+   "locale": "cy",
+   "sentence": "S2",
+   "hand": "imprecise",
+   "tool": "incomplete",
+   "reasons": [
+    "cue"
+   ],
+   "value": "Beth sy'n ar y sgrin yw'r deitl ei hun: cardiau o un i dri gair, wedi'u llosgi i mewn i'r fideo. Mae'r .srt ar gyfer chwaraewyr a golygyddion eraill, felly mae wedi'i ysgrifennu un awgrym fesul brawddeg a siaradwyd.",
+   "back_translation": "What is on the screen is the title itself: cards of one to three words, burned into the video. The .srt is for players and other editors, so it is written one suggestion per spoken sentence."
+  },
+  "S2|da": {
+   "locale": "da",
+   "sentence": "S2",
+   "hand": "pass",
+   "tool": "pass",
+   "reasons": [],
+   "value": "Hvad der er på skærmen er overskriften selv: kort af et til tre ord, brændt ind i videoen. .srt er for andre spillere og redaktører, så det er skrevet en cue pr. Talte sætning.",
+   "back_translation": "What is on the screen is the title itself: a clip of one to three words, burned into the video. .srt is for other players and editors, so it is written one cue per spoken sentence."
+  },
+  "S2|de": {
+   "locale": "de",
+   "sentence": "S2",
+   "hand": "pass",
+   "tool": "pass",
+   "reasons": [],
+   "value": "Was auf dem Bildschirm ist der Untertitel selbst: Karten von einem bis drei Wörtern, in das Video verbrannt. Die .srt ist für andere Spieler und Redakteure, so ist es ein Hinweis pro gesprochenen Satz geschrieben.",
+   "back_translation": "What is on the screen is the subtitle itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is a cue per spoken sentence written."
+  },
+  "S2|eo": {
+   "locale": "eo",
+   "sentence": "S2",
+   "hand": "pass",
+   "tool": "pass",
+   "reasons": [],
+   "value": "Kio aperas sur ekrano estas la subskribo mem: kartoj de unu ĝis tri vortoj, bruligitaj en la video. La .srt estas por aliaj ludiloj kaj redaktoroj, do ĝi estas skribita unu signalo por parolita frazo.",
+   "back_translation": "What appears on screen is the subscription itself: cards of one to three words, burned into the video, the .srt is for other players and editors, so it is written one signal per spoken sentence."
+  },
+  "S2|es": {
+   "locale": "es",
+   "sentence": "S2",
+   "hand": "pass",
+   "tool": "pass",
+   "reasons": [],
+   "value": "Lo que aparece en pantalla es el título en sí: tarjetas de una a tres palabras, grabadas en el video. El .srt es para otros reproductores y editores, por lo que se escribe un cue por cada oración hablada.",
+   "back_translation": "What appears on screen is the title itself: one to three word cards, recorded in the video. The .srt is for other players and editors, so a cue is written for each spoken sentence."
+  },
+  "S2|eu": {
+   "locale": "eu",
+   "sentence": "S2",
+   "hand": "wrong",
+   "tool": "incomplete",
+   "reasons": [
+    "one-to-three"
+   ],
+   "value": "Pantailan dagoena beraren azpititulua da: hitz bakarreko edo hiru hitzeko txartelak, bideoan grabatuak. .srt besteko erreproduktore eta editoreentzat dago, beraz, ahoskatutako esaldi bakoitzeko pauta bat idatzita dago.",
+   "back_translation": "The subtitle of what is on the screen is: single-word or three-word cards, recorded on video, for .srt compatible players and editors, so a pattern is written for each spoken sentence.",
+   "decision": "fresh retranslation of the current English sentence is queued and will be marked awaiting native review; it is blocked on PRISM's share of the day at the translate door (product_cap_reached, 2026-12-21), and this cell stands in the meantime because the alternative on the table was English under a locale label"
+  },
+  "S2|fr": {
+   "locale": "fr",
+   "sentence": "S2",
+   "hand": "imprecise",
+   "tool": "incomplete",
+   "reasons": [
+    "cue"
+   ],
+   "value": "Ce qui est à l'écran est la légende elle-même : des cartes d'un à trois mots, brûlées dans la vidéo. Le .srt est pour d'autres lecteurs et éditeurs, il est donc écrit une invite par phrase prononcée.",
+   "back_translation": "What is on screen is the legend itself: one to three word cards, burned into the video. The .srt is for other players and editors, so a prompt is written per spoken sentence."
+  },
+  "S2|ga": {
+   "locale": "ga",
+   "sentence": "S2",
+   "hand": "imprecise",
+   "tool": "incomplete",
+   "reasons": [
+    "in-video"
+   ],
+   "value": "Tá an teideal féin ar an scáileán: cártaí d'aon fhocal amháin go trí fhocal, loite isteach sa físeán. Tá an .srt do imreoirí agus eagarthóirí eile, mar sin tá sé scríofa aon chomhartha amháin don abairt labhartha.",
+   "back_translation": "The title itself is on the screen: one to three word cards flashed into the video. The .srt is for players and other editors, so it is written one sign per spoken sentence."
+  },
+  "S2|gl": {
+   "locale": "gl",
+   "sentence": "S2",
+   "hand": "pass",
+   "tool": "pass",
+   "reasons": [],
+   "value": "O que está na pantalla é o propio subtítulo: tarxetas dunha a tres palabras, gravadas no vídeo. O .srt é para outros reprodutores e editores, polo que está escrito unha pista por cada frase pronunciada.",
+   "back_translation": "What is on the screen is the subtitle itself: cards of one to three words, recorded in the video, the .srt is for other players and editors, so one cue is written for each spoken sentence."
+  },
+  "S2|gu": {
+   "locale": "gu",
+   "sentence": "S2",
+   "hand": "wrong",
+   "tool": "incomplete",
+   "reasons": [
+    "in-video",
+    "srt"
+   ],
+   "value": "સ્ક્રીન પર જે છે તે શીર્ષક પોતે છે: એકથી ત્રણ શબ્દોના કાર્ડ, વિડિઓમાં ઉકેલવામાં આવેલા. આ સમયાંતર ફાઇલ અન્ય વિડિઓ પ્લેયરો અને સંપાદકો માટે છે, તેથી તે બોલાયેલ એક વાક્ય પ્રતિ સંકેત તરીકે લખાયેલ છે.",
+   "back_translation": "The title is what is on the screen: cards of one to three words, solved in the video. This interval file is for other video players and editors, so it is written as one spoken sentence per cue.",
+   "decision": "fresh retranslation of the current English sentence is queued and will be marked awaiting native review; it is blocked on PRISM's share of the day at the translate door (product_cap_reached, 2026-12-21), and this cell stands in the meantime because the alternative on the table was English under a locale label"
+  },
+  "S2|ha": {
+   "locale": "ha",
+   "sentence": "S2",
+   "hand": "wrong",
+   "tool": "incomplete",
+   "reasons": [
+    "in-video",
+    "one-to-three",
+    "per-sentence"
+   ],
+   "value": "Abin da ke kan allo shine taken caption kansa: karduna daga kalma daya zuwa kalma uku, an nuna su a cikin video. Fomatin .srt na ce don amfani da shi a cikin wasu makiran da editocin, haka kuma an rubuta shi da cue daya kowace kalma da aka fada.",
+   "back_translation": "The item on the screen is the caption itself: translated from one word to three words, they are shown in the video. The .srt format is for use in some players and editors, also written with one cue per spoken word.",
+   "decision": "fresh retranslation of the current English sentence is queued and will be marked awaiting native review; it is blocked on PRISM's share of the day at the translate door (product_cap_reached, 2026-12-21), and this cell stands in the meantime because the alternative on the table was English under a locale label"
+  },
+  "S2|haw": {
+   "locale": "haw",
+   "sentence": "S2",
+   "hand": "wrong",
+   "tool": "not-a-translation",
+   "reasons": [
+    "never names video"
+   ],
+   "value": "Aia ma ka ʻēkāʻano ka kiʻiʻoniʻoni ʻo ia nō: kāʻei o hoʻokahi i hoʻokahi mau lapaʻau, a i ʻai ʻia ma ka wīwī. Ke kuhi ʻana .srt no nā pāʻani ʻē aʻe a me nā kuhi ʻē aʻe, no laila ʻo ia i kuhi ʻia ma ka hapa ʻōlelo hookani.",
+   "back_translation": "Each subtitle is assigned to a unique set of in and out times, and it is displayed on the screen. The .srt file contains all the subtitles and their timings, so it is encoded in the target language.",
+   "decision": "fresh retranslation of the current English sentence is queued and will be marked awaiting native review; it is blocked on PRISM's share of the day at the translate door (product_cap_reached, 2026-12-21), and this cell stands in the meantime because the alternative on the table was English under a locale label"
+  },
+  "S2|hr": {
+   "locale": "hr",
+   "sentence": "S2",
+   "hand": "pass",
+   "tool": "pass",
+   "reasons": [],
+   "value": "Što je na ekranu jest sam naslov: kartice od jedne do tri riječi, ukorijene u videozapis. Datoteka .srt je za druge pretinace i uređivače, pa je napisana jedna signalizacija po izgovorenoj rečenici.",
+   "back_translation": "What is on the screen is just the title: cards with one to three words, rooted in the video recording. The .srt file is for other translators and editors, so one signalization is written per spoken sentence."
+  },
+  "S2|ht": {
+   "locale": "ht",
+   "sentence": "S2",
+   "hand": "wrong",
+   "tool": "incomplete",
+   "reasons": [
+    "in-video",
+    "one-to-three"
+   ],
+   "value": "Sa k ap pare sou ekran se tit yo menm : kat pou yon mo a twa mo, boule nan videyo a. Dosye .srt a se pou lòt jwè ak editè, kidonk li ekri yon senyal pou chak fraz pale.",
+   "back_translation": "What appears on the screen are the titles themselves: four for one word to three words, bubble in the video. The .srt file is for other players and editors, so it writes a signal for each spoken phrase.",
+   "decision": "fresh retranslation of the current English sentence is queued and will be marked awaiting native review; it is blocked on PRISM's share of the day at the translate door (product_cap_reached, 2026-12-21), and this cell stands in the meantime because the alternative on the table was English under a locale label"
+  },
+  "S2|hu": {
+   "locale": "hu",
+   "sentence": "S2",
+   "hand": "imprecise",
+   "tool": "incomplete",
+   "reasons": [
+    "per-sentence"
+   ],
+   "value": "A képernyőn megjelenő szöveg maga a felirat: egy-től három szóig terjedő kártyák, beleégetve a videóba. Az .srt fájl más lejátszókhoz és szerkesztőkhöz készült, ezért egy-egy beszédfordulatot egy-egy kódolási jelöléshez rendelve írják.",
+   "back_translation": "The text displayed on the screen is the caption: one to three word cards burned into the video. The .srt file is intended for other players and editors, so each speech turn is written assigned to a coding notation."
+  },
+  "S2|hy": {
+   "locale": "hy",
+   "sentence": "S2",
+   "hand": "wrong",
+   "tool": "not-a-translation",
+   "reasons": [
+    "names a different word range than one to three"
+   ],
+   "value": "Ինչ որ է էկրանին, դա ինքնին ենթագրերն են. մեկ կամ երեք բառից բաղկացած քարտեր, որոնք տեսանյութում այրված են. տեքստի ֆայլը այլ նվագարկիչների և խմբագրիչների համար է, այդ պատճառով այն գրված է մեկ ցուցում յուրաքանչյուր արտասանված նախադասության համար:",
+   "back_translation": "Whatever is on the screen, those are the subtitles themselves: cards consisting of one or three words that are burned into the video: the text file is for other players and editors, so it is written in one instruction per spoken sentence.",
+   "decision": "fresh retranslation of the current English sentence is queued and will be marked awaiting native review; it is blocked on PRISM's share of the day at the translate door (product_cap_reached, 2026-12-21), and this cell stands in the meantime because the alternative on the table was English under a locale label"
+  },
+  "S2|id": {
+   "locale": "id",
+   "sentence": "S2",
+   "hand": "pass",
+   "tool": "pass",
+   "reasons": [],
+   "value": "Apa yang ada di layar adalah teks caption itu sendiri: kartu dengan satu hingga tiga kata, yang terbakar ke dalam video. File .srt digunakan untuk pemutar lain dan editor, sehingga ditulis satu petunjuk per kalimat ucapan.",
+   "back_translation": "What is on the screen is the caption text itself: a card with one to three words, burned into the video. The .srt file is used for other players and editors, so one cue is written per spoken sentence."
+  },
+  "S2|ig": {
+   "locale": "ig",
+   "sentence": "S2",
+   "hand": "wrong",
+   "tool": "incomplete",
+   "reasons": [
+    "in-video",
+    "per-sentence"
+   ],
+   "value": "Ihe dị na skrini bụ onwe aha ahụ: kaadi nke otu ruo ato okwu, ere ere na vidiyo. .srt dị maka ndị ọzọ na ndị na-edịta, ya mere e dere ya otu ihe ọ bụla kwa okwu okwu.",
+   "back_translation": "Content on the screen is self-descriptive: a card with one to three words, images and videos. .srt is available for others and editors, so it was written one thing per word literally.",
+   "decision": "fresh retranslation of the current English sentence is queued and will be marked awaiting native review; it is blocked on PRISM's share of the day at the translate door (product_cap_reached, 2026-12-21), and this cell stands in the meantime because the alternative on the table was English under a locale label"
+  },
+  "S2|is": {
+   "locale": "is",
+   "sentence": "S2",
+   "hand": "imprecise",
+   "tool": "not-a-translation",
+   "reasons": [
+    "never names video"
+   ],
+   "value": "Hvað er á skjánum er textinn sjálfur: spjöld með einum til þremur orðum, brenndur í myndina. .srt er fyrir aðra leikjendur og ritvélar, svo það er skrifað einn ávarp á hverja málsgrein.",
+   "back_translation": "What is on the screen is the text itself: signs with one to three words, burned into the image. .srt is for other players and machines, so one subtitle is written per sentence."
+  },
+  "S2|kk": {
+   "locale": "kk",
+   "sentence": "S2",
+   "hand": "wrong",
+   "tool": "not-a-translation",
+   "reasons": [
+    "not a translation of the sentence"
+   ],
+   "value": "Бұдан басқа, «Кристалл Менеджмент» АҚ көмірсутегі шикізатының перспективалық блогы бойынша іздестіру жұмыстарын Оңтүстік Торғай алқабында жүргізеді.",
+   "back_translation": "In addition, Crystal Management JSC carries out exploration work on a promising block of hydrocarbon raw materials in the South Torgay basin.",
+   "decision": "fresh retranslation of the current English sentence is queued and will be marked awaiting native review; it is blocked on PRISM's share of the day at the translate door (product_cap_reached, 2026-12-21), and this cell stands in the meantime because the alternative on the table was English under a locale label"
+  },
+  "S2|kn": {
+   "locale": "kn",
+   "sentence": "S2",
+   "hand": "pass",
+   "tool": "incomplete",
+   "reasons": [
+    "srt"
+   ],
+   "value": "ಪರದೆಯ ಮೇಲೆ ಇರುವುದು ಶೀರ್ಷಿಕೆಯೇ ಆಗಿದೆ: ಒಂದು ರಿಂದ ಮೂರು ಪದಗಳ ಕಾರ್ಡ್‌ಗಳು, ವೀಡಿಯೊದಲ್ಲಿ ಸುಟ್ಟುಹೋಗಿವೆ. ಇತರ ಪ್ಲೇಯರ್‌ಗಳು ಮತ್ತು ಸಂಪಾದಕರಿಗಾಗಿ ಇದು ಬರೆಯಲ್ಪಟ್ಟಿದೆ, ಆದ್ದರಿಂದ ಪ್ರತಿ ಉಚ್ಚರಿಸಿದ ವಾಕ್ಯಕ್ಕೆ ಒಂದು ಸಂಕೇತವನ್ನು ಬರೆಯಲಾಗಿದೆ",
+   "back_translation": "What is on the screen is the title: one to three word cards, burnt into the video. This is written for other players and editors, so a cue is written for each spoken sentence"
+  },
+  "S2|ku": {
+   "locale": "ku",
+   "sentence": "S2",
+   "hand": "wrong",
+   "tool": "not-a-translation",
+   "reasons": [
+    "names a different word range than one to three"
+   ],
+   "value": "Li ser ekrana xwe çîrokên xwe ne, kartên yek an sê hevok in ku li ser vîdyoyê hatine şewitandin. .srt ji bo dilîzan û edîtorên din e, wiha yek car ji bo her hevoka axaftî hatiye nivîsandin.",
+   "back_translation": "On its screen are its stories, cards of one or three sentences that have been burned onto video, .srt for translators and other editors, thus written once for each spoken sentence.",
+   "decision": "fresh retranslation of the current English sentence is queued and will be marked awaiting native review; it is blocked on PRISM's share of the day at the translate door (product_cap_reached, 2026-12-21), and this cell stands in the meantime because the alternative on the table was English under a locale label"
+  },
+  "S2|la": {
+   "locale": "la",
+   "sentence": "S2",
+   "hand": "wrong",
+   "tool": "incomplete",
+   "reasons": [
+    "in-video"
+   ],
+   "value": "Quid in scaena apparet est ipsum titulus: cartae unius ad tres verborum, in pelliculam inscriptae. .srt aliis ludis et editoribus est, ita ut scriptum sit unum signum per sententiam dictam.",
+   "back_translation": "What appears on the scene is the title itself: one to three words written on the film, in .srt format for other games and editors, so that one sign is written per spoken sentence.",
+   "decision": "fresh retranslation of the current English sentence is queued and will be marked awaiting native review; it is blocked on PRISM's share of the day at the translate door (product_cap_reached, 2026-12-21), and this cell stands in the meantime because the alternative on the table was English under a locale label"
+  },
+  "S2|lb": {
+   "locale": "lb",
+   "sentence": "S2",
+   "hand": "imprecise",
+   "tool": "incomplete",
+   "reasons": [
+    "cue"
+   ],
+   "value": "Wat op dem Bildscherm ass, ass de Caption selwer: Kaarten vu engem bis dräi Wierder, déi an d'Video ageschriwwen sinn. De .srt ass fir aner Spiller an Editeuren, sou datt et een Zeechen pro gesotenem Saz geschriwwen ass.",
+   "back_translation": "What is on the screen is the caption itself: cards of one to three words that are embedded in the video. The .srt is for other players and editors, so that one character is written per spoken sentence."
+  },
+  "S2|lo": {
+   "locale": "lo",
+   "sentence": "S2",
+   "hand": "wrong",
+   "tool": "not-a-translation",
+   "reasons": [
+    "never names video"
+   ],
+   "value": "ສິ່ງທີ່ມີຢູ່ໃນແຜ່ນແຜ່ນແຜ່ນແຜ່ນແຜ່ນແຜ່ນແຜ່ນແຜ່ນແຜ່ນແຜ່ນແຜ່ນແຜ່ນແຜ່ນແຜ່ນແຜ່ນແຜ່ນແຜ່ນແຜ່ນແຜ່ນແຜ່ນແຜ່ນແຜ່ນແຜ່ນແຜ່ນແຜ່ນແຜ່ນແຜ່ນແຜ່ນແຜ່ນແຜ່ນແຜ່ນແຜ່ນແຜ່ນແຜ່ນແຜ່ນແຜ່ນແຜ່ນແຜ່ນແຜ່ນແຜ່ນແຜ່ນແຜ່ນແຜ່ນແຜ່ນແຜ່ນແຜ່ນແຜ່ນແຜ່ນແຜ່ນແຜ່ນແຜ່ນແຜ່ນແຜ່ນແຜ່ນແຜ່ນແຜ່ນແຜ່ນແຜ່ນແຜ່ນແຜ່ນແຜ່ນແຜ່ນແຜ່ນແຜ່ນແຜ",
+   "back_translation": "Things that exist on every panel",
+   "decision": "fresh retranslation of the current English sentence is queued and will be marked awaiting native review; it is blocked on PRISM's share of the day at the translate door (product_cap_reached, 2026-12-21), and this cell stands in the meantime because the alternative on the table was English under a locale label"
+  },
+  "S2|lt": {
+   "locale": "lt",
+   "sentence": "S2",
+   "hand": "pass",
+   "tool": "pass",
+   "reasons": [],
+   "value": "Kas yra ekrane yra pačios antrašės: vieno iki trijų žodžių kortos, įdegintos į vaizdo įrašą. .srt yra skirtas kitų grotuvų ir redaktorių, tad jis parašytas viena pratimu per pasakytą sakinį.",
+   "back_translation": "What is on the screen is the same caption: one to three word cards embedded into the video recording. .srt is intended for other players and editors, so it is written one subtitle per spoken sentence."
+  },
+  "S2|mg": {
+   "locale": "mg",
+   "sentence": "S2",
+   "hand": "wrong",
+   "tool": "incomplete",
+   "reasons": [
+    "in-video",
+    "one-to-three"
+   ],
+   "value": "Ny hita ao amin'ny ekarna dia ny lohateny teny tsy lavitra ny telo, voarary ao amin'ny video. Ny .srt dia ho an'ny mpitety mpitsangana hafa sy ny mpandalina, ka noforonina azy ireo cue iray ho an'ny fehezanteny iray nomena.",
+   "back_translation": "The found in the frame is the subject word not far from the three, mentioned in the video. The .srt is for other translators and editors, so they create one cue per given sentence.",
+   "decision": "fresh retranslation of the current English sentence is queued and will be marked awaiting native review; it is blocked on PRISM's share of the day at the translate door (product_cap_reached, 2026-12-21), and this cell stands in the meantime because the alternative on the table was English under a locale label"
+  },
+  "S2|ms": {
+   "locale": "ms",
+   "sentence": "S2",
+   "hand": "pass",
+   "tool": "pass",
+   "reasons": [],
+   "value": "Apa yang dipapar pada skrin ialah teks kapsyen itu sendiri: kad yang mengandungi satu hingga tiga perkataan, terbakar ke dalam video. Fail srt adalah untuk pemain dan penyunting lain, jadi ia ditulis satu petunjuk per ayat yang disebutkan",
+   "back_translation": "What is displayed on the screen is the caption text itself: a card containing one to three words, burned into the video. The srt file is for other players and editors, so it is written one cue per sentence spoken"
+  },
+  "S2|mt": {
+   "locale": "mt",
+   "sentence": "S2",
+   "hand": "imprecise",
+   "tool": "pass",
+   "reasons": [],
+   "value": "Li hemm fuq l-iskrin huwa l-kapjon innifsu: kards ta' kelma waħda sa tlieta, imħarqa fil-vidjo. Il-.srt huwa għal plejers u editors oħra, għalhekk huwa miktub wieħed cue għal kull sentenza mitkellma.",
+   "back_translation": "What is on the screen is the caption itself: one to three word cards, overlaid on the video. The .srt is for other players and editors, so it is written one cue per spoken sentence."
+  },
+  "S2|my": {
+   "locale": "my",
+   "sentence": "S2",
+   "hand": "wrong",
+   "tool": "not-a-translation",
+   "reasons": [
+    "names a different word range than one to three"
+   ],
+   "value": "ကွင်းပြင်ပေါ်မှာ ရှိနေတဲ့ဟာက စာတမ်းပဲ။ တစ်ခုကနေ သုံးခုအထိ စာလုံးများပါတဲ့ ကဒ်များကို ဗီဒီယိုထဲမှာ ရောနှောထားတယ်။ အခြားပလာယာများနဲ့ အီဒီတာများအတွက် ရည်ရွယ်ပြီး ပြောသံ အမိန့်တစ်ခုချင်း ရိုက်ချက်တစ်ခုချင်း ရေးထားတယ်။",
+   "back_translation": "What is on the playground is a document. Cards with three to five letters are mixed into the video. Each spoken command and each keystroke is written for other players and editors.",
+   "decision": "fresh retranslation of the current English sentence is queued and will be marked awaiting native review; it is blocked on PRISM's share of the day at the translate door (product_cap_reached, 2026-12-21), and this cell stands in the meantime because the alternative on the table was English under a locale label"
+  },
+  "S2|no": {
+   "locale": "no",
+   "sentence": "S2",
+   "hand": "imprecise",
+   "tool": "incomplete",
+   "reasons": [
+    "cue"
+   ],
+   "value": "Hva som er på skjermen er selv beskrivelsen: kort med ett til tre ord, brent inn i videoen. .srt er for andre spillere og redigeringsverktøy, så det er skrevet én hint per uttalt setning.",
+   "back_translation": "What is on the screen is the description itself: a caption with one to three words, burned into the video. .srt is for other players and editing tools, so one hint is written per spoken sentence."
+  },
+  "S2|ny": {
+   "locale": "ny",
+   "sentence": "S2",
+   "hand": "wrong",
+   "tool": "incomplete",
+   "reasons": [
+    "per-sentence"
+   ],
+   "value": "Chiwembuzi chomwe chimachitidwa kweni screen ndi chati yenyewe: kadi za mzimu mmodzi hadi matatu, zomwe zikugwiritsidwa kweni video. Faile ya .srt ndi ya waplayer wina wauzimu, koma ikalemba moja kwa chiyankhulo cha kaulonda.",
+   "back_translation": "The embedded subtitle on the screen is the subtitle itself: one to three spirit cards, which are embedded in the video. The .srt file is for players with disabilities, but it writes one for the language being played.",
+   "decision": "fresh retranslation of the current English sentence is queued and will be marked awaiting native review; it is blocked on PRISM's share of the day at the translate door (product_cap_reached, 2026-12-21), and this cell stands in the meantime because the alternative on the table was English under a locale label"
+  },
+  "S2|pa": {
+   "locale": "pa",
+   "sentence": "S2",
+   "hand": "wrong",
+   "tool": "not-a-translation",
+   "reasons": [
+    "not a translation of the sentence"
+   ],
+   "value": "ਕਾਪੀਰਾਈਟ © 2018 ਕਾਪੀਰਾਈਟ © 2018 ਟੈਟੂ ਕਲਾ ਦੇ ਵਿਚਾਰ",
+   "back_translation": "Copyright 2018 Copyright 2018 Concept of Tattoo Art",
+   "decision": "fresh retranslation of the current English sentence is queued and will be marked awaiting native review; it is blocked on PRISM's share of the day at the translate door (product_cap_reached, 2026-12-21), and this cell stands in the meantime because the alternative on the table was English under a locale label"
+  },
+  "S2|ps": {
+   "locale": "ps",
+   "sentence": "S2",
+   "hand": "wrong",
+   "tool": "incomplete",
+   "reasons": [
+    "srt",
+    "per-sentence"
+   ],
+   "value": "څه چې په سکرین کې دی هغه پخپله کپشن دی: یو څخه درې کلمو کارډونه چې د ویډیو په منځ کې سوځول شوي دي. د سابټایټل فایل د نورو ویډیو پلیرونو او ایډیټنگ پروګرامونو لپاره دی، نو ځکه یو سیګنل پرته د ویل شوي هرې ستنې لپاره لیکل شوی دی.",
+   "back_translation": "What is on the screen is the caption itself: one to three word cards that are burned into the middle of the video. The subtitle file is for other video players and editing programs, so it is written without a signal for every spoken line.",
+   "decision": "fresh retranslation of the current English sentence is queued and will be marked awaiting native review; it is blocked on PRISM's share of the day at the translate door (product_cap_reached, 2026-12-21), and this cell stands in the meantime because the alternative on the table was English under a locale label"
+  },
+  "S2|pt": {
+   "locale": "pt",
+   "sentence": "S2",
+   "hand": "pass",
+   "tool": "pass",
+   "reasons": [],
+   "value": "O que está na tela é a legenda em si: cartões de uma a três palavras, queimados no vídeo. O .srt é para outros players e editores, por isso é escrito um cue por frase falada.",
+   "back_translation": "What is on the screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so one cue is written per spoken phrase."
+  },
+  "S2|ro": {
+   "locale": "ro",
+   "sentence": "S2",
+   "hand": "pass",
+   "tool": "pass",
+   "reasons": [],
+   "value": "Ce este pe ecran este legendele însele: cărți cu una până la trei cuvinte, arse în videoclip. Fișierul .srt este pentru alți jucători și editori, așa că este scris un semnal pe propoziție vorbită.",
+   "back_translation": "What is on screen are the legends themselves: cards with one to three words, burned into the video clip. The .srt file is for other players and editors, so a signal is written per spoken sentence."
+  },
+  "S2|rw": {
+   "locale": "rw",
+   "sentence": "S2",
+   "hand": "wrong",
+   "tool": "incomplete",
+   "reasons": [
+    "in-video",
+    "per-sentence"
+   ],
+   "value": "Ku ruhande ni ububiko bwa kiboko yenyine: kaari za moja hadi zambari zitatu, ziliyopigwa kwenye video. Faili .srt ni kwa vikokotoo na wahariri wengine, kwa hivyo imeandikwa kwa kila hotuba kwa kifungu kimoja.",
+   "back_translation": "On the side is a single buffalo storage: cards from one to three numbers, hit in the video. The .srt file is for other computers and editors, so it is written in one paragraph per speech.",
+   "decision": "fresh retranslation of the current English sentence is queued and will be marked awaiting native review; it is blocked on PRISM's share of the day at the translate door (product_cap_reached, 2026-12-21), and this cell stands in the meantime because the alternative on the table was English under a locale label"
+  },
+  "S2|sk": {
+   "locale": "sk",
+   "sentence": "S2",
+   "hand": "pass",
+   "tool": "pass",
+   "reasons": [],
+   "value": "Čo je na obrazovke je sám popis: karty s jedným až troma slovami, vypálené do videa. Súbor .srt slúži pre iné prehrávače a editory, takže je napísaný jeden signál na jeden hovorený viet.",
+   "back_translation": "What is on the screen is the description itself: cards with one to three words, burned into the video. The .srt file serves for other players and editors, so one signal is written for one spoken sentence."
+  },
+  "S2|sl": {
+   "locale": "sl",
+   "sentence": "S2",
+   "hand": "imprecise",
+   "tool": "incomplete",
+   "reasons": [
+    "cue"
+   ],
+   "value": "Kaj je na zaslonu, je sam naslov: kartice ene do treh besed, vžgane v video. Datoteka .srt je za druge predvajalce in urejevalce, zato je napisana ena omemba na eno izgovorjeno poved.",
+   "back_translation": "What is on the screen is just the title: one to three word cards burned into the video. The .srt file is for other players and editors, so one mention is written per spoken sentence."
+  },
+  "S2|sm": {
+   "locale": "sm",
+   "sentence": "S2",
+   "hand": "wrong",
+   "tool": "not-a-translation",
+   "reasons": [
+    "names a different word range than one to three"
+   ],
+   "value": "O le mea i luga o le screen o le caption lava: kaata o le tasi i le tolu upu, tutuina i le vidio. O le .srt mo tagata taalo ma editors, o lea e tusia ai se faamaligi mo tasi lauga.",
+   "back_translation": "The item on the screen is the caption only: one third of the words, shown in the video. The .srt is for players and editors, which writes a subtitle for one speech.",
+   "decision": "fresh retranslation of the current English sentence is queued and will be marked awaiting native review; it is blocked on PRISM's share of the day at the translate door (product_cap_reached, 2026-12-21), and this cell stands in the meantime because the alternative on the table was English under a locale label"
+  },
+  "S2|sn": {
+   "locale": "sn",
+   "sentence": "S2",
+   "hand": "wrong",
+   "tool": "not-a-translation",
+   "reasons": [
+    "names a different word range than one to three"
+   ],
+   "value": "Zviri kwenhango ndizvo zita racho: kadi dzinopfuura mashoko mamwe maviri, yakapararira kwenhango. .srt ndiyo inoshandiswa na vapiñeri vangavashande, kwete kwa vanhu, kutova zvinhu zvose kwa chikwata chimwe chokutaura.",
+   "back_translation": "It is in the header that its name is: cards that exceed two words, scattered in the header. .srt is used by translators to translate everything in one language bundle.",
+   "decision": "fresh retranslation of the current English sentence is queued and will be marked awaiting native review; it is blocked on PRISM's share of the day at the translate door (product_cap_reached, 2026-12-21), and this cell stands in the meantime because the alternative on the table was English under a locale label"
+  },
+  "S2|so": {
+   "locale": "so",
+   "sentence": "S2",
+   "hand": "imprecise",
+   "tool": "not-a-translation",
+   "reasons": [
+    "never names video"
+   ],
+   "value": "Waxa jira ee shashadda waa qaybta xarafka: kaarado yaryar oo ugu yaraan hal kalimad ilaa saddex kalimad, lagu dajiyo sawirka. Faylka .srt waa loogu talagalay ciyaarayaashiis iyo editoryada kale, oo waxaa loo qoray hal dalab oo la hadlaya jumlo.",
+   "back_translation": "The caption consists of a text part: small cards with at least one word to three words, attached to the image. The .srt file is intended for players and other editors, and is written in a single line with a spoken sentence."
+  },
+  "S2|sq": {
+   "locale": "sq",
+   "sentence": "S2",
+   "hand": "imprecise",
+   "tool": "incomplete",
+   "reasons": [
+    "in-video"
+   ],
+   "value": "Çfarë ndodhet në ekran është vetë didaskalia: fletë me një deri në tre fjalë, të shkraruara në video. Skedari .srt është për lojtarë dhe redaktorë të tjerë, kështu që është shkruar një sinjalizim për një fjali të folur.",
+   "back_translation": "What is on the screen is the subtitle itself: a sheet with one to three words, written in the video. The .srt file is for players and other editors, so a signaling has been written for a spoken sentence."
+  },
+  "S2|sr": {
+   "locale": "sr",
+   "sentence": "S2",
+   "hand": "imprecise",
+   "tool": "incomplete",
+   "reasons": [
+    "per-sentence"
+   ],
+   "value": "Оно што је на екрану је сам натпис: картице од једне до три речи, спаљене у видео. .срт је за друге играче и уреднике, тако да је написан један знак по говору.",
+   "back_translation": "What is on the screen is the caption itself: cards with one to three words, burned into the video, .srt is for other players and editors, so one character is written per speech."
+  },
+  "S2|sw": {
+   "locale": "sw",
+   "sentence": "S2",
+   "hand": "imprecise",
+   "tool": "incomplete",
+   "reasons": [
+    "cue"
+   ],
+   "value": "Kile kinachoonekana kwenye skrini ni kichwa hicho kwa ujumla: kadi za neno moja hadi maneno matatu, zilizochomwa kwenye video. Faili .srt ni kwa wachezaji wengine na wahariri, kwa hivyo imeandikwa kwa kipigo kimoja kwa kila sentensi iliyozungumziwa.",
+   "back_translation": "What is displayed on the screen is that header in general: one to three word cards overlaid on the video. The .srt file is for other players and editors, so it is written with one stroke per spoken sentence."
+  },
+  "S2|ur": {
+   "locale": "ur",
+   "sentence": "S2",
+   "hand": "imprecise",
+   "tool": "incomplete",
+   "reasons": [
+    "srt"
+   ],
+   "value": "اسکرین پر جو کچھ ہے وہ خود کپشن ہے: ایک سے تین الفاظ کی کارڈز، ویڈیو میں جلی ہوئی ہیں۔ اس کا مقصد دوسرے پلیئرز اور ایڈیٹرز کے لیے ہے، اس لیے ہر بولے گئے جملے کے لیے ایک علامت لکھی گئی ہے۔",
+   "back_translation": "What is on the screen is self-captioned: one to three word cards, burned into the video. It is intended for other players and editors, so a symbol is written for each spoken sentence."
+  },
+  "S2|xh": {
+   "locale": "xh",
+   "sentence": "S2",
+   "hand": "wrong",
+   "tool": "incomplete",
+   "reasons": [
+    "in-video",
+    "per-sentence"
+   ],
+   "value": "Yona kwenye skrini yiyo ndiyokuthetha: ikhadi zodwa hadiya ezintathu, zibulaliwe kwenye vidio. Ifayili .srt inasisazwa kwa pleya zingine na edita, hivyo inandiswa ngomso kwenye nkhani yodabwitsa.",
+   "back_translation": "Go to the screen that is speaking to you: select one to three clips, and delete them from the video. The .srt file is supported by other players and editors, so it can be added later to the subject matter.",
+   "decision": "fresh retranslation of the current English sentence is queued and will be marked awaiting native review; it is blocked on PRISM's share of the day at the translate door (product_cap_reached, 2026-12-21), and this cell stands in the meantime because the alternative on the table was English under a locale label"
+  }
+ },
+ "decisions_recorded": 35
+}
