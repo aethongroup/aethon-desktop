@@ -397,6 +397,32 @@ export class Room {
     return new Response(JSON.stringify({ ok: true, removed: 1 }), { headers: this.cors(json) });
   }
 
+  /* A GROUP CAN BE DISSOLVED BY THE ACCOUNT THAT MADE IT, and by nobody else. Same shape as msg/delete:
+     tokenless is 401, a caller who is not the owner is 403, the owner dissolves it, and a group that is
+     already gone is removed:0 rather than an error. The members' message box goes with it, because a group
+     whose messages outlived it would be a channel nobody can see and nobody can close. */
+  async groupDelete(request) {
+    const json = { "content-type": "application/json" };
+    let body = {};
+    try { body = await request.json(); } catch {}
+    const me = await this.accNameOf(body.token);
+    if (!me) return new Response(JSON.stringify({ ok: false, error: "no_account" }),
+      { status: 401, headers: this.cors(json) });
+    const id = String(body.id || "");
+    if (!id) return new Response(JSON.stringify({ ok: false, error: "bad_input" }),
+      { status: 400, headers: this.cors(json) });
+    const g = await this.groupGet(id);
+    if (!g) return new Response(JSON.stringify({ ok: true, removed: 0 }), { headers: this.cors(json) });
+    const staff = this.roleOf(me) === "admin" || this.roleOf(me) === "teacher";
+    if (g.owner !== me && !staff) return new Response(JSON.stringify({ ok: false, error: "not_owner" }),
+      { status: 403, headers: this.cors(json) });
+    await this.ctx.storage.delete("grp:" + id);
+    await this.ctx.storage.delete("gmsg:" + id);
+    await this.broadcastGroups();
+    for (const c of this.clients.values()) if (c.acc) this.send(c, "group-gone", { id });
+    return new Response(JSON.stringify({ ok: true, removed: 1 }), { headers: this.cors(json) });
+  }
+
   async toBridge(payload) {
     const url = String((this.env && this.env.BRIDGE_URL) || "");
     if (!url) return;

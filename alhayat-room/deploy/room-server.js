@@ -263,6 +263,25 @@ const server = http.createServer((req, res) => {
   /* THE NODE SERVER ANSWERS EVERY ROUTE THE WORKER DOES, because check/routes.mjs walks the Worker's route
      list and fails the build for a route this server does not serve. Same rule as the Worker: the author or
      the centre's staff may take a message back, and nobody else. */
+  if (url.pathname === "/group/delete" && req.method === "POST") {
+    let body = "";
+    req.on("data", (d) => { body += d; if (body.length > 4000) req.destroy(); });
+    req.on("end", () => {
+      let m = {}; try { m = JSON.parse(body || "{}"); } catch { m = {}; }
+      const reply = (o, code) => { res.writeHead(code || 200, { "Content-Type": "application/json" }); res.end(JSON.stringify(o)); };
+      const acc = accounts.get(tokens.get(String(m.token || "")) || "");
+      if (!acc) return reply({ ok: false, error: "no_account" }, 401);
+      const g = groups.get(String(m.id || ""));
+      if (!g) return reply({ ok: true, removed: 0 });
+      const staff = acc.role === "admin" || acc.role === "teacher";
+      if (g.owner !== acc.name && !staff) return reply({ ok: false, error: "not_owner" }, 403);
+      groups.delete(g.id);
+      gmsgs.delete(g.id);
+      return reply({ ok: true, removed: 1 });
+    });
+    return;
+  }
+
   if (url.pathname === "/msg/delete" && req.method === "POST") {
     let body = "";
     req.on("data", (d) => { body += d; if (body.length > 4000) req.destroy(); });
