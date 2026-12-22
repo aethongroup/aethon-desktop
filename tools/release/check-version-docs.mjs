@@ -34,6 +34,21 @@ const arg = (name, fallback) => {
 const BASE = arg('base', 'https://datum-dl.pages.dev');
 const WORKER = arg('worker', 'https://aethon-dl.aethongroup.workers.dev');
 
+/* WHAT THIS RUN SPENT, so a refusal names the spend and not only the symptom. Measured 2026-12-22 23:00Z: 109
+   document reads plus their asset reads against one host, and the host answered 429 for 72 of them. Two checks
+   in the same run read that host independently (this one and compare-mirror.sh), and neither said how many
+   reads it had made. Every request below goes through counted(). */
+const spend = new Map();
+async function counted(url, opts) {
+  let host = '?';
+  try { host = new URL(url).host; } catch (e) {}
+  spend.set(host, (spend.get(host) || 0) + 1);
+  return fetch(url, opts);
+}
+function spendLine() {
+  return [...spend.entries()].map(([h, n]) => `${n} read(s) to ${h}`).join(', ') || 'no reads';
+}
+
 /* THE EXPECTED SET IS DERIVED FROM THE FEED, AND ABSENCE FROM THE PAGE IS A DECISION IN A FILE.
  *
  * Until 2026-12-20 this was a constant: ten names, ALHAYAT last among them. The page stopped carrying an
@@ -81,7 +96,7 @@ async function getJson(url, timeoutMs = 25000) {
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), timeoutMs);
   try {
-    const res = await fetch(url, { headers: { 'user-agent': 'check-version-docs', 'cache-control': 'no-cache' }, signal: ctl.signal });
+    const res = await counted(url, { headers: { 'user-agent': 'check-version-docs', 'cache-control': 'no-cache' }, signal: ctl.signal });
     const text = await res.text();
     let body = null;
     try { body = JSON.parse(text); } catch { body = null; }
@@ -194,7 +209,7 @@ async function readAsset(url) {
          from the same response that delivered them - a truncated download still disagrees with its own header.
          What is lost: nothing this check ever asserted. A HEAD-only failure used to be reported as "HEAD
          answered N"; it is now "GET answered N", the same fact from the one request that can also read bytes. */
-      const res = await fetch(url, { redirect: 'follow', signal: ctl.signal, headers: { 'user-agent': 'check-version-docs' } });
+      const res = await counted(url, { redirect: 'follow', signal: ctl.signal, headers: { 'user-agent': 'check-version-docs' } });
       if (!res.ok) return { error: `GET answered ${res.status}`, attempts: attempt };
       const len = Number(res.headers.get('content-length'));
       const buf = Buffer.from(await res.arrayBuffer());
@@ -346,7 +361,7 @@ try {
   const t = setTimeout(() => ctl.abort(), 25000);
   let res;
   try {
-    res = await fetch(`${BASE}/?cb=${cb}`, { headers: { 'user-agent': 'check-version-docs', 'cache-control': 'no-cache' }, signal: ctl.signal });
+    res = await counted(`${BASE}/?cb=${cb}`, { headers: { 'user-agent': 'check-version-docs', 'cache-control': 'no-cache' }, signal: ctl.signal });
     html = await res.text();
   } finally {
     clearTimeout(t);
@@ -574,7 +589,7 @@ if (unserved.length) {
   process.exit(4);
 }
 if (throttled.length) {
-  console.log(`COULD-NOT-MEASURE: ${throttled.length} of ${asked} check(s) were refused by the host with a quota answer (429), so those documents were not compared this run - unverified, not a disagreement. Nothing above is a verdict about the feed.`);
+  console.log(`COULD-NOT-MEASURE: ${throttled.length} of ${asked} check(s) were refused by the host with a quota answer (429), so those documents were not compared this run - unverified, not a disagreement. Nothing above is a verdict about the feed. This run spent ${spendLine()}, and compare-mirror.sh reads the same host in the same run: a refusal is the spend coming back, not a fault in the document.`);
   process.exit(3);
 }
 if (couldNotRun.length) process.exit(3);
