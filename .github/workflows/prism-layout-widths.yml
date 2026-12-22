@@ -10,6 +10,11 @@ on:
     branches: [main]
     paths:
       - 'tools/release/layout-widths.mjs'
+      # THE SURFACE IT MEASURES. This job serves prism/desk-src/app on a static server and measures the layout at
+      # several widths, and the app was not in its paths - so a change to prism's own CSS or HTML never ran the
+      # check that measures it, while a change to the measuring script did. Found 2026-12-22 by listing every
+      # workflow that reads a product tree against the trees in products.json; this is the clearest of them.
+      - 'prism/desk-src/app/**'
       - '.github/workflows/prism-layout-widths.yml'
 
 permissions:
