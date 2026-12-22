@@ -4921,3 +4921,20 @@ then already ahead. A reader following the message once would have concluded the
   tree. "Nothing was published" is true of a half-written tree and is not the sentence a reader needs; "the tree is as
   it was" is. And where a step can be done in one run rather than two, one run is the fix: a second run that exists
   because the first stopped half way is a step a person has to remember, which is where this started.
+
+## A comparison whose inputs are all refusals is not a comparison.
+
+Measured 2026-12-22 on `tools/release/surface-parity.mjs`, on its first run. The script reads three things about a
+product - the id its tree derives, the id its host serves, the id inside the APK on its release route - and prints
+them side by side. Two products came back with all three readings COULD-NOT-RUN, and it printed `agree : all three
+readings name the same build`. Three refusals had been compared with each other, found equal, and reported as the
+one thing they were not: a measurement.
+
+  a comparison whose inputs are all refusals is not a comparison, and equality of two unknowns is not agreement.
+
+The same sentence covers the zero, the count without a reason, and this. A zero is a number only when the thing that
+counts is known to have looked; a count is evidence only when it says what it counted; two unknowns are equal only
+to each other. So the shape of every check here is: each input says whether it was taken, and a product is called
+green only when every input was taken and they agree. Anything else is UNMEASURED and is named as such - "2 of 3
+readings were taken" is not a pass, and it is the shape the fleet will be in for a while, which is exactly why it
+must not be able to look like one.

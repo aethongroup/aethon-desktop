@@ -36,7 +36,9 @@
         "site",
         "edition"
       ],
-      "note": "The cut takes site and edition, which describe which payload and which CORTEX edition the APK wraps. Its deploy knows both; this table does not, and guessing either would dispatch a build of the wrong edition."
+      "note": "The cut takes site and edition, which describe which payload and which CORTEX edition the APK wraps. Its deploy knows both; this table does not, and guessing either would dispatch a build of the wrong edition.",
+      "route": "https://datum-dl.pages.dev/version/cortex/android",
+      "route_note": "A release route named so the packaged reading can be taken: it is a public feed, and a cut entry that names none leaves that reading unmeasurable. Adding it does not make this product dispatchable - 'needs' still refuses it by name."
     },
     "lucid": {
       "repo": "aethongroup/aethon-desktop",
@@ -49,7 +51,9 @@
         "payload_tag",
         "tag"
       ],
-      "note": "The cut names the payload tag it must wrap and the release tag it will publish; both are the deploy's facts, not this table's."
+      "note": "The cut names the payload tag it must wrap and the release tag it will publish; both are the deploy's facts, not this table's.",
+      "route": "https://datum-dl.pages.dev/version/lucid/android",
+      "route_note": "A release route named so the packaged reading can be taken: it is a public feed, and a cut entry that names none leaves that reading unmeasurable. Adding it does not make this product dispatchable - 'needs' still refuses it by name."
     },
     "prism": {
       "repo": "aethongroup/aethon-desktop",
@@ -63,7 +67,9 @@
         "tag",
         "repackage"
       ],
-      "note": "Same shape as LUCID: the payload tag and release tag belong to the deploy, and repackage is a decision the cut's caller makes."
+      "note": "Same shape as LUCID: the payload tag and release tag belong to the deploy, and repackage is a decision the cut's caller makes.",
+      "route": "https://datum-dl.pages.dev/version/prism/android",
+      "route_note": "A release route named so the packaged reading can be taken: it is a public feed, and a cut entry that names none leaves that reading unmeasurable. Adding it does not make this product dispatchable - 'needs' still refuses it by name."
     },
     "orion": {
       "repo": "aethongroup/aethon-desktop",
@@ -176,7 +182,9 @@
         "vn_full",
         "tag_full"
       ],
-      "note": "The cut distinguishes the store build from the full build and names a tag for each; a deploy knows its own version but not which store/full pairing is intended."
+      "note": "The cut distinguishes the store build from the full build and names a tag for each; a deploy knows its own version but not which store/full pairing is intended.",
+      "route": "https://datum-dl.pages.dev/version/ident/android",
+      "route_note": "A release route named so the packaged reading can be taken: it is a public feed, and a cut entry that names none leaves that reading unmeasurable. Adding it does not make this product dispatchable - 'needs' still refuses it by name."
     },
     "alhayat": {
       "repo": "aethongroup/aethon-desktop",
@@ -200,7 +208,9 @@
       "needs": [
         "the signing secrets"
       ],
-      "note": "Its cut takes only publish, and it cannot build until the four DATUMTV_* secrets exist. The dispatch would be honest and the build would stop at the key."
+      "note": "Its cut takes only publish, and it cannot build until the four DATUMTV_* secrets exist. The dispatch would be honest and the build would stop at the key.",
+      "route": "https://datum-dl.pages.dev/version/datum-tv/android",
+      "route_note": "A release route named so the packaged reading can be taken: it is a public feed, and a cut entry that names none leaves that reading unmeasurable. Adding it does not make this product dispatchable - 'needs' still refuses it by name."
     }
   }
 }
