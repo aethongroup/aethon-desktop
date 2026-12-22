@@ -38,6 +38,11 @@ on:
       - 'tools/release/held-dl-paths.mjs'
       - 'tools/release/iso-parts.mjs'
       - 'tools/release/tag-families.mjs'
+      # The vars drift check is an INPUT of this deploy, not only a gate: it decides whether the tree is
+      # published at all, and on 2026-12-22 the fix that stopped it refusing every deploy sat on main and
+      # deployed nothing, because this list did not name the file. Same defect the comment at the top of
+      # this list names, one level along.
+      - 'tools/release/worker-vars-drift.py'
       - 'tests/dl-route-families.mjs'
       - 'tests/dl-sentrix-fallback.mjs'
       - 'tests/dl-asset-binding.mjs'
