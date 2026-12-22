@@ -222,7 +222,12 @@ while : ; do
       REMOTE_REF=$(printf '%s' "$PUSH_ARGS" | awk '{print $1}'); REMOTE_REF=${REMOTE_REF:-origin}
       REFSPEC=$(printf '%s' "$PUSH_ARGS" | awk '{print $2}')
       echo "push.sh: the remote moved under this push (attempt $attempt). Fetching and rebasing this clone's commit onto its tip; nothing is forced."
-      git fetch "$REMOTE_REF" >/dev/null 2>&1 || { echo "push.sh: FAIL: the fetch from $REMOTE_REF failed, so the race was not resolved"; exit 1; }
+      # ONE BRANCH, NOT EVERY REF. A bare `git fetch origin` in this repository takes long enough that the next
+      # commit lands before the push leaves, which is the other half of why six attempts lost in a row on
+      # 2026-12-22 while a fetch of the single branch and a push landed first try. The branch being pushed is the
+      # only ref this loop needs, and fetching it still updates refs/remotes/<remote>/<branch>, which is what the
+      # rebase below reads.
+      git fetch -q "$REMOTE_REF" "${REFSPEC:-main}" >/dev/null 2>&1 || { echo "push.sh: FAIL: the fetch from $REMOTE_REF failed, so the race was not resolved"; exit 1; }
       UPSTREAM=$(git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' 2>/dev/null || true)
       [ -n "$UPSTREAM" ] || UPSTREAM="$REMOTE_REF/${REFSPEC:-main}"
       if ! git rebase "$UPSTREAM" >/dev/null 2>&1; then
