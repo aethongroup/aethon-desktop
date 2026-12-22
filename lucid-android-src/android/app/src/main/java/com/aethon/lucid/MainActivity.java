@@ -2,6 +2,7 @@ package com.aethon.lucid;
 
 import android.graphics.Bitmap;
 import android.graphics.Color;
+import android.graphics.Rect;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
@@ -181,16 +182,21 @@ public class MainActivity extends BridgeActivity {
             b = Math.max(bars.bottom, g.bottom);
             l = Math.max(bars.left, g.left);
             r = Math.max(bars.right, g.right);
-            /* THE KEYBOARD INSET IS DENSITY-INDEPENDENT, AND THE PAGE READS PIXELS. Measured on the device
-               (run 51067197170, logcat): the shell pushed ime=299 at 360 CSS px, where the density is 1 and
-               the keyboard really is 299 device pixels, and ime=299 again at 411, where the density is 2.625
-               and the keyboard occupies 872 device pixels (its top edge at y 1048 of 1920). One number for
-               two different keyboards is a dp value: 299dp is 785px at that density. The page lifted 299 and
-               the composer sat behind the keys by the difference - which is exactly why 360 was right and 411
-               was wrong on the same build.
-               The bars above are px and the page reads them as px; this one is converted here, once, where the
-               unit is known, rather than leaving the page to guess a density it cannot see. */
-            ime = Math.round(kb.bottom * getResources().getDisplayMetrics().density);
+            /* THE IME INSET IS NOT THE KEYBOARD. Measured on the device, run 51075601102, from the frames
+               themselves: at 360 CSS px the keyboard's top edge is at y 501 of 800, so it is 299 px tall -
+               and Type.ime() reported 299. At 411 the keyboard's top edge is at y 1048 of 1920, so it is
+               872 px tall - and Type.ime() reported 299 again, the same number for a keyboard nearly three
+               times the height. Type.ime() is documented in pixels, so this is not a unit mistake to
+               divide or multiply away: the number itself is wrong at that density, and 299 * 2.625 = 785
+               is still 87 px short of the 872 the keys occupy. The composer lifted 785 and its input row
+               stayed behind the keys, which is what the 411 frame shows.
+               So the keyboard is measured where it can be seen: the window's visible display frame is what
+               the keyboard takes away, and decor height minus its bottom is the height of the thing on the
+               screen. Both numbers are logged, so the next run says which one was right. */
+            Rect visFrame = new Rect();
+            decor.getWindowVisibleDisplayFrame(visFrame);
+            int imeFromFrame = decor.getHeight() - visFrame.bottom;
+            ime = Math.max(0, imeFromFrame);
             /* The shared safe-area line, in the shape the gate's parser and android_insets_assert.py
                already read. This wrapper reserved the insets but never said so, and the gate that
                reads the app's own claim then fell back to the window frame - which for an edge-to-edge
@@ -198,7 +204,7 @@ public class MainActivity extends BridgeActivity {
                the bars has to be able to prove it. */
             Log.i(TAG, "insets status=" + insets.isVisible(WindowInsetsCompat.Type.statusBars())
                     + " nav=" + insets.isVisible(WindowInsetsCompat.Type.navigationBars())
-                    + " ime=" + kb.bottom
+                    + " ime=" + kb.bottom + " imeFrame=" + imeFromFrame + " decorH=" + decor.getHeight() + " visBottom=" + visFrame.bottom
                     + " navBottom=" + insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
                     + " gesture=" + insets.getInsets(WindowInsetsCompat.Type.systemGestures()).bottom
                     + " cutoutTop=" + insets.getInsets(WindowInsetsCompat.Type.displayCutout()).top

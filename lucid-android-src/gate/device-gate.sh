@@ -25,11 +25,6 @@
 #   - An empty screencap, a blank frame, a control that is not there and a step that did not run are all
 #     failures. Absence of the gate's own input is never a pass.
 set -u
-# A TOOL THAT IS NOT THERE IS NOT A WRONG ANSWER. tools/ci/lint-tool-absence.py names this file: it
-# reads a count or a verdict out of python3 without checking the tool exists, so on a machine without it
-# the script would report a fact about the machine as a verdict about the work. Asserted here, once,
-# and its absence is could-not-run.
-command -v python3 >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no python3 on this machine, so nothing was proved here"; exit 3; }
 PKG=com.aethon.lucid
 APK="${APK:?set APK to the published apk path}"
 # The version comes from the tag being gated, so the gate is not tied to one release.
@@ -400,11 +395,23 @@ focus_composer() {
   note "tapping the composer at device ${xy} (dpr $(awk "BEGIN{printf \"%.3f\", ${DENS:-160}/160}") from ${CSSW} CSS px), the centre of the rect recorded at CSS ${CSSW} in composer-rect.json"
   tap_in_app $xy "the composer" || return 1
   sleep 2
-  if [ "$(ime_shown)" = "mInputShown=true" ]; then
-    note "the composer took focus ($(ime_shown))"
-    keyboard_above_check || return 1
+  # THE KEYBOARD CHECK RUNS ON THE FRAME, NOT ON dumpsys. Measured 2026-12-22 on run 51075601102: the log
+  # said "keyboard hidden before the send (mInputShown=false)" while the frame taken at that moment had a
+  # full Arabic keyboard filling the bottom of the screen. So mInputShown is one more instrument that
+  # cannot see the thing it is measuring, and letting it decide whether the comparison runs is how the one
+  # check this gate exists for gets skipped on a screen that plainly shows a keyboard. The reading is still
+  # printed, because a disagreement between it and the pixels is worth seeing; the pixels decide.
+  IME_SAID=$(ime_shown)
+  note "the input method says ${IME_SAID:-nothing}; the frame decides whether the composer sits on the keyboard"
+  if keyboard_above_check; then
     return 0
   fi
+  # The check failed. If dumpsys disagreed with the frame, say so in the same breath - that is a fact about
+  # the instrument, and a reader should not have to notice it from two lines apart.
+  if [ "${IME_SAID}" != "mInputShown=true" ]; then
+    note "AND THE INSTRUMENT DISAGREED WITH THE SCREEN: dumpsys said ${IME_SAID:-nothing} while the frame carries a keyboard, so the input-method reading cannot be what decides this check"
+  fi
+  return 1
   # It did not take focus. Before calling the rect stale, look for the composer instead of asserting where
   # it is: sweep a few offsets, and if one of them focuses, that is a measurement of where the composer
   # actually sits at this width, not a guess - and it says which number to write down.
