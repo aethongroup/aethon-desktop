@@ -1667,6 +1667,53 @@ jobs:
             echo "The step that reads RELEASE_TOKEN is 'The token this job needs, read before it is used', which runs only after the release is created; when a step before it fails, no guard call happens and this assertion reports it."
             exit "$rc"
           fi
+  airplane:
+    name: The app with no signal, twice
+    # TWO ROWS ABOUT A PHONE WITH NO SIGNAL, because that is where this app is used: a cement and gravel yard, a man
+    # standing among sacks. Row A warms the cache online, then turns the radio off and cold-starts - the page must still
+    # paint, and the run names the build it painted. Row B installs the APK with the radio already off and opens it for the
+    # first time: a freshly installed app has no service-worker cache, so that launch is what his coworkers will hit, and
+    # the app must show its own offline page rather than WebView's error page. Both rows live in
+    # almahdy-android-src/gate/airplane.sh, whose nine self-test cases decide pass, refuse and could-not-run from the log
+    # and the screenshot.
+    if: always() && needs.android.result == 'success'
+    needs: [android]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: almahdy-android-${{ inputs.version || '1.0.0' }}-release
+          path: apk
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: The airplane rows decide what they claim
+        run: bash almahdy-android-src/gate/airplane.sh --self-test
+      - name: Both airplane rows, on a phone with no signal
+        uses: ./.github/actions/android-emu
+        with:
+          api-level: 30
+          target: default
+          arch: x86_64
+          logcat-declared: none
+          app-id: com.aethon.almahdy
+          script: |
+            set -e
+            APK=$(find apk -name '*.apk' | head -1)
+            test -n "$APK" || { echo "COULD-NOT-RUN: no APK in the artifact, so neither airplane row was measured"; exit 3; }
+            bash almahdy-android-src/gate/airplane.sh --case cached --apk "$APK" --version "${{ inputs.version }}" --out ev-airplane
+            bash almahdy-android-src/gate/airplane.sh --case first --apk "$APK" --version "${{ inputs.version }}" --out ev-airplane
+      - name: Say what the two rows measured, without publishing it
+        if: always()
+        run: |
+          for f in ev-airplane/*.png; do [ -f "$f" ] && echo "evidence: $f ($(stat -c%s "$f") bytes)"; done
+
   publish-not-skipped:
     needs: [android, opening-pre12, publish]
     if: always() && inputs.publish == 'true'
