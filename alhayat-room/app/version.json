@@ -1,9 +1,9 @@
 {
- "version": "1.5.83",
- "webVersion": "1.5.83",
+ "version": "1.5.84",
+ "webVersion": "1.5.84",
  "date": "2026-12-22",
  "notes": {
-  "ar": "الدرس بقى على نظام الغرفة: التمرين الجاي فوق بزرار واحد، وتحته خط متقطع والدرس والتمارين.",
-  "en": "The lesson now works like the room: the next exercise at the top with one button, a dashed rule under it, then the lesson and its exercises."
+  "ar": "التمارين بقت العمود الأول على اليمين في الدرس، والهدف بقى هادي، والرقم في نفس الناحية في كل عرض.",
+  "en": "In a lesson the exercises are the first column on the right, the goal note is quiet, and the numbers keep one side at every width."
  }
 }

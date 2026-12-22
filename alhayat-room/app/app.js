@@ -982,7 +982,7 @@ function lessonAction(l, p) {
   if (idx >= 0) {
     const e = l.ex[idx];
     const subj = (window.CONTENT.subjects.find((x) => x.id === l.subject) || {}).name;
-    return { k: tt(subj || l.subject) + " · " + t("lesson_step").replace("{n}", String(idx + 1).padStart(2, "0")) + " · " + (idx + 1) + "/" + l.ex.length,
+    return { k: tt(subj || l.subject) + " · " + (idx + 1) + "/" + l.ex.length,
              t: t("lesson_step").replace("{n}", String(idx + 1).padStart(2, "0")),
              m: tt(e.q),
              a: t("open_ex"), jump: idx };
@@ -1025,7 +1025,10 @@ function viewLesson(id) {
     <div class="meta"><span class="chip">${l.mins} ${t("minutes")}</span><span class="chip">${l.ex.length} ${t("exercises")}</span></div>
     <div class="goal"><b>${t("goal")}:</b> ${tt(l.goal)}</div>
   </div>
-  <div class="lgrid"><div class="lbody">
+  <div class="lgrid"><div class="lex">
+  <section class="sect" style="margin-top:0"><div class="sect-h"><h2>${t("exercises")}</h2><span>${Object.keys(p.ex || {}).length}/${l.ex.length}</span></div>
+    ${l.ex.map((e, i) => exerciseHtml(l.id, e, i, p.ex && p.ex[i])).join("")}
+  </section></div><div class="lbody">
   ${l.blocks.map((b) => {
     if (b.t === "p") return `<div class="blk"><p class="p-en" dir="ltr">${b.en || ""}</p>${b.ar ? `<p class="p-ar" dir="rtl">${bidi(b.ar)}</p>` : ""}</div>`;
     if (b.t === "words") return `<div class="blk"><div class="words">${b.items.map(([en, ar]) => `<div><b>${en}</b><span>${ar}</span></div>`).join("")}</div></div>`;
@@ -1034,10 +1037,8 @@ function viewLesson(id) {
     if (b.t === "tbl") return `<div class="blk"><table class="tbl"><thead><tr>${b.head.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${b.rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
     return "";
   }).join("")}
-  </div><div class="lex">
-  <section class="sect" style="margin-top:0"><div class="sect-h"><h2>${t("exercises")}</h2><span>${Object.keys(p.ex || {}).length}/${l.ex.length}</span></div>
-    ${l.ex.map((e, i) => exerciseHtml(l.id, e, i, p.ex && p.ex[i])).join("")}
-  </section></div></div></div>`;
+  </div>
+  </div>`;
 }
 
 function exerciseHtml(lessonId, e, i, done) {
