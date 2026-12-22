@@ -285,7 +285,10 @@ html[data-theme="light"] .banner .go.ghost{color:var(--accent-strong)}
 /* a quiet action: the second thing on a card, not a second accent. Direction 2 gives the top of a screen one
    action and makes everything else visibly second, and a card with two accent buttons breaks that rule once
    per card. */
-.btn-sm.quiet{background:transparent;border:1px solid var(--line)!important;color:var(--txt)!important;font-weight:600}
+.btn-sm.quiet{background:transparent;/* --line is a hairline meant for the edge of a card; as the only edge of a control it disappears on the dark
+   theme - measured on الإعدادات at 1.5.93: the picture card's three buttons rendered as faint words with a
+   1px border nobody could see. --line-2 is the token the app already uses for the edge of a control. */
+  border:1px solid var(--line-2)!important;color:var(--txt)!important;font-weight:600}
 /* the third weight on a card: a way in that is a word, not a control. Direction 2 gives the top of a screen one
    action; a card that answers with two buttons of the same weight re-learns the defect one card at a time. */
 .btn-sm.plain{background:transparent;border:0;color:var(--muted);font-weight:600;text-decoration:underline;text-underline-offset:3px}
