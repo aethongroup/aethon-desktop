@@ -1,0 +1,48 @@
+name: Download bytes, hashed, nightly
+# THE HALF OF THE DOWNLOAD CHECK A DEPLOY CANNOT AFFORD. dl-worker-deploy.yml asks each route for its
+# size on every deploy - about 100ms a route - because a deploy exists to catch a route that broke, not
+# to prove the bytes. That leaves one shape it cannot see: a body of exactly the right size and the wrong
+# content, which is what /latest/eon/windows served on 2026-12-11 (the right name, the previous version's
+# bytes, age 3708s) and what the size check alone would call success.
+#
+# So the hash runs here, once a night, where downloading every family's bytes is affordable: the same
+# tools/release/served-bytes.mjs with --hash, which reads every route the feed has, compares the sha256 of
+# the bytes that actually arrive against the digest the release names, and exits 1 naming the routes that
+# do not match. Exit 3 is could-not-run - the release list or a route could not be read - and it is left to
+# fail the job rather than be swallowed: a nightly that cannot measure is a nightly that measured nothing,
+# and it should say so in the run rather than pass quietly.
+#
+# No concurrency group: a nightly that overlaps with yesterday's is a slow measurement, not a conflict, and
+# cancelling it would hide which one finished. The window is generous because the bytes are real - a
+# family's installer is tens of megabytes and the feed carries twenty families.
+on:
+  workflow_dispatch:
+  schedule:
+    # 03:23 UTC, deliberately not on the hour and not on :07: the top of the hour is the busiest minute
+    # there is, and the router deploy already holds :07 every hour.
+    - cron: '23 3 * * *'
+
+permissions:
+  contents: read
+
+jobs:
+  bytes:
+    name: Every route's bytes, hashed, against the release it names
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Hash what the routes send, and name every route whose bytes are not the release it names
+        env:
+          # The release list is read through gh-budget.mjs, so a spent account budget refuses here rather
+          # than spending the call another job needs. A tokenless run would spend the anonymous bucket.
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -uo pipefail
+          node tools/release/served-bytes.mjs https://datum-dl.pages.dev --hash

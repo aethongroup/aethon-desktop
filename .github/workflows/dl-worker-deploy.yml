@@ -357,9 +357,10 @@ jobs:
         # only reads headers. Measured 2026-12-11: /latest/eon/windows answered 302 to the 1.12.17 exe
         # and then served 82,038,605 bytes with age 3708s, which was 1.12.16 - the right name over the
         # wrong bytes, the worst shape a download can fail in because it looks like success. FORGE was
-        # serving the same way minutes later. So this reads the newest release per family, asks the
-        # route, and compares size first (about 100ms a route) and then the sha256 of the bytes that
-        # actually arrive.
+        # serving the same way minutes later. So this reads the newest release per family and asks the
+        # route for its size, about 100ms a route: sizes here, on every deploy; the sha256 of the bytes
+        # that actually arrive runs nightly in dl-bytes-nightly.yml, because that costs every release's
+        # bytes and a deploy exists to catch a broken route, not to prove the bytes.
         #
         # There is no purge here because there is nothing to purge: these routes are answered by a
         # Worker on workers.dev, which is not a zone, so no cache-purge API can name them. What the
