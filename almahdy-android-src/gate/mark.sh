@@ -98,6 +98,25 @@ dims() { # <file> <label> <w> <h>
 echo "mark source: $src $("$MAGICK" identify -format '%wx%h' "$src") md5 $(md5sum "$src" | cut -d' ' -f1)"
 one_colour "$src" "the source mark"
 corner "$src" "the source mark"
+
+# ONE TONE, HARD EDGES. The mark is a silhouette of a single colour, but the file
+# it comes from carries a soft alpha edge - a resample artefact of whoever cut it.
+# Resampling that edge again at 48 px leaves fully opaque pixels a shade off the
+# tone, and the one-colour check below then fails on a mark that is one colour:
+# measured 2026-12-22, 16 of 183 opaque pixels on the mdpi legacy tile. So the
+# source is flattened to its dominant opaque tone and its alpha hardened before
+# anything is cut from it. A genuinely two-tone mark still fails - one_colour ran
+# on the source above, and every output is checked again below.
+DOM=$("$MAGICK" "$src" txt:- | awk '/^[0-9]+,[0-9]+:/ { split($0,a,": "); v=a[2]; gsub(/[()]/,"",v); split(v,c,",");
+       if (c[4]+0 != 255) next; k=c[1]","c[2]","c[3]; n[k]++ } END { best=""; b=-1;
+       for (k in n) if (n[k] > b) { b=n[k]; best=k } split(best,c,","); print c[1],c[2],c[3] }')
+read -r TR TG TB <<< "$DOM"
+echo "mark tone: #($TR,$TG,$TB), edges hardened"
+"$MAGICK" "$src" -alpha extract -threshold 50% "$tmp/alpha.png"
+"$MAGICK" "$src" -fill "rgb($TR,$TG,$TB)" -colorize 100% "$tmp/tone.png"
+"$MAGICK" "$tmp/tone.png" "$tmp/alpha.png" -alpha off -compose CopyOpacity -composite PNG32:"$tmp/src-one-tone.png"
+src="$tmp/src-one-tone.png"
+one_colour "$src" "the source mark, one tone"
 "$MAGICK" "$src" -trim +repage "$tmp/ink.png"
 echo "mark ink: $("$MAGICK" identify -format '%wx%h' "$tmp/ink.png")"
 
@@ -224,4 +243,4 @@ for f in ic_launcher ic_launcher_round; do
 done
 echo "  adaptive icon: ic_launcher.xml and ic_launcher_round.xml, fill @color/splash_bg, foreground and monochrome from the mark"
 
-echo "PASS: launcher icon (square and round), the adaptive icon (foreground and monochrome on the app's own fill), the cover at $cover_dp dp of ink and the platform splash canvas at $dp dp of ink are the store's own mark, one solid colour, transparent at the corner, no plate, every density"
+echo "PASS: launcher icon (square and round), the adaptive icon (foreground and monochrome on the app's own fill), the cover at $cover_dp dp of ink and the platform splash canvas at $dp dp of ink are cut from the approved mark, one solid colour, transparent at the corner, no plate, every density"

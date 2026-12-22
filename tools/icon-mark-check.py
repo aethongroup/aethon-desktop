@@ -618,6 +618,7 @@ def main(argv):
     as_json = False
     do_self = False
     apks = []
+    surfaces = []
     i = 1
     while i < len(argv):
         a = argv[i]
@@ -633,6 +634,9 @@ def main(argv):
         elif a == '--apk':
             apks.append(argv[i + 1])
             i += 2
+        elif a == '--surface':
+            surfaces.append(argv[i + 1])
+            i += 2
         elif a in ('-h', '--help'):
             print(__doc__)
             return 0
@@ -642,6 +646,30 @@ def main(argv):
 
     if do_self:
         return self_test(root)
+
+    if surfaces:
+        rows = []
+        for spec in surfaces:
+            product, _, path = spec.partition('=')
+            if product not in PRODUCTS:
+                print('unknown product %s' % product, file=sys.stderr)
+                return 2
+            master = decode(os.path.join(root, PRODUCTS[product]['master']))[0]
+            try:
+                a, c, ok = best_match(decode(os.path.join(root, path)), master, kind_of(path))
+            except (OSError, Unreadable) as e:
+                rows.append({'surface': path, 'status': 'UNREADABLE', 'detail': str(e)})
+                continue
+            rows.append({'surface': path, 'status': 'PASS' if ok else 'MISMATCH',
+                         'iou': a, 'rgb': c,
+                         'detail': '' if ok else 'ink overlap %.3f, colour %.1f' % (a, c)})
+        if as_json:
+            print(json.dumps(rows, indent=1))
+        else:
+            for r in rows:
+                print('%-10s %-70s iou %-6s col %-6s %s'
+                      % (r['status'], r['surface'], r.get('iou', '-'), r.get('rgb', '-'), r.get('detail', '')))
+        return 0 if all(r['status'] == 'PASS' for r in rows) else 1
 
     if apks:
         rows = []
