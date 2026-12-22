@@ -126,7 +126,23 @@ const PALETTE = [
   { id: "teal",   h: 190, s: 65, l: 70.0, ar: "تركواز", en: "Teal" },
   { id: "sky",    h: 214, s: 65, l: 76.5, ar: "سماوي",  en: "Sky" },
   { id: "steel",  h: 210, s: 9,  l: 74.0, ar: "رصاصي",  en: "Gunmetal" },
-  { id: "purple", h: 285, s: 58, l: 78.0, ar: "موف",   en: "Purple" }
+  { id: "purple", h: 285, s: 58, l: 78.0, ar: "موف",   en: "Purple" },
+  /* THE TEN SETS HE CHOSE ON 2026-12-22 ARE PART OF THE ROTATION, NOT OPTIONS. His words: "ضيف الالوان دي
+     كلها في الدورة في الحياة والون بيتغير مع لون التطبيق" - add all ten into the cycle, and the colour
+     changes with the app's colour. So they are entries here, walked in the same order, one at a time, and
+     the surface recolours with each because accent, glass tint and ground all derive from --h.
+     Each entry carries the ACCENT of its set, not the set's page: the app's ground rule (GROUND 215, pulled
+     12% toward the accent) is what makes a set read as this app rather than as ten different apps. */
+  { id: "olive",   h: 78,  s: 45, l: 62.0, ar: "زيتوني",  en: "Olive" },
+  { id: "indigo",  h: 244, s: 55, l: 70.0, ar: "نيلي",    en: "Indigo" },
+  { id: "aqua",    h: 186, s: 62, l: 66.0, ar: "فيروزي",  en: "Aqua" },
+  { id: "violet",  h: 300, s: 48, l: 72.0, ar: "بنفسجي",  en: "Violet" },
+  { id: "brick",   h: 12,  s: 58, l: 60.0, ar: "طوبي",    en: "Brick" },
+  { id: "forest",  h: 118, s: 52, l: 64.0, ar: "غابة",    en: "Forest" },
+  { id: "neon",    h: 330, s: 78, l: 66.0, ar: "نيون",    en: "Neon" },
+  { id: "coral",   h: 18,  s: 72, l: 64.0, ar: "مرجاني",  en: "Coral" },
+  { id: "gold",    h: 42,  s: 70, l: 60.0, ar: "ذهبي",    en: "Gold" },
+  { id: "navy",    h: 222, s: 62, l: 62.0, ar: "أزرق",    en: "Navy" }
 ];
 const easeInOut = (k) => (k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2);
 const shortDelta = (from, to) => ((to - from) % 360 + 540) % 360 - 180;
@@ -172,7 +188,12 @@ let last = performance.now();
 const root = document.documentElement;
 /* the ground stays in the design's own teal-to-violet band; the accent carries the rotation */
 const GROUND = 215, GROUND_PULL = 0.12;   // the ground barely follows the accent: no frame should look like another screen
-const PASS_MS = 45000;                    // nine seconds a colour, so one pass of the six takes 45s
+/* NINE SECONDS A COLOUR IS THE RULE, NOT FORTY-FIVE SECONDS A PASS. With six entries the two were the same
+   number; with sixteen a fixed pass would walk the new sets in three seconds each, which is the flicker he
+   ruled out ("يتغير بالتدريج، لون لون"). So the pass is derived from the dwell: the rate is unchanged, the
+   pass is longer, and a colour still arrives gradually and leaves gradually. */
+const DWELL_MS = 9000;
+const PASS_MS = DWELL_MS * (PALETTE.length - 1);
 const N_STEPS = PALETTE.length - 1;
 /* speed eases to a stop at each end and is fastest in the middle, so the turn is never a jerk */
 function speedFactor(pos) {
@@ -198,6 +219,16 @@ function paint(c) {
      time: the hex is the position, so a reopen resumes at this colour and carries on from it */
   state.colour.pos = pos; state.colour.dir = dir; state.colour.hex = hexOf(c);
   try { LS.set("ah.colour", state.colour); } catch (e) {}
+  /* THE CHAT TAKES THE COLOUR THE APP IS ON. It runs in an iframe, so it inherits nothing from this document:
+     the accent has to be handed to it. Posted from here because paint() is the one place the colour changes,
+     at the same 1 Hz the sheet is restyled, so the two surfaces cannot be a step apart - and the chat recolours
+     without a reload, which is the point. */
+  const office = document.getElementById("office");
+  if (office && office.contentWindow) {
+    try {
+      office.contentWindow.postMessage({ type: "ah-accent", h: c.h, s: c.s, l: c.l, hex: hexOf(c), theme: resolvedTheme() }, location.origin);
+    } catch (e) {}
+  }
 }
 
 function tick(now) {
@@ -647,7 +678,8 @@ function officeSection() {
   const src = "maktab/?embed=1&lang=" + encodeURIComponent(state.lang) + "&theme=" + encodeURIComponent(resolvedTheme());
   return `<section class="sect office">
     <div class="sect-h"><h2>${t("office")}</h2><span>${t("office_hint")}</span></div>
-    <iframe id="office" src="${src}" title="${t("office")}" loading="eager"></iframe>
+    <iframe id="office" src="${src}" title="${t("office")}" loading="eager"
+      onload="try{this.contentWindow.postMessage({type:'ah-accent',h:${cur.h.toFixed(2)},s:${cur.s.toFixed(1)},l:${cur.l.toFixed(2)},hex:'${hexOf(cur)}',theme:'${resolvedTheme()}'},location.origin)}catch(e){}"></iframe>
   </section>`;
 }
 

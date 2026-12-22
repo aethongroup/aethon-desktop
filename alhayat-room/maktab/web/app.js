@@ -951,9 +951,45 @@ function orbitView() {
   return S.conv && S.threadOpen ? orbitThread() : orbitHome();
 }
 
+/* ---------- the app's colour, taken live ----------
+   He set the rule on 2026-12-22: "الون بيتغير مع لون التطبيق" - the chat's colour changes with the app's
+   colour. So the chat does not own a palette any more. The room hands it the accent it is on (h, s, l) from
+   its own rotation, at the same 1 Hz it restyles itself, and this turns that into the four variables the
+   sheet already uses. Nothing here decides a colour; it derives one from the app's.
+   The night theme stays its own design - its own grounds, its own glass, its own bubble - but the accent on
+   top of it is the night version of whatever colour the app is on, so the two surfaces are one surface with
+   the light turned down rather than two schemes that happen to share a hue. */
+function applyAccent(a) {
+  if (!a || typeof a.h !== 'number') return;
+  S._accent = a;
+  const dark = S.theme === 'dark';
+  const h = ((a.h % 360) + 360) % 360, sat = Math.max(6, Math.min(96, Number(a.s) || 60));
+  /* The same hue, moved for the surface it sits on: on the dark ground the accent has to be the brighter of
+     the two, on paper the darker one, or the text on it fails contrast in one theme and passes in the other. */
+  const base = dark ? Number(a.l) : Math.max(34, Math.min(64, Number(a.l) - 12));
+  const hsl = (l) => `hsl(${h.toFixed(1)} ${sat.toFixed(1)}% ${Math.max(6, Math.min(94, l)).toFixed(1)}%)`;
+  const r = document.body.style;
+  r.setProperty('--accent', hsl(base));
+  r.setProperty('--accent-hi', hsl(base + (dark ? 9 : 7)));
+  r.setProperty('--accent-lo', hsl(base - (dark ? 18 : 22)));
+  /* Ink is whichever of near-black and near-white the accent can carry, measured on the accent itself rather
+     than guessed from the theme: a pale gold needs dark ink in both themes. */
+  const inkLight = base > 62;
+  r.setProperty('--accent-ink', inkLight ? '#171310' : '#FFF9F0');
+  r.setProperty('--bubble-out', `linear-gradient(160deg, ${hsl(base + (dark ? 9 : 7))}, ${hsl(base)})`);
+}
+try {
+  window.addEventListener('message', (ev) => {
+    if (ev.origin !== location.origin) return;
+    const d = ev.data || {};
+    if (d.type === 'ah-accent') applyAccent(d);
+  });
+} catch (e) {}
+
 /* ---------- render ---------- */
 function render() {
   document.body.dataset.theme = S.theme;
+  if (S._accent) applyAccent(S._accent);
   document.body.dataset.idea = S.idea || '';
   document.body.dataset.lang = S.lang;
   document.documentElement.lang = S.lang;
