@@ -1,0 +1,565 @@
+<#
+  Press the update control the app itself shows, and say which control was pressed.
+
+  WHY THIS IS ITS OWN FILE. The press used to be a YAML step that sent ENTER to whatever had focus,
+  knew one product's in-page card handles, and waited for one product's log sentence. Measured on
+  2026-12-21, sweep run 50751625916: PRISM 1.0.144 offered 1.0.146 in its own card and the probe
+  answered "no-control" because the card is #otaCard/#otaGo and its button says Install; LUCID's card
+  was clicked and the run then waited for "verified; handing", a sentence LUCID never writes; CORTEX
+  was never pressed at all, because its from-build keeps no update.log and the old step refused before
+  pressing. Three products, one instrument, three blind spots.
+
+  So: the handles each product actually ships live in update-controls.json beside this file, the node
+  test beside that holds every entry to the product source which draws it, and this script presses
+  what the page says is there. A native dialog is pressed by the name on its button, through UI
+  Automation, not by hoping ENTER means Update now - the shared shell changed that default to Later on
+  2026-12-18 (2022d1ac2), and a proof that presses the default button is a proof of whatever the
+  default happens to be.
+
+  TWO SURFACES, TWO ROWS. Some products offer the update twice: an in-page control and a native dialog.
+  Pressing one is not a measurement of the other, so the caller says which surface this row is about with
+  -PressMode. Al-Hayat Room is the first product where both exist and both are reachable by a person.
+  In page mode the page press is only the first half when the shell confirms installs through its own dialog:
+  Room's #doUpdate asks the shell for its confirmation, and the shell refuses an install its dialog did not
+  authorize (main.js: update:apply calls checkForUpdate({quiet:false}), and armUpdate is a no-op kept for page
+  compatibility). So page mode presses the page control and then the dialog that press raises, which is what a
+  person does; dialog mode presses only the dialog the shell raises on its own. The row says which it was.
+
+  WHAT IT DOES NOT DO. It does not decide whether the update happened. It presses, prints what the
+  app and the page said, and exits 0. The version on disk is the verdict and the next step reads it.
+  Exit 3 means nothing was pressed, and says what the page did offer.
+#>
+[CmdletBinding()]
+param(
+  [int]$Port = 9222,
+  [int]$ProcessId = 0,
+  [string]$Label = '',
+  [string]$LogPath = '',
+  [int]$WaitOfferSeconds = 120,
+  [int]$WaitHandoffSeconds = 300,
+  [string]$ControlsPath = '',
+  # Which surface to press. A product can offer two: an in-page control and a native dialog, and pressing
+  # one is not a measurement of the other. auto is what every row did before this parameter existed: the
+  # native dialog first, then the page. page presses only the in-page control and refuses rather than
+  # falling back, so a page row cannot quietly become a dialog row. dialog presses only the dialog.
+  [ValidateSet('auto','page','dialog','later')][string]$PressMode = 'auto'
+)
+
+$ErrorActionPreference = 'Continue'
+$here = Split-Path -Parent $MyInvocation.MyCommand.Path
+if (-not $ControlsPath) { $ControlsPath = Join-Path $here 'update-controls.json' }
+if (-not (Test-Path -LiteralPath $ControlsPath)) {
+  Write-Host "COULD-NOT-PRESS: the control table is missing at $ControlsPath, so this run does not know where any product's update offer lives."
+  exit 3
+}
+
+# ---- the app's own log, found by looking rather than by predicting its directory ------------------
+function Find-UpdateLog {
+  param([string]$preferred)
+  if ($preferred -and (Test-Path -LiteralPath $preferred)) { return $preferred }
+  $found = Get-ChildItem $env:APPDATA -Filter 'update.log' -Recurse -File -ErrorAction SilentlyContinue |
+           Sort-Object LastWriteTime -Descending | Select-Object -First 1
+  if ($found) { return $found.FullName }
+  return ''
+}
+function Set-LogEnv([string]$path) {
+  if (-not $path) { return }
+  "UPDATELOG=$path" | Out-File -FilePath $env:GITHUB_ENV -Append
+  $dir = Split-Path (Split-Path $path -Parent) -Leaf
+  if ($dir) { "LABELFOUND=$dir" | Out-File -FilePath $env:GITHUB_ENV -Append }
+}
+function Read-LogTail([string]$path, [int]$lines = 40) {
+  if (-not $path -or -not (Test-Path -LiteralPath $path)) { return @() }
+  return @(Get-Content -LiteralPath $path -ErrorAction SilentlyContinue | Select-Object -Last $lines)
+}
+function Log-Says([string]$path, [string]$pattern) {
+  if (-not $path -or -not (Test-Path -LiteralPath $path)) { return $false }
+  try { return [bool](Select-String -LiteralPath $path -Pattern $pattern -Quiet -ErrorAction SilentlyContinue) } catch { return $false }
+}
+
+# ---- the page, over the debugging port ------------------------------------------------------------
+$script:sock = $null
+function Connect-Page {
+  param([int]$port, [int]$seconds = 45)
+  $end = (Get-Date).AddSeconds($seconds)
+  while ((Get-Date) -lt $end) {
+    $targets = $null
+    try { $targets = Invoke-RestMethod "http://127.0.0.1:$port/json" -TimeoutSec 3 } catch { $targets = $null }
+    $page = $null
+    if ($targets) { $page = @($targets | Where-Object { $_.type -eq 'page' -and $_.webSocketDebuggerUrl }) | Select-Object -First 1 }
+    if ($page) {
+      $s = New-Object System.Net.WebSockets.ClientWebSocket
+      try {
+        $s.ConnectAsync([Uri]$page.webSocketDebuggerUrl, [Threading.CancellationToken]::None).Wait(15000) | Out-Null
+        $script:sock = $s
+        Write-Host ("page: attached to '" + $page.title + "' at " + $page.url)
+        return $true
+      } catch { Write-Host ("page: could not open the debugging socket: " + $_.Exception.Message) }
+    }
+    Start-Sleep -Seconds 2
+  }
+  return $false
+}
+function Invoke-Page([string]$expr, [int]$timeoutMs = 20000) {
+  if (-not $script:sock) { return $null }
+  try {
+    $msg = @{ id = 1; method = 'Runtime.evaluate'; params = @{ expression = $expr; returnByValue = $true; awaitPromise = $false } } | ConvertTo-Json -Compress -Depth 6
+    $bytes = [Text.Encoding]::UTF8.GetBytes($msg)
+    $seg = New-Object 'System.ArraySegment[byte]' -ArgumentList @(,$bytes)
+    $script:sock.SendAsync($seg, [Net.WebSockets.WebSocketMessageType]::Text, $true, [Threading.CancellationToken]::None).Wait(8000) | Out-Null
+    $buf = New-Object byte[] 262144
+    $rseg = New-Object 'System.ArraySegment[byte]' -ArgumentList @(,$buf)
+    $t = $script:sock.ReceiveAsync($rseg, [Threading.CancellationToken]::None)
+    if (-not $t.Wait($timeoutMs)) { return $null }
+    $reply = [Text.Encoding]::UTF8.GetString($buf, 0, $t.Result.Count)
+    try { return ($reply | ConvertFrom-Json).result.result.value } catch { return $reply }
+  } catch { Write-Host ("page: " + $_.Exception.Message); return $null }
+}
+
+$spec = Get-Content -Raw -LiteralPath $ControlsPath | ConvertFrom-Json
+$specJs = @{
+  controls          = @($spec.controls | ForEach-Object { @{ product = $_.product; selector = $_.selector } })
+  bridges           = @($spec.bridges | ForEach-Object { @{ product = $_.product; global = $_.global } })
+  genericText       = [string]$spec.genericText
+  genericContainers = [string]$spec.genericContainers
+} | ConvertTo-Json -Depth 6 -Compress
+
+$pressTemplate = @'
+(() => {
+  const spec = __SPEC__;
+  const vis = e => !!e && (e.offsetParent !== null || e.getClientRects().length > 0);
+  const out = { bridges: [], pressed: null, containers: [], buttons: [] };
+  const has = (path) => { try { return path.split('.').reduce((o,k) => (o == null ? o : o[k]), window) ? 'present' : 'absent'; } catch (e) { return 'absent'; } };
+  for (const b of spec.bridges) out.bridges.push(b.product + ' ' + b.global + '=' + has(b.global));
+  for (const c of spec.controls) {
+    let el = null;
+    try { el = document.querySelector(c.selector); } catch (e) { el = null; }
+    if (vis(el)) {
+      out.pressed = { by: c.selector, product: c.product, text: (el.innerText || el.value || '').trim().slice(0, 40) };
+      el.click();
+      return JSON.stringify(out);
+    }
+  }
+  const want = new RegExp(spec.genericText, 'i');
+  const conts = Array.from(document.querySelectorAll(spec.genericContainers)).filter(vis);
+  for (const c of conts) {
+    const name = (c.id ? '#' + c.id : '') + (typeof c.className === 'string' && c.className.trim() ? '.' + c.className.trim().split(/\s+/).join('.') : '');
+    out.containers.push(name.slice(0, 60));
+    const cands = Array.from(c.querySelectorAll('button,[role=button],a,input[type=button],input[type=submit]')).filter(vis);
+    for (const el of cands) {
+      const t = (el.innerText || el.value || '').trim();
+      if (want.test(t)) {
+        out.pressed = { by: 'generic:' + name.slice(0, 40), product: 'unlisted', text: t.slice(0, 40) };
+        el.click();
+        return JSON.stringify(out);
+      }
+    }
+  }
+  out.buttons = Array.from(document.querySelectorAll('button,[role=button],input[type=button],input[type=submit]')).filter(vis)
+    .map(e => (e.innerText || e.value || '').trim()).filter(Boolean).slice(0, 25);
+  return JSON.stringify(out);
+})()
+'@
+$pressExpr = $pressTemplate.Replace('__SPEC__', $specJs)
+
+$diagExpr = @'
+(() => {
+  const o = { href: '', otaLog: null, otaState: null };
+  try { o.href = location.href; } catch (e) {}
+  try { if (window.__lucidOtaLog) o.otaLog = window.__lucidOtaLog.slice(-10); } catch (e) {}
+  try { if (window.__aethonOtaLog) o.otaLog = window.__aethonOtaLog.slice(-10); } catch (e) {}
+  try { if (window.__otaCard) o.otaState = 'card-present'; } catch (e) {}
+  return JSON.stringify(o);
+})()
+'@
+
+function Press-Page {
+  $raw = Invoke-Page $pressExpr
+  if (-not $raw) { Write-Host 'page: no answer to the press question'; return $null }
+  Write-Host ("page said: " + $raw)
+  try { return $raw | ConvertFrom-Json } catch { return $null }
+}
+
+# ---- a native dialog, pressed by the name on its button --------------------------------------------
+function Press-Dialog {
+  param([int]$procId, [string]$Names = '^(Update now|Open the download|تحديث الآن|تحديث|Install|Install update)$')
+  if (-not $procId) { return $false }
+  try { Add-Type -AssemblyName UIAutomationClient -ErrorAction Stop } catch { Write-Host ("dialog: UI Automation unavailable here (" + $_.Exception.Message + "); a native offer cannot be pressed by name"); return $false }
+  try { Add-Type -AssemblyName UIAutomationTypes -ErrorAction Stop } catch {}
+  $AE = [System.Windows.Automation.AutomationElement]
+  # Every button this process owns, wherever it is in the tree. The first version of this searched only
+  # the root's top-level children, and on run 50755982948 it found no window with buttons for FERRY while
+  # the app's own log said it had offered the update - Electron's message box is owned by the app window,
+  # not a sibling of it. Searching the whole desktop restricted to this process id costs one walk and
+  # cannot press anyone else's button.
+  $byPid = New-Object System.Windows.Automation.PropertyCondition($AE::ProcessIdProperty, $procId)
+  $byButton = New-Object System.Windows.Automation.PropertyCondition($AE::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)
+  $both = New-Object System.Windows.Automation.AndCondition($byPid, $byButton)
+  $btns = $AE::RootElement.FindAll([System.Windows.Automation.TreeScope]::Descendants, $both)
+  if (-not $btns -or $btns.Count -eq 0) { return $false }
+  $names = @()
+  foreach ($b in $btns) { $names += [string]$b.Current.Name }
+  Write-Host ("dialog: this app's buttons: " + ($names -join ' | '))
+  foreach ($b in $btns) {
+    $n = [string]$b.Current.Name
+    if ($n -match $Names) {
+      $pat = $null
+      if ($b.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$pat)) {
+        $pat.Invoke()
+        Write-Host ("dialog: pressed '" + $n + "'")
+        return $true
+      }
+    }
+  }
+  return $false
+}
+
+# A dialog's button, without .NET UI Automation. PowerShell 7 runs on .NET Core, where
+# Add-Type -AssemblyName UIAutomationClient is not guaranteed to resolve, and on run 50759952056 FERRY's
+# offer was a native dialog that the UIA pass never reached. Every Windows message box and TaskDialog is
+# a window of class #32770 whose buttons are child windows of class Button, and BM_CLICK on the one whose
+# text says Update now is the same press a person makes. This is the fallback, and it says which it used.
+$win32Ready = $false
+try {
+  Add-Type -TypeDefinition @"
+using System;
+using System.Text;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+public class ProofDialog {
+  public delegate bool EnumProc(IntPtr h, IntPtr l);
+  [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc cb, IntPtr l);
+  [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr h, EnumProc cb, IntPtr l);
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
+  static string Text(IntPtr h) { var b = new StringBuilder(512); GetWindowText(h, b, 512); return b.ToString(); }
+  static string Cls(IntPtr h) { var b = new StringBuilder(128); GetClassName(h, b, 128); return b.ToString(); }
+  public static List<string[]> Buttons(uint pid) {
+    var outp = new List<string[]>();
+    EnumWindows((h, l) => {
+      uint p; GetWindowThreadProcessId(h, out p);
+      if (p != pid) return true;
+      EnumChildWindows(h, (c, l2) => {
+        if (Cls(c) == "Button") {
+          var t = Text(c);
+          if (!string.IsNullOrEmpty(t)) outp.Add(new string[] { c.ToInt64().ToString(), t, Text(h), Cls(h) });
+        }
+        return true;
+      }, IntPtr.Zero);
+      return true;
+    }, IntPtr.Zero);
+    return outp;
+  }
+  // The same list, but every window on the desktop and the process each belongs to. A dialog is not
+  // always owned by the process the proof launched: an app that hands off to a second instance, or a
+  // helper process, puts the box somewhere else, and a pid filter then reports "no dialog" about a
+  // dialog that is on the screen (run 50760074365, FERRY).
+  public static List<string[]> AllButtons() {
+    var outp = new List<string[]>();
+    EnumWindows((h, l) => {
+      uint p; GetWindowThreadProcessId(h, out p);
+      EnumChildWindows(h, (c, l2) => {
+        if (Cls(c) == "Button") {
+          var t = Text(c);
+          if (!string.IsNullOrEmpty(t)) outp.Add(new string[] { c.ToInt64().ToString(), t, Text(h), Cls(h), p.ToString() });
+        }
+        return true;
+      }, IntPtr.Zero);
+      return true;
+    }, IntPtr.Zero);
+    return outp;
+  }
+  public static List<string[]> Windows() {
+    var outp = new List<string[]>();
+    EnumWindows((h, l) => {
+      uint p; GetWindowThreadProcessId(h, out p);
+      var t = Text(h); var c = Cls(h);
+      if (!string.IsNullOrEmpty(t) || c == "#32770") outp.Add(new string[] { t, c, p.ToString() });
+      return true;
+    }, IntPtr.Zero);
+    return outp;
+  }
+  public static bool Click(long handle) {
+    SendMessage(new IntPtr(handle), 0x00F5, IntPtr.Zero, IntPtr.Zero);
+    return true;
+  }
+  // When the two buttons arrive as ONE control, the answer has to be given by geometry. These helpers make
+  // that possible and nothing more: they never decide which half is which, because they cannot know.
+  public struct RECT { public int Left; public int Top; public int Right; public int Bottom; }
+  [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+  [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] static extern void mouse_event(uint f, uint dx, uint dy, uint d, UIntPtr e);
+  public static int[] Rect(long handle) {
+    RECT r;
+    if (!GetWindowRect(new IntPtr(handle), out r)) return null;
+    return new int[] { r.Left, r.Top, r.Right, r.Bottom };
+  }
+  public static void ClickAt(int x, int y) {
+    SetCursorPos(x, y);
+    System.Threading.Thread.Sleep(200);
+    mouse_event(0x0002, 0, 0, 0, UIntPtr.Zero);
+    System.Threading.Thread.Sleep(80);
+    mouse_event(0x0004, 0, 0, 0, UIntPtr.Zero);
+  }
+  public static long ButtonChild(long window) {
+    long found = 0;
+    EnumChildWindows(new IntPtr(window), (c, l) => {
+      if (found == 0 && Cls(c) == "Button") found = c.ToInt64();
+      return true;
+    }, IntPtr.Zero);
+    return found;
+  }
+  // The window that carries a given word, either in its own title or in any child's text. Chromium's task
+  // dialog can report its two buttons as one control whose text is both labels run together ("Update
+  // nowLater"), and then no name matches a single button - so the caller needs the window itself in order
+  // to give the dialog the answer through its own default button.
+  public static long Find(uint pid, string needle) {
+    long found = 0;
+    EnumWindows((h, l) => {
+      uint p; GetWindowThreadProcessId(h, out p);
+      if (p != pid) return true;
+      bool hit = Text(h).IndexOf(needle, StringComparison.OrdinalIgnoreCase) >= 0;
+      if (!hit) {
+        EnumChildWindows(h, (c, l2) => {
+          if (Text(c).IndexOf(needle, StringComparison.OrdinalIgnoreCase) >= 0) hit = true;
+          return true;
+        }, IntPtr.Zero);
+      }
+      if (hit) { found = h.ToInt64(); return false; }
+      return true;
+    }, IntPtr.Zero);
+    return found;
+  }
+  [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+  public static bool Focus(long h) { return SetForegroundWindow(new IntPtr(h)); }
+}
+"@ -ErrorAction Stop
+  $win32Ready = $true
+} catch {
+  Write-Host ("dialog: the Win32 fallback could not be compiled here (" + $_.Exception.Message + ")")
+}
+function Press-DialogWin32 {
+  param([int]$procId, [string]$label = '', [string]$Names = '^(Update now|Open the download|تحديث الآن|تحديث|Install|Install update)$')
+  if (-not $win32Ready) { return $false }
+  $btns = @()
+  if ($procId) { $btns = @([ProofDialog]::Buttons([uint32]$procId)) }
+  if (-not $btns -or $btns.Count -eq 0) {
+    # Nothing in our own process. Ask the whole desktop, but only act on a window that names this product:
+    # the dialog's own title carries the app's name, and a runner has nothing else running.
+    $all = @([ProofDialog]::AllButtons())
+    if ($label) { $btns = @($all | Where-Object { $_[2] -match [regex]::Escape($label) }) } else { $btns = @() }
+    if (-not $btns -or $btns.Count -eq 0) {
+      $wins = @([ProofDialog]::Windows())
+      $named = @($wins | Where-Object { $label -and $_[0] -match [regex]::Escape($label) })
+      if ($named.Count) { Write-Host ("dialog (win32): windows naming '" + $label + "': " + (($named | ForEach-Object { "'" + $_[0] + "' [" + $_[1] + "] pid " + $_[2] }) -join '; ')) }
+      return $false
+    }
+  }
+  $names = @(); foreach ($b in $btns) { $names += $b[1] }
+  Write-Host ("dialog (win32): buttons: " + ($names -join ' | '))
+  foreach ($b in $btns) {
+    if ($b[1] -match $Names) {
+      [ProofDialog]::Click([int64]$b[0]) | Out-Null
+      Write-Host ("dialog (win32): pressed '" + $b[1] + "' in '" + $b[2] + "'")
+      return $true
+    }
+  }
+  return $false
+}
+
+# ---- 1. wait for an offer --------------------------------------------------------------------------
+$offerPattern = 'offering |available version|lists .*; this build is|update: available'
+$deadline = (Get-Date).AddSeconds($WaitOfferSeconds)
+$pressed = $null
+$pressedHow = ''
+$page = $null
+$pageHow = ''
+$pagePressedAt = $null
+$connected = Connect-Page -port $Port -seconds 45
+function Press-AggregatedDialog {
+  # Chromium's task dialog can report its two buttons as ONE control whose text is "Update nowLater", so no
+  # name matches and the named press never fires (run 51126452543: 30 rounds of "buttons: Update nowLater"
+  # and nothing pressed). The answer then has to be given by geometry - but geometry alone is not evidence
+  # about which half is which, so a click is only accepted once a download starts, which only Update now
+  # does. Later writes a dismissal and starts nothing, so a wrong half is caught and the other one tried.
+  param([int]$procId)
+  if (-not $win32Ready) { return $null }
+  for ($t = 0; $t -lt 2; $t++) {
+    $h = [ProofDialog]::Find([uint32]$procId, 'Update')
+    if (-not $h) { return $null }
+    [ProofDialog]::Focus([IntPtr]$h) | Out-Null
+    Start-Sleep -Milliseconds 500
+    $b = [ProofDialog]::ButtonChild($h)
+    $r = if ($b) { [ProofDialog]::Rect($b) } else { [ProofDialog]::Rect($h) }
+    if (-not $r) { return $null }
+    $y = [int](($r[1] + $r[3]) / 2)
+    foreach ($frac in @(0.25, 0.75)) {
+      $x = [int]($r[0] + ($r[2] - $r[0]) * $frac)
+      $before = 0
+      if ($LogPath -and (Test-Path -LiteralPath $LogPath)) { $before = @(Select-String -LiteralPath $LogPath -Pattern 'downloading ' -ErrorAction SilentlyContinue).Count }
+      [ProofDialog]::ClickAt($x, $y)
+      Start-Sleep -Seconds 8
+      $after = 0
+      if ($LogPath -and (Test-Path -LiteralPath $LogPath)) { $after = @(Select-String -LiteralPath $LogPath -Pattern 'downloading ' -ErrorAction SilentlyContinue).Count }
+      if ($after -gt $before) { return ("its one aggregated control, clicked at {0}% of its width (verified: a download started)" -f [int]($frac * 100)) }
+      if (-not [ProofDialog]::Find([uint32]$procId, 'Update')) {
+        # The click gave the other answer and the dialog closed. Raise it again through the page control and
+        # try the other half; a Later answer here is not the end of the row, it is one wrong guess.
+        $again = Press-Page
+        if (-not ($again -and $again.pressed)) { return $null }
+        Start-Sleep -Seconds 5
+        $h = [ProofDialog]::Find([uint32]$procId, 'Update')
+        if (-not $h) { return $null }
+        $b = [ProofDialog]::ButtonChild($h)
+        $r = if ($b) { [ProofDialog]::Rect($b) } else { [ProofDialog]::Rect($h) }
+        if (-not $r) { return $null }
+        $y = [int](($r[1] + $r[3]) / 2)
+      }
+    }
+  }
+  return $null
+}
+Write-Host ("waiting up to {0}s for this app to offer an update (press mode '{1}')" -f $WaitOfferSeconds, $PressMode)
+$laterNames = '^(Later|لاحقا|لاحقاً|Not now|Remind me later)$'
+if ($PressMode -eq 'later') {
+  # A Later row measures the other answer to the same dialog. It presses Later and nothing else, and it does
+  # not wait for a handoff: declining is the point, so the app is expected to stay open and do nothing.
+  while ((Get-Date) -lt $deadline) {
+    if (-not $LogPath) { $LogPath = Find-UpdateLog $LogPath; if ($LogPath) { Write-Host ("log: found at " + $LogPath); Set-LogEnv $LogPath } }
+    if ((Press-Dialog -procId $ProcessId -Names $laterNames) -or (Press-DialogWin32 -procId $ProcessId -label $Label -Names $laterNames)) {
+      $pressed = $true; $pressedHow = 'Later in the native dialog'; break
+    }
+    # Chromium's task dialog sometimes reports both buttons as one control whose text is "Update nowLater",
+    # so no single name matches and the name press above cannot fire (run 51121735284: 120 s of
+    # "buttons: Update nowLater" and nothing pressed). Then answer the dialog the way a person does when the
+    # button they want is the default: give it ENTER - and verify which answer it gave, because a default
+    # button is a product decision that can change and this row must not report the wrong one as Later.
+    if ($win32Ready) {
+      $h = [ProofDialog]::Find([uint32]$ProcessId, 'Later')
+      if ($h) {
+        $offersBefore = 0
+        if ($LogPath -and (Test-Path -LiteralPath $LogPath)) { $offersBefore = @(Select-String -LiteralPath $LogPath -Pattern 'downloading ' -ErrorAction SilentlyContinue).Count }
+        [ProofDialog]::Focus($h) | Out-Null
+        Start-Sleep -Milliseconds 700
+        try {
+          Add-Type -AssemblyName System.Windows.Forms -ErrorAction Stop
+          [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+        } catch { Write-Host ("later: could not send ENTER to the dialog (" + $_.Exception.Message + ")") }
+        Start-Sleep -Seconds 6
+        $offersAfter = 0
+        if ($LogPath -and (Test-Path -LiteralPath $LogPath)) { $offersAfter = @(Select-String -LiteralPath $LogPath -Pattern 'downloading ' -ErrorAction SilentlyContinue).Count }
+        $stillUp = $true
+        if ($ProcessId) { $stillUp = [bool](Get-Process -Id $ProcessId -ErrorAction SilentlyContinue) }
+        if ($offersAfter -gt $offersBefore -or -not $stillUp) {
+          Write-Host "COULD-NOT-PRESS: the dialog's default button took the update instead of declining (a download started or the app quit), so this run did not measure Later. Nothing here is a verdict about the Later path."
+          exit 3
+        }
+        $pressed = $true
+        $pressedHow = "the dialog's default button (ENTER), verified by the app staying open with no download"
+        break
+      }
+    }
+    if (Log-Says $LogPath $offerPattern) { Write-Host 'the app says it offered an update; looking for the Later button' }
+    Start-Sleep -Seconds 3
+  }
+  if (-not $pressed) {
+    Write-Host ("COULD-NOT-PRESS: after {0}s no dialog offered a Later button, so nothing was declined and nothing here is a verdict." -f $WaitOfferSeconds)
+    exit 3
+  }
+  Write-Host '--- what this app and this page showed'
+  if ($LogPath) { Write-Host ("app log: " + $LogPath); Read-LogTail $LogPath 40 | ForEach-Object { Write-Host ('  ' + $_) } }
+  Write-Host ("PRESSED: " + $pressedHow)
+  Write-Host 'later: declining is the point, so this run does not wait for a handoff; the next step quits and relaunches the app'
+  exit 0
+}
+while ((Get-Date) -lt $deadline) {
+  if (-not $LogPath) { $LogPath = Find-UpdateLog $LogPath; if ($LogPath) { Write-Host ("log: found at " + $LogPath); Set-LogEnv $LogPath } }
+  if ($PressMode -ne 'page' -and ((Press-Dialog -procId $ProcessId) -or (Press-DialogWin32 -procId $ProcessId -label $Label))) { $pressed = $true; $pressedHow = 'native dialog'; break }
+  if ($connected -and $PressMode -ne 'dialog' -and -not $pagePressedAt) {
+    $page = Press-Page
+    if ($page -and $page.pressed) {
+      $pageHow = [string]$page.pressed.by
+      $pagePressedAt = Get-Date
+      if ($PressMode -eq 'auto') { $pressed = $true; $pressedHow = ('page control ' + $pageHow); break }
+      Write-Host ("page control pressed: " + $pageHow + " - waiting for the confirmation the shell raises, if it raises one")
+    }
+  }
+  if ($PressMode -eq 'page' -and $pagePressedAt) {
+    if ((Press-Dialog -procId $ProcessId) -or (Press-DialogWin32 -procId $ProcessId -label $Label)) {
+      $pressed = $true
+      $pressedHow = ('page control ' + $pageHow + ', then the confirmation dialog that press raised')
+      break
+    }
+    if (((Get-Date) - $pagePressedAt).TotalSeconds -gt 60) {
+      $agg = Press-AggregatedDialog -procId $ProcessId
+      if ($agg) {
+        $pressed = $true
+        $pressedHow = ('page control ' + $pageHow + ', then the confirmation dialog that press raised (' + $agg + ')')
+        break
+      }
+    }
+    if (((Get-Date) - $pagePressedAt).TotalSeconds -gt 90) {
+      # The page press happened and nothing asked to be confirmed. That is still a page-path press, and the
+      # version on disk is the verdict - but say which half was reached.
+      $pressed = $true
+      $pressedHow = ('page control ' + $pageHow + ' (no confirmation dialog appeared within 90s)')
+      break
+    }
+  }
+  if (Log-Says $LogPath $offerPattern) { Write-Host 'the app says it offered an update; looking once more for the control' }
+  Start-Sleep -Seconds 3
+}
+
+# ---- 2. press it ------------------------------------------------------------------------------------
+if (-not $pressed -and $connected -and $PressMode -ne 'dialog' -and -not $pagePressedAt) {
+  $page = Press-Page
+  if ($page -and $page.pressed) {
+    $pageHow = [string]$page.pressed.by
+    $pressed = $true; $pressedHow = ('page control ' + $pageHow)
+    if ($PressMode -eq 'page') {
+      for ($i = 0; $i -lt 30; $i++) {
+        if ((Press-Dialog -procId $ProcessId) -or (Press-DialogWin32 -procId $ProcessId -label $Label)) {
+          $pressedHow = ('page control ' + $pageHow + ', then the confirmation dialog that press raised'); break
+        }
+        Start-Sleep -Seconds 3
+      }
+    }
+  }
+}
+
+Write-Host '--- what this app and this page showed'
+if ($LogPath) { Write-Host ("app log: " + $LogPath); Read-LogTail $LogPath 40 | ForEach-Object { Write-Host ('  ' + $_) } }
+else { Write-Host 'app log: none found under %APPDATA% (this build keeps no update log)' }
+if ($connected) {
+  $diag = Invoke-Page $diagExpr
+  if ($diag) { Write-Host ('page state: ' + $diag) }
+  if ($page) {
+    if ($page.bridges) { Write-Host ('bridges: ' + ($page.bridges -join ', ')) }
+    if ($page.containers -and $page.containers.Count) { Write-Host ('update surfaces on the page: ' + ($page.containers -join ', ')) }
+    if ($page.buttons -and $page.buttons.Count) { Write-Host ('buttons on the page: ' + (($page.buttons | ForEach-Object { '"' + $_ + '"' }) -join ', ')) }
+  }
+}
+
+if (-not $pressed) {
+  Write-Host ("COULD-NOT-PRESS: after {0}s this app showed no update control this proof can press in mode '{1}'. In 'auto' that means no native dialog carrying Update now and no in-page control among the shapes in update-controls.json; in 'page' the native dialog was left alone on purpose and only the page was asked; in 'dialog' only the dialog was asked. Nothing was pressed, so nothing here is a verdict about whether the app updates." -f $WaitOfferSeconds, $PressMode)
+  exit 3
+}
+Write-Host ("PRESSED: " + $pressedHow)
+
+# ---- 3. watch what the app did about it, and print it -----------------------------------------------
+$handoff = 'verified; handing|handoff:|handing the install|computed sha256|downloading |Installing|Restarting|the installer was started|opened the download'
+$end = (Get-Date).AddSeconds($WaitHandoffSeconds)
+$saw = $false
+while ((Get-Date) -lt $end) {
+  if (Log-Says $LogPath $handoff) { $saw = $true; break }
+  if ($ProcessId) { try { $proc = Get-Process -Id $ProcessId -ErrorAction SilentlyContinue; if (-not $proc) { $saw = $true; break } } catch {} }
+  Start-Sleep -Seconds 3
+}
+Write-Host '--- the app log after the press'
+if ($LogPath) { Read-LogTail $LogPath 60 | ForEach-Object { Write-Host ('  ' + $_) } } else { Write-Host '  (no log)' }
+if ($connected) { $diag = Invoke-Page $diagExpr; if ($diag) { Write-Host ('page state after the press: ' + $diag) } }
+if ($saw) { Write-Host 'the app recorded progress after the press' }
+else { Write-Host ("note: no progress line and the app was still running {0}s after the press; the version on disk is the verdict and the next step reads it" -f $WaitHandoffSeconds) }
+exit 0
