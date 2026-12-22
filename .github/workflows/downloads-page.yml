@@ -2507,7 +2507,15 @@ jobs:
             *) echo "FAIL: $SITE/gh/... answered ${gh:-nothing}. Every download link already published points at /gh on this host, and it has to redirect to the Worker host that answers it."
                exit 1 ;;
           esac
-          echo "the site's rules answer: /versions/ 200, /dl/ferry/windows ${dl}, /gh/... ${gh}"
+          # ${dl} WAS NEVER ASSIGNED. This line printed every PASS above it and then died on
+          # "line 103: dl: unbound variable" under set -u, so a run whose checks had all passed went red on a
+          # sentence - and the annotation said only "Process completed with exit code 1", which reads like a
+          # check refusing rather than a report about a path nobody had asked about. Measured 2026-12-22, runs
+          # 51042745173 and 51044589831 both failed this way after "held /dl paths: 6 answered by a static rule".
+          # The line is a report, so it asks the route and prints what came back; a read that fails says so
+          # instead of printing nothing, because an empty field is a measurement nobody made.
+          dl=$(ask "$SITE/dl/ferry/windows" -o /dev/null -w '%{http_code} %{redirect_url}' 2>/dev/null || echo 'could-not-ask')
+          echo "the site's rules answer: /versions/ 200, /dl/ferry/windows ${dl:-could-not-ask}, /gh/... ${gh}"
 
       - name: Read the live page and feeds back
         # Skipped on a run a newer generation has already superseded: it published, which is the part
