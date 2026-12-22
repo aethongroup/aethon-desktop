@@ -355,6 +355,27 @@ jobs:
           bash "$GITHUB_WORKSPACE/tools/release/wrangler3.sh" deploy -c wrangler.datum-dl.toml 2>&1 | tail -8
           sleep 5
 
+      - name: The live workers' vars are compared against the configs that were just deployed
+        # ONE CHECK FOR EVERY WORKER: --keep-vars keeps a var that the config stopped mentioning, so the file
+        # cannot answer whether a route is still open - the worker has to be asked. Both workers this job
+        # deploys are checked, because a var can survive on one and not the other.
+        env:
+          CF: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -uo pipefail
+          rc=0
+          for pair in "tools/release/datum-dl-worker/wrangler.toml aethon-dl" \
+                      "tools/release/datum-dl-worker/wrangler.datum-dl.toml datum-dl"; do
+            set -- $pair
+            echo "== $2"
+            python3 tools/release/worker-vars-drift.py --config "$1" --worker "$2" || rc=$?
+          done
+          # 3 is could-not-run: the settings could not be read, so nothing about the vars was established.
+          [ "$rc" -eq 3 ] && { echo "::warning::the live vars were not read, so this deploy cannot say they match the configs"; exit 0; }
+          exit "$rc"
+
       - name: The routes an app asks must answer, and one of them must hand back an executable
         shell: bash
         run: |

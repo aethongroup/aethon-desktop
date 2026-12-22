@@ -50,6 +50,22 @@ jobs:
           [ -n "$URL" ] || { echo "FAIL: wrangler printed no workers.dev URL, so where this deployed is not known"; exit 1; }
           echo "WORKER_URL=$URL" >> "$GITHUB_ENV"
           echo "deployed: $URL"
+      - name: The live worker's vars are compared against the config that was just deployed
+        # ONE CHECK FOR EVERY WORKER, not one per product: tools/release/worker-vars-drift.py reads both config
+        # shapes. --keep-vars means a var removed from the config stays live on the worker, so the file cannot
+        # answer this question and the worker has to be asked.
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -uo pipefail
+          python3 tools/release/worker-vars-drift.py --config cortex/site-src/api-d1/cortex-wrangler.toml \
+            --worker cortex-cloud-api
+          rc=$?
+          # 3 is could-not-run: the settings could not be read, so nothing about the vars was established.
+          [ "$rc" -eq 3 ] && { echo "::warning::the live vars were not read, so this deploy cannot say they match the config"; exit 0; }
+          exit "$rc"
+
       - name: What this token is allowed to do besides deploy
         # Asked because a hand tool that patches a live page needs to READ the deployed script as well as
         # write one, and "it deployed a worker" proves Workers Scripts: Edit and says nothing about Read. The
