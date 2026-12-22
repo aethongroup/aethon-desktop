@@ -112,7 +112,12 @@ async function createWindow() {
   const sh = createShell({ title: 'IDENT', bg: '#06070d', externalOk: (u) => u.startsWith(origin), contentPreload: path.join(__dirname, 'preload-update.js') });
   win = sh.win;
   // In-app updates: the console asks the main process for a new version and installs it.
-  try { require('./updater').install({ product: 'sentrix', getView: () => sh.content }); } catch (e) { console.log('updater:', e.message); }
+  /* The updater asks for the product this app IS, not the name it shipped under. 'sentrix' still answers
+   * through the router's timed compatibility (SENTRIX_COMPAT_UNTIL, 2027-06-30), so both names return the
+   * same row today - and that is exactly what hides the fault: the day SENTRIX has a release of its own,
+   * the old name would hand this app IDENT's binary. Measured 2026-12-22: /version/sentrix/windows and
+   * /version/ident/windows both answered product "ident", version 2.2.81, tag ident-v2.2.81. */
+  try { require('./updater').install({ product: 'ident', getView: () => sh.content }); } catch (e) { console.log('updater:', e.message); }
   // The setup wizard's language choice, picked up on first launch.
   const langFile = require('path').join(require('path').dirname(process.execPath), 'setup-language.txt');
   let wizLang = ''; try { wizLang = fs.readFileSync(langFile, 'utf8').trim(); } catch {}
