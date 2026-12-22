@@ -1131,11 +1131,11 @@ jobs:
             exit 0
           fi
           echo "downloaded $(stat -c%s /tmp/prev-release.apk) bytes, sha256 $(sha256sum /tmp/prev-release.apk | cut -d' ' -f1)"
-          if bash almahdy-android-src/gate/prev-measure.sh --apk /tmp/prev-release.apk --out "$OUT"; then
-            echo "PREV_MEASURED_MS_FILE=$OUT" >> "$GITHUB_ENV"
-          else
-            echo "COULD-NOT-RUN: the previous build was not measured on this runner; the gate will fall back to the recorded baseline and say so in its verdict"
-          fi
+          # THE MEASUREMENT CANNOT HAPPEN HERE. adb is not on the runner host - it lives inside the emulator action, and the
+          # cold-start step runs there. Measured 2026-12-22 on run 50954047291: this step downloaded the right APK (1,283,985
+          # bytes, sha256 698a4a6f) and then answered "adb is not on this machine". So this step only fetches; the
+          # measurement happens in the cold-start step's own script, where adb exists.
+          echo "the previous release is fetched; it is measured inside the emulator step below, where adb exists"
 
       - name: Cold start on Android 11, frame by frame
         id: opening
@@ -1154,7 +1154,16 @@ jobs:
           # CAPTURE_MODE=marks: one frame as the app starts, one at the instant the app
           # reports its page paint, and two at fixed offsets after it - not a 40-frame
           # loop that costs 35 s and dates the page to whatever frame came next.
-          script: PKG=com.aethon.almahdy ACT=com.aethon.almahdy/.MainActivity FRACTION=0.296 FRAME_FILL='#12161b' PAINT_REQUIRED=0 CAPTURE_SIZE=540x960 CAPTURE_DENSITY=240 CAPTURE_MODE=marks bash almahdy-android-src/gate/opening.sh
+          # THE PREVIOUS BUILD, ON THIS MACHINE, BEFORE THE CANDIDATE. adb exists here and nowhere else on the runner, which is
+          # why this is the first thing the script does rather than a step of its own. The number it writes replaces the
+          # recorded baseline in the page-paint verdict; if it cannot be measured, the gate falls back and its verdict says so.
+          script: |
+            if [ -f /tmp/prev-release.apk ] && bash almahdy-android-src/gate/prev-measure.sh --apk /tmp/prev-release.apk --out /tmp/prev-measured-ms.txt; then
+              export PREV_MEASURED_MS_FILE=/tmp/prev-measured-ms.txt
+            else
+              echo "COULD-NOT-RUN: the previous build was not measured on this runner; the gate falls back to the recorded baseline and its verdict says so"
+            fi
+            PKG=com.aethon.almahdy ACT=com.aethon.almahdy/.MainActivity FRACTION=0.296 FRAME_FILL='#12161b' PAINT_REQUIRED=0 CAPTURE_SIZE=540x960 CAPTURE_DENSITY=240 CAPTURE_MODE=marks bash almahdy-android-src/gate/opening.sh
       # Same rule as the API 33 leg: the frames are photographs of the yard's screen, so they stay on
       # the runner and this step says what they were and how big.
       - name: Say what was captured on Android 11, without publishing it
@@ -1684,10 +1693,18 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+      # The emulator action reads harness/tools for the checkers it runs, and refuses a workspace without them ("this
+      # workspace has no harness/tools"). Run 50954047291's airplane job failed on exactly that before any row ran.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: harness
       - uses: actions/download-artifact@v4
         with:
           name: almahdy-android-${{ inputs.version || '1.0.0' }}-release
           path: apk
+      - name: Install ImageMagick for the screenshot check
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
