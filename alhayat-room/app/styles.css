@@ -1525,3 +1525,10 @@ html[data-theme="light"] .ws .ws-out pre{background:#F7FAFE}
 /* and the header on this screen is not sticky at all: a sticky band over a frame that scrolls itself is a band the
    frame can end up under, and this screen has one job - show the frame - so the header sits above it in plain flow. */
 .classfit .hd{position:static}
+
+/* ---------- the last row in a group carries no bottom hairline ----------
+   Two parallel hairlines with something between them read as a box, whatever the DOM says - that is what a framed 1x
+   image showed us around the classroom entry, and no element owned an outline there. So the closing line goes: the last
+   row of a list ends the list, and the rule applies to every group rather than to the one row that was noticed. */
+.srows > .srow:last-child{border-bottom:0}
+.classrow{border-bottom:0}

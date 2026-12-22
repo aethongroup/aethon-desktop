@@ -1,9 +1,9 @@
 {
- "version": "1.5.123",
- "webVersion": "1.5.123",
+ "version": "1.5.124",
+ "webVersion": "1.5.124",
  "date": "2026-12-22",
  "notes": {
-  "ar": "شاشة الفصول بقت بتقول للصفحة إنها جوه البرنامج، عشان ماتطلعش رسايل حالة فوق شاشة البرنامج.",
-  "en": "The classroom frame tells the classroom page it is embedded, so its own status lines stay off the app’s screen."
+  "ar": "آخر صف في أي قايمة مابقاش تحته خط، عشان الصفوف ماتبانش كإنها جوّه صندوق.",
+  "en": "The last row in a list carries no bottom hairline, so a list does not read as a box."
  }
 }
