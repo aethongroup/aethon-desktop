@@ -200,6 +200,23 @@ weborigin() {
   echo "${line#*x=}" | sed 's/ y=/ /'
 }
 
+# The composer's bottom edge in device pixels, from its own rect: the check that the composer sits on the
+# keyboard needs to know whether the row it cannot see is behind the keys or above them.
+composer_bottom_px() {
+  python3 - "$(dirname "$0")/composer-rect.json" "$1" "${DENS:-160}" <<'PYEOF'
+import json, sys
+path, width, dens = sys.argv[1], int(sys.argv[2]), float(sys.argv[3] or 160)
+rects = json.load(open(path))
+r = None
+for k, v in rects.items():
+    if k.isdigit() and abs(int(k) - width) <= 2:
+        r = v.get("composer")
+        break
+if not r:
+    print(""); raise SystemExit
+print(int(round(r["bottom"] * (dens / 160.0))))
+PYEOF
+}
 composer_xy() {
   python3 - "$(dirname "$0")/composer-rect.json" "$1" "${DENS:-160}" <<'PY'
 import json, sys
@@ -321,6 +338,32 @@ wait_for_paint() {
   return 1
 }
 
+# DOES THE COMPOSER SIT ON THE KEYBOARD? Measured from the frame, because twice in one day it did not and
+# both times a person read a screenshot to find out: run 51042568196 had no lift at all (the row behind the
+# keys), and run 51049050695 lifted 1137px for an 872px keyboard (a third of the screen of dead black). The
+# check is the distance between the keyboard's top edge and the composer's bottom edge, with a tolerance and
+# two named failures. A frame a person reads once is not a check.
+keyboard_above_check() {
+  local frame="$OUT/_kb-${CSSW}.raw" rc=0 cb dpr
+  adb_t exec-out screencap -p > "$frame" 2>/dev/null
+  if [ ! -s "$frame" ]; then
+    note "COULD-NOT-RUN: the keyboard-up frame for ${CSSW} CSS px came back empty, so whether the composer sits on the keyboard was not measured"
+    return 0
+  fi
+  dpr=$(awk "BEGIN{printf \"%.3f\", ${DENS:-160}/160}")
+  cb=$(composer_bottom_px "$CSSW")
+  if [ -n "$cb" ]; then
+    python3 "$(dirname "$0")/composer-above-keyboard.py" "$frame" --dpr "$dpr" --composer-bottom "$cb" || rc=$?
+  else
+    python3 "$(dirname "$0")/composer-above-keyboard.py" "$frame" --dpr "$dpr" || rc=$?
+  fi
+  case "$rc" in
+    0) return 0 ;;
+    1) fail "the composer is UNDER the keyboard at ${CSSW} CSS px: its own rect ends below the keyboard's top edge, so the keys are covering it. The frame is ${frame}."; return 1 ;;
+    2) fail "the composer is NOT on the keyboard at ${CSSW} CSS px: nothing sits on the keyboard's top edge, and the gap is named above. A floating row is the lift counted twice; an empty screen above the keys is a row behind them. The frame is ${frame}."; return 1 ;;
+    *) note "COULD-NOT-RUN: the composer's position against the keyboard could not be read at ${CSSW} CSS px (exit ${rc}); the run carries on and this check is not evidence either way"; return 0 ;;
+  esac
+}
 focus_composer() {
   local xy
   ensure_app "composer" || return 1
@@ -352,7 +395,11 @@ focus_composer() {
   note "tapping the composer at device ${xy} (dpr $(awk "BEGIN{printf \"%.3f\", ${DENS:-160}/160}") from ${CSSW} CSS px), the centre of the rect recorded at CSS ${CSSW} in composer-rect.json"
   tap_in_app $xy "the composer" || return 1
   sleep 2
-  if [ "$(ime_shown)" = "mInputShown=true" ]; then note "the composer took focus ($(ime_shown))"; return 0; fi
+  if [ "$(ime_shown)" = "mInputShown=true" ]; then
+    note "the composer took focus ($(ime_shown))"
+    keyboard_above_check || return 1
+    return 0
+  fi
   # It did not take focus. Before calling the rect stale, look for the composer instead of asserting where
   # it is: sweep a few offsets, and if one of them focuses, that is a measurement of where the composer
   # actually sits at this width, not a guess - and it says which number to write down.
