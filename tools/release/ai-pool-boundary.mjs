@@ -1,0 +1,80 @@
+#!/usr/bin/env node
+/* ai-pool-boundary.mjs - one call to the door, one row in a log, so the account's Workers AI boundary can be
+ * measured instead of assumed.
+ *
+ * Why: on 2026-12-21 and again on 2026-12-22 the account answered 4006 "daily free allocation" at 00:10Z and
+ * 00:45Z - minutes after the reset everyone assumed. Two readings fit that and they predict different things:
+ * something spends ten thousand neurons in the first minutes of the day, or there is no 00:00Z reset at all and
+ * the allowance turns over on some other hour (a rolling window, or a boundary Cloudflare sets). A sample every
+ * half hour through one day settles it: the first row that answers instead of refusing is the boundary, whatever
+ * hour it turns out to be, and the number of rows before it is how much of a day is actually available.
+ *
+ * What a row costs: the cheapest route (/translate with a one-word string, m2m100), and nothing at all when the
+ * pool is empty - the door refuses locally. A probe that gets a 4006 re-arms the door's own fifteen-minute
+ * breaker, which costs no other lane anything it would not have spent: a spent pool refuses them either way, and
+ * the breaker only saves them the round trip. A probe that gets an answer closes nothing.
+ *
+ * The codes are kept apart, because they mean different things (gate-lessons, 2026-12-22): 5007 is a name error
+ * in our tree, 4006/account_quota is the allocation, pool_cooling is the door's breaker. Folding them into
+ * "refused" is what sent a reader to the wrong fix twice tonight.
+ *
+ *   node tools/release/ai-pool-boundary.mjs                      # one probe, appended to the default log
+ *   node tools/release/ai-pool-boundary.mjs --log /tmp/p.jsonl   # somewhere else
+ *   node tools/release/ai-pool-boundary.mjs --report             # print the series and the boundary so far
+ */
+import fs from 'node:fs';
+
+const argv = process.argv.slice(2);
+const opt = (k, d) => { const i = argv.indexOf('--' + k); return i >= 0 ? argv[i + 1] : d; };
+const LOG = opt('log', '/workspace/ai-pool-probe.jsonl');
+const URL_ = opt('url', 'https://datum-tr.aethongroup.workers.dev/translate');
+const MODEL = opt('model', 'm2m100');   // the cheapest thing the door offers; this is a boundary probe, not a fill
+const UA = 'datum-ai-pool-boundary/1.0';
+
+function rows() {
+  try { return fs.readFileSync(LOG, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch { return []; }
+}
+
+function report() {
+  const r = rows();
+  if (!r.length) { console.log('no rows yet'); return; }
+  console.log(`${r.length} probe(s), ${r[0].ts} .. ${r[r.length - 1].ts}`);
+  let last = null;
+  for (const x of r) {
+    if (x.code !== last) { console.log(`  ${x.ts}  ${x.code}${x.until ? ' until ' + x.until : ''}${x.http ? ' (http ' + x.http + ')' : ''}`); last = x.code; }
+  }
+  const ok = r.find((x) => x.code === 'ok');
+  console.log(ok ? `BOUNDARY: the first answering probe in this series was ${ok.ts} (previous probe ${r[Math.max(0, r.indexOf(ok) - 1)].ts})` : 'BOUNDARY: not yet seen - no probe in this series has answered');
+}
+
+async function probe() {
+  const body = JSON.stringify({ strings: ['Storm'], source: 'en', target: 'ar', model: MODEL, max_tokens: 32 });
+  let http = null, code = 'no-response', until = null, detail = '';
+  try {
+    const r = await fetch(URL_, { method: 'POST', headers: { 'content-type': 'application/json', 'user-agent': UA, 'x-aethon-product': 'aethon-desktop' }, body });
+    http = r.status;
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 429 && (j.code === 'pool_cooling' || /pool_cooling/.test(String(j.error)))) {
+      code = 'pool_cooling'; until = j.until || null;
+    } else if (/4006|account_quota|free allocation|neurons/i.test(JSON.stringify(j))) {
+      code = 'account_quota'; detail = String(j.message || (j.results && j.results[0] && j.results[0].message) || '').slice(0, 160);
+    } else if (/5007|No such model/i.test(JSON.stringify(j))) {
+      code = 'no_such_model'; detail = String(j.message || (j.results && j.results[0] && j.results[0].message) || '').slice(0, 160);
+    } else if (r.ok && Array.isArray(j.results) && j.results[0] && j.results[0].out) {
+      code = 'ok'; detail = String(j.results[0].out).slice(0, 40);
+    } else if (r.ok) {
+      code = 'empty_answer'; detail = JSON.stringify(j).slice(0, 160);
+    } else {
+      code = 'http_' + r.status; detail = JSON.stringify(j).slice(0, 160);
+    }
+  } catch (e) {
+    code = 'unreachable'; detail = e.message;
+  }
+  const row = { ts: new Date().toISOString(), code, http, until, model: MODEL, detail };
+  fs.mkdirSync(LOG.replace(/\/[^/]+$/, ''), { recursive: true });
+  fs.appendFileSync(LOG, JSON.stringify(row) + '\n');
+  console.log(`${row.ts} ${code}${until ? ' until ' + until : ''}${detail ? ' - ' + detail : ''}`);
+}
+
+if (argv.includes('--report')) report();
+else await probe();
