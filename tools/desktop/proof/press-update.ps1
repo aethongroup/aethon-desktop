@@ -16,6 +16,10 @@
   2026-12-18 (2022d1ac2), and a proof that presses the default button is a proof of whatever the
   default happens to be.
 
+  TWO SURFACES, TWO ROWS. Some products offer the update twice: an in-page control and a native dialog.
+  Pressing one is not a measurement of the other, so the caller says which surface this row is about with
+  -PressMode. Al-Hayat Room is the first product where both exist and both are reachable by a person.
+
   WHAT IT DOES NOT DO. It does not decide whether the update happened. It presses, prints what the
   app and the page said, and exits 0. The version on disk is the verdict and the next step reads it.
   Exit 3 means nothing was pressed, and says what the page did offer.
@@ -28,7 +32,12 @@ param(
   [string]$LogPath = '',
   [int]$WaitOfferSeconds = 120,
   [int]$WaitHandoffSeconds = 300,
-  [string]$ControlsPath = ''
+  [string]$ControlsPath = '',
+  # Which surface to press. A product can offer two: an in-page control and a native dialog, and pressing
+  # one is not a measurement of the other. auto is what every row did before this parameter existed: the
+  # native dialog first, then the page. page presses only the in-page control and refuses rather than
+  # falling back, so a page row cannot quietly become a dialog row. dialog presses only the dialog.
+  [ValidateSet('auto','page','dialog')][string]$PressMode = 'auto'
 )
 
 $ErrorActionPreference = 'Continue'
@@ -316,8 +325,8 @@ $connected = Connect-Page -port $Port -seconds 45
 Write-Host ("waiting up to {0}s for this app to offer an update" -f $WaitOfferSeconds)
 while ((Get-Date) -lt $deadline) {
   if (-not $LogPath) { $LogPath = Find-UpdateLog $LogPath; if ($LogPath) { Write-Host ("log: found at " + $LogPath); Set-LogEnv $LogPath } }
-  if ((Press-Dialog -procId $ProcessId) -or (Press-DialogWin32 -procId $ProcessId -label $Label)) { $pressed = $true; $pressedHow = 'native dialog'; break }
-  if ($connected) {
+  if ($PressMode -ne 'page' -and ((Press-Dialog -procId $ProcessId) -or (Press-DialogWin32 -procId $ProcessId -label $Label))) { $pressed = $true; $pressedHow = 'native dialog'; break }
+  if ($connected -and $PressMode -ne 'dialog') {
     $page = Press-Page
     if ($page -and $page.pressed) { $pressed = $true; $pressedHow = ('page control ' + $page.pressed.by); break }
   }
@@ -326,7 +335,7 @@ while ((Get-Date) -lt $deadline) {
 }
 
 # ---- 2. press it ------------------------------------------------------------------------------------
-if (-not $pressed -and $connected) {
+if (-not $pressed -and $connected -and $PressMode -ne 'dialog') {
   $page = Press-Page
   if ($page -and $page.pressed) { $pressed = $true; $pressedHow = ('page control ' + $page.pressed.by) }
 }
@@ -345,7 +354,7 @@ if ($connected) {
 }
 
 if (-not $pressed) {
-  Write-Host ("COULD-NOT-PRESS: after {0}s this app showed no update control this proof can press - no native dialog carrying Update now, and no in-page control among the shapes in update-controls.json. Nothing was pressed, so nothing here is a verdict about whether the app updates." -f $WaitOfferSeconds)
+  Write-Host ("COULD-NOT-PRESS: after {0}s this app showed no update control this proof can press in mode '{1}'. In 'auto' that means no native dialog carrying Update now and no in-page control among the shapes in update-controls.json; in 'page' the native dialog was left alone on purpose and only the page was asked; in 'dialog' only the dialog was asked. Nothing was pressed, so nothing here is a verdict about whether the app updates." -f $WaitOfferSeconds, $PressMode)
   exit 3
 }
 Write-Host ("PRESSED: " + $pressedHow)

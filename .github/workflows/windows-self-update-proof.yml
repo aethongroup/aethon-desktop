@@ -3,7 +3,7 @@ name: Windows self-update - a person presses Update now and the app comes back n
 # reading it, instead of taking the newest run after a timestamp. On 2026-12-21 two products
 # dispatched 44 ms apart and CORTEX's row was given FERRY's run 50751687935 - a real red,
 # filed against the wrong product, while FERRY's own pass (50751687879) was never read.
-run-name: Windows self-update ${{ inputs.label }} ${{ inputs.from_version }} -> ${{ inputs.to_version }}
+run-name: Windows self-update ${{ inputs.label }} ${{ inputs.from_version }} -> ${{ inputs.to_version }}${{ inputs.press != 'auto' && format(' [{0}]', inputs.press) || '' }}
 
 # What this proves, on a real machine with the bytes a person downloads: install the older published
 # build, let it notice the newer one, press the button the notice offers, and read the version out of
@@ -82,6 +82,20 @@ on:
         required: false
         default: ''
         type: string
+      press:
+        # Added 2026-12-22. A product can offer the update on two surfaces and pressing one is not a
+        # measurement of the other. Al-Hayat Room shows an in-page control (#doUpdate, "تحديث") AND the
+        # shared shell's native dialog, and the first Room row pressed the dialog because auto tries it
+        # first. A row that claims the page path has to say so, or it is a second measurement of the
+        # dialog wearing the page's name.
+        description: 'Which surface to press. auto: native dialog first, then the page (what every row did before this input). page: only the in-page control, and a run that finds none refuses instead of pressing a dialog. dialog: only the native dialog.'
+        required: false
+        default: 'auto'
+        type: choice
+        options:
+          - auto
+          - page
+          - dialog
 permissions:
   contents: read
 concurrency:
@@ -89,7 +103,7 @@ concurrency:
   # sets kept running, which is how the runner pool reached 227 in progress and 53 queued. A build or
   # test workflow cancels its own older run on the same branch; a deploy never does, because a cancelled
   # deploy that never re-runs leaves the tree ahead of the site.
-  group: ${{ github.workflow }}-${{ inputs.label }}
+  group: ${{ github.workflow }}-${{ inputs.label }}-${{ inputs.press }}
   cancel-in-progress: true
   # 2026-12-12, after a batch: this workflow is dispatched by hand, one run per product, and a cancelled
   # proof is a product whose evidence silently never existed. Nine dispatched together came back as seven
@@ -404,7 +418,7 @@ jobs:
           # The app's own data directory is created when the app first runs, not by the installer, so
           # nothing here predicts its name: the script finds update.log by looking under %APPDATA% and
           # writes UPDATELOG for the steps after this one.
-          pwsh -NoProfile -File tools/desktop/proof/press-update.ps1 -Port 9222 -ProcessId $p.Id -Label "${{ inputs.label }}" -LogPath "$env:UPDATELOG"
+          pwsh -NoProfile -File tools/desktop/proof/press-update.ps1 -Port 9222 -ProcessId $p.Id -Label "${{ inputs.label }}" -LogPath "$env:UPDATELOG" -PressMode "${{ inputs.press }}"
           $rc = $LASTEXITCODE
           if (-not $p.HasExited) {
             if (-not $p.WaitForExit(180000)) { Write-Host "the app had not exited 180 s after the press; continuing to read the result" }

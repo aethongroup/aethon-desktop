@@ -26,7 +26,8 @@ on:
     inputs:
       pairs:
         # A JSON array. Each entry: family, label, from_version, to_version, from_url, from_sha256, from_commit,
-        # and optionally first_with_updater and expect. family is the release tag family (forge-desktop, ident,
+        # and optionally first_with_updater, expect and press (auto|page|dialog: which update surface the row
+        # is about). family is the release tag family (forge-desktop, ident,
         # prism-desktop, cortex-desktop, eon-desktop, lucid-desktop, ferry); label is what the installed app calls
         # itself (FORGE, IDENT, PRISM, ...); from_commit is the tag commit the lane read before calling the pair
         # safe. Example:
@@ -76,7 +77,7 @@ jobs:
           fi
           M=$(printf '%s' "$PAIRS" | jq -c '
             if type != "array" then error("the pair list must be a JSON array") else . end
-            | map(. + {expect: (.expect // "update"), first_with_updater: (.first_with_updater // "")})')
+            | map(. + {expect: (.expect // "update"), first_with_updater: (.first_with_updater // ""), press: (.press // "auto")})')
           N=$(printf '%s' "$M" | jq 'length')
           if [ "$N" -lt 1 ]; then echo "FAIL: the pair list was an empty array, so nothing was swept."; exit 1; fi
           printf '%s' "$M" | jq -e '
@@ -175,23 +176,30 @@ jobs:
           TO_V: ${{ matrix.to_version }}
           EXPECT: ${{ matrix.expect }}
           FIRST_WITH_UPDATER: ${{ matrix.first_with_updater }}
+          PRESS: ${{ matrix.press }}
         run: |
           set -euo pipefail
           gh workflow run windows-self-update-proof.yml \
             -f from_url="$FROM_URL" -f from_sha256="$FROM_SHA" \
             -f from_version="$FROM_V" -f to_version="$TO_V" \
             -f label="$LABEL" -f expect="$EXPECT" \
-            -f first_with_updater="$FIRST_WITH_UPDATER"
+            -f first_with_updater="$FIRST_WITH_UPDATER" \
+            -f press="$PRESS"
           SINCE=$(date -u -d '-1 minute' +%Y-%m-%dT%H:%M:%SZ)
           # The run this job dispatched, found by the name the proof puts on itself ("<LABEL> <from> -> <to>"),
           # not by "the newest run after a timestamp". On 2026-12-21 six jobs dispatched within 13 s and
           # two of them read each other's runs: CORTEX's row named FERRY's run 50751687935, and FERRY's own
           # pass 50751687879 was never read at all. A verdict filed against the wrong product is worse than
           # no verdict, because it looks measured.
+          # The title this run will carry, built the same way the proof builds it, and matched exactly.
+          # A product can have two rows for one pair (one per surface), and a loose match on the label
+          # and the versions would let one row read the other's verdict.
+          EXPECTED="Windows self-update $LABEL $FROM_V -> $TO_V"
+          if [ "$PRESS" != "auto" ]; then EXPECTED="$EXPECTED [$PRESS]"; fi
           RID=""
           for _ in $(seq 1 30); do
             RID=$(gh api "repos/${{ github.repository }}/actions/workflows/windows-self-update-proof.yml/runs?per_page=20" \
-              | jq -r --arg since "$SINCE" --arg l "$LABEL" '[.workflow_runs[] | select(.created_at > $since) | select((.display_title // "") | test("(^| )" + $l + " [0-9]"))] | .[0].id // empty')
+              | jq -r --arg since "$SINCE" --arg want "$EXPECTED" '[.workflow_runs[] | select(.created_at > $since) | select((.display_title // "") == $want)] | .[0].id // empty')
             [ -n "$RID" ] && break
             sleep 10
           done

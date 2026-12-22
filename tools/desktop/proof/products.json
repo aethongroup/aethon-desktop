@@ -1,0 +1,45 @@
+{
+  "note": "Which products the Windows self-update proof can sweep, and which surface each one offers. The control table holds the in-page selectors; a native surface is the shared shell's own dialog. This file exists because the sweep no longer names its products: it takes a pair list as an input, so the list of products the proof knows had to live somewhere a test can read.",
+  "products": [
+    {
+      "label": "LUCID",
+      "surface": "page",
+      "family": "lucid-desktop"
+    },
+    {
+      "label": "PRISM",
+      "surface": "page",
+      "family": "prism-desktop"
+    },
+    {
+      "label": "CORTEX",
+      "surface": "page",
+      "family": "cortex-desktop"
+    },
+    {
+      "label": "FORGE",
+      "surface": "page",
+      "family": "forge-desktop"
+    },
+    {
+      "label": "IDENT",
+      "surface": "page",
+      "family": "ident"
+    },
+    {
+      "label": "EON",
+      "surface": "native",
+      "family": "eon-desktop"
+    },
+    {
+      "label": "FERRY",
+      "surface": "native",
+      "family": "ferry"
+    },
+    {
+      "label": "alhayat-room",
+      "surface": "both",
+      "family": "alhayat-room-desktop"
+    }
+  ]
+}

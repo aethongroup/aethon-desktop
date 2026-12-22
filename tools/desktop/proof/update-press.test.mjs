@@ -36,16 +36,32 @@ for (const c of spec.controls) {
      'the table presses "' + c.selector + '" but ' + c.source + ' no longer contains ' + c.handle);
 }
 
-// 2. Every product the sweep pairs has somewhere for the proof to press.
-const sweep = read('.github/workflows/windows-updater-sweep.yml');
-const labels = [...sweep.matchAll(/^\s+label:\s*([A-Z]+)\s*$/gm)].map((m) => m[1]);
-ok('the sweep names its products', labels.length >= 6, 'found: ' + labels.join(', '));
+// 2. Every product the proof knows has somewhere for it to press, on every surface it claims.
+//
+// This used to read the product list out of windows-updater-sweep.yml, which named them in a matrix. On
+// 2026-12-22 the sweep stopped naming products at all - it takes its pairs as an input, because a rule of
+// "the newest two published builds" picked a from-build that removes the app (f0c95f9) - and this check
+// went on passing an empty list. So the list lives in products.json, beside the table, where a test can
+// read it and a person can add a product in one place.
+const products = JSON.parse(fs.readFileSync(path.join(here, 'products.json'), 'utf8'));
+ok('the product list names the fleet', Array.isArray(products.products) && products.products.length >= 6,
+   'found: ' + (products.products || []).map((p) => p.label).join(', '));
 const inTable = new Set(spec.controls.map((c) => c.product));
 const nativeShell = read('tools/desktop/shell/main.js');
 const shellOffersButton = /buttons:\s*\[[^\]]*'Update now'/.test(nativeShell);
-for (const label of labels) {
-  ok(label + ' has a control the proof can press', inTable.has(label) || shellOffersButton,
-     label + ' is in the sweep but has no entry in update-controls.json and no native dialog in the shared shell');
+for (const p of products.products) {
+  if (p.surface === 'page' || p.surface === 'both') {
+    ok(p.label + ' has an in-page control the proof can press', inTable.has(p.label),
+       p.label + ' is declared with a page surface but has no entry in update-controls.json');
+  }
+  if (p.surface === 'native' || p.surface === 'both') {
+    ok(p.label + ' offers a native dialog', shellOffersButton,
+       p.label + ' is declared with a native surface but the shared shell draws no Update now button');
+  }
+}
+for (const c of spec.controls) {
+  ok(c.product + ' is declared in products.json', products.products.some((p) => p.label === c.product),
+     c.product + ' has a control in the table but is not in the product list');
 }
 
 // 3. The generic fallback still matches the words these cards use, in both languages the apps ship.

@@ -56,6 +56,12 @@
       "selector": "#aethonOtaCard [data-now]",
       "source": "sentrix-desk-src/public/ota.js",
       "handle": "data-now"
+    },
+    {
+      "product": "alhayat-room",
+      "selector": "#doUpdate",
+      "source": "alhayat-room/app/app.js",
+      "handle": "id=\"doUpdate\""
     }
   ],
   "genericText": "update now|install update|install|open the download|تحديث الآن|تحديث|تثبيت",
