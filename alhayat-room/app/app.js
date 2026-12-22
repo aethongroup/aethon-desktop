@@ -136,7 +136,7 @@ const PALETTE = [
   { id: "olive",   h: 78,  s: 45, l: 62.0, ar: "زيتوني",  en: "Olive" },
   { id: "indigo",  h: 244, s: 55, l: 70.0, ar: "نيلي",    en: "Indigo" },
   { id: "aqua",    h: 186, s: 62, l: 66.0, ar: "فيروزي",  en: "Aqua" },
-  { id: "violet",  h: 300, s: 48, l: 72.0, ar: "بنفسجي",  en: "Violet" },
+  { id: "violet",  h: 285, s: 52, l: 74.0, ar: "بنفسجي",  en: "Violet" },
   { id: "brick",   h: 12,  s: 58, l: 60.0, ar: "طوبي",    en: "Brick" },
   { id: "forest",  h: 118, s: 52, l: 64.0, ar: "غابة",    en: "Forest" },
   { id: "neon",    h: 330, s: 78, l: 66.0, ar: "نيون",    en: "Neon" },
@@ -1193,7 +1193,7 @@ function viewSettings() {
   /* the screen's one action is in the header, like المواد and تقدمي; it is the update when one is waiting, because
      that is the only thing here with a deadline, and the picture otherwise, because that is what people come for */
   return `<div class="hd"><div><h1>${t("settings")}</h1></div>
-    <button class="hd-act" ${upd ? 'id="heroUpdate"' : 'data-scroll="#picCard"'}>${upd ? escH(t("update_now")) : escH(t("pic_title"))}</button></div>
+    <button class="hd-act${upd ? " upd" : ""}" ${upd ? 'id="heroUpdate"' : 'data-scroll="#picCard"'}>${upd ? escH(t("update_now")) : escH(t("pic_title"))}</button></div>
   ${hero}
   <div class="second one">
   ${picCard()}
@@ -2073,6 +2073,7 @@ function drawBanner() {
     document.getElementById("updDl1").onclick = () => openDownload(UPDATE_DOWNLOAD_LINKS[0]);
     document.getElementById("updDl2").onclick = () => openDownload(UPDATE_DOWNLOAD_LINKS[1]);
     document.getElementById("updOk").onclick = () => { state.updateState = "idle"; drawBanner(); };
+    placeBanner();
     return;
   }
   if (!state.banner) { slot.innerHTML = ""; return; }
@@ -2080,6 +2081,7 @@ function drawBanner() {
   slot.innerHTML = `<div class="banner"><div class="tx"><b>${t("update_ready")} · ${v.version}</b>
     <small>${tt(v.notes || {})}</small></div><button class="go" id="doUpdate">${t("update_now")}</button></div>`;
   document.getElementById("doUpdate").onclick = applyUpdate;
+  placeBanner();
 }
 /* the notice belongs to the screen, so it is drawn under the screen's header and moves with it */
 function placeBanner() {
@@ -2090,7 +2092,27 @@ function placeBanner() {
   /* a SIBLING of the header inside the view, not a child of it: the header is a flex row, so a child of it becomes a
      flex item and the notice wrapped onto a second line inside the header's own box, where the header's stacking
      order drew over it. The parent is checked rather than assumed. */
-  if (bar && hd && hd.parentElement === view) view.insertBefore(bar, hd.nextSibling);
+  if (bar && hd && hd.parentElement === view) {
+    /* INSIDE the header, as its last line, not after it. The header is sticky, so a notice after it can be scrolled
+       under it, and the two frames that came out of placing it there showed exactly that: the notice's box at
+       hd.top+48 while the header's box ran to hd.bottom. Inside the header it is part of the same box, it cannot be
+       overlapped, and it stays on screen with the header. */
+    hd.appendChild(bar);
+    /* the slot the notice came out of was holding 48px of layout above the view, so the header's sticky offset was
+       computed against a scrollport that then moved. Forcing the layout to settle here is what makes the header and the
+       notice agree in the same frame instead of a frame later. */
+    void view.offsetHeight;
+    /* what the DOM says at the moment of insertion, because measuring the result twice told me two different stories */
+    try {
+      window.__noticeLog = (window.__noticeLog || []).concat([{
+        parent: bar.parentElement ? (bar.parentElement.className || bar.parentElement.tagName) : null,
+        prev: bar.previousElementSibling ? (bar.previousElementSibling.className || bar.previousElementSibling.tagName) : null,
+        next: bar.nextElementSibling ? (bar.nextElementSibling.className || bar.nextElementSibling.tagName) : null,
+        hdBottom: Math.round(hd.getBoundingClientRect().bottom), barTop: Math.round(bar.getBoundingClientRect().top),
+        hdH: Math.round(hd.getBoundingClientRect().height), scroll: document.getElementById("view").scrollTop
+      }]);
+    } catch (e) {}
+  }
 }
 function toast(msg) {
   const el = document.createElement("div");

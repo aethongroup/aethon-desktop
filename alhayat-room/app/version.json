@@ -1,9 +1,9 @@
 {
- "version": "1.5.116",
- "webVersion": "1.5.116",
+ "version": "1.5.118",
+ "webVersion": "1.5.118",
  "date": "2026-12-22",
  "notes": {
-  "ar": "أزرار الصورة كانت نص غامق على خلفية شفافة، وبقت مقروءة.",
-  "en": "The picture buttons were dark text on a transparent background; they are legible now."
+  "ar": "إشعار التحديث جوه الهيدر، وزرار التحديث المكرر اتشال من الإعدادات بس.",
+  "en": "The notice is inside the header, and the duplicate update button is gone from settings only."
  }
 }

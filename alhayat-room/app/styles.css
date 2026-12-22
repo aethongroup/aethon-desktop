@@ -1495,3 +1495,17 @@ html[data-theme="light"] .ws .ws-out pre{background:#F7FAFE}
 .second .btn-sm, .second .btn-sm.ghost, .second .btn-sm.quiet, .second .btn-sm.plain, .second .go{
   color:var(--txt) !important; border-color:var(--line-2) !important; background:transparent !important;
 }
+
+/* and if a frame ever renders before that settles, the notice still wins the paint: it is the thing a student has to be
+   able to read, and the header is only ground */
+#view > .banner{position:relative;z-index:7}
+
+/* ---------- the notice is the header's second line ----------
+   It lives inside the header element, so the sticky header carries it and it cannot be scrolled under its own ground.
+   And where a notice is present, the header's action goes: the notice knows there is an update and can name the
+   version, so a second «تحديث» beside it is the same defect as a second statement of one fact. */
+.hd{flex-wrap:wrap}
+.hd > .banner{flex:1 0 100%;margin:6px 0 0;padding:8px 0 10px}
+/* only the action that the notice DUPLICATES goes: on الإعدادات the header's action is the update itself, so the
+   notice's own button wins. المواد keeps «كمّل» - a different action entirely. */
+.hd:has(.banner) .hd-act.upd{display:none}
