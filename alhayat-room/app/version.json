@@ -1,9 +1,9 @@
 {
- "version": "1.5.76",
- "webVersion": "1.5.76",
+ "version": "1.5.77",
+ "webVersion": "1.5.77",
  "date": "2026-12-22",
  "notes": {
-  "ar": "الغرفة بقت بتفهم الرفض: ٤٢٩ أو ١٠٢٧ بيتسجّل ومش بيتكرر، والغرفة بتقول الخدمة مشغولة بدل ما تعيد الاتصال كل ثانيتين. والبصمة اللي كانت بتتبعت مع كل اتصال بقت ٢٠ ثانية.",
-  "en": "The room now understands a refusal: a 429/1027 is remembered and never retried, the page says the service is at its limit instead of reconnecting every two seconds, and the stream hint is 20 seconds rather than 2."
+  "ar": "الشاشة الأولى بقت قرار واحد: الخطوة الجاية للطالب في النص، وكل حاجة تانية تحت خط. والخطوة بتتغير حسب الحالة: درس شغال، حلقة لايف، الغرفة مشغولة، أو مفيش حاجة بادئة. وعلى الكمبيوتر الصفحة بقت عمودين مش موبايل ممدود.",
+  "en": "The first screen is one decision: the student's next action owns the top, everything else sits under a line. The action is chosen from the state - a lesson in progress, a live session, a refused room, or nothing started - and the desktop is two columns rather than a stretched phone."
  }
 }

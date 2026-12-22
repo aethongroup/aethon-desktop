@@ -1197,3 +1197,35 @@ html[data-theme="light"] .ws .ws-out pre{background:#F7FAFE}
 .view>.cont{margin-top:var(--gap-sect)}
 .view>.card{margin-top:var(--gap-sect)}
 .view>.card+.card{margin-top:var(--gap-card)}
+
+/* THE CHOSEN DIRECTION (his pick, 22 Dec 18:45, «الخطوة الجاية»): the first screen is one thing - what the
+   student should do now - with the whole top of the page, and everything else below a line. The action is
+   computed in nextAction(), not taken from the top of a list, and each state gets its own sentence. */
+.hero{padding:22px 0 18px;max-width:800px}
+.hero-k{font-size:12px;letter-spacing:.16em;color:var(--muted);display:flex;gap:10px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
+.hero-chip{font-size:11px;letter-spacing:.06em;border:1px solid var(--line);border-radius:999px;padding:2px 9px;color:var(--muted)}
+.hero-chip.ok{border-color:var(--ok);color:var(--ok)}
+.hero-chip.bad{border-color:var(--danger);color:var(--danger)}
+.hero-t{font-size:38px;font-weight:800;letter-spacing:-.02em;line-height:1.12;margin:0 0 10px}
+.hero-m{font-size:15px;color:var(--muted);margin-bottom:16px;max-width:52ch;line-height:1.7}
+.hero-btn{font-size:15px;font-weight:700;padding:14px 30px;border-radius:12px;background:var(--fg);color:var(--bg);border:none;cursor:pointer}
+.fold{border-top:1px dashed var(--line);margin:8px 0 20px;position:relative}
+.fold span{position:absolute;top:-9px;inset-inline-start:0;background:var(--bg);padding-inline-end:12px;font-size:10px;letter-spacing:.18em;color:var(--muted)}
+.second .sect-h h2{font-size:15px}
+/* A DESKTOP WINDOW, NOT THE PHONE STRETCHED. He said it at 15:02 and it is still true after the direction:
+   at 1440 the hero gets a band of its own with the room state beside it, and what is below the line is two
+   columns rather than one long scroll. */
+@media (min-width:1080px){
+  .view{max-width:1180px;margin:0 auto;padding:0 34px}
+  .hero{display:grid;grid-template-columns:1fr 300px;grid-template-areas:"k k" "t side" "m side" "a side";gap:4px 44px;max-width:none;padding:26px 0 20px;align-items:start}
+  .hero-k{grid-area:k}
+  .hero-t{grid-area:t;font-size:46px;margin:0}
+  .hero-m{grid-area:m;margin:10px 0 0}
+  .hero-act{grid-area:a;margin-top:18px}
+  .hero::after{content:"";grid-area:side}
+  .second{display:grid;grid-template-columns:1.3fr 1fr;gap:36px;align-items:start}
+  .second > .ppl,.second > .card.share{grid-column:1 / -1}
+  .second > .sect.chatsec{grid-column:2}
+  .second > .sect:not(.chatsec){grid-column:1}
+  .second > .sect{margin-top:0}
+}

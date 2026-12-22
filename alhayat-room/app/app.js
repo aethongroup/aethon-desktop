@@ -743,6 +743,67 @@ window.addEventListener("message", (e) => {
   try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch (err) { window.scrollTo(0, 0); }
 });
 
+
+/* ---------- the next action ---------- */
+/* THE SCREEN DECIDES WHAT TO DO NEXT, NOT THE ORDER OF A LIST. The chosen direction (his pick, 22 Dec 18:45)
+   is that the first screen is one thing: what the student should do now, with the whole top of the page, and
+   everything else below a line. So the action is computed from the state the app is actually in - refused,
+   disconnected, a lesson in progress, a live session, or nothing started - and each one is a different
+   sentence with a different button. Never "the first item in the subjects array", which is what a list would
+   have given us. */
+const escH = (v) => String(v == null ? "" : v).replace(/[&<>]/g, (c) => (c === "&" ? "&amp;" : c === "<" ? "&lt;" : "&gt;"));
+
+function nextAction() {
+  const people = (state.room.people || []).length;
+  const live = state.room.connected && (people > 1 || !!state.room.sharer);
+  const target = (typeof resumeTarget === "function") ? resumeTarget() : null;
+
+  if (isStaff() && officeOpen()) {
+    return { k: "المكتب · الدور عليك", t: "فيه رسايل مستنية رد",
+             m: "الطلبة اللي كتبوا للمركز ومحتاجين رد من فريقك",
+             a: "افتح المكتب", go: "office" };
+  }
+  if (state.room.conn === "refused") {
+    const until = state.room.refusedUntil ? new Date(state.room.refusedUntil) : null;
+    const when = until ? (until.getHours() < 10 ? "0" : "") + until.getHours() + ":00" : "بعد شوية";
+    return { k: "الغرفة مشغولة دلوقتي", t: "ترجع " + when,
+             m: "الخدمة وصلت لحدها النهارده. دروسك شغالة عادي من غير الغرفة.",
+             a: target ? "كمّل الدرس" : "افتح المواد", go: target ? "lesson/" + target.lesson.id : "subjects" };
+  }
+  if (live) {
+    return { k: "فيه حلقة شغالة دلوقتي", t: "ادخل الحلقة",
+             m: people + " في الغرفة · " + (state.room.sharer ? "فيه شاشة بتتشارك" : "مستنيينك"),
+             a: "ادخل الحلقة", go: "room" };
+  }
+  if (target) {
+    return { k: "الدرس الجاي · " + tt(target.subject.name), t: tt(target.lesson.title),
+             m: lessonLine(target.lesson) + " · " + target.lesson.mins + " " + t("minutes"),
+             a: "كمّل الدرس", go: "lesson/" + target.lesson.id };
+  }
+  const first = window.CONTENT && window.CONTENT.subjects && window.CONTENT.subjects[0];
+  if (first) {
+    const st = subjectStats(first);
+    return { k: "ابدأ من هنا", t: tt(first.name),
+             m: st.next ? t("next_lesson") + ": " + tt(st.next.title) : tt(first.desc),
+             a: "افتح أول درس", go: "subject/" + first.id };
+  }
+  return { k: "الحياة", t: "ابدأ من المواد", m: "", a: "افتح المواد", go: "subjects" };
+}
+
+function heroHTML() {
+  const n = nextAction();
+  const badge = state.room.conn === "refused" ? `<span class="hero-chip bad">${t("refused")}</span>`
+    : state.room.connected ? `<span class="hero-chip ok">${Math.max((state.room.people || []).length, 1)} ${t("live")}</span>`
+    : `<span class="hero-chip">${t(state.room.conn === "connecting" ? "connecting" : state.room.conn === "reconnecting" ? "reconnecting" : "room_offline")}</span>`;
+  return `<section class="hero">
+    <div class="hero-k">${escH(n.k)} ${badge}</div>
+    <h2 class="hero-t" dir="auto">${n.t}</h2>
+    ${n.m ? `<div class="hero-m" dir="auto">${n.m}</div>` : ""}
+    <div class="hero-act"><button class="hero-btn" data-go="${n.go}">${n.a}</button></div>
+  </section>
+  <div class="fold"><span>تحت الخط ده · كل حاجة تانية</span></div>`;
+}
+
 function viewRoom() {
   /* the room opens its own stream: a student who signs in and lands here should never see a room that says
      it is offline while the server is answering */
@@ -751,6 +812,8 @@ function viewRoom() {
   return `
   <div class="hd"><div class="hbrand"><img class="cmark" src="brand/alhayat-mark-148.png" alt=""><div><h1>الحياة</h1><span class="lic">${t("licence")}</span></div></div>
     <span class="live"><b>${Math.max(state.room.people.length, 1)}</b> ${t("live")}</span></div>
+  ${heroHTML()}
+  <div class="second">
   <div class="ppl">${state.room.people.length
     ? state.room.people.map((p) => {
         const pp = (p.id === state.room.me ? state.pic : p.pic) || null;
@@ -785,6 +848,7 @@ ${window.CHAT ? window.CHAT.section() : ""}
     ${state.room.note ? `<div class="why" style="color:var(--danger)">${state.room.note}</div>` : ""}
   </section>
 
+  </div>
   ${officeOpen() ? officeSection() : ``}`;
 }
 
