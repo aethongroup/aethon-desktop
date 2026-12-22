@@ -351,9 +351,15 @@ function Press-DialogUia {
   try {
     Add-Type -AssemblyName UIAutomationClient -ErrorAction Stop
     Add-Type -AssemblyName UIAutomationTypes -ErrorAction Stop
-  } catch { return $false }
+  } catch {
+    if (-not $script:uiaWhy) { $script:uiaWhy = $true; Write-Host ("dialog (uia): unavailable in this session (" + $_.Exception.Message + "), so the press falls back to the classic API") }
+    return $false
+  }
   $h = [ProofDialog]::Find([uint32]$procId, 'Later')
-  if (-not $h) { return $false }
+  if (-not $h) {
+    if (-not $script:uiaWhy) { $script:uiaWhy = $true; Write-Host ("dialog (uia): no window of pid " + $procId + " carries 'Later', so the dialog is not owned by the process this run launched") }
+    return $false
+  }
   try {
     $root = [System.Windows.Automation.AutomationElement]::FromHandle([IntPtr]$h)
     if (-not $root) { return $false }
@@ -401,16 +407,23 @@ function Press-DialogWin32 {
   $btns = @()
   if ($procId) { $btns = @([ProofDialog]::Buttons([uint32]$procId)) }
   if (-not $btns -or $btns.Count -eq 0) {
-    # Nothing in our own process. Ask the whole desktop, but only act on a window that names this product:
-    # the dialog's own title carries the app's name, and a runner has nothing else running.
+    # Nothing in our own process. Ask the whole desktop, but only act on a button that NAMES itself as one of
+    # the answers and sits in a task-dialog window: the runner is dedicated, and a button called "Update now"
+    # in a #32770 is the dialog this run is looking at. (Run 51145917311: the pid filter found one control
+    # whose text was "Update nowLater" and the window filter by product name found nothing, so the row gave up
+    # in front of a dialog a person could see.)
     $all = @([ProofDialog]::AllButtons())
-    if ($label) { $btns = @($all | Where-Object { $_[2] -match [regex]::Escape($label) }) } else { $btns = @() }
-    if (-not $btns -or $btns.Count -eq 0) {
+    $named = @($all | Where-Object { $_[1] -match $Names -and $_[3] -eq '#32770' })
+    if (-not $named -or $named.Count -eq 0) { $named = @($all | Where-Object { $_[1] -match $Names }) }
+    if (-not $named -or $named.Count -eq 0) {
       $wins = @([ProofDialog]::Windows())
-      $named = @($wins | Where-Object { $label -and $_[0] -match [regex]::Escape($label) })
-      if ($named.Count) { Write-Host ("dialog (win32): windows naming '" + $label + "': " + (($named | ForEach-Object { "'" + $_[0] + "' [" + $_[1] + "] pid " + $_[2] }) -join '; ')) }
+      $dlgs = @($wins | Where-Object { $_[1] -eq '#32770' })
+      if ($dlgs.Count) { Write-Host ("dialog (win32): task-dialog windows present but no button names an answer: " + (($dlgs | ForEach-Object { "'" + $_[0] + "' pid " + $_[2] }) -join '; ')) }
+      $inv = @($all | Select-Object -First 12 | ForEach-Object { "'" + $_[1] + "' in '" + $_[2] + "' [" + $_[3] + "] pid " + $_[4] })
+      if ($inv.Count) { Write-Host ("dialog (win32): buttons on the desktop: " + ($inv -join '; ')) }
       return $false
     }
+    $btns = $named
   }
   $names = @(); foreach ($b in $btns) { $names += $b[1] }
   Write-Host ("dialog (win32): buttons: " + ($names -join ' | '))
@@ -443,7 +456,10 @@ function Press-AggregatedDialog {
   if (-not $win32Ready) { return $null }
   for ($t = 0; $t -lt 2; $t++) {
     $h = [ProofDialog]::Find([uint32]$procId, 'Update')
-    if (-not $h) { return $null }
+    if (-not $h) {
+      if (-not $script:aggWhy) { $script:aggWhy = $true; Write-Host ("dialog (aggregated): no window of pid " + $procId + " carries 'Update', so there is nothing here to click") }
+      return $null
+    }
     [ProofDialog]::Focus([IntPtr]$h) | Out-Null
     Start-Sleep -Milliseconds 500
     $b = [ProofDialog]::ButtonChild($h)
