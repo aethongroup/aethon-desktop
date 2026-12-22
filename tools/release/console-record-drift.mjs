@@ -19,6 +19,14 @@
  */
 import fs from 'node:fs';
 import crypto from 'node:crypto';
+import { pathToFileURL } from 'node:url';
+
+/* THIS FILE'S SELF-TEST RUNS ONLY WHEN THIS FILE IS THE PROGRAM.
+   The guard used to be the flag alone, which is true for every importer as well: a module imported by a
+   program run with --self-test ran its suite on the import and exited, so the command that was supposed to
+   prove it proved nothing and the run looked green. Swept on 2026-12-22 after derive-downloads.mjs was
+   found doing exactly that to its own suite for a day (see depth-from-tree.mjs). */
+const IS_PROGRAM = Boolean(process.argv[1]) && import.meta.url === pathToFileURL(process.argv[1]).href;
 
 /* defaulted-input-ok: this tool records one specific console - IDENT's - and compares it against
  * IDENT's provenance file below. The URL is not a caller's choice of subject, it IS the subject,
@@ -30,7 +38,7 @@ const PROV_FILE = process.env.PROVENANCE_FILE || 'ident-console/provenance.json'
 // round for one push - the requirement landed above this dispatch and the self-test step, which sets
 // no PAGE_URL, went red with exit 3, a correct rule failing on the one caller that has no subject to
 // name (run 49230283793).
-if (process.argv.includes('--self-test')) process.exit(selfTest());
+if ((IS_PROGRAM && process.argv.includes('--self-test'))) process.exit(selfTest());
 
 if (!process.env.PAGE_URL) {
   console.error('COULD-NOT-RUN: PAGE_URL names no console, so which console this record describes was not established');

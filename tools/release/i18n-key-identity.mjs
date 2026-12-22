@@ -13,6 +13,14 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+/* THIS FILE'S SELF-TEST RUNS ONLY WHEN THIS FILE IS THE PROGRAM.
+   The guard used to be the flag alone, which is true for every importer as well: a module imported by a
+   program run with --self-test ran its suite on the import and exited, so the command that was supposed to
+   prove it proved nothing and the run looked green. Swept on 2026-12-22 after derive-downloads.mjs was
+   found doing exactly that to its own suite for a day (see depth-from-tree.mjs). */
+const IS_PROGRAM = Boolean(process.argv[1]) && import.meta.url === pathToFileURL(process.argv[1]).href;
 
 function objectOf(text) {
   /* a .json file is the object; a .js pack is `window.X[...] = { ... };` - take the first balanced {} */
@@ -56,7 +64,7 @@ function selftest() {
   process.exit(a && b ? 0 : 1);
 }
 
-if (process.argv.includes('--selftest')) selftest();
+if ((IS_PROGRAM && process.argv.includes('--selftest'))) selftest();
 const arg = (n) => { const i = process.argv.indexOf('--' + n); return i > -1 ? process.argv[i + 1] : null; };
 const ext = arg('ext'); /* optional: only this extension, for a directory that holds both .json and .js */
 const dir = arg('dir'), refFile = arg('ref'), byCount = process.argv.includes('--by-count');

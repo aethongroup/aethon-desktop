@@ -33,6 +33,14 @@
 // or unreadable, so nothing was asserted), 4 not applicable (nothing to assert against).
 
 import { readFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+
+/* THIS FILE'S SELF-TEST RUNS ONLY WHEN THIS FILE IS THE PROGRAM.
+   The guard used to be the flag alone, which is true for every importer as well: a module imported by a
+   program run with --self-test ran its suite on the import and exited, so the command that was supposed to
+   prove it proved nothing and the run looked green. Swept on 2026-12-22 after derive-downloads.mjs was
+   found doing exactly that to its own suite for a day (see depth-from-tree.mjs). */
+const IS_PROGRAM = Boolean(process.argv[1]) && import.meta.url === pathToFileURL(process.argv[1]).href;
 
 const LATEST_SPLAT = /^\/latest\/\* \S+ 302$/;
 const LATEST_PER_PRODUCT = /^\/latest\/[a-z0-9-]+\/[a-z-]+ /;
@@ -121,7 +129,7 @@ function arg(name, fallback = null) {
   return i === -1 ? fallback : process.argv[i + 1];
 }
 
-if (process.argv.includes('--self-test')) {
+if ((IS_PROGRAM && process.argv.includes('--self-test'))) {
   // A fixture per way the shape can be wrong, plus the two accepts. The two that must never regress are
   // the pair that disagreed in the wild: forty per-product lines (the deploy's old floor, and a shape
   // the watch forbade) and a splat with the /dl family short of what was resolved.

@@ -30,6 +30,14 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { pathToFileURL } from 'node:url';
+
+/* THIS FILE'S SELF-TEST RUNS ONLY WHEN THIS FILE IS THE PROGRAM.
+   The guard used to be the flag alone, which is true for every importer as well: a module imported by a
+   program run with --self-test ran its suite on the import and exited, so the command that was supposed to
+   prove it proved nothing and the run looked green. Swept on 2026-12-22 after derive-downloads.mjs was
+   found doing exactly that to its own suite for a day (see depth-from-tree.mjs). */
+const IS_PROGRAM = Boolean(process.argv[1]) && import.meta.url === pathToFileURL(process.argv[1]).href;
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -90,7 +98,7 @@ function webRowVerdict({ hasRow, tableFams, cell }) {
   return { state: 'gap', line: `the router declares no web family, but the feed calls its absence "${kind || 'undeclared'}" rather than a decision${said ? ` - ${said}` : ''}` };
 }
 
-if (process.argv.includes('--self-test')) {
+if ((IS_PROGRAM && process.argv.includes('--self-test'))) {
   let n = 0, bad = 0;
   const ok = (cond, name, detail) => { n += 1; if (!cond) { bad += 1; console.log('FAIL ' + name + (detail ? ' :: ' + detail : '')); } };
   const cell = (kind, reason) => ({ kind, reason });

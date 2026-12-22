@@ -5,6 +5,14 @@ import { resolveRoute } from './i18n_route.mjs';
 import { verdict as proofVerdict } from './i18n_roundtrip_prover.mjs';
 import { spend, LEDGER, LEDGER_IS_FLEET } from './ai-spend.mjs';
 import { fillRefusal } from './i18n_plural_forms.mjs';
+import { pathToFileURL } from 'node:url';
+
+/* THIS FILE'S SELF-TEST RUNS ONLY WHEN THIS FILE IS THE PROGRAM.
+   The guard used to be the flag alone, which is true for every importer as well: a module imported by a
+   program run with --self-test ran its suite on the import and exited, so the command that was supposed to
+   prove it proved nothing and the run looked green. Swept on 2026-12-22 after derive-downloads.mjs was
+   found doing exactly that to its own suite for a day (see depth-from-tree.mjs). */
+const IS_PROGRAM = Boolean(process.argv[1]) && import.meta.url === pathToFileURL(process.argv[1]).href;
 const codes = "as dv eo eu haw ku ky la mi mt ny rw sm sn te tg tk ug".split(' ');
 const [,, name, dir, kind, budgetMin] = process.argv;
 // Usage: node i18n_route_fill.mjs <PRODUCT> <dir> <json|js> <budget-minutes>
@@ -86,7 +94,7 @@ function poolRefusalFrom(status, j) {
      short-label    a short label and a one-word source are written and never claimed as proven Every branch that keeps the English is proved
    here with the answer that would have been written, so a fill cannot quietly write a cell the prover
    refused -- the failure mode is a plausible value in a pack, and nobody goes back to look at it. */
-if (process.argv.includes('--selftest')) {
+if ((IS_PROGRAM && process.argv.includes('--selftest'))) {
   const bad = []; const ok = (c, m) => { if (!c) bad.push(m); };
   ok(admit('No iOS build yet - see all platforms', 'x', 'see all platforms').state === 'drift', 'a lost half must keep the English');
   ok(admit('The call limit could not be checked, so nothing was sent. Try again in a moment.', 'x', null, 'account_quota').state === 'refused', 'a quota refusal must keep the English');

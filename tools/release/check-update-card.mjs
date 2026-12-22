@@ -18,6 +18,14 @@ import { createRequire } from 'node:module';
 import Module from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { pathToFileURL } from 'node:url';
+
+/* THIS FILE'S SELF-TEST RUNS ONLY WHEN THIS FILE IS THE PROGRAM.
+   The guard used to be the flag alone, which is true for every importer as well: a module imported by a
+   program run with --self-test ran its suite on the import and exited, so the command that was supposed to
+   prove it proved nothing and the run looked green. Swept on 2026-12-22 after derive-downloads.mjs was
+   found doing exactly that to its own suite for a day (see depth-from-tree.mjs). */
+const IS_PROGRAM = Boolean(process.argv[1]) && import.meta.url === pathToFileURL(process.argv[1]).href;
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..', '..');
@@ -96,7 +104,7 @@ async function judgeRoute(os, feed, updater, ok, bad) {
   else bad(os + ': an install newer than ' + feed.version + ' got ' + JSON.stringify(newer) + ', which reads as a downgrade offer');
 }
 
-if (process.argv.includes('--self-test')) {
+if ((IS_PROGRAM && process.argv.includes('--self-test'))) {
   const { spawnSync } = await import('node:child_process');
   const cases = [];
   const st_ok = (name, pass, detail) => { cases.push(pass); console.log((pass ? 'ok   ' : 'not ok ') + name + (detail ? ' - ' + detail : '')); };

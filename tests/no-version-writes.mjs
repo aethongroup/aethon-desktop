@@ -13,6 +13,14 @@
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { formatFinding } from '../tools/ci/findings.mjs';
+import { pathToFileURL } from 'node:url';
+
+/* THIS FILE'S SELF-TEST RUNS ONLY WHEN THIS FILE IS THE PROGRAM.
+   The guard used to be the flag alone, which is true for every importer as well: a module imported by a
+   program run with --self-test ran its suite on the import and exited, so the command that was supposed to
+   prove it proved nothing and the run looked green. Swept on 2026-12-22 after derive-downloads.mjs was
+   found doing exactly that to its own suite for a day (see depth-from-tree.mjs). */
+const IS_PROGRAM = Boolean(process.argv[1]) && import.meta.url === pathToFileURL(process.argv[1]).href;
 
 const DIR = '.github/workflows';
 const EXC = 'tests/version-write-exceptions.json';
@@ -30,7 +38,7 @@ const WRITES = [
    matching anything would have printed PASS forever. Three cases in a temporary tree: an unlisted
    workflow that writes a version must FAIL, a listed one must pass, and a listed one that has stopped
    writing must be reported as stale. */
-const SELF_TEST = process.argv.includes('--self-test');
+const SELF_TEST = (IS_PROGRAM && process.argv.includes('--self-test'));
 
 function run(dir, exc, quiet) {
   if (!existsSync(exc)) {

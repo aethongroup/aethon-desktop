@@ -15,12 +15,20 @@
 // usage: node tools/release/page-run-verdict.mjs <run-id>
 // exit 0: published, or replaced by a newer green generation that is live
 // exit 1: failed, or cancelled with nothing newer serving
+import { pathToFileURL } from 'node:url';
+
+/* THIS FILE'S SELF-TEST RUNS ONLY WHEN THIS FILE IS THE PROGRAM.
+   The guard used to be the flag alone, which is true for every importer as well: a module imported by a
+   program run with --self-test ran its suite on the import and exited, so the command that was supposed to
+   prove it proved nothing and the run looked green. Swept on 2026-12-22 after derive-downloads.mjs was
+   found doing exactly that to its own suite for a day (see depth-from-tree.mjs). */
+const IS_PROGRAM = Boolean(process.argv[1]) && import.meta.url === pathToFileURL(process.argv[1]).href;
 const RUN = process.argv[2];
 const SITE = process.env.SITE || '';
 const TOKEN = process.env.GITHUB_TOKEN || process.env.GH_TOKEN || '';
 const REPO = process.env.GITHUB_REPOSITORY || 'aethongroup/aethon-desktop';
 
-const SELF_TEST = process.argv.includes('--self-test');
+const SELF_TEST = (IS_PROGRAM && process.argv.includes('--self-test'));
 if (!SELF_TEST && (!RUN || !/^\d+$/.test(RUN))) {
   console.log('FAIL: no run id was given, so nothing can be said about what published');
   process.exit(1);
@@ -88,7 +96,7 @@ export function replacementVerdict({ runId, live, liveGenerated, newerSeen, newe
   return { code: 1, line: `FAIL: run ${runId} was cancelled and the edge serves ${live}, which no newer green run published - the newest green run is ${green[0].id} serving ${String(green[0].head_sha || '').slice(0, 12)}` };
 }
 
-if (process.argv.includes('--self-test')) {
+if ((IS_PROGRAM && process.argv.includes('--self-test'))) {
   let n = 0;
   const ok = (c, what) => { if (!c) { console.error('FAIL: ' + what); process.exit(1); } console.log('  ok ' + what); n++; };
   let v = verdictOf({ message: 'Not Found' }, 1);

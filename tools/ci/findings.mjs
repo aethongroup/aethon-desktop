@@ -1,5 +1,14 @@
 #!/usr/bin/env node
+import { pathToFileURL } from 'node:url';
+
+/* THIS FILE'S SELF-TEST RUNS ONLY WHEN THIS FILE IS THE PROGRAM.
+   The guard used to be the flag alone, which is true for every importer as well: a module imported by a
+   program run with --self-test ran its suite on the import and exited, so the command that was supposed to
+   prove it proved nothing and the run looked green. Swept on 2026-12-22 after derive-downloads.mjs was
+   found doing exactly that to its own suite for a day (see depth-from-tree.mjs). */
+const IS_PROGRAM = Boolean(process.argv[1]) && import.meta.url === pathToFileURL(process.argv[1]).href;
 /* The same finding shape as tools/ci/findings.py, for the gates written in JavaScript.
+
 
    A finding has two readers: a person scanning a log, and gate-vs-base deciding whether a defect is this
    push's or the base's. The shape they both read is `path/to/file.ext:123  objection`, and the convention
@@ -60,7 +69,7 @@ export function parse(text) {
   return out;
 }
 
-if (process.argv.includes('--self-test')) {
+if ((IS_PROGRAM && process.argv.includes('--self-test'))) {
   const cases = [
     ['a plain finding parses', 'tools/ci/x.sh:12  a fixed bound of forty is below the maximum', true],
     ['a colon separator still parses', 'tools/ci/x.sh:12: a bound is fixed', true],

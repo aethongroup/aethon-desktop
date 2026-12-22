@@ -2,6 +2,14 @@
 // Prove precisely the named capability. Never print response bodies, credential material, or hashes.
 import { appendFileSync, readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
+import { pathToFileURL } from 'node:url';
+
+/* THIS FILE'S SELF-TEST RUNS ONLY WHEN THIS FILE IS THE PROGRAM.
+   The guard used to be the flag alone, which is true for every importer as well: a module imported by a
+   program run with --self-test ran its suite on the import and exited, so the command that was supposed to
+   prove it proved nothing and the run looked green. Swept on 2026-12-22 after derive-downloads.mjs was
+   found doing exactly that to its own suite for a day (see depth-from-tree.mjs). */
+const IS_PROGRAM = Boolean(process.argv[1]) && import.meta.url === pathToFileURL(process.argv[1]).href;
 
 const api = 'https://api.github.com';
 const spend = 'https://datum-tr.aethongroup.workers.dev/spend';
@@ -130,7 +138,7 @@ async function selfTest() {
   console.log('PASS: controls, scope, exact response shape, missing secret, and safe diagnostics');
 }
 
-if (process.argv.includes('--self-test')) {
+if ((IS_PROGRAM && process.argv.includes('--self-test'))) {
   await selfTest();
 } else {
   const out = process.argv[2];

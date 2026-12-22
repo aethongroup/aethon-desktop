@@ -23,6 +23,14 @@
  * Exit: 0 every case refused visibly on the marked surface. 1 a case was graded on the marked surface and
  * did not refuse. 3 the surface could not be proved (no marker, or the request failed) - never a pass.
  */
+import { pathToFileURL } from 'node:url';
+
+/* THIS FILE'S SELF-TEST RUNS ONLY WHEN THIS FILE IS THE PROGRAM.
+   The guard used to be the flag alone, which is true for every importer as well: a module imported by a
+   program run with --self-test ran its suite on the import and exited, so the command that was supposed to
+   prove it proved nothing and the run looked green. Swept on 2026-12-22 after derive-downloads.mjs was
+   found doing exactly that to its own suite for a day (see depth-from-tree.mjs). */
+const IS_PROGRAM = Boolean(process.argv[1]) && import.meta.url === pathToFileURL(process.argv[1]).href;
 const argOf = (name) => {
   const eq = process.argv.find(a => a.startsWith(name + '='));
   if (eq) return eq.slice(name.length + 1);
@@ -107,7 +115,7 @@ async function selfTest() {
   console.log('\nself-test: ' + n + ' case(s) passed');
 }
 
-if (process.argv.includes('--self-test')) {
+if ((IS_PROGRAM && process.argv.includes('--self-test'))) {
   await selfTest();
   process.exit(process.exitCode || 0);
 }

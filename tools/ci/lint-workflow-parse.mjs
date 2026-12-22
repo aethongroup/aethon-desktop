@@ -25,6 +25,14 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
+import { pathToFileURL } from 'node:url';
+
+/* THIS FILE'S SELF-TEST RUNS ONLY WHEN THIS FILE IS THE PROGRAM.
+   The guard used to be the flag alone, which is true for every importer as well: a module imported by a
+   program run with --self-test ran its suite on the import and exited, so the command that was supposed to
+   prove it proved nothing and the run looked green. Swept on 2026-12-22 after derive-downloads.mjs was
+   found doing exactly that to its own suite for a day (see depth-from-tree.mjs). */
+const IS_PROGRAM = Boolean(process.argv[1]) && import.meta.url === pathToFileURL(process.argv[1]).href;
 
 const GATING = new Set(['syntax-check', 'expression', 'workflow-call']);
 const ADVISORY = new Set(['runner-label', 'events', 'shellcheck', 'pyflakes']);
@@ -118,7 +126,7 @@ function selfTest(bin) {
 const got = obtainActionlint();
 if (got.error) { console.log(`COULD-NOT-RUN: actionlint could not be obtained, so no workflow file was read - ${got.error}`); process.exit(3); }
 
-if (process.argv.includes('--self-test')) process.exit(selfTest(got.bin));
+if ((IS_PROGRAM && process.argv.includes('--self-test'))) process.exit(selfTest(got.bin));
 
 const root = process.cwd();
 /* No target: actionlint finds the project's .github/workflows from the working directory. Passing the

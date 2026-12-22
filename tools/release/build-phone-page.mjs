@@ -24,6 +24,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { pathToFileURL } from 'node:url';
+
+/* THIS FILE'S SELF-TEST RUNS ONLY WHEN THIS FILE IS THE PROGRAM.
+   The guard used to be the flag alone, which is true for every importer as well: a module imported by a
+   program run with --self-test ran its suite on the import and exited, so the command that was supposed to
+   prove it proved nothing and the run looked green. Swept on 2026-12-22 after derive-downloads.mjs was
+   found doing exactly that to its own suite for a day (see depth-from-tree.mjs). */
+const IS_PROGRAM = Boolean(process.argv[1]) && import.meta.url === pathToFileURL(process.argv[1]).href;
 
 const root = process.cwd();
 const PAGE = path.join(root, 'ident-web/index.html');
@@ -60,7 +68,7 @@ export function derive({ page, head, body, after }) {
 const sha = b => crypto.createHash('sha256').update(b).digest('hex');
 const read = p => { try { return fs.readFileSync(p, 'utf8'); } catch (e) { return null; } };
 
-if (process.argv.includes('--self-test')) {
+if ((IS_PROGRAM && process.argv.includes('--self-test'))) {
   let bad = 0;
   const say = (ok, label) => { if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${label}`); };
   const base = `<head><meta name="build" content="v1">${ANCHOR}`

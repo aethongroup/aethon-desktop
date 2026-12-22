@@ -15,6 +15,14 @@
  * Usage: node tools/release/i18n_write_guard.mjs --only prism/desk-src/app
  */
 import { execFileSync } from 'child_process';
+import { pathToFileURL } from 'node:url';
+
+/* THIS FILE'S SELF-TEST RUNS ONLY WHEN THIS FILE IS THE PROGRAM.
+   The guard used to be the flag alone, which is true for every importer as well: a module imported by a
+   program run with --self-test ran its suite on the import and exited, so the command that was supposed to
+   prove it proved nothing and the run looked green. Swept on 2026-12-22 after derive-downloads.mjs was
+   found doing exactly that to its own suite for a day (see depth-from-tree.mjs). */
+const IS_PROGRAM = Boolean(process.argv[1]) && import.meta.url === pathToFileURL(process.argv[1]).href;
 
 const run = (args) => {
   try { return { ok: true, out: execFileSync('node', args, { encoding: 'utf8' }) }; }
@@ -59,7 +67,7 @@ function selfTest() {
   console.log('self-test passed: 5 cases - agree, stale, skipped, mixed, and empty; the stale matcher does not fire on an agreeing line and the measured matcher does not fire on a stale one');
   return 0;
 }
-if (process.argv.includes('--self-test')) process.exit(selfTest());
+if ((IS_PROGRAM && process.argv.includes('--self-test'))) process.exit(selfTest());
 
 const check = process.argv.includes('--check');
 const before = run(['tools/release/tree-carries-its-id.mjs']);

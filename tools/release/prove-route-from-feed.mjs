@@ -1,4 +1,12 @@
 #!/usr/bin/env node
+import { pathToFileURL } from 'node:url';
+
+/* THIS FILE'S SELF-TEST RUNS ONLY WHEN THIS FILE IS THE PROGRAM.
+   The guard used to be the flag alone, which is true for every importer as well: a module imported by a
+   program run with --self-test ran its suite on the import and exited, so the command that was supposed to
+   prove it proved nothing and the run looked green. Swept on 2026-12-22 after derive-downloads.mjs was
+   found doing exactly that to its own suite for a day (see depth-from-tree.mjs). */
+const IS_PROGRAM = Boolean(process.argv[1]) && import.meta.url === pathToFileURL(process.argv[1]).href;
 /* Does the route a person gets name the row the feed published?
  *
  * This is the proof the site never had. On 2026-12-13 a generation served prism/android 1.0.124, wrote
@@ -21,6 +29,7 @@
  */
 
 /* The same shape the generator uses: a tag and a file, however the URL is spelled. A router answers a
+
    relative /gh path, a feed row an absolute one, and both are the same build. */
 export function shape(u) {
   const s = String(u || '');
@@ -221,7 +230,7 @@ async function selfTest() {
   return 0;
 }
 
-if (process.argv.includes('--self-test')) {
+if ((IS_PROGRAM && process.argv.includes('--self-test'))) {
   process.exit(await selfTest());
 } else {
   const arg = (name, dflt = null) => {

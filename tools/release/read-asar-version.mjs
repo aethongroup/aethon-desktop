@@ -15,6 +15,14 @@
  * app without a version.
  */
 import { openSync, readSync, closeSync, fstatSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+
+/* THIS FILE'S SELF-TEST RUNS ONLY WHEN THIS FILE IS THE PROGRAM.
+   The guard used to be the flag alone, which is true for every importer as well: a module imported by a
+   program run with --self-test ran its suite on the import and exited, so the command that was supposed to
+   prove it proved nothing and the run looked green. Swept on 2026-12-22 after derive-downloads.mjs was
+   found doing exactly that to its own suite for a day (see depth-from-tree.mjs). */
+const IS_PROGRAM = Boolean(process.argv[1]) && import.meta.url === pathToFileURL(process.argv[1]).href;
 
 const fail = (m) => { console.error('read-asar-version: ' + m); process.exit(3); };
 
@@ -88,7 +96,7 @@ function readVersion(path) {
   } finally { closeSync(fd); }
 }
 
-if (process.argv[2] === '--self-test') {
+if ((IS_PROGRAM && process.argv[2] === '--self-test')) {
   const { mkdtempSync, writeFileSync } = await import('node:fs');
   const { execFileSync } = await import('node:child_process');
   const { join } = await import('node:path');

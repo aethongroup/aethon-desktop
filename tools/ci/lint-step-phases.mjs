@@ -24,6 +24,14 @@
  */
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+/* THIS FILE'S SELF-TEST RUNS ONLY WHEN THIS FILE IS THE PROGRAM.
+   The guard used to be the flag alone, which is true for every importer as well: a module imported by a
+   program run with --self-test ran its suite on the import and exited, so the command that was supposed to
+   prove it proved nothing and the run looked green. Swept on 2026-12-22 after derive-downloads.mjs was
+   found doing exactly that to its own suite for a day (see depth-from-tree.mjs). */
+const IS_PROGRAM = Boolean(process.argv[1]) && import.meta.url === pathToFileURL(process.argv[1]).href;
 
 const HERE = new URL('.', import.meta.url).pathname;
 const WF = join(HERE, '..', '..', '.github', 'workflows');
@@ -97,7 +105,7 @@ function selfTest() {
   return bad ? 1 : 0;
 }
 
-if (process.argv.includes('--self-test')) process.exit(selfTest());
+if ((IS_PROGRAM && process.argv.includes('--self-test'))) process.exit(selfTest());
 let decl, names;
 try { decl = JSON.parse(readFileSync(DECL, 'utf8')); } catch (e) { console.log(`COULD-NOT-RUN: ${DECL} could not be read (${e.message})`); process.exit(3); }
 try { names = readdirSync(WF).filter((n) => n.endsWith('.yml')); } catch (e) { console.log(`COULD-NOT-RUN: ${WF} could not be read (${e.message})`); process.exit(3); }

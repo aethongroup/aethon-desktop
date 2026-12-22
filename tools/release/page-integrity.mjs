@@ -19,6 +19,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { idFromSw } from './stamp-id.mjs';
+import { pathToFileURL } from 'node:url';
+
+/* THIS FILE'S SELF-TEST RUNS ONLY WHEN THIS FILE IS THE PROGRAM.
+   The guard used to be the flag alone, which is true for every importer as well: a module imported by a
+   program run with --self-test ran its suite on the import and exited, so the command that was supposed to
+   prove it proved nothing and the run looked green. Swept on 2026-12-22 after derive-downloads.mjs was
+   found doing exactly that to its own suite for a day (see depth-from-tree.mjs). */
+const IS_PROGRAM = Boolean(process.argv[1]) && import.meta.url === pathToFileURL(process.argv[1]).href;
 
 /* --self-test: the gate has to be seen refusing, or a PASS from it is worth nothing.
  *
@@ -28,7 +36,7 @@ import { idFromSw } from './stamp-id.mjs';
  * the right shape, the wrong content - and the case asserts the message, not just the exit code, so a
  * different rule firing first fails the case instead of quietly standing in for it.
  */
-if (process.argv.includes('--self-test')) {
+if ((IS_PROGRAM && process.argv.includes('--self-test'))) {
   const { execFileSync, spawnSync } = await import('node:child_process');
   const os = await import('node:os');
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'page-integrity-self-'));

@@ -15,6 +15,14 @@
 // Our codes are not the model's, so every code is mapped first. A language is probed with one string
 // before the batch runs, so a code the model cannot do costs one call instead of 4289 pairs.
 import { readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+
+/* THIS FILE'S SELF-TEST RUNS ONLY WHEN THIS FILE IS THE PROGRAM.
+   The guard used to be the flag alone, which is true for every importer as well: a module imported by a
+   program run with --self-test ran its suite on the import and exited, so the command that was supposed to
+   prove it proved nothing and the run looked green. Swept on 2026-12-22 after derive-downloads.mjs was
+   found doing exactly that to its own suite for a day (see depth-from-tree.mjs). */
+const IS_PROGRAM = Boolean(process.argv[1]) && import.meta.url === pathToFileURL(process.argv[1]).href;
 const [endpoint, langArg, keyPath] = process.argv.slice(2);
 if (/workers\.dev/i.test(endpoint || '')) {
   console.error('refusing a Workers AI endpoint: the shared 10,000-neuron pool is not CORTEX\'s to spend.');
@@ -46,7 +54,7 @@ function truncated(source, target) {
   return t.length < s.length * 0.55;
 }
 
-if (process.argv.includes('--selftest')) {
+if ((IS_PROGRAM && process.argv.includes('--selftest'))) {
   const cases = [
     ['The full build adds the notification centre.', 'Η πλήρης έκδοση προσθέτει το κέντρο ειδοποιήσεων.', false],
     ['The full build adds the notification centre.', 'Η πλήρης έκδοση προσθέτει το κέντρο ειδοποιήσεων ενη', true],

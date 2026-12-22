@@ -12,6 +12,14 @@
 
    Exit 0 when no line reports a refusal, 1 when at least one does, 3 when nothing could be read. */
 import { readFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+
+/* THIS FILE'S SELF-TEST RUNS ONLY WHEN THIS FILE IS THE PROGRAM.
+   The guard used to be the flag alone, which is true for every importer as well: a module imported by a
+   program run with --self-test ran its suite on the import and exited, so the command that was supposed to
+   prove it proved nothing and the run looked green. Swept on 2026-12-22 after derive-downloads.mjs was
+   found doing exactly that to its own suite for a day (see depth-from-tree.mjs). */
+const IS_PROGRAM = Boolean(process.argv[1]) && import.meta.url === pathToFileURL(process.argv[1]).href;
 
 // The refusals worth reporting. Each is a sentence a person reads, not a bare number: "403" alone matches
 // timestamps, and a scan that reports timestamps is a scan nobody trusts by the second morning.
@@ -37,7 +45,7 @@ function judge(line) {
   return REFUSAL.test(body);
 }
 
-if (process.argv.includes('--self-test')) {
+if ((IS_PROGRAM && process.argv.includes('--self-test'))) {
   let cases = 0;
   const st_case = (ok, label) => { cases += 1; console.log((ok ? 'ok   ' : 'FAIL ') + label); if (!ok) process.exitCode = 1; };
   st_case(judge('2026-12-14T11:18:27.3Z creating x by api: {"message":"Resource not accessible by integration","status":"403"}') === true,

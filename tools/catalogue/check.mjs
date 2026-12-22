@@ -13,6 +13,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
+
+/* THIS FILE'S SELF-TEST RUNS ONLY WHEN THIS FILE IS THE PROGRAM.
+   The guard used to be the flag alone, which is true for every importer as well: a module imported by a
+   program run with --self-test ran its suite on the import and exited, so the command that was supposed to
+   prove it proved nothing and the run looked green. Swept on 2026-12-22 after derive-downloads.mjs was
+   found doing exactly that to its own suite for a day (see depth-from-tree.mjs). */
+const IS_PROGRAM = Boolean(process.argv[1]) && import.meta.url === pathToFileURL(process.argv[1]).href;
 
 const here = path.dirname(new URL(import.meta.url).pathname);
 const arg = (n, d) => { const i = process.argv.indexOf(n); return i === -1 ? d : process.argv[i + 1]; };
@@ -102,5 +110,5 @@ function selfTest() {
   return ok === cases.length + 1 ? 0 : 1;
 }
 
-if (process.argv.includes('--self-test')) process.exit(selfTest());
+if ((IS_PROGRAM && process.argv.includes('--self-test'))) process.exit(selfTest());
 main().then((c) => process.exit(c)).catch((e) => cannot(`the comparison threw: ${e.message}`));

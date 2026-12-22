@@ -26,6 +26,14 @@
  */
 import { createHash } from 'node:crypto';
 import { tagFromUrl, doorOf, selfTest as tagSelfTest } from './tag-from-url.mjs';
+import { pathToFileURL } from 'node:url';
+
+/* THIS FILE'S SELF-TEST RUNS ONLY WHEN THIS FILE IS THE PROGRAM.
+   The guard used to be the flag alone, which is true for every importer as well: a module imported by a
+   program run with --self-test ran its suite on the import and exited, so the command that was supposed to
+   prove it proved nothing and the run looked green. Swept on 2026-12-22 after derive-downloads.mjs was
+   found doing exactly that to its own suite for a day (see depth-from-tree.mjs). */
+const IS_PROGRAM = Boolean(process.argv[1]) && import.meta.url === pathToFileURL(process.argv[1]).href;
 
 /* How long the two routes may disagree before that is a defect rather than the shape of a deploy.
  *
@@ -180,7 +188,7 @@ function selfTest() {
   console.log(`\nlatest-version-window self-test: ${n} checks passed, and every verdict this check can print is reachable from a fixture`);
 }
 
-if (process.argv.includes('--self-test')) { selfTest(); process.exit(0); }
+if ((IS_PROGRAM && process.argv.includes('--self-test'))) { selfTest(); process.exit(0); }
 
 if (!product || !os) { console.error('usage: latest-version-window.mjs --product <p> --os <o> [--steps 0,60,120,300,360]'); process.exit(2); }
 

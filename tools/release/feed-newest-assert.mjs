@@ -40,6 +40,14 @@ import { join as joinPath } from 'node:path';
 import { tagIsInFamily, doubledPrefix } from './tag-family.mjs';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+/* THIS FILE'S SELF-TEST RUNS ONLY WHEN THIS FILE IS THE PROGRAM.
+   The guard used to be the flag alone, which is true for every importer as well: a module imported by a
+   program run with --self-test ran its suite on the import and exited, so the command that was supposed to
+   prove it proved nothing and the run looked green. Swept on 2026-12-22 after derive-downloads.mjs was
+   found doing exactly that to its own suite for a day (see depth-from-tree.mjs). */
+const IS_PROGRAM = Boolean(process.argv[1]) && import.meta.url === pathToFileURL(process.argv[1]).href;
 
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
 const REPO = arg('repo', 'aethongroup/aethon-desktop');
@@ -548,7 +556,7 @@ function selfTest() {
   console.log(`\nself-test: ${n} checks passed`);
 }
 
-if (process.argv.includes('--self-test')) { selfTest(); process.exit(0); }
+if ((IS_PROGRAM && process.argv.includes('--self-test'))) { selfTest(); process.exit(0); }
 
 function readInput(path, label) {
   if (!existsSync(path)) throw new Error(`the ${label} input does not exist at ${path}`);

@@ -18,6 +18,14 @@ import path from 'node:path';
 import Module from 'node:module';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { pathToFileURL } from 'node:url';
+
+/* THIS FILE'S SELF-TEST RUNS ONLY WHEN THIS FILE IS THE PROGRAM.
+   The guard used to be the flag alone, which is true for every importer as well: a module imported by a
+   program run with --self-test ran its suite on the import and exited, so the command that was supposed to
+   prove it proved nothing and the run looked green. Swept on 2026-12-22 after derive-downloads.mjs was
+   found doing exactly that to its own suite for a day (see depth-from-tree.mjs). */
+const IS_PROGRAM = Boolean(process.argv[1]) && import.meta.url === pathToFileURL(process.argv[1]).href;
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 /* --root lets the self-test point this at a tree it built for one case. Without it the check only ever sees
@@ -92,7 +100,7 @@ function topLevelLocalRequires(mainPath) {
    whose require sits inside a try, a tree with no desktop main.js, and a tree whose main.js requires nothing
    local. Each case runs this same file as a child process against the tree it made, so what is proved is the
    check's own verdict and not a copy of its logic. */
-if (process.argv.includes('--self-test')) {
+if ((IS_PROGRAM && process.argv.includes('--self-test'))) {
   const { spawnSync } = await import('node:child_process');
   const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = await import('node:fs');
   const cases = [];

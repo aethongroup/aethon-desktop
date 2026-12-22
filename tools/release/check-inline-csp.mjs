@@ -9,6 +9,14 @@
 import { readFileSync, existsSync, writeFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+/* THIS FILE'S SELF-TEST RUNS ONLY WHEN THIS FILE IS THE PROGRAM.
+   The guard used to be the flag alone, which is true for every importer as well: a module imported by a
+   program run with --self-test ran its suite on the import and exited, so the command that was supposed to
+   prove it proved nothing and the run looked green. Swept on 2026-12-22 after derive-downloads.mjs was
+   found doing exactly that to its own suite for a day (see depth-from-tree.mjs). */
+const IS_PROGRAM = Boolean(process.argv[1]) && import.meta.url === pathToFileURL(process.argv[1]).href;
 
 // Two pages ship and they are not the same file. cortex/desk-src/app/index.html is the page inside the
 // desktop package (mirrored from the live site at package time); cortex/site-src/public/index.html is the
@@ -24,7 +32,7 @@ const KNOWN = ['cortex/desk-src/app/index.html', 'cortex/site-src/public/index.h
 // Every case this file proves, declared here and counted where it runs, so the declaration is checked by
 // the run rather than believed - the convention the tree adopted on 2026-12-14.
 const CASES_DECLARED = 6;
-if (process.argv.includes('--self-test')) {
+if ((IS_PROGRAM && process.argv.includes('--self-test'))) {
   const dir = mkdtempSync(join(tmpdir(), 'csp-'));
   const page = (name, body) => { const f = join(dir, name); writeFileSync(f, body); return f; };
   const csp = (scriptSrc) => `<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src ${scriptSrc};">`;

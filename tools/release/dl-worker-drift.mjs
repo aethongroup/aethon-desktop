@@ -17,6 +17,14 @@
  * Exit: 0 when the deployed worker matches the repo and every recent release classifies, 1 otherwise.
  */
 import fs from 'node:fs';
+import { pathToFileURL } from 'node:url';
+
+/* THIS FILE'S SELF-TEST RUNS ONLY WHEN THIS FILE IS THE PROGRAM.
+   The guard used to be the flag alone, which is true for every importer as well: a module imported by a
+   program run with --self-test ran its suite on the import and exited, so the command that was supposed to
+   prove it proved nothing and the run looked green. Swept on 2026-12-22 after derive-downloads.mjs was
+   found doing exactly that to its own suite for a day (see depth-from-tree.mjs). */
+const IS_PROGRAM = Boolean(process.argv[1]) && import.meta.url === pathToFileURL(process.argv[1]).href;
 /* One decision, read in both places. This check used to keep its own copy of the retired families, which
    is how declaring FERRY unrouted in the generator left this check red: the same fact written twice, and
    one of the copies stale. The lists live in datum-dl-worker/tag-families.mjs and are imported here. */
@@ -33,7 +41,7 @@ const LIVE_ONLY = process.argv.includes('--live-only');
 
 /* --self-test runs the declared-foreign-repo comparison against planted tables and exits. It is here,
  * before the token check, because a self-test that needs a Cloudflare token to run is one nobody runs. */
-if (process.argv.includes('--self-test')) {
+if ((IS_PROGRAM && process.argv.includes('--self-test'))) {
   const table = (lines) => ['var PRODUCTS = {', ...lines, '};'].join('\n');
   const declared = [{ product: 'redline', repo: 'aethongroup/redline-downloads', why: 'test' }];
   const cases = [

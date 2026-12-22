@@ -19,6 +19,14 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+/* THIS FILE'S SELF-TEST RUNS ONLY WHEN THIS FILE IS THE PROGRAM.
+   The guard used to be the flag alone, which is true for every importer as well: a module imported by a
+   program run with --self-test ran its suite on the import and exited, so the command that was supposed to
+   prove it proved nothing and the run looked green. Swept on 2026-12-22 after derive-downloads.mjs was
+   found doing exactly that to its own suite for a day (see depth-from-tree.mjs). */
+const IS_PROGRAM = Boolean(process.argv[1]) && import.meta.url === pathToFileURL(process.argv[1]).href;
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lucid-vis-'));
 function variant(name, mutate) {
@@ -140,7 +148,7 @@ async function run(label, modPath) {
 
 async function main() {
   await run('worker', variant('plain', null));
-  if (process.argv.includes('--selftest')) {
+  if ((IS_PROGRAM && process.argv.includes('--selftest'))) {
     let red = 0;
     const borrow = variant('borrow', (s) => s.replace("const key = (env && env.GEMINI_API_KEY_2) || '';\n  if (!key) return out({ error: 'no_vision_key'", "const key = (env && (env.GEMINI_API_KEY_2 || env.GEMINI_API_KEY)) || '';\n  if (!key) return out({ error: 'no_vision_key'"));
     const rb = await drive(borrow, { db: fakeDb(), env: { GEMINI_API_KEY_2: '' }, body: ASK, reply: okReply('x') });
