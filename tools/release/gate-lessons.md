@@ -5480,3 +5480,25 @@ be blamed on the wrong tree. Measured on the re-vendored shell (874 drawn keys),
   FAIL: 2112 drawn key(s) are not in their pack
   tr  22 new missing key(s): a_sec, ab_boot_none, ab_disk_note, ab_measuring, qs_batpct, qs_game, sec_boot,
       sec_clean, sec_found, sec_fw, sec_host_none, sec_no_firmware ...
+
+## A test whose expected output is two mutually exclusive strings can never pass.
+
+Measured 2026-12-22 on `tools/release/refuse-backwards-deploy.selftest.sh`, on commit 816ecc281. The fixture
+looped over a list of strings and demanded every one of them in the harness's output:
+
+  for want in 'SELF-TEST PASSED: 7 case(s)' 'SELF-TEST PASSED: 6 case(s)' 'a short sha resolves...'; do
+    grep -qF "$want" || fail
+
+The guard prints one count line. So the fixture required the guard to print both "7 case(s)" and "6 case(s)",
+which cannot both be true, and it went red on a guard that was passing the moment a seventh case was added -
+the red was in the expectation, and it would have said "the guard did not print: SELF-TEST PASSED: 6 case(s)"
+about a guard that printed the true number.
+
+Two rules come out of it:
+
+  - a count assertion asserts that a count is PRESENT, not that a particular total is present. A total written
+    into a test is a fact that has to be kept in step by hand, and the first person to add a case is punished
+    for it;
+  - when a test accepts more than one shape of answer, it accepts any one of them. A list that means "any of
+    these" and a list that means "all of these" look identical in a shell loop, and this one was read the wrong
+    way round.
