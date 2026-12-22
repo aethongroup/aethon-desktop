@@ -60,6 +60,23 @@ async function head(url, deadlineMs = DEADLINE_MS) {
     clearTimeout(t);
   }
 }
+/* AN ALIAS ANSWERS WITH A REDIRECT AND THAT IS STILL AN ANSWER. /version/<old name>/<os> on the site host is a
+   302 onto the canonical row document, because the alias rule is a redirect and not a copy of the body - the
+   same rule the digest family follows. The check asked for a 200 and so reported the alias as broken on
+   2026-12-22 (run 51049502299, "version: /version/orbit/linux answered 302 where the row document should be")
+   while following that redirect by hand landed on exactly the row it wanted. So the version shape follows one
+   redirect and judges the document at the end of it, keeping the first hop in the sentence: a redirect that
+   lands on the row passes, a redirect that lands anywhere else does not. */
+async function headFollowing(url, deadlineMs = DEADLINE_MS) {
+  const first = await head(url, deadlineMs);
+  if (first.code >= 300 && first.code < 400 && first.location) {
+    let next = first.location;
+    try { next = new URL(first.location, url).toString(); } catch { return { ...first, hop: first.code, hopTo: first.location, hopBad: true }; }
+    const second = await head(next, deadlineMs);
+    return { ...second, hop: first.code, hopTo: next };
+  }
+  return first;
+}
 const secs = (ms) => (ms / 1000).toFixed(1);
 /* the sentence a probe earns, so nobody has to guess whether it timed out or was merely slow */
 const answerOf = (r) => (r.code ? `${r.code} after ${secs(r.ms)} s` : `nothing within ${secs(r.deadlineMs)} s`);
@@ -80,6 +97,7 @@ function unanswered(r) { return r.code === 0 || r.code >= 500; }
 function verdict(shape, r) {
   if (shape === 'version') {
     if (r.code === 200) return null;
+    if (r.hop) return `answered ${r.hop} to ${r.hopTo || 'nowhere'} and then ${r.code || 'nothing'} where the row document should be`;
     return `answered ${r.code || 'nothing'} where the row document should be`;
   }
   if (r.code === 301 || r.code === 302) {
@@ -122,6 +140,8 @@ if (has('self-test')) {
     ['dl', { code: 0, location: '', err: 'timeout' }, 'nothing', 'a request that never answered fails'],
     ['version', { code: 200, location: '' }, null, 'the row document passes'],
     ['version', { code: 404, location: '' }, '404', 'a missing row document fails'],
+    ['version', { code: 200, location: '', hop: 302, hopTo: 'https://x/version/orion/linux' }, null, 'an alias that redirects onto the row document passes'],
+    ['version', { code: 404, location: '', hop: 302, hopTo: 'https://x/version/orion/linux' }, '404', 'an alias whose redirect lands on a 404 still fails, and the sentence names the hop'],
   ];
   for (const [shape, r, want, why] of cases) {
     const got = verdict(shape, r);
@@ -179,7 +199,9 @@ for (let i = 0; i < feed.rows.length; i += CHUNK) {
   const batch = feed.rows.slice(i, i + CHUNK);
   await Promise.all(batch.map(async (row) => {
     for (const shape of SHAPES) {
-      const r = await head(`${BASE}/${shape}/${row.product}/${row.os}`);
+      const r = shape === 'version'
+        ? await headFollowing(`${BASE}/${shape}/${row.product}/${row.os}`)
+        : await head(`${BASE}/${shape}/${row.product}/${row.os}`);
       perShape[shape].checked += 1;
       const v = verdict(shape, r);
       if (v) {
