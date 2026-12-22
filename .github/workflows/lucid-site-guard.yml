@@ -119,6 +119,10 @@ jobs:
           else
             DEPLOY_ID=$(printf '%s' "$LAST" | awk '{print $1}')
             DEPLOY_CONC=$(printf '%s' "$LAST" | awk '{print $4}')
+            # (This change landed as c306bebcf, whose commit message reads "scratch: reproduce the mutation with
+            # the guard fix committed" - it was written while chasing a gate defect and the message was never
+            # corrected before the push. The change is the one described here; the message is not a description
+            # of it, and a reader who finds the commit should read this block instead.)
             # WHAT THE SITE SERVES IS READ FROM THE SITE, NOT INFERRED FROM THE RUN'S CONCLUSION. Measured
             # 2026-12-22, run 51193324093: the deploy run 51193324311 concluded failure, and this guard said
             # "the live site is the previous tree and nothing measured here would be about this commit" - while
