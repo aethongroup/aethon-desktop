@@ -94,6 +94,21 @@ it is missing, CASE A and CASE D report SKIPPED (BASELINE) and the run does not 
 On a build that carries the line, a silent A or D is a real failure and fails the run. Until a desktop cut
 vendors the fix, every Later row measures the old shell, and this is the row to compare against.
 
+The page path on a build with a dismissal planted (run 51126452543, Room 1.5.73, dismissal of 1.5.75 in
+%APPDATA%\alhayat-room\update-dismissed.json, 2026-12-22 17:44Z). The page drew its control anyway - the press
+script's readout is "pressed":{"by":"#doUpdate","product":"alhayat-room","text":"تحديث"} - and the app answered
+the press with an offer: 17:44:12.160Z "feed ... lists 1.5.75; this build is 1.5.73", 17:44:12.161Z "offering
+1.5.75 (Update now / Later)", seven seconds after launch. The same dismissal silenced the quiet launch path
+(CASE C, 17:51:18 launch: two check lines, no offering line). So the in-page control does NOT consult the
+dismissal: it is a way back for a person who pressed Later, and it is not silent.
+
+The install half of that row is COULD-NOT-RUN, and the fault is the harness: the offer dialog reports both
+buttons as one control ("dialog (win32): buttons: Update nowLater"), the page branch's named press never fired,
+and after 90 s it declared "no confirmation dialog appeared within 90s" - which reads like a product finding and
+is not one. The dialog was up the whole time. press.ps1 now answers an aggregated dialog by geometry, accepting
+a click only when a download starts, and re-raising the dialog through the page if the first half gave Later
+(commit follows this entry). Re-run the row before drawing any conclusion about the install after a dismissal.
+
 Also worth recording from this row: the dialog reported its two buttons as one control ("Update nowLater"), so
 the row answered it with the default button and verified the answer - the app stayed open with no download,
 which means the default is Later, consistent with the shell change of 2026-12-18.
