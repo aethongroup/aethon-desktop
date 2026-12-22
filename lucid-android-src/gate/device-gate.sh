@@ -537,8 +537,13 @@ for k, v in rects.items():
 PYB
 )
   if [ -z "$BAND" ]; then
+    # A hard exit here ended the whole gate before its summary, which is how run 51143159217 recorded
+    # COULD-NOT-RUN while its own log already held "the composer is NOT on the keyboard at 411 CSS px" - a
+    # measured product failure. Nothing inside a leg may outrank the failures already recorded; the summary
+    # is the only place that decides, and it reads the file every leg writes to.
     echo "COULD-NOT-RUN: no composer rect is recorded for ${CSSW} CSS px, so this gate does not know which rows the composer occupies; nothing below is evidence about the build"
-    exit 3
+    HARNESS=1
+    return 1
   fi
   set -- $BAND
   found=$("$(dirname "$0")/find-send-point.sh" "$OUT/_send-point.png" "$1" "$2" "$(awk "BEGIN{printf \"%.3f\", ${DENS:-160}/160}")" 2>"$OUT/_send-point.err") || {
@@ -546,11 +551,13 @@ PYB
     echo "  $(cat "$OUT/_send-point.err")"
     if [ "$rc" = 3 ]; then
       echo "COULD-NOT-RUN: the composer row could not be sampled, so nothing below is evidence about the build"
-      exit 3
+      HARNESS=1
+      return 1
     fi
     if [ "$rc" = 4 ]; then
       echo "COULD-NOT-RUN: the frame holds two equally accent-filled controls in the composer row, so this gate cannot say which is the send button; nothing below is evidence about the build"
-      exit 3
+      HARNESS=1
+      return 1
     fi
     fail "$(cat "$OUT/_send-point.err")"
     return 1
