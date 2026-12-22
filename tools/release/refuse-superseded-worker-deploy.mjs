@@ -162,13 +162,27 @@ if (!liveCommit) {
   process.exit(3);
 }
 
-const descends = lineage(COMMIT, liveCommit);
-const inWhen = commitTime(COMMIT);
-const liveWhen = commitTime(liveCommit);
-const verdict = order({ inWhen, liveWhen, inCommit: COMMIT, liveCommit: liveCommit, descends });
+/* THE SAME COMMIT IS NOT TWO STRINGS. This compared "--commit 5e71d4e" with the tag's full
+   "5e71d4e6734..." and called a run SUPERSEDED by itself - measured live on 2026-12-22 against the room's
+   own deployment. Both sides are resolved to the full id before anything compares them. */
+function fullSha(sha) {
+  if (!/^[0-9a-f]{7,40}$/i.test(sha || '')) return sha;
+  try {
+    return execFileSync('git', ['rev-parse', '--verify', `${sha}^{commit}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  } catch {
+    return sha;
+  }
+}
+const IN = fullSha(COMMIT);
+const LIVE = fullSha(liveCommit);
+const descends = lineage(IN, LIVE);
+const inWhen = commitTime(IN);
+const liveWhen = commitTime(LIVE);
+const verdict = order({ inWhen, liveWhen, inCommit: IN, liveCommit: LIVE, descends });
 
-const stamps = `incoming ${COMMIT}${inWhen ? ` (committed ${new Date(inWhen * 1000).toISOString()})` : ' (commit time unknown here)'}, live ${liveCommit}${liveWhen ? ` (committed ${new Date(liveWhen * 1000).toISOString()})` : ' (commit time unknown here)'}`;
-const why = descends === 'yes' ? 'the live commit descends from this run\'s'
+const stamps = `incoming ${IN}${inWhen ? ` (committed ${new Date(inWhen * 1000).toISOString()})` : ' (commit time unknown here)'}, live ${LIVE}${liveWhen ? ` (committed ${new Date(liveWhen * 1000).toISOString()})` : ' (commit time unknown here)'}`;
+const why = IN === LIVE ? 'this run and the live site are the same commit'
+  : descends === 'yes' ? 'the live commit descends from this run\'s'
   : descends === 'no' ? 'the live commit does not descend from this run\'s, so this tree is not contained in what is live'
   : 'git could not establish the lineage here, so the commit times decided';
 
@@ -236,12 +250,15 @@ function selfTest() {
       version: { result: { id: 'ver-1', annotations: tag === null ? { 'workers/triggered_by': 'version_upload' } : { 'workers/tag': tag } } },
     });
     cfRun('a Worker deployment whose tag is a later tree', 5, dep(B), A);
+    /* MEASURED LIVE ON 2026-12-22: "--commit 5e71d4e" against a tag holding the full "5e71d4e6734..." was
+       called SUPERSEDED by its own commit, because the two ids were compared as strings. */
+    cfRun('the same commit, given short against a full tag', 0, dep(B), B.slice(0, 7));
     cfRun('a Worker deployment whose tag is an older tree', 0, dep(A), B);
     cfRun('a Worker deployment that records no commit', 3, dep(null), A);
     cfRun('a Worker fixture with no version answer', 3, { deployments: dep(A).deployments }, A);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
-  console.log(bad ? `SELF-TEST FAILED: ${bad} case(s)` : 'SELF-TEST PASSED: 10 cases - a queued run over a newer live tree is SUPERSEDED, a newer tree deploys, the same commit already served deploys, an unreadable, commitless or non-JSON live document is COULD-NOT-RUN rather than a pass, and the Worker path reads the commit from the active deployment tag: a later tree there is SUPERSEDED, an older one deploys, and a deployment that records no commit is COULD-NOT-RUN');
+  console.log(bad ? `SELF-TEST FAILED: ${bad} case(s)` : 'SELF-TEST PASSED: 11 cases - a queued run over a newer live tree is SUPERSEDED, a newer tree deploys, the same commit already served deploys, an unreadable, commitless or non-JSON live document is COULD-NOT-RUN rather than a pass, and the Worker path reads the commit from the active deployment tag: a later tree there is SUPERSEDED, an older one deploys, a deployment that records no commit is COULD-NOT-RUN, and the same commit given short against a full tag is allowed rather than read as its own successor');
   process.exit(bad ? 1 : 0);
 }
