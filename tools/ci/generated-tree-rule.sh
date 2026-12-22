@@ -76,7 +76,17 @@ fi
 gen_rc=$?
 if [ "$gen_rc" -ne 0 ]; then
   tail -3 /tmp/generated-tree-generator.log | sed 's/^/  /'
-  echo "FAIL: NOT MEASURED - $tree changed in $range and its generator could not run (exit $gen_rc), so whether the tree is what its build produces was never answered. A tree nobody could build is not a tree that passed: install the generator's dependencies and run it, or do not ship the change.$install_note"
+  # WHICH KIND OF NOT-RUNNING. A generator that refuses the tree on purpose - CORTEX's build refuses a dirty
+  # tree, because an id stamped over uncommitted bytes names bytes no commit describes - is not a missing
+  # dependency, and sending the reader to npm ci is a report about the wrong object. Measured 2026-12-22: the
+  # first version of this message said "install the generator's dependencies" for a tree that was simply dirty.
+  # The hint is offered only when the log carries the signature of a module that is not there; otherwise the
+  # sentence quotes what the generator itself said and stops guessing.
+  if grep -qiE "ERR_MODULE_NOT_FOUND|Cannot find (package|module)|command not found|No such file or directory" /tmp/generated-tree-generator.log; then
+    echo "FAIL: NOT MEASURED - $tree changed in $range and its generator could not start (exit $gen_rc), so whether the tree is what its build produces was never answered. Install what it needs and run it, or do not ship the change.$install_note"
+  else
+    echo "FAIL: NOT MEASURED - $tree changed in $range and its generator refused to run on this tree (exit $gen_rc); its own words are the lines above. A tree its own build will not build is not a tree that passed - commit the tree the generator produces, or say why the generator should not run here."
+  fi
   exit 1
 fi
 
