@@ -3,6 +3,30 @@
 Product defects that are not release blockers. Each one names what was observed, how, and what is
 still unknown, so a later cut can pick it up without re-deriving it.
 
+## A sweep that derives its own pair cannot know which pairs are safe (ruled 2026-12-22)
+
+windows-updater-sweep.yml used to decide what to prove by taking the newest two published Windows builds of
+each family. That rule reads only the release list, so on 2026-12-22 it would have paired FORGE 1.0.55 ->
+1.0.56 and an IDENT pair starting at 2.2.81. Both of those from-builds spawn the installer while the app still
+holds its exe, which is the defect that removed FORGE's install twice and left nothing in its place. The run
+would have looked exactly like a normal sweep, so nobody was watching for it.
+
+The property that matters, "this from-build hands the install over the shared way", is not readable from the
+feed and not readable from the tag either. IDENT 2.2.81 carries tools/desktop/shared/apply-update.cjs in its
+tree and still has the half-copied handoff (see "A fix with two halves, half-copied, is worse than no fix"), so
+a file-presence gate would wave it through. FERRY's published tags carry no such file at all, so the same gate
+would refuse a product that may be fine. A mechanical gate here is wrong in both directions.
+
+So the pair is an input (f0c95f9). Each row names family, label, from_version, to_version, from_url,
+from_sha256 and from_commit, and the sweep checks what can be checked: both releases are published, the from
+tag still points at the commit the lane read, the installer is that release's own asset, and its digest is the
+release's own where a .sha256 asset exists. Everything else is refused with its reason and the row is red. An
+empty or missing list fails the plan job rather than sweeping nothing and concluding success, and the weekly
+cron is removed because a clock cannot supply a pair list.
+
+Still the lane's to assert, not the workflow's: that the from-build carries the handoff, and that it carries it
+in the shared shape rather than a drifted copy. Pinning from_commit only pins which build was read.
+
 ## EON's web zip is published under two tags, and the bytes differ (measured 2026-12-21)
 
 `eon-vd94bfc1b-web.zip` exists under two tags from today:
