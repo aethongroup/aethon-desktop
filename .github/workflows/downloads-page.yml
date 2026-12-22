@@ -601,6 +601,26 @@ jobs:
           # pulled, which never changes the feed. The 30-minute sweep gets no such treatment - it has
           # already established that the live generation is behind, so the comparison above decides, and
           # a sweep that finds the feed identical deploys nothing.
+          # THE TABLE IS PART OF WHAT THIS DEPLOY WRITES, AND A COMPARISON THAT CANNOT SEE IT IS A GREEN
+          # THAT MEASURED NOTHING. Measured 2026-12-22: the /gh door transform - one static rule that turns
+          # every download door into a redirect to github.com instead of a hop through a Worker answering
+          # 1027 - landed on main and the generation was skipped as "nothing to publish", because the feed
+          # was identical and the transform lives in _redirects. The host does not serve /_redirects (404,
+          # measured), so the table cannot be read from outside; what can be read is its effect on one door.
+          if [ "$run" = "false" ]; then
+            # A DOOR THE PAGE ACTUALLY HANDS OUT, taken from the page's own anchors rather than from a
+            # convenient row: a door nobody downloads can answer the table while every real one does not.
+            door_row=$(grep -o 'https://datum-dl\.pages\.dev/gh/[^"]*' downloads/index.html | head -1 | sed -E 's#^https://[^/]+/gh/##')
+            if [ -n "$door_row" ]; then
+              node tools/release/door-answers-the-table.mjs --table downloads/_redirects --site "$SITE" --row "$door_row" || rc=$?
+              case "${rc:-0}" in
+                1) run=true; echo "the live doors do not answer this generation's table, so there is something to publish even though the feed matches" ;;
+                0) : ;;
+                *) echo "::warning title=doors not compared::the door was not compared against this generation's table (exit ${rc}), so a table-only change is not ruled out" ;;
+              esac
+              unset rc
+            fi
+          fi
           if [ "${{ github.event.schedule }}" = "37 3 * * *" ]; then run=true; fi
           if [ -n "${{ inputs.pin }}" ]; then run=true; fi
           if [ "${{ inputs.skip_deploy }}" = "true" ]; then run=true; fi
