@@ -59,7 +59,12 @@ export function order({ inWhen, liveWhen, inCommit, liveCommit, descends }) {
   return inWhen < liveWhen ? 'older' : 'allow';
 }
 
-if (process.argv.includes('--self-test')) {
+/* ONLY WHEN THIS FILE IS THE PROGRAM. It used to answer --self-test for any importer, so a caller invoked
+   with --self-test ran THIS file's cases and exited before its own - refuse-backwards-deploy.mjs and
+   refuse-superseded-worker-deploy.mjs both have cases of their own and neither could be reached. A module
+   that hijacks its importer's argv is the same shape as a gate wired to its instrument. */
+const invokedDirectly = /deploy-lineage\.mjs$/.test(process.argv[1] || '');
+if (invokedDirectly && process.argv.includes('--self-test')) {
   const cases = [
     [{ inWhen: 200, liveWhen: 100, inCommit: 'aaaaaaa', liveCommit: 'bbbbbbb', descends: 'yes' }, 'superseded', 'a stale run whose stamp is newer than the live one but whose commit the live tree contains'],
     [{ inWhen: 100, liveWhen: 200, inCommit: 'bbbbbbb', liveCommit: 'aaaaaaa', descends: 'backwards' }, 'allow', 'a newer tree published after the live one, whatever the stamps say'],

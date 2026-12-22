@@ -105,6 +105,9 @@ jobs:
     # The readback lives in its own job so a readback that could not run cannot stand for the deploy.
     outputs:
       held: ${{ steps.held.outputs.held }}
+      # '1' means the site already serves this tree or a later one, so nothing was uploaded and the readback
+      # below has nothing to read. It is an outcome, not a failure: the deploy job stays green and says why.
+      superseded: ${{ steps.lineage.outputs.superseded }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -185,8 +188,44 @@ jobs:
         # check is the pointer: that the row this deploy would publish names an APK a phone can fetch.
         run: node tools/release/app-feed.mjs --file alhayat-room/app/apk.json
 
-      - name: Deploy the Worker
+      # A QUEUED RUN CAN BE THE OLDEST THING IN THE QUEUE AND THE NEWEST THING ON THE SITE. Measured on the
+      # download site 2026-12-22: run 51044818773 was created before a fix, waited, generated late, and
+      # deployed over a site already serving a later tree - every stamp said it was newer, so nothing
+      # refused, and the route the fix had added 404'd fifteen minutes later.
+      #
+      # tools/release/deploy-lineage.mjs answers that from the commit graph, and this asks it at the last
+      # moment: after the build and every gate, immediately before the upload. A superseded run does not
+      # fail - its tree is already published, which is not a fault - and it is not cancelled either, because
+      # a cancelled deploy can leave a page half-published. It says so and stands down.
+      #
+      # The live commit comes from the Worker's own deployment record (the active version's workers/tag),
+      # NOT from the served page: alhayat-room's version.json "build" is a content id derived from the tree
+      # (build-id.py), so asking the page would compare a commit with a hash and answer "not established"
+      # for ever. Until a deploy carries --tag, there is nothing to compare and this says so by name.
+      - name: This run's tree is not already published
+        id: lineage
         if: env.HELD != '1'
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: '958e5017e0e74e6858938ea978382ae9'
+        run: |
+          set -uo pipefail
+          rc=0
+          node tools/release/refuse-superseded-worker-deploy.mjs \
+            --commit "$GITHUB_SHA" --cf-worker alhayat-room || rc=$?
+          case "$rc" in
+            0) echo "superseded=0" >> "$GITHUB_OUTPUT" ;;
+            4|5) echo "superseded=1" >> "$GITHUB_OUTPUT" ;;
+            3) # COULD-NOT-RUN is not a refusal. The Worker is published by this very job, and a record that
+               # cannot be read yet is the state of a Worker whose deploys never carried a tag - the next one
+               # does. Deploying is how that record starts existing.
+               echo "superseded=0" >> "$GITHUB_OUTPUT" ;;
+            *) echo "superseded=0" >> "$GITHUB_OUTPUT"; exit "$rc" ;;
+          esac
+
+      - name: Deploy the Worker
+        if: env.HELD != '1' && steps.lineage.outputs.superseded != '1'
         # CF_API_TOKEN is the account's Worker deploy token, the one dl-worker-deploy.yml deploys aethon-dl
         # with. The repository's CLOUDFLARE_API_TOKEN is scoped to other services and answers "No access to
         # the specified service" for this one (run 49616483758, 15 Dec). pipefail is here because the first
@@ -210,10 +249,13 @@ jobs:
           # feature off through a var is an explicit value, never its absence. Measured 2026-12-22: AH_MAKTAB
           # was removed from wrangler.jsonc, this step deployed green, and the live script still carried "1"
           # and the office stayed open. The step below names any such difference on every deploy.
-          bash "$GITHUB_WORKSPACE/tools/release/wrangler.sh" deploy --keep-vars 2>&1 | tee /tmp/wrangler.log
+          # --tag records the commit on the version, which is what the lineage guard above reads on the next
+          # deploy: a Worker whose deployments carry no tag cannot be compared with anything, and the page's
+          # own "build" is a content id, not a commit.
+          bash "$GITHUB_WORKSPACE/tools/release/wrangler.sh" deploy --keep-vars --tag "$GITHUB_SHA" 2>&1 | tee /tmp/wrangler.log
 
       - name: The live vars are the declared vars, or the difference has a name
-        if: always() && env.HELD != '1'
+        if: always() && env.HELD != '1' && steps.lineage.outputs.superseded != '1'
         shell: bash
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
@@ -237,7 +279,7 @@ jobs:
         # that names no commit, a host that does not answer, or a commit that is not this run's are all
         # could-not-run with nothing written. Without this line the record could not see the one surface this
         # fleet serves from a Worker at all.
-        if: always() && env.HELD != '1'
+        if: always() && env.HELD != '1' && steps.lineage.outputs.superseded != '1'
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -256,7 +298,7 @@ jobs:
           exit 0
 
       - name: Commit the line
-        if: env.HELD != '1'
+        if: env.HELD != '1' && steps.lineage.outputs.superseded != '1'
         # A record line that only ever existed on a runner is not a record. This is the step the room was missing:
         # the reader ran, refused or accepted honestly, and its line died with the checkout. The script asks the
         # remote whether its own line is already there and treats its own line as done rather than a conflict, so a
@@ -276,7 +318,7 @@ jobs:
   # Runs after the deploy has landed and been read back. The account is the one made before it.
   apk-cut:
     needs: [deploy]
-    if: needs.deploy.outputs.held != '1'
+    if: needs.deploy.outputs.held != '1' && needs.deploy.outputs.superseded != '1'
     runs-on: ubuntu-latest
     timeout-minutes: 8
     # The cut is dispatched from the version file this deploy just served. It is its own job because a
@@ -326,7 +368,7 @@ jobs:
     needs: [deploy]
     # always(): the readback answers 'does the live origin serve this build', which is still the question when
     # a later step in the deploy job could not run.
-    if: always() && needs.deploy.outputs.held != '1'
+    if: always() && needs.deploy.outputs.held != '1' && needs.deploy.outputs.superseded != '1'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
