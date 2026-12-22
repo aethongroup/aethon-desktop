@@ -110,7 +110,11 @@ jobs:
           # problem rather than a configuration one. Say which it is, by name, before anything is measured.
           : "${DL_WORKER_HOST:?DL_WORKER_HOST is not set - set the repository variable before this workflow can read the versions document}"
           export DOC_BASE="$DL_WORKER_HOST"
-          notmeasured() { echo "NOT MEASURED: $*"; exit 1; }
+          # A could-not-measure is not a red. This exited 1 for every unmeasured case, so run 51162036541
+          # reported "Nur's published APK is behind the site it packages" on a night when the versions
+          # document had answered 429 and nothing about the APK had been read. Exit 3 says what happened:
+          # the check could not run, and the next thing to fix is the instrument, not the product.
+          notmeasured() { echo "NOT MEASURED: $*"; echo "COULD-NOT-RUN: this check measured nothing, so it is not a verdict on the APK or the site"; exit 3; }
 
           # What the host is serving. no-cache, because the edge will happily hand back the previous
           # deployment's build.json for a while after a deploy, and a stale answer here reads as an APK

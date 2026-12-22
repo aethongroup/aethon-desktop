@@ -226,8 +226,11 @@ jobs:
           # product, every three hours - and it existed only because a payload tag is published for every
           # web build, so the newest page of releases held no packages at all. The document answers with
           # the newest published package directly: one subrequest, no pages, no drafts.
+          # The sentence already said "cannot be measured" and the exit code said FAIL, which is how a 429
+          # on the versions document became a drift red with nothing measured. Exit 3 keeps the words and the
+          # code saying the same thing.
           TAG=$(bash tools/release/latest-version.sh "$PRODUCT" android --field tag) \
-            || { echo "FAIL: the versions document names no published android package for $PRODUCT, so drift cannot be measured"; exit 1; }
+            || { echo "COULD-NOT-RUN: the versions document names no published android package for $PRODUCT, so drift cannot be measured"; exit 3; }
           # The matrix says which tag family belongs to the product; the document says which tag is newest.
           # If they disagree the matrix row is wrong, and measuring the wrong family would report drift for
           # a product against someone else's package, so this refuses instead of continuing.

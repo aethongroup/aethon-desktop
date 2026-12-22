@@ -75,7 +75,9 @@ jobs:
           WF: cortex-web-deploy.yml
         run: |
           set -euo pipefail
-          notmeasured() { echo "NOT MEASURED: $*"; exit 1; }
+          # A could-not-measure is not a red: same defect as nur-apk-behind, same night (run 51162036541
+          # exited 1 on a 429 and read as a product red). 3 says the instrument failed, not the product.
+          notmeasured() { echo "NOT MEASURED: $*"; echo "COULD-NOT-RUN: this check measured nothing, so it is not a verdict on the site or the app"; exit 3; }
 
           body=$(curl -fsS --retry 3 -H 'cache-control: no-cache' "$SITE/version.json") \
             || notmeasured "the host answered nothing for /version.json, so the served build is unknown"

@@ -28,13 +28,40 @@ set -uo pipefail
 # nothing stops here and says so instead of quietly reading the live one.
 doc_base() { printf '%s' "$DOC_BASE"; }
 
+# THE TWO 429s ARE NOT THE SAME FACT, and this reader used to word both the same way. A transient throttle
+# clears in seconds and is worth three attempts. The account limit (Cloudflare error code 1027) does not clear
+# until the daily allowance resets, so an attempt against it buys nothing and a caller that reads the 429 as
+# "the document answered" reports a product red on a host that never looked. Measured 2026-12-22: nur-apk-behind
+# run 51162036541 exited 1 with "the versions document answered HTTP 429 for nur/android, so what it publishes
+# is unknown", which read as "the APK is behind the site" when nothing about the APK had been measured.
+# The two hosts word the same limit differently - the Worker says "error code: 1027", the edge's 53 KB page
+# says "Error 1027" - so the pattern matches both, and only the body decides, never the status alone.
+ACCOUNT_LIMIT='error code:?[[:space:]]*1027|error[[:space:]]*1027|\b1027\b|exceeded its (limits|daily)|account (is|has been) (suspended|limited)'
+RESET_NOTE='the daily allowance resets at 00:00 UTC (02:00 Africa/Cairo)'
+attempt_delay() { sleep "$1"; }
+
 fetch() { # <product> <os> -> body on stdout, exit 3 when it cannot answer
-  local product=$1 os=$2 body code
-  body=$(curl -sS --max-time 20 -w '\n%{http_code}' "$(doc_base)/version/$product/$os" 2>&1) || {
-    echo "COULD-NOT-RUN: the versions document could not be reached at $(doc_base)/version/$product/$os: $body" >&2
-    return 3; }
-  code=${body##*$'\n'}
-  body=${body%$'\n'*}
+  local product=$1 os=$2 body code attempt=0
+  local delays=(0 2 8)
+  while : ; do
+    body=$(curl -sS --max-time 20 -w '\n%{http_code}' "$(doc_base)/version/$product/$os" 2>&1) || {
+      echo "COULD-NOT-RUN: the versions document could not be reached at $(doc_base)/version/$product/$os: $body" >&2
+      return 3; }
+    code=${body##*$'\n'}
+    body=${body%$'\n'*}
+    if [ "$code" != "429" ]; then break; fi
+    if printf '%s' "$body" | grep -qiE "$ACCOUNT_LIMIT"; then
+      echo "COULD-NOT-RUN: the versions document answered 429 with the account limit (Cloudflare error 1027) for $product/$os, and $RESET_NOTE - so what it publishes is unknown and this is not a statement about the product" >&2
+      return 3
+    fi
+    attempt=$(( attempt + 1 ))
+    if [ "$attempt" -ge "${#delays[@]}" ]; then
+      echo "COULD-NOT-RUN: the versions document answered 429 for $product/$os on every one of $attempt attempt(s) and none of them carried the account limit, so this is a transient throttle that did not clear - what it publishes is unknown" >&2
+      return 3
+    fi
+    echo "retrying in ${delays[$attempt]}s: the versions document answered 429 for $product/$os (attempt $attempt of ${#delays[@]}, not the account limit)" >&2
+    attempt_delay "${delays[$attempt]}"
+  done
   case "$code" in
     200) printf '%s' "$body" ;;
     404) echo "COULD-NOT-RUN: the versions document carries no row for $product/$os (HTTP 404), so what it publishes is unknown" >&2; return 3 ;;
