@@ -586,7 +586,7 @@ function camSheet() {
 }
 function picCard() {
   const nm = (LS.get("ah.name", "") || "?").trim();
-  return `<section class="card" style="margin-top:var(--gap-sect)">
+  return `<section class="card" id="picCard" style="margin-top:var(--gap-sect)">
     <div class="row" style="border-bottom:0">
       <div class="tx"><b>${t("pic_title")}</b><small>${t("pic_hint")}</small></div>
       <span class="avbig">${state.pic ? `<img src="${state.pic}" alt="">` : initialOf(nm)}</span>
@@ -1120,7 +1120,28 @@ function viewSettings() {
   const upTxt = state.banner ? `${t("update_ready")} · ${state.banner.version}`
     : state.updateState === "blocked" ? t("upd_key_title")
     : state.updateState === "checking" ? t("check_updates") + "…" : t("up_to_date");
-  return `<div class="hd"><div><h1>${t("settings")}</h1><span class="lic">${t("about")}</span></div></div>
+  /* DIRECTION 2 ON A SETTINGS SCREEN: the thing at the top is the student's own account, because it is the one
+     thing here that is his, and the one action is the one people actually come for. When an update is waiting,
+     that is the action instead - it is the only thing on this screen with a deadline. Everything else - theme,
+     language, colour, version, about - is under the dashed rule, where settings belong: a list of choices, not
+     a list of things shouting. */
+  const nm = (LS.get("ah.name", "") || "").trim();
+  const upd = !!state.banner;
+  const hero = `<section class="hero hero-band">
+    <div class="hero-main">
+      <div class="hero-k">${upd ? escH(t("update_ready") + " · " + state.banner.version) : escH(t("account"))}</div>
+      <h2 class="hero-t" dir="auto">${upd ? escH(t("update_ready")) : escH(nm || t("guest"))}</h2>
+      <div class="hero-m">${escH(upd ? t("update_available_hint") : t("licence"))}</div>
+      <div class="hero-act"><button class="hero-btn" ${upd ? 'id="heroUpdate"' : 'data-scroll="#picCard"'}>${upd ? escH(t("update_now")) : escH(t("pic_title"))}</button></div>
+    </div>
+    <aside class="hero-side">
+      <div class="hs"><b>${escH(APP_VERSION)}</b><small>${escH(t("version"))}</small></div>
+    </aside>
+  </section>
+  <div class="fold"><span>${escH(t("under_rule_settings"))}</span></div>`;
+  return `<div class="hd"><div><h1>${t("settings")}</h1></div></div>
+  ${hero}
+  <div class="second one">
   ${picCard()}
   <section class="card" style="margin-top:var(--gap-sect)">
     <div class="row"><div class="tx"><b>${t("theme")}</b><small>${t("theme_hint")}</small></div>
@@ -1150,7 +1171,8 @@ function viewSettings() {
     <div class="row" style="border-bottom:0"><div class="tx"><b>${t("updates")}</b><small>${t("about_hint")}</small></div></div>
   </section>
   ${state.avatars ? avatarSheet() : ""}
-  ${state.cam ? camSheet() : ""}`;
+  ${state.cam ? camSheet() : ""}
+  </div>`;
 }
 
 function viewWelcome() {
@@ -1631,6 +1653,12 @@ function wire() {
   document.querySelectorAll("[data-nav]").forEach((b) => b.onclick = () => go(b.dataset.nav));
   /* the lesson's hero action goes to the exercise it names, rather than to a screen the student then has to
      search. scrollIntoView on the element the exercise already is: no new state, and a reload lands the same. */
+  const hu = document.getElementById("heroUpdate");
+  if (hu) hu.onclick = () => { const b = document.getElementById("checkBtn"); if (b) b.click(); };
+  document.querySelectorAll("[data-scroll]").forEach((b) => b.onclick = () => {
+    const el = document.querySelector(b.dataset.scroll);
+    if (el) { el.scrollIntoView({ behavior: "smooth", block: "center" }); el.classList.add("hit"); setTimeout(() => el.classList.remove("hit"), 1600); }
+  });
   document.querySelectorAll("[data-jump]").forEach((b) => b.onclick = () => {
     const i = Number(b.dataset.jump);
     const list = document.querySelectorAll("#view .exq");

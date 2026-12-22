@@ -1,9 +1,9 @@
 {
- "version": "1.5.89",
- "webVersion": "1.5.89",
+ "version": "1.5.90",
+ "webVersion": "1.5.90",
  "date": "2026-12-22",
  "notes": {
-  "ar": "الدروس بقت بنفس نظام المواد: الخطوة الجاية في المادة فوق بزرار واحد، وأرقام المادة نفسها تحتها، والدروس تحت الخط.",
-  "en": "A subject now works like المواد: the next step in that subject at the top with one button, that subject's own numbers beside it, and its lessons under the rule."
+  "ar": "الإعدادات بقت على نفس النظام: حسابك فوق بزرار واحد، وباقي الإعدادات تحت الخط.",
+  "en": "Settings follows the same shape: your account at the top with one action, the rest of the settings under the rule."
  }
 }
