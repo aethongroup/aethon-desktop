@@ -85,7 +85,12 @@ launch() {
 # Log.i(TAG, "page build " + value). Run 50981524933 is what that cost: row A's warm-up waited 90 seconds for a line that
 # was there the whole time and then reported COULD-NOT-RUN, "the app never reported a page build with the radio on". The
 # parse is a named function over a file now, so a self-test can hold it against the line the app actually writes.
-parse_build() { sed -n 's/.*page build \([^ ]*\).*/\1/p' "$1" 2>/dev/null | tail -1; }
+# THE LINE, AS IT ACTUALLY ARRIVES. MainActivity logs the result of a JavaScript probe through evaluateJavascript, so the
+# value comes back JSON-encoded: page build "build=almahdy-1.0.49 start, bridge=object". Two runs were lost to this - first a
+# pattern for "page build build=" (the quote is in the way), then a pattern that captured the quote and the "build=" with it,
+# which made "build=err" read as a build named err and turned a failed page into a PASS. The value is the token after build=,
+# unquoted.
+parse_build() { sed -n 's/.*page build "\{0,1\}build=\([^ "]*\).*/\1/p' "$1" 2>/dev/null | tail -1; }
 parse_offline() { grep -c "offline first load:" "$1" 2>/dev/null || true; }
 app_log() { adb logcat -d 2>/dev/null | tr -d '\r' > /tmp/airplane-logcat.txt; echo /tmp/airplane-logcat.txt; }
 page_build() { parse_build "$(app_log)"; }
@@ -104,15 +109,23 @@ verdict_cached() {  # $1 build seen, $2 version, $3 colours
   if [ -z "$b" ]; then
     echo "FAIL: the app did not report a page build with the radio off, so the cached shell did not paint"; return 1
   fi
-  if [ "$b" = "err" ] || [ "$b" = "none" ]; then
-    echo "FAIL: the app reported build=$b with the radio off, so the page it painted is not the app's own"; return 1
-  fi
+  # err/none are the wrapper's own probe saying the page did not answer as a page - they are failures, never a build name.
+  case "$b" in
+    err|none|*err*|*none*)
+      echo "FAIL: the app reported build=$b with the radio off, so the page it painted is not the app's own cached page - that is the offline page or a dead frame, not the shell"; return 1 ;;
+  esac
   case "$c" in
     ''|unknown) echo "COULD-NOT-RUN: the page build is $b, but the screenshot could not be read, so whether anything painted was not measured"; return 3 ;;
   esac
   if [ "$c" -le 3 ] 2>/dev/null; then
     echo "FAIL: the page build is $b but the screen has $c colours, so it painted nothing"; return 1
   fi
+  # AND IT HAS TO BE THIS RUN'S BUILD. A build name that does not carry the version this run shipped is a page from somewhere
+  # else, and a row that passes on it says nothing about the cut being certified.
+  case "$b" in
+    *"$v"*) ;;
+    *) echo "FAIL: the app reported build=$b with the radio off, which is not the $v build this run shipped"; return 1 ;;
+  esac
   echo "PASS: with the radio off the app painted $b ($c colours on the screen)"; return 0
 }
 
@@ -147,11 +160,14 @@ if [ "${1:-}" = "--self-test" ]; then
   ok 'a first launch showing a browser error page is refused' '! verdict_first 0 "" 88 >/dev/null'
   ok 'a first launch painting blank with nothing logged is refused' '! verdict_first 0 "" 1 >/dev/null'
   ok 'a first launch that could not be read is could-not-run' 'verdict_first 0 "" unknown >/dev/null; [ $? = 3 ]'
-  printf 'I/ALMAHDY: page build v87d7409 extra\n' > /tmp/airplane-selftest-log.txt
-  ok 'the page build is read out of the line the app actually writes' '[ "$(parse_build /tmp/airplane-selftest-log.txt)" = "v87d7409" ]'
+  printf 'I/ALMAHDY: page build "build=almahdy-1.0.49 start, bridge=object"\n' > /tmp/airplane-selftest-log.txt
+  ok 'the page build is read out of the line the app actually writes, quotes and all' '[ "$(parse_build /tmp/airplane-selftest-log.txt)" = "almahdy-1.0.49" ]'
   ok 'the old pattern would have missed it' '! grep -q "page build build=" /tmp/airplane-selftest-log.txt'
-  printf 'I/ALMAHDY: page build err\n' > /tmp/airplane-selftest-log.txt
-  ok 'a page that reported an error is read as the build it reported' '[ "$(parse_build /tmp/airplane-selftest-log.txt)" = "err" ]'
+  printf 'I/ALMAHDY: page build "build=err TypeError: undefined is not an object"\n' > /tmp/airplane-selftest-log.txt
+  ok 'a probe that threw reads as err, not as a build named err' '[ "$(parse_build /tmp/airplane-selftest-log.txt)" = "err" ]'
+  ok 'and err is refused rather than passed' '! verdict_cached "$(parse_build /tmp/airplane-selftest-log.txt)" 1.0.49 724 >/dev/null'
+  ok 'a build that does not carry this version is refused' '! verdict_cached almahdy-1.0.48 1.0.49 4211 >/dev/null'
+  ok 'the build this run shipped, on a painted screen, passes' 'verdict_cached almahdy-1.0.49 1.0.49 4211 >/dev/null'
   printf 'I/ALMAHDY: nothing about a page\n' > /tmp/airplane-selftest-log.txt
   ok 'a log with no page build reads empty' '[ -z "$(parse_build /tmp/airplane-selftest-log.txt)" ]'
   printf 'I/ALMAHDY: offline first load: -2 net::ERR_INTERNET_DISCONNECTED\n' > /tmp/airplane-selftest-log.txt
