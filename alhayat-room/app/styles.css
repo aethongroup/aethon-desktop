@@ -158,6 +158,10 @@ input{font-family:inherit}
    the same spread-to-two-edges defect that was fixed on المواد's chat heading, in a new place. */
 .lex .sect-h{justify-content:flex-start;gap:10px}
 /* and the question under the hero heading is a line of the block, not a caption in the middle of it */
+/* the lesson's own title is a run of its own: inside an Arabic line the bidi moved its trailing ellipsis past a
+   comma, so «Hello, I am…» rendered «Hello, I am,…». The span isolates it; the rest of the line stays Arabic. */
+.hero-m span[dir="auto"]{unicode-bidi:isolate}
+.les .go{color:var(--txt-55)}
 .hero-m{text-align:start}
 [dir="rtl"] .hero-m{text-align:right}
 .subj{margin-top:var(--gap-card);display:flex;align-items:center;gap:12px;padding:14px;background:var(--glass);border:1px solid var(--line);border-radius:var(--r-lg);backdrop-filter:blur(16px);width:100%;text-align:start;transition:border-color .3s,background .3s}

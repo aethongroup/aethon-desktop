@@ -964,7 +964,7 @@ function viewSubject(id) {
     <div class="hero-main">
       <div class="hero-k">${st.done}/${st.total}</div>
       <h2 class="hero-t">${nextDone > 0 ? t("continue_lesson") : t("start_lesson")}</h2>
-      <div class="hero-m" dir="auto">${tt(next.title)} · ${next.ex.length} ${t("exercises")} · ${next.mins} ${t("minutes")}</div>
+      <div class="hero-m"><span dir="auto">${tt(next.title)}</span> · ${next.ex.length} ${t("exercises")} · ${next.mins} ${t("minutes")}</div>
       <div class="hero-act"><button class="hero-btn" data-go="lesson/${next.id}">${nextDone > 0 ? t("resume") : t("start")}</button></div>
     </div>
     <aside class="hero-side">
