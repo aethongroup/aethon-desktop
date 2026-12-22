@@ -1,0 +1,69 @@
+name: A release body names the commit it was built from
+
+# Audit row 8. Nothing read a release body: publish-gate-body.py writes the platform sentence and
+# lint-body-writers.py checks a writer's concurrency group, not the words. On 2026-12-22 four hours went into
+# correcting release bodies nobody had ever checked, which is what a claim with no reader costs.
+#
+# This reads every release body, extracts the commit it names, and requires it to be the commit the tag points
+# at. A body that names no commit fails; a body that names another commit fails and names both. Releases
+# published before the rule are counted as LEGACY rather than failed, so the history does not turn the run red
+# and teach everyone to ignore it.
+
+on:
+  schedule:
+    - cron: '31 * * * *'
+  workflow_dispatch:
+    inputs:
+      rule_from:
+        description: 'Judge releases from this instant (default: the rule date in the script)'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: release-body-commit
+  cancel-in-progress: true
+
+jobs:
+  bodies:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/release/release-body-commit.mjs
+          sparse-checkout-cone-mode: false
+      - name: The reader refuses the shapes it was written for, before it judges the releases
+        run: node tools/release/release-body-commit.mjs --selftest
+      - name: Every release body names its own commit
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RULE_FROM: ${{ inputs.rule_from }}
+        run: |
+          set -uo pipefail
+          : > /tmp/releases.json
+          echo '[' > /tmp/releases.json
+          first=1
+          for page in 1 2 3; do
+            gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100&page=$page" > /tmp/page.json || {
+              echo "COULD-NOT-RUN: the release list did not answer on page $page"; exit 3; }
+            n=$(jq 'length' /tmp/page.json)
+            for i in $(seq 0 $((n-1))); do
+              [ "$first" = "1" ] || echo ',' >> /tmp/releases.json
+              jq -c ".[$i]" /tmp/page.json >> /tmp/releases.json
+              first=0
+            done
+            [ "$n" -lt 100 ] && break
+          done
+          echo ']' >> /tmp/releases.json
+          git ls-remote --tags "https://github.com/$GITHUB_REPOSITORY" > /tmp/tags.txt || {
+            echo "COULD-NOT-RUN: the tag list could not be read"; exit 3; }
+          if [ -n "${RULE_FROM:-}" ]; then
+            node tools/release/release-body-commit.mjs --releases /tmp/releases.json --tags /tmp/tags.txt --rule-from "$RULE_FROM"
+          else
+            node tools/release/release-body-commit.mjs --releases /tmp/releases.json --tags /tmp/tags.txt
+          fi
