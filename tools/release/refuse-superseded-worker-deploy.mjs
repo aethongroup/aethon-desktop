@@ -28,6 +28,11 @@
  *   exit 4  ALREADY COVERED: the live site serves this same commit from a later generation
  *   exit 5  SUPERSEDED: the live site serves a descendant of this run's commit, so this tree is already in it
  *
+ * WHO OWNS WHAT: this caller belongs to the rooms lane. tools/release/deploy-lineage.mjs belongs to the site
+ * lane and its contract wins - a caller passes it the commits, never a word it could translate wrongly.
+ * tools/release/deploy-lineage-callers.md is the survey of every deploy path that asks, and a new caller
+ * registers there in the same commit that adds it.
+ *
  * A lane decides what 4 and 5 mean for its own job. Neither is a failure of the build: both mean "there is
  * nothing of this tree left to publish", and the caller says so in its own words and skips its upload.
  */

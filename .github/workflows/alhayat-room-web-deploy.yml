@@ -17,7 +17,14 @@ on:
     branches: [main]
     paths:
       - 'alhayat-room/**'
-      - 'tools/release/dispatch-apk-cut.mjs'
+      # A WORKFLOW THAT RUNS A SHARED TOOL AND DOES NOT RE-EXERCISE WHEN THAT TOOL CHANGES IS A CHECK NOBODY
+      # RUNS. This deploy runs tools/release/refuse-superseded-worker-deploy.mjs, the vars gate and the copy
+      # gate, and until 2026-12-22 a change to any of them needed a manual dispatch to be exercised - which
+      # is how two dispatches were needed on the day the guard landed. A tool-only change costs one deploy
+      # and publishes nothing when the page has not moved: the guard answers ALREADY COVERED or SUPERSEDED
+      # and the run stays green.
+      - 'tools/release/**'
+      - 'tools/ci/**'
   workflow_dispatch:
     inputs:
       reason:
