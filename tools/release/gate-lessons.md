@@ -4618,3 +4618,30 @@ of ten or forty becomes a floor of sixteen and is wrong again at the next change
   refuse. A coverage relation that has never been seen red is the same as the count it replaced, and the night
   this was learned is also the night a guard fired on a table that was right, because nobody had ever handed it
   the passing case.
+
+## A perf gate may not divide one measurement by another measurement of different work.
+
+Measured 2026-12-22 on Al-Mahdi's Android 11 leg, twice in one night, from both directions.
+
+The page-paint row wanted to answer "is this build slower than the last one" without measuring the runner. Its
+first answer was a ratio: page paint divided by the run's own trivial-activity start, compared with the same ratio
+from the previous build. That is two different jobs - a WebView painting a page, and an empty Activity appearing -
+and they do not scale together. On the night it broke, the baseline moved 1898 -> 1168 ms (1.63x faster machine)
+while the page moved 2071 -> 1673 ms (1.24x), so the division turned a build that was 19 percent FASTER, with an app
+source byte-identical to the previous one, into "materially slower" and stopped a release.
+
+The correction that suggests itself is to keep the baseline as a covariate and fail when the page moved less than
+the machine did. It refuses the same build: the page improved 1.24x while the machine improved 1.63x. The covariate
+is wrong in both directions, because it assumes a proportionality between two measurements that was never there.
+A correction that only works one way is half a rule, and half a rule is worse than a printed number, because it
+carries the authority of a correction.
+
+What removes the machine instead of correcting for it: measure the previous build on this run's own runner. The
+previous release's own published APK is already downloadable from the product's route, so the job installs it,
+launches it once, reads the same number out of the same log line, and then measures the new build the same way. Two
+numbers, one machine, no tolerance and no covariate. It costs one extra install and one launch per release.
+
+  when a perf gate finds itself correcting for the machine, it is usually comparing two measurements that are not
+  the same work. Measure the baseline build beside the candidate on the same machine and compare those, or print
+  the covariate and let a person decide - but do not let a ratio decide a release. Applies to any row of ours that
+  normalises one timing by another: a first-frame check, a cold start, a paint, a scroll.
