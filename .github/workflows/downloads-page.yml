@@ -2397,7 +2397,13 @@ jobs:
         # to 48574464031 and 48574559339: both declined to deploy, both then waited thirty times for
         # their own commit and both went red with "the edge never served this run's commit".
         run: |
-          set -euo pipefail
+          set -eEuo pipefail
+          # A STEP THAT EXITS 1 WITHOUT SAYING WHY IS A QUESTION IT NEVER ASKED. Every assertion below prints its
+          # own FAIL line, but the step failed on 2026-12-22 with only "Process completed with exit code 1" in
+          # its annotation, and the log carried the script's text and the cleanup but not the sentence - so the
+          # reader had to deduce which check had spoken. This names the line and the command, so a check that
+          # fails by exiting (a bare test, a curl, a grep) still says where it was when it spoke.
+          trap 'rc=$?; if [ "$rc" -ne 0 ]; then echo "FAIL: the check on line $LINENO of this step exited $rc without naming itself (step: the deployed site answers its API as data; file: .github/workflows/downloads-page.yml)" >&2; fi' ERR
           # A Pages deploy that uploads the static files but no Functions bundle answers every API path
           # with index.html: a 200, alive-looking, wrong, and no error anywhere. Seen twice on
           # 2026-12-08/09 in two products. One request per deploy, and the shape of the wrong answer is
