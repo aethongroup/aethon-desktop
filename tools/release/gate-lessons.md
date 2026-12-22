@@ -5138,3 +5138,30 @@ the rule fixtures do. But nothing in the tree records which of the two a given s
 Two things follow. A suite added with a plant mode says so in its own header, so the count can grow. And a report
 that says "N checks cannot be shown to fail" must not be written from this count: the count says only which ones
 have a mode, and the distinction between "has no mode" and "cannot fail" is the whole point.
+
+## A dispatch proved by an accepted request, and a claim read as if it were a row
+
+Two defects found the same morning on the feed path, both of the same family: a value that answers one question
+being read as the answer to another.
+
+**The dispatch.** `gh workflow run` exits 0 when GitHub accepts the request. It names no run. A run it creates can
+then be dropped in the pending slot before it ever executes - the concurrency key that queues rather than supersedes
+still lets a burst cancel arrivals in the pending slot, which is the starvation its own comment describes. Measured
+2026-12-22: a dispatch of downloads-page.yml at 05:05:03Z on cd20b9e produced run 3169, cancelled before it ran,
+while the step that dispatched it printed "dispatched the feed regeneration". True about the request, false about the
+effect, in one sentence.
+
+  a dispatch counts when a run exists for it and has not been cancelled before it started; an accepted request is not
+  a run, and the step that cannot name the run says so and tries once more.
+
+**The claim.** The feed document carries `freshness.measured`, the newest release the generator saw across every
+product, and `products.<product>.platforms.<os>.tag`, the row a person's download link is built from. Reading the
+claim as the row's state passes a stale row whenever some other lane published later: a cortex release a minute
+after prism's would make prism's stale row look fresh.
+
+  provenance answers "what did the generator see", the row answers "what will this person download", and a check
+  about the row must read the row.
+
+The first version of `tools/release/feed-row-names.mjs` read the claim. Its own self-test failed it on the
+cross-product case before the file was committed - the checker's first run was the test of the checker, which is the
+only reason this is a lesson rather than an incident.

@@ -907,6 +907,27 @@ jobs:
           # demoted release is not. There is deliberately no flag to turn the demotion back on.
           echo "FAIL: the door still does not hand out ${{ inputs.tag }} - this job changed nothing; repair-the-door dispatches the page build"
           exit 1
+      - name: The feed's own row names this release, not only the router
+        shell: bash
+        run: |
+          set -e
+          # The door answering the tag is the router's word. The feed document is a different artifact, and it
+          # carries its own row per product and os - the row a person's download link is built from. A dispatch can
+          # be confirmed and the regeneration still not land, so the document has to name the release itself.
+          # Measured 2026-12-22: the prism/android row named 1.0.154 at 05:33Z while the tree was at 1.0.155 and a
+          # dispatch of the feed had been accepted and then cancelled before it executed.
+          # Bounded like the door loop above, and it changes nothing: a red line here is undone by fixing the
+          # generator, and it says which row and which tag in the feed's own words.
+          for i in $(seq 1 6); do
+            if node tools/release/feed-row-names.mjs --product prism --os android --expect "${{ inputs.tag }}"; then
+              echo "the feed's row names ${{ inputs.tag }} on attempt $i"
+              exit 0
+            fi
+            echo "  feed attempt $i of 6: waiting 60s"
+            sleep 60
+          done
+          echo "FAIL: the feed document does not name ${{ inputs.tag }} - the router may answer correctly while the table a person reads is behind. This job changed nothing."
+          exit 1
   repair-the-door:
     # Named as a repair because that is what it does, and it is the only job here that holds a write:
     # actions: write is what `gh workflow run downloads-page.yml` needs. It runs only when the check

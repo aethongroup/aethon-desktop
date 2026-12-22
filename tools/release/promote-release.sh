@@ -120,6 +120,25 @@ echo "PUBLISHED: $TAG is public (release $RELID)"
 #
 # ONE DISPATCH IS ENOUGH: a feed run already in progress or queued will read the release list itself, so a burst of
 # promotes does not stack runs behind a lane that takes about twenty-five minutes each.
+# A dispatch is proved by a run, not by an accepted request. `gh workflow run` exits 0 when GitHub takes the
+# request and names no run at all; a run it creates can then be dropped in the pending slot before it ever
+# executes. Measured 2026-12-22: a dispatch of downloads-page.yml at 05:05:03Z on cd20b9e produced run 3169, which
+# was cancelled before it ran, while the step that dispatched it printed "dispatched". That sentence was true about
+# the request and false about the effect - the family this repository keeps killing. So the dispatch is counted
+# only when a run exists for it and has not been cancelled before it started, and anything else is tried once more
+# and then reported as not dispatched.
+feed_run_since() {   # $1 = UTC timestamp; prints "<id> <status> <conclusion> <url>" for the newest dispatch since it
+  local since="$1" i out
+  for i in $(seq 1 15); do
+    out=$(gh run list --repo "$REPO" --workflow=downloads-page.yml --event=workflow_dispatch --limit 8 \
+            --json databaseId,createdAt,status,conclusion,url \
+            --jq "[.[] | select(.createdAt >= \"$since\")] | sort_by(.createdAt) | last | select(. != null) | \"\(.databaseId) \(.status) \(.conclusion // \"-\") \(.url)\"" 2>/dev/null) || out=""
+    [ -n "$out" ] && { printf '%s' "$out"; return 0; }
+    sleep 3
+  done
+  return 1
+}
+
 if [ "${FEED_DISPATCH:-1}" = "1" ] && [ "${DRY:-false}" != "true" ]; then
   BUSY=$(gh run list --repo "$REPO" --workflow=downloads-page.yml --limit 10 --json status \
            --jq '[.[] | select(.status=="in_progress" or .status=="queued" or .status=="pending")] | length' 2>/dev/null || echo unreadable)
@@ -127,10 +146,38 @@ if [ "${FEED_DISPATCH:-1}" = "1" ] && [ "${DRY:-false}" != "true" ]; then
     unreadable)
       echo "COULD-NOT-RUN: $TAG is public and whether a feed regeneration is already running could not be read, so the feed was not dispatched. The route may keep naming the previous release until a clock fires." ;;
     0)
-      if gh workflow run downloads-page.yml --repo "$REPO" --ref main; then
-        echo "dispatched the feed regeneration (downloads-page.yml) for $TAG"
+      FEED_RUN=""
+      for ATTEMPT in 1 2; do
+        BEFORE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+        if ! gh workflow run downloads-page.yml --repo "$REPO" --ref main; then
+          echo "  feed dispatch attempt $ATTEMPT: the request was refused"
+          continue
+        fi
+        FEED_RUN=$(feed_run_since "$BEFORE" || true)
+        if [ -z "$FEED_RUN" ]; then
+          echo "  feed dispatch attempt $ATTEMPT: the request was accepted and no run exists for it"
+          continue
+        fi
+        RUN_ID=$(printf '%s' "$FEED_RUN" | cut -d' ' -f1)
+        RUN_STATE=$(printf '%s' "$FEED_RUN" | cut -d' ' -f2)
+        RUN_CONCL=$(printf '%s' "$FEED_RUN" | cut -d' ' -f3)
+        RUN_URL=$(printf '%s' "$FEED_RUN" | cut -d' ' -f4)
+        if [ "$RUN_STATE" = "completed" ] && [ "$RUN_CONCL" = "cancelled" ]; then
+          echo "  feed dispatch attempt $ATTEMPT: run $RUN_ID was cancelled before it executed ($RUN_URL)"
+          FEED_RUN=""
+          continue
+        fi
+        break
+      done
+      if [ -n "$FEED_RUN" ]; then
+        if [ "$RUN_STATE" = "completed" ]; then
+          echo "the feed regeneration ran for $TAG and finished $RUN_CONCL: run $RUN_ID $RUN_URL"
+        else
+          echo "dispatched the feed regeneration for $TAG: run $RUN_ID $RUN_URL is $RUN_STATE"
+        fi
+        echo "NOTE: a run is not a regenerated document. tools/release/feed-row-names.mjs --product <p> --os <os> --expect $TAG reads the feed's own row and says FRESH, BEHIND or COULD-NOT-MEASURE; the publish path's door check runs it for this product."
       else
-        echo "COULD-NOT-RUN: $TAG is public and the feed regeneration was not dispatched, so the download route will keep naming the previous release until a clock fires. This is not a failed publish; the release is public."
+        echo "COULD-NOT-RUN: $TAG is public and the feed regeneration was dispatched twice without a run that executed, so the download route may keep naming the previous release until a clock fires. This is not a failed publish; the release is public."
       fi ;;
     *)
       echo "a feed regeneration is already in flight ($BUSY run(s) in progress or queued) and it reads the release list itself, so $TAG was not dispatched again" ;;
