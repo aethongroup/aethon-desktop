@@ -34,7 +34,7 @@ function tryNet(){
   b.disabled = true; say('بنجرّب…');
   var done = false;
   var timer = setTimeout(function(){ if(done) return; done = true; b.disabled = false; say('لسه مفيش نت — جرّب تاني لما الشبكة ترجع.'); }, 5000);
-  fetch(SITE + 'version.json?t=' + Date.now(), {cache:'no-store'})
+  fetch(SITE + 'version.json', {cache:'no-cache'})
     .then(function(r){ if(!r.ok) throw new Error('http ' + r.status); return r.json(); })
     .then(function(){ if(done) return; done = true; clearTimeout(timer); say('النت رجع — بنفتح البرنامج…'); location.replace(SITE); })
     .catch(function(){ if(done) return; done = true; clearTimeout(timer); b.disabled = false; say('لسه مفيش نت — جرّب تاني لما الشبكة ترجع.'); });
