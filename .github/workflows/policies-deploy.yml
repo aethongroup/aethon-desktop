@@ -271,12 +271,14 @@ jobs:
           # comparison it made out of the run page - a boolean is not evidence. So the output is kept, printed,
           # written to the job summary, and checked: an exit 0 that says nothing about what it compared did not
           # measure anything, and that is could-not-run rather than a pass.
-          rc=0
           out=$(mktemp)
           set +e
-          node tools/release/refuse-backwards-deploy.mjs site --live "$SITE/build.json" 2>&1 | tee "$out"
-          rc=${PIPESTATUS[0]}
+          node tools/release/refuse-backwards-deploy.mjs site --live "$SITE/build.json" > "$out" 2>&1
+          rc=$?
           set -e
+          # The verdict is in rc, taken from the command itself; the text is printed after it. A pipeline
+          # here would read tee's status, which is the rule this repository already carries (pipe-status).
+          cat "$out"
           if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
             { echo '### Deploy guard: is this build older than the one the site serves?'; echo '```'; cat "$out"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           fi
