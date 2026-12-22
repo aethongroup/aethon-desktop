@@ -97,6 +97,17 @@ jobs:
       # bytes are wrong" need different actions from whoever reads it, and for eight runs this one
       # implied the second while being the first. The deploy is workflow_dispatch only, so the history
       # of dispatches is the fact that separates them.
+      - name: The id to compare against is derived from this tree, not read from sw.js
+        # sw.js's const C is a placeholder the deploy overwrites with the id the tree hashes to, so reading
+        # it here compared the live site against a number no deploy serves and the guard failed on every
+        # commit. The id is derived here exactly as the deploy derives it.
+        run: |
+          set -e
+          B=$(python3 tools/release/build-id.py lucid --from-tree lucid-web) || {
+            echo "COULD NOT MEASURE: the tree's build id could not be derived"; exit 3; }
+          test -n "$B" || { echo "COULD NOT MEASURE: the derived build id is empty"; exit 3; }
+          echo "this tree hashes to $B"
+          echo "BUILD=$B" >> "$GITHUB_ENV"
       - name: Which kind of drift this is - never dispatched, or deployed and wrong
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -130,11 +141,11 @@ jobs:
             # which is exactly that tree. A run that fails after its deploy has still deployed. So the served
             # commit is asked for, quoted, and compared with the commit this guard is measuring.
             SITE=https://lucid-aethon.pages.dev
-            SERVED_COMMIT=""
+            SERVED_BUILD=""
             SERVED_WHOLE=$(curl -fsS --max-time 30 "$SITE/version.json?cb=$(date +%s)" 2>/dev/null) || SERVED_WHOLE=""
             if [ -n "$SERVED_WHOLE" ]; then
-              SERVED_COMMIT=$(printf '%s' "$SERVED_WHOLE" | jq -r '.commit // ""' 2>/dev/null || echo "")
-              echo "the site serves $SERVED_COMMIT (version $(printf '%s' "$SERVED_WHOLE" | jq -r '.version // "?"' 2>/dev/null), build $(printf '%s' "$SERVED_WHOLE" | jq -r '.build // "?"' 2>/dev/null), generated $(printf '%s' "$SERVED_WHOLE" | jq -r '.generated // "?"' 2>/dev/null))"
+              SERVED_BUILD=$(printf '%s' "$SERVED_WHOLE" | jq -r '.build // ""' 2>/dev/null || echo "")
+              echo "the site serves build $SERVED_BUILD (version $(printf '%s' "$SERVED_WHOLE" | jq -r '.version // "?"' 2>/dev/null), commit $(printf '%s' "$SERVED_WHOLE" | jq -r '.commit // "?"' 2>/dev/null), generated $(printf '%s' "$SERVED_WHOLE" | jq -r '.generated // "?"' 2>/dev/null)); this tree derives $BUILD"
             fi
             case "$DEPLOY_CONC" in
               success)
@@ -163,27 +174,23 @@ jobs:
             # THE ONE FACT THAT DECIDES IT. The run's conclusion is evidence about the run; this is evidence
             # about the bytes. A guard that refuses on the conclusion turns a deploy that landed into a red
             # that says the opposite of the truth.
-            if [ -z "$SERVED_COMMIT" ]; then
+            # THE ID, NOT THE COMMIT. The id is a hash of the served tree's content, so it answers the question
+            # this guard actually has - is the site serving these bytes - where commit equality answers a
+            # different one: did the newest deploy run on this commit. Commit equality fails a push that
+            # touched only a tool or a workflow, because that redeploys the same site and stamps a newer
+            # commit; and it passes a site serving different bytes under the right commit, which is the stale
+            # alias this guard exists to find. The per-file proof that the site is whole is the next step's
+            # job (verify-site.mjs --expect), so there is one implementation per question.
+            if [ -z "$SERVED_BUILD" ]; then
               echo "COULD-NOT-RUN: $SITE/version.json could not be read, so whether the site serves this tree was not measured. Nothing here is a verdict about the site."
               exit 3
             fi
-            if [ "$SERVED_COMMIT" != "$NEWEST_SITE_COMMIT" ]; then
-              echo "FAIL: the site serves $SERVED_COMMIT and this tree is $NEWEST_SITE_COMMIT (deploy run $DEPLOY_ID finished $DEPLOY_CONC), so nothing measured here would be about this commit. Read that run."
+            if [ "$SERVED_BUILD" != "$BUILD" ]; then
+              echo "FAIL: the site serves build $SERVED_BUILD and this tree derives $BUILD (deploy run $DEPLOY_ID finished $DEPLOY_CONC), so nothing measured here would be about this tree's bytes. Read that run."
               exit 1
             fi
-            echo "the site serves this tree's commit ($SERVED_COMMIT); measuring it"
+            echo "the site serves this tree's build ($SERVED_BUILD); measuring it"
           fi
-      - name: The id to compare against is derived from this tree, not read from sw.js
-        # sw.js's const C is a placeholder the deploy overwrites with the id the tree hashes to, so reading
-        # it here compared the live site against a number no deploy serves and the guard failed on every
-        # commit. The id is derived here exactly as the deploy derives it.
-        run: |
-          set -e
-          B=$(python3 tools/release/build-id.py lucid --from-tree lucid-web) || {
-            echo "COULD NOT MEASURE: the tree's build id could not be derived"; exit 3; }
-          test -n "$B" || { echo "COULD NOT MEASURE: the derived build id is empty"; exit 3; }
-          echo "this tree hashes to $B"
-          echo "BUILD=$B" >> "$GITHUB_ENV"
       - name: Prove the live site is the whole site
         run: node tools/release/verify-site.mjs --url https://lucid-aethon.pages.dev --web lucid-web --expect "$BUILD"
 
