@@ -3598,6 +3598,21 @@ jobs:
         run: |
           set -euo pipefail
           echo "decide=${{ needs.decide.result }} page=${{ needs.page.result }} deploy=${{ needs.deploy.result }} site=${{ needs.site.result }} alias=${{ needs.alias.result }}"
+          # A SKIPPED JOB HAS NO STEPS, SO A NOTICE INSIDE IT CANNOT FIRE. "Say the read-back did not run" lives
+          # in the deploy job and covers the read-back being skipped within a running job; when the deploy job
+          # itself is skipped - a newer generation superseded this one, which is what runs 3181 and 3183 did on
+          # 2026-12-22 - nothing inside it runs and the run completes green having measured nothing. This job
+          # always runs, so the notice belongs here too: it does not change the verdict, it says which
+          # measurement this run did not make.
+          if [ "${{ needs.deploy.result }}" = "skipped" ]; then
+            echo "::warning title=This run measured nothing::The deploy job was skipped (decide=${{ needs.decide.result }}, page=${{ needs.page.result }}), so this run neither published a generation nor read the live page and feeds back. A green here means only that nothing broke. The run that published the newest generation is the one that measures them."
+            {
+              echo "### This run measured nothing"
+              echo ""
+              echo "The deploy job was skipped, so this run published no generation and read nothing back."
+              echo "The run that published the newest generation is the one that measures it."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
           # Skipped is its own answer. The page job runs only when the decide job finds the feed behind, so a
           # skipped page means nothing the workflow watches changed and nothing about the page or the site was
           # measured in this run. Counting that as a failure - which this job did until 2026-12-12, three runs
