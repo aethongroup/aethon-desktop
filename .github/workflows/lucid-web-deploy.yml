@@ -285,6 +285,25 @@ jobs:
           rc=$?
           set -e
           if [ "$rc" != 0 ]; then
+            # TWO STATES, AND ONLY ONE OF THEM IS A FAILURE. Every push that touches lucid-web without being a
+            # cut moves the tree's id while the carriers still name the last cut - that is the normal state
+            # between releases, and this step used to red on it, which meant a red on ordinary pushes. A red
+            # nobody can act on is how a fleet learns to read red as normal, and that is how a stale site sat
+            # for four hours elsewhere today.
+            #
+            # So the carriers are compared with what the live site is serving. If they name it, they are a
+            # stamp that really happened and the tree has simply moved on since: stand down with a notice,
+            # publish nothing, and say which id the next cut will write. If they name anything else, they name
+            # an id no tree ever carried, and that is the failure this step exists for.
+            CARRIED=$(node -e "process.stdout.write(require('./lucid-web/version.json').build || '')" 2>/dev/null || true)
+            SERVED=$(curl -fsS --max-time 20 https://lucid-aethon.pages.dev/version.json | node -e "let d='';process.stdin.on('data',c=>d+=c).on('end',()=>{try{process.stdout.write(JSON.parse(d).build||'')}catch(e){process.stdout.write('')}})" || true)
+            echo "the carriers say ${CARRIED:-nothing}; the live site serves ${SERVED:-nothing readable}"
+            if [ -n "$CARRIED" ] && [ -n "$SERVED" ] && [ "$CARRIED" = "$SERVED" ]; then
+              echo "::notice title=Between cuts::this tree has moved since its last cut - its carriers name $CARRIED, which is what the site serves, and the bytes now derive $B. Nothing was deployed and nothing failed; the next cut writes $B."
+              echo "BETWEEN_CUTS=1" >> "$GITHUB_ENV"
+              echo "ALREADY_COVERED=1" >> "$GITHUB_ENV"
+              exit 0
+            fi
             echo "WHAT TO DO: this is not a code change. Run"
             echo "    node tools/release/lucid-stamp.mjs --dir lucid-web --build $B"
             echo "  then commit the carriers with the change that moved the id, and let the deploy run again."
