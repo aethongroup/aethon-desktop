@@ -42,5 +42,18 @@ for (const p of copies) {
   if (!same) fail++;
 }
 if (!copies.length) { console.log('FAIL no vendored copy was found, so this proved nothing about the apps'); fail++; }
+
+/* The store pages inline the helper rather than linking it, because the APK copies index.html as one file. So the
+   comparison is against the block between the markers, not against a sibling file. */
+for (const rel of ['almahdy-store-src/index.html', 'almahdy-store-src/index.src.html', 'almahdy-store-src/404.html']) {
+  const f = path.join(ROOT, rel);
+  if (!fs.existsSync(f)) continue;
+  const page = fs.readFileSync(f, 'utf8');
+  const m = page.match(/aethon:version-check:begin[\s\S]*?<script>\n([\s\S]*?)<\/script>/);
+  const same = !!m && crypto.createHash('sha256').update(m[1]).digest('hex') === crypto.createHash('sha256').update(fs.readFileSync(SOURCE, 'utf8')).digest('hex');
+  console.log((same ? 'PASS ' : 'FAIL ') + 'inlined block matches the source of truth: ' + rel);
+  if (!same) fail++;
+}
+
 console.log('web cadence: ' + pass + '/' + (pass + fail));
 process.exit(fail ? 1 : 0);

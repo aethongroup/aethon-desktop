@@ -203,7 +203,7 @@ body.dk:not(.t4):not(.t5):not(.t7) nav{background:#1c232b!important}body.dk:not(
 .mode{display:flex;gap:8px}.mode button{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;padding:12px;border-radius:14px;border:2px solid var(--bd);background:var(--c);color:var(--t);font-family:inherit;font-size:15px}.mode button.on{border-color:var(--ac);color:var(--ac);font-weight:700}
 body.t8 .grid{gap:18px}body.t8 .card,body.t8 .stat{margin-bottom:20px}body.t8 nav{padding:6px 8px;gap:8px}body.t8 nav button{margin:0}body.t8 main>.btn{margin-bottom:22px!important}body.t8 main{padding-bottom:110px}
 /* 9: rounded pill layout (like the green one), blue accent, near-black, 3D */
-body.t9 header{background:#12161b;border-radius:0 0 28px 28px;padding:18px 18px 22px;margin-bottom:6px;box-shadow:0 4px 0 #3a2208,0 8px 0 #24140a,0 20px 28px #000c,inset 0 2px 0 #ffffff40,inset 0 -3px 0 #00000030}
+body.t9 header{background:linear-gradient(135deg,var(--p0,#7a4a1c),var(--p1,#a9772f));border-radius:0 0 28px 28px;padding:18px 18px 22px;margin-bottom:6px;box-shadow:0 4px 0 #3a2208,0 8px 0 #24140a,0 20px 28px #000c,inset 0 2px 0 #ffffff40,inset 0 -3px 0 #00000030}
 body.t9 main{margin-top:6px;padding-bottom:120px}
 body.t9 .card,body.t9 .stat{border-radius:26px}
 body.t9 .btn{border-radius:30px}body.t9 .btn.s{border-radius:20px}body.t9 input,body.t9 select,body.t9 textarea{border-radius:16px}
@@ -283,7 +283,70 @@ button:disabled,.btn:disabled{opacity:.38;filter:saturate(.35);box-shadow:none!i
 .spin{display:inline-block;width:14px;height:14px;border:2px solid #0002;border-top-color:currentColor;border-radius:50%;animation:mhsp .8s linear infinite}@keyframes mhsp{to{transform:rotate(360deg)}}
 #ivd{position:relative}
 #ivd::-webkit-calendar-picker-indicator{opacity:0;position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
-</style><script>const PAL=[
+</style><!-- aethon:version-check:begin - inlined, not linked: the APK copies this page as one file, so a
+     sibling script would not travel with it. Source of truth: tools/web/version-check.js in
+     aethongroup/aethon-desktop; tests/web-cadence.cjs compares this block against it. -->
+<script>
+/* One version-document read for the web apps. THIS FILE IS THE SOURCE OF TRUTH; it is vendored into each app
+ * tree, because each app is served on its own and cannot reach a shared path.
+ *
+ * Why it exists (2026-12-22). Two things emptied the account's free Worker allowance for the second time in
+ * ten days. One was apps asking for the version document with a fresh timestamp on the URL, which no cache can
+ * ever answer - that is fixed at each call site. The other was that nothing in the web fleet had a cadence:
+ * every launch of every app asked, so even a revalidated 304 is a Worker request, and a 304 is cheaper than a
+ * document but it is not free. Only not asking is free.
+ *
+ * So: ask at most once per four hours, keep the ETag, and send it back so the first ask after the window is a
+ * 304 rather than a document. A 429 is remembered and is not retried here - a quota answer has an hour or more
+ * of life in it, and a page that retries it spends the rest of the allowance asking to be refused.
+ *
+ *   AethonVersionCheck.fetchDoc('version.json')              -> { kind: 'ok'|'skipped'|'not-modified'|'refused'|'error', doc }
+ *   AethonVersionCheck.fetchDoc('version.json', {manual:true}) -> the person asked, so it always asks
+ */
+(function (global) {
+  'use strict';
+  var KEY = 'aethon.versionCheck.v1';
+  var FOUR_HOURS = 4 * 3600 * 1000;
+
+  function readState() {
+    try { return JSON.parse(global.localStorage.getItem(KEY) || '{}') || {}; } catch (e) { return {}; }
+  }
+  function writeState(s) {
+    try { global.localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { /* private mode: ask again next load */ }
+  }
+  /* due() is the whole cadence rule, and it is a function so it can be tested without a browser. A refusal and
+     a check both start the same window: after a 429 the app is quieter than after a 200, not louder. */
+  function due(st, now, manual) {
+    if (manual) return true;
+    var last = Math.max(Number(st && st.lastCheckAt) || 0, Number(st && st.refusedAt) || 0);
+    if (!last) return true;
+    var age = now - last;
+    return !(age >= 0 && age < FOUR_HOURS);
+  }
+  function fetchDoc(url, opts) {
+    opts = opts || {};
+    var now = Date.now(), st = readState();
+    if (!due(st, now, !!opts.manual)) return Promise.resolve({ kind: 'skipped', doc: st.doc || null });
+    var init = { cache: 'no-cache' };
+    if (st.etag) init.headers = { 'If-None-Match': st.etag };
+    return global.fetch(url, init).then(function (r) {
+      if (r.status === 304) { writeState({ lastCheckAt: now, etag: st.etag || '', doc: st.doc || null }); return { kind: 'not-modified', doc: st.doc || null }; }
+      if (r.status === 429) { writeState({ lastCheckAt: st.lastCheckAt || 0, etag: st.etag || '', doc: st.doc || null, refusedAt: now, refusedStatus: 429 }); return { kind: 'refused', status: 429, doc: st.doc || null }; }
+      if (!r.ok) { return { kind: 'refused', status: r.status, doc: null }; }
+      var etag = '';
+      try { etag = (r.headers && r.headers.get && r.headers.get('etag')) || ''; } catch (e) { etag = ''; }
+      return r.json().then(function (doc) {
+        writeState({ lastCheckAt: now, etag: etag, doc: doc });
+        return { kind: 'ok', doc: doc };
+      });
+    }).catch(function (e) {
+      return { kind: 'error', error: String((e && e.message) || e), doc: null };
+    });
+  }
+  global.AethonVersionCheck = { fetchDoc: fetchDoc, due: due, KEY: KEY, FOUR_HOURS: FOUR_HOURS };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>const PAL=[
 [3,'ذهبي',42,.85,[36,100,24],[42,96,33]],
 [4,'عنابي',350,.8,[350,78,19],[347,65,36]],
 [5,'تركوازي',185,.85,[190,90,22],[184,85,32]],
@@ -469,26 +532,7 @@ function loadPersist(uid){curUid=uid;localStorage.setItem('mh_uid',uid);
  Q=JSON.parse(localStorage.getItem('mh_q_'+uid)||'[]');FL=JSON.parse(localStorage.getItem('mh_fl_'+uid)||'[]')}
 const saveQ=()=>{try{if(!curUid)return;localStorage.setItem('mh_q_'+curUid,JSON.stringify(Q));localStorage.setItem('mh_fl_'+curUid,JSON.stringify(FL))}catch(e){}};
 function recompute(){if(!SV){S=null;return}if(SV.me.role!='admin'){S=SV;return}const R=JSON.parse(JSON.stringify(SV));for(const q of Q){try{applyData(R,SV.me.name,{...q,force:true})}catch(e){}}S=viewS(R)}
-function setServer(j){if(!j||!j.me)return;SV=j;try{if(curUid){localStorage.setItem('mh_cache_'+curUid,JSON.stringify(j));/* WHEN the numbers were true. A cached screen without a time is a screen that lies about being current - main's instruction, 2026-12-22: "showing yesterday's numbers labelled as yesterday's is honest and instant". */localStorage.setItem('mh_cache_ts_'+curUid,String(Date.now()))}}catch(_){}recompute()}
-/* A BOUNDED WAIT AND A STAMP. Main's instruction of 2026-12-22: a person opening this app next to a truck does not care
-   that the server is cold - he cares that the screen has numbers on it, and that a screen of old numbers says it is old.
-   So: the cached state paints at once with the time it was taken, the refresh is bounded, and a failed refresh keeps the
-   old numbers and says so, with a retry. */
-/* Main's sentence, 2026-12-22, and the reason this ceiling exists at all: a failed request is handled and a request
-   that never answers is not. With the radio off the fetch fails fast and the offline path paints; with the store cold
-   the same fetch hangs, and before this ceiling the cover simply stayed down and the app showed its splash for the
-   whole window (gate run 51022692145: the page loaded, the bridge was up, stateTransfer=none, no state in 8 s, while
-   a warm launch in the same run answered at 579 ms). So the wait gets a ceiling and the ceiling gets a face. */
-var STATE_WAIT_MS=8000;
-function withTimeout(p,ms){return Promise.race([p,new Promise(function(_,rej){setTimeout(function(){rej(new Error('timeout'))},ms)})])}
-function stampCache(ts,failed){
- try{var el=document.getElementById('cstamp');
-  if(!el){el=document.createElement('div');el.id='cstamp';el.style.cssText='position:fixed;bottom:8px;left:8px;right:8px;z-index:9;text-align:center;font-size:12px;color:#b3a493;background:#000000a8;border-radius:10px;padding:5px 8px;direction:rtl';document.body.appendChild(el)}
-  var t=ts?new Date(ts):new Date();
-  var hh=('0'+t.getHours()).slice(-2),mm=('0'+t.getMinutes()).slice(-2);
-  el.textContent=(failed?'التحديث فشل — الأرقام دي من ':'آخر تحديث: ')+hh+':'+mm+(failed?' · اضغط للتحديث':'');
-  el.onclick=failed?function(){try{start()}catch(_){}}:null;
- }catch(_){}}
+function setServer(j){if(!j||!j.me)return;SV=j;try{if(curUid)localStorage.setItem('mh_cache_'+curUid,JSON.stringify(j))}catch(e){}recompute()}
 const ERR={price:'اكتب سعر الصنف قبل البيع',quota:'الحد اليومي خلص، اكتب أو سجّل بالصوت',cust:'البيع الآجل لازم تختار عميل',line:'فيه غلط في الأصناف',a:'المبلغ غلط',n:'الاسم ناقص',forbidden:'ماهوش مسموح',nocust:'العميل ماهوش موجود',noworker:'العامل ماهوش موجود',noitem:'الصنف ماهوش موجود',empty:'الفاتورة فاضية',conflict:'تعارض',dup:'الدفعة دي متسجلة خلاص، مامسجّلتهاش تاني'};
 const errmsg=e=>ERR[e]||'حصل غلط';
 function descOp(o){const it=n=>((SV&&SV.items.find(i=>i.id==o.id))||{}).n||'';switch(o.type){case 'sale':return 'فاتورة بيع '+(o.lines||[]).map(l=>((SV.items.find(i=>i.id==l.item)||{}).n||'')+' × '+l.q).join('، ');case 'stock':return (o.mode=='set'?'جرد ':'وارد ')+it()+': '+o.q;case 'setPrice':return 'سعر '+it()+': '+o.p;case 'custPay':return 'دفعة من عميل: '+o.a;case 'addCust':return 'إضافة عميل: '+o.n;case 'addItem':return 'صنف جديد: '+o.n;case 'log':return 'حركة عامل: '+o.a;case 'exp':return 'مصروف ('+(o.cat||'')+'): '+o.a;case 'addWorker':return 'عامل جديد: '+o.n;default:return 'تغيير'}}
@@ -736,11 +780,8 @@ function instCard(){
  return '<div class="card"><h3>نزّل البرنامج على الموبايل</h3>'+b+'</div>';
 }
 async function start(){askPersist();applyTheme();$('#nav').innerHTML='';netrep('page build '+BUILD+' start, bridge='+(window.AlmahdyProbe?typeof window.AlmahdyProbe.shell:'none'));drawShell();if(!window.__APPMODE)dropMark('browser-shell');/* in a browser the shell is on screen and the mark has done its job before the state is asked for; inside the wrapper the mark stays until the card has actually painted (shellReady), because dropping it on the DOM write is what left two frames of empty canvas in run 188 */if(DEMO){S=demo();tok='x';render();hideSpl();return}/* demo link is only for previews: without this the page's own opening mark never clears */
- if(tok){let shown=false;const c0=curUid&&localStorage.getItem('mh_cache_'+curUid);if(c0){try{SV=JSON.parse(c0);recompute();loadPersist(SV.me.id);if(!QS.get('tab')&&SV.me.start)tab=SV.me.start;entryEnd();render();stampCache(localStorage.getItem('mh_cache_ts_'+curUid),false);shown=true;hideSpl();maybeWelcome()}catch(_){SV=null;S=null}}
- if(tok&&!shown){/* a session and nothing cached yet: paint the frame with a loading line rather than leave the screen
-   empty while a cold server wakes up. This is the first open on a new phone, which is exactly the Sheikh's first open. */
-  try{$('#m').innerHTML='<div class="card"><div class="mut">بيحمّل…</div></div>';hideSpl();pgrep('loading card painted ms='+_ms())}catch(_){}}
- let WHY='srv';try{const r=await withTimeout(api('state'),STATE_WAIT_MS);if(r.s==200){loadPersist(r.j.me.id);setServer(r.j);stampCache(Date.now(),false);/* الحالة وصلت من السيرفر: الخط ده هو اللي بيقولها، وبمدة من أول الصفحة. الـgate بيقيس المدة من السطر ده بدل ما يخمّن من الشاشة، ومن غير سطر اسمه واضح مفيش حد يعرف إذا كانت وصلت ولا لأ. */try{pgrep('data ready ms='+_ms())}catch(_){}if(!shown&&!QS.get('tab')&&r.j.me&&r.j.me.start)tab=r.j.me.start;setSt(true);entryEnd();render();flush();hideSpl();maybeWelcome();return}WHY=(r.j&&r.j.error=='html')?'bad':'srv';throw new Error('state')}catch(e){if(tok){if(shown){setSt(false,WHY);stampCache(localStorage.getItem('mh_cache_ts_'+curUid),true);return}const c=curUid&&localStorage.getItem('mh_cache_'+curUid);if(c){try{SV=JSON.parse(c);recompute();try{pgrep('state from cache ms='+_ms())}catch(_){}loadPersist(SV.me.id);if(!QS.get('tab')&&SV.me.start)tab=SV.me.start;setSt(false,WHY);entryEnd();render();hideSpl();return}catch(_){}}hideSpl();$('#m').innerHTML='<div class="card">'+(WHY=='bad'?'السيرفر رجّع رد مش مفهوم. استنى شوية وجرّب تفتح التطبيق تاني.':'مافيش اتصال، وده أول فتح على الموبايل ده. افتح التطبيق مرة وإنت متصل بالنت.')+'</div>'}return}}
+ if(tok){let shown=false;const c0=curUid&&localStorage.getItem('mh_cache_'+curUid);if(c0){try{SV=JSON.parse(c0);recompute();loadPersist(SV.me.id);if(!QS.get('tab')&&SV.me.start)tab=SV.me.start;entryEnd();render();shown=true;hideSpl();maybeWelcome()}catch(_){SV=null;S=null}}
+ let WHY='srv';try{const r=await api('state');if(r.s==200){loadPersist(r.j.me.id);setServer(r.j);/* الحالة وصلت من السيرفر: الخط ده هو اللي بيقولها، وبمدة من أول الصفحة. الـgate بيقيس المدة من السطر ده بدل ما يخمّن من الشاشة، ومن غير سطر اسمه واضح مفيش حد يعرف إذا كانت وصلت ولا لأ. */try{pgrep('data ready ms='+_ms())}catch(_){}if(!shown&&!QS.get('tab')&&r.j.me&&r.j.me.start)tab=r.j.me.start;setSt(true);entryEnd();render();flush();hideSpl();maybeWelcome();return}WHY=(r.j&&r.j.error=='html')?'bad':'srv';throw new Error('state')}catch(e){if(tok){if(shown){setSt(false,WHY);return}const c=curUid&&localStorage.getItem('mh_cache_'+curUid);if(c){try{SV=JSON.parse(c);recompute();try{pgrep('state from cache ms='+_ms())}catch(_){}loadPersist(SV.me.id);if(!QS.get('tab')&&SV.me.start)tab=SV.me.start;setSt(false,WHY);entryEnd();render();hideSpl();return}catch(_){}}hideSpl();$('#m').innerHTML='<div class="card">'+(WHY=='bad'?'السيرفر رجّع رد مش مفهوم. استنى شوية وجرّب تفتح التطبيق تاني.':'مافيش اتصال، وده أول فتح على الموبايل ده. افتح التطبيق مرة وإنت متصل بالنت.')+'</div>'}return}}
  hideSpl();loginScreen()}
 function loginScreen(){$('#m').innerHTML='<div class="card"><h3>دخول</h3><div class="mut" id="enrNote" style="margin-bottom:10px">اكتب اسمك والرمز السري.<br>ولو دي أول مرة ليك، خلّي المدير يفتحلك التسجيل من شاشة المستخدمين.</div><input id="ln" placeholder="الاسم" autocomplete="username" autocapitalize="words" style="margin-bottom:8px"><input id="lp" type="password" inputmode="numeric" placeholder="الرمز السري" autocomplete="current-password"><button class="btn g" id="loginBtn" style="margin-top:10px" onclick="doLogin2()">دخول</button></div>'+legalFoot();netNote()}
 
@@ -2607,7 +2648,7 @@ function idCard(){try{
 /* كل التشخيص بيتقفل في النسخة اللي بتتبني للناس، وبيتفتح بس بـ build.py --diag. */
 const DIAG=false;
 (function(){try{
- new Promise(function(go){setTimeout(function(){try{afterFirstScreen(function(){go(fetch('/version.json?t='+Date.now(),{cache:'no-store'}))},600)}catch(e){go(Promise.reject(e))}},0)}).then(function(r){return r.json()}).then(function(j){
+ new Promise(function(go){setTimeout(function(){try{afterFirstScreen(function(){go(AethonVersionCheck.fetchDoc('/version.json'))},600)}catch(e){go(Promise.reject(e))}},0)}).then(function(r){return (r&&r.doc)||{}}).then(function(j){
   try{if(j&&(j.id||j.b))CID=String(j.id||j.b)}catch(e){}
   if(!j||!j.b||j.b===BUILD)return;
   if(sessionStorage.getItem('mh_fix')===j.b)return;
