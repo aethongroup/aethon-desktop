@@ -27,7 +27,72 @@ import urllib.request
 
 # Bindings that are configuration, not secrets, and that the API reports. A secret is never compared:
 # the API returns its name and never its value, and a name is all this needs.
+def declared_jsonc(config_path):
+    """wrangler.jsonc, which is what this fleet's Workers actually use.
+
+    JSON.parse does not accept the comments wrangler allows, so they are removed here - outside strings
+    only, because a `//` inside a URL is not a comment. A file this cannot parse is a could-not-run: a
+    parser that quietly skipped a section would report a declared var as absent.
+    """
+    try:
+        raw = open(config_path, encoding='utf-8').read()
+    except OSError as exc:
+        print(f'COULD-NOT-RUN: {config_path} could not be read ({exc})')
+        sys.exit(3)
+    out_chars, i, n, in_str, esc = [], 0, len(raw), False, False
+    while i < n:
+        c = raw[i]
+        nxt = raw[i + 1] if i + 1 < n else ''
+        if in_str:
+            out_chars.append(c)
+            if esc:
+                esc = False
+            elif c == '\\':
+                esc = True
+            elif c == '"':
+                in_str = False
+            i += 1
+            continue
+        if c == '"':
+            in_str = True
+            out_chars.append(c)
+            i += 1
+            continue
+        if c == '/' and nxt == '/':
+            while i < n and raw[i] != '\n':
+                i += 1
+            continue
+        if c == '/' and nxt == '*':
+            i += 2
+            while i + 1 < n and not (raw[i] == '*' and raw[i + 1] == '/'):
+                i += 1
+            i += 2
+            continue
+        out_chars.append(c)
+        i += 1
+    try:
+        cfg = json.loads(''.join(out_chars))
+    except Exception as exc:
+        print(f'COULD-NOT-RUN: {config_path} could not be parsed as JSONC ({exc}), so nothing was compared')
+        sys.exit(3)
+    out = {}
+    for v in (cfg.get('vars') or {}):
+        out[v] = 'var'
+    for item in ((cfg.get('durable_objects') or {}).get('bindings') or []):
+        if item.get('name'):
+            out[item['name']] = 'do'
+    for key, kind in (('kv_namespaces', 'kv'), ('d1_databases', 'd1'), ('r2_buckets', 'r2'), ('queues', 'queue')):
+        for item in cfg.get(key, []) or []:
+            if item.get('binding'):
+                out[item['binding']] = kind
+    for item in ((cfg.get('assets') or {}).get('binding') and [{'binding': cfg['assets']['binding']}] or []):
+        out[item['binding']] = 'assets'
+    return out
+
+
 def declared(config_path):
+    if config_path.endswith(('.jsonc', '.json')):
+        return declared_jsonc(config_path)
     try:
         import tomllib
     except ImportError:                                     # python < 3.11
@@ -135,9 +200,15 @@ def live(worker, account, live_file=None):
     return {b.get('name'): b.get('type', '?') for b in bindings if b.get('name')}
 
 
-def compare(worker, dec, liv):
-    live_only = sorted(k for k in liv if k not in dec)
+def compare(worker, dec, liv, allow=()):
+    """allow: names that are live-only ON PURPOSE - the ones --keep-vars exists to protect. They are named
+    in the output rather than dropped, because a difference that is not printed is a difference nobody
+    knows about."""
+    kept = sorted(k for k in liv if k not in dec and k in allow)
+    live_only = sorted(k for k in liv if k not in dec and k not in allow)
     decl_only = sorted(k for k in dec if k not in liv)
+    if kept:
+        print(f'kept by --keep-vars, not drift: {", ".join(kept)}')
     if not live_only and not decl_only:
         print(f'ok {worker}: {len(dec)} declared binding(s), {len(liv)} live, the same names')
         return 0
@@ -166,16 +237,43 @@ def self_test():
         ('config declares a var the worker lacks', {'bindings': [
             {'name': 'KEEP', 'type': 'plain_text'}]}, 1),
     ]
-    rc = 0
+    # JSONC: the shape this fleet's Workers use, with both comment forms and a // inside a URL
+    import tempfile as _tf
+    with _tf.NamedTemporaryFile('w', suffix='.jsonc', delete=False) as fh:
+        fh.write('{\n  // a line comment\n  "name": "x",\n  /* a block comment */\n'
+                 '  "vars": { "AH_MAKTAB": "0", "URL": "https://a//b" },\n'
+                 '  "durable_objects": { "bindings": [ { "name": "ROOM", "class_name": "Room" } ] }\n}\n')
+        jsonc_path = fh.name
+    dec_jsonc = declared(jsonc_path)
+    jsonc_ok = dec_jsonc.get('AH_MAKTAB') == 'var' and dec_jsonc.get('ROOM') == 'do' and dec_jsonc.get('URL') == 'var'
+    print(f'{"PASS" if jsonc_ok else "FAIL"} self-test: a wrangler.jsonc is read with its comments stripped '
+          f'and a // inside a string kept')
+    rc = 0 if jsonc_ok else 1
+    import contextlib as _cl, io as _io
+    _buf = _io.StringIO()
+    with _cl.redirect_stdout(_buf):
+        kept_rc = compare('fixture', {'A': 'var'}, {'A': 'plain_text', 'BRIDGE_URL': 'plain_text'},
+                          allow=['BRIDGE_URL'])
+    kept_ok = kept_rc == 0 and 'kept by --keep-vars' in _buf.getvalue() and 'BRIDGE_URL' in _buf.getvalue()
+    print(f'{"PASS" if kept_ok else "FAIL"} self-test: a var kept on purpose is named and does not fail the check')
+    rc |= 0 if kept_ok else 1
+    total, passed = 5, (2 if jsonc_ok and kept_ok else (1 if jsonc_ok or kept_ok else 0))
     for name, doc, want in cases:
         with tempfile.NamedTemporaryFile('w', suffix='.json', delete=False) as fh:
             json.dump({'result': doc}, fh)
             lf = fh.name
-        got = compare('fixture', dec, live('fixture', 'acct', lf))
+        # the fixture is SUPPOSED to drift, so its report is captured: a self-test that prints FAIL beside
+        # PASS reads as a failing test to everyone who scrolls past it
+        import contextlib, io
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            got = compare('fixture', dec, live('fixture', 'acct', lf))
         ok = (got == want)
         print(f'{"PASS" if ok else "FAIL"} self-test: {name} (exit {got}, wanted {want})')
         rc |= 0 if ok else 1
-    print(f'self-test: {3 if rc == 0 else 0}/3 - both directions of the drift are caught, and agreement passes')
+        passed += 1 if ok else 0
+    print(f'self-test: {passed}/{total} - both directions of the drift are caught, agreement passes, '
+          f'and a JSONC config is read rather than refused')
     return rc
 
 
@@ -187,7 +285,13 @@ def main(argv):
     if not cfg or not worker:
         print('usage: worker-vars-drift.py --config <wrangler.toml> --worker <name> [--account ID] [--live-file F]')
         return 2
-    return compare(worker, declared(cfg), live(worker, opt('--account', ''), opt('--live-file')))
+    account = opt('--account') or os.environ.get('CLOUDFLARE_ACCOUNT_ID') or os.environ.get('CF_ACCOUNT_ID') or ''
+    if not account and not opt('--live-file'):
+        print('COULD-NOT-RUN: no account id (--account, CLOUDFLARE_ACCOUNT_ID or CF_ACCOUNT_ID), so the '
+              'worker was never asked. An empty account id answers 404 and would read as a missing worker.')
+        return 3
+    allow = [x.strip() for x in (opt('--allow-live-only', '') or '').split(',') if x.strip()]
+    return compare(worker, declared(cfg), live(worker, account, opt('--live-file')), allow)
 
 
 if __name__ == '__main__':

@@ -215,13 +215,16 @@ jobs:
       - name: The live vars are the declared vars, or the difference has a name
         if: always() && env.HELD != '1'
         shell: bash
-        working-directory: alhayat-room
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: '958e5017e0e74e6858938ea978382ae9'
         run: |
           set -uo pipefail
-          node check/vars-vs-live.mjs --config deploy/wrangler.jsonc --script alhayat-room
+          # ONE CHECK FOR EVERY WORKER, not one per product: tools/release/worker-vars-drift.py reads both
+          # config shapes (wrangler.jsonc and wrangler.toml). BRIDGE_URL and BRIDGE_KEY are live-only on
+          # purpose - --keep-vars exists to protect them - so they are named rather than counted as drift.
+          python3 tools/release/worker-vars-drift.py --config alhayat-room/deploy/wrangler.jsonc \
+            --worker alhayat-room --allow-live-only BRIDGE_URL,BRIDGE_KEY
           rc=$?
           # 3 is could-not-run: the settings could not be read, so nothing about the vars was established.
           [ "$rc" -eq 3 ] && { echo "::warning::the live vars were not read, so this deploy cannot say they match the file"; exit 0; }
