@@ -52,5 +52,12 @@
    "tag": "eon-desktop-v1.12.25",
    "product": "eon"
   }
- ]
+ ],
+ "detector": {
+  "status": "superseded - the rooms lane owns detection for this defect; this copy is the record, not the check",
+  "pattern_used": "a URL followed by ';' then 'built by' inside the shell sentence: https?://[^\\s;]+;\\s*built by",
+  "scan": "the 100 releases of aethongroup/aethon-desktop, bodies only, 2026-12-22",
+  "what_it_would_miss": "a body malformed in a shape the pattern does not match - for example commits placed before the address, or the sentence split differently. The published body was found by asking for its tag, not by this pattern; the pattern only produced the draft list above.",
+  "handover": "the pattern and this list are for the rooms lane's detector, which scans every release rather than one tag. Do not add a second detector beside theirs."
+ }
 }
