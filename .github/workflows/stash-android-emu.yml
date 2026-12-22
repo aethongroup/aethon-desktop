@@ -224,6 +224,14 @@ jobs:
             APK_ABIS=$(python3 -c "import zipfile;print(' '.join(sorted({n.split('/')[1] for n in zipfile.ZipFile('stash.apk').namelist() if n.startswith('lib/') and n.count('/')>=2})))")
             echo "no stash-abis.txt in the artifact, so the ABIs were read out of the APK itself"
           fi
+          # A TOOL THAT IS NOT HERE MUST SAY SO, NOT EXIT 127. Measured 2026-12-22, runs 50983679454 and 50984163044:
+          # this step reached the ABI read and died with exit 127 and no line naming adb - the second missing tool on
+          # this workflow's first two real runs (unzip was the first). The check cannot look without adb, so it says
+          # that rather than letting a shell error stand in for a verdict about the app.
+          if ! command -v adb >/dev/null 2>&1; then
+            echo "COULD-NOT-RUN: adb is not on this runner, so the device's ABI could not be read and whether this APK can install here was not measured. Nothing is claimed about the APK."
+            exit 3
+          fi
           DEV_ABI=$(adb shell getprop ro.product.cpu.abi 2>/dev/null | tr -d '\r' | tail -1)
           echo "the APK carries: ${APK_ABIS:-<none>}"
           echo "the device is:   ${DEV_ABI:-<unreadable>}"
