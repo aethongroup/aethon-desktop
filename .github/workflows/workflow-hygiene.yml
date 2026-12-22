@@ -135,6 +135,17 @@ jobs:
       # and the guard's fixtures run first: a check that cannot fail is not a check.
       - name: No product tree carries a placeholder where artwork used to be
         run: bash tools/check-asset-shrink-all.sh
+      # The result check sees the tree afterwards; this sees the act, while the commit is the thing under
+      # review. 146 assets across four faces went to placeholders in one commit on 2026-12-21 and every check
+      # passed, because a placeholder and an icon are both a file with the right name. This one names the
+      # commit, the files and the bytes.
+      - name: The reader catches a bulk replacement before it judges this push
+        run: node tools/check-asset-collapse.mjs --fixtures
+      - name: No commit in this push replaced artwork in bulk
+        env:
+          BASE: ${{ github.event.before }}
+          HEAD: ${{ github.sha }}
+        run: bash tools/check-asset-collapse-push.sh
       # An updater that calls a refusal "offline" tells a person with full signal to check their internet.
       # The self-test runs first: it proves the check still catches the shape that hid two days of refusals,
       # including the Java shape EON shipped until 2026-12-19.

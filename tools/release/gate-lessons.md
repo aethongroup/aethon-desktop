@@ -5365,3 +5365,27 @@ Two things this cost, worth writing down so they are not paid twice:
   a declaration is not a silence. tools/asset-shrink-declared.json exempts a shrink only with a reason, and
   a declaration that matches nothing is reported as STALE - an exemption nobody is looking at is how a real
   placeholder gets a permanent pass.
+
+## The result check sees the tree; the change check sees the act
+
+2026-12-22. `tools/check-asset-shrink.mjs` finds a placeholder after it exists. The commit that created 146 of
+them - 9c83cc808..fff149cb5 on orion-web, "windows and mac windows read caption, menu row, then the app's
+rows" - changed 168 assets and lost 14,008,044 bytes of artwork across four faces (android 32, linux 40, mac
+36, win 38). Nothing in the fleet looked at a change as a change, so it went in.
+
+`tools/check-asset-collapse.mjs --base <sha> --head <sha>` reads a range and names every asset it touched,
+before -> after, and fails when three or more collapsed in one commit. Run against that commit it says:
+
+  9c83cc808..fff149cb5: 168 asset(s) changed, 146 collapsed, 14008044 bytes of artwork lost
+
+Two limits, said here so nobody trusts it for more than it does. A real redraw can be small - the FORGE
+launcher went from 21,801 bytes to a flat 1,878-byte mark and that was correct - so the threshold is a
+count, not a size, and a single deliberate replacement passes with its sizes printed. And a partial clone
+has the history without the bytes: every size reads missing, so both guards now refuse to measure one
+rather than reporting it clean. The orion-web clone that first read "1,545 assets clean" was a
+--filter=blob:none clone of a tree with 154 placeholders in it.
+
+A bounded wait is the same shape as a check that cannot look. When a workflow waits for something, compare
+the ceiling against the job's own timeout: a finalize wait whose ceiling equals the job timeout can never
+report, because the job is killed at the moment the wait would have spoken. That is the second one of those
+found in a day (desktop-release.yml, rooms lane).

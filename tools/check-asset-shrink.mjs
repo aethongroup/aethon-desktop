@@ -106,41 +106,76 @@ function scan(root, declaredPath, rootLabel) {
   }
   const assets = files.filter((f) => ASSET.test(f));
   const findings = [];
+  const unmeasured = [];
   const exempt = [];
   let checked = 0;
+
+  // Pass 1: which of these files are small now, and which commits touched each. One rev-list per small file
+  // is cheap; the blob sizes come back in a single batch below, so a tree with a thousand assets does not
+  // pay a thousand git invocations twice.
+  // One pass over the history to learn which commits touched which path: `git rev-list` per file is a full
+  // walk per file, and a tree with 644 small assets took a hundred seconds and told nobody anything.
+  const touched = new Map();
+  try {
+    const out = git(['log', '--all', '--name-only', '--format=@@%H'], root);
+    let cur = null;
+    for (const line of out.split('\n')) {
+      if (line.startsWith('@@')) { cur = line.slice(2).trim(); continue; }
+      if (!cur || !line.trim()) continue;
+      const arr = touched.get(line);
+      if (arr) arr.push(cur); else touched.set(line, [cur]);
+    }
+  } catch (e) { /* no history: every small file ends up unmeasured, which is not a pass */ }
+
+  const small = [];
   for (const rel of assets) {
     const abs = join(root, rel);
     if (!existsSync(abs)) continue;
     const now = statSync(abs).size;
-    if (now >= SMALL) { checked++; continue; }
-    // Its own history: every blob this path has ever held in this repository.
-    let raw = '';
-    try { raw = git(['log', '--all', '--raw', '--format=', '--', rel], root); } catch (e) { raw = ''; }
-    const blobs = new Set();
-    for (const line of raw.split('\n')) {
-      const m = line.match(/^:\d+ \d+ ([0-9a-f]+) ([0-9a-f]+) /);
-      if (m) { blobs.add(m[1]); blobs.add(m[2]); }
-    }
-    if (!blobs.size) { checked++; continue; }
-    let was = 0;
-    const list = [...blobs].join('\n');
-    try {
-      const out = execFileSync('git', ['cat-file', '--batch-check'], { cwd: root, input: list, encoding: 'utf8' });
-      for (const line of out.split('\n')) {
-        const parts = line.split(' ');
-        if (parts.length >= 3 && parts[2] !== 'missing') was = Math.max(was, Number(parts[2]) || 0);
-      }
-    } catch (e) { /* a blob it cannot read is not a size it can compare */ }
     checked++;
+    if (now >= SMALL) continue;
+    const commits = touched.get(rel) || [];
+    if (!commits.length) continue;
+    small.push({ rel, now, commits });
+  }
+
+  // Pass 2: the size of the blob each commit held at that path. Trees are always present in a blobless clone
+  // and blobs may not be, so a "missing" here is unreadable history, never a small file.
+  const queries = [];
+  for (const s2 of small) for (const c of s2.commits) queries.push(c + ':' + s2.rel);
+  const sizes = new Map();
+  if (queries.length) {
+    try {
+      const out = execFileSync('git', ['cat-file', '--batch-check'], { cwd: root, input: queries.join('\n'), encoding: 'utf8', maxBuffer: 1 << 28 });
+      const lines = out.split('\n');
+      for (let i = 0; i < queries.length && i < lines.length; i++) {
+        const parts = lines[i].split(' ');
+        sizes.set(queries[i], parts.length >= 3 ? (parts[2] === 'missing' ? null : Number(parts[2])) : null);
+      }
+    } catch (e) { /* every query stays absent, which reads as unmeasured below */ }
+  }
+
+  for (const s2 of small) {
+    let was = 0;
+    let unreadable = 0;
+    for (const c of s2.commits) {
+      const v = sizes.get(c + ':' + s2.rel);
+      if (v === undefined || v === null) unreadable++;
+      else was = Math.max(was, v);
+    }
+    // A blob that is not here is not a blob that was small. In a partial clone the history is present and the
+    // bytes are not, so a tree full of placeholders can read clean - measured 2026-12-22 on orion-web, where
+    // arc-l.svg went from 826,625 bytes to 338 and the check reported 1,545 assets clean.
+    if (unreadable) { unmeasured.push({ path: s2.rel, now: s2.now, unreadable }); continue; }
     if (was > WAS_BIG) {
-      if (declared.has(rel)) exempt.push(rel);
-      else findings.push({ path: rel, now, was });
+      if (declared.has(s2.rel)) exempt.push(s2.rel);
+      else findings.push({ path: s2.rel, now: s2.now, was });
     }
   }
   // A declaration that matches nothing is a stale exemption: either the file was fixed and the record was
   // not, or the declaration names a path this tree does not have. Both mean nobody is looking at it.
   const stale = [...declared.keys()].filter((k) => !exempt.includes(k));
-  return { root, findings, declared: exempt, badDeclarations, stale, checked };
+  return { root, findings, declared: exempt, badDeclarations, stale, checked, unmeasured };
 }
 
 if (has('fixtures')) process.exit(fixtures());
@@ -149,6 +184,13 @@ const label = ROOT === resolve('.') ? '.' : ROOT.split('/').pop();
 const r = scan(ROOT, DECLARED, label);
 if (r.couldNotRun) { console.log('COULD-NOT-RUN: ' + r.couldNotRun); process.exit(3); }
 if (!r.checked) { console.log('COULD-NOT-RUN: no tracked asset under ' + ROOT + ', so nothing was measured'); process.exit(3); }
+if ((r.unmeasured || []).length) {
+  console.log('COULD-NOT-RUN: ' + r.unmeasured.length + ' file(s) are small and their own history could not be '
+    + 'read here (' + r.unmeasured.slice(0, 3).map((u) => u.path).join(', ') + (r.unmeasured.length > 3 ? ', ...' : '')
+    + '). A partial clone has the history and not the bytes, so a placeholder would read as clean. Clone '
+    + 'without --filter, or fetch the blobs, and run again.');
+  process.exit(3);
+}
 if (JSON_OUT) {
   console.log(JSON.stringify(r, null, 1));
 } else {
