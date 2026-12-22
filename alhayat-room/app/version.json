@@ -1,9 +1,9 @@
 {
- "version": "1.5.138",
- "webVersion": "1.5.138",
+ "version": "1.5.139",
+ "webVersion": "1.5.139",
  "date": "2026-12-23",
  "notes": {
-  "ar": "لو المواد اتأخرت عن ثانية، الشاشة بتقول للطالب إنها في السكة - على الباب وعلى شاشة المواد - والجملة بتتشال أول ما توصل.",
-  "en": "If the subjects take longer than a second, the screen says they are on their way - on the door and on the subjects screen - and the sentence goes away the moment they arrive."
+  "ar": "أول رسالة في مكتب الطالب كانت بتترسم زي كارت كبير ١٤٠ بكسل وباقي الرسايل ٦٨ - دلوقتي كل الرسايل بنفس الوزن، وقايمة المواد زي ما هي.",
+  "en": "The first message in the student's office was drawn as a 140px card while every other message was 68 - the thread is one weight now, and the subject list is unchanged."
  }
 }
