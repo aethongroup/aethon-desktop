@@ -1479,3 +1479,19 @@ html[data-theme="light"] .ws .ws-out pre{background:#F7FAFE}
 .setlist .row{padding:12px 2px;border-bottom:1px solid var(--line)}
 .setlist .row:last-child{border-bottom:0}
 .setlist + .setlist{margin-top:2px}
+
+/* the picture row: avatar, then its name, then the three routes together on the leading edge */
+.picrow{justify-content:flex-start;gap:14px;border-bottom:0}
+.picrow .tx{text-align:start}
+#picCard .picbtns{display:flex;gap:8px;justify-content:flex-start;flex-wrap:wrap;padding:10px 2px 12px}
+/* the three routes are three buttons, not three columns: `flex:1 1 0` was stretching each one to a third of the row,
+   which is what put them at the far edges of the block instead of next to each other */
+#picCard .picbtns .btn-sm{flex:0 0 auto}
+
+/* ---------- a transparent button cannot carry dark text ----------
+   The demoted buttons in .second are transparent on purpose, but the treatment-5 rule paints them with the dark ink it
+   uses ON the mint fill, so the picture row's three routes were near-black text on a dark page: measured
+   rgb(6,20,14) on rgba(0,0,0,0). One rule decides both halves now. */
+.second .btn-sm, .second .btn-sm.ghost, .second .btn-sm.quiet, .second .btn-sm.plain, .second .go{
+  color:var(--txt) !important; border-color:var(--line-2) !important; background:transparent !important;
+}

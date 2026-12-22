@@ -1,9 +1,9 @@
 {
- "version": "1.5.113",
- "webVersion": "1.5.113",
+ "version": "1.5.116",
+ "webVersion": "1.5.116",
  "date": "2026-12-22",
  "notes": {
-  "ar": "شريط التابات على الكمبيوتر بقى على عمود المحتوى، وتقدمي مابقاش فيه زرار، والإعدادات بقت قائمة اختيارات.",
-  "en": "The desktop nav runs on the content column, تقدمي has no action, and settings is a list of choices."
+  "ar": "أزرار الصورة كانت نص غامق على خلفية شفافة، وبقت مقروءة.",
+  "en": "The picture buttons were dark text on a transparent background; they are legible now."
  }
 }

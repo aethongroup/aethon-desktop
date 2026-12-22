@@ -591,10 +591,13 @@ function camSheet() {
 }
 function picCard() {
   const nm = (LS.get("ah.name", "") || "?").trim();
-  return `<section class="card" id="picCard" style="margin-top:var(--gap-sect)">
-    <div class="row" style="border-bottom:0">
-      <div class="tx"><b>${t("pic_title")}</b><small>${t("pic_hint")}</small></div>
+  /* A ROW, WITH THE PICTURE FIRST. The avatar was at one edge and its own label at the other - a 780px gap between a
+     thing and its name on a desk screen - and the three routes to changing it were spread across the full width as if
+     they were three unrelated choices. They are one choice with three routes, so they sit together on one edge. */
+  return `<section class="sect setlist" id="picCard">
+    <div class="row picrow">
       <span class="avbig">${state.pic ? `<img src="${state.pic}" alt="">` : initialOf(nm)}</span>
+      <div class="tx"><b>${t("pic_title")}</b><small>${t("pic_hint")}</small></div>
     </div>
     <div class="picbtns">
       <button class="btn-sm ghost" id="picPhotos">${t("pic_photos")}</button>
@@ -1100,7 +1103,6 @@ function viewProgress() {
     </div>
     <aside class="hero-side">
       <div class="hs"><b>${o.minsLeft}</b><small>${t("mins_left")}</small></div>
-      <div class="hs"><b>${doneAll.length}</b><small>${t("lessons_done")}</small></div>
     </aside>
   </section>
   <div class="fold"><span>${t("under_rule_progress")}</span></div>`;
@@ -1177,9 +1179,11 @@ function viewSettings() {
   const upd = !!state.banner;
   const hero = `<section class="hero hero-band">
     <div class="hero-main">
-      <div class="hero-k">${upd ? escH(t("update_ready") + " · " + state.banner.version) : escH(t("account"))}</div>
-      <h2 class="hero-t" dir="auto">${upd ? escH(t("update_ready")) : escH(nm || t("guest"))}</h2>
-      <div class="hero-m">${escH(upd ? t("update_available_hint") : t("licence"))}</div>
+      <!-- the update is said ONCE, by the notice, and the action is in the header. This block is the account, which is
+           the thing on this screen that is his; it used to become a second, larger copy of the update sentence. -->
+      <div class="hero-k">${escH(t("account"))}</div>
+      <h2 class="hero-t" dir="auto">${escH(nm || t("guest"))}</h2>
+      <div class="hero-m">${escH(t("licence"))}</div>
     </div>
     <aside class="hero-side">
       <div class="hs"><b>${escH(APP_VERSION)}</b><small>${escH(t("version"))}</small></div>
