@@ -157,6 +157,28 @@ judge() { # version tag repo product
     echo "COULD NOT LOOK: no version was given, so nothing was compared"
     return 3
   fi
+  # ONE REQUEST WHEN ONE REQUEST IS ENOUGH. This asked the whole release list - a page per hundred releases -
+  # to answer a question about a single tag, and on 2026-12-22 that walk is what put the installation's API
+  # budget under water: the PRISM deploy's own read came back "(HTTP 403): API rate limit exceeded for
+  # installation", so the deploy could not judge itself. The tag is readable directly, and when it is
+  # published with an APK that one answer IS the verdict - the pass condition below is exactly that. The list
+  # walk stays, unchanged, for the refusal path, which genuinely needs the newest published build and every
+  # payload record in order to say what is wrong.
+  local _direct="" _drc=0
+  step "asking for $tag directly (one request)"
+  _direct=$(timeout -k 10 60 gh api "repos/$repo/releases/tags/$tag" 2>/dev/null) || _drc=$?
+  if [ "$_drc" = "0" ] && printf '%s' "$_direct" | bash "$(dirname "$0")/jqbody.sh" . >/dev/null 2>&1; then
+    local _draft _apk
+    _draft=$(printf '%s' "$_direct" | jq -r '.draft // false' 2>/dev/null)
+    _apk=$(printf '%s' "$_direct" | jq -r '[.assets[]?.name | select(endswith(".apk"))] | length' 2>/dev/null)
+    if [ "$_draft" = "false" ] && [ "${_apk:-0}" -gt 0 ]; then
+      # Named, not omitted: what this one request did not read is said out loud, so the line cannot be
+      # mistaken for a full comparison.
+      echo "version $version: payload not read, android yes, windows not read (read directly by tag)"
+      echo "PASS: $tag is published with an APK, so the version $version has a build behind it"
+      return 0
+    fi
+  fi
   # gh release list has no --json field for assets, and whether an APK is attached is half the fact:
   # a published release with no asset is a tag, not a build. The API returns both in one page.
   # Bounded. On 2026-12-16 the PRISM deploy hung here for twenty minutes and died on the step's own outer
@@ -327,6 +349,12 @@ EOF
     echo "FAIL $name -> exit $got, wanted $want"
     failed=$((failed+1))
   }
+  # A PUBLISHED TAG IS ONE REQUEST, NOT A WALK. This case is the economy fix and its proof: the list is
+  # empty, so before the direct read the check refused ("there is no tag and no published payload carries
+  # version ...") on a release that is published; after it, one request answers and it passes.
+  mkstub '[]' '' '{"draft":false,"assets":[{"name":"lucid-android-v1.10.2-release.apk"}]}'
+  rc=$(PATH="$STUB:$PATH" judge "1.10.2" "lucid-android-v1.10.2" "x/y" lucid >/tmp/vhr.out 2>&1; echo $?)
+  [ "$rc" = "0" ] || { echo "selftest FAILED: a published tag read directly did not pass (rc=$rc): $(tail -2 /tmp/vhr.out | tr '\n' ' ')"; failed=$((failed+1)); }
   rc=$(PATH="$STUB:$PATH" judge "" lucid-android-v1.9.97 x/y lucid >/tmp/vhr.out 2>&1; echo $?)
   st_case "a run with no version is COULD NOT LOOK" 3 "$rc" 'no version was given, so nothing was compared'
   printf '#!/usr/bin/env bash\necho "not json at all"\n' > "$STUB/gh"; chmod +x "$STUB/gh"
@@ -403,7 +431,7 @@ EOF
   grep -q 'version 1.10.10: payload no, android no, windows yes' /tmp/vhr.out || { echo "FAIL the line reports windows separately (got: $(grep '^version' /tmp/vhr.out))"; failed=$((failed+1)); }
   rm -rf "$STUB"
   if [ $failed -gt 0 ]; then echo "selftest FAILED: $failed case(s)"; exit 1; fi
-  echo "selftest passed: a published Android release passes, a payload without one refuses and names both halves, a commit-suffixed payload tag is read, the version is read from the release record however old the payload is, a listed record with no version is named and does not block, an unlisted one is a red naming its tag, a listed record that now names a version is a stale-list red, draft-only and absent refuse and name the newest published release, an unreadable list is COULD-NOT-LOOK"
+  echo "selftest passed: a published Android release passes, a payload without one refuses and names both halves, a commit-suffixed payload tag is read, the version is read from the release record however old the payload is, a listed record with no version is named and does not block, an unlisted one is a red naming its tag, a listed record that now names a version is a stale-list red, draft-only and absent refuse and name the newest published release, an unreadable list is COULD-NOT-LOOK, and a published tag is answered by one request instead of a walk of the whole list"
   exit 0
 fi
 
