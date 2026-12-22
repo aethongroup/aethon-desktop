@@ -339,7 +339,13 @@ jobs:
             GUARD_VN=$(bash tools/release/next-above-tree.sh "$TREE" "$NEXT" 2>&1) || GUARD_RC=$?
             case "$GUARD_RC" in
               0)
-                echo "next version $NEXT is above the tree's versionName $GUARD_VN ($TREE)"
+                # next == tree: the healthy state after a bump. The guard's own second line says so.
+                echo "$GUARD_VN"
+                ;;
+              5)
+                echo "NOT DISPATCHED: $PRODUCT's tree is at $GUARD_VN and the next version from the published tag is $NEXT, which is ABOVE the tree - the tree has not been bumped to the number a cut would publish, so the cut's own version gate would refuse it. Bump the tree, then this row closes the drift on its next run."
+                echo "action=nothing was dispatched: the next version from the published tag ($NEXT) is above the tree's versionName ($GUARD_VN), so the tree has not been bumped; a cut at $NEXT would be refused by the version gate" >> "$GITHUB_OUTPUT"
+                exit 0
                 ;;
               4)
                 echo "SKIPPED: $PRODUCT's newest published tag is $TAG, so the next version would be $NEXT, and the tree at $TREE is already at $GUARD_VN. A dispatch now would ask the version gate to publish $NEXT from a $GUARD_VN tree, which it refuses by design, so nothing was dispatched. The published pointer is behind the tree; this is not the drift being closed."

@@ -10,14 +10,53 @@
 # Publishing the drafts to make the arithmetic work would put a lower version live than the tree, which
 # is the lie that gate exists to stop - so the pointer is reported instead of obeyed.
 #
+# THE HEALTHY STATE IS next == tree, AND THIS USED TO REFUSE IT. A product is bumped and then cut: the published
+# pointer is one behind and the tree carries the next number, which is exactly what a cut needs. Measured
+# 2026-12-22 on PRISM: 1.0.154 was published, the tree was bumped to 1.0.155, and this script answered "not above
+# the tree" - the one state that means everything is ready to cut - so every bump needed a hand action, and a hand
+# action that recurs is a step somebody eventually skips.
+#
+# So the answer is three-way, and the two refusals stay distinct because they send a reader to two different fixes:
+#
+#   next == tree  ready      - dispatch. The tree carries the number the cut would publish.
+#   next <  tree  behind     - refuse: the published pointer is behind the tree. Publish or catch up the pointer.
+#   next >  tree  not bumped - refuse: the tree has not been bumped to the next version, so a cut would ask for a
+#                              number the tree does not carry, and the cut's own version gate would refuse it.
+#
 # usage: next-above-tree.sh <build.gradle> <next-version>
-# exit:  0 above      - the next version is greater than the tree's versionName; the tree's version is printed
-#        4 not above  - equal to or below it; the tree's version is printed, so the caller can name both
+# exit:  0 ready      - the next version is the tree's own versionName; the tree's version is printed
+#        4 behind     - the next version is BELOW the tree's versionName; the tree's version is printed
+#        5 not bumped - the next version is ABOVE the tree's versionName; the tree's version is printed
 #        3 could not run - the file is missing, or it declares no numeric versionName (LUCID's tree is
 #                        stamped at build time and carries "0.0.0-stamped-at-build", which is not a version
 #                        to compare against and must not be read as one)
 #        2 usage
 set -uo pipefail
+
+# ---- the three branches, each from its own fixture ---------------------------------------------------------
+if [ "${1:-}" = "--self-test" ]; then
+  ST=$(mktemp -d) || { echo "COULD-NOT-RUN: no temp dir"; exit 3; }
+  trap 'rm -rf "$ST"' EXIT
+  mk() { printf 'android {\n  defaultConfig {\n    versionCode 1\n    versionName "%s"\n  }\n}\n' "$2" > "$ST/$1.gradle"; }
+  mk at 1.0.155
+  mk stamped 0.0.0-stamped-at-build
+  bad=0; n=0
+  row() { # <name> <want rc> <must appear> <gradle> <next>
+    n=$((n+1)); local out rc=0
+    out=$(bash "$0" "$ST/$4.gradle" "$5" 2>&1) || rc=$?
+    if [ "$rc" -ne "$2" ]; then echo "SELF-TEST FAIL: $1 - exited $rc, wanted $2: $out"; bad=$((bad+1)); return 0; fi
+    case "$out" in *"$3"*) echo "PASS self-test: $1 (exit $rc)" ;; *) echo "SELF-TEST FAIL: $1 - never said '$3': $out"; bad=$((bad+1)) ;; esac
+  }
+  row "next equal to the tree is ready to cut" 0 "ready: next 1.0.155 is the tree's own versionName" at 1.0.155
+  row "next below the tree is the pointer being behind" 4 "behind: next 1.0.154 is below the tree's versionName 1.0.155" at 1.0.154
+  row "next above the tree is the tree not being bumped" 5 "not bumped: next 1.0.156 is above the tree's versionName 1.0.155" at 1.0.156
+  row "a stamped tree is not a version to compare" 3 "declares no numeric versionName" stamped 1.0.155
+  printf 'x\n' > "$ST/none.gradle"
+  row "a missing file is could-not-run, not a verdict" 3 "does not exist" none2 1.0.0
+  if [ "$bad" -ne 0 ]; then echo "SELF-TEST FAILED: $bad of $n case(s)"; exit 1; fi
+  echo "self-test: $n/$n - each of the three branches answers from its own fixture, and the two refusals say different things"
+  exit 0
+fi
 
 G=${1:-}
 NEXT=${2:-}
@@ -32,9 +71,16 @@ printf '%s' "$VN" | grep -qE '^[0-9]+(\.[0-9]+)*$' || {
 
 # sort -V orders 0.5.9 after 0.5.8 and 5.87.10 after 5.87.9; a plain string compare would not.
 NEWER=$(printf '%s\n%s\n' "$NEXT" "$VN" | sort -V | tail -1)
-if [ "$NEXT" = "$VN" ] || [ "$NEWER" != "$NEXT" ]; then
+if [ "$NEXT" = "$VN" ]; then
   echo "$VN"
+  echo "ready: next $NEXT is the tree's own versionName, so the tree carries the number a cut would publish"
+  exit 0
+fi
+if [ "$NEWER" != "$NEXT" ]; then
+  echo "$VN"
+  echo "behind: next $NEXT is below the tree's versionName $VN, so the published pointer is behind the tree and a cut at $NEXT would put a lower version live than the tree"
   exit 4
 fi
 echo "$VN"
-exit 0
+echo "not bumped: next $NEXT is above the tree's versionName $VN, so the tree has not been bumped to the next version and a cut at $NEXT would ask for a number the tree does not carry"
+exit 5
