@@ -34,6 +34,21 @@ import io
 import sys
 
 ACCENTS = ["#3fe0c6", "#12a894", "#35cbb4", "#7df0dd"]
+# How much sharp structure a frame needs before its own pixels say "drawn content". Measured on the two
+# frames that produced this rule: FERRY's 1.6% of sampled pixel pairs and NUR's 4.2%, against a splash's
+# handful of edges around a wordmark on a flat field.
+EDGE_DELTA = 60
+# THIS FLOOR IS TOO CLOSE TO THE LINE TO BE RELIED ON, AND THAT IS MEASURED RATHER THAN FELT. On
+# 2026-12-21 Al-Hayat Room's own frames measured 0.0092 (its AppImage), 0.0092 (its deb) and 0.0095
+# (the sandbox run's frame-first) against this 1.0% floor - every one of them a fully drawn page, every
+# one below the line. The structure signal is the fallback for a page whose accent cannot be read, and
+# on a dark page with thin Arabic text it does not fire at all. A product that needs it needs its floor
+# measured from its own frames; the number here is not a universal floor.
+MIN_EDGE_RATIO = 0.010
+HUE_TOLERANCE = 15      # degrees; a runtime accent is a hue, and the page draws it in tints and shades
+MIN_SATURATION = 0.25   # a grey has no hue to compare, so it can never be an accent pixel
+MIN_LIGHTNESS = 0.12
+MAX_LIGHTNESS = 0.94
 TOLERANCE = 40          # per channel, so the dial's antialiased edges count and a photograph does not
 SAMPLE_STEP = 2         # every second pixel: the same separation at a quarter of the work
 
@@ -66,32 +81,145 @@ def accents_from_theme(path, style):
     return out
 
 
+def hues_from_theme(path, style):
+    """The HUES a product declares for one look, in degrees.
+
+    A product whose accent is computed cannot be read as hex: Al-Hayat Room declares
+    `--accent:hsl(var(--h) var(--s) var(--l))` and sets `--h` at runtime, so its page draws in whatever
+    hue it chose at that launch. On 2026-12-21 that produced two frames of ONE version, both fully
+    drawn - the deb's in mint (165) and the AppImage's in purple (285) - and the checker, holding one
+    hex list, called the second one a surface. The accent was not missing; the reader could not see a
+    colour that is not written as a literal.
+
+    A product that ROTATES its accent declares the hues in a palette rather than a stylesheet: a `.js`
+    path is read as a palette, every `h: <number>` entry in it (Al-Hayat Room walks mint 165, green
+    142, teal 190, sky 214, gunmetal 210, purple 285 and resumes where it stopped).
+
+    Returns [] when the file or the look is not there, and the caller must treat that as not measured.
+    """
+    import re
+    try:
+        text = open(path, encoding="utf-8", errors="replace").read()
+    except OSError:
+        return []
+    out = []
+    if path.endswith(".js"):
+        for m in re.finditer(r'\bh\s*:\s*(\d+(?:\.\d+)?)', text):
+            h = float(m.group(1)) % 360.0
+            if h not in out:
+                out.append(h)
+        return out
+    css = text
+    if style:
+        blocks = [m.group(1) for m in re.finditer(r'html\[data-style="%s"\][^{]*\{(.*?)\}' % re.escape(style), css, re.S)]
+        if not blocks:
+            return []
+        css = "\n".join(blocks)
+    for m in re.finditer(r'--h\s*:\s*(\d+(?:\.\d+)?)\s*(?:deg)?\s*[;}]', css):
+        h = float(m.group(1)) % 360.0
+        if h not in out:
+            out.append(h)
+    for m in re.finditer(r'--accent(?:-hi)?\s*:\s*hsl\(\s*(\d+(?:\.\d+)?)', css):
+        h = float(m.group(1)) % 360.0
+        if h not in out:
+            out.append(h)
+    return out
+
+
+def hue_hit(rgb, hues, tolerance=HUE_TOLERANCE):
+    """Is this pixel drawn in one of the declared hues, at a saturation that means a hue at all?"""
+    import colorsys
+    r, g, b = [v / 255.0 for v in rgb]
+    h, l, sat = colorsys.rgb_to_hls(r, g, b)
+    if sat < MIN_SATURATION or not (MIN_LIGHTNESS <= l <= MAX_LIGHTNESS):
+        return False
+    deg = h * 360.0
+    for want in hues:
+        d = abs(deg - want) % 360.0
+        if d <= tolerance or d >= 360.0 - tolerance:
+            return True
+    return False
+
+
+def _require_pillow():
+    """Say what is missing instead of dying in a traceback.
+
+    Measured 2026-12-20 on Hygiene run 50599723177: the sweep reported this suite as
+    "Traceback (most recent call last): ... ModuleNotFoundError: No module named 'PIL'" - a red that
+    names a library rather than a defect, and one a reader has to decode. A check that cannot look must
+    not borrow the words of a failure (the same rule tools/brand/make-desktop-ico.py follows), so this
+    says COULD-NOT-RUN and exits 3 when Pillow is absent."""
+    try:
+        from PIL import Image  # noqa: F401
+    except ImportError as e:
+        print("COULD-NOT-RUN: Pillow is not installed (%s), so no frame was measured. Install it with "
+              "`python3 -m pip install pillow`; this script needs nothing else." % e)
+        raise SystemExit(3)
+
+
 def hex_rgb(value):
     v = value.strip().lstrip("#")
     return tuple(int(v[i:i + 2], 16) for i in (0, 2, 4))
 
 
-def measure(path, accents, step=SAMPLE_STEP):
+def measure(path, accents, hues=None, step=SAMPLE_STEP):
+    _require_pillow()
     from PIL import Image
     im = Image.open(path).convert("RGB")
     w, h = im.size
     px = im.load()
     wanted = [hex_rgb(a) for a in accents]
+    hues = list(hues or [])
     hits = 0
     colours = set()
+    edges = 0
+    pairs = 0
     for y in range(0, h, step):
+        prev = None
         for x in range(0, w, step):
             p = px[x, y]
             colours.add(p)
-            for q in wanted:
-                if (abs(p[0] - q[0]) <= TOLERANCE and abs(p[1] - q[1]) <= TOLERANCE
-                        and abs(p[2] - q[2]) <= TOLERANCE):
-                    hits += 1
-                    break
-    return {"width": w, "height": h, "accent": hits, "colours": len(colours)}
+            if any(abs(p[0] - q[0]) <= TOLERANCE and abs(p[1] - q[1]) <= TOLERANCE
+                   and abs(p[2] - q[2]) <= TOLERANCE for q in wanted) or (hues and hue_hit(p, hues)):
+                hits += 1
+            # Structure, not colour: a page is text, cards, rules and icons, so neighbouring pixels
+            # differ sharply all over it. A surface does not. This is the second signal, and it does not
+            # depend on knowing which colour a product draws in.
+            if prev is not None:
+                pairs += 1
+                if abs(p[0] - prev[0]) + abs(p[1] - prev[1]) + abs(p[2] - prev[2]) > EDGE_DELTA:
+                    edges += 1
+            prev = p
+    return {"width": w, "height": h, "accent": hits, "colours": len(colours),
+            "edges": edges, "edge_ratio": (edges / pairs) if pairs else 0.0}
 
 
-def judge(facts, min_accent, min_colours):
+def judge(facts, min_accent, min_colours, min_edge_ratio=MIN_EDGE_RATIO):
+    # TWO SIGNALS, AND EITHER ONE IS ENOUGH TO SAY "THIS IS DRAWN CONTENT".
+    #
+    # The accent count came first, and on 2026-12-19 it failed two working apps in one night: FERRY
+    # 0.1.18's linux frame scored 6 accent pixels and NUR 0.1.10's scored 1, while both frames were the
+    # products' own pages, fully drawn - the screenshots are the evidence against the verdict. The accent
+    # list is read from a stylesheet, and a page whose look moved, or whose accent lives in a file the
+    # reader did not open, scores zero while being perfectly painted.
+    #
+    # So structure is the second signal, and it asks nothing about colour: a page is text, cards, rules
+    # and icons, and neighbouring pixels differ sharply all over it. The colour floor stays, because it is
+    # what keeps a splash out - a wordmark on a flat field has a few hundred colours at most, and every
+    # frame measured here has thousands.
+    if facts["accent"] >= min_accent and facts["colours"] >= min_colours:
+        print("PASS: the frame looks like a page - %d sampled accent pixels (needs %d), "
+              "%d distinct colours (needs %d), %dx%d"
+              % (facts["accent"], min_accent, facts["colours"], min_colours, facts["width"], facts["height"]))
+        return 0
+    if facts["colours"] >= min_colours and facts.get("edge_ratio", 0.0) >= min_edge_ratio:
+        print("PASS: the frame is drawn content, read by structure rather than by the accent list - "
+              "%d distinct colours (needs %d) and %.1f%% of sampled pixel pairs differ sharply (needs "
+              "%.1f%%), while the accent count was %d of %d. The accent list is read from a stylesheet and "
+              "a page whose look moved can miss it; the structure cannot. %dx%d"
+              % (facts["colours"], min_colours, 100.0 * facts["edge_ratio"], 100.0 * min_edge_ratio,
+                 facts["accent"], min_accent, facts["width"], facts["height"]))
+        return 0
     if facts["accent"] < min_accent:
         print("FAIL: %d sampled pixels carry the page's accent and this needs %d, so the window is a "
               "surface and not the app's own content" % (facts["accent"], min_accent))
@@ -100,19 +228,17 @@ def judge(facts, min_accent, min_colours):
         print("FAIL: the frame holds %d distinct colours and this needs %d, so it is too flat to be the "
               "page" % (facts["colours"], min_colours))
         return 1
-    print("PASS: the frame looks like a page - %d sampled accent pixels (needs %d), "
-          "%d distinct colours (needs %d), %dx%d"
-          % (facts["accent"], min_accent, facts["colours"], min_colours, facts["width"], facts["height"]))
     return 0
 
 
 def self_test():
+    _require_pillow()
     from PIL import Image, ImageDraw
     import tempfile
     import os
     ok = total = 0
 
-    def case(name, build, want, min_accent=100, min_colours=2000, accents=None):
+    def case(name, build, want, min_accent=100, min_colours=2000, accents=None, hues=None):
         # A CASE MUST NOT SPEAK IN THE VERDICT'S VOICE. These cases exist to make the checker reject
         # something, so judge() prints "FAIL: 0 sampled pixels carry the page's accent ..." as its expected
         # behaviour - and on 2026-12-14 a lane grepped a job log for FAIL and reported those expected
@@ -127,7 +253,7 @@ def self_test():
         try:
             build(path)
             with contextlib.redirect_stdout(said):
-                got = judge(measure(path, accents or ACCENTS), min_accent, min_colours)
+                got = judge(measure(path, accents or ACCENTS, hues), min_accent, min_colours)
         finally:
             os.unlink(path)
         if got == want:
@@ -209,7 +335,11 @@ def self_test():
         Image.new("RGB", (400, 700), (143, 92, 18)).save(path)
 
     case("an amber page, judged by the amber accents", amber_page, 0, accents=derived)
-    case("the same amber page, judged by the shared teal default", amber_page, 1)
+    # THIS EXPECTATION MOVED ON 2026-12-19, and that is the fix, not a case being bent to fit it. A page
+    # drawn in a colour the theme does not declare used to be refused; two real pages were refused that way
+    # in one night while their frames showed them fully painted. The case now expects a pass BY STRUCTURE,
+    # and the case below it proves the colour floor still keeps a surface out.
+    case("the same amber page, judged by the shared teal default", amber_page, 0)
     case("a flat field in an allowed accent still fails", flat_amber, 1, accents=derived)
     case("a splash still fails against the derived accents", splash, 1, accents=derived)
     # FERRY's own floors (see ferry-desktop-open-check.sh): accent 1000, colours 300.
@@ -226,6 +356,70 @@ def self_test():
     case("FERRY floors: a splash with a small amber logo fails", splash_logo, 1, 1000, 300, derived)
     case("FERRY floors: a flat amber field fails on colours", flat_amber, 1, 1000, 300, derived)
     case("FERRY floors: an amber page passes", amber_page, 0, 1000, 300, derived)
+    # A COMPUTED ACCENT: the stylesheet declares a hue, not a hex, and the page draws in it.
+    hue_css_fd, hue_css = tempfile.mkstemp(suffix=".css")
+    os.close(hue_css_fd)
+    open(hue_css, "w").write(textwrap.dedent("""
+        html[data-style="plum"] { --h: 300; --s: 70%; --l: 58%; --accent: hsl(var(--h) var(--s) var(--l)); }
+        html[data-style="moss"] { --h: 120; --accent: hsl(var(--h) 60% 50%); }
+        html[data-style="literal"] { --accent: hsl(210 80% 55%); }
+    """))
+    read_hues = hues_from_theme(hue_css, "plum")
+    total += 1
+    if read_hues == [300.0] and hues_from_theme(hue_css, "moss") == [120.0] \
+            and hues_from_theme(hue_css, "literal") == [210.0] and hues_from_theme(hue_css, "nope") == []:
+        ok += 1; print("case ok      %-56s read %s" % ("a computed accent is read as its hue", read_hues))
+    else:
+        print("case WRONG   %-56s read %s" % ("a computed accent is read as its hue", read_hues))
+
+    def plum_flat(path):
+        # A SMOOTH FIELD AND ONE BLOCK, because a noisy fixture passes by structure whatever its hue -
+        # the first draft of this pair expected a failure and got a pass, which was the fixture speaking
+        # rather than the rule. Structure here stays under the floor, so the accent count decides.
+        im = Image.new("RGB", (400, 700))
+        px = im.load()
+        for y in range(700):
+            for x in range(400):
+                v = 18 + (y * 30) // 700
+                px[x, y] = (v, v, v + 4)
+        ImageDraw.Draw(im).rectangle((40, 300, 300, 400), fill=(203, 89, 203))
+        im.save(path)
+
+    def grey_page(path):
+        # SMOOTH, so structure cannot pass it: a noisy grey page passes by structure and would prove
+        # nothing about saturation. This one has a grey block where an accent block would be.
+        im = Image.new("RGB", (400, 700))
+        px = im.load()
+        for y in range(700):
+            for x in range(400):
+                v = 18 + (y * 30) // 700
+                px[x, y] = (v, v, v)
+        ImageDraw.Draw(im).rectangle((40, 300, 300, 400), fill=(128, 128, 128))
+        im.save(path)
+
+    # A ROTATING ACCENT: the hues live in a palette file, not in the stylesheet.
+    js_fd, js_path = tempfile.mkstemp(suffix=".js")
+    os.close(js_fd)
+    open(js_path, "w").write(textwrap.dedent("""
+        const PALETTE = [
+          { id: "mint",  h: 165, s: 65, l: 70.0 },
+          { id: "teal",  h: 190, s: 65, l: 70.0 },
+          { id: "purple", h: 285, s: 58, l: 78.0 }
+        ];
+        function paint(c) { root.style.setProperty("--h", c.h.toFixed(2)); }
+    """))
+    palette = hues_from_theme(js_path, "")
+    total += 1
+    if palette == [165.0, 190.0, 285.0]:
+        ok += 1; print("case ok      %-56s read %s" % ("a rotating accent is read as its palette", palette))
+    else:
+        print("case WRONG   %-56s read %s" % ("a rotating accent is read as its palette", palette))
+    case("a page drawn at the end of its palette", plum_flat, 0, 100, 30, [], palette)
+    case("a page drawn in its declared hue", plum_flat, 0, 100, 30, [], [300.0])
+    case("the same page against a hue it does not draw", plum_flat, 1, 100, 30, ["#3fe0c6"], [120.0])
+    case("a grey page is never an accent pixel", grey_page, 1, 100, 30, [], [300.0])
+    os.unlink(js_path)
+    os.unlink(hue_css)
     os.unlink(css)
     print("self-test: %d/%d cases behaved as they must (no line above is a verdict on any frame)" % (ok, total))
     return 0 if ok == total else 1
@@ -237,6 +431,8 @@ def main(argv):
     ap.add_argument("--accent", action="append", default=[])
     ap.add_argument("--profile", choices=["ferry"], help="one product's own accent source and floors, so every caller shares one definition")
     ap.add_argument("--accents-from", help="a stylesheet to read the accents from, with --style")
+    ap.add_argument("--hue", action="append", type=float, default=[], help="a hue in degrees the page may be drawn in (repeatable), for a product whose accent is computed")
+    ap.add_argument("--hues-from", help="a file that declares the hues: a stylesheet's --h/--accent, or a palette .js with h: entries")
     ap.add_argument("--style", default="", help="the data-style look whose accents --accents-from reads")
     ap.add_argument("--min-accent", type=int, default=100)
     # THE FLOOR IS CALIBRATED, AND THE NUMBERS ARE HERE SO IT CAN BE CHECKED RATHER THAN TRUSTED.
@@ -276,7 +472,10 @@ def main(argv):
                       % (a.accents_from, a.style))
                 return 3
             accents += found
-        facts = measure(a.frame, accents or ACCENTS)
+        hues = list(a.hue)
+        if a.hues_from:
+            hues += hues_from_theme(a.hues_from, a.style)
+        facts = measure(a.frame, accents or ACCENTS, hues)
     except Exception as e:  # noqa: BLE001 - any failure to read is "not measured"
         print("COULD-NOT-RUN: %s could not be read as an image: %s" % (a.frame, e))
         return 3
