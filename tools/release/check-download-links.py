@@ -45,7 +45,12 @@ PAGE_ANCHOR = re.compile(r'href="(https://(?:github\.com/[^"]*releases/download/
 #     (mac-arm64, mac-x64).
 # An exact key always wins, so a product or platform that appears in the feed under its own name is
 # matched under that name first and these are only consulted when nothing else answers.
-PRODUCT_ALIAS = {'sentrix': 'ident'}
+# The old name a rule still answers under. ORBIT is the name ORION shipped under, and the router keeps
+# /dl/orbit/* answering orion's assets so a link somebody already has keeps working; the feed has no orbit
+# rows because there is no orbit product. On 2026-12-22 that read as six links naming an asset nothing
+# named, and it refused a generation whose page and feed agreed with each other - the rule was right and
+# the alias was simply unknown here.
+PRODUCT_ALIAS = {'sentrix': 'ident', 'orbit': 'orion'}
 OS_ALIAS = {'mac-arm64': 'mac', 'mac-x64': 'mac-intel'}
 
 
