@@ -193,14 +193,44 @@ def ask_door(door, tries=2, timeout=20):
         try:
             req = urllib.request.Request(door, method='HEAD', headers={'user-agent': 'datum-link-check'})
             with urllib.request.urlopen(req, timeout=timeout) as r:
-                return r.status, r.geturl(), None
+                return r.status, r.geturl(), None, (r.headers.get('content-type') or '')
         except urllib.error.HTTPError as e:  # an HTTP answer, even a refusal, is the door answering
-            return e.code, door, None
+            return e.code, door, None, (e.headers.get('content-type') or '') if e.headers else ''
         except Exception as e:  # noqa: BLE001 - a network that cannot answer is not a dead link
             last = e
             if attempt + 1 < tries:
                 time.sleep(2)
-    return None, door, str(last)[:80]
+    return None, door, str(last)[:80], ''
+
+
+def door_verdict(door_ok, door_problems, door_unmeasured, asked):
+    """What the door pass means, as one decision: (exit code, sentence).
+
+    Main's rule, 2026-12-22, after 96 of 96 doors answered a quota refusal and the publisher froze the feed
+    for three hours:
+
+      - every door refused by the host with a quota answer (429, or 1027 in the body - the same response
+        spelled two ways) -> the link set is UNVERIFIED, not broken, and the publisher deploys;
+      - any door answering a bad status -> a dead link, whatever the others did;
+      - one door refused while the others answered -> a dead link too, which is the case the gate was built
+        for on 2026-12-13;
+      - otherwise the network did not answer for some doors -> could-not-measure.
+
+    Pure, so the three cases can be planted without a network.
+    """
+    if door_problems:
+        return 1, ('FAIL: %d door(s) the page hands out did not answer, so a person clicking them gets an '
+                   'error instead of a file' % len(door_problems))
+    quota = [u for u in door_unmeasured if 'quota' in u[2] or '1027' in u[2]]
+    if asked and door_ok == 0 and len(quota) == len(door_unmeasured) == asked:
+        return 0, ('UNVERIFIED, NOT BROKEN: %d of %d door(s) unmeasured: quota, not a door that refused a '
+                   'person. Every link the page hands out is the asset the feed names, and this generation '
+                   'deploys with the link check recorded as unverified rather than passed.' % (asked, asked))
+    if door_unmeasured:
+        return 3, ('COULD-NOT-MEASURE: %d door(s) could not be asked (%d of them a quota answer from the host, '
+                   'the rest transport), so this run says nothing about them'
+                   % (len(door_unmeasured), len(quota)))
+    return 0, 'every door the page hands out answered'
 
 
 def main(out=None):
@@ -416,7 +446,7 @@ def main(out=None):
         # reaches the network is a self-test that fails in a sandbox for a reason it is not testing.
         if not re.match(r'^https://(datum-dl\.pages\.dev|aethon-dl\.aethongroup\.workers\.dev)/gh/', door):
             continue
-        code, final, why = ask_door(door)
+        code, final, why, ctype = ask_door(door)
         if why is not None:
             door_unmeasured.append((product, os_name, why))
             continue
@@ -424,6 +454,22 @@ def main(out=None):
             door_ok += 1
         elif code in (301, 302, 303, 307, 308) or 'release-assets' in final or 'github' in final:
             door_ok += 1
+        elif code in (200, 206) and 'json' in ctype.lower():
+            # A FUNCTION ANSWERING JSON IS NOT A DOOR HANDING OUT A FILE. Cloudflare spells the quota answer
+            # as HTTP 429 with error code 1027 in the body, and the Worker's own allowance refusal can arrive
+            # as a 200 whose body is that JSON - so the body is read rather than the status believed.
+            try:
+                with urllib.request.urlopen(urllib.request.Request(
+                        door, headers={'user-agent': 'datum-link-check'}), timeout=20) as r:
+                    body = r.read(400).decode('utf8', 'replace')
+            except Exception:
+                body = ''
+            if '1027' in body:
+                door_unmeasured.append((product, os_name, 'answers a quota refusal (1027) from the host, not a '
+                                                          'door that refused a person'))
+            else:
+                door_problems.append(('%s/%s' % (product, os_name), door, 'answers JSON, not a file: %s'
+                                      % body[:80].replace(chr(10), ' ')))
         elif code == 429:
             # THE HOST REFUSED TO ANSWER US, WHICH IS NOT THE SAME AS THE DOOR BEING DEAD. On 2026-12-22
             # every one of 96 doors answered 429 - the account's Workers allowance - and this check printed
@@ -456,15 +502,19 @@ def main(out=None):
         for where, what, why in bad[:20]:
             print('  %s  %s  -- %s' % (where, what, why))
         return 1
-    if door_problems:
-        print('FAIL: %d door(s) the page hands out did not answer, so a person clicking them gets an error '
-              'instead of a file' % len(door_problems))
-        return 1
-    if door_unmeasured:
-        quota = sum(1 for _, _, why in door_unmeasured if 'quota' in why)
-        print('COULD-NOT-MEASURE: %d door(s) could not be asked (%d of them a 429 quota answer from the host, '
-              'the rest transport), so this run says nothing about them' % (len(door_unmeasured), quota))
-        return 3
+    asked = len([1 for _ in (sorted(rows.items()) if '--check-doors' in sys.argv else [])])
+    code, sentence = door_verdict(door_ok, door_problems, door_unmeasured, asked)
+    if code == 0 and not asked:
+        # The clean sentence for a tree that was not asked to reach the network, unchanged: this is the line
+        # the fixture self-test looks for, and the door sentence below only speaks for doors it asked.
+        print('every download link is the release asset the feed names for that product and platform, and '
+              'every door the page hands out answered')
+    else:
+        print(sentence)
+    if code == 0 and door_unmeasured:
+        print('::warning title=doors unverified (quota)::%d of %d door(s) unmeasured: quota - the deploy goes '
+              'out with an unverified link set, never the word pass' % (asked, asked))
+    return code
     print('every download link is the release asset the feed names for that product and platform, and '
           'every door the page hands out answered')
     return 0
@@ -476,6 +526,33 @@ def self_test():
     import contextlib
     import io
     import tempfile
+
+    # THE WHOLE-SET RULE, planted without a network. Three shapes decide whether the publisher deploys:
+    # all-quota deploys unverified, one-door-refused-while-others-answer does not, a bad status never does.
+    planted = [
+        ('all quota unmeasured deploys unverified',
+         dict(door_ok=0, door_problems=[],
+              door_unmeasured=[('a/w', 'x', 'answers 429 - a quota answer from the host'), ] * 3, asked=3), 0),
+        ('one door refused while two answered',
+         dict(door_ok=2, door_problems=[],
+              door_unmeasured=[('a/w', 'x', 'answers 429 - a quota answer from the host')], asked=3), 3),
+        ('a bad status is a dead link whatever the others did',
+         dict(door_ok=2, door_problems=[('a/w', 'x', 'answers 404')], door_unmeasured=[], asked=3), 1),
+        ('all quota but one transport unmeasured is not the all-quota case',
+         dict(door_ok=0, door_problems=[],
+              door_unmeasured=[('a/w', 'x', 'answers 429 - a quota answer from the host'),
+                               ('b/w', 'y', 'timed out')], asked=2), 3),
+        ('a 1027 body counts as quota',
+         dict(door_ok=0, door_problems=[],
+              door_unmeasured=[('a/w', 'x', 'answers a quota refusal (1027) from the host')] * 2, asked=2), 0),
+    ]
+    for label, kwargs, want in planted:
+        got, sentence = door_verdict(**kwargs)
+        if got != want:
+            failures += 1
+            print('FAIL self-test: %s -> exit %d, wanted %d (%s)' % (label, got, want, sentence[:90]))
+        else:
+            print('ok   self-test: %s -> exit %d' % (label, got))
 
     asset = 'https://github.com/aethongroup/aethon-desktop/releases/download/eon-desktop-v1.0.0/EON-Setup.exe'
     part_url = 'https://github.com/aethongroup/orion-os/releases/download/orion-v0.9.0-b158/orion-os-0.9-amd64.iso.7z.001'
