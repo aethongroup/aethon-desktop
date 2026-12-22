@@ -3,6 +3,11 @@
 # parse BOTH documented call forms. Its own proof, because a guard nobody has seen refuse is a guard nobody knows
 # works - and because the LUCID lane found the wrapper's --repo form broken while the guard itself was fine.
 set -u
+# A TOOL THAT IS NOT THERE IS NOT A WRONG ANSWER. Measured 2026-12-22 by tools/ci/lint-tool-absence.py: the two
+# cases below read node's output into a variable with the failure swallowed, so a machine without node turned
+# "could not run the guard" into "the guard did not refuse as unmeasured" - a red about the code for a fact
+# about the machine. node is asserted once, here, and its absence is could-not-run.
+command -v node >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no node on this machine, so the version-forward guard was never run and none of these cases was proved"; exit 3; }
 export GH_TOKEN="${GH_TOKEN:-$(cat /home/sandbox/.vault/github-pat-aethon-ci-agent-b4ca71/password 2>/dev/null || true)}"
 ok=1
 run() { node tools/release/assert-version-forward.mjs "$@" >/dev/null 2>&1; echo $?; }

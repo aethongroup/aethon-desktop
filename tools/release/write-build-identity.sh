@@ -18,6 +18,11 @@
 set -uo pipefail
 
 if [ "${1:-}" = "--self-test" ]; then
+  # A SELF-TEST THAT CANNOT LOOK MUST NOT REPORT A WRONG ANSWER. Measured 2026-12-22 by tools/ci/lint-tool-absence.py:
+  # this branch read jq's output into a variable and compared it, so a runner without jq produced an empty
+  # string and the case printed "FAIL: wrote build ''" - an absent tool wearing the words of a failed
+  # assertion. The tool is asserted first, and its absence is could-not-run, which is what it is.
+  command -v jq >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no jq on this machine, so the identity this test writes cannot be read back and nothing is proved"; exit 3; }
   T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; bad=0
   ok() { echo "PASS: $1"; }; no() { echo "FAIL: $1"; bad=$((bad+1)); }
   mkdir -p "$T/good/app"; printf '{"product":"prism","version":"1.0.62","build":"prism-v9f9f9f9"}' > "$T/good/app/version.json"
@@ -70,6 +75,10 @@ VJ=$(find "$SRC" -maxdepth 4 -path '*/app/version.json' -print -quit 2>/dev/null
 [ -n "$VJ" ] || VJ=$(find "$SRC" -maxdepth 3 -name version.json -print -quit 2>/dev/null || true)
 [ -n "$VJ" ] || { echo "COULD-NOT-RUN: $FROM carries no app/version.json, so it cannot say which build it is. No identity was written: a label from the arguments would agree with itself and prove nothing."; exit 3; }
 
+# AND THE SAME RULE IN THE SCRIPT PROPER: without python3 this read comes back empty, and the refusal below
+# would blame the packaged version.json for a fact about the machine. The tool is asserted first, so the
+# message names the thing that is actually wrong.
+command -v python3 >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no python3 on this machine, so the version.json inside $FROM was not read and no identity was written"; exit 3; }
 PV=$(python3 -c "import json,sys;d=json.load(open(sys.argv[1]));print(d.get('version',''));print(d.get('build',''));print(d.get('product',''))" "$VJ" 2>/dev/null)
 [ -n "$PV" ] || { echo "COULD-NOT-RUN: the version.json inside $FROM does not parse, so the build it names was not read"; exit 3; }
 GOT_V=$(printf '%s\n' "$PV" | sed -n 1p)
