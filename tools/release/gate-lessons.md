@@ -5669,3 +5669,21 @@ And a fix that lives inside such a file gets a marker with the commit that intro
 the file and fails when the marker is gone - tools/desktop/proof/workflow-fixes.test.mjs is that test, run on
 every push to main, and it names the commit and the reason on each line so the next reader restores the fix
 instead of deleting the check.
+
+## Two things every cut does before it dispatches (2026-12-23)
+
+Both learned the same night, both from a dispatch that was refused for a reason the dispatcher should have
+handled first.
+
+**The version order moves before the dispatch.** ferry-desktop.yml and ferry-android-release.yml both refuse a
+dispatch whose number the tree has not recorded - "FAIL: this dispatch says 0.1.20 but ferry/VERSION-ORDER says
+0.1.19. The file is the order" - and they are right to. So accepting a handoff means: land the commits, bump the
+order in the branch the cut builds from, push, and only then dispatch. A refusal is a check doing its job, not
+the way to discover the step.
+
+**An Android release is dispatched from main, with the commit named through the workflow's own ref input.** The
+phone leg's job runs in the `signing` environment, whose deployment branch policy allows exactly one branch:
+main. A dispatch from a product branch (ferry) is refused before a single step runs - the job fails two seconds
+after it starts, the log blob does not exist, and the only thing GitHub says is "BlobNotFound". Nothing is wrong
+with the workflow and the policy should not be loosened; the input exists for this. If the commit you want
+predates a bump, re-dispatch against the bumped commit rather than editing anything.
