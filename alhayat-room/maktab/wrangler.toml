@@ -13,6 +13,10 @@ database_id = "REPLACE_WITH_D1_ID"
 [ai]
 binding = "AI"
 
-# Demo traffic on the deployed workspace: one inbound message every few minutes.
-[triggers]
-crons = ["*/4 * * * *"]
+# NO CRON UNTIL THERE IS A DATABASE TO WRITE TO. This fired every four minutes into the same throw that answers
+# every /api route (env.DB is undefined, settings() is the first call), so the worker looked alive in any metric
+# that counts invocations while doing nothing but fail - about 360 failures a day, nobody watching. Turn it back
+# on in the same change that gives this worker a working store and proves the routes answer, and not before:
+# nothing should be scheduled to fail.
+# [triggers]
+# crons = ["*/4 * * * *"]

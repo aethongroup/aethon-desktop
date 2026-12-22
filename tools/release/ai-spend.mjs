@@ -1,6 +1,15 @@
 #!/usr/bin/env node
 /* Where the shared Workers AI allowance went, recorded where the call is made.
  *
+ * WHAT THE NUMBER IS AND IS NOT. Cloudflare publishes a free allocation of 10,000 neurons a day in its own unit.
+ * Every row here is our own estimate of that unit, computed from the published token rates and the tokens we
+ * counted at the call site. The two are not the same quantity and neither is a denominator for the other:
+ * measured 21 Dec 2026, Cloudflare refused this account's allocation (4006) while our estimate for the day stood
+ * at 5,691, and the account's own analytics recorded a day of 76,392 with no refusal at all. So a total printed
+ * beside "of 10,000" was a comparison between two different things, and it is what made an apparent 2x overage
+ * look like a policy question instead of a unit error. The only boundary evidence we can read is a call that
+ * answers after one that refused. The allocation itself is not readable with this account's token.
+ *
  * Why this exists: the account has 10,000 free neurons a day, shared by every DATUM product, and
  * nobody could say which product spent them. The account-wide count IS readable - Cloudflare's
  * `aiInferenceAdaptiveGroups` answers to the Workers+D1 token this repo already holds, and
@@ -193,7 +202,7 @@ function dayReport(day) {
     byProduct.set(r.product, p);
   }
   console.log(day + ': ' + rows.length + ' call(s) - ' + st.answered + ' answered, ' + st.refused + ' refused, '
-    + st.empty + ' empty; ' + neurons.toFixed(1) + ' neurons' + (unknown ? ' plus ' + unknown + ' with no published rate' : ''));
+    + st.empty + ' empty; ' + neurons.toFixed(1) + ' neurons estimated' + (unknown ? ' plus ' + unknown + ' with no published rate' : ''));
   for (const [code, n] of [...codes.entries()].sort((a, b) => b[1] - a[1])) console.log('  refused/failed code ' + code + ': ' + n);
   for (const [p, a] of [...byProduct.entries()].sort((x, y) => y[1].neurons - x[1].neurons)) {
     console.log('  ' + p.padEnd(22) + a.answered + ' answered, ' + a.refused + ' refused, ' + a.empty + ' empty, ' + a.neurons.toFixed(1) + ' neurons');
@@ -224,13 +233,15 @@ function report(days) {
   console.log(`Workers AI spend, last ${days} day(s), from ${LEDGER}`);
   console.log(`rates read ${RATES_READ_ON} from developers.cloudflare.com/workers-ai/platform/pricing`);
   console.log('');
-  console.log('product / route'.padEnd(34) + 'calls'.padStart(7) + 'neurons'.padStart(10) + 'share'.padStart(8) + 'errors'.padStart(8) + '  models');
+  console.log('product / route'.padEnd(34) + 'calls'.padStart(7) + 'est.neuron'.padStart(11) + 'share'.padStart(8) + 'errors'.padStart(8) + '  models');
   for (const [k, a] of [...by.entries()].sort((x, y) => y[1].neurons - x[1].neurons)) {
     const share = total ? Math.round((a.neurons / total) * 100) + '%' : '-';
-    console.log(k.padEnd(34) + String(a.calls).padStart(7) + a.neurons.toFixed(1).padStart(10) + share.padStart(8) + String(a.errors).padStart(8) + '  ' + [...a.models].join(', '));
+    console.log(k.padEnd(34) + String(a.calls).padStart(7) + a.neurons.toFixed(1).padStart(11) + share.padStart(8) + String(a.errors).padStart(8) + '  ' + [...a.models].join(', '));
   }
   console.log('');
-  console.log(`total booked: ${total.toFixed(1)} neurons of ${DAILY_FREE_NEURONS} free per day` + (unknown ? `, plus ${unknown} call(s) with no published rate (not counted as zero)` : ''));
+  /* NOT "of 10,000". The allowance is Cloudflare's, in Cloudflare's unit; this total is ours, from token counts.
+     See the header: a refusal has arrived while this total read 5,691 and not arrived on a day it read 76,392. */
+  console.log(`total booked: ${total.toFixed(1)} neurons estimated from published rates - not a share of Cloudflare's ${DAILY_FREE_NEURONS}-neuron free allocation, which is a different quantity and cannot be read with this token` + (unknown ? `, plus ${unknown} call(s) with no published rate (not counted as zero)` : ''));
   return 0;
 }
 

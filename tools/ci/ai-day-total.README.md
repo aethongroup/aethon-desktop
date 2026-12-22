@@ -17,7 +17,14 @@ mistakes that already reached other lanes.
    looks like; it does not mean nothing was spent.
 3. **The number is list-price equivalent, not what is left of the allocation.** It counts refused work too, so it
    can exceed the 10,000-neuron free allowance. Measured 2026-12-20: 12,693.2 for a day that was still running.
-4. **A day with no line is a day nobody read.** Nothing is inferred for it. The dispatch exists so a missed day can
+4. **This total and the free allocation are different quantities, and neither is a denominator for the other.**
+   The allocation is Cloudflare's own unit, capped at 10,000 a day; this line is the analytics total, which is
+   list-price equivalent and counts refused work. Measured 2026-12-21: a refusal (4006) arrived while the day's
+   own count stood at 5,691, and the account has recorded 76,392 in a day with no refusal. So a line here can be
+   five times the cap without a refusal, and a refusal can land at half of it. Do not print this number beside
+   "of 10,000" as if one measured the other, and do not use either to predict when the next refusal comes: the
+   only boundary evidence we can read is a call that answers after one that refused.
+5. **A day with no line is a day nobody read.** Nothing is inferred for it. The dispatch exists so a missed day can
    be read later; that is the only way a lost day is recovered, and it is a read, not a reconstruction.
 
 ## The mistake that made these rules
