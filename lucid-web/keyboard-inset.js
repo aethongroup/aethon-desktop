@@ -37,32 +37,27 @@
 
   function compute(o) {
     o = o || {};
-    var inner = num(o.innerHeight);
-    if (!inner) return 0;
-    var floor = inner * (o.minRatio == null ? FLOOR_RATIO : o.minRatio);
-    var ceil = inner * (o.maxRatio == null ? CEIL_RATIO : o.maxRatio);
+    /* THE HEIGHT THE CSS ACTUALLY LAYS OUT AGAINST, not the window's. Measured on the phone: at 360 CSS px
+       the window and the layout box agree and the composer sat correctly on the keyboard; at 411 the shell
+       resizes the WebView window, innerHeight drops to the keyboard's top edge, and the page's layout box
+       stays the full screen - so the composer was laid out at the bottom of a 1920-tall box and sat behind
+       the keys, while every other number looked right. documentElement.clientHeight is the box the CSS uses,
+       and comparing the visual viewport against IT is correct in both shapes: when the box shrinks with the
+       window the difference is already zero, and when it does not the lift is still needed. */
+    var layout = num(o.layoutHeight) || num(o.innerHeight);
+    if (!layout) return 0;
+    var floor = layout * (o.minRatio == null ? FLOOR_RATIO : o.minRatio);
+    var ceil = layout * (o.maxRatio == null ? CEIL_RATIO : o.maxRatio);
 
-    /* THE WINDOW ALREADY SHRANK, SO THE KEYBOARD IS ALREADY ACCOUNTED FOR.
-       This is the other half of the same measurement. When the shell resizes the window instead of
-       leaving it alone, the layout viewport is already short by the keyboard, and lifting the composer
-       again counts it twice: on the phone, run 51049050695, the row moved 1137px for an 872px keyboard
-       and left a third of the screen dead between the field and the keys. A window that is materially
-       shorter than the tallest one this page has seen is a window the keyboard has already been taken
-       out of, so the answer here is zero and the layout's own shrink does the work. */
-    var resting = num(o.restingHeight);
-    if (resting && inner < resting * (o.shrinkRatio == null ? SHRINK_RATIO : o.shrinkRatio)) return 0;
-
-    /* The visual viewport is the source that cannot lie low: the layout viewport stays put while the
-       keyboard opens, and the visual viewport is what is left above it. */
     var vvHeight = num(o.vvHeight);
     var vvTop = num(o.vvOffsetTop);
-    var lift = vvHeight > 0 ? Math.max(0, inner - vvHeight - vvTop) : 0;
+    var lift = vvHeight > 0 ? Math.max(0, layout - vvHeight - vvTop) : 0;
 
-    /* The shell's claim is used when it is plausible and the viewport says nothing. A value above the
-       ceiling is discarded rather than clamped: clamping 268079 to 680 would lift the composer by a
-       number nobody measured. */
+    /* The shell's claim is used only when the viewport says nothing, and a value above the ceiling is
+       discarded rather than clamped: clamping 268079 to 680 would lift the composer by a number nobody
+       measured. */
     var shell = num(o.shellIme);
-    if (shell > 0 && shell <= ceil && shell > lift) lift = shell;
+    if (lift === 0 && shell > 0 && shell <= ceil) lift = shell;
 
     if (lift < floor) return 0;
     if (lift > ceil) lift = ceil;
@@ -74,13 +69,6 @@
     var root = doc.documentElement;
     var last = null;
     var timer = null;
-    /* THE BASELINE IS THE LAST HEIGHT SEEN WITH NOTHING FOCUSED, not the tallest ever seen.
-       The tallest-ever baseline is right on a full-screen app and wrong in split-screen or a freeform
-       window: there the window is already short with no keyboard, so every height reads as a shrink and
-       the page adds zero even when the keyboard is up and the shell did not resize - the composer sits
-       under the keys again. The last unfocused height is a baseline that survives both shapes: a
-       further shrink from it is a keyboard, and a window that is merely short is not. */
-    var resting = 0;
     var focused = false;
 
     function shellIme() {
@@ -90,11 +78,9 @@
 
     function apply() {
       var vv = win.visualViewport;
-      if (!focused) resting = win.innerHeight;
-      if (!resting) resting = win.innerHeight;
       var lift = compute({
+        layoutHeight: root.clientHeight,
         innerHeight: win.innerHeight,
-        restingHeight: resting,
         vvHeight: vv ? vv.height : 0,
         vvOffsetTop: vv ? vv.offsetTop : 0,
         shellIme: shellIme()
