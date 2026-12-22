@@ -4938,3 +4938,65 @@ to each other. So the shape of every check here is: each input says whether it w
 green only when every input was taken and they agree. Anything else is UNMEASURED and is named as such - "2 of 3
 readings were taken" is not a pass, and it is the shape the fleet will be in for a while, which is exactly why it
 must not be able to look like one.
+
+## A comparison whose inputs are all refusals is not a comparison.
+
+Measured 2026-12-22 on `tools/release/surface-parity.mjs`, on its first run. The script reads three things about a
+product - the id its tree derives, the id its host serves, the id inside the APK on its release route - and prints
+them side by side. Two products came back with all three readings COULD-NOT-RUN, and it printed `agree : all three
+readings name the same build`. Three refusals had been compared with each other, found equal, and reported as the
+one thing they were not: a measurement.
+
+  a comparison whose inputs are all refusals is not a comparison, and equality of two unknowns is not agreement.
+
+The same sentence covers the zero, the count without a reason, and this. A zero is a number only when the thing that
+counts is known to have looked; a count is evidence only when it says what it counted; two unknowns are equal only
+to each other. So the shape of every check here is: each input says whether it was taken, and a product is called
+green only when every input was taken and they agree. Anything else is UNMEASURED and is named as such - "2 of 3
+readings were taken" is not a pass, and it is the shape the fleet will be in for a while, which is exactly why it
+must not be able to look like one.
+
+## Before trusting a comparison, say what each side is.
+
+Same script, same first run. It compared the APK's version number with whatever the host's marker said, so LUCID's
+1.10.115 was compared with `vf3c3f40` and the difference was printed as a disagreement. The host's marker is a
+release number on the products that ship one (`alhayat-room-web-1.5.63`) and a content id on the products that do
+not (`vf3c3f40`); a version and a content id are not two readings of one fact, and their difference means nothing.
+
+  if the two sides are not the same kind of thing, the comparison is a refusal, not a result.
+
+This is the same family as the check that counted commits and printed "a deploy may be running", and as the digest
+that was right at the last release: a ruler answering a slightly different question, plausibly. Name what each side
+is before comparing them; where a product does not offer the kind of name the comparison needs, that is a reading
+the product does not offer, not a defect it has.
+
+## Drift is the expected consequence of a cut that only happens when a person remembers.
+
+Measured 2026-12-22 across the fleet: LUCID's package carried `v1b1e885` while its site served `vf3c3f40`, PRISM's
+`vc7d738d` against `v76e9376`, IDENT's `veac6a49` against `vbb69319`, EON's `1.12.34+948361e8` against `6eca25e7`.
+Four products where the thing on the phone is not the thing on the web, and none of them was a mistake anybody made:
+a cut that waits for a person drifts by exactly as much as the time since the last person.
+
+  every one of these - the version spread, the stale APK, the digest that was right at the last release - is the
+  same defect: a rule that was enforced by memory.
+
+The remedy is never a reminder. It is a mechanism: the payload deploy dispatches the cut, the cut carries the
+payload it was built from, and a check reads all three afterwards and says which disagree.
+
+## A product missing from the matrix is not a product without drift, it is a product nobody looked at.
+
+PRISM and IDENT were absent from `web-drift.yml`'s matrix until 2026-12-22. Their packages had drifted and no run
+had ever measured them, and the absence read as quiet rather than as blindness - the verdict line said "4 clean, 2
+drifted, 6 not measured, of 12 rows", and nothing in it pointed at the two products that had no row at all. A
+matrix is a list of what is watched; what is not on it is not covered, and coverage that is never counted is
+indistinguishable from coverage that is passing.
+
+## Every workflow that has a gate must watch the inputs the gate reads.
+
+CORTEX's site deploy refuses when `cortex/desk-src/app` is out of step with `cortex/site-src/public`, and
+`cortex/desk-src/app/**` was not in that workflow's push paths. Measured 2026-12-22: two deploys failed on the
+gate, the site served `v3f52d30` while its tree derived `v20819c7` for over eight hours, and the commit that put the
+two back in step triggered nothing at all. The fix waited for a person to dispatch, which is the same defect as the
+gate itself.
+
+  a gate whose input is not watched by its own workflow turns a five-minute fix into a remembered step.

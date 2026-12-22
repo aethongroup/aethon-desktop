@@ -10,8 +10,16 @@ name: CORTEX site against its own tree
 # when one byte of the shell moves and cannot be moved by a commit anywhere else in the repo.
 #
 # The measure is commits, not time. A site can sit still for a week and be correct; time is not what goes
-# stale. So the verdict is "the ids differ AND more than GRACE commits have touched the site since the last
-# successful deploy" - the grace window is for a deploy that is still in flight, not for a site that is old.
+# stale. So the verdict is "the ids differ AND no deploy of these commits is currently running".
+#
+# The window used to be a count instead: fewer than GRACE commits since the last successful deploy was reported
+# as DEPLOYING, on the reasoning that a deploy might be in flight. Measured 2026-12-22, it reported
+# "DEPLOYING: served v3f52d30, tree vb9ff573, 1 site commit(s) since 6ae52b09" at 02:47Z while two deploys had
+# already concluded failure (02:31Z and 03:06Z) and the site had served the older bytes since 17:31Z the day
+# before. The question it answered was "has anything landed recently"; the question it printed was "a deploy may
+# be running". Those are almost the same words and not the same fact, so it now asks the second one directly:
+# is there a run of this workflow in progress or queued right now. A grace window that cannot see the thing it
+# is being gracious about is a delay, not a grace.
 #
 #   in step     the served build is the tree's build
 #   DEPLOYING   the ids differ, but few enough site commits have landed since the last successful deploy
@@ -103,10 +111,25 @@ jobs:
           n=$(git rev-list --count "$last..HEAD" -- cortex/site-src/public cortex/site-src/functions)
           echo "the last successful deploy was ${last:0:8}; $n commit(s) have touched the site since"
 
-          if [ "$n" -lt "$GRACE" ]; then
-            echo "DEPLOYING: served $live, tree $tree, $n site commit(s) since ${last:0:8} - within the $GRACE-commit window, so a deploy may be in flight"
-            exit 0
-          fi
+          # IS A DEPLOY RUNNING, OR DID ONE JUST STOP? Ask about a run, because that is what the verdict prints.
+          # A run that has not finished is the only thing that makes "a deploy may be in flight" true; the commit
+          # count says how much has landed, which is a different fact and stays in the message for context.
+          RUNS=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$WF/runs?per_page=40" \
+                   --jq '[.workflow_runs[] | select(.status=="in_progress" or .status=="queued" or .status=="waiting" or .status=="pending") | "\(.id) \(.status) \(.head_sha[0:8])"] | .[0] // ""' 2>/dev/null || true)
+          case "$RUNS" in
+            '')
+              # No live run. Fall through to BEHIND below rather than to a green that claims one is in flight.
+              ;;
+            [0-9]*)
+              RID=${RUNS%% *}; REST=${RUNS#* }; RSTATUS=${REST%% *}; RSHA=${REST##* }
+              echo "DEPLOYING: served $live, tree $tree, $n site commit(s) since ${last:0:8}, and run $RID is $RSTATUS on $RSHA"
+              exit 0
+              ;;
+            *)
+              # An API error is not an absence of runs, and it is not a deploy either.
+              notmeasured "the workflow's run list could not be read (got '$(printf '%s' "$RUNS" | head -c 80)'), so whether a deploy is in flight is unknown"
+              ;;
+          esac
 
           echo "::error::CORTEX's site is behind its own tree: the host serves $live, the committed tree derives $tree, and $n commit(s) have touched cortex/site-src since ${last:0:8} deployed. Either the deploy did not run or it did not publish this tree."
           echo "BEHIND: served $live, tree $tree, $n site commit(s) since ${last:0:8}"
