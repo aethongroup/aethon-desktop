@@ -30,14 +30,25 @@ NAMESPACE_READ = re.compile(r'window\s*\.\s*([A-Z][A-Z0-9_]{2,})\b')
 
 
 def loader_namespace(text):
-    """The namespace the app reads. A name in caps is a language dictionary; the first one the loader mentions is
-    the one it loads, and if it mentions none this returns None - which is a could-not-look, not a pass."""
-    seen = []
+    """The namespace the app reads: the caps name it mentions MOST OFTEN.
+
+    THE FIRST ONE IS NOT THE ANSWER, and assuming it was cost a false red on the first run: lucid-web's index.html
+    mentions window.LUCID_T before window.LUCIDTR, so the first-name rule reported every correct pack as defining
+    the wrong namespace. A dictionary is read many times and a constant once or twice, so the count separates them.
+    When the top two are tied, or the top is mentioned only once, this returns None and the caller must name the
+    namespace with --expect: a guess here produces a red about the wrong thing, which is worse than asking."""
+    counts = {}
     for m in NAMESPACE_READ.finditer(text):
-        name = m.group(1)
-        if name not in seen:
-            seen.append(name)
-    return seen[0] if seen else None
+        counts[m.group(1)] = counts.get(m.group(1), 0) + 1
+    if not counts:
+        return None
+    ranked = sorted(counts.items(), key=lambda kv: kv[1], reverse=True)
+    top, n = ranked[0]
+    if n < 2:
+        return None
+    if len(ranked) > 1 and ranked[1][1] == n:
+        return None
+    return top
 
 
 def pack_namespace(text):
@@ -52,11 +63,19 @@ def check(loader_path, packs_glob, expect=None):
         loader_text = open(loader_path, encoding='utf8', errors='replace').read()
     except OSError as e:
         return 3, [{'verdict': 'COULD-NOT-RUN', 'why': 'the loader could not be read: %s' % e}], None
-    want = expect or loader_namespace(loader_text)
-    if not want:
-        return 3, [{'verdict': 'COULD-NOT-RUN', 'why': 'the loader names no window.<CAPS> dictionary, so there is '
-                                                       'nothing to compare a pack against - naming the namespace '
-                                                       'by hand is --expect'}], None
+    # THE NAMESPACE IS NAMED BY THE CALLER, NOT GUESSED FROM THE LOADER. Two attempts at guessing it - the first
+    # caps name, then the most frequent one - each produced a confident red about the wrong thing on lucid-web's own
+    # index.html, which mentions several caps names. An instrument that cannot say which name it measured is not a
+    # measurement, so the loader's names are printed as a hint and the run refuses without --expect.
+    if not expect:
+        counts = {}
+        for m in NAMESPACE_READ.finditer(loader_text):
+            counts[m.group(1)] = counts.get(m.group(1), 0) + 1
+        hint = ', '.join('%s(%d)' % (k, v) for k, v in sorted(counts.items(), key=lambda kv: -kv[1])[:6]) or 'none'
+        return 3, [{'verdict': 'COULD-NOT-RUN',
+                    'why': 'no --expect was given, and this will not guess which of the loader\'s names is the '
+                           'dictionary: %s. Name it with --expect (for LUCID that is LUCIDTR).' % hint}], None
+    want = expect
     files = sorted(glob.glob(packs_glob))
     if not files:
         return 3, [{'verdict': 'COULD-NOT-RUN', 'why': 'no packed language file matched %s, so nothing was checked'
@@ -106,18 +125,16 @@ def self_test():
     empty = os.path.join(tmp, 'empty.js')
     open(empty, 'w').write("var x = 1;")
 
-    rc, rows, want = check(loader, good)
+    rc, rows, want = check(loader, good, expect='LUCIDTR')
     row('a pack defining the loader namespace passes', 0, rc, rows, 'ok')
-    rc, rows, want = check(loader, wrong)
+    rc, rows, want = check(loader, good)
+    row('without --expect it refuses rather than guessing the namespace', 3, rc, rows, 'COULD-NOT-RUN')
+    rc, rows, want = check(loader, wrong, expect='LUCIDTR')
     row('the LUCID defect: a pack defining another namespace is refused by name', 1, rc, rows, 'WRONG-NAMESPACE')
-    rc, rows, want = check(loader, empty)
+    rc, rows, want = check(loader, empty, expect='LUCIDTR')
     row('a file that assigns nothing on window is not a language', 1, rc, rows, 'NO-NAMESPACE')
-    rc, rows, want = check(loader, os.path.join(tmp, 'nope-*.js'))
+    rc, rows, want = check(loader, os.path.join(tmp, 'nope-*.js'), expect='LUCIDTR')
     row('no packs matched is could-not-look, not a pass', 3, rc, rows, 'COULD-NOT-RUN')
-    blind = os.path.join(tmp, 'blind.js')
-    open(blind, 'w').write("var t = {};")
-    rc, rows, want = check(blind, good)
-    row('a loader that names no dictionary is could-not-look', 3, rc, rows, 'COULD-NOT-RUN')
     rc, rows, want = check(loader, good, expect='LUCIDTR')
     row('an explicit namespace is honoured', 0, rc, rows, 'ok')
 
