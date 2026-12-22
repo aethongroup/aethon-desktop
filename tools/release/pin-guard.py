@@ -63,9 +63,9 @@ def get(url, as_json=True, fresh=False):
     # THE ROUTES THIS GUARD READS ARE ALSO READ BY page-version-check AND route-freshness. route-freshness
     # owns the sweep; a fresh answer here is read from it and its age travels with the verdict, so the same
     # route is asked once a window rather than once per check. A 429 or a timeout is never recorded.
-    cached, age = (None, None) if fresh else SWEEP.read(url)
+    cached, age, vintage = (None, None, None) if fresh else SWEEP.read(url)
     if cached is not None:
-        ANSWERS.note_reuse(age)
+        ANSWERS.note_reuse(age, vintage)
         if as_json:
             try:
                 return json.loads(cached) if isinstance(cached, str) else cached

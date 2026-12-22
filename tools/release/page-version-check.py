@@ -90,9 +90,9 @@ def fetch(url, timeout=30):
     # answer when it is fresh, so a route is asked once a window instead of once per check; the age of the
     # answer travels with the verdict. A failed read is never recorded, so nothing here can turn one 429
     # into three red checks.
-    cached, age = SWEEP.read(url)
+    cached, age, vintage = SWEEP.read(url)
     if cached is not None and isinstance(cached, str):
-        ANSWERS.note_reuse(age)
+        ANSWERS.note_reuse(age, vintage)
         return 200, cached
     req = urllib.request.Request(url, headers={"User-Agent": "page-version-check", "Cache-Control": "no-cache"})
     with urllib.request.urlopen(req, timeout=timeout) as r:

@@ -61,23 +61,69 @@ def _key(url):
     return url.split("#", 1)[0].split("?", 1)[0]
 
 
+STAMP_FIELDS = ("generated", "published", "checkedAt", "built_at")
+
+
+def _vintage(payload):
+    """What the document itself says about when it is from: (stamp, field name) or (None, None).
+
+    THE SWEEP HANDS OUT A VINTAGE WITH EVERY ANSWER. On 2026-12-22 19:21 pin-guard read a route answer from
+    this file (alhayat-room 1.5.77, published 16:54:42Z) and the feed body from the same file (generated
+    16:35:59.312Z) and reported drift between two sources of different vintages. The guard was fixed to
+    notice; this is the source of the problem - an answer handed out with no date on it invites exactly that
+    comparison, and every consumer was one line away from it.
+    """
+    if not isinstance(payload, str):
+        return None, None
+    try:
+        doc = json.loads(payload)
+    except Exception:
+        return None, None
+    if not isinstance(doc, dict):
+        return None, None
+    for field in STAMP_FIELDS:
+        v = doc.get(field)
+        if isinstance(v, str) and v:
+            return v, field
+    return None, None
+
+
 def record(url, payload):
-    """Remember a successful answer. Called only with a body that was actually read."""
+    """Remember a successful answer, with the vintage of what was read.
+
+    An entry carries three times: `at` (when this box read it), `stamp` (what the document says about
+    itself) and `stamp_field` (which field said it). A payload with no stamp of its own is still stamped
+    with the read time, and `stamped` marks that this metadata was written - so an entry from before this
+    change, which has none of it, is never handed out.
+    """
     doc = _load()
-    doc["answers"][_key(url)] = {"at": int(time.time()), "payload": payload}
-    doc["written"] = int(time.time())
+    stamp, field = _vintage(payload)
+    now = int(time.time())
+    doc["answers"][_key(url)] = {"at": now, "payload": payload, "stamped": True,
+                                 "stamp": stamp, "stamp_field": field,
+                                 "read_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now))}
+    doc["written"] = now
     _save(doc)
 
 
 def read(url, ttl=TTL_SECONDS):
-    """(payload, age_seconds) for a fresh answer, or (None, None) when there is nothing fresh to reuse."""
+    """(payload, age_seconds, vintage) for a fresh, stamped answer; (None, None, None) otherwise.
+
+    AN UNSTAMPED BODY IS NEVER HANDED OUT. An entry without the vintage metadata is treated as a miss, so
+    the next consumer fetches the answer again and records it properly - which costs one read, once, and
+    means no check can be handed a number with no date on it.
+    """
     entry = (_load().get("answers") or {}).get(_key(url))
     if not isinstance(entry, dict):
-        return None, None
+        return None, None, None
+    if not entry.get("stamped"):
+        return None, None, None
     age = int(time.time()) - int(entry.get("at") or 0)
     if age < 0 or age > ttl:
-        return None, None
-    return entry.get("payload"), age
+        return None, None, None
+    vintage = {"read_at": entry.get("read_at"), "stamp": entry.get("stamp"),
+               "stamp_field": entry.get("stamp_field"), "age_seconds": age}
+    return entry.get("payload"), age, vintage
 
 
 def sweep_age(ttl=TTL_SECONDS):
@@ -96,11 +142,14 @@ class Counter:
         self.reused = 0
         self.fetched = 0
         self.ages = []
+        self.stamps = []
 
-    def note_reuse(self, age):
+    def note_reuse(self, age, vintage=None):
         self.reused += 1
         if age is not None:
             self.ages.append(age)
+        if isinstance(vintage, dict) and vintage.get("stamp"):
+            self.stamps.append(vintage["stamp"])
 
     def note_fetch(self):
         self.fetched += 1
@@ -109,11 +158,81 @@ class Counter:
         if not self.reused and not self.fetched:
             return None
         oldest = max(self.ages) // 60 if self.ages else 0
+        # THE OLDEST DOCUMENT STAMP IS PRINTED WITH THE OLDEST AGE. The age says when this box looked; the
+        # stamp says how old the thing it looked at was, and on 2026-12-22 those were 24 minutes and 43
+        # minutes apart on the same answer - which is the whole reason the vintage travels with it.
+        stamp_note = ""
+        if self.stamps:
+            stamp_note = ", oldest document stamp %s" % min(self.stamps)
         if self.reused and not self.fetched:
-            return ("ROUTE ANSWERS: %d read from the shared sweep (oldest %d min), none fetched again - "
-                    "page-version-check owns the sweep" % (self.reused, oldest))
+            return ("ROUTE ANSWERS: %d read from the shared sweep (oldest %d min%s), none fetched again - "
+                    "page-version-check owns the sweep" % (self.reused, oldest, stamp_note))
         if self.fetched and not self.reused:
             return ("ROUTE ANSWERS: %d fetched this run, none reused from the sweep - this run is the one "
                     "that paid for the routes" % self.fetched)
-        return ("ROUTE ANSWERS: %d fetched this run, %d read from the shared sweep (oldest %d min)"
-                % (self.fetched, self.reused, oldest))
+        return ("ROUTE ANSWERS: %d fetched this run, %d read from the shared sweep (oldest %d min%s)"
+                % (self.fetched, self.reused, oldest, stamp_note))
+
+
+def self_test():
+    """The vintage rules, on a sweep file of its own, before any check trusts one.
+
+    What is held here: an answer is handed out with the document's own stamp, a legacy entry with no vintage
+    metadata is a miss (so no check can be handed a number with no date on it), and an expired entry is a miss.
+    """
+    import tempfile
+    global SWEEP_PATH
+    bad = []
+    with tempfile.TemporaryDirectory() as d:
+        saved = SWEEP_PATH
+        SWEEP_PATH = os.path.join(d, "sweep.json")
+        try:
+            record("https://example.test/versions.json",
+                   '{"generated": "2026-12-22T16:35:59.312Z", "products": {}}')
+            payload, age, vintage = read("https://example.test/versions.json?cb=1")
+            if payload is None:
+                bad.append("a freshly recorded answer was not handed back (the key strips the cache-buster)")
+            elif not vintage or vintage.get("stamp") != "2026-12-22T16:35:59.312Z":
+                bad.append(f"the answer came back without its document stamp: {vintage!r}")
+            elif vintage.get("stamp_field") != "generated":
+                bad.append(f"the stamp did not say which field carried it: {vintage!r}")
+
+            # A legacy entry - what every entry looked like before this change - is never handed out.
+            doc = _load()
+            doc["answers"][_key("https://example.test/version/p/android")] = {
+                "at": int(time.time()), "payload": '{"tag": "p-v1.0.0", "published": "2026-12-22T16:54:42Z"}'}
+            _save(doc)
+            p2, a2, v2 = read("https://example.test/version/p/android")
+            if p2 is not None or v2 is not None:
+                bad.append("an entry with no vintage metadata was handed out, so a consumer could read a number with no date on it")
+
+            # An expired entry is a miss, however well stamped.
+            doc = _load()
+            doc["answers"][_key("https://example.test/old")] = {
+                "at": int(time.time()) - 7200, "payload": "{}", "stamped": True, "stamp": None,
+                "stamp_field": None, "read_at": "2026-12-22T15:00:00Z"}
+            _save(doc)
+            p3, a3, v3 = read("https://example.test/old", ttl=60)
+            if p3 is not None:
+                bad.append("an expired answer was handed out")
+
+            # A body with no stamp of its own is still stamped with the read time, and says so.
+            record("https://example.test/sha256/p/android", "deadbeef  P-1.0.0.apk")
+            p4, a4, v4 = read("https://example.test/sha256/p/android")
+            if not v4 or not v4.get("read_at") or v4.get("stamp") is not None:
+                bad.append(f"a plain-text answer was not stamped with its read time: {v4!r}")
+        finally:
+            SWEEP_PATH = saved
+    for line in bad:
+        print(f"SELFTEST FAIL: {line}")
+    if bad:
+        return 1
+    print("SELFTEST OK: an answer carries the document's own stamp and the field that carried it, an entry with "
+          "no vintage metadata is never handed out, an expired answer is a miss, and a plain-text body is "
+          "stamped with the read time")
+    return 0
+
+
+if __name__ == "__main__":
+    import sys
+    sys.exit(self_test() if "--self-test" in sys.argv[1:] else 0)
