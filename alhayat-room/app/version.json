@@ -1,9 +1,9 @@
 {
- "version": "1.5.78",
- "webVersion": "1.5.78",
+ "version": "1.5.79",
+ "webVersion": "1.5.79",
  "date": "2026-12-22",
  "notes": {
-  "ar": "الكمبيوتر بقى نافذة: تاب بار فوق بدل بيضة الموبايل اللي كانت في النص، وعمودين حقيقيين تحت الخط، والعنوان بقى عربي بيقول الخطوة الجاية.",
-  "en": "The desktop is a window: a top navigation bar instead of the phone pill, two real columns under the rule, and the hero in Arabic naming the next action."
+  "ar": "الشات على الموبايل بقى على نفس سطر باقي العناوين، و«في الغرفة» اتنقلت لشريط التنقل بدل ما كانت لوحدها في الفراغ.",
+  "en": "The chat heading lines up with the rest on the phone, and presence moved into the navigation bar instead of floating alone."
  }
 }

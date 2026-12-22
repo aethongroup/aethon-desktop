@@ -1238,3 +1238,16 @@ html[data-theme="light"] .ws .ws-out pre{background:#F7FAFE}
   .nav button svg{width:17px;height:17px}
   body{padding-top:58px}
 }
+
+/* TWO ALIGNMENTS AND ONE STRAY LABEL, measured on the 1.5.78 frames:
+   - the chat section's header spread its label to the right edge and its count to the left, while every other
+     heading on the phone is on the reading side; below 1080 the pair sits together on the reading side.
+   - presence ("في الغرفة ١") sat alone in the empty left margin of the desktop at 155,212, belonging to
+     nothing. At 1080 and up it lives in the navigation bar, at its end, where the room belongs to the app. */
+@media (max-width:1079px){
+  .sect.chatsec .sect-h{justify-content:flex-start;gap:12px;text-align:start}
+}
+@media (min-width:1080px){
+  .hd .live{position:fixed;top:12px;left:22px;z-index:7;margin:0;padding:5px 12px;border-radius:999px;
+            background:color-mix(in oklab,var(--bg) 88%,transparent);border:1px solid var(--line);font-size:12px}
+}
