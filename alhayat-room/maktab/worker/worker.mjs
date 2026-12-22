@@ -374,6 +374,18 @@ export default {
           await run(env, 'UPDATE conversations SET status = ?, unread = 0 WHERE id = ?', status, id);
           return json({ ok: true, conversation: await conversation(env, id) });
         }
+        /* ONE ROW FOR A SUGGESTION, AND THE LABEL SAYS WHICH OF THREE THINGS HAPPENED. askModel answers
+           {text, code}; reading that object as a string made every outcome truthy, so a refusal was returned as the
+           draft body and labelled 'model' - a dead model reading as a working answer on the staff AI-draft button.
+           timeout and network keep their own names because they are our failures, not the provider's; anything else
+           the door refused is 'refused:<code>'. Pure, so a test can prove each shape without a database. */
+        function suggestRow(res, fallback) {
+          if (res && res.text) return { body: res.text, rule: 'model' };
+          const code = res && res.code ? String(res.code) : '';
+          if (!code) return { body: fallback.body, rule: fallback.rule };
+          return { body: fallback.body, rule: (code === 'timeout' || code === 'network') ? code : 'refused:' + code };
+        }
+
         if (action === '/suggest' && method === 'POST') {
           const c = await conversation(env, id);
           if (!c) return json({ error: 'not found' }, 404);
@@ -381,9 +393,9 @@ export default {
           const rules = await all(env, 'SELECT * FROM rules WHERE enabled = 1');
           const products = await all(env, 'SELECT * FROM products');
           const lastIn = [...c.messages].reverse().find(x => x.dir === 'in');
-          const text = await askModel(env, s, { channel: c.channel }, lastIn?.body || '', products, c.orders, rules);
+          const res = await askModel(env, s, { channel: c.channel }, lastIn?.body || '', products, c.orders, rules);
           const fallback = composeReply({ text: lastIn?.body || '', contact: { name: c.contact.name }, orders: c.orders, products, rules, settings: s, away: false });
-          return json({ body: text || fallback.body, rule: text ? 'model' : fallback.rule });
+          return json(suggestRow(res, fallback));
         }
       }
 
