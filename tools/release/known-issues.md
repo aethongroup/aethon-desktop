@@ -105,7 +105,8 @@ dismissal: it is a way back for a person who pressed Later, and it is not silent
 The install half of that row is COULD-NOT-RUN, and the fault is the harness: the offer dialog reports both
 buttons as one control ("dialog (win32): buttons: Update nowLater"), the page branch's named press never fired,
 and after 90 s it declared "no confirmation dialog appeared within 90s" - which reads like a product finding and
-is not one. The dialog was up the whole time. press.ps1 now answers an aggregated dialog by geometry, accepting
+is not one. The dialog was up the whole time. The press script the workflow runs - press-update.ps1, not the
+press.ps1 this entry first named - now answers an aggregated dialog by geometry, accepting
 a click only when a download starts, and re-raising the dialog through the page if the first half gave Later
 (commit follows this entry). Re-run the row before drawing any conclusion about the install after a dismissal.
 
