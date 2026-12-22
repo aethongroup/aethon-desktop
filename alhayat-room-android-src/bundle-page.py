@@ -128,10 +128,12 @@ def main():
 
     # The room shell this package carries, stamped from the shell's own version.json - the same source the
     # site's build stamps its served page from. The page used to carry a <meta name="build"> typed by hand into
-    # a snapshot of the shell (alhayat-room-android-src/page/index.html), and that line said
-    # alhayat-room-web-1.5.16 inside every package built for three releases while the host served 1.5.21:
-    # the app on his phone opened a room five shells old. A stamp typed into a snapshot is a second version
-    # source, and it drifted the way a second version source always does.
+    # a snapshot of the shell, and that line said alhayat-room-web-1.5.16 inside every package built for three
+    # releases while the host served 1.5.21: the app on his phone opened a room five shells old. A stamp typed
+    # into a snapshot is a second version source, and it drifted the way a second version source always does.
+    # That snapshot lived at alhayat-room-android-src/page/ and was deleted on 2026-12-22, once nothing read it:
+    # this script bundles alhayat-room/app, which is the one copy of the page, so a second copy could only ever
+    # be a second place to fix the same thing and a second way for the two to disagree.
     shell_doc = json.loads(read('version.json').decode('utf-8'))
     shell_v = shell_doc.get('webVersion') or shell_doc.get('version')
     if not re.match(r'^\d+\.\d+\.\d+$', shell_v or ''):
