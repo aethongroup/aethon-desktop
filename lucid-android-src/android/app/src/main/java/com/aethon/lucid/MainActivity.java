@@ -203,7 +203,7 @@ public class MainActivity extends BridgeActivity {
                bar, and it passed only because that run's bar and rounding happened to land inside the
                tolerance. So the bar is subtracted here, once, where both numbers are known: the keyboard is
                what the visible frame takes away minus the bar that is not the keyboard. */
-            int imeFromFrame = decor.getHeight() - visFrame.bottom - b;
+            int imeFromFrame = decor.getHeight() - visFrame.bottom - Math.round(b);
             ime = Math.max(0, imeFromFrame);
             /* The shared safe-area line, in the shape the gate's parser and android_insets_assert.py
                already read. This wrapper reserved the insets but never said so, and the gate that
