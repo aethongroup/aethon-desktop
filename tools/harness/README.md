@@ -81,3 +81,21 @@ HSTUB_PATH=/content.js HSTUB_DELAY_MS=9000 HAFTER_RELOAD=2400 HEXPECT='#doorSlow
   (`ABSENT`) instead of a screenshot being filed; the block was deleted.
 - **A measure that stops at the edge of what it looked at.** The harness prints numbers; it cannot tell you the
   number answers the question. `.srow` vs `.subj`, bytes vs characters: read the selector you passed.
+
+## Photographing a state the app will not reach on its own
+
+`seed-shot.mjs` (driven by `seed.sh`) seeds a state through the app's own globals, measures it, and captures the
+frame **in the same page**. `run.mjs` cannot: its screenshot step navigates again, so a seeded state is gone by
+the time the shutter opens - measured 2026-12-23, when the office thread's numbers were right and the frame
+showed the empty thread.
+
+```bash
+# seed a six-message office thread into the built page and photograph it
+HROOT=/tmp/verapp tools/harness/seed.sh office /downloads/office-390.png 390 844 tools/harness/office-weights.js
+# the same page with one stylesheet file swapped, for a before/after pair
+HSTUB_PATH=/styles.css HSTUB_BODY_FILE=/tmp/styles-before.css \
+  HROOT=/tmp/verapp tools/harness/seed.sh office /downloads/office-before-390.png 390 844 tools/harness/office-weights.js
+```
+
+A before/after pair built this way is the same page twice with one rule moved, which is the only kind of pair
+worth putting in a report.
