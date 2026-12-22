@@ -308,28 +308,216 @@ public class ProofDialog {
   }
   [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
   public static bool Focus(long h) { return SetForegroundWindow(new IntPtr(h)); }
+  // Geometry and children, for a control that reports both labels run together: the answers are its children,
+  // and if they cannot be named the click has to be given by rectangle and verified by a download.
+  public struct RECT { public int Left; public int Top; public int Right; public int Bottom; }
+  [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+  [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] static extern void mouse_event(uint f, uint dx, uint dy, uint d, UIntPtr e);
+  public static int[] Rect(long handle) {
+    RECT r;
+    if (!GetWindowRect(new IntPtr(handle), out r)) return null;
+    return new int[] { r.Left, r.Top, r.Right, r.Bottom };
+  }
+  public static void ClickAt(int x, int y) {
+    SetCursorPos(x, y);
+    System.Threading.Thread.Sleep(200);
+    mouse_event(0x0002, 0, 0, 0, UIntPtr.Zero);
+    System.Threading.Thread.Sleep(80);
+    mouse_event(0x0004, 0, 0, 0, UIntPtr.Zero);
+  }
+  public static List<string[]> Children(long parent) {
+    var outp = new List<string[]>();
+    EnumChildWindows(new IntPtr(parent), (c, l) => {
+      outp.Add(new string[] { c.ToInt64().ToString(), Text(c), Cls(c) });
+      return true;
+    }, IntPtr.Zero);
+    return outp;
+  }
+  public static long ButtonChild(long window) {
+    long found = 0;
+    EnumChildWindows(new IntPtr(window), (c, l) => {
+      if (found == 0 && Cls(c) == "Button") found = c.ToInt64();
+      return true;
+    }, IntPtr.Zero);
+    return found;
+  }
 }
 "@ -ErrorAction Stop
   $win32Ready = $true
 } catch {
   Write-Host ("dialog: the Win32 fallback could not be compiled here (" + $_.Exception.Message + ")")
 }
+function Say-Once {
+  param([string]$key, [string]$message)
+  if (-not $script:saidOnce) { $script:saidOnce = @{} }
+  if ($script:saidOnce.ContainsKey($key)) { return }
+  $script:saidOnce[$key] = $true
+  Write-Host $message
+}
+
+function Press-DialogUia {
+  # Press an answer by the name the dialog itself gives it. Windows draws the task dialog's buttons as
+  # CCPushButton panes; the classic enumeration has reported them run together ("Update nowLater"), which no
+  # name matches, while UI Automation names them separately and hands out InvokePattern. Read run 51134874905:
+  # "ControlType.Pane name 'Update now'" and "ControlType.Pane name 'Later'", both focusable.
+  #
+  # This function says WHY it failed, every time. Its first version had a bare catch around the whole body, so
+  # a throw inside it looked exactly like "no dialog here" and cost two runs to notice.
+  param([int]$procId, [string]$Names = '^(Update now|Open the download)$')
+  try {
+    Add-Type -AssemblyName UIAutomationClient -ErrorAction Stop
+    Add-Type -AssemblyName UIAutomationTypes -ErrorAction Stop
+  } catch {
+    Say-Once 'uiaUnavailable' ("dialog (uia): unavailable in this session (" + $_.Exception.Message + "); the press falls back to the classic API")
+    return $false
+  }
+  $h = [ProofDialog]::Find([uint32]$procId, 'Later')
+  if (-not $h) {
+    Say-Once 'uiaNoWindow' ("dialog (uia): no window of pid " + $procId + " carries 'Later', so this dialog is not owned by the process the run launched")
+    return $false
+  }
+  $root = $null
+  try { $root = [System.Windows.Automation.AutomationElement]::FromHandle([IntPtr]$h) }
+  catch { Say-Once 'uiaRoot' ("dialog (uia): could not attach to the dialog window (" + $_.Exception.Message + ")"); return $false }
+  if (-not $root) { Say-Once 'uiaRootNil' 'dialog (uia): the dialog window has no automation element'; return $false }
+
+  # Ask for each answer by name directly. A property condition is one call and does not depend on walking a
+  # tree whose shape differs between a quiet launch and a page-raised offer.
+  $wanted = @('Update now', 'Open the download', 'Later')
+  $seen = @()
+  foreach ($want in $wanted) {
+    if ($want -notmatch $Names) { continue }
+    $cond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $want)
+    $el = $null
+    try { $el = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cond) }
+    catch { Say-Once 'uiaFind' ("dialog (uia): the search for '" + $want + "' threw (" + $_.Exception.Message + ")"); continue }
+    if (-not $el) { continue }
+    $seen += $want
+    $pat = $null
+    try {
+      if ($el.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$pat)) {
+        $pat.Invoke()
+        Write-Host ("dialog (uia): pressed '" + $want + "' by name")
+        return $true
+      }
+    } catch { Write-Host ("dialog (uia): '" + $want + "' has an invoke pattern that threw (" + $_.Exception.Message + ")") }
+    try {
+      if ($el.TryGetCurrentPattern([System.Windows.Automation.LegacyIAccessiblePattern]::Pattern, [ref]$pat)) {
+        $pat.DoDefaultAction()
+        Write-Host ("dialog (uia): pressed '" + $want + "' by its default action")
+        return $true
+      }
+    } catch { Write-Host ("dialog (uia): '" + $want + "' has a legacy action that threw (" + $_.Exception.Message + ")") }
+    try {
+      $r = $el.Current.BoundingRectangle
+      if ($r -and $r.Width -gt 0) {
+        [ProofDialog]::ClickAt([int]($r.Left + $r.Width / 2), [int]($r.Top + $r.Height / 2))
+        Write-Host ("dialog (uia): pressed '" + $want + "' by its rectangle")
+        return $true
+      }
+    } catch {
+      # The rectangle read can fail on an element that went away between find and read. It is one attempt out of
+      # several, so it does not end the search - but it is never silent.
+      Say-Once ('uiaRect' + $want) ("dialog (uia): could not read the rectangle of '" + $want + "' (" + $_.Exception.Message + ")")
+    }
+  }
+  Say-Once 'uiaNoName' ("dialog (uia): the dialog answered to none of the names; found: " + ($(if ($seen.Count) { $seen -join ', ' } else { 'none of them' })))
+  return $false
+}
+
+function Press-AggregatedDialog {
+  # Chromium's task dialog can report its two buttons as ONE control whose text is "Update nowLater", so no
+  # name matches and the named press never fires (run 51126452543: 30 rounds of "buttons: Update nowLater"
+  # and nothing pressed). The answer then has to be given by geometry - but geometry alone is not evidence
+  # about which half is which, so a click is only accepted once a download starts, which only Update now
+  # does. Later writes a dismissal and starts nothing, so a wrong half is caught and the other one tried.
+  param([int]$procId)
+  if (-not $win32Ready) { return $null }
+  for ($t = 0; $t -lt 2; $t++) {
+    $h = [ProofDialog]::Find([uint32]$procId, 'Update')
+    if (-not $h) {
+      if (-not $script:aggWhy) { $script:aggWhy = $true; Write-Host ("dialog (aggregated): no window of pid " + $procId + " carries 'Update', so there is nothing here to click") }
+      return $null
+    }
+    [ProofDialog]::Focus([long]$h) | Out-Null
+    Start-Sleep -Milliseconds 500
+    $b = [ProofDialog]::ButtonChild($h)
+    $r = if ($b) { [ProofDialog]::Rect($b) } else { [ProofDialog]::Rect($h) }
+    if (-not $r) { return $null }
+    $y = [int](($r[1] + $r[3]) / 2)
+    foreach ($frac in @(0.25, 0.75)) {
+      $x = [int]($r[0] + ($r[2] - $r[0]) * $frac)
+      $before = 0
+      if ($LogPath -and (Test-Path -LiteralPath $LogPath)) { $before = @(Select-String -LiteralPath $LogPath -Pattern 'downloading ' -ErrorAction SilentlyContinue).Count }
+      [ProofDialog]::ClickAt($x, $y)
+      Start-Sleep -Seconds 8
+      $after = 0
+      if ($LogPath -and (Test-Path -LiteralPath $LogPath)) { $after = @(Select-String -LiteralPath $LogPath -Pattern 'downloading ' -ErrorAction SilentlyContinue).Count }
+      if ($after -gt $before) { return ("its one aggregated control, clicked at {0}% of its width (verified: a download started)" -f [int]($frac * 100)) }
+      # Say so, every time. Run 51133181551 clicked here and left no line at all, so a reader saw "no
+      # confirmation dialog appeared" about a dialog that had been clicked twice - the same silent-failure
+      # shape this lane exists to remove.
+      Write-Host ("dialog (aggregated): clicked {0}% of the control at {1},{2} and no download started within 8s" -f [int]($frac * 100), $x, $y)
+      if (-not [ProofDialog]::Find([uint32]$procId, 'Update')) {
+        # The click gave the other answer and the dialog closed. Raise it again through the page control and
+        # try the other half; a Later answer here is not the end of the row, it is one wrong guess.
+        $again = Press-Page
+        if (-not ($again -and $again.pressed)) { return $null }
+        Start-Sleep -Seconds 5
+        $h = [ProofDialog]::Find([uint32]$procId, 'Update')
+        if (-not $h) { return $null }
+        $b = [ProofDialog]::ButtonChild($h)
+        $r = if ($b) { [ProofDialog]::Rect($b) } else { [ProofDialog]::Rect($h) }
+        if (-not $r) { return $null }
+        $y = [int](($r[1] + $r[3]) / 2)
+      }
+    }
+  }
+  return $null
+}
+
 function Press-DialogWin32 {
   param([int]$procId, [string]$label = '', [string]$Names = '^(Update now|Open the download|تحديث الآن|تحديث|Install|Install update)$')
   if (-not $win32Ready) { return $false }
+  if (Press-DialogUia -procId $procId -Names $Names) { return $true }
   $btns = @()
   if ($procId) { $btns = @([ProofDialog]::Buttons([uint32]$procId)) }
   if (-not $btns -or $btns.Count -eq 0) {
-    # Nothing in our own process. Ask the whole desktop, but only act on a window that names this product:
-    # the dialog's own title carries the app's name, and a runner has nothing else running.
+    # Nothing in our own process. Ask the whole desktop, but only act on a button that NAMES itself as one of
+    # the answers and sits in a task-dialog window: the runner is dedicated, and a button called "Update now"
+    # in a #32770 is the dialog this run is looking at. (Run 51145917311: the pid filter found one control
+    # whose text was "Update nowLater" and the window filter by product name found nothing, so the row gave up
+    # in front of a dialog a person could see.)
     $all = @([ProofDialog]::AllButtons())
-    if ($label) { $btns = @($all | Where-Object { $_[2] -match [regex]::Escape($label) }) } else { $btns = @() }
-    if (-not $btns -or $btns.Count -eq 0) {
+    $named = @($all | Where-Object { $_[1] -match $Names -and $_[3] -eq '#32770' })
+    if (-not $named -or $named.Count -eq 0) { $named = @($all | Where-Object { $_[1] -match $Names }) }
+    if (-not $named -or $named.Count -eq 0) {
       $wins = @([ProofDialog]::Windows())
-      $named = @($wins | Where-Object { $label -and $_[0] -match [regex]::Escape($label) })
-      if ($named.Count) { Write-Host ("dialog (win32): windows naming '" + $label + "': " + (($named | ForEach-Object { "'" + $_[0] + "' [" + $_[1] + "] pid " + $_[2] }) -join '; ')) }
+      $dlgs = @($wins | Where-Object { $_[1] -eq '#32770' })
+      if ($dlgs.Count) { Write-Host ("dialog (win32): task-dialog windows present but no button names an answer: " + (($dlgs | ForEach-Object { "'" + $_[0] + "' pid " + $_[2] }) -join '; ')) }
+      $inv = @($all | Select-Object -First 12 | ForEach-Object {
+        $kids = @([ProofDialog]::Children([int64]$_[0]) | ForEach-Object { "'" + $_[1] + "'[" + $_[2] + "]" })
+        "'" + $_[1] + "' in '" + $_[2] + "' [" + $_[3] + "] pid " + $_[4] + $(if ($kids.Count) { " children: " + ($kids -join ', ') } else { "" })
+      })
+      if ($inv.Count) { Write-Host ("dialog (win32): buttons on the desktop: " + ($inv -join '; ')) }
       return $false
     }
+    $btns = $named
+  }
+  # Depth before name: a control whose text is both labels run together is a container, and the answers are
+  # its children. Two of tonight's rows gave up in front of a dialog that was plainly there because the press
+  # looked for a name - "Update now" - that no top-level control carried.
+  $expanded = @()
+  foreach ($b in $btns) {
+    if ($b[1] -match $Names) { continue }
+    foreach ($c in [ProofDialog]::Children([int64]$b[0])) {
+      if ($c[1] -match $Names) { $expanded += ,@($c[0], $c[1], $b[2], $b[3]) }
+    }
+  }
+  if ($expanded.Count -gt 0) {
+    Write-Host ("dialog (win32): the control reading '" + (($btns | ForEach-Object { $_[1] }) -join ' | ') + "' carries " + $expanded.Count + " named child(ren): " + (($expanded | ForEach-Object { "'" + $_[1] + "'" }) -join ', '))
+    $btns = $expanded
   }
   $names = @(); foreach ($b in $btns) { $names += $b[1] }
   Write-Host ("dialog (win32): buttons: " + ($names -join ' | '))
@@ -342,6 +530,16 @@ function Press-DialogWin32 {
   }
   return $false
 }
+
+# ---- 1. wait for an offer --------------------------------------------------------------------------
+$offerPattern = 'offering |available version|lists .*; this build is|update: available'
+$deadline = (Get-Date).AddSeconds($WaitOfferSeconds)
+$pressed = $null
+$pressedHow = ''
+$page = $null
+$pageHow = ''
+$pagePressedAt = $null
+$connected = Connect-Page -port $Port -seconds 45
 
 # ---- 1. wait for an offer --------------------------------------------------------------------------
 $offerPattern = 'offering |available version|lists .*; this build is|update: available'
@@ -413,7 +611,21 @@ while ((Get-Date) -lt $deadline) {
     if ($page -and $page.pressed) {
       $pageHow = [string]$page.pressed.by
       $pagePressedAt = Get-Date
-      if ($PressMode -eq 'auto') { $pressed = $true; $pressedHow = ('page control ' + $pageHow); break }
+      if ($PressMode -eq 'auto') {
+        # The page control is either the whole press or a handoff to the shell's dialog. Room does the second:
+        # pressing #doUpdate raises the dialog and nothing installs until it is answered. Auto presses the page
+        # control and then answers a dialog if one appears, instead of assuming which of the two happened.
+        for ($i = 0; $i -lt 15; $i++) {
+          if ((Press-Dialog -procId $ProcessId) -or (Press-DialogWin32 -procId $ProcessId -label $Label)) {
+            $pressed = $true
+            $pressedHow = ('page control ' + $pageHow + ', then the confirmation dialog that press raised')
+            break
+          }
+          Start-Sleep -Seconds 3
+        }
+        if (-not $pressed) { $pressed = $true; $pressedHow = ('page control ' + $pageHow + ' (no confirmation dialog appeared within 45s)') }
+        break
+      }
       Write-Host ("page control pressed: " + $pageHow + " - waiting for the confirmation the shell raises, if it raises one")
     }
   }
@@ -422,6 +634,14 @@ while ((Get-Date) -lt $deadline) {
       $pressed = $true
       $pressedHow = ('page control ' + $pageHow + ', then the confirmation dialog that press raised')
       break
+    }
+    if (((Get-Date) - $pagePressedAt).TotalSeconds -gt 60) {
+      $aggHow = Press-AggregatedDialog -procId $ProcessId
+      if ($aggHow) {
+        $pressed = $true
+        $pressedHow = ('page control ' + $pageHow + ', then the confirmation dialog that press raised (' + $aggHow + ')')
+        break
+      }
     }
     if (((Get-Date) - $pagePressedAt).TotalSeconds -gt 90) {
       # The page press happened and nothing asked to be confirmed. That is still a page-path press, and the
@@ -441,13 +661,19 @@ if (-not $pressed -and $connected -and $PressMode -ne 'dialog' -and -not $pagePr
   if ($page -and $page.pressed) {
     $pageHow = [string]$page.pressed.by
     $pressed = $true; $pressedHow = ('page control ' + $pageHow)
-    if ($PressMode -eq 'page') {
-      for ($i = 0; $i -lt 30; $i++) {
+    # This block is the one that fires when the offer arrives after the wait window, so it has to answer the
+    # dialog for auto as well as page: run 51140521184 pressed #doUpdate here and walked away with the dialog
+    # standing.
+    if ($PressMode -eq 'page' -or $PressMode -eq 'auto') {
+      $waitRounds = if ($PressMode -eq 'page') { 30 } else { 15 }
+      $answered = $false
+      for ($i = 0; $i -lt $waitRounds; $i++) {
         if ((Press-Dialog -procId $ProcessId) -or (Press-DialogWin32 -procId $ProcessId -label $Label)) {
-          $pressedHow = ('page control ' + $pageHow + ', then the confirmation dialog that press raised'); break
+          $pressedHow = ('page control ' + $pageHow + ', then the confirmation dialog that press raised'); $answered = $true; break
         }
         Start-Sleep -Seconds 3
       }
+      if (-not $answered -and $PressMode -eq 'auto') { $pressedHow = ('page control ' + $pageHow + ' (no confirmation dialog appeared within 45s)') }
     }
   }
 }
