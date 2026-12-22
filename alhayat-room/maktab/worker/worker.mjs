@@ -16,7 +16,13 @@ import { STATIC } from './static.mjs';
  * change: prepare(sql).bind(...args).all()/.first()/.run(). When env.DB exists it is used unchanged, so the
  * local harness and any future D1 keep working; when it does not, env.MAKTAB_DB answers.
  */
-function doDb(stub) {
+function doDb(binding) {
+  // A Durable Object binding is a namespace, not an object: idFromName names the one inbox database, and every
+  // call lands in it. A harness may hand over the stub itself, so both shapes are accepted - but the namespace
+  // is the shape production has, and the harness hands over a namespace too so this line is the one that runs.
+  const stub = binding && typeof binding.fetch === 'function'
+    ? binding
+    : binding.get(binding.idFromName('maktab-db'));
   const call = async (mode, sql, args) => {
     const res = await stub.fetch('https://maktab-db/exec', {
       method: 'POST', headers: { 'content-type': 'application/json' },

@@ -14,6 +14,16 @@ import fs from 'node:fs';
 const statements = (sql) => sql.split(';').map((s) => s.trim()).filter(Boolean);
 
 export function makeDoStub(file, schemaSql) {
+  return namespaceOf(makeStub(file, schemaSql));
+}
+
+/* Production hands the Worker a Durable Object namespace, so the shim hands over one too: get(idFromName(name))
+ * is the call the Worker makes there, and a shim that returned the stub directly would skip that line. */
+function namespaceOf(stub) {
+  return { idFromName: (n) => n, get: () => stub, get calls() { return stub.calls; } };
+}
+
+function makeStub(file, schemaSql) {
   for (const f of [file, file + '-wal', file + '-shm']) fs.rmSync(f, { force: true });
   const db = new DatabaseSync(file);
   const norm = (v) => (v === undefined ? null : (typeof v === 'boolean' ? (v ? 1 : 0) : v));

@@ -12,11 +12,12 @@ import { makeDoStub } from './do-shim.mjs';
 const schema = fs.readFileSync(new URL('./schema.sql', import.meta.url).pathname, 'utf8');
 const seed = fs.readFileSync(new URL('./seed.sql', import.meta.url).pathname, 'utf8');
 const db = makeDoStub('/tmp/maktab-do.db', schema);
+const stub = db.get(db.idFromName('maktab-db'));
 const env = { MAKTAB_DB: db, AH_MAKTAB: '1' };
 /* The seed is the fixture's own data, written through the same contract the app uses. */
 {
   const stmts = seed.split(';').map((s) => s.trim()).filter(Boolean);
-  for (const sql of stmts) await db.fetch('https://maktab-db/exec', { method: 'POST', body: JSON.stringify({ mode: 'run', sql, args: [] }) });
+  for (const sql of stmts) await stub.fetch('https://maktab-db/exec', { method: 'POST', body: JSON.stringify({ mode: 'run', sql, args: [] }) });
 }
 
 let pass = 0, fail = 0;
