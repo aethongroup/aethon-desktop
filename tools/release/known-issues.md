@@ -115,6 +115,26 @@ because every fix was landing in tools/desktop/proof/press.ps1 while the workflo
 tools/desktop/proof/press-update.ps1. Before editing a script this lane names, quote the command line the
 workflow runs it with.
 
+FORGE 1.0.56 -> 1.0.57, proof run 51183985244, 2026-12-22 22:18Z. The lane's owed pair, and it moved: version
+before '1.0.56', after '1.0.57'. FORGE-Setup-1.0.57.exe published 21:05:37Z (102,548,110 bytes, sha256
+5dc4d12f...0ccaa); the feed named it in the generation stamped 21:51:24.646Z, a 46 minute lag measured through a
+failing generator (see feed-lag.log - the release-triggered run at 21:05:39 was cancelled after 4 s and the next
+four failed, so that number is the queue, not the feed). The app's own log: "22:16:27.163Z feed ... lists 1.0.57;
+this build is 1.0.56", "22:16:27.164Z offering 1.0.57 (Update now / Later, in the app)", then after the press
+"22:18:57.764Z downloading .../FORGE-Setup-1.0.57.exe", "22:19:00.974Z sha256 matches 5dc4d12f...0ccaa
+(FORGE-Setup-1.0.57.exe, 102548110 bytes)", "22:19:00.975Z installing ...: handing it to the shared apply-update
+command", "22:19:00.981Z the command started as pid 3796; it waits for this process to exit, runs the installer with
+/wait and /S, then starts the app again", "22:19:15.599Z start FORGE 1.0.57", "22:19:20.262Z feed ... lists 1.0.57;
+this build is 1.0.57". Relaunched pid 2932. The row's verdict line: "PASS: a person pressed Update now on a
+one-click install and the app came back on 1.0.57".
+
+Two facts from it worth keeping. FORGE offers IN THE PAGE, not in a native dialog: the press readout is
+"pressed":{"by":"#aethonOtaCard [data-now]","product":"FORGE","text":"Update now"}, and no dialog exists to read -
+which is why the a11y probe said COULD-NOT-RUN and why the job was red while its verdict read PASS. The workflow
+now treats that as a printed COULD-NOT-RUN unless a11y is required (21e8b06). And the app writes
+"installing ...: handing it to the shared apply-update command" rather than the older "verified; handing the
+install" - both are in the press script's handoff pattern, so neither is missed.
+
 PROVED, the same night: the in-page control does take a person who pressed Later all the way to the new
 version. Run 51165497231 (head 7969b91, Room 1.5.73 installed, a dismissal of 1.5.75 planted in both profile
 names, press page), green. The lines, in order: "planted a dismissal of 1.5.75 in
