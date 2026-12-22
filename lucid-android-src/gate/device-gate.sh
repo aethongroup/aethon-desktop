@@ -165,13 +165,28 @@ page_dir() {
 # one it must ask the app for. Measured 2026-12-22: LUCID's page emits no probe=webdir, so every LUCID run
 # stopped at the direction check and measured nothing at all - the newest wall in front of the gate
 # deciding that the gate learns nothing. An unknown language still stops this check; a known one does not.
+#
+# The product's own table comes first: app.js carries `const RTL_UI = /^(ar|fa|he|ur|ug|sd|ps|yi)\b/i`, and
+# a copy of that fact here would be a second source that goes stale the day a language is added - the gate
+# would be the one that is confidently wrong. So the list below is only the fallback, and DIR_SOURCE says
+# which of the two answered so the run can print it.
+DIR_SOURCE=""
 dir_from_locale() {
-  local loc="${1:-}" lang
+  local loc="${1:-}" lang app re
   lang=$(printf '%s' "$loc" | tr 'A-Z' 'a-z' | cut -d- -f1 | cut -d_ -f1)
+  DIR_SOURCE=""
+  [ -n "$lang" ] || { echo " "; return 0; }
+  app="$(dirname "$0")/../../lucid-web/app.js"
+  if [ -f "$app" ]; then
+    re=$(grep -m1 'const RTL_UI' "$app" 2>/dev/null | sed -E 's/.*\^\(([^)]*)\).*/\1/' || true)
+    if [ -n "$re" ] && [ "$re" != "$(cat "$app" 2>/dev/null | grep -m1 'const RTL_UI')" ]; then
+      if printf '%s' "$lang" | grep -qE "^(${re})$"; then echo "rtl the-product-table"; else echo "ltr the-product-table"; fi
+      return 0
+    fi
+  fi
   case "$lang" in
-    ar|he|fa|ur|ps|sd|ug|yi|dv|ckb|ku|az-arab|pa-arab) echo rtl ;;
-    "") echo "" ;;
-    *) echo ltr ;;
+    ar|he|fa|ur|ps|sd|ug|yi|dv|ckb|ku) echo "rtl the-gates-fallback-list" ;;
+    *) echo "ltr the-gates-fallback-list" ;;
   esac
 }
 # Where the WebView starts on the screen. The page reports a control's centre in its own pixels and the
@@ -381,8 +396,13 @@ send_message() {
   local dir
   dir=$(page_dir)
   if [ -z "$dir" ]; then
-    dir=$(dir_from_locale "${EXPECT_LOCALE:-}")
-    [ -n "$dir" ] && note "the page did not report its direction; the locale this gate set and verified (${EXPECT_LOCALE}) lays out ${dir}, and the control is found in the frame rather than at a mirrored coordinate"
+    local pair
+    pair=$(dir_from_locale "${EXPECT_LOCALE:-}")
+    dir="${pair%% *}"
+    DIR_SOURCE="${pair#* }"
+    if [ -n "$dir" ]; then
+      note "the page did not report its direction; the locale this gate set and verified (${EXPECT_LOCALE}) lays out ${dir}, read from ${DIR_SOURCE}, and the control is found in the frame rather than at a mirrored coordinate"
+    fi
   fi
   case "$dir" in
     ltr|rtl)
