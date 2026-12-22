@@ -1,0 +1,5 @@
+gate bypassed at 2026-12-20T02:12:38Z
+commit: b504f871e7fbbab0bfb9026c832bb81f9d986b9a
+branch: push-gates
+reason: no named reds; workflow + two script self-tests, proved locally and by dispatch
+rules the gate reported: nothing: the gate reported no failing rule when it was bypassed
