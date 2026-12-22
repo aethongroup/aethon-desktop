@@ -24,7 +24,7 @@ import sys
 BAND_PCT = 40
 
 
-def verdict(candidate, previous, ceiling, where=""):
+def verdict(candidate, previous, ceiling, where="", previous_where=""):
     """-> (exit code, sentence)"""
     if candidate is None:
         return 3, "COULD-NOT-RUN: the app reported no opening mark or no splash release on this launch, so the opening gap was not measured"
@@ -34,7 +34,8 @@ def verdict(candidate, previous, ceiling, where=""):
         line = ("the app drew its own opening mark and the platform splash was released %d ms later, inside the %d ms ceiling"
                 % (candidate, ceiling))
         if previous is not None:
-            line += " - and the previous build, measured in the same run on the same emulator, read %d ms" % previous
+            line += " - and the previous build, measured in the same run on the same emulator%s, read %d ms" % (
+                (" (" + previous_where + ")") if previous_where else "", previous)
         if where:
             line += ". That ceiling is a ceiling on this machine's behaviour, not a claim about a phone: it rests on %s" % where
         return 0, line
@@ -59,20 +60,20 @@ def verdict(candidate, previous, ceiling, where=""):
     worse = (candidate - previous) * 100 // previous
     if candidate > limit:
         return 1, ("the platform splash was released %d ms after the app drew its own opening mark, and the previous build "
-                   "measured in the same run on the same emulator read %d ms: %d%% worse, past both the %d%% band and the "
+                   "measured in the same run on the same emulator%s read %d ms: %d%% worse, past both the %d%% band and the "
                    "%d ms ceiling. The splash is outliving the app's paint by more on this build than on the one in the shop"
-                   % (candidate, previous, worse, BAND_PCT, ceiling))
+                   % (candidate, (" (" + previous_where + ")") if previous_where else "", previous, worse, BAND_PCT, ceiling))
     # WHAT THIS GREEN MEANS, IN ITS OWN WORDS. The band absorbs a real regression as well as machine noise: 448 against a
     # previous build at 448 passes, and so does 620 against 448. That is the deliberate trade - a band narrow enough to
     # catch a 40%-scale slowdown would fail on a noisy machine every other run - but the sentence may never let a reader
     # conclude the app got faster or is as fast as it was. It says "within the band", and it says what the band cannot see.
     return 0, ("the platform splash was released %d ms after the app drew its own opening mark, and the previous build "
-               "measured in the same run on the same emulator read %d ms (%+d%%): both are past the %d ms ceiling, and this "
+               "measured in the same run on the same emulator%s read %d ms (%+d%%): both are past the %d ms ceiling, and this "
                "build is WITHIN %d%% OF THE PREVIOUS BUILD ON THIS MACHINE - not as fast as it was, and not measured as "
                "faster. A slowdown of up to %d%% against the previous build would read the same way on this row, so this "
                "green says the two numbers came from one machine and the candidate is not more than %d%% worse; it does not "
                "say the handover is quick"
-               % (candidate, previous, worse, ceiling, BAND_PCT, BAND_PCT, BAND_PCT))
+               % (candidate, (" (" + previous_where + ")") if previous_where else "", previous, worse, ceiling, BAND_PCT, BAND_PCT, BAND_PCT))
 
 
 def self_test():
@@ -96,6 +97,9 @@ def self_test():
     ok("past the ceiling with the previous build past it too passes", code == 0 and "both are past" in line)
     ok("that green says WITHIN the band, never as fast as it was",
        "WITHIN 40% OF THE PREVIOUS BUILD ON THIS MACHINE" in line and "not as fast as it was" in line and "as fast as it was." not in line)
+    code, line = verdict(448, 430, 400, "", "right before the candidate's cold start, guest uptime 214 s")
+    ok("the previous number is printed with the condition it was taken under",
+       code == 0 and "right before the candidate's cold start, guest uptime 214 s" in line)
     code, line = verdict(620, 448, 400)
     ok("a 138% reading inside the band still passes, and the sentence says a slowdown would read the same",
        code == 0 and "A slowdown of up to 40%" in line)
@@ -131,7 +135,7 @@ def main(argv):
     i = 1
     while i < len(argv):
         a = argv[i]
-        if a in ("--candidate", "--previous", "--ceiling", "--where"):
+        if a in ("--candidate", "--previous", "--ceiling", "--where", "--previous-where"):
             args[a[2:]] = argv[i + 1] if i + 1 < len(argv) else ""
             i += 2
         else:
@@ -151,7 +155,7 @@ def main(argv):
         ceiling = int(args.get("ceiling") or 400)
     except ValueError:
         ceiling = 400
-    code, line = verdict(candidate, previous, ceiling, args.get("where", ""))
+    code, line = verdict(candidate, previous, ceiling, args.get("where", ""), args.get("previous-where", ""))
     print(line)
     return code
 

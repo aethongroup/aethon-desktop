@@ -3336,7 +3336,12 @@ if [ -n "${MARK_AT:-}" ] && [ -n "${SPLASH_REL_AT:-}" ]; then
     echo "opening: the app's own mark was drawn at $MARK_AT and the platform splash was released at $SPLASH_REL_AT, ${OPEN_GAP} ms later"
     opening_band_note "$OPEN_GAP"
     PREV_GAP_MS=$(tr -dc '0-9' < "${PREV_GAP_MS_FILE:-/dev/null}" 2>/dev/null | head -c 9 || true)
-    OPEN_LINE=$(python3 almahdy-android-src/gate/opening-gap-verdict.py --candidate "$OPEN_GAP" --previous "${PREV_GAP_MS:-}" --ceiling "$OPEN_CEILING_MS" --where "${OPEN_CEILING_READINGS} reading(s), ${OPEN_CEILING_WHERE}")
+    # WHERE IN THE SESSION EACH NUMBER WAS TAKEN, because a number without its condition is what cost this gate five
+    # attempts. The mark line carries the guest's own elapsedRealtime, and prev-gap writes the guest uptime it measured at
+    # into the phase file, so both positions are on the same clock and the row can say whether they are comparable.
+    PREV_GAP_WHERE=$(tr -d '\r\n' < "${PREV_GAP_MS_FILE:-/dev/null}.phase" 2>/dev/null || true)
+    echo "opening: this launch's own mark sits at guest elapsedRealtime ${MARK_AT} ms; the previous build's reading was taken ${PREV_GAP_WHERE:-at an unrecorded point in the session}"
+    OPEN_LINE=$(python3 almahdy-android-src/gate/opening-gap-verdict.py --candidate "$OPEN_GAP" --previous "${PREV_GAP_MS:-}" --ceiling "$OPEN_CEILING_MS" --where "${OPEN_CEILING_READINGS} reading(s), ${OPEN_CEILING_WHERE}" --previous-where "${PREV_GAP_WHERE}")
     OPEN_RC=$?
     echo "opening: $OPEN_LINE"
     case "$OPEN_RC" in

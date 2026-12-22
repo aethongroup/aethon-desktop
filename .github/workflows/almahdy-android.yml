@@ -857,8 +857,17 @@ jobs:
           # ONE LINE, because this action hands the script to `sh -c` one line at a time (run 50960060228: an unterminated
           # if/then/fi came back as "Syntax error: end of file unexpected"). The previous build's opening gap is measured
           # first, on this emulator, before the candidate is touched.
+          # FOUR READINGS OF THE PREVIOUS BUILD, AND WHY EACH ONE EXISTS (main's instruction, 2026-12-22). The first pair is
+          # the control: it is taken right before the candidate's cold start, a minute apart, so the number the row uses
+          # comes from the same point in the session as well as the same machine. Run 50981524933's pair was 77 ms for the
+          # previous build against 442 ms for the candidate, and 77 sits below anything this machine had produced - the
+          # control had been taken seconds after boot, before the gate's own setup had run. The second pair is taken at the
+          # end of the session, also a minute apart: if the previous build reads about 440 there too, the session is the
+          # cause and the row takes an end-of-session number from now on; if it reads about 77 again, the candidate is the
+          # cause and the app is where to look. Every reading writes the guest uptime beside its number, so the row can say
+          # whether the two it compared were taken in comparable conditions.
           script: >-
-            if [ -f /tmp/prev-release.apk ] && bash almahdy-android-src/gate/prev-gap.sh --apk /tmp/prev-release.apk --out /tmp/prev-gap-ms.txt; then export PREV_GAP_MS_FILE=/tmp/prev-gap-ms.txt; else echo "COULD-NOT-RUN: the previous build's opening gap was not measured on this runner, so the opening row judges against the ceiling alone and its sentence says so"; fi; ALMAHDY_FAST=${{ inputs.fast }} ALMAHDY_ANIM_SCALES=${{ inputs.anim_scales }} GATE_ONLY=${{ inputs.gate_only }} CAPTURE_SIZE=720x1480 CAPTURE_DENSITY=320 bash almahdy-android-src/gate/run.sh
+            GAP="bash almahdy-android-src/gate/prev-gap.sh --apk /tmp/prev-release.apk"; if [ -f /tmp/prev-release.apk ]; then $GAP --out /tmp/prev-gap-a.txt --phase "right before the candidate's cold start, first reading"; sleep 60; $GAP --out /tmp/prev-gap-b.txt --phase "right before the candidate's cold start, second reading a minute later" && cp /tmp/prev-gap-b.txt /tmp/prev-gap-ms.txt && cp /tmp/prev-gap-b.txt.phase /tmp/prev-gap-ms.txt.phase; fi; export PREV_GAP_MS_FILE=/tmp/prev-gap-ms.txt; ALMAHDY_FAST=${{ inputs.fast }} ALMAHDY_ANIM_SCALES=${{ inputs.anim_scales }} GATE_ONLY=${{ inputs.gate_only }} CAPTURE_SIZE=720x1480 CAPTURE_DENSITY=320 bash almahdy-android-src/gate/run.sh; RC=$?; if [ -f /tmp/prev-release.apk ]; then $GAP --phase "at the end of the session, first reading"; sleep 60; $GAP --phase "at the end of the session, second reading a minute later"; fi; exit $RC
           audio: ${{ inputs.emu_audio }}
           gpu: ${{ inputs.emu_gpu }}
           # RAM goes through the action's own memory input, never through the extras. The action

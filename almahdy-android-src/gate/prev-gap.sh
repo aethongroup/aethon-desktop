@@ -31,8 +31,12 @@ parse_gap() {  # $1 a logcat dump -> the gap in ms, or empty
   echo $((rel - mark))
 }
 
+guest_uptime() {  # how far into the session the guest is, in whole seconds, or empty
+  adb shell cat /proc/uptime 2>/dev/null | tr -d '\r' | cut -d' ' -f1 | cut -d. -f1 | tail -1
+}
+
 measure() {  # $1 apk  $2 out file
-  local apk=$1 out=$2
+  local apk=$1 out=$2 up
   [ -f "$apk" ] || { echo "COULD-NOT-RUN: no APK at $apk, so the previous build's opening gap was not measured"; return 3; }
   command -v adb >/dev/null 2>&1 || { echo "COULD-NOT-RUN: adb is not on this machine, so the previous build's opening gap was not measured"; return 3; }
   echo "installing the previous build for its opening gap: $apk ($(stat -c%s "$apk" 2>/dev/null || echo '?') bytes)"
@@ -54,8 +58,16 @@ measure() {  # $1 apk  $2 out file
     echo "COULD-NOT-RUN: the previous build launched but never reported both its opening mark and the splash release in ${LAUNCH_TIMEOUT}s, so this run has no gap to compare against on this machine"
     return 3
   fi
-  echo "PREVIOUS BUILD OPENING GAP: ${gap} ms, measured on this runner"
-  [ -n "$out" ] && printf '%s\n' "$gap" > "$out"
+  # THE NUMBER TRAVELS WITH ITS CONDITION. A number without where it was taken is what cost this gate five attempts: the
+  # first pair compared a reading taken seconds after boot with one taken after the gate's own setup rows had run, and
+  # nothing in the row said so. The phase and the guest's uptime are written beside the number and the row prints them.
+  up=$(guest_uptime)
+  PHASE_LINE="${PHASE}${up:+, guest uptime ${up} s}"
+  echo "PREVIOUS BUILD OPENING GAP: ${gap} ms, measured ${PHASE_LINE}"
+  if [ -n "$out" ]; then
+    printf '%s\n' "$gap" > "$out"
+    printf '%s\n' "$PHASE_LINE" > "$out.phase"
+  fi
   return 0
 }
 
@@ -80,8 +92,10 @@ exit 0
 STUB
   chmod +x "$T/bin/adb"
   printf 'x' > "$T/fake.apk"
-  PATH="$T/bin:$PATH" measure "$T/fake.apk" "$T/out.txt" > "$T/measure.txt" 2>&1
+  PATH="$T/bin:$PATH" PHASE="right before the candidate's cold start" measure "$T/fake.apk" "$T/out.txt" > "$T/measure.txt" 2>&1
   ok 'the measured gap is printed and written' '[ "$(cat "$T/out.txt")" = "121" ] && grep -q "PREVIOUS BUILD OPENING GAP: 121 ms" "$T/measure.txt"'
+  ok 'the number is written with the condition it was taken under' \
+     'grep -q "right before the candidate" "$T/out.txt.phase"'
   PATH="$T/bin:$PATH" measure "$T/missing.apk" "$T/out2.txt" > "$T/missing.txt" 2>&1; rc=$?
   ok 'a missing previous APK is could-not-run' '[ "$rc" = 3 ] && grep -q "COULD-NOT-RUN" "$T/missing.txt"'
   cat > "$T/bin/adb" <<'STUB'
@@ -104,11 +118,12 @@ fi
 # harness and not the build.
 ATTEMPTS=${PREV_GAP_ATTEMPTS:-2}
 
-APK=""; OUT=""
+APK=""; OUT=""; PHASE="on this runner"
 while [ $# -gt 0 ]; do
   case "$1" in
     --apk) APK=${2:-}; shift 2 ;;
     --out) OUT=${2:-}; shift 2 ;;
+    --phase) PHASE=${2:-"on this runner"}; shift 2 ;;
     --timeout) LAUNCH_TIMEOUT=${2:-25}; shift 2 ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
