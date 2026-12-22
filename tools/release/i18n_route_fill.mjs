@@ -357,20 +357,7 @@ for (const code of targets) {
     try {
       const inTok = Math.round(batch.join(' ').length / 4);
       const outTok = Math.round(((j.results || []).map((x) => String(x.out || '')).join(' ').length) / 4);
-      if (!STUB) spend({
-        product: name.toLowerCase(),
-        route: 'i18n-fill-' + (route === 'translate' ? 'm2m' : 'instruct'),
-        model: route === 'translate' ? '@cf/meta/m2m100-1.2b' : '@cf/meta/llama-3.1-8b-instruct',
-        inTokens: inTok, outTokens: outTok, estimated: true, strings: batch.length,
-        ok: !!(j.results || []).length,
-        refused: !(j.results || []).length,
-        /* What happened, and the upstream code when there was one. A refusal that lands in the ledger as
-           ok:false with a note is a row nothing can count by kind; "cloudflare 4006" is the shape a spent
-           allocation arrives in, and the day line has to be able to say how many of them there were. */
-        status: (j.results || []).length ? 'answered' : 'refused',
-        code: j.error || ((j.results || [])[0] && (j.results || [])[0].rejected) || ('http ' + r.status),
-        note: j.error || (j.results || [])[0] && (j.results || [])[0].rejected || ''
-      });
+      if (!STUB) spend({ product: name.toLowerCase(), route: 'i18n-fill-' + (route === 'translate' ? 'm2m' : 'instruct'), model: route === 'translate' ? '@cf/meta/m2m100-1.2b' : '@cf/meta/llama-3.1-8b-instruct', inTokens: inTok, outTokens: outTok, estimated: true, strings: batch.length, ok: !!(j.results || []).length, refused: !(j.results || []).length, note: j.error || (j.results || [])[0] && (j.results || [])[0].rejected || '' });
     } catch (e) { /* accounting never breaks the fill */ }
     /* THE DOOR SAID NO, SO THE RUN STOPS HERE. The refused call is booked above as the refused call it was;
        what it must not do is lead to the next batch. */
@@ -405,17 +392,7 @@ for (const code of targets) {
         });
         const bj = await br.json().catch(() => ({}));
         try {
-          if (!STUB) spend({
-        product: name.toLowerCase(),
-        route: 'i18n-proof-' + (route === 'translate' ? 'm2m' : 'instruct'),
-        model: route === 'translate' ? '@cf/meta/m2m100-1.2b' : '@cf/meta/llama-3.1-8b-instruct',
-        inTokens: Math.round(asked.map((x) => String(x.out)).join(' ').length / 4),
-        outTokens: Math.round(((bj.results || []).map((x) => String(x.out || '')).join(' ').length) / 4),
-        estimated: true, strings: asked.length,
-        ok: (bj.results || []).length === asked.length,
-        status: (bj.results || []).length ? 'answered' : 'refused',
-        code: bj.error || ((bj.results || [])[0] && (bj.results || [])[0].rejected) || ''
-      });
+          if (!STUB) spend({ product: name.toLowerCase(), route: 'i18n-proof-' + (route === 'translate' ? 'm2m' : 'instruct'), model: route === 'translate' ? '@cf/meta/m2m100-1.2b' : '@cf/meta/llama-3.1-8b-instruct', inTokens: Math.round(asked.map((x) => String(x.out)).join(' ').length / 4), outTokens: Math.round(((bj.results || []).map((x) => String(x.out || '')).join(' ').length) / 4), estimated: true, strings: asked.length, ok: (bj.results || []).length === asked.length });
         } catch (e) { /* same */ }
         backs = (bj.results || []).length === asked.length ? bj.results : [];
         if (backs.length) asked.forEach((x, i) => backByIn.set(x.in, backs[i]));
