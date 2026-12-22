@@ -286,9 +286,26 @@ while : ; do
       git fetch -q "$REMOTE_REF" "${REFSPEC:-main}" >/dev/null 2>&1 || { echo "push.sh: FAIL: the fetch from $REMOTE_REF failed, so the race was not resolved"; exit 1; }
       UPSTREAM=$(git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' 2>/dev/null || true)
       [ -n "$UPSTREAM" ] || UPSTREAM="$REMOTE_REF/${REFSPEC:-main}"
+      # A DIRTY TREE IS NOT A CONTENT CONFLICT, AND SAYING IT IS SENDS THE NEXT PERSON HUNTING ONE THAT DOES NOT
+      # EXIST. Measured 2026-12-22: this branch printed "rebasing onto origin/main conflicted, so this is a
+      # decision and not a race" when the real cause was ten unstaged files - git refused to START the rebase,
+      # there was no conflict at all, and the tree was clean after a stash. A guard's message should name the
+      # thing it found, so the tree is checked first and each ending says which it is.
+      DIRTY=$(git status --porcelain 2>/dev/null | head -20)
+      if [ -n "$DIRTY" ]; then
+        echo "push.sh: FAIL: this clone has uncommitted changes, so it cannot rebase onto $UPSTREAM and the push stops here. This is a dirty tree, not a content conflict, and nothing was forced. The path(s):"
+        printf '%s\n' "$DIRTY" | sed 's/^/  /'
+        exit 1
+      fi
       if ! git rebase "$UPSTREAM" >/dev/null 2>&1; then
+        CONFLICTED=$(git status --porcelain 2>/dev/null | awk '$1 ~ /^(UU|AA|DU|UD|AU|UA|DD)$/ {print "  " $2}' | head -20)
         git rebase --abort >/dev/null 2>&1 || true
-        echo "push.sh: FAIL: rebasing onto $UPSTREAM conflicted, so this is a decision and not a race. The rebase was aborted; this clone is as it was before it. Resolve it by hand."
+        if [ -n "$CONFLICTED" ]; then
+          echo "push.sh: FAIL: rebasing onto $UPSTREAM hit a content conflict in these path(s), so this is a decision and not a race. The rebase was aborted; this clone is as it was before it. Resolve it by hand:"
+          printf '%s\n' "$CONFLICTED"
+        else
+          echo "push.sh: FAIL: the rebase onto $UPSTREAM did not complete and git named no conflicting path, so this was a refusal to start rather than a merge conflict - the reason is the line above. The rebase was aborted; this clone is as it was before it."
+        fi
         exit 1
       fi
       # IS THIS STILL THE CHANGE THE GATE READ? A rebase onto a newer tip moves the base and leaves the diff
