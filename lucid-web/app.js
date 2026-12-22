@@ -3892,7 +3892,7 @@ function tmSave() {
     var av2 = document.querySelector('[data-ver]');
     if (av2 && !av2.dataset.asked) {
       av2.dataset.asked = '1';
-      fetch('version.json?ts=' + Date.now(), { cache: 'no-store' })
+      fetch('version.json', { cache: 'no-cache' })
         .then(function (r) { return r.json(); })
         .then(function (v) { if (v && v.version) av2.textContent = 'Version ' + v.version; })
         .catch(function () {});

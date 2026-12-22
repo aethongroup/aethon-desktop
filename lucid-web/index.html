@@ -793,7 +793,7 @@ setTimeout(function(){var p=document.getElementById('lucidopen-pre');if(p&&p.par
      first time it opens on a version it has not run before, it says so once, in a line that fades. Nothing is
      blocked, nothing is asked, and a declined permission costs the person nothing. */
   try{
-    fetch('version.json?ts='+Date.now(),{cache:'no-store'}).then(function(r){return r.json()}).then(function(v){
+    fetch('version.json',{cache:'no-cache'}).then(function(r){return r.json()}).then(function(v){
       var now=v&&v.version; if(!now) return;
       var seen=null;
       try{ seen=localStorage.getItem('lucid.seenVersion'); }catch(e){}
