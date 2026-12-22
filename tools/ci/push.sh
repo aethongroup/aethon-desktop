@@ -176,8 +176,25 @@ patch_id_of() { git diff "$1" HEAD 2>/dev/null | git patch-id --stable 2>/dev/nu
 BASE_REF=$(git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' 2>/dev/null || echo origin/main)
 BASE_SHA=$(git merge-base HEAD "$BASE_REF" 2>/dev/null || git rev-parse HEAD~1 2>/dev/null)
 GATED_PATCH=$(patch_id_of "$BASE_SHA")
+# A CEILING IN SECONDS, NOT ONLY IN ATTEMPTS. Six attempts each re-gating against a moving base is about ten
+# minutes of wall clock, and a caller that wraps this script in `timeout 105` kills it in the middle of attempt
+# two - which is exactly what happened five times in a row on 2026-12-22, leaving a rebased clone with nothing
+# pushed and no line saying so. So the budget is stated here, the caller is told what it is, and an interrupted
+# run says what it got to instead of vanishing.
+PUSH_BUDGET=${PUSH_BUDGET:-900}
+STARTED_AT=$(date +%s)
+elapsed() { echo $(( $(date +%s) - STARTED_AT )); }
+report_unpushed() { # <why>
+  echo "push.sh: STOPPED ($1) at attempt $attempt after $(elapsed)s of a ${PUSH_BUDGET}s ceiling. Nothing was pushed. This clone holds the commit locally on $(git rev-parse --short HEAD) and has been rebased onto the tip it fetched; re-run when the push traffic settles. Each attempt re-gates, so a caller must not wrap this script in a timeout shorter than ${PUSH_BUDGET}s."
+}
+trap 'report_unpushed "interrupted"; exit 130' INT TERM
+echo "push.sh: ceiling ${PUSH_BUDGET}s, at most 6 attempts, each attempt re-gates against the tip it fetched."
 attempt=0
 while : ; do
+  if [ "$(elapsed)" -ge "$PUSH_BUDGET" ]; then
+    report_unpushed "the time budget ran out"
+    exit 1
+  fi
   attempt=$((attempt + 1))
   # THE LEASE IS READ HERE, IMMEDIATELY BEFORE THE PUSH, AND NOWHERE ELSE. A lease carried over from the
   # rebase is a lease over a tip that may have moved since; a lease retried after a refusal is a lease known
@@ -252,7 +269,7 @@ while : ; do
     # (two writers against one bare repository) produces it on the second attempt every time.
     *"failed to update ref"*|*"cannot lock ref"*|*"non-fast-forward"*|*"fetch first"*|*"Updates were rejected"*)
       if [ "$attempt" -ge 6 ]; then
-        echo "push.sh: refused six times as non-fast-forward while the tip kept moving. This is a race, not a fault: nothing was forced and this clone is unchanged apart from the rebases it just did. Re-run when the push traffic settles."
+        echo "push.sh: refused six times as non-fast-forward while the tip kept moving, in $(elapsed)s of a ${PUSH_BUDGET}s ceiling. This is a race, not a fault: nothing was forced and this clone is unchanged apart from the rebases it just did. Re-run when the push traffic settles."
         exit 1
       fi
       # `git push [remote [refspec]]`, so the first word is the remote and the second, when present, is the
