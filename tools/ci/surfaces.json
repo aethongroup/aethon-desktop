@@ -163,6 +163,14 @@
       "doc_required": "https://majlis-rooms.aethongroup.workers.dev/version/web.json",
       "_doc_required_note": "The document this Worker must serve before it can be attributed from the host: build, commit and the time it was written, the same shape alhayat-room serves at /version/web.json. It serves none today - every path answers the app's HTML from a catch-all route - so this is the requirement, not a fact, and tools/ci/served-doc-commit.sh carries it until the Worker serves it.",
       "recorded_by": "nothing writes a line and nothing can yet: the Worker is uploaded by hand, it has no Pages project, and every path it serves answers the app's own HTML, so there is no document to read a build from and no run to name. The declaration is the requirement at doc_required; until that document exists this surface can be read only from the Workers deployment list"
+    },
+    {
+      "surface": "redline-monitor",
+      "project": "redline-monitor",
+      "repo": "aethongroup/aethon-desktop",
+      "workflow": "redline-site-deploy.yml",
+      "doc": "https://redline-monitor.pages.dev/version.json",
+      "why": "The tree is redline-site/ in this repository and the deploy workflow is redline-site-deploy.yml, so this surface has an owner and a record. Measured 2026-12-22 by the audit, both ways: the served index.html hashes to 05192feb3d9e, which is the build id in this document (source_commit 46df403b, builtAt 2026-12-22T10:36Z), and redline-site/index.html is byte-identical to the served page at 23,103 bytes. This file said nothing about it until now, which is how a live surface ends up watched by nobody."
     }
   ],
   "_note_projects": "The project name is NOT the pages.dev host name: the account lists prism, alhayat, nur and orion, whose hosts are prism-axd, alhayat-789, nur-bpc and orion-2t5. Measured from /accounts/<acct>/pages/projects on 2026-12-15 with --projects; a name that is not a project answers 404 exactly like a token that cannot read one.",

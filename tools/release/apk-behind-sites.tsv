@@ -62,7 +62,7 @@ datum-tv-android	https://datum-tv.pages.dev	DATUM TV	TV lane (agent-01MA021YM8CD
 # the same APK reads BEHIND and exits 1, naming both numbers. The feed's zip row answers "what can I download",
 # and this row asks "what does an installed IDENT show" - two questions, and only the second is this gate's.
 ident-android		https://ident-web.pages.dev/version.json			IDENT	IDENT lane
-redline-android	-	REDLINE	NO-LANE-NAMED	the feed publishes no web platform for REDLINE and this repository has no redline web tree, so there is no served build to compare its APK against
+redline-android	-	REDLINE	NO-LANE-NAMED	not measurable, and for a different reason than this line used to give: the web tree exists (redline-site/, deployed by redline-site-deploy.yml, serving build 05192feb3d9e from source_commit 46df403b as measured 2026-12-22), but REDLINE's Android app is native Kotlin with no HTML and no locale files, so "the APK packages the page the site serves" is not a claim anything can check for this product - and the feed publishes no web platform for it either
 stash-android	-	STASH	NO-LANE-NAMED	the feed publishes no web platform for STASH and this repository has no stash web tree, so there is no served build to compare its APK against
 # IDENT AND SENTRIX ARE ONE PRODUCT, and both rows above name the same identity document. SENTRIX is IDENT
 # wearing its old name: the router's table aliases sentrix to ident, so the two families are one product's
