@@ -99,6 +99,19 @@ public class MainActivity extends Activity {
         s.setDatabaseEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
         web.setWebViewClient(new WebViewClient());
+        /* NO WebChromeClient UNTIL 2026-12-22. The page's console went nowhere, so every probe that asked this
+           app to say what it saw got nothing back and read that as a fact about the page. */
+        web.setWebChromeClient(new android.webkit.WebChromeClient() {
+            @Override public boolean onConsoleMessage(android.webkit.ConsoleMessage m) {
+                /* The page's own console, in the log. Without this override a wrapper installs a
+                   WebChromeClient and still swallows every line the page prints, which is how a probe can
+                   ask "did you see the tap" and read the silence as "no". Measured across the fleet
+                   2026-12-22: the wrappers that carry this line are the ones whose gates can see anything. */
+                android.util.Log.i("AlHayat", "console " + m.message()
+                        + " (" + m.sourceId() + ":" + m.lineNumber() + ")");
+                return true;
+            }
+        });
         web.addJavascriptInterface(new Bridge(), "AlHayatNative");
 
         /* Full screen: the app owns the whole display. The bars are hidden, and the page is told

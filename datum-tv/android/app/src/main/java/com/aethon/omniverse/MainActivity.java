@@ -77,6 +77,15 @@ public class MainActivity extends Activity {
             }
         });
         web.setWebChromeClient(new WebChromeClient() {
+            @Override public boolean onConsoleMessage(android.webkit.ConsoleMessage m) {
+                /* The page's own console, in the log. Without this override a wrapper installs a
+                   WebChromeClient and still swallows every line the page prints, which is how a probe can
+                   ask "did you see the tap" and read the silence as "no". Measured across the fleet
+                   2026-12-22: the wrappers that carry this line are the ones whose gates can see anything. */
+                android.util.Log.i("DATUMTV", "console " + m.message()
+                        + " (" + m.sourceId() + ":" + m.lineNumber() + ")");
+                return true;
+            }
             @Override
             public void onShowCustomView(View view, CustomViewCallback callback) {
                 if (customView != null) {
