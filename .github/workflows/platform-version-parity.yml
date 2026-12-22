@@ -1,0 +1,37 @@
+name: A product's platforms are at one number
+# platform-freshness.yml measures TIME - a platform more than N hours behind its product's newest release is
+# red. That catches a leg that stopped publishing and cannot catch a leg that never started, and it lets a
+# 2.2.43 sit beside a 2.2.46 for a day before saying anything. This measures the NUMBER: for every product
+# whose declaration carries more than one desktop family, the newest published version of each must be the
+# same, and a declared platform with no release at all is named MISSING rather than passing.
+#
+# It reads the tag list with ls-remote (no API budget) and then the newest release of each family by tag, so
+# it sees every family rather than a window of the newest hundred releases - the first version of this read
+# that window and reported seven desktop families as never having shipped any platform.
+on:
+  schedule:
+    - cron: '41 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  # One run per workflow per ref, and a new push supersedes its predecessor: this checks and reports and
+  # publishes nothing (tools/ci/concurrency-rule.md, rules 1 and 2).
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  parity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: The suite proves it can still go red
+        # Four planted cases, in the script rather than in a lane's transcript: agreement passes, a number
+        # behind is refused by name, a platform that never shipped is named missing, and an unreadable list
+        # is could-not-look. A rule with no planted case has never been seen refusing.
+        run: bash tools/release/platform-version-parity.sh --selftest
+      - name: Every declared desktop platform is published, and at one number per product
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash tools/release/platform-version-parity.sh --repo "$GITHUB_REPOSITORY"
