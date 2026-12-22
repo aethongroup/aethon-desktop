@@ -962,9 +962,9 @@ function viewSubject(id) {
   const nextDone = next ? lessonDone(next) : 0;
   const hero = next ? `<section class="hero hero-band">
     <div class="hero-main">
-      <div class="hero-k">${tt(s.name)} · ${st.done}/${st.total}</div>
-      <h2 class="hero-t" dir="auto">${nextDone > 0 ? t("continue") : t("start")} · ${tt(next.title)}</h2>
-      <div class="hero-m" dir="auto">${next.ex.length} ${t("exercises")} · ${next.mins} ${t("minutes")}</div>
+      <div class="hero-k">${st.done}/${st.total}</div>
+      <h2 class="hero-t">${nextDone > 0 ? t("continue_lesson") : t("start_lesson")}</h2>
+      <div class="hero-m" dir="auto">${tt(next.title)} · ${next.ex.length} ${t("exercises")} · ${next.mins} ${t("minutes")}</div>
       <div class="hero-act"><button class="hero-btn" data-go="lesson/${next.id}">${nextDone > 0 ? t("resume") : t("start")}</button></div>
     </div>
     <aside class="hero-side">
@@ -983,7 +983,7 @@ function viewSubject(id) {
       const d = lessonDone(l);
       const got = Object.keys((state.progress[l.id] || {}).ex || {}).length;
       return `<button class="les ${d === 1 ? "done" : ""}" data-go="lesson/${l.id}">
-        <span class="no">${d === 1 ? "✓" : i + 1}</span>
+        ${d === 1 ? `<span class="no">✓</span>` : ""}
         <span class="tt"><b dir="auto">${tt(l.title)}</b><small>${l.ex.length} ${t("exercises")} · ${l.mins} ${t("minutes")}${got ? " · " + got + " " + t("answered") : ""}</small>
           <span class="bar" style="height:3px;margin-top:6px"><i style="width:${Math.round(d * 100)}%"></i></span></span>
         <span class="go">${fwdArrow()}</span></button>`;
