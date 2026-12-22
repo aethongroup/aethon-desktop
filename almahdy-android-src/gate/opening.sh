@@ -132,6 +132,24 @@ run_strip() {
   echo "runner baseline: Settings starts in ${RUNNER_BASELINE_MS:-not measured} ms on this emulator, this run"
   eval "$(baseline_for_image)"
   echo "previous build on this image: page ${PAGE_PAINT_PREV_MS:-no number recorded} ms${PAGE_PAINT_PREV_RUNNER_MS:+, baseline ${PAGE_PAINT_PREV_RUNNER_MS} ms}"
+  # THE PREVIOUS BUILD, MEASURED ON THIS MACHINE, WHEN THE JOB DID THAT. A number recorded from an earlier run was taken
+  # on another machine, and every attempt to correct for the difference was wrong in one direction or the other: a ratio of
+  # page paint to a trivial activity start refused a build that was faster, and the mirror rule refused the same build the
+  # other way (2026-12-22, runs 50927303502 and 50937275703). The job measures the previous release's own APK on this
+  # emulator before it measures the candidate - prev-measure.sh reads the same "pagepaint ms=" line this gate reads - and
+  # when that file exists its number IS the comparison. The recorded baseline is still printed, as a cross-check between
+  # runs rather than as the verdict, and the runner baseline is dropped because there is no machine difference to state.
+  if [ -n "${PREV_MEASURED_MS_FILE:-}" ] && [ -s "${PREV_MEASURED_MS_FILE:-}" ]; then
+    PREV_SAME_RUN=$(tr -dc '0-9' < "$PREV_MEASURED_MS_FILE" | head -c 9)
+    if [ -n "$PREV_SAME_RUN" ]; then
+      echo "recorded baseline for this image (cross-check between runs, not the verdict): page ${PAGE_PAINT_PREV_MS:-no number recorded} ms"
+      PAGE_PAINT_PREV_MS=$PREV_SAME_RUN
+      PAGE_PAINT_PREV_RUNNER_MS=""
+      echo "previous build ON THIS RUNNER: page ${PAGE_PAINT_PREV_MS} ms, measured in this run on the same emulator - the verdict compares the two numbers from one machine and corrects for nothing"
+    else
+      echo "COULD-NOT-RUN: $PREV_MEASURED_MS_FILE exists but carries no number, so the previous build was not measured on this runner and this run falls back to the recorded baseline"
+    fi
+  fi
   # One capture, shared with every other gate.
   ACT="$ACT" bash "$(dirname "$0")/capture.sh" || exit $?
   adb logcat -d > /tmp/opening-log.txt 2>/dev/null || true

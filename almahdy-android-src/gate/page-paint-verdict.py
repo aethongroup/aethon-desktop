@@ -103,6 +103,13 @@ def self_test():
     # that is itself 40 percent slower - a high baseline may not launder a regression.
     c, l = verdict(3400, 2400, runner=1400, prev_runner=1000)
     case('a 40 percent regression on a slower machine is still refused', c == 1)
+    # THE SAME-RUN SHAPE: the previous build was measured on this machine, so there is no previous-runner number to
+    # correct with - one number from one machine against another from the same one. Identical must pass, and 40 percent
+    # slower must fail, or the check is either always red or always green.
+    c, l = verdict(2046, 2046, runner=1959, prev_runner=None)
+    case('an identical build measured beside the previous one passes', c == 0)
+    c, l = verdict(2864, 2046, runner=1959, prev_runner=None)
+    case('a build 40 percent slower than the previous one measured beside it is refused', c == 1)
     c, l = verdict(2657, None)
     case('no previous number is could-not-measure, not a pass', c == 3)
     print(('SELF-TEST PASS: %d cases' % n) if not fail else ('SELF-TEST FAILED: %d of %d' % (fail, n)))

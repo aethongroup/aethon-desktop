@@ -47,5 +47,16 @@ ok 'a row that could not measure exits 3 (strip)'  '[ "$(chain "PAINT_BAD=0 FRAM
 ok 'a row that could not measure exits 3 (safe area)' '[ "$(chain "PAINT_BAD=0 FRAME_RC=0 SAFE_BAD=0 PAINT_NM=0 SAFE_NM=1")" = 3 ]'
 ok 'a row that failed exits 1, not 3'              '[ "$(chain "PAINT_BAD=1 FRAME_RC=0 SAFE_BAD=0 PAINT_NM=0 SAFE_NM=0")" = 1 ]'
 
+
+# 4. The previous build measured on this runner wins over the recorded baseline, and the verdict says which it used.
+awk '/^  # THE PREVIOUS BUILD, MEASURED ON THIS MACHINE/{f=1} f{print} f&&/^  fi$/{print; exit}' "$SRC" > "$TMP/override.sh"
+ok 'the same-run override was found in opening.sh' '[ -s "$TMP/override.sh" ]'
+printf '2046\n' > "$TMP/prev.txt"
+OUT=$(bash -c "PAGE_PAINT_PREV_MS=3000 PAGE_PAINT_PREV_RUNNER_MS=1898 PREV_MEASURED_MS_FILE='$TMP/prev.txt'; . '$TMP/override.sh'; printf 'PREV=%s RUNNER=[%s]\n' \"\$PAGE_PAINT_PREV_MS\" \"\$PAGE_PAINT_PREV_RUNNER_MS\"" 2>&1)
+ok 'the measured previous build replaces the recorded baseline and drops the runner correction' \
+   'printf "%s" "$OUT" | grep -q "PREV=2046 RUNNER=\[\]"'
+OUT=$(bash -c "PAGE_PAINT_PREV_MS=3000 PAGE_PAINT_PREV_RUNNER_MS=1898 PREV_MEASURED_MS_FILE='$TMP/nothing.txt'; . '$TMP/override.sh'; printf 'PREV=%s\n' \"\$PAGE_PAINT_PREV_MS\"" 2>&1)
+ok 'with no same-run number the recorded baseline is used and kept' 'printf "%s" "$OUT" | grep -q "PREV=3000"'
+
 if [ "$fail" = 0 ]; then echo "could-not-run self-test: $n passed"; exit 0; fi
 echo "could-not-run self-test: FAILED ($fail of $n)"; exit 1
