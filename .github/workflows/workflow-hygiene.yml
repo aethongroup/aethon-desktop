@@ -111,6 +111,8 @@ jobs:
         run: python3 tools/ci/prove-route-no-revert.py
       - name: No workflow file is named for the version it cuts
         run: python3 tools/ci/lint-workflow-filenames.py
+      - name: A comment that states the cancel rule matches the key under it
+        run: python3 tools/ci/lint-concurrency-claim.py --claims-only
       # An updater that calls a refusal "offline" tells a person with full signal to check their internet.
       # The self-test runs first: it proves the check still catches the shape that hid two days of refusals,
       # including the Java shape EON shipped until 2026-12-19.

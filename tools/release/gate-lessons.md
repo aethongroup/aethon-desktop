@@ -5234,3 +5234,40 @@ What to do, in this order: run `git add -N <new file>` (intent-to-add) before `g
 as a diff that creates it; then count `^diff --git` in the patch and compare it with `git status --short`; then
 apply the patch to a clean checkout of the target branch and run whatever it added. A patch that has never been
 applied to a clean tree has not been tested, however clean its `--check` looked.
+
+## A publish never cancels, and the key under the paragraph must say so.
+
+The rule, in the words every publishing and release-cutting workflow now carries:
+
+> A publish never cancels, because a cancelled publish leaves the previous bytes live while every
+> check downstream reads the new tree. A release cut is never superseded, and one version has one
+> owner: a second dispatch queues behind the first instead of replacing it.
+
+Two measurements produced it.
+
+2026-12-14: a queued release run was cancelled two seconds after the next dispatch arrived. Its mac
+leg never existed, so the release sat waiting on an asset nobody had built, and nothing was red - a
+cancelled run is not a failed run. A group keyed on the ref cannot express "wait, never cancel" on
+its own; the key has to say it too.
+
+2026-12-17: two dispatches for Al-Hayat Room 1.5.25 each built every leg and published their assets,
+and the second died at the tag guard with "alhayat-room-desktop-v1.5.25 already names 6017f39968d1...,
+and this job built 205219e1cb47...". The guard refusing to move was right and should never have been
+reached. That is why the rule is two sentences and not one: never cancel, and one owner per version.
+Serialising gives both - the second dispatch waits and then finds the version already named.
+
+2026-12-22: cortex-web-deploy carried a paragraph explaining that this run must never be cancelled,
+and then set `cancel-in-progress: true`. It cancelled a real deploy of the regenerated manifest
+(run 51035784493) when the next push arrived. The paragraph had been pasted into nine other
+workflows with the same key.
+
+  a comment that states a rule the code next to it does not implement is worse than no comment: a
+  reader trusts it, so the contradiction is a trap wearing a guarantee's clothes. The check is
+  `tools/ci/lint-concurrency-claim.py`, and it matches phrases about cancelling rather than the bare
+  word "never" - a detector that flags every honest sentence about a rule is ignored within a week,
+  and then the two real findings go with it.
+
+A check may still cancel itself: a run that has been overtaken is measuring a tree nobody will ship,
+and seventeen hygiene runs queued in seventy minutes measured the same tree seventeen times. The
+distinction is not "check or publish" in the abstract, it is whether a cancelled run can leave a
+surface or a version in a state someone else will read.
