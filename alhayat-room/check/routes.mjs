@@ -26,7 +26,7 @@ const METHOD = { events: "GET", send: "POST", name: "GET", run: "POST", ping: "P
                  signal: "POST", account: "POST", progress: "GET", pic: "POST",
                  groups: "GET", dm: "POST", stats: "GET",
                  "group/create": "POST", "group/join": "POST", "group/add": "POST",
-                 "group/leave": "POST", "group/msgs": "GET", "msg/state": "POST", "msg/delete": "POST", "group/delete": "POST" };
+                 "group/leave": "POST", "group/msgs": "GET", "msg/state": "POST", "msg/delete": "POST", "group/delete": "POST", "link/code": "POST", "link/redeem": "POST" };
 
 const child = spawn(process.execPath, [path.join(root, "server/room-server.js")],
   { env: { ...process.env, PORT: String(PORT) }, stdio: "ignore" });

@@ -25,7 +25,7 @@
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const isAr = () => (document.documentElement.getAttribute("lang") || "ar").indexOf("en") !== 0;
 
-  const S = { groups: [], open: null, msgs: [], sheet: false, creating: false, adding: false, stats: null, kind: "msg", busy: false, err: "" };
+  const S = { groups: [], open: null, msgs: [], sheet: false, creating: false, adding: false, stats: null, kind: "msg", busy: false, err: "", tg: null };
   const T = {
     ar: { unnamed: "جروب بلا اسم", chat: "الشات", groups: "جروبات", members: "أعضاء", messages: "رسايل", newg: "جروب جديد", all: "كل الجروبات",
           nums: "الأرقام", back: "رجوع", add: "إضافة", send: "إرسال", empty: "مفيش جروبات لسه. اعمل جروب وابدأ.",
@@ -33,14 +33,18 @@
           nobody: "مفيش حد في الغرفة دلوقتي، اكتب الاسم فوق", who_ph: "اسم الحساب", request: "طلب", ask: "سؤال", task: "واجب", issue: "مشكلة",
           done: "تم", open: "مفتوح", dm: "رسالة خاصة", signin: "سجّل دخول الأول عشان الجروبات", you: "أنت",
           replies: "رسايل", first: "متوسط أول رد", resolved: "نسبة اللي خلص", requests: "طلبات", aishare: "رد آلي",
-          last7: "آخر ٧ أيام", load: "حمل كل واحد", kind: "النوع", no_num: "لسه مفيش أرقام" },
+          last7: "آخر ٧ أيام", load: "حمل كل واحد", kind: "النوع", no_num: "لسه مفيش أرقام",
+          tg: "تيليجرام", tg_hint: "ابعت الكود ده للبوت في تيليجرام، وهيتوصل بحسابك على طول. الكود صالح ١٠ دقايق.",
+          tg_fail: "مش قادر أعمل كود دلوقتي، جرب تاني" },
     en: { unnamed: "Unnamed group", chat: "Chat", groups: "groups", members: "members", messages: "messages", newg: "New group", all: "All groups",
           nums: "Numbers", back: "Back", add: "Add", send: "Send", empty: "No groups yet. Make one and start.",
           name_ph: "Group name", create: "Create", msg_ph: "Write a message", no_msgs: "No messages in this group yet",
           nobody: "Nobody is in the room right now, type the name above", who_ph: "Account name", request: "request", ask: "question", task: "homework", issue: "problem",
           done: "done", open: "open", dm: "Direct", signin: "Sign in to use groups", you: "you",
           replies: "messages", first: "first reply", resolved: "resolved", requests: "requests", aishare: "AI replies",
-          last7: "last 7 days", load: "per person", kind: "type", no_num: "no numbers yet" }
+          last7: "last 7 days", load: "per person", kind: "type", no_num: "no numbers yet",
+          tg: "Telegram", tg_hint: "Send this code to the bot on Telegram and it links to your account. The code lasts 10 minutes.",
+          tg_fail: "Could not make a code, try again" }
   };
   const t = (k) => (isAr() ? T.ar : T.en)[k] || k;
 
@@ -137,10 +141,29 @@
       <div class="ah-acts">
         <button class="ah-btn ghost" data-chat="sheet">${t("all")} · ${gs.length}</button>
         <button class="ah-btn ghost" data-chat="stats">${t("nums")}</button>
+        <button class="ah-btn ghost" data-chat="tg">${t("tg")}</button>
       </div>`}
+      ${S.tg ? tgCard() : ""}
       ${S.creating ? createForm() : ""}
       ${S.sheet ? sheet() : ""}
     </section>`;
+  }
+
+  /* THE CODE, NOT THE PIN. The student shows this to the bot and the bot redeems it, so the app's PIN never
+     travels through a messaging platform. The code is single use and dies in ten minutes. */
+  async function linkCode() {
+    if (!token()) { S.err = t("signin"); paint(); return; }
+    const d = await api("/link/code", { token: token() });
+    if (d && d.ok) { S.tg = d.code; S.err = ""; } else { S.tg = null; S.err = t("tg_fail"); }
+    paint();
+  }
+
+  function tgCard() {
+    return `<div class="card ah-form">
+      <div class="cont-h"><span class="lbl">${t("tg")}</span><button class="ah-x" data-chat="tgclose">‹</button></div>
+      <div style="font-size:34px;letter-spacing:8px;text-align:center;font-weight:700;padding:8px 0">${esc(S.tg)}</div>
+      <div class="pn">${t("tg_hint")}</div>
+    </div>`;
   }
 
   function createForm() {
@@ -274,6 +297,8 @@
     else if (act === "addwho") { ev.preventDefault(); addWho(el.getAttribute("data-name")); }
     else if (act === "addname") { ev.preventDefault(); var i = document.getElementById("ahAddName"); var nm = i ? i.value.trim() : ""; if (nm) addWho(nm); }
     else if (act === "stats") { loadStats(); }
+    else if (act === "tg") { linkCode(); }
+    else if (act === "tgclose") { S.tg = null; paint(); }
     else if (act === "send") { ev.preventDefault(); send(); }
     else if (act === "kind") { S.kind = el.getAttribute("data-kind"); paint(); }
     else if (act === "done") { ev.preventDefault(); markDone(el.getAttribute("data-id")); }

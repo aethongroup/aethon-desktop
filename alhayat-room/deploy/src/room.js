@@ -629,4 +629,52 @@ export class Room {
     return new Response(JSON.stringify({ ok: false, error: "no_message" }), { status: 404, headers: this.cors(json) });
   }
 
+  /* LINKING A CHAT ACCOUNT TO A MESSAGING PLATFORM, WITHOUT TYPING A PIN INTO IT.
+     The signed-in app asks for a code; the student sends that code to the bot; the bot redeems it and gets
+     back the account's name and token. Six digits, ten minutes, single use, replaced when the same account
+     asks again. Wrong codes are counted, and too many in an hour stop the route rather than let it be
+     guessed through. A code that is not six digits is refused as bad input and does not spend a guess:
+     it cannot be one of ours, so counting it would let a bot with a broken parser lock the route. */
+  async linkCode(request, url) {
+    const json = { "content-type": "application/json" };
+    let body = {}; try { body = await request.json(); } catch {}
+    const me = await this.accNameOf(body.token);
+    if (!me) return new Response(JSON.stringify({ ok: false, error: "no_account" }), { status: 401, headers: this.cors(json) });
+    const old = await this.ctx.storage.get("lcBy:" + me.toLowerCase());
+    if (old) await this.ctx.storage.delete("lc:" + old);
+    let code = "";
+    for (let i = 0; i < 5; i++) {
+      const c = String(Math.floor(100000 + Math.random() * 900000));
+      if (!(await this.ctx.storage.get("lc:" + c))) { code = c; break; }
+    }
+    if (!code) return new Response(JSON.stringify({ ok: false, error: "busy" }), { status: 503, headers: this.cors(json) });
+    const exp = Date.now() + 10 * 60 * 1000;
+    await this.ctx.storage.put("lc:" + code, { name: me, exp });
+    await this.ctx.storage.put("lcBy:" + me.toLowerCase(), code);
+    return new Response(JSON.stringify({ ok: true, code, exp }), { headers: this.cors(json) });
+  }
+
+  async linkRedeem(request, url) {
+    const json = { "content-type": "application/json" };
+    let body = {}; try { body = await request.json(); } catch {}
+    const raw = String(body.code == null ? "" : body.code).replace(/\s/g, "");
+    if (!/^[0-9]{6}$/.test(raw))
+      return new Response(JSON.stringify({ ok: false, error: "bad_code" }), { status: 400, headers: this.cors(json) });
+    const fails = (await this.ctx.storage.get("lcFails")) || { n: 0, at: 0 };
+    if (fails.at && Date.now() - fails.at < 3600000 && fails.n >= 30)
+      return new Response(JSON.stringify({ ok: false, error: "too_many" }), { status: 429, headers: this.cors(json) });
+    const hit = await this.ctx.storage.get("lc:" + raw);
+    if (!hit || Number(hit.exp) < Date.now()) {
+      const fresh = fails.at && Date.now() - fails.at < 3600000 ? { n: fails.n + 1, at: fails.at } : { n: 1, at: Date.now() };
+      await this.ctx.storage.put("lcFails", fresh);
+      return new Response(JSON.stringify({ ok: false, error: "bad_code" }), { status: 404, headers: this.cors(json) });
+    }
+    const acc = await this.ctx.storage.get("acc:" + String(hit.name).toLowerCase());
+    if (!acc) return new Response(JSON.stringify({ ok: false, error: "no_account" }), { status: 404, headers: this.cors(json) });
+    await this.ctx.storage.delete("lc:" + raw);
+    await this.ctx.storage.delete("lcBy:" + String(hit.name).toLowerCase());
+    await this.ctx.storage.put("lcFails", { n: 0, at: 0 });
+    return new Response(JSON.stringify({ ok: true, name: acc.name, token: acc.token }), { headers: this.cors(json) });
+  }
+
 }
