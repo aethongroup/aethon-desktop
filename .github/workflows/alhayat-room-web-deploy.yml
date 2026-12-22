@@ -449,18 +449,37 @@ jobs:
           # our own CI spending the account's daily Worker budget, which is the rule this fleet adopted on
           # 2026-12-22 and then broke here. Cache-Control: no-cache revalidates without inventing a new URL,
           # and the window is the same six minutes because the gap is longer, not the count.
+          # TWO THINGS THIS LOOP GOT WRONG ON A SHARED HOST, both measured on 2026-12-22 between 21:50 and 21:57:
+          #
+          # 1. EQUALITY IS THE WRONG TEST. Six deploys ran in seven minutes; one uploaded, a later one replaced
+          #    it, and this loop then called a correct outcome a failure - "the site serves a different build
+          #    from the one this run deployed". A deploy whose build has been replaced by a LATER build
+          #    succeeded; it was simply not the last one. The test is "at least mine, or mine replaced by a
+          #    newer one", and a newer one passes with a note saying so.
+          # 2. THE SERVICE WORKER'S CACHE NAME IS CONTENT-ADDRESSED since the same night: it is <version>-<hash>
+          #    of the built payload, so an exact match on the version alone can never succeed. The prefix is
+          #    what has to agree.
           for i in $(seq 1 18); do
             curl -fsS -H 'cache-control: no-cache' "https://alhayat-room.aethongroup.workers.dev/sw.js" -o /tmp/live-sw.js || true
             curl -fsS -H 'cache-control: no-cache' "https://alhayat-room.aethongroup.workers.dev/" -o /tmp/live-index.html || true
-            if grep -q "const VERSION = \"$V\";" /tmp/live-sw.js 2>/dev/null \
-               && grep -q "alhayat-room-web-$V" /tmp/live-index.html 2>/dev/null; then
-              echo "live: page alhayat-room-web-$V, service worker cache alhayat-$V"
-              exit 0
+            LIVE=$(grep -m1 -oE 'alhayat-room-web-[0-9]+\.[0-9]+\.[0-9]+' /tmp/live-index.html 2>/dev/null | head -1 | sed 's/.*alhayat-room-web-//')
+            if [ -n "$LIVE" ] && grep -q "const VERSION = \"$LIVE" /tmp/live-sw.js 2>/dev/null; then
+              if [ "$LIVE" = "$V" ]; then
+                echo "live: this run's build is what the site serves - page alhayat-room-web-$V, service worker cache alhayat-$LIVE"
+                exit 0
+              fi
+              NEWEST=$(printf '%s\n%s\n' "$V" "$LIVE" | sort -V | tail -1)
+              if [ "$NEWEST" = "$LIVE" ]; then
+                echo "live: a LATER build is on the site - it serves alhayat-room-web-$LIVE, this run deployed $V, and $V was superseded. That is a pass: the deploy landed and a newer one replaced it."
+                exit 0
+              fi
+              echo "FAIL: the site serves an OLDER build than this run deployed - it serves alhayat-room-web-$LIVE and this run deployed $V, six minutes after the upload."
+              exit 1
             fi
             sleep 20
           done
           if [ -s /tmp/live-sw.js ] || [ -s /tmp/live-index.html ]; then
-            echo "FAIL: the site serves a different build from the one this run deployed, six minutes after the upload."
+            echo "FAIL: the site serves a build this run cannot account for - neither this run's $V nor a newer one, six minutes after the upload."
             echo "-- live sw.js says:"; grep -m1 'const VERSION' /tmp/live-sw.js || echo "   (no VERSION line read)"
             echo "-- live page says:";  grep -m1 'name="build"' /tmp/live-index.html || echo "   (no build meta read)"
             echo "-- this run deployed: alhayat-room-web-$V"
