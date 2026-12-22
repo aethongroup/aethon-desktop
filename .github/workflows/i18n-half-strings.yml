@@ -111,6 +111,22 @@ jobs:
       - name: Every pack added since 2026-12-22 says who wrote it
         run: python3 tools/i18n/pack-meta.py --root . --dir "${{ matrix.dir }}" --strict
 
+      - name: Count what each pack does not carry
+        shell: bash
+        # Every gate in this tree counted what a pack CONTAINS. None counted what the app asks for and the pack does
+        # not answer, which is how ten IDENT dialog strings - "Delete secret {name}?", "Type the workspace name to
+        # confirm" - sat in two packs of ninety-seven and were invisible everywhere else. The baseline holds today's
+        # gaps and may only shrink: a pack that carries more gaps than its line allows fails here.
+        run: |
+          set -e
+          dir="${{ matrix.dir }}"
+          if [ -d "$dir" ]; then
+            node tools/i18n/pack-coverage.mjs --packs "$dir" --baseline tools/i18n/pack-coverage-baseline.json
+          else
+            echo "COULD-NOT-RUN: $dir is not a pack directory, so nothing was measured for this row"
+            exit 3
+          fi
+
   # A value that is a fragment of an instruction or a captured menu is not a bad translation, it is a
   # broken screen: lucid-web/i18n/la.js shipped "Color \nshould be \nColores" and forge-site's Latin
   # pack carried the same line, and five PRISM values had a numbered options list captured inside one
