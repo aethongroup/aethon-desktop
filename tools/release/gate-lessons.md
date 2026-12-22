@@ -5306,3 +5306,22 @@ reads the worker's own settings from the Cloudflare API, and names the differenc
 var live and not declared (survived its own removal, or set by hand) and a var declared and not live
 (what runs now is not what the tree says). Either side unreadable is COULD-NOT-RUN naming which; it never
 reports "no difference" from a side it did not read.
+
+## Nothing waits without a ceiling. Either wait bounded and fail loudly, or build and check afterwards.
+
+Two releases deadlocked on 2026-12-22 because each was waiting for the other: the web deploy refused to
+upload while an Android cut was in flight, and every deploy triggers the cut of the version it just
+served, so each release waited about ten minutes for a build it did not depend on. The rule was made to
+stop a cut building from a tree that moved under it, and it was applied to the object that cannot move:
+a Worker deploy ships a fixed payload from its own commit and reads nothing from a cut.
+
+The direction that does protect something is the other one - a package wraps a page, so the page has to be
+live before the wrapper is built - and it has to be bounded:
+
+  the Al-Hayat Android cut waits for /version.json to name the version it is about to wrap, for ten
+  minutes, and then fails saying what the site actually answered. The desktop cut does not wait at all:
+  it builds and then checks that the page inside the package is the version being served.
+
+Both are correct, and they are correct for different reasons: waiting is right when the tool cannot verify
+afterwards, failing fast is right when it can. An open wait is neither - it is the shape in which two
+things stop each other for ever and neither of them says why.
