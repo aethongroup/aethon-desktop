@@ -109,6 +109,7 @@ jobs:
           # inert. See tools/release/gate/README.md section 3.
           script: |
             bash tools/device/prism_1060_gate_run.sh
+          logcat-declared: none
       - name: Publish, now that the bytes and the app are checked
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

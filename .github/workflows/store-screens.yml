@@ -92,6 +92,7 @@ jobs:
           script: bash nur-android-gate/screens.sh
           api-level: '33'
           audio: 'false'
+          logcat-declared: none
       - name: The screenshots and the proof beside them
         if: always()
         uses: actions/upload-artifact@v4

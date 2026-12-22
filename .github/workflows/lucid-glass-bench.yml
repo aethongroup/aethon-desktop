@@ -107,6 +107,7 @@ jobs:
         with:
           script: bash lucid-android-src/gate/glass-bench.sh "${{ inputs.frames }}" "${{ inputs.panels }}"
 
+          logcat-declared: none
       - name: The runs said something, or this job is not green
         # Run 47939437958 went green with two empty JSON files: both bench runs sat on the
         # script's own 180 s socket timeout and printed nothing. An archived absence is not a

@@ -80,3 +80,5 @@ jobs:
         with:
           script: bash almahdy-android-src/gate/stall-probe.sh
           gpu: ${{ inputs.gpu }}
+
+          logcat-declared: none

@@ -123,6 +123,7 @@ jobs:
           # functions and quoting came back as "Unterminated quoted string" in run 49512582921.
           script: "bash tools/device/signin_stub/drive.sh \"$RUNNER_TEMP/probe.apk\""
 
+          logcat-declared: none
       - name: Keep the evidence, whatever happened
         if: always()
         uses: actions/upload-artifact@v4

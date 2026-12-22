@@ -203,6 +203,7 @@ jobs:
             [ "$VLEN" -gt 40 ] || fail "the door is gone but the page drew $VLEN characters of view - look at 06-room.png"
             say "PASS: the room drew - the page says the door is gone and its view is $VLEN characters, and the frames are 01-door through 06-room"
 
+          logcat-declared: none
       - name: Keep the frames, whatever happened
         if: always()
         uses: actions/upload-artifact@v4

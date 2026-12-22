@@ -144,6 +144,7 @@ jobs:
           script: bash nur-android-gate/device.sh
           api-level: '33'
 
+          logcat-declared: none
       # The evidence is not uploaded. Nur is not on the public site, and its frames show the library that is the
       # part worth keeping quiet until it launches; an artifact in a public repository is downloadable by anyone.
       # The gate's own assertions decide pass or fail and print the frame names; the frames stay on the runner.

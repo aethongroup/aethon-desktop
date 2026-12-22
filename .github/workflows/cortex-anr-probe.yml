@@ -86,6 +86,7 @@ jobs:
           gpu: ${{ inputs.gpu }}
           script: |
             APK=$(realpath CORTEX-*Android-*.apk | head -1) PKG=$(cat apk-package.txt) RUNS='${{ inputs.runs }}' bash cortex-android-src/gate-port/anr-probe.sh
+          logcat-declared: none
       - name: The numbers and the logcat, whatever happened
         if: always()
         uses: actions/upload-artifact@v4

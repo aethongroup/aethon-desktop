@@ -51,6 +51,7 @@ jobs:
         uses: ./.github/actions/android-emu
         with:
           script: bash lv53/runtime.sh
+          logcat-declared: none
       - name: Save evidence
         if: always()
         run: |

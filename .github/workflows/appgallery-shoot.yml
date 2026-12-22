@@ -152,6 +152,7 @@ jobs:
           target: 'google_apis'
           audio: 'false'
 
+          logcat-declared: none
       - name: The frames, the window dumps and any set
         if: always()
         uses: actions/upload-artifact@v4

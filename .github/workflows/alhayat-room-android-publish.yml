@@ -339,6 +339,7 @@ jobs:
             echo "the device answers adb; handing it $APK"
             bash tools/release/apk-install-proof.sh --apk "$APK"
 
+          logcat-declared: none
       - name: Publish the APK on its own tag
         if: ${{ inputs.feed_only != true }}
         env:

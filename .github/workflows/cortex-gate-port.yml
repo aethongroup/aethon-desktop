@@ -117,6 +117,7 @@ jobs:
             # default, so a blank one stops the run with its own reason instead of measuring production.
             export CORTEX_SITE=https://cortex-datum.pages.dev; export SITE=$CORTEX_SITE; bash cortex-android-src/gate-port/run.sh; r1=$?; echo "BASE RESULT $r1"; if [ "$r1" -eq 0 ]; then bash cortex-android-src/gate-port/cortex-checks.sh; r2=$?; echo "CHECKS RESULT $r2"; else r2=1; echo "CHECKS RESULT skipped: the base run failed (BASE RESULT $r1), so the CORTEX checks never started and their summary is not a verdict"; fi; echo "FINAL RESULT: base=$r1 checks=$r2"; [ "$r1" -eq 0 ] && [ "$r2" -eq 0 ]
 
+          logcat-declared: none
       - name: The frames and the logs, whatever happened
         if: always()
         uses: actions/upload-artifact@v4

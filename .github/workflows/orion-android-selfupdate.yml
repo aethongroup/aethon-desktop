@@ -151,6 +151,7 @@ jobs:
             [ "$AFTER" = "$WANT_CODE" ] || fail "the app was offered $WANT_CODE and the guest still carries $AFTER after four minutes - the update path did not complete (the frames and orion-log.txt say what the screen and the app's own log showed)"
             say "PASS: the app updated itself from $BEFORE to $AFTER - the feed offered it, the app downloaded it, and the installer replaced it"
 
+          logcat-declared: none
       - name: Keep the frames and the log, whatever happened
         if: always()
         uses: actions/upload-artifact@v4

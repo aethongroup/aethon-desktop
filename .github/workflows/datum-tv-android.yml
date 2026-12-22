@@ -161,6 +161,7 @@ jobs:
             adb exec-out screencap -p > "$GITHUB_WORKSPACE/datum-tv-screen.png"
             ls -l "$GITHUB_WORKSPACE/datum-tv-screen.png"
 
+          logcat-declared: none
       - name: What is on the screen is a screen, not a blank
         run: |
           set -euo pipefail

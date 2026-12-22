@@ -107,6 +107,7 @@ jobs:
           audio: true
           extra-emulator-options: -allow-host-audio
           script: "set +e; timeout 900 bash lucid-android-src/gate/release-voice-audio.sh \"$APK\" \"$OUT\" \"\" \"\" \"${{ inputs.preview_x }}\" \"${{ inputs.preview_y }}\"; rc=$?; exit \"$rc\""
+          logcat-declared: none
       - name: Keep the evidence, whatever happened
         if: always()
         uses: actions/upload-artifact@v4

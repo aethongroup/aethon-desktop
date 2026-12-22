@@ -105,6 +105,7 @@ jobs:
           # The work lives in a file and the exit code is the proof's own.
           script: bash nur-android-src/gate/reciter-proof-run.sh "${{ inputs.reciter }}"
 
+          logcat-declared: none
       - name: Keep the evidence
         if: always()
         uses: actions/upload-artifact@v4

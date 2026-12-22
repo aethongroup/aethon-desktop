@@ -602,6 +602,7 @@ jobs:
         with:
           script: bash tools/release/gate/android-opens.sh
 
+          logcat-declared: none
       - name: Keep the opening evidence
         if: always()
         uses: actions/upload-artifact@v4

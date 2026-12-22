@@ -85,6 +85,7 @@ jobs:
         with:
           script: bash alhayat-android-gate/update-answer-device.sh
           api-level: '33'
+          logcat-declared: none
       - name: Save the frames
         if: always()
         uses: actions/upload-artifact@v4

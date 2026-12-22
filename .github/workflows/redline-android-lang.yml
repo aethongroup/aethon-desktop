@@ -194,6 +194,7 @@ jobs:
           api-level: ${{ inputs.api_level }}
           panel: ${{ inputs.panel }}
 
+          logcat-declared: none
       # The frames do not go to this repository: an artifact in a public repository is downloadable by anyone.
       # They go to the private one, where the org can read them and an agent can fetch them and hand them over.
       # This step never decides the run's verdict; a delivery it could not make is reported as NOT DELIVERED.

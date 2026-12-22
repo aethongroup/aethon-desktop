@@ -107,6 +107,7 @@ jobs:
         with:
           script: timeout 720 bash tools/release/gate/prism-parity.sh
 
+          logcat-declared: none
       - name: Install it, open it, open a project, and photograph each step
         uses: ./.github/actions/android-emu
         env:
@@ -116,6 +117,7 @@ jobs:
         with:
           script: timeout 720 bash tools/release/gate/prism-device.sh
 
+          logcat-declared: none
       - name: Keep the evidence, whatever happened
         if: always()
         uses: actions/upload-artifact@v4

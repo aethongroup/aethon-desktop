@@ -108,6 +108,7 @@ jobs:
           # through PIPESTATUS, which sh does not have, the second by failing to start at all.
           script: "set +e; timeout 900 bash lucid-android-src/gate/signin-gate.sh; rc=$?; echo \"GATE_EXIT=$rc\" >> \"$GITHUB_ENV\"; exit \"$rc\""
 
+          logcat-declared: none
       - name: What this run is evidence of, and nothing more. This gate does not publish.
         # This step used to take the release out of draft, and that was wrong twice over. It let a gate
         # that covers sign-in alone make a build public, and it put the publish decision in a workflow

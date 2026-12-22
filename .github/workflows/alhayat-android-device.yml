@@ -181,6 +181,7 @@ jobs:
           script: bash alhayat-android-gate/device.sh
           api-level: '33'
 
+          logcat-declared: none
       # The evidence is not uploaded, and this is the one upload here that was never ours to publish. Al-Hayat is
       # a client's yard app, so a device screenshot is a picture of somebody else's inventory, prices and names, and
       # an artifact in a public repository is downloadable by anyone with read access - which is everyone. The gate's

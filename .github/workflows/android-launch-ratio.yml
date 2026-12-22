@@ -179,6 +179,7 @@ jobs:
           # separately, so a block with if/fi in it fails before the gate starts. The driver is a file.
           script: |
             MODE='${{ inputs.mode }}' KNOWN_BAD='${{ inputs.known_bad }}' bash tools/release/gate/launch-ratio-ci.sh > /tmp/launch-ratio.txt 2>&1; rc=$?; cat /tmp/launch-ratio.txt; bash tools/release/gate-exit.sh "the cold-start ratio, against the known-bad build" "$rc" /tmp/launch-ratio.txt
+          logcat-declared: none
       - name: The numbers, whatever happened
         if: always()
         uses: actions/upload-artifact@v4

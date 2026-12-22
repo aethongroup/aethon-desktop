@@ -82,6 +82,7 @@ jobs:
         with:
           script: |
             APK=$(realpath CORTEX-*Android-*.apk | head -1) PKG=$(cat apk-package.txt) bash cortex-android-src/gate-port/arabic-coldstart.sh
+          logcat-declared: none
       - name: The frames, whatever happened
         if: always()
         uses: actions/upload-artifact@v4

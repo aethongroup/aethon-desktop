@@ -79,6 +79,7 @@ jobs:
         with:
           script: |
             APK=$(realpath CORTEX-*Android-*.apk | head -1) PKG=$(cat apk-package.txt) CASES='${{ inputs.cases }}' bash cortex-android-src/gate-port/at360.sh
+          logcat-declared: none
       - name: The evidence, whatever happened
         if: always()
         uses: actions/upload-artifact@v4

@@ -92,6 +92,7 @@ jobs:
           api-level: ${{ inputs.api_level }}
           script: "set +e; timeout 1800 bash lucid-android-src/gate/panel-restart-probe.sh; rc=$?; echo \"PROBE_EXIT=$rc\" >> \"$GITHUB_ENV\"; exit \"$rc\""
 
+          logcat-declared: none
       - name: What this run measured
         if: always()
         shell: bash

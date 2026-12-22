@@ -148,6 +148,7 @@ jobs:
             # what the app itself says happened, so the frames have a log beside them
             timeout 60 adb logcat -d -s AlHayatRoomUpdate:* | tail -20 || true
 
+          logcat-declared: none
       - name: What the app said, whether or not the drive got through
         if: always()
         # Every command here is bounded. On 2026-12-17 this step ran for twenty-five minutes after the drive

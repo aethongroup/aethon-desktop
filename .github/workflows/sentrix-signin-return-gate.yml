@@ -56,3 +56,5 @@ jobs:
           target: default
           app-id: app.sentrix
           script: bash tools/device/sentrix_signin_return_run.sh "$RUNNER_TEMP/sentrix.apk"
+
+          logcat-declared: none

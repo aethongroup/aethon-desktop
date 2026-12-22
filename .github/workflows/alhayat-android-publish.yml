@@ -239,6 +239,7 @@ jobs:
           script: bash tools/release/alhayat-open-proof.sh
           target: default
           memory: '4096'
+          logcat-declared: none
       # The artifact below is staged with if-no-files-found: warn, because it also runs on a failure and a
       # second red step there would hide the first. So the assertion lives here instead: if the proof says
       # it passed, it must have left something behind. A proof that passed and staged nothing is a claim

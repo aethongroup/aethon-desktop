@@ -660,6 +660,7 @@ jobs:
           script: bash tools/release/cortex-open-proof.sh
           target: default
           memory: '4096'
+          logcat-declared: none
       - name: Save the evidence
         if: always()
         uses: actions/upload-artifact@v4

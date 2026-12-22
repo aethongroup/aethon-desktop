@@ -224,6 +224,7 @@ jobs:
           # Its own cases: bash lucid-android-src/gate/drive-control-gate-selftest.sh
           script: "set +e; timeout 4800 bash lucid-android-src/gate/drive-control-gate.sh lucid-android-src/gate/control-gate-pair.sh 2; rc=$?; exit \"$rc\""
 
+          logcat-declared: none
       - name: What this run is evidence of
         if: always()
         shell: bash

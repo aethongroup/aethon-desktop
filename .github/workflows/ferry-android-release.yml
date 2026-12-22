@@ -329,6 +329,7 @@ jobs:
           target: default
           memory: '4096'
 
+          logcat-declared: none
       - name: Publish the audited file
         if: inputs.publish == 'true'
         shell: bash

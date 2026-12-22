@@ -326,6 +326,7 @@ jobs:
           # different machine, and the gate's own emulator-shape line will say so on the next run.
           memory: '3072'
 
+          logcat-declared: none
       # The evidence does not go to this repository. An artifact in a public repository is downloadable by
       # anyone with read access, which for a public repository is everyone, and these are photographs of an
       # unreleased product on a real screen. The gate's own assertions decide pass or fail; the photographs

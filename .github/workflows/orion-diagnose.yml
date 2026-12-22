@@ -90,6 +90,7 @@ jobs:
         with:
           script: ${{ inputs.step_script }}
 
+          logcat-declared: none
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -130,6 +130,7 @@ jobs:
           # "the machine this was measured on" line in check.txt will say which one a run got.
           memory: '3072'
           script: 'bash tools/android/replace/reopen-check.sh; rc=$?; bash tools/release/gate-exit.sh "the reopen check, ${{ inputs.label }}" "$rc" "$(ls -1 ev/reopen-*/verdict.txt 2>/dev/null | head -1)"'
+          logcat-declared: none
       - name: The line this run printed
         if: always()
         shell: bash

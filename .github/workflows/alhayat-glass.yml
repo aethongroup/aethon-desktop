@@ -130,6 +130,7 @@ jobs:
           # gate stops being able to say "I could not look".
           script: "set +e; mkdir -p \"$OUT\"; cd \"$GITHUB_WORKSPACE\"; OLDER=\"\"; [ -f AlHayat-older.apk ] && OLDER=\"$GITHUB_WORKSPACE/AlHayat-older.apk\"; POINTER_URL=https://alhayat-789.pages.dev/version.json bash tools/device/alhayat_glass_pair.sh \"$GITHUB_WORKSPACE/AlHayat.apk\" \"$OLDER\"; rc=$?; cp -r ev-current \"$OUT\"/ 2>/dev/null || true; cp -r ev-older \"$OUT\"/ 2>/dev/null || true; echo \"GLASS_EXIT=$rc\" >> \"$GITHUB_ENV\"; exit \"$rc\""
 
+          logcat-declared: none
       - name: What this run is evidence of
         if: always()
         shell: bash

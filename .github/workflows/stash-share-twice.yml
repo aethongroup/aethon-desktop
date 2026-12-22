@@ -134,3 +134,5 @@ jobs:
         with:
           script: bash stash-android-gate/share-twice.sh
           api-level: '33'
+
+          logcat-declared: none

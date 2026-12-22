@@ -86,6 +86,7 @@ jobs:
           api-level: '34'
           target: google_apis_playstore
           audio: 'false'
+          logcat-declared: none
       - name: Save the evidence
         if: always()
         uses: actions/upload-artifact@v4

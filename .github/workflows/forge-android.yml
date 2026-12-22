@@ -684,6 +684,7 @@ jobs:
           # answer is less memory, not more. Change the number through `memory:` and never by appending
           # a second -memory flag.
 
+          logcat-declared: none
       - name: The launch verdict decides, and a machine verdict is not a defect in the app
         if: always() && env.RUN_GATE == '1'
         shell: bash

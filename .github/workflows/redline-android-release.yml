@@ -277,6 +277,7 @@ jobs:
           target: default
           memory: '4096'
 
+          logcat-declared: none
       - name: The downloads repository can be written before anything is published
         # His download page points at aethongroup/redline-downloads, and that is now the only place a
         # REDLINE release is published. The token is asked for its permission first: if it cannot write

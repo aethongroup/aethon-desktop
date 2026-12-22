@@ -66,6 +66,7 @@ jobs:
           api-level: ${{ inputs.api-level }}
           target: ${{ inputs.target }}
           audio: 'false'
+          logcat-declared: none
       - name: Save the screens
         if: always()
         uses: actions/upload-artifact@v4

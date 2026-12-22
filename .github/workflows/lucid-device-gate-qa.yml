@@ -95,6 +95,7 @@ jobs:
           extra-emulator-options: -allow-host-audio
           script: timeout 720 bash lucid-android-src/gate/qa-gate.sh
 
+          logcat-declared: none
       - name: Keep the evidence, whatever happened
         if: always()
         uses: actions/upload-artifact@v4

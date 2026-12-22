@@ -715,6 +715,7 @@ jobs:
           target: default
           script: bash eon-android-src/gate/run.sh
 
+          logcat-declared: none
       - name: Upload the APK and the evidence
         if: always()
         uses: actions/upload-artifact@v4

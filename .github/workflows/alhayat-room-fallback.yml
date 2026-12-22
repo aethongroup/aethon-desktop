@@ -236,6 +236,7 @@ jobs:
           app-id: com.alhayat.room
           panel: 720x1280@280
           script: bash "$GITHUB_WORKSPACE/fallback.sh"
+          logcat-declared: none
       - name: Keep the frames and the log
         if: always()
         uses: actions/upload-artifact@v4

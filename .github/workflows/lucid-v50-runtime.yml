@@ -48,6 +48,7 @@ jobs:
           # block carried set errexit in a process that exited immediately, so nothing after it was protected.
           script: |
             bash tools/device/lucid_v50_run.sh
+          logcat-declared: none
       - name: Save evidence
         if: always()
         run: |

@@ -81,3 +81,5 @@ jobs:
           script: |
             bash tools/release/gate/device-setup.sh > /tmp/device-setup.txt 2>&1; rc=$?; cat /tmp/device-setup.txt; bash tools/release/gate-exit.sh "the device: booted, adb answering, the app installable" "$rc" /tmp/device-setup.txt
             bash tools/release/gate/harness-smoke.sh > /tmp/harness-smoke.txt 2>&1; rc=$?; cat /tmp/harness-smoke.txt; bash tools/release/gate-exit.sh "the harness smoke row" "$rc" /tmp/harness-smoke.txt
+
+          logcat-declared: none

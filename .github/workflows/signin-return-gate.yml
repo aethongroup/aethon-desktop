@@ -73,3 +73,5 @@ jobs:
         with:
           target: default
           script: bash tools/device/signin_return_run.sh "$RUNNER_TEMP/harness.apk"
+
+          logcat-declared: none

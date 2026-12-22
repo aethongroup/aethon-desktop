@@ -131,6 +131,7 @@ jobs:
           target: default
           memory: '4096'
 
+          logcat-declared: none
       - name: Publish the APK to its release
         shell: bash
         env:

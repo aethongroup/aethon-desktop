@@ -107,6 +107,7 @@ jobs:
             adb exec-out screencap -p > ev/after-run.png || true
             echo "verse-continuity exit $rc"
             exit $rc
+          logcat-declared: none
       - name: Keep the evidence
         if: always()
         uses: actions/upload-artifact@v4

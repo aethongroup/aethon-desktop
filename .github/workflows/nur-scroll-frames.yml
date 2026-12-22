@@ -67,6 +67,7 @@ jobs:
           # "Syntax error: end of file unexpected" before the app was even installed. The work lives in a
           # file the lane owns, and this line calls it.
           script: bash nur-android-src/gate/scroll-frames.sh
+          logcat-declared: none
       - name: Keep the frames and the focus record
         if: always()
         uses: actions/upload-artifact@v4
