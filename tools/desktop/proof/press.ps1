@@ -459,6 +459,10 @@ function Press-AggregatedDialog {
       $after = 0
       if ($LogPath -and (Test-Path -LiteralPath $LogPath)) { $after = @(Select-String -LiteralPath $LogPath -Pattern 'downloading ' -ErrorAction SilentlyContinue).Count }
       if ($after -gt $before) { return ("its one aggregated control, clicked at {0}% of its width (verified: a download started)" -f [int]($frac * 100)) }
+      # Say so, every time. Run 51133181551 clicked here and left no line at all, so a reader saw "no
+      # confirmation dialog appeared" about a dialog that had been clicked twice - the same silent-failure
+      # shape this lane exists to remove.
+      Write-Host ("dialog (aggregated): clicked {0}% of the control at {1},{2} and no download started within 8s" -f [int]($frac * 100), $x, $y)
       if (-not [ProofDialog]::Find([uint32]$procId, 'Update')) {
         # The click gave the other answer and the dialog closed. Raise it again through the page control and
         # try the other half; a Later answer here is not the end of the row, it is one wrong guess.
