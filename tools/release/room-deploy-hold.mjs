@@ -67,6 +67,22 @@ if (isMain) {
   if (opt("github-env", false) && d.held) {
     const fs = await import("node:fs");
     const env = process.env.GITHUB_ENV;
-    if (env) fs.appendFileSync(env, `HELD=1\nHELD_VERSION=${facts.version}\n`);
+    if (env) fs.appendFileSync(env, `HELD=1\nHELD_VERSION=${facts.version}\nHELD_RUN=${facts.cut}\n`);
+  }
+  /* A HELD DEPLOY IS NOT A SUCCESS AND NOT A FAILURE, AND THE RUN LIST MUST SAY SO. On 2026-12-22 a deploy run
+   * reported success at 00:32 while the host still served the previous version: the hold had done its job, the
+   * deploy steps were skipped, and the reason lived only in a log nobody opens. Anyone reading the run list saw
+   * a green deploy that had not deployed. GitHub has no third conclusion, so this says it in the three places a
+   * reader actually looks: an annotation on the run, a summary block, and HELD_RUN in the environment for every
+   * step and job after it. */
+  if (d.held) {
+    const run = String(opt("run", facts.cut || "none"));
+    const line = `DEPLOY HELD, NOT DEPLOYED: ${facts.version || "this version"} waits for run ${run}`;
+    console.log(`::warning title=DEPLOY HELD::${line}`);
+    const fs = await import("node:fs");
+    const summary = process.env.GITHUB_STEP_SUMMARY;
+    if (summary) fs.appendFileSync(summary, `\n### DEPLOY HELD\n\n${line}\n\nNothing was uploaded. ${d.why}\n`);
+    const env = process.env.GITHUB_ENV;
+    if (env) fs.appendFileSync(env, `HELD_RUN=${run}\n`);
   }
 }

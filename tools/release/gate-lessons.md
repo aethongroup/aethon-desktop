@@ -149,6 +149,35 @@ Keep the evidence with the verdict. On the fetch case the live site matched 951 
 connection was cut - the site was healthy and the connection was not, and before the split those two were
 indistinguishable in the verdict.
 
+## A held deploy is HELD: it names the run it waits for, and the run list says so. Nothing wears the green of a thing that happened.
+
+2026-12-22, 00:31 UTC. The Al-Hayat room web deploy for 1.5.60 ran and reported **success**. The host still
+served 1.5.59: `alhayat-web-1.5.59` in the page marker, `/version/web.json` at 1.5.59, `/maktab/app.js`
+byte-identical to the pre-fix file. The hold had worked exactly as designed - an Android cut was in flight
+(run 50935481520, publish in_progress), so the upload steps were skipped - and the reason existed only inside
+the deploy job's log, one line among a hundred:
+
+    WHY=NOT DEPLOYING 1.5.60: a cut for this product is in flight (run 50935481520, publish in_progress/-, age 2m).
+
+A green run means "the guard worked" to the person who wrote the guard, and "the bytes are live" to everybody
+else. Two agents read it as the second that night; one of them had already told the owner a fix was coming.
+
+The rule: a deploy that does not deploy ends with its own outcome, in the places a reader actually looks, and
+it names the run it is waiting for.
+
+- An annotation on the run: `::warning title=DEPLOY HELD::DEPLOY HELD, NOT DEPLOYED: <version> waits for run <id>`
+- A `### DEPLOY HELD` block in the job summary, with the reason and the words "Nothing was uploaded."
+- `HELD_RUN=<id>` in `GITHUB_ENV`, so every later step and job can say what it is waiting for instead of
+  reporting on a deploy that never happened.
+
+GitHub has no third job conclusion. Success and failure are both lies here; the annotation, the summary and the
+environment variable are the three true statements available, and a reader who opens none of them is at least
+looking at a run whose summary opens with the word HELD.
+
+This is the same family as COULD-NOT-RUN above: an outcome that is not the outcome being reported will be read
+as that outcome by everyone who does not open the log. `tools/release/room-deploy-hold.mjs` carries the rule and
+`room-deploy-hold.test.mjs` plants the cases; the same shape belongs in every product's deploy hold.
+
 ## A job queued with no runner assigned has not started, so it is COULD-NOT-RUN - and it is waited out, never cancelled and re-dispatched.
 
 2026-12-14, the desktop legs. Three products reported "the mac leg was cancelled and nobody knows why", and it
