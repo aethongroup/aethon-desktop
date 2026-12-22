@@ -2607,7 +2607,7 @@ function idCard(){try{
 /* كل التشخيص بيتقفل في النسخة اللي بتتبني للناس، وبيتفتح بس بـ build.py --diag. */
 const DIAG=false;
 (function(){try{
- new Promise(function(go){setTimeout(function(){try{afterFirstScreen(function(){go(fetch('/version.json?t='+Date.now(),{cache:'no-store'}))},600)}catch(e){go(Promise.reject(e))}},0)}).then(function(r){return r.json()}).then(function(j){
+ new Promise(function(go){setTimeout(function(){try{afterFirstScreen(function(){go(fetch('/version.json',{cache:'no-cache'}))},600)}catch(e){go(Promise.reject(e))}},0)}).then(function(r){return r.json()}).then(function(j){
   try{if(j&&(j.id||j.b))CID=String(j.id||j.b)}catch(e){}
   if(!j||!j.b||j.b===BUILD)return;
   if(sessionStorage.getItem('mh_fix')===j.b)return;
