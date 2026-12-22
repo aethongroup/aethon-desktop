@@ -358,7 +358,17 @@ jobs:
             echo "COULD-NOT-RUN: this row names no tree file, so whether $NEXT is above the tree's versionName was not measured; the dispatch goes ahead as it did before this guard existed"
           else
             GUARD_RC=0
-            GUARD_VN=$(bash tools/release/next-above-tree.sh "$TREE" "$NEXT" 2>&1) || GUARD_RC=$?
+            # THE GUARD EXPLAINS ITSELF IN MORE THAN ONE LINE, AND ONE LINE IS ALL AN OUTPUT CAN CARRY.
+            # Measured 2026-12-22 on run 50994034923: next-above-tree.sh printed its version and a sentence
+            # about the tree not being bumped, the multi-line value went into `echo "action=... ($GUARD_VN)" >>
+            # $GITHUB_OUTPUT`, and the runner refused the file command with "Invalid format" - so a leg that had
+            # correctly decided to dispatch nothing exited 1 and was recorded as BROKEN. A refusal must not
+            # become a crash: the full text goes to the log, the first line is the value, and anything written
+            # to an output is flattened to one line first.
+            GUARD_OUT=$(bash tools/release/next-above-tree.sh "$TREE" "$NEXT" 2>&1) || GUARD_RC=$?
+            printf '%s\n' "$GUARD_OUT"
+            GUARD_VN=$(printf '%s\n' "$GUARD_OUT" | head -1)
+            GUARD_VN=$(printf '%s' "$GUARD_VN" | tr '\n' ' ' | cut -c1-200)
             case "$GUARD_RC" in
               0)
                 # next == tree: the healthy state after a bump. The guard's own second line says so.
