@@ -2104,7 +2104,22 @@ function applyLang(code, done) {
   packEntries.delete(S.lang); packSubs.delete(S.lang);
   /* Placeholders are set from data-i18n-ph, and a pack that arrives after the first paint left the
      composer reading "Message Lucid…" in an Arabic interface. Re-apply them with the pack in hand. */
-  const finish = () => { try { renderAll(); $$('[data-i18n-ph]').forEach(n => { n.placeholder = phFit(n, trText(t(n.dataset.i18nPh))); }); syncSettings(); startTranslator(); } catch (e) {} if (done) done(); };
+  const finish = () => {
+    /* Each step guards itself. One throw in renderAll() used to take the text pass after it with it, which is
+       how a label stayed English after a switch while a later theme pass translated it. */
+    try { renderAll(); } catch (e) {}
+    /* The pack arrives after the first paint, and the strings that live in the markup are only re-applied by a
+       [data-i18n] pass - which the Arabic path never ran, because the DOM translator returns early on an Arabic
+       page. Without this, a node keyed after the first paint (the desktop title bar's credit mark) keeps its
+       English text for the life of the page. Guarded by hasPack so a language with no pack is not wrapped in
+       isolation marks for nothing. */
+    try {
+      if (S.lang === 'en' || hasPack(S.lang)) $$('[data-i18n]').forEach(n => { n.textContent = trText(t(n.dataset.i18n)); });
+      $$('[data-i18n-ph]').forEach(n => { n.placeholder = phFit(n, trText(t(n.dataset.i18nPh))); });
+    } catch (e) {}
+    try { syncSettings(); startTranslator(); } catch (e) {}
+    if (done) done();
+  };
   if (S.lang === 'en' || (window.LUCIDTR && window.LUCIDTR[S.lang])) { finish(); return; }
   const v = (document.querySelector('meta[name=lucid-build]') || {}).content || 'v73';
   const el = document.createElement('script');
@@ -2873,7 +2888,9 @@ function applyTheme() {
      runs on every theme and language pass, so a switch is picked up on the next paint and a fresh load is
      right from the start. Leaving it unset keeps the component exactly as it was. */
   try { window.DATUM_ACCOUNT_STRINGS = { account: t('account'), signIn: t('signIn') }; } catch (e) {}
-  $$('[data-i18n]').forEach(n => { const k = n.dataset.i18n; n.textContent = trText(t(k)); });
+  /* Guarded by the same test as the pass in finish(): with no pack there is nothing to read, and trText()
+     would only wrap the Latin text in isolation marks. */
+  if (S.lang === 'en' || hasPack(S.lang)) $$('[data-i18n]').forEach(n => { const k = n.dataset.i18n; n.textContent = trText(t(k)); });
   $$('[data-i18n-ph]').forEach(n => { n.placeholder = phFit(n, trText(t(n.dataset.i18nPh))); });
   /* Every attribute that carries text a person can read goes through the same pass, so adding a
      string to the markup is one attribute, not a new mechanism. A missed one now shows English in
@@ -2952,7 +2969,9 @@ function wire() {
      applyTheme()'s [data-i18n] pass. So the live path calls both, and the pack's arrival is the moment
      to call the second. */
   const repaintForLang = (code) => {
-    try { applyLang(code, () => { try { applyTheme(); const n = untitleEmptyChats(); if (n) saveNow(); renderAll(); } catch (e) {} }); }
+    /* renderAll() first, then applyTheme(): the other order repainted the markup before the nodes it was meant
+       to repaint existed, which is the same defect one layer up. */
+    try { applyLang(code, () => { try { const n = untitleEmptyChats(); if (n) saveNow(); renderAll(); applyTheme(); } catch (e) {} }); }
     catch (e) { location.reload(); }
   };
   $('#setLang').onchange = (e) => {
