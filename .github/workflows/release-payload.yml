@@ -194,6 +194,31 @@ jobs:
           echo "PACKED_COMMIT=$SERVED_COMMIT" >> "$GITHUB_ENV"
           echo "PACKED_BUILD=$SERVED_BUILD" >> "$GITHUB_ENV"
 
+      - name: The packed tree is the version this payload will claim
+        shell: bash
+        # THE COMPARISON HAS TO HAPPEN BEFORE THE TAG EXISTS. On 2026-12-22 LUCID's payload was dispatched
+        # thirty seconds after the cut was committed, so the run checked out the commit before it and packed
+        # the PREVIOUS version's tree - and the tag, which is version-plus-site-build, named it
+        # lucide-payload-v1.10.124-vfa9d58a. Every number in that name was derived correctly and the
+        # artifact was still wrong: it claimed 1.10.124 and held 1.10.123. A wrong name is undetectable
+        # later; anyone who reads the tag will trust it and build the previous tree under the new number.
+        # So the version the payload is about to claim is read out of the tree it actually packed, and the
+        # pack stops here when they disagree - before a release exists, not after one has been published.
+        run: |
+          set -e
+          VJ="$WEBDIR/version.json"
+          if [ ! -f "$VJ" ]; then
+            echo "FAIL: the packed web tree at $WEBDIR carries no version.json, so the version this payload would claim cannot be checked against the tree it holds"; exit 1
+          fi
+          PACKED_VERSION=$(jq -r '.version // empty' "$VJ")
+          WANT_VERSION="${{ inputs.version }}"
+          echo "the packed tree is version ${PACKED_VERSION:-unreadable}, the payload would claim ${WANT_VERSION}"
+          if [ "$PACKED_VERSION" != "$WANT_VERSION" ]; then
+            echo "FAIL: the payload would be published as $WANT_VERSION and holds the tree of ${PACKED_VERSION:-an unreadable version}. The site is serving $SERVED_BUILD, which is ${PACKED_VERSION:-unknown}'s build, so this run packed the cut BEFORE the one it names - the deploy that would make the site serve $WANT_VERSION has not landed yet, or this dispatch raced it. Nothing was packed into a release. Wait for the deploy, then dispatch again."
+            exit 1
+          fi
+          echo "PASS: the packed tree says $PACKED_VERSION and that is what this payload will claim"
+
       - name: The tag names the tree this payload will hold, and it is derived rather than typed
         shell: bash
         # The tag used to be an input. On 2026-12-15 that cost two payloads and an hour: the site deployed
