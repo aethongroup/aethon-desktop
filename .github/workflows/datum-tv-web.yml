@@ -40,6 +40,12 @@ jobs:
         # the tree before anything is uploaded, and the same question is asked of the host after the deploy.
         run: node tools/release/tv-page-agrees.mjs --tree datum-tv/web
 
+      - name: This number has not already served other bytes
+        # The bytes guard compares identity and the read-back below compares the host's catalogue with the
+        # tree's; neither asks whether the NUMBER has been spent. Same rule as LUCID, IDENT, CORTEX and PRISM,
+        # stated once in tools/release/web-version-spent.sh with its five planted cases in that file.
+        run: bash tools/release/web-version-spent.sh datum-tv --package datum-tv/web/version.json --tree datum-tv/web --site https://datum-tv.pages.dev
+
       - name: Publish
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
