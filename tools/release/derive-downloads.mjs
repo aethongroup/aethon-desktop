@@ -200,6 +200,19 @@ const EDGE_FROM_WORKER = process.argv.includes('--edge-from-worker');
    catch-all, so a click on one never touches the Worker and cannot die with the allowance. Everything
    else under /dl is answered by the catch-all below, which costs one Function invocation per click and
    only for links nobody in the record was ever given. */
+/* What a withheld cell looks like in the feed, chosen by name rather than spread.
+ *
+ * A cell in availability-reasons.json can carry fields for the people who maintain it - owner and
+ * blocked_on were added on 2026-12-22, because a reason answers "why is this cell empty" and leaves "is
+ * anybody going to do anything about it" unanswered. Those two are not for a client rendering a download
+ * page. A spread put whatever the file held into versions.json, so a field added for a human would have
+ * changed the shape a reader sees; this picks the feed's own fields and nothing else, and the self-test
+ * holds it to that with a cell carrying both kinds. */
+const FEED_CELL_FIELDS = ['status', 'code', 'kind', 'reason', 'reason_source', 'route_error', 'override'];
+function feedCell(entry) {
+  return Object.fromEntries(Object.entries(entry || {}).filter(([k]) => FEED_CELL_FIELDS.includes(k)));
+}
+
 /* One list, in one file, with the reason it is this short written beside it: tools/release/held-dl-paths.mjs.
    The generator holds a rule for each path in it, the route watch fails on a /dl rule that is not in it,
    and adding a path means editing that file and reading its comment. */
@@ -612,6 +625,19 @@ export function priorDisagreement(feed, product, os) {
 
 const GENERATOR = createHash('sha256').update(readFileSync(fileURLToPath(import.meta.url))).digest('hex').slice(0, 12);
 if (process.argv.includes('--self-test')) {
+  /* The feed's shape does not follow the file's shape. */
+  {
+    const inFile = { status: 'not_published', code: 'not_published', kind: 'missing_build',
+                     reason: 'No build is published for this platform.',
+                     owner: 'the STASH lane', blocked_on: 'no desktop build leg exists' };
+    const out = feedCell(inFile);
+    const keys = Object.keys(out).sort().join(',');
+    const want = 'code,kind,reason,status';
+    if (keys === want) console.log('PASS: a cell carrying owner and blocked_on reaches the feed as ' + keys);
+    else { console.log('FAIL: a cell reaches the feed as ' + keys + ', wanted ' + want); process.exitCode = 1; }
+    if (Object.keys(feedCell({})).length === 0) console.log('PASS: an empty cell is an empty object, not a crash');
+    else { console.log('FAIL: feedCell({}) did not return an empty object'); process.exitCode = 1; }
+  }
   // Planted cases, each one of the rules or of the "cannot be compared" answer.
   const failures = [];
   /* Say which file is running. Until this line existed, `--self-test` here printed six release-window cases
@@ -3746,7 +3772,14 @@ for (const product of Object.keys(PRODUCTS)) {
     } else if (entry && !String(entry.reason || '').trim()) {
       availabilityGaps.push(`${product}/${os}: a reason with no words`);
     }
-    if (!hasAsset && entry && String(entry.reason || '').trim()) unavailable[os] = { state: 'withheld', ...entry };
+    /* THE CELL'S OWN RECORD DOES NOT ALL GO INTO THE FEED. Since 2026-12-22 a cell can also name the lane
+       that owns the missing build and what that lane is waiting on (owner, blocked_on), because a reason
+       answers "why is this cell empty" and leaves "is anybody going to do anything about it" unanswered.
+       Those two fields are for the people reading this file, not for a client rendering a download page, so
+       the feed carries the same shape it always has: the declaration's own fields, chosen by name rather
+       than spread, so a field added here for a human cannot change what a reader of versions.json sees. */
+    const cell = feedCell(entry);
+    if (!hasAsset && entry && String(entry.reason || '').trim()) unavailable[os] = { state: 'withheld', ...cell };
   }
   /* The fallback, where there is exactly one possible one. A written fallback wins; a derived one is
      only ever added to a product with a single live platform, and a product with more than one keeps
