@@ -1,4 +1,35 @@
 /* Al-Hayat — working app. Design 6 (glass / dark) with a live lighting cycle. */
+
+/* THE SHELL'S NUMBERS, INTO THE FOUR VARIABLES THE LAYOUT ALREADY READS.
+   MainActivity pushes the real insets here on every layout change (pushInsets -> window.__setInsets).
+   Nothing defined this function, so the push went nowhere: the page padded from env() alone, and on
+   Android env(safe-area-inset-*) is the display cutout - 0 on a phone without one, whatever the status
+   bar actually takes. The numbers arrive in device pixels and this page lays out in CSS pixels
+   (width=device-width), so they are divided by the device pixel ratio before they are written, the way
+   PRISM's shell divides by the display density. They land in --native-sa-*, and styles.css takes the
+   larger of those and env(): a browser has no push, a phone without a notch has no env(), and neither
+   source can be trusted on its own.
+   The shell can call this before the document has a root element, so the numbers are kept on window and
+   applied again once the document is up. */
+(function () {
+  let pending = null;
+  function apply() {
+    if (!pending || !document.documentElement) return;
+    const dpr = window.devicePixelRatio || 1;
+    const px = (v) => Math.max(0, Math.round((Number(v) || 0) / dpr)) + "px";
+    const st = document.documentElement.style;
+    st.setProperty("--native-sa-t", px(pending[0]));
+    st.setProperty("--native-sa-r", px(pending[1]));
+    st.setProperty("--native-sa-b", px(pending[2]));
+    st.setProperty("--native-sa-l", px(pending[3]));
+  }
+  window.__setInsets = function (top, right, bottom, left) {
+    pending = [top, right, bottom, left];
+    apply();
+  };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", apply);
+  else apply();
+})();
 /* The version this page is. The bundler writes an alhayat-web-<x.y.z> stamp into the head of the
    packaged page, so the package can never claim a version other than the one it was built from.
    The fallback below is 0.0.0 on purpose: it is what the page says when it cannot find a stamp, and

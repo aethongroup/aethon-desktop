@@ -151,7 +151,15 @@ public class MainActivity extends Activity {
         s.setDomStorageEnabled(true);
         s.setDatabaseEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
-        web.setWebViewClient(new WebViewClient());
+        web.setWebViewClient(new WebViewClient() {
+            /* THE FIRST PUSH IS USUALLY EARLY. The insets arrive during the first layout, which can be
+               before the document exists, and evaluateJavascript into a page that is still loading is
+               dropped - PRISM measured exactly that on its own shell (--native-sat came back empty and
+               its top bar sat 4px from the top on a phone with a 128px cutout). pushInsets() also drops a
+               repeat of numbers it has already sent, so a push lost that way was never sent again. Once
+               the page is up, the numbers it missed are handed over. */
+            @Override public void onPageFinished(WebView v, String url) { repushInsets(); }
+        });
         web.setWebChromeClient(new WebChromeClient() {
             @Override public void onPermissionRequest(final PermissionRequest request) {
                 final String[] res = request.getResources();
@@ -414,6 +422,14 @@ public class MainActivity extends Activity {
         lastT = t; lastR = r; lastB = b; lastL = l;
         if (web == null) return;
         web.evaluateJavascript("window.__setInsets&&window.__setInsets(" + t + "," + r + "," + b + "," + l + ")", null);
+    }
+
+    /* The last numbers, sent again without the dedupe in pushInsets: used when the page that missed them
+       has finished loading. Nothing is sent before a real measurement has arrived (lastT stays -1 until
+       the first listener call). */
+    private void repushInsets() {
+        if (web == null || lastT < 0) return;
+        web.evaluateJavascript("window.__setInsets&&window.__setInsets(" + lastT + "," + lastR + "," + lastB + "," + lastL + ")", null);
     }
 
     /* ---- the bridge the page talks to ------------------------------------- */
