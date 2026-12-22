@@ -1,0 +1,5 @@
+gate bypassed at 2026-12-22T18:52:55Z
+commit: b6a0ce5c5f208f7deed907dd22990cee7784e0a9
+branch: main
+reason: tool-absence is attributed as NEW RED to this change, but its one finding in the whole tree is lucid-android-src/gate/device-gate.sh:510, a file this push does not touch and which the lucid lane owns; pipe-status, which this change did break, is fixed and passes. The other inherited red is derived-copies (build lane).
+rules the gate reported: nothing: the gate reported no failing rule when it was bypassed
