@@ -2,8 +2,20 @@
 <html lang="en" style="background:#04100b">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://datumhq.pages.dev 'sha256-vKJDcVwcQF/KzRGsWgwGw4DfZqVmC/DIp6BYDEja2/k=' 'sha256-HR16gAG+2bKt1Xt2Wh9G1cacEfxY8Ed32xNRWEeFQ04=' 'sha256-YRfAmwgSRz06yZ6o2qKx8wrHEHPrAiW/OD1g51DcR7U='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https: http:; media-src 'self' data: blob: https: http:; font-src 'self' data:; connect-src 'self' https: http: blob: data: https://datumhq.pages.dev https://aethongroup.pages.dev; frame-src https: http:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://datumhq.pages.dev 'sha256-ISxRBBvrNB6Yl2wo32zXb/07wPoF4K/xobFfxu8Nu7o=' 'sha256-vKJDcVwcQF/KzRGsWgwGw4DfZqVmC/DIp6BYDEja2/k=' 'sha256-HR16gAG+2bKt1Xt2Wh9G1cacEfxY8Ed32xNRWEeFQ04=' 'sha256-YRfAmwgSRz06yZ6o2qKx8wrHEHPrAiW/OD1g51DcR7U='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https: http:; media-src 'self' data: blob: https: http:; font-src 'self' data:; connect-src 'self' https: http: blob: data: https://datumhq.pages.dev https://aethongroup.pages.dev; frame-src https: http:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<script>/* THE SHELL'S NUMBERS, INTO THE VARIABLES app.css READS.
+   MainActivity calls this with the window's real insets on every layout change, and again when the
+   WebView draws its first frame, because the first numbers usually arrive before there is a document to
+   write them into. They are device pixels; this page lays out in CSS pixels, so they are divided by
+   devicePixelRatio here, at the boundary, and nowhere else. app.css then takes the larger of these and
+   env(safe-area-inset-*): a browser has no push, and a phone without a notch has no env(). */
+window.__aethonInsets=function(i){try{if(!i)return;var d=window.devicePixelRatio||1,r=document.documentElement.style;
+var p=function(v){return Math.max(0,Math.round((Number(v)||0)/d))+'px'};
+if(i.top!=null)r.setProperty('--native-sat',p(i.top));
+if(i.bottom!=null)r.setProperty('--native-sab',p(i.bottom));
+if(i.left!=null)r.setProperty('--native-sal',p(i.left));
+if(i.right!=null)r.setProperty('--native-sar',p(i.right))}catch(e){}};</script>
 <meta name="theme-color" content="#04100b">
 <style>html{background:#04100b}</style>
 <!-- CORTEX opens with its own screen. Until 2026-12-09 the platform splash was the whole opening, on the
@@ -95,11 +107,11 @@ body[data-ui="phone"] #topbar,body[data-ui="phone"] #taskbar,body.tv #topbar{dis
 .os-dock{display:flex;gap:10px;justify-content:center;padding:10px;background:rgba(255,255,255,.04)}
 #lang-modal{background:#04100b;color:inherit}
 </style>
-<link rel="stylesheet" href="/app.css?v=5261-85375128">
+<link rel="stylesheet" href="/app.css?v=5262-6b3ccec6">
 <link rel="stylesheet" href="/cortex-mix.css">
 <link rel="stylesheet" href="/theme/accent-row.css">
 <script src="/colormix-probe.js"></script>
-<meta name="build" content="vb9ff573">
+<meta name="build" content="v20819c7">
 </head>
 <body>
 

@@ -263,9 +263,33 @@ public class MainActivity extends Activity {
         }, 1500);
     }
 
+    /** The last insets the window reported, kept so they can be handed over again once the page can take
+        them: the first ones arrive during the first layout, before the document exists. */
+    private int lastInsetT = -1, lastInsetR = -1, lastInsetB = -1, lastInsetL = -1;
+
+    private void pushInsetsToPage(int t, int r, int b, int l) {
+        lastInsetT = t; lastInsetR = r; lastInsetB = b; lastInsetL = l;
+        pushLastInsets();
+    }
+
+    private void pushLastInsets() {
+        try {
+            if (this.web == null || lastInsetT < 0) return;
+            final String js = "window.__aethonInsets&&window.__aethonInsets({top:" + lastInsetT
+                    + ",right:" + lastInsetR + ",bottom:" + lastInsetB + ",left:" + lastInsetL + "})";
+            this.web.post(new Runnable() { public void run() {
+                try { MainActivity.this.web.evaluateJavascript(js, null); } catch (Throwable t) {}
+            } });
+        } catch (Throwable t) {}
+    }
+
     /** The WebView has drawn a frame of its own: take our opening away, once, and say which signal. */
     private void onWebDrawn(String path) {
         this.webDrawn = true;
+        /* The insets usually arrive before this frame, and a call into a page that has not drawn yet is
+           dropped - PRISM measured exactly that on its own shell. Now that the page takes the numbers, the
+           last ones are handed over the moment it can take them. */
+        pushLastInsets();
         if (!"presented".equals(path)) {
             /* A draw of the view, not the compositor's word that it is on the glass. Counted and
                logged, never used as the reveal: this is the path that lifted the cover on 5.16.23 and
@@ -1323,6 +1347,22 @@ public class MainActivity extends Activity {
         frameLayout.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
             @Override
             public WindowInsets onApplyWindowInsets(View view, WindowInsets insets) {
+                /* THE NUMBERS GO TO THE PAGE. This listener used to measure and return them untouched -
+                   "the page is what pads" - and the page had only env(safe-area-inset-*), which on Android is
+                   the display cutout and nothing else: 0 on a phone without a notch, whatever the status bar
+                   takes. Device pixels leave here; the page divides by devicePixelRatio at that boundary. */
+                try {
+                    int t, r, b, l;
+                    if (Build.VERSION.SDK_INT >= 30) {
+                        android.graphics.Insets sb = insets.getInsets(WindowInsets.Type.systemBars()
+                                | WindowInsets.Type.displayCutout());
+                        t = sb.top; r = sb.right; b = sb.bottom; l = sb.left;
+                    } else {
+                        t = insets.getSystemWindowInsetTop(); r = insets.getSystemWindowInsetRight();
+                        b = insets.getSystemWindowInsetBottom(); l = insets.getSystemWindowInsetLeft();
+                    }
+                    pushInsetsToPage(t, r, b, l);
+                } catch (Throwable t) { }
                 if (Build.VERSION.SDK_INT >= 30) {
                     /* The numbers as well as the state. This window returns the insets untouched and the
                        page is what pads, so the line says padded=page rather than claiming a padding the
