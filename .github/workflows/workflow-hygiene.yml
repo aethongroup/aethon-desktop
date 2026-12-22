@@ -786,6 +786,22 @@ jobs:
       - name: The allowlist refuses a report and keeps a nested pack
         run: node tools/i18n/pack_source.selftest.mjs
 
+  keyboard-lift:
+    # The composer sat under the keyboard on the phone (run 51042568196: two frames with the keyboard up
+    # and no composer anywhere on screen, at 411 and at 360). The lift is now computed from the visual
+    # viewport, and the shell's own --ime was measured lying twice in that run - 299px under an 860px
+    # keyboard, then 0 with the keyboard still up. This job plants the cases that decide the arithmetic,
+    # including both lies, a value that arrives from the wrong place entirely, and the quiet case.
+    name: The composer lifts by the keyboard, and not by a number nobody measured
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: The keyboard lift says the measured number and refuses the impossible one
+        run: node tools/lucid/keyboard-inset.selftest.mjs
+
   verdict-summary:
     # Both LUCID gates published their verdict with `case "${GATE_EXIT:-missing}" in ... *) FAILED`, so a
     # gate that never wrote its exit code - a step that failed earlier, a job cut off - was reported as a

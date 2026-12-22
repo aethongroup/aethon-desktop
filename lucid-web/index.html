@@ -17,6 +17,16 @@ if(i.left!=null)r.setProperty('--native-sal',i.left+'px');
 if(i.right!=null)r.setProperty('--native-sar',i.right+'px');
 if(i.ime!=null)r.setProperty('--ime',i.ime+'px')}catch(e){}};
 </script>
+<!-- The keyboard is its own measurement, and it is not the shell's --ime: measured on the phone,
+     --ime read 299px with an 860px keyboard on screen and 0 with the keyboard still up (run
+     51042568196), because a window inset is measured against a window that is being resized too.
+     This reads the visual viewport, writes --kb, and the CSS takes the largest of the sources.
+     It binds before app.js so the first focus already has a listener. -->
+<script src="keyboard-inset.js?v=21719f4"></script>
+<script>/* The keyboard only lifts the composer when something is actually focused, and a lift that never
+   comes back down is how the composer ends up in the middle of the screen. Both edges are handled by
+   the module; this only starts it once the document element exists. */
+(function(){try{if(window.__lucidKeyboardInset)window.__lucidKeyboardInset.bind(window,document)}catch(e){}})();</script>
 
 <meta name="theme-color" content="#07070c">
 <style>/* LUCID paints its own dark from the first frame: no white flash between the Android launch

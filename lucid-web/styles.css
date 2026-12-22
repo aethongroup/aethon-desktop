@@ -295,7 +295,7 @@ html[data-theme="light"] .code-block{background:rgba(0,0,0,.045)}
 @keyframes wg{0%,100%{opacity:.25;transform:scale(.8)}50%{opacity:1;transform:scale(1.2)}}
 
 /* Composer */
-.composer-wrap{padding:8px 12px calc(10px + var(--sab));background:linear-gradient(180deg,transparent,color-mix(in srgb,var(--bg) 88%,transparent) 40%)}
+.composer-wrap{padding:8px 12px calc(10px + var(--kbl));background:linear-gradient(180deg,transparent,color-mix(in srgb,var(--bg) 88%,transparent) 40%)}
 .composer{
   max-width:820px;margin:0 auto;display:flex;align-items:flex-end;gap:6px;
   background:color-mix(in srgb,var(--bg2) 82%,transparent);border:1px solid var(--line);border-radius:20px;
@@ -429,7 +429,7 @@ html[data-theme="light"] .code-block{background:rgba(0,0,0,.045)}
 .tabs::-webkit-scrollbar{display:none}
 .tab{white-space:nowrap;flex:0 0 auto}
 .modal-card{max-height:88dvh;overflow:auto}
-.composer-wrap{padding-bottom:max(8px,var(--sab))}
+.composer-wrap{padding-bottom:max(8px,var(--kbl))}
 button,.icon-btn,.tab,select{touch-action:manipulation}
 textarea,input,select{font-size:16px}
 .model-chip{pointer-events:none}
@@ -575,7 +575,7 @@ html[dir="rtl"] .msg.ai .bubble{border-radius:28px 28px 8px 28px}
 .tool-btn{border-radius:999px;padding:3px 11px}
 .bubble pre,.code-block,.artifact{border-radius:20px}
 /* composer: one floating pill */
-.composer-wrap{padding:8px 14px 12px}
+.composer-wrap{padding:8px 14px calc(12px + var(--kbl))}
 .composer{border-radius:34px;padding:7px 8px;background:var(--panel);box-shadow:0 18px 44px -18px rgba(70,40,200,.55);border:1.5px solid color-mix(in srgb,var(--accent) 30%,var(--line))}
 .composer textarea{font-size:1.02rem;padding:10px 8px}
 .icon-btn{border-radius:50%}
@@ -957,11 +957,16 @@ html[data-theme="light"] ::selection{background:color-mix(in srgb,var(--accent) 
    Taking the shell's number ALONE is what this file did until 1.10.121: it wrote --sat straight over
    the env() value, so the page was right when the push landed and had nothing to fall back on when it
    did not - and the push is dropped when it arrives before the document exists, which is the first
-   paint, the one a person actually sees. max() of the two is correct in both cases. */
-:root{--sat:max(env(safe-area-inset-top,0px),var(--native-sat,0px));--sab:max(env(safe-area-inset-bottom,0px),var(--native-sab,0px));--sal:max(env(safe-area-inset-left,0px),var(--native-sal,0px));--sar:max(env(safe-area-inset-right,0px),var(--native-sar,0px));--ime:0px}
+   paint, the one a person actually sees. max() of the two is correct in both cases.
+   The keyboard is a third source and it needed one too: --ime came from the shell as 299px under an
+   860px keyboard, and as 0 with the keyboard still up (run 51042568196). So --kb is the page's own
+   reading of the visual viewport (keyboard-inset.js) and --kbl is the largest of the three. Every
+   composer padding below uses --kbl, including the design passes, because a design pass that wrote
+   `padding ... !important` was silently dropping the inset rule that came before it. */
+:root{--sat:max(env(safe-area-inset-top,0px),var(--native-sat,0px));--sab:max(env(safe-area-inset-bottom,0px),var(--native-sab,0px));--sal:max(env(safe-area-inset-left,0px),var(--native-sal,0px));--sar:max(env(safe-area-inset-right,0px),var(--native-sar,0px));--ime:0px;--kb:0px;--kbl:max(var(--sab),var(--ime),var(--kb))}
 /* these come after the design passes above, which reset the same paddings without the insets */
 .topbar{padding-top:calc(12px + var(--sat));padding-inline-start:calc(14px + var(--sal));padding-inline-end:calc(14px + var(--sar))}
-.composer-wrap{padding-bottom:calc(12px + max(var(--sab) + 30px,var(--ime)));padding-inline-start:calc(14px + var(--sal));padding-inline-end:calc(14px + var(--sar))}
+.composer-wrap{padding-bottom:calc(12px + max(var(--sab) + 30px,var(--ime),var(--kb)));padding-inline-start:calc(14px + var(--sal));padding-inline-end:calc(14px + var(--sar))}
 /* the privacy line is pinned to the bottom, clear of the gesture bar, and the composer above it
    is padded by its height so the two never overlap */
 .privacy-row{position:fixed;inset-inline:0;bottom:0;z-index:6;text-align:center;padding:6px 12px calc(6px + var(--sab));pointer-events:none;line-height:1.4}
@@ -1310,5 +1315,5 @@ html[data-theme="light"] .voice .voice-card{
 html[data-theme="light"] .voice .orb-hero,html[data-theme="light"] .voice #voiceOrb{box-shadow:0 0 22px color-mix(in srgb,var(--accent) 18%,transparent),0 0 0 8px rgba(255,255,255,.4)!important}
 /* the light passes the composer instead of being cut off by it, and a lit
    strip of floor stays visible under the composer card */
-.composer-wrap{background:linear-gradient(180deg,transparent,color-mix(in srgb,var(--bg) 42%,transparent) 55%);padding-bottom:calc(14px + var(--sab))}
+.composer-wrap{background:linear-gradient(180deg,transparent,color-mix(in srgb,var(--bg) 42%,transparent) 55%);padding-bottom:calc(14px + var(--kbl))}
 html[data-theme="light"] .composer-wrap{background:linear-gradient(180deg,transparent,color-mix(in srgb,var(--bg) 52%,transparent) 55%)}

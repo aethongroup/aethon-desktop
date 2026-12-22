@@ -199,7 +199,11 @@ html[data-theme="light"] .msg .tool-btn.pill{background:#fff;border-color:rgba(2
 .msg .tool-btn.pill:hover{color:var(--doc);border-color:color-mix(in srgb,var(--tri1) 45%, var(--card-line))}
 
 /* ---------- the composer: one capsule ---------- */
-.composer-wrap{padding:6px 14px calc(10px + var(--sab));background:linear-gradient(180deg,transparent,color-mix(in srgb,var(--bg) 84%,transparent) 46%) !important}
+.composer-wrap{padding:6px 14px calc(10px + var(--kbl));background:linear-gradient(180deg,transparent,color-mix(in srgb,var(--bg) 84%,transparent) 46%)}
+/* This rule used to carry !important on the whole padding shorthand, which outranked the inset rule
+   in styles.css and dropped the keyboard lift on the floor: the composer stayed under the keyboard
+   and the CSS looked correct in both files. The background keeps its !important - that is a look,
+   not a measurement - and the padding does not. */
 .composer{
   max-width:760px;border-radius:999px;padding:6px 8px;gap:4px;
   background:rgba(255,255,255,.055) !important;
