@@ -1,0 +1,6 @@
+gate bypassed at 2026-12-22T21:37:35Z
+commit: 3c2af5879136eb2306fd3bf05045c96a9098dbaf
+branch: main
+reason: tool-absence red is lucid-android-src/gate/device-gate.sh:526, owner the LUCID device lane (this lane must not touch that tree); inherited on main, not caused by a count-map change
+rules the gate reported: nothing: the gate reported no failing rule when it was bypassed
+what the gate would have done: the gate would have continued without this bypass: gate: every failing rule (0) was already red on main and is named above with its owner. Nothing this change broke - the push continues.
