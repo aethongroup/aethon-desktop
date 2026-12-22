@@ -29,6 +29,12 @@
 <script>
 var SITE = "__SITE__";
 function say(t){ document.getElementById('st').textContent = t; }
+/* THIS IS A PROBE, NOT AN UPDATE CHECK, AND IT HAS NO CADENCE ON PURPOSE.
+   It answers one question - is the network back NOW - so it asks every time the person presses retry, by
+   definition. A four-hour floor here would not save a request, it would break the page: the person would press
+   retry and the page would tell them nothing. Only a check gets a cadence; a probe asks every time.
+   What it does NOT do is bust the cache: it asks for version.json by its own name with cache 'no-cache', so a
+   revalidated 304 still proves the network is back and costs a few hundred bytes instead of a document. */
 function tryNet(){
   var b = document.getElementById('rt');
   b.disabled = true; say('بنجرّب…');
