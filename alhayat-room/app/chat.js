@@ -236,8 +236,8 @@
       <div class="card"><div class="cont-h"><span class="lbl">${t("last7")}</span><span class="chip">${t("messages")} / ${t("requests")}</span></div>
         <div class="ah-chart">${bars}</div></div>
       <div class="card"><div class="cont-h"><span class="lbl">${t("kind")}</span></div>
-        ${a.byKind.map((k) => `<div class="ah-krow"><span>${k.kind === "msg" ? t("messages") : t(k.kind)}</span><span class="bar"><i style="width:${Math.round((k.count / kindTotal) * 100)}%"></i></span><b>${k.count}</b></div>`).join("") || `<div class="pn">${t("no_num")}</div>`}
-        <div class="ah-krow"><span>${t("aishare")}</span><span class="bar"><i style="width:${a.share}%"></i></span><b>${a.share}%</b></div>
+        ${a.byKind.map((k) => `<div class="ah-krow"><span class="ah-krow-k">${k.kind === "msg" ? t("messages") : t(k.kind)}</span><span class="bar"><i style="width:${Math.round((k.count / kindTotal) * 100)}%"></i></span><b>${k.count}</b></div>`).join("") || `<div class="pn">${t("no_num")}</div>`}
+        <div class="ah-krow"><span class="ah-krow-k">${t("aishare")}</span><span class="bar"><i style="width:${a.share}%"></i></span><b>${a.share}%</b></div>
       </div>
       <div class="card"><div class="cont-h"><span class="lbl">${t("load")}</span></div>
         <table class="ah-tab"><thead><tr><th>${t("members")}</th><th>${t("groups")}</th><th>${t("messages")}</th><th>${t("first")}</th></tr></thead>

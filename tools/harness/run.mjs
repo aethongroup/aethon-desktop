@@ -9,8 +9,8 @@
       selector the run is an acceptance test for, and a run that cannot find it is VOID.
    usage: node run.mjs <route> <out.png> [width] [height] [measure.js]
    env: HPORT HDBG HROOT | HAFTER_RELOAD | HNO_NAME | HEXPECT | HSTUB_PATH HSTUB_BODY_FILE HSTUB_DELAY_MS */
-import { connect, shoot, evaluate } from './cdp.mjs';
-import { statSync, readFileSync } from 'node:fs';
+import { connect, evaluate } from './cdp.mjs';
+import { statSync, readFileSync, writeFileSync } from 'node:fs';
 const [route='/subjects', out='/downloads/h.png', W='390', H='844', measureFile=''] = process.argv.slice(2);
 const port = Number(process.env.HPORT), root = process.env.HROOT || '/tmp/verapp';
 const afterReload = Number(process.env.HAFTER_RELOAD || 3000);
@@ -36,7 +36,13 @@ let ok = true;
 pairs.forEach((p, i) => { const s = served[i]; const m = s === p.disk; if (!m) ok = false; console.log(`bytes ${p.f}: disk ${p.disk} served ${s} ${m ? 'MATCH' : 'MISMATCH'}`); });
 console.log(ok ? 'harness: the page runs the files on disk' : 'harness: VOID - the page is not running the files on disk');
 if (measureFile) console.log('measure:', JSON.stringify(await evaluate(b, readFileSync(measureFile, 'utf8'))));
-await shoot(b, { url: `http://127.0.0.1:${port}/index.html?fresh=${Date.now()}#/${route}`, width: +W, height: +H, wait: 1600, out });
+/* THE FRAME IS TAKEN FROM THE PAGE THAT WAS MEASURED. This used to call shoot(), which navigates again - so the
+   number and the picture beside it were two observations of two page loads. Measured 2026-12-23: the office
+   thread's heights came back 68,68,68,68,68,67 and the frame showed the empty thread. A number and a frame
+   reported together must come from the same page; tools/harness/check.mjs fails the build if that changes. */
+const shot = await b.send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
+writeFileSync(out, Buffer.from(shot.data, 'base64'));
+console.log(`harness: frame ${out} taken from the page that was measured`);
 if (expect) {
   const found = await evaluate(b, `!!document.querySelector(${JSON.stringify(expect)})`);
   console.log(`harness: expected ${expect} ${found ? 'PRESENT' : 'ABSENT'}`);

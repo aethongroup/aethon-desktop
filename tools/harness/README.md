@@ -94,9 +94,9 @@ HSTUB_PATH=/content.js HSTUB_DELAY_MS=9000 HAFTER_RELOAD=2400 HEXPECT='#doorSlow
 ## Photographing a state the app will not reach on its own
 
 `seed-shot.mjs` (driven by `seed.sh`) seeds a state through the app's own globals, measures it, and captures the
-frame **in the same page**. `run.mjs` cannot: its screenshot step navigates again, so a seeded state is gone by
-the time the shutter opens - measured 2026-12-23, when the office thread's numbers were right and the frame
-showed the empty thread.
+frame **in the same page**. `run.mjs` captures in-page too, as of 2026-12-23: it used to navigate again for its
+screenshot, so the office thread's numbers were right (68,68,68,68,68,67) and the frame beside them showed the
+empty thread. `tools/harness/check.mjs` fails the build if either step starts navigating before it photographs.
 
 ```bash
 # seed a six-message office thread into the built page and photograph it
