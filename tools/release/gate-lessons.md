@@ -5389,3 +5389,28 @@ A bounded wait is the same shape as a check that cannot look. When a workflow wa
 the ceiling against the job's own timeout: a finalize wait whose ceiling equals the job timeout can never
 report, because the job is killed at the moment the wait would have spoken. That is the second one of those
 found in a day (desktop-release.yml, rooms lane).
+
+## The instrument lied about its own reach and reported a clean tree
+
+2026-12-22, four faults found in one afternoon by running a new guard instead of reading it. They are one
+class, and the class is not about assets:
+
+  a shallow clone passes by construction - every file's "was" is its "now", so the check cannot fail;
+  a partial clone has the history without the bytes, so every size reads "missing" and 154 placeholders
+  came back as 1,545 assets clean;
+  git log --raw needs the blobs to decide what changed, and a blobless clone answers with FEWER LINES
+  rather than an error, so a file with 58,357 bytes in its history was invisible;
+  a declaration that does not name its tree silences the same relative path in another product's tree.
+
+None of the four raised anything. Each one returned the most reassuring possible answer, and the answer was
+about the instrument rather than about the tree.
+
+So this is a standing requirement, not a lesson about one guard: **a check proves it could read what it
+measures before it reports anything.** The shape is the one already used for feeds and for runs - if the
+history is unreadable, the pack will not parse, the picker index is missing, the answer is COULD-NOT-RUN
+naming the instrument, and never a pass. Both asset guards now do this: they refuse to measure a shallow
+clone, and they refuse to measure one whose historical blobs they cannot read.
+
+The same rule applied to a different instrument, the same day: a re-vendor run exited 1 with nothing
+printed after its last line, and the reason was invisible until the script printed its own exit code. An
+instrument that cannot say what it found has not found nothing.
