@@ -1,0 +1,89 @@
+#!/usr/bin/env node
+/* gate-trigger-coverage.mjs - a workflow that reads a directory should be triggered by that directory.
+ *
+ * Why: on 2026-12-22 the room's build-id check had never run, because build-id-invariant.yml listed six trees in
+ * its paths and not the room's. The same evening prism-layout-widths.yml was found measuring prism/desk-src/app
+ * while being triggered only by the script that measures it, and ident-console-deploy.yml compared ident-web
+ * against the console without being triggered by ident-web. One defect in three shapes: a gate wired to its
+ * instrument instead of its subject. A check that runs when the measuring script changes and not when the thing
+ * measured changes can only ever confirm itself.
+ *
+ * What it measures: for every workflow with a paths filter, the deepest directory under each product tree that
+ * the workflow's own body names - the thing it actually opens - and whether a path in its filter covers that
+ * directory. A bare word ('public', 'ui') is not a directory and is skipped, because attributing prose about
+ * "public releases" to FORGE is how a table of eleven gaps turns out to be three.
+ *
+ * Known gaps on the day it was written (2026-12-22), each to be fixed in its own commit rather than swept:
+ *   hygiene-checks.yml   opens cortex/site-src/public, no path covers it
+ *   vendored-copies.yml  opens prism/desk-src/app/vendor and cortex/site-src/public/vendor, no path covers them
+ *
+ *   node tools/release/gate-trigger-coverage.mjs            # the table, exit 1 on any gap
+ *   node tools/release/gate-trigger-coverage.mjs --report   # the table, exit 0
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+
+const report = process.argv.includes('--report');
+const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
+const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
+
+const products = JSON.parse(read('tools/release/products.json'));
+const trees = {};
+for (const [name, e] of Object.entries(products)) {
+  if (!e || typeof e !== 'object') continue;
+  const web = e.web || {};
+  const served = web.build && Array.isArray(web.build.served) ? web.build.served[0] : null;
+  const t = served || web.derive_from || web.dir;
+  if (!t || !String(t).includes('/')) continue;
+  trees[name] = String(t).replace(/\/+$/, '');
+}
+
+const covered = (dirPath, paths) => paths.some((p) => {
+  const raw = String(p).replace(/^!/, '');
+  if (raw.startsWith('**/')) {
+    const tail = raw.slice(3).replace(/\*+$/, '').replace(/\/+$/, '');
+    return dirPath === tail || dirPath.endsWith('/' + tail) || dirPath.includes('/' + tail + '/');
+  }
+  const pre = raw.replace(/\*+$/, '').replace(/\/+$/, '');
+  if (!pre) return false;
+  return dirPath === pre || dirPath.startsWith(pre + '/') || pre.startsWith(dirPath + '/');
+});
+
+/* The directories a workflow opens: path-like tokens in its body that sit under a product tree. The deepest one
+ * per tree is the subject; a mention of the tree root alone still counts, at the root. */
+const dirsRead = (body, tree) => {
+  const re = new RegExp(tree.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(\\/[\\w.@-]+)*', 'g');
+  const hits = [...body.matchAll(re)].map((m) => m[0]);
+  if (!hits.length) return null;
+  return hits.sort((a, b) => b.split('/').length - a.split('/').length)[0];
+};
+
+const dir = path.join(ROOT, '.github/workflows');
+const rows = [];
+const gaps = [];
+for (const f of fs.readdirSync(dir).sort()) {
+  if (!/\.ya?ml$/.test(f)) continue;
+  const body = fs.readFileSync(path.join(dir, f), 'utf8');
+  const m = body.match(/^on:\s*([\s\S]*?)^(?:[a-z]+:|jobs:)/m);
+  if (!m) continue;
+  const pushBlock = m[1].split(/^\s{2}pull_request:/m)[0];
+  const paths = [...pushBlock.matchAll(/^\s*-\s*'([^']+)'\s*$/gm)].map((x) => x[1]);
+  if (!paths.length) continue;
+  const claims = [];
+  for (const [name, tree] of Object.entries(trees)) {
+    const d = dirsRead(body, tree);
+    if (d) claims.push([name, d]);
+  }
+  if (!claims.length) continue;
+  rows.push([f, paths.length, claims.map(([n, d]) => `${n}(${d})`).join(', ')]);
+  for (const [n, d] of claims) if (!covered(d, paths)) gaps.push([f, n, d]);
+}
+
+const pad = (s, n) => String(s).padEnd(n);
+console.log(pad('workflow', 42) + pad('paths', 7) + 'directories its steps open');
+for (const [f, n, c] of rows) console.log(pad(f, 42) + pad(n, 7) + c);
+console.log('');
+console.log(`workflows with a paths filter that open a product directory: ${rows.length}`);
+console.log(`gaps: ${gaps.length}`);
+for (const [f, n, d] of gaps) console.log(`  ${pad(f, 40)} opens ${pad(n, 12)} (${d}) and no path covers it`);
+if (gaps.length && !report) process.exit(1);
