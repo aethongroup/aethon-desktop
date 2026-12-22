@@ -872,6 +872,16 @@ jobs:
           FEED_REASK: "1"
           FEED_TAG: ${{ needs.version.outputs.tag }}
           FEED_BASE: https://datum-dl.pages.dev
+          # THE RELEASE JOB ASKS FOR THE REBUILD AND DOES NOT SIT ON IT. On 2026-12-22 hub-v1.1.25 was public
+          # at 20:45:02 with all four assets, and this job was still waiting on the feed at 21:00 when it was
+          # cancelled - a complete release whose run reads as cancelled because it waited for a document that
+          # belongs to another lane. The ask is what prevents the 2026-12-17 drift; the wait is what makes a
+          # finished release look unfinished. So the wait is bounded to two minutes for the rebuild and two
+          # for the row, after which the step ends PENDING with a warning naming what it is waiting for - and
+          # the feed's own checks (feed-freshness, the daily cross-check) are what confirm it arrived.
+          FEED_REBUILD_WAIT_SECONDS: "120"
+          FEED_WAIT_SECONDS: "120"
+          FEED_PENDING_BOUND_SECONDS: "120"
         run: |
           bash tools/release/ask-feed-rebuild.sh --self-test
           bash tools/release/feed-ask-step.sh "whether the download feed names the hub release this run published" --
