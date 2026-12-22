@@ -167,8 +167,32 @@ export function check(feed, releasesByRepo, families, sources = {}, defaultRepo 
     const published = (byRepo[repo] || []).filter((r) => !r.draft && (r.published_at || r.created_at));
     for (const [platform, row] of Object.entries(body.platforms || {})) {
       const serves = SERVES[platform];
-      const prefixes = ((families[product] || {})[platform]) || [];
-      if (!serves || !prefixes.length || !row.tag) { skipped.push(`${product}/${platform}`); continue; }
+      // A NULL PREFIX IS NOT A FAMILY. The record writes orbit's windows/linux/linux-deb entries as [null]
+      // rather than [] - the router declares no family for them - and a list holding one null has length 1,
+      // so a check written as "if there are no prefixes" read it as a declaration and then matched nothing,
+      // which is how three true rows became unjudgeable. Emptied here, once, before anything reads it.
+      let prefixes = (((families[product] || {})[platform]) || []).filter((p) => typeof p === 'string' && p.trim() !== '');
+      if (!serves || !row.tag) { skipped.push(`${product}/${platform}`); continue; }
+      /* A PRODUCT THAT DECLARES NO FAMILIES OF ITS OWN, judged by the family its tag names.
+         orbit is an alias of orion - the router says so at its own table: "/dl/orbit/<os> keeps answering
+         through the orbit->orion alias above; this entry declares no families of its own" - so its rows carry
+         orion-desktop-v tags while its entry declares nothing. Judging those rows against nothing made them
+         unjudgeable, and on 2026-12-22 that stopped the download page from publishing at all: run 51169224020
+         refused with "3 row(s) could not be judged because their family was not in the release list that was
+         read: orbit/windows, orbit/linux, orbit/linux-deb", on rows that were true.
+         The family a row belongs to is readable from the tag it names. That reading is used ONLY when the
+         product declares no families for this platform, and only when exactly one product's families claim
+         that tag - so a row that names a foreign family is still a row about its own product, and a tag two
+         families could claim is left unjudged rather than guessed. */
+      let viaTag = '';
+      if (!prefixes.length) {
+        const owners = Object.entries(families)
+          .filter(([, fams]) => tagIsInFamily(String(row.tag || ''), (fams || {})[platform] || []))
+          .map(([name]) => name);
+        if (owners.length === 1) { prefixes = families[owners[0]][platform]; viaTag = owners[0]; }
+      }
+      if (!prefixes.length) { skipped.push(`${product}/${platform}`); continue; }
+      if (viaTag) console.log(`note: ${product}/${platform} declares no families of its own; judged through ${viaTag}, the family its tag ${row.tag} belongs to`);
       /* The comparison is by publication date, so a row without one cannot be judged - and guessing from
          the tag alone is how a hash-tagged family gets called stale. Counted, not passed. */
       if (!row.published) { unseen.push(`${product}/${platform} (the row carries no published date)`); continue; }
@@ -549,6 +573,31 @@ async function selfTest() {
     ok(/0 row\(s\) behind/.test(outText), 'and it says no row is behind');
     ok(/version regression/.test(outText), 'and it names the regression it set aside');
     ok(!/is not defined/.test(outText), 'and nothing in its output is a ReferenceError from the printer');
+
+    /* AN ALIAS WITH NO FAMILIES OF ITS OWN, and a null prefix. orbit's router entry declares nothing - "this
+       entry declares no families of its own" - and the record writes [null] for its desktop platforms, which
+       has length 1 and reads as a declaration. Together they made three true rows unjudgeable and stopped the
+       download page publishing on 2026-12-22 (run 51169224020). The row is judged through the family its tag
+       names, the output says which family that was, and a row whose tag no family claims stays unjudged. */
+    const dir2 = mkdtempSync(joinPath(tmpdir(), 'fnaalias-'));
+    const feed2 = joinPath(dir2, 'feed.json'), rel2 = joinPath(dir2, 'releases.json'), fam2 = joinPath(dir2, 'families.json');
+    writeFileSync(feed2, JSON.stringify({ generated: '2026-12-22T17:52:19Z', products: {
+      orbit: { platforms: { windows: { tag: 'orion-desktop-v0.6.8', file: 'ORION-Setup-0.6.8.exe', published: '2026-12-22T10:00:00Z' } } },
+      ghost: { platforms: { windows: { tag: 'nowhere-desktop-v9.9.9', file: 'x.exe', published: '2026-12-22T10:00:00Z' } } },
+    } }));
+    writeFileSync(rel2, JSON.stringify({ [REPO]: [
+      { tag_name: 'orion-desktop-v0.6.8', published_at: '2026-12-22T10:00:00Z', draft: false, assets: [{ name: 'ORION-Setup-0.6.8.exe' }] },
+    ] }));
+    writeFileSync(fam2, JSON.stringify({ families: {
+      orbit: { windows: [null] },
+      orion: { windows: ['orion-desktop-v'] },
+      ghost: { windows: [null] },
+    } }));
+    const run2 = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--feed', feed2, '--releases-json', rel2, '--families', fam2], { encoding: 'utf8' });
+    const out2 = (run2.stdout || '') + (run2.stderr || '');
+    ok(/orbit\/windows declares no families of its own; judged through orion/.test(out2), 'an alias row is judged through the family its tag names, and the output says which');
+    ok(!/orbit\/windows/.test((out2.match(/COULD-NOT-JUDGE:[^\n]*/) || [''])[0]), 'and that row is not reported as one nobody could judge');
+    ok(!/ghost\/windows declares no families of its own; judged through/.test(out2), 'a row whose tag no family claims is not judged through one either - it stays skipped, as it was before');
   }
 
   /* A THROTTLED PROBE, THROUGH THE WHOLE CLI. The check() case above proves the row comes out unjudged; this one
