@@ -189,6 +189,13 @@ jobs:
         # steps later. ident's site is declared in tools/release/products.json, which is where the guard reads it.
         run: bash tools/release/web-bytes-guard.sh ident
 
+      - name: This number has not already served other bytes
+        # The bytes guard above refuses a build that moves under an unchanged number inside one deploy; this
+        # refuses a number an EARLIER deploy already spent, which is the case that made ident-web.pages.dev
+        # serve 2.2.43 at id_def 3 while the tree here was already past it. One rule, stated once in
+        # tools/release/web-version-spent.sh, with its five planted cases in that file.
+        run: bash tools/release/web-version-spent.sh ident --package sentrix-desk-src/package.json --tree ident-web --site https://ident-web.pages.dev
+
       - name: version.json carries the product version, not only a build id
         # The download feed reads this field for its web row, and one version number belongs to the family:
         # the web label must equal the desk package, or the next payload and APK cut disagree with the site.
