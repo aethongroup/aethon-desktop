@@ -1179,16 +1179,19 @@ function viewOffice() {
     ? `<div class="srow" style="cursor:default"><div class="tx"><b style="font-weight:600;color:var(--txt-55)">${state.officeErr ? escH(officeErrText(state.officeErr)) : t("office_loading")}</b></div></div>`
     : (rows || `<div class="srow" style="cursor:default"><div class="tx"><b style="font-weight:600;color:var(--txt-55)">${t("office_empty")}</b>
         <small>${t("office_empty_hint")}</small></div></div>`);
-  return `<div class="hd"><div><h1>${t("office")}</h1><span class="lic">${t("office_hint_student")}</span></div></div>
-  <div class="second one">
-    <section class="sect srows">${body}</section>
-    <section class="sect office-compose">
-      <label class="lbl" for="officeText">${t("office_write")}</label>
-      <textarea id="officeText" rows="3" maxlength="2000" dir="auto" placeholder="${t("office_placeholder")}"></textarea>
-      <div class="office-act">
+  /* A MESSENGER'S SHAPE, NOT A PAGE'S: the thread fills everything above the composer and the composer sits at the
+     bottom of the screen. It was inside `.second`, which is the room's two-column band - so the thread and the composer
+     became grid cells, the composer floated a third of the way down, and the empty state was drawn under the header's
+     own box. One column, thread first, composer last, and the thread takes the height. */
+  return `<div class="officefit">
+  <div class="hd"><div><h1>${t("office")}</h1><span class="lic">${t("office_hint_student")}</span></div></div>
+    <section class="sect srows office-thread">${body}</section>
+    <section class="office-compose">
+      <div class="office-row">
+        <textarea id="officeText" rows="1" maxlength="2000" dir="auto" aria-label="${t("office_write")}" placeholder="${t("office_placeholder")}"></textarea>
         <button class="btn-sm quiet" id="officeSend" ${state.officeBusy ? "disabled" : ""}>${state.officeBusy ? t("office_sending") : t("office_send")}</button>
-        ${state.officeErr ? `<span class="why" style="color:var(--danger)">${escH(officeErrText(state.officeErr))}</span>` : ""}
       </div>
+      ${state.officeErr ? `<span class="why" style="color:var(--danger)">${escH(officeErrText(state.officeErr))}</span>` : ""}
     </section>
   </div>`;
 }

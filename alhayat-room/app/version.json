@@ -1,9 +1,9 @@
 {
- "version": "1.5.125",
- "webVersion": "1.5.125",
+ "version": "1.5.127",
+ "webVersion": "1.5.127",
  "date": "2026-12-22",
  "notes": {
-  "ar": "صفحة مكتب المركز من ناحية الطالب: رسايلك وردود المركز، وتكتب له من نفس الشاشة.",
-  "en": "The student side of the centre office: your thread with the centre, and a place to write to it."
+  "ar": "شاشة مكتب المركز بقت زي أي برنامج رسايل: الرسايل بتاخد الشاشة، وزرار الإرسال تحت خالص.",
+  "en": "The office screen reads like a messenger now: the thread takes the screen and the composer sits at the bottom."
  }
 }
