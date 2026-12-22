@@ -14,7 +14,7 @@ import { spawnSync } from 'child_process';
 // drifted the moment a file was added: updatelog.cjs went into the copy list and not into the fixture, so all
 // five assemble-smoke cases died with ENOENT before asserting anything and the red read as "the assembly is
 // broken" when the assembly was fine. A fixture that keeps a second copy of a list will always drift.
-const SHELL_FILES = ['main.js', 'about.js', 'preload.js', 'splash.html', 'updatelog.cjs', 'deb-after-install.sh'];
+const SHELL_FILES = ['main.js', 'about.js', 'preload.js', 'splash.html', 'updatelog.cjs', 'update-check.cjs', 'deb-after-install.sh'];
 import { declare, fired, dump } from '../ci/refusals.mjs';
 import { pathToFileURL } from 'node:url';
 
