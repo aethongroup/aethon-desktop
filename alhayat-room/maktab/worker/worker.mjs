@@ -64,8 +64,22 @@ async function conversation(env, id) {
 }
 
 /* ---------- Workers AI ---------- */
+/* ONE DOOR, LIKE THE OTHER PRODUCTS. This used to call env.AI.run straight at the binding, so a shop's
+   customer replies spent the account's shared daily allocation with nothing able to see them: the door's
+   pool breaker and its per-product cap are the only accounting in the fleet, and a surface that skips the
+   door skips both. PRISM and LUCID already go through it; this is the same call with product 'alhayat'.
+   The binding is no longer the switch - the door is the path, so a deployment without the binding still
+   reaches the model, and a deployment with it no longer bypasses the cap. */
+const RELAY = 'https://datum-tr.aethongroup.workers.dev';
 async function askModel(env, s, conv, lastIn, products, orders, rules) {
-  if (!env.AI || !s.ai || !s.ai.enabled) return null;
+  /* TWO SWITCHES, AND THE SECOND ONE IS AN OPT-IN. The binding used to be both the switch and the bypass: a
+     deployment that had it skipped the door and its cap, and one that did not could not reach the model at
+     all. Removing it as the switch is right, but it must not turn a deployment that spends nothing into one
+     that spends: so the setting has to be on AND the door has to be named in the shop's own settings. An
+     absent flag is off, and a shop that never opted in keeps answering from its rules until someone turns it
+     on. Do not default it on to preserve the old behaviour - the old behaviour for those deployments was not
+     spending. */
+  if (!s.ai || !s.ai.enabled || s.ai.door !== true) return null;
   const stock = products.filter(p => p.qty > 0).slice(0, 6).map(p => `${p.name} (${p.qty} left, ${p.price} EGP)`).join('; ');
   const gone = products.filter(p => p.qty === 0).map(p => p.name).join(', ');
   const orderLines = orders.map(o => `${o.number}: ${o.status}, total ${o.total}`).join('; ') || 'no orders yet';
@@ -79,16 +93,44 @@ async function askModel(env, s, conv, lastIn, products, orders, rules) {
     `Shop policies:\n${faq}`,
   ].join('\n');
   try {
-    const r = await env.AI.run('@cf/meta/llama-3.1-8b-instruct', {
-      messages: [{ role: 'system', content: system }, { role: 'user', content: lastIn || '(customer opened the chat)' }],
-      max_tokens: 220,
-      temperature: 0.4,
+    const r = await fetch(RELAY + '/ai/run', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        product: 'alhayat',
+        purpose: 'interactive',
+        model: '@cf/meta/llama-3.1-8b-instruct',
+        inputs: {
+          messages: [{ role: 'system', content: system }, { role: 'user', content: lastIn || '(customer opened the chat)' }],
+          max_tokens: 220,
+          temperature: 0.4
+        }
+      }),
+      /* A timeout is our problem and a refusal is the provider's; the shop's own record should not call them
+         the same event, so each comes back with its own name rather than both arriving as null. */
+      signal: AbortSignal.timeout(20000)
     });
-    const text = (r.response || '').trim();
-    return text || null;
+    const body = await r.json().catch(() => ({}));
+    if (!r.ok || body.error) {
+      return { text: null, code: String(body.code || body.error || ('http ' + r.status)) };
+    }
+    const text = String((body.result || {}).response || '').trim();
+    return { text: text || null, code: text ? null : 'empty' };
   } catch (e) {
-    return null;
+    return { text: null, code: e && (e.name === 'TimeoutError' || e.name === 'AbortError') ? 'timeout' : 'network' };
   }
+}
+
+/* THREE STATES IN THE ROW, NOT TWO. 'model' means the model answered, 'rule:<name>' means the shop's own rule
+   answered with no error, and 'refused:<code>' means the fallback answered because the door refused. Timeouts
+   and network failures keep their own names: a run of refused:4006 is the provider, a run of timeout is us, and
+   a shop owner reading this column should be able to tell those apart without a ledger. */
+function replyLabel(text, res, fallbackRule) {
+  if (text) return 'model';
+  if (!res) return 'rule:' + fallbackRule;
+  if (!res.code) return 'rule:' + fallbackRule;
+  if (res.code === 'timeout' || res.code === 'network') return res.code;
+  return 'refused:' + res.code;
 }
 
 /* ---------- inbound handling ---------- */
@@ -120,10 +162,11 @@ async function inbound(env, { channel = 'whatsapp', handle, name, body }) {
 
   let reply = null;
   if (s.ai && s.ai.enabled) {
-    let text = null;
-    if (!away) text = await askModel(env, s, conv, body, products, orders, rules);
+    let res = null;
+    if (!away) res = await askModel(env, s, conv, body, products, orders, rules);
+    const text = res && res.text ? res.text : null;
     const fallback = composeReply({ text: body, contact: { name: contact.name }, orders, products, rules, settings: s, away });
-    reply = { kind: away ? 'away' : 'ai', body: text || fallback.body, rule: text ? 'model' : fallback.rule };
+    reply = { kind: away ? 'away' : 'ai', body: text || fallback.body, rule: replyLabel(text, res, fallback.rule) };
     const at = iso(900);
     await run(env, 'INSERT INTO messages (id,conversation_id,dir,author,body,created_at,kind) VALUES (?,?,?,?,?,?,?)', uid('m'), conv.id, 'out', reply.kind, reply.body, at, 'text');
     await run(env, 'UPDATE conversations SET last_at = ?, ai_handled = 1, first_response_sec = COALESCE(first_response_sec, 60) WHERE id = ?', at, conv.id);
