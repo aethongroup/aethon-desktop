@@ -11,6 +11,15 @@
 #   bash tools/ci/push.sh origin main              # gate, then push HEAD to origin main
 #   bash tools/ci/push.sh --no-gate --why "..." ...  # skip the gate, and write down what that skipped
 #
+# HOW LONG IT TAKES, MEASURED 2026-12-22, so a caller sizes its ceiling instead of guessing. The gate alone took
+# 22.5s on a tools-only diff (12 rules ran) and 27.9s on a workflow + tools diff (15 rules). A whole run of this
+# script on the same tree took between 60 and 120s end to end: the fetch and the push against a remote that
+# another lane is pushing to every couple of minutes are most of that spread. A caller with a two-minute ceiling
+# is INSIDE the spread, not above it - and a caller that wraps this in `timeout` kills it mid-gate, which used to
+# produce a FAIL line with no verdict under it and a bypass written against it. Run it detached and poll it:
+#   setsid nohup bash tools/ci/push.sh origin main > /tmp/push.log 2>&1 < /dev/null &   then tail /tmp/push.log
+# An interrupted attempt now prints NO VERDICT, so the difference is visible rather than inferred.
+#
 # The gate is the same script the pre-push hook runs, so this is not a second rule: it is the same rule with
 # a trigger that does not depend on the clone's hook configuration.
 #
