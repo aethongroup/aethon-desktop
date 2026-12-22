@@ -518,7 +518,7 @@ async function picFromFile(file) {
 async function openCamera() {
   state.picMsg = "";
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    state.picMsg = t("pic_cam_fail"); return render();
+    state.picMsg = t("pic_cam_fail"); state.picMsgCode = "pic_cam_fail"; return render();
   }
   state.camBusy = true; render();
   try {
@@ -534,18 +534,20 @@ async function openCamera() {
     if (denied && !state.camRetried) {
       state.camRetried = true;
       state.picMsg = t("pic_cam_denied");
+      state.picMsgCode = "pic_cam_denied";
       render();
       setTimeout(() => { openCamera(); }, 250);
       return;
     }
     state.picMsg = denied ? t("pic_cam_blocked") : t("pic_cam_fail");
+    state.picMsgCode = denied ? "pic_cam_blocked" : "pic_cam_fail";
     render();
   }
 }
 function shootPhoto() {
   const v = document.getElementById("camVid");
   if (!v) return;
-  try { setPic(shrinkToSquare(v, 144)); } catch { state.picMsg = t("pic_cam_fail"); }
+  try { setPic(shrinkToSquare(v, 144)); } catch { state.picMsg = t("pic_cam_fail"); state.picMsgCode = "pic_cam_fail"; }
   closeCamera();
 }
 function closeCamera() {
@@ -609,7 +611,7 @@ function picCard() {
     </div>
     <input type="file" id="picFile" accept="image/*" style="display:none">
     ${state.picMsg ? `<div class="why" style="color:var(--danger);margin-top:9px">${state.picMsg}</div>` : ""}
-    ${state.picMsg === t("pic_cam_blocked") ? `<button class="btn-sm ghost" id="picOpenSettings" style="margin-top:9px">${t("pic_open_settings")}</button>` : ""}
+    ${state.picMsgCode === "pic_cam_blocked" ? `<button class="btn-sm ghost" id="picOpenSettings" style="margin-top:9px">${t("pic_open_settings")}</button>` : ""}
     ${state.camBusy ? `<div class="why" style="margin-top:9px;color:var(--txt-70)">${t("pic_working")}</div>` : ""}
   </section>`;
 }

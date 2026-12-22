@@ -1,9 +1,9 @@
 {
- "version": "1.5.129",
- "webVersion": "1.5.129",
+ "version": "1.5.130",
+ "webVersion": "1.5.130",
  "date": "2026-12-22",
  "notes": {
-  "ar": "شاشة مكتب المركز: الكومبوزر تحت خالص، والحقل وزرار الإرسال في سطر واحد.",
-  "en": "Office screen: the composer sits at the bottom, field and send on one row."
+  "ar": "إصلاح: زرار إعدادات الكاميرا كان بيتقارن بنص مترجم، فكان بيختفي لو الطالب غيّر اللغة. بقى بيتقارن بكود الرسالة.",
+  "en": "Fix: the camera-settings button was compared against a translated string, so it vanished if the student changed language. It compares the message code now."
  }
 }
