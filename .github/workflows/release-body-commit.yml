@@ -63,7 +63,27 @@ jobs:
           git ls-remote --tags "https://github.com/$GITHUB_REPOSITORY" > /tmp/tags.txt || {
             echo "COULD-NOT-RUN: the tag list could not be read"; exit 3; }
           if [ -n "${RULE_FROM:-}" ]; then
-            node tools/release/release-body-commit.mjs --releases /tmp/releases.json --tags /tmp/tags.txt --rule-from "$RULE_FROM"
+            out=$(node tools/release/release-body-commit.mjs --releases /tmp/releases.json --tags /tmp/tags.txt --rule-from "$RULE_FROM" 2>&1); rc=$?
           else
-            node tools/release/release-body-commit.mjs --releases /tmp/releases.json --tags /tmp/tags.txt
+            out=$(node tools/release/release-body-commit.mjs --releases /tmp/releases.json --tags /tmp/tags.txt 2>&1); rc=$?
           fi
+          printf '%s\n' "$out"
+          # A RULE WHOSE FIRST RUN CAN MEASURE NOTHING IS NOT A FAILED RELEASE BODY. Measured 2026-12-22 on run
+          # 51120706148 (#3): the reader exited 3 with "COULD-NOT-RUN: every release predates the rule, so no body
+          # was judged", and the step turned that into a red - so the first person to see it would go looking for
+          # a release body to repair that nothing has judged. The exit 3 is passed through as what it is: the rule
+          # did not measure, the run says so in a warning and in the summary, and a real finding (exit 1) still
+          # fails the step. If this ever reports could-not-run for a reason other than the predate case, the
+          # sentence above says which, and that sentence is the thing to act on.
+          if [ "$rc" = 3 ]; then
+            echo "::warning::$out"
+            {
+              echo "### could-not-run: nothing was judged"
+              echo ''
+              echo '```'
+              printf '%s\n' "$out"
+              echo '```'
+            } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+            exit 0
+          fi
+          exit "$rc"

@@ -9,7 +9,20 @@ import { fileURLToPath } from 'node:url';
 const reader = fileURLToPath(new URL('../tools/release/stamp-id.mjs', import.meta.url));
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'published-pointer-'));
 const put = (f, v) => fs.writeFileSync(path.join(root, f), v);
-const run = (...args) => spawnSync(process.execPath, [reader, ...args], { encoding: 'utf8' });
+/* A CALL THE READER DOES NOT UNDERSTAND MUST NOT READ AS A VERDICT ABOUT A POINTER.
+   Measured 2026-12-22, run 51120884121: this fixture called stamp-id.mjs with `--published-pointer`, a mode
+   that file no longer offers, so every call exited 2 with its usage line. The first assertion printed "2 !== 0"
+   and nothing else, and the step name promised a judgement about planted pages and service workers. A reader of
+   that red learns a number changed and not which of the two things was planted - the one part that says what is
+   wrong. So an exit 2 is named here, once, with the exact arguments and the reader's own sentence. */
+const run = (...args) => {
+  const r = spawnSync(process.execPath, [reader, ...args], { encoding: 'utf8' });
+  if (r.status === 2) {
+    const said = (r.stderr || r.stdout || '').trim().split('\n')[0] || 'nothing';
+    throw new Error(`stamp-id.mjs was called as \`${args.join(' ')}\` and answered with exit 2: "${said}". That is the reader refusing the call, not a verdict about a pointer - this fixture is calling an interface the reader does not offer, so nothing below it was judged.`);
+  }
+  return r;
+};
 const read = () => run('--product', 'almahdy', '--published-pointer', root);
 const id = 't236-quick-entry3';
 try {
