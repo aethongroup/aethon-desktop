@@ -137,12 +137,24 @@ jobs:
           # what it is; it is read here, and an input is only a second opinion that must agree.
           set -e
           G=cortex-android-src/app/build.gradle
-          VN=$(sed -n -E 's/.*versionName "([^"]+)".*/\1/p' "$G" | head -1)
-          VC=$(sed -n -E 's/.*versionCode ([0-9]+).*/\1/p' "$G" | head -1)
-          if [ -z "$VN" ] || [ -z "$VC" ]; then
-            echo "FAIL: $G does not declare both versionName and versionCode."; exit 1
+          # The tree no longer types the number: cortex-android-src/app/build.gradle reads it from
+          # cortex/site-src/package.json, so there is one source and a build that disagrees with it cannot
+          # exist. Reading it here from the same file keeps this step's job - "a dispatch cannot disagree
+          # with the tree" - while the number it compares against is the one gradle will use.
+          PJ=cortex/site-src/package.json
+          VN=$(jq -r .version "$PJ")
+          if [ -z "$VN" ] || [ "$VN" = "null" ]; then
+            echo "FAIL: $PJ carries no version, so this cut has nothing to build under."; exit 1
           fi
-          echo "tree says: versionName=$VN versionCode=$VC (read from $G)"
+          VC=$(printf '%s' "$VN" | awk -F. '{ if (NF!=3) exit 1; printf "%d", $1*10000 + $2*100 + $3 }')
+          if [ -z "$VC" ]; then
+            echo "FAIL: $VN is not major.minor.patch, so no versionCode can be derived from it."; exit 1
+          fi
+          if ! grep -q 'versionName productVersion.version' "$G"; then
+            echo "FAIL: $G no longer reads its version from $PJ, so the tree and the product can drift apart again."
+            exit 1
+          fi
+          echo "tree says: versionName=$VN versionCode=$VC (read from $PJ, which $G also reads)"
           WANT_VN='${{ inputs.version }}'
           WANT_VC='${{ inputs.version_code }}'
           if [ -n "$WANT_VN" ] && [ "$WANT_VN" != "$VN" ]; then
