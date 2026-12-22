@@ -408,6 +408,16 @@ const CHECK_TIMEOUT_MS = 20000;
 // measured 2026-12-15 on room desktop 1.5.16 (run 49606655235), whose log read "UPDATE_FEED is not defined"
 // on the very path that was trying to report a failed update check. One name, defined once.
 const UPDATE_FEED = UPDATE_BASE;
+// The shared update-check policy, vendored byte-identically from tools/desktop/shared/update-check.cjs: how
+// often to ask, the If-None-Match, and what a 429 means. This shell keeps only what to DO with the answer.
+const sharedCheck = (() => {
+  // The hub keeps it in tools/desktop/shared/; a package that vendors this shell carries the same file beside
+  // it, so one name works in both places and a missing file says so instead of throwing a module error later.
+  for (const candidate of [path.join(__dirname, '..', 'shared', 'update-check.cjs'), path.join(__dirname, 'update-check.cjs')]) {
+    try { return require(candidate); } catch (e) { /* try the next */ }
+  }
+  throw new Error('update-check.cjs is missing beside this shell');
+})();
 const SLUG = String(CONFIG.slug || '').trim();
 const PLATFORM_KEY = process.platform === 'win32' ? 'windows'
   : process.platform === 'darwin' ? (process.arch === 'x64' ? 'mac-intel' : 'mac')
@@ -581,7 +591,7 @@ function rememberDismissed(v) {
    copy of the URL logic. It returns what happened, not what was hoped: 'nofeed' when the package carries
    no feed, 'none' when the feed lists nothing for this platform, 'uptodate' with the number it compared,
    'available' with the row, 'error' with the instrument that failed and the address it asked. */
-async function fetchFeedRow() {
+async function fetchFeedRow(manual) {
   const checkUrl = UPDATE_BASE + '/version/' + SLUG + '/' + PLATFORM_KEY;
   // The URL is recorded BEFORE it is asked, so a check that never gets an answer still leaves the
   // address on disk - that is the line that tells a reader which host the package was asking.
@@ -589,7 +599,25 @@ async function fetchFeedRow() {
   try {
     // One row, not a document to walk: the router answers product, os, version, tag, repo, file, url,
     // sha256. It carries no notes, so the dialog's detail line falls back to its own default sentence.
-    const row = await fetchJson(checkUrl, 0, CHECK_TIMEOUT_MS);
+    const r = await sharedCheck.check({ app, url: checkUrl, manual: !!manual, userAgent: PRODUCT + '/' + app.getVersion(), timeoutMs: CHECK_TIMEOUT_MS });
+    // Three answers that are not rows and are not failures: the cadence window said not to ask, the feed
+    // said nothing changed (304), or the host refused the check (429 included, which is a quota answer and
+    // is never retried). None of them may read as "the feed lists no build".
+    if (r.kind === 'skipped') return { ok: true, checkUrl, entry: null, skipped: r.why };
+    if (r.kind === 'not-modified') return { ok: true, checkUrl, entry: null, unchanged: true };
+    if (r.kind === 'refused') {
+      ulog('check refused by the host: HTTP ' + r.status + (r.status === 429 ? ' (a quota answer: not retried, and the next automatic check waits)' : ''));
+      return { ok: false, checkUrl, error: { message: 'the host refused the check with HTTP ' + r.status }, body: r.body || '' };
+    }
+    if (r.kind === 'error') {
+      ulog('check failed: ' + r.message + ' asking ' + checkUrl);
+      return { ok: false, checkUrl, error: { message: r.message }, body: '' };
+    }
+    let row = null;
+    try { row = JSON.parse(r.body); } catch (e) {
+      ulog('check answered with something that is not a version document: ' + String((e && e.message) || e));
+      return { ok: false, checkUrl, error: { message: 'the answer was not a version document' }, body: String(r.body || '').slice(0, 200) };
+    }
     return { ok: true, checkUrl, entry: (row && row.version ? row : null) || null };
   } catch (e) {
     // The route answers 503 for "the download document could not be read" and for "the release feed could
@@ -611,7 +639,9 @@ async function fetchFeedRow() {
 ipcMain.handle('update:ask', async () => {
   const current = app.getVersion();
   if (!UPDATE_BASE || !SLUG) return { state: 'nofeed', current, detail: 'this package was built without an update feed' };
-  const r = await fetchFeedRow();
+  const r = await fetchFeedRow(false);
+  if (r.ok && r.skipped) return { state: 'quiet', current, checkUrl: r.checkUrl, detail: 'this build checked for updates ' + r.skipped + ' and will not ask again yet' };
+  if (r.ok && r.unchanged) return { state: 'uptodate', current, checkUrl: r.checkUrl, detail: 'the feed answered 304, so nothing has changed since the last check' };
   if (!r.ok) {
     const e = r.error || {};
     const why = e.timedOut ? ('the check timed out after ' + e.seconds + 's') : (e.message || 'the check failed');
@@ -649,7 +679,7 @@ async function checkForUpdateOnce(opts) {
     console.log('[update] this package carries no update feed');
     return say({ type: 'info', message: 'This package has no update feed.', detail: 'It was built without one, so it cannot tell you about newer versions.' });
   }
-  const feed = await fetchFeedRow();
+  const feed = await fetchFeedRow(!quiet);
   if (!feed.ok) {
     const e = feed.error || {};
     const body = feed.body || '';

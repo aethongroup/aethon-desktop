@@ -36,8 +36,9 @@ const srv = http.createServer((req, res) => {
 /* The vendored copies first: a copy that has drifted is a second policy nobody reviewed. */
 const copies = [];
 for (const d of fs.readdirSync(ROOT)) {
-  const p = path0.join(ROOT, d, 'update-check.cjs');
-  if (fs.existsSync(p)) copies.push(p);
+  for (const p of [path0.join(ROOT, d, 'update-check.cjs'), path0.join(ROOT, d, 'desk-src', 'update-check.cjs')]) {
+    if (fs.existsSync(p)) copies.push(p);
+  }
 }
 const digest = (p) => crypto0.createHash('sha256').update(fs.readFileSync(p)).digest('hex');
 let drift = 0;
