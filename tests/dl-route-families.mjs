@@ -313,6 +313,19 @@ ok(alhayatPre.status === 200 && alhayatPre.json && typeof alhayatPre.json.versio
   alhayatPre.status === 200
     ? 'version ' + (alhayatPre.json && alhayatPre.json.version)
     : 'asked ' + alhayatPre.url + ' and it answered ' + alhayatPre.status + ': ' + String(alhayatPre.body || '').slice(0, 200));
+// RETIREMENT IS NOT A RENAME: the version answer stays the retired family's own, and the download follows
+// the successor. Both halves in one place, because getting one right and the other wrong is the failure mode.
+ok(alhayatPre.json && alhayatPre.json.retired === true,
+  'the retired product says it is retired, in a field its shipped client ignores',
+  JSON.stringify(alhayatPre.json && alhayatPre.json.retired));
+ok(alhayatPre.json && alhayatPre.json.successor && alhayatPre.json.successor.product === 'alhayat-room',
+  'and names the successor app, so a reader knows where the product went',
+  JSON.stringify(alhayatPre.json && alhayatPre.json.successor));
+const alhayatDl = await ask('/dl/alhayat/android');
+const alhayatDlDest = String(alhayatDl.location || '');
+ok(alhayatDl.status === 302 && /alhayat-room-android-v1\.5\.70|AlHayat-Room-1\.5\.70\.apk/.test(alhayatDlDest),
+  'while the download layer sends a person following the old link to the app that exists',
+  alhayatDl.status + ' ' + alhayatDlDest.slice(0, 160));
 const servedAlhayat = [alhayatPre.json && alhayatPre.json.version, alhayatPre.json && alhayatPre.json.tag, alhayatPre.json && alhayatPre.json.file, alhayatPre.json && alhayatPre.json.url].join(' ');
 ok(!/2\.6\.0/.test(servedAlhayat), 'the prerelease is not served on any field', servedAlhayat);
 const alhayatAside = Object.assign({}, alhayatPre.json); delete alhayatAside.observed_tag; delete alhayatAside.observed_version; delete alhayatAside.observed_note;

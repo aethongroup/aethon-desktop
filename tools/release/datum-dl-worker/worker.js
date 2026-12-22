@@ -459,6 +459,35 @@ const SENTRIX_COMPAT_REASON = "SENTRIX is the legacy updater name; this answer i
 //   what that phrase means: /dl/alhayat/android handed out 2.7.14, the app the owner stopped, while 1.5.27
 //   was live at /dl/alhayat-room. It resolves to Al-Hayat Room now, so an old link installs the current app.
 var ALIASES = { orbit: "orion" };
+
+/* RETIREMENT IS NOT A RENAME, AND IT ANSWERS DIFFERENTLY IN EACH LAYER.
+   An alias means "the same builds under an old name" and both layers follow it - right for ORBIT -> ORION.
+   A retirement means the product stopped and another app took its place - alhayat (the classroom) stopped on
+   2026-12-19, in his words "انت المفروض تعدل في الجديدة بعد كدا", and Al-Hayat Room is the app now. Following
+   that in the version layer told an installed 2.7.14 that its version was 1.5.70: a different app, a different
+   signing key, a number it cannot install. So:
+     download layer  /dl/alhayat/<os> and /latest/alhayat/<os> land on the successor's build, because a person
+                     following a link should get the app that exists;
+     version layer   /version/alhayat/<os> answers the retired family's OWN last build, unchanged, with
+                     retired:true and the successor beside it in fields the shipped client does not read.
+   THE NO-OP IS THE POINT. The 2.7.14 client parses that answer and compares it to what it has. A shape it does
+   not understand does not read as "nothing to do" - it reads as a failed update prompt on a phone belonging to
+   a student at that centre. So every field it reads keeps the value it already has, and the retirement is a
+   fact carried beside them. Anyone tempted to "fix" that stale-looking 2.7.14 should read this paragraph first. */
+var RETIRED_REDIRECTS = {
+  alhayat: {
+    to: "alhayat-room",
+    message: "Al-Hayat (the classroom app) is retired. The app is Al-Hayat Room - download it at /dl/alhayat-room/android."
+  }
+};
+function retiredRedirect(product) {
+  return RETIRED_REDIRECTS[String(product || "").toLowerCase()] || null;
+}
+/* The download layer resolves through a retirement; the version layer does not. */
+function downloadKey(product) {
+  var r = retiredRedirect(product);
+  return r ? r.to : canonical(product);
+}
 // ALHAYAT IS NOT AN ALIAS, AND PUTTING IT HERE WAS WRONG FOR ONE DAY. An alias means "the same builds under an
 // old name": both layers follow it, which is right for ORBIT -> ORION. Al-Hayat is not a rename - it is a
 // retirement with a successor app. Following it in the version layer told an installed 2.7.14 that its version
@@ -2380,6 +2409,18 @@ async function handle(request, env, sentrixCompat) {
         }, 503);
       }
       if (one.ok && oneJson && oneJson.version) await writeLastGood(env, "os", product + "/" + os, oneJson);
+      /* The retired product answers as itself, and says so beside the fields its installed copies read. */
+      var rr = retiredRedirect(product);
+      if (rr && one.ok && oneJson) {
+        oneJson.retired = true;
+        oneJson.retired_message = rr.message;
+        oneJson.successor = {
+          product: rr.to,
+          download: origin + "/dl/" + rr.to + (os ? "/" + os : ""),
+          version: origin + "/version/" + rr.to + (os ? "/" + os : "")
+        };
+        return jsonOut(oneJson, 200);
+      }
       return one;
     }
 
@@ -2615,7 +2656,7 @@ async function handle(request, env, sentrixCompat) {
            The generation reads the releases, validates them and writes the row, so verification happens
            once, where a failure is a red run rather than a wrong file. This route only reads that row. */
         var latest = sentrixCompat ? await compatibilitySelection(env, os2, refresh)
-          : latestFromDocument(await documentRows(env, refresh), canonical(product2), os2, repoFor(product2));
+          : latestFromDocument(await documentRows(env, refresh), downloadKey(product2), os2, repoFor(product2));
         if (latest.row) {
           resolved = jsonOut(latest.row, 200);
           reader = 'document';
@@ -2623,7 +2664,10 @@ async function handle(request, env, sentrixCompat) {
           return jsonOut(latest.body, latest.status);
         }
       } else {
-        resolved = await describe(product2, os2, env, origin, refresh);
+        /* The download layer resolves a retired product to its successor: a person following an old link
+           gets the app that exists, while /version keeps answering for the retired family so an installed
+           copy is not told to install a different app's number. */
+        resolved = await describe(downloadKey(product2), os2, env, origin, refresh);
       }
       if (!isLatest && resolved.status !== 200) {
         // A failed lookup must not break an install: redirect to the last answer that was complete.

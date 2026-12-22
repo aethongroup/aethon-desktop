@@ -1569,6 +1569,10 @@ import { parityFromRows, PRODUCTS as PARITY_PRODUCTS, RENAMES as PARITY_RENAMES 
    before initialization" instead of generating. */
 const generated = new Date().toISOString();
 const ALIASES = R.ALIASES;        // permanent names only; timed compatibility is routed through the Worker
+/* A RETIREMENT IS NOT A RENAME, so it is not folded into ALIASES. The download layer sends an old link to the
+   app that replaced the product; the version layer keeps answering for the retired family so an installed copy
+   is never told to install a different app's number. Two maps, because they mean two different things. */
+const RETIRED_REDIRECTS = R.RETIRED_REDIRECTS || {};
 const canonical = R.canonical;    // old key -> the key the routes use today
 
 // Labels are what a person reads. The tag families still say sentrix; the product is IDENT.
@@ -2313,6 +2317,15 @@ for (const [alias, target] of Object.entries(ALIASES)) {
   if (!resolved[target]) continue;
   resolved[alias] = {};
   for (const os of PAGE_PLATFORMS) resolved[alias][os] = resolved[target][os];
+}
+
+/* The rows a RETIRED product's download links should land on: the successor's, and only for /dl and /latest.
+   The version documents keep being written from the product's own family - that is what makes the retirement a
+   no-op to the copy of the app that is still installed. */
+const DOWNLOAD_ROWS = {};
+for (const product of Object.keys(resolved)) DOWNLOAD_ROWS[product] = resolved[product];
+for (const [oldName, spec] of Object.entries(RETIRED_REDIRECTS)) {
+  if (spec && spec.to && resolved[spec.to]) DOWNLOAD_ROWS[oldName] = resolved[spec.to];
 }
 
 /* A platform that resolves to nothing is not always a product leaving a platform. The stop rule above
@@ -4801,7 +4814,7 @@ const lines = [
 ];
 for (const product of Object.keys(PRODUCTS)) {
   for (const os of PLATFORMS) {
-    const r = resolved[product][os];
+    const r = (DOWNLOAD_ROWS[product] || resolved[product])[os];
     if (!r || !r.ok) continue;
     if (!boundTarget(r.url)) throw new Error('refusing to write a /dl rule for ' + product + '/' + os + ': ' + r.url + ' does not name the release that carries the file');
     /* Every resolved row gets its /dl rule, not only the held list. The held list was a rule-budget
