@@ -5354,7 +5354,7 @@ async function desktopFeed(){
 async function checkUpdate(manual){UP.state='checking';updUI();if(manual)pill.on('work');
  try{if(IS_EXE){const f=await desktopFeed();UP.remote={exe:{version:f.version,url:f.url,sha256:f.sha256,file:f.file,tag:f.tag,published_at:f.published_at}};UP.at=Date.now();
    UP.state=cmpV(f.version,DESK_VER)>0?'available':'current'}
-  else{const r=await fetch(REMOTE+'version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();UP.remote=j;UP.at=Date.now();
+  else{const r=await fetch(REMOTE+'version.json',{cache:'no-cache'});if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();UP.remote=j;UP.at=Date.now();
    const newer=(cmpV(j.version,VER)>0||(j.version===VER&&j.build!==BUILD));UP.state=newer?'available':'current'}}
  catch(e){UP.state='error';UP.err=e.message||String(e)}pill.off('work');updUI();return UP}
 function updUI(){const e=$('#updbox');if(e)renderUpdBox(e);const b=$('#tupd');if(b)b.style.display=UP.state==='available'?'flex':'none'}
@@ -5386,7 +5386,7 @@ async function applyUpdate(){
  try{await taskCard(t('updating_orion'),[t('download_the_new_build'),t('verify_it'),t('install_it'),t('restart_2')],async(on,done)=>{
   on(0);let reg=null;try{reg=await navigator.serviceWorker.getRegistration()}catch(e){}
   if(reg){await reg.update();await sleep(400)}done(0);
-  on(1);const v=await (await fetch(REMOTE+'version.json?t='+Date.now(),{cache:'no-store'})).json();if(!v.version)throw new Error('bad version file');await sleep(300);done(1);
+  on(1);const v=await (await fetch(REMOTE+'version.json',{cache:'no-cache'})).json();if(!v.version)throw new Error('bad version file');await sleep(300);done(1);
   on(2);save(true);if(reg&&(reg.waiting||reg.installing)){const sw=reg.waiting||reg.installing;await new Promise(res=>{const go=()=>{if(sw.state==='installed'){sw.postMessage('SKIP_WAITING');res()}else if(sw.state==='activated')res()};sw.addEventListener('statechange',go);go();setTimeout(res,6000)})}await sleep(300);done(2);
   on(3);await sleep(450);done(3);sessionStorage.setItem('orion.updated',v.version);location.reload()})}catch(e){toast(t('update_failed')+e.message)}}
 /* ---------- icon families: the picker owns the art, the shell owns the repaint ---------- */
@@ -9322,7 +9322,7 @@ window.__orionUpdApply=updApply;
 function _bnum(s){var m=/(\d+)\s*$/.exec(String(s||''));return m?+m[1]:0}
 var _updSeen='';
 function updCheck(){
- fetch('version.json?ts='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){
+ fetch('version.json',{cache:'no-cache'}).then(function(r){return r.ok?r.json():null}).then(function(j){
   if(!j||!j.build)return;
   /* a deploy that is older than what is running is a stale edge copy, not an update: a person who
      reloads and is told to reload again concludes the app is broken. Only a newer build counts. */
@@ -9332,7 +9332,7 @@ function updCheck(){
      raise a banner that a second read would contradict */
   _updSeen=j.build;
   setTimeout(function(){
-   fetch('version.json?ts='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(k){
+   fetch('version.json',{cache:'no-cache'}).then(function(r){return r.ok?r.json():null}).then(function(k){
     if(k&&k.build===j.build)updBanner();
    }).catch(function(){});
   },6000);
