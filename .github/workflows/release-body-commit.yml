@@ -92,7 +92,16 @@ jobs:
           # Every exit path in the reader prints, so the silence is either a path nobody has found yet or a
           # failure before the reader started; either way the step says so itself now instead of leaving the
           # reader of the log to guess. The exit code is passed through unchanged.
-          if [ -z "${out:-}" ]; then
-            echo "FAIL: release-body-commit.mjs exited $rc and printed nothing at all, so the cause of this red is not in its output. Nothing here says a release body is wrong. This is a defect in the reader or in how this step invoked it."
+          # WHITESPACE IS NOT AN ANSWER EITHER. Measured 2026-12-22, run 51193158898: the reader exited 1 and
+          # the step printed nothing a reader could see - the guard above did not fire, because `out` held a
+          # newline rather than nothing, so `-z` was false and the red went out as "Process completed with exit
+          # code 1" for the third time. The test strips whitespace first, and the sentence names which case it
+          # was: no bytes at all, or only blanks.
+          if [ -z "$(printf '%s' "${out:-}" | tr -d '[:space:]')" ]; then
+            if [ -z "${out:-}" ]; then
+              echo "FAIL: release-body-commit.mjs exited $rc and printed nothing at all, so the cause of this red is not in its output. Nothing here says a release body is wrong. This is a defect in the reader or in how this step invoked it."
+            else
+              echo "FAIL: release-body-commit.mjs exited $rc and printed only whitespace, so the cause of this red is not in its output. Nothing here says a release body is wrong. This is a defect in the reader or in how this step invoked it."
+            fi
           fi
           exit "$rc"
