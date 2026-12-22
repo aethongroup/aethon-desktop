@@ -6,10 +6,41 @@ import { matchRule, isOpen, composeReply } from '../server/engine.mjs';
 import { verifyWebhook, parseWebhook, sendMessage, connected } from '../server/channels/meta.mjs';
 import { STATIC } from './static.mjs';
 
-/* ---------- tiny D1 helpers ---------- */
-const all = async (env, sql, ...a) => (await env.DB.prepare(sql).bind(...a).all()).results || [];
-const one = async (env, sql, ...a) => await env.DB.prepare(sql).bind(...a).first();
-const run = async (env, sql, ...a) => await env.DB.prepare(sql).bind(...a).run();
+/* ---------- the database ---------- */
+/* THE INBOX HAS NO D1. The account has ten databases and the limit is ten: creating an eleventh is refused
+ * outright ("System limit reached: databases per account (10)"), and freeing one means deleting somebody
+ * else's. So the inbox's tables live in a Durable Object's own SQLite, which has no such ceiling, and this
+ * file's three calls - all, first, run - are the whole surface it needs.
+ *
+ * The adapter below gives the DO the shape of a D1 binding so the queries in this file did not have to
+ * change: prepare(sql).bind(...args).all()/.first()/.run(). When env.DB exists it is used unchanged, so the
+ * local harness and any future D1 keep working; when it does not, env.MAKTAB_DB answers.
+ */
+function doDb(stub) {
+  const call = async (mode, sql, args) => {
+    const res = await stub.fetch('https://maktab-db/exec', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ mode, sql, args }),
+    });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok || j.error) throw new Error(j.error || ('maktab-db answered ' + res.status));
+    return j;
+  };
+  return {
+    prepare(sql) {
+      const mk = (args) => ({
+        all: async () => ({ results: (await call('all', sql, args)).rows || [] }),
+        first: async () => (await call('first', sql, args)).row ?? null,
+        run: async () => (await call('run', sql, args)).meta || { changes: 0 },
+      });
+      return { ...mk([]), bind: (...args) => mk(args) };
+    },
+  };
+}
+const dbOf = (env) => (env.DB ? env.DB : doDb(env.MAKTAB_DB));
+const all = async (env, sql, ...a) => (await dbOf(env).prepare(sql).bind(...a).all()).results || [];
+const one = async (env, sql, ...a) => await dbOf(env).prepare(sql).bind(...a).first();
+const run = async (env, sql, ...a) => await dbOf(env).prepare(sql).bind(...a).run();
 
 const json = (obj, status = 200) => new Response(JSON.stringify(obj), {
   status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },

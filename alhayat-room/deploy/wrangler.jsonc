@@ -9,8 +9,14 @@
   // ships as "0" because the routes do not exist yet, so the section cannot point a frame at nothing.
   // AH_STAFF is NOT here: the names of the people who may open the inbox are a secret, set with
   // `wrangler secret put AH_STAFF` as "name=role" pairs, so they are not committed to a repository.
-  "vars": { "AH_MAKTAB": "0" },
-  "durable_objects": { "bindings": [{ "name": "ROOM", "class_name": "Room" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
+  // AH_MAKTAB_SEED fills the inbox's object with the demo desk on first use. The section has to draw something
+  // on the day it is switched on, and the room around it is demo data under the demo banner; a real deployment
+  // sets this to "0" and the object stays empty until the centre's own messages arrive.
+  "vars": { "AH_MAKTAB": "0", "AH_MAKTAB_SEED": "1" },
+  // MAKTAB_DB is the inbox's database: a Durable Object with its own SQLite, not a D1. The account's ten
+  // databases are all spoken for and an eleventh is refused by the API, so the inbox was given an object
+  // instead - see deploy/src/maktab-db.js for why, and for the schema it creates on first use.
+  "durable_objects": { "bindings": [{ "name": "ROOM", "class_name": "Room" }, { "name": "MAKTAB_DB", "class_name": "MaktabDb" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }, { "tag": "v2", "new_sqlite_classes": ["MaktabDb"] }],
   "observability": { "enabled": true }
 }

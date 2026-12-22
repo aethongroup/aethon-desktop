@@ -162,6 +162,9 @@ cp server/room-server.js deploy/room-server.js
 # worker.mjs imports the shared decision engine and the channel adapter from ../server/. Its web/ assets are
 # already inlined into worker/static.mjs by the inbox's own build, so they travel inside the bundle and no
 # static server is needed for them.
+# The object's class carries copies of the schema and the demo seed; check-maktab-copy.mjs refuses a build where
+# they differ from the .sql files in the tree.
+node check-maktab-copy.mjs || exit 1
 rm -rf deploy/maktab
 mkdir -p deploy/maktab
 cp -r maktab/worker maktab/server deploy/maktab/

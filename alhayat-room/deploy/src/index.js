@@ -1,13 +1,16 @@
 /* Routes /room/<id>/events and /room/<id>/send to that room's Durable Object.
    Everything else is the app itself, served from ./public. */
 import { Room } from "./room.js";
+/* The inbox's database: a Durable Object, because the account's ten D1 databases are all spoken for and an
+   eleventh is refused. Exported beside Room so wrangler can bind it. */
+import { MaktabDb } from "./maktab-db.js";
 /* The inbox, as its own lane delivered it: worker.mjs is the whole API and the Meta webhook, and the page
    it serves is bundled inside static.mjs. build.sh copies it into deploy/maktab so wrangler can see it. */
 import inbox from "../maktab/worker/worker.mjs";
 import { ROOM_PATH, checkRoomRoutes } from "./routes.js";
 
 checkRoomRoutes(Room);          // a route cannot ship without its handler
-export { Room };
+export { Room, MaktabDb };
 
 export default {
   async fetch(request, env) {
