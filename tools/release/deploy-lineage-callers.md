@@ -4,6 +4,15 @@
 nothing in the path could ask which of two trees was later. `deploy-lineage.mjs` answers that question;
 this file records which deploy paths ask it.
 
+## Who owns what, as of 2026-12-22
+
+`refuse-backwards-deploy.mjs` - the CI lane that runs this file. `deploy-lineage.mjs` - the site lane, which
+owns its vocabulary. The rooms lane owns its worker-deploy guard. Every other lane sends a patch and does not
+push it. If a patch conflicts with `deploy-lineage.mjs`'s contract, the contract wins and the patch is
+rewritten; a guard must not sit on main calling a function that no longer takes what it passes. A new caller
+goes in the table above in the same commit that adds it, because on 2026-12-22 two lanes wrote their own
+comparison in one afternoon - neither had found this file.
+
 ## Guarded
 
 | workflow | how |
