@@ -5118,3 +5118,23 @@ damage it exists to prevent.
 
   a refusal that names the consequence, the repair, and the repair that must not be attempted is worth more than one
   that names only the rule.
+
+## A check with no way to fail is not a check, and the tree does not say which ones have one
+
+The strongest proof a measurement works is that it fails when the rule it measures is removed. Four checks in this
+tree can do that today - ident-button-depth, lift-alhayath-shell, lift-forge and lift-prism, all through the shared
+lift-press harness, where `--plant-failure` strips the rule and the run must then report its measurements failing
+("7 of 12 measurements failed without the rule").
+
+  a measurement that cannot be shown to fail is a tautology with a green light.
+
+What the tree holds, counted 2026-12-22: 59 files matching *.test.mjs, *.test.sh or *.test.js, of which 4 have a
+plant mode. The other 55 are NOT thereby tautologies - a fixture can prove it can fail by running against the code
+before the change, or by carrying a negative case as a different input rather than a removed rule, which is what
+the rule fixtures do. But nothing in the tree records which of the two a given suite is, so the honest state is:
+
+  four checks are proved to fail, fifty-five are open, and none of the fifty-five is thereby accused.
+
+Two things follow. A suite added with a plant mode says so in its own header, so the count can grow. And a report
+that says "N checks cannot be shown to fail" must not be written from this count: the count says only which ones
+have a mode, and the distinction between "has no mode" and "cannot fail" is the whole point.
