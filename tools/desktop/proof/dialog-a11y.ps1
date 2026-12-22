@@ -97,8 +97,51 @@ while ((Get-Date) -lt $deadline) {
   Start-Sleep -Seconds 3
 }
 
+# THE SAME QUESTION, ASKED OF THE OTHER TREE. The loop above reads Win32 child windows, so a dialog whose
+# answers are not child windows of the app's own process window - drawn by the app, or exposed only through
+# UI Automation - has nothing carrying "Later" for that half to find, and the Win32 half concludes "no dialog"
+# about a dialog that is on the screen. Measured 2026-12-22 in run 51183985244: this script printed "no update
+# dialog appeared within 150s, so nothing was read", and six seconds later the press step pressed Update now in
+# that dialog and the update completed on 1.0.57. The press reads UI Automation; this detector did not. A probe
+# that cannot see what another probe presses is the broken instrument, not an unmeasurable row - so before
+# concluding anything, it asks UI Automation the same question and says which tree answered.
 if ($dialog -eq [IntPtr]::Zero) {
-  Say ("COULD-NOT-RUN: no update dialog appeared within {0}s, so nothing was read. The feed may list nothing newer than this build, or the app did not offer. Nothing here is a verdict about accessibility." -f $WaitSeconds)
+  $uiaDeadline = (Get-Date).AddSeconds([Math]::Max(30, [int]([Math]::Floor($WaitSeconds / 2))))
+  while ((Get-Date) -lt $uiaDeadline -and $dialog -eq [IntPtr]::Zero) {
+    try {
+      $byPid = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $p.Id)
+      $tops = [System.Windows.Automation.AutomationElement]::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children, $byPid)
+      foreach ($top in $tops) {
+        $desc = $top.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
+        foreach ($el in $desc) {
+          $n = ''
+          try { $n = [string]$el.Current.Name } catch { continue }
+          if ($n -match 'Later|لاحق') {
+            $h = 0
+            try { $h = [int]$el.Current.NativeWindowHandle } catch { $h = 0 }
+            $node = $el
+            while ((-not $h) -and $node) {
+              try {
+                $node = [System.Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($node)
+                if ($node) { $h = [int]$node.Current.NativeWindowHandle }
+              } catch { $node = $null }
+            }
+            if ($h) {
+              $dialog = [IntPtr][long]$h
+              Say ("dialog window handle " + $h + " found through UI Automation, not through Win32 child windows; the control carrying the declining answer reads '" + $n + "'")
+              break
+            }
+          }
+        }
+        if ($dialog -ne [IntPtr]::Zero) { break }
+      }
+    } catch { }
+    if ($dialog -eq [IntPtr]::Zero) { Start-Sleep -Seconds 3 }
+  }
+}
+
+if ($dialog -eq [IntPtr]::Zero) {
+  Say ("COULD-NOT-RUN: no update dialog appeared within {0}s to Win32 child windows or to UI Automation, so nothing was read. The feed may list nothing newer than this build, or the app did not offer, or the dialog is outside both trees. Nothing here is a verdict about accessibility." -f $WaitSeconds)
   try { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue } catch {}
   exit 3
 }
