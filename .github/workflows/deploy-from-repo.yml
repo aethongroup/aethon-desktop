@@ -1,0 +1,149 @@
+name: Deploy another repository from this one
+# A repository with no working Actions - or no .github at all - has no deploy path of its own, and the
+# credential that could deploy it lives here. This is that path, and it is one workflow rather than one
+# per repository: it checks out a named repository at a named commit, runs that repository's own deploy,
+# and then asks the served side what it is serving.
+#
+# Two things it refuses to do:
+#   1. deploy a tree that is not the commit it was asked for. The commit is an input and the checked-out
+#      HEAD must equal it, because a branch name is a moving target and the provenance has to name the
+#      bytes that were uploaded, not the branch they came from;
+#   2. report a deploy it did not verify. The verify input is a list of URLs with the substrings each one
+#      must contain after the deploy, and a missing substring fails the run.
+#
+# The credential is this repository's: CLOUDFLARE_API_TOKEN for Pages, CF_API_TOKEN for Workers. Neither
+# leaves the runner, and neither is written anywhere.
+#
+# Example, Pages (nur-web):
+#   repository: aethongroup/nur-web
+#   ref:        997a05b74a0102f0c193bb8e2f8a65b1b8132106
+#   commit:     997a05b74a0102f0c193bb8e2f8a65b1b8132106
+#   kind:       pages
+#   target:     nur
+#   deploy_args: main
+#   verify:     [{"url":"https://nur-bpc.pages.dev/version.json","contains":["1.0.15","nur-web-v279"]},
+#                {"url":"https://nur-bpc.pages.dev/build.json","contains":["997a05b"]}]
+on:
+  workflow_dispatch:
+    inputs:
+      repository:
+        description: 'Repository to deploy, owner/name'
+        required: true
+      ref:
+        description: 'Ref to check out: a branch, a tag, or the commit itself'
+        required: true
+      commit:
+        description: 'The full commit the checked-out HEAD must equal'
+        required: true
+      kind:
+        description: 'pages or worker'
+        required: true
+        default: 'pages'
+      target:
+        description: 'Pages project name (pages) or the directory holding deploy.mjs (worker)'
+        required: true
+      deploy_args:
+        description: 'Arguments for the repository deploy (pages: the branch to publish to, usually main)'
+        required: false
+        default: ''
+      verify:
+        description: 'JSON list of {url, contains[]} to assert after the deploy'
+        required: false
+        default: ''
+permissions:
+  contents: read
+concurrency:
+  group: deploy-from-repo-${{ inputs.target }}
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: The source tree, at the commit it was asked for
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ inputs.repository }}
+          token: ${{ secrets.RELEASE_TOKEN }}
+          ref: ${{ inputs.ref }}
+          fetch-depth: 0
+
+      - name: HEAD is the commit this run names, or nothing is deployed
+        run: |
+          set -euo pipefail
+          HEAD_SHA="$(git rev-parse HEAD)"
+          echo "checked out ${{ inputs.repository }} at $HEAD_SHA"
+          echo "this run was asked for ${{ inputs.commit }}"
+          if [ "$HEAD_SHA" != "${{ inputs.commit }}" ]; then
+            echo "FAIL: the tree is $HEAD_SHA and this run names ${{ inputs.commit }}; a deploy that publishes bytes other than the commit it records is the fault this workflow exists to prevent"
+            exit 1
+          fi
+          echo "the tree is the commit this run names: $(git log -1 --format='%h %s')"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Deploy a Pages project with its own deploy script
+        if: ${{ inputs.kind == 'pages' }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          TARGET: ${{ inputs.target }}
+          ARGS: ${{ inputs.deploy_args }}
+        run: |
+          set -euo pipefail
+          [ -x ./deploy.sh ] || { echo "FAIL: ${{ inputs.repository }} has no executable ./deploy.sh, so there is no deploy to run"; exit 1; }
+          # The branch is where it is published; the commit is what is published. The two are passed
+          # separately because deploying a branch fix to production means --branch=main, and a record
+          # that named only "main" would name a commit the site was never built from.
+          ./deploy.sh $ARGS "$(git rev-parse HEAD)"
+
+      - name: Deploy a Worker with its own deploy script
+        if: ${{ inputs.kind == 'worker' }}
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          TARGET: ${{ inputs.target }}
+        run: |
+          set -euo pipefail
+          [ -f "$TARGET/deploy.mjs" ] || { echo "FAIL: ${{ inputs.repository }} has no $TARGET/deploy.mjs"; exit 1; }
+          node "$TARGET/deploy.mjs"
+
+      - name: What the served side says now
+        if: ${{ inputs.verify != '' }}
+        env:
+          VERIFY: ${{ inputs.verify }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os, time, urllib.request
+
+          checks = json.loads(os.environ["VERIFY"])
+          # A deploy is not visible the instant it returns: Cloudflare serves the previous build for a
+          # moment, and a check that runs too early reports the old one. So each URL is given time.
+          deadline = time.time() + 180
+          failures = []
+          for check in checks:
+              url, want = check["url"], check.get("contains") or []
+              last = ""
+              while time.time() < deadline:
+                  try:
+                      with urllib.request.urlopen(url, timeout=30) as r:
+                          body = r.read().decode("utf-8", "replace")
+                  except Exception as exc:
+                      body, last = "", "could not fetch: %s" % exc
+                  else:
+                      missing = [w for w in want if w not in body]
+                      if not missing:
+                          print("ok   %s contains %s" % (url, ", ".join(want) or "(fetched)"))
+                          break
+                      last = "missing %r" % (missing,)
+                  time.sleep(5)
+              else:
+                  failures.append("%s: %s" % (url, last))
+                  print("FAIL %s: %s" % (url, last))
+          if failures:
+              raise SystemExit("the served side does not match the deploy: " + "; ".join(failures))
+          print("the served side matches what this run deployed")
+          PY
