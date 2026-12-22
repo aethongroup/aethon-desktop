@@ -75,11 +75,23 @@ jobs:
           import json, sys
           day = sys.argv[1]
           d = json.load(open('/tmp/out.json'))
-          if 'errors' in d:
+          # GraphQL answers with "errors": null on success in some responses, so the test is truthiness and not
+          # the key being present - the first run of this workflow refused itself on a null.
+          if d.get('errors'):
               print('COULD-NOT-RUN: the dataset answered with errors, so no table was read')
-              print(json.dumps(d['errors'])[:400])
+              print(json.dumps(d['errors'])[:600])
               raise SystemExit(3)
-          rows = d['data']['viewer']['accounts'][0]['httpRequestsAdaptiveGroups']
+          accts = ((d.get('data') or {}).get('viewer') or {}).get('accounts') or []
+          if not accts:
+              print('COULD-NOT-RUN: the query answered without an account row, so nothing was read')
+              print(json.dumps(d)[:600])
+              raise SystemExit(3)
+          rows = accts[0].get('httpRequestsAdaptiveGroups') or []
+          if not rows:
+              print('COULD-NOT-RUN: the account answered with an empty group list for that day - which is either a')
+              print('quiet day or a filter that matched nothing, and this cannot tell the two apart')
+              print(json.dumps(d)[:600])
+              raise SystemExit(3)
           print(f'## Host and path, {day} (requests dataset)')
           print('')
           print('| requests | host | path | user agent |')
