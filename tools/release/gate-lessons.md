@@ -5590,3 +5590,24 @@ The rule that follows, and it is the fleet's, not one lane's:
 - **Inside a gate that is not the verdict, a could-not-measure warns and lets the work continue.** The deploy
   is not what verify-clients was measuring, so the deploy proceeds and prints the unknown by name.
 - **An instrument that cannot measure a thing that demonstrably exists gets repaired, not relabelled.**
+
+## A screen test that cannot find the element it is testing for is not a passing test (2026-12-23)
+
+Three times in one night, one instrument, three disguises. A run measured `.subj` while the rows on the screen
+were `.srow`, so every count was zero and the zero went out as a finding. A render directory held a page with
+no build stamp, the stamp compared as `0.0.0`, lost against `1.5.133`, and printed an "update ready" notice
+over 1.5.136 code. A run throttled the connection to make the course slow, which made `app.js` slow too: an
+empty document, zero blocks, nothing to measure, one line away from being reported as "the state does not
+render".
+
+The fix is not care, it is refusal. The harness at `tools/harness/` voids a run rather than reporting a screen
+it cannot vouch for: the render page's stamp must agree with `version.json`, the bytes served must equal the
+files on disk, and the selector named by `HEXPECT` must be on the screen - otherwise `harness: VOID` and exit
+2. It also serves one chosen file with a chosen body and delay, so a slow, empty or broken course is a state
+to prove rather than a condition to catch.
+
+Use that harness rather than a second one. The README there carries the env, the two recipes proved on
+1.5.138, and the two things it still cannot do. When a state turns out to be unreachable - as the room's own
+slow block was, because a cold landing on a course route is taken over by the door at 700 ms - delete the
+block; `ABSENT` from the harness is the instrument doing its job, and an unproved block shipped anyway is the
+defect this rule exists to stop.
