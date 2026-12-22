@@ -4723,3 +4723,21 @@ Prove it on a live refusal, not a fixture. A fixture that mimics a refusal is a 
 like - and the guess is the thing that was wrong in the first place. The day this was written the door was in
 pool_cooling, so the fix was proved by running it against the real 429 and reading COULD-NOT-RUN with the clear
 time in the output.
+
+## A run id in a report is read back from the API, never remembered from a command you believe you ran.
+
+On 2026-12-22 a dispatch was reported to the parent with a run behind it. The command had been sent to the
+wrong environment and failed with "curl: not installed", its output landed under a different command's
+result, and the report went out saying the payload was dispatched. For a minute the run id in that report
+named nothing at all. The dispatch was re-run and the real run was 50934860970 - a number read from the API
+afterwards, not constructed.
+
+This is the same family as a check that cannot fail and a refusal that becomes a zero: the report is
+confident and the world is different. A reader cannot tell the difference between a run that exists and a
+run someone meant to start, so the rule is mechanical - a run id appears in a report only when it came back
+from a read of the runs API in the same breath as the report, and the line that says it is dispatched is
+written after that read, not before.
+
+  when a report names a run, a release, a tag or a sha, that identifier was read back from the system that
+  owns it in the same breath. A command's exit code proves the command ran; it proves nothing about a
+  different command that was supposed to run before it, and nothing at all if it ran in the wrong place.
