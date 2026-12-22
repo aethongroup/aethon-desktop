@@ -135,6 +135,25 @@ jobs:
           if [ -d /tmp/stage/functions ]; then echo "functions staged: $(find /tmp/stage/functions -name '*.js' | wc -l) files"; fi
           du -sh /tmp/stage/public
 
+      - name: Write the i18n manifest the app reads
+        shell: bash
+        # /i18n/index.json is what forge-desk-src's HAVE_PACKS reads (loadHave()), and it was never written:
+        # on 2026-12-22 aethonforge.pages.dev served seventeen real packs - fifteen translated plus en and ar -
+        # and answered /i18n/index.json with a 404, so the picker offered two languages while fifteen sat on
+        # the same host. It is derived from the packs in the staged copy, so the next pack is picked up by the
+        # next deploy and nobody has to remember this file exists. Written into the stage, like version.json
+        # and build.json, because the tree it came from is byte-identical to what it started as.
+        run: |
+          set -e
+          python3 tools/release/forge-i18n-index.py --tree /tmp/stage/public
+          python3 tools/release/forge-i18n-index.py --tree /tmp/stage/public --check
+          python3 - <<'PY'
+          import json
+          d = json.load(open('/tmp/stage/public/i18n/index.json'))
+          have = [c for c in d['languages'] if c not in ('en', 'ar')]
+          print('the picker will offer en, ar and %d translated pack(s): %s' % (len(have), ', '.join(have)))
+          PY
+
       - name: Every asset the page asks for is in the staged copy
         shell: bash
         run: |
