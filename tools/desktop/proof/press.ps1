@@ -303,6 +303,16 @@ public class ProofDialog {
     System.Threading.Thread.Sleep(80);
     mouse_event(0x0004, 0, 0, 0, UIntPtr.Zero);
   }
+  // A container can report its children's labels run together ("Update nowLater"). When that happens the
+  // answers are the children, and this is how the caller gets at them instead of guessing at halves.
+  public static List<string[]> Children(long parent) {
+    var outp = new List<string[]>();
+    EnumChildWindows(new IntPtr(parent), (c, l) => {
+      outp.Add(new string[] { c.ToInt64().ToString(), Text(c), Cls(c) });
+      return true;
+    }, IntPtr.Zero);
+    return outp;
+  }
   public static long ButtonChild(long window) {
     long found = 0;
     EnumChildWindows(new IntPtr(window), (c, l) => {
@@ -419,11 +429,28 @@ function Press-DialogWin32 {
       $wins = @([ProofDialog]::Windows())
       $dlgs = @($wins | Where-Object { $_[1] -eq '#32770' })
       if ($dlgs.Count) { Write-Host ("dialog (win32): task-dialog windows present but no button names an answer: " + (($dlgs | ForEach-Object { "'" + $_[0] + "' pid " + $_[2] }) -join '; ')) }
-      $inv = @($all | Select-Object -First 12 | ForEach-Object { "'" + $_[1] + "' in '" + $_[2] + "' [" + $_[3] + "] pid " + $_[4] })
+      $inv = @($all | Select-Object -First 12 | ForEach-Object {
+        $kids = @([ProofDialog]::Children([int64]$_[0]) | ForEach-Object { "'" + $_[1] + "'[" + $_[2] + "]" })
+        "'" + $_[1] + "' in '" + $_[2] + "' [" + $_[3] + "] pid " + $_[4] + $(if ($kids.Count) { " children: " + ($kids -join ', ') } else { "" })
+      })
       if ($inv.Count) { Write-Host ("dialog (win32): buttons on the desktop: " + ($inv -join '; ')) }
       return $false
     }
     $btns = $named
+  }
+  # Depth before name: a control whose text is both labels run together is a container, and the answers are
+  # its children. Two of tonight's rows gave up in front of a dialog that was plainly there because the press
+  # looked for a name - "Update now" - that no top-level control carried.
+  $expanded = @()
+  foreach ($b in $btns) {
+    if ($b[1] -match $Names) { continue }
+    foreach ($c in [ProofDialog]::Children([int64]$b[0])) {
+      if ($c[1] -match $Names) { $expanded += ,@($c[0], $c[1], $b[2], $b[3]) }
+    }
+  }
+  if ($expanded.Count -gt 0) {
+    Write-Host ("dialog (win32): the control reading '" + (($btns | ForEach-Object { $_[1] }) -join ' | ') + "' carries " + $expanded.Count + " named child(ren): " + (($expanded | ForEach-Object { "'" + $_[1] + "'" }) -join ', '))
+    $btns = $expanded
   }
   $names = @(); foreach ($b in $btns) { $names += $b[1] }
   Write-Host ("dialog (win32): buttons: " + ($names -join ' | '))
