@@ -1,0 +1,5 @@
+gate bypassed at 2026-12-22T17:21:39Z
+commit: 44a4238514081e604a6ae20b51546c8a14171400
+branch: main
+reason: tool-absence is attributed as NEW RED to this change but its one finding is lucid-android-src/gate/device-gate.sh:510, a file this push does not touch; the lint run over the whole tree (453 scripts, 1 finding) reports nothing in tests/push-refspec-branch.sh or tests/worker-vars-drift-tables*. The 8 pre-existing reds are unchanged: eon packs, prism page-integrity, generated-copies, build-id x2, console-rebuilds, generated-tree, derived-copies
+rules the gate reported: nothing: the gate reported no failing rule when it was bypassed
