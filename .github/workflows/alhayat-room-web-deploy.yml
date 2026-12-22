@@ -58,7 +58,13 @@ jobs:
         run: |
           set -euo pipefail
           BASE="https://alhayat-room.aethongroup.workers.dev/room/hayat"
-          NAME="durability-${{ github.run_id }}"
+          # THE NAME IS PER ATTEMPT. It was durability-<run_id>, which is fixed for a run, so a rerun of the
+          # same commit asked the Worker to create an account its own first attempt had already made and got
+          # back {"ok":false,"error":"taken"} - a red the rerun produced, on a step that had nothing wrong with
+          # it. Accepting an existing account instead would be worse: the step would pass without ever proving
+          # it can create one, which is half of what it exists to prove. A fresh name per attempt keeps both
+          # halves - the account is created, and its progress survives on the Worker that is about to be replaced.
+          NAME="durability-${{ github.run_id }}-${{ github.run_attempt }}"
           PIN="4821"
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
           echo "pin=$PIN" >> "$GITHUB_OUTPUT"
