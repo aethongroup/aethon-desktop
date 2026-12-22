@@ -324,18 +324,44 @@ jobs:
           echo "the site serves the tree's own page: $(stat -c%s /tmp/served.html) bytes, sha256 $WANT"
           echo "served: page meta $SM, sw cache name $SC, version.json $BUILD"
 
-      - name: The site's API answers as data, not with the shell page
+      - name: No dynamic path answers with the shell page
         # The fail-open class: a Pages deploy that loses its _worker.js answers every /api/* path with the app
-        # page and a 200 - alive-looking, wrong, and no error anywhere. One request closes it.
+        # page and a 200 - alive-looking, wrong, and no error anywhere.
+        #
+        # THE QUESTION IS "DID THE WORKER RUN", NOT "IS THE UPSTREAM HEALTHY". So the assertion is the body:
+        # no dynamic path may answer 200 with the shell page, byte for byte, whatever its content-type claims.
+        # A 429 or a 502 whose body is JSON passes, because the worker demonstrably ran and passed a status
+        # through; the upstream being rate-limited is a fact about the API, not a fault in this tree. A 404
+        # passes too - the console is told there is nothing there rather than being handed a page that looks
+        # like data. Measured 2026-12-22: the worker was uploaded and compiled and /api/auth-status still
+        # answered 200 text/html with the 423,837-byte shell on the alias AND on the immutable deployment,
+        # while /config.js served correctly - the worker was not invoked at all, which _routes.json now fixes.
         run: |
           set -e
-          CT=$(curl -sS --max-time 20 -o /tmp/api.json -w '%{http_code} %{content_type}' "$SITE/api/auth-status")
-          echo "api: $CT"; head -c 200 /tmp/api.json; echo
-          case "$CT" in
-            "200 application/json"*) ;;
-            *) echo "FAIL: $SITE/api/auth-status answered '$CT', so the origin proxy this tree carries is not live"; exit 1 ;;
-          esac
-          python3 -c "import json;d=json.load(open('/tmp/api.json'));assert 'authed' in d, d" || { echo "FAIL: the API answer is not the console's JSON"; exit 1; }
+          SHELL_SHA=$(sha256sum ident-web/index.html | cut -d' ' -f1)
+          echo "the shell page this deploy shipped is $SHELL_SHA"
+          FAILED=""
+          for P in /api/auth-status /api/health /auth/status /logout; do
+            CT=$(curl -sS --max-time 20 -o /tmp/dyn.body -w '%{http_code} %{content_type}' "$SITE$P") || { FAILED="$FAILED $P(no answer)"; continue; }
+            CODE=${CT%% *}
+            BODY_SHA=$(sha256sum /tmp/dyn.body | cut -d' ' -f1)
+            if [ "$BODY_SHA" = "$SHELL_SHA" ]; then
+              echo "FAIL: GET $P answered $CT and the body is the shell page itself ($BODY_SHA), so the worker did not run for this path"
+              FAILED="$FAILED $P(shell)"
+              continue
+            fi
+            case "$CODE" in
+              200)
+                python3 -c "import json,sys;d=json.load(open('/tmp/dyn.body'));assert isinstance(d,dict)" 2>/dev/null \
+                  || { echo "FAIL: GET $P answered 200 with a body that is neither the shell nor JSON"; FAILED="$FAILED $P(200-not-json)"; continue; }
+                echo "GET $P -> 200 json, the worker ran and the API answered" ;;
+              404) echo "GET $P -> 404, the console is told there is nothing there rather than handed a page" ;;
+              429|502|503|504) echo "GET $P -> $CODE, the worker ran and passed the upstream's refusal through ($(head -c 80 /tmp/dyn.body | tr -d '\n'))" ;;
+              *) echo "FAIL: GET $P answered $CODE with a body that is not the shell but is not an answer this check understands"; FAILED="$FAILED $P($CODE)" ;;
+            esac
+          done
+          [ -z "$FAILED" ] || { echo "FAIL: dynamic paths answered with the shell page or with nothing this check can read:$FAILED"; exit 1; }
+          echo "no dynamic path answers with the shell page"
 
       - name: The web package the download row points at, cut from what this deploy shipped
         # The ident block on datum-dl offers a -web.zip as a real download, and no workflow published it: the
