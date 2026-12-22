@@ -2178,7 +2178,12 @@ jobs:
         # exit 0 with the count when one row is refused among compared ones, and exit 1 for real drift.
         run: |
           set -uo pipefail
-          bash tools/release/compare-mirror.sh; rc=$?
+          # `|| rc=$?` and not `; rc=$?`: this step's shell runs with -e, so a bare call that exits 3 ends the
+          # step at that line and the case below never runs. That is what happened on every generation from
+          # 2026-12-22 21:05Z onwards: the script said "COULD-NOT-MEASURE ... unverified, not drift", the case
+          # below was written to turn that into a warning, and -e killed the step first.
+          rc=0
+          bash tools/release/compare-mirror.sh || rc=$?
           case "$rc" in
             0) exit 0 ;;
             3)
