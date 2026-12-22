@@ -313,8 +313,19 @@ jobs:
           MANIFEST: ${{ matrix.manifest || '' }}
         run: |
           set -e
-          echo "packaged $PKG | live $LIVE"
-          if [ "$PKG" = "$LIVE" ]; then
+          # A PREFIX IS NOT A DIFFERENT BUILD. Measured 2026-12-22 on run 50994034923: forge's package named
+          # "forge-v82ad551" while its site named "v82ad551" - the same build, counted as drift, on the one row
+          # that had been clean the run before. The id a package stamps and the id a site stamps come from the
+          # same generator but not always with the same prefix, so both are reduced to the id before comparing:
+          # a leading "<product>-" and a leading "v" are spelling, not version.
+          if bash tools/release/build-id-same.sh "$PRODUCT" "$PKG" "$LIVE"; then SAME=0; else SAME=$?; fi
+          if [ "$SAME" = 3 ]; then
+            echo "COULD-NOT-RUN: one side of the comparison is empty (packaged '$PKG', site '$LIVE'), so whether this package carries the live build was not measured"
+            echo "state=unmeasurable" >> "$GITHUB_OUTPUT"
+            echo "reason=one side of the build-id comparison is empty (packaged '$PKG', site '$LIVE'), so drift was not measured" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "$SAME" = 0 ]; then
             echo "state=clean" >> "$GITHUB_OUTPUT"
             echo "reason=the published package carries the live build ($LIVE)" >> "$GITHUB_OUTPUT"
             echo "PASS: the published APK packages the live build ($LIVE)"
@@ -385,8 +396,17 @@ jobs:
                 exit 0
                 ;;
               *)
+                # AN ANSWER THIS GUARD DOES NOT RECOGNISE IS NOT PERMISSION. Measured 2026-12-22: LUCID's row
+                # read "nothing was measured about whether 1.10.119 is above the tree's versionName, so the
+                # dispatch goes ahead as it did before this guard existed" - the guard had answered something
+                # else, and the leg dispatched on the strength of not understanding it. The next version's
+                # relationship to the tree is exactly what decides whether a cut is refused, so an unknown
+                # answer is a could-not-run for that row, and the row says which code it got.
                 echo "$GUARD_VN"
-                echo "action=nothing was measured about whether $NEXT is above the tree's versionName, so the dispatch goes ahead as it did before this guard existed" >> "$GITHUB_OUTPUT"
+                echo "COULD-NOT-RUN: next-above-tree.sh answered $GUARD_RC, which this guard does not recognise, so whether $NEXT is above the tree's versionName was not measured; nothing was dispatched"
+                echo "state=unmeasurable" >> "$GITHUB_OUTPUT"
+                echo "reason=next-above-tree.sh answered $GUARD_RC, which this guard does not recognise, so whether $NEXT is above the tree's versionName was not measured and nothing was dispatched" >> "$GITHUB_OUTPUT"
+                exit 0
                 ;;
             esac
           fi
@@ -579,7 +599,14 @@ jobs:
           mkdir -p finding
           STATE=broken
           REASON="the check did not reach a verdict (live='$LIVE_STATE' package='$PKG_STATE')"
-          if [ -n "$CMP_STATE" ]; then STATE=$CMP_STATE; REASON=$CMP_REASON
+          if [ "${{ steps.compare.outcome }}" = "failure" ]; then
+            # A CRASHED LEG IS NOT A MEASURED ROW. Run 50994034923: ORION's compare step exited 1 on a GITHUB_OUTPUT
+            # format error after it had already written state=drift, so this step recorded a drift and the verdict
+            # counted it among the drifted rows - the run was red and the summary said "no check broke". The
+            # finding is written from the step's OUTCOME first and from its outputs second.
+            STATE=broken
+            REASON="the compare step failed, so this leg reached no verdict about the build${CMP_REASON:+ (it had written: $CMP_REASON)}"
+          elif [ -n "$CMP_STATE" ]; then STATE=$CMP_STATE; REASON=$CMP_REASON
           elif [ "$LIVE_STATE" = unmeasurable ]; then STATE=unmeasurable; REASON=$LIVE_REASON
           elif [ "$PKG_STATE" = unmeasurable ]; then STATE=unmeasurable; REASON=$PKG_REASON
           fi
@@ -673,6 +700,12 @@ jobs:
             exit 1
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
+      - name: The build-id comparison treats a prefix as spelling
+        # The fixture for the row that went wrong on 2026-12-22: forge's package said "forge-v82ad551", its site
+        # said "v82ad551", and the leg called the same build a drift. The cases live in the tool the legs call,
+        # so this runs the tool's own self-test rather than a second copy of the rule.
+        run: bash tools/release/build-id-same.sh --self-test
+
       - name: Collect the findings
         uses: actions/download-artifact@v4
         with:
@@ -687,6 +720,10 @@ jobs:
           # instead of quietly missing from the summary.
           EXPECTED=$(grep -oE '^ +- product: [a-z0-9-]+' .github/workflows/web-drift.yml | awk '{print $3}' | sort)
           CLEAN=0; DRIFT=0; UNM=0; BROKEN=0
+          # The legs that failed as JOBS, named. A finding is what a leg managed to write; this is whether the
+          # leg finished, and the two are not the same fact.
+          FAILED_LEGS=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" \
+            --jq '[.jobs[] | select((.name|startswith("drift (")) or .name=="tree-drift") | select(.conclusion=="failure") | .name] | join(", ")' 2>/dev/null || true)
           : > /tmp/rows.md
           note() { echo "| $1 | $2 | $3 |" >> /tmp/rows.md; }
           for p in $EXPECTED; do
@@ -727,14 +764,29 @@ jobs:
             echo
             echo "**$CLEAN clean, $DRIFT drifted, $UNM not measured, $BROKEN broken** of $TOTAL rows."
             echo
+            # THE LEG WHOSE JOB FAILED IS NAMED IN THE SAME SENTENCE AS THE COUNTS, because that sentence is the
+            # one people quote. Measured 2026-12-22 on run 50994034923: the run was red on ORION's job and the
+            # summary read "no check broke" - two statements a reader has to choose between. The counts come from
+            # findings; a leg can fail before it writes one, or after it has written a stale one, so the jobs are
+            # read too and named.
+            if [ -n "$FAILED_LEGS" ]; then
+              echo "**$FAILED_LEGS did not complete**, so its row above is not a measurement - the run is red for that reason and not for anything the row says."
+              echo
+            fi
             if [ "$BROKEN" -gt 0 ]; then
               echo "The run is red because $BROKEN check(s) could not run. That is a fact about this job."
+            elif [ -n "$FAILED_LEGS" ]; then
+              echo "The run is red because $FAILED_LEGS did not complete. The $DRIFT drifted row(s) are facts about builds; this is a fact about the check."
             elif [ "$DRIFT" -gt 0 ]; then
               echo "The run is green: no check broke. The $DRIFT drifted row(s) are facts about builds, listed above."
             fi
           } >> "$GITHUB_STEP_SUMMARY"
           if [ "$BROKEN" -gt 0 ]; then
             echo "FAIL: $BROKEN check(s) could not run, so this run has no verdict for them."
+            exit 1
+          fi
+          if [ -n "$FAILED_LEGS" ]; then
+            echo "FAIL: $FAILED_LEGS did not complete, so this run has no verdict from it."
             exit 1
           fi
           echo "no check broke: $CLEAN clean, $DRIFT drifted, $UNM not measured, of $TOTAL rows"
