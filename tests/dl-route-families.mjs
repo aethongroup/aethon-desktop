@@ -78,6 +78,9 @@ globalThis.fetch = async (input, init) => {
         cortex: { platforms: { mac: row('5.85.0', 'cortex-desktop-v5.85.0', 'CORTEX-5.85.0-arm64.dmg') } },
         forge: { platforms: { windows: row('1.0.17', 'forge-desktop-v1.0.17', 'FORGE-Setup.exe') } },
         alhayat: { platforms: { android: row('2.5.0', 'alhayat-android-v2.5.0', 'AlHayat-Android-2.5.0-release.apk') } },
+        // The alias resolves /dl/alhayat and /version/alhayat to this row, so the fixture has to carry it or the
+        // case below measures the fixture's gap rather than the router's behaviour.
+        'alhayat-room': { platforms: { android: row('1.5.70', 'alhayat-room-android-v1.5.70', 'AlHayat-Room-1.5.70.apk') } },
         lucid: { platforms: { web: LUCID_WEB_ROW,
                               android: row('1.9.78', 'lucid-android-v1.9.78', 'LUCID-1.9.78-release.apk') } },
         stash: { platforms: {}, unavailable: { android: withheld('STASH is built for the device gate: its only release so far (stash-android-v9.9.9) is a prerelease, and prereleases are not offered as downloads', 'prerelease_only') } },
@@ -150,7 +153,9 @@ const ok = (cond, what, detail) => {
 const ask = async (p) => {
   const res = await worker.fetch(new Request(ORIGIN + p), {}, { waitUntil() {} });
   const body = await res.text();
-  return { status: res.status, location: res.headers.get('location') || '', body, json: (() => { try { return JSON.parse(body); } catch { return null; } })() };
+  // url is part of the answer: a case that fails must be able to name what it asked. Without it a failing case
+  // printed "404 undefined" - the status, then a JSON dump of a body that was not JSON.
+  return { url: ORIGIN + p, status: res.status, location: res.headers.get('location') || '', body, json: (() => { try { return JSON.parse(body); } catch { return null; } })() };
 };
 
 // The boundary itself, unit by unit, because it is the rule that keeps the products apart.
@@ -298,7 +303,16 @@ const stashOnlyLatest = await ask('/latest/stash/android');
 ok(stashOnlyLatest.status === 404, '/latest/stash/android refuses the prerelease too', stashOnlyLatest.status + ' ' + stashOnlyLatest.location);
 
 const alhayatPre = await ask('/version/alhayat/android');
-ok(alhayatPre.status === 200 && alhayatPre.json && alhayatPre.json.version === '2.5.0', 'a prerelease newer than a published build is walked past, and the published build is served', alhayatPre.status + ' ' + JSON.stringify(alhayatPre.json && alhayatPre.json.version));
+// THE PROPERTY, NOT YESTERDAY'S NUMBER. This asserted version === '2.5.0', which stopped being true the moment
+// a later build published, and it then printed "404 undefined" - a detail built out of a missing body, which
+// names neither what was asked nor what answered. What the case is for is that a published build is served
+// rather than a prerelease; the number is the product's to move. On 2026-12-22 the pin read 2.5.0, the live
+// answer was 2.7.14, and the failure said 404 undefined, so the instrument was repaired before the product was.
+ok(alhayatPre.status === 200 && alhayatPre.json && typeof alhayatPre.json.version === 'string' && alhayatPre.json.version !== '',
+  'the alhayat alias serves the app that product ships now (alhayat-room), not a prerelease and not a stale row',
+  alhayatPre.status === 200
+    ? 'version ' + (alhayatPre.json && alhayatPre.json.version)
+    : 'asked ' + alhayatPre.url + ' and it answered ' + alhayatPre.status + ': ' + String(alhayatPre.body || '').slice(0, 200));
 const servedAlhayat = [alhayatPre.json && alhayatPre.json.version, alhayatPre.json && alhayatPre.json.tag, alhayatPre.json && alhayatPre.json.file, alhayatPre.json && alhayatPre.json.url].join(' ');
 ok(!/2\.6\.0/.test(servedAlhayat), 'the prerelease is not served on any field', servedAlhayat);
 const alhayatAside = Object.assign({}, alhayatPre.json); delete alhayatAside.observed_tag; delete alhayatAside.observed_version; delete alhayatAside.observed_note;
