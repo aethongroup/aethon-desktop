@@ -31,6 +31,8 @@ const {shell} = require('electron');   // openPath lives on electron's shell, no
 // request allowance, and an updater that cannot read its version route cannot update at all.
 // The same /version/<product>/<os> paths answer here, served straight from the release feed.
 const UPDATE_BASE_PROD = 'https://datum-dl.pages.dev';
+// The shared update-check policy, vendored byte-identically from tools/desktop/shared/update-check.cjs.
+const sharedCheck = require('./update-check.cjs');
 function updateBase() {
   if (!process.env.AETHON_UPDATE_BASE) return UPDATE_BASE_PROD;
   try { if (require('electron').app.isPackaged) return UPDATE_BASE_PROD; } catch (e) {}
@@ -82,7 +84,7 @@ function getText(url, depth) {
 //   same or older -> {available:false, current, latest}
 //   no build for this OS (404) -> {available:false, noRelease:true}
 //   network refused -> {available:false, offline:true, error}   (no offer)
-async function updateCheckOnce(app) {
+async function updateCheckOnce(app, manual) {
   // The line BEFORE the request, and it names the URL. Without it a log that stops after the start line cannot
   // be read: "the feed listed nothing newer" and "the request hung" look the same. The proof's instrument step
   // looks for exactly this source line (`check ' + checkUrl`), and on run 50841670034 CORTEX was reported as a
@@ -90,7 +92,17 @@ async function updateCheckOnce(app) {
   const checkUrl = updateBase() + '/version/' + UPDATE_PRODUCT + '/' + updateOs();
   cortexUpdateLog(app, 'check ' + checkUrl + ' as version ' + app.getVersion());
   try {
-    const j = JSON.parse(await getText(checkUrl));
+    /* THE POLICY IS THE SHARED ONE: whether to ask, the If-None-Match, and what a 429 means. */
+    const r = await sharedCheck.check({ app, url: checkUrl, manual: !!manual, userAgent: 'aethon-updater' });
+    if (r.kind === 'skipped') return {available: false, skipped: true, why: r.why};
+    if (r.kind === 'not-modified') return {available: false, current: app.getVersion(), unchanged: true};
+    if (r.kind === 'refused') {
+      if (r.status === 404) return {available: false, current: app.getVersion(), noRelease: true};
+      cortexUpdateLog.write('update check: the host refused it with HTTP ' + r.status + (r.status === 429 ? ' (a quota answer: not retried, and the next automatic check waits)' : ' (not offline)'));
+      return {available: false, refused: true, status: r.status, error: 'http ' + r.status};
+    }
+    if (r.kind === 'error') throw new Error(r.message || 'the check did not answer');
+    const j = JSON.parse(r.body);
     if (!j || !j.version) return {available: false, current: app.getVersion(), noRelease: true};
     if (cmpVer(j.version, app.getVersion()) > 0) {
       return {available: true, version: j.version, url: j.url, sha256: j.sha256, file: j.file};
@@ -116,18 +128,12 @@ async function updateCheckOnce(app) {
   }
 }
 
-/* RETRIED, AND A REFUSAL IS NOT REMEMBERED AS OFFLINE. Three attempts with backoff, each recorded with its
-   status; the last answer comes back as a refusal carrying that status, not as "you have no network". */
-async function updateCheck(app) {
-  let last = null;
-  for (let i = 1; i <= 3; i++) {
-    last = await updateCheckOnce(app);
-    if (!last || !last.refused) return last;
-    cortexUpdateLog.write('update check refused with HTTP ' + last.status + ' (attempt ' + i + ' of 3)');
-    if (i < 3) await new Promise(r => setTimeout(r, 400 * i * i));
-  }
-  cortexUpdateLog.write('update check: refused three times, last HTTP ' + last.status + ' - this build is unchanged and the refusal is recorded');
-  return last;
+/* ONE ATTEMPT, AND THE CADENCE IS THE SHARED ONE. A refusal used to be retried three times here, so during a
+   quota outage every device spent three requests to be told no again. update-check.cjs retries a network error
+   or a 5xx, never a 429, and remembers a refusal so the next automatic check waits - which is what this app's
+   own six-hour timer then respects instead of over-riding. */
+async function updateCheck(app, opts) {
+  return updateCheckOnce(app, !!(opts && opts.manual));
 }
 
 
@@ -224,15 +230,15 @@ function startAutoCheck(app, getWindow) {
 
 function installUpdater({app, ipcMain, getWindow}) {
   logFor(app);   // built here, from the app the shell has, so a later log call cannot be the first thing that needs one
-  ipcMain.handle('update:check', async () => {
-    const info = await updateCheck(app);
+  ipcMain.handle('update:check', async (_e, opts) => {
+    const info = await updateCheck(app, opts);
     if (info && info.available) offerToPage(getWindow, info);
     return info;
   });
   startAutoCheck(app, getWindow);
 
   ipcMain.handle('update:apply', async () => {
-    const info = await updateCheck(app);
+    const info = await updateCheck(app, { manual: true });
     if (!info.available) return {ok: false, reason: 'none'};
     // No checksum published means no verified installer, so nothing is handed to the OS.
     if (!info.sha256) return {ok: false, reason: 'no checksum published'};
