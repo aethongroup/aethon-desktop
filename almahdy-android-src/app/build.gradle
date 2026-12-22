@@ -8,8 +8,8 @@ android {
         applicationId "com.aethon.almahdy"
         minSdk 23
         targetSdk 34
-        versionCode 10048
-        versionName "1.0.48"
+        versionCode 10049
+        versionName "1.0.49"
         // الهوية اللي بتفرق: نسخة المحتوى اللي الـAPK ده اتبني عليها. رقم النسخة (1.0.x) بيزيد
         // لما الباينري يتغير، لكن اللي الشخص بيشوفه في التطبيق هو المحتوى - والاتنين بيتقالوا
         // كحقيقتين منفصلتين، مش رقم واحد مدغوم.

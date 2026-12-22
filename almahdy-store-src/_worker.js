@@ -46,25 +46,7 @@ const MODELS=['@cf/meta/llama-3.2-11b-vision-instruct'];
 /* كل نداء برة بيقف على ميعاد: مفيش طلب يفضل معلّق للأبد، والرد بيرجع دايمًا */
 const GTO=14000,GBUD=18000,CTO=10000;
 const TO=ms=>new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout '+ms)),ms));
-/* ONE DOOR, LIKE THE OTHER PRODUCTS. These two calls used to go straight at the binding, so this yard spent the
-   account's shared allocation with nothing able to see it: the door's pool breaker and its per-product cap are
-   the only accounting in the fleet, and a surface that skips the door skips both. The vision and speech models
-   stay direct for now - the door forwards them (measured: a probe reached Cloudflare and was refused for the
-   allocation, not for the shape) but neither has ever answered through it, so moving them is a separate change
-   with its own proof. */
-const RELAY='https://datum-tr.aethongroup.workers.dev';
-async function relayAI(model,inputs){
-  const r=await fetch(RELAY+'/ai/run',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({product:'almahdy',purpose:'interactive',model,inputs})});
-  const body=await r.json().catch(()=>({}));
-  if(!r.ok||body.error){const e=new Error(body.message||body.error||('relay http '+r.status));e.code=String(body.code||r.status);throw e}
-  return body.result;
-}
-/* THE MODEL, NOT THE DOOR, WAS THE BROKEN PART. @cf/meta/llama-3.1-8b-instruct answers 5028 "deprecated on
-   2026-05-30" - measured 22 Dec 02:10 through the door with a one-word prompt - and every caller here caught the
-   error and carried on with an empty string, so the JSON repair never ran and the voice path answered nothing.
-   fp8-fast is the name the account's own usage record shows running: 2,991 calls and 3,343 neurons on 2026-12-21
-   in tools/ci/ai-day-total.jsonl. Same family, same size, live name. */
-const FIXM='@cf/meta/llama-3.1-8b-instruct-fp8-fast';
+const FIXM='@cf/meta/llama-3.1-8b-instruct';
 
 const J=(o,s=200)=>new Response(JSON.stringify(o),{status:s,headers:{'content-type':'application/json','cache-control':'no-store'}});
 const today=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Africa/Cairo'});
@@ -205,7 +187,7 @@ async function handle(req,env){
  if(p=='/api/state'){if(url.searchParams.get('v')==String(S.v))return J({same:true});return J(pub(S,me))}
 async function jsonish(env,tx){const pick=s=>{const m=String(s||'').match(/\{[\s\S]*\}/);if(!m)return '';try{JSON.parse(m[0]);return /\d/.test(m[0])?m[0]:''}catch(e){return ''}};
  const a=pick(tx);if(a)return a;if(!/\d/.test(String(tx)))return '';
- try{const r=await relayAI(FIXM,{messages:[{role:'system',content:'بتحوّل نص لـ JSON بس. ممنوع أي كلام برة الـ JSON، وممنوع تألّف أرقام أو أسماء مش موجودة في النص.'},{role:'user',content:'حوّل النص ده لـ JSON بالشكل ده بالظبط:\n'+String(tx).slice(0,4000)+'\n\nالشكل: {"kind":"paper","rows":[{"type":"sale","name":"","item":"","qty":0,"price":0,"amount":0}],"unclear":[]}'}]});
+ try{const r=await env.AI.run(FIXM,{messages:[{role:'system',content:'بتحوّل نص لـ JSON بس. ممنوع أي كلام برة الـ JSON، وممنوع تألّف أرقام أو أسماء مش موجودة في النص.'},{role:'user',content:'حوّل النص ده لـ JSON بالشكل ده بالظبط:\n'+String(tx).slice(0,4000)+'\n\nالشكل: {"kind":"paper","rows":[{"type":"sale","name":"","item":"","qty":0,"price":0,"amount":0}],"unclear":[]}'}]});
   const x=r.response!==undefined?r.response:r.description;const s=typeof x==='object'?JSON.stringify(x):String(x||'');return pick(s)}catch(e){return ''}}
 async function readImage(env,s,mode){const PR=mode=='stock'?PRM.stock:mode=='paper'?PRM.paper:PRM.auto;
  let gq=0,gm='',graw='';
@@ -224,16 +206,6 @@ async function readImage(env,s,mode){const PR=mode=='stock'?PRM.stock:mode=='pap
   if(R.quota)return J({error:'quota',msg:R.gerr||'quota'},429);
   if(/timeout/i.test(String(R.err||'')+String(R.gerr||'')))return J({error:'timeout',msg:(R.err||R.gerr||'timeout'),gerr:R.gerr||''},504);
   return J({error:'ai',msg:(R.err||R.gerr||'fail'),gerr:R.gerr||'',raw:R.raw},502)}
-/* The voice reply's outcome, kept pure so it can be proved rather than described: 200 only when the model
-   answered, 429 when the account's allocation refused it, 504 when the call timed out, 502 for anything else.
-   'empty' means the model answered with nothing, which is a real outcome and still not the man's fault. */
-function voiceReplyResult(out,code){
-  if(out)return {status:200,body:{text:out}};
-  if(code==='4006'||code==='429'||code==='account_quota')return {status:429,body:{error:'quota',code:'4006',msg:'the reply model was refused by the account allocation'}};
-  if(code==='timeout')return {status:504,body:{error:'ai',code:'timeout',msg:'the reply model did not answer in time'}};
-  if(code==='empty')return {status:502,body:{error:'ai',code:'empty',msg:'the reply model answered with nothing'}};
-  return {status:502,body:{error:'ai',code:code||'network',msg:'the reply model did not answer'}};
-}
  if(p=='/api/voice'&&req.method=='POST'){
   if(!can(me,'photo'))return J({error:'forbidden'},403);
   if(!env.AI)return J({error:'noai'},501);
@@ -244,14 +216,8 @@ function voiceReplyResult(out,code){
   said=mixQ(said);
   if(said.length<2)return J({error:'empty'},422);
   const md=['paper','inv','cust'].includes(b.mode)?b.mode:'paper';
-  /* AN EMPTY ANSWER IS NOT A FAILURE THE PERSON CAUSED. This used to catch the model's error and answer 200 with
-     {"rows":[]}, so the app told a man in a yard "I did not understand what you said - say it again, clearly"
-     about a model that had been retired in May, and he would say it again. The outcome now carries the state:
-     the model answered, the door refused, or the call failed, and each one has its own status and code. */
-  let out='',code='';
-  try{const r=await relayAI('@cf/meta/llama-3.1-8b-instruct-fp8-fast',{prompt:PRM.voice(md)+'\n\nالكلام: '+said,max_tokens:900});out=String((r&&r.response)||'').trim();if(!out)code='empty'}catch(e){code=String((e&&e.code)||'network')}
-  const V=voiceReplyResult(out,code);
-  return J(V.body,V.status)}
+  let out='';try{const r=await env.AI.run('@cf/meta/llama-3.1-8b-instruct',{prompt:PRM.voice(md)+'\n\nالكلام: '+said,max_tokens:900});out=String((r&&r.response)||'').trim()}catch(e){out=''}
+  return J({text:out||'{"rows":[]}',said})}
  if(p=='/api/export'&&req.method=='GET'){
   if(!can(me,'tot')&&!me.su)return J({error:'forbidden'},403);
   return J({sales:S.sales,log:S.log,custs:S.custs,workers:S.workers,items:S.items})}

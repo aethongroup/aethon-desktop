@@ -1096,7 +1096,7 @@ function applyAuto(TX){const K=[];TX.forEach(t=>{let j=null;try{j=JSON.parse((St
  SRC='photo';applyScan(best,TX,APX=='auto');APX='';
  const d=document.getElementById('md');const hd=d?d.innerText:'';
  if(d&&/اعتمد|راجع|واصل/.test(hd))d.insertAdjacentHTML('afterbegin','<div class="mut" style="margin-bottom:8px">'+({inv:'دي فاتورة - حطيتها في الفواتير',cust:'دي صفحة عميل - حطيتها في حساب العميل',paper:'دي ورقة يومية - حطيتها في اليومية'}[best]||'')+'</div>')}
-function scanFail(r){modal('<h3>مش متاح دلوقتي</h3><div class="mut">'+(r.j&&r.j.error=='noai'?'الخدمة مش متاحة دلوقتي على الحساب.':r.j&&r.j.error=='quota'?'الحد اليومي خلص، اكتب أو سجّل بالصوت':r.j&&r.j.error=='ai'?'قارئ الصور مش متاح دلوقتي'+(r.j.code?' (كود '+esc(String(r.j.code))+')':'')+'. جرّب تاني بعد شوية، أو اكتب السطور بإيدك.':'حصل غلط، جرّب تاني.')+'</div>')}
+function scanFail(r){modal('<h3>مش متاح دلوقتي</h3><div class="mut">'+(r.j&&r.j.error=='noai'?'الخدمة مش متاحة دلوقتي على الحساب.':r.j&&r.j.error=='quota'?'الحد اليومي خلص، اكتب أو سجّل بالصوت':'حصل غلط، جرّب تاني.')+'</div>')}
 let SRC='voice';let READSRC='';let AUTHDEAD=0;let UNCQ=[];let PERR='';let PTICK=null,LASTF=[],PT0=0;let HARD=null,HDONE=0,TRACE=[],LASTKIND='photo';
 function tr(x){if(!DIAG)return;try{TRACE.push(Math.round((Date.now()-(PT0||Date.now()))/1000)+'s '+x);if(TRACE.length>16)TRACE.shift();var e=document.getElementById('trv');if(e)e.textContent=TRACE.join(' | ')}catch(e){}}
 function diagSave(ok,tag){try{var A=[];try{A=JSON.parse(localStorage.getItem('mh_diag')||'[]')}catch(e){A=[]}
@@ -1245,16 +1245,7 @@ function voiceFor(mode){scanMode=mode;if(!navigator.mediaDevices||!navigator.med
   MR.start();window.__vt=setTimeout(()=>stopVoice(),60000)}).catch(e=>{micFail(mode,e)})}
 function stopVoice(cancel){try{clearTimeout(window.__vt)}catch(e){}if(cancel)window.__vcancel=1;try{if(MR&&MR.state!='inactive')MR.stop()}catch(e){}}
 async function voiceGo(mode,b64){try{const r=await api('voice',{audio:b64,mode},120000);
-  /* A REFUSED OR DEAD MODEL IS NOT A MAN WHO DID NOT SPEAK CLEARLY. The worker answers with a code now instead of
-     an empty rows array, and each code has its own sentence: the allowance, the model, the timeout, or a failure
-     we do not know. None of them asks him to repeat himself, because repeating himself cannot fix any of them. */
-  if(r.s!=200){const e=(r.j&&r.j.error)||'',c=(r.j&&r.j.code)||'';
-   const say=e=='empty'?'مسموعتش كلام واضح، جرّب تاني.'
-    :e=='noai'?'الخدمة مش متاحة دلوقتي على الحساب.'
-    :e=='quota'?'خدمة القراءة بالذكاء الاصطناعي مقفولة دلوقتي: حصة اليوم خلصت. التسجيل ما اتحفظش. اكتب السطور بإيدك، أو جرّب بعدين.'
-    :e=='ai'?'خدمة القراءة مش متاحة دلوقتي'+(c?' (كود '+esc(c)+')':'')+'. التسجيل ما اتحفظش. اكتب السطور بإيدك.'
-    :'حصل غلط، جرّب تاني.';
-   modal('<h3>مش متاح دلوقتي</h3><div class="mut">'+say+'</div>');return}
+  if(r.s!=200){modal('<h3>مش متاح دلوقتي</h3><div class="mut">'+((r.j&&r.j.error=='empty')?'مسموعتش كلام واضح، جرّب تاني.':(r.j&&r.j.error=='noai')?'الخدمة مش متاحة دلوقتي على الحساب.':'حصل غلط، جرّب تاني.')+'</div>');return}
   SRC='voice';applyScan(mode,r.j.text||'')}catch(e){modal('<h3>مقدرتش أقرا التسجيل</h3><div class="mut">الرفع أو القراءة وقفوا. كود: '+esc(String((e&&e.message)||e).slice(0,80))+'</div><button class="btn g" style="margin-top:12px" onclick="modal()">تمام</button>')}}
 function audioFromVideo(f){return new Promise((res,rej)=>{try{const u=URL.createObjectURL(f);const v=document.createElement('video');v.src=u;v.playsInline=true;v.style.cssText='position:fixed;left:-9999px;width:1px;height:1px';
   document.body.appendChild(v);const done=()=>{try{URL.revokeObjectURL(u)}catch(e){}try{v.remove()}catch(e){}};

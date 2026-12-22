@@ -1,9 +1,9 @@
 {
   "source_repository": "aethongroup/almahdy",
-  "source_commit": "eb2e574780186279b6ffe89bf3675eeafab43b21",
-  "source_commit_date": "2026-12-22T01:38:01+02:00",
-  "source_commit_subject": "1.0.48: the built page and cache label, not just the version document",
-  "copied_at": "2026-12-22T01:38:00+02:00",
+  "source_commit": "bba66d8a01b49f7ff94e0922da4cc3884b96d1c5",
+  "source_commit_date": "2026-12-22T04:23:15+02:00",
+  "source_commit_subject": "1.0.49: أول فتحة من غير نت بتقول الحقيقة بدل صفحة خطأ",
+  "copied_at": "2026-12-22T04:23:30+02:00",
   "copied_by": "Instinct, the APK and wrapper builds lane, at the main agent's instruction and without publishing",
   "excluded": [
     ".git",

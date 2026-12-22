@@ -6,10 +6,10 @@
   "_not_a_version": "A hold names the version the store is standing on. It is not a version to cut against anything else, and it is not a promise about the product's next version.",
   "holds": {
     "almahdy": {
-      "version": "1.0.48",
-      "since": "2026-12-22T01:28:30+02:00",
-      "reason": "1.0.48 carries the same app code as 1.0.47 and one fix: the package embeds its own version's page. 1.0.47 was built before the store deploy moved, so its package carried almahdy-1.0.45's page under a 1.0.47 number. The store stands here while the 1.0.48 package is cut against the page it carries and published.",
-      "release_when": "the 1.0.48 APK is published and the store serves 1.0.48's page, proven by the wrap row"
+      "version": "1.0.49",
+      "since": "2026-12-22T04:23:30+02:00",
+      "reason": "1.0.49 carries the page a first launch shows when there is no signal: a bundled offline page, loaded when the main frame fails, that says the app needs the network the first time and offers a retry that reports what happened. The store stands here while the 1.0.49 package is cut and verified against it.",
+      "release_when": "the 1.0.49 APK is published and the store serves 1.0.49's page"
     }
   }
 }
