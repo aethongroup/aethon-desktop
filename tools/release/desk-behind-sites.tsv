@@ -29,3 +29,16 @@ cortex-desktop		https://cortex-datum.pages.dev		CORTEX desktop	CORTEX lane
 # document), so the honest verdict is COULD-NOT-RUN named with the tag - the finding, not a gap in this file.
 alhayat-desktop		https://alhayat-789.pages.dev		AL-HAYAT desktop	Al-Hayat lane
 alhayat-room-desktop		https://alhayat-room.aethongroup.workers.dev		AL-HAYAT ROOM desktop	Al-Hayat lane
+# THE EIGHT FAMILIES THE 2026-12-22 AUDIT FOUND SHIPPING DESKTOP BUILDS WITH NO ROW. Added by the lane that owns
+# this file, not by their own lanes: five lanes editing one TSV is how a file becomes nobody's, so one owner
+# keeps it and each lane is told its row exists and that a COULD-NOT-RUN on it is theirs to clear.
+# The three lucid per-platform families and the plain ident family are the interesting ones: a product with a row
+# under one name and no row under the name it actually cuts under is measured on paper only.
+hub		https://datum-hub-4o8.pages.dev		HUB desktop	HUB lane
+ident		https://sentrix.aethongroup.workers.dev		IDENT desktop	IDENT lane
+lucid-desktop-linux		https://lucid-aethon.pages.dev		LUCID desktop (linux family)	LUCID build lane
+lucid-desktop-mac		https://lucid-aethon.pages.dev		LUCID desktop (mac family)	LUCID build lane
+lucid-desktop-win		https://lucid-aethon.pages.dev		LUCID desktop (win family)	LUCID build lane
+orion-desktop		-		ORION desktop	ORION lane	NOT APPLICABLE: this lane could not establish the site this family wraps, so the row reads NOT MEASURED rather than the family reading absent - its own lane fills the address.
+ferry		-		FERRY desktop	FERRY lane	NOT APPLICABLE: this lane could not establish the site this family wraps, so the row reads NOT MEASURED rather than the family reading absent - its own lane fills the address.
+untagged-e8aa6f3b7a052f1fe565		-		LUCID macOS draft	LUCID build lane	NOT APPLICABLE: a draft release with no git tag at all - /git/refs/tags/untagged-e8aa6f3b7a052f1fe565 answers 404 - carrying LUCID-1.9.47-arm64.dmg and -x64.dmg and their sidecars, created 2026-12-07T23:41:11Z. Nothing can match it to a version until its lane names it; it is named here so it is a finding rather than a tag family nobody can place.
