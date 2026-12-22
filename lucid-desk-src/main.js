@@ -506,33 +506,28 @@ app.whenReady().then(() => {
   app.on('activate', () => { if (!win || win.isDestroyed()) createWindow(); else win.show(); });
 });
 /* A QUIT A PERSON ASKED FOR IS NOT A PLACE TO BE THOROUGH.
-   Measured on 2026-12-22 in the second-launch rig (run 50961022458): the harness sent SIGTERM, the app's
-   renderer exited cleanly - update.log has "the renderer went away: clean-exit, exitCode 0" - and the main
-   process stayed alive for the full ten seconds until the harness escalated to SIGKILL. The cause is not a
-   teardown that hangs: nothing here handles SIGTERM at all, so Chromium's browser process took the signal,
-   its renderers exited, and no window was ever closed - which means window-all-closed never fired and the
-   app never quit. A person who closes LUCID with a signal, a session logout or a package manager gets a
-   process that outlives the window, and the next launch meets a stale one.
-   So the signal is handled here, and every path to quitting shares one deadline: two seconds, then exit,
-   whatever is in flight. The deadline is what makes it a promise rather than an intention - anything
-   unfinished at two seconds is unfinished, and somebody waiting to force-quit has already lost more than the
-   flush was worth. app.exit() rather than app.quit() at the deadline, because quit() asks the same windows
-   that failed to close. */
-const QUIT_DEADLINE_MS = 2000;
-let quitDeadline = null;
+   Measured on 2026-12-22 in the second-launch rig: the harness sent SIGTERM, the app's renderer exited cleanly
+   - update.log has "the renderer went away: clean-exit, exitCode 0" - and the main process stayed alive for
+   the full ten seconds until the harness escalated to SIGKILL. So the first fix here handled SIGTERM in this
+   process and gave every quit a two-second deadline before app.exit(0).
+   THAT FIX DID NOT HOLD, and the rig said so in its own words: run 50971627025, on 1.10.118, still logged
+   "the app did not exit on SIGTERM after 10s; escalating" twice, and update.log carried "quit: before-quit"
+   with no "quit: SIGTERM" line at all. Two facts follow, and both matter:
+     - this process never receives the signal as a Node signal. Electron's browser process installs its own
+       handler, the app starts quitting, and before-quit fires - which is why the log shows before-quit.
+     - a timer set inside before-quit never fires either: the main loop is already stalled waiting for windows
+       whose renderers are gone, so a two-second deadline is a promise nothing here can keep.
+   So the deadline is gone and the exit is immediate. Quitting is not a place to be thorough: the agent child
+   is stopped synchronously and the process exits at once, because a quit somebody asked for has already cost
+   them more than any flush is worth. What this gives up, said plainly: nothing in flight is finished - the
+   window's pending writes are dropped. LUCID keeps its state in localStorage and IndexedDB on every change
+   rather than at exit, so there is no flush at quit to lose. */
 function quitNow(why) {
-  /* Re-entered from before-quit, which app.quit() emits: without this guard the handler would call quit()
-     from inside quit() forever. The deadline is the flag that says this quit is already under way. */
-  if (quitDeadline) return;
-  try { updLog('quit: ' + why); } catch (e) {}
+  if (quitting) return;
   quitting = true;
+  try { updLog('quit: ' + why + ' - exiting now'); } catch (e) {}
   try { if (agentClient) agentClient.stop(); } catch (e) {}
-  quitDeadline = setTimeout(() => {
-    try { updLog('quit: the ' + (QUIT_DEADLINE_MS / 1000) + 's deadline passed with the app still running, exiting'); } catch (e) {}
-    try { app.exit(0); } catch (e) { try { process.exit(0); } catch (e2) {} }
-  }, QUIT_DEADLINE_MS);
-  if (quitDeadline.unref) quitDeadline.unref();
-  try { app.quit(); } catch (e) {}
+  try { app.exit(0); } catch (e) { try { process.exit(0); } catch (e2) {} }
 }
 app.on('before-quit', () => quitNow('before-quit'));
 for (const sig of ['SIGTERM', 'SIGINT', 'SIGHUP']) {
