@@ -206,6 +206,28 @@ jobs:
         shell: bash
         run: bash tools/release/web-bytes-guard.sh cortex
 
+      - name: The number this tree ships has not been spent
+        # THE OTHER HALF OF "the bytes do not move under a version that did not", and the half that was missing on
+        # 2026-12-22: CORTEX's 5.162.23 named two builds in one day - v04df258 from 419281b92, then v8bb3cc8 from
+        # 61e8942cd after real bytes changed - so anything packaged between them carried a build the label no longer
+        # pointed at. The guard above refuses bytes that move inside one deploy; this one refuses a number the host
+        # has ALREADY served with different bytes, which is the case where the change is real, correct, and simply
+        # needs the next number.
+        #
+        # It asks the host what it serves and compares the tree against that answer. A host that cannot be read is
+        # exit 3 through the adapter - could not look is a failure here, never a pass, because the one case this
+        # exists for is the case where nobody looked.
+        shell: bash
+        run: |
+          set +e
+          bash tools/release/web-version-spent.sh cortex \
+            --package cortex/site-src/package.json \
+            --tree cortex/site-src/public \
+            --site https://cortex-datum.pages.dev > /tmp/version-spent.log 2>&1
+          rc=$?
+          cat /tmp/version-spent.log
+          bash tools/release/gate-exit.sh "the number this tree ships has not been spent" "$rc" /tmp/version-spent.log
+
       - name: Deploy, and read the host back
         # The page's asset pins (app.css?v=<counter>-<hash>) are written by cortex/site-src/build.mjs, and a
         # CSS change without that build ships a page that pins the previous bytes - a returning visitor then
