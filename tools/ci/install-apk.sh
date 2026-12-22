@@ -16,6 +16,8 @@
 #        install-apk.sh --self-test
 # Exit 0 installed, 1 the APK was not installed (or the device could not be cleared), 3 could not measure.
 set -uo pipefail
+# tools/ci/lint-tool-absence.py: these are read without an assertion, so assert them here.
+command -v python3 >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no python3 on this machine, so nothing was proved here"; exit 3; }
 
 ADB=${ADB:-adb}
 APK=""; PKG=""

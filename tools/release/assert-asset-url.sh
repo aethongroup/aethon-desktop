@@ -24,6 +24,11 @@
 # usage: assert-asset-url.sh <url>
 #        assert-asset-url.sh --self-test
 set -uo pipefail
+# A TOOL THAT IS NOT THERE IS NOT A WRONG ANSWER. tools/ci/lint-tool-absence.py names this file: it
+# reads a count or a verdict out of curl without checking the tool exists, so on a machine without it
+# the script would report a fact about the machine as a verdict about the work. Asserted here, once,
+# and its absence is could-not-run.
+command -v curl >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no curl on this machine, so nothing was proved here"; exit 3; }
 
 if [ "${1:-}" = "--self-test" ]; then
   T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

@@ -17,6 +17,11 @@
 # Usage: failed-cut-cleanup.sh <owner/repo> <marker-file>
 # Exit: 0 in every case that leaves the repository as it should be, 1 when a delete could not be done.
 set -uo pipefail
+# A TOOL THAT IS NOT THERE IS NOT A WRONG ANSWER. tools/ci/lint-tool-absence.py names this file: it
+# reads a count or a verdict out of gh without checking the tool exists, so on a machine without it
+# the script would report a fact about the machine as a verdict about the work. Asserted here, once,
+# and its absence is could-not-run.
+command -v gh >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no gh on this machine, so nothing was proved here"; exit 3; }
 REPO="${1:?failed-cut-cleanup.sh needs owner/repo}"
 MARKER="${2:?failed-cut-cleanup.sh needs the marker file the creating step wrote}"
 if [ ! -f "$MARKER" ]; then

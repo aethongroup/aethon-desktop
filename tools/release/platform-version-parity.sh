@@ -17,6 +17,8 @@
 #   1  a platform is missing, or two platforms of one product disagree
 #   3  could not look: the release list or products.json did not answer
 set -uo pipefail
+# tools/ci/lint-tool-absence.py: these are read without an assertion, so assert them here.
+command -v jq >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no jq on this machine, so nothing was proved here"; exit 3; }
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)
 REPO="${GITHUB_REPOSITORY:-aethongroup/aethon-desktop}"
 RELEASES=""

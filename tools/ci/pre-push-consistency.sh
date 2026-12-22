@@ -198,6 +198,19 @@ workflow-shell: every shell block a workflow runs parses|python3 tools/ci/lint-w
 # this one asks the question underneath all of them, of every file, and it is the cheapest: 392 files in
 # about eight seconds, no network, node's own parser.
 parses: every .mjs and .js under tools/ is a module node can load|bash tools/ci/node-check-all.sh|tools/
+# A TOOL THAT IS NOT THERE IS NOT A WRONG ANSWER, AND UNTIL NOW NOTHING IN THE GATE SAID SO. Measured
+# 2026-12-22: tools/release/write-build-identity.sh --self-test read jq's output and compared it, so a machine
+# without jq printed "FAIL: wrote build ''" - an absent tool wearing the words of a failed assertion; and
+# tools/tests/version-forward.sh read node with the failure swallowed, so a missing node became "the guard did
+# not refuse as unmeasured". Both are the same defect as a skipped check reported as a pass, one layer in: the
+# script cannot tell "the code answered wrongly" from "this machine could not measure".
+#
+# The check existed as tools/ci/lint-tool-absence.py and was run by nobody, which makes it a list rather than a
+# rule. It is a rule now: every script that reads a count or a verdict out of curl, gh, adb, python3, jq, zip,
+# unzip or the rest must assert the tool first, and its absence must exit 3. The 149 findings it named on
+# 2026-12-22 are all fixed in the same commit that adds this line - a rule that arrives red is a rule the next
+# lane learns to bypass.
+tool-absence: no count or a verdict is read out of a tool the script never asserted|python3 tools/ci/lint-tool-absence.py|tools/ .github/workflows/
 # A SHELL SCRIPT THAT DOES NOT PARSE IS NOT A CHECK EITHER, and `node --check` cannot see one. On 2026-12-21
 # push.sh itself was edited to re-run the gate after a rebase, and the only thing that proved the edit was a
 # person remembering to type `bash -n`. That is the same defect as the apostrophe that broke verify-site.mjs,

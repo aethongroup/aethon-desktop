@@ -36,6 +36,8 @@
 #     --probe / --probe /prism/
 # Exit: 0 verified or not verified, 1 failed, 3 could not measure.
 set -uo pipefail
+# tools/ci/lint-tool-absence.py: these are read without an assertion, so assert them here.
+command -v curl >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no curl on this machine, so nothing was proved here"; exit 3; }
 
 # The cases, so every rule here has been seen to fire. A refusal nobody has watched fire is a refusal that
 # may not work, and the two that matter most are the ones that look like passes: a bundle that shipped into

@@ -15,6 +15,8 @@
 # with `--ez webdebug true` - a launch from the icon never carries the extra, so the release build
 # behaves for a person exactly as it did before this harness existed.
 set -uo pipefail
+# tools/ci/lint-tool-absence.py: these are read without an assertion, so assert them here.
+command -v curl >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no curl on this machine, so nothing was proved here"; exit 3; }
 PKG=com.datum.alhayat
 ACT=$PKG/.MainActivity
 APK="${1:-AlHayat-2.7.4.apk}"

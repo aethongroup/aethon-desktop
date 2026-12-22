@@ -15,6 +15,8 @@
 #   an update provider is declared (a FileProvider, by authority)
 # And prints the signing certificate, which is the other half of "will this install over what is already there".
 set -u
+# tools/ci/lint-tool-absence.py: these are read without an assertion, so assert them here.
+command -v apksigner >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no apksigner on this machine, so nothing was proved here"; exit 3; }
 
 # Each refusal below, planted and fired. The tools that read an APK are stubbed, because the point is the
 # direction of each check rather than aapt2's parsing: a guard nobody has seen refuse may not refuse at all.

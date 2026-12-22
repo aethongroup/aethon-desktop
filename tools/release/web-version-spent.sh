@@ -24,6 +24,12 @@
 #   1  it has been - the change needs the next number - or the tree is behind the host
 #   3  could not look: the host, the package or the derivation did not answer
 set -uo pipefail
+# A TOOL THAT IS NOT THERE IS NOT A WRONG ANSWER. tools/ci/lint-tool-absence.py names this file: it
+# reads a count or a verdict out of curl python3 without checking the tool exists, so on a machine without it
+# the script would report a fact about the machine as a verdict about the work. Asserted here, once,
+# and its absence is could-not-run.
+command -v curl >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no curl on this machine, so nothing was proved here"; exit 3; }
+command -v python3 >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no python3 on this machine, so nothing was proved here"; exit 3; }
 
 # --- self-test ----------------------------------------------------------------------------------------
 # The cases are in the file, not in a lane's transcript: a rule with no planted case has never been seen

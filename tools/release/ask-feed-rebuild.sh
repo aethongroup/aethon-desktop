@@ -27,6 +27,8 @@
 #   FEED_ROUTE_BASE                         the host the router answers on, e.g.
 #                                           https://aethon-dl.aethongroup.workers.dev
 set -euo pipefail
+# tools/ci/lint-tool-absence.py: read without an assertion, so assert it here.
+command -v gh >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no gh on this machine, so nothing was proved here"; exit 3; }
 
 # Which feed to ask is never guessed, and the two hosts are not the same object: the document host
 # (datum-dl.pages.dev) serves a snapshot frozen at the last regeneration, while the route host

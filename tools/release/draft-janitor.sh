@@ -27,6 +27,8 @@
 # Env: GH_TOKEN (or gh's own auth). Without a readable token this exits 3 rather than guessing,
 # because a listing that failed looks exactly like a repo with no drafts.
 set -uo pipefail
+# tools/ci/lint-tool-absence.py: these are read without an assertion, so assert them here.
+command -v python3 >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no python3 on this machine, so nothing was proved here"; exit 3; }
 
 # --self-test drives the refusals in this file from a stub gh and two fixtures, so none of them needs a real
 # repo to be reached. One row per distinct condition.

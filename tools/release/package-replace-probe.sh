@@ -23,6 +23,11 @@
 #   OLDER_APK, NEWER_APK   local files, already held to their sha256 by the workflow
 #   PKG                    the application id
 set -uo pipefail
+# A TOOL THAT IS NOT THERE IS NOT A WRONG ANSWER. tools/ci/lint-tool-absence.py names this file: it
+# reads a count or a verdict out of adb without checking the tool exists, so on a machine without it
+# the script would report a fact about the machine as a verdict about the work. Asserted here, once,
+# and its absence is could-not-run.
+command -v adb >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no adb on this machine, so nothing was proved here"; exit 3; }
 OUT=ev; mkdir -p "$OUT"
 say() { printf '%s\n' "$*" | tee -a "$OUT/probe.txt"; }
 

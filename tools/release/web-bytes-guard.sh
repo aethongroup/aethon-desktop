@@ -28,6 +28,12 @@
 # the desk package, and the deploy refuses if they disagree - so a collision here burns that number for the
 # desktop payload and the APK too. The refusal says so, because that is what makes it expensive.
 set -uo pipefail
+# A TOOL THAT IS NOT THERE IS NOT A WRONG ANSWER. tools/ci/lint-tool-absence.py names this file: it
+# reads a count or a verdict out of curl python3 without checking the tool exists, so on a machine without it
+# the script would report a fact about the machine as a verdict about the work. Asserted here, once,
+# and its absence is could-not-run.
+command -v curl >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no curl on this machine, so nothing was proved here"; exit 3; }
+command -v python3 >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no python3 on this machine, so nothing was proved here"; exit 3; }
 
 PRODUCT="${1:-}"
 if [ "$PRODUCT" = "--self-test" ]; then SELFTEST=1; else SELFTEST=0; fi

@@ -14,6 +14,11 @@
 # failed - an expired token, a timeout, a rate limit - -> COULD-NOT-RUN, exit 3. A guard that reads a failed lookup as
 # "nothing to object to" is the same defect as no guard, and this lane has now met that shape eight times in one night.
 set -uo pipefail
+# A TOOL THAT IS NOT THERE IS NOT A WRONG ANSWER. tools/ci/lint-tool-absence.py names this file: it
+# reads a count or a verdict out of python3 without checking the tool exists, so on a machine without it
+# the script would report a fact about the machine as a verdict about the work. Asserted here, once,
+# and its absence is could-not-run.
+command -v python3 >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no python3 on this machine, so nothing was proved here"; exit 3; }
 
 TAG_PREFIX=almahdy-android-v
 

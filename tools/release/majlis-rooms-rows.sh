@@ -8,6 +8,13 @@
 # records (dumpsys notification, the package record). A log line alone never counts as a posted
 # notification. A row this run could not stage is NOT MEASURED with the reason, never a pass.
 set -uo pipefail
+# A TOOL THAT IS NOT THERE IS NOT A WRONG ANSWER. tools/ci/lint-tool-absence.py names this file: it
+# reads a count or a verdict out of adb keytool strings without checking the tool exists, so on a machine without it
+# the script would report a fact about the machine as a verdict about the work. Asserted here, once,
+# and its absence is could-not-run.
+command -v adb >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no adb on this machine, so nothing was proved here"; exit 3; }
+command -v keytool >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no keytool on this machine, so nothing was proved here"; exit 3; }
+command -v strings >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no strings on this machine, so nothing was proved here"; exit 3; }
 MJ=${MJ:-}   # required for a run; the parser's planted case needs no bundle, so the refusal is below
 # The host is the instance under measurement, and it is an input because the app bakes its origin into the
 # APK: measuring the handed-over bytes against a different instance than the one they were built for would

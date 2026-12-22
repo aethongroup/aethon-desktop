@@ -11,6 +11,11 @@
 #
 # Nothing is shrunk and nothing is changed. Six locales, two scales; the default scale is the control.
 set -uo pipefail
+# A TOOL THAT IS NOT THERE IS NOT A WRONG ANSWER. tools/ci/lint-tool-absence.py names this file: it
+# reads a count or a verdict out of keytool without checking the tool exists, so on a machine without it
+# the script would report a fact about the machine as a verdict about the work. Asserted here, once,
+# and its absence is could-not-run.
+command -v keytool >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no keytool on this machine, so nothing was proved here"; exit 3; }
 
 APK=${APK:?APK is the published STASH apk to measure}
 SRC=${SRC:?SRC is the stash-android-src checkout at the published tag}

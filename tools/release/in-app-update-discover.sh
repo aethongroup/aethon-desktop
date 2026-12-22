@@ -9,6 +9,11 @@
 # usage: in-app-update-discover.sh --apk FILE --out DIR [--settle SECONDS] [--tap-text TEXT] [--tap-xy X,Y] [--tap-key KEYCODE]...
 # Exit 0 if the app was installed, launched and the tree was read at least once; 3 if it could not be.
 set -uo pipefail
+# A TOOL THAT IS NOT THERE IS NOT A WRONG ANSWER. tools/ci/lint-tool-absence.py names this file: it
+# reads a count or a verdict out of python3 without checking the tool exists, so on a machine without it
+# the script would report a fact about the machine as a verdict about the work. Asserted here, once,
+# and its absence is could-not-run.
+command -v python3 >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no python3 on this machine, so nothing was proved here"; exit 3; }
 ADB=${ADB:-adb}
 # One case per refusal below, through this script's own entry point. A refusal that has never fired is the
 # same blindness as a reading that cannot look: nobody knows whether it fires, what it prints, or whether it

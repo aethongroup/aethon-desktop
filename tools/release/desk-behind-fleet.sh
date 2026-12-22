@@ -23,6 +23,11 @@
 #
 # usage: desk-behind-fleet.sh [--only FAMILY] [--sites FILE] [--asset-dir DIR] [--dir WORKDIR] [--self-test]
 set -uo pipefail
+# A TOOL THAT IS NOT THERE IS NOT A WRONG ANSWER. tools/ci/lint-tool-absence.py names this file: it
+# reads a count or a verdict out of gh without checking the tool exists, so on a machine without it
+# the script would report a fact about the machine as a verdict about the work. Asserted here, once,
+# and its absence is could-not-run.
+command -v gh >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no gh on this machine, so nothing was proved here"; exit 3; }
 HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=${REPO:-aethongroup/aethon-desktop}
 ONLY=""; SITES_OVERRIDE=""; ASSET_DIR=""; DIR=${RUNNER_TEMP:-/tmp}/desk-behind; SELFTEST=0

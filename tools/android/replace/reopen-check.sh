@@ -34,6 +34,12 @@
 #         failure on three products in one afternoon (ALMAHDY's 90 s open, STASH's 1.1.2 pair that passed on
 #         the retry with the same APK), and each red cost time spent reading a verdict that did not exist.
 set -uo pipefail
+# A TOOL THAT IS NOT THERE IS NOT A WRONG ANSWER. tools/ci/lint-tool-absence.py names this file: it
+# reads a count or a verdict out of adb python3 without checking the tool exists, so on a machine without it
+# the script would report a fact about the machine as a verdict about the work. Asserted here, once,
+# and its absence is could-not-run.
+command -v adb >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no adb on this machine, so nothing was proved here"; exit 3; }
+command -v python3 >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no python3 on this machine, so nothing was proved here"; exit 3; }
 HERE=$(cd "$(dirname "$0")" && pwd)
 [ "${1:-}" = "--selftest" ] && { exec bash "$HERE/selftest.sh"; }
 . "$HERE/device-read.sh"

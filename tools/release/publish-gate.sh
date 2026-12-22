@@ -37,6 +37,13 @@
 # --tag/--version/--expect, so the call exited 64 every time and that family's desktop had never been published.
 # If a family has no identity files, it belongs on publish-platforms.sh, not here.
 set -u
+# A TOOL THAT IS NOT THERE IS NOT A WRONG ANSWER. tools/ci/lint-tool-absence.py names this file: it
+# reads a count or a verdict out of gh jq python3 without checking the tool exists, so on a machine without it
+# the script would report a fact about the machine as a verdict about the work. Asserted here, once,
+# and its absence is could-not-run.
+command -v gh >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no gh on this machine, so nothing was proved here"; exit 3; }
+command -v jq >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no jq on this machine, so nothing was proved here"; exit 3; }
+command -v python3 >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no python3 on this machine, so nothing was proved here"; exit 3; }
 
 TAG=""; VERSION=""; EXPECT=""; APPLY=0; JSON=0
 while [ $# -gt 0 ]; do

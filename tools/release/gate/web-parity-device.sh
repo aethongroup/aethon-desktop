@@ -31,6 +31,8 @@
 # fail, without adb or an emulator.
 
 set -u
+# tools/ci/lint-tool-absence.py: these are read without an assertion, so assert them here.
+command -v unzip >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no unzip on this machine, so nothing was proved here"; exit 3; }
 
 # The build id a package carries, wherever this fleet puts it. Prints it, or prints nothing and
 # returns 1 when the package states none.

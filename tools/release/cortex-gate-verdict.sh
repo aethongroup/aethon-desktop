@@ -20,6 +20,11 @@
 # it, and nothing may publish.
 set -uo pipefail
 set -euo pipefail
+# A TOOL THAT IS NOT THERE IS NOT A WRONG ANSWER. tools/ci/lint-tool-absence.py names this file: it
+# reads a count or a verdict out of gh without checking the tool exists, so on a machine without it
+# the script would report a fact about the machine as a verdict about the work. Asserted here, once,
+# and its absence is could-not-run.
+command -v gh >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no gh on this machine, so nothing was proved here"; exit 3; }
 # Every input this step was handed must resolve to something real before the gate is asked anything.
 # A named baseline whose release carries no APK, an artifact this run never uploaded, a version that
 # came out empty: each of those used to fall through into a gate that ran the halves it could and

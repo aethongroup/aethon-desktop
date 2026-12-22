@@ -21,6 +21,11 @@
 #        reopen-verdict.sh --selftest
 # The verdict line goes to stdout and is appended to <out-file> with the readings under it.
 set -u
+# A TOOL THAT IS NOT THERE IS NOT A WRONG ANSWER. tools/ci/lint-tool-absence.py names this file: it
+# reads a count or a verdict out of adb without checking the tool exists, so on a machine without it
+# the script would report a fact about the machine as a verdict about the work. Asserted here, once,
+# and its absence is could-not-run.
+command -v adb >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no adb on this machine, so nothing was proved here"; exit 3; }
 
 read_reopen() { # pkg out polls gap
   local pkg="$1" out="$2" polls="$3" gap="$4"

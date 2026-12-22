@@ -16,6 +16,11 @@
 # usage: bash tools/release/win-alias-sweep.sh [product...]
 # exit: 0 the sweep ran (whatever it found), 3 it could not run at all.
 set -uo pipefail
+# A TOOL THAT IS NOT THERE IS NOT A WRONG ANSWER. tools/ci/lint-tool-absence.py names this file: it
+# reads a count or a verdict out of gh without checking the tool exists, so on a machine without it
+# the script would report a fact about the machine as a verdict about the work. Asserted here, once,
+# and its absence is could-not-run.
+command -v gh >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no gh on this machine, so nothing was proved here"; exit 3; }
 PRODUCTS=("$@")
 [ ${#PRODUCTS[@]} -gt 0 ] || PRODUCTS=(prism cortex forge sentrix lucid redline orion eon)
 REPO=${REPO:-aethongroup/aethon-desktop}

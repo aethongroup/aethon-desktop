@@ -9,6 +9,13 @@
 #
 # Exit 0 in step, 1 out of step naming both builds, 3 could not look (no stamp, or the site did not answer).
 set -uo pipefail
+# A TOOL THAT IS NOT THERE IS NOT A WRONG ANSWER. tools/ci/lint-tool-absence.py names this file: it
+# reads a count or a verdict out of curl jq node without checking the tool exists, so on a machine without it
+# the script would report a fact about the machine as a verdict about the work. Asserted here, once,
+# and its absence is could-not-run.
+command -v curl >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no curl on this machine, so nothing was proved here"; exit 3; }
+command -v jq >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no jq on this machine, so nothing was proved here"; exit 3; }
+command -v node >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no node on this machine, so nothing was proved here"; exit 3; }
 stamp_matches() { # stdin: the stamp json; $1: the live build -> 0 same, 1 different, 3 no build in the stamp
   local want="$1" got
   got=$(jq -r '.site_build // empty' 2>/dev/null)

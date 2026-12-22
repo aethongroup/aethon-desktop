@@ -32,6 +32,9 @@
 #   1 one of those is false, and the line names which
 #   3 the instrument could not see it - no frame, no readable image - which is not a verdict
 set -uo pipefail
+# tools/ci/lint-tool-absence.py: these are read without an assertion, so assert them here.
+command -v identify >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no identify on this machine, so nothing was proved here"; exit 3; }
+command -v python3 >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no python3 on this machine, so nothing was proved here"; exit 3; }
 
 verdict() {  # <sha> <installed> <engine> <info> <window> <frame> <content>
   local sha="$1" installed="$2" engine="$3" info="$4" window="$5" frame="$6" content="$7"

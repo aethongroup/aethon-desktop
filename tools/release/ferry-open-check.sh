@@ -13,6 +13,11 @@
 #   1 one of those is false, and the line names which
 #   3 the instrument could not see it - no readable version, no screenshot - which is not a verdict
 set -uo pipefail
+# A TOOL THAT IS NOT THERE IS NOT A WRONG ANSWER. tools/ci/lint-tool-absence.py names this file: it
+# reads a count or a verdict out of adb without checking the tool exists, so on a machine without it
+# the script would report a fact about the machine as a verdict about the work. Asserted here, once,
+# and its absence is could-not-run.
+command -v adb >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no adb on this machine, so nothing was proved here"; exit 3; }
 
 verdict() {  # <installed> <version> <frame> <started> <page> <laid out> <port> <in front>
   local installed="$1" version="$2" frame="$3" started="$4" page="$5" laid_out="$6" port="$7" front="$8"

@@ -11,6 +11,11 @@
 #   push-then-dispatch.sh --workflow <file.yml> [--inputs '<json>'] [--ref main] [--message 'why']
 # It exits non-zero without dispatching when the push fails, and prints the run id it started when it does not.
 set -uo pipefail
+# A TOOL THAT IS NOT THERE IS NOT A WRONG ANSWER. tools/ci/lint-tool-absence.py names this file: it
+# reads a count or a verdict out of gh without checking the tool exists, so on a machine without it
+# the script would report a fact about the machine as a verdict about the work. Asserted here, once,
+# and its absence is could-not-run.
+command -v gh >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no gh on this machine, so nothing was proved here"; exit 3; }
 WF=""; INPUTS='{}'; REF=main; WHY=""
 while [ $# -gt 0 ]; do
   case "$1" in

@@ -28,6 +28,11 @@
 #   --force-fail  compare the first measurable product against a fixture site whose build differs, so a
 #                 run can prove this check still goes red. A check nobody has seen fail is a receipt too.
 set -uo pipefail
+# A TOOL THAT IS NOT THERE IS NOT A WRONG ANSWER. tools/ci/lint-tool-absence.py names this file: it
+# reads a count or a verdict out of gh without checking the tool exists, so on a machine without it
+# the script would report a fact about the machine as a verdict about the work. Asserted here, once,
+# and its absence is could-not-run.
+command -v gh >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no gh on this machine, so nothing was proved here"; exit 3; }
 HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=${REPO:-aethongroup/aethon-desktop}
 ONLY=""; FORCE_FAIL=0; DIR=${RUNNER_TEMP:-/tmp}/apk-behind; SITES_OVERRIDE=""; APK_DIR=""; SELFTEST=0

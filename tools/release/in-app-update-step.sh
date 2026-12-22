@@ -2,6 +2,11 @@
 # The emulator step for the in-app update workflow, in a file because the runner action executes each line of
 # its `script:` as its own sh -c - a multi-line block is split and the first line alone is a syntax error.
 set -uo pipefail
+# A TOOL THAT IS NOT THERE IS NOT A WRONG ANSWER. tools/ci/lint-tool-absence.py names this file: it
+# reads a count or a verdict out of adb without checking the tool exists, so on a machine without it
+# the script would report a fact about the machine as a verdict about the work. Asserted here, once,
+# and its absence is could-not-run.
+command -v adb >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no adb on this machine, so nothing was proved here"; exit 3; }
 
 # The verdict, in one place, so it can be proved without a device. Three outcomes and they are different
 # findings: the version moved to what was asked for (PASS), the version moved to something else (FAIL - the

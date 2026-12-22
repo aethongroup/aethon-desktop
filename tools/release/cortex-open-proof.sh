@@ -28,6 +28,10 @@
 # refuses a debuggable APK - so this gate reads the page through the signals the page and the wrapper
 # already emit, and never through the accessibility tree, which sees one WebView node with no text.
 set -uo pipefail
+# tools/ci/lint-tool-absence.py: these are read without an assertion, so assert them here.
+command -v adb >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no adb on this machine, so nothing was proved here"; exit 3; }
+command -v curl >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no curl on this machine, so nothing was proved here"; exit 3; }
+command -v unzip >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no unzip on this machine, so nothing was proved here"; exit 3; }
 # The package id is the APK's own, read out of it below. The value here is only the fixture the self-test
 # plants: a proof that takes the package id from a line in this file measures whatever happens to be
 # installed under that name, which on this repository is the plain package that is already on the emulator

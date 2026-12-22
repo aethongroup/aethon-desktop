@@ -21,6 +21,8 @@
 #   3  nothing was deployed: the release is absent, is only a draft, the release list could not be read, or
 #      the tree does not say which version it would serve
 set -uo pipefail
+# tools/ci/lint-tool-absence.py: these are read without an assertion, so assert them here.
+command -v jq >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no jq on this machine, so nothing was proved here"; exit 3; }
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)
 . "$HERE/../gate/verdict.sh" 2>/dev/null || true
 

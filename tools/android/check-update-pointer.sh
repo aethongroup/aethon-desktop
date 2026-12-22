@@ -27,6 +27,11 @@
 # "pageId" field while commit a596cc6c carried 2.7.5, and every check that compared production with
 # production was green: a pointer no commit carries cannot be seen from production alone.
 set -uo pipefail
+# A TOOL THAT IS NOT THERE IS NOT A WRONG ANSWER. tools/ci/lint-tool-absence.py names this file: it
+# reads a count or a verdict out of python3 without checking the tool exists, so on a machine without it
+# the script would report a fact about the machine as a verdict about the work. Asserted here, once,
+# and its absence is could-not-run.
+command -v python3 >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no python3 on this machine, so nothing was proved here"; exit 3; }
 
 # Both addresses are the subject of this watch: which release lane it reads and which update pointer it
 # holds it to. They used to default to ALHAYAT's live addresses, so a caller that named neither measured
