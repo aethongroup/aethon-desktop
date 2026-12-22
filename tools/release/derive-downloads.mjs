@@ -1795,6 +1795,12 @@ const DESCRIPTION_UNLISTED = {
   // off, so this is the same decision finally reaching the one page that had not heard it - the page
   // was still offering it because the router has a row for it, and a route is not an advertisement.
   orion: 'off this page on the user\'s word (2026-12-17, «شيل اوريون»): its route is kept so the links he has already sent keep working, but the download page no longer lists ORION',
+  // The ORION web build's own name, and the router claims it: ALIASES maps orbit to orion, so /dl,
+  // /latest, /version and /sha256 all answer for it. The page lists neither name, for the same reason
+  // and on the same word - a route is not an advertisement - so orbit needs its reason here or the
+  // derivation refuses every run with "orbit are products the router knows and this page neither lists
+  // nor explains" (run 51152874616, step 9).
+  orbit: 'off this page with ORION: orbit is the ORION web build\'s own name, aliased to orion in the router so every link already sent keeps working, and the page does not advertise it for the same reason it does not advertise ORION (his 2026-12-17 «شيل اوريون»)',
   // He retired the classroom build on 2026-12-20: every Al-Hayat release goes into the room app now, and the
   // 2.7 package is the one he explicitly retired. The page was still offering it - AlHayat-2.7.14.apk on
   // Android and the 2.6.24 desktop builds - beside a Room section that is the product. A route is not an
