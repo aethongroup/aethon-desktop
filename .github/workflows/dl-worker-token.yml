@@ -43,6 +43,21 @@ jobs:
         run: |
           set -euo pipefail
           if [ -z "$GH" ]; then echo "FAIL: the GH_DL_TOKEN secret is empty, so this would set nothing"; exit 1; fi
+          # A SECRET ABOUT TO OVERWRITE A WORKING CREDENTIAL IS PROVED FIRST, BECAUSE THE PUSH IS THE DESTRUCTIVE STEP.
+          # Measured 2026-12-22: this repository's GH_DL_TOKEN answers HTTP 401 to GitHub (fleet credential probe
+          # 50981486313, and every ledger row since 2026-12-16), while the GH_TOKEN the two workers already carry
+          # answers fresh reads - both routes served eon/android 1.12.35 minutes after it was published. The worker
+          # does not fall back on a bad token: datum-dl-worker/worker.js:941 throws when the release read is not ok,
+          # so the route answers an error rather than degrading. Pushing this secret would therefore take downloads
+          # down for every product, hard, on the next run of this job - and nothing about the run would look wrong
+          # until it did. The check goes in front of the push, not after it.
+          CODE=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 \
+            -H "Authorization: Bearer $GH" https://api.github.com/repos/aethongroup/aethon-desktop)
+          if [ "$CODE" != "200" ]; then
+            echo "FAIL: GH_DL_TOKEN is not accepted by GitHub (HTTP $CODE); refusing to overwrite the workers' working GH_TOKEN with it."
+            exit 1
+          fi
+          echo "GH_DL_TOKEN answered 200 on this repository, so the push below replaces a working token with a working token"
           grep -q 'name = "aethon-dl"' wrangler.toml || { echo "FAIL: wrangler.toml is not the worker the routes live on"; exit 1; }
           grep -q 'name = "datum-dl"' wrangler.datum-dl.toml || { echo "FAIL: wrangler.datum-dl.toml is not the legacy hostname"; exit 1; }
           printf '%s' "$GH" | npx --yes wrangler@3 secret put GH_TOKEN -c wrangler.toml 2>&1 | tail -6
