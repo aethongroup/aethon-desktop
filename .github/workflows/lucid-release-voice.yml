@@ -73,9 +73,13 @@ jobs:
           if ! REL_LINE=$(bash tools/release/resolve-release.sh "${{ inputs.tag }}" "$GITHUB_REPOSITORY"); then
             REL_RC=$?
             if [ "$REL_RC" = 3 ]; then
-              TOTAL=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq 'length' 2>/dev/null || echo unreadable)
-              DRAFTS=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '[.[]|select(.draft)]|length' 2>/dev/null || echo unreadable)
-              echo "COULD-NOT-MEASURE: the releases could not all be read, so whether ${{ inputs.tag }} exists is unknown. This token's list shows $TOTAL release(s) and $DRAFTS draft(s)."
+              # PAGED, NOT ONE PAGE. These said --per_page=100 and counted that page, and this repository has
+              # 1766 releases: both numbers were a sample of about one seventeenth printed as a count, so every
+              # report built on them described a fraction as the whole. --paginate walks every page and the
+              # count is of ids, which is the only thing a listing guarantees is one per release.
+              TOTAL=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | .id' 2>/dev/null | wc -l | tr -d ' ' || echo unreadable)
+              DRAFTS=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.draft) | .id' 2>/dev/null | wc -l | tr -d ' ' || echo unreadable)
+              echo "COULD-NOT-MEASURE: the releases could not all be read, so whether ${{ inputs.tag }} exists is unknown. The whole repository reads $TOTAL release(s) and $DRAFTS draft(s) (paged; before 2026-12-23 these were counted from one page of 100 and were a sample)."
               exit 3
             fi
             echo "FAIL: no release carries ${{ inputs.tag }}, so there is no published asset to test"
