@@ -211,6 +211,47 @@ export class Room {
     return "student";
   }
 
+  /* ---------- the student's door to the office ----------
+     ONE ROUTE, and it is a message: the student writes to the centre, and reads what came back. The identity is the
+     token and nothing else - a name in the body is a claim, the same rule whoami() exists for - so a student cannot
+     write into another student's thread or read it.
+
+       POST /room/<room>/office   {token, text}
+         -> {ok:true, id, at, count}          the message is appended to ofc:<student>
+         -> {ok:false, error:"bad_text"}      empty, or over 2000 characters
+         -> {ok:false, error:"slow_down"}     more than 20 in the last hour
+         -> 401 {error:"no_account"}          a token that is not ours
+
+       POST /room/<room>/office   {token, since}
+         -> {ok:true, messages:[{id, at, from, text}], count}
+
+     The thread is capped at 200 messages, oldest dropped, and a message is never edited or deleted by this route.
+     Staff reading and replying are the office's own lane (its desk and its identity are the parent's call, not this
+     lane's), so nothing here decides who a staff member is. */
+  async office(request) {
+    const json = { "content-type": "application/json" };
+    if (request.method !== "POST") return new Response(JSON.stringify({ ok: false, error: "post_only" }), { status: 405, headers: this.cors(json) });
+    let body = {}; try { body = await request.json(); } catch {}
+    const tok = String(body.token || "");
+    const name = tok ? await this.ctx.storage.get("tok:" + tok) : null;
+    if (!name) return new Response(JSON.stringify({ ok: false, error: "no_account" }), { status: 401, headers: this.cors(json) });
+    const key = "ofc:" + String(name).toLowerCase();
+    const thread = (await this.ctx.storage.get(key)) || [];
+    if (typeof body.text === "undefined" || body.text === null) {
+      return new Response(JSON.stringify({ ok: true, messages: thread.slice(Number(body.since) || 0), count: thread.length }), { headers: this.cors(json) });
+    }
+    const text = String(body.text || "").trim().slice(0, 2000);
+    if (!text) return new Response(JSON.stringify({ ok: false, error: "bad_text" }), { status: 400, headers: this.cors(json) });
+    const hourAgo = Date.now() - 60 * 60 * 1000;
+    const recent = thread.filter((m) => m.from === "student" && Number(m.at) > hourAgo).length;
+    if (recent >= 20) return new Response(JSON.stringify({ ok: false, error: "slow_down" }), { status: 429, headers: this.cors(json) });
+    const msg = { id: crypto.randomUUID(), at: Date.now(), from: "student", text };
+    thread.push(msg);
+    while (thread.length > 200) thread.shift();
+    await this.ctx.storage.put(key, thread);
+    return new Response(JSON.stringify({ ok: true, id: msg.id, at: msg.at, count: thread.length }), { headers: this.cors(json) });
+  }
+
   officeServed() {
     return String((this.env && this.env.AH_MAKTAB) || "") === "1";
   }
