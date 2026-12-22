@@ -224,7 +224,6 @@ jobs:
           # Its own cases: bash lucid-android-src/gate/drive-control-gate-selftest.sh
           script: "set +e; timeout 4800 bash lucid-android-src/gate/drive-control-gate.sh lucid-android-src/gate/control-gate-pair.sh 2; rc=$?; exit \"$rc\""
 
-          logcat-declared: none
       - name: What this run is evidence of
         if: always()
         shell: bash
@@ -256,15 +255,35 @@ jobs:
           set -e
           # Both gates, or neither. The evidence artifact carries the tag in its name and the id of the
           # run that produced it, so this reads that run's conclusion rather than trusting a filename.
+          # A READ THAT FAILED IS NOT A VERDICT ABOUT THE BUILD. On 2026-12-22 (run 50960323351) this list
+          # came back as an error object, the error's own words were iterated as if they were run ids, every
+          # lookup 404'd, and the step published nothing while saying "every sign-in gate run for
+          # lucid-android-v1.10.116 failed" - a claim about the build made from a read that never happened.
+          # Both gates had in fact passed. So: the list is read once into a variable, a failed read is exit 3
+          # (could not measure), only numeric ids are iterated, and a run whose conclusion cannot be read is
+          # exit 3 as well rather than counted as a failure.
           ART="/repos/${{ github.repository }}/actions/artifacts?name=${{ inputs.tag }}-signin-evidence&per_page=100"
-          RUNS=$(gh api "$ART" --jq '.artifacts[].workflow_run.id' 2>/dev/null | sort -u || true)
+          if ! ART_JSON=$(gh api "$ART" 2>/tmp/signin-art.err); then
+            echo "COULD-NOT-MEASURE: the sign-in evidence list for ${{ inputs.tag }} could not be read ($(head -2 /tmp/signin-art.err | tr '\n' ' ')), so whether the sign-in gate passed was not measured. Nothing was published."
+            exit 3
+          fi
+          RUNS=$(printf '%s' "$ART_JSON" | jq -r '.artifacts[]?.workflow_run.id // empty' 2>/dev/null | grep -E '^[0-9]+$' | sort -u || true)
           [ -n "${RUNS:-}" ] || { echo "REFUSING to publish: no sign-in gate run has produced evidence for ${{ inputs.tag }}, so the other gate this build needs has not been seen."; exit 1; }
           GREEN=no
+          UNREAD=no
           for r in $RUNS; do
-            c=$(gh api "/repos/${{ github.repository }}/actions/runs/$r" --jq '.conclusion' 2>/dev/null || echo unknown)
-            echo "sign-in gate run $r: conclusion ${c:-unknown}"
+            if ! c=$(gh api "/repos/${{ github.repository }}/actions/runs/$r" --jq '.conclusion' 2>/dev/null); then
+              echo "sign-in gate run $r: conclusion could not be read"
+              UNREAD=yes
+              continue
+            fi
+            echo "sign-in gate run $r: conclusion ${c:-none}"
             [ "$c" = "success" ] && GREEN=yes
           done
+          if [ "$GREEN" != yes ] && [ "$UNREAD" = yes ]; then
+            echo "COULD-NOT-MEASURE: at least one sign-in gate run for ${{ inputs.tag }} could not be read, and none of the ones that could be read is green, so whether this build passed both gates was not measured. Nothing was published."
+            exit 3
+          fi
           [ "$GREEN" = yes ] || { echo "REFUSING to publish: every sign-in gate run for ${{ inputs.tag }} failed, so this build has not passed both gates."; exit 1; }
           # THE RETURN LEG IS A DEPENDENCY NOW, NOT A NOTE. The signin_return job ran the stub harness in
           # this same workflow, and its success is what let this step start. So the sentence written here
