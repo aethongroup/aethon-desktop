@@ -440,9 +440,11 @@ jobs:
                 echo "action=nothing was dispatched: a payload pack for $LIVEV was already dispatched at $PT and ended '$PC', so a person needs to read it" >> "$GITHUB_OUTPUT"
                 exit 0
               fi
-              LASTN=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 1000 --json tagName \
-                | jq -r --arg p "$PFX" '[.[] | .tagName | select(test("^" + $p + "v[0-9]+$")) | sub("^" + $p + "v";"") | tonumber] | max // 0')
-              PTAG="${PFX}v$(( ${LASTN:-0} + 1 ))"
+              # NO COUNTER IS COMPUTED HERE. The pack names its own tag from the product's declared format and
+              # ignores a tag a caller passes. This block used to compute a counter, dispatch with it, and wait
+              # for that counter to be published while the workflow published the derived name - measured
+              # 2026-12-22 as "dispatched the payload pack for lucide-payload-v7042684 and it never published a
+              # manifest within 10 minutes" over a payload that had published correctly under its own name.
               # The version this payload will record was read when this job started. If the site has moved
               # since, the payload would carry a version that is already stale, and run 49269670811 did
               # exactly that at 10:53:27: dispatched with version=1.10.36 while the site served 1.10.37. It
@@ -452,42 +454,39 @@ jobs:
               NOWV=$(curl -fsS "$SITE/version.json" 2>/dev/null \
                 | python3 -c "import json,sys;print((json.load(sys.stdin) or {}).get('version',''))" 2>/dev/null || true)
               if [ -z "$NOWV" ]; then
-                echo "COULD-NOT-RUN: $SITE/version.json could not be read again before packing $PTAG, so whether $LIVEV is still the live version was not established. Nothing was dispatched."
+                echo "COULD-NOT-RUN: $SITE/version.json could not be read again before packing, so whether $LIVEV is still the live version was not established. Nothing was dispatched."
                 exit 3
               fi
               if [ "$NOWV" != "$LIVEV" ]; then
                 echo "NOT APPLICABLE: the site moved from $LIVEV to $NOWV while this job was deciding, so a payload packed now would record a version the site has already replaced. Nothing was dispatched; the next run will pack for $NOWV."
                 exit 4
               fi
-              echo "no payload carries the live build $LIVE; packing $PTAG from this tree for version $LIVEV (re-read just now)"
+              echo "no payload carries the live build $LIVE; packing one from this tree for version $LIVEV (re-read just now)"
               gh workflow run release-payload.yml --repo "$GITHUB_REPOSITORY" --ref main \
-                -f product="$PROD" -f tag="$PTAG" -f version="$LIVEV" \
-                || { echo "FAIL: could not dispatch the payload pack for $PTAG"; exit 1; }
+                -f product="$PROD" -f version="$LIVEV" \
+                || { echo "FAIL: could not dispatch the payload pack for $PROD $LIVEV"; exit 1; }
               # Wait for the payload release itself rather than for a run id: a release that exists and whose
               # manifest carries the live build is the thing the build needs, and a run that "succeeded"
               # without publishing one would be a green that hands nothing on.
               PACKED=""
               for i in $(seq 1 40); do
                 sleep 15
-                rm -f /tmp/pm.json
-                gh release download "$PTAG" --repo "$GITHUB_REPOSITORY" --pattern "$MAN" -O /tmp/pm.json 2>/dev/null || continue
-                W=$(jq -r '.web_build // ""' /tmp/pm.json 2>/dev/null || true)
-                if [ -n "$W" ]; then
-                  if [ "$W" = "$LIVE" ]; then
-                    # The manifest can be readable a moment before its tarballs settle, and a build that
-                    # starts on a half-published release fails on a download instead of on the app. Wait for
-                    # the manifest and the three tarballs to all be there.
-                    NA=$(gh release view "$PTAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets | length' 2>/dev/null || echo 0)
-                    if [ "${NA:-0}" -lt 4 ]; then echo "  $PTAG is published with $NA assets so far; waiting for its tarballs (attempt $i of 40)"; continue; fi
-                    PACKED="$PTAG"; break
-                  fi
-                  echo "FAIL: $PTAG was published carrying web build $W, but the site serves $LIVE - the payload is not the tree the site is serving, so a build from it would ship a shell the site has already replaced"
-                  echo "      let the deploy for this tree land, then run this job again"
-                  exit 1
-                fi
-                echo "  waiting for $PTAG to be published (attempt $i of 40)"
+                # FIND THE PAYLOAD BY WHAT IT CARRIES, NOT BY A NAME THIS JOB GUESSED. The pack publishes under
+                # its own derived tag; the only thing a caller can rely on is the manifest's web_build.
+                for t in $(gh release list --repo "$GITHUB_REPOSITORY" --limit 40 --json tagName,createdAt \
+                    --jq --arg p "$PFX" '[.[] | select(.tagName|test("^" + $p))] | sort_by(.createdAt) | reverse | .[0:5] | .[].tagName' 2>/dev/null || true); do
+                  rm -f /tmp/pm.json
+                  gh release download "$t" --repo "$GITHUB_REPOSITORY" --pattern "$MAN" -O /tmp/pm.json 2>/dev/null || continue
+                  W=$(jq -r '.web_build // ""' /tmp/pm.json 2>/dev/null || true)
+                  [ "$W" = "$LIVE" ] || continue
+                  NA=$(gh release view "$t" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets | length' 2>/dev/null || echo 0)
+                  if [ "${NA:-0}" -lt 4 ]; then echo "  $t carries $LIVE with $NA assets so far; waiting for its tarballs (attempt $i of 40)"; continue; fi
+                  PACKED="$t"; break
+                done
+                [ -n "$PACKED" ] && break
+                echo "  waiting for a payload carrying $LIVE to be published (attempt $i of 40)"
               done
-              [ -n "$PACKED" ] || { echo "FAIL: dispatched the payload pack for $PTAG and it never published a manifest within 10 minutes; nothing was built from a payload that does not exist"; exit 1; }
+              [ -n "$PACKED" ] || { echo "FAIL: dispatched the payload pack for $PROD $LIVEV and no published payload carries the live build $LIVE after 10 minutes; nothing was built from a payload that does not exist"; exit 1; }
               echo "packed $PACKED carrying the live build $LIVE"
               PAYLOAD="$PACKED"
             fi

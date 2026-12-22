@@ -261,11 +261,19 @@ jobs:
               TAG=$(printf '%s' "$FMT" | sed "s/{site_build}/$SITE_BUILD/; s/{version}/$VERSION/") ;;
           esac
           test -n "$TAG" || { echo "FAIL: the payload_tag format '$FMT' produced no tag"; exit 1; }
-          if [ "$TAG" = "${{ inputs.tag }}" ]; then
-            echo "tag: $TAG (derived from the site's build $SITE_BUILD)"
-          else
-            echo "tag: $TAG (derived from the site's build $SITE_BUILD). The input said ${{ inputs.tag }}; that would name a tree this payload does not hold, so it is ignored."
+          # AN INPUT THIS WORKFLOW WILL NOT USE IS A REFUSAL, NOT A NOTE. Measured 2026-12-22: a pack for PRISM
+          # was dispatched with tag=prism-payload-v2718, the workflow derived prism-payload-v2717 and published
+          # that, and the run concluded success - so the caller went on looking for a name that never existed.
+          # The same shape cost the LUCID drift leg an hour: it dispatched with a counter tag and waited for that
+          # counter to be published while the workflow published the derived name, so it failed "never published
+          # a manifest within 10 minutes" over a payload that published correctly. A name typed at dispatch
+          # cannot describe bytes that do not exist yet, which is why the format wins; a caller that passes one
+          # anyway needs to be told, not quietly overruled.
+          if [ -n "${{ inputs.tag }}" ] && [ "$TAG" != "${{ inputs.tag }}" ]; then
+            echo "REFUSED: $PRODUCT declares its payload tag format ('$FMT'), so this pack names its own tag - $TAG - and cannot use the '${{ inputs.tag }}' this dispatch asked for. Nothing was packed. Dispatch again with no tag, then read the tag this workflow publishes."
+            exit 2
           fi
+          echo "tag: $TAG (derived from the site's build $SITE_BUILD)"
           echo "PAYLOAD_TAG=$TAG" >> "$GITHUB_ENV"
           echo "SITE_BUILD_DERIVED=$SITE_BUILD" >> "$GITHUB_ENV"
 
