@@ -155,10 +155,37 @@ jobs:
           git add sentrix-engine/deployed/worker.mjs sentrix-engine/deployed/PROVENANCE.md
           git commit -m "sentrix: record the live Worker script as deployed $(date -u +%Y-%m-%dT%H:%M:%SZ)"
           # main moves constantly in this repo; a push straight after a fifteen-minute run is rejected with
-          # 'fetch first' and the record is lost. Rebase onto what is there now and push once.
-          git fetch origin main
-          git rebase origin/main || { echo "FAIL: the record could not be rebased onto main; it was not pushed"; exit 1; }
-          git push origin HEAD:main
+          # 'fetch first' and the record is lost. Rebasing once before pushing was not enough: on 2026-12-22
+          # run 50954989656 rebased, main moved again between the rebase and the push, and the record was
+          # dropped. So: bounded attempts, the shape tools/ci/push.sh already uses, and a lease pinned to the
+          # SHA this attempt rebased onto so a push can only land on top of the main it was built on.
+          #
+          # THE RECORD LANE'S DECISION, and it is one line: when the lease is refused because main moved
+          # again, rebase and try again (1) or stop and report (0)? push.sh rebases through it; a record is
+          # small and idempotent, so retrying is safe - but it is their call, not this patch's.
+          RETRY_ON_LEASE=1
+          ATTEMPTS=6
+          attempt=1
+          pushed=0
+          while [ "$attempt" -le "$ATTEMPTS" ]; do
+            if ! git fetch origin main; then
+              echo "COULD-NOT-RUN: could not fetch main, so the record was not pushed"; exit 3
+            fi
+            base=$(git rev-parse origin/main)
+            git rebase origin/main || { echo "FAIL: the record could not be rebased onto main; it was not pushed"; exit 1; }
+            if git push --force-with-lease=refs/heads/main:"$base" origin HEAD:main; then
+              pushed=1; echo "record pushed on attempt $attempt, on top of $base"; break
+            fi
+            echo "attempt $attempt refused: main moved from $base while this ran"
+            if [ "$RETRY_ON_LEASE" != "1" ]; then
+              echo "FAIL: the lease was refused and RETRY_ON_LEASE is 0, so this stops here; the record was not pushed"; exit 1
+            fi
+            attempt=$((attempt + 1))
+            sleep $(( 2 * attempt + (RANDOM % 4) ))
+          done
+          if [ "$pushed" != "1" ]; then
+            echo "FAIL: $ATTEMPTS attempts and main moved every time; the record was not pushed"; exit 1
+          fi
           echo "record pushed: $(cat /tmp/record.sha)"
       - name: Every secret this run needed was read through the guard
         if: always()
