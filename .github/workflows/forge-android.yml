@@ -275,11 +275,43 @@ jobs:
           # its product. It was not in the file. It is here now, and it checks the two things that make it
           # true: the payload is the newest FORGE has, and it was cut from the site build the site serves
           # now - a payload older than the site would ship a page that has already moved on.
-          TAG=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 300 --json tagName,publishedAt,isDraft \
-                  -q '[.[] | select(.isDraft|not) | select(.tagName|startswith("forge-payload-"))] | sort_by(.publishedAt) | last | .tagName') \
-            || { echo "FAIL: the payload list could not be read (gh exit $?), so there is no newest payload to build from. This says nothing about any payload."; exit 1; }
-          test -n "$TAG" || { echo "FAIL: no forge-payload- release exists, so there is no pinned page to build from"; exit 1; }
-          echo "newest payload: $TAG"
+          # THE PACK FAMILY THE TREE PRODUCES, NOT A FAMILY NOBODY CUTS. This looked for the newest
+          # `forge-payload-` release. Nothing in either repository creates that family - FORGE's own
+          # scripts/deploy-from-payload.sh says so at line 16, "nothing in either repository creates that
+          # family: the newest one was cut by hand, with no producer in the tree" - so every APK build was
+          # one release-list read away from "no forge-payload- release exists, so there is no pinned page to
+          # build from". The family with a producer is forge-web-v<build>: a descriptor naming the version,
+          # the source commit and the build, a tarball of the public tree, and SHA256SUMS.txt over every
+          # asset. The site deploys from it too, so the APK and the page are one artifact.
+          #
+          # PAGES, NOT --limit. `--limit 300` is the same page-shaped assumption that cost the desktop lane a
+          # night: a bound that happens to be large enough is a bound that lies on the night it is not. This
+          # reads pages until it finds a descriptor naming $VERSION, and if it runs out of pages it says it
+          # stopped looking rather than that the version has no bytes.
+          rm -rf "$RUNNER_TEMP/packjson" && mkdir -p "$RUNNER_TEMP/packjson"
+          TAG=""; NEWEST_PACK=""; SCANNED=0; PAGE_STOP=0
+          for page in 1 2 3 4 5; do
+            PTAGS=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100&page=$page" \
+                      --jq '.[] | select(.draft|not) | select(.tag_name|startswith("forge-web-v")) | .tag_name' 2>/dev/null) \
+              || { echo "FAIL: the release list page $page could not be read, so no pack was chosen. This says nothing about any pack."; exit 1; }
+            [ -n "$PTAGS" ] || continue
+            while IFS= read -r t; do
+              [ -n "$t" ] || continue
+              SCANNED=$((SCANNED + 1))
+              gh release download "$t" --repo "$GITHUB_REPOSITORY" --pattern "$t.json" --dir "$RUNNER_TEMP/packjson" --clobber >/dev/null 2>&1 || continue
+              pv=$(jq -r '.version // ""' "$RUNNER_TEMP/packjson/$t.json" 2>/dev/null || true)
+              [ -n "$NEWEST_PACK" ] || NEWEST_PACK="$t names version ${pv:-nothing}"
+              if [ "$pv" = "$VERSION" ]; then TAG="$t"; break; fi
+            done <<< "$PTAGS"
+            PAGE_STOP=$page
+            [ -n "$TAG" ] && break
+          done
+          if [ -z "$TAG" ]; then
+            echo "FAIL: no forge-web-v<build> release's descriptor names version $VERSION among the $SCANNED pack(s) read across $PAGE_STOP page(s) of the release list, which is where this search stopped looking rather than the end of the family. The newest pack reads: ${NEWEST_PACK:-none was readable}. Nothing was built."
+            echo "      If $VERSION's pack was cut earlier than the pages read, raise the page bound in this step rather than changing the version."
+            exit 1
+          fi
+          echo "the pack for $VERSION is $TAG, chosen by its descriptor rather than by its tag"
           mkdir -p "$RUNNER_TEMP/payload"
           # A payload cut seconds ago can be listed by gh and still answer "release not found" to the
           # download: run 48731088116 failed exactly that way, on the tag it had just read out of the list.
@@ -327,12 +359,23 @@ jobs:
             test -s "$RUNNER_TEMP/payload/$name" || { echo "FAIL: $name downloaded empty from $TAG"; return 1; }
             echo "downloaded $name from $TAG ($(stat -c%s "$RUNNER_TEMP/payload/$name") bytes)"
           }
-          fetch_asset payload.json
-          PJ="$RUNNER_TEMP/payload/payload.json"
-          PV=$(jq -r .version "$PJ"); PB=$(jq -r .web_build "$PJ"); PS=$(jq -r .site_build_at_pack "$PJ")
-          ASSET=$(jq -r '.assets.web.name' "$PJ"); WANT_SHA=$(jq -r '.assets.web.sha256' "$PJ")
-          echo "payload $TAG: version $PV, web build $PB (the site served $PS when it was packed)"
-          test "$PV" = "$VERSION" || { echo "FAIL: the payload is version $PV and this APK is $VERSION. Cut a payload at $VERSION, then build the APK."; exit 1; }
+          # THE DESCRIPTOR IS THE PACK'S OWN STATEMENT of what it carries. It names the surface, the
+          # version, the build and the commit the build was derived from; it does not carry an asset digest,
+          # so the digest comes from the release's SHA256SUMS.txt and is verified against the bytes below.
+          # The old payload record also carried `site_build_at_pack`, the build the site served when the
+          # payload was packed; a pack descriptor has no such field and inventing one would be a number
+          # nothing measured. What replaces it is the live comparison further down, which asks the site.
+          fetch_asset "$TAG.json"
+          PJ="$RUNNER_TEMP/payload/$TAG.json"
+          PV=$(jq -r '.version // ""' "$PJ"); PB=$(jq -r '.build // ""' "$PJ")
+          PC=$(jq -r '.source_commit // ""' "$PJ")
+          ASSET="$TAG.tar.gz"
+          echo "pack $TAG: version $PV, build $PB, from commit ${PC:-unstated}"
+          test "$PV" = "$VERSION" || { echo "FAIL: the pack is version $PV and this APK is $VERSION. Cut a pack at $VERSION, then build the APK."; exit 1; }
+          test -n "$PB" || { echo "FAIL: the pack's descriptor names no build, so the APK could not say which page it carries"; exit 1; }
+          fetch_asset SHA256SUMS.txt
+          WANT_SHA=$(grep -E "[[:space:]]\*?$ASSET$" "$RUNNER_TEMP/payload/SHA256SUMS.txt" | awk '{print $1}' | head -1)
+          test -n "$WANT_SHA" || { echo "FAIL: $TAG's SHA256SUMS.txt carries no line for $ASSET, so the tarball this build unpacks has no stated digest"; exit 1; }
           # The payload record is a claim about the site. This asks the site, the same way the desktop
           # lane now asks it, because a record can be right about what it packed and wrong about what is
           # being served: a payload cut at $VERSION whose deploy was refused leaves a record naming a
@@ -497,7 +540,7 @@ jobs:
         run: |
           set -euo pipefail
           APK="$GITHUB_WORKSPACE/FORGE-Android-$VERSION-release.apk"
-          WANT=$(jq -r '.web_build' "$RUNNER_TEMP/payload/payload.json" 2>/dev/null || true)
+          WANT="${PAGE_BUILD:-}"
           if [ -z "$WANT" ] || [ "$WANT" = "null" ]; then
             echo "COULD-NOT-RUN: the payload manifest does not name its build id, so what the APK packs was not measured"
             exit 3
@@ -781,7 +824,7 @@ jobs:
           # being written. forge-mac-v1.0.39 was public 26 seconds before its dmgs finished uploading.
           gh release create "$TAG" --draft \
             --title "FORGE Android $VERSION" \
-            --notes "FORGE on Android $VERSION (versionCode $VCODE). Page: $PAGE_BUILD from payload $PAYLOAD_TAG (web asset sha256 $PAYLOAD_SHA, index.html sha256 $PAGE_SHA). Built from $(git rev-parse --short HEAD). Permissions: the web app's six. Signed by the same key as 1.0.8."
+            --notes "FORGE on Android $VERSION (versionCode $VCODE). Page: $PAGE_BUILD from pack $PAYLOAD_TAG (pack tarball sha256 $PAYLOAD_SHA, index.html sha256 $PAGE_SHA). Built from $(git rev-parse --short HEAD). Permissions: the web app's six. Signed by the same key as 1.0.8."
           gh release upload "$TAG" "$APK" "$APK.sha256"
           gh release view "$TAG" --json assets -q '.assets[] | "\(.name) \(.size) \(.digest // "")"'
           GOT=$(gh release view "$TAG" --json assets --jq '[.assets[] | select(.size > 0)] | length')
