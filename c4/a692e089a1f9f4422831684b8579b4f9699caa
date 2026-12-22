@@ -1,0 +1,5 @@
+gate bypassed at 2026-12-22T06:53:15Z
+commit: c4a692e089a1f9f4422831684b8579b4f9699caa
+branch: main
+reason: generated-copies still flaps on an unchanged tree (its check mode writes android/sentrix/assets/index.html, so each run reads a different tree than the last - fix in flight, and this commit is the version move that the same file legitimately carries). This commit: IDENT 2.2.82 in sentrix-desk-src/package.json, ident-web stamped vb24ec01, generated-copies 5 checked 0 stale, tree-carries-its-id agrees for ident.
+rules the gate reported: nothing: the gate reported no failing rule when it was bypassed
