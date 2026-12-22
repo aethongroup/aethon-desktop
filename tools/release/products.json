@@ -139,12 +139,7 @@
           ".dmg"
         ]
       },
-      "_note": "The CORTEX desktop family, tag cortex-desktop-v<version>. Declared 2026-12-18 from the releases themselves: cortex-desktop-v5.87.2 carries CORTEX-Setup-5.87.2-37.exe and its .sha256, CORTEX-Linux-5.87.2-amd64.deb and -x86_64.AppImage each with a .sha256, CORTEX-macOS-arm64.dmg and CORTEX-macOS-x64.dmg. The mac sidecar is ONE file for the whole set (CORTEX-<version>-mac.sha256), so mac declares the .dmg alone; requiring a .dmg.sha256 suffix would refuse every release of this family. Until today this family had no declaration at all, and its publisher was tools/release/publish-gate.sh called with three positional arguments by a gate that takes --tag/--version/--expect - a permanent exit 64. 5.87.3 and 5.87.4 went public anyway, each carrying the linux files only, because nothing read this line: a declaration is what makes that impossible.",
-      "identity_container": {
-        "windows": "win",
-        "linux": "linux",
-        "mac": "mac"
-      }
+      "_note": "The CORTEX desktop family, tag cortex-desktop-v<version>. Declared 2026-12-18 from the releases themselves: cortex-desktop-v5.87.2 carries CORTEX-Setup-5.87.2-37.exe and its .sha256, CORTEX-Linux-5.87.2-amd64.deb and -x86_64.AppImage each with a .sha256, CORTEX-macOS-arm64.dmg and CORTEX-macOS-x64.dmg. The mac sidecar is ONE file for the whole set (CORTEX-<version>-mac.sha256), so mac declares the .dmg alone; requiring a .dmg.sha256 suffix would refuse every release of this family. Until today this family had no declaration at all, and its publisher was tools/release/publish-gate.sh called with three positional arguments by a gate that takes --tag/--version/--expect - a permanent exit 64. 5.87.3 and 5.87.4 went public anyway, each carrying the linux files only, because nothing read this line: a declaration is what makes that impossible."
     },
     "cortex-full-android": {
       "platforms": [
@@ -765,11 +760,7 @@
         "carriers_not_written_by_the_stamper": {
           "public/manifest-files.json": "written by cortex/site-src/build.mjs, which hashes every served file and counts them; the shared stamper refuses to leave a carrier it cannot re-derive rather than let a tree leave with two ids (measured 2026-12-14). So while this manifest disagrees with the tree, a stamp of this tree cannot complete, and build-id-fleet names the stamp as not measured instead of reporting a red against CORTEX (2026-12-17). Once the manifest is in step the stamp runs normally, and the carrier-agreement itself is checked by tools/release/tree-carries-its-id.mjs, not here."
         },
-        "owner": "aethon-desktop",
-        "not_page_bytes": [
-          "PAYLOAD-STAMP.json"
-        ],
-        "_note_not_page_bytes": "A record that describes a tree cannot be inside the id it describes. PAYLOAD-STAMP.json names the builds this copy carries; on 2026-12-22 adding one field to it moved the desk id from vba2ee33 to vd5d5502, so the record and the id chased each other and no sync could converge. It is left out of the id here. Nothing is lost: desk-tree-matches-site.sh compares the site build separately, and a different site build means different bytes anyway."
+        "owner": "aethon-desktop"
       },
       "published_pointer": {
         "file": "version.json",

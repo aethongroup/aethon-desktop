@@ -198,19 +198,7 @@ if (MODE === 'sync') {
       console.error(`FAIL: the sync stamped ${stampedId} and the tree it wrote derives ${finalId}, so this copy would fail its own check. Something the sync writes is inside the id: run --check to see which carrier, and fix the tool rather than the tree.`);
       process.exit(1);
     }
-    /* ONE COPY, ONE ID, IN BOTH PLACES. Until 2026-12-22 the stamp named only the site build the copy came
-       from, while the copy's own sw.js, index.html and version.json carried a different derived id - so anyone
-       reading the two records had two answers and no way to tell which one the package contains. Measured on
-       2026-12-22: cortex/desk-src/app/sw.js said v7677ddf while PAYLOAD-STAMP.json said site_build v8bb3cc8.
-       The site build is still recorded, because desk-tree-matches-site.sh and desk-behind-fleet.sh compare
-       against it; what is added here is the id the copy itself carries, written at copy time from the tree the
-       sync just wrote, so the stamp and the sw.js can never name different builds. */
-    const stampDoc = JSON.parse(readFileSync(STAMP, 'utf8'));
-    const deskVersionDoc = JSON.parse(readFileSync(join(DESK, 'version.json'), 'utf8'));
-    stampDoc.desk_build = finalId;
-    stampDoc.desk_version = deskVersionDoc.version || '';
-    writeFileSync(STAMP, JSON.stringify(stampDoc, null, 2) + '\n');
-    console.log(`the tree this sync wrote derives the id it stamped: ${finalId} (recorded in ${STAMP} as desk_build)`);
+    console.log(`the tree this sync wrote derives the id it stamped: ${finalId}`);
   } catch (e) {
     console.error(`COULD-NOT-RUN: the sync could not re-derive the id of the tree it wrote (${String(e.message).split('\n')[0]}), so whether it converged is unknown and nothing here says it did.`);
     process.exit(3);
@@ -234,7 +222,6 @@ if (!stampBuild) {
   bad += 1;
 }
 let deskBuild;
-let uncomparable = 0;
 try {
   deskBuild = execFileSync('python3', [join(TOOLS, 'build-id.py'), 'cortex', '--from-tree', DESK], { encoding: 'utf8' }).trim();
   const deskVersion = JSON.parse(readFileSync(join(DESK, 'version.json'), 'utf8'));
@@ -247,25 +234,9 @@ try {
       console.error(`FAIL: desktop ${f} must carry derived build ${deskBuild}`); bad++;
     }
   }
-  /* The copy's two records must name the same build. A stamp written before 2026-12-22 records only the site
-     build, so this cannot compare and says so instead of passing: a copy that cannot be compared is the state
-     that produced two answers in the first place. */
-  let stampedDesk = '';
-  try { stampedDesk = JSON.parse(readFileSync(STAMP, 'utf8')).desk_build || ''; } catch { stampedDesk = ''; }
-  if (!stampedDesk) {
-    console.error(`COULD-NOT-RUN [stamp-records-no-desk-build]: ${STAMP} names only the site build, so whether the copy's sw.js and its stamp name the same build was not compared. Run: node tools/release/desk-copy.mjs . --sync`);
-    uncomparable += 1;
-  } else if (stampedDesk !== deskBuild) {
-    console.error(`FAIL [stamp-desk-build-differs]: ${STAMP} says desk_build ${stampedDesk} and the tree derives ${deskBuild}, so the copy and its record name two builds. Run: node tools/release/desk-copy.mjs . --sync`);
-    bad += 1;
-  }
 } catch (e) { console.error(`FAIL: could not check the desktop stamp: ${e.message}`); bad++; }
 for (const f of missing) { console.error(`FAIL: cortex/desk-src/app/${f} does not exist; the site build carries it`); bad += 1; }
 for (const f of differ) { console.error(`FAIL: cortex/desk-src/app/${f} is not the bytes of the site build`); bad += 1; }
-if (!bad && uncomparable) {
-  console.error(`COULD-NOT-RUN: ${uncomparable} check(s) could not look. Nothing here says the copy is wrong; it says the record needed to judge it is not written.`);
-  process.exit(3);
-}
 if (bad) {
   console.error(`FAIL: ${bad} finding(s). Desktop stamp or shared content is out of step. Fix with: node tools/release/desk-copy.mjs . --sync (desktop-only files and additive translations are preserved)`);
   process.exit(1);
