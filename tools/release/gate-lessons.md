@@ -5627,3 +5627,32 @@ so the cost was every readback step after it, skipped each time.
 a value to be classified rather than a verdict, never let the shell decide what it means. Read it in a form the
 shell cannot abort on, then classify it, and print the class. A gate that can only say "failed" about a command
 that was trying to say "unmeasured" is a gate that reports the wrong thing in a tidy way.
+
+## A handle is only valid for the document that issued it - re-read before every query (2026-12-23)
+
+A DOM node id, a window handle, a row id: the identifier is a promise from the thing that issued it, and it
+expires when that thing goes away. Holding one across a page navigation asks a document that no longer exists
+and answers "no such element" for ever - which reads exactly like the element not being there.
+
+Measured in run 51190716343: the accessibility row resolved the control from update-controls.json correctly
+("page control for FORGE ... '#aethonOtaCard [data-now]'"), then waited the full 150 s and reported the control
+was not offered, while the press step pressed it seconds later. It held one document id from the first
+DOM.getDocument; a desktop app opens on its own splash and navigates to the app a moment later, so every query
+after the navigation was asking a page that had stopped existing. Fixed in 18ef45ba9: the loop re-reads the
+document each time round. The same rule covers a Win32 window handle across a relaunch and a release row across
+a regeneration.
+
+## A commit that replaces an entire file it does not mention in its title is how a fleet loses a fix (2026-12-23)
+
+A workflow file is the most expensive file to rewrite, because nothing in it looks broken until a run goes red,
+and a run that goes red three runs later has already cost three runs of somebody's attention. On 2026-12-22
+cd77c6f19, titled "lucid: the lift is measured against the box the CSS lays out against", added 555 lines to
+windows-self-update-proof.yml - a whole-file replacement of a workflow its title never mentions - and the
+exit-by-name fix landed twenty minutes earlier in 78e79774a went with the rest of the old file. The next run
+printed "PASS: a person pressed Update now ..." and reported the job as a failure.
+
+Two rules follow. A commit that rewrites a file wholesale says so in its title, and the pull request lists it.
+And a fix that lives inside such a file gets a marker with the commit that introduced it and a test that reads
+the file and fails when the marker is gone - tools/desktop/proof/workflow-fixes.test.mjs is that test, run on
+every push to main, and it names the commit and the reason on each line so the next reader restores the fix
+instead of deleting the check.
