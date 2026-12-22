@@ -4645,3 +4645,27 @@ numbers, one machine, no tolerance and no covariate. It costs one extra install 
   the same work. Measure the baseline build beside the candidate on the same machine and compare those, or print
   the covariate and let a person decide - but do not let a ratio decide a release. Applies to any row of ours that
   normalises one timing by another: a first-frame check, a cold start, a paint, a scroll.
+
+## A version number is spent when a surface serves it, not when it is committed.
+
+On 2026-12-22 LUCID 1.10.111 went live at build v7d82a02 at 02:11. Three more commits landed under 1.10.111
+in the next five minutes - the html/body overflow fix, the chat list's floor on short screens, and the touch
+fix that replaced that floor - and every one of them was a tree nobody could serve. The web deploy refused the
+third with the sentence that names it:
+
+  FAIL: lucid's web tree derives v09b8e93 and https://lucid-aethon.pages.dev already serves v7d82a02, and both
+  are labelled 1.10.111.
+
+That refusal is the rule working. A label belongs to the bytes that carry it; once a surface serves a tree, any
+later change to that tree needs the next number, because a person who installed 1.10.111 has bytes that will
+never match the ones main calls 1.10.111. It is the same reason a release body records the tree it built.
+
+The second half of the lesson is how the refusal was missed for twenty minutes. The lane reported "three
+deploys queued behind each other" twice, from the runs' timestamps, without opening one of them - and two of
+the three had already failed. A queue is a story you tell from timestamps; a run has a conclusion. Read the
+conclusion.
+
+  when a surface serves a version, that number is spent: the next commit gets the next number, and a guard
+  that refuses a second tree under a served label is right. And when several runs for one commit are waiting,
+  read each one's conclusion before calling it a queue - "queued" is a guess, and a red sitting inside a guess
+  is how a release stalls for an hour with nobody looking at it.
