@@ -399,6 +399,10 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      # Asking the feed to regenerate is an Actions write. Without it the dispatch below is refused 403 and
+      # the router check that follows waits six minutes on something nobody started - which is exactly what
+      # happened to ident-mac-v2.2.81 (run 50961257494).
+      actions: write
     env:
       # RELEASE_TOKEN, not the run's own token: on this repo GITHUB_TOKEN answers 403 from the releases
       # API, and `gh release create` fails before it creates anything because its own "check for an
@@ -534,6 +538,26 @@ jobs:
             echo "FAIL: the release tag does not name the dispatch commit"
             exit 1
           fi
+
+      # ASK, THEN WAIT. The check below waits six minutes for the route to name this tag, and until now nothing
+      # in this workflow asked anything to move it: /latest/<product>/<os> is a static rule generated from the
+      # feed, and the feed moves only when something regenerates it. Measured on ident-mac-v2.2.81, run
+      # 50961257494: the release published with all its assets, the check waited the full six minutes, the route
+      # still served ident-mac-v2.2.75, and it reported COULD NOT MEASURE naming that row. A wait on something
+      # nobody asked to happen is a check that can only pass by luck. The lanes that publish for the site already
+      # ask (lucid-web-deploy.yml, prism-web-release.yml), and feed-freshness.yml asks the router itself as its
+      # last step, so one dispatch covers both hops.
+      - name: Ask the feed to regenerate, so the route can catch up
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -uo pipefail
+          rc=0
+          gh workflow run feed-freshness.yml --repo "${{ github.repository }}" --ref main || rc=$?
+          case "$rc" in
+            0) echo "asked feed-freshness.yml to regenerate the feed; its own last step asks the router deploy" ;;
+            *) echo "COULD-NOT-RUN: the feed refresh could not be asked for (exit $rc), so the router check below waits on something nothing started"; exit 3 ;;
+          esac
 
       - name: The router must serve this tag, as a field
         # The route's body carries two different things: "tag", the row the feed actually serves, and
