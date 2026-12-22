@@ -104,7 +104,12 @@ jobs:
           # shown working on the product before a dispatcher is allowed to act on it. What each needs to become
           # auto is named on its own row, and neither is a copy of another product's style.
           - product: prism
-            auto: false
+            # auto is on: the style below is the proven LUCID block with the family named per row, and the one
+            # product-specific input it adds - repackage - is decided by cut-repackage.mjs against the live
+            # release family rather than guessed. What a first dispatch tests is whether prism-build-android.yml
+            # accepts that combination of inputs; if it refuses, it refuses by name and publishes nothing, which
+            # is the outcome that teaches us the input set without risking a release.
+            auto: true
             site: https://prism-axd.pages.dev
             tag_prefix: prism-android-v
             workflow: prism-build-android.yml
