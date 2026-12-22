@@ -2079,3 +2079,16 @@ slot is named feed-rebuild rather than edge-deploy, which no other workflow used
 finding to carry: any new publisher added to this fleet joins the same single lane, so a new publisher that can
 be asked for repeatedly is a new source of self-superseding work. The next person will meet this as a slow queue
 and not recognise it, which is why it is written down.
+
+## Shell inside YAML must be read with continuation lines joined
+
+An audit of every workflow that calls a body or asset-list generator found eleven "problems" on a
+line-by-line pass and exactly one real one. The real defect was in `ident-desktop-release.yml`, where
+the call is a multi-line command: `--commit` sat on the line after the one naming the script, so a
+grep that reads single lines reported it missing on a call that had it, and would equally have
+reported a call that lacked it as fine if the flag appeared in a neighbouring line's text.
+
+Read shell inside YAML by joining backslash continuations into one command first, then check the
+arguments against what the generator itself refuses without. This is the same family as the
+page-shaped assumption in a release-list lookup: the tool answers confidently about a unit that is
+not the unit the question was about.
