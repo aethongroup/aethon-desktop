@@ -451,6 +451,9 @@ jobs:
           bash almahdy-android-src/gate/prev-gap.sh --self-test
           python3 almahdy-android-src/gate/opening-gap-verdict.py --self-test
           bash almahdy-android-src/gate/tests/airplane-decoupled-test.sh
+          # The gate reaches a verdict with an EMPTY environment and a stubbed device, so a note that reads a value before
+          # it exists fails here instead of crashing a real run after the proof succeeded (three runs died that way).
+          bash almahdy-android-src/gate/tests/airplane-no-unset-test.sh
           # What the adaptive foreground is, against the release on the route. The line goes into the release body, so
           # the sentence a person reads about the icon is the check's own, not a description of it. A cut that claims
           # the icon changed cannot ship a foreground identical to the last release's.
