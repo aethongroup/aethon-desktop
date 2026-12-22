@@ -12,6 +12,15 @@
  * needs. It is not a perfect oracle - a string only ever translated nowhere cannot be seen this way - so the tool
  * also reports the largest pack as a reference, and a pack that carries keys no other pack has is printed too.
  *
+ * THE BLIND SPOT, NAMED WITH ITS REASON. The true denominator is "the keys the app asks for", and reading it from
+ * the product's own source is not cheap here: IDENT's web app has no t() call to scan. It builds its interface with
+ * el(...) calls carrying literal English strings and the translation layer walks the rendered DOM replacing text
+ * (ident-web/index.html, the MutationObserver around the pack load). So the key set is the set of text nodes the
+ * page renders, which is a per-product extractor - and for this app it means rendering the page, not parsing it.
+ * That is a browser harness's job, not a static gate's, so the union stays the proxy and this paragraph stays with
+ * it: a string no pack anywhere has translated cannot be seen by this tool, and that is the case where a person
+ * reads English and nobody notices.
+ *
  *   node tools/i18n/pack-coverage.mjs --packs ident-web/i18n
  *   node tools/i18n/pack-coverage.mjs --packs ident-web/i18n --baseline tools/i18n/pack-coverage-baseline.json
  *   node tools/i18n/pack-coverage.mjs --packs ident-web/i18n --write-baseline tools/i18n/pack-coverage-baseline.json
