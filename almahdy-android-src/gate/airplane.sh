@@ -19,8 +19,7 @@ set -uo pipefail
 
 PKG=${PKG:-com.aethon.almahdy}
 ACT=${ACT:-$PKG/.MainActivity}
-WAIT=${AIRPLANE_WAIT:-25}
-PROBE_URL=${PROBE_URL:-https://almahdy-store.pages.dev/version.json}
+WARM_WAIT=${AIRPLANE_WARM_WAIT:-90}
 
 say() { echo "$*"; }
 
@@ -39,41 +38,43 @@ airplane_off() {
   adb shell svc wifi enable >/dev/null 2>&1 || true
   adb shell svc data enable >/dev/null 2>&1 || true
 }
-# THE PROBE THAT SAID "DOWN" FOR EVERYTHING. Run 50960060228 measured it: the only probe here was an ICMP ping, and on
-# this emulator it answered DOWN with the radio on and with the radio off. A probe that cannot say UP cannot say DOWN
-# either, so row B's "the device is offline" precondition was passing on a probe that had never seen a network.
-# So: two independent signals, and the raw evidence is printed whenever a row does not get the state it needs.
-#   up    - the page itself answered (HTTP 2xx/3xx) or the OS has a default network and ICMP came back
-#   down  - the OS reports no default network (which is what airplane mode looks like from inside)
-#   could-not-run - the OS state is unreadable and no client could ask the page
-net_detail() {
-  local dn p h
-  dn=$(adb shell dumpsys connectivity 2>/dev/null | tr -d '\r' | sed -n 's/^ *Active default network: *//p' | head -1)
+# THE PROBE THAT SAID "DOWN" FOR EVERYTHING, AND WHAT REPLACED IT.
+# Run 50960060228 measured the first attempt: an ICMP ping answered DOWN with the radio on and with the radio off, so row A
+# could never get a network and row B's "the device is offline" precondition was passing on a probe that had never once
+# seen one. Run 50966351994 measured the second attempt: a curl/toybox-wget probe, and it died on its own plumbing
+# ("NET_DETAIL: unbound variable" - the state was set inside a command substitution, so the parent shell never saw it).
+# Both attempts had the same shape: a separate probe, standing in for the thing being measured.
+# So there is no separate reachability probe any more. Each row proves its own precondition with the thing it is about:
+#   row A is warm when the APP reports a page build with the radio on - that is the app itself saying it loaded the page.
+#   row B is offline when the OS says airplane mode took, and a fresh install (uninstalled first, so no cache survives)
+#   painting a page build would mean the device was NOT offline - that is now COULD-NOT-RUN, not a pass.
+# radio_state and net_hint are evidence printed beside a row's line; neither decides a verdict on its own.
+radio_state() {  # the OS's own words about the radio
+  local am wf
+  am=$(adb shell settings get global airplane_mode_on 2>/dev/null | tr -d '\r' | tail -1)
+  wf=$(adb shell dumpsys wifi 2>/dev/null | tr -d '\r' | grep -m1 -oE 'Wi-Fi is (enabled|disabled)' | tail -1)
+  echo "airplane-mode=${am:-unreadable} wifi=${wf:-unreadable}"
+}
+net_hint() {  # evidence only: what the device could see when a row did not get what it needed
+  local p
   p=$(adb shell 'ping -c 1 -W 2 1.1.1.1 >/dev/null 2>&1 && echo UP || echo DOWN' 2>/dev/null | tr -d '\r' | tail -1)
-  h=$(adb shell "if command -v curl >/dev/null 2>&1; then curl -s -m 5 -o /dev/null -w '%{http_code}' '$PROBE_URL' 2>/dev/null; elif toybox wget -q -O /dev/null '$PROBE_URL' >/dev/null 2>&1; then echo 200; else echo no-client; fi" 2>/dev/null | tr -d '\r' | tail -1)
-  echo "default-network=${dn:-unknown} ping=${p:-nothing} http=${h:-nothing}"
+  echo "$(radio_state) ping=${p:-nothing}"
 }
-net_state_of() {  # $1 a net_detail line -> up|down|cannot-tell
-  local d=$1 dn p h
-  dn=$(printf '%s\n' "$d" | sed -n 's/.*default-network=\([^ ]*\).*/\1/p')
-  p=$(printf '%s\n' "$d" | sed -n 's/.*ping=\([^ ]*\).*/\1/p')
-  h=$(printf '%s\n' "$d" | sed -n 's/.*http=\([^ ]*\).*/\1/p')
-  case "$h" in 2[0-9][0-9]|3[0-9][0-9]) echo up; return ;; esac
-  case "$dn" in ''|unknown) echo cannot-tell; return ;; none) echo down; return ;; esac
-  case "$p" in UP) echo up; return ;; esac
-  echo cannot-tell
+offline_state_of() {  # $1 the airplane_mode_on reading -> offline|online|cannot-tell
+  case "${1:-}" in
+    1) echo offline ;;
+    0) echo online ;;
+    *) echo cannot-tell ;;
+  esac
 }
-net_state() { net_state_of "$(net_detail)"; }
-wait_net() {  # $1 up|down ; prints the state it reached, and leaves NET_DETAIL for the caller's message
-  local want=$1 i st d
-  st=cannot-tell; NET_DETAIL=""
-  for i in $(seq 1 "$WAIT"); do
-    d=$(net_detail); st=$(net_state_of "$d")
-    [ "$st" = "$want" ] && { NET_DETAIL=$d; echo "$st"; return 0; }
+wait_build() {  # $1 seconds; prints the page build once the app reports one, and fails if it never does
+  local i b
+  for i in $(seq 1 "$1"); do
+    b=$(page_build)
+    [ -n "$b" ] && { echo "$b"; return 0; }
     sleep 1
   done
-  NET_DETAIL=$d
-  echo "$st"
+  return 1
 }
 launch() {
   adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
@@ -114,7 +115,9 @@ verdict_first() {  # $1 offline-line count, $2 build seen, $3 colours
     echo "PASS: a first launch with no signal showed the app's own offline page (it logged offline first load)"; return 0
   fi
   if [ -n "$b" ] && [ "$b" != "err" ] && [ "$b" != "none" ]; then
-    echo "PASS: a first launch with no signal painted $b without the offline page - something was cached already"; return 0
+    # A FRESH INSTALL HAS NO CACHE - it was uninstalled before it was installed. So a page build here means the device was
+    # not offline, and the row did not test the launch it claims to test. That is could-not-run, never a pass.
+    echo "COULD-NOT-RUN: a freshly installed app painted $b with the radio off, so the device was not offline and this row did not test a first launch with no signal"; return 3
   fi
   case "$c" in
     ''|unknown) echo "COULD-NOT-RUN: no page build and no offline page were logged, and the screenshot could not be read"; return 3 ;;
@@ -133,15 +136,13 @@ if [ "${1:-}" = "--self-test" ]; then
   ok 'a cached launch that painted nothing is refused'   '! verdict_cached almahdy-1.0.48 1.0.48 2 >/dev/null'
   ok 'a cached launch whose screen could not be read is could-not-run' 'verdict_cached almahdy-1.0.48 1.0.48 unknown >/dev/null; [ $? = 3 ]'
   ok 'a first launch that showed the offline page passes' 'verdict_first 1 "" 120 >/dev/null'
-  ok 'a first launch that somehow painted a page passes'  'verdict_first 0 almahdy-1.0.48 4000 >/dev/null'
+  ok 'a first launch that painted a page on a fresh install is could-not-run' 'verdict_first 0 almahdy-1.0.48 4000 >/dev/null; [ $? = 3 ]'
   ok 'a first launch showing a browser error page is refused' '! verdict_first 0 "" 88 >/dev/null'
   ok 'a first launch painting blank with nothing logged is refused' '! verdict_first 0 "" 1 >/dev/null'
   ok 'a first launch that could not be read is could-not-run' 'verdict_first 0 "" unknown >/dev/null; [ $? = 3 ]'
-  ok 'a device whose page answered is up'                 '[ "$(net_state_of "default-network=101 ping=DOWN http=200")" = up ]'
-  ok 'a device with a default network and a live ping is up' '[ "$(net_state_of "default-network=101 ping=UP http=nothing")" = up ]'
-  ok 'a device in airplane mode is down'                  '[ "$(net_state_of "default-network=none ping=DOWN http=nothing")" = down ]'
-  ok 'a probe that cannot ask the page is could-not-run, not down' '[ "$(net_state_of "default-network=unknown ping=nothing http=no-client")" = cannot-tell ]'
-  ok 'a default network that answered nothing is could-not-run, not down' '[ "$(net_state_of "default-network=101 ping=DOWN http=nothing")" = cannot-tell ]'
+  ok 'airplane mode that took is offline'                 '[ "$(offline_state_of 1)" = offline ]'
+  ok 'airplane mode that did not take is online'          '[ "$(offline_state_of 0)" = online ]'
+  ok 'an unreadable airplane-mode setting is could-not-run' '[ "$(offline_state_of "")" = cannot-tell ]'
   if [ "$fail" = 0 ]; then echo "airplane self-test: $n passed"; exit 0; fi
   echo "airplane self-test: FAILED ($fail of $n)"; exit 1
 fi
@@ -163,26 +164,29 @@ mkdir -p "$OUT"
 case "$CASE" in
   cached)
     say "=== airplane row A: the app has been opened once with a signal, then the radio goes off"
-    airplane_off >/dev/null; st=$(wait_net up); [ "$st" = up ] || { echo "COULD-NOT-RUN: the device never reached the network ($st: $NET_DETAIL), so the cache could not be warmed"; exit 3; }
-    say "the network for the warm-up: $NET_DETAIL"
+    airplane_off >/dev/null
     adb install -r "$APK" >/dev/null 2>&1 || { echo "COULD-NOT-RUN: the APK could not be installed, so the cache could not be warmed and row A was not measured"; exit 3; }
-    launch; sleep 6
-    WARM=$(page_build); say "warmed on: ${WARM:-no page build reported}"
-    airplane_on >/dev/null; st=$(wait_net down); [ "$st" = down ] || { echo "COULD-NOT-RUN: the device would not go offline ($st: $NET_DETAIL), so the cached launch was not measured"; airplane_off; exit 3; }
+    launch
+    WARM=$(wait_build "$WARM_WAIT")
+    [ -n "$WARM" ] || { echo "COULD-NOT-RUN: the app never reported a page build with the radio on ($(net_hint)), so the cache could not be warmed and row A was not measured"; exit 3; }
+    say "warmed on: $WARM (radio: $(net_hint))"
+    airplane_on >/dev/null; sleep 3
     launch; sleep 8
     C=$(shot "$OUT/airplane-cached.png"); B=$(page_build)
-    say "painted: ${B:-no page build} ($C colours)"
+    say "painted: ${B:-no page build} ($C colours; radio: $(radio_state))"
     verdict_cached "$B" "$VERSION" "$C"; RC=$?
     airplane_off >/dev/null
     exit "$RC" ;;
   first)
     say "=== airplane row B: a freshly installed app, opened for the first time with no signal"
-    airplane_on >/dev/null; st=$(wait_net down); [ "$st" = down ] || { echo "COULD-NOT-RUN: the device would not go offline ($st: $NET_DETAIL), so the first launch was not measured"; airplane_off; exit 3; }
+    airplane_on >/dev/null; sleep 3
+    AM=$(adb shell settings get global airplane_mode_on 2>/dev/null | tr -d '\r' | tail -1)
+    [ "$(offline_state_of "$AM")" = offline ] || { echo "COULD-NOT-RUN: the device would not go offline ($(net_hint)), so the first launch was not measured"; airplane_off; exit 3; }
     adb uninstall "$PKG" >/dev/null 2>&1 || true
     adb install "$APK" >/dev/null 2>&1 || { echo "COULD-NOT-RUN: the APK could not be installed with the radio off, so the first launch was not measured"; airplane_off; exit 3; }
     launch; sleep 10
     C=$(shot "$OUT/airplane-first.png"); B=$(page_build); O=$(offline_line)
-    say "painted: ${B:-no page build}, offline page logged ${O} time(s) ($C colours)"
+    say "painted: ${B:-no page build}, offline page logged ${O} time(s) ($C colours; radio: $(radio_state))"
     verdict_first "$O" "$B" "$C"; RC=$?
     airplane_off >/dev/null
     exit "$RC" ;;
