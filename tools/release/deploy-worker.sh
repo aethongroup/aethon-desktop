@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # Deploy one Worker, and read Cloudflare's code 10013 as the throttle it is.
 #
 # Cloudflare refuses a second Worker deployment that arrives straight after another one with
@@ -27,7 +28,7 @@ cd "$here/datum-dl-worker" || { echo "FAIL: the worker's directory is not where 
 out="/tmp/deploy-worker-${label}.log"
 
 attempt() {
-  npx --yes wrangler@3 deploy "$@" >"$out" 2>&1
+  bash "$HERE/wrangler3.sh" deploy "$@" >"$out" 2>&1
   local rc=$?
   tail -12 "$out"
   return $rc

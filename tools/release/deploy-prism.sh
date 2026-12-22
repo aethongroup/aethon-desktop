@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 bash "$(dirname "$0")/../../tools/ci/require-binaries.sh" --no-install gh \
   || { echo "CANNOT MEASURE: this gate cannot measure anything without gh, and that is not a verdict on the deploy"; exit 3; }
 # Deploy PRISM's web build and publish the file the download router reads, in one command.
@@ -45,7 +46,7 @@ deploy_step() {
     node tools/release/check-inline-scripts.mjs --allow-empty "$OUT/index.html" \
       || { echo "FAIL: the page's own inline scripts do not parse, so the shell it carries cannot run; nothing was uploaded"; return 1; }
   fi
-  WRANGLER_CMD=${WRANGLER_CMD:-npx --yes wrangler@3 pages deploy "$OUT" --project-name "$PROJECT" --branch main --commit-dirty=true}
+  WRANGLER_CMD=${WRANGLER_CMD:-bash "$HERE/wrangler3.sh" pages deploy "$OUT" --project-name "$PROJECT" --branch main --commit-dirty=true}
   # Keep every line wrangler prints, not the last three. On 2026-12-12 a CORTEX deploy published a tree
   # with no Functions bundle and this shape of step reported success: its only evidence was wrangler's
   # exit code and tail -3, and those three lines ("Uploading _routes.json", "Deploying...", "Deployment
@@ -745,7 +746,7 @@ fi
 if [ "${PRISM_PREVIEW:-0}" = "1" ]; then
   echo "== 3/6 deploy, to a preview branch"
   PREVIEW_BRANCH="preview-${B}"
-  WRANGLER_CMD=${WRANGLER_CMD:-npx --yes wrangler@3 pages deploy "$OUT" --project-name "$PROJECT" --branch "$PREVIEW_BRANCH" --commit-dirty=true}
+  WRANGLER_CMD=${WRANGLER_CMD:-bash "$HERE/wrangler3.sh" pages deploy "$OUT" --project-name "$PROJECT" --branch "$PREVIEW_BRANCH" --commit-dirty=true}
   # Bounded, and its output is printed as it arrives. Measured 2026-12-16: every run that actually deployed a
   # preview spent its job ceiling inside this one call - 30.0, 34.4, 39.9, 40.1 and 34.4 minutes across five
   # runs, all cancelled, none completed - and because the whole output went into a variable, nothing was

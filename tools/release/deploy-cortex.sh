@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 bash "$(dirname "$0")/../../tools/ci/require-binaries.sh" --no-install curl \
   || { echo "FAIL: this gate cannot measure anything without curl"; exit 3; }
 # Deploy CORTEX's web build, static and Functions, and prove what the host serves afterwards.
@@ -283,7 +284,7 @@ if [ -n "$DEPLOY_CMD" ]; then
   DEPLOY_RC=${DEPLOY_RC:-0}
 else
   DEPLOY_RC=0
-  DEPLOY_OUT=$( cd "$SITE" && npx --yes wrangler@3 pages deploy public --project-name "$PROJECT" --branch main --commit-dirty=true 2>&1 ) || DEPLOY_RC=$?
+  DEPLOY_OUT=$( cd "$SITE" && bash "$HERE/wrangler3.sh" pages deploy public --project-name "$PROJECT" --branch main --commit-dirty=true 2>&1 ) || DEPLOY_RC=$?
 fi
 if [ "$DEPLOY_RC" != "0" ]; then
   printf '%s\n' "$DEPLOY_OUT" | tail -20

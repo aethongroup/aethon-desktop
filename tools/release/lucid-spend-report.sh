@@ -272,7 +272,7 @@ run_wrangler() { # <db-id> <sql>
   if [ -n "${WRANGLER:-}" ]; then
     "$WRANGLER" d1 execute "$1" --remote --json --command "$2"
   else
-    npx --yes wrangler@4 d1 execute "$1" --remote --json --command "$2"
+    bash "$HERE/wrangler.sh" d1 execute "$1" --remote --json --command "$2"
   fi
 }
 TMP=$(mktemp); trap 'rm -f "$TMP"' EXIT
