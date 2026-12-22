@@ -1534,7 +1534,7 @@ html[data-theme="light"] .ws .ws-out pre{background:#F7FAFE}
 .classrow{border-bottom:0}
 
 /* the office composer: a field and one action, under the thread, inside the same column */
-.office-compose{padding:10px 2px 4px}
+.office-compose{padding:10px 0 4px}
 .office-compose .lbl{display:block;font-size:10px;letter-spacing:.14em;color:var(--muted);margin-bottom:8px}
 .office-compose textarea{resize:none;max-height:150px;width:100%;box-sizing:border-box;background:var(--s2);border:1px solid var(--line);border-radius:var(--r-sm);
   padding:13px 13px;font-family:'Cairo';font-size:13.5px;color:var(--txt);min-height:46px;line-height:1.5}

@@ -1,9 +1,9 @@
 {
- "version": "1.5.127",
- "webVersion": "1.5.127",
+ "version": "1.5.128",
+ "webVersion": "1.5.128",
  "date": "2026-12-22",
  "notes": {
-  "ar": "شاشة مكتب المركز بقت زي أي برنامج رسايل: الرسايل بتاخد الشاشة، وزرار الإرسال تحت خالص.",
-  "en": "The office screen reads like a messenger now: the thread takes the screen and the composer sits at the bottom."
+  "ar": "شاشة مكتب المركز: الكومبوزر على نفس عمود المحتوى بالظبط، وحقل الرسالة وزرار الإرسال في سطر واحد.",
+  "en": "Office screen: the composer sits on the content column exactly, with the field and the send button on one row."
  }
 }
