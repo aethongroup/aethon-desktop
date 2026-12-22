@@ -843,7 +843,7 @@ function mdToHtml(src) {
     const code = m[2].replace(/\n$/, '');
     const id = 'c' + uid();
     parts.push({ id, code });
-    out += `<div class="code-block" data-lang="${esc(lang)}"><div class="code-head"><span>${esc(lang)}</span><button data-copy-code="${id}">${t('copy')}</button></div><pre dir="ltr"><code id="${id}">${esc(code)}</code></pre></div>`;
+    out += `<div class="code-block" data-lang="${esc(lang)}"><div class="code-head"><span>${esc(lang)}</span><button data-copy-code="${id}">${t('Copy')}</button></div><pre dir="ltr"><code id="${id}">${esc(code)}</code></pre></div>`;
     last = m.index + m[0].length;
   }
   out += mdBlocks(text.slice(last));
@@ -899,7 +899,7 @@ function delChat(id) {
   if (i < 0) return;
   S.chats.splice(i, 1);
   if (S.activeChat === id) S.activeChat = S.chats[0] ? S.chats[0].id : null;
-  save(); renderAll(); toast(t('deleted'));
+  save(); renderAll(); toast(t('Deleted'));
 }
 
 function titleFrom(text) {
@@ -918,7 +918,7 @@ function relDay(n) {
   try {
     const s = new Intl.RelativeTimeFormat(S.lang || 'en', { numeric: 'auto' }).format(n, 'day');
     return s.charAt(0).toUpperCase() + s.slice(1);
-  } catch (e) { return n === 0 ? trText(t('today')) : 'Yesterday'; }
+  } catch (e) { return n === 0 ? trText(t('Today')) : 'Yesterday'; }
 }
 /* What a folder chip says. A seeded chip carries only its key, so the word is translated here and
    follows the interface language. A chip the person named carries their word and is painted as
@@ -940,7 +940,7 @@ function toastAction(msg, label, fn, ms) {
 
 /* A folder can be managed before a chat exists. Keep the same rename path here and in Move to. */
 async function renameFolder(f) {
-  const value = await askText(t('rename'), folderLabel(f));
+  const value = await askText(t('Rename'), folderLabel(f));
   const name = value == null ? '' : value.trim().slice(0, 40);
   if (!name || !S.folders.includes(f)) return false;
   // Keep the id and chat memberships. A renamed seed now carries the person's own name.
@@ -953,8 +953,8 @@ function openFolderSheet() {
   sheet.setAttribute('role', 'dialog');
   sheet.setAttribute('aria-modal', 'true');
   sheet.setAttribute('aria-labelledby', 'folderTitle');
-  sheet.innerHTML = `<div class="sheet-card"><div class="sheet-head"><h2 id="folderTitle">${esc(trText(t('folder')))}</h2><button class="icon-btn" data-x aria-label="${esc(trText('Close'))}"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-    <label class="row"><input id="folderName" type="text" maxlength="40" autocomplete="off" aria-label="${esc(trText(t('folder')))}" placeholder="${esc(trText(t('folder')))}"></label>
+  sheet.innerHTML = `<div class="sheet-card"><div class="sheet-head"><h2 id="folderTitle">${esc(trText(t('Folder')))}</h2><button class="icon-btn" data-x aria-label="${esc(trText('Close'))}"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <label class="row"><input id="folderName" type="text" maxlength="40" autocomplete="off" aria-label="${esc(trText(t('Folder')))}" placeholder="${esc(trText(t('Folder')))}"></label>
     <div class="row folder-save"><button class="ghost-btn" id="folderSave">${esc(trText(t('Save')))}</button></div><ul class="folder-manage-list"></ul></div>`;
   const input = sheet.querySelector('#folderName');
   const close = () => { sheet.remove(); $('.folder-add')?.focus(); };
@@ -1024,7 +1024,7 @@ function renderChats() {
   const q = ($('#chatSearch').value || '').trim().toLowerCase();
   const list = $('#chatList'); list.innerHTML = '';
   const folders = $('#folders'); folders.innerHTML = '';
-  folders.appendChild(Object.assign(el('button', 'folder-chip' + (filterFolder === null ? ' on' : ''), trText(t('all'))), { onclick: () => { filterFolder = null; renderChats(); } }));
+  folders.appendChild(Object.assign(el('button', 'folder-chip' + (filterFolder === null ? ' on' : ''), trText(t('All'))), { onclick: () => { filterFolder = null; renderChats(); } }));
   for (const f of S.folders) {
     folders.appendChild(Object.assign(el('button', 'folder-chip' + (filterFolder === f.id ? ' on' : ''), esc(trText(folderLabel(f)))), { onclick: () => { filterFolder = filterFolder === f.id ? null : f.id; renderChats(); } }));
   }
@@ -1033,8 +1033,8 @@ function renderChats() {
   /* "+ Folder", built from two things every pack already has: a plus sign and the translated word for
      Folder. A new string would have meant waiting on 102 packs to catch up; this reads as "new folder" in
      any language the moment the row ships. */
-  folders.appendChild(Object.assign(el('button', 'folder-chip folder-add', '+ ' + esc(trText(t('folder')))), {
-    title: t('folder'), 'aria-label': t('folder'),
+  folders.appendChild(Object.assign(el('button', 'folder-chip folder-add', '+ ' + esc(trText(t('Folder')))), {
+    title: t('Folder'), 'aria-label': t('Folder'),
     onclick: () => openFolderSheet()
   }));
 
@@ -1047,7 +1047,7 @@ function renderChats() {
 
   const pinned = chats.filter(c => c.pinned);
   const rest = chats.filter(c => !c.pinned);
-  if (pinned.length) { list.appendChild(el('div', 'group-label', trText(t('pinned')))); pinned.forEach(c => list.appendChild(chatRow(c))); }
+  if (pinned.length) { list.appendChild(el('div', 'group-label', trText(t('Pinned')))); pinned.forEach(c => list.appendChild(chatRow(c))); }
   if (rest.length) {
     const t0 = startOfDay(Date.now());
     const yd = new Date(t0); yd.setDate(yd.getDate() - 1);
@@ -1057,7 +1057,7 @@ function renderChats() {
       const ts = c.updatedAt || c.createdAt || 0;
       buckets[ts >= t0 ? 0 : ts >= y0 ? 1 : 2].push(c);
     }
-    const labels = [relDay(0), relDay(-1), trText(t('earlier'))];
+    const labels = [relDay(0), relDay(-1), trText(t('Earlier'))];
     buckets.forEach((arr, i) => {
       if (!arr.length) return;
       list.appendChild(el('div', 'group-label', labels[i]));
@@ -1330,13 +1330,13 @@ function msgNode(m, c) {
   if (m.role === 'user') {
     wrap.innerHTML = `<div class="avatar"></div><div class="bubble" dir="auto">${esc(isolateLtr(m.content)).replace(/\n/g, '<br>')}
       ${m.attachments && m.attachments.length ? `<div class="msg-meta">${m.attachments.map(a => a.thumb ? `<img class="thumb" src="${a.thumb}" alt="">` : `<span class="att-sent">${esc(a.name)}</span>`).join(' ')}</div>` : ''}
-      <div class="msg-meta"><span>${esc(m.time || '')}</span><span class="msg-tools"><button class="tool-btn" data-edit="${m.id}">${t('edit')}</button></span></div></div>`;
+      <div class="msg-meta"><span>${esc(m.time || '')}</span><span class="msg-tools"><button class="tool-btn" data-edit="${m.id}">${t('Edit')}</button></span></div></div>`;
   } else {
     wrap.innerHTML = `<div class="avatar"><span class="orb orb-sm"></span></div><div class="bubble" dir="auto">
       <div class="reply-head"><span class="orb orb-xs" aria-hidden="true"></span><span class="reply-name">LUCID</span></div>
       ${m.image ? `<div class="gen"><img class="gen-img" src="${m.image}" alt=""><a class="dl" download="lucid-image.jpg" href="${m.image}"><svg class="ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v9.5"/><path d="M8 10l4 4 4-4"/><path d="M5 19.5h14"/></svg> Save</a></div>` : ''}<div class="md">${isolateHtml(mdToHtml(m.content))}</div>
       <div class="msg-meta"><span>${m.provider && m.provider !== 'lucid' ? esc(PROVIDERS[m.provider]?.name || m.provider) + (m.model ? ' · ' + esc(m.model) : '') : 'Lucid'}</span><span>${esc(m.time || '')}</span>
-      <span class="msg-tools"><button class="tool-btn pill" data-copy-msg="${m.id}">${t('copy')}</button><button class="tool-btn pill" data-regen="${m.id}">${t('regen')}</button></span></div></div>${m.stalled ? `<div class="stall-retry"><button type="button" class="retry-btn" data-retry="${m.id}">${t('Try again')}</button></div>` : ''}`;
+      <span class="msg-tools"><button class="tool-btn pill" data-copy-msg="${m.id}">${t('Copy')}</button><button class="tool-btn pill" data-regen="${m.id}">${t('regen')}</button></span></div></div>${m.stalled ? `<div class="stall-retry"><button type="button" class="retry-btn" data-retry="${m.id}">${t('Try again')}</button></div>` : ''}`;
   }
   if (m.role !== 'user') {
     /* No visible source block. He asked for it gone, twice and plainly: «مش عايز الحاجات دي تكون موجودة» -
@@ -1939,14 +1939,14 @@ async function readFile(f) {
 function openChatMenu(id) {
   const c = S.chats.find(x => x.id === id); if (!c) return;
   const items = [
-    [t('rename'), async () => { const v = await askText(t('rename'), c.title); if (v) { c.title = v.slice(0, 80); save(); renderAll(); } }],
-    [c.pinned ? t('unpin') : t('pin'), () => { c.pinned = !c.pinned; save(); renderAll(); }],
+    [t('Rename'), async () => { const v = await askText(t('Rename'), c.title); if (v) { c.title = v.slice(0, 80); save(); renderAll(); } }],
+    [c.pinned ? t('Unpin') : t('Pin'), () => { c.pinned = !c.pinned; save(); renderAll(); }],
     [t('exportChat'), () => exportChat(c)],
     [t('del'), async () => { if (await askConfirm(t('Delete {name}?', { name: c.title }))) delChat(id); }, true],
   ];
   const sheet = el('div', 'sheet');
   sheet.innerHTML = `<div class="sheet-card"><div class="sheet-head"><h2>${esc(c.title)}</h2><button class="icon-btn" data-x aria-label="Close"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="model-list"></div>
-    <p class="hint">${trText(t('moveTo'))}: ${['<button class="folder-chip" data-f="">' + trText(t('noFolder')) + '</button>'].concat(S.folders.map(f => `<span class="folder-edit"><button class="folder-chip${c.folder === f.id ? ' on' : ''}" data-f="${f.id}">${esc(trText(folderLabel(f)))}</button><button class="icon-btn xs" data-rn="${f.id}" title="${esc(t('rename'))}" aria-label="${esc(t('rename'))}">✎</button><button class="icon-btn xs" data-df="${f.id}" title="${esc(t('del'))}" aria-label="${esc(t('del'))}">✕</button></span>`)).join(' ')}</p></div>`;
+    <p class="hint">${trText(t('moveTo'))}: ${['<button class="folder-chip" data-f="">' + trText(t('noFolder')) + '</button>'].concat(S.folders.map(f => `<span class="folder-edit"><button class="folder-chip${c.folder === f.id ? ' on' : ''}" data-f="${f.id}">${esc(trText(folderLabel(f)))}</button><button class="icon-btn xs" data-rn="${f.id}" title="${esc(t('Rename'))}" aria-label="${esc(t('Rename'))}">✎</button><button class="icon-btn xs" data-df="${f.id}" title="${esc(t('del'))}" aria-label="${esc(t('del'))}">✕</button></span>`)).join(' ')}</p></div>`;
   const list = sheet.querySelector('.model-list');
   items.forEach(([label, fn, danger]) => {
     const b = el('button', 'model-row', `<span class="m-t"><b style="${danger ? 'color:var(--danger)' : ''}">${esc(label)}</b></span>`);
@@ -2887,7 +2887,7 @@ function applyTheme() {
      from LUCID's own dictionary, in the language the interface is in. It reads the global once, and this
      runs on every theme and language pass, so a switch is picked up on the next paint and a fresh load is
      right from the start. Leaving it unset keeps the component exactly as it was. */
-  try { window.DATUM_ACCOUNT_STRINGS = { account: t('account'), signIn: t('signIn') }; } catch (e) {}
+  try { window.DATUM_ACCOUNT_STRINGS = { account: t('Account'), signIn: t('signIn') }; } catch (e) {}
   /* Guarded by the same test as the pass in finish(): with no pack there is nothing to read, and trText()
      would only wrap the Latin text in isolation marks. */
   if (S.lang === 'en' || hasPack(S.lang)) $$('[data-i18n]').forEach(n => { const k = n.dataset.i18n; n.textContent = trText(t(k)); });
@@ -3122,9 +3122,9 @@ function wire() {
     const chd = e.target.closest('.has-art .code-head'); if (chd && !e.target.closest('button')) chd.parentElement.classList.toggle('open');
     const ab = e.target.closest('[data-art]'); if (ab) { artAction(ab); return; }
     const cc = e.target.closest('[data-copy-code]');
-    if (cc) { navigator.clipboard.writeText(CODE_CACHE[cc.dataset.copyCode] || '').then(() => { cc.textContent = t('copied'); setTimeout(() => cc.textContent = t('copy'), 1200); }); }
+    if (cc) { navigator.clipboard.writeText(CODE_CACHE[cc.dataset.copyCode] || '').then(() => { cc.textContent = t('Copied'); setTimeout(() => cc.textContent = t('Copy'), 1200); }); }
     const cm = e.target.closest('[data-copy-msg]');
-    if (cm) { const c = activeChat(); const m = c && c.messages.find(x => x.id === cm.dataset.copyMsg); if (m) navigator.clipboard.writeText(m.content).then(() => toast(t('copied'))); }
+    if (cm) { const c = activeChat(); const m = c && c.messages.find(x => x.id === cm.dataset.copyMsg); if (m) navigator.clipboard.writeText(m.content).then(() => toast(t('Copied'))); }
     const rg = e.target.closest('[data-regen]');
     if (rg) regenerate(rg.dataset.regen);
     const rt = e.target.closest('[data-retry]');
