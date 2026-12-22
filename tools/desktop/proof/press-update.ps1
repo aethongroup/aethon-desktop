@@ -412,9 +412,26 @@ function Press-DialogUia {
     try {
       $r = $el.Current.BoundingRectangle
       if ($r -and $r.Width -gt 0) {
+        # A click on a rectangle is not a press until the app answers it. A reader of a green row must be able
+        # to trust that "pressed" means "the app started downloading", because a rectangle can land on nothing,
+        # on a disabled control, or on the other answer - and a row that then says "did not reach 1.5.75"
+        # blames the product for a click that missed.
+        $before = 0
+        if ($LogPath -and (Test-Path -LiteralPath $LogPath)) { $before = @(Select-String -LiteralPath $LogPath -Pattern 'downloading ' -ErrorAction SilentlyContinue).Count }
         [ProofDialog]::ClickAt([int]($r.Left + $r.Width / 2), [int]($r.Top + $r.Height / 2))
-        Write-Host ("dialog (uia): pressed '" + $want + "' by its rectangle")
-        return $true
+        $answered = $false
+        for ($w = 0; $w -lt 8; $w++) {
+          Start-Sleep -Seconds 1
+          $after = 0
+          if ($LogPath -and (Test-Path -LiteralPath $LogPath)) { $after = @(Select-String -LiteralPath $LogPath -Pattern 'downloading ' -ErrorAction SilentlyContinue).Count }
+          if ($after -gt $before) { $answered = $true; break }
+        }
+        if ($answered) {
+          Write-Host ("dialog (uia): pressed '" + $want + "' by its rectangle (verified: a download started)")
+          return $true
+        }
+        Write-Host ("dialog (uia): clicked the rectangle of '" + $want + "' and NO download started within 8s, so that was not a press - trying the next way")
+        continue
       }
     } catch {
       # The rectangle read can fail on an element that went away between find and read. It is one attempt out of
