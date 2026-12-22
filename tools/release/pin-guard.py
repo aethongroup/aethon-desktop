@@ -45,11 +45,25 @@ SWEEP = _sweep()
 ANSWERS = SWEEP.Counter()
 
 
-def get(url, as_json=True):
+def feed_predates_build(ver, feed):
+    """Is the feed's own generation older than the build the route serves?
+
+    Measured 2026-12-22 19:21: this guard compared a route answer read at ~16:58 (alhayat-room 1.5.77,
+    published 16:54:42Z) against a feed body from the shared sweep generated 16:35:59.312Z, and reported
+    "the sidecar names AlHayat-Room-1.5.77.apk, the feed row names AlHayat-Room-1.5.76.apk" - a drift
+    between two sources of different vintages, not between the route and the feed. A feed generated before a
+    build published cannot have a row for it, so that comparison is not evidence either way.
+    """
+    pub = str((ver or {}).get("published") or "")
+    gen = str((feed or {}).get("generated") or "")
+    return bool(pub and gen and pub > gen)
+
+
+def get(url, as_json=True, fresh=False):
     # THE ROUTES THIS GUARD READS ARE ALSO READ BY page-version-check AND route-freshness. route-freshness
     # owns the sweep; a fresh answer here is read from it and its age travels with the verdict, so the same
     # route is asked once a window rather than once per check. A 429 or a timeout is never recorded.
-    cached, age = SWEEP.read(url)
+    cached, age = (None, None) if fresh else SWEEP.read(url)
     if cached is not None:
         ANSWERS.note_reuse(age)
         if as_json:
@@ -188,12 +202,23 @@ def selftest():
     expect("capture pin, the same newer build on the next run", False, False,
            judge("p", {"mode": "capture", "tag": "p-v0.9.0"}, row,
                  {"tag": "p-v0.9.0", "sha256": "a" * 64}, "%s  P-1.0.0.apk" % ("a" * 64), {key: True}))
+    # THE FALSE RED OF 2026-12-22 19:21, on its own stamps: a route answer from after the build published
+    # against a feed generated before it. The rule must fire, and it must not fire on the ordinary case.
+    if not feed_predates_build({"published": "2026-12-22T16:54:42Z"}, {"generated": "2026-12-22T16:35:59.312Z"}):
+        print("FAIL selftest: a feed generated before the build published was not recognised as too old")
+        bad += 1
+    if feed_predates_build({"published": "2026-12-22T16:54:42Z"}, {"generated": "2026-12-22T16:57:59.344Z"}):
+        print("FAIL selftest: a feed generated after the build published was called too old")
+        bad += 1
+    if feed_predates_build({"tag": "p-v1.0.0"}, {"generated": "2026-12-22T16:57:59.344Z"}):
+        print("FAIL selftest: a route answer with no published stamp was called older than the feed")
+        bad += 1
     if bad:
         return 1
     print("SELFTEST OK: 13 planted cases - the clean case stays quiet; a moved tag, a same-tag byte change, a"
           " sidecar naming another file, a sidecar disagreeing with the feed, a route with no tag, a missing"
-          " feed row, a silent /version and all three capture-pin failures each fire; and a capture notice"
-          " prints once and not again")
+          " feed row, a silent /version and all three capture-pin failures each fire; a capture notice"
+          " prints once and not again; and a feed generated before the build published is not read as drift")
     return 0
 
 
@@ -224,7 +249,7 @@ def main():
         print(answers_line)
 
     state = load_state()
-    errors, notices = [], []
+    errors, notices, unmeasured = [], [], []
     for product, pin in sorted(pins.items()):
         row = ((feed.get("products") or {}).get(product) or {}).get("platforms", {}).get("android") or {}
         if not row:
@@ -240,6 +265,23 @@ def main():
         except Exception as e:
             errors.append("%s/android: the sidecar could not be read: %s" % (product, e))
             continue
+        if feed_predates_build(ver, feed):
+            print("%s/android: the feed this run read was generated %s, before this build published %s, so its"
+                  " row cannot speak about it - reading the feed again" % (product, feed.get("generated"),
+                                                                           ver.get("published")))
+            try:
+                again = get(HOST + "/versions.json", fresh=True)
+                if isinstance(again, dict) and again.get("generated"):
+                    feed = again
+                    row = ((feed.get("products") or {}).get(product) or {}).get("platforms", {}).get("android") or {}
+                    print("SOURCE (re-read): versions.json generated %s" % feed["generated"])
+            except Exception as e:
+                print("COULD-NOT-MEASURE: %s/android: the feed could not be read again (%s)" % (product, e))
+            if feed_predates_build(ver, feed):
+                unmeasured.append("%s/android: the route serves a build published %s, after the feed's"
+                                  " generation %s, so the feed row cannot speak about it - this run does not"
+                                  " call it drift" % (product, ver.get("published"), feed.get("generated")))
+                continue
         err, notice, key = judge(product, pin, row, ver, side, state)
         if err:
             errors.append(err)
@@ -251,10 +293,14 @@ def main():
     save_state(state)
     for n in notices:
         print("NOTICE: " + n)
+    for u in unmeasured:
+        print("COULD-NOT-MEASURE: " + u)
     for e in errors:
         print("FAIL: " + e)
     if errors:
         return 1
+    if unmeasured:
+        return 3
     return 0
 
 
