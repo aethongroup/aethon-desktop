@@ -463,6 +463,7 @@
   function render() {
     var wrap = el('div', 'sf sf-' + (current || 'home'));
     wrap.appendChild(topLine());
+    wrap.appendChild(pills());
     var grid = el('div', 'sf-grid');
     var pair = pairCard(); pair.classList.add('sf-a-pair'); grid.appendChild(pair);
     var sonar = sonarCard(); sonar.classList.add('sf-a-sonar'); grid.appendChild(sonar);
@@ -523,7 +524,14 @@
     paint();
   }
 
+  function applyScheme() {
+    var n = '1';
+    try { n = localStorage.getItem('ferry.sf') || '1'; } catch (e) {}
+    document.documentElement.setAttribute('data-sf', n);
+  }
+
   function mount() {
+    applyScheme();
     var asked = '';
     try { asked = localStorage.getItem('ferry.softmode') || ''; } catch (e) {}
     if (MODES.indexOf(asked) < 0) asked = '';

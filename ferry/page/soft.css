@@ -39,6 +39,8 @@
   --sf-shadow: 0 10px 30px rgba(40, 26, 96, .09), 0 1px 2px rgba(40, 26, 96, .06);
   --sf-tile: #f3effe;
   --sf-track: rgba(70, 46, 150, .13);
+  --sf-field: #ffffff;
+  --sf-field-2: #f6f3ff;
 
   --sf-name: 1fr;
   --sf-num: 84px;
@@ -68,6 +70,8 @@ html[data-theme="dark"] .sf {
   --sf-shadow: 0 18px 44px rgba(0, 0, 0, .46), inset 0 1px 0 rgba(255, 255, 255, .05);
   --sf-tile: rgba(255, 255, 255, .055);
   --sf-track: rgba(255, 255, 255, .13);
+  --sf-field: #241d4c;
+  --sf-field-2: #2e2559;
 }
 
 /* the page ground follows the screen while it is the one showing */
@@ -263,7 +267,12 @@ html[data-theme="dark"] .sf-chip { background: rgba(255, 255, 255, .09); box-sha
   margin: 0 auto;
   flex: 0 0 auto;
   border-radius: 50%;
-  background: radial-gradient(circle at 50% 50%, var(--sf-accent-soft), transparent 72%);
+  /* the field is its own surface, lighter than the card behind it, so the rings, the blips and
+   * the phone in the middle all read against it in both modes */
+  background:
+    radial-gradient(circle at 50% 42%, var(--sf-field-2), var(--sf-field) 74%);
+  border: 1px solid var(--sf-line);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.06);
   overflow: visible;
 }
 .sf-scope .sf-ring {
@@ -302,7 +311,8 @@ html[data-theme="dark"] .sf-chip { background: rgba(255, 255, 255, .09); box-sha
   gap: 2px;
   color: var(--sf-ink);
 }
-.sf-core .sf-chip { width: 38px; height: 38px; border-radius: 12px; }
+.sf-core .sf-chip { width: 38px; height: 38px; border-radius: 12px; background: var(--sf-field-2); box-shadow: 0 2px 10px rgba(0,0,0,.12); }
+html[data-theme="dark"] .sf-core .sf-chip { background: var(--sf-field-2); }
 .sf-core span {
   font-size: 9.5px;
   letter-spacing: .08em;
@@ -569,3 +579,239 @@ html[data-theme="dark"] .sf-pill.is-on { color: #14102c; }
   .sf-top { padding: 0; }
   .sf-name { font-size: 17px; }
 }
+
+/* ---------------------------------------------------------------- colour schemes
+ * Six numbered schemes, each its own hue family and temperature rather than one screen
+ * recoloured: paper violet, mint, amber console, rose, ice, olive. A scheme is a token
+ * block plus its own page ground, so the screen is the same screen in a different light.
+ * Chosen the way the app stores its look: localStorage 'ferry.sf' -> <html data-sf="N">.
+ * Scheme 1 is the one in the picture he picked; 2-6 are the round. */
+/* scheme 1, day: paper violet */
+html[data-sf="1"] .sf {
+  --sf-card: #ffffff;
+  --sf-card-2: #f7f3fc;
+  --sf-line: rgba(71,42,111,.12);
+  --sf-ring: rgba(91,36,168,.26);
+  --sf-ink: #1f172c;
+  --sf-dim: #584870;
+  --sf-faint: #6c5a87;
+  --sf-accent: #491396;
+  --sf-accent-2: #af1d66;
+  --sf-accent-soft: rgba(100,25,204,.10);
+  --sf-ok: #0f7a45;
+  --sf-shadow: 0 10px 30px rgba(59,38,89,.11), 0 1px 2px rgba(59,38,89,.07);
+  --sf-tile: #f1ebf9;
+  --sf-track: rgba(59,38,89,.14);
+}
+/* scheme 1, night: paper violet */
+html[data-sf="1"][data-theme="dark"] .sf {
+  --sf-card: #1d1528;
+  --sf-card-2: #271d35;
+  --sf-line: rgba(205,184,234,.16);
+  --sf-ring: rgba(205,182,237,.28);
+  --sf-ink: #f4effa;
+  --sf-dim: #c5b9d4;
+  --sf-faint: #aa9bbf;
+  --sf-accent: #a874f1;
+  --sf-accent-2: #f490c2;
+  --sf-accent-soft: rgba(168,116,241,.17);
+  --sf-ok: #63e6a0;
+  --sf-shadow: 0 18px 44px rgba(0,0,0,.52), inset 0 1px 0 rgba(255,255,255,.05);
+  --sf-tile: rgba(255,255,255,.06);
+  --sf-track: rgba(255,255,255,.14);
+}
+html[data-sf="1"].sf-on body { background: radial-gradient(1100px 620px at 8% -12%, rgba(100,25,204,.10), transparent 62%), radial-gradient(900px 560px at 104% 4%, rgba(197,32,115,.08), transparent 58%), linear-gradient(168deg, #f9f7fd, #f4f0fa 55%, #f7f3fb); }
+html[data-sf="1"].sf-on[data-theme="dark"] body { background: radial-gradient(1100px 640px at 6% -14%, rgba(168,116,241,.17), transparent 60%), radial-gradient(900px 560px at 106% 2%, rgba(242,125,184,.09), transparent 58%), linear-gradient(168deg, #110c18, #1b1325 55%, #0c0911); }
+/* scheme 2, day: mint */
+html[data-sf="2"] .sf {
+  --sf-card: #ffffff;
+  --sf-card-2: #f3fcf9;
+  --sf-line: rgba(42,111,94,.12);
+  --sf-ring: rgba(36,168,135,.26);
+  --sf-ink: #172c26;
+  --sf-dim: #487066;
+  --sf-faint: #5a877b;
+  --sf-accent: #139675;
+  --sf-accent-2: #1d92af;
+  --sf-accent-soft: rgba(25,204,160,.10);
+  --sf-ok: #0f7a45;
+  --sf-shadow: 0 10px 30px rgba(38,89,76,.11), 0 1px 2px rgba(38,89,76,.07);
+  --sf-tile: #ebf9f6;
+  --sf-track: rgba(38,89,76,.14);
+}
+/* scheme 2, night: mint */
+html[data-sf="2"][data-theme="dark"] .sf {
+  --sf-card: #152823;
+  --sf-card-2: #1d352f;
+  --sf-line: rgba(184,234,222,.16);
+  --sf-ring: rgba(182,237,223,.28);
+  --sf-ink: #effaf8;
+  --sf-dim: #b9d4ce;
+  --sf-faint: #9bbfb6;
+  --sf-accent: #74f1d2;
+  --sf-accent-2: #90e0f4;
+  --sf-accent-soft: rgba(116,241,210,.17);
+  --sf-ok: #63e6a0;
+  --sf-shadow: 0 18px 44px rgba(0,0,0,.52), inset 0 1px 0 rgba(255,255,255,.05);
+  --sf-tile: rgba(255,255,255,.06);
+  --sf-track: rgba(255,255,255,.14);
+}
+html[data-sf="2"].sf-on body { background: radial-gradient(1100px 620px at 8% -12%, rgba(25,204,160,.10), transparent 62%), radial-gradient(900px 560px at 104% 4%, rgba(32,164,197,.08), transparent 58%), linear-gradient(168deg, #f7fdfb, #f0faf7 55%, #f3fbf9); }
+html[data-sf="2"].sf-on[data-theme="dark"] body { background: radial-gradient(1100px 640px at 6% -14%, rgba(116,241,210,.17), transparent 60%), radial-gradient(900px 560px at 106% 2%, rgba(125,219,242,.09), transparent 58%), linear-gradient(168deg, #0c1815, #132521 55%, #09110f); }
+/* scheme 3, day: amber console */
+html[data-sf="3"] .sf {
+  --sf-card: #ffffff;
+  --sf-card-2: #fcf8f3;
+  --sf-line: rgba(111,79,42,.12);
+  --sf-ring: rgba(168,106,36,.26);
+  --sf-ink: #2c2217;
+  --sf-dim: #705d48;
+  --sf-faint: #87725a;
+  --sf-accent: #965913;
+  --sf-accent-2: #5a1daf;
+  --sf-accent-soft: rgba(204,121,25,.10);
+  --sf-ok: #0f7a45;
+  --sf-shadow: 0 10px 30px rgba(89,65,38,.11), 0 1px 2px rgba(89,65,38,.07);
+  --sf-tile: #f9f3eb;
+  --sf-track: rgba(89,65,38,.14);
+}
+/* scheme 3, night: amber console */
+html[data-sf="3"][data-theme="dark"] .sf {
+  --sf-card: #281f15;
+  --sf-card-2: #352a1d;
+  --sf-line: rgba(234,211,184,.16);
+  --sf-ring: rgba(237,211,182,.28);
+  --sf-ink: #faf5ef;
+  --sf-dim: #d4c8b9;
+  --sf-faint: #bfaf9b;
+  --sf-accent: #f1b774;
+  --sf-accent-2: #b990f4;
+  --sf-accent-soft: rgba(241,183,116,.17);
+  --sf-ok: #63e6a0;
+  --sf-shadow: 0 18px 44px rgba(0,0,0,.52), inset 0 1px 0 rgba(255,255,255,.05);
+  --sf-tile: rgba(255,255,255,.06);
+  --sf-track: rgba(255,255,255,.14);
+}
+html[data-sf="3"].sf-on body { background: radial-gradient(1100px 620px at 8% -12%, rgba(204,121,25,.10), transparent 62%), radial-gradient(900px 560px at 104% 4%, rgba(101,32,197,.08), transparent 58%), linear-gradient(168deg, #fdfaf7, #faf5f0 55%, #fbf8f3); }
+html[data-sf="3"].sf-on[data-theme="dark"] body { background: radial-gradient(1100px 640px at 6% -14%, rgba(241,183,116,.17), transparent 60%), radial-gradient(900px 560px at 106% 2%, rgba(174,125,242,.09), transparent 58%), linear-gradient(168deg, #18120c, #251d13 55%, #110d09); }
+/* scheme 4, day: rose */
+html[data-sf="4"] .sf {
+  --sf-card: #ffffff;
+  --sf-card-2: #fcf3f7;
+  --sf-line: rgba(111,42,71,.12);
+  --sf-ring: rgba(168,36,91,.26);
+  --sf-ink: #2c171f;
+  --sf-dim: #704858;
+  --sf-faint: #875a6c;
+  --sf-accent: #961349;
+  --sf-accent-2: #5a1daf;
+  --sf-accent-soft: rgba(204,25,100,.10);
+  --sf-ok: #0f7a45;
+  --sf-shadow: 0 10px 30px rgba(89,38,59,.11), 0 1px 2px rgba(89,38,59,.07);
+  --sf-tile: #f9ebf1;
+  --sf-track: rgba(89,38,59,.14);
+}
+/* scheme 4, night: rose */
+html[data-sf="4"][data-theme="dark"] .sf {
+  --sf-card: #28151d;
+  --sf-card-2: #351d27;
+  --sf-line: rgba(234,184,205,.16);
+  --sf-ring: rgba(237,182,205,.28);
+  --sf-ink: #faeff4;
+  --sf-dim: #d4b9c5;
+  --sf-faint: #bf9baa;
+  --sf-accent: #f174a8;
+  --sf-accent-2: #b990f4;
+  --sf-accent-soft: rgba(241,116,168,.17);
+  --sf-ok: #63e6a0;
+  --sf-shadow: 0 18px 44px rgba(0,0,0,.52), inset 0 1px 0 rgba(255,255,255,.05);
+  --sf-tile: rgba(255,255,255,.06);
+  --sf-track: rgba(255,255,255,.14);
+}
+html[data-sf="4"].sf-on body { background: radial-gradient(1100px 620px at 8% -12%, rgba(204,25,100,.10), transparent 62%), radial-gradient(900px 560px at 104% 4%, rgba(101,32,197,.08), transparent 58%), linear-gradient(168deg, #fdf7f9, #faf0f4 55%, #fbf3f7); }
+html[data-sf="4"].sf-on[data-theme="dark"] body { background: radial-gradient(1100px 640px at 6% -14%, rgba(241,116,168,.17), transparent 60%), radial-gradient(900px 560px at 106% 2%, rgba(174,125,242,.09), transparent 58%), linear-gradient(168deg, #180c11, #25131b 55%, #11090c); }
+/* scheme 5, day: ice */
+html[data-sf="5"] .sf {
+  --sf-card: #ffffff;
+  --sf-card-2: #f3f7fc;
+  --sf-line: rgba(42,76,111,.12);
+  --sf-ring: rgba(36,102,168,.26);
+  --sf-ink: #17212c;
+  --sf-dim: #485c70;
+  --sf-faint: #5a7087;
+  --sf-accent: #135496;
+  --sf-accent-2: #1d97af;
+  --sf-accent-soft: rgba(25,115,204,.10);
+  --sf-ok: #0f7a45;
+  --sf-shadow: 0 10px 30px rgba(38,64,89,.11), 0 1px 2px rgba(38,64,89,.07);
+  --sf-tile: #ebf2f9;
+  --sf-track: rgba(38,64,89,.14);
+}
+/* scheme 5, night: ice */
+html[data-sf="5"][data-theme="dark"] .sf {
+  --sf-card: #151f28;
+  --sf-card-2: #1d2935;
+  --sf-line: rgba(184,209,234,.16);
+  --sf-ring: rgba(182,209,237,.28);
+  --sf-ink: #eff5fa;
+  --sf-dim: #b9c7d4;
+  --sf-faint: #9badbf;
+  --sf-accent: #74b2f1;
+  --sf-accent-2: #90e3f4;
+  --sf-accent-soft: rgba(116,178,241,.17);
+  --sf-ok: #63e6a0;
+  --sf-shadow: 0 18px 44px rgba(0,0,0,.52), inset 0 1px 0 rgba(255,255,255,.05);
+  --sf-tile: rgba(255,255,255,.06);
+  --sf-track: rgba(255,255,255,.14);
+}
+html[data-sf="5"].sf-on body { background: radial-gradient(1100px 620px at 8% -12%, rgba(25,115,204,.10), transparent 62%), radial-gradient(900px 560px at 104% 4%, rgba(32,170,197,.08), transparent 58%), linear-gradient(168deg, #f7fafd, #f0f5fa 55%, #f3f7fb); }
+html[data-sf="5"].sf-on[data-theme="dark"] body { background: radial-gradient(1100px 640px at 6% -14%, rgba(116,178,241,.17), transparent 60%), radial-gradient(900px 560px at 106% 2%, rgba(125,223,242,.09), transparent 58%), linear-gradient(168deg, #0c1218, #131c25 55%, #090d11); }
+/* scheme 6, day: olive */
+html[data-sf="6"] .sf {
+  --sf-card: #ffffff;
+  --sf-card-2: #f9fcf3;
+  --sf-line: rgba(90,111,42,.12);
+  --sf-ring: rgba(129,168,36,.26);
+  --sf-ink: #252c17;
+  --sf-dim: #647048;
+  --sf-faint: #79875a;
+  --sf-accent: #6e9613;
+  --sf-accent-2: #af6b1d;
+  --sf-accent-soft: rgba(151,204,25,.10);
+  --sf-ok: #0f7a45;
+  --sf-shadow: 0 10px 30px rgba(74,89,38,.11), 0 1px 2px rgba(74,89,38,.07);
+  --sf-tile: #f5f9eb;
+  --sf-track: rgba(74,89,38,.14);
+}
+/* scheme 6, night: olive */
+html[data-sf="6"][data-theme="dark"] .sf {
+  --sf-card: #222815;
+  --sf-card-2: #2e351d;
+  --sf-line: rgba(219,234,184,.16);
+  --sf-ring: rgba(220,237,182,.28);
+  --sf-ink: #f7faef;
+  --sf-dim: #ccd4b9;
+  --sf-faint: #b5bf9b;
+  --sf-accent: #ccf174;
+  --sf-accent-2: #f4c590;
+  --sf-accent-soft: rgba(204,241,116,.17);
+  --sf-ok: #63e6a0;
+  --sf-shadow: 0 18px 44px rgba(0,0,0,.52), inset 0 1px 0 rgba(255,255,255,.05);
+  --sf-tile: rgba(255,255,255,.06);
+  --sf-track: rgba(255,255,255,.14);
+}
+html[data-sf="6"].sf-on body { background: radial-gradient(1100px 620px at 8% -12%, rgba(151,204,25,.10), transparent 62%), radial-gradient(900px 560px at 104% 4%, rgba(197,120,32,.08), transparent 58%), linear-gradient(168deg, #fbfdf7, #f7faf0 55%, #f9fbf3); }
+html[data-sf="6"].sf-on[data-theme="dark"] body { background: radial-gradient(1100px 640px at 6% -14%, rgba(204,241,116,.17), transparent 60%), radial-gradient(900px 560px at 106% 2%, rgba(242,188,125,.09), transparent 58%), linear-gradient(168deg, #14180c, #202513 55%, #0e1109); }
+
+html[data-sf="1"] .sf { --sf-field: #ffffff; --sf-field-2: #f7f3fc; }
+html[data-sf="1"][data-theme="dark"] .sf { --sf-field: #291d39; --sf-field-2: #35264a; }
+html[data-sf="2"] .sf { --sf-field: #ffffff; --sf-field-2: #f3fcf9; }
+html[data-sf="2"][data-theme="dark"] .sf { --sf-field: #1d3932; --sf-field-2: #264a41; }
+html[data-sf="3"] .sf { --sf-field: #ffffff; --sf-field-2: #fcf8f3; }
+html[data-sf="3"][data-theme="dark"] .sf { --sf-field: #392c1d; --sf-field-2: #4a3926; }
+html[data-sf="4"] .sf { --sf-field: #ffffff; --sf-field-2: #fcf3f7; }
+html[data-sf="4"][data-theme="dark"] .sf { --sf-field: #391d29; --sf-field-2: #4a2635; }
+html[data-sf="5"] .sf { --sf-field: #ffffff; --sf-field-2: #f3f7fc; }
+html[data-sf="5"][data-theme="dark"] .sf { --sf-field: #1d2b39; --sf-field-2: #26384a; }
+html[data-sf="6"] .sf { --sf-field: #ffffff; --sf-field-2: #f9fcf3; }
+html[data-sf="6"][data-theme="dark"] .sf { --sf-field: #31391d; --sf-field-2: #3f4a26; }
