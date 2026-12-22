@@ -66,6 +66,12 @@ judge() {
     echo "HANDED OFF, NOT PUBLISHED HERE: control gate run $crun will publish $TAG or fail on its own, and its own conclusion is the verdict"
     return 0
   fi
+  if [ "$outcome" = "handed-off" ] && [ -z "$crun" ]; then
+    # A HANDOFF WITH NO RUN ID IS NOT A HANDOFF: the claim is that a named run will publish this, and a
+    # claim with no name cannot be checked. Distinct from "no outcome recorded", which is a wiring fault.
+    echo "FAILED: publish=true was asked and $TAG is still a draft; the handoff recorded no control-gate run id, so there is no run whose conclusion can publish it"
+    return 1
+  fi
   if [ "$outcome" = "held" ]; then
     echo "FAILED: publish=true was asked and $TAG is still a draft, and nothing is running that will publish it - the control gate was not dispatched because no green sign-in gate exists for these bytes. The APK is built and attached to the draft, so nothing is lost."
     if [ -n "$ASSET" ] && [ -n "$SHA" ]; then
@@ -90,8 +96,20 @@ judge() {
     echo "  The APK is built and attached to the draft; nothing was published."
     return 1
   fi
-  echo "FAILED: publish=true was asked and $TAG is still a draft, and this run recorded no handoff outcome, so whether anything is running to publish it was not recorded - COULD-NOT-RUN on that half, and a draft nobody is publishing is still a publish that did not happen"
-  return 1
+  if [ "$outcome" = "not-attempted" ]; then
+    # THE STEP RAN AND RECORDED THAT IT NEVER DISPATCHED. That is a different fact from "no outcome was
+    # recorded", and it is a fact about this run rather than about the world: something stopped the handoff
+    # before it could dispatch. COULD-NOT-RUN, exit 3, because nothing here says the draft is unpublishable.
+    echo "COULD-NOT-RUN: publish=true was asked and $TAG is still a draft; the handoff step ran and recorded that it never dispatched, so whether a gate is coming for it was never established"
+    echo "  The APK is built and attached to the draft; nothing was published."
+    return 3
+  fi
+  # NO OUTCOME AT ALL. This is a wiring fault - the step's output never reached this verdict - not a state
+  # of the world, and on 2026-12-22 it read as "a draft nobody is publishing" when the handoff step had
+  # actually succeeded. COULD-NOT-RUN, naming what could not be read.
+  echo "COULD-NOT-RUN: publish=true was asked and $TAG is still a draft, and this run recorded no handoff outcome at all - the step's own result never reached this verdict, so whether anything is running to publish it is not known from here"
+  echo "  The APK is built and attached to the draft; nothing was published."
+  return 3
 }
 
 self_test() {
@@ -106,9 +124,10 @@ self_test() {
   t "a published release passes" false true held "" 0 "PUBLISHED"
   t "a build-only run passes and says so" true false "" "" 0 "BUILD ONLY"
   t "a handoff to a named control run passes" true true handed-off 999 0 "HANDED OFF, NOT PUBLISHED HERE"
-  t "a handoff with no run id is not a handoff" true true handed-off "" 1 "recorded no handoff outcome"
+  t "a handoff with no run id is not a handoff" true true handed-off "" 1 "no control-gate run id"
   t "a held draft fails" true true held "" 1 "nothing is running that will publish it"
-  t "an unrecorded outcome on a draft fails" true true "" "" 1 "recorded no handoff outcome"
+  t "an unrecorded outcome on a draft is could-not-run, not a verdict" true true "" "" 3 "no handoff outcome at all"
+  t "a handoff that never dispatched says so" true true not-attempted "" 3 "never dispatched"
   ERR="HTTP 403: Resource not accessible by integration"
   t "a refused dispatch names the refusal, not a mystery" true true dispatch-failed "" 1 "could not be dispatched"
   t "an accepted dispatch that produced no run says what it does not know" true true dispatch-unseen "" 1 "no run appeared within 60s"
