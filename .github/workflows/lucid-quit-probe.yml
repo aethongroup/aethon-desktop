@@ -84,7 +84,14 @@ jobs:
       - name: Install it, start it, and send SIGTERM the way a logout does
         run: |
           set -euo pipefail
-          sudo apt-get install -y -f ./"$DEB" >/tmp/apt.log 2>&1 || sudo dpkg -i "$DEB" >/tmp/dpkg.log 2>&1 || { echo "FAIL: the deb would not install"; tail -20 /tmp/apt.log /tmp/dpkg.log 2>/dev/null; exit 1; }
+          # apt with a local path, then dpkg's own record read back: an install that half-worked and an
+          # install that failed both leave exit codes that lie in one direction or the other, so the test is
+          # whether the package is in dpkg's database afterwards. The first version of this line passed "./"
+          # in front of an absolute path and failed before it measured anything.
+          sudo apt-get install -y "$DEB" >/tmp/apt.log 2>&1 || sudo dpkg -i "$DEB" >/tmp/dpkg.log 2>&1 || true
+          sudo apt-get install -y -f >/tmp/apt-fix.log 2>&1 || true
+          PKG=$(dpkg-deb -f "$DEB" Package)
+          dpkg -s "$PKG" >/dev/null 2>&1 || { echo "FAIL: $PKG is not installed after apt and dpkg -f, so nothing could be started"; tail -20 /tmp/apt.log /tmp/dpkg.log /tmp/apt-fix.log 2>/dev/null; exit 1; }
           EXEC=$(dpkg-deb -c "$DEB" | awk '/\.\/opt\/.*\/[a-z-]+$/ {print $6; exit}')
           [ -n "$EXEC" ] || EXEC=/opt/LUCID/lucid-desktop
           [ -x "$EXEC" ] || { echo "FAIL: the installed app is not at $EXEC, so there is nothing to start"; exit 1; }
