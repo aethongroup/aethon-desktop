@@ -61,11 +61,21 @@ out=$("$MAGICK" "$FRAME" -crop "x${H}+0+${TOP}" +repage -alpha off txt:- 2>/dev/
       if (x > maxx) maxx = x
     }
     END {
-      # A run of columns where most of the column is accent: a filled circle, not a ring or a glyph.
+      # A run of columns where the column is mostly accent: a filled circle, not a ring or a glyph.
+      #
+      # RELATIVE TO THE FILLED-EST COLUMN, NOT TO THE BAND. This said share >= 0.5 of the band height,
+      # which is right only when the band is about as tall as the control. The composer is a textarea: it
+      # grows with the text, and on run 51075601102 the send control sat at device y 1710 while the
+      # recorded band ended at 1606 - so the band has to run to the bottom of the screen, and then a
+      # 140-pixel circle in a 450-pixel band never reaches half of any column and the check reports no
+      # control in a frame that plainly has one. A filled circle is the thing whose middle columns hold
+      # the most accent pixels, so the run is measured against that maximum; the voice button beside it is
+      # a glyph, whose columns hold a fraction of it, and the fill share below still separates them.
+      maxacc = 0
+      for (i = 0; i <= maxx; i++) if (acc[i] + 0 > maxacc) maxacc = acc[i] + 0
       bestx = -1; bestshare = 0; second = 0; secondx = -1; runstart = -1
       for (i = 0; i <= maxx + 1; i++) {
-        share = (tot[i] ? acc[i] / tot[i] : 0)
-        on = (share >= 0.5 && i <= maxx)
+        on = (maxacc > 0 && i <= maxx && (acc[i] + 0) >= 0.30 * maxacc)
         if (on && runstart < 0) runstart = i
         if ((!on) && runstart >= 0) {
           w = i - runstart

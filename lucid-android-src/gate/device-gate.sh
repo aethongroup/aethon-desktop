@@ -418,6 +418,13 @@ focus_composer() {
     tap_in_app $cx $((cy + off)) "the ${off}px offset" || return 1; sleep 1
     if [ "$(ime_shown)" = "mInputShown=true" ]; then
       note "the composer is ${off} device px from where composer-rect.json records it at ${CSSW} CSS px: the recorded centre ${xy} does not focus it, $cx $((cy + off)) does. Re-measure it with the QA probe and update composer-rect.json."
+      # THE SWEEP USED TO RETURN HERE, AND THAT SILENTLY SKIPPED THE KEYBOARD CHECK. On run 51075601102 the
+      # sweep found the composer 20 device px below the record at both widths, took focus, and returned -
+      # so keyboard_above_check never ran, and the keyboard was gone again by the time the send step read
+      # mInputShown=false. The one thing this gate exists to measure at 411 was not measured, and the log
+      # read as if the send button had moved instead. Whichever way the composer is found, the same check
+      # runs next.
+      keyboard_above_check || return 1
       return 0
     fi
   done
@@ -481,14 +488,23 @@ send_message() {
   read -r OX OY <<EOF
 $(weborigin)
 EOF
-  BAND=$(python3 - "$(dirname "$0")/composer-rect.json" "$CSSW" "${DENS:-160}" "${OY:-0}" <<'PYB'
+  # THE BAND RUNS TO THE BOTTOM OF THE SCREEN, NOT TO THE RECORDED BOTTOM OF THE BAR. The composer is a
+  # textarea: it grows with what is in it, and the send control sits at its bottom edge. On run 51075601102
+  # at 411 CSS px the recorded band was device y 1446-1606 and the typed frame held the accent circle at
+  # y 1710 - a correct "no send control in this band" over a band the bar had grown out of. What the band
+  # has to contain is the control, and the row's own bottom is the app's business; the top of the bar is
+  # the only number here that does not move, so it is the only one used. Two accent-filled controls in
+  # that larger band is still exit 4, said plainly, rather than a guess.
+  BAND=$(python3 - "$(dirname "$0")/composer-rect.json" "$CSSW" "${DENS:-160}" "${OY:-0}" "$(python3 -c "import struct,sys;d=open(sys.argv[1],'rb').read();print(struct.unpack('>II',d[16:24])[1])" "$OUT/_send-point.png" 2>/dev/null || echo 4000)" <<'PYB'
 import json, sys
-path, width, dens, oy = sys.argv[1], int(sys.argv[2]), float(sys.argv[3] or 160), int(sys.argv[4] or 0)
+path, width, dens, oy, screen_h = sys.argv[1], int(sys.argv[2]), float(sys.argv[3] or 160), int(sys.argv[4] or 0), int(sys.argv[5] or 4000)
 rects = json.load(open(path))
 for k, v in rects.items():
     if k.isdigit() and abs(int(k) - width) <= 2:
         dpr = dens / 160.0
-        print(int(round(v["top"] * dpr)) + oy, int(round(v["bottom"] * dpr)) + oy)
+        top = int(round(v["top"] * dpr)) + oy
+        bottom = max(int(round(v["bottom"] * dpr)) + oy, screen_h - 4)
+        print(top, bottom)
         break
 PYB
 )

@@ -1,11 +1,11 @@
 {
  "_about": "The composer and send-button rects in CSS px, read from the app's own DOM by the QA probe at each viewport width the gate drives: composer = document.getElementById('composer').getBoundingClientRect(), send = document.getElementById('sendBtn').getBoundingClientRect(). Both were measured with the keyboard down and something in the field, because a focused field lifts the bar with the keyboard and an empty composer leaves the send button at 0x0 (measured that way on run 47989604256). The gate converts them with the device's real density and taps the centre of each element, and a width with no rect fails the gate loudly instead of tapping a guess. Regenerate from probe-*.jsonl when the shell changes.",
  "412": {
-  "top": 551,
-  "bottom": 612,
+  "top": 559,
+  "bottom": 620,
   "w": 383,
   "vh": 731,
-  "measured": "MEASURED 2026-12-12 from run 48927196539's frame 05-composer-before-tap-411.png (the frame taken before the first tap): the bar's outline spans device y 1449-1609 at dpr 2.628, which is CSS 551-612. The recorded 605-666 was 53 CSS px too low, and its centre landed on the Privacy link under the bar, which opened Chrome.",
+  "measured": "RE-MEASURED 2026-12-22 from run 51075601102: the recorded centre (539 1526 device) did not focus the composer and 539 1546 did, which is 20 device px at dpr 2.625 = 7.6 CSS px, so the bar sits at CSS 559-620 rather than 551-612. The earlier note stands: the 605-666 record was 53 CSS px too low and its centre opened Chrome.",
   "send": {
    "top": 562,
    "bottom": 602,
@@ -22,11 +22,11 @@
   }
  },
  "360": {
-  "top": 672,
-  "bottom": 734,
+  "top": 692,
+  "bottom": 754,
   "w": 332,
   "vh": 800,
-  "measured": "probe-360.jsonl run 47990411405 for the composer; the SEND rect re-measured 2026-12-12 from run 48921212192's screenshot 14-360-after-send.png, by the pixel bbox of the accent-filled send control (x 250-289, y 682-721), because the recorded 291-337 was the voice-call button after the composer gained one",
+  "measured": "RE-MEASURED 2026-12-22 from run 51075601102: the recorded centre (180 703 device, dpr 1) did not focus the composer and 180 723 did, so the bar sits at CSS 692-754 rather than 672-734. The send rect below was measured separately and still holds.",
   "send": {
    "top": 682,
    "bottom": 721,
