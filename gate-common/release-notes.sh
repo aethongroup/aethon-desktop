@@ -730,7 +730,18 @@ if [ "${1:-}" = "--self-test" ]; then
     else echo "PASS self-test: $name -> exit $rc, stdout '$out'"; fi
     rm -f "$err"
   }
-  sk_run site-shell-default-keeps-the-stamp 0.5.7 "$H/orion-both" "" 0 'orion-web-v568' ''
+  # THE PAGE'S META DECIDES, AND THAT IS A MEASURED DECISION, NOT A PREFERENCE. On 2026-12-21 alhayat-room
+  # 1.5.58 served a page whose meta named the shell every package carries (alhayat-room-web-1.5.58) and a
+  # version.json whose "build" named the Worker's own deployment id (vbee7c28); reading the stamp first
+  # compared a shell with a deployment id and refused a correct release. So the default returns the page's
+  # meta when it disagrees, and the stamp only when the page names nothing. This case used to expect the
+  # stamp and was left behind by that change - a stale expectation is not a fixture, and it taught nothing
+  # but "this test is red", which is how a real failure hides.
+  sk_run site-shell-page-meta-decides 0.5.7 "$H/orion-both" "" 0 'adc30013942b' 'the shell the site serves'
+  mkdir -p "$st/orion-nopagemeta"
+  printf '{"version":"0.5.7","build":"adc30013942b","stamp":"orion-web-v568"}\n' > "$st/orion-nopagemeta/version.json"
+  printf '<html><head><title>no build meta here</title></head></html>\n' > "$st/orion-nopagemeta/index.html"
+  sk_run site-shell-stamp-when-the-page-names-nothing 0.5.7 "$H/orion-nopagemeta" "" 0 'orion-web-v568' ''
   sk_run site-shell-content-id-returns-the-id-not-the-stamp 0.5.7 "$H/orion-both" content-id 0 'adc30013942b' 'any display stamp in version.json is not'
   sk_run site-shell-content-id-refuses-a-wrong-build-beside-the-right-stamp 0.5.7 "$H/orion-badbuild" content-id 1 '' 'two surfaces, two ids'
   # A wrong id served consistently is returned as the id it is, so the caller's comparison to what the packages carry fails.
