@@ -1559,9 +1559,15 @@ jobs:
     # pass is not something this workflow can do, and saying so by skipping is the honest ending.
     if: always() && !cancelled() && inputs.platforms != 'none'
     runs-on: ubuntu-latest
-    # 20, not 10: the body-versus-payload check downloads the release's own assets and opens each
-    # one, which is the only read that cannot be fooled by the build that produced them.
-    timeout-minutes: 20
+    # 45, AND THE ARITHMETIC IS THE REASON. The body-versus-payload check downloads the release's own
+    # assets and opens each one (the only read that cannot be fooled by the build that produced them), and
+    # then the feed step waits: a first ask of 900s and four re-asks of 300s = 2100s = 35 minutes. With a
+    # 20-minute ceiling the job was killed mid-wait - 2026-12-22, run 51040648119, "ask 1 of 4: the feed is
+    # readable and still behind; waiting 300s" at 11:37:52 and the job dead at 11:41:13 - so the wait could
+    # never finish and never got to say "still behind after four asks". A ceiling has to sit above the wait
+    # it contains, or it reports nothing: that is the rule this file already carries for the cut, applied
+    # to the job that waits for the feed.
+    timeout-minutes: 45
     permissions:
       contents: write
       actions: write   # to dispatch the download feed rebuild once the release is public
@@ -1958,13 +1964,20 @@ jobs:
             echo "::error::no leg handed finalize the commit it built, so the note cannot name what shipped"
             exit 1
           fi
-          SOURCE_DESC="$SOURCE_DESC; built by $PLATFORM_COMMITS"
-          echo "note: $SOURCE_DESC"
+          # THE COMMITS ARE NOT PART OF THE ADDRESS. Appending them to SOURCE_DESC put them inside the
+          # note's own sentence - the writer pastes that value into "<product> desktop <version>, built from
+          # the shell <stamp> that <site> was serving when this package fetched it" - and 1.5.70 and 1.5.73
+          # of Al-Hayat Room both published as "that https://... ; built by linux <sha>; mac <sha>; windows
+          # <sha> was serving when this package fetched it". BUILT_BY is its own sentence, and the writer
+          # refuses a site field that is more than one address.
+          echo "note: the page is $SOURCE_DESC"
+          echo "note: the legs built $PLATFORM_COMMITS"
           # THE BODY NAMES THE BUILDER, so "which electron-builder made this file" is answered from the
           # release itself and not from a workflow file someone has to go and read. The version here is the
           # same pin the three legs install above (`npx electron-builder@26.18.0`); if that pin moves, this
           # sentence moves with it in the same commit, and a body that names the wrong builder is exactly
           # the kind of claim this release note exists to make checkable.
+          BUILT_BY="$PLATFORM_COMMITS" \
           EXTRA_NOTE="Built with electron-builder 26.18.0 on all three legs: the Windows installer, the Linux deb and AppImage, and the macOS dmg are each that builder's output." \
           bash "$GITHUB_WORKSPACE/gate-common/release-notes.sh" write "$TAG" "$PRODUCT" "$VERSION" "$SOURCE_DESC" \
             '*.exe' '*.deb' '*.AppImage' '*.dmg'
@@ -2262,7 +2275,24 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}   # release-guard-ok: reads the release list and annotates the release body; it publishes nothing
         run: |
-          bash tools/release/provenance-step.sh "${{ inputs.tag }}" --repo "${{ github.repository }}"
+          # A DESKTOP RELEASE HAS NO APK, and until 2026-12-22 this step passed no --asset, so the check
+          # looked for one, could not find it, and answered COULD NOT LOOK - which the wrapper then wrote
+          # onto the release as "treat its provenance as unproven" for builds whose bytes were right.
+          # What a desktop release does carry is the commit each leg wrote beside its installer
+          # (<stem>-windows.build.txt, "# built on <image> at commit <sha>"), the Windows sidecar listing
+          # the installer's digest, and the tag. Those three are the check.
+          A=$(ls "$GITHUB_WORKSPACE/assets" 2>/dev/null || true)
+          PEXE=$(printf '%s\n' "$A" | grep -m1 -- '-x64\.exe$' || true)
+          PSIDE=$(printf '%s\n' "$A" | grep -m1 -- '-windows\.sha256$' || true)
+          PIDENT=$(printf '%s\n' "$A" | grep -m1 -- '-windows\.build\.txt$' || true)
+          if [ -n "$PEXE" ] && [ -n "$PSIDE" ] && [ -n "$PIDENT" ]; then
+            bash tools/release/provenance-step.sh "${{ inputs.tag }}" --repo "${{ github.repository }}" \
+              --asset "$(basename "$PEXE")" --sidecar "$(basename "$PSIDE")" --identity "$(basename "$PIDENT")"
+          else
+            # A release with no Windows installer has nothing this check can read, and it says so in this
+            # log rather than on the release: the wrapper writes nothing anywhere now.
+            echo "note: this release carries no Windows installer with a sidecar and a build record, so no desktop asset could be measured. Nothing was written to the release."
+          fi
 
       - name: Ask the download feed to rebuild
         if: inputs.publish == 'true'

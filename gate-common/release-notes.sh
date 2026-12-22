@@ -353,6 +353,23 @@ site_shell() {
   printf '%s\n' "$sb"
 }
 
+# note_body <product> <version> <stamp> <site> - the sentence, from its pieces.
+#
+# IT IS A FUNCTION SO THE SENTENCE CAN BE TESTED WITHOUT A RELEASE. It used to be one string per branch with
+# the pieces pasted into it, and the only way to see what it said was to publish something. Each piece is
+# its own sentence now, and the self-test calls this directly.
+note_body() {
+  local product=$1 version=$2 stamp=$3 site=$4 body
+  case "$site" in
+    committed:*) body="$product desktop $version, built from the shell $stamp in the tree it was packed from ($site)." ;;
+    *) body="$product desktop $version, built from the shell $stamp that $site was serving when this package fetched it." ;;
+  esac
+  [ -n "${BUILT_BY:-}" ] && body="$body Built by $BUILT_BY."
+  body="$body Unsigned builds; Windows SmartScreen may warn."
+  [ -n "${EXTRA_NOTE:-}" ] && body="$body $EXTRA_NOTE"
+  printf '%s' "$body"
+}
+
 cmd_write() {
   local tag product version site; shift 0
   tag="$1"; product="$2"; version="$3"; site="$4"; shift 4
@@ -364,6 +381,26 @@ cmd_write() {
   [ -n "$site" ] || {
     echo "FAIL: no site configured for this product, so the note cannot name the address this package came from. Pass the address the fetcher read - a URL, or committed:<path> for a package built from a committed tree"
     exit 1; }
+  # THE SITE FIELD IS ONE ADDRESS, because the sentence puts it inside one: "... built from the shell
+  # <stamp> that <site> was serving when this package fetched it". A caller that appended something to the
+  # address did not extend the note - it landed in the middle of that sentence, and Al-Hayat Room 1.5.70
+  # and 1.5.73 both published as "that https://... ; built by linux <sha>; mac <sha>; windows <sha> was
+  # serving when this package fetched it". Anything else the note must say gets its own field (BUILT_BY,
+  # EXTRA_NOTE) and its own sentence.
+  case "$site" in
+    committed:*) : ;;
+    *[[:space:]\;]*) echo "FAIL: the site field carries '$site', which is more than one address. The note puts this value inside the sentence '<product> desktop <version>, built from the shell <stamp> that <site> was serving when this package fetched it', so anything appended to it lands in the middle of that sentence. Pass the address alone; give anything else its own field."
+      exit 1 ;;
+  esac
+  # EVERY LEG NAMES ITS COMMIT, OR THE NOTE DOES NOT NAME THE LEGS. One leg with nothing beside it would be
+  # left out of a list that then reads as complete, which is the failure this list exists to prevent.
+  if [ -n "${BUILT_BY:-}" ]; then
+    if printf '%s\n' "$BUILT_BY" | tr ';' '\n' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' | grep -v '^$' \
+       | grep -qvE '^[A-Za-z0-9._-]+ [0-9a-f]{40}$'; then
+      echo "FAIL: BUILT_BY carries '$BUILT_BY', and every entry in it must be '<platform> <40-character commit>'. The note says what shipped, so a leg with no commit stops it rather than being dropped."
+      exit 1
+    fi
+  fi
   local tmp stamp
   tmp=$(mktemp -d)
   ensure_release "$tag" "$product" "$version"
@@ -406,11 +443,7 @@ cmd_write() {
   [ "$n" -gt 0 ] || { echo "FAIL: $tag carries no asset matching $*"; exit 1; }
 
   local body
-  case "$site" in
-    committed:*) body="$product desktop $version, built from the shell $stamp in the tree it was packed from ($site). Unsigned builds; Windows SmartScreen may warn." ;;
-    *) body="$product desktop $version, built from the shell $stamp that $site was serving when this package fetched it. Unsigned builds; Windows SmartScreen may warn." ;;
-  esac
-  [ -n "${EXTRA_NOTE:-}" ] && body="$body $EXTRA_NOTE"
+  body=$(note_body "$product" "$version" "$stamp" "$site")
   rm -rf "$tmp"
   # TWO WAYS TO WRITE, and the default is the old one until a lane has adopted the new one on purpose.
   #
@@ -793,8 +826,43 @@ if [ "${1:-}" = "--self-test" ]; then
   else
     echo "SKIP self-test: no node on this machine, so the real-asar stamp fixtures did not run"
   fi
+  # THE SENTENCE, FROM ITS PIECES. This is the defect that published: a caller appended the legs' commits
+  # to the site, and the note read "that https://... ; built by linux <sha>; mac <sha>; windows <sha> was
+  # serving when this package fetched it". Three cases: the address stays one address, the commits are their
+  # own sentence, and a leg with no commit stops the note instead of being dropped.
+  note_run() { # <name> <want rc> <want text> <site> [BUILT_BY]
+    local name=$1 want_rc=$2 want_text=$3 site=$4 bb=${5:-} out rc
+    out=$(BUILT_BY="$bb" bash "$0" note-body "Al-Hayat Room" 1.5.73 v93ee64b "$site" 2>&1) && rc=0 || rc=$?
+    n=$((n+1))
+    if [ "$rc" != "$want_rc" ]; then bad=$((bad+1)); echo "SELF-TEST FAIL $name: exit $rc, wanted $want_rc"; printf '%s\n' "$out" | sed 's/^/    /'
+    elif ! printf '%s' "$out" | grep -qF "$want_text"; then bad=$((bad+1)); echo "SELF-TEST FAIL $name: does not say '$want_text': $out"
+    else echo "PASS self-test: $name -> exit $rc, and it said why"; fi
+  }
+  note_run note-names-the-address 0 'that https://room.example was serving when this package fetched it.' 'https://room.example' ''
+  note_run note-legs-are-their-own-sentence 0 'fetched it. Built by linux 1111111111111111111111111111111111111111; mac 2222222222222222222222222222222222222222.' 'https://room.example' 'linux 1111111111111111111111111111111111111111; mac 2222222222222222222222222222222222222222'
+  # The published defect in one assertion: the address must never be followed by a commit inside its own
+  # sentence. A note that contains 'room.example;' is the merge coming back.
+  n=$((n+1))
+  if BUILT_BY='linux 1111111111111111111111111111111111111111' bash "$0" note-body "Al-Hayat Room" 1.5.73 v93ee64b 'https://room.example' 2>&1 | grep -q 'room.example;'; then
+    bad=$((bad+1)); echo "SELF-TEST FAIL note-address-not-merged: the address is followed by a commit inside its own sentence"
+  else
+    echo "PASS self-test: note-address-not-merged -> the commits are not inside the address's sentence"
+  fi
+  # A leg with no commit is refused before anything is downloaded, so the refusal costs no release write.
+  cli_run2() { # <name> <want rc> <want text> <args...>
+    local name=$1 want_rc=$2 want_text=$3; shift 3
+    local out rc
+    out=$(BUILT_BY="${BUILT_BY_TEST:-}" bash "$0" "$@" 2>&1) && rc=0 || rc=$?
+    n=$((n+1))
+    if [ "$rc" != "$want_rc" ]; then bad=$((bad+1)); echo "SELF-TEST FAIL $name: exit $rc, wanted $want_rc"; printf '%s\n' "$out" | sed 's/^/    /'
+    elif ! printf '%s' "$out" | grep -qF "$want_text"; then bad=$((bad+1)); echo "SELF-TEST FAIL $name: does not say '$want_text': $out"
+    else echo "PASS self-test: $name -> exit $rc, and it said why"; fi
+  }
+  cli_run2 site-field-is-one-address 1 'which is more than one address' write t-v1.0.0 eon 1.0.0 'https://eon.example; built by linux 1111111111111111111111111111111111111111' '*.exe'
+  BUILT_BY_TEST='linux 1111' cli_run2 built-by-refuses-a-short-commit 1 'every entry in it must be' write t-v1.0.0 eon 1.0.0 'https://eon.example' '*.exe'
+  BUILT_BY_TEST='linux 1111111111111111111111111111111111111111; mac' cli_run2 built-by-refuses-a-leg-with-no-commit 1 'every entry in it must be' write t-v1.0.0 eon 1.0.0 'https://eon.example' '*.exe'
   [ "$bad" -eq 0 ] || { echo "SELF-TEST FAILED: $bad of $n cases did not behave"; exit 1; }
-  echo "SELF-TEST PASS: $n cases - the stamp reader refuses a file it has no reader for, a package with no app.asar, a page with no build stamp and a page with two, reads the one stamp when there is one, reads a real asar and takes the page as its subject (a placeholder in a doc is named and not counted, two stamps in the page still fail and name the file), and reports a host the payload does not record as zero rather than as a failed read; the macOS sentence names the version the feed is actually serving, a feed that already has this version is refused, an unreadable feed is refused, a platform with no sentence is refused, the feed address is required rather than defaulted, and the site's shell for a version is read once: refused when the site cannot answer, reported with its reason when the site serves a different version (the package carries its own copy of the shell), read from the page's build meta when version.json names no build (which is how a site carrying an app updater's version file and a web stamp in the page is measured), and refused when neither surface names one"
+  echo "SELF-TEST PASS: $n cases - the note's sentence names the address and puts the legs' commits in their own sentence rather than inside the address's (a leg with no commit, or an address with anything appended to it, is refused before a release is read); the stamp reader refuses a file it has no reader for, a package with no app.asar, a page with no build stamp and a page with two, reads the one stamp when there is one, reads a real asar and takes the page as its subject (a placeholder in a doc is named and not counted, two stamps in the page still fail and name the file), and reports a host the payload does not record as zero rather than as a failed read; the macOS sentence names the version the feed is actually serving, a feed that already has this version is refused, an unreadable feed is refused, a platform with no sentence is refused, the feed address is required rather than defaulted, and the site's shell for a version is read once: refused when the site cannot answer, reported with its reason when the site serves a different version (the package carries its own copy of the shell), read from the page's build meta when version.json names no build (which is how a site carrying an app updater's version file and a web stamp in the page is measured), and refused when neither surface names one"
   exit 0
 fi
 
@@ -806,5 +874,6 @@ case "${1:-}" in
   body-shell) shift; body_shell_of "${1:-}" ;;
   recorded-address) shift; recorded_address "${1:-}" ;;
   site-shell) shift; site_shell "$@" ;;
-  *) echo "usage: $0 stamp FILE [HOST] | write TAG PRODUCT VERSION SITE PATTERN... | check TAG | missing PRODUCT VERSION PLATFORM | body-shell TAG | site-shell VERSION SITE [KIND] | recorded-address SITE" >&2; exit 2 ;;
+  note-body) shift; note_body "$@" ;;
+  *) echo "usage: $0 stamp FILE [HOST] | write TAG PRODUCT VERSION SITE PATTERN... | check TAG | missing PRODUCT VERSION PLATFORM | body-shell TAG | site-shell VERSION SITE [KIND] | recorded-address SITE | note-body PRODUCT VERSION STAMP SITE" >&2; exit 2 ;;
 esac

@@ -12,10 +12,12 @@
 #
 # usage: verify-release-exact.sh --tag lucid-android-v1.10.2 [--repo owner/name] [--asset NAME] [--dir DIR]
 #        [--sidecar NAME]   the digest's own asset name; defaults to <asset>.sha256
+#        [--identity NAME]  an asset that records the commit the build wrote about itself, for a
+#                           release whose installer cannot be opened as an APK (a desktop build)
 # exit: 0 all three agree / 1 they disagree (each line names both values) / 3 could not look
 set -u
 
-TAG=""; REPO="${GITHUB_REPOSITORY:-}"; ASSET=""; DIR=""; SIDECAR=""
+TAG=""; REPO="${GITHUB_REPOSITORY:-}"; ASSET=""; DIR=""; SIDECAR=""; IDENTITY_ASSET=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --tag) TAG="$2"; shift 2;;
@@ -23,6 +25,7 @@ while [ $# -gt 0 ]; do
     --asset) ASSET="$2"; shift 2;;
     --dir) DIR="$2"; shift 2;;
     --sidecar) SIDECAR="$2"; shift 2;;
+    --identity) IDENTITY_ASSET="$2"; shift 2;;
     --selftest) SELFTEST=yes; shift;;
     *) echo "unknown argument: $1" >&2; exit 3;;
   esac
@@ -134,7 +137,11 @@ verify() { # tag repo asset dir sidecar
   # "# built on <image>/<build> at commit <sha>", and on 10 Dec a reader that took the first line's first
   # field read "#" and refused a release whose bytes were right. A sidecar is a list of hashes; the first
   # one in it is the hash. Blank lines and lines starting with # are not entries.
-  want=$(awk '$1 ~ /^[0-9a-fA-F]{64}$/ {print $1; exit}' "$dir/$sc")
+  # A DESKTOP SIDECAR CARRIES SEVERAL FILES. The Windows sidecar lists the installer, latest.yml and the
+  # build record, so the first hash in it is not necessarily this asset's - prefer the line that names this
+  # asset, and fall back to the first hash only for the one-file sidecars the Android lane ships.
+  want=$(awk -v a="$(basename "$asset")" '$1 ~ /^[0-9a-fA-F]{64}$/ && ($2 == a || $2 == "*" a) {print $1; exit}' "$dir/$sc")
+  [ -n "$want" ] || want=$(awk '$1 ~ /^[0-9a-fA-F]{64}$/ {print $1; exit}' "$dir/$sc")
   if [ -z "$want" ]; then
     couldnot "$sc carries no hash line, so the asset has nothing to be checked against"
   fi
@@ -154,6 +161,31 @@ verify() { # tag repo asset dir sidecar
   # and the read's exit status are both checked, and an unreadable declaration is COULD-NOT-LOOK rather
   # than "this product declares nothing" - which would quietly turn a product that promises an identity
   # into one that never promised any.
+  # 4a. A DESKTOP RELEASE HAS NO APK TO OPEN, so before this the whole check answered COULD NOT LOOK on
+  # every desktop release - and provenance-step.sh printed that as an accusation on a public page ("treat
+  # its provenance as unproven") for builds whose bytes were right. The desktop legs write the commit they
+  # built into <stem>-windows.build.txt, and that file is on the release beside the installer, so it is
+  # what this reads when the caller names it. The digest in step 3 is still the installer's own.
+  if [ -n "$IDENTITY_ASSET" ]; then
+    gh release download "$tag" --repo "$repo" --pattern "$IDENTITY_ASSET" --dir "$dir" --clobber >/dev/null 2>&1 \
+      || couldnot "the identity asset $IDENTITY_ASSET could not be downloaded from $tag, so the commit the build recorded was not measured"
+    local dcommit
+    dcommit=$(sed -n 's/.* at commit \([0-9a-fA-F]\{40\}\).*/\1/p' "$dir/$IDENTITY_ASSET" | head -1)
+    [ -n "$dcommit" ] || couldnot "$IDENTITY_ASSET carries no 'at commit <sha>', so the commit it was built from was not measured"
+    echo "the build recorded commit $dcommit in $IDENTITY_ASSET"
+    if [ "$dcommit" != "$sha" ]; then
+      fail "tag $tag names commit $sha and $IDENTITY_ASSET says it was built from $dcommit"
+    fi
+    local tagver_d; tagver_d=$(printf '%s' "$tag" | sed -n 's/.*-v\([0-9][0-9.]*\)$/\1/p')
+    [ -n "$tagver_d" ] && echo "tag $tag carries version $tagver_d"
+    if [ "$FAILED" -ne 0 ]; then
+      echo "RESULT: the tag and the commit this release records for its own build do not name one fact. This release does not prove what it carries."
+      return 1
+    fi
+    echo "RESULT: tag $tag, commit $sha, asset $asset ($got) and the commit $IDENTITY_ASSET records all agree."
+    return 0
+  fi
+
   local ident commit version ipath ideclared fam jrc
   command -v jq >/dev/null 2>&1 || couldnot "jq is not installed, so products.json's identity declaration was not read"
   [ -r "$IDENTITY_JSON" ] || couldnot "products.json is not readable at $IDENTITY_JSON, so the identity declaration was not read"
@@ -323,13 +355,43 @@ STUBEOF
   grep -q 'and this release is not a draft' /tmp/vre.out || { echo "FAIL the published case says the draft route does not apply to it"; tail -3 /tmp/vre.out; failed=$((failed+1)); }
   rm -f "$FIX/ref404"
 
+  # A DESKTOP RELEASE HAS NO APK, so the identity comes from the build record the leg wrote beside the
+  # installer and the digest from the Windows sidecar. Three endings, all measured: agree, disagree, and
+  # nothing to read. The disagreeing case is the one that matters - it is the only reason to have this
+  # path at all - so it is planted here rather than trusted.
+  dsetup() { # <commit the build record names> <commit the tag names>
+    rm -f "$FIX"/*
+    printf 'not a real installer\n' > "$FIX/ROOM-1.0.0-x64.exe"
+    local s; s=$(sha256sum "$FIX/ROOM-1.0.0-x64.exe" | cut -d' ' -f1)
+    printf '%s *ROOM-1.0.0-x64.exe\n%s *latest.yml\n' "$s" "$s" > "$FIX/ROOM-1.0.0-windows.sha256"
+    printf '# built on win22/20261213.394.1 at commit %s\n' "$1" > "$FIX/ROOM-1.0.0-windows.build.txt"
+    printf '%s' "{\"tag_name\":\"room-desktop-v1.0.0\",\"draft\":false,\"assets\":[{\"name\":\"ROOM-1.0.0-x64.exe\"},{\"name\":\"ROOM-1.0.0-windows.sha256\"},{\"name\":\"ROOM-1.0.0-windows.build.txt\"}]}" > "$FIX/release.json"
+    printf '%s' "{\"object\":{\"type\":\"commit\",\"sha\":\"$2\"}}" > "$FIX/ref.json"
+  }
+  runx() { ( PATH="$STUB:$PATH" verify "$@" >/tmp/vre.out 2>&1 ); echo $?; }
+  dsetup "$C" "$C"
+  rc=$(IDENTITY_ASSET=ROOM-1.0.0-windows.build.txt runx room-desktop-v1.0.0 x/y ROOM-1.0.0-x64.exe "$(mktemp -d)" ROOM-1.0.0-windows.sha256)
+  [ "$rc" = 0 ] || { echo "FAIL a desktop release whose build record names the tag's commit must pass -> $rc"; tail -3 /tmp/vre.out; failed=$((failed+1)); }
+  # The sidecar lists latest.yml too; the digest read must be the installer's, not the first line's neighbour.
+  grep -q "asset ROOM-1.0.0-x64.exe: $(sha256sum "$FIX/ROOM-1.0.0-x64.exe" | cut -d' ' -f1)" /tmp/vre.out \
+    || { echo "FAIL the desktop digest was not read from the line naming the installer"; tail -3 /tmp/vre.out; failed=$((failed+1)); }
+  dsetup "$D" "$C"
+  rc=$(IDENTITY_ASSET=ROOM-1.0.0-windows.build.txt runx room-desktop-v1.0.0 x/y ROOM-1.0.0-x64.exe "$(mktemp -d)" ROOM-1.0.0-windows.sha256)
+  [ "$rc" = 1 ] || { echo "FAIL a desktop build record naming another commit must refuse -> $rc"; tail -3 /tmp/vre.out; failed=$((failed+1)); }
+  grep -q "names commit $C and ROOM-1.0.0-windows.build.txt says it was built from $D" /tmp/vre.out \
+    || { echo "FAIL the desktop refusal names both commits"; tail -3 /tmp/vre.out; failed=$((failed+1)); }
+  dsetup "$C" "$C"
+  rm -f "$FIX/ROOM-1.0.0-windows.build.txt"
+  rc=$(IDENTITY_ASSET=ROOM-1.0.0-windows.build.txt runx room-desktop-v1.0.0 x/y ROOM-1.0.0-x64.exe "$(mktemp -d)" ROOM-1.0.0-windows.sha256)
+  [ "$rc" = 3 ] || { echo "FAIL a desktop release with no build record is COULD-NOT-LOOK -> $rc"; tail -3 /tmp/vre.out; failed=$((failed+1)); }
+
   setup "$C" 1.10.2 '{"object":{"type":"commit","sha":"'$C'"}}'
   printf '#!/usr/bin/env bash\necho "gh: 404" >&2\nexit 1\n' > "$STUB/gh"; chmod +x "$STUB/gh"
   rc=$(run lucid-android-v1.10.2); [ "$rc" = 3 ] || { echo "FAIL an unreadable release is COULD-NOT-LOOK -> $rc"; failed=$((failed+1)); }
 
   rm -rf "$STUB" "$FIX"
   if [ "$failed" -gt 0 ]; then echo "selftest FAILED: $failed case(s)"; exit 1; fi
-  echo "selftest passed: agreeing release passes (plain and annotated tag); a DRAFT with no tag ref passes on its own target_commitish, refuses when that names another commit, and is COULD-NOT-LOOK when it names a branch - and a published release whose ref cannot be read is still COULD-NOT-LOOK; a sidecar opening with a \"# built on\" header still passes and one with no hash line is COULD-NOT-LOOK; another commit, another version and wrong bytes refuse and name both values; no checksum and an unreadable release are COULD-NOT-LOOK"
+  echo "selftest passed: agreeing release passes (plain and annotated tag); a DRAFT with no tag ref passes on its own target_commitish, refuses when that names another commit, and is COULD-NOT-LOOK when it names a branch - and a published release whose ref cannot be read is still COULD-NOT-LOOK; a sidecar opening with a \"# built on\" header still passes and one with no hash line is COULD-NOT-LOOK; another commit, another version and wrong bytes refuse and name both values; no checksum and an unreadable release are COULD-NOT-LOOK; and a DESKTOP release is measured from the build record the leg wrote beside the installer - agreeing passes, a record naming another commit refuses naming both, and a release with no record is COULD-NOT-LOOK"
   exit 0
 fi
 
