@@ -101,9 +101,9 @@ excluded, report_exclusions = _fetch_rules()
 # is, the host says which page it serves, and the two have to agree. The bytes are recorded in
 # build-identity.json for the package to prove what it wrapped, and are also compared whenever the pin's own
 # stamp is the one being cut - so a cut whose page bytes moved without the stamp moving is still refused.
-PINNED_SHA256 = 'f0967c2f00e27a4caedbda611d0b115765ebbf5f8adc0fd6774171316458d2c6'
+PINNED_SHA256 = 'f898be8d01d5685bff9b9ef18e560fc6608e7992c3f93fd12acd10c73c36cea8'
 PINNED_BYTES = 2461
-PINNED_STAMP = 'alhayat-room-web-1.5.76'
+PINNED_STAMP = 'alhayat-room-web-1.5.77'
 
 
 def wanted_stamp():
