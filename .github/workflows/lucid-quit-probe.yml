@@ -97,16 +97,9 @@ jobs:
           # what the first run of this probe did.
           dpkg-deb -c "$DEB" >/tmp/contents.txt 2>/dev/null || true
           EXEC=$(awk '/\.\/opt\/.*\/[a-z-]+$/ {print $6; exit}' /tmp/contents.txt)
-          # dpkg-deb lists every path relative to the filesystem root (""./opt/...""), so -x has to be asked
-          # about the absolute path. Checked as written, it resolved against the runner's cwd and this probe
-          # refused all three of its runs with "not at ./opt/LUCID/lucid-desktop" before it started anything.
-          if [ -n "$EXEC" ]; then EXEC="/${EXEC#./}"; else EXEC=/opt/LUCID/lucid-desktop; fi
-          [ -x "$EXEC" ] || {
-            echo "FAIL: the installed app is not at $EXEC, so there is nothing to start"
-            echo "== the paths this deb does carry"
-            awk '$6 ~ /^\.\/(opt|usr)/ {print $6}' /tmp/contents.txt | head -10
-            exit 1
-          }
+          EXEC=${EXEC#./}
+          [ -n "$EXEC" ] || EXEC=/opt/LUCID/lucid-desktop
+          [ -x "$EXEC" ] || { echo "FAIL: the installed app is not at $EXEC, so there is nothing to start"; exit 1; }
           echo "exec: $EXEC"
           export DISPLAY=:99
           Xvfb :99 -screen 0 1440x900x24 >/tmp/xvfb.log 2>&1 &
