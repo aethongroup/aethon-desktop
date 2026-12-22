@@ -197,7 +197,14 @@ jobs:
             echo "pack download attempt $a failed; retrying in 15s"; sleep 15
           done
           test "$ok" = "1" || { echo "FAIL: the web pack $PACK could not be downloaded, so the package would carry the repo's copy of the app rather than the bytes the site serves"; exit 1; }
-          ( cd /tmp/pl && sha256sum -c SHA256SUMS.txt ) || { echo "FAIL: $PACK's own SHA256SUMS.txt does not match the bytes that were downloaded, so this is not the pack it claims to be"; exit 1; }
+          # VERIFY THE ARTIFACT THIS STEP UNPACKS, BY ITS OWN LINE. The sums file covers every asset of the
+          # release - the zip and the descriptor too - and checking it whole fails on files this step never
+          # downloaded: measured 2026-12-22 on run 51165291333, "forge-web-v9f397b3.json: FAILED open or read"
+          # and "forge-web-v9f397b3.zip: FAILED open or read", which read as a corrupt pack when it was a
+          # check asking about bytes nobody fetched. One line, one file, and a refusal if the line is absent.
+          SUM=$(grep -E "[[:space:]]\*?$PACK\.tar\.gz$" /tmp/pl/SHA256SUMS.txt | head -1 || true)
+          test -n "$SUM" || { echo "FAIL: $PACK's SHA256SUMS.txt carries no line for $PACK.tar.gz, so the tarball this step unpacks has no stated digest and cannot be verified"; exit 1; }
+          ( cd /tmp/pl && printf '%s\n' "$SUM" | sha256sum -c - ) || { echo "FAIL: the $PACK.tar.gz digest does not match the one $PACK's own SHA256SUMS.txt states, so this is not the pack it claims to be"; exit 1; }
           rm -rf /tmp/plx && mkdir -p /tmp/plx && tar xzf "/tmp/pl/$PACK.tar.gz" -C /tmp/plx
           test -f /tmp/plx/index.html || { echo "FAIL: $PACK carries no index.html at the root of its tree, so there is nothing to wrap"; exit 1; }
           cp -a /tmp/plx/. work/app/
