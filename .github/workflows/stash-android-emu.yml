@@ -219,7 +219,9 @@ jobs:
             APK_ABIS=$(tr -s '[:space:]' ' ' < "$ABIS_FILE" | sed 's/ $//')
             echo "the ABIs come from the build's own stash-abis.txt: $APK_ABIS"
           else
-            APK_ABIS=$(unzip -l stash.apk | grep -oE 'lib/[^/]+/' | sed 's|lib/||;s|/||' | sort -u | tr '\n' ' ')
+            # unzip is not on this runner: the first real run of this workflow (50983679454, 2026-12-22) died here
+            # with exit 127 and printed nothing about ABIs. python3 is on the image and reads a zip without it.
+            APK_ABIS=$(python3 -c "import zipfile;print(' '.join(sorted({n.split('/')[1] for n in zipfile.ZipFile('stash.apk').namelist() if n.startswith('lib/') and n.count('/')>=2})))")
             echo "no stash-abis.txt in the artifact, so the ABIs were read out of the APK itself"
           fi
           DEV_ABI=$(adb shell getprop ro.product.cpu.abi 2>/dev/null | tr -d '\r' | tail -1)
