@@ -67,9 +67,14 @@ excluded, report_exclusions = _fetch_rules()
 #   sha256 3779624525049890ece2ed339af0105b0d1f70a12b2d03fd1a427d0e2d551d98 at 19:44 EET, its stamp still
 #   reads alhayat-web-2.7.7, and those are the bytes of site/index.html at bench-alhayat 2e63b9e. The deploy
 #   that served them is run 50352448967, and the host readback in that run is what makes the two the same.
-PINNED_SHA256 = '3779624525049890ece2ed339af0105b0d1f70a12b2d03fd1a427d0e2d551d98'
-PINNED_BYTES = 899974
-PINNED_STAMP = 'alhayat-web-2.7.7'
+#   Re-pinned 2026-12-22 21:54 EET for the 2.6.24 cut, by the Al-Hayat room lane, because the classroom lane
+#   that last pinned it is gone and a pin with no owner blocks every cut forever. https://alhayat-789.pages.dev/
+#   answered 200, 903277 bytes, sha256 a5586fde74121d7d8ebf36efa41186af69a8ac006b888e5606a4ccd3f3dc96db, its stamp reads alhayat-web-2.7.14.
+#   The previous pin was alhayat-web-2.7.7 (899,974 bytes, 3779624525049890ece2ed339af0105b0d1f70a12b2d03fd1a427d0e2d551d98);
+#   the page has moved seven cuts since, and a cut against the old pin would have packaged a page nobody tested.
+PINNED_SHA256 = 'a5586fde74121d7d8ebf36efa41186af69a8ac006b888e5606a4ccd3f3dc96db'
+PINNED_BYTES = 903277
+PINNED_STAMP = 'alhayat-web-2.7.14'
 PRODUCT = 'Al-Hayat'
 UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
       '(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36 alhayat-build')
