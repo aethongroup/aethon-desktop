@@ -39,9 +39,12 @@ def verdict(candidate, previous, ceiling, where=""):
             line += ". That ceiling is a ceiling on this machine's behaviour, not a claim about a phone: it rests on %s" % where
         return 0, line
     if previous is None:
-        return 1, ("the platform splash was released %d ms after the app drew its own opening mark, past the %d ms ceiling, "
-                   "and the previous build was NOT measured on this runner, so this reading is judged against the ceiling "
-                   "alone - the fallback, said out loud" % (candidate, ceiling))
+        # THE FALLBACK'S OWN SENTENCE, and it must not be mistaken for the absent-artifact sentence the airplane rows print.
+        # This one says a NUMBER is missing; that one says the APK was missing. A reader should never have to work out which.
+        return 1, ("FALLBACK, NO COMPARISON: the platform splash was released %d ms after the app drew its own opening mark, "
+                   "past the %d ms ceiling, and the PREVIOUS BUILD'S OPENING GAP WAS NOT MEASURED on this runner (that is a "
+                   "missing number, not a missing APK), so this reading is judged against the ceiling alone"
+                   % (candidate, ceiling))
     if previous <= 0:
         return 1, ("the platform splash was released %d ms after the app drew its own opening mark, past the %d ms ceiling, "
                    "and the previous build's own gap read %d ms on this runner, which is not a number to compare against"
@@ -55,11 +58,17 @@ def verdict(candidate, previous, ceiling, where=""):
                    "measured in the same run on the same emulator read %d ms: %d%% worse, past both the %d%% band and the "
                    "%d ms ceiling. The splash is outliving the app's paint by more on this build than on the one in the shop"
                    % (candidate, previous, worse, BAND_PCT, ceiling))
+    # WHAT THIS GREEN MEANS, IN ITS OWN WORDS. The band absorbs a real regression as well as machine noise: 448 against a
+    # previous build at 448 passes, and so does 620 against 448. That is the deliberate trade - a band narrow enough to
+    # catch a 40%-scale slowdown would fail on a noisy machine every other run - but the sentence may never let a reader
+    # conclude the app got faster or is as fast as it was. It says "within the band", and it says what the band cannot see.
     return 0, ("the platform splash was released %d ms after the app drew its own opening mark, and the previous build "
-               "measured in the same run on the same emulator read %d ms (%+d%%): both are past the %d ms ceiling, so this "
-               "machine's own handover has moved and the reading is about the machine - the comparison the row exists for "
-               "was made on one machine, and this build is not worse than the one in the shop"
-               % (candidate, previous, worse, ceiling))
+               "measured in the same run on the same emulator read %d ms (%+d%%): both are past the %d ms ceiling, and this "
+               "build is WITHIN %d%% OF THE PREVIOUS BUILD ON THIS MACHINE - not as fast as it was, and not measured as "
+               "faster. A slowdown of up to %d%% against the previous build would read the same way on this row, so this "
+               "green says the two numbers came from one machine and the candidate is not more than %d%% worse; it does not "
+               "say the handover is quick"
+               % (candidate, previous, worse, ceiling, BAND_PCT, BAND_PCT, BAND_PCT))
 
 
 def self_test():
@@ -81,6 +90,11 @@ def self_test():
     ok("inside the ceiling passes with no previous number", code == 0 and "inside the 400 ms ceiling" in line)
     code, line = verdict(448, 430, 400)
     ok("past the ceiling with the previous build past it too passes", code == 0 and "both are past" in line)
+    ok("that green says WITHIN the band, never as fast as it was",
+       "WITHIN 40% OF THE PREVIOUS BUILD ON THIS MACHINE" in line and "not as fast as it was" in line and "as fast as it was." not in line)
+    code, line = verdict(620, 448, 400)
+    ok("a 138% reading inside the band still passes, and the sentence says a slowdown would read the same",
+       code == 0 and "A slowdown of up to 40%" in line)
     code, line = verdict(448, 448, 400)
     ok("identical numbers on one machine pass", code == 0 and "+0%" in line)
     code, line = verdict(448, 120, 400)
@@ -90,7 +104,8 @@ def self_test():
     code, line = verdict(561, 400, 400)
     ok("more than 40 percent worse fails", code == 1)
     code, line = verdict(448, None, 400)
-    ok("past the ceiling with no previous number fails and says the fallback", code == 1 and "fallback, said out loud" in line)
+    ok("past the ceiling with no previous number fails and says the fallback",
+       code == 1 and "FALLBACK, NO COMPARISON" in line and "missing number, not a missing APK" in line)
     code, line = verdict(None, 120, 400)
     ok("no candidate number is could-not-run", code == 3)
     code, line = verdict(-12, 120, 400)

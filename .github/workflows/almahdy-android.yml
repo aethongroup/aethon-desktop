@@ -439,6 +439,7 @@ jobs:
           bash almahdy-android-src/gate/prev-measure.sh --self-test
           bash almahdy-android-src/gate/prev-gap.sh --self-test
           python3 almahdy-android-src/gate/opening-gap-verdict.py --self-test
+          bash almahdy-android-src/gate/tests/airplane-decoupled-test.sh
           # What the adaptive foreground is, against the release on the route. The line goes into the release body, so
           # the sentence a person reads about the icon is the check's own, not a description of it. A cut that claims
           # the icon changed cannot ship a foreground identical to the last release's.
@@ -1760,7 +1761,7 @@ jobs:
           script: |
             set -e
             APK=$(find apk -name '*.apk' | head -1)
-            test -n "$APK" || { echo "COULD-NOT-RUN: no APK in the artifact, so neither airplane row was measured"; exit 3; }
+            test -n "$APK" || { echo "COULD-NOT-RUN: the APK this job reads is not there (no .apk under apk/), so neither airplane row was measured. That is the ARTIFACT being absent, not a number going unmeasured - the opening row's fallback sentence is a different sentence for a different thing."; exit 3; }
             bash almahdy-android-src/gate/airplane.sh --case cached --apk "$APK" --version "${{ inputs.version }}" --out ev-airplane
             bash almahdy-android-src/gate/airplane.sh --case first --apk "$APK" --version "${{ inputs.version }}" --out ev-airplane
       - name: Say what the two rows measured, without publishing it
