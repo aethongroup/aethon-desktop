@@ -1242,7 +1242,14 @@ jobs:
   mac:
     needs: [dispatch-guard]
     # A release builds all three; finishing a release whose other legs already published builds one.
-    if: inputs.platforms == 'all' || inputs.platforms == 'mac'
+    # AND A RELEASE DECLARED FINISHED-WITHOUT-MACOS DOES NOT SCHEDULE THE LEG AT ALL. allow_missing said the
+    # release may be finished without macOS, and then the job was still gated only on platforms - so on
+    # 2026-12-22/23 the mac leg queued on macos-15-intel with no runner offered, the matrix could never
+    # complete, and ferry-v0.1.20 sat as a draft for hours after windows and linux had both built. A queued
+    # leg is a wall, not a failure: nothing times out, nothing turns red, the run just waits. An input that
+    # says "may be missing" has to mean the leg is not scheduled, or it is an input that lies. The finalize
+    # job is `if: always()`, so it still runs and states the hole through mac_unrun_note.
+    if: (inputs.platforms == 'all' || inputs.platforms == 'mac') && inputs.allow_missing != 'mac'
     runs-on: ${{ inputs.mac_runner != '' && inputs.mac_runner || 'macos-15-intel' }}
     timeout-minutes: 60
     steps:
