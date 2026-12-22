@@ -151,7 +151,14 @@ jobs:
             exit 0
           fi
           LIVE=$(curl -fsS --max-time 45 "$SITE/version.json" || true)
-          SERVED_COMMIT=$(printf '%s' "$LIVE" | jq -r '.source_commit // empty' 2>/dev/null || true)
+          # Two names for the same fact. LUCID's page is stamped by tools/release/lucid-stamp.mjs, which writes
+          # version.json down to the fields it owns and names the tree it was built from in "commit"; the other
+          # products' pages carry "source_commit". On 2026-12-22 this step refused lucid 1.10.112 with
+          # "version.json names no source_commit" against a site that names its commit plainly, so it now reads
+          # either name and prints which one it used. A file that names neither is still a refusal: an unnamed
+          # tree is the provenance hole this step exists to close.
+          SERVED_COMMIT=$(printf '%s' "$LIVE" | jq -r '.source_commit // .commit // empty' 2>/dev/null || true)
+          COMMIT_FIELD=$(printf '%s' "$LIVE" | jq -r 'if .source_commit then "source_commit" elif .commit then "commit" else "none" end' 2>/dev/null || echo none)
           SERVED_BUILD=$(printf '%s' "$LIVE" | jq -r '.build // empty' 2>/dev/null || true)
           RUN_COMMIT="${GITHUB_SHA:-}"
           if [ -z "$SERVED_COMMIT" ]; then
@@ -160,7 +167,7 @@ jobs:
             echo "COULD-NOT-RUN: $SITE/version.json names no source_commit (read: ${LIVE:-nothing}), so which code the site serves is unknown and the trees were not moved"
             exit 3
           fi
-          echo "the site serves build ${SERVED_BUILD:-unknown} at commit $SERVED_COMMIT; this run is at $RUN_COMMIT"
+          echo "the site serves build ${SERVED_BUILD:-unknown} at commit $SERVED_COMMIT (read from $COMMIT_FIELD); this run is at $RUN_COMMIT"
           # A WORKTREE, not a checkout: this chain commits the version bump afterwards and refuses to do it on
           # a dirty tree, so moving files inside the working tree would stop the run at the next step for a
           # reason that has nothing to do with the payload. The served trees are materialised beside the
