@@ -17,8 +17,9 @@
  */
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, cpSync, rmSync, existsSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, dirname, resolve } from 'node:path';
+import { join, dirname, resolve, basename } from 'node:path';
 
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
@@ -33,9 +34,22 @@ const here = dirname(new URL(import.meta.url).pathname);
    about a tree it never looked at. The workflow only ever passes lucid-web, so nothing was wrong in CI; the
    next person to point it somewhere else would have been told the invariant held. It refuses that now, and
    names the check that does cover the other products. */
-if (dir !== resolve('lucid-web')) {
-  console.error(`COULD-NOT-RUN: --dir ${dir} is not LUCID's tree. This check derives with LUCID's descriptor and stamps with lucid-stamp.mjs, so pointing it at another product would measure LUCID over that tree's bytes and report that the invariant holds. For any other product: node tests/build-id-fleet.mjs --product <name>.`);
-  process.exit(3);
+/* LUCID's tree is identified by what it says it is, not by where it sits. The path test this replaces
+   refused the payload chain on 2026-12-22: release-payload.yml materialises the tree the site serves at
+   /tmp/served-tree/lucid-web and runs this check there, and "/tmp/served-tree/lucid-web is not LUCID's tree"
+   stopped the pack of a tree that was LUCID's own bytes, byte for byte. The refusal was written to stop the
+   check being pointed at another PRODUCT's tree - a real defect, measured on PRISM - and a copy of LUCID's
+   tree at another path is not that. So: the directory must be named lucid-web and its version.json must name
+   the product lucid. A tree that cannot say which product it is still refuses, which is the case the guard
+   was for. */
+{
+  const base = basename(dir);
+  let product = null;
+  try { product = JSON.parse(readFileSync(join(dir, 'version.json'), 'utf8')).product || null; } catch (e) { product = null; }
+  if (base !== 'lucid-web' || product !== 'lucid') {
+    console.error(`COULD-NOT-RUN: --dir ${dir} is not LUCID's tree (directory name ${JSON.stringify(base)}, version.json names ${JSON.stringify(product)}). This check derives with LUCID's descriptor and stamps with lucid-stamp.mjs, so pointing it at another product would measure LUCID over that tree's bytes and report that the invariant holds. For any other product: node tests/build-id-fleet.mjs --product <name>.`);
+    process.exit(3);
+  }
 }
 
 const idOf = (d) => execFileSync('python3', [join(here, '..', 'tools', 'release', 'build-id.py'), 'lucid', '--from-tree', d], { encoding: 'utf8' }).trim();
