@@ -626,10 +626,29 @@ def main():
                 stopped_at = stopped_at or ("links: %d proven, %d attempted, stopping at the bound"
                                             % (sum(PROVEN.values()), attempted))
                 break
+    # THE CACHE IS BOUNDED BY ITS OWN WINDOW. Measured 2026-12-22 22:05 on main's question about the
+    # "cached=41 assumed" line: the file held 311 entries, 216 of them older than the 24 h window - entries
+    # that can never be assumed again, because a row dies on age, and are kept for ever because every new tag
+    # is a new key. A cache that grows without a bound turns a checker into a memory of a checker. So an
+    # entry outside the window is dropped at save time, and the count is printed: what is held after a pass
+    # is what this window can still assume, and nothing else.
+    pruned = 0
+    try:
+        horizon = int(time.time()) - int(CACHE_HOURS * 3600)
+        for k in [k for k, v in cache.items()
+                  if isinstance(v, dict) and int(v.get("at") or 0) < horizon]:
+            cache.pop(k, None)
+            pruned += 1
+    except Exception:
+        pruned = 0
     try:
         json.dump(cache, open(CACHE, "w"), indent=2, sort_keys=True)
     except Exception:
         pass
+    if pruned:
+        print(f"INFO cache pruned={pruned} entry(ies) older than {CACHE_HOURS:.0f}h, {len(cache)} held - an entry "
+              f"outside the window can never be assumed again, so keeping it only makes the file a memory of "
+              f"a checker")
     print(f"INFO links fresh={len(fresh)} cached={cached} (cache {CACHE_HOURS:.0f}h)")
     for line in moved:
         print(f"INFO cache entry not assumed, re-proving it: {line}")
