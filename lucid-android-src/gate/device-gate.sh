@@ -344,7 +344,7 @@ wait_for_paint() {
 # check is the distance between the keyboard's top edge and the composer's bottom edge, with a tolerance and
 # two named failures. A frame a person reads once is not a check.
 keyboard_above_check() {
-  local frame="$OUT/_kb-${CSSW}.raw" rc=0 cb dpr
+  local frame="$OUT/_kb-${CSSW}.png" rc=0 cb dpr   # screencap -p writes PNG; the name says so now
   adb_t exec-out screencap -p > "$frame" 2>/dev/null
   if [ ! -s "$frame" ]; then
     note "COULD-NOT-RUN: the keyboard-up frame for ${CSSW} CSS px came back empty, so whether the composer sits on the keyboard was not measured"

@@ -57,17 +57,26 @@ def _parse_ppm(data):
 
 
 def read_ppm(path):
-    """A P6 PPM, because ImageMagick is on the runner and PIL may not be."""
+    """A P6 PPM, because ImageMagick is on the runner and PIL may not be.
+
+    THE FILE IS READ BY ITS CONTENT, NOT BY ITS NAME. The gate wrote a PNG under a .raw name, and
+    ImageMagick decides a file's format from the extension: on 2026-12-22 that made this function return
+    None and the check reported COULD-NOT-RUN on a frame that was perfectly readable (run 51121292916).
+    The magic bytes now say what the file is, so a name can never decide whether a measurement happens.
+    """
     try:
-        if open(path, 'rb').read(2) == b'P6':
-            return _parse_ppm(open(path, 'rb').read())
+        head = open(path, 'rb').read(8)
     except OSError:
         return None
+    if head[:2] == b'P6':
+        return _parse_ppm(open(path, 'rb').read())
+    # PNG, whatever the file is called.
+    src = ('png:' + path) if head[:8] == b'\x89PNG\r\n\x1a\n' else path
     with tempfile.TemporaryDirectory() as td:
         out = os.path.join(td, 'f.ppm')
-        r = subprocess.run(['magick', path, '-alpha', 'off', out], capture_output=True)
+        r = subprocess.run(['magick', src, '-alpha', 'off', out], capture_output=True)
         if r.returncode != 0:
-            r = subprocess.run(['convert', path, '-alpha', 'off', out], capture_output=True)
+            r = subprocess.run(['convert', src, '-alpha', 'off', out], capture_output=True)
         if r.returncode != 0 or not os.path.exists(out):
             return None
         return _parse_ppm(open(out, 'rb').read())
