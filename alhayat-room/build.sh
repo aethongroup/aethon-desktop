@@ -10,6 +10,11 @@ for f in deploy/src/*.js; do node --check "$f" || { echo "FAIL: $f does not pars
 node check/routes.mjs
 node check/two-writers.mjs
 node check/chat-section.mjs
+# NO LIST INHERITS A SURFACE IT DID NOT ASK FOR. Twice on 2026-12-23 a shared rule landed on a list it was never
+# written for, the second time putting a 140px card on the oldest message in the office thread. The rule now
+# requires .lead, every list declares lead or plain, and this check fails the build when one does not - with its
+# own planted cases, because a check that has never caught anything is a check nobody knows the shape of.
+node check/lead-row.mjs --self-test
 rm -rf deploy/public
 cp -r app deploy/public
 # TWO FILES, TWO WRITERS, ONE SERVED DOCUMENT.

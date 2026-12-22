@@ -1,9 +1,9 @@
 {
- "version": "1.5.139",
- "webVersion": "1.5.139",
+ "version": "1.5.140",
+ "webVersion": "1.5.140",
  "date": "2026-12-23",
  "notes": {
-  "ar": "أول رسالة في مكتب الطالب كانت بتترسم زي كارت كبير ١٤٠ بكسل وباقي الرسايل ٦٨ - دلوقتي كل الرسايل بنفس الوزن، وقايمة المواد زي ما هي.",
-  "en": "The first message in the student's office was drawn as a 140px card while every other message was 68 - the thread is one weight now, and the subject list is unchanged."
+  "ar": "القايمة بقت بتقول لو عايزة صف أول كبير ولا لأ، ومفيش قايمة بتاخد شكل من غير ما تطلبه - وcheck بيفشل البيلد لو قايمة سكتت.",
+  "en": "A list now says whether it wants a lead row, and no list takes a surface it did not ask for - a check fails the build if a list stays silent."
  }
 }

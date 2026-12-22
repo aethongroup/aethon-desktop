@@ -947,7 +947,7 @@ function viewSubjects() {
     <button class="btn-sm quiet" data-go="classroom">${t("classroom_open")}</button>
   </section>` : ""}
   <div class="second one">
-  <section class="sect srows">
+  <section class="sect srows lead">
   ${window.CONTENT.subjects.map((s, i) => {
     const d = subjDetail(s);
     /* A ROW, NOT A CARD. Six cards of the same weight under one hero is the defect: the reader gets no entry point
@@ -1140,7 +1140,7 @@ function viewProgress() {
   return `<div class="hd"><div><h1>${t("progress")}</h1></div></div>
   ${hero}
   <div class="second one">
-  <section class="sect srows">
+  <section class="sect srows lead">
   ${window.CONTENT.subjects.map((s) => {
     const d = subjDetail(s);
     return `<div class="srow" data-go="subject/${s.id}">
@@ -1155,7 +1155,7 @@ function viewProgress() {
     </div>`;
   }).join("")}</section>
   <section class="sect"><div class="sect-h"><h2>${t("lessons_done")}</h2><span>${doneAll.length}</span></div>
-    <div class="srows">
+    <div class="srows plain">
     ${doneAll.length ? doneAll.map((l) => `<div class="srow" data-go="lesson/${l.id}">
       <span class="ic done-ic" aria-hidden="true">✓</span>
       <div class="tx"><b dir="auto">${tt(l.title)}</b><small>${l.ex.length} ${t("exercises")} · ${l.mins} ${t("minutes")}</small></div>
@@ -1205,7 +1205,7 @@ function viewOffice() {
      own box. One column, thread first, composer last, and the thread takes the height. */
   return `<div class="officefit">
   <div class="hd"><div><h1>${t("office")}</h1><span class="lic">${t("office_hint_student")}</span></div></div>
-    <section class="sect srows office-thread">${body}</section>
+    <section class="sect srows plain office-thread">${body}</section>
     <section class="office-compose">
       <div class="office-row">
         <textarea id="officeText" rows="1" maxlength="2000" dir="auto" aria-label="${t("office_write")}" placeholder="${t("office_placeholder")}"></textarea>

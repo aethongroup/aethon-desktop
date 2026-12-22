@@ -1560,23 +1560,22 @@ html[data-theme="light"] .ws .ws-out pre{background:#F7FAFE}
 .officefit .office-compose{flex:0 0 auto;margin-top:auto}
 @media (min-width:1080px){#view > .officefit{min-height:calc(100vh - 58px - 150px)}}
 @media (max-width:1079px){#view > .officefit{min-height:calc(100vh - var(--navh,76px) - 150px)}}
-/* THE ROW YOU ARE ON IS A BLOCK, THE REST ARE A LIST - ON THE SUBJECT LISTS, NOT ON EVERY LIST.
-   The office thread is also a .srows, so this rule drew its OLDEST message as a 140px surface with a 17px
-   sender name while every other message was a 68px row - measured 2026-12-23 at 390: heights 140, 68, 68,
-   68, 68, 67. A hero surface on the wrong screen, and in a conversation the first message is only the oldest
-   one. The exclusion is deliberate and narrow: the subjects and progress lists were measured with it, so it
-   stays for them; a new list that wants a lead row says so, and a new list that does not must not inherit one. Measured on the live code 2026-12-23: six subject rows,
-   heights 88, 88, 88, 88, 88, 87 - one height for six rows, so the subject a student is working through and
-   one they have never opened carried the same weight. The first row is the one the hero names, so it takes
-   the surface and the height; the rest are cut, and the difference is a number rather than an opinion. */
-.srows:not(.office-thread) .srow:first-child{background:var(--glass);border:1px solid var(--line-2);border-radius:var(--r-sfc);
+/* THE ROW YOU ARE ON IS A BLOCK, THE REST ARE A LIST - AND ONLY WHERE THE LIST ASKS FOR IT.
+   This rule was written for المواد, where the hero names that row. It selected every .srows, so the office
+   thread inherited it and drew its OLDEST message as a 140px surface with a 17px sender name while the rest
+   were 68px rows (measured 2026-12-23 at 390: heights 140, 68, 68, 68, 68, 67). In a conversation the first
+   message is only the oldest one. The fix is not an exclusion, which would leave the trap for the next list:
+   the selector now requires .lead, every list declares lead or plain in its own markup, and
+   check/lead-row.mjs fails the build when a list does not say which it is. A comment is a note to a reader;
+   the check is what stops the third time. */
+.srows.lead .srow:first-child{background:var(--glass);border:1px solid var(--line-2);border-radius:var(--r-sfc);
   padding:16px 15px 14px;margin-bottom:14px;border-bottom:1px solid var(--line-2);min-height:140px;
   display:grid;grid-template-columns:auto 1fr auto;grid-template-areas:"ic tx pct" "act act act";align-items:center;row-gap:12px}
-.srows:not(.office-thread) .srow:first-child .ic{grid-area:ic;width:46px;height:46px;align-self:start}
-.srows:not(.office-thread) .srow:first-child .tx{grid-area:tx}
-.srows:not(.office-thread) .srow:first-child .pct{grid-area:pct;align-self:start}
-.srows:not(.office-thread) .srow:first-child .srow-go{display:none}
-.srows:not(.office-thread) .srow:first-child .tx b{font-size:17px}
+.srows.lead .srow:first-child .ic{grid-area:ic;width:46px;height:46px;align-self:start}
+.srows.lead .srow:first-child .tx{grid-area:tx}
+.srows.lead .srow:first-child .pct{grid-area:pct;align-self:start}
+.srows.lead .srow:first-child .srow-go{display:none}
+.srows.lead .srow:first-child .tx b{font-size:17px}
 .srow-act{grid-area:act;display:block;text-align:center;background:var(--accent);color:#10251F;font-weight:800;
   font-size:13px;padding:11px 14px;border-radius:var(--r-ctl)}
 
