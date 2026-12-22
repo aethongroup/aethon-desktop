@@ -3246,7 +3246,12 @@ jobs:
     # deploy success", for the reason in the comment above); what changes is that a failed deploy job no longer
     # cancels it. The read's result is still reported, in its own job, where a person can see that the page went out
     # without its post-check - that is a fact to be shown, not a gate to be held.
-    if: ${{ !cancelled() && needs.page.result == 'success' && inputs.skip_deploy != 'true' }}
+    # Gated on the same answer as the door step, for the same reason: measured 2026-12-22, this job walked on
+    # every one of the 310 runs in a day, including the ones that found nothing to publish. A generation that
+    # publishes nothing has nothing to check, and a check that runs anyway spends the allowance it exists to
+    # protect. The daily run still checks whether or not anything changed, so a drift nothing publishes is
+    # still found within a day.
+    if: ${{ !cancelled() && needs.page.result == 'success' && inputs.skip_deploy != 'true' && (needs.page.outputs.deployed != 'no' || github.event_name == 'schedule' || inputs.restore_from_run != '') }}
     runs-on: ubuntu-latest
     env:
       # Named so the edge table can attribute the request. curl/8 stays in the string on purpose: a rule
