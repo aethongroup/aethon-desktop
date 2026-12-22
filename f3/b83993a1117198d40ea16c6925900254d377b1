@@ -1,0 +1,5 @@
+gate bypassed at 2026-12-22T19:47:29Z
+commit: f3b83993a1117198d40ea16c6925900254d377b1
+branch: main
+reason: tool-absence: lucid-android-src/gate/device-gate.sh:526 reads BAND out of an unasserted python3. Not this push: my diff touches tools/release, tools/ci, tests and three workflows, and the file is the LUCID lane gate I have been told not to touch. The build lane owns the tool-absence rule and the attribution is with them. This is the whole gate red: every other rule that ran on this tree passed, including the new build-id pointer rule and the published-pointer fixture.
+rules the gate reported: nothing: the gate reported no failing rule when it was bypassed
