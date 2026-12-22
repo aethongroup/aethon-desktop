@@ -1504,6 +1504,21 @@ jobs:
             echo ""
             echo "The store at almahdy-store.pages.dev as an app: full screen, no browser bar, back button, and it updates itself inside the app."
             echo "signing: $CERT"
+            # WHAT IS IN THIS VERSION, in his language, every item with what it fixes. Main's condition of
+            # 2026-12-22 for a version that carries more than any before it: a person reading the release has to be
+            # able to see what changed and what it was for, not a version number and a green tick. The first line
+            # names the version the update lands on, because that is the jump a real phone is about to take.
+            echo ""
+            echo "بترمي فوق 1.0.48 اللي على التليفون."
+            echo ""
+            echo "اللي اتغير في النسخة دي:"
+            echo "- الصفحة بقت جوه التطبيق: بيفتح من غير نت، ومن غير ما يستنى النت أصلاً."
+            echo "- شريط العنوان بقى غامق زي باقي التطبيق، واسم المهدي فضل أبيض زي ما هو."
+            echo "- الغطاء بيرتفع أول ما الصفحة تجهز، مش لما الأرقام توصل."
+            echo "- انتظار الأرقام بقى ليه حد: لو زاد عن 8 ثواني، الشاشة بتقول إن التحديث فشل وفيه زرار يحاول تاني، بدل ما تفضل فاضية."
+            echo "- الشاشة بتفتح بآخر أرقام محفوظة ومعاها وقت آخر تحديث، وبعد كده بتتحدث لوحدها. لو التحديث فشل، الأرقام القديمة بتفضل وبتقول إن التحديث فشل."
+            echo "- الخادم بيتأكد من الجلسة قبل ما يقرا الملف، والقراءة مبقتش بتكتب حاجة في قاعدة البيانات."
+            echo "- نسخة مختصرة من البيانات بتتقرا مرة واحدة بدل ما تتجمع من كذا صف. دي حماية للنمو لما السجل يكبر، مش تسريع."
             # What this build was measured on, and what it was not. A release note that only lists the
             # good rows is the same fault as a green that came from a row nobody could measure.
             if [ -f verdict/verdict.txt ]; then
