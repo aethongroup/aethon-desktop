@@ -168,7 +168,24 @@ function skipLine(values, why, tag) {
     + `the tree says versionCode ${values.versionCode || '(none)'}${values.derivedFrom ? `, derived as ${values.derivedFrom}` : ''}`;
 }
 
-function decideRelease(status, body, repo = 'this repository') {
+/* THE RESET TIME IS IN THE HEADERS, so it is read from them rather than guessed at an hour. A person reading
+   "a quota, wait" still has to work out when - and on 2026-12-22 the body named a request id and a timestamp
+   and nothing else, so the reader was left to guess. x-ratelimit-reset is an epoch in seconds; it is turned
+   into the time and into how long from now. When the header is absent the sentence says so instead of
+   inventing one. */
+function resetWhen(headers) {
+  try {
+    if (!headers) return '';
+    const raw = typeof headers.get === 'function' ? headers.get('x-ratelimit-reset') : (headers['x-ratelimit-reset'] || headers['X-RateLimit-Reset']);
+    const secs = Number(raw);
+    if (!Number.isFinite(secs) || secs <= 0) return '';
+    const at = new Date(secs * 1000);
+    const mins = Math.max(0, Math.round((at.getTime() - Date.now()) / 60000));
+    return ` It resets at ${at.toISOString()} (about ${mins} minute(s) from now, read from x-ratelimit-reset).`;
+  } catch { return ''; }
+}
+
+function decideRelease(status, body, repo = 'this repository', headers = null) {
   if (status === 200) {
     let j = {};
     try { j = JSON.parse(body); } catch { return { act: 'dispatch', why: 'the release answered 200 with a body this cannot read, so whether it is public is unknown; the cut is dispatched and its own gates decide' }; }
@@ -190,7 +207,7 @@ function decideRelease(status, body, repo = 'this repository') {
       return {
         act: 'could-not-run',
         kind: 'quota',
-        why: `GitHub answered ${status} and the body says ${reset ? `"${reset[1]}"` : 'a rate limit'}, which is a QUOTA: it resets on its own and the release was never read, so whether a release for this version already exists is unknown. Nothing was dispatched. This is a wait, not a task for anybody.`,
+        why: `GitHub answered ${status} and the body says ${reset ? `"${reset[1]}"` : 'a rate limit'}, which is a QUOTA: it resets on its own and the release was never read, so whether a release for this version already exists is unknown. Nothing was dispatched. This is a wait, not a task for anybody.${resetWhen(headers) || ' The answer carried no x-ratelimit-reset header, so when it resets was not measured - do not guess an hour from this line.'}`,
       };
     }
     if (kind === 'permission') {
@@ -220,7 +237,7 @@ async function releaseGuard({ repo, tag, token, dryRun }) {
   } catch (e) {
     return { act: 'dispatch', why: `the release lookup for ${tag} did not reach GitHub (${e.message})` };
   }
-  return decideRelease(res.status, text, repo);
+  return decideRelease(res.status, text, repo, res.headers);
 }
 
 // ---- the route: a public release is not the same as a route that offers it ---------------------------------
@@ -435,6 +452,16 @@ if (has('--self-test')) {
     const unknown = decideRelease(403, JSON.stringify({ message: 'something nobody has seen before' }));
     const unauthenticated = decideRelease(401, JSON.stringify({ message: 'Bad credentials' }));
     if (quota.act !== 'could-not-run' || quota.kind !== 'quota') failures.push(`a rate-limit 403 was read as ${quota.act}/${quota.kind}; a quota is a wait, so it must be could-not-run/quota`);
+    /* THE RESET TIME COMES FROM THE HEADER, NOT FROM AN HOUR SOMEBODY PICKED. Measured 2026-12-22: the body
+       named a request id and a timestamp and nothing about when the quota lifts, so a reader who wanted to
+       come back had to guess. The header carries it. */
+    {
+      const when = Math.floor(Date.now() / 1000) + 600;
+      const withHeader = decideRelease(403, JSON.stringify({ message: 'API rate limit exceeded for installation 1.' }), 'r', { 'x-ratelimit-reset': String(when) });
+      if (!/It resets at \d{4}-\d{2}-\d{2}T/.test(withHeader.why || '')) failures.push(`a quota with x-ratelimit-reset did not say when it resets: ${withHeader.why}`);
+      const withoutHeader = decideRelease(403, JSON.stringify({ message: 'API rate limit exceeded for installation 1.' }), 'r', null);
+      if (!/no x-ratelimit-reset header/.test(withoutHeader.why || '')) failures.push(`a quota with no reset header did not say the time was not measured: ${withoutHeader.why}`);
+    }
     if (permission.act !== 'refuse' || permission.kind !== 'permission') failures.push(`a permission 403 was read as ${permission.act}/${permission.kind}; it must be refuse/permission`);
     if (unknown.act !== 'could-not-run' || unknown.kind !== 'unknown') failures.push(`a 403 naming neither was read as ${unknown.act}/${unknown.kind}; it must be could-not-run/unknown, not a guess`);
     if (unauthenticated.act !== 'refuse' || unauthenticated.kind !== 'permission') failures.push(`a 401 was read as ${unauthenticated.act}/${unauthenticated.kind}; bad credentials are a permission answer`);
