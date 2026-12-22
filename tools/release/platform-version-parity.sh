@@ -129,9 +129,17 @@ family_version() {
   # finding, in a gate whose own words for it are could-not-run. The count of failed reads is kept now, and a
   # family none of whose reads answered returns 3 so check_all can say nothing was measured. 
   local tried=0 failed=0
+  local WHY; WHY="$(mktemp)"
   for t in $tags; do
     tried=$((tried+1))
-    json=$(timeout -k 10 45 gh api "repos/$repo/releases/tags/$t" 2>/dev/null) || { failed=$((failed+1)); continue; }
+    # The reason a read failed is kept, not thrown away: a tag endpoint that 404s (no such tag) and one that
+    # times out or answers 401 are different findings, and this gate exists to tell them apart. Kept in a file
+    # because this runs in a loop and a variable would be overwritten by the next tag.
+    if ! json=$(timeout -k 10 45 gh api "repos/$repo/releases/tags/$t" 2>"$WHY"); then
+      failed=$((failed+1))
+      printf '  could not read %s: %s\n' "$t" "$(tr '\n' ' ' < "$WHY" | cut -c1-160)" >&2
+      continue
+    fi
     ok=$(printf '%s' "$json" | jq -r --arg exts "$exts" '
       select(.draft==false)
       | select([.assets[].name] | any(. as $n | ($exts|split("|")) | any(. as $e | $e != "" and ($n|endswith($e)))))

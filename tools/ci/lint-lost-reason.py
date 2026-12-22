@@ -45,6 +45,8 @@ import re
 import subprocess
 import sys
 
+from annotate import error as annotate_error
+
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 BASELINE = os.path.join(ROOT, 'tools', 'ci', 'lost-reason-baseline.json')
 
@@ -158,14 +160,39 @@ def self_test():
             print('FAIL: %s: grew %r stale %r, wanted %r and %r'
                   % (name, [r for r, _, _ in grew], [r for r, _, _ in stale], want_grew, want_stale))
             bad += 1
-    total = len(LINE_CASES) + len(COMPARE_CASES)
+    # The planted case that proves the ANNOTATION arrives, not just the log line: a reader on a phone sees
+    # the annotation and nothing else, so a gate whose refusal reaches only the log has not refused out loud.
+    global BASELINE, counts
+    import contextlib
+    import io
+    import tempfile
+    real_counts, real_baseline = counts, BASELINE
+    tmp = tempfile.mkdtemp()
+    baseline = os.path.join(tmp, 'lost-reason-baseline.json')
+    with open(baseline, 'w', encoding='utf-8') as fh:
+        json.dump({'why': 'planted', 'files': {'planted.sh': 0}, 'carried': {}}, fh)
+    counts = lambda *a, **k: {'planted.sh': [(1, 'x=$(cmd 2>/dev/null)')]}
+    BASELINE = baseline
+    buf = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(buf):
+            rc = main([])
+    finally:
+        counts, BASELINE = real_counts, real_baseline
+    out = buf.getvalue()
+    want = '::error title=lost-reason::1 file(s) gained a command whose failure is reported without its reason'
+    if rc != 1 or want not in out:
+        print('FAIL: the planted growth did not reach the annotation: rc=%r, annotation present=%r'
+              % (rc, want in out))
+        bad += 1
+    total = len(LINE_CASES) + len(COMPARE_CASES) + 1
     if bad:
         print('FAIL: %d of %d self-test cases did not behave' % (bad, total))
         return 1
     red = sum(1 for _, _, want in LINE_CASES if want)
     print('PASS: %d self-test cases - %d lines (%d of them this check must flag, %d it must leave '
-          'alone) and %d comparisons' % (total, len(LINE_CASES), red, len(LINE_CASES) - red,
-                                         len(COMPARE_CASES)))
+          'alone), %d comparisons, and a planted growth that reaches the annotation'
+          % (total, len(LINE_CASES), red, len(LINE_CASES) - red, len(COMPARE_CASES)))
     return 0
 
 
@@ -212,8 +239,11 @@ def main(argv):
             print('  CARRIED AND FIXED %s: the line is gone, so the entry comes out with the next '
                   '--write. %s' % (rel, why))
     if grew:
-        print('FAIL: %d file(s) gained a command whose failure is reported without its reason. Keep the '
-              'stderr in a file and print it on failure, or write why it does not matter.' % len(grew))
+        sentence = ('%d file(s) gained a command whose failure is reported without its reason. Keep the '
+                    'stderr in a file and print it on failure, or write why it does not matter.' % len(grew))
+        print('FAIL: ' + sentence)
+        # The log is not what a person reads on a phone. The annotation is, and it carries this sentence.
+        annotate_error('lost-reason', sentence)
         return 1
     print('PASS: no file gained one; %d file(s) may still shrink.' % len(stale) if stale else
           'PASS: no file gained one.')

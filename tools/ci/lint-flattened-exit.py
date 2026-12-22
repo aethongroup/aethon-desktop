@@ -34,6 +34,8 @@ import os
 import re
 import sys
 
+from annotate import error as annotate_error
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 EXCEPTIONS = os.path.join(HERE, 'flattened-exit-exceptions.json')
@@ -170,6 +172,9 @@ def main(argv):
         print('  recorded exception: %s - %s' % (key.replace('\t', ' -> '), why))
     print('flattened-exit: %d workflow(s) swept, %d finding(s), %d recorded exception(s)'
           % (len(wfs), bad, len(exceptions)))
+    if bad:
+        annotate_error('flattened-exit', '%d workflow step(s) flatten a verdict into one status, so the '
+                                        'reader cannot tell which command decided' % bad)
     return 1 if bad else 0
 
 

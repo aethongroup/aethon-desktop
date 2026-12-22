@@ -69,6 +69,8 @@ import os
 import re
 import sys
 
+from annotate import error as annotate_error
+
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 # Fields that are prose: a reason, a note, a header comment. Never an identity, so never checked for dates or
@@ -462,6 +464,8 @@ def report(fails, reviews, lines):
         print('  review %s' % r)
     for msg, code in fails:
         print(('COULD NOT MEASURE: ' if code == 3 else 'FAIL: ') + msg)
+        # An annotation per bad key, so a phone shows which key is wrong rather than an exit code.
+        annotate_error('baseline-keys', ('COULD NOT MEASURE: ' if code == 3 else 'FAIL: ') + msg)
     print('baseline-keys: %d file(s) examined, %d key(s) bad, %d count map(s) reviewed'
           % (len(lines), len(fails), len(reviews)))
     if any(code == 3 for _, code in fails):
