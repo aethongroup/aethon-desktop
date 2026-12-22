@@ -22,6 +22,21 @@ on:
         description: The sha256 that asset must have
         required: true
         type: string
+      control_tag:
+        description: The control release tag the control gate must compare against. Empty means this run publishes nothing.
+        required: false
+        default: ''
+        type: string
+      control_asset:
+        description: The control asset name. Empty means this run publishes nothing.
+        required: false
+        default: ''
+        type: string
+      control_sha256:
+        description: The sha256 the control asset must have.
+        required: false
+        default: ''
+        type: string
 
 permissions:
   # Write, because the APK this gate exists to test is a DRAFT: the Android build leaves it a draft
@@ -126,6 +141,42 @@ jobs:
             echo "This run is not a publish decision and it does not change the release. The return leg - the account control showing a real email after a real sign-in - is NOT VERIFIED here: it needs a password, and a password does not go into CI."
             echo "The release after this run: $(gh release view "${{ inputs.tag }}" --repo "${{ github.repository }}" --json isDraft --jq 'if .isDraft then "still a draft" else "published" end')"
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Hand off to the control gate, which is the only thing that publishes
+        # THE NEXT LINK IN THE CHAIN, AND NOT A POLL. Until 2026-12-22 the build job dispatched this gate and then
+        # waited up to fifteen minutes for it, which is ninety API calls for one fact and a window in which a
+        # green gate could arrive after the job that needed it had ended. The chain is now three dispatches:
+        # build -> this gate -> control gate. Each link starts the next and names the run it created; nothing
+        # waits, and no gate's verdict is read from a run that has not concluded.
+        #
+        # This gate still does not publish: it hands over only when the emulator leg above exited 0, and the
+        # control gate makes its own decision from this run's evidence artifact and conclusion.
+        if: success() && inputs.control_tag != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh workflow run lucid-control-gate.yml --repo "${{ github.repository }}" --ref main \
+            -f tag="${{ inputs.tag }}" \
+            -f asset="${{ inputs.asset }}" \
+            -f sha256="${{ inputs.sha256 }}" \
+            -f control_tag="${{ inputs.control_tag }}" \
+            -f control_asset="${{ inputs.control_asset }}" \
+            -f control_sha256="${{ inputs.control_sha256 }}" \
+            -f publish=true
+          FOUND=""
+          for i in $(seq 1 12); do
+            sleep 5
+            FOUND=$(gh run list --repo "${{ github.repository }}" --workflow=lucid-control-gate.yml --limit 10 \
+              --json databaseId,status,createdAt \
+              --jq '[.[] | select((now - (.createdAt|fromdateiso8601)) < 300)] | .[0] | "\(.databaseId) \(.status)"' 2>/dev/null || true)
+            if [ -n "$FOUND" ] && [ "$FOUND" != "null null" ]; then break; fi
+          done
+          case "$FOUND" in
+            ''|'null null') echo "FAIL: the control gate dispatch was accepted but no run appeared within 60s; ${{ inputs.tag }} is a build with a green sign-in gate and nothing publishing it. Read the workflow's run list."; exit 1 ;;
+          esac
+          echo "queued control gate ${FOUND%% *} (${FOUND#* }) for ${{ inputs.tag }}"
 
       - name: Keep the evidence, whatever happened
         if: always()

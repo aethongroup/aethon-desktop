@@ -1238,40 +1238,18 @@ jobs:
             echo "no green sign-in gate exists for $TAG; dispatching one for these bytes rather than holding"
             gh workflow run lucid-signin-gate.yml --repo ${{ github.repository }} --ref main \
               -f tag="$TAG" -f asset="$ASSET" -f sha256="$SHA" \
+              -f control_tag="$CONTROL_TAG" -f control_asset="$CONTROL_ASSET" -f control_sha256="$CONTROL_SHA" \
               || { echo "FAIL: could not dispatch the sign-in gate for $TAG / $ASSET ($SHA). The APK is built and attached to the draft; nothing was published."; exit 1; }
-            SRUN=""
-            for i in $(seq 1 12); do
-              sleep 5
-              SRUN=$(gh run list --repo ${{ github.repository }} --workflow=lucid-signin-gate.yml --limit 10 \
-                --json databaseId,status,createdAt \
-                --jq '[.[] | select((now - (.createdAt|fromdateiso8601)) < 300)] | .[0] | "\(.databaseId) \(.status)"' 2>/dev/null || true)
-              if [ -n "$SRUN" ] && [ "$SRUN" != "null null" ]; then break; fi
-            done
-            case "$SRUN" in
-              ''|'null null')
-                echo "FAIL: the sign-in gate dispatch was accepted but no run appeared within 60s, so $TAG is a built APK nothing will publish. The release stays a draft and the draft carries the APK."; exit 1 ;;
-            esac
-            SRID=${SRUN%% *}
-            echo "sign-in gate run $SRID dispatched for $TAG / $ASSET ($SHA); waiting for its verdict"
-            SCON=""
-            for i in $(seq 1 30); do
-              sleep 30
-              SCON=$(gh api "/repos/${{ github.repository }}/actions/runs/$SRID" --jq '.conclusion // ""' 2>/dev/null || true)
-              [ -n "$SCON" ] && break
-              echo "  sign-in gate $SRID still running (check $i of 30)"
-            done
-            case "$SCON" in
-              success)
-                echo "sign-in gate $SRID is green for these bytes; publishing through the control gate"
-                SIGNIN_GREEN=yes ;;
-              '')
-                # NOT A HOLD AND NOT A PASS. The gate is still running and this job cannot wait forever; nothing
-                # will publish when it finishes green, because the control gate was never dispatched. Red, with
-                # the run named, so the next reader has the one identifier that matters.
-                echo "FAIL: sign-in gate run $SRID for $TAG had not concluded after 15 minutes, so nothing was published and the release stays a draft. Read run $SRID: if it is green, dispatch the control gate for $TAG / $ASSET ($SHA) with publish=true."; exit 1 ;;
-              *)
-                echo "FAIL: sign-in gate run $SRID for $TAG concluded '$SCON', so this APK is not signed-in-clean and must not be published. The release stays a draft. Read run $SRID."; exit 1 ;;
-            esac
+            # NO WAITING. The sign-in gate is its own run because the control gate reads its EVIDENCE ARTIFACT and
+            # the conclusion of the run that uploaded it: a verdict recorded inside this job would live in a run
+            # that is still in progress at the moment the control gate looks, and the control gate would correctly
+            # refuse it. So the chain is three dispatches and no poll - this job dispatches the sign-in gate, the
+            # sign-in gate dispatches the control gate when it is green, and the control gate publishes. Each link
+            # names the run it created, which is what a person needs and what a poll cannot give them.
+            echo "outcome=handed-off" >> "$GITHUB_OUTPUT"
+            echo "asset=$ASSET" >> "$GITHUB_OUTPUT"
+            echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
           echo "handing $TAG / $ASSET ($SHA) to the control gate, control $CONTROL_TAG / $CONTROL_ASSET ($CSHA)"
           gh workflow run lucid-control-gate.yml --repo ${{ github.repository }} --ref main \
