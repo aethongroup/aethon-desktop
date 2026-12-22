@@ -24,6 +24,12 @@ on:
     paths:
       - 'cortex/site-src/public/**'
       - 'cortex/site-src/functions/**'
+      # The deploy's own gate refuses when the desktop shell's copy of the site is out of step with the tree,
+      # so the commit that puts them back in step has to deploy. Measured 2026-12-22: the deploy failed at
+      # 02:31Z and 03:06Z on desk-copy's check, the site served v3f52d30 while the tree derived v20819c7 for
+      # over eight hours, and the commit that re-synced cortex/desk-src/app triggered nothing - a fix to the
+      # gate's input that the gate's own workflow does not watch is a fix that waits for a person.
+      - 'cortex/desk-src/app/**'
       - 'tools/release/deploy-cortex.sh'
       - '.github/workflows/cortex-web-deploy.yml'
   workflow_dispatch:
