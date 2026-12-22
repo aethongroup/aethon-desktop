@@ -152,10 +152,13 @@ jobs:
           node tools/release/ota-words-gate.mjs .
       - name: The update card's three shapes, in a real page at phone width
         # 0 a shape held, 1 a shape was wrong, 3 the page was driven and could not be read, 78 the browser
-        # never came up. gate-exit.sh is the one place those become step conclusions: 3 stays red because a
-        # blind instrument has not answered, and 78 is a pass with a NOT RUN annotation because the machine
-        # refused to run the measurement at all. Without this the step went red on a browser that never
-        # started, in the same colour as a wrong card (2026-12-16).
+        # never came up. gate-exit.sh is the one place those become step conclusions, and since 2026-12-22
+        # both 3 and 78 are RED: a blind instrument has not answered, and a machine that refused to run the
+        # measurement has not answered either. 78 used to pass with a NOT RUN annotation (the rule from
+        # 2026-12-16, when this step went red on a browser that never started, in the same colour as a wrong
+        # card) and that is exactly the shape LUCID's device gate wore this afternoon: conclusion success,
+        # log saying nothing was measured. A green is a signal everyone acts on, so 78 stops the job now, and
+        # the annotation says what this is not: a failure of the product.
         run: |
           set +e
           node tests/lucid-upd-card.mjs . 2>&1 | tee /tmp/upd-card.txt
