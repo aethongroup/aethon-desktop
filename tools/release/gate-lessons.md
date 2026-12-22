@@ -5047,3 +5047,13 @@ On 2026-12-22 a release number moved to 1.12.35 and every one of those six copie
   a step whose name is broader than what it does will be trusted for the part it does not do. Either it syncs every
   copy of the version or its name says which copies it syncs. The same shape as a gate whose paths omit its subject:
   the name is the contract, and a reader who trusts the name learns the defect only from a red downstream.
+
+## A site deploy is not a device update.
+
+On 2026-12-22 EON's site began serving build 6eca25e7 (release 1.12.35) while the download feed still named
+`eon-desktop-v1.12.34` for windows, linux, linux-deb and mac. Both were right. The page had moved and no release had
+been cut, so the feed was describing the last release exactly as it should.
+
+  a feed that names the previous release while the site serves the new build is not stale, and "fixing" it writes a
+  row for a release that does not exist. What reaches a phone or a desktop is a release; what reaches a browser is a
+  deploy. Say which one moved before calling anything behind.
