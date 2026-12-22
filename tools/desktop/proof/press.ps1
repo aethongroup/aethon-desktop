@@ -382,6 +382,14 @@ function Press-DialogUia {
         }
       } catch { }
     }
+    # No name matched. Say what the dialog does expose, once per process, so a reader can tell a dialog that
+    # names its answers from one that does not - those need different fixes.
+    if (-not $script:uiaReported) {
+      $script:uiaReported = $true
+      $seen = @()
+      foreach ($el in $all) { try { $nn = [string]$el.Current.Name; if ($nn) { $seen += ($el.Current.ControlType.ProgrammaticName + " '" + $nn + "' focusable " + $el.Current.IsKeyboardFocusable) } } catch { } }
+      Write-Host ("dialog (uia): nothing matched '" + $Names + "'; the dialog exposes: " + ($(if ($seen.Count) { $seen -join ' | ' } else { '(no named elements)' })))
+    }
   } catch { }
   return $false
 }
