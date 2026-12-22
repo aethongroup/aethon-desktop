@@ -27,10 +27,36 @@ function parsePack(text) {
   try { return JSON.parse(text.slice(st, e + 1)); } catch (err) { return null; }
 }
 
+/* _-prefixed keys are metadata (_meta), not interface keys: counting them would raise every pack by one
+   and let a pack that lost a real key still read as unchanged. */
+const isMeta = (k) => k.charAt(0) === '_';
+const countKeys = (map) => Object.keys(map).filter((k) => !isMeta(k)).length;
+
+/* Run: node tools/release/i18n_pack_counts.mjs --selftest */
+if (process.argv.includes('--selftest')) {
+  const withMeta = countKeys({ 'Download': 'X', 'Save': 'Y', _meta: { machine: 'x' } });
+  const onlyMeta = countKeys({ _meta: {} });
+  const lostOne = countKeys({ 'Download': 'X', _meta: { machine: 'x' } });
+  const cases = [
+    ['metadata is not counted as a key', withMeta, 2],
+    ['a pack carrying only metadata counts zero', onlyMeta, 0],
+    ['a real key that went missing still moves the count', lostOne, 1],
+  ];
+  let bad = 0;
+  for (const [name, got, want] of cases) {
+    const ok = got === want;
+    console.log((ok ? '  ok   ' : 'FAIL ') + name + ' - got ' + JSON.stringify(got) + ', expected ' + JSON.stringify(want));
+    if (!ok) bad++;
+  }
+  if (bad) { console.log(bad + ' self-check(s) failed'); process.exit(1); }
+  console.log('self-check passed: the ratchet counts interface keys, so metadata cannot mask a key loss');
+  process.exit(0);
+}
+
 const counts = {};
 for (const f of fs.readdirSync(DIR).filter((f) => f.endsWith('.js') && !['en.js', 'folder-seeds.js'].includes(f))) {
   const map = parsePack(fs.readFileSync(DIR + '/' + f, 'utf8'));
-  if (map) counts[f.replace(/\.js$/, '')] = Object.keys(map).length;
+  if (map) counts[f.replace(/\.js$/, '')] = countKeys(map);
 }
 
 const prior = fs.existsSync(REC) ? JSON.parse(fs.readFileSync(REC, 'utf8')).packs || {} : null;

@@ -27,6 +27,48 @@ const KEYS = SRC.keys.length;
 const gapFor = (code) => (GAPS.codes.includes(code) || (GAPS.brand_set_codes || []).includes(code)) ? GAPS.keys.length : 0;
 const CODES = ['tg-TJ', 'uz-UZ', 'ps-AF', 'ur-PK', 'sd-PK', 'sl-SI'];
 const BRANDS = ['DATUM', 'Google', 'Chrome'];
+/* _-prefixed keys are metadata (_meta: who wrote the pack), not interface keys, so they do not count - and
+   neither do the keys inside it: _meta is an object, so a plain key-shaped count reads "machine" and "date"
+   as pack keys too. Strip the metadata object first, then count what is left. */
+const stripMeta = (text) => {
+  let out = text;
+  for (;;) {
+    const at = out.indexOf('"_meta"');
+    if (at < 0) return out;
+    const open = out.indexOf('{', at);
+    if (open < 0) return out;
+    let depth = 0, q = false, es = false, end = -1;
+    for (let i = open; i < out.length; i++) {
+      const c = out[i];
+      if (q) { if (es) es = false; else if (c === '\\') es = true; else if (c === '"') q = false; continue; }
+      if (c === '"') q = true;
+      else if (c === '{') depth++;
+      else if (c === '}') { depth--; if (depth === 0) { end = i; break; } }
+    }
+    if (end < 0) return out;
+    out = out.slice(0, at) + out.slice(end + 1);
+  }
+};
+const countKeys = (text) => (stripMeta(text).match(/"[^"]+":/g) || []).length;
+/* Run: node tests/lucid-brand-tokens.mjs --selftest */
+if (args.includes('--selftest')) {
+  const served = '{\n "Download": "X",\n "Save": "Y",\n "_meta": {"machine": "x"}\n}';
+  const lost = '{\n "Download": "X",\n "_meta": {"machine": "x"}\n}';
+  const cases = [
+    ['a served pack carrying _meta counts only its interface keys', countKeys(served), 2],
+    ['a real key that went missing still moves the count', countKeys(lost), 1],
+  ];
+  let bad = 0;
+  for (const [name, got, want] of cases) {
+    const ok = got === want;
+    console.log((ok ? '  ok   ' : 'FAIL ') + name + ' - got ' + JSON.stringify(got) + ', expected ' + JSON.stringify(want));
+    if (!ok) bad++;
+  }
+  if (bad) { console.log(bad + ' self-check(s) failed'); process.exit(1); }
+  console.log('self-check passed: metadata is not counted as a key, and a lost key still shows');
+  process.exit(0);
+}
+
 /* Every DATUM occurrence the reference pack carries. A pack that has fewer has lost one. */
 let REF = null;
 
@@ -36,8 +78,11 @@ for (const code of ['de-DE', ...CODES]) {
   let text = await res.text();
   if (FAULT && code === 'tg-TJ') text = text.replace('DATUM', 'DAtum');
   if (!res.ok) { console.log('FAIL ' + code + ': HTTP ' + res.status); fail++; continue; }
-  const keys = (text.match(/"[^"]+":/g) || []).length;
-  const counts = Object.fromEntries(BRANDS.map(b => [b, (text.split(b).length - 1)]));
+  const keys = countKeys(text);
+  /* Both numbers come from the text without its metadata: a machine name inside _meta must not be read as
+     the product's brand appearing one more time. */
+  const clean = stripMeta(text);
+  const counts = Object.fromEntries(BRANDS.map(b => [b, (clean.split(b).length - 1)]));
   if (REF === null) { REF = counts; }
   const problems = [];
   if (keys !== KEYS - gapFor(code)) problems.push('keys=' + keys + ' not ' + (KEYS - gapFor(code)));

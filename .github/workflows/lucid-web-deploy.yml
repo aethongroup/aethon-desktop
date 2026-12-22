@@ -36,6 +36,7 @@ on:
       - 'lucid-desk-src/package.json'
       - 'tests/build-id-invariant.mjs'
       - 'tests/lucid-usage-neurons.mjs'
+      - 'tests/lucid-pack-meta-reader.mjs'
       - 'tests/lucid-build-retry-policy.mjs'
       - 'tests/lucid-tts-stream-gate.mjs'
       - 'tools/i18n/gen-folder-seeds.mjs'
@@ -228,6 +229,9 @@ jobs:
           set -e
           node tools/release/lucid-chat-chain.mjs
           node tools/release/pack-parse-gate.mjs --dir lucid-web/i18n
+          # LUCID's own reader, against the pack shape the packs have: a _-prefixed key is metadata,
+          # not interface. pack-parse-gate reads the file; this reads what the app builds from it.
+          node tests/lucid-pack-meta-reader.mjs
           node tools/release/lucid-union-keys-gate.mjs
           node tools/release/lucid-pack-align.mjs
           node tools/release/lucid-union-literal-gate.mjs

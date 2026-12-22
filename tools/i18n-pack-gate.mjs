@@ -12,6 +12,7 @@
  */
 import { readFileSync, readdirSync, existsSync, writeFileSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
+import { execFileSync } from 'node:child_process';
 
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
@@ -70,7 +71,9 @@ function check(web, code, sourceKeys, notes, brandNotes) {
   if (r.missing) return ['no pack file at i18n/' + code + '.js'];
   if (r.unparsable) return ['pack does not parse as window.LUCIDTR[\'' + code + '\'] = {…}'];
   const obj = r.obj;
-  const keys = Object.keys(obj);
+  /* _-prefixed keys are metadata (_meta: who wrote the pack). They are not interface keys, so they are
+     not counted, not asserted as strings, and a pack carrying only metadata is still an empty pack. */
+  const keys = Object.keys(obj).filter(k => !k.startsWith('_'));
   if (!keys.length) return ['pack is empty'];
   const prov = provenance(code);
   const raw = readFileSync(join(web, 'i18n', code + '.js'), 'utf8');
@@ -142,7 +145,7 @@ function selftest() {
   for (const code of ['ar-EG', 'ar-SA']) {
     const notes = [];
     const f = check(WEB, code, src, notes);
-    const extra = Object.keys(load(WEB, code).obj).filter(k => !src.includes(k)).length;
+    const extra = Object.keys(load(WEB, code).obj).filter(k => !k.startsWith('_') && !src.includes(k)).length;
     const noted = notes.reduce((n, x) => n + x.unreferenced.length, 0);
     ok('the hand-written pack ' + code + ' passes and its ' + extra + ' extra key(s) are notes, not failures',
        f.length === 0 && noted === extra && notes.length === (extra ? 1 : 0),
@@ -156,6 +159,12 @@ function selftest() {
   const stub = check(WEB, 'xx-YY', src, []);
   unlinkSync(stubPath);
   ok('an empty stub is rejected', stub.length > 0, stub[0] || 'no reason given');
+  /* The shape every pack now has when nothing has been written into it yet: metadata and no interface keys. */
+  const metaOnlyPath = join(WEB, 'i18n', 'xx-YY.js');
+  writeFileSync(metaOnlyPath, "window.LUCIDTR = window.LUCIDTR || {};\nwindow.LUCIDTR['xx-YY'] = {\n\"_meta\": {\"machine\": \"x\"}\n};\n");
+  const metaOnly = check(WEB, 'xx-YY', src, []);
+  unlinkSync(metaOnlyPath);
+  ok('a pack carrying only metadata is rejected as empty', metaOnly.some(x => /pack is empty/.test(x)), metaOnly.join(' | ') || 'no reason given');
   /* a planted pack that is English with a French header: the failure this gate exists for */
   const plant = 'window.LUCIDTR = window.LUCIDTR || {};\nwindow.LUCIDTR[\'xx-XX\'] = {' + src.slice(0, 40).map(k => JSON.stringify(k) + ':' + JSON.stringify(k)).join(',') + '};\n';
   const p = join(WEB, 'i18n', 'xx-XX.js');
@@ -173,7 +182,9 @@ function selftest() {
      make this planted pack fail the brand check for a reason this case is not about. Put the brands back. */
   for (const k of Object.keys(filled)) for (const b of brandsIn(k)) if (!filled[k].includes(b)) filled[k] += ' ' + b;
   filled['A key nothing asks for'] = 'something';
-  writeFileSync(extraPath, 'window.LUCIDTR = window.LUCIDTR || {};\nwindow.LUCIDTR[\'xx-ZZ\'] = ' + JSON.stringify(filled) + ';\n');
+  /* The same planted pack, now carrying the metadata every real pack carries: it must still pass, and the
+     note must still count only the keys that are interface. */
+  writeFileSync(extraPath, 'window.LUCIDTR = window.LUCIDTR || {};\nwindow.LUCIDTR[\'xx-ZZ\'] = ' + JSON.stringify({ ...filled, _meta: { machine: 'x', date: '2026-12-22' } }) + ';\n');
   const extraNotes = [];
   const extra = check(WEB, 'xx-ZZ', src, extraNotes);
   unlinkSync(extraPath);
@@ -206,6 +217,10 @@ function selftest() {
   const minusFails = check(WEB, 'xx-AA', src, []);
   unlinkSync(minusPath);
   ok('a pack missing an asked key is still rejected', minusFails.length > 0, minusFails[0] || 'no reason given');
+  /* The no-flag mode: nothing named, nothing read, and that must not read as a pass. */
+  let noFlag = 0;
+  try { execFileSync(process.execPath, [process.argv[1]], { stdio: 'pipe' }); } catch (e) { noFlag = e.status; }
+  ok('run with no pack named, it refuses to report a pass', noFlag === 3, 'exit ' + noFlag + ', expected 3');
   if (bad) { console.log(bad + ' gate self-check(s) failed'); process.exit(1); }
   console.log('gate self-check passed: it accepts the real Arabic packs, rejects an empty stub, rejects an English echo, passes a pack that carries an unasked key with a note, and still rejects a pack missing an asked key');
 }
@@ -229,6 +244,13 @@ function haveCodes() {
 const onDisk = existsSync(join(WEB, 'i18n')) ? readdirSync(join(WEB, 'i18n')).filter(f => f.endsWith('.js')).map(f => f.slice(0, -3)) : [];
 const codes = args.includes('--all') ? [...new Set([...haveCodes(), ...onDisk])].filter(c => c !== 'en').sort() : [opt('code')];
 if (args.includes('--all')) console.log('skip en: source language, not a pack');
+/* A gate that read nothing has not answered. With no flag this used to fall through with codes = [undefined],
+   read no pack, print nothing and exit 0 - a clean-looking result for work it never did, which is the same
+   fault as every other silent zero this repository has spent the evening removing. It says so and exits 3. */
+if (!args.includes('--all') && !args.includes('--brands') && !opt('code')) {
+  console.log('COULD-NOT-RUN: no pack was named, so nothing was read. Pass --all (every pack on disk), --brands (the CI mode) or --code <code>.');
+  process.exit(3);
+}
 /* The brand check on its own, over every pack on disk. This is the mode CI runs: the full gate's other
    checks (key identity, coverage) are red on packs that predate this file and belong to their own lanes,
    and a check that ships red is a check nobody reads. This one is green on the tree as it stands and red
@@ -250,6 +272,10 @@ if (args.includes('--brands')) {
         + JSON.stringify(fresh[0]).slice(0, 60) + ' -> ' + JSON.stringify(obj[fresh[0]]).slice(0, 80)
         + ' (the brand it drops is ' + brandsIn(fresh[0]).filter(b => !obj[fresh[0]].includes(b)).join(', ') + ')');
     }
+  }
+  if (scanned === 0) {
+    console.log('COULD-NOT-RUN: --brands named no pack it could read, so nothing was checked. It is used with --all.');
+    process.exit(3);
   }
   console.log('brand check: ' + scanned + ' pack(s) read; ' + debtTotal + ' value(s) still translate a brand name, all of them recorded in i18n/brand-debt.json; '
     + bad + ' pack(s) carry a translation outside that list.');

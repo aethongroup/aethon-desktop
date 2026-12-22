@@ -427,16 +427,20 @@ const HAS_AR = /[\u0600-\u06FF]/;
    and still reads the right length, which is how LUCID shipped a pack that loaded and left the
    interface English. A key that is absent here falls back to the English string, so a language can
    be filled in a few keys at a time and still work. */
+/* A key beginning with _ is metadata, not interface: the packs carry _meta, the record of who wrote
+   each one. It is never rendered, never asked for by t(), and never a string to assert - so every
+   reader here skips it for counts and for string checks, and a pack carrying only metadata is empty. */
+const isMeta = (k) => k.charAt(0) === '_';
 const packOf = (code) => (window.LUCIDTR && window.LUCIDTR[code]) || {};
 const packEntries = new Map();
 function entriesFor(code) {
   if (!packEntries.has(code)) {
     const p = packOf(code);
-    packEntries.set(code, Object.keys(p).filter(k => k.length >= 5).map(k => [k, p[k]]).sort((a, b) => b[0].length - a[0].length));
+    packEntries.set(code, Object.keys(p).filter(k => !isMeta(k) && k.length >= 5).map(k => [k, p[k]]).sort((a, b) => b[0].length - a[0].length));
   }
   return packEntries.get(code);
 }
-function hasPack(code) { return Object.keys(packOf(code || S.lang)).length > 0; }
+function hasPack(code) { return Object.keys(packOf(code || S.lang)).some(k => !isMeta(k)); }
 /* Proper names are never substituted, whatever a pack says about them. A pack that translated one used
    to rewrite the Latin name inside sentences that were already correct ("Begin een in Code Canvas"
    became "Begin een in Kode-doek"), so the brand was safe only as long as nobody translated it. The
@@ -446,7 +450,7 @@ const packSubs = new Map();
 function subsFor(code) {
   if (packSubs.has(code)) return packSubs.get(code);
   const p = packOf(code);
-  const keys = Object.keys(p).filter(k => k.length >= 5 && !PROPER_NAME.test(k));
+  const keys = Object.keys(p).filter(k => !isMeta(k) && k.length >= 5 && !PROPER_NAME.test(k));
   let re = null;
   if (keys.length) {
     const esc = k => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

@@ -20,7 +20,35 @@ const argv = process.argv.slice(2);
 const opt = (n) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : null; };
 const url = opt('--url');
 const maxReport = Number(opt('--max-report') || 3);
+/* A key beginning with _ is metadata (_meta: who wrote the pack), not interface: it is not asked for and
+   it is not counted. */
+const isMeta = (k) => k.charAt(0) === '_';
+const countKeys = (pack) => Object.keys(pack).filter((k) => !isMeta(k)).length;
+const absentFrom = (asked, pack) => asked.filter((k) => { const v = pack[k]; return !(typeof v === 'string' && v.trim()); });
 const app = argv.find((a, i) => !a.startsWith('--') && !(i > 0 && argv[i - 1].startsWith('--'))) || 'prism/desk-src/app';
+
+/* The exclusion above has no fixture in a live run: PRISM's packs do not carry _meta yet, so a live PASS
+   says nothing about it. This plants a pack that does, and fails if metadata is counted or reported missing.
+   Run: node tools/release/i18n_served_gate.mjs --selftest */
+if (argv.includes('--selftest')) {
+  const pack = { 'Download': 'Télécharger', 'Save': 'Enregistrer', _meta: { machine: 'x', date: '2026-12-22' } };
+  const asked = ['Download', 'Save', 'A string nobody translated'];
+  const cases = [
+    ['a pack carrying _meta counts only its interface keys', countKeys(pack), 2],
+    ['_meta is not reported as a missing asked string', absentFrom(asked, pack).includes('_meta'), false],
+    ['a real missing asked string is still reported', absentFrom(asked, pack).includes('A string nobody translated'), true],
+    ['a pack carrying only metadata counts zero keys', countKeys({ _meta: {} }), 0],
+  ];
+  let bad = 0;
+  for (const [name, got, want] of cases) {
+    const ok = got === want;
+    console.log((ok ? '  ok   ' : 'FAIL ') + name + ' - got ' + JSON.stringify(got) + ', expected ' + JSON.stringify(want));
+    if (!ok) bad++;
+  }
+  if (bad) { console.log(bad + ' gate self-check(s) failed'); process.exit(1); }
+  console.log('gate self-check passed: metadata is skipped for the key count and for the missing-string check, and a real shortfall is still reported');
+  process.exit(0);
+}
 
 const read = async (rel) => {
   if (!url) return fs.readFileSync(path.join(app, rel), 'utf8');
@@ -137,7 +165,7 @@ for (const code of offered) {
   let pack;
   try { pack = JSON.parse(await read(`i18n/${code}.json`)); }
   catch (e) { rows.push({ code, error: String(e.message || e), missing: ['<pack unreadable>'], undeclared: [], fallback: [], total: askedKeys.length }); continue; }
-  const absent = askedKeys.filter((k) => { const v = pack[k]; return !(typeof v === 'string' && v.trim()); });
+  const absent = absentFrom(askedKeys, pack);
   const declaredMissing = absent.filter((k) => DECLARED.has(code + '|' + k));
   const missing = absent.filter((k) => !DECLARED.has(code + '|' + k));
   /* The three states are enforced on the strings this release fills, which are the ones the sidecar
@@ -171,7 +199,7 @@ for (const code of offered) {
      nobody can size is how 57,697 values went unremarked. What exceeds the count is the real limit. */
   const covered = Math.min(unrecorded, (ORIGIN && ORIGIN.counts && Number(ORIGIN.counts[code])) || 0);
   const fallbackReasons = [...new Set(fallback.map((k) => (prov[code][k] && prov[code][k].reason) || 'no reason recorded'))];
-  rows.push({ code, missing, declaredMissing, undeclared, fallback, fallbackReasons, englishIdentical, unrecorded, covered, retro, unexplained: unrecorded - covered, total: askedKeys.length, keys: Object.keys(pack).length });
+  rows.push({ code, missing, declaredMissing, undeclared, fallback, fallbackReasons, englishIdentical, unrecorded, covered, retro, unexplained: unrecorded - covered, total: askedKeys.length, keys: countKeys(pack) });
 }
 
 const short = rows.filter((r) => r.error || r.missing.length || r.undeclared.length);
