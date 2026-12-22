@@ -593,12 +593,21 @@ if (-not $pressed -and $connected -and $PressMode -ne 'dialog' -and -not $pagePr
   if ($page -and $page.pressed) {
     $pageHow = [string]$page.pressed.by
     $pressed = $true; $pressedHow = ('page control ' + $pageHow)
-    if ($PressMode -eq 'page') {
-      for ($i = 0; $i -lt 30; $i++) {
+    # The page control either IS the press or hands off to the shell's dialog, and this block is the one that
+    # fires when the offer arrived late - so it has to answer the dialog for auto as well as page. Run
+    # 51140521184 pressed #doUpdate here, walked away with "PRESSED: page control #doUpdate", and left the
+    # dialog standing for 606 s: the same harness hole in the second place it could happen.
+    if ($PressMode -eq 'page' -or $PressMode -eq 'auto') {
+      $waitRounds = if ($PressMode -eq 'page') { 30 } else { 15 }
+      $answered = $false
+      for ($i = 0; $i -lt $waitRounds; $i++) {
         if ((Press-Dialog -procId $ProcessId) -or (Press-DialogWin32 -procId $ProcessId -label $Label)) {
-          $pressedHow = ('page control ' + $pageHow + ', then the confirmation dialog that press raised'); break
+          $pressedHow = ('page control ' + $pageHow + ', then the confirmation dialog that press raised'); $answered = $true; break
         }
         Start-Sleep -Seconds 3
+      }
+      if (-not $answered -and $PressMode -eq 'auto') {
+        $pressedHow = ('page control ' + $pageHow + ' (no confirmation dialog appeared within 45s)')
       }
     }
   }
