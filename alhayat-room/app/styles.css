@@ -118,6 +118,13 @@ input{font-family:inherit}
 .lic{display:block;font-size:10px;color:var(--txt-55);margin-top:5px}
 .live{font-size:10.5px;font-weight:600;background:var(--s3);border:1px solid var(--hair);border-radius:999px;padding:5px 10px;backdrop-filter:blur(8px);color:var(--txt-80)}
 .live b{color:var(--accent);font-weight:700}
+/* the screen's one action, in the header, where the hand already is */
+/* In a right-to-left header the leading edge IS the right one, so the action sits beside the name rather than at the
+   far end of a 1120px column, where it read as stranded and 900px away from the thing it acts on. */
+.hd:has(.hd-act){justify-content:flex-start;gap:14px}
+.hd-act{flex:0 0 auto;font-family:'Cairo';font-size:13px;font-weight:800;padding:10px 18px;border-radius:var(--r-sm);
+  background:var(--accent);color:#10251F;border:0;cursor:pointer;white-space:nowrap}
+.hd-act:active{transform:translateY(1px)}
 /* people */
 .ppl{display:flex;gap:12px;padding:16px 0 6px}
 .ppl .pi{display:flex;flex-direction:column;align-items:center;gap:6px}
@@ -276,7 +283,7 @@ input{font-family:inherit}
    carrying a fill, a 34px shadow and a rounded box floating over the gradient - so the first thing the eye landed on
    was the thing that looked most generated. It is a row now: a hairline under it, the version on one side, the action
    on the other, and no fill to lift it off the page. */
-.banner{margin:10px 0 0;display:flex;align-items:center;gap:12px;
+.banner{margin:10px auto 0;max-width:1120px;display:flex;align-items:center;gap:12px;justify-content:space-between;
   background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:8px 2px;box-shadow:none;backdrop-filter:none}
 .banner .tx{flex:1;min-width:0}
 .banner .tx b{display:block;font-size:12px;color:#fff;font-weight:700}
@@ -356,7 +363,7 @@ html[data-theme="light"] .banner .go.ghost{color:var(--accent-strong)}
    its three numbers at the far left, and 400px of nothing between them. That is what "content that does not fill the
    screen" looks like from the inside - not empty space at the bottom, but a column with no width. One measure, centred,
    and everything on every screen takes it. */
-#view > .hd, #view > .hero, #view > .fold, #view > .sect, #view > .classrow, #view > .second{max-width:1120px;margin-inline:auto}
+#view > .hd, #view > .hero, #view > .fold, #view > .sect, #view > .classrow, #view > .second{max-width:980px;margin-inline:auto}
 @media (min-width:1080px){#view > .hd, #view > .hero, #view > .fold, #view > .sect, #view > .classrow{width:100%}}
 
 /* the list is a grid of rows that fills the width on a computer, and one column on a phone */
@@ -372,7 +379,9 @@ html[data-theme="light"] .banner .go.ghost{color:var(--accent-strong)}
 .srow .tx small{display:block;margin-top:3px;font-size:11px;color:var(--txt-55)}
 .srow .tx em{display:block;margin-top:4px;font-style:normal;font-size:11.5px;color:var(--txt-70,var(--txt-55))}
 .srow .pct{font-family:'JetBrains Mono';font-size:12.5px;font-weight:700;color:var(--txt-55);min-width:34px;text-align:end;flex:0 0 auto}
-.srow-go{color:var(--txt-40,var(--txt-55));font-size:16px;line-height:1;flex:0 0 auto;padding-inline-start:2px}
+.srow-go{color:var(--txt-40,var(--txt-55));flex:0 0 auto;padding-inline-start:2px;display:block}
+/* it points LEFT because that is into the row on an RTL screen. It was the character ‹, which has the bidi mirror
+   property, so every row's arrow rendered pointing back the way the reader came. */
 .subcard{margin-top:10px;background:var(--glass);border:1px solid var(--line);border-radius:var(--r-lg);padding:13px 14px;backdrop-filter:blur(16px)}
 .subcard-h{display:flex;align-items:center;gap:11px}
 .subcard-h .ic{width:42px;height:42px;border-radius:var(--r-sm);display:grid;place-items:center;background:var(--accent-soft);border:1px solid var(--accent-line);color:var(--accent);font-family:'Cairo';font-weight:800;font-size:11.5px;flex:0 0 auto}
@@ -543,7 +552,7 @@ body.gated .view{padding-bottom:24px}
   .langs{flex-wrap:wrap;overflow:visible}
   .sim .simtools button{font-size:11px;padding:7px 11px}
   .nav{left:50%;transform:translateX(-50%);max-width:720px;width:calc(100% - 64px)}
-  .banner{max-width:760px;margin:6px auto 0}
+  .banner{max-width:1120px;margin:10px auto 0}
 }
 @media (min-width: 1280px){
   .view{max-width:1280px}
@@ -1352,7 +1361,10 @@ html[data-theme="light"] .ws .ws-out pre{background:#F7FAFE}
   /* the band's two columns hug each other: the title column takes its own width and the numbers start where the
      title ends. With 1fr on the title, a short headline left 400px of nothing between the words and the numbers,
      which reads as an empty screen even though every element is on it. */
-  .hero-band{grid-template-columns:auto minmax(0,1fr);align-items:end;column-gap:44px}
+  /* ONE COLUMN: the sentence, then the counts under it, both at the leading edge. Two columns put the numbers in the
+     middle of the screen attached to nothing and left the far half empty. */
+  .hero-band{grid-template-columns:minmax(0,1fr);align-items:start;row-gap:16px}
+  .hero-side{justify-content:flex-start;gap:34px}
   .hero-side{flex-direction:row;gap:34px;justify-content:flex-start}
 }
 .hero-k{font-size:12px;letter-spacing:.16em;color:var(--muted);display:flex;gap:10px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
@@ -1369,8 +1381,11 @@ html[data-theme="light"] .ws .ws-out pre{background:#F7FAFE}
 .hero-btn{font-size:15px;font-weight:700;padding:14px 30px;border-radius:12px;background:var(--accent);color:#10251F;border:none;cursor:pointer;font-family:'Cairo'}
 /* a hairline, not a dashed line: the rule separates two parts of one list, and it has no reason to look different
    from the six hairlines under it. Dashes read as decoration, which is the thing being removed. */
-.fold{border-top:1px solid var(--line);margin:14px 0 22px;position:relative}
-.fold span{position:absolute;top:-9px;inset-inline-start:0;background:var(--bg);padding-inline-end:12px;font-size:10px;letter-spacing:.18em;color:var(--muted)}
+/* THE LABEL SITS UNDER ITS RULE. It used to sit ON the line with `background:var(--bg)` to punch a hole in it - and
+   --bg is a radial gradient, so the hole was a 120x15 patch of gradient that read as an empty chip floating beside the
+   words. A caption under the line needs no patch and cannot look like a control. */
+.fold{border-top:1px solid var(--line);margin:14px 0 20px;padding-top:8px}
+.fold span{display:block;font-size:10px;letter-spacing:.18em;color:var(--muted)}
 .second .sect-h h2{font-size:15px}
 /* A DESKTOP WINDOW, NOT THE PHONE STRETCHED. He said it at 15:02 and it is still true after the direction:
    at 1440 the hero gets a band of its own with the room state beside it, and what is below the line is two
@@ -1402,7 +1417,10 @@ html[data-theme="light"] .ws .ws-out pre{background:#F7FAFE}
   .nav{position:fixed;top:0;left:0;right:0;bottom:auto;height:58px;width:auto;max-width:none;transform:none;
        border-radius:0;border:0;border-bottom:1px solid var(--line);box-shadow:none;
        justify-content:center;gap:6px;padding:0 20px;background:color-mix(in oklab,var(--bg) 92%,transparent)}
-  .nav button{flex-direction:row;gap:8px;font-size:13px;padding:8px 14px;border-radius:10px}
+  /* the filled pill for the current screen is the phone's shape; on a computer the current screen is a word with a
+     rule under it, which is what the header is for. */
+  .nav button{flex-direction:row;gap:8px;font-size:13px;padding:8px 14px;border-radius:0;background:transparent}
+  .nav button.on{background:transparent;color:var(--accent);box-shadow:inset 0 -2px 0 var(--accent)}
   .nav button svg{width:17px;height:17px}
   body{padding-top:58px}
 }

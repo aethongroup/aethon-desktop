@@ -1,9 +1,9 @@
 {
- "version": "1.5.105",
- "webVersion": "1.5.105",
+ "version": "1.5.107",
+ "webVersion": "1.5.107",
  "date": "2026-12-22",
  "notes": {
-  "ar": "تحديث البرنامج بقى صف على الصفحة مش كارت فوقها، والخط المتقطع بقى خط عادي، واسم الشاشة بيثبت وانت بتنزل.",
-  "en": "The update notice is a row on the page instead of a card over it, the dashed rule is a hairline, and the screen's name stays put while you scroll."
+  "ar": "الأسهم بقت بتشاور جوّه الصف، وعلامة الخط بقت تحت الخط مش فوقه، والهيرو بقى عمود واحد والأرقام تحته.",
+  "en": "Row chevrons point into the row, the rule's label sits under its line instead of on a patch, and the hero is one column with the counts under the sentence."
  }
 }

@@ -830,7 +830,6 @@ function subjectsHero() {
       <div class="hero-k">${escH(n.k)}</div>
       <h2 class="hero-t" dir="auto">${n.t}</h2>
       ${n.m ? `<div class="hero-m" dir="auto">${n.m}</div>` : ""}
-      <div class="hero-act"><button class="hero-btn" data-go="${n.go}">${n.a}</button></div>
     </div>
     <aside class="hero-side">
       <div class="hs"><b>${o.done}<span>/${o.total}</span></b><small>${t("stat_lessons")}</small></div>
@@ -911,7 +910,12 @@ function viewSubjects() {
      the same weight - so nothing was the thing to do and every card competed with every other. The continue
      card's own bar and chips are gone with it: the hero says the lesson, the exercise count and the minutes,
      which is the same information without a second card claiming to be the next step. */
-  return `<div class="hd" style="padding-bottom:2px"><div><h1>${t("subjects")}</h1><span class="lic">${o.total} ${t("lessons")} · ${o.exTotal} ${t("exercises")} · ${window.CONTENT.subjects.length} ${t("subjects")}</span></div></div>
+  const act = subjectsAction();
+  /* THE HEADER CARRIES THE SCREEN'S NAME AND ITS ONE ACTION. The action was inside the hero, which meant it scrolled
+     away with the title and left the top of the screen with nothing to do; a real app keeps both where the hand
+     already is. One action, in one place: the hero keeps the sentence and the numbers, the header keeps the verb. */
+  return `<div class="hd"><div><h1>${t("subjects")}</h1><span class="lic">${o.total} ${t("lessons")} · ${o.exTotal} ${t("exercises")} · ${window.CONTENT.subjects.length} ${t("subjects")}</span></div>
+    ${act ? `<button class="hd-act" data-go="${act.go}">${act.a}</button>` : ""}</div>
   ${subjectsHero()}
   ${state.classroom === true || state.classroom === "unknown" ? `<section class="classrow" id="classEntry">
     <div class="classrow-t"><b>${t("classroom")}</b><span>${t("classroom_hint")}</span></div>
@@ -935,7 +939,7 @@ function viewSubjects() {
         <em dir="auto">${d.next ? t("next_lesson") + ": " + tt(d.next.title) : t("all_done")}</em>
       </div>
       <span class="pct">${d.pct}%</span>
-      <span class="srow-go" aria-hidden="true">‹</span>
+      <span class="srow-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M15 5 L8 12 L15 19"/></svg></span>
     </div>`;
   }).join("")}</section>
   </div>`;
