@@ -156,6 +156,11 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bash tools/ci/gh-budget.sh start
 
+      - name: What the gate step spends (start)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash tools/ci/gh-budget.sh start gate
+
       - name: Has anything been published since the live feed was generated?
         id: gate
         env:
@@ -182,6 +187,11 @@ jobs:
             console.log("live feed generated " + live.generated + "; releases published since: " + v.newer.length + (v.newer.length ? " (" + v.newer.map(r => r.tag).join(", ") + ")" : ""));
             if (v.newer.length === 0) { appendFileSync(process.env.GITHUB_OUTPUT, "skip=true\n"); console.log("nothing downloadable was published after the live feed was generated - no generation, no comparison, no dispatch"); }
           '
+
+      - name: What the gate step spends (end)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash tools/ci/gh-budget.sh end gate
 
       - name: Generate the feeds from the release feed
         if: steps.gate.outputs.skip != 'true'
@@ -242,6 +252,11 @@ jobs:
             echo "NOTE: the live feed names an older release than the release feed while every row it carries matches - a release landed that this feed has no row for. Both answers are printed above; neither is called wrong here."
           fi
           echo "this run's two answers: behind=$(grep -E '^behind=' "$GITHUB_OUTPUT" | tail -1 | cut -d= -f2) freshness=$FRESHNESS"
+
+      - name: What the publisher step spends (start)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash tools/ci/gh-budget.sh start publisher
 
       - name: Ask the download page to regenerate and deploy
         if: steps.gate.outputs.skip != 'true' && steps.behind.outputs.behind == 'true'
@@ -322,6 +337,11 @@ jobs:
             if [ "$rc" != 0 ]; then exit 1; fi
           fi
           echo "the publisher run $id succeeded, so the feed this run asked for was published"
+
+      - name: What the publisher step spends (end)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash tools/ci/gh-budget.sh end publisher
 
       - name: Is the edge serving the newest release at all?
         # Freshness, not a second read-back. The read-back answers "did this deploy land", and it only
@@ -582,6 +602,11 @@ jobs:
       # derived from it cannot have moved either. A refusal is named rather than swallowed: exit 1 is a
       # dispatch the API refused, exit 3 is a read that could not be made, and neither is allowed to read as
       # "the router is fine".
+      - name: What the router step spends (start)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash tools/ci/gh-budget.sh start router
+
       - name: Ask the router to regenerate the static /latest rules
         if: steps.gate.outputs.skip != 'true' && steps.behind.outputs.behind == 'true'
         env:
@@ -599,6 +624,11 @@ jobs:
 
       # `if: always()`, because the run that overspent its window is the one whose spend is worth reading, and
       # a job that failed before this step would otherwise report nothing at all.
+      - name: What the router step spends (end)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash tools/ci/gh-budget.sh end router
+
       - name: What this job spends of the hourly window (end)
         if: always()
         env:

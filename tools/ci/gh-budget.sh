@@ -25,7 +25,12 @@ TOKEN=${GH_TOKEN:-${GITHUB_TOKEN:-}}
 if [ -z "$TOKEN" ]; then echo "gh-budget: COULD-NOT-RUN: no token in GH_TOKEN or GITHUB_TOKEN, so the window was not read"; exit 3; fi
 # ONE FILE PER JOB, NOT PER PROCESS. The first version used $$ and the start and end calls are separate processes,
    # so the end call never found the start row and refused every time - which is how this was caught.
-TMP="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/gh-budget.${GITHUB_RUN_ID:-local}.${GITHUB_JOB:-job}"
+# AN OPTIONAL LABEL, so one job can be attributed step by step. Without it the key is the job and a second start
+# overwrites the first baseline - which is right for a job total and wrong for "which step spent the 193". Measured
+# 2026-12-22: one feed run spent 193 core requests against a 5,000 window and the job total could not say which step
+# it was, so the fix was known to be needed and not where it belonged.
+LABEL=$(printf '%s' "${2:-job}" | tr -c 'A-Za-z0-9_.-' '-' | cut -c1-40)
+TMP="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/gh-budget.${GITHUB_RUN_ID:-local}.${GITHUB_JOB:-job}.${LABEL}"
 if [ "$MODE" = start ]; then
   CODE=$(curl -sS -o "$TMP.json" -w '%{http_code}' --max-time 30 -H "Authorization: Bearer $TOKEN" -H 'accept: application/vnd.github+json' https://api.github.com/rate_limit || echo 000)
   if [ "$CODE" != 200 ]; then echo "gh-budget: COULD-NOT-RUN: /rate_limit answered $CODE at the start of this job, so its spend is not measured"; exit 3; fi
@@ -34,10 +39,11 @@ import json,sys
 d=json.load(open(sys.argv[1]))['resources']
 print(d['core']['used'], d['core']['limit'], d['core']['reset'], d['graphql']['used'])
 PY
-  echo "gh-budget: start core $(cut -d' ' -f1 "$TMP.start")/$(cut -d' ' -f2 "$TMP.start") graphql $(cut -d' ' -f4 "$TMP.start")"
+  echo "gh-budget: start [$LABEL] core $(cut -d' ' -f1 "$TMP.start")/$(cut -d' ' -f2 "$TMP.start") graphql $(cut -d' ' -f4 "$TMP.start")"
   exit 0
 fi
 if [ ! -s "$TMP.start" ]; then echo "gh-budget: COULD-NOT-RUN: no start row was taken, so this job's spend is unknown rather than zero"; exit 3; fi
+export GH_BUDGET_LABEL="$LABEL"
 CODE=$(curl -sS -o "$TMP.end.json" -w '%{http_code}' --max-time 30 -H "Authorization: Bearer $TOKEN" -H 'accept: application/vnd.github+json' https://api.github.com/rate_limit || echo 000)
 if [ "$CODE" != 200 ]; then echo "gh-budget: COULD-NOT-RUN: /rate_limit answered $CODE at the end of this job, so its spend is unknown rather than zero"; exit 3; fi
 python3 - "$TMP.start" "$TMP.end.json" <<'PY'
@@ -51,7 +57,7 @@ gdelta = gql1 - gql0
 # A window that turned over between start and end makes the delta negative; that is not a spend of less than
 # nothing, it is a different window, and saying so is the whole point of keeping the resets.
 turned = d['core']['reset'] != reset0
-line = (f"gh-budget: this job spent {delta} core request(s) and {gdelta} graphql point(s) "
+line = (f"gh-budget: [{os.environ.get('GH_BUDGET_LABEL','job')}] spent {delta} core request(s) and {gdelta} graphql point(s) "
         f"(window {used1}/{limit})" + (" - THE WINDOW TURNED OVER during this job, so the delta is across two windows and understates the spend" if turned else ""))
 print(line)
 import os
