@@ -14,6 +14,12 @@
 // which is not hypothetical: the account used 130,629 of its 100,000 free requests on 8 Dec, and the
 // Worker answered 429 to uncached requests again on 13 Dec.
 //
+// THESE RULES ARE NOT THE PAIR RULES. Since 2026-12-22 the table carries a /dl/* catch-all and no per-pair
+// rule at all (EMIT_PAIR_RULES in derive-downloads.mjs, because a table that grows past its boundary drops
+// its tail). The paths in this list are written anyway, from the row the feed serves, ahead of the
+// catch-all - six rules that keep the promise above. That is the one thing the catch-all must not be
+// allowed to cover, and downloads-page.yml now walks this whole list and fails on a hop to the Worker.
+//
 // ADDING ONE. Add the path here, in this file, and say in the commit which person was given the link.
 // The generator holds a rule for every path in this list and the route watch fails when the table
 // carries a /dl rule that is not in it, so a seventh cannot appear by accident - only by someone

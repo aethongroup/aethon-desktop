@@ -7,6 +7,7 @@
 // tree is asked instead. A push's output directory starts empty and nothing is forced there.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 /** true = the tree holds a full read, false = a windowed one, null = nothing to go on. */
 export function depthFromTreeDir(dir) {
@@ -27,7 +28,14 @@ export function effectiveFullRead(callerAsked, treeDepth) {
   return callerAsked === true || treeDepth === true;
 }
 
-if (process.argv.includes('--self-test')) {
+/* ONLY WHEN THIS FILE IS THE PROGRAM. The guard used to be `process.argv.includes('--self-test')`,
+   which is true for every importer as well: derive-downloads.mjs imports depthFromTreeDir, so
+   `node tools/release/derive-downloads.mjs --self-test` printed these eight cases and exited 0 inside
+   the import, and none of that file's own cases ran. Measured 2026-12-22 while adding a fixture that
+   had to be seen failing - the run reported "8 of 8 cases as expected" and never reached the caller's
+   header line. Two workflows run that command, so the generator's own proof was vacuous. */
+const IS_PROGRAM = Boolean(process.argv[1]) && import.meta.url === pathToFileURL(process.argv[1]).href;
+if (process.argv.includes('--self-test') && IS_PROGRAM) {
   const { mkdtempSync, writeFileSync, mkdirSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
   const root = mkdtempSync(join(tmpdir(), 'depth-'));

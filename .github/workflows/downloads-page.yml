@@ -2449,16 +2449,37 @@ jobs:
             echo "FAIL: $SITE/versions/ answered ${fn:-nothing} after following its redirect. It is a rule onto versions.json, so this deployment's _redirects is not live and no route on the site can be trusted."
             exit 1; }
           case "$(head -c 1 /tmp/fn-versions.out)" in '['|'{') ;; *) echo "FAIL: $SITE/versions/ answered 200 with something that is not a JSON document"; exit 1;; esac
-          # The path below is one of the six /dl rules the generated table holds, so it proves the table is
-          # live without depending on the Worker: since 2026-12-13 only those six are static and every other
-          # /dl path falls through to the Worker, which throttles a probing client with a 429 and would make
-          # this gate blame the deployment for the throttle.
-          dl=$(ask "$SITE/dl/orion/android" -o /dev/null -w '%{http_code} %{redirect_url}')
-          case "$dl" in
-            30*) ;;
-            *) echo "FAIL: $SITE/dl/orion/android answered ${dl:-nothing}. With no Function here, that path is a rule in the table onto a release asset, and a download link that does not redirect is a dead link."
-               exit 1 ;;
-          esac
+          # EVERY HELD PATH IS ANSWERED BY ITS OWN RULE, AND A HOP TO THE WORKER IS A FAILURE.
+          #
+          # Until 2026-12-22 this read one path and accepted any 3xx, and that is how the change it exists to
+          # catch got through: EMIT_PAIR_RULES went false in derive-downloads.mjs, the deployed table became
+          # nineteen lines with a /dl/* catch-all onto the Worker, and the catch-all's 302 satisfied "30*".
+          # The check was blind to precisely the thing it was written for. A held path is a link a person was
+          # actually given, and the reason the list is short is that those clicks must be answered by a static
+          # rule onto the release asset - with no Function in the path - because the Worker's free allowance
+          # ran out once already (130,629 requests against 100,000 on 8 Dec, 429 on 13 Dec).
+          #
+          # So the list is walked, not sampled, and the answer is judged on where it goes: a 3xx onto
+          # aethon-dl is the catch-all, which is the defect, not the fix.
+          held=$(node tools/release/held-dl-paths.mjs)
+          test -n "$held" || { echo "FAIL: held-dl-paths.mjs printed no path, so this check would pass on an empty list and assert nothing"; exit 1; }
+          held_n=0
+          for pair in $held; do
+            out=$(ask "$SITE/dl/$pair" -o /dev/null -w '%{http_code} %{redirect_url}')
+            code=${out%% *}; loc=${out#* }
+            case "$code" in
+              30*) ;;
+              *) echo "FAIL: $SITE/dl/$pair answered ${code:-nothing}. A held path is a link a person was given, and it must be a rule in the table onto the release asset, not a page and not nothing."
+                 exit 1 ;;
+            esac
+            case "$loc" in
+              ""|*aethon-dl.aethongroup.workers.dev*)
+                echo "FAIL: $SITE/dl/$pair answers $code to '${loc:-no Location}'. That is the /dl/* catch-all onto the Worker, not a static rule: the held list exists so a saved click works with no Function in the path, and the Worker's allowance has run out before."
+                exit 1 ;;
+            esac
+            held_n=$((held_n + 1))
+          done
+          echo "held /dl paths: $held_n answered by a static rule onto a release asset, none of them by the Worker"
           gh=$(ask "$SITE/gh/aethongroup/aethon-desktop/v1.0.126/PRISM-Android-1.0.126-release.apk" -o /dev/null -w '%{http_code} %{redirect_url}')
           case "$gh" in
             30*) ;;
@@ -2889,6 +2910,26 @@ jobs:
           # And a /dl path the table does not hold: it must still answer a redirect rather than a 404.
           RC=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 20 "$SITE/dl/cortex")
           echo "/dl/cortex -> $RC"
+
+      - name: Say the read-back did not run
+        # A SKIPPED MEASUREMENT MUST NOT LOOK LIKE A MEASUREMENT. Run 3177 (2026-12-22, 05:53Z) reported
+        # success while the step that reads the live page and feeds back never ran, because a newer
+        # generation had superseded it - and that skipped step was the only one that would have caught the
+        # held /dl paths falling through to the Worker. The run was green and had measured nothing, which is
+        # the same defect as a refusal represented as a value, one layer out.
+        if: steps.queue.outputs.newest == 'no' || env.ALREADY_COVERED == '1'
+        run: |
+          set -euo pipefail
+          reason="a newer generation superseded this one, so this run published nothing new"
+          if [ "${ALREADY_COVERED:-0}" = "1" ]; then reason="this run did not deploy, so there was nothing of its own to read back"; fi
+          echo "::warning title=The read-back did not run::The live page and feeds were not read back: $reason. The newest generation's run is the one that measures them. This run is green for the generation it published, and it measured no route."
+          {
+            echo "### The read-back did not run"
+            echo ""
+            echo "The live page and feeds were not read back, because $reason."
+            echo "This run's green says the generation published. It says nothing about what the site answers -"
+            echo "the newest generation's run is the one that measures that."
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Which generation published
         if: env.ALREADY_COVERED != '1'

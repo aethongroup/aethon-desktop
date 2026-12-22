@@ -24,6 +24,11 @@ name: Packaged page against live site - every product
 # with nothing in it would be the opposite failure: the drift is the finding, so it has to be findable.
 on:
   schedule:
+    # THE CRON IS NOT WHEN THIS RUNS. Measured on 2026-12-22 from this workflow's own runs: the 00:00Z fire
+    # started at 00:40Z and the 03:00Z fire at 03:41Z, so a fire lands about forty minutes after the hour its
+    # expression names - 00:40, 03:41, and the 06:00 one was still not running at 06:19. Every expectation
+    # built on this expression alone is wrong by that much: "the 06:00 leg" means "the leg that lands around
+    # 06:40", and a check that reads at 06:12 reads a run that has not started.
     - cron: '0 */3 * * *'
   workflow_dispatch:
     inputs:

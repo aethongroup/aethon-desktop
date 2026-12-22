@@ -684,6 +684,29 @@ if (process.argv.includes('--self-test')) {
     if (hasDlCatchAll(['/dl/* https://elsewhere.example/dl/:splat 302']))
       failures.push('a catch-all onto some other host was read as the one this table writes');
   }
+  /* A HELD PATH IS KEPT BY ITS OWN RULE, AND THE CATCH-ALL IS NOT THAT RULE.
+     The check above was handed both tables and passed either way, because a 3xx from the catch-all is
+     still a 3xx: it blessed the exact change that took the six held paths off the table on 2026-12-22.
+     This fixture plants one missing held path in a table that carries the catch-all, which is the shape
+     that shipped, and requires it to be named. */
+  {
+    const HELD = ['orion/android', 'cortex/android'];
+    const CATCH = '/dl/* https://aethon-dl.aethongroup.workers.dev/dl/:splat 302';
+    const kept = [
+      '/dl/orion/android https://github.com/aethongroup/aethon-desktop/releases/download/orion-android-v0.6.8/ORION-Android-0.6.8-release.apk 302',
+      '/dl/cortex/android https://github.com/aethongroup/aethon-desktop/releases/download/cortex-android-v5.16.2/CORTEX-Android-5.16.2.apk 302',
+      CATCH,
+    ];
+    if (heldPairsWithoutRules(HELD, kept).length !== 0)
+      failures.push('a table carrying a rule for every held path was reported as missing one: ' + JSON.stringify(heldPairsWithoutRules(HELD, kept)));
+    const planted = heldPairsWithoutRules(HELD, [kept[0], CATCH]);
+    if (planted.length !== 1 || planted[0] !== 'cortex/android')
+      failures.push('a held path with no rule of its own was not named, so the catch-all was read as keeping it: ' + JSON.stringify(planted));
+    if (heldPairsWithoutRules(HELD, [CATCH]).length !== 2)
+      failures.push('a table with only the catch-all was read as keeping the held paths');
+    if (heldPairsWithoutRules(HELD, []).length !== 2)
+      failures.push('an empty table was read as keeping the held paths');
+  }
   /* The two lines the page gained: the sentence from the feed's own map, and the reason in place of an empty
      card. Both are asserted as markup, so deleting either one fails here rather than being found in a screenshot
      by whoever happens to look at the page next. */
@@ -731,7 +754,11 @@ if (process.argv.includes('--self-test')) {
   // 3b. the held marker, in both directions: a release published with the waiver must mark the platform it
   // left out, and a release published without one must not - the second is the one that catches a publisher
   // that writes the marker unconditionally, which is how a field like this ends up lying six weeks later.
-  {
+  // HELD UNTIL heldFor EXISTS. These cases call heldFor, which is destructured from makeRowRules() below, and
+  // a const is not hoisted: run where they were written they threw "Cannot access 'heldFor' before
+  // initialization" and the whole suite died at case 3b. That went unseen because this file's --self-test
+  // exited inside an import before reaching here (see depth-from-tree.mjs). Declared here, called below.
+  const heldMarkerCases = () => {
     const rels = [
       { tag_name: 'eon-desktop-v1.12.16', body: 'EON desktop 1.12.16. <!-- aethon-held {"mac":{"version":"1.12.16","reason":"The macOS build for 1.12.16 did not publish, so macOS stays on 1.12.14."},"mac-intel":{"version":"1.12.16","reason":"same"}} -->', assets: [{ name: 'EON-1.12.16-x64.exe' }] },
       { tag_name: 'eon-desktop-v1.12.14', body: 'EON desktop 1.12.14, built from the shell 0.87.', assets: [{ name: 'EON-1.12.14-arm64.dmg' }] },
@@ -762,7 +789,7 @@ if (process.argv.includes('--self-test')) {
     // is per row, not per marker, and one row publishing must not silence the row that did not.
     const stillHeld = heldFor([staleRels[0], staleRels[1]], prefixes, staleRels[1], 'mac-intel');
     if (!stillHeld) failures.push('dropping the stale row also dropped the row the release does not carry');
-  }
+  };
   // 3c. the parity table against the router's own families, platform by platform. This is the control for
   // the fault the table actually had: eon mac read ['eon-mac-v'] while the router serves the macOS image from
   // the desktop tag, so the check reported 1.11.8 where the feed served 1.12.14. A second copy of a table is
@@ -2151,6 +2178,9 @@ const { versionOf, notesOf, heldFor, resolveOne } = makeRowRules({
   router: R, products: PRODUCTS, label: LABEL, osLabel: OS_LABEL, feeds,
   publicBase: PUBLIC_BASE, publicDoor: PUBLIC_DOOR, proxyOf: PROXY_OF, staleHeld, readHeld, repoDefault: REPO_DEFAULT,
 });
+
+/* The held-marker cases, run where heldFor exists. See the note at case 3b. */
+if (process.argv.includes('--self-test')) heldMarkerCases();
 
 /* What the page links to. The row names the release asset so an updater costs no Worker bytes, but a
    public page must not hand a person a raw github.com path: that link dies if the repository's
@@ -5619,6 +5649,46 @@ lines.push('/dl/versions* /versions.json 302');
    in PRODUCTS would put an unpublished ISO on the page as a public download card. */
 for (const part of ISO_PARTS) {
   if (HELD_DL_PATHS.has(part.path)) lines.push(`/dl/${part.path} ${partUrl(part)} 302`);
+}
+/* THE HELD PATHS KEEP THEIR OWN RULE, WHATEVER THE PAIR RULES DO.
+ *
+ * Measured 2026-12-22 on the first run whose read-back actually ran (downloads-page #3178): the deployed
+ * table was nineteen lines, carried no per-pair /dl rule at all, and answered /dl/orion/android with the
+ * catch-all onto the Worker. That is what EMIT_PAIR_RULES = false was meant to do, and it took the held
+ * paths with it - the six paths a person was actually given, whose whole reason for existing is a click
+ * that works with no Function in the path. The Worker answered 429 to uncached requests on 13 December
+ * after 130,629 requests against a 100,000 allowance on the 8th, so "one Function invocation per click"
+ * is the failure that list was written to avoid, not a cost to accept.
+ *
+ * So a held path is written here from the row the feed serves, before the catch-all, whatever
+ * EMIT_PAIR_RULES says. Six rules, and the table stays about twenty-five entries - far below the smallest
+ * table ever measured to lose its tail (106).
+ */
+export function heldPairsWithoutRules(held, table) {
+  const own = new Set();
+  for (const l of table || []) {
+    const m = /^\/dl\/([^/*\s]+)\/([^/*\s]+)\s/.exec(String(l).trim());
+    if (m) own.add(`${m[1]}/${m[2]}`);
+  }
+  return [...(held || [])].filter((p) => !own.has(p));
+}
+{
+  const pairs = [...HELD_DL_PATHS].filter((p) => !ISO_PARTS.some((part) => part.path === p));
+  const missing = heldPairsWithoutRules(pairs, lines);
+  const noRow = [];
+  let written = 0;
+  for (const pair of missing) {
+    const [product, os] = pair.split('/');
+    const row = all[product] && all[product].platforms && all[product].platforms[os];
+    if (!row || !row.tag || !row.url) { noRow.push(pair); continue; }
+    const repo = (PRODUCTS[product] && PRODUCTS[product].repo) || REPO_DEFAULT;
+    const href = directHref(repo, row.tag, row.file, row) || row.url;
+    if (!boundTarget(href)) throw new Error('refusing to write the held /dl rule for ' + pair + ' from the served row: ' + href + ' does not name the release that carries the file');
+    lines.push(`/dl/${pair} ${href} 302`);
+    written++;
+  }
+  console.log(`held /dl paths: ${pairs.length} listed, ${written} written as static rules` + (noRow.length ? `, ${noRow.length} with no row in this generation (${noRow.join(', ')})` : ''));
+  if (noRow.length) console.log(`::warning::held /dl paths with no row in this generation, so a saved click on them is answered by the Worker: ${noRow.join(', ')}`);
 }
 for (const part of ISO_PARTS) {
   /* A PART THAT IS IN THIS GENERATION NEEDS ITS RULE; A PART THAT IS HELD OUT DOES NOT. The rule exists so a click
