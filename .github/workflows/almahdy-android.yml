@@ -396,18 +396,19 @@ jobs:
           if [ -z "$MARK_MD5" ]; then MARK_MD5="$GOT"; echo "no icon digest was given: taking the store's own, $MARK_MD5"; fi
           test "$GOT" = "$MARK_MD5" || { echo "FAIL: the store served icon $GOT, not the $MARK_MD5 this build was ordered with"; exit 1; }
 
-          # THE MARK IS NOT FETCHED ANY MORE. It comes from brand/icons/almahdy/source-mark-small.png,
-          # which was cut from the shipped 1.0.48 APK's own foreground and proved back against it at 0.987
-          # ink overlap. Fetching it was how a build came to undo an approved icon: the store still served
-          # a brown mark-512.png, so every release regenerated the launcher surfaces brown over a tree that
-          # held the right one. The store's mark is read here only to say what the site is serving, and it
-          # is not an input to anything below.
-          curl -fsS -o /tmp/store-mark.png "${PAGE_SITE:?}/mark-512.png"
-          echo "the store is serving mark-512.png md5 $(md5sum /tmp/store-mark.png | cut -d' ' -f1) ($(stat -c%s /tmp/store-mark.png) bytes); this build does not use it"
-          if [ -n "$OPENING_MD5" ]; then
-            GOT=$(md5sum /tmp/store-mark.png | cut -d' ' -f1)
-            test "$GOT" = "$OPENING_MD5" || { echo "FAIL: the store served opening mark $GOT, not the $OPENING_MD5 this build was ordered with"; exit 1; }
-          fi
+          # NOTHING IS FETCHED FOR THE ICON. Two files in the tree are the whole answer:
+          #   almahdy-store-src/icon-512.png            the composed icon - blue ground, the mark on it -
+          #                                             which is what the launcher tile, the round tile, the
+          #                                             cover and the opening screen show. 512x512, md5
+          #                                             eedbc29d34c2, mean rgb(0.266,0.484,0.814): the same
+          #                                             bytes the store serves.
+          #   brand/icons/almahdy/source-mark-small.png the bare mark, cut from 1.0.48's own foreground and
+          #                                             proved back against it at 0.987 ink overlap. The
+          #                                             adaptive foreground and monochrome layers come from it.
+          # mark-512.png is gone from this build: the page does not reference it, and while it was the source
+          # every release regenerated the launcher surfaces from whatever it held. That is how a build came to
+          # undo an approved icon, and why 1.0.48 shipped a flat #604000 tile while the site served blue.
+          echo "icon sources: composed $(md5sum almahdy-store-src/icon-512.png | cut -d' ' -f1); bare mark $(md5sum brand/icons/almahdy/source-mark-small.png | cut -d' ' -f1)"
 
           # The launcher icon, the round icon and the opening screen all come from
           # the mark, every density, and every output is checked: the size, a
@@ -420,12 +421,14 @@ jobs:
           # the screen - which is 72.3 dp. One number for both is the defect: a cover cut at 83 dp
           # draws 249 px and pops 32 px wider than the splash it replaces. splashsize.py below
           # checks both numbers, and its control is a cover cut at the canvas's size.
-          bash almahdy-android-src/gate/mark.sh brand/icons/almahdy/source-mark-small.png almahdy-android-src/app/src/main/res 83 288 72.3
-          # The committed foreground is no longer a grey placeholder that must be overwritten: it is the
-          # approved mark, and mark.sh regenerates it from almahdy-android-src/brand/adaptive-foreground.png
-          # and the master. So "must differ from the committed copy" is the wrong invariant here - it would
-          # fail on the correct build. What has to hold is that what ships still carries the approved mark,
-          # judged by content: ink overlap and colour against brand/icons/almahdy/source-mark-small.png.
+          # composed: the tile, the round tile, the cover and the splash are the finished icon, so a second tone
+          # and an opaque corner are correct there and those two assertions are skipped for them. The adaptive
+          # layers are cut from the bare mark inside mark.sh and are still asserted one-tone and transparent at
+          # the corner.
+          bash almahdy-android-src/gate/mark.sh almahdy-store-src/icon-512.png almahdy-android-src/app/src/main/res 83 288 72.3 composed
+          # The committed foreground is the approved mark, not a grey placeholder, so "must differ from the
+          # committed copy" would fail the correct build. What has to hold is that what ships still carries the
+          # approved mark, judged by content: ink overlap and colour against brand/icons/almahdy/source-mark-small.png.
           python3 tools/icon-mark-check.py --root . \
             --surface almahdy=almahdy-android-src/app/src/main/res/mipmap-mdpi/ic_launcher_foreground.png \
             --surface almahdy=almahdy-android-src/app/src/main/res/mipmap-hdpi/ic_launcher_foreground.png \

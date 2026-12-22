@@ -43,6 +43,15 @@ set -euo pipefail
 
 MAGICK=$(command -v magick || command -v convert) || { echo "COULD-NOT-RUN: no ImageMagick, so the mark was not measured"; exit 3; }
 src=${1:?source mark}; res=${2:?res dir}; dp=${3:-83}; canvas_dp=${4:-288}; cover_dp=${5:-$dp}
+# bare      the source is the mark alone on transparency: one tone, transparent corner. Every output
+#           is asserted to be the same.
+# composed  the source is the finished icon - the mark ON its ground - which is what the launcher tile
+#           and the opening screen show. Two tones and an opaque corner are then correct, so those two
+#           assertions are skipped for the tile, the round tile, the cover and the splash. The adaptive
+#           layers are unaffected: they come from the bare mark in brand/, and are still asserted.
+mode=${6:-bare}
+case "$mode" in bare|composed) ;; *) echo "FAIL: mode must be bare or composed, got $mode"; exit 2 ;; esac
+echo "mark mode: $mode"
 # A cover the same size as the canvas ink is the bug this argument exists to prevent: the cover is
 # drawn 1:1 and the canvas is not, so one number for both pops at the hand-over. Printed, not
 # assumed - the size is the app's own number and the gate reads it from the drawables. The one
@@ -96,27 +105,10 @@ dims() { # <file> <label> <w> <h>
 }
 
 echo "mark source: $src $("$MAGICK" identify -format '%wx%h' "$src") md5 $(md5sum "$src" | cut -d' ' -f1)"
-one_colour "$src" "the source mark"
-corner "$src" "the source mark"
-
-# ONE TONE, HARD EDGES. The mark is a silhouette of a single colour, but the file
-# it comes from carries a soft alpha edge - a resample artefact of whoever cut it.
-# Resampling that edge again at 48 px leaves fully opaque pixels a shade off the
-# tone, and the one-colour check below then fails on a mark that is one colour:
-# measured 2026-12-22, 16 of 183 opaque pixels on the mdpi legacy tile. So the
-# source is flattened to its dominant opaque tone and its alpha hardened before
-# anything is cut from it. A genuinely two-tone mark still fails - one_colour ran
-# on the source above, and every output is checked again below.
-DOM=$("$MAGICK" "$src" txt:- | awk '/^[0-9]+,[0-9]+:/ { split($0,a,": "); v=a[2]; gsub(/[()]/,"",v); split(v,c,",");
-       if (c[4]+0 != 255) next; k=c[1]","c[2]","c[3]; n[k]++ } END { best=""; b=-1;
-       for (k in n) if (n[k] > b) { b=n[k]; best=k } split(best,c,","); print c[1],c[2],c[3] }')
-read -r TR TG TB <<< "$DOM"
-echo "mark tone: #($TR,$TG,$TB), edges hardened"
-"$MAGICK" "$src" -alpha extract -threshold 50% "$tmp/alpha.png"
-"$MAGICK" "$src" -fill "rgb($TR,$TG,$TB)" -colorize 100% "$tmp/tone.png"
-"$MAGICK" "$tmp/tone.png" "$tmp/alpha.png" -alpha off -compose CopyOpacity -composite PNG32:"$tmp/src-one-tone.png"
-src="$tmp/src-one-tone.png"
-one_colour "$src" "the source mark, one tone"
+if [ "$mode" = bare ]; then
+  one_colour "$src" "the source mark"
+  corner "$src" "the source mark"
+fi
 "$MAGICK" "$src" -trim +repage "$tmp/ink.png"
 echo "mark ink: $("$MAGICK" identify -format '%wx%h' "$tmp/ink.png")"
 
@@ -150,8 +142,7 @@ for pair in mdpi:1 hdpi:1.5 xhdpi:2 xxhdpi:3 xxxhdpi:4; do
   p="$res/mipmap-$d/ic_launcher.png"
   "$MAGICK" "$tmp/ink.png" -resize "${inner}x${inner}" -background none -gravity center -extent "${lapx}x${lapx}" "PNG32:$p"
   dims "$p" "ic_launcher $d" "$lapx" "$lapx"
-  corner "$p" "ic_launcher $d"
-  one_colour "$p" "ic_launcher $d"
+  if [ "$mode" = bare ]; then corner "$p" "ic_launcher $d"; one_colour "$p" "ic_launcher $d"; fi
 
   # Many launchers draw the round icon and ignore the square one, and this file was left over from
   # before the mark changed - so it is written here from the same ink, masked to a circle.
@@ -159,8 +150,7 @@ for pair in mdpi:1 hdpi:1.5 xhdpi:2 xxhdpi:3 xxxhdpi:4; do
   "$MAGICK" "$tmp/ink.png" -resize "${inner}x${inner}" -background none -gravity center -extent "${lapx}x${lapx}" \
     -channel A -fx "hypot(i-(w/2-0.5),j-(h/2-0.5)) <= (w/2-0.5) ? u : 0" +channel "PNG32:$p"
   dims "$p" "ic_launcher_round $d" "$lapx" "$lapx"
-  corner "$p" "ic_launcher_round $d"
-  one_colour "$p" "ic_launcher_round $d"
+  if [ "$mode" = bare ]; then corner "$p" "ic_launcher_round $d"; one_colour "$p" "ic_launcher_round $d"; fi
 
   # Android 8 and later ignore both tiles above and draw the adaptive icon: the launcher
   # masks a background and a foreground into whatever shape that phone uses. The background
@@ -205,11 +195,13 @@ for pair in mdpi:1 hdpi:1.5 xhdpi:2 xxhdpi:3 xxxhdpi:4; do
   covpx=$(awk -v s="$s" -v dp="$cover_dp" 'BEGIN{printf "%d", dp*s + 0.5}')
   p="$res/drawable-$d/splash_mark.png"
   "$MAGICK" "$tmp/ink.png" -resize "${covpx}x${covpx}" -background none -gravity center -extent "${covpx}x${covpx}" "PNG32:$p"
-  dims "$p" "splash_mark $d" "$covpx" "$covpx"; corner "$p" "splash_mark $d"; one_colour "$p" "splash_mark $d"
+  dims "$p" "splash_mark $d" "$covpx" "$covpx"
+  if [ "$mode" = bare ]; then corner "$p" "splash_mark $d"; one_colour "$p" "splash_mark $d"; fi
 
   p="$res/drawable-$d/splash_icon.png"
   "$MAGICK" "$tmp/ink.png" -resize "${inkpx}x${inkpx}" -background none -gravity center -extent "${cvpx}x${cvpx}" "PNG32:$p"
-  dims "$p" "splash_icon $d" "$cvpx" "$cvpx"; corner "$p" "splash_icon $d"; one_colour "$p" "splash_icon $d"
+  dims "$p" "splash_icon $d" "$cvpx" "$cvpx"
+  if [ "$mode" = bare ]; then corner "$p" "splash_icon $d"; one_colour "$p" "splash_icon $d"; fi
   echo "  $d: launcher ${lapx}px (round too), cover ${covpx}px of ink, canvas ${cvpx}px with ${inkpx}px of ink"
 done
 
@@ -243,4 +235,4 @@ for f in ic_launcher ic_launcher_round; do
 done
 echo "  adaptive icon: ic_launcher.xml and ic_launcher_round.xml, fill @color/splash_bg, foreground and monochrome from the mark"
 
-echo "PASS: launcher icon (square and round), the adaptive icon (foreground and monochrome on the app's own fill), the cover at $cover_dp dp of ink and the platform splash canvas at $dp dp of ink are cut from the approved mark, one solid colour, transparent at the corner, no plate, every density"
+echo "PASS ($mode): launcher icon (square and round), the adaptive icon (foreground and monochrome on the app's own fill), the cover at $cover_dp dp of ink and the platform splash canvas at $dp dp of ink, every density - the tile and the opening surfaces from the composed icon, the adaptive layers from the bare mark"
