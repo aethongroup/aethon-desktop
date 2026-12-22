@@ -107,6 +107,14 @@ jobs:
         with:
           node-version: '22'
 
+      - name: The console's icons are the brand set, not a copy beside the code
+        # On 2026-12-22 this deploy was red at the step below because the console's sources still held a
+        # `var ICONS` of four base64 PNGs from before the brand set moved to the bare mark, and the web tree
+        # was written from that same copy: the console served 192/512 at 100% opaque, mean colour (22,32,46).
+        # The copy is gone and both surfaces read brand/icons/sentrix; this test plants each way that could
+        # come apart again - a copy back in src/, a wrong-size brand file, a missing one - and requires a fail.
+        shell: bash
+        run: node tools/ci/console-icons-from-brand.test.mjs
       - name: The web tree is what this console produces
         # ident-web/ is derived from this console, and its own --check is the only thing that notices a
         # page change that never reached the tree - the copy that is not deployed is always the one that

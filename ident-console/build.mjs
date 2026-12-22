@@ -14,6 +14,7 @@
 import { readFileSync, writeFileSync, readdirSync, mkdirSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
+import { productIcons } from '../tools/brand/icon-set.mjs';
 
 const prov = JSON.parse(readFileSync(new URL('./provenance.json', import.meta.url), 'utf8'));
 const dir = new URL('./src/', import.meta.url);
@@ -39,7 +40,17 @@ for (const code of codes) {
   i18n[`/i18n/${code}.json`] = JSON.stringify(pack);
 }
 const source = files.map((f) => readFileSync(new URL(f, dir), 'utf8')).join('\n');
-const body = `const identLanguageAssets = ${JSON.stringify(i18n)};\n${source}`;
+/* The icons this Worker serves are the brand set, read here from brand/icons/sentrix at build time.
+ * They used to be a `var ICONS = {...}` of four base64 PNGs inside src/063-console_default.mjs, and the web
+ * tree was written from that same copy - so one file was the master of two surfaces, and on 2026-12-22 it was
+ * still the plated mark while the brand set had moved to the bare one. The console served 192/512 at 100%
+ * opaque with a mean colour of (22,32,46); brand/icons/sentrix/icon-512.png is 20.6% opaque on transparency.
+ * A copy that is not read from the master cannot be current, so the copy is gone and this reads the master.
+ * The 180 is derived here because the brand set has no 180 and an Apple touch icon declared at 180 must be
+ * 180 pixels: tools/brand/icon-set.mjs box-resamples it from icon-512 on premultiplied alpha. */
+const icons = productIcons('sentrix', new URL('../', import.meta.url));
+console.log('icons: %s from brand/icons/sentrix (%s derived at 180)', Object.keys(icons).join(', '), 'apple-touch-icon');
+const body = `const identLanguageAssets = ${JSON.stringify(i18n)};\nvar ICONS = ${JSON.stringify(icons)};\n${source}`;
 const bytes = Buffer.byteLength(body);
 const sha = createHash('sha256').update(Buffer.from(body, 'utf8')).digest('hex');
 

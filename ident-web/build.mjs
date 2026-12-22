@@ -44,6 +44,7 @@ import { createHash } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { productIcons } from '../tools/brand/icon-set.mjs';
 
 /* fileURLToPath, not URL.pathname: on Windows pathname is "/D:/a/..." and joining it produced
  * "D:\D:\a\...", which is why --check could not run there at all (measured 2026-12-14, run 49264924499). */
@@ -110,7 +111,12 @@ function declarationFrom(text, marker, name, what) {
 
 const page = templateLiteral(src('063-console_default.mjs'), '063-console_default.mjs');
 const manifest = declaration(src('065-MANIFEST.mjs'), '065-MANIFEST.mjs', 'MANIFEST');
-const icons = declarationFrom(src('063-console_default.mjs'), 'var ICONS', '063-console_default.mjs', 'ICONS');
+/* The icons come from the brand set, not from a copy inside the console's sources. They were sliced out of
+   063-console_default.mjs's `var ICONS` until 2026-12-22, when that copy was found still carrying the plated
+   mark the brand set had already replaced: this tree was being written from the stale copy, and the console
+   served from it too. tools/brand/icon-set.mjs reads brand/icons/sentrix, the same master the icons checker
+   judges every shipped icon against, and derives the 180 from the 512. */
+const icons = productIcons('sentrix', join(here, '..'));
 
 /* --- the product's number, and this tree's stamp ---------------------------- */
 
