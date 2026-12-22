@@ -5165,3 +5165,33 @@ after prism's would make prism's stale row look fresh.
 The first version of `tools/release/feed-row-names.mjs` read the claim. Its own self-test failed it on the
 cross-product case before the file was committed - the checker's first run was the test of the checker, which is the
 only reason this is a lesson rather than an incident.
+
+## A gate that loads nothing measures a page nobody styled
+
+2026-12-22. `tools/android/inset-zero-proof.mjs` exists to answer one question as layout rather than as source
+text: with the WebView reporting no inset, does the top row still start below the status bar? It runs the real
+page in headless Chrome, pushes a known number the way the shell does, and reads the computed box.
+
+Three ways the harness loaded a page with none of its styles, each of which would have made the gate report a
+number about a page it never styled:
+
+  a root-absolute link - `href="/app.css"` - resolves to the filesystem root under `file://`, so it fetches
+    nothing and every rule it carries is missing;
+  a cache-busting query - `app.css?v=5262-6b3ccec6` - is not fetched from `file://` at all;
+  a Content-Security-Policy is enforced against `file://` as an opaque origin, so `style-src 'self'` refuses
+    every stylesheet the page links.
+
+The tell was in the measurement, not in the code: a variable the stylesheet defines (`--gold`) read back empty
+as well as the variable under test. A gate whose subject is styling must first prove the styling arrived - read
+one value the stylesheet is known to define and refuse the run if it is absent. Otherwise the page measures as
+unpadded, the gate prints a number, and the number is about an unstyled document.
+
+Two more from the same file, both about measuring the wrong element rather than the wrong stylesheet:
+
+  the element has to be one that carries the rule in the state the page STARTS in. CORTEX's `#screen` rule is
+    scoped to `body[data-ui="phone"]`, and the page boots with `data-ui` unset - the one moment the defect can
+    hurt - so measuring `#screen` reports zero for a page whose other rule is correct.
+  the winning declaration is what to fix. CORTEX's `app.css:1390` set `padding-top: var(--sat)`, and
+    `cortex-mix.css:46` - same specificity, later, and `!important` on `padding:0 18px` - reset it. The number
+    arrived at `--native-sat` and `--sat` and stopped there. Compute the cascade, name the winner, fix the
+    winner; a fourth rule added to a fight between three makes the result depend on source order.
