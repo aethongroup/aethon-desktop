@@ -1,9 +1,9 @@
 {
- "version": "1.5.128",
- "webVersion": "1.5.128",
+ "version": "1.5.129",
+ "webVersion": "1.5.129",
  "date": "2026-12-22",
  "notes": {
-  "ar": "شاشة مكتب المركز: الكومبوزر على نفس عمود المحتوى بالظبط، وحقل الرسالة وزرار الإرسال في سطر واحد.",
-  "en": "Office screen: the composer sits on the content column exactly, with the field and the send button on one row."
+  "ar": "شاشة مكتب المركز: الكومبوزر تحت خالص، والحقل وزرار الإرسال في سطر واحد.",
+  "en": "Office screen: the composer sits at the bottom, field and send on one row."
  }
 }
