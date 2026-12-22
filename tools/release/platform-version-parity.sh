@@ -123,14 +123,22 @@ family_version() {
   repo=$(repo_of "$family"); pre=$(prefix_of "$family")
   tags=$(tags_of "$repo" | grep -E "^${pre}[0-9]" | sort -Vr | head -4)
   if [ -z "$tags" ]; then printf 'UNWATCHED'; return 0; fi
+  # A READ THAT FAILED IS NOT A PLATFORM THAT NEVER SHIPPED. Measured 2026-12-22, run 51172048846: every
+  # release read for one family failed, family_version printed an empty version, and check_all called that
+  # "MISSING: declares <platform> and no published release carries it" and exited 1 - a refusal dressed as a
+  # finding, in a gate whose own words for it are could-not-run. The count of failed reads is kept now, and a
+  # family none of whose reads answered returns 3 so check_all can say nothing was measured. 
+  local tried=0 failed=0
   for t in $tags; do
-    json=$(timeout -k 10 45 gh api "repos/$repo/releases/tags/$t" 2>/dev/null) || continue
+    tried=$((tried+1))
+    json=$(timeout -k 10 45 gh api "repos/$repo/releases/tags/$t" 2>/dev/null) || { failed=$((failed+1)); continue; }
     ok=$(printf '%s' "$json" | jq -r --arg exts "$exts" '
       select(.draft==false)
       | select([.assets[].name] | any(. as $n | ($exts|split("|")) | any(. as $e | $e != "" and ($n|endswith($e)))))
       | "yes"' 2>/dev/null)
     if [ "$ok" = "yes" ]; then printf '%s' "${t#${pre}}"; return 0; fi
   done
+  if [ "$tried" -gt 0 ] && [ "$failed" -eq "$tried" ]; then return 3; fi
   printf ''
 }
 
@@ -145,7 +153,7 @@ product_of() { # the product a family belongs to: the tag family minus its platf
 }
 
 check_all() {
-  local families products p f plat v bad=0 declared=0
+  local families products p f plat v vrc bad=0 unmeasured=0 declared=0
   # A note or any other non-object entry in release_platforms is skipped rather than read as a family: one
   # string in that map made jq abort and this compared a single product while printing nothing about the rest.
   families=$(jq -r '.release_platforms | to_entries[] | select(.value|type=="object") | select(.value.platforms) | .key' "$HERE/products.json" 2>/dev/null)
@@ -162,7 +170,12 @@ check_all() {
       for plat in $(jq -r --arg f "$f" '.release_platforms[$f].platforms // [] | .[]' "$HERE/products.json"); do
         case " $DESKTOP_PLATFORMS " in *" $plat "*) ;; *) continue ;; esac
         declared=$((declared+1))
-        v=$(family_version "$f" "$plat")
+        v=$(family_version "$f" "$plat"); vrc=$?
+        if [ "$vrc" -eq 3 ]; then
+          echo "COULD-NOT-RUN: $f/$plat could not be read this run - every release read for it failed - so whether it is at its product's number was not measured"
+          unmeasured=1
+          continue
+        fi
         if [ "$v" = "UNWATCHED" ]; then
           # A DECLARATION THAT NAMES NOTHING IS NOT A PLATFORM THAT SHIPPED NOTHING. products.json still keys
           # some families by a tag prefix the fleet stopped using (prism's note says its tag is prism-v<version>
@@ -188,8 +201,9 @@ check_all() {
     [ -n "$names" ] && echo "product $p: $names -> $versions"
   done
   [ "$declared" -gt 0 ] || { echo "COULD-NOT-RUN: no desktop platform is declared anywhere, so nothing was compared"; return 3; }
-  if [ "$bad" -eq 0 ]; then echo "PASS: every declared desktop platform is published and each product is at one number"; return 0; fi
-  return 1
+  if [ "$bad" -eq 1 ]; then return 1; fi
+  if [ "$unmeasured" -eq 1 ]; then echo "COULD-NOT-RUN: at least one declared platform could not be read, so this run does not say every product is at one number"; return 3; fi
+  echo "PASS: every declared desktop platform is published and each product is at one number"; return 0
 }
 
 if [ "$SELFTEST" = yes ]; then

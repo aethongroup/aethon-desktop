@@ -72,7 +72,7 @@ identity_of() { # <tag> -> the identity asset name, or empty; 3 when the release
 }
 
 check_all() {
-  local watched publishing fam tag id bad=0 seen=""
+  local watched publishing fam tag id bad=0 unmeasured=0 seen=""
   if [ -n "$RELEASES_FILE" ] && [ ! -r "$RELEASES_FILE" ]; then
     echo "COULD-NOT-RUN: the release list $RELEASES_FILE cannot be read, so no identity document was checked"; return 3
   fi
@@ -94,14 +94,20 @@ check_all() {
     fi
     id=$(identity_of "$tag"); local rc=$?
     if [ "$rc" -ne 0 ]; then
-      echo "COULD-NOT-RUN: $fam's newest published release $tag could not be read, so whether it carries an identity document was not measured"; bad=1; continue
+      # A RELEASE NOBODY COULD READ IS NOT A RELEASE THAT CARRIES NOTHING. This branch set bad=1, so the run
+      # exited 1 and the mail said "failed" about a family nothing had been measured on. It is unmeasured now,
+      # and the run exits 3 with that word when it is the only thing wrong. Measured 2026-12-22, run
+      # 51172640338: alhayat-room-desktop-v1.5.130 and nur-desktop-v1.0.16 could not be read and the job went
+      # red as if both were missing their document.
+      echo "COULD-NOT-RUN: $fam's newest published release $tag could not be read, so whether it carries an identity document was not measured"; unmeasured=1; continue
     fi
     if [ -n "$id" ]; then echo "ok   $fam: $tag carries $id"
     else echo "MISSING: $fam's newest published release $tag carries no build-identity-*.json, so which web build it packaged cannot be read from the release"; bad=1; fi
     seen="$seen $fam"
   done
-  [ "$bad" -eq 0 ] && { echo "PASS: every desktop release carries its identity document and every publishing family is watched"; return 0; }
-  return 1
+  [ "$bad" -eq 1 ] && return 1
+  [ "$unmeasured" -eq 1 ] && { echo "COULD-NOT-RUN: at least one newest release could not be read, so this run does not say every release carries its identity document"; return 3; }
+  echo "PASS: every desktop release carries its identity document and every publishing family is watched"; return 0
 }
 
 if [ "$SELFTEST" = yes ]; then
