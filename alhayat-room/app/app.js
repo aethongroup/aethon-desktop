@@ -1115,6 +1115,25 @@ function viewProgress() {
   </section>`;
 }
 
+/* THE LEGAL ROW: two links that go somewhere. «عن التطبيق» was dropped rather than pointed at the centre's home
+   page - two real links are better than three where one goes nowhere. The pages are the centre's own, written
+   from this app's code, and they carry its name and its ministry licence line. A page deployment propagates, so
+   a 404 in the half minute after a publish means nothing; both were read back 200 before this row was built. */
+const LEGAL = {
+  privacy: "https://datum-legal.pages.dev/alhayat/privacy",
+  terms: "https://datum-legal.pages.dev/alhayat/terms"
+};
+function legalRow() {
+  const open = (u) => {
+    const nat = nativeUpd();
+    if (nat && typeof nat.openUrl === "function") { try { nat.openUrl(u); return true; } catch (e) {} }
+    return false;
+  };
+  return `<section class="legal">
+    <button class="legal-a" data-legal="privacy">${t("legal_privacy")}</button>
+    <button class="legal-a" data-legal="terms">${t("legal_terms")}</button>
+  </section>`;
+}
 function viewSettings() {
   const c = state.colour;
   const upTxt = state.banner ? `${t("update_ready")} · ${state.banner.version}`
@@ -1172,6 +1191,7 @@ function viewSettings() {
   </section>
   ${state.avatars ? avatarSheet() : ""}
   ${state.cam ? camSheet() : ""}
+  ${legalRow()}
   </div>`;
 }
 
@@ -1653,6 +1673,14 @@ function wire() {
   document.querySelectorAll("[data-nav]").forEach((b) => b.onclick = () => go(b.dataset.nav));
   /* the lesson's hero action goes to the exercise it names, rather than to a screen the student then has to
      search. scrollIntoView on the element the exercise already is: no new state, and a reload lands the same. */
+  /* a legal link opens in the phone's browser when the shell can do that, and in a new tab otherwise */
+  document.querySelectorAll("[data-legal]").forEach((b) => b.onclick = () => {
+    const u = LEGAL[b.dataset.legal];
+    if (!u) return;
+    const nat = nativeUpd();
+    if (nat && typeof nat.openUrl === "function") { try { nat.openUrl(u); return; } catch (e) {} }
+    try { window.open(u, "_blank", "noopener"); } catch (e) {}
+  });
   const hu = document.getElementById("heroUpdate");
   if (hu) hu.onclick = () => { const b = document.getElementById("checkBtn"); if (b) b.click(); };
   document.querySelectorAll("[data-scroll]").forEach((b) => b.onclick = () => {

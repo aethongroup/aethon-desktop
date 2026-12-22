@@ -1,9 +1,9 @@
 {
- "version": "1.5.96",
- "webVersion": "1.5.96",
+ "version": "1.5.97",
+ "webVersion": "1.5.97",
  "date": "2026-12-22",
  "notes": {
-  "ar": "محرّر الكود بيقول دلوقتي إذا كانت اللغة بتشتغل على سيرفر المركز ولا جوه البرنامج.",
-  "en": "The code editor now says whether the language runs on the centre's server or inside the program."
+  "ar": "الإعدادات فيها دلوقتي الخصوصية والشروط، وبيوصلوا لصفحات المركز الحقيقية.",
+  "en": "Settings now has privacy and terms, pointing at the centre's real pages."
  }
 }
