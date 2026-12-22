@@ -724,6 +724,22 @@ if len(sys.argv) == 4 and sys.argv[2] == "--from-roots":
     print("deploy " + dp)
     print("tree " + tree_commit(sys.argv[3]))
     sys.exit(0)
+if len(sys.argv) == 3 and sys.argv[2] == "--resolved-def":
+    # THE DEFINITION THIS PRODUCT IS ACTUALLY STAMPED UNDER, not the tool's newest one. A product's
+    # products.json entry declares its id_def and _walk_roots resolves exactly that (definition or
+    # spec.id_def or ID_DEF); --current-def answers a different question, "what is the newest definition
+    # this tool knows", and the two stopped being the same number on 2026-12-22 when ID_DEF moved to 5
+    # for PRISM alone. LUCID's web deploy compared its declaration (4) against --current-def (5) and
+    # refused every deploy with "which definition stamped this build cannot be answered", while its own
+    # derivation was definition 4 and its id was a definition-4 id. A guard that asks the wrong question
+    # reports a fault that is not there, so this flag answers the one the guard needs.
+    _products = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "products.json"), encoding="utf-8"))
+    _p = sys.argv[1]
+    if _p not in _products:
+        sys.exit("FAIL: products.json has no %s entry" % _p)
+    _spec = ((_products[_p].get("web") or {}).get("build") or {})
+    print(_spec.get("id_def") or ID_DEF)
+    sys.exit(0)
 if len(sys.argv) == 3 and sys.argv[2] == "--current-def":
     print(ID_DEF)
     sys.exit(0)
@@ -753,7 +769,7 @@ if len(sys.argv) == 4 and sys.argv[2] == "--from-commit":
     print("v" + commit[:7])
     sys.exit(0)
 if len(sys.argv) != 3:
-    sys.exit("usage: build-id.py <product> <url-or-path> | <product> --published-pointer <url-or-dir> | <product> --from-tree <webdir> [--def N] | <product> --from-roots <repo-root> | <product> --server-of <webdir> | <product> --pair-of <webdir> | <product> --current-def")
+    sys.exit("usage: build-id.py <product> <url-or-path> | <product> --published-pointer <url-or-dir> | <product> --from-tree <webdir> [--def N] | <product> --from-roots <repo-root> | <product> --server-of <webdir> | <product> --pair-of <webdir> | <product> --current-def | <product> --resolved-def")
 product, src = sys.argv[1], sys.argv[2]
 here = os.path.dirname(os.path.abspath(__file__))
 products = json.load(open(os.path.join(here, "products.json"), encoding="utf-8"))

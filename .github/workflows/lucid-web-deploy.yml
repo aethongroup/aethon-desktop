@@ -457,14 +457,17 @@ jobs:
           import os, subprocess, sys
           _spec = json.load(open('tools/release/products.json', encoding='utf-8'))
           _declared = (((_spec.get('lucid') or {}).get('web') or {}).get('build') or {}).get('id_def')
-          _cur = subprocess.run(['python3', 'tools/release/build-id.py', 'lucid', '--current-def'],
-                                capture_output=True, text=True)
-          _cur_def = (_cur.stdout or '').strip()
-          if _declared is None or _cur_def != str(_declared):
-            sys.exit('FAIL: lucid declares id_def %r in products.json and build-id.py is at %r, so which '
-                     'definition stamped this build cannot be answered. Refusing to write a number that '
-                     'disagrees with the derivation (stderr: %s)'
-                     % (_declared, _cur_def or '<unreadable>', (_cur.stderr or '').strip()))
+          # The comparison is tools/release/id-def-agrees.py, with its own fixtures, rather than four lines
+          # in here. It asks build-id.py which definition it RESOLVES for lucid, not which definition is
+          # newest: those stopped being the same number on 2026-12-22 when ID_DEF moved to 5 for PRISM alone,
+          # and this step then refused every LUCID deploy ("which definition stamped this build cannot be
+          # answered") while the tree's own derivation was definition 4 and its id was a definition-4 id.
+          _guard = subprocess.run(['python3', 'tools/release/id-def-agrees.py', 'lucid'],
+                                  capture_output=True, text=True)
+          if _guard.returncode != 0:
+            sys.exit((_guard.stderr or _guard.stdout or '').strip()
+                     or 'FAIL [id-def]: the guard exited %d and gave no reason' % _guard.returncode)
+          print((_guard.stdout or '').strip())
           d['id_def'] = int(_declared)
           # WHICH REPOSITORY PUBLISHED THIS PAGE. A document that names a commit and not the repository the
           # commit is in forces every reader to guess one, and on 2026-12-21 a check guessed and reported a
