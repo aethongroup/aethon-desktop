@@ -446,7 +446,16 @@ const SENTRIX_COMPAT_ROUTE = /^\/(?:dl\/)?(?:version|sha256)\/sentrix(?=\/|$)|^\
 const SENTRIX_COMPAT_REASON = "SENTRIX is the legacy updater name; this answer is from IDENT's compatibility feed";
 // The Pages host must forward timed aliases without changing the product segment. A static redirect
 // straight to IDENT's file or document hides provenance and survives the worker's cutoff.
-var ALIASES = {};
+// A PRODUCT THAT WAS RENAMED KEEPS ITS OLD NAME AS AN ALIAS, so a link already in someone's hands lands on
+// the app that is shipping now rather than on the one it was sent for.
+//   orbit -> orion. The product was renamed to ORBIT on 2026-12-17 and every /dl/orbit/* slug answered 404
+//   while /dl/orion/* served 0.6.8, because the router never learned the new name. Both names now resolve to
+//   the same releases; orion is the alias kept for the links already sent, not the other way round.
+//   alhayat -> alhayat-room. The classroom line stopped on 2026-12-18 and Al-Hayat Room is the app now. The
+//   route was kept pointing at the old builds "so links already sent keep working", which is the opposite of
+//   what that phrase means: /dl/alhayat/android handed out 2.7.14, the app the owner stopped, while 1.5.27
+//   was live at /dl/alhayat-room. It resolves to Al-Hayat Room now, so an old link installs the current app.
+var ALIASES = { orbit: "orion", alhayat: "alhayat-room" };
 function sentrixPagesRules(origin) {
   return ["version", "sha256"].flatMap(function (family) {
     var p = "/" + family + "/sentrix";
