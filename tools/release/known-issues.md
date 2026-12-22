@@ -48,6 +48,32 @@ verdict rests on the version on disk and on the line the updated build wrote whe
 proof is for, but a future row that has to explain a silent build will need the pre-fetch line that EON and
 CORTEX already write.
 
+## The in-page path on a build that is behind the feed, and a lag row with the generator in it (measured 2026-12-22)
+
+Room 1.5.73 -> 1.5.75, proof run 51119313650, green, press mode page. This is the pair that matters for the
+in-page control, because the installed build is deliberately older than the feed: the control only exists when
+there is something newer to offer, so a build the feed calls current cannot show it. The refused run before this
+one proved that from the other side - on an installed 1.5.73 with the feed still answering 1.5.73 the page read
+"pressed": null with only "ادخل" on it.
+
+Evidence, in order: "the feed this run waits on: https://datum-dl.pages.dev/version/alhayat-room/windows (the
+installed build's own app-config.json)"; "the feed answers 1.5.75"; "page said: pressed: {by: #doUpdate, text:
+تحديث}"; "page control pressed: #doUpdate - waiting for the confirmation the shell raises"; "dialog (win32):
+pressed 'Update now' in 'alhayat-room'"; "PRESSED: page control #doUpdate, then the confirmation dialog that press
+raised". Then the app's log: "feed ... lists 1.5.75; this build is 1.5.73", "offering 1.5.75 (Update now /
+Later)", a download of Al-Hayat.Room-1.5.75-x64.exe (88,728,882 bytes) whose sha256 matched 77a4aa6a..., "verified;
+handing the install to a detached command and quitting". Version before 1.5.73, after 1.5.75 with the package
+agreeing, relaunched pid 4060.
+
+The lag row for this pair, with the generator in it rather than only the number: 1.5.75 was published
+14:26:28Z, my readings still saw 1.5.73 at 16:40Z, and the feed answered 1.5.75 by 17:10Z. The generator
+(.github/workflows/downloads-page.yml) failed every attempt from 14:40Z to 16:52Z - fourteen runs - and the first
+successes were 51116158997 (16:56:56 to 16:57:43), 51116259848 (16:57:23 to 17:01:38) and 51117074377 (17:01:03 to
+17:06:57). So the deploy that named it landed at 17:06:57Z at the latest, 160 minutes after publish, and those 160
+minutes are the shape of a failing generator plus the queue at the end of it, not the feed's normal window. A lag
+taken while the generation is failing is not a baseline; a day whose generation was superseded measures the queue.
+Readings are kept in /workspace/lane/feed-lag.log in the lane's own sandbox.
+
 ## Room's in-page update control is a two-step path on Windows, and both halves are proved (measured 2026-12-22)
 
 Two rows, two starting surfaces, both green:
