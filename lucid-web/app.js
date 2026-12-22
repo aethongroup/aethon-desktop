@@ -3892,8 +3892,8 @@ function tmSave() {
     var av2 = document.querySelector('[data-ver]');
     if (av2 && !av2.dataset.asked) {
       av2.dataset.asked = '1';
-      fetch('version.json', { cache: 'no-cache' })
-        .then(function (r) { return r.json(); })
+      AethonVersionCheck.fetchDoc('version.json')
+        .then(function (x) { return x && x.doc; })
         .then(function (v) { if (v && v.version) av2.textContent = 'Version ' + v.version; })
         .catch(function () {});
     }
