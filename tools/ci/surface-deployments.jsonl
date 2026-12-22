@@ -908,3 +908,4 @@
 {"surface":"lucid-aethon","deployment_id":"5b93d108-1607-42ec-86d3-d3a5a7c150e3","commit":"46df403bffa6c2fa5cf94fab6b6edc1450bfc41d","run_id":51035627749,"workflow":"lucid-web-deploy.yml","at":"2026-12-22T10:47:31.685Z"}
 {"surface":"orion-2t5","deployment_id":"9a9cd2f9-44d2-46ee-bfce-2531c3d3ab36","commit":"c13581c611fedab07602a8214c38d0a905906cf2","by":"host-watch","deployed_from":"aethongroup/orion-web","workflow":"heads","at":"2026-12-22T10:34:41.623Z"}
 {"surface":"datum-dl","deployment_id":"cc85d4db-d6c0-41e1-96cb-31d7931de099","commit":"919d945206acc595f3220bc666a9aab30fbcd9af","run_id":51042745173,"workflow":"downloads-page.yml","at":"2026-12-22T11:24:19.279Z"}
+{"surface":"datum-dl","deployment_id":"c1d3414c-18c1-4e49-a57e-92abcefd22e5","commit":"7c6506b8aeb63c21d426271b559c95fd55c754b6","run_id":51044818773,"workflow":"downloads-page.yml","at":"2026-12-22T11:43:23.041Z"}
