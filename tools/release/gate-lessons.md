@@ -5057,3 +5057,24 @@ been cut, so the feed was describing the last release exactly as it should.
   a feed that names the previous release while the site serves the new build is not stale, and "fixing" it writes a
   row for a release that does not exist. What reaches a phone or a desktop is a release; what reaches a browser is a
   deploy. Say which one moved before calling anything behind.
+
+## A test whose instrument does not do what the real one does proves the test, not the rule.
+
+Measured 2026-12-22, in `draft-janitor.sh`'s self-test, on a branch added the same night. The janitor read a run's
+conclusion with `gh api ... --jq '.conclusion // ""'`. Its self-test runs a stub `gh`, and the stub cannot honour
+`--jq`, so the branch that was supposed to say "the sign-in gate is green and nothing is going to publish it" printed
+"every sign-in gate run for this tag concluded without success" - for a green run. The test for the rule reproduced
+the exact bug the rule exists to catch, and reported PASS for the neighbouring case.
+
+  a test whose instrument does not do what the real one does proves the test, not the rule.
+  a stub must differ from the real tool in exactly one way: the one it is simulating.
+
+The fix is not in the fixture, it is in the subject: both conclusion reads now pipe `gh` into `jq` rather than asking
+`gh` to run `jq`, so the stub and the real tool execute the same program. That is the general form of the repair -
+move the work out of the tool that is stubbed, or teach the stub the flag. What must not happen is a fixture that
+passes because its instrument is weaker than the real one.
+
+This is the tenth instance tonight of a check answering a slightly different question from the one it prints, and the
+only one that undermines the others: every guard with a planted case is worth nothing if its case runs through a stub
+that cannot express what the real tool does. OPEN, for a deliberate pass rather than a sweep at 4am: every other
+fixture written this night that shells out to a stubbed tool, checked for a flag the stub silently ignores.
