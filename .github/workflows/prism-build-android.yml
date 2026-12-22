@@ -804,6 +804,11 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      # actions: write, because publishing a release now dispatches the feed regeneration itself: a release
+      # published with GITHUB_TOKEN fires no `release: published` event, so the feed's listener cannot hear it
+      # (measured 2026-12-22 on prism-android-v1.0.154). tools/release/promote-release.sh does the dispatch and
+      # says COULD-NOT-RUN by name when this permission is missing, so a lane that forgets it is told, not silent.
+      actions: write
     steps:
       - uses: actions/checkout@v4
         with:

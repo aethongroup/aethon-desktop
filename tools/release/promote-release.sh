@@ -108,3 +108,31 @@ gh api "${PATCH_ARGS[@]}" > /dev/null
 NOW=$(gh api "repos/$REPO/releases/$RELID" --jq '.draft')
 [ "$NOW" = "false" ] || { echo "FAIL: the edit returned and $TAG still reads draft=$NOW (release $RELID)"; exit 1; }
 echo "PUBLISHED: $TAG is public (release $RELID)"
+
+# TELL THE FEED THE RELEASE EXISTS. A release published by a workflow acting with GITHUB_TOKEN fires no
+# `release: published` event, so a listener on that event cannot hear it. Measured 2026-12-22: PRISM's
+# prism-android-v1.0.154 was published at 05:16:45Z by a promote job holding GITHUB_TOKEN, and no release-event run
+# of any workflow exists for it - the download route kept naming 1.0.153 hours later, so a person clicking download
+# got the previous build from a page nobody had refreshed.
+#
+# An event is a hope that something hears it; a dispatch is a statement. So the publisher says so itself, in the
+# same run that published, and the feed regeneration either succeeds or fails visibly in this run's transcript.
+#
+# ONE DISPATCH IS ENOUGH: a feed run already in progress or queued will read the release list itself, so a burst of
+# promotes does not stack runs behind a lane that takes about twenty-five minutes each.
+if [ "${FEED_DISPATCH:-1}" = "1" ] && [ "${DRY:-false}" != "true" ]; then
+  BUSY=$(gh run list --repo "$REPO" --workflow=downloads-page.yml --limit 10 --json status \
+           --jq '[.[] | select(.status=="in_progress" or .status=="queued" or .status=="pending")] | length' 2>/dev/null || echo unreadable)
+  case "$BUSY" in
+    unreadable)
+      echo "COULD-NOT-RUN: $TAG is public and whether a feed regeneration is already running could not be read, so the feed was not dispatched. The route may keep naming the previous release until a clock fires." ;;
+    0)
+      if gh workflow run downloads-page.yml --repo "$REPO" --ref main; then
+        echo "dispatched the feed regeneration (downloads-page.yml) for $TAG"
+      else
+        echo "COULD-NOT-RUN: $TAG is public and the feed regeneration was not dispatched, so the download route will keep naming the previous release until a clock fires. This is not a failed publish; the release is public."
+      fi ;;
+    *)
+      echo "a feed regeneration is already in flight ($BUSY run(s) in progress or queued) and it reads the release list itself, so $TAG was not dispatched again" ;;
+  esac
+fi

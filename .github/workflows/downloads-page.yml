@@ -1782,7 +1782,15 @@ jobs:
               echo "round $round: every row names the newest published release that can serve it"
               exit 0
             fi
-            echo "round $round: the feed is behind - $(grep -m1 -E 'FAIL|behind' /tmp/converge.txt | cut -c1-300)"
+            # CARRY THE ASSERTION'S OWN WORDS. This used to grep its output for FAIL or "behind", and on
+            # 2026-12-22 it printed "round 1: the feed is behind - " with nothing after the dash, because the
+            # assertion had said something the grep did not anticipate (REGENERATION DUE and COULD-NOT-JUDGE are
+            # both exits from that script that contain neither word). A message that searches its input for a
+            # keyword reports a state without naming what produced it, and it fails in exactly the case it was
+            # written for.
+            WHY=$(head -4 /tmp/converge.txt 2>/dev/null | tr '\n' ' ' | sed 's/  */ /g' | cut -c1-400)
+            [ -n "$WHY" ] || WHY="the assertion printed nothing at all, so what it refused was not recorded"
+            echo "round $round: the feed is behind - $WHY"
             if [ "$round" = 3 ]; then
               echo "three rounds and the feed is still behind; the gate below decides, and its red will name the row"
               exit 0
