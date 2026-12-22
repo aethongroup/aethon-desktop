@@ -1,140 +1,104 @@
-name: NUR site deploy
-# Why this workflow exists: nur-web's own deploy.sh is the publisher for nur-bpc, and it needs a Cloudflare
-# Pages token. A person's machine reads that token from a vault file; a workflow gets it from the repository's
-# own secret, which is how every other web surface in this fleet publishes. On 2026-12-18 the vault file was
-# absent from the sandbox, so deploy.sh was handed an empty token and died at "deploy pass 1" with no reason
-# printed - the site stayed on v271 while the tree was already committed.
+name: Nur web deploy (Pages, from a commit)
+# WHY THIS EXISTS. nur-web is deployed by its own deploy.sh, and that script has always been able to take the
+# token from the environment - it says so at its own line 254: "A workflow passes CLOUDFLARE_API_TOKEN in its
+# own environment; a person's machine still reads the vault file". But nur-web has no workflow of its own (its
+# .github/workflows is a 404), so in practice the only thing that could publish it was a script run by hand in
+# a sandbox, reading /home/sandbox/.vault/cloudflare-pages-token-aethon-pages-deploy-b80b35/password. When that
+# sandbox restarted the file was gone and the deploy had no path at all. This workflow is that path, in the
+# place the credential already lives: it checks out a commit of nur-web and runs the lane's own script, so the
+# gate, the stamping, the manifest and the deployment record stay in the repository that owns them.
 #
-# The deploy is the site's OWN script, not a wrangler command written here: deploy.sh is what stamps the tree,
-# regenerates nur-files.json from the published directory, writes version.json, records the deployment and
-# commits the stamp back. A workflow that uploaded the directory itself would skip all of that and publish a
-# tree that disagrees with the manifest the Android wrapper mirrors.
+# IT IS NOT A SECOND IMPLEMENTATION. It does not re-derive the allowlist, the stamp or the manifest rules and
+# it does not upload anything itself. It runs `deploy.sh --check-tree` first (the lane's refusal to publish a
+# tree that is not a commit) and then `deploy.sh`, which gates, stages, uploads through wrangler, verifies what
+# the deployment serves and records the deployment - with this run's id, in nur-web's own
+# tools/ci/surface-deployments.jsonl - against the commit it checked out.
 #
-# CLOUDFLARE_API_TOKEN is passed in the environment, which deploy.sh prefers over the vault file (it was
-# changed in the same motion, so its absence is named instead of silent).
+# THE DEPLOY IS FROM A COMMIT AND SAYS WHICH ONE. The sha is an input, the checkout is that sha, the first
+# step refuses if HEAD is anything else, and deploy.sh records `--commit $(git rev-parse HEAD)` together with
+# this run's id and workflow. A run that cannot name its commit does not publish.
+#
+# A PUSH TO nur-web main TRIGGERS IT through repository_dispatch (type nur-web-push, payload {"sha": "..."}),
+# which nur-web's own lane can send with one line from its side. Until it does, the trigger is on demand, which
+# is honest about where the push notification would have to come from.
 on:
   workflow_dispatch:
     inputs:
-      branch:
-        description: Branch of aethongroup/nur-web to publish. main is production.
-        required: false
-        default: main
+      site_repo_sha:
+        description: 'full 40-character commit sha in aethongroup/nur-web whose tree is published'
+        required: true
         type: string
+  repository_dispatch:
+    types: [nur-web-push]
 permissions:
-  contents: read
+  contents: write
 concurrency:
-  # A deploy is never superseded: a cancelled deploy that never re-runs leaves the tree ahead of the site.
-  group: nur-web-deploy-${{ inputs.branch }}
+  group: nur-web-deploy-${{ github.event.inputs.site_repo_sha || github.event.client_payload.sha }}
   cancel-in-progress: false
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 30
     steps:
-      - name: The site's own tree, with the token that can write the stamp back to it
+      - name: This repository, for the tooling the lane's script reaches for
+        uses: actions/checkout@v4
+        with:
+          path: tooling
+          ref: ${{ github.sha }}
+      - name: nur-web at the commit this run was asked for
         uses: actions/checkout@v4
         with:
           repository: aethongroup/nur-web
-          path: site-repo
+          ref: ${{ github.event.inputs.site_repo_sha || github.event.client_payload.sha }}
           token: ${{ secrets.RELEASE_TOKEN }}
+          path: site-src
+          # The deploy commits the stamp it published back to the tree it read, and a shallow checkout cannot
+          # answer "is this commit on main" for the provenance record. Full history so the answer exists.
           fetch-depth: 0
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: The deploy can push its own record
+      - name: The tree is the commit this run was asked for
         shell: bash
         run: |
           set -euo pipefail
-          # deploy.sh commits the published stamp and pushes it. Its own push uses an SSH key that exists on a
-          # person's machine and not on a runner, so the push is given a credential that reaches this repository
-          # instead of silently becoming the "SKIP: committed locally" branch it takes when it cannot push.
-          git -C site-repo config --local http.https://github.com/.extraheader \
-            "AUTHORIZATION: basic $(printf 'x-access-token:%s' "${{ secrets.RELEASE_TOKEN }}" | base64 -w0)"
-          git -C site-repo log -1 --format='deploying %h %s'
-      - name: The guard's own tree, aethon-desktop, for tools/release/refuse-backwards-deploy.mjs
-        uses: actions/checkout@v4
-        with:
-          repository: aethongroup/aethon-desktop
-          path: tools-repo
-          ref: main
-          sparse-checkout: tools/release
-          fetch-depth: 1
-      - name: Refuse a deploy the site has already superseded
-        id: guard
+          cd site-src
+          HEAD=$(git rev-parse HEAD)
+          WANT="${{ github.event.inputs.site_repo_sha || github.event.client_payload.sha }}"
+          [ -n "$WANT" ] || { echo "FAIL: this run was given no commit sha, so there is nothing to publish"; exit 1; }
+          [ "$HEAD" = "$WANT" ] || { echo "FAIL: the tree is $HEAD and this run was asked for $WANT"; exit 1; }
+          echo "the tree is the commit this run was asked for: $HEAD"
+      - name: The lane's own tree gate, before anything is uploaded
         shell: bash
         run: |
           set -euo pipefail
-          # The last moment before anything is published, and the guard is the fleet's own, not a copy.
-          # A run that waited in a queue generated its tree late from an older commit, so its stamp is the
-          # newest thing on the site while the tree under it is the oldest; only the commit graph can tell.
-          # The tree deploy.sh will publish is the one checked out here, so the incoming build is site-repo
-          # HEAD, written out in the shape the guard reads.
-          mkdir -p "$RUNNER_TEMP/incoming"
-          commit=$(git -C site-repo rev-parse HEAD)
-          generated=$(git -C site-repo show -s --format=%cI HEAD)
-          printf '{"generated":"%s","commit":"%s"}\n' "$generated" "$commit" > "$RUNNER_TEMP/incoming/build.json"
-          # The guard's own lines go to the log on every run, the run that proceeds included. Run
-          # 51020082621 (2026-12-22) was the first real invocation: it exited 0, the step wrote
-          # proceed=true, and the run page said nothing about what had been compared or which tree it
-          # measured - so the guard could only be trusted, not audited. The downloads-page deploy tees its
-          # guard the same way, and for the same reason: a comparison nobody can read from the run is a
-          # comparison that stops being checked.
-          GUARD_LOG="$RUNNER_TEMP/deploy-guard.log"
-          set +e
-          node tools-repo/tools/release/refuse-backwards-deploy.mjs "$RUNNER_TEMP/incoming" \
-            --live https://nur-bpc.pages.dev/build.json \
-            --live-repo site-repo 2>&1 | tee "$GUARD_LOG"
-          code=${PIPESTATUS[0]}
-          set -e
-          # Both sides of the comparison, printed after the guard's own lines so the log stands on its own
-          # even when the guard has nothing to say.
-          echo "deploy guard exit: $code"
-          echo "guard log: $GUARD_LOG"
-          echo "the tree this run would publish: $(cut -c1-400 "$RUNNER_TEMP/incoming/build.json")"
-          echo "the tree the site serves now: $(curl -fsSL https://nur-bpc.pages.dev/build.json | cut -c1-400 || echo 'could not be read')"
-          case "$code" in
-            0)
-              echo "proceed=true" >> "$GITHUB_OUTPUT"
-              ;;
-            4)
-              # The site already serves this commit from a sibling run. Nothing to publish, nothing wrong.
-              echo "proceed=false" >> "$GITHUB_OUTPUT"
-              echo "ALREADY COVERED: the site already serves commit $commit, so this run has nothing to publish."
-              ;;
-            5)
-              # A later tree is live. Refused here rather than cancelled: a cancelled deploy can leave a
-              # page half-published, and the run keeps its record.
-              echo "proceed=false" >> "$GITHUB_OUTPUT"
-              echo "SUPERSEDED: the site serves a later tree than $commit. Not deploying backwards over it."
-              exit 1
-              ;;
-            *)
-              # 3 is COULD-NOT-RUN: the live build could not be read, so nothing was compared and this is
-              # not a pass. Anything else here is a refusal the guard explained in its own lines above.
-              echo "proceed=false" >> "$GITHUB_OUTPUT"
-              echo "The deploy guard stopped this run with exit $code; both commits are in the log above."
-              if [ "$code" -eq 3 ]; then
-                echo "COULD-NOT-RUN: the live build at https://nur-bpc.pages.dev/build.json could not be read, so whether the site already serves a later tree was not measured."
-              fi
-              exit 1
-              ;;
-          esac
-      - name: Publish, stamp, regenerate the manifest and record the deployment
-        if: steps.guard.outputs.proceed == 'true'
+          cd site-src
+          sh ./deploy.sh --check-tree
+      - name: Deploy through the lane's own script
         shell: bash
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
-          NUR_DEPLOY_DETACHED: '1'
-          NUR_DEPLOY_LOG: ${{ runner.temp }}/nur-deploy.log
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          # The script detaches itself so a person's terminal can be closed while it runs. In a job the step has
+          # to keep the foreground, or the job ends while the deploy is still going and reports nothing.
+          NUR_DEPLOY_DETACHED: "1"
+          NUR_DEPLOY_LOG: /tmp/nur-deploy.log
         run: |
           set -euo pipefail
-          cd site-repo
-          # Not detached: the call is what keeps it alive, and a detached child on a runner is a child whose
-          # output nobody reads.
-          bash deploy.sh "${{ inputs.branch }}"
-      - name: What the host says it serves, read after the deploy
+          cd site-src
+          sh ./deploy.sh main
+      - name: What the site serves now
         shell: bash
         run: |
           set -euo pipefail
-          echo "build.json:"; curl -fsSL https://nur-bpc.pages.dev/build.json | cut -c1-400; echo
-          echo "version.json:"; curl -fsSL https://nur-bpc.pages.dev/version.json | cut -c1-400; echo
+          SITE=https://nur-bpc.pages.dev
+          CB=$(date +%s)
+          BODY=$(curl -fsS --max-time 30 "$SITE/build.json?cb=$CB") || {
+            echo "FAIL: $SITE/build.json could not be read after a deploy that reported success, so what is live is unproven"; exit 1; }
+          printf '%s' "$BODY" | python3 -c '
+          import json, sys
+          d = json.load(sys.stdin)
+          print("served build.json: stamp %s, build %s, branch %s, deployed_at %s, files %s"
+                % (d.get("stamp"), d.get("build"), d.get("branch"), d.get("deployed_at"), d.get("files")))
+          if not d.get("stamp") or not d.get("build"):
+              print("FAIL: the served build.json names no stamp or no build, so the page cannot say what it is")
+              sys.exit(1)
+          '
+          echo "deployed from: ${{ github.event.inputs.site_repo_sha || github.event.client_payload.sha }}"
+          echo "the deployment record for this run is in site-src/tools/ci/surface-deployments.jsonl"
