@@ -1491,29 +1491,49 @@ jobs:
           set -euo pipefail
           FROM='${{ inputs.prove_update_from }}'
           if [ -z "$FROM" ]; then
-            echo "no prove_update_from given, so this waits for the newest published orion-android-v* release"
+            # ASKED OF THE TAGS, NOT OF A PAGE OF RELEASES. This used to read `gh release list --limit 40` and
+            # filter it to orion-android-v*. That is the forty newest releases of every family, and on
+            # 2026-12-22 - 1766 published releases, ORION not cut for hours because its tag was blocked by the
+            # account's ceiling - none of them was ORION's, so the filter returned nothing and this step
+            # printed "PASS: first ORION Android release". A green about a family with published releases.
+            # tools/release/newest-published-tag.sh reads every tag and confirms the release per tag, and it
+            # keeps four answers apart: 0 a published tag (printed), 4 the family has no tags at all, 5 tagged
+            # but never published, 3 the read failed. Its self-test plants the false pass.
+            echo "no prove_update_from given, so this asks the tag list for the newest published orion-android-v* release"
+            rc=0
             for _ in $(seq 1 40); do
-              FROM=$(gh release list --repo ${{ github.repository }} --limit 40 --json tagName,isDraft \
-                --jq '[.[] | select(.isDraft == false) | .tagName | select(startswith("orion-android-v"))] | first // ""')
-              if [ -n "$FROM" ]; then break; fi
+              FROM=$(bash tools/release/newest-published-tag.sh --prefix orion-android-v --repo "${{ github.repository }}") && { rc=0; break; }
+              rc=$?
+              if [ "$rc" -eq 3 ]; then
+                echo "::error::COULD-NOT-RUN - the tag list or the release for orion-android-v* could not be read, so there is no older build to install and nothing to update from"
+                exit 3
+              fi
+              if [ "$rc" -ne 4 ] && [ "$rc" -ne 5 ]; then
+                echo "::error::COULD-NOT-RUN - newest-published-tag.sh exited $rc, which it does not document, so what shipped is unknown"
+                exit 3
+              fi
+              FROM=''
               sleep 15
             done
           fi
           if [ -z "$FROM" ]; then
-            # A FIRST CUT IS A KNOWN FACT, NOT AN UNMEASURED ROW. FIRST_CUT lives in the build job's
-            # environment and does not cross jobs, so this asks the same question of the same source: how
-            # many published orion-android-v* releases exist. None means there is genuinely nothing to
-            # update from, and the run says so in its own words instead of exiting 3 about a proof that
-            # cannot exist yet. An unreadable list is still a refusal.
-            N=$(gh release list --repo ${{ github.repository }} --limit 40 --json tagName,isDraft \
-              --jq '[.[] | select(.isDraft == false) | .tagName | select(startswith("orion-android-v"))] | length' 2>/dev/null || echo unreadable)
-            if [ "$N" = "0" ]; then
-              echo "PASS: first ORION Android release - no published orion-android-v* release exists, so there is no older build to install and nothing to update from. The in-app update is proven by the next cut, from orion-android-v$VERSION."
-              echo "from=" >> "$GITHUB_OUTPUT"
-              exit 0
-            fi
-            echo "::error::COULD-NOT-RUN - no published orion-android-v* release could be resolved, so there is no older build to install and nothing to update from ($N published release(s) reported)"
-            exit 3
+            # A FIRST CUT IS A KNOWN FACT, NOT AN UNMEASURED ROW - but it is only a first cut when the family
+            # has NO TAGS AT ALL. Tags with no published release are a different sentence, and neither is
+            # allowed to be read off a page of other families' releases.
+            bash tools/release/newest-published-tag.sh --prefix orion-android-v --repo "${{ github.repository }}" >/dev/null 2>"$RUNNER_TEMP/npt.err" || rc=$?
+            rc=${rc:-0}
+            case "$rc" in
+              4)
+                echo "PASS: first ORION Android release - orion-android-v* has never been tagged, so there is no older build to install and nothing to update from. The in-app update is proven by the next cut, from orion-android-v$VERSION."
+                echo "from=" >> "$GITHUB_OUTPUT"
+                exit 0 ;;
+              5)
+                echo "::error::COULD-NOT-RUN - $(head -1 "$RUNNER_TEMP/npt.err")"
+                exit 3 ;;
+              *)
+                echo "::error::COULD-NOT-RUN - no published orion-android-v* release could be resolved and the reason was not one this step knows (exit $rc): $(head -1 "$RUNNER_TEMP/npt.err")"
+                exit 3 ;;
+            esac
           fi
           echo "proving the updater from $FROM"
           echo "from=$FROM" >> "$GITHUB_OUTPUT"
