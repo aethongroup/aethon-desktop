@@ -1,0 +1,56 @@
+name: LUCID i18n key near misses
+
+# A call site that asks for a string the pack does not carry under that name, where a case variant of it is
+# carried. The lookup is exact, so t('copy') where the pack carries 'Copy' falls through to the literal and
+# renders English in all 98 languages - and no gate saw it, because every other i18n gate counts pack cells
+# and the pack is complete: the key exists, the call site asks for a different string.
+#
+# Measured on 2026-12-22: 25 call sites in app.js asked for a lowercase key. They happened to render
+# correctly because DICT.en aliases each of them to its canonical key, so the renames that followed changed no
+# rendered string - they removed the dependency on the alias table. The two in notebook.js were the opposite:
+# that file carries its own lowercase table, so tr('add') is right there and tr('Add') would have painted the
+# literal "Add" on its button in every language. The checker reads both shapes for that reason.
+#
+# The planted cases run first, in both directions: one call that must fail, one that must pass, one where a
+# file's own table makes the lowercase call correct, and three trees that cannot be read at all - which must
+# end in exit 3 rather than a clean report.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'lucid-web/**'
+      - 'tools/release/i18n-key-nearmiss.mjs'
+      - '.github/workflows/lucid-i18n-key-nearmiss.yml'
+  pull_request:
+    paths:
+      - 'lucid-web/**'
+      - 'tools/release/i18n-key-nearmiss.mjs'
+
+permissions:
+  contents: read
+
+jobs:
+  near-miss:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: The planted cases, before the check
+        run: node tools/release/i18n-key-nearmiss.mjs lucid-web --self-test
+      - name: Every call site asks for a key the tree carries
+        shell: bash
+        run: |
+          set +e
+          node tools/release/i18n-key-nearmiss.mjs lucid-web | tee /tmp/keys.txt
+          rc=${PIPESTATUS[0]}
+          set -e
+          case "$rc" in
+            0) echo "every call site in lucid-web asks for a key that exists" ;;
+            1) echo "::error title=near-miss keys::$(grep -c '  ' /tmp/keys.txt) call site(s) ask for a key the pack does not carry under that name. Each one renders its literal in every language."; exit 1 ;;
+            3) echo "::error title=the key check could not read the source::$(grep -m1 'COULD-NOT-MEASURE' /tmp/keys.txt). Nothing about key lookups was measured."; exit 3 ;;
+            *) echo "::error title=the key check ended $rc::which is not one of the endings this workflow knows"; exit 1 ;;
+          esac
