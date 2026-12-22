@@ -1,0 +1,5 @@
+gate bypassed at 2026-12-22T06:46:07Z
+commit: 3a7a6596bc5601ee4ed16456ed36c0247829fc67
+branch: main
+reason: generated-copies flaps on an unchanged tree: across four consecutive gate runs of the same commit it reported NEW RED, PASS, PASS, NEW RED, with nothing edited between them, and each gate run leaves android/sentrix/assets/index.html modified in the working tree - a check that writes what it checks. The tree itself is verified: node tools/release/tree-carries-its-id.mjs reports ident vf0444a3 agrees and lucid vf679bc6 agrees. No i18n or pack content is in this commit.
+rules the gate reported: nothing: the gate reported no failing rule when it was bypassed
