@@ -1,0 +1,66 @@
+name: report token rotate
+# Rotate the datumhq form report token, at both ends, without printing it.
+#
+# Why a workflow and not a command: REPORT_TOKEN is a Pages environment variable on the datumhq project, and
+# the only Cloudflare credential this account has lives in this repository's secrets. So the rotation runs
+# here, where the credential is, and the new value leaves as a build artifact rather than in a log line - the
+# value is masked, never echoed, and the artifact expires in a day.
+#
+# The two ends it keeps in step:
+#   the Pages project's production and preview env vars   PATCH /accounts/<id>/pages/projects/datumhq
+#   the reader that fetches /api/report with the token     downloaded from the artifact, written to
+#                                                         /downloads/.report_token
+#
+# A rotation is only proved by the endpoint: after this runs, deploy datumhq (the env var is read at deploy
+# time) and then ask /api/report with the new token. A 401 that becomes a 200 is the proof; the API's own
+# success field is not.
+on:
+  workflow_dispatch:
+    inputs:
+      note:
+        description: 'why this rotation is happening, recorded in the run log'
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  rotate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Set REPORT_TOKEN on the datumhq Pages project
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          ACCOUNT_ID: '958e5017e0e74e6858938ea978382ae9'
+        run: |
+          set -euo pipefail
+          if [ -z "${CF_API_TOKEN:-}" ]; then
+            echo "FAIL: no CF_API_TOKEN in this repository's secrets, so the project cannot be changed"
+            exit 1
+          fi
+          TOKEN="$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+          if [ "${#TOKEN}" -ne 64 ]; then
+            echo "FAIL: the generated token is ${#TOKEN} characters, not 64"
+            exit 1
+          fi
+          echo "::add-mask::$TOKEN"
+          body="$(jq -nc --arg v "$TOKEN" '{deployment_configs:{production:{env_vars:{REPORT_TOKEN:{value:$v,type:"secret_text"}}},preview:{env_vars:{REPORT_TOKEN:{value:$v,type:"secret_text"}}}}}')"
+          resp="$(curl -sS -X PATCH "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT_ID/pages/projects/datumhq" \
+            -H "Authorization: Bearer $CF_API_TOKEN" -H 'content-type: application/json' --data "$body")"
+          if ! printf '%s' "$resp" | jq -e '.success == true' >/dev/null; then
+            echo "FAIL: the Pages API refused the env var. Its answer, with the token field removed:"
+            printf '%s' "$resp" | jq -c 'del(.result.deployment_configs.production.env_vars.REPORT_TOKEN, .result.deployment_configs.preview.env_vars.REPORT_TOKEN)' 2>/dev/null || echo "(the answer was not JSON)"
+            exit 1
+          fi
+          printf '%s' "$TOKEN" > "$RUNNER_TEMP/report_token"
+          echo "the project now carries a new REPORT_TOKEN in production and preview; the value is in the artifact, not in this log"
+          echo "next: deploy datumhq, then ask /api/report with the new token - a 200 is the only proof"
+      - name: Publish the value as an artifact the reader can collect
+        uses: actions/upload-artifact@v4
+        with:
+          name: report-token
+          path: ${{ runner.temp }}/report_token
+          retention-days: 1
+          if-no-files-found: error
