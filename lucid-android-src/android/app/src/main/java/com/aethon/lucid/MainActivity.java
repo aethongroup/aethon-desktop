@@ -181,7 +181,16 @@ public class MainActivity extends BridgeActivity {
             b = Math.max(bars.bottom, g.bottom);
             l = Math.max(bars.left, g.left);
             r = Math.max(bars.right, g.right);
-            ime = kb.bottom;
+            /* THE KEYBOARD INSET IS DENSITY-INDEPENDENT, AND THE PAGE READS PIXELS. Measured on the device
+               (run 51067197170, logcat): the shell pushed ime=299 at 360 CSS px, where the density is 1 and
+               the keyboard really is 299 device pixels, and ime=299 again at 411, where the density is 2.625
+               and the keyboard occupies 872 device pixels (its top edge at y 1048 of 1920). One number for
+               two different keyboards is a dp value: 299dp is 785px at that density. The page lifted 299 and
+               the composer sat behind the keys by the difference - which is exactly why 360 was right and 411
+               was wrong on the same build.
+               The bars above are px and the page reads them as px; this one is converted here, once, where the
+               unit is known, rather than leaving the page to guess a density it cannot see. */
+            ime = Math.round(kb.bottom * getResources().getDisplayMetrics().density);
             /* The shared safe-area line, in the shape the gate's parser and android_insets_assert.py
                already read. This wrapper reserved the insets but never said so, and the gate that
                reads the app's own claim then fell back to the window frame - which for an edge-to-edge

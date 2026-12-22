@@ -42,6 +42,12 @@ const cases = [
     why: 'a short window is not a keyboard' },
   { name: 'split-screen, the layout shrank too: nothing is added', input: { layoutHeight: 400, vvHeight: 400 }, want: 0,
     why: 'the window shrank by exactly the keyboard' },
+  { name: 'the shell reports the keyboard in px, 411 shape (299dp * 2.625 = 785)', input: { layoutHeight: 1920, vvHeight: 1920, shellIme: 785 }, want: 785,
+    why: 'the device measured 299dp under an 872px keyboard at 411; the shell now converts, and the page must lift by what it is given' },
+  { name: 'the shell reports the keyboard in px, 360 shape (299dp * 1 = 299)', input: { layoutHeight: 800, vvHeight: 800, shellIme: 299 }, want: 299,
+    why: 'at density 1 the same 299 is already pixels, which is why 360 looked right on the broken build' },
+  { name: 'the visual viewport does not shrink, so the shell is the only source', input: { layoutHeight: 800, vvHeight: 800, shellIme: 299 }, want: 299,
+    why: 'measured on the device: inner, client and vv were all 800 with the keyboard up' },
   { name: 'a keyboard taller than the ceiling is clamped to it', input: { layoutHeight: 1000, vvHeight: 60 }, want: 850,
     why: 'the floor of the window stays: the composer cannot be lifted off the screen' }
 ];
