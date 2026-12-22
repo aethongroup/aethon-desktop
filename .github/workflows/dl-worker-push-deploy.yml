@@ -642,7 +642,7 @@ jobs:
             echo "this run is itself the trailing run for its quiet period, so it asks for no other"
             exit 0
           fi
-          head=$(git ls-remote "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" refs/heads/main | cut -f1)
+          head=$(bash "$GITHUB_WORKSPACE/tools/release/git-auth.sh" "${GH_TOKEN}" ls-remote "https://github.com/${GITHUB_REPOSITORY}.git" refs/heads/main | cut -f1)
           [ -n "$head" ] || { echo "FAIL: main's head could not be read, so whether this deploy is behind main is unknown"; exit 1; }
           if [ "$head" = "$PINNED" ]; then
             echo "main is still ${PINNED:0:9}, the commit this run deployed, so nothing is waiting behind this deploy"

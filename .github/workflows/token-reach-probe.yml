@@ -66,7 +66,7 @@ jobs:
             echo "RESULT $SECRET_NAME -> $REPO: NOT-PRESENT (no such secret in this repository)"
             exit 0
           fi
-          out=$(GIT_TERMINAL_PROMPT=0 git ls-remote "https://x-access-token:${TOKEN}@github.com/${REPO}" HEAD 2>&1)
+          out=$(GIT_TERMINAL_PROMPT=0 bash "$GITHUB_WORKSPACE/tools/release/git-auth.sh" "${TOKEN}" ls-remote "https://github.com/${REPO}" HEAD 2>&1)
           rc=$?
           # git can echo the URL it failed on, and that URL carries the token. Nothing raw goes out.
           safe=$(printf '%s' "$out" | sed -E 's#https://[^@ ]*@#https://***@#g' | tail -2)

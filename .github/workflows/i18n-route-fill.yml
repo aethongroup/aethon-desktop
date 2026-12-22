@@ -301,7 +301,7 @@ jobs:
           push_with() {
             local tok="$1" label="$2"
             [ -n "$tok" ] || return 1
-            git push "https://x-access-token:${tok}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:$BRANCH_NAME" 2>&1 | tail -3
+            bash "$GITHUB_WORKSPACE/tools/release/git-auth.sh" "${tok}" push "https://github.com/${GITHUB_REPOSITORY}.git" "HEAD:$BRANCH_NAME" 2>&1 | tail -3
           }
           if push_with "${GH_TOKEN:-}" "RELEASE_TOKEN"; then
             echo "pushed $BRANCH_NAME with RELEASE_TOKEN - proved by using it"

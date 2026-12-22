@@ -83,7 +83,7 @@ jobs:
         run: |
           set -euo pipefail
           TOKEN=$(cat "$REPO_TOK")
-          git clone --quiet "https://x-access-token:$TOKEN@github.com/aethongroup/forge.git" /tmp/forge-src
+          bash "$GITHUB_WORKSPACE/tools/release/git-auth.sh" "$TOKEN" clone --quiet https://github.com/aethongroup/forge.git /tmp/forge-src
           cd /tmp/forge-src
           if [ -n "${REF:-}" ]; then
             git checkout --quiet "$REF" || { echo "FAIL: forge has no commit $REF, so there is nothing to pack"; exit 1; }

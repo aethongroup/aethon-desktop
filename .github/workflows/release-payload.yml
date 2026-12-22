@@ -299,8 +299,9 @@ jobs:
             "https://api.github.com/repos/$FROM_REPO/commits/$FROM_REF" | jq -r '.sha // empty')
           [ -n "$COMMIT" ] || { echo "FAIL: could not read $FROM_REPO at $FROM_REF, and this product packs its page from there. Nothing is packed from a copy."; exit 1; }
           rm -rf "$RUNNER_TEMP/page" && mkdir -p "$RUNNER_TEMP/page"
-          git -c advice.detachedHead=false clone -q --depth 1 --branch "$FROM_REF" \
-            "https://x-access-token:$GH_TOKEN@github.com/$FROM_REPO.git" "$RUNNER_TEMP/page" \
+          bash "$GITHUB_WORKSPACE/tools/release/git-auth.sh" "$GH_TOKEN" \
+            -c advice.detachedHead=false clone -q --depth 1 --branch "$FROM_REF" \
+            "https://github.com/$FROM_REPO.git" "$RUNNER_TEMP/page" \
             || { echo "FAIL: cloning $FROM_REPO failed; this product packs its page from there and will not fall back to a copy"; exit 1; }
           GOT=$(git -C "$RUNNER_TEMP/page" rev-parse HEAD)
           [ "$GOT" = "$COMMIT" ] || { echo "FAIL: the clone is $GOT and the API named $COMMIT for $FROM_REPO@$FROM_REF"; exit 1; }
@@ -800,10 +801,11 @@ jobs:
               echo "FAIL: RELEASE_TOKEN is not set in this workflow, so the bump cannot be pushed in a way the push-triggered gates would see; the guard above names them"
               exit 1
             fi
-            # The token goes to a credential helper, never into the remote URL, so a failed push cannot
-            # print it in an error message.
-            git config credential.helper '!f() { echo username=x-access-token; echo "password=$RELEASE_TOKEN"; }; f'
-            if git push origin HEAD:main; then echo "pushed the version bump with RELEASE_TOKEN, so the push-triggered gates see it: $(git log --oneline -1)"; exit 0; fi
+            # The token goes to a header on the command line, never into the remote URL and never into
+            # .git/config: a credential helper whose body echoed the token was itself written into
+            # .git/config, which is the same exposure as a URL with the same consequence - and the comment
+            # above it claimed the opposite. Measured 2026-12-22 across the fleet.
+            if bash "$GITHUB_WORKSPACE/tools/release/git-auth.sh" "$RELEASE_TOKEN" push origin HEAD:main; then echo "pushed the version bump with RELEASE_TOKEN, so the push-triggered gates see it: $(git log --oneline -1)"; exit 0; fi
             echo "push rejected by a concurrent push, retrying"; sleep 3
           done
           echo "FAIL: the version bump could not be pushed after three attempts"

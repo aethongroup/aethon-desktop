@@ -59,7 +59,7 @@ jobs:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -euo pipefail
-          git clone -q --filter=blob:none --depth 80 "https://x-access-token:${GH_TOKEN}@github.com/aethongroup/eon.git" /tmp/eon
+          bash "$GITHUB_WORKSPACE/tools/release/git-auth.sh" "${GH_TOKEN}" clone -q --filter=blob:none --depth 80 https://github.com/aethongroup/eon.git /tmp/eon
           BUILD="${{ steps.live.outputs.build }}"
           commit=""
           for c in $(git -C /tmp/eon log --format=%H -n 80 -- web/public/version.json); do

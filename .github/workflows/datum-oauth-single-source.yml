@@ -89,8 +89,8 @@ jobs:
           REF=$(jq -r '.forge.web.from.ref // "main"' tools/release/products.json)
           [ -n "$REPO" ] || { echo "FAIL: products.json names no page source for forge, so the tree the site serves was not checked out and R8/R9 would have measured nothing"; exit 1; }
           rm -rf "$RUNNER_TEMP/forge"
-          git -c advice.detachedHead=false clone -q --depth 1 --branch "$REF" \
-            "https://x-access-token:$GH_TOKEN@github.com/$REPO.git" "$RUNNER_TEMP/forge" \
+          bash "$GITHUB_WORKSPACE/tools/release/git-auth.sh" "$GH_TOKEN" -c advice.detachedHead=false clone -q --depth 1 --branch "$REF" \
+            "https://github.com/$REPO.git" "$RUNNER_TEMP/forge" \
             || { echo "FAIL: could not clone $REPO at $REF, so the tree that serves aethonforge.pages.dev/auth was not measured"; exit 1; }
           echo "page source: $REPO@$REF at $(git -C "$RUNNER_TEMP/forge" rev-parse HEAD)"
 

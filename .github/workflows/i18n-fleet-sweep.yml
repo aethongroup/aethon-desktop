@@ -84,7 +84,7 @@ jobs:
           token=$(cat "$TOK")
           clone_one() {
             name="$1"; repo="$2"
-            if git clone --depth 1 -q "https://x-access-token:${token}@github.com/${repo}.git" "$RUNNER_TEMP/fleet/$name" 2>"$RUNNER_TEMP/$name.err"; then
+            if bash "$GITHUB_WORKSPACE/tools/release/git-auth.sh" "${token}" clone --depth 1 -q "https://github.com/${repo}.git" "$RUNNER_TEMP/fleet/$name" 2>"$RUNNER_TEMP/$name.err"; then
               printf '%s\tread\t%s\n' "$name" "$repo" >> "$RUNNER_TEMP/coverage.tsv"
               echo "read      $repo -> fleet/$name"
             else

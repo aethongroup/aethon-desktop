@@ -663,7 +663,7 @@ jobs:
           find ev -type f \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.mp4' \) -delete 2>/dev/null || true
           git add ev
           git commit -q -m "installer evidence"
-          git push -f "https://x-access-token:${RELEASE_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:cortex584-evidence-CORTEX
+          bash "$GITHUB_WORKSPACE/tools/release/git-auth.sh" "$RELEASE_TOKEN" push -f "https://github.com/${GITHUB_REPOSITORY}.git" HEAD:cortex584-evidence-CORTEX
         env:
           RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
 

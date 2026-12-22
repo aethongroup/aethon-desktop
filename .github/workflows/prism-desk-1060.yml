@@ -723,7 +723,7 @@ jobs:
         if: always()
         run: |
           git config --global user.name "aethon-ci"; git config --global user.email "ci@users.noreply.github.com"
-          git clone --depth 1 https://x-access-token:${{ secrets.RELEASE_TOKEN }}@github.com/aethongroup/aethon-desktop.git repo || exit 0
+          bash "$GITHUB_WORKSPACE/tools/release/git-auth.sh" "${{ secrets.RELEASE_TOKEN }}" clone --depth 1 https://github.com/aethongroup/aethon-desktop.git repo || exit 0
           cd repo
           git fetch origin prism1060-evidence-PRISM && git checkout prism1060-evidence-PRISM || git checkout --orphan prism1060-evidence-PRISM
           mkdir -p ev/linux-ui && cp -r ../evidence-linux/* ev/linux-ui/ 2>/dev/null || true

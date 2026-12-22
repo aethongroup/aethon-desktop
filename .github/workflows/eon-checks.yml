@@ -41,7 +41,7 @@ jobs:
           set -euo pipefail
           test -n "$EON_READ_TOKEN" || { echo "FAIL: EON_READ_TOKEN is not set, so aethongroup/eon cannot be read and nothing below would be a check"; exit 1; }
           rm -rf eon
-          if ! git clone --depth 1 --branch main "https://x-access-token:$EON_READ_TOKEN@github.com/aethongroup/eon.git" eon; then
+          if ! bash "$GITHUB_WORKSPACE/tools/release/git-auth.sh" "$EON_READ_TOKEN" clone --depth 1 --branch main https://github.com/aethongroup/eon.git eon; then
             echo "FAIL: the checkout of aethongroup/eon failed, so this run checked nothing. The job fails rather than reporting on an empty tree."
             exit 1
           fi

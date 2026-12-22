@@ -196,7 +196,7 @@ jobs:
             exit 1
           fi
           rm -rf eon-tree
-          git clone --quiet --filter=blob:none --no-checkout "https://x-access-token:${ORG_TOKEN}@github.com/aethongroup/eon" eon-tree
+          bash "$GITHUB_WORKSPACE/tools/release/git-auth.sh" "${ORG_TOKEN}" clone --quiet --filter=blob:none --no-checkout https://github.com/aethongroup/eon eon-tree
           git -C eon-tree checkout --quiet "$EON_REF"
           echo "tree: aethongroup/eon $EON_REF at $(git -C eon-tree rev-parse HEAD)"
           TREEVER=$(python3 -c "import json;print(json.load(open('eon-tree/web/public/version.json')).get('version',''))")

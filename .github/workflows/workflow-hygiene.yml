@@ -121,6 +121,14 @@ jobs:
         # deliberate split is recorded with its reason in tools/release/platform-coverage.json rather
         # than inferred from silence. A feed that cannot be read is COULD-NOT-RUN, exit 3.
         run: node tools/release/platform-coverage.mjs
+      # A credential in a remote URL is written into the clone's .git/config, and a .git/config is copied by
+      # caches, archives and artifact steps without anyone deciding to. Measured 2026-12-22: 24 sites across
+      # 18 workflows did exactly that, and one wrote a credential helper that carried the token the same way.
+      # The fixtures run first: a scan that cannot fail is not a check.
+      - name: The credential-in-a-URL scan catches the shape it was written for, before it judges the fleet
+        run: python3 tools/release/no-token-in-url.py --fixtures
+      - name: No workflow puts a credential in a remote URL or in .git/config
+        run: python3 tools/release/no-token-in-url.py
       # An updater that calls a refusal "offline" tells a person with full signal to check their internet.
       # The self-test runs first: it proves the check still catches the shape that hid two days of refusals,
       # including the Java shape EON shipped until 2026-12-19.

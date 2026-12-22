@@ -1007,7 +1007,7 @@ jobs:
             "$VERSION" "$BUILD" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$TAG" "$GITHUB_RUN_ID" > /tmp/android-build.json
           python3 -c "import json;d=json.load(open('/tmp/android-build.json'));assert d['build'] and d['version'] and d['release_tag'], d" || { echo "FAIL: the file this step built does not carry a version, a build id and a release tag"; exit 1; }
           WORK=$(mktemp -d)
-          git clone --quiet --depth 1 "https://x-access-token:${RELEASE_TOKEN}@github.com/aethongroup/orion-web" "$WORK/orion-web" 2>/tmp/clone.err \
+          bash "$GITHUB_WORKSPACE/tools/release/git-auth.sh" "${RELEASE_TOKEN}" clone --quiet --depth 1 "https://github.com/aethongroup/orion-web" "$WORK/orion-web" 2>/tmp/clone.err \
             || { echo "COULD NOT WRITE: this run's token cannot clone aethongroup/orion-web, so android-build.json was not written: $(tail -1 /tmp/clone.err)"; exit 3; }
           cp /tmp/android-build.json "$WORK/orion-web/android-build.json"
           cd "$WORK/orion-web"
@@ -1018,7 +1018,7 @@ jobs:
           fi
           git -c user.name="orion-android-cut" -c user.email="ci@aethongroup.com" \
             commit -q -m "orion android: the cut records which Android build exists ($VERSION, $BUILD)"
-          git push -q "https://x-access-token:${RELEASE_TOKEN}@github.com/aethongroup/orion-web.git" HEAD:main 2>/tmp/push.err \
+          bash "$GITHUB_WORKSPACE/tools/release/git-auth.sh" "${RELEASE_TOKEN}" push -q "https://github.com/aethongroup/orion-web.git" HEAD:main 2>/tmp/push.err \
             || { echo "COULD NOT WRITE: aethongroup/orion-web refused this run's push, so android-build.json was not written and ORION's surfaces.android stays 'not known': $(tail -1 /tmp/push.err)"; exit 3; }
           echo "wrote orion-web/android-build.json: version $VERSION, build $BUILD, tag $TAG"
       - name: Advertise this candidate, then prove the feed carries it and the candidate is served
