@@ -512,11 +512,56 @@ if [ -n "$PID" ]; then note "the process is alive (pid $PID)"; else fail "the ap
 resumed | tee "$OUT/resumed.txt" | sed 's/^/  /'
 grep -q "$PKG" "$OUT/resumed.txt" || fail "the app is not the resumed activity after launch"
 
+# The composer has to survive the keyboard. Measured 2026-12-22 on an ar-EG device, by eye because the
+# gate could not see it: with the keyboard up the composer disappeared entirely at 411 and at 360 - no
+# field, no send, no call button - and the send step only worked because it hides the keyboard first. That
+# is the defect the LUCID lane is fixing for 1.10.122, and a fix nobody photographs is not proved.
+#
+# So this looks for the accent send circle anywhere in the lower part of the screen while the keyboard is
+# up. A composer that is on screen has one; a composer that has gone does not. It deliberately does not use
+# the recorded row: the keyboard moves the row, and the question here is whether the row exists at all.
+composer_with_keyboard() {
+  local frame="$OUT/_kb-$CSSW.raw" top bottom found rc
+  adb_t exec-out screencap -p > "$frame" 2>/dev/null
+  if [ ! -s "$frame" ]; then
+    echo "COULD-NOT-RUN: no frame was captured with the keyboard up at ${CSSW} CSS px, so whether the composer is on screen was not measured"
+    exit 3
+  fi
+  # The frame is swept in overlapping strips rather than one band: the instrument measures how much of a
+  # COLUMN is accent, which is right for a band the height of the composer row and useless for half a
+  # screen. A strip 160 device px tall with a 120 px step always contains a 106 px control whole.
+  top=$(( H * 45 / 100 )); bottom=$H
+  local strip=160 step=120 y found="" dpr
+  dpr=$(awk "BEGIN{printf \"%.3f\", ${DENS:-160}/160}")
+  y=$top
+  while [ "$y" -lt "$bottom" ]; do
+    if found=$("$(dirname "$0")/find-send-point.sh" "$frame" "$y" "$(( y + strip ))" "$dpr" 2>"$OUT/_kb.err"); then
+      break
+    fi
+    rc=$?
+    if [ "$rc" = 3 ]; then
+      echo "  $(cat "$OUT/_kb.err")"
+      echo "COULD-NOT-RUN: the frame with the keyboard up could not be read at ${CSSW} CSS px, so whether the composer is on screen was not measured"
+      exit 3
+    fi
+    found=""
+    y=$(( y + step ))
+  done
+  if [ -z "$found" ]; then
+    fail "the composer is not visible with the keyboard up at ${CSSW} CSS px: there is no accent send control anywhere in the lower part of the screen, so with the keyboard up a person has no field, no send and no call button"
+    return 1
+  fi
+  note "the composer is on screen with the keyboard up at ${CSSW} CSS px: the send control is at device ${found}"
+  shot "composer-keyboard-up-${CSSW}"
+  return 0
+}
+
 echo "=== 5. the composer, and a chat send at ${CSSW}px"; elapsed
 SENT=0
 if [ "$PAINTED" = 1 ] && focus_composer; then
   shot 05-composer-focused
   adb_t shell input text "gate%scheck"; sleep 2; shot 06-typed
+  composer_with_keyboard || true
   if send_message; then
     sleep 4; shot 07-after-send
     if assert_ours "after the send"; then note "the app is still in front after the send"; SENT=1; fi
@@ -545,6 +590,7 @@ if [ "$G360" = 1 ]; then
     if wait_for_paint "the 360px pass" && focus_composer; then
       shot 12-360-composer
       adb_t shell input text "gate%scheck"; sleep 2; shot 13-360-typed
+      composer_with_keyboard || true
       if send_message; then
         sleep 3; shot 14-360-after-send
         assert_ours "after the 360 send" && note "the 360 send is proven: the app is still in front"
