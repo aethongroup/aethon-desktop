@@ -23,6 +23,8 @@ import android.webkit.ValueCallback;
 import android.webkit.GeolocationPermissions;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
@@ -557,6 +559,30 @@ public class MainActivity extends Activity {
                 askFirstRunPermissions();
                 runGateProbe();
                 runBackProbe(url);
+            }
+
+            @Override
+            public void onReceivedError(WebView view, WebResourceRequest req, WebResourceError err) {
+                // THE FIRST LAUNCH IN A DEAD ZONE. A freshly installed app has no service-worker cache - the cache is
+                // filled by a load, and a load needs the network - so the first launch with no signal used to paint
+                // WebView's own "Webpage not available". That is the launch the people he hands the app to will hit:
+                // they install it at home or in the shop and open it standing in the yard. Measured 2026-12-22 by the
+                // airplane rows; the page below says what is true instead of showing a browser error.
+                if (req != null && req.isForMainFrame()) {
+                    Log.i(TAG, "offline first load: " + err.getErrorCode() + " " + err.getDescription());
+                    try {
+                        java.io.InputStream in = getAssets().open("offline.html");
+                        java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+                        byte[] buf = new byte[4096];
+                        int n;
+                        while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+                        in.close();
+                        String html = bo.toString("UTF-8").replace("__SITE__", SITE);
+                        view.loadDataWithBaseURL(SITE, html, "text/html", "UTF-8", null);
+                    } catch (Exception e) {
+                        Log.i(TAG, "offline page could not be loaded: " + e);
+                    }
+                }
             }
 
             @Override
