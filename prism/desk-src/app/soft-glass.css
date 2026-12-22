@@ -324,7 +324,7 @@ html :is(#topbar #btnExport, #transport #btnPlay, button.accent):not(:disabled):
 /* The topbar Export was the one accent button carrying a hard offset edge instead of the
    soft accent glow every other accent button uses. Prism is soft glass, so the topbar comes
    to the glow rather than the rest coming to the offset - measured 2026-12-21. */
-#topbar #btnExport{box-shadow:0 8px 20px color-mix(in srgb,var(--acc1) 45%,transparent)!important;}
+#topbar #btnExport:not(:active){box-shadow:0 8px 20px color-mix(in srgb,var(--acc1) 45%,transparent)!important;}
 html :is(#topbar #btnExport, #transport #btnPlay, button.accent):active:not(:disabled):not([aria-disabled="true"]) {
   transform:translateY(3px)!important;
 
