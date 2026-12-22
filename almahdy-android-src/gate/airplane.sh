@@ -81,8 +81,15 @@ launch() {
   adb logcat -c >/dev/null 2>&1 || true
   adb shell am start -W -n "$ACT" >/dev/null 2>&1 || true
 }
-page_build() { adb logcat -d 2>/dev/null | tr -d '\r' | grep -o "page build build=[^ ]*" | tail -1 | sed 's/page build build=//'; }
-offline_line() { adb logcat -d 2>/dev/null | tr -d '\r' | grep -c "offline first load:"; }
+# THE PATTERN THAT NEVER MATCHED. This read "page build build=<id>" and the app writes "page build <id>" - MainActivity:
+# Log.i(TAG, "page build " + value). Run 50981524933 is what that cost: row A's warm-up waited 90 seconds for a line that
+# was there the whole time and then reported COULD-NOT-RUN, "the app never reported a page build with the radio on". The
+# parse is a named function over a file now, so a self-test can hold it against the line the app actually writes.
+parse_build() { sed -n 's/.*page build \([^ ]*\).*/\1/p' "$1" 2>/dev/null | tail -1; }
+parse_offline() { grep -c "offline first load:" "$1" 2>/dev/null || true; }
+app_log() { adb logcat -d 2>/dev/null | tr -d '\r' > /tmp/airplane-logcat.txt; echo /tmp/airplane-logcat.txt; }
+page_build() { parse_build "$(app_log)"; }
+offline_line() { parse_offline "$(app_log)"; }
 shot() {  # $1 path; prints the number of distinct colours, or "unknown"
   adb exec-out screencap -p > "$1" 2>/dev/null || { echo unknown; return; }
   if command -v magick >/dev/null 2>&1; then
@@ -140,6 +147,16 @@ if [ "${1:-}" = "--self-test" ]; then
   ok 'a first launch showing a browser error page is refused' '! verdict_first 0 "" 88 >/dev/null'
   ok 'a first launch painting blank with nothing logged is refused' '! verdict_first 0 "" 1 >/dev/null'
   ok 'a first launch that could not be read is could-not-run' 'verdict_first 0 "" unknown >/dev/null; [ $? = 3 ]'
+  printf 'I/ALMAHDY: page build v87d7409 extra\n' > /tmp/airplane-selftest-log.txt
+  ok 'the page build is read out of the line the app actually writes' '[ "$(parse_build /tmp/airplane-selftest-log.txt)" = "v87d7409" ]'
+  ok 'the old pattern would have missed it' '! grep -q "page build build=" /tmp/airplane-selftest-log.txt'
+  printf 'I/ALMAHDY: page build err\n' > /tmp/airplane-selftest-log.txt
+  ok 'a page that reported an error is read as the build it reported' '[ "$(parse_build /tmp/airplane-selftest-log.txt)" = "err" ]'
+  printf 'I/ALMAHDY: nothing about a page\n' > /tmp/airplane-selftest-log.txt
+  ok 'a log with no page build reads empty' '[ -z "$(parse_build /tmp/airplane-selftest-log.txt)" ]'
+  printf 'I/ALMAHDY: offline first load: -2 net::ERR_INTERNET_DISCONNECTED\n' > /tmp/airplane-selftest-log.txt
+  ok 'the offline page line is counted' '[ "$(parse_offline /tmp/airplane-selftest-log.txt)" = "1" ]'
+  rm -f /tmp/airplane-selftest-log.txt
   ok 'airplane mode that took is offline'                 '[ "$(offline_state_of 1)" = offline ]'
   ok 'airplane mode that did not take is online'          '[ "$(offline_state_of 0)" = online ]'
   ok 'an unreadable airplane-mode setting is could-not-run' '[ "$(offline_state_of "")" = cannot-tell ]'
@@ -168,7 +185,15 @@ case "$CASE" in
     adb install -r "$APK" >/dev/null 2>&1 || { echo "COULD-NOT-RUN: the APK could not be installed, so the cache could not be warmed and row A was not measured"; exit 3; }
     launch
     WARM=$(wait_build "$WARM_WAIT")
-    [ -n "$WARM" ] || { echo "COULD-NOT-RUN: the app never reported a page build with the radio on ($(net_hint)), so the cache could not be warmed and row A was not measured"; exit 3; }
+    if [ -z "$WARM" ]; then
+      echo "COULD-NOT-RUN: the app never reported a page build with the radio on ($(net_hint)), so the cache could not be warmed and row A was not measured"
+      # WHAT THE APP DID INSTEAD. Without this, "no page build" is the same sentence for an app that showed its offline
+      # page, an app that crashed and an app that never started - three faults with three different fixes.
+      echo "the app's own lines from that launch (offline page logged $(offline_line) time(s)):"
+      grep -E "ALMAHDY|page build|offline|AndroidRuntime|FATAL" /tmp/airplane-logcat.txt 2>/dev/null | tail -8 || true
+      adb shell dumpsys activity activities 2>/dev/null | tr -d '\r' | grep -m1 "mResumedActivity" || true
+      exit 3
+    fi
     say "warmed on: $WARM (radio: $(net_hint))"
     airplane_on >/dev/null; sleep 3
     launch; sleep 8
