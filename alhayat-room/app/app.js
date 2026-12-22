@@ -813,9 +813,12 @@ function subjectsAction() {
   const target = (typeof resumeTarget === "function") ? resumeTarget() : null;
   if (target) {
     const ex = Object.keys((state.progress[target.lesson.id] || {}).ex || {}).length;
+    /* ONE SCREEN, ONE VERB. The hero used to say «كمّل درس الانجليزي» in 30px - a call to action - while the
+       subject block below it carried the same sentence with the button. The hero now STATES where the student
+       is: which lesson, how far in, how long left. The button lives in one place, on the block. */
     return { k: t("next_lesson") + " · " + tt(target.subject.name),
-             t: t("continue_subject").replace("{s}", tt(target.subject.name)),
-             m: tt(target.lesson.title) + " · " + ex + " " + t("of") + " " + target.lesson.ex.length + " " + t("exercises") + " · " + target.lesson.mins + " " + t("minutes"),
+             t: tt(target.lesson.title),
+             m: ex + " " + t("of") + " " + target.lesson.ex.length + " " + t("exercises") + " · " + target.lesson.mins + " " + t("minutes"),
              a: t("resume"), go: "lesson/" + target.lesson.id };
   }
   const first = window.CONTENT && window.CONTENT.subjects && window.CONTENT.subjects[0];
