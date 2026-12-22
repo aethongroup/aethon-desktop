@@ -26,7 +26,11 @@
   // was removed from this build afterwards: a route that empties the database is a cleaning tool, not
   // something a centre-facing app ships. Opening the office again is a deploy that sets AH_MAKTAB to "1"
   // and a real staff list in AH_STAFF - the gate itself is in the code and was measured live on 1.5.71.
-  "vars": {},
+  // "0", not absent: this lane deploys with `--keep-vars` so the Telegram bridge's URL and key survive a
+  // deploy from this tree, and that same flag keeps a var the config no longer mentions. Removing
+  // AH_MAKTAB here did nothing on 2026-12-22 - the live script still carried "1" and /maktab still
+  // answered. A declared "0" is applied, and the code reads this as off.
+  "vars": { "AH_MAKTAB": "0" },
   // MAKTAB_DB is the inbox's database: a Durable Object with its own SQLite, not a D1. The account's ten
   // databases are all spoken for and an eleventh is refused by the API, so the inbox was given an object
   // instead - see deploy/src/maktab-db.js for why, and for the schema it creates on first use.
