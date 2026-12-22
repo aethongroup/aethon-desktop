@@ -1,9 +1,9 @@
 {
- "version": "1.5.79",
- "webVersion": "1.5.79",
+ "version": "1.5.80",
+ "webVersion": "1.5.80",
  "date": "2026-12-22",
  "notes": {
-  "ar": "الشات على الموبايل بقى على نفس سطر باقي العناوين، و«في الغرفة» اتنقلت لشريط التنقل بدل ما كانت لوحدها في الفراغ.",
-  "en": "The chat heading lines up with the rest on the phone, and presence moved into the navigation bar instead of floating alone."
+  "ar": "الفصول بتفتح على الكمبيوتر جوه البرنامج: عنوان وزر رجوع بتوع البرنامج، والمحتوى جواه.",
+  "en": "The classroom opens on the computer inside the program: the app's own header and back button, with the lessons engine between them."
  }
 }

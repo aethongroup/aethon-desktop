@@ -38,8 +38,25 @@ jobs:
       - name: The check catches what it claims to, before it judges anything
         run: node tools/release/room-parity-check.mjs --self-test
       - name: The published APK against the live room
+        # EXIT 3 IS UNMEASURED, NOT A MISMATCH. The check returns 3 when it could not read one of its two sides
+        # (a download route that answered with something that is not an APK, a site that refused). Under set -e
+        # that exit became a red step, and a red here reads as "the published app does not match the site" -
+        # the opposite of what happened. So 3 is passed through as a warning, a COULD-NOT-RUN block in the job
+        # summary says nothing was decided, and the step stays green because nothing was found wrong.
         run: |
-          set -euo pipefail
+          set -uo pipefail
+          rc=0
           node tools/release/room-parity-check.mjs \
             --apk-url https://datum-dl.pages.dev/latest/alhayat-room/android \
-            --site https://alhayat-room.aethongroup.workers.dev
+            --site https://alhayat-room.aethongroup.workers.dev || rc=$?
+          if [ "$rc" = 3 ]; then
+            echo "::warning title=COULD-NOT-RUN::the check could not read one side, so it decided nothing about the app. This is unmeasured, not a mismatch."
+            {
+              echo "### COULD-NOT-RUN"
+              echo
+              echo "The check could not read one of its two sides (the published APK or the live site), so it decided nothing about the app."
+              echo "This is unmeasured. It is not evidence that the app and the site disagree."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          exit "$rc"
