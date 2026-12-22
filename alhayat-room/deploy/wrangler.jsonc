@@ -12,7 +12,13 @@
   // AH_MAKTAB_SEED fills the inbox's object with the demo desk on first use. The section has to draw something
   // on the day it is switched on, and the room around it is demo data under the demo banner; a real deployment
   // sets this to "0" and the object stays empty until the centre's own messages arrive.
-  "vars": { "AH_MAKTAB": "1", "AH_MAKTAB_SEED": "1" },
+  // THE OFFICE IS CLOSED UNTIL SOMEBODY ARMS IT, and it is closed HERE, not in the app. On 2026-12-22 the
+  // live Worker served /maktab and answered the whole inbox - staff directory, conversations, and a write
+  // attributed to u1 - to anyone with the address, because AH_MAKTAB was read only by the room and the
+  // routes were mounted unconditionally. The mount now follows this var, and the var is absent: no
+  // /maktab, no /api, no /webhook. Opening it again is a deploy that sets AH_MAKTAB to "1" and a staff
+  // list in AH_STAFF - the gate itself is already in the code and was measured live on 1.5.71.
+  "vars": {},
   // MAKTAB_DB is the inbox's database: a Durable Object with its own SQLite, not a D1. The account's ten
   // databases are all spoken for and an eleventh is refused by the API, so the inbox was given an object
   // instead - see deploy/src/maktab-db.js for why, and for the schema it creates on first use.
