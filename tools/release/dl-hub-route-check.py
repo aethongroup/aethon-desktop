@@ -237,6 +237,16 @@ def serves_bytes(status, ctype, length):
     return status in (200, 206) and not str(ctype).lower().startswith("text/html") and length > 0
 
 
+# A 429 IS THE HOST REFUSING TO ANSWER, NOT A LINK THAT DIED. On 2026-12-22 this check reported eleven
+# dead REDLINE routes and a dead worker, and every one of them was a 429 from
+# aethon-dl.aethongroup.workers.dev inside a run whose other routes answered 200 - the same 429s another
+# lane measured on *.workers.dev from two IPs while Pages answered normally. A rate limit graded as a dead
+# link is the worst kind of red: it names a fault that does not exist, in a lane that will go looking for
+# a release that is fine. So it is COULD-NOT-MEASURE (exit 3), which is what the wake's own rule says.
+def is_quota(status):
+    return status == 429
+
+
 def probe(u):
     final, status, ctype, length, hops = chain(u)
     return u, status, ctype, length, hops, final
@@ -494,6 +504,10 @@ def main():
             print(f"TRACE link {slug}/{plat} {u}", flush=True)
         _, status, ctype, length, hops, final = probe(u)
         if not serves_bytes(status, ctype, length):
+            if is_quota(status):
+                return ("quota", f"COULD-NOT-MEASURE link {slug}/{plat} answered 429 {ctype or '-'} {length}b "
+                                 f"after {hops} hop(s) (ends at {final}) - a quota answer, not a dead link",
+                        slug, plat, u, None, None)
             return ("fail", f"FAIL link {slug}/{plat} answers {status} {ctype or '-'} {length}b after {hops} "
                             f"hop(s) (ends at {final})", slug, plat, u, None, None)
         want = feed_sha.get((slug, plat))
@@ -534,6 +548,10 @@ def main():
                     kind, line, slug, plat, u, got, why = fut.result()
                     if kind == "fail":
                         fails.append(line)
+                    elif kind == "quota":
+                        # Counted, printed and graded exit 3 - never silently dropped: a row this run could
+                        # not read is a row that did not agree.
+                        could_not_run.append(line)
                     elif kind == "unproven":
                         UNPROVEN.append(f"{slug}/{plat}: {why}")
                     else:
@@ -628,6 +646,10 @@ def main():
         if serves_bytes(status, ctype, length):
             continue
         slug, plat, kind = owner[u]
+        if is_quota(status):
+            could_not_run.append(f"COULD-NOT-MEASURE route {kind} {slug}/{plat} answered 429 {ctype or '-'} "
+                                 f"{length}b after {hops} hop(s) (ends at {final}) - a quota answer, not a dead link")
+            continue
         age, tag, ts = release_age(slug, plat)
         bad = (f"FAIL route {kind} {slug}/{plat} answers {status} {ctype or '-'} {length}b after {hops} hop(s) "
                f"(ends at {final})")
@@ -656,7 +678,11 @@ def main():
     _, status, ctype, length, hops, final = probe(worker_link)
     print(f"INFO worker {WORKER} {status} {ctype or '-'} {length}b after {hops} hop(s)")
     if not serves_bytes(status, ctype, length):
-        fails.append(f"FAIL worker: {WORKER} answered {status} {ctype or '-'} {length}b to a sidecar it publishes")
+        if is_quota(status):
+            could_not_run.append(f"COULD-NOT-MEASURE worker: {WORKER} answered 429 {ctype or '-'} {length}b to a "
+                                 f"sidecar it publishes - a quota answer, not a dead worker")
+        else:
+            fails.append(f"FAIL worker: {WORKER} answered {status} {ctype or '-'} {length}b to a sidecar it publishes")
 
     control = f"{WORKER}/gh/aethongroup/aethon-desktop/__no_such_tag__/__no_such_file__.bin"
     _, status, ctype, length, hops, final = probe(control)
