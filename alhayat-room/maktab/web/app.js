@@ -398,9 +398,17 @@ function mChips() {
   return `<div class="m-chips">${filters.map(([f, n]) => `<button class="m-chip ${S.filter === f ? 'on' : ''}" data-act="filter" data-f="${f}">${t(f)}${n ? `<b>${n}</b>` : ''}</button>`).join('')}</div>`;
 }
 const chanDot = (c) => `<i class="cd" style="background:${CH[c.channel].color}"></i>`;
+/* A NUMBER WITH A UNIT, IN WORDS. This read "2ي" - a Latin digit jammed against a one-letter abbreviation, which
+ * in an Arabic row is not a unit at all: the bidi run puts the digit against the letter and it reads as a
+ * fragment. It is now the count and the word with a space, and the digits are the script's own when the
+ * interface is Arabic. A number nobody can read is worse than no number. */
+const arDigits = (n) => String(n).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]);
 const waitFor = (c) => {
   const mins = Math.max(0, Math.round((Date.now() - new Date(c.last.at || c.last_at).getTime()) / 60000));
-  return mins < 60 ? `${mins}${t('min_short')}` : mins < 1440 ? `${Math.round(mins / 60)}${t('hour_short')}` : `${Math.round(mins / 1440)}${t('day_short')}`;
+  const num = S.lang === 'ar' ? arDigits : String;
+  return mins < 60 ? `${num(mins)} ${t('u_min')}`
+    : mins < 1440 ? `${num(Math.round(mins / 60))} ${t('u_hour')}`
+    : `${num(Math.round(mins / 1440))} ${t('u_day')}`;
 };
 
 function mobDirView() {
