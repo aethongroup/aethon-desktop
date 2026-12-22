@@ -313,3 +313,28 @@ then the build produced `vebc445b` - the same id the restamp carried - and left 
 what "the restamp was right" looks like: identical id, identical bytes.
 2. A build refuses an uncommitted tree on purpose. An id that describes uncommitted bytes describes nothing
 anyone can check out, so the refusal is the instrument working, not an obstacle to route around.
+
+## A stamp is not a version, and a check may only compare numbers of the same kind
+
+Decided 2026-12-22, after Al-Hayat's desktop cut was nearly sent to close a gap that did not exist.
+
+The desktop shell's version (`alhayat-desktop-v2.6.24`, the wrapper) and the page's stamp
+(`alhayat-web-2.7.14`, the bytes it wraps) are two different kinds of number. So are the phone's version
+line and the page's stamp. Comparing across those kinds produces a gap that no cut can close, and the
+next person is sent to close it.
+
+The rule:
+
+- A parity or freshness check may compare numbers of the same kind only: a page stamp against a page
+  stamp (`tools/release/check-install-current.mjs`, `apk-behind-fleet.sh`, `desk-behind-fleet.sh`), or a
+  release version against the version its own family declares.
+- Any number that is a stamp rather than a version is excluded from version comparisons **by name**, not
+  by shape. Two numbers that happen to look alike (`2.7.14` as a phone version, `alhayat-web-2.7.14` as a
+  page stamp) are the trap, and a shape test cannot tell them apart.
+- The check that answers "is this install wrapping the page the site serves now" reads `shellStamp` from
+  the package's build-identity and compares it to the live page's `<meta name="build">`. Nothing else.
+
+`tools/release/products.json`'s `publish_mode` is a different question and does not settle this one: it
+says whether the platforms *within one tag family* must all be on a release before it publishes, which
+is why a phone family is "alone" and a desktop family is "together". It has never said that a product's
+phone and desktop share a version line.

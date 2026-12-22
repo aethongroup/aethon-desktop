@@ -431,6 +431,18 @@
       },
       "_note": "The room's phone package, tag alhayat-room-android-v<version>. Declared 2026-12-18 from alhayat-room-android-v1.5.26 and v1.5.25, each carrying AlHayat-Room-<v>.apk and its .sha256."
     },
+    "alhayat-android": {
+      "platforms": [
+        "android"
+      ],
+      "assets": {
+        "android": [
+          ".apk",
+          ".apk.sha256"
+        ]
+      },
+      "_note": "The classroom page's phone package, tag alhayat-android-v<version>. Declared 2026-12-22, read from the releases themselves: v2.7.13 and v2.7.12 each carry AlHayat-<v>.apk and AlHayat-<v>.apk.sha256. Until now the family existed only in its workflow, so tools/release/publish-platforms.sh would have refused the next publish with 'no release platform set is declared for the family alhayat-android' - the same hole eon-android had on 2026-12-19 and datum-tv-android on 2026-12-20. ALSO RECORDED HERE: every alhayat-android release on the repo is a DRAFT (v2.7.8, v2.7.9, v2.7.12, v2.7.13), so nothing of this family has ever gone public; a declaration makes the next one publishable, it does not publish the drafts."
+    },
     "stash-android": {
       "platforms": [
         "android"
