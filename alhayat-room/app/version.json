@@ -1,9 +1,9 @@
 {
- "version": "1.5.118",
- "webVersion": "1.5.118",
+ "version": "1.5.121",
+ "webVersion": "1.5.121",
  "date": "2026-12-22",
  "notes": {
-  "ar": "إشعار التحديث جوه الهيدر، وزرار التحديث المكرر اتشال من الإعدادات بس.",
-  "en": "The notice is inside the header, and the duplicate update button is gone from settings only."
+  "ar": "شاشة الفصول بقت تحت هيدر البرنامج مش فوقه.",
+  "en": "The classroom screen sits under the app header now, not over it."
  }
 }

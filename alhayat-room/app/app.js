@@ -918,12 +918,10 @@ function viewSubjects() {
      the same weight - so nothing was the thing to do and every card competed with every other. The continue
      card's own bar and chips are gone with it: the hero says the lesson, the exercise count and the minutes,
      which is the same information without a second card claiming to be the next step. */
-  const act = subjectsAction();
-  /* THE HEADER CARRIES THE SCREEN'S NAME AND ITS ONE ACTION. The action was inside the hero, which meant it scrolled
-     away with the title and left the top of the screen with nothing to do; a real app keeps both where the hand
-     already is. One action, in one place: the hero keeps the sentence and the numbers, the header keeps the verb. */
-  return `<div class="hd"><div><h1>${t("subjects")}</h1><span class="lic">${o.total} ${t("lessons")} · ${o.exTotal} ${t("exercises")} · ${window.CONTENT.subjects.length} ${t("subjects")}</span></div>
-    ${act ? `<button class="hd-act" data-go="${act.go}">${act.a}</button>` : ""}</div>
+  /* NO HEADER BUTTON HERE. The headline under this header IS the action - «كمّل درس الانجليزي» is the biggest thing
+     on the screen and it is the same instruction the header button repeated in a smaller box. One action means one,
+     and the biggest thing on the page is already it. The header says which screen this is and nothing else. */
+  return `<div class="hd"><div><h1>${t("subjects")}</h1><span class="lic">${o.total} ${t("lessons")} · ${o.exTotal} ${t("exercises")} · ${window.CONTENT.subjects.length} ${t("subjects")}</span></div></div>
   ${subjectsHero()}
   ${state.classroom === true || state.classroom === "unknown" ? `<section class="classrow" id="classEntry">
     <div class="classrow-t"><b>${t("classroom")}</b><span>${t("classroom_hint")}</span></div>

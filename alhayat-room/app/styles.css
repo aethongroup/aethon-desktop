@@ -111,8 +111,12 @@ input{font-family:inherit}
    under it instead of through it. On a computer the top nav is fixed at 58px, so the header sits under it. */
 .hd{display:flex;align-items:center;justify-content:space-between;padding:8px 0 8px;
   position:sticky;top:0;z-index:6;
-  background:color-mix(in oklab,var(--bg) 88%,transparent);
-  -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+  /* near-opaque on purpose: at 88% the blur under the title read as a smear above «المواد» on the phone - a band of
+     dirt rather than a surface. The header is a surface, so it is painted like one, and the hairline under it says
+     where it ends. */
+  background:color-mix(in oklab,var(--bg) 97%,transparent);
+  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+  border-bottom:1px solid var(--line)}
 @media (min-width:1080px){.hd{top:58px}}
 .hd h1{margin:0;font-size:24px;font-weight:600;letter-spacing:-.3px;font-family:'Cairo'}
 .lic{display:block;font-size:10px;color:var(--txt-55);margin-top:5px}
@@ -1357,8 +1361,10 @@ html[data-theme="light"] .ws .ws-out pre{background:#F7FAFE}
 /* the legal row: two words at the bottom, quiet, where a person looks for them */
 .legal{display:flex;gap:18px;flex-wrap:wrap;padding:18px 2px 6px;border-top:1px solid var(--line);margin-top:18px}
 .legal-a{background:none;border:0;padding:0;font-size:11.5px;color:var(--muted);text-decoration:underline;text-underline-offset:3px;cursor:pointer;font-family:'Cairo'}
+/* the classroom entry is a ROW like everything else under the rule: it was the last bordered, rounded, glass-filled
+   box in the content, which made one entry look like a different kind of thing from the six under it */
 .classrow{display:grid;grid-template-columns:1fr auto;gap:6px 18px;align-items:center;
-  border:1px solid var(--line);border-radius:var(--r-lg);padding:14px 16px;margin:2px 0 18px;background:var(--glass)}
+  border:0;border-bottom:1px solid var(--line);border-radius:0;padding:14px 2px;margin:2px 0 14px;background:transparent}
 .classrow-t{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
 .classrow-t b{font-family:'Cairo';font-size:14.5px;font-weight:700}
 .classrow-t span{font-size:11px;color:var(--txt-55)}
@@ -1509,3 +1515,13 @@ html[data-theme="light"] .ws .ws-out pre{background:#F7FAFE}
 /* only the action that the notice DUPLICATES goes: on الإعدادات the header's action is the update itself, so the
    notice's own button wins. المواد keeps «كمّل» - a different action entirely. */
 .hd:has(.banner) .hd-act.upd{display:none}
+
+/* the classroom frame was painting OVER the screen's own header: an iframe is a replaced element in the same stacking
+   context, and the header's sticky z-index was not enough against it. The header is the ground the screen sits on, so
+   it goes above the frame, not behind it. */
+.classfit{position:relative}
+.classfit .hd{z-index:9}
+.classfit iframe{position:relative;z-index:1}
+/* and the header on this screen is not sticky at all: a sticky band over a frame that scrolls itself is a band the
+   frame can end up under, and this screen has one job - show the frame - so the header sits above it in plain flow. */
+.classfit .hd{position:static}
