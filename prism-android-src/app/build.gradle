@@ -8,8 +8,8 @@ android {
         applicationId "dev.aethongroup.prism"
         minSdk 23
         targetSdk 34
-        versionCode 10154
-        versionName "1.0.154"
+        versionCode 10155
+        versionName "1.0.155"
     }
 
     buildFeatures {
