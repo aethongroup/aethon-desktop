@@ -50,10 +50,19 @@ if [ "$MODE" = '--record' ]; then
   #
   # So: an external unmeasured rule is recorded as unmeasured-here, by name, with its count, in the file
   # itself. It is never counted as passing, never counted as red, and the file says which of the three it is.
-  CNR_ALL=$(grep -c '^COULD-NOT-RUN' "$FILE" 2>/dev/null || true)
-  CNR_EXT=$(grep -c '^COULD-NOT-RUN-external' "$FILE" 2>/dev/null || true)
-  if [ "${CNR_ALL:-0}" -gt 0 ] && [ "${CNR_ALL:-0}" != "${CNR_EXT:-0}" ] && [ "${ALLOW_PARTIAL:-0}" != "1" ]; then
-    echo "COULD-NOT-RUN: this run measured nothing for at least one rule, so it is not a picture of main and must not become the baseline. Run it where the rules can see what they need (record-fold.yml does), or set ALLOW_PARTIAL=1 to record a partial baseline deliberately - it will say so in the file."
+  # A BUCKET HEADER IS NOT AN UNMEASURED RULE, AND A RAW LINE HAS TO SAY WHICH BUCKET IT IS IN.
+  # Measured 2026-12-22 on run 51069386927: the fold's gate output held the header "COULD-NOT-RUN-external (4)"
+  # and four raw lines reading "COULD-NOT-RUN  <rule>", so counting lines that start with COULD-NOT-RUN found 5
+  # and counting the external spelling found 1 - the header - the two numbers disagreed, and --record refused on
+  # a run whose only unmeasured rules were external. The fold's baseline step was red every five minutes and the
+  # file it protects could never be refreshed. Both halves are fixed: the runner tags an external raw line
+  # COULD-NOT-RUN-external, and this counts raw lines (two spaces after the word) rather than headers (a count
+  # in parentheses). A header can never make a run refuse again.
+  CNR_NONEXT=$(grep -c '^COULD-NOT-RUN  ' "$FILE" 2>/dev/null || true)
+  CNR_EXT=$(grep -c '^COULD-NOT-RUN-external  ' "$FILE" 2>/dev/null || true)
+  CNR_ALL=$(( ${CNR_NONEXT:-0} + ${CNR_EXT:-0} ))
+  if [ "${CNR_NONEXT:-0}" -gt 0 ] && [ "${ALLOW_PARTIAL:-0}" != "1" ]; then
+    echo "COULD-NOT-RUN: this run measured nothing for at least one rule that should have run here, so it is not a picture of main and must not become the baseline. Run it where the rules can see what they need (record-fold.yml records it from a full checkout), or set ALLOW_PARTIAL=1 to record a partial baseline deliberately - it will say so in the file."
     # A REFUSAL THAT NAMES NOTHING SENDS THE NEXT READER TO THE LOG TO GUESS. record-fold.yml prints only the
     # last twelve lines of the gate output, so on 2026-12-21 the fold was red every five minutes and the reason
     # sat above the cut. Every line that made this a refusal is printed here, by name.
@@ -61,9 +70,9 @@ if [ "$MODE" = '--record' ]; then
     # COULD-NOT-RUN group in its visible output was the external one - and the list below was empty, so the
     # refusal named nothing and sent the reader to a log whose cut hid the reason. The two numbers that decided
     # it are printed here whether or not the list is empty.
-    echo "  counts: ${CNR_ALL:-0} line(s) starting COULD-NOT-RUN, of which ${CNR_EXT:-0} are COULD-NOT-RUN-external"
+    echo "  counts: ${CNR_ALL:-0} unmeasured rule line(s), of which ${CNR_EXT:-0} are external (measured in another repository, not a reason to refuse) and ${CNR_NONEXT:-0} should have run here"
     echo "  the line(s) that made this a refusal:"
-    NONEXT=$(grep -E '^COULD-NOT-RUN' "$FILE" 2>/dev/null | grep -v '^COULD-NOT-RUN-external' | head -10)
+    NONEXT=$(grep '^COULD-NOT-RUN  ' "$FILE" 2>/dev/null | head -10)
     if [ -n "$NONEXT" ]; then printf '%s\n' "$NONEXT" | sed 's/^/    /'; else echo "    (none - the counts above disagree with an empty list, which is itself the defect)"; fi
     exit 3
   fi
@@ -80,7 +89,7 @@ if [ "$MODE" = '--record' ]; then
   # recording came from, so it must not read "partial" merely because a rule that needs another repository's
   # tree could not be measured here - that is true of every full checkout on every day. It reads partial only
   # when a rule that should have run here did not.
-  if [ "${CNR_ALL:-0}" -gt 0 ] && [ "${CNR_ALL:-0}" != "${CNR_EXT:-0}" ]; then CHECKOUT=partial; else CHECKOUT=full; fi
+  if [ "${CNR_NONEXT:-0}" -gt 0 ]; then CHECKOUT=partial; else CHECKOUT=full; fi
   extract "$FILE" | python3 -c '
 import sys, hashlib, json, collections
 d = collections.defaultdict(set)
@@ -94,12 +103,17 @@ doc = {"_commit": sys.argv[1], "_checkout": sys.argv[2],
                             "why": "these need a tree from another repository, so this checkout cannot measure them; they are not red and they are not passing"},
        "rules": {k: sorted(v) for k, v in sorted(d.items())}}
 print(json.dumps(doc, indent=2))' "$SHA" "$CHECKOUT" "$(awk '/^COULD-NOT-RUN-external/{f=1;next} /^[A-Z]/{f=0} f && /^  - /{sub(/^  - /,"");print}' "$FILE" 2>/dev/null)" > "$tmp"
+  # THE COUNT IS THE NUMBER OF RED RULES, NOT THE NUMBER OF LINES IN THE JSON. Measured 2026-12-22: this read
+  # "recorded 7 red rule(s) on main" while the file it had just written held none - the seven were the document's
+  # own keys and the four unmeasured-rule strings, every one of which contains a quote and a colon. A report that
+  # overstates what it recorded is the same defect as a check that cannot look.
+  red_count() { python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1])).get("rules",{})))' "$1" 2>/dev/null || echo unknown; }
   if [ -r "$BASE" ] && cmp -s "$tmp" "$BASE"; then
-    echo "gate baseline: unchanged ($(grep -c '":' "$BASE" 2>/dev/null || echo 0) red rule(s) on main)"
+    echo "gate baseline: unchanged ($(red_count "$BASE") red rule(s) on main)"
     rm -f "$tmp"; exit 0
   fi
   mv "$tmp" "$BASE"
-  echo "gate baseline: recorded $(grep -c '":' "$BASE") red rule(s) on main into $BASE"
+  echo "gate baseline: recorded $(red_count "$BASE") red rule(s) on main into $BASE"
   exit 0
 fi
 

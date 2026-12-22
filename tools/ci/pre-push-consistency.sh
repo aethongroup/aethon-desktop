@@ -75,6 +75,9 @@ while [ $# -gt 0 ]; do
       printf 'generated-tree: another repo owns this tree|sh -c "exit 3"|\na rule that passes|true|\n' > "$d/ext"
       out5=$(RULES_FILE="$d/ext" bash "$0" 2>&1); rc5=$?
       printf '%s' "$out5" | grep -q '^COULD-NOT-RUN-external (1)' || { echo "self-test FAILED: an external rule that could not run was not reported in its own bucket"; bad=1; }
+      # AND ITS RAW LINE SAYS SO TOO. The bucket header is for a reader; the raw line is what gate-baseline.sh
+      # counts, and a raw line that says only COULD-NOT-RUN cannot be told from a rule that should have run here.
+      printf '%s' "$out5" | grep -q '^COULD-NOT-RUN-external  generated-tree' || { echo "self-test FAILED: an external rule's own line did not carry the external tag, so a baseline recorder counting raw lines cannot tell it from a rule that should have run here"; bad=1; }
       [ "$rc5" -eq 0 ] || { echo "self-test FAILED: an external rule that could not run refused a push (exit $rc5); a partial clone would be frozen by a tree this repository does not carry"; bad=1; }
       # A RULE THAT WRITES WHAT IT READS IS NOT A CHECK. Measured 2026-12-22: derived-copies runs ident-console's
       # build, which regenerates android/sentrix/assets/index.html in place, so each gate run left the tree
@@ -355,7 +358,12 @@ while IFS= read -r line; do
       if [ "$external" = "1" ]; then
         externalblind=$((externalblind + 1)); external_names="$external_names
   - $name"
-        printf 'COULD-NOT-RUN  %s  (exit 3: it needs a tree this checkout does not carry; the workflow supplies it)\n' "$name"
+        # THE RAW LINE CARRIES ITS BUCKET, because the bucket is the only thing that says whether a reader may
+        # record this as unmeasured-here or must refuse. Measured 2026-12-22 on run 51069386927: every raw line
+        # read "COULD-NOT-RUN  <rule>" including the four external ones, so gate-baseline.sh counted five
+        # unmeasured rules and one external one - the header - and refused to record main's baseline on a run
+        # whose only unmeasured rules were external. The fold's baseline step was red every five minutes.
+        printf 'COULD-NOT-RUN-external  %s  (exit 3: it needs a tree this checkout does not carry, so it is measured in the repository that owns that tree)\n' "$name"
       else
         couldnotrun=$((couldnotrun + 1)); couldnotrun_names="$couldnotrun_names
   - $name"
