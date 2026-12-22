@@ -148,40 +148,22 @@ jobs:
       - name: The hold's own cases, before the hold decides
         run: node tools/release/room-deploy-hold.test.mjs
 
-      - name: No upload while a cut for this product is in flight
-        shell: bash
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          # THE DECISION IS A FUNCTION WITH A FIXTURE, NOT A BLOCK OF SHELL NOBODY CAN TEST. It was written
-          # three times tonight and twice it passed without proving it could fail. tools/release/room-deploy-hold.mjs
-          # holds the rule and tools/release/room-deploy-hold.test.mjs plants six cases against it, including the
-          # two the behaviour it replaced got wrong (a cut that has published, and a cut past the bound), so the
-          # fixture fails on the old rule before it passes on this one. This step only gathers the facts.
-          V=$(node -p "(require('./alhayat-room/app/version.json').webVersion) || (require('./alhayat-room/app/version.json').version)")
-          CUT=none; PUB=none; AGE=0
-          LIVE=$(curl -sS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
-            "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/workflows/alhayat-room-android-publish.yml/runs?per_page=10" \
-            | jq -r '[.workflow_runs[] | select(.status=="queued" or .status=="in_progress" or .status=="pending" or .status=="waiting")][0] | if . then "\(.id) \(.status) \(.created_at)" else "" end')
-          if [ -n "$LIVE" ]; then
-            CUT=${LIVE%% *}
-            CREATED=$(printf '%s' "$LIVE" | awk '{print $3}')
-            AGE=$(( ( $(date -u +%s) - $(date -u -d "$CREATED" +%s) ) / 60 ))
-            # in flight means still building, not still running: ask the cut's publish job, not the run's status
-            PUB=$(curl -sS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
-              "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/runs/$CUT/jobs?per_page=50" \
-              | jq -r '[.jobs[] | select(.name=="publish")][0] | if . then .status + "/" + (.conclusion // "-") else "absent" end')
-          fi
-          node tools/release/room-deploy-hold.mjs --cut "$CUT" --publish "$PUB" --age-minutes "$AGE" \
-            --max-minutes 20 --version "$V" --run "$CUT" --github-env | tee -a "$GITHUB_STEP_SUMMARY"
-
+      # THE DEPLOY NEVER WAITS FOR A CUT. It used to: "no upload while a cut for this product is in
+      # flight" held every deploy behind the Android cut the previous deploy had triggered, so each release
+      # waited ten minutes for a build it did not depend on. The rule was made to stop a cut building from a
+      # tree that moved under it - but a Worker deploy ships a fixed payload from the commit's own tree and
+      # reads nothing from the cut, so waiting was protecting the wrong object. Inverted on 2026-12-22: the
+      # CUT waits for the deploy (alhayat-room-android-publish.yml, "The site already serves the version this
+      # cut builds", bounded at ten minutes), and the only lock left is cut-against-cut for one version,
+      # which lives in the cut's own concurrency group.
+      - name: The hold's own cases, before the hold decides
+        run: node tools/release/room-deploy-hold.test.mjs
 
       - name: Record whether this deploy was held
         id: held
         shell: bash
-        # HELD is written into GITHUB_ENV by the hold step; a job output is how the next job learns it.
-        run: echo "held=${HELD:-0}" >> "$GITHUB_OUTPUT"
+        # Nothing holds a deploy any more, and the output stays because the jobs below still ask for it.
+        run: echo "held=0" >> "$GITHUB_OUTPUT"
       - name: The bytes do not move under a version that did not
         if: env.HELD != '1'
         run: bash tools/release/web-bytes-guard.sh alhayat-room

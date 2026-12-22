@@ -71,6 +71,35 @@ jobs:
         env:
           RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why "the release this job publishes"
+      - name: The site already serves the version this cut builds
+        # THE CUT WAITS FOR THE DEPLOY. It used to be the other way round: the web deploy refused to upload
+        # while a cut was in flight, so every release waited on the cut the previous release had triggered -
+        # a loop that cost about ten minutes per version and protected nothing, because a deploy ships a fixed
+        # payload and reads nothing from a cut. The direction that does protect something is this one: a
+        # package is a wrapper around a page, so the page has to be live before the wrapper is built.
+        #
+        # BOUNDED, AND LOUD WHEN IT RUNS OUT. A wait with no ceiling is the same hang in a nicer colour: if the
+        # deploy failed, the site will never answer this version, and a cut that waits forever hides that. Ten
+        # minutes, then it fails naming what the site actually said.
+        shell: bash
+        run: |
+          set -uo pipefail
+          V="${{ inputs.version }}"
+          DEADLINE=$(( $(date -u +%s) + 600 ))
+          while :; do
+            SERVED=$(curl -fsS -m 20 "https://alhayat-room.aethongroup.workers.dev/version.json" 2>/dev/null \
+              | jq -r '.webVersion // .version // empty' 2>/dev/null || true)
+            if [ "$SERVED" = "$V" ]; then
+              echo "the site serves $V, so this cut builds a package around a page that is live"
+              exit 0
+            fi
+            if [ "$(date -u +%s)" -ge "$DEADLINE" ]; then
+              echo "FAIL: after 10 minutes the site does not serve $V (it answers '${SERVED:-nothing}'). This cut will not wrap a page nobody can load, and it will not wait without a ceiling: either the deploy for $V failed, or it has not run."
+              exit 1
+            fi
+            sleep 20
+          done
+
       - name: The page this package carries, composed from the shell this tree builds
         # The package used to carry whatever assets/app.html was committed, and that file was a snapshot of the
         # shell stamped by hand: every package for three releases declared room shell 1.5.16 while the host served
