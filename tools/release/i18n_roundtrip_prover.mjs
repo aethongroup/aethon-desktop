@@ -421,7 +421,11 @@ async function post(path, body, tries = 3) {
   throw last;
 }
 
-async function prove(cells, target, batch) {
+/* WHICH READER BACK-CHECKS. The forward ask is /translate, which takes no model, so the only model this file
+   can vary is the one that reads the answer back into English. It was hardcoded to 'llama'; a comparison
+   between two readers has to be able to name the second one, or "scout proves as well as llama" is a claim
+   nobody can run. Default unchanged, so every existing invocation measures what it always measured. */
+async function prove(cells, target, batch, backModel = 'llama') {
   const results = [];
   for (let i = 0; i < cells.length; i += batch) {
     const slice = cells.slice(i, i + batch);
@@ -440,7 +444,7 @@ async function prove(cells, target, batch) {
     let ins = new Map(), m2m = new Map();
     if (usable.length) {
       const outs = usable.map(({ a }) => String(a.out));
-      const bi = await post('/translate-instruct', { strings: outs, source: target, target: 'en', model: 'llama', max_tokens: 512 });
+      const bi = await post('/translate-instruct', { strings: outs, source: target, target: 'en', model: backModel, max_tokens: 512 });
       const bm = await post('/translate', { strings: outs, source: target, target: 'en' });
       for (const r of ((bi && bi.results) || [])) ins.set(String(r.in), r);
       for (const r of ((bm && bm.results) || [])) m2m.set(String(r.in), r);
@@ -613,7 +617,7 @@ async function main() {
   const cells = (Array.isArray(raw) ? raw : raw.cells || []).map((c) => (typeof c === 'string' ? { source: c } : c))
     .filter((c) => c && c.source);
   if (!cells.length) { console.error('COULD-NOT-RUN: no cells in ' + cellsPath); return 3; }
-  const results = await prove(cells, target, parseInt(arg('batch', '20'), 10));
+  const results = await prove(cells, target, parseInt(arg('batch', '20'), 10), arg('model', 'llama'));
   const by = results.reduce((m, r) => (m[r.state] = (m[r.state] || 0) + 1, m), {});
   const out = { target, route: BASE, cells: results.length, by, results };
   const outPath = arg('json');

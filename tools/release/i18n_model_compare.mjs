@@ -51,7 +51,15 @@ async function ask(strings, code, model) {
     body: JSON.stringify({ strings, source: 'en', target: base, model, max_tokens: 320, concurrency: 4 }),
   });
   const j = await r.json().catch(() => ({}));
-  return j.results || [];
+  /* A REFUSAL IS NOT AN EMPTY SAMPLE. On 2026-12-22 the door answered 429 {code: "pool_cooling"} with no
+     results key, this returned [], and the caller printed "0 same, 0 different of 0 compared" for three
+     locales - which reads exactly like a run that found no hard cells to ask. Nothing had been measured. The
+     door's own breaker says which refusal it is and until when, so carry it out to the caller instead of
+     dropping it on the floor. */
+  if (!Array.isArray(j.results)) {
+    return { refusal: String(j.code || j.error || `http_${r.status}`), message: String(j.message || ''), until: j.until || null, status: r.status };
+  }
+  return { results: j.results };
 }
 const why = (x) => /4006|free allocation|neurons/i.test(String(x.message || '')) ? 'quota_exhausted' : (x.rejected || 'no output');
 
@@ -86,7 +94,17 @@ if (!LONG_JSON) {
     if (Date.now() > deadline) { console.log('budget reached at ' + code); break; }
     const sample = withValue(code).filter((l) => pick.has(l)).slice(0, PER);
     if (!sample.length) continue;
-    const results = await ask(sample, code, MODEL);
+    const got = await ask(sample, code, MODEL);
+    if (got.refusal) {
+      /* Nothing was asked, so nothing is counted: not a disagreement, not a refusal of any cell. The run
+         reports the door's own word and its clear time, and a locale that was never measured is not a locale
+         that agreed. */
+      console.log(`${code}: COULD-NOT-RUN ${got.refusal}${got.until ? ' until ' + got.until : ''} - ${got.message || 'no message'}`);
+      res.refused_requests = res.refused_requests || [];
+      res.refused_requests.push({ locale: code, refusal: got.refusal, until: got.until, message: got.message, status: got.status });
+      continue;
+    }
+    const results = got.results;
     let ls = 0, ld = 0, lr = 0, lq = 0;
     for (const x of results) {
       const big = matrix.rows[x.in] && matrix.rows[x.in][code] && matrix.rows[x.in][code].value;
@@ -132,6 +150,13 @@ if (LONG_JSON) {
     if (Date.now() > deadline) { console.log('budget reached at ' + code); break; }
     const a = await ask(sources, code, MODEL_B);
     const b = await ask(sources, code, MODEL);
+    if (a.refusal || b.refusal) {
+      const g = a.refusal ? a : b;
+      console.log(`${code}: COULD-NOT-RUN ${g.refusal}${g.until ? ' until ' + g.until : ''} - ${g.message || 'no message'}`);
+      res.refused_requests = res.refused_requests || [];
+      res.refused_requests.push({ locale: code, refusal: g.refusal, until: g.until, message: g.message, status: g.status });
+      continue;
+    }
     for (const src of sources) {
       const A = a.find((x) => x.in === src), B = b.find((x) => x.in === src);
       /* A length ratio against the English source cannot be read as a verdict: Arabic and Japanese expand and
