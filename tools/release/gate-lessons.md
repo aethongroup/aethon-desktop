@@ -5218,3 +5218,19 @@ assets and no reason for them. A digest is not the thing being protected; the hi
 What to do instead, in this order: put the change and its Look-Change lines in the same commit before the
 first push; if it has already been pushed, make a new commit that really changes those paths for a real
 reason and carries their names. Never touch an asset to satisfy a digest.
+
+## A patch built with `git diff` silently omits every new file
+
+2026-12-22. Three rounds of the same patch went out with the CORTEX desk work, and the second round added a new
+tool, `tools/release/desk-expect.mjs`. The patch reported eleven files and applied clean, and the tool was not
+in it: `git diff` shows changes to TRACKED files only, and a file that has never been added is not tracked, so
+it is invisible to the diff and absent from the patch. Everything the patch did touch was right, which is
+exactly why nothing looked wrong - the new file simply was not there.
+
+Two things made it visible. The file count was read off the patch rather than off the working tree, and the
+tools the patch adds were run from the patched copy. Neither is a habit yet.
+
+What to do, in this order: run `git add -N <new file>` (intent-to-add) before `git diff`, so a new file appears
+as a diff that creates it; then count `^diff --git` in the patch and compare it with `git status --short`; then
+apply the patch to a clean checkout of the target branch and run whatever it added. A patch that has never been
+applied to a clean tree has not been tested, however clean its `--check` looked.

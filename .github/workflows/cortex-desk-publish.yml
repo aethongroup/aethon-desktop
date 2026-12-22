@@ -95,6 +95,15 @@ jobs:
           # the declaration still decides which platforms must ship together, a missing platform is still
           # refused, and the version-forward guard now runs inside publish-platforms.sh.
           #
+          # 2026-12-22: the reason above has moved. All three desk legs now write build-identity-<container>.json
+          # and upload it to the release (the step "The release says which web build it packaged" in
+          # cortex-desk-584.yml, cortex-desk-linux.yml and cortex-desk-mac.yml), because a gate that reads that
+          # file found cortex-desktop-v5.162.21 carrying none. This step stays on publish-platforms.sh: it is the
+          # publisher the mac and linux lanes use and it already refuses a release whose declared platforms are
+          # not all there. What is still open is asserting the identity documents here rather than only writing
+          # them - publish-gate.sh does that with an --expect file that has to name every container exactly, and
+          # a wrong name there would block every CORTEX publish, so it is its own change with its own proof.
+          #
           # allow_missing keeps its meaning as data rather than as an override: when a person names a platform,
           # the release's own platform set is written from the assets it actually carries, and only then may a
           # release go public with that platform absent - the page says what it does not have.
@@ -105,6 +114,45 @@ jobs:
             cat /tmp/annotate.txt
             [ "$rc" = "0" ] || { echo "::error::FAIL: the platform set could not be written onto $TAG (annotate-platforms.sh exit $rc), so nothing was published"; exit "$rc"; }
             rc=0
+          fi
+          # THE IDENTITIES, ASSERTED BEFORE ANYTHING IS PUBLISHED. publish-platforms.sh below decides which
+          # platforms must ship together and refuses a platform that is missing; it does not read the identity
+          # documents, because until 2026-12-22 no CORTEX desk leg wrote one. All three legs write one now (the
+          # step "The release says which web build it packaged" in cortex-desk-584.yml, cortex-desk-linux.yml and
+          # cortex-desk-mac.yml), so the gate that does assert them runs here in measure mode: it refuses when a
+          # container's identity is absent, names another version, names another container, or when the
+          # containers disagree about the build or the source commit. The expectations file is generated, not
+          # committed, because the Windows asset carries a per-run build number no file could name ahead of the
+          # cut - the container names and suffixes come from products.json, the asset names off this release.
+          if [ -n "${ALLOW:-}" ]; then
+            # A DECLARED ABSENCE, NOT A SKIPPED CHECK. A release going public with a platform absent cannot
+            # satisfy a gate that asserts every declared platform's identity, so this path publishes without
+            # that assertion - and the danger there is not that it publishes, it is that nothing on the release
+            # says so and the next person reads a clean gate. So the platforms this release does not carry are
+            # named on the release body and in this run, from the same products.json declaration the publisher
+            # reads. Teaching publish-gate.sh an allow_missing mode is still its own change.
+            gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '[.assets[].name]' > /tmp/assets.json || {
+              echo "COULD-NOT-RUN: could not read the assets of $TAG, so which platforms it carries was not measured and the absence could not be declared"; exit 3; }
+            ABSENT=$(node tools/release/desk-expect.mjs --list-missing --family cortex-desktop --assets /tmp/assets.json) || {
+              echo "COULD-NOT-RUN: which platforms are absent from $TAG was not measured, so nothing was declared"; exit 3; }
+            echo "declared absence on $TAG: $ABSENT"
+            gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body > /tmp/body.md 2>/dev/null || : > /tmp/body.md
+            python3 tools/release/declare-absence.py /tmp/body.md /tmp/body2.md "$ABSENT" "$VERSION"
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file /tmp/body2.md || {
+              echo "COULD-NOT-RUN: the declared absence could not be written onto $TAG, so nothing was published"; exit 3; }
+            if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+              printf '### Declared absence on %s\n\n%s\n' "$TAG" "$ABSENT" >> "$GITHUB_STEP_SUMMARY"
+            fi
+            echo "::warning::allow_missing=${ALLOW}: $TAG goes public with these declared platforms absent: $ABSENT. The identity documents were not asserted on this path, and the release body says so."
+          else
+            gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '[.assets[].name]' > /tmp/assets.json || {
+              echo "COULD-NOT-RUN: could not read the assets of $TAG, so which platforms it carries was not measured and no identity was asserted"; exit 3; }
+            node tools/release/desk-expect.mjs --self-test
+            node tools/release/desk-expect.mjs --family cortex-desktop --assets /tmp/assets.json --out /tmp/expect.json || {
+              echo "::error::FAIL: the expectations file for $TAG could not be built, so its identities were not asserted"; exit 1; }
+            cat /tmp/expect.json
+            bash tools/release/publish-gate.sh --tag "$TAG" --version "$VERSION" --expect /tmp/expect.json || {
+              echo "::error::FAIL: publish-gate refused $TAG: an identity is missing, names another version or container, or the containers disagree about the build or the source commit. Nothing was published."; exit 1; }
           fi
           if [ "${VERIFY_ONLY:-}" = "true" ]; then
             bash tools/release/publish-platforms.sh "$TAG" --repo "$GITHUB_REPOSITORY" --verify-only > /tmp/publish-gate.txt 2>&1 || rc=$?

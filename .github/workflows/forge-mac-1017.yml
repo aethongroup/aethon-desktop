@@ -137,6 +137,9 @@ jobs:
             echo "READBACK $APP app=$APPV web=$WEBV dots=$DOTS glyphrules=$GLYPHS credit=$CREDIT $UB $UP"
             test "$APPV" = "$FORGE_VERSION" || { echo "FAIL: packaged app is $APPV, expected $FORGE_VERSION"; exit 1; }
             test "$WEBV" = "$WANT_WEB" || { echo "FAIL: packaged web is $WEBV, the build took $WANT_WEB"; exit 1; }
+            # The build this release packages, proved above to be the one the app carries, handed to the
+            # publish step so the identity document names the packaged build and not a value typed twice.
+            echo "PACKAGED_WEB=$WEBV" >> "$GITHUB_ENV"
             echo "$UB" | grep -qE 'aethon-dl\.aethongroup\.workers\.dev|datum-dl\.pages\.dev' || { echo "FAIL: the packaged updater does not ask the live host: $UB"; exit 1; }
             echo "$UP" | grep -q "'forge'" || { echo "FAIL: the packaged updater does not name the forge product: $UP"; exit 1; }
             test "$DOTS" = "3" || { echo "FAIL: the packaged bar does not carry three window dots"; exit 1; }
@@ -232,13 +235,22 @@ jobs:
           fi
           # Through the shared publisher: a published release's assets are immutable, so a run that tries to
           # publish different bytes under this tag is refused and told to cut a new version.
-          bash "$GITHUB_WORKSPACE/tools/release/publish-release-asset.sh" "$TAG" work/dist/*.dmg FORGE-macOS.sha256
+          # THE RELEASE PUBLISHES ITS OWN IDENTITY. Without it the newest release cannot say which web build
+          # it packaged, so nothing can compare it with the site it was cut for once the run is gone - the desk
+          # gate reported exactly that for this family on 2026-12-22. The build id comes from the readback step,
+          # which proved it against the packaged app's own sw.js, not from a value typed here.
+          node tools/release/desk-identity.mjs --product forge --container mac \
+            --build "${PACKAGED_WEB:?the readback step proved no packaged web build}" \
+            --version "$FORGE_VERSION" --commit "$GITHUB_SHA" --harness-commit "$GITHUB_SHA" \
+            --out work/dist/build-identity-mac.json
+          test -s work/dist/build-identity-mac.json || { echo "FAIL: build-identity-mac.json was not written, so this release would publish without a record of what it packages"; exit 1; }
+          bash "$GITHUB_WORKSPACE/tools/release/publish-release-asset.sh" "$TAG" work/dist/*.dmg FORGE-macOS.sha256 work/dist/build-identity-mac.json
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | "asset \(.name) \(.size)"'
           # Nothing goes public until every asset is written and non-empty. The expected set is named, so a
           # missing or zero-byte asset keeps the release a draft instead of publishing a hole.
-          WANT=$(ls work/dist/*.dmg | wc -l | tr -d ' '); WANT=$((WANT + 1))
+          WANT=$(ls work/dist/*.dmg | wc -l | tr -d ' '); WANT=$((WANT + 2))
           GOT=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '[.assets[] | select(.size > 0)] | length')
-          echo "assets written: $GOT of $WANT expected (dmgs plus the sha256 file)"
+          echo "assets written: $GOT of $WANT expected (dmgs, the sha256 file and the identity document)"
           if [ "$GOT" != "$WANT" ]; then
             echo "FAIL: $TAG has $GOT non-empty assets and $WANT were expected, so it stays a draft. A published release is not the place to finish an upload."
             exit 1
