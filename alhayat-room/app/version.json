@@ -1,9 +1,9 @@
 {
- "version": "1.5.80",
- "webVersion": "1.5.80",
+ "version": "1.5.81",
+ "webVersion": "1.5.81",
  "date": "2026-12-22",
  "notes": {
-  "ar": "الفصول بتفتح على الكمبيوتر جوه البرنامج: عنوان وزر رجوع بتوع البرنامج، والمحتوى جواه.",
-  "en": "The classroom opens on the computer inside the program: the app's own header and back button, with the lessons engine between them."
+  "ar": "المواد بقت على نفس نظام الغرفة: خطوة واحدة فوق بزرار واحد، وتحتها خط متقطع وكل حاجة تانية. والفصول بقت صف لوحده تحت الخط.",
+  "en": "Subjects now works like the room: one step at the top with one button, a dashed rule under it, and everything else below. The classroom is its own row under the rule."
  }
 }
