@@ -966,7 +966,11 @@ function viewSubjects() {
       <span class="srow-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M15 5 L8 12 L15 19"/></svg></span>
       ${i === 0 ? `<span class="srow-act">${t(d.next ? "continue_lesson" : "start_lesson")}</span>` : ""}
     </div>`;
-  }).join("")}</section>
+  }).join("")}${window.CONTENT.subjects.length === 0 ? `
+  <div class="coursestate" id="courseEmpty">
+    <b>${t("course_empty_t")}</b>
+    <span>${t("course_empty_m")}</span>
+  </div>` : ""}</section>
   </div>`;
 }
 
@@ -1332,6 +1336,8 @@ function viewWelcome() {
      for them once and does not need them while entering. */
   return `<div class="wel">
     <div class="wel-h"><img class="cmark" src="brand/alhayat-mark-148.png" alt=""><h1>الحياة</h1></div>
+    ${state.contentState === 'slow' ? `<section class="coursestate" id="doorSlow">
+      <b>${t("door_slow_t")}</b><span>${t("door_slow_m")}</span></section>` : ""}
     ${state.contentState === 'failed' ? `<section class="coursestate" id="doorOffline">
       <b>${t("door_offline_t")}</b>
       <span>${t("door_offline_m")}</span>
@@ -2338,12 +2344,23 @@ function boot() {
       firstScreen();
     };
     const patience = setTimeout(toDoor, 700);
+    /* A SENTENCE FOR THE STUDENT WHO IS ACTUALLY WAITING. A fast start shows the door and the course arrives
+       behind it, so nothing needs saying. A slow one sits on a door that says nothing about the subjects being
+       on their way - so if they have not arrived after a second, the door says so, and it is taken away again
+       the moment they do. */
+    setTimeout(() => { if (!window.CONTENT && state.contentState !== 'failed') { state.contentState = 'slow'; render(); } }, 1000);
     ensureContent().then(() => {
       if (settled) { if (LS.get("ah.name", null)) firstScreen(); return; }
       settled = true; clearTimeout(patience); firstScreen();
     }).catch(() => { clearTimeout(patience); state.contentState = 'failed'; toDoor(); });
   } else {
     firstScreen();
+    /* THE SAME SECOND ON A RETURNING STUDENT'S SCREEN. This branch is a route that needs no course, so the door
+       is already up; a second later, if the course still has not arrived, the door says so in a sentence. It was
+       first written as a block inside the room - measured 2026-12-23: unreachable, because a cold landing on a
+       course route is taken over by the door at 700 ms, so the block could never render and was removed rather
+       than shipped unproved. The sentence a student actually reads is this one. */
+    setTimeout(() => { if (!window.CONTENT && !needsContent(state.route)) { state.contentState = 'slow'; render(); } }, 1000);
     /* The course is walked once here, behind the door, so that the tap on ادخل does not pay for the first
        walk of it. Measured: the room's first render went from 114 ms to 193 ms when the course stopped
        loading with the document, because that walk moved from the boot to the tap. */

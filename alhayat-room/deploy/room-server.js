@@ -39,6 +39,8 @@ const STAFF = new Map(String(process.env.AH_STAFF || "").split(",").map((x) => x
 const roleOf = (name) => STAFF.get(String(name || "").trim()) || "student";
 const OFFICE = String(process.env.AH_MAKTAB || "") === "1";         // name -> {name, salt, hash, token, progress}
 const tokens = new Map();           // token -> name
+const officeThreads = new Map();     // lower-cased name -> the student's office thread
+let officeSeq = 0;
 const linkCodes = new Map();        // code -> {name, exp}: the one-time code the app shows and the bot redeems
 const linkBy = new Map();           // name -> the one live code for that account
 const linkFails = new Map();        // key -> {n, at}: one counter per caller, never one for the room
@@ -516,6 +518,38 @@ const server = http.createServer((req, res) => {
       const me = tokens.get(String(m.token || ""));
       if (!me) return reply({ ok: false, error: "no_account" }, 401);
       return reply({ ok: true, name: me, role: roleOf(me), office: OFFICE });
+    });
+    return;
+  }
+
+  /* THE STUDENT'S DOOR TO THE OFFICE, mirrored here for the same reason every other route is: the build
+     check asks the local server for every route the Worker exposes, so a route that exists only in the
+     Worker fails the build. POST only, a token and no text reads the thread, text appends one message,
+     capped at 200 and rate-limited to 20 a minute per account - the Worker's numbers, not new ones. */
+  if (url.pathname === "/office") {
+    if (req.method !== "POST") { res.writeHead(405, { "Content-Type": "application/json" }); res.end(JSON.stringify({ ok: false, error: "post_only" })); return; }
+    let body = "";
+    req.on("data", (d) => { body += d; if (body.length > 100000) req.destroy(); });
+    req.on("end", () => {
+      let m = {}; try { m = JSON.parse(body || "{}"); } catch {}
+      const reply = (o, code) => { res.writeHead(code || 200, { "Content-Type": "application/json" }); res.end(JSON.stringify(o)); };
+      const me = tokens.get(String(m.token || ""));
+      if (!me) return reply({ ok: false, error: "no_account" }, 401);
+      const key = String(me).toLowerCase();
+      const thread = officeThreads.get(key) || [];
+      if (typeof m.text === "undefined" || m.text === null) {
+        return reply({ ok: true, messages: thread.slice(Number(m.since) || 0), count: thread.length });
+      }
+      const text = String(m.text || "").trim().slice(0, 2000);
+      if (!text) return reply({ ok: false, error: "bad_text" }, 400);
+      const hourAgo = Date.now() - 60 * 60 * 1000;
+      const recent = thread.filter((x) => x.from === "student" && Number(x.at) > hourAgo).length;
+      if (recent >= 20) return reply({ ok: false, error: "slow_down" }, 429);
+      const msg = { id: "ofc" + (officeSeq++), at: Date.now(), from: "student", text };
+      thread.push(msg);
+      while (thread.length > 200) thread.shift();
+      officeThreads.set(key, thread);
+      return reply({ ok: true, id: msg.id, at: msg.at, count: thread.length });
     });
     return;
   }

@@ -1,9 +1,9 @@
 {
- "version": "1.5.137",
- "webVersion": "1.5.137",
- "date": "2026-12-22",
+ "version": "1.5.138",
+ "webVersion": "1.5.138",
+ "date": "2026-12-23",
  "notes": {
-  "ar": "لو المواد ماجتش، السبب بيظهر فوق فورم الدخول - عنوان وجملة وزرار محاولة تاني - قبل ما الطالب يكتب أي حاجة.",
-  "en": "If the subjects do not arrive, the reason now sits above the login form - title, sentence and a retry - before the student types anything."
+  "ar": "لو المواد اتأخرت عن ثانية، الشاشة بتقول للطالب إنها في السكة - على الباب وعلى شاشة المواد - والجملة بتتشال أول ما توصل.",
+  "en": "If the subjects take longer than a second, the screen says they are on their way - on the door and on the subjects screen - and the sentence goes away the moment they arrive."
  }
 }
