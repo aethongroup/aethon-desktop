@@ -918,7 +918,7 @@ function viewSubjects() {
     <p>${t("classroom_frame")}</p>
     <button class="btn-sm quiet" data-go="classroom">${t("classroom_open")}</button>
   </section>` : ""}
-  <div class="second">
+  <div class="second one">
   <section class="sect subgrid">
   ${window.CONTENT.subjects.map((s) => {
     const d = subjDetail(s);

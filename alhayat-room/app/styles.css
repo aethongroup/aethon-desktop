@@ -1277,6 +1277,10 @@ html[data-theme="light"] .ws .ws-out pre{background:#F7FAFE}
      RTL), the chat beside it in a narrower column, both starting at the same y. Measured after the change
      rather than assumed - see the numbers in the report. */
   .second{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);column-gap:40px;row-gap:26px;align-items:start}
+  /* .second is two columns on the room, where its second column is the chat. المواد has no chat, so two columns
+     left the subject grid hugging the right edge with half the window empty beside it - measured at 1440, the
+     cards began at x=600 and the region to their left was blank. One column here, so six subjects fill the band. */
+  .second.one{display:block}
   .second > .ppl{grid-column:1 / -1}
   .second > .sect{margin-top:0;min-width:0}
   .second > .sect:not(.chatsec){grid-column:1;grid-row:1}
