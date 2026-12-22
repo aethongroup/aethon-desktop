@@ -25,6 +25,32 @@ WHAT IT DOES NOT DO. It does not decide who wrote a pack. It records what the ev
 header comment, which in LUCID's case says "written by hand in Egyptian Arabic" or names a machine engine;
 then nothing. A record that guessed would be worse than the absence it replaces.
 
+HOW THE FILL WOULD RUN, WRITTEN DOWN BEFORE AN ENGINE EXISTS. The manifest comes from partial-key.py, which
+writes the exact cells that are missing from the same read its gate just did:
+
+    python3 tools/i18n/partial-key.py --root . --packs <dir> --en <en> --manifest /tmp/<product>.json
+    read 103 packs, 1174 distinct keys, 20 carried by some packs and not others
+    manifest written to /tmp/<product>.json: 20 keys, 538 cells
+
+/tmp/<product>.json is {"packs": ..., "read": 103, "cells": {"<English key>": ["af", "am", ...]}}. A filler
+reads cells, writes each locale's pack, and then records every cell it wrote:
+
+    python3 tools/i18n/pack-provenance.py --root . --packs <dir> --record <locale>::<key>=machine
+
+and the gate reads the marker rather than the language, which is the only way a machine cell inside a pack
+whose header says "written by hand" can be both present and honest. A person closing one closes it with
+--review <locale>::<key>. Measured 2026-12-22, before any fill: CORTEX 20 keys / 538 cells, PRISM 4 / 384,
+EON 12 / 1,038, IDENT 11 / 24. LUCID's one key is 102 cells; its other 34,000 are pack-completeness debt and
+a different job, which must not be folded into this one so that a number looks better than the state.
+
+A CELL'S ORIGIN, NOT JUST THE PACK'S. A pack-level source cannot tell the truth about a cell added later:
+a machine translation dropped into a pack whose header says "written by hand" makes that header a lie, and a
+cell added to one of the five packs with no header has nothing true to say about itself. So each record
+carries origin_default (what the pack's own evidence says about the cells it already had) and origin, a map
+of the cells that differ from it - a machine cell inside a hand-written pack appears there, with its key. A
+re-run never overwrites an origin already recorded, because a record rewritten by a later pass is a
+reconstruction rather than a record. reviewed_keys lists the cells a person has actually read.
+
 THE ECHO NUMBER IS THE USEFUL ONE. translated counts values that differ from the English key; echoed
 counts values that are the English key again. A pack can carry every key and translate none, and that is
 the state a key count calls complete.
@@ -113,7 +139,9 @@ def scan(root, packs_rel, en_name=None):
         translated = sum(1 for k, v in pairs if v.strip() != k.strip())
         source, engine, reviewed, why = evidence(meta, p)
         locale = os.path.basename(p).rsplit('.', 1)[0]
-        rows.append({'locale': locale, 'pack': os.path.basename(p), 'keys': len(pairs),
+        default = {'machine': 'machine', 'authored-by-hand': 'authored'}.get(source, 'unknown')
+        rows.append({'locale': locale, 'pack': os.path.basename(p), 'origin_default': default,
+                     'keys': len(pairs),
                      'translated': translated, 'echoed': len(pairs) - translated,
                      'source': source, 'engine': engine, 'reviewed': bool(reviewed), 'evidence': why,
                      'record': os.path.join(d, 'provenance', locale + '.provenance.json')})
@@ -130,9 +158,20 @@ def scan(root, packs_rel, en_name=None):
 def write_records(rows):
     for r in rows:
         os.makedirs(os.path.dirname(r['record']), exist_ok=True)
+        old = {}
+        if os.path.exists(r['record']):
+            try:
+                old = json.load(open(r['record'], encoding='utf-8'))
+            except Exception:
+                old = {}
+        # An origin already recorded is kept. A pass that rewrote it would erase the only account of who
+        # wrote that cell, which is the thing this file exists to hold.
+        origin = dict(old.get('origin') or {})
+        reviewed = list(old.get('reviewed_keys') or [])
         rec = {'locale': r['locale'], 'pack': r['pack'], 'source': r['source'], 'engine': r['engine'],
                'reviewed': r['reviewed'], 'keys': r['keys'], 'translated': r['translated'],
-               'echoed': r['echoed'], 'evidence': r['evidence']}
+               'echoed': r['echoed'], 'evidence': r['evidence'],
+               'origin_default': r['origin_default'], 'origin': origin, 'reviewed_keys': reviewed}
         with open(r['record'], 'w', encoding='utf-8') as f:
             json.dump(rec, f, ensure_ascii=False, indent=1)
             f.write('\n')
@@ -171,6 +210,18 @@ def fixtures():
     check('check green after writing', rc, 0)
     rec = read_json(os.path.join(d, 'provenance', 'ar.provenance.json'))
     check('record carries echo', rec['echoed'], 1)
+    # A CELL'S ORIGIN: what the pack's evidence says by default, an override that survives a later pass, and
+    # a review that survives it too. Without the second, the only account of who wrote a cell is erased by
+    # the next regeneration, which is the failure this field exists to prevent.
+    check('origin_default where nothing is known', by['ar']['origin_default'], 'unknown')
+    check('origin_default where the header says hand-written', by['de']['origin_default'], 'authored')
+    recp = by['de']['record']
+    r0 = read_json(recp); r0['origin']['a'] = 'machine'; r0['reviewed_keys'].append('b')
+    json.dump(r0, open(recp, 'w', encoding='utf-8'))
+    write_records(rows)
+    r1 = read_json(recp)
+    check('an origin recorded survives a re-run', r1['origin'].get('a'), 'machine')
+    check('a review recorded survives a re-run', r1['reviewed_keys'], ['b'])
     shutil.rmtree(d)
     # exit 3 when nothing was read
     empty = tempfile.mkdtemp()
@@ -195,6 +246,34 @@ def main():
     if not rows:
         print(f'COULD-NOT-RUN: read 0 packs in {os.path.join(root, packs)} - this is not a pass')
         return 3
+    if '--record' in a or '--review' in a:
+        # --record LOCALE::KEY=machine   records one cell's origin
+        # --review LOCALE::KEY           records that a person read one cell
+        by_locale = {r['locale']: r for r in rows}
+        pairs = []
+        for i, x in enumerate(a):
+            if x == '--record':
+                pairs.append(('record', a[i + 1]))
+            elif x == '--review':
+                pairs.append(('review', a[i + 1]))
+        for kind, spec in pairs:
+            loc, _, rest = spec.partition('::')
+            if loc not in by_locale:
+                print('FAIL: no pack for locale ' + loc); return 2
+            rec_path = by_locale[loc]['record']
+            if not os.path.exists(rec_path):
+                print('FAIL: %s has no provenance record yet; run --write first' % loc); return 2
+            rec = json.load(open(rec_path, encoding='utf-8'))
+            if kind == 'record':
+                key, _, origin = rest.rpartition('=')
+                if not origin:
+                    print('FAIL: %s names no origin; a record with no origin is not a record' % spec); return 2
+                rec.setdefault('origin', {})[key] = origin
+            else:
+                rec.setdefault('reviewed_keys', []).append(rest)
+            json.dump(rec, open(rec_path, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+            print('recorded %s %s::%s' % (kind, loc, rest))
+        return 0
     if '--write' in a:
         write_records(rows)
     missing = [r['locale'] for r in rows if not os.path.exists(r['record'])]
