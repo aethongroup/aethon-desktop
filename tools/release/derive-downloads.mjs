@@ -1004,6 +1004,19 @@ if (process.argv.includes('--self-test')) {
     failures.push('a row with no check at all was read as having paid its checkOwed debt');
   }
 
+  /* THE TOKEN'S TWO NAMES, and the case that cost a feed generation: GH_TOKEN set, GITHUB_TOKEN not, and
+     the file read only the second one, so it fell back to the REST read and stopped at result 1,000. */
+  {
+    const a = tokenFromEnv({ GITHUB_TOKEN: 'g', GH_TOKEN: 'h' });
+    if (a.token !== 'g' || a.from !== 'GITHUB_TOKEN') failures.push('with both token names set the documented one was not preferred: ' + JSON.stringify(a));
+    const b = tokenFromEnv({ GH_TOKEN: 'h' });
+    if (b.token !== 'h' || b.from !== 'GH_TOKEN') failures.push('GH_TOKEN alone did not resolve as the token, which is how the convergence step read nothing and hit the 1,000-result ceiling: ' + JSON.stringify(b));
+    const c = tokenFromEnv({ GITHUB_TOKEN: '  ', GH_TOKEN: '' });
+    if (c.token !== '') failures.push('a blank token name was read as a token: ' + JSON.stringify(c));
+    const d = tokenFromEnv({});
+    if (d.token !== '' || d.from !== 'none') failures.push('an empty environment was not reported as no token: ' + JSON.stringify(d));
+  }
+
   /* The alias families, both ways round. Measured 2026-12-22: /sha256/orbit/windows answered 404 on the Pages
      host while the other three families answered the old name, and the check that saw it only printed a NOTE.
      These cases are the fixture the refusal is now held to - a guard nobody has watched fire is a guard nobody
@@ -1848,7 +1861,24 @@ const AVAILABILITY = (() => {
 // already gave up and went looking.
 const MAC_FIRST_OPEN = 'First time on Mac: right-click the app and choose Open, then Open again.';
 
-let token = process.env.GITHUB_TOKEN || '';
+/* THE TOKEN HAS TWO NAMES IN THIS FLEET AND THIS FILE ONLY READ ONE. Workflows export GH_TOKEN (it is the
+   name push.sh and the release scripts use); this file read GITHUB_TOKEN. So the convergence step in
+   downloads-page.yml exported GH_TOKEN, this file saw no token, took the REST path, and died at GitHub's
+   1,000-result ceiling with a message about a cursor - measured 2026-12-22, run 51044589831, after the
+   step had already printed "no token in this run" into a log nobody was reading for it. The read by
+   cursor has existed since 2026-12-15; it was simply never reached in that job.
+   Both names now, GITHUB_TOKEN first because it is the one Actions documents, and the answer says which
+   name it used so the next reader does not have to guess which one was empty. */
+export function tokenFromEnv(env) {
+  const e = env || {};
+  for (const name of ['GITHUB_TOKEN', 'GH_TOKEN']) {
+    const v = String(e[name] || '').trim();
+    if (v) return { token: v, from: name };
+  }
+  return { token: '', from: 'none' };
+}
+const tokenSource = tokenFromEnv(process.env);
+let token = tokenSource.token;
 if (!token && TOKEN_FILE) {
   try { token = readFileSync(String(TOKEN_FILE), 'utf8').trim(); } catch { token = ''; }
 }
@@ -2021,7 +2051,8 @@ async function feedRest(repo, stopBefore = null, cap = 50, allowCapHit = false) 
  */
 async function feed(repo, stopBefore = null, cap = 50, allowCapHit = false) {
   if (!token) {
-    console.log(`release list for ${repo}: no token in this run, so the list is read over REST, which stops at GitHub's 1,000-result ceiling; every publishing run holds a token and reads it by cursor`);
+    console.log(`release list for ${repo}: no token in this run (looked for GITHUB_TOKEN, GH_TOKEN${TOKEN_FILE ? ' and ' + TOKEN_FILE : ''}), so the list is read over REST, which stops at GitHub's 1,000-result ceiling; every publishing run holds a token and reads it by cursor`);
+    if (process.env.CI) console.log(`::warning::release list for ${repo} is being read over REST because this step exports no token under either name, so it will stop at result 1,000. The cursor read exists and needs one of those names set.`);
     return feedRest(repo, stopBefore, cap, allowCapHit);
   }
   const CAP = cap;

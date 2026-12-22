@@ -5325,3 +5325,20 @@ live before the wrapper is built - and it has to be bounded:
 Both are correct, and they are correct for different reasons: waiting is right when the tool cannot verify
 afterwards, failing fast is right when it can. An open wait is neither - it is the shape in which two
 things stop each other for ever and neither of them says why.
+
+## A step that reports after its verdict can still fail the run, and the annotation will read like a refusal.
+
+Measured 2026-12-22 on the download page, twice (runs 51042745173 and 51044589831). Every gate in the step
+printed PASS, including "held /dl paths: 6 answered by a static rule onto a release asset, none of them by
+the Worker", and then the step died on `line 103: dl: unbound variable` - a name that was never assigned,
+sitting inside a sentence that reported on `/dl/ferry/windows`. Under `set -u` the report itself is a
+command, so the last line of a green step killed it, and the annotation carried only "Process completed
+with exit code 1".
+
+Two things follow, and they are different lessons:
+
+  - the verdict is not the end of the step. Everything after it runs too, and it is judged the same way,
+    so a report either measures what it prints or prints that it could not;
+  - an exit code with no sentence reads as a check refusing. When the only thing wrong was a report, that
+    is the wrong lesson for everyone who reads the red - they go looking for the gate that said no, and
+    every gate said yes.
