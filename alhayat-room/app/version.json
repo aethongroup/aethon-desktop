@@ -1,9 +1,9 @@
 {
- "version": "1.5.62",
- "webVersion": "1.5.62",
+ "version": "1.5.63",
+ "webVersion": "1.5.63",
  "date": "2026-12-22",
  "notes": {
-  "ar": "كلمة «آلي» بقت بحجم يتقرأ تحت الاسم.",
-  "en": "The \"AI\" label under a name is now a size you can read."
+  "ar": "لما التحديث يفشل بسبب مفتاح التوقيع، الكارت بيقول كده بدل ما يلوم الشبكة. والصفحة بتحترم حواف الشاشة، فمفيش حاجة تحت شريط الحالة.",
+  "en": "When an update fails because of a signing key, the card says so instead of blaming the network. The page answers the shell's insets, so nothing sits under the status bar."
  }
 }
