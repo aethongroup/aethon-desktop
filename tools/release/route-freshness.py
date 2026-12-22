@@ -144,9 +144,33 @@ def get(url, cache=True):
         raise
 
 
-def releases():
+def release_repos_from_feed(feed):
+    """The repositories the feed's own rows point at, so a product whose releases live elsewhere is read.
+
+    REPOS is a fixed pair and it is right for the products that publish into aethon-desktop and
+    redline-downloads. MAJLIS publishes into aethongroup/majlis-desktop, and until 2026-12-22 nothing here
+    read that repository: its five rows had no release to compare against and printed as NO-RELEASES while
+    the route served them correctly. Each row carries releases/download/<owner>/<repo>/<tag>/<file>, so the
+    list is derived from what the feed says rather than extended by hand and forgotten.
+    """
+    found = []
+    for pd in (feed.get("products") or {}).values():
+        for row in ((pd or {}).get("platforms") or {}).values():
+            if not isinstance(row, dict):
+                continue
+            m = re.search(r"github\.com/([^/]+)/([^/]+)/releases/download/", row.get("url") or "")
+            if m:
+                found.append("%s/%s" % (m.group(1), m.group(2)))
+    return found
+
+
+def releases(extra_repos=()):
     out = []
-    for repo in REPOS:
+    seen = []
+    for repo in list(REPOS) + [r for r in extra_repos if r not in REPOS]:
+        if repo in seen:
+            continue
+        seen.append(repo)
         # Read until a short page, not until page ten. The cap was 10 pages = 1,000 releases per repo, and
         # aethon-desktop passed 1,000 during 2026-12-13, so the check's own classification silently became a
         # subset: on 2026-12-14 it counted 139 differing names where the generator, reading 1,080 releases,
@@ -252,6 +276,7 @@ def family(products, tag, fname="", plat=None):
         return None
     hit = (idx.get(tag) or {})
     best, best_len = None, -1
+    tie = []
     for prod, plats in hit.items():
         if products and prod not in products:
             continue
@@ -263,6 +288,22 @@ def family(products, tag, fname="", plat=None):
             prefix = max(plats.values(), key=len) if plats else ""
         if len(prefix) > best_len:
             best, best_len = prod, len(prefix)
+            tie = []
+        elif len(prefix) == best_len and best is not None and prod != best:
+            # TWO FAMILIES CLAIM THE TAG WITH EQUAL RIGHT, and the tag alone cannot separate them. MAJLIS
+            # publishes plain v-tags (v1.1.1) and the family rule reads a bare "v" as both majlis's and
+            # redline's prefix; the first one met used to win, so MAJLIS's assets were attributed to
+            # REDLINE and its own rows had no release at all. The file name is what separates them -
+            # Majlis-1.1.1.dmg says majlis, REDLINE-Setup-0.8.57.exe says redline - so the tie is broken
+            # on the file, and a tie the file cannot break returns None: a gap that names itself is honest,
+            # a row graded against another product's release is not.
+            tie = [best, prod] if not tie else tie + [prod]
+    if best is not None and tie:
+        low = (fname or "").lower()
+        holders = [c for c in tie if low and low.startswith(c.lower())]
+        if len(holders) == 1:
+            return ALIAS.get(holders[0], holders[0])
+        return None
     if best:
         return ALIAS.get(best, best)
     # The tag parsed into no family, so the FILE is asked next - and that is a different question, about an
@@ -1199,15 +1240,32 @@ def is_route_asset(name):
     """
     low = name.lower()
     if low.endswith(".zip"):
-        # Every zip is a web asset to platform(), including a payload's own tag-named zip. Only the shape
-        # the web release writes is a route asset.
-        return bool(re.match(r"^[a-z][a-z0-9]*-v[0-9a-z]+-web\.zip$", low))
+        # Every zip is a web asset to platform(), including a payload's own tag-named zip. Only the shapes
+        # a web release writes are route assets, and there are two of them in the fleet:
+        #   <product>-v<build>-web.zip   lucid-v1.10.115-1b1e885-web.zip
+        #   <family>-<build>.zip         forge-web-v13f17ca.zip
+        # The second was missing until 2026-12-22: FORGE's web payload names its zip family-first, so the
+        # only file its release publishes was not recognised as a route asset, the release was dropped from
+        # the newest map, and its row printed as NO-RELEASES while the route served it correctly. Both
+        # shapes carry a "-web" marker, which is what separates a web release from a payload's tag-named
+        # zip; neither pattern admits a tar or a payload archive.
+        if re.match(r"^[a-z][a-z0-9]*-v[0-9a-z]+-web\.zip$", low):
+            return True
+        return bool(re.match(r"^[a-z][a-z0-9-]*-web-v[0-9a-z]+\.zip$", low))
     return platform(name) is not None
 
 
-def compute_newest(products, rels):
-    """Newest published release per product and platform, counting only releases that carry a route asset."""
+def compute_newest(products, rels, file_platforms=None):
+    """Newest published release per product and platform, counting only releases that carry a route asset.
+
+    file_platforms maps a file name (lowercased) to every platform the FEED gives that file. One file can
+    serve two rows: MAJLIS publishes a single universal dmg and its mac and mac-intel rows both point at
+    Majlis-1.1.1.dmg, so a release keyed only by the platform its name suggests leaves the other row with
+    nothing to compare against and it prints as NO-RELEASES while the route serves it correctly. The feed
+    already states which rows a file serves; this reads that rather than inferring it from the name.
+    """
     newest = collections.defaultdict(lambda: None)
+    file_platforms = file_platforms or {}
     tag_families([r.get("tag_name", "") for r in rels])
     for r in rels:
         if r.get("draft") or r.get("prerelease"):
@@ -1222,10 +1280,11 @@ def compute_newest(products, rels):
             fam = family(products, r["tag_name"], a["name"], pl)
             if not pl or not fam:
                 continue
-            key = (fam, pl)
-            cur = newest[key]
-            if cur is None or r["published_at"] > cur[0]:
-                newest[key] = (r["published_at"], r["tag_name"], a["name"])
+            for key_pl in ({pl} | set(file_platforms.get((a.get("name") or "").lower(), ()))):
+                key = (fam, key_pl)
+                cur = newest[key]
+                if cur is None or r["published_at"] > cur[0]:
+                    newest[key] = (r["published_at"], r["tag_name"], a["name"])
     return newest
 
 
@@ -1373,9 +1432,10 @@ def main():
         d = self_test_coverage()
         e = self_test_absent_row()
         f = self_test_staleness_verdict()
+        g = self_test_release_shape()
         if c:
             return c
-        return 0 if (a == 0 and b == 0 and d == 0 and e == 0 and f == 0) else 2
+        return 0 if (a == 0 and b == 0 and d == 0 and e == 0 and f == 0 and g == 0) else 2
     try:
         # A fixed URL is served from the edge cache for a while, and a cached feed reads as a route behind
         # a release that is already live: on 2026-12-10 the plain URL still answered the 07:45:30 object
@@ -1404,8 +1464,13 @@ def main():
                                                          r.get("file") or "")
     if dupfeed is None or os.environ.get("RF_LIST_READ") == "1":
         try:
-            rels = releases()
-            newest = compute_newest(products, rels)
+            rels = releases(release_repos_from_feed(feed))
+            file_platforms = collections.defaultdict(set)
+            for _pd in (feed.get("products") or {}).values():
+                for _pl, _row in ((_pd or {}).get("platforms") or {}).items():
+                    if isinstance(_row, dict) and _row.get("file"):
+                        file_platforms[_row["file"].lower()].add(_pl)
+            newest = compute_newest(products, rels, file_platforms)
         except QuotaExhausted as e:
             if dupfeed is None:
                 print(f"check could not run: {e}", file=sys.stderr)
@@ -1958,6 +2023,68 @@ def self_test_staleness_verdict():
             for l in lines:
                 print(f"  {l}")
     print(f"SELF-TEST staleness: {len(cases) - bad} of {len(cases)} cases as expected")
+    return 0 if bad == 0 else 1
+
+
+def self_test_release_shape():
+    """The three shapes that made correct rows print as nameless on 2026-12-22.
+
+    1. a family-prefixed web zip      forge-web-v13f17ca.zip     -> a route asset, family forge, web
+    2. a release in another repo      majlis v1.1.1 in aethongroup/majlis-desktop -> read, not skipped
+    3. a tag that exists nowhere      forge-web-vdeadbeef         -> still a gap, never a pass
+
+    The third is the point: without it the first two could be satisfied by accepting anything.
+    """
+    bad = 0
+    prods = ["forge", "majlis", "redline", "eon", "lucid", "prism"]
+    # 1. the family-prefixed web zip
+    rel = [{"tag_name": "forge-web-v13f17ca", "published_at": "2026-12-21T18:49:48Z",
+            "assets": [{"name": "forge-web-v13f17ca.zip"}, {"name": "forge-web-v13f17ca.tar.gz"}]}]
+    newest = compute_newest(prods, rel)
+    got = newest.get(("forge", "web"))
+    ok = got is not None and got[1] == "forge-web-v13f17ca"
+    print("SELF-TEST release shape: %-42s -> %s %s"
+          % ("a family-prefixed web zip is a route asset", got, "PASS" if ok else "FAIL"))
+    bad += 0 if ok else 1
+    # 2. a release in a repository the fixed list does not name
+    feed = {"products": {"majlis": {"platforms": {"linux": {
+        "url": "https://github.com/aethongroup/majlis-desktop/releases/download/v1.1.1/Majlis-1.1.1.AppImage"}}}}}
+    repos = release_repos_from_feed(feed)
+    ok = "aethongroup/majlis-desktop" in repos
+    print("SELF-TEST release shape: %-42s -> %s %s"
+          % ("a row naming another repo is read there", repos, "PASS" if ok else "FAIL"))
+    bad += 0 if ok else 1
+    # the tie: a bare v-tag claimed by two families is separated by the file, and not by guesswork
+    got_m = family(prods, "v1.1.1", "Majlis-1.1.1.dmg", "mac")
+    got_r = family(prods, "v1.1.1", "REDLINE-0.8.57-mac-arm64.dmg", "mac")
+    got_n = family(prods, "v1.1.1", "something-else.dmg", "mac")
+    ok = got_m == "majlis" and got_r == "redline" and got_n is None
+    print("SELF-TEST release shape: %-42s -> majlis=%s redline=%s unknown=%s %s"
+          % ("a bare v-tag tie is broken by the file name", got_m, got_r, got_n, "PASS" if ok else "FAIL"))
+    bad += 0 if ok else 1
+    # 2b. one universal dmg serves both mac rows, because the feed says so
+    rel_u = [{"tag_name": "v1.1.1", "published_at": "2026-12-21T17:27:56Z",
+              "assets": [{"name": "Majlis-1.1.1.dmg"}]}]
+    fp = {"majlis-1.1.1.dmg": {"mac", "mac-intel"}}
+    new_u = compute_newest(["majlis", "redline"], rel_u, fp)
+    ok = new_u.get(("majlis", "mac")) is not None and new_u.get(("majlis", "mac-intel")) is not None
+    print("SELF-TEST release shape: %-42s -> mac=%s mac-intel=%s %s"
+          % ("one universal dmg serves both mac rows", new_u.get(("majlis", "mac")),
+             new_u.get(("majlis", "mac-intel")), "PASS" if ok else "FAIL"))
+    bad += 0 if ok else 1
+    # 3. a tag that exists nowhere must stay a gap
+    empty = compute_newest(prods, [])
+    ok = empty.get(("forge", "web")) is None
+    print("SELF-TEST release shape: %-42s -> %s %s"
+          % ("a tag with no release is still a gap", empty.get(("forge", "web")), "PASS" if ok else "FAIL"))
+    bad += 0 if ok else 1
+    # and a payload's own tag-named zip is still not a route asset
+    payload = [{"tag_name": "prism-payload-v998", "published_at": "2026-12-10T10:00:00Z",
+                "assets": [{"name": "prism-payload-v998-web.zip"}]}]
+    ok = compute_newest(prods, payload).get(("prism", "web")) is None
+    print("SELF-TEST release shape: %-42s -> %s %s"
+          % ("a payload's tag-named zip is still skipped", "skipped" if ok else "COUNTED", "PASS" if ok else "FAIL"))
+    bad += 0 if ok else 1
     return 0 if bad == 0 else 1
 
 
