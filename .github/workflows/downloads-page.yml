@@ -2115,82 +2115,12 @@ jobs:
           # 2026-12-20: .github/scripts/no-literal-worker-host.mjs found it on this line (rule A) after
           # 6af04d0 added it, and a host copied into a workflow is a host that drifts.
           MIRROR: ${{ vars.DL_WORKER_HOST }}
-        run: |
-          set -uo pipefail
-          : "${DEPLOYED_AT:?the deployment address is not set, so neither host can be asked}"
-          # An unset variable is an empty string, and a URL built on an empty host fails like a network
-          # problem rather than a configuration one (rule C). So this refuses, naming the variable, rather
-          # than asking a host that is not there and calling the answer drift.
-          if [ -z "${MIRROR:-}" ]; then
-            echo "COULD-NOT-RUN: DL_WORKER_HOST is not set, so the mirror half of this comparison has no host and nothing was compared."
-            exit 3
-          fi
-          # A MIRROR THAT DISAGREES IS RE-ASKED BEFORE IT IS CALLED DRIFT. Measured 2026-12-20, run
-          # 50602880337: this step failed with "the deployment says 0.8.56 and the Worker says 0.8.55 for
-          # /version/redline/windows" seconds after 0.8.56 was published, and by the time a person read the
-          # red both hosts answered 0.8.56. The Worker resolves live and can lag a publish by seconds; the
-          # static document this run just deployed cannot. A real drift does not heal in a minute, so the
-          # comparison is repeated with a pause before anything is called a failure - and the retries are
-          # printed, so a run that passed on the third read says so rather than looking like a clean first
-          # read.
-          bad=0
-          quota=0
-          measured=0
-          # THE STATUS IS READ, NOT THROWN AWAY. Until 2026-12-22 this used `curl -f`, which turns an HTTP
-          # error into an empty body - so a host answering 429 with a quota page arrived here as "nothing",
-          # and the step printed "one of the two hosts is not answering", which is a claim about the mirror
-          # it had not measured. Measured that day on run 3310: the fresh deployment answered 200 JSON for
-          # redline/windows and prism/windows while the mirror answered 429 with 53,109 bytes of HTML.
-          ask() { curl -A "$UA" -sS -o "$3" -w '%{http_code}' --max-time 30 "$1/version/$2/windows?cb=$RANDOM" 2>/dev/null || echo 000; }
-          for p in redline prism; do
-            attempt=0
-            while :; do
-              attempt=$((attempt + 1))
-              hcode=$(ask "$DEPLOYED_AT" "$p" "/tmp/here.$p.$$")
-              tcode=$(ask "$MIRROR" "$p" "/tmp/there.$p.$$")
-              here=$(cat "/tmp/here.$p.$$" 2>/dev/null || true)
-              there=$(cat "/tmp/there.$p.$$" 2>/dev/null || true)
-              hv=$(printf '%s' "$here" | jq -r '.version // empty' 2>/dev/null || true)
-              tv=$(printf '%s' "$there" | jq -r '.version // empty' 2>/dev/null || true)
-              hs=$(printf '%s' "$here" | jq -r '.sha256 // empty' 2>/dev/null || true)
-              ts=$(printf '%s' "$there" | jq -r '.sha256 // empty' 2>/dev/null || true)
-              if [ -n "$hv" ] && [ -n "$tv" ] && [ "$hv" = "$tv" ] && { [ -z "$hs" ] || [ -z "$ts" ] || [ "$hs" = "$ts" ]; }; then
-                [ "$attempt" = 1 ] || echo "  $p: agreed on attempt $attempt, after $((attempt - 1)) disagreement(s) that healed - a publish landing under the check, not drift"
-                break
-              fi
-              if [ "$attempt" -ge 4 ]; then break; fi
-              echo "  $p: attempt $attempt disagreed (deployment '${hv:-nothing}' / mirror '${tv:-nothing}'); asking again in 20s"
-              sleep 20
-            done
-            if [ "$tcode" = "429" ] || [ "$hcode" = "429" ]; then
-              echo "  $p: UNMEASURED - the host answered 429 (quota) to /version/$p/windows, so this comparison says nothing about $p; it is not drift"
-              quota=$((quota + 1))
-              continue
-            fi
-            if [ -z "$hv" ] || [ -z "$tv" ]; then
-              echo "FAIL: $p - /version/$p/windows answered '${hv:-nothing}' (http ${hcode}) on $DEPLOYED_AT and '${tv:-nothing}' (http ${tcode}) on $MIRROR, so one of the two hosts is not answering."
-              bad=1
-            elif [ "$hv" != "$tv" ]; then
-              echo "FAIL: $p - $DEPLOYED_AT says $hv and $MIRROR says $tv for /version/$p/windows. A mirror that drifts sends a Windows machine to an installer the site does not offer."
-              bad=1
-            elif [ -n "$hs" ] && [ -n "$ts" ] && [ "$hs" != "$ts" ]; then
-              echo "FAIL: $p - both hosts say version $hv and their sha256 differs: $hs here, $ts on the mirror."
-              bad=1
-            else
-              echo "ok $p: both hosts answer $hv, sha256 $hs"
-              measured=$((measured + 1))
-            fi
-          done
-          [ "$bad" = 0 ] || exit 1
-          # THE WHOLE SET, the same rule as the door check: every row refused with a quota answer is
-          # unverified, not drift, and the run says so rather than failing the deploy that already landed.
-          if [ "$quota" -gt 0 ] && [ "$measured" = 0 ]; then
-            echo "COULD-NOT-MEASURE: all $quota compared row(s) were refused by the host with a quota answer (429), so the mirror was not compared this run - unverified, not drift."
-            exit 3
-          fi
-          if [ "$quota" -gt 0 ]; then
-            echo "UNVERIFIED: $quota row(s) unmeasured: quota, not drift; $measured row(s) compared and agreed."
-          fi
+        # THE COMPARISON IS A SCRIPT NOW. It was an inline step, and an inline step can only be tested against
+        # the live fleet - so the fix that made it read the status instead of throwing it away on 2026-12-22
+        # had no fixture, and a rule nobody has seen refuse is a rule nobody has seen work.
+        # tools/ci/test-compare-mirror.sh starts two stub hosts and shows exit 3 for a quota answer on both,
+        # exit 0 with the count when one row is refused among compared ones, and exit 1 for real drift.
+        run: bash tools/release/compare-mirror.sh
 
       - name: The last rules in the table are live, not only the first hundred
         if: env.ALREADY_COVERED != '1'

@@ -14,10 +14,14 @@ Exit 0 when everything the feed carries is on the page and named by the worker.
 Exit 1 with one line per fault.
 Exit 3 when the source itself cannot be read, so a broken run is never a green.
 """
-import json, re, sys, time, urllib.error, urllib.request
+import json
+import contextlib, io, os, re, sys, time, urllib.error, urllib.request
 from pathlib import Path
 
-BASE = "https://datum-dl.pages.dev"
+# The host is a variable so a fixture can point this at a stub that answers a quota page. Measured
+# 2026-12-22: 85 of the /version routes answered 429 and the check was right to call that unmeasured - but
+# nothing proved it would, because there was no way to make the check meet a 429 without a real outage.
+BASE = os.environ.get("PAGE_VERSION_BASE", "https://datum-dl.pages.dev").rstrip("/")
 WORKER = "https://aethon-dl.aethongroup.workers.dev"
 # The expected set is DERIVED from the feed, not a fixed list. A fixed list of ten names could not notice
 # an eleventh product: it went green by construction, which is the instrument defining the truth instead of
@@ -359,8 +363,81 @@ def _selftest():
         print(f"FAIL selftest: the second attempt answered {code} {body!r}")
         return 1
     srv.shutdown()
+
+    # A QUOTA ANSWER ON EVERY VERSION ROUTE MUST COME OUT UNMEASURED. On 2026-12-22 the account spent its
+    # daily Workers allowance at 14:05Z and 85 of the /version routes answered 429. The check was right to
+    # call that unmeasured, and nothing proved it would: it had no way to meet a 429 without a real outage,
+    # so the behaviour that saved that night was untested code. This runs the whole check against a stub
+    # whose page, build.json and feed are healthy and whose every /version route answers a quota page, and
+    # requires exit 3 with the rows named - not exit 1 (a product blamed) and not exit 0 (a green).
+    class Q(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            path = self.path.split("?")[0]
+            if path == "/versions.json":
+                body = json.dumps({"generated": "2026-12-22T16:35:59.312Z", "products": {
+                    "eon": {"platforms": {"android": {"state": "build", "version": "1.12.35",
+                                                     "tag": "eon-android-v1.12.35"}}},
+                    "alhayatroom": {"platforms": {"windows": {"state": "build", "version": "1.5.75",
+                                                            "tag": "alhayat-room-desktop-v1.5.75"}}}}},
+                ).encode()
+                ctype = "application/json"
+                code = 200
+            elif path == "/build.json":
+                body = json.dumps({"commit": "da8034c5e" * 4, "generated": "2026-12-22T16:35:59.312Z",
+                                   "generator": "derive-downloads"}).encode()
+                ctype = "application/json"
+                code = 200
+            elif path in ("", "/"):
+                body = b"<html><body><h2>EON</h2><h2>Al-Hayat Room</h2></body></html>"
+                ctype = "text/html; charset=utf-8"
+                code = 200
+            else:
+                body = b"<html><body>error 1027: you have exceeded your daily request quota</body></html>"
+                ctype = "text/html; charset=utf-8"
+                code = 429
+            self.send_response(code)
+            self.send_header("content-type", ctype)
+            self.send_header("content-length", str(len(body)))
+            self.end_headers()
+            try:
+                self.wfile.write(body)
+            except BrokenPipeError:
+                pass
+
+        def log_message(self, *a):
+            pass
+
+    qsrv = socketserver.TCPServer(("127.0.0.1", 0), Q)
+    threading.Thread(target=qsrv.serve_forever, daemon=True).start()
+    stub = f"http://127.0.0.1:{qsrv.server_address[1]}"
+    global BASE, WORKER
+    saved = (BASE, WORKER)
+    BASE = WORKER = stub
+    out = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(out):
+            code = main()
+    except SystemExit as e:
+        code = e.code
+    finally:
+        BASE, WORKER = saved
+        qsrv.shutdown()
+    text = out.getvalue()
+    if code != 3:
+        print(f"FAIL selftest: a quota answer on every /version route exited {code}, not 3 (unmeasured)")
+        print(text[-1200:])
+        return 1
+    if "COULD-NOT-MEASURE" not in text or "429" not in text:
+        print("FAIL selftest: exit 3 without a COULD-NOT-MEASURE line naming the 429")
+        print(text[-1200:])
+        return 1
+    if "FAIL" in text:
+        print("FAIL selftest: a quota answer was also reported as a product fault")
+        print(text[-1200:])
+        return 1
     print("SELFTEST OK: one attempt on a slow endpoint is a named timeout, two attempts reach the answer, "
-          "and the retry names how many attempts it took")
+          "the retry names how many attempts it took, and a quota answer on every /version route is "
+          "COULD-NOT-MEASURE (exit 3) with the rows named, never a FAIL and never a green")
     return 0
 
 

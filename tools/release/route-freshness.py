@@ -40,10 +40,13 @@ after its web release and would otherwise read as staleness every time.
 Duplicate names are compared on the digest GitHub reports for each asset, and on
 size when an asset reports no digest; the report says which basis a row used.
 """
-import hashlib, json, os, re, subprocess, sys, tempfile, time, urllib.request, urllib.parse, urllib.error, collections
+import contextlib, hashlib, io, json, os, re, subprocess, sys, tempfile, time, urllib.request, urllib.parse, urllib.error, collections
 from datetime import datetime, timedelta, timezone
 
-FEED = "https://datum-dl.pages.dev/versions.json"
+# The host is a variable so a fixture can point this at a stub that answers a quota page. Measured
+# 2026-12-22: the account spent its Workers allowance and every path that runs code answered 429 while
+# the static objects answered 200 - a shape this check had never been asked to grade.
+FEED = os.environ.get("ROUTE_FRESHNESS_FEED", "https://datum-dl.pages.dev/versions.json")
 REPOS = ["aethongroup/aethon-desktop", "aethongroup/redline-downloads"]
 ALIAS = {"sentrix": "ident", "lucide": "lucid"}
 QUIET = "--quiet" in sys.argv
@@ -125,7 +128,13 @@ def get(url, cache=True):
             plain = urllib.request.Request(url, headers=plain_headers)
             with urllib.request.urlopen(plain, timeout=30) as r:
                 return json.loads(r.read().decode())
-        if e.code in (403, 429):
+        # A 429 IS ONLY GITHUB'S ALLOWANCE WHEN THE HOST IS GITHUB. Until 2026-12-22 every 429 anywhere in
+        # this file was reported as "anonymous quota exhausted ... GitHub allows 60 requests an hour", so a
+        # refusal from the feed's own host would have sent the next person to look at a GitHub token that
+        # had nothing to do with it. Measured that day: the feed answered from cache while every path that
+        # runs code answered 429. The GitHub reading is now scoped to GitHub, and anything else keeps its
+        # own status for the caller to name.
+        if e.code in (403, 429) and ("github.com" in url):
             remaining = e.headers.get("X-RateLimit-Remaining")
             when = ""
             try:
@@ -1488,14 +1497,27 @@ def main():
         e = self_test_absent_row()
         f = self_test_staleness_verdict()
         g = self_test_release_shape()
+        h = self_test_quota()
         if c:
             return c
-        return 0 if (a == 0 and b == 0 and d == 0 and e == 0 and f == 0 and g == 0) else 2
+        return 0 if (a == 0 and b == 0 and d == 0 and e == 0 and f == 0 and g == 0 and h == 0) else 2
     try:
         # A fixed URL is served from the edge cache for a while, and a cached feed reads as a route behind
         # a release that is already live: on 2026-12-10 the plain URL still answered the 07:45:30 object
         # at 09:50 while the feed itself was at 07:50:29. A per-run value cannot be cached ahead of us.
         feed = get(FEED + "?cb=%d" % time.time())
+    except urllib.error.HTTPError as e:
+        # A QUOTA ANSWER IS NOT AN UNREACHABLE FEED. On 2026-12-22 the Workers allowance went and every
+        # route that runs code answered 429 with error 1027 in the body while the static feed kept serving;
+        # a run that met that on the feed read would have printed "unreachable", which sends the next person
+        # to look at the host's health instead of at the account's allowance. Both are exit 3, and the line
+        # says which one it was.
+        if e.code in (429, 503):
+            print(f"COULD-NOT-MEASURE: the feed was refused with HTTP {e.code} - a quota or allowance answer "
+                  f"from the host, not a verdict about any route. Nothing was measured this run.", file=sys.stderr)
+        else:
+            print(f"check could not run: feed answered HTTP {e.code}: {e}", file=sys.stderr)
+        return 3
     except Exception as e:
         print(f"check could not run: feed unreachable: {e}", file=sys.stderr)
         return 3
@@ -2141,6 +2163,59 @@ def self_test_release_shape():
           % ("a payload's tag-named zip is still skipped", "skipped" if ok else "COUNTED", "PASS" if ok else "FAIL"))
     bad += 0 if ok else 1
     return 0 if bad == 0 else 1
+
+
+def self_test_quota():
+    """A quota answer on the feed read must be COULD-NOT-MEASURE exit 3, and must say quota.
+
+    The 2026-12-22 outage answered 429 on every path that runs code while the static objects kept serving.
+    Nothing here had met that shape, so nothing proved the check would not call it an unreachable host - or,
+    worse, a route that had gone stale. This runs main() against a stub that answers the feed with a 429.
+    """
+    import http.server
+    import socketserver
+    import threading
+
+    class Q(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            body = b"<html><body>error 1027: you have exceeded your daily request quota</body></html>"
+            self.send_response(429)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *a):
+            pass
+
+    global FEED, SELF_TEST
+    srv = socketserver.TCPServer(("127.0.0.1", 0), Q)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    saved_feed, saved_flag = FEED, SELF_TEST
+    FEED = f"http://127.0.0.1:{srv.server_address[1]}/versions.json"
+    SELF_TEST = False
+    err = io.StringIO()
+    try:
+        with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+            code = main()
+    except SystemExit as e:
+        code = e.code
+    finally:
+        FEED, SELF_TEST = saved_feed, saved_flag
+        srv.shutdown()
+    text = err.getvalue()
+    bad = []
+    if code != 3:
+        bad.append(f"a 429 on the feed read exits {code}, not 3")
+    if "COULD-NOT-MEASURE" not in text or "quota" not in text.lower():
+        bad.append(f"a 429 on the feed read was not named as a quota answer ({text.strip()[:160]!r})")
+    for line in bad:
+        print(f"SELFTEST FAIL: {line}")
+    if bad:
+        return 1
+    print("SELFTEST OK: a 429 on the feed read is COULD-NOT-MEASURE exit 3 and names the quota, "
+          "rather than calling the feed unreachable")
+    return 0
 
 
 def self_test_exclusion():

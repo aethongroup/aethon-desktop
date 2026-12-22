@@ -291,6 +291,37 @@ def missing_rows(feed_rows, on_page):
 
 
 # --- the page and the feed ---------------------------------------------------------------
+def route_verdict(kind, slug, plat, status, ctype, length, hops, final):
+    """Grade one click path that did not serve file bytes: ("quota"|"fallthrough"|"bad", message).
+
+    A function so the self-test can feed it the answers that were graded wrongly on 2026-12-22 and see the
+    verdict, rather than trusting that the branch still reads the way it did the day it was written.
+    """
+    if is_quota(status):
+        return "quota", (f"COULD-NOT-MEASURE route {kind} {slug}/{plat} answered 429 {ctype or '-'} "
+                         f"{length}b after {hops} hop(s) (ends at {final}) - a quota answer, not a dead link")
+    if is_function_fallthrough(status, ctype):
+        return "fallthrough", (f"COULD-NOT-MEASURE route {kind} {slug}/{plat} answered 404 with the site's own "
+                               f"HTML after {hops} hop(s) (ends at {final}) - the router answers its own paths in "
+                               f"JSON, so either this row has no build or the Function was not served (a Pages "
+                               f"Function draws on the Workers quota); this run cannot tell which")
+    return "bad", (f"FAIL route {kind} {slug}/{plat} answers {status} {ctype or '-'} {length}b after {hops} hop(s) "
+                   f"(ends at {final})")
+
+
+def verdict_exit(fails, could_not_run):
+    """The exit code, in one place, because it is the whole claim.
+
+    1 a fault, 3 a run that could not look, 0 only when it looked and found nothing wrong. A real fault
+    outranks an unmeasured row: a dead link seen among quota refusals is still a dead link.
+    """
+    if fails:
+        return 1
+    if could_not_run:
+        return 3
+    return 0
+
+
 def main():
     cb = int(time.time())
     try:
@@ -664,19 +695,12 @@ def main():
         if serves_bytes(status, ctype, length):
             continue
         slug, plat, kind = owner[u]
-        if is_quota(status):
-            could_not_run.append(f"COULD-NOT-MEASURE route {kind} {slug}/{plat} answered 429 {ctype or '-'} "
-                                 f"{length}b after {hops} hop(s) (ends at {final}) - a quota answer, not a dead link")
-            continue
-        if is_function_fallthrough(status, ctype):
-            could_not_run.append(f"COULD-NOT-MEASURE route {kind} {slug}/{plat} answered 404 with the site's own "
-                                 f"HTML after {hops} hop(s) (ends at {final}) - the router answers its own paths in "
-                                 f"JSON, so either this row has no build or the Function was not served (a Pages "
-                                 f"Function draws on the Workers quota); this run cannot tell which")
+        graded, message = route_verdict(kind, slug, plat, status, ctype, length, hops, final)
+        if graded in ("quota", "fallthrough"):
+            could_not_run.append(message)
             continue
         age, tag, ts = release_age(slug, plat)
-        bad = (f"FAIL route {kind} {slug}/{plat} answers {status} {ctype or '-'} {length}b after {hops} hop(s) "
-               f"(ends at {final})")
+        bad = message
         if age is not None and age < WINDOW:
             pending.append(f"PENDING {slug}/{plat} {kind}: {bad.split('FAIL route ', 1)[1]} | newest release {tag} "
                            f"published {ts} ({age:.0f}m old, inside {WINDOW}m propagation window, not yet measured)")
@@ -761,13 +785,10 @@ def main():
         print(line)
     for line in fails:
         print(line)
-    if fails:
-        return 1
-    if could_not_run:
-        return 3
-    print(f"OK {len(on_page & set(feed_rows))} product row(s) on the page, {len(routes)} link(s) serve file bytes, "
-          f"{measured} of {total_paths} click path(s) measured and every one serves file bytes, install scope unchanged")
-    return 0
+    if not fails and not could_not_run:
+        print(f"OK {len(on_page & set(feed_rows))} product row(s) on the page, {len(routes)} link(s) serve file bytes, "
+              f"{measured} of {total_paths} click path(s) measured and every one serves file bytes, install scope unchanged")
+    return verdict_exit(fails, could_not_run)
 
 
 def release_age(slug, plat):
@@ -823,6 +844,13 @@ def self_test():
                 self.send_header("Content-Length", "1")
                 self.end_headers()
                 self.wfile.write(b"\0")
+            elif self.path.startswith("/quota"):
+                body = b"<html><body>error 1027: you have exceeded your daily request quota</body></html>"
+                self.send_response(429)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
             elif self.path.startswith("/html"):
                 self.send_response(200)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
@@ -858,6 +886,32 @@ def self_test():
             _f3, st3, ct3, ln3, hops3 = chain(f"http://127.0.0.1:{port}/nope")
             if serves_bytes(st3, ct3, ln3):
                 bad.append(f"a 404 was graded as file bytes: {st3} {ct3} {ln3}b")
+
+            # A QUOTA ANSWER, END TO END: a real 429 off the wire, through the same grader main() calls, and
+            # out through the same exit code. On 2026-12-22 this check reported eleven dead REDLINE routes and
+            # a dead worker, every one of them a 429 inside a run whose other routes answered 200. The
+            # classifier was fixed that day and nothing proved the fix could still refuse - so this feeds it
+            # the answer that was misread and requires the unverified verdict, the fault verdict, and the
+            # precedence between them.
+            _f4, st4, ct4, ln4, hops4 = chain(f"http://127.0.0.1:{port}/quota")
+            if st4 != 429:
+                bad.append(f"the quota fixture did not answer 429 (got {st4}), so this case proves nothing")
+            graded_q, msg_q = route_verdict("route", "eon", "android", st4, ct4, ln4, hops4, "fixture")
+            if graded_q != "quota" or "COULD-NOT-MEASURE" not in msg_q or "not a dead link" not in msg_q:
+                bad.append(f"a 429 was graded {graded_q!r} ({msg_q!r}) instead of a named quota answer")
+            if verdict_exit([], [msg_q]) != 3:
+                bad.append(f"a run whose only finding is a quota answer exits {verdict_exit([], [msg_q])}, not 3")
+            graded_f, msg_f = route_verdict("route", "eon", "android", 404, "text/html; charset=utf-8", 53109,
+                                            hops4, "fixture")
+            if graded_f != "fallthrough" or verdict_exit([], [msg_f]) != 3:
+                bad.append(f"a Function fall-through 404 was graded {graded_f!r} / exit {verdict_exit([], [msg_f])}")
+            graded_b, msg_b = route_verdict("route", "eon", "android", 404, "application/json", 2, 0, "fixture")
+            if graded_b != "bad" or verdict_exit([msg_b], []) != 1:
+                bad.append(f"a JSON 404 was graded {graded_b!r} / exit {verdict_exit([msg_b], [])}, not a dead route")
+            if verdict_exit([msg_b], [msg_q]) != 1:
+                bad.append("a real fault among quota refusals did not outrank them, so a dead link would pass")
+            if verdict_exit([], []) != 0:
+                bad.append("a run that measured everything and found nothing wrong does not exit 0")
         finally:
             srv.shutdown()
 
@@ -925,8 +979,9 @@ def self_test():
     if bad:
         return 1
     print("SELFTEST OK: relative Location resolved, Al-Hayat and Al-Hayat Room kept apart, "
-          "a relative two-hop chain to bytes passes, an HTML page and a 404 both fail, route floor positive, "
-          "a cached row counts only while the feed still states its digest")
+          "a relative two-hop chain to bytes passes, an HTML page and a 404 both fail, a real 429 off the wire "
+          "is COULD-NOT-MEASURE exit 3 while a JSON 404 is still a dead route exit 1 and outranks it, "
+          "route floor positive, a cached row counts only while the feed still states its digest")
     return 0
 
 
