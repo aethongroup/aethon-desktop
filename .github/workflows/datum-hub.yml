@@ -870,3 +870,48 @@ jobs:
         run: |
           bash tools/release/ask-feed-rebuild.sh --self-test
           bash tools/release/feed-ask-step.sh "whether the download feed names the hub release this run published" --
+
+      # THE RELEASE MOVES THE PIN ITSELF. On 2026-12-22 a hub release shipped from a pin three commits
+      # behind datum-hub main: the mirror check's page-build comparison, its grace window and the lag
+      # line that goes with them were all in datum-hub and none of them in the package, because bumping
+      # the pin was a separate act somebody had to remember. hub-pin-drift.yml found it an hour later,
+      # which is a good alarm and a bad mechanism: the pin names the tree the build takes, so the build
+      # is where it has to move.
+      #
+      # LAST, AFTER THE RELEASE IS PUBLIC. Refusing earlier would stop a release over a bookkeeping
+      # number; refusing here cannot unmake the release, and it must not pretend the pin moved when it
+      # did not. "Published, pin not bumped" is a red run with the release public, which is the honest
+      # shape of it. A push made with GITHUB_TOKEN creates no run, and this workflow runs on hub-v* tags
+      # and dispatch rather than on pushes to main, so the bump cannot loop back into itself.
+      #
+      # FORWARD ONLY, AND SAID SO. The pin moves to datum-hub main when main is ahead of the pin or
+      # already equal to it. A main that has diverged is a repository rewritten under the release, and
+      # a release step should not paper over that with a number: it names the state and stops.
+      - name: The release moves the pin, so the next build cannot ship without this one
+        env:
+          GH_TOKEN: ${{ github.token }}   # release-guard-ok: bumps the pin on main after the release is public; it writes no release and changes no artifact
+          HUB_REPO: aethongroup/datum-hub
+        run: |
+          set -u
+          git fetch -q origin main
+          git checkout -q -B pin-bump origin/main
+          CUR=$(tr -d ' \r\n' < tools/release/datum-hub.pin)
+          MAIN=$(gh api "repos/$HUB_REPO/commits/main" -q .sha) || {
+            echo "FAIL: the release is public and $HUB_REPO main could not be read, so the pin was not bumped. It still names $CUR." >&2; exit 1; }
+          if [ "$CUR" = "$MAIN" ]; then echo "the pin already names $MAIN; nothing to bump"; exit 0; fi
+          STATE=$(gh api "repos/$HUB_REPO/compare/$CUR...$MAIN" -q .status 2>/dev/null || echo unknown)
+          case "$STATE" in
+            ahead) ;;
+            identical) echo "the pin already names $MAIN; nothing to bump"; exit 0 ;;
+            *) echo "FAIL: $HUB_REPO main is $MAIN and '$STATE' relative to the pin ($CUR), so this release did not move it. Which of the two is the hub's tree has to be decided by someone, not by this step." >&2; exit 1 ;;
+          esac
+          printf '%s\n' "$MAIN" > tools/release/datum-hub.pin
+          git config user.name "datum release"
+          git config user.email "release@datum.invalid"
+          git add tools/release/datum-hub.pin
+          git commit -q -m "hub: the pin follows ${{ needs.version.outputs.tag }} to $MAIN"
+          if ! git push -q origin HEAD:main; then
+            echo "FAIL: the release is public and the pin was NOT pushed. It still names $CUR and $HUB_REPO main is $MAIN; bump it before the next hub release, because the next build would ship the older tree." >&2
+            exit 1
+          fi
+          echo "pin moved: $CUR -> $MAIN"
