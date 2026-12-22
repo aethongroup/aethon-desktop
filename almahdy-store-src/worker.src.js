@@ -48,7 +48,7 @@ const GTO=14000,GBUD=18000,CTO=10000;
 const TO=ms=>new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout '+ms)),ms));
 const FIXM='@cf/meta/llama-3.1-8b-instruct';
 
-const J=(o,s=200)=>new Response(JSON.stringify(o),{status:s,headers:{'content-type':'application/json','cache-control':'no-store'}});
+const J=(o,s=200,h)=>new Response(JSON.stringify(o),{status:s,headers:Object.assign({'content-type':'application/json','cache-control':'no-store'},h||{})});
 const today=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Africa/Cairo'});
 const now=()=>new Date().toLocaleTimeString('en-GB',{timeZone:'Africa/Cairo',hour:'2-digit',minute:'2-digit'});
 const nxMo=m=>{let[y,x]=m.split('-').map(Number);x++;if(x>12){x=1;y++}return y+'-'+String(x).padStart(2,'0')};
@@ -104,8 +104,26 @@ async function save(env,S,CT){const D=env.LEDGER;const nd=splitS(S);const lv=CT.
  st.push(D.prepare("UPDATE meta SET v=v+1 WHERE k='ver' AND v=?").bind(lv));
  const res=await D.batch(st);
  if(res[res.length-1].meta.changes!==1)throw CONFLICT;
- CT.lv=lv+1;CT.docs=nd;CT.bak=null}
-const load=async(env,CT,ro)=>{const S=(await dbLoad(env,CT))||init();
+ CT.lv=lv+1;CT.docs=nd;CT.bak=null;
+ try{await env.DB.put('snap',JSON.stringify({v:lv+1,t:Date.now(),s:S}))}catch(_){/* a cache that fails to write must never fail the write */}}
+const load=async(env,CT,ro)=>{
+ /* THE SNAPSHOT. Main's three properties, 2026-12-22: it matches the current version or it falls back loudly; it is
+    written on every save and proved against a full load; it is discarded on any disagreement.
+    Read from a GET only. A write never runs on a snapshot - it assembles from the rows - so a stale snapshot can put a
+    wrong number on a screen for one refresh, but it can never be saved back. At 13,768 bytes today this is a growth
+    guard, not a speed fix: the log and sales rows are what multiply, and this collapses them to one read.
+    CT.snap records the hit so the response can say so; CT.snapBad records a disagreement that was thrown away. */
+ if(ro){
+  try{const raw=await env.DB.get('snap');
+   if(raw){const o=JSON.parse(raw);
+    const m=await env.LEDGER.prepare("SELECT k,v FROM meta WHERE k IN ('ver','wiped')").all();
+    const rows=(m&&m.results)||[];
+    if(rows.some(x=>x.k=='wiped'))throw WIPED;
+    const mv=rows.find(x=>x.k=='ver');
+    if(mv&&o&&o.s&&o.v===mv.v){CT.snap=1;return JSON.parse(o.s)}
+    CT.snapBad=1;await env.DB.delete('snap')}
+  }catch(e){if(e===WIPED)throw e;CT.snapErr=1;try{await env.DB.delete('snap')}catch(_){}}}
+ const S=(await dbLoad(env,CT))||init();
  /* NO WRITES ON A READ. The migrations below each end in save(), so a GET could carry three writes before it answered -
     and on the first request after a deploy that is exactly when it happens. A read now skips them; the next write (a
     login, an op) runs them, and until then the document is served as it stands. */
@@ -192,7 +210,7 @@ async function handle(req,env){
  const me=meId?S.users.find(x=>x.id==meId):null;
  if(!me)return J({error:'auth'},401);
  if(p=='/api/users'){if(me.role!='admin'||!(me.su||(me.perm&&me.perm.users)))return J({error:'forbidden'},403);return J(S.users.map(x=>({id:x.id,name:x.name,role:x.role,wid:x.wid,hasPin:!!x.hash,enr:x.enr||0})))}
- if(p=='/api/state'){if(url.searchParams.get('v')==String(S.v))return J({same:true});return J(pub(S,me))}
+ if(p=='/api/state'){const H=CT.snap?{'x-snap':'1'}:{'x-snap':'0'};if(url.searchParams.get('v')==String(S.v))return J({same:true},200,H);return J(pub(S,me),200,H)}
 async function jsonish(env,tx){const pick=s=>{const m=String(s||'').match(/\{[\s\S]*\}/);if(!m)return '';try{JSON.parse(m[0]);return /\d/.test(m[0])?m[0]:''}catch(e){return ''}};
  const a=pick(tx);if(a)return a;if(!/\d/.test(String(tx)))return '';
  try{const r=await env.AI.run(FIXM,{messages:[{role:'system',content:'بتحوّل نص لـ JSON بس. ممنوع أي كلام برة الـ JSON، وممنوع تألّف أرقام أو أسماء مش موجودة في النص.'},{role:'user',content:'حوّل النص ده لـ JSON بالشكل ده بالظبط:\n'+String(tx).slice(0,4000)+'\n\nالشكل: {"kind":"paper","rows":[{"type":"sale","name":"","item":"","qty":0,"price":0,"amount":0}],"unclear":[]}'}]});

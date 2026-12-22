@@ -325,3 +325,88 @@ jobs:
           [ "$U" = "401" ] || { echo "FAIL: /api/users is $U after the seed (must refuse without a session - it lists people)"; exit 1; }
           [ "$S" = "401" ] || { echo "FAIL: /api/state is $S after the seed (must refuse without a session)"; exit 1; }
           echo "the store has an owner and both endpoints refuse without a session"
+
+      # ---------------------------------------------------------------------------------------------------
+      # THE SNAPSHOT CACHE, PROVED WHERE IT CAN ACTUALLY BE PROVED.
+      # Main's three properties for the 1.0.50 snapshot: it matches the current version or it falls back
+      # loudly; it is written on every save and proved against a full load; it is discarded on any
+      # disagreement. A unit test cannot show that, because the cache is a KV value that a deploy does not
+      # clear. So this runs against the gate store's own database and namespace, never production:
+      #   a write plants a snapshot -> a read must come from it (x-snap: 1)
+      #   the snapshot is poisoned with a wrong version and a marker -> the read must ignore it, serve the
+      #   real numbers (byte-identical to the snapshot-served body) and delete it (x-snap: 0)
+      #   a read must not write, so the next read is still a full load -> the next WRITE rebuilds it.
+      # KV is eventually consistent (up to 60 s globally), so every expectation is polled to a deadline
+      # rather than asserted on the first try. A miss inside the deadline is a FAIL, not a wait forever.
+      - name: The snapshot cache agrees with a full load, and is thrown away when it disagrees
+        shell: bash
+        env:
+          PIN: ${{ secrets.ALMAHDY_FIXTURE_PIN }}
+          NAME: ${{ secrets.ALMAHDY_FIXTURE_NAME }}
+        run: |
+          set -e
+          B="https://almahdy-store-gate.pages.dev"
+          TOKEN=$(cat "$TOK")
+          [ -n "$PIN" ] && [ -n "$NAME" ] || { echo "COULD-NOT-RUN: the fixture secrets are not set"; exit 3; }
+
+          # the namespace this project is bound to, read from the project rather than remembered
+          curl -sS -H "Authorization: Bearer $TOKEN" "$CF_API/accounts/$CF_ACCOUNT/pages/projects/$PROJECT" -o /tmp/proj.json
+          KV=$(python3 -c 'import json;d=json.load(open("/tmp/proj.json"));dc=((d.get("result") or {}).get("deployment_configs") or {}).get("production") or {};print((((dc.get("kv_namespaces") or {}).get("DB")) or {}).get("namespace_id",""))')
+          [ -n "$KV" ] || { echo "COULD-NOT-RUN: the gate project has no KV namespace bound to DB"; exit 3; }
+          echo "kv namespace: $KV"
+
+          login=$(python3 -c 'import json,os; print(json.dumps({"name":os.environ["NAME"],"pin":os.environ["PIN"]}))')
+          lcode=$(curl -sS -o /tmp/l.json -w '%{http_code}' -X POST "$B/api/login" -H 'Content-Type: application/json' -d "$login")
+          TOKJ=$(python3 -c 'import json;print(json.load(open("/tmp/l.json")).get("token",""))')
+          [ "$lcode" = "200" ] && [ -n "$TOKJ" ] || { echo "COULD-NOT-RUN: the fixture could not sign in (HTTP $lcode)"; exit 3; }
+
+          get_state() { # get_state <outfile> ; prints the x-snap header
+            curl -sS -D /tmp/h -o "$1" -H "Authorization: Bearer $TOKJ" "$B/api/state"
+            tr -d '\r' < /tmp/h | awk -F': ' 'tolower($1)=="x-snap"{print $2}' | tail -1
+          }
+          op() { # op <json> ; a write, which is what plants the snapshot
+            local code
+            code=$(curl -sS -o /tmp/op.json -w '%{http_code}' -X POST "$B/api/op" -H "Authorization: Bearer $TOKJ" -H 'Content-Type: application/json' -d "$1")
+            [ "$code" = "200" ] || { echo "FAIL: the write answered HTTP $code:"; head -c 300 /tmp/op.json; exit 1; }
+          }
+          wait_snap() { # wait_snap <wanted> <seconds> <label>
+            local want=$1 secs=$2 label=$3 i=0 got
+            while [ "$i" -lt "$secs" ]; do
+              got=$(get_state /tmp/wait.json)
+              [ "$got" = "$want" ] && { echo "  $label: x-snap=$got after ${i}s"; return 0; }
+              i=$((i+3)); sleep 3
+            done
+            echo "FAIL: $label never reached x-snap=$want within ${secs}s (last x-snap=${got:-none})"; exit 1
+          }
+
+          echo "1. a write plants the snapshot"
+          op '{"type":"setMode","m":"dk"}'
+          wait_snap 1 90 "snapshot planted"
+
+          echo "2. a read is served from it"
+          H1=$(get_state /tmp/s1.json)
+          [ "$H1" = "1" ] || { echo "FAIL: the read after a write did not come from the snapshot (x-snap=$H1)"; exit 1; }
+          echo "  served from the snapshot: $(wc -c < /tmp/s1.json) bytes"
+
+          echo "3. the snapshot is poisoned - wrong version, and a marker nobody's data contains"
+          printf '%s' '{"v":999999999,"t":0,"s":{"marker":"SNAPSHOT-POISON"}}' > /tmp/poison
+          pcode=$(curl -sS -o /tmp/pv.json -w '%{http_code}' -X PUT -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' --data-binary @/tmp/poison "$CF_API/accounts/$CF_ACCOUNT/storage/kv/namespaces/$KV/values/snap")
+          echo "  poison written: HTTP $pcode"
+          wait_snap 0 120 "poison discarded"
+
+          echo "4. what the poisoned read served is the real state, identical to what the snapshot served"
+          get_state /tmp/s2.json > /dev/null
+          if grep -q 'SNAPSHOT-POISON' /tmp/s2.json; then echo "FAIL: the poisoned snapshot was served to the app"; exit 1; fi
+          if cmp -s /tmp/s1.json /tmp/s2.json; then echo "  byte-identical to the snapshot-served body: $(wc -c < /tmp/s2.json) bytes"
+          else echo "FAIL: the full load and the snapshot disagree:"; diff <(head -c 400 /tmp/s1.json) <(head -c 400 /tmp/s2.json) || true; exit 1; fi
+
+          echo "5. a read does not write, so the next read is still a full load"
+          H3=$(get_state /tmp/s3.json)
+          [ "$H3" = "0" ] || { echo "FAIL: a read rebuilt the snapshot (x-snap=$H3) - a read path must not write"; exit 1; }
+          cmp -s /tmp/s2.json /tmp/s3.json || { echo "FAIL: two full loads in a row disagree"; exit 1; }
+          echo "  still a full load, same bytes"
+
+          echo "6. the next write rebuilds it"
+          op '{"type":"setMode","m":"lt"}'
+          wait_snap 1 90 "snapshot rebuilt by a write"
+          echo "SNAPSHOT: planted by a write, served on a read, thrown away when it disagreed, rebuilt by the next write"
