@@ -1,9 +1,9 @@
 {
- "version": "1.5.100",
- "webVersion": "1.5.100",
+ "version": "1.5.101",
+ "webVersion": "1.5.101",
  "date": "2026-12-22",
  "notes": {
-  "ar": "الدخول بقى خطوة واحدة فوق الخط: الاسم والـ PIN والزرار، وتحته نسيت الـ PIN وعن البرنامج. وشريط المحرّر بيقول اللغة بتشتغل فين.",
-  "en": "The door is one step above the line - name, PIN, button - with the forgotten-PIN note and the about card under it. The editor footer now says where the language runs."
+  "ar": "تقدمي بقى على نفس النظام: النسبة فوق بزرار واحد (كمّل أو خلصت)، وسجلك كله تحت الخط.",
+  "en": "Progress follows the same shape: the percentage at the top with one action, the whole record under the rule."
  }
 }

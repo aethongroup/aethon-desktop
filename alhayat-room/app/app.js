@@ -1083,8 +1083,27 @@ function exerciseHtml(lessonId, e, i, done) {
 function viewProgress() {
   const o = overall();
   const doneAll = lessonList().filter((l) => lessonDone(l) === 1);
-  return `<div class="hd"><div><h1>${t("progress")}</h1><span class="lic">${t("progress_hint")}</span></div></div>
-  ${statStrip()}
+  /* DIRECTION 2 ON A PROGRESS SCREEN: the number that answers "how far am I" at the top with the one thing
+     worth doing next, and the whole record under the rule. A progress screen has no task of its own, so its
+     action is the honest one: continue what is unfinished, or say plainly that nothing is. */
+  const target = (typeof resumeTarget === "function") ? resumeTarget() : null;
+  const pct = o.total ? Math.round((o.done / o.total) * 100) : 0;
+  const hero = `<section class="hero hero-band">
+    <div class="hero-main">
+      <div class="hero-k">${escH(t("progress_hint"))}</div>
+      <h2 class="hero-t">${pct}%</h2>
+      <div class="hero-m">${o.done} ${t("of")} ${o.total} ${t("lessons")} · ${o.exDone} ${t("of")} ${o.exTotal} ${t("exercises")}</div>
+      <div class="hero-act"><button class="hero-btn" ${target ? `data-go="lesson/${target.lesson.id}"` : `data-go="subjects"`}>${target ? escH(t("resume")) : escH(t("all_done"))}</button></div>
+    </div>
+    <aside class="hero-side">
+      <div class="hs"><b>${o.minsLeft}</b><small>${t("mins_left")}</small></div>
+      <div class="hs"><b>${doneAll.length}</b><small>${t("lessons_done")}</small></div>
+    </aside>
+  </section>
+  <div class="fold"><span>${t("under_rule_progress")}</span></div>`;
+  return `<div class="hd"><div><h1>${t("progress")}</h1></div></div>
+  ${hero}
+  <div class="second one">
   <section class="sect subgrid"><div class="sect-h"><h2>${t("subjects")}</h2><span>${o.done}/${o.total} ${t("lessons")}</span></div>
   ${window.CONTENT.subjects.map((s) => {
     const d = subjDetail(s);
@@ -1104,15 +1123,16 @@ function viewProgress() {
           <span class="un">${dn}/${ls.length}</span></div>`;
       }).join("")}
       <div class="sline"><span>${t("next_lesson")}</span><b dir="auto">${d.next ? tt(d.next.title) : t("all_done")}</b></div>
-      ${d.next ? `<div class="sbtns"><button class="btn-sm" data-go="lesson/${d.next.id}">${t("resume")}</button>
-        <button class="btn-sm ghost" data-go="subject/${s.id}">${t("all_lessons")}</button></div>` : ""}
+      ${d.next ? `<div class="sbtns"><button class="btn-sm quiet" data-go="lesson/${d.next.id}">${t("resume")}</button>
+        <button class="btn-sm plain" data-go="subject/${s.id}">${t("all_lessons")}</button></div>` : ""}
     </div>`;
   }).join("")}</section>
   <section class="sect"><div class="sect-h"><h2>${t("lessons_done")}</h2><span>${doneAll.length}</span></div>
     ${doneAll.length ? doneAll.map((l) => `<div class="les done" style="margin-top:8px" data-go="lesson/${l.id}"><span class="no">✓</span><span class="tt"><b dir="auto">${tt(l.title)}</b><small>${l.ex.length} ${t("exercises")} · ${l.mins} ${t("minutes")}</small></span></div>`).join("")
       : `<div class="card"><b class="cont-t" style="font-size:13px">${t("nothing_done")}</b>
          <small style="display:block;margin-top:4px;font-size:11px;color:var(--txt-55)">${t("nothing_done_hint")}</small></div>`}
-  </section>`;
+  </section>
+  </div>`;
 }
 
 /* THE LEGAL ROW: two links that go somewhere. «عن التطبيق» was dropped rather than pointed at the centre's home
