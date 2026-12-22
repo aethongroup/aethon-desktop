@@ -1,0 +1,209 @@
+{
+  "_note": "Every product, the platforms it is meant to ship, and whether those platforms are meant to carry the same version. A product declared \"same\" whose platforms disagree is a lane that fell behind, not a decision - the check fails and names both numbers. A product declared \"split\" carries its reason here, so a reader can tell a decision from a lag without asking anyone. This is the same shape as unlisted-products.json: a deliberate exception is recorded, not inferred from silence. The web surface is compared to itself, not to the app: a site deploys on its own cadence and its number is the page's, not the package's. linux-deb is a derived package of linux and is held to linux's number.",
+  "products": {
+    "cortex": {
+      "mode": "same",
+      "platforms": [
+        "windows",
+        "linux",
+        "mac",
+        "mac-intel",
+        "android"
+      ],
+      "web": "own"
+    },
+    "eon": {
+      "mode": "same",
+      "platforms": [
+        "windows",
+        "linux",
+        "mac",
+        "mac-intel",
+        "android"
+      ],
+      "web": "own"
+    },
+    "ferry": {
+      "mode": "same",
+      "platforms": [
+        "windows",
+        "linux",
+        "mac",
+        "mac-intel",
+        "android"
+      ],
+      "web": "own"
+    },
+    "forge": {
+      "mode": "same",
+      "platforms": [
+        "windows",
+        "linux",
+        "mac",
+        "mac-intel",
+        "android"
+      ],
+      "web": "own"
+    },
+    "ident": {
+      "mode": "same",
+      "platforms": [
+        "windows",
+        "linux",
+        "mac",
+        "mac-intel",
+        "android"
+      ],
+      "web": "own"
+    },
+    "lucid": {
+      "mode": "same",
+      "platforms": [
+        "windows",
+        "linux",
+        "mac",
+        "mac-intel",
+        "android"
+      ],
+      "web": "own"
+    },
+    "orion": {
+      "mode": "same",
+      "platforms": [
+        "windows",
+        "linux",
+        "mac",
+        "mac-intel",
+        "android"
+      ],
+      "web": "own"
+    },
+    "orbit": {
+      "mode": "same",
+      "platforms": [
+        "windows",
+        "linux",
+        "mac",
+        "mac-intel",
+        "android"
+      ],
+      "alias_of": "orion",
+      "web": "own"
+    },
+    "prism": {
+      "mode": "same",
+      "platforms": [
+        "windows",
+        "linux",
+        "mac",
+        "mac-intel",
+        "android"
+      ],
+      "web": "own"
+    },
+    "redline": {
+      "mode": "same",
+      "platforms": [
+        "windows",
+        "linux",
+        "mac",
+        "mac-intel",
+        "android"
+      ],
+      "web": "own"
+    },
+    "alhayat-room": {
+      "mode": "same",
+      "platforms": [
+        "windows",
+        "linux",
+        "mac",
+        "mac-intel",
+        "android"
+      ],
+      "_note": "1.5.71-1.5.73 shipped Android only while the desktop stayed on 1.5.70. Declared same because nothing recorded a split; the 1.5.73 all-platform dispatch is what closes it, and this row is the thing that says whether it did.",
+      "web": "own"
+    },
+    "alhayat": {
+      "mode": "split",
+      "reason": "the 2.7 line is the retired classroom app: Android answered 2.7.14 while the desktop was the Al-Hayat Room shell at 2.6.24, and the retirement is by design rather than a lag. Its route follows to alhayat-room; the version layer keeps answering for its own last build so an installed 2.7.14 is never told to install another app's number.",
+      "platforms": [
+        "windows",
+        "linux",
+        "mac",
+        "mac-intel",
+        "android"
+      ],
+      "web": "own"
+    },
+    "nur": {
+      "mode": "split",
+      "reason": "two numbering schemes until the desktop cut moves onto 1.0.x: the product lives on 1.0.15 (Android) while the desktop line sat on 0.1.12. The desktop cut dispatched 2026-12-22 with 1.0.16 is what ends this entry - when both sides read 1.0.x, change this to \"same\".",
+      "platforms": [
+        "windows",
+        "linux",
+        "mac",
+        "mac-intel",
+        "android"
+      ],
+      "web": "own"
+    },
+    "hub": {
+      "mode": "split",
+      "reason": "no mac build has ever shipped; the product is a Windows/Linux/Android mirror of the site.",
+      "platforms": [
+        "windows",
+        "linux",
+        "android"
+      ],
+      "web": "own"
+    },
+    "majlis": {
+      "mode": "split",
+      "reason": "no Android build; it is a desk surface for a website.",
+      "platforms": [
+        "windows",
+        "linux",
+        "mac",
+        "mac-intel"
+      ],
+      "web": "own"
+    },
+    "almahdy": {
+      "mode": "split",
+      "reason": "Android only by design - it is a phone-first catalogue.",
+      "platforms": [
+        "android"
+      ],
+      "web": "own"
+    },
+    "stash": {
+      "mode": "split",
+      "reason": "Android only by design.",
+      "platforms": [
+        "android"
+      ],
+      "web": "own"
+    },
+    "cortex-full": {
+      "mode": "split",
+      "reason": "Android only: the full CORTEX package is the phone build.",
+      "platforms": [
+        "android"
+      ],
+      "web": "own"
+    },
+    "datum-tv": {
+      "mode": "split",
+      "reason": "Android only: a TV client.",
+      "platforms": [
+        "android"
+      ],
+      "web": "own"
+    },
+    "orion-sim": {
+      "mode": "withheld",
+      "reason": "its only release is a prerelease, and prereleases are not offered as downloads - the feed says so itself under unavailable, with prerelease_only as the code. It is built for the device gate, so an empty platform list here is the designed state rather than a lane that stopped."
+    }
+  }
+}

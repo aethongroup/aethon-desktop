@@ -115,6 +115,12 @@ jobs:
         run: python3 tools/ci/lint-concurrency-claim.py
       - name: A committed output matches a fresh build of the product that generates it
         run: node tools/release/committed-generated-check.mjs
+      - name: Every product's platforms carry the same version, or the split is recorded
+        # Reads the live feed. A product declared "same" whose platforms disagree is a lane that fell
+        # behind - 1.5.71 through 1.5.73 shipped Android only while the desktop stayed on 1.5.70 - and a
+        # deliberate split is recorded with its reason in tools/release/platform-coverage.json rather
+        # than inferred from silence. A feed that cannot be read is COULD-NOT-RUN, exit 3.
+        run: node tools/release/platform-coverage.mjs
       # An updater that calls a refusal "offline" tells a person with full signal to check their internet.
       # The self-test runs first: it proves the check still catches the shape that hid two days of refusals,
       # including the Java shape EON shipped until 2026-12-19.
