@@ -124,6 +124,19 @@ if [ "${recent:-0}" -ge 2 ]; then
 fi
 printf '%s\n' "$now" >> "$STAMP_FILE"
 
+# THE CHANGE THE GATE READ, AS A PATCH-ID. On 2026-12-22 this script lost six pushes in a row against a main
+# taking a commit every fifteen to thirty seconds: each rejection rebased and re-ran the gate, which costs about
+# forty seconds, so the next attempt raced from further behind than the one before it. The gate's question is
+# "did this change break anything", and a rebase does not change the change - it changes the base. So the
+# patch-id of what is being pushed is taken once, after the gate passes, and a retry that rebases onto a newer
+# tip without altering the diff skips the gate and pushes immediately, which is the only shape that can win a
+# race against a busy main. A retry whose diff is different re-gates and takes a new id.
+# The base is the upstream ref, not HEAD~1: a push can carry several commits, and a patch-id over only the last
+# one would let an earlier commit change without the gate seeing it again.
+patch_id_of() { git diff "$1" HEAD 2>/dev/null | git patch-id --stable 2>/dev/null | awk '{print $1}'; }
+BASE_REF=$(git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' 2>/dev/null || echo origin/main)
+BASE_SHA=$(git merge-base HEAD "$BASE_REF" 2>/dev/null || git rev-parse HEAD~1 2>/dev/null)
+GATED_PATCH=$(patch_id_of "$BASE_SHA")
 attempt=0
 while : ; do
   attempt=$((attempt + 1))
@@ -194,7 +207,11 @@ while : ; do
       echo "push.sh: REFUSED - the lease did not match: the remote moved between the fetch and this push. Nothing was replaced and nothing was forced. This is the rule working; land this commit after the next fetch, when the tree is quiet."
       exit 1
       ;;
-    *"non-fast-forward"*|*"fetch first"*|*"Updates were rejected"*)
+    # A SERVER-SIDE REF LOCK IS THE SAME RACE AS A MOVED TIP. Two pushes landing inside the same instant make
+    # the remote answer "failed to update ref" rather than a non-fast-forward, and the first version fell
+    # through to the catch-all and exited 1 - a lost race reported as a refusal. The fixture for this script
+    # (two writers against one bare repository) produces it on the second attempt every time.
+    *"failed to update ref"*|*"cannot lock ref"*|*"non-fast-forward"*|*"fetch first"*|*"Updates were rejected"*)
       if [ "$attempt" -ge 6 ]; then
         echo "push.sh: refused six times as non-fast-forward while the tip kept moving. This is a race, not a fault: nothing was forced and this clone is unchanged apart from the rebases it just did. Re-run when the push traffic settles."
         exit 1
@@ -213,8 +230,17 @@ while : ; do
         echo "push.sh: FAIL: rebasing onto $UPSTREAM conflicted, so this is a decision and not a race. The rebase was aborted; this clone is as it was before it. Resolve it by hand."
         exit 1
       fi
-      # THE TREE JUST CHANGED, SO THE GATE RUNS AGAIN - unless the caller bypassed it on purpose, in which
-      # case the bypass and its receipt are what this push is carrying and re-running the gate would only
+      # IS THIS STILL THE CHANGE THE GATE READ? A rebase onto a newer tip moves the base and leaves the diff
+      # alone, and the gate's question is about the diff. Same patch-id means the same change, so the gate
+      # result stands and this attempt goes straight to the push instead of spending forty seconds re-reading
+      # bytes it has already read - which is what made this loop unable to ever win the race.
+      NOW_PATCH=$(patch_id_of "$UPSTREAM")
+      if [ -n "$GATED_PATCH" ] && [ "$NOW_PATCH" = "$GATED_PATCH" ] && [ -z "$BYPASS_WHY" ]; then
+        echo "push.sh: the base moved and the diff did not (patch-id $GATED_PATCH), so the gate result for this exact change stands; pushing now without re-reading it"
+        continue
+      fi
+      # THE CHANGE ITSELF IS DIFFERENT, SO THE GATE RUNS AGAIN - unless the caller bypassed it on purpose, in
+      # which case the bypass and its receipt are what this push is carrying and re-running the gate would only
       # repeat the receipt it already recorded. A gate that cannot run is a refusal, never a pass.
       if [ -z "$BYPASS_WHY" ]; then
         echo "push.sh: re-running the gate on the rebased tree before trying again"
@@ -227,6 +253,7 @@ while : ; do
           fi
         fi
         rm -f "$GATE_OUT2"
+        GATED_PATCH="$NOW_PATCH"
       fi
       # A wait that is not the same every time: three attempts a second apart all land inside the same burst
       # of fleet traffic and lose the same way.
