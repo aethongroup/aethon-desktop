@@ -188,23 +188,23 @@ function selfTest() {
     console.log(`FAIL: ${name} - said ${got}, wanted ${want}`);
   };
   case_('a queued run whose commit the live tree contains is superseded',
-    decide({ myCommit: parent, liveCommit: head, inWhen: 200, liveWhen: 100, forward: lineage(parent, head) }), 'superseded');
+    decide({ myCommit: parent, liveCommit: head, inWhen: 200, liveWhen: 100 }), 'superseded');
   case_('a newer commit than the live one deploys, even with an older stamp',
-    decide({ myCommit: head, liveCommit: parent, inWhen: 100, liveWhen: 200, forward: lineage(head, parent) }), 'allow');
+    decide({ myCommit: head, liveCommit: parent, inWhen: 100, liveWhen: 200 }), 'allow');
   case_('the same commit the site already serves is covered, not a failure',
-    decide({ myCommit: head, liveCommit: head, inWhen: 100, liveWhen: 200, forward: 'not established' }), 'covered');
+    decide({ myCommit: head, liveCommit: head, inWhen: 100, liveWhen: 200 }), 'covered');
   case_('an unknown lineage whose stamp is older is refused by the stamps',
-    decide({ myCommit: 'f'.repeat(40), liveCommit: head, inWhen: 100, liveWhen: 200, forward: 'not established' }), 'older');
+    decide({ myCommit: 'f'.repeat(40), liveCommit: head, inWhen: 100, liveWhen: 200 }), 'older');
   case_('an unknown lineage whose stamp is newer is allowed by the stamps',
-    decide({ myCommit: 'f'.repeat(40), liveCommit: head, inWhen: 200, liveWhen: 100, forward: 'not established' }), 'allow');
+    decide({ myCommit: 'f'.repeat(40), liveCommit: head, inWhen: 200, liveWhen: 100 }), 'allow');
   case_('a live side that names no commit falls back to the stamps',
-    decide({ myCommit: head, liveCommit: '', inWhen: 200, liveWhen: 100, forward: 'not established' }), 'allow');
+    decide({ myCommit: head, liveCommit: '', inWhen: 200, liveWhen: 100 }), 'allow');
   /* THE SHORT SHA IS THE SAME COMMIT. Measured 2026-12-22: --commit a8502b348 against a site whose
      version.json carries a8502b348d735... reported SUPERSEDED for a deploy of exactly the live commit - the
      one refusal that would have looked like the guard working. Both sides go through fullSha() first. */
   const short = head.slice(0, 9);
   case_('a short sha resolves to its full object name, so a deploy of the live commit is not superseded',
-    fullSha(short) === head && decide({ myCommit: fullSha(short), liveCommit: fullSha(head), inWhen: 100, liveWhen: 200, forward: 'not established' }), 'covered');
+    fullSha(short) === head && decide({ myCommit: fullSha(short), liveCommit: fullSha(head), inWhen: 100, liveWhen: 200 }), 'covered');
   console.log(bad ? `SELF-TEST FAILED: ${bad} case(s)` : 'SELF-TEST PASSED: 7 case(s)');
   return bad ? 1 : 0;
 }
@@ -326,20 +326,16 @@ if ((!live.commit || live.commit === 'unknown') && LIVE_REPO && live.stamp) {
   }
 }
 
-/* The direction of the lineage, in the words order() takes: 'yes' means the live tree is a later one,
-   'backwards' means this run's tree is, and 'not established' leaves the stamps to decide. */
-let descends = 'not established';
-if (live.commit && incoming.commit && live.commit !== incoming.commit) {
-  const forward = lineage(incoming.commit, live.commit);
-  if (forward === 'yes') descends = 'yes';
-  else if (forward === 'no' && lineage(live.commit, incoming.commit) === 'yes') descends = 'backwards';
-}
-
+/* NO SECOND VOCABULARY HERE. This block used to translate lineage()'s answer into the words order() wanted.
+   When lineage()'s words changed on 2026-12-22 ('yes'/'no' became 'a-before-b'/'b-before-a'), the translation
+   silently stopped matching and a legitimate deploy fell through to the stamps - the same class of bug the
+   module was fixed for. order() takes the two commits and asks the question itself; there is nothing to
+   translate, and nothing left here to keep in step. */
 if (!live.commit || live.commit === 'unknown') {
   console.log(`deploy guard: STAMP-ONLY - the live build names no commit (stamp ${live.stamp || 'none'}) and no live repo resolved one, so this comparison is by stamps alone. Pass --live-repo to ask the commit graph instead.`);
 }
 
-const verdict = order({ inWhen, liveWhen, inCommit: incoming.commit, liveCommit: live.commit, descends });
+const verdict = order({ inWhen, liveWhen, inCommit: incoming.commit, liveCommit: live.commit });
 
 if (verdict === 'covered') {
   /* The same commit, published by a sibling run after this one generated its tree. Run 49816527947

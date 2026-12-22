@@ -86,11 +86,11 @@ if [ "$st_rc" != 0 ]; then echo "FAIL the guard's own cases (rc=$st_rc)"; fails=
 # guard that was passing, on the day a case was added. Measured 2026-12-22 on 816ecc281: the guard printed
 # "SELF-TEST PASSED: 7 case(s)" and this reported "did not print: SELF-TEST PASSED: 6 case(s)".
 counted=0
-for want in 'SELF-TEST PASSED: 7 case(s)' 'SELF-TEST PASSED: 6 case(s)'; do
+for want in 'SELF-TEST PASSED: 7 case(s)' 'the decision table and the two functions held to each other'; do
   printf '%s' "$st_out" | grep -qF "$want" && counted=1
 done
 [ "$counted" = 1 ] || { echo "FAIL the guard's self-test printed no count line at all; its last line was: $(printf '%s' "$st_out" | tail -1)"; fails=$((fails+1)); }
 printf '%s' "$st_out" | grep -qF 'a short sha resolves to its full object name' || { echo "FAIL the guard's self-test did not exercise the short-sha case, which is the one that says a deploy of the live commit is not superseded"; fails=$((fails+1)); }
 
 [ "$fails" = 0 ] || { echo "SELF-TEST FAILED: $fails case(s)"; exit 1; }
-echo "SELF-TEST PASSED: 9 planted case(s), the guard's 7, and the module's 6 it runs first"
+echo "SELF-TEST PASSED: 9 planted case(s), the guard's 7, and the module's own 10 it runs first"
