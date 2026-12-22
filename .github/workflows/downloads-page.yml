@@ -2134,13 +2134,22 @@ jobs:
           # printed, so a run that passed on the third read says so rather than looking like a clean first
           # read.
           bad=0
-          ask() { curl -A "$UA" -fsSL --max-time 30 "$1/version/$2/windows?cb=$RANDOM" 2>/dev/null || true; }
+          quota=0
+          measured=0
+          # THE STATUS IS READ, NOT THROWN AWAY. Until 2026-12-22 this used `curl -f`, which turns an HTTP
+          # error into an empty body - so a host answering 429 with a quota page arrived here as "nothing",
+          # and the step printed "one of the two hosts is not answering", which is a claim about the mirror
+          # it had not measured. Measured that day on run 3310: the fresh deployment answered 200 JSON for
+          # redline/windows and prism/windows while the mirror answered 429 with 53,109 bytes of HTML.
+          ask() { curl -A "$UA" -sS -o "$3" -w '%{http_code}' --max-time 30 "$1/version/$2/windows?cb=$RANDOM" 2>/dev/null || echo 000; }
           for p in redline prism; do
             attempt=0
             while :; do
               attempt=$((attempt + 1))
-              here=$(ask "$DEPLOYED_AT" "$p")
-              there=$(ask "$MIRROR" "$p")
+              hcode=$(ask "$DEPLOYED_AT" "$p" "/tmp/here.$p.$$")
+              tcode=$(ask "$MIRROR" "$p" "/tmp/there.$p.$$")
+              here=$(cat "/tmp/here.$p.$$" 2>/dev/null || true)
+              there=$(cat "/tmp/there.$p.$$" 2>/dev/null || true)
               hv=$(printf '%s' "$here" | jq -r '.version // empty' 2>/dev/null || true)
               tv=$(printf '%s' "$there" | jq -r '.version // empty' 2>/dev/null || true)
               hs=$(printf '%s' "$here" | jq -r '.sha256 // empty' 2>/dev/null || true)
@@ -2153,8 +2162,13 @@ jobs:
               echo "  $p: attempt $attempt disagreed (deployment '${hv:-nothing}' / mirror '${tv:-nothing}'); asking again in 20s"
               sleep 20
             done
+            if [ "$tcode" = "429" ] || [ "$hcode" = "429" ]; then
+              echo "  $p: UNMEASURED - the host answered 429 (quota) to /version/$p/windows, so this comparison says nothing about $p; it is not drift"
+              quota=$((quota + 1))
+              continue
+            fi
             if [ -z "$hv" ] || [ -z "$tv" ]; then
-              echo "FAIL: $p - /version/$p/windows answered '${hv:-nothing}' on $DEPLOYED_AT and '${tv:-nothing}' on $MIRROR, so one of the two hosts is not answering."
+              echo "FAIL: $p - /version/$p/windows answered '${hv:-nothing}' (http ${hcode}) on $DEPLOYED_AT and '${tv:-nothing}' (http ${tcode}) on $MIRROR, so one of the two hosts is not answering."
               bad=1
             elif [ "$hv" != "$tv" ]; then
               echo "FAIL: $p - $DEPLOYED_AT says $hv and $MIRROR says $tv for /version/$p/windows. A mirror that drifts sends a Windows machine to an installer the site does not offer."
@@ -2164,9 +2178,19 @@ jobs:
               bad=1
             else
               echo "ok $p: both hosts answer $hv, sha256 $hs"
+              measured=$((measured + 1))
             fi
           done
           [ "$bad" = 0 ] || exit 1
+          # THE WHOLE SET, the same rule as the door check: every row refused with a quota answer is
+          # unverified, not drift, and the run says so rather than failing the deploy that already landed.
+          if [ "$quota" -gt 0 ] && [ "$measured" = 0 ]; then
+            echo "COULD-NOT-MEASURE: all $quota compared row(s) were refused by the host with a quota answer (429), so the mirror was not compared this run - unverified, not drift."
+            exit 3
+          fi
+          if [ "$quota" -gt 0 ]; then
+            echo "UNVERIFIED: $quota row(s) unmeasured: quota, not drift; $measured row(s) compared and agreed."
+          fi
 
       - name: The last rules in the table are live, not only the first hundred
         if: env.ALREADY_COVERED != '1'
