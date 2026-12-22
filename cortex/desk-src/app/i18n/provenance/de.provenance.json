@@ -7,5 +7,8 @@
  "keys": 1165,
  "translated": 1097,
  "echoed": 68,
- "evidence": "no evidence in the pack"
+ "evidence": "no evidence in the pack",
+ "origin_default": "unknown",
+ "origin": {},
+ "reviewed_keys": []
 }

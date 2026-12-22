@@ -7,5 +7,8 @@
  "keys": 336,
  "translated": 334,
  "echoed": 2,
- "evidence": "the pack's own header comment"
+ "evidence": "the pack's own header comment",
+ "origin_default": "authored",
+ "origin": {},
+ "reviewed_keys": []
 }
