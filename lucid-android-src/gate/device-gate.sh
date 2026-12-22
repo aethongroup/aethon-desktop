@@ -31,6 +31,7 @@ APK="${APK:?set APK to the published apk path}"
 EXPECT_VERSION="${EXPECT_VERSION:-lucid-android-v0}"
 EXPECT_VERSION="${EXPECT_VERSION#lucid-android-v}"
 OUT="${OUT:-/tmp/lucid-device}"
+mkdir -p "$OUT"   # fail() writes its own record here, and a failure before this existed was lost
 # THE LOCALE THIS RUN MEASURES. Without it the gate photographs whatever language the emulator happens to
 # be in - on 2026-12-22 a LUCID draft installed on a device came up English, and the gate had no way to say
 # whether that was the Arabic pack failing to load or nobody having told the phone it was Arabic. A device
@@ -42,13 +43,22 @@ elapsed() { echo "+$(( $(date +%s) - T0 ))s"; }
 adb_t() { timeout "${ADB_TIMEOUT:-90}" "$ADB" "$@"; }
 FAILS=0
 RELAUNCHES=0
-# A TAP THE PAGE NEVER SAW IS A HARNESS FAILURE, NOT A CHECK FAILURE. Measured 2026-12-22 (run 51039531641):
-# two taps reached NOTHING at two offsets, portrait and landscape, and the run ended "RESULT: 2 check(s)
-# failed / GATE: FAILED (exit 1)" - a verdict about the app drawn from two checks it never performed. The
-# gate could not tap the thing it was testing, so it measured nothing and its exit code has to say so.
+# A TAP THE PAGE NEVER SAW USED TO BE A HARNESS FAILURE. It was made one on 2026-12-22 (run 51039531641) after
+# two taps reached NOTHING and the run ended as a verdict about the app. It is not one: the shipped app installs
+# no WebChromeClient, so console.log never reaches logcat and a correct tap can be invisible. Run 51130466748
+# proved both halves in one run - the 360 composer tap printed "reached NOTHING" and then the input method said
+# mInputShown=true and the composer-above-keyboard check PASSED on the frame - while the 411 FAIL, which was
+# real, was counted in a subshell and lost. So a silent tap is counted and reported, and the screen's own state
+# decides whether the tap landed.
 HARNESS=0
+TAPS_UNSEEN=0
 mkdir -p "$OUT"
-fail() { echo "FAIL: $*"; FAILS=$((FAILS+1)); }
+# A COUNTER IN A SUBSHELL IS A COUNTER NOBODY READS. The legs run in ( ... ) blocks, and on 2026-12-22 run
+# 51130466748 measured "the composer is NOT on the keyboard at 411 CSS px" - a real product failure - and then
+# ended as COULD-NOT-RUN, because the FAIL was counted inside the subshell and the parent still saw 0. A
+# product failure reported as an instrument problem is the worst of the two directions. Every failure is
+# written to a file as well, and the summary counts the file when it has more lines than the variable.
+fail() { echo "FAIL: $*"; FAILS=$((FAILS+1)); printf '%s\n' "$*" >> "$OUT/_fails.txt"; }
 note() { echo "  $*"; }
 shot() {
   local sz
@@ -101,8 +111,14 @@ EOF
   if [ -n "$hit" ]; then
     echo "tap ${what}: screen ${sx},${sy} (page ${x},${y} + origin ${ox:-0},${oy:-0}) reached ${hit}"
   else
-    HARNESS=1
-    echo "tap ${what}: screen ${sx},${sy} (page ${x},${y} + origin ${ox:-0},${oy:-0}) reached NOTHING - the page logged no click, so this tap is not evidence about the app"
+    # NOT A HARNESS FAILURE. The shipped app installs no WebChromeClient, so console.log never reaches logcat
+    # and a tap can land correctly while the page has no way to say so: on run 51130466748 the 360 leg's
+    # composer tap printed "reached NOTHING" and then the input method reported mInputShown=true and the
+    # composer-above-keyboard check PASSED on the frame. Treating that silence as "the harness could not
+    # drive the screen" turned a measured product failure at 411 into COULD-NOT-RUN. The probe's silence is
+    # reported, and the state of the screen decides.
+    TAPS_UNSEEN=$((TAPS_UNSEEN+1))
+    echo "tap ${what}: screen ${sx},${sy} (page ${x},${y} + origin ${ox:-0},${oy:-0}) reached NOTHING - the page logged no click, which this app cannot do without a WebChromeClient, so the screen's own state is what decides whether the tap landed"
   fi
   return 0
 }
@@ -690,12 +706,16 @@ echo "  relaunches because the system killed the app: $RELAUNCHES"
 
 echo "=== summary"; elapsed
 echo "  screenshots: $(ls "$OUT"/*.png 2>/dev/null | wc -l)"
+# The files are the truth: a leg runs in a subshell, and a count made there is a count this line cannot see.
+F_FILE=$(wc -l < "$OUT/_fails.txt" 2>/dev/null || echo 0)
+[ "${F_FILE:-0}" -gt "$FAILS" ] 2>/dev/null && FAILS=$F_FILE
+echo "  taps the page could not confirm: $TAPS_UNSEEN (no WebChromeClient in this app, so silence is expected)"
+if [ "$FAILS" -gt 0 ]; then echo "RESULT: $FAILS check(s) failed"; exit 1; fi
 if [ "$HARNESS" = "1" ]; then
-  echo "COULD-NOT-RUN: $FAILS check(s) are reported below, and at least one tap reached NOTHING - the page logged no click - so the harness could not drive the screen it was measuring. Those checks were not performed; this is a fact about the tap, not a verdict about the app."
-  echo "RESULT: HARNESS - the gate could not tap what it was testing, so nothing below is evidence about the build"
+  echo "COULD-NOT-RUN: at least one harness fault was recorded (see the lines above), so the checks it stopped were not performed; this is a fact about the instrument, not a verdict about the app."
+  echo "RESULT: HARNESS - the gate could not drive what it was testing, so nothing below is evidence about the build"
   exit 3
 fi
-if [ "$FAILS" -gt 0 ]; then echo "RESULT: $FAILS check(s) failed"; exit 1; fi
 # Every check passed, but the emulator killed the app mid-run and the harness had to relaunch it. That is a
 # valid pass over an interfering environment, not a clean one, and the run must read as neither a failure of
 # the build nor a clean green: exit 3 and let the workflow say which.
