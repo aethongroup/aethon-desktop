@@ -32,6 +32,11 @@ on:
     # to every branch.
     branches: [main]
     paths:
+      # THE PACKS ONE OF THESE CHECKS READS. The i18n-source-fallback step at the middle of this file reads
+      # prism/desk-src/app/i18n directly, and that directory was not in the paths - so a change to the packs it
+      # judges never ran it. The other checks here read tools/ and gate wiring, which are covered. Verified
+      # 2026-12-22 against the step's own arguments.
+      - 'prism/desk-src/app/i18n/**'
       - '.github/**'
       - 'tools/**'
       - 'gate-common/**'
