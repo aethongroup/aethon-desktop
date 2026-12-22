@@ -27,6 +27,7 @@
       "main.js",
       "apply-update.cjs",
       "updatelog.cjs",
+      "update-check.cjs",
       "ota-card.js",
       "barpreload.js",
       "app/**/*",
