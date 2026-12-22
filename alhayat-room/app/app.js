@@ -975,7 +975,7 @@ function viewSubject(id) {
   </section>
   <div class="fold"><span>${t("under_rule_subject")}</span></div>` : "";
   return `<button class="back" data-go="subjects">${backArrow()}${t("back")}</button>
-  <div class="hd"><div><h1>${tt(s.name)}</h1><span class="lic">${tt(s.desc)}</span></div></div>
+  <div class="hd"><div><h1>${tt(s.name)}</h1></div></div>
   ${hero}
   <div class="second one">
   ${s.units.map((u) => `<div class="unit"><h3 class="unit-h">${tt(u.title)}</h3>
