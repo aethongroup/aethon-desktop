@@ -324,6 +324,58 @@ jobs:
           echo "the site serves the tree's own page: $(stat -c%s /tmp/served.html) bytes, sha256 $WANT"
           echo "served: page meta $SM, sw cache name $SC, version.json $BUILD"
 
+      - name: What the Cloudflare project says about the worker, printed rather than guessed
+        # The worker is bundled into this deployment - wrangler reports "Compiled Worker successfully" and
+        # "Uploading Worker bundle" - and the site still answers every dynamic path with the shell page, on
+        # the alias and on the immutable deployment alike. So the question is not the tree, it is whether the
+        # project invokes the worker it was given. These two calls answer that, and they run here rather than
+        # anywhere else: the token is a repository secret and stays one, the step prints shapes and never a
+        # credential, and the answer arrives as a log line.
+        #
+        # A field this cannot read is printed as NOT-EXPOSED rather than left out, because "the API does not
+        # expose it" and "the setting is off" are different facts and only one of them is a dashboard job.
+        if: always()
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          ACCOUNT: 958e5017e0e74e6858938ea978382ae9
+        run: |
+          set -e
+          test -n "$CF_API_TOKEN" || { echo "COULD-NOT-RUN: CF_API_TOKEN is not set, so the project was not asked"; exit 3; }
+          for U in "pages/projects/ident-web" "pages/projects/ident-web/deployments?per_page=1"; do
+            echo "== GET $U"
+            curl -sS --max-time 30 -H "Authorization: Bearer $CF_API_TOKEN" \
+              "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/$U" -o /tmp/cf.json \
+              || { echo "COULD-NOT-RUN: the API did not answer for $U"; continue; }
+            python3 - /tmp/cf.json <<'PY'
+          import json, sys
+          d = json.load(open(sys.argv[1]))
+          if not d.get('success'):
+              print('  the API refused: %s' % json.dumps(d.get('errors'))[:400]); raise SystemExit(0)
+          r = d.get('result') or {}
+          def show(label, value):
+              print('  %-28s %s' % (label + ':', 'NOT-EXPOSED' if value is None else json.dumps(value, default=str)[:300]))
+          if 'deployments' in r or isinstance(r, list):
+              rows = r.get('deployments', r) if isinstance(r, dict) else r
+              for dep in (rows or [])[:1]:
+                  show('deployment id', dep.get('id'))
+                  show('created_on', dep.get('created_on'))
+                  show('environment', dep.get('environment'))
+                  show('latest_stage', dep.get('latest_stage'))
+                  show('aliases', dep.get('aliases'))
+                  show('stages', [s.get('name') for s in (dep.get('stages') or [])])
+                  show('deployment_trigger', (dep.get('deployment_trigger') or {}).get('type'))
+          else:
+              show('project name', r.get('name'))
+              show('production_branch', r.get('production_branch'))
+              show('build_config', {k: r.get('build_config', {}).get(k) for k in ('build_command', 'destination_dir', 'root_dir')})
+              dc = (r.get('deployment_configs') or {}).get('production') or {}
+              show('deployment_configs keys', sorted(dc.keys()))
+              show('compatibility_date', dc.get('compatibility_date'))
+              show('fail_open', dc.get('fail_open'))
+              blob = json.dumps(r).lower()
+              print('  %-28s %s' % ('mentions functions:', 'yes' if 'function' in blob else 'no (searched the project record, not a setting)'))
+          PY
+          done
       - name: No dynamic path answers with the shell page
         # The fail-open class: a Pages deploy that loses its _worker.js answers every /api/* path with the app
         # page and a 200 - alive-looking, wrong, and no error anywhere.
