@@ -4809,3 +4809,27 @@ into "refused" it is indistinguishable from either - which sends the next reader
 
 The same shape as the rule above it, one layer up: the counter could say how many, and not why. The why is the part
 that decides what to do next, so it is the part that has to survive into the output.
+
+## The first version of a new check will refuse honest work. That is the signal, not the noise.
+
+Measured 2026-12-22, on the check written to stop a declaration going quietly stale.
+
+Seventy call sites of the shared emulator action declare `logcat-declared: none` - the product saying its gate does not
+read the gate window's logcat. The declaration is true until a gate starts reading the capture, and then it passes
+silently. So a lint was written to compare both halves: the workflows that declare `none`, and the files that name the
+capture path.
+
+Its first rule was "the workflow names the file, or names the directory the file lives in". Against this tree it refused
+FORTY-THREE declarations, every one of them honest: nearly every workflow mentions `tools/android` (publish destinations)
+or `.github/workflows` (dispatch) for something else entirely, and one file in those directories happens to name the
+capture. A check that fires on a directory name is a check that gets switched off inside a week, and a check that gets
+switched off is worse than no check, because it teaches the next reader that red here means nothing.
+
+The rule that survived is a file reference and nothing wider: the workflow names the capture itself, or names a file that
+names it. Against the same tree that is zero refusals, and the six fixtures include the one that matters - "mentions only
+the directory, and is not refused".
+
+  when a new check refuses a pile of work that people believe is correct, the first hypothesis is the check, not the
+  work. Count the refusals, read three of them, and if they are honest, narrow the rule until they pass and keep the case
+  that proves the narrowing - otherwise the fix is a switch somebody flips off, and the real defect it was written for
+  outlives it.
