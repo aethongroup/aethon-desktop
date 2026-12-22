@@ -3325,14 +3325,25 @@ if [ -n "${MARK_AT:-}" ] && [ -n "${SPLASH_REL_AT:-}" ]; then
   if [ "$OPEN_GAP" -lt 0 ]; then
     echo "opening: IMPOSSIBLE ORDER - the app stamped its opening mark at $MARK_AT and the splash release at $SPLASH_REL_AT, $((0 - OPEN_GAP)) ms BEFORE it"
     row FAIL "$(inp "opening:read")" "the app stamped its opening mark at $MARK_AT and the platform splash release at $SPLASH_REL_AT, $((0 - OPEN_GAP)) ms BEFORE it, which cannot be a real opening: the mark line is written before the paint it names, so this is a fault in the marker rather than a measurement. Device ${DEVICE_MODEL:-unread}, API $(device_sdk), page ${PAGE_BUILD:-unread}, app-mode ${MARK_MODE:-unread}"
-  elif [ "$OPEN_GAP" -le "$OPEN_CEILING_MS" ]; then
+  else
+    # THE MACHINE IS REMOVED, NOT CORRECTED FOR, and this row is the second one that needed it. The 400 ms ceiling rests
+    # on a handful of readings on this emulator; run 50973634991 read 448 ms on a package whose classes.dex,
+    # resources.arsc, AndroidManifest.xml and assets/version.json were byte-for-byte those of the package that read 111 ms
+    # two runs earlier. A fixed ceiling measures the machine the moment the machine moves. So the previous release's own
+    # APK is launched on this same emulator in this same run (prev-gap.sh) and the two numbers are read together by
+    # opening-gap-verdict.py, with the ceiling still in force: inside it passes, past it passes only when the candidate is
+    # within 40% of the previous build's own reading on this machine, and past that it fails naming both numbers.
     echo "opening: the app's own mark was drawn at $MARK_AT and the platform splash was released at $SPLASH_REL_AT, ${OPEN_GAP} ms later"
     opening_band_note "$OPEN_GAP"
-    row PASS "$(inp "opening:read")" "the app drew its own opening mark and the platform splash was released ${OPEN_GAP} ms later, inside the ${OPEN_CEILING_MS} ms ceiling. That ceiling is a ceiling on this machine's behaviour, not a claim about a phone: it rests on ${OPEN_CEILING_READINGS} reading(s) (${OPEN_CEILING_WHERE}) and is revisited when another lands. This launch: device ${DEVICE_MODEL:-unread}, API $(device_sdk), page ${PAGE_BUILD:-unread}, app-mode ${MARK_MODE:-unread}"
-  else
-    echo "opening: the platform splash was released ${OPEN_GAP} ms after the app's own mark was drawn, past the ${OPEN_CEILING_MS} ms ceiling"
-    opening_band_note "$OPEN_GAP"
-    row FAIL "$(inp "opening:read")" "the platform splash was released ${OPEN_GAP} ms after the app drew its own opening mark, past the ${OPEN_CEILING_MS} ms ceiling (${OPEN_CEILING_READINGS} reading(s): ${OPEN_CEILING_WHERE}). The fault this row exists for is the splash OUTLIVING the app's paint, and this is it: the app's own opening was on screen and the platform's was still over it. Device ${DEVICE_MODEL:-unread}, API $(device_sdk), page ${PAGE_BUILD:-unread}, app-mode ${MARK_MODE:-unread}"
+    PREV_GAP_MS=$(tr -dc '0-9' < "${PREV_GAP_MS_FILE:-/dev/null}" 2>/dev/null | head -c 9 || true)
+    OPEN_LINE=$(python3 almahdy-android-src/gate/opening-gap-verdict.py --candidate "$OPEN_GAP" --previous "${PREV_GAP_MS:-}" --ceiling "$OPEN_CEILING_MS" --where "${OPEN_CEILING_READINGS} reading(s), ${OPEN_CEILING_WHERE}")
+    OPEN_RC=$?
+    echo "opening: $OPEN_LINE"
+    case "$OPEN_RC" in
+      0) row PASS "$(inp "opening:read")" "${OPEN_LINE}. This launch: device ${DEVICE_MODEL:-unread}, API $(device_sdk), page ${PAGE_BUILD:-unread}, app-mode ${MARK_MODE:-unread}" ;;
+      1) row FAIL "$(inp "opening:read")" "${OPEN_LINE}. The fault this row exists for is the splash OUTLIVING the app's paint, and a gap that grows against the previous build on the same machine is it. This launch: device ${DEVICE_MODEL:-unread}, API $(device_sdk), page ${PAGE_BUILD:-unread}, app-mode ${MARK_MODE:-unread}" ;;
+      *) row COULD-NOT-MEASURE "$(inp "opening:read")" "${OPEN_LINE}. This launch: device ${DEVICE_MODEL:-unread}, API $(device_sdk), page ${PAGE_BUILD:-unread}, app-mode ${MARK_MODE:-unread}" ;;
+    esac
   fi
 else
   # Two different states wore one sentence here. Run 50838216243 printed "a build without the marker cannot answer

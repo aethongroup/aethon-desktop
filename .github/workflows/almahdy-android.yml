@@ -437,6 +437,8 @@ jobs:
           # becoming a zero, the exit chain that answers 3, and the previous build measured on this runner.
           bash almahdy-android-src/gate/tests/could-not-run-test.sh
           bash almahdy-android-src/gate/prev-measure.sh --self-test
+          bash almahdy-android-src/gate/prev-gap.sh --self-test
+          python3 almahdy-android-src/gate/opening-gap-verdict.py --self-test
           # What the adaptive foreground is, against the release on the route. The line goes into the release body, so
           # the sentence a person reads about the icon is the check's own, not a description of it. A cut that claims
           # the icon changed cannot ship a foreground identical to the last release's.
@@ -786,6 +788,27 @@ jobs:
           command -v ffprobe >/dev/null || { echo "COULD-NOT-RUN: ffmpeg is installed but ffprobe is not on PATH, so nothing here can read a recording"; exit 3; }
           ffprobe -version | head -1
 
+      - name: Fetch the previous release, so its opening gap is measured on this same emulator
+        # THE SECOND ROW THAT MEASURED THE MACHINE. Run 50973634991 read a 448 ms opening gap on a package whose
+        # classes.dex, resources.arsc, AndroidManifest.xml and assets/version.json were byte-for-byte those of the package
+        # that read 111 ms two runs earlier, and the row went red against a fixed 400 ms ceiling. So the previous
+        # release's own APK is fetched here and measured INSIDE the emulator step below, where adb exists - the same
+        # mistake was made once already with the page-paint measurement, and it answered "adb is not on this machine".
+        shell: bash
+        run: |
+          set -uo pipefail
+          rm -f /tmp/prev-release.apk
+          URL=$(curl -fsSL --max-time 25 https://datum-dl.pages.dev/version/almahdy/android \
+                | python3 -c 'import json,sys;d=json.load(sys.stdin);print(d.get("url") or "https://datum-dl.pages.dev/dl/almahdy/android")' 2>/dev/null) \
+            || URL=https://datum-dl.pages.dev/dl/almahdy/android
+          echo "the previous release is at $URL"
+          if ! curl -fsSL --max-time 120 -o /tmp/prev-release.apk "$URL"; then
+            echo "COULD-NOT-RUN: the previous release's APK could not be downloaded, so its opening gap is not measured on this runner and the row will judge against the ceiling alone and say so"
+            exit 0
+          fi
+          echo "downloaded $(stat -c%s /tmp/prev-release.apk) bytes, sha256 $(sha256sum /tmp/prev-release.apk | cut -d' ' -f1)"
+          echo "it is measured inside the emulator step below, where adb exists"
+
       - name: Install, open and check it lands on the store on an emulator
         timeout-minutes: 30
         uses: ./.github/actions/android-emu
@@ -830,7 +853,11 @@ jobs:
           # frames were taken at, so the strip's dp maths reads the density it was given. Every row that
           # tests behaviour (insets, keyboard, back button, camera, the icon) runs at the session's own
           # size and is untouched. Run 48497479948 sampled at 2546 ms/frame at 1080x2220.
-          script: ALMAHDY_FAST=${{ inputs.fast }} ALMAHDY_ANIM_SCALES=${{ inputs.anim_scales }} GATE_ONLY=${{ inputs.gate_only }} CAPTURE_SIZE=720x1480 CAPTURE_DENSITY=320 bash almahdy-android-src/gate/run.sh
+          # ONE LINE, because this action hands the script to `sh -c` one line at a time (run 50960060228: an unterminated
+          # if/then/fi came back as "Syntax error: end of file unexpected"). The previous build's opening gap is measured
+          # first, on this emulator, before the candidate is touched.
+          script: >-
+            if [ -f /tmp/prev-release.apk ] && bash almahdy-android-src/gate/prev-gap.sh --apk /tmp/prev-release.apk --out /tmp/prev-gap-ms.txt; then export PREV_GAP_MS_FILE=/tmp/prev-gap-ms.txt; else echo "COULD-NOT-RUN: the previous build's opening gap was not measured on this runner, so the opening row judges against the ceiling alone and its sentence says so"; fi; ALMAHDY_FAST=${{ inputs.fast }} ALMAHDY_ANIM_SCALES=${{ inputs.anim_scales }} GATE_ONLY=${{ inputs.gate_only }} CAPTURE_SIZE=720x1480 CAPTURE_DENSITY=320 bash almahdy-android-src/gate/run.sh
           audio: ${{ inputs.emu_audio }}
           gpu: ${{ inputs.emu_gpu }}
           # RAM goes through the action's own memory input, never through the extras. The action
@@ -1686,7 +1713,13 @@ jobs:
     # the app must show its own offline page rather than WebView's error page. Both rows live in
     # almahdy-android-src/gate/airplane.sh, whose nine self-test cases decide pass, refuse and could-not-run from the log
     # and the screenshot.
-    if: always() && needs.android.result == 'success'
+    # THE ROWS ARE DECOUPLED FROM THE OTHER JOB'S VERDICT, on main's instruction (2026-12-22): "One row's red should not
+    # block a different row's measurement, especially not when the blocked rows are the ones that have never run at all."
+    # These rows consume the android job's ARTIFACT, not its verdict. The APK is built and uploaded before that job's gate
+    # runs, so it exists even when the gate goes red - run 50973634991 is the proof: android failed its verdict and both
+    # APKs were in the artifacts. If the artifact is genuinely absent (a compile that never produced one), the download is
+    # allowed to fail and the rows answer COULD-NOT-RUN in their own words.
+    if: always() && needs.android.result != 'cancelled' && needs.android.result != 'skipped'
     needs: [android]
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -1701,9 +1734,12 @@ jobs:
           ref: ${{ github.sha }}
           path: harness
       - uses: actions/download-artifact@v4
+        continue-on-error: true
         with:
           name: almahdy-android-${{ inputs.version || '1.0.0' }}-release
           path: apk
+      - name: What the android job said, carried beside these rows
+        run: echo "the android job's verdict in this run was ${{ needs.android.result }}; these rows are about the artifact it produced, not about that verdict"
       - name: Install ImageMagick for the screenshot check
         run: sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick
       - name: Enable KVM
