@@ -124,8 +124,16 @@ a{color:inherit}
    scrolls as a whole and the list keeps a floor, so the chats are always reachable and still scroll inside
    themselves past that floor. */
 @media (max-height:640px){
-  .sidebar{overflow-y:auto}
-  .chat-list{min-height:140px}
+  /* ONE SCROLL AREA, NOT TWO. The first shape of this fix let the sidebar scroll and gave the list a floor,
+     and a touch test at 320x568 showed exactly what a nested scroller does on a phone: swiping inside the
+     list moved nothing at all, while swiping above it moved the sidebar. A list that refuses the gesture is
+     worse than a list with no height, because it looks alive. So the sidebar does not scroll at all; the
+     rows that are not the chat list give up their space instead, and the list owns its own overflow.
+     Hiding the download and export rows below 640 px of height costs nothing at that size: both are one tap
+     away in Settings, and the chats are what the column is for. */
+  .sidebar{overflow:hidden}
+  .sidebar .dl-btn, .sidebar .export-row{display:none}
+  .chat-list{min-height:120px}
 }
 .chat-item{
   display:flex;align-items:center;gap:8px;padding:9px 10px;border-radius:11px;border:1px solid transparent;
