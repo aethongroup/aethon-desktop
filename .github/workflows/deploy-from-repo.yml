@@ -122,18 +122,31 @@ jobs:
           checks = json.loads(os.environ["VERIFY"])
           # A deploy is not visible the instant it returns: Cloudflare serves the previous build for a
           # moment, and a check that runs too early reports the old one. So each URL is given time.
+          #
+          # AND A RUNNER IS NOT A BROWSER. The first run of this workflow read 403 Forbidden from
+          # nur-bpc.pages.dev while the same URL answered 200 to an ordinary client: the host's bot
+          # protection refuses the runner's address, not the deploy. That is not a deploy that failed,
+          # it is a measurement that could not be taken, and the two must not read the same - so a
+          # request that never got an answer is reported as COULD NOT MEASURE, loudly, instead of as a
+          # site that does not match what was deployed.
+          UA = ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "
+                "Chrome/122.0 Safari/537.36")
           deadline = time.time() + 180
           failures = []
+          unmeasured = []
           for check in checks:
               url, want = check["url"], check.get("contains") or []
               last = ""
+              got_answer = False
               while time.time() < deadline:
                   try:
-                      with urllib.request.urlopen(url, timeout=30) as r:
+                      req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "*/*"})
+                      with urllib.request.urlopen(req, timeout=30) as r:
                           body = r.read().decode("utf-8", "replace")
                   except Exception as exc:
                       body, last = "", "could not fetch: %s" % exc
                   else:
+                      got_answer = True
                       missing = [w for w in want if w not in body]
                       if not missing:
                           print("ok   %s contains %s" % (url, ", ".join(want) or "(fetched)"))
@@ -141,9 +154,19 @@ jobs:
                       last = "missing %r" % (missing,)
                   time.sleep(5)
               else:
-                  failures.append("%s: %s" % (url, last))
-                  print("FAIL %s: %s" % (url, last))
+                  if got_answer:
+                      failures.append("%s: %s" % (url, last))
+                      print("FAIL %s: %s" % (url, last))
+                  else:
+                      unmeasured.append("%s: %s" % (url, last))
+                      print("COULD NOT MEASURE %s: %s" % (url, last))
+          if unmeasured:
+              print("::error title=COULD NOT MEASURE::the host refused this runner's request, so what it serves "
+                    "was not read: " + "; ".join(unmeasured))
+              print("This is not a verdict on the deploy. Read the same URLs from somewhere the host answers.")
           if failures:
               raise SystemExit("the served side does not match the deploy: " + "; ".join(failures))
+          if unmeasured:
+              raise SystemExit("could not measure the served side: " + "; ".join(unmeasured))
           print("the served side matches what this run deployed")
           PY
