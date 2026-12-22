@@ -43,8 +43,24 @@ function report() {
   for (const x of r) {
     if (x.code !== last) { console.log(`  ${x.ts}  ${x.code}${x.until ? ' until ' + x.until : ''}${x.http ? ' (http ' + x.http + ')' : ''}`); last = x.code; }
   }
+  /* THREE CODES, NOT TWO. A probe that lands inside the door's fifteen-minute cooling window records pool_cooling,
+     not 4006, so on a thirty-minute cadence roughly half the points would be neither "refused by Cloudflare" nor
+     "answered" and the series would read as though the pool were sometimes fine. pool_cooling is still evidence: it
+     proves a real refusal happened within the previous fifteen minutes, which is why the row keeps its until time
+     and why the counts below are printed rather than folded together. */
+  const count = (c) => r.filter((x) => x.code === c).length;
+  console.log(`codes: ok ${count('ok')}, account_quota ${count('account_quota')}, pool_cooling ${count('pool_cooling')}`
+    + (r.length - count('ok') - count('account_quota') - count('pool_cooling') ? `, other ${r.length - count('ok') - count('account_quota') - count('pool_cooling')}` : ''));
   const ok = r.find((x) => x.code === 'ok');
-  console.log(ok ? `BOUNDARY: the first answering probe in this series was ${ok.ts} (previous probe ${r[Math.max(0, r.indexOf(ok) - 1)].ts})` : 'BOUNDARY: not yet seen - no probe in this series has answered');
+  if (ok) {
+    console.log(`BOUNDARY: the first answering probe in this series was ${ok.ts} (previous probe ${r[Math.max(0, r.indexOf(ok) - 1)].ts})`);
+  } else {
+    const quota = r.filter((x) => x.code === 'account_quota');
+    const cooling = r.filter((x) => x.code === 'pool_cooling');
+    console.log('BOUNDARY: not yet seen - no probe in this series has answered');
+    if (quota.length) console.log(`  Cloudflare itself refused at ${quota[0].ts} .. ${quota[quota.length - 1].ts} (${quota.length} of ${r.length} probes), so the pool was empty at those times`);
+    if (cooling.length) console.log(`  ${cooling.length} probe(s) hit the door's breaker instead, which is evidence of a real refusal within the fifteen minutes before each - it is not a quiet pool`);
+  }
 }
 
 async function probe() {
