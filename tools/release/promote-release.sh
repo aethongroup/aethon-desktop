@@ -127,6 +127,15 @@ echo "PUBLISHED: $TAG is public (release $RELID)"
 # the request and false about the effect - the family this repository keeps killing. So the dispatch is counted
 # only when a run exists for it and has not been cancelled before it started, and anything else is tried once more
 # and then reported as not dispatched.
+# WHAT THE PUBLISH COULD NOT DO HAS TO OUTLIVE THE STEP THAT SAID IT. This script prints COULD-NOT-RUN and carries
+# on, because the release is public and the door check still has work to do. A later step reads this state and fails
+# the run at the end: a deferred red, never a missing one. An unset GITHUB_OUTPUT (a person running this by hand) is
+# not an error - the line is printed either way.
+record_feed_state() {   # $1 = one of: dispatched | ran-<conclusion> | already-in-flight | could-not-read | could-not-run | skipped
+  echo "feed_dispatch=$1" >> "${GITHUB_OUTPUT:-/dev/null}"
+  echo "feed state: $1"
+}
+
 feed_run_since() {   # $1 = UTC timestamp; prints "<id> <status> <conclusion> <url>" for the newest dispatch since it
   local since="$1" i out
   for i in $(seq 1 15); do
@@ -139,12 +148,15 @@ feed_run_since() {   # $1 = UTC timestamp; prints "<id> <status> <conclusion> <u
   return 1
 }
 
-if [ "${FEED_DISPATCH:-1}" = "1" ] && [ "${DRY:-false}" != "true" ]; then
+if [ "${FEED_DISPATCH:-1}" != "1" ] || [ "${DRY:-false}" = "true" ]; then
+  record_feed_state skipped
+else
   BUSY=$(gh run list --repo "$REPO" --workflow=downloads-page.yml --limit 10 --json status \
            --jq '[.[] | select(.status=="in_progress" or .status=="queued" or .status=="pending")] | length' 2>/dev/null || echo unreadable)
   case "$BUSY" in
     unreadable)
-      echo "COULD-NOT-RUN: $TAG is public and whether a feed regeneration is already running could not be read, so the feed was not dispatched. The route may keep naming the previous release until a clock fires." ;;
+      echo "COULD-NOT-RUN: $TAG is public and whether a feed regeneration is already running could not be read, so the feed was not dispatched. The route may keep naming the previous release until a clock fires."
+      record_feed_state could-not-read ;;
     0)
       FEED_RUN=""
       for ATTEMPT in 1 2; do
@@ -172,14 +184,18 @@ if [ "${FEED_DISPATCH:-1}" = "1" ] && [ "${DRY:-false}" != "true" ]; then
       if [ -n "$FEED_RUN" ]; then
         if [ "$RUN_STATE" = "completed" ]; then
           echo "the feed regeneration ran for $TAG and finished $RUN_CONCL: run $RUN_ID $RUN_URL"
+          record_feed_state "ran-$RUN_CONCL"
         else
           echo "dispatched the feed regeneration for $TAG: run $RUN_ID $RUN_URL is $RUN_STATE"
+          record_feed_state dispatched
         fi
         echo "NOTE: a run is not a regenerated document. tools/release/feed-row-names.mjs --product <p> --os <os> --expect $TAG reads the feed's own row and says FRESH, BEHIND or COULD-NOT-MEASURE; the publish path's door check runs it for this product."
       else
         echo "COULD-NOT-RUN: $TAG is public and the feed regeneration was dispatched twice without a run that executed, so the download route may keep naming the previous release until a clock fires. This is not a failed publish; the release is public."
+        record_feed_state could-not-run
       fi ;;
     *)
-      echo "a feed regeneration is already in flight ($BUSY run(s) in progress or queued) and it reads the release list itself, so $TAG was not dispatched again" ;;
+      echo "a feed regeneration is already in flight ($BUSY run(s) in progress or queued) and it reads the release list itself, so $TAG was not dispatched again"
+      record_feed_state already-in-flight ;;
   esac
 fi
