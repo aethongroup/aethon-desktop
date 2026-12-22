@@ -424,6 +424,16 @@ def main(out=None):
             door_ok += 1
         elif code in (301, 302, 303, 307, 308) or 'release-assets' in final or 'github' in final:
             door_ok += 1
+        elif code == 429:
+            # THE HOST REFUSED TO ANSWER US, WHICH IS NOT THE SAME AS THE DOOR BEING DEAD. On 2026-12-22
+            # every one of 96 doors answered 429 - the account's Workers allowance - and this check printed
+            # "96 door(s) the page hands out did not answer, so a person clicking them gets an error instead
+            # of a file". It could not know that: it never got an answer. The sentence named a fault in the
+            # page that had not been measured, and the run then blocked the publisher, which is why the feed
+            # sat at 13:50Z while three AL-HAYAT ROOM builds published behind it.
+            door_unmeasured.append((product, os_name, 'answers 429 - a quota answer from the host, not a door '
+                                                      'that refused a person'))
+            continue
         else:
             door_problems.append(('%s/%s' % (product, os_name), door, 'answers %d' % code))
     print('%d of %d door(s) answered; %d could not be measured; %d did not answer'
@@ -451,8 +461,9 @@ def main(out=None):
               'instead of a file' % len(door_problems))
         return 1
     if door_unmeasured:
-        print('COULD-NOT-MEASURE: %d door(s) could not be asked (the network did not answer), so this run '
-              'says nothing about them' % len(door_unmeasured))
+        quota = sum(1 for _, _, why in door_unmeasured if 'quota' in why)
+        print('COULD-NOT-MEASURE: %d door(s) could not be asked (%d of them a 429 quota answer from the host, '
+              'the rest transport), so this run says nothing about them' % (len(door_unmeasured), quota))
         return 3
     print('every download link is the release asset the feed names for that product and platform, and '
           'every door the page hands out answered')
