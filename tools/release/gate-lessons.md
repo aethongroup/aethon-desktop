@@ -5454,3 +5454,29 @@ the packs that lack it. The instrument had become the thing it was measuring.
 
 The rule: a check may use what it finds to decide what is absent, but the work it drives must still ask for
 everything the product can ask for. Absence is reported, never inferred into the request.
+
+## A gate prints the revision it measured; a verdict that does not name its revision is not a verdict
+
+2026-12-22, four instances in one day, and they are one family. Each answered a question about itself
+rather than about the thing it is named for, and each returned the most reassuring answer available:
+
+  the placeholder guard passed on a shallow clone - every file's "was" was its "now";
+  a stub answered for the module in a deploy-lineage test, so the vocabulary defect it was meant to catch
+  came back clean;
+  a self-test agreed with the code it was testing instead of with the contract, which is how `lineage()`
+  returning 'no' while `order()` reads 'backwards' survived its own fixtures;
+  the ISO language gate passed over the shell from before the change it was meant to judge - "PASS: every
+  drawn key is in every pack, or on the frozen list", over 852 drawn keys, while the live shell asks for
+  874 and 22 of them are missing from every pack.
+
+None of the four printed which revision it measured. The only way to catch the fourth was to compare the
+run's head against the re-vendor commit by hand, which is not a thing a reader of a verdict should have to do.
+
+The rule: a gate prints the revision it measured, and a verdict that does not name its revision is not a
+verdict. A green that names its revision is caught by anyone reading it; a red that names its revision cannot
+be blamed on the wrong tree. Measured on the re-vendored shell (874 drawn keys), the same gate says:
+
+  reference: 874 drawn keys of the 1168 lang/en.json holds
+  FAIL: 2112 drawn key(s) are not in their pack
+  tr  22 new missing key(s): a_sec, ab_boot_none, ab_disk_note, ab_measuring, qs_batpct, qs_game, sec_boot,
+      sec_clean, sec_found, sec_fw, sec_host_none, sec_no_firmware ...
