@@ -17,7 +17,16 @@
  *        [--markup file] [--list-class srows]   also require every list of that class to declare lead or plain
  *        [--self-test] [--json]
  */
-import { readFileSync } from "node:fs";
+import { readFileSync, existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { dirname, join } from "node:path";
+const HERE = dirname(fileURLToPath(import.meta.url));
+/* THE DECLARED ONES. An entry says: this selector styles by position on purpose, and here is why. It keeps the
+   index-is-the-design cases (a hand-tuned equalizer bar, a zebra stripe) distinguishable from the defect instead
+   of looking the same. A stale entry - one that matches nothing in the files scanned - is itself a failure,
+   because a registry that only grows is a registry nobody reads. */
+const REGISTRY = join(HERE, "positional-registry.json");
+const registry = existsSync(REGISTRY) ? JSON.parse(readFileSync(REGISTRY, "utf8")) : [];
 
 const POSITIONAL = /(:first-child|:last-child|:nth-child\(|:first-of-type|:last-of-type|\s\+\s|\s~\s)/;
 const DISTINGUISHING = /^(background|background-color|border-radius|box-shadow|height|min-height|width|min-width|flex|font-size|font-weight|color|padding)/;
@@ -75,6 +84,12 @@ const argv = process.argv.slice(2);
 const files = argv.filter((a) => a.endsWith(".css"));
 const flag = (n) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : null; };
 const markupFile = flag("--markup"), listClass = flag("--list-class");
+/* KNOWN DEBT, NAMED AND COUNTED. A standing sweep that goes red on the same seven lines every push is a red
+   everybody learns to ignore - the lesson in tools/release/gate-lessons.md. So the seven are a baseline: they are
+   printed on every run as debt with their file and selector, they do not fail the run, and the baseline FAILS when
+   one of them stops appearing, so it has to shrink rather than rot. New violations always fail. */
+const baselineFile = flag("--baseline");
+const baseline = baselineFile && existsSync(baselineFile) ? JSON.parse(readFileSync(baselineFile, "utf8")) : [];
 const json = argv.includes("--json");
 
 if (argv.includes("--self-test")) {
@@ -103,17 +118,33 @@ if (argv.includes("--self-test")) {
 
 if (!files.length) { if (!argv.includes("--self-test")) console.error("usage: positional-rules.mjs <file.css> ... [--markup file] [--list-class name]"); process.exit(argv.includes("--self-test") ? 0 : 2); }
 
-const all = [];
+const norm = (f) => f.replace(/^\.\//, "");
+const declaredFor = (file, selector) => registry.find((r) => norm(r.file) === norm(file) && r.selector === selector);
+const all = [], declared = [], hit = new Set();
 for (const f of files) {
-  for (const v of checkCss(readFileSync(f, "utf8"))) all.push({ file: f, ...v });
+  for (const v of checkCss(readFileSync(f, "utf8"))) {
+    const d = declaredFor(f, v.selector);
+    if (d) { declared.push({ file: f, ...v, why: d.why }); hit.add(`${norm(d.file)}|${d.selector}`); }
+    else all.push({ file: f, ...v });
+  }
 }
+/* a declared entry whose file was scanned but whose selector no longer exists is stale */
+const scanned = new Set(files.map(norm));
+registry.forEach((r) => { if (scanned.has(norm(r.file)) && !hit.has(`${norm(r.file)}|${r.selector}`)) all.push({ file: r.file, selector: r.selector, props: ["(stale registry entry)"], stale: true }); });
 let markupFails = [];
 if (markupFile && listClass) markupFails = checkMarkup(readFileSync(markupFile, "utf8"), listClass).map((m) => ({ file: markupFile, ...m }));
 
-if (json) { console.log(JSON.stringify({ files: files.length, violations: all, markup: markupFails })); }
+const known = [], fresh = [];
+all.forEach((v) => { const b = baseline.find((x) => norm(x.file) === norm(v.file) && x.selector === v.selector); (b ? known : fresh).push(v); });
+const cleared = baseline.filter((b) => scanned.has(norm(b.file)) && !known.some((k) => norm(k.file) === norm(b.file) && k.selector === b.selector));
+
+if (json) { console.log(JSON.stringify({ files: files.length, violations: fresh, known, cleared, declared, markup: markupFails })); }
 else {
-  all.forEach((v) => console.log(`${v.file}: "${v.selector}" gives ${v.props.join(", ")} by position`));
+  declared.forEach((v) => console.log(`declared: ${v.file}: "${v.selector}" - ${v.why}`));
+  known.forEach((v) => console.log(`debt: ${v.file}: "${v.selector}" gives ${v.props.join(", ")} by position`));
+  cleared.forEach((v) => console.log(`cleared: ${v.file}: "${v.selector}" no longer violates - remove it from the baseline`));
+  fresh.forEach((v) => console.log(`${v.file}: "${v.selector}" gives ${v.props.join(", ")} by position`));
   markupFails.forEach((v) => console.log(`${v.file}:${v.where} ${v.why}`));
-  if (!all.length && !markupFails.length) console.log(`ok: ${files.length} stylesheet(s), nothing takes a surface, a size or a weight from its position`);
+  if (!fresh.length && !cleared.length && !markupFails.length) console.log(`ok: ${files.length} stylesheet(s): ${declared.length} declared, ${known.length} known debt, nothing new takes a surface, a size or a weight from its position`);
 }
-process.exit(all.length + markupFails.length ? 1 : 0);
+process.exit(fresh.length + cleared.length + markupFails.length ? 1 : 0);

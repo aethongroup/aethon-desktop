@@ -1,0 +1,127 @@
+[
+ {
+  "file": "lucid-island/renderer/island.css",
+  "selector": ".eq i:nth-child(1)",
+  "why": "the index IS the design: each of the four equalizer bars has a hand-tuned height"
+ },
+ {
+  "file": "lucid-island/renderer/island.css",
+  "selector": ".eq i:nth-child(2)",
+  "why": "the index IS the design: each of the four equalizer bars has a hand-tuned height"
+ },
+ {
+  "file": "lucid-island/renderer/island.css",
+  "selector": ".eq i:nth-child(3)",
+  "why": "the index IS the design: each of the four equalizer bars has a hand-tuned height"
+ },
+ {
+  "file": "lucid-island/renderer/island.css",
+  "selector": ".eq i:nth-child(4)",
+  "why": "the index IS the design: each of the four equalizer bars has a hand-tuned height"
+ },
+ {
+  "file": "lucid-web/styles.css",
+  "selector": ".bubble > .md > .wait.anim-ball:only-child i:nth-child(1)",
+  "why": "the index IS the design: each bar of the waveform or ball of the loader has a hand-tuned height, phase and colour"
+ },
+ {
+  "file": "lucid-web/styles.css",
+  "selector": ".bubble > .md > .wait.anim-ball:only-child i:nth-child(2)",
+  "why": "the index IS the design: each bar of the waveform or ball of the loader has a hand-tuned height, phase and colour"
+ },
+ {
+  "file": "lucid-web/styles.css",
+  "selector": ".call-btn .wave i:nth-child(1)",
+  "why": "the index IS the design: each bar of the waveform or ball of the loader has a hand-tuned height, phase and colour"
+ },
+ {
+  "file": "lucid-web/styles.css",
+  "selector": ".call-btn .wave i:nth-child(2)",
+  "why": "the index IS the design: each bar of the waveform or ball of the loader has a hand-tuned height, phase and colour"
+ },
+ {
+  "file": "lucid-web/styles.css",
+  "selector": ".call-btn .wave i:nth-child(3)",
+  "why": "the index IS the design: each bar of the waveform or ball of the loader has a hand-tuned height, phase and colour"
+ },
+ {
+  "file": "lucid-web/styles.css",
+  "selector": ".call-btn .wave i:nth-child(4)",
+  "why": "the index IS the design: each bar of the waveform or ball of the loader has a hand-tuned height, phase and colour"
+ },
+ {
+  "file": "lucid-web/styles.css",
+  "selector": ".call-btn .wave i:nth-child(5)",
+  "why": "the index IS the design: each bar of the waveform or ball of the loader has a hand-tuned height, phase and colour"
+ },
+ {
+  "file": "lucid-web/styles.css",
+  "selector": ".vwave i:nth-child(1)",
+  "why": "the index IS the design: each bar of the waveform or ball of the loader has a hand-tuned height, phase and colour"
+ },
+ {
+  "file": "lucid-web/styles.css",
+  "selector": ".vwave i:nth-child(2)",
+  "why": "the index IS the design: each bar of the waveform or ball of the loader has a hand-tuned height, phase and colour"
+ },
+ {
+  "file": "lucid-web/styles.css",
+  "selector": ".vwave i:nth-child(3)",
+  "why": "the index IS the design: each bar of the waveform or ball of the loader has a hand-tuned height, phase and colour"
+ },
+ {
+  "file": "lucid-web/styles.css",
+  "selector": ".vwave i:nth-child(4)",
+  "why": "the index IS the design: each bar of the waveform or ball of the loader has a hand-tuned height, phase and colour"
+ },
+ {
+  "file": "lucid-web/styles.css",
+  "selector": ".vwave i:nth-child(5)",
+  "why": "the index IS the design: each bar of the waveform or ball of the loader has a hand-tuned height, phase and colour"
+ },
+ {
+  "file": "lucid-web/styles.css",
+  "selector": ".vwave i:nth-child(6)",
+  "why": "the index IS the design: each bar of the waveform or ball of the loader has a hand-tuned height, phase and colour"
+ },
+ {
+  "file": "lucid-web/styles.css",
+  "selector": ".vwave i:nth-child(7)",
+  "why": "the index IS the design: each bar of the waveform or ball of the loader has a hand-tuned height, phase and colour"
+ },
+ {
+  "file": "lucid-web/styles.css",
+  "selector": ".wait.anim-ball i:nth-child(1)",
+  "why": "the index IS the design: each bar of the waveform or ball of the loader has a hand-tuned height, phase and colour"
+ },
+ {
+  "file": "lucid-web/styles.css",
+  "selector": ".wait.anim-ball i:nth-child(2)",
+  "why": "the index IS the design: each bar of the waveform or ball of the loader has a hand-tuned height, phase and colour"
+ },
+ {
+  "file": "redline-site/design.css",
+  "selector": ".c:nth-child(odd)",
+  "why": "zebra striping and the first table column: the index is the row or column identity, and the values are the look"
+ },
+ {
+  "file": "redline-site/design.css",
+  "selector": ".dl a:nth-child(odd)",
+  "why": "zebra striping and the first table column: the index is the row or column identity, and the values are the look"
+ },
+ {
+  "file": "redline-site/design.css",
+  "selector": ".tw td:first-child",
+  "why": "zebra striping and the first table column: the index is the row or column identity, and the values are the look"
+ },
+ {
+  "file": "redline-site/design.css",
+  "selector": ".tw tr:nth-child(odd)",
+  "why": "zebra striping and the first table column: the index is the row or column identity, and the values are the look"
+ },
+ {
+  "file": "redline-site/design.css",
+  "selector": "td:first-child",
+  "why": "zebra striping and the first table column: the index is the row or column identity, and the values are the look"
+ }
+]

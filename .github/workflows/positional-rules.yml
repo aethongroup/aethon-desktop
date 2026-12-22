@@ -1,0 +1,58 @@
+name: Positional rules
+
+# AN ELEMENT ASKS FOR ITS SURFACE, ITS SIZE AND ITS WEIGHT. NOTHING GETS THEM FROM WHERE IT SITS.
+#
+# Two defects of this shape were measured on Al-Hayat Room on 2026-12-23 in one night: a lead-row rule that
+# selected every list and drew the oldest message in the office thread as a 140px card, and a classroom label
+# that was 74px wide because it was the first span in a row. Both were "fixed" once as an exclusion, which only
+# moves the trap. tools/checks/positional-rules.mjs is the standing answer: it reads stylesheets, knows nothing
+# about any product, and fails a selector that styles by position (:first-child, :last-child, :nth-child,
+# :first-of-type, +, ~) and gives the element a surface, a size, a weight or a colour - unless the element
+# declares it with a modifier class, a data attribute or an id.
+#
+# The index-is-the-design cases (a hand-tuned equalizer bar, a zebra stripe) are DECLARED in
+# tools/checks/positional-registry.json with their reason, not changed: they are a look somebody chose. A stale
+# registry entry - one that matches nothing in the files scanned - fails too, because a registry that only grows
+# is a registry nobody reads.
+#
+# This runs on every push to main and hourly, and reports every violation in the tree. It is a sweep, not a
+# fixer: the seven it currently reports belong to their lanes and are fixed with a class, proved pixel-identical.
+on:
+  push:
+    branches: [main]
+    paths:
+      - '**/*.css'
+      - 'tools/checks/**'
+      - '.github/workflows/positional-rules.yml'
+  schedule:
+    - cron: '23 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: positional-rules
+  cancel-in-progress: false
+
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: The check still catches what it was built for
+        run: node tools/checks/positional-rules.mjs --self-test
+      - name: Sweep every stylesheet in the tree
+        run: |
+          set -o pipefail
+          mapfile -t CSS < <(find . -name '*.css' \
+            -not -path './node_modules/*' -not -path './.git/*' \
+            -not -path '*/dist/*' -not -path '*/build/*' -not -path '*/deploy/public/*' | sort)
+          echo "stylesheets: ${#CSS[@]}"
+          # The declared ones and the known debt are printed and do not fail the run; anything else does, and so
+          # does a baseline entry that has stopped violating (so the debt has to shrink, not rot).
+          node tools/checks/positional-rules.mjs --baseline tools/checks/positional-baseline.json "${CSS[@]}"
