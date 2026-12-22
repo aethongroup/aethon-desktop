@@ -1509,6 +1509,19 @@ fixture that will not run in CI, so extract the decision into a function and fee
 console-gate.sh); and give every fixture step `if: always()`, because one red that silently skips the rest of the
 fixtures is the same shape as a self-test printing 15/15 green while a rule fails every night.
 
+**A guard is proved by the real input that defeated it, not by the shape you imagined.** Decided 2026-12-23,
+after two guards written the same night failed on the same distinction. A step that fails without printing was
+given a guard testing `-z "$out"`; the run that defeated it handed `out` a newline, `-z` was false, and the red
+went out silently for the third time that night - the guard was present, tested, and useless, because "nothing"
+and "a newline" look identical to a person reading a log and are different to `test`. The second was a
+`2>/dev/null` written into the very gate being taught to distinguish a refusal from a finding, by the same person
+in the same evening.
+
+So: every guard ships with the real input that defeated it - byte for byte, from the run, if you have it - and a
+guard whose only case is one you constructed is not proved. The constructed case is a description of the failure;
+the real one is the failure. Where the real input is a shape rather than a value (empty, whitespace, a 404 page,
+a truncated list), name the shape in the case's own label so the next person sees which one was actually fed.
+
 ## A mass edit is not finished until every file it touched is re-read by a program
 
 On 11 December I converted 42 workflow files to a different token with a script. It rebuilt each file as
