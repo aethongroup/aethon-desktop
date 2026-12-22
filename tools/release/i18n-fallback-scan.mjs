@@ -54,9 +54,17 @@ function walk(dir, out, skipped) {
   }
 }
 
+/* The whole line the match sits on, as the file has it. */
+function lineTextAt(text, index) {
+  const start = text.lastIndexOf('\n', index - 1) + 1;
+  const end = text.indexOf('\n', index);
+  return text.slice(start, end === -1 ? text.length : end);
+}
+
 function scanFile(file) {
   const text = fs.readFileSync(file, 'utf8');
   const sites = [];
+  let comparisons = 0;
   CALL.lastIndex = 0;
   let m;
   let lineNo = 1, counted = 0;
@@ -71,10 +79,23 @@ function scanFile(file) {
     if (/\/\/[^\n]*$/.test(before) || /\/\*(?:(?!\*\/)[\s\S])*$/.test(before)) continue;
     for (let i = counted; i < m.index; i++) if (text.charCodeAt(i) === 10) lineNo++;
     counted = m.index;
+    /* THE OPERATOR AFTER A CALL TESTS THE TRANSLATED STRING ONLY IF THE CALL IS THE WHOLE CONDITION.
+       Measured 2026-12-22: this scan reported `state.picMsg === t("pic_cam_blocked") ? ...` as a truthiness
+       test on the translated value, and printed it as `t("pic_cam_blocked") ? ...` - the reconstruction had
+       dropped the left operand and the comparison, so a comparison read as a truthiness test and sent a lane
+       looking for a dead branch that did not exist. When a comparison operator sits immediately before the
+       call, the `?` or `||` after it tests THAT comparison, not the string. Those sites are counted and
+       skipped rather than reported. */
+    const beforeCall = text.slice(Math.max(0, m.index - 120), m.index);
+    if (/(===|!==|==|!=|<=|>=|<|>)\s*$/.test(beforeCall)) { comparisons++; continue; }
     const from = Math.max(0, m.index - 30);
     sites.push({ line: lineNo, name, args: args.slice(0, 60), op,
+      /* The line as it stands, character for character. A finding about an expression has to quote the
+         expression: a paraphrase cannot be checked by the person reading it, and this one was wrong. */
+      source: lineTextAt(text, m.index),
       snippet: text.slice(from, m.index + 90).replace(/\s+/g, ' ').trim().slice(0, 130) });
   }
+  sites.comparisons = comparisons;
   return sites;
 }
 
@@ -108,15 +129,27 @@ function selftest() {
     "const alsoFine = t('x') === undefined ? 'fallback' : t('x');",
   ].join('\n'));
   fs.writeFileSync(path.join(dir, 'b.js'), "const t = (k) => DICT[k];\nconst s = t('missing') || 'English';\n");
+  /* Two cases from a real false positive, 2026-12-22: the scan called
+     `state.picMsg === t("pic_cam_blocked") ? ...` a truthiness test on the translated value, and printed it
+     with the left operand and the comparison stripped out, so a comparison read as a truthiness test. A
+     comparison is not a truthiness test, and a finding about an expression quotes the expression. */
+  const compared = "const msg = state.picMsg === t(\"pic_cam_blocked\") ? t(\"cam_off\") : t(\"cam_on\");";
+  const spaced = "const label2 = t( 'done' )  ||  'Done';";
+  fs.writeFileSync(path.join(dir, 'c.js'), ["const t = (k) => DICT[k] || k;", compared, spaced].join('\n'));
   const files = []; const skipped = [];
   walk(dir, files, skipped);
-  ok(files.length === 2, 'two files read');
+  ok(files.length === 3, 'three files read');
   const a = scanFile(path.join(dir, 'a.js'));
   ok(a.length === 1 && a[0].args === "'activities'", 'the dead-fallback site is found, the plain call is not');
   const answers = translatorAnswers(fs.readFileSync(path.join(dir, 'a.js'), 'utf8'));
   ok(answers.some((x) => x.answer === 'bracketed placeholder'), 'a bracketed placeholder is named');
   const b = translatorAnswers(fs.readFileSync(path.join(dir, 'b.js'), 'utf8'));
   ok(b.length === 0, 'a translator with no fallback in its body is not claimed to have one');
+  const c = scanFile(path.join(dir, 'c.js'));
+  ok(c.length === 1, 'a comparison is not a fallback site, and the plain || site beside it still is');
+  ok(c.comparisons === 1, 'the comparison site is counted as skipped, so "nothing found" cannot hide it');
+  ok(!/pic_cam_blocked/.test(JSON.stringify(c)), 'a comparison whose left side is a translated value is not reported as a truthiness test');
+  ok(c.length === 1 && c[0].source === spaced, 'the finding quotes the source line as it stands, spacing and all');
   fs.rmSync(dir, { recursive: true, force: true });
   if (bad) { console.log('self-test FAILED: ' + bad); process.exit(1); }
   console.log('self-test PASS');
@@ -131,12 +164,13 @@ const files = []; const skipped = [];
 for (const t of trees) walk(t, files, skipped);
 if (!files.length) { console.log('COULD-NOT-RUN: no .js/.mjs/.html/.java/.kt file was read in ' + trees.join(', ')); process.exit(3); }
 
-let findings = 0, dead = 0;
+let findings = 0, dead = 0, skippedComparisons = 0;
 const byTree = new Map();
 for (const f of files) {
   let sites; let text;
   try { text = fs.readFileSync(f, 'utf8'); } catch (e) { continue; }
   sites = scanFile(f);
+  skippedComparisons += sites.comparisons || 0;
   if (!sites.length) continue;
   const answers = translatorAnswers(text);
   const bracketed = answers.some((a) => a.answer === 'bracketed placeholder' || a.answer === 'the key itself');
@@ -144,8 +178,8 @@ for (const f of files) {
     findings++;
     const verdict = bracketed ? 'DEAD' : 'live';
     if (bracketed) dead++;
-    const line = verdict + ' ' + f + ':' + s.line + '  ' + s.name + '(' + s.args + ') ' + s.op + ' ...  '
-      + (bracketed ? '(this translator answers a missing key with ' + (answers.find((a) => a.answer !== 'empty string').answer) + ', so the fallback cannot run)' : '(the translator answers nothing for a missing key, so the fallback runs)');
+    const line = verdict + ' ' + f + ':' + s.line + '  ' + s.source
+      + '\n      call ' + s.name + '(' + s.args + ') ' + s.op + (bracketed ? ' - this translator answers a missing key with ' + (answers.find((a) => a.answer !== 'empty string').answer) + ', so the fallback cannot run' : ' - the translator answers nothing for a missing key, so the fallback runs');
     if (!byTree.has(f)) byTree.set(f, []);
     byTree.get(f).push(line);
   }
@@ -155,6 +189,7 @@ console.log('');
 console.log('read ' + files.length + ' file(s) of the ' + EXT.size + ' extensions, in ' + trees.length + ' tree(s)'
   + (skipped.length ? '; skipped ' + skipped.length + ' too large to read whole: ' + skipped.slice(0, 3).join(', ') : '')
   + '; translator names swept: ' + NAMES.join(', '));
-console.log(findings + ' fallback site(s), ' + dead + ' of them dead');
+console.log(findings + ' fallback site(s), ' + dead + ' of them dead'
+  + (skippedComparisons ? '; ' + skippedComparisons + ' call site(s) sat inside a comparison, where the operator after the call tests the comparison and not the translated string' : ''));
 if (dead) { console.log('FAIL [i18n fallback]: ' + dead + ' call site(s) where a truthy placeholder makes the fallback unreachable'); process.exit(1); }
 process.exit(0);
