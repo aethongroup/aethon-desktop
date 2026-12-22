@@ -131,7 +131,15 @@ export async function loadRouter(routerPath, { readFileSync, writeFileSync, tmpd
   const already = new Set([...src.matchAll(/^export\s*\{([^}]*)\}/gm)]
     .flatMap((m) => m[1].split(',').map((x) => x.trim().split(/\s+as\s+/).pop()))
     .filter(Boolean));
-  const want = ['PRODUCTS', 'ALIASES', 'PLATFORMS', 'NO_BUILD_REASON', 'RETIRED', 'canonical',
+  /* RETIRED_REDIRECTS IS THE SAME KIND OF FACT AS ALIASES AND WAS MISSING FROM THIS LIST. The generator reads it
+     to write `retired_of` on a retired product's feed row - the sentence latest-vs-version reads to compare the
+     link against the successor instead of against the retired build - and with the name absent from this shim,
+     R.RETIRED_REDIRECTS was undefined, the loop that writes the field iterated an empty object, and no
+     generation could ever carry it. Measured 2026-12-22: the live feed's alhayat row had no retired_of while
+     38247c43, which writes it, was in the served generation's tree; the download page check then failed four
+     rows because the marker it reads for exactly this case was never written. A table the generator needs and
+     the loader does not export is a table that does not exist. */
+  const want = ['PRODUCTS', 'ALIASES', 'PLATFORMS', 'NO_BUILD_REASON', 'RETIRED', 'RETIRED_REDIRECTS', 'canonical',
     'familyMatch', 'prefixesFor', 'scoreAsset', 'bestAsset', 'repoFor', 'routerUrl'];
   const shim = src + `\nexport { ${want.filter((n) => !already.has(n)).join(', ')} };\n`;
   const shimPath = join(tmpdir(), 'dl-router-shim-' + process.pid + '.mjs');
