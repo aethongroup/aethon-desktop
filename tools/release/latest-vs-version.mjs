@@ -81,7 +81,11 @@ async function sizeOf(url) {
 // The sha256 of the bytes a URL serves. Only called when a size disagrees, because it is the only way to tell
 // a stale row in the feed from a tag serving different bytes, and it costs a download.
 async function shaOf(url) {
-  const r = await fetch(url, { signal: AbortSignal.timeout(20000), redirect: 'follow' });
+  /* A UA OF OUR OWN, BECAUSE AN ANONYMOUS ONE COST AN HOUR. A fetch with no User-Agent arrives at the
+     Worker as "node", and this checker asks /latest per pair on every page generation - 97,136 of that
+     host's requests on 2026-12-21 came in under the bare "node" agent, and naming the poller meant reading
+     the account's analytics and matching it against scripts. Every fetch here names itself now. */
+  const r = await fetch(url, { signal: AbortSignal.timeout(20000), redirect: 'follow', headers: { 'user-agent': UA } });
   if (!r.ok) throw new Error(`${url} answered ${r.status}`);
   const buf = Buffer.from(await r.arrayBuffer());
   return crypto.createHash('sha256').update(buf).digest('hex');
@@ -111,7 +115,7 @@ export function saveCache(path, obj) {
 
 // Where /latest/<product>/<os> finally lands, following the chain the host serves.
 async function finalUrlOf(url) {
-  const r = await fetch(url, { signal: AbortSignal.timeout(20000), redirect: 'follow', headers: { 'cache-control': 'no-cache' } });
+  const r = await fetch(url, { signal: AbortSignal.timeout(20000), redirect: 'follow', headers: { 'cache-control': 'no-cache', 'user-agent': UA } });
   try { r.body?.cancel(); } catch { /* nothing to cancel */ }
   return { status: r.status, url: r.url };
 }

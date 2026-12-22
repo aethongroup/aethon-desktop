@@ -4669,3 +4669,57 @@ conclusion.
   that refuses a second tree under a served label is right. And when several runs for one commit are waiting,
   read each one's conclusion before calling it a queue - "queued" is a guess, and a red sitting inside a guess
   is how a release stalls for an hour with nobody looking at it.
+
+## A fetch that does not name itself is a fetch nobody can find.
+
+Measured 2026-12-22, and it cost an hour of an investigation that one query should have answered.
+
+The download host was spending its free Worker allowance faster than it earns it, and the question was who was
+polling `/latest`. The account's analytics group requests by user agent, and the largest row was the bare string
+`node`: 112,376 requests in one day, 97,136 of them to `/latest` across 400 distinct paths. Every other row was
+also ours. Nothing in that table said which script, because a `fetch` with no `User-Agent` header arrives at the
+Worker looking like every other `fetch` with no `User-Agent` header.
+
+Ten scripts in `tools/release/` already named themselves - `aethon-derive-downloads/1.0`, `check-version-docs`,
+`aethon-update-route-check`, and others. One file did not, on two of its fetches: the one that asks
+`/latest/<product>/<os>` per pair and follows the chain. It was the poller, it ran inside a workflow that fired
+a few hundred times a day, and it had a comment beside it since the day it was written saying that a fetch with
+no User-Agent arrives as `node`. The anonymity was known, written down, and never acted on.
+
+  every outbound fetch sets a User-Agent naming the script that makes it, from a constant at the top of the file.
+  This is not decoration: it is the difference between a quota investigation that takes one query and one that
+  takes an hour of arithmetic against analytics. A script that cannot be found in the traffic is a script that
+  cannot be blamed for the traffic, and the one that cannot be blamed is the one that keeps spending.
+
+The same lesson applies to the reverse direction: the six requests a day that were a browser were the only ones
+that were not ours, and knowing that is what turned "who is using the site" from an assumption into a number.
+
+## A refusal must never be representable as an empty or zero result.
+
+Measured three times on 2026-12-21 into 2026-12-22, in three different files, found by three different lanes,
+and every one of them was found the same way: someone read a zero and did not believe it.
+
+  the Android proof printed COULD-NOT-RUN as FAIL, so a harness that never ran read as a verdict on the product;
+  the proof script died on its own unbound variable and the run reported "verdict failed" - the same words it uses
+  for a product that failed, from a process that had not reached the product;
+  ask() in i18n_model_compare.mjs returned `j.results || []`, so a 429 pool_cooling from the door - a whole-request
+  refusal with no results key - became "0 same, 0 different, 0 refused" for three locales, which is exactly what a
+  run that found no hard cells to ask prints.
+
+The third is the cleanest statement of the defect because its output was not wrong, it was empty: a counter that
+can legitimately be zero could not say whether it had measured zero or measured nothing. The run had asked the
+route nothing and reported the silence as agreement data.
+
+  a refusal carries its own code and its own clear time out to the caller, and a counter that can be zero says
+  whether it measured zero or measured nothing. Never `|| []`, never `|| 0`, never a default that a refusal can
+  reach: an empty answer and an unanswered question are different facts, and only one of them is about the thing
+  being measured.
+
+Two things to keep in the shape of the fix, both of which came from doing it: the message names the door's code
+and the time it clears, so the next reader knows when to come back rather than that something went wrong; and the
+refusals go into the JSON as their own list, so a consumer counts them without parsing prose.
+
+Prove it on a live refusal, not a fixture. A fixture that mimics a refusal is a guess about what a refusal looks
+like - and the guess is the thing that was wrong in the first place. The day this was written the door was in
+pool_cooling, so the fix was proved by running it against the real 429 and reading COULD-NOT-RUN with the clear
+time in the output.
