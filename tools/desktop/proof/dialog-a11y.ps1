@@ -120,7 +120,12 @@ function Walk($el, $depth) {
     $focusable = $el.Current.IsKeyboardFocusable
     $pad = '  ' * $depth
     Say ("  {0}{1} name '{2}' id '{3}' class '{4}' focusable {5}" -f $pad, $ct.ProgrammaticName, $name, $aid, $cls, $focusable)
-    if ($ct.ProgrammaticName -eq 'ControlType.Button' -and $name) { [void]$names.Add($name) }
+    # A named control a person can reach is an answer, whatever Windows calls its type. The task dialog's
+    # buttons arrive as ControlType.Pane over a class CCPushButton - they are buttons to a person and they
+    # carry InvokePattern - so counting only ControlType.Button measured the name of a type, not whether a
+    # screen reader can reach the two answers. (This script's first run reported "0 button names" about a
+    # dialog that exposes both, which is the same mistake as the harness reading them as one control.)
+    if ($name -and $focusable) { [void]$names.Add($name) }
     $walker = [System.Windows.Automation.TreeWalker]::ControlViewWalker
     $child = $walker.GetFirstChild($el)
     while ($child -ne $null) {

@@ -340,9 +340,56 @@ public class ProofDialog {
 } catch {
   Write-Host ("dialog: the Win32 fallback could not be compiled here (" + $_.Exception.Message + ")")
 }
+function Press-DialogUia {
+  # Press an answer by the name the dialog itself gives it. Windows draws the task dialog's buttons as
+  # CCPushButton panes, and the classic enumeration has reported them run together ("Update nowLater"),
+  # which no name matches - while UI Automation names them separately ("Update now", "Later") and hands out
+  # InvokePattern. Read run 51134874905: the same dialog exposed "ControlType.Pane name 'Update now'" and
+  # "ControlType.Pane name 'Later'", both focusable. So the press goes by name first, and the classic and
+  # geometry paths stay behind it.
+  param([int]$procId, [string]$Names = '^(Update now|Open the download)$')
+  try {
+    Add-Type -AssemblyName UIAutomationClient -ErrorAction Stop
+    Add-Type -AssemblyName UIAutomationTypes -ErrorAction Stop
+  } catch { return $false }
+  $h = [ProofDialog]::Find([uint32]$procId, 'Later')
+  if (-not $h) { return $false }
+  try {
+    $root = [System.Windows.Automation.AutomationElement]::FromHandle([IntPtr]$h)
+    if (-not $root) { return $false }
+    $all = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
+    foreach ($el in $all) {
+      try {
+        $n = [string]$el.Current.Name
+        if (-not $n -or -not ($n -match $Names)) { continue }
+        if (-not $el.Current.IsEnabled) { continue }
+        $pat = $null
+        if ($el.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$pat)) {
+          $pat.Invoke()
+          Write-Host ("dialog (uia): pressed '" + $n + "' by name")
+          return $true
+        }
+        if ($el.TryGetCurrentPattern([System.Windows.Automation.LegacyIAccessiblePattern]::Pattern, [ref]$pat)) {
+          $pat.DoDefaultAction()
+          Write-Host ("dialog (uia): pressed '" + $n + "' by its default action")
+          return $true
+        }
+        $r = $el.Current.BoundingRectangle
+        if ($r -and $r.Width -gt 0) {
+          [ProofDialog]::ClickAt([int]($r.Left + $r.Width / 2), [int]($r.Top + $r.Height / 2))
+          Write-Host ("dialog (uia): pressed '" + $n + "' by its rectangle")
+          return $true
+        }
+      } catch { }
+    }
+  } catch { }
+  return $false
+}
+
 function Press-DialogWin32 {
   param([int]$procId, [string]$label = '', [string]$Names = '^(Update now|Open the download|تحديث الآن|تحديث|Install|Install update)$')
   if (-not $win32Ready) { return $false }
+  if (Press-DialogUia -procId $procId -Names $Names) { return $true }
   $btns = @()
   if ($procId) { $btns = @([ProofDialog]::Buttons([uint32]$procId)) }
   if (-not $btns -or $btns.Count -eq 0) {
@@ -482,7 +529,23 @@ while ((Get-Date) -lt $deadline) {
     if ($page -and $page.pressed) {
       $pageHow = [string]$page.pressed.by
       $pagePressedAt = Get-Date
-      if ($PressMode -eq 'auto') { $pressed = $true; $pressedHow = ('page control ' + $pageHow); break }
+      if ($PressMode -eq 'auto') {
+        # The page control is either the whole press or a handoff to the shell's dialog. Room does the
+        # second: pressing #doUpdate raises the dialog and nothing installs until it is answered. Auto
+        # therefore presses the page control and then answers a dialog if one appears - it does not
+        # assume which of the two happened (run 51134874905 pressed #doUpdate, left the dialog standing,
+        # and read 1.5.73 after 606 s as if the product had refused).
+        for ($i = 0; $i -lt 15; $i++) {
+          if ((Press-Dialog -procId $ProcessId) -or (Press-DialogWin32 -procId $ProcessId -label $Label)) {
+            $pressed = $true
+            $pressedHow = ('page control ' + $pageHow + ', then the confirmation dialog that press raised')
+            break
+          }
+          Start-Sleep -Seconds 3
+        }
+        if (-not $pressed) { $pressed = $true; $pressedHow = ('page control ' + $pageHow + ' (no confirmation dialog appeared within 45s)') }
+        break
+      }
       Write-Host ("page control pressed: " + $pageHow + " - waiting for the confirmation the shell raises, if it raises one")
     }
   }
