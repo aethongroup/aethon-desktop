@@ -31,12 +31,22 @@ APK="${APK:?set APK to the published apk path}"
 EXPECT_VERSION="${EXPECT_VERSION:-lucid-android-v0}"
 EXPECT_VERSION="${EXPECT_VERSION#lucid-android-v}"
 OUT="${OUT:-/tmp/lucid-device}"
+# THE LOCALE THIS RUN MEASURES. Without it the gate photographs whatever language the emulator happens to
+# be in - on 2026-12-22 a LUCID draft installed on a device came up English, and the gate had no way to say
+# whether that was the Arabic pack failing to load or nobody having told the phone it was Arabic. A device
+# gate that cannot set a locale cannot prove any language claim for any product.
+EXPECT_LOCALE="${EXPECT_LOCALE:-en-US}"
 ADB="${ADB:-adb}"
 T0=$(date +%s)
 elapsed() { echo "+$(( $(date +%s) - T0 ))s"; }
 adb_t() { timeout "${ADB_TIMEOUT:-90}" "$ADB" "$@"; }
 FAILS=0
 RELAUNCHES=0
+# A TAP THE PAGE NEVER SAW IS A HARNESS FAILURE, NOT A CHECK FAILURE. Measured 2026-12-22 (run 51039531641):
+# two taps reached NOTHING at two offsets, portrait and landscape, and the run ended "RESULT: 2 check(s)
+# failed / GATE: FAILED (exit 1)" - a verdict about the app drawn from two checks it never performed. The
+# gate could not tap the thing it was testing, so it measured nothing and its exit code has to say so.
+HARNESS=0
 mkdir -p "$OUT"
 fail() { echo "FAIL: $*"; FAILS=$((FAILS+1)); }
 note() { echo "  $*"; }
@@ -91,6 +101,7 @@ EOF
   if [ -n "$hit" ]; then
     echo "tap ${what}: screen ${sx},${sy} (page ${x},${y} + origin ${ox:-0},${oy:-0}) reached ${hit}"
   else
+    HARNESS=1
     echo "tap ${what}: screen ${sx},${sy} (page ${x},${y} + origin ${ox:-0},${oy:-0}) reached NOTHING - the page logged no click, so this tap is not evidence about the app"
   fi
   return 0
@@ -423,6 +434,29 @@ read_geom
 echo "  screen ${W}x${H} at ${DENS}dpi = ${CSSW} CSS px wide"
 [ -n "${W:-}" ] && [ -n "${H:-}" ] || fail "could not read the screen size"
 
+echo "=== 3b. the locale this run measures: ${EXPECT_LOCALE}"; elapsed
+# Set before launch, and VERIFIED after: a locale that did not take is a run that photographs English and
+# calls it Arabic. Setting it needs root on the emulator, which these images allow; if it does not take,
+# this is COULD-NOT-RUN (exit 3) - the instrument could not be configured, so nothing below is a language
+# measurement - rather than a failed check about the app.
+adb_t root >/dev/null 2>&1 || true
+sleep 2
+adb_t wait-for-device >/dev/null 2>&1 || true
+adb_t shell "setprop persist.sys.locale ${EXPECT_LOCALE}" > "$OUT/locale-set.txt" 2>&1 || true
+adb_t shell "setprop ctl.restart zygote" >> "$OUT/locale-set.txt" 2>&1 || true
+LOCALE_OK=0
+for i in $(seq 1 20); do
+  sleep 3
+  GOT_LOCALE=$(adb_t shell getprop persist.sys.locale 2>/dev/null | tr -d '\r' | head -1)
+  [ "$GOT_LOCALE" = "$EXPECT_LOCALE" ] && { LOCALE_OK=1; break; }
+done
+printf 'expect=%s got=%s\n' "$EXPECT_LOCALE" "${GOT_LOCALE:-unreadable}" > "$OUT/locale.txt"
+cat "$OUT/locale.txt"
+if [ "$LOCALE_OK" != "1" ]; then
+  echo "COULD-NOT-RUN: the emulator's locale is '${GOT_LOCALE:-unreadable}' and this run asked for ${EXPECT_LOCALE}, so a screen photographed below would not be a measurement of that language"
+  exit 3
+fi
+
 echo "=== 4. launch"; elapsed
 adb_t logcat -c 2>/dev/null
 adb_t shell am force-stop "$PKG"
@@ -503,6 +537,11 @@ echo "  relaunches because the system killed the app: $RELAUNCHES"
 
 echo "=== summary"; elapsed
 echo "  screenshots: $(ls "$OUT"/*.png 2>/dev/null | wc -l)"
+if [ "$HARNESS" = "1" ]; then
+  echo "COULD-NOT-RUN: $FAILS check(s) are reported below, and at least one tap reached NOTHING - the page logged no click - so the harness could not drive the screen it was measuring. Those checks were not performed; this is a fact about the tap, not a verdict about the app."
+  echo "RESULT: HARNESS - the gate could not tap what it was testing, so nothing below is evidence about the build"
+  exit 3
+fi
 if [ "$FAILS" -gt 0 ]; then echo "RESULT: $FAILS check(s) failed"; exit 1; fi
 # Every check passed, but the emulator killed the app mid-run and the harness had to relaunch it. That is a
 # valid pass over an interfering environment, not a clean one, and the run must read as neither a failure of

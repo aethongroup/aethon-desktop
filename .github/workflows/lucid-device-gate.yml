@@ -27,6 +27,14 @@ on:
         description: The sha256 that asset must have, so this gate cannot test a different file
         required: true
         type: string
+      locale:
+        # THE LANGUAGE THIS RUN MEASURES. A device gate that cannot set the locale photographs whatever
+        # language the emulator happens to be in, and a picture of an English screen cannot be told apart
+        # from a broken Arabic pack. Recorded in the evidence beside the frames.
+        description: 'BCP-47 locale to set on the emulator before install and launch, e.g. ar-EG or en-US'
+        required: false
+        default: 'en-US'
+        type: string
       inject_launch_fault:
         description: 'Make the launch fault on purpose, to prove the NOT RUN path. The app is installed and deliberately never started, and every attempt says so in the log: a run with this set is not evidence about the build.'
         required: false
@@ -115,6 +123,7 @@ jobs:
           # The version the installed package must report, taken from the tag being gated rather than
           # written into the gate: a gate that only knows 1.9.49 cannot gate 1.9.52.
           EXPECT_VERSION: ${{ inputs.tag }}
+          EXPECT_LOCALE: ${{ inputs.locale }}
           GATE_INJECT_LAUNCH_FAULT: ${{ inputs.inject_launch_fault && '1' || '' }}
         with:
           # One line, deliberately: the emulator action runs this through /usr/bin/sh, and a multi-line
