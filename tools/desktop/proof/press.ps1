@@ -350,63 +350,77 @@ public class ProofDialog {
 } catch {
   Write-Host ("dialog: the Win32 fallback could not be compiled here (" + $_.Exception.Message + ")")
 }
+function Say-Once {
+  param([string]$key, [string]$message)
+  if (-not $script:saidOnce) { $script:saidOnce = @{} }
+  if ($script:saidOnce.ContainsKey($key)) { return }
+  $script:saidOnce[$key] = $true
+  Write-Host $message
+}
+
 function Press-DialogUia {
   # Press an answer by the name the dialog itself gives it. Windows draws the task dialog's buttons as
-  # CCPushButton panes, and the classic enumeration has reported them run together ("Update nowLater"),
-  # which no name matches - while UI Automation names them separately ("Update now", "Later") and hands out
-  # InvokePattern. Read run 51134874905: the same dialog exposed "ControlType.Pane name 'Update now'" and
-  # "ControlType.Pane name 'Later'", both focusable. So the press goes by name first, and the classic and
-  # geometry paths stay behind it.
+  # CCPushButton panes; the classic enumeration has reported them run together ("Update nowLater"), which no
+  # name matches, while UI Automation names them separately and hands out InvokePattern. Read run 51134874905:
+  # "ControlType.Pane name 'Update now'" and "ControlType.Pane name 'Later'", both focusable.
+  #
+  # This function says WHY it failed, every time. Its first version had a bare catch around the whole body, so
+  # a throw inside it looked exactly like "no dialog here" and cost two runs to notice.
   param([int]$procId, [string]$Names = '^(Update now|Open the download)$')
   try {
     Add-Type -AssemblyName UIAutomationClient -ErrorAction Stop
     Add-Type -AssemblyName UIAutomationTypes -ErrorAction Stop
   } catch {
-    if (-not $script:uiaWhy) { $script:uiaWhy = $true; Write-Host ("dialog (uia): unavailable in this session (" + $_.Exception.Message + "), so the press falls back to the classic API") }
+    Say-Once 'uiaUnavailable' ("dialog (uia): unavailable in this session (" + $_.Exception.Message + "); the press falls back to the classic API")
     return $false
   }
   $h = [ProofDialog]::Find([uint32]$procId, 'Later')
   if (-not $h) {
-    if (-not $script:uiaWhy) { $script:uiaWhy = $true; Write-Host ("dialog (uia): no window of pid " + $procId + " carries 'Later', so the dialog is not owned by the process this run launched") }
+    Say-Once 'uiaNoWindow' ("dialog (uia): no window of pid " + $procId + " carries 'Later', so this dialog is not owned by the process the run launched")
     return $false
   }
-  try {
-    $root = [System.Windows.Automation.AutomationElement]::FromHandle([IntPtr]$h)
-    if (-not $root) { return $false }
-    $all = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
-    foreach ($el in $all) {
-      try {
-        $n = [string]$el.Current.Name
-        if (-not $n -or -not ($n -match $Names)) { continue }
-        if (-not $el.Current.IsEnabled) { continue }
-        $pat = $null
-        if ($el.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$pat)) {
-          $pat.Invoke()
-          Write-Host ("dialog (uia): pressed '" + $n + "' by name")
-          return $true
-        }
-        if ($el.TryGetCurrentPattern([System.Windows.Automation.LegacyIAccessiblePattern]::Pattern, [ref]$pat)) {
-          $pat.DoDefaultAction()
-          Write-Host ("dialog (uia): pressed '" + $n + "' by its default action")
-          return $true
-        }
-        $r = $el.Current.BoundingRectangle
-        if ($r -and $r.Width -gt 0) {
-          [ProofDialog]::ClickAt([int]($r.Left + $r.Width / 2), [int]($r.Top + $r.Height / 2))
-          Write-Host ("dialog (uia): pressed '" + $n + "' by its rectangle")
-          return $true
-        }
-      } catch { }
-    }
-    # No name matched. Say what the dialog does expose, once per process, so a reader can tell a dialog that
-    # names its answers from one that does not - those need different fixes.
-    if (-not $script:uiaReported) {
-      $script:uiaReported = $true
-      $seen = @()
-      foreach ($el in $all) { try { $nn = [string]$el.Current.Name; if ($nn) { $seen += ($el.Current.ControlType.ProgrammaticName + " '" + $nn + "' focusable " + $el.Current.IsKeyboardFocusable) } } catch { } }
-      Write-Host ("dialog (uia): nothing matched '" + $Names + "'; the dialog exposes: " + ($(if ($seen.Count) { $seen -join ' | ' } else { '(no named elements)' })))
-    }
-  } catch { }
+  $root = $null
+  try { $root = [System.Windows.Automation.AutomationElement]::FromHandle([IntPtr]$h) }
+  catch { Say-Once 'uiaRoot' ("dialog (uia): could not attach to the dialog window (" + $_.Exception.Message + ")"); return $false }
+  if (-not $root) { Say-Once 'uiaRootNil' 'dialog (uia): the dialog window has no automation element'; return $false }
+
+  # Ask for each answer by name directly. A property condition is one call and does not depend on walking a
+  # tree whose shape differs between a quiet launch and a page-raised offer.
+  $wanted = @('Update now', 'Open the download', 'Later')
+  $seen = @()
+  foreach ($want in $wanted) {
+    if ($want -notmatch $Names) { continue }
+    $cond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $want)
+    $el = $null
+    try { $el = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cond) }
+    catch { Say-Once 'uiaFind' ("dialog (uia): the search for '" + $want + "' threw (" + $_.Exception.Message + ")"); continue }
+    if (-not $el) { continue }
+    $seen += $want
+    $pat = $null
+    try {
+      if ($el.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$pat)) {
+        $pat.Invoke()
+        Write-Host ("dialog (uia): pressed '" + $want + "' by name")
+        return $true
+      }
+    } catch { Write-Host ("dialog (uia): '" + $want + "' has an invoke pattern that threw (" + $_.Exception.Message + ")") }
+    try {
+      if ($el.TryGetCurrentPattern([System.Windows.Automation.LegacyIAccessiblePattern]::Pattern, [ref]$pat)) {
+        $pat.DoDefaultAction()
+        Write-Host ("dialog (uia): pressed '" + $want + "' by its default action")
+        return $true
+      }
+    } catch { Write-Host ("dialog (uia): '" + $want + "' has a legacy action that threw (" + $_.Exception.Message + ")") }
+    try {
+      $r = $el.Current.BoundingRectangle
+      if ($r -and $r.Width -gt 0) {
+        [ProofDialog]::ClickAt([int]($r.Left + $r.Width / 2), [int]($r.Top + $r.Height / 2))
+        Write-Host ("dialog (uia): pressed '" + $want + "' by its rectangle")
+        return $true
+      }
+    } catch { }
+  }
+  Say-Once 'uiaNoName' ("dialog (uia): the dialog answered to none of the names; found: " + ($(if ($seen.Count) { $seen -join ', ' } else { 'none of them' })))
   return $false
 }
 
