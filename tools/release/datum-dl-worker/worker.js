@@ -882,10 +882,10 @@ async function streamAsset(request, repo, tag, asset) {
   try {
     res = await fetch(target, { method: method, headers: headers, redirect: "follow" });
   } catch (e) {
-    return fallback(target, "fetch: " + String((e && e.message) || e));
+    return fallback(target, "fetch: " + String((e && e.message) || e), true);
   }
   if (res.status !== 200 && res.status !== 206) {
-    return fallback(target, "upstream " + res.status);
+    return fallback(target, "upstream " + res.status, true);
   }
   var out = new Headers();
   ["content-type", "content-length", "content-range", "accept-ranges", "etag", "last-modified", "content-disposition"].forEach(function (k) {
@@ -916,10 +916,20 @@ async function streamAsset(request, repo, tag, asset) {
    answers itself. */
 const REDIRECT_CORS = { "access-control-allow-origin": "*" };
 
-function fallback(target, why) {
+function fallback(target, why, immutableTarget) {
+  /* A /gh path names a TAG and a FILE, and a published release's bytes never change: the redirect target
+     for that pair is immutable by construction, which is what the whole release discipline rests on. So the
+     /gh fallback is cached for a year and marked immutable, and the edge answers it without running this
+     script at all - which is the point, because /gh is the only door here that runs code and the script's
+     invocation budget is the resource that runs out. Measured 2026-12-22: 16,502 requests to /gh in a day
+     from the anonymous walker alone, and every one of them was asking about a tag that had not changed.
+     Everywhere else this fallback answers a Worker fault on a path whose meaning can move, and sixty
+     seconds is right there. The flag is passed by the caller that knows which one it is, never guessed
+     from the URL here: a widening nobody can see at the call site is how a cache outlives its truth. */
+  var cache = immutableTarget ? "public, max-age=31536000, immutable" : "public, max-age=60";
   return new Response(null, {
     status: 302,
-    headers: { ...REDIRECT_CORS, location: target, "cache-control": "public, max-age=60", "x-dl-fallback": String(why).slice(0, 80) }
+    headers: { ...REDIRECT_CORS, location: target, "cache-control": cache, "x-dl-fallback": String(why).slice(0, 80) }
   });
 }
 
