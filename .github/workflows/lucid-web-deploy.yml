@@ -502,6 +502,23 @@ jobs:
             echo "ALREADY_COVERED=1" >> "$GITHUB_ENV"
             exit 0
           fi
+          # Exit 5 is the guard's fifth meaning, and the one that matters most after a queued run: the live
+          # build is newer AND carries a LATER commit that contains this one, so the site already serves a
+          # tree with this change and this run would take it backwards. A run that waited in a queue
+          # generates its tree late from an old commit, so its stamp is the newest thing on the site and the
+          # tree underneath is the oldest - measured on the download site on 2026-12-22, where every stamp
+          # said the stale run was newer and a route it removed answered 404 fifteen minutes later.
+          # It is not a failure and not a silent skip: the outcome is named, with both commits, and the
+          # deploy and the steps that would read a deployment this run did not make are skipped. Refused
+          # here, at the last moment before the upload, because cancelling a deploy can leave a page half
+          # published.
+          if [ "$rc" -eq 5 ]; then
+            LIVE_COMMIT=$(curl -fsS --max-time 20 https://lucid-aethon.pages.dev/version.json | node -e "let d='';process.stdin.on('data',c=>d+=c).on('end',()=>{try{process.stdout.write(String(JSON.parse(d).commit||'unknown'))}catch(e){process.stdout.write('unknown')}})" || echo unknown)
+            echo "::notice title=Superseded::the live lucid-aethon site serves a later commit (${LIVE_COMMIT}) whose history contains this run's (${GITHUB_SHA}), so the site already carries this change. Nothing was deployed from this run, and nothing was cancelled."
+            echo "SUPERSEDED=1" >> "$GITHUB_ENV"
+            echo "ALREADY_COVERED=1" >> "$GITHUB_ENV"
+            exit 0
+          fi
           exit "$rc"
 
       - name: What this deploy is supposed to change
