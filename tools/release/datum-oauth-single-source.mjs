@@ -136,7 +136,7 @@ const LOAD_RE = /(?:src\s*=\s*"|src\s*=\s*'|\.src\s*=\s*"|\.src\s*=\s*')([^"']*d
    the state a browser or an intermediary can answer with the copy whose check() signs people out.
    Matched here, and skipped when the match sits in a comment, because a comment naming the handler is
    not a load. */
-const VAR_RE = /([A-Za-z_$][A-Za-z0-9_$.]*)\s*=\s*(["'])([^"']*datum-oauth[^"']*)\2/g;
+const VAR_RE = /([A-Za-z_$][A-Za-z0-9_$.]*)\s*=\s*(["'])([^"'\n]*datum-oauth[^"'\n]*)\2/g;
 function loadsIn(text) {
   const out = [...text.matchAll(LOAD_RE)].map(m => ({ url: m[1], at: m.index, form: 'attribute' }));
   for (const m of text.matchAll(VAR_RE)) {
@@ -284,7 +284,13 @@ export function checkTree(root, surfaces, pin, templatePath) {
    that follows it fail R2 on the next pin. */
 /* Stamp every load in either form, so a page that hands the URL to .src later is pinned too. */
 function stampText(text, pin) {
-  return text.replace(/(["'])([^"']*datum-oauth[^"']*)\1/g, (m0, q, url) => {
+  /* ONE LINE AT A TIME, and that is the whole fix. `[^"']*` matches a newline, so a quoted span that
+   * begins in a comment far above a real load can swallow the load's own quotes and the load is then
+   * never matched - which is exactly what happened to FORGE's public/index.html on 2026-12-22: --fix
+   * printed "every reference already points at ...?v=72ad38ca" and left ?v=b627e044 in place, because
+   * a comment paragraph above it had been matched as one long string. A URL in a string is on one line;
+   * the matcher now says so. */
+  return text.replace(/(["'])([^"'\n]*datum-oauth[^"'\n]*)\1/g, (m0, q, url) => {
     const bare = url.split('?')[0];
     if (bare === pin.url || bare === '/datum-oauth.v1.js') return q + (url.indexOf('/') === 0 ? '/datum-oauth.v1.js' : pin.url) + '?v=' + pin.v + q;
     return m0;
