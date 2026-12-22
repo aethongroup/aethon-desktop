@@ -186,9 +186,14 @@ const liveWhen = commitTime(LIVE);
 const verdict = order({ inWhen, liveWhen, inCommit: IN, liveCommit: LIVE, descends });
 
 const stamps = `incoming ${IN}${inWhen ? ` (committed ${new Date(inWhen * 1000).toISOString()})` : ' (commit time unknown here)'}, live ${LIVE}${liveWhen ? ` (committed ${new Date(liveWhen * 1000).toISOString()})` : ' (commit time unknown here)'}`;
+/* THE WORDS ARE THE MODULE'S. lineage() answers 'a-before-b' | 'b-before-a' | 'same' | 'unknown', and order()
+   asks the question itself from the two commits - so this line only explains a verdict it did not make. Before
+   the contract moved, 'no' meant "this run's tree is the newer one" and order() did not know that word, which
+   is how a legitimate deploy was refused as older. */
 const why = IN === LIVE ? 'this run and the live site are the same commit'
-  : descends === 'yes' ? 'the live commit descends from this run\'s'
-  : descends === 'no' ? 'the live commit does not descend from this run\'s, so this tree is not contained in what is live'
+  : descends === 'a-before-b' ? 'the live commit descends from this run\'s'
+  : descends === 'b-before-a' ? 'this run\'s commit descends from the live one, so this tree is the later one'
+  : descends === 'same' ? 'the live commit is this run\'s commit'
   : 'git could not establish the lineage here, so the commit times decided';
 
 switch (verdict) {

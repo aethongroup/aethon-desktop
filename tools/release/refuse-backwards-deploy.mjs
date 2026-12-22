@@ -101,13 +101,12 @@ const commitTime = (sha) => {
 
 /* The decision, with every input already in hand, so the cases below can drive it without a network or a live
    site: siteMode() only fetches and prints. */
-export function decide({ myCommit, liveCommit, inWhen, liveWhen, forward }) {
-  let descends = 'not established';
-  if (liveCommit && myCommit && liveCommit !== myCommit) {
-    if (forward === 'yes') descends = 'yes';
-    else if (forward === 'no') descends = 'backwards';
-  }
-  return order({ inWhen, liveWhen, inCommit: myCommit, liveCommit, descends });
+export function decide({ myCommit, liveCommit, inWhen, liveWhen }) {
+  /* NO TRANSLATION HERE ANY MORE. This used to take the lineage answer and map 'yes'/'no' into the words
+     order() wanted - and when lineage()'s words changed, the mapping silently stopped matching, so a
+     legitimate deploy fell through to the stamps and was refused as older. order() takes the two commits and
+     asks the question itself; there is nothing here left to keep in step with it. */
+  return order({ inWhen, liveWhen, inCommit: myCommit, liveCommit });
 }
 
 async function siteMode({ site, myCommit, first }) {
@@ -153,9 +152,7 @@ async function siteMode({ site, myCommit, first }) {
     return 4;
   }
 
-  let forward = 'not established';
-  if (liveCommit && mine && liveCommit !== mine) forward = lineage(mine, liveCommit);
-  const verdict = decide({ myCommit: mine, liveCommit, inWhen, liveWhen, forward });
+  const verdict = decide({ myCommit: mine, liveCommit, inWhen, liveWhen });
 
   if (verdict === 'superseded') {
     console.log("SUPERSEDED: the site already serves a tree that contains this run's commit, so this deploy would put an older tree back.");
@@ -170,7 +167,7 @@ async function siteMode({ site, myCommit, first }) {
     console.error(`  live:     build ${live.build || '<none>'}, commit ${liveCommit}`);
     return 1;
   }
-  console.log(`deploy guard: ALLOW - the site serves ${live.build || '<no build>'} from ${liveCommit || '<no commit>'}, and this run's commit ${mine} is not behind it (lineage ${forward}).`);
+  console.log(`deploy guard: ALLOW - the site serves ${live.build || '<no build>'} from ${liveCommit || '<no commit>'}, and this run's commit ${mine} is not behind it (lineage ${liveCommit && mine ? lineage(mine, liveCommit) : 'no live commit to compare'}).`);
   return 0;
 }
 
