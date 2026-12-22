@@ -335,6 +335,37 @@ function compareVersions(a, b) {
   return 0;
 }
 
+/* A ROW THAT HANDS OUT A DIFFERENT BUILD THAN THE PRODUCT'S OWN SITE SAYS, WITH BOTH NUMBERS.
+ *
+ * 2026-12-22: LUCID's desktop rows handed out 1.10.121 while the site said 1.10.126, and every row said
+ * "build" because nothing in the feed compared a row with anything outside itself. That is the shape the whole
+ * day was about: a cell reporting clean because it never looked at the thing that matters.
+ *
+ * This is a FIELD, never a state and never a gate. The row still says what it hands out; beside it, when the
+ * two numbers differ and can be compared, it says what the site says and where that was read. Nothing reddens,
+ * and where there is no shared line - NUR's desktop 0.1.x against its Android 1.0.x, or a product with no site
+ * reading at all - the row says nothing, which is the field working rather than a gap.
+ *
+ * There is still no product-level version anywhere in this file, on purpose: the desktop, Android and web
+ * lines move independently, and a bare number answered whichever line published last.
+ */
+function annotateAgainstSite(platforms, site) {
+  if (!site || !site.declared) return;
+  const readFrom = site.versionSource || site.app || 'the product site';
+  for (const os of Object.keys(platforms)) {
+    const row = platforms[os];
+    if (!row || !row.version) continue;
+    const cmp = compareVersions(row.version, site.declared);
+    if (cmp === 'unparsed') {
+      row.notComparable = { row: row.version, site: site.declared, readFrom,
+        why: 'the two numbers are not both x.y.z, so they were not compared' };
+      continue;
+    }
+    if (cmp < 0) row.behind = { row: row.version, site: site.declared, readFrom };
+    else if (cmp > 0) row.aheadOfSite = { row: row.version, site: site.declared, readFrom };
+  }
+}
+
 // Applies both rules to the resolved map in place and reports what it did, so the same code can be
 // exercised by --self-test without a network or a release list.
 /* Rows the live feed carries whose file does not answer. They are not a floor: a row nobody can
@@ -651,6 +682,31 @@ if (process.argv.includes('--self-test')) {
   console.log('derive-downloads self-test: running this file\'s cases and the window cases from release-window.mjs');
   // The window rules belong to release-window.mjs and come with it, so a run of this file still covers them.
   for (const f of releaseWindowSelfTest()) failures.push('release-window: ' + f);
+  /* The row beside the site's own number. Measured 2026-12-22: LUCID's desktop rows handed out 1.10.121
+     while the site said 1.10.126 and every row said "build"; DATUM-TV's site is a version behind its own
+     Android row, which is the same comparison in the other direction. Both are fields, and neither is a
+     state: a row still says what it hands out. */
+  {
+    const rows = { windows: { state: 'build', version: '1.10.121' }, web: { state: 'build', version: '1.10.126' } };
+    annotateAgainstSite(rows, { declared: '1.10.126', versionSource: 'https://example.test/version.json' });
+    const b = rows.windows.behind || {};
+    if (b.row !== '1.10.121' || b.site !== '1.10.126' || b.readFrom !== 'https://example.test/version.json') {
+      failures.push('a row handing out an older build than the site did not say behind with both numbers: ' + JSON.stringify(rows.windows));
+    }
+    if (rows.web.behind || rows.web.aheadOfSite) failures.push('a row level with the site carried a comparison it does not need: ' + JSON.stringify(rows.web));
+    if (rows.windows.state !== 'build') failures.push('the comparison changed the row state; it is a field, not a state');
+    const inv = { android: { state: 'build', version: '1.0.7' } };
+    annotateAgainstSite(inv, { declared: '1.0.6', versionSource: 'https://tv.test/version.json' });
+    if (!inv.android.aheadOfSite || inv.android.aheadOfSite.site !== '1.0.6') {
+      failures.push('a row ahead of the site did not say so in the other direction: ' + JSON.stringify(inv.android));
+    }
+    const none = { windows: { state: 'build', version: '0.1.12' } };
+    annotateAgainstSite(none, null);
+    if (none.windows.behind || none.windows.notComparable) failures.push('a product with no site reading had a comparison invented for it');
+    const odd = { desktop: { state: 'build', version: '0.1.12' } };
+    annotateAgainstSite(odd, { declared: '1.0.15', versionSource: 'x' });
+    if (!odd.desktop.behind) failures.push('two comparable numbers were not compared');
+  }
   /* The EON mac-intel short read, replayed from the recorded numbers. A body that ends after 11,861,593
      bytes of a 103,615,031 byte asset is a measurement that did not happen: it must come back with an
      error and no digest, so the row is could-not-measure and never reaches the size comparison that
@@ -2597,6 +2653,20 @@ function webRowVersion({ assetV, declared, fromAsset, file }) {
   };
 }
 
+/* Products whose site is read for the row comparison and nothing else: they publish no web package, so they
+   get no web row, but their site still says what the product is today and a row can be compared with it. */
+const SITE_ONLY = {
+  'datum-tv': 'https://datum-tv.pages.dev/',
+};
+for (const product of Object.keys(SITE_ONLY)) {
+  if (!resolved[product]) continue;
+  const app = SITE_ONLY[product];
+  const got = await webAppVersion(app);
+  const declared = got.ok && typeof got.json.version === 'string' && got.json.version.trim() ? got.json.version.trim() : null;
+  webLines[product] = { app, declared, build: got.ok && got.json.build ? String(got.json.build) : null,
+    ok: got.ok, why: got.ok ? null : got.why, versionSource: app + 'version.json', siteOnly: true };
+}
+
 for (const product of Object.keys(WEB_APPS)) {
   if (!resolved[product]) continue;
   const app = WEB_APPS[product];
@@ -3782,6 +3852,9 @@ for (const product of Object.keys(PRODUCTS)) {
   // about a different platform. The platforms map is the answer, and a caller that wants one number
   // names the platform: /version/<product>/<os>. Nothing downstream should have to guess which
   // platform a bare version belongs to, and nothing here will tell it wrongly.
+  /* The row beside the site's own number, where the two can be compared. A field, not a state. */
+  annotateAgainstSite(platforms, webLines[product]);
+
   /* Exactly one answer per supported platform: here is the build, or here is why there is not. A cell
      with both is a row that says "not published" while pointing at a build, which is the same lie as
      silence; a cell with neither is the silence itself. Neither is a warning, so neither is a skip. */
