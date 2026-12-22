@@ -106,7 +106,14 @@ input{font-family:inherit}
 .nav button svg{width:19px;height:19px}
 .nav button.on{color:var(--accent);background:var(--accent-soft)}
 /* header */
-.hd{display:flex;align-items:center;justify-content:space-between;padding:2px 0 0}
+/* THE SCREEN'S NAME STAYS. A real app keeps its header while the content moves under it, and this one scrolled its
+   own title away with the list. Sticky, on the app's own ground with the same blur the other panes use, so rows pass
+   under it instead of through it. On a computer the top nav is fixed at 58px, so the header sits under it. */
+.hd{display:flex;align-items:center;justify-content:space-between;padding:8px 0 8px;
+  position:sticky;top:0;z-index:6;
+  background:color-mix(in oklab,var(--bg) 88%,transparent);
+  -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+@media (min-width:1080px){.hd{top:58px}}
 .hd h1{margin:0;font-size:24px;font-weight:600;letter-spacing:-.3px;font-family:'Cairo'}
 .lic{display:block;font-size:10px;color:var(--txt-55);margin-top:5px}
 .live{font-size:10.5px;font-weight:600;background:var(--s3);border:1px solid var(--hair);border-radius:999px;padding:5px 10px;backdrop-filter:blur(8px);color:var(--txt-80)}
@@ -265,8 +272,12 @@ input{font-family:inherit}
    screen scrolled underneath it and its own two lines collided with whatever passed behind - the same fault the nav
    bar had at the bottom, at the other end of the screen. In the flow it takes its own space, the view starts below it
    and nothing is ever behind it, so it can stay glass. */
-.banner{margin:6px 12px 0;display:flex;align-items:center;gap:10px;
-  background:rgba(20,28,38,.94);border:1px solid var(--accent-line);border-radius:16px;padding:10px 12px;backdrop-filter:blur(20px);box-shadow:0 14px 34px rgba(0,0,0,.4)}
+/* A ROW, NOT A CARD. This was the topmost element on every screen and the last surface in the program still
+   carrying a fill, a 34px shadow and a rounded box floating over the gradient - so the first thing the eye landed on
+   was the thing that looked most generated. It is a row now: a hairline under it, the version on one side, the action
+   on the other, and no fill to lift it off the page. */
+.banner{margin:10px 0 0;display:flex;align-items:center;gap:12px;
+  background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:8px 2px;box-shadow:none;backdrop-filter:none}
 .banner .tx{flex:1;min-width:0}
 .banner .tx b{display:block;font-size:12px;color:#fff;font-weight:700}
 .banner .tx small{display:block;font-size:10.5px;color:var(--txt-55);margin-top:2px}
@@ -959,7 +970,8 @@ html[data-theme="dark"] .simtabs button.on{color:#fff !important;border-bottom-c
    for the same reason: its ground measured #091016, the darkest surface left in the app once the header band went.
    The two scrims (behind a sheet and behind the camera) stay dark on purpose: a scrim's job is to push the page back,
    and a lighter scrim over a dark page is what makes the sheet on top of it unreadable. */
-html[data-theme="dark"] .banner,
+/* .banner is not in this list any more: it is a row on the page, not a pane over it, and the glass fill here was
+   the last thing making the update notice look like a card floating above the hero. */
 html[data-theme="dark"] .sheet,
 html[data-theme="dark"] .modal-in,
 html[data-theme="dark"] .toast,
@@ -1355,7 +1367,9 @@ html[data-theme="light"] .ws .ws-out pre{background:#F7FAFE}
    rgba(0,0,0,0), 86x50, on المواد. It now takes the accent and the ink the rest of the app puts on it, which
    exist in both themes. */
 .hero-btn{font-size:15px;font-weight:700;padding:14px 30px;border-radius:12px;background:var(--accent);color:#10251F;border:none;cursor:pointer;font-family:'Cairo'}
-.fold{border-top:1px dashed var(--line);margin:8px 0 20px;position:relative}
+/* a hairline, not a dashed line: the rule separates two parts of one list, and it has no reason to look different
+   from the six hairlines under it. Dashes read as decoration, which is the thing being removed. */
+.fold{border-top:1px solid var(--line);margin:14px 0 22px;position:relative}
 .fold span{position:absolute;top:-9px;inset-inline-start:0;background:var(--bg);padding-inline-end:12px;font-size:10px;letter-spacing:.18em;color:var(--muted)}
 .second .sect-h h2{font-size:15px}
 /* A DESKTOP WINDOW, NOT THE PHONE STRETCHED. He said it at 15:02 and it is still true after the direction:
@@ -1363,6 +1377,10 @@ html[data-theme="light"] .ws .ws-out pre{background:#F7FAFE}
    columns rather than one long scroll. */
 @media (min-width:1080px){
   .view{max-width:1180px;margin:0 auto;padding:0 34px}
+  /* the rows take the height the screen has, in proportion: the list is the body of this screen, so its rows grow
+     rather than the page ending 260px short and leaving open background under the last one */
+  .srow{padding:22px 2px}
+  .hero.hero-band{padding-top:34px;padding-bottom:26px}
   .hero{display:block;max-width:860px;padding:26px 0 22px;text-align:start}
   .hero-t{font-size:46px;margin:0 0 8px}
   .hero-m{margin:0 0 18px}
@@ -1400,4 +1418,13 @@ html[data-theme="light"] .ws .ws-out pre{background:#F7FAFE}
 @media (min-width:1080px){
   .hd .live{position:fixed;top:12px;left:22px;z-index:7;margin:0;padding:5px 12px;border-radius:999px;
             background:color-mix(in oklab,var(--bg) 88%,transparent);border:1px solid var(--line);font-size:12px}
+}
+
+/* ---------- the update row's action is a word, not a pill ----------
+   The row above the hero was still carrying a filled mint button, so the screen had two accent paints before the
+   reader reached the thing the screen is for. The action stays legible as accent TEXT; the only accent FILL on the
+   screen is the hero's button. Same reason as the subject cards: one accent paint per screen, on the one action. */
+.banner .go, [data-btns="5"] .banner .go{
+  background:transparent !important; border:0 !important; box-shadow:none !important;
+  color:var(--accent) !important; padding:8px 2px !important; font-weight:800;
 }

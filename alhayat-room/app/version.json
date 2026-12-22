@@ -1,9 +1,9 @@
 {
- "version": "1.5.104",
- "webVersion": "1.5.104",
+ "version": "1.5.105",
+ "webVersion": "1.5.105",
  "date": "2026-12-22",
  "notes": {
-  "ar": "المواد: الست مواد بقوا صفوف تحت الخط، والهيرو بس هو السطح الوحيد في الشاشة.",
-  "en": "Subjects: the six subjects are rows under the rule now, and the hero is the only surface on the screen."
+  "ar": "تحديث البرنامج بقى صف على الصفحة مش كارت فوقها، والخط المتقطع بقى خط عادي، واسم الشاشة بيثبت وانت بتنزل.",
+  "en": "The update notice is a row on the page instead of a card over it, the dashed rule is a hairline, and the screen's name stays put while you scroll."
  }
 }
