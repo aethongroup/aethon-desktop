@@ -18,10 +18,15 @@
   // routes were mounted unconditionally. The mount now follows this var, and the var is absent: no
   // /maktab, no /api, no /webhook. Opening it again is a deploy that sets AH_MAKTAB to "1" and a staff
   // list in AH_STAFF - the gate itself is already in the code and was measured live on 1.5.71.
-  // TEMPORARY, ONE DEPLOY: the office is open only long enough to empty the demo desk with the
-  // admin-only reset route, and the seed is off so nothing puts the demo back. The next commit removes
-  // this var again and closes /maktab and /api for good.
-  "vars": { "AH_MAKTAB": "1", "AH_MAKTAB_SEED": "0" },
+  // THE OFFICE IS CLOSED UNTIL SOMEBODY ARMS IT, and it is closed HERE, not in the app. On 2026-12-22 the
+  // live Worker served /maktab and answered the whole inbox - staff directory, conversations, and a write
+  // attributed to u1 - to anyone with the address, because AH_MAKTAB was read only by the room and the
+  // routes were mounted unconditionally. The mount follows this var, and the var is absent: no /maktab,
+  // no /api, no /webhook. The demo desk was emptied on 2026-12-22 with the admin-only reset route, which
+  // was removed from this build afterwards: a route that empties the database is a cleaning tool, not
+  // something a centre-facing app ships. Opening the office again is a deploy that sets AH_MAKTAB to "1"
+  // and a real staff list in AH_STAFF - the gate itself is in the code and was measured live on 1.5.71.
+  "vars": {},
   // MAKTAB_DB is the inbox's database: a Durable Object with its own SQLite, not a D1. The account's ten
   // databases are all spoken for and an eleventh is refused by the API, so the inbox was given an object
   // instead - see deploy/src/maktab-db.js for why, and for the schema it creates on first use.

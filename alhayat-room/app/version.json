@@ -1,9 +1,9 @@
 {
- "version": "1.5.72",
- "webVersion": "1.5.72",
+ "version": "1.5.73",
+ "webVersion": "1.5.73",
  "date": "2026-12-22",
  "notes": {
-  "ar": "المكتب اتقفل للعالم: مفيش /maktab ولا /api على الإنتاج لحد ما يفتح بمفتاحه. البوابة اللي جوه الكود اتجرّبت قبل القفل.",
-  "en": "The office is closed to the world: no /maktab and no /api in production until it is opened with its switch. The gate in the code was measured before it was closed."
+  "ar": "المكتب اتقفل للعالم ومفيش /maktab ولا /api على الإنتاج، والبيانات التجريبية اتمسحت. البوابة جوه الكود واتجرّبت قبل القفل.",
+  "en": "The office is closed to the world: no /maktab and no /api in production, and the demo data is gone. The gate is in the code and was measured before the closure."
  }
 }

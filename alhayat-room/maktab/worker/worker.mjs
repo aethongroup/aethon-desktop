@@ -469,22 +469,6 @@ export default {
         }
       }
 
-      if (p === '/api/admin/reset-demo' && method === 'POST') {
-        /* NO DEMO IN A REAL INBOX. The seed exists so the section has something to draw on the day it is
-           switched on; the day it becomes the centre's desk, those names are other people's faces on a
-           student's screen. Admin only, and it has to be asked for in words. */
-        if (me.role !== 'admin') return refuse(403, 'admin_only');
-        const b = await request.json().catch(() => ({}));
-        if (String(b.confirm || '') !== 'EMPTY THE DESK') return refuse(400, 'confirm_required');
-        const gone = {};
-        for (const t of ['messages', 'conversations', 'contacts', 'orders', 'products', 'rules', 'users']) {
-          const n = (await one(env, `SELECT count(*) AS n FROM ${t}`)).n;
-          await run(env, `DELETE FROM ${t}`);
-          gone[t] = n;
-        }
-        return json({ ok: true, emptied: gone, settings_kept: true });
-      }
-
       if (p === '/api/inbound' && method === 'POST') {
         // inbound answers a Response when it refuses the shape (a message that names no sender) and a plain
         // object when it accepts one; wrapping the Response in json() would have made a 400 read as 200 {}.
