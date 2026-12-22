@@ -5442,3 +5442,15 @@ vendored tree has ever held assets/1/sec-l.svg; the live site answers 404 for it
 This is not a hole to fill with an invented mark. It belongs to the icon-set work: thirteen packs, each in
 its own hand, need a mark for every app id the shell carries. Until then the fetch prints it as a FINDING
 naming the packs and the ids, and the finding line is the evidence that the set is still short.
+
+## The instrument had become the thing it was measuring
+
+2026-12-22, an hour after the guard was written. The fetch demanded 26 icon files the numbered packs had
+never had and refused the build over them. The first fix measured each pack against the ids its own
+directory held - which stopped the refusal and would have stopped the fetch too: what a pack lacks is
+exactly what that measurement refuses to ask for, so the four face packs that do carry a mark for 'sec',
+and whose file the site serves, would have been left without it. The run's own FINDING named those four as
+the packs that lack it. The instrument had become the thing it was measuring.
+
+The rule: a check may use what it finds to decide what is absent, but the work it drives must still ask for
+everything the product can ask for. Absence is reported, never inferred into the request.
