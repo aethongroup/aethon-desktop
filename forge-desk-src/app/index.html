@@ -203,9 +203,9 @@ footer a{color:var(--mut)}footer #ftver{font:11px/1.4 ui-monospace,SFMono-Regula
 @font-face{font-family:'Forge Emoji';src:url('fonts/forge-emoji-6.woff2') format('woff2');font-display:swap;unicode-range:U+2600,U+2728}
 @font-face{font-family:'Forge Emoji';src:url('fonts/forge-emoji-7.woff2') format('woff2');font-display:swap;unicode-range:U+1F464,U+1F9E0}
 :root{--mono:ui-monospace,"SF Mono",Menlo,Consolas,"Liberation Mono","Courier New","Plex Arabic","Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji","Forge Emoji",monospace}
-html,body,button,input,textarea,select{font-family:var(--mono)!important;letter-spacing:0}
+html,body,button,input,textarea,select{font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Plex Arabic",sans-serif;letter-spacing:0}
 body{font-size:13px;line-height:1.5}
-*,*::before,*::after{border-radius:2px!important}
+
 #cx{background:var(--bg);background-image:repeating-linear-gradient(0deg,rgba(163,230,53,.035) 0 1px,transparent 1px 3px)}
 /* #cxtop: six rules for this element across this file, and only the LAST one wins - the effective rule is
    "#cxtop{flex-wrap:wrap;row-gap:6px;column-gap:12px;padding:8px 10px}", which sets the 12px gap between
@@ -213,31 +213,26 @@ body{font-size:13px;line-height:1.5}
    is what happened on 11 Dec when a 12px gap was added here and the render still measured 6px. Measure the
    computed gap in a browser after editing this header, not the diff. */
 #cxtop{border-bottom:1px solid var(--acc);padding:6px 10px;gap:6px;background:rgba(0,0,0,.25)}
-#cxtop::before{content:"forge@datum:~$";color:var(--acc);font-weight:700;font-size:12px;margin-inline-end:4px;white-space:nowrap}
+
 .cm{border:1px solid rgba(163,230,53,.25);background:rgba(255,255,255,.025);box-shadow:none!important;padding:8px 10px;padding-inline-start:30px;position:relative;max-width:96%;margin:6px 0}
 .cm::before{position:absolute;inset-inline-start:8px;top:8px;font-weight:700;color:var(--acc)}
-.cm.a::before,.cm.ai::before{content:"#";opacity:.7}
+
 .cm.u,.cm.me{border-style:dashed;border-color:var(--acc)}
-.cm.u::before,.cm.me::before{content:">"}
-.chip,#cxtop button,#cxbar button,.aam button{border:1px solid var(--acc)!important;background:transparent!important;color:var(--acc)!important;box-shadow:none!important;padding:5px 9px;text-transform:lowercase;transition:none}
-.chip::before{content:"[ "}
-.ov .chip::before,.ov .chip::after{content:""!important}.chip::after{content:" ]"}.chip.sm::before,.chip.sm::after,#cxsend::before,#cxsend::after,#cxat::before,#cxat::after{content:""}
+
+.chip,#cxtop button,#cxbar button,.aam button{border:1px solid var(--acc)!important;background:transparent!important;color:var(--acc)!important;box-shadow:none!important;padding:5px 9px;transition:none}
+.chip.sm::before,.chip.sm::after,#cxsend::before,#cxsend::after,#cxat::before,#cxat::after{content:""}
 .chip:active,.chip.on,#cxsend{background:var(--acc)!important;color:#121413!important}
 #cxbar{border-top:1px solid var(--acc);background:rgba(0,0,0,.3);padding:6px 8px}
 #cxin{border:1px solid rgba(163,230,53,.5)!important;background:#0c0e0d!important;color:var(--acc);caret-color:var(--acc);padding:8px 10px;padding-inline-start:26px;box-shadow:none!important}
 #cxin::placeholder{color:rgba(190,242,100,.78);opacity:1}[data-th=light] #cxin::placeholder{color:#4b6b16;opacity:1}
 .inrow{position:relative}
-.inrow::before{content:"$";position:absolute;inset-inline-start:9px;top:8px;color:var(--acc);z-index:2;pointer-events:none;animation:fcur 1.1s steps(2,start) infinite}
-@keyframes fcur{50%{opacity:.25}}
-#cxst{font-size:11px;opacity:.75}#cxst::before{content:"// "}
+
+
+#cxst{font-size:11px;opacity:.75}
 .aam,.aam *{box-shadow:none!important}
 .aam .box,.aam>div{border:1px solid var(--acc)}
-h1,h2,h3{font-weight:700;text-transform:lowercase}
-h1::before,h2::before{content:"## ";color:var(--acc)}
-/* the terminal heading marks are Forge's own look; inside the shared auth modal they read as a
-   broken login card ("## welcome back", "sign in"), so they are switched off there */
-.aam h1::before,.aam h2::before,.aam h3::before{content:none!important}
-.aam h1,.aam h2,.aam h3,.aam button{text-transform:none!important}
+h1,h2,h3{font-weight:700}
+
 :root[data-th=light] #cx,.light #cx{background-image:repeating-linear-gradient(0deg,rgba(77,124,15,.05) 0 1px,transparent 1px 3px)}
 @media (prefers-reduced-motion:reduce){.inrow::before{animation:none}}
 </style>
