@@ -84,23 +84,51 @@ jobs:
       # deploy.sh verifies the alias serves the build it just made. This asks the other question - does the
       # host serve the COMMIT this run uploaded - because a build id and a commit are two kinds of name and
       # comparing one to the other would produce a finding that is not one.
-      - name: The host serves the commit this run uploaded
+      - name: The host serves the build this run uploaded
         if: ${{ always() && success() }}
+        # THE QUESTION IS "ARE MY BYTES LIVE", AND THE COMMIT IS THE WRONG NAME TO ASK IT BY. Measured
+        # 2026-12-22 on runs 51 and 52 (51060139482, 51062731513): both deployed correctly - deploy.sh's own
+        # alias check said "DEPLOY VERIFIED: the alias serves build 0a29fdad595e" - and both went red here,
+        # because this step took WANT from `git -C site-datum rev-parse HEAD` AFTER deploy.sh had pushed its
+        # surface-record commit. HEAD was then the record commit (36627eb5, e9de6f15), which was never part of
+        # the uploaded tree; the bytes carried the stamp the tree was built with. The host answered the
+        # previous run's record commit in both, which is the one-deploy lag of a Pages build, and the step
+        # called it "the host did not serve this run's commit".
+        #
+        # So the comparison is the tree's own version.json against the served one - build id first, because
+        # the build id is what the bytes are, and the stamp second, because a stamp that disagrees with the
+        # tree is a different defect from an upload that did not land. The two are reported apart, and the
+        # elapsed seconds are printed with each, so "the edge is behind" and "the upload never arrived" stop
+        # being the same red.
         run: |
           set -e
-          WANT=$(git -C site-datum rev-parse HEAD)
+          WANT_BUILD=$(python3 -c 'import json;print(json.load(open("site-datum/version.json")).get("build",""))')
+          WANT_STAMP=$(python3 -c 'import json;print(json.load(open("site-datum/version.json")).get("source_commit",""))')
+          [ -n "$WANT_BUILD" ] || { echo "COULD-NOT-RUN: site-datum/version.json names no build, so there is nothing to ask the host for"; exit 3; }
+          echo "this run's tree names build $WANT_BUILD, stamping source_commit $WANT_STAMP"
           WINDOW=300; START=$(date +%s)
-          while :; do
+          read_doc() {
             doc=$(curl -fsSL -m 20 "https://datumhq.pages.dev/version.json?cb=$(date +%s)" 2>/dev/null || true)
-            got=$(printf '%s' "$doc" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("source_commit",""))' 2>/dev/null || true)
-            if [ "$got" = "$WANT" ]; then
-              echo "PASS: datumhq serves source_commit $got, read $(( $(date +%s) - START ))s after the upload"
-              printf '%s\n' "$doc"
-              exit 0
+            got_build=$(printf '%s' "$doc" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("build",""))' 2>/dev/null || true)
+            got_stamp=$(printf '%s' "$doc" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("source_commit",""))' 2>/dev/null || true)
+          }
+          while :; do
+            read_doc
+            elapsed=$(( $(date +%s) - START ))
+            if [ "$got_build" = "$WANT_BUILD" ]; then
+              if [ "$got_stamp" = "$WANT_STAMP" ]; then
+                echo "PASS: datumhq serves build $got_build with source_commit $got_stamp, read ${elapsed}s after the upload"
+                printf '%s\n' "$doc"
+                exit 0
+              fi
+              echo "RED: the host serves this run's build $got_build, and stamps it source_commit '$got_stamp' while the tree names '$WANT_STAMP'."
+              echo "     That is not an upload that did not land - the build id is this run's. It is a stamp the served bytes carry and the tree does not, read ${elapsed}s after the upload."
+              exit 1
             fi
-            [ $(( $(date +%s) - START )) -ge "$WINDOW" ] && break
+            [ "$elapsed" -ge "$WINDOW" ] && break
             sleep 10
           done
-          echo "RED: the host did not serve this run's commit within ${WINDOW}s. It answers source_commit '${got:-<none>}', this run uploaded $WANT."
-          echo "That is either a deploy that did not land or a version.json the build did not restamp; both are the same answer to a reader: the page on the host is not the tree that was published."
+          elapsed=$(( $(date +%s) - START ))
+          echo "RED: ${elapsed}s after the upload the host serves build '$got_build' (source_commit '$got_stamp'), and this run built build '$WANT_BUILD' (source_commit '$WANT_STAMP')."
+          echo "     The build ids differ, so this is the uploaded tree not being the one served: the upload did not land, or the edge is still handing out the previous build. It is not a stamp question."
           exit 1
