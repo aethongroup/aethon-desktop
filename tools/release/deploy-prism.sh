@@ -468,7 +468,16 @@ fi
 set -e
 case "$VHR_RC" in
   0) ;;
-  3) echo "FAIL: whether PRISM $PV has anything installable behind it could not be read, so this deploy was not judged and nothing was uploaded." >&2; exit 1 ;;
+  # A COULD-NOT-LOOK IS NOT A REFUSAL, AND THE STEP MUST SAY WHICH IT IS. This arm used to print a FAIL
+  # sentence and exit 1, so a rate-limited read of the release list arrived at the dashboard, the sweep and
+  # every reader wearing the same colour as "PRISM 1.0.155 has nothing installable behind it" - a true
+  # refusal that named the newest published release. Measured 2026-12-22 in run 50998079669: the gate's own
+  # line was "COULD NOT LOOK: the release list could not be read ((HTTP 403): API rate limit exceeded for
+  # installation ...)", and the step then said FAIL. Through gate-exit.sh the number survives into the
+  # annotation and the log, so "the gate could not look" and "the gate looked and the answer is no" are two
+  # states a reader can tell apart at 2am. It still stops the deploy, and it still fails the step: the
+  # contract settled on 2026-12-15 is that 3 is not a pass.
+  3) bash "$(dirname "$0")/gate-exit.sh" "whether PRISM $PV has anything installable behind it" 3 "$VHR_LOG"; exit 1 ;;
   *) echo "FAIL: this deploy would advertise PRISM $PV with no published Android release carrying an APK behind it, so the site would claim a build nobody can install. Publish it, or move the label back. Nothing was uploaded." >&2; exit 1 ;;
 esac
 # VERSION-FILE-ONLY EXCEPTION. The cache gate below refuses a build whose cache name is already live, because
