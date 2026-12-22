@@ -55,7 +55,9 @@ on:
       - "CORTEX Android build (rebuild over the installed app)"
       - "EON Android build and gate"
       - "FORGE Android build, gate and publish"
-      - "Build FORGE desktop"
+      # "Build FORGE desktop" was in this list, and in feed-on-release's before it, and it matches no
+      # workflow name in this repository: the only FORGE desktop workflow is the one below, forge-desktop2.yml.
+      # A trigger name that matches nothing reads as coverage while listening to nothing, so it is gone.
       - "Build FORGE desktop (Windows and Linux)"
       - "IDENT Android build, verify and publish"
       - "IDENT desktop release (parameterised)"
@@ -145,6 +147,15 @@ jobs:
       # feed with no readable generated moment, or a release list that cannot be read, falls through to
       # the full path exactly as before - the cheap answer is only allowed to be a skip when it is a
       # measurement, never when it is a guess.
+      # What this job spends of the hourly window, before it spends it. gh-budget.sh exists because the 403 at
+      # 01:11Z on 2026-12-22 could not be attributed to any lane: a static count of `gh api` sites came to a fifth
+      # of the 5,000 and the rest was loops, pagination and matrix legs. Inside a workflow the token is minted for
+      # the run, so the delta these two rows print is this job's own spend rather than a PAT's shared one.
+      - name: What this job spends of the hourly window (start)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash tools/ci/gh-budget.sh start
+
       - name: Has anything been published since the live feed was generated?
         id: gate
         env:
@@ -585,3 +596,11 @@ jobs:
             3) echo "COULD-NOT-RUN: the router deploy could not be asked (exit 3), so whether the static /latest rules move was not measured"; exit 3 ;;
             *) echo "FAIL: the router deploy dispatch was refused (exit $rc), so the /latest rules stay on the previous feed"; exit 1 ;;
           esac
+
+      # `if: always()`, because the run that overspent its window is the one whose spend is worth reading, and
+      # a job that failed before this step would otherwise report nothing at all.
+      - name: What this job spends of the hourly window (end)
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash tools/ci/gh-budget.sh end
