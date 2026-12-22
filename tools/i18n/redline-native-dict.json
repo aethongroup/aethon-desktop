@@ -1,0 +1,651 @@
+{
+ "note": "REDLINE's languages are not a pack directory. object Tr in the Android app carries the maps, keyed by language tag with the English text as the key, and Tr.t(s) looks a string up; codes() offers MAPS.keys plus en, and isRtl() carries its own RTL set. This record is the measurement of that surface, taken from the file itself and kept here because the repository it lives in is private and a lane without access must still be able to read the row rather than read a zero. It is a measurement with its provenance: when the file is readable the census tool re-measures and this record is only the fallback.",
+ "surface": "REDLINE",
+ "repo": "aethongroup/overdrive",
+ "file": "android/app/src/main/java/group/aethon/overdrive/Tr.kt",
+ "commit": "65820bd176f477c35cd87f9d886db600ea0fc4b2",
+ "blob_sha1": "0101393a75ecc49625df2e7559f24210bd11c75f",
+ "bytes": 1314438,
+ "measured_at": "2026-12-22",
+ "tool": "tools/i18n/redline-tr-census.py",
+ "maps": 97,
+ "english_keys": 218,
+ "cells": 21146,
+ "fallback_cells": 1419,
+ "keys_min": 172,
+ "keys_max": 218,
+ "complete_maps": [
+  "ar"
+ ],
+ "hand_written_by_person": [
+  "ar"
+ ],
+ "hand_written_note": "ar is hand-written, not machine: it is the only map that carries all 218 keys, and the product owner's own account of the app says the Arabic was written by a person while the rest came from the same machine set as the site. That is why it belongs in a reviewed count - it is one of the few surfaces in this fleet a person actually wrote.",
+ "worst_fallback": [
+  [
+   "sn",
+   46
+  ],
+  [
+   "ko",
+   45
+  ],
+  [
+   "la",
+   45
+  ],
+  [
+   "ky",
+   44
+  ],
+  [
+   "ny",
+   44
+  ],
+  [
+   "xh",
+   44
+  ],
+  [
+   "am",
+   43
+  ],
+  [
+   "ceb",
+   43
+  ],
+  [
+   "cy",
+   43
+  ],
+  [
+   "fy",
+   43
+  ]
+ ],
+ "limits": "Reads the source, not the app: a map that is present but wrong reads as present. It cannot tell a hand-written value from a machine one inside a map - that is per-cell and the Kotlin file does not say. Two shapes are understood (val X = mapOf( and val X by lazy { mapOf(); a third would exit 3 rather than report a number.",
+ "rows": [
+  {
+   "tag": "af",
+   "keys": 215,
+   "fallback": 3,
+   "origin": "machine"
+  },
+  {
+   "tag": "am",
+   "keys": 175,
+   "fallback": 43,
+   "origin": "machine"
+  },
+  {
+   "tag": "ar",
+   "keys": 218,
+   "fallback": 0,
+   "origin": "hand-written"
+  },
+  {
+   "tag": "az",
+   "keys": 215,
+   "fallback": 3,
+   "origin": "machine"
+  },
+  {
+   "tag": "be",
+   "keys": 215,
+   "fallback": 3,
+   "origin": "machine"
+  },
+  {
+   "tag": "bg",
+   "keys": 215,
+   "fallback": 3,
+   "origin": "machine"
+  },
+  {
+   "tag": "bn",
+   "keys": 215,
+   "fallback": 3,
+   "origin": "machine"
+  },
+  {
+   "tag": "bs",
+   "keys": 215,
+   "fallback": 3,
+   "origin": "machine"
+  },
+  {
+   "tag": "ca",
+   "keys": 215,
+   "fallback": 3,
+   "origin": "machine"
+  },
+  {
+   "tag": "ceb",
+   "keys": 175,
+   "fallback": 43,
+   "origin": "machine"
+  },
+  {
+   "tag": "cs",
+   "keys": 215,
+   "fallback": 3,
+   "origin": "machine"
+  },
+  {
+   "tag": "cy",
+   "keys": 175,
+   "fallback": 43,
+   "origin": "machine"
+  },
+  {
+   "tag": "da",
+   "keys": 215,
+   "fallback": 3,
+   "origin": "machine"
+  },
+  {
+   "tag": "de",
+   "keys": 215,
+   "fallback": 3,
+   "origin": "machine"
+  },
+  {
+   "tag": "el",
+   "keys": 215,
+   "fallback": 3,
+   "origin": "machine"
+  },
+  {
+   "tag": "eo",
+   "keys": 215,
+   "fallback": 3,
+   "origin": "machine"
+  },
+  {
+   "tag": "es",
+   "keys": 215,
+   "fallback": 3,
+   "origin": "machine"
+  },
+  {
+   "tag": "et",
+   "keys": 215,
+   "fallback": 3,
+   "origin": "machine"
+  },
+  {
+   "tag": "eu",
+   "keys": 215,
+   "fallback": 3,
+   "origin": "machine"
+  },
+  {
+   "tag": "fa",
+   "keys": 215,
+   "fallback": 3,
+   "origin": "machine"
+  },
+  {
+   "tag": "fi",
+   "keys": 215,
+   "fallback": 3,
+   "origin": "machine"
+  },
+  {
+   "tag": "fr",
+   "keys": 215,
+   "fallback": 3,
+   "origin": "machine"
+  },
+  {
+   "tag": "fy",
+   "keys": 175,
+   "fallback": 43,
+   "origin": "machine"
+  },
+  {
+   "tag": "ga",
+   "keys": 175,
+   "fallback": 43,
+   "origin": "machine"
+  },
+  {
+   "tag": "gl",
+   "keys": 215,
+   "fallback": 3,
+   "origin": "machine"
+  },
+  {
+   "tag": "gu",
+   "keys": 215,
+   "fallback": 3,
+   "origin": "machine"
+  },
+  {
+   "tag": "ha",
+   "keys": 215,
+   "fallback": 3,
+   "origin": "machine"
+  },
+  {
+   "tag": "haw",
+   "keys": 215,
+   "fallback": 3,
+   "origin": "machine"
+  },
+  {
+   "tag": "he",
+   "keys": 215,
+   "fallback": 3,
+   "origin": "machine"
+  },
+  {
+   "tag": "hi",
+   "keys": 175,
+   "fallback": 43,
+   "origin": "machine"
+  },
+  {
+   "tag": "hr",
+   "keys": 215,
+   "fallback": 3,
+   "origin": "machine"
+  },
+  {
+   "tag": "ht",
+   "keys": 215,
+   "fallback": 3,
+   "origin": "machine"
+  },
+  {
+   "tag": "hu",
+   "keys": 215,
+   "fallback": 3,
+   "origin": "machine"
+  },
+  {
+   "tag": "hy",
+   "keys": 215,
+   "fallback": 3,
+   "origin": "machine"
+  },
+  {
+   "tag": "id",
+   "keys": 215,
+   "fallback": 3,
+   "origin": "machine"
+  },
+  {
+   "tag": "ig",
+   "keys": 175,
+   "fallback": 43,
+   "origin": "machine"
+  },
+  {
+   "tag": "is",
+   "keys": 215,
+   "fallback": 3,
+   "origin": "machine"
+  },
+  {
+   "tag": "it",
+   "keys": 215,
+   "fallback": 3,
+   "origin": "machine"
+  },
+  {
+   "tag": "ja",
+   "keys": 215,
+   "fallback": 3,
+   "origin": "machine"
+  },
+  {
+   "tag": "ka",
+   "keys": 215,
+   "fallback": 3,
+   "origin": "machine"
+  },
+  {
+   "tag": "kk",
+   "keys": 175,
+   "fallback": 43,
+   "origin": "machine"
+  },
+  {
+   "tag": "km",
+   "keys": 175,
+   "fallback": 43,
+   "origin": "machine"
+  },
+  {
+   "tag": "kn",
+   "keys": 215,
+   "fallback": 3,
+   "origin": "machine"
+  },
+  {
+   "tag": "ko",
+   "keys": 173,
+   "fallback": 45,
+   "origin": "machine"
+  },
+  {
+   "tag": "ku",
+   "keys": 175,
+   "fallback": 43,
+   "origin": "machine"
+  },
+  {
+   "tag": "ky",
+   "keys": 174,
+   "fallback": 44,
+   "origin": "machine"
+  },
+  {
+   "tag": "la",
+   "keys": 173,
+   "fallback": 45,
+   "origin": "machine"
+  },
+  {
+   "tag": "lb",
+   "keys": 175,
+   "fallback": 43,
+   "origin": "machine"
+  },
+  {
+   "tag": "lo",
+   "keys": 175,
+   "fallback": 43,
+   "origin": "machine"
+  },
+  {
+   "tag": "lt",
+   "keys": 215,
+   "fallback": 3,
+   "origin": "machine"
+  },
+  {
+   "tag": "lv",
+   "keys": 215,
+   "fallback": 3,
+   "origin": "machine"
+  },
+  {
+   "tag": "mg",
+   "keys": 215,
+   "fallback": 3,
+   "origin": "machine"
+  },
+  {
+   "tag": "mk",
+   "keys": 215,
+   "fallback": 3,
+   "origin": "machine"
+  },
+  {
+   "tag": "ml",
+   "keys": 215,
+   "fallback": 3,
+   "origin": "machine"
+  },
+  {
+   "tag": "mn",
+   "keys": 175,
+   "fallback": 43,
+   "origin": "machine"
+  },
+  {
+   "tag": "mr",
+   "keys": 215,
+   "fallback": 3,
+   "origin": "machine"
+  },
+  {
+   "tag": "ms",
+   "keys": 215,
+   "fallback": 3,
+   "origin": "machine"
+  },
+  {
+   "tag": "mt",
+   "keys": 215,
+   "fallback": 3,
+   "origin": "machine"
+  },
+  {
+   "tag": "my",
+   "keys": 215,
+   "fallback": 3,
+   "origin": "machine"
+  },
+  {
+   "tag": "ne",
+   "keys": 215,
+   "fallback": 3,
+   "origin": "machine"
+  },
+  {
+   "tag": "nl",
+   "keys": 215,
+   "fallback": 3,
+   "origin": "machine"
+  },
+  {
+   "tag": "no",
+   "keys": 215,
+   "fallback": 3,
+   "origin": "machine"
+  },
+  {
+   "tag": "ny",
+   "keys": 174,
+   "fallback": 44,
+   "origin": "machine"
+  },
+  {
+   "tag": "pa",
+   "keys": 215,
+   "fallback": 3,
+   "origin": "machine"
+  },
+  {
+   "tag": "pl",
+   "keys": 214,
+   "fallback": 4,
+   "origin": "machine"
+  },
+  {
+   "tag": "ps",
+   "keys": 175,
+   "fallback": 43,
+   "origin": "machine"
+  },
+  {
+   "tag": "pt",
+   "keys": 215,
+   "fallback": 3,
+   "origin": "machine"
+  },
+  {
+   "tag": "ro",
+   "keys": 215,
+   "fallback": 3,
+   "origin": "machine"
+  },
+  {
+   "tag": "ru",
+   "keys": 215,
+   "fallback": 3,
+   "origin": "machine"
+  },
+  {
+   "tag": "rw",
+   "keys": 175,
+   "fallback": 43,
+   "origin": "machine"
+  },
+  {
+   "tag": "sd",
+   "keys": 175,
+   "fallback": 43,
+   "origin": "machine"
+  },
+  {
+   "tag": "si",
+   "keys": 175,
+   "fallback": 43,
+   "origin": "machine"
+  },
+  {
+   "tag": "sk",
+   "keys": 215,
+   "fallback": 3,
+   "origin": "machine"
+  },
+  {
+   "tag": "sl",
+   "keys": 215,
+   "fallback": 3,
+   "origin": "machine"
+  },
+  {
+   "tag": "sm",
+   "keys": 215,
+   "fallback": 3,
+   "origin": "machine"
+  },
+  {
+   "tag": "sn",
+   "keys": 172,
+   "fallback": 46,
+   "origin": "machine"
+  },
+  {
+   "tag": "so",
+   "keys": 175,
+   "fallback": 43,
+   "origin": "machine"
+  },
+  {
+   "tag": "sq",
+   "keys": 175,
+   "fallback": 43,
+   "origin": "machine"
+  },
+  {
+   "tag": "sr",
+   "keys": 175,
+   "fallback": 43,
+   "origin": "machine"
+  },
+  {
+   "tag": "sv",
+   "keys": 215,
+   "fallback": 3,
+   "origin": "machine"
+  },
+  {
+   "tag": "sw",
+   "keys": 215,
+   "fallback": 3,
+   "origin": "machine"
+  },
+  {
+   "tag": "ta",
+   "keys": 215,
+   "fallback": 3,
+   "origin": "machine"
+  },
+  {
+   "tag": "te",
+   "keys": 215,
+   "fallback": 3,
+   "origin": "machine"
+  },
+  {
+   "tag": "tg",
+   "keys": 215,
+   "fallback": 3,
+   "origin": "machine"
+  },
+  {
+   "tag": "th",
+   "keys": 215,
+   "fallback": 3,
+   "origin": "machine"
+  },
+  {
+   "tag": "tl",
+   "keys": 175,
+   "fallback": 43,
+   "origin": "machine"
+  },
+  {
+   "tag": "tr",
+   "keys": 215,
+   "fallback": 3,
+   "origin": "machine"
+  },
+  {
+   "tag": "uk",
+   "keys": 215,
+   "fallback": 3,
+   "origin": "machine"
+  },
+  {
+   "tag": "ur",
+   "keys": 215,
+   "fallback": 3,
+   "origin": "machine"
+  },
+  {
+   "tag": "uz",
+   "keys": 215,
+   "fallback": 3,
+   "origin": "machine"
+  },
+  {
+   "tag": "vi",
+   "keys": 215,
+   "fallback": 3,
+   "origin": "machine"
+  },
+  {
+   "tag": "xh",
+   "keys": 174,
+   "fallback": 44,
+   "origin": "machine"
+  },
+  {
+   "tag": "yi",
+   "keys": 175,
+   "fallback": 43,
+   "origin": "machine"
+  },
+  {
+   "tag": "yo",
+   "keys": 215,
+   "fallback": 3,
+   "origin": "machine"
+  },
+  {
+   "tag": "zh-CN",
+   "keys": 215,
+   "fallback": 3,
+   "origin": "machine"
+  },
+  {
+   "tag": "zh-TW",
+   "keys": 215,
+   "fallback": 3,
+   "origin": "machine"
+  },
+  {
+   "tag": "zu",
+   "keys": 215,
+   "fallback": 3,
+   "origin": "machine"
+  }
+ ]
+}

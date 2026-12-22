@@ -1,0 +1,77 @@
+{
+ "note": "Where each product states a number of languages, and which directories would honour it. A claim with no pack directory is a failure, not a skip. Authored 2026-12-22 from a test-unit audit that found FORGE claiming 98 languages while its desk tree ships none. A product with no number in its copy is listed with its packs so the run says so out loud instead of skipping it. REDLINE was added on 2026-12-22 with a native dictionary surface: a census that only counts pack directories reads 95 languages as zero, and that number was about to order a rewrite of a working system.",
+ "products": [
+  {
+   "name": "LUCID",
+   "claim_files": [
+    "lucid-web/index.html"
+   ],
+   "pack_dirs": [
+    "lucid-web/i18n"
+   ]
+  },
+  {
+   "name": "PRISM",
+   "claim_files": [
+    "prism/desk-src/app/index.html"
+   ],
+   "pack_dirs": [
+    "prism/desk-src/app/i18n"
+   ]
+  },
+  {
+   "name": "CORTEX",
+   "claim_files": [],
+   "pack_dirs": [
+    "cortex/desk-src/app/i18n",
+    "cortex/site-src/public/i18n"
+   ]
+  },
+  {
+   "name": "EON",
+   "claim_files": [
+    "eon-android-src/www/index.html"
+   ],
+   "pack_dirs": [
+    "eon-android-src/www/i18n"
+   ]
+  },
+  {
+   "name": "IDENT",
+   "claim_files": [
+    "ident-web/index.html"
+   ],
+   "pack_dirs": [
+    "ident-web/i18n"
+   ]
+  },
+  {
+   "name": "SENTRIX",
+   "claim_files": [
+    "sentrix-desk-src/public/index.html"
+   ],
+   "pack_dirs": [
+    "sentrix-desk-src/public/i18n"
+   ]
+  },
+  {
+   "name": "FORGE",
+   "claim_files": [
+    "https://aethonforge.pages.dev/"
+   ],
+   "pack_dirs": [
+    "forge-desk-src/app/i18n"
+   ],
+   "note": "the served site carries fifteen packs under /i18n/; the desk tree carries no pack directory at all"
+  },
+  {
+   "name": "REDLINE",
+   "claim_files": [],
+   "pack_dirs": [],
+   "native_dict": [
+    "../overdrive/android/app/src/main/java/group/aethon/overdrive/Tr.kt"
+   ],
+   "note": "its languages are not a pack directory: object Tr in the Android app carries the maps, keyed by language tag with the English text as the key, and Tr.t(s) looks a string up. Arabic is hand-written; the other maps are machine, from the same set as the site. The app resolves device tag, then base tag, then English, and carries its own RTL set and picker. Not to be rewritten into packs - measured, not moved."
+  }
+ ]
+}
