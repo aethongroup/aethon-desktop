@@ -160,7 +160,12 @@ if (unread.length) {
   L.push('');
 }
 
+/* THE LIMIT GOES ABOVE THE NUMBERS, AND THE NUMBERS CARRY IT TOO. A reader who skips straight to the
+   tables must still have been told what they do not cover, so the sentence is repeated here as a label
+   rather than left in the section above where a scanner would pass it. */
 L.push('## Requests per hour, per zone');
+L.push('');
+L.push('_Read with the limit above: these are zone numbers only. A 429 refused at the workers.dev edge is not among them._');
 L.push('');
 if (!zoneRows.length) L.push('_no zone was read_');
 for (const z of zoneRows) {
@@ -196,6 +201,8 @@ for (const z of zoneRows) {
 }
 
 L.push('## Workers invocations, by script, per hour');
+L.push('');
+L.push('_Read with the same limit: a request the edge refused never became an invocation, so it is not counted here either._');
 L.push('');
 if (!inv.length) L.push('_the account\'s invocations were not read_');
 else {
