@@ -396,12 +396,16 @@ window.APPICON = appIcon;
 const I = {
   room: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 20V9.5L12 4l9 5.5V20"/><path d="M9 20v-6h6v6"/></svg>',
   book: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H19v18H6.5A2.5 2.5 0 0 1 4 18.5z"/><path d="M8 7h7M8 11h7"/></svg>',
-  chart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 19V5"/><path d="M4 19h16"/><path d="M8 16v-4M12.5 16V8M17 16v-6"/></svg>',
+  /* and the progress icon was an axis with three bars hanging off it, which at 19px read as the letters لا; it is
+     four bars on a baseline now, which is what a progress chart looks like without any letters in it */
+  chart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M5 19v-5M9.7 19V9.5M14.3 19v-7M19 19V5"/></svg>',
   gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M18.4 5.6l-1.6 1.6M7.2 16.8l-1.6 1.6"/></svg>',
   back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M14 6l-6 6 6 6"/></svg>',
   chev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M10 6l6 6-6 6"/></svg>',
   play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5l11 7-11 7z"/></svg>',
-  code: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M9 8l-4 4 4 4M15 8l4 4-4 4"/></svg>',
+  /* the code icon was two angle brackets on their own, which read as the literal characters ‹ › in the nav; it is a
+     terminal window with a prompt and a cursor now, which reads as a program at 19px */
+  code: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="15" rx="3"/><path d="M7.5 9.5l2.6 2.6-2.6 2.6"/><path d="M13 15h3.6"/></svg>',
   send: '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M3 11.5 21 3l-6.5 18-3.2-7.3z"/></svg>'
 };
 /* The two chevrons, named by what they mean rather than by where they point, because where they point
@@ -470,7 +474,8 @@ function nav() {
   ];
   const active = state.route === "classroom" ? "subjects"
     : state.route.startsWith("lesson") || state.route.startsWith("subject") ? "subjects" : state.route;
-  document.getElementById("nav").innerHTML = items.map(([r, ic, k]) =>
+  document.getElementById("nav").innerHTML = `<span class="nav-mark" aria-hidden="true"><img src="brand/alhayat-mark-96.png" alt=""></span>`
+    + items.map(([r, ic, k]) =>
     `<button data-nav="${r}" class="${active === r ? "on" : ""}">${ic}<span>${t(k)}</span></button>`).join("");
 }
 
@@ -1092,7 +1097,6 @@ function viewProgress() {
       <div class="hero-k">${escH(t("progress_hint"))}</div>
       <h2 class="hero-t">${pct}%</h2>
       <div class="hero-m">${o.done} ${t("of")} ${o.total} ${t("lessons")} · ${o.exDone} ${t("of")} ${o.exTotal} ${t("exercises")}</div>
-      <div class="hero-act"><button class="hero-btn" ${target ? `data-go="lesson/${target.lesson.id}"` : `data-go="subjects"`}>${target ? escH(t("resume")) : escH(t("all_done"))}</button></div>
     </div>
     <aside class="hero-side">
       <div class="hs"><b>${o.minsLeft}</b><small>${t("mins_left")}</small></div>
@@ -1100,36 +1104,38 @@ function viewProgress() {
     </aside>
   </section>
   <div class="fold"><span>${t("under_rule_progress")}</span></div>`;
-  return `<div class="hd"><div><h1>${t("progress")}</h1></div></div>
+  const CHEV = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M15 5 L8 12 L15 19"/></svg>`;
+  /* THE RECORD IS A LIST OF ROWS, the same shape المواد has: one surface on the screen (the percentage), then the
+     subjects as rows and the finished lessons as rows under the same hairlines. The cards carried a bar, the unit
+     breakdown and two buttons each, which is six repeats of chrome on a screen whose whole job is one number. The
+     units still exist - they are on the subject screen, where a unit is something you can act on. */
+  return `<div class="hd"><div><h1>${t("progress")}</h1></div>
+    ${target ? `<button class="hd-act" data-go="lesson/${target.lesson.id}">${escH(t("resume"))}</button>` : ""}</div>
   ${hero}
   <div class="second one">
-  <section class="sect subgrid"><div class="sect-h"><h2>${t("subjects")}</h2><span>${o.done}/${o.total} ${t("lessons")}</span></div>
+  <section class="sect srows">
   ${window.CONTENT.subjects.map((s) => {
     const d = subjDetail(s);
-    return `<div class="subcard">
-      <div class="subcard-h">
-        <span class="ic p${s.id}">${window.APPICON(s.id, 30) || s.code}</span>
-        <div class="tx"><b dir="auto">${tt(s.name)}</b><small>${d.done} ${t("of")} ${d.total} ${t("lessons")} · ${d.exDone} ${t("of")} ${d.exTotal} ${t("exercises")}</small></div>
-        <span class="pct">${d.pct}%</span>
+    return `<div class="srow" data-go="subject/${s.id}">
+      <span class="ic p${s.id}">${window.APPICON(s.id, 28) || s.code}</span>
+      <div class="tx">
+        <b dir="auto">${tt(s.name)}</b>
+        <small dir="auto">${d.done} ${t("of")} ${d.total} ${t("lessons")} · ${d.exDone} ${t("of")} ${d.exTotal} ${t("exercises")}</small>
+        <em dir="auto">${d.next ? t("next_lesson") + ": " + tt(d.next.title) : t("all_done")}</em>
       </div>
-      <div class="bar"><i style="width:${d.pct}%"></i></div>
-      ${s.units.map((u) => {
-        const ls = u.lessons;
-        const dn = ls.filter((l) => lessonDone(l) === 1).length;
-        const pc = Math.round((dn / ls.length) * 100);
-        return `<div class="urow"><span class="ut" dir="auto">${tt(u.title)}</span>
-          <span class="ubar"><i style="width:${pc}%"></i></span>
-          <span class="un">${dn}/${ls.length}</span></div>`;
-      }).join("")}
-      <div class="sline"><span>${t("next_lesson")}</span><b dir="auto">${d.next ? tt(d.next.title) : t("all_done")}</b></div>
-      ${d.next ? `<div class="sbtns"><button class="btn-sm quiet" data-go="lesson/${d.next.id}">${t("resume")}</button>
-        <button class="btn-sm plain" data-go="subject/${s.id}">${t("all_lessons")}</button></div>` : ""}
+      <span class="pct">${d.pct}%</span>
+      <span class="srow-go" aria-hidden="true">${CHEV}</span>
     </div>`;
   }).join("")}</section>
   <section class="sect"><div class="sect-h"><h2>${t("lessons_done")}</h2><span>${doneAll.length}</span></div>
-    ${doneAll.length ? doneAll.map((l) => `<div class="les done" style="margin-top:8px" data-go="lesson/${l.id}"><span class="no">✓</span><span class="tt"><b dir="auto">${tt(l.title)}</b><small>${l.ex.length} ${t("exercises")} · ${l.mins} ${t("minutes")}</small></span></div>`).join("")
-      : `<div class="card"><b class="cont-t" style="font-size:13px">${t("nothing_done")}</b>
-         <small style="display:block;margin-top:4px;font-size:11px;color:var(--txt-55)">${t("nothing_done_hint")}</small></div>`}
+    <div class="srows">
+    ${doneAll.length ? doneAll.map((l) => `<div class="srow" data-go="lesson/${l.id}">
+      <span class="ic done-ic" aria-hidden="true">✓</span>
+      <div class="tx"><b dir="auto">${tt(l.title)}</b><small>${l.ex.length} ${t("exercises")} · ${l.mins} ${t("minutes")}</small></div>
+      <span class="srow-go" aria-hidden="true">${CHEV}</span>
+    </div>`).join("")
+      : `<div class="srow" style="cursor:default"><div class="tx"><b style="font-weight:600;color:var(--txt-55)">${t("nothing_done")}</b><small>${t("nothing_done_hint")}</small></div></div>`}
+    </div>
   </section>
   </div>`;
 }

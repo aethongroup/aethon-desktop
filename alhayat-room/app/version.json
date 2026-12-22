@@ -1,9 +1,9 @@
 {
- "version": "1.5.108",
- "webVersion": "1.5.108",
+ "version": "1.5.110",
+ "webVersion": "1.5.110",
  "date": "2026-12-22",
  "notes": {
-  "ar": "علامة البرنامج بقت في هيدر كل شاشة.",
-  "en": "The program's mark is in every screen's header."
+  "ar": "أيقونتين جداد للكورس وتقدمي، وعلامة البرنامج في شريط التابات على الكمبيوتر، والإشعار جوه الهامش.",
+  "en": "Two new icons for the course and progress tabs, the mark in the nav row on a computer, and the update row inside the content margin."
  }
 }

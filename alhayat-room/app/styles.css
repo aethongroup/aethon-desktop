@@ -123,6 +123,14 @@ input{font-family:inherit}
    One rule rather than seven edits, so no screen can be the one that forgot it. */
 .hd h1::before{content:"";display:inline-block;width:22px;height:22px;margin-inline-end:9px;vertical-align:-4px;
   background:url(brand/alhayat-mark-96.png) center/contain no-repeat}
+/* on a computer the mark belongs in the nav row, which is the row that has the room; the phone's nav is at the bottom,
+   so there it stays beside the screen's name where the reader is looking */
+.nav-mark{display:none}
+@media (min-width:1080px){
+  .hd h1::before{display:none}
+  .nav-mark{display:flex;align-items:center;margin-inline-end:10px}
+  .nav-mark img{width:22px;height:22px;display:block}
+}
 /* the screen's one action, in the header, where the hand already is */
 /* In a right-to-left header the leading edge IS the right one, so the action sits beside the name rather than at the
    far end of a 1120px column, where it read as stranded and 900px away from the thing it acts on. */
@@ -288,7 +296,7 @@ input{font-family:inherit}
    carrying a fill, a 34px shadow and a rounded box floating over the gradient - so the first thing the eye landed on
    was the thing that looked most generated. It is a row now: a hairline under it, the version on one side, the action
    on the other, and no fill to lift it off the page. */
-.banner{margin:10px auto 0;max-width:1120px;display:flex;align-items:center;gap:12px;justify-content:space-between;
+.banner{margin:10px 18px 0;display:flex;align-items:center;gap:12px;justify-content:space-between;
   background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:8px 2px;box-shadow:none;backdrop-filter:none}
 .banner .tx{flex:1;min-width:0}
 .banner .tx b{display:block;font-size:12px;color:#fff;font-weight:700}
@@ -557,7 +565,7 @@ body.gated .view{padding-bottom:24px}
   .langs{flex-wrap:wrap;overflow:visible}
   .sim .simtools button{font-size:11px;padding:7px 11px}
   .nav{left:50%;transform:translateX(-50%);max-width:720px;width:calc(100% - 64px)}
-  .banner{max-width:1120px;margin:10px auto 0}
+  .banner{max-width:980px;margin:10px auto 0;padding:8px 0}
 }
 @media (min-width: 1280px){
   .view{max-width:1280px}
@@ -1357,7 +1365,8 @@ html[data-theme="light"] .ws .ws-out pre{background:#F7FAFE}
 .classrow p{margin:0;font-size:11.5px;color:var(--txt-70);line-height:1.6}
 .classrow .btn-sm{grid-row:1 / span 2;grid-column:2;align-self:center;width:auto;padding:9px 16px}
 @media(max-width:560px){.classrow{grid-template-columns:1fr}.classrow .btn-sm{grid-row:auto;grid-column:1;justify-self:start;margin-top:6px}}
-.hero-side{display:flex;gap:26px;flex-wrap:wrap;padding-bottom:6px;justify-content:flex-end}
+.hero-side{display:flex;gap:26px;flex-wrap:nowrap;padding-bottom:6px;justify-content:flex-start}
+.hero-side .hs{flex:0 0 auto}
 .hero-side .hs{display:flex;flex-direction:column;gap:2px}
 .hero-side .hs b{font-family:'JetBrains Mono';font-size:19px;font-weight:700;color:var(--txt)}
 .hero-side .hs b span{font-size:12px;color:var(--txt-55)}
@@ -1392,6 +1401,9 @@ html[data-theme="light"] .ws .ws-out pre{background:#F7FAFE}
 .fold{border-top:1px solid var(--line);margin:14px 0 20px;padding-top:8px}
 .fold span{display:block;font-size:10px;letter-spacing:.18em;color:var(--muted)}
 .second .sect-h h2{font-size:15px}
+/* the section's count sits beside its title, not at the far end of the row: a bare «0» alone at the left edge of a
+   980px screen belongs to nothing. Same rule the header already follows - a number next to the word it counts. */
+.sect .sect-h{justify-content:flex-start;gap:10px}
 /* A DESKTOP WINDOW, NOT THE PHONE STRETCHED. He said it at 15:02 and it is still true after the direction:
    at 1440 the hero gets a band of its own with the room state beside it, and what is below the line is two
    columns rather than one long scroll. */
@@ -1451,3 +1463,6 @@ html[data-theme="light"] .ws .ws-out pre{background:#F7FAFE}
   background:transparent !important; border:0 !important; box-shadow:none !important;
   color:var(--accent) !important; padding:8px 2px !important; font-weight:800;
 }
+
+/* a finished lesson's tick, in the row's own tile: neutral, because the accent on this screen is the one action */
+.srow .ic.done-ic{background:transparent;border:1px solid var(--line);color:var(--txt-55);font-size:13px}
