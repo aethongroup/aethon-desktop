@@ -1,9 +1,9 @@
 {
- "version": "1.5.121",
- "webVersion": "1.5.121",
+ "version": "1.5.122",
+ "webVersion": "1.5.122",
  "date": "2026-12-22",
  "notes": {
-  "ar": "شاشة الفصول بقت تحت هيدر البرنامج مش فوقه.",
-  "en": "The classroom screen sits under the app header now, not over it."
+  "ar": "شاشة الفصول بقت على نفس عمود المحتوى زي باقي الشاشات.",
+  "en": "The classroom screen takes the same content column as every other screen."
  }
 }

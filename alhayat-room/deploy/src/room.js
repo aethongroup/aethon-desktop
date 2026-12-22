@@ -2,6 +2,14 @@
    Clients hold an SSE stream open on /events and post to /send. */
 import { ROOM_HANDLERS, routeOf } from "./routes.js";
 
+/* ---------- the retention rule ----------
+   One year untouched and the account is MARKED, not deleted: `dormant: true` plus the date, with the name, the PIN
+   hash and the progress left where they are. Deletion is the one thing here that cannot be undone, and a student who
+   comes back after thirteen months should find his work, not an apology. The page says this before it applies - the
+   sentence is in the privacy text, and this code shipped in the same commit as that sentence. */
+const RETENTION_MS = 365 * 24 * 60 * 60 * 1000;
+const SWEEP_EVERY_MS = 24 * 60 * 60 * 1000;
+
 const MAX_HISTORY = 60;
 const MAX_GMSGS = 60;
 const ALIVE_MS = 40000;
@@ -43,6 +51,26 @@ export class Room {
     if (this.history === null) this.history = (await this.ctx.storage.get("history")) || [];
   }
 
+  /* MARK, NEVER DELETE. Runs at most once a day, and only touches accounts whose lastSeen is older than a year. */
+  async sweepDormant() {
+    const now = Date.now();
+    const last = Number(await this.ctx.storage.get("sweepAt")) || 0;
+    if (now - last < SWEEP_EVERY_MS) return;
+    await this.ctx.storage.put("sweepAt", now);
+    const all = await this.ctx.storage.list({ prefix: "acc:" });
+    let marked = 0;
+    for (const [key, acc] of all) {
+      if (!acc || acc.dormant) continue;
+      const seen = Number(acc.lastSeen) || 0;
+      if (!seen || now - seen < RETENTION_MS) continue;
+      acc.dormant = true;
+      acc.dormantAt = now;
+      await this.ctx.storage.put(key, acc);
+      marked++;
+    }
+    if (marked) await this.ctx.storage.put("dormantMarked", Number(await this.ctx.storage.get("dormantMarked") || 0) + marked);
+  }
+
   prune() {
     const now = Date.now();
     let changed = false;
@@ -82,6 +110,7 @@ export class Room {
   async fetch(request) {
     await this.ensure();
     this.prune();
+    this.sweepDormant().catch(() => {});   // throttled to once a day inside; a failure must never fail the request
     const url = new URL(request.url);
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: this.cors() });
     /* dispatch is keyed on the one route list, never on a hand-written chain */

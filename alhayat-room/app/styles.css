@@ -380,8 +380,8 @@ html[data-theme="light"] .banner .go.ghost{color:var(--accent-strong)}
    its three numbers at the far left, and 400px of nothing between them. That is what "content that does not fill the
    screen" looks like from the inside - not empty space at the bottom, but a column with no width. One measure, centred,
    and everything on every screen takes it. */
-#view > .hd, #view > .hero, #view > .fold, #view > .sect, #view > .classrow, #view > .second{max-width:980px;margin-inline:auto}
-@media (min-width:1080px){#view > .hd, #view > .hero, #view > .fold, #view > .sect, #view > .classrow{width:100%}}
+#view > .hd, #view > .hero, #view > .fold, #view > .sect, #view > .classrow, #view > .second, #view > .classfit{max-width:980px;margin-inline:auto}
+@media (min-width:1080px){#view > .hd, #view > .hero, #view > .fold, #view > .sect, #view > .classrow, #view > .classfit{width:100%}}
 
 /* the list is a grid of rows that fills the width on a computer, and one column on a phone */
 .srows{display:grid;grid-template-columns:1fr;column-gap:44px}
