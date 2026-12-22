@@ -62,7 +62,7 @@ async function settings(env) {
 }
 
 const CONV_SELECT = `
-  SELECT c.*, ct.name AS c_name, ct.handle AS c_handle, ct.tags AS c_tags, ct.city AS c_city,
+  SELECT c.*, ct.name AS c_name, ct.name_ar AS c_name_ar, ct.handle AS c_handle, ct.tags AS c_tags, ct.city AS c_city,
          ct.note AS c_note, ct.since AS c_since,
          u.name AS a_name, u.initials AS a_initials, u.color AS a_color,
          (SELECT body FROM messages m WHERE m.conversation_id = c.id ORDER BY m.created_at DESC LIMIT 1) AS last_body,
@@ -77,7 +77,7 @@ function convRow(r) {
   return {
     id: r.id, channel: r.channel, status: r.status, unread: r.unread, priority: r.priority, subject: r.subject,
     last_at: r.last_msg_at || r.last_at, created_at: r.created_at, first_response_sec: r.first_response_sec, ai_handled: r.ai_handled,
-    contact: { id: r.contact_id, name: r.c_name, handle: r.c_handle, tags: r.c_tags ? r.c_tags.split(',').filter(Boolean) : [], city: r.c_city, note: r.c_note, since: r.c_since },
+    contact: { id: r.contact_id, name: r.c_name, name_ar: r.c_name_ar, handle: r.c_handle, tags: r.c_tags ? r.c_tags.split(',').filter(Boolean) : [], city: r.c_city, note: r.c_note, since: r.c_since },
     assignee: r.assignee ? { id: r.assignee, name: r.a_name, initials: r.a_initials, color: r.a_color } : null,
     last: { body: r.last_body || '', dir: r.last_dir, author: r.last_author, at: r.last_msg_at },
   };

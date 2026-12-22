@@ -603,6 +603,14 @@ function officeSection() {
   </section>`;
 }
 
+/* THE INBOX IS A SECTION, SO IT CAN BE LEFT. The frame asks the page to go back to the chat; the section stays
+   where it is and the room scrolls to its top, which is the chat. Nothing is unmounted, so coming back costs
+   nothing and a half-typed reply in the desk survives a look at the room. */
+window.addEventListener("message", (e) => {
+  if (!e.data || e.data.ah !== "office-back") return;
+  try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch (err) { window.scrollTo(0, 0); }
+});
+
 function viewRoom() {
   /* the room opens its own stream: a student who signs in and lands here should never see a room that says
      it is offline while the server is answering */

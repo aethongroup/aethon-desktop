@@ -61,6 +61,12 @@ const HUES = ['#F2A33C', '#7C6CF0', '#3FB6A8', '#E06A8B', '#5A9BE8', '#D9A05B', 
 function hueFor(s) { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 997; return HUES[h % HUES.length]; }
 const uname = (u) => (S.lang === 'ar' && u && u.name_ar) ? u.name_ar : ((u && u.name) || '');
 const pname = (ct) => (S.lang === 'ar' && ct && ct.name_ar) ? ct.name_ar : ((ct && ct.name) || '');
+/* WHICH NAME A ROW IS SHOWING. An Arabic interface showing a Latin name is right when there is no Arabic name
+ * on file and wrong when there is one - and the two look identical on screen, so the row says which it used:
+ * data-name="ar" or "en", and the Latin fallback carries a dotted underline and a title saying why. */
+const nameSrc = (ct) => (S.lang === 'ar' && ct && ct.name_ar) ? 'ar' : 'en';
+const nameMark = (ct) => nameSrc(ct) === 'ar' ? '' : ` class="nm-en" title="${escapeHtml(t('no_ar_name'))}"`;
+const EMBED = new URLSearchParams(location.search).get('embed') === '1';
 function initials(name) {
   const str = String(name || '?').trim();
   if (/[\u0600-\u06ff]/.test(str)) return str.replace(/^(ال)/, '')[0] || '\u061F';
@@ -811,6 +817,11 @@ function orbitHome(wide) {
   const doneN = S.boot?.counts?.solved ?? all.filter(c => c.status === 'solved').length;
 
   return `<div class="orb">
+    ${EMBED ? `<header class="orb-office">
+      <button class="orb-back" data-act="office-back" aria-label="${t('back_to_chat')}">${svg('back', 18)}</button>
+      <h1>${t('office')}</h1>
+      <span class="orb-office-sub">${t('inbox')}</span>
+    </header>` : ''}
     <header class="orb-top">
       <div class="orb-brand">MAKTAB<span>${t('inbox')}</span><i class="orb-live">${t('live')}</i></div>
       <div class="orb-tools">
@@ -833,7 +844,7 @@ function orbitHome(wide) {
           style="left:calc(50% + ${x.toFixed(1)}px);top:calc(50% + ${y.toFixed(1)}px);--c:${hueFor(c.contact.name)}">
           <span class="orb-av">${initials(pname(c.contact))}</span>
           ${q ? `<b class="orb-q">${q}</b>` : c.unread ? `<b class="orb-un">${c.unread}</b>` : ''}
-          <span class="orb-lbl"><em>${escapeHtml(first(pname(c.contact)))}</em><i>${st === 'wait' ? waitFor(c) : st === 'ai' ? t('ai_badge') : st === 'done' ? t('solved') : CH[c.channel].name}</i></span>
+          <span class="orb-lbl" data-name="${nameSrc(c.contact)}"><em${nameMark(c.contact)}>${escapeHtml(first(pname(c.contact)))}</em><i>${st === 'wait' ? waitFor(c) : st === 'ai' ? t('ai_badge') : st === 'done' ? t('solved') : CH[c.channel].name}</i></span>
         </button>`;
       }).join('')}
     </div>
@@ -988,6 +999,10 @@ document.addEventListener('click', async (e) => {
   const act = el.dataset.act;
   try {
     if (act === 'nav') { S.view = el.dataset.view; S.threadOpen = false; await ensureView(); render(); }
+    /* Inside Al-Hayat the inbox is a section of the room, so leaving it is the room's business: the frame asks
+     * the page that embeds it, and the page scrolls back to the chat. A frame that navigated itself would leave
+     * a blank section behind. */
+    if (act === 'office-back') { try { parent.postMessage({ ah: 'office-back' }, '*'); } catch (e) {} }
     if (act === 'idea') { S.idea = Number(el.dataset.i); LS.set('maktab.idea', S.idea); if (S.idea === 5 && !S.an) S.an = await api('/analytics?days=7'); render(); }
     if (act === 'dir') { S.dir = Number(el.dataset.d); LS.set('maktab.dir', S.dir); render(); }
     if (act === 'day8') { const d = Number(el.dataset.d); S.convs = [...S.convs].sort((a, b) => new Date(a.last.at || a.last_at) - new Date(b.last.at || b.last_at)); render(); }

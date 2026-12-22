@@ -8,6 +8,7 @@ export async function ensureLocale(code) {
 }
 
 const en = {
+  office: 'Office', back_to_chat: 'Back to the chat', no_ar_name: 'No Arabic name on file',
   inbox: 'Inbox', analytics: 'Numbers', automations: 'Automations', orders: 'Orders', team: 'Team', settings: 'Settings',
   all: 'All', unassigned: 'Unassigned', mine: 'Mine', open: 'Open', pending: 'Pending', solved: 'Solved', ai: 'AI handled',
   search: 'Search people, numbers, messages', live: 'Live', demo: 'Demo workspace',
@@ -47,6 +48,7 @@ const en = {
 };
 
 const ar = {
+  office: 'المكتب', back_to_chat: 'رجوع للشات', no_ar_name: 'مفيش اسم عربي',
   inbox: 'الصندوق', analytics: 'الأرقام', automations: 'الرد الآلي', orders: 'الطلبات', team: 'الفريق', settings: 'الإعدادات',
   all: 'الكل', unassigned: 'غير موزّع', mine: 'بتاعي', open: 'مفتوح', pending: 'منتظر', solved: 'اتحلت',
   ai: 'رد آلي', search: 'ابحث بالاسم أو الرقم أو الرسالة', live: 'مباشر', demo: 'مساحة تجريبية',

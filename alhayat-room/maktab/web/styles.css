@@ -764,6 +764,18 @@ body[data-idea="10"][data-theme="light"]{--bg:#F2F4F6;--panel:#FFFFFF;--text:#16
 .app.embed .orb-wide{grid-template-columns:minmax(0,1fr)}
 .app.embed .orb-wide.with-side{grid-template-columns:minmax(0,1fr) 400px}
 .app.embed .orb-legend{padding-bottom:6px}
+/* The section's own top: a title, and the way back to the room. Without it the frame opens on a void and
+   reads as a page that failed to load its own header. */
+.app.embed{padding-top:0}
+.orb-office{display:flex;align-items:center;gap:10px;padding:12px 14px 8px;border-bottom:1px solid var(--line);
+  position:sticky;top:0;z-index:6;background:var(--bg);backdrop-filter:blur(8px)}
+.orb-office h1{font-size:17px;font-weight:700;margin:0;letter-spacing:-.2px}
+.orb-office-sub{font-size:12px;color:var(--dim);margin-inline-start:auto}
+.orb-back{width:34px;height:34px;border-radius:10px;border:1px solid var(--line);background:var(--card);
+  color:var(--fg);display:grid;place-items:center;cursor:pointer}
+[dir="rtl"] .orb-back svg{transform:scaleX(-1)}
+/* A Latin name in an Arabic interface says why: no Arabic name is on file. */
+.orb-lbl em.nm-en{text-decoration:underline dotted;text-underline-offset:3px;text-decoration-color:var(--dim)}
 
 
 /* ---------- color-mix that does not compute ----------
