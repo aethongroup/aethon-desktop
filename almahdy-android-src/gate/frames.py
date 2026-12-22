@@ -941,14 +941,33 @@ if marks:
             PREV = os.environ.get('PAGE_PAINT_PREV_MS', '').strip()
             RUNNER = os.environ.get('RUNNER_BASELINE_MS', '').strip()
             PREV_RUNNER = os.environ.get('PAGE_PAINT_PREV_RUNNER_MS', '').strip()
+            # THE CANDIDATE'S NUMBER IS A MEDIAN WHEN THE JOB MEASURED ONE. paint-pair.sh launches the previous
+            # build and the candidate three times each, interleaved, so a runner that warms up or slows down
+            # moves both sides equally - and the pair's medians are a better sample than this capture's single
+            # cold start. When that file is present it is the number the verdict uses, and this capture's own
+            # reading is printed beside it so a reader can see both.
+            CAND_MEDIAN = os.environ.get('CAND_MEDIAN_MS', '').strip()
+            verdict_page = page
+            if CAND_MEDIAN:
+                try:
+                    verdict_page = float(CAND_MEDIAN)
+                    print("the candidate's page number for the verdict is the median of the interleaved launches: "
+                          "%.0f ms (this capture's own reading was %.0f ms)" % (verdict_page, page))
+                except ValueError:
+                    verdict_page = page
             vcmd = [sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'page-paint-verdict.py'),
-                    '--page', '%.0f' % page, '--ceiling', '%.0f' % CEILING_MS]
+                    '--page', '%.0f' % verdict_page, '--ceiling', '%.0f' % CEILING_MS]
             if PREV:
                 vcmd += ['--prev-page', PREV]
             if RUNNER:
                 vcmd += ['--runner', RUNNER]
             if PREV_RUNNER:
                 vcmd += ['--prev-runner', PREV_RUNNER]
+            # The previous build was measured on THIS runner, in this job, so the pair is a comparison
+            # rather than two numbers from two machines. Without this the verdict is could-not-measure,
+            # which is main's rule of 2026-12-22: a gap between two unbaselined runners is not a slowdown.
+            if os.environ.get('PREV_MEASURED_HERE') == '1':
+                vcmd += ['--prev-measured-here']
             try:
                 vout = subprocess.run(vcmd, capture_output=True, text=True)
                 vlines = [x for x in (vout.stdout or '').strip().splitlines() if x.strip()]

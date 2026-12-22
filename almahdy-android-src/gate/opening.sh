@@ -147,6 +147,7 @@ run_strip() {
       echo "recorded baseline for this image (cross-check between runs, not the verdict): page ${PAGE_PAINT_PREV_MS:-no number recorded} ms"
       PAGE_PAINT_PREV_MS=$PREV_SAME_RUN
       PAGE_PAINT_PREV_RUNNER_MS=""
+      export PREV_MEASURED_HERE=1
       echo "previous build ON THIS RUNNER: page ${PAGE_PAINT_PREV_MS} ms, measured in this run on the same emulator - the verdict compares the two numbers from one machine and corrects for nothing"
     else
       echo "COULD-NOT-RUN: $PREV_MEASURED_MS_FILE exists but carries no number, so the previous build was not measured on this runner and this run falls back to the recorded baseline"
@@ -247,7 +248,7 @@ run_strip() {
   # were counted as 14 launches in which the mark never painted, and the gate ended on a red.
   FIRSTFRAME_MS=${FIRSTFRAME_MS:-} PAGE_PAINT_MS=${PAGE_PAINT_MS:-} \
   RUNNER_BASELINE_MS=${RUNNER_BASELINE_MS:-} PAGE_PAINT_PREV_MS=${PAGE_PAINT_PREV_MS:-} \
-  PAGE_PAINT_PREV_RUNNER_MS=${PAGE_PAINT_PREV_RUNNER_MS:-} FRAME_DENSITY=$DENSITY FRAME_FRACTION=$FRACTION FRAME_FILL=${FRAME_FILL:-#12161b} APP_ACTIVITY="$PKG/" FRAME_INSET_TOP=${INSET_TOP:-} FRAME_INSET_BOTTOM=${INSET_BOTTOM:-} FRAME_INSET_LAST_TOP=${INSET_TOP_LAST:-} FRAME_INSET_LAST_BOTTOM=${INSET_BOTTOM_LAST:-} python3 almahdy-android-src/gate/frames.py /tmp/frames "$EV/opening-first-launch.png" > /tmp/strip-out.txt 2>&1 || FRAME_RC=$?
+  PAGE_PAINT_PREV_RUNNER_MS=${PAGE_PAINT_PREV_RUNNER_MS:-} PREV_MEASURED_HERE=${PREV_MEASURED_HERE:-} CAND_MEDIAN_MS=$(tr -dc '0-9' < "${CAND_MEDIAN_MS_FILE:-/dev/null}" 2>/dev/null | head -c 9) FRAME_DENSITY=$DENSITY FRAME_FRACTION=$FRACTION FRAME_FILL=${FRAME_FILL:-#12161b} APP_ACTIVITY="$PKG/" FRAME_INSET_TOP=${INSET_TOP:-} FRAME_INSET_BOTTOM=${INSET_BOTTOM:-} FRAME_INSET_LAST_TOP=${INSET_TOP_LAST:-} FRAME_INSET_LAST_BOTTOM=${INSET_BOTTOM_LAST:-} python3 almahdy-android-src/gate/frames.py /tmp/frames "$EV/opening-first-launch.png" > /tmp/strip-out.txt 2>&1 || FRAME_RC=$?
   cat /tmp/strip-out.txt | tee -a "$EV/verdict.txt"
 }
 

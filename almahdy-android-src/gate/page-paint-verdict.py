@@ -33,13 +33,28 @@ import argparse, sys
 TOL = 1.25  # a quarter slower is material; below that the machine's own noise dominates
 
 
-def verdict(page, prev, runner=None, prev_runner=None, tol=TOL, ceiling=None):
+def verdict(page, prev, runner=None, prev_runner=None, tol=TOL, ceiling=None, prev_measured_here=False):
     lines = []
     if prev is None:
         lines.append('COULD-NOT-MEASURE: no previous build has a page-paint number for this device image, so "slower '
                      'than the last build" cannot be decided. The absolute figure is %.0f ms.' % page)
         if ceiling is not None and page > ceiling:
             lines.append('WARNING: %.0f ms is over the %.0f ms ceiling, which is a warning and not a verdict.' % (page, ceiling))
+        return 3, lines
+    # TWO NUMBERS FROM TWO RUNNERS, WITH NO BASELINE ON EITHER SIDE, ARE NOT A COMPARISON. main's ruling,
+    # 2026-12-22 19:15, on the Android 11 leg of run 51032438837: it failed 1.0.50 at "materially slower ...
+    # 1793 ms against 1393 ms" while both numbers had come off different runners and neither run had
+    # recorded a baseline - so a 400 ms gap, well inside what two unbaselined runners produce, was being
+    # named as a slowdown. That is the defect this whole night is about with the sign flipped: a verdict
+    # where a measurement was missing. Unless the previous build was measured on this runner, or both
+    # sides carry a baseline, the honest answer is could-not-measure.
+    if runner is None and prev_runner is None and not prev_measured_here:
+        lines.append('COULD-NOT-MEASURE: the two numbers came from different runners and neither has a '
+                     'baseline, so this run cannot say the build is slower. this run: page %.0f ms | previous '
+                     'build: page %.0f ms' % (page, prev))
+        if ceiling is not None and page > ceiling:
+            lines.append('WARNING: %.0f ms is over the %.0f ms ceiling, which is a warning and not a verdict.'
+                         % (page, ceiling))
         return 3, lines
     basis = 'the page number'
     slower = page > prev * tol
@@ -78,8 +93,17 @@ def self_test():
         print(('ok   ' if cond else 'FAIL ') + name)
         if not cond:
             fail += 1
-    c, l = verdict(3400, 2400)
-    case('a build 40 percent slower with no baseline is refused', c == 1 and any('materially slower' in x for x in l))
+    # RUN 51032438837'S OWN NUMBERS, and the shape main ruled on: two runners, no baseline on either side.
+    # 1.0.50's 1793 ms against 1.0.49's 1393 ms is not a slowdown this run can establish.
+    c, l = verdict(1793, 1393)
+    case('two numbers from two unbaselined runners are could-not-measure, not a slowdown',
+         c == 3 and any('different runners and neither has a baseline' in x for x in l))
+    c, l = verdict(1793, 1393, prev_measured_here=True)
+    case('the same pair, with the previous build measured on this runner, is refused at 1.29x',
+         c == 1 and any('materially slower' in x for x in l))
+    c, l = verdict(3400, 2400, prev_measured_here=True)
+    case('a build 40 percent slower measured beside the previous one is refused',
+         c == 1 and any('materially slower' in x for x in l))
     c, l = verdict(3400, 2400, runner=1000, prev_runner=1000)
     case('a build 40 percent slower is refused with a baseline on both sides', c == 1)
     c, l = verdict(4760, 2400, runner=1400, prev_runner=1000)
@@ -87,7 +111,8 @@ def self_test():
     c, l = verdict(2657, 2421, runner=1000, prev_runner=1000, ceiling=2500)
     case('9.7 percent slower passes, and the ceiling is printed as a warning', c == 0 and any('WARNING' in x for x in l))
     c, l = verdict(2657, 2421, ceiling=2500)
-    case('9.7 percent slower passes on the absolute basis too, over the ceiling', c == 0 and any('WARNING' in x for x in l))
+    case('9.7 percent slower with no baseline on either side is could-not-measure, and the ceiling is a warning',
+         c == 3 and any('WARNING' in x for x in l))
     c, l = verdict(2400, 2400, runner=1800, prev_runner=900)
     case('a slow machine with the same page time passes', c == 0)
     # THE CASE THAT WENT RED ON RUN 50927303502, WITH ITS OWN NUMBERS. Same app source as 1.0.47, a faster machine, and a
@@ -124,6 +149,8 @@ if __name__ == '__main__':
     ap.add_argument('--prev-runner', type=float, default=None)
     ap.add_argument('--tolerance', type=float, default=TOL)
     ap.add_argument('--ceiling', type=float, default=None)
+    ap.add_argument('--prev-measured-here', action='store_true',
+                    help='the previous build was measured on THIS runner, in this job')
     ap.add_argument('--self-test', action='store_true')
     a = ap.parse_args()
     if a.self_test:
@@ -131,7 +158,8 @@ if __name__ == '__main__':
     if a.page is None:
         print('FAIL: --page is required (or --self-test)')
         sys.exit(2)
-    code, lines = verdict(a.page, a.prev_page, a.runner, a.prev_runner, a.tolerance, a.ceiling)
+    code, lines = verdict(a.page, a.prev_page, a.runner, a.prev_runner, a.tolerance, a.ceiling,
+                          prev_measured_here=a.prev_measured_here)
     for x in lines:
         print(x)
     sys.exit(code)

@@ -1211,9 +1211,12 @@ jobs:
           # CAPTURE_MODE=marks: one frame as the app starts, one at the instant the app
           # reports its page paint, and two at fixed offsets after it - not a 40-frame
           # loop that costs 35 s and dates the page to whatever frame came next.
-          # THE PREVIOUS BUILD, ON THIS MACHINE, BEFORE THE CANDIDATE. adb exists here and nowhere else on the runner, which is
-          # why this is the first thing the script does rather than a step of its own. The number it writes replaces the
-          # recorded baseline in the page-paint verdict; if it cannot be measured, the gate falls back and its verdict says so.
+          # THE PREVIOUS BUILD AND THE CANDIDATE, INTERLEAVED ON THIS MACHINE. adb exists here and nowhere else on the
+          # runner, which is why this is the first thing the script does rather than a step of its own. paint-pair.sh
+          # launches each build three times, prev, cand, prev, cand, prev, cand, and reports all six numbers and the
+          # median pair - main's rule of 2026-12-22 after run 51032438837 compared 1793 ms against 1393 ms across two
+          # runners and neither side had a baseline. The medians replace the recorded baseline in the page-paint
+          # verdict; if the pair cannot be measured, the gate falls back and its verdict says so.
           # THE RULE THIS FALLBACK IS THE TEMPLATE FOR: a fallback that announces itself is a fallback; one that quietly
           # substitutes is a lie with a green tick. Run 50954047291 is the worked example - the measurement could not run
           # where it was placed, and the run said so in a line a person can read instead of passing on a substituted number.
@@ -1221,7 +1224,7 @@ jobs:
           # arrives as an unterminated `if` - run 50960060228: "/usr/bin/sh: 1: Syntax error: end of file unexpected
           # (expecting "fi")", and the opening was not measured at all. Every line of a script here must be a whole command.
           script: >-
-            if [ -f /tmp/prev-release.apk ] && bash almahdy-android-src/gate/prev-measure.sh --apk /tmp/prev-release.apk --out /tmp/prev-measured-ms.txt; then export PREV_MEASURED_MS_FILE=/tmp/prev-measured-ms.txt; else echo "COULD-NOT-RUN: the previous build was not measured on this runner; the gate falls back to the recorded baseline and its verdict says so"; fi; PKG=com.aethon.almahdy ACT=com.aethon.almahdy/.MainActivity FRACTION=0.296 FRAME_FILL='#12161b' PAINT_REQUIRED=0 CAPTURE_SIZE=540x960 CAPTURE_DENSITY=240 CAPTURE_MODE=marks bash almahdy-android-src/gate/opening.sh
+            CAND=$(ls Almahy-Android-*.apk *.apk 2>/dev/null | head -1); if [ -f /tmp/prev-release.apk ] && [ -n "$CAND" ]; then bash almahdy-android-src/gate/paint-pair.sh --prev /tmp/prev-release.apk --cand "$CAND" --launches 3 --prev-out /tmp/prev-measured-ms.txt --cand-out /tmp/cand-median-ms.txt; P=$?; if [ "$P" = 0 ] || [ "$P" = 1 ]; then export PREV_MEASURED_MS_FILE=/tmp/prev-measured-ms.txt CAND_MEDIAN_MS_FILE=/tmp/cand-median-ms.txt; else echo "COULD-NOT-RUN: the interleaved pair could not be measured on this runner; the gate falls back to the recorded baseline and its verdict says so"; fi; else echo "COULD-NOT-RUN: no previous release APK or no candidate APK, so no pair was measured; the gate falls back to the recorded baseline and its verdict says so"; fi; PKG=com.aethon.almahdy ACT=com.aethon.almahdy/.MainActivity FRACTION=0.296 FRAME_FILL='#12161b' PAINT_REQUIRED=0 CAPTURE_SIZE=540x960 CAPTURE_DENSITY=240 CAPTURE_MODE=marks bash almahdy-android-src/gate/opening.sh
       # Same rule as the API 33 leg: the frames are photographs of the yard's screen, so they stay on
       # the runner and this step says what they were and how big.
       - name: Say what was captured on Android 11, without publishing it
