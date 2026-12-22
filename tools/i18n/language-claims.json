@@ -1,5 +1,5 @@
 {
- "note": "Where each product states a number of languages, and which directories would honour it. A claim with no pack directory is a failure, not a skip. Authored 2026-12-22 from a test-unit audit that found FORGE claiming 98 languages while its desk tree ships none. A product with no number in its copy is listed with its packs so the run says so out loud instead of skipping it. REDLINE was added on 2026-12-22 with a native dictionary surface: a census that only counts pack directories reads 95 languages as zero, and that number was about to order a rewrite of a working system.",
+ "note": "Where each product states a number of languages, and which directories would honour it. A claim with no pack directory is a failure, not a skip. Authored 2026-12-22 from a test-unit audit that found FORGE claiming 98 languages while the tree it was read from ships none. Corrected the same day: FORGE's packs are in aethongroup/forge at public/i18n - 98 dictionaries, English plus 97 - and public/i18n/apps, 97 app dictionaries, and the served site answers 200 for them (aethonforge.pages.dev/i18n/fr.json, 37,469 bytes, build v82ad551 at source_commit 4c76a68c). The earlier note said the served site carries fifteen packs; it carries 98. A product with no number in its copy is listed with its packs so the run says so out loud instead of skipping it. REDLINE was added on 2026-12-22 with a native dictionary surface: a census that only counts pack directories reads 95 languages as zero, and that number was about to order a rewrite of a working system.",
  "products": [
   {
    "name": "LUCID",
@@ -30,11 +30,17 @@
   {
    "name": "EON",
    "claim_files": [
-    "eon-android-src/www/index.html"
+    "eon/android/www/index.html"
    ],
    "pack_dirs": [
-    "eon-android-src/www/i18n"
-   ]
+    "eon/android/www/i18n"
+   ],
+   "clone": {
+    "repo": "aethongroup/eon",
+    "path": "eon"
+   },
+   "moved_from": "eon-android-src/www",
+   "note": "the www tree left this repository on 2026-12-22 (a1776e2b9: EON www stopped being committed here) and lives in aethongroup/eon at android/www; the old path is named here so the next move is visible rather than silent"
   },
   {
    "name": "IDENT",
@@ -60,9 +66,15 @@
     "https://aethonforge.pages.dev/"
    ],
    "pack_dirs": [
-    "forge-desk-src/app/i18n"
+    "forge/public/i18n",
+    "forge/public/i18n/apps"
    ],
-   "note": "the served site carries fifteen packs under /i18n/; the desk tree carries no pack directory at all"
+   "note": "the desk tree is a wrapper that loads the served site and carries no packs; the packs are in aethongroup/forge at public/i18n (98 dictionaries) and public/i18n/apps (97)",
+   "clone": {
+    "repo": "aethongroup/forge",
+    "path": "forge"
+   },
+   "moved_from": "forge-desk-src/app/i18n"
   },
   {
    "name": "REDLINE",

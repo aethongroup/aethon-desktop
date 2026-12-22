@@ -23,6 +23,7 @@ EXIT. 0 every claim matches what ships; 1 a claim is larger than what ships; 3 n
 """
 import json, os, re, subprocess, sys, tempfile, shutil, urllib.request
 
+HERE = os.path.dirname(os.path.abspath(__file__))
 LOCALE = re.compile(r'^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$')
 CLAIM = re.compile(r'(\d{1,3})\s*(?:languages|langues|idiomas|linguas|sprachen|لغات|diller|язык)', re.I)
 
@@ -101,11 +102,45 @@ def measure_native(path):
     return json.loads(out.stdout)
 
 
-def run(spec, root='.'):
+def ensure_clone(prod, root):
+    """Clone a product's declared repository when its packs are not here.
+
+    A row whose tree is not checked out cannot be measured, and "cannot be measured" is not "ships
+    nothing": the first version of this file read FORGE's desk tree, which carries no packs at all, and
+    reported 98 claimed against 0 shipped. The repository is named in the spec, so the row can be measured
+    instead of guessed at - and when the clone cannot be made, the row says which repository at which path
+    it needed, never a count of zero.
+    """
+    c = prod.get('clone') or {}
+    repo, path = c.get('repo'), c.get('path')
+    if not repo or not path:
+        return None
+    dest = path if os.path.isabs(path) else os.path.join(root, path)
+    if os.path.isdir(dest):
+        return None
+    tok = os.environ.get('GH_TOKEN') or os.environ.get('GITHUB_TOKEN') or ''
+    helper = os.path.join(os.path.dirname(HERE), 'release', 'git-auth.sh')
+    clone = ['clone', '--quiet', '--depth', '1', 'https://github.com/%s.git' % repo, dest]
+    # With a token, through the helper: the header goes on the command line, so the clone's .git/config
+    # carries no credential. Without one, plain git, which works for a public repository.
+    cmd = (['bash', helper, tok] if tok and os.path.isfile(helper) else ['git']) + clone
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    if r.returncode != 0:
+        return 'could not clone %s at %s: %s' % (repo, path, (r.stderr or r.stdout).strip()[:200])
+    return None
+
+
+def run(spec, root='.', clone_ok=False):
     rows = []
     for prod in spec['products']:
         claims = []
         errors = []
+        # Cloned first: the claim lives in the same tree as the packs, and a row that reads the copy before
+        # the tree is there reports "could not read" about a file the clone a line later provides.
+        if clone_ok:
+            err = ensure_clone(prod, root)
+            if err:
+                errors.append(err)
         for src in prod.get('claim_files', []):
             try:
                 text = read(src, root)
@@ -132,7 +167,8 @@ def run(spec, root='.'):
             path = nd if os.path.isabs(nd) else os.path.join(root, nd)
             native[nd] = measure_native(path)
         rows.append({'product': prod['name'], 'claims': sorted(set(claims)), 'shipped': shipped + (1 if has_en else 0), 'dirs': seen,
-                     'missing_dirs': missing, 'errors': errors, 'note': prod.get('note', ''), 'native': native})
+                     'missing_dirs': missing, 'errors': errors, 'note': prod.get('note', ''), 'native': native,
+                     'moved_from': prod.get('moved_from'), 'clone': prod.get('clone')})
     return rows
 
 def report(rows):
@@ -153,6 +189,15 @@ def report(rows):
                       'complete maps: %s, hand-written by a person: %s;%s'
                       % (r['product'], nat['maps'], nat['english_keys'], nat['fallback_cells'], nat['cells'],
                          ', '.join(complete_maps(nat)) or 'none', ', '.join(hand) or 'none named', src))
+        if r['missing_dirs'] and r.get('clone'):
+            # Not a claim larger than what ships: a tree that is not here. Saying "ships 0" about it is the
+            # error this file was written to stop - FORGE's 98 languages read as zero because the census
+            # looked at a wrapper tree that carries no packs.
+            print('%-8s COULD-NOT-RUN: needs a clone of %s at %s%s; nothing was counted for this product'
+                  % (r['product'], r['clone'].get('repo'), r['clone'].get('path'),
+                     (' (this row used to read %s)' % r['moved_from']) if r.get('moved_from') else ''))
+            bad += 1
+            continue
         if not r['claims']:
             # A product measured through a native dictionary has no pack count to print, and printing
             # "0 pack(s) ship" beside it would say zero languages again in the line below the one that
@@ -160,6 +205,8 @@ def report(rows):
             if (r.get('native') and not r['shipped']):
                 continue
             print('%-8s no claim in the files named; %d pack(s) ship' % (r['product'], r['shipped'])); continue
+        if r.get('moved_from') and not r['missing_dirs']:
+            print('%-8s read from %s; this row used to read %s' % (r['product'], ', '.join(r['dirs'] and [d for d, _ in r['dirs']] or []), r['moved_from']))
         top = max(r['claims'])
         extra = (' missing: ' + ', '.join(r['missing_dirs'])) if r['missing_dirs'] else ''
         if r['shipped'] < top:
@@ -218,7 +265,7 @@ def main():
         print('usage: lang-claim.py --spec <json> [--root DIR] [--fixtures]')
         return 2
     spec = json.load(open(spec_path, encoding='utf-8'))
-    rows = run(spec, opt('--root', '.'))
+    rows = run(spec, opt('--root', '.'), clone_ok='--clone' in sys.argv)
     if not rows:
         print('COULD-NOT-RUN: the spec names no products'); return 3
     return report(rows)
