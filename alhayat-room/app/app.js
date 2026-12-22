@@ -971,11 +971,56 @@ function viewSubject(id) {
     }).join("")}</div>`).join("")}`;
 }
 
+/* THE LESSON'S NEXT ACTION IS AN EXERCISE, NOT A LESSON. On this screen the question "what do I do now" has
+   one answer until the exercises are done: the next one without an answer. When they are all answered it
+   becomes the next lesson in the subject, and when there is no next lesson it says so. Same shape as the room
+   and المواد - a label, one line, one action - because it is the same design, and a different question,
+   because this is a different screen. */
+function lessonAction(l, p) {
+  const ex = p.ex || {};
+  const idx = l.ex.findIndex((_, i) => !ex[i]);
+  if (idx >= 0) {
+    const e = l.ex[idx];
+    const subj = (window.CONTENT.subjects.find((x) => x.id === l.subject) || {}).name;
+    return { k: tt(subj || l.subject) + " · " + t("lesson_step").replace("{n}", String(idx + 1).padStart(2, "0")) + " · " + (idx + 1) + "/" + l.ex.length,
+             t: t("lesson_step").replace("{n}", String(idx + 1).padStart(2, "0")),
+             m: tt(e.q),
+             a: t("open_ex"), jump: idx };
+  }
+  const list = lessonList().filter((x) => x.subject === l.subject);
+  const at = list.findIndex((x) => x.id === l.id);
+  const next = at >= 0 ? list[at + 1] : null;
+  if (next) {
+    return { k: t("lesson_done") + " · " + tt(l.title), t: tt(next.title),
+             m: next.mins + " " + t("minutes") + " · " + next.ex.length + " " + t("exercises"),
+             a: t("next_lesson"), go: "lesson/" + next.id };
+  }
+  return { k: t("lesson_done"), t: tt(l.title), m: t("all_done"), a: t("back"), go: "subject/" + l.subject };
+}
+function lessonHero(l, p) {
+  const n = lessonAction(l, p);
+  return `<section class="hero hero-band">
+    <div class="hero-main">
+      <div class="hero-k">${n.k}</div>
+      <h2 class="hero-t" dir="auto">${n.t}</h2>
+      ${n.m ? `<div class="hero-m" dir="auto">${n.m}</div>` : ""}
+      <div class="hero-act"><button class="hero-btn" ${n.jump !== undefined ? `data-jump="${n.jump}"` : `data-go="${n.go}"`}>${n.a}</button></div>
+    </div>
+    <aside class="hero-side">
+      <div class="hs"><b>${Object.keys(p.ex || {}).length}<span>/${l.ex.length}</span></b><small>${t("ex_solved")}</small></div>
+      <div class="hs"><b>${l.mins}</b><small>${t("minutes")}</small></div>
+    </aside>
+  </section>
+  <div class="fold"><span>${t("under_rule_lesson")}</span></div>`;
+}
+
 function viewLesson(id) {
   const l = getLesson(id);
   if (!l) return `<div class="empty">${t("err_lesson")}</div>`;
   const p = state.progress[id] || { ex: {} };
   return `<button class="back" data-go="subject/${l.subject}">${backArrow()}${t("back")}</button>
+  ${lessonHero(l, p)}
+  <div class="second one">
   <div class="les-hd"><h2 dir="auto">${tt(l.title)}</h2>
     <div class="meta"><span class="chip">${l.mins} ${t("minutes")}</span><span class="chip">${l.ex.length} ${t("exercises")}</span></div>
     <div class="goal"><b>${t("goal")}:</b> ${tt(l.goal)}</div>
@@ -992,7 +1037,7 @@ function viewLesson(id) {
   </div><div class="lex">
   <section class="sect" style="margin-top:0"><div class="sect-h"><h2>${t("exercises")}</h2><span>${Object.keys(p.ex || {}).length}/${l.ex.length}</span></div>
     ${l.ex.map((e, i) => exerciseHtml(l.id, e, i, p.ex && p.ex[i])).join("")}
-  </section></div></div>`;
+  </section></div></div></div>`;
 }
 
 function exerciseHtml(lessonId, e, i, done) {
@@ -1563,6 +1608,14 @@ function wire() {
     try { WS.render(); } catch (e) { try { console.error("the workspace failed to draw", e); } catch (_) {} }
   }
   document.querySelectorAll("[data-nav]").forEach((b) => b.onclick = () => go(b.dataset.nav));
+  /* the lesson's hero action goes to the exercise it names, rather than to a screen the student then has to
+     search. scrollIntoView on the element the exercise already is: no new state, and a reload lands the same. */
+  document.querySelectorAll("[data-jump]").forEach((b) => b.onclick = () => {
+    const i = Number(b.dataset.jump);
+    const list = document.querySelectorAll("#view .exq");
+    const el = list[i];
+    if (el) { el.scrollIntoView({ behavior: "smooth", block: "center" }); el.classList.add("hit"); setTimeout(() => el.classList.remove("hit"), 1600); }
+  });
   document.querySelectorAll("[data-clang]").forEach((b) => b.onclick = () => {
     const ed = document.getElementById("codeEd");
     if (ed) { state.code.src[state.code.lang] = ed.value; LS.set("ah.code.src", state.code.src); }

@@ -1230,6 +1230,8 @@ html[data-theme="light"] .ws .ws-out pre{background:#F7FAFE}
    third was empty from the nav to the rule, which reads as a phone layout with a wide margin. The numbers
    that used to be stranded under it are its second column now. */
 .hero.hero-band{max-width:none;display:grid;gap:18px;align-items:end}
+/* the exercise the hero names, once its action has taken the student there */
+.exq.hit{box-shadow:0 0 0 2px var(--accent-line);border-radius:14px;transition:box-shadow .3s ease}
 /* THE CLASSROOM IS NOT A SUBJECT. It is the program's own Arabic content, so it gets a row of its own shape
    under the rule and above the subjects - not a cell of the subject grid, where one card sat alone with a
    third of the window empty beside it. */

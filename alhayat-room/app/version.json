@@ -1,9 +1,9 @@
 {
- "version": "1.5.82",
- "webVersion": "1.5.82",
+ "version": "1.5.83",
+ "webVersion": "1.5.83",
  "date": "2026-12-22",
  "notes": {
-  "ar": "المواد بقت على نفس نظام الغرفة: خطوة واحدة فوق بزرار واحد، وتحتها خط متقطع وكل حاجة تانية. والفصول بقت صف لوحده تحت الخط.",
-  "en": "Subjects now works like the room: one step at the top with one button, a dashed rule under it, and everything else below. The classroom is its own row under the rule."
+  "ar": "الدرس بقى على نظام الغرفة: التمرين الجاي فوق بزرار واحد، وتحته خط متقطع والدرس والتمارين.",
+  "en": "The lesson now works like the room: the next exercise at the top with one button, a dashed rule under it, then the lesson and its exercises."
  }
 }
