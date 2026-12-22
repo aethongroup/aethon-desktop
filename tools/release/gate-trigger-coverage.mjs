@@ -13,6 +13,12 @@
  * directory. A bare word ('public', 'ui') is not a directory and is skipped, because attributing prose about
  * "public releases" to FORGE is how a table of eleven gaps turns out to be three.
  *
+ * THE VERSION-ONLY RULE, decided rather than left to the next reader: a workflow that opens a directory only to
+ * read a number out of it - a version, a build id, a name - and never judges that directory's contents is NOT a
+ * gap when its paths do not cover it. It is a gap when the check's verdict would change if the directory changed:
+ * a comparison against it, a measurement of it, a copy taken from it. Those cases are listed in VERSION_ONLY
+ * below with the line that decided each, so the rule is a record and not a guess.
+ *
  * Known gaps on the day it was written (2026-12-22), each to be fixed in its own commit rather than swept:
  *   hygiene-checks.yml   opens cortex/site-src/public, no path covers it
  *   vendored-copies.yml  opens prism/desk-src/app/vendor and cortex/site-src/public/vendor, no path covers them
@@ -37,6 +43,11 @@ for (const [name, e] of Object.entries(products)) {
   if (!t || !String(t).includes('/')) continue;
   trees[name] = String(t).replace(/\/+$/, '');
 }
+
+/* Directories a workflow opens only to read a number out of, with the reason. Each is a decision, dated. */
+const VERSION_ONLY = {
+  // 'workflow.yml|product|dir': 'why it reads without judging',
+};
 
 const covered = (dirPath, paths) => paths.some((p) => {
   const raw = String(p).replace(/^!/, '');
@@ -67,7 +78,11 @@ for (const f of fs.readdirSync(dir).sort()) {
   const m = body.match(/^on:\s*([\s\S]*?)^(?:[a-z]+:|jobs:)/m);
   if (!m) continue;
   const pushBlock = m[1].split(/^\s{2}pull_request:/m)[0];
-  const paths = [...pushBlock.matchAll(/^\s*-\s*'([^']+)'\s*$/gm)].map((x) => x[1]);
+  /* Quoted and unquoted list items both count. The first version of this read only quoted ones, so
+   * vendored-copies.yml - whose paths are unquoted - looked like a workflow with one path and produced two
+   * false gaps on the day it was written. */
+  const paths = [...pushBlock.matchAll(/^\s*-\s*'([^']+)'\s*$/gm)].map((x) => x[1])
+    .concat([...pushBlock.matchAll(/^\s*-\s*([A-Za-z0-9_.*/-]+)\s*$/gm)].map((x) => x[1]));
   if (!paths.length) continue;
   const claims = [];
   for (const [name, tree] of Object.entries(trees)) {
@@ -76,7 +91,11 @@ for (const f of fs.readdirSync(dir).sort()) {
   }
   if (!claims.length) continue;
   rows.push([f, paths.length, claims.map(([n, d]) => `${n}(${d})`).join(', ')]);
-  for (const [n, d] of claims) if (!covered(d, paths)) gaps.push([f, n, d]);
+  for (const [n, d] of claims) {
+    if (covered(d, paths)) continue;
+    if (VERSION_ONLY[`${f}|${n}|${d}`]) continue;
+    gaps.push([f, n, d]);
+  }
 }
 
 const pad = (s, n) => String(s).padEnd(n);
