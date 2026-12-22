@@ -56,7 +56,13 @@ FULL_TABLE = os.environ.get("ROUTE_FRESHNESS_TABLE", "/downloads/route-duplicate
 # instead of comparing against whatever the last run happened to see, because a baseline that absorbs
 # an increase stops being a check: on 2026-12-10 the stored one read 62/85 while the live file had gone
 # from 145 names to 147, so the growth was reported as "unchanged".
-REVIEWED_BASELINE = os.environ.get("ROUTE_FRESHNESS_BASELINE", "/downloads/watch/dup-baseline.json")
+# THE REVIEWED NUMBER IS IN THE REPO, NOT IN A WORKSPACE PATH. Until 2026-12-22 this defaulted to
+# /downloads/watch/dup-baseline.json, which nothing has ever written: so every run of this check in my
+# own workspace measured the classes and compared them against nothing, and the reviewed baseline that
+# has been committed beside this file since 2026-12-21 (payload 32, installer/other 78) was never read.
+# That is the same shape as route-sweep.py: a green that depended on the machine it ran on.
+REVIEWED_BASELINE = os.environ.get("ROUTE_FRESHNESS_BASELINE",
+                                  os.path.join(os.path.dirname(os.path.abspath(__file__)), "dup-baseline.json"))
 ACCEPT_BASELINE = "--accept-baseline" in sys.argv
 SELF_TEST = "--self-test" in sys.argv
 
@@ -1819,10 +1825,14 @@ def main():
                   " delta) | accepted by %s at %s | reason: %s"
                   % (doc["payload"], doc["other"], doc["accepted_by"], doc["accepted_at"], doc["reason"]))
         return 0
+    no_baseline = not rev
     if not rev:
         # No reviewed number exists. This run measured, and it compares nothing: it says so and it is
-        # loud, because a green from a comparison that never happened is the failure this replaced.
-        print("NO REVIEWED BASELINE: measured payload %d, installer/other %d from %s, and compared nothing."
+        # loud, because a green from a comparison that never happened is the failure this replaced. It is
+        # also not a green: the growth question was not answered, so the exit code says could-not-measure
+        # rather than 0. A line nobody reads is not a safeguard.
+        print("COULD-NOT-MEASURE: NO REVIEWED BASELINE - measured payload %d, installer/other %d from %s, and"
+              " compared nothing, so whether the duplicate count grew was not answered."
               " Accept the number explicitly: python3 route-freshness.py --accept-baseline with RF_REASON set."
               % (classes["payload"], classes["other"], source))
     elif QUIET:
@@ -1971,7 +1981,7 @@ def main():
     # 0 pass, 1 fail, 3 could-not-measure - the repo's three codes and no fourth. This used to return 2 for
     # a red, which reads as neither a pass nor a failure to any caller that follows the convention, and a
     # red nobody's caller recognises is a red that gets ignored.
-    return 1 if (behind or missing_rows or payload_grew or other_grew or id_fail or (strict and agree is False)) else 0
+    return freshness_exit(behind, missing_rows, payload_grew, other_grew, id_fail, strict, agree, no_baseline)
 
 
 def self_test_identity():
@@ -2165,6 +2175,19 @@ def self_test_release_shape():
     return 0 if bad == 0 else 1
 
 
+def freshness_exit(behind, missing_rows, payload_grew, other_grew, id_fail, strict, agree, no_baseline):
+    """The exit code, in one place so a fixture can hold it.
+
+    1 a fault, 3 a run that measured but could not answer the growth question, 0 only when both happened.
+    A real fault outranks an unanswered question.
+    """
+    if (behind or missing_rows or payload_grew or other_grew or id_fail or (strict and agree is False)):
+        return 1
+    if no_baseline:
+        return 3
+    return 0
+
+
 def self_test_quota():
     """A quota answer on the feed read must be COULD-NOT-MEASURE exit 3, and must say quota.
 
@@ -2209,12 +2232,32 @@ def self_test_quota():
         bad.append(f"a 429 on the feed read exits {code}, not 3")
     if "COULD-NOT-MEASURE" not in text or "quota" not in text.lower():
         bad.append(f"a 429 on the feed read was not named as a quota answer ({text.strip()[:160]!r})")
+
+    # A RUN WITH NO REVIEWED BASELINE COMPARED NOTHING, AND THAT IS NOT A GREEN. The default path used to
+    # point at a workspace file nothing wrote, so every run measured the duplicate classes and compared them
+    # against nothing while the committed baseline sat unread. Both halves are held here: the committed file
+    # is accepted as a reviewed number, and the exit code for "measured, compared nothing" is 3.
+    committed = os.path.join(os.path.dirname(os.path.abspath(__file__)), "dup-baseline.json")
+    if not os.path.exists(committed):
+        bad.append("the committed reviewed baseline is missing, so the growth question has nothing to compare")
+    elif not reviewed_baseline(committed):
+        bad.append("the committed reviewed baseline is refused by reviewed_baseline() (basis, reviewer or reason)")
+    if reviewed_baseline("/nonexistent/dup-baseline.json") != {}:
+        bad.append("a missing baseline file was not read as no baseline")
+    if freshness_exit(False, False, False, False, False, True, True, True) != 3:
+        bad.append(f"a run with no reviewed baseline exits "
+                   f"{freshness_exit(False, False, False, False, False, True, True, True)}, not 3")
+    if freshness_exit(False, False, False, False, False, True, True, False) != 0:
+        bad.append("a run that measured everything and compared against a reviewed number does not exit 0")
+    if freshness_exit(False, False, True, False, False, True, True, True) != 1:
+        bad.append("a real growth among an unanswered baseline does not exit 1")
     for line in bad:
         print(f"SELFTEST FAIL: {line}")
     if bad:
         return 1
-    print("SELFTEST OK: a 429 on the feed read is COULD-NOT-MEASURE exit 3 and names the quota, "
-          "rather than calling the feed unreachable")
+    print("SELFTEST OK: a 429 on the feed read is COULD-NOT-MEASURE exit 3 and names the quota rather than "
+          "calling the feed unreachable, the committed reviewed baseline is accepted, and a run with no "
+          "baseline exits 3 instead of green")
     return 0
 
 
