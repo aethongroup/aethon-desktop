@@ -7,6 +7,15 @@ name: LUCID sign-in gate
 #
 # Like the device gate, this downloads the PUBLISHED asset and refuses anything whose sha256 is not the
 # one it was told, so it cannot test a different file from the one the user would install.
+permissions:
+  contents: read
+  # actions: write, or this gate cannot start the control gate. Measured 2026-12-22 on run 51016378133:
+  # "could not create workflow dispatch event: HTTP 403: Resource not accessible by integration", and the
+  # message the run left behind said the dispatch "was accepted but no run appeared" - so the record named a
+  # mystery where the log named a 403. The build job already carries this permission for the same reason; the
+  # middle link of the chain never did.
+  actions: write
+
 on:
   workflow_dispatch:
     inputs:
@@ -157,14 +166,18 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh workflow run lucid-control-gate.yml --repo "${{ github.repository }}" --ref main \
+          if ! gh workflow run lucid-control-gate.yml --repo "${{ github.repository }}" --ref main \
             -f tag="${{ inputs.tag }}" \
             -f asset="${{ inputs.asset }}" \
             -f sha256="${{ inputs.sha256 }}" \
             -f control_tag="${{ inputs.control_tag }}" \
             -f control_asset="${{ inputs.control_asset }}" \
             -f control_sha256="${{ inputs.control_sha256 }}" \
-            -f publish=true
+            -f publish=true 2>/tmp/dispatch.err; then
+            echo "FAIL: the control gate could not be dispatched for ${{ inputs.tag }}: $(tail -2 /tmp/dispatch.err | tr '\n' ' ')"
+            echo "      The APK is built and attached to the draft; nothing was published."
+            exit 1
+          fi
           FOUND=""
           for i in $(seq 1 12); do
             sleep 5
