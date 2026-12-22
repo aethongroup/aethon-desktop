@@ -6,22 +6,35 @@ name: Windows updater sweep - six products, one report
 # reading correctly. The proof already exists as windows-self-update-proof.yml, which takes the product as an
 # input: this workflow is the sweep around it, one row per product, one report.
 #
-# It also carries the trigger that matters more than the clock: dispatch it by hand for one product
-# (inputs.only) BEFORE that product's next release, so a fix does not ship unproven. The weekly run is for
-# regressions; the manual one is for changes.
+# WHAT CHANGED ON 2026-12-22, and why this file no longer derives its own pairs.
+# It used to take the newest two published Windows builds of each family and prove older -> newer. That rule
+# cannot tell a safe pair from an unsafe one. On 2026-12-22 it would have paired FORGE 1.0.55 -> 1.0.56 and an
+# IDENT pair starting at 2.2.81 - both from-builds that spawn the installer while the app still holds its exe,
+# which is the defect that removed FORGE's install twice and left nothing in its place. A sweep that picks that
+# pair looks exactly like a normal sweep, so nobody would have been watching for it. The rule that a from-build
+# must carry the shared handoff (tools/desktop/shared/apply-update.cjs) is not decidable from the feed, and it is
+# not decidable from the tag either: IDENT 2.2.81 carries the file and still has the half-copied handoff. So the
+# pair is now an INPUT. Whoever writes it has read the from-build and says so by naming the commit they read.
+# The sweep refuses anything else, including an empty list, and a run that swept nothing is red, not green.
 #
-# What it will not do is invent a pair. A proof needs an older published build and a newer one, and a product
-# without two published Windows builds is reported as "could not pair" with the reason, in the same table as
-# the passes. A row that quietly did not run is the defect this whole lane exists to remove.
+# It still carries the trigger that matters more than the clock: dispatch it by hand for one product BEFORE that
+# product's next release, so a fix does not ship unproven. The weekly schedule is gone on purpose - a clock that
+# runs this without a pair list is a clock that sweeps nothing, and a workflow that cannot run itself is better
+# than one that can run itself into a ruled-out pair.
 on:
-  schedule:
-    # Mondays, 06:10 UTC. One run, five products, one report.
-    - cron: '10 6 * * 1'
   workflow_dispatch:
     inputs:
-      only:
-        description: 'One product to sweep (LUCID, PRISM, FERRY, CORTEX, FORGE, IDENT, EON). Empty sweeps all of them.'
-        required: false
+      pairs:
+        # A JSON array. Each entry: family, label, from_version, to_version, from_url, from_sha256, from_commit,
+        # and optionally first_with_updater and expect. family is the release tag family (forge-desktop, ident,
+        # prism-desktop, cortex-desktop, eon-desktop, lucid-desktop, ferry); label is what the installed app calls
+        # itself (FORGE, IDENT, PRISM, ...); from_commit is the tag commit the lane read before calling the pair
+        # safe. Example:
+        #   [{"family":"forge-desktop","label":"FORGE","from_version":"1.0.56","to_version":"1.0.57",
+        #     "from_url":"https://github.com/aethongroup/aethon-desktop/releases/download/forge-desktop-v1.0.56/FORGE-Setup-1.0.56.exe",
+        #     "from_sha256":"<64 hex>","from_commit":"ccd8135554b5d08bb31db9e00af874f56058ab83"}]
+        description: 'JSON array of pairs to prove. Required: this workflow does not invent a pair.'
+        required: true
         default: ''
         type: string
 
@@ -34,7 +47,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # The list of products this run sweeps, decided before any job exists.
+  # The list of pairs this run sweeps, decided before any job exists.
   #
   # WHY A JOB AND NOT AN if. A job-level `if` cannot read `matrix` - GitHub does not offer that context
   # there - and a workflow file that names it does not parse. The file then goes red on every push as
@@ -42,49 +55,43 @@ jobs:
   # 50761501314, 50761745512, 50761779062), which is a red everybody learns to ignore. It is the same
   # class as a filtered sweep concluding success having run nothing, one layer down.
   #
-  # So the filter is applied to the matrix itself: a run that asked for one product has a matrix with
-  # one entry, and the other products have no job at all - not a skipped job, not a green one.
+  # So the filter is applied to the matrix itself, and the matrix comes from the pair list it was given.
   plan:
     runs-on: ubuntu-latest
     outputs:
       matrix: ${{ steps.pick.outputs.matrix }}
     steps:
-      - name: Pick the products this run sweeps
+      - name: Read the pair list this run was given
         id: pick
         env:
-          ONLY: ${{ inputs.only }}
+          PAIRS: ${{ inputs.pairs }}
         run: |
           set -euo pipefail
-          # family: the release tag family this product's desktop builds publish under.
-          # label:  the name the installed app calls itself, which the proof finds the install by.
-          ALL='[
-            {"family":"lucid-desktop","label":"LUCID"},
-            {"family":"prism-desktop","label":"PRISM"},
-            {"family":"ferry","label":"FERRY"},
-            {"family":"cortex-desktop","label":"CORTEX"},
-            {"family":"forge-desktop","label":"FORGE"},
-            {"family":"ident","label":"IDENT"},
-            {"family":"eon-desktop","label":"EON"}
-          ]'
-          # IDENT publishes its desktop builds under ident-v<version>, not ident-desktop-v: the sweep
-          # asked for a family with zero releases and reported "only 0 published release(s)" as a red
-          # (run 50751625916). The label stays IDENT, because that is what the installed app calls itself.
-          if [ -n "${ONLY:-}" ]; then
-            M=$(printf '%s' "$ALL" | jq -c --arg l "$ONLY" '[.[] | select(.label == $l)]')
-            N=$(printf '%s' "$M" | jq 'length')
-            if [ "$N" != "1" ]; then
-              echo "FAIL: '$ONLY' is not one of the products this sweep knows (LUCID, PRISM, FERRY, CORTEX, FORGE, IDENT). Nothing was swept."
-              exit 1
-            fi
-          else
-            M=$(printf '%s' "$ALL" | jq -c '.')
+          if [ -z "$(printf '%s' "${PAIRS:-}" | tr -d '[:space:]')" ]; then
+            echo "FAIL: no pair list was given, so nothing was swept."
+            echo "      This workflow does not derive a pair from the newest two published builds: that rule picked"
+            echo "      FORGE 1.0.55 -> 1.0.56 and an IDENT pair from 2.2.81 on 2026-12-22, and both of those from-builds"
+            echo "      spawn the installer while the app still holds its exe."
+            exit 1
           fi
+          M=$(printf '%s' "$PAIRS" | jq -c '
+            if type != "array" then error("the pair list must be a JSON array") else . end
+            | map(. + {expect: (.expect // "update"), first_with_updater: (.first_with_updater // "")})')
+          N=$(printf '%s' "$M" | jq 'length')
+          if [ "$N" -lt 1 ]; then echo "FAIL: the pair list was an empty array, so nothing was swept."; exit 1; fi
+          printf '%s' "$M" | jq -e '
+            all(.[];
+              (.family|type=="string") and (.label|type=="string")
+              and (.from_version|type=="string") and (.to_version|type=="string")
+              and (.from_url|type=="string") and (.from_sha256|type=="string")
+              and (.from_commit|type=="string"))' >/dev/null \
+            || { echo "FAIL: every pair needs family, label, from_version, to_version, from_url, from_sha256 and from_commit."; exit 1; }
           # fromJson wants the shape GitHub documents for a dynamic matrix: an object with an include
           # list. A bare array is accepted by jq and refused by GitHub, which then creates no job at all
           # and fails the run - run 50762840033, where the plan printed "sweeping: FERRY" and no sweep
           # job existed.
           printf 'matrix=%s\n' "$(printf '%s' "$M" | jq -c '{include: .}')" >> "$GITHUB_OUTPUT"
-          echo "sweeping: $(printf '%s' "$M" | jq -r '[.[].label] | join(", ")')"
+          echo "sweeping exactly the pairs it was given: $(printf '%s' "$M" | jq -r '[.[] | "\(.label) \(.from_version) -> \(.to_version)"] | join(", ")')"
 
   sweep:
     needs: plan
@@ -95,65 +102,86 @@ jobs:
       matrix: ${{ fromJson(needs.plan.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v4
-      - name: Find two published Windows builds to pair
+      - name: Verify the pair the lane named, against what is actually published
         id: pair
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           FAMILY: ${{ matrix.family }}
           LABEL: ${{ matrix.label }}
+          FROM_V: ${{ matrix.from_version }}
+          TO_V: ${{ matrix.to_version }}
+          FROM_URL: ${{ matrix.from_url }}
+          FROM_SHA: ${{ matrix.from_sha256 }}
+          FROM_COMMIT: ${{ matrix.from_commit }}
         run: |
           set -euo pipefail
-          # The newest two published, non-draft releases of this family that carry a Windows installer. Sorted by
-          # creation time in the API rather than by tag, because a tag is not in version order.
-          gh api --paginate "repos/${{ github.repository }}/releases?per_page=100" \
-            | jq -s --arg fam "$FAMILY" '
-                [ .[][] | select(.draft|not) | select(.tag_name|startswith($fam + "-v")) ]
-                | map(. + {win: [.assets[] | select(.name|test("\\.exe$"))]})
-                | map(select(.win|length > 0))
-                | sort_by(.created_at) | reverse' > /tmp/rel.json
-          COUNT=$(jq 'length' /tmp/rel.json)
-          echo "family $FAMILY: $COUNT published release(s) with a Windows installer"
-          if [ "$COUNT" -lt 2 ]; then
+          refuse() {
             echo "could-pair=false" >> "$GITHUB_OUTPUT"
-            echo "reason=only $COUNT published release(s) with a Windows installer, so there is no older build to update from" >> "$GITHUB_OUTPUT"
+            echo "reason=$1" >> "$GITHUB_OUTPUT"
+            echo "$LABEL: REFUSED - $1"
             exit 0
+          }
+          FROM_TAG="$FAMILY-v$FROM_V"
+          TO_TAG="$FAMILY-v$TO_V"
+          LOWEST=$(printf '%s\n%s\n' "$FROM_V" "$TO_V" | sort -V | head -1)
+          [ "$LOWEST" = "$FROM_V" ] || refuse "the pair is not an older build updating to a newer one ($FROM_V -> $TO_V)"
+          for tag in "$FROM_TAG" "$TO_TAG"; do
+            if ! draft=$(gh api "repos/${{ github.repository }}/releases/tags/$tag" --jq '.draft' 2>/dev/null); then
+              refuse "$tag is not a release in this repository (no such release)"
+            fi
+            [ "$draft" = "false" ] || refuse "$tag exists but is a draft, not a published release"
+          done
+          # The build the lane read has to be the build this tag points at now. A tag that was moved, or a
+          # release withdrawn and re-cut, is not the thing anybody checked - see known-issues, "Withdrawing a
+          # build does not withdraw it from the feed".
+          REF=$(gh api "repos/${{ github.repository }}/git/ref/tags/$FROM_TAG" --jq '.object.sha')
+          if [ "$(gh api "repos/${{ github.repository }}/git/ref/tags/$FROM_TAG" --jq '.object.type')" = "tag" ]; then
+            REF=$(gh api "repos/${{ github.repository }}/git/tags/$REF" --jq '.object.sha')
           fi
-          FROM=$(jq -r '.[1].tag_name' /tmp/rel.json)
-          FROM_URL=$(jq -r '.[1].win[0].browser_download_url' /tmp/rel.json)
-          FROM_SIZE=$(jq -r '.[1].win[0].size' /tmp/rel.json)
-          TO=$(jq -r '.[0].tag_name' /tmp/rel.json)
-          FROM_V=$(printf '%s' "$FROM" | sed -E 's/.*-v//')
-          TO_V=$(printf '%s' "$TO" | sed -E 's/.*-v//')
-          echo "pairing $FROM ($FROM_V) -> $TO ($TO_V)"
-          # The digest the proof installs against. A release asset carries no sha256 in its metadata, so it is
-          # downloaded and hashed here rather than assumed - the proof refuses bytes that do not match.
-          curl -fsSL -o /tmp/from.exe "$FROM_URL"
-          GOT_SIZE=$(stat -c %s /tmp/from.exe)
-          [ "$GOT_SIZE" = "$FROM_SIZE" ] || { echo "could-pair=false" >> "$GITHUB_OUTPUT"; echo "reason=the downloaded $FROM is $GOT_SIZE bytes and the release says $FROM_SIZE" >> "$GITHUB_OUTPUT"; exit 0; }
-          FROM_SHA=$(sha256sum /tmp/from.exe | cut -d' ' -f1)
+          case "$REF" in
+            "$FROM_COMMIT"*) ;;
+            *) refuse "$FROM_TAG points at $REF, not at the commit $FROM_COMMIT the lane read" ;;
+          esac
+          # The bytes are that release's own bytes, and the digest is the release's own digest where it
+          # publishes one. A release asset carries no sha256 in its metadata, so where there is no .sha256
+          # asset the installer is downloaded and hashed here rather than assumed.
+          gh api "repos/${{ github.repository }}/releases/tags/$FROM_TAG" --jq '.assets[].browser_download_url' \
+            | grep -Fxq "$FROM_URL" || refuse "$FROM_URL is not an asset of $FROM_TAG"
+          SHA_URL=$(gh api "repos/${{ github.repository }}/releases/tags/$FROM_TAG" --jq '[.assets[] | select(.name|test("\\.exe\\.sha256$"))][0].browser_download_url // empty')
+          if [ -n "$SHA_URL" ]; then
+            PUB=$(curl -fsSL "$SHA_URL" | awk '{print $1}' | head -1)
+            [ "$PUB" = "$FROM_SHA" ] || refuse "the lane's sha256 is not the release's own ($FROM_SHA vs $PUB)"
+            echo "digest cross-checked against the release's $SHA_URL"
+          else
+            curl -fsSL -o /tmp/from.exe "$FROM_URL"
+            GOT=$(sha256sum /tmp/from.exe | cut -d' ' -f1)
+            [ "$GOT" = "$FROM_SHA" ] || refuse "the downloaded installer hashes to $GOT, the lane says $FROM_SHA"
+            echo "digest computed from the downloaded installer (this release publishes no .sha256 asset)"
+          fi
           {
             echo "could-pair=true"
-            echo "from_url=$FROM_URL"
-            echo "from_sha256=$FROM_SHA"
-            echo "from_version=$FROM_V"
-            echo "to_version=$TO_V"
+            echo "detail=verified $FROM_TAG at ${REF:0:7}, $FROM_URL is its own asset"
           } >> "$GITHUB_OUTPUT"
+          echo "$LABEL: pair verified, $FROM_TAG (${REF:0:7}) -> $TO_TAG"
       - name: Dispatch the proof and wait for its own conclusion
         id: proof
         if: steps.pair.outputs.could-pair == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           LABEL: ${{ matrix.label }}
-          FROM_URL: ${{ steps.pair.outputs.from_url }}
-          FROM_SHA: ${{ steps.pair.outputs.from_sha256 }}
-          FROM_V: ${{ steps.pair.outputs.from_version }}
-          TO_V: ${{ steps.pair.outputs.to_version }}
+          FROM_URL: ${{ matrix.from_url }}
+          FROM_SHA: ${{ matrix.from_sha256 }}
+          FROM_V: ${{ matrix.from_version }}
+          TO_V: ${{ matrix.to_version }}
+          EXPECT: ${{ matrix.expect }}
+          FIRST_WITH_UPDATER: ${{ matrix.first_with_updater }}
         run: |
           set -euo pipefail
           gh workflow run windows-self-update-proof.yml \
             -f from_url="$FROM_URL" -f from_sha256="$FROM_SHA" \
             -f from_version="$FROM_V" -f to_version="$TO_V" \
-            -f label="$LABEL" -f expect=update
+            -f label="$LABEL" -f expect="$EXPECT" \
+            -f first_with_updater="$FIRST_WITH_UPDATER"
           SINCE=$(date -u -d '-1 minute' +%Y-%m-%dT%H:%M:%SZ)
           # The run this job dispatched, found by the name the proof puts on itself ("<LABEL> <from> -> <to>"),
           # not by "the newest run after a timestamp". On 2026-12-21 six jobs dispatched within 13 s and
@@ -167,7 +195,7 @@ jobs:
             [ -n "$RID" ] && break
             sleep 10
           done
-          [ -n "$RID" ] || { echo "conclusion=could-not-run"; echo "detail=the dispatched proof did not appear in the runs list"; exit 0; }
+          [ -n "$RID" ] || { echo "conclusion=could-not-run" >> "$GITHUB_OUTPUT"; echo "detail=the dispatched proof did not appear in the runs list" >> "$GITHUB_OUTPUT"; exit 0; }
           echo "dispatched proof run $RID for $LABEL ($FROM_V -> $TO_V)"
           # Bounded wait. The proof itself budgets its own press and its own polling; this only has to outlast it.
           for _ in $(seq 1 100); do
@@ -184,9 +212,6 @@ jobs:
           # the harness's own refusal against the product. The job is still red: unproven is unproven.
           if [ "${CONC:-}" != "success" ]; then
             LOG=$(gh run view "$RID" --log 2>/dev/null || true)
-            # gh run view --log prefixes every line with "<job>\t<step>\t<timestamp> ". Strip up to and
-            # including the timestamp rather than counting tab-separated fields: the message sits in the
-            # field after it, so a field count that is one too many deletes the sentence this row exists for.
             WHY=$(printf '%s\n' "$LOG" | grep -m1 'COULD-NOT-RUN' 2>/dev/null | sed -E 's/^.*[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z //' | cut -c1-500 || true)
             if [ -n "$WHY" ]; then
               CONC="could-not-run"
@@ -202,12 +227,12 @@ jobs:
           set -euo pipefail
           L="${{ matrix.label }}"
           if [ "${{ steps.pair.outputs.could-pair }}" != "true" ]; then
-            echo "| $L | could not pair | ${{ steps.pair.outputs.reason }} |" >> "$GITHUB_STEP_SUMMARY"
-            echo "$L: COULD NOT PAIR - ${{ steps.pair.outputs.reason }}"
-            # NOT PROVEN, so the job is red. A product that cannot be paired has an unproven updater in exactly
-            # the way a product that fails has a broken one; the difference belongs in this row's reason, not in
-            # the job's colour. A green job carrying red rows is a gate that cannot fail at the level anyone
-            # watches, and the product that can never be paired is then the one nobody looks at again.
+            echo "| $L | refused before dispatch | ${{ steps.pair.outputs.reason }} |" >> "$GITHUB_STEP_SUMMARY"
+            echo "$L: REFUSED - ${{ steps.pair.outputs.reason }}"
+            # NOT PROVEN, so the job is red. A pair that does not survive verification is an unproven updater in
+            # exactly the way a product that fails has a broken one; the difference belongs in this row's reason,
+            # not in the job's colour. A green job carrying red rows is a gate that cannot fail at the level
+            # anyone watches.
             exit 1
           fi
           C="${{ steps.proof.outputs.conclusion }}"
