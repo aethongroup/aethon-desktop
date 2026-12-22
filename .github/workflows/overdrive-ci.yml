@@ -80,14 +80,28 @@ jobs:
           arch: x86_64
           profile: pixel_6
           script: cd overdrive && bash android/e2e/locale.sh
+      # The pictures are the evidence, and on the first run of this job they were not there: the script
+      # writes its frames and ui dumps to $OUT, which defaults to out relative to the tree it runs in, and
+      # this step looked in overdrive/device-evidence/ - a directory nothing writes. upload-artifact said
+      # "No files were found ... No artifacts will be uploaded" and the job still went green, because
+      # if-no-files-found defaults to warn. A green with no picture is a gate that proves nothing, so the
+      # count is asserted before the upload and the path is the one the script actually uses.
+      - name: The frames exist before they are uploaded
+        if: always()
+        working-directory: overdrive
+        run: |
+          n=$(ls out/*.png 2>/dev/null | wc -l)
+          echo "frames in out/: $n"
+          ls -l out/ | head -20
+          [ "$n" -ge 1 ] || { echo "FAIL: the locale run left no frame in out/, so there is no picture of the device this job measured"; exit 1; }
       - name: Keep the pictures where a person can open them
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: redline-android-locale-evidence
           path: |
-            overdrive/device-evidence/
-          if-no-files-found: warn
+            overdrive/out/
+          if-no-files-found: error
 
   linux:
     runs-on: ubuntu-latest
