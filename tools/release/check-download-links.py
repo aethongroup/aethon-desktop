@@ -45,12 +45,43 @@ PAGE_ANCHOR = re.compile(r'href="(https://(?:github\.com/[^"]*releases/download/
 #     (mac-arm64, mac-x64).
 # An exact key always wins, so a product or platform that appears in the feed under its own name is
 # matched under that name first and these are only consulted when nothing else answers.
-# The old name a rule still answers under. ORBIT is the name ORION shipped under, and the router keeps
-# /dl/orbit/* answering orion's assets so a link somebody already has keeps working; the feed has no orbit
-# rows because there is no orbit product. On 2026-12-22 that read as six links naming an asset nothing
-# named, and it refused a generation whose page and feed agreed with each other - the rule was right and
-# the alias was simply unknown here.
-PRODUCT_ALIAS = {'sentrix': 'ident', 'orbit': 'orion'}
+# The old names a rule still answers under, read from the router itself rather than kept here.
+#
+# ORBIT is the name ORION shipped under, and the router keeps /dl/orbit/* answering orion's assets so a link
+# somebody already has keeps working. The feed has no orbit rows because there is no orbit product, so a
+# check with its own idea of the aliases called six correct rules wrong on 2026-12-22 and refused a
+# generation whose page and feed agreed with each other. That is what a second copy of a table does: it
+# drifts, and the copy that drifts is always the one that is wrong. The aliases are now the router's own.
+#
+# SENTRIX is not in the router's ALIASES because it is not a rename: the router serves the old name only
+# until SENTRIX_COMPAT_UNTIL, which is a timed compatibility and belongs in the router alone. The check
+# keeps that one entry, named here so a reader can see it is a different kind of thing.
+ROUTER_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'datum-dl-worker', 'worker.js')
+TIMED_COMPAT = {'sentrix': 'ident'}
+
+
+def router_aliases():
+    """The router's own ALIASES table, or a refusal - never a local guess standing in for it."""
+    try:
+        src = open(ROUTER_FILE, encoding='utf8').read()
+    except OSError as e:
+        print('COULD-NOT-RUN: the router (%s) could not be read (%s), so the aliases a rule may answer '
+              'under are unknown and no link can be judged' % (ROUTER_FILE, e))
+        raise SystemExit(3)
+    m = re.search(r'(?:var|const|let)\s+ALIASES\s*=\s*\{(.*?)\}', src, re.S)
+    if not m:
+        print('COULD-NOT-RUN: %s carries no ALIASES table, so the aliases a rule may answer under are '
+              'unknown and no link can be judged' % ROUTER_FILE)
+        raise SystemExit(3)
+    pairs = dict(re.findall(r'([A-Za-z0-9_-]+)\s*:\s*["\']([A-Za-z0-9_-]+)["\']', m.group(1)))
+    if not pairs:
+        print('COULD-NOT-RUN: the ALIASES table in %s parsed to nothing, which is a reading failure, not an '
+              'empty table - the router carries at least one alias' % ROUTER_FILE)
+        raise SystemExit(3)
+    return pairs
+
+
+PRODUCT_ALIAS = dict(router_aliases(), **TIMED_COMPAT)
 OS_ALIAS = {'mac-arm64': 'mac', 'mac-x64': 'mac-intel'}
 
 
