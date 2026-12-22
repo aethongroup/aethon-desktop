@@ -60,6 +60,13 @@ public class MainActivity extends Activity {
 
     static final String TAG = "ALMAHDY";
     static final String SITE = "https://almahdy-store.pages.dev/";
+    /* THE SHELL THIS APK CARRIES. A cold start with no signal used to paint the offline notice, and main's ruling
+       (2026-12-22) is that the yard cannot afford an empty screen in front of the Sheikh: "bundle the shell ... prove a
+       cold start with the radio off paints the real shell before you report it". So when the main frame fails, the page
+       the APK carries is served AT THE SAME ORIGIN - the request for the site's own URL is answered from assets/shell.html
+       - which keeps the origin, the cookies and the page's own relative calls exactly as they are online. No second origin,
+       no CORS, no new dependency. The offline notice stays as the last resort if the asset cannot be read. */
+    private volatile boolean serveBundledShell = false;
 
     private static final int REQ_PAGE_PERMISSIONS = 4001;
     // The page's own question is what brings up Android's location dialog, exactly like the camera
@@ -570,6 +577,16 @@ public class MainActivity extends Activity {
                 // airplane rows; the page below says what is true instead of showing a browser error.
                 if (req != null && req.isForMainFrame()) {
                     Log.i(TAG, "offline first load: " + err.getErrorCode() + " " + err.getDescription());
+                    /* The page this APK carries, served at the site's own URL. The notice below is only the last resort. */
+                    try {
+                        getAssets().open("shell.html").close();
+                        serveBundledShell = true;
+                        Log.i(TAG, "bundled shell: serving the page this APK carries for " + view.getUrl());
+                        view.loadUrl(SITE);
+                        return;
+                    } catch (Exception e) {
+                        Log.i(TAG, "bundled shell: this APK carries no shell.html, so the offline notice is what is left");
+                    }
                     try {
                         java.io.InputStream in = getAssets().open("offline.html");
                         java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
@@ -583,6 +600,27 @@ public class MainActivity extends Activity {
                         Log.i(TAG, "offline page could not be loaded: " + e);
                     }
                 }
+            }
+
+            @Override
+            public android.webkit.WebResourceResponse shouldInterceptRequest(WebView view,
+                    android.webkit.WebResourceRequest request) {
+                /* Answer the main frame from the APK's own copy when the network has already failed for it once. Only the
+                   main frame: the page's own calls still go to the network, so a bundled shell that cannot reach the state
+                   says so itself instead of pretending. */
+                try {
+                    String host = (request == null || request.getUrl() == null) ? null : request.getUrl().getHost();
+                    if (serveBundledShell && request != null && request.isForMainFrame()
+                            && host != null && SITE.contains(host)) {
+                        java.io.InputStream in = getAssets().open("shell.html");
+                        java.util.Map<String, String> h = new java.util.HashMap<>();
+                        h.put("Cache-Control", "no-store");
+                        return new android.webkit.WebResourceResponse("text/html", "UTF-8", 200, "OK", h, in);
+                    }
+                } catch (Exception e) {
+                    Log.i(TAG, "bundled shell: could not be served (" + e + "), so the load goes to the network");
+                }
+                return null;
             }
 
             @Override

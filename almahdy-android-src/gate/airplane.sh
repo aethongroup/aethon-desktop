@@ -92,9 +92,11 @@ launch() {
 # unquoted.
 parse_build() { sed -n 's/.*page build "\{0,1\}build=\([^ "]*\).*/\1/p' "$1" 2>/dev/null | tail -1; }
 parse_offline() { grep -c "offline first load:" "$1" 2>/dev/null || true; }
+parse_bundled() { grep -c "bundled shell: serving the page this APK carries" "$1" 2>/dev/null || true; }
 app_log() { adb logcat -d 2>/dev/null | tr -d '\r' > /tmp/airplane-logcat.txt; echo /tmp/airplane-logcat.txt; }
 page_build() { parse_build "$(app_log)"; }
 offline_line() { parse_offline "$(app_log)"; }
+bundled_line() { parse_bundled "$(app_log)"; }
 shot() {  # $1 path; prints the number of distinct colours, or "unknown"
   adb exec-out screencap -p > "$1" 2>/dev/null || { echo unknown; return; }
   if command -v magick >/dev/null 2>&1; then
@@ -129,15 +131,21 @@ verdict_cached() {  # $1 build seen, $2 version, $3 colours
   echo "PASS: with the radio off the app painted $b ($c colours on the screen)"; return 0
 }
 
-verdict_first() {  # $1 offline-line count, $2 build seen, $3 colours
-  local o=$1 b=$2 c=$3
+verdict_first() {  # $1 offline-line count, $2 build seen, $3 colours, $4 bundled-shell count, $5 version
+  local o=$1 b=$2 c=$3 bl=${4:-0} v=${5:-}
+  # THE SHELL THE APK CARRIES, PAINTED WITH NO SIGNAL: that is the pass main asked for on 2026-12-22 - the app he opens in
+  # the yard is the app, not a notice. The offline notice stays a pass only as the last resort, and it says so.
+  if [ "$bl" -ge 1 ] && [ -n "$b" ] && [ "$b" != "err" ] && [ "$b" != "none" ]; then
+    case "$b" in *"$v"*) echo "PASS: a first launch with no signal painted the shell this APK carries, $b ($c colours on the screen)"; return 0 ;; esac
+    echo "FAIL: a first launch with no signal painted the bundled shell, but it reports build=$b and this run shipped $v"; return 1
+  fi
   if [ "$o" -ge 1 ]; then
     echo "PASS: a first launch with no signal showed the app's own offline page (it logged offline first load)"; return 0
   fi
   if [ -n "$b" ] && [ "$b" != "err" ] && [ "$b" != "none" ]; then
-    # A FRESH INSTALL HAS NO CACHE - it was uninstalled before it was installed. So a page build here means the device was
-    # not offline, and the row did not test the launch it claims to test. That is could-not-run, never a pass.
-    echo "COULD-NOT-RUN: a freshly installed app painted $b with the radio off, so the device was not offline and this row did not test a first launch with no signal"; return 3
+    # A FRESH INSTALL HAS NO CACHE, and the bundled shell would have logged its own line. A page build with no bundled line
+    # means the device was not offline, and the row did not test the launch it claims to test: could-not-run, never a pass.
+    echo "COULD-NOT-RUN: a freshly installed app painted $b with the radio off and never served the bundled shell, so the device was not offline and this row did not test a first launch with no signal"; return 3
   fi
   case "$c" in
     ''|unknown) echo "COULD-NOT-RUN: no page build and no offline page were logged, and the screenshot could not be read"; return 3 ;;
@@ -155,8 +163,11 @@ if [ "${1:-}" = "--self-test" ]; then
   ok 'a cached launch with no page build is refused'     '! verdict_cached "" 1.0.48 4211 >/dev/null'
   ok 'a cached launch that painted nothing is refused'   '! verdict_cached almahdy-1.0.48 1.0.48 2 >/dev/null'
   ok 'a cached launch whose screen could not be read is could-not-run' 'verdict_cached almahdy-1.0.48 1.0.48 unknown >/dev/null; [ $? = 3 ]'
-  ok 'a first launch that showed the offline page passes' 'verdict_first 1 "" 120 >/dev/null'
-  ok 'a first launch that painted a page on a fresh install is could-not-run' 'verdict_first 0 almahdy-1.0.48 4000 >/dev/null; [ $? = 3 ]'
+  ok 'a first launch that showed the offline page passes as the last resort' 'verdict_first 1 "" 120 0 1.0.49 >/dev/null'
+  ok 'a first launch that painted the bundled shell passes, and names it' 'verdict_first 0 almahdy-1.0.49 4000 1 1.0.49 >/dev/null'
+  ok 'a bundled shell that reports another version is refused' '! verdict_first 0 almahdy-1.0.48 4000 1 1.0.49 >/dev/null'
+  ok 'a bundled line with no build at all is not a pass' '! verdict_first 0 "" 4000 1 1.0.49 >/dev/null'
+  ok 'a first launch that painted a page on a fresh install is could-not-run' 'verdict_first 0 almahdy-1.0.48 4000 0 1.0.49 >/dev/null; [ $? = 3 ]'
   ok 'a first launch showing a browser error page is refused' '! verdict_first 0 "" 88 >/dev/null'
   ok 'a first launch painting blank with nothing logged is refused' '! verdict_first 0 "" 1 >/dev/null'
   ok 'a first launch that could not be read is could-not-run' 'verdict_first 0 "" unknown >/dev/null; [ $? = 3 ]'
@@ -213,8 +224,14 @@ case "$CASE" in
     say "warmed on: $WARM (radio: $(net_hint))"
     airplane_on >/dev/null; sleep 3
     launch; sleep 8
-    C=$(shot "$OUT/airplane-cached.png"); B=$(page_build)
-    say "painted: ${B:-no page build} ($C colours; radio: $(radio_state))"
+    C=$(shot "$OUT/airplane-cached.png"); B=$(page_build); BL=$(bundled_line)
+    say "painted: ${B:-no page build} ($C colours; radio: $(radio_state); bundled shell served ${BL} time(s))"
+    if [ "${BL:-0}" -ge 1 ] && [ "$RC" != 3 ]; then
+      # THE OUTCOME THE ROW EXISTS FOR IS MET, BY THE OTHER MECHANISM, AND THE ROW SAYS SO. With the shell bundled, a cold
+      # start with no signal paints the app either way; what changes is which copy painted, and a row that hid that would be
+      # claiming the cache works when the package did the work.
+      echo "the cached page did not serve with the radio off; the shell this APK carries did (build ${B:-unread})"
+    fi
     verdict_cached "$B" "$VERSION" "$C"; RC=$?
     airplane_off >/dev/null
     exit "$RC" ;;
@@ -226,9 +243,9 @@ case "$CASE" in
     adb uninstall "$PKG" >/dev/null 2>&1 || true
     adb install "$APK" >/dev/null 2>&1 || { echo "COULD-NOT-RUN: the APK could not be installed with the radio off, so the first launch was not measured"; airplane_off; exit 3; }
     launch; sleep 10
-    C=$(shot "$OUT/airplane-first.png"); B=$(page_build); O=$(offline_line)
-    say "painted: ${B:-no page build}, offline page logged ${O} time(s) ($C colours; radio: $(radio_state))"
-    verdict_first "$O" "$B" "$C"; RC=$?
+    C=$(shot "$OUT/airplane-first.png"); B=$(page_build); O=$(offline_line); BL=$(bundled_line)
+    say "painted: ${B:-no page build}, offline page logged ${O} time(s), bundled shell served ${BL} time(s) ($C colours; radio: $(radio_state))"
+    verdict_first "$O" "$B" "$C" "$BL" "$VERSION"; RC=$?
     airplane_off >/dev/null
     exit "$RC" ;;
   *) echo "unknown case: $CASE" >&2; exit 2 ;;

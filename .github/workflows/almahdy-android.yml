@@ -580,6 +580,12 @@ jobs:
           # are packaged into the APK rather than left beside it.
           A=almahdy-android-src/app/src/main/assets
           mkdir -p "$A"
+          # THE SHELL THE APK CARRIES (main's ruling, 2026-12-22): "bundle the shell ... prove a cold start with the radio
+          # off paints the real shell before you report it". The built page itself goes into the package, and the wrapper
+          # serves it at the site's own URL when the main frame fails, so the origin, the cookies and the page's relative
+          # calls are exactly what they are online. 432 KB, against the 1.28 MB package.
+          cp almahdy-store-src/index.html "$A/shell.html"
+          echo "shell.html: $(stat -c%s "$A/shell.html") bytes, from almahdy-store-src/index.html"
           python3 - "$A" <<'PY'
           import json, os, sys, datetime
           a = sys.argv[1]
