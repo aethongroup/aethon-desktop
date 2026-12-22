@@ -879,3 +879,4 @@
 {"surface":"nur-bpc","deployment_id":"09f66b60-e5aa-4d62-ab54-78009bc2e874","commit":"997a05b74a0102f0c193bb8e2f8a65b1b8132106","by":"host-watch","deployed_from":"aethongroup/nur-web","workflow":"heads","at":"2026-12-22T07:53:53.053Z"}
 {"surface":"prism-axd","deployment_id":"5369d78d-68f2-49af-99e4-7ca05ecc49f4","commit":"76d4dd8e81d940230aa71acde56915c95e0d6ba0","run_id":51002024780,"workflow":"prism-web-deploy.yml","at":"2026-12-22T07:39:39.793Z"}
 {"surface":"datum-dl","deployment_id":"61d69312-aed3-4f7a-a2bb-efdf7811e0bc","commit":"2c663cc06226e2ccfd3f0d1438d8ce80e54fc909","run_id":51008209091,"workflow":"downloads-page.yml","at":"2026-12-22T08:37:09.573Z"}
+{"surface":"datum-dl","deployment_id":"5d2c94f3-d8eb-4ab5-a1d6-33c0817eaf03","commit":"099fff09bfc27cabbb006626f700c0f8e2b5645c","run_id":51010981422,"workflow":"downloads-page.yml","at":"2026-12-22T08:41:44.807Z"}
