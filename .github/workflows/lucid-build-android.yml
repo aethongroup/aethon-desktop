@@ -1207,6 +1207,7 @@ jobs:
           CONTROL_ASSET: LUCID-1.10.67-release.apk
           CONTROL_SHA: 2f9717afbf8dbaaae72e60a8c51871f17234f808e5cb33a973e3ef587f8901e1
         run: |
+          echo "outcome=not-attempted" >> "$GITHUB_OUTPUT"
           set -e
           D=$(gh release view "$TAG" --repo ${{ github.repository }} --json isDraft --jq .isDraft 2>/dev/null || true)
           test "$D" = "true" || { echo "FAIL: $TAG is not a draft (isDraft='${D:-unreadable}'), so there is nothing for the control gate to publish"; exit 1; }
