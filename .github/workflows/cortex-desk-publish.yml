@@ -46,7 +46,10 @@ concurrency:
   # test workflow cancels its own older run on the same branch; a deploy never does, because a cancelled
   # deploy that never re-runs leaves the tree ahead of the site.
   group: ${{ github.workflow }}-${{ github.sha }}
-  cancel-in-progress: true
+  # A PUBLISH IS NOT CANCELLED. The group is keyed on the commit, and cancel-in-progress was true, so a second
+  # arrival for the same sha killed the publish that was already releasing - the exact shape that destroyed work
+  # elsewhere in the fleet on 2026-12-22. A build of the same commit may be cancelled freely; a publish may not.
+  cancel-in-progress: false
 jobs:
   gate:
     runs-on: ubuntu-latest
