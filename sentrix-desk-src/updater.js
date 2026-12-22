@@ -4,7 +4,10 @@ const { app, ipcMain, shell } = require('electron');
 const path = require('path'), fs = require('fs'), https = require('https'), http = require('http');
 const { spawn } = require('child_process');
 
-const UPDATE_BASE = 'https://datum-dl.aethongroup.workers.dev';
+/* ONE HOSTNAME FOR ONE DOCUMENT. This app was the only one in the fleet asking datum-dl.aethongroup.workers.dev
+   while five others asked datum-dl.pages.dev, and on 2026-12-22 the two answered differently for the same
+   document (1027 from one, 200 from the other), so a check's answer depended on which app asked. */
+const UPDATE_BASE = 'https://datum-dl.pages.dev';
 
 /* The updater's own record, the same file the shared shell writes. A packaged Windows app has no stdout
    anyone can read, and "it did not update" with no reason is the state this path exists to end. Added
@@ -14,6 +17,8 @@ const UPDATE_BASE = 'https://datum-dl.aethongroup.workers.dev';
 const { createUpdateLog } = require('./updatelog.cjs');
 // The shared handoff, vendored byte-identically from tools/desktop/shared/apply-update.cjs.
 const { applyWindowsUpdate } = require('./apply-update.cjs');
+// The shared update-check policy, vendored byte-identically from tools/desktop/shared/update-check.cjs.
+const updateCheckShared = require('./update-check.cjs');
 // THE PRODUCT NAME COMES FROM THE APP, not from a literal. This tree builds both IDENT and Sentrix from one
 // source (see ident-desktop-release.yml's `product` input), so a literal here would write 'IDENT' into a
 // Sentrix install's update log and into the card a person reads - the same defect as the installer that says
@@ -91,54 +96,58 @@ function sha256File(file) {
 }
 
 function install({ product, getView }) {
-  async function updateCheckOnce() {
-    try {
-      const j = JSON.parse(await getText(UPDATE_BASE + '/version/' + product + '/' + updateOs()));
-      identUpdateLog('feed ' + UPDATE_BASE + '/version/' + product + '/' + updateOs() + ' lists ' + (j && j.version ? j.version : 'nothing') + '; this build is ' + app.getVersion());
-      if (!j || !j.version) return { available: false, current: app.getVersion(), noRelease: true };
-      if (cmpVer(j.version, app.getVersion()) > 0) {
-        identUpdateLog('offering ' + j.version + ' (Update now / Later, in the app); this build is ' + app.getVersion());
-        return { available: true, version: j.version, url: j.url, sha256: j.sha256, file: j.file };
+  async function updateCheckOnce(manual) {
+    const url = UPDATE_BASE + '/version/' + product + '/' + updateOs();
+    /* THE POLICY IS NOT THIS FILE'S. Whether to ask at all, what to send, what a 429 means and what to remember
+       are decided in update-check.cjs, so every desktop app answers those questions the same way. This function
+       is only what to do with the answer. */
+    const r = await updateCheckShared.check({ app, url, manual: !!manual, userAgent: 'aethon-updater' });
+    if (r.kind === 'skipped') return { available: false, skipped: true, why: r.why };
+    if (r.kind === 'not-modified') {
+      identUpdateLog('update check: the feed answered 304, so nothing has changed since the last check');
+      return { available: false, current: app.getVersion(), unchanged: true };
+    }
+    if (r.kind === 'refused') {
+      /* A REFUSAL IS NOT A MACHINE WITH NO NETWORK, and a 429 is a quota answer rather than a fault: it is not
+         retried, and the next automatic check waits out the cadence window from the refusal. */
+      if (r.status === 404) return { available: false, current: app.getVersion(), noRelease: true };
+      identUpdateLog('update check: the host refused it with HTTP ' + r.status + (r.status === 429
+        ? ' (a quota answer: not retried, and the next automatic check waits)'
+        : ' (not offline)'));
+      return { available: false, refused: true, status: r.status, error: 'http ' + r.status };
+    }
+    if (r.kind === 'error') {
+      const msg = String(r.message || '');
+      if (/ENOTFOUND|ECONNREFUSED|EAI_AGAIN|ETIMEDOUT|ENETUNREACH|EHOSTUNREACH|timeout/i.test(msg)) {
+        identUpdateLog('update check: no network (' + msg + ')');
+        return { available: false, offline: true, error: msg };
       }
-      return { available: false, current: app.getVersion(), latest: j.version };
+      identUpdateLog('update check: the answer was not a version document (' + msg + ')');
+      return { available: false, badAnswer: true, error: msg };
+    }
+    let j;
+    try {
+      j = JSON.parse(r.body);
     } catch (e) {
-      const msg = String(e && e.message);
-      // A 404 means this OS has no published build on the newest release, not that the network failed.
-    // THREE ANSWERS, NOT TWO. A host that refuses this check - 4xx/5xx, including a Cloudflare 1027 for an
-    // account at its daily ceiling - is not a machine with no network. Saying "offline" for both hid two days
-    // of failed update checks across the fleet: the app looked current, offered nothing, and wrote one line
-    // nobody read. A refusal is retried with backoff below and, if it persists, is reported as a refusal
-    // carrying its status - never as offline.
-    const st = /http (\d{3})/.exec(msg);
-    if (st && st[1] === '404') return { available: false, current: app.getVersion(), noRelease: true };
-    if (st) {
-      identUpdateLog('update check: the host refused it with HTTP ' + st[1] + ' - retrying with backoff, and this is not offline');
-      return { available: false, refused: true, status: Number(st[1]), error: msg };
+      const msg = String((e && e.message) || e);
+      identUpdateLog('update check: the answer was not a version document (' + msg + ')');
+      return { available: false, badAnswer: true, error: msg };
     }
-    if (/ENOTFOUND|ECONNREFUSED|EAI_AGAIN|ETIMEDOUT|ENETUNREACH|EHOSTUNREACH|timeout/i.test(msg)) {
-      identUpdateLog('update check: no network (' + msg + ')');
-      return { available: false, offline: true, error: msg };
+    identUpdateLog('feed ' + url + ' lists ' + (j && j.version ? j.version : 'nothing') + '; this build is ' + app.getVersion());
+    if (!j || !j.version) return { available: false, current: app.getVersion(), noRelease: true };
+    if (cmpVer(j.version, app.getVersion()) > 0) {
+      identUpdateLog('offering ' + j.version + ' (Update now / Later, in the app); this build is ' + app.getVersion());
+      return { available: true, version: j.version, url: j.url, sha256: j.sha256, file: j.file };
     }
-    identUpdateLog('update check: the answer was not a version document (' + msg + ')');
-    return { available: false, badAnswer: true, error: msg };
-    }
+    return { available: false, current: app.getVersion(), latest: j.version };
   }
 
-/* THE CHECK IS RETRIED, AND A REFUSAL IS NOT REMEMBERED AS OFFLINE. Three attempts with backoff, each recorded
-   with its status, and the last answer returned as a refusal rather than as "you have no network" - the shape
-   that let a host refusing every check look like a device that was simply offline. */
-async function updateCheck() {
-  let last = null;
-  for (let i = 1; i <= 3; i++) {
-    last = await updateCheckOnce();
-    if (!last || !last.refused) return last;
-    identUpdateLog('update check refused with HTTP ' + last.status + ' (attempt ' + i + ' of 3)');
-    if (i < 3) await new Promise(r => setTimeout(r, 400 * i * i));
-  }
-  identUpdateLog('update check: refused three times, last HTTP ' + last.status + ' - this build is unchanged and the refusal is recorded');
-  return last;
+/* ONE ATTEMPT. A refusal used to be retried three times here, so during a quota outage every device spent three
+   requests to be told no again - the fleet amplifying the outage it was in. The shared policy retries a network
+   error or a 5xx and never a 429. */
+async function updateCheck(opts) {
+  return updateCheckOnce(!!(opts && opts.manual));
 }
-
 
   const send = (pct) => {
     try {
@@ -167,10 +176,10 @@ async function updateCheck() {
   };
   if (app.isReady()) watchCard(); else app.whenReady().then(watchCard);
 
-  ipcMain.handle('update:check', () => updateCheck());
+  ipcMain.handle('update:check', (_e, opts) => updateCheck(opts));
 
   ipcMain.handle('update:apply', async () => {
-    const info = await updateCheck();
+    const info = await updateCheck({ manual: true });
     if (!info.available) return { ok: false, reason: 'none' };
     const name = (info.file || 'aethon-update').replace(/[^\w.\-]/g, '_');
     const dest = path.join(app.getPath('temp'), name);
