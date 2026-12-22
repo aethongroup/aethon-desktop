@@ -34,7 +34,11 @@ const JSON_OUT = process.argv.includes('--json');
 const TOKEN = process.env.GH_TOKEN || process.env.GITHUB_TOKEN || '';
 
 const get = async (url, as = 'text') => {
-  const r = await fetch(url, { headers: TOKEN && url.includes('api.github.com') ? { authorization: `Bearer ${TOKEN}` } : {} });
+  // The edge's own table on 2026-12-22 could not name 79% of the requests it served: a fetch that sets no
+  // User-Agent is unattributable by construction. This walk reads /latest, /dl and /gh for every row, so it
+  // is one of the largest readers there is, and it says who it is.
+  const UA = 'aethon-dl-three-ways/1 (+https://github.com/aethongroup/aethon-desktop)';
+  const r = await fetch(url, { headers: { 'user-agent': UA, ...(TOKEN && url.includes('api.github.com') ? { authorization: `Bearer ${TOKEN}` } : {}) } });
   if (!r.ok) throw new Error(`${url} answered HTTP ${r.status}`);
   return as === 'json' ? r.json() : r.text();
 };

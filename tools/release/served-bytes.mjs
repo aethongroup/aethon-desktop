@@ -6,7 +6,10 @@ const BASE = process.argv[2] && process.argv[2].startsWith('http') ? process.arg
 const HASH = process.argv.includes('--hash');
 const ONLY = (() => { const i = process.argv.indexOf('--only'); return i > -1 ? process.argv[i + 1] : null; })();
 const { createHash } = await import('node:crypto');
-const feed = await (await fetch(`${BASE}/versions.json`, { cache: 'no-store' })).json();
+// The edge's own table on 2026-12-22 could not name 79% of the requests it served. This reads the feed and
+// then every served row, so it names itself: an unattributable request is a request nobody can fix.
+const UA = 'aethon-dl-served-bytes/1 (+https://github.com/aethongroup/aethon-desktop)';
+const feed = await (await fetch(`${BASE}/versions.json`, { cache: 'no-store', headers: { 'user-agent': UA } })).json();
 /* The version route is the Worker's, not the static site's. Asking the Pages host for /version/<p>/<os>
    answers the site's 404 page, and because the site's header rules label /version/* as JSON, that page
    arrives as HTML under application/json - which I first reported as a router defect. The router answers
@@ -74,13 +77,13 @@ for (const [p, v] of Object.entries(feed.products)) {
     let head, served = null, sha = null, err = null;
     try {
       if (HASH) {
-        head = await fetch(url, { redirect: 'follow', cache: 'no-store' });
+        head = await fetch(url, { redirect: 'follow', cache: 'no-store', headers: { 'user-agent': UA } });
       } else {
-        head = await fetch(url, { redirect: 'follow', cache: 'no-store', method: 'HEAD' });
+        head = await fetch(url, { redirect: 'follow', cache: 'no-store', method: 'HEAD', headers: { 'user-agent': UA } });
       }
       served = Number(head.headers.get('content-length'));
       if (!served) {
-        const r = await fetch(url, { redirect: 'follow', cache: 'no-store', headers: { range: 'bytes=0-0' } });
+        const r = await fetch(url, { redirect: 'follow', cache: 'no-store', headers: { 'user-agent': UA, range: 'bytes=0-0' } });
         const cr = r.headers.get('content-range');
         served = cr ? Number(cr.split('/')[1]) : Number(r.headers.get('content-length'));
         try { await r.arrayBuffer(); } catch {}

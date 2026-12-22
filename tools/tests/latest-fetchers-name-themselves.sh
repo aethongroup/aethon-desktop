@@ -7,7 +7,9 @@
 # by something nobody could name from the traffic. A fetch that sets no User-Agent is unattributable by
 # construction; naming it costs one header and makes the next hour's analytics an answer instead of a search.
 #
-# The rule: every script under tools/ that reads a /latest route over the network sets a User-Agent. Tests are
+# The rule: every script under tools/ that reads a door route (/latest, /dl, /gh) over the network sets a
+# User-Agent. Widened on 2026-12-22: it covered /latest only, and the 91,472 unattributable requests that day
+# were walks of all three. A guard that names one of three doors leaves the other two in the dark. Tests are
 # not covered - they fetch local stubs - and neither is a script that only reads the feed.
 set -uo pipefail
 cd "$(dirname "$0")/.." && cd ..
@@ -16,7 +18,7 @@ ok()  { echo "PASS: $*"; PASS=$((PASS+1)); }
 bad() { echo "FAIL: $*"; FAIL=$((FAIL+1)); }
 
 # Only the files that MAKE a read: a script that merely names /latest in a comment has nothing to attribute.
-mapfile -t FILES < <(grep -rl --include=*.mjs --include=*.js --include=*.py "/latest/" tools/ 2>/dev/null | sort)
+mapfile -t FILES < <(grep -rlE --include=*.mjs --include=*.js --include=*.py "/latest/|/dl/|/gh/" tools/ 2>/dev/null | sort)
 [ "${#FILES[@]}" -gt 0 ] || { echo "FAIL: no files mention /latest, so this test is looking at nothing"; exit 1; }
 
 # One exclusion, by name and with a reason: patch-site-worker.py carries a Worker's source in a string, so
