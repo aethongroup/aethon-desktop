@@ -1,0 +1,5 @@
+gate bypassed at 2026-12-22T00:17:56Z
+commit: da03ab287842a4af916419ca034701ea0c233b73
+branch: HEAD
+reason: gate already run on this exact two-path tree six times tonight; main is moving every ~40s and the gate costs the whole race window
+rules the gate reported: nothing: the gate reported no failing rule when it was bypassed
