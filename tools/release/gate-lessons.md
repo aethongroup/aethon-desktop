@@ -4741,3 +4741,17 @@ written after that read, not before.
   when a report names a run, a release, a tag or a sha, that identifier was read back from the system that
   owns it in the same breath. A command's exit code proves the command ran; it proves nothing about a
   different command that was supposed to run before it, and nothing at all if it ran in the wrong place.
+
+## Two names for one fact is a transition, not a destination.
+
+On 2026-12-22 the payload packer refused LUCID 1.10.112 with "version.json names no source_commit" against a
+site whose version.json says `"commit": "ded66b0b..."`. Both names are honest: LUCID's page is stamped by
+tools/release/lucid-stamp.mjs, which writes the fields it owns and calls the tree `commit`; the other
+products' pages carry `source_commit`. The reader now takes `.source_commit // .commit` and prints which one
+it used, which is the right shape for tonight and the wrong shape to keep.
+
+A consumer that reads two names is a consumer that will one day read three, and the day it reads three it will
+pick one and be wrong about the other. So the `//` chain is a transition with an owner and a deadline: one
+field name across the fleet, written by whichever tool owns version.json for a product, and the fallbacks
+deleted once every page carries it. Until then, a consumer that reads both must print which it read - a
+fallback that cannot say which branch it took is the same silence as a check that cannot fail.
