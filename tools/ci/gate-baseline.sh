@@ -57,8 +57,14 @@ if [ "$MODE" = '--record' ]; then
     # A REFUSAL THAT NAMES NOTHING SENDS THE NEXT READER TO THE LOG TO GUESS. record-fold.yml prints only the
     # last twelve lines of the gate output, so on 2026-12-21 the fold was red every five minutes and the reason
     # sat above the cut. Every line that made this a refusal is printed here, by name.
+    # AND IT PRINTS WHAT IT COUNTED, because on 2026-12-22 the fold refused with this message while the only
+    # COULD-NOT-RUN group in its visible output was the external one - and the list below was empty, so the
+    # refusal named nothing and sent the reader to a log whose cut hid the reason. The two numbers that decided
+    # it are printed here whether or not the list is empty.
+    echo "  counts: ${CNR_ALL:-0} line(s) starting COULD-NOT-RUN, of which ${CNR_EXT:-0} are COULD-NOT-RUN-external"
     echo "  the line(s) that made this a refusal:"
-    grep -E '^COULD-NOT-RUN' "$FILE" 2>/dev/null | grep -v '^COULD-NOT-RUN-external' | sed 's/^/    /' | head -10
+    NONEXT=$(grep -E '^COULD-NOT-RUN' "$FILE" 2>/dev/null | grep -v '^COULD-NOT-RUN-external' | head -10)
+    if [ -n "$NONEXT" ]; then printf '%s\n' "$NONEXT" | sed 's/^/    /'; else echo "    (none - the counts above disagree with an empty list, which is itself the defect)"; fi
     exit 3
   fi
   # ONE KEY PER RULE, ONE HASH PER FAILING INSTANCE. A rule can fire more than once - i18n-half-strings fires
