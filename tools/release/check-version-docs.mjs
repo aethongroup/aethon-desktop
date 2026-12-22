@@ -226,10 +226,18 @@ const couldNotRun = [];
  * disagree with a feed that publishes it. */
 const UNSERVED_ATTEMPTS = 3;
 const unserved = [];
+const throttled = [];
 
 function routeOutcome(r) {
   if (!r) return 'unread';
   const doc = r.body || {};
+  // 429 IS A QUOTA REFUSAL OF THIS CHECK, NOT A FACT ABOUT THE UPDATER'S DOCUMENT. Measured 2026-12-22 23:00Z:
+  // 72 of 109 checks read "the updater's own path answered 429 while the feed carries <tag> - error unknown",
+  // every product at once, and the run filed them as 72 disagreements with the feed. The host was refusing this
+  // reader for quota; nothing was wrong with any document. Before this line 429 fell through to 'refused', and
+  // 'refused' means "this route says the platform is not here", which is a real disagreement when the feed
+  // publishes it.
+  if (r.status === 429) return 'throttled';
   if (r.status >= 500 || (r.status === 200 && doc.error)) return 'unserved';
   if (r.status === 200) return 'served';
   return 'refused';
@@ -275,6 +283,8 @@ if ((IS_PROGRAM && process.argv.includes('--self-test'))) {
   ok(routeOutcome({ status: 200, body: { version: '1.5.19' } }) === 'served', 'a 200 with a document is served');
   ok(routeOutcome({ status: 404, body: { error: 'not_available' } }) === 'refused',
     'a 404 is an answer: the route says the platform is not there, and that can disagree with the feed');
+  ok(routeOutcome({ status: 429, body: null }) === 'throttled',
+    'a quota refusal is throttled, so it is neither served, refused, nor unserved');
   ok(routeOutcome(null) === 'unread', 'a read that never returned is unread, not unserved');
   ok(UNSERVED_ATTEMPTS >= 2, 'an unserved document is retried before the run calls it a break');
 
@@ -468,6 +478,10 @@ for (const label of EXPECTED) {
     }
     const doc = r.body || {};
     const outcome = routeOutcome(r);
+    if (outcome === 'throttled') {
+      throttled.push(`COULD-NOT-MEASURE version ${label}/${plat}: the host answered 429 (quota) while the feed carries ${row.tag}, so whether the updater's document agrees was not measured - this is not a disagreement with the feed and is not counted as one`);
+      continue;
+    }
     if (outcome === 'unserved') {
       unserved.push(`UNSERVED version ${label}/${plat}: the updater's own path answered ${r.status}${doc.error ? ` (${doc.error})` : ''} on ${UNSERVED_ATTEMPTS} attempt(s) while the feed carries ${row.tag} - the updater got no document to read, which is a break in the update path and NOT a disagreement with the feed`);
       perPlatform[`${slug}/${plat}`] = { serves: false, doc };
@@ -534,6 +548,7 @@ for (const label of EXPECTED) {
 }
 
 for (const line of couldNotRun) console.log(line);
+for (const line of throttled) console.log(line);
 for (const line of unserved) console.log(line);
 const asked = Object.values(feedRows).reduce((a, r) => a + r.count, 0) + EXPECTED.length;
 const unservedNames = unserved.map((l) => ((l.match(/^UNSERVED version ([^:]+?)(?::|$)/) || [, '?'])[1] || '?').trim());
@@ -557,6 +572,10 @@ if (fails.length) {
 if (unserved.length) {
   console.log(`FAIL: ${unserved.length} of ${asked} check(s) got no document to read - ${unservedNames.join(', ')}. The updater's own path answered with an error on every attempt, so an app on each of those platforms could not check for updates. This is a break in the update path, not a disagreement with the feed, and none of these are counted as one.`);
   process.exit(4);
+}
+if (throttled.length) {
+  console.log(`COULD-NOT-MEASURE: ${throttled.length} of ${asked} check(s) were refused by the host with a quota answer (429), so those documents were not compared this run - unverified, not a disagreement. Nothing above is a verdict about the feed.`);
+  process.exit(3);
 }
 if (couldNotRun.length) process.exit(3);
 console.log(`OK ${shown.length} of ${EXPECTED.length} product rows present, every advertised product's version document answers clean`);
