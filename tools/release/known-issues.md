@@ -110,6 +110,28 @@ press.ps1 this entry first named - now answers an aggregated dialog by geometry,
 a click only when a download starts, and re-raising the dialog through the page if the first half gave Later
 (commit follows this entry). Re-run the row before drawing any conclusion about the install after a dismissal.
 
+PROVED, the same night: the in-page control does take a person who pressed Later all the way to the new
+version. Run 51165497231 (head 7969b91, Room 1.5.73 installed, a dismissal of 1.5.75 planted in both profile
+names, press page), green. The lines, in order: "planted a dismissal of 1.5.75 in
+C:\Users\runneradmin\AppData\Roaming\alhayat-room"; "20:46:19.820Z start Al-Hayat Room 1.5.73"; "20:46:26.536Z
+feed https://datum-dl.pages.dev/version/alhayat-room/windows lists 1.5.75; this build is 1.5.73"; "20:46:26.536Z
+offering 1.5.75 (Update now / Later)"; "page control pressed: #doUpdate - waiting for the confirmation the shell
+raises"; "dialog (uia): pressed 'Update now' by its rectangle"; "20:46:27.654Z downloading .../Al-Hayat.Room-1.5.75-x64.exe";
+"20:46:28.703Z sha256 matches 77a4aa6abb866a3f2c3a8380bb72d82a0950e687c7d5e43584d78ac634c445dd (Al-Hayat.Room-1.5.75-x64.exe,
+88728882 bytes)"; "20:46:28.705Z verified; handing the install to a detached command and quitting";
+"relaunched: pid 1908"; "PASS: a person pressed Update now on a one-click install and the app came back on 1.5.75".
+Version before 1.5.73, after 1.5.75.
+
+How that press was given, because it matters for the next dialog: the page control raised the shell's dialog,
+UI Automation named "Update now", InvokePattern was not offered on that element and LegacyIAccessiblePattern is
+not available in PowerShell 7 ("Unable to find type [System.Windows.Automation.LegacyIAccessiblePattern]"), so
+the press went in through the element's own rectangle - and was accepted only because a download started
+immediately after it. A geometry click without that check would be a guess with a click in front of it.
+
+And the reason five earlier rows failed while claiming to be fixed: every press fix that night went into
+tools/desktop/proof/press.ps1, and the workflow runs tools/desktop/proof/press-update.ps1. The file nothing runs
+is deleted; a decoy beside the real script makes every fix look applied and every run look broken.
+
 Also worth recording from this row: the dialog reported its two buttons as one control ("Update nowLater"), so
 the row answered it with the default button and verified the answer - the app stayed open with no download,
 which means the default is Later, consistent with the shell change of 2026-12-18.
