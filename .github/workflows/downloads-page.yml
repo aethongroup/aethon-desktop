@@ -2164,7 +2164,22 @@ jobs:
         # had no fixture, and a rule nobody has seen refuse is a rule nobody has seen work.
         # tools/ci/test-compare-mirror.sh starts two stub hosts and shows exit 3 for a quota answer on both,
         # exit 0 with the count when one row is refused among compared ones, and exit 1 for real drift.
-        run: bash tools/release/compare-mirror.sh
+        run: |
+          set -uo pipefail
+          bash tools/release/compare-mirror.sh; rc=$?
+          case "$rc" in
+            0) exit 0 ;;
+            3)
+              # 3 IS COULD-NOT-MEASURE AND STAYS DISTINCT FROM DRIFT. Measured 2026-12-22 on run 51128131409:
+              # the script did exactly the right thing and said so - "redline: UNMEASURED - the host answered
+              # 429 (quota) ... it is not drift", twice, then "COULD-NOT-MEASURE: all 2 compared row(s) were
+              # refused by the host with a quota answer (429), so the mirror was not compared this run" - and
+              # this step turned that into a failure anyway, because it exited with the script's 3. The fix
+              # that made the script honest was defeated one line later by the step that called it.
+              echo "::warning title=mirror not compared::the mirror answered a quota refusal for every row compared, so this run says nothing about it - unverified, not drift"
+              exit 0 ;;
+            *) exit "$rc" ;;
+          esac
 
       - name: The last rules in the table are live, not only the first hundred
         if: env.ALREADY_COVERED != '1'
