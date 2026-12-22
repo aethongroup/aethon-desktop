@@ -101,12 +101,12 @@ on:
         # Update nowLater"), which is either a defect in the dialog or a defect in the enumeration. This step
         # reads both trees and prints them, so the answer is evidence. off: do not look. report: print the
         # verdict and keep going. require: fail the row when the dialog does not expose two named buttons.
-        description: 'Read the update dialog''s accessibility tree. off: skip. report: print the verdict. require: fail the row if the two buttons are not two named controls.'
+        description: 'Read the update dialog''s accessibility tree. skip: do not look. report: print the verdict. require: fail the row if the two buttons are not two named controls.'
         required: false
         default: 'report'
         type: choice
         options:
-          - off
+          - skip
           - report
           - require
       press:
@@ -426,7 +426,7 @@ jobs:
         # Only on a row where the launch itself raises the dialog. A planted dismissal silences the quiet
         # check by design, so the probe would find no dialog and could not tell "silenced" from "no dialog" -
         # that is the plant step's measurement, not this one's.
-        if: ${{ inputs.a11y != 'off' && inputs.plant == 'none' }}
+        if: ${{ inputs.a11y != 'skip' && inputs.plant == 'none' }}
         shell: pwsh
         run: |
           # The dialog is read on a launch of its own and never answered: answering writes a dismissal and
