@@ -18,7 +18,6 @@
  */
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync, readFileSync, existsSync, unlinkSync } from 'node:fs';
-import { createHash } from 'node:crypto';
 import { dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -38,7 +37,9 @@ const TARGETS = [
     name: 'cortex',
     page: 'cortex/site-src/public/index.html',
     varName: '--native-sat',
-    selector: '#screen',
+    // #topbar, not #screen: app.css:1391 pads the top bar by var(--sat) in every data-ui state, while the
+    // #screen rule is scoped to body[data-ui="phone"] and therefore absent in the state the page starts in.
+    selector: '#topbar',
     prop: 'paddingTop',
     push: 126,
   },
@@ -95,16 +96,17 @@ const chrome = chromePath();
    inline scripts. The copy is written beside the page and deleted afterwards; the real file is untouched. */
 function withCspFor(html, probe) {
   // A CACHE QUERY IS NOT FETCHED FROM A file:// URL, and app.css?v=5262-6b3ccec6 is how CORTEX loads its own
-  // stylesheet: without this the rule under test never arrived and a working page measured as broken. The
-  // copy strips the query and nothing else.
+  // stylesheet. The copy strips the query and nothing else.
   html = html.replace(/(href|src)="([^"?]+)\?[^"]*"/g, '$1="$2"');
-  // The browser hashes the text BETWEEN the tags, exactly - one leading newline too many and the hash does
-  // not match, the probe is refused, and the page reports nothing at all.
-  const i = probe.indexOf('<script>') + '<script>'.length;
-  const j = probe.lastIndexOf('</script>');
-  const body = probe.slice(i, j);
-  const hash = createHash('sha256').update(body, 'utf8').digest('base64');
-  return html.replace(/(<meta http-equiv="Content-Security-Policy" content="[^"]*script-src )([^;"]*)/i, (m, head, list) => `${head}${list} 'sha256-${hash}'`);
+  // AND A ROOT-ABSOLUTE PATH IS THE FILESYSTEM ROOT FROM file://: CORTEX links "/app.css", which resolves to
+  // file:///app.css - a file that does not exist - so nothing it styles ever applied here. The copy makes the
+  // paths relative to the page, which is what a server does for the same URL.
+  html = html.replace(/(href|src)="\//g, '$1="');
+  // A CONTENT-SECURITY-POLICY IS ENFORCED AGAINST file:// AS AN OPAQUE ORIGIN, so `style-src 'self'` refuses
+  // every stylesheet the page links and the rule under test never arrives - measured on CORTEX, where the
+  // resolved --gold was empty as well as --sat, which is what gave it away. This harness measures layout, not
+  // the policy, so the copy drops the meta and says so here. The real file is never touched.
+  return html.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/i, '');
 }
 
 function measure(target) {
@@ -217,7 +219,7 @@ if (asJson) {
     if (r.state === 'pass') {
       console.log(`PASS ${r.name}: inset forced to 0, pushed ${r.want}px - ${r.varOk ? 'the property' : 'NOT the property'} and ${r.boxOk ? 'the box' : 'NOT the box'} took it (${r.beforeProp} -> ${r.afterProp})`);
     } else if (r.state === 'fail') {
-      console.log(`FAIL ${r.name}: inset forced to 0, pushed ${r.want}px, and the page did not take it - property ${r.beforeVar} -> ${r.afterVar} (${r.varOk ? 'ok' : 'wrong'}), box ${r.beforeProp} -> ${r.afterProp} (${r.boxOk ? 'ok' : 'wrong'})`);
+      console.log(`FAIL ${r.name}: inset forced to 0, pushed ${r.want}px, and the page did not take it - property ${r.before} -> ${r.after} (${r.varOk ? 'ok' : 'wrong'}), box ${r.beforeProp} -> ${r.afterProp} (${r.boxOk ? 'ok' : 'wrong'})`);
     } else {
       console.log(`COULD-NOT-RUN ${r.name}: ${r.why}`);
     }
