@@ -77,6 +77,23 @@ person is meant to do instead - an explicit "check for updates" the person can r
 leaves a person who declined once on an old build with no notice, which is the state the rule about apps
 updating themselves from inside exists to prevent.
 
+The four cases about Later, measured on a build from before the fix (run 51126455699, Room 1.5.73, planted
+dismissals, 2026-12-22 17:50Z). This is the baseline the fix will be read against, not a verdict on it: the
+installed 1.5.73 predates the shell change. CASE A, a dismissal dated eight days ago, still silenced 1.5.75 -
+"the 7-day rule is not in this build". CASE B, dismissing 1.5.73 and then offering 1.5.75, PASSED: a strictly
+newer version already ignores the dismissal, so that rule needed no fix. CASE C, a fresh dismissal of 1.5.75 on
+a quiet launch, PASSED: the offer stayed away, which is the behaviour the expiry must not break. CASE D, an
+explicit check while dismissed, could not be driven here at all: the row sent the menu item's accelerator
+Ctrl+Shift+U to the focused window and nothing came back, because 1.5.73's menu carries no accelerator - it
+ships with the fix.
+
+So the honest baseline is two rules held, one absent, one unmeasurable on this build. The script now says so
+instead of blaming the build: a build writes "dismissal rules: expires after 7 days; a different version
+ignores it; an explicit check forces" to update.log at startup, and dismissal-cases.ps1 reads that line - when
+it is missing, CASE A and CASE D report SKIPPED (BASELINE) and the run does not fail on them (commit b94ee17).
+On a build that carries the line, a silent A or D is a real failure and fails the run. Until a desktop cut
+vendors the fix, every Later row measures the old shell, and this is the row to compare against.
+
 Also worth recording from this row: the dialog reported its two buttons as one control ("Update nowLater"), so
 the row answered it with the default button and verified the answer - the app stayed open with no download,
 which means the default is Later, consistent with the shell change of 2026-12-18.
