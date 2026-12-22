@@ -11,6 +11,8 @@ this file records which deploy paths ask it.
 | downloads-page.yml | `refuse-backwards-deploy.mjs downloads` in the deploy step; exit 4 ALREADY_COVERED and exit 5 SUPERSEDED are separate outcomes, each printed with both commits and this run's own commit named |
 | lucid-web-deploy.yml | `refuse-backwards-deploy.mjs /tmp/lucid-incoming --live https://lucid-aethon.pages.dev/version.json` |
 | policies-deploy.yml | `refuse-backwards-deploy.mjs site --live $SITE/build.json` |
+| nur-web-deploy.yml | `refuse-backwards-deploy.mjs` with `--live-repo site-repo`, added 2026-12-22: nur-bpc's build.json is `{"stamp":"nur-web-v283","deployed_at":"..."}` with no commit and no generated, so the guard resolves the stamp through the site repo (deploy.sh commits it back) and prints STAMP-ONLY when it cannot |
+| cortex-web-deploy.yml | `refuse-backwards-deploy.mjs --site https://cortex-datum.pages.dev --commit $GITHUB_SHA`, its own step, landing with the CORTEX lane: the `--site` mode reads `version.json`'s `build` and `source_commit` |
 
 ## Not guarded, and why the guard does not drop in
 
@@ -20,7 +22,7 @@ or an adapter that maps the product's own stamp onto the two fields:
 
 | workflow | deploys | its own stamp | what it needs |
 | --- | --- | --- | --- |
-| forge-site-deploy.yml | `public` to aethonforge | `version.json` with `build` and `source_commit`, no generation time | a generation stamp, or an adapter that treats the live `version.json` as the live side |
+| forge-site-deploy.yml | `public` to aethonforge | `version.json` with `build` and `source_commit`, no generation time | nothing new: `--site <url> --commit <sha>` reads exactly that shape, so this is a line to add, not a design |
 | datum-hub.yml | `ui` | `build.json` referenced 12 times, no `generated` field | a `generated` stamp written where the tree is generated |
 | alhayat-site-deploy.yml | `site` | none | a stamp before the guard can order it |
 | ident-web-deploy.yml | `ident-web` | none | as above |
@@ -32,3 +34,9 @@ or an adapter that maps the product's own stamp onto the two fields:
 Each of those is a decision about which stamp is the product's own, not a copy of a line, so this file names
 them rather than guessing. The rule they all inherit: order by the commit graph first, and let the clocks
 decide only when git cannot say.
+
+Two callers arrived on 2026-12-22 from lanes that had not read this file, and both wrote their own comparison
+first: the Nur lane wrote a second module (withdrawn by that lane on the duplication argument) and the CORTEX
+lane wrote its own guard step. That is what this file is for. If you are about to write a comparison for a
+deploy path, it goes here in the same commit, and the guard's header points at this file so the next lane
+finds it before writing one.

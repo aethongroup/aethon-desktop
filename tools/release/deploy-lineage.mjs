@@ -22,7 +22,17 @@
  * next: the check is one fetch of the served build stamp and one git question, and it turns "a stale run
  * quietly won" into a run that says so.
  *
+ * BEFORE YOU WRITE A COMPARISON FOR A DEPLOY PATH, READ tools/release/deploy-lineage-callers.md: it names
+ * every path that calls this module, every path that deploys without it, and what each one would have to
+ * pass. On 2026-12-22 two lanes wrote their own comparison in one afternoon because nothing pointed here
+ * from this file or from that survey; one of those files was withdrawn and the other became --site in the
+ * guard. A new caller belongs in the survey in the same commit that adds it.
+ *
  * Self-test: node tools/release/deploy-lineage.mjs --self-test
+ *
+ * A CALLER'S HARNESS RUNS THESE CASES EXPLICITLY. This file answers --self-test only when it is the program
+ * (see the bottom of the file), so importing it can never answer for its importer. A harness that wants the
+ * module's cases run must invoke them itself, as refuse-backwards-deploy.mjs --self-test does before its own.
  */
 import { execFileSync } from 'node:child_process';
 

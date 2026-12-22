@@ -33,6 +33,25 @@
  * that has never been published, and that has to be said out loud with --first-deploy rather than
  * inferred from a 404 - a 404 on a site that exists means the live build is broken, and publishing
  * over a broken build is exactly the moment the comparison matters most.
+ *
+ * TWO KINDS OF LIVE SURFACE, ONE GUARD. The comparison above reads a build.json with `generated` and `commit`.
+ * A site that serves version.json with `build` and `source_commit` - CORTEX's cortex-datum.pages.dev is one -
+ * has the same question and the same answer shape, so it is served here with --site rather than by a second
+ * file that would drift from this one:
+ *
+ *   refuse-backwards-deploy.mjs --site https://cortex-datum.pages.dev --commit <sha> [--first-deploy]
+ *
+ * The ordering rule is the same call into deploy-lineage.mjs, the exit codes are the same five, and the
+ * messages name both commits the same way. Where the two differ is only where the input differs: version.json
+ * carries no `generated` stamp, so the stamps the tie-break uses are the commits' own times, and a commit this
+ * clone cannot see leaves the lineage unknown rather than guessed.
+ *
+ * Self-test: node tools/release/refuse-backwards-deploy.mjs --self-test
+ *
+ * WHO ALREADY CALLS THIS, and what is still unguarded, is written down in
+ * tools/release/deploy-lineage-callers.md. Read it before writing a comparison for a deploy path: a lane
+ * wrote a second file for this job on 2026-12-22 because nothing pointed here from the module or from the
+ * survey. The survey is the map, this file is the guard, and a new caller belongs in both.
  */
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -40,12 +59,168 @@ import { join } from 'node:path';
 /* The lineage decision is shared, not owned here: every deploy path has the same hole - a queued run from
    before a fix landing over a newer tree - and a lane that deploys a page can call order()/lineage() from this
    one module instead of writing its own comparison. See tools/release/deploy-lineage.mjs. */
-import { lineage, order } from './deploy-lineage.mjs';
+/* deploy-lineage.mjs runs its OWN self-test when it sees --self-test in argv, and it does that at IMPORT time -
+   so a caller that passes --self-test triggers the module's cases and exits before reaching its own. Measured
+   2026-12-22: the first version of the --site extension printed the module's six cases and exited 0 having run
+   none of its own, which is a harness reporting success for tests it never ran. The flag comes off argv before
+   the import and is handled below; the module's cases still run, in their own process, so a caller cannot pass
+   by testing nothing. */
+const WANT_SELF_TEST = process.argv.includes('--self-test');
+if (WANT_SELF_TEST) process.argv = process.argv.filter((a) => a !== '--self-test');
+const { lineage, order } = await import('./deploy-lineage.mjs');
+if (WANT_SELF_TEST) {
+  try {
+    execFileSync(process.execPath, [new URL('./deploy-lineage.mjs', import.meta.url).pathname, '--self-test'], { stdio: 'inherit' });
+  } catch {
+    console.log("SELF-TEST FAILED: deploy-lineage.mjs's own cases disagreed, and this file's cases cannot pass over them.");
+    process.exit(1);
+  }
+}
 
 /* The cases that exercise order() live beside it, in deploy-lineage.mjs, so there is one set of them and not
    two that can drift. Run: node tools/release/deploy-lineage.mjs --self-test */
 
+/* A SHORT SHA IS THE SAME COMMIT AS ITS FULL SHA, and comparing the strings says otherwise. Measured
+   2026-12-22: --commit a8502b348 against a site whose version.json carries a8502b348d735... reported SUPERSEDED
+   for a deploy of exactly the commit that was already live, which is the one refusal that would have looked
+   like the guard working. Both sides are resolved to the full object name first; a commit git does not have
+   stays as it is, and lineage() then says 'not established' and the stamps decide. */
+const fullSha = (sha) => {
+  try {
+    return execFileSync('git', ['rev-parse', '--verify', sha + '^{commit}'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  } catch { return sha; }
+};
+
+const commitTime = (sha) => {
+  try {
+    const t = execFileSync('git', ['show', '-s', '--format=%ct', sha], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    const n = Number(t);
+    return Number.isFinite(n) && n > 0 ? n : null;
+  } catch { return null; }
+};
+
+/* The decision, with every input already in hand, so the cases below can drive it without a network or a live
+   site: siteMode() only fetches and prints. */
+export function decide({ myCommit, liveCommit, inWhen, liveWhen, forward }) {
+  let descends = 'not established';
+  if (liveCommit && myCommit && liveCommit !== myCommit) {
+    if (forward === 'yes') descends = 'yes';
+    else if (forward === 'no') descends = 'backwards';
+  }
+  return order({ inWhen, liveWhen, inCommit: myCommit, liveCommit, descends });
+}
+
+async function siteMode({ site, myCommit, first }) {
+  let live = null;
+  let why = '';
+  try {
+    const r = await fetch(site.replace(/\/$/, '') + '/version.json', { cache: 'no-store', headers: { 'user-agent': 'aethon-deploy-lineage-guard' } });
+    if (!r.ok) why = 'HTTP ' + r.status;
+    else live = await r.json();
+  } catch (e) { why = e.message; }
+
+  if (!live) {
+    if (first) {
+      console.log(`deploy guard: --first-deploy says ${site} publishes no version.json yet, so there is no served tree to go backwards from (this run's commit ${myCommit})`);
+      return 0;
+    }
+    console.error(`COULD-NOT-RUN: ${site}/version.json could not be read (${why}), so whether the site already serves a later tree was not measured and this deploy is not proved safe.`);
+    return 3;
+  }
+
+  const liveCommit = fullSha(String(live.source_commit || '').trim());
+  const mine = fullSha(myCommit);
+  /* THE STAMPS HERE ARE THE COMMITS' OWN TIMES, and a time this clone cannot read is not a licence to use
+     the clock: Date.now() is always the newest stamp there is, so a fallback to it would let every
+     unreadable case through as "newer" and look like the guard working. Unreadable on either side means the
+     stamps settle nothing, the two are set equal, and the commit graph decides - which is the same thing
+     the build.json path says when it prints "not established". */
+  const myTime = commitTime(mine);
+  const liveTime = liveCommit ? commitTime(liveCommit) : null;
+  const stampsReadable = myTime !== null && liveTime !== null;
+  const inWhen = stampsReadable ? myTime : 0;
+  const liveWhen = stampsReadable ? liveTime : 0;
+  if (!stampsReadable) {
+    console.log(`deploy guard: the commit times could not both be read (this run ${myTime === null ? 'unknown' : myTime}, live ${liveTime === null ? 'unknown' : liveTime}), so the stamps settle nothing here and only the commit graph decides.`);
+  }
+  if (!liveCommit) {
+    console.log(`deploy guard: the served build ${live.build || '<no build>'} names no source_commit, so the lineage cannot be read; ordering by the stamps only.`);
+  }
+  if (liveCommit && mine && liveCommit === mine) {
+    console.log('ALREADY COVERED: the site already serves this exact commit, so this run has nothing to publish.');
+    console.log(`  this run: commit ${mine}`);
+    console.log(`  live:     build ${live.build || '<none>'}, commit ${liveCommit}`);
+    return 4;
+  }
+
+  let forward = 'not established';
+  if (liveCommit && mine && liveCommit !== mine) forward = lineage(mine, liveCommit);
+  const verdict = decide({ myCommit: mine, liveCommit, inWhen, liveWhen, forward });
+
+  if (verdict === 'superseded') {
+    console.log("SUPERSEDED: the site already serves a tree that contains this run's commit, so this deploy would put an older tree back.");
+    console.log(`  this run: commit ${mine}`);
+    console.log(`  live:     build ${live.build || '<none>'}, commit ${liveCommit} (a descendant of this run's commit)`);
+    console.log('  Nothing is deployed from this run. The newer generation is live, and a queued run reaching the front late is not a reason to replace it.');
+    return 5;
+  }
+  if (verdict === 'older') {
+    console.error("REFUSING TO DEPLOY: the live tree is newer than this run's by the stamps, and the commit graph does not show this run to be the later one.");
+    console.error(`  this run: commit ${mine}`);
+    console.error(`  live:     build ${live.build || '<none>'}, commit ${liveCommit}`);
+    return 1;
+  }
+  console.log(`deploy guard: ALLOW - the site serves ${live.build || '<no build>'} from ${liveCommit || '<no commit>'}, and this run's commit ${mine} is not behind it (lineage ${forward}).`);
+  return 0;
+}
+
+function selfTest() {
+  let head;
+  try {
+    head = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  } catch {
+    console.log('COULD-NOT-RUN: these cases read a real commit graph to plant a descendant and a parent, and this directory is not a git checkout. Not a pass.');
+    return 3;
+  }
+  let parent = '';
+  try { parent = execFileSync('git', ['rev-parse', 'HEAD~1'], { encoding: 'utf8' }).trim(); } catch { parent = ''; }
+  let bad = 0;
+  const case_ = (name, got, want) => {
+    if (got === want) { console.log('PASS: ' + name); return; }
+    bad += 1;
+    console.log(`FAIL: ${name} - said ${got}, wanted ${want}`);
+  };
+  case_('a queued run whose commit the live tree contains is superseded',
+    decide({ myCommit: parent, liveCommit: head, inWhen: 200, liveWhen: 100, forward: lineage(parent, head) }), 'superseded');
+  case_('a newer commit than the live one deploys, even with an older stamp',
+    decide({ myCommit: head, liveCommit: parent, inWhen: 100, liveWhen: 200, forward: lineage(head, parent) }), 'allow');
+  case_('the same commit the site already serves is covered, not a failure',
+    decide({ myCommit: head, liveCommit: head, inWhen: 100, liveWhen: 200, forward: 'not established' }), 'covered');
+  case_('an unknown lineage whose stamp is older is refused by the stamps',
+    decide({ myCommit: 'f'.repeat(40), liveCommit: head, inWhen: 100, liveWhen: 200, forward: 'not established' }), 'older');
+  case_('an unknown lineage whose stamp is newer is allowed by the stamps',
+    decide({ myCommit: 'f'.repeat(40), liveCommit: head, inWhen: 200, liveWhen: 100, forward: 'not established' }), 'allow');
+  case_('a live side that names no commit falls back to the stamps',
+    decide({ myCommit: head, liveCommit: '', inWhen: 200, liveWhen: 100, forward: 'not established' }), 'allow');
+  console.log(bad ? `SELF-TEST FAILED: ${bad} case(s)` : 'SELF-TEST PASSED: 6 case(s)');
+  return bad ? 1 : 0;
+}
+
 const args = process.argv.slice(2);
+if (WANT_SELF_TEST) process.exit(selfTest());
+
+const siteIdx = args.indexOf('--site');
+if (siteIdx >= 0) {
+  const site = args[siteIdx + 1];
+  const commitIdx = args.indexOf('--commit');
+  const commit = commitIdx >= 0 ? args[commitIdx + 1] : '';
+  if (!site || !commit) {
+    console.error('usage: refuse-backwards-deploy.mjs --site <url-serving-version.json> --commit <sha> [--first-deploy]');
+    process.exit(3);
+  }
+  process.exit(await siteMode({ site, myCommit: commit, first: args.includes('--first-deploy') }));
+}
+
 const dir = args[0];
 if (!dir) {
   console.error('usage: refuse-backwards-deploy.mjs <dir-with-build.json> [--live URL]');
@@ -137,6 +312,11 @@ if ((!live.commit || live.commit === 'unknown') && LIVE_REPO && live.stamp) {
     if (found) {
       live.commit = found;
       console.log(`deploy guard: the live build names stamp ${live.stamp} and no commit; ${LIVE_REPO} says commit ${found} published it.`);
+    } else {
+      /* ASKED AND NOT FOUND IS A RESULT. The stamp may have been published by a commit whose message does not
+         carry it, or by a deploy that never committed back; either way the guard tried and this is what it
+         found, and a silent fall-through would read as "there was nothing to resolve". */
+      console.log(`deploy guard: the live build names stamp ${live.stamp} and no commit, and ${LIVE_REPO} has no commit whose message carries that stamp; lineage stays unestablished and the stamps decide.`);
     }
   } catch (e) {
     console.log(`deploy guard: the live build names stamp ${live.stamp} and no commit, and ${LIVE_REPO} could not resolve it (${e.message}); lineage stays unestablished and the stamps decide.`);
