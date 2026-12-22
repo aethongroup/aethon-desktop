@@ -4279,8 +4279,14 @@
    "covered": [],
    "declared": null,
    "kind": "suite",
-   "refusals": 10,
-   "region": "7361848a4e1c818d",
+   "refusals": 20,
+   "region": "256fab4c92538840",
+   "unreadable": [
+    "printf '%s' \"$out\" | grep -q WARNING; } && echo \"ok   a site serving the same build prints no warning\" || { echo \"FAIL c",
+    "printf '%s' \"$out\" | grep -q \"WARNING: the site serves v9999999\"; } && echo \"ok   a site one deploy behind warns and doe",
+    "printf '%s' \"$out\" | grep -q \"a release being named\"; } && echo \"ok   a package naming a newer version than the site pas",
+    "printf '%s' \"$out\" | grep -q \"Nothing was compared\"; } && echo \"ok   a version comparison with one version unreadable is"
+   ],
    "state": "cases",
    "unbacked_delegations": []
   },
@@ -4656,17 +4662,6 @@
    "kind": "suite",
    "refusals": 36,
    "region": "ece51f93b83a116d",
-   "state": "cases",
-   "unbacked_delegations": []
-  },
-  "tools/release/stamp-id.mjs": {
-   "backed": null,
-   "cases": 2,
-   "covered": [],
-   "declared": null,
-   "kind": "suite",
-   "refusals": 3,
-   "region": null,
    "state": "cases",
    "unbacked_delegations": []
   },

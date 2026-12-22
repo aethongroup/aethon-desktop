@@ -294,7 +294,7 @@ jobs:
         run: node tools/release/i18n-placeholders.mjs --self-test
       - name: The same rules run in the lane, before the push
         run: |
-          echo "::notice::Run 'bash tools/ci/pre-push-consistency.sh' before you push: it is the same checks this job just ran, and it answers in seconds. On your own machine you can make it a pre-push hook with 'bash tools/ci/install-pre-push-hook.sh'. A lane working in these sandboxes cannot: git is configured there with core.hooksPath=/dev/null on every call, so a hook installed in .git/hooks would never fire."
+          echo "::notice::Run 'bash tools/ci/pre-push-consistency.sh' before you push. For a change to what this workflow watches it runs 24 of the runner's 28 rules offline, in seconds (i18n-source, i18n-half-strings, i18n-plurals, product-names, brand-names among them); `--list` names every rule and the paths each covers. It does not run the other 4, which need the network, another repository's tree or a build, so a red from one of those is not something this runner could have shown you. On your own machine you can make it a pre-push hook with 'bash tools/ci/install-pre-push-hook.sh'. A lane working in these sandboxes cannot: git is configured there with core.hooksPath=/dev/null on every call, so a hook installed in .git/hooks would never fire."
 
       - name: The wrapper that names every door call still names them
         # A client that cannot say who it is cannot be billed to a product. On 2026-12-21 one unnamed client was
