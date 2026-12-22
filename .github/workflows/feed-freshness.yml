@@ -304,8 +304,16 @@ jobs:
           # deep - and the two-minute window reported "no run appeared", which is a statement about the
           # publisher made by a clock. Twenty minutes of polling at ten seconds, and the failure line names
           # the window it waited rather than saying nothing appeared.
-          for _ in $(seq 1 120); do
-            sleep 10
+          # DISCOVERY IS BOUNDED; THE WATCH IS THE WAIT. This polled the run list every ten seconds for twenty
+          # minutes - up to 120 API calls to learn one fact - and then watched the run at fifteen seconds on top of
+          # it. Measured 2026-12-22: one feed probe spent 193 core requests against a 5,000 window, and this loop is
+          # the only thing in the job shaped like that number. A dispatch appears in seconds, so twelve asks at
+          # fifteen seconds is three minutes to find it; past that the wait is `gh run watch`, which answers both
+          # "has it started" and "has it finished" from one call stream, once a minute.
+          # The end state is not a smaller poll: it is no poll at all. The router ask and the readback want their own
+          # workflow_run on this workflow's completion, so the fact arrives as an event instead of being asked for.
+          for _ in $(seq 1 12); do
+            sleep 15
             id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow downloads-page.yml --limit 10 --json databaseId -q '.[].databaseId' 2>/tmp/list.err | awk -v b="${before:-0}" '$1 > b {print; exit}' || true)
             if [ -n "${id:-}" ]; then break; fi
           done
@@ -316,11 +324,11 @@ jobs:
               echo "COULD-NOT-RUN: downloads-page.yml was dispatched but the run list could not be read ($(tail -1 /tmp/list.err)), so whether the feed was published was not measured. This is not the publisher failing."
               exit 3
             fi
-            echo "FAIL: downloads-page.yml was dispatched and no run appeared within twenty minutes (the window this step now waits, measured against a 24-minute dispatch-to-run latency on 2026-12-17), so nothing can be said about whether the feed was published"
+            echo "FAIL: downloads-page.yml was dispatched and no run appeared within three minutes (twelve asks at fifteen seconds), so nothing can be said about whether the feed was published. A dispatch normally appears in seconds; a longer latency is the queue, and the next tick asks again"
             exit 1
           fi
           echo "the run this dispatch created is $id"
-          if ! gh run watch "$id" --repo "$GITHUB_REPOSITORY" --interval 15 --exit-status; then
+          if ! gh run watch "$id" --repo "$GITHUB_REPOSITORY" --interval 60 --exit-status; then
             # Since the deploy became a job behind the `edge-deploy` concurrency group, a run whose deploy
             # is still waiting when a newer run queues is cancelled by the queue, not failed. The question
             # is whether a newer generation published, and the edge answers it.

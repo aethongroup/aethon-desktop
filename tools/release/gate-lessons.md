@@ -5032,3 +5032,18 @@ carries the same id in its `build` field, and it is a convenience rather than th
 one. A reader that needs the packaged build reads the page, accepts both id shapes, and falls back to version.json
 only when the page is absent. A reader that reads version.json first will call a package unmeasurable the first time
 a product stops shipping it.
+
+## A step whose name is broader than its work is a step someone will trust for the wrong thing.
+
+`sync-builds.mjs` regenerates the derived copies of a build - the pages, the service worker, the version documents -
+and it does not write the copies of the *release number*: `version.js`, `health.js`, the app's `RELEASE` literal, the
+two `package.json` files, the gradle `versionName`. Those belong to `set-version.mjs`, which is a different step with a
+different precondition (the install floor, which lives in another repository).
+
+On 2026-12-22 a release number moved to 1.12.35 and every one of those six copies stayed at 1.12.34, because
+`derive-build` stepped the number, `set-version` refused for want of the floor, and the job was finished with
+`sync-builds` - whose name says it synced the builds. EON's own `version-single-source` job caught it on main.
+
+  a step whose name is broader than what it does will be trusted for the part it does not do. Either it syncs every
+  copy of the version or its name says which copies it syncs. The same shape as a gate whose paths omit its subject:
+  the name is the contract, and a reader who trusts the name learns the defect only from a red downstream.
