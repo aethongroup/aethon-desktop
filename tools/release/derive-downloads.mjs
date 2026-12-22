@@ -2303,6 +2303,18 @@ for (const product of Object.keys(PRODUCTS)) {
   for (const os of PAGE_PLATFORMS) resolved[product][os] = resolveOne(product, os);
 }
 
+/* AN ALIAS MEANS THE SAME RELEASES, IN THE STATIC LAYER AS WELL AS THE ROUTE. The Worker resolves
+   /version/alhayat/<os> through ALIASES to the product that ships now, while this generator was still
+   building /latest/alhayat/<os> from the retired family's rows - so on 2026-12-22 the deploy refused with
+   six rules that "disagree with the /version sidecar written in this same run". The two layers were
+   answering for the same name from two different tables, and the guard was right to stop it. Copying the
+   target's resolved rows onto the alias makes both layers answer with the build the name now means. */
+for (const [alias, target] of Object.entries(ALIASES)) {
+  if (!resolved[target]) continue;
+  resolved[alias] = {};
+  for (const os of PAGE_PLATFORMS) resolved[alias][os] = resolved[target][os];
+}
+
 /* A platform that resolves to nothing is not always a product leaving a platform. The stop rule above
    stops paging as soon as a page is older than the previous generation, so a release published before
    that generation - or a release that was published and then set back to draft, taking its page with
