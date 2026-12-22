@@ -3604,6 +3604,29 @@ jobs:
           # 2026-12-22 - nothing inside it runs and the run completes green having measured nothing. This job
           # always runs, so the notice belongs here too: it does not change the verdict, it says which
           # measurement this run did not make.
+          # WHAT THIS RUN MEASURED, BY NAME, AND WHAT IT DID NOT. A colour cannot say this and a reader should
+          # not have to reconstruct it from six job results: the workflow knows its own intended set, so it says
+          # it - measured N of M, and for each one that did not run, which and why. The reason is the first
+          # prerequisite that did not pass, because that is the one that decided it.
+          {
+            measured=0; total=0; rows=""
+            note() { # note <name> <result> <because-if-not-run>
+              total=$((total + 1))
+              if [ "$2" = "success" ]; then measured=$((measured + 1)); rows="$rows| $1 | measured | |\n"
+              else rows="$rows| $1 | NOT MEASURED | $2: $3 |\n"; fi
+            }
+            note "the decide step: is the feed behind this generation" "${{ needs.decide.result }}" "the run could not decide, so nothing after it was asked"
+            note "the page and feed generation" "${{ needs.page.result }}" "decide said the feed was already current, or the generation refused itself"
+            note "the deploy of that generation" "${{ needs.deploy.result }}" "a newer generation superseded this one, or the page job did not produce one"
+            note "the held-path check and the read-back" "${{ needs.deploy.result }}" "both run inside the deploy job, which did not run"
+            note "the site deploy" "${{ needs.site.result }}" "the deploy job did not publish, so the site had nothing to carry"
+            note "the alias and the edge read" "${{ needs.alias.result }}" "nothing was published for it to point at"
+            echo "MEASURED $measured of $total"
+            echo "| what | verdict | why not |"
+            echo "|---|---|---|"
+            printf "$rows"
+          } | tee /tmp/measured.txt
+          { echo "### What this run measured"; echo; sed -n '/^| what/,$p' /tmp/measured.txt; echo; echo "**$(grep '^MEASURED' /tmp/measured.txt)**"; } >> "$GITHUB_STEP_SUMMARY"
           if [ "${{ needs.deploy.result }}" = "skipped" ]; then
             echo "::warning title=This run measured nothing::The deploy job was skipped (decide=${{ needs.decide.result }}, page=${{ needs.page.result }}), so this run neither published a generation nor read the live page and feeds back. A green here means only that nothing broke. The run that published the newest generation is the one that measures them."
             {
