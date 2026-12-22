@@ -110,8 +110,18 @@ fi
 
 BEHIND=0; HELD=0; HELD_NAMES=""; NOTMEASURED=0; NOTAPPLICABLE=0; CHECKED=0; MATCHED=0; FAMILIES_BEHIND=""
 if [ -z "$ASSET_DIR" ]; then
-  RELEASES=$(gh release list --repo "$REPO" --limit 300 --json tagName,isDraft,publishedAt --jq '.[] | select(.isDraft==false) | "\(.publishedAt) \(.tagName)"' 2>/dev/null || true)
+  # THE LIMIT WAS 300 AND THE REPOSITORY HAS 1766 PUBLISHED RELEASES (measured 2026-12-23). A family whose
+  # newest release was older than the 300th newest was therefore reported as "no published <family>-v* release
+  # exists" - a confident statement about a release that was published and simply below the cut. Measured the
+  # same night: eon-mac-v1.11.8 is published (2026-12-06) and the gate called the family's releases absent.
+  # The list is read whole now, and a list that fills its own limit says so rather than answering from it.
+  REL_LIMIT=5000
+  RELEASES=$(gh release list --repo "$REPO" --limit $REL_LIMIT --json tagName,isDraft,publishedAt --jq '.[] | select(.isDraft==false) | "\(.publishedAt) \(.tagName)"' 2>/dev/null || true)
   [ -n "$RELEASES" ] || { echo "COULD-NOT-RUN: no published releases could be read from $REPO, so no desktop release could be found"; exit 3; }
+  REL_READ=$(printf '%s\n' "$RELEASES" | grep -c . || true)
+  if [ "$REL_READ" -ge "$REL_LIMIT" ]; then
+    echo "COULD-NOT-RUN: the release list filled its own limit ($REL_LIMIT, $REL_READ read), so a family this run does not find may be below that line rather than unpublished - nothing below is evidence that such a family has no release"
+  fi
 fi
 
 while IFS=$'\t' read -r family site label owner reason; do

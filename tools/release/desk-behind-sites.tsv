@@ -42,3 +42,24 @@ lucid-desktop-win		https://lucid-aethon.pages.dev		LUCID desktop (win family)	LU
 orion-desktop		-		ORION desktop	ORION lane	NOT APPLICABLE: this lane could not establish the site this family wraps, so the row reads NOT MEASURED rather than the family reading absent - its own lane fills the address.
 ferry		-		FERRY desktop	FERRY lane	NOT APPLICABLE: this lane could not establish the site this family wraps, so the row reads NOT MEASURED rather than the family reading absent - its own lane fills the address.
 untagged-e8aa6f3b7a052f1fe565		-		LUCID macOS draft	LUCID build lane	NOT APPLICABLE: a draft release with no git tag at all - /git/refs/tags/untagged-e8aa6f3b7a052f1fe565 answers 404 - carrying LUCID-1.9.47-arm64.dmg and -x64.dmg and their sidecars, created 2026-12-07T23:41:11Z. Nothing can match it to a version until its lane names it; it is named here so it is a finding rather than a tag family nobody can place.
+# FIVE FAMILIES THAT PUBLISHED DESKTOP RELEASES WITH NOTHING COMPARING THEM (added 2026-12-23).
+# Run 51185789750 named them one by one: "UNWATCHED: <family> publishes desktop releases and has no row in
+# tools/release/desk-behind-sites.tsv, so nothing compares it with the site it packages". That sentence is the
+# finding and the row is the fix. Every address below is the web field fleet.json itself carries for the
+# product that owns the family - none was tried, guessed or typed from memory.
+#
+#   eon-mac            EON's own web field: https://aethon-eon.pages.dev
+#   lucid-mac          LUCID's own web field: https://lucid-aethon.pages.dev
+#   prism-mac          PRISM's own web field: https://prism-axd.pages.dev
+#   omniverse-desktop  the CORTEX shell (app://omniverse, com.aethon.omniverse), so CORTEX's web field:
+#                      https://cortex-datum.pages.dev. PAYLOAD-PARITY.md still names omniverse-6av.pages.dev for
+#                      the same product; the fleet.json field is the one this row reads, and if the two hosts
+#                      differ that is a finding for the CORTEX lane rather than a choice made here.
+#   sentrix-mac        SENTRIX is IDENT's mac family (fleet.json prefixes sentrix-, ident-) and IDENT's web
+#                      field is null. The address used is the one THIS FILE ALREADY RECORDS for the same
+#                      product on the ident and ident-mac rows, not a new host: sentrix.aethongroup.workers.dev.
+eon-mac		https://aethon-eon.pages.dev		EON mac	EON lane
+lucid-mac		https://lucid-aethon.pages.dev		LUCID mac	LUCID build lane
+prism-mac		https://prism-axd.pages.dev		PRISM mac	PRISM lane
+sentrix-mac		https://sentrix.aethongroup.workers.dev		SENTRIX mac	IDENT lane
+omniverse-desktop		https://cortex-datum.pages.dev		OMNIVERSE desktop (CORTEX shell)	CORTEX lane
