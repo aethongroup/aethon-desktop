@@ -482,6 +482,18 @@ jobs:
         if: ${{ always() && inputs.expect != 'none' }}
         shell: pwsh
         run: |
+          # The row says which mode to press in; the script in this tree says which modes it accepts. When the two
+          # disagree, nothing is launched and nothing is pressed - and that is a fault in this file, not a product
+          # result. On 2026-12-22 the keyboard walk landed without 'keyboard' in the script's ValidateSet, so run
+          # 51198331576 came back as "press script exit 1" and then waited three minutes for an app it never pressed.
+          $accepted = @((Get-Command ./tools/desktop/proof/press-update.ps1).Parameters['PressMode'].Attributes |
+                        Where-Object { $_ -is [System.Management.Automation.ValidateSetAttribute] } |
+                        ForEach-Object { $_.ValidValues })
+          if ($accepted -notcontains "${{ inputs.press }}") {
+            Write-Host ("COULD-NOT-RUN: this row asks for press mode '{0}' and the press script in this tree accepts only: {1}. Nothing was launched and nothing was pressed; the workflow and the script disagree, which is not a product result." -f "${{ inputs.press }}", ($accepted -join ', '))
+            Write-Host "::error::COULD-NOT-RUN: press mode '${{ inputs.press }}' is not one the press script accepts ($($accepted -join ', '))"
+            exit 3
+          }
           $p = Start-Process -FilePath $env:APPEXE -ArgumentList '--remote-debugging-port=9222' -PassThru
           Write-Host ("launched pid {0} with a debugging port, so the app can be asked what it is showing" -f $p.Id)
           # The app's own data directory is created when the app first runs, not by the installer, so
@@ -489,11 +501,20 @@ jobs:
           # writes UPDATELOG for the steps after this one.
           pwsh -NoProfile -File tools/desktop/proof/press-update.ps1 -Port 9222 -ProcessId $p.Id -Label "${{ inputs.label }}" -LogPath "$env:UPDATELOG" -PressMode "${{ inputs.press }}"
           $rc = $LASTEXITCODE
+          # A press script that exits non-zero pressed nothing, so there is no update in flight to wait for. The
+          # wait below is for an app that WAS pressed and is now installing; running it after a failed press is
+          # three minutes spent on an app that was never asked anything, and it leaves that app running into the
+          # version read afterwards. Stop it and say why instead.
+          if ($rc -ne 0) {
+            Write-Host ("the press script exited {0} without pressing, so the app this step launched is stopped rather than waited on" -f $rc)
+            if (-not $p.HasExited) { try { $p.Kill() } catch { Write-Host ("could not stop pid {0}: {1}" -f $p.Id, $_.Exception.Message) } }
+            Write-Host "::error::no update control was pressed for ${{ inputs.label }} (press script exit $rc)"
+            exit $rc
+          }
           if (-not $p.HasExited) {
             if (-not $p.WaitForExit(180000)) { Write-Host "the app had not exited 180 s after the press; continuing to read the result" }
             else { Write-Host "the app exited" }
           } else { Write-Host "the app had already exited" }
-          if ($rc -ne 0) { Write-Host "::error::no update control was pressed for ${{ inputs.label }} (press script exit $rc)"; exit $rc }
       - name: After Later - quit, relaunch, and see whether the offer comes back
         # A person who presses Later is promised the app will ask again. This is the only step that can see
         # whether it does: the version on disk cannot tell a build that was never offered again from one the

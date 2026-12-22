@@ -42,7 +42,10 @@ param(
   # one is not a measurement of the other. auto is what every row did before this parameter existed: the
   # native dialog first, then the page. page presses only the in-page control and refuses rather than
   # falling back, so a page row cannot quietly become a dialog row. dialog presses only the dialog.
-  [ValidateSet('auto','page','dialog','later')][string]$PressMode = 'auto'
+  # 'keyboard' joined this set on 2026-12-23. The walk below landed on 2026-12-22 without it, so a row that
+  # asked for -PressMode keyboard was refused by PowerShell's own parameter check (exit 1, "does not belong to
+  # the set") before a single line of the walk ran: run 51198331576 spent a row and three minutes on that.
+  [ValidateSet('auto','page','dialog','later','keyboard')][string]$PressMode = 'auto'
 )
 
 $ErrorActionPreference = 'Continue'
