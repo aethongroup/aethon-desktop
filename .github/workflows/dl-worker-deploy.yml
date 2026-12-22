@@ -195,7 +195,7 @@ jobs:
           # `set -e` is a red step that blames the rules it never generated. The adapter keeps that a
           # could-not-measure carrying the generator's own sentence.
           gen_rc=0
-          node tools/release/derive-downloads.mjs --out /tmp/feed --assets tools/release/datum-dl-worker/public --allow-dropped-fields --no-check-links > /tmp/derive.txt 2>&1 || gen_rc=$?
+          node tools/release/derive-downloads.mjs --out /tmp/feed --assets tools/release/datum-dl-worker/public --publishes-nothing --no-check-links > /tmp/derive.txt 2>&1 || gen_rc=$?
           cat /tmp/derive.txt
           bash tools/release/gate-exit.sh "the download rules this run would publish" "$gen_rc" /tmp/derive.txt || exit $?
           if [ "$gen_rc" != 0 ]; then echo "the rules could not be generated (exit $gen_rc), so the checks below were not made"; exit 0; fi

@@ -20,7 +20,7 @@ name: Update feeds stay fresh
 # generated without --check-links, found the live feed behind a release, and deployed 63 rows over
 # 63 rows that had carried checkedAt and checkedSha256, between 11:22:58Z and 11:31Z. The generator
 # now refuses to write a feed that drops a field the live one carries, and this job - the one caller
-# that means to write such a feed - says so with --allow-dropped-fields and throws it away.
+# that means to write such a feed - says so with --publishes-nothing and throws it away.
 on:
   schedule:
     # Every 15 minutes cost 235 runs on 2026-12-12, each one a full generation plus a probe, and each
@@ -197,7 +197,7 @@ jobs:
         if: steps.gate.outputs.skip != 'true'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        # --allow-dropped-fields because this generation is a probe, never a publish: it exists to
+        # --publishes-nothing because this generation is a probe, never a publish: it exists to
         # answer "is the live feed behind", and the answer is thrown away. The publisher writes the
         # feed that anyone reads. --no-check-links is the second half of saying that: this runs 96 times
         # a day and the check hashes about 2 GB a run. The check is the generator's default now, so a
@@ -205,7 +205,7 @@ jobs:
         # --check-sample 1 fetches and hashes one row per run, rotating through the feed: a rounding error
         # next to 66 assets, and it means a broken mapping shows up here within hours rather than the next
         # time somebody deploys. A sample that disagrees with its row fails this run like any other.
-        run: node tools/release/derive-downloads.mjs --out downloads --commit "$GITHUB_SHA" --allow-dropped-fields --no-check-links --check-sample 1
+        run: node tools/release/derive-downloads.mjs --out downloads --commit "$GITHUB_SHA" --publishes-nothing --no-check-links --check-sample 1
 
       - name: Every row names the newest release that can serve it
         if: steps.gate.outputs.skip != 'true'

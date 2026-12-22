@@ -350,7 +350,7 @@ jobs:
           # failure was not the rule generation while the rule generation was exactly what failed. Its output
           # goes to the file the report reads, so the refusal is what the issue carries.
           set +e
-          node tools/release/derive-downloads.mjs --out /tmp/feed --assets tools/release/datum-dl-worker/public --allow-dropped-fields --no-check-links 2>&1 | tee /tmp/generate.log
+          node tools/release/derive-downloads.mjs --out /tmp/feed --assets tools/release/datum-dl-worker/public --publishes-nothing --no-check-links 2>&1 | tee /tmp/generate.log
           GEN=${PIPESTATUS[0]}
           set -e
           if [ "$GEN" -ne 0 ]; then cp /tmp/generate.log "$FAILS"; exit "$GEN"; fi

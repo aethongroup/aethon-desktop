@@ -498,8 +498,8 @@ jobs:
           DATUM_FULL_RELEASE_LIST: ${{ (github.event.schedule == '37 3 * * *' || inputs.full_release_list == 'true') && '1' || '' }}
         # The decide probe: it answers "is the live feed behind" and the deploy job below regenerates with
         # the check before anything is uploaded, so this generation is never the one published. That is why
-        # it opts out by name (--no-check-links, which the generator refuses without --allow-dropped-fields).
-        run: node tools/release/derive-downloads.mjs --out downloads --commit "$GITHUB_SHA" --allow-dropped-fields --no-check-links
+        # it opts out by name (--no-check-links, which the generator refuses without --publishes-nothing).
+        run: node tools/release/derive-downloads.mjs --out downloads --commit "$GITHUB_SHA" --publishes-nothing --no-check-links
 
       # A page whose own inline scripts do not parse cannot work, so it must not be published. On 2026-12-14 a
       # CSS rule inside a JavaScript string took a shell page down to a wallpaper and a clock and it served for
@@ -1796,7 +1796,7 @@ jobs:
           case ${rc:-0} in
             10)
               echo "regenerating through the same generator, so the tree that deploys carries its receipt"
-              node tools/release/derive-downloads.mjs --out downloads --commit "$GITHUB_SHA" --allow-dropped-fields --no-check-links | tail -5
+              node tools/release/derive-downloads.mjs --out downloads --commit "$GITHUB_SHA" --publishes-nothing --no-check-links | tail -5
               echo "regenerated; generated is now $(jq -r '.generated' downloads/versions.json)"
               # A FULL READ'S TWO FILES CARRY ONE STAMP. A windowed generation carries the last full read
               # forward, so its duplicate report is legitimately older than the feed; a full read has
@@ -1895,7 +1895,7 @@ jobs:
               echo "three rounds and the feed is still behind; the gate below decides, and its red will name the row"
               exit 0
             fi
-            node tools/release/derive-downloads.mjs --out downloads --commit "$GITHUB_SHA" --allow-dropped-fields --no-check-links | tail -3
+            node tools/release/derive-downloads.mjs --out downloads --commit "$GITHUB_SHA" --publishes-nothing --no-check-links | tail -3
             node tools/release/mirror-version-redirects.mjs --dir downloads >/dev/null 2>&1 || true
             sleep 20
           done

@@ -47,6 +47,9 @@
 // to wait, not to retry.
 //
 // Usage: node tools/release/derive-downloads.mjs --out downloads [--token PATH] [--no-check-links]
+//   [--publishes-nothing]     this generation's output is thrown away, so dropping a field cannot mislead
+//                             anyone. The declaration --no-check-links requires, and the only thing that
+//                             licenses a drop without naming it.
 //   [--allow-dropped-fields a/b.field,...]  write a feed that carries fewer fields than the live one, naming
 //                             each one (a probe, never deployed). A bare flag is refused: the point is that a
 //                             person says which fields, and a flag passed by reflex cannot say anything.
@@ -176,8 +179,31 @@ const TOKEN_FILE = arg('token', process.env.GITHUB_TOKEN_FILE || '');
 // --allow-dropped-fields. So a generation that could be served cannot skip the check by forgetting a
 // flag; it has to say, in two places, that nobody will ever read what it writes.
 const NO_CHECK_LINKS = process.argv.includes('--no-check-links');
-if (NO_CHECK_LINKS && !process.argv.includes('--allow-dropped-fields')) {
-  console.error('FAIL: --no-check-links is only for a generation that publishes nothing, and that caller must say so with --allow-dropped-fields. This generation could be served, so it has to read and hash every row it names.');
+/* WHICH FIELDS, NAMED ON THE COMMAND LINE. A bare --allow-dropped-fields is a flag a caller passes by reflex,
+   and the run it produces claims less than the live feed while looking clean. Measured 2026-12-22: the deploy
+   lane was told to "pass --allow-dropped-fields if this generation is a probe", which is one keystroke away
+   from a deploy that quietly loses a fact. So the flag has to carry the fields it means, and a dropped field
+   the caller did not name fails the run even with the flag. */
+const DROPPED_FLAG = (() => {
+  const raw = process.argv.find((a) => a === '--allow-dropped-fields' || a.startsWith('--allow-dropped-fields='));
+  if (!raw) return null;
+  const value = raw.includes('=') ? raw.slice(raw.indexOf('=') + 1) : '';
+  return new Set(value.split(',').map((f) => f.trim()).filter(Boolean));
+})();
+const DROPPED_OK = DROPPED_FLAG !== null && DROPPED_FLAG.size > 0;
+if (process.argv.includes('--allow-dropped-fields') && !DROPPED_OK) {
+  console.error('FAIL: --allow-dropped-fields must name the fields it drops, one per comma: --allow-dropped-fields forge/web.behind,ident/windows.notComparable. A bare flag cannot say what it lost.');
+  process.exit(2);
+}
+
+/* TWO DIFFERENT DECLARATIONS, AND THEY WERE ONE FLAG. --no-check-links says "throw this away"; dropping a
+   field says "publish less". Folding them together meant a deploy lane had to license a field drop it could
+   not name, and on 2026-12-22 tightening the second broke the first in five workflows at once, which is how a
+   router deploy came to roll itself back over a flag. --publishes-nothing is the throwaway declaration, and it
+   is the only thing that licenses a drop nobody named. */
+const PUBLISHES_NOTHING = process.argv.includes('--publishes-nothing');
+if (NO_CHECK_LINKS && !PUBLISHES_NOTHING && !process.argv.includes('--allow-dropped-fields')) {
+  console.error('FAIL: --no-check-links is only for a generation that publishes nothing, and that caller must say so with --publishes-nothing. This generation could be served, so it has to read and hash every row it names.');
   process.exit(2);
 }
 const CHECK_LINKS = !NO_CHECK_LINKS;
@@ -4003,22 +4029,6 @@ if (availabilityGaps.length) {
 // a generation; they are re-exported here because this file is where the feed's behaviour is read from.
 export { carryDisagreement, classifyCarriedLong };
 
-/* WHICH FIELDS, NAMED ON THE COMMAND LINE. A bare --allow-dropped-fields is a flag a caller passes by reflex,
-   and the run it produces claims less than the live feed while looking clean. Measured 2026-12-22: the deploy
-   lane was told to "pass --allow-dropped-fields if this generation is a probe", which is one keystroke away
-   from a deploy that quietly loses a fact. So the flag has to carry the fields it means, and a dropped field
-   the caller did not name fails the run even with the flag. */
-const DROPPED_FLAG = (() => {
-  const raw = process.argv.find((a) => a === '--allow-dropped-fields' || a.startsWith('--allow-dropped-fields='));
-  if (!raw) return null;
-  const value = raw.includes('=') ? raw.slice(raw.indexOf('=') + 1) : '';
-  return new Set(value.split(',').map((f) => f.trim()).filter(Boolean));
-})();
-const DROPPED_OK = DROPPED_FLAG !== null && DROPPED_FLAG.size > 0;
-if (process.argv.includes('--allow-dropped-fields') && !DROPPED_OK) {
-  console.error('FAIL: --allow-dropped-fields must name the fields it drops, one per comma: --allow-dropped-fields forge/web.behind,ident/windows.notComparable. A bare flag cannot say what it lost.');
-  process.exit(2);
-}
 const droppedFields = [];
 /* Notes carried forward unread, listed so the run log says which rows rest on an earlier measurement
    rather than on this generation's. */
@@ -4314,6 +4324,9 @@ if (droppedFields.length) {
   const shown = droppedFields.slice(0, 12).join(', ') + (droppedFields.length > 12 ? ` and ${droppedFields.length - 12} more` : '');
   /* A ROW THAT COULD NOT BE MEASURED IS NEVER A DROPPED FIELD. It is carried with its stamp (the branch that
      writes carriedComparisons above), so what reaches here is a field the generation decided not to write. */
+  if (PUBLISHES_NOTHING) {
+    console.log(`dropped fields, allowed because this generation publishes nothing (--publishes-nothing): ${droppedFields.length} (${shown})`);
+  } else {
   const unnamed = DROPPED_OK ? droppedFields.filter((f) => !DROPPED_FLAG.has(f)) : droppedFields;
   if (!DROPPED_OK || unnamed.length) {
     console.error(`FAIL: this generation drops ${unnamed.length || droppedFields.length} field(s) the live feed carries${DROPPED_OK ? ' that the caller did not name' : ''}: ${DROPPED_OK && unnamed.length ? unnamed.join(', ') : shown}`);
@@ -4323,6 +4336,7 @@ if (droppedFields.length) {
     process.exit(1);
   }
   console.log(`dropped fields, each one named on the command line: ${droppedFields.length} (${shown})`);
+  }
 }
 if (droppedCheckOwed.length) {
   console.log(`check debts paid by this generation's own link check: ${droppedCheckOwed.length}`);

@@ -45,4 +45,4 @@ jobs:
           # --check-links writes checkedAt on every row it read, but a link that is broken or unfetchable
           # writes none - and that drop is this job's finding, reported by its own rows below. It publishes
           # nothing (/tmp/feed), so the field guard would only hide the finding behind a refusal.
-          node tools/release/derive-downloads.mjs --out /tmp/feed --check-links --allow-dropped-fields
+          node tools/release/derive-downloads.mjs --out /tmp/feed --check-links --publishes-nothing

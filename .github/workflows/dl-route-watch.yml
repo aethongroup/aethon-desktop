@@ -151,13 +151,13 @@ jobs:
           # A watch, not a publisher: /tmp/dl is read here and thrown away, so the field guard - which is
           # about what reaches a live host - does not apply.
           # Read-only route watch: it writes /tmp/dl and nothing is served from it, so it says so with
-          # --allow-dropped-fields and opts out of the link check by name rather than by forgetting a flag.
+          # --publishes-nothing and opts out of the link check by name rather than by forgetting a flag.
           # Through the adapter: this generator exits 3 when the release list cannot be read, and under
           # `set -e` a 3 is a red step blaming the rules it never generated. The adapter keeps that a
           # could-not-measure carrying the generator's own sentence, and the step stops here rather than
           # asserting against a tree that was never written.
           gen_rc=0
-          node tools/release/derive-downloads.mjs --out /tmp/dl --commit "$GITHUB_SHA" --strict-replaced --allow-dropped-fields --no-check-links > /tmp/derive.txt 2>&1 || gen_rc=$?
+          node tools/release/derive-downloads.mjs --out /tmp/dl --commit "$GITHUB_SHA" --strict-replaced --publishes-nothing --no-check-links > /tmp/derive.txt 2>&1 || gen_rc=$?
           cat /tmp/derive.txt
           bash tools/release/gate-exit.sh "the rules the site should be serving" "$gen_rc" /tmp/derive.txt || exit $?
           if [ "$gen_rc" != 0 ]; then echo "the rules could not be generated (exit $gen_rc), so nothing below was asserted"; exit 0; fi
