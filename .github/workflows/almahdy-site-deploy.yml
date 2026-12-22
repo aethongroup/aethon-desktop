@@ -104,6 +104,22 @@ jobs:
             --tree almahdy-store-src/version.json \
             --dest "${WANT:-production}"
 
+      - name: Production may not advertise a version with no installable build
+        # 2026-12-22: production was deployed at 02:36 by run 50936690779, from a commit carrying the hold at 1.0.48 with the
+        # tree at 1.0.48 - the hold gate correctly read it as the one move and published, and the store then advertised
+        # 1.0.48 for ninety minutes while the download feed still offered 1.0.47. The publish job enforces "rows pass, then
+        # the page deploys, then the package ships" inside itself and cannot stop a dispatch of this workflow from another
+        # lane, so the rule is checked at the destination, where every path goes through it. The gate store is exempt: a
+        # version must be deployable there before any release exists for it.
+        if: inputs.destination != 'gate'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -uo pipefail
+          bash tools/ci/site-deploy-release-guard.sh --self-test
+          bash tools/ci/site-deploy-release-guard.sh --version-file almahdy-store-src/version.json --repo "$GITHUB_REPOSITORY"
+
       - name: Say which commit of the product this deploys
         shell: bash
         run: |
