@@ -37,7 +37,7 @@ set -euo pipefail
 # and cannot see a twin. Prints one line and returns 0 (one release, its id on the line), 1 (zero or two,
 # naming what it found) or 3 (the listing could not be read, which is not a count of zero).
 assert_one_release() { # <tag> <repo>
-  local t=$1 r=$2 d page f n_here cap served summary count
+  local t=$1 r=$2 d page f n_here cap served summary count rl_try rl_cap rl_wait page_err
   # Asserted here as well as at the top of the script: this function is called from the self-test before
   # the script's own assertions have run, and a count read out of a tool nobody checked was there is a
   # measurement of nothing. Run 48725961895 caught exactly that in the first version of this function.
@@ -63,9 +63,23 @@ assert_one_release() { # <tag> <repo>
     page=1
     while :; do
       f="$d/page$page.json"
-      if ! gh api "repos/$r/releases?per_page=100&page=$page&_=$RANDOM$attempt" > "$f"; then
-        rm -rf "$d"; echo "COULD-NOT-RUN [one-release]: could not read page $page of the releases in $r, so the number of releases carrying $t is unknown"; return 3
-      fi
+      # A page read is an API call like any other, and until 2026-12-22 this was the one read in the file
+      # with no retry on it. LUCID 1.10.120's mac leg lost its build here: page 7 answered
+      # "HTTP 403: API rate limit exceeded for installation" at 07:15:39Z, the read was not retried, and
+      # the count came back unknown - which the caller then printed as "not the only one carrying that
+      # tag". A rate limit is the one 403 that clears on its own, so it is retried on the same rule the
+      # rest of the file uses, and a read that still fails says what the API said.
+      rl_try=1; rl_cap="${ONE_RELEASE_RATE_TRIES:-6}"
+      while :; do
+        if gh api "repos/$r/releases?per_page=100&page=$page&_=$RANDOM$attempt" > "$f" 2>"$d/page$page.err"; then break; fi
+        page_err=$(tail -1 "$d/page$page.err" 2>/dev/null)
+        if printf '%s' "$page_err" | grep -qiE 'rate limit|secondary rate|abuse detection' && [ "$rl_try" -lt "$rl_cap" ]; then
+          rl_wait=$(( ${ONE_RELEASE_RATE_WAIT:-5} * rl_try + RANDOM % 3 ))
+          echo "one-release: page $page of the releases in $r was rate limited, reading it again in ${rl_wait}s (attempt $rl_try of $rl_cap)"
+          sleep "$rl_wait"; rl_try=$((rl_try + 1)); continue
+        fi
+        rm -rf "$d"; echo "COULD-NOT-RUN [one-release]: could not read page $page of the releases in $r ($page_err), so the number of releases carrying $t is unknown"; return 3
+      done
       if ! n_here=$(jq 'length' "$f" 2>/dev/null); then
         rm -rf "$d"; echo "COULD-NOT-RUN [one-release]: page $page of the releases in $r is not a JSON array, so nothing about $t was counted"; return 3
       fi
@@ -116,6 +130,15 @@ if [ "${1:-}" = "api" ]; then
     # the releases listing the one-release assertion reads. RELDUP=1 answers with the twin that
     # eon-desktop-v1.12.11 had on 2026-12-09, so the refusal is exercised and not just written down.
     *"releases?"*)
+      # A rate limit on the listing itself: once (then the read answers) and always, so the retry and
+      # the honest refusal are both exercised rather than written down.
+      if [ -n "${LISTRATE_ONCE:-}" ] && [ ! -f "${LISTRATE_ONCE}.done" ]; then
+        : > "${LISTRATE_ONCE}.done"
+        echo "HTTP 403: API rate limit exceeded for installation (https://api.github.com/repos/o/r/releases?per_page=100&page=1)" >&2; exit 1
+      fi
+      if [ "${LISTRATE_ALWAYS:-}" = "1" ]; then
+        echo "HTTP 403: API rate limit exceeded for installation (https://api.github.com/repos/o/r/releases?per_page=100&page=1)" >&2; exit 1
+      fi
       if [ -n "${LISTJSON:-}" ]; then cat "$LISTJSON"; exit 0; fi
       if [ "${RELDUP:-}" = "1" ]; then
         printf '[{"id":4242,"tag_name":"v9","draft":false,"assets":[]},{"id":4243,"tag_name":"v9","draft":false,"assets":[]}]\n'
@@ -331,6 +354,29 @@ STUB
     '[{"id":474917758,"tag_name":"v9","draft":false,"assets":[{"name":"a"}]},{"id":474917763,"tag_name":"v9","draft":true,"assets":[]}]' \
     1 "474917763 (draft, 0 asset(s))"
   one_case unreadable-listing - 3 "COULD-NOT-RUN"
+  # The listing read is rate limited, once and then always. Until 2026-12-22 the first of these was not
+  # retried at all: LUCID 1.10.120's mac leg lost its build to it at 07:15:39Z.
+  mkdir -p "$st/rate"; rm -f "$st/rate/listed.done"
+  _rc=0
+  _out=$(LISTRATE_ONCE="$st/rate/listed" ONE_RELEASE_RATE_WAIT=0 ONE_RELEASE_ABSENT_TRIES=1 \
+         assert_one_release v9 aethongroup/aethon-desktop 2>&1) || _rc=$?
+  n=$((n+1))
+  if [ "$_rc" = 0 ] && printf '%s' "$_out" | grep -qF "is the only release tagged v9" \
+     && printf '%s' "$_out" | grep -qF "was rate limited, reading it again"; then
+    echo "PASS self-test: one-release-rate-retry -> the rate-limited page was read again and the count landed"
+  else
+    bad=$((bad+1)); echo "SELF-TEST FAIL one-release-rate-retry: exit $_rc"; printf '%s\n' "$_out" | sed 's/^/    /'
+  fi
+  _rc=0
+  _out=$(LISTRATE_ALWAYS=1 ONE_RELEASE_RATE_TRIES=1 ONE_RELEASE_ABSENT_TRIES=1 \
+         assert_one_release v9 aethongroup/aethon-desktop 2>&1) || _rc=$?
+  n=$((n+1))
+  if [ "$_rc" = 3 ] && printf '%s' "$_out" | grep -qF "could not read page 1 of the releases" \
+     && printf '%s' "$_out" | grep -qF "rate limit exceeded"; then
+    echo "PASS self-test: one-release-rate-refused -> a rate limit that never clears is a COULD-NOT-RUN and it says what the API said"
+  else
+    bad=$((bad+1)); echo "SELF-TEST FAIL one-release-rate-refused: exit $_rc, wanted 3 with the API's own words"; printf '%s\n' "$_out" | sed 's/^/    /'
+  fi
   # 8. two releases carry the tag: the id this script resolved is only one of them, so the publish
   #    refuses before uploading and names both, which is the state eon-desktop-v1.12.11 was in.
   mk dup-upload B "$newbin"
@@ -518,9 +564,17 @@ draft=$(printf '%s' "$release" | jq -r '.draft')
 # takes the release the tag names, which cannot see a second one, so the count is asserted here - right
 # after every caller's `gh release create` and before a byte goes up, because a duplicate found after
 # publication is a duplicate with files on it.
-one=$(assert_one_release "$tag" "$repo") || {
+if one=$(assert_one_release "$tag" "$repo"); then one_rc=0; else one_rc=$?; fi
+if [ "$one_rc" -ne 0 ]; then
   printf '%s\n' "$one"
-  echo "::error::FAIL [publish-asset]: nothing was uploaded onto $tag, because the release it names is not the only one carrying that tag"; exit 1; }
+  # The line above already says which of the two it was. Printing the duplicate sentence over every
+  # failure made a rate limit on the listing read as a duplicate release on 2026-12-22, and a wrong
+  # reason costs an hour of looking in the wrong place. So the exit code decides the sentence.
+  if [ "$one_rc" -eq 3 ]; then
+    echo "::error::COULD-NOT-RUN [publish-asset]: the number of releases carrying $tag could not be read, so nothing was uploaded and this is not a verdict about the release"; exit 3
+  fi
+  echo "::error::FAIL [publish-asset]: nothing was uploaded onto $tag: the line above says why"; exit 1
+fi
 printf '%s\n' "$one"
 sole=$(printf '%s' "$one" | sed -n 's/^one-release: \([0-9][0-9]*\) is the only release.*/\1/p')
 [ "$sole" = "$relid" ] || {
