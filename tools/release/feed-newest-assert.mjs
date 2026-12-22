@@ -50,6 +50,23 @@ import { pathToFileURL } from 'node:url';
 const IS_PROGRAM = Boolean(process.argv[1]) && import.meta.url === pathToFileURL(process.argv[1]).href;
 
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
+
+/* THE VERDICT LEAVES THIS PROCESS AS A FILE, NOT ONLY AS AN EXIT CODE.
+   Exit 3 has nowhere to land in a GitHub job: the step fails, the job concludes failure, and a reader sees
+   a red on a question nobody answered. Measured 2026-12-22 on run 51162348321 ("Update feeds stay fresh"):
+   the assert said "COULD-NOT-RUN: 3 row(s) could not be judged because their family was not in the release
+   list that was read" and the run read as a failed check of the feed. Three outcomes, three words, and the
+   caller decides what each one means: pass ships, fail reds, could-not-measure warns and ships nothing.
+   The file carries the rows as well as the sentence, so a reader does not have to parse prose to find them. */
+const RESULT_FILE = arg('result-file', '');
+function writeResult(verdict, sentence, rows = []) {
+  if (!RESULT_FILE) return;
+  try {
+    writeFileSync(RESULT_FILE, JSON.stringify({ verdict, sentence, rows }, null, 1) + '\n');
+  } catch (e) {
+    console.error(`COULD-NOT-RUN: the result file ${RESULT_FILE} could not be written (${e.message}), so this run's verdict exists only in its exit code`);
+  }
+}
 const REPO = arg('repo', 'aethongroup/aethon-desktop');
 const GRACE = Number(arg('grace-seconds', '180'));
 const FEED = resolve(arg('feed', fileURLToPath(new URL('../../downloads/versions.json', import.meta.url))));
@@ -555,11 +572,18 @@ async function selfTest() {
         { tag_name: 'forge-web-v2222222', published_at: '2026-12-22T06:00:00Z', draft: false, assets: [{ name: 'forge-web-v2222222.zip', url: `http://127.0.0.1:${PORT}/b.zip` }] },
       ] }));
       writeFileSync(famPath, JSON.stringify({ families: { forge: { web: ['forge-web-v'] } } }));
-      const run = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--feed', feedPath, '--releases-json', relPath, '--families', famPath], { encoding: 'utf8', timeout: 120000 });
+      /* The workflow no longer reads the exit code alone: it reads this file, and only a pass ships. So the
+         file has to carry the same verdict the exit code carries, and it has to name the rows - a warning
+         that says "some rows" sends its reader to the log to find out which. */
+      const resPath = joinPath(dir, 'result.json');
+      const run = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--feed', feedPath, '--releases-json', relPath, '--families', famPath, '--result-file', resPath], { encoding: 'utf8', timeout: 120000 });
       const outText = (run.stdout || '') + (run.stderr || '');
       ok(run.status === 3, 'the whole CLI exits 3, not 0, when the only newer zip answered 429 (status ' + run.status + ')');
       ok(/COULD-NOT-MEASURE/.test(outText) && /429/.test(outText), 'and it says so in words that name the throttle rather than the row');
       ok(!/^FAIL /m.test(outText), 'and it prints no FAIL for a row nobody could judge');
+      const verdict = JSON.parse(readFileSync(resPath, 'utf8'));
+      ok(verdict.verdict === 'could-not-measure', 'and it writes the same verdict to the result file a workflow reads (got ' + verdict.verdict + ')');
+      ok((verdict.rows || []).includes('forge/web'), 'and the result file names the row it could not judge (got ' + (verdict.rows || []).join(',') + ')');
     } finally { try { process.kill(srvProc.pid); } catch {} }
   }
 
@@ -634,6 +658,7 @@ try {
   }
 } catch (e) {
   console.error(`COULD-NOT-RUN: ${e.message}. No feed row was compared with a release.`);
+  writeResult('could-not-measure', `${e.message}. No feed row was compared with a release.`);
   process.exit(3);
 }
 
@@ -689,6 +714,7 @@ if (unjudged.length) {
     console.error(`COULD-NOT-MEASURE ${u.row}: ${u.tag} is newer than the release this row names and its zip could not be read (${u.why}), so whether the row is behind was not measured. The row is neither a pass nor a failure.`);
   }
   console.error(`COULD-NOT-RUN: ${unjudged.length} row(s) could not be judged because a newer release could not be read, so this run says nothing about them.`);
+  writeResult('could-not-measure', `${unjudged.length} row(s) could not be judged because a newer release could not be read, so this run says nothing about them.`, unjudged.map((u) => u.row));
   process.exit(3);
 }
 console.log(`feed generated ${feed.generated || 'unknown'}; ${failures.length} row(s) behind, ${late.length} row(s) whose file attached after that generation, ${skipped.length} row(s) skipped, ${unseen.length} row(s) not judged`);
@@ -712,10 +738,12 @@ if (failures.length) {
     console.error(`FAIL ${f.row}: the feed names ${f.names} (${f.file}), but ${f.newest} carries ${f.newest_file} and is newer (published ${f.published}).`);
   }
   console.error(`FEED NEWEST FAILED: ${failures.length} row(s) name an older release than the newest PUBLISHED release that carries a file for them.`);
+  writeResult('fail', `${failures.length} row(s) name an older release than the newest PUBLISHED release that carries a file for them.`, failures.map((f) => f.row));
   process.exit(1);
 }
 if (unseen.length) {
   console.error(`COULD-NOT-RUN: ${unseen.length} row(s) could not be judged because their family was not in the release list that was read, so this run says nothing about them.`);
+  writeResult('could-not-measure', `${unseen.length} row(s) could not be judged because their family was not in the release list that was read, so this run says nothing about them.`, unseen);
   process.exit(3);
 }
 if (late.length) {
@@ -735,3 +763,4 @@ if (late.length) {
   console.log(`${late.length} row(s) name the newest release whose file existed when this feed was generated; a newer file attached afterwards. The rows are served, their files exist, and the deploy is not refused for a release that landed while it was running.`);
 }
 console.log('every row names a release whose file exists, and no row names a version whose asset is missing');
+writeResult('pass', 'every row names a release whose file exists, and no row names a version whose asset is missing');

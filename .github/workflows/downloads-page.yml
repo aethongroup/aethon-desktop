@@ -1916,8 +1916,20 @@ jobs:
           # the reason the tree was refused - the row and both tags - sat in a log nobody had opened. A gate whose
           # red says only that it failed sends its reader to run it by hand.
           RC=0
-          node tools/release/feed-newest-assert.mjs --feed downloads/versions.json --families tools/release/router-families.json > /tmp/feed-newest.txt 2>&1 || RC=$?
+          # THE PUBLISH DECISION READS THE VERDICT, NOT THE EXIT CODE. Only a pass ships. A could-not-measure
+          # is still a refusal here - nothing is published on a nobody-knows - but it is a refusal that says
+          # so in the annotation instead of reading as a red about the feed.
+          RESULT="$RUNNER_TEMP/feed-newest-publish.json"
+          rm -f "$RESULT"
+          node tools/release/feed-newest-assert.mjs --feed downloads/versions.json --families tools/release/router-families.json --result-file "$RESULT" > /tmp/feed-newest.txt 2>&1 || RC=$?
           cat /tmp/feed-newest.txt
+          PUBLISH_VERDICT=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("verdict",""))' "$RESULT" 2>/dev/null || true)
+          if [ "$PUBLISH_VERDICT" = "could-not-measure" ]; then
+            SENT=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("sentence",""))' "$RESULT" 2>/dev/null || true)
+            echo "::warning title=this tree was not published because the feed gate could not measure it::${SENT:-the gate exited $RC and wrote no sentence}"
+            echo "NOT PUBLISHED: the feed gate could not measure every row, and nothing ships on a nobody-knows."
+            exit "$RC"
+          fi
           if [ "$RC" != "0" ]; then
             REASON=$(grep -m1 -E 'FAIL|refus|behind' /tmp/feed-newest.txt | cut -c1-900 || true)
             [ -n "$REASON" ] || REASON="the gate exited $RC and printed no line naming a row"

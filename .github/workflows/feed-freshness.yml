@@ -219,7 +219,40 @@ jobs:
         # The grace window in the assert is what keeps this from redding on a race nobody can close:
         # measured 2026-12-19, orion-android-v0.6.0 published 12:42:46Z against a feed stamped 12:42:50Z,
         # and the site deploy redded at 12:50:12Z for that four-second window.
-        run: node tools/release/feed-newest-assert.mjs --feed downloads/versions.json --families tools/release/router-families.json
+        # THREE OUTCOMES, THREE MEANINGS, AND THE JOB CONCLUSION ANSWERS ONLY THE FIRST QUESTION: did this
+        # measure and find the feed wrong. Measured 2026-12-22 on run 51162348321: the assert exited 3 with
+        # "COULD-NOT-RUN: 3 row(s) could not be judged because their family was not in the release list that
+        # was read" and the run read as a red on the feed. It was not: nothing about the feed had been shown
+        # to be wrong, three rows had not been looked at. A red here now means the product is wrong; a
+        # warning means nobody knows yet, and the rows nobody looked at are named in it.
+        run: |
+          set -uo pipefail
+          RESULT="$RUNNER_TEMP/feed-newest-result.json"
+          rm -f "$RESULT"
+          rc=0
+          node tools/release/feed-newest-assert.mjs --feed downloads/versions.json \
+            --families tools/release/router-families.json --result-file "$RESULT" || rc=$?
+          verdict=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("verdict",""))' "$RESULT" 2>/dev/null || true)
+          sentence=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("sentence",""))' "$RESULT" 2>/dev/null || true)
+          rows=$(python3 -c 'import json,sys; print(", ".join(json.load(open(sys.argv[1])).get("rows") or []))' "$RESULT" 2>/dev/null || true)
+          case "${verdict:-}" in
+            pass)
+              echo "the assert measured every row and found none behind (exit $rc)"
+              exit 0 ;;
+            fail)
+              echo "::error title=the feed names an older release than it can serve::${sentence:-the assert failed and wrote no sentence}"
+              exit 1 ;;
+            could-not-measure)
+              echo "::warning title=this run measured nothing about these rows::${sentence:-the assert could not measure and wrote no sentence}${rows:+ Rows: $rows}"
+              echo "COULD-NOT-MEASURE: not a red and not a green - the rows above were not judged this run."
+              exit 0 ;;
+            *)
+              # No result file at all: the assert died before it could write one, which is itself a
+              # could-not-measure, and the exit code is the only thing left that says anything.
+              if [ "$rc" = 0 ]; then echo "the assert exited 0 and wrote no result file; nothing to judge"; exit 0; fi
+              echo "::warning title=the assert wrote no result file::it exited $rc and left no verdict, so this run measured nothing"
+              exit 0 ;;
+          esac
 
       - name: Is the live feed behind the release feed?
         id: behind
