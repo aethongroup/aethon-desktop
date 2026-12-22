@@ -791,6 +791,41 @@ function nextAction() {
   return { k: "الحياة", t: "ابدأ من المواد", m: "", a: "افتح المواد", go: "subjects" };
 }
 
+/* THE SUBJECTS SCREEN'S OWN NEXT ACTION. The room's nextAction() answers for the room - it can return the
+   staff office, or "a circle is running, join it" - and putting that at the top of المواد would be the
+   screen deciding something that is not its business. This one answers one question: of the lessons this
+   student has open, which one do they continue, and what is its name. Same shape as the room's, because it
+   is the same design; a different question, because it is a different screen. */
+function subjectsAction() {
+  const target = (typeof resumeTarget === "function") ? resumeTarget() : null;
+  if (target) {
+    const ex = Object.keys((state.progress[target.lesson.id] || {}).ex || {}).length;
+    return { k: t("next_lesson") + " · " + tt(target.subject.name),
+             t: t("continue_subject").replace("{s}", tt(target.subject.name)),
+             m: tt(target.lesson.title) + " · " + ex + " " + t("of") + " " + target.lesson.ex.length + " " + t("exercises") + " · " + target.lesson.mins + " " + t("minutes"),
+             a: t("resume"), go: "lesson/" + target.lesson.id };
+  }
+  const first = window.CONTENT && window.CONTENT.subjects && window.CONTENT.subjects[0];
+  if (first) {
+    const st = subjectStats(first);
+    return { k: t("start_here"), t: t("start") + " " + tt(first.name),
+             m: st.next ? t("next_lesson") + ": " + tt(st.next.title) : tt(first.desc),
+             a: t("start"), go: "subject/" + first.id };
+  }
+  return null;
+}
+function subjectsHero() {
+  const n = subjectsAction();
+  if (!n) return "";
+  return `<section class="hero">
+    <div class="hero-k">${escH(n.k)}</div>
+    <h2 class="hero-t" dir="auto">${n.t}</h2>
+    ${n.m ? `<div class="hero-m" dir="auto">${n.m}</div>` : ""}
+    <div class="hero-act"><button class="hero-btn" data-go="${n.go}">${n.a}</button></div>
+  </section>
+  <div class="fold"><span>${t("under_rule")}</span></div>`;
+}
+
 function heroHTML() {
   const n = nextAction();
   const badge = state.room.conn === "refused" ? `<span class="hero-chip bad">${t("refused")}</span>`
@@ -856,17 +891,14 @@ ${window.CHAT ? window.CHAT.section() : ""}
 
 function viewSubjects() {
   const o = overall();
-  const target = resumeTarget();
-  const cont = target ? `<section class="card cont">
-    <div class="cont-h"><span class="lbl">${state.recent.length ? t("continue_where") : t("start_here")}</span>
-      <span class="chip">${tt(target.subject.name)}</span></div>
-    <b class="cont-t" dir="auto">${tt(target.lesson.title)}</b>
-    <div class="cont-m"><span>${lessonLine(target.lesson)}</span><span>${target.lesson.mins} ${t("minutes")}</span></div>
-    <div class="bar"><i style="width:${Math.round((Object.keys((state.progress[target.lesson.id] || {}).ex || {}).length / target.lesson.ex.length) * 100)}%"></i></div>
-    <button class="btn" data-go="lesson/${target.lesson.id}">${state.recent.length ? t("resume") : t("start")} · ${tt(target.lesson.title)}</button>
-  </section>` : `<section class="card cont"><b class="cont-t">${t("all_done")}</b></section>`;
+  /* ONE ACTION AT THE TOP, CHOSEN FROM THIS SCREEN'S STATE, and everything else below a line that says so.
+     The old screen was a summary card, a row of three numbers and six cards that each carried two buttons of
+     the same weight - so nothing was the thing to do and every card competed with every other. The continue
+     card's own bar and chips are gone with it: the hero says the lesson, the exercise count and the minutes,
+     which is the same information without a second card claiming to be the next step. */
   return `<div class="hd" style="padding-bottom:2px"><div><h1>${t("subjects")}</h1><span class="lic">${o.total} ${t("lessons")} · ${o.exTotal} ${t("exercises")} · ${window.CONTENT.subjects.length} ${t("subjects")}</span></div></div>
-  ${cont}
+  ${subjectsHero()}
+  <div class="second">
   ${statStrip()}
   <section class="sect subgrid">
   ${window.CONTENT.subjects.map((s) => {
@@ -886,7 +918,7 @@ function viewSubjects() {
       <div class="sline"><span>${t("next_lesson")}</span><b dir="auto">${d.next ? tt(d.next.title) : t("all_done")}</b></div>
       <div class="sline"><span>${t("last_opened")}</span><b dir="auto">${d.last ? tt(d.last.title) : t("not_started")}</b></div>
       <div class="sbtns">
-        ${d.next ? `<button class="btn-sm" data-go="lesson/${d.last && lessonDone(d.last) < 1 ? d.last.id : d.next.id}">${d.last ? t("resume") : t("start")}</button>` : ""}
+        ${d.next ? `<button class="btn-sm quiet" data-go="lesson/${d.last && lessonDone(d.last) < 1 ? d.last.id : d.next.id}">${d.last ? t("resume") : t("start")}</button>` : ""}
         <button class="btn-sm ghost" data-go="subject/${s.id}">${t("all_lessons")} · ${d.total}</button>
       </div>
     </div>`;
@@ -896,7 +928,8 @@ function viewSubjects() {
     <div class="cont-h"><span class="lbl">${t("classroom")}</span><span class="chip">${t("classroom_hint")}</span></div>
     <b class="cont-t">${t("classroom_frame")}</b>
     <button class="btn ghost" data-go="classroom">${t("classroom_open")}</button>
-  </section>` : ""}`;
+  </section>` : ""}
+  </div>`;
 }
 
 function viewSubject(id) {
