@@ -182,7 +182,11 @@ def check(name, spec, known, strict):
             continue
         if isinstance(p, dict):
             P[code] = p
-    kc = collections.Counter(k for p in P.values() for k in p)
+    # _meta IS NOT A TRANSLATABLE KEY. The packs carry a metadata object since 2026-12-22 (who wrote the pack,
+    # when, by which machine), and this census counted its keys as pack keys missing from the English source -
+    # so the gate reported one new key, "_meta", and refused a push that touched no string at all. The same
+    # mistake the readers' fixtures found one layer over: a key-shaped count reading metadata as content.
+    kc = collections.Counter(k for p in P.values() for k in p if k != '_meta')
 
     if spec.get('app_literals'):
         blob = norm(app_text(spec['app']))
