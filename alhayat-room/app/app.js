@@ -1685,11 +1685,13 @@ async function resolveIdentity() {
 }
 
 /* ---------- update flow ---------- */
-async function serverVersion() {
+async function serverVersion(manual) {
   try {
-    const r = await fetch("version.json", { cache: "no-cache" });
-    if (!r.ok) return null;
-    return await r.json();
+    /* One read, at most once per four hours unless a person asked, with the ETag sent back so the first ask
+       after the window is a 304 rather than a document. A skipped or 304 read answers with the last document
+       this device saw, so what the page says does not change because the cadence changed. */
+    const r = await AethonVersionCheck.fetchDoc("version.json", { manual: !!manual });
+    return r && r.doc ? r.doc : null;
   } catch { return null; }
 }
 async function checkForUpdate(manual) {
@@ -1709,7 +1711,7 @@ async function checkForUpdate(manual) {
   }
   const reg = await navigator.serviceWorker?.getRegistration();
   if (reg) { try { await reg.update(); } catch {} }
-  const v = await serverVersion();
+  const v = await serverVersion(manual);
   if (v && v.version && verCmp(v.version, APP_VERSION) > 0) {
     state.banner = v;
     state.updateState = "ready";

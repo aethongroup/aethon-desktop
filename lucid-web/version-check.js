@@ -37,17 +37,17 @@
   function fetchDoc(url, opts) {
     opts = opts || {};
     var now = Date.now(), st = readState();
-    if (!due(st, now, !!opts.manual)) return Promise.resolve({ kind: 'skipped', doc: null });
+    if (!due(st, now, !!opts.manual)) return Promise.resolve({ kind: 'skipped', doc: st.doc || null });
     var init = { cache: 'no-cache' };
     if (st.etag) init.headers = { 'If-None-Match': st.etag };
     return global.fetch(url, init).then(function (r) {
-      if (r.status === 304) { writeState({ lastCheckAt: now, etag: st.etag || '' }); return { kind: 'not-modified', doc: null }; }
-      if (r.status === 429) { writeState({ lastCheckAt: st.lastCheckAt || 0, etag: st.etag || '', refusedAt: now, refusedStatus: 429 }); return { kind: 'refused', status: 429, doc: null }; }
+      if (r.status === 304) { writeState({ lastCheckAt: now, etag: st.etag || '', doc: st.doc || null }); return { kind: 'not-modified', doc: st.doc || null }; }
+      if (r.status === 429) { writeState({ lastCheckAt: st.lastCheckAt || 0, etag: st.etag || '', doc: st.doc || null, refusedAt: now, refusedStatus: 429 }); return { kind: 'refused', status: 429, doc: st.doc || null }; }
       if (!r.ok) { return { kind: 'refused', status: r.status, doc: null }; }
       var etag = '';
       try { etag = (r.headers && r.headers.get && r.headers.get('etag')) || ''; } catch (e) { etag = ''; }
       return r.json().then(function (doc) {
-        writeState({ lastCheckAt: now, etag: etag });
+        writeState({ lastCheckAt: now, etag: etag, doc: doc });
         return { kind: 'ok', doc: doc };
       });
     }).catch(function (e) {
