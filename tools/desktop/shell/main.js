@@ -594,6 +594,10 @@ function ulog(m) { updateLog.write(m); }
    everyone who pressed Later under the old rule was stranded, and offering again is the way out. */
 const DISMISSED_FILE = path.join(app.getPath('userData'), 'update-dismissed.json');
 const DISMISS_DAYS = 7;
+/* Which rules about Later this build carries, written down once at startup. A proof that plants a dismissal has
+   to know whether it is measuring the rule or a build that predates it, and the only honest way to know is to
+   have the build say so. No line means older than 2026-12-22: no expiry, and no accelerator on the menu item. */
+const DISMISS_RULES_LINE = 'dismissal rules: expires after ' + DISMISS_DAYS + ' days; a different version ignores it; an explicit check forces';
 function dismissedRecord() {
   try { return JSON.parse(fs.readFileSync(DISMISSED_FILE, 'utf8')) || {}; } catch (e) { return {}; }
 }
@@ -812,6 +816,7 @@ if (!lock) {
     ENGINE_PORT = await startEngine();
     create();
     // Noticed after the window is up, so the first thing on screen is the product and not a dialog.
+    ulog(DISMISS_RULES_LINE);
     setTimeout(() => { checkForUpdate({ quiet: true }).catch((e) => console.log('[update] ' + e.message)); }, 12000);
     if (process.platform === 'darwin' && app.dock) {
       try { app.dock.setIcon(nativeImage.createFromPath(path.join(__dirname, 'icon.png'))); } catch (e) {}

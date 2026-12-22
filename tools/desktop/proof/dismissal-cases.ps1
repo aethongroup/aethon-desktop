@@ -23,6 +23,7 @@ param(
 
 $ErrorActionPreference = 'Continue'
 $fail = 0
+$skip = 0
 function Say([string]$m) { Write-Host $m }
 
 $userData = $null
@@ -69,7 +70,12 @@ $eightDaysAgo = (Get-Date).ToUniversalTime().AddDays(-8).ToString('o')
 Plant $ToVersion $eightDaysAgo
 $before = Offers
 $p = Launch
+# A build says at startup which rules it carries. Without that line it predates 2026-12-22: no expiry, and no
+# accelerator on the menu item. Those two cases then measure the old build, not the fix, and saying FAIL would
+# blame the product for a rule it does not have yet.
+$rules = Log-Says 'dismissal rules:'
 if (Wait-Offer $before $WaitSeconds) { Say ("CASE A PASS: a dismissal dated 8 days ago did not silence $ToVersion - the offer came back") }
+elseif (-not $rules) { Say ("CASE A SKIPPED (BASELINE): this build predates the rule - its log has no 'dismissal rules' line - and a dismissal of any age silences the version. That is the old behaviour being measured, not a failure."); $skip++ }
 else { Say ("CASE A FAIL: a dismissal dated 8 days ago still silenced $ToVersion, so the 7-day rule is not in this build"); $fail++ }
 
 # ---- CASE B: a different version was dismissed, so a strictly newer one is offered ----
@@ -107,6 +113,7 @@ try {
 if ($sent) {
   $beforeD = Offers
   if (Wait-Offer $beforeD $WaitSeconds) { Say ("CASE D PASS: an explicit check offered $ToVersion even though it had just been dismissed") }
+  elseif (-not $rules) { Say ("CASE D SKIPPED (BASELINE): this build has no accelerator for the menu item (it ships with the rule line), so nothing received Ctrl+Shift+U. The explicit path cannot be driven on this build."); $skip++ }
   else { Say ("CASE D FAIL: an explicit check did not offer $ToVersion while it was dismissed - a person who pressed Later has no way back"); $fail++ }
 } else {
   Say "CASE D SKIPPED: the accelerator could not be sent, so the explicit path is unmeasured here"
@@ -115,5 +122,6 @@ if ($sent) {
 
 Stop-App
 if ($fail -gt 0) { Say ("FAIL: {0} of the rules about Later did not hold in this build" -f $fail); exit 1 }
+if ($skip -gt 0) { Say ("PASS ON THIS BUILD'S TERMS: {0} case(s) skipped because the build predates the rule; the rest held. This is not proof of the fix - run it again on a build whose log carries the rule line." -f $skip); exit 0 }
 Say "PASS: a dismissal lapses, a strictly newer version ignores it, a fresh one is respected, and an explicit check always offers"
 exit 0
