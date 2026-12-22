@@ -3,6 +3,7 @@
    a key that is absent falls back to English, so this file degrades one string at a time. */
 window.LUCIDTR = window.LUCIDTR || {};
 window.LUCIDTR["ar-EG"] = {
+ "_meta": {"date": "2026-12-21", "date_source": "the pack's last change", "hand": ["*"], "hand_all_at": 337, "machine": ""},
 
  "I can't answer right now. I'll be back at {time}.": "مش قادر أرد دلوقتي. هرجع تاني الساعة {time}.", "New chat": "محادثة جديدة",
  "All": "الكل",

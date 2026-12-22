@@ -4,6 +4,7 @@
    as if it were. Keys are the English source strings from i18n-src.json. */
 window.LUCIDTR = window.LUCIDTR || {};
 window.LUCIDTR["bs-BA"] = {
+ "_meta": {"date": "2026-12-19", "date_source": "the pack's last change, not the date of the translation", "hand": [], "machine": "", "machine_source": "the header does not name the engine"},
  "Machine translated, not yet read by a speaker.": "Mašinski prevedeno, još nije pročitao čovjek.",
  "New chat": "Novi razgovor",
  "All": "Sve",

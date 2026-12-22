@@ -4,6 +4,7 @@
    locale renders readable English instead of IPA or nothing. Declared in lucid-web/i18n/origin.json. */
 window.LUCIDTR = window.LUCIDTR || {};
 window.LUCIDTR["sm-WS"] = {
+ "_meta": {"date": "2026-12-19", "date_source": "the pack's last change", "hand": [], "machine": "", "note": "declared English fallback, not a translation: every value is the English source on purpose, declared in lucid-web/i18n/origin.json"},
  "New chat": "New chat",
  "All": "All",
  "No chats yet. Start one.": "No chats yet. Start one.",

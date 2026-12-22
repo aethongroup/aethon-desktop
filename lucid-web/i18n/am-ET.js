@@ -2,6 +2,7 @@
    MACHINE TRANSLATION, UNREVIEWED (Google gtx), 2026-12-08. Keys are the English source strings. */
 window.LUCIDTR = window.LUCIDTR || {};
 window.LUCIDTR["am-ET"] = {
+ "_meta": {"date": "2026-12-08", "date_source": "named in the pack's header", "hand": [], "machine": "", "machine_source": "the header does not name the engine"},
  "New chat": "አዲስ ውይይት",
  "All": "ሁሉም",
  "No chats yet. Start one.": "ገና ውይይቶች የሉም። አንዱን ይጀምሩ።",

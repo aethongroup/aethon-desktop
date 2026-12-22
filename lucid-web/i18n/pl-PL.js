@@ -7,6 +7,7 @@
    native speaker, so a native may well prefer other wording. */
 window.LUCIDTR = window.LUCIDTR || {};
 window.LUCIDTR["pl-PL"] = {
+ "_meta": {"date": "2026-12-08", "date_source": "named in the pack's header", "hand": [], "machine": "", "machine_source": "the header does not name the engine"},
  "Machine translated, not yet read by a speaker.": "Przetłumaczone maszynowo, jeszcze nieprzeczytane przez człowieka.",
  "New chat": "Nowy czat",
  "All": "Wszystkie",

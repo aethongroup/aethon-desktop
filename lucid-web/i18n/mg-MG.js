@@ -5,6 +5,7 @@
    from i18n-src.json. Every key the app asks for is here. */
 window.LUCIDTR = window.LUCIDTR || {};
 window.LUCIDTR["mg-MG"] = {
+ "_meta": {"date": "2026-12-08", "date_source": "named in the pack's header", "hand": [], "machine": "", "machine_source": "the header does not name the engine"},
  "New chat": "Resaka vaovao",
  "All": "Rehetra",
  "No chats yet. Start one.": "Tsy misy resaka mbola. Atombohy ny iray.",

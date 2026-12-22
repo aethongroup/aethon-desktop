@@ -7,6 +7,7 @@
    after the file has been rendered and read back on a phone. */
 window.LUCIDTR = window.LUCIDTR || {};
 window.LUCIDTR["ar-SA"] = {
+ "_meta": {"date": "2026-12-21", "date_source": "the pack's last change", "hand": ["*"], "hand_all_at": 337, "machine": ""},
 
  "I can't answer right now. I'll be back at {time}.": "لا أستطيع الإجابة الآن. سأعود الساعة {time}.",
  "New chat": "محادثة جديدة",

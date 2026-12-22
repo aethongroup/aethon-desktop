@@ -5,6 +5,7 @@
    from i18n-src.json. Every key the app asks for is here. */
 window.LUCIDTR = window.LUCIDTR || {};
 window.LUCIDTR["ml-IN"] = {
+ "_meta": {"date": "2026-12-08", "date_source": "named in the pack's header", "hand": [], "machine": "", "machine_source": "the header does not name the engine"},
  "Machine translated, not yet read by a speaker.": "യന്ത്ര വിവർത്തനം, ഇതുവരെ ആരും വായിച്ചിട്ടില്ല.",
  "New chat": "പുതിയ ചാറ്റ്",
  "All": "എല്ലാം",

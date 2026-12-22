@@ -25,6 +25,8 @@ on:
       - 'tools/release/i18n-english-words-common.mjs'
       - 'tools/release/i18n-english-words.baseline.json'
       - 'tools/release/baselines/i18n-english-words/**'
+      - 'tools/i18n/pack-meta.py'
+      - 'tools/i18n/pack-meta-baseline.json'
       - '.github/workflows/i18n-half-strings.yml'
 
 
@@ -99,13 +101,15 @@ jobs:
         run: node tools/release/i18n-key-identity.mjs --dir "${{ matrix.dir }}" --by-count --ext js
       - name: No pack in ${{ matrix.dir }} holds a half-translated sentence
         run: node tools/release/i18n-english-words.mjs --dir "${{ matrix.dir }}"
-      # How much of PRISM's newest text is actually translated, printed on every run rather than failed:
-      # 87 of the 194 caption cells still ship the English key, and a count that only said "packs present"
-      # let that read as done. The number moves the day the instruct route fills them, and it moves in a
-      # log, so nobody has to trust a memory of it.
-      - name: How much of the PRISM caption text is translated
-        if: matrix.dir == 'prism/desk-src/app/i18n'
-        run: node tools/release/i18n-caption-count.mjs --dir "${{ matrix.dir }}"
+
+      # Who wrote this pack. From 2026-12-22 every pack has to say it, in the pack itself, as _meta with
+      # machine, date and hand - FORGE has carried exactly that since 2026-12-06 and it travels with the
+      # file instead of sitting in a side record that can drift. The packs that predate the rule are listed
+      # in tools/i18n/pack-meta-baseline.json and stay visibly unrecorded until someone fills them; that
+      # list only shrinks, and a NEW pack cannot join it. Run per directory so the failure names the pack in
+      # the tree this job is looking at.
+      - name: Every pack added since 2026-12-22 says who wrote it
+        run: python3 tools/i18n/pack-meta.py --root . --dir "${{ matrix.dir }}" --strict
 
   # A value that is a fragment of an instruction or a captured menu is not a bad translation, it is a
   # broken screen: lucid-web/i18n/la.js shipped "Color \nshould be \nColores" and forge-site's Latin

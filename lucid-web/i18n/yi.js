@@ -10,6 +10,7 @@
 */
 window.LUCIDTR = window.LUCIDTR || {};
 window.LUCIDTR["yi"] = {
+ "_meta": {"date": "2026-12-10", "date_source": "named in the pack's header", "hand": [], "machine": "datum-tr", "machine_source": "named in the pack's header"},
  "New chat": "און קאט",
  "All": "יעדער",
  "Hi, I'm Lucid": "שלום, איך בין Lucid",

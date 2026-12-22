@@ -4,6 +4,7 @@
    The origin and the counts are in lucid-web/i18n/origin.json. Not hand-checked. */
 window.LUCIDTR = window.LUCIDTR || {};
 window.LUCIDTR["fy-NL"] = {
+ "_meta": {"date": "2026-12-10", "date_source": "named in the pack's header", "hand": [], "machine": "datum-tr", "machine_source": "named in the pack's header"},
  "All": "Alles yn",
  "New chat": "De nije chat",
  "Full HTML and CSS in one file": "Full HTML en CSS yn ien file",
