@@ -202,7 +202,13 @@ function selfTest() {
     decide({ myCommit: 'f'.repeat(40), liveCommit: head, inWhen: 200, liveWhen: 100, forward: 'not established' }), 'allow');
   case_('a live side that names no commit falls back to the stamps',
     decide({ myCommit: head, liveCommit: '', inWhen: 200, liveWhen: 100, forward: 'not established' }), 'allow');
-  console.log(bad ? `SELF-TEST FAILED: ${bad} case(s)` : 'SELF-TEST PASSED: 6 case(s)');
+  /* THE SHORT SHA IS THE SAME COMMIT. Measured 2026-12-22: --commit a8502b348 against a site whose
+     version.json carries a8502b348d735... reported SUPERSEDED for a deploy of exactly the live commit - the
+     one refusal that would have looked like the guard working. Both sides go through fullSha() first. */
+  const short = head.slice(0, 9);
+  case_('a short sha resolves to its full object name, so a deploy of the live commit is not superseded',
+    fullSha(short) === head && decide({ myCommit: fullSha(short), liveCommit: fullSha(head), inWhen: 100, liveWhen: 200, forward: 'not established' }), 'covered');
+  console.log(bad ? `SELF-TEST FAILED: ${bad} case(s)` : 'SELF-TEST PASSED: 7 case(s)');
   return bad ? 1 : 0;
 }
 

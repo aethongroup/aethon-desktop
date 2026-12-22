@@ -81,10 +81,9 @@ repo_case "a stamp the site repo does not carry leaves the lineage unestablished
 st_out=$(node "$G" --self-test 2>&1); st_rc=$?
 printf '%s\n' "$st_out" | tail -12
 if [ "$st_rc" != 0 ]; then echo "FAIL the guard's own cases (rc=$st_rc)"; fails=$((fails+1)); fi
-for want in 'SELF-TEST PASSED: 6 case(s)' 'a queued run whose commit the live tree contains is superseded'; do
+for want in 'SELF-TEST PASSED: 7 case(s)' 'SELF-TEST PASSED: 6 case(s)' 'a short sha resolves to its full object name'; do
   printf '%s' "$st_out" | grep -qF "$want" || { echo "FAIL the guard's self-test did not print: $want"; fails=$((fails+1)); }
 done
-printf '%s' "$st_out" | grep -qF 'SELF-TEST PASSED: 6 case(s)' || true
 
 [ "$fails" = 0 ] || { echo "SELF-TEST FAILED: $fails case(s)"; exit 1; }
-echo "SELF-TEST PASSED: 9 planted case(s), the guard's 6, and the module's 6 it runs first"
+echo "SELF-TEST PASSED: 9 planted case(s), the guard's 7, and the module's 6 it runs first"
