@@ -34,7 +34,7 @@
  *       3 the release list could not be read, so nothing was asserted (could-not-run, never a pass).
  */
 import { readFileSync, existsSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join as joinPath } from 'node:path';
 import { tagIsInFamily, doubledPrefix } from './tag-family.mjs';
@@ -325,7 +325,7 @@ async function webZipState(assetUrl) {
   }
 }
 
-function selfTest() {
+async function selfTest() {
   let n = 0;
   const ok = (c, what) => { if (!c) { console.error('FAIL: ' + what); process.exit(1); } console.log('  ok ' + what); n++; };
   const families = { lucid: { mac: ['lucid-desktop-v'], 'mac-intel': ['lucid-desktop-v'], windows: ['lucid-desktop-v'] } };
@@ -534,6 +534,35 @@ function selfTest() {
     ok(!/is not defined/.test(outText), 'and nothing in its output is a ReferenceError from the printer');
   }
 
+  /* A THROTTLED PROBE, THROUGH THE WHOLE CLI. The check() case above proves the row comes out unjudged; this one
+     proves the file a workflow actually runs exits with a code that cannot be quoted as a pass, because the exit
+     code is the only thing a workflow reads. The zip is served by a SEPARATE process that answers 429 every time:
+     a server in this one cannot answer while spawnSync holds the event loop, which is how the first version of
+     this case hung and timed the child out instead of measuring anything. */
+  {
+    const PORT = 47831;
+    const srvProc = spawn(process.execPath, ['-e', `require('http').createServer((q,s)=>{s.writeHead(429,{'content-type':'text/plain'});s.end('too many requests')}).listen(${PORT},'127.0.0.1')`], { stdio: 'ignore' });
+    await new Promise((r) => setTimeout(r, 500));
+    try {
+      const dir = mkdtempSync(joinPath(tmpdir(), 'fna429-'));
+      const feedPath = joinPath(dir, 'feed.json');
+      const relPath = joinPath(dir, 'releases.json');
+      const famPath = joinPath(dir, 'families.json');
+      writeFileSync(feedPath, JSON.stringify({ generated: '2026-12-22T07:00:00Z', products: { forge: { platforms: {
+        web: { tag: 'forge-web-v1111111', file: 'forge-web-v1111111.zip', published: '2026-12-21T10:00:00Z' } } } } }));
+      writeFileSync(relPath, JSON.stringify({ [REPO]: [
+        { tag_name: 'forge-web-v1111111', published_at: '2026-12-21T10:00:00Z', draft: false, assets: [{ name: 'forge-web-v1111111.zip', url: `http://127.0.0.1:${PORT}/a.zip` }] },
+        { tag_name: 'forge-web-v2222222', published_at: '2026-12-22T06:00:00Z', draft: false, assets: [{ name: 'forge-web-v2222222.zip', url: `http://127.0.0.1:${PORT}/b.zip` }] },
+      ] }));
+      writeFileSync(famPath, JSON.stringify({ families: { forge: { web: ['forge-web-v'] } } }));
+      const run = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--feed', feedPath, '--releases-json', relPath, '--families', famPath], { encoding: 'utf8', timeout: 120000 });
+      const outText = (run.stdout || '') + (run.stderr || '');
+      ok(run.status === 3, 'the whole CLI exits 3, not 0, when the only newer zip answered 429 (status ' + run.status + ')');
+      ok(/COULD-NOT-MEASURE/.test(outText) && /429/.test(outText), 'and it says so in words that name the throttle rather than the row');
+      ok(!/^FAIL /m.test(outText), 'and it prints no FAIL for a row nobody could judge');
+    } finally { try { process.kill(srvProc.pid); } catch {} }
+  }
+
   /* A release that landed inside the feed's own generation window is late, not a failure - the generator
      reads the release list a moment before it writes its stamp, and that list is eventually consistent.
      Measured 2026-12-19: orion-android-v0.6.0 published 12:42:46Z, the feed generated 12:42:50Z named
@@ -556,7 +585,7 @@ function selfTest() {
   console.log(`\nself-test: ${n} checks passed`);
 }
 
-if ((IS_PROGRAM && process.argv.includes('--self-test'))) { selfTest(); process.exit(0); }
+if ((IS_PROGRAM && process.argv.includes('--self-test'))) { await selfTest(); process.exit(0); }
 
 function readInput(path, label) {
   if (!existsSync(path)) throw new Error(`the ${label} input does not exist at ${path}`);
