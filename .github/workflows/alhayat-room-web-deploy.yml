@@ -285,6 +285,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+      # THE PAGE THE CUT WRAPS IS BUILT, NOT COMMITTED. tools/release/apk-cuts.json names
+      # alhayat-room/deploy/public/index.html as the page this cut wraps, and build.sh writes it, so a job that
+      # only checks out the tree has no page to read. The dispatch then refuses by name - "that page is not in
+      # this tree. A dispatch now would ask for a package built from a page nobody built" - which is correct:
+      # run 50946484316 failed here at exit 2 with nothing dispatched, and the job was reading a file it had
+      # never made.
+      - name: Build the tree, so the page the cut wraps exists
+        run: bash alhayat-room/build.sh
       # THE APP FOLLOWS THE PAYLOAD, from here, without anyone remembering.
       #
       # The rule is months old - every app carries what its web version carries - and it was enforced by memory.
