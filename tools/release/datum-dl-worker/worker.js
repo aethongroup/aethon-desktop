@@ -1019,14 +1019,30 @@ function edgeCache() {
   return (typeof caches !== "undefined" && caches.default) ? caches.default : null;
 }
 
-function cachedJson(key, refresh, produce) {
+/* HOW LONG A COPY MAY LIVE, AND WHAT A FAILED WRITE MEANS.
+   Measured 2026-12-22 from the account's own request table: the document was fetched from Pages 55,020 times in
+   a day and the release list 22,405 times, while the cache was asked 98,526 times. A 60-second lifetime against a
+   request rate of a few per second means every request in a new minute is a miss, and a put that fails was
+   swallowed by `.catch(function () {})` - so a cache that looked warm could be empty and nothing said so. Two
+   changes: the lifetime comes from the caller, and a failed put is counted and logged rather than discarded.
+   A put failure is not fatal - the answer is still returned - but it is a fact, and a cache whose failures are
+   invisible is the reason this was found by an analytics query instead of by the door. */
+var CACHE_PUT_FAILURES = 0;
+var CACHE_PUT_LAST = null;
+function cachedJson(key, refresh, produce, maxAgeSeconds) {
   var cache = edgeCache();
+  var maxAge = Number(maxAgeSeconds) > 0 ? Math.floor(Number(maxAgeSeconds)) : 60;
   return Promise.resolve(refresh || !cache ? null : cache.match(key)).then(function (hit) {
     if (hit) return hit.json();
     return produce().then(function (out) {
-      var body = new Response(JSON.stringify(out), { headers: { "content-type": "application/json", "cache-control": "public, max-age=60" } });
-      if (cache) return cache.put(key, body.clone()).catch(function () {}).then(function () { return out; });
-      return out;
+      var body = new Response(JSON.stringify(out), { headers: { "content-type": "application/json", "cache-control": "public, max-age=" + maxAge } });
+      if (!cache) return out;
+      return cache.put(key, body.clone()).then(function () { return out; }, function (e) {
+        CACHE_PUT_FAILURES += 1;
+        CACHE_PUT_LAST = { key: key, at: new Date().toISOString(), error: String((e && e.message) || e).slice(0, 200) };
+        try { console.warn("cache put failed for " + key + ": " + CACHE_PUT_LAST.error); } catch (_) {}
+        return out;
+      });
     });
   });
 }
