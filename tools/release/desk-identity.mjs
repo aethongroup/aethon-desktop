@@ -32,6 +32,77 @@ const arg = (name, dflt = '') => {
   return i >= 0 && args[i + 1] !== undefined ? args[i + 1] : dflt;
 };
 
+/* SELF-TEST. A writer with no failing case is a gate that answers a question it could not answer: it would
+   report success for a document it never checked. Every case below runs this file as a child process, so what
+   is tested is the tool a leg actually calls, not a copy of its logic. Exit 0 only when every case answers
+   what it should; 1 when a case disagrees. */
+if (args.includes('--self-test')) {
+  const { spawnSync } = await import('node:child_process');
+  const fsx = await import('node:fs');
+  const osx = await import('node:os');
+  const pathx = await import('node:path');
+  const tmp = fsx.mkdtempSync(pathx.join(osx.tmpdir(), 'desk-identity-'));
+  const good = ['--container', 'win', '--build', 'v8bb3cc8', '--version', '5.162.21',
+    '--commit', '61e8942cd5c18583f272289b6966f60f1c47d2e4',
+    '--harness-commit', '59a407d64c98f221f67c6e42c8a4ebe03917f3ab'];
+  let bad = 0;
+  const run = (argv) => spawnSync(process.execPath, [new URL(import.meta.url).pathname, ...argv], { encoding: 'utf8' });
+  const case_ = (name, argv, wantCode, wantText, check) => {
+    const out = run(argv);
+    const text = (out.stdout || '') + (out.stderr || '');
+    const codeOk = out.status === wantCode;
+    const textOk = !wantText || text.includes(wantText);
+    const extraOk = check ? check(out) : true;
+    if (codeOk && textOk && extraOk) { console.log('PASS: ' + name); return; }
+    bad += 1;
+    console.log('FAIL: ' + name + ' -> exit ' + out.status + ' (wanted ' + wantCode + '), text ' +
+      (textOk ? 'matched' : 'did not contain "' + wantText + '"') + (extraOk ? '' : ', document check failed') +
+      '\n  got: ' + text.trim().split('\n').slice(0, 2).join(' | '));
+  };
+  // A container with no build: the document would name no build and look measured.
+  case_('a container with no build is refused, by name',
+    ['--container', 'win', '--version', '5.162.21', '--commit', '61e8942cd5c18583f272289b6966f60f1c47d2e4',
+     '--out', pathx.join(tmp, 'a.json')], 3, 'no --build was given');
+  // A build that is really a version: writing it would compare a version against a build forever.
+  case_('a version offered as a build is refused, by name',
+    ['--container', 'win', '--build', '5.162.21', '--version', '5.162.21',
+     '--commit', '61e8942cd5c18583f272289b6966f60f1c47d2e4', '--out', pathx.join(tmp, 'b.json')],
+    3, 'is not a build id');
+  // A build with no source commit: the commit is what every later "this build is that tree" claim rests on.
+  case_('a build with no source commit is refused, by name',
+    ['--container', 'win', '--build', 'v8bb3cc8', '--version', '5.162.21', '--out', pathx.join(tmp, 'c.json')],
+    3, 'no --commit was given');
+  // A harness commit offered as the source commit: on 2026-12-21 this put the harness sha into every document.
+  case_('a short sha offered as the source commit is refused, by name',
+    ['--container', 'win', '--build', 'v8bb3cc8', '--version', '5.162.21', '--commit', '59a407d',
+     '--out', pathx.join(tmp, 'd.json')], 3, 'must be a full 40-character lowercase hex commit');
+  // A note that disagrees with the source: a sentence claiming provenance cannot stand in for the build itself.
+  case_('a note cannot stand in for a missing build',
+    ['--container', 'win', '--version', '5.162.21', '--commit', '61e8942cd5c18583f272289b6966f60f1c47d2e4',
+     '--note', 'the build is in the packaged sw.js', '--out', pathx.join(tmp, 'e.json')],
+    3, 'no --build was given');
+  // The good call: the document says exactly what was passed, including the note it was given.
+  const goodOut = pathx.join(tmp, 'good.json');
+  case_('a good call writes the document the gate reads',
+    [...good, '--note', 'a sentence about where this build came from', '--out', goodOut], 0, 'identity: ',
+    () => {
+      const d = JSON.parse(fsx.readFileSync(goodOut, 'utf8'));
+      return d.container === 'win' && d.build === 'v8bb3cc8' && d.version === '5.162.21'
+        && d.source_commit === '61e8942cd5c18583f272289b6966f60f1c47d2e4'
+        && d.harness_commit === '59a407d64c98f221f67c6e42c8a4ebe03917f3ab'
+        && d.note === 'a sentence about where this build came from';
+    });
+  // No note given: the default sentence is written, so a caller cannot silently leave the field empty.
+  const dfltOut = pathx.join(tmp, 'dflt.json');
+  case_('no note given writes the default sentence, not an empty field',
+    [...good, '--out', dfltOut], 0, 'identity: ',
+    () => JSON.parse(fsx.readFileSync(dfltOut, 'utf8')).note.includes('from the sw.js it packaged'));
+  fsx.rmSync(tmp, { recursive: true, force: true });
+  if (bad) { console.log('desk-identity self-test: FAILED (' + bad + ' case(s))'); process.exit(1); }
+  console.log('desk-identity self-test: 7 passed');
+  process.exit(0);
+}
+
 const container = arg('container');
 const build = arg('build').trim();
 const version = arg('version').trim();
@@ -40,6 +111,10 @@ const harness = arg('harness-commit').trim();
 const payload = arg('payload').trim();
 const product = arg('product', 'lucid');
 const out = arg('out');
+// The default note describes how the LUCID legs read their build (out of the packaged sw.js). A product that
+// reads it from somewhere else passes its own sentence rather than shipping a document whose own words are
+// false about where the number came from.
+const noteOverride = arg('note').trim();
 
 const die = (why) => { console.log('COULD-NOT-RUN: ' + why); process.exit(3); };
 
@@ -75,8 +150,8 @@ const doc = {
   harness_commit: harness || null,
   payload: payload || null,
   cut_at: new Date().toISOString(),
-  note: 'Written by the leg that built this container, from the sw.js it packaged. Read by '
-      + 'tools/release/desk-behind-fleet.sh, which compares build with the build its site serves.'
+  note: noteOverride || ('Written by the leg that built this container, from the sw.js it packaged. Read by '
+      + 'tools/release/desk-behind-fleet.sh, which compares build with the build its site serves.')
 };
 fs.writeFileSync(out, JSON.stringify(doc, null, 1) + '\n');
 console.log('identity: ' + out + ' -> ' + JSON.stringify({ container, build, version }));
