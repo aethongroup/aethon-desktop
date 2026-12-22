@@ -166,7 +166,7 @@ console-rebuilds: ident-console's tree rebuilds the bytes provenance records|cd 
 # commit can be missing it and a rule over it could never fail. A rule that cannot fail is not a rule; the
 # catalogue is generated where it is served.
 version-owes-its-build: a version that moved carries the build it names|node tools/ci/version-owes-build.mjs --range origin/main..HEAD|cortex/ lucid-web/ lucid-desk-src/ tools/ci/
-generated-tree: cortex's site tree is what its build produces|bash tools/ci/generator-current.sh cortex/site-src/public --mask-key version.json:source_commit -- sh -c 'cd cortex/site-src && node build.mjs'|cortex/site-src/
+generated-tree: cortex's site tree is what its build produces, and a tree nobody could build is not verified|bash tools/ci/generated-tree-rule.sh cortex/site-src/public --range origin/main..HEAD --install cortex/site-src --mask-key version.json:source_commit -- sh -c 'cd cortex/site-src && node build.mjs'|cortex/site-src/
 ident-changelog: the desktop version already has its in-app release notes|node sentrix-desk-src/scripts/release-notes.js "$(node -p 'require("./sentrix-desk-src/package.json").version')"|sentrix-desk-src/package.json sentrix-desk-src/CHANGELOG.md sentrix-desk-src/scripts/release-notes.js
 generated-tree: ident-web is what the console it derives from produces|node ident-web/build.mjs --check|ident-web/ ident-console/
 generated-tree: prism's language manifest is what its packs produce|bash tools/ci/generator-current.sh prism/desk-src/app/i18n -- sh -c 'cd prism/desk-src && node tools/gen-lang-manifest.mjs'|prism/desk-src/
