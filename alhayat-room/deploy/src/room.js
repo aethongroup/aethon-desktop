@@ -255,7 +255,21 @@ export class Room {
   async signal(request) {
     let body = {};
     try { body = await request.json(); } catch {}
+    /* A signal's sender is a device, and a device belongs to the account whose token opened its stream.
+       The check below refuses a signal whose device cannot be tied to the caller's account - but only when
+       the caller sends a token at all. Builds already installed on students' phones do not send one, and
+       refusing them would take screen sharing away from every one of them, so a token-less signal is still
+       relayed. Closing this needs the client change first; see the note in the handoff. */
+    const me = await this.accNameOf(body.token);
     const from = String(body.from || "");
+    if (body.token && !me) return new Response(JSON.stringify({ ok: false, error: "no_account" }),
+      { status: 401, headers: this.cors({ "content-type": "application/json" }) });
+    if (me) {
+      let mine = false;
+      for (const c of this.clients.values()) if (c.device === from && c.acc === me) mine = true;
+      if (!mine) return new Response(JSON.stringify({ ok: false, error: "not_your_device" }),
+        { status: 403, headers: this.cors({ "content-type": "application/json" }) });
+    }
     const to = body.to ? String(body.to) : null;
     for (const c of this.clients.values()) if (c.device === from) c.seen = Date.now();
     let sent = 0;
@@ -288,15 +302,19 @@ export class Room {
   async post(request) {
     let body = {};
     try { body = await request.json(); } catch {}
+    const json = { "content-type": "application/json" };
+    /* THE SENDER IS THE TOKEN'S ACCOUNT AND NOTHING ELSE. This used to take the name out of the request
+       body when no token came with it, which let any member of a group post under another member's name
+       and let anyone at all post into the open room. A message whose sender we cannot name is refused. */
+    const from = await this.accNameOf(body.token);
+    if (!from) return new Response(JSON.stringify({ ok: false, error: "no_account" }),
+      { status: 401, headers: this.cors(json) });
     const text = String(body.text || "").trim().slice(0, 500);
-    let from = String(body.name || "?").slice(0, 40);
-    if (body.token) { const accName = await this.ctx.storage.get("tok:" + String(body.token)); if (accName) from = accName; }
     if (!text) return new Response(JSON.stringify({ ok: false, error: "empty" }),
-      { status: 400, headers: this.cors({ "content-type": "application/json" }) });
+      { status: 400, headers: this.cors(json) });
     const accS = await this.ctx.storage.get("acc:" + String(from).toLowerCase());
     const gid = String(body.group || "");
     const g = gid ? await this.groupGet(gid) : null;
-    const json = { "content-type": "application/json" };
     if (gid && !g) return new Response(JSON.stringify({ ok: false, error: "no_group" }), { status: 404, headers: this.cors(json) });
     if (g && g.members.indexOf(from) < 0) return new Response(JSON.stringify({ ok: false, error: "not_member" }), { status: 403, headers: this.cors(json) });
     const kind = String(body.kind || "msg").slice(0, 12);
@@ -322,8 +340,24 @@ export class Room {
       this.broadcast("message", entry);
       delivered = this.clients.size;
     }
+    /* THE CHAT DOES NOT CARE WHICH PLATFORM A STUDENT IS ON. A group message is handed to the bridge, which
+       sends it to the Telegram of every linked member and to nobody else. The hand-off never blocks the send
+       and a bridge that is down cannot break the chat: the message is already stored and delivered here. */
+    if (g) this.ctx.waitUntil(this.toBridge({ group: g.id, title: g.title, members: g.members, entry }));
     return new Response(JSON.stringify({ ok: true, id: entry.id, delivered }),
       { headers: this.cors(json) });
+  }
+
+  async toBridge(payload) {
+    const url = String((this.env && this.env.BRIDGE_URL) || "");
+    if (!url) return;
+    try {
+      await fetch(url.replace(/\/+$/, "") + "/fanout", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-bridge-key": String((this.env && this.env.BRIDGE_KEY) || "") },
+        body: JSON.stringify(payload),
+      });
+    } catch (e) { /* a missed fan-out is not a lost message: the chat already has it */ }
   }
   /* GROUPS ARE CHANNELS, NOT LABELS - the same rule as the node server, kept here so the two cannot drift.
      Storage is additive: grp:<id> is one group, gmsg:<id> its last messages, gseq/mseq the id counters.
@@ -445,7 +479,12 @@ export class Room {
     if (!me) return new Response(JSON.stringify({ ok: false, error: "no_account" }), { status: 401, headers: this.cors(json) });
     const g = await this.groupGet(body.id);
     if (!g) return new Response(JSON.stringify({ ok: false, error: "no_group" }), { status: 404, headers: this.cors(json) });
-    if (g.members.indexOf(me) < 0) g.members.push(me);
+    /* A GROUP IS NOT A PUBLIC ROOM. Ids are sequential (g1, g2, ...), so letting any account join any id it
+       can guess made every group readable by every student. Membership now comes from a member adding you
+       (/group/add), which is what the app uses; this route stays only so an old build gets a clear answer
+       instead of a 404. */
+    if (g.members.indexOf(me) < 0) return new Response(JSON.stringify({ ok: false, error: "invite_only" }),
+      { status: 403, headers: this.cors(json) });
     await this.groupPut(g); await this.broadcastGroups();
     return new Response(JSON.stringify({ ok: true, group: await this.groupView(g) }), { headers: this.cors(json) });
   }

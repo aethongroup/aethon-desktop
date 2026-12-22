@@ -194,6 +194,20 @@ except Exception: print('')" 2>/dev/null)
 SERVED_BUILD=$(printf '%s' "$served_json" | python3 -c "import json,sys
 try: print(json.load(sys.stdin).get('build') or '')
 except Exception: print('')" 2>/dev/null)
+# A HOST THAT LOST ITS VERSION DOCUMENT HAS NOT STOPPED STATING ITS VERSION. Measured 2026-12-22: two lanes
+# deployed the alhayat-room Worker within minutes of each other, the second with the asset set it had read,
+# and the set it uploaded carried no version/web.json - so this guard asked for the document, the host
+# answered 404, both values read as empty, and the deploy that would have restored the document was the
+# deploy the guard refused. That is the bootstrap the missing-build case above already refuses to run: a
+# guard wired to one document can only see what that document says, and a document can be the thing that
+# went missing. The page states the version it was built as - the same carrier build-id.py already reads the
+# id out of - so the label is read from there when the document does not answer.
+if [ -z "$SERVED_VERSION" ]; then
+  SERVED_VERSION=$(curl -sSL --max-time 20 "$SITE/?$STAMP" 2>/dev/null \
+    | grep -oE '(content="|<!-- )[a-z0-9-]*-[0-9]+\.[0-9]+\.[0-9]+' | head -1 \
+    | sed -E 's/.*-([0-9]+\.[0-9]+\.[0-9]+)$/\1/')
+  [ -n "$SERVED_VERSION" ] && echo "NOTE: $SITE/$VERSION_DOC named no version, so the version was read from the page it serves ($SERVED_VERSION)"
+fi
 # A version.json from before the build field existed still names its build in the service worker, which is
 # the carrier the id is read out of. Read it there rather than calling the site unreadable.
 if [ -z "$SERVED_BUILD" ]; then
