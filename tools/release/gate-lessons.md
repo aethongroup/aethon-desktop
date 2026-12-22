@@ -4755,3 +4755,25 @@ pick one and be wrong about the other. So the `//` chain is a transition with an
 field name across the fleet, written by whichever tool owns version.json for a product, and the fallbacks
 deleted once every page carries it. Until then, a consumer that reads both must print which it read - a
 fallback that cannot say which branch it took is the same silence as a check that cannot fail.
+
+## A wrong name, an empty pool and an open breaker all read as "refused".
+
+Measured 2026-12-22, three attempts at one measurement, three different causes, one word.
+
+The question was whether a cheaper model holds quality. Attempt one: the door answered 429 `pool_cooling` and the
+tool printed "0 same, 0 different, 0 refused". Attempt two, after the breaker cleared: 41 cells, all
+`model_error`, 0 compared - the model id `@cf/meta/llama-4-scout-17b-16-instruct` does not exist and the account
+answered 5007 "No such model". The live id is the `16e` variant. Attempt three, with the right name: the account
+was out of its daily allocation, 4006, and the door closed again.
+
+Three causes: a name error, an exhausted account, an open circuit breaker. Only the second is a wait. Only the
+third is a wait too, and short. The first is a typo that will outlast both, and under a counter that folds them
+into "refused" it is indistinguishable from either - which sends the next reader to the wrong fix, and did.
+
+  every model id, host and identifier our tooling names is proved by one call before it is trusted, and the
+  outcomes are kept apart: 5007 no-such-model is a name error in our tree, 4006 or 429 account_quota is the pool,
+  pool_cooling is the breaker, and only the last two are worth coming back for. A tool that reports "refused" for
+  all of them is a tool that hides a typo behind a quota story.
+
+The same shape as the rule above it, one layer up: the counter could say how many, and not why. The why is the part
+that decides what to do next, so it is the part that has to survive into the output.
