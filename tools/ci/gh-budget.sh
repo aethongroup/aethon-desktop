@@ -47,7 +47,7 @@ export GH_BUDGET_LABEL="$LABEL"
 CODE=$(curl -sS -o "$TMP.end.json" -w '%{http_code}' --max-time 30 -H "Authorization: Bearer $TOKEN" -H 'accept: application/vnd.github+json' https://api.github.com/rate_limit || echo 000)
 if [ "$CODE" != 200 ]; then echo "gh-budget: COULD-NOT-RUN: /rate_limit answered $CODE at the end of this job, so its spend is unknown rather than zero"; exit 3; fi
 python3 - "$TMP.start" "$TMP.end.json" <<'PY'
-import json,sys
+import json,os,sys
 s=open(sys.argv[1]).read().split()
 d=json.load(open(sys.argv[2]))['resources']
 used0, limit, reset0, gql0 = int(s[0]), int(s[1]), int(s[2]), int(s[3])
@@ -60,7 +60,6 @@ turned = d['core']['reset'] != reset0
 line = (f"gh-budget: [{os.environ.get('GH_BUDGET_LABEL','job')}] spent {delta} core request(s) and {gdelta} graphql point(s) "
         f"(window {used1}/{limit})" + (" - THE WINDOW TURNED OVER during this job, so the delta is across two windows and understates the spend" if turned else ""))
 print(line)
-import os
 summary = os.environ.get('GITHUB_STEP_SUMMARY')
 if summary:
     with open(summary,'a') as f:
