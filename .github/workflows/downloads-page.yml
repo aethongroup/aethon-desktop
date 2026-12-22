@@ -3347,17 +3347,33 @@ jobs:
       # the surface he shows people. They run in this job, in a public repository, against the same checkout
       # the deploy is about to use, so the look guard is proved on the bytes it is about to judge.
       - name: The site's own gates are proved before they are used
+        id: site_gates
         working-directory: site-datum
+        env:
+          DEPLOY_LOG_DIR: ${{ runner.temp }}/deploy-logs
+        # THE GATE'S OWN OUTPUT GOES WHERE THE ARTIFACT LOOKS FOR IT. Measured 2026-12-22, run 51131597281:
+        # this step failed on the suite, the deploy below was skipped because of it, and the explainer after
+        # it found an empty deploy-logs and reported "the site deploy failed and left no log ... so the reason
+        # is not on this runner either" - a sentence about a deploy that was never attempted, printed over the
+        # top of eight named suite failures this step had just reported. The suite's output is now kept in the
+        # same directory the artifact uploads, so a failure of either step leaves its reason behind.
+        # rc travels in a file, not through the pipe: `set -o pipefail` cannot carry it, because the `|| rc=1`
+        # in the loop makes every failing `node` succeed as a command and the pipeline then exits 0.
         run: |
           set -uo pipefail
-          rc=0
-          for t in tests/look-digest-guard.mjs tests/check-versions-sides.mjs tests/account-translation.mjs; do
-            echo "== $t"
-            node "$t" || rc=1
-          done
-          exit "$rc"
+          mkdir -p "${DEPLOY_LOG_DIR}"
+          {
+            rc=0
+            for t in tests/look-digest-guard.mjs tests/check-versions-sides.mjs tests/account-translation.mjs; do
+              echo "== $t"
+              node "$t" || rc=1
+            done
+            echo "$rc" > "${DEPLOY_LOG_DIR}/gates.rc"
+          } 2>&1 | tee "${DEPLOY_LOG_DIR}/gates.log"
+          exit "$(cat "${DEPLOY_LOG_DIR}/gates.rc")"
 
       - name: Deploy the site from the tree it holds, then read the alias back
+        id: site_deploy
         # site-datum, not datumhq: datumhq is the Pages project's name, site-datum is the repository that
         # owns it. The datumhq repository's own deploy.sh refuses for exactly that reason - "site-datum
         # owns datumhq.pages.dev" - so this job was running a script written to stop it, and the site's
@@ -3423,9 +3439,27 @@ jobs:
         # were real - "STOP: install/versions.json differs from HEAD" three times and once more on a
         # schedule run - but a gate that stops a deploy and says nothing in the run is a gate somebody
         # disables at 2am. The log is already on the runner, so this costs nothing and needs no rerun.
+        #
+        # WHICH STEP FAILED IS A FACT THIS STEP IS TOLD, NOT ONE IT ASSUMES. Measured 2026-12-22, run
+        # 51131597281: the gates step failed, the deploy was skipped because of it, and this step announced
+        # "the site deploy failed and left no log" - naming a deploy that never ran as the cause of a failure
+        # that was eight named suite failures, and sending the reader to a log directory that was empty by
+        # construction. A wrong reason on a real failure costs more than the failure. The two outcomes are
+        # passed in from the steps themselves, so the sentence names the step that stopped the job.
         if: failure()
+        env:
+          GATES_OUTCOME: ${{ steps.site_gates.outcome }}
+          DEPLOY_OUTCOME: ${{ steps.site_deploy.outcome }}
         run: |
           set -uo pipefail
+          if [ "${DEPLOY_OUTCOME:-}" != "failure" ]; then
+            echo "::error::the deploy did not run (deploy step outcome: ${DEPLOY_OUTCOME:-unknown}, gates: ${GATES_OUTCOME:-unknown}), so no deploy log exists - the step marked red above is the one that stopped this job, and its own output is the record"
+            if [ -f "${RUNNER_TEMP}/deploy-logs/gates.log" ]; then
+              echo "the gates log (kept as this job's artifact) ends with:"
+              tail -40 "${RUNNER_TEMP}/deploy-logs/gates.log" | sed 's/^/  /'
+            fi
+            exit 0
+          fi
           log=$(ls -t "${RUNNER_TEMP}"/deploy-logs/*.log 2>/dev/null | head -1 || true)
           if [ -z "${log:-}" ]; then
             echo "::error::the site deploy failed and left no log in ${RUNNER_TEMP}/deploy-logs, so the reason is not on this runner either - the failing step's own output above is the evidence"
