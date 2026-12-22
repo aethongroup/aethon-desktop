@@ -77,7 +77,14 @@ cat > "$BIN/node" <<'SH'
 [ "${STUB_NODE:-ok}" = fail ] && exit 1
 case "$*" in
   *smoke.mjs*)     [ "${STUB_SMOKE:-ok}" = cannotrun ] && { echo "CANNOT MEASURE: no browser answered on the debug port within 15s, so nothing was measured"; exit 3; } ;;
-  *bootguard.mjs*) [ "${STUB_BOOT:-ok}"  = cannotrun ] && { echo "CANNOT MEASURE: the browser could not be started, so nothing was measured"; exit 3; } ;;
+  # THE SELF-TEST IS A DIFFERENT CALL FROM THE MEASUREMENT, and the stub has to answer both. deploy.sh runs
+  # `bootguard.mjs --self-test` first and stops with exit 9 if it fails, so a stub that answers every bootguard call with
+  # "cannot measure" made the could-not-measure case unreachable - measured 2026-12-22: "a boot guard that could not
+  # measure FAIL: expected exit 6, got 9", with deploy.sh printing its own STOP line about the self-test. The real boot
+  # guard's self-test passes (its four cases are in the suite), so the stub answers it 0 unless a case asks otherwise.
+  *bootguard.mjs*)
+    case "$*" in *--self-test*) [ "${STUB_BOOT_SELFTEST:-ok}" = fail ] && { echo "FAIL: the boot guard does not decide its own cases"; exit 1; }; exit 0 ;; esac
+    [ "${STUB_BOOT:-ok}"  = cannotrun ] && { echo "CANNOT MEASURE: the browser could not be started, so nothing was measured"; exit 3; } ;;
 esac
 exit 0
 SH
@@ -183,6 +190,9 @@ case_apihtml401() { CASE_ARGS=(--publish); run_case "an API that answers 401 car
 case_dirty()    { CASE_ARGS=(--publish); printf "x" >> "$PRODUCT/deploy.sh"; run_case "a publish from a dirty tree" 14; rc=$?; git -C "$PRODUCT" checkout -- deploy.sh; return $rc; }
 case_smokecnr() { CASE_ARGS=(--publish); run_case "a smoke gate that could not measure" 6 STUB_SMOKE=cannotrun; }
 case_bootcnr()  { CASE_ARGS=(--publish); run_case "a boot guard that could not measure" 6 STUB_BOOT=cannotrun; }
+# The other half of the same line: a boot guard that cannot decide its own cases must stop the deploy, not be read as a
+# measurement. Without this case the self-test call was covered by nothing at all.
+case_bootself() { CASE_ARGS=(--publish); run_case "a boot guard that cannot decide its own cases" 9 STUB_BOOT_SELFTEST=fail; }
 case_clean()    { CASE_ARGS=(--publish); run_case "a clean deploy" 0; }
 
 suite() {
@@ -198,6 +208,7 @@ suite() {
   case_dirty  || fails=$((fails+1))
   case_smokecnr || fails=$((fails+1))
   case_bootcnr  || fails=$((fails+1))
+  case_bootself || fails=$((fails+1))
   case_apihtml || fails=$((fails+1))
   case_apihtml401 || fails=$((fails+1))
   case_clean  || fails=$((fails+1))
