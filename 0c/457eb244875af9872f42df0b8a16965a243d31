@@ -1,0 +1,5 @@
+gate bypassed at 2026-12-22T06:44:09Z
+commit: 0c457eb244875af9872f42df0b8a16965a243d31
+branch: main
+reason: i18n-half-strings (language lane: cortex/prism/eon/lucid packs) is red on main and reports a different sentence for the same fault, so the gate reads it as changed by this commit; this commit touches ident-web and lucid-web stamps only and no pack. generated-copies flapped across three gate runs with no change between them (NEW RED, then PASS, then PASS) and its own run leaves android/sentrix/assets/index.html modified in the working tree, so the check is writing what it checks.
+rules the gate reported: nothing: the gate reported no failing rule when it was bypassed
