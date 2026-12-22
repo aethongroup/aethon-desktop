@@ -1268,7 +1268,8 @@
         "content_addressed": true,
         "id_def": 4,
         "stamped_in_tree": false,
-        "owner": "aethongroup/datum-hub"
+        "owner": "aethongroup/datum-hub",
+        "pin": "tools/release/datum-hub.pin"
       }
     }
   },

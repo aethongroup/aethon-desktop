@@ -10,6 +10,15 @@
  * id the site publishes, and say whether they are the same bytes. Per product, one line each, and a product
  * that cannot be measured says so out loud instead of being left out of the count.
  *
+ * A product whose web tree lives in another repository cannot be derived here, and a green from another run
+ * about another tree is not a measurement of this one - that is the shape that let a wrap row compare two
+ * things that were both behind. So for a product that declares a pin, the row reads the document the
+ * product publishes: it names the commit its tree came from, and this repository pins the commit it means
+ * to ship. The row passes only when those are the same commit, and it prints the repository and the commit
+ * either way. A pin that has moved ahead of its measurement reads NOT MEASURED with both commits shown,
+ * never PASS, so a pin that moved without a build behind it is visible in the row instead of being covered
+ * by an old green.
+ *
  * Exit 0 every measured product matches, 1 drift, 3 nothing could be measured.
  */
 import { execFileSync } from 'node:child_process';
@@ -45,6 +54,18 @@ const derive = (product, dir) => {
     return { id: '', why: whyFailed(e) };
   }
 };
+/* The document a product publishes about the tree it packaged. It names the commit, which is the part that
+   can be compared with a pin; the id it also carries is a hash of bytes this checkout does not have. */
+const buildDoc = async (site) => {
+  try {
+    const r = await fetch(site.replace(/\/+$/, '') + '/build.json', { headers: { 'cache-control': 'no-cache' } });
+    if (!r.ok) return { doc: null, why: 'HTTP ' + r.status + ' from ' + site + '/build.json' };
+    const j = await r.json();
+    return { doc: j, why: '' };
+  } catch (e) {
+    return { doc: null, why: 'could not read ' + site + '/build.json: ' + e.message };
+  }
+};
 const served = async (site) => {
   try {
     const r = await fetch(site.replace(/\/+$/, '') + '/version.json', { headers: { 'cache-control': 'no-cache' } });
@@ -64,6 +85,32 @@ for (const [name, p] of Object.entries(products)) {
   if (!site && !dir) continue;                       // not a web surface
   if (!site) { rows.push({ name, verdict: 'NOT MEASURED', why: 'no site declared in products.json', derived: '', served: '' }); continue; }
   if (!dir) { rows.push({ name, verdict: 'NOT MEASURED', why: 'no committed web tree declared (web.build.served is empty)', derived: '', served: '' }); continue; }
+  const pinRel = (p.web && p.web.build && p.web.build.pin) || '';
+  if (pinRel) {
+    /* A pinned product: its tree is another repository's, so nothing here can derive it. Compare the
+       published commit with the pin and print both, whichever way it goes. */
+    let pinned = '';
+    try { pinned = readFileSync(path.join(repo, pinRel), 'utf8').trim(); } catch (e) { pinned = ''; }
+    const b = await buildDoc(site);
+    if (!pinned) rows.push({ name, verdict: 'NOT MEASURED', why: `pin file ${pinRel} is missing, so there is nothing to compare the published tree against`, derived: '', served: '' });
+    else if (!b.doc) rows.push({ name, verdict: 'NOT MEASURED', why: `pin ${pinned.slice(0, 9)}; ${b.why}`, derived: pinned.slice(0, 9), served: '' });
+    else {
+      const measured = String(b.doc.hubCommit || b.doc.commit || '').trim();
+      /* hubCommit is the commit of the product's own tree, so the repository named beside it is the owner
+         the product declares, not build.json's `repository` (which names where the route document was made). */
+      const repoName = (p.web && p.web.build && p.web.build.owner) || b.doc.repository || 'an unnamed repository';
+      const at = b.doc.generated ? ` at ${b.doc.generated}` : '';
+      const tag = b.doc.tag ? ` (${b.doc.tag})` : '';
+      if (measured && measured === pinned) {
+        rows.push({ name, verdict: 'PINNED', why: `${repoName} @ ${measured}${tag}${at}, the commit the pin names`, derived: measured.slice(0, 9), served: '' });
+      } else if (measured) {
+        rows.push({ name, verdict: 'NOT MEASURED', why: `pin ${pinned.slice(0, 9)} but the last measurement is ${repoName} @ ${measured}${tag}${at} - the pin moved and nothing has measured the new commit`, derived: pinned.slice(0, 9), served: '' });
+      } else {
+        rows.push({ name, verdict: 'NOT MEASURED', why: `pin ${pinned.slice(0, 9)} and ${site}/build.json names no commit, so the published tree cannot be tied to the pin`, derived: pinned.slice(0, 9), served: '' });
+      }
+    }
+    continue;
+  }
   const d = derive(name, dir);
   const s = await served(site);
   if (!d.id) rows.push({ name, verdict: 'NOT MEASURED', why: 'derivation: ' + d.why.trim().split('\n').pop().slice(0, 120), derived: '', served: s.id });
@@ -86,7 +133,7 @@ const w = Math.max(...rows.map((r) => r.name.length), 7);
 for (const r of rows) {
   console.log(`${r.name.padEnd(w)}  ${r.verdict.padEnd(12)}  committed ${(r.derived || '-').padEnd(9)}  served ${(r.served || '-').padEnd(16)}${r.why ? '  ' + r.why : ''}`);
 }
-const measured = rows.filter((r) => r.verdict === 'MATCH' || r.verdict === 'DRIFT');
+const measured = rows.filter((r) => r.verdict === 'MATCH' || r.verdict === 'DRIFT' || r.verdict === 'PINNED');
 const drift = rows.filter((r) => r.verdict === 'DRIFT');
 const known = rows.filter((r) => r.verdict === 'KNOWN GAP');
 const unexpected = rows.filter((r) => r.verdict === 'UNEXPECTED GAP');
