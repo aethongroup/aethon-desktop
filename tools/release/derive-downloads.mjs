@@ -2692,6 +2692,18 @@ const STALE_AFTER_MINUTES = 90;
    failing reason once the feed is stale. The router does not read it at all and never refuses a download
    on it. */
 const staleAfter = new Date(Date.parse(generated) + STALE_AFTER_MINUTES * 60 * 1000).toISOString();
+/* HOW LONG THE ROUTER MAY HOLD A COPY OF THIS DOCUMENT. A fourth question, not a reconciliation of the three
+   above: max-age is the cache's, staleAfter is consumer tolerance, the 180 seconds is the publish's, and this
+   is the router's - how long the door may answer from a copy before it re-reads. The door used a hardcoded 90
+   seconds (worker.js DOC_MAX_AGE_MS) and re-read the document 55,020 times in a day on 2026-12-21, which scales
+   with reads rather than with generations.
+   Why not staleAfter: the door already tried that and it failed in production - on 2026-12-20 /version/lucid/
+   android answered 1.10.85 for over ten minutes after this document carried 1.10.86, because staleAfter is a
+   promise about how long the generator may be SILENT, not a statement that the copy is still correct.
+   The value is a trade, not a measurement: the generation gaps measured on 2026-12-13 had a median of 9 minutes,
+   so five minutes keeps the door re-reading faster than this document changes while cutting its origin fetches
+   to a third of what a 90-second bound produced. Re-measure the deployment gaps before changing it. */
+const DOOR_MAX_AGE_SECONDS = 300;
 // The commit these files were generated from. Served on /build.json and embedded in the page, so an
 // assertion after a deploy can wait for the edge to serve THIS build instead of hoping it has. Two
 // assertions tonight read the previous deployment and reported it as a defect in the code.
@@ -5495,7 +5507,7 @@ if (ASSETS_OUT) {
        the write that runs when --edge-from-worker is passed, which is exactly what the publisher passes.
        Two writers of one document is the shape that lets a field exist in the generation and vanish from
        the artifact; both write the same body now. */
-    writeFileSync(join(OUT, 'versions.json'), JSON.stringify({ generated, staleAfter, freshness, generator: GENERATOR, version_parity: parity, products: all, parts }, null, 2) + '\n');
+    writeFileSync(join(OUT, 'versions.json'), JSON.stringify({ generated, staleAfter, doorMaxAgeSeconds: DOOR_MAX_AGE_SECONDS, freshness, generator: GENERATOR, version_parity: parity, products: all, parts }, null, 2) + '\n');
     /* The page was rendered before the Worker was asked, so it offered rows the feed had not judged yet:
        on 2026-12-12 one generation's page advertised the FORGE 1.0.38 installer eleven times while its
        own versions.json withheld windows, linux and linux-deb for that product. Two projections of one

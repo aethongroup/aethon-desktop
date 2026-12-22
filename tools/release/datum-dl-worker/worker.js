@@ -65,8 +65,22 @@ function documentRows(env, refresh) {
        same document the static host serves, it just refuses to keep an old one. If the origin cannot be
        read at that moment the copy still answers, because a document the generator says is current beats
        no answer at all - and the staleAfter guard above still refuses once that bound passes. */
+    /* THE BOUND COMES FROM THE GENERATOR, NOT FROM THIS FILE. DOC_MAX_AGE_MS (90 seconds) was the door's own
+       guess and it made the origin fetches scale with how often the document is READ - 55,020 in one day on
+       2026-12-21 - instead of with how often it is REGENERATED. The document now states doorMaxAgeSeconds: how
+       long the door may answer from a copy, written by the thing that knows when it will next run.
+       It is not staleAfter, and that distinction was paid for: on 2026-12-20 this route answered lucid/android
+       1.10.85 for over ten minutes after the document carried 1.10.86, because staleAfter promises how long the
+       generator may be SILENT, not that the copy is still correct. A copy is still replaced on the same rule as
+       before - when its `generated` stamp is older than the bound - so a copy taken before a generation is
+       replaced exactly as it was, only the bound changed.
+       The floor stays at DOC_MAX_AGE_MS so a document carrying no such field behaves exactly as it did, and the
+       ceiling keeps a wrong value from pinning a stale copy for a day. */
     var gen = Date.parse(String((doc && doc.generated) || ""));
-    if (!refresh && isFinite(gen) && (Date.now() - gen) > DOC_MAX_AGE_MS) {
+    var doorBound = DOC_MAX_AGE_MS;
+    var stated = Number(doc && doc.doorMaxAgeSeconds);
+    if (isFinite(stated) && stated > 0) doorBound = Math.max(DOC_MAX_AGE_MS, Math.min(6 * 60 * 60 * 1000, stated * 1000));
+    if (!refresh && isFinite(gen) && (Date.now() - gen) > doorBound) {
       return documentRows(env, true).then(function (fresh) {
         return fresh.ok ? fresh : { ok: true, doc: doc, refresh_error: fresh.error };
       });
