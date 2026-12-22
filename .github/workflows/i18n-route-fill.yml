@@ -24,14 +24,19 @@ on:
   workflow_dispatch:
     inputs:
       product:
-        description: 'the product whose packs are filled (prism, lucid, stash, eon)'
-        required: true
-        default: 'prism'
+        # EMPTY MEANS THE CLOCK PICKS, which is what a scheduled run does and what the borrowed trigger in
+        # nur-apk-behind.yml needs: that workflow dispatches this one with no inputs at all, and a required
+        # product defaulting to 'prism' would have made every borrowed run a PRISM run while the night's
+        # tranche moved on without it. The first step already resolves the product by day of year when this
+        # is empty, so an empty default is the same code path, not a second one.
+        description: 'the product whose packs are filled (prism, eon, cortex, ident, sentrix). Empty means the clock picks tonight''s tranche, exactly as a scheduled run does'
+        required: false
+        default: ''
         type: string
       dir:
-        description: 'the pack directory'
-        required: true
-        default: 'prism/desk-src/app/i18n'
+        description: 'the pack directory; only read when a product is named, because the clock picks its own'
+        required: false
+        default: ''
         type: string
       repo:
         description: 'The repository that holds the packs, when it is not this one (for example aethongroup/nur-web). Empty means this repository. The fill runs against <dir> inside it, and the run fails, naming what it could not find, when that directory is not there.'

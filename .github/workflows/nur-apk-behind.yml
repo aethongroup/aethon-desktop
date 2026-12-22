@@ -43,6 +43,43 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  # THE TRIGGER THE FILL CANNOT GIVE ITSELF. i18n-route-fill.yml has carried cron '20 0 * * *' since 2026-12-17
+  # and has never had a scheduled run: five slots, zero runs with event=schedule, while six other scheduled
+  # workflows in this repository fired inside the same 00:00-00:45Z window on 2026-12-22 - one of them at
+  # 00:22:36Z, two minutes after the fill's own slot. The configuration is not the fault: that workflow parses,
+  # is active, and is on the default branch. So its trigger is borrowed from this workflow's cron, which is
+  # demonstrably alive, and it keeps its own cron as well - if that schedule ever starts working, either trigger
+  # produces the run, and the guard below stops the second one from being a second fill.
+  fill-at-the-pool-reset:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Dispatch the language fill once, in the midnight slot
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          hour=$(date -u +%H)
+          if [ "$hour" != "00" ]; then
+            echo "not the midnight slot ($(date -u +%FT%TZ)); nothing dispatched"
+            exit 0
+          fi
+          # A SECOND TRIGGER MUST NOT BECOME A SECOND FILL. Two fills spend the shared cells twice and write over
+          # each other, and the count we decide what is left by would be wrong in a way nobody could see. The
+          # fill's own concurrency group serialises runs; this asks the API instead, so a run from the other
+          # trigger within six hours means there is nothing to do.
+          recent=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow i18n-route-fill.yml --limit 10 \
+            --json createdAt --jq '[.[] | select((now - (.createdAt | fromdateiso8601)) < 21600)] | length')
+          if [ "$recent" != "0" ]; then
+            echo "a fill run was created in the last six hours ($recent); nothing dispatched"
+            exit 0
+          fi
+          gh workflow run i18n-route-fill.yml --repo "$GITHUB_REPOSITORY"
+          echo "dispatched i18n-route-fill.yml for the $(date -u +%F) midnight slot"
+
   behind:
     runs-on: ubuntu-latest
     timeout-minutes: 15
