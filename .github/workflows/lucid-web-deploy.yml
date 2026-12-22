@@ -914,7 +914,17 @@ jobs:
           # SERVER is computed in this step, and the verification step reads it: run 48359594480 failed
           # there on an unbound $SERVER under set -u, which is a step that never ran a single check.
           echo "SERVER=$SERVER" >> "$GITHUB_ENV"
-          echo "PUBLISHED_TAG=lucid-web-v${BUILD#v}-s${SERVER}" >> "$GITHUB_ENV"
+          # THE TAG COMES FROM THE PUBLISHER'S OWN OUTPUT, NOT FROM A REASSEMBLY OF ITS PARTS. This line used
+          # to build "lucid-web-v${BUILD#v}-s${SERVER}" - the build id and the server, with the version missing
+          # - which is a tag nobody ever made. On 2026-12-22 (run 51195545973) the router step then asked
+          # GitHub for lucid-web-vde93426-svf869492, got 404, printed "the router did not resolve ... within
+          # three minutes" twice and graded the read unmeasured, while the release the publisher had just made
+          # was lucid-web-v1.10.131-de93426-sf869492. A check that reports zero because it is broken is worse
+          # than no check: it fills the row with a verdict about nothing. The publisher prints the tag it is
+          # about to publish, so read that line instead of deriving a second name for the same thing.
+          PUBLISHED_TAG=$(grep -oE '^\[web-release\] lucid-web-[^:]+: ' /tmp/publish.txt 2>/dev/null | head -1 | sed -E 's/^\[web-release\] //; s/: $//' || true)
+          echo "PUBLISHED_TAG=${PUBLISHED_TAG}" >> "$GITHUB_ENV"
+          echo "the publisher's log names tag '${PUBLISHED_TAG:-nothing}'"
 
       - name: Ask the router to regenerate, wait for it, then ask the feed
         if: env.ALREADY_COVERED != '1'
@@ -944,6 +954,22 @@ jobs:
           # the feed was asked before the router had answered.
           if [ "${NEW_BUILD:-0}" = 1 ]; then
             echo "asking the router to regenerate its table at $(date -u +%H:%M:%SZ)"
+            # A TAG THAT DOES NOT EXIST IS A BROKEN TAG, NOT A ROUTER THAT HAS NOT CAUGHT UP. Those two used to
+            # look identical from here: the wait loop read a 404 from the tags API and called it "not yet"
+            # twelve times, then reported the router as unmeasured. The tag is asserted once, before anything
+            # is asked for, and a tag that is not there stops this step naming the tag - because a name nobody
+            # can resolve is a defect in this run, and no amount of waiting makes it a fact about the router.
+            if [ -z "${PUBLISHED_TAG:-}" ]; then
+              echo "COULD-NOT-RUN: the publisher's log named no tag, so there is no release to check the router against. This is not a verdict on the router and not one on the deploy."
+              exit 3
+            fi
+            _tag_rc=0
+            _tag_name=$(GH_TOKEN="$GH_TOKEN" gh api "repos/${{ github.repository }}/releases/tags/$PUBLISHED_TAG" --jq '.tag_name' 2>/tmp/tag-err.txt) || _tag_rc=$?
+            if [ "$_tag_rc" != 0 ]; then
+              echo "FAIL: the release tag this run would check the router against does not exist: $PUBLISHED_TAG ($(head -2 /tmp/tag-err.txt | tr '\n' ' ')). That is a broken tag string, not a router that has not caught up; nothing below this line was measured, and the publisher's own log is where the right name comes from."
+              exit 1
+            fi
+            echo "the tag this run publishes exists: $_tag_name"
             # The same rule as the log gate above: the script's own code reaches the step. A dispatch that
             # was refused used to become a "note:" and the step went on, which turned a real refusal into a
             # success - the one ending a reader must never be given by accident.
