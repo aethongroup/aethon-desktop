@@ -170,9 +170,12 @@ it names the run it is waiting for.
 - `HELD_RUN=<id>` in `GITHUB_ENV`, so every later step and job can say what it is waiting for instead of
   reporting on a deploy that never happened.
 
-GitHub has no third job conclusion. Success and failure are both lies here; the annotation, the summary and the
-environment variable are the three true statements available, and a reader who opens none of them is at least
-looking at a run whose summary opens with the word HELD.
+GitHub has no third job conclusion. That is the part worth saying plainly: the platform gives two, so a held run
+will lie one way or the other - green says the bytes are live, red says the deploy is broken - and neither is
+true. The only fix available is to make the lie visible at the top of what a reader opens, which is why the
+summary opens with HELD, the annotation carries it to the run's own page, and HELD_RUN is in the environment for
+every step after it. A run-name rewrite through the API was considered and refused: a rewrite that fails leaves a
+run named for something it is not, which is a new lie bought for a marginal gain.
 
 This is the same family as COULD-NOT-RUN above: an outcome that is not the outcome being reported will be read
 as that outcome by everyone who does not open the log. `tools/release/room-deploy-hold.mjs` carries the rule and
