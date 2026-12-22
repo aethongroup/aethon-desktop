@@ -110,6 +110,11 @@ press.ps1 this entry first named - now answers an aggregated dialog by geometry,
 a click only when a download starts, and re-raising the dialog through the page if the first half gave Later
 (commit follows this entry). Re-run the row before drawing any conclusion about the install after a dismissal.
 
+A RED ROW NAMES A FILE, NOT A CAUSE: five rows in this lane read "buttons: Update nowLater" and nothing else
+because every fix was landing in tools/desktop/proof/press.ps1 while the workflow runs
+tools/desktop/proof/press-update.ps1. Before editing a script this lane names, quote the command line the
+workflow runs it with.
+
 PROVED, the same night: the in-page control does take a person who pressed Later all the way to the new
 version. Run 51165497231 (head 7969b91, Room 1.5.73 installed, a dismissal of 1.5.75 planted in both profile
 names, press page), green. The lines, in order: "planted a dismissal of 1.5.75 in
