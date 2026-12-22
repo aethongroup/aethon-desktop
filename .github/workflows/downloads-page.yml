@@ -1447,7 +1447,15 @@ jobs:
           # stopped carrying, and the gate then refused a correct withdrawal as a missing file. What must be
           # true is that every row the feed carries AS A BUILD has both documents, so the pairs come from
           # those rows; a row the feed marks unavailable owes neither. No build row at all is not a pass.
-          pairlist=$(jq -r '[.products // {} | to_entries[] | .key as $p | (.value.platforms // {}) | to_entries[] | select((.value.state // "") == "build") | "\($p)/\(.key)"] | .[]' downloads/versions.json)
+          # AN ALIAS OR A RETIRED ROW OWES NO DOCUMENT OF ITS OWN. Its paths are answered by a redirect onto the
+          # product the row names - /version/orbit/* onto ORION's documents, and for a retired product the version
+          # answer is its own while the download goes to the successor. Demanding a document here would be asking
+          # for a second copy of a truth the tree already writes, which is the thing this file's own link gate was
+          # taught to refuse. The count is printed rather than silently dropped, so a row that should owe documents
+          # and is exempted by a stray field is visible.
+          aliasrows=$(jq -r '[.products // {} | to_entries[] | select((.value.alias_of // "") != "" or (.value.retired_of // "") != "") | .key] | length' downloads/versions.json)
+          echo "rows answered by a redirect rather than their own documents: ${aliasrows:-0}"
+          pairlist=$(jq -r '[.products // {} | to_entries[] | select((.value.alias_of // "") == "" and (.value.retired_of // "") == "") | .key as $p | (.value.platforms // {}) | to_entries[] | select((.value.state // "") == "build") | "\($p)/\(.key)"] | .[]' downloads/versions.json)
           checked=0; missing=0
           while IFS= read -r pair; do
             [ -n "$pair" ] || continue
