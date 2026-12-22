@@ -1734,10 +1734,28 @@ jobs:
             2) ;;
             *) echo "COULD-NOT-RUN: could not establish that tag $TAG is absent; nothing was published or deleted"; exit 3 ;;
           esac
-          node tools/release/release-body.mjs --version "$VER" --out "$RUNNER_TEMP/release-body.md" || {
-            echo "REFUSED: CHANGELOG.md has no entry for $VER, so this release would publish notes that nobody wrote. Nothing was published."
+          # THIS CALL COULD NEVER HAVE WRITTEN A BODY, and no run had reached it to say so. release-body.mjs
+          # refuses a body with no --commit ("a release that cannot state its commit should not publish"), and
+          # it has no --out flag at all - it writes the body to stdout - so this asked for a file it would
+          # never create and passed a commit it never named. Every ident-desktop run tonight died earlier, at
+          # the update host or in the build, so the defect sat behind them. The first night the quota clears is
+          # the night it would have refused a finished build for a reason that has nothing to do with the build.
+          #
+          # The macOS sentence is not decoration: this lane builds Windows and Linux, the dmg is a different
+          # tag (ident-mac-v<version>), and a body that says nothing about macOS reads as a version that has
+          # one. It says what is true - not made, and why - and it does not claim the version is complete.
+          node tools/release/release-body.mjs \
+            --commit "$GITHUB_SHA" \
+            --product IDENT \
+            --version "$VER" \
+            --audit "the update host answers for every OS the app runs on" \
+            --audit "every attached asset carries its sha256 beside it" \
+            --extra "The macOS build was not made: the macOS runner pool offered no machine. This release is Windows and Linux, and the macOS build is its own tag (ident-mac-v$VER) which will follow." \
+            > "$RUNNER_TEMP/release-body.md" || {
+            echo "REFUSED: the release body could not be written, so this release would publish notes nobody wrote. Nothing was published."
             exit 1
           }
+          test -s "$RUNNER_TEMP/release-body.md" || { echo "REFUSED: the release body file is empty after the generator ran, so the notes would be blank"; exit 1; }
           gh release create $TAG --draft --target "$GITHUB_SHA" win/*.exe win/*.sha256 lin/*.AppImage lin/*.AppImage.sha256 lin/*.deb lin/*.deb.sha256 --repo ${{ github.repository }} --title "${{ matrix.p }} Desktop v${{ matrix.ver }}" --notes-file "$RUNNER_TEMP/release-body.md"
           # A draft carries no tag yet, so the tag cannot be read here: asking git/ref/tags/$TAG one second
           # after creating the draft is a 404 every time (run 49587477499), which turned a correct draft into a
