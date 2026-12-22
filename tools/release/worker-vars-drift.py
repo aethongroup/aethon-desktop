@@ -113,12 +113,22 @@ def declared(config_path):
     out = {}
     for v in cfg.get('vars', {}) or {}:
         out[v] = 'var'
-    for key, kind in (('kv_namespaces', 'kv'), ('d1_databases', 'd1'), ('r2_buckets', 'r2'),
-                      ('durable_objects', 'do'), ('queues', 'queue')):
+    # EVERY TABLE IN TABLE_KIND, not the five this started with. The map above was widened on 2026-12-22 for
+    # [[analytics_engine_datasets]] and only the fallback parser was changed with it, so this path - the one
+    # a python with tomllib takes, which is the one CI takes - still read five tables and reported the
+    # router's DL_ANALYTICS as LIVE AND NOT DECLARED on every deploy. Measured on run 51105145797: the fix
+    # was on main, the run included it, and the check still refused. One map, read by both paths, or the
+    # next table added goes missing in one of them again.
+    for key, kind in TABLE_KIND.items():
         for item in cfg.get(key, []) or []:
-            name = item.get('binding')
+            name = item.get('binding') if isinstance(item, dict) else None
             if name:
                 out[name] = kind
+    # durable_objects keeps its bindings one level down, in a nested table, so it is not in TABLE_KIND's shape
+    for item in ((cfg.get('durable_objects') or {}).get('bindings') or []):
+        name = item.get('binding') if isinstance(item, dict) else None
+        if name:
+            out[name] = 'do'
     return out
 
 
@@ -282,6 +292,19 @@ def self_test():
         ('config declares a var the worker lacks', {'bindings': [
             {'name': 'KEEP', 'type': 'plain_text'}]}, 1),
     ]
+    # A BINDING TABLE THE MAP KNOWS, READ BY THE PATH CI TAKES. The router's config declares DL_ANALYTICS in
+    # [[analytics_engine_datasets]]; the map was widened for it on 2026-12-22 and only the fallback parser was
+    # changed, so every deploy still reported the binding as LIVE AND NOT DECLARED while the fix sat on main.
+    # This case fails if declared() stops reading the table, whichever python runs it.
+    with tempfile.NamedTemporaryFile('w', suffix='.toml', delete=False) as fh:
+        fh.write('name = "router"\n\n[[analytics_engine_datasets]]\nbinding = "DL_ANALYTICS"\ndataset = "dl"\n')
+        analytics_cfg = fh.name
+    got = declared(analytics_cfg)
+    if got.get('DL_ANALYTICS') != 'analytics_engine':
+        print(f'FAIL self-test: a config declaring [[analytics_engine_datasets]] binding DL_ANALYTICS was read as '
+              f'{got.get("DL_ANALYTICS")!r}, so the binding is invisible and every deploy is refused as drift')
+        return 1
+    print('PASS self-test: a binding declared in [[analytics_engine_datasets]] is read as a declared binding')
     # JSONC: the shape this fleet's Workers use, with both comment forms and a // inside a URL
     import tempfile as _tf
     with _tf.NamedTemporaryFile('w', suffix='.jsonc', delete=False) as fh:
