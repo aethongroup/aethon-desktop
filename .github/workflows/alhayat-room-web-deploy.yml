@@ -272,8 +272,22 @@ jobs:
           # ONE CHECK FOR EVERY WORKER, not one per product: tools/release/worker-vars-drift.py reads both
           # config shapes (wrangler.jsonc and wrangler.toml). BRIDGE_URL and BRIDGE_KEY are live-only on
           # purpose - --keep-vars exists to protect them - so they are named rather than counted as drift.
-          python3 tools/release/worker-vars-drift.py --config alhayat-room/deploy/wrangler.jsonc \
-            --worker alhayat-room --allow-live-only BRIDGE_URL,BRIDGE_KEY
+          # THE LIVE SIDE IS THE VERSION THIS DEPLOY MADE. Measured 2026-12-22 on run 51070658057: the deploy
+          # printed all five of this worker's bindings and the version id it created, and this check read the
+          # worker's /settings a second later, got a 200 that did not yet list the new version's bindings, and
+          # reported five FAILs - ASSETS among them. The next run of this workflow passed on the same tree.
+          # So the check asks about the version the deploy just created, whose id wrangler printed, and the
+          # drift check keeps its teeth: an empty list for a worker the config binds is COULD-NOT-RUN, and it
+          # should never fire on this path - if it does, the read can still come back empty and we learn it.
+          VERSION_ID=$(grep -oE 'Current Version ID: [0-9a-f-]+' /tmp/wrangler.log | tail -1 | awk '{print $NF}')
+          echo "the version this deploy created: ${VERSION_ID:-none printed, so the check reads the worker settings instead}"
+          if [ -n "${VERSION_ID:-}" ]; then
+            python3 tools/release/worker-vars-drift.py --config alhayat-room/deploy/wrangler.jsonc \
+              --worker alhayat-room --allow-live-only BRIDGE_URL,BRIDGE_KEY --version-id "$VERSION_ID"
+          else
+            python3 tools/release/worker-vars-drift.py --config alhayat-room/deploy/wrangler.jsonc \
+              --worker alhayat-room --allow-live-only BRIDGE_URL,BRIDGE_KEY
+          fi
           rc=$?
           # 3 is could-not-run: the settings could not be read, so nothing about the vars was established.
           [ "$rc" -eq 3 ] && { echo "::warning::the live vars were not read, so this deploy cannot say they match the file"; exit 0; }

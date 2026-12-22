@@ -14,7 +14,14 @@ names the difference in both directions:
 Exit 1 on a difference, 3 when either side could not be read (naming which), 0 when they agree.
 The instrument is the Cloudflare API and the config file; neither is a statement about the other.
 
+The live side is the bindings of the version the deploy just created, named with --version-id (wrangler
+prints it). Without that flag it reads the worker's settings, and an empty settings list for a worker the
+config binds is COULD-NOT-RUN rather than drift: on 2026-12-22 the settings read answered one second after
+an upload without the new version's bindings, and five bindings the deploy had just attached were reported
+as five absences.
+
 usage:
+  worker-vars-drift.py --config alhayat-room/deploy/wrangler.jsonc --worker alhayat-room --version-id <id>
   worker-vars-drift.py --config alhayat-room/maktab/wrangler.toml --worker ah-maktab [--account ID]
   worker-vars-drift.py --config ... --worker ... --live-file /tmp/settings.json   (offline, for a fixture)
   worker-vars-drift.py --self-test
@@ -165,7 +172,16 @@ def _declared_fallback(config_path):
     return out
 
 
-def live(worker, account, live_file=None):
+def live(worker, account, live_file=None, version_id=None, floor=()):
+    """The live side: the bindings of the version this deploy created, when it is named.
+
+    READ THE OBJECT THE DEPLOY MADE, NOT THE SURFACE THAT MAY NOT HAVE CAUGHT UP. Measured 2026-12-22 on
+    run 51070658057: the deploy printed all five of alhayat-room's bindings and the version id it created,
+    and this check read /workers/scripts/alhayat-room/settings a second later, got a 200 whose bindings did
+    not yet list the new version's, and reported five FAILs - ASSETS among them, which a Worker cannot lose
+    without the site failing. The next run of the same workflow passed with the same tree. The worker was
+    never wrong; the check read the wrong object at the wrong moment.
+    """
     if live_file:
         try:
             body = open(live_file, encoding='utf-8').read()
@@ -178,14 +194,20 @@ def live(worker, account, live_file=None):
             print('COULD-NOT-RUN: no CF_API_TOKEN or CLOUDFLARE_API_TOKEN, so the worker was not asked '
                   'and nothing was compared. A missing token is not a worker with no vars.')
             sys.exit(3)
-        url = (f'https://api.cloudflare.com/client/v4/accounts/{account}/workers/scripts/'
-               f'{worker}/settings')
+        if version_id:
+            url = (f'https://api.cloudflare.com/client/v4/accounts/{account}/workers/scripts/'
+                   f'{worker}/versions/{version_id}')
+            what = f'version {version_id} of worker {worker}'
+        else:
+            url = (f'https://api.cloudflare.com/client/v4/accounts/{account}/workers/scripts/'
+                   f'{worker}/settings')
+            what = f'worker {worker}'
         req = urllib.request.Request(url, headers={'Authorization': f'Bearer {token}'})
         try:
             with urllib.request.urlopen(req, timeout=30) as resp:
                 body = resp.read().decode()
         except Exception as exc:
-            print(f'COULD-NOT-RUN: the Cloudflare API did not answer for worker {worker} ({exc}), so '
+            print(f'COULD-NOT-RUN: the Cloudflare API did not answer for {what} ({exc}), so '
                   f'nothing was compared. This is a fact about the read, not about the worker.')
             sys.exit(3)
     try:
@@ -193,9 +215,25 @@ def live(worker, account, live_file=None):
     except Exception as exc:
         print(f'COULD-NOT-RUN: the settings response was not JSON ({exc}), so nothing was compared')
         sys.exit(3)
-    bindings = (doc.get('result') or {}).get('bindings') if isinstance(doc, dict) else None
+    result = (doc.get('result') or {}) if isinstance(doc, dict) else {}
+    # A VERSION CARRIES ITS BINDINGS UNDER resources.bindings; the settings endpoint carries them flat. Both
+    # shapes are read, and neither is guessed: a document with neither is a read that did not happen.
+    bindings = result.get('bindings')
     if bindings is None:
-        print('COULD-NOT-RUN: the settings response carries no result.bindings, so the live side was not read')
+        bindings = (result.get('resources') or {}).get('bindings')
+    if bindings is None:
+        print(f'COULD-NOT-RUN: the response carries no bindings at result.bindings or result.resources.bindings '
+              f'({"version " + version_id if version_id else "settings"}), so the live side was not read')
+        sys.exit(3)
+    # THE FLOOR, NOT THE FIX. An empty list is a real answer only for a worker whose config binds nothing. For
+    # a worker the config binds, an empty list means the read came back about something else - which is exactly
+    # what happened on 51070658057 - and that is a read that failed, never five reds. With --version-id this
+    # should never fire; if it does, the read can still come back empty and we learn it.
+    if not bindings and floor:
+        print(f'COULD-NOT-RUN: {"version " + version_id if version_id else "the live settings"} reports no '
+              f'bindings at all, and the config declares {len(floor)} ({", ".join(sorted(floor))}). An empty '
+              f'live list is not a worker with no bindings - it is a read that did not see them - so nothing '
+              f'is called drift here.')
         sys.exit(3)
     return {b.get('name'): b.get('type', '?') for b in bindings if b.get('name')}
 
@@ -257,7 +295,31 @@ def self_test():
     kept_ok = kept_rc == 0 and 'kept by --keep-vars' in _buf.getvalue() and 'BRIDGE_URL' in _buf.getvalue()
     print(f'{"PASS" if kept_ok else "FAIL"} self-test: a var kept on purpose is named and does not fail the check')
     rc |= 0 if kept_ok else 1
-    total, passed = 5, (2 if jsonc_ok and kept_ok else (1 if jsonc_ok or kept_ok else 0))
+    # AN EMPTY LIVE LIST IS A FAILED READ, NOT A WORKER WITH NOTHING BOUND. The case that made this defect
+    # visible: the settings read answered with no bindings while the config declared five.
+    import contextlib as _cl2, io as _io2, tempfile as _tf2
+    with _tf2.NamedTemporaryFile('w', suffix='.json', delete=False) as fh:
+        json.dump({'result': {'bindings': []}}, fh)
+        empty_path = fh.name
+    try:
+        live('fixture', 'acct', empty_path, None, ['AH_MAKTAB', 'ASSETS'])
+        floor_rc = 0
+    except SystemExit as exc:
+        floor_rc = exc.code
+    floor_ok = floor_rc == 3
+    print(f'{"PASS" if floor_ok else "FAIL"} self-test: an empty live bindings list for a worker the config '
+          f'binds is COULD-NOT-RUN (exit {floor_rc}, wanted 3), not one red per binding')
+    rc |= 0 if floor_ok else 1
+    # AND A VERSION'S OWN SHAPE IS READ, because that is the object the deploy made.
+    with _tf2.NamedTemporaryFile('w', suffix='.json', delete=False) as fh:
+        json.dump({'result': {'id': 'v1', 'resources': {'bindings': [
+            {'name': 'AH_MAKTAB', 'type': 'plain_text'}, {'name': 'KEEP', 'type': 'plain_text'}]}}}, fh)
+        ver_path = fh.name
+    ver = live('fixture', 'acct', ver_path, 'v1', ['AH_MAKTAB', 'KEEP'])
+    ver_ok = ver == {'AH_MAKTAB': 'plain_text', 'KEEP': 'plain_text'}
+    print(f'{"PASS" if ver_ok else "FAIL"} self-test: a version\'s bindings are read from resources.bindings')
+    rc |= 0 if ver_ok else 1
+    total, passed = 7, (2 if jsonc_ok and kept_ok else (1 if jsonc_ok or kept_ok else 0)) + (1 if floor_ok else 0) + (1 if ver_ok else 0)
     for name, doc, want in cases:
         with tempfile.NamedTemporaryFile('w', suffix='.json', delete=False) as fh:
             json.dump({'result': doc}, fh)
@@ -273,7 +335,8 @@ def self_test():
         rc |= 0 if ok else 1
         passed += 1 if ok else 0
     print(f'self-test: {passed}/{total} - both directions of the drift are caught, agreement passes, '
-          f'and a JSONC config is read rather than refused')
+          f'a JSONC config is read rather than refused, an empty live list is a failed read rather than five '
+          f'reds, and a version\'s own bindings are read')
     return rc
 
 
@@ -283,7 +346,8 @@ def main(argv):
     opt = lambda k, d=None: (argv[argv.index(k) + 1] if k in argv else d)
     cfg, worker = opt('--config'), opt('--worker')
     if not cfg or not worker:
-        print('usage: worker-vars-drift.py --config <wrangler.toml> --worker <name> [--account ID] [--live-file F]')
+        print('usage: worker-vars-drift.py --config <wrangler.toml> --worker <name> [--account ID] '
+              '[--version-id ID] [--live-file F]')
         return 2
     account = opt('--account') or os.environ.get('CLOUDFLARE_ACCOUNT_ID') or os.environ.get('CF_ACCOUNT_ID') or ''
     if not account and not opt('--live-file'):
@@ -291,7 +355,8 @@ def main(argv):
               'worker was never asked. An empty account id answers 404 and would read as a missing worker.')
         return 3
     allow = [x.strip() for x in (opt('--allow-live-only', '') or '').split(',') if x.strip()]
-    return compare(worker, declared(cfg), live(worker, account, opt('--live-file')), allow)
+    dec = declared(cfg)
+    return compare(worker, dec, live(worker, account, opt('--live-file'), opt('--version-id'), list(dec)), allow)
 
 
 if __name__ == '__main__':
