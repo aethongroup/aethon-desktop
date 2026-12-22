@@ -71,7 +71,12 @@ jobs:
             echo "COULD-NOT-RUN: the page was not written, so there is nothing to commit"
             exit 3
           fi
-          if git diff --quiet -- tools/ci/edge-traffic.md; then
+          # A PAGE THAT DOES NOT EXIST YET HAS NO DIFF. Measured 2026-12-22 on the first dispatch (run
+          # 51078177159): the page was written, `git diff --quiet -- tools/ci/edge-traffic.md` was clean
+          # because an untracked file produces no diff, and the step reported "the page is unchanged" about a
+          # page that had never been committed. The guard is the working tree's status, which sees untracked
+          # files, not a diff, which cannot.
+          if [ -z "$(git status --porcelain -- tools/ci/edge-traffic.md)" ]; then
             echo "the page is unchanged since the last run; nothing to commit"
             exit 0
           fi
