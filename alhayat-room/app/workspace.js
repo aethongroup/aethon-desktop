@@ -221,11 +221,14 @@ window.WS = (() => {
                paste something they should not is the one who never will. The line is derived from the language the
                editor is on, so it cannot drift from what the run button does. */
             try {
-              /* the code language, not the interface language: state().lang is 'ar' or 'en', and asking CODE
-                 about that returns the default, so the line read "runs in the app" for bash - measured. */
-              const st = state();
-              const cl = (st.code && st.code.lang) || LS.get("ah.code.lang", "javascript");
-              const m = window.CODE.lang(cl).mode;
+              /* THE ACTIVE FILE'S LANGUAGE, NOT THE LAST ONE PICKED. It read ah.code.lang first and that is a
+                 remembered choice, so with main.js open after a bash session the warning said the file was sent to
+                 the server while the editor footer said JavaScript - two answers on one screen, measured on the
+                 live page. The extension of the open file is what decides how it runs, so that is what is read;
+                 a file with no extension falls back to the remembered language. */
+              const act = state().active;
+              const ext = (langOf(act) || LS.get("ah.code.lang", "javascript"));
+              const m = window.CODE.lang(ext).mode;
               return `<div class="ws-where">${m === "server" ? t("code_on_server") : t("code_in_app")}</div>`;
             } catch (e) { return ""; }
           })()}
