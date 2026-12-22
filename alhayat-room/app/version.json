@@ -1,9 +1,9 @@
 {
- "version": "1.5.61",
- "webVersion": "1.5.61",
+ "version": "1.5.62",
+ "webVersion": "1.5.62",
  "date": "2026-12-22",
  "notes": {
-  "ar": "مدة الانتظار بقت بكلمة كاملة ورقم عربي: «٢ يوم» بدل «2ي».",
-  "en": "The wait beside a name is a whole word with the script's own digits: \"٢ يوم\" instead of \"2ي\"."
+  "ar": "كلمة «آلي» بقت بحجم يتقرأ تحت الاسم.",
+  "en": "The \"AI\" label under a name is now a size you can read."
  }
 }

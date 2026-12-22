@@ -695,7 +695,10 @@ body[data-idea="10"][data-theme="light"]{--bg:#F2F4F6;--panel:#FFFFFF;--text:#16
 .orb-node.done .orb-av{opacity:.45;filter:saturate(.45)}
 .orb-node.on .orb-av{outline:2px solid var(--accent);outline-offset:3px}
 .orb-node em{font-style:normal;font-size:11px;font-weight:700;max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.orb-node i{font-style:normal;font-size:9.5px;color:var(--muted);letter-spacing:.02em}
+.orb-node i{font-style:normal;font-size:11px;line-height:1.35;color:var(--muted);letter-spacing:.01em}
+/* آلي at 9.5px reads as a two-letter fragment at phone size - the word was there and the size hid it. A label
+   nobody can read is not a label. */
+.orb-node.ai i{color:var(--good);font-weight:700}
 .orb-node.wait i{color:var(--accent);font-weight:800}
 .orb-node.done em,.orb-node.done i{color:var(--muted)}
 .orb-q{position:absolute;bottom:-3px;inset-inline-start:1px;width:19px;height:19px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-size:10px;font-weight:900;border:2px solid var(--bg);font-family:var(--font-num)}

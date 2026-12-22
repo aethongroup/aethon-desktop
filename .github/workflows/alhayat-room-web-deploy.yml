@@ -96,6 +96,9 @@ jobs:
 
   deploy:
     needs: before
+    # The readback lives in its own job so a readback that could not run cannot stand for the deploy.
+    outputs:
+      held: ${{ steps.held.outputs.held }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -167,6 +170,12 @@ jobs:
           node tools/release/room-deploy-hold.mjs --cut "$CUT" --publish "$PUB" --age-minutes "$AGE" \
             --max-minutes 20 --version "$V" --run "$CUT" --github-env | tee -a "$GITHUB_STEP_SUMMARY"
 
+
+      - name: Record whether this deploy was held
+        id: held
+        shell: bash
+        # HELD is written into GITHUB_ENV by the hold step; a job output is how the next job learns it.
+        run: echo "held=${HELD:-0}" >> "$GITHUB_OUTPUT"
       - name: The bytes do not move under a version that did not
         if: env.HELD != '1'
         run: bash tools/release/web-bytes-guard.sh alhayat-room
@@ -238,48 +247,6 @@ jobs:
         shell: bash
         run: bash tools/ci/commit-record.sh alhayat-room
 
-      - name: Read the live origin back
-        if: env.HELD != '1'
-        # Two verdicts, because they are two different facts, and the label is the web label.
-        #
-        # The label: app/version.json carries two numbers since the split - `version` is what an APK can prove (the
-        # file the pointer serves) and `webVersion` is the page's own label. Reading `version` here asked the page
-        # to name the APK's number, which is the same confusion the bytes guard had when its tree document pointed
-        # at the pointer instead of the built document: on run 49847159251 this step looked for
-        # alhayat-room-web-1.5.18 while the page it had just deployed said alhayat-room-web-1.5.19, so it could
-        # never pass and it failed a deploy that had landed.
-        #
-        # The window: six minutes, not two. The same run's host was serving the new build at 16:32:14Z while this
-        # step was declaring it missing. A red over a correct deploy is worse than no check, because it teaches
-        # everyone to ignore red.
-        #
-        # The split: a site serving a different build from this one is a disagreement and fails the run; a site
-        # that could not be read inside the window is not evidence about the deploy at all, so it says so in its
-        # own sentence, exits 3, and does not fail the deploy.
-        continue-on-error: true
-        run: |
-          set -uo pipefail
-          V=$(node -p "(require('./alhayat-room/app/version.json').webVersion) || (require('./alhayat-room/app/version.json').version)")
-          echo "web label this run built: $V"
-          for i in $(seq 1 36); do
-            curl -fsS "https://alhayat-room.aethongroup.workers.dev/sw.js?r=$RANDOM" -o /tmp/live-sw.js || true
-            curl -fsS "https://alhayat-room.aethongroup.workers.dev/?r=$RANDOM" -o /tmp/live-index.html || true
-            if grep -q "const VERSION = \"$V\";" /tmp/live-sw.js 2>/dev/null \
-               && grep -q "alhayat-room-web-$V" /tmp/live-index.html 2>/dev/null; then
-              echo "live: page alhayat-room-web-$V, service worker cache alhayat-$V"
-              exit 0
-            fi
-            sleep 10
-          done
-          if [ -s /tmp/live-sw.js ] || [ -s /tmp/live-index.html ]; then
-            echo "FAIL: the site serves a different build from the one this run deployed, six minutes after the upload."
-            echo "-- live sw.js says:"; grep -m1 'const VERSION' /tmp/live-sw.js || echo "   (no VERSION line read)"
-            echo "-- live page says:";  grep -m1 'name="build"' /tmp/live-index.html || echo "   (no build meta read)"
-            echo "-- this run deployed: alhayat-room-web-$V"
-            exit 1
-          fi
-          echo "COULD-NOT-RUN: the site could not be read back in six minutes, so whether it serves this build is unknown. Nothing here is evidence about the deploy, and it is not a failure."
-          exit 3
 
       # THE APP FOLLOWS THE PAYLOAD, from here, without anyone remembering.
       #
@@ -305,6 +272,59 @@ jobs:
         shell: bash
         if: always()
         run: bash tools/ci/require-secret.sh --assert-guarded CF_API_TOKEN
+
+  readback:
+    needs: [deploy]
+    if: needs.deploy.outputs.held != '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: Read the live origin back
+        # A separate job, so its verdict is its own: the deploy job is green because the upload and the
+        # version id are proven, and this job is red only when the live origin disagrees or cannot be read.
+        # Two verdicts, because they are two different facts, and the label is the web label.
+        #
+        # The label: app/version.json carries two numbers since the split - `version` is what an APK can prove (the
+        # file the pointer serves) and `webVersion` is the page's own label. Reading `version` here asked the page
+        # to name the APK's number, which is the same confusion the bytes guard had when its tree document pointed
+        # at the pointer instead of the built document: on run 49847159251 this step looked for
+        # alhayat-room-web-1.5.18 while the page it had just deployed said alhayat-room-web-1.5.19, so it could
+        # never pass and it failed a deploy that had landed.
+        #
+        # The window: six minutes, not two. The same run's host was serving the new build at 16:32:14Z while this
+        # step was declaring it missing. A red over a correct deploy is worse than no check, because it teaches
+        # everyone to ignore red.
+        #
+        # The split: a site serving a different build from this one is a disagreement and fails this job; a site
+        # that could not be read inside the window is not evidence about the deploy at all, so it says so in its
+        # own sentence and exits 3. Either way this job is red and the deploy job stays green, so a reader sees
+        # which half is unproven instead of concluding the deploy broke.
+        run: |
+          set -uo pipefail
+          V=$(node -p "(require('./alhayat-room/app/version.json').webVersion) || (require('./alhayat-room/app/version.json').version)")
+          echo "web label this run built: $V"
+          for i in $(seq 1 36); do
+            curl -fsS "https://alhayat-room.aethongroup.workers.dev/sw.js?r=$RANDOM" -o /tmp/live-sw.js || true
+            curl -fsS "https://alhayat-room.aethongroup.workers.dev/?r=$RANDOM" -o /tmp/live-index.html || true
+            if grep -q "const VERSION = \"$V\";" /tmp/live-sw.js 2>/dev/null \
+               && grep -q "alhayat-room-web-$V" /tmp/live-index.html 2>/dev/null; then
+              echo "live: page alhayat-room-web-$V, service worker cache alhayat-$V"
+              exit 0
+            fi
+            sleep 10
+          done
+          if [ -s /tmp/live-sw.js ] || [ -s /tmp/live-index.html ]; then
+            echo "FAIL: the site serves a different build from the one this run deployed, six minutes after the upload."
+            echo "-- live sw.js says:"; grep -m1 'const VERSION' /tmp/live-sw.js || echo "   (no VERSION line read)"
+            echo "-- live page says:";  grep -m1 'name="build"' /tmp/live-index.html || echo "   (no build meta read)"
+            echo "-- this run deployed: alhayat-room-web-$V"
+            exit 1
+          fi
+          echo "COULD-NOT-RUN: the site could not be read back in six minutes, so whether it serves this build is unknown. Nothing here is evidence about the deploy, and it is not a failure."
+          exit 3
 
   after:
     needs: [before, deploy]
