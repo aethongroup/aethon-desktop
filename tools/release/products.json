@@ -669,7 +669,7 @@
           "i18n/*.js",
           "_*"
         ],
-        "id_def": 2,
+        "id_def": 5,
         "owner": "aethon-desktop"
       },
       "min_files": 100,

@@ -43,7 +43,30 @@ import hashlib, json, os, re, subprocess, sys, urllib.request
 # label moved and no release was cut" was the only thing that could happen. With the version in the id a
 # bump changes the id, changes the tag, and forces a new release; the circularity that excluded version.json
 # stays solved because the id is derived from the hash and the version, not written into the file first.
-ID_DEF = 4
+ID_DEF = 5
+# Definition 5 says a provenance record is metadata about a pack, not the pack, and leaves it out of the id.
+# Definition 4's rule - every byte that ships, and a file is out only if git does not track it - is right
+# about content and wrong about records: <packs>/provenance/<locale>.provenance.json describes a pack, is
+# written by a tool, and changes whenever the record is reshaped. On 2026-12-22 three commits that touched
+# nothing but those records moved PRISM's served id twice, and a label ended up over bytes nobody built
+# (bca0c2406 added the sidecars, aad93bcd2 moved them, 1b2d58b51 reshaped them). A version is spent when a
+# tree under it is served, so a metadata commit spending a version is a defect, not a cost.
+#
+# The exclusion is a shape in this file, not a list in products.json: a path whose parent directory is named
+# provenance and whose name ends .provenance.json. Nothing a page runs can be named that by accident, and a
+# hand-maintained list is exactly what definition 4 exists to retire - a list is how LUCID's i18n packs
+# changed shipped bytes without moving the id.
+#
+# Definition 5 also retires definition 3's mixing of the product version into the id, and the reason is the one
+# that made definition 3 look necessary: on 2026-12-11 LUCID's newest release and its live site carried one id
+# under two versions. Mixing the label in does stop that, and it also makes a label-only move mint a new id -
+# 1.0.152 and 1.0.153 both carrying vc7d738d is the harmless direction, and a rule that refuses it would be
+# wrong. An id identifies bytes; a number that moves over identical bytes is a label, not a build.
+#
+# IDS ARE NOT COMPARABLE ACROSS THIS LINE. Every id computed before definition 5 counted the records and, from
+# definition 3 on, mixed the version in; every id after it does neither, so one tree can carry two ids that
+# differ only by this rule. A stamp records the number it was computed under (version.json's id_def), and a
+# comparison across two numbers is not a drift.
 # Definition 4 stops asking a person which files count. Up to definition 3 each product declared what its id
 # skipped, and those lists were written by hand: cortex skipped i18n/*.js and manifest-files.json, LUCID skipped
 # _* and manifest-files.json - and LUCID's 106 i18n/<code>.js packs are committed files that the live site serves
@@ -134,6 +157,16 @@ def _match(rel, patterns):
     return False
 
 
+def _is_provenance_record(rel):
+    """A record that describes a pack, not the pack: <packs>/provenance/<locale>.provenance.json.
+
+    Definition 5 leaves these out of the id (see the comment on ID_DEF). The test is the path's shape, so no
+    product declares anything and no shipped page can be excluded by a name somebody typed.
+    """
+    parts = rel.replace(os.sep, "/").split("/")
+    return len(parts) >= 2 and parts[-2] == "provenance" and parts[-1].endswith(".provenance.json")
+
+
 def _excluded(rel, patterns):
     return _match(rel, patterns)
 
@@ -193,7 +226,8 @@ def tree_id(webdir, definition=None, product=None):
     # No exclusion list. A file in the served tree is left out of the id only when git does not track it, which
     # _walk_roots already enforces - the product's "excluded" entry is still read by nothing here on purpose, so
     # a lane cannot put a shipped file back outside the id by adding a pattern to products.json.
-    files = _walk_roots([webdir], ".", [])
+    d = definition or spec.get("id_def") or ID_DEF
+    files = _walk_roots([webdir], ".", [], def_n=d)
     # THE POINTER IS NOT PAGE BYTES. apk.json says which bytes a cut published, so it is data the site serves,
     # not part of the page: a page's identity must not move because a pointer was written beside it, or the
     # pointer workflow's deploy collides with the served id under an unchanged label on every release.
@@ -204,8 +238,7 @@ def tree_id(webdir, definition=None, product=None):
     if not files:
         sys.exit("FAIL: the web tree %s holds no files, so it has no id" % webdir)
     base = _hash_files(files, spec)
-    d = definition or spec.get("id_def") or ID_DEF
-    if d >= 3:
+    if 3 <= d < 5:
         # The version has to come from a source the STAMP DOES NOT WRITE, or the id depends on itself one
         # level up: the stamp writes web/version.json from the desk package beside the tree, so reading the
         # version back out of version.json made every stamp move the id (LUCID web deploy 48806724027, three
@@ -375,7 +408,7 @@ def _tracked(base):
     return top, [n for n in out.decode("utf-8", "replace").split("\0") if n]
 
 
-def _walk_roots(roots, repo_root, excluded, include=None):
+def _walk_roots(roots, repo_root, excluded, include=None, def_n=0):
     files = []
     for root in roots:
         base = root if os.path.isabs(root) else os.path.join(repo_root, root)
@@ -394,7 +427,7 @@ def _walk_roots(roots, repo_root, excluded, include=None):
                 src_path = os.path.join(top, rel_repo)
                 rel = os.path.relpath(src_path, fl_base).replace(os.sep, "/")
                 listed.add(rel)
-                if _excluded(rel, excluded):
+                if _excluded(rel, excluded) or (def_n >= 5 and _is_provenance_record(rel)):
                     continue
                 if include and not _match(rel, include):
                     continue
@@ -412,7 +445,7 @@ def _walk_roots(roots, repo_root, excluded, include=None):
                     rel = os.path.relpath(p, base).replace(os.sep, "/")
                     if rel in listed:
                         continue
-                    if _excluded(rel, excluded):
+                    if _excluded(rel, excluded) or (def_n >= 5 and _is_provenance_record(rel)):
                         continue
                     if include and not _match(rel, include):
                         continue
@@ -427,7 +460,7 @@ def _walk_roots(roots, repo_root, excluded, include=None):
             if not os.path.isfile(path):
                 continue  # tracked and deleted in the working tree: not part of the committed bytes
             rel = os.path.relpath(path, base).replace(os.sep, "/")
-            if _excluded(rel, excluded):
+            if _excluded(rel, excluded) or (def_n >= 5 and _is_provenance_record(rel)):
                 continue
             if include and not _match(rel, include):
                 continue
