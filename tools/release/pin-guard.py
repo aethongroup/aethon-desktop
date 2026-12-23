@@ -91,10 +91,7 @@ def get(url, as_json=True, fresh=False, vintage_out=None):
             except Exception:
                 return None
         return cached
-    req = urllib.request.Request("%s?cb=%d" % (url, int(time.time())) if "?" not in url else url,
-                                 headers={"User-Agent": "aethon-pin-guard", "Cache-Control": "no-cache"})
-    with urllib.request.urlopen(req, timeout=45) as r:
-        body = r.read().decode("utf-8", "replace")
+    body = _read_url(url)
     ANSWERS.note_fetch()
     SWEEP.record(url, body)
     if as_json:
@@ -103,6 +100,27 @@ def get(url, as_json=True, fresh=False, vintage_out=None):
         except Exception:
             return None
     return body
+
+
+def _read_url(url, bust=True):
+    """One text read, and a cache-buster that is not allowed to change the answer.
+
+    A CACHE-BUSTER MUST NOT TURN A DOCUMENT INTO NOTHING. Measured 2026-12-23 on the live host:
+    /sha256/alhayat/android answers 200 with the digest, and the same path with any query string answers 404.
+    A reader that always appends ?cb= therefore saw nothing for a document that was there - and on a retired
+    row "nothing" is the answer the rule wants, so the check passed while the digest was still being served.
+    A 404 on the busted URL is retried once without the query, and that answer is the answer.
+    """
+    headers = {"User-Agent": "aethon-pin-guard", "Cache-Control": "no-cache"}
+    busted = "%s?cb=%d" % (url, int(time.time())) if (bust and "?" not in url) else url
+    try:
+        with urllib.request.urlopen(urllib.request.Request(busted, headers=headers), timeout=45) as r:
+            return r.read().decode("utf-8", "replace")
+    except urllib.error.HTTPError as e:
+        if e.code != 404 or busted == url:
+            raise
+        with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=45) as r:
+            return r.read().decode("utf-8", "replace")
 
 
 def load_state():
@@ -160,6 +178,14 @@ def judge(product, pin, row, ver, side, state, retired_of=None, door=None):
     if retired_of:
         if ver is None:
             return "%s/android: /version did not answer with a document" % product, None, None
+        if side is None:
+            # A REFUSAL IS NOT AN EMPTY ANSWER. On 2026-12-23 this check passed a retired row whose /sha256
+            # still served the old 2.7.14 digest, because the read that would have seen it was refused and
+            # the refusal was read as "answers nothing" - which is exactly what the rule asks for. The
+            # unreadable state has to travel as unmeasured, or the one document that cannot disagree with
+            # itself is the one nobody looked at.
+            return ("UNMEASURED: %s/android: retired of %s, and /sha256 could not be read, so whether it"
+                    " answers nothing was not measured" % (product, retired_of)), None, None
         state_v = str((ver or {}).get("state") or "")
         carried = [f for f in ("file", "size", "sha256", "url") if (ver or {}).get(f)]
         named = str((ver or {}).get("retired_of") or (ver or {}).get("successor") or "")
@@ -318,9 +344,54 @@ def selftest():
     if not door_bad[0]:
         print("FAIL selftest: a retired product whose door did not 302 to the successor was not refused")
         bad += 1
+    # A SIDECAR THAT COULD NOT BE READ IS NOT A SIDECAR THAT ANSWERS NOTHING. Measured on 2026-12-23: the
+    # retired alhayat row passed this guard while /sha256 still served the old 2.7.14 digest, because the
+    # read was refused (the cache-buster 404s on that path) and the refusal was recorded as an empty answer,
+    # which is the shape the rule asks for. The three states have to stay three.
+    unread_side = judge("p", {"mode": "newest"}, {}, good_ver, None, {}, retired_of="room",
+                        door=(302, "https://x/releases/download/room-android-v9/Room.apk"))
+    if not unread_side[0] or not unread_side[0].startswith("UNMEASURED: "):
+        print("FAIL selftest: an unreadable sidecar on a retired row was not unmeasured: %r" % (unread_side[0],))
+        bad += 1
+    served_side = judge("p", {"mode": "newest"}, {}, good_ver, "%s  Old.apk" % ("a" * 64), {},
+                        retired_of="room", door=(302, "https://x/releases/download/room-android-v9/Room.apk"))
+    if not served_side[0] or "/sha256 still answers" not in served_side[0]:
+        print("FAIL selftest: a retired row whose /sha256 still answers was not refused: %r" % (served_side[0],))
+        bad += 1
+    # THE CACHE-BUSTER, on a host that refuses a query string: the same 404 the live /sha256 path answers to
+    # any ?cb= must not become "nothing" - the bare URL is asked again and its answer stands.
+    import http.server
+    import socketserver
+    import threading
+
+    class Q(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            if "?" in self.path:
+                self.send_response(404)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+            body = b"%s  Room.apk\n" % (b"a" * 64)
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *a):
+            pass
+
+    srv = socketserver.TCPServer(("127.0.0.1", 0), Q)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        got = _read_url("http://127.0.0.1:%d/sha256/p/android" % srv.server_address[1])
+        if not got.startswith("a" * 64):
+            print("FAIL selftest: a query-refusing host read as %r instead of the bare answer" % (got[:40],))
+            bad += 1
+    finally:
+        srv.shutdown()
     if bad:
         return 1
-    print("SELFTEST OK: 13 planted cases - the clean case stays quiet; a moved tag, a same-tag byte change, a"
+    print("SELFTEST OK: 16 planted cases - the clean case stays quiet; a moved tag, a same-tag byte change, a"
           " sidecar naming another file, a sidecar disagreeing with the feed, a route with no tag, a missing"
           " feed row, a silent /version and all three capture-pin failures each fire; a capture notice"
           " prints once and not again; a feed generated before the build published is not read as drift; and a"
@@ -370,13 +441,16 @@ def main():
             except Exception as e:
                 ver = None
                 print("COULD-NOT-MEASURE: %s/android: /version could not be read (%s)" % (product, e))
+            side = None
             try:
                 side = get("%s/sha256/%s/android" % (HOST, product), as_json=False).strip()
             except Exception:
-                side = ""
+                side = None
             door = door_target("%s/dl/%s/android" % (HOST, product))
             err, notice, key = judge(product, pin, row, ver, side, state, retired_of=retired_of, door=door)
-            if err:
+            if err and err.startswith("UNMEASURED: "):
+                unmeasured.append(err[len("UNMEASURED: "):])
+            elif err:
                 errors.append(err)
             continue
         if not row:
