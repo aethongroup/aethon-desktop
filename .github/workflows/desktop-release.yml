@@ -1173,6 +1173,21 @@ jobs:
         run: |
           set -e
           cd work/app/dist
+          # THE NAME IS SETTLED HERE, ONCE, BEFORE ANYTHING NAMES IT. GitHub replaces the spaces in an
+          # uploaded asset's name with dots, so a product called "Al-Hayat Room" builds
+          # "Al-Hayat Room-1.5.76-x64.exe" and is served as "Al-Hayat.Room-1.5.76-x64.exe". latest.yml was
+          # written from the local name and the upload renamed the file, so every in-app updater fetched a
+          # 404: measured 2026-12-23, ten releases carried it - 1.5.130, 1.5.76, 1.5.75, 1.5.73, 1.5.70,
+          # 1.5.67, 1.5.32, 1.5.21, 1.5.15, 1.5.11 - and the manifests were repaired by hand that night.
+          # A rewrite at the upload is the same mistake in the other direction; the file is renamed to the
+          # name it will be served under, and the local file, the sidecar, latest.yml and the upload all
+          # take their name from it afterwards.
+          for f in *.exe; do
+            [ -e "$f" ] || continue
+            case "$f" in
+              *" "*) n=$(printf '%s' "$f" | tr ' ' '.'); mv -- "$f" "$n"; echo "name settled: '$f' -> '$n', which is the name it will be served under";;
+            esac
+          done
           EXE=$(ls *.exe | head -1)
           test -n "$EXE" || { echo "FAIL: no installer to build latest.yml from"; exit 1; }
           SIZE=$(stat -c%s "$EXE")
