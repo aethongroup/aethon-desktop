@@ -390,6 +390,24 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bash tools/ci/gh-budget.sh end publisher
 
+      - name: Does the live document name every release older than the bound?
+        # THE RED THAT WAS MISSING. This job has always asked for a regeneration when the feed was behind,
+        # and a dispatch is not a result: on 2026-12-23 FERRY 0.1.24 was published at 16:09:32Z while the
+        # document said 0.1.23 (generated 16:00:31Z), the publish path answered "a regeneration is already
+        # in flight", and every status in between was green while a person's app kept offering the build he
+        # already had. A release is not done until the feed names it, so a row whose release is older than
+        # fifteen minutes and that the live document does not name is red here, naming the release, its
+        # publish time and the document's own generation time. Inside the bound is a wait, not a fault.
+        if: steps.gate.outputs.skip != 'true'
+        run: |
+          set -euo pipefail
+          node tools/release/feed-names-release.mjs --self-test
+          if [ ! -s /tmp/live-versions.json ]; then
+            echo "COULD-NOT-RUN: the live document was not fetched in the step above, so nothing here is a verdict about the feed"
+            exit 3
+          fi
+          node tools/release/feed-names-release.mjs --live /tmp/live-versions.json --want downloads/versions.json --max-age-minutes 15
+
       - name: Is the edge serving the newest release at all?
         # Freshness, not a second read-back. The read-back answers "did this deploy land", and it only
         # runs when a deploy runs. On 2026-12-11 the edge sat on a generation from 00:05:18 for two

@@ -55,9 +55,12 @@ on:
         default: '62a3b71f2de6b5eccd671c13cc2d8fe2f883163f77f5211c19eee8c434428045'
         type: string
       publish:
-        description: 'Publish the audited APK to its release'
+        # NO DEFAULT, ON PURPOSE. It defaulted to 'false' until 2026-12-23, and a dispatch that forgot the
+        # flag (mine) produced a green run that audited the APK, kept it as a run artifact and published
+        # nothing - a check reporting success for work it did not do. Required with no default means a
+        # dispatch that omits it fails before it builds, and a green run always means published.
+        description: 'Publish the audited APK to its release (true or false - there is no default, so a dispatch cannot forget it)'
         required: true
-        default: 'false'
         type: string
 permissions:
   contents: write
