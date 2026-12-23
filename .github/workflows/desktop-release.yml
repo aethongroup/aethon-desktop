@@ -2260,6 +2260,63 @@ jobs:
           fi
           # The explanation of WHY a macOS leg is absent runs whoever asked for it, so a release that names
           # the hole also says whether the hole was a machine we never got.
+          # THE REASON COMES FROM THE RUN, NOT FROM A SENTENCE SOMEBODY HAS TO REMEMBER TO PASS - and it is
+          # defined here, before the branch that first needs it, because it is called on the allow_missing path
+          # too. Defined inside that branch it was a "command not found" everywhere else: run 51358346060's
+          # finalize died at "line 140: mac_unrun_note: command not found" after windows and linux had built.
+          #
+          # THREE WAYS A MAC IS MISSING, and they read identically unless the run is asked which one it was:
+          #   refused a runner   the mac job is cancelled with no runner name while the other legs got one
+          #   never dispatched   the mac job is skipped, or there is no mac job in the run at all
+          #   ran and failed     the mac job ran and no dmg came out of it
+          # The note names which, because "has not published yet" reads as pending and cost alhayat-room seven
+          # cuts whose mac leg had never been asked for at all.
+          mac_unrun_note() {
+            if [ -n "${MAC_UNRUN_NOTE:-}" ]; then return 0; fi
+            MAC_CONC=""; MAC_RUNNER=""; MAC_STEPS=""
+            MAC_JOBS=$(curl -sS -m 20 -H "Authorization: Bearer ${GH_TOKEN:-}" \
+              "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/jobs?per_page=100" 2>/dev/null || true)
+            MAC_ROW=$(printf '%s' "${MAC_JOBS:-}" | jq -r '[.jobs[] | select((.name|ascii_downcase)|contains("mac"))] | .[0] | "\(.conclusion // "null")|\(.runner_name // "EMPTY")|\(.steps|length)"' 2>/dev/null || true)
+            if [ -n "${MAC_ROW:-}" ] && [ "$MAC_ROW" != "null" ] && [ "$MAC_ROW" != "||" ]; then
+              IFS='|' read -r MAC_CONC MAC_RUNNER MAC_STEPS <<< "$MAC_ROW"
+            fi
+            case "${MAC_CONC:-}" in
+              skipped|'') MAC_KIND="never" ;;
+              cancelled|abandoned)
+                if [ -z "${MAC_RUNNER:-}" ] || [ "$MAC_RUNNER" = "EMPTY" ] || [ "${MAC_STEPS:-0}" = "0" ]; then
+                  MAC_KIND="refused"
+                else
+                  MAC_KIND="failed"
+                fi ;;
+              failure|timed_out) MAC_KIND="failed" ;;
+              *) MAC_KIND="unknown" ;;
+            esac
+            MAC_LAST=$(curl -sS -m 20 "${FEED_BASE:-https://datum-dl.pages.dev}/versions.json?cb=$(date +%s)" 2>/dev/null \
+              | jq -r --arg p "${SLUG:-}" '.products[$p].platforms.mac.version // empty' 2>/dev/null || true)
+            case "$MAC_KIND" in
+              refused)
+                MAC_UNRUN_NOTE="mac is not carried on this release. Its leg was cancelled before it was given a runner - the job never acquired a hosted macOS runner - so no dmg was built. macOS remains on ${MAC_LAST:-the last version that carried one}." ;;
+              never)
+                MAC_UNRUN_NOTE="mac is not carried on this release. No mac build was dispatched for this cut: the release was finished by the other legs and the mac leg was never asked for. macOS remains on ${MAC_LAST:-the last version that carried one}." ;;
+              failed)
+                MAC_SAID_WHY=""
+                MAC_JOB_ID=$(printf '%s' "${MAC_JOBS:-}" | jq -r '[.jobs[] | select((.name|ascii_downcase)|contains("mac"))] | .[0].id // empty' 2>/dev/null || true)
+                if [ -n "${MAC_JOB_ID:-}" ]; then
+                  MAC_SAID=$(curl -sS -m 20 -H "Authorization: Bearer ${GH_TOKEN:-}" \
+                    "https://api.github.com/repos/${GITHUB_REPOSITORY}/check-runs/${MAC_JOB_ID}/annotations" 2>/dev/null \
+                    | jq -r '.[0].message // empty' 2>/dev/null || true)
+                  if [ -n "${MAC_SAID:-}" ]; then
+                    MAC_SAID_WHY=" The run says, in its own words: \"$MAC_SAID\" (run ${GITHUB_RUN_ID})."
+                  fi
+                fi
+                MAC_UNRUN_NOTE="mac is not carried on this release. The mac lane ran for this version and did not produce a dmg.${MAC_SAID_WHY} The last mac release is ${MAC_LAST:-the last version that carried one}." ;;
+              *)
+                MAC_UNRUN_NOTE="mac is not carried on this release, and the reason is not recorded." ;;
+            esac
+            export MAC_UNRUN_NOTE
+            echo "the macOS note this release will carry: $MAC_UNRUN_NOTE"
+            return 0
+          }
           if infra "$MAC_RESULT"; then
             # SAY WHICH KIND OF CANCELLED. A macOS job that was never given a runner is a capacity accident and
             # reads identically to a job that ran and was killed, unless the run says which it was. Measured on
@@ -2295,46 +2352,6 @@ jobs:
           # A function because the note is owed on BOTH paths: the one where the leg ran and ended badly, and
           # the one where a dispatch declared mac missing and the leg never ran at all. Two copies of this
           # sentence would drift, and the second copy is always the one nobody updates.
-          mac_unrun_note() {
-            [ -n "${MAC_UNRUN_NOTE:-}" ] && return 0
-            MAC_LOOK=0
-            case "${MAC_RESULT:-}" in
-              skipped) MAC_WHY="its leg was not dispatched for this cut" ;;
-              failure) MAC_WHY="its leg ran and failed (conclusion 'failure')"; MAC_LOOK=1 ;;
-              cancelled|timed_out|abandoned) MAC_WHY="the macOS leg ended '$MAC_RESULT'"; MAC_LOOK=1 ;;
-              ''|null) MAC_WHY="the run does not say what happened to it" ;;
-              *) MAC_WHY="the macOS leg ended '$MAC_RESULT'" ;;
-            esac
-            # A CONCLUSION IS A FACT; THE RUN'S OWN SENTENCE IS A DIAGNOSIS. "the macOS leg ended 'cancelled'"
-            # invites a reader to assume it was a choice. "the job was not acquired by Runner of type hosted"
-            # tells the next person whether to retry or to fix something - and it is already written down, on
-            # the job's own annotation. Quoted and attributed, never paraphrased; the bare conclusion stands
-            # when the run says nothing more.
-            if [ "$MAC_LOOK" = "1" ]; then
-              MAC_JOB_ID=$(curl -sS -m 20 -H "Authorization: Bearer ${GH_TOKEN:-}" \
-                "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/jobs?per_page=100" 2>/dev/null \
-                | jq -r '[.jobs[] | select((.name|ascii_downcase)|startswith("mac"))] | .[0].id // empty' 2>/dev/null || true)
-              if [ -n "${MAC_JOB_ID:-}" ]; then
-                MAC_SAID=$(curl -sS -m 20 -H "Authorization: Bearer ${GH_TOKEN:-}" \
-                  "https://api.github.com/repos/${GITHUB_REPOSITORY}/check-runs/${MAC_JOB_ID}/annotations" 2>/dev/null \
-                  | jq -r '.[0].message // empty' 2>/dev/null || true)
-                if [ -n "${MAC_SAID:-}" ]; then
-                  MAC_WHY="$MAC_WHY - the run says, in its own words: \"$MAC_SAID\" (run ${GITHUB_RUN_ID})"
-                fi
-              fi
-            fi
-            MAC_LAST=$(curl -sS -m 20 "${FEED_BASE:-https://datum-dl.pages.dev}/versions.json?cb=$(date +%s)" 2>/dev/null \
-              | jq -r --arg p "${SLUG:-}" '.products[$p].platforms.mac.version // empty' 2>/dev/null || true)
-            if [ -n "${MAC_LAST:-}" ]; then
-              MAC_TAIL="The last version that carried a Mac download is $MAC_LAST, and it is still there."
-            else
-              MAC_TAIL="The feed names no Mac download for this product, so whether an earlier one exists could not be established."
-            fi
-            MAC_UNRUN_NOTE="macOS was not built for this release: $MAC_WHY. $MAC_TAIL"
-            export MAC_UNRUN_NOTE
-            echo "the macOS note this release will carry: $MAC_UNRUN_NOTE"
-            return 0
-          }
             mac_unrun_note
             echo "::error::macOS is missing from $TAG for an infrastructure reason ('$MAC_RESULT', no runner), not a build failure. The release publishes with that hole named in its body and in the feed, and this row is red so it is tracked."
             ALLOW=mac
