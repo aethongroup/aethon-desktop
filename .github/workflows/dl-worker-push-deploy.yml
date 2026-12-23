@@ -341,7 +341,16 @@ jobs:
       - name: Generate the router's static /latest rules from the feed
         shell: bash
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # THE CROSS-REPOSITORY READ NEEDS A TOKEN THAT CAN SEE OTHER REPOSITORIES. This step walks the
+          # release list of aethon-desktop, redline-downloads, majlis-desktop and orion-os, and until
+          # 2026-12-23 it ran on the built-in GITHUB_TOKEN, which is scoped to this repository alone. The
+          # symptom was not a refusal but an absence: run 51226181521 logged "HELD OUT of this generation:
+          # orion-iso/part-1, part-2 - the by-tag lookup for orion-v0.9.0-b158 in aethongroup/orion-os
+          # answered 404 and the release list this run can see does not carry that tag", and the generation
+          # carried on without two parts. A 404 from a token that cannot see the repo is indistinguishable
+          # from a missing tag, so the defect was silent. RELEASE_TOKEN is the fleet PAT and is proved
+          # READ-OK across five repositories; the variable keeps its name because the script reads it.
+          GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -euo pipefail
           # /latest is a redirect with an empty body, so every check of it was a Worker invocation for
