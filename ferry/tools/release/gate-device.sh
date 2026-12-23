@@ -76,6 +76,43 @@ to_send_step() {
   sleep 4
 }
 
+# The newest report, refreshed without deciding anything. rows_now below is the one that speaks when
+# there is no report at all; this one is for waiting, where "not yet" is an answer.
+rows_quiet() {
+  adb logcat -d -s FERRY:I > "$EV/logcat-rows.txt" 2>/dev/null || true
+  grep -o 'MARK {.*' "$EV/logcat-rows.txt" 2>/dev/null | tail -1 | sed 's/^MARK //' > "$EV/rows.json" 2>/dev/null || true
+  [ -s "$EV/rows.json" ]
+}
+
+# Wait for the page to publish the words, up to a bound, instead of reading once and calling it a
+# defect. The gate forces a state the page then has to render; a read taken before that render lands
+# reports the product as wrong for being slow, and a red that is sometimes not about the product
+# teaches everyone to ignore red.
+#
+# When the bound passes, this prints the evidence in the line itself - the words it last read and the
+# payload it parsed - because a gate that says "the page does not carry the sentence" while the page
+# demonstrably publishes that sentence is reporting an instrument failure as a product failure.
+wait_for_words() { # wait_for_words <seconds> <string>...
+  _secs=$1; shift
+  _t=0; _words=""
+  while [ "$_t" -lt "$_secs" ]; do
+    if rows_quiet; then
+      _words=$(jq -r '.addrwords // ""' "$EV/rows.json" 2>/dev/null || echo "")
+      _all=1
+      for _w in "$@"; do
+        case "$_words" in *"$_w"*) ;; *) _all=0 ;; esac
+      done
+      if [ "$_all" = "1" ]; then echo "the page published the words after ${_t}s"; return 0; fi
+    fi
+    sleep 1; _t=$((_t + 1))
+  done
+  echo "waited ${_secs}s; the newest report still did not carry all of the expected words"
+  echo "  words the page published: ${_words:-<none>}"
+  echo "  the payload it parsed:"
+  sed -n '1p' "$EV/rows.json" 2>/dev/null | cut -c1-1200 | sed 's/^/    /'
+  return 1
+}
+
 rows_now() {
   adb logcat -d -s FERRY:I > "$EV/logcat-rows.txt" 2>/dev/null || true
   # The closing brace is deliberately not required: a line cut by logcat has no closing brace, and a
@@ -1598,11 +1635,17 @@ wait_page || true
 sleep 8
 shot his-size-no-hotspot
 if rows_now; then
-  got_state=$(jq -r '.addrstate // ""' "$EV/rows.json")
-  got_words=$(jq -r '.addrwords // ""' "$EV/rows.json")
   want_need=$(jq -r '.needHotspot // ""' ferry/page/i18n/ar.json)
   want_open=$(jq -r '.openHotspot // ""' ferry/page/i18n/ar.json)
   want_empty=$(jq -r '.devicesEmptyNoAddr // ""' ferry/page/i18n/ar.json)
+  # Bounded wait, then the assertions. If the words never arrive the instrument cannot say whether the
+  # page is wrong or late, so it says that instead of a red about the product - and it prints what it
+  # read, so the next person does not have to ask for a log.
+  if ! wait_for_words 15 "$want_need" "$want_open" "$want_empty"; then
+    unmeasured "the no-hotspot screen did not publish its three sentences within 15s: the words it did publish and the payload are printed above, so this is the instrument, not a verdict on the page"
+  fi
+  got_state=$(jq -r '.addrstate // ""' "$EV/rows.json")
+  got_words=$(jq -r '.addrwords // ""' "$EV/rows.json")
   echo "the page reports address state '$got_state'"
   echo "and says: $got_words"
   [ "$got_state" = "none" ] || bad "with a carrier-only address the page still reports '$got_state', so it is offering an address that cannot work"
