@@ -10,6 +10,19 @@ name: LUCID device gate
 # The LUCID wrapper does not enable WebView debugging and will not be made to: that would weaken the
 # shipped app to make our testing easier. So this gate cannot read the DOM. It uses adb input and
 # screenshots, and the screenshots are the evidence, uploaded whatever the outcome.
+#
+# WHEN THIS RUNS, AND WHY THAT IS NARROWER SINCE 2026-12-23. There is no push trigger here and there never
+# was: the only entry points are a dispatch and the control gate's check of a verdict already written onto a
+# release. But every dispatch still ran against whatever main happened to be at the moment, so a run whose
+# head was somebody else's commit read, from the outside, as "the device gate failed on that push" - six times
+# in one night, each with the same 411 sentence, "the chat send at 411 CSS px was not driven: the composer
+# never took focus". That is how a real composer regression ends up arriving in words nobody reads any more.
+# So until a run on a build that carries the 411 fix is green:
+#   - dispatch this only on a release cut, or to measure a specific fix on the build that carries it;
+#   - do not dispatch it to see whether a tree is healthy, because until 411 takes focus it cannot be;
+#   - never soften the check to make a dispatch pass. A gate that is out of the path is honest; a gate that
+#     has been weakened is not, and the 411 composer is the defect this gate exists to catch.
+# What puts it back in the ordinary rotation: a green run at both widths on a known-good build.
 on:
   workflow_dispatch:
     inputs:
