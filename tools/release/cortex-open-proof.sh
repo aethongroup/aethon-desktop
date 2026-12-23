@@ -984,6 +984,40 @@ for i in $(seq 1 40); do
 done
 adb exec-out screencap -p > ev/twopress-before.png 2>/dev/null || true
 dumpui ev/twopress-before.xml
+# THE INSTRUMENT CAN BE BLIND, AND THAT IS NOT A FAIL. Measured on run 51389705804: the dump carried five
+# nodes at the sheet and six at the end of the scroll - the Android view shell and one WebView node whose
+# content-desc is the app's name - and not one node from the page's own DOM, so a lookup by node text could
+# not succeed whatever was on the glass. The old line read that as "no destructive control armed" and called
+# it FAIL, which says the product is broken when what failed is the instrument. The two are now separate:
+# this exits 78 naming the instrument, and FAIL stays for the press that was found and did not arm.
+PAGE_NODES=$(python3 - ev/twopress-before.xml <<'PYPAGE'
+import re, sys
+try:
+    xml = open(sys.argv[1], encoding='utf-8', errors='replace').read()
+except OSError:
+    print(-1); raise SystemExit
+n = 0
+for node in re.findall(r'<node[^>]*>', xml):
+    cls = (re.search(r'class="([^"]*)"', node) or [None, ''])[1] or ''
+    txt = (re.search(r'text="([^"]*)"', node) or [None, ''])[1] or ''
+    dsc = (re.search(r'content-desc="([^"]*)"', node) or [None, ''])[1] or ''
+    if 'WebView' in cls:
+        continue
+    if txt.strip() or dsc.strip():
+        n += 1
+print(n)
+PYPAGE
+)
+ALL_NODES=$(grep -o '<node' ev/twopress-before.xml 2>/dev/null | wc -l | tr -d ' ')
+if [ "${PAGE_NODES:-0}" = "-1" ]; then
+  echo "GATE: NOT RUN - there is no accessibility dump at ev/twopress-before.xml, so nothing here says what was on the glass. Instrument: uiautomator dump, which wrote no file."
+  exit 78
+fi
+if [ "${PAGE_NODES:-0}" = "0" ]; then
+  echo "GATE: NOT RUN - the dump carries $ALL_NODES node(s) and not one from the page's own DOM: the WebView on this build exposes no virtual nodes, so a lookup by node text cannot find the erase control whatever is on screen. Instrument: uiautomator dump of a WebView whose accessibility tree is empty here. The frame beside this line (ev/twopress-before.png) shows the glass; the control's presence is not measurable through this dump."
+  exit 78
+fi
+echo "  the dump carries $PAGE_NODES page node(s), so the erase control is looked for by its own words"
 # THE PRESS POINT COMES FROM THE CONTROL'S OWN RECT, at the moment of the press. The percentages that were
 # here - 33.8% across, 82.5% down - were measured against a page whose sheet was covered by the dock, so they
 # were the coordinates of the defect. When the dock was hidden on 2026-12-15 the sheet scrolled to a different
