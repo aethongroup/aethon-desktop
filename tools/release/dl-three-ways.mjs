@@ -24,6 +24,13 @@ const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ?
 const FEED = arg('feed', 'https://datum-dl.pages.dev/versions.json');
 const PAGE = arg('page', 'https://datum-dl.pages.dev/');
 const ROUTES = arg('routes', 'https://datum-dl.pages.dev/version');
+/* THE VERSION LAYER IS THE WORKER, NOT THE PAGES DOCUMENT. /version on the site is the download layer's
+   document - for a retired product it says retired and owns no file - while the Worker's /version answers
+   an INSTALLED CLIENT about itself with the retired family's own last build. Those are two readers by
+   design (main, 2026-12-23 07:30), so a retired row has to be compared against the Worker. The host is
+   never written here: it comes from --worker or DL_WORKER_HOST, and with neither this check says it could
+   not compare rather than comparing the wrong host and calling it a disagreement. */
+const WORKER = arg('worker', process.env.DL_WORKER_HOST || '');
 const REPO = arg('repo', 'aethongroup/aethon-desktop');
 const ONLY = arg('only', '');
 const FEED_FILE = arg('feed-file', '');
@@ -108,9 +115,12 @@ async function main() {
     /* route: what an installed app reads. */
     if (ROUTES_FILE || !FEED_FILE) {
       try {
+        if (retired && !ROUTES_FILE && !WORKER) {
+          throw new Error('a retired row is answered by the Worker, and no worker host was given (--worker or DL_WORKER_HOST)');
+        }
         const r = ROUTES_FILE
           ? (JSON.parse(readFileSync(ROUTES_FILE, 'utf8'))[`${product}/${os}`] || {})
-          : await get(`${ROUTES}/${product}/${os}?cb=${Date.now()}`, 'json');
+          : await get(retired ? `${WORKER.replace(/\/$/, '')}/version/${product}/${os}?cb=${Date.now()}` : `${ROUTES}/${product}/${os}?cb=${Date.now()}`, 'json');
         const diffs = [];
         /* A RETIRED ROW IS COMPARED AS A RETIRED ROW. main's decision, 2026-12-23 07:30: the download layer
            follows a retirement and /dl points at the successor, but /version answers an INSTALLED CLIENT
@@ -130,8 +140,13 @@ async function main() {
           ]) {
             if (want != null && (got ?? null) !== want) diffs.push(`${name} ${JSON.stringify(got ?? null)}`);
           }
-          const successor = typeof r.successor === 'string' ? r.successor : (r.successor && r.successor.door) || null;
-          if (row.door && successor && successor !== row.door) diffs.push(`successor ${JSON.stringify(successor)} vs door ${JSON.stringify(row.door)}`);
+          /* The Worker names the successor as an object - product, download, version - and a string is
+             accepted too, so this does not care which shape the route grows. What is compared is the door
+             path, because that is the fact the row carries: the successor's download URL must end at it. */
+          const successor = typeof r.successor === 'string'
+            ? r.successor
+            : (r.successor && (r.successor.download || r.successor.door)) || null;
+          if (row.door && successor && !String(successor).endsWith(row.door)) diffs.push(`successor ${JSON.stringify(successor)} does not end at door ${JSON.stringify(row.door)}`);
           else if (row.door && !successor) diffs.push('successor missing');
         } else {
           for (const f of ['version', 'tag', 'file', 'sha256', 'size']) {
