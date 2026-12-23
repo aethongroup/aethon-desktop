@@ -106,8 +106,21 @@ final class Palette {
     }
 
     /* the ground: deep, with the accent glowing from the top-right corner so the pane has something to be glass over */
+    /* THE WASH IS A TOKEN NOW, BECAUSE EVERY INK ON THE HEADER IS MEASURED AGAINST IT.
+       It used to be the accent at alpha 90 over the ground, whatever the theme: in the light theme that blends
+       to a mid-dark wash - measured 2026-12-23 at (84,101,124) on the rooms screen - and every dark ink drawn on
+       it failed: the title 2.76:1, the back arrow 1.18:1, the subtitle 1.92:1 before it was darkened. The accent
+       walks six colours, so the wash's darkness moved with the accent and no ink could be chosen once.
+       The alpha is now part of the palette and chosen per theme so the wash stays light enough for the theme's
+       own ink: 26 in the light theme leaves the top around (211,220,233), where #16202C measures about 11:1 and
+       the arrow and subtitle hold above 9:1; the night theme keeps 90, because there the ink is light and the
+       wash wants to be dark. Every future colour on this header has one surface to be measured against. */
+    private static final int WASH_ALPHA_LIGHT = 26;
+    private static final int WASH_ALPHA_DARK = 90;
+
     GradientDrawable groundGlow(Context c) {
-        int top = Color.argb(90, Color.red(accent), Color.green(accent), Color.blue(accent));
+        int alpha = dark ? WASH_ALPHA_DARK : WASH_ALPHA_LIGHT;
+        int top = Color.argb(alpha, Color.red(accent), Color.green(accent), Color.blue(accent));
         GradientDrawable d = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
                 new int[] { top, ground, ground });
         return d;
