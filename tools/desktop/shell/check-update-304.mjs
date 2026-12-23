@@ -59,10 +59,24 @@ for (const d of dirs.map((x) => resolve(x))) {
   const b = await m.check({ app, url: 'https://x/version/p/os', manual: true, getOnce: get304, now: () => 2000 });
   say(b.kind === 'not-modified' && b.row && b.row.version === '9.9.9', d + ': a 304 hands back the row the last 200 gave', JSON.stringify({ kind: b.kind, row: b.row && b.row.version }));
 
-  // 4. and the module is the one answering that question, so a caller cannot invent its own answer.
-  say(typeof m.rememberedRow === 'function' && (m.rememberedRow(app) || {}).version === '9.9.9', d + ': rememberedRow() answers with the same row', String(typeof m.rememberedRow));
+  // 4. A READ THAT DISAGREES BACKWARDS KEEPS THE NEWER ROW. Measured 2026-12-23: /version/ferry/win
+  // answered 0.1.21 while the document said 0.1.23, and an app that trusted the read would tell a person
+  // there is nothing newer than the build they already have.
+  const getStale = async () => ({ kind: 'ok', status: 200, body: JSON.stringify({ ...row, version: '9.9.8', file: 'X-9.9.8.exe' }), etag: '"older"' });
+  const c = await m.check({ app, url: 'https://x/version/p/os', manual: true, getOnce: getStale, now: () => 3000 });
+  say(c.kind === 'ok' && c.row && c.row.version === '9.9.9', d + ': a stale read does not walk the row backwards', JSON.stringify({ row: c.row && c.row.version, fresh: c.fresh && c.fresh.version, disagreed: c.disagreed }));
+  const st2 = JSON.parse(readFileSync(join(stateDir, 'update-check.json'), 'utf8'));
+  say(st2.lastVersion === '9.9.9' && st2.staleReadVersion === '9.9.8', d + ': the stale read is recorded beside the row it lost to', JSON.stringify(st2));
+
+  // 5. and a genuinely newer read wins, by number rather than by string: 9.9.10 beats 9.9.9.
+  const getNew = async () => ({ kind: 'ok', status: 200, body: JSON.stringify({ ...row, version: '9.9.10', file: 'X-9.9.10.exe' }), etag: '"newer"' });
+  const e2 = await m.check({ app, url: 'https://x/version/p/os', manual: true, getOnce: getNew, now: () => 4000 });
+  say(e2.kind === 'ok' && e2.row && e2.row.version === '9.9.10', d + ': a newer read replaces the row', JSON.stringify({ row: e2.row && e2.row.version }));
+
+  // 6. and the module is the one answering that question, so a caller cannot invent its own answer.
+  say(typeof m.rememberedRow === 'function' && (m.rememberedRow(app) || {}).version === e2.row.version, d + ': rememberedRow() answers with the row the last check returned', JSON.stringify({ remembered: (m.rememberedRow(app) || {}).version, last: e2.row.version }));
   rmSync(stateDir, { recursive: true, force: true });
 }
 
-console.log(failures ? failures + ' case(s) failed' : 'ok: every copy discards an orphan etag, remembers the row and answers a 304 with it');
+console.log(failures ? failures + ' case(s) failed' : 'ok: every copy discards an orphan etag, remembers the row, answers a 304 with it, and never walks the row backwards');
 process.exit(failures ? 1 : 0);

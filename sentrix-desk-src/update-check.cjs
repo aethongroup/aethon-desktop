@@ -66,6 +66,39 @@ function decide(state, now, maxAgeMs, manual) {
   return { go: true, why: 'due' };
 }
 
+/* A DISAGREEING READ MUST NOT WALK THE ANSWER BACKWARDS.
+ *
+ * Measured 2026-12-23: /version/ferry/win answered 0.1.21 while the document it is generated from said
+ * 0.1.23 and the release had been public for two hours. Whatever the layer - an edge copy, a cache in
+ * front of it, a proxy - the app on the other side has no way to tell a stale row from a real one, and a
+ * row that goes backwards is the one shape an update feed must never take: the person is told there is
+ * nothing newer than a build they already have, by a machine that just read a document naming a newer one.
+ *
+ * So a read is compared against the row this machine already holds and the NEWER of the two is kept. It is
+ * not a preference for good news: a version that was published and then withdrawn is the feed's to say,
+ * with a row that says so, and a reader that quietly downgrades its own memory is how a fleet ends up split
+ * across two versions with every app insisting it is current.
+ *
+ * Only ordered versions can be compared. Two hashes, a tag, or anything that does not parse leave the fresh
+ * row in place - a comparison that cannot be made is not a reason to override what was read.
+ */
+function versionParts(v) {
+  const m = String(v || '').trim().replace(/^v/, '').match(/^(\d+)\.(\d+)\.(\d+)$/);
+  return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
+}
+
+function newerOf(fresh, remembered) {
+  if (!fresh) return remembered || null;
+  if (!remembered) return fresh;
+  const a = versionParts(fresh.version);
+  const b = versionParts(remembered.version);
+  if (!a || !b) return fresh;
+  for (let i = 0; i < 3; i++) {
+    if (a[i] !== b[i]) return a[i] > b[i] ? fresh : remembered;
+  }
+  return fresh;
+}
+
 function statePath(app) {
   try { return path.join(app.getPath('userData'), 'update-check.json'); } catch (e) { return ''; }
 }
@@ -167,14 +200,20 @@ async function check({ app, url, manual, maxAgeMs, userAgent, timeoutMs, getOnce
        Storing the etag alone is what made a 304 answerable only with "nothing". */
     let row = null;
     try { const j = JSON.parse(r.body); if (j && j.version) row = j; } catch (e) { /* a body that is not a row is the caller's to report */ }
+    /* THE NEWER OF THE TWO READS IS THE ANSWER. A stale copy anywhere between the generator and this
+       process would otherwise walk the app's own memory backwards - see newerOf() above. */
+    const kept = newerOf(row, state.lastVersion && state.lastRow ? state.lastRow : null);
+    const disagreed = !!(row && kept && String(kept.version) !== String(row.version));
     writeState(app, {
       lastCheckAt: at, etag: r.etag || '',
-      lastVersion: row ? String(row.version) : (state.lastVersion || ''),
-      lastRow: row || state.lastRow || null,
+      lastVersion: kept ? String(kept.version) : (state.lastVersion || ''),
+      lastRow: kept || null,
       lastUrl: url || state.lastUrl || '',
-      lastGenerated: (row && (row.generated || row.published)) || state.lastGenerated || ''
+      lastGenerated: (kept && (kept.generated || kept.published)) || state.lastGenerated || '',
+      staleReadAt: disagreed ? at : (state.staleReadAt || 0),
+      staleReadVersion: disagreed ? String(row.version) : (state.staleReadVersion || '')
     });
-    return { kind: 'ok', body: r.body, etag: r.etag || '', row, state };
+    return { kind: 'ok', body: r.body, etag: r.etag || '', row: kept, fresh: row, disagreed, state };
   }
   if (r.kind === 'not-modified') {
     writeState(app, { ...state, lastCheckAt: at });
@@ -213,6 +252,12 @@ function selfTest() {
   t('503 is retried', isRetryable({ kind: 'refused', status: 503 }), true);
   t('a network error is retried', isRetryable({ kind: 'error', message: 'ENOTFOUND' }), true);
   t('a 404 is not retried', isRetryable({ kind: 'refused', status: 404 }), false);
+  // The row that goes backwards. 0.1.21 read after 0.1.23 must not become the answer.
+  t('an older read loses to the remembered row', newerOf({ version: '0.1.21' }, { version: '0.1.23' }), { version: '0.1.23' });
+  t('a newer read wins', newerOf({ version: '0.1.24' }, { version: '0.1.23' }), { version: '0.1.24' });
+  t('the same version keeps the fresh row', newerOf({ version: '0.1.23', file: 'b' }, { version: '0.1.23', file: 'a' }), { version: '0.1.23', file: 'b' });
+  t('two hashes are not compared, so the fresh row stands', newerOf({ version: 'abc123' }, { version: 'def456' }), { version: 'abc123' });
+  t('nothing remembered keeps the fresh row', newerOf({ version: '0.1.21' }, null), { version: '0.1.21' });
   t('a 304 is not retried', isRetryable({ kind: 'not-modified', status: 304 }), false);
 
   return { pass, fail };
@@ -271,4 +316,4 @@ if (require.main === module) {
   })();
 }
 
-module.exports = { check, decide, isRetryable, getOnce, readState, writeState, rememberedRow, usableState, MAX_AGE_MS };
+module.exports = { check, decide, isRetryable, getOnce, readState, writeState, rememberedRow, usableState, newerOf, versionParts, MAX_AGE_MS };

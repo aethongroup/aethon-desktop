@@ -66,6 +66,39 @@ function decide(state, now, maxAgeMs, manual) {
   return { go: true, why: 'due' };
 }
 
+/* A DISAGREEING READ MUST NOT WALK THE ANSWER BACKWARDS.
+ *
+ * Measured 2026-12-23: /version/ferry/win answered 0.1.21 while the document it is generated from said
+ * 0.1.23 and the release had been public for two hours. Whatever the layer - an edge copy, a cache in
+ * front of it, a proxy - the app on the other side has no way to tell a stale row from a real one, and a
+ * row that goes backwards is the one shape an update feed must never take: the person is told there is
+ * nothing newer than a build they already have, by a machine that just read a document naming a newer one.
+ *
+ * So a read is compared against the row this machine already holds and the NEWER of the two is kept. It is
+ * not a preference for good news: a version that was published and then withdrawn is the feed's to say,
+ * with a row that says so, and a reader that quietly downgrades its own memory is how a fleet ends up split
+ * across two versions with every app insisting it is current.
+ *
+ * Only ordered versions can be compared. Two hashes, a tag, or anything that does not parse leave the fresh
+ * row in place - a comparison that cannot be made is not a reason to override what was read.
+ */
+function versionParts(v) {
+  const m = String(v || '').trim().replace(/^v/, '').match(/^(\d+)\.(\d+)\.(\d+)$/);
+  return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
+}
+
+function newerOf(fresh, remembered) {
+  if (!fresh) return remembered || null;
+  if (!remembered) return fresh;
+  const a = versionParts(fresh.version);
+  const b = versionParts(remembered.version);
+  if (!a || !b) return fresh;
+  for (let i = 0; i < 3; i++) {
+    if (a[i] !== b[i]) return a[i] > b[i] ? fresh : remembered;
+  }
+  return fresh;
+}
+
 function statePath(app) {
   try { return path.join(app.getPath('userData'), 'update-check.json'); } catch (e) { return ''; }
 }
@@ -80,6 +113,27 @@ function writeState(app, next) {
   const p = statePath(app);
   if (!p) return;
   try { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, JSON.stringify(next)); } catch (e) { /* a read-only profile checks again next launch, which is the old behaviour */ }
+}
+
+/* AN ETAG WITH NO VERSION IS NOT A CACHE. It is a memory of having asked, and it is worse than no cache at all:
+ * the next check sends If-None-Match, the host answers 304 with no body, and the app has nothing to say about
+ * what the document contains. Measured 2026-12-23 on an installed Al-Hayat Room 1.5.77 whose state file held
+ * {"etag":"\"7ebeca...\"","lastVersion":""} while the feed named 1.5.78 - the app told the person the feed lists
+ * no build. So a state that cannot be revalidated is discarded, not trusted, and the next check is a plain GET.
+ *
+ * THE REMEMBERED ROW IS THE MODULE'S, NOT THE CALLER'S. A 304 means "the document has not changed", which is
+ * only useful beside the last document this module read. LUCID is the reference for why (lucid-desk-src keeps
+ * its row in update-row.json for exactly this reason and says so): on a launch where the process has never read
+ * the document, a 304 alone decides nothing. Callers ask rememberedRow() or take the row check() returns; none
+ * of them constructs its own answer from a 304. */
+function usableState(s) {
+  const st = s || {};
+  if (st.etag && !st.lastVersion) return { ...st, etag: '', lastRow: null, discardedEtag: st.etag };
+  return st;
+}
+function rememberedRow(app) {
+  const st = usableState(readState(app));
+  return st.lastVersion && st.lastRow ? st.lastRow : null;
 }
 
 /* One GET, with the redirects the download host actually answers, and no retry of its own: the retry policy
@@ -128,7 +182,7 @@ function isRetryable(r) {
  * that dies on a network error tells nobody anything. */
 async function check({ app, url, manual, maxAgeMs, userAgent, timeoutMs, getOnce: injected, now } = {}) {
   const clock = typeof now === 'function' ? now : Date.now;
-  const state = readState(app);
+  const state = usableState(readState(app));
   const window = maxAgeMs || MAX_AGE_MS;
   const d = decide(state, clock(), window, !!manual);
   if (!d.go) return { kind: 'skipped', why: d.why, ageMs: d.ageMs, state };
@@ -142,12 +196,30 @@ async function check({ app, url, manual, maxAgeMs, userAgent, timeoutMs, getOnce
 
   const at = clock();
   if (r.kind === 'ok') {
-    writeState(app, { lastCheckAt: at, etag: r.etag || '', lastVersion: state.lastVersion || '' });
-    return { kind: 'ok', body: r.body, etag: r.etag || '', state };
+    /* THE ROW IS REMEMBERED BESIDE THE ETAG. A row is what the document says: its version, its file, its url.
+       Storing the etag alone is what made a 304 answerable only with "nothing". */
+    let row = null;
+    try { const j = JSON.parse(r.body); if (j && j.version) row = j; } catch (e) { /* a body that is not a row is the caller's to report */ }
+    /* THE NEWER OF THE TWO READS IS THE ANSWER. A stale copy anywhere between the generator and this
+       process would otherwise walk the app's own memory backwards - see newerOf() above. */
+    const kept = newerOf(row, state.lastVersion && state.lastRow ? state.lastRow : null);
+    const disagreed = !!(row && kept && String(kept.version) !== String(row.version));
+    writeState(app, {
+      lastCheckAt: at, etag: r.etag || '',
+      lastVersion: kept ? String(kept.version) : (state.lastVersion || ''),
+      lastRow: kept || null,
+      lastUrl: url || state.lastUrl || '',
+      lastGenerated: (kept && (kept.generated || kept.published)) || state.lastGenerated || '',
+      staleReadAt: disagreed ? at : (state.staleReadAt || 0),
+      staleReadVersion: disagreed ? String(row.version) : (state.staleReadVersion || '')
+    });
+    return { kind: 'ok', body: r.body, etag: r.etag || '', row: kept, fresh: row, disagreed, state };
   }
   if (r.kind === 'not-modified') {
     writeState(app, { ...state, lastCheckAt: at });
-    return { kind: 'not-modified', state };
+    // The row the document gave last time, so "unchanged" has something to mean. Null only when this machine has
+    // never read the document, which the discarded-etag rule above already makes impossible on a real 304.
+    return { kind: 'not-modified', status: r.status, row: state.lastVersion && state.lastRow ? state.lastRow : null, state };
   }
   if (r.kind === 'refused' && r.status === 429) {
     // Not retried, and remembered: the cadence window starts here, so a fleet at the ceiling goes quiet instead
@@ -180,6 +252,12 @@ function selfTest() {
   t('503 is retried', isRetryable({ kind: 'refused', status: 503 }), true);
   t('a network error is retried', isRetryable({ kind: 'error', message: 'ENOTFOUND' }), true);
   t('a 404 is not retried', isRetryable({ kind: 'refused', status: 404 }), false);
+  // The row that goes backwards. 0.1.21 read after 0.1.23 must not become the answer.
+  t('an older read loses to the remembered row', newerOf({ version: '0.1.21' }, { version: '0.1.23' }), { version: '0.1.23' });
+  t('a newer read wins', newerOf({ version: '0.1.24' }, { version: '0.1.23' }), { version: '0.1.24' });
+  t('the same version keeps the fresh row', newerOf({ version: '0.1.23', file: 'b' }, { version: '0.1.23', file: 'a' }), { version: '0.1.23', file: 'b' });
+  t('two hashes are not compared, so the fresh row stands', newerOf({ version: 'abc123' }, { version: 'def456' }), { version: 'abc123' });
+  t('nothing remembered keeps the fresh row', newerOf({ version: '0.1.21' }, null), { version: '0.1.21' });
   t('a 304 is not retried', isRetryable({ kind: 'not-modified', status: 304 }), false);
 
   return { pass, fail };
@@ -202,6 +280,26 @@ if (require.main === module) {
     const nmGet = async (url, o) => { calls++; seenEtag = o.etag; return { kind: 'not-modified', status: 304 }; };
     const c = await check({ app, url: 'https://x/version/a/b', manual: true, getOnce: nmGet, now: () => 1000 + 5 * HOUR });
     if (c.kind === 'not-modified' && seenEtag === '"abc"') { r.pass++; console.log('PASS self-test: a manual check sends the stored etag and a 304 is an answer'); } else { r.fail++; console.log('FAIL self-test: a manual check sends the stored etag and a 304 is an answer -> ' + JSON.stringify(c) + ' etag=' + seenEtag); }
+    /* THE THREE CASES FOR THE DEFECT MEASURED ON 2026-12-23: an installed 1.5.77 whose feed named 1.5.78 said
+       "the feed lists no build" because a 304 carried nothing and nothing was remembered beside the etag. */
+    {
+      const dir2 = '/tmp/self-test-userdata-row'; fsMod.rmSync(dir2, { recursive: true, force: true });
+      const app2 = { getPath: () => dir2 };
+      const row = { version: '2.0.0', file: 'X-2.0.0.exe', url: 'https://x/X-2.0.0.exe' };
+      const get200 = async () => ({ kind: 'ok', status: 200, body: JSON.stringify(row), etag: '"row"' });
+      const a1 = await check({ app: app2, url: 'https://x/version/p/os', manual: true, getOnce: get200, now: () => 1000 });
+      const st = JSON.parse(fsMod.readFileSync(dir2 + '/update-check.json', 'utf8'));
+      if (a1.kind === 'ok' && st.lastVersion === '2.0.0' && st.lastRow && st.lastRow.file === 'X-2.0.0.exe') { r.pass++; console.log('PASS self-test: a 200 stores the row it read, beside the etag'); } else { r.fail++; console.log('FAIL self-test: a 200 stores the row it read, beside the etag -> ' + JSON.stringify(st)); }
+      const get304 = async () => ({ kind: 'not-modified', status: 304 });
+      const a2 = await check({ app: app2, url: 'https://x/version/p/os', manual: true, getOnce: get304, now: () => 2000 });
+      if (a2.kind === 'not-modified' && a2.row && a2.row.version === '2.0.0') { r.pass++; console.log('PASS self-test: a 304 hands back the row the last 200 gave'); } else { r.fail++; console.log('FAIL self-test: a 304 hands back the row the last 200 gave -> ' + JSON.stringify(a2)); }
+      // The state file the room's 1.5.77 carried: an etag, no version, so nothing to revalidate against.
+      fsMod.writeFileSync(dir2 + '/update-check.json', JSON.stringify({ lastCheckAt: 1, etag: '"orphan"', lastVersion: '' }));
+      let sentEtag = 'not-called';
+      const getPlain = async (url, o) => { sentEtag = o && o.etag; return { kind: 'ok', status: 200, body: JSON.stringify(row), etag: '"row"' }; };
+      const a3 = await check({ app: app2, url: 'https://x/version/p/os', manual: true, getOnce: getPlain, now: () => 3000 });
+      if (a3.kind === 'ok' && !sentEtag) { r.pass++; console.log('PASS self-test: an etag with no remembered version is discarded, and the check is a plain GET'); } else { r.fail++; console.log('FAIL self-test: an etag with no remembered version is discarded -> sent etag=' + JSON.stringify(sentEtag)); }
+    }
     let n429 = 0;
     const r429 = async () => { n429++; return { kind: 'refused', status: 429, body: 'error code: 1027' }; };
     const d = await check({ app, url: 'https://x/version/a/b', manual: true, getOnce: r429, now: () => 1000 + 9 * HOUR });
@@ -218,4 +316,4 @@ if (require.main === module) {
   })();
 }
 
-module.exports = { check, decide, isRetryable, getOnce, readState, writeState, MAX_AGE_MS };
+module.exports = { check, decide, isRetryable, getOnce, readState, writeState, rememberedRow, usableState, newerOf, versionParts, MAX_AGE_MS };

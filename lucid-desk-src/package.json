@@ -24,6 +24,7 @@
       "updatelog.cjs",
       "update-check.cjs",
       "update-doc.cjs",
+      "apply-update.cjs",
       "preload.js",
       "www/**/*",
       "package.json",
