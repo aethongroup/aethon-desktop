@@ -238,7 +238,35 @@ function rowFromDocument(doc, key, os, repo) {
   /* A row the generator marked as anything but a build is a platform it is deliberately not offering -
      a held macOS build, a route it withdrew - and this worker has its own rules for those. Those answers
      come from the walk, which applies them; the document is only trusted for a build it states. */
-  if (row.state && row.state !== "build") return null;
+  /* A RETIRED ROW ANSWERS THE VERSION LAYER, AND ONLY THE VERSION LAYER. Read the paragraph above the
+     RETIRED_REDIRECTS table: the download layer follows a retirement, the version layer does not, because
+     /version answers an INSTALLED CLIENT about itself and the shipped 2.7.14 parses that answer and compares
+     it to what it has - a shape it does not understand reads as a failed update prompt on a student's phone
+     rather than as "nothing to do". main's decision, 2026-12-23 07:30, after this route answered 404 to six
+     alhayat shapes once the feed's row stopped owning a file: the row now carries the retired family's own
+     last file name and digest in version_file and version_sha256, named for this conversation and never a
+     download, and the answer below is built from those. The tempting half of the story is "the row says
+     retired, so answer retired"; both halves are here now. */
+  if (row.state && row.state !== "build") {
+    if (row.state === "retired" && row.version_file && row.tag) {
+      var retiredUrl = githubAssetUrl(repo, row.tag, row.version_file);
+      return {
+        product: key,
+        os: os,
+        version: row.version,
+        tag: row.tag,
+        file: row.version_file,
+        url: retiredUrl || undefined,
+        sha256: row.version_sha256,
+        published: row.published,
+        retired: true,
+        retired_of: row.retired_of,
+        successor: row.door,
+        source: "document"
+      };
+    }
+    return null;
+  }
   var url = githubAssetUrl(repo, row.tag, row.file);
   if (!url) return null;
   return {

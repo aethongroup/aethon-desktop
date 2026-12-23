@@ -3863,6 +3863,17 @@ const addAliasRows = () => {
       all[oldName].platforms[os] = {
         state: 'retired', retired: true, retired_of: spec.to, door,
         version: row.version, tag: row.tag,
+        /* THE VERSION LAYER'S OWN FIELDS, AND THEY ARE NEVER A DOWNLOAD. /version/<product>/<os> answers an
+           INSTALLED CLIENT about itself, and that conversation is not the download layer's: the shipped
+           2.7.14 parses the answer and compares it to what it has, and a shape it does not understand reads
+           as a failed update prompt on a student's phone rather than as "nothing to do". main's decision,
+           2026-12-23 07:30, splitting what one row was doing two jobs for: /dl and /latest hand out files and
+           a retired product owns none, so the door points at the successor; /version must keep saying "your
+           family's last build, retired, here is the successor". These two fields exist for that second
+           conversation only. They are named for it, they are read by the Worker's version layer alone, and
+           they must never be treated as an address for a download. */
+        ...(row.file ? { version_file: row.file } : {}),
+        ...(row.sha256 ? { version_sha256: row.sha256 } : {}),
         ...(successorRow && successorRow.published ? { published: successorRow.published } : {}),
       };
     }
