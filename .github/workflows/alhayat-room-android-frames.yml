@@ -169,6 +169,13 @@ jobs:
             python3 tools/android/tap-text.py "theme-toggle light" || echo "note: no theme toggle on this screen - the frame beside this line shows what was"
             sleep 2
             adb exec-out screencap -p > frames/2b-rooms-night.png
+            # THE ACCENT WALKS SIX COLOURS, ONE EVERY NINE SECONDS, and the header's wash is derived from it. A
+            # token that holds for one accent and not another is the same defect one step later, so the same
+            # screen is photographed once per accent rather than once per run.
+            for i in 1 2 3 4 5 6; do
+              adb exec-out screencap -p > "frames/2c-accent-$i.png"
+              sleep 9
+            done
             python3 tools/android/tap-text.py "theme-toggle dark" || echo "note: no theme toggle back on this screen - the frame beside this line shows what was"
             sleep 1
             python3 tools/android/tap-text.py "الإعدادات" || python3 tools/android/tap-text.py "Settings" || echo "note: neither \"الإعدادات\" nor \"Settings\" is on this screen - the frame beside this line shows what was"
