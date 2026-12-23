@@ -19,20 +19,23 @@
 // Sizes and digests measured 2026-12-13 from the asset's own Content-Length after the redirect and from
 // SHA256SUMS.parts in the same release. The assembled ISO, for the record, is
 // 32907299dbf235dd679503d55e2843b1aaee8c5f8ef05056bdbe0af764498da3 (SHA256SUM.iso.txt).
-// RETIRED 2026-12-23, by ruling: the ISO comes out of the download router altogether.
-//
-// The generation refused to publish at 14:01:51Z on run 51350451930 with "refusing to publish
-// orion-iso/part-1: https://api.github.com/repos/aethongroup/orion-os/releases/tags/orion-v0.9.0-b158 did
-// not answer, so the asset it names cannot be verified" - and that refusal held every other product's
-// routes, the site's pins and the Sentrix stamp behind one release that does not answer. A route we should
-// not be verifying at all was the tail wagging the dog.
-//
-// The ISO stays unpublished until he says otherwise, so nothing here should name it as a route. The list
-// is kept, empty, rather than deleted: the shape stays for the day he publishes it, and every reader
-// (derive-downloads, the /dl rules, check-download-links) loops over it and correctly finds nothing.
-//
-// The declaration that was here, for the record: orion-v0.9.0-b158 in aethongroup/orion-os,
-// orion-os-0.9-amd64.iso.7z.001 (1408237568 B, a56e121c...) and .002 (1279705242 B, bf92869d...).
-export const ISO_PARTS = [];
+export const ISO_PARTS = [
+  {
+    path: 'orion-iso/part-1',
+    repo: 'aethongroup/orion-os',
+    tag: 'orion-v0.9.0-b158',
+    file: 'orion-os-0.9-amd64.iso.7z.001',
+    size: 1408237568,
+    sha256: 'a56e121cc6468a7aca2e84ac33fd7cc298f227d027b0ed74c13f5aff7f12189f',
+  },
+  {
+    path: 'orion-iso/part-2',
+    repo: 'aethongroup/orion-os',
+    tag: 'orion-v0.9.0-b158',
+    file: 'orion-os-0.9-amd64.iso.7z.002',
+    size: 1279705242,
+    sha256: 'bf92869dcf97e446d8dad66d80859fe0bbda50376cb5e375b5f9fb6fb59d0bb0',
+  },
+];
 
 export const partUrl = (p) => `https://github.com/${p.repo}/releases/download/${p.tag}/${p.file}`;
