@@ -269,3 +269,24 @@ jobs:
           # the record correct. This workflow builds a tree in place, so its worktree is dirty for the same
           # reason and the same failure was waiting here.
           bash tools/ci/commit-record.sh almahdy-store
+
+      - name: The files this deploy published are the bytes the host serves
+        # The destination is $BASE, which the step above read out of tools/android/publish-destinations.txt -
+        # not a literal in this file. A host typed here would be a measurement of my guess rather than of the
+        # store that was actually published.
+        #
+        # The reference is /tmp/dist, the tree this run assembled and buildstamp.py stamped, because ALMAHDY's
+        # version.json names no commit (it carries a build id and id_files, not a commit). The tool prints that
+        # fact rather than pretending the tree is a commit; the day the product's writer names its commit, the
+        # same command compares against the commit instead.
+        if: always() && steps.hold.outputs.held != 'true'
+        shell: bash
+        run: |
+          set -uo pipefail
+          node tools/release/served-files.mjs --self-test
+          set +e
+          node tools/release/served-files.mjs --base "$BASE" --root /tmp/dist --all \
+            --exclude version.json 2>&1 | tee /tmp/almahdy-served.log
+          RC=${PIPESTATUS[0]}
+          set -e
+          bash tools/release/gate-exit.sh "the files this Al-Mahdy deploy published" "$RC" /tmp/almahdy-served.log
