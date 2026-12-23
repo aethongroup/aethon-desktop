@@ -1,0 +1,7 @@
+gate bypassed at 2026-12-23T06:08:26Z
+commit: 5c073879f339e78bcfd664abe747e17aaec9f0ba
+branch: main
+reason: derived-copies: FAIL web tree (page, catalogue, 96 language packs) - ident-web is stale at origin/main c0f19dafd with none of my change applied, measured in a clean worktree at origin/main: 5 checked, 1 stale; owner: the IDENT web/console lane
+rules the gate reported: derived-copies: every generated copy is the one its own source builds now
+what the gate would have done: the gate would have refused this push on a rule this change broke: NEW RED: derived-copies - build lane (derived copies) - this change broke it:  every generated copy is the one its own source builds now
+gate: 1 rule(s) this change broke, 0 inherited from main and named above. The push is refused.
