@@ -11,6 +11,14 @@
 set -uo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/update-answer.sh"   # the reader's verdicts, self-tested on planted screens
+# THE FLEET'S ONE WAY TO WAIT FOR BOOT AND START AN APP. This gate used to start the app with its own
+# `adb shell am start -W ... >/dev/null 2>&1` and no boot wait, so a SYSTEM refusal - Android's
+# "java.lang.IllegalStateException: Too early to start activity", which is what it answers when the guest has
+# not finished booting - was discarded and the gate then reported whatever was on the screen as a fact about
+# the build. Measured on LUCID's gate 2026-12-23: two NOT RUNs that were the gate talking, not the product.
+LAUNCHER="$HERE/../gate-common/launch-app.sh"
+[ -f "$LAUNCHER" ] || { echo "NOT MEASURED: gate-common/launch-app.sh is not beside this gate, so the app cannot be started the one way the fleet starts it"; exit 3; }
+. "$LAUNCHER"
 
 APK=${APK:?the caller must name the APK this run installs}
 SETTLE=${SETTLE_SECONDS:-12}
@@ -70,16 +78,26 @@ case "$COMP" in
   */*) note "the app's launcher component is $COMP" ;;
   *) echo "NOT MEASURED: the device resolved no launcher component for $PKG (got '${COMP:-nothing}'), so the app cannot be opened"; exit 3 ;;
 esac
+# THE GUEST HAS TO BE READY TO START AN ACTIVITY AT ALL, and HOME being up is not that. 180s, then the run
+# says it could not look rather than measuring a screen nothing was ever put on.
+aethon_wait_for_boot 180 || { echo "COULD-NOT-RUN: the guest never finished booting (sys.boot_completed was not 1 after 180s), so no app could be started and nothing on the screen is a fact about the build"; exit 3; }
+
+# 0 the app is in front, 1 it was started and never came to the front, 3 the SYSTEM refused every start.
+# A refusal is the system talking, not the product: it is printed with the launch's own words and the run
+# stops as COULD-NOT-RUN (exit 3) instead of becoming a sentence about the app.
 launch() {
-  adb shell am start -W -n "$COMP" >/dev/null 2>&1 || true
-  local i
-  for i in 1 2 3 4 5; do
-    case "$(adb shell dumpsys window 2>/dev/null | tr -d '\r' | grep -m1 mCurrentFocus)" in
-      *"$PKG"*) return 0 ;;
-    esac
-    sleep 2
-  done
-  return 1
+  local out="ev/launch-$(date +%s)-$$.txt"
+  mkdir -p ev
+  aethon_launch "$PKG" "$COMP" "$out"; local rc=$?
+  case "$rc" in
+    0) return 0 ;;
+    2) echo "COULD-NOT-RUN: the SYSTEM refused every start of $PKG with \"Too early to start activity\" - that is Android answering a guest that has not finished booting, not a failure of this build. The launch said:"
+       sed -n '1,6p' "$out" 2>/dev/null | sed 's/^/    /'
+       return 3 ;;
+    *) echo "  the app was started and never came to the front; the launch said:"
+       sed -n '1,4p' "$out" 2>/dev/null | sed 's/^/    /'
+       return 1 ;;
+  esac
 }
 # IS THE APP THE THING ON THE SCREEN, RIGHT NOW. Measured on run 50380132490: the app was in front when
 # it was launched, and fourteen seconds later the frames were the launcher - so a tap at the top-right
@@ -91,15 +109,28 @@ in_front() {
   esac
   return 1
 }
-ensure_front() { # 0 the app is in front, 1 it could not be brought back
-  local i
-  for i in 1 2 3; do
-    in_front && return 0
-    note "the app is not in front (attempt $i): bringing it back"
-    adb shell am start -W -n "$COMP" >/dev/null 2>&1 || true
-    sleep 4
-  done
-  in_front
+ensure_front() { # 0 in front, 1 it could not be brought back, 3 the SYSTEM refused the start
+  in_front && return 0
+  note "the app is not in front: bringing it back through the fleet launcher"
+  local out="ev/launch-front-$(date +%s)-$$.txt"
+  mkdir -p ev
+  aethon_launch "$PKG" "$COMP" "$out"; local rc=$?
+  case "$rc" in
+    0) in_front && return 0; return 1 ;;
+    2) echo "COULD-NOT-RUN: the SYSTEM refused every start of $PKG with \"Too early to start activity\" while the app was to be brought back - that is the system talking, not the build. The launch said:"
+       sed -n '1,6p' "$out" 2>/dev/null | sed 's/^/    /'
+       return 3 ;;
+    *) in_front ;;
+  esac
+}
+
+# The menu's callers want 2 for "the app was not on screen" and 3 for a refusal, so they can stop as
+# COULD-NOT-RUN instead of counting a system answer against the product.
+ensure_front_or() {
+  ensure_front; local rc=$?
+  [ "$rc" -eq 3 ] && return 3
+  [ "$rc" -eq 0 ] && return 0
+  return 2
 }
 
 # A MENU THAT IS ASSUMED OPEN IS A MENU THAT MAY NOT BE. On run 50389497512 the early-menu case read the
@@ -124,18 +155,18 @@ connection_sheet() {
 
 open_menu() { # <label> -> 0 the menu came up, 1 nothing moved, 2 the app was not on screen
   local label=$1 before after x y
-  ensure_front || return 2
+  ensure_front_or || return $?
   shot "$label-before"
   before=$(sha256sum "ev/$label-before.png" | cut -d' ' -f1)
   # the menu control is the last button in the app's top bar: the top-right corner. A tap that changes
   # nothing is tried again at the next place, and a menu that never appears is reported, not assumed.
   for cand in "0.94 0.045" "0.92 0.055" "0.96 0.04" "0.88 0.05" "0.94 0.08"; do
-    ensure_front || return 2
+    ensure_front_or || return $?
     set -- $cand; x=$(awk -v f="$1" -v w="${W:-1080}" 'BEGIN{printf "%d", f*w}')
     y=$(awk -v f="$2" -v h="${H:-1920}" 'BEGIN{printf "%d", f*h}')
     adb shell input tap "$x" "$y" >/dev/null 2>&1 || true
     sleep 2
-    ensure_front || return 2
+    ensure_front_or || return $?
     shot "$label-after"
     after=$(sha256sum "ev/$label-after.png" | cut -d' ' -f1)
     if [ "$after" != "$before" ]; then
@@ -168,10 +199,13 @@ dump_shell_log() {
 }
 
 echo "=== the answer on a reachable feed"
-if ! launch; then unmeasured "the app was not the window in front after five attempts, so nothing on its screen was read"
+launch; LRC=$?
+[ "$LRC" -eq 3 ] && exit 3
+if [ "$LRC" -ne 0 ]; then unmeasured "the app was not the window in front after the fleet launcher's attempts, so nothing on its screen was read"
 else
 sleep "$SETTLE"
 open_menu 01-menu; RC=$?
+[ "$RC" = 3 ] && exit 3
 if [ "$RC" = 2 ]; then unmeasured "the app was not the screen when the menu was to be opened, so nothing on its screen was read"
 elif [ "$RC" = 0 ]; then
   T=$(ocr_text 01-menu-after)
@@ -191,9 +225,12 @@ echo "=== the answer when the menu is opened before the answer lands"
 # menu (the frames of run 50377408737 show the menu with no line about the check). The menu is opened
 # as soon as the app is in front, the answer is given time to land, and the same screen is read again.
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
-if ! launch; then unmeasured "the app did not come back in front for the early-menu case, so nothing on its screen was read"
+launch; LRC=$?
+[ "$LRC" -eq 3 ] && exit 3
+if [ "$LRC" -ne 0 ]; then unmeasured "the app did not come back in front for the early-menu case, so nothing on its screen was read"
 else
 open_menu 03-early; RC=$?
+[ "$RC" = 3 ] && exit 3
 if [ "$RC" = 2 ]; then unmeasured "the app was not the screen for the early-menu case, so nothing on its screen was read"
 elif [ "$RC" = 0 ]; then
   sleep "$SETTLE"
@@ -212,7 +249,9 @@ echo "=== the answer with the feed unreachable"
 adb shell cmd connectivity airplane-mode enable >/dev/null 2>&1 || adb shell settings put global airplane_mode_on 1 >/dev/null 2>&1 || true
 sleep 3
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
-if ! launch; then unmeasured "the app did not come back in front with the feed unreachable, so nothing on its screen was read"
+launch; LRC=$?
+[ "$LRC" -eq 3 ] && exit 3
+if [ "$LRC" -ne 0 ]; then unmeasured "the app did not come back in front with the feed unreachable, so nothing on its screen was read"
 else
 sleep "$SETTLE"
 # THE CONNECTION SHEET IS NOT THE APP'S ANSWER, AND IT IS NOT THE MENU EITHER. With the network off the
