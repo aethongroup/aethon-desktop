@@ -368,6 +368,14 @@ jobs:
           mkdir -p "$RUNNER_TEMP/source-commit"
           printf '%s %s\n' "${{ github.job }}" "$SHA" > "$RUNNER_TEMP/source-commit/${{ github.job }}.txt"
           echo "this leg built $SHA"
+          # THE COMMIT THIS LEG BUILT, FOR EVERY RECORD THE LEG WRITES ABOUT ITSELF. github.sha is the commit
+          # the workflow file came from, which is the caller's branch and NOT the tree this leg built whenever
+          # source_ref names something else. On 2026-12-23 ferry-v0.1.20 was cut from the tagged commit
+          # 966c5d069 while the dispatch came from main, so the windows build.txt said "at commit f3909f3e" -
+          # main's tip - and the provenance check refused the release: a tag naming one tree and a build
+          # record naming another. The tag was right and the record was wrong. Exported here, once per leg,
+          # so a file that names the commit is written from the commit that was checked out.
+          echo "BUILT_SHA=$SHA" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@v4
         with:
           name: source-commit-${{ github.job }}
@@ -866,6 +874,14 @@ jobs:
           mkdir -p "$RUNNER_TEMP/source-commit"
           printf '%s %s\n' "${{ github.job }}" "$SHA" > "$RUNNER_TEMP/source-commit/${{ github.job }}.txt"
           echo "this leg built $SHA"
+          # THE COMMIT THIS LEG BUILT, FOR EVERY RECORD THE LEG WRITES ABOUT ITSELF. github.sha is the commit
+          # the workflow file came from, which is the caller's branch and NOT the tree this leg built whenever
+          # source_ref names something else. On 2026-12-23 ferry-v0.1.20 was cut from the tagged commit
+          # 966c5d069 while the dispatch came from main, so the windows build.txt said "at commit f3909f3e" -
+          # main's tip - and the provenance check refused the release: a tag naming one tree and a build
+          # record naming another. The tag was right and the record was wrong. Exported here, once per leg,
+          # so a file that names the commit is written from the commit that was checked out.
+          echo "BUILT_SHA=$SHA" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@v4
         with:
           name: source-commit-${{ github.job }}
@@ -1196,7 +1212,8 @@ jobs:
           # 2026-12-17 failed eon-desktop-v1.12.29 at its fourth step for exactly that: two assets whose
           # download route would serve a digest nobody could check. The build.txt is written first now,
           # because a file is hashed after it exists, not before.
-          printf '# built on %s at commit %s\n' "${IMAGE_BUILD:-unknown}" "$GITHUB_SHA" \
+          # the commit this leg built, not the commit the dispatch came from: see the BUILT_SHA export above
+          printf '# built on %s at commit %s\n' "${IMAGE_BUILD:-unknown}" "${BUILT_SHA:-$GITHUB_SHA}" \
             > "$PRODUCT-$VERSION-windows.build.txt"
           cat "$PRODUCT-$VERSION-windows.build.txt"
           # no space-to-dot rewrite: the sidecar has to name the file that is actually uploaded (see the
@@ -1287,6 +1304,14 @@ jobs:
           mkdir -p "$RUNNER_TEMP/source-commit"
           printf '%s %s\n' "${{ github.job }}" "$SHA" > "$RUNNER_TEMP/source-commit/${{ github.job }}.txt"
           echo "this leg built $SHA"
+          # THE COMMIT THIS LEG BUILT, FOR EVERY RECORD THE LEG WRITES ABOUT ITSELF. github.sha is the commit
+          # the workflow file came from, which is the caller's branch and NOT the tree this leg built whenever
+          # source_ref names something else. On 2026-12-23 ferry-v0.1.20 was cut from the tagged commit
+          # 966c5d069 while the dispatch came from main, so the windows build.txt said "at commit f3909f3e" -
+          # main's tip - and the provenance check refused the release: a tag naming one tree and a build
+          # record naming another. The tag was right and the record was wrong. Exported here, once per leg,
+          # so a file that names the commit is written from the commit that was checked out.
+          echo "BUILT_SHA=$SHA" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@v4
         with:
           name: source-commit-${{ github.job }}
