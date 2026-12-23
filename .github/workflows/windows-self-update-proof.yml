@@ -370,7 +370,12 @@ jobs:
         # a feed that never named the to-version measures nothing, and the extra red is noise on top of the
         # finding. always() stays, so a row that fails EARLIER (an install that did not land) still gets its
         # accessibility read and its log printed; what it no longer does is run after the feed refused.
-        if: ${{ always() && inputs.expect != 'none' && steps.feed.outcome == 'success' }}
+        # A STEP CANNOT GATE ON ITSELF. This condition read `steps.feed.outcome == 'success'` for three hours on
+        # 2026-12-23 and skipped the feed check on every row, because a step's own outcome is not 'success' before it
+        # runs. The row then pressed nothing (the press step's guard saw 'skipped'), and step 15 still judged the
+        # version and went red - a false red manufactured by a guard against false greens. Run 51226057874 is that
+        # row. The steps that press are the ones that gate on this step's outcome, not this one.
+        if: ${{ always() && inputs.expect != 'none' }}
         shell: bash
         env:
           WAIT_SECONDS: ${{ inputs.feed_wait_seconds }}
@@ -434,7 +439,9 @@ jobs:
         # Only on a row where the launch itself raises the dialog. A planted dismissal silences the quiet
         # check by design, so the probe would find no dialog and could not tell "silenced" from "no dialog" -
         # that is the plant step's measurement, not this one's.
-        if: ${{ inputs.a11y != 'skip' && inputs.plant == 'none' }}
+        # Also gated on the feed: an app started against a feed that never named the to-version was never offered an
+        # update, so the dialog this step reads would not exist and its absence is not a finding about the dialog.
+        if: ${{ inputs.a11y != 'skip' && inputs.plant == 'none' && steps.feed.outcome == 'success' }}
         shell: pwsh
         run: |
           # The dialog is read on a launch of its own and never answered: answering writes a dismissal and
