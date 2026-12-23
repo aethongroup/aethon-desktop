@@ -832,6 +832,11 @@ while ((-not $keyboardPressed) -and ((Get-Date) -lt $deadline)) {
       $counted = 0
       try { $counted = @(Get-Content -LiteralPath $LogPath).Count } catch { $counted = 0 }
       if ($LogBase -ge 0 -and $LogBase -le $counted) { $script:logBase = $LogBase } else { $script:logBase = $counted }
+      # WHICH OF THE TWO COUNTS WAS USED, SAID OUT LOUD. The handed-over count and the fallback are the same
+      # number on a quiet row, so a row that prints only the line cannot tell whether the caller's count was
+      # honoured at all. Measured 2026-12-23 on FERRY run 51395747248: the step passed -LogBase and the script
+      # still printed line 8, and nothing in the log could say which path produced it. This line does.
+      Write-Host ("baseline: the caller handed over {0}, this file holds {1} line(s) now, so this launch starts at line {2}" -f $(if ($LogBase -ge 0) { [string]$LogBase } else { 'nothing' }), $counted, ($script:logBase + 1))
       Write-Host ("this launch starts at line " + ($script:logBase + 1) + " of that log; lines before it belong to an earlier instance")
     }
   }
