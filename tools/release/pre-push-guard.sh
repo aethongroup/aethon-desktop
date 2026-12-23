@@ -25,8 +25,18 @@ if [ "${1:-}" = "--install" ]; then
   cat > "$hook" <<'HOOK'
 #!/usr/bin/env bash
 # Installed by tools/release/pre-push-guard.sh. Prints what this push would carry and refuses a clone that is
-# standing on another lane's commits. Bypass with DATUM_PUSH_ANYWAY=1 and say so when you report the push.
-[ "${DATUM_PUSH_ANYWAY:-}" = "1" ] && exit 0
+# standing on another lane's commits.
+# THE BYPASS HAS TO SAY WHY. It used to be `DATUM_PUSH_ANYWAY=1 exit 0` - silent, so a push that skipped the guard
+# left nothing behind and nobody could tell it had. On 2026-12-24 a lane chained the guard and the push with `;`,
+# the guard refused, the push ran anyway, and the only record was a line in a report. Now the escape needs a reason
+# and prints it on the push itself, so the bypass is visible to whoever reads the push output or a log of it:
+#   DATUM_PUSH_ANYWAY="why this push skips the guard" git push ...
+if [ -n "${DATUM_PUSH_ANYWAY:-}" ]; then
+  case "${DATUM_PUSH_ANYWAY}" in
+    1|true|yes) echo "REFUSED: DATUM_PUSH_ANYWAY must state a reason, not '$DATUM_PUSH_ANYWAY'. Name why this push skips the guard." >&2; exit 1 ;;
+    *) echo "BYPASSED: the pre-push guard was skipped on purpose - $DATUM_PUSH_ANYWAY" >&2; exit 0 ;;
+  esac
+fi
 remote_name="$1"; remote_url="$2"
 while read -r local_ref local_sha remote_ref remote_sha; do
   [ "$local_sha" = "0000000000000000000000000000000000000000" ] && continue   # a delete, not a push of work
