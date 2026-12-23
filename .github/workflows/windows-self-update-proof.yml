@@ -363,7 +363,14 @@ jobs:
         #
         # Skipped under expect: none, where the planted control's whole verdict is that the feed lists nothing
         # newer and the app has to say so.
-        if: ${{ always() && inputs.expect != 'none' }}
+        # A REFUSED FEED ENDS THE ROW. Measured 2026-12-23 on run 51209567740 (FERRY 0.1.19 -> 0.1.20, another
+        # lane's pair): step 8 refused because the feed was not answering with the to-version, and this step ran
+        # anyway because its condition was always() - so the row launched an app that had never been offered the
+        # update, failed again at the press, and reported two failures where there was one fact. A press against
+        # a feed that never named the to-version measures nothing, and the extra red is noise on top of the
+        # finding. always() stays, so a row that fails EARLIER (an install that did not land) still gets its
+        # accessibility read and its log printed; what it no longer does is run after the feed refused.
+        if: ${{ always() && inputs.expect != 'none' && steps.feed.outcome == 'success' }}
         shell: bash
         env:
           WAIT_SECONDS: ${{ inputs.feed_wait_seconds }}
@@ -479,7 +486,14 @@ jobs:
         #
         # Except under the planted control: with expect: none there is nothing to press. The control's
         # verdict is the version not moving, and the app's own log saying nothing newer was listed.
-        if: ${{ always() && inputs.expect != 'none' }}
+        # A REFUSED FEED ENDS THE ROW. Measured 2026-12-23 on run 51209567740 (FERRY 0.1.19 -> 0.1.20, another
+        # lane's pair): step 8 refused because the feed was not answering with the to-version, and this step ran
+        # anyway because its condition was always() - so the row launched an app that had never been offered the
+        # update, failed again at the press, and reported two failures where there was one fact. A press against
+        # a feed that never named the to-version measures nothing, and the extra red is noise on top of the
+        # finding. always() stays, so a row that fails EARLIER (an install that did not land) still gets its
+        # accessibility read and its log printed; what it no longer does is run after the feed refused.
+        if: ${{ always() && inputs.expect != 'none' && steps.feed.outcome == 'success' }}
         shell: pwsh
         run: |
           # The row says which mode to press in; the script in this tree says which modes it accepts. When the two
