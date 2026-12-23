@@ -45,7 +45,7 @@ command -v gh >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no gh on this machine, s
 command -v jq >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no jq on this machine, so nothing was proved here"; exit 3; }
 command -v python3 >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no python3 on this machine, so nothing was proved here"; exit 3; }
 
-TAG=""; VERSION=""; EXPECT=""; APPLY=0; JSON=0
+TAG=""; VERSION=""; EXPECT=""; APPLY=0; JSON=0; MAC_RUN=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --tag) TAG="$2"; shift 2;;
@@ -53,6 +53,16 @@ while [ $# -gt 0 ]; do
     --expect) EXPECT="$2"; shift 2;;
     --apply) APPLY=1; shift;;
     --json) JSON=1; shift;;
+    # THE ONE NARROW EXCEPTION TO "EVERY LEG OR NOTHING", AND WHAT IT HAS TO BE TRUE OF.
+    # mac cannot be built on this account while the Actions billing limit blocks hosted mac runners. Shipping
+    # Windows and Linux while mac waits behind a surface nobody can build is worth more than holding them, so a
+    # mac container may be absent - but only on evidence, never on a caller's say-so:
+    #   * it must be a mac container, and mac only. Windows, Linux or Android missing is a hard refusal, always;
+    #   * the leg's own record must say its runner was never acquired. A leg that RAN and failed is a defect in
+    #     the app or the build, and no billing limit excuses it.
+    # The run id is the cut's own run, and this reads its jobs and their annotations rather than trusting the
+    # dispatch to describe itself.
+    --mac-not-acquired) MAC_RUN="$2"; shift 2;;
     *) echo "publish-gate: unknown argument $1" >&2; exit 64;;
   esac
 done
@@ -104,7 +114,32 @@ esac
 jq -r '.assets[].name' "$WORK/release.json" | sort > "$WORK/assets.txt"
 
 N=$(jq 'length' "$EXPECT")
+# Empty unless a mac container was excused above; it is what the body note and the last line read.
+MAC_MISSING=""
 i=0; BAD=0; IDENT_VERSION=""; IDENT_BUILD=""; IDENT_COMMIT=""
+# IS THERE A RECORD THAT THE MAC LEG WAS NEVER GIVEN A RUNNER? 0 when the run's own mac job says so, 1 when the
+# record says something else, 3 when the record could not be read. The distinction matters: "not acquired" is a
+# fact about the account's runner pool, and "ran and failed" is a fact about the build - only the first may be
+# excused by a billing limit.
+mac_never_acquired() {
+  local run="$1" jobs why notes jid ann found=1
+  jobs=$(gh api "repos/${REPO:-aethongroup/aethon-desktop}/actions/runs/$run/jobs" --paginate 2>/dev/null) || return 3
+  [ -n "$jobs" ] || return 3
+  why=$(printf '%s' "$jobs" | jq -r '.jobs[] | select(.name|test("mac";"i")) | [.name, (.conclusion // .status), (.started_at // "never")] | join("|")' 2>/dev/null) || return 3
+  [ -n "$why" ] || return 3
+  # every mac job in that run must be cancelled-without-a-start; one that ran is enough to refuse
+  if printf '%s\n' "$why" | grep -qv '|cancelled|never$'; then return 1; fi
+  # and the run's own annotation has to name the reason, because "cancelled" alone could be a concurrency cancel
+  notes=$(gh api "repos/${REPO:-aethongroup/aethon-desktop}/actions/runs/$run/jobs" --paginate \
+    --jq '.jobs[] | select(.name|test("mac";"i")) | .id' 2>/dev/null) || return 3
+  [ -n "$notes" ] || return 3
+  for jid in $notes; do
+    ann=$(gh api "repos/${REPO:-aethongroup/aethon-desktop}/check-runs/$jid/annotations" --jq '.[].message' 2>/dev/null) || continue
+    case "$ann" in *"not acquired by Runner"*) found=0 ;; esac
+  done
+  return $found
+}
+
 while [ "$i" -lt "$N" ]; do
   C=$(jq -r ".[$i].container" "$EXPECT")
   A=$(jq -r ".[$i].asset" "$EXPECT")
@@ -113,8 +148,25 @@ while [ "$i" -lt "$N" ]; do
 
   # 2. the artifact itself
   if ! grep -qxF "$A" "$WORK/assets.txt"; then
-    echo "$C: NO ARTIFACT - $TAG carries no asset named $A"
-    BAD=$((BAD+1)); continue
+    case "$C" in
+      mac*)
+        if [ -z "$MAC_RUN" ]; then
+          echo "$C: NO ARTIFACT - $TAG carries no asset named $A, and this run was not told which leg record to check. A mac container may be absent only on the record that its runner was never acquired (--mac-not-acquired RUN_ID); without it this is the same refusal as any other missing leg."
+          BAD=$((BAD+1)); continue
+        fi
+        mac_never_acquired "$MAC_RUN"; _mac_rc=$?
+        case "$_mac_rc" in
+          0) echo "$C: NOT CARRIED - $TAG carries no $A, and run $MAC_RUN's own record says its mac leg was never given a runner (\"not acquired by Runner of type hosted\"). That is the billing limit, not a defect in this build; the release publishes and its body says mac is not carried."
+             MAC_MISSING="$MAC_MISSING $C"; continue ;;
+          1) echo "$C: NO ARTIFACT - $TAG carries no asset named $A, and run $MAC_RUN's mac leg RAN and did not succeed. A leg that ran and failed is a defect in the build, and no runner limit excuses it."
+             BAD=$((BAD+1)); continue ;;
+          *) echo "$C: NO ARTIFACT - $TAG carries no asset named $A, and run $MAC_RUN's record could not be read, so whether mac was ever given a runner is not measured."
+             BAD=$((BAD+1)); continue ;;
+        esac ;;
+      *)
+        echo "$C: NO ARTIFACT - $TAG carries no asset named $A"
+        BAD=$((BAD+1)); continue ;;
+    esac
   fi
 
   # 3. its identity file, downloaded from the release rather than read from the build that made it
@@ -182,6 +234,17 @@ if [ "$APPLY" -eq 1 ]; then
   gh release edit "$TAG" --notes-file "$WORK/body.txt" >/dev/null \
     || cant "$TAG's body could not be written, so the platform set this gate derived is not on the release and nothing was published"
   echo "the platform set on $TAG now says what was asserted: $PLAT, all at $VERSION"
+  # AND THE BODY SAYS WHAT IS NOT IN IT, IN THE SENTENCE A READER LOOKS FOR. A release that publishes with a
+  # platform absent and does not say so is the "looks like it works" page this project keeps paying for.
+  if [ -n "$MAC_MISSING" ]; then
+    {
+      echo ""
+      echo "**mac is not carried on this release.** Its leg was never given a hosted runner (run $MAC_RUN: \"The job was not acquired by Runner of type hosted even after multiple attempts\"), which is the account's Actions billing limit rather than this build. Windows and Linux are on it; mac will follow when a runner can be acquired."
+    } >> "$WORK/body.txt"
+    gh release edit "$TAG" --notes-file "$WORK/body.txt" >/dev/null \
+      || cant "$TAG's body could not be written with the mac note, so nothing was published"
+    echo "the body now says mac is not carried, and why"
+  fi
 fi
 if [ "$APPLY" -eq 0 ]; then echo "VERDICT: every check passed, nothing published (no --apply)"; exit 0; fi
 # The flip goes through the version-forward guard rather than around it: publishing a tag older than the
@@ -192,4 +255,4 @@ bash "$(dirname "$0")/promote-release.sh" "$TAG" || fail "the version-forward gu
 # the one check that decides whether the gate says PUBLISHED, and it must read the same way everywhere.
 NOW=$(gh release view "$TAG" --json isDraft 2>/dev/null | jq -r '.isDraft | tostring' 2>/dev/null || echo unknown)
 [ "$NOW" = "false" ] || fail "the edit returned but $TAG still reads isDraft=$NOW"
-echo "PUBLISHED: $TAG is public with all $N containers asserted"
+if [ -n "$MAC_MISSING" ]; then echo "PUBLISHED: $TAG is public with $((N)) containers asserted and mac NOT CARRIED (runner never acquired on run $MAC_RUN)"; else echo "PUBLISHED: $TAG is public with all $N containers asserted"; fi

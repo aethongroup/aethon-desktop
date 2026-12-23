@@ -192,7 +192,15 @@ jobs:
           ], indent=1))
           PY
           cat /tmp/expect.json
-          bash tools/release/publish-gate.sh --tag "$TAG" --version "$VERSION" --expect /tmp/expect.json --apply
+          # THE MAC EXCEPTION, AND ITS EVIDENCE. --mac-not-acquired hands the gate this run's own id so it can
+          # read the mac leg's record itself: a mac container may be absent only when that record says the leg
+          # was never given a runner. Windows, Linux or Android absent is still a hard refusal, and a mac leg
+          # that RAN and failed is still a hard refusal - a billing limit excuses a missing runner, never a
+          # broken build. The reason it exists: hosted mac runners are blocked by the account's Actions billing
+          # limit, and shipping Windows and Linux now is worth more than holding them behind a surface nobody
+          # can build.
+          bash tools/release/publish-gate.sh --tag "$TAG" --version "$VERSION" --expect /tmp/expect.json \
+            --mac-not-acquired "$GITHUB_RUN_ID" --apply
       # A CANCELLATION AFTER A PUBLISH MUST SAY THE RELEASE IS PUBLIC. Measured on
       # lucid-desktop-v1.10.108 (run 50816303936): the publish completed at 14:36:03Z, the job was then
       # cancelled at 14:45:18Z during its feed wait, and the run's own record reads "cancelled" - which to

@@ -41,3 +41,31 @@ verified.
 Write the expectations file (one entry per container: `container`, optional `identity_container`, `asset`,
 `identity`) and call the gate from ONE job that runs after every leg. Do not add a second caller that runs
 per leg - that is the shape this replaces.
+
+## The mac exception, and what has to be true before it applies
+
+Every-leg is the rule: a release goes public when every platform its family builds for is on it, or it does
+not go public at all. There is one narrow exception, and it exists because a surface nobody can build
+should not hold the three he actually runs.
+
+**mac may be absent, and only mac.** Windows, Linux or Android missing is a hard refusal, always.
+
+**And only on the leg's own record.** `publish-gate.sh --mac-not-acquired RUN_ID` makes the gate read that
+run's own jobs and annotations rather than trusting the dispatch to describe itself. It publishes with mac
+absent only when every mac job in that run is `cancelled` with `started_at: null` *and* its annotation says
+the runner was never acquired ("The job was not acquired by Runner of type hosted even after multiple
+attempts"). Anything else refuses:
+
+- a mac leg that RAN and failed is a defect in the build, and a billing limit excuses a missing runner, not
+  a broken build;
+- a mac job that is merely `cancelled` with no such annotation could be a concurrency cancel, so it refuses;
+- a record that cannot be read is COULD-NOT-RUN, and nothing is published.
+
+**The release body says so.** On the exception path the gate appends the sentence a reader looks for - mac
+is not carried on this release, and why - and rewrites the body before the flip.
+
+Why it exists, in the words that belong in the rules rather than in a chat: hosted mac runners are blocked
+on this account by the Actions billing limit, and shipping Windows and Linux now is worth more than holding
+them behind a surface nobody can build. Measured 2026-12-23: LUCID 1.10.139's desktop family was refused by
+this gate with "2 of 5 containers did not hold" after the mac leg ended `cancelled` with
+`started_at: never` and that annotation, while win and linux both built.
