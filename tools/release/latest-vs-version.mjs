@@ -430,7 +430,12 @@ export async function check({ site = DEFAULT_SITE, deployment = null, products =
     const row = prods[name];
     if (!row || !row.platforms) { out(`  COULD-NOT-RUN ${name}: the feed names no platforms for it`); if (onPair) onPair(name, 'unmeasured', { text: 'the feed names no platforms' }); structural.push(name); continue; }
     for (const os of Object.keys(row.platforms).sort()) {
-      const want = row.platforms[os];
+      /* retired_of lives on the PRODUCT row, not on each platform row, and this loop handed checkRow the
+         platform row - so the branch above that compares a retired product against its successor could never
+         fire, and alhayat's five rows were reported as links handing out another product on 2026-12-23 while
+         the feed's own row said, in retired_of, that they were supposed to. A row that carries the sentence
+         has to reach the comparison that reads it. */
+      const want = Object.assign({}, row.platforms[os], row.retired_of ? { retired_of: row.retired_of } : {});
       if (!want || !want.tag) continue;
       const key = `${name}/${os}`;
       if (control === key) continue;   // measured above, and counted there
