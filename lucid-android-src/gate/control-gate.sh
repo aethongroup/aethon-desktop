@@ -33,7 +33,12 @@ APK="${APK:?set APK to the published apk path}"
 OUT="${OUT:-/tmp/lucid-control}"
 ADB="${ADB:-adb}"
 # The wait and the launch live in one place for the whole fleet: see gate-common/launch-app.sh.
-. "$(dirname "$0")/../../gate-common/launch-app.sh"
+# SOURCED BY THE SCRIPT'S OWN LOCATION, NOT THE CALLER'S DIRECTORY. With a bare relative path this line
+# resolved against the working directory, so a gate started from anywhere but the repo root silently had no
+# aethon_launch - and the branch that follows then read "command not found" as "the app did not come up".
+_gate_dir=$(cd "$(dirname "$0")" && pwd)
+. "$_gate_dir/../../gate-common/launch-app.sh" 2>/dev/null || true
+command -v aethon_launch >/dev/null 2>&1 || { echo "COULD-NOT-RUN: gate-common/launch-app.sh could not be sourced from $_gate_dir/../../gate-common, so no launch could be made and nothing was measured about this build."; exit 3; }
 T0=$(date +%s)
 FAILS=0
 WIFI_OUTCOME=unknown

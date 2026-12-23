@@ -33,6 +33,13 @@ if [ -z "${APK:-}" ]; then
   APK=$(basename "$_one"); echo "APK not set: installing the only .apk here, $APK"
 fi
 EV=${EV:-ev}
+# The wait and the launch live in one place for the whole fleet: see gate-common/launch-app.sh.
+# SOURCED BY THE SCRIPT'S OWN LOCATION, NOT THE CALLER'S DIRECTORY. With a bare relative path this line
+# resolved against the working directory, so a gate started from anywhere but the repo root silently had no
+# aethon_launch - and the branch that follows then read "command not found" as "the app did not come up".
+_gate_dir=$(cd "$(dirname "$0")" && pwd)
+. "$_gate_dir/../gate-common/launch-app.sh" 2>/dev/null || true
+command -v aethon_launch >/dev/null 2>&1 || { echo "COULD-NOT-RUN: gate-common/launch-app.sh could not be sourced from $_gate_dir/../gate-common, so no launch could be made and nothing was measured about this build."; exit 3; }
 HERE=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$EV"
 RC=0
@@ -234,8 +241,20 @@ else
   fail 1 "the APK would not install: $(tail -2 "$EV/install.log" | tr '\n' ' ')"
 fi
 adb shell am force-stop "$PKG" >/dev/null 2>&1
-adb shell am start -n "$ACT" > "$EV/launch.log" 2>&1
-sleep 4
+# A START THE SYSTEM REFUSED IS NOT ROW 1 FAILING. Until 2026-12-23 this launch threw its output into a file
+# nobody read, so "Too early to start activity" - a guest still booting its activity manager - was invisible
+# and the dump below reported the launcher as "the page drew with only 0 of 6 expected labels": a product
+# failure invented by the instrument.
+if ! aethon_wait_for_boot 180; then
+  cnr 1 "the guest never finished booting (sys.boot_completed was not 1 after 180s), so no launch could be started on it and whether the island app draws was not measured"
+else
+  aethon_launch "$PKG" "$ACT" "$EV/launch.log"; _lrc=$?
+  case "$_lrc" in
+    0) sleep 4 ;;
+    2) cnr 1 "the system refused every start with \"Too early to start activity\", so no launch ever reached $PKG and whether the island app draws was not measured. This is the emulator, not the build" ;;
+    *) fail 1 "the app never came to the front in three launches (the launches' own words are in $EV/launch.log)" ;;
+  esac
+fi
 if dump_ui; then
   texts=$(python3 - "$EV/ui.xml" <<'PY'
 import sys, xml.etree.ElementTree as ET
