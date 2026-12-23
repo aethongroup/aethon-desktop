@@ -4394,7 +4394,7 @@ if (previousFeed && previousFeed.products) {
            asset. The door now names the successor's /dl path and the row owns no file, so successor_tag is
            not a field this shape has - and counting its absence as a drop refused six rows on every
            generation from 02:16 to 06:15, which is what kept four products on an old download page. */
-        if (field === 'successor_tag' && (all[product] || {}).retired_of) {
+        if (field === 'successor_tag' && RETIRED_REDIRECTS[product]) {
           droppedRetiredShape.push(`${product}/${os}.successor_tag (the row is retired; the door names the successor, so it owns no file)`);
           continue;
         }
