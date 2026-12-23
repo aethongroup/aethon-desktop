@@ -6069,3 +6069,21 @@ the last artifact the reporter happened to hold:
   is about - the page, the release, the feed - and when an artifact names a variable, a count, or a difference
   rather than a value, treat the naming as the finding. A message that prints `$TAG` is not a message that needs
   tidying; it is a message telling you the tag was never expanded.
+
+## A commit whose subject names one thing can carry another, and the log will not say so.
+
+Measured 2026-12-23. Commit `62e2c8ab3` is titled "i18n: the meaning check is calibrated, and this narrows what
+our checks may claim rather than widening what they accept". What it actually carried: `forge-desk-src/main.js`
+with the `update:apply` join (an `applyInFlight` promise, so a second press joins the running install instead of
+starting a second one), the 480-line archived workflows under `.github/workflows-archive/forge-desk-*.yml`, and
+`.github/android-permissions/forge.txt`. Those files were already in the working tree from patches that had been
+applied and not committed, and `git add -A` put them in with the i18n change.
+
+Two consequences, both worth knowing before reading this history. The fix for a user-visible bug - two installers
+over one directory from one press - reached main inside an i18n commit, so the commit that the FORGE release notes
+would look for does not exist on main under its own name (`79dba33f5` carries that subject and is on no remote
+branch). And the archive sweep is recorded against a change it has nothing to do with, so `git log` on those paths
+names the wrong author and the wrong reason.
+
+The rule: stage paths, never `-A`, on this tree. A patch that arrives in the working tree is a change nobody has
+reviewed yet, and `git add -A` is what turns "I applied a patch" into "I landed it" without either of us saying so.
