@@ -738,8 +738,20 @@ jobs:
             echo "this run is itself the trailing run for its quiet period, so it asks for no other"
             exit 0
           fi
-          head=$(bash "$GITHUB_WORKSPACE/tools/release/git-auth.sh" "${GH_TOKEN}" ls-remote "https://github.com/${GITHUB_REPOSITORY}.git" refs/heads/main | cut -f1)
-          [ -n "$head" ] || { echo "FAIL: main's head could not be read, so whether this deploy is behind main is unknown"; exit 1; }
+          # THE READ IS CAPTURED, NOT LEFT TO set -e. Until 2026-12-23 this line ran ls-remote through
+          # git-auth.sh under `set -euo pipefail`, so a transient rejection (run 51214695783, exit 128 - and
+          # the same credential had worked four minutes earlier in the pins job) killed the step before its
+          # own guard could print, and the sentence that exists for exactly this case never ran. The output
+          # and the code are taken now, the last lines are printed, and the guard speaks.
+          rc=0
+          head=$(bash "$GITHUB_WORKSPACE/tools/release/git-auth.sh" "${GH_TOKEN}" ls-remote "https://github.com/${GITHUB_REPOSITORY}.git" refs/heads/main 2>/tmp/lsremote.err | cut -f1) || rc=$?
+          if [ "$rc" -ne 0 ] || [ -z "$head" ]; then
+            echo "git said (exit $rc):"
+            sed -e 's/[A-Za-z0-9_-]\{20,\}/***/g' /tmp/lsremote.err | tail -5 | sed 's/^/  /'
+            echo "::warning title=main's head not read::the deploy landed and proved itself; only the question 'is main ahead of this deploy' was not answered, so no trailing run was asked for"
+            echo "NOTE: this deploy deployed and proved itself; what could not be read was main's head, so whether a newer commit is waiting is unknown and no trailing run was asked for. This is not a failure of the deploy."
+            exit 0
+          fi
           if [ "$head" = "$PINNED" ]; then
             echo "main is still ${PINNED:0:9}, the commit this run deployed, so nothing is waiting behind this deploy"
             exit 0
