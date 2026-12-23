@@ -1108,3 +1108,4 @@
 {"surface":"aethon-eon","deployment_id":"57602b1e-0df9-4f71-9b1d-bde8b9b23aeb","commit":"785ab7f84f27928a65c3402df2990911c17126b7","by":"host-watch","deployed_from":"aethongroup/eon","workflow":"heads","at":"2026-12-23T20:03:23.097Z"}
 {"surface":"datum-legal","deployment_id":"64c7cf5d-cb51-4140-b924-844b2ec310b7","commit":"a05b5ce35d119a6c65ffe2a1c4c45d5662119e1a","by":"host-watch","deployed_from":"aethongroup/datum-legal","workflow":"heads","at":"2026-12-23T20:03:28.280Z"}
 {"surface":"datum-dl","deployment_id":"f796327e-df65-4d4d-9e91-0c863dcfbbdd","commit":"273cbc52be5f2777874087205a3519d3bccbe774","run_id":51436294193,"workflow":"downloads-page.yml","at":"2026-12-23T21:05:16.334Z"}
+{"surface":"datum-dl","deployment_id":"9e7ebef5-36c5-4dc5-8d0d-3ca4a415b359","commit":"8a320b70096eb13fa3fc8fae3e77634040700d07","run_id":51439992081,"workflow":"downloads-page.yml","at":"2026-12-23T21:25:19.133Z"}
