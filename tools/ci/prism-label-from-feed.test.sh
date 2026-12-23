@@ -20,7 +20,19 @@ ROOT=$(cd "$HERE/../.." && pwd)
 DEPLOY="$ROOT/tools/release/deploy-prism.sh"
 [ -r "$DEPLOY" ] || { echo "COULD-NOT-RUN: $DEPLOY is not readable"; exit 3; }
 
-TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
+TMP=$(mktemp -d)
+# THE FIXTURE MUST NOT DEPEND ON WHETHER THIS TREE HAS BEEN PUSHED. The deploy's first step is stamp-build,
+# which refuses when HEAD is not a commit the remote holds: before a push it asks the remote, and where the
+# remote cannot be asked it exits 3 and the run stops one step before the label this fixture is about. That made
+# the gate red on a tree that had not been pushed yet and green on the same tree a minute after the push -
+# measured 2026-12-23, run of push.sh gate at 22:13 failed with "an unreadable feed did not say why it stopped:
+# note: --served-version was not given" while the same fixture passed standalone either side of it. A gate whose
+# verdict depends on whether you have pushed is not a gate, so the fixture plants the one thing the check reads:
+# a remote-tracking ref that contains HEAD. It is created and removed here, it is namespaced as a fixture, and
+# nothing else reads it.
+PROOF_REF=refs/remotes/origin/prism-label-fixture
+git -C "$ROOT" update-ref "$PROOF_REF" HEAD 2>/dev/null || true
+trap 'git -C "$ROOT" update-ref -d "$PROOF_REF" 2>/dev/null || true; rm -rf "$TMP"' EXIT
 fails=0
 ok()  { echo "PASS: $*"; }
 bad() { echo "FAIL: $*"; fails=$((fails+1)); }
