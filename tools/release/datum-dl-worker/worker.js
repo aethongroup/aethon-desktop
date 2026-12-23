@@ -234,7 +234,7 @@ function unavailableFromDocument(doc, key, os) {
 
 function rowFromDocument(doc, key, os, repo) {
   var row = rawRowFromDocument(doc, key, os);
-  if (!row || !row.tag || !row.file) return null;
+  if (!row) return null;
   /* A row the generator marked as anything but a build is a platform it is deliberately not offering -
      a held macOS build, a route it withdrew - and this worker has its own rules for those. Those answers
      come from the walk, which applies them; the document is only trusted for a build it states. */
@@ -267,6 +267,7 @@ function rowFromDocument(doc, key, os, repo) {
     }
     return null;
   }
+  if (!row.tag || !row.file) return null;
   var url = githubAssetUrl(repo, row.tag, row.file);
   if (!url) return null;
   return {

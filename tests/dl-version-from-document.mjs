@@ -161,6 +161,40 @@ ok(cannot.json && cannot.json.error === 'could_not_check', 'and says it could no
 ok(cannot.json && cannot.json.version === undefined, 'and carries no version at all (got ' + (cannot.json && cannot.json.version) + ')');
 docDown = false;
 
+// 8. A retired product still answers its own installed client. main's decision, 2026-12-23 07:30, split
+//    two readers one row was serving: /dl and /latest hand out files, so a retired product owns none and
+//    the door points at the successor; /version answers an INSTALLED CLIENT about itself, so it must keep
+//    saying "your family's last build, retired, here is the successor". The shipped 2.7.14 parses this
+//    answer, and a 404 on a student's phone reads as a failed update rather than as "nothing to do". The
+//    row owns no file for the download layer; version_file and version_sha256 are the version layer's own
+//    fields, named for it and never a download. This is the shape the edge check must require for a
+//    retired product instead of requiring the Worker to mirror Pages.
+const RETIRED = {
+  state: 'retired', retired: true, retired_of: 'alhayat-room', door: '/dl/alhayat-room/android',
+  version: '2.7.14', tag: 'alhayat-android-v2.7.14', version_file: 'AlHayat-2.7.14.apk',
+  version_sha256: '29a5040ab4a31f13f96de9d187da8bbde15f0b4a90d0822ff06c08d3f81250cb',
+  published: '2026-12-23T02:29:03Z',
+};
+DOCUMENT.products.alhayat = { platforms: { android: RETIRED } };
+TAGS = ['cortex-desktop-v5.87.1-r35', 'stash-android-v1.0.13', 'alhayat-android-v2.7.14'];
+const retired = await ask('/version/alhayat/android');
+ok(retired.status === 200, 'a retired product answers 200 to its installed client (got ' + retired.status + ')');
+ok(retired.json && retired.json.retired === true, 'and says it is retired (got ' + (retired.json && retired.json.retired) + ')');
+ok(retired.json && retired.json.version === '2.7.14', 'with the family\'s own last version (got ' + (retired.json && retired.json.version) + ')');
+ok(retired.json && retired.json.tag === 'alhayat-android-v2.7.14', 'and its own tag (got ' + (retired.json && retired.json.tag) + ')');
+ok(retired.json && retired.json.file === 'AlHayat-2.7.14.apk', 'and its own file name, read from the version-layer field (got ' + (retired.json && retired.json.file) + ')');
+ok(retired.json && retired.json.sha256 === RETIRED.version_sha256, 'and its own digest (got ' + String(retired.json && retired.json.sha256).slice(0, 12) + ')');
+ok(retired.json && retired.json.successor && JSON.stringify(retired.json.successor).includes('alhayat-room'), 'and the successor named beside it (got ' + JSON.stringify(retired.json && retired.json.successor) + ')');
+ok(retired.json && retired.json.retired_of === 'alhayat-room', 'and which family it retired in favour of (got ' + (retired.json && retired.json.retired_of) + ')');
+ok(retired.json && retired.json.source === 'document', 'answered from the document rather than a walk (got ' + (retired.json && retired.json.source) + ')');
+// The exemption is named, not "any row that is not a build": a held row still refuses, or the next
+// non-build state would inherit an answer nobody decided for it.
+DOCUMENT.products.alhayat.platforms.mac = { state: 'held', version: '2.7.14', tag: 'alhayat-mac-v2.7.14', file: 'AlHayat-2.7.14.dmg' };
+const held = await ask('/version/alhayat/mac');
+ok(!(held.json && held.json.retired === true), 'a held row is not a retired row and does not answer the no-op (got ' + held.status + ')');
+TAGS = ['cortex-desktop-v5.87.1-r35', 'stash-android-v1.0.13'];
+delete DOCUMENT.products.alhayat;
+
 if (reportGaps(harnessGaps)) failures++;
 console.log(failures ? '\n' + failures + ' FAILED' : '\n/version reads the document: one subrequest, the document\'s own row');
 process.exit(failures ? 1 : 0);
