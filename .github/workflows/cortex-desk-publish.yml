@@ -158,9 +158,14 @@ jobs:
               echo "::error::FAIL: publish-gate refused $TAG: an identity is missing, names another version or container, or the containers disagree about the build or the source commit. Nothing was published."; exit 1; }
           fi
           if [ "${VERIFY_ONLY:-}" = "true" ]; then
-            bash tools/release/publish-platforms.sh "$TAG" --repo "$GITHUB_REPOSITORY" --verify-only > /tmp/publish-gate.txt 2>&1 || rc=$?
+            bash tools/release/publish-platforms.sh "$TAG" --repo "$GITHUB_REPOSITORY" --verify-only ${ALLOW:+--allow-missing "$ALLOW"} > /tmp/publish-gate.txt 2>&1 || rc=$?
           else
-            bash tools/release/publish-platforms.sh "$TAG" --repo "$GITHUB_REPOSITORY" > /tmp/publish-gate.txt 2>&1 || rc=$?
+            # THE DECLARATION HAS TO REACH THE PUBLISHER. Measured 2026-12-23 on run 51289944489: allow_missing=mac
+            # wrote the release's platform set and then publish-platforms.sh, called without the flag, refused the
+            # release for exactly the gap the dispatch had declared - "REFUSED: cortex-desktop-v5.162.24 is missing
+            # mac and its own block says so". The one route out of that refusal is the flag, and this call did not
+            # pass it, so the declared-absence path could never publish.
+            bash tools/release/publish-platforms.sh "$TAG" --repo "$GITHUB_REPOSITORY" ${ALLOW:+--allow-missing "$ALLOW"} > /tmp/publish-gate.txt 2>&1 || rc=$?
           fi
           cat /tmp/publish-gate.txt
           # THE PUBLISHER'S 3 IS NOT THIS REPOSITORY'S 3. Here 3 means "the gate could not look"; the publisher's
