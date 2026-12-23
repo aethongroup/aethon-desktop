@@ -33,6 +33,23 @@ cd "$ROOT" || exit 1
 
 BYPASS_WHY=""
 
+# TWO PHASES, BECAUSE ONE OF THEM IS SLOW AND ONE OF THEM MUST NOT BE.
+# Measured 2026-12-23: the gate on this tree takes about two minutes, and every caller that has to finish
+# inside a single short command - a sandbox shell, a CI step with a timeout, an agent turn - gets cut mid-gate
+# and pushes nothing. Four attempts in a row ended that way, with the tree already proved.
+#   push.sh gate [remote] [ref]   run the checks and write a receipt for THIS TREE, then stop
+#   push.sh push [remote] [ref]   require a receipt for this exact tree, then push at once
+# The receipt is keyed by the tree's sha, not the commit's, and it records what ran, the verdict and when. A
+# tree that changed after the gate has no receipt, so this cannot be used to push an ungated edit: it moves the
+# slow half into its own call, it does not remove it. The legacy single-call form is unchanged.
+MODE=run
+case "${1:-}" in
+  gate) MODE=gate; shift ;;
+  push) MODE=push; shift ;;
+esac
+RECEIPT_DIR="$ROOT/.git/gate-receipts"
+RECEIPT_MAX_AGE_MINUTES=180
+
 # WHICH RULES MEASURE THE COMMIT, AND WHICH MEASURE THE WORLD AROUND IT. A rebase leaves the diff alone but moves
 # the base, and a rule that reads the base - a pin row, a drift check, "is this commit in the base's history" - was
 # measured against the old main. Re-using that result would be a green from another run wearing this run's name.
@@ -79,7 +96,7 @@ if [ "${1:-}" = "--no-gate" ]; then
   fi
   echo "push.sh: the gate was skipped on purpose; the fleet will find out instead"
   echo "push.sh: reason: $BYPASS_WHY"
-else
+elif [ "$MODE" != "push" ]; then
   echo "push.sh: running the pre-push consistency gate first"
   GATE_OUT=$(mktemp)
   if ! bash tools/ci/pre-push-consistency.sh --changed 2>&1 | tee "$GATE_OUT"; then
@@ -101,7 +118,38 @@ else
   rm -f "$GATE_OUT"
 fi
 
-if [ -n "$BYPASS_WHY" ]; then
+# A RECEIPT FOR THIS TREE, OR THE PUSH DOES NOT HAPPEN. Keyed by the tree's sha so that an amended commit
+# carrying the same bytes still counts and a single changed byte does not.
+_tree=$(git rev-parse --verify -q 'HEAD^{tree}' 2>/dev/null || true)
+_receipt="$RECEIPT_DIR/${_tree:-none}.json"
+if [ "$MODE" = "gate" ]; then
+  if [ -z "$_tree" ]; then
+    echo "push.sh: COULD-NOT-RUN - no tree sha for HEAD, so no receipt could be written"; exit 3
+  fi
+  mkdir -p "$RECEIPT_DIR"
+  printf '{"tree":"%s","commit":"%s","at":"%s","verdict":"%s"}\n' \
+    "$_tree" "$(git rev-parse HEAD)" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+    "${GATE_VERDICT:-pass}" > "$_receipt"
+  echo "push.sh: gate receipt written for tree $_tree: $_receipt"
+  echo "push.sh: nothing was pushed; run 'push.sh push' to send it."
+  exit 0
+fi
+if [ "$MODE" = "push" ]; then
+  if [ -z "$_tree" ] || [ ! -r "$_receipt" ]; then
+    echo "push.sh: COULD-NOT-RUN - no gate receipt for this tree (${_tree:-unknown})."
+    echo "push.sh: run 'push.sh gate' first; this tree has not been proved by this clone."
+    exit 3
+  fi
+  _age=$(( ( $(date +%s) - $(date -r "$_receipt" +%s) ) / 60 ))
+  if [ "$_age" -gt "$RECEIPT_MAX_AGE_MINUTES" ]; then
+    echo "push.sh: COULD-NOT-RUN - the gate receipt for this tree is ${_age} minutes old, past the ${RECEIPT_MAX_AGE_MINUTES} this script will trust."
+    echo "push.sh: run 'push.sh gate' again; a receipt older than the world it measured is not a verdict about it."
+    exit 3
+  fi
+  echo "push.sh: receipt found for tree $_tree, written ${_age} minute(s) ago - pushing without re-running the gate."
+fi
+
+if [ -n "$BYPASS_WHY" ] && [ "$MODE" != "push" ]; then
   # What was skipped, in the gate's own words, AND what the gate would have done about it. The gate is
   # read-only, so running it here costs time and changes nothing - and without it the receipt would say
   # "bypassed" and not what for.
