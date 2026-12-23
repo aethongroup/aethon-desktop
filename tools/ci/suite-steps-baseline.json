@@ -1,0 +1,273 @@
+{
+ "alhayat-room-parity.yml": {
+  "parity": 1
+ },
+ "alhayat-room-web-deploy.yml": {
+  "deploy": 1
+ },
+ "almahdy-android.yml": {
+  "android": 1
+ },
+ "apk-behind-site.yml": {
+  "behind": 2
+ },
+ "appgallery-shoot.yml": {
+  "shoot": 1
+ },
+ "build-id-invariant.yml": {
+  "invariant": 5
+ },
+ "console-drift.yml": {
+  "drift": 1
+ },
+ "cortex-android-build.yml": {
+  "android": 2
+ },
+ "cortex-desk-583-linux.yml": {
+  "linux": 1
+ },
+ "cortex-desk-584.yml": {
+  "build": 2
+ },
+ "cortex-desk-linux.yml": {
+  "linux": 1
+ },
+ "cortex-desk-mac.yml": {
+  "mac": 1
+ },
+ "cortex-stamp-invariant.yml": {
+  "stamp-twice": 1
+ },
+ "datum-tv-parity.yml": {
+  "parity": 1
+ },
+ "desktop-assemble-smoke.yml": {
+  "assemble": 1
+ },
+ "desktop-publish-draft.yml": {
+  "publish-draft": 1
+ },
+ "desktop-release.yml": {
+  "linux": 2,
+  "windows": 1
+ },
+ "dl-route-tests.yml": {
+  "families": 10
+ },
+ "dl-route-watch.yml": {
+  "watch": 1
+ },
+ "dl-worker-deploy.yml": {
+  "deploy": 3
+ },
+ "dl-worker-push-deploy.yml": {
+  "deploy": 2,
+  "tests": 9
+ },
+ "downloads-page.yml": {
+  "deploy": 3,
+  "edge": 2,
+  "page": 3
+ },
+ "eon-android-build.yml": {
+  "android": 2
+ },
+ "feed-freshness.yml": {
+  "fresh": 1
+ },
+ "ferry-apk-open-check.yml": {
+  "open": 1
+ },
+ "ferry-desktop-open-check.yml": {
+  "linux-appimage": 1,
+  "linux-deb": 1
+ },
+ "forge-android.yml": {
+  "android": 2
+ },
+ "forge-desktop2.yml": {
+  "installers": 1,
+  "publish": 1
+ },
+ "hygiene-checks.yml": {
+  "gate-rules": 31,
+  "touched": 9
+ },
+ "hygiene-full.yml": {
+  "record": 1,
+  "selftest-suites": 1
+ },
+ "i18n-half-strings.yml": {
+  "half-strings": 1
+ },
+ "i18n-source-gate.yml": {
+  "gate": 4
+ },
+ "ident-android.yml": {
+  "build": 2
+ },
+ "ident-console-deploy.yml": {
+  "deploy": 2
+ },
+ "ident-desktop-release.yml": {
+  "build": 1
+ },
+ "lift-press-tests.yml": {
+  "lift": 1
+ },
+ "lucid-build-android.yml": {
+  "android": 4
+ },
+ "lucid-chat-chain.yml": {
+  "chain": 3
+ },
+ "lucid-control-gate.yml": {
+  "control": 2
+ },
+ "lucid-desktop.yml": {
+  "guard": 1
+ },
+ "lucid-gate-tests.yml": {
+  "gate-tests": 22
+ },
+ "lucid-notebook.yml": {
+  "grounding": 3
+ },
+ "lucid-signin-gate.yml": {
+  "signin": 1
+ },
+ "lucid-signin-return-stub.yml": {
+  "stub": 2
+ },
+ "lucid-site-guard.yml": {
+  "guard": 2
+ },
+ "lucid-web-deploy.yml": {
+  "deploy": 5
+ },
+ "nur-android.yml": {
+  "android": 2
+ },
+ "orion-android.yml": {
+  "android": 3
+ },
+ "prism-android-arabic-gate.yml": {
+  "arabic": 1
+ },
+ "prism-build-desktop.yml": {
+  "prepare": 1
+ },
+ "prism-workflow-hygiene.yml": {
+  "probe-guards": 1
+ },
+ "redline-win-installer.yml": {
+  "win": 1
+ },
+ "release-payload.yml": {
+  "payload": 1
+ },
+ "retired-eon-apk-1122.yml": {
+  "gate": 1
+ },
+ "sentrix-215.yml": {
+  "build": 4
+ },
+ "sentrix-216.yml": {
+  "build": 4
+ },
+ "sentrix-220.yml": {
+  "build": 4
+ },
+ "sentrix-221.yml": {
+  "build": 4
+ },
+ "sentrix-222.yml": {
+  "build": 4
+ },
+ "sentrix-223.yml": {
+  "build": 4
+ },
+ "sentrix-224.yml": {
+  "build": 4
+ },
+ "sentrix-225.yml": {
+  "build": 4
+ },
+ "sentrix-226.yml": {
+  "build": 4
+ },
+ "sentrix-227.yml": {
+  "build": 5
+ },
+ "sentrix-228.yml": {
+  "build": 5
+ },
+ "sentrix-desk-213.yml": {
+  "build": 3
+ },
+ "sentrix-desk-214.yml": {
+  "build": 3
+ },
+ "sentrix-desk-2210.yml": {
+  "build": 3
+ },
+ "sentrix-desk-2211.yml": {
+  "build": 3
+ },
+ "sentrix-desk-2212.yml": {
+  "build": 3
+ },
+ "sentrix-desk-2213.yml": {
+  "build": 3
+ },
+ "sentrix-desk-2216.yml": {
+  "build": 6
+ },
+ "sentrix-desk-229.yml": {
+  "build": 3
+ },
+ "stash-android-emu.yml": {
+  "emu": 1
+ },
+ "stash-build.yml": {
+  "build": 2
+ },
+ "styled-prism-1021.yml": {
+  "build": 1
+ },
+ "styled-prism-1022.yml": {
+  "build": 1
+ },
+ "styled-prism-1023.yml": {
+  "build": 1
+ },
+ "styled-prism-1029.yml": {
+  "build": 1
+ },
+ "styled-prism-1034.yml": {
+  "build": 1
+ },
+ "styled-sentrix-210.yml": {
+  "build": 2
+ },
+ "styled-sentrix-211.yml": {
+  "build": 2
+ },
+ "styled-sentrix-212.yml": {
+  "build": 2
+ },
+ "surface-provenance.yml": {
+  "provenance": 2
+ },
+ "translation-worker-deploy.yml": {
+  "publish": 2
+ },
+ "workflow-hygiene.yml": {
+  "no-version-writes": 1,
+  "pin-wiring": 3,
+  "pipefail-empty": 1,
+  "publish-gate": 2,
+  "publisher-call-sites": 2,
+  "tree-check": 1
+ }
+}

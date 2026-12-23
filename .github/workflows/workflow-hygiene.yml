@@ -2580,6 +2580,19 @@ jobs:
         run: node tools/release/workflow-shell-syntax.mjs --self-test
       - name: Every shell block parses, or this push's broken ones are named
         run: python3 tools/ci/gate-vs-base.py workflow-shell-syntax/workflow-shell-syntax.mjs node tools/release/workflow-shell-syntax.mjs
+      # A SUITE BELOW A RED STEP IS A SUITE THAT NEVER RUNS, AND A SKIP DOES NOT SHOUT. Measured 2026-12-23:
+      # two suites were wired into LUCID gate tests and the run recorded both as SKIPPED, because they sat
+      # below a step that is red on main - a green-looking run with two suites that never ran, which is the
+      # same defect they were written to catch. This names the rule once and counts the fleet: a suite that
+      # must never be skipped sits above anything in its job that can be red, or carries if: ${{ !cancelled() }}.
+      # It is a ratchet, not a verdict: the baseline records where the fleet stands, a job may only improve,
+      # and a new or worsened one fails here with the workflow, the job and both numbers. --selftest plants a
+      # hidden suite and a suite that runs anyway, so this cannot pass by failing to look.
+      - name: No suite step sits where a red step above it can hide it
+        if: ${{ !cancelled() }}
+        run: |
+          python3 tools/ci/suite-steps-can-be-skipped.py --selftest
+          python3 tools/ci/suite-steps-can-be-skipped.py
 
   report-red:
     name: Publish a red receipt (files an issue)
