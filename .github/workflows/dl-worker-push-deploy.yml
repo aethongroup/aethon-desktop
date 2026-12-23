@@ -396,6 +396,14 @@ jobs:
           grep -q 'name = "aethon-dl"' wrangler.toml || { echo "FAIL: wrangler.toml does not deploy the worker the routes live on"; exit 1; }
           bash "$GITHUB_WORKSPACE/tools/release/wrangler3.sh" deploy --assets ./public 2>&1 | tail -8
           bash "$GITHUB_WORKSPACE/tools/release/wrangler3.sh" deploy -c wrangler.datum-dl.toml 2>&1 | tail -8
+          # THE MARKER THE ROLLBACK READS. Without it the rollback step, which has `if: failure()`, cannot tell a
+          # deploy that happened and then failed its readback from a run that never deployed at all. Measured
+          # 2026-12-23 on run 51232523856: the rules generation failed before this step, nothing was deployed,
+          # and the rollback step still printed "the readback failed, so the router is going back to the version
+          # that was serving before this push" and "the post-deploy readback failed on c0f4fe37, so production
+          # serves an older router than main". Production had not changed. A sentence like that sends someone to
+          # production at five in the morning to look at a change that never happened.
+          touch "$RUNNER_TEMP/deployed"
           sleep 5
 
       - name: The live workers' vars are compared against the configs that were just deployed
@@ -637,6 +645,14 @@ jobs:
         working-directory: tools/release/datum-dl-worker
         run: |
           set -uo pipefail
+          # NOTHING DEPLOYED, NOTHING TO ROLL BACK. This step runs on `if: failure()`, which fires for any earlier
+          # step - including the ones that run before the deploy. The deploy writes $RUNNER_TEMP/deployed only
+          # after both script names have been deployed, so its absence is the fact that production was never
+          # touched, and the honest thing to say is that, not a rollback narration.
+          if [ ! -f "$RUNNER_TEMP/deployed" ]; then
+            echo "nothing was deployed in this run, so there is nothing to roll back - the steps above failed before the deploy, and production was not changed by them"
+            exit 0
+          fi
           OUTCOME="rolled back"
           echo "the readback failed, so the router is going back to the version that was serving before this push"
           if [ -n "${PREV_AETHON:-}" ]; then
