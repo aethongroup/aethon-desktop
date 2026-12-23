@@ -1300,5 +1300,20 @@
       }
     }
   },
-  "_note_fields": "How a number is written down. `bump.fields` lists every field in `version_from` that names the same payload; the first is the number itself and the rest are labels derived from it (a string such as alhayat-room's webVersion, or an integer such as datum-tv's versionCode). Fields not listed here are left alone on purpose - an APK's versionName and sha256 describe a published binary, not the payload being cut. Swept 2026-12-20 across every product with a version_from: alhayat-room and datum-tv name the payload twice; ident, cortex and prism carry only `version` in their source file and derive the rest through their build; lucid and forge could not be checked because their version files are not in the sparse checkout this sweep ran in, and are therefore unverified rather than clean."
+  "_note_fields": "How a number is written down. `bump.fields` lists every field in `version_from` that names the same payload; the first is the number itself and the rest are labels derived from it (a string such as alhayat-room's webVersion, or an integer such as datum-tv's versionCode). Fields not listed here are left alone on purpose - an APK's versionName and sha256 describe a published binary, not the payload being cut. Swept 2026-12-20 across every product with a version_from: alhayat-room and datum-tv name the payload twice; ident, cortex and prism carry only `version` in their source file and derive the rest through their build; lucid and forge could not be checked because their version files are not in the sparse checkout this sweep ran in, and are therefore unverified rather than clean.",
+  "version_series": {
+    "_note": "Which platforms of a product are cut on their own lane, so their version is not a number the product's other platforms are ever meant to reach. Written 2026-12-23 after version_parity reported 30 disagreeing rows, six of which compared two different series and were the check's error rather than a product's: nur's phone cut and its desktop legs are two cuts of two lanes, and the room's APK takes its version from the page at cut time while the room's desktop legs climb their own series. A platform named here is compared only with the other platforms of its own series, and the parity block names it as a separate series instead of a lagging row. It is NOT an exemption from a gap inside a series: a desktop leg behind another desktop leg is still a problem, and this file grants nothing to cortex or ident, whose rows are real drift. The reasons below are the ones already recorded in version-parity-known-red.json, which is where they were first written down.",
+    "nur": {
+      "independent": [
+        "android"
+      ],
+      "reason": "The product declares no version source at all, so tree-version.sh SKIPS it on every leg and the number is checked against nothing: the phone package is cut on its own lane and the desktop legs climb separately. Declared 2026-12-23; the underlying gap - a product with no version source - is still open and is not fixed by this line."
+    },
+    "alhayat-room": {
+      "independent": [
+        "android"
+      ],
+      "reason": "The APK takes its version from the page at cut time (webVersion in app/version.json) while the desktop release takes `version`, and no android workflow calls tree-version.sh, so the two legs read different files. Declared 2026-12-23."
+    }
+  }
 }

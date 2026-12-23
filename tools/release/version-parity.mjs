@@ -255,15 +255,53 @@ export const vcmp = (a, b) => {
   return 0;
 };
 
-export function parityFromRows(products, rows = PRODUCT_ROWS) {
+/* A PRODUCT'S PLATFORMS ARE NOT ALWAYS ONE SERIES.
+ *
+ * Measured 2026-12-23: the parity block reported 30 rows disagreeing, and six of them compared two things that
+ * were never meant to meet. NUR's phone package is cut on its own lane while its desktop legs climb separately,
+ * and the room's APK takes its version from the page at cut time (webVersion) while the room's desktop release
+ * takes `version` - so a row "nur/windows 1.0.16 is behind nur/android 1.0.17" is not a product wearing two
+ * versions, it is two series at two numbers. A check that cries wolf six times out of thirty is a check people
+ * learn to ignore, which costs the real rows it exists to find.
+ *
+ * The declaration is tools/release/products.json's `version_series`: the platforms of a product that are cut on
+ * their own lane. It is read here rather than kept as a second opinion, the same way the retired prefixes are.
+ * It is not an exemption from a gap INSIDE a series: a desktop leg behind another desktop leg is still a
+ * problem, and a product not named there is compared exactly as before.
+ */
+const SERIES_DECL = (() => {
+  try {
+    const doc = JSON.parse(readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), 'products.json'), 'utf8'));
+    const out = {};
+    for (const [product, v] of Object.entries(doc.version_series || {})) {
+      if (product.startsWith('_')) continue;
+      const ind = (v && v.independent) || [];
+      if (ind.length) out[product] = new Set(ind);
+    }
+    return out;
+  } catch { return {}; }
+})();
+
+export function parityFromRows(products, rows = PRODUCT_ROWS, seriesDecl = SERIES_DECL) {
   const problems = [];
+  const series = [];
   let checked = 0;
   for (const [product, platforms] of Object.entries(products || {})) {
     if (!platforms || typeof platforms !== 'object') continue;
-    const seen = rows.filter((os) => platforms[os] && platforms[os].version)
+    const all = rows.filter((os) => platforms[os] && platforms[os].version)
       .map((os) => ({ os, version: platforms[os].version, held: (platforms[os].held && platforms[os].held.version) || null }));
-    if (!seen.length) continue;
+    if (!all.length) continue;
     checked += 1;
+    const own = (seriesDecl && seriesDecl[product]) || null;
+    const seen = own ? all.filter((r) => !own.has(r.os)) : all;
+    const apart = own ? all.filter((r) => own.has(r.os)) : [];
+    // The platforms on their own lane are reported beside the product as a separate series, with their own
+    // numbers, so a reader can still see them - they are simply not a version the other legs are held to.
+    if (apart.length) {
+      series.push({ product, platforms: apart.map((r) => `${r.os} ${r.version}`).join(', '),
+                    versions: [...new Set(apart.map((r) => r.version))] });
+    }
+    if (!seen.length) continue;
     const versions = [...new Set(seen.map((r) => r.version))];
     if (versions.length < 2) continue;
     const orderable = seen.filter((r) => numeric(r.version));
@@ -282,7 +320,8 @@ export function parityFromRows(products, rows = PRODUCT_ROWS) {
     });
   }
   const unexplained_count = problems.filter((pr) => pr.unexplained.length).length;
-  return { products_checked: checked, count: problems.length, unexplained_count, problems };
+  return { products_checked: checked, count: problems.length, unexplained_count, problems,
+           ...(series.length ? { separate_series: series } : {}) };
 }
 
 /* A PRODUCT THAT MOVED MUST NOT LAND SPLIT.
@@ -495,6 +534,41 @@ if (!isMain) {
     }
     if ((pr.lagging || []).some((r) => r.version === '2.2.64')) {
       failures.push('a build id became the top version and made a real version look lagging: ' + JSON.stringify(pr));
+    }
+  }
+
+  // A ROW THAT COMPARES TWO SERIES IS NOT A PRODUCT WEARING TWO VERSIONS. Measured 2026-12-23: nur's phone
+  // cut and its desktop legs are two lanes, and the room's APK takes its version from the page at cut time.
+  // Both ways are tested, because a rule that silences a row without its declaration would be the fault.
+  {
+    const nurRows = { nur: { windows: { version: '1.0.16' }, linux: { version: '1.0.16' }, 'linux-deb': { version: '1.0.16' },
+                             mac: { version: '1.0.16' }, 'mac-intel': { version: '1.0.16' }, android: { version: '1.0.17' } } };
+    const undeclared = parityFromRows(nurRows, PRODUCT_ROWS, {});
+    if (undeclared.count !== 1 || undeclared.problems[0].lagging.length !== 5) {
+      failures.push('a declared-series product without its declaration was not reported as split: ' + JSON.stringify(undeclared.problems));
+    }
+    const declared = parityFromRows(nurRows, PRODUCT_ROWS, { nur: new Set(['android']) });
+    if (declared.count !== 0) {
+      failures.push('nur was still reported split across its two lanes with the declaration in place: ' + JSON.stringify(declared.problems));
+    }
+    if (!(declared.separate_series || []).some((x) => x.product === 'nur' && /android 1\.0\.17/.test(x.platforms))) {
+      failures.push('the phone lane left the comparison without being named as its own series: ' + JSON.stringify(declared.separate_series));
+    }
+    // The declaration must not silence a gap INSIDE the desktop series: the room's mac legs are behind its own
+    // windows legs, and that stays a problem naming exactly those two rows.
+    const room = parityFromRows({ 'alhayat-room': { windows: { version: '1.5.82' }, linux: { version: '1.5.82' },
+                                                    'linux-deb': { version: '1.5.82' }, mac: { version: '1.5.75' },
+                                                    'mac-intel': { version: '1.5.75' }, android: { version: '1.5.148' } } },
+                                PRODUCT_ROWS, { 'alhayat-room': new Set(['android']) });
+    const roomLag = room.problems[0] ? room.problems[0].lagging.map((r) => r.os) : [];
+    if (room.count !== 1 || roomLag.join(',') !== 'mac,mac-intel') {
+      failures.push('the room\'s own desktop legs behind each other were not reported once the APK left the comparison: ' + JSON.stringify(room.problems));
+    }
+    // And a product the declaration does not name is compared exactly as before.
+    const cortex = parityFromRows({ cortex: { windows: { version: '5.162.24' }, mac: { version: '5.162.21' }, android: { version: '5.162.23' } } },
+                                  PRODUCT_ROWS, { nur: new Set(['android']) });
+    if (cortex.count !== 1 || cortex.problems[0].lagging.length !== 2) {
+      failures.push('a product outside the declaration changed shape: ' + JSON.stringify(cortex.problems));
     }
   }
 
