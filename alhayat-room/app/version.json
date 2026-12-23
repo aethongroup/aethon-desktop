@@ -1,9 +1,9 @@
 {
- "version": "1.5.143",
- "webVersion": "1.5.143",
+ "version": "1.5.144",
+ "webVersion": "1.5.144",
  "date": "2026-12-23",
  "notes": {
-  "ar": "إنشاء الحساب بقى شغال تاني. الرقم اللي الباسورد بيتشفر بيه كان فوق الحد اللي السيرفر بيقبله، فبقى عند الحد بالظبط، ومعاه مفتاح سري مش متخزن مع الحسابات.",
-  "en": "Creating an account works again. The PIN was hashed above the server's hard limit, so it now sits exactly at that limit, with a secret that is never stored beside the accounts."
+  "ar": "الكومنت اللي جنب الباك-أوف كان بيقول ٦ ساعات والرقم ٣ - اتصلّح، والفحص بتاع الكادنس بقى بيشتغل في البيلد.",
+  "en": "The comment beside the update backoff said six hours and the number was three; corrected, and the cadence self-test now runs in the build."
  }
 }

@@ -1160,6 +1160,14 @@ jobs:
           grep -q '^PASS: walked' /tmp/packaged-requires-windows.log || { echo "FAIL: the walk over the packaged scripts reported nothing checked"; exit 1; }
           node "$GITHUB_WORKSPACE/tools/desktop/shell/check-package-opens.mjs" --selftest
           node "$GITHUB_WORKSPACE/tools/desktop/shell/check-package-opens.mjs" "$GITHUB_WORKSPACE/work/app/rb" --lane desktop-release-windows
+      # THE CADENCE IS A CHECK NOBODY RAN ON EVERY PUSH. tools/desktop/shared/update-check.cjs carries the
+      # four-hour floor, the ETag, the 429-is-not-retried rule and the backoff, with seventeen planted cases in its
+      # own --self-test - and no workflow invoked it. A check that only runs when somebody remembers is the shape
+      # this fleet spent 2026-12-23 removing. One line, before the build, so a broken cadence stops the package
+      # rather than shipping inside it.
+      - name: The update cadence still refuses what it is supposed to refuse
+        run: node tools/desktop/shared/update-check.cjs --self-test
+
       - name: The update file electron-updater reads, built from the installer itself
         shell: bash
         run: |

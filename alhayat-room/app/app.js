@@ -2417,7 +2417,7 @@ function boot() {
       scheduleUpdateCheck(UPDATE_EVERY_MS);
     } catch {
       updateFails = Math.min(updateFails + 1, 4);
-      scheduleUpdateCheck(UPDATE_EVERY_MS * Math.pow(2, updateFails));   // 6 h, 12 h, 24 h, 48 h
+      scheduleUpdateCheck(UPDATE_EVERY_MS * Math.pow(2, updateFails));   // 3 h, 6 h, 12 h, 24 h - the base is UPDATE_EVERY_MS, and it is three hours, not six
     }
   }
   scheduleUpdateCheck(UPDATE_EVERY_MS);
