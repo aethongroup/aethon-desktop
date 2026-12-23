@@ -472,6 +472,17 @@ jobs:
             gh release upload "$TAG" -R aethongroup/redline-downloads redline/out/*
           else
             gh release create "$TAG" -R aethongroup/redline-downloads --draft --title "REDLINE $TAG" --notes-file notes.md redline/out/*
+            # A DECLARED GAP NEEDS A PLATFORM SET, WRITTEN FROM THE ASSETS. publish-platforms.sh publishes a
+            # release with a platform absent only when the release's own platform-set block names that platform
+            # missing - and until 2026-12-23 nothing wrote the block on this path, so a cut with allow_missing=mac
+            # was refused with "WAITING: ... is missing mac and its body carries no platform set at all. Nothing
+            # was published." annotate-platforms.sh is the same reader the publisher uses: one rule, one writer,
+            # and it reads what is on the release rather than what the dispatch intended.
+            if [ -n "${{ inputs.allow_missing }}" ]; then
+              bash tools/release/annotate-platforms.sh "$TAG" --repo aethongroup/redline-downloads \
+                || { echo "FAIL: the platform set could not be written onto $TAG, so nothing was published and the gap stays unnamed"; exit 1; }
+              echo "the platform set on $TAG is written from its own assets, and it names ${{ inputs.allow_missing }} missing"
+            fi
             # Published by the one script that counts the family, against the repository the release actually lives
             # in. The family is named rather than read from the tag: this repository publishes its desktop release
             # under the plain v<version>, so there is no prefix to read one out of.
