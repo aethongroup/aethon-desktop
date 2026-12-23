@@ -76,9 +76,11 @@ permissions:
   actions: write
 
 concurrency:
-  # The same group dl-worker-deploy.yml uses: one worker, one deploy at a time. Keyed on the worker rather
-  # than the ref, because a hand dispatch and a push deploy of the same worker are the same resource even
-  # when they come from different refs.
+  # Its own group, and no longer shared with dl-worker-deploy.yml: that group's tie-break is "the newest
+  # arrival wins and the previously pending run is cancelled", so on 2026-12-23 every hand dispatch of the
+  # worker deploy was evicted by the next push to main and none of them ever started. A push deploy still
+  # never evicts another push deploy, which is what this group is for. Keyed on the worker rather than the
+  # ref, because two pushes of the same worker are the same resource even from different refs.
   # Not cancelled by a newer arrival, on purpose: false, and it has to match dl-worker-deploy.yml,
   # which shares this group. A true on either side would cancel the other's running deploy - a push
   # would kill a scheduled deploy of the same worker and take its readback evidence with it. The

@@ -60,7 +60,18 @@ concurrency:
   # the same static rules from the same feed. The duplicate asks are cut at the call sites instead, by
   # tools/release/ask-router-deploy.sh, which does not ask when a deploy for the same commit is already in
   # flight.
-  group: dl-worker-aethon-dl
+  # ITS OWN GROUP, NOT THE PUSH DEPLOY'S. Measured 2026-12-23: dl-worker-deploy sat on a shared group with
+  # dl-worker-push-deploy.yml and every dispatch was cancelled while it was still pending - 51261924136,
+  # 51264306570 and 51265362926 among them - because GitHub keeps one in-progress and one pending run per
+  # group and CANCELS THE PREVIOUSLY PENDING one when a newer arrival joins. On a main that moves every 30
+  # to 90 seconds the push deploy is always the newer arrival, so a hand dispatch or a cron run could not
+  # start at all: the worker went three hours without the deploy that was asked for three times, and the
+  # retired alhayat route answered 404 to installed clients for that whole window. cancel-in-progress was
+  # false on both sides and that was not the problem; the tie-break was.
+  # The cost of splitting: these two can now overlap, and an older deploy finishing last would leave the
+  # worker on an older commit. Both workflows verify what they deployed and print it, so that shows up as a
+  # failed readback rather than silently, and the deploy itself is idempotent per commit.
+  group: dl-worker-aethon-dl-asked
   cancel-in-progress: false
 env:
   DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
