@@ -38,3 +38,15 @@ replaces this value under the same name and no workflow changes.
 When a step needs less than the fleet already has, the name says what the step needs and this file says
 what the value can do. When the two disagree, the disagreement is written here rather than left for
 someone to discover by reading a workflow that looks harmless.
+
+## 2026-12-23: `SITE_READ_TOKEN` is dead, and has no readers
+
+`SITE_READ_TOKEN` was rejected at 2026-12-16 07:08:29Z and never recovered; `alhayat-pointer-watch.yml`
+carries the switch to `RELEASE_TOKEN` with the runs that show it. A code search across every repository in
+the account on 2026-12-23 finds no workflow that reads it: the only remaining mentions are this file, that
+comment, and the probe registry. A secret with no reader is not a fallback, it is the next person's
+mistake, so its removal from the repository secrets was requested on 2026-12-23. The settings page
+answered "You can't perform that action at this time", so the deletion is still outstanding and needs a
+session with sudo; the value is dead either way. The gap described above is closed in practice: the job
+that named this secret reads `RELEASE_TOKEN`, which the probe proves reads `aethongroup/bench-alhayat`
+(run 51218485860, 2026-12-23).
