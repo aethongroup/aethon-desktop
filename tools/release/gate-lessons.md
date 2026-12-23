@@ -5924,3 +5924,24 @@ happened weeks ago and none of tonight's confusing proof rows would have been re
 Neither is built yet. Both are written down here with the incident as the evidence, and they are picked up after
 the post-merge proof run reports - the order matters, because a check that compares harnesses is only worth
 trusting once the merged harness has produced a row of its own.
+
+## A comment between backslash continuations ends the command (2026-12-23)
+
+A merge resolution put four comment lines after `sudo env GITHUB_TOKEN="$GITHUB_TOKEN" \` in ORION's
+`android-proof.yml`. The build then failed with `E: Root privileges needed!` (run 51229028013, step 10) - a red
+that read like the harness still not working on main and was in fact the merge: the backslash-newline was removed,
+the rest of the line became a comment, `sudo env GITHUB_TOKEN=...` ran as a command with nothing to run, the three
+assignments executed as the plain user, and `bash build/build.sh` was never elevated.
+
+The lint, to build with the other two checks: flag a comment line immediately following a line whose last
+non-space character is a backslash, in any shell script or workflow `run:` block. It would have caught this before
+the push. A second shape belongs in the same lint because it fails just as silently: **a continuation whose
+following line is blank** ends the command the same way, and nothing about the file looks wrong.
+
+Two things to remember about why it survived review: the YAML parsed (it is a valid string), `bash -n` passed (a
+command ending early is not a syntax error), and the diff read correctly to a person looking at a conflict. Only a
+run that needed root could see it.
+
+And the sentence worth keeping from the same night: the shell-pin row read **current** on the merged tree for the
+first time - "the deployment still says b8f03990e3d2, which is what this tree carries". The pin was never wrong;
+the tree it was being compared against had never been merged.
