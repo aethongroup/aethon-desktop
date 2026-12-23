@@ -192,14 +192,33 @@ async function updateCheck(opts) {
   ipcMain.handle('update:check', (_e, opts) => updateCheck(opts));
 
   ipcMain.handle('update:apply', async () => {
-    const info = await updateCheck({ manual: true });
-    if (!info.available) return { ok: false, reason: 'none' };
+    /* THE PRESS IS RECORDED BEFORE ANYTHING ELSE HAPPENS. Measured 2026-12-23 on the 2.2.85 -> 2.2.86 proof
+       (run 51275573207): a person pressed Update now, the app exited inside a second, and the log's last line
+       was the offer it had printed minutes earlier - so nobody could say whether the press reached this
+       handler, whether the download started, or whether the app died on the way in. Everything below this
+       line is now a stage in the log, in the order it happens, and the return value says which stage ended
+       it. A press that produces no line at all is a press that never arrived, which is a different bug from
+       one that arrived and failed, and the file has to be able to tell them apart. */
+    identUpdateLog('apply: the page asked for an update');
+    let info;
+    try {
+      info = await updateCheck({ manual: true });
+    } catch (e) {
+      const m = String((e && e.message) || e);
+      identUpdateLog('apply: the check before the download failed: ' + m);
+      return { ok: false, reason: 'check failed: ' + m };
+    }
+    identUpdateLog('apply: the check answered ' + JSON.stringify({ available: !!info.available, version: info.version || '', file: info.file || '' }));
+    if (!info.available) { identUpdateLog('apply: nothing to install, so the press ended here'); return { ok: false, reason: 'none' }; }
     const name = (info.file || 'aethon-update').replace(/[^\w.\-]/g, '_');
     const dest = path.join(app.getPath('temp'), name);
     try {
       send(0);
-      identUpdateLog('downloading ' + info.url);
+      identUpdateLog('downloading ' + info.url + ' to ' + dest);
       await downloadFile(info.url, dest, send);
+      let dsize = 0;
+      try { dsize = fs.statSync(dest).size; } catch (e) {}
+      identUpdateLog('downloaded ' + dsize + ' bytes');
       send(100);
       if (info.sha256) {
         let want = '';
@@ -244,11 +263,13 @@ async function updateCheck(opts) {
            exits and releases its exe, runs the installer with /wait and /S, writes the installer's exit code
            down beside it, then starts the app again itself. */
         try {
+          identUpdateLog('handing the install to the shared handoff: ' + dest);
           applyWindowsUpdate({
             installerPath: dest,
             appPath: process.execPath,
             log: (m) => { try { identUpdateLog(m); } catch (e) {} },
           });
+          identUpdateLog('the handoff is running; this process quits in 600 ms');
           setTimeout(() => app.quit(), 600);
           return { ok: true, restarting: true };
         } catch (e) {
@@ -270,7 +291,9 @@ async function updateCheck(opts) {
       await shell.openPath(dest);
       return { ok: true, manual: true };
     } catch (e) {
-      return { ok: false, reason: String(e && e.message) };
+      const m = String((e && e.message) || e);
+      identUpdateLog('apply: FAILED at the download stage: ' + m);
+      return { ok: false, reason: m };
     }
   });
 }
@@ -279,4 +302,8 @@ function logStartup(version, platform) {
   identUpdateLog('start ' + ((app && typeof app.getName === 'function' && app.getName()) || 'DATUM') + ' ' + version + ' build ' + (process.env.BUILD_ID || 'unlabelled') + ' on ' + platform);
 }
 
-module.exports = { install, updateOs, cmpVer, logStartup };
+/* The shell's own exits, recorded by the same log as the updater's: one file answers 'what happened' without
+   asking a person to reconstruct it from three consoles. */
+function noteQuit(why) { try { identUpdateLog('quit: ' + why); } catch (e) {} }
+
+module.exports = { install, updateOs, cmpVer, logStartup, noteQuit };

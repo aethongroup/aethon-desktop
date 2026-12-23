@@ -104,7 +104,7 @@ async function start() {
     stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true,
   });
   let log = ''; for (const s of [child.stdout, child.stderr]) s.on('data', (d) => { log = (log + d).slice(-4000); });
-  child.on('exit', (c) => { if (!app.isQuitting) { dialog.showErrorBox('IDENT engine stopped', 'Exit code ' + c + '\n' + log); app.quit(); } });
+  child.on('exit', (c) => { if (!app.isQuitting) { try { require('./updater').noteQuit('the engine child exited with code ' + c + ', so the app quits'); } catch (x) {} dialog.showErrorBox('IDENT engine stopped', 'Exit code ' + c + '\n' + log); app.quit(); } });
   await waitHealth(port);
 }
 async function createWindow() {
@@ -147,6 +147,7 @@ if (!lock) app.quit(); else {
     try { require('./updater').logStartup(app.getVersion(), process.platform + '-' + process.arch); } catch (e) {}
     try { await start(); await createWindow(); } catch (e) { dialog.showErrorBox('IDENT could not start', String(e.message || e)); app.quit(); } });
   app.on('before-quit', (e) => {
+    try { require('./updater').noteQuit('before-quit: the app is leaving' + (engineStopped ? ' (engine already stopped)' : '')); } catch (x) {}
     app.isQuitting = true;
     /* The engine is a child process, and it holds the port the window talks to. Quitting used to send it a
        signal and exit straight away, which on a slow machine - or on any machine when the child is busy -
@@ -162,5 +163,9 @@ if (!lock) app.quit(); else {
     try { child.kill(); } catch (x) { leave(); }
     setTimeout(leave, 3000).unref();
   });
-  app.on('window-all-closed', () => app.quit());
+  /* A SILENT EXIT IS THE HARDEST STATE TO DIAGNOSE, and on 2026-12-23 the 2.2.85 self-update proof hit exactly
+     that: the app exited inside a second of a press and the updater's log said nothing after the offer, so
+     nobody could tell a quit from a crash from a kill. Every route out of this process now writes one line
+     before it goes. */
+  app.on('window-all-closed', () => { try { require('./updater').noteQuit('window-all-closed: the last window closed, so the app quits'); } catch (e) {} app.quit(); });
 }

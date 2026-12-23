@@ -248,7 +248,13 @@ function Press-ByKeyboard {
 
 $spec = Get-Content -Raw -LiteralPath $ControlsPath | ConvertFrom-Json
 $specJs = @{
-  controls          = @($spec.controls | ForEach-Object { @{ product = $_.product; selector = $_.selector } })
+  # THE ROW FOR THIS APP GOES FIRST. Every product's in-page card uses the same selector
+  # (#aethonOtaCard [data-now]), so a table ordered by product name reports whichever product is listed first -
+  # measured on run 51275573207, where the IDENT proof pressed IDENT's own card and recorded
+  # "pressed: product FORGE". The click was right and the label was wrong, which is worse than either: the
+  # report named a product that was not even running. Sorting by match to the label under test makes the row
+  # that the app under test ships the one that names the press.
+  controls          = @($spec.controls | Sort-Object -Property @{ Expression = { if ($_.product -eq $Label) { 0 } else { 1 } } } | ForEach-Object { @{ product = $_.product; selector = $_.selector } })
   bridges           = @($spec.bridges | ForEach-Object { @{ product = $_.product; global = $_.global } })
   genericText       = [string]$spec.genericText
   genericContainers = [string]$spec.genericContainers
