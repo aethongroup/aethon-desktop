@@ -4,6 +4,11 @@ command -v jq >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no jq on this machine, s
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 bash "$(dirname "$0")/../../tools/ci/require-binaries.sh" --no-install gh \
   || { echo "CANNOT MEASURE: this gate cannot measure anything without gh, and that is not a verdict on the deploy"; exit 3; }
+# curl is read at line 447 to fetch the feed, with its failure swallowed so an unreadable feed is a
+# COULD-NOT-RUN rather than a wrong answer - and a swallowed failure is exactly the shape that reads a
+# number out of a tool nobody checked was there. Asserted here so the swallow cannot hide an absence.
+bash "$(dirname "$0")/../../tools/ci/require-binaries.sh" --no-install curl \
+  || { echo "CANNOT MEASURE: no curl on this machine, so the feed cannot be read and this deploy asserts nothing"; exit 3; }
 # Deploy PRISM's web build and publish the file the download router reads, in one command.
 #
 # Why this exists: prism/web answered 404 for a whole release cycle because publishing
