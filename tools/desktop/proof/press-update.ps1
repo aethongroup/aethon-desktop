@@ -80,6 +80,16 @@ function Log-Says([string]$path, [string]$pattern) {
   try { return [bool](Select-String -LiteralPath $path -Pattern $pattern -Quiet -ErrorAction SilentlyContinue) } catch { return $false }
 }
 
+# The line itself, not a yes/no, so the log can quote what the app actually said about the offer.
+function Log-OfferLine([string]$path, [string]$pattern) {
+  if (-not $path -or -not (Test-Path -LiteralPath $path)) { return $null }
+  try {
+    $hit = Select-String -LiteralPath $path -Pattern $pattern -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (-not $hit) { return $null }
+    return ([string]$hit.Line).Trim()
+  } catch { return $null }
+}
+
 # ---- the page, over the debugging port ------------------------------------------------------------
 $script:sock = $null
 function Connect-Page {
@@ -628,17 +638,13 @@ function Press-DialogWin32 {
 }
 
 # ---- 1. wait for an offer --------------------------------------------------------------------------
-$offerPattern = 'offering |available version|lists .*; this build is|update: available'
-$deadline = (Get-Date).AddSeconds($WaitOfferSeconds)
-$pressed = $null
-$pressedHow = ''
-$page = $null
-$pageHow = ''
-$pagePressedAt = $null
-$connected = Connect-Page -port $Port -seconds 45
-
-# ---- 1. wait for an offer --------------------------------------------------------------------------
-$offerPattern = 'offering |available version|lists .*; this build is|update: available'
+# THE OFFER IS A VERSION BEING NAMED, NOT A SENTENCE SHAPE. The old pattern listed the phrasings that mean
+# "there is a newer build", and one of them, 'lists .*; this build is', also matched the app's opposite line
+# "lists nothing; this build is 1.5.77" - so the log said the app had offered an update while it was saying
+# there was none (run 51260252661, 2026-12-23). A negative guard is safer than an enumeration here: refuse any
+# line that says nothing / not offering / unchanged / skipped / no build / newest, and require a version number
+# and an offer verb on the same line. The matching line is printed, so a reader sees what it matched.
+$offerPattern = '^(?!.*\b(nothing|not offering|unchanged|skipped|no build|newest)\b)(?=.*\d+\.\d+).*(offering|available version|lists|update: available)'
 $deadline = (Get-Date).AddSeconds($WaitOfferSeconds)
 $pressed = $null
 $pressedHow = ''
@@ -708,7 +714,8 @@ if ($PressMode -eq 'later') {
         break
       }
     }
-    if (Log-Says $LogPath $offerPattern) { Write-Host 'the app says it offered an update; looking for the Later button' }
+    $offerLine = Log-OfferLine $LogPath $offerPattern
+    if ($offerLine) { Write-Host ('the app''s own log says it offered: ' + $offerLine + ' - looking for the Later button') }
     Start-Sleep -Seconds 3
   }
   if (-not $pressed) {
@@ -770,7 +777,8 @@ while ((-not $keyboardPressed) -and ((Get-Date) -lt $deadline)) {
       break
     }
   }
-  if (Log-Says $LogPath $offerPattern) { Write-Host 'the app says it offered an update; looking once more for the control' }
+  $offerLine = Log-OfferLine $LogPath $offerPattern
+  if ($offerLine) { Write-Host ('the app''s own log says it offered: ' + $offerLine + ' - looking once more for the control') }
   Start-Sleep -Seconds 3
 }
 
