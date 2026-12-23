@@ -501,20 +501,32 @@ jobs:
           # release after it had published, as a disagreement nobody could act on. The deploy writes the
           # version document, so reading it without a cache answers what the site says now; a page older than
           # that is a race, and a race must fail here rather than ship.
-          VJSON=$(curl -fsS -H 'cache-control: no-cache' --max-time 30 "$SITE/version.json" 2>/dev/null || true)
-          if [ -z "$VJSON" ]; then
-            echo "COULD-NOT-RUN: $SITE/version.json could not be read, so whether the page this cut fetched is the page the site names now was not measured (exit 3)."
-            exit 3
+          # A PRODUCT WITH NO SITE HAS NOTHING TO COMPARE AGAINST. FERRY passes site: '' because its page is
+          # committed and copied in, and ferry/tools/release/fetch-page.py records that origin as
+          # committed:<path> in source.txt. This check then asked a hostless "$SITE/version.json" for a
+          # version document - a question that cannot have an answer - and every FERRY desktop cut died here
+          # with "COULD-NOT-RUN: /version.json could not be read, so whether the page this cut fetched is the
+          # page the site names now was not measured (exit 3)": run 51354732192, linux leg, 14:22:37.988Z.
+          # A product that names no site is not a product whose page could not be verified; it is a product
+          # with nothing to verify against, and it says so instead of failing.
+          if [ -z "${SITE:-}" ]; then
+            echo "page: this product names no site - its origin is the committed tree recorded in source.txt - so there is no live page to compare this cut against"
+          else
+            VJSON=$(curl -fsS -H 'cache-control: no-cache' --max-time 30 "$SITE/version.json" 2>/dev/null || true)
+            if [ -z "$VJSON" ]; then
+              echo "COULD-NOT-RUN: $SITE/version.json could not be read, so whether the page this cut fetched is the page the site names now was not measured (exit 3)."
+              exit 3
+            fi
+            SITE_PAGE=$(printf '%s' "$VJSON" | python3 -c "import json,sys; d=json.load(sys.stdin); print(d.get('webVersion') or d.get('version') or '')")
+            if [ -z "$SITE_PAGE" ]; then
+              echo "COULD-NOT-RUN: $SITE/version.json names no version, so the page this cut fetched cannot be compared with it (exit 3)."
+              exit 3
+            fi
+            case "$SHELL_BUILD" in
+              *"$SITE_PAGE"*) echo "page: the site names $SITE_PAGE and the page this cut fetched is $SHELL_BUILD" ;;
+              *) echo "FAIL: this cut fetched the page $SHELL_BUILD and the site names $SITE_PAGE now. A package carrying the older page shows what the deployment has already replaced; cut again once the deploy has landed, rather than publishing this one."; exit 1 ;;
+            esac
           fi
-          SITE_PAGE=$(printf '%s' "$VJSON" | python3 -c "import json,sys; d=json.load(sys.stdin); print(d.get('webVersion') or d.get('version') or '')")
-          if [ -z "$SITE_PAGE" ]; then
-            echo "COULD-NOT-RUN: $SITE/version.json names no version, so the page this cut fetched cannot be compared with it (exit 3)."
-            exit 3
-          fi
-          case "$SHELL_BUILD" in
-            *"$SITE_PAGE"*) echo "page: the site names $SITE_PAGE and the page this cut fetched is $SHELL_BUILD" ;;
-            *) echo "FAIL: this cut fetched the page $SHELL_BUILD and the site names $SITE_PAGE now. A package carrying the older page shows what the deployment has already replaced; cut again once the deploy has landed, rather than publishing this one."; exit 1 ;;
-          esac
           echo "SHELL_BUILD=$SHELL_BUILD" >> "$GITHUB_ENV"
           # THE STAMP IS HANDED ON WHERE IT IS MEASURED. The identity document says which page a release carries,
           # and this leg is the only place in the run that knows it: the publish job reads it from here rather
