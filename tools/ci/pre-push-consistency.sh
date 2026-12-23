@@ -173,6 +173,13 @@ two-sided-packs: a product that keeps two copies of its strings has no slot wher
 page-integrity: prism's inline script compiles and its cache name is a real build number|node tools/release/page-integrity.mjs prism/desk-src/app|prism/desk-src/
 generated-copies: every generated copy in this tree equals what its own generator builds, and a stale one names the command that regenerates it|node tools/release/generated-copies.mjs|ident-web/ ident-console/ android/sentrix/ sentrix-desk-src/src/ui/ tools/release/console-page-sync.mjs tools/release/build-phone-page.mjs
 build-id: a published pointer's markers agree with the id it names|node tests/build-id-published-pointer.mjs|tools/release/ tests/
+# A NUMBER THAT MOVED WITHOUT THE TOOL THAT MOVES WHAT IT REACHES. UNSCOPED ON PURPOSE, like workflow-yaml
+# and for the same reason: the commit that moves a number can touch nothing but a package.json, so a rule
+# scoped to the derived tree would never see it. Measured 2026-12-23: 2.2.87 and 2.2.88 were written into
+# sentrix-desk-src/package.json by hand, ident-web - whose build id is derived from that number - was never
+# regenerated, and every lane's push then needed a declared bypass on the stale-copy red. The tool that does
+# both in one command already existed and was not used; this refuses the commit that skips it.
+version-with-copies: a commit that moves a product's number carries the tree that number derives into, in the same commit|node tools/release/version-with-copies.mjs --base origin/main
 # A PRODUCT'S ROWS ARE ONE RELEASE. On 2026-12-23 a FORGE release moved four rows to 1.0.57 and left three
 # at 1.0.56, every one of them serving: the route was honest and behind at the same time, and a person
 # installing FORGE for Android got a build the page did not offer. Reads the served feed, and refuses any
