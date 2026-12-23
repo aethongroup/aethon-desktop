@@ -1,9 +1,9 @@
 {
-  "version": "1.5.147",
-  "webVersion": "1.5.147",
+  "version": "1.5.148",
+  "webVersion": "1.5.148",
   "date": "2026-12-23",
   "notes": {
-    "ar": "ازرار الاقسام رجعت زي ما كانت: الزر المفتوح تاني حشوة ملوّنة بنص الأكسنت، بدل الخط اللي تحته. الحجم اللي بيكبر جوه الشريط زي ما هو.",
-    "en": "The section buttons are back as they were: the open button is a filled pill with accent text again, not an underline. The growth inside the bar is unchanged."
+    "ar": "شاشة الغرفة: المواد بقت صفوف تحت خط رفيع زي شاشة المواد، مش ستة كروت كل واحد بزر. الأكشن الوحيد على الشاشة هو زر واحد، وفي كارت واحد بس.",
+    "en": "Room screen: the subjects are rows under a hairline, the same row the المواد screen uses, instead of six cards that each acted like a button. One accent action on the screen, one card."
   }
 }
