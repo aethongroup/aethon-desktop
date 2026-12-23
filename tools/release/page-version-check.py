@@ -23,6 +23,40 @@ from pathlib import Path
 # nothing proved it would, because there was no way to make the check meet a 429 without a real outage.
 BASE = os.environ.get("PAGE_VERSION_BASE", "https://datum-dl.pages.dev").rstrip("/")
 WORKER = "https://aethon-dl.aethongroup.workers.dev"
+# WHAT THIS RUN ALREADY KNOWS, SO IT DOES NOT ASK AGAIN. Main's ruling 2026-12-23 21:01 EET: on an account
+# that is out of requests, ninety worker requests a run is our own spend making the outage worse - cut the
+# walk to the index documents and let it walk a row only when that row differs from the last row this check
+# walked clean. The three index documents (page, build.json, versions.json) are the pages host and cost
+# nothing against the worker. This file remembers the signature of each row it last saw served correctly;
+# a row whose version, tag and sha256 are unchanged is not re-asked, and it is NOT counted as re-verified
+# either - the run says how many rows it walked and how many it skipped, so a green cannot borrow agreement
+# it did not measure. A row that was never walked clean, or whose walk failed, keeps no signature and is
+# walked again next run.
+SEEN = os.environ.get("PAGE_VERSION_SEEN", "/downloads/watch/page-version-seen.json")
+
+
+def load_seen():
+    try:
+        with open(SEEN) as fh:
+            doc = json.load(fh)
+        return doc if isinstance(doc, dict) else {}
+    except Exception:
+        return {}
+
+
+def save_seen(doc):
+    try:
+        os.makedirs(os.path.dirname(SEEN), exist_ok=True)
+        tmp = SEEN + ".tmp"
+        with open(tmp, "w") as fh:
+            json.dump(doc, fh, indent=2, sort_keys=True)
+        os.replace(tmp, SEEN)
+    except Exception as e:
+        print(f"INFO could not record what this run walked ({e}); the next run walks every row again")
+
+
+def row_sig(row):
+    return json.dumps({k: row.get(k) for k in ("version", "tag", "sha256")}, sort_keys=True)
 # The expected set is DERIVED from the feed, not a fixed list. A fixed list of ten names could not notice
 # an eleventh product: it went green by construction, which is the instrument defining the truth instead of
 # measuring it (measured 2026-12-15: the feed went from 14 to 15 products and this check did not move).
@@ -267,11 +301,29 @@ def main():
     # nothing in the fleet reads it - an assertion on that path would have called a working updater
     # broken, which is what this probe did until it was corrected here.
     served_ok = {}
+    seen = load_seen()
+    walked, skipped = 0, 0
+    walked_slugs = set()
+    # A QUOTA ANSWER IS NOT RETRIED, AND IT STOPS THE WALK. Measured 2026-12-23 21:00 EET: the worker
+    # answered 429 to everything and one pass spent about ninety requests learning the same fact ninety
+    # times, on an account that had none left. Three refusals in a row is the host telling us it will not
+    # answer tonight, so the walk stops there and says how far it got.
+    quota_streak, stopped = 0, None
     for label in EXPECTED:
+        if stopped:
+            break
         slug = SLUG.get(label, label.lower())
         if slug not in feed_rows:
             continue
         for plat, row in sorted(feed_rows[slug].items()):
+            if stopped:
+                break
+            key = f"{slug}/{plat}"
+            if seen.get(key) == row_sig(row):
+                skipped += 1
+                continue
+            walked += 1
+            walked_slugs.add(slug)
             try:
                 code, body = fetch_retry(f"{WORKER}/version/{slug}/{plat}?cb={cb}", timeout=25)
                 doc = json.loads(body or "{}")
@@ -288,9 +340,21 @@ def main():
                 # A 5xx IS NOT A PRODUCT FAULT. Measured 2026-12-18 18:35: one pass saw /version answer 503 for
                 # ALHAYAT/linux, EON/android and EON/linux while the same three paths answered 200 seconds
                 # later and the next pass was green - the worker, not the rows. A 429 or a 1027 is a quota
-                # answer by the same logic. Those go in the could-not-measure bucket with a second attempt, so
-                # a transient upstream answer is reported as unmeasured rather than as a product that broke.
-                if code in (429, 500, 502, 503, 504, 1027):
+                # answer by the same logic. Those go in the could-not-measure bucket, so a transient upstream
+                # answer is reported as unmeasured rather than as a product that broke.
+                if code in (429, 1027):
+                    quota_streak += 1
+                    could_not_run.append(f"COULD-NOT-MEASURE: /version/{slug}/{plat} answered {code} while "
+                                         f"the feed carries {row.get('tag')} - a quota answer from the host, not "
+                                         f"a verdict on the row (error {doc.get('error') or 'unknown'})")
+                    if quota_streak >= 3:
+                        stopped = (f"STOPPED: the worker answered {code} three times in a row, so the walk "
+                                   f"stopped after {walked} row(s) instead of spending a request on every row "
+                                   f"to learn the same thing. The rows it did not reach are unmeasured, not "
+                                   f"green.")
+                    continue
+                quota_streak = 0
+                if code in (500, 502, 503, 504):
                     try:
                         code2, body2 = fetch_retry(f"{WORKER}/version/{slug}/{plat}?cb={cb}-retry", timeout=25)
                         if code2 == 200:
@@ -306,11 +370,21 @@ def main():
                                          f"row (error {doc.get('error') or 'unknown'})")
                     continue
             served_ok[(slug, plat)] = True
+            quota_streak = 0
             served = doc.get("version") or doc.get("tag") or ""
             stated = row.get("version") or row.get("tag") or ""
             if served and stated and str(served) != str(stated):
                 fails.append(f"FAIL version {label}/{plat}: the updater is told {served} while the feed "
                              f"carries {stated}")
+            else:
+                # Only a row that answered 200 and did not disagree is remembered as walked clean.
+                seen[key] = row_sig(row)
+    save_seen(seen)
+    print(f"WALK: asked the worker about {walked} of {walked + skipped} advertised row(s); "
+          f"{skipped} skipped as unchanged since the last run walked them clean "
+          f"(signature in {SEEN}). Skipped rows were not re-measured this run.")
+    if stopped:
+        print(stopped)
 
     # The aggregate document is printed, and it stops being informational the moment its own claim
     # disagrees with what the per-platform paths serve: a document that calls a platform failed while
@@ -319,6 +393,12 @@ def main():
     for label in EXPECTED:
         slug = SLUG.get(label, label.lower())
         if slug not in feed_rows:
+            continue
+        # The aggregate document only earns its request when a row of this product was walked: with every
+        # row unchanged it could only repeat what the per-platform answers already said, and the point of
+        # this change is to stop paying for answers we already hold. A walk that stopped on a quota answer
+        # earns nothing either: the host has already said it will not answer tonight.
+        if slug not in walked_slugs or stopped:
             continue
         try:
             code, body = fetch(f"{WORKER}/version/{slug}?cb={cb}", timeout=25)
@@ -356,8 +436,9 @@ def main():
         return 1
     if could_not_run:
         return 3
-    print(f"OK {len(shown)} of {len(EXPECTED)} product rows present, every advertised product's version "
-          f"document answers clean, {len(feed_rows)} product(s) with build rows in the feed")
+    print(f"OK {len(shown)} of {len(EXPECTED)} product rows present, {walked} row(s) walked clean and "
+          f"{skipped} unchanged since their last clean walk, {len(feed_rows)} product(s) with build rows in "
+          f"the feed")
     print(f"     this green covers the {len(EXPECTED)} advertised product(s) only; the {len(NOT_ON_PAGE)} named in "
           f"COVERAGE are not judged by it")
     return 0
@@ -415,15 +496,25 @@ def _selftest():
     # so the behaviour that saved that night was untested code. This runs the whole check against a stub
     # whose page, build.json and feed are healthy and whose every /version route answers a quota page, and
     # requires exit 3 with the rows named - not exit 1 (a product blamed) and not exit 0 (a green).
+    qhits = {"version": 0}
+
     class Q(http.server.BaseHTTPRequestHandler):
         def do_GET(self):
             path = self.path.split("?")[0]
+            if path.startswith("/version/"):
+                qhits["version"] += 1
             if path == "/versions.json":
+                # Six rows over two products: enough that a walk with no cap would spend six requests, so the
+                # cap below is a measured number and not a claim about a feed this stub happens to be small.
                 body = json.dumps({"generated": "2026-12-22T16:35:59.312Z", "products": {
-                    "eon": {"platforms": {"android": {"state": "build", "version": "1.12.35",
-                                                     "tag": "eon-android-v1.12.35"}}},
-                    "alhayatroom": {"platforms": {"windows": {"state": "build", "version": "1.5.75",
-                                                            "tag": "alhayat-room-desktop-v1.5.75"}}}}},
+                    "eon": {"platforms": {
+                        "android": {"state": "build", "version": "1.12.35", "tag": "eon-android-v1.12.35"},
+                        "windows": {"state": "build", "version": "1.12.35", "tag": "eon-desktop-v1.12.35"},
+                        "linux": {"state": "build", "version": "1.12.35", "tag": "eon-desktop-v1.12.35"}}},
+                    "alhayatroom": {"platforms": {
+                        "windows": {"state": "build", "version": "1.5.75", "tag": "alhayat-room-desktop-v1.5.75"},
+                        "linux": {"state": "build", "version": "1.5.75", "tag": "alhayat-room-desktop-v1.5.75"},
+                        "android": {"state": "build", "version": "1.5.75", "tag": "alhayat-room-android-v1.5.75"}}}}},
                 ).encode()
                 ctype = "application/json"
                 code = 200
@@ -455,9 +546,14 @@ def _selftest():
     qsrv = socketserver.TCPServer(("127.0.0.1", 0), Q)
     threading.Thread(target=qsrv.serve_forever, daemon=True).start()
     stub = f"http://127.0.0.1:{qsrv.server_address[1]}"
-    global BASE, WORKER
-    saved = (BASE, WORKER)
+    global BASE, WORKER, SEEN
+    saved = (BASE, WORKER, SEEN)
     BASE = WORKER = stub
+    SEEN = os.path.join("/tmp", f"page-version-seen-selftest-{os.getpid()}.json")
+    try:
+        os.unlink(SEEN)
+    except OSError:
+        pass
     out = io.StringIO()
     try:
         with contextlib.redirect_stdout(out):
@@ -465,7 +561,7 @@ def _selftest():
     except SystemExit as e:
         code = e.code
     finally:
-        BASE, WORKER = saved
+        BASE, WORKER, SEEN = saved
         qsrv.shutdown()
     text = out.getvalue()
     if feed_is_this_generation({"generated": "2026-12-22T23:26:43.799Z"}, {"generated": "2026-12-23T00:42:19.584Z"}):
@@ -486,9 +582,124 @@ def _selftest():
         print("FAIL selftest: a quota answer was also reported as a product fault")
         print(text[-1200:])
         return 1
+    # THE CAP IS THE POINT OF THE CHANGE. Main's ruling 2026-12-23: ninety worker requests a run on an
+    # account that is out of requests is our own spend making the outage worse. Six rows answer a quota
+    # page here; the walk must stop after three and say so, not spend six (or twelve, with a retry each).
+    if qhits["version"] > 3:
+        print(f"FAIL selftest: the walk spent {qhits['version']} /version request(s) on a quota answer; the "
+              f"cap is 3")
+        print(text[-1200:])
+        return 1
+    if "STOPPED" not in text:
+        print("FAIL selftest: the walk stopped on the quota answer without saying so")
+        print(text[-1200:])
+        return 1
+    # A HEALTHY HOST, RUN TWICE: the second run must ask the worker nothing. This is the measurement behind
+    # main's ruling - the back-off is only worth having if an unchanged row really costs no request, and a
+    # green that still walks every row would be the same spend wearing a nicer name.
+    hhits = {"version": 0}
+    FEEDV = {("eon", "android"): "1.12.35", ("eon", "windows"): "1.12.35", ("eon", "linux"): "1.12.35",
+             ("alhayatroom", "windows"): "1.5.75", ("alhayatroom", "linux"): "1.5.75",
+             ("alhayatroom", "android"): "1.5.75"}
+
+    class H2(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            path = self.path.split("?")[0]
+            if path.startswith("/version/"):
+                hhits["version"] += 1
+            if path == "/versions.json":
+                body = json.dumps({"generated": "2026-12-22T16:35:59.312Z", "products": {
+                    "eon": {"platforms": {p: {"state": "build", "version": v, "tag": f"eon-{p}-v{v}"}
+                                          for (sl, p), v in FEEDV.items() if sl == "eon"}},
+                    "alhayatroom": {"platforms": {p: {"state": "build", "version": v,
+                                                      "tag": f"alhayat-room-{p}-v{v}"}
+                                                  for (sl, p), v in FEEDV.items() if sl == "alhayatroom"}}},
+                }).encode()
+                ctype, code = "application/json", 200
+            elif path == "/build.json":
+                body = json.dumps({"commit": "da8034c5e" * 4, "generated": "2026-12-22T16:35:59.312Z",
+                                   "generator": "derive-downloads"}).encode()
+                ctype, code = "application/json", 200
+            elif path in ("", "/"):
+                body = b"<html><body><h2>EON</h2><h2>Al-Hayat Room</h2></body></html>"
+                ctype, code = "text/html; charset=utf-8", 200
+            else:
+                parts = path.strip("/").split("/")
+                if len(parts) == 3 and (parts[1], parts[2]) in FEEDV:
+                    v = FEEDV[(parts[1], parts[2])]
+                    body = json.dumps({"version": v, "tag": f"{parts[1]}-{parts[2]}-v{v}"}).encode()
+                    ctype, code = "application/json", 200
+                elif len(parts) == 2:
+                    body = json.dumps({"platforms": {}}).encode()
+                    ctype, code = "application/json", 200
+                else:
+                    body = b"{}"
+                    ctype, code = "application/json", 404
+            self.send_response(code)
+            self.send_header("content-type", ctype)
+            self.send_header("content-length", str(len(body)))
+            self.end_headers()
+            try:
+                self.wfile.write(body)
+            except BrokenPipeError:
+                pass
+
+        def log_message(self, *a):
+            pass
+
+    hsrv = socketserver.TCPServer(("127.0.0.1", 0), H2)
+    threading.Thread(target=hsrv.serve_forever, daemon=True).start()
+    hstub = f"http://127.0.0.1:{hsrv.server_address[1]}"
+    saved = (BASE, WORKER, SEEN)
+    BASE = WORKER = hstub
+    SEEN = os.path.join("/tmp", f"page-version-seen-selftest-healthy-{os.getpid()}.json")
+    try:
+        os.unlink(SEEN)
+    except OSError:
+        pass
+    runs = []
+    try:
+        for _ in range(2):
+            before = hhits["version"]
+            out2 = io.StringIO()
+            with contextlib.redirect_stdout(out2):
+                code2 = main()
+            runs.append((code2, hhits["version"] - before, out2.getvalue()))
+    finally:
+        BASE, WORKER, SEEN = saved
+        hsrv.shutdown()
+        try:
+            os.unlink(SEEN)
+        except OSError:
+            pass
+    if runs[0][0] != 0:
+        print(f"FAIL selftest: a healthy host exited {runs[0][0]} on the first run, so the back-off was "
+              f"never reached")
+        print(runs[0][2][-1200:])
+        return 1
+    if runs[0][1] == 0:
+        print("FAIL selftest: the first run asked the worker nothing, so nothing was recorded to skip")
+        print(runs[0][2][-1200:])
+        return 1
+    if runs[1][0] != 0:
+        print(f"FAIL selftest: the second run over unchanged rows exited {runs[1][0]}, not 0")
+        print(runs[1][2][-1200:])
+        return 1
+    if runs[1][1] != 0:
+        print(f"FAIL selftest: the second run over unchanged rows still made {runs[1][1]} worker "
+              f"request(s); the back-off did not hold")
+        print(runs[1][2][-1200:])
+        return 1
+    if "0 of 6" not in runs[1][2]:
+        print("FAIL selftest: the second run did not say how many rows it walked and how many it skipped")
+        print(runs[1][2][-1200:])
+        return 1
+
     print("SELFTEST OK: one attempt on a slow endpoint is a named timeout, two attempts reach the answer, "
-          "the retry names how many attempts it took, and a quota answer on every /version route is "
-          "COULD-NOT-MEASURE (exit 3) with the rows named, never a FAIL and never a green")
+          "the retry names how many attempts it took, a quota answer on every /version route is "
+          "COULD-NOT-MEASURE (exit 3) with the rows named, never a FAIL and never a green, and a walk that "
+          "meets a quota answer stops at three requests instead of one per row, and a second run over "
+          "unchanged rows asks the worker nothing")
     return 0
 
 
