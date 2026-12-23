@@ -257,6 +257,16 @@ jobs:
           echo "page inside the APK: $(wc -c < /tmp/inapk.html) bytes, sha256 $(sha256sum /tmp/inapk.html | cut -d' ' -f1)"
           SHELL_V=$(node -p "(require('./alhayat-room/app/version.json').webVersion) || (require('./alhayat-room/app/version.json').version)")
           python3 alhayat-room-android-src/page-guards.py --page /tmp/inapk.html --shell-version "$SHELL_V"
+          # THE PAGE INSIDE THE APK MUST AGREE WITH ITSELF, AND THIS IS THE LINE THAT SAYS SO. Measured
+          # 2026-12-23 on the published artifacts: 1.5.17, 1.5.18 and 1.5.20 each carry a page whose
+          # alhayat-web stamp says one version while its own APP_VERSION literal says 1.5.16 - a program
+          # wearing a number it did not build as, three releases running. Every guard above reads a value and
+          # compares it to the tree; none of them compared the page's claims to each other, so a page that
+          # disagreed with itself passed them all. tools/apk-version.sh is the checker that refuses that
+          # disagreement, and it is run here on the page taken out of the APK, not on the source.
+          tools/apk-version.sh /tmp/inapk.html > /tmp/apk-version.txt \
+            || { cat /tmp/apk-version.txt; echo "FAIL: the page inside the built APK disagrees with itself (see above), so this package would ship a number its program does not agree with"; exit 1; }
+          echo "the page inside the APK agrees with itself: $(cat /tmp/apk-version.txt)"
           OUT=$(python3 alhayat-room-android-src/page-guards.py --page /tmp/inapk.html --version-from-page)
           WANT="${{ inputs.version }} ${{ inputs.version_code }}"
           [ "$OUT" = "$WANT" ] || { echo "FAIL: the page inside the APK says '$OUT' and this run was asked for '$WANT'"; exit 1; }
