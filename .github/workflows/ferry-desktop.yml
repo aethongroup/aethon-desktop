@@ -123,6 +123,16 @@ jobs:
       icon: ferry/desktop/build/icon.png
       fetcher: ferry/tools/release/fetch-page.py
       background: '#071018'
+      # FERRY HAS AN ENGINE, AND THIS CALLER NEVER SAID SO. Without these two the shared assembler writes
+      # "engine: none configured", ships no engine and no page, and the app opens a window around nothing.
+      # That is what ferry-v0.1.20 is: I unpacked the published .exe, the .deb and the .AppImage and all
+      # three carry resources/ with app.asar and nothing else - no engine, no page - while the app's own log
+      # shows it starting, painting, loading and handing over a window with no engine line at all, because
+      # there was no engine file to start. The assembler's --engine copies the tree to resources/engine and
+      # the page to resources/page, which is the layout ferry-server.js already resolves; FERRY's own
+      # desktop/package.json extraResources were never in play, because this lane builds the shared shell.
+      engine: ferry/engine
+      engine_entry: node/ferry-server.js
       publish: ${{ inputs.publish }}
       platforms: ${{ inputs.platforms }}
       allow_missing: ${{ inputs.allow_missing }}

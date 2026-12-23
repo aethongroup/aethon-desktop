@@ -44,7 +44,32 @@ verdict() {  # <sha> <installed> <engine> <info> <window> <frame> <content>
   # whose main.js has ENGINE = null because the caller named no engine. The rows are driven by the caller's own
   # declaration (ENGINE_DECLARED, set from the same inputs.engine the assembler reads), never by this script
   # deciding for itself that a product has no engine: a product that declares one can never skip them.
+  # THE ENGINE ROWS ARE ASKED UNLESS THE PACKAGE OR THE CALLER SAYS THERE IS NO ENGINE. Until 2026-12-23
+  # they ran only when the DISPATCHER passed an engine input, so a release whose caller said nothing was
+  # never asked whether its engine worked: ferry-v0.1.20 shipped with no engine in any of its three
+  # packages, and the linux rows passed green over an app that had none, because coverage was decided by
+  # whoever dispatched it. A check whose scope the caller can leave empty is a check that gets skipped by
+  # whoever wants a green. So the default is ASKED, and skipping takes a named reason.
   local declared="${ENGINE_DECLARED:-}"
+  if [ -z "$declared" ]; then
+    # DERIVED FROM THE PACKAGE, NOT FROM THE DISPATCHER. A package that carries an engine - or whose main
+    # process asks for a file outside the asar - is asked about its engine whether or not anybody passed an
+    # input, and one that carries none says so by name. That is the difference between a check whose scope
+    # the caller decides and one that reads the artefact: ferry-v0.1.20 shipped with no engine in any of its
+    # three packages and the linux rows passed over it, because the caller had said nothing.
+    if [ -n "${PKG_ENGINE_DIR:-}" ] && [ -e "${PKG_ENGINE_DIR}/node/ferry-server.js" ]; then
+      declared=yes
+      echo "engine rows: asked, because the installed package carries an engine at $PKG_ENGINE_DIR"
+    elif [ -n "${PKG_ENGINE_DIR:-}" ]; then
+      echo "engine rows: asked, because this product's own tree names an engine directory ($PKG_ENGINE_DIR) and the installed package does not carry it - a package missing its engine is the failure, not a skip"
+      declared=yes
+    else
+      echo "engine rows: not asked, and the reason is the package itself - nothing in it names an engine (no PKG_ENGINE_DIR was found in the installed tree), so there is nothing on a port to ask about"
+    fi
+  fi
+  if [ "$declared" = "no" ]; then
+    echo "engine rows: SKIPPED, and the reason given is: ${ENGINE_SKIP_REASON:-none given}"
+  fi
   if [ "$sha" != "yes" ]; then
     echo "FAIL: the download is not the file the release names, so what would install is not what was published"
     return 1
