@@ -675,7 +675,7 @@
  },
  "lucid-gate-tests.yml": {
   "gate-tests": {
-   "hidden": 22,
+   "hidden": 0,
    "suites": 23
   }
  },

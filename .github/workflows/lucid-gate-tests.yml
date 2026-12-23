@@ -65,6 +65,7 @@ jobs:
         with:
           ref: ${{ github.sha }}
       - name: The tree is the commit this run was created for
+        if: ${{ !cancelled() }}
         shell: bash
         run: |
           HEAD_SHA=$(git rev-parse HEAD)
@@ -82,6 +83,7 @@ jobs:
       # on 122bb798 and on 15af1d02 too) and GitHub skips every step after a failure - so a suite placed below
       # it would be a test that runs nowhere, which is the same defect one step along.
       - name: The page says where its controls are, and the gate refuses what the page will not say
+        if: ${{ !cancelled() }}
         run: |
           node tests/lucid-click-probe-cases.mjs
           bash tests/lucid-send-point-cases.sh
@@ -91,6 +93,7 @@ jobs:
       # something to remember. Stamping a correct tree changes nothing, so a green here costs seconds;
       # a tree whose carriers are wrong comes back naming the files that moved.
       - name: Stamping this tree again changes nothing, unless the tree has moved since its last cut
+        if: ${{ !cancelled() }}
         run: |
           set -e
           B=$(python3 tools/release/build-id.py lucid --from-tree lucid-web)
@@ -133,28 +136,37 @@ jobs:
           fi
           echo "PASS: restamping lucid-web at $B changed nothing"
       - name: The pair's decision table, each row with its fault planted in the stub
+        if: ${{ !cancelled() }}
         run: bash tests/lucid-control-gate-pair.sh
       - name: A chat's title is a label or a name, never a renamed name
+        if: ${{ !cancelled() }}
         run: node tests/lucid-chat-title-rule.mjs
       - name: The family publishes once, at the end, and only when every platform is on it
+        if: ${{ !cancelled() }}
         run: bash tools/ci/publish-platforms-legs-selftest.sh
       - name: A publish stands only on a verdict about the commit the run measured
+        if: ${{ !cancelled() }}
         run: bash tools/ci/require-gate-store-run-selftest.sh
       - name: A clone that is not set up says so before anything measures in it
+        if: ${{ !cancelled() }}
         run: bash tools/ci/setup-clone.sh --self-test
       - name: The publish gate's own verdicts, against a stub gh
+        if: ${{ !cancelled() }}
         # 19 cases, and until 2026-12-19 no workflow ran them: the file had been red since the promote moved
         # to gh api, and nobody saw it because nothing asked. A fixture nobody runs is not a fixture.
         run: bash tools/ci/publish-platforms-selftest.sh
       - name: The flag translation, one case per flag
+        if: ${{ !cancelled() }}
         run: bash tools/release/api-flags-test.sh
       - name: The QA patch, against the shape that broke it
+        if: ${{ !cancelled() }}
         run: bash lucid-android-src/gate/qa-patch-selftest.sh
       # The send-control finder, against the two frames run 51075601102 failed on: the band the gate used
       # then must still find nothing in them, the band it uses now must find the control, and an empty
       # composer must be refused rather than guessed at. A finder proved only on a frame where it already
       # worked is the same defect as a gate nobody watched refuse.
       - name: the send-control finder, against the frames that failed
+        if: ${{ !cancelled() }}
         # The finder samples the frame with ImageMagick, and this runner does not carry it by default - the
         # first run of this step (51089220858) failed with "no ImageMagick on this runner, so nothing was
         # sampled", which is the finder honestly refusing to report a verdict it could not reach. A selftest
@@ -170,22 +182,28 @@ jobs:
       # could really be handed: a pass for these bytes, a pass for another file, a NOT RUN, no line at all,
       # and a release that could not be read.
       - name: the device-gate requirement, against stub release bodies
+        if: ${{ !cancelled() }}
         run: bash tools/release/require-device-gate-selftest.sh
       - name: Every feed caller names the feed host
+        if: ${{ !cancelled() }}
         run: bash tools/ci/feed-base-check.sh .github/workflows
       - name: "The panel assertion: the mid-task read records and never gates"
+        if: ${{ !cancelled() }}
         run: bash tests/lucid-panel-midtask-read.sh
       - name: Start is found below the fold, and never tapped for on the wrong screen
+        if: ${{ !cancelled() }}
         run: bash tests/lucid-panel-start.sh
       # The updater has three answers, and the card can show all three. Two of the three files this
       # reads are shipped text, so the gates lift the functions out of them rather than copying them;
       # each proves it can go red by planting the old two-state shape back in. Wired here because a
       # gate nothing runs is a file, and this workflow is what runs the gates that read shipped text.
       - name: The updater answers in three states, and the card paints three shapes
+        if: ${{ !cancelled() }}
         run: |
           node tools/release/upd-third-state-gate.mjs .
           node tools/release/ota-words-gate.mjs .
       - name: The update card's three shapes, in a real page at phone width
+        if: ${{ !cancelled() }}
         # 0 a shape held, 1 a shape was wrong, 3 the page was driven and could not be read, 78 the browser
         # never came up. gate-exit.sh is the one place those become step conclusions: 3 stays red because a
         # blind instrument has not answered, and 78 is a pass with a NOT RUN annotation because the machine
@@ -206,14 +224,17 @@ jobs:
       # that shipped loses a painted offer and never puts it back. It reads window.__lucidOtaLog, so a
       # run that finds no offer also prints which of the three it was.
       - name: The update offer survives the handoff, and the page says what it received
+        if: ${{ !cancelled() }}
         run: node tools/release/lucid-update-card-test.mjs
       # The discovery half of the update proof has five refusals and had no case for any of them: nobody
       # knew whether they fire, what they print, or whether they fire for the wrong reason. Each case
       # drives the real entry point with a stub device and a stub APK, and the sentence is asserted, not
       # just the exit code - a refusal that exits 3 for a different reason reads identical from outside.
       - name: Every refusal in the in-app update discovery fires, with the sentence it prints
+        if: ${{ !cancelled() }}
         run: bash tools/release/in-app-update-discover.sh --selftest
       - name: A baseline with no updater in it is refused, and one with an updater is not
+        if: ${{ !cancelled() }}
         # Run 49351989930 pointed the update proof at 1.10.38, which was built before any updater existed in
         # the app, and reported the result as a tap that missed. This is the check that says which of the two
         # it is, with a planted fault on each side so it cannot be a constant answer.
@@ -223,33 +244,41 @@ jobs:
       # away. Three branches from the workflow's own text - no token, a refused demote, a demote that
       # works - and the text before the fix fails two of the three.
       - name: A demote that cannot run is red, and a refused demote says the release is still published
+        if: ${{ !cancelled() }}
         run: bash tools/release/lucid-demote-guard-test.sh
       # The publish wait's own bound: 90 checks inside a 40-minute job is a wait that gets cut off
       # before it can print why. The self-test drives the deadline arithmetic, including the case that
       # must expire, because a bound that never expires is the same defect as a check that cannot fail.
       - name: A change to the site's bytes with no version bump is refused
+        if: ${{ !cancelled() }}
         # The 4b936288 shape, planted in a throwaway repo: content moves, version.json does not. Also proves
         # a content change that carries a bump passes, a version-only change passes, and a base that is not
         # in the clone is could-not-measure rather than a pass.
         run: bash tools/release/lucid-web-version-guard.sh --selftest
 
       - name: The publish wait stops itself before the job's own timeout
+        if: ${{ !cancelled() }}
         run: bash tools/release/publish-wait.sh --self-test
       - name: "The bound-service reader, both spellings"
+        if: ${{ !cancelled() }}
         run: bash tests/lucid-require-service.sh
       - name: "A11y bound: the label and the package are told apart"
+        if: ${{ !cancelled() }}
         run: bash tests/lucid-a11y-bound.sh
       - name: Every ending the Wi-Fi task can have is classified
+        if: ${{ !cancelled() }}
         run: bash tests/lucid-wifi-outcome.sh
       # The reader that turns a typed sentence into the one task, a refusal, or a model turn. It runs
       # its own six plants, so a suite that has stopped being able to see a question-read-as-order goes
       # red here rather than on his phone.
       - name: "The chat's device sentence: the one task, a refusal in words, or the model"
+        if: ${{ !cancelled() }}
         run: node tools/release/lucid-control-selftest.mjs --plant
       # A provider's reason reached his chat as "(Technical details: aborted)" on the word "اهلا".
       # The check reads every string the page can put in front of him, so the next such path - not
       # just the one he happened to hit - is caught here, and it plants one to prove it can see it.
       - name: "No technical string can reach a message he reads"
+        if: ${{ !cancelled() }}
         run: node tools/release/lucid-no-tech-in-chat.mjs --fault
       # A WebView older than Chrome 105 refuses to parse :has() and the stylesheet drops the whole rule, so
       # a :has() rule is not a rule that renders differently there - it is a rule that does not exist. Six
@@ -258,6 +287,7 @@ jobs:
       # too, and proves on a planted pair that it can tell a rule from a comment. The second line proves
       # the attributes it depends on are written on every open, close and minimise path.
       - name: No stylesheet asks a question an old WebView would drop
+        if: ${{ !cancelled() }}
         run: |
           node tests/no-has-selector.mjs
           node lucid-web/tests/has-replacement.mjs
