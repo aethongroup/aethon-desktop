@@ -6,6 +6,10 @@
 #   1  they disagree - a release nobody should install: fail the job, naming both values
 #   3  the run could not measure it (no digest beside the asset, no build identity inside it, release
 #      unreadable) - publish, and annotate loudly what is unmeasured
+#   4  the check does not apply to this release at all (it carries no APK, and the check reads APK bytes) -
+#      publish, and say NOT APPLICABLE in the log. This is not a measurement that failed: a desktop release
+#      was never a thing this check could read, and calling that "unproven" put a false accusation on a
+#      public page for every desktop build in the fleet.
 #
 # That third case is the whole point of this wrapper. A publish job that fails on "we cannot measure this
 # yet" does not protect anybody: it blocks a product from shipping on the strength of an instrument that is
@@ -32,7 +36,11 @@ map_rc() {  # map_rc <code> <reason> ; prints the annotation the job needs and r
        echo "NOT MEASURED: $reason"
        echo "note: this is the check that could not look, not a fault in the build. It is recorded in this log only: the release body is not annotated, because a sentence there reads as a finding."
        return 0 ;;
-    *) echo "::warning::the provenance check answered $rc, which is not one of its three endings, so nothing about this release was established: $reason"
+    4) # The check has nothing to read here, and it is not this build's fault. One line, no annotation, and
+       # nothing about the release is called unproven: a desktop release carries no APK by design.
+       echo "NOT APPLICABLE: $reason"
+       return 0 ;;
+    *) echo "::warning::the provenance check answered $rc, which is not one of its endings, so nothing about this release was established: $reason"
        echo "NOT MEASURED: the check exited $rc"
        return 0 ;;
   esac
@@ -65,7 +73,7 @@ fi
 self_test() {
   local d fails=0 stub rc
   d=$(mktemp -d) || { echo "self-test: no temp dir"; return 3; }
-  for code in 0 1 3; do
+  for code in 0 1 3 4; do
     printf '#!/bin/sh\necho "stub says %s"\nexit %s\n' "$code" "$code" > "$d/stub$code.sh"; chmod +x "$d/stub$code.sh"
   done
   out=$(GH_TOKEN=stub PROVENANCE_VERIFY="$d/stub0.sh" "$0" t-v1 --repo x/y 2>&1); rc=$?
@@ -81,6 +89,14 @@ self_test() {
   # tell our uncertainty from a finding about the bytes.
   printf '%s' "$out" | grep -q '::warning::' && { echo "self-test FAILED: an unmeasurable release annotated the run, which reads as a finding about the build"; fails=$((fails+1)); }
   printf '%s' "$out" | grep -q 'NOT MEASURED' || { echo "self-test FAILED: the log does not say NOT MEASURED in words"; fails=$((fails+1)); }
+  # THE FOURTH ENDING IS NOT A MEASUREMENT THAT FAILED. A desktop release carries no APK, so there is nothing
+  # for this check to read; before this ending existed the wrapper recorded that as unmeasured, and a body
+  # writer turned it into "treat its provenance as unproven" on every desktop release in the fleet.
+  out=$(GH_TOKEN=stub PROVENANCE_VERIFY="$d/stub4.sh" "$0" t-v1 --repo x/y 2>&1); rc=$?
+  [ $rc -eq 0 ] || { echo "self-test FAILED: a release the check does not apply to failed the job (rc=$rc)"; fails=$((fails+1)); }
+  printf '%s' "$out" | grep -q 'NOT APPLICABLE' || { echo "self-test FAILED: the log does not say NOT APPLICABLE for a release with no APK"; fails=$((fails+1)); }
+  printf '%s' "$out" | grep -q '::' && { echo "self-test FAILED: the not-applicable ending annotated the run, which reads as a finding about the build"; fails=$((fails+1)); }
+  printf '%s' "$out" | grep -qi 'unproven' && { echo "self-test FAILED: the not-applicable ending says unproven about a build nobody doubted"; fails=$((fails+1)); }
   # A stub gh records what the wrapper asked it to do, so "the body was not written" is a check and not a hope.
   cap="$d/gh-calls"
   cat > "$d/gh" <<'G'
@@ -93,6 +109,9 @@ G
   CAPTURE="$cap" GH_TOKEN=stub PROVENANCE_GH="$d/gh" PROVENANCE_VERIFY="$d/stub3.sh" GITHUB_RUN_ID=4242 "$0" t-v1 --repo x/y >/dev/null 2>&1
   grep -q -- '--notes-file' "$cap" && { echo "self-test FAILED: an unmeasurable release wrote its uncertainty onto the release body"; fails=$((fails+1)); }
   : > "$cap"
+  CAPTURE="$cap" GH_TOKEN=stub PROVENANCE_GH="$d/gh" PROVENANCE_VERIFY="$d/stub4.sh" "$0" t-v1 --repo x/y >/dev/null 2>&1
+  grep -q -- '--notes-file' "$cap" && { echo "self-test FAILED: the not-applicable ending wrote onto the release body"; fails=$((fails+1)); }
+  : > "$cap"
   CAPTURE="$cap" GH_TOKEN=stub PROVENANCE_GH="$d/gh" PROVENANCE_VERIFY="$d/stub0.sh" "$0" t-v1 --repo x/y >/dev/null 2>&1
   CAPTURE="$cap" GH_TOKEN=stub PROVENANCE_GH="$d/gh" PROVENANCE_VERIFY="$d/stub1.sh" "$0" t-v1 --repo x/y >/dev/null 2>&1
   grep -q -- '--notes-file' "$cap" && { echo "self-test FAILED: a release whose provenance was measured had its body written anyway"; fails=$((fails+1)); }
@@ -104,7 +123,7 @@ G
     || { echo "self-test FAILED: no token did not print the could-not-look error"; fails=$((fails+1)); }
   rm -rf "$d"
   if [ $fails -gt 0 ]; then echo "self-test FAILED: $fails case(s)"; return 1; fi
-  echo "self-test passed: 0 passes silently, 1 fails the job with an error annotation, 3 publishes green with NOT MEASURED in the log and writes nothing anywhere - no annotation, no release body - and no ending touches the body"
+  echo "self-test passed: 0 passes silently, 1 fails the job with an error annotation, 3 publishes green with NOT MEASURED in the log, 4 publishes green with NOT APPLICABLE and no accusation, and no ending writes the release body"
   return 0
 }
 

@@ -15,6 +15,9 @@
 #        [--identity NAME]  an asset that records the commit the build wrote about itself, for a
 #                           release whose installer cannot be opened as an APK (a desktop build)
 # exit: 0 all three agree / 1 they disagree (each line names both values) / 3 could not look
+#       4 not applicable: this release carries no APK, and this check reads APK bytes. A desktop
+#         release is not a release this check has anything to say about, and that is a different
+#         sentence from "could not look" - see the no-.apk branch below.
 set -u
 
 TAG=""; REPO="${GITHUB_REPOSITORY:-}"; ASSET=""; DIR=""; SIDECAR=""; IDENTITY_ASSET=""
@@ -73,7 +76,13 @@ verify() { # tag repo asset dir sidecar
       local others
       others=$(printf '%s' "$rel" | jq -r '[.assets[].name|select(test("\\.(exe|dmg|AppImage|deb)$"))]|join(", ")')
       if [ -n "$others" ]; then
-        couldnot "the release $tag carries no .apk asset; it carries $others. This family builds a desktop artifact, so name the one that is the build with --asset and this check will verify its bytes against the tag"
+        # NOT APPLICABLE, NOT COULD-NOT-LOOK. The check looked, and there is nothing on this release for it to
+        # read: a desktop family builds no APK. Saying "could not look" there is a true sentence about the wrong
+        # thing, and it produced a written claim on a public page - nur-desktop-v1.0.16's body says "Provenance:
+        # NOT ESTABLISHED ... Treat its provenance as unproven" about a build nobody doubted. Exit 4 is its own
+        # ending so the caller can say that in one line and record no uncertainty at all.
+        echo "provenance: not applicable - this release carries no APK, and this check reads APK bytes (it carries: $others; name one with --asset to have its bytes verified against the tag)"
+        exit 4
       fi
     fi
   fi

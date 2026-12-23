@@ -52,6 +52,31 @@ const localSiblingZip = siblingZipIdx >= 0 ? args[siblingZipIdx + 1] : '';
 /* The version inside a build, read from the artifact rather than from its name. The zip is the thing that
    ships; version.json inside it is what the product will say it is once installed, and it is what the site
    and the feed compare. A file that cannot be read is could-not-measure with the reason, never a pass. */
+// THE LIST WAS CAPPED AND THE CAP WAS SILENT. `gh release list --limit 300` on 2026-12-23 returned only the
+// 300 newest releases of aethon-desktop, so nur-desktop-v0.1.12 - published four days earlier, public, ten
+// assets - was not in it, and this check told the operator that nur-desktop-v1.0.16 was "the first published
+// release of nur-desktop, so there is nothing to move backwards from". The guard whose whole job is "never
+// relabel a product downward" had compared against nothing, and said so in a sentence that reads like a fact.
+// Every release is read now, page by page, and a read that cannot be made is COULD-NOT-MEASURE rather than an
+// empty list that the rest of this file is free to read as "there is nothing there".
+function readReleases() {
+  let out = '';
+  try {
+    out = execFileSync('gh', ['api', '--paginate', 'repos/' + repo + '/releases?per_page=100',
+      '--jq', '.[] | {tagName: .tag_name, isDraft: .draft, publishedAt: .published_at}'],
+      { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  } catch (e) {
+    console.error('COULD-NOT-MEASURE: the release list for ' + repo + ' could not be read (' + String(e.message || e).split('\n')[0] + '), so this check did not run.');
+    process.exit(2);
+  }
+  const rows = out.split('\n').filter((l) => l.trim()).map((l) => JSON.parse(l));
+  if (!rows.length) {
+    console.error('COULD-NOT-MEASURE: the release list for ' + repo + ' came back empty, so this check did not run.');
+    process.exit(2);
+  }
+  return rows;
+}
+
 function versionInZip(file, what) {
   let json = '';
   try {
@@ -107,8 +132,7 @@ if (!m) {
   }
   let blist;
   try {
-    blist = JSON.parse(execFileSync('gh', ['release', 'list', '--repo', repo, '--limit', '300', '--json', 'tagName,isDraft,publishedAt'],
-      { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 }));
+    blist = readReleases();
   } catch (e) {
     console.error('COULD-NOT-MEASURE: the release list for ' + repo + ' could not be read (' + String(e.message || e).split('\n')[0] + '), so this check did not run.');
     process.exit(2);
@@ -145,8 +169,7 @@ function cmp(a, b) {
 
 let list;
 try {
-  list = JSON.parse(execFileSync('gh', ['release', 'list', '--repo', repo, '--limit', '300',
-    '--json', 'tagName,isDraft,publishedAt'], { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 }));
+  list = readReleases();
 } catch (e) {
   console.error('COULD-NOT-MEASURE: the release list for ' + repo + ' could not be read (' + String(e.message || e).split('\n')[0] + '), so this check did not run.');
   process.exit(2);
