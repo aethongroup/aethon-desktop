@@ -194,6 +194,13 @@ are not readable from here:
 - this repository's own run list shows no storm today - the busiest workflow on 2026-12-23 has 8 runs, and the
   download-feed workflow has 3. So if a 106-run / 39,795-request spike exists, it is not visible in this repo's runs.
 
+PROVENANCE OF THE STORM NUMBERS. The 106 runs and 39,795 requests come from the aethon-dl lane's own report earlier
+on 23 Dec, not from anything this repository's runs can show - which is why the run list above is empty of a storm and
+why this note does not adopt the numbers as a measurement. Recorded as: correlation reported by the aethon-dl lane,
+not reproducible from this repository's runs, consistent with an edge rate limit first seen at 20:03Z. To make it
+firm, that lane has to hand over its own evidence (its request counts with their window) and the numbers go in with
+that provenance attached.
+
 What that means, stated plainly rather than inferred: the correlation with a download-traffic spike is plausible and
 unproven. If it is ours, the wall is our own spend, the fix is in aethon-dl's request volume and not in the AI ration,
 and a UTC-day reset will NOT lift it - an edge rate limit decays with quiet, not with a clock. If it is not ours, the
