@@ -660,7 +660,10 @@ for (const code of targets) {
        it, but it can stop asking for more than the door can answer in one invocation: on that refusal the batch
        halves and the new size is kept for the rest of the run, and the refused cells stay English with the cause
        named. A wasted halving costs one batch; asking 40 cells at a door that answers 10 costs the cap. */
-    const tooMany = (j.results || []).filter((x) => x && x.rejected === 'model_error' && /too many subrequests/i.test(String(x.message || '')));
+    /* THE DOOR NOW NAMES THIS BUDGET, so the test reads the name first and the older word second: a door that
+       has not been redeployed still says model_error with the sentence inside it, and both must halve the batch
+       rather than one of them quietly stopping. */
+    const tooMany = (j.results || []).filter((x) => x && (x.rejected === 'subrequest_budget' || (x.rejected === 'model_error' && /too many subrequests/i.test(String(x.message || '')))));
     if (tooMany.length && size > 1) {
       const next = Math.max(1, Math.floor(size / 2));
       console.error(`${code}: ${tooMany.length} of ${(j.results || []).length} cell(s) refused for the door's subrequest budget at batch ${size}; halving to ${next} for the rest of this run`);
