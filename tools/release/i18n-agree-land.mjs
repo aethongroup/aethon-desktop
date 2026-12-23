@@ -266,6 +266,14 @@ async function main() {
     glossary = g.entries; glossaryFile = g.file; glossaryNote = g.note;
   } catch (e) { console.error('COULD-NOT-RUN: ' + e.message); process.exit(3); }
   console.log(`glossary: ${glossary.length} term(s) for ${product || '(no product named)'}/${locale} - ${glossaryNote}`);
+  /* The fragment glossary is context for a person, not a rule the tool can enforce: a fragment's right rendering
+     is a decision, and the shape of one is already checked by the audit. The tool reads it only so a batch can say
+     how much of it is fragment work - a batch that is 60% fragments is a different job from one that is 2%, and a
+     count in the record is what makes that visible instead of a feeling. */
+  let fragmentKeys = null;
+  try { const fg = JSON.parse(fs.readFileSync(path.join(HERE, 'nur-fragment-glossary.json'), 'utf8')); fragmentKeys = new Set((fg.entries || []).map((e) => e.key)); }
+  catch { fragmentKeys = null; }
+  console.log(fragmentKeys ? `fragment glossary: ${fragmentKeys.size} key(s) from tools/release/nur-fragment-glossary.json` : 'fragment glossary: not found, so this batch cannot say how much of it is fragment work');
   const readings = new Map();
   for (const line of fs.readFileSync(readingsFile, 'utf8').split('\n')) { if (!line.trim()) continue; try { const r = JSON.parse(line); readings.set(r.string, r); } catch { /* a torn line is skipped and reported by the count below */ } }
   const pack = JSON.parse(fs.readFileSync(packFile, 'utf8'));
@@ -385,7 +393,11 @@ async function main() {
      run that reports "0 judge calls" for a pack of 245 judged cells would put a false price in the commit. */
   const priorCalls = (prior && prior.summary && prior.summary.judge_calls) || 0;
   const priorFree = (prior && prior.summary && prior.summary.shipped_without_judge) || 0;
+  const fragInBatch = fragmentKeys ? keys.filter((k) => fragmentKeys.has(k)) : [];
   const summary = { locale, cells: keys.length, shipped, english, no_reading: noReading,
+    fragments: fragmentKeys ? { in_glossary: fragmentKeys.size, in_this_batch: fragInBatch.length,
+      shipped: fragInBatch.filter((k) => record[k] && record[k].decision === 'shipped').length,
+      held: fragInBatch.filter((k) => record[k] && record[k].decision === 'english').length } : null,
     not_chrome: notChrome.length, carried_metadata: carried, chrome_keys: chrome ? chrome.size : null,
     judge_calls: priorCalls + judged, judge_calls_this_pass: judged,
     shipped_without_judge: priorFree + agreedFree, judge_model: JUDGE_MODEL, reasons,
@@ -393,6 +405,7 @@ async function main() {
       audit: { cells: audit.cells, translated: audit.translated, english: audit.english, with_term: audit.with_term, violations: 0 } } };
   if (recordFile) { fs.mkdirSync(path.dirname(recordFile), { recursive: true }); fs.writeFileSync(recordFile, JSON.stringify({ summary, cells: record }, null, 1) + '\n'); }
   console.log(`shipped ${shipped}, kept English ${english} (${noReading} with no reading), judge calls ${judged}, shipped without a judge ${agreedFree}, model ${JUDGE_MODEL}`);
+  if (fragmentKeys) console.log(`fragments: ${fragInBatch.length} of ${keys.length} cell(s) are in the fragment glossary; ${summary.fragments.shipped} shipped, ${summary.fragments.held} held English`);
   for (const [why, n] of Object.entries(reasons)) console.log(`  ${n} x ${why}`);
   if (messageFile) {
     const lines = [

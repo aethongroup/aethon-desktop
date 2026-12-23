@@ -1,0 +1,458 @@
+{
+ "_about": "The NUR fragment glossary: the keys that cannot be translated on their own, each with what it attaches to in plain words, so a translator in any language reads the join instead of guessing it. Built by reading nur-web origin/main 2f95ec5 (app.js and the twelve UI files) and the per-file en/ar tables. Not a translation: every entry describes the English key and its join, and the rendering in each language is still that language's decision.",
+ "_rule": "An entry is here when the string cannot stand alone: it is a unit after a number, a prefix before a value, a separator between two values, or a tail marker. Labels that read complete on their own are NOT here, and the file says which they are: the seven aria-labels (Count, count, Dhikr, Lower the goal, Raise the goal, Page number, Sleep timer) and the six self-contained lines (All hadith · 36,390, bar: prayers marked · dot: a day with tasbih, change city in the Prayer section, Hisn al-Muslim · text and reference as published, Khatma · paused, the count is your own goal, not a number in the report) and the stat label today.",
+ "product": "nur",
+ "count": 50,
+ "entries": [
+  {
+   "key": "AH",
+   "screen": "Ramadan header, ramadan-ui.js render",
+   "arabic": "هـ",
+   "shape": "no edge space",
+   "attaches_to": "follows a Hijri year number (1447 AH); it is the era suffix, never a word before the number",
+   "where": "ramadan-ui.js:65",
+   "code": "lass=\"q-head rm-head\"><h2>' + t('رمضان', 'Ramadan') + '</h2>' + '<p>' + num(hij.d) + ' ' + mname + ' ' + num(hij.y) + ' ' + t('هـ', 'AH') + '</p></div>'; if (st.mode === 'soon') { var n = st.n; html +"
+  },
+  {
+   "key": "all time",
+   "screen": "Personal activity card, activity-ui.js render",
+   "arabic": "من البداية",
+   "shape": "no edge space",
+   "attaches_to": "follows a running total: <count> all time",
+   "where": "activity-ui.js:46",
+   "code": "' + t('يوم متتابع', 'day streak')) + card(num(s.tasbihToday), t('تسبيح اليوم', 'tasbih today'), num(s.tasbihTotal) + ' ' + t('من البداية', 'all time')) + card(num(s.adhkarToday), t('أذكار اليوم', 'adh"
+  },
+  {
+   "key": "count in the report: ",
+   "screen": "Tasbih source line, tasbih-ui.js render",
+   "arabic": "العدد في الخبر: ",
+   "shape": " trailing space",
+   "attaches_to": "a prefix; the number of times named in the hadith follows it",
+   "where": "tasbih-ui.js:103",
+   "code": ">' + '</div>'; html += '<p class=\"tb-src\">' + t('المصدر: ', 'Source: ') + p.src + (p.sunnah > 0 ? ' · ' + t('العدد في الخبر: ', 'count in the report: ') + num(p.sunnah) : ' · ' + t('العدد هدفك أنت، لا"
+  },
+  {
+   "key": "day streak",
+   "screen": "Personal activity card, activity-ui.js render",
+   "arabic": "يوم متتابع",
+   "shape": "no edge space",
+   "attaches_to": "follows a number of days in a row: <n> day streak",
+   "where": "activity-ui.js:45",
+   "code": "s=\"ac-cards\">' + card(num(s.prayers7) + ' / ' + num(35), t('صلوات هذا الأسبوع', 'prayers this week'), num(s.streak) + ' ' + t('يوم متتابع', 'day streak')) + card(num(s.tasbihToday), t('تسبيح اليوم', '"
+  },
+  {
+   "key": " days",
+   "screen": "Khatma plan header, app.js renderKhatma",
+   "arabic": " يومًا",
+   "shape": "leading space",
+   "attaches_to": "follows a number of days: <n> days. The count is before it and the space is part of the string",
+   "where": "app.js:1679",
+   "code": "v class=\"list-head\" style=\"margin-top:16px\"><h2>' + (say('الخطة', 'The plan')) + '</h2><span>' + num(st.totalDays) + (' ' + say(' يومًا', ' days')) + '</span></div><ul class=\"fav-list\">'; plan.forEach"
+  },
+  {
+   "key": "done today",
+   "screen": "Adhkar progress, adhkar-ui.js render",
+   "arabic": "مكتمل اليوم",
+   "shape": "no edge space",
+   "attaches_to": "follows a ratio: <done> / <total> done today",
+   "where": "adhkar-ui.js:45",
+   "code": "Muslim · text and reference as published') + '</p>' + '<p class=\"ad-prog\">' + num(done) + ' / ' + num(items.length) + ' ' + t('مكتمل اليوم', 'done today') + '</p></div>'; html += '<div class=\"q-tabs a"
+  },
+  {
+   "key": "Expected first day: ",
+   "screen": "Ramadan next-year line, ramadan-ui.js render",
+   "arabic": "أول يوم متوقع: ",
+   "shape": " trailing space",
+   "attaches_to": "a prefix; a day and month follow it (1/3)",
+   "where": "ramadan-ui.js:71",
+   "code": "span class=\"pr-nx-t\">' + (n ? num(n.days) : '—') + ' ' + t('يومًا', 'days') + '</span>' + '<span class=\"pr-nx-c\">' + (n ? t('أول يوم متوقع: ', 'Expected first day: ') + num(n.date.getDate()) + '/' + n"
+  },
+  {
+   "key": "Goal: ",
+   "screen": "Tasbih counter, tasbih-ui.js render",
+   "arabic": "الهدف: ",
+   "shape": " trailing space",
+   "attaches_to": "a prefix; the goal number follows it, between the minus and plus buttons",
+   "where": "tasbih-ui.js:97",
+   "code": "pe=\"button\" id=\"tbGoalDown\" aria-label=\"' + t('أنقص الهدف', 'Lower the goal') + '\">−</button>' + '<span class=\"tb-goal\">' + t('الهدف: ', 'Goal: ') + num(g) + '</span>' + '<button class=\"btn\" type=\"but"
+  },
+  {
+   "key": "Grading: ",
+   "screen": "Hadith row, app.js table grading",
+   "arabic": "الحكم: ",
+   "shape": " trailing space",
+   "attaches_to": "a prefix; the grading word follows it (Sahih, Hasan, Da'if)",
+   "where": "app.js:110",
+   "code": "(table entry app.js: grading)"
+  },
+  {
+   "key": "in ",
+   "screen": "Next prayer strip, more-ui.js stripHtml",
+   "arabic": "بعد ",
+   "shape": " trailing space",
+   "attaches_to": "a prefix; a duration follows it (2h 15m), after the prayer name",
+   "where": "more-ui.js:48",
+   "code": "iv class=\"ps-next\" id=\"psNext\"><span>' + t('الصلاة القادمة: ', 'Next: ') + nm[s.next.key] + '</span>' + '<b id=\"psLeft\">' + t('بعد ', 'in ') + leftText(s.next.left) + '</b>' + '<span class=\"ps-city\">'"
+  },
+  {
+   "key": "Juz ",
+   "screen": "Mushaf position line, mushaf-ui.js draw",
+   "arabic": "الجزء ",
+   "shape": " trailing space",
+   "attaches_to": "a prefix; the juz number follows it, after a middot and after the page count",
+   "where": "mushaf-ui.js:111",
+   "code": "+ '<span class=\"mp-pos\">' + t('صفحة', 'Page') + ' ' + num(page) + ' / ' + num(PAGES) + (d.j ? '<span class=\"mp-juz\"> · ' + t('الجزء ', 'Juz ') + num(d.j) + '</span>' : '') + '</span>' + '<button class"
+  },
+  {
+   "key": "last story: ",
+   "screen": "Personal activity read line, activity-ui.js render",
+   "arabic": "آخر قصة: ",
+   "shape": " trailing space",
+   "attaches_to": "a prefix; a story identifier follows it",
+   "where": "activity-ui.js:66",
+   "code": ", 'Quran: verse ') + num(s.q.a || 1) + t(' من السورة ', ' of surah ') + num(s.q.n)); if (s.story && s.story.id) readBits.push(t('آخر قصة: ', 'last story: ') + s.story.id); html += '<div class=\"ac-read"
+  },
+  {
+   "key": "Licence: ",
+   "screen": "Credit line, app.js creditHTML",
+   "arabic": "الترخيص: ",
+   "shape": " trailing space",
+   "attaches_to": "a prefix; a licence link follows it, after a middot",
+   "where": "app.js:787",
+   "code": "ryayah.com/\" target=\"_blank\" rel=\"noopener\">EveryAyah.com</a></bdi>' + ' · ' + reciterName(); if (full) out += ' · ' + (say('الترخيص: ', 'Licence: ') + ' ') + '<bdi><a class=\"cr-lic\" href=\"https://cre"
+  },
+  {
+   "key": "Memorisation",
+   "screen": "Route title, app.js route",
+   "arabic": "التحفيظ",
+   "shape": "no edge space",
+   "attaches_to": "the first half of a document title: Memorisation, then a dash, then the brand name",
+   "where": "app.js:2954",
+   "code": "ying(); /* the memorisation screen is the one route that left the title from the screen before it */ document.title = say('التحفيظ', 'Memorisation') + ' — ' + brandName(); if (window.MK_HIFZ) { window"
+  },
+  {
+   "key": " min",
+   "screen": "Duration formatter, more-ui.js leftText",
+   "arabic": " دقيقة",
+   "shape": "leading space",
+   "attaches_to": "follows a number of minutes: <n> min. Always after the count; the space is part of the string",
+   "where": "more-ui.js:27",
+   "code": "); if (mins >= 60) return num(Math.floor(mins / 60)) + t(' س ', 'h ') + num(mins % 60) + t(' د', 'm'); return num(mins) + t(' دقيقة', ' min'); } /* ---- the home strip: the five times, the next one ma"
+  },
+  {
+   "key": "min",
+   "screen": "Ramadan countdown, ramadan-ui.js render",
+   "arabic": " دقيقة",
+   "shape": "no edge space",
+   "attaches_to": "follows a number of minutes: <n>min. Same word as ' min' but with no leading space, so the space comes from the code",
+   "where": "ramadan-ui.js:86",
+   "code": "und(nowMin)); var lt = left >= 60 ? num(Math.floor(left / 60)) + t(' س ', 'h ') + num(left % 60) + t(' د', 'm') : num(left) + t(' دقيقة', 'min'); html += '<div class=\"pr-next rm-next\"><span class=\"pr-"
+  },
+  {
+   "key": "Next: ",
+   "screen": "Next prayer strip, more-ui.js stripHtml",
+   "arabic": "الصلاة القادمة: ",
+   "shape": " trailing space",
+   "attaches_to": "a prefix; the prayer name follows it (Fajr, Isha)",
+   "where": "more-ui.js:47",
+   "code": "ps-t\">' + hhmm(s.times[k]) + '</span></button>'; }).join('') + '</div>' + '<div class=\"ps-next\" id=\"psNext\"><span>' + t('الصلاة القادمة: ', 'Next: ') + nm[s.next.key] + '</span>' + '<b id=\"psLeft\">' +"
+  },
+  {
+   "key": "no. ",
+   "screen": "Hadith row, app.js table no",
+   "arabic": "رقم ",
+   "shape": " trailing space",
+   "attaches_to": "a prefix; the hadith number follows it",
+   "where": "app.js:110",
+   "code": "(table entry app.js: no)"
+  },
+  {
+   "key": " of ",
+   "screen": "Mushaf position, app.js table of",
+   "arabic": " من ",
+   "shape": "leading space trailing space",
+   "attaches_to": "sits between two numbers: <verse> of <total>",
+   "where": "app.js:110",
+   "code": "(table entry app.js: of)"
+  },
+  {
+   "key": "of",
+   "screen": "Story reference chip, app.js renderStory",
+   "arabic": "من",
+   "shape": "no edge space",
+   "attaches_to": "sits between two range bounds: <range> of <range>",
+   "where": "app.js:1783",
+   "code": "var ser = seriesOf(story); var of = ser && (ser.ranges[0].min !== r.min || ser.ranges[0].max !== r.max) ? ' ' + say('من', 'of') + ' ' + MK_META.rangeHtml(ser.ranges[0], state.lang) : ''; return '<span"
+  },
+  {
+   "key": "of ",
+   "screen": "Tasbih counter ring, tasbih-ui.js dialHtml",
+   "arabic": "من ",
+   "shape": " trailing space",
+   "attaches_to": "sits between the count and the goal: <count> of <goal>",
+   "where": "tasbih-ui.js:70",
+   "code": "t') + '\">' + '<span class=\"tb-ring\" aria-hidden=\"true\"></span>' + '<span class=\"tb-count\"><b>' + num(c) + '</b><i>' + t('من ', 'of ') + num(g) + '</i></span>' + /* data-content: the dhikr is the phras"
+  },
+  {
+   "key": " of surah ",
+   "screen": "Personal activity read line, activity-ui.js render",
+   "arabic": " من السورة ",
+   "shape": "leading space trailing space",
+   "attaches_to": "sits between a verse number and a surah number: Quran: verse <a> of surah <n>",
+   "where": "activity-ui.js:65",
+   "code": "div></div>'; var readBits = []; if (s.q && s.q.n) readBits.push(t('القرآن: الآية ', 'Quran: verse ') + num(s.q.a || 1) + t(' من السورة ', ' of surah ') + num(s.q.n)); if (s.story && s.story.id) readBi"
+  },
+  {
+   "key": "On · ",
+   "screen": "Adhan row, prayer-ui.js render",
+   "arabic": "مُفعّل · ",
+   "shape": " trailing space",
+   "attaches_to": "a prefix; the reciter or channel name follows it, after a middot",
+   "where": "prayer-ui.js:190",
+   "code": "s=\"pr-adhan\"><div class=\"pr-ad-txt\"><b>' + t('الأذان عند دخول الوقت', 'Adhan at prayer time') + '</b>' + '<span>' + (on ? t('مُفعّل · ', 'On · ') + ch.name : t('متوقف', 'Off')) + '</span></div>' + '<b"
+  },
+  {
+   "key": " pages",
+   "screen": "Khatma card, app.js khCard",
+   "arabic": " صفحة",
+   "shape": "leading space",
+   "attaches_to": "follows a number of pages: <n> pages. The count is before it",
+   "where": "app.js:1587",
+   "code": "h.max(1, st.elapsed))); sub = (say('ص ', 'pages ') + ' ') + khPages(st.from, st.to) + ' · ' + num(st.todayPortion) + (' ' + say(' صفحة', ' pages')) + (st.doneToday ? (' ' + say(' ✓ تم اليوم', ' ✓ done"
+  },
+  {
+   "key": "pages ",
+   "screen": "Khatma card, app.js khCard",
+   "arabic": "ص ",
+   "shape": " trailing space",
+   "attaches_to": "a prefix; a page range follows it (12-30), before a middot",
+   "where": "app.js:1587",
+   "code": "label = (ar ? 'الختمة · اليوم ' + num(Math.max(1, st.elapsed)) : 'Khatma · day ' + num(Math.max(1, st.elapsed))); sub = (say('ص ', 'pages ') + ' ') + khPages(st.from, st.to) + ' · ' + num(st.todayPort"
+  },
+  {
+   "key": " pages today",
+   "screen": "Khatma card, app.js renderKhatma",
+   "arabic": " صفحة اليوم",
+   "shape": "leading space",
+   "attaches_to": "follows a number of pages read today: <n> pages today",
+   "where": "app.js:1639",
+   "code": "ages ' + khPages(st.from, st.to)) + '</p>' + '<p class=\"fav-ref\" style=\"margin:0 0 8px\">' + num(st.todayPortion) + (' ' + say(' صفحة اليوم', ' pages today')) + '</p>' + '<div class=\"fav-foot\"><span cl"
+  },
+  {
+   "key": "position accuracy ± ",
+   "screen": "Qibla body, qibla-ui.js body",
+   "arabic": "دقة الموقع ± ",
+   "shape": " trailing space",
+   "attaches_to": "a prefix; the accuracy in metres follows it, and a metre suffix comes after that number",
+   "where": "qibla-ui.js:128",
+   "code": "type=\"button\" id=\"qbFix\">' + t('استخدم موقعي', 'Use my position') + '</button></div>' + (pl.exact ? '<p class=\"qb-acc\">' + t('دقة الموقع ± ', 'position accuracy ± ') + num(Math.round(fix.acc || 0)) + "
+  },
+  {
+   "key": "Position: ",
+   "screen": "Qibla row, qibla-ui.js body",
+   "arabic": "الموضع: ",
+   "shape": " trailing space",
+   "attaches_to": "a prefix; a place label follows it",
+   "where": "qibla-ui.js:126",
+   "code": "class=\"qb-status' + (h != null ? ' is-live' : '') + '\">' + status + '</p>' + '<div class=\"qb-row\"><span class=\"qb-lbl\">' + t('الموضع: ', 'Position: ') + pl.label + '</span>' + '<button class=\"btn\" typ"
+  },
+  {
+   "key": "Quran: verse ",
+   "screen": "Personal activity read line, activity-ui.js render",
+   "arabic": "القرآن: الآية ",
+   "shape": " trailing space",
+   "attaches_to": "a prefix; a verse number follows it",
+   "where": "activity-ui.js:65",
+   "code": "span></div>' + '<div class=\"ac-bars\">' + bars + '</div></div>'; var readBits = []; if (s.q && s.q.n) readBits.push(t('القرآن: الآية ', 'Quran: verse ') + num(s.q.a || 1) + t(' من السورة ', ' of surah "
+  },
+  {
+   "key": "Recitation by ",
+   "screen": "Offline player header, offline.js table hint",
+   "arabic": "التلاوة بصوت ",
+   "shape": " trailing space",
+   "attaches_to": "a prefix; the reciter name follows it",
+   "where": "offline.js:118",
+   "code": "(table entry offline.js: hint)"
+  },
+  {
+   "key": "Recitations: ",
+   "screen": "Credit line, app.js creditHTML",
+   "arabic": "التلاوات: ",
+   "shape": " trailing space",
+   "attaches_to": "a prefix; a link follows it",
+   "where": "app.js:784",
+   "code": "n the line: the line is already one direction, and what needs its own is the run that disagrees with it. */ var out = (say('التلاوات: ', 'Recitations: ') + ' ') + '<bdi><a href=\"https://everyayah.com/"
+  },
+  {
+   "key": "Recording: ",
+   "screen": "Adhan source line, prayer-ui.js render",
+   "arabic": "التسجيل: ",
+   "shape": " trailing space",
+   "attaches_to": "a prefix; a recording name follows it, then a middot and a licence",
+   "where": "prayer-ui.js:229",
+   "code": "ur ? t('المُختار', 'Selected') : t('اختيار', 'Choose')) + '</button>' + '</span>' + '<span class=\"pr-lic\">' + t('التسجيل: ', 'Recording: ') + (a.by || '') + ' · ' + (a.licence || '') + (a.source ? ' ·"
+  },
+  {
+   "key": "Report: ",
+   "screen": "Hadith source line, app.js srcLine",
+   "arabic": "الحديث: ",
+   "shape": " trailing space",
+   "attaches_to": "a prefix; a book and number list follows it",
+   "where": "app.js:1752",
+   "code": "f (!s || !s.note) return ''; var txt = ar ? s.note.ar : s.note.en; if (s.hadith && s.hadith.length) { txt += ' ' + (say('الحديث: ', 'Report: ') + ' ') + s.hadith.map(function (h) { return h.book + ' ·"
+  },
+  {
+   "key": " selected",
+   "screen": "Hadith list header, app.js table selected",
+   "arabic": " \\u0645\\u062e\\u062a\\u0627\\u0631\\u0629",
+   "shape": "leading space",
+   "attaches_to": "follows a count: <n> selected",
+   "where": "app.js:110",
+   "code": "(table entry app.js: selected)"
+  },
+  {
+   "key": "Sleep",
+   "screen": "Sleep button, app.js sleepLabel",
+   "arabic": "مؤقت النوم",
+   "shape": "no edge space",
+   "attaches_to": "stands alone with no timer, and becomes the first half of 'Sleep · 12m' when a timer runs",
+   "where": "app.js:1939",
+   "code": "sleep.at ? Math.max(0, Math.ceil((sleep.at - Date.now()) / 60000)) : 0; } function sleepLabel() { if (!sleep.min) return say('مؤقت النوم', 'Sleep'); var left = sleepLeft(); return say('نوم', 'Sleep') "
+  },
+  {
+   "key": "Source: ",
+   "screen": "Tasbih source line, tasbih-ui.js render",
+   "arabic": "المصدر: ",
+   "shape": " trailing space",
+   "attaches_to": "a prefix; a source name follows it",
+   "where": "tasbih-ui.js:101",
+   "code": "class=\"btn\" type=\"button\" id=\"tbReset\">' + t('تصفير', 'Reset') + '</button>' + '</div>'; html += '<p class=\"tb-src\">' + t('المصدر: ', 'Source: ') + p.src + (p.sunnah > 0 ? ' · ' + t('العدد في الخبر: '"
+  },
+  {
+   "key": "Story: ",
+   "screen": "Search result row, app.js runUnified",
+   "arabic": "قصة: ",
+   "shape": " trailing space",
+   "attaches_to": "a prefix; a story title follows it",
+   "where": "app.js:1144",
+   "code": "+ '<span class=\"q-res-txt\">' + h[2].slice(0, 110) + '</span>' + (st ? '<span class=\"q-res-story\">' + (say('قصة: ', 'Story: ') + ' ') + L(st.title) + '</span>' : '') + '</button>'; }).join(''); } if (!"
+  },
+  {
+   "key": " surahs",
+   "screen": "Reciter card, app.js table surahs",
+   "arabic": " سورة",
+   "shape": "leading space",
+   "attaches_to": "follows a number of surahs: <n> surahs",
+   "where": "app.js:110",
+   "code": "(table entry app.js: surahs)"
+  },
+  {
+   "key": " surahs · ",
+   "screen": "Quran screen subheading, app.js table surahs2",
+   "arabic": " سورة · ",
+   "shape": "leading space trailing space",
+   "attaches_to": "follows a number of surahs and is followed by a middot and a verse count: <n> surahs · <m>",
+   "where": "app.js:110",
+   "code": "(table entry app.js: surahs2)"
+  },
+  {
+   "key": "taraweeh ",
+   "screen": "Ramadan tracker, ramadan-ui.js render",
+   "arabic": "تراويح ",
+   "shape": " trailing space",
+   "attaches_to": "a prefix; a count of taraweeh nights follows it, after a middot",
+   "where": "ramadan-ui.js:105",
+   "code": "-track\"><div class=\"rm-tr-head\"><b>' + t('صيامي', 'My fasts') + '</b>' + '<span>' + num(fasted) + ' / ' + num(30) + ' · ' + t('تراويح ', 'taraweeh ') + num(tar) + '</span></div>' + '<div class=\"rm-gri"
+  },
+  {
+   "key": "tasbih",
+   "screen": "Personal activity card, activity-ui.js homeCard",
+   "arabic": "تسبيح",
+   "shape": "no edge space",
+   "attaches_to": "follows a number: <n> tasbih",
+   "where": "activity-ui.js:84",
+   "code": "l activity') + '</span>' + '<span class=\"hb-sub\">' + num(s.prayers7) + ' / ' + num(35) + ' · ' + num(s.tasbihToday) + ' ' + t('تسبيح', 'tasbih') + '</span></span>' + '<span class=\"hb-go\">›</span></but"
+  },
+  {
+   "key": "Text: ",
+   "screen": "Text size label, app.js table textSizeLabel",
+   "arabic": "الحجم: ",
+   "shape": " trailing space",
+   "attaches_to": "a prefix; a size name follows it (S, M, L)",
+   "where": "app.js:110",
+   "code": "(table entry app.js: textSizeLabel)"
+  },
+  {
+   "key": "Times for ",
+   "screen": "Ramadan times note, ramadan-ui.js render",
+   "arabic": "مواقيت ",
+   "shape": " trailing space",
+   "attaches_to": "a prefix; a city name follows it",
+   "where": "ramadan-ui.js:96",
+   "code": "><span class=\"pr-time\">' + hhmm(times.isha) + '</span></li>' + '</ul>'; if (times.city) html += '<p class=\"pr-note\">' + t('مواقيت ', 'Times for ') + times.city + ' · ' + t('تُغيَّر من قسم الصلاة', 'ch"
+  },
+  {
+   "key": "verse ",
+   "screen": "Memorisation list, hifz.js reviewHTML",
+   "arabic": "آية ",
+   "shape": " trailing space",
+   "attaches_to": "a prefix; a verse number follows it, after a middot",
+   "where": "hifz.js:204",
+   "code": "'<li class=\"hifz-item\" data-k=\"' + it.k + '\" data-a=\"' + it.a + '\">' + '<span class=\"hi-txt\"><b>' + name + '</b> · ' + (say2('آية ', 'verse ') + ' ') + num(it.a) + '</span>' + '<button class=\"hifz-btn"
+  },
+  {
+   "key": " verses",
+   "screen": "Quran screen subheading, app.js table verses",
+   "arabic": " آية",
+   "shape": "leading space",
+   "attaches_to": "follows a number of verses: <n> verses",
+   "where": "app.js:110",
+   "code": "(table entry app.js: verses)"
+  },
+  {
+   "key": " verses · ",
+   "screen": "Settings storage line, app.js renderSettings",
+   "arabic": " آية · ",
+   "shape": "leading space trailing space",
+   "attaches_to": "follows a number of verses and is followed by a size: <n> verses · <size>",
+   "where": "app.js:2840",
+   "code": "Content = say('لا شيء بعد', 'Nothing yet'); if (clr) clr.hidden = true; return; } val.textContent = num(s.files) + (' ' + say(' آية · ', ' verses · ') + ' ') + window.NUR_OFF.mb(s.bytes); if (clr) clr"
+  },
+  {
+   "key": "Version ",
+   "screen": "Settings footer, app.js renderSettings",
+   "arabic": "النسخة ",
+   "shape": " trailing space",
+   "attaches_to": "a prefix; the build identifier follows it",
+   "where": "app.js:2829",
+   "code": "ding:8px 2px 0\">' + creditHTML() + '</p>' + '<p class=\"foot\" id=\"buildLine\" style=\"padding:8px 2px 0;opacity:.7\">' + (say('النسخة ', 'Version ') + ' ') + BUILD + '</p>' + '<p class=\"foot\" id=\"dropRule"
+  },
+  {
+   "key": "version ",
+   "screen": "Android card, app.js androidCard",
+   "arabic": "الإصدار ",
+   "shape": " trailing space",
+   "attaches_to": "a prefix; a version number follows it, after a middot",
+   "where": "app.js:387",
+   "code": "span class=\"hb-sub\">' + say('ملف واحد، بلا متجر: نزّله وثبّته', 'One file, no store: download it and install it') + ' · ' + say('الإصدار ', 'version ') + num(r.version) + '</span></span>' + '<span cla"
+  },
+  {
+   "key": " · At your pace: nothing read in the last seven days",
+   "screen": "Khatma plan, app.js renderKhatma",
+   "arabic": " · بوتيرتك: لا قراءة في آخر سبعة أيام",
+   "shape": "leading space",
+   "attaches_to": "a tail clause after a pace value. The other branch of the same code is ' · At your pace: ' followed by a number, so this is the same sentence with the number replaced by words",
+   "where": "app.js:1651",
+   "code": "st.paceEnd ? (ar ? ' · بوتيرتك: ' + num(st.paceEnd) : ' · At your pace: ' + num(st.paceEnd)) : (' ' + say(' · بوتيرتك: لا قراءة في آخر سبعة أيام', ' · At your pace: nothing read in the last seven days"
+  },
+  {
+   "key": " ✓ done today",
+   "screen": "Khatma card, app.js khCard",
+   "arabic": " ✓ تم اليوم",
+   "shape": "leading space",
+   "attaches_to": "a tail marker after '<n> pages'; it marks the day as done and is never shown alone",
+   "where": "app.js:1588",
+   "code": "+ ' ') + khPages(st.from, st.to) + ' · ' + num(st.todayPortion) + (' ' + say(' صفحة', ' pages')) + (st.doneToday ? (' ' + say(' ✓ تم اليوم', ' ✓ done today')) : ''); } return '<button class=\"q-card\" t"
+  }
+ ]
+}
