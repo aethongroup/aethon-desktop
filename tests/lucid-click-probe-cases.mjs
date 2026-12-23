@@ -51,6 +51,25 @@ const line = probe.format(button);
 check('the line matches the gate\'s own grep', gatePattern.test(line) ? 'matches' : 'does not match', 'matches');
 check('the send control is recognisable in the line', /sendBtn/.test(line) ? 'named' : 'not named', 'named');
 
+/* A TAP THAT IS NOT A CLICK STILL REPORTS, AND A TARGET WITH NO IDENTITY STILL REPORTS.
+   Run 51244828357 saw no click line for a tap that demonstrably worked (the composer took focus and the
+   composer check passed). Two silent paths could do that: a target that is the document rather than an
+   element, and a tap that produces pointer/touch events without a click. Both are asserted here, through the
+   real bind() with a fake document. */
+const listeners = {};
+const logged = [];
+const fakeDoc = { addEventListener: (t, fn) => { (listeners[t] = listeners[t] || []).push(fn); } };
+const fakeWin = { console: { log: (l) => logged.push(l) }, LucidAndroid: {} };
+const bound = probe.bind(fakeWin, fakeDoc);
+check('bind() listens for pointerdown, touchend and click', Object.keys(listeners).sort().join(','), 'click,pointerdown,touchend');
+listeners.pointerdown.forEach((fn) => fn({ target: button }));
+check('a pointerdown on the send button reports it, with its phase', logged[logged.length - 1], 'probe=click tag=button id=sendBtn ev=down');
+listeners.touchend.forEach((fn) => fn({ target: svg }));
+check('a touchend on the button\'s icon names the button, with its phase', logged[logged.length - 1], 'probe=click tag=button id=sendBtn ev=up');
+listeners.click.forEach((fn) => fn({ target: { } }));
+check('a click whose target has no tagName still reports a line', /^probe=click tag=unknown id=- ev=click$/.test(logged[logged.length - 1]) ? 'reported' : 'dropped: ' + logged[logged.length - 1], 'reported');
+check('the module reports through console.log when the bridge has no probe', logged.length >= 3 ? 'reported' : 'nothing reported', 'reported');
+
 /* And it is wired into the page, or nothing above ever runs. */
 const html = readFileSync(path.join(here, '..', 'lucid-web', 'index.html'), 'utf8');
 check('index.html loads click-probe.js', /<script src="click-probe\.js\?v=[0-9a-f]+"><\/script>/.test(html) ? 'loaded' : 'missing', 'loaded');

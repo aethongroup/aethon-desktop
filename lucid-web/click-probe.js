@@ -28,32 +28,50 @@
     var named = el.closest ? el.closest('[id],button,a,[data-act],[data-copy-msg],[data-regen]') : null;
     var e = named || el;
     var tag = (e.tagName || '').toLowerCase();
-    if (!tag) return null;
+    /* A CLICK THAT CANNOT NAME ITS TARGET STILL HAS TO SAY SOMETHING. This used to return null - and the line
+       was dropped in silence - when the target was the document or a node with no tagName, which is one of the
+       two ways run 51244828357 saw no click line at all for a tap that demonstrably worked. A probe whose
+       report depends on the target being an element is a probe that goes quiet exactly when the tap is odd. */
+    if (!tag) return { tag: 'unknown', id: '-' };
     return { tag: tag, id: e.id || '-' };
   }
 
-  function format(el) {
+  function format(el, phase) {
     var f = identify(el);
     if (!f) return '';
-    return 'probe=click tag=' + f.tag + ' id=' + f.id;
+    return 'probe=click tag=' + f.tag + ' id=' + f.id + (phase ? ' ev=' + phase : '');
   }
 
   function bind(win, doc) {
     if (!win || !doc || !doc.addEventListener) return null;
+    /* TWO CHANNELS, AND THE SECOND ONE DOES NOT DEPEND ON THE FIRST. LucidAndroid.probe is declared on
+       MainActivity itself rather than on the NativeBridge object the WebView is handed, so in the shipped app
+       it is NOT on the injected interface and that call is a silent no-op; console.log is what reaches logcat,
+       through Capacitor's console forwarding, which is the channel probe=kb has always arrived on. */
     function report(line) {
       if (!line) return;
+      var sent = false;
       try {
-        if (win.LucidAndroid && win.LucidAndroid.probe) win.LucidAndroid.probe(line);
-      } catch (e) { /* a probe that fails must not break the page */ }
+        if (win.LucidAndroid && typeof win.LucidAndroid.probe === 'function') { win.LucidAndroid.probe(line); sent = true; }
+      } catch (e) { /* the bridge is not the only way out */ }
       try {
-        if (win.console && win.console.log) win.console.log(line);
+        if (win.console && win.console.log) { win.console.log(line); sent = true; }
       } catch (e) { /* same */ }
+      return sent;
     }
-    doc.addEventListener('click', function (e) {
-      /* Capture phase and no preventDefault: the page's own handlers run exactly as they did before. */
-      try { report(format(e.target)); } catch (err) { /* never let the probe raise into the page */ }
-    }, true);
-    return { format: format };
+    /* A TAP IS NOT ALWAYS A CLICK. An input tap on a WebView produces pointer and touch events before any
+       click, and a target the browser does not consider clickable produces none at all - which is the other
+       way a working tap reported nothing. So the probe reports on the way down, on the way up and on the
+       click, each with the phase it came from, and the gate can see which one the tap produced. Capture phase
+       and no preventDefault: the page's own handlers run exactly as they did before. */
+    function onEvent(phase) {
+      return function (e) {
+        try { report(format(e && e.target, phase)); } catch (err) { /* never let the probe raise into the page */ }
+      };
+    }
+    var types = [['pointerdown', 'down'], ['touchend', 'up'], ['click', 'click']];
+    for (var i = 0; i < types.length; i++) doc.addEventListener(types[i][0], onEvent(types[i][1]), true);
+    return { format: format, report: report };
   }
 
   return { identify: identify, format: format, bind: bind };
