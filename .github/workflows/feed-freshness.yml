@@ -298,6 +298,15 @@ jobs:
         run: bash tools/ci/gh-budget.sh start publisher
 
       - name: Ask the download page to regenerate and deploy
+        id: publish
+        # THE ROUTER IS ASKED ONLY WHEN THIS STEP ACTUALLY ASKED THE PUBLISHER, which is what the comment
+        # below has claimed since it was written and what the step's gate did not do. Measured 2026-12-23:
+        # FERRY 0.1.25 and NUR 1.0.20 were behind, the publisher was skipped because another run on main was
+        # already in flight, and the router deploy was asked anyway - so the Worker regenerated its /version
+        # documents from a page that had not yet been written, agreed with it, and went green. Both then named
+        # the previous release, and the assertion that protects this ("the worker and the page name the same
+        # build") passed because they agreed on the stale one. Agreement with a page that is behind the release
+        # list is not agreement with the release list.
         if: steps.gate.outputs.skip != 'true' && steps.behind.outputs.behind == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -341,8 +350,10 @@ jobs:
             --jq '[.workflow_runs[] | select(.head_branch=="main") | select(.status=="queued" or .status=="in_progress" or .status=="pending" or .status=="waiting")] | length' 2>/dev/null || echo "")
           if [ -n "${BUSY:-}" ] && [ "${BUSY:-0}" != "0" ]; then
             echo "skip: ${BUSY} regeneration(s) already queued or running, and none of them is cancelled. This tick adds nothing; the queued one carries the newer releases."
+            echo "asked=no" >> "$GITHUB_OUTPUT"
             exit 0
           fi
+          echo "asked=yes" >> "$GITHUB_OUTPUT"
           gh workflow run downloads-page.yml --repo "$GITHUB_REPOSITORY" --ref main
           echo "dispatched downloads-page.yml; waiting for the run this dispatch created"
           id=""
@@ -682,7 +693,9 @@ jobs:
         run: bash tools/ci/gh-budget.sh start router
 
       - name: Ask the router to regenerate the static /latest rules
-        if: steps.gate.outputs.skip != 'true' && steps.behind.outputs.behind == 'true'
+        # Only after a publisher was actually asked: the router regenerates its /version documents from the
+        # page, so asking it while the page is still behind produces a Worker that agrees with a stale page.
+        if: steps.gate.outputs.skip != 'true' && steps.behind.outputs.behind == 'true' && steps.publish.outputs.asked == 'yes'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
