@@ -102,6 +102,14 @@ jobs:
         shell: bash
         run: node tools/desktop/assemble.mjs --self-test
 
+      # THE SAME RULE FOR EVERY DESK PROGRAM, NOT ONLY THE SHELL. A hand list beside a program falls behind it,
+      # and on 2026-12-23 prism/desk-src and cortex/desk-src both required ./update-check.cjs with no such
+      # entry in build.files - a packaged app that dies at require() before a window exists. This runs on the
+      # real tree, so it also proves the derived set has not diverged from what ships.
+      - name: Every desk program carries what it requires
+        shell: bash
+        run: node tools/desktop/assemble.mjs --check-desk-payloads .
+
       - name: Assemble with no scheme, the way a caller that sets none does
         run: |
           set -e
