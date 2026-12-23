@@ -640,6 +640,12 @@ async function applyUpdate(entry) {
       ''
     ].join('\r\n'));
     ulog('verified; handing the install to a detached command and quitting');
+    /* THE QUIT LINE. The handoff line says the install was handed over; it does not say this process stopped, and
+       a log that ends on the handoff cannot tell "the old build quit so the new one could run" from "the old
+       build kept running and the installer waited on it". Measured 2026-12-23 on alhayat-room 1.5.160: the log
+       ended at the handoff with no quit line and no start line from the instance that came back, so the row
+       could only say what the file on disk was. One line, before the exit, from the process that is going. */
+    ulog('quit ' + PRODUCT + ' ' + app.getVersion() + ' for the update');
     const p = spawn('cmd.exe', ['/c', script], { detached: true, stdio: 'ignore', windowsHide: true });
     p.on('error', (e) => ulog('the detached command could not start: ' + e.message));
     p.unref();
