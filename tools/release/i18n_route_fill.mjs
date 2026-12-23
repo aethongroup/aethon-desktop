@@ -3,7 +3,7 @@ import { dirname, resolve } from 'node:path';
 import { spawnSync } from 'child_process';
 import { check as fragmentCheck, shape as shapeCheck } from './i18n_fragment_lint.mjs';
 import { resolveRoute } from './i18n_route.mjs';
-import { verdict as proofVerdict } from './i18n_roundtrip_prover.mjs';
+import { verdict as proofVerdict, senseWords } from './i18n_roundtrip_prover.mjs';
 import { spend, LEDGER, LEDGER_IS_FLEET } from './ai-spend.mjs';
 import { fillRefusal } from './i18n_plural_forms.mjs';
 import { pathToFileURL } from 'node:url';
@@ -104,6 +104,91 @@ const load = (p) => {
    in the record, and leaves every written cell unproven; it exists so a run can be stopped, not so a lane
    can skip the proof by saying nothing. */
 const PROVE = !process.argv.includes('--no-prove');
+/* A SHORT LABEL IS THE BULK OF EVERY UI PACK AND IT WAS WRITTEN UNCHECKED. Measured 2026-12-23 on NUR's German:
+   157 of 275 recorded cells were written under "short label: no back-translation can prove it", because the prover
+   skips short strings - and one of them came back "Reciters and sources" -> "Rektoren und Quellen", where Rektoren
+   are rectors, not reciters. A plausible word in the wrong domain is invisible to a back-translation of three
+   words, so the proof for a short label is a SECOND, INDEPENDENT rendering from the other route, and the two must
+   agree. Agreement is evidence; disagreement goes to a person, with both readings recorded, rather than to a coin
+   flip. --no-second-reader turns it off and says so in the record. */
+const SECOND_READER = !process.argv.includes('--no-second-reader');
+/* THE DOOR TRIMS; THE APP CONCATENATES. Restore only the whitespace the source actually has - never invent a space
+   it does not have - so ' days' comes back as ' Tage' and the pack still reads "5 Tage" instead of "5Tage". The
+   words are the door's; the spacing is the source's. The record marks a restored cell so nobody reads it as a
+   translation the door produced. */
+function restoreShape(source, value) {
+  if (typeof source !== 'string' || typeof value !== 'string') return null;
+  const lead = (source.match(/^\s+/) || [''])[0];
+  const trail = (source.match(/\s+$/) || [''])[0];
+  let core = value.trim();
+  if (!core) return null;
+  /* THE MARK THE SOURCE HAS IS RESTORED; THE MARK IT DOES NOT HAVE IS NEVER ADDED. 'Text: ' comes back as 'Text'
+     and the colon is the label's, not a choice: putting it back is fidelity. A value that already ends in a mark of
+     its own keeps it, and a source with no mark never gains one. Measured 2026-12-23: six NUR cells were refused
+     only because the door dropped the colon or the period along with the space. */
+  const srcMark = (source.trim().match(/([.!?:…])$/) || [''])[0];
+  const valMark = (core.match(/([.!?:…])$/) || [''])[0];
+  if (srcMark && !valMark) core += srcMark;
+  const out = lead + core + trail;
+  return out === value ? null : out;
+}
+/* AGREEMENT IS A FACT ABOUT MEANING, NOT ABOUT BYTES. Two German renderings of a UI label differ legitimately all
+   the time - "Die Quelle:" against "Quelle", "Der Koran: Vers" against "Koran: Vers" - and an equality test
+   rejects every one of them, which keeps a pack English and teaches nobody anything. So the test drops what a
+   label varies on (definite and indefinite articles, punctuation, word order) and compares the content words as a
+   set. What it still catches is the case this exists for: "Rektoren und Quellen" against "Rezitatoren und Quellen"
+   differ by a content word, and that is a disagreement for a person, not a coin flip. Stated limit: two renderings
+   that are wrong in the SAME way agree, so this is a second opinion and not a proof of correctness. */
+const ARTICLES = new Set(['der', 'die', 'das', 'den', 'dem', 'des', 'ein', 'eine', 'einen', 'einem', 'einer', 'eines']);
+export function contentWords(s) {
+  return new Set(String(s).toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter((w) => w && !ARTICLES.has(w)));
+}
+export function agreeInMeaning(a, b) {
+  const A = contentWords(a), B = contentWords(b);
+  if (!A.size || !B.size) return false;
+  return A.size === B.size && [...A].every((w) => B.has(w));
+}
+/* THE OTHER ROUTE, ONE CALL FOR THE WHOLE BATCH. Asking per cell made a second reader cost one invocation per
+   label, which is exactly the shape the door's subrequest cap punishes: measured 2026-12-23, a 40-cell batch cost
+   40 extra invocations and the run moved eight cells a minute. The short labels of a batch go in one request, so
+   the second opinion costs one invocation per batch instead of one per cell. */
+async function secondRenderings(list, code) {
+  const out = new Map();
+  try {
+    const r = await fetch(ENDPOINT + '/translate-instruct', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'user-agent': 'aethon-translate-client/1.0 (+https://aethongroup.com)', 'x-aethon-product': 'aethon-desktop' },
+      body: JSON.stringify({ strings: list.map(String), source: 'en', target: bare(code), model: 'llama', max_tokens: 320, concurrency: 4 }),
+      signal: AbortSignal.timeout(60000)
+    });
+    const j = await r.json().catch(() => ({}));
+    const results = j.results || [];
+    if (!STUB) spend({ product: name.toLowerCase(), route: 'i18n-second-reader', model: '@cf/meta/llama-3.1-8b-instruct',
+      inTokens: Math.round(list.join(' ').length / 4), outTokens: Math.round(results.map((x) => String(x.out || '')).join(' ').length / 4),
+      estimated: true, strings: list.length, ok: results.length > 0, refused: results.length === 0,
+      status: results.length ? 'answered' : 'refused', code: j.error || '', note: 'second reader for the short labels of one batch' });
+    for (const x of results) if (x && x.in != null) out.set(String(x.in), x.out == null ? null : String(x.out));
+  } catch { /* an unanswered second reader is a cell kept English, not a crash */ }
+  return out;
+}
+/* The other route, one string at a time: a genuinely different reader, not the same model asked twice. */
+async function secondRendering(text, code) {
+  try {
+    const r = await fetch(ENDPOINT + '/translate-instruct', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'user-agent': 'aethon-translate-client/1.0 (+https://aethongroup.com)', 'x-aethon-product': 'aethon-desktop' },
+      body: JSON.stringify({ strings: [String(text)], source: 'en', target: bare(code), model: 'llama', max_tokens: 320, concurrency: 1 }),
+      signal: AbortSignal.timeout(60000)
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!STUB) spend({ product: name.toLowerCase(), route: 'i18n-second-reader', model: '@cf/meta/llama-3.1-8b-instruct',
+      inTokens: Math.round(String(text).length / 4), outTokens: Math.round(String((((j.results || [])[0] || {}).out) || '').length / 4),
+      estimated: true, strings: 1, ok: Boolean((j.results || [])[0] && (j.results || [])[0].out), refused: !((j.results || [])[0] && (j.results || [])[0].out),
+      status: 'answered', code: '', note: 'second reader for a short label' });
+    const one = (j.results || [])[0];
+    return one && one.out ? String(one.out) : null;
+  } catch { return null; }
+}
 let rateRetried = false;
 function admit(source, out, back, rejected) {
   if (rejected || out == null || String(out).trim() === '') return { state: 'refused' };
@@ -193,6 +278,20 @@ if ((IS_PROGRAM && WANTS_SELF_TEST)) {
   ok(shapeCheck('Ready?', 'Bereit') === 'terminal-mark-?-to-none', 'a lost question mark is refused');
   ok(shapeCheck('{n} pages', 'Seiten') === 'placeholder', 'a dropped placeholder is refused');
   ok(shapeCheck('A new version of the app is ready.', 'Eine neue Version der App ist bereit.') === null, 'an ordinary sentence passes');
+  ok(restoreShape(' days', 'Tage') === ' Tage', 'the source leading space is restored, and only it');
+  ok(restoreShape(' of surah ', 'der Sure') === ' der Sure ', 'both source spaces are restored');
+  ok(restoreShape('Ready', 'Bereit') === null, 'a source with no space never gains one');
+  ok(restoreShape(' days', ' Tage') === null, 'a value that already carries the space is left alone');
+  ok(restoreShape('Text: ', 'Text') === 'Text: ', 'the colon the source has is restored with its space');
+  ok(restoreShape('no. ', 'nein') === 'nein. ', 'the period the source has is restored');
+  ok(restoreShape('Ready', 'Bereit!') === null, 'a mark the source does not have is never added, and a value that has its own keeps it');
+  ok(restoreShape('Text: ', 'Text.') === 'Text. ', 'a value that already ends in a mark is not given a second one');
+  ok(agreeInMeaning('Die Quelle:', 'Quelle') === true, 'an article and a colon are not a disagreement');
+  ok(agreeInMeaning('Der Koran: Vers', 'Koran: Vers') === true, 'word order and articles are not a disagreement');
+  ok(agreeInMeaning('Rektoren und Quellen', 'Rezitatoren und Quellen') === false, 'a different content word IS a disagreement, and this is the cell that proved it');
+  ok(agreeInMeaning('Verse', 'Strophen') === false, 'verses against stanzas is a disagreement');
+  ok(agreeInMeaning('Versionen', 'Version') === false, 'a plural against a singular is a disagreement');
+  ok(agreeInMeaning('Positionsgenauigkeit', 'Positionsgenauigkeit ±') === true, 'a stray symbol is not a disagreement');
   if (bad.length) { bad.forEach((b) => console.error('self-test FAILED: ' + b)); process.exit(1); }
   console.log('self-test passed: a door refusal stops the run after one attempt and a single refused cell does not; '
     + 'drift, a quota refusal, a model error and a missing back-translation all keep the English; '
@@ -666,6 +765,12 @@ for (const code of targets) {
         if (!backs.length) console.error(`${code}: the back-translation did not come back for ${asked.length} cell(s); they keep their English this batch`);
       }
     }
+    /* One request for every short label this batch will produce, before the per-cell loop decides anything. */
+    let secondByIn = new Map();
+    if (SECOND_READER) {
+      const shortOnes = batch.filter((s) => { const n = senseWords(String(s)).length; return n > 0 && n <= 2; });
+      if (shortOnes.length) secondByIn = await secondRenderings(shortOnes, code);
+    }
     for (const x of j.results || []) {
       /* Every refusal is kept English and recorded, model_error included. Dropping model_error silently made
          a locale report "filled 3, kept 0" out of thirteen targets, which reads as if ten strings had never
@@ -697,6 +802,13 @@ for (const code of targets) {
          the prover for placeholders and brand names, and neither looked at whitespace or terminal punctuation.
          The reason says WHY, because the person who finds a cell still in English needs to know it was the shape
          and not the words. */
+      /* THE DOOR'S TRIMMING IS NOT A TRANSLATION DEFECT. If the only thing wrong is the whitespace the source
+         carries, restore it from the source and say so on the cell. */
+      let restoredWhitespace = false;
+      if (shapeCheck(x.in, x.out)) {
+        const fixed = restoreShape(x.in, x.out);
+        if (fixed && !shapeCheck(x.in, fixed)) { x.out = fixed; restoredWhitespace = true; }
+      }
       const badShape = shapeCheck(x.in, x.out);
       if (badShape) {
         const why = badShape === 'trailing-space-lost'
@@ -709,6 +821,39 @@ for (const code of targets) {
       }
       const back = PROVE ? (backByIn.get(x.in) || null) : null;
       const adm = PROVE ? admit(x.in, x.out, back && back.out, x.rejected) : { state: 'unproven', out: x.out };
+      /* A SHORT LABEL NEEDS A SECOND READER. The first rendering is the door's; the second comes from the other
+         route; agreement is the only thing that lets a three-word cell be called translated. A disagreement keeps
+         the English and records both readings, so a person decides and not a coin. */
+      /* A SECOND READING FROM THE SAME ROUTE IS NOT A SECOND OPINION. Measured 2026-12-23: a run with --route
+         instruct asked the instruct route for its own second reading, the two agreed because they were the same
+         model, and the cell was recorded as agreed. That is a repetition wearing the name of a check. So a
+         short label in an instruct run is written UNPROVEN, with that reason, and no call is spent pretending
+         otherwise. */
+      let sameRouteOnly = false;
+      if (adm.state === 'short-label' && SECOND_READER && route !== 'translate') {
+        sameRouteOnly = true;
+        adm.state = 'unproven';
+        log.same_route_unproven = (log.same_route_unproven || 0) + 1;
+      } else if (adm.state === 'short-label' && SECOND_READER) {
+        const other = secondByIn.has(String(x.in)) ? secondByIn.get(String(x.in)) : await secondRendering(x.in, code);
+        const first = String(adm.out).trim();
+        const second = other == null ? null : String(other).trim();
+        log.second_reader = log.second_reader || {};
+        (log.second_reader[code] = log.second_reader[code] || []).push([x.in, first, second]);
+        if (!second || !agreeInMeaning(first, second)) {
+          kept.push({ key: x.in, why: 'two readers disagree: m2m "' + first + '" / instruct "' + (second || 'nothing') + '"' });
+          if (prov) { prov[code] = prov[code] || {}; prov[code][x.in] = { source: 'refused', code: 'readers-disagree', at: RECORD_DAY, first, second }; }
+          continue;
+        }
+        /* The first rendering is written; the second is the evidence. Both are recorded so the agreement can be
+           read later, and the cell says it was agreed rather than proven. */
+        adm.state = 'proven-by-agreement';
+        /* BOTH READINGS GO IN THE RECORD. A cell that agreed is only as good as the pair that agreed, and a
+           measurement of how often the two routes disagree cannot be made later from a record that kept only the
+           winner. */
+        log.agreements = log.agreements || {};
+        (log.agreements[code] = log.agreements[code] || []).push([x.in, first, second]);
+      }
       if (adm.state === 'drift' || adm.state === 'refused') {
         kept.push({ key: x.in, why: 'drift: the back-translation lost the sense' });
         log.drift = log.drift || {}; (log.drift[code] = log.drift[code] || []).push([x.in, x.out, adm.back || adm.state]);
@@ -724,9 +869,10 @@ for (const code of targets) {
       filled++;
       if (prov) {
         prov[code] = prov[code] || {};
-        prov[code][x.in] = adm.state === 'proven'
-          ? { source: 'machine', proven: 'back-translation kept the sense', back: adm.back, route: route === 'translate' ? 'm2m' : 'instruct', model: route === 'translate' ? 'm2m100' : 'llama', at: new Date().toISOString().slice(0, 10) }
-          : { source: 'machine', proven: adm.state === 'short-label' ? 'short label: no back-translation can prove it' : 'not proven', route: route === 'translate' ? 'm2m' : 'instruct', model: route === 'translate' ? 'm2m100' : 'llama', at: new Date().toISOString().slice(0, 10) };
+        if (restoredWhitespace) { prov[code][x.in] = { source: 'machine', proven: 'shape restored from the source (spacing and/or terminal mark the door dropped): the app concatenates and the label carries its own punctuation', route: route === 'translate' ? 'm2m' : 'instruct', model: route === 'translate' ? 'm2m100' : 'llama', at: new Date().toISOString().slice(0, 10), whitespace_restored: true }; }
+        else prov[code][x.in] = adm.state === 'proven'
+          ? { source: 'machine', proven: adm.state === 'proven-by-agreement' ? 'two routes agreed in meaning' : 'back-translation kept the sense', second: adm.state === 'proven-by-agreement' ? (log.agreements[code] || []).slice(-1)[0][2] : undefined, back: adm.back, route: route === 'translate' ? 'm2m' : 'instruct', model: route === 'translate' ? 'm2m100' : 'llama', at: new Date().toISOString().slice(0, 10) }
+          : { source: 'machine', proven: sameRouteOnly ? 'not proven: the only reading came from the same route that wrote it' : adm.state === 'short-label' ? 'short label: no back-translation can prove it' : 'not proven', route: route === 'translate' ? 'm2m' : 'instruct', model: route === 'translate' ? 'm2m100' : 'llama', at: new Date().toISOString().slice(0, 10) };
       }
     }
     /* THE DOOR'S SUBREQUEST BUDGET IS A HARD CLOUDFLARE BOUND, AND THE FILL HAS TO LIVE INSIDE IT. Measured
