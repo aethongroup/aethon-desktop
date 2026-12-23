@@ -177,6 +177,17 @@ window.WS = (() => {
     state().nodes.forEach((n) => put(n.p));
     return root;
   }
+  /* which folders are closed: remembered per device, because a tree that re-opens itself on every render is the
+     same defect as one that never opens */
+  const SHUT_KEY = "ah.wssshut";
+  function collapsedDirs() { try { const v = LS.get(SHUT_KEY, []); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
+  function toggleDir(p) {
+    const cur = collapsedDirs();
+    const i = cur.indexOf(p);
+    if (i >= 0) cur.splice(i, 1); else cur.push(p);
+    try { LS.set(SHUT_KEY, cur); } catch (e) {}
+  }
+
   function treeHTML(nodex, depth) {
     const kids = Object.keys(nodex.children).sort((a, b) => {
       const A = nodex.children[a], B = nodex.children[b];
@@ -186,7 +197,15 @@ window.WS = (() => {
     return kids.map((k) => {
       const c = nodex.children[k];
       const pad = 6 + depth * 12;
-      if (c.dir) return `<div class="ws-dir" style="padding-left:${pad}px" data-wsdir="${esc(c.path)}">${ICON.dir}<span>${esc(c.name)}</span></div>` + treeHTML(c, depth + 1);
+      /* A FOLDER IS A CONTROL, NOT A LABEL. Measured 2026-12-23: every row in the tree had a handler except the
+         folder - data-wsdir was rendered and nothing listened - so tapping a folder did nothing at all, which is
+         his «والمجلد ... مش بيدخلني على حاجة». A tap opens or closes its children, and the chevron says which. */
+      if (c.dir) {
+        const shut = collapsedDirs().indexOf(c.path) >= 0;
+        return `<div class="ws-dir${shut ? " shut" : ""}" style="padding-left:${pad}px" data-wsdir="${esc(c.path)}" role="button" tabindex="0" aria-expanded="${shut ? "false" : "true"}">`
+          + `<i class="ws-dchev">${shut ? "\u25b8" : "\u25be"}</i>${ICON.dir}<span>${esc(c.name)}</span></div>`
+          + (shut ? "" : treeHTML(c, depth + 1));
+      }
       const on = state().active === c.path ? " on" : "";
       return `<div class="ws-file${on}" style="padding-left:${pad}px" data-wsopen="${esc(c.path)}">${ICON.file}<span>${esc(c.name)}</span><b class="ws-x" data-wsdel="${esc(c.path)}" title="delete">×</b></div>`;
     }).join("");
@@ -458,8 +477,15 @@ window.WS = (() => {
       el.hl.scrollTop = 0; el.hl.scrollLeft = 0; el.gutter.scrollTop = 0;
     }
 
-    root.addEventListener("click", (ev) => {
+    /* ONE LISTENER, NOT ONE PER RENDER. render() replaces the panel's markup and calls wire() again, and wire used
+       to add another click listener every time - so by the second render a single tap ran the handler twice. With
+       a toggle that is invisible (it opens and closes in the same tap); measured 2026-12-23 on the folder toggle:
+       the first tap closed the folder, the second did nothing, because two listeners toggled it twice. */
+    if (root.__wsClick) root.removeEventListener("click", root.__wsClick);
+    root.__wsClick = (ev) => {
       const q = (s) => ev.target.closest(s);
+      const dir = q("[data-wsdir]");
+      if (dir) { ev.stopPropagation(); toggleDir(dir.dataset.wsdir); render(); return; }
       const op = q("[data-wsopen]");
       if (op) { open(op.dataset.wsopen); render(); return; }
       const del = q("[data-wsdel]");
@@ -480,7 +506,8 @@ window.WS = (() => {
       const sg = q("[data-wssug]");
       if (sg) { takeSug(sugWords.indexOf(sg.dataset.wssug)); return; }
       if (ev.target.closest("#wsRun")) { run(); return; }
-    });
+    };
+    root.addEventListener("click", root.__wsClick);
 
     if (el.ta) {
       el.ta.addEventListener("input", () => {
