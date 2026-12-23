@@ -54,12 +54,13 @@ while [ $# -gt 0 ]; do
     --apply) APPLY=1; shift;;
     --json) JSON=1; shift;;
     # THE ONE NARROW EXCEPTION TO "EVERY LEG OR NOTHING", AND WHAT IT HAS TO BE TRUE OF.
-    # mac cannot be built on this account while the Actions billing limit blocks hosted mac runners. Shipping
+    # a hosted macOS runner is sometimes not acquired on this public repository - measured 2026-12-23: 8 mac jobs
+    # built and 5 refused in the week from 16 Dec, about one in three, intermittent. Shipping
     # Windows and Linux while mac waits behind a surface nobody can build is worth more than holding them, so a
     # mac container may be absent - but only on evidence, never on a caller's say-so:
     #   * it must be a mac container, and mac only. Windows, Linux or Android missing is a hard refusal, always;
     #   * the leg's own record must say its runner was never acquired. A leg that RAN and failed is a defect in
-    #     the app or the build, and no billing limit excuses it.
+    #     the app or the build, and a runner that was never acquired excuses nothing about a leg that ran.
     # The run id is the cut's own run, and this reads its jobs and their annotations rather than trusting the
     # dispatch to describe itself.
     --mac-not-acquired) MAC_RUN="$2"; shift 2;;
@@ -120,7 +121,7 @@ i=0; BAD=0; IDENT_VERSION=""; IDENT_BUILD=""; IDENT_COMMIT=""
 # IS THERE A RECORD THAT THE MAC LEG WAS NEVER GIVEN A RUNNER? 0 when the run's own mac job says so, 1 when the
 # record says something else, 3 when the record could not be read. The distinction matters: "not acquired" is a
 # fact about the account's runner pool, and "ran and failed" is a fact about the build - only the first may be
-# excused by a billing limit.
+# excused by a runner the job never got.
 mac_never_acquired() {
   local run="$1" jobs why notes jid ann found=1
   jobs=$(gh api "repos/${REPO:-aethongroup/aethon-desktop}/actions/runs/$run/jobs" --paginate 2>/dev/null) || return 3
@@ -128,7 +129,7 @@ mac_never_acquired() {
   # WHAT THE RECORD ACTUALLY SAYS, measured 2026-12-23 on run 51282636928: a mac job that never got a runner
   # reads conclusion "cancelled" with a started_at, because GitHub stamps started_at when the job starts WAITING
   # for a runner, not when one takes it. The first version of this function required started_at to be null and
-  # refused a real billing-blocked leg as "ran and did not succeed" - the gate was right to be suspicious of a
+  # refused a real never-acquired leg as "ran and did not succeed" - the gate was right to be suspicious of a
   # number it could not explain. The proof is the annotation, and the conclusion is what separates a leg that
   # never ran from one that did.
   why=$(printf '%s' "$jobs" | jq -r '.jobs[] | select(.name|test("mac";"i")) | [.name, (.conclusion // .status)] | join("|")' 2>/dev/null) || return 3
@@ -162,7 +163,7 @@ while [ "$i" -lt "$N" ]; do
         fi
         mac_never_acquired "$MAC_RUN"; _mac_rc=$?
         case "$_mac_rc" in
-          0) echo "$C: NOT CARRIED - $TAG carries no $A, and run $MAC_RUN's own record says its mac leg was never given a runner (\"not acquired by Runner of type hosted\"). That is the billing limit, not a defect in this build; the release publishes and its body says mac is not carried."
+          0) echo "$C: NOT CARRIED - $TAG carries no $A, and run $MAC_RUN's own record says its mac leg was never given a runner (\"not acquired by Runner of type hosted\"). That is a hosted runner this run never got, not a defect in this build; the release publishes and its body says mac is not carried."
              MAC_MISSING="$MAC_MISSING $C"; continue ;;
           1) echo "$C: NO ARTIFACT - $TAG carries no asset named $A, and run $MAC_RUN's mac leg RAN and did not succeed. A leg that ran and failed is a defect in the build, and no runner limit excuses it."
              BAD=$((BAD+1)); continue ;;
@@ -250,7 +251,7 @@ if [ "$APPLY" -eq 1 ]; then
     gh release view "$TAG" --json body -q .body > "$WORK/body.txt" 2>/dev/null || : > "$WORK/body.txt"
     {
       echo ""
-      echo "**mac is not carried on this release.** Its leg was never given a hosted runner (run $MAC_RUN: \"The job was not acquired by Runner of type hosted even after multiple attempts\"), which is the account's Actions billing limit rather than this build. Windows and Linux are on it; mac will follow when a runner can be acquired."
+      echo "**mac is not carried on this release.** Its leg was never given a hosted runner (run $MAC_RUN: \"The job was not acquired by Runner of type hosted even after multiple attempts\"), which is the hosted macOS runner not being acquired for this run rather than a defect in this build. Windows and Linux are on it; mac will follow when a runner can be acquired."
     } >> "$WORK/body.txt"
     gh release edit "$TAG" --notes-file "$WORK/body.txt" >/dev/null \
       || cant "$TAG's body could not be written with the mac note, so nothing was published"

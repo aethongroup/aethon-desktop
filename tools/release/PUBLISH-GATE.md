@@ -56,7 +56,7 @@ absent only when every mac job in that run is `cancelled` with `started_at: null
 the runner was never acquired ("The job was not acquired by Runner of type hosted even after multiple
 attempts"). Anything else refuses:
 
-- a mac leg that RAN and failed is a defect in the build, and a billing limit excuses a missing runner, not
+- a mac leg that RAN and failed is a defect in the build, and a runner the job never got excuses a missing runner, not
   a broken build;
 - a mac job that is merely `cancelled` with no such annotation could be a concurrency cancel, so it refuses;
 - a record that cannot be read is COULD-NOT-RUN, and nothing is published.
@@ -65,7 +65,7 @@ attempts"). Anything else refuses:
 is not carried on this release, and why - and rewrites the body before the flip.
 
 Why it exists, in the words that belong in the rules rather than in a chat: hosted mac runners are blocked
-on this account by the Actions billing limit, and shipping Windows and Linux now is worth more than holding
+on this public repository - about one mac job in three, intermittent - and shipping Windows and Linux now is worth more than holding
 them behind a surface nobody can build. Measured 2026-12-23: LUCID 1.10.139's desktop family was refused by
 this gate with "2 of 5 containers did not hold" after the mac leg ended `cancelled` with
 `started_at: never` and that annotation, while win and linux both built.
