@@ -70,6 +70,36 @@ MIN_ROUTES = int(os.environ.get("DL_MIN_ROUTES", "8"))
 # cache and reports nothing at all. With one, it stops before the knife, writes what it proved, and
 # says how much it covered - an incomplete run is a could-not-measure, never a green.
 DEADLINE = float(os.environ.get("DL_DEADLINE_SEC", "0") or 0)
+# EVERY ROW IS PROVED IN THE RUN THAT REPORTS IT. Measured 2026-12-23: a pass printed "proven=38 ...
+# cached=43 assumed" and then summed them into "the digest assertion covers 81 of 85 row(s)" - a coverage
+# claim in which 43 of the 81 had not been looked at that day. An assumption is the same shape as the greens
+# this lane exists to kill, so the cache no longer substitutes for a read: every row is proved each run, and
+# the cache is kept only as the record of when a row was last proved (and to name a row the feed's digest has
+# moved under). DL_PROVE_ALL=0 restores the old behaviour for a deliberate experiment, and the run then says
+# out loud how many rows it assumed instead of counting them as covered.
+PROVE_ALL = (os.environ.get("DL_PROVE_ALL", "1") or "1") != "0"
+# A run can also be split, so a pass that cannot finish inside its budget still proves every row it reports:
+# DL_SHARD=1/2 proves the first half, DL_SHARD=2/2 the second, and the two together are the whole page. A
+# shard says so in its own output, because a partial view that reads as the whole page is the fault.
+SHARD = (os.environ.get("DL_SHARD", "") or "").strip()
+
+
+def shard_of(items, spec):
+    """The slice of items this run owns: spec is "K/N" (1-based K), empty means all of them.
+
+    Deterministic and total: the N shards of one list partition it exactly once, so two runs that each prove
+    their own shard have together proved the list. That property is what makes a sharded pass honest.
+    """
+    if not spec:
+        return list(items)
+    try:
+        k, n = spec.split("/")
+        k, n = int(k), int(n)
+    except Exception:
+        raise SystemExit(f"DL_SHARD must be K/N, not {spec!r}")
+    if n < 1 or k < 1 or k > n:
+        raise SystemExit(f"DL_SHARD must be K/N with 1 <= K <= N, not {spec!r}")
+    return [x for i, x in enumerate(items) if i % n == k - 1]
 # One link, end to end, when the pass is not keeping what it sees: what it computed, what it
 # compared it against, and whether it wrote a cache entry. A silent "" from the sidecar read is
 # indistinguishable from a mismatch in the summary, and that ambiguity hid a dead pass once.
@@ -415,14 +445,19 @@ def main():
         cache = {}
     now = time.time()
     fresh, cached = [], 0
+    assumed = []
     moved = []
-    for (slug, plat), u in sorted(routes.items()):
+    for (slug, plat), u in shard_of(sorted(routes.items()), SHARD):
         key = f"{slug}/{plat}@{(u.split('/')[-2] if len(u.split('/')) > 1 else '')}"
         seen = cache.get(key) or {}
         counts, why = cached_row_counts(seen, feed_sha.get((slug, plat)), now, CACHE_HOURS)
-        if counts:
+        if counts and not PROVE_ALL:
             cached += 1
             continue
+        if counts:
+            # It would have been assumed under the old rule; it is proved this run instead, and named as a
+            # row that used to be counted without being read.
+            assumed.append(f"{slug}/{plat}")
         if seen.get("ok") and why.startswith("the feed states"):
             # The tag did not change and the digest did. That is the one thing a tag-keyed cache cannot
             # see for itself, so it is re-read here rather than assumed.
@@ -432,7 +467,10 @@ def main():
     # is a claim nobody re-checks.
     # 24 a pass at four passes a day covers every held row inside its 24h window; 8 did not, and the
     # claim "re-proved once inside the window" would have been false for most rows.
-    reprove = max(0, int(os.environ.get("DL_REPROVE", "24") or 0))
+    # With every row proved each run, the rotation has nothing to do: it existed to re-prove rows the cache
+    # would otherwise only assume, and it must not add rows to a shard either - a shard that pulled in 24 aged
+    # rows from other shards would prove them twice and could not be said to own a slice.
+    reprove = 0 if PROVE_ALL else max(0, int(os.environ.get("DL_REPROVE", "24") or 0))
     if reprove:
         aged = sorted(((v.get("at") or 0, k) for k, v in cache.items()
                        if isinstance(v, dict) and v.get("ok")), key=lambda x: x[0])[:reprove]
@@ -683,8 +721,11 @@ def main():
     # warm pass that proves nothing new has still got every provable row proven, and reading that as
     # "proved nothing" reds the check on its own normal state.
     print(f"INFO digests: proven={sum(PROVEN.values())} this pass ({by}) | unread={len(UNPROVEN)} named below "
-          f"| cached={cached} proven earlier in a {CACHE_HOURS:.0f}h window and ASSUMED, not re-proved "
-          f"(keyed product/platform@tag, dies on age or a tag change)")
+          f"| assumed={cached} (proved in an earlier run inside the {CACHE_HOURS:.0f}h window and NOT proved here; "
+          f"they are not part of this run's coverage)")
+    if assumed:
+        print(f"INFO rows this run proved that the old rule would have assumed ({len(assumed)}): "
+              + ", ".join(assumed[:12]) + (f", and {len(assumed) - 12} more" if len(assumed) > 12 else ""))
     print("INFO the green counts links and click paths; it does NOT count the unread rows as agreement")
     held = [v for v in cache.values() if isinstance(v, dict) and v.get("ok")]
     again = [v for v in held if int(v.get("reproofs") or 0) > 0]
@@ -702,10 +743,15 @@ def main():
     if UNPROVEN:
         # Not a red and not a green: rows left unread have not had agreement established for them, so the
         # pass reports could-not-measure rather than summing them into a pass.
-        could_not_run.append("COULD-NOT-MEASURE: %d row(s) unread (%d proven this pass, %d assumed from cache) - "
-                             "the digest assertion covers %d of %d row(s) and makes no claim about the rest"
-                             % (len(UNPROVEN), sum(PROVEN.values()), cached,
-                                sum(PROVEN.values()) + cached, sum(PROVEN.values()) + cached + len(UNPROVEN)))
+        # PROVEN ONLY. The sentence used to add the assumed rows to the proved ones and call the total a
+        # coverage ("81 of 85"), which read as a measurement of 81 rows when 43 of them had not been read.
+        # What this run can claim is the rows it proved; the assumed ones are named as assumed, and the
+        # unread ones as unread.
+        could_not_run.append("COULD-NOT-MEASURE: %d row(s) unread and %d row(s) proved in an earlier run and not "
+                             "in this one - the digest assertion covers the %d row(s) this run proved, out of %d, "
+                             "and makes no claim about the rest"
+                             % (len(UNPROVEN), cached, sum(PROVEN.values()),
+                                sum(PROVEN.values()) + cached + len(UNPROVEN)))
 
     # --- the click paths: /latest and /dl, every run, with a floor ----------------------
     # Which click paths to measure: the rows whose links changed, then a rotating top-up to the floor.
@@ -723,6 +769,8 @@ def main():
         i += 1
     cache["_rotate"] = (rotation + max(i, 1)) % max(len(ordered), 1)
     targets, owner = [], {}
+    # want is already this run's slice: the rows it proved are the shard's own, so sharding here a second
+    # time would have cut a slice of a slice (measured 2026-12-23: 4 click paths per shard out of 138).
     for (slug, plat) in sorted(want):
         for kind in ("latest", "dl"):
             u = f"{BASE}/{kind}/{slug}/{plat}"
@@ -760,6 +808,9 @@ def main():
     total_paths = len(routes) * 2
     print(f"INFO routes measured={measured} of {len(targets)} chosen click path(s), out of {total_paths} "
           f"on the page (the rest are cached links plus the rotation; {MIN_ROUTES} is the floor)")
+    if SHARD:
+        print(f"INFO shard {SHARD}: this run proved its own slice of the page and says nothing about the other "
+              f"shard(s); the shards partition the page exactly, so all of them together are the whole of it")
     if measured < MIN_ROUTES:
         could_not_run.append(f"COULD-NOT-MEASURE: only {measured} click path(s) could be measured, "
                              f"below the floor of {MIN_ROUTES}; a run that measured nothing is not a green")
@@ -997,6 +1048,29 @@ def self_test():
         bad.append("a cache entry outside the window was counted as assumed proof")
     if cached_row_counts({"ok": False}, "aa" * 32, t0, 24)[0]:
         bad.append("a cache entry that did not pass was counted as assumed proof")
+
+    # 4c. A SHARD PARTITIONS THE PAGE, and a run may not read as the whole page while proving a slice.
+    #     Measured 2026-12-23: a pass proved 38 rows, assumed 43 from the cache, never reached 28 click
+    #     paths inside its budget, and still summed the first two into "covers 81 of 85". A shard is the
+    #     honest way to split that work: the N shards of one list are a partition, so runs that each prove
+    #     their own slice have together proved everything and nothing is counted twice.
+    items = [(f"p{i}", "android") for i in range(7)]
+    if shard_of(items, "") != items:
+        bad.append("an unsharded run did not own the whole list")
+    seen = []
+    for k in (1, 2, 3):
+        seen.extend(shard_of(items, f"{k}/3"))
+    if sorted(seen) != sorted(items):
+        bad.append("the three shards of one list did not partition it: " + repr(seen))
+    if len(seen) != len(set(seen)):
+        bad.append("a row was owned by two shards, so a sharded pass would prove it twice and claim it once")
+    if shard_of(items, "2/3") != items[1::3]:
+        bad.append("a shard is not the deterministic slice it claims to be")
+    try:
+        shard_of(items, "4/3")
+        bad.append("a shard outside 1..N was accepted")
+    except SystemExit:
+        pass
 
     # 5. The floor. A run that measured no click path must not be able to print OK.
     if not (0 < MIN_ROUTES):
