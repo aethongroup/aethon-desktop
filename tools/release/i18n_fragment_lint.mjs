@@ -15,6 +15,7 @@ import fs from 'fs';
 import path from 'path';
 import vm from 'vm';
 import { eonAndroidPacks, eonTreeDir } from './eon-tree.mjs';
+import { placeholdersKept } from './i18n_roundtrip_prover.mjs';
 
 const INSTRUCTION_LINE = /^\s*(should be|should read|means|meaning|translate|translation|do not|don't|instead of|note that|note:|i\.e\.|e\.g\.|use |keep )/i;
 const OPTIONS_ARTIFACT = /\n\s*@@/;
@@ -35,6 +36,34 @@ export function check(key, value) {
     const tail = value.slice(key.length).trim().toLowerCase();
     if (/(^|\s)(the|of|and|with|for|to|is|are|that|this|should|be|not)(\s|$)/.test(tail)) return 'key-plus-sentence';
   }
+  return null;
+}
+
+/* A VALUE MUST KEEP THE SHAPE OF ITS SOURCE, and until 2026-12-23 nothing checked that.
+ *
+ * The rule this exists for was asked for by the review lane over NUR's German pack: the work list there includes
+ * cells that are FRAGMENTS - ' days', ' min', ' of surah ', ' pages' - which the app concatenates. A reader that
+ * sees three words translates them as words, and the result is German that is technically correct and unusable
+ * when it is joined to the number beside it. Two things go wrong and both are invisible to every other check: the
+ * leading or trailing space is lost (so '5Tage' is rendered), and the terminal punctuation the source carries is
+ * dropped or invented. The prover checks placeholders and brand names; this file checked for leaked instructions.
+ * Neither looked at whitespace. Measured on the rule itself: shape(' days', 'Tage') returned null before this.
+ *
+ * What it does NOT claim: that the words are right. It is a shape check, and a wrong translation with the right
+ * shape passes it - that is the reader's job, not this one's.
+ */
+export function shape(source, value) {
+  if (typeof source !== 'string' || typeof value !== 'string') return null;
+  const lead = (s) => /^\s/.test(s);
+  const trail = (s) => /\s$/.test(s);
+  if (lead(source) !== lead(value)) return 'leading-space-' + (lead(source) ? 'lost' : 'added');
+  if (trail(source) !== trail(value)) return 'trailing-space-' + (trail(source) ? 'lost' : 'added');
+  /* The last mark, not the last character: a source ending in a closing quote after its full stop still ends the
+     sentence, and requiring the value to end in a quote it never had would be the check inventing a rule. */
+  const mark = (s) => { const m = String(s).trim().match(/([.!?:…])["')\]]?$/); return m ? m[1] : ''; };
+  const want = mark(source), got = mark(value);
+  if (want && want !== got) return 'terminal-mark-' + want + '-to-' + (got || 'none');
+  if (!placeholdersKept(source, value)) return 'placeholder';
   return null;
 }
 

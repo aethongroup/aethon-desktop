@@ -1,7 +1,7 @@
 import fs from 'fs'; import vm from 'vm';
 import { dirname, resolve } from 'node:path';
 import { spawnSync } from 'child_process';
-import { check as fragmentCheck } from './i18n_fragment_lint.mjs';
+import { check as fragmentCheck, shape as shapeCheck } from './i18n_fragment_lint.mjs';
 import { resolveRoute } from './i18n_route.mjs';
 import { verdict as proofVerdict } from './i18n_roundtrip_prover.mjs';
 import { spend, LEDGER, LEDGER_IS_FLEET } from './ai-spend.mjs';
@@ -145,6 +145,13 @@ if ((IS_PROGRAM && process.argv.includes('--selftest'))) {
   ok(poolRefusalFrom(200, { results: [{ rejected: 'model_error', message: 'invalid data for language' }, { rejected: 'model_error', message: 'invalid data for language' }] }) === null,
     'a model error that does not name the allocation must not stop the run: it is a per-cell cause, not the day');
   ok(poolRefusalFrom(200, { results: [{ out: 'Hola' }] }) === null, 'an answered batch must not stop the run');
+  /* The shape rule, proved on the cells it exists for. */
+  ok(shapeCheck(' days', 'Tage') === 'leading-space-lost', 'a fragment that loses its leading space is refused, because the app concatenates it');
+  ok(shapeCheck(' days', ' Tage') === null, 'a fragment that keeps its leading space passes');
+  ok(shapeCheck(' of surah ', ' der Sure ') === null, 'a fragment that keeps both spaces passes');
+  ok(shapeCheck('Ready?', 'Bereit') === 'terminal-mark-?-to-none', 'a lost question mark is refused');
+  ok(shapeCheck('{n} pages', 'Seiten') === 'placeholder', 'a dropped placeholder is refused');
+  ok(shapeCheck('A new version of the app is ready.', 'Eine neue Version der App ist bereit.') === null, 'an ordinary sentence passes');
   if (bad.length) { bad.forEach((b) => console.error('self-test FAILED: ' + b)); process.exit(1); }
   console.log('self-test passed: a door refusal stops the run after one attempt and a single refused cell does not; '
     + 'drift, a quota refusal, a model error and a missing back-translation all keep the English; '
@@ -643,6 +650,22 @@ for (const code of targets) {
          a guard from a silent refusal. The reason is recorded with the cell and printed per locale. */
       const keptBy = fragmentCheck(x.in, x.out) ? 'fragment' : brandCheck(x.in, x.out) ? 'brand' : refuses(x.in, x.out) ? 'guard v6' : null;
       if (keptBy) { kept.push({ key: x.in, why: keptBy }); continue; }
+      /* A VALUE MUST KEEP THE SHAPE OF ITS SOURCE. NUR's German work list carries 41 fragments - ' days', ' min',
+         ' of surah ' - which the app concatenates beside a number or a name, and a translation that drops the
+         space renders as "5Tage". Nothing refused that before: the fragment lint looks for leaked instructions,
+         the prover for placeholders and brand names, and neither looked at whitespace or terminal punctuation.
+         The reason says WHY, because the person who finds a cell still in English needs to know it was the shape
+         and not the words. */
+      const badShape = shapeCheck(x.in, x.out);
+      if (badShape) {
+        const why = badShape === 'trailing-space-lost'
+          ? 'shape: the source ends with a space and the value does not, so the app concatenates the next word onto it'
+          : badShape === 'leading-space-lost'
+            ? 'shape: the source begins with a space and the value does not, so the app concatenates it without one'
+            : 'shape: ' + badShape + ' (the value must keep the source spacing, terminal mark and placeholders byte-identical)';
+        kept.push({ key: x.in, why });
+        continue;
+      }
       const back = PROVE ? (backByIn.get(x.in) || null) : null;
       const adm = PROVE ? admit(x.in, x.out, back && back.out, x.rejected) : { state: 'unproven', out: x.out };
       if (adm.state === 'drift' || adm.state === 'refused') {
