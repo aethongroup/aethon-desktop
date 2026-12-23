@@ -65,7 +65,29 @@ concurrency:
   group: ferry-android-release-${{ github.ref }}
   cancel-in-progress: false
 jobs:
+  # The branch rule, said out loud before the environment can refuse it silently. The signing environment
+  # allows main only; a dispatch on a product branch dies there with 'Branch "ferry" is not allowed to
+  # deploy to signing due to environment protection rules' and no job steps at all, which on 2026-12-23 read
+  # as a queue that had not started. So the decision is written here: android releases are dispatched from
+  # main, and the branch to build is the ref input. This job has no environment, so it always runs and
+  # always says which branch the dispatch came from.
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: main only, with the product branch as the ref input
+        shell: bash
+        run: |
+          set -e
+          echo "dispatch ref: $GITHUB_REF"
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "FAIL: this workflow is dispatched from main only, and this run is on $GITHUB_REF. The signing environment refuses every other branch before the first step of the release job, which looks like a queue that never started rather than a refusal. Re-dispatch with: gh workflow run ferry-android-release.yml --ref main -f ref=<product branch> -f version_code=<n>"
+            exit 1
+          fi
+          echo "ok: dispatched from main; the tree to build is the ref input, not this branch"
+
   release:
+    needs: preflight
     # ONE WRITER PER RELEASE FAMILY, the same group desktop finalize takes. This job writes the release body
     # through gh release create --notes-file, and the desktop lane rewrites that body after it; with no shared
     # group both could write at once and one lane's measured sentence would be lost - FERRY 0.1.13 lost its
@@ -75,6 +97,9 @@ jobs:
     concurrency:
       group: release-body-ferry
       cancel-in-progress: false
+    # Reads its keystore from the `signing` environment: main only, no required reviewer, so a dispatch
+    # still signs without a person. The preflight job above states that rule in words, because an
+    # environment refusal kills this job before any step and leaves nothing to read.
     environment: signing
     runs-on: ubuntu-latest
     timeout-minutes: 45
