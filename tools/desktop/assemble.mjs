@@ -15,7 +15,25 @@ import { spawnSync } from 'child_process';
 // drifted the moment a file was added: updatelog.cjs went into the copy list and not into the fixture, so all
 // five assemble-smoke cases died with ENOENT before asserting anything and the red read as "the assembly is
 // broken" when the assembly was fine. A fixture that keeps a second copy of a list will always drift.
-const SHELL_FILES = ['main.js', 'about.js', 'preload.js', 'splash.html', 'updatelog.cjs', 'update-check.cjs', 'download-installer.cjs', 'deb-after-install.sh', 'page-cache.js'];
+/* WHAT IS COPIED IS NOW DERIVED FROM THE REQUIRES, NOT LISTED.
+   The list below was the source of truth for three releases in a row: updatelog.cjs on FERRY 0.1.5, about.js on
+   2026-12-16, download-installer.cjs on 2026-12-23 - each one a module main.js required, sitting in this directory,
+   and absent from the list, so the package carried a main.js that could not load. A hand list beside a program is
+   a list the program can outrun. So the copied set is the relative requires read out of main.js, plus the assets a
+   require cannot name: splash.html and preload.js are named by path string, and deb-after-install.sh is run by
+   electron-builder as the deb's postinst. Those three are declared here and each must be named somewhere in the
+   shell's own text (or by this file, for the postinst) - a declared file nothing names is refused, which is how a
+   stale entry stops being possible. The asar allowlist in package.json.tmpl is generated from the same set, so the
+   two lists cannot disagree again. */
+// splash.html and preload.js are named by path string in main.js; update-check.cjs is loaded from a candidate list
+// (path.join(__dirname, 'update-check.cjs')) rather than a literal require, so no require names it; and
+// deb-after-install.sh is run by electron-builder as the deb's postinst, which no line of the app ever reads.
+const SHELL_ASSETS = ['splash.html', 'preload.js', 'update-check.cjs', 'deb-after-install.sh'];
+// The self-test's fixture tree, which must look like the real shell: a main.js that requires the modules and names
+// the assets, so the derived path is what the cases exercise rather than a shortcut only the fixture takes.
+const SHELL_FIXTURE_MODULES = ['about.js', 'updatelog.cjs', 'download-installer.cjs', 'page-cache.js'];
+const SHELL_FILES = [...SHELL_FIXTURE_MODULES, ...SHELL_ASSETS];
+const SHELL_FIXTURE_MAIN = SHELL_FIXTURE_MODULES.map((m, i) => `const m${i} = require('./${m}');`).join('\n') + '\n// ' + SHELL_ASSETS.join(' ') + '\n';
 import { declare, fired, dump } from '../ci/refusals.mjs';
 import { pathToFileURL } from 'node:url';
 
@@ -39,7 +57,7 @@ declare('engine-data-env-not-var-subdir', 'FAIL: --engine-data-env is not VAR=su
 declare('required-flag-missing', 'FAIL: a required flag was not given, and the flag is named in the message');
 declare('version-not-semver', 'FAIL: --version is not x.y.z');
 declare('shell-requires-an-unshipped-module', 'FAIL: the shell requires a module the package does not carry, named');
-declare('shell-module-not-in-the-asar-allowlist', 'FAIL: a shell module is copied into the app directory and package.json.tmpl build.files does not name it');
+declare('asar-allowlist-names-a-file-the-shell-does-not-carry', 'FAIL: package.json.tmpl build.files names a shell file nothing copies');
 declare('shell-without-index-html', 'FAIL: the fetched shell has no index.html');
 declare('icon-missing', 'FAIL: no icon at the path given');
 declare('win-icon-missing', 'FAIL: no Windows icon at the path given');
@@ -69,6 +87,7 @@ if ((IS_PROGRAM && process.argv.includes('--self-test')) || WANT_REFUSALS) {
     mkdirSync(join(d, 'renderer'), { recursive: true });
     mkdirSync(join(d, 'out'), { recursive: true });
     for (const f of SHELL_FILES) writeFileSync(join(d, 'template', f), '// shell\n');
+    writeFileSync(join(d, 'template', 'main.js'), SHELL_FIXTURE_MAIN);
     writeFileSync(join(d, 'template', 'nsis', 'installer-check.nsh'), '; nsis\n');
     writeFileSync(join(d, 'renderer', 'index.html'), '<html><meta name="build" content="selftest"></html>');
     writeFileSync(join(d, 'icon.png'), 'not-really-a-png');
@@ -112,33 +131,40 @@ if ((IS_PROGRAM && process.argv.includes('--self-test')) || WANT_REFUSALS) {
   //     package does not carry, so the app dies before it paints - on a person's machine, not a runner.
   {
     const d = tree('requires-unshipped');
-    writeFileSync(join(d, 'template', 'main.js'), "const x = require('./ghost.js');\n");
+    writeFileSync(join(d, 'template', 'main.js'), SHELL_FIXTURE_MAIN + "const g = require('./ghost.js');\n");
     const r = run(d);
     fired('shell-requires-an-unshipped-module');
     expectFail('a shell that requires a module the package does not carry is refused by name', r, "requires './ghost.js'");
   }
-  // 0a-allowlist. The case that would have caught page-cache.js on 2026-12-23: the module is copied into the app
-  //     directory and the asar allowlist does not name it, so the package carries a main.js whose require the
-  //     packaged app cannot resolve - a runner sees a red step, a person sees an app that never paints.
+  // 0a-allowlist. The allowlist is generated from the copied set, so an omission is now impossible by construction
+  //     rather than refused - which is the point, because page-cache.js on 2026-12-23 was an omission. What is still
+  //     refused is the other direction: an entry claiming to ship a shell file nothing copies. That entry is a stale
+  //     line, and a stale line is how the hand list stopped describing the program in the first place.
   {
-    const d = tree('allowlist-missing-module', { pkg: { name: 'x', version: '1.0.0', author: { name: 'X', email: 'x@example.com' }, build: { files: ['main.js'] } } });
+    const d = tree('allowlist-stale-entry', { pkg: { name: 'x', version: '1.0.0', author: { name: 'X', email: 'x@example.com' }, build: { files: ['main.js', 'ghost-module.js'] } } });
     const r = run(d);
-    fired('shell-module-not-in-the-asar-allowlist');
-    expectFail('a shell module the asar allowlist does not name is refused by name', r, 'build.files does not name');
+    fired('asar-allowlist-names-a-file-the-shell-does-not-carry');
+    expectFail('an allowlist entry for a shell file nothing copies is refused by name', r, 'ghost-module.js');
   }
-  // 0a-allowlist-ok. The same tree with every module in the allowlist assembles: the rule refuses an omission,
-  //     not an allowlist.
+  // 0a-allowlist-generated. The property that replaces the refusal: a template whose allowlist names no shell modules
+  //     at all still produces a package.json that names every one of them, because the list is written from COPIED.
   {
-    const d = tree('allowlist-complete', { pkg: { name: 'x', version: '1.0.0', author: { name: 'X', email: 'x@example.com' }, build: { files: [...SHELL_FILES] } } });
+    const d = tree('allowlist-generated', { pkg: { name: 'x', version: '1.0.0', author: { name: 'X', email: 'x@example.com' }, build: { files: ['app-config.json', 'renderer/**', 'icon.png'] } } });
     const r = run(d);
-    if (r.code !== 0) bad('a tree whose allowlist names every shell module assembles', r.out.trim().split('\n')[0]);
-    else pass('a tree whose allowlist names every shell module assembles');
+    if (r.code !== 0) bad('a tree whose allowlist names no shell modules still assembles', r.out.trim().split('\n')[0]);
+    else {
+      const files = JSON.parse(readFileSync(join(d, 'out', 'package.json'), 'utf8')).build.files;
+      const absent = [...SHELL_FIXTURE_MODULES, 'main.js', 'splash.html', 'preload.js'].filter((f) => !files.includes(f));
+      if (absent.length) bad('the generated allowlist names every shell module', `missing ${absent.join(', ')}`);
+      else if (files.includes('deb-after-install.sh')) bad('the generated allowlist packs the deb postinst', 'deb-after-install.sh is run by electron-builder, not packed');
+      else pass('a template that names no shell modules gets an allowlist naming all of them');
+    }
   }
   // 0a-requires-ok. And the same tree with the module shipped assembles: the check refuses a missing file,
   //     not a require.
   {
     const d = tree('requires-shipped');
-    writeFileSync(join(d, 'template', 'main.js'), "const x = require('./updatelog.cjs');\n");
+    writeFileSync(join(d, 'template', 'main.js'), SHELL_FIXTURE_MAIN);
     const r = run(d);
     if (r.code !== 0) bad('a shell whose every require is shipped assembles', r.out.trim().split('\n')[0]);
     else pass('a shell whose every require is shipped assembles');
@@ -425,7 +451,36 @@ chmodSync(join(out, 'build', 'after-install.sh'), 0o755);
 // load, and died before its window with "Cannot find module './updatelog.cjs'" - measured on FERRY 0.1.5,
 // on the published .exe and the published .deb. A file the shell requires is not optional: if it is in
 // the template it is copied, and if it is copied it is named in the allowlist.
-for (const f of SHELL_FILES) {
+/* THE COPIED SET, DERIVED. Relative requires out of main.js are the modules; SHELL_ASSETS are the files a require
+   cannot name. A require that resolves to nothing in the template is refused here by name, before anything is
+   copied - that is the failure this replaces a hand list to prevent. */
+const SHELL_SOURCE = readFileSync(join(template, 'main.js'), 'utf8');
+const DERIVED_MODULES = [...new Set([...SHELL_SOURCE.matchAll(/require\(\s*['"]([^'"]+)['"]\s*\)/g)]
+  .map((m) => m[1]).filter((id) => id.startsWith('.')).map((id) => id.replace(/^\.\//, '')))];
+{
+  const unresolved = DERIVED_MODULES.filter((f) => !existsSync(join(template, f)));
+  if (unresolved.length) {
+    console.error(`FAIL: the shell requires ${unresolved.map((f) => `'./${f}'`).join(', ')} and the template does not carry ${unresolved.length === 1 ? 'it' : 'them'}. A required module is not optional: it must exist beside main.js in the template, or the app dies before it paints - "Cannot find module './${unresolved[0]}'" on a person's machine, not on a runner.`);
+    process.exit(1);
+  }
+}
+/* A declared asset has to be named by something: the shell's own text for splash.html and preload.js, this file
+   for the deb postinst it copies and electron-builder runs. An entry nothing names is a stale line, and a stale
+   line is what a hand list becomes. */
+{
+  const named = [SHELL_SOURCE, readFileSync(new URL(import.meta.url), 'utf8')];
+  for (const f of ['package.json.tmpl', 'splash.html', 'preload.js']) {
+    if (existsSync(join(template, f))) named.push(readFileSync(join(template, f), 'utf8'));
+  }
+  const orphans = SHELL_ASSETS.filter((f) => existsSync(join(template, f)) && !named.some((t) => t.includes(f)));
+  if (orphans.length) {
+    console.error(`FAIL: ${orphans.join(', ')} is declared as part of the shell and nothing names ${orphans.length === 1 ? 'it' : 'them'} - not main.js, not package.json.tmpl, not this file. A declared file nothing uses is a stale entry, and a stale entry is how a list stops describing the program. Remove it from SHELL_ASSETS or name it where it is used.`);
+    process.exit(1);
+  }
+}
+// main.js is the program itself: nothing requires it, and it is copied because it is what the requires are read from.
+const COPIED = ['main.js', ...DERIVED_MODULES, ...SHELL_ASSETS.filter((f) => existsSync(join(template, f)))];
+for (const f of COPIED) {
   copyFileSync(join(template, f), join(out, f));
 }
 
@@ -507,22 +562,25 @@ try {
   console.error(`FAIL: ${join(template, 'package.json.tmpl')} is not JSON, so no package can be assembled from it: ${err.message}`);
   process.exit(1);
 }
-/* THE SECOND HAND LIST. build.files in the template decides what electron-builder puts in the asar; SHELL_FILES
- * above decides what is on disk to be packed. Both are written by hand, and on 2026-12-23 page-cache.js was
- * copied into the app directory and left out of the allowlist: the asar then carried a main.js requiring a module
- * it did not contain, and the packaged-app check refused two legs of the cut four minutes in (run 51239320235).
- * The require scan below cannot see this, because the file IS in the app directory - it is the asar that drops it.
- * So read the two lists against each other here, before anything is built, and name the file. */
+/* THE ASAR ALLOWLIST IS GENERATED FROM THE SAME SET, so the two cannot disagree. It used to be a second hand list:
+ * on 2026-12-23 page-cache.js was copied into the app directory and left out of build.files, so the asar carried a
+ * main.js requiring a module it did not contain and the packaged-app check refused two legs of the cut four minutes
+ * in (run 51239320235). The shell's entries are now written from COPIED; the product's entries (app-config.json,
+ * renderer/**, icon.png) stay as the template writes them. A shell-shaped entry in the template that nothing copies
+ * is refused rather than silently dropped, because that entry is a stale line claiming to ship something. */
 {
   const allow = pkgJson.build && Array.isArray(pkgJson.build.files) ? pkgJson.build.files : null;
   if (allow) {
     // deb-after-install.sh is run by electron-builder as the deb's postinst; it is copied for that and is not packed.
-    const packed = SHELL_FILES.filter((f) => f !== 'deb-after-install.sh');
-    const absent = packed.filter((f) => !allow.includes(f));
-    if (absent.length) {
-      console.error(`FAIL: ${absent.join(', ')} is copied into the app directory and package.json.tmpl's build.files does not name ${absent.length === 1 ? 'it' : 'them'}, so the asar carries a main.js that requires a module it does not contain: "Cannot find module './${absent[0]}'" on a person's machine, not on a runner.`);
+    const packed = COPIED.filter((f) => f !== 'deb-after-install.sh');
+    const shellShaped = (f) => !f.includes('/') && /\.(js|cjs|html|sh)$/.test(f);
+    const stale = allow.filter((f) => shellShaped(f) && !packed.includes(f));
+    if (stale.length) {
+      console.error(`FAIL: package.json.tmpl's build.files names ${stale.join(', ')}, which the shell does not carry: no require asks for it and it is not a declared asset. A stale allowlist entry claims to ship a file that is not there; remove it, or make the shell use it.`);
       process.exit(1);
     }
+    const product = allow.filter((f) => !packed.includes(f));
+    pkgJson.build.files = [...packed, ...product];
   }
 }
 // A path is never spliced into JSON text. The first version of this substituted an absolute path into the
