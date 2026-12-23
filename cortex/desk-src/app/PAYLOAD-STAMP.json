@@ -1,8 +1,8 @@
 {
   "what": "the CORTEX site build this desk copy was synced from",
-  "site_build": "v30f8100",
-  "source_commit": "0207f1069bdea4361ca42ae56a318f3a94772a7d",
+  "site_build": "va5e50e0",
+  "source_commit": "6f111fd97713db310d51949e35bab42bf01cb499",
   "files": 273,
-  "desk_build": "v60295ef",
-  "desk_version": "5.162.22"
+  "desk_build": "vfe6405c",
+  "desk_version": "5.162.24"
 }
