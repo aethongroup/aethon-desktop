@@ -195,7 +195,12 @@ function showSplash() {
   });
   splash.webContents.on('did-fail-load', (e, code, desc, url) => {
     console.error('opening screen failed to load: ' + code + ' ' + desc + ' ' + url);
-    dropSplash();
+    /* DO NOT DESTROY IT HERE. The load's own catch retries with the packaged splash, and destroying the window
+       in this handler made that retry throw on a null splash instead: measured 2026-12-23 on run 51219936320,
+       where the runtime copy answered ERR_FAILED (-2) and the app then logged "Cannot read properties of null
+       (reading 'loadFile')" and opened with no opening screen at all - the check read that as "the splash
+       painted but never reported its mark", which is the truth about the screen and a lie about the cause.
+       The drop belongs to the path that has already tried both files. */
   });
   // The product's background is baked into a copy rather than handed over in the query string. A file
   // URL with a query failed to load in one dispatch out of two - ERR_FAILED (-2) on
@@ -212,8 +217,28 @@ function showSplash() {
   // branch with an error line. userData is a real writable directory on every platform and in both the
   // packaged and the unpackaged app, so the copy is made there and the fallback stays for the case where
   // even that fails.
-  const runtimeSplash = path.join(app.getPath('userData'), 'splash-runtime.html');
-  const loadSplash = (file) => splash.loadFile(file);
+  /* ONE FILE PER LAUNCH, NOT ONE FILE FOR EVERY LAUNCH. It was splash-runtime.html, one name in userData for
+     every instance this machine has ever run - and on 2026-12-23 that file loaded and painted its mark in the
+     sandbox proof at 01:38:35 and then answered ERR_FAILED (-2) for the very next launch of the same package at
+     01:39:55. A path every launch rewrites is a path one launch can read while another is rewriting it, and
+     the failure it produces looks like a splash that never drew. The pid makes it this launch's own file, and
+     the sweep below keeps the directory from growing one small file per launch. */
+  const runtimeSplash = path.join(app.getPath('userData'), 'splash-runtime-' + process.pid + '.html');
+  try {
+    const dir = app.getPath('userData');
+    const dayAgo = Date.now() - 24 * 3600 * 1000;
+    for (const f of fs.readdirSync(dir)) {
+      if (!/^splash-runtime-.*\.html$/.test(f)) continue;
+      const full = path.join(dir, f);
+      try { if (fs.statSync(full).mtimeMs < dayAgo) fs.unlinkSync(full); } catch (e) { /* another instance's file */ }
+    }
+  } catch (e) { /* the sweep is housekeeping; the launch does not depend on it */ }
+  // A load that arrives after the splash is gone is not an error, and it must not become one: the retry below
+  // used to throw on a null window and the throw was swallowed as an unhandled rejection.
+  const loadSplash = (file) => {
+    if (!splash || splash.isDestroyed()) return Promise.resolve();
+    return splash.loadFile(file);
+  };
   let splashFile = splashPath;
   try {
     /* THE COPY CARRIES ITS OWN MARK, NOT A RELATIVE ONE. splash.html names the mark `src="icon.png"`, which
