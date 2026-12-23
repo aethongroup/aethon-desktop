@@ -1322,7 +1322,10 @@ jobs:
             const {execFileSync}=require('child_process');
             try{console.log('state='+execFileSync('node',['tools/release/updater-host-check.mjs','--state',JSON.stringify(chk)],{encoding:'utf8'}).trim());}
             catch(e){bad.push('update host not reached: '+String((e.stdout||'')+(e.stderr||'')).trim());}
-            if(String(chk.current)!=='${{ matrix.ver }}')bad.push('installed version is not ${{ matrix.ver }}: '+JSON.stringify(chk));
+            // THE INSTALLED VERSION IS NOT READ FROM THIS ANSWER. It used to be, which meant a skipped check read
+            // as a wrong version and - worse - a genuinely wrong build could never be caught, because the number
+            // compared came from the thing being compared. The installed version is read from the installed
+            // package by the step that launches this test, and asserted there. Run 51238320189 is that defect.
             if(card.display!=='block'||card.text.indexOf('9.9.9')<0)bad.push('update card did not show the new version');
             if(hidden!=='none')bad.push('Later did not dismiss the update card');
             if(bad.length){console.log('OTA FAIL '+bad.join(' | '));process.exit(1);}
@@ -1331,6 +1334,15 @@ jobs:
           '@
           $exe = "$env:RUNNER_TEMP\proof\${{ matrix.p }}.exe"
           if (-not (Test-Path $exe)) { throw "installed exe missing" }
+          # WHAT THIS ROW NOW PROVES THAT IT DID NOT BEFORE: that the build under test is the build the row names,
+          # read from the installed file rather than from anything the app says about itself. Until 2026-12-23 the
+          # only version in this test came out of the update check's reply, so a check that declined to answer read
+          # as "installed version is not 2.2.85" - and a genuinely wrong build would have read as a right one.
+          $installedVersion = (Get-Item -LiteralPath $exe).VersionInfo.FileVersion
+          Write-Host ("installed version, read from the package: '{0}' (this row is for '{1}')" -f $installedVersion, "${{ matrix.ver }}")
+          if ($installedVersion -ne "${{ matrix.ver }}") {
+            throw "the installed package is version '$installedVersion', not ${{ matrix.ver }}: nothing after this point would be testing the build this row names"
+          }
           # ONE INSTANCE AT A TIME. main.js takes app.requestSingleInstanceLock() and quits when it is already
           # held, so a copy left running by the step above makes this launch exit in a second with no debug
           # port - which is exactly what "OTA FAIL no page" reports: not an updater fault, not a missing page,
