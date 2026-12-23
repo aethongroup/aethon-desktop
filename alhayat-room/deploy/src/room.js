@@ -267,26 +267,32 @@ export class Room {
      verified with the old function and rewritten with the new one on the first successful login, which is the
      only moment the PIN exists in a form we can hash. `alg` on the stored account is what says which form it is
      in, and an account with no `alg` is the old one - a value, not an absence to be guessed at. */
-  /* THE ITERATION COUNT HAS TO FIT THE CPU BUDGET THE PLAN ACTUALLY GIVES, AND 210,000 DID NOT.
-     Measured 2026-12-23 at 20:30-23:59: PBKDF2-SHA256 at 210,000 iterations, 43 ms per hash in Node, on a Worker
-     whose free plan allows 10 ms of CPU per request. Every account CREATE answered HTTP 500 "error code: 1101" -
-     the Worker killed mid-hash - for five and a half hours, while every existing account still logged in because
-     those are the old single-SHA-256 form. Nobody saw it because the deploy's durability probe was skipping on a
-     rate-limited ping. The count is a var now (AH_PIN_ITERS) so the ceiling can be re-measured against the plan
-     without editing code, and the default is the number measured to fit with headroom - see PIN_ITERS_DEFAULT.
+  /* THE PLATFORM HAS A HARD CEILING ON PBKDF2 ITERATIONS, AND 210,000 WAS OVER IT.
+     Measured live on 2026-12-23 against the deployed Worker, three creates per value, fifteen seconds between a
+     change and the probes:
+        iterations 100,000 -> 200, 200, 200
+        iterations 100,001 -> 500, 500, 500   ("error code: 1101")
+        iterations  99,999 -> 200, 200, 200
+     So the ceiling is exactly 100,000 - workerd refuses a higher count in deriveBits and the Worker throws - and
+     it is not a CPU budget that a faster plan would lift. Every account CREATE answered 500 from 20:30 to 02:09,
+     five and a half hours, while every existing account kept logging in because those are the old single-SHA-256
+     form; nobody saw it because the deploy's durability probe was skipping on a rate-limited ping. The count is a
+     var (AH_PIN_ITERS) so the ceiling can be re-measured on any plan, clamped to the measured maximum, and the
+     default is that maximum rather than the number that happened to be written first.
      A 4-digit PIN is a 10,000-candidate space: the iterations buy seconds against a leaked store, and the PEPPER
-     (AH_PEPPER, a Worker secret, never in the store) is what makes the lower count defensible - without it a
-     dumped store is walkable offline in whatever the iteration count allows. */
-  static get PIN_ITERS_DEFAULT() { return 50000; }
+     (AH_PEPPER, a Worker secret, never in the store) is what makes the count defensible - without it a dumped
+     store is walkable offline in whatever the count allows. */
+  static get PIN_ITERS_DEFAULT() { return 100000; }
+  static get PIN_ITERS_MAX() { return 100000; }   /* measured: 100,001 throws, 100,000 does not */
   iters() {
     const n = Number((this.env && this.env.AH_PIN_ITERS) || 0);
-    return Number.isFinite(n) && n >= 1000 ? Math.min(Math.floor(n), 600000) : Room.PIN_ITERS_DEFAULT;
+    return Number.isFinite(n) && n >= 1000 ? Math.min(Math.floor(n), Room.PIN_ITERS_MAX) : Room.PIN_ITERS_DEFAULT;
   }
   /* THE PEPPER IS A SECRET, NOT A SALT: it lives in the Worker's env, never in the account record, so a dump of
      the Durable Object alone cannot test a PIN offline. An account records whether it was hashed with one (pep),
      because a Worker deployed without the secret must still verify the accounts made with it. */
   pepper() { return String((this.env && this.env.AH_PEPPER) || ""); }
-  static get PIN_ITERS() { return 50000; }
+  static get PIN_ITERS() { return 100000; }
   async hashLegacy(salt, pin) {
     const data = new TextEncoder().encode(salt + "|" + pin);
     const buf = await crypto.subtle.digest("SHA-256", data);

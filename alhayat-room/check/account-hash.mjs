@@ -62,11 +62,15 @@ if (r.body.ok) fails.push("a wrong PIN was accepted on the legacy form");
 
 /* 4. the count is clamped, so a typo cannot make a Worker that cannot create */
 const wild = new Room(ctx, { AH_PIN_ITERS: "999999999" });
-if (wild.iters() !== 600000) fails.push(`AH_PIN_ITERS is not clamped: ${wild.iters()}`);
+if (wild.iters() !== 100000) fails.push(`AH_PIN_ITERS is not clamped to the measured platform maximum: ${wild.iters()}`);
+/* THE CEILING IS THE PLATFORM'S, AND IT WAS MEASURED: 100,000 iterations answer 200 three times, 100,001 answers
+   500 three times, 99,999 answers 200 three times on the live Worker. A count above it is not slower, it is a
+   thrown exception and a 500 on every create - which is what happened for five and a half hours on 2026-12-23. */
+if (Room.PIN_ITERS_MAX !== 100000) fails.push(`PIN_ITERS_MAX is ${Room.PIN_ITERS_MAX}, not the measured 100000`);
 const none = new Room(ctx, {});
 if (none.iters() !== Room.PIN_ITERS_DEFAULT) fails.push(`the default iteration count is ${none.iters()}, not ${Room.PIN_ITERS_DEFAULT}`);
 const typo = new Room(ctx, { AH_PIN_ITERS: "lots" });
 if (typo.iters() !== Room.PIN_ITERS_DEFAULT) fails.push("a non-numeric AH_PIN_ITERS did not fall back to the default");
 
 if (fails.length) { console.error("FAIL:\n - " + fails.join("\n - ")); process.exit(1); }
-console.log(`ok: pepper and legacy accounts both log in and upgrade, wrong PINs refused, iterations ${Room.PIN_ITERS_DEFAULT} by default and clamped at 600000`);
+console.log(`ok: pepper and legacy accounts both log in and upgrade, wrong PINs refused, iterations ${Room.PIN_ITERS_DEFAULT} by default, clamped at the measured platform ceiling ${Room.PIN_ITERS_MAX}`);

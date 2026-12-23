@@ -340,6 +340,12 @@ jobs:
           # ONE CHECK FOR EVERY WORKER, not one per product: tools/release/worker-vars-drift.py reads both
           # config shapes (wrangler.jsonc and wrangler.toml). BRIDGE_URL and BRIDGE_KEY are live-only on
           # purpose - --keep-vars exists to protect them - so they are named rather than counted as drift.
+          # AH_PEPPER and AH_STAFF are the same shape for a different reason: they are SECRETS, set out of band,
+          # and a secret cannot be declared in wrangler.jsonc without becoming a plain-text var in the repository.
+          # Measured 2026-12-23 on run 51204735397: the first deploy after AH_PEPPER was set failed this gate with
+          # "AH_PEPPER is LIVE and not declared (secret_text)" - a secret reported as drift because the check
+          # compares every live binding against a file that must never hold one. The gate's doctrine is that the
+          # difference has a name, so it gets one here.
           # THE LIVE SIDE IS THE VERSION THIS DEPLOY MADE. Measured 2026-12-22 on run 51070658057: the deploy
           # printed all five of this worker's bindings and the version id it created, and this check read the
           # worker's /settings a second later, got a 200 that did not yet list the new version's bindings, and
@@ -351,10 +357,10 @@ jobs:
           echo "the version this deploy created: ${VERSION_ID:-none printed, so the check reads the worker settings instead}"
           if [ -n "${VERSION_ID:-}" ]; then
             python3 tools/release/worker-vars-drift.py --config alhayat-room/deploy/wrangler.jsonc \
-              --worker alhayat-room --allow-live-only BRIDGE_URL,BRIDGE_KEY --version-id "$VERSION_ID"
+              --worker alhayat-room --allow-live-only BRIDGE_URL,BRIDGE_KEY,AH_PEPPER,AH_STAFF --version-id "$VERSION_ID"
           else
             python3 tools/release/worker-vars-drift.py --config alhayat-room/deploy/wrangler.jsonc \
-              --worker alhayat-room --allow-live-only BRIDGE_URL,BRIDGE_KEY
+              --worker alhayat-room --allow-live-only BRIDGE_URL,BRIDGE_KEY,AH_PEPPER,AH_STAFF
           fi
           rc=$?
           # 3 is could-not-run: the settings could not be read, so nothing about the vars was established.

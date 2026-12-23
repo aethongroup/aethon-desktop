@@ -1,9 +1,9 @@
 {
- "version": "1.5.142",
- "webVersion": "1.5.142",
+ "version": "1.5.143",
+ "webVersion": "1.5.143",
  "date": "2026-12-23",
  "notes": {
-  "ar": "إنشاء حساب جديد كان بيقع على السيرفر - الباسورد كان بيتشفر أبطأ من اللي الخطة بتسمح بيه. دلوقتي بيتشفر بمفتاح سري من إعدادات السيرفر وعدد لفات اللي البنية بتستحمله، والحسابات القديمة بتتحدّث أول ما تدخل.",
-  "en": "Creating an account was failing on the server - the PIN was hashed slower than the plan allows. It is hashed with a secret held outside the store and a count the Worker can afford, and older accounts upgrade on their next login."
+  "ar": "إنشاء الحساب بقى شغال تاني. الرقم اللي الباسورد بيتشفر بيه كان فوق الحد اللي السيرفر بيقبله، فبقى عند الحد بالظبط، ومعاه مفتاح سري مش متخزن مع الحسابات.",
+  "en": "Creating an account works again. The PIN was hashed above the server's hard limit, so it now sits exactly at that limit, with a secret that is never stored beside the accounts."
  }
 }
