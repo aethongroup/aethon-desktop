@@ -301,6 +301,10 @@ let askedTotal = 0;   /* batches actually sent: an empty backlog and a silent ro
  * other lane sharing the account. A refusal therefore stops the run, names the locales that were not asked, and
  * exits non-zero, because the night was refused rather than empty. */
 let poolRefusal = null; const notAsked = [];
+/* Routes that did not answer at all this run: a timeout or a failed request, each already booked as a
+   refused call. Any entry here ends the run 3 - the fill did not run, and the run says which route it
+   could not reach instead of dying on a stack trace. */
+const unreachable = [];
 for (const code of targets) {
   if (poolRefusal) { notAsked.push(code); continue; }
   route = routeFor(code);
@@ -353,11 +357,37 @@ for (const code of targets) {
       ? { strings: batch, source: 'en', target }
       : { strings: batch, source: 'en', target, model: 'llama', max_tokens: 320, concurrency: 4 };
     askedTotal += 1;
-    const r = await fetch(ENDPOINT + endpoint, {
-      method: 'POST', headers: { 'content-type': 'application/json', 'user-agent': 'aethon-translate-client/1.0 (+https://aethongroup.com)', 'x-aethon-product': 'aethon-desktop' },
-      body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(60000)
-    });
+    /* A TIMEOUT IS AN ANSWER ABOUT THE ROUTE, NOT A CRASH. Until 2026-12-23 this fetch had no catch, so a
+       request that hit the 60s abort threw a DOMException out of the loop and killed the whole process:
+       runs 51211793946 (cortex) and 51211802795 (ident) planned 18 locales, asked once, timed out, and
+       died with a stack trace - booking no row, so the workflow then failed with "this run booked no row
+       at all". Nothing was spent and nothing was reported, which is the worst pair. Now the batch is booked
+       as the refused call it was, the route is named, and the run ends 3 saying what it could not reach. */
+    let r;
+    try {
+      r = await fetch(ENDPOINT + endpoint, {
+        method: 'POST', headers: { 'content-type': 'application/json', 'user-agent': 'aethon-translate-client/1.0 (+https://aethongroup.com)', 'x-aethon-product': 'aethon-desktop' },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(60000)
+      });
+    } catch (e) {
+      const timedOut = e && (e.name === 'TimeoutError' || e.name === 'AbortError');
+      const why = timedOut
+        ? `the route did not answer within 60s (${endpoint} for target "${target}")`
+        : `the request failed: ${(e && e.message) || e}`;
+      console.error(`${code}: ${why}; this batch was not translated and nothing is claimed about it`);
+      try {
+        if (!STUB) spend({
+          product: name.toLowerCase(),
+          route: 'i18n-fill-' + (route === 'translate' ? 'm2m' : 'instruct'),
+          model: route === 'translate' ? '@cf/meta/m2m100-1.2b' : '@cf/meta/llama-3.1-8b-instruct',
+          inTokens: Math.round(batch.join(' ').length / 4), outTokens: 0, estimated: true, strings: batch.length,
+          ok: false, refused: true, status: 'refused', code: timedOut ? 'timeout' : 'fetch-error', note: why
+        });
+      } catch (e2) { /* accounting never breaks the fill */ }
+      unreachable.push(why);
+      break;
+    }
     const j = await r.json().catch(() => ({}));
     /* Book the spend at the call site: the account's allowance is shared by every product, and a fill
        that does not book its own rows is why nobody could say which lane spent the day. Tokens are
@@ -512,6 +542,15 @@ if (poolRefusal) {
   console.error('FAIL: the fill stopped after one refusal (' + poolRefusal + '); ' + notAsked.length + ' locale(s) were not asked: ' + (notAsked.join(' ') || 'none'));
   console.error('  Nothing was retried. Wait for the door\'s window (fifteen minutes) before dispatching again.');
   process.exit(1);
+}
+/* A ROUTE THAT NEVER ANSWERED IS COULD-NOT-RUN, AND IT SAYS SO BEFORE THE "WROTE NOTHING" CHECK BELOW.
+   A timeout is not an empty backlog and it is not a route that cannot do the language: nothing was measured,
+   so nothing is claimed. The attempts are already booked as refused calls with their reason, so the ledger
+   has the row the run could not write. */
+if (unreachable.length) {
+  console.error('COULD-NOT-RUN: the route did not answer this run, so nothing is claimed about ' + targets.length + ' locale(s): ' + unreachable.join('; '));
+  console.error('  Every attempt is booked in the ledger as a refused call with its reason. Dispatch again when the door is reachable; nothing here says the strings cannot be translated.');
+  process.exit(3);
 }
 const wroteTotal = Object.values(log.filled).reduce((a, b) => a + (b || 0), 0);
 const emptyLocales = Object.entries(log.filled).filter(([, n]) => !n).map(([c]) => c);
