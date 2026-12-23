@@ -2148,6 +2148,28 @@ jobs:
           # gate-exit.sh so this and the three other deploy paths cannot each invent their own.
           bash tools/release/gate-exit.sh "the deployment's /versions/ read-back" "$RB" /tmp/readback-versions.txt
 
+      - name: The host serves the bytes this run built
+        # THE BIGGEST PUBLISHER IN THIS FLEET NEVER ASKED THE HOST WHAT IT SERVED. Everything above proves the
+        # deployment address answers /versions/ and that build.json names this run's generation; none of it
+        # compares a published file with the file in the tree. A deploy that uploaded a truncated or
+        # half-derived tree passed every step here, and the updater would then download it.
+        # tools/release/served-files.mjs is the read-back the nur, cortex, ident, lucid and almahdy deploys
+        # already run: it asks the deployment's own address for each file in the tree this run built and
+        # compares sha256. --all rather than a manifest because this tree is generated inside the run and
+        # carries no manifest of itself; --base is the address wrangler printed, never the alias, which can
+        # answer with an earlier deployment's bytes.
+        if: env.ALREADY_COVERED != '1' && env.DEPLOYED_AT != ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          node tools/release/served-files.mjs --self-test
+          set +e
+          node tools/release/served-files.mjs --base "$DEPLOYED_AT" --root downloads --all --wait 60 --interval 10 > /tmp/served-downloads.log 2>&1
+          RC=$?
+          set -e
+          tail -40 /tmp/served-downloads.log
+          bash tools/release/gate-exit.sh "the deployment's file read-back" "$RC" /tmp/served-downloads.log
+
       - name: Record this deployment here, where it happened
         if: env.ALREADY_COVERED != '1'
         # THE LINE IS WRITTEN WHERE THE DEPLOY IS, NOT AT THE END OF THE JOB. This job deployed datum-dl for
