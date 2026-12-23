@@ -744,6 +744,13 @@ async function fetchFeedRow(manual) {
       ulog('check answered with something that is not a version document: ' + String((e && e.message) || e));
       return { ok: false, checkUrl, error: { message: 'the answer was not a version document' }, body: String(r.body || '').slice(0, 200) };
     }
+    /* THE ROW'S VERSION IS REMEMBERED, because the next check on this machine will be answered 304 and a
+       304 carries no body. Without this the app asked twice in one launch, the second answer had nothing in
+       it, and the person was told "The feed lists no build for this platform" while the feed listed one -
+       measured on 2026-12-23 on an installed 1.5.77 whose feed named 1.5.78. */
+    if (row && row.version) {
+      try { sharedCheck.writeState(app, { ...(sharedCheck.readState(app) || {}), lastVersion: String(row.version) }); } catch (e) { /* a read-only profile still gets the row this time */ }
+    }
     return { ok: true, checkUrl, entry: (row && row.version ? row : null) || null };
   } catch (e) {
     // The route answers 503 for "the download document could not be read" and for "the release feed could
@@ -814,8 +821,27 @@ async function checkForUpdateOnce(opts) {
     const body = feed.body || '';
     return say({ type: 'warning', message: 'Could not reach the update feed.', detail: e.message + (body ? '\n' + body : '') + '\n' + UPDATE_FEED });
   }
-  const entry = feed.entry;
+  let entry = feed.entry;
   const current = app.getVersion();
+  /* A 304 AND A SKIP ARE ANSWERS, NOT AN EMPTY FEED. The feed is asked more than once in a launch (the
+     window's own status and the dialog), and only the first ask gets a body: the second is answered 304 with
+     no body, which used to fall through to the branch below and tell the person the feed lists no build.
+     Measured 2026-12-23 on an installed 1.5.77: the feed named 1.5.78 and the app said there was nothing. */
+  if (feed.unchanged || feed.skipped) {
+    const remembered = String((sharedCheck.readState(app) || {}).lastVersion || '');
+    ulog((feed.unchanged ? 'the feed answered 304 (nothing has changed since the last check' : 'the check was skipped (' + feed.skipped + ')')
+      + (remembered ? '; the last row it gave was ' + remembered : '') + ')');
+    if (feed.unchanged && remembered && newerVersion(remembered, current)) {
+      // A revalidated read still names a newer build: ask once more without the stored etag to get the row.
+      ulog('that row is newer than this build, so the check is repeated without the stored etag');
+      try { sharedCheck.writeState(app, { ...(sharedCheck.readState(app) || {}), etag: '' }); } catch (e) { /* the retry is best effort */ }
+      const again = await fetchFeedRow(!quiet);
+      if (again.ok && again.entry && again.entry.version) entry = again.entry;
+      else return say({ type: 'info', message: 'The update feed still lists ' + remembered + '.', detail: 'This build is ' + current + '. Open ' + UPDATE_FEED + ' to download it.' });
+    } else {
+      return say({ type: 'info', message: PRODUCT + ' ' + current + ' is the newest version.', detail: 'The feed answered that nothing has changed since the last check' + (remembered ? ', which listed ' + remembered : '') + '.' });
+    }
+  }
   ulog('feed ' + UPDATE_BASE + '/version/' + SLUG + '/' + PLATFORM_KEY + ' lists ' + (entry && entry.version ? entry.version : 'nothing') + '; this build is ' + current);
   if (!entry || !entry.version) {
     console.log('[update] the feed lists nothing for ' + PLATFORM_KEY);
