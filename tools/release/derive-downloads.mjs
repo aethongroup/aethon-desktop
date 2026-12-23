@@ -2232,7 +2232,14 @@ const UNROUTED_FINDINGS = [];
       if (!assets.length) continue;
       const claimed = Object.keys(PRODUCTS).some((prod) => {
         const p = PRODUCTS[prod];
-        if ((p.repo || REPO_DEFAULT) !== repo) return false;
+        // CLAIMED BY THE TAG, NOT BY THE REPOSITORY. This compared the product's repo with the repo the
+        // release was read from, and REDLINE publishes its desktop releases into aethongroup/redline-downloads
+        // while its product entry carries no repo of its own (the repository is declared on the family, in
+        // release_platforms.redline-desktop). On 2026-12-23 that made 13 REDLINE releases unclaimed - 0.8.45
+        // to 0.8.58 - and the run went red saying no route could serve them, in the same log that printed
+        // "redline/windows: kept 0.8.58 (redline-desktop-v0.8.58)": the routes existed. A tag prefix is the
+        // product's identity here, and it is what prefixesFor answers with; the repository is where a
+        // release happens to live, which is not the same question.
         // linux belongs here beside desk and mac: the router consults a per-platform family for linux the
         // same way it does for mac, so a release whose only claim is a -desktop-linux- tag is routed and
         // this guard calling it unclaimed would stop a deploy over a package the router already serves.
