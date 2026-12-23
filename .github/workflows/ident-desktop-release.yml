@@ -1354,7 +1354,15 @@ jobs:
           Start-Sleep -Seconds 2
           # 3 IS "MEASURED NOTHING", NOT "FAILED". The app can decline a check (its own cooldown) and that says
           # nothing about the product; red'ing it is how a test teaches a lane to ignore its reds.
-          if ($code -eq 3) { Write-Host "::warning title=updater test measured nothing::the app declined to make a check on this run (the line above says why), so this step judged nothing - unverified, not a failure"; exit 0 }
+          # AND IT SAYS SO WHERE THE COLOUR IS READ. A warning lives in the log; the run summary is what a reader
+          # looks at first, and a green step whose title does not admit it judged nothing is the same misleading
+          # green this lane spends its nights deleting. So the summary carries the sentence too.
+          if ($code -eq 3) {
+            $note = "**In-app updater test: measured nothing.** The app declined to make a check on this run (its own cooldown - the reason is in the log), so this row judged nothing: the update host was not tested and the installed version was not read. Unverified, not a failure."
+            Write-Host ("::warning title=updater test measured nothing::" + $note)
+            if ($env:GITHUB_STEP_SUMMARY) { $note | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8 }
+            exit 0
+          }
           if ($code -ne 0) { throw "in-app updater check failed" }
       - name: Keep the updater's own evidence, even if this job is cancelled
         # A 40-minute job that is cancelled loses its log, and with it the reason its steps failed: run
