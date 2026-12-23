@@ -6364,13 +6364,30 @@ function writeCompatNameDocuments() {
   if (!existsSync(from)) return 0;
   mkdirSync(to, { recursive: true });
   let n = 0;
+  /* THE COPY SAYS WHY IT IS A COPY. A document at /version/sentrix/windows that names product "ident" and
+     IDENT's installer is indistinguishable, to a reader, from a wrong row - which is exactly how it was read
+     on 2026-12-24 before the worker's table was consulted. The Worker answers the same route with
+     requested_product, fallback_of and fallback_reason in the body; this static copy carried only the header,
+     so the two answers to one question disagreed about how much they said. Same three fields, same sentence,
+     from the same constant, so the copy and the Worker cannot drift apart. */
+  const provenance = {
+    requested_product: 'sentrix',
+    fallback_of: 'ident',
+    fallback_reason: R.SENTRIX_COMPAT_REASON,
+  };
+  const writeCopy = (src, dest) => {
+    let doc = null;
+    try { doc = JSON.parse(readFileSync(src, 'utf8')); } catch { doc = null; }
+    if (!doc || typeof doc !== 'object') { writeFileSync(dest, readFileSync(src)); n++; return; }
+    writeFileSync(dest, JSON.stringify(Object.assign({}, doc, provenance), null, 2) + '\n');
+    n++;
+  };
   for (const entry of readdirSync(from)) {
     if (!entry.endsWith('.json')) continue;
-    writeFileSync(join(to, entry), readFileSync(join(from, entry)));
-    n++;
+    writeCopy(join(from, entry), join(to, entry));
   }
   const productDoc = join(versionDir, 'ident.json');
-  if (existsSync(productDoc)) { writeFileSync(join(versionDir, 'sentrix.json'), readFileSync(productDoc)); n++; }
+  if (existsSync(productDoc)) writeCopy(productDoc, join(versionDir, 'sentrix.json'));
   return n;
 }
 
