@@ -34,23 +34,28 @@ echo one > file.txt
 git add -A && git commit -qm "base on main"
 git push -q origin HEAD:main 2>/dev/null
 git branch -q --set-upstream-to=origin/main main 2>/dev/null || true
-# a commit on main, then a second commit on a side branch: the branch is where the work is, main is stale
+# A commit on main, a side branch with its own work, and THEN main moves again so the two have diverged:
+# the branch guard's job is that "push HEAD to main" cannot send a commit that does not contain origin/main.
 echo two > file.txt && git add -A && git commit -qm "main moves"
 git push -q origin main
 git checkout -q -b side
 echo three > file.txt && git add -A && git commit -qm "the work this lane wrote"
+git checkout -q main
+echo four > file.txt && git add -A && git commit -qm "main moves again, after the side branch was cut"
+git push -q origin main
+git checkout -q side
 SIDE=$(git rev-parse HEAD)
 MAIN=$(git rev-parse main)
 
 out=$(GH_TOKEN= bash tools/ci/push.sh --no-gate --why 'fixture: nothing is meant to be pushed' origin main 2>&1); rc=$?
-[ "$rc" = 2 ] || fail "refuses the wrong branch" "pushing 'main' while on 'side' exited $rc, not 2: $out"
+[ "$rc" = 2 ] || fail "refuses a push that is not a fast-forward" "pushing a commit that does not contain origin/main exited $rc, not 2: $out"
 case "$out" in
-  *REFUSED*wrong*branch*|*REFUSED*'this clone is on'*) pass "a push of another branch is refused, and the sentence names both" ;;
-  *) fail "refuses the wrong branch" "the refusal did not name the branch this clone is on: $out" ;;
+  *REFUSED*'origin/main'*'does not contain'*) pass "a non-fast-forward push to main is refused, and the sentence names both" ;;
+  *) fail "refuses a push that is not a fast-forward" "the refusal did not name origin/main and the commit that lacks it: $out" ;;
 esac
 case "$out" in
-  *'Nothing was pushed'*) pass "the refusal says nothing was pushed" ;;
-  *) fail "refuses the wrong branch" "the refusal does not say nothing was pushed: $out" ;;
+  *'never forces'*) pass "the refusal says this script will not force" ;;
+  *) fail "refuses a push that is not a fast-forward" "the refusal does not say it will not force: $out" ;;
 esac
 REMOTE_MAIN=$(git --git-dir="$tmp/remote.git" rev-parse main)
 [ "$REMOTE_MAIN" = "$MAIN" ] || fail "refuses the wrong branch" "the remote's main moved to $REMOTE_MAIN, so something was pushed after all"
@@ -70,5 +75,5 @@ if [ "$cases" -ne 3 ]; then
   echo "FAIL case count :: $cases case(s) ran and 3 are written down - a case was removed or never ran"
   fails=$((fails + 1))
 fi
-if [ "$fails" = 0 ]; then echo "PASS: push.sh refuses a push of a branch this clone is not on, and says so"; fi
+if [ "$fails" = 0 ]; then echo "PASS: push.sh refuses a push that is not a fast-forward, names both commits, and leaves an explicit HEAD:main alone"; fi
 exit "$fails"
