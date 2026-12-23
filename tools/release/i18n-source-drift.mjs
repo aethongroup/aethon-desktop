@@ -30,7 +30,8 @@
  *   node tools/release/i18n-source-drift.mjs --tree <dir> --sources-file <path>   write the fill's slot list
  *   node tools/release/i18n-source-drift.mjs --selftest
  *
- * Exit: 0 nothing stale; 1 at least one stale cell; 3 nothing was read (COULD-NOT-RUN).
+ * Exit: 0 nothing stale; 1 at least one stale cell; 3 nothing was read, or a tree has no baseline entry - a tree
+ * the baseline has never seen has unknown drift, which is not the same fact as clean drift.
  */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -131,6 +132,9 @@ if (has('selftest')) {
     ['a key the baseline knows is not stale', !r.stale.some((s) => s.key === 'Hello there')],
     ['the stale report names the packs that carry it', r.stale.some((s) => s.key === 'New sentence, longer now' && s.packs.length === 2)],
     ['a key the source no longer carries is reported as removed', r.removed.includes('Gone from the source')],
+    ['a tree the baseline has never seen has no entry, so its drift is unknown rather than wholly stale', baselineEntry({ trees: {} }, 'orion-web/lang') === null],
+    ['an entry with no keys is no entry', baselineEntry({ trees: { 'orion-web/lang': {} } }, 'orion-web/lang') === null],
+    ['an entry with keys is used', baselineEntry({ trees: { 'orion-web/lang': { keys: { a: '2026-12-01' } } } }, 'orion-web/lang') !== null],
   ];
   const broke = cases.filter(([, ok]) => !ok).map(([what]) => what);
   console.log('selftest source drift: ' + (cases.length - broke.length) + ' of ' + cases.length + ' cases hold');
@@ -140,6 +144,16 @@ if (has('selftest')) {
 }
 
 /* ---------- the check ---------- */
+/* A TREE THE BASELINE HAS NEVER SEEN IS NOT A TREE THAT CHANGED, and the difference decides what a fill spends.
+   Measured 2026-12-23: ORBIT is not one of the nine trees in the baseline, so every one of its 1,171 keys counted
+   as having arrived after the baseline, the gate listed 106,317 stale cells (1,097 per locale) and its verdict said
+   the packs translate something else. Nothing had changed - the gate had never looked at that tree. A gate that
+   answers "wholly stale" where it means "unmeasured" is the same shape as the five silent zeros this lane has
+   spent the night on: the reading cannot distinguish the two causes, so it must not name one. */
+function baselineEntry(base, tree) {
+  const e = base && base.trees ? base.trees[tree] : null;
+  return e && e.keys && Object.keys(e.keys).length ? e : null;
+}
 function drift(tree, packs, base) {
   const { keys, useEn } = sourceOf(packs);
   const baseKeys = base.keys || {};
@@ -187,11 +201,23 @@ const trees = treesArg.length ? treesArg : Object.keys(base.trees || {});
 if (!trees.length) { console.error('COULD-NOT-RUN: the baseline names no trees and --tree was not given'); process.exit(3); }
 let read = 0, totalKeys = 0, totalAdded = 0, totalRemoved = 0, staleCells = 0, packsRead = 0;
 const perTree = [];
+const unmeasured = [];
+/* A TREE THE BASELINE NAMES BUT THIS CHECKOUT DOES NOT CARRY IS NOT A HOLE. EON's android packs exist only after a
+   build, so a pre-push run on a clean checkout has no packs there; the baseline still names the tree, and the gate
+   has measured it before. That is a limit of this run and it is printed, but it does not turn a green tree red.
+   A tree the baseline has never seen is the different case below, and it is fatal. */
+const notHere = [];
 for (const tree of trees) {
   const packs = packsFromDir(path.join(root, tree));
-  if (!packs) { console.error(`${tree}: COULD-NOT-RUN - no readable pack here`); continue; }
+  if (!packs) { console.error(`${tree}: COULD-NOT-RUN - no readable pack here`); notHere.push(tree); continue; }
+  const entry = baselineEntry(base, tree);
+  if (!entry) {
+    console.error(`${tree}: COULD-NOT-RUN - the baseline has no entry for this tree, so "arrived after the baseline" cannot be measured here; every key would count as added and the whole tree would be reported as translating something else. Seed it: node tools/release/i18n-source-drift.mjs --seed --from <rev> --tree ${tree} --why "..."`);
+    unmeasured.push(tree);
+    continue;
+  }
   read += 1; packsRead += Object.keys(packs).length;
-  const r = drift(tree, packs, base.trees[tree] || {});
+  const r = drift(tree, packs, entry);
   totalKeys += r.keys.length; totalAdded += r.added.length; totalRemoved += r.removed.length;
   const cells = r.stale.reduce((n, s) => n + s.packs.length, 0);
   staleCells += cells;
@@ -214,11 +240,18 @@ for (const { tree, r, cells } of perTree) {
 const sourcesOut = flag('sources-file');
 if (sourcesOut) {
   if (trees.length !== 1) { console.error(`COULD-NOT-RUN: --sources-file writes one tree's slots, but ${trees.length} tree(s) were checked; pass a single --tree`); process.exit(3); }
+  if (unmeasured.length) { console.error(`COULD-NOT-RUN: ${sourcesOut} was not written - ${unmeasured.join(', ')} could not be measured, and a slot list from a tree with no baseline entry is a list of every cell in it`); process.exit(3); }
+  if (notHere.length) { console.error(`note: ${sourcesOut} was written from the trees this checkout carries; ${notHere.join(', ')} was not here to measure`); }
   const slots = {};
   for (const { r } of perTree) for (const s of r.stale) for (const c of s.packs) (slots[c] = slots[c] || []).push(s.key);
   fs.writeFileSync(sourcesOut, JSON.stringify(slots, null, 1) + '\n');
   console.log(`slot list written: ${sourcesOut} (${Object.keys(slots).length} locale(s), ${Object.values(slots).reduce((n, a) => n + a.length, 0)} cell(s))`);
 }
+if (unmeasured.length) {
+  console.error(`COULD-NOT-RUN [i18n source drift] - ${unmeasured.length} tree(s) have no baseline entry (${unmeasured.join(', ')}), so their drift is unknown rather than clean; this verdict does not cover them`);
+  process.exit(3);
+}
+if (notHere.length) console.error(`limit: ${notHere.length} tree(s) the baseline names had no readable pack in this checkout (${notHere.join(', ')}) and were not measured; that is this run's limit, not a clean result for them`);
 if (staleCells) {
   console.log(`VERDICT FAIL [i18n source drift] - ${staleCells} cell(s) carry a value for a source that arrived after the baseline, so they translate something else. Redo them, or advance the baseline with --update --why if a person decided the carried value is right.`);
   process.exit(1);
