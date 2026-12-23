@@ -190,6 +190,31 @@ const read = (rel) => {
     s2 === null ? 'the sweep is gone' : 'the rule is gone: a row can report not-measured with no line from the app');
 }
 
+// N+4. A row that measured nothing says so in the run list, and exits 3 rather than 1.
+//    Added 2026-12-23, Main: a step that prints "Nothing here is a verdict about IDENT" and then turns the job
+//    red has said one thing and done another, and the run list is believed over the sentence. Run 51297582151
+//    read as an IDENT failure when its own words said it had measured nothing.
+{
+  const rel = '.github/workflows/windows-self-update-proof.yml';
+  const s2 = read(rel);
+  ok(rel + ' - a not-measured row is named in the run list and does not exit 1 (2026-12-23)',
+    s2 !== null && /NOT MEASURED - Windows self-update/.test(s2) && /actions: write/.test(s2)
+      && /steps\.press\.outputs\.measured == 'false'/.test(s2),
+    s2 === null ? 'the workflow is gone' : 'the not-measured naming is gone: a red row can again read as a broken product');
+}
+
+// N+5. An offer that a restart swallowed is retried, not reported as no offer.
+//    Added 2026-12-23 after FORGE 1.0.57 (twice) and IDENT 2.2.86: the app writes "offering <v>", starts again
+//    ~3 s later, and the instance the row measures never offers. The app did offer - the row must not say it did
+//    not. One fresh launch, and the line that says why.
+{
+  const rel = 'tools/desktop/proof/press-update.ps1';
+  const s2 = read(rel);
+  ok(rel + ' - an offer lost to the app\'s own restart is retried on a fresh launch (2026-12-23)',
+    s2 !== null && /function Test-OfferLostToRestart/.test(s2) && /Test-OfferLostToRestart \$LogPath/.test(s2),
+    s2 === null ? 'the press script is gone' : 'the restart retry is gone: a row will report "no offer" about a launch that did offer');
+}
+
 if (failures) {
   console.log('\n' + failures + ' fix(es) are gone from the tree. Each line above names the commit that put it there and why it exists; restore it rather than deleting the check.');
   process.exit(1);

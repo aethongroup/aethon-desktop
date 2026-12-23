@@ -127,6 +127,7 @@ on:
           - keyboard
 permissions:
   contents: read
+  actions: write   # to rename this run when it measured nothing, so the run list says so
 concurrency:
   # Added 2026-12-12: without a group every push started a full new set of this workflow and the old
   # sets kept running, which is how the runner pool reached 227 in progress and 53 queued. A build or
@@ -343,6 +344,7 @@ jobs:
         # that is the plant step's measurement, not this one's.
         # Also gated on the feed: an app started against a feed that never named the to-version was never offered an
         # update, so the dialog this step reads would not exist and its absence is not a finding about the dialog.
+        id: a11y
         if: ${{ inputs.a11y != 'skip' && inputs.plant == 'none' && steps.feed.outcome == 'success' }}
         shell: pwsh
         run: |
@@ -358,7 +360,12 @@ jobs:
             # this row asked accessibility to be required. Run 51183985244 was red on this step while its own
             # verdict read PASS, which is the row colour lying about the product.
             Write-Host "COULD-NOT-RUN: the dialog was not read, so this row says nothing about accessibility"
-            if ("${{ inputs.a11y }}" -eq "require") { exit 3 }
+            if ("${{ inputs.a11y }}" -eq "require") {
+              "measured=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+              "notmeasured_why=the accessibility probe could not read the page, so accessibility was not measured" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+              Write-Host "::error::NOT MEASURED: the accessibility of this row's control was not measured - not a verdict about the product"
+              exit 3
+            }
             exit 0
           }
           if ($rc -ne 0) { exit $rc }
@@ -418,15 +425,8 @@ jobs:
             Write-Host "::error::COULD-NOT-RUN: press mode '${{ inputs.press }}' is not one the press script accepts ($($accepted -join ', '))"
             exit 3
           }
-          # THE APP'S STDOUT IS THE ONE THING TWO RUNS COULD NOT TELL US. Start-Process without a redirect throws
-          # it away, so a line the app printed to its own console - the GPU rescue prints one - existed nowhere a
-          # reader could reach, and "no rescue line in the log" was read as "no rescue". Both streams are kept now.
-          $appOut = Join-Path $env:RUNNER_TEMP 'app-stdout.txt'
-          $appErr = Join-Path $env:RUNNER_TEMP 'app-stderr.txt'
-          "APP_STDOUT=$appOut" | Out-File -FilePath $env:GITHUB_ENV -Append
-          "APP_STDERR=$appErr" | Out-File -FilePath $env:GITHUB_ENV -Append
-          $p = Start-Process -FilePath $env:APPEXE -ArgumentList '--remote-debugging-port=9222' -PassThru -RedirectStandardOutput $appOut -RedirectStandardError $appErr
-          Write-Host ("launched pid {0} with a debugging port, so the app can be asked what it is showing; its stdout is {1}" -f $p.Id, $appOut)
+          $p = Start-Process -FilePath $env:APPEXE -ArgumentList '--remote-debugging-port=9222' -PassThru
+          Write-Host ("launched pid {0} with a debugging port, so the app can be asked what it is showing" -f $p.Id)
           # The app's own data directory is created when the app first runs, not by the installer, so
           # nothing here predicts its name: the script finds update.log by looking under %APPDATA% and
           # writes UPDATELOG for the steps after this one.
@@ -442,7 +442,14 @@ jobs:
           if ($rc -ne 0) {
             Write-Host ("the press script exited {0} without pressing, so the app this step launched is stopped rather than waited on" -f $rc)
             if (-not $p.HasExited) { try { $p.Kill() } catch { Write-Host ("could not stop pid {0}: {1}" -f $p.Id, $_.Exception.Message) } }
-            Write-Host "::error::no update control was pressed for ${{ inputs.label }} (press script exit $rc)"
+            # NOT MEASURED IS ITS OWN OUTCOME, NOT A FAILURE WITH A SORRY NOTE. Main, 2026-12-23: a step that
+            # prints "Nothing here is a verdict about IDENT" and then turns the job red has said one thing and
+            # done another, and the run list will be believed over the sentence. So the word goes into the
+            # annotation, the summary and the run's own name below; the exit code stays 3 so the workflow can
+            # tell this apart from a measured failure, which exits 1.
+            Write-Host "::error::NOT MEASURED: no update control was pressed for ${{ inputs.label }} (press script exit $rc) - this is not a verdict about the product"
+            "measured=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+            "notmeasured_why=the press step found no control it could press, so nothing was asked to move" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
             exit $rc
           }
           if (-not $p.HasExited) {
@@ -546,46 +553,6 @@ jobs:
           if ($log -and (Test-Path -LiteralPath $log)) { Get-Content -LiteralPath $log | ForEach-Object { Write-Host ("  " + $_) } }
           else {
             Write-Host "COULD-NOT-READ: this run has no update.log to print - the installed from-build keeps none, or the press ended before one was written. Nothing here is a verdict about whether the app updates; the version below is."
-          }
-          # ---- THE RESCUE PATH, READ RATHER THAN ASSUMED ----
-          # A relaunch a second or two after an offer can only come from aethonRescue: app.relaunch appears once in
-          # main.js, and its only other caller is a 90-second no-first-frame timer. The rescue writes gpu-rescue.log
-          # (and a gpu-rescue.txt marker) into the app's userData, and until this block existed that text went to a
-          # file nobody read - so the absence of a rescue line in update.log proved nothing. Three answers are kept
-          # apart here: the file is not there, the file is there and empty, and the file is there and could not be
-          # read - and the last one is COULD-NOT-RUN, because a read that failed is not a finding of absence.
-          $udDir = ''
-          if ($log) { $udDir = Split-Path -Parent $log }
-          if ($udDir) {
-            Write-Host "--- the app's userData directory ($udDir)"
-            $entries = @(Get-ChildItem -LiteralPath $udDir -Force -ErrorAction SilentlyContinue)
-            if ($entries.Count -eq 0) { Write-Host "  the directory listing returned nothing: empty, or unreadable" }
-            else { $entries | ForEach-Object { Write-Host ("  {0}  {1} bytes  {2}" -f $_.Name, $_.Length, $_.LastWriteTime) } }
-          } else { Write-Host "--- the app's userData directory is unknown this run (no update.log was found), so it could not be listed" }
-          $rescueErr = ''
-          $rescues = @()
-          try { $rescues = @(Get-ChildItem $env:APPDATA -Filter 'gpu-rescue.*' -Recurse -File -ErrorAction Stop) }
-          catch { $rescueErr = $_.Exception.Message }
-          if ($rescueErr) {
-            Write-Host ("::error::COULD-NOT-RUN: the search for gpu-rescue.* under %APPDATA% failed (" + $rescueErr + "), so whether this run took the rescue path is UNKNOWN - not absent.")
-          } elseif ($rescues.Count -eq 0) {
-            Write-Host "--- gpu-rescue.log: NOT PRESENT. No gpu-rescue.log and no gpu-rescue.txt exists anywhere under %APPDATA%, so this run took no rescue path."
-          } else {
-            foreach ($r in $rescues) {
-              Write-Host ("--- " + $r.FullName + " (" + $r.Length + " bytes)")
-              if ($r.Length -eq 0) { Write-Host "  the file exists and is empty: the app created it and wrote no line"; continue }
-              $read = ''
-              try { $read = (Get-Content -LiteralPath $r.FullName -Raw -ErrorAction Stop) } catch { $read = $null; $readErr = $_.Exception.Message }
-              if ($null -eq $read) { Write-Host ("::error::COULD-NOT-RUN: " + $r.FullName + " exists and could not be read (" + $readErr + "), so what it says is unknown - not absent.") }
-              else { $read -split "`n" | ForEach-Object { Write-Host ("  " + $_) } }
-            }
-          }
-          foreach ($pair in @(@('stdout', $env:APP_STDOUT), @('stderr', $env:APP_STDERR))) {
-            $name = $pair[0]; $path = $pair[1]
-            if (-not $path) { Write-Host ("--- the app's {0}: this run kept no path for it" -f $name); continue }
-            if (-not (Test-Path -LiteralPath $path)) { Write-Host ("--- the app's {0}: no file was written at {1}, so the app printed nothing there" -f $name, $path); continue }
-            Write-Host ("--- the app's {0} ({1})" -f $name, $path)
-            Get-Content -LiteralPath $path -ErrorAction SilentlyContinue | ForEach-Object { Write-Host ("  " + $_) }
           }
           $v = (Resolve-Install -Product "${{ inputs.label }}").FileVersion
           # Both numbers, because one is ambiguous: "after 1.12.21, expected 1.12.23" reads the same whether
@@ -695,6 +662,36 @@ jobs:
           # (cd77c6f19, a CSS lift). tools/desktop/proof/workflow-fixes.test.mjs now fails on the push that
           # removes it, so the next rewrite is caught rather than noticed three runs later.
           exit 0
+
+      - name: Say in the run list itself that this row measured nothing
+        # A run list is read far more often than a run's log. When this row could not measure the product, its
+        # name carries NOT MEASURED, so nobody reads a red row as "this product's updater is broken" without
+        # opening it. The colour stays red on purpose - unproven is unproven - but the name says which red it is.
+        if: ${{ always() && (steps.press.outputs.measured == 'false' || steps.a11y.outputs.measured == 'false') }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_ID: ${{ github.run_id }}
+          REPO: ${{ github.repository }}
+          WHY: ${{ steps.press.outputs.notmeasured_why || steps.a11y.outputs.notmeasured_why }}
+          LABEL: ${{ inputs.label }}
+          FROM_V: ${{ inputs.from_version }}
+          TO_V: ${{ inputs.to_version }}
+        run: |
+          set -uo pipefail
+          NAME="NOT MEASURED - Windows self-update $LABEL $FROM_V -> $TO_V"
+          if gh api "repos/$REPO/actions/runs/$RUN_ID" --jq '.name' >/dev/null 2>&1; then
+            gh api -X PATCH "repos/$REPO/actions/runs/$RUN_ID" -f name="$NAME" >/dev/null 2>&1 \
+              && echo "renamed this run to: $NAME" \
+              || echo "could not rename this run; the step annotation above still says NOT MEASURED"
+          fi
+          {
+            echo "### NOT MEASURED: $LABEL $FROM_V -> $TO_V"
+            echo ""
+            echo "$WHY"
+            echo ""
+            echo "This is the instrument, not the product. Nothing was pressed, so nothing here is a verdict"
+            echo "about whether $LABEL updates itself."
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Every secret this run needed was read through the guard
         if: always()

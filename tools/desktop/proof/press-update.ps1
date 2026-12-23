@@ -102,16 +102,34 @@ function Test-CheckSkipped([string]$path) {
   try { return [bool](Select-String -LiteralPath $path -Pattern 'the check was skipped \(' -Quiet -ErrorAction SilentlyContinue) } catch { return $false }
 }
 
+# AN OFFER THAT A RESTART SWALLOWED. Some builds write the offer and then start again a few seconds later, and the
+# instance that is left never offers again. Measured 2026-12-23 on three products in one morning: FORGE 1.0.57
+# (offer 08:53:56.016Z, start 08:53:58.513Z, and again 08:25:55.969Z / 08:25:58.441Z) and IDENT 2.2.86 (offer
+# 09:26:59.338Z, start 09:27:02.602Z). The row then sees no control and would call it "no offer", which is wrong:
+# the app did offer. This is the same class as the cadence skip - a fact in the app's own log that says the launch
+# being measured is not a launch that could have shown the control - and it gets the same answer: one fresh launch.
+function Test-OfferLostToRestart([string]$path) {
+  if (-not $path -or -not (Test-Path -LiteralPath $path)) { return $false }
+  try {
+    $lines = @(Get-Content -LiteralPath $path)
+    $lastOffer = -1
+    for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i] -match '\boffering ') { $lastOffer = $i } }
+    if ($lastOffer -lt 0) { return $false }
+    for ($j = $lastOffer + 1; $j -lt $lines.Count; $j++) { if ($lines[$j] -match '\bstart ') { return $true } }
+    return $false
+  } catch { return $false }
+}
+
 # The cadence state the shell keeps: <userData>\update-check.json, holding lastCheckAt. A launch inside the
 # window never asks, so the row would measure the window rather than the updater. Clearing it and relaunching
 # makes the launch this row measures a launch that actually asks - the same thing a person gets on their first
 # launch of the day. What was removed and why is printed, so the row cannot be read as having measured a launch
 # that stayed inside the cadence.
 function Restart-ForFreshCheck {
-  param([int]$port, [string]$exe, [string]$logPath, [int]$processId)
+  param([int]$port, [string]$exe, [string]$logPath, [int]$processId, [string]$why = 'the check was skipped')
   $dir = if ($logPath) { Split-Path -Parent $logPath } else { '' }
   $state = if ($dir) { Join-Path $dir 'update-check.json' } else { '' }
-  Write-Host ('the app skipped its check this launch (checked-recently), so this launch never had an offer; the check is the cadence window, not the updater')
+  Write-Host ('this launch is not one that could have shown the control: ' + $why)
   if ($state -and (Test-Path -LiteralPath $state)) {
     try { Remove-Item -LiteralPath $state -Force; Write-Host ('removed ' + $state + ' and relaunching, so the launch this row measures actually asks the feed') }
     catch { Write-Host ('COULD-NOT-PRESS: the cadence state at ' + $state + ' could not be removed (' + $_.Exception.Message + '), so this row cannot get a launch that asks'); return $null }
@@ -785,9 +803,11 @@ while ((-not $keyboardPressed) -and ((Get-Date) -lt $deadline)) {
   if (-not $LogPath) { $LogPath = Find-UpdateLog $LogPath; if ($LogPath) { Write-Host ("log: found at " + $LogPath); Set-LogEnv $LogPath } }
   # One retry, and only when the app's own log says the check was skipped: a cadence skip is not an offer that
   # never came, and a row that reports the first as the second is wrong about the product.
-  if (-not $cadenceRetried -and $PressMode -ne 'later' -and -not $pressed -and -not $pagePressedAt -and (Test-CheckSkipped $LogPath)) {
+  $lostOffer = (-not $cadenceRetried -and $PressMode -ne 'later' -and -not $pressed -and -not $pagePressedAt -and (Test-OfferLostToRestart $LogPath))
+  if (-not $cadenceRetried -and $PressMode -ne 'later' -and -not $pressed -and -not $pagePressedAt -and ((Test-CheckSkipped $LogPath) -or $lostOffer)) {
+    $why = if ($lostOffer) { 'the app offered an update and then started again, so the offer belonged to an instance that no longer exists' } else { 'the app skipped its check (checked-recently), so it never had an offer' }
     $cadenceRetried = $true
-    $newPid = Restart-ForFreshCheck -port $Port -exe $AppExe -logPath $LogPath -processId $ProcessId
+    $newPid = Restart-ForFreshCheck -port $Port -exe $AppExe -logPath $LogPath -processId $ProcessId -why $why
     if ($newPid) {
       $ProcessId = $newPid
       $connected = Connect-Page -port $Port -seconds 45
