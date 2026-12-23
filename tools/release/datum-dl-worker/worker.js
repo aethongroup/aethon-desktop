@@ -248,16 +248,25 @@ function rowFromDocument(doc, key, os, repo) {
      download, and the answer below is built from those. The tempting half of the story is "the row says
      retired, so answer retired"; both halves are here now. */
   if (row.state && row.state !== "build") {
-    if (row.state === "retired" && row.version_file && row.tag) {
-      var retiredUrl = githubAssetUrl(repo, row.tag, row.version_file);
+    /* AND IT MUST NOT ASK THE ROW FOR A FILE IT NO LONGER OWNS. The condition here was
+       `row.version_file && row.tag`, and the generator stopped writing version_file for a row with no file
+       of its own - so from 2026-12-23 this route fell through and answered an installed client with a
+       retired flag and no version at all: measured on /version/alhayat/linux-deb, which answered
+       {state: retired, successor: ...} with no version and no tag while the feed's row stated 2.6.25, and
+       route-watch then reported the pair as disagreeing for 3380 seconds - a red that could not clear,
+       because nothing the route could answer would ever match. What the answer needs is the row's own
+       version and tag; the file and its digest are carried only when the row still has them, which is the
+       same rule the feed gate now uses. */
+    if (row.state === "retired" && row.tag) {
+      var retiredUrl = row.version_file ? githubAssetUrl(repo, row.tag, row.version_file) : null;
       return {
         product: key,
         os: os,
         version: row.version,
         tag: row.tag,
-        file: row.version_file,
+        file: row.version_file || undefined,
         url: retiredUrl || undefined,
-        sha256: row.version_sha256,
+        sha256: row.version_sha256 || undefined,
         published: row.published,
         retired: true,
         retired_of: row.retired_of,
