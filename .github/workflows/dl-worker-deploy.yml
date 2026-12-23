@@ -376,6 +376,14 @@ jobs:
           PY
 
       - name: The bytes a route sends, hashed, against the release it names
+        # A DISPATCH THAT FOUND NOTHING DIFFERENT DOES NOT WALK THE ROUTES. The decide job already
+        # answers whether the Worker is serving what the feed resolves. When it says the two tables
+        # agree, the deploy below uploads the same code, and this walk would re-prove yesterday's
+        # answer route by route. Measured 2026-12-23: this workflow ran 106 times in 18.5 hours
+        # (17 schedule, 89 dispatch) and served-bytes spent 39,795 requests, about 375 a run, which
+        # made it the largest single consumer of the account's 100,000 a day after the anonymous
+        # node walkers. "unknown" still walks: a loop that could not measure has not agreed.
+        if: ${{ needs.decide.outputs.differs != 'false' }}
         # A 302 to the right asset with the previous version's body behind it passes every check that
         # only reads headers. Measured 2026-12-11: /latest/eon/windows answered 302 to the 1.12.17 exe
         # and then served 82,038,605 bytes with age 3708s, which was 1.12.16 - the right name over the
