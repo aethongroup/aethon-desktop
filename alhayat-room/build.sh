@@ -10,6 +10,11 @@ for f in deploy/src/*.js; do node --check "$f" || { echo "FAIL: $f does not pars
 node check/routes.mjs
 node check/two-writers.mjs
 node check/chat-section.mjs
+# A shell swallows prompt/confirm/alert - the phone's WebView has no prompt, so a button wired to it does
+# nothing at all, which is what «+ مجلد» was. The gate has its own planted cases so the shape of a catch is
+# known, then it reads the page's own scripts.
+node check/no-native-dialogs.mjs --self-test >/dev/null || { node check/no-native-dialogs.mjs --self-test; exit 1; }
+node check/no-native-dialogs.mjs || exit 1
 # THE PIN PATH: a pepper from the Worker env, an iteration count that fits the plan, and the two older forms still
 # logging in and upgrading. Planted cases, because each one is a way to lock a student out of their own account.
 node check/account-hash.mjs

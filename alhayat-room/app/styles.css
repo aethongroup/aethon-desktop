@@ -1644,6 +1644,16 @@ html[data-theme="light"] .banner .go, html[data-theme="light"] [data-btns="5"] .
   background-size:5px 5px,5px 5px;background-repeat:no-repeat}
 .lang-pick:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
+/* ---------- the name field in the files tree ----------
+   The two + buttons ask for a name in a field here, not in a native dialog: the phone's WebView has no prompt and a
+   headless run blocks on one, so a dialog is a button that does nothing on the machine it ships to. The field sits
+   where the row it will create will appear, so the ask and the answer are in the same place. */
+.ws-new{display:flex;gap:6px;align-items:center;margin:4px 0 6px}
+.ws-new .ws-name{flex:1;min-width:0;height:30px;border-radius:9px;border:1px solid var(--line);
+  background:var(--s2);color:var(--txt);padding:0 10px;font-size:12px;font-family:'IBM Plex Sans Arabic'}
+.ws-new .ws-name:focus{outline:none;border-color:var(--accent-line)}
+.ws-new .btn-sm{flex:0 0 auto}
+
 /* ---------- the Word page ----------
    A simulated Word exercise is a page, not a form: the tools he presses have to change the text on it. White sheet,
    a shadow so it reads as paper on the app's surface, and the two states the exercises use (portrait, landscape). */

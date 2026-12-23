@@ -56,6 +56,12 @@ window.WS = (() => {
   }
   let st = null;
   let saveTimer = null;
+  /* WHAT THE + FILE AND + FOLDER BUTTONS ARE ASKING FOR, when they are asking.
+     They used to call prompt(). A native dialog is not a thing every shell has: the phone's WebViewClient sets a
+     plain WebChromeClient with no onJsPrompt, so prompt() returns null there and both buttons did nothing at all -
+     his «والمجلد والملف مش بيدخلني على حاجة». A headless run blocks on it instead. The name is asked for in a field
+     inside the tree, so the same code asks the same way in the browser, the phone and the desktop app. */
+  let naming = null;                     // null, "file" or "dir"
   function state() {
     if (st) return st;
     try {
@@ -259,6 +265,13 @@ window.WS = (() => {
                it: title for the pointer, aria-label for the assistive tree. */
             return `<button class="run" id="wsRun"${can ? "" : ' disabled aria-disabled="true"'} title="${can ? t("run") : t("ws_no_file")}" aria-label="${can ? t("run") : t("ws_no_file")}">${I.play}</button>`; })()}
           </div>
+          ${naming ? `<div class="ws-new">
+            <input id="wsNewName" class="ws-name" autocomplete="off" spellcheck="false"
+              placeholder="${esc(t(naming === "dir" ? "ws_folder_name" : "ws_file_name"))}"
+              value="${naming === "dir" ? "notes" : "file.js"}">
+            <button class="btn-sm" data-wsnewok="1">${esc(t("ws_new_ok"))}</button>
+            <button class="btn-sm ghost" data-wsnewcancel="1">${esc(t("ws_new_cancel"))}</button>
+          </div>` : ""}
           <div class="ws-list">${treeHTML(buildTree(), 0)}</div>
           ${(() => {
             /* WHERE THE CODE GOES, SAID IN THE EDITOR AND NOT ONLY IN A LEGAL PAGE. Fourteen of the seventeen
@@ -452,7 +465,30 @@ window.WS = (() => {
     if (pre) pre.scrollTop = pre.scrollHeight;
   }
 
+  /* The name is taken from the field and the row closes. Enter creates, Escape cancels, and the two buttons do the
+     same, so the keyboard and the pointer cannot disagree. */
+  function commitName() {
+    const box = document.getElementById("wsNewName");
+    const name = box ? String(box.value || "").trim() : "";
+    const kind = naming;
+    naming = null;
+    if (name) { kind === "dir" ? addDir(name) : addFile(name); }
+    render();
+    const again = document.getElementById("wsNewName");
+    if (again) { again.focus(); try { again.select(); } catch (e) {} }
+  }
+  function wireName(root) {
+    const box = root.querySelector("#wsNewName");
+    if (!box || box.__wsName) return;
+    box.__wsName = true;
+    box.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter") { ev.preventDefault(); commitName(); }
+      else if (ev.key === "Escape") { ev.preventDefault(); naming = null; render(); }
+    });
+  }
+
   function wire(root) {
+    wireName(root);
     el = {
       ta: root.querySelector("#wsTa"), hl: root.querySelector("#wsHl"), gutter: root.querySelector("#wsGutter"),
       sug: root.querySelector("#wsSug"), find: root.querySelector("#wsFind"), rep: root.querySelector("#wsRep"),
@@ -496,10 +532,14 @@ window.WS = (() => {
       if (ct) { ev.stopPropagation(); closeTab(ct.dataset.wsclosetab); render(); return; }
       const nf = q("[data-wsnew]");
       if (nf) {
-        const name = prompt(t(nf.dataset.wsnew === "dir" ? "ws_folder_name" : "ws_file_name"), nf.dataset.wsnew === "dir" ? "notes" : "file.js");
-        if (name) { nf.dataset.wsnew === "dir" ? addDir(name) : addFile(name); render(); }
+        naming = nf.dataset.wsnew === "dir" ? "dir" : "file";
+        render();
+        const box = document.getElementById("wsNewName");
+        if (box) { box.focus(); try { box.select(); } catch (e) {} }
         return;
       }
+      if (q("[data-wsnewok]")) { commitName(); return; }
+      if (q("[data-wsnewcancel]")) { naming = null; render(); return; }
       if (q("[data-wsnext]")) { findNext(); return; }
       if (q("[data-wsrep]")) { replaceOne(); return; }
       if (q("[data-wsrepall]")) { replaceAll(); return; }
