@@ -228,6 +228,21 @@ jobs:
           cat /tmp/version-spent.log
           bash tools/release/gate-exit.sh "the number this tree ships has not been spent" "$rc" /tmp/version-spent.log
 
+      - name: What the site served before this deploy, so the read-back can name what changed
+        # The read-back at the end compares the files whose content changed. That set is the difference
+        # between what the host served before this deploy and the tree this run publishes, and the site's
+        # own manifest is the record of the before. Captured here because after the deploy it is the new
+        # one, and a set computed from it would be empty - which reads as "nothing changed", the same
+        # shape that let nur-bpc serve a three-commit-old i18n pack while every step reported success.
+        shell: bash
+        run: |
+          set -uo pipefail
+          if curl -fsSL --max-time 25 https://cortex-datum.pages.dev/manifest-files.json -o "$RUNNER_TEMP/before-manifest-files.json"; then
+            echo "recorded what the site served before this deploy: $(wc -c < "$RUNNER_TEMP/before-manifest-files.json") bytes of manifest"
+          else
+            rm -f "$RUNNER_TEMP/before-manifest-files.json"
+            echo "the site served no manifest before this deploy, so the read-back will compare every file the tree carries"
+          fi
       - name: Deploy, and read the host back
         # The page's asset pins (app.css?v=<counter>-<hash>) are written by cortex/site-src/build.mjs, and a
         # CSS change without that build ships a page that pins the previous bytes - a returning visitor then
@@ -298,6 +313,36 @@ jobs:
             --canonical datumhq.pages.dev/datum-oauth.v1.js \
             --stale /datum-oauth.v1.js --handler /api/auth/oauth/datum/token \
             --document cortex/site-src/public/index.html
+      - name: The files this deploy changed are the bytes the host serves
+        # The site gate above proves four things about four paths. This proves the one thing none of them
+        # asks: that the host serves, byte for byte, the files this deploy changed. The reference is the
+        # commit the site's own build.json names, read out of this repository with git show, so a checkout
+        # that has moved on cannot make the comparison agree with itself.
+        #
+        # It runs after the publish on purpose, and always: a red here is a report about the host, not a
+        # reason to pull anything down. Nothing below it publishes, so it cannot block a live site from
+        # being live - it can only say what the host is serving.
+        if: always() && steps.deploy.outcome != 'skipped'
+        shell: bash
+        run: |
+          set -uo pipefail
+          node tools/release/served-files.mjs --self-test
+          ARGS=(--base https://cortex-datum.pages.dev --root . --prefix cortex/site-src/public
+                --commit-from https://cortex-datum.pages.dev/build.json
+                --exclude build.json --exclude manifest-files.json)
+          if [ -s "$RUNNER_TEMP/before-manifest-files.json" ]; then
+            ARGS+=(--manifest "$RUNNER_TEMP/before-manifest-files.json")
+          else
+            ARGS+=(--all)
+          fi
+          set +e
+          node tools/release/served-files.mjs "${ARGS[@]}" 2>&1 | tee /tmp/cortex-served-files.log
+          RC=${PIPESTATUS[0]}
+          set -e
+          # 0 verified, 1 the host serves other bytes, 3 could not measure, 4 nothing to compare. Through the
+          # adapter so a 3 keeps its own sentence instead of arriving as a bare red, and so a 4 is a named
+          # "nothing here" rather than a silent green.
+          bash tools/release/gate-exit.sh "the files this CORTEX deploy changed" "$RC" /tmp/cortex-served-files.log
       - name: Every secret this run needed was read through the guard
         if: always()
         # The half that survives the next workflow: a run that never called the guard cannot report
