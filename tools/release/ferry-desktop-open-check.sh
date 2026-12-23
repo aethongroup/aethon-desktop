@@ -247,7 +247,6 @@ if [ "$SHA" = yes ]; then
             echo "the package carries its declared engine at $PKG_ENGINE_DIR/$ENTRY_REL"
             ;;
         esac
-        esac
       fi
       ;;
     appimage)
