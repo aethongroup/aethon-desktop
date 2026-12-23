@@ -220,6 +220,13 @@ function poolRefusalFrom(status, j) {
      short-label    a short label and a one-word source are written and never claimed as proven Every branch that keeps the English is proved
    here with the answer that would have been written, so a fill cannot quietly write a cell the prover
    refused -- the failure mode is a plausible value in a pack, and nobody goes back to look at it. */
+/* THE SIZE THE NEXT BATCH IS ASKED AT AFTER A SUBREQUEST REFUSAL, pure so the self-test can prove it. Half is the
+   ceiling - one refusal must not collapse the run - and how many cells the door answered is the floor, because that
+   is the number its invocation actually carried. */
+function nextBatchSize(size, answered) {
+  return Math.max(1, Math.min(Math.floor(size / 2), Math.max(1, answered | 0)));
+}
+
 /* THE SOURCE A CELL IS TRANSLATED FROM, AND THE FOURTH CHECK, live in i18n-cell-rules.mjs: the slot list decides
    which cells a run asks for and the fill decides which answers are written, and two copies of that rule is how a
    queue ends up disagreeing with its guard. The defect they exist for: ORBIT's keys are identifiers, the batch sent
@@ -278,6 +285,12 @@ if ((IS_PROGRAM && WANTS_SELF_TEST)) {
   ok(sourceDefect('a_about', 'About ORBIT', 'Oor a_about') === 'key-echo', 'a value that repeats its own key is refused, which is the cell that proved it');
   ok(sourceDefect('Hello there', 'Hello there', 'Hallo daar') === null, 'a prose-key cell that answers the key is a translation, not an echo');
   ok(sourceDefect('a_about', 'About ORBIT', 'Oor ons') === null, 'an ordinary keyed cell passes the fourth check');
+  /* THE BATCH AFTER A SUBREQUEST REFUSAL IS THE NUMBER THE DOOR ANSWERED, capped at half. */
+  ok(nextBatchSize(40, 6) === 6, 'a batch of 40 that answered 6 goes to 6, not to 20: the lost cells were paid for');
+  ok(nextBatchSize(40, 0) === 1, 'a batch that answered nothing still moves, to one cell, and never to zero');
+  ok(nextBatchSize(40, 39) === 20, 'a single refusal late in a batch still halves rather than staying at 40');
+  ok(nextBatchSize(8, 3) === 3, 'a small batch follows the answered count the same way');
+  ok(nextBatchSize(1, 0) === 1, 'a one-cell batch is the floor and does not go to zero');
   ok(restoreShape(' days', 'Tage') === ' Tage', 'the source leading space is restored, and only it');
   ok(restoreShape(' of surah ', 'der Sure') === ' der Sure ', 'both source spaces are restored');
   ok(restoreShape('Ready', 'Bereit') === null, 'a source with no space never gains one');
@@ -293,7 +306,7 @@ if ((IS_PROGRAM && WANTS_SELF_TEST)) {
   ok(agreeInMeaning('Versionen', 'Version') === false, 'a plural against a singular is a disagreement');
   ok(agreeInMeaning('Positionsgenauigkeit', 'Positionsgenauigkeit ±') === true, 'a stray symbol is not a disagreement');
   if (bad.length) { bad.forEach((b) => console.error('self-test FAILED: ' + b)); process.exit(1); }
-  console.log('self-test passed: a cell is translated from its English value and never from its key, and an identifier key with no English value is refused by name; a door refusal stops the run after one attempt and a single refused cell does not; '
+  console.log('self-test passed: the batch after a subrequest refusal is the number the door answered, capped at half; a cell is translated from its English value and never from its key, and an identifier key with no English value is refused by name; a door refusal stops the run after one attempt and a single refused cell does not; '
     + 'drift, a quota refusal, a model error and a missing back-translation all keep the English; '
     + 'a proven cell is the only one written as proven; a short label is written and never claimed as proven; '
     + 'a count cell that cannot be right on its own never reaches a batch');
@@ -519,6 +532,12 @@ const BATCH = Math.min(200, Math.max(1, Number((process.argv.find((a) => a.start
 /* The size a batch is ASKED at, which is not always BATCH: the door's own subrequest budget refuses the tail of a
    batch that is too large, and the run halves this when it happens. */
 let size = BATCH;
+/* THE INSTRUCT ROUTE'S INVOCATION IS SMALLER THAN THE BATCH, SO IT STARTS SMALLER. Measured 2026-12-23 on ORBIT's
+   af: at batch 40 the door answered 6 cells and refused 34 with "Too many subrequests by single Worker invocation",
+   so 34 cells were paid for and lost in one request. The m2m route answers a 40-cell batch without complaint; the
+   instruct route carries a per-invocation subrequest budget and starts at 8 here. A run only ever lowers this, never
+   raises it, so a refusal in an earlier locale is not undone by a later one. */
+const INSTRUCT_START = Math.min(BATCH, 8);
 let askedTotal = 0;   /* batches actually sent: an empty backlog and a silent route are different answers */
 /* ONE ATTEMPT, THEN NOTHING FOR FIFTEEN MINUTES. The door's cooldown runs from the last attempt: measured
  * 2026-12-21 by another lane with three probes fifteen minutes apart (12:23Z, 12:50Z and 13:16Z came back with
@@ -602,6 +621,8 @@ const plan = new Map();
 for (const code of targets) {
   if (poolRefusal) { notAsked.push(code); continue; }
   route = routeFor(code);
+  /* The starting size follows the route, and only downward: a batch a previous locale proved too large stays small. */
+  if (route === 'instruct') size = Math.min(size, INSTRUCT_START);
   if (only.length && !only.includes(code)) continue;
   const q = plan.get(code) || queueFor(code);
   const { p, pack } = q;
@@ -945,7 +966,11 @@ for (const code of targets) {
        rather than one of them quietly stopping. */
     const tooMany = (j.results || []).filter((x) => x && (x.rejected === 'subrequest_budget' || (x.rejected === 'model_error' && /too many subrequests/i.test(String(x.message || '')))));
     if (tooMany.length && size > 1) {
-      const next = Math.max(1, Math.floor(size / 2));
+      /* HOW MANY IT ANSWERED IS THE EVIDENCE, NOT HALF THE ASK. Halving 40 to 20 when the door answered 6 costs the
+         next batch 14 more lost cells; the answered count is the number the invocation actually carried, so the next
+         size is that, capped at half so a single refusal late in a batch cannot shrink the run to nothing. */
+      const answered = Math.max(0, (j.results || []).length - tooMany.length);
+      const next = nextBatchSize(size, answered);
       console.error(`${code}: ${tooMany.length} of ${(j.results || []).length} cell(s) refused for the door's subrequest budget at batch ${size}; halving to ${next} for the rest of this run`);
       log.subrequest_batches = (log.subrequest_batches || []).concat([{ code, size, refused: tooMany.length, of: (j.results || []).length }]);
       size = next;
