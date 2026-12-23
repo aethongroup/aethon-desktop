@@ -258,7 +258,16 @@ export async function run(o) {
     return 3;
   }
   const tree = walk(treeDir);
-  const treeSet = new Set(tree);
+  /* Pages never answers a request for a path starting with `_` at the root of a deployment: those files
+     configure the host (headers, redirects, routes, the worker) and are consumed rather than served. They
+     are the one class of file whose presence in the tree and absence from the host is correct, so they are
+     excluded by name here and counted out loud - a run that quietly dropped them would be a run that
+     quietly dropped the difference between a site and its configuration. */
+  const hostConfig = tree.filter((p) => !p.includes('/') && p.startsWith('_'));
+  const treeSet = new Set(tree.filter((p) => !hostConfig.includes(p)));
+  if (hostConfig.length > 0) {
+    say(`NOT SERVED: ${hostConfig.length} host-config file(s) at the tree root (${hostConfig.slice(0, 4).join(', ')}${hostConfig.length > 4 ? ', ...' : ''}) - Pages consumes these and answers no request for a path starting with _, so they are not compared`);
+  }
   const excluded = new Set(o.excludes);
   /* An exclusion that names nothing is a typo that quietly excluded nothing, and the run must not look
      like it excluded something. Say it. */
@@ -296,7 +305,7 @@ export async function run(o) {
     const map = m.ok ? manifestMap(m.doc) : new Map();
     if (!m.ok && m.status === 404) {
       selectionWhy = `the site published no manifest (404 from ${o.manifest}), so there is no record of what it served and every file the tree carries is compared`;
-      selected = tree.map((p) => ({ path: p, kind: 'present' }));
+      selected = [...treeSet].map((p) => ({ path: p, kind: 'present' }));
     } else if (!m.ok) {
       say(`CANNOT MEASURE: ${m.why}, so which files changed could not be determined and nothing was compared`);
       return 3;
@@ -305,7 +314,7 @@ export async function run(o) {
       return 3;
     } else {
       selectionWhy = `the set is the difference between ${m.where} and the reference`;
-      for (const p of tree) {
+      for (const p of treeSet) {
         const w = wantFor(p);
         if (w === null) { selected.push({ path: p, kind: 'present' }); continue; }
         const had = map.get(p);
@@ -316,7 +325,7 @@ export async function run(o) {
     }
   } else if (o.all) {
     selectionWhy = 'every file the tree carries was compared (--all)';
-    selected = tree.map((p) => ({ path: p, kind: 'present' }));
+    selected = [...treeSet].map((p) => ({ path: p, kind: 'present' }));
   } else {
     say('CANNOT MEASURE: no --changed-since, --manifest or --all was given, so which files changed could not be determined. Checking nothing is not a pass.');
     return 3;
@@ -327,7 +336,7 @@ export async function run(o) {
   for (const d of dropped) say(`EXCLUDED: ${d.path} is written by the deploy, so the host's bytes are not the reference's by design - not compared`);
 
   say(`selection: ${selectionWhy}`);
-  say(`tree: ${tree.length} files; to compare: ${kept.length}; excluded: ${dropped.length}`);
+  say(`tree: ${tree.length} files (${treeSet.size} served); to compare: ${kept.length}; excluded: ${dropped.length}`);
 
   if (kept.length === 0) {
     if (dropped.length > 0) {
@@ -531,6 +540,12 @@ async function selfTest() {
   await expect('--all finds the one stale file among the ones that match', ['--base', base, '--all', '--exclude', 'gone.js'], 1, 'app.js');
   serveAll();
   await expect('--all on a host that serves the whole tree is VERIFIED', ['--base', base, '--all', '--exclude', 'gone.js'], 0, 'VERIFIED');
+
+  /* 11a. a host-config file at the tree root is not a served file: named, counted, never a red. */
+  W('_headers', '/*\n  X-Frame-Options: DENY\n');
+  serveAll();
+  await expect('a _-prefixed host-config file is named as not served rather than compared', ['--base', base, '--all', '--exclude', 'gone.js'], 0, 'NOT SERVED');
+  rm(path.join(site, '_headers'));
 
   /* 11. a first deploy: the site publishes no manifest, so every file is compared and the run says why. */
   serveAll();
