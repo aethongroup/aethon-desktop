@@ -11,7 +11,6 @@
 prism-axd      version.json is stamped by the deploy but names no run and no time, so it cannot be told from a committed copy; prism serves no build.json to read instead
 almahdy-store  version.json names build ve3e3373 and no commit
 aethon-eon     version.json names build 630b1123 and no commit
-nur-bpc        version.json names build 1239877a7d191a13 and no commit
 orion-2t5      version.json names build 5ee1bbdc1063 and no commit
 alhayat-789    version.json names versionName 2.7.7 and no commit
 aethongroup    serves HTML at /version.json and /build.json, no JSON document to read
