@@ -3,10 +3,10 @@
   "name": "sentrix",
   "account_id": "958e5017e0e74e6858938ea978382ae9",
   "url": "https://sentrix.aethongroup.workers.dev",
-  "sha256": "2f13a7894198f47745263314e328f442e660add2d0f8fa44d20819aeeaa97740",
-  "bytes": 6487610,
-  "fetched_at": "2026-12-22T09:01:21Z",
-  "fetched_by": "read from the Cloudflare API by ident-console-deploy.yml immediately after deploy run 51016500214; this is the script production serves",
+  "sha256": "3744ab76c032941c1e1bfb9aabd70cad74add40299366a500dc8381d80a8713a",
+  "bytes": 6494224,
+  "fetched_at": "2026-12-22T19:52:51Z",
+  "fetched_by": "read from the Cloudflare API by the SENTRIX live snapshot lane and committed as 36912cfa9a; this is the script production serves, and it is the bytes deploy run 51153974610 put live when it rolled back - the same source re-bundled by a newer esbuild, which is why the size and hash moved without the code changing",
   "source_map": "absent: the script ends with a sourceMappingURL comment but the map was never stored, so this bundle cannot be reversed into the tool that produced it",
   "page": {
    "url": "https://sentrix.aethongroup.workers.dev",
@@ -730,6 +730,12 @@
    "bytes": 421714,
    "sha256": "0f2745d22239771cbb316a29251b636efb69f4990acea94abc1b913cdaacf5fe",
    "note": "verified: the host serves the page the commit declared"
+  },
+  {
+   "at": "2026-12-22T19:52:51Z",
+   "bytes": 6494224,
+   "sha256": "3744ab76c032941c1e1bfb9aabd70cad74add40299366a500dc8381d80a8713a",
+   "note": "recorded from the live snapshot after deploy run 51153974610 rolled back; the rollback re-bundled the same source, so the bytes moved and the code did not"
   }
  ],
  "page": {

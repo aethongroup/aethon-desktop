@@ -375,8 +375,16 @@ jobs:
             echo "ROLLING BACK: the deployed page does not start, putting the previous script back"
             cd work
             cp live-before.mjs worker.mjs
-            CLOUDFLARE_API_TOKEN="$CF" CLOUDFLARE_ACCOUNT_ID="$ACCOUNT" bash "$GITHUB_WORKSPACE/tools/release/wrangler3.sh" deploy 2>&1 | tail -10
-            curl -sS -m 30 -o /dev/null -w 'after rollback: page http %{http_code}\n' "$SITE/"
+            # THE ROLLBACK'S OWN EXIT IS NOT THE QUESTION; WHAT PRODUCTION SERVES IS. Under `set -e` a
+            # wrangler that returns non-zero AFTER it has uploaded ends the step here - and on 2026-12-22 that
+            # is exactly what happened: the rollback's bytes went live (the provider serves them, 6,494,224
+            # bytes, a re-bundle of the same source under a newer esbuild), the next line never ran, the
+            # record was never corrected, and provenance.json still named the pre-rollback bundle. A record
+            # that describes the source instead of the uploaded bytes is wrong the moment the bundler changes.
+            rb_deploy_rc=0
+            CLOUDFLARE_API_TOKEN="$CF" CLOUDFLARE_ACCOUNT_ID="$ACCOUNT" bash "$GITHUB_WORKSPACE/tools/release/wrangler3.sh" deploy 2>&1 | tail -10 || rb_deploy_rc=$?
+            echo "the rollback deploy exited $rb_deploy_rc; what production serves is read next, and the record follows that rather than this code"
+            curl -sS -m 30 -o /dev/null -w 'after rollback: page http %{http_code}\n' "$SITE/" || true
             # The record was written right after the upload, so after a rollback it names a build
             # production no longer serves. Measured on run 49006971755: it recorded 1374008, the page
             # check hit the plan limit, the rollback restored 1290901, and the record was wrong again.
@@ -400,8 +408,18 @@ jobs:
           print('record re-written after rollback: %d / %s' % (b,s))
           PYRB
               git add ident-console/provenance.json
-              git -c user.name='Instinct CI' -c user.email='ci@datum.local' commit -q -m "ident console: the record follows the rollback back to what production serves" || true
-              for i in 1 2 3; do git pull --rebase -q origin main && git push -q origin HEAD:main && break || sleep 5; done || true
+              git -c user.name='Instinct CI' -c user.email='ci@datum.local' commit -q -m "ident console: the record follows the rollback back to what production serves"
+              # A RECORD THAT WAS WRITTEN AND NOT PUSHED IS A RECORD THAT DID NOT MOVE. This was
+              # `for i in 1 2 3; do ... || sleep 5; done || true`, so three failed pushes ended in silence and
+              # the step still passed - the same shape as the rollback itself: a path that says it wrote a
+              # record and did not. The push is checked, and a failure is named.
+              rb_pushed=0
+              for i in 1 2 3; do
+                if git pull --rebase -q origin main && git push -q origin HEAD:main; then rb_pushed=1; break; fi
+                sleep 5
+              done
+              [ "$rb_pushed" = "1" ] || { echo "FAIL: the rollback's record was written but could not be pushed, so provenance.json still describes the bytes production no longer serves"; exit 1; }
+              echo "the rollback's record is on main: $(git rev-parse --short HEAD)"
             fi
             exit 1
           fi
