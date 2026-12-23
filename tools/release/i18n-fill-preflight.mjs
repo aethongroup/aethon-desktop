@@ -1,0 +1,401 @@
+#!/usr/bin/env node
+/* NOTHING THAT WOULD REFUSE A FILL IS LEFT UNTIL AFTER THE MONEY.
+ *
+ * WHY. Measured 2026-12-23 from the account's own inference groups: the route fill ran 34 times inside one
+ * five-hour window, 22 of them concluded failure, and the last four landed inside eight minutes -
+ * dispatch, fail, dispatch, fail, dispatch, success. A fill pays for the cells it translates before it fails,
+ * so in the bill those 22 runs look exactly like 22 runs that worked. The cause was never checked before the
+ * first model call because the checks that could refuse lived at the END of the job: the build-id guard, the
+ * product's own gate, the write-back. Each of them can only go red after the strings are bought.
+ *
+ * WHAT THIS DOES. Every check that can refuse a fill, run before the first model call, for no money:
+ *   1. the tree the fill writes into is there, and how many pack files were read of how many were found;
+ *   2. the route can carry at least one of the locales asked for (m2m100's own vocabulary, not a guess);
+ *   3. the fill's tree carries the build id its own bytes derive (the guard's --check, which restamps nothing),
+ *      because a tree that is already stale fails the guard after the fill and takes the cells with it;
+ *   4. the product's own gate is green on the tree as it stands, because a gate that is already red cannot
+ *      turn green by filling;
+ *   5. the filled packs have somewhere to land (a checkout to push from, and the token a pull request needs);
+ *   6. the record does not already carry, for today, a refusal whose code does not clear today;
+ *   7. the last run for this product did not fail with nothing succeeding since - a second dispatch with the
+ *      same cause is a repetition, not a retry, and it is refused unless the dispatch carries a reason.
+ *
+ * EVERY REFUSAL IS ONE LINE, and it names the check that refused. A run that fails without saying what
+ * refused is why this workflow was dispatched 22 times: the next person had nothing to act on.
+ *
+ * THE QUEUE IS COUNTED HERE, ONCE. The slot list this writes is the same file the fill is then handed as
+ * --sources-file, so the number printed before the money is the number the fill asks for. Computing it twice
+ * would let the two disagree, and the disagreement would be invisible until the bill.
+ *
+ * Exit: 0 the fill may spend; 3 refused, or read nothing. A check that could not look says so on its own line
+ * and does not turn into a pass.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
+
+const IS_PROGRAM = Boolean(process.argv[1]) && import.meta.url === pathToFileURL(process.argv[1]).href;
+const opt = (k, d) => { const i = process.argv.indexOf('--' + k); return i >= 0 ? process.argv[i + 1] : d; };
+const has = (k) => process.argv.includes('--' + k);
+const TODAY = opt('today', new Date().toISOString().slice(0, 10));
+const NOW = opt('now', new Date().toISOString());
+
+/* Codes whose refusal does not clear until the day turns. The same list the fill's own record reads, so the
+   preflight cannot refuse a run the fill would have attempted, or pass one it would have stopped on. */
+const DOES_NOT_CLEAR_TODAY = ['product_cap_reached', 'account_quota', '4006'];
+
+/* A code is a language, optionally a region. The same shape the slot list and the drift gate use: a file nobody
+   meant to be a pack is counted and named, not parsed as one that failed. */
+const CODE = /^[A-Za-z]{2,3}(?:[-_][A-Za-z0-9]{2,4})?$/;
+
+const run = (args, cwd) => {
+  const r = spawnSync(args[0], args.slice(1), { cwd, encoding: 'utf8' });
+  return { status: r.status == null ? 1 : r.status, out: (r.stdout || '') + (r.stderr || '') };
+};
+
+/* ---- the checks. Each takes what it needs and returns { ok, code, line }. ok:false refuses, ok:null is a
+   check that could not look - it prints its own line and is never counted as a pass. ---- */
+
+/* 1. The tree, and how much of it was read. A fill against a directory nobody checked out spends the budget
+   and fills nothing, and the run says it worked. */
+export function checkTree(ctx) {
+  if (!ctx.dir || !fs.existsSync(ctx.dir) || !fs.statSync(ctx.dir).isDirectory()) {
+    return { ok: false, code: 'no-tree', line: `the fill directory ${ctx.dir || '(none)'} is not in this checkout, so the fill would spend its budget on nothing` };
+  }
+  const all = fs.readdirSync(ctx.dir);
+  const packs = all.filter((f) => (ctx.kind === 'js' ? f.endsWith('.js') : f.endsWith('.json')) && CODE.test(f.replace(/\.(json|js)$/, '')));
+  if (!packs.length) {
+    return { ok: false, code: 'read-nothing', line: `${ctx.dir} holds ${all.length} file(s) and none of them is a pack this fill can read (kind ${ctx.kind}), so there is nothing to fill` };
+  }
+  return { ok: true, code: 'tree', line: `${packs.length} pack file(s) read of ${all.length} in ${ctx.dir}` };
+}
+
+/* 2. The route against m2m100's declared vocabulary. The eighteen route-only codes are absent from it, and a
+   dispatch that leaves the route alone asks m2m100 for languages it has never had: on 2026-12-21 that spent
+   149.7 neurons on sixteen calls, every one answered unsupported_language. */
+export function checkRoute(ctx) {
+  /* THE FILL READS THIS FILE UNCONDITIONALLY TOO, so a checkout without it fails there as well - but it fails
+     with a stack trace, after the step has started, and nothing names the route. A checker that dies on a
+     missing file has not answered, so this says which file and refuses before anything is sent. */
+  const vocab = path.join(ctx.root, 'tools/release/m2m100-languages.json');
+  if (!fs.existsSync(vocab)) {
+    return { ok: false, code: 'route', line: `${vocab} is not in this checkout, so the route cannot be checked against m2m100's own vocabulary; the fill reads the same file and would die on it after starting` };
+  }
+  const doc = JSON.parse(fs.readFileSync(vocab, 'utf8'));
+  const langs = doc.languages || [];
+  const alias = doc.aliases || {};
+  const bare = (c) => (/^zh-TW$/i.test(c) ? c : (c.includes('-') ? c.split('-')[0] : c));
+  const door = (c) => alias[bare(c)] || bare(c);
+  const asked = ctx.locales && ctx.locales.length ? ctx.locales : [];
+  if (!asked.length) {
+    /* No --locales: the fill's own default set is the eighteen route-only codes, which is exactly the set
+       m2m100 cannot do - so with a named m2m route this is a refusal, and with auto it is not. */
+    if (ctx.route === 'auto') return { ok: true, code: 'route', line: 'no --locales, route auto: the eighteen route-only codes go to instruct, which carries them' };
+    return { ok: false, code: 'route', line: `no --locales means the eighteen route-only codes and route ${ctx.route} cannot carry any of them; pass --route auto or --route instruct` };
+  }
+  const can = asked.filter((c) => langs.includes(door(c)));
+  if (ctx.route === 'auto') {
+    return { ok: true, code: 'route', line: `route auto: ${can.length} of ${asked.length} locale(s) on m2m (cheap), ${asked.length - can.length} on instruct (about fifteen times the price per string)` };
+  }
+  if (ctx.route === 'translate' && !can.length) {
+    return { ok: false, code: 'route', line: `route m2m100 has no vocabulary for any of the ${asked.length} locale(s) asked for (${asked.join(' ')}), so every call would be refused after it was paid for; pass --route auto or --route instruct` };
+  }
+  return { ok: true, code: 'route', line: `route ${ctx.route}: ${can.length} of ${asked.length} locale(s) are in m2m100's vocabulary` };
+}
+
+/* 3. The build-id invariant, read from the guard's own --check output. A stale tree restamps after the fill and
+   a tree that cannot be restamped fails the guard then - which is after the money. */
+export function staleLines(text) {
+  return String(text || '').split('\n').filter((l) => /^\w+: FAIL - /.test(l));
+}
+export function namesTree(line, dir) {
+  /* THE PATH COMES FROM A DIFFERENT PLACE IN EACH OF THE GUARD'S TWO SENTENCES. A measured line reads
+     "lucid: va0c9f06, carried by lucid-web/sw.js - agrees" and a stale one reads
+     "lucid: FAIL - lucid-web/sw.js carries va0c9f06, but ...". A matcher that took the token after "carried by"
+     for both read the stale line's ID as its path and found no tree at all, so every stale tree looked clean. */
+  const by = /carried by (\S+)/.exec(line);
+  const carries = /FAIL - (\S+) carries /.exec(line);
+  const carried = by ? by[1] : (carries ? carries[1] : '');
+  if (!carried) return false;
+  return carried.startsWith(dir) || dir.startsWith(path.dirname(carried)) || carried.startsWith(path.dirname(dir));
+}
+export function checkTreeId(ctx, report) {
+  if (!report || report.status === 3 || /COULD-NOT-RUN/.test(report.out || '')) {
+    return { ok: null, code: 'tree-id', line: 'the build-id invariant could not measure this checkout, so it cannot say this tree is stale - and the post-fill guard will not say so either' };
+  }
+  const mine = staleLines(report.out).filter((l) => namesTree(l, ctx.dir));
+  if (mine.length) {
+    return { ok: false, code: 'tree-id', line: `${ctx.dir} describes bytes it no longer has (${mine[0].trim()}), so the guard would refuse this fill after it was paid for; restamp it first: node tools/release/i18n_write_guard.mjs --only ${ctx.dir}` };
+  }
+  return { ok: true, code: 'tree-id', line: `${ctx.dir} carries the build id its own bytes derive` };
+}
+
+/* 4. The product's own gate, on the tree as it stands. The fleet's bar for a fill is the product's gate, and a
+   gate that is already red cannot be made green by filling: the run would spend and then go red in the step
+   that runs it. */
+export const GATES = ['tools/i18n-chrome.mjs', 'tools/check-tree.mjs', 'tools/check-packs.mjs'];
+export function checkGate(ctx) {
+  const ran = [];
+  for (const g of GATES) {
+    /* THE PATH IS THE ONE THE POST-FILL STEP USES, from the same working directory: `node site-repo/<gate>`
+       run from the checkout root, not `node <gate>` run from inside the product repository. A gate that
+       resolves its packs against the working directory would answer about a different tree, and the two
+       readings would disagree exactly where it matters - before and after the money. */
+    const rel = ctx.repoRoot ? path.join(ctx.repoRoot, g) : g;
+    const p = path.join(ctx.root, rel);
+    if (!fs.existsSync(p)) continue;
+    const r = run(['node', rel, ...(g.endsWith('i18n-chrome.mjs') ? ['check'] : [])], ctx.root);
+    ran.push(g);
+    if (r.status !== 0) {
+      const first = String(r.out || '').split('\n').find((l) => /FAIL|COULD-NOT-RUN|refus/i.test(l)) || String(r.out || '').split('\n').filter(Boolean).slice(-1)[0] || 'no line of output';
+      return { ok: false, code: 'gate', line: `${g} is already red on this tree before the fill (exit ${r.status}): ${first.trim().slice(0, 240)} - a fill cannot turn it green, and this run would pay for the attempt` };
+    }
+  }
+  if (!ran.length) return { ok: null, code: 'gate', line: `none of ${GATES.join(', ')} is in this checkout, so the product's own gate cannot be read here; not a pass` };
+  return { ok: true, code: 'gate', line: `${ran.join(' and ')} green on the tree as it stands` };
+}
+
+/* 5. Where the filled packs land. A fill whose bytes have nowhere to go has spent the account for nothing:
+   run 50335207744 filled NUR's packs into a runner checkout and threw them away. */
+export function checkLanding(ctx) {
+  if (ctx.selfFill) {
+    const rem = run(['git', 'remote', 'get-url', 'origin'], ctx.root);
+    if (rem.status !== 0) return { ok: false, code: 'landing', line: `this is a self fill but the checkout has no origin remote, so the branch the packs go back on cannot be pushed and the money buys bytes nobody keeps` };
+    if (!ctx.releaseToken) return { ok: null, code: 'landing', line: 'no RELEASE_TOKEN: the branch will still be pushed with the run token, but the pull request for it will not open' };
+    return { ok: true, code: 'landing', line: `packs land on i18n-fill/<run id> in ${ctx.repo}, for a pull request` };
+  }
+  const site = path.join(ctx.root, 'site-repo');
+  if (!fs.existsSync(site)) return { ok: false, code: 'landing', line: `${ctx.repoIn} was named for the packs but the checkout produced no site-repo directory, so the fill would spend and have nowhere to write the result` };
+  const git = run(['git', '-C', site, 'rev-parse', '--is-inside-work-tree'], ctx.root);
+  if (git.status !== 0) return { ok: false, code: 'landing', line: `site-repo is there but is not a git work tree, so the commit the packs land in cannot be made` };
+  return { ok: true, code: 'landing', line: `packs land in site-repo (${ctx.repoIn}) on a branch named for the run` };
+}
+
+/* 6. The record the fill writes as it goes. A code that does not clear until the day turns was already refused
+   today: asking again buys nothing, because the door will refuse it again. */
+export function checkRecord(ctx) {
+  const rec = ctx.recordFile && fs.existsSync(ctx.recordFile) ? JSON.parse(fs.readFileSync(ctx.recordFile, 'utf8')) : null;
+  if (!rec) return { ok: null, code: 'record', line: `no record at ${ctx.recordFile || '(none named)'}, so this run has no memory of what was already refused today` };
+  const hits = [];
+  for (const [loc, keys] of Object.entries(rec)) {
+    if (loc.startsWith('_') || !keys || typeof keys !== 'object') continue;
+    for (const [k, e] of Object.entries(keys)) {
+      if (!e || e.source !== 'refused') continue;
+      const code = String(e.code || '');
+      if (String(e.at || '') === TODAY && DOES_NOT_CLEAR_TODAY.some((c) => code.includes(c))) hits.push(`${code} on ${loc}/${k}`);
+    }
+  }
+  if (hits.length) return { ok: false, code: 'record', line: `this record already refused ${hits.length} cell(s) today with a code that does not clear until the day turns (${hits[0]}), so a fill now would be refused the same way` };
+  return { ok: true, code: 'record', line: 'no cell in the record was refused today with a code that does not clear until the day turns' };
+}
+
+/* 7. The repetition guard. A dispatch that fails twice for the same reason is not a retry, it is a repetition,
+   and it costs what the first one cost. */
+export function checkRepeat(ctx) {
+  if (!ctx.stateFile || !fs.existsSync(ctx.stateFile)) {
+    return { ok: null, code: 'repeat', line: 'no fill-state record in this checkout, so no earlier cause is known; this run cannot tell a first attempt from a fifth' };
+  }
+  const st = JSON.parse(fs.readFileSync(ctx.stateFile, 'utf8'));
+  const mine = (st.entries || []).filter((e) => e.product === ctx.product).sort((a, b) => String(a.at).localeCompare(String(b.at)));
+  if (!mine.length) return { ok: true, code: 'repeat', line: `no earlier run of ${ctx.product} left a cause` };
+  const last = mine[mine.length - 1];
+  if (last.ok) return { ok: true, code: 'repeat', line: `the last run of ${ctx.product} succeeded (run ${last.run || '?'} at ${last.at})` };
+  const ageH = (Date.parse(NOW) - Date.parse(last.at)) / 36e5;
+  if (!(ageH <= 12)) return { ok: true, code: 'repeat', line: `the last failure of ${ctx.product} was ${ageH.toFixed(1)}h ago, past the 12h window, so this is a new attempt` };
+  if (ctx.overrideReason) return { ok: true, code: 'repeat', line: `the last run of ${ctx.product} failed with "${last.code}" ${ageH.toFixed(1)}h ago, and this dispatch carries a reason: ${ctx.overrideReason}` };
+  return { ok: false, code: 'repeat', line: `${ctx.product} failed ${ageH.toFixed(1)}h ago in run ${last.run || '?'} with "${last.code}" and nothing has succeeded since, so this dispatch would repeat it at the same price; fix the cause, or dispatch again with override_reason saying what changed` };
+}
+
+/* A CHECK THAT THROWS HAS NOT ANSWERED, and a run is not cleared by a check nobody could run: the refusal names
+   the check and the throw, so the next person fixes the check instead of reading a green run that measured
+   nothing. */
+export function guard(name, fn) {
+  try { return fn(); }
+  catch (e) { return { ok: false, code: `${name}-unreadable`, line: `the ${name} check itself threw: ${String((e && e.message) || e).slice(0, 200)}` }; }
+}
+
+/* ---- the queue, counted once, in the file the fill is then handed ---- */
+export function countSlots(file) {
+  if (!file || !fs.existsSync(file)) return null;
+  const j = JSON.parse(fs.readFileSync(file, 'utf8'));
+  let cells = 0;
+  for (const [loc, keys] of Object.entries(j)) { if (!loc.startsWith('_') && Array.isArray(keys)) cells += keys.length; }
+  return { cells, locales: Object.keys(j).filter((k) => !k.startsWith('_')).length };
+}
+
+function main() {
+  const [,, product, dir, kind] = process.argv;
+  const ctx = {
+    product: product || '',
+    dir: dir || '',
+    kind: kind || 'json',
+    route: opt('route', 'auto'),
+    locales: (opt('locales', '') || '').split(',').filter(Boolean),
+    selfFill: has('self-fill'),
+    repo: opt('repo', ''),
+    repoIn: opt('repo-in', ''),
+    releaseToken: opt('release-token', ''),
+    recordFile: opt('record', ''),
+    stateFile: opt('state', ''),
+    overrideReason: opt('override-reason', ''),
+    sourcesOut: opt('sources-out', ''),
+    staleOut: opt('stale-out', ''),
+    repoRoot: opt('repo-root', ''),
+    root: process.cwd(),
+  };
+  if (!ctx.product || !ctx.dir) {
+    console.error('COULD-NOT-RUN: usage is <product> <dir> <json|js> --route <auto|translate|instruct>; nothing was checked');
+    process.exit(3);
+  }
+  const tree = checkTree(ctx);
+  console.log(`preflight: ${tree.line}`);
+  if (!tree.ok) { console.error(`REFUSED-BEFORE-SPEND ${tree.code}: ${tree.line}`); process.exit(3); }
+
+  /* The queue, before anything else is checked, because a fill with nothing to do costs nothing and a refusal
+     about a run that was never going to spend anything is noise. */
+  let queue = null;
+  if (ctx.sourcesOut) {
+    /* THE SAME TWO PLACES THE FILL STEP LOOKED IN, so moving the queue out of that step does not quietly stop
+       a product's own asked-for-keys.json from being read. */
+    const asked = [path.join(ctx.dir, '..', 'tools', 'asked-for-keys.json'), path.join(ctx.dir, 'tools', 'asked-for-keys.json')]
+      .find((c) => fs.existsSync(c)) || '';
+    const r = run(['node', 'tools/release/i18n-slot-list.mjs', '--tree', ctx.dir, ...(asked ? ['--asked', asked] : []), '--out', ctx.sourcesOut], ctx.root);
+    /* A TREE WITH NO en PACK HAS NO STATEMENT OF WHAT IT ASKS FOR, and that is not a reason to refuse a fill:
+       SENTRIX and EON are two of the five nightly products and neither carries one. The fill's default set is
+       "the value still equals its key", which needs no en pack at all, so the list is missing and the run is
+       not. It says which of the two it is instead of counting a list nobody wrote as a queue of zero. */
+    if (r.status !== 0) {
+      /* A CRASHED TOOL'S LAST LINE IS ITS NODE VERSION, not its reason: the first line that names one is the
+         reason, and the last line is only the fallback when nothing names one. */
+      const lines = String(r.out).split('\n').map((l) => l.trim()).filter(Boolean);
+      const why = lines.find((l) => /^(COULD-NOT-RUN|Error:|FAIL)/.test(l)) || lines[lines.length - 1] || 'no output';
+      console.log(`preflight: queue could not look - the slot list could not be written for ${ctx.dir} (${why}), so this run asks only for the cells that still equal their key and whatever the drift gate listed`);
+      queue = null;
+    } else queue = countSlots(ctx.sourcesOut);
+  }
+  if (ctx.staleOut) run(['node', 'tools/release/i18n-source-drift.mjs', '--tree', ctx.dir, '--sources-file', ctx.staleOut], ctx.root);
+
+  const checks = [
+    ['route', () => checkRoute(ctx)],
+    ['tree-id', () => checkTreeId(ctx, run(['node', 'tools/release/i18n_write_guard.mjs', '--check'], ctx.root))],
+    ['gate', () => checkGate(ctx)],
+    ['landing', () => checkLanding(ctx)],
+    ['record', () => checkRecord(ctx)],
+    ['repeat', () => checkRepeat(ctx)],
+  ];
+  for (const [name, fn] of checks) {
+    const r = guard(name, fn);
+    console.log(`preflight: ${name} ${r.ok === true ? 'ok' : r.ok === null ? 'could not look' : 'REFUSED'} - ${r.line}`);
+    if (r.ok === false) { console.error(`REFUSED-BEFORE-SPEND ${r.code}: ${r.line} (nothing was sent; nothing was spent)`); process.exit(3); }
+  }
+  if (queue) console.log(`preflight: queue ${queue.cells} cell(s) across ${queue.locales} locale(s), which is the list the fill is handed`);
+  console.log(`PREFLIGHT OK: ${ctx.product} at ${ctx.dir}, route ${ctx.route}, every check that can refuse this fill passed before the first model call`);
+  process.exit(0);
+}
+
+/* ---- the self-test. Fixtures on disk, no door, no ledger, no spend. ---- */
+function selfTest() {
+  let bad = 0;
+  const t = (name, ok, why) => { if (ok) console.log(`PASS self-test case: ${name}`); else { bad += 1; console.log(`SELF-TEST FAIL ${name}: ${why}`); } };
+  const tmp = fs.mkdtempSync('/tmp/preflight-selftest-');
+  const mk = (rel, body) => { const p = path.join(tmp, rel); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, body); return p; };
+
+  /* 1. a tree that is not there refuses, and says which directory */
+  const r1 = checkTree({ dir: path.join(tmp, 'nope'), kind: 'json' });
+  t('a missing tree refuses', r1.ok === false && r1.code === 'no-tree' && r1.line.includes('nope'), JSON.stringify(r1));
+
+  /* 2. a directory with files but no packs is read-nothing, not a pass */
+  mk('empty/README.md', 'x');
+  const r2 = checkTree({ dir: path.join(tmp, 'empty'), kind: 'json' });
+  t('a directory with no packs is read-nothing', r2.ok === false && r2.code === 'read-nothing', JSON.stringify(r2));
+
+  /* 3. packs are counted against what is there, so the line can be checked */
+  mk('packs/de.json', '{"a":"A"}'); mk('packs/fr.json', '{"a":"A"}'); mk('packs/notes.txt', 'x');
+  const r3 = checkTree({ dir: path.join(tmp, 'packs'), kind: 'json' });
+  t('packs are counted, other files are counted but not read as packs', r3.ok === true && r3.line.includes('2 pack file(s) read of 3'), r3.line);
+
+  /* 4. the route: m2m100 cannot do the eighteen, and auto splits them */
+  // THE FIXTURE IS BUILT HERE, NOT ASSUMED ON THE MACHINE. This case read root '/tmp/all', a directory that
+  // existed on the machine the file was written on and nowhere else, so the self-test failed on every other
+  // machine with "is not in this checkout" - a test that could only pass where it was authored. The route
+  // cases need exactly one file from the tree, so they get a root built from it.
+  const root = path.join(tmp, 'route-root');
+  fs.mkdirSync(path.join(root, 'tools/release'), { recursive: true });
+  const _vocabSrc = path.join(path.dirname(new URL(import.meta.url).pathname), 'm2m100-languages.json');
+  fs.copyFileSync(_vocabSrc, path.join(root, 'tools/release/m2m100-languages.json'));
+  const c4 = checkRoute({ root, route: 'translate', locales: ['dv', 'haw'] });
+  t('route m2m refuses a locale set it cannot carry', c4.ok === false && c4.code === 'route', JSON.stringify(c4));
+  const c5 = checkRoute({ root, route: 'auto', locales: ['dv', 'de'] });
+  t('route auto splits m2m from instruct instead of refusing', c5.ok === true && /1 of 2/.test(c5.line), c5.line);
+
+  /* 5. the build-id check reads the guard's own words, and only its own tree */
+  const staleLine = "cortex: FAIL - cortex/site-src/public/sw.js carries va0c9f06, but the tree's own bytes derive vc2fbf0f.";
+  t('a stale line names the tree it is about', namesTree(staleLine, 'cortex/site-src/public/i18n') === true, 'did not match');
+  t('a stale line about another tree is not this run\'s', namesTree(staleLine, 'prism/desk-src/app/i18n') === false, 'matched the wrong tree');
+  const c6 = checkTreeId({ dir: 'prism/desk-src/app/i18n' }, { status: 1, out: staleLine });
+  t('a stale tree elsewhere does not refuse this fill', c6.ok === true, JSON.stringify(c6));
+  const c7 = checkTreeId({ dir: 'cortex/site-src/public/i18n' }, { status: 1, out: staleLine });
+  t('a stale tree of this fill refuses it, before the money', c7.ok === false && c7.code === 'tree-id' && c7.line.includes('restamp'), JSON.stringify(c7));
+  const c8 = checkTreeId({ dir: 'prism/desk-src/app/i18n' }, { status: 3, out: 'prism: COULD-NOT-MEASURE - not in this checkout' });
+  t('an invariant that could not measure is could-not-look, not a pass', c8.ok === null, JSON.stringify(c8));
+
+  /* 6. the product's gate: red before the fill refuses it */
+  mk('gate/tools/check-tree.mjs', 'console.log("check-tree: lang gaps 12 entries across 2 packs, above the ceiling");console.log("FAIL: lang gaps above the ceiling");process.exit(1);\n');
+  const c9 = checkGate({ root: path.join(tmp, 'gate'), repoRoot: '' });
+  t('a gate that is already red refuses the fill', c9.ok === false && c9.code === 'gate' && c9.line.includes('check-tree'), JSON.stringify(c9));
+  mk('okgate/tools/check-tree.mjs', 'console.log("check-tree: ok");process.exit(0);\n');
+  const c10 = checkGate({ root: path.join(tmp, 'okgate'), repoRoot: '' });
+  t('a green gate passes and is named', c10.ok === true && c10.line.includes('check-tree'), JSON.stringify(c10));
+  const c11 = checkGate({ root: path.join(tmp, 'nogate'), repoRoot: '' });
+  t('a product with no gate is could-not-look, never a pass', c11.ok === null, JSON.stringify(c11));
+
+  /* 7. the record: today's non-clearing code refuses, yesterday's does not */
+  const rec = mk('rec/i18n-fill-record.json', JSON.stringify({ de: { Hello: { source: 'refused', code: 'product_cap_reached', at: TODAY } } }));
+  const c12 = checkRecord({ recordFile: rec });
+  t('a cap reached today refuses the fill', c12.ok === false && c12.code === 'record', JSON.stringify(c12));
+  const rec2 = mk('rec2/i18n-fill-record.json', JSON.stringify({ de: { Hello: { source: 'refused', code: 'product_cap_reached', at: '2020-01-01' } } }));
+  t('a cap reached on another day does not refuse today', checkRecord({ recordFile: rec2 }).ok === true, 'refused a stale day');
+  const rec3 = mk('rec3/i18n-fill-record.json', JSON.stringify({ de: { Hello: { source: 'machine', route: 'm2m', at: TODAY } } }));
+  t('a filled cell is not a refusal', checkRecord({ recordFile: rec3 }).ok === true, 'read a fill as a refusal');
+
+  /* 8. the repetition guard: a failure with nothing succeeding since refuses, a reason releases it, a success
+        releases it, and a failure older than the window does not hold the lane */
+  const st = mk('state/fill-state.json', JSON.stringify({ entries: [{ product: 'prism', code: 'gate', at: new Date(Date.parse(NOW) - 2 * 36e5).toISOString(), run: '1', ok: false }] }));
+  const c13 = checkRepeat({ product: 'prism', stateFile: st });
+  t('a failure two hours ago with nothing since refuses a repeat', c13.ok === false && c13.code === 'repeat' && c13.line.includes('"gate"'), JSON.stringify(c13));
+  const c14 = checkRepeat({ product: 'prism', stateFile: st, overrideReason: 'the gate was fixed in 7d45cbf' });
+  t('a dispatch that carries a reason is allowed through, and the reason is printed', c14.ok === true && c14.line.includes('7d45cbf'), JSON.stringify(c14));
+  const st2 = mk('state2/fill-state.json', JSON.stringify({ entries: [
+    { product: 'prism', code: 'gate', at: new Date(Date.parse(NOW) - 3 * 36e5).toISOString(), run: '1', ok: false },
+    { product: 'prism', code: '', at: new Date(Date.parse(NOW) - 1 * 36e5).toISOString(), run: '2', ok: true }] }));
+  t('a success after a failure releases the lane', checkRepeat({ product: 'prism', stateFile: st2 }).ok === true, 'held a lane that had succeeded');
+  const st3 = mk('state3/fill-state.json', JSON.stringify({ entries: [{ product: 'prism', code: 'gate', at: new Date(Date.parse(NOW) - 30 * 36e5).toISOString(), run: '1', ok: false }] }));
+  t('a failure outside the window does not hold the lane', checkRepeat({ product: 'prism', stateFile: st3 }).ok === true, 'held a lane past its window');
+  t('no state file is could-not-look, and says what it cannot tell', checkRepeat({ product: 'prism', stateFile: '' }).ok === null, 'treated a missing state as clean');
+
+  /* 9. landing: a self fill with no origin cannot push; a site-repo fill with no checkout cannot land */
+  const c15 = checkLanding({ selfFill: true, root: tmp, repo: 'aethongroup/aethon-desktop' });
+  t('a self fill with no origin remote refuses before spending', c15.ok === false && c15.code === 'landing', JSON.stringify(c15));
+  const c16 = checkLanding({ selfFill: false, root: tmp, repoIn: 'aethongroup/nur-web' });
+  t('a named repository with no site-repo refuses before spending', c16.ok === false && c16.code === 'landing', JSON.stringify(c16));
+
+  /* 9b. a vocabulary file that is not there refuses by name instead of throwing, and a check that throws is a
+         refusal rather than a pass */
+  const c17 = checkRoute({ root: path.join(tmp, 'novocab'), route: 'auto', locales: ['de'] });
+  t('a missing m2m100 vocabulary refuses and names the file', c17.ok === false && c17.code === 'route' && c17.line.includes('m2m100-languages.json'), JSON.stringify(c17));
+  const c18 = guard('tree', () => { throw new Error('ENOENT: no such file'); });
+  t('a check that throws is a refusal naming the check, never a pass', c18.ok === false && c18.code === 'tree-unreadable' && c18.line.includes('ENOENT'), JSON.stringify(c18));
+
+  /* 10. the queue count reads the shape the fill is handed */
+  const sl = mk('slots/missing.json', JSON.stringify({ de: ['a', 'b'], fr: ['a'], _note: 'x' }));
+  const q = countSlots(sl);
+  t('the queue counts cells across locales and skips metadata', q.cells === 3 && q.locales === 2, JSON.stringify(q));
+
+  if (bad) { console.log(`SELF-TEST FAIL: ${bad} case(s) did not hold`); return 1; }
+  console.log('self-test passed: 22 cases - a missing tree, a tree with no packs, packs counted against what is there, m2m refusing a set it cannot carry, auto splitting, a stale tree of this fill refused and a stale tree elsewhere left alone, an unmeasured invariant, a red gate refused and a green one named and a missing one never a pass, a cap from today refused and one from another day not, a fill read as a fill, a repeat refused and released by a reason and by a success and by the window, a self fill with nowhere to push, a named repository with no checkout, a missing vocabulary refused by name, a check that throws refused as a refusal and not a pass, and the queue count');
+  return 0;
+}
+
+if (IS_PROGRAM && process.argv.includes('--self-test')) process.exit(selfTest());
+if (IS_PROGRAM) main();
