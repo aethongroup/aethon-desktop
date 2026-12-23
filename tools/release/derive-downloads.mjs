@@ -3854,9 +3854,16 @@ const addAliasRows = () => {
       const row = all[oldName].platforms[os];
       if (!row) continue;
       const door = `/dl/${spec.to}/${os}`;
+      /* THE ROW SAYS WHEN THE FILE IT POINTS AT WAS PUBLISHED. A retired row owns no file, so it has no
+         published date of its own - and a row that cannot say when its file was published is a row the feed
+         gate cannot judge, which is exactly what it said on 2026-12-23: "COULD-NOT-JUDGE: no release in the
+         family of these rows was in the release list that was read: alhayat/windows (the row carries no
+         published date)". The date belongs to the successor's file, which is the one this door hands out. */
+      const successorRow = (all[spec.to] && all[spec.to].platforms && all[spec.to].platforms[os]) || null;
       all[oldName].platforms[os] = {
         state: 'retired', retired: true, retired_of: spec.to, door,
         version: row.version, tag: row.tag,
+        ...(successorRow && successorRow.published ? { published: successorRow.published } : {}),
       };
     }
   }
