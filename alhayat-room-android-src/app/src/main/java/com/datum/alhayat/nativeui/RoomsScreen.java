@@ -38,7 +38,6 @@ final class RoomsScreen implements NativeRoot.Screen {
            room's own block is the one card on the screen and it takes the space the void used to hold, with
            the people in the room and the lessons to pick up. Two radii on the whole screen. */
         ScrollView sc = new ScrollView(r.act);
-        sc.setFillViewport(true);
         LinearLayout col = r.column();
         int pad = Palette.dp(r.act, 16);
         col.setPadding(pad, pad, pad, pad);
@@ -48,7 +47,10 @@ final class RoomsScreen implements NativeRoot.Screen {
            the switches stop being a block of their own */
         LinearLayout head = new LinearLayout(r.act);
         head.setOrientation(LinearLayout.HORIZONTAL);
-        head.setGravity(Gravity.CENTER_VERTICAL);
+        /* TOP, not CENTER_VERTICAL: measured on the first frames of this rebuild (run 51316429239, phone), the
+           subtitle wraps to two lines and the two switches then sit beside the second line, reading as if they
+           belonged to it. */
+        head.setGravity(Gravity.TOP);
         LinearLayout names = new LinearLayout(r.act);
         names.setOrientation(LinearLayout.VERTICAL);
         r.headTitle(names, root.t("الحياة","Al-Hayat"), 26f);
@@ -86,44 +88,25 @@ final class RoomsScreen implements NativeRoot.Screen {
         });
         upd.check();
 
-        /* THE ONE CARD ON THE SCREEN, AND IT TAKES THE SPACE THE VOID USED TO HOLD. */
-        LinearLayout card = new LinearLayout(r.act);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackground(r.p.glassPane(Palette.RADIUS_SURFACE, r.act));
-        int cp = Palette.dp(r.act, 16);
-        card.setPadding(cp, cp, cp, cp);
-        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f);
-        clp.topMargin = Palette.dp(r.act, 14);
-        col.addView(card, clp);
-
-        card.addView(label(r, root.t("في الغرفة","In the room")));
+        /* THE ROOM'S STATE IS A LINE, NOT A SURFACE. Measured on the first frames of this rebuild (run
+           51316429239): the card was given the remaining height and became a large white block holding two
+           short lines - the void again, wearing a card. A card is for content that fills it. */
+        TextView roomLabel = label(r, root.t("في الغرفة","In the room"));
+        LinearLayout.LayoutParams rlp0 = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        rlp0.topMargin = Palette.dp(r.act, 14);
+        col.addView(roomLabel, rlp0);
 
         status = new TextView(r.act);
-        status.setTextSize(13f);
-        status.setTextColor(r.p.textDim);
+        status.setTextSize(14f);
+        status.setTextColor(r.p.text);
         status.setText(root.t("بيسأل الغرفة…","Asking the room…"));
-        status.setPadding(0, Palette.dp(r.act, 6), 0, Palette.dp(r.act, 6));
-        card.addView(status);
+        status.setPadding(0, Palette.dp(r.act, 4), 0, Palette.dp(r.act, 4));
+        col.addView(status);
 
         list = new LinearLayout(r.act);
         list.setOrientation(LinearLayout.VERTICAL);
-        card.addView(list);
-
-        /* the lessons to pick up, in the same block, because the space under the room's own line was empty */
-        TextView recent = label(r, root.t("كمّل من هنا","Pick up from here"));
-        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        rlp.topMargin = Palette.dp(r.act, 16);
-        card.addView(recent, rlp);
-        for (String[] l : recentLessons(r)) {
-            TextView row = new TextView(r.act);
-            row.setText(l[0] + " · " + l[1]);
-            row.setTextSize(14f);
-            row.setTextColor(r.p.text);
-            row.setPadding(0, Palette.dp(r.act, 8), 0, Palette.dp(r.act, 8));
-            card.addView(row);
-        }
+        col.addView(list);
 
         /* THE ONE ACTION. The room is what the screen is for; the two destinations below are rows. */
         android.widget.Button open = new android.widget.Button(r.act);
@@ -149,6 +132,29 @@ final class RoomsScreen implements NativeRoot.Screen {
         col.addView(dest(r, root.t("الفصول","Classroom"), "classroom", new View.OnClickListener() {
             @Override public void onClick(View v) { r.go(new ClassroomScreen(r)); }
         }));
+
+        /* THE ONE CARD, AND IT HOLDS CONTENT THAT FILLS IT: the lessons to pick up, four of them. It hugs its
+           own height instead of being stretched to the bottom of the screen. */
+        LinearLayout card = new LinearLayout(r.act);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(r.p.glassPane(Palette.RADIUS_SURFACE, r.act));
+        int cp = Palette.dp(r.act, 16);
+        card.setPadding(cp, cp, cp, cp);
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        clp.topMargin = Palette.dp(r.act, 16);
+        col.addView(card, clp);
+        card.addView(label(r, root.t("كمّل من هنا","Pick up from here")));
+        java.util.List<String[]> recent = recentLessons(r);
+        for (int i = 0; i < recent.size(); i++) {
+            String[] l = recent.get(i);
+            TextView row = new TextView(r.act);
+            row.setText(l[0] + " · " + l[1]);
+            row.setTextSize(14f);
+            row.setTextColor(r.p.text);
+            row.setPadding(0, Palette.dp(r.act, 8), 0, Palette.dp(r.act, 8));
+            card.addView(row);
+        }
 
         refresh(r);
         return sc;
@@ -201,7 +207,7 @@ final class RoomsScreen implements NativeRoot.Screen {
             String lang = "ar".equals(r.lang()) ? "ar" : "en";
             String subject = Course.text(first, "name", lang);
             JSONArray lessons = Course.lessons(first);
-            for (int i = 0; i < lessons.length() && out.size() < 2; i++) {
+            for (int i = 0; i < lessons.length() && out.size() < 4; i++) {
                 JSONObject l = lessons.optJSONObject(i);
                 if (l == null) continue;
                 out.add(new String[] { subject, Course.text(l, "title", lang) });

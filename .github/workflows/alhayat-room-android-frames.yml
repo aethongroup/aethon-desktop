@@ -159,6 +159,14 @@ jobs:
             # The action is "Enter the room", which is the button the keyboard was covering. So: the mode is set,
             # the keyboard is put away, and the action is pressed.
             python3 tools/android/tap-text.py "حساب جديد" || python3 tools/android/tap-text.py "New account" || echo "note: neither \"حساب جديد\" nor \"New account\" is on this screen - the frame beside this line shows what was"
+            # THE MODE SWITCH IS A SELECTOR, NOT A TOGGLE, SO PRESSING IT TWICE IS HARMLESS - and on the wide panel
+            # one press did not take: measured on run 51316429239, the wide leg tapped "New account" at 940,560,
+            # pressed Enter the room, and the app answered "No account with that name. Make a new one.", so it was
+            # still in Sign in mode and every frame after it was the door. A selector tapped twice is still the
+            # same selection; a drive that assumes one tap landed is a drive that photographs the wrong screen.
+            sleep 1
+            python3 tools/android/tap-text.py "حساب جديد" || python3 tools/android/tap-text.py "New account" || true
+            sleep 1
             adb shell input keyevent 4
             sleep 1
             python3 tools/android/tap-text.py "ادخل الغرفة" || python3 tools/android/tap-text.py "Enter the room" || echo "note: neither \"ادخل الغرفة\" nor \"Enter the room\" is on this screen - the frame beside this line shows what was"
