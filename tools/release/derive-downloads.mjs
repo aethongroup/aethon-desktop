@@ -4195,6 +4195,17 @@ if (previousFeed && previousFeed.products) {
       if (!nextRow) continue;  // a row that disappeared is the order guard's subject, not this one's
       for (const field of Object.keys(prevRow || {})) {
         if (field in nextRow) continue;
+        /* A RETIRED ROW'S OWN FIELDS ARE WRITTEN LATER IN THIS SAME GENERATION, SO THEY ARE NOT DROPPED HERE.
+           addAliasRows() turns a retired product's rows into the retired shape after this comparison runs,
+           so comparing now asks a row to carry retired, retired_of, door, version_file and version_sha256
+           before the step that writes them. Measured 2026-12-23 06:03 on run 51260131948: this guard refused
+           a generation that was about to write all twelve fields, and the page stayed frozen at
+           05:20:16Z for two and a half hours while releases went out behind it - a guard reading a row
+           halfway through its own construction. The exemption reads the static RETIRED_REDIRECTS table, not
+           all[product].retired_of, because addAliasRows has not run yet and that field does not exist at this
+           point; the same reason successor_tag is exempted below at its own comparison. */
+        if (RETIRED_REDIRECTS[product]
+            && ['retired', 'retired_of', 'door', 'version_file', 'version_sha256'].includes(field)) continue;
         // A check names the bytes it read. When sha256 changed, the previous check described a file that
         // no longer exists and cannot be carried - the row is newer, not poorer, and only a --check-links
         // run can produce a check of the new bytes. Counting that as a drop stopped three releases on
