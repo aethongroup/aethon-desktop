@@ -1805,13 +1805,30 @@ jobs:
             import { readFileSync } from "node:fs";
             const rels = JSON.parse(readFileSync("/tmp/rels.json", "utf8"));
             const v = shouldRegenerate(rels, process.argv[1]);
-            if (!v.measurable) { console.log("COULD-NOT-MEASURE: " + v.why); process.exit(0); }
+            /* 4, not 0: "could not measure" is a state the step has to see, and 0 is the state of a
+               comparison that ran and found the feed current. Exiting 0 here made the two
+               indistinguishable to everything downstream, which is how a declared miss becomes a pass. */
+            if (!v.measurable) { console.log("COULD-NOT-MEASURE: " + v.why); process.exit(4); }
             if (!v.regenerate) { console.log("feed is still the newest: " + v.why); process.exit(0); }
             for (const r of v.newer.slice(0, 5)) console.log("  " + r.tag + " published " + r.published_at);
             console.log("REGENERATE: " + v.why);
             process.exit(10);
           ' "$gen" || rc=$?
           case ${rc:-0} in
+            4)
+              # The comparison could not be made: the release list or the live feed would not answer. Same
+              # shape as the mirror step above - declared through the committed count, red when the streak
+              # passes the limit, because a feed nobody has compared for four runs is itself the defect.
+              SRC=0
+              bash tools/release/not-measured-streak.sh --state tools/release/not-measured-streak.json \
+                --key downloads-page/feed-behind --limit 3 \
+                miss --why "the release list or the live feed could not be read, so whether the feed is behind was not measured" \
+                > /tmp/feed-streak.txt 2>&1 || SRC=$?
+              cat /tmp/feed-streak.txt
+              bash tools/release/record-streak.sh --state tools/release/not-measured-streak.json \
+                --message "feed: a run that could not compare, counted" || true
+              bash tools/release/gate-exit.sh "is the live feed behind this one" "$SRC" /tmp/feed-streak.txt
+              ;;
             10)
               echo "regenerating through the same generator, so the tree that deploys carries its receipt"
               node tools/release/derive-downloads.mjs --out downloads --commit "$GITHUB_SHA" --publishes-nothing --no-check-links | tail -5
