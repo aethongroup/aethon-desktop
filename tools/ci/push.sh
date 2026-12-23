@@ -468,7 +468,14 @@ while : ; do
       # THE CHANGE ITSELF IS DIFFERENT, SO THE GATE RUNS AGAIN - unless the caller bypassed it on purpose, in
       # which case the bypass and its receipt are what this push is carrying and re-running the gate would only
       # repeat the receipt it already recorded. A gate that cannot run is a refusal, never a pass.
-      if [ -z "$BYPASS_WHY" ]; then
+      # A RECEIPT FOR THE TREE THIS REBASE PRODUCED IS THE SAME EVIDENCE AS A GATE RUN, and in push-only mode it
+      # is the whole point of the two phases: the caller proved the tree in an earlier call, so re-running the
+      # gate here puts the slow half back inside the call that was cut. Measured 2026-12-23: this branch re-gated
+      # at attempt 1 and the call died 39s in with nothing pushed.
+      _tree_now=$(git rev-parse --verify -q 'HEAD^{tree}' 2>/dev/null || true)
+      if [ -z "$BYPASS_WHY" ] && [ "$MODE" = "push" ] && [ -n "$_tree_now" ] && [ -r "$RECEIPT_DIR/$_tree_now.json" ]; then
+        echo "push.sh: the base moved but a gate receipt exists for this tree ($_tree_now); not re-running the gate."
+      elif [ -z "$BYPASS_WHY" ]; then
         echo "push.sh: re-running the gate on the rebased tree before trying again"
         GATE_OUT2=$(mktemp)
         if ! bash tools/ci/pre-push-consistency.sh --changed 2>&1 | tee "$GATE_OUT2"; then
