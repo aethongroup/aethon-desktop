@@ -214,6 +214,14 @@ if [ -z "$SERVED_VERSION" ]; then
     | sed -E 's/.*-([0-9]+\.[0-9]+\.[0-9]+)$/\1/')
   [ -n "$SERVED_VERSION" ] && echo "NOTE: $SITE/$VERSION_DOC named no version, so the version was read from the page it serves ($SERVED_VERSION)"
 fi
+# THE COMMIT THE SERVED BYTES CLAIM, read here so a collision can name what moved. It is evidence for the
+# reader, never part of the verdict: the comparison is between the two build ids, and a site that names no
+# commit still collides exactly the same way.
+SERVED_COMMIT=$(printf '%s' "$served_json" | python3 -c "import json,sys
+try:
+  d=json.load(sys.stdin); print(d.get('source_commit') or d.get('commit') or '')
+except Exception: print('')" 2>/dev/null)
+
 # A version.json from before the build field existed still names its build in the service worker, which is
 # the carrier the id is read out of. Read it there rather than calling the site unreadable.
 if [ -z "$SERVED_BUILD" ]; then
@@ -316,6 +324,38 @@ if [ -n "$REID_FROM" ] && [ -n "$SERVED_BUILD" ] && [ "$SERVED_BUILD" != "$REID_
   echo "      Delete web.reid for $PRODUCT in tools/release/products.json. Nothing here depends on it any more."
 fi
 
+# WHICH FILES MOVED, NAMED. A guard whose refusal is "the bytes moved under this version" sends the next person
+# to find out which bytes, and on 2026-12-23 that cost a worktree checkout of the served commit and a build-id
+# derivation on both sides to learn that three app files had moved. The answer is a git diff and it belongs in
+# the refusal. It never changes the verdict: every path here prints and returns 0, because the collision is
+# already the red and a missing list must not turn a red into a different red.
+moved_files() { # <served commit>
+  local c="$1" list n
+  if [ -z "$c" ]; then
+    echo "      which files moved: the site names no source commit, so the list cannot be produced here"
+    return 0
+  fi
+  if ! git -C "$DERIVE_ROOT" cat-file -e "$c^{commit}" 2>/dev/null; then
+    # A deploy checks its own commit out at depth 1, so the served commit is usually absent. One bounded fetch
+    # is cheaper than a shrug, and if it still does not arrive, the refusal says so in those words.
+    git -C "$DERIVE_ROOT" fetch -q --depth=200 origin "$c" 2>/dev/null || true
+  fi
+  if ! git -C "$DERIVE_ROOT" cat-file -e "$c^{commit}" 2>/dev/null; then
+    echo "      which files moved: $c is not in this checkout and a bounded fetch did not bring it, so the list could not be produced"
+    return 0
+  fi
+  list=$(git -C "$DERIVE_ROOT" diff --name-only "$c"..HEAD -- . 2>/dev/null || true)
+  if [ -z "$list" ]; then
+    echo "      which files moved: none under $TREE between $c and HEAD, so the difference is outside the directory this guard derives"
+    return 0
+  fi
+  n=$(printf '%s\n' "$list" | wc -l | tr -d ' ')
+  echo "      which files moved between $c and HEAD ($n under $TREE):"
+  printf '%s\n' "$list" | head -10 | sed 's/^/        /'
+  [ "$n" -gt 10 ] && echo "        ... and $((n-10)) more"
+  return 0
+}
+
 case "$(decide "$SERVED_VERSION" "$SERVED_BUILD" "$TREE_VERSION" "$TREE_BUILD" "$REID_FROM" "$REID_TO")" in
   same)
     echo "$PRODUCT: this tree is the bytes the site already serves ($TREE_BUILD, $TREE_VERSION); nothing moves"
@@ -341,6 +381,7 @@ case "$(decide "$SERVED_VERSION" "$SERVED_BUILD" "$TREE_VERSION" "$TREE_BUILD" "
     echo "      An installed app compares versions, so a payload cut at $TREE_VERSION would be refused by its own guard and this"
     echo "      release would reach nobody - and $TREE_VERSION is one number for the whole $PRODUCT family, so it is burned for the"
     echo "      desktop payload and the APK too. Bump the web label and the desk package, re-stamp, then deploy."
+    moved_files "$SERVED_COMMIT"
     exit 1 ;;
   *)
     echo "COULD-NOT-RUN: $SITE said version '${SERVED_VERSION:-<none>}' build '${SERVED_BUILD:-<none>}', this tree says version '${TREE_VERSION:-<none>}' build '${TREE_BUILD:-<none>}'. Not every value was read, so nothing was compared."
