@@ -408,6 +408,17 @@ jobs:
           node tools/release/dl-static-rules.mjs --stage worker-assets --redirects "$RULES" --generator-log /tmp/generate.log 2>&1 | tee "$FAILS"
           exit ${PIPESTATUS[0]}
 
+      # THE CHECK HAS TO SIT ON THE PATH THAT SHIPS. Measured 2026-12-23: route-parity said a deploy of
+      # 02760b2b would remove /versions.json and /document/versions.json, the gate for it went into
+      # dl-worker-deploy.yml - and the deploy that actually runs on a push is this workflow. So the push
+      # deploy went out without it and the document route was 404 on the live host for twelve minutes. A
+      # gate in the workflow that describes deploying is not a gate on the one that deploys.
+      - name: No route the live worker serves may be lost by this deploy
+        shell: bash
+        run: |
+          set -euo pipefail
+          node tools/release/datum-dl-worker/route-parity.mjs
+
       - name: Deploy the router to both script names it answers on
         shell: bash
         env:
