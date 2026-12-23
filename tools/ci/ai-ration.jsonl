@@ -77,3 +77,7 @@
 {"kind":"grant","ts":"2026-12-23T01:24:45.499Z","day":"2026-12-23","product":"nur-fill","route":"instruct-8b","cells_asked":200,"granted_cells":50,"share":0.25,"probe":false,"account_day_neurons":0,"ceiling_neurons":40000}
 {"kind":"refused","ts":"2026-12-23T01:25:44.260Z","day":"2026-12-23","product":"nur-fill","route":"instruct","until":"2026-12-23T01:40:44.260Z","why":"cloudflare 4006 on fa/\"Skip to content\""}
 {"kind":"used","ts":"2026-12-23T01:25:44.284Z","day":"2026-12-23","product":"nur-fill","route":"instruct","cells":0}
+{"kind":"grant","ts":"2026-12-23T05:00:16.322Z","day":"2026-12-23","product":"nur-fill","route":"instruct-8b","cells_asked":200,"granted_cells":10,"share":0.25,"probe":true,"account_day_neurons":11754.8,"ceiling_neurons":40000}
+{"kind":"ok","ts":"2026-12-23T05:00:17.503Z","day":"2026-12-23","product":"nur-fill","route":"instruct","note":"a cell answered on fa after the cool-off"}
+{"kind":"used","ts":"2026-12-23T05:00:23.442Z","day":"2026-12-23","product":"nur-fill","route":"instruct","cells":10}
+{"kind":"grant","ts":"2026-12-23T05:00:33.372Z","day":"2026-12-23","product":"nur-fill","route":"instruct","cells_asked":5,"granted_cells":5,"share":0.25,"probe":false,"account_day_neurons":11754,"ceiling_neurons":40000}
