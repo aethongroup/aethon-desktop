@@ -710,8 +710,38 @@ PYB
       return 1
     fi
     if [ "$rc" = 4 ]; then
-      echo "COULD-NOT-RUN: the frame holds two equally accent-filled controls in the composer row, so this gate cannot say which is the send button; nothing below is evidence about the build"
-      HARNESS=1
+      # TWO EQUALLY LIT CIRCLES ARE NOT A REASON TO STOP WHEN THE PAGE CAN NAME WHAT IT RECEIVED.
+      # The send control has had its own identifier all along - the page's <button id="sendBtn">, whose own
+      # rect is what composer-rect.json records - so the frame's ambiguity is the frame's, not the app's.
+      # Measured 2026-12-23 (run 51226762012): at 360 CSS px the microphone and the send control are both
+      # accent-filled and lit to within 0.05 of each other, so find-send-point refuses to choose, and this
+      # gate reported COULD-NOT-RUN over a control it knew the address of. So the tap goes to the recorded
+      # rect and the page is asked which control it reached, through the same probe bridge the keyboard and
+      # direction lines come from. Nothing is weakened: when the page cannot name the control, this is still
+      # COULD-NOT-RUN and never a guess, and the frame-diff proof of the send is unchanged.
+      adb_t exec-out screencap > "$before" 2>/dev/null
+      note "two accent-filled controls are equally lit in the composer row, so the frame cannot say which is the send button; tapping the control's own recorded rect and asking the page which control it reached"
+      adb_t logcat -c 2>/dev/null || true
+      tap_in_app $xy "the send button (named by the page, not by the frame)" || return 1
+      sleep 2
+      _send_hit=$(adb_t logcat -d 2>/dev/null | grep -o 'probe=click tag=[^ ]* id=[^ ]*' | tail -1 || true)
+      case "$_send_hit" in
+        *sendBtn*|*tag=send*)
+          note "the page says the tap reached the send control: ${_send_hit}" ;;
+        *)
+          echo "COULD-NOT-RUN: the frame holds two equally accent-filled controls in the composer row, and the page did not name the control the tap reached (${_send_hit:-no click probe in the log}), so this gate cannot say which is the send button; nothing below is evidence about the build"
+          HARNESS=1
+          return 1 ;;
+      esac
+      sleep 4
+      adb_t exec-out screencap > "$after" 2>/dev/null
+      d=$(frame_diff "$before" "$after")
+      note "the screen changed by ${d}% of its pixels"
+      if awk "BEGIN{exit !(${d:-0} > 3)}"; then
+        note "the send took: the screen changed by ${d}%"
+        return 0
+      fi
+      fail "tapping the send button at $xy, the centre of its own rect at ${CSSW} CSS px, changed ${d:-0}% of the screen (under 3%), so no message went out"
       return 1
     fi
     fail "$(cat "$OUT/_send-point.err")"
