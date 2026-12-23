@@ -129,8 +129,21 @@ jobs:
             # harness finds them the way a screen reader would.
             python3 tools/android/tap-text.py "field:name" || echo "note: no \"field:name\" on this screen - the frame beside this line shows what was"
             adb shell input text "saeed"
+            # THE NEXT FIELD IS REACHED THE WAY A PERSON REACHES IT. Measured 2026-12-23 on run 51302789759:
+            # with the keyboard up after typing the name, "field:pin" was not in the dump at 09:57:26, so the
+            # drive typed "1234" into the name field - 1b-keyboard.png reads "saeed1234" - the app refused with
+            # "The PIN must be 4 to 8 digits." and every frame after it was the entry screen: the room, the
+            # lesson, the settings, all of them. One missed tap and the whole set of pictures was of the
+            # screen before the app. So the keyboard is put away before the next field is looked for.
+            adb shell input keyevent 4
+            sleep 1
             python3 tools/android/tap-text.py "field:pin" || echo "note: no \"field:pin\" on this screen - the frame beside this line shows what was"
             adb shell input text "1234"
+            # THE KEYBOARD CASE, TAKEN WHILE THE FIELD IS FOCUSED: keyboard open, the field being typed into
+            # whole above it, and the action above that. This is the frame the inset and the scroll exist for,
+            # so it is taken at the moment they are supposed to be doing their work, not after.
+            sleep 2
+            adb exec-out screencap -p > frames/1b-keyboard.png
             # The app follows the device locale, and the emulator is English: measured 2026-12-23 on run
             # 51290281643, where every Arabic label missed and five frames were the same entry screen.
             # Each control is asked for in both languages, Arabic first because that is the app he uses.
@@ -147,11 +160,6 @@ jobs:
             # went looking for the subjects label and found nothing, and with no frame of the moment after the
             # create tap there was no way to tell a refused account from a screen that never moved.
             adb exec-out screencap -p > frames/1-after-create.png
-            # THE KEYBOARD CASE, TAKEN ON PURPOSE. The card used to run under the keyboard with "Enter the room"
-            # cut in half; this frame is the one that proves the IME inset and the button being whole.
-            python3 tools/android/tap-text.py "field:pin" || true
-            sleep 2
-            adb exec-out screencap -p > frames/1b-keyboard.png
             timeout 60 adb logcat -d > frames/logcat-after-create.txt || true
             # The app follows the device locale, and the emulator is English: measured 2026-12-23 on run
             # 51290281643, where every Arabic label missed and five frames were the same entry screen.
