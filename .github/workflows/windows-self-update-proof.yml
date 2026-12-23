@@ -503,14 +503,31 @@ jobs:
           # app in software rendering when the GPU fails, and a restart a few seconds after a check would look exactly
           # like an offer that vanished. On a machine with a bad GPU that is a real path to losing an offer, so the
           # row says whether it happened instead of leaving a reader to guess.
-          foreach ($rescue in @('gpu-rescue.log', 'gpu-rescue.txt')) {
-            $rp = Join-Path (Split-Path -Parent $p) $rescue
-            if (Test-Path -LiteralPath $rp) {
-              Write-Host ("--- GPU RESCUE, this build restarted itself in software rendering: " + $rp)
-              Get-Content -LiteralPath $rp | ForEach-Object { Write-Host ("  " + $_) }
+          # The file exists whether or not a rescue happened: the same log carries the first-frame timing, so its
+          # presence is not evidence of a rescue. Only a line that starts "rescue:" is (forge-desk-src/main.js
+          # writes 'rescue: <why>' when it restarts, and 'first-frame <ms>' when it does not). Run 51301849594
+          # printed a GPU RESCUE header over a file whose only line was "first-frame 1513ms" - the instrument
+          # claiming a restart it had not read. So the lines decide, not the file.
+          $rescueLog = Join-Path (Split-Path -Parent $p) 'gpu-rescue.log'
+          $rescueMark = Join-Path (Split-Path -Parent $p) 'gpu-rescue.txt'
+          if (Test-Path -LiteralPath $rescueLog) {
+            $rl = @(Get-Content -LiteralPath $rescueLog)
+            Write-Host ("--- the GPU note file, " + $rescueLog)
+            $rl | ForEach-Object { Write-Host ("  " + $_) }
+            $fired = @($rl | Where-Object { $_ -match 'rescue:\s' })
+            if ($fired.Count -gt 0) {
+              Write-Host ("GPU RESCUE FIRED: this build restarted itself in software rendering " + $fired.Count + " time(s) - read the line above for why")
             } else {
-              Write-Host ("no " + $rescue + " beside the app's log, so no GPU rescue restarted this app")
+              Write-Host "no GPU rescue line in that file, so no rescue restarted this app; what it holds is the first-frame timing"
             }
+          } else {
+            Write-Host "no gpu-rescue.log beside the app's log, so this build wrote no GPU note at all"
+          }
+          if (Test-Path -LiteralPath $rescueMark) {
+            Write-Host ("--- gpu-rescue.txt is present: " + $rescueMark + " (a rescue in the last 15 minutes suppresses another one)")
+            Get-Content -LiteralPath $rescueMark | ForEach-Object { Write-Host ("  " + $_) }
+          } else {
+            Write-Host "no gpu-rescue.txt beside the app's log, so no rescue is inside its 15-minute suppression window"
           }
 
       - name: What the updater did, and the version after
