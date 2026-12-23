@@ -57,6 +57,7 @@ declare('engine-data-env-not-var-subdir', 'FAIL: --engine-data-env is not VAR=su
 declare('required-flag-missing', 'FAIL: a required flag was not given, and the flag is named in the message');
 declare('version-not-semver', 'FAIL: --version is not x.y.z');
 declare('shell-requires-an-unshipped-module', 'FAIL: the shell requires a module the package does not carry, named');
+declare('desk-requires-an-unshipped-module', 'FAIL: a desk program requires a module its build.files does not carry, named');
 declare('asar-allowlist-names-a-file-the-shell-does-not-carry', 'FAIL: package.json.tmpl build.files names a shell file nothing copies');
 declare('shell-without-index-html', 'FAIL: the fetched shell has no index.html');
 declare('icon-missing', 'FAIL: no icon at the path given');
@@ -67,6 +68,105 @@ declare('shown-field-says-none', 'FAIL: a shown field would read the word "none"
 declare('no-credit-package-names-datum', 'FAIL: assembled with no credit and the package still names DATUM');
 if (ENGINE_DIR && !ENGINE_ENTRY) { console.error('FAIL: --engine was given without --engine-entry, so the shell would not know what to start'); process.exit(1); }
 if (ENGINE_ENTRY && !ENGINE_DIR) { console.error('FAIL: --engine-entry was given without --engine, so there is no engine to ship'); process.exit(1); }
+
+
+/* THE SAME RULE, FOR EVERY DESK PROGRAM, NOT ONLY THE SHELL.
+   The shell's derivation above was built because a hand list beside a program falls behind it. Every product's
+   desk tree has the same hand list in its package.json build.files, and nothing in the fleet read it against
+   what the program requires: on 2026-12-23 prism/desk-src/main.js and cortex/desk-src/updater.cjs both required
+   ./update-check.cjs and neither list named it, so both packages would have thrown "Cannot find module" before
+   a window existed. This is one mechanism rather than a second checker: the same relative-require reading, the
+   same resolution, applied to each desk tree and walked transitively - cortex's gap was one level down, in a
+   file main.js requires, which a main.js-only reading would have missed.
+   Run with --check-desk-payloads [root]; it changes nothing that ships. */
+function deskPrograms(root) {
+  const out = [];
+  const seen = new Set();
+  const walk = (dir, depth) => {
+    let ents;
+    try { ents = readdirSync(dir, { withFileTypes: true }); } catch { return; }
+    for (const e of ents) {
+      if (!e.isDirectory() || e.name === 'node_modules' || e.name === '.git' || e.name === 'dist') continue;
+      const full = join(dir, e.name);
+      if (seen.has(full)) continue;
+      seen.add(full);
+      const pj = join(full, 'package.json');
+      if (existsSync(pj)) {
+        let doc = null;
+        try { doc = JSON.parse(readFileSync(pj, 'utf8')); } catch { doc = null; }
+        const files = doc && doc.build && doc.build.files;
+        if (Array.isArray(files) && files.length) out.push({ dir: full, files });
+      }
+      if (e.name.endsWith('-desk-src') || e.name === 'desk-src' || depth === 0) walk(full, depth + 1);
+    }
+  };
+  walk(root, 0);
+  return out;
+}
+
+function carriedBy(files, rel) {
+  let yes = false;
+  for (const pat of files) {
+    if (pat.startsWith('!')) continue;
+    if (pat === '**/*' || pat === '**') yes = true;
+    else if (pat.endsWith('/**/*') && (rel === pat.slice(0, -5) || rel.startsWith(pat.slice(0, -5) + '/'))) yes = true;
+    else if (pat.endsWith('/**') && rel.startsWith(pat.slice(0, -3) + '/')) yes = true;
+    else if (pat === rel) yes = true;
+    else if (pat.includes('*') && new RegExp('^' + pat.split('*').map((x) => x.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('[^/]*') + '$').test(rel)) yes = true;
+  }
+  for (const pat of files) {
+    if (!pat.startsWith('!')) continue;
+    const neg = pat.slice(1);
+    if (neg.endsWith('/**/*') && rel.startsWith(neg.slice(0, -5) + '/')) yes = false;
+    else if (neg.includes('*') && new RegExp('^' + neg.split('*').map((x) => x.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('[^/]*') + '$').test(rel)) yes = false;
+    else if (neg === rel) yes = false;
+  }
+  return yes;
+}
+
+function checkDeskPayloads(root) {
+  const progs = deskPrograms(root);
+  if (!progs.length) {
+    console.log('COULD-NOT-RUN: no desk program with build.files was found under ' + root + ', so nothing was compared');
+    return 3;
+  }
+  let bad = 0;
+  for (const { dir, files } of progs) {
+    const name = (root === '.' || root === './' || root === process.cwd()) ? dir.replace(/^\.\//, '') : (dir.startsWith(root + '/') ? dir.slice(root.length + 1) : dir);
+    const queue = ['main.js'];
+    const seenF = new Set();
+    const problems = [];
+    while (queue.length) {
+      const rel = queue.shift();
+      if (seenF.has(rel) || !existsSync(join(dir, rel))) continue;
+      seenF.add(rel);
+      if (!carriedBy(files, rel)) { problems.push(rel + ' is required and build.files does not carry it'); continue; }
+      const text = readFileSync(join(dir, rel), 'utf8');
+      for (const m of text.matchAll(/require\(\s*['"]\.[^'"]*['"]\s*\)/g)) {
+        const idm = m[0].match(/['"](\.[^'"]+)['"]/);
+        if (!idm) continue;
+        const id = idm[1];
+        const base = join(dirname(join(dir, rel)), id);
+        for (const t of [base, base + '.js', base + '.cjs', base + '.mjs', join(base, 'index.js')]) {
+          if (existsSync(t) && !seenF.has(t.slice(dir.length + 1))) { queue.push(t.slice(dir.length + 1)); break; }
+        }
+      }
+    }
+    if (problems.length) {
+      bad += problems.length;
+      for (const p of problems) console.log('FAIL: ' + name + ': ' + p + ' - the packaged app would throw Cannot find module');
+    } else {
+      console.log('PASS: ' + name + ' - every relative require, transitively, resolves to a file its build.files carries (' + seenF.size + ' file(s) read)');
+    }
+  }
+  return bad ? 1 : 0;
+}
+
+if (IS_PROGRAM && process.argv.includes('--check-desk-payloads')) {
+  const i = process.argv.indexOf('--check-desk-payloads');
+  const root = process.argv[i + 1] && !process.argv[i + 1].startsWith('--') ? process.argv[i + 1] : process.cwd();
+  process.exit(checkDeskPayloads(root));
+}
 
 // --self-test: every refusal in this file, fired. A refusal nobody has watched fail is a refusal that
 // may never have worked, and this file had seven of them with no case at all until 12 December. Each
