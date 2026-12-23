@@ -227,9 +227,9 @@ function contextPane() {
         <div class="av" style="background:${hueFor(c.contact.name)}">${initials(pname(c.contact))}</div>
         <div><div class="n">${escapeHtml(pname(c.contact))}</div><div class="h" dir="ltr">${escapeHtml(c.contact.handle)}</div></div>
       </div>
-      <div class="kv"><span>${t('city')}</span><span>${escapeHtml(c.contact.city || '—')}</span></div>
-      <div class="kv"><span>${t('since')}</span><span class="num">${escapeHtml(c.contact.since || '—')}</span></div>
-      <div class="kv"><span>${t('assigned')}</span><span>${c.assignee ? escapeHtml(c.assignee.name) : t('unassigned')}</span></div>
+      <div class="kv"><span class="k">${t('city')}</span><span>${escapeHtml(c.contact.city || '—')}</span></div>
+      <div class="kv"><span class="k">${t('since')}</span><span class="num">${escapeHtml(c.contact.since || '—')}</span></div>
+      <div class="kv"><span class="k">${t('assigned')}</span><span>${c.assignee ? escapeHtml(c.assignee.name) : t('unassigned')}</span></div>
       <div class="tags">${(c.contact.tags || []).map(tg => `<span class="tag">${escapeHtml(tg)}</span>`).join('')}</div>
       ${c.contact.note ? `<div class="note">${escapeHtml(c.contact.note)}</div>` : ''}
     </div>
@@ -243,9 +243,9 @@ function contextPane() {
     </div>
     <div class="card">
       <h3>${t('linked')}</h3>
-      <div class="kv"><span>${t('avg_first')}</span><span class="num">${dur(c.first_response_sec)}</span></div>
-      <div class="kv"><span>${t('ai_badge')}</span><span>${c.ai_handled ? t('on') : t('off')}</span></div>
-      <div class="kv"><span>${t('status')}</span><span>${t(c.status)}</span></div>
+      <div class="kv"><span class="k">${t('avg_first')}</span><span class="num">${dur(c.first_response_sec)}</span></div>
+      <div class="kv"><span class="k">${t('ai_badge')}</span><span>${c.ai_handled ? t('on') : t('off')}</span></div>
+      <div class="kv"><span class="k">${t('status')}</span><span>${t(c.status)}</span></div>
     </div>
   </aside>`;
 }
@@ -348,7 +348,7 @@ function teamView() {
   return rail() + `<div class="page">
     <div class="page-head"><div><h1>${t('team_head')}</h1><p>${t('team_sub')}</p></div></div>
     <div class="kpis" style="grid-template-columns:repeat(3,1fr)">
-      ${a.agents.slice(0, 3).map(g => `<div class="kpi"><div class="agent" style="margin-bottom:10px"><span class="av" style="width:34px;height:34px;border-radius:11px;background:${g.color}">${g.initials}${g.online ? '<i class="on"></i>' : ''}</span><div><div style="font-weight:650">${escapeHtml(g.name)}</div><div style="font-size:11px;color:${g.online ? 'var(--good)' : 'var(--dim)'}">${g.online ? t('online') : t('offline')}</div></div></div><div class="kv"><span>${t('convs')}</span><span class="num">${g.conversations}</span></div><div class="kv"><span>${t('replies')}</span><span class="num">${g.replies}</span></div><div class="kv"><span>${t('avg')}</span><span class="num">${dur(g.avg)}</span></div></div>`).join('')}
+      ${a.agents.slice(0, 3).map(g => `<div class="kpi"><div class="agent" style="margin-bottom:10px"><span class="av" style="width:34px;height:34px;border-radius:11px;background:${g.color}">${g.initials}${g.online ? '<i class="on"></i>' : ''}</span><div><div style="font-weight:650">${escapeHtml(g.name)}</div><div style="font-size:11px;color:${g.online ? 'var(--good)' : 'var(--dim)'}">${g.online ? t('online') : t('offline')}</div></div></div><div class="kv"><span class="k">${t('convs')}</span><span class="num">${g.conversations}</span></div><div class="kv"><span class="k">${t('replies')}</span><span class="num">${g.replies}</span></div><div class="kv"><span class="k">${t('avg')}</span><span class="num">${dur(g.avg)}</span></div></div>`).join('')}
     </div>
     <div class="panel"><h2>${t('agent_load')}</h2><table><thead><tr><th>${t('name')}</th><th>${t('convs')}</th><th>${t('replies')}</th><th>${t('avg')}</th></tr></thead><tbody>
       ${a.agents.map(g => `<tr><td><div class="agent"><span class="av" style="background:${g.color}">${g.initials}${g.online ? '<i class="on"></i>' : ''}</span>${escapeHtml(g.name)}</div></td><td class="num">${g.conversations}</td><td class="num">${g.replies}</td><td class="num">${dur(g.avg)}</td></tr>`).join('')}

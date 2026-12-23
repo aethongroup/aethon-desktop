@@ -1,9 +1,5 @@
 [
   {
-    "file": "alhayat-room/maktab/web/styles.css",
-    "selector": ".kv span:first-child"
-  },
-  {
     "file": "cortex/desk-src/app/app.css",
     "selector": ".home.os:not(.pg-mode) > .os-grid:first-of-type"
   },
