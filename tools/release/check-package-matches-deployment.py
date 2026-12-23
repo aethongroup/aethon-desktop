@@ -26,6 +26,7 @@ time, and calling that a drift would be a verdict about a page that was never as
 
 import argparse
 import hashlib
+import re
 import json
 import sys
 import urllib.error
@@ -79,6 +80,34 @@ def fetch(url):
     return 0, None, url, "more than 5 redirects (%s)" % ", ".join(seen)
 
 
+ROOM_BASE_INJECT = re.compile(rb'<script>window\.AH_ROOM_BASE="[^"]*";</script>\n?')
+
+
+def normalise(path, packed, live):
+    """Undo the rewrite the fetcher applies, so the comparison is bytes-to-bytes on the same document.
+
+    Measured 2026-12-23: desktop 1.5.80 and 1.5.81 both failed this check with index.html 2,559 bytes in the
+    package against 2,463 served, and the difference is exactly one line the fetcher injects:
+
+        <script>window.AH_ROOM_BASE="https://alhayat-room.aethongroup.workers.dev/room/hayat";</script>
+
+    That line is the fetcher's documented rewrite, not staleness - manifest.webmanifest came back byte-identical
+    in the same run, which is what proved the host and the path were right. So the comparison removes that one
+    injection from the packaged copy and compares the rest byte for byte: identical after normalisation still
+    proves the package came from the served page, which a stamp alone cannot (a stamp survives a stale copy).
+
+    Returns (normalised_bytes, note) or (None, why) when the rewrite is present in a shape this cannot undo.
+    """
+    if path != 'index.html':
+        return packed, ''
+    m = ROOM_BASE_INJECT.search(packed)
+    if not m:
+        return packed, ''
+    if ROOM_BASE_INJECT.search(live):
+        return None, 'both copies carry the room-base injection, so which one is the rewrite cannot be told'
+    return packed[:m.start()] + packed[m.end():], 'removed the room-base injection (%d bytes)' % (m.end() - m.start())
+
+
 def compare(asar_dir, site, as_json=False):
     """Compare every path in PATHS: the package's copy against the bytes the deployment serves.
 
@@ -109,13 +138,21 @@ def compare(asar_dir, site, as_json=False):
             rows.append({"path": path, "state": "could-not-read", "url": url, "why": why})
             print("%-22s COULD-NOT-RUN: %s did not answer (%s), so the package's copy was not compared" % (path, url, why))
             continue
-        same = sha(packed) == sha(live)
+        packed_cmp, note = normalise(path, packed, live)
+        if packed_cmp is None:
+            verdict = 3
+            rows.append({"path": path, "state": "could-not-normalise", "url": final_url, "why": note})
+            print("%-22s COULD-NOT-RUN: %s" % (path, note))
+            continue
+        if note:
+            print("%-22s normalised: %s" % (path, note))
+        same = sha(packed_cmp) == sha(live)
         compared += 1
         rows.append({"path": path, "state": "match" if same else "differs", "url": final_url,
                      "package_sha256": sha(packed), "package_bytes": len(packed),
                      "site_sha256": sha(live), "site_bytes": len(live)})
-        print("%-22s package %d bytes sha256 %s | %s %d bytes sha256 %s | %s"
-              % (path, len(packed), sha(packed)[:16], final_url, len(live), sha(live)[:16],
+        print("%-22s package %d bytes sha256 %s%s | %s %d bytes sha256 %s | %s"
+              % (path, len(packed), sha(packed_cmp)[:16], " (normalised)" if note else "", final_url, len(live), sha(live)[:16],
                  "MATCH" if same else "DIFFERS"))
         if not same and verdict == 0:
             verdict = 1

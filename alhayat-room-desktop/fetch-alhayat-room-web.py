@@ -147,7 +147,12 @@ def fail(msg):
 
 
 def get(url, timeout=30):
-    req = urllib.request.Request(url, headers={'User-Agent': UA})
+    # NO-CACHE ON EVERY READ. Measured 2026-12-23: desktop 1.5.80 and 1.5.81 both packaged the room page 1.5.146
+    # (2,559 bytes) while the site had served 1.5.147 (2,463) for forty minutes - and the manifest beside it came
+    # back byte-identical, so the host and the path were right and only the page was stale. A build that wraps the
+    # page in front of the origin ships what the deployment has already replaced, so the read asks for a fresh
+    # document rather than whatever the edge was holding.
+    req = urllib.request.Request(url, headers={'User-Agent': UA, 'Cache-Control': 'no-cache', 'Pragma': 'no-cache'})
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return r.read(), r.headers.get('content-type', ''), r.geturl()
 
@@ -165,6 +170,36 @@ def main():
         fail('request failed for %s/ : %s' % (site, e))
     if 'text/html' not in ctype:
         fail('%s/ answered %r, not HTML - this is not the app' % (site, ctype))
+
+    # A PAGE OLDER THAN THE VERSION DOCUMENT IS READ AGAIN ONCE, WITH A BUSTER, AND ONLY THEN REFUSED. A single
+    # stale read is a cache somewhere, not a defect in the cut; two in a row is the fetch path and the cut stops.
+    # version.json is written by the deploy, so it says what the site names now, and the page's own stamp says what
+    # the read actually got.
+    def _site_version():
+        try:
+            raw, _, _ = get(site + '/version.json?cb=%d' % int(time.time() * 1000))
+            d = json.loads(raw.decode('utf-8'))
+            return str(d.get('webVersion') or d.get('version') or '')
+        except Exception:
+            return ''
+
+    def _stamp_of(b):
+        m = re.search(rb'<meta name="build" content="([^"]+)">', b)
+        return m.group(1).decode('utf-8') if m else ''
+
+    named = _site_version()
+    got = _stamp_of(page)
+    if named and got and named not in got:
+        print('the read got %s and the site names %s; reading once more with a buster' % (got, named))
+        try:
+            page, ctype, fetched_from = get(site + '/?cb=%d' % int(time.time() * 1000))
+        except Exception as e:
+            fail('the second read failed for %s/ : %s' % (site, e))
+        got = _stamp_of(page)
+        if named and got and named not in got:
+            fail('the page this cut read is %s and the site names %s, twice: the first read and a busted second\n'
+                 '  read agreed with each other and not with the site, so this is the fetch path and not a cache.\n'
+                 '  Cut again once the deploy has landed, or fix the read.' % (got, named))
 
     sha = hashlib.sha256(page).hexdigest()
     if not PINNED_SHA256:
