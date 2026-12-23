@@ -536,7 +536,7 @@ for (const code of targets) {
          a locale report "filled 3, kept 0" out of thirteen targets, which reads as if ten strings had never
          been asked for. They were asked for and the route failed them. */
       if (!x.out) {
-        kept.push(x.in); log.refused = log.refused || {}; (log.refused[code] = log.refused[code] || []).push([x.in, x.rejected || 'no output']);
+        kept.push({ key: x.in, why: 'route: ' + (x.rejected || 'no output') }); log.refused = log.refused || {}; (log.refused[code] = log.refused[code] || []).push([x.in, x.rejected || 'no output']);
         /* A refusal is recorded with its code, so the next run knows whether to ask again. */
         if (prov) { prov[code] = prov[code] || {}; prov[code][x.in] = { source: 'refused', code: x.rejected || 'no output', at: RECORD_DAY }; }
         continue;
@@ -544,11 +544,16 @@ for (const code of targets) {
       // The worker's guard cannot see an instruction appended to a Latin-script value - "Color" ->
       // "Color \nshould be \nColores" passed it twice - so the pack-side lint runs here, before the
       // write, and a value it refuses is kept English rather than written and reverted later.
-      if (fragmentCheck(x.in, x.out) || brandCheck(x.in, x.out) || refuses(x.in, x.out)) { kept.push(x.in); continue; }
+      /* WHICH CHECK KEPT IT, named. "kept English 14" with no reason is indistinguishable from a refusal the
+         route never explained: measured 2026-12-23, ORBIT's eighteen route-only codes each reported
+         "filled 0, kept English 14" and the log carried no reason for any of them, so a reader could not tell
+         a guard from a silent refusal. The reason is recorded with the cell and printed per locale. */
+      const keptBy = fragmentCheck(x.in, x.out) ? 'fragment' : brandCheck(x.in, x.out) ? 'brand' : refuses(x.in, x.out) ? 'guard v6' : null;
+      if (keptBy) { kept.push({ key: x.in, why: keptBy }); continue; }
       const back = PROVE ? (backByIn.get(x.in) || null) : null;
       const adm = PROVE ? admit(x.in, x.out, back && back.out, x.rejected) : { state: 'unproven', out: x.out };
       if (adm.state === 'drift' || adm.state === 'refused') {
-        kept.push(x.in);
+        kept.push({ key: x.in, why: 'drift: the back-translation lost the sense' });
         log.drift = log.drift || {}; (log.drift[code] = log.drift[code] || []).push([x.in, x.out, adm.back || adm.state]);
         continue;
       }
@@ -578,7 +583,7 @@ for (const code of targets) {
     const after = load(p);
     const ok = after && JSON.stringify(after) !== null && add.every(([k, v]) => after[k] === v) &&
       Object.keys(pack).every((k) => after[k] === pack[k]);
-    if (!ok) { fs.writeFileSync(p, text); kept.push(...add.map(([k]) => k)); console.error(`${code}: ${add.length} new key(s) reverted - the pack did not read back the same`); }
+    if (!ok) { fs.writeFileSync(p, text); kept.push(...add.map(([k]) => ({ key: k, why: 'reverted: the pack did not read back the same' }))); console.error(`${code}: ${add.length} new key(s) reverted - the pack did not read back the same`); }
     else { filled += add.length; text = next;
       if (prov) for (const [k] of add) { prov[code] = prov[code] || {}; prov[code][k] = { source: 'machine', route: route === 'translate' ? 'm2m' : 'instruct', model: route === 'translate' ? 'm2m100' : 'llama', at: new Date().toISOString().slice(0, 10), added: true }; }
     }
@@ -604,7 +609,11 @@ if (guard.status !== 0) {
   process.exit(1);
 }
 process.stdout.write((guard.stdout || '').split('\n').slice(-1)[0] + '\n');
-  console.log(`${code}: filled ${filled}, short-label ${slp.length}, kept English ${kept.length}`);
+  /* The reasons, counted and shown. A kept cell with no reason was the one thing this line could not say. */
+  const why = {};
+  for (const k of kept) { const w = (k && k.why) || 'no reason recorded'; why[w] = (why[w] || 0) + 1; }
+  console.log(`${code}: filled ${filled}, short-label ${slp.length}, kept English ${kept.length}`
+    + (kept.length ? ' -> ' + Object.entries(why).sort((a, b) => b[1] - a[1]).map(([w, n]) => n + ' x ' + w).join('; ') : ''));
 }
 fs.writeFileSync(`/tmp/filllog-${name.replace(/\W/g, '')}.json`, JSON.stringify(log, null, 1));
 /* A FILL THAT WRITES NOTHING IS A FAILURE, NOT A QUIET NIGHT. On 2026-12-21 a run spent 149.7 neurons, was told
