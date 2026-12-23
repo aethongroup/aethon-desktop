@@ -175,6 +175,19 @@ jobs:
             # went looking for the subjects label and found nothing, and with no frame of the moment after the
             # create tap there was no way to tell a refused account from a screen that never moved.
             adb exec-out screencap -p > frames/1-after-create.png
+            # ONE MORE TRY AT THE DOOR, BECAUSE THE WIDE PANEL DOES NOT ALWAYS TAKE THE MODE SWITCH. Measured on
+            # runs 51316429239 and 51319354321: the wide leg tapped New account, pressed Enter the room, and the
+            # app answered that there was no account with that name - still in Sign in mode - so every wide frame
+            # was the door. If the room is already open neither label is on the glass, so neither tap happens and
+            # this costs one screencap; if the door is still up, the switch is pressed again and the action
+            # retried. The frame is kept either way, so which of the two happened is visible rather than assumed.
+            python3 tools/android/tap-text.py "حساب جديد" || python3 tools/android/tap-text.py "New account" || true
+            sleep 1
+            adb shell input keyevent 4
+            sleep 1
+            python3 tools/android/tap-text.py "ادخل الغرفة" || python3 tools/android/tap-text.py "Enter the room" || true
+            sleep 4
+            adb exec-out screencap -p > frames/1c-door-retry.png
             timeout 60 adb logcat -d > frames/logcat-after-create.txt || true
             # THE HEADER IS ON THE ROOMS SCREEN, SO THE HEADER IS PHOTOGRAPHED THERE. Measured 2026-12-23 on
             # run 51307518976: the drive left the rooms screen before the accent loop and the theme toggle, so
