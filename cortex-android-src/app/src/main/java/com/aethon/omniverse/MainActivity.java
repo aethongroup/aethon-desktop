@@ -1417,6 +1417,12 @@ public class MainActivity extends Activity {
         settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setMixedContentMode(0);
         settings.setUserAgentString(settings.getUserAgentString() + " OmniApp/1.0");
+        /* THE PAGE'S OWN NODES, ASKED FOR. A WebView exposes its page to the accessibility tree only when it
+           is asked to; on the default the dump of this app carried one WebView node and no text at all
+           (measured 2026-12-23, run 51389705804: six nodes, every one of them shell), so uiautomator could not
+           find a control on the glass and a screen reader would have had the same empty page. This is the one
+           setting behind both, and it is the app's, not the gate's. */
+        this.web.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
         /* window.open and target=_blank are dropped by a WebView that has not declared multiple windows: the
            page asks for a window and nothing happens, with no error in the console or in logcat. Declared
            here, and the window is never shown - onCreateWindow below reads its first URL and hands it to
@@ -1702,6 +1708,29 @@ public class MainActivity extends Activity {
                                 });
                     }
                 }, 5000);
+            }
+            /* THE GATE'S PANEL PROBE, and the reason it exists: the two-press proof used to reach Settings by
+               a stored pixel (168 thousandths across, 754 down) and then find the erase control by its words in
+               the accessibility dump. On 2026-12-23 that pixel opened Developer Accounts and the dump carried no
+               page nodes, so the proof reported the product broken when what failed was its instrument.
+               `am start ... --es aethon_panel_probe settings-data` asks the page itself: its own router opens
+               Settings, its own scrollIntoView brings the control into frame, and the control's visible centre
+               is logged from its own rect. No pixel is stored in the gate and no devtools socket is needed.
+               Inert unless the extra is set. */
+            if (getIntent() != null && "settings-data".equals(getIntent().getStringExtra("aethon_panel_probe"))) {
+                web.postDelayed(new Runnable() {
+                    @Override
+                    public void run() {
+                        web.evaluateJavascript(
+                                "(function(){try{window.__omni&&window.__omni.openApp&&window.__omni.openApp('settings')}catch(e){}var n=0,t=setInterval(function(){n++;var el=document.querySelector('#st-reset');if(!el){if(n>80){clearInterval(t);console.log('panelprobe missing id=st-reset tries='+n)}return}clearInterval(t);el.scrollIntoView({block:'center'});setTimeout(function(){var r=el.getBoundingClientRect();var x=Math.round(r.left+r.width/2),y=Math.round(r.top+r.height/2);var vis=(r.width>=8&&r.height>=8&&y>0&&y<window.innerHeight)?1:0;console.log('panelprobe ok id=st-reset x='+x+' y='+y+' visible='+vis+' w='+Math.round(r.width)+' h='+Math.round(r.height)+' vh='+window.innerHeight)},600)},250);return 'panelprobe started'})()",
+                                new ValueCallback<String>() {
+                                    @Override
+                                    public void onReceiveValue(String value) {
+                                        android.util.Log.i("CORTEX", "panelprobe=asked value=" + value);
+                                    }
+                                });
+                    }
+                }, 4000);
             }
             if (getIntent() != null && getIntent().getBooleanExtra("aethon_console_probe", false)) {
                 web.postDelayed(new Runnable() {

@@ -855,19 +855,50 @@ fi
 # in a 411x731 CSS viewport, and at that viewport the page's own DOM puts the Settings tile's centre at
 # device (181,1447) and, once the Settings body is scrolled to its end, the erase control's centre at
 # device (365,1772). They are written as thousandths of the panel so a different panel keeps the fractions.
+# WHERE THE ERASE CONTROL IS, ASKED OF THE PAGE RATHER THAN STORED IN THIS FILE.
+# Until 2026-12-23 this block reached Settings with a stored pixel and found the control by its words in the
+# accessibility dump. Both halves broke at once and the row reported the product: the pixel opened Developer
+# Accounts, and the dump carried no page nodes at all (run 51389705804). The wrapper now takes an extra,
+# aethon_panel_probe, which asks the page's own router to open Settings, its own scrollIntoView to bring the
+# control into frame, and reports the control's visible centre from its own rect. No pixel is stored here and
+# no devtools socket is needed. The accessibility tree is still read below, and the two points are printed
+# together: the probe is the belt, the tree is the braces, and one run has to show them agreeing.
+panel_probe() {
+  adb logcat -c >/dev/null 2>&1 || true
+  adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+  adb shell am start -W -n "$ACT" --es aethon_panel_probe settings-data > ev/twopress-start.txt 2>&1 || true
+  sleep 8
+  adb logcat -d -s ${TAG}:I > ev/panelprobe.logcat.txt 2>/dev/null || true
+  PP_LINE=$(grep 'panelprobe ok id=st-reset' ev/panelprobe.logcat.txt 2>/dev/null | tail -1 || true)
+  if [ -z "$PP_LINE" ]; then
+    PP_MISS=$(grep 'panelprobe missing' ev/panelprobe.logcat.txt 2>/dev/null | tail -1 || true)
+    if [ -n "$PP_MISS" ]; then
+      echo "GATE: NOT RUN - the page's own router opened Settings and the page itself could not find the erase control: $PP_MISS"
+      exit 78
+    fi
+    echo "GATE: NOT RUN - the wrapper logged no panelprobe line at all, so the page was never asked where the control is. Instrument: the aethon_panel_probe extra in MainActivity; the launch line is in ev/twopress-start.txt and the log is in ev/panelprobe.logcat.txt."
+    exit 78
+  fi
+  case "$PP_LINE" in
+    *visible=1*) ;;
+    *) echo "GATE: NOT RUN - the page reports the erase control at a point that is not on the glass, so pressing it would measure the press and not the control: $PP_LINE"; exit 78 ;;
+  esac
+  TP_X=$(echo "$PP_LINE" | sed -n 's/.*x=\([0-9]*\).*/\1/p')
+  TP_Y=$(echo "$PP_LINE" | sed -n 's/.*y=\([0-9]*\).*/\1/p')
+  [ -n "$TP_X" ] && [ -n "$TP_Y" ] || { echo "GATE: NOT RUN - the panelprobe line carries no usable point: $PP_LINE"; exit 78; }
+  echo "  the page reports the erase control at $TP_X,$TP_Y from its own rect"
+}
 echo "--- a destructive control arms on the first press, cancels, and runs only on the second"
 adb logcat -c >/dev/null 2>&1
 adb shell am force-stop "$PKG" >/dev/null 2>&1
-adb shell am start -W -n "$ACT" > ev/twopress-start.txt 2>&1 || fail "the app did not start for the two-press check"
-judge_start ev/twopress-start.txt "the two-press start of $ACT"; TRC=$?
-[ "$TRC" = 3 ] && { echo "  The two-press start was refused before a process existed; the readings above name the component."; exit 3; }
-sleep 4
 DIMS=$(adb shell wm size 2>/dev/null | tr -d '\r' | sed -n 's/.*: \([0-9]*\)x\([0-9]*\).*/\1 \2/p')
 DW=${DIMS%% *}; DH=${DIMS##* }
 [ -n "${DW:-}" ] || { DW=1080; DH=1920; }
-# Into Settings by its own tile on the home screen.
-adb shell input tap "$((DW*168/1000))" "$((DH*754/1000))" >/dev/null 2>&1 || true
-sleep 3
+# Into Settings through the page's own router, and the control's point from its own rect. This replaces both
+# the stored pixel that opened the home tile and the dump lookup that found the control.
+panel_probe
+judge_start ev/twopress-start.txt "the two-press start of $ACT"; TRC=$?
+[ "$TRC" = 3 ] && { echo "  The two-press start was refused before a process existed; the readings above name the component."; exit 3; }
 adb exec-out screencap -p > ev/twopress-settings.png 2>/dev/null || true
 # A frame shows what is on the glass and cannot say which element is on top of the row that was pressed.
 # On 2026-12-14 the two-press press opened a file chooser instead of arming the control, and the frame alone
@@ -952,12 +983,10 @@ esac
 adb shell wm size reset >/dev/null 2>&1 || true
 adb shell wm density reset >/dev/null 2>&1 || true
 sleep 3
-# Back to the panel size and to Settings, because the presses below were measured here and need this page.
-adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
-adb shell am start -W -n "$ACT" >/dev/null 2>&1 || true
-sleep 4
-adb shell input tap "$((DW*168/1000))" "$((DH*754/1000))" >/dev/null 2>&1 || true
-sleep 3
+# Back to the panel size and to Settings, through the page's own router rather than the stored pixel that
+# opened this sheet before: the presses below are the ones that have to land on the control, so the page is
+# asked where the control is at this size.
+panel_probe
 adb exec-out screencap -p > ev/twopress-settings.png 2>/dev/null || true
 dumpui ev/twopress-settings.xml
 # The page's own account of what the dock did when the sheet opened, taken here and not later: every
@@ -972,6 +1001,9 @@ grep -m2 "dockdiag" ev/dockdiag.logcat.txt | sed 's/^/    /' || echo "    (the p
 # short of the end because a swipe started on a control and did nothing, and a single unchanged pair was
 # read as "the end"; the hashes in the log are what that mistake looked like.
 prev=""; same=0
+if [ -n "${TP_X:-}" ]; then
+  echo "  the page has already brought the control into frame, so nothing is scrolled here"
+else
 for i in $(seq 1 40); do
   adb shell input swipe "$((DW*92/100))" "$((DH*72/100))" "$((DW*92/100))" "$((DH*26/100))" 60 >/dev/null 2>&1 || true
   sleep 0.4
@@ -982,6 +1014,7 @@ for i in $(seq 1 40); do
   prev="$cur"
   [ "$same" -ge 2 ] && break
 done
+fi
 adb exec-out screencap -p > ev/twopress-before.png 2>/dev/null || true
 dumpui ev/twopress-before.xml
 # THE INSTRUMENT CAN BE BLIND, AND THAT IS NOT A FAIL. Measured on run 51389705804: the dump carried five
@@ -1024,9 +1057,8 @@ echo "  the dump carries $PAGE_NODES page node(s), so the erase control is looke
 # end, every one of them pointed at nothing, and this row failed on a fix that worked. A point read from the
 # node whose own words name the control cannot be invalidated by a layout change, and a test that fails because
 # the bug was fixed is a test somebody will eventually "fix" by putting the bug back.
-tap_erase() { # $1 = dump; taps the centre of a node whose text names the erase control; 1 when there is none
-  local xy
-  xy=$(python3 - "$1" "${DW:-1080}" "${DH:-1920}" <<'PYINNER'
+erase_point() { # $1 = dump; prints "x y" for the node whose text names the erase control; empty when none
+  python3 - "$1" "${DW:-1080}" "${DH:-1920}" <<'PYINNER'
 import re, sys
 try:
     xml = open(sys.argv[1], encoding='utf-8', errors='replace').read()
@@ -1051,7 +1083,10 @@ for node in re.findall(r'<node[^>]*>', xml):
     print((vx1 + vx2) // 2, (vy1 + vy2) // 2)
     raise SystemExit
 PYINNER
-)
+}
+tap_erase() { # $1 = dump; taps that point; 1 when there is none
+  local xy
+  xy=$(erase_point "$1" 2>/dev/null || true)
   [ -n "$xy" ] || return 1
   set -- $xy
   TP_X="$1"; TP_Y="$2"
@@ -1059,11 +1094,25 @@ PYINNER
 }
 
 ELSEWHERE_X=$((DW*30/1000)); ELSEWHERE_Y=$((DH*313/1000))
-TP_ARMED=""; TP_POINT=""; TP_X=""; TP_Y=""; n=0
+# THE TWO INSTRUMENTS, SIDE BY SIDE, BEFORE EITHER IS PRESSED. The probe is the belt and the accessibility tree
+# is the braces: this run has to show them agreeing, or say which one saw the control and which did not. The
+# point the probe reported is kept in PP_X/PP_Y because tap_erase overwrites TP_X/TP_Y on a later attempt.
+PP_X="${TP_X:-}"; PP_Y="${TP_Y:-}"
+A11Y_PT=$(erase_point ev/twopress-before.xml 2>/dev/null || true)
+if [ -n "$PP_X" ]; then
+  echo "  the page says the erase control is at $PP_X,$PP_Y; the accessibility tree says ${A11Y_PT:-nothing}"
+else
+  echo "  the page reported no point; the accessibility tree says ${A11Y_PT:-nothing}"
+fi
+TP_ARMED=""; TP_POINT=""; n=0
 for attempt in 1 2 3 4 5 6; do
   n=$((n+1))
   adb logcat -c >/dev/null 2>&1
-  if ! tap_erase ev/twopress-before.xml; then
+  if [ "$n" = 1 ] && [ -n "$PP_X" ]; then
+    TP_X="$PP_X"; TP_Y="$PP_Y"
+    adb shell input tap "$TP_X" "$TP_Y" >/dev/null 2>&1 || true
+    TP_POINT="$TP_X,$TP_Y from the page's own rect, attempt 1"
+  elif ! tap_erase ev/twopress-before.xml; then
     adb shell input swipe "$((DW*92/100))" "$((DH*72/100))" "$((DW*92/100))" "$((DH*26/100))" 60 >/dev/null 2>&1 || true
     sleep 0.6
     adb exec-out screencap -p > ev/twopress-before.png 2>/dev/null || true
