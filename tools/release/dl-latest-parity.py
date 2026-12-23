@@ -115,7 +115,7 @@ def retarget_rule(line, tag, file):
     raise ValueError('a /latest rule whose target is not a release asset: ' + line)
 
 
-def one_sweep(rows, worker, pages, attempts, wait, out, write_rules=None, corrected=None):
+def one_sweep(rows, worker, pages, attempts, wait, out, write_rules=None, corrected=None, by_key=None):
     """Ask every row once. Returns (compared, failures, unreadable, notes).
 
     With write_rules, a row whose /latest disagrees with /version is not a failure yet: the rule that
@@ -164,6 +164,33 @@ def one_sweep(rows, worker, pages, attempts, wait, out, write_rules=None, correc
             continue
 
         ok, note = judge(latest, reference)
+        # A RETIRED ROW IS NOT A PARITY ROW, AND ITS RULE IS NEVER RETARGETED. main's decision, 2026-12-23
+        # 07:30: the download layer follows a retirement, so /latest/<retired>/<os> hands the successor's
+        # build, while /version/<retired>/<os> answers the installed client with the family's own last build.
+        # Those two differ by design, and on 2026-12-23 06:57 this sweep called all six alhayat rows DIFFER
+        # and queued their /latest rules for retargeting - which would have pointed the doors back at the
+        # retired app and undone the retirement. So the retired row is judged by its own rule: /latest must
+        # hand the successor's build (the row retired_of names) and /version must name the family's own last
+        # build. Anything else is still a failure; nothing here is exempt from being measured.
+        if row.get('retired'):
+            successor = (by_key or {}).get('%s/%s' % (row.get('retired_of'), row['os'])) or {}
+            want_latest = successor.get('tag')
+            want_version = row.get('tag')
+            ok = bool(want_latest) and latest.get('tag') == want_latest and reference.get('tag') == want_version
+            if ok:
+                note = 'retired: /latest hands %s and /version names %s, which is the split by design' % (want_latest, want_version)
+            else:
+                note = ('retired row: /latest answered %s where the successor %s is expected, /version answered %s where %s is expected'
+                        % (latest.get('tag'), want_latest, reference.get('tag'), want_version))
+            # The door is deliberate: a retired row's rule is never rewritten by this sweep.
+            if not ok:
+                failures.append('%s: %s' % (route, note))
+            compared += 1
+            print('%-20s %-44s %-44s %-9s %s' % (
+                route, '%s/%s' % (reference['tag'], reference['file']),
+                '%s/%s' % (latest['tag'] or latest['why'], latest['file'] or ''), latest['shape'] or '',
+                'SAME (retired)' if ok else 'DIFFER (retired)'), file=out)
+            continue
         compared += 1
         print('%-20s %-44s %-44s %-9s %s' % (
             route,
@@ -217,7 +244,11 @@ def measure(feed_url, worker, pages, attempts, wait, sweeps=3, sweep_wait=20, ou
     for product in sorted(products):
         for os_name in sorted(((products[product] or {}).get('platforms') or {})):
             v = (products[product]['platforms'][os_name]) or {}
-            rows.append({'product': product, 'os': os_name, 'tag': v.get('tag'), 'file': v.get('file')})
+            rows.append({'product': product, 'os': os_name, 'tag': v.get('tag'), 'file': v.get('file'),
+                         'retired': bool(v.get('retired')), 'retired_of': v.get('retired_of')})
+    # The successor lookup must see the whole feed even when --only narrows what is measured: a retired
+    # row's expectation is the successor's tag, and the successor is a different product.
+    by_key_all = {'%s/%s' % (r['product'], r['os']): r for r in rows}
     if only:
         wanted = set(x.strip() for x in only.split(',') if x.strip())
         rows = [r for r in rows if ('%s/%s' % (r['product'], r['os'])) in wanted]
@@ -239,7 +270,7 @@ def measure(feed_url, worker, pages, attempts, wait, sweeps=3, sweep_wait=20, ou
             time.sleep(sweep_wait)
         print('', file=out)
         print('== sweep %d of %d' % (sweep + 1, max(1, sweeps)), file=out)
-        compared, failures, unreadable, notes = one_sweep(rows, worker, pages, attempts, wait, out, write_rules, corrected)
+        compared, failures, unreadable, notes = one_sweep(rows, worker, pages, attempts, wait, out, write_rules, corrected, by_key_all)
         if not failures:
             break
 
