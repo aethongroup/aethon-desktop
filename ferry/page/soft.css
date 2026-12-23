@@ -33,6 +33,9 @@
   --sf-dim: #5f5686;
   --sf-faint: #6d6590;
   --sf-accent: #6440e8;
+  /* the scanning sweep was color-mix(accent 42%, transparent); that is Chrome 111, the floor is 84 to
+   * 86. The same colour written out: the accent above at 42% alpha. */
+  --sf-sweep: rgba(100, 64, 232, .42);
   --sf-accent-2: #e2569f;
   --sf-accent-soft: rgba(100, 64, 232, .10);
   --sf-ok: #128a4b;
@@ -64,6 +67,7 @@ html[data-theme="dark"] .sf {
   --sf-dim: #b3a9d8;
   --sf-faint: #8b81b4;
   --sf-accent: #9b7bff;
+  --sf-sweep: rgba(155, 123, 255, .42);
   --sf-accent-2: #ff7ab8;
   --sf-accent-soft: rgba(155, 123, 255, .16);
   --sf-ok: #57e39b;
@@ -261,9 +265,12 @@ html[data-theme="dark"] .sf-chip { background: rgba(255, 255, 255, .09); box-sha
 }
 .sf-scope {
   position: relative;
-  width: 100%;
-  max-width: 236px;
-  aspect-ratio: 1;
+  width: 236px;
+  height: 236px;
+  max-width: 100%;
+  /* a square field without aspect-ratio, which is Chrome 88 and the floor is 84 to 86: on the oldest
+   * WebView the declaration is dropped and the circle becomes a zero-height strip. The field has one
+   * size on the card and one on a phone, and both are written here and in the phone block below. */
   margin: 0 auto;
   flex: 0 0 auto;
   border-radius: 50%;
@@ -279,18 +286,26 @@ html[data-theme="dark"] .sf-chip { background: rgba(255, 255, 255, .09); box-sha
   position: absolute;
   border-radius: 50%;
   border: 1px solid var(--sf-ring);
-  inset: 0;
+  /* longhands, not the inset shorthand: the shorthand is Chrome 87 and the floor is 84 to 86, where
+   * it is ignored and a ring collapses to a dot instead of filling the field. */
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
 }
-.sf-scope .sf-ring.r2 { inset: 18%; }
-.sf-scope .sf-ring.r3 { inset: 34%; }
+.sf-scope .sf-ring.r2 { top: 18%; right: 18%; bottom: 18%; left: 18%; }
+.sf-scope .sf-ring.r3 { top: 34%; right: 34%; bottom: 34%; left: 34%; }
 .sf-sweep {
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   border-radius: 50%;
   overflow: hidden;
   background: conic-gradient(from 0deg,
     var(--sf-accent-soft) 0deg,
-    color-mix(in srgb, var(--sf-accent) 42%, transparent) 26deg,
+    var(--sf-sweep) 26deg,
     transparent 58deg,
     transparent 360deg);
   opacity: 0;
@@ -541,7 +556,7 @@ html[data-theme="dark"] .sf-pill.is-on { color: #14102c; }
   .sf-dev { padding: var(--u3) var(--u2); border-radius: 16px; }
   .sf-dev-name { font-size: 13px; }
   .sf-sonar { flex-direction: column; align-items: stretch; gap: var(--u3); padding: var(--u3); }
-  .sf-scope { width: 100%; height: auto; aspect-ratio: 1; flex: 0 0 auto; max-width: 168px; margin: 0 auto; }
+  .sf-scope { width: 168px; height: 168px; max-width: 100%; flex: 0 0 auto; margin: 0 auto; }
   .sf { padding-bottom: 66px; gap: var(--u3); }
   .sf-sonar { padding: var(--u3); gap: var(--u2); }
   .sf-sonar-side .sf-cap { font-size: 12px; line-height: 1.35; }
