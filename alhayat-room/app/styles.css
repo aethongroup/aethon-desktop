@@ -1785,3 +1785,13 @@ html[data-theme="light"] .ws .ws-acts .run:not(:disabled){
   backdrop-filter:blur(14px) saturate(150%) !important;
   box-shadow:inset 0 1px 0 rgba(255,255,255,.85), 0 2px 8px rgba(31,42,58,.14) !important;
 }
+
+/* ---------- the copy control on a code block ----------
+   «لما ادوس على حاجة اقدر انسخ اي كود». Small, in the block's own header row, the product's button shape; it says
+   «اتنسخ» for a moment when the clipboard takes the bytes, so a tap has an answer. */
+.ex{position:relative}
+.ex .cp{position:absolute;inset-inline-start:8px;top:6px;font-family:'Cairo';font-size:10px;font-weight:700;
+  padding:4px 10px;border-radius:999px;background:var(--accent-soft);border:1px solid var(--accent-line);color:var(--accent);
+  box-shadow:0 1px 0 rgba(255,255,255,.10), 0 2px 6px rgba(0,0,0,.22)}
+.ex .cp.ok{background:var(--accent);color:#10251F;border-color:var(--accent)}
+.ex .cp.bad{border-color:var(--danger);color:var(--danger)}

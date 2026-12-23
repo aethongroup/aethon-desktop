@@ -117,6 +117,48 @@ const state = {
 const t = (k) => (window.I18N[state.lang] || window.I18N.ar)[k] || k;
 /* Latin runs inside Arabic text get isolated so punctuation does not jump */
 const LATIN = /([A-Za-z][A-Za-z0-9'\u2019]*(?:[ \t]+[A-Za-z][A-Za-z0-9'\u2019]*)*)/g;
+/* COPY THE EXACT BYTES. His words, 2026-12-23: «لما ادوس على حاجة اقدر انسخ اي كود». Every code block on every screen
+   carries a copy control, and it copies the block's own text rather than what the DOM renders: a lesson example is a
+   column of lines, so innerText loses the indentation and mangles a line that mixes an Arabic comment with Latin code.
+   The raw string travels in the button's data-cp attribute, JSON-escaped, so what lands on the clipboard is what the
+   lesson author wrote. Phone first: the WebView's clipboard goes through the bridge when the shell provides it. */
+async function copyText(text) {
+  try {
+    if (window.AlHayatNative && typeof window.AlHayatNative.copy === "function") {
+      const ok = window.AlHayatNative.copy(String(text));
+      if (ok !== false) return true;
+    }
+  } catch (e) {}
+  try { await navigator.clipboard.writeText(String(text)); return true; } catch (e) {}
+  try {
+    const ta = document.createElement("textarea");
+    ta.value = String(text);
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed"; ta.style.top = "-1000px"; ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select(); ta.setSelectionRange(0, ta.value.length);
+    const ok = document.execCommand("copy");
+    ta.remove();
+    return !!ok;
+  } catch (e) { return false; }
+}
+
+/* One listener for every copy control on every screen, attached once. A handler added inside a render fires
+   as many times as the view has been drawn, so the second tap would copy twice and answer twice. */
+document.addEventListener("click", async (ev) => {
+  const btn = ev.target && ev.target.closest ? ev.target.closest(".cp") : null;
+  if (!btn) return;
+  ev.preventDefault();
+  let text = "";
+  try { text = JSON.parse(btn.dataset.cp || '""'); } catch (e) { text = ""; }
+  const ok = text ? await copyText(text) : false;
+  btn.classList.toggle("ok", ok);
+  btn.classList.toggle("bad", !ok);
+  const said = btn.textContent;
+  btn.textContent = t(ok ? "copied" : "copy_failed");
+  setTimeout(() => { btn.textContent = said; btn.classList.remove("ok", "bad"); }, 1600);
+});
+
 const bidi = (x) => String(x == null ? "" : x).replace(LATIN, '<bdi dir="ltr">$1</bdi>');
 const tt = (o) => bidi((o && (o[state.lang] || o.ar || o.en)) || "");
 
@@ -821,6 +863,9 @@ window.addEventListener("message", (e) => {
    sentence with a different button. Never "the first item in the subjects array", which is what a list would
    have given us. */
 const escH = (v) => String(v == null ? "" : v).replace(/[&<>]/g, (c) => (c === "&" ? "&amp;" : c === "<" ? "&lt;" : "&gt;"));
+/* escH escapes text for a body; an attribute in double quotes also needs the quote itself escaped, or a JSON
+   string full of " ends the attribute at its first character and the block's bytes are lost. */
+const escA = (v) => escH(v).replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 
 function nextAction() {
   const people = (state.room.people || []).length;
@@ -1138,7 +1183,11 @@ function viewLesson(id) {
   ${l.blocks.map((b) => {
     if (b.t === "p") return `<div class="blk"><p class="p-en" dir="ltr">${b.en || ""}</p>${b.ar ? `<p class="p-ar" dir="rtl">${bidi(b.ar)}</p>` : ""}</div>`;
     if (b.t === "words") return `<div class="blk"><div class="words">${b.items.map(([en, ar]) => `<div><b>${en}</b><span>${ar}</span></div>`).join("")}</div></div>`;
-    if (b.t === "ex") return `<div class="ex"><span class="lbl">${t("example")}</span>${b.lines.map((x, i) => `<div class="exli"><span class="n">${i + 1}</span><div>${x.en ? `<p class="p-en" dir="ltr">${x.en}</p>` : ""}${x.ar ? `<p class="p-ar" dir="rtl">${bidi(x.ar)}</p>` : ""}</div></div>`).join("")}</div>`;
+    if (b.t === "ex") {
+      /* the raw text, line for line, exactly as the author wrote it - Arabic lines with Latin code inside them included */
+      const raw = b.lines.map((x) => [x.en || "", x.ar || ""].filter(Boolean).join("\n")).join("\n");
+      return `<div class="ex"><span class="lbl">${t("example")}</span><button class="cp" data-cp="${escA(JSON.stringify(raw))}" aria-label="${t("copy")}" title="${t("copy")}">${t("copy")}</button>${b.lines.map((x, i) => `<div class="exli"><span class="n">${i + 1}</span><div>${x.en ? `<p class="p-en" dir="ltr">${x.en}</p>` : ""}${x.ar ? `<p class="p-ar" dir="rtl">${bidi(x.ar)}</p>` : ""}</div></div>`).join("")}</div>`;
+    }
     if (b.t === "note") return `<div class="note"><span class="lbl">${t("note")}</span>${tt(b)}</div>`;
     if (b.t === "tbl") return `<div class="blk"><table class="tbl"><thead><tr>${b.head.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${b.rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
     return "";
