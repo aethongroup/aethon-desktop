@@ -178,16 +178,22 @@ def sidecar_read(url):
     owns no file. The verdict for that state is STALE-EDGE and the action it names is purge.
     """
     headers = {"User-Agent": "aethon-pin-guard", "Cache-Control": "no-cache"}
+    # THE EDGE HALF IS ASKED THE WAY A PERSON ASKS IT. Measured 2026-12-23 16:33: with Cache-Control: no-cache
+    # the edge revalidates, gets the origin's 404 and answers 404 itself - so the same object a plain request
+    # still receives from the edge looked absent, and the guard went quiet on it two minutes after reporting
+    # it. The question "what does the edge hand out" is answered by the plain request, so the plain request is
+    # what asks it; the buster read keeps its no-cache because that one is asking the ORIGIN.
+    plain = {"User-Agent": "aethon-pin-guard"}
     note = {"edge_status": None, "origin_status": None, "age": None, "max_age": None, "stale_edge": False}
 
-    def once(u, want_headers=False):
-        with urllib.request.urlopen(urllib.request.Request(u, headers=headers), timeout=30) as r:
+    def once(u, want_headers=False, hdrs=None):
+        with urllib.request.urlopen(urllib.request.Request(u, headers=hdrs or headers), timeout=30) as r:
             body = r.read().decode("utf-8", "replace")
             return (body, r.status, r.headers) if want_headers else (body, r.status, None)
 
     edge_body = None
     try:
-        edge_body, note["edge_status"], hdrs = once(url, want_headers=True)
+        edge_body, note["edge_status"], hdrs = once(url, want_headers=True, hdrs=plain)
         age = hdrs.get("age")
         note["age"] = int(age) if age is not None else None
         m = re.search(r"max-age=(\d+)", hdrs.get("cache-control") or "")
@@ -207,7 +213,51 @@ def sidecar_read(url):
     return origin_body, note
 
 
-def judge(product, pin, row, ver, side, state, retired_of=None, door=None, side_cache=None):
+_ADVERTISED = {}
+
+
+def advertised(path):
+    """Is this path linked from anything a person can reach? (True, False, or None when unreadable.)
+
+    main's 2026-12-23 16:31 ruling: a red that no action can clear and no user can reach teaches people to
+    ignore reds, which costs more than the object does. So the question a stale edge object raises is not
+    "is it there" but "can anybody get to it", and that is answered from the served documents themselves:
+    the download page, the router's own _redirects, versions.json and build.json.
+
+    Cached for the run: four documents, read once. None means a document could not be read, and a caller
+    must not read that as "nothing links here".
+    """
+    if path in _ADVERTISED:
+        return _ADVERTISED[path]
+    texts, failed = [], []
+    for u in (HOST + "/", HOST + "/_redirects", HOST + "/versions.json", HOST + "/build.json"):
+        try:
+            body = get(u, as_json=False) if (u.endswith("/") or u.endswith("_redirects")) else json.dumps(get(u))
+            texts.append(body or "")
+        except urllib.error.HTTPError as e:
+            # _redirects answers 404 on this host (measured 2026-12-23 16:32): the rules are applied by the
+            # host and the file is not served back, so a 404 there is "no rules to read", not an unreadable
+            # document. Anything else unreadable still stops the check from claiming nothing links here.
+            if u.endswith("_redirects") and e.code == 404:
+                texts.append("")
+                continue
+            failed.append("%s (%s)" % (u, e))
+        except Exception as e:
+            failed.append("%s (%s)" % (u, e))
+    if failed:
+        _ADVERTISED[path] = None
+        return None
+    blob = "\n".join(texts)
+    # The bare product prefix counts as a link: /sha256/alhayat/android and /sha256/alhayat/windows are one
+    # object family, and a document that links one has linked the other.
+    stem = path.rsplit("/", 1)[0]
+    hit = (path in blob) or (stem in blob)
+    _ADVERTISED[path] = hit
+    return hit
+
+
+def judge(product, pin, row, ver, side, state, retired_of=None, door=None, side_cache=None,
+          advertised_fn=None):
     """One product's verdict: (error or None, notice or None, state key set or None).
 
     Extracted from main() so the rules can be driven by planted cases - a guard whose only ever-green run
@@ -252,25 +302,45 @@ def judge(product, pin, row, ver, side, state, retired_of=None, door=None, side_
         # /version body carried file and sha256 again while the edge was serving a withdrawn digest, and an
         # early return on the edge finding would have hidden the regression that matters more.
         edge = None
+        stale_note = None
         unread = None
         if side and side.strip():
             problems.append("/sha256 still answers %r for a product that owns no file" % side.split()[0])
         elif side_cache and side_cache.get("stale_edge"):
-            # THE ROUTE IS CORRECT AND THE EDGE IS NOT: a fault with a named owner and a named action,
-            # because the edge is where a person actually stands.
-            edge = ("STALE-EDGE - the origin answers 404 for /sha256 (correct for a retired row), and the"
-                    " plain request still answers 200 with Age %s s against max-age %s s, so the edge is"
-                    " handing out a digest for a product that owns no file. Action: purge the zone."
-                    % (side_cache.get("age"), side_cache.get("max_age")))
+            # THE ROUTE IS CORRECT AND THE EDGE IS NOT. Whether that fails the gate depends on whether a
+            # person can reach it: main's 2026-12-23 16:31 ruling, after measuring that nothing served links
+            # to these paths - the page carries no sha256 link at all, _redirects has no rule for one, and
+            # versions.json, build.json and the /version bodies name none.
+            stale_path = "/sha256/%s/android" % product
+            stale_text = ("EDGE-STALE - the origin answers 404 for %s (correct for a retired row), and the"
+                          " plain request still answers 200 with Age %s s against max-age %s s"
+                          % (stale_path, side_cache.get("age"), side_cache.get("max_age")))
+            linked = (advertised_fn or advertised)(stale_path)
+            if linked is None:
+                edge = (stale_text + ", and whether anything served links to it could not be measured this"
+                        " run, so it is not being waved through")
+            elif linked:
+                edge = (stale_text + ", and a served document still links to that path, so a person can be"
+                        " handed a digest for a product that owns no file. Action: fix the link.")
+            else:
+                # A NOTICE, NOT A FAIL, and only while nothing else is wrong: a version regression on the
+                # same row still fails, and still says both things. One fault must not mask another.
+                stale_note = (stale_text + ". Nothing served links to it - the page, _redirects, versions.json"
+                              " and build.json name no such path - so it is reachable only by typing it and"
+                              " the origin refuses it. Printed and dated, not failing: a red no action can"
+                              " clear and no person can reach teaches people to ignore reds (main,"
+                              " 2026-12-23 16:31).")
         elif side_cache and side_cache.get("origin_status") is None:
             unread = ("retired of %s, and /sha256 could not be read at the origin, so whether it answers"
                       " nothing was not measured" % retired_of)
         if problems:
-            tail = ("; " + edge) if edge else ""
+            tail = ("; " + (edge or stale_note)) if (edge or stale_note) else ""
             return ("%s/android: retired of %s, but %s%s"
                     % (product, retired_of, "; ".join(problems), tail)), None, None
         if edge:
             return "%s/android: %s" % (product, edge), None, None
+        if stale_note:
+            return None, "%s/android: %s" % (product, stale_note), None
         if unread:
             return "UNMEASURED: %s/android: %s" % (product, unread), None, None
         return None, None, None
@@ -485,17 +555,36 @@ def selftest():
     # same body with Age 10 is the origin answering and must fail.
     # origin 404, edge 200: the route is correct and the edge is not. side is empty because the ORIGIN is
     # what "answers nothing" is measured on; the edge's body is the stale artifact, not the route's answer.
-    stale = judge("p", {"mode": "newest"}, {}, dict(provenance_only), "", {},
-                  retired_of="room", door=(302, "https://x/releases/download/room-android-v9/Room.apk"),
-                  side_cache={"origin_status": 404, "edge_status": 200, "age": 28649, "max_age": 60,
-                              "stale_edge": True})
-    if not stale[0] or "STALE-EDGE" not in stale[0] or "purge" not in stale[0]:
-        print("FAIL selftest: a stale edge copy was not named STALE-EDGE with purge as the action: %r"
-              % (stale[0],))
+    # A STALE EDGE OBJECT NOTHING LINKS TO IS A NOTICE, AND A LINKED ONE IS A FAIL. main's 2026-12-23 16:31
+    # ruling, after measuring that no served document names /sha256/alhayat/*. Both ways are tested, because a
+    # rule that quietly stops failing is the fault it was written to catch.
+    stale_cache = {"origin_status": 404, "edge_status": 200, "age": 28649, "max_age": 60, "stale_edge": True}
+    unlinked = judge("p", {"mode": "newest"}, {}, dict(provenance_only), "", {}, retired_of="room",
+                     door=(302, "https://x/releases/download/room-android-v9/Room.apk"),
+                     side_cache=dict(stale_cache), advertised_fn=lambda _p: False)
+    if unlinked[0]:
+        print("FAIL selftest: an edge object nothing links to was reported as a fault: %r" % (unlinked[0],))
         bad += 1
-    if not stale[0] or "28649" not in stale[0] or "60" not in stale[0]:
-        print("FAIL selftest: the STALE-EDGE sentence did not carry both numbers: %r" % (stale[0],))
+    if not unlinked[1] or "EDGE-STALE" not in unlinked[1] or "28649" not in unlinked[1] or "60" not in unlinked[1]:
+        print("FAIL selftest: the unreachable edge object was not printed with its age as a notice: %r"
+              % (unlinked[1],))
         bad += 1
+    if "not failing" not in (unlinked[1] or ""):
+        print("FAIL selftest: the notice did not say it is not failing: %r" % (unlinked[1],))
+        bad += 1
+    linked = judge("p", {"mode": "newest"}, {}, dict(provenance_only), "", {}, retired_of="room",
+                   door=(302, "https://x/releases/download/room-android-v9/Room.apk"),
+                   side_cache=dict(stale_cache), advertised_fn=lambda _p: True)
+    if not linked[0] or "EDGE-STALE" not in linked[0] or "fix the link" not in linked[0]:
+        print("FAIL selftest: an edge object a served document still links to did not fail: %r" % (linked[0],))
+        bad += 1
+    unknown = judge("p", {"mode": "newest"}, {}, dict(provenance_only), "", {}, retired_of="room",
+                    door=(302, "https://x/releases/download/room-android-v9/Room.apk"),
+                    side_cache=dict(stale_cache), advertised_fn=lambda _p: None)
+    if not unknown[0] or "could not be measured" not in unknown[0]:
+        print("FAIL selftest: an unmeasurable link check was waved through: %r" % (unknown[0],))
+        bad += 1
+    stale = (linked[0], None, None)
     # origin unreadable is the only unmeasured case here
     unread = judge("p", {"mode": "newest"}, {}, dict(provenance_only), None, {}, retired_of="room",
                    door=(302, "https://x/releases/download/room-android-v9/Room.apk"),
@@ -517,7 +606,7 @@ def selftest():
     both = judge("p", {"mode": "newest"}, {}, dict(hybrid), "", {}, retired_of="room",
                  door=(302, "https://x/releases/download/room-android-v9/Room.apk"),
                  side_cache={"origin_status": 404, "edge_status": 200, "age": 32193, "max_age": 60,
-                             "stale_edge": True})
+                             "stale_edge": True}, advertised_fn=lambda _p: False)
     if not both[0] or "still carries" not in both[0] or "STALE-EDGE" not in both[0]:
         print("FAIL selftest: a version regression and a stale edge were not reported together: %r"
               % (both[0],))
