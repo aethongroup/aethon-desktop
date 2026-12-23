@@ -21,14 +21,21 @@ fails=0
 
 # The defect, made real: the rule keeps env() and loses the shell's number.
 mkdir -p "$TMP/envonly"
-sed 's/max(var(--env-sat, env(safe-area-inset-top, 0px)), var(--native-sat, 0px))/env(safe-area-inset-top, 0px)/' \
+sed 's/max(env(safe-area-inset-top,0px),var(--native-sat,0px))/env(safe-area-inset-top,0px)/' \
   "$PAGE" > "$TMP/envonly/index.html"
-if grep -q 'max(var(--env-sat' "$TMP/envonly/index.html"; then
+# THE PLANT MUST LAND, AND THE FIXTURE MUST SAY WHEN IT DOES NOT. Until 2026-12-23 this stripped a rule that
+# the page no longer carries - "max(var(--env-sat, env(safe-area-inset-top, 0px)), var(--native-sat, 0px))" -
+# so the "defective" copy was byte-identical to the real page, the gate passed it, and the fixture reported
+# that the gate could not see a defect it had never been given. The pattern is the page's own line now
+# (index.html:255), and a page that changes shape makes this exit 3 rather than quietly proving nothing.
+if grep -q 'max(env(safe-area-inset-top,0px),var(--native-sat,0px))' "$TMP/envonly/index.html"; then
   echo "COULD-NOT-RUN: the fixture could not remove the second source from the rule, so it proves nothing"; exit 3
 fi
+grep -q -- '--sat:env(safe-area-inset-top,0px)' "$TMP/envonly/index.html" \
+  || { echo "COULD-NOT-RUN: the planted page does not read env() alone, so there is no defect to refuse"; exit 3; }
 cp -r "$ROOT/forge-desk-src/app/." "$TMP/envonly/" 2>/dev/null || true
 # the copy keeps the mutated page, not the original one the cp brought along
-sed 's/max(var(--env-sat, env(safe-area-inset-top, 0px)), var(--native-sat, 0px))/env(safe-area-inset-top, 0px)/' \
+sed 's/max(env(safe-area-inset-top,0px),var(--native-sat,0px))/env(safe-area-inset-top,0px)/' \
   "$PAGE" > "$TMP/envonly/index.html"
 
 out=$(cd "$ROOT" && node "$GATE" --only forge --page-override "forge=$TMP/envonly/index.html" 2>&1); rc=$?

@@ -160,10 +160,29 @@ if [ -n "$_push_refspec" ]; then
     *:*) : ;;                                            # an explicit src:dst says which commit is meant
     *)
       _cur=$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo '?')
-      _want_tip=$(git rev-parse --verify -q "refs/heads/$_push_refspec" 2>/dev/null || true)
       _head=$(git rev-parse --verify -q HEAD 2>/dev/null || true)
-      if [ "$_cur" != "$_push_refspec" ] && [ "$_want_tip" != "$_head" ]; then
-        echo "push.sh: REFUSED - you asked for '$_push_refspec' but this clone is on '$_cur', and refs/heads/$_push_refspec does not point at HEAD (${_head%????????????????????????}). Pushing $_push_refspec would send a different commit from the one you wrote. Nothing was pushed. Say the branch you are on, or push 'HEAD:$_push_refspec' if that is what you mean."
+      # WHAT THIS CHECK IS FOR, AND WHAT IT WAS DOING INSTEAD. It exists so that "push HEAD to main" cannot
+      # quietly send a different commit than the one the caller meant. It used to decide that from this
+      # clone's own refs/heads/<ref> - a local branch that a detached HEAD, a worktree or a checkout leaves
+      # pointing somewhere else - and on 2026-12-23 it refused two correct pushes with "refs/heads/main does
+      # not point at HEAD", after the gate had already passed, and the lane pushed by hand both times. A
+      # guard that refuses a correct push is a guard that teaches every lane to bypass it.
+      # The remote is what is being pushed to, so the remote is what is compared. When it cannot be read,
+      # this says so and lets the push decide rather than inventing a refusal.
+      _remote_tip=''
+      if git fetch -q origin "+refs/heads/$_push_refspec:refs/remotes/origin/$_push_refspec" 2>/dev/null; then
+        _remote_tip=$(git rev-parse --verify -q "refs/remotes/origin/$_push_refspec" 2>/dev/null || true)
+      fi
+      if [ -z "$_remote_tip" ]; then
+        echo "push.sh: could not read origin/$_push_refspec, so whether this is a fast-forward was not measured;"
+        echo "push.sh: going ahead, and the remote's own refusal is the verdict if it is not one."
+      elif [ "$_remote_tip" = "$_head" ]; then
+        :
+      elif git merge-base --is-ancestor "$_remote_tip" "$_head" 2>/dev/null; then
+        echo "push.sh: HEAD contains origin/$_push_refspec ($_remote_tip), so this push is a fast-forward."
+      else
+        echo "push.sh: REFUSED - origin/$_push_refspec is at $_remote_tip and HEAD ($_head) does not contain it."
+        echo "push.sh: rebase onto origin/$_push_refspec and run again; this script never forces and never makes this tree the truth."
         exit 2
       fi
       ;;

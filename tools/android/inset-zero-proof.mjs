@@ -29,8 +29,13 @@ const TARGETS = [
     name: 'forge',
     page: 'forge-desk-src/app/index.html',
     varName: '--native-sat',
+    // #cxtop, and PADDING, because that is where the page puts the inset: index.html:265 reads
+    // "#cxtop#cxtop{padding-top:calc(6px + var(--sat));...}". This measured marginTop, which nothing sets, so
+    // the property moved and the box did not and the gate refused a page that is right - "box 10px -> 10px
+    // (wrong)" on every run since cd2693fd0. The delta is unaffected by the 6px: it compares before and after,
+    // so the constant cancels and the number under test is still the 126px the shell pushed.
     selector: '#cxtop',
-    prop: 'marginTop',
+    prop: 'paddingTop',
     push: 126,
   },
   {
