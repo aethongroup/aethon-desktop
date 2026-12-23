@@ -10,7 +10,8 @@
  * The expected set is DECLARED in tools/ci/family-assets.json, never derived from what a release holds: a set
  * inferred from reality can never be short, so it can never refuse. A family is the union of every release whose
  * tag matches one of the product's declared patterns for the newest version, because LUCID and CORTEX ship one
- * version across several releases while FERRY ships one tag. Only the newest family per product is judged;
+ * version across several releases, and FERRY's APK is published under its own tag by its own workflow. Only the
+ * newest family per product is judged;
  * older tags are history, and a check that reports every historical tag red is noise nobody reads.
  *
  * Exit codes are the fleet's: 0 every declared family complete, 1 a family is short (product, version, platform
@@ -65,6 +66,25 @@ const cmp = (a, b) => {
 
 const nameMatches = (pattern, name) => toRegex(pattern, false).test(name);
 
+/* A release that ships without a platform can say so, and every one of them does: the publish step writes a
+   platform-set block into the release body listing the platforms its own assets carry, and marking the ones it
+   does not have "MISSING" with the files it looked for. LUCID 1.10.140 published "**mac: MISSING** (dmg,
+   dmg.sha256 not on the release)" and this check still called it short every six hours, because it judged only
+   the hand-declared set and never read the sentence the release had already written.
+   
+   Read here, and read narrowly: only inside the marked block, only lines the release itself marks MISSING, and
+   only for a platform no release in the family provides. A block without both markers accounts for nothing, so a
+   half-written body cannot excuse a gap, and a declaration never overrides a file that is actually present. */
+const declaredMissing = (rel) => {
+  const body = typeof rel.body === 'string' ? rel.body : '';
+  const start = body.indexOf('<!-- platform-set:start -->');
+  const end = body.indexOf('<!-- platform-set:end -->');
+  if (start < 0 || end < 0 || end < start) return new Set();
+  const out = new Set();
+  for (const m of body.slice(start, end).matchAll(/\*\*([A-Za-z0-9_.-]+):\s*MISSING\*\*/g)) out.add(m[1].toLowerCase());
+  return out;
+};
+
 /* One family, one verdict. */
 async function judge(ctx, fam) {
   /* Paged, because one page is not the repository. Measured 2026-12-16: this fleet published more than a hundred
@@ -102,19 +122,26 @@ async function judge(ctx, fam) {
   const family = releases.filter((rel) => versionOf(rel.tag_name || '', fam.tags) === newest);
   const names = new Set();
   for (const rel of family) for (const a of rel.assets || []) names.add(a.name);
+  const declaredBy = new Map();
+  for (const rel of family) for (const platform of declaredMissing(rel)) if (!declaredBy.has(platform)) declaredBy.set(platform, rel.tag_name || '');
   const missing = [];
+  const accounted = [];
   for (const [platform, patterns] of Object.entries(fam.assets)) {
     for (const pat of patterns) {
       const want = pat.replace('{v}', newest);
-      if (![...names].some((n) => nameMatches(want, n))) missing.push({ platform, asset: want });
+      if ([...names].some((n) => nameMatches(want, n))) continue;
+      if (declaredBy.has(platform)) accounted.push({ platform, asset: want, tag: declaredBy.get(platform) });
+      else missing.push({ platform, asset: want });
     }
   }
   const tags = family.map((f) => f.tag_name).sort().join(' + ');
+  const said = accounted.length ? `; declared missing by the release itself: ${accounted.map((a) => `${a.platform} (${a.asset}, ${a.tag})`).join('; ')}` : '';
   if (missing.length) {
     const listed = missing.map((m) => `${m.platform}: ${m.asset}`).join('; ');
-    return { product: fam.product, verdict: 'red', line: `${fam.product} ${newest} is short its family - missing ${listed} (family: ${tags}; ${names.size} asset(s) present)` };
+    return { product: fam.product, verdict: 'red', line: `${fam.product} ${newest} is short its family - missing ${listed} (family: ${tags}; ${names.size} asset(s) present)${said}` };
   }
-  return { product: fam.product, verdict: 'pass', line: `${fam.product} ${newest} is complete: ${Object.keys(fam.assets).join(', ')} all present across ${tags} (${names.size} asset(s) counted)` };
+  const complete = accounted.length ? `is complete for what it declares - ${Object.keys(fam.assets).join(', ')} all present or declared missing across ${tags} (${names.size} asset(s) counted)` : `is complete: ${Object.keys(fam.assets).join(', ')} all present across ${tags} (${names.size} asset(s) counted)`;
+  return { product: fam.product, verdict: 'pass', line: `${fam.product} ${newest} ${complete}${said}` };
 }
 
 /* ---------- self-test: every verdict, from planted facts, no network ---------- */
@@ -124,6 +151,20 @@ function selfTest() {
     { product: 'SPLIT', repo: 'o/r', tags: ['p-v{v}', 'p-mac-v{v}'], assets: { linux: ['p-{v}.AppImage'], mac: ['p-{v}.dmg'] } },
     { product: 'SHORT', repo: 'o/r', tags: ['f-v{v}'], assets: { apk: ['*.apk'], mac: ['*.dmg'] } },
     { product: 'UNREADABLE', repo: 'gone/r', tags: ['x-v{v}'], assets: { apk: ['*.apk'] } },
+    /* FERRY's shape: the APK is published under its own tag by its own workflow, so a family built from the
+       desktop tag alone could never see it. Declared here as two tags, present here as two releases. */
+    { product: 'ANDROIDSPLIT', repo: 'split/r', tags: ['f-v{v}', 'f-android-v{v}'], assets: { apk: ['*.apk'], linux: ['f-{v}.AppImage'] } },
+    /* The other direction, and the one that must never go quiet: the same declaration, and the APK really is
+       not there. A family that cannot be short is not a check. */
+    { product: 'ANDROIDGONE', repo: 'goneapk/r', tags: ['f-v{v}', 'f-android-v{v}'], assets: { apk: ['*.apk'], linux: ['f-{v}.AppImage'] } },
+    /* LUCID's shape: the release carries its own platform-set block and says mac is missing, with the files it
+       looked for. It has accounted for the gap, so the gap is not a red. */
+    { product: 'DECLARED', repo: 'decl/r', tags: ['l-v{v}'], assets: { linux: ['l-{v}.AppImage'], mac: ['l-{v}.dmg'] } },
+    /* A body that opens the block and never closes it accounts for nothing - otherwise a half-written release
+       would silence a real gap. */
+    { product: 'HALFBLOCK', repo: 'half/r', tags: ['l-v{v}'], assets: { linux: ['l-{v}.AppImage'], mac: ['l-{v}.dmg'] } },
+    /* A declaration never overrides a file: the body says mac is missing and the dmg is on the release anyway. */
+    { product: 'DECLAREDBUTPRESENT', repo: 'declpresent/r', tags: ['l-v{v}'], assets: { linux: ['l-{v}.AppImage'], mac: ['l-{v}.dmg'] } },
     /* The family sits on page 2, behind a full page of another product's releases. */
     { product: 'PAGED', repo: 'paged/r', tags: ['pg-v{v}'], assets: { linux: ['pg-{v}.AppImage'] } }
   ];
@@ -138,6 +179,41 @@ function selfTest() {
         if (page === 1) return { ok: true, status: 200, body: Array.from({ length: 100 }, (_, i) => ({ tag_name: 'other-v9.9.' + i, assets: [] })) };
         return { ok: true, status: 200, body: [{ tag_name: 'pg-v2.0.0', assets: [{ name: 'pg-2.0.0.AppImage' }] }] };
       }
+      if (url.includes('split/r')) {
+        return { ok: true, status: 200, body: [
+          { tag_name: 'f-v0.2.0', body: '', assets: [{ name: 'f-0.2.0.AppImage' }] },
+          { tag_name: 'f-android-v0.2.0', body: '', assets: [{ name: 'FERRY-0.2.0.apk' }] }
+        ] };
+      }
+      if (url.includes('goneapk/r')) {
+        return { ok: true, status: 200, body: [
+          { tag_name: 'f-v0.2.0', body: '', assets: [{ name: 'f-0.2.0.AppImage' }] }
+        ] };
+      }
+      if (url.includes('decl/r')) {
+        return { ok: true, status: 200, body: [
+          { tag_name: 'l-v1.0.0', assets: [{ name: 'l-1.0.0.AppImage' }], body: [
+            'LUCID desktop 1.0.0.', '',
+            '<!-- platform-set:start -->',
+            'Platforms on this release, read from its own assets:', '',
+            '- linux: l-1.0.0.AppImage',
+            '- **mac: MISSING** (dmg, dmg.sha256 not on the release)', '',
+            'This release is incomplete: mac. A platform marked MISSING has no file on it yet.',
+            '<!-- platform-set:end -->', '' ].join('\n') }
+        ] };
+      }
+      if (url.includes('half/r')) {
+        return { ok: true, status: 200, body: [
+          { tag_name: 'l-v1.0.0', assets: [{ name: 'l-1.0.0.AppImage' }], body: [
+            'LUCID desktop 1.0.0.', '', '<!-- platform-set:start -->', '- **mac: MISSING** (dmg not on the release)' ].join('\n') }
+        ] };
+      }
+      if (url.includes('declpresent/r')) {
+        return { ok: true, status: 200, body: [
+          { tag_name: 'l-v1.0.0', assets: [{ name: 'l-1.0.0.AppImage' }, { name: 'l-1.0.0.dmg' }], body: [
+            '<!-- platform-set:start -->', '- **mac: MISSING** (dmg not on the release)', '<!-- platform-set:end -->' ].join('\n') }
+        ] };
+      }
       const all = [
         { tag_name: 'p-v1.0.0', assets: [{ name: 'p-1.0.0.AppImage' }] },
         { tag_name: 'p-v1.1.0', assets: [{ name: 'p-1.1.0.AppImage' }] },
@@ -147,7 +223,10 @@ function selfTest() {
       return { ok: true, status: 200, body: all };
     }
   };
-  const want = { COMPLETE: 'pass', SPLIT: 'pass', SHORT: 'red', UNREADABLE: 'could-not-run', PAGED: 'pass' };
+  const want = {
+    COMPLETE: 'pass', SPLIT: 'pass', SHORT: 'red', UNREADABLE: 'could-not-run', PAGED: 'pass',
+    ANDROIDSPLIT: 'pass', ANDROIDGONE: 'red', DECLARED: 'pass', HALFBLOCK: 'red', DECLAREDBUTPRESENT: 'pass'
+  };
   return { fams, ctx, want };
 }
 
@@ -165,6 +244,14 @@ async function main() {
        must still be judged against the declaration. */
     const shortLine = (await judge(ctx, fams.find((f) => f.product === 'SHORT'))).line;
     if (!/mac: \*\.dmg/.test(shortLine)) { bad++; console.log('FAIL: the short family did not name the platform and the asset'); }
+    /* The two halves of the new rule, stated as properties rather than as exit codes. A real gap must be named as
+       a gap even when the declaration exists, and a declared gap must be named as declared rather than dropped. */
+    const goneLine = (await judge(ctx, fams.find((f) => f.product === 'ANDROIDGONE'))).line;
+    if (!/missing apk: \*\.apk/.test(goneLine)) { bad++; console.log('FAIL: an absent apk was not named as missing'); }
+    if (/declared missing/.test(goneLine)) { bad++; console.log('FAIL: an absent apk was excused by a declaration that does not exist'); }
+    const declLine = (await judge(ctx, fams.find((f) => f.product === 'DECLARED'))).line;
+    if (!/declared missing by the release itself: mac/.test(declLine)) { bad++; console.log('FAIL: a release that declares mac missing did not have it named as declared'); }
+    if (/missing mac:/.test(declLine)) { bad++; console.log('FAIL: a declared gap was still reported as a plain gap'); }
     console.log(bad ? `FAIL: ${bad} planted case(s) did not come back as expected` : 'ok: every planted case came back as expected');
     process.exit(bad ? 1 : 0);
   }
