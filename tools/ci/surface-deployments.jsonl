@@ -1050,3 +1050,4 @@
 {"surface":"lucid-aethon","deployment_id":"d8ccb8af-3f5a-4222-b8e9-a646817f59df","commit":"f5a996b33b8fab12dc35586d790901ba6b9e64c6","run_id":51319533513,"workflow":"lucid-web-deploy.yml","at":"2026-12-23T11:31:01.683Z"}
 {"surface":"nur-bpc","deployment_id":"dc99b90c-e873-4494-a202-652a81e734ba","commit":"2f95ec58c26b29583911cd2f2b52ddaecc1c7a83","by":"host-watch","deployed_from":"aethongroup/nur-web","workflow":"heads","at":"2026-12-23T11:29:22.970Z"}
 {"surface":"datum-dl","deployment_id":"776249b5-c932-42f3-a013-c4287beb56ac","commit":"8192127118823c72d35836aea4795d5ac69a52b3","run_id":51324516255,"workflow":"downloads-page.yml","at":"2026-12-23T11:55:03.273Z"}
+{"surface":"datum-dl","deployment_id":"12b60239-a819-4963-bd94-441ed7a6d6d5","commit":"947d064a38f08d9275a3dee46882403c0025bdd1","run_id":51328615327,"workflow":"downloads-page.yml","at":"2026-12-23T12:16:20.598Z"}
