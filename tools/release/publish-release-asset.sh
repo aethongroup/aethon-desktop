@@ -175,6 +175,12 @@ if [ "${1:-}" = "api" ]; then
       if [ "${LISTRATE_ALWAYS:-}" = "1" ]; then
         echo "HTTP 403: API rate limit exceeded for installation (https://api.github.com/repos/o/r/releases?per_page=100&page=1)" >&2; exit 1
       fi
+      # A CLEAN LISTING THAT DOES NOT CARRY THE RELEASE YET: exit 0, an empty array, no error text. This is
+      # the shape that cost ORION 0.6.9 three cuts, and it is not the same fixture as LIST_EMPTY_ONCE below
+      # when that one is paired with an error on the first read.
+      if [ -n "${LIST_EMPTY_CLEAN_ONCE:-}" ] && [ ! -f "${LIST_EMPTY_CLEAN_ONCE}.done" ]; then
+        : > "${LIST_EMPTY_CLEAN_ONCE}.done"; printf '[]\n'; exit 0
+      fi
       if [ -n "${LISTJSON:-}" ]; then cat "$LISTJSON"; exit 0; fi
       # The list can miss a release too, for the second before the create returns: emptied once here so the
       # retry is exercised on the path that now consults the list as well as the tag endpoint.
@@ -476,6 +482,23 @@ STUB
   else
     bad=$((bad+1)); echo "SELF-TEST FAIL release-lag: exit $_rc"; printf '%s\n' "$_out" | sed 's/^/    /'
   fi
+  # A LISTING THAT READS FINE AND DOES NOT NAME THE TAG YET. ORION 0.6.9, run 51441187300: the draft was
+  # created at 21:33:12 and the publish failed at 21:33:14 with "no release tagged ... after 5 reads" and an
+  # empty cause, having made one read - the listing answered cleanly without the tag, the empty message could
+  # not match the not-found test, and the function returned without ever reaching the retry.
+  mkdir -p "$st/clean"; rm -f "$st/clean/empty.done"
+  : > "$st/lag/uploads"
+  _rc=0
+  _out=$(LIST_EMPTY_CLEAN_ONCE="$st/clean/empty" PUBLISH_NOT_FOUND_WAIT=0 PUBLISH_NOT_FOUND_TRIES=3 \
+         RELJSON="$st/lag/rel.json" UPLOADS="$st/lag/uploads" bash "$0" v9 /etc/hostname 2>&1) || _rc=$?
+  n=$((n+1))
+  # The assertion is the second read and its answer: with the old code the empty message could not match the
+  # not-found test, so the function returned 1 before the second read ever happened.
+  if [ "$_rc" = 0 ] && printf '%s' "$_out" | grep -qF "the release list names it as 4242"; then
+    echo "PASS self-test: list-clean-tag-absent -> a listing that reads fine without the tag is read again, not reported as absent"
+  else
+    bad=$((bad+1)); echo "SELF-TEST FAIL list-clean-tag-absent: exit $_rc, wanted 0 with the second read naming the release"; printf '%s\n' "$_out" | sed 's/^/    /'
+  fi
   # AND A RELEASE THAT NEVER APPEARS IS STILL A REFUSAL, not an infinite wait. The list is emptied too,
   # because the list is where a draft is found: with the tag in the list this is the draft case below.
   _rc=0
@@ -701,10 +724,20 @@ resolve_release() {
       out=$(printf '%s' "$out" | jq -r --arg t "$tag" '[.[] | select(.tag_name == $t)][0].id // empty' 2>/dev/null) || out=""
     fi
     if [ "$rc" -eq 0 ] && [ -n "$out" ]; then printf '%s\n' "$out"; return 0; fi
-    if [ "$rc" -eq 0 ]; then rc=1; fi
-    msg=$out
-    if ! printf '%s' "$msg" | grep -qiE 'not found|no release|HTTP 404'; then
-      printf '%s\n' "$msg" >&2; return "$rc"
+    if [ "$rc" -eq 0 ]; then
+      # THE LIST READ FINE AND DOES NOT NAME THE TAG. That is what a draft this run created a second ago
+      # looks like while GitHub's listing catches up, so it is a not-found to retry, not a verdict. Until
+      # this line existed, rc was set to 1 with an empty message, the not-found test below cannot match an
+      # empty string, and the function returned at once with nothing on stderr: ORION 0.6.9's third cut died
+      # 1.1 s after its own create as "no release tagged ... after 5 reads" having made exactly one read,
+      # with release 495261835 sitting on the tag the whole time (run 51441187300, 2026-12-23 21:33).
+      rc=1
+      msg="the release list read fine and does not name $tag yet"
+    else
+      msg=$out
+      if ! printf '%s' "$msg" | grep -qiE 'not found|no release|HTTP 404'; then
+        printf '%s\n' "$msg" >&2; return "$rc"
+      fi
     fi
     # A DRAFT IS INVISIBLE TO THE BY-TAG LOOKUP, AND A DRAFT IS WHAT THE RELEASE LANES PUBLISH ONTO.
     # `gh release view <tag>` reads the same endpoint as GET /releases/tags/<tag>, and both answer not-found
