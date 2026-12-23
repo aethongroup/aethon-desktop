@@ -103,7 +103,7 @@ if [ "${1:-}" = "--self-test" ]; then
   want 1 "and carries the gate's own sentence" "never came to the front"   -- "a gate" 78 "$T/nr.txt"
   want 1 "and does not read as a failure of the product" "what this is not: a failure of the thing being measured" -- "a gate" 78 "$T/nr.txt"
   want 1 "78 with no log cannot carry a sentence" "needs the gate's log"   -- "a gate" 78
-  printf 'OWED: written to /tmp/owed-generation.json\nOWED-GENERATION: 2026-12-23T19:00:59.822Z was NOT published and its documents were NOT checked\nBLOCKED-ON-THE-ACCOUNT: /version/alhayat-room/android answered a quota refusal twice in a row, so the other 87 document(s) were not asked\n' > "$T/blk.txt"
+  printf 'OWED: written to /tmp/owed-generation.json\nOWED-GENERATION: 2026-12-23T19:00:59.822Z has NOT had its documents checked\nBLOCKED-ON-THE-ACCOUNT: /version/alhayat-room/android answered a quota refusal twice in a row, so the other 87 document(s) were not asked\n' > "$T/blk.txt"
   want 1 "a blocked-on-the-account is red, not green" "::error title=BLOCKED ON THE ACCOUNT" -- "a gate" 5 "$T/blk.txt"
   want 1 "and says what was refused"          "answered a quota refusal twice" -- "a gate" 5 "$T/blk.txt"
   want 1 "and says what is owed"               "OWED-GENERATION"           -- "a gate" 5 "$T/blk.txt"

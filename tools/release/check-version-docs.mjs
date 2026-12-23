@@ -541,7 +541,12 @@ if (probeTarget && !onlySet.size) {
     } catch (e) {
       console.log(`OWED: could not be written to ${owedPath} (${e.message}); the line below is the record`);
     }
-    console.log(`OWED-GENERATION: ${owed.generation} (commit ${String(owed.commit || 'unknown').slice(0, 8)}) was NOT published and its documents were NOT checked. It is owed, not green and not red.`);
+    /* "NOT PUBLISHED" WAS A CLAIM THIS FILE CANNOT MAKE. Measured 2026-12-23 23:33 EET: production's
+       build.json named commit 8a320b70 generated 21:17:36.435Z from run 3670, whose deploy job was blocked at
+       this very gate - so the page publishes and this verifies afterwards, it does not stand in front of the
+       publish. What is owed is the check, and whether the generation is live is a fact to read from
+       build.json, not one to assert here. */
+    console.log(`OWED-GENERATION: ${owed.generation} (commit ${String(owed.commit || 'unknown').slice(0, 8)}) has NOT had its documents checked. Read build.json before treating it as unpublished - this gate verifies the generation, it does not hold it back. The check is owed, not green and not red.`);
     console.log(`BLOCKED-ON-THE-ACCOUNT: /version/${probeTarget.slug}/${probeTarget.plat} answered a quota refusal twice in a row, so the host is refusing this reader and the other ${Math.max(asked - 1, 0)} document(s) were not asked. Nothing here is a verdict on any document, and nothing about the deployment was measured. SPEND: ${spendLine()}`);
     process.exit(5);
   }
