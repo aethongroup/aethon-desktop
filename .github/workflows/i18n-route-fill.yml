@@ -436,17 +436,22 @@ jobs:
           fi
           # A pull request, not a push to main: the fill is generated text, and whatever judges generated text in
           # this repository should see it before main carries it. A PR that cannot be opened is named, not hidden.
+          #
+          # THE PR IS OPENED BY THE WORKFLOW TOKEN, NOT THE RELEASE TOKEN. A release token's job is publishing
+          # artifacts; giving it pull-request rights would widen a credential to solve a problem it never had.
+          # The workflow already carries pull-requests: write for exactly this. The push above keeps using the
+          # token proved by using it. Measured 2026-12-23 on run 51260527704: RELEASE_TOKEN pushed the branch and
+          # then answered "pull request create failed: GraphQL: Resource not accessible by personal access token
+          # (createPullRequest)", so the fallback to the workflow token is now the only path.
           open_pr() {
-            gh pr create --repo "$GITHUB_REPOSITORY" --head "$BRANCH_NAME" --base main \
+            GH_TOKEN="${GITHUB_TOKEN:-}" gh pr create --repo "$GITHUB_REPOSITORY" --head "$BRANCH_NAME" --base main \
               --title "i18n: $PRODUCT packs filled by the $ROUTE route (run ${{ github.run_id }})" \
               --body-file /tmp/fill-msg.txt 2>&1 | tail -3
           }
-          if GH_TOKEN="${GH_TOKEN:-}" open_pr; then
-            echo "opened the pull request with RELEASE_TOKEN"
-          elif GH_TOKEN="${GITHUB_TOKEN:-}" open_pr; then
-            echo "opened the pull request with the workflow token"
+          if open_pr; then
+            echo "opened the pull request with the workflow token (pull-requests: write)"
           else
-            echo "COULD-NOT-RUN: the branch $BRANCH_NAME carries the filled packs and the pull request could not be opened with either token. The bytes are on the branch; nothing else is lost."
+            echo "COULD-NOT-RUN: the branch $BRANCH_NAME carries the filled packs and the workflow token could not open the pull request, so the bytes are on the branch and not in review. Nothing else is lost: this step can be re-run against the same branch."
           fi
 
       - name: The filled packs go back to the repository that holds them
