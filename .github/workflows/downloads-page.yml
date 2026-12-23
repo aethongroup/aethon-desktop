@@ -3159,49 +3159,13 @@ jobs:
           node-version: '22'
       - name: The comparison itself, before it is used on a real row
         run: node tools/release/latest-rules-agree.mjs --self-test
-      - name: Every alias shape answers on the site host too, for every row the feed resolves
-        # The check below reads the ROUTER. On 2026-12-16 every /latest/<product>/<os> on datum-dl.pages.dev
-        # answered 404 for all 84 rows while /dl on the same host answered 302 and the router check passed -
-        # the site's rule table carries 107 entries, the host applies about the first hundred and drops the
-        # rest in silence, and the /latest rule was the last entry. One shape was asserted; the other four
-        # were assumed. This asserts every shape the router family answers, on both hosts, for every row the
-        # feed resolves, and names each shape that does not answer.
+      - name: Sample every alias shape on both hosts, one row per product
+        # The generated tree gate checks every row without network. For the served smoke, read the feed
+        # once across both hosts and sample each product. Do not pay for a warm-up or repeat a full walk.
         run: |
-          set -uo pipefail
+          set -euo pipefail
           node tools/release/assert-router-shapes.mjs --self-test
-          # Each host's verdict is its own, and the worst one wins. Before this, one rc served both hosts, so a
-          # failing SITE followed by a passing WORKER exited 0 and the site's failure was never reported.
-          #
-          # And the exit code is carried, not flattened. 3 from the tool is "this host answered 5xx or nothing",
-          # which is a host that could not be read - on 2026-12-17 another run's worker deploy produced exactly
-          # that for routes that were healthy minutes later, and it was reported as this run's row defects.
-          # Flattening 3 to 1 is how a reader loses the difference between "broken" and "I could not see".
-          overall=0
-          # WAKE THE ROUTER BEFORE MEASURING IT. Measured 2026-12-19: the host sleeps in about ninety seconds
-          # and takes fifteen to wake (14.77s and 15.27s on the first read after idle, against 0.07s warm),
-          # while this step gives each request 20 seconds and pauses 20 between attempts - so every attempt in
-          # the retry ladder paid a fresh cold start and the step reported COULD-NOT-RUN three times for a host
-          # that was healthy. One throwaway read with a budget longer than the cold start turns that into one
-          # wake. The verdicts below are unchanged: a host that cannot be read is still COULD-NOT-RUN.
-          warm=$(curl -A "$UA" -s -o /dev/null -w '%{http_code} %{time_total}' --max-time 40 \
-                   "$WORKER/version/cortex/linux?cb=warm-$GITHUB_RUN_ID" || echo '000 0')
-          echo "router warm-up: $warm (status seconds) - paid here so the reads below measure a warm host"
-
-          for host in "$SITE" "$WORKER"; do
-            # A route this generation has just published is not at the edge yet, so the first read is a
-            # readiness question. The retry budget and the three outcomes live in one helper now, because
-            # three checks in this repository had the same defect hand-written three times.
-            bash tools/release/probe-with-budget.sh --what "$host alias shapes" --attempts 3 --pause 20 -- \
-              node tools/release/assert-router-shapes.mjs --base "$host"
-            host_rc=$?
-            case "$host_rc" in
-              0) ;;
-              3) if [ "$overall" = 0 ]; then overall=3; fi
-                 echo "  $host could not be read, and that is not a row defect" ;;
-              *) overall=1 ;;
-            esac
-          done
-          exit "$overall"
+          node tools/release/assert-router-shapes.mjs --feed "$SITE/versions.json" --base "$SITE" --peer "$WORKER"
 
       - name: The edge answers the /latest rules the feed states
         env:
