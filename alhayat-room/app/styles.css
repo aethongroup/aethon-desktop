@@ -1691,3 +1691,12 @@ html[data-theme="light"] .banner .go, html[data-theme="light"] [data-btns="5"] .
   .ws-new .ws-name{flex:1 1 auto;min-width:96px}
   .ws-new .btn-sm{padding:4px 10px}
 }
+
+/* ---------- the sheets in the day theme ----------
+   .modal-in is painted rgba(22,30,40,.97) for the night theme, and the day theme had no override for it, so a sheet
+   opened on the light page was a dark slab with a dark backdrop - measured 2026-12-23 on the avatar sheet at 1440 and
+   at 390: inner rgba(22,30,40,0.97), backdrop rgba(8,14,20,0.66). The day theme paints it as a surface of the page,
+   the way every other pane is painted, and the backdrop as a light scrim rather than a night one. */
+html[data-theme="light"] .modal{background:rgba(31,42,58,.28)}
+html[data-theme="light"] .modal-in{background:#FFFFFF;border:1px solid rgba(31,42,58,.10);
+  box-shadow:0 18px 40px rgba(31,42,58,.18)}
