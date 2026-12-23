@@ -21,7 +21,13 @@ html.sf-on body { background: transparent; }
 body::before {
   content: '';
   position: fixed;
-  inset: -8%;
+  /* not `inset:` - that shorthand is Chrome 87 and the floor is 84 to 86, so on the oldest WebView
+   * these two layers would collapse to nothing and the surface would simply be absent. The four
+   * sides say the same thing in properties the floor has always had. */
+  top: -8%;
+  right: -8%;
+  bottom: -8%;
+  left: -8%;
   z-index: 0;
   pointer-events: none;
   background:
@@ -39,7 +45,10 @@ body::before {
 body::after {
   content: '';
   position: fixed;
-  inset: -14%;
+  top: -14%;
+  right: -14%;
+  bottom: -14%;
+  left: -14%;
   z-index: 0;
   pointer-events: none;
   background:
