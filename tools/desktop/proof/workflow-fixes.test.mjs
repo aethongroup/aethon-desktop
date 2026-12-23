@@ -238,6 +238,18 @@ const read = (rel) => {
     s2 === null ? 'the workflow is gone' : 'the cleanup is gone: the press launch will be inside the a11y launch\'s window');
 }
 
+// N+8. The pair rule pages deep enough to see the build below the to-version.
+//    Added 2026-12-23: cortex-desktop-v5.162.21 was published at 2026-12-21T17:53:32Z and the repo had cut more
+//    than 300 releases since, so a three-page window made pick-pair refuse 5.162.21 -> 5.162.24 with "nothing is
+//    published below 5.162.24" about a build that was published and downloadable.
+{
+  const rel = 'tools/desktop/proof/pick-pair.mjs';
+  const s2 = read(rel);
+  ok(rel + ' - the release window reaches the build below the to-version (2026-12-23)',
+    s2 !== null && /const below = \(\) =>/.test(s2) && /page <= 12/.test(s2) && /if \(toVersion && below\(\)\) break;/.test(s2),
+    s2 === null ? 'pick-pair is gone' : 'the fixed window is gone: a pair whose from-build is far back will be refused as unpublished');
+}
+
 if (failures) {
   console.log('\n' + failures + ' fix(es) are gone from the tree. Each line above names the commit that put it there and why it exists; restore it rather than deleting the check.');
   process.exit(1);

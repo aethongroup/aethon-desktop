@@ -95,9 +95,15 @@ async function feedVersionFor(slug) {
   return String(doc.version || '');
 }
 
-async function publishedVersionsFor(repo, family, token) {
+// HOW DEEP TO PAGE. Releases come newest-first, so the first page that carries a Windows build below the to-version
+// already contains every build above it - the newest below is the highest of the ones seen. Stopping at a fixed
+// three pages missed cortex-desktop-v5.162.21 (published 2026-12-21T17:53:32Z) on 2026-12-23, because the repo had
+// cut more than 300 releases since; the sweep then refused 5.162.21 -> 5.162.24 with "nothing is published below
+// 5.162.24" about a build that was published and downloadable. So the loop stops when it has what it needs.
+async function publishedVersionsFor(repo, family, token, toVersion) {
   const out = [];
-  for (let page = 1; page <= 3; page += 1) {
+  const below = () => out.some((v) => compareVersions(v, toVersion) < 0);
+  for (let page = 1; page <= 12; page += 1) {
     const url = `https://api.github.com/repos/${repo}/releases?per_page=100&page=${page}`;
     const r = await fetch(url, {
       headers: {
@@ -119,6 +125,7 @@ async function publishedVersionsFor(repo, family, token) {
       out.push(String(rel.tag_name).slice(prefix.length));
     }
     if (batch.length < 100) break;
+    if (toVersion && below()) break;
   }
   return out;
 }
@@ -135,7 +142,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const slug = family.replace(/-desktop$/, '');
   try {
     const feedVersion = await feedVersionFor(slug);
-    const published = await publishedVersionsFor(repo, family, process.env.GITHUB_TOKEN || process.env.GH_TOKEN);
+    const published = await publishedVersionsFor(repo, family, process.env.GITHUB_TOKEN || process.env.GH_TOKEN, to);
     const verdict = pickPair({ feedVersion, published, fromVersion: from, toVersion: to });
     if (verdict.ok) {
       console.log('OK: ' + verdict.reason);
