@@ -418,8 +418,15 @@ jobs:
             Write-Host "::error::COULD-NOT-RUN: press mode '${{ inputs.press }}' is not one the press script accepts ($($accepted -join ', '))"
             exit 3
           }
-          $p = Start-Process -FilePath $env:APPEXE -ArgumentList '--remote-debugging-port=9222' -PassThru
-          Write-Host ("launched pid {0} with a debugging port, so the app can be asked what it is showing" -f $p.Id)
+          # THE APP'S STDOUT IS THE ONE THING TWO RUNS COULD NOT TELL US. Start-Process without a redirect throws
+          # it away, so a line the app printed to its own console - the GPU rescue prints one - existed nowhere a
+          # reader could reach, and "no rescue line in the log" was read as "no rescue". Both streams are kept now.
+          $appOut = Join-Path $env:RUNNER_TEMP 'app-stdout.txt'
+          $appErr = Join-Path $env:RUNNER_TEMP 'app-stderr.txt'
+          "APP_STDOUT=$appOut" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "APP_STDERR=$appErr" | Out-File -FilePath $env:GITHUB_ENV -Append
+          $p = Start-Process -FilePath $env:APPEXE -ArgumentList '--remote-debugging-port=9222' -PassThru -RedirectStandardOutput $appOut -RedirectStandardError $appErr
+          Write-Host ("launched pid {0} with a debugging port, so the app can be asked what it is showing; its stdout is {1}" -f $p.Id, $appOut)
           # The app's own data directory is created when the app first runs, not by the installer, so
           # nothing here predicts its name: the script finds update.log by looking under %APPDATA% and
           # writes UPDATELOG for the steps after this one.
@@ -539,6 +546,46 @@ jobs:
           if ($log -and (Test-Path -LiteralPath $log)) { Get-Content -LiteralPath $log | ForEach-Object { Write-Host ("  " + $_) } }
           else {
             Write-Host "COULD-NOT-READ: this run has no update.log to print - the installed from-build keeps none, or the press ended before one was written. Nothing here is a verdict about whether the app updates; the version below is."
+          }
+          # ---- THE RESCUE PATH, READ RATHER THAN ASSUMED ----
+          # A relaunch a second or two after an offer can only come from aethonRescue: app.relaunch appears once in
+          # main.js, and its only other caller is a 90-second no-first-frame timer. The rescue writes gpu-rescue.log
+          # (and a gpu-rescue.txt marker) into the app's userData, and until this block existed that text went to a
+          # file nobody read - so the absence of a rescue line in update.log proved nothing. Three answers are kept
+          # apart here: the file is not there, the file is there and empty, and the file is there and could not be
+          # read - and the last one is COULD-NOT-RUN, because a read that failed is not a finding of absence.
+          $udDir = ''
+          if ($log) { $udDir = Split-Path -Parent $log }
+          if ($udDir) {
+            Write-Host "--- the app's userData directory ($udDir)"
+            $entries = @(Get-ChildItem -LiteralPath $udDir -Force -ErrorAction SilentlyContinue)
+            if ($entries.Count -eq 0) { Write-Host "  the directory listing returned nothing: empty, or unreadable" }
+            else { $entries | ForEach-Object { Write-Host ("  {0}  {1} bytes  {2}" -f $_.Name, $_.Length, $_.LastWriteTime) } }
+          } else { Write-Host "--- the app's userData directory is unknown this run (no update.log was found), so it could not be listed" }
+          $rescueErr = ''
+          $rescues = @()
+          try { $rescues = @(Get-ChildItem $env:APPDATA -Filter 'gpu-rescue.*' -Recurse -File -ErrorAction Stop) }
+          catch { $rescueErr = $_.Exception.Message }
+          if ($rescueErr) {
+            Write-Host ("::error::COULD-NOT-RUN: the search for gpu-rescue.* under %APPDATA% failed (" + $rescueErr + "), so whether this run took the rescue path is UNKNOWN - not absent.")
+          } elseif ($rescues.Count -eq 0) {
+            Write-Host "--- gpu-rescue.log: NOT PRESENT. No gpu-rescue.log and no gpu-rescue.txt exists anywhere under %APPDATA%, so this run took no rescue path."
+          } else {
+            foreach ($r in $rescues) {
+              Write-Host ("--- " + $r.FullName + " (" + $r.Length + " bytes)")
+              if ($r.Length -eq 0) { Write-Host "  the file exists and is empty: the app created it and wrote no line"; continue }
+              $read = ''
+              try { $read = (Get-Content -LiteralPath $r.FullName -Raw -ErrorAction Stop) } catch { $read = $null; $readErr = $_.Exception.Message }
+              if ($null -eq $read) { Write-Host ("::error::COULD-NOT-RUN: " + $r.FullName + " exists and could not be read (" + $readErr + "), so what it says is unknown - not absent.") }
+              else { $read -split "`n" | ForEach-Object { Write-Host ("  " + $_) } }
+            }
+          }
+          foreach ($pair in @(@('stdout', $env:APP_STDOUT), @('stderr', $env:APP_STDERR))) {
+            $name = $pair[0]; $path = $pair[1]
+            if (-not $path) { Write-Host ("--- the app's {0}: this run kept no path for it" -f $name); continue }
+            if (-not (Test-Path -LiteralPath $path)) { Write-Host ("--- the app's {0}: no file was written at {1}, so the app printed nothing there" -f $name, $path); continue }
+            Write-Host ("--- the app's {0} ({1})" -f $name, $path)
+            Get-Content -LiteralPath $path -ErrorAction SilentlyContinue | ForEach-Object { Write-Host ("  " + $_) }
           }
           $v = (Resolve-Install -Product "${{ inputs.label }}").FileVersion
           # Both numbers, because one is ambiguous: "after 1.12.21, expected 1.12.23" reads the same whether
