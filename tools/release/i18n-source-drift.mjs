@@ -37,7 +37,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const BASE = path.join(root, 'tools/release/i18n-source-baseline.json');
@@ -87,14 +87,14 @@ function packsFromDir(dir) {
   }
   return Object.keys(out).length ? out : null;
 }
-function packsFromGit(rev, tree) {
+function packsFromGit(rev, tree, cwd = root) {
   let listing;
-  try { listing = execFileSync('git', ['ls-tree', '--name-only', `${rev}:${tree}`], { cwd: root, encoding: 'utf8' }); } catch { return null; }
+  try { listing = execFileSync('git', ['ls-tree', '--name-only', `${rev}:${tree}`], { cwd, encoding: 'utf8' }); } catch { return null; }
   const out = {};
   for (const f of listing.split('\n').map((s) => s.trim()).filter(Boolean)) {
     const code = f.replace(/\.(json|js)$/, '');
     if (!CODE.test(code) || !/\.(json|js)$/.test(f)) continue;
-    try { const raw = execFileSync('git', ['show', `${rev}:${tree}/${f}`], { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }); const j = parse(f, raw); if (j && typeof j === 'object') out[code] = j; } catch { /* unreadable */ }
+    try { const raw = execFileSync('git', ['show', `${rev}:${tree}/${f}`], { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }); const j = parse(f, raw); if (j && typeof j === 'object') out[code] = j; } catch { /* unreadable */ }
   }
   return Object.keys(out).length ? out : null;
 }
@@ -174,11 +174,50 @@ if (has('seed') || has('update')) {
   const base = loadBase();
   const rev = has('seed') ? String(flag('from') || '') : null;
   if (has('seed') && !rev) { console.error('COULD-NOT-RUN: --seed needs --from <rev>'); process.exit(3); }
+  /* A TREE THAT LIVES IN ANOTHER REPOSITORY HAS A COMMIT TOO, AND IT IS NOT THIS ONE. A product whose packs are
+     checked out at site-repo/ on a runner cannot be seeded from this repository's history: git here has never seen
+     those objects, so the only honest choices were to record a commit that does not contain the tree or to write
+     the entry by hand. --from-repo names a checkout of the owning repository, the packs are read from its history,
+     and the entry records which repository its from_commit belongs to. */
+  const fromRepo = String(flag('from-repo') || '').trim();
+  /* The path inside that repository, which is not the path the baseline keys the entry by: a runner checks the
+     owning repository out at site-repo/, so the key is site-repo/lang while the tree in that repository is lang.
+     Conflating the two read nothing and seeded nothing (measured 2026-12-23), which is why they are separate. */
+  const fromPath = String(flag('from-path') || '').trim();
+  /* THE COMMIT A TREE'S DRIFT IS MEASURED FROM BELONGS TO THE REPOSITORY THAT HOLDS THE TREE, and a tree in another
+     repository has no commit in this one. Measured 2026-12-23: ORBIT's packs live in aethongroup/orion-web, so
+     --from <rev> resolved nothing here, the seed read zero trees and wrote a history row anyway. The fix is not a
+     fallback to the working tree - an entry that says "working tree" has no origin at all - it is to resolve the
+     revision where the tree actually lives and record which repository the commit belongs to, because a bare SHA
+     from the wrong history is the ambiguity that produced the stale pins this lane has been unpicking all night.
+     --from-repo takes either owner/name (fetched into a temporary bare clone) or a path to a checkout. */
+  const resolveRepo = (spec) => {
+    if (!spec) return { dir: root, name: '' };
+    if (/^[\w.-]+\/[\w.-]+$/.test(spec) && !fs.existsSync(spec)) {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'drift-repo-'));
+      const clone = spawnSync('git', ['clone', '--bare', '--quiet', 'https://github.com/' + spec + '.git', dir], { encoding: 'utf8' });
+      if (clone.status !== 0) { console.error(`COULD-NOT-RUN: --from-repo ${spec} could not be fetched (${(clone.stderr || '').trim().split('\n').pop() || 'git clone failed'}), so nothing was read and no entry was written`); process.exit(3); }
+      return { dir, name: spec };
+    }
+    if (!fs.existsSync(spec)) { console.error(`COULD-NOT-RUN: --from-repo ${spec} is neither owner/name nor a path that exists, so nothing was read and no entry was written`); process.exit(3); }
+    const probe = spawnSync('git', ['-C', spec, 'rev-parse', '--git-dir'], { encoding: 'utf8' });
+    if (probe.status !== 0) { console.error(`COULD-NOT-RUN: --from-repo ${spec} is not a git checkout, so nothing was read and no entry was written`); process.exit(3); }
+    const remote = spawnSync('git', ['-C', spec, 'config', '--get', 'remote.origin.url'], { encoding: 'utf8' });
+    return { dir: spec, name: (remote.status === 0 && String(remote.stdout).trim()) || spec };
+  };
+  const repo = resolveRepo(fromRepo);
+  const fromRepoName = repo.name;
+  if (fromRepo) {
+    if (!rev) { console.error('COULD-NOT-RUN: --from-repo names another repository, so the commit to record must be named with --from <rev> in that repository'); process.exit(3); }
+    /* A REVISION THAT DOES NOT RESOLVE THERE IS EXIT 3 AND NO ENTRY, never a fallback to the working tree. */
+    const probe = spawnSync('git', ['-C', repo.dir, 'rev-parse', '--verify', '--quiet', String(rev) + '^{commit}'], { encoding: 'utf8' });
+    if (probe.status !== 0) { console.error(`COULD-NOT-RUN: ${fromRepoName} has no commit ${rev}, so nothing was read and no entry was written`); process.exit(3); }
+  }
   const trees = treesArg.length ? treesArg : Object.keys(base.trees || {});
   if (!trees.length) { console.error('COULD-NOT-RUN: no trees: pass --tree, or seed a baseline that names them'); process.exit(3); }
   let written = 0;
   for (const tree of trees) {
-    const packs = rev ? packsFromGit(rev, tree) : packsFromDir(path.join(root, tree));
+    const packs = rev ? packsFromGit(rev, fromRepo ? (fromPath || tree) : tree, repo.dir) : packsFromDir(path.join(root, tree));
     if (!packs) { console.error(`could not read ${tree}${rev ? ' at ' + rev : ''}; it keeps its baseline entry unchanged`); continue; }
     const { keys } = sourceOf(packs);
     const prev = (base.trees[tree] && base.trees[tree].keys) || {};
@@ -186,10 +225,15 @@ if (has('seed') || has('update')) {
     for (const k of keys) keysOut[k] = prev[k] || TODAY;
     const gained = keys.filter((k) => !(k in prev)).length;
     const lost = Object.keys(prev).filter((k) => !keys.includes(k)).length;
-    base.trees[tree] = { since: TODAY, from_commit: rev || 'working tree', keys: keysOut };
-    console.log(`${tree}: ${keys.length} keys (+${gained} -${lost})${rev ? ' at ' + rev : ''}`);
+    base.trees[tree] = { since: TODAY, from_commit: rev || 'working tree', ...(fromRepo ? { from_repo: fromRepoName } : {}), keys: keysOut };
+    console.log(`${tree}: ${keys.length} keys (+${gained} -${lost})${rev ? ' at ' + rev : ''}${fromRepo ? ' in ' + fromRepoName : ''}`);
     written += 1;
   }
+  /* A SEED THAT READ NOTHING MUST NOT RECORD A DECISION. This wrote the baseline and appended the history entry
+     whether or not a single tree was read: measured 2026-12-23, a seed whose path was wrong printed "baseline
+     written (0 tree(s))" and left a history row saying a person had decided something. A decision row with no
+     measurement behind it is the same defect as a green gate over an empty queue. */
+  if (!written) { console.error('COULD-NOT-RUN: no tree was read, so the baseline was not written and no history entry was made'); process.exit(3); }
   base.history = [...(base.history || []), { at: TODAY, why, from: rev || 'working tree' }];
   fs.writeFileSync(BASE, JSON.stringify(base, null, 1) + '\n');
   console.log(`baseline written: ${BASE} (${written} tree(s)); why: ${why}`);
