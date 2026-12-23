@@ -595,6 +595,28 @@ jobs:
           echo "assert-pages-api: exit $API_RC after $i sample(s)"
           [ "$API_RC" = '0' ] || { echo "RED: /api/health did not answer as data after $i samples over ~$((i*6))s (exit $API_RC), so the Functions bundle did not publish or the site answered its own HTML"; exit "$API_RC"; }
 
+      - name: The host serves the files this deploy built
+        timeout-minutes: 12
+        if: inputs.publish == 'true'
+        shell: bash
+        # THE STEPS ABOVE PROVE THE DOCUMENTS, NOT THE TREE. build.json, version.json, the page's meta and
+        # /api/health all agree, and every other file in /tmp/stage/public could still have been uploaded
+        # truncated, swapped or half-copied and this job would be green: the documents are four files out of
+        # a tree a browser loads. tools/release/served-files.mjs is the read-back the nur, cortex, ident,
+        # lucid and almahdy deploys already run - it asks the host for each file in the tree this run staged
+        # and compares sha256, and its exit code keeps 3 (could not read) and 4 (nothing to compare) distinct
+        # from 1 (wrong bytes) through gate-exit.sh, so none of them arrives as a green.
+        run: |
+          set -uo pipefail
+          if [ "${{ inputs.branch }}" = 'main' ]; then BASE=https://aethonforge.pages.dev; else BASE="https://${{ inputs.branch }}.aethonforge.pages.dev"; fi
+          node "$GITHUB_WORKSPACE/tools/release/served-files.mjs" --self-test
+          set +e
+          node "$GITHUB_WORKSPACE/tools/release/served-files.mjs" --base "$BASE" --root /tmp/stage/public --all --wait 120 --interval 10 > /tmp/served-forge.log 2>&1
+          RC=$?
+          set -e
+          tail -40 /tmp/served-forge.log
+          bash "$GITHUB_WORKSPACE/tools/release/gate-exit.sh" "the deployment's file read-back" "$RC" /tmp/served-forge.log
+
       - name: Record it, so provenance can trace this surface to this run
         # ALWAYS, and the reason is measured: on 2026-12-18 run 50267675462 published forge 1.0.46 at 09:39 and
         # went red on the readback that read the host too early. This step sits after that readback, so the record
