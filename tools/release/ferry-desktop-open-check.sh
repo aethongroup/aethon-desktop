@@ -230,7 +230,23 @@ if [ "$SHA" = yes ]; then
         case "$DECL" in
           COULD-NOT-RUN*) echo "note: $DECL - the engine rows will be read from the caller's inputs instead";;
           '') ENGINE_DECLARED=no ;;
-          *) ENGINE_DECLARED=yes; echo "the package declares an engine: $DECL" ;;
+          *)
+            ENGINE_DECLARED=yes
+            echo "the package declares an engine: $DECL"
+            # AND THE PACKAGE HAS TO CARRY IT. ferry-v0.1.20 declared nothing and shipped nothing, so no
+            # engine started on any desktop platform and the app opened a window around an empty origin.
+            # A declared engine that is absent is a packaging defect, and it is caught here on the tree -
+            # before anything is launched, so the failure names the missing file instead of a timeout.
+            PKG_ENGINE_DIR="$(dirname "$BIN")/resources/engine"
+            ENTRY_REL=$(printf '%s' "$DECL" | sed 's#^\./##')
+            if [ ! -e "$PKG_ENGINE_DIR/$ENTRY_REL" ]; then
+              echo "FAIL: the package declares engine $DECL and does not carry it: $PKG_ENGINE_DIR/$ENTRY_REL is not on disk. The app would open a window with no engine behind it."
+              ls -la "$(dirname "$BIN")/resources" 2>/dev/null | sed 's/^/  /' || true
+              exit 1
+            fi
+            echo "the package carries its declared engine at $PKG_ENGINE_DIR/$ENTRY_REL"
+            ;;
+        esac
         esac
       fi
       ;;
