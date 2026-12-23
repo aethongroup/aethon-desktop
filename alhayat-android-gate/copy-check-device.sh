@@ -121,9 +121,17 @@ def js(expr, awaitp=False):
     r = c("Runtime.evaluate", {"expression": expr, "awaitPromise": awaitp, "returnByValue": True})
     return r.get("result", {}).get("result", {}).get("value")
 
+# A COLD APP SITS ON THE DOOR, AND THE DOOR HAS NO LESSON ON IT. The first run of this check attached to the
+# socket and found no copy button for exactly that reason: nothing had ever given the app a name, so it drew
+# the door. A name in local storage is what the app reads at boot; it creates no account and signs nobody in,
+# because the sign-in only happens when the door's button is pressed and this check never presses it.
+js("localStorage.setItem('ah.name', JSON.stringify('اختبار')); 1")
+c("Page.reload", {"ignoreCache": False})
+time.sleep(6)
+
 # land on the lesson that carries example blocks, then read what the page itself holds
 js("location.hash = '#/lesson/e1'; 'routed'")
-time.sleep(3)
+time.sleep(4)
 n = js("document.querySelectorAll('.cp').length")
 if not n:
     print("NO-BUTTON"); sys.exit(3)
