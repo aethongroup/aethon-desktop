@@ -83,6 +83,37 @@ const read = (rel) => {
       : 'the branch is there but does not exit 3');
 }
 
+// 4. A BUILD RECORD NAMES THE TREE THE LEG BUILT, NOT THE COMMIT THE DISPATCH CAME FROM.
+//    Introduced cdaa9ec2a, after ferry-v0.1.20 built both legs and was refused twice by finalize: the tag
+//    named 966c5d069, the windows build record said f3909f3e, and both were true of different commits -
+//    github.sha is the CALLER's commit inside a reusable workflow, and the caller was main while the tree
+//    was the tagged commit. A release that describes a tree it did not build is the same defect as a leg
+//    that runs a stale tool and a tag that no longer matches the branch: three ways for the record to lie.
+//    This is the check the writer cannot outlive: every build record must be written from BUILT_SHA, and
+//    every leg that builds must resolve its own HEAD and export it.
+{
+  const rel = '.github/workflows/desktop-release.yml';
+  const s = read(rel);
+  // The records a leg writes about itself: anything that names a commit in a file it attaches.
+  const writers = s ? [...s.matchAll(/printf[^\n]*at commit %s[^\n]*\n/g)].map((m) => m[0]) : [];
+  const bad = writers.filter((line) => !line.includes('BUILT_SHA'));
+  ok(rel + ' - every build record is written from the leg\'s own HEAD (cdaa9ec2a)',
+    !!s && writers.length >= 1 && bad.length === 0,
+    !s ? 'file is gone'
+      : writers.length === 0 ? 'no build-record writer was found at all, so this check cannot see one'
+        : bad.length + ' writer(s) still name a commit that is not BUILT_SHA: ' + bad.join(' | ').slice(0, 300));
+  // ...and the export it reads has to exist in every leg that resolves its HEAD for the record. The step
+  // named "The commit this platform was built from" is where each leg does that, so that is what is read:
+  // a writer reading a variable nobody sets falls back to $GITHUB_SHA and is right only by accident.
+  const legs = s ? (s.match(/- name: The commit this platform was built from/g) || []).length : 0;
+  const exported = s
+    ? (s.match(/- name: The commit this platform was built from[\s\S]{0,2500}?BUILT_SHA=\$SHA/g) || []).length
+    : 0;
+  ok(rel + ' - each leg that resolves its HEAD exports BUILT_SHA (cdaa9ec2a)',
+    legs >= 1 && exported === legs,
+    exported + ' of ' + legs + ' build-commit step(s) export BUILT_SHA: a leg that resolves HEAD without exporting it leaves the record to guess');
+}
+
 if (failures) {
   console.log('\n' + failures + ' fix(es) are gone from the tree. Each line above names the commit that put it there and why it exists; restore it rather than deleting the check.');
   process.exit(1);

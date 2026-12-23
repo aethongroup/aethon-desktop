@@ -5687,3 +5687,44 @@ main. A dispatch from a product branch (ferry) is refused before a single step r
 after it starts, the log blob does not exist, and the only thing GitHub says is "BlobNotFound". Nothing is wrong
 with the workflow and the policy should not be loosened; the input exists for this. If the commit you want
 predates a bump, re-dispatch against the bumped commit rather than editing anything.
+
+## A tag freezes the tree, and a build record must name the tree it built (2026-12-23)
+
+Two more ways for a release to describe a tree it did not build, both found on one cut of FERRY 0.1.20 - and
+both are facts about the release rather than steps to remember.
+
+**A tag minted by one leg freezes the tree for that version.** The phone leg published into the draft and minted
+`ferry-v0.1.20` at `966c5d069`. Twenty minutes later a commit landed on the ferry branch, and every later
+desktop dispatch built the branch tip `630228cad` while the tag still named `966c5d069`. Finalize refused,
+correctly: "FAIL: ferry-v0.1.20 already names 966c5d069..., and this job built 630228cad.... The release would
+publish a package built from one tree under a tag that names another." Nothing was published, and nothing should
+have been. So: once a tag exists, nothing may push to the product branch for that version, and the leg that
+mints it should refuse when the branch tip is not the commit the release will build. When the tag is already
+minted and the branch has moved, the release is cut from the tagged commit - the workflow's own tree check says
+so: source_ref "may also be a commit, which is how a release is cut from the exact commit a previous run
+measured after the branch has moved on."
+
+**A build record that names the caller's commit is a lie that only shows when the two differ.** The windows leg
+writes `<stem>-windows.build.txt` with the commit it was built from, and it wrote `$GITHUB_SHA` - which inside a
+reusable workflow is the CALLER's commit, not the tree the leg checked out. Every earlier cut was dispatched from
+the product's own branch, where the two are the same commit, so the defect was invisible until a dispatch from
+main (which is what makes the harness main's). It said "at commit f3909f3e" about bytes built from 966c5d069,
+and the provenance step refused the release. Each leg already resolves its own HEAD for the source-commit
+artifact; it exports it as `BUILT_SHA` now, and `tools/desktop/proof/workflow-fixes.test.mjs` fails on the push
+that puts `$GITHUB_SHA` back into a build record.
+
+With the stale tool (a leg reading its checks out of the tree it checks) that is three shapes of one mistake: a
+release describing a tree that is not the one it built. The test for all three is the same question - which
+commit is this artefact's own account of itself, and is it the one the tag names?
+
+## A gate's documentation is part of the gate (2026-12-23)
+
+publish-platforms.sh carried a header saying "A release MAY go public while a platform is missing ... only when
+the release's own platform-set block names exactly the platforms that are missing", and the workflow step that
+calls it said the same thing. The body had removed that route on 2026-12-19 for a good reason, and nobody
+corrected the two descriptions. So a cut made on the platforms that can build - which, with no Intel runner
+offered, is every desktop cut - had nowhere to go, and the lane spent a night rebuilding a release that could
+never publish. The route exists now as one flag, `--allow-missing`, taken from the dispatcher's own input and
+published only when it names exactly the gap the assets show. The rule: when a gate stops accepting something,
+the sentence that says it accepts it is part of the change, or the next reader will rebuild a release against a
+door that is not there.
