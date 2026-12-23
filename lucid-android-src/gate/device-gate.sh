@@ -92,6 +92,20 @@ last_kill() { adb_t logcat -d 2>/dev/null | grep "Killing .*$PKG" | tail -1 | se
 # identical and they are different facts: a crash is the build's (exit 1), a guest that will not bring the app
 # forward measured nothing at all (exit 78, NOT RUN). The only thing that separates them is the crash in the log.
 crashed() { adb_t logcat -d 2>/dev/null | grep -A2 'FATAL EXCEPTION' | grep -q "$PKG"; }
+# WHAT THE BUFFER ACTUALLY HELD, WHEN THE PROBE FINDS NOTHING. "The page logged no click" says nothing about the
+# page until you know whether the buffer had anything in it at all. On 2026-12-23 three runs refused the send
+# with that sentence while the artifact logcat was 299 lines for a three and a half minute run, where an earlier
+# run's gate log was 19,168 - so the refusal may have been the capture rather than the page. This prints the
+# size of what was read, whether the page's console is in it at all, and the last few lines, so the next run
+# answers that question from its own log instead of another night of theories.
+logcat_window() { # what
+  local dump n cons tail3
+  dump=$(adb_t logcat -d 2>/dev/null || true)
+  n=$(printf '%s\n' "$dump" | wc -l | tr -d ' ')
+  cons=$(printf '%s\n' "$dump" | grep -cE 'Capacitor/Console|chromium' || true)
+  tail3=$(printf '%s\n' "$dump" | grep -vE '^(-|$)' | tail -3 | cut -c1-150 | tr '\n' '|')
+  echo "    ${1}: the logcat buffer held ${n} line(s), ${cons} of them from the page's console; last 3: ${tail3:-<empty>}"
+}
 
 # No tap is dispatched without the app owning the foreground at that instant. A blind tap is how a gate
 # walks out of the app and then measures the browser: on 2026-12-12 a composer tap landed on the Privacy link
@@ -131,6 +145,7 @@ EOF
     # reported, and the state of the screen decides.
     TAPS_UNSEEN=$((TAPS_UNSEEN+1))
     echo "tap ${what}: screen ${sx},${sy} (page ${x},${y} + origin ${ox:-0},${oy:-0}) reached NOTHING - the page logged no click, which this app cannot do without a WebChromeClient, so the screen's own state is what decides whether the tap landed"
+    logcat_window "tap ${what}"
   fi
   return 0
 }
@@ -729,6 +744,7 @@ PYB
         *sendBtn*|*tag=send*)
           note "the page says the tap reached the send control: ${_send_hit}" ;;
         *)
+          logcat_window "the send tap"
           echo "COULD-NOT-RUN: the frame holds two equally accent-filled controls in the composer row, and the page did not name the control the tap reached (${_send_hit:-no click probe in the log}), so this gate cannot say which is the send button; nothing below is evidence about the build"
           HARNESS=1
           return 1 ;;
@@ -771,6 +787,10 @@ PYB
 # guest that never finishes booting. A real run never sets this, so nothing about a real run changes.
 if [ "${GATE_LIB_ONLY:-}" = 1 ]; then return 0 2>/dev/null || exit 0; fi
 
+# A BIGGER LOG BUFFER BEFORE ANYTHING IS DRIVEN. The artifact this gate uploads is a `logcat -d` taken at the
+# end, and on 2026-12-23 it held 299 lines for a three and a half minute run: Chromium is chatty enough to roll
+# the default buffer, so the evidence a reader downloads was mostly gone. 16M holds the whole run.
+adb_t logcat -G 16M >/dev/null 2>&1 && echo "=== logcat buffer raised to 16M for this run" || echo "=== the logcat buffer could not be raised; the artifact may be a window rather than the run"
 echo "=== 1. the file being installed"; elapsed
 ls -l "$APK"
 sha256sum "$APK"
