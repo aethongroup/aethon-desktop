@@ -14,6 +14,13 @@
  * newest family per product is judged;
  * older tags are history, and a check that reports every historical tag red is noise nobody reads.
  *
+ * Only PUBLISHED releases are judged. A draft is a release mid-cut: the fleet creates one, uploads to it, and
+ * publishes it last, and tools/release/annotate-platforms.sh writes the platform-set block during that publish
+ * step - so a draft is a release nobody can download, whose account of itself is not written yet. Judging one is
+ * how LUCID went red on lucid-desktop-v1.10.142, a draft with six assets and a body of 257 characters, every six
+ * hours while its cut was in progress. When the newest version is a draft the line says so, because a product
+ * that stops publishing must not look the same as one that is merely mid-cut.
+ *
  * Exit codes are the fleet's: 0 every declared family complete, 1 a family is short (product, version, platform
  * and asset named), 3 nothing failed but a family could not be read - which is never a pass.
  *
@@ -112,14 +119,28 @@ async function judge(ctx, fam) {
     if (foundHere) matched = true;
     if (batch.length < 100) break;
   }
+  const published = releases.filter((rel) => rel.draft !== true);
   const versions = [];
-  for (const rel of releases) {
+  for (const rel of published) {
     const v = versionOf(rel.tag_name || '', fam.tags);
     if (v) versions.push(v);
   }
-  if (!versions.length) return { product: fam.product, verdict: 'could-not-run', line: `${fam.product}: no release in ${fam.repo} matches any declared tag pattern (${fam.tags.join(', ')}) - the declaration and the repository disagree` };
+  /* The newest version anyone can download, and separately the newest one that exists only as a draft. */
+  const draftVersions = [];
+  for (const rel of releases) {
+    if (rel.draft !== true) continue;
+    const v = versionOf(rel.tag_name || '', fam.tags);
+    if (v) draftVersions.push(v);
+  }
+  const newestDraft = draftVersions.length ? draftVersions.sort(cmp).pop() : null;
+  const draftTags = newestDraft ? releases.filter((rel) => rel.draft === true && versionOf(rel.tag_name || '', fam.tags) === newestDraft).map((rel) => rel.tag_name).sort().join(' + ') : '';
+  if (!versions.length) {
+    const tail = newestDraft ? ` (${newestDraft} exists only as a draft: ${draftTags})` : '';
+    return { product: fam.product, verdict: 'could-not-run', line: `${fam.product}: no published release in ${fam.repo} matches any declared tag pattern (${fam.tags.join(', ')})${tail} - nothing is served, so there is no published family to judge` };
+  }
   const newest = versions.sort(cmp).pop();
-  const family = releases.filter((rel) => versionOf(rel.tag_name || '', fam.tags) === newest);
+  const family = published.filter((rel) => versionOf(rel.tag_name || '', fam.tags) === newest);
+  const draftNote = newestDraft && cmp(newestDraft, newest) > 0 ? `; the newer ${newestDraft} is a draft (${draftTags}) and is not judged until it publishes` : '';
   const names = new Set();
   for (const rel of family) for (const a of rel.assets || []) names.add(a.name);
   const declaredBy = new Map();
@@ -138,10 +159,10 @@ async function judge(ctx, fam) {
   const said = accounted.length ? `; declared missing by the release itself: ${accounted.map((a) => `${a.platform} (${a.asset}, ${a.tag})`).join('; ')}` : '';
   if (missing.length) {
     const listed = missing.map((m) => `${m.platform}: ${m.asset}`).join('; ');
-    return { product: fam.product, verdict: 'red', line: `${fam.product} ${newest} is short its family - missing ${listed} (family: ${tags}; ${names.size} asset(s) present)${said}` };
+    return { product: fam.product, verdict: 'red', line: `${fam.product} ${newest} is short its family - missing ${listed} (family: ${tags}; ${names.size} asset(s) present)${said}${draftNote}` };
   }
   const complete = accounted.length ? `is complete for what it declares - ${Object.keys(fam.assets).join(', ')} all present or declared missing across ${tags} (${names.size} asset(s) counted)` : `is complete: ${Object.keys(fam.assets).join(', ')} all present across ${tags} (${names.size} asset(s) counted)`;
-  return { product: fam.product, verdict: 'pass', line: `${fam.product} ${newest} ${complete}${said}` };
+  return { product: fam.product, verdict: 'pass', line: `${fam.product} ${newest} ${complete}${said}${draftNote}` };
 }
 
 /* ---------- self-test: every verdict, from planted facts, no network ---------- */
@@ -165,6 +186,12 @@ function selfTest() {
     { product: 'HALFBLOCK', repo: 'half/r', tags: ['l-v{v}'], assets: { linux: ['l-{v}.AppImage'], mac: ['l-{v}.dmg'] } },
     /* A declaration never overrides a file: the body says mac is missing and the dmg is on the release anyway. */
     { product: 'DECLAREDBUTPRESENT', repo: 'declpresent/r', tags: ['l-v{v}'], assets: { linux: ['l-{v}.AppImage'], mac: ['l-{v}.dmg'] } },
+    /* LUCID's shape on 2026-12-23: the published family is complete, and the newest version is a draft mid-cut
+       with its mac legs not uploaded yet. A draft is not judged, and the line says it exists. */
+    { product: 'DRAFTNEWEST', repo: 'draftnewest/r', tags: ['l-v{v}'], assets: { linux: ['l-{v}.AppImage'], mac: ['l-{v}.dmg'] } },
+    /* The other end of the same rule: nothing is published at all. That is not a pass and not a red - it is
+       nothing served yet, and the line has to say which draft is the reason. */
+    { product: 'DRAFTRONLY', repo: 'draftonly/r', tags: ['l-v{v}'], assets: { linux: ['l-{v}.AppImage'] } },
     /* The family sits on page 2, behind a full page of another product's releases. */
     { product: 'PAGED', repo: 'paged/r', tags: ['pg-v{v}'], assets: { linux: ['pg-{v}.AppImage'] } }
   ];
@@ -208,6 +235,17 @@ function selfTest() {
             'LUCID desktop 1.0.0.', '', '<!-- platform-set:start -->', '- **mac: MISSING** (dmg not on the release)' ].join('\n') }
         ] };
       }
+      if (url.includes('draftnewest/r')) {
+        return { ok: true, status: 200, body: [
+          { tag_name: 'l-v1.0.0', draft: false, assets: [{ name: 'l-1.0.0.AppImage' }, { name: 'l-1.0.0.dmg' }] },
+          { tag_name: 'l-v1.1.0', draft: true, assets: [{ name: 'l-1.1.0.AppImage' }] }
+        ] };
+      }
+      if (url.includes('draftonly/r')) {
+        return { ok: true, status: 200, body: [
+          { tag_name: 'l-v2.0.0', draft: true, assets: [{ name: 'l-2.0.0.AppImage' }] }
+        ] };
+      }
       if (url.includes('declpresent/r')) {
         return { ok: true, status: 200, body: [
           { tag_name: 'l-v1.0.0', assets: [{ name: 'l-1.0.0.AppImage' }, { name: 'l-1.0.0.dmg' }], body: [
@@ -225,7 +263,8 @@ function selfTest() {
   };
   const want = {
     COMPLETE: 'pass', SPLIT: 'pass', SHORT: 'red', UNREADABLE: 'could-not-run', PAGED: 'pass',
-    ANDROIDSPLIT: 'pass', ANDROIDGONE: 'red', DECLARED: 'pass', HALFBLOCK: 'red', DECLAREDBUTPRESENT: 'pass'
+    ANDROIDSPLIT: 'pass', ANDROIDGONE: 'red', DECLARED: 'pass', HALFBLOCK: 'red', DECLAREDBUTPRESENT: 'pass',
+    DRAFTNEWEST: 'pass', DRAFTRONLY: 'could-not-run'
   };
   return { fams, ctx, want };
 }
@@ -252,6 +291,14 @@ async function main() {
     const declLine = (await judge(ctx, fams.find((f) => f.product === 'DECLARED'))).line;
     if (!/declared missing by the release itself: mac/.test(declLine)) { bad++; console.log('FAIL: a release that declares mac missing did not have it named as declared'); }
     if (/missing mac:/.test(declLine)) { bad++; console.log('FAIL: a declared gap was still reported as a plain gap'); }
+    /* A draft is not judged, and it is not silent either: the published family is the verdict, and the draft is
+       named in the same line so a product that stops publishing cannot hide behind "mid-cut". */
+    const draftLine = (await judge(ctx, fams.find((f) => f.product === 'DRAFTNEWEST'))).line;
+    if (!/is a draft/.test(draftLine)) { bad++; console.log('FAIL: a newer draft was not named in the line'); }
+    if (!/DRAFTNEWEST 1\.0\.0 is complete/.test(draftLine)) { bad++; console.log('FAIL: the published family was not the verdict when a newer draft existed'); }
+    const onlyLine = (await judge(ctx, fams.find((f) => f.product === 'DRAFTRONLY')));
+    if (onlyLine.verdict === 'pass') { bad++; console.log('FAIL: a product with nothing published came back as a pass'); }
+    if (!/exists only as a draft/.test(onlyLine.line)) { bad++; console.log('FAIL: a product with nothing published did not say which draft it has'); }
     console.log(bad ? `FAIL: ${bad} planted case(s) did not come back as expected` : 'ok: every planted case came back as expected');
     process.exit(bad ? 1 : 0);
   }
