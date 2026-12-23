@@ -2,6 +2,8 @@
 
 Each line: English // العربي. This file is shown inside the app ("What's new") and used for release notes.
 
+## 2.2.88 - 2026-12-23
+- The update card now asks as a person, so the check that runs when the app starts can no longer hide the offer: opening the app a few seconds after launch used to leave you with no card at all, even though the app knew a newer version was there. // كارت التحديث بقى بيسأل باسم الشخص اللي قدام الشاشة، فالسؤال اللي بيحصل مع بداية التشغيل مبقاش يقدر يخفي العرض: كان بيحصل إنك تفتح التطبيق بعد الثواني الأولى فتلافي مفيش كارت خالص، مع إن التطبيق عارف إن فيه نسخة أحدث.
 ## 2.2.87 - 2026-12-23
 - When you press Update now, the app now writes down what it was asked to do before it does it: the check, the download address, the bytes it received, the checksum, the handover to the installer, and the reason if any of those stops. Until today the record ended at "an update is available", so a press that failed could not be told apart from a press that never arrived. // لما بتدوس تحديث الآن، التطبيق بقى بيكتب عمل إيه قبل ما يعمله: السؤال، وعنوان التحميل، وحجم اللي نزل، والتحقق، وتسليم المثبّت، والسبب لو أي خطوة وقفت. لحد النهارده السجل كان بيقف عند "فيه تحديث متاح"، فمقدرناش نفرّق بين ضغطة فشلت وضغطة ما وصلتش أصلاً.
 - Every way the app closes now leaves a line in that same log, so an app that disappears on its own can be read afterwards instead of guessed at. // كل طريقة التطبيق بيقفل بيها بقت تسيب سطر في نفس السجل، فالتطبيق اللي بيختفي لوحده بقى ينفع يتقري بعد كده بدل التخمين.
