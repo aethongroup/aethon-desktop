@@ -52,7 +52,15 @@ export function compare(app, live) {
   if (app.label && live.label && app.label !== live.label) {
     problems.push(`the app is build ${app.label} and the site is build ${live.label}`);
   }
-  if (live.label && live.swVersion && !live.label.endsWith(live.swVersion)) {
+  /* THE VERSION IS THE CLAIM, NOT THE HASH THAT FOLLOWS IT. A room service worker names its cache
+     `<version>-<hash>` - the live one on 2026-12-23 was 1.5.147-64fa500f - while the page's label carries
+     the version alone (alhayat-room-web-1.5.147). Requiring the label to end with the whole cache name made
+     a page and a worker that agree on 1.5.147 read as "the site disagrees with itself", which is a drift
+     reported by a check that could not see the difference between a version and its digest. The version is
+     the part before the first dash; a page at 1.5.146 against a worker at 1.5.147-... still drifts, and the
+     self-test holds both directions. */
+  const swVersionOnly = live.swVersion ? String(live.swVersion).split('-')[0] : '';
+  if (live.label && swVersionOnly && !live.label.endsWith(swVersionOnly)) {
     problems.push(`the served page calls itself ${live.label} while its service worker says ${live.swVersion}, so the site disagrees with itself`);
   }
 
@@ -144,6 +152,15 @@ function selfTest() {
 
   r = compare(app(), live({ label: 'alhayat-room-web-1.5.39', swVersion: '1.5.40' }));
   ok(r.problems.some((p) => /disagrees with itself/.test(p)), 'a site whose page and service worker disagree is drift');
+
+  // The shape the live site actually serves: a label with the version, a worker cache name with the version
+  // and a content hash. Same version, so no drift - measured 2026-12-23 on run 51323314345.
+  r = compare(app({ label: 'alhayat-room-web-1.5.147' }), live({ label: 'alhayat-room-web-1.5.147', swVersion: '1.5.147-64fa500f' }));
+  ok(!r.problems.some((p) => /disagrees with itself/.test(p)), 'a label and a worker cache name that share a version do not drift');
+
+  // And the other direction still holds with a hash present: 1.5.146 against 1.5.147-... is drift.
+  r = compare(app({ label: 'alhayat-room-web-1.5.147' }), live({ label: 'alhayat-room-web-1.5.146', swVersion: '1.5.147-64fa500f' }));
+  ok(r.problems.some((p) => /disagrees with itself/.test(p)), 'a version behind the worker still drifts when the worker carries a hash');
 
   r = compare(app({ label: null }), live());
   ok(r.problems.some((p) => /packaged page carries no build label/.test(p)), 'an app that cannot name its build is drift');
