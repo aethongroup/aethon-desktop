@@ -2891,7 +2891,19 @@ async function handle(request, env, sentrixCompat) {
       forward.delete("refresh");
       forward.delete("no-cache");
       var forwardQs = forward.toString();
+      /* WHICH DOCUMENT GENERATION ANSWERED, so "the link is behind" and "the link is current" can be told
+         apart by the caller instead of inferred from a version number. Measured 2026-12-23: two observers
+         minutes apart saw /latest/lucid/windows name 1.10.121 and 1.10.139 while /version named 1.10.139
+         throughout - each colo keeps its own copy of the document, and nothing in the answer said which
+         generation it came from. x-dl-source says which READER answered; this says which DOCUMENT.
+         What a caller should expect: the stamp is the generation the row was read from, and a colo may
+         legitimately lag by the row's own lifetime - the same max-age that travels on this redirect, 60 s
+         when the row carries none - so a stamp older than that is lag, and a stamp newer than the document
+         the site publishes is impossible. A caller that needs the newest answer sends ?refresh=1. */
+      var docGen = "";
+      try { var genRead = await documentRows(env, refresh); if (genRead && genRead.doc && genRead.doc.generated) docGen = String(genRead.doc.generated); } catch (e) { docGen = ""; }
       var headers = { ...REDIRECT_CORS, location: latestTarget + (forwardQs ? "?" + forwardQs : ""), "cache-control": refresh ? "no-store" : rowCache, "x-dl-source": reader };
+      if (docGen) headers["x-dl-document-generated"] = docGen;
       return new Response(null, { status: 302, headers: headers });
     }
 
