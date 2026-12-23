@@ -121,6 +121,14 @@ jobs:
             # before and after every tap that is meant to move the app.
             set -e
             mkdir -p frames
+            # THE GUEST'S OWN DIALOGS COME DOWN BEFORE THE APP GOES UP. Measured 2026-12-23 on run 51323633260:
+            # 4-rooms-day and 5-rooms-night were byte-identical and both were Google Photos' "Remember photo
+            # locations?" prompt, which had taken the screen mid-walk - so the theme toggle and every tap after it
+            # landed on a dialog, and the frames were of the guest rather than of the app. A run that photographs
+            # the phone's own furniture is not evidence about the app, and it looks exactly like a pass.
+            adb shell settings put secure user_setup_complete 1 >/dev/null 2>&1 || true
+            adb shell pm disable-user --user 0 com.google.android.apps.photos >/dev/null 2>&1 || true
+            adb shell am force-stop com.google.android.apps.photos >/dev/null 2>&1 || true
             adb install -r "$GITHUB_WORKSPACE/room-debug.apk"
             adb shell pm grant com.alhayat.room android.permission.INTERNET || true
             # The activity is resolved on the device, not named here: this line used to start
