@@ -60,7 +60,36 @@ printf '%s' '{"message":"Not Found"}' > "$TMP/empty.json"
 out=$(bash "$RULE" "$TMP/named.pin" "$TMP/empty.json" 2>&1); rc=$?
 [ $rc -ne 0 ] && printf '%s' "$out" | grep -q 'says nothing about the pin' && echo "ok 9 - an unreadable comparison fails as unread" || { echo "FAIL 9 - a count-less comparison must fail (rc=$rc): $out"; fails=$((fails+1)); }
 
-# 10. the tree's own pin file is judged, and passes: whatever state main is in, the file that ships agrees with the rule.
-bash "$RULE" "$ROOT/tools/release/datum-hub.pin" "$TMP/behind.json" >/dev/null 2>&1 && echo "ok 10 - the committed pin file passes as behind-and-named" || { echo "FAIL 10 - the committed pin file does not pass"; fails=$((fails+1)); }
+# 10. A pin on a named branch passes when it really is that branch's head. This is the shape main chose on
+#     2026-12-23: the page keeps the look the shipped package carries while a fix reaches it from a branch.
+pin_file branchpin "$PIN
+gap: behind aethongroup/datum-hub main - the newer look ships with the next hub version.
+branch: hub/site-flags - the page builds from this branch, and it is folded into main when the next hub version ships."
+cmp_doc diverged2 '{"status":"diverged","ahead_by":8,"behind_by":2,"commits":[]}'
+out=$(bash "$RULE" "$TMP/branchpin.pin" "$TMP/diverged2.json" "$PIN" 2>&1); rc=$?
+[ $rc -eq 0 ] && printf '%s' "$out" | grep -q 'the head of datum-hub branch hub/site-flags' && echo "ok 10 - a pin that is the named branch's head passes" || { echo "FAIL 10 (rc=$rc): $out"; fails=$((fails+1)); }
 
-[ $fails -eq 0 ] && echo "hub-pin-gap: 10 case(s) ok" || { echo "hub-pin-gap: $fails case(s) failed"; exit 1; }
+# 11. A branch that has moved past the pin fails: the page would be built from a commit the branch no longer
+#     points at.
+out=$(bash "$RULE" "$TMP/branchpin.pin" "$TMP/diverged2.json" ffffffffffffffffffffffffffffffffffffffff 2>&1); rc=$?
+[ $rc -ne 0 ] && printf '%s' "$out" | grep -q 'is not the head of datum-hub branch' && echo "ok 11 - a branch that moved past the pin fails" || { echo "FAIL 11 (rc=$rc): $out"; fails=$((fails+1)); }
+
+# 12. A branch pin whose head could not be read is could-not-measure, never a pass and never a failure.
+out=$(bash "$RULE" "$TMP/branchpin.pin" "$TMP/diverged2.json" 2>&1); rc=$?
+[ $rc -eq 3 ] && printf '%s' "$out" | grep -q 'COULD-NOT-MEASURE' && echo "ok 12 - an unreadable branch head is could-not-measure, exit 3" || { echo "FAIL 12 (rc=$rc): $out"; fails=$((fails+1)); }
+
+# 13. Without the branch line the same document is still a failure: the branch shape is declared, not inferred.
+out=$(bash "$RULE" "$TMP/named.pin" "$TMP/diverged2.json" "$PIN" 2>&1); rc=$?
+[ $rc -ne 0 ] && printf '%s' "$out" | grep -q 'unless the pin file names the branch' && echo "ok 13 - a diverged pin with no branch line still fails" || { echo "FAIL 13 (rc=$rc): $out"; fails=$((fails+1)); }
+
+# 14. the tree's own pin file is judged, and passes, in whichever shape it is committed: a branch pin is
+#     judged against its own head, a behind pin against a behind document.
+COMMITTED="$ROOT/tools/release/datum-hub.pin"
+CPIN=$(sed -n '1p' "$COMMITTED" | tr -d ' \r\n')
+if grep -q '^branch:' "$COMMITTED"; then
+  bash "$RULE" "$COMMITTED" "$TMP/diverged2.json" --branch-head "$CPIN" >/dev/null 2>&1 && echo "ok 14 - the committed pin file passes as a branch head" || { echo "FAIL 14 - the committed branch pin does not pass"; fails=$((fails+1)); }
+else
+  bash "$RULE" "$COMMITTED" "$TMP/behind.json" >/dev/null 2>&1 && echo "ok 14 - the committed pin file passes as behind-and-named" || { echo "FAIL 14 - the committed pin file does not pass"; fails=$((fails+1)); }
+fi
+
+[ $fails -eq 0 ] && echo "hub-pin-gap: 14 case(s) ok" || { echo "hub-pin-gap: $fails case(s) failed"; exit 1; }

@@ -1,9 +1,21 @@
 #!/usr/bin/env bash
 # Judge the datum-hub pin against datum-hub main.
 #
-# usage: hub-pin-gap.sh <pin-file> <compare-json>
+# usage: hub-pin-gap.sh <pin-file> <compare-json> [branch-head-sha]
 #
-# The pin file's first line is the commit. Any line after it that starts with "gap:" is the declared gap.
+# The pin file's first line is the commit. A line after it starting "gap:" declares what the page is behind
+# by; a line starting "branch:" declares that the pin is the head of a named datum-hub branch rather than a
+# commit on main.
+#
+# WHY A BRANCH SHAPE EXISTS AT ALL. The page is built from the pin, and the pin was held at the look the
+# shipped hub-v1.1.25 package carries while datum-hub main moved on. A change that must reach the page but
+# not drag main's newer look onto it therefore cannot be a commit on main - and a pin naming a commit main
+# does not have is exactly what the compare calls "diverged", which this rule refused outright. main's
+# decision, 2026-12-23 11:50: a named branch is the one shape that satisfies both, on condition that the pin
+# file says which branch and why, and that the branch is folded into main when the next hub version ships -
+# a debt with an end rather than a second main. So the branch shape passes only when the branch's own head
+# is the pin: a branch that has moved past the pin fails, because the page would be built from a commit the
+# branch no longer points at.
 #
 # The document is GitHub's compare of PIN...main, so its fields are read from MAIN's side, not the pin's:
 # ahead_by is how many commits main has that the pin does not (the pin lags by this), and behind_by is how
@@ -20,10 +32,13 @@
 # next person does not have to ask why the pin is old.
 set -u
 PIN_FILE=${1:?usage: hub-pin-gap.sh <pin-file> <compare-json>}
-CMP_JSON=${2:?usage: hub-pin-gap.sh <pin-file> <compare-json>}
+CMP_JSON=${2:?usage: hub-pin-gap.sh <pin-file> <compare-json> [branch-head-sha]}
+BRANCH_HEAD=${3:-}
 
 PIN=$(sed -n '1p' "$PIN_FILE" | tr -d ' \r\n')
-GAP=$(sed -n '2,$p' "$PIN_FILE" | tr -d '\r' | grep -v '^[[:space:]]*$' || true)
+GAP=$(sed -n '2,$p' "$PIN_FILE" | tr -d '\r' | grep '^gap:' || true)
+BRANCH_LINE=$(sed -n '2,$p' "$PIN_FILE" | tr -d '\r' | grep '^branch:' || true)
+BRANCH_NAME=$(printf '%s' "$BRANCH_LINE" | sed -E 's/^branch:[[:space:]]*([^[:space:]]+).*/\1/')
 
 printf '%s' "$PIN" | grep -Eq '^[0-9a-f]{40}$' || {
   echo "FAIL: $PIN_FILE's first line is not a 40-character commit id ('$PIN')" >&2
@@ -68,7 +83,21 @@ case "$STATUS" in
     printf '%s\n' "$GAP" | sed 's/^/  /'
     ;;
   *)
-    echo "FAIL: the pin $PIN is not on aethongroup/datum-hub main ($STATUS: main is $MAIN_AHEAD ahead, the pin carries $PIN_EXTRA commit(s) main does not). A page built from a commit main does not have is built from a tree no release carries." >&2
-    exit 1
+    # The pin carries commits main does not have. That is a failure unless the pin file declares the named
+    # branch it is the head of - and then only when it really is that branch's head.
+    if [ -z "$BRANCH_NAME" ]; then
+      echo "FAIL: the pin $PIN is not on aethongroup/datum-hub main ($STATUS: main is $MAIN_AHEAD ahead, the pin carries $PIN_EXTRA commit(s) main does not). A page built from a commit main does not have is built from a tree no release carries, unless the pin file names the branch it is the head of." >&2
+      exit 1
+    fi
+    if [ -z "$BRANCH_HEAD" ]; then
+      echo "COULD-NOT-MEASURE: the pin file names branch $BRANCH_NAME but this run could not read that branch's head, so whether the pin is the branch or a commit the branch has moved past is unknown (exit 3)." >&2
+      exit 3
+    fi
+    if [ "$BRANCH_HEAD" != "$PIN" ]; then
+      echo "FAIL: the pin $PIN is not the head of datum-hub branch $BRANCH_NAME (the branch is at $BRANCH_HEAD). A page built from a commit the branch has moved past is a page no branch describes." >&2
+      exit 1
+    fi
+    echo "PASS: the pin is the head of datum-hub branch $BRANCH_NAME ($PIN), which carries $PIN_EXTRA commit(s) main does not, and the pin file says why:"
+    printf '%s\n' "$BRANCH_LINE" | sed 's/^/  /'
     ;;
 esac
