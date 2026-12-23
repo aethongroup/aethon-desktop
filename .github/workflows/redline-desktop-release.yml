@@ -542,8 +542,18 @@ jobs:
               fi
             done
             gh release upload "$TAG" -R aethongroup/redline-downloads redline/out/*
+            # A RELEASE THAT ALREADY EXISTS MAY STILL BE A DRAFT, AND THAT IS NOT PUBLISHED. On 2026-12-23 a cut
+            # that had failed earlier left draft redline-desktop-v0.8.58 behind; the next run found it by tag,
+            # took this branch, uploaded its six assets and printed "PUBLISHED ..." - while the release was still
+            # isDraft=true and nothing was downloadable. The draft is published below, through the same
+            # platform-set-and-publisher path a new release takes, and the word PUBLISHED is only printed after
+            # the release is read back public.
+            IS_DRAFT=$(gh release view "$TAG" -R aethongroup/redline-downloads --json isDraft --jq '.isDraft')
           else
             gh release create "$TAG" -R aethongroup/redline-downloads --draft --title "REDLINE $TAG" --notes-file notes.md redline/out/*
+            IS_DRAFT=true
+          fi
+          if [ "$IS_DRAFT" = "true" ]; then
             # A DECLARED GAP NEEDS A PLATFORM SET, WRITTEN FROM THE ASSETS. publish-platforms.sh publishes a
             # release with a platform absent only when the release's own platform-set block names that platform
             # missing - and until 2026-12-23 nothing wrote the block on this path, so a cut with allow_missing=mac
@@ -560,6 +570,11 @@ jobs:
             # under the plain v<version>, so there is no prefix to read one out of.
             bash tools/release/publish-platforms.sh "$TAG" --repo aethongroup/redline-downloads --family redline-desktop || { rc=$?; echo "FAIL: publish-platforms refused to publish $TAG (exit $rc), so it stays a draft"; exit "$rc"; }
           fi
+          # THE WORD IS EARNED. "PUBLISHED" is printed only after the release reads back public, so a log can no
+          # longer say a release is downloadable while it is a draft - which is exactly what it said on
+          # 2026-12-23, with the release still isDraft=true and every asset on it.
+          NOW_DRAFT=$(gh release view "$TAG" -R aethongroup/redline-downloads --json isDraft --jq '.isDraft')
+          [ "$NOW_DRAFT" = "false" ] || { echo "FAIL: $TAG is still a draft after the publish step, so nothing is downloadable. The publisher's own words are above."; exit 1; }
           gh release view "$TAG" -R aethongroup/redline-downloads --json assets -q '.assets[].name' | sort > /tmp/published.txt
           (cd redline/out && ls -1) | sort > /tmp/produced.txt
           echo '--- produced'; cat /tmp/produced.txt
