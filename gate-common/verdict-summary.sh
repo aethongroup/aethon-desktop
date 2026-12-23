@@ -51,6 +51,11 @@ device() { # exit
   case "$rc" in
     0) echo "GATE: clean pass - every check passed and the emulator did not interfere." ;;
     3) echo "GATE: INFRASTRUCTURE - every check passed, but the emulator's Play Services died mid-run and killed the app; the harness relaunched it and the checks ran on the relaunched app. A valid pass over a broken environment, not a clean one, and not evidence of a build fault." ;;
+    # 78 IS THE MACHINE REFUSING TO RUN THE MEASUREMENT, NOT A CHECK THAT DID NOT PASS. Until 2026-12-23 this
+    # fell into the arm below and a run whose own log said "nothing about this build was measured" published
+    # "GATE: FAILED (exit 78) - a check did not pass" - the product's name next to a failure the product did not
+    # cause. The gate's own sentence is in the log above; this line says what kind of nothing it was.
+    78) echo "GATE: NOT RUN (exit 78) - the machine would not run the measurement, so this run has no verdict and is not evidence about LUCID. A start the system refused, or a guest that never finished booting, is the usual cause, and the gate's own line above names it. The answer is another run, not a fix to the build." ;;
     *) echo "GATE: FAILED (exit $rc) - a check did not pass." ;;
   esac
 }
@@ -84,7 +89,12 @@ self_test() {
   run device ""
   [ "$rc" -eq 3 ] || { echo "FAIL: the device gate with no exit code exited $rc, not 3"; bad=1; }
   case "$out" in *FAILED*) echo "FAIL: the device gate with no exit code was reported as a failure: $out"; bad=1 ;; esac
-  if [ "$bad" -eq 0 ]; then echo "verdict-summary: 6 of 6 planted cases behave"; else echo "verdict-summary: FAIL"; fi
+  # 7. A NOT RUN must never read as a failed check: the app is not blamed for the machine's refusal.
+  run device 78
+  [ "$rc" -eq 0 ] || { echo "FAIL: printing a NOT RUN exited $rc"; bad=1; }
+  case "$out" in *"NOT RUN (exit 78)"*) ;; *) echo "FAIL: exit 78 was not reported as NOT RUN: $out"; bad=1 ;; esac
+  case "$out" in *FAILED*) echo "FAIL: a NOT RUN was reported as a failed gate: $out"; bad=1 ;; esac
+  if [ "$bad" -eq 0 ]; then echo "verdict-summary: 7 of 7 planted cases behave"; else echo "verdict-summary: FAIL"; fi
   return "$bad"
 }
 
