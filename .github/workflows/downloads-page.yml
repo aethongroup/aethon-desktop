@@ -617,9 +617,19 @@ jobs:
             if [ -n "$door_row" ]; then
               node tools/release/door-answers-the-table.mjs --table downloads/_redirects --site "$SITE" --row "$door_row" || rc=$?
               case "${rc:-0}" in
-                1) run=true; echo "the live doors do not answer this generation's table, so there is something to publish even though the feed matches" ;;
-                0) : ;;
-                *) echo "::warning title=doors not compared::the door was not compared against this generation's table (exit ${rc}), so a table-only change is not ruled out" ;;
+                1) run=true; echo "the live doors do not answer this generation's table, so there is something to publish even though the feed matches"
+                   echo "door=drift" >> "$GITHUB_OUTPUT" ;;
+                0) echo "door=compared" >> "$GITHUB_OUTPUT" ;;
+                *)
+                  # UNMEASURED NEVER MEANS "DO NOT PUBLISH" (parent's ruling, 2026-12-23). This branch used to
+                  # print a warning and leave `run` untouched, so a probe that could not run silently withheld
+                  # the deploy - the same defect as a red that blocks a correct publish, wearing the other
+                  # colour. Publishing a table that is already correct costs a deploy; withholding a
+                  # corrected one costs the users who needed it. So it publishes, says why, and the step
+                  # below counts the miss and goes red on its own when the count passes the limit.
+                  run=true
+                  echo "the door was not compared (exit ${rc}), so a table-only change cannot be ruled out; publishing, and the run says below how many runs in a row have now been unmeasured"
+                  echo "door=unmeasured" >> "$GITHUB_OUTPUT" ;;
               esac
               unset rc
             fi
@@ -628,6 +638,30 @@ jobs:
           if [ -n "${{ inputs.pin }}" ]; then run=true; fi
           if [ "${{ inputs.skip_deploy }}" = "true" ]; then run=true; fi
           echo "run=$run" >> "$GITHUB_OUTPUT"
+
+      - name: The door comparison was counted, and a run that could not look for the fourth time is red
+        # Always, and after the decision above: the deploy decision has already been written, so this step
+        # cannot withhold a publish - it can only say what the run could not see, and go red when the count
+        # says nobody has looked for too long. The count lives in tools/release/not-measured-streak.json, on
+        # main, because a counter a runner keeps to itself resets every run and would never reach the limit.
+        if: always() && steps.cmp.outputs.door != ''
+        shell: bash
+        run: |
+          set -uo pipefail
+          SRC=0
+          if [ "${{ steps.cmp.outputs.door }}" = "unmeasured" ]; then
+            bash tools/release/not-measured-streak.sh --state tools/release/not-measured-streak.json \
+              --key downloads-page/door --limit 3 \
+              miss --why "the door was not compared against this generation's table" > /tmp/door-streak.txt 2>&1 || SRC=$?
+          else
+            bash tools/release/not-measured-streak.sh --state tools/release/not-measured-streak.json \
+              --key downloads-page/door --limit 3 hit > /tmp/door-streak.txt 2>&1 || SRC=$?
+          fi
+          cat /tmp/door-streak.txt
+          bash tools/release/record-streak.sh --state tools/release/not-measured-streak.json \
+            --message "door: the door comparison was counted" || true
+          bash tools/release/gate-exit.sh "the live doors were compared against this generation's table" "$SRC" /tmp/door-streak.txt
+
 
   page:
     needs: decide
