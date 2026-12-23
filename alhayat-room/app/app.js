@@ -129,7 +129,10 @@ const PALETTE = [
      (teal 190 / aqua 186, sky 214 / steel 210) and two entries at the same hue (purple 285 / violet 285), so the
      cycle read as one shade sliding rather than as colours changing. His ten sets are all still here; the ones that
      were a duplicate of another are not, and the rest are ordered around the wheel so every step is at least 57
-     degrees - a colour you can name before the next one arrives. */
+     degrees - a colour you can name before the next one arrives.
+     NO PINK, NO PURPLE. He removed both on 2026-12-15 at 13:30 and the cycle kept landing on magenta (neon, h 330) and
+     violet (h 285) because the removal never reached this list. They are gone: every entry below is a colour he has
+     not asked to lose, and the wheel still steps at least 57 degrees. */
   { id: "mint",   h: 165, s: 65, l: 70.0, ar: "نعناع",   en: "Mint" },
   { id: "navy",   h: 222, s: 62, l: 62.0, ar: "أزرق",    en: "Navy" },
   { id: "brick",  h: 12,  s: 58, l: 60.0, ar: "طوبي",    en: "Brick" },
@@ -139,9 +142,7 @@ const PALETTE = [
   { id: "indigo", h: 244, s: 55, l: 70.0, ar: "نيلي",    en: "Indigo" },
   { id: "coral",  h: 18,  s: 72, l: 64.0, ar: "مرجاني",  en: "Coral" },
   { id: "olive",  h: 78,  s: 45, l: 62.0, ar: "زيتوني",  en: "Olive" },
-  { id: "neon",   h: 330, s: 78, l: 66.0, ar: "نيون",    en: "Neon" },
   { id: "teal",   h: 190, s: 65, l: 70.0, ar: "تركواز",  en: "Teal" },
-  { id: "violet", h: 285, s: 52, l: 74.0, ar: "بنفسجي",  en: "Violet" }
 ];
 const easeInOut = (k) => (k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2);
 const shortDelta = (from, to) => ((to - from) % 360 + 540) % 360 - 180;
