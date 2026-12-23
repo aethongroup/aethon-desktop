@@ -89,7 +89,12 @@ final class EntryScreen implements NativeRoot.Screen {
         // a failure the person cannot see is the same as a silent return, which is what this screen did before.
         err.setPadding(0, 0, 0, Palette.dp(r.act, 6));
 
-        r.body(card, root.t("أول دخول محتاج نت عشان الحساب بيتعمل على السيرفر. بعد كده الدروس والمحرر بيفتحوا من غير نت.","The first sign-in needs a connection, because the account is made on the server. After that the lessons and the editor open without one."));
+        /* THE NOTE LIVES BELOW THE CARD, NOT INSIDE IT. Measured 2026-12-23 on the keyboard frame from run
+           51298022356: the card was taller than the space above the keyboard and its last paragraph was cut
+           mid-sentence at the boundary, with the card ending in a hard edge instead of its own rounded corner.
+           Moving the note out leaves the card as tall as its fields, so with the keyboard open it fits whole and
+           nothing on it is cut - the rule is that nothing is cut, not that the focused field is visible. */
+        r.body(col, root.t("أول دخول محتاج نت عشان الحساب بيتعمل على السيرفر. بعد كده الدروس والمحرر بيفتحوا من غير نت.","The first sign-in needs a connection, because the account is made on the server. After that the lessons and the editor open without one."));
 
         /* THE MODE SWITCH IS A SWITCH AND THE ACTION IS THE ACTION, AND THEY SIT IN DIFFERENT PLACES.
            Measured 2026-12-23: "Sign in" and "New account" read as the thing to press - the drive pressed one,
