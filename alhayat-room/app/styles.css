@@ -128,11 +128,12 @@ input{font-family:inherit}
      never leaves is a bar covering the thing it names; it scrolls with the page now, and nothing floats over the
      content it belongs to. */
   position:static;
-  /* near-opaque on purpose: at 88% the blur under the title read as a smear above «المواد» on the phone - a band of
-     dirt rather than a surface. The header is a surface, so it is painted like one, and the hairline under it says
-     where it ends. */
-  background:color-mix(in oklab,var(--bg) 97%,transparent);
-  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+  /* NO FILL AND NO BLUR. The fill was a near-opaque mix of --bg, painted when the header was sticky so content could
+     scroll under it. Once it stopped travelling it had nothing to hide, and in the light theme the 97% mix sits a few
+     steps darker than the page it stands on - main saw it on 2026-12-23 as a pale rectangle behind «المواد» that does
+     not exist in the dark frame, the panel left behind. A static header is text on the page's own ground, so the only
+     thing that marks its end is the hairline. */
+  background:none;
   border-bottom:1px solid var(--line)}
 @media (min-width:1080px){.hd{top:58px}}
 .hd h1{margin:0;font-size:24px;font-weight:600;letter-spacing:-.3px;font-family:'Cairo'}
