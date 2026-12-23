@@ -13,6 +13,9 @@ already printed COULD-NOT-MEASURE, so twenty minutes went into a router that had
 The rule this enforces is the one that failure taught: every shell block a workflow invokes is parsed
 before anything else is believed about it.
 
+A second rule lives here because it is the same object of study - the shell a workflow actually runs - and
+because it was measured the same way, on a real run. See errexit_rc_captures() below.
+
 Exit codes follow the fleet contract: 0 every block parses, 1 a block does not, 3 could not measure
 (no PyYAML, no workflows, or a scan that saw fewer blocks than it has ever seen - a check that looked at
 nothing cannot pass).
@@ -20,6 +23,7 @@ nothing cannot pass).
 Usage: tools/ci/lint-workflow-shell.py [--self-test] [--root DIR]
 """
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -57,6 +61,40 @@ def shell_blocks(doc):
     return out
 
 
+# ---- rule 2: a captured exit code that errexit skips ------------------------------------------------
+# Measured 2026-12-23, run 51203726751, step "Every release body names its own commit": the step's shell is
+# `bash -e`; the script set `set -uo pipefail`, which does NOT clear errexit; and the line was
+#
+#     out=$(node tools/release/release-body-commit.mjs ... 2>&1); rc=$?
+#
+# The shell died at the assignment, so `rc=$?` never ran, the printf never ran, and the step went red with
+# zero bytes of output in 10.6 seconds. The guard written to catch exactly that silence sat three lines
+# below and could not be reached. `set -uo pipefail` reads like "I am handling exit codes here" and does
+# not: only `set +e` (or `set +o errexit`) takes the shell out of errexit.
+#
+# The fix is one operator: `rc=0; out=$(cmd) || rc=$?` - a command in an `||` list is not fatal, and $? on
+# the right-hand side is still the left-hand side's status.
+RC_CAPTURE = re.compile(r'^\s*[A-Za-z_][A-Za-z0-9_]*=\$\(.*\);\s*rc=\$\?\s*$')
+ERREXIT_OFF = re.compile(r'^\s*set\s+\+e\b|^\s*set\s+\+o\s+errexit\b')
+ERREXIT_ON = re.compile(r'^\s*set\s+(-[A-Za-z]*e[A-Za-z]*\b|-o\s+errexit\b)')
+
+
+def errexit_rc_captures(script):
+    """(line number, line) for every `X=$(...); rc=$?` the shell would never reach on failure."""
+    out = []
+    on = True  # GitHub's default shell for `run:` is `bash -e`; errexit is on unless the block clears it
+    for i, line in enumerate(script.split('\n'), 1):
+        if ERREXIT_OFF.search(line):
+            on = False
+            continue
+        if ERREXIT_ON.search(line):
+            on = True
+            continue
+        if on and RC_CAPTURE.match(line):
+            out.append((i, line.strip()))
+    return out
+
+
 def run(root):
     try:
         import yaml
@@ -78,6 +116,7 @@ def run(root):
 
     checked = skipped = unreadable = 0
     bad = []
+    rc_bad = []
     tmp = tempfile.mkdtemp()
     for name in files:
         try:
@@ -94,6 +133,8 @@ def run(root):
             f = os.path.join(tmp, 'block.sh')
             with open(f, 'w', encoding='utf-8') as fh:
                 fh.write(script + '\n')
+            for i, text in errexit_rc_captures(script):
+                rc_bad.append((name, label, i, text))
             r = subprocess.run(['bash', '-n', f], capture_output=True, text=True)
             if r.returncode != 0:
                 err = [l for l in r.stderr.strip().split('\n') if l.strip()]
@@ -109,13 +150,25 @@ def run(root):
         print(f'COULD-NOT-RUN: only {checked} bash block(s) were found, under the {FLOOR} this scan has seen '
               'before. The extraction is what broke, so this says nothing about the fleet and is not a pass.')
         return 3
+    if rc_bad:
+        print(f'FAIL: {len(rc_bad)} line(s) capture $? after a command substitution in a shell running with '
+              'errexit. On failure the capture never runs, so the step dies with no output at all and no '
+              'guard below it can say why:')
+        for name, label, i, text in rc_bad:
+            print(f'  {name} :: {label} line {i}')
+            print(f'      {text[:170]}')
+        print("      Write it as `rc=0; out=$(cmd) || rc=$?` - a command in an `||` list is not fatal, and "
+              "$? on the right is still the command's status.")
     if bad:
         print(f'FAIL: {len(bad)} shell block(s) a workflow runs do not parse, so those steps cannot run at all:')
         for name, label, err in bad:
             print(f'  {name} :: {label}\n      {err}')
         return 1
-    print('PASS: every shell block a workflow runs parses. A step whose shell does not parse cannot be '
-          'green, and no YAML or actionlint check can see this.')
+    if rc_bad:
+        return 1
+    print('PASS: every shell block a workflow runs parses, and none captures $? where errexit would skip '
+          'the capture. A step whose shell does not parse, or that dies silently at its own assignment, '
+          'cannot be green, and no YAML or actionlint check can see either.')
     return 0
 
 
@@ -165,7 +218,34 @@ def self_test():
         uses: actions/checkout@v4
 """, 3)
 
-    print('selftest passed: 5 cases' if not fails else f'SELF-TEST FAILED: {fails} case(s)')
+    # Proved by the real input that defeated it, byte for byte, from run 51203726751.
+    case('the capture that killed run 51203726751 is refused', head + '''      - name: Every release body names its own commit
+        env:
+          RULE_FROM: ${{ inputs.rule_from }}
+        run: |
+          set -uo pipefail
+          if [ -n "${RULE_FROM:-}" ]; then
+            out=$(node tools/release/release-body-commit.mjs --releases /tmp/releases.json --tags /tmp/tags.txt --rule-from "$RULE_FROM" 2>&1); rc=$?
+          else
+            out=$(node tools/release/release-body-commit.mjs --releases /tmp/releases.json --tags /tmp/tags.txt 2>&1); rc=$?
+          fi
+          exit "$rc"
+''', 1)
+    case('the same capture is allowed where the block cleared errexit', head + '''      - name: ask
+        run: |
+          set +e
+          out=$(command curl -sS "$url" 2>/dev/null); rc=$?
+          set -e
+''', 0)
+    case('the fixed form is allowed', head + '''      - name: fixed
+        run: |
+          set -uo pipefail
+          rc=0
+          out=$(node tools/release/release-body-commit.mjs 2>&1) || rc=$?
+          exit "$rc"
+''', 0)
+
+    print('selftest passed: 8 cases' if not fails else f'SELF-TEST FAILED: {fails} case(s)')
     return 0 if not fails else 1
 
 

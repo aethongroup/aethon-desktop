@@ -62,10 +62,17 @@ jobs:
           echo ']' >> /tmp/releases.json
           git ls-remote --tags "https://github.com/$GITHUB_REPOSITORY" > /tmp/tags.txt || {
             echo "COULD-NOT-RUN: the tag list could not be read"; exit 3; }
+          # THE CAPTURE ITSELF WAS THE SILENCE. Measured 2026-12-23, run 51203726751 step 4: this step's
+          # shell is `bash -e`, and `set -uo pipefail` above does not clear errexit - so `out=$(...); rc=$?`
+          # died at the assignment, `rc=$?` never ran, the printf never ran, and the guard below that exists
+          # to report a silent reader could not be reached. The step went red with zero bytes of output in
+          # 10.6 seconds. `|| rc=$?` keeps the failure non-fatal, so out is still what the reader printed and
+          # rc is still its status. tools/ci/lint-workflow-shell.py now refuses this shape fleet-wide.
+          rc=0
           if [ -n "${RULE_FROM:-}" ]; then
-            out=$(node tools/release/release-body-commit.mjs --releases /tmp/releases.json --tags /tmp/tags.txt --rule-from "$RULE_FROM" 2>&1); rc=$?
+            out=$(node tools/release/release-body-commit.mjs --releases /tmp/releases.json --tags /tmp/tags.txt --rule-from "$RULE_FROM" 2>&1) || rc=$?
           else
-            out=$(node tools/release/release-body-commit.mjs --releases /tmp/releases.json --tags /tmp/tags.txt 2>&1); rc=$?
+            out=$(node tools/release/release-body-commit.mjs --releases /tmp/releases.json --tags /tmp/tags.txt 2>&1) || rc=$?
           fi
           printf '%s\n' "$out"
           # A RULE WHOSE FIRST RUN CAN MEASURE NOTHING IS NOT A FAILED RELEASE BODY. Measured 2026-12-22 on run
