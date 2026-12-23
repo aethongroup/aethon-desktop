@@ -216,7 +216,7 @@ export function openApp(appId, opts = {}) {
     <div class="titlebar">
       <span class="w-icon">${iconTile(appId, 'mini')}</span>
       <span class="w-title">${t(app.nameKey)}</span>
-      <span class="w-badge">${t('LOCAL')}</span>
+      <span class="w-badge" hidden></span>
       <span class="w-actions w-dots">
         <button class="w-close" title="${t('Close')}" aria-label="${t('Close')}"></button>
         <button class="w-min" title="${t('Minimize')}" aria-label="${t('Minimize')}"></button>
@@ -324,7 +324,10 @@ export function openApp(appId, opts = {}) {
       memory,
       storage,
       onCleanup: (fn) => resources.addCleanup(fn),
-      setBadge: (txt) => { const badge = el.querySelector('.w-badge'); if (badge) badge.textContent = String(txt ?? ''); },
+      /* A window's badge is for a state an app sets, not a label the shell paints on every window. The shell
+         stamped "LOCAL" into every titlebar - a development marker that reads as a status and ends up in
+         pictures of the product. The element stays, empty and hidden, so setBadge still has a target. */
+      setBadge: (txt) => { const badge = el.querySelector('.w-badge'); if (!badge) return; const v = String(txt ?? '').trim(); badge.textContent = v; badge.hidden = v === ''; },
     });
   } catch (error) {
     reportCoreError(`app-render:${appId}`, error);

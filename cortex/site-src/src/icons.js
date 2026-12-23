@@ -130,7 +130,7 @@ Object.assign(P, {
 });
 Object.assign(G, {
   system: ['#6ee7b7', '#0f766e'], network: ['#34d399', '#0b7a55'], packages: ['#fbbf24', '#b45309'],
-  developer: ['#fcd34d', '#c98a10'], runtime: ['#5eead4', '#0d9488'], marketplace: ['#f5c542', '#a16207'],
+  developer: ['#fcd34d', '#c98a10'], runtime: ['#5eead4', '#0d9488'], marketplace: ['#a3e635', '#3f9b2a'],
   accounts: ['#a7f3d0', '#059669'], cloud: ['#7fb8a2', '#2f5d4e'],
 });
 const KIND = { community: 'campus', education: 'campus', commerce: 'gallery', entertainment: 'stage', science: 'lab' };

@@ -40,6 +40,8 @@
   "/playlists/*",
   "/risk-forecast.js",
   "/robots.txt",
+  "/structure.css",
+  "/structure.js",
   "/sw.js",
   "/theme/*",
   "/vendor/*",

@@ -135,7 +135,11 @@ export function renderHome(screen, keep) {
         // The slot is this render's own span inside the search row: it is recreated with every render, so
         // the control is adopted (or drawn) after each one, and no header slot is left behind in index.html to mount into
         // rather than moved into a subtree that the next render replaces.
-        const host = document.querySelector('.home.os .hs-account');
+        /* THE HEADER, NOT THE SEARCH ROW. The control used to be adopted into a slot beside the search field,
+           which left it floating 14px under the panel, belonging to no container - a control with no place reads
+           as one that got pushed out of something. The header already carries the screen's actions, so the
+           account control joins them. */
+        const host = document.getElementById('topbar') || document.querySelector('.home.os .hs-account');
         const btn = document.getElementById('datumAccountBtn') || keepAcct;
         if (host && btn && btn.parentElement !== host) {
           btn.style.position = ''; btn.style.top = ''; btn.style.insetInlineEnd = ''; btn.style.zIndex = '';
@@ -153,8 +157,8 @@ export function renderHome(screen, keep) {
       adopt();
     } catch (e) {}
     const ownControl = () => {
-      const host = document.querySelector('.home.os .hs-account');
-      if (!host || host.childElementCount) return;
+      const host = document.getElementById('topbar') || document.querySelector('.home.os .hs-account');
+      if (!host || host.querySelector('.datum-account-btn')) return;
       const b = document.createElement('button');
       b.className = 'datum-account-btn';
       b.type = 'button';
