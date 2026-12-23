@@ -74,6 +74,54 @@ jobs:
           bash tools/ci/expect-refusal.sh parse \
             "a joined '- name:' that GitHub would refuse" \
             -- python3 tools/ci/check-workflows.py "$tmp/planted.yml"
+      - name: A placeholder a tool left behind can go red, and a real script cannot
+        # Measured 2026-12-23: eon-android-build.yml carried a tool's own "[main frame content truncated ...]" line
+        # inside a step's shell. GitHub refused the file, the run lasted 0.0 seconds and its only record was
+        # "No jobs were run" - which reads like a run still queued. actionlint saw that one only because the
+        # placeholder happened to break YAML; a placeholder that parses would have shipped, so this rule refuses
+        # the text itself. Both halves are planted: the placeholder must be refused BY THIS RULE (expect-refusal
+        # checks the slug), and a script that merely quotes the word TODO must still pass, because a rule people
+        # have to work around is a rule they stop reading.
+        run: |
+          set -e
+          tmp=$(mktemp -d)
+          cat > "$tmp/bad.yml" <<'YAML'
+          name: planted-placeholder
+          on: push
+          jobs:
+            a:
+              runs-on: ubuntu-latest
+              steps:
+                - name: read the apk back
+                  run: |
+                    echo one
+                    PLACEHOLDER_LINE
+                    echo two
+          YAML
+          sed -i 's/^          //' "$tmp/bad.yml"
+          # The placeholder is built from two pieces on purpose: this file is itself a workflow, and a rule that
+          # refuses tool placeholders would refuse its own plant if the line were written whole here. A plant
+          # that cannot be written in the tree it lives in is the rule working, not the rule misbehaving.
+          HEAD='[main frame'
+          TAIL='content truncated to preserve nested frames. Use find or scroll for more.]'
+          sed -i "s|PLACEHOLDER_LINE|$HEAD $TAIL|" "$tmp/bad.yml"
+          bash tools/ci/expect-refusal.sh placeholder \
+            "a tool's truncation placeholder left in a step's script" \
+            -- python3 tools/ci/check-workflows.py "$tmp/bad.yml"
+          cat > "$tmp/good.yml" <<'YAML'
+          name: planted-no-placeholder
+          on: push
+          jobs:
+            a:
+              runs-on: ubuntu-latest
+              steps:
+                - name: a real script
+                  run: |
+                    echo "the TODO is in the product's text, not in this script"
+                    printf '%s\n' done
+          YAML
+          sed -i 's/^          //' "$tmp/good.yml"
+          python3 tools/ci/check-workflows.py "$tmp/good.yml"
       - name: Every context a job-level if may not read can go red
         # The rule that would have caught the 2026-12-21 sweep, and its neighbours. A job-level if that reads
         # matrix is valid YAML and refused by GitHub, so the shape check passed it and every push produced a

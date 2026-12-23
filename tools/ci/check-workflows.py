@@ -198,6 +198,40 @@ def script_without_checkout(doc):
     return found
 
 
+PLACEHOLDER_PATTERNS = [
+    # A TOOL'S OWN PLACEHOLDER IS NOT A LINE OF A WORKFLOW. Measured 2026-12-23: eon-android-build.yml carried
+    # "  [main frame content truncated to preserve nested frames. Use find or scroll for more.]" inside the shell
+    # block of a step. GitHub refused the file, the run lasted 0.0 seconds with no job in it, and the only record
+    # was "No jobs were run" - a shape that reads like a run still queued. actionlint caught that one only because
+    # the placeholder happened to break YAML; a placeholder that parses would have shipped and done something
+    # stranger, so this refuses the text itself rather than relying on a parser noticing.
+    (re.compile(r"\[[^\]\n]*(?:content truncated|truncated to preserve|scroll for more|output truncated)[^\]\n]*\]", re.I),
+     "a tool's truncation placeholder"),
+    (re.compile(r"^\s*(?:\.\.\.|…)\s*$"), "a bare ellipsis where a line of the script should be"),
+    # Only a COMMENT counts. A script may legitimately print or quote the word - a product's own text can carry
+    # "TODO" - and a rule that refused that would be a rule people work around instead of reading.
+    (re.compile(r"^\s*#\s*(?:TODO|FIXME|XXX)\b", re.I), "a TODO/FIXME marker left in a script a runner executes"),
+]
+
+
+def placeholder_text(doc):
+    """[(job, step, line number, line, what it is)] for editor and tool placeholders left in a step's script."""
+    found = []
+    for job_name, job in (doc.get("jobs") or {}).items():
+        if not isinstance(job, dict):
+            continue
+        for step in job.get("steps") or []:
+            if not isinstance(step, dict):
+                continue
+            label = str(step.get("name") or "(unnamed step)")
+            for i, line in enumerate(str(step.get("run") or "").split("\n"), 1):
+                for rex, what in PLACEHOLDER_PATTERNS:
+                    if rex.search(line):
+                        found.append((job_name, label, i, line.strip()[:140], what))
+                        break
+    return found
+
+
 files = sys.argv[1:] or sorted(glob.glob(".github/workflows/*.yml") + glob.glob(".github/workflows/*.yaml"))
 if not files:
     print("NOT RUN: no workflow files to check")
@@ -216,6 +250,13 @@ for f in files:
     if not isinstance(doc, dict) or not doc.get("jobs"):
         bad += 1
         print("FAIL [no-jobs] %s: no jobs block, so GitHub would accept the file and never run a job" % f)
+        continue
+    placeholders = placeholder_text(doc)
+    if placeholders:
+        bad += 1
+        for job_name, step_name, lineno, line, what in placeholders:
+            print("FAIL [placeholder] %s: job %s step \"%s\" line %d of its script is %s: %s"
+                  % (f, job_name, step_name, lineno, what, line))
         continue
     misused = context_outside_its_place(doc)
     if misused:
