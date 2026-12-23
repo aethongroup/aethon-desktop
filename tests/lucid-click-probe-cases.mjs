@@ -59,9 +59,10 @@ check('the send control is recognisable in the line', /sendBtn/.test(line) ? 'na
 const listeners = {};
 const logged = [];
 const fakeDoc = { addEventListener: (t, fn) => { (listeners[t] = listeners[t] || []).push(fn); } };
-const fakeWin = { console: { log: (l) => logged.push(l) }, LucidAndroid: {} };
+const fakeWin = { console: { log: (l) => logged.push(l) }, LucidAndroid: {}, setTimeout: () => 1, setInterval: () => 1, addEventListener: () => {} };
 const bound = probe.bind(fakeWin, fakeDoc);
-check('bind() listens for pointerdown, touchend and click', Object.keys(listeners).sort().join(','), 'click,pointerdown,touchend');
+check('bind() listens for pointerdown, touchend and click', ['pointerdown', 'touchend', 'click'].every((t) => listeners[t] && listeners[t].length).toString(), 'true');
+check('bind() also watches the document for typing, so a grown composer is re-reported', ['input', 'focusin', 'focusout', 'keyup'].every((t) => listeners[t] && listeners[t].length).toString(), 'true');
 listeners.pointerdown.forEach((fn) => fn({ target: button }));
 check('a pointerdown on the send button reports it, with its phase', logged[logged.length - 1], 'probe=click tag=button id=sendBtn ev=down');
 listeners.touchend.forEach((fn) => fn({ target: svg }));
@@ -72,6 +73,53 @@ check('the module reports through console.log when the bridge has no probe', log
 /* AND IT SAYS THAT IT STARTED. Without this line a missing click line cannot be told apart from a module that
    never initialised, which is the difference between fixing the listener and fixing the load. */
 check('bind() says it started, in the same channel', logged[0], 'probe=clickprobe bound 3');
+
+/* WHERE THE CONTROLS ARE, SAID BY THE PAGE. The gate taps the send control at the point this line gives and
+   greps it by shape, so the shape and the numbers are asserted here. Run 51253478996 is why it exists: the gate
+   mirrored a recorded left-to-right x into a right-to-left layout and the tap reached div id=app at both widths,
+   while the composer tap in the same run reached tag=textarea id=input. */
+const rectDoc = {
+  addEventListener: () => {},
+  getElementById: (id) => ({
+    getBoundingClientRect: () => (id === 'sendBtn'
+      ? { left: 302, top: 562, right: 342, bottom: 602, width: 40, height: 40 }
+      : { left: 14, top: 559, right: 397, bottom: 620, width: 383, height: 61 }),
+  }),
+};
+const rectLog = [];
+const rectWin = {
+  console: { log: (l) => rectLog.push(l) }, LucidAndroid: {},
+  innerWidth: 411, innerHeight: 731,
+  visualViewport: { width: 411, height: 731, addEventListener: () => {} },
+  addEventListener: () => {}, setTimeout: () => 1, setInterval: () => 1,
+};
+const boundRects = probe.bind(rectWin, rectDoc);
+boundRects.reportRects();
+check('the page says where its send control is, in CSS px', rectLog[rectLog.length - 1],
+  'probe=rect send=302,562,342,602 composer=14,559,397,620 vw=411 vh=731');
+check('the rect line matches the gate\'s own grep',
+  /probe=rect send=[^ ]* composer=[^ ]* vw=\d+ vh=\d+/.test(rectLog[rectLog.length - 1]) ? 'matches' : 'does not match', 'matches');
+/* It speaks only when the numbers move, so a still page does not fill the buffer the gate reads. */
+const quiet = rectLog.length;
+boundRects.reportRects();
+check('an unchanged layout is not reported twice', rectLog.length, quiet);
+/* A control with no box is said out loud rather than left as zeros the gate would tap. */
+const emptyDoc = { addEventListener: () => {}, getElementById: () => ({ getBoundingClientRect: () => ({ left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 }) }) };
+const emptyLog = [];
+const emptyWin = { console: { log: (l) => emptyLog.push(l) }, LucidAndroid: {}, innerWidth: 411, innerHeight: 731, addEventListener: () => {}, setTimeout: () => 1, setInterval: () => 1 };
+const boundEmpty = probe.bind(emptyWin, emptyDoc);
+boundEmpty.reportRects();
+check('a control with no box is reported as none', /send=none composer=none/.test(emptyLog[emptyLog.length - 1]) ? 'none' : emptyLog[emptyLog.length - 1], 'none');
+/* A page whose layout changed says so again: the keyboard going down is a resize, and that is the layout the
+   send is tapped in. */
+rectDoc.getElementById = (id) => ({
+  getBoundingClientRect: () => (id === 'sendBtn'
+    ? { left: 302, top: 630, right: 342, bottom: 670, width: 40, height: 40 }
+    : { left: 14, top: 627, right: 397, bottom: 688, width: 383, height: 61 }),
+});
+boundRects.reportRects();
+check('a moved control is reported again', rectLog[rectLog.length - 1],
+  'probe=rect send=302,630,342,670 composer=14,627,397,688 vw=411 vh=731');
 
 /* And it is wired into the page, or nothing above ever runs. */
 const html = readFileSync(path.join(here, '..', 'lucid-web', 'index.html'), 'utf8');

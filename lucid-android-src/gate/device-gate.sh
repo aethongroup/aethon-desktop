@@ -171,12 +171,14 @@ frame_diff() { python3 "$(dirname "$0")/frame-diff.py" "$1" "$2"; }
 # The composer's centre, from the element's own rect in CSS px converted with the device's real density.
 # The send button's centre, from the same recorded reading of its own rect.
 send_xy() {
-  # $2 is the page's direction, as the page itself reported it (probe=webdir). In a right-to-left layout
-  # the composer row mirrors and the send control is on the other side of the field, so the recorded
-  # left-to-right centre is a point where the send button is not. The bar is centred in the viewport with
-  # equal margins at both widths measured (383 of 412, 332 of 360), so the mirror of a centre is the
-  # viewport width minus that centre - and the accent-fill check in send_message is what proves the
-  # mirrored point is the button rather than another control.
+  # THE RECORDED CENTRE, AND NOTHING DONE TO IT. This used to mirror the x for a right-to-left layout
+  # ("width minus x") on the theory that the row mirrors and the recorded rect was left-to-right. Measured
+  # 2026-12-23 (run 51253478996): the recorded centre is CSS 322 of 411, the mirror is CSS 89, and the page
+  # named the tap there as "probe=click tag=div id=app" - the app's root, no control at all - at both widths.
+  # A rect recorded from a live right-to-left session is already in the layout it is tapped in, so the mirror
+  # was the thing that moved a correct point to an empty one. The point that is actually tapped now comes from
+  # the page (page_send_point, below), so this function only reports the record for the log; it no longer
+  # pretends to know where the control is. $2 is still accepted so every caller keeps its shape.
   python3 - "$(dirname "$0")/composer-rect.json" "$1" "${DENS:-160}" "${2:-ltr}" <<'PY'
 import json, sys
 path, width, dens, direction = sys.argv[1], int(sys.argv[2]), float(sys.argv[3] or 160), sys.argv[4]
@@ -190,8 +192,6 @@ if not r:
     print(""); raise SystemExit
 dpr = dens / 160.0
 cx = (r["left"] + r["right"]) / 2.0
-if direction == "rtl":
-    cx = width - cx
 print(int(round(cx * dpr)), int(round((r["top"] + r["bottom"]) / 2 * dpr)))
 PY
 }
@@ -626,6 +626,22 @@ focus_composer() {
 # Enter does not send in this app, so the send button is tapped at the centre of its own rect, and the
 # result is measured from the screen: the keyboard is put away first so the composer is at its resting
 # place, the app must be the app, and the frame has to change.
+
+# WHERE THE PAGE ITSELF SAYS ITS SEND CONTROL IS. composer-rect.json is a record of a layout, and for a
+# right-to-left layout this gate mirrored its x - a claim about the row's padding that this gate does not own.
+# Measured 2026-12-23 (run 51253478996): the recorded centre is CSS 322 of 411, the mirror is CSS 89, and the
+# page named the tap there as "probe=click tag=div id=app" - the app's root element, no control at all. The same
+# at 360, where the mirror put it at CSS 91. A rect recorded from a live right-to-left session is already in the
+# layout it is tapped in, so the mirror is what moved a correct point to an empty one. The page cannot be wrong
+# about its own geometry: click-probe.js reports the two boxes and the viewport in CSS px, and
+# send-point-from-page.py turns that into a device point or refuses in words this gate prints. Nothing is tapped
+# that the page has not said is there, and the page still has to name the control the tap reached.
+page_send_point() {
+  local line
+  line=$(adb_t logcat -d 2>/dev/null | grep -o 'probe=rect send=[^ ]* composer=[^ ]* vw=[0-9]* vh=[0-9]*' | tail -1 || true)
+  python3 "$(dirname "$0")/send-point-from-page.py" "$line" "${DENS:-160}"
+}
+
 send_message() {
   local xy before="$OUT/_before-send-$CSSW.raw" after="$OUT/_after-send-$CSSW.raw" d
   if [ "$(ime_shown)" = "mInputShown=true" ]; then
@@ -662,7 +678,7 @@ send_message() {
     fail "no send-button rect is recorded for ${CSSW} CSS px, so the gate does not know where the send button is on this layout; read it from the QA probe (document.getElementById('sendBtn').getBoundingClientRect()) and add it to composer-rect.json"
     return 1
   fi
-  note "tapping the send button at device ${xy} (dpr $(awk "BEGIN{printf \"%.3f\", ${DENS:-160}/160}") from ${CSSW} CSS px), the centre of the rect recorded at CSS ${CSSW} in composer-rect.json"
+  note "the send button's recorded centre is device ${xy} (dpr $(awk "BEGIN{printf \"%.3f\", ${DENS:-160}/160}") from ${CSSW} CSS px, composer-rect.json); the frame is checked before anything is tapped"
   # A recorded coordinate is a claim nobody has re-checked. On 2026-12-12 this step tapped x=314 at 360
   # CSS px, which was the send button when composer-rect.json was measured and is the voice-call button
   # since the composer gained one: the run started a call, the microphone dialog took the foreground, and
@@ -735,9 +751,19 @@ PYB
       # direction lines come from. Nothing is weakened: when the page cannot name the control, this is still
       # COULD-NOT-RUN and never a guess, and the frame-diff proof of the send is unchanged.
       adb_t exec-out screencap > "$before" 2>/dev/null
-      note "two accent-filled controls are equally lit in the composer row, so the frame cannot say which is the send button; tapping the control's own recorded rect and asking the page which control it reached"
+      # THE POINT COMES FROM THE PAGE, NOT FROM A MIRROR OF A RECORD. The recorded point was tried first and the
+      # page named it as div id=app at both widths, which is a correct measurement of an empty place; the mirror
+      # is what put it there. The page's own answer replaces it, and a page that will not give one is still
+      # COULD-NOT-RUN and never a guess.
+      if ! _page_pt=$(page_send_point); then
+        echo "COULD-NOT-RUN: the frame holds two equally accent-filled controls in the composer row, and the page did not say where its own send control is (the line above says why), so this gate has no point to tap that the page agreed to; nothing below is evidence about the build"
+        HARNESS=1
+        return 1
+      fi
+      note "two accent-filled controls are equally lit in the composer row, so the frame cannot say which is the send button; the page says where its own send control is, and the tap goes there: device ${_page_pt}"
+      xy="$_page_pt"
       adb_t logcat -c 2>/dev/null || true
-      tap_in_app $xy "the send button (named by the page, not by the frame)" || return 1
+      tap_in_app $xy "the send button (located and named by the page)" || return 1
       sleep 2
       _send_hit=$(adb_t logcat -d 2>/dev/null | grep -o 'probe=click tag=[^ ]* id=[^ ]*' | tail -1 || true)
       case "$_send_hit" in
@@ -757,7 +783,7 @@ PYB
         note "the send took: the screen changed by ${d}%"
         return 0
       fi
-      fail "tapping the send button at $xy, the centre of its own rect at ${CSSW} CSS px, changed ${d:-0}% of the screen (under 3%), so no message went out"
+      fail "tapping the send button at $xy, the point the page gave for its own send control, changed ${d:-0}% of the screen (under 3%), so no message went out"
       return 1
     fi
     fail "$(cat "$OUT/_send-point.err")"

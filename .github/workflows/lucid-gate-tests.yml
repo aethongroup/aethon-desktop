@@ -21,6 +21,8 @@ on:
     paths:
       - 'lucid-android-src/gate/**'
       - 'tests/lucid-*.sh'
+      - 'tests/lucid-click-probe-cases.mjs'
+      - 'lucid-web/click-probe.js'
       - 'tests/lucid-upd-card.mjs'
       - 'tests/lucid-chat-title-rule.mjs'
       - 'lucid-web/index.html'
@@ -247,3 +249,12 @@ jobs:
         run: |
           node tests/no-has-selector.mjs
           node lucid-web/tests/has-replacement.mjs
+
+      # THE PROBE AND THE POINT IT FEEDS. The device gate taps the send control at the point the page itself
+      # reports, and it greps both lines by shape. These two suites assert the shapes, the numbers and every
+      # refusal. Neither was run by any workflow until 2026-12-23, which is how a probe that never said it had
+      # started survived a run whose log held no click line at all: a test no workflow runs is a file.
+      - name: The page says where its controls are, and the gate refuses what the page will not say
+        run: |
+          node tests/lucid-click-probe-cases.mjs
+          bash tests/lucid-send-point-cases.sh

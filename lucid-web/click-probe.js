@@ -71,12 +71,67 @@
     }
     var types = [['pointerdown', 'down'], ['touchend', 'up'], ['click', 'click']];
     for (var i = 0; i < types.length; i++) doc.addEventListener(types[i][0], onEvent(types[i][1]), true);
+
+    /* WHERE THE CONTROLS ARE, SAID BY THE PAGE, BECAUSE THE GATE'S OWN COPY OF THAT IS A CLAIM.
+       The gate kept the send button's centre in a file (composer-rect.json) and, for a right-to-left layout,
+       mirrored its x: width minus x. Measured 2026-12-23 (run 51253478996), that mirror put the tap at CSS 89
+       of 411 while the control was not there at all - the page named the tap's target as div id=app, the app's
+       root, at both widths. A recorded rect taken from a live right-to-left session is already in the layout it
+       will be tapped in, so mirroring it moves a correct coordinate to an empty one.
+       The page cannot be wrong about its own geometry, so it says it: the two controls' boxes in CSS pixels and
+       the viewport they were read in. It re-sends the line whenever that can have changed - a resize, the
+       keyboard appearing or going away (visualViewport), typing that grows the textarea - and on a slow tick
+       that only speaks when the numbers actually moved, so a still page stays quiet in the log.
+       The shape is fixed because the gate greps it:
+         probe=rect send=<l>,<t>,<r>,<b>|none composer=<l>,<t>,<r>,<b>|none vw=<n> vh=<n> */
+    var lastRects = '';
+    function box(el) {
+      if (!el || typeof el.getBoundingClientRect !== 'function') return null;
+      var r = el.getBoundingClientRect();
+      if (!r || !r.width || !r.height) return null;
+      return [Math.round(r.left), Math.round(r.top), Math.round(r.right), Math.round(r.bottom)].join(',');
+    }
+    function rectsLine() {
+      var byId = function (id) { try { return doc.getElementById ? doc.getElementById(id) : null; } catch (e) { return null; } };
+      var vv = win.visualViewport || null;
+      var vw = Math.round((vv && vv.width) || win.innerWidth || 0);
+      var vh = Math.round((vv && vv.height) || win.innerHeight || 0);
+      return 'probe=rect send=' + (box(byId('sendBtn')) || 'none') +
+             ' composer=' + (box(byId('composer')) || 'none') +
+             ' vw=' + vw + ' vh=' + vh;
+    }
+    function reportRects() {
+      try {
+        var line = rectsLine();
+        if (line === lastRects) return;
+        lastRects = line;
+        report(line);
+      } catch (e) { /* a probe that breaks the page is worse than no probe */ }
+    }
+    var pending = null;
+    function scheduleRects() {
+      try {
+        if (typeof win.setTimeout !== 'function') { reportRects(); return; }
+        if (pending !== null) return;
+        pending = win.setTimeout(function () { pending = null; reportRects(); }, 120);
+      } catch (e) { /* same */ }
+    }
+    var watched = ['resize', 'orientationchange'];
+    for (var j = 0; j < watched.length && typeof win.addEventListener === 'function'; j++) win.addEventListener(watched[j], scheduleRects);
+    if (win.visualViewport && win.visualViewport.addEventListener) {
+      win.visualViewport.addEventListener('resize', scheduleRects);
+      win.visualViewport.addEventListener('scroll', scheduleRects);
+    }
+    var typing = ['input', 'focusin', 'focusout', 'keyup'];
+    for (var k = 0; k < typing.length; k++) doc.addEventListener(typing[k], scheduleRects, true);
+    try { if (typeof win.setInterval === 'function') win.setInterval(reportRects, 1000); } catch (e) { /* same */ }
+    scheduleRects();
     /* IT SAYS THAT IT STARTED, ONCE, IN THE SAME CHANNEL. Without this line, "no click line" cannot be told
        apart from "this module never initialised in that WebView", and those are two different fixes: run
        51249378210 proved the page's console reaches logcat (one console line during the composer tap) while no
        click line appeared, which left both explanations standing. One line settles it. */
     report('probe=clickprobe bound ' + types.length);
-    return { format: format, report: report };
+    return { format: format, report: report, rects: rectsLine, reportRects: reportRects };
   }
 
   return { identify: identify, format: format, bind: bind };
