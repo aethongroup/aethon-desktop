@@ -112,6 +112,18 @@ export function resolvePair(table, row) {
   // it now reads the successor's tag from the row itself and says WHICH of the two it matched, because a
   // failure that says "the rule and the row disagree" without saying which row it read took three runs to
   // find. The row names its successor in retired_of and successor_tag; without those this is the old rule.
+  /* A RETIRED DOOR POINTS AT THE SUCCESSOR'S DOOR, AND THAT IS THE WHOLE ROW. main's decision, 2026-12-23
+     04:55: /dl/alhayat/android answers 302 to /dl/alhayat-room/android, which resolves like any other door,
+     so a retired pair needs nothing from the successor except its name. This check asked for an asset and
+     called the door wrong - "WRONG-TARGET ... names neither this row's asset nor its successor's" - which is
+     the shape it was written for (a rule and a row disagreeing about a FILE) applied to a row that has no
+     file at all. */
+  const os = String(row.pair || '').split('/')[1] || '';
+  const doorPath = row.retired_of ? `/dl/${row.retired_of}/${os}` : null;
+  if (doorPath && dest === doorPath) {
+    return { pair: row.pair, verdict: 'explicit', entry: hit.entry, rule: hit.src, dest,
+      why: `a retired door: this row is retired_of ${row.retired_of} and its rule hands the click to /dl/${row.retired_of}/${os}, which resolves on its own` };
+  }
   const namesOwnTag = row.tag && dest.includes(`/download/${row.tag}/`);
   const namesSuccessorTag = Boolean(row.retired_of && row.successor_tag) && dest.includes(`/download/${row.successor_tag}/`);
   const namesTag = namesOwnTag || namesSuccessorTag;
