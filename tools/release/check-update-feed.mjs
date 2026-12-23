@@ -18,16 +18,53 @@
  *        (GH_TOKEN or gh's own auth is used)
  */
 import { execFileSync } from "node:child_process";
+import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
 
 const arg = (n, d) => { const i = process.argv.indexOf(n); return i >= 0 ? process.argv[i + 1] : d; };
 const repo = arg("--repo", "aethongroup/aethon-desktop");
 const tag = arg("--tag", "");
 if (!tag) { console.error("usage: check-update-feed.mjs --repo owner/name --tag <tag>"); process.exit(2); }
 
-const gh = (args) => execFileSync("gh", args, { encoding: "utf8", maxBuffer: 32 * 1024 * 1024 });
-const rel = JSON.parse(gh(["api", `repos/${repo}/releases/tags/${tag}`]));
-const assets = new Set(rel.assets.map((a) => a.name));
-const latest = rel.assets.find((a) => a.name === "latest.yml");
+/* A 403 FROM THE INSTALLATION IS NOT A FAILED CHECK. Measured 2026-12-23 07:45 on run 51278963778: this
+   script raised "API rate limit exceeded for installation ... status 403" and the run went red as if
+   alhayat-room-desktop-v1.5.82's update feed were wrong. A rate-limited run and a missing asset looked
+   identical in the run list, which is how a real defect gets dismissed next time as "just the quota".
+   main's instruction, 2026-12-23 09:47: a 403 prints as rate limited, not checked, and exits 3 - the same
+   could-not-run the rest of this tree uses. */
+const RATE_LIMITED = /rate limit|API rate limit exceeded|status 403/i;
+function gh(args) {
+  try {
+    return execFileSync("gh", args, { encoding: "utf8", maxBuffer: 32 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
+  } catch (e) {
+    const said = String((e && (e.stderr || e.stdout || e.message)) || "");
+    if (RATE_LIMITED.test(said)) {
+      console.error(`COULD-NOT-RUN: the GitHub API refused this check with a rate limit (gh ${args.slice(0, 2).join(" ")}), so ${tag} was not checked. That says nothing about the release or its update feed.`);
+      process.exit(3);
+    }
+    throw e;
+  }
+}
+
+/* THE RELEASE EVENT ALREADY CARRIES THE ASSETS, SO DO NOT ASK FOR THEM AGAIN. This runs on
+   release:published, where the payload names the release and every asset it holds; re-querying
+   repos/<repo>/releases/tags/<tag> spends a call from an installation quota shared by every workflow in
+   the same window for an answer the event already gave. The API read stays as the fallback for a run that
+   is not a release event (a hand dispatch, a re-run). */
+let assets;
+try {
+  const payload = process.env.GITHUB_EVENT_PATH ? JSON.parse(require("node:fs").readFileSync(process.env.GITHUB_EVENT_PATH, "utf8")) : null;
+  const rel0 = payload && payload.release;
+  if (rel0 && rel0.tag_name === tag && Array.isArray(rel0.assets)) {
+    assets = new Set(rel0.assets.map((a) => a.name));
+    console.log(`assets from the release event payload (${assets.size}), so no API read was made for them`);
+  }
+} catch { /* a payload that cannot be read is not an answer; the API read below is */ }
+if (!assets) {
+  const rel = JSON.parse(gh(["api", `repos/${repo}/releases/tags/${tag}`]));
+  assets = new Set(rel.assets.map((a) => a.name));
+}
+const latest = assets.has("latest.yml") ? { name: "latest.yml" } : null;
 if (!latest) { console.log(`ok: ${tag} carries no latest.yml, so there is no update feed to check`); process.exit(0); }
 
 const body = gh(["release", "download", tag, "--repo", repo, "--pattern", "latest.yml", "--output", "-", "--clobber"]);
