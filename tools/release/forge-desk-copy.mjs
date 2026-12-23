@@ -154,6 +154,20 @@ if (MODE === 'sync') {
      sync here: the tree derived v4d846a7 while stamp-build wrote forge-v5f7fd95, the site's number, because that
      is what the copied sw.js said. So the cache name is written from the derivation first, then the tool that
      owns the other carriers is run against it. */
+  /* THE ID IS A FACT ABOUT THE COMMITTED BYTES, SO THE FILES MUST BE TRACKED BEFORE IT IS DERIVED. build-id.py
+     reads the git file list and refuses to fall back to a disk walk for exactly this reason ("a disk walk would
+     hash untracked files and give the same commit two ids"). Measured on the first real sync here: the copied
+     files were still untracked, the tree derived v4d846a7, the carriers were stamped with it, and the moment
+     they were committed the same bytes derived v735a457 - a copy that failed its own check one commit later.
+     So the files this sync wrote are staged, by name, before the derivation runs. Staged, not committed: what
+     lands is still a person's decision. */
+  try {
+    const written = [...missing, ...differ].map((f) => join(DESK, f));
+    if (written.length) execFileSync('git', ['-C', ROOT, 'add', '--', ...written], { stdio: 'ignore' });
+  } catch (e) {
+    console.error('COULD-NOT-RUN: the files this sync wrote could not be staged (' + String(e.message).split('\n')[0] + '), so the id derived now would describe a tree that is not the one git will commit. Nothing was stamped.');
+    process.exit(3);
+  }
   const derivedFirst = derive(DESK);
   const swPath = join(DESK, 'sw.js');
   const swText = readFileSync(swPath, 'utf8');
