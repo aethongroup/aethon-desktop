@@ -1,0 +1,54 @@
+// The static /version body for one route.
+//
+// This lives in its own module because the same answer is computed twice - here, into a static file at
+// generation time, and at request time by tools/release/datum-dl-worker/worker.js - and on 2026-12-23 the
+// two were moved by different decisions four hours apart: the worker was told a retired product must answer
+// its own last build, and this side was still answering retired with no version at all. A reader on the
+// pages host and a reader on the worker host then got different answers to the same question. One function
+// in one place is what lets one test hold the two authors to each other.
+//
+// The generator parameter is the provenance stamp the caller already computes; it is passed rather than
+// imported so this module does not have to know how the generator identifies itself.
+
+export function routeAnswer(product, os, asset, reason, body, generated, generator = 'unknown') {
+  /* A RETIRED PRODUCT'S THREE DOCUMENTS MUST BE UNABLE TO DISAGREE. main's decision, 2026-12-23 04:28:
+     /dl keeps its 302 to the successor's file - the door is the one document that still points at a file,
+     because that is the retirement instruction of 2026-12-19 and it is what a person clicks - while
+     /version answers retired and carries no file, size, digest or url, and /sha256 answers nothing, because
+     a retired product owns no file. The hybrid this replaces carried version 2.7.14 with the successor's
+     1.5.141 file and digest while the sidecar still answered the old 2.7.14 digest: three documents that
+     could only be read by an exception. The asset is still on the row for the door; it stops here. */
+  if (body && body.retired_of) {
+    const successor = `/dl/${body.retired_of}/${os}`;
+    /* AND IT STILL ANSWERS ITS OWN LAST BUILD. main's decision, 2026-12-23 07:30, amends the 04:28 sentence
+       above: /dl hands out the successor's file and /sha256 answers nothing, because a retired product owns
+       no download - but /version answers an INSTALLED CLIENT about itself, and the shipped 2.7.14 parses
+       that answer. A retired row therefore names its own version and tag, and its file and digest only when
+       the row still carries them (version_file, version_sha256), which is the same rule the worker follows.
+       Measured 2026-12-23: without this the pages host answered state retired with no version while the
+       worker host answered 2.6.25 for the same route, and route-watch redded the pair for 56 minutes. */
+    const row = asset || {};
+    return {
+      product, os, state: 'retired', available: false,
+      retired_of: body.retired_of, successor,
+      ...(row.version ? { version: row.version } : {}),
+      ...(row.tag ? { tag: row.tag } : {}),
+      ...(row.version_file ? { file: row.version_file } : {}),
+      ...(row.version_sha256 ? { sha256: row.version_sha256 } : {}),
+      ...(row.published ? { published: row.published } : {}),
+      ...(reason ? { unavailable: reason } : {}),
+      generated, generator
+    };
+  }
+  if (Boolean(asset) === Boolean(reason)) return null;
+  if (asset) return { product, os, ...asset, state: 'build', generated, generator };
+  return {
+    product, os, state: 'withheld', available: false,
+    ...(reason ? { unavailable: reason } : {}),
+    // A product with no build at all keeps the marker it has always carried: a consumer that reads
+    // no_builds keeps working, and the per-platform reason sits beside it rather than replacing it.
+    ...(body.no_builds ? { no_builds: body.no_builds } : {}),
+    generated, generator
+  };
+}
+

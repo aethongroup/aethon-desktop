@@ -688,6 +688,8 @@ export function priorDisagreement(feed, product, os) {
   return null;
 }
 
+import { routeAnswer } from './route-answer.mjs';
+
 const GENERATOR = createHash('sha256').update(readFileSync(fileURLToPath(import.meta.url))).digest('hex').slice(0, 12);
 if (process.argv.includes('--self-test')) {
   /* The feed's shape does not follow the file's shape. */
@@ -1449,16 +1451,16 @@ if (process.argv.includes('--self-test')) {
   // row that is both or neither is refused rather than written. This is the field the client reads to
   // tell "you are current" from "I could not check", so it is asserted at the writer, not at a reader.
   const tBody = { product: 'lucid' };
-  const rBuild = routeAnswer('lucid', 'windows', { version: '1.10.12', file: 'LUCID.Setup.1.10.12.exe' }, null, tBody, 'gen');
+  const rBuild = routeAnswer('lucid', 'windows', { version: '1.10.12', file: 'LUCID.Setup.1.10.12.exe' }, null, tBody, 'gen', GENERATOR);
   if (!(rBuild && rBuild.state === 'build' && rBuild.available === undefined && rBuild.version === '1.10.12' && rBuild.generator === GENERATOR)) {
     failures.push('a route carrying a build did not say state "build": ' + JSON.stringify(rBuild));
   }
-  const rHeld = routeAnswer('lucid', 'windows', null, { status: 'not_available', code: 'layers_disagree', reason: 'x' }, tBody, 'gen');
+  const rHeld = routeAnswer('lucid', 'windows', null, { status: 'not_available', code: 'layers_disagree', reason: 'x' }, tBody, 'gen', GENERATOR);
   if (!(rHeld && rHeld.state === 'withheld' && rHeld.available === false && rHeld.version === undefined && rHeld.unavailable && rHeld.unavailable.code === 'layers_disagree')) {
     failures.push('a withheld route did not say state "withheld" with its reason: ' + JSON.stringify(rHeld));
   }
-  const rBoth = routeAnswer('lucid', 'windows', { version: '1' }, { code: 'x' }, tBody, 'gen');
-  const rNeither = routeAnswer('lucid', 'windows', null, null, tBody, 'gen');
+  const rBoth = routeAnswer('lucid', 'windows', { version: '1' }, { code: 'x' }, tBody, 'gen', GENERATOR);
+  const rNeither = routeAnswer('lucid', 'windows', null, null, tBody, 'gen', GENERATOR);
   if (rBoth !== null || rNeither !== null) {
     failures.push('a route with both answers or neither was not refused: ' + JSON.stringify({ both: rBoth, neither: rNeither }));
   }
@@ -4522,34 +4524,6 @@ if (carriedLong.length) {
    "I could not check" - is the client reading the second one as what it is instead of as nothing.
    The self-test below drives this function directly with both shapes and with the refusal, so the
    field cannot be dropped without a red. */
-function routeAnswer(product, os, asset, reason, body, generated) {
-  /* A RETIRED PRODUCT'S THREE DOCUMENTS MUST BE UNABLE TO DISAGREE. main's decision, 2026-12-23 04:28:
-     /dl keeps its 302 to the successor's file - the door is the one document that still points at a file,
-     because that is the retirement instruction of 2026-12-19 and it is what a person clicks - while
-     /version answers retired and carries no file, size, digest or url, and /sha256 answers nothing, because
-     a retired product owns no file. The hybrid this replaces carried version 2.7.14 with the successor's
-     1.5.141 file and digest while the sidecar still answered the old 2.7.14 digest: three documents that
-     could only be read by an exception. The asset is still on the row for the door; it stops here. */
-  if (body && body.retired_of) {
-    const successor = `/dl/${body.retired_of}/${os}`;
-    return {
-      product, os, state: 'retired', available: false,
-      retired_of: body.retired_of, successor,
-      ...(reason ? { unavailable: reason } : {}),
-      generated, generator: GENERATOR
-    };
-  }
-  if (Boolean(asset) === Boolean(reason)) return null;
-  if (asset) return { product, os, ...asset, state: 'build', generated, generator: GENERATOR };
-  return {
-    product, os, state: 'withheld', available: false,
-    ...(reason ? { unavailable: reason } : {}),
-    // A product with no build at all keeps the marker it has always carried: a consumer that reads
-    // no_builds keeps working, and the per-platform reason sits beside it rather than replacing it.
-    ...(body.no_builds ? { no_builds: body.no_builds } : {}),
-    generated, generator: GENERATOR
-  };
-}
 
 const routeGaps = [];
 const pendingRoutes = [];
@@ -4570,7 +4544,7 @@ for (const [product, body] of Object.entries(all)) {
     // The same gate as versions.json, applied to the file a client actually reads. A route with both
     // is a row that says "not published" while pointing at a build; a route with neither is the
     // silence, moved down a level.
-    const routeBody = routeAnswer(product, os, asset, reason, body, generated);
+    const routeBody = routeAnswer(product, os, asset, reason, body, generated, GENERATOR);
     if (!routeBody) {
       routeGaps.push(`${product}/${os}.json: ` + (asset
         ? `a download and a reason for the same route (it would say "not published" while pointing at ${asset.file})`
@@ -6846,7 +6820,7 @@ for (const [path, product, os] of pendingRoutes) {
   const body = all[product] || {};
   const asset = (body.platforms || {})[os];
   const reason = (body.unavailable || {})[os];
-  const routeBody = routeAnswer(product, os, asset, reason, body, generated);
+  const routeBody = routeAnswer(product, os, asset, reason, body, generated, GENERATOR);
   if (!routeBody) {
     console.error(`FAIL: ${product}/${os}.json cannot be written from the finished rows: ` + (asset
       ? `it names a download and a reason for the same route (it would say "not published" while pointing at ${asset.file})`
