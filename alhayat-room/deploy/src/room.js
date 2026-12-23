@@ -9,6 +9,15 @@ import { ROOM_HANDLERS, routeOf } from "./routes.js";
    sentence is in the privacy text, and this code shipped in the same commit as that sentence. */
 const RETENTION_MS = 365 * 24 * 60 * 60 * 1000;
 const SWEEP_EVERY_MS = 24 * 60 * 60 * 1000;
+/* THE DEPLOY PROBE'S ACCOUNTS ARE NOT STUDENTS. alhayat-room-web-deploy.yml creates one account per run -
+   durability-<run_id>-<attempt> - to prove that an account and its progress survive a deploy. They are real
+   accounts in this object and nothing else knows they are disposable: measured 2026-12-23, 250 of them were
+   written in a single day. They are named for what they are, so the sweep finds them by name and marks them
+   after a week rather than after a year. Marked, not deleted, for the same reason as every other account
+   here: a probe account a person typed into is still someone's work, and the year-long rule stays for
+   everyone who is not named durability-*. */
+const PROBE_PREFIX = "durability-";
+const PROBE_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
 
 const MAX_HISTORY = 60;
 const MAX_GMSGS = 60;
@@ -68,7 +77,8 @@ export class Room {
     this.linkSchema = true;
   }
 
-  /* MARK, NEVER DELETE. Runs at most once a day, and only touches accounts whose lastSeen is older than a year. */
+  /* MARK, NEVER DELETE. Runs at most once a day, and only touches accounts whose lastSeen is older than a
+     year - or a week, for the deploy probe's own durability-* accounts. */
   async sweepDormant() {
     const now = Date.now();
     const last = Number(await this.ctx.storage.get("sweepAt")) || 0;
@@ -79,7 +89,8 @@ export class Room {
     for (const [key, acc] of all) {
       if (!acc || acc.dormant) continue;
       const seen = Number(acc.lastSeen) || 0;
-      if (!seen || now - seen < RETENTION_MS) continue;
+      const keepMs = key.slice(4).startsWith(PROBE_PREFIX) ? PROBE_RETENTION_MS : RETENTION_MS;
+      if (!seen || now - seen < keepMs) continue;
       acc.dormant = true;
       acc.dormantAt = now;
       await this.ctx.storage.put(key, acc);

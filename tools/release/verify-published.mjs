@@ -31,6 +31,10 @@ let bad = 0, checked = 0;
 const fail = m => { console.error('FAIL ' + m); bad++; };
 const ok = m => { console.log('ok   ' + m); checked++; };
 const run = (cmd, args, opts = {}) => execFileSync(cmd, args, { stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1 << 28, ...opts });
+/* THE REQUEST SAYS WHICH CHECK MADE IT. Every curl in this file arrived as "curl/8.5.0" in the account's own
+   request table - a bucket shared with every other script and workflow step that shells out, 9,504 requests
+   deep on aethon-dl by 14:36Z on 2026-12-23. A UA that names the check makes the next reading an attribution. */
+const UA = 'verify-published/1 (+https://github.com/aethongroup/aethon-desktop)';
 
 const PRODUCT = arg('product', '');
 const TAG = arg('tag', '');
@@ -253,16 +257,16 @@ for (const f of files) {
 /* aethon-dl caches its release list for 600s, so a route read right after a publish can honestly
    still be the previous version. ?refresh=1 repopulates that cache; warming it first and then
    reading the plain route is the difference between checking the site and checking a cache. */
-const warm = (u) => { if (u.includes('aethon-dl')) { try { run('curl', ['-sf', '--max-time', '60', u + (u.includes('?') ? '&' : '?') + 'refresh=1']); } catch (e) {} } };
+const warm = (u) => { if (u.includes('aethon-dl')) { try { run('curl', ['-sf', '-A', UA, '--max-time', '60', u + (u.includes('?') ? '&' : '?') + 'refresh=1']); } catch (e) {} } };
 if (VEP) {
   warm(VEP);
-  const j = JSON.parse(run('curl', ['-sf', VEP]).toString());
+  const j = JSON.parse(run('curl', ['-sf', '-A', UA, VEP]).toString());
   if (VERSION && j.version !== VERSION) fail('the version endpoint says ' + j.version + ', expected ' + VERSION);
   else ok('version endpoint: ' + j.version + ' (' + j.file + ')');
 }
 if (ROUTE) {
   warm(ROUTE);
-  const body = run('curl', ['-sL', '--max-time', '180', ROUTE]);
+  const body = run('curl', ['-sL', '-A', UA, '--max-time', '180', ROUTE]);
   const digest = sha(body);
   const match = files.find(f => sha(readFileSync(join(dl, f))) === digest);
   if (!match) fail('the route serves bytes that match no asset in ' + TAG + ' (sha256 ' + digest + ')');
