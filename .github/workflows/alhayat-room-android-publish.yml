@@ -288,7 +288,8 @@ jobs:
           set -euo pipefail
           APK=alhayat-room-android-src/app/build/outputs/apk/release/app-release.apk
           python3 tools/release/published-versioncode.py --repo "$GITHUB_REPOSITORY" \
-            --family alhayat-room-android-v --apk "$APK" --scheme minor100
+            --family alhayat-room-android-v --apk "$APK" --scheme minor100 \
+            --exclude-tag "alhayat-room-android-v${{ inputs.version }}"
 
       - name: The bytes are signed by the key this package is published under
         if: ${{ inputs.feed_only != true }}

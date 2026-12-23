@@ -189,6 +189,8 @@ def main(argv=None):
     ap.add_argument("--apk", help="the APK about to be published")
     ap.add_argument("--code", type=int, help="its versionCode, when it is already known")
     ap.add_argument("--scheme", default="minor100", help="the derivation this package uses")
+    ap.add_argument("--exclude-tag", default=None,
+                    help="a tag this run is itself publishing: its own release is not the floor it must rise above")
     ap.add_argument("--self-test", action="store_true")
     args = ap.parse_args(argv)
 
@@ -223,6 +225,16 @@ def main(argv=None):
               "over the one on a phone is not known - %s" % e)
         return 3
 
+    if args.exclude_tag:
+        # A BUILD IS NOT THE BUILD IT MUST RISE ABOVE. Measured on the room's 1.5.165 cut: the guard read the
+        # releases ninety seconds after this same run published one, found its own build at the same code, and
+        # failed the cut with "versionCode 10665 is not above the highest published one, 10665" - a check that
+        # can never pass twice. The release this run is publishing is named here and left out of the floor.
+        kept = [row for row in pubs if row[1] != args.exclude_tag]
+        if len(kept) != len(pubs):
+            print("note: %s is this run's own release, so it is not the floor this build has to rise above"
+                  % args.exclude_tag)
+        pubs = kept
     try:
         ok, why = judge(code, pubs, args.scheme, checker, where=(args.apk or "the version code given"))
     except ValueError as e:
