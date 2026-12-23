@@ -3,7 +3,7 @@
   "repository": "aethongroup/aethon-desktop",
   "build": "vb161f80",
   "version": "5.162.26",
-  "source_commit": "12f6b655d0abd84746b297f68ecb9595eac7c104",
+  "source_commit": "22809d4d0e62c4547898bfe36f666bb5faeb8827",
   "server": "vf3d9d1c",
   "id_def": 5
 }
