@@ -478,6 +478,7 @@ jobs:
           }
 
       - name: Press Update now
+        id: press
         # Not gated on the instrument. The instrument has to be in the build that RUNS, and the updated
         # build runs after the update; the fact of the update is the version on disk changing. A
         # from-build that keeps no log costs us the detail of the update - which URL, which hash,
@@ -647,6 +648,15 @@ jobs:
             exit 1
           }
           if (-not $ok) {
+            # A ROW THAT NEVER PRESSED CANNOT HAVE FAILED TO UPDATE. Measured 2026-12-23 on run 51226057874: the feed
+            # step skipped itself (a guard of mine, since fixed), the press step was skipped with it, and this step
+            # still printed "pressing Update now did not reach 1.5.76 ... after 605s" about a press that never
+            # happened. A red that names an action nobody took is worse than no red: it sends the reader to the
+            # product. So the press's own outcome is read first, and anything but success is COULD-NOT-RUN.
+            if ("${{ steps.press.outcome }}" -ne "success") {
+              Write-Host ("COULD-NOT-RUN: the press step ended as '${{ steps.press.outcome }}', so no control was pressed and the version below was never asked to move. Nothing here is a verdict about ${{ inputs.label }}.")
+              exit 3
+            }
             $elapsed = [int]((Get-Date) - $startedAt).TotalSeconds
             if ($empty) {
               Write-Host ("FAIL: pressing Update now left NO INSTALLED EXE at all - {0} was installed before the press and the resolver finds nothing now, {1}s later. That is not a slow install and not a version mismatch: the install is gone." -f "${{ inputs.from_version }}", $elapsed)
