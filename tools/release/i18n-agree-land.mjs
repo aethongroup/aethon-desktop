@@ -140,6 +140,16 @@ export function auditPack(glossary, pack, locale) {
   const res = { cells: 0, translated: 0, english: 0, with_term: 0, violations: [] };
   for (const [key, value] of Object.entries(pack || {})) {
     if (key.startsWith('_')) continue;   /* a _ key is metadata: never a string, never counted */
+    /* The two keys the product reads as structure, not as text. Their TYPE is the thing to check: a string in
+       either one is what broke nur-web's chrome check on the de pack. */
+    if (key === 'complete') {
+      if (typeof value !== 'boolean') res.violations.push({ key, value, kind: 'metadata', why: 'complete must stay a boolean: the product reads it as "this pack claims to be finished"' });
+      continue;
+    }
+    if (key === 'untranslated') {
+      if (value === null || typeof value !== 'object' || Array.isArray(value)) res.violations.push({ key, value, kind: 'metadata', why: 'untranslated must stay a map of key -> reason: the product calls Object.keys() on it' });
+      continue;
+    }
     res.cells += 1;
     if (typeof value !== 'string') { res.violations.push({ key, value, kind: 'not-a-string', why: 'the cell is not a string' }); continue; }
     if (value.trim() === key.trim()) { res.english += 1; continue; }
@@ -259,8 +269,30 @@ async function main() {
   const readings = new Map();
   for (const line of fs.readFileSync(readingsFile, 'utf8').split('\n')) { if (!line.trim()) continue; try { const r = JSON.parse(line); readings.set(r.string, r); } catch { /* a torn line is skipped and reported by the count below */ } }
   const pack = JSON.parse(fs.readFileSync(packFile, 'utf8'));
-  const keys = Object.keys(pack);
+  /* NOT EVERY KEY IS A CELL. Measured on nur-web 2026-12-23: `complete` is a boolean the product's own chrome check
+     reads as "this pack claims to be finished", and `untranslated` is a map of key -> reason for the cells held
+     English on purpose. The de batch translated both because they looked like keys, which turned the boolean into
+     "Komplett" and the map into "nicht übersetzt", and the chrome check died calling Object.keys() on a string.
+     A pack is not a bag of strings. So these two are carried through exactly as they came in, the boolean and the
+     map both, and a --chrome-keys list, when one is given, decides which keys are cells at all. */
+  const RESERVED = ['complete', 'untranslated'];
+  const chromeFile = opt('chrome-keys');
+  let chrome = null;
+  if (chromeFile) {
+    if (!fs.existsSync(chromeFile)) { console.error(`COULD-NOT-RUN: --chrome-keys ${chromeFile} is not readable, so which keys are cells cannot be known`); process.exit(3); }
+    const raw = JSON.parse(fs.readFileSync(chromeFile, 'utf8'));
+    const list = Array.isArray(raw) ? raw : (raw.keys || raw.chrome || raw.strings || []);
+    if (!Array.isArray(list) || !list.length) { console.error(`COULD-NOT-RUN: ${chromeFile} holds no list of chrome keys, so every key would be treated as a cell`); process.exit(3); }
+    chrome = new Set(list.map(String));
+  }
+  const allKeys = Object.keys(pack);
+  const notChrome = chrome ? allKeys.filter((k) => !k.startsWith('_') && !RESERVED.includes(k) && !chrome.has(k)) : [];
+  const keys = allKeys.filter((k) => !k.startsWith('_') && !RESERVED.includes(k) && (!chrome || chrome.has(k)));
+  const carried = RESERVED.filter((k) => k in pack);
   console.log(`read ${readings.size} reading(s) from ${readingsFile}, ${keys.length} cell(s) in ${packFile}`);
+  console.log(chrome
+    ? `chrome keys: ${chrome.size} from ${chromeFile}; ${notChrome.length} key(s) in the pack are not chrome and were not touched`
+    : `chrome keys: no --chrome-keys list was given, so every key that is not ${RESERVED.join(' or ')} or _ is treated as a cell; ${carried.length} metadata key(s) carried through untouched (${carried.join(', ') || 'none present'})`);
   if (!readings.size) { console.error('COULD-NOT-RUN: no readings, so nothing can be landed'); process.exit(3); }
   /* RESUMABLE: a judge call per cell makes a 331-cell pack several minutes of calls, which no single command may
      hold. The record is read back and cells already decided are kept as they are; --limit stops after N new cells
@@ -268,6 +300,8 @@ async function main() {
   const limit = Number(opt('limit')) || Infinity;
   const prior = recordFile && fs.existsSync(recordFile) ? JSON.parse(fs.readFileSync(recordFile, 'utf8')) : null;
   const out = prior ? { ...(opt('out') && fs.existsSync(opt('out')) ? JSON.parse(fs.readFileSync(opt('out'), 'utf8')) : {}) } : {};
+  /* Carried through untouched: whatever the product put in them, a boolean and a map stay a boolean and a map. */
+  for (const k of carried) out[k] = pack[k];
   const record = prior && prior.cells ? { ...prior.cells } : {}; const reasons = {};
   let shipped = 0, judged = 0, agreedFree = 0, english = 0, noReading = 0;
   let fresh = 0;
@@ -352,6 +386,7 @@ async function main() {
   const priorCalls = (prior && prior.summary && prior.summary.judge_calls) || 0;
   const priorFree = (prior && prior.summary && prior.summary.shipped_without_judge) || 0;
   const summary = { locale, cells: keys.length, shipped, english, no_reading: noReading,
+    not_chrome: notChrome.length, carried_metadata: carried, chrome_keys: chrome ? chrome.size : null,
     judge_calls: priorCalls + judged, judge_calls_this_pass: judged,
     shipped_without_judge: priorFree + agreedFree, judge_model: JUDGE_MODEL, reasons,
     glossary: { product, file: glossaryFile, terms: glossary.length, note: glossaryNote,
@@ -398,7 +433,7 @@ function selftest() {
   const rd = path.join(dir, 'r.jsonl'); const pk = path.join(dir, 'de.json');
   const glf = path.join(dir, 'nur-i18n-glossary.json');
   fs.writeFileSync(glf, JSON.stringify({ _note: 'test', locales: { de: gl } }));
-  fs.writeFileSync(pk, JSON.stringify({ 'Next page': 'Next page', 'Save': 'Save', 'Gone': 'Gone', ' days': ' days', 'Reciter': 'Reciter', 'Choose a reciter': 'Choose a reciter' }));
+  fs.writeFileSync(pk, JSON.stringify({ 'Next page': 'Next page', 'Save': 'Save', 'Gone': 'Gone', ' days': ' days', 'Reciter': 'Reciter', 'Choose a reciter': 'Choose a reciter', complete: false, untranslated: { 'Save': 'held: a person must supply it' } }));
   fs.writeFileSync(rd, [
     JSON.stringify({ string: 'Next page', m2m: 'Nächste Seite', instruct: 'Nächste Seite', differs: false }),
     JSON.stringify({ string: 'Save', m2m: 'Speichern', instruct: 'Sichern', differs: true }),
@@ -408,6 +443,10 @@ function selftest() {
   ok(outPack['Next page'] === 'Nächste Seite', 'identical routes with a clean gate ship without any judge call');
   ok(outPack['Gone'] === 'Gone', 'a cell with no reading stays English');
   ok(/shipped 2, kept English 4/.test(r.stdout), 'the summary counts shipped and English cells');
+  ok(outPack.complete === false && typeof outPack.complete === 'boolean', 'complete is carried through as the boolean it was, not translated');
+  ok(JSON.stringify(outPack.untranslated) === JSON.stringify({ 'Save': 'held: a person must supply it' }), 'untranslated is carried through as the map it was, untouched');
+  ok(/metadata key\(s\) carried through untouched \(complete, untranslated\)/.test(r.stdout), 'and the run says which metadata it carried');
+  ok(auditPack(gl, { complete: 'Komplett', untranslated: 'nicht übersetzt' }, 'de').violations.filter((v) => v.kind === 'metadata').length === 2, 'the audit calls a translated complete or untranslated a violation, which is what broke the chrome check');
   ok(/1 x held: no rendering is recorded/.test(r.stdout) && outPack['Choose a reciter'] === 'Choose a reciter', 'a term with no acceptable rendering is held English and the door is not asked');
   ok(outPack['Reciter'] === 'Rezitator', 'a source that is the term itself ships the required rendering, with no reading and no judge call');
 
