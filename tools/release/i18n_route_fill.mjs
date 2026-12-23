@@ -1,4 +1,5 @@
 import fs from 'fs'; import vm from 'vm';
+import { createHash } from 'node:crypto';
 import { dirname, resolve } from 'node:path';
 import { spawnSync } from 'child_process';
 import { check as fragmentCheck, shape as shapeCheck } from './i18n_fragment_lint.mjs';
@@ -42,7 +43,8 @@ const BOOL_FLAGS = new Set(['no-prove', 'no-spend-check', 'self-test', 'selftest
   for (let i = 2; i < process.argv.length; i++) {
     const a = process.argv[i];
     if (a.startsWith('--')) {
-      const name = a.slice(2);
+      const name = a.slice(2).split('=')[0];
+      if (a.includes('=') && (VALUE_FLAGS.has(name) || BOOL_FLAGS.has(name))) continue;
       if (BOOL_FLAGS.has(name)) continue;
       if (VALUE_FLAGS.has(name)) { i++; continue; }
       unknown.push(a);
@@ -260,6 +262,37 @@ const BRAND_LIST = (() => {
 const brandCheck = (k, out) => (BRAND_LIST
   ? BRAND_LIST.some((b) => k.includes(b) && !out.includes(b))
   : (k.match(/[A-Z]{3,}/g) || []).some((b) => !out.includes(b)));
+/* THE RECORD CARRIES THE BYTES IT DESCRIBES. The stamp check asked git whether the commit the record names is in
+   this checkout, so the answer depended on how deep the clone was: the fill workflow checks out at fetch-depth 50,
+   and once the commit a record names is older than that the record is refused and the run pays for every cell it
+   already bought - the exact hole the record exists to close. A digest of the packs needs no history: it compares
+   the bytes on disk with the bytes the record says it describes, so the answer is the same in a shallow clone, a
+   full one, or a tree with no .git at all. The commit stamp stays, for records written before this, and it is the
+   fallback rather than the rule. */
+function packsDigest(dir) {
+  const h = createHash('sha256');
+  const files = fs.readdirSync(dir).filter((f) => /\.json$/.test(f)).sort();
+  for (const f of files) {
+    const one = createHash('sha256').update(fs.readFileSync(resolve(dir, f))).digest('hex');
+    h.update(f + '\u0000' + one + '\n');
+  }
+  return 'sha256:' + h.digest('hex');
+}
+/* Pure, so the self-test can prove every branch without a repository: digest first, commit second, refuse when
+   neither is present. */
+function recordVerdict(prov, haveDigest, gitHasCommit) {
+  const digest = prov && prov._packs_digest;
+  const landed = prov && prov._landed_in;
+  if (digest) {
+    if (haveDigest === digest) return { ok: true, by: 'digest' };
+    return { ok: false, by: 'digest', why: 'carries a digest of the packs it describes and the packs in this tree are ' + (haveDigest ? 'different bytes' : 'unreadable') };
+  }
+  if (landed) {
+    if (gitHasCommit) return { ok: true, by: 'commit' };
+    return { ok: false, by: 'commit', why: 'names commit ' + landed + ', which this tree does not have' };
+  }
+  return { ok: false, by: 'none', why: 'names no commit and carries no digest of its packs, so it describes bytes that never landed' };
+}
 if ((IS_PROGRAM && WANTS_SELF_TEST)) {
   const bad = []; const ok = (c, m) => { if (!c) bad.push(m); };
   ok(admit('No iOS build yet - see all platforms', 'x', 'see all platforms').state === 'drift', 'a lost half must keep the English');
@@ -298,6 +331,22 @@ if ((IS_PROGRAM && WANTS_SELF_TEST)) {
   ok(poolRefusalFrom(200, { results: [{ rejected: 'model_error', message: 'invalid data for language' }, { rejected: 'model_error', message: 'invalid data for language' }] }) === null,
     'a model error that does not name the allocation must not stop the run: it is a per-cell cause, not the day');
   ok(poolRefusalFrom(200, { results: [{ out: 'Hola' }] }) === null, 'an answered batch must not stop the run');
+  /* THE RECORD IS JUDGED BY ITS BYTES WHEN IT CARRIES THEM, so a shallow clone cannot make a record unreadable. */
+  ok(recordVerdict({ _packs_digest: 'sha256:abc', _landed_in: 'deadbee' }, 'sha256:abc', false).ok === true, 'a record whose digest matches the packs is used even when git does not have the commit it names');
+  ok(recordVerdict({ _packs_digest: 'sha256:abc', _landed_in: 'deadbee' }, 'sha256:def', true).ok === false, 'a record whose digest does not match the packs is refused even when git does have the commit');
+  ok(recordVerdict({ _landed_in: 'deadbee' }, null, true).ok === true, 'a record from before the digest still uses its commit stamp when the tree has that commit');
+  ok(recordVerdict({ _landed_in: 'deadbee' }, null, false).ok === false, 'a record from before the digest is refused when the tree does not have the commit, which is the shallow-clone case');
+  ok(recordVerdict({}, null, false).ok === false, 'a record with neither a digest nor a commit is refused');
+  {
+    const d = fs.mkdtempSync('/tmp/rec-digest-');
+    fs.writeFileSync(d + '/a.json', '{"x":1}'); fs.writeFileSync(d + '/b.json', '{"y":2}');
+    const one = packsDigest(d);
+    fs.writeFileSync(d + '/b.json', '{"y":3}');
+    const two = packsDigest(d);
+    ok(one.startsWith('sha256:') && one !== two, 'the digest changes when a pack byte changes');
+    ok(packsDigest(d) === two, 'the digest is stable for the same bytes');
+    fs.rmSync(d, { recursive: true, force: true });
+  }
   /* THE BRAND RULE IS THE LIST, NOT THE CAPITALS. Proved on the cell that made it a defect and on the names it
      is actually for, so a rule that stops protecting CORTEX fails here rather than in a pack. */
   ok(BRAND_LIST && BRAND_LIST.length >= 20, 'the brand list is read from tools/release/i18n-invariant-tokens.json, not guessed from capitals');
@@ -500,14 +549,19 @@ let prov = provFile ? (provExisted ? JSON.parse(fs.readFileSync(provFile, 'utf8'
    reader looking for a record to fix. */
 if (prov && provExisted) {
   const landed = prov._landed_in;
-  let known = false;
+  let gitHasCommit = false;
   if (landed) {
     const r = spawnSync('git', ['-C', dirname(resolve(provFile)), 'cat-file', '-e', String(landed) + '^{commit}'], { stdio: 'ignore' });
-    known = r.status === 0;
+    gitHasCommit = r.status === 0;
   }
-  if (!landed || !known) {
-    console.error('REFUSED RECORD: ' + provFile + ' ' + (landed ? 'names commit ' + landed + ', which this tree does not have' : 'names no commit, so it describes bytes that never landed') + '. Not used: this run has no memory and will pay for those cells again, and the record it writes will name the commit its own packs land in.');
+  let haveDigest = null;
+  if (prov._packs_digest) { try { haveDigest = packsDigest(dir); } catch (e) { haveDigest = null; } }
+  const verdict = recordVerdict(prov, haveDigest, gitHasCommit);
+  if (!verdict.ok) {
+    console.error('REFUSED RECORD: ' + provFile + ' ' + verdict.why + '. Not used: this run has no memory and will pay for those cells again, and the record it writes will carry a digest of its own packs.');
     prov = {};
+  } else if (verdict.by === 'digest') {
+    console.log('record digest: the packs in ' + dir + ' are the bytes ' + provFile + ' describes, so the record is used without asking git about a commit this checkout may not carry');
   }
 }
 if (provFile) console.log('provenance: ' + provFile);
@@ -791,7 +845,7 @@ for (const code of targets) {
         prov[code] = prov[code] || {};
         const codeOf = classifyRefusal(pool).code;
         for (const k of batchKeys) if (!prov[code][k]) prov[code][k] = { source: 'refused', code: codeOf, at: RECORD_DAY, note: 'not asked: the door refused the batch' };
-        try { fs.writeFileSync(provFile, JSON.stringify(prov, null, 1)); } catch (e) { /* the record is written again at the end of the locale */ }
+        try { prov._packs_digest = packsDigest(dir); fs.writeFileSync(provFile, JSON.stringify(prov, null, 1)); } catch (e) { /* the record is written again at the end of the locale */ }
       }
       console.error(`STOPPED after one attempt in ${code}: the door refused (${pool}).`);
       console.error('  Nothing further is asked this run: ' + refusalSentence(pool));
@@ -1057,7 +1111,7 @@ for (const code of targets) {
     }
   }
   fs.writeFileSync(p, text);
-  if (prov) fs.writeFileSync(provFile, JSON.stringify(prov, null, 1));
+  if (prov) { prov._packs_digest = packsDigest(dir); fs.writeFileSync(provFile, JSON.stringify(prov, null, 1)); }
   log.filled[code] = filled;
   log.short_label_path[code] = slp;
   log.english_kept[code] = kept;

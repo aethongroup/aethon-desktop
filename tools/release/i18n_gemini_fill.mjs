@@ -47,7 +47,8 @@ const KNOWN_BOOL_FLAGS = new Set(['dry-run', 'selftest']);
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (typeof a !== 'string' || !a.startsWith('--')) continue;
-    const name = a.slice(2);
+    const name = a.slice(2).split('=')[0];
+    if (a.includes('=') && (KNOWN_VALUE_FLAGS.has(name) || KNOWN_BOOL_FLAGS.has(name))) continue;
     if (KNOWN_BOOL_FLAGS.has(name)) continue;
     if (KNOWN_VALUE_FLAGS.has(name)) { i++; continue; }
     if (SELF.includes('--' + name)) { mentioned.push(a); continue; }
