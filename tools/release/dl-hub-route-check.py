@@ -489,11 +489,35 @@ def main():
         return table
 
     def sidecar_digest(slug, plat, u):
-        """(digest, where it came from) for exactly this file, or ("", why not) when there is none to read."""
+        """(digest, where it came from) for exactly this file, or ("", why not) when there is none to read.
+
+        A CACHE-BUSTER MAY NOT CHANGE THE ANSWER, AND A READ THAT DID NOT ANSWER IS NOT AN EMPTY DIGEST.
+        Measured 2026-12-23: /sha256/<retired>/<os> answers 404 to any query string on Pages and hangs on
+        the Worker while /sha256/nur/linux answers in half a second. A reader that records either as "no
+        digest" turns a read that failed into a fact about the row, and on a retired row "no digest" is
+        the answer the rule wants - which is how a checker goes green on a defect. The bare path is asked
+        when the busted one 404s, and anything other than a 200 says so in its own words.
+        """
         try:
             if "aethon-dl.aethongroup.workers.dev" in u:
-                _, side = fetch_text(f"{WORKER}/sha256/{slug}/{plat}?cb={int(time.time())}", 25)
-                return (side.strip().split()[0].lower(), "hub-sidecar") if side.strip() else ("", "hub sidecar empty")
+                base = f"{WORKER}/sha256/{slug}/{plat}"
+                status, side = None, ""
+                try:
+                    status, side = fetch_text(f"{base}?cb={int(time.time())}", 8)
+                except urllib.error.HTTPError as e:
+                    if e.code != 404:
+                        raise
+                    status, side = 404, ""
+                if status == 404:
+                    status, side = fetch_text(base, 8)
+                if status is None:
+                    return "", "the digest route did not answer, so whether there is a digest was not measured"
+                if status != 200:
+                    return "", ("the digest route answered %s, so whether there is a digest was not measured"
+                                % status)
+                if not side.strip():
+                    return "", "the digest route answered 200 and stated no digest"
+                return side.strip().split()[0].lower(), "hub-sidecar"
             parts = [x for x in urllib.parse.urlparse(u).path.split("/") if x]
             repo = tag = fname = ""
             for i, seg in enumerate(parts):
