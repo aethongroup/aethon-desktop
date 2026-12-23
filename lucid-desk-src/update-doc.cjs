@@ -63,12 +63,25 @@ function pickRow(doc, product, os) {
   return { kind: 'ok', row, shape, generated: p.generated || doc.generated || null, staleAfter: p.staleAfter || doc.staleAfter || null };
 }
 
+/* Every way an answer can fail to name installable bytes, each with the card's own word for it. The four are
+ * not interchangeable: a withheld row is the feed saying it cannot vouch for what it has, a no-build row is a
+ * product with nothing published, a row missing its digest is a row whose download could not be checked, and an
+ * answer with nothing readable in it is the feed answering nothing this app understands. Folding any of them
+ * into "current" tells a person they are up to date when nothing was measured - the direction that stops people
+ * updating. */
 function rowProblem(row) {
-  if (!row) return 'there is no row';
-  if (row.state && row.state !== 'build') return 'the row is in state ' + row.state + ', so it does not name installable bytes';
-  if (!row.version) return 'the row carries no version';
-  if (!row.url) return 'the row carries no url, so there is nothing to download';
-  if (!row.sha256) return 'the row carries no sha256, so a download could not be checked against it';
+  if (!row) return { kind: 'check', why: 'the document carries no row for this platform' };
+  const withheld = row.state === 'withheld' || row.available === false || !!row.unavailable;
+  if (withheld) {
+    const code = (row.unavailable && (row.unavailable.code || row.unavailable.kind || row.unavailable.status)) || null;
+    return { kind: 'withheld', why: code ? ('the feed withheld this route: ' + code) : 'the feed withheld this route' };
+  }
+  if (row.no_builds) return { kind: 'no_build', why: 'no build is published for this platform' };
+  if (row.state && row.state !== 'build') return { kind: 'withheld', why: 'the row is in state ' + row.state + ', so it does not name installable bytes' };
+  if (!row.version && !row.url && !row.sha256) return { kind: 'check', why: 'the answer carries nothing this app can read' };
+  if (!row.version) return { kind: 'row', why: 'the row carries no version' };
+  if (!row.url) return { kind: 'row', why: 'the row carries no url, so there is nothing to download' };
+  if (!row.sha256) return { kind: 'row', why: 'the row carries no sha256, so a download could not be checked against it' };
   return null;
 }
 
@@ -76,10 +89,10 @@ function rowProblem(row) {
 function applyRow(row, current, extra, generated) {
   const problem = rowProblem(row);
   if (problem) {
-    const withheld = !!(row && row.state && row.state !== 'build');
+    const tail = (row && row.notes) ? ' - ' + row.notes : '';
     return { status: 'unknown', version: null, url: null, sha256Url: null, row: null, generated: generated || null,
-      errorKind: withheld ? 'withheld' : 'row',
-      error: 'the ' + (extra || '') + 'row for this platform cannot be used: ' + problem + (row && row.notes ? ' - ' + row.notes : '') };
+      errorKind: problem.kind,
+      error: problem.why + tail };
   }
   const version = String(row.version);
   return { status: verNewer(version, current) ? 'available' : 'current', version,

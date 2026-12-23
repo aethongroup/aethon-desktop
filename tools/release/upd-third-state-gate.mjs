@@ -22,6 +22,14 @@ import path from 'node:path';
 
 const ROOT = process.argv[2] || '.';
 const MAIN = path.join(ROOT, 'lucid-desk-src/main.js');
+/* THE READER MOVED, AND THIS GATE FOLLOWS IT. On 2026-12-23 the updater stopped asking a per-platform route
+ * and started reading the static versions document, and the three-state reading moved out of main.js into
+ * lucid-desk-src/update-doc.cjs. This gate used to lift a slice of main.js and look for updReadRoute, so it
+ * reported "no updReadRoute: the app cannot tell a withheld answer from a current one" against a tree that
+ * tells all three apart - a red about the file having moved, not about the property. It now lifts the module
+ * that ships. The cases below are the answers a per-platform route has produced; each is wrapped as the row
+ * the document carries for that platform, so the same reader is driven by the same answers. */
+const DOC = path.join(ROOT, 'lucid-desk-src/update-doc.cjs');
 const HTML = path.join(ROOT, 'lucid-web/index.html');
 const ARABIC = /[\u0600-\u06FF]/;
 
@@ -40,11 +48,16 @@ function readOrNull(p, what) {
    than measuring something else, because a green from a different reader than the one that ships is
    worth nothing. */
 function readerFrom(src) {
-  const a = src.indexOf('function verParts(');
-  const b = src.indexOf('async function updCheck()');
-  if (a < 0 || b < 0 || b < a) return null;
-  const slice = src.slice(a, b);
-  try { return new Function(slice + '\nreturn updReadRoute;')(); } catch (e) { return null; }
+  if (!src) return null;
+  let mod = null;
+  try {
+    mod = new Function('module', 'exports', 'require', src + '\nreturn module.exports;')({ exports: {} }, {}, () => ({}));
+  } catch (e) { return null; }
+  if (!mod || typeof mod.decideFromCheck !== 'function') return null;
+  return function read(answer, current) {
+    const doc = { generated: 'gate', products: [{ product: 'lucid', generated: 'gate', platforms: { windows: answer } }] };
+    return mod.decideFromCheck({ kind: 'ok', status: 200, body: JSON.stringify(doc) }, null, current, { product: 'lucid', os: 'windows' });
+  };
 }
 
 const CASES = [
@@ -163,15 +176,16 @@ function runCard(cardFor, label) {
 }
 
 const mainSrc = readOrNull(MAIN, 'shipped main.js');
+const docSrc = readOrNull(DOC, 'shipped update-doc.cjs');
 const htmlSrc = readOrNull(HTML, 'shipped index.html');
 
 let read = null;
-if (mainSrc) {
+if (docSrc) {
   /* The file is readable and the function is not in it: that is the thing under test missing, which
      is a finding, not a measurement that could not be taken. A missing third state is exactly the
      defect this gate exists for. */
-  read = readerFrom(mainSrc);
-  if (!read) bad('no updReadRoute in ' + MAIN + ': the app cannot tell a withheld answer from a current one');
+  read = readerFrom(docSrc);
+  if (!read) bad('no decideFromCheck in ' + DOC + ': the app cannot tell a withheld answer from a current one');
 }
 if (read) runReader(read, 'lucid-desk-src/main.js as it ships');
 
@@ -183,14 +197,13 @@ if (htmlSrc) {
 if (cardFor) runCard(cardFor, 'lucid-web/index.html as it ships');
 
 /* ---- the planted fault: the old two-state reader, and a card with no third shape --------------- */
-if (mainSrc && read && htmlSrc && cardFor) {
+if (docSrc && read && htmlSrc && cardFor) {
   console.log('\nplanted fault: the reader that could only answer available or current');
-  const oldReader = mainSrc
-    .slice(mainSrc.indexOf('function verParts('), mainSrc.indexOf('async function updCheck()'))
-    .replace("if (state === 'withheld' || reason || (j && j.available === false)) {", 'if (false) {')
-    .replace("if (j && j.no_builds) return said('no_build', 'no build is published for this platform');", '');
+  const oldReader = docSrc
+    .replace("const withheld = row.state === 'withheld' || row.available === false || !!row.unavailable;", 'const withheld = false;')
+    .replace("if (row.no_builds) return { kind: 'no_build', why: 'no build is published for this platform' };", '');
   let plantedRead = null;
-  try { plantedRead = new Function(oldReader + '\nreturn updReadRoute;')(); } catch (e) { /* measured below */ }
+  try { plantedRead = readerFrom(oldReader); } catch (e) { /* measured below */ }
   if (!plantedRead) bad('the planted reader did not apply, so this gate has not been proved able to fail');
   else {
     const log = console.log;
