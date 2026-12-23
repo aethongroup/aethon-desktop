@@ -36,6 +36,22 @@ case "${1:-} ${2:-}" in
     esac
     exit 0 ;;
   "api "*)
+    # AND THE READ MOVED TOO. assert-version-forward now reads every release page by page through
+    # `gh api --paginate repos/<repo>/releases?per_page=100 --jq '.[] | {tagName: .tag_name, ...}'`, not through
+    # `gh release list`. This stub still answered only the old call, so the new one fell through to the release
+    # object below, assert-version-forward found a row with no tagName, and six legs reported COULD-NOT-MEASURE
+    # (exit 2) where three of them owed a refusal (exit 3) and one owed a publish. The suite was red on main for
+    # that reason and not for anything the legs did.
+    case "$*" in
+      *"/releases?per_page="*|*"/releases "*|*"/releases")
+        python3 - "${RELJSON:?}" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1]))
+print(json.dumps([{"tagName": d["tag_name"], "isDraft": d["draft"],
+                   "publishedAt": None if d["draft"] else "2026-12-19T00:00:00Z"}]))
+PY
+        exit 0 ;;
+    esac
     # The promote is a PATCH through gh api now, not `gh release edit`. A stub that prints the release and
     # ignores the write lets the script read back its own unchanged state and refuse a publish that did
     # happen - or, worse, lets it believe one that did not. So the write is applied to the state file.
