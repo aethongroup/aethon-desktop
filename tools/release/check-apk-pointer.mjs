@@ -101,17 +101,25 @@ async function served() {
 if (has('self-test')) {
   /* A version this tree does not carry, so git answers null for it and the unmeasurable-age branch is exercised
      by the doc cases; the escalation itself is exercised below with the age planted. */
+  /* THE AGE IS PLANTED IN EVERY CASE THAT HAS ONE, because reading it from git makes a case depend on the
+     repository it runs in: the first version of this self-test asked git for 1.5.141, got an answer locally and
+     none in the deploy's fresh checkout, and the "ahead" case then took the unmeasurable-age branch and failed
+     a deploy that had landed. A self-test that depends on history is not a test of the rule. */
+  const HOUR_AGO = Date.now() - 63 * 60000;
+  const FIVE_MIN_AGO = Date.now() - 5 * 60000;
   const cases = [
-    ['the page and the APK agree', { version: '1.5.146', versionName: '1.5.146' }, 0],
-    ['the APK is ahead of the page', { version: '1.5.141', versionName: '1.5.146' }, 1],
-    ['the document carries no pointer at all', { version: '1.5.146' }, 1],
-    ['the document carries no page number', { versionName: '1.5.146' }, 3],
-    ['the document is not an object', null, 3],
-    ['the APK is behind and the age cannot be read, so it warns rather than failing', { version: '9.9.999', versionName: '9.9.141' }, 0]
+    ['the page and the APK agree', { version: '1.5.146', versionName: '1.5.146' }, { limit: 60 }, 0],
+    ['the APK is behind the page and the gap is over the limit', { version: '1.5.146', versionName: '1.5.141' }, { since: HOUR_AGO, limit: 60 }, 1],
+    ['the APK is behind the page and the gap is young', { version: '1.5.146', versionName: '1.5.141' }, { since: FIVE_MIN_AGO, limit: 60 }, 0],
+    ['the APK is ahead of the page', { version: '1.5.141', versionName: '1.5.146' }, { since: HOUR_AGO, limit: 60 }, 1],
+    ['the document carries no pointer at all', { version: '1.5.146' }, { limit: 60 }, 1],
+    ['the document carries no page number', { versionName: '1.5.146' }, { limit: 60 }, 3],
+    ['the document is not an object', null, { limit: 60 }, 3],
+    ['the gap is real and the age cannot be read, so it warns rather than failing', { version: '9.9.999', versionName: '9.9.141' }, { since: null, limit: 60 }, 0]
   ];
   let bad = 0;
-  for (const [name, doc, want] of cases) {
-    const got = verdict(doc);
+  for (const [name, doc, opts, want] of cases) {
+    const got = verdict(doc, opts);
     const ok = got.code === want;
     if (!ok) bad += 1;
     console.log((ok ? 'PASS' : 'FAIL') + ' self-test: ' + name + ' (expected exit ' + want + ', got ' + got.code + ')');

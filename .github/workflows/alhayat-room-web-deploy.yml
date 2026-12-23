@@ -497,13 +497,17 @@ jobs:
           fi
           # THE PAGE IS IN THE PACKAGE, so a page change is a package change. Measured 2026-12-23: the APK
           # serves its own assets/app.html from a loopback server, and the live page is only the update check.
-          if git diff --quiet "$BEFORE" "$SHA" -- alhayat-room-android-src alhayat-room/app; then
+          # THE POINTER IS NOT A CHANGE: alhayat-room/app/apk.json is written by the cut itself, so counting it
+          # would make every cut dispatch the next one - measured on run 51229151572, dispatched by the pointer
+          # commit that the cut before it had just made. The pointer is the consequence; the page and the shell
+          # are the causes.
+          if git diff --quiet "$BEFORE" "$SHA" -- alhayat-room-android-src alhayat-room/app ':(exclude)alhayat-room/app/apk.json'; then
             echo "cut=0" >> "$GITHUB_OUTPUT"
             echo "apk-cut: SKIPPED - nothing under alhayat-room-android-src or alhayat-room/app changed in this push, so the package a phone runs still carries the page it was cut with. Dispatch this workflow with cut=1 when a phone genuinely needs a new artifact."
           else
             echo "cut=1" >> "$GITHUB_OUTPUT"
             echo "apk-cut: cutting - the page or the shell changed in this push:"
-            git diff --name-only "$BEFORE" "$SHA" -- alhayat-room-android-src alhayat-room/app | head -20 | sed 's/^/  /'
+            git diff --name-only "$BEFORE" "$SHA" -- alhayat-room-android-src alhayat-room/app ':(exclude)alhayat-room/app/apk.json' | head -20 | sed 's/^/  /'
           fi
       - name: The Android app follows the payload this deploy just made live
         if: env.HELD != '1' && steps.shell.outputs.cut == '1'
