@@ -176,6 +176,19 @@ const noBox = probe.bind(msgsWin, { addEventListener: () => {}, getElementById: 
 noBox.reportCount();
 check('a page with no message list says so rather than reporting zero', msgsLog[msgsLog.length - 1], 'probe=count msgs=- last=-');
 
+/* AND IT REPEATS ITSELF, BECAUSE THE GATE CLEARS THE BUFFER. Run 51270984128 asked for a before-value the
+   page had no reason to repeat: the count was deduped, the gate cleared logcat before each tap, and the read
+   found nothing while the buffer plainly held count lines from after the tap. */
+const repeatLog = [];
+const repeatWin = { console: { log: (l) => repeatLog.push(l) }, LucidAndroid: {}, addEventListener: () => {}, setTimeout: () => 1, setInterval: () => 1 };
+const repeatDoc = { addEventListener: () => {}, getElementById: () => ({ querySelectorAll: () => [{ textContent: 'one message' }] }) };
+const boundRepeat = probe.bind(repeatWin, repeatDoc);
+const before = repeatLog.length;
+boundRepeat.reportCount();
+boundRepeat.reportCount();
+check('the count is reported again even when it has not changed', repeatLog.length - before, 2);
+check('both repeat lines say the same thing', repeatLog[repeatLog.length - 1] === repeatLog[repeatLog.length - 2] ? 'same' : 'differ', 'same');
+
 /* And it is wired into the page, or nothing above ever runs. */
 const html = readFileSync(path.join(here, '..', 'lucid-web', 'index.html'), 'utf8');
 check('index.html loads click-probe.js', /<script src="click-probe\.js\?v=[0-9a-f]+"><\/script>/.test(html) ? 'loaded' : 'missing', 'loaded');

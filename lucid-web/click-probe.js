@@ -144,13 +144,14 @@
       }
       return 'probe=count msgs=' + n + ' last=' + last;
     }
-    var lastCount = '';
+    /* NO DEDUPE HERE, AND THAT IS THE POINT. The rect line is deduped because it is long and would flood a
+       still page; the count is not, because the gate CLEARS THE LOGCAT BUFFER before each tap. Measured
+       2026-12-23 (run 51270984128): the page reported probe=count msgs=2 and msgs=4 into a buffer the gate had
+       just cleared, and the gate's "before" read found nothing - it asked for a value the page had no reason to
+       repeat. One short line a second is cheap; a before-value that exists after any clear is not. */
     function reportCount() {
       try {
-        var line = countLine();
-        if (line === lastCount) return;
-        lastCount = line;
-        report(line);
+        report(countLine());
       } catch (e) { /* same */ }
     }
     var pending = null;
