@@ -643,6 +643,11 @@ jobs:
                  | .version = (if (.versions | length) == 1 then .versions[0] else null end)
                  | .unread = [.offered | to_entries[] | select(.value == null) | .key]' \
                 > ui/build.json
+              # AND THE VERSION PATH ANSWERS THE SAME DOCUMENT. main's finding, 2026-12-23: /version.json on this
+              # host answered 200 text/html - the app shell - so a reader asking for a version got a 200 and a
+              # document. An empty object would be no better. The path carries the build document or it does not
+              # exist, and it carries it here.
+              cp ui/build.json ui/version.json
               break
             fi
             if [ "$ATTEMPT" -ge "$MAX" ]; then
