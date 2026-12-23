@@ -1504,9 +1504,10 @@ def main():
         f = self_test_staleness_verdict()
         g = self_test_release_shape()
         h = self_test_quota()
+        i = self_test_feed_lag()
         if c:
             return c
-        return 0 if (a == 0 and b == 0 and d == 0 and e == 0 and f == 0 and g == 0 and h == 0) else 2
+        return 0 if (a == 0 and b == 0 and d == 0 and e == 0 and f == 0 and g == 0 and h == 0 and i == 0) else 2
     try:
         # A fixed URL is served from the edge cache for a while, and a cached feed reads as a route behind
         # a release that is already live: on 2026-12-10 the plain URL still answered the 07:45:30 object
@@ -1566,6 +1567,8 @@ def main():
             print(f"LIST READ SKIPPED: {e}", file=sys.stderr)
 
     behind, gaps, rows = [], [], 0
+    feed_gen = feed.get("generated") or ""
+    feed_stale_after = feed.get("staleAfter") or ""
     served = collections.defaultdict(list)
     for prod, pd in sorted(feed.get("products", {}).items()):
         for pl, row in sorted((pd.get("platforms") or {}).items()):
@@ -1624,6 +1627,25 @@ def main():
     # only thing this run reads for the duplicate verdict: one request, no share of the anonymous
     # GitHub budget, and the numbers come from the side that sees the releases first.
     source = "release lists" if dupfeed is None else "duplicate-names.json"
+
+    behind, feed_lag = split_feed_lag(behind, feed_gen)
+    stale_at, now_at = _utc(feed_stale_after), datetime.now(timezone.utc)
+    feed_stale = bool(stale_at and stale_at < now_at)
+    if feed_lag:
+        print(f"FEED LAG: {len(feed_lag)} route(s) name the newest release the feed could see, but a newer "
+              f"release was published after the feed's own generation, so no route answer can name it "
+              f"(feed generated {feed_gen}, {age_of(feed_gen)} old)")
+        for prod, pl, tag, pub, ntag, nfile, npub in feed_lag:
+            late = _utc(npub) - _utc(feed_gen) if _utc(npub) and _utc(feed_gen) else None
+            late_s = f", {int(late.total_seconds() // 60)} min after this feed was generated" if late else ""
+            print(f"  {prod}/{pl}: route {tag} published {pub} | newest published {ntag} ({nfile}) {npub}"
+                  f"{late_s} | that release is {age_of(npub)} old")
+    if feed_stale:
+        whose = (f"not the {len(feed_lag)} route(s) above, which cannot answer anything a later generation "
+                 f"has not told them" if feed_lag else "and it is the feed's, not any route's, because every "
+                 "route below is read out of it")
+        print(f"FEED STALE: the feed declares itself stale at {feed_stale_after} ({age_of(feed_stale_after)} "
+              f"ago) and nothing has replaced it - the finding is the frozen feed, {whose}")
 
     if behind:
         print(f"BEHIND: {len(behind)} route(s) serve an older build than the newest published release"
@@ -1711,6 +1733,7 @@ def main():
         other_names = [(e.get("name"), e.get("digests") or []) for e in foth
                        if isinstance(e, dict) and e.get("name")]
         behind = behind_from_newest(feed, dupfeed.get("newest")) or behind
+        behind, feed_lag = split_feed_lag(behind, feed_gen)
         source = "duplicate-names.json (generated %s)" % (dupfeed.get("generated") or "unknown")
     else:
         payload_names = [(n, g) for n, g in dupes if classify_name(n, [x.get("tag") for x in g]) == "payload"]
@@ -1981,7 +2004,54 @@ def main():
     # 0 pass, 1 fail, 3 could-not-measure - the repo's three codes and no fourth. This used to return 2 for
     # a red, which reads as neither a pass nor a failure to any caller that follows the convention, and a
     # red nobody's caller recognises is a red that gets ignored.
-    return freshness_exit(behind, missing_rows, payload_grew, other_grew, id_fail, strict, agree, no_baseline)
+    return freshness_exit(behind, missing_rows, payload_grew, other_grew, id_fail, strict, agree, no_baseline,
+                          feed_stale=feed_stale)
+
+
+def self_test_feed_lag():
+    """A row that serves an older build is the route's fault only when the release existed when the feed
+    was built. The 2026-12-23 cross-check reported twelve rows behind while the feed had been frozen since
+    02:16:33.165Z and every one of those twelve releases was published after that stamp - one frozen feed
+    read as twelve lags, against the wrong party. Each case below is the same row and the same release with
+    only the feed's generation moved, so the verdict can only come from the vintage.
+    """
+    row = ("nur", "linux", "nur-desktop-v0.1.12", "2026-12-19T17:34:24Z",
+           "nur-desktop-v1.0.16", "Nur-1.0.16-x86_64.AppImage", "2026-12-23T03:29:17Z")
+    cases = [
+        ("release published after the feed was generated", "2026-12-23T02:16:33.165Z", "feed-lag"),
+        ("release published before the feed was generated", "2026-12-23T04:00:00Z", "behind"),
+        ("release published at the same second as the generation", "2026-12-23T03:29:17Z", "behind"),
+        ("the feed carries no readable generation", "", "behind"),
+        ("the feed's generation is not a stamp at all", "yesterday", "behind"),
+    ]
+    bad = 0
+    for label, gen, want in cases:
+        rb, fl = split_feed_lag([row], gen)
+        got = "feed-lag" if fl else ("behind" if rb else "neither")
+        ok = got == want
+        bad += 0 if ok else 1
+        print("SELF-TEST feed lag: %-52s -> %s (want %s) %s" % (label, got, want, "PASS" if ok else "FAIL"))
+    # A row that is not behind at all must not be invented by the split.
+    rb, fl = split_feed_lag([], "2026-12-23T02:16:33.165Z")
+    ok = not rb and not fl
+    bad += 0 if ok else 1
+    print("SELF-TEST feed lag: %-52s -> %s %s" % ("no row behind, no row lagging", "empty", "PASS" if ok else "FAIL"))
+    # A feed past its own staleAfter is a fault of the feed, and it has to reach the exit code without a
+    # single route behind - otherwise a frozen feed exits 0 and reads as a green.
+    cases = [
+        ("feed stale, nothing behind", dict(feed_stale=True), 1),
+        ("feed fresh, nothing behind", dict(feed_stale=False), 0),
+        ("feed stale and a route behind", dict(feed_stale=True, behind=[row]), 1),
+    ]
+    base = dict(behind=[], missing_rows=[], payload_grew=False, other_grew=False, id_fail=[], strict=False,
+                agree=True, no_baseline=False)
+    for label, over, want in cases:
+        kw = dict(base, **over)
+        got = freshness_exit(**kw)
+        ok = got == want
+        bad += 0 if ok else 1
+        print("SELF-TEST feed lag: %-52s -> exit %s (want %s) %s" % (label, got, want, "PASS" if ok else "FAIL"))
+    return 2 if bad else 0
 
 
 def self_test_identity():
@@ -2175,13 +2245,57 @@ def self_test_release_shape():
     return 0 if bad == 0 else 1
 
 
-def freshness_exit(behind, missing_rows, payload_grew, other_grew, id_fail, strict, agree, no_baseline):
+def _utc(stamp):
+    """An ISO-8601 stamp as an aware datetime, or None.
+
+    The feed's own generation carries milliseconds and a published time carries whole seconds, so the two
+    only compare once both are read the same way. Reading one shape and not the other is how a stamp that
+    is present reads as a stamp that is missing.
+    """
+    for fmt in ("%Y-%m-%dT%H:%M:%SZ", "%Y-%m-%dT%H:%M:%S.%fZ"):
+        try:
+            return datetime.strptime(stamp or "", fmt).replace(tzinfo=timezone.utc)
+        except Exception:
+            continue
+    return None
+
+
+def split_feed_lag(behind, feed_generated):
+    """Partition rows that serve an older build into the route's fault and the feed's.
+
+    A FEED CANNOT NAME A RELEASE THAT DID NOT EXIST WHEN IT WAS BUILT. Every route answer is read out of
+    the feed, so a release published after the feed's own generation is invisible to every route however
+    many times the route is asked. Counting that as a route behind puts the fault on the routes, and on
+    2026-12-23 it put twelve rows on them: the feed had been frozen since 02:16:33.165Z because the
+    generation refused to publish a body that dropped a field, and each of those twelve releases was
+    published after that stamp. One frozen feed read as twelve lags, which is the wrong party and twelve
+    times the work.
+
+    Rows are only moved when both stamps can be read. A feed with no readable generation keeps the old
+    verdict, because a vintage nobody can read is not evidence of a lag.
+    """
+    gen = _utc(feed_generated)
+    route_behind, feed_lag = [], []
+    for row in behind or []:
+        npub = _utc(row[6] if len(row) > 6 else "")
+        if gen and npub and npub > gen:
+            feed_lag.append(row)
+        else:
+            route_behind.append(row)
+    return route_behind, feed_lag
+
+
+def freshness_exit(behind, missing_rows, payload_grew, other_grew, id_fail, strict, agree, no_baseline,
+                   feed_stale=False):
     """The exit code, in one place so a fixture can hold it.
 
     1 a fault, 3 a run that measured but could not answer the growth question, 0 only when both happened.
-    A real fault outranks an unanswered question.
+    A real fault outranks an unanswered question. A feed past its own staleAfter is a fault: it is the one
+    document every route answer is read out of, and a stale one makes every row below it unmeasurable
+    rather than wrong.
     """
-    if (behind or missing_rows or payload_grew or other_grew or id_fail or (strict and agree is False)):
+    if (behind or missing_rows or payload_grew or other_grew or id_fail or feed_stale
+            or (strict and agree is False)):
         return 1
     if no_baseline:
         return 3
