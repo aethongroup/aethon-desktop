@@ -120,17 +120,28 @@ deploy_step() {
       return 1
     fi
   fi
-  echo "== 3b/6 what the deployment answers at /api/health"
-  # The verdict, and the reason a bundle that shipped into a broken account is not a red, lives in
-  # deploy-readback.sh so the four deploy paths cannot drift apart. It refuses an empty address itself.
+  echo "== 3b/6 what the deployment answers"
+  # PRISM'S PAGES PROJECT HAS NO /api/health, AND PROBING IT MEASURED THE HOST'S SHAPE, NOT THE DEPLOY.
+  # Measured 2026-12-23 (run 51448316597): the deployment URL answered /api/health with 404 and
+  # content-type text/html, and so does the production alias (prism-axd.pages.dev/api/health, read again at
+  # 00:34). PRISM's site is a static tree with no Functions bundle, so there is no endpoint there to answer
+  # as data - and a probe of a path that cannot exist ends every deploy at exit 3 while telling the reader
+  # nothing about the bytes. What proves THIS run's bundle shipped is measured instead:
+  #   - here: the deployment answers its own page and its own version.json, which is what a static project
+  #     must do, and the reader says so in those words rather than pretending an API exists;
+  #   - in 3c and 4a: the served bytes are compared against the sha this run built.
+  # The verdict, and the reason a deployment that cannot be read is not a red, lives in deploy-readback.sh
+  # so the deploy paths cannot drift apart. It refuses an empty address itself.
   printf '%s\n' "$DEPLOY_OUT" > /tmp/prism-deploy.txt
   set +e
-  bash tools/release/deploy-readback.sh --address "$DEPLOYED_AT" --output /tmp/prism-deploy.txt --probe /api/health \
-    --no-artifact "PRISM's build produces no build.json carrying a generated stamp, so whether this run's bundle shipped is measured only by the endpoint answering as data. Declared 2026-12-13; it leaves this list when the build writes a stamp." 2>&1 | tee /tmp/prism-readback.txt
-  RB=${PIPESTATUS[0]}
+  bash tools/release/deploy-readback.sh --address "$DEPLOYED_AT" --output /tmp/prism-deploy.txt \
+    --expect-functions no --probe / --probe /version.json \
+    > /tmp/prism-readback.txt 2>&1
+  RB=$?
   set -e
+  cat /tmp/prism-readback.txt
   # 0/1/3 in, one step conclusion out, in one place for every deploy path.
-  bash tools/release/gate-exit.sh "PRISM's /api/health read-back" "$RB" /tmp/prism-readback.txt
+  bash tools/release/gate-exit.sh "PRISM's deployment read-back" "$RB" /tmp/prism-readback.txt
 
   # THE BYTES, FROM THE HOST. Everything above reads a document the deploy wrote about itself: the stamp, the
   # version, the endpoint. None of them asks the host for a file the deploy changed, so a deploy can succeed,
@@ -521,9 +532,23 @@ echo "   ($(tail -1 /tmp/prism-feed.txt 2>/dev/null))"
 # 2026-12-23 that is exactly the state this change creates: the package says 1.0.156 because the family is being
 # cut, the feed says 1.0.155 because nothing at 1.0.156 is installable yet, and the deploy must advertise the
 # feed's answer. A deploy that leaves the package's number in the file is asserting it after all.
-jq --arg v "$PV" '.version=$v' "$OUT/version.json" > "$OUT/version.json.tmp" && mv "$OUT/version.json.tmp" "$OUT/version.json"
-echo "version.json: the advertised version is the feed's $PV, written into the bytes this deploy uploads"
-bash "$(dirname "$0")/jqbody.sh" --file "$OUT/version.json" --arg b "$B" --arg v "$PV" '.build==$b and .product=="prism" and .version==$v' >/dev/null \
+# THE PAGE TELLS THE TRUTH ABOUT ITS OWN BYTES. Until 2026-12-23 this wrote the FEED's label over the tree's
+# number, and the comment above justified it: the feed says 1.0.155 because nothing at 1.0.156 is installable
+# yet. The effect was a page serving the 1.0.156 tree while reporting 1.0.155, and a release chain that
+# deadlocked - the payload gate refused to pack that tree as 1.0.156 ("the payload would be published as
+# 1.0.156 and holds the tree of unstamped") because the page said 1.0.155, and the page said 1.0.155 because
+# no APK at 1.0.156 existed. Main's ruling, 2026-12-23: the page leads and names the version it is built from.
+# The DOWNLOAD is a separate claim and stays the feed's: what the page offers a visitor is the newest
+# published release, and 2b/6 above is the gate that proves that release exists. The page does not pin a
+# version in its links, so advertising the tree's number here offers nobody a file that does not exist.
+TV=$(jq -r '.version // empty' prism/desk-src/package.json 2>/dev/null)
+case "$TV" in
+  ""|unstamped|null) echo "FAIL: prism/desk-src/package.json carries no version ($TV), so the page cannot name the version it is built from"; exit 1 ;;
+esac
+jq --arg v "$TV" '.version=$v' "$OUT/version.json" > "$OUT/version.json.tmp" && mv "$OUT/version.json.tmp" "$OUT/version.json"
+echo "version.json: the page advertises the tree's own version $TV, which is the version these bytes were built from"
+echo "   the download it offers is the newest published release, $PV, which 2b/6 checked before anything was uploaded"
+bash "$(dirname "$0")/jqbody.sh" --file "$OUT/version.json" --arg b "$B" --arg v "$TV" '.build==$b and .product=="prism" and .version==$v' >/dev/null \
   || { echo "FAIL: the built version.json does not carry $B"; cat "$OUT/version.json" 2>/dev/null | head -c 200; echo; exit 1; }
 # WHICH REPOSITORY PUBLISHED THIS PAGE. A document that names a commit and not the repository the commit is
 # in forces every reader to guess one, and on 2026-12-21 a check guessed and reported a page 1604 commits
@@ -904,25 +929,12 @@ for i in $(seq 1 12); do
   echo "   alias still on $GOT, waiting (attempt $i of 12)"; sleep 5
   [ "$i" = 12 ] && { echo "FAIL: the alias never served $WANT"; exit 1; }
 done
-# A deploy without its Functions bundle answers /api/* with the shell page: a 200 that curl -f accepts.
-# assert-pages-api.sh fails on HTML, on a 404, on a 5xx, and on a non-JSON body, so this line is the proof
-# the bundle shipped, not that the site is up.
-#
-# Its exit code goes through gate-exit.sh, like the readback above, and that is the fix for 2026-12-14:
-# this line used to run bare, so when ASSERT_PAGES_API_CONTROL was not set the assertion printed
-# COULD-NOT-RUN and exited 3, and the runner turned "I could not look" into a red on a deploy whose bytes
-# were already live. A gate that could not measure is not a bad deploy. A gate that measured a failure is,
-# and that one now says what the repair is: the bytes are live, so the fix is the release path for this
-# build and never another deploy of the same tree.
-set +e
-bash tools/release/assert-pages-api.sh "https://${PROJECT}-axd.pages.dev" /api/health --expect-json > /tmp/prism-api-assert.txt 2>&1
-API_RC=$?
-set -e
-cat /tmp/prism-api-assert.txt
-if [ "$API_RC" = "1" ]; then
-  printf 'FAIL: the promoted site answers /api/health as something other than data, so this deploy shipped without its endpoint. The bytes are live - do not redeploy to repair them: rerun prism-web-release.yml for build %s, which republishes the route from this same tree.\n' "$B" | tee -a /tmp/prism-api-assert.txt
-fi
-bash tools/release/gate-exit.sh "PRISM's /api/health after the alias moved" "$API_RC" /tmp/prism-api-assert.txt
+# THE ALIAS HAS ALREADY BEEN PROVED ABOVE, BY SHA. This block used to assert /api/health as data, which was
+# the same mistake as 3b: PRISM's project has no Functions bundle, so that path answers 404 text/html on the
+# alias too (measured 2026-12-23). The loop above fetches https://${PROJECT}-axd.pages.dev/ and compares its
+# sha256 to the index.html this run built, retrying until the alias moves - that is a stronger statement than
+# an endpoint answering, because it names the exact bytes. If those bytes are live and something is wrong
+# with them, the repair is the release path for this build, never another deploy of the same tree.
 
 printf '%s' "4a/6 the served bytes" > "$MARKER_FILE"
 echo "== 4a/6 what the host actually serves is what was built"
