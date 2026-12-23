@@ -2298,6 +2298,27 @@ const PROXY_OF = new Map();
 /* The row rules live in one module, called from here and from a publish that writes its own row. Built
    once, lazily, because a publish and the generator pass different release lists into the same rules. */
 import { makeRowRules, loadRouter } from './feed-row-rules.mjs';
+
+function assertOneRouterClaim(html) {
+  const outside = html.replace(/<script[\s\S]*?<\/script>/gi, '');
+  const claims = outside.match(/download router/gi) || [];
+  if (claims.length !== 1) {
+    console.error('FAIL: the page carries ' + claims.length + ' sentences about the download router outside its script, and a page that states two of them states neither. Nothing was written.');
+    process.exit(1);
+  }
+  const notice = outside.match(/<div id="routernotice"[^>]*>([\s\S]*?)<\/div>/i);
+  if (!notice) {
+    console.error('FAIL: the page has no router notice, so it says nothing about the one thing every link on it depends on. Nothing was written.');
+    process.exit(1);
+  }
+  const want = routerGenerationLine();
+  if (notice[1] !== esc(want)) {
+    console.error('FAIL: the router notice says "' + notice[1] + '" and this run measured "' + want + '". Nothing was written.');
+    process.exit(1);
+  }
+  return true;
+}
+
 const { versionOf, notesOf, heldFor, resolveOne } = makeRowRules({
   router: R, products: PRODUCTS, label: LABEL, osLabel: OS_LABEL, feeds,
   publicBase: PUBLIC_BASE, publicDoor: PUBLIC_DOOR, proxyOf: PROXY_OF, staleHeld, readHeld, repoDefault: REPO_DEFAULT,
@@ -3712,6 +3733,7 @@ function assertDirection(html) {
   console.log(`direction: all ${spans.length} size lines carry dir="ltr", so the Arabic page keeps the number, the unit and the date in that order`);
 }
 
+
 {
 /* The carry-forward runs here, before the page is rendered, and that ordering is the whole point.
    Until 2026-12-13 it ran inside the loop that assembles the update feed, which is after renderPage():
@@ -3761,25 +3783,6 @@ const carriedRowCount = carryForwardRows();
    showed one of them while the HTML said both. This refuses to write a page whose sentences disagree with
    each other or with the probe, because a page that states two possible truths is worse than one that
    states neither. */
-function assertOneRouterClaim(html) {
-  const outside = html.replace(/<script[\s\S]*?<\/script>/gi, '');
-  const claims = outside.match(/download router/gi) || [];
-  if (claims.length !== 1) {
-    console.error('FAIL: the page carries ' + claims.length + ' sentences about the download router outside its script, and a page that states two of them states neither. Nothing was written.');
-    process.exit(1);
-  }
-  const notice = outside.match(/<div id="routernotice"[^>]*>([\s\S]*?)<\/div>/i);
-  if (!notice) {
-    console.error('FAIL: the page has no router notice, so it says nothing about the one thing every link on it depends on. Nothing was written.');
-    process.exit(1);
-  }
-  const want = routerGenerationLine();
-  if (notice[1] !== esc(want)) {
-    console.error('FAIL: the router notice says "' + notice[1] + '" and this run measured "' + want + '". Nothing was written.');
-    process.exit(1);
-  }
-  return true;
-}
 
   const html = renderPage();
   assertDirection(html);
