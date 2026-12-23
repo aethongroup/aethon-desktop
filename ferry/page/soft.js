@@ -276,9 +276,11 @@
 
     var side = el('div', 'sf-sonar-side');
     side.appendChild(el('div', 'sf-title', T('mixNearby')));
-    var cap = scanning
-      ? (devs.length ? T('mixConnected') : T('mixSearching'))
-      : (devs.length ? W('pickToScan') : T('mixNoneNearby'));
+    var cap = !addr()
+      ? T('devicesEmptyNoAddr')
+      : (scanning
+        ? (devs.length ? T('mixConnected') : T('mixSearching'))
+        : (devs.length ? W('pickToScan') : T('mixNoneNearby')));
     side.appendChild(el('div', 'sf-cap', cap));
     if (devs.length) {
       var tags = el('div', 'sf-tags');
@@ -460,7 +462,22 @@
 
   /* ---------------------------------------------------------------- paint */
 
+  /* What the screen says about the address, for the gate to assert against. The gate forces a phone
+   * on mobile data with no hotspot and then reads the words on the screen: this screen never said
+   * them, so with no address it offered nothing to press and the device list talked about an address
+   * that was not there. Same three strings mix.js and phases.js use, so all three screens answer the
+   * same question the same way. */
+  function sayAddressState() {
+    var st = A().state;
+    if (!st) return;
+    st.moving = live() ? 1 : 0;
+    if (addr()) { st.addrState = 'ok'; st.addrWords = ''; return; }
+    st.addrState = 'none';
+    st.addrWords = T('needHotspot') + ' ' + T('openHotspot') + ' ' + T('devicesEmptyNoAddr');
+  }
+
   function render() {
+    sayAddressState();
     var wrap = el('div', 'sf sf-' + (current || 'home'));
     wrap.appendChild(topLine());
     wrap.appendChild(pills());
@@ -470,6 +487,9 @@
     var prog = progressCard();
     if (prog) { prog.classList.add('sf-a-prog'); grid.appendChild(prog); }
     if (current === 'send') { var w = (addr() ? wayIn() : noAddress()); w.classList.add('sf-a-step'); grid.appendChild(w); }
+    // no address at all: the landing has to carry the way to turn the hotspot on. Without this the
+    // screen said there was no hotspot and offered nothing to press.
+    else if (!addr()) { var na = noAddress(); na.classList.add('sf-a-step'); grid.appendChild(na); }
     if (current === 'receive') { var ic = inboxCard(); ic.classList.add('sf-a-step'); grid.appendChild(ic); }
     if (current === 'files') { var pk = pickers(); pk.classList.add('sf-a-step'); grid.appendChild(pk); }
     var rows = filesCard(); rows.classList.add('sf-a-rows'); grid.appendChild(rows);
