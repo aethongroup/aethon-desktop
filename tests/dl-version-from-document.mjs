@@ -182,8 +182,11 @@ ok(retired.status === 200, 'a retired product answers 200 to its installed clien
 ok(retired.json && retired.json.retired === true, 'and says it is retired (got ' + (retired.json && retired.json.retired) + ')');
 ok(retired.json && retired.json.version === '2.7.14', 'with the family\'s own last version (got ' + (retired.json && retired.json.version) + ')');
 ok(retired.json && retired.json.tag === 'alhayat-android-v2.7.14', 'and its own tag (got ' + (retired.json && retired.json.tag) + ')');
-ok(retired.json && retired.json.file === 'AlHayat-2.7.14.apk', 'and its own file name, read from the version-layer field (got ' + (retired.json && retired.json.file) + ')');
-ok(retired.json && retired.json.sha256 === RETIRED.version_sha256, 'and its own digest (got ' + String(retired.json && retired.json.sha256).slice(0, 12) + ')');
+// main's decision, 2026-12-23 15:30: a retired row names neither the file nor the digest, even when the row
+// still carries them, because /sha256 answers nothing for it and a reader could fetch a file the route
+// says does not exist. The row keeps version_file for /dl's door; the answer does not carry it.
+ok(retired.json && retired.json.file === undefined, 'and names no file, though the row still carries one (got ' + (retired.json && retired.json.file) + ')');
+ok(retired.json && retired.json.sha256 === undefined, 'and names no digest (got ' + String(retired.json && retired.json.sha256).slice(0, 12) + ')');
 ok(retired.json && retired.json.successor && JSON.stringify(retired.json.successor).includes('alhayat-room'), 'and the successor named beside it (got ' + JSON.stringify(retired.json && retired.json.successor) + ')');
 ok(retired.json && retired.json.retired_of === 'alhayat-room', 'and which family it retired in favour of (got ' + (retired.json && retired.json.retired_of) + ')');
 ok(retired.json && retired.json.source === 'document', 'answered from the document rather than a walk (got ' + (retired.json && retired.json.source) + ')');
