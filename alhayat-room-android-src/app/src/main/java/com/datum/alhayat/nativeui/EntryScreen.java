@@ -57,6 +57,12 @@ final class EntryScreen implements NativeRoot.Screen {
         pinIn.setContentDescription("field:pin");
         card.addView(nameIn);
         card.addView(pinIn);
+        /* THE REFUSAL SITS UNDER THE FIELD IT IS ABOUT. Measured 2026-12-23: the sentence "The PIN must be 4 to 8
+           digits." was in the pinned footer, about 250px below the PIN input with the card's lower half and an
+           empty band in between - a refusal a person has to go looking for. It belongs where the eye already is,
+           so it goes directly under the fields, inside the card; the footer keeps only the switch and the action. */
+        card.addView(err, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
         /* THE FIELD BEING TYPED INTO IS SCROLLED WHOLE ABOVE THE KEYBOARD. Measured 2026-12-23 on run
            51294643839: the footer was whole but the card ended in a hard cut at the keyboard boundary and the
@@ -190,12 +196,19 @@ final class EntryScreen implements NativeRoot.Screen {
         foot.setOrientation(LinearLayout.VERTICAL);
         int fp = Palette.dp(r.act, 8);
         foot.setPadding(pad, fp, pad, fp);
-        foot.addView(err, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        // (the refusal is inside the card, under the fields - see below)
         foot.addView(seg, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         foot.addView(go, glp);
 
+        /* THE CARD AND ITS ACTION ARE ONE BLOCK, NOT A CARD, A VOID AND A FOOTER. Measured on the same frame:
+           the screen was a card at the top, a large empty band, then the footer - evenly spread spacing that
+           groups nothing, and a hole that reads as unfinished. The scrolling column now hugs its bottom, so the
+           card sits directly above the switch and the action, and any spare height falls below the footer rather
+           than between the form and its button. With the keyboard open the column shrinks and the block stays
+           together above it. */
+        sc.setFillViewport(true);
+        col.setGravity(Gravity.BOTTOM);
         LinearLayout outer = new LinearLayout(r.act);
         outer.setOrientation(LinearLayout.VERTICAL);
         outer.addView(sc, new LinearLayout.LayoutParams(
