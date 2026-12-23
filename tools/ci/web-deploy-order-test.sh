@@ -89,10 +89,18 @@ feed_line=$(grep -n 'feed-freshness' "$CALLS" | head -1 | cut -d: -f1)
 [ -n "$feed_line" ] && [ -n "$router_line" ] && [ "$router_line" -lt "$feed_line" ] || bad "case slow: the feed was not dispatched after the router"
 grep -q 'rc=0' "$TMP/out-slow.txt" || bad "case slow: a queued router failed the step (rc was not 0)"
 
-# 3. Nothing new was published: no router deploy, and the feed is still asked.
+# 3. Nothing new was published: no router deploy, and no feed dispatch either.
+#
+# THIS CASE USED TO EXPECT THE FEED. The step now says why it does not ask: "not asking for the feed:
+# NEW_BUILD=0 and the publisher's log carries no upload, so this run published nothing new". That is the
+# step's own documented branch, not a failure to reach one - a feed regeneration with nothing new to put in
+# it spends a Worker request and moves nothing - so the test asserts the behaviour the step now has, and
+# asserts that it says why rather than going quiet. Measured 2026-12-23: this was the last of 10 red checks
+# in this file, and the other nine were the step body carrying GitHub expressions bash cannot read.
 run_case none NEW_BUILD=0
 grep -q 'dl-worker-deploy' "$CALLS" && bad "case none: it asked for a router deploy although no new zip was published"
-grep -q 'GH workflow run feed-freshness.yml' "$CALLS" || bad "case none: the feed was not dispatched"
+grep -q 'GH workflow run feed-freshness.yml' "$CALLS" && bad "case none: it dispatched the feed although nothing new was published"
+grep -q 'not asking for the feed' "$TMP/out-none.txt" || bad "case none: it skipped the feed without saying why"
 
 # 4. A preview run reaches the step: it refuses and exits non-zero.
 export CALLS="$TMP/calls-preview.txt"; : > "$CALLS"

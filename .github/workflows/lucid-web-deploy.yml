@@ -938,6 +938,11 @@ jobs:
         # shipped nothing.
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # THE ORIGIN IS HANDED IN AS AN ENVIRONMENT VARIABLE, NOT AS AN EXPRESSION INSIDE THE BODY. A step body
+          # is bash; an expression in it is text bash never sees, and the test that runs this step outside Actions
+          # (tools/ci/web-deploy-order-test.sh) died on "bad substitution" and reported red for cases that were
+          # fine. Same value, and now the body is plain bash that can be proved.
+          DL_DOC_ORIGIN: ${{ vars.DL_DOC_ORIGIN }}
         run: |
           set -euo pipefail
           # PREVIEW MUST NOT PUBLISH. This step is entered by a preview run on purpose: the protection
@@ -964,7 +969,13 @@ jobs:
               exit 3
             fi
             _tag_rc=0
-            _tag_name=$(GH_TOKEN="$GH_TOKEN" gh api "repos/${{ github.repository }}/releases/tags/$PUBLISHED_TAG" --jq '.tag_name' 2>/tmp/tag-err.txt) || _tag_rc=$?
+            # GITHUB_REPOSITORY, NOT ${{ github.repository }}. A step body is bash, and an expression inside it is
+            # text bash never sees - the test that extracts this step and runs it (tools/ci/web-deploy-order-test.sh)
+            # died on "bad substitution" and reported every case red, including the ones that were fine. The
+            # variable carries the same value and GitHub sets it for every step, so the body is plain bash that
+            # can be run and proved outside Actions. Measured 2026-12-23: 10 of this test's checks were red for
+            # that reason alone.
+            _tag_name=$(GH_TOKEN="$GH_TOKEN" gh api "repos/$GITHUB_REPOSITORY/releases/tags/$PUBLISHED_TAG" --jq '.tag_name' 2>/tmp/tag-err.txt) || _tag_rc=$?
             if [ "$_tag_rc" != 0 ]; then
               echo "FAIL: the release tag this run would check the router against does not exist: $PUBLISHED_TAG ($(head -2 /tmp/tag-err.txt | tr '\n' ' ')). That is a broken tag string, not a router that has not caught up; nothing below this line was measured, and the publisher's own log is where the right name comes from."
               exit 1
@@ -1000,7 +1011,7 @@ jobs:
               # somebody chasing a deploy that was fine. It stops here and says COULD NOT MEASURE. Exit 0 is
               # caught up; anything else is "not yet", which is the only case worth waiting on.
               _rc=0
-              DL_DOC_ORIGIN="${{ vars.DL_DOC_ORIGIN }}" node tools/release/publish-web-release.mjs --product lucid --build "${BUILD#v}" --server "$SERVER" --verify-only > /tmp/router-catchup.txt 2>&1 || _rc=$?
+              DL_DOC_ORIGIN="${DL_DOC_ORIGIN:-}" node tools/release/publish-web-release.mjs --product lucid --build "${BUILD#v}" --server "$SERVER" --verify-only > /tmp/router-catchup.txt 2>&1 || _rc=$?
               case "$_rc" in
                 0) ok=1; break ;;
                 3) echo "COULD NOT MEASURE: the router could not be read, so whether it resolves $PUBLISHED_TAG is unknown and this is not a verdict on the deploy."
