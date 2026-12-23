@@ -89,14 +89,25 @@ jobs:
         run: |
           set -e
           BUILD=$(sha256sum redline-site/index.html | cut -c1-12)
-          python3 - "$BUILD" "$GITHUB_SHA" <<'PY'
+          python3 - "$BUILD" "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" <<'PY'
           import json, sys, datetime, pathlib
-          build, commit = sys.argv[1], sys.argv[2]
+          build, commit, run_id, run_url = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
+          # THE NAMES THE GATE READS. This document said "builtAt" and the gate looks for a marker under
+          # run_id, generated, generatedAt, generated_at, built_at, commit_at, pins_at, updated or pageStamp - so
+          # a document the deploy had just written read as a committed copy and failed surface provenance
+          # (run 51424233123): "names commit 46df403bffa6 and no run or time that says the deploy wrote it".
+          # The time was there; the key was one camel-case away from the one the reader looks for. So the
+          # document now carries the fleet's own names - commit, generated, run_id - beside the two it already
+          # published, and nothing that reads source_commit or builtAt has to change.
           doc = {
               "product": "redline-monitor",
               "build": build,
               "recipe": "the first 12 hex of the sha256 of index.html, the page as it is served",
+              "commit": commit,
               "source_commit": commit,
+              "generated": datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
+              "run_id": run_id,
+              "run_url": run_url,
               "builtAt": datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
           }
           pathlib.Path('redline-site/version.json').write_text(json.dumps(doc, indent=2) + '\n')
