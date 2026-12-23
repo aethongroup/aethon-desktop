@@ -3,6 +3,9 @@ package com.datum.alhayat;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.Manifest;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
@@ -454,6 +457,26 @@ public class MainActivity extends Activity {
 
     /* ---- the bridge the page talks to ------------------------------------- */
     public class Bridge {
+        /* THE CLIPBOARD, SO A CODE BLOCK CAN BE COPIED ON THE PHONE. The page's copyText asks this
+           bridge first and falls back to the WebView's own clipboard only when it answers false. Android
+           13 and later show its own confirmation chip for a clipboard write; that is the system telling
+           the person the copy landed, and it is not something this shell should try to suppress. */
+        @JavascriptInterface
+        public boolean copy(final String text) {
+            if (text == null) return false;
+            try {
+                final ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                if (cm == null) return false;
+                MainActivity.this.runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        try { cm.setPrimaryClip(ClipData.newPlainText("Al-Hayat", text)); }
+                        catch (Exception e) { Log.w("AlHayat", "copy: " + e); }
+                    }
+                });
+                return true;
+            } catch (Exception e) { Log.w("AlHayat", "copy: " + e); return false; }
+        }
+
         @JavascriptInterface
         public String permissionState(String kind) { return stateOf(kind); }
 
