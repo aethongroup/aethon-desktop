@@ -268,6 +268,24 @@ jobs:
         env:
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
         run: bash tools/ci/require-secret.sh CF_API_TOKEN --why "the Cloudflare token dl-worker-push-deploy.yml's deploy job deploys with (run ${{ github.run_id }})"
+      - name: The token this job needs, read before it is used
+        # THIS JOB IS WHERE THE TOKEN IS USED, so the guard belongs in this job - and it belongs ABOVE the
+        # work, not below it. Measured 2026-12-23 on run 51226181521: this step sat after the deploy, the
+        # live-vars compare, the route checks, the /latest checks, the rules deploy and the rollback, with
+        # no `if:`, so it inherited success(). The step above it failed on a real disagreement, this guard
+        # was skipped in 0 seconds, and the only step that still ran - the assertion at the end, which has
+        # `if: always()` - exited 3 with "COULD-NOT-RUN: this run never read RELEASE_TOKEN". A rule
+        # disagreement was therefore reported to the reader as a missing credential, and the token lane was
+        # sent to look at an account that was never the problem. A guard that can only speak when nothing
+        # went wrong is not a guard: it is the last thing a broken run says.
+        #
+        # The marker it leaves lives in this job's $RUNNER_TEMP: a call in another job cannot be seen by the
+        # assertion at the end of this one, and a call in a job that reads no secret is a read that exists
+        # only to satisfy a check.
+        shell: bash
+        env:
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why "deploying, which needs the token that can write the release"
       # The tooling comes from the commit THIS workflow runs from, not from the pinned tree it builds.
       # The tree is checked out at the pinned SHA on purpose - that is the code being deployed - but a
       # tools/ script added after that commit is absent from it, and a job that runs an older copy of a
@@ -709,15 +727,6 @@ jobs:
             exit 1
           fi
 
-      - name: The token this job needs, read before it is used
-        # THIS JOB IS WHERE THE TOKEN IS USED, so the guard belongs here and nowhere else. The marker
-        # it leaves lives in this job's $RUNNER_TEMP: a call in another job cannot be seen by the
-        # assertion at the end of this one, and a call in a job that reads no secret is a read that
-        # exists only to satisfy a check.
-        shell: bash
-        env:
-          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
-        run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why "deploying, which needs the token that can write the release"
       - name: One trailing run if main moved while this one deployed
         # The pin job waits for main to go quiet, so this deploy starts on the newest commit. If main
         # moves again while it runs, the commit that moved is the one nobody deploys: the next push
