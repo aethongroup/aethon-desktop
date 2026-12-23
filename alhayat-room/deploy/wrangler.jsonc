@@ -4,32 +4,32 @@
   "main": "src/index.js",
   "compatibility_date": "2025-09-01",
   "assets": { "directory": "./public", "binding": "ASSETS" },
-  // THE OFFICE IS OFF UNTIL ITS ROUTES ARE THERE. AH_MAKTAB is read by the Room object: "1" means this
-  // Worker serves the inbox's assets and API, and the room may draw the staff view in its chat section. It
-  // ships as "0" because the routes do not exist yet, so the section cannot point a frame at nothing.
-  // AH_STAFF is NOT here: the names of the people who may open the inbox are a secret, set with
-  // `wrangler secret put AH_STAFF` as "name=role" pairs, so they are not committed to a repository.
-  // AH_MAKTAB_SEED fills the inbox's object with the demo desk on first use. The section has to draw something
-  // on the day it is switched on, and the room around it is demo data under the demo banner; a real deployment
-  // sets this to "0" and the object stays empty until the centre's own messages arrive.
-  // THE OFFICE IS CLOSED UNTIL SOMEBODY ARMS IT, and it is closed HERE, not in the app. On 2026-12-22 the
-  // live Worker served /maktab and answered the whole inbox - staff directory, conversations, and a write
-  // attributed to u1 - to anyone with the address, because AH_MAKTAB was read only by the room and the
-  // routes were mounted unconditionally. The mount now follows this var, and the var is absent: no
-  // /maktab, no /api, no /webhook. Opening it again is a deploy that sets AH_MAKTAB to "1" and a staff
-  // list in AH_STAFF - the gate itself is already in the code and was measured live on 1.5.71.
-  // THE OFFICE IS CLOSED UNTIL SOMEBODY ARMS IT, and it is closed HERE, not in the app. On 2026-12-22 the
-  // live Worker served /maktab and answered the whole inbox - staff directory, conversations, and a write
-  // attributed to u1 - to anyone with the address, because AH_MAKTAB was read only by the room and the
-  // routes were mounted unconditionally. The mount follows this var, and the var is absent: no /maktab,
-  // no /api, no /webhook. The demo desk was emptied on 2026-12-22 with the admin-only reset route, which
-  // was removed from this build afterwards: a route that empties the database is a cleaning tool, not
-  // something a centre-facing app ships. Opening the office again is a deploy that sets AH_MAKTAB to "1"
-  // and a real staff list in AH_STAFF - the gate itself is in the code and was measured live on 1.5.71.
-  // "0", not absent: this lane deploys with `--keep-vars` so the Telegram bridge's URL and key survive a
-  // deploy from this tree, and that same flag keeps a var the config no longer mentions. Removing
-  // AH_MAKTAB here did nothing on 2026-12-22 - the live script still carried "1" and /maktab still
-  // answered. A declared "0" is applied, and the code reads this as off.
+  // THE OFFICE'S FLAG, IN ONE PLACE, BECAUSE THIS FILE IS WHERE THE GATE READS IT.
+  //   name            AH_MAKTAB, read by the Room object and by the Worker's route mount.
+  //   values          "1" this Worker serves the inbox's assets and API (/maktab, /api, /webhook) and the room
+  //                   may draw the staff view; anything else, including absent, is off and the routes are not
+  //                   mounted at all.
+  //   default         "0" - declared, not omitted. This lane deploys with `--keep-vars` so the Telegram bridge's
+  //                   URL and key survive a deploy from this tree, and that same flag keeps a var the config no
+  //                   longer mentions: removing AH_MAKTAB here did nothing on 2026-12-22, the live script still
+  //                   carried "1" and /maktab still answered. A declared "0" is applied, and the code reads it
+  //                   as off.
+  //   who sets it     a deploy of this file's vars (tools/release/wrangler.sh deploy, which the web deploy
+  //                   workflow runs on a push to main). Nobody sets it by hand on the Worker.
+  //   who checks it   tools/release/worker-vars-drift.py, in the web deploy's "the live vars are the declared
+  //                   vars" step: the live version this deploy created must equal what is written here, and the
+  //                   only names allowed to differ are BRIDGE_URL, BRIDGE_KEY, AH_PEPPER and AH_STAFF.
+  //   who may open it AH_STAFF, a SECRET ("name=role" pairs, `wrangler secret put AH_STAFF`), so the names of
+  //                   the people who may open the inbox are never committed here. AH_MAKTAB_SEED fills the
+  //                   inbox's object with the demo desk on first use; a real deployment sets it to "0" and the
+  //                   object stays empty until the centre's own messages arrive.
+  //   measured live   AH_MAKTAB reads "0" tonight, so no student and no staff account can reach the office.
+  // WHY IT IS CLOSED HERE AND NOT IN THE APP. On 2026-12-22 the live Worker served /maktab and answered the whole
+  // inbox - staff directory, conversations, and a write attributed to u1 - to anyone with the address, because
+  // AH_MAKTAB was read only by the room and the routes were mounted unconditionally. The mount follows this var
+  // now, and the demo desk was emptied the same day with the admin-only reset route, which was removed from the
+  // build afterwards: a route that empties the database is a cleaning tool, not something a centre-facing app
+  // ships. The gate itself is in the code and was measured live on 1.5.71.
   "vars": { "AH_MAKTAB": "0", "AH_MAKTAB_SEED": "0" },
   // MAKTAB_DB is the inbox's database: a Durable Object with its own SQLite, not a D1. The account's ten
   // databases are all spoken for and an eleventh is refused by the API, so the inbox was given an object

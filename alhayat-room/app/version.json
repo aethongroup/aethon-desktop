@@ -1,9 +1,9 @@
 {
- "version": "1.5.145",
- "webVersion": "1.5.145",
- "date": "2026-12-23",
- "notes": {
-  "ar": "نبضة الغرفة بقت كل دقيقة بدل ١٥ ثانية، ومدة الحضور اتظبطت معاها - الغرفة المفتوحة كانت بتاكل ٢٤٠ طلب في الساعة من غير ما حد يتكلم.",
-  "en": "The room beat is one minute instead of fifteen seconds, and the presence window moved with it - an open room was spending 240 requests an hour before anyone said a word."
- }
+  "version": "1.5.146",
+  "webVersion": "1.5.146",
+  "date": "2026-12-23",
+  "notes": {
+    "ar": "قسم مكتب المركز في الغرفة بقى بيفتح صفحة المركز من عنوان الموقع نفسه، فبقى يشتغل على الكمبيوتر والموبايل زي الموقع بدل ما يطلب ملف مش موجود في النسخة.",
+    "en": "The room's centre-office section now loads the centre page from the site's own address, so it works on the computer and the phone the way it does on the site instead of asking the package for a file it does not carry."
+  }
 }

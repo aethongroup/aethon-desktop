@@ -761,7 +761,21 @@ function connect() {
 const isStaff = () => state.role === "admin" || state.role === "teacher";
 const officeOpen = () => isStaff() && !!state.office;
 function officeSection() {
-  const src = "maktab/?embed=1&lang=" + encodeURIComponent(state.lang) + "&theme=" + encodeURIComponent(resolvedTheme());
+  /* THE FRAME IS NAMED BY THE ROOM'S OWN ORIGIN, NOT BY A RELATIVE PATH. It was "maktab/?embed=1&...", which
+     resolves against whatever the page was loaded from: on the site that is the Worker and the staff desk
+     loads, but in a package the page is loaded from file:// or from the app's own scheme, so the same relative
+     path asked the package for a directory it does not carry - a staff account that opened this section on the
+     desktop got a frame pointing at nothing, which is the one thing a screen may not do. Measured 2026-12-23
+     on the 1.5.77 package: maktab is not among its 54 files, and the frame's URL resolved inside it.
+     ROOM is the room's API base - window.AH_ROOM_BASE in both packages, the page's own origin on the site -
+     so its origin is the host that actually serves /maktab, and the same line is right on the web, on the
+     desktop and in the APK. The office's routes are mounted by the Worker only while AH_MAKTAB is "1", and
+     state.office comes from the server saying so, which is why this section is never drawn against a host
+     that would answer 404. */
+  const officeHost = (() => {
+    try { return new URL(ROOM, location.href).origin; } catch (e) { return location.origin; }
+  })();
+  const src = officeHost + "/maktab/?embed=1&lang=" + encodeURIComponent(state.lang) + "&theme=" + encodeURIComponent(resolvedTheme());
   return `<section class="sect office">
     <div class="sect-h"><h2>${t("office")}</h2><span>${t("office_hint")}</span></div>
     <iframe id="office" src="${src}" title="${t("office")}" loading="eager"
