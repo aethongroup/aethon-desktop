@@ -73,6 +73,18 @@ jobs:
             exit 1
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
+
+      # THE PROBE AND THE POINT IT FEEDS, AND WHY THIS STEP IS THIS EARLY. The device gate taps the send
+      # control at the point the page itself reports, and greps both lines by shape; these two suites assert
+      # the shapes, the numbers and every refusal. Neither was run by any workflow until 2026-12-23, which is
+      # how a probe that never said it had started survived a run whose log held no click line at all. It sits
+      # here, before the web-deploy-order self-test, because that step is red on main today (7 cases failing
+      # on 122bb798 and on 15af1d02 too) and GitHub skips every step after a failure - so a suite placed below
+      # it would be a test that runs nowhere, which is the same defect one step along.
+      - name: The page says where its controls are, and the gate refuses what the page will not say
+        run: |
+          node tests/lucid-click-probe-cases.mjs
+          bash tests/lucid-send-point-cases.sh
       # The stamp is made by a person running a tool in a directory, and on 2026-12-21 it went wrong in
       # three lanes for the same reason: the directory was not the tree that got committed, so the
       # carriers named an id the bytes did not derive. This makes that impossible to land rather than
@@ -250,11 +262,3 @@ jobs:
           node tests/no-has-selector.mjs
           node lucid-web/tests/has-replacement.mjs
 
-      # THE PROBE AND THE POINT IT FEEDS. The device gate taps the send control at the point the page itself
-      # reports, and it greps both lines by shape. These two suites assert the shapes, the numbers and every
-      # refusal. Neither was run by any workflow until 2026-12-23, which is how a probe that never said it had
-      # started survived a run whose log held no click line at all: a test no workflow runs is a file.
-      - name: The page says where its controls are, and the gate refuses what the page will not say
-        run: |
-          node tests/lucid-click-probe-cases.mjs
-          bash tests/lucid-send-point-cases.sh
