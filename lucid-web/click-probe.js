@@ -71,6 +71,11 @@
     }
     var types = [['pointerdown', 'down'], ['touchend', 'up'], ['click', 'click']];
     for (var i = 0; i < types.length; i++) doc.addEventListener(types[i][0], onEvent(types[i][1]), true);
+    /* IT SAYS THAT IT STARTED, ONCE, IN THE SAME CHANNEL. Without this line, "no click line" cannot be told
+       apart from "this module never initialised in that WebView", and those are two different fixes: run
+       51249378210 proved the page's console reaches logcat (one console line during the composer tap) while no
+       click line appeared, which left both explanations standing. One line settles it. */
+    report('probe=clickprobe bound ' + types.length);
     return { format: format, report: report };
   }
 

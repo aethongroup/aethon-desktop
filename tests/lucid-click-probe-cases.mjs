@@ -69,11 +69,15 @@ check('a touchend on the button\'s icon names the button, with its phase', logge
 listeners.click.forEach((fn) => fn({ target: { } }));
 check('a click whose target has no tagName still reports a line', /^probe=click tag=unknown id=- ev=click$/.test(logged[logged.length - 1]) ? 'reported' : 'dropped: ' + logged[logged.length - 1], 'reported');
 check('the module reports through console.log when the bridge has no probe', logged.length >= 3 ? 'reported' : 'nothing reported', 'reported');
+/* AND IT SAYS THAT IT STARTED. Without this line a missing click line cannot be told apart from a module that
+   never initialised, which is the difference between fixing the listener and fixing the load. */
+check('bind() says it started, in the same channel', logged[0], 'probe=clickprobe bound 3');
 
 /* And it is wired into the page, or nothing above ever runs. */
 const html = readFileSync(path.join(here, '..', 'lucid-web', 'index.html'), 'utf8');
 check('index.html loads click-probe.js', /<script src="click-probe\.js\?v=[0-9a-f]+"><\/script>/.test(html) ? 'loaded' : 'missing', 'loaded');
 check('index.html starts it', /__lucidClickProbe\.bind\(window,document\)/.test(html) ? 'bound' : 'not bound', 'bound');
+check('index.html says so when the module is missing', /probe=clickprobe missing/.test(html) ? 'says so' : 'silent', 'says so');
 
 console.log();
 if (fails) { console.log(`RESULT: ${fails} case(s) failed`); process.exit(1); }
