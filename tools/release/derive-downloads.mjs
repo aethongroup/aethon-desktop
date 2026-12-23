@@ -6082,7 +6082,26 @@ export function heldPairsWithoutRules(held, table) {
        app that was withdrawn. The version family still answers from the retired product's own build - that is
        the no-op its installed copy needs - but a download goes to the app that exists. */
     const retiredTo = (RETIRED_REDIRECTS[product] && RETIRED_REDIRECTS[product].to) || null;
-    const from = retiredTo && all[retiredTo] ? retiredTo : product;
+    /* A RETIRED DOOR POINTS AT THE SUCCESSOR'S DOOR, NOT ITS FILE. main's decision, 2026-12-23 04:55: a
+       retired row needs nothing from the successor except its name, so /dl/<retired>/<os> answers 302 to
+       /dl/<successor>/<os>, which resolves on its own like any other door. Resolving the successor's ASSET
+       here made this rule - and the page's link check with it - depend on the successor's release being
+       readable in this same generation, which is exactly what refused the feed for four hours, and it is
+       the one link the page reported as "not the asset the feed names" once the row stopped naming a file. */
+    if (retiredTo) {
+      /* A DOOR THAT POINTS AT NOTHING IS WORSE THAN A REFUSAL. If the successor has no row for this platform
+         in this generation, /dl/<successor>/<os> would fall into the catch-all and answer a 404 - so the
+         generation stops here and names both names rather than shipping a 302 to nothing. */
+      const successorRow = all[retiredTo] && all[retiredTo].platforms && all[retiredTo].platforms[os];
+      if (!successorRow) {
+        throw new Error(`refusing to write /dl/${pair}: it is retired to ${retiredTo}, and this generation has no `
+          + `${retiredTo}/${os} row, so the door would 302 to a path that resolves to nothing`);
+      }
+      lines.push(`/dl/${pair} /dl/${retiredTo}/${os} 302`);
+      written++;
+      continue;
+    }
+    const from = product;
     const row = all[from] && all[from].platforms && all[from].platforms[os];
     if (!row || !row.tag || !row.url) { noRow.push(pair); continue; }
     const repo = (PRODUCTS[from] && PRODUCTS[from].repo) || REPO_DEFAULT;
