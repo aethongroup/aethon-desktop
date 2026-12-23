@@ -361,6 +361,12 @@ jobs:
             done
           ) || rc=$?
           if [ "$rc" != 0 ]; then
+            # A FEED THAT COULD NOT BE READ IS NOT A FEED THAT DOES NOT NAME IT. Both end this step red, and they are
+            # different jobs for whoever fixes them: one is the publisher's last mile, the other is an instrument that
+            # never got an answer. The code says which, so the sentence does too.
+            if [ "$rc" = "3" ]; then
+              echo "COULD-NOT-RUN: the download feed could not be read, so whether it names $VERSION on $CARRIED was not measured. Nothing here says the release is missing from the routes."
+            fi
             echo "NOT SERVED: $TAG is public, and the feed does not name $VERSION on every platform it carries (exit $rc). The release is not un-shipped; the routes are still on the previous build."
             {
               echo "### $TAG is public, and its routes do not serve it yet"

@@ -414,6 +414,12 @@ jobs:
         run: node tools/ci/lint-gate-exit-adapter.mjs --self-test
       - name: No step re-exits a gate's code without saying why
         run: node tools/ci/lint-gate-exit-adapter.mjs
+      # THE RULE IS ONLY REAL WHEN A FIXTURE MAKES IT FAIL. The lint above reads the shape of a step; this drives
+      # the step's own body with a live side that cannot be read and asserts it goes red carrying the gate's
+      # sentence. Until 2026-12-23 the dl-worker vars step turned that 3 into a warning and exit 0, so a missing
+      # token read as a comparison that agreed.
+      - name: The adapter is red when the comparison cannot read the live side, proved on the step's own body
+        run: bash tools/ci/dl-worker-vars-could-not-look.test.sh
 
   release-atomicity:
     # A release must not be public while an asset is still being written: `gh release create <tag> <files>` creates

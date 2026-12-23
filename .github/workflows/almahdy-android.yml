@@ -1747,11 +1747,17 @@ jobs:
           # A skipped prerequisite is the usual reason this fires, and the assertion's own message says the
           # token was never read without saying why. Name the step that would have read it.
           rc=0
-          bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN || rc=$?
+          LOG="$RUNNER_TEMP/require-secret-guard.log"
+          bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN > "$LOG" 2>&1 || rc=$?
+          cat "$LOG"
           if [ "$rc" -ne 0 ]; then
             echo "The step that reads RELEASE_TOKEN is 'The token this job needs, read before it is used', which runs only after the release is created; when a step before it fails, no guard call happens and this assertion reports it."
-            exit "$rc"
           fi
+          # THE CODE GOES THROUGH THE ONE TRANSLATOR. This step used to re-exit the assertion's code itself, so a 3 -
+          # "the marker could not be read" - reached the runner as a red whose annotation carried only a number, and a
+          # lane read "the secret was not guarded" where the truth was "this could not be looked at". gate-exit.sh keeps
+          # 1 and 3 apart in words while failing both, which is the fleet rule since 2026-12-15.
+          bash tools/release/gate-exit.sh "ALMAHDY Android's RELEASE_TOKEN guard assertion" "$rc" "$LOG"
   airplane:
     name: The app with no signal, twice
     # TWO ROWS ABOUT A PHONE WITH NO SIGNAL, because that is where this app is used: a cement and gravel yard, a man

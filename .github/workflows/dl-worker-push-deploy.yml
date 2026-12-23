@@ -451,11 +451,13 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -uo pipefail
+          LOG="$RUNNER_TEMP/worker-vars-drift.log"
+          : > "$LOG"
           rc=0
           for pair in "tools/release/datum-dl-worker/wrangler.toml aethon-dl" \
                       "tools/release/datum-dl-worker/wrangler.datum-dl.toml datum-dl"; do
             set -- $pair
-            echo "== $2"
+            echo "== $2" | tee -a "$LOG"
             # GH_TOKEN IS LIVE-ONLY ON PURPOSE AND ALWAYS WILL BE. A Worker secret is set with `wrangler secret put` and is
             # never declared in a config file, so the drift check can never see it as declared - it is named here the way
             # the room lane names BRIDGE_URL and BRIDGE_KEY. Measured 2026-12-22 on run 51100993560: without this the check
@@ -463,11 +465,15 @@ jobs:
             # and is not drift. DL_ANALYTICS is deliberately NOT excused here: it is declared in
             # [[analytics_engine_datasets]], and the reason it looked undeclared was this check's own parser, which is
             # fixed in tools/release/worker-vars-drift.py rather than excused in a list.
-            python3 tools/release/worker-vars-drift.py --config "$1" --worker "$2" --allow-live-only GH_TOKEN || rc=$?
+            out=$(python3 tools/release/worker-vars-drift.py --config "$1" --worker "$2" --allow-live-only GH_TOKEN 2>&1); r=$?
+            printf '%s\n' "$out" | tee -a "$LOG"
+            [ "$r" -eq 0 ] || rc=$r
           done
-          # 3 is could-not-run: the settings could not be read, so nothing about the vars was established.
-          [ "$rc" -eq 3 ] && { echo "::warning::the live vars were not read, so this deploy cannot say they match the configs"; exit 0; }
-          exit "$rc"
+          # A 3 USED TO PASS HERE, AND THAT WAS THE BUG. This step turned could-not-run into ::warning:: and exit 0, so a
+          # run whose live vars were never read reported green and the deploy's own record said it had checked them. A 3
+          # is not a pass: it is a measurement that did not happen. gate-exit.sh fails it with the gate's own sentence and
+          # a title that says the instrument was blind, while a 1 still reads as the product being wrong.
+          bash tools/release/gate-exit.sh "the live workers' vars against the configs just deployed" "$rc" "$LOG"
 
       - name: The routes an app asks must answer, and one of them must hand back an executable
         if: always()
@@ -819,7 +825,7 @@ jobs:
             echo "git said (exit $rc):"
             sed -e 's/[A-Za-z0-9_-]\{20,\}/***/g' /tmp/lsremote.err | tail -5 | sed 's/^/  /'
             echo "::warning title=main's head not read::the deploy landed and proved itself; only the question 'is main ahead of this deploy' was not answered, so no trailing run was asked for"
-            echo "NOTE: this deploy deployed and proved itself; what could not be read was main's head, so whether a newer commit is waiting is unknown and no trailing run was asked for. This is not a failure of the deploy."
+            echo "COULD-NOT-RUN: main's head was not read, so whether a newer commit is waiting was not measured and no trailing run was asked for. This deploy deployed and proved itself - this is not a failure of the deploy, and the step stays green because the question it could not answer is about the next run, not about this one."
             exit 0
           fi
           if [ "$head" = "$PINNED" ]; then

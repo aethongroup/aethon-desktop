@@ -243,9 +243,15 @@ jobs:
               echo "::error title=the feed names an older release than it can serve::${sentence:-the assert failed and wrote no sentence}"
               exit 1 ;;
             could-not-measure)
-              echo "::warning title=this run measured nothing about these rows::${sentence:-the assert could not measure and wrote no sentence}${rows:+ Rows: $rows}"
-              echo "COULD-NOT-MEASURE: not a red and not a green - the rows above were not judged this run."
-              exit 0 ;;
+              # THIS BRANCH WAS GREEN UNTIL 2026-12-23. It printed a warning and exited 0, so a run in which three rows
+              # were never judged reported success - the same shape as a check that reports on something it never saw.
+              # 3 is not a pass in this fleet's contract, and a warning is not a signal anyone acts on at 2am. The
+              # rows nobody looked at are named, the assert's own sentence is the annotation, and the step is red.
+              # If this now goes red regularly, the 3 is what to fix: the colour is not the knob.
+              LOG="$RUNNER_TEMP/feed-newest-sentence.txt"
+              printf 'COULD-NOT-RUN: %s%s\n' "${sentence:-the assert could not measure and wrote no sentence}" "${rows:+ Rows: $rows}" > "$LOG"
+              cat "$LOG"
+              bash tools/release/gate-exit.sh "whether every feed row names the newest release that can serve it" 3 "$LOG" ;;
             *)
               # No result file at all: the assert died before it could write one, which is itself a
               # could-not-measure, and the exit code is the only thing left that says anything.
