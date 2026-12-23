@@ -291,20 +291,34 @@ jobs:
           bash tools/release/i18n-run.sh --product "$PRODUCT" node tools/release/i18n_route_fill.mjs "${args[@]}"
 
       - name: The product's own check, run on the product's own tree
-        # The fleet's bar for a fill is the product's own check-tree, not a count this workflow makes up. NUR's
-        # is tools/i18n-chrome.mjs check: a pack may only claim "complete" when every chrome key is filled, none
-        # is left as bare English, and every string deliberately left untranslated is named with its reason.
-        # A repository that has no such check says so by name rather than passing quietly. A self fill is this
-        # repository's own tree and skips this: its checks are the ones already run on every push.
+        # The fleet's bar for a fill is the product's own check, not a count this workflow makes up. That check is
+        # named differently in every repository, and this step knew only one name: NUR's tools/i18n-chrome.mjs.
+        # Measured 2026-12-23, ORBIT's first real fill filled 926 cells and the step printed COULD-NOT-RUN - the
+        # product HAS its own gates, tools/check-tree.mjs (the lang gate: gaps and ceilings) and tools/check-packs.mjs
+        # (no pack goes backwards), and neither was run because neither is called i18n-chrome.mjs. So the names are a
+        # list, every one that exists is run, and the step says which ones it ran. A repository with none of them
+        # still says so by name rather than passing quietly.
         if: env.REPO_IN != '' && env.SELF_FILL != '1'
         run: |
           set -uo pipefail
-          if [ -f site-repo/tools/i18n-chrome.mjs ]; then
-            node site-repo/tools/i18n-chrome.mjs check 2>&1 | tee /tmp/product-check.txt | tail -30
-            echo "product check exit: ${PIPESTATUS[0]}"
-            test "${PIPESTATUS[0]}" = "0" || { echo "FAIL: the product's own check refused the filled packs, so they are not committed"; exit 1; }
+          ran=0
+          for gate in tools/i18n-chrome.mjs tools/check-tree.mjs tools/check-packs.mjs; do
+            if [ -f "site-repo/$gate" ]; then
+              ran=$((ran + 1))
+              echo "product check: $gate"
+              case "$gate" in
+                tools/i18n-chrome.mjs) node "site-repo/$gate" check 2>&1 | tee -a /tmp/product-check.txt | tail -30 ;;
+                *) node "site-repo/$gate" 2>&1 | tee -a /tmp/product-check.txt | tail -30 ;;
+              esac
+              status=${PIPESTATUS[0]}
+              echo "product check exit ($gate): $status"
+              test "$status" = "0" || { echo "FAIL: $gate refused the filled packs, so they are not committed"; exit 1; }
+            fi
+          done
+          if [ "$ran" = "0" ]; then
+            echo "COULD-NOT-RUN: $FILL_REPO has none of tools/i18n-chrome.mjs, tools/check-tree.mjs or tools/check-packs.mjs, so the filled packs were not measured by the product's own check. Not a pass."
           else
-            echo "COULD-NOT-RUN: $FILL_REPO has no tools/i18n-chrome.mjs, so the filled packs were not measured by the product's own check. Not a pass."
+            echo "product check: $ran gate(s) ran on $FILL_REPO"
           fi
 
       - name: The filled packs that live in THIS repository go back to it, on a branch and a PR

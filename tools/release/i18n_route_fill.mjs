@@ -84,6 +84,16 @@ function poolRefusalFrom(status, j) {
   if (res.length && res.every((x) => x && x.rejected === 'account_quota')) {
     return 'account_quota: ' + String((res[0] && res[0].message) || 'the Workers AI allocation is spent').slice(0, 160);
   }
+  /* THE OLDER BUILD SAYS THE SAME THING UNDER A DIFFERENT WORD. It answers rejected:'model_error' with 4006 - "you
+     have used up your daily free allocation" - inside the message (tools/release/i18n_pack_add_missing.mjs has
+     known both shapes since 2026-12-22). This check knew only the newer one, so against the older build a spent
+     allocation looked like a per-cell model error: every later batch was asked, refused, and booked, and the run
+     reported hundreds of kept cells instead of stopping on the one cause that cannot clear before the UTC day
+     turns. Measured 2026-12-23: ORBIT's af and am kept 1,136 cells, 669 of them model_error - the message that
+     would have named the cause was dropped (see the per-cell branch below) and the shape was not recognised here. */
+  if (res.length && res.every((x) => x && x.rejected === 'model_error' && /4006|daily free allocation|allocation is spent/i.test(String(x.message || '')))) {
+    return 'account_quota: ' + String((res[0] && res[0].message) || 'the Workers AI allocation is spent').slice(0, 160);
+  }
   if (j && /account_quota|pool_cooling/.test(String(j.error || ''))) return String(j.error).slice(0, 80) + (j.message ? ': ' + String(j.message).slice(0, 160) : '');
   return null;
 }
@@ -130,6 +140,10 @@ if ((IS_PROGRAM && process.argv.includes('--selftest'))) {
   ok(poolRefusalFrom(429, { error: 'pool_cooling' }) !== null, 'a 429 must be read as the door refusing');
   ok(poolRefusalFrom(200, { results: [{ rejected: 'account_quota' }, { rejected: 'account_quota' }] }) !== null, 'a 200 whose every result is account_quota must be read as the door refusing');
   ok(poolRefusalFrom(200, { results: [{ out: 'Hola' }, { rejected: 'account_quota' }] }) === null, 'one refused cell among answered ones must not stop the run');
+  ok(poolRefusalFrom(200, { results: [{ rejected: 'model_error', message: '4006: you have used up your daily free allocation of 10,000 neurons' }, { rejected: 'model_error', message: '4006: you have used up your daily free allocation of 10,000 neurons' }] }) !== null,
+    "the older build's quota shape, a model_error carrying 4006, must stop the run like account_quota");
+  ok(poolRefusalFrom(200, { results: [{ rejected: 'model_error', message: 'invalid data for language' }, { rejected: 'model_error', message: 'invalid data for language' }] }) === null,
+    'a model error that does not name the allocation must not stop the run: it is a per-cell cause, not the day');
   ok(poolRefusalFrom(200, { results: [{ out: 'Hola' }] }) === null, 'an answered batch must not stop the run');
   if (bad.length) { bad.forEach((b) => console.error('self-test FAILED: ' + b)); process.exit(1); }
   console.log('self-test passed: a door refusal stops the run after one attempt and a single refused cell does not; '
@@ -431,6 +445,11 @@ for (const code of targets) {
   if (q.held.length) console.log(`${code}: ${q.held.length} count cell(s) kept English - ${q.held.map((r) => r.key + ' (' + r.why + ')').join(', ')}`);
   for (let i = 0; i < keys.length; i += BATCH) {
     if (Date.now() > deadline) { console.log(`STOPPED at budget in ${code} after ${filled} fills`); break; }
+    /* THE BATCH LOOP STOPS TOO. Setting poolRefusal and breaking the attempt loop left the next batch to be asked,
+       refused and booked again: measured 2026-12-23 with a stub answering 4006, 75 cells over two batches printed
+       "STOPPED after one attempt" twice and made two calls, and a 1,097-cell locale would have made twenty-eight
+       after the day's allocation was already spent. The refusal is a fact about the run, not about the batch. */
+    if (poolRefusal) break;
     const batch = keys.slice(i, i + BATCH);
     const endpoint = route === 'translate' ? '/translate' : '/translate-instruct';
     /* LUCID names its packs with a region (he-IL, gu-IN, mr-IN) and the route has no such target, so it
@@ -528,7 +547,20 @@ for (const code of targets) {
       console.error('  Nothing further is asked this run: ' + refusalSentence(pool));
       break;
     }
+    /* AN ANSWERED BATCH IS NOT ASKED AGAIN. The loop that exists for the rate_limited second attempt had no break
+       on the ordinary path, so every batch went to the door twice: measured 2026-12-23 against a counting stub, a
+       75-cell run over two batches made four calls (40, 40, 35, 35) and filled 75, because the second answer was
+       written over the first and nothing showed the double. Every fill since that loop was written has paid twice
+       for every cell, which is where most of the "spend that produced nothing" came from - the cells were filled,
+       by the first call, and the second call bought the same answer again. */
+    break;
     }  /* end of the one-second-attempt loop */
+    /* A BATCH THE ROUTE NEVER ANSWERED HAS NO BODY TO READ. The timeout fix above promised that an unreachable
+       route ends the run with "COULD-NOT-RUN: the route did not answer this run" - and the next line dereferenced
+       the null body, so the run still died on a stack trace and the promised line never printed. Measured
+       2026-12-23 against a port with nothing on it. `unreachable` already holds the reason and the run's own check
+       turns that into exit 3; there is nothing else to do with this batch. */
+    if (!j) continue;
     /* An empty answer is not a clean run. The worker returns no results at all for a target code it has no
        vocabulary for (zh-TW against m2m100 is one), and that used to print "filled 0" and read as "nothing
        to do here". It is a route gap and it says so. */
@@ -575,7 +607,13 @@ for (const code of targets) {
          a locale report "filled 3, kept 0" out of thirteen targets, which reads as if ten strings had never
          been asked for. They were asked for and the route failed them. */
       if (!x.out) {
-        kept.push({ key: x.in, why: 'route: ' + (x.rejected || 'no output') }); log.refused = log.refused || {}; (log.refused[code] = log.refused[code] || []).push([x.in, x.rejected || 'no output']);
+        /* THE CODE IS A BUCKET; THE MESSAGE IS THE CAUSE. model_error alone can mean the day's allocation is spent
+           (4006), an input the model cannot use (8006 "invalid data for language"), or a model fault, and the
+           deploy's own check prints one.get('message') for exactly that reason. This branch kept the code and threw
+           the message away, so a run could report "669 x route: model_error" and nobody could say which. */
+        const said = x.message ? String(x.message).replace(/\s+/g, ' ').slice(0, 120) : '';
+        const why = 'route: ' + (x.rejected || 'no output') + (said ? ' - ' + said : '');
+        kept.push({ key: x.in, why }); log.refused = log.refused || {}; (log.refused[code] = log.refused[code] || []).push([x.in, x.rejected || 'no output', said]);
         /* A refusal is recorded with its code, so the next run knows whether to ask again. */
         if (prov) { prov[code] = prov[code] || {}; prov[code][x.in] = { source: 'refused', code: x.rejected || 'no output', at: RECORD_DAY }; }
         continue;
