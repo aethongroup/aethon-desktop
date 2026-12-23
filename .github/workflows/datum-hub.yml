@@ -786,6 +786,58 @@ jobs:
               printf 'release.\n'
             } > /tmp/android-note.md
           fi
+      # THE PAGE CAN BE DEPLOYED WITHOUT MOVING A BINARY, AND THIS IS WHAT MAKES THAT TRUE. This workflow is
+      # the only thing that deploys the hub page, and it also builds and attaches the installers - so a page
+      # deploy and a release operation arrive together. main's condition, 2026-12-23 10:02: before anything
+      # is attached, compare what this run built against what the release already carries, by name and by
+      # digest. If every file matches, the attach is a no-op and the page deploy is the only real change. If
+      # one differs, stop here with the release untouched and say which - a build id derives from content,
+      # so a rebuild that produces different bytes under the same version is a defect to name, never to
+      # clobber over.
+      - name: The rebuild is the same bytes as the release, or it is not attached
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          TAG: ${{ needs.version.outputs.tag }}
+        run: |
+          set -uo pipefail
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' > /tmp/attached.txt 2>/dev/null || {
+            echo "COULD-NOT-RUN: the release $TAG could not be read, so nothing was attached and nothing was compared" >&2
+            exit 3
+          }
+          differs=0
+          for f in artifacts/*; do
+            [ -f "$f" ] || continue
+            name=$(basename "$f")
+            case "$name" in *.sha256) continue ;; esac
+            if grep -qx "$name" /tmp/attached.txt; then
+              tmp=$(mktemp)
+              if gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$name" --output "$tmp" --clobber 2>/dev/null; then
+                a=$(sha256sum "$f" | awk '{print $1}'); b=$(sha256sum "$tmp" | awk '{print $1}')
+                if [ "$a" = "$b" ]; then
+                  echo "same bytes: $name (${a:0:12}...)"
+                else
+                  echo "DIFFERS: $name - attached ${b:0:12}..., this rebuild ${a:0:12}..." >&2
+                  differs=1
+                fi
+              else
+                echo "COULD-NOT-RUN: $name is attached but could not be downloaded for comparison" >&2
+                differs=2
+              fi
+              rm -f "$tmp"
+            else
+              echo "not attached yet: $name (this publish would add it)"
+            fi
+          done
+          if [ "$differs" = "1" ]; then
+            echo "REFUSED: this rebuild does not reproduce the bytes already attached to $TAG. Nothing was attached and the release is unchanged. A build id derives from content, so a rebuild that changes bytes under the same version is a defect to name, not to clobber." >&2
+            exit 1
+          fi
+          if [ "$differs" = "2" ]; then
+            echo "COULD-NOT-RUN: at least one attached asset could not be compared, so this publish was not judged" >&2
+            exit 3
+          fi
+          echo "the rebuild reproduces every attached byte: the attach is a no-op and the page deploy is the only change"
+
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
