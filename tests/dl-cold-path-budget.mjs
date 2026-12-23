@@ -7,6 +7,14 @@
 // replaced it: the row the document states is served, the newest-tag cross-check gets a bounded wait, and
 // when the check does not answer the answer goes out marked cross_check "not_answered".
 //
+// THE CHECK IS NOT TAKEN ON THE REQUEST PATH ANY MORE (2026-12-23). The second opinion - a GitHub read of
+// the release list, bounded, to decide whether to annotate document_behind - is gone from /version: the
+// generator reads the release list when it writes the document, and a GitHub read inside a request turned a
+// cache hit into an edge 504 whenever GitHub was slow (9,217 of them in 15 hours, one anonymous caller).
+// So these cases now assert the absence rather than the fallback, inverted on purpose: cross_check is
+// "not_run" with a note naming the generator, no background read is left behind, the trace names the
+// document and nothing else, and a response that ever names an observed tag again fails here.
+//
 // WHAT THE FALLBACK IS, stated here because it decides whether a fallback is allowed at all: the
 // cross-check cannot change the version this route serves. It reads the release list only to decide whether
 // to ADD document_behind (and, when the document is behind, the observed tag beside the same row). So the
@@ -93,15 +101,16 @@ mode = 'silent';
 const silent = await ask('?trace=1&cb=' + Date.now());
 check('the answer arrives in well under a second when the cross-check is silent', silent.ms < 2000, silent.ms + 'ms');
 check('it is the row the document states', silent.body.version === '5.85.0' && silent.body.tag === 'cortex-desktop-v5.85.0', 'version ' + silent.body.version);
-check('and it says the cross-check did not answer rather than pretending it did', silent.body.cross_check === 'not_answered', String(silent.body.cross_check));
+check('and it says the cross-check was not taken rather than pretending it answered', silent.body.cross_check === 'not_run', String(silent.body.cross_check));
 check('it does not claim document_behind on evidence it never read', silent.body.document_behind === undefined, String(silent.body.document_behind));
-check('the read that was cut short keeps running for the next caller', silent.waits.length === 1, silent.waits.length + ' background read(s)');
-check('the trace names the read that spent the budget', Array.isArray(silent.body._trace) && silent.body._trace.some((t) => t.read === 'newest-tag' && t.outcome === 'not_answered'), JSON.stringify(silent.body._trace));
+check('no read is left running for the next caller', silent.waits.length === 0, silent.waits.length + ' background read(s) - a read that outlives the response is the defect, not the fallback');
+check('the trace names the document and no second opinion', Array.isArray(silent.body._trace) && silent.body._trace.some((t) => t.read === 'document') && !silent.body._trace.some((t) => t.read === 'newest-tag'), JSON.stringify(silent.body._trace));
+check('and the response never names an observed tag again', silent.body.observed_tag === undefined && silent.body.observed_version === undefined, JSON.stringify([silent.body.observed_tag, silent.body.observed_version]));
 
 // --- case 2: the cross-check answers, so nothing changes -------------------------------------------
 mode = 'answering';
 const answered = await ask('?trace=1&cb=' + Date.now());
-check('a cross-check that answers still produces the plain row', answered.body.version === '5.85.0' && answered.body.cross_check === undefined, String(answered.body.cross_check));
+check('a cross-check that answers still produces the plain row', answered.body.version === '5.85.0' && answered.body.cross_check === 'not_run', String(answered.body.cross_check));
 check('and no document_behind when the release list carries no newer tag of the family', answered.body.document_behind === undefined, String(answered.body.document_behind));
 
 console.log(failures === 0
