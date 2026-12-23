@@ -18,6 +18,7 @@ function makeRoom(bridgeKey = "bridge-key-for-the-test") {
     get: async (k) => kv.get(k),
     put: async (k, v) => { kv.set(k, v); },
     delete: async (k) => { kv.delete(k); },
+    list: async ({ prefix } = {}) => new Map([...kv].filter(([k]) => !prefix || k.startsWith(prefix))),
     sql: { exec: (q, ...p) => {
       const st = db.prepare(q);
       if (/^\s*(create|insert|delete|update|alter|drop)/i.test(q) && !/returning/i.test(q)) { st.run(...p); return []; }
@@ -104,6 +105,22 @@ for (let i = 0; i < 6; i++) {
 ok(lastErr === "too_many", "the sixth miss from one chat answers too_many (last: " + lastErr + ")");
 const n = [...room.ctx.storage.sql.exec("SELECT n FROM link_attempts WHERE key = ?", "chat:666")];
 ok(n.length === 1 && Number(n[0].n) === 6, "the counter is the room's own, and it counted every attempt (" + (n[0] && n[0].n) + ")");
+
+/* 10. THE GRANT DIES WITH THE ACCOUNT'S LIFE IN THE ROOM. An account marked dormant loses its linked tokens,
+       and the student's own session is untouched by that. */
+const { room: room2, kv: kv2 } = makeRoom();
+await room2.ensure();
+kv2.set("tok:session-of-nour", "nour");
+kv2.set("acc:nour", { name: "nour", lastSeen: Date.now() - 400 * 24 * 3600 * 1000 });
+const c2 = await body(await room2.linkCode(req({ token: "session-of-nour" }), {}));
+const t2 = await body(await room2.linkRedeem(req({ code: c2.code, chatId: "777" }, { "x-bridge-key": "bridge-key-for-the-test" }), {}));
+ok(t2.ok === true && (await room2.accNameOf(t2.token)) === "nour", "a scoped token authenticates before the sweep");
+await room2.ctx.storage.put("sweepAt", 0);
+await room2.sweepDormant();
+ok((await room2.accNameOf(t2.token)) === null, "after the dormant sweep the scoped token no longer authenticates");
+ok((await room2.accNameOf("session-of-nour")) === "nour", "and the student's own session still does");
+const rev = [...room2.ctx.storage.sql.exec("SELECT revoked_at FROM link_tokens WHERE token = ?", t2.token)];
+ok(rev.length === 1 && rev[0].revoked_at, "the revocation is recorded, so it can be seen and audited");
 
 console.log(failed ? "\n" + failed + " case(s) failed" : "\nall cases pass");
 process.exit(failed ? 1 : 0);

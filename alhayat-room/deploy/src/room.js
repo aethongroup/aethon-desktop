@@ -83,6 +83,10 @@ export class Room {
       acc.dormant = true;
       acc.dormantAt = now;
       await this.ctx.storage.put(key, acc);
+      /* THE SCOPED TOKENS DIE WITH THE ACCOUNT'S LIFE IN THE ROOM. A token the bridge holds is a grant, and a
+         grant that outlives what it grants access to is the risk - so an account marked dormant takes its
+         linked tokens with it, and revoking one leaves the student's own session on their phone untouched. */
+      await this.revokeLinkTokens(key.slice(4));
       marked++;
     }
     if (marked) await this.ctx.storage.put("dormantMarked", Number(await this.ctx.storage.get("dormantMarked") || 0) + marked);
@@ -893,6 +897,16 @@ export class Room {
     return rows.length ? Number(rows[0].n) : 1;
   }
 
+  /* Revocation, on its own: the row is marked and the credential stops authenticating, and nothing else about
+     the account changes. */
+  async revokeLinkTokens(name) {
+    const rows = [...this.ctx.storage.sql.exec(
+      "UPDATE link_tokens SET revoked_at = ? WHERE name = ? AND revoked_at IS NULL RETURNING token",
+      new Date().toISOString(), String(name))];
+    for (const row of rows) await this.ctx.storage.delete("tok:" + row.token);
+    return rows.length;
+  }
+
   async linkCode(request, url) {
     const json = { "content-type": "application/json" };
     let body = {}; try { body = await request.json(); } catch {}
@@ -962,6 +976,12 @@ export class Room {
     this.ctx.storage.sql.exec("INSERT INTO link_tokens(token, name, chat_id, created_at, revoked_at) VALUES(?, ?, ?, ?, NULL)", tok, name, chatId, nowIso);
     await this.ctx.storage.put("tok:" + tok, name);
     this.ctx.storage.sql.exec("DELETE FROM link_attempts WHERE key = ?", "chat:" + chatId);
+    /* expiresAt IS NULL BECAUSE THIS ROOM HAS NO SESSION END, and that is the only honest answer here. An
+       account's session (tok:<token>) is created when the student first signs in and has no expiry; what the
+       room does have is a life: an account untouched for a year is marked dormant by sweepDormant, and that is
+       when its linked tokens are revoked (revokeLinkTokens). So the grant's end is the account's end, not a
+       period somebody picked. If a session end is ever added to accounts, this field returns it and the token
+       takes the same date. */
     return new Response(JSON.stringify({ ok: true, name, token: tok, expiresAt: null }), { headers: this.cors(json) });
   }
 
