@@ -251,10 +251,27 @@ jobs:
           # the harness's own refusal against the product. The job is still red: unproven is unproven.
           if [ "${CONC:-}" != "success" ]; then
             LOG=$(gh run view "$RID" --log 2>/dev/null || true)
-            WHY=$(printf '%s\n' "$LOG" | grep -m1 'COULD-NOT-RUN' 2>/dev/null | sed -E 's/^.*[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z //' | cut -c1-500 || true)
-            if [ -n "$WHY" ]; then
-              CONC="could-not-run"
-              DETAIL="run $RID, $FROM_V -> $TO_V: $WHY"
+            BODY=$(printf '%s\n' "$LOG" | sed -E 's/^[^\t]*\t[^\t]*\t//')
+            # A ROW MAY ONLY SAY "NOT MEASURED" WITH A REASON THE APP ITSELF WROTE. Main, 2026-12-23: "no offer"
+            # and "check skipped" are different facts, and the second is the app's own cadence. So the reason is
+            # taken from the app's own log lines - they carry the app's timestamp, the proof's prose does not -
+            # and a row with no such line is the instrument's fault, not the product's. The previous rule took
+            # the first COULD-NOT-RUN anywhere in the log, which on 2026-12-23 filed IDENT 2.2.85 as "this pair
+            # cannot be measured, ever" from a static grep while the same run read a populated update.log.
+            APPLINE=$(printf '%s\n' "$BODY" | grep -E '^[[:space:]]*[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z (the check was skipped|feed |offering |check |start |download|update check|the update|a download|no update)' | tail -1 | sed -E 's/^[[:space:]]*//' | cut -c1-400 || true)
+            VERDICT=$(printf '%s\n' "$BODY" | grep -m1 -E 'COULD-NOT-PRESS|COULD-NOT-RUN|COULD-NOT-TELL|^FAIL:|^PASS:' | sed -E 's/^[[:space:]]*//' | cut -c1-400 || true)
+            if [ -n "$APPLINE" ]; then
+              case "$APPLINE" in
+                *"the check was skipped"*)
+                  CONC="not-measured"
+                  DETAIL="run $RID, $FROM_V -> $TO_V: the app's own cadence skipped its check this launch, so it never had an offer - app log: $APPLINE" ;;
+                *)
+                  CONC="not-measured"
+                  DETAIL="run $RID, $FROM_V -> $TO_V: ${VERDICT:-the proof pressed nothing and said nothing}; app log: $APPLINE" ;;
+              esac
+            else
+              CONC="harness-fault"
+              DETAIL="run $RID, $FROM_V -> $TO_V: the proof reported ${VERDICT:-no verdict at all} with no line from the app's own log, so nothing here says what the app did. This is the instrument, not the product."
             fi
           fi
           {

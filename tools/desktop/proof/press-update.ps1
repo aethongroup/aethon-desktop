@@ -35,6 +35,7 @@ param(
   [int]$ProcessId = 0,
   [string]$Label = '',
   [string]$LogPath = '',
+  [string]$AppExe = '',
   [int]$WaitOfferSeconds = 120,
   [int]$WaitHandoffSeconds = 300,
   [string]$ControlsPath = '',
@@ -88,6 +89,46 @@ function Log-OfferLine([string]$path, [string]$pattern) {
     if (-not $hit) { return $null }
     return ([string]$hit.Line).Trim()
   } catch { return $null }
+}
+
+# A SKIPPED CHECK MEASURED NOTHING, AND IT IS NOT "NO OFFER". The app's own log distinguishes them: the cadence
+# refuses inside a four-hour window and says so ("the check was skipped (checked-recently), so nothing was
+# measured this launch"), while a check that ran and found nothing writes the feed line instead. On 2026-12-23
+# Room 1.5.80 -> 1.5.81 came back with the first and the row could only say "no update control this proof can
+# press", which reads like a product that will not offer. Main's rule: a row may report not-measured only with a
+# reason it read from the app's own log at that run.
+function Test-CheckSkipped([string]$path) {
+  if (-not $path -or -not (Test-Path -LiteralPath $path)) { return $false }
+  try { return [bool](Select-String -LiteralPath $path -Pattern 'the check was skipped \(' -Quiet -ErrorAction SilentlyContinue) } catch { return $false }
+}
+
+# The cadence state the shell keeps: <userData>\update-check.json, holding lastCheckAt. A launch inside the
+# window never asks, so the row would measure the window rather than the updater. Clearing it and relaunching
+# makes the launch this row measures a launch that actually asks - the same thing a person gets on their first
+# launch of the day. What was removed and why is printed, so the row cannot be read as having measured a launch
+# that stayed inside the cadence.
+function Restart-ForFreshCheck {
+  param([int]$port, [string]$exe, [string]$logPath, [int]$processId)
+  $dir = if ($logPath) { Split-Path -Parent $logPath } else { '' }
+  $state = if ($dir) { Join-Path $dir 'update-check.json' } else { '' }
+  Write-Host ('the app skipped its check this launch (checked-recently), so this launch never had an offer; the check is the cadence window, not the updater')
+  if ($state -and (Test-Path -LiteralPath $state)) {
+    try { Remove-Item -LiteralPath $state -Force; Write-Host ('removed ' + $state + ' and relaunching, so the launch this row measures actually asks the feed') }
+    catch { Write-Host ('COULD-NOT-PRESS: the cadence state at ' + $state + ' could not be removed (' + $_.Exception.Message + '), so this row cannot get a launch that asks'); return $null }
+  } else {
+    Write-Host 'no update-check.json was found to remove, so this row cannot get a launch that asks the feed'
+    return $null
+  }
+  if (-not $exe -or -not (Test-Path -LiteralPath $exe)) {
+    Write-Host ('COULD-NOT-PRESS: no app executable was given to relaunch (' + $exe + '), so this row cannot get a launch that asks')
+    return $null
+  }
+  try { if ($processId) { Stop-Process -Id $processId -Force -ErrorAction SilentlyContinue } } catch { }
+  Start-Sleep -Seconds 3
+  $p = Start-Process -FilePath $exe -ArgumentList ('--remote-debugging-port=' + $port) -PassThru
+  Write-Host ('relaunched pid ' + $p.Id + ' with a fresh check window')
+  Start-Sleep -Seconds 3
+  return $p.Id
 }
 
 # ---- the page, over the debugging port ------------------------------------------------------------
@@ -729,8 +770,24 @@ if ($PressMode -eq 'later') {
   exit 0
 }
 $keyboardPressed = ($PressMode -eq 'keyboard' -and $kb -and $kb.pressed)
+$cadenceRetried = $false
 while ((-not $keyboardPressed) -and ((Get-Date) -lt $deadline)) {
   if (-not $LogPath) { $LogPath = Find-UpdateLog $LogPath; if ($LogPath) { Write-Host ("log: found at " + $LogPath); Set-LogEnv $LogPath } }
+  # One retry, and only when the app's own log says the check was skipped: a cadence skip is not an offer that
+  # never came, and a row that reports the first as the second is wrong about the product.
+  if (-not $cadenceRetried -and $PressMode -ne 'later' -and -not $pressed -and -not $pagePressedAt -and (Test-CheckSkipped $LogPath)) {
+    $cadenceRetried = $true
+    $newPid = Restart-ForFreshCheck -port $Port -exe $AppExe -logPath $LogPath -processId $ProcessId
+    if ($newPid) {
+      $ProcessId = $newPid
+      $connected = Connect-Page -port $Port -seconds 45
+      $deadline = (Get-Date).AddSeconds($WaitOfferSeconds)
+      Write-Host ("waiting a further {0}s on the relaunched app for an offer" -f $WaitOfferSeconds)
+      continue
+    }
+    Write-Host 'COULD-NOT-PRESS: the app skipped its check and this row could not get a launch that asks, so it never had an offer to press. Nothing here is a verdict about whether the app updates.'
+    exit 3
+  }
   if ($PressMode -ne 'page' -and $PressMode -ne 'keyboard' -and ((Press-Dialog -procId $ProcessId) -or (Press-DialogWin32 -procId $ProcessId -label $Label))) { $pressed = $true; $pressedHow = 'native dialog'; break }
   if ($connected -and $PressMode -ne 'dialog' -and -not $pagePressedAt) {
     $page = Press-Page

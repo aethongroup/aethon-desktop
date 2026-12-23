@@ -151,6 +151,45 @@ const read = (rel) => {
       : 'the step is there but no longer runs pick-pair.mjs or no longer fails on its refusal');
 }
 
+// N+1. The static "this product writes no update.log" verdict stays deleted.
+//    Deleted 2026-12-23. Run 51275573207 printed it ("this pair cannot be measured, ever") and then read a
+//    populated update.log from the exact path it named: a grep of an unpacked app cannot know how a path is
+//    built. Main: delete the check rather than repair it - the runtime log is the evidence.
+{
+  const rel = '.github/workflows/windows-self-update-proof.yml';
+  const s2 = read(rel);
+  ok(rel + ' - no static verdict that a build writes no update.log (deleted 2026-12-23)',
+    s2 !== null && !/Write-Host "COULD-NOT-RUN: this product's shell does not write update\.log/.test(s2),
+    s2 === null
+      ? 'the workflow is gone'
+      : 'the static verdict is back: it will declare a measurable pair unmeasurable on a string grep');
+}
+
+// N+2. The press step gets a launch that actually asks the feed.
+//    Added 2026-12-23. Room 1.5.80 restarted itself to take a new page package, the second launch fell inside
+//    the app's four-hour check window, and the row measured nothing while reading like a product that will not
+//    offer. The app's own line - "the check was skipped (checked-recently)" - is the fact; the row forces a
+//    fresh check by clearing update-check.json and relaunching, and says so.
+{
+  const rel = 'tools/desktop/proof/press-update.ps1';
+  const s2 = read(rel);
+  ok(rel + ' - a skipped check is retried on a relaunched app, and said out loud (2026-12-23)',
+    s2 !== null && /function Restart-ForFreshCheck/.test(s2) && /update-check\.json/.test(s2)
+      && s2.includes("the check was skipped \\("),
+    s2 === null ? 'the press script is gone' : 'the cadence retry is gone: a row can measure the app\'s check window and report it as no offer');
+}
+
+// N+3. The sweep takes its not-measured reason from the app's own log, or files a harness fault.
+//    Added 2026-12-23, Main's rule: "no offer" and "check skipped" are different facts. A row with no app-log
+//    line is the instrument's fault, not the product's.
+{
+  const rel = '.github/workflows/windows-updater-sweep.yml';
+  const s2 = read(rel);
+  ok(rel + ' - a not-measured row quotes the app\'s own log, or it is a harness fault (2026-12-23)',
+    s2 !== null && /the app's own cadence skipped its check this launch/.test(s2) && /harness-fault/.test(s2),
+    s2 === null ? 'the sweep is gone' : 'the rule is gone: a row can report not-measured with no line from the app');
+}
+
 if (failures) {
   console.log('\n' + failures + ' fix(es) are gone from the tree. Each line above names the commit that put it there and why it exists; restore it rather than deleting the check.');
   process.exit(1);
