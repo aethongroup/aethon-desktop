@@ -328,8 +328,17 @@ jobs:
           # cleared the pending regenerations and then failed itself, so the feed was never written.
           # The cap lives here instead: if a regeneration is already waiting or running, this tick adds
           # nothing, because the one already queued carries the newer releases anyway.
+          # ONLY A RUN ON MAIN CAN PUBLISH, AND COUNTING THE OTHERS IS HOW THE FEED SAT BEHIND FOR THREE PRODUCTS.
+          # Measured 2026-12-23: FERRY 0.1.25 published 16:38:34Z, this job ran at 16:41 and answered
+          # behind=true, and then skipped the dispatch with "3 regeneration(s) already queued or running,
+          # the queued one carries the newer releases". All three were product-branch RELEASE runs
+          # (ferry-android-v0.1.25, nur-android-v1.0.20, alhayat-room-android-v1.5.150), and downloads-page's
+          # deploy job requires github.ref == refs/heads/main - so those runs can never publish, and the
+          # queue this cap was waiting on could not move the feed at all. The next thing to publish was the
+          # 10:37Z cron, sixteen hours later, with FERRY, NUR and LUCID all behind on the page a person
+          # downloads from. A run that cannot deploy is not a regeneration waiting its turn.
           BUSY=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/downloads-page.yml/runs?per_page=30" \
-            --jq '[.workflow_runs[] | select(.status=="queued" or .status=="in_progress" or .status=="pending" or .status=="waiting")] | length' 2>/dev/null || echo "")
+            --jq '[.workflow_runs[] | select(.head_branch=="main") | select(.status=="queued" or .status=="in_progress" or .status=="pending" or .status=="waiting")] | length' 2>/dev/null || echo "")
           if [ -n "${BUSY:-}" ] && [ "${BUSY:-0}" != "0" ]; then
             echo "skip: ${BUSY} regeneration(s) already queued or running, and none of them is cancelled. This tick adds nothing; the queued one carries the newer releases."
             exit 0
