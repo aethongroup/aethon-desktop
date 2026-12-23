@@ -430,6 +430,11 @@ jobs:
       # changed and asserts the tool names it and exits 1.
       - name: The served-bytes read-back goes red on a real difference, proved against a local host
         run: bash tools/ci/prism-served-bytes-readback.test.sh
+      # A DECLARED GAP NEEDS A PLATFORM SET, AND A SILENT ONE IS STILL REFUSED. Two cases, one for each side of
+      # the line: a leg skipped by allow_missing produces the block the publisher reads, and a body with no
+      # block is still refused. Only the first would let the rule stop catching the silence it was written for.
+      - name: A declared gap writes the platform set, and a silent gap is still refused
+        run: bash tools/ci/allow-missing-platform-set.test.sh
 
   release-atomicity:
     # A release must not be public while an asset is still being written: `gh release create <tag> <files>` creates
