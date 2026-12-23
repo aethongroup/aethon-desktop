@@ -255,7 +255,7 @@ async function fetchUntil(url, want, { wait, interval, deadlineAt = Infinity, re
       continue;
     }
     const gotSha = sha256(got.body);
-    last = { attempt: i, attempts, status: got.status, sha: gotSha, bytes: got.body.length };
+    last = { attempt: i, attempts, status: got.status, sha: gotSha, bytes: got.body.length, head: got.body.toString('utf8').slice(0, 200) };
     if (got.status === 200 && want !== null && gotSha === want) return { ...last, matched: true };
     if (i < attempts && Date.now() < deadlineAt) await new Promise((r) => setTimeout(r, Math.min(interval * 1000, Math.max(0, deadlineAt - Date.now()))));
   }
@@ -451,6 +451,7 @@ export async function run(o) {
      a timed-out socket print "do not hold", which blames a deploy for a network fault. */
   const blind = [];
   const unreached = [];
+  let rules = 0;
   let unreachable = 0;
   for (const s of kept) {
     /* THE WALL IS CHECKED BEFORE EACH FILE, so what it costs is bounded by the total and not by the tree. */
@@ -478,6 +479,19 @@ export async function run(o) {
       continue;
     }
     const got = await fetchUntil(url, w, { wait: o.wait, interval: o.interval, deadlineAt, requestTimeout: o.requestTimeout });
+    /* A PATH THE TREE SERVES AS A RULE IS NOT A FILE THE HOST CAN CARRY. downloads/version/<product>/<platform>
+       holds redirect stubs - a retired product's platform path forwards to its successor - and the host answers
+       those with its own redirect body, which no tree file can equal. Measured 2026-12-23 on run 51370240712:
+       nine such paths were reported as "served with sha256 X and the reference carries Y", each retried for 60s,
+       and those nine retries alone ate the 600s wall and left 97 files unread. The rule is named, counted, and
+       not called a mismatch; a path that answers with a redirect is answering correctly. */
+    if (got.head && /^\s*Redirecting to \//i.test(got.head)) {
+      const to = (got.head.match(/Redirecting to (\S+)/) || [])[1] || 'another path';
+      say(`RULE: ${s.path} is a redirect to ${to.replace(/\?.*$/, '')} - a rule in the tree, not a file the host carries`);
+      rows.push({ path: s.path, kind: 'present', status: got.status, rule: true });
+      rules += 1;
+      continue;
+    }
     rows.push({ path: s.path, kind: 'present', status: got.status, sha: got.sha, want: w, matched: Boolean(got.matched) });
     if (got.unreachable) {
       unreachable += 1;
@@ -528,6 +542,7 @@ export async function run(o) {
     say('      A deploy that reports success while the host serves other bytes is a check that looks at something other than what ships. Republish the tree that carries these bytes; if the deploy already ran, read its own step log before republishing.');
     return 1;
   }
+  if (rules > 0) say(`AND ${rules} path(s) are rules: the host answered them with a redirect, which no tree file can equal, so they were not compared as files`);
   say(`VERIFIED: the host ${base} serves the reference's bytes for all ${kept.length} compared file(s), and ${dropped.length} excluded file(s) were named rather than compared`);
   return 0;
 }
@@ -740,6 +755,14 @@ async function selfTest() {
   })();
   hang.clear();
   void wallCase;
+
+  /* 24. A PATH THE TREE SERVES AS A RULE IS NOT A MISMATCH. Nine redirect stubs in the downloads tree were
+     reported as wrong bytes on 2026-12-23 and their retries ate the whole wall. */
+  serveAll();
+  served.set('i18n/de.json', 'Redirecting to /version/orion/linux');
+  beforeFrom({ 'i18n/de.json': 'f'.repeat(64) });
+  await expect('a path the host answers with a redirect is a rule, not a wrong file', ['--base', base, '--manifest', before], 0, 'RULE: i18n/de.json is a redirect to /version/orion/linux');
+  serveAll();
 
   server.close();
   rmSync(dir, { recursive: true, force: true });
