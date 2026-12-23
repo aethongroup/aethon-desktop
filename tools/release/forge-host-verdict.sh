@@ -17,6 +17,7 @@
 # "foreign ... a build this run did not make". The comment above that loop already said why a single read
 # after the write is a coin flip; the verdict it printed was still a claim about the world.
 set -uo pipefail
+command -v jq >/dev/null 2>&1 || { echo "COULD-NOT-MEASURE: no jq on this machine, so the deployment history cannot be read (exit 3)."; exit 3; }
 LIVE_ID=""; DEPLOYED=""; COMMIT=""; HISTORY=""; ELAPSED=""
 while [ $# -gt 0 ]; do
   case "$1" in
