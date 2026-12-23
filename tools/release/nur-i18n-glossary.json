@@ -1,6 +1,6 @@
 {
  "_note": "The domain terms that outrank the meaning judge, one file per product, one entry per English source term. Anyone may add an entry: add the term, the rendering this language requires, the renderings it forbids, and the reason. A cell whose source carries a term must carry a required rendering and none of the forbidden ones, whatever the judge says - measured 2026-12-23, the judge rejected m2m's 'Rektoren und Quellen' for 'Reciters and sources' with the right reason and then accepted the other route's 'Vortragende und Quellen', which is speakers, not reciters, and it passed 'Download auf Verse gestoppt' as 'nothing differs'. A term that slips into a landed cell anyway is a red in the land tool's audit, not a cell quietly held.",
- "_rule": "The term is matched on the source, case-insensitively, as a whole word; required and forbidden are matched in the candidate case-insensitively, as substrings, so an inflected form of a required rendering passes and an inflected form of a forbidden one fails. An entry with an empty required list holds every cell carrying the term until a person fills it in. An entry with no reason is refused by the loader: a rule that cannot say why it refused is a rule nobody can argue with.",
+ "_rule": "The term is matched on the source, case-insensitively, as a whole word; required and forbidden are matched in the candidate case-insensitively, as substrings, so an inflected form of a required rendering passes and an inflected form of a forbidden one fails. An entry with an empty required list holds every cell carrying the term until a person fills it in. An entry with no reason is refused by the loader: a rule that cannot say why it refused is a rule nobody can argue with. An entry with an empty required list is a hold: the cell stays English, a person must supply the rendering, and the land tool does not ask the door for it at all - a term no route can produce is a fact worth recording, not a question to retry in every language.",
  "product": "nur",
  "locales": {
   "de": [
@@ -15,7 +15,10 @@
    {"term": "tajweed", "required": ["Tajweed"], "forbidden": [], "why": "a transliterated term of art"},
    {"term": "dhikr", "required": ["Dhikr"], "forbidden": [], "why": "a transliterated term of art"},
    {"term": "mushaf", "required": ["Mushaf"], "forbidden": [], "why": "a transliterated term of art"},
-   {"term": "stopped at verse", "required": ["Vers"], "forbidden": ["auf Verse"], "why": "the resume label reads 'bei Vers' in German, never 'auf Verse'"}
+   {"term": "stopped at verse", "required": ["Vers"], "forbidden": ["auf Verse"], "why": "the resume label reads 'bei Vers' in German, never 'auf Verse'"},
+   {"term": "Choose a reciter", "required": [], "forbidden": ["Rezension", "Vorleser", "Leser"], "why": "held 2026-12-23: no route produced a rendering that carries Rezitator - m2m gave 'Rezension' (a review) and 'Leser', instruct gave 'Vorleser' (a reader). A person must supply the German; until then the cell stays English, and this entry stops the next run spending a neuron asking again."},
+   {"term": "Choose another reciter", "required": [], "forbidden": ["Vorleser", "Leser", "Vortragende"], "why": "held 2026-12-23: the routes gave 'Leser' (a reader) and 'Vortragende' (speakers), neither of which is a reciter. A person must supply the German."},
+   {"term": "Every reciter by name, with the folder it comes from", "required": [], "forbidden": ["Reziter", "Vortragende"], "why": "held 2026-12-23: the routes gave 'Reziter', which is not a German word, and 'Vortragende', which is speakers. A person must supply the German."}
   ]
  }
 }

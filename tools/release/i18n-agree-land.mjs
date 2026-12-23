@@ -275,6 +275,17 @@ async function main() {
     if (record[key]) continue;
     if (fresh >= limit) { console.log(`limit reached: ${fresh} cell(s) decided this pass, the rest continue next run`); break; }
     fresh += 1;
+    /* A TERM WITH NO ACCEPTABLE RENDERING YET IS A FACT, NOT A RETRY. The entry says no machine rendering is good
+       enough and a person must supply one, so the cell is held English and the door is not asked: asking again
+       cannot change the answer, and paying for a route that the glossary will refuse anyway is spending the share
+       on a question already answered. Measured 2026-12-23 on NUR de: three sentences with "reciter" came back as
+       Vorleser, Leser, Reziter, Rezension and Vortragende, none of which the glossary accepts. */
+    const held = glossary.find((e) => Array.isArray(e.required) && e.required.length === 0 && termPattern(String(e.term).trim().toLowerCase()).test(key.toLowerCase()));
+    if (held) {
+      const why = `held: no rendering is recorded for "${held.term}" yet, and a person must supply one`;
+      out[key] = key; record[key] = { decision: 'english', why, glossary: held.term };
+      english += 1; continue;
+    }
     /* A SOURCE THAT IS THE TERM ITSELF takes the glossary's required rendering. The entry already decided it, with
        a reason, and asking the door again only gives an engine a chance to disagree with a decision a person made:
        measured on the de pack, 'Reciter' came back as 'Vorleser' (a reader) and 'Verse' as 'Verse' (the plural of a
@@ -285,7 +296,7 @@ async function main() {
       if (!structural(key, v, locale)) { out[key] = v; record[key] = { decision: 'shipped', how: 'glossary: the source is the term itself, so its required rendering ships', value: v, gate: 'clean' }; shipped += 1; continue; }
     }
     const r = readings.get(key);
-    if (!r || (r.m2m == null && r.instruct == null)) { out[key] = key; record[key] = { decision: 'english', why: 'no reading' }; reasons['no reading'] = (reasons['no reading'] || 0) + 1; english += 1; noReading += 1; continue; }
+    if (!r || (r.m2m == null && r.instruct == null)) { out[key] = key; record[key] = { decision: 'english', why: 'no reading' }; english += 1; noReading += 1; continue; }
     const a = r.m2m == null ? null : restoreShape(key, r.m2m);
     const b = r.instruct == null ? null : restoreShape(key, r.instruct);
     const norm = (s) => String(s == null ? '' : s).trim();
@@ -294,7 +305,7 @@ async function main() {
     /* RULE 1: identical routes and a clean gate ship with no judge call at all. */
     if (same && !gateA) {
       const gl = glossaryVerdict(glossary, key, a);
-      if (gl) { out[key] = key; record[key] = { decision: 'english', why: gl.why, glossary: gl.term, value: a }; reasons[gl.why] = (reasons[gl.why] || 0) + 1; english += 1; continue; }
+      if (gl) { out[key] = key; record[key] = { decision: 'english', why: gl.why, glossary: gl.term, value: a }; english += 1; continue; }
       out[key] = a; record[key] = { decision: 'shipped', how: 'two routes identical, gate clean', value: a, gate: 'clean' }; shipped += 1; agreedFree += 1; continue;
     }
     /* RULE 2: one judge call per cell, on the candidate that would ship; the second only when the first fails. */
@@ -317,7 +328,7 @@ async function main() {
       if (v.verdict === 'same') { chosen = { route: name, value: cand }; break; }
     }
     if (chosen) { out[key] = chosen.value; record[key] = { decision: 'shipped', how: 'judge accepted the ' + chosen.route + ' reading', value: chosen.value, verdicts }; shipped += 1; }
-    else { out[key] = key; record[key] = { decision: 'english', why: 'no reading passed the judge and the gate', verdicts }; reasons['no reading passed the judge and the gate'] = (reasons['no reading passed the judge and the gate'] || 0) + 1; english += 1; }
+    else { out[key] = key; record[key] = { decision: 'english', why: 'no reading passed the judge and the gate', verdicts }; english += 1; }
   }
   /* THE AUDIT RUNS BEFORE THE WRITE, and it is a red. A pack that already carries a translation the glossary
      refuses - a term added after the cell landed, a cell edited by hand, a pack from another route - must not be
@@ -372,7 +383,8 @@ function selftest() {
   ok(structural('Next page', 'Nächste Seite', 'de') === null, 'a clean German rendering passes the gate');
   ok(structural('Next page', 'Next page', 'de') === 'still-english', 'English left behind is refused');
   const gl = [{ term: 'Reciters', required: ['Rezitatoren'], forbidden: ['Rektoren', 'Vortragende'], why: 'reciters' },
-              { term: 'reciter', required: ['Rezitator'], forbidden: ['Vorleser', 'Leser', 'Rektor'], why: 'the singular, which the picker uses' }];
+              { term: 'reciter', required: ['Rezitator'], forbidden: ['Vorleser', 'Leser', 'Rektor'], why: 'the singular, which the picker uses' },
+              { term: 'Choose a reciter', required: [], why: 'held 2026-12-23: no route produces Rezitator, so a person must supply it' }];
   ok(glossaryVerdict(gl, 'Reciters and sources', 'Vortragende und Quellen') !== null, 'a glossary term carried as the wrong word is refused whatever the judge says');
   ok(glossaryVerdict(gl, 'Reciters and sources', 'Rezitatoren und Quellen') === null, 'the required rendering passes the glossary');
   ok(glossaryVerdict(gl, 'Next page', 'Nächste Seite') === null, 'a cell without the term is not touched by the glossary');
@@ -386,7 +398,7 @@ function selftest() {
   const rd = path.join(dir, 'r.jsonl'); const pk = path.join(dir, 'de.json');
   const glf = path.join(dir, 'nur-i18n-glossary.json');
   fs.writeFileSync(glf, JSON.stringify({ _note: 'test', locales: { de: gl } }));
-  fs.writeFileSync(pk, JSON.stringify({ 'Next page': 'Next page', 'Save': 'Save', 'Gone': 'Gone', ' days': ' days', 'Reciter': 'Reciter' }));
+  fs.writeFileSync(pk, JSON.stringify({ 'Next page': 'Next page', 'Save': 'Save', 'Gone': 'Gone', ' days': ' days', 'Reciter': 'Reciter', 'Choose a reciter': 'Choose a reciter' }));
   fs.writeFileSync(rd, [
     JSON.stringify({ string: 'Next page', m2m: 'Nächste Seite', instruct: 'Nächste Seite', differs: false }),
     JSON.stringify({ string: 'Save', m2m: 'Speichern', instruct: 'Sichern', differs: true }),
@@ -395,7 +407,8 @@ function selftest() {
   const outPack = JSON.parse(fs.readFileSync(path.join(dir, 'out.json'), 'utf8'));
   ok(outPack['Next page'] === 'Nächste Seite', 'identical routes with a clean gate ship without any judge call');
   ok(outPack['Gone'] === 'Gone', 'a cell with no reading stays English');
-  ok(/shipped 2, kept English 3/.test(r.stdout), 'the summary counts shipped and English cells');
+  ok(/shipped 2, kept English 4/.test(r.stdout), 'the summary counts shipped and English cells');
+  ok(/1 x held: no rendering is recorded/.test(r.stdout) && outPack['Choose a reciter'] === 'Choose a reciter', 'a term with no acceptable rendering is held English and the door is not asked');
   ok(outPack['Reciter'] === 'Rezitator', 'a source that is the term itself ships the required rendering, with no reading and no judge call');
 
   /* THE GLOSSARY IS A FILE PER PRODUCT, and a defect in the file stops the run instead of being skipped. */
