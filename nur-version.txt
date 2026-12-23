@@ -6,5 +6,5 @@
 #
 # nur-android-src/app/build.gradle keeps its own copy because gradle needs one at build time, and the
 # android leg refuses the tree when the two disagree, so neither copy can drift without a red.
-version=1.0.17
-version_code=10017
+version=1.0.19
+version_code=10019
