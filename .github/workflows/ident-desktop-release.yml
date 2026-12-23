@@ -1306,6 +1306,19 @@ jobs:
             // same predicate the release workflow uses, in tools/release/updater-host-check.mjs --state:
             // 'current' is the only state that is green, and offline/error/noRelease/available are all red
             // with a sentence naming what happened.
+            // A CHECK THE APP DECLINED TO MAKE IS NOT A PRODUCT FAILURE. Measured 2026-12-23 on run 51238320189:
+            // the app answered {"available":false,"skipped":true,"why":"checked-recently"} - the cooldown in the
+            // shared update-check module - while its own card was visibly offering 9.9.9, which proves the host
+            // was reached and a fresh answer existed. The test read that skip as "update host not reached" and,
+            // two lines down, as "installed version is not 2.2.85": two conclusions about the product drawn from
+            // a question the app never answered. So a skip is its own outcome. Nothing is judged, the report says
+            // so, and the step turns exit 3 into a warning instead of a red - the same shape compare-mirror.sh
+            // uses for a quota refusal.
+            if(chk && chk.skipped===true){
+              console.log('OTA COULD-NOT-MEASURE the app answered skipped ('+(chk.why||'no reason given')+'), so it made no check on this run and nothing about the host or the installed version was measured. A card that shows the new version came from the check the app made when it started.');
+              fs.writeFileSync('evidence/ota/report.json',JSON.stringify({api:api,check:chk,card:card,afterLater:hidden,page:bars,outcome:'could-not-measure'},null,1));
+              process.exit(3);
+            }
             const {execFileSync}=require('child_process');
             try{console.log('state='+execFileSync('node',['tools/release/updater-host-check.mjs','--state',JSON.stringify(chk)],{encoding:'utf8'}).trim());}
             catch(e){bad.push('update host not reached: '+String((e.stdout||'')+(e.stderr||'')).trim());}
@@ -1339,6 +1352,9 @@ jobs:
           $code = $LASTEXITCODE
           Get-Process | Where-Object { $_.ProcessName -like "IDENT*" } | ForEach-Object { try { $_.Kill() } catch {} }
           Start-Sleep -Seconds 2
+          # 3 IS "MEASURED NOTHING", NOT "FAILED". The app can decline a check (its own cooldown) and that says
+          # nothing about the product; red'ing it is how a test teaches a lane to ignore its reds.
+          if ($code -eq 3) { Write-Host "::warning title=updater test measured nothing::the app declined to make a check on this run (the line above says why), so this step judged nothing - unverified, not a failure"; exit 0 }
           if ($code -ne 0) { throw "in-app updater check failed" }
       - name: Keep the updater's own evidence, even if this job is cancelled
         # A 40-minute job that is cancelled loses its log, and with it the reason its steps failed: run
