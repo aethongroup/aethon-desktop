@@ -2,7 +2,7 @@
 <html lang="en" style="background:#04100b">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://datumhq.pages.dev 'sha256-ISxRBBvrNB6Yl2wo32zXb/07wPoF4K/xobFfxu8Nu7o=' 'sha256-vKJDcVwcQF/KzRGsWgwGw4DfZqVmC/DIp6BYDEja2/k=' 'sha256-HR16gAG+2bKt1Xt2Wh9G1cacEfxY8Ed32xNRWEeFQ04=' 'sha256-ocZBO9eT6a+93DXuoaQgRJSaOb2J7dcXStm71O4qOlU=' 'sha256-YRfAmwgSRz06yZ6o2qKx8wrHEHPrAiW/OD1g51DcR7U='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https: http:; media-src 'self' data: blob: https: http:; font-src 'self' data:; connect-src 'self' https: http: blob: data: https://datumhq.pages.dev https://aethongroup.pages.dev; frame-src https: http:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://datumhq.pages.dev 'sha256-ISxRBBvrNB6Yl2wo32zXb/07wPoF4K/xobFfxu8Nu7o=' 'sha256-vKJDcVwcQF/KzRGsWgwGw4DfZqVmC/DIp6BYDEja2/k=' 'sha256-HR16gAG+2bKt1Xt2Wh9G1cacEfxY8Ed32xNRWEeFQ04=' 'sha256-IAqeEwoqnz/GyOOiYo+sCTYf2G+F/TXNONSX/hCwnvg=' 'sha256-YRfAmwgSRz06yZ6o2qKx8wrHEHPrAiW/OD1g51DcR7U='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https: http:; media-src 'self' data: blob: https: http:; font-src 'self' data:; connect-src 'self' https: http: blob: data: https://datumhq.pages.dev https://aethongroup.pages.dev; frame-src https: http:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <script>/* THE SHELL'S NUMBERS, INTO THE VARIABLES app.css READS.
    MainActivity calls this with the window's real insets on every layout change, and again when the
@@ -113,7 +113,7 @@ body[data-ui="phone"] #topbar,body[data-ui="phone"] #taskbar,body.tv #topbar{dis
 <link rel="stylesheet" href="/structure.css">
 <script src="/structure.js" defer></script>
 <script src="/colormix-probe.js"></script>
-<meta name="build" content="vdcbbf42">
+<meta name="build" content="v2754a5e">
 </head>
 <body>
 
@@ -136,7 +136,7 @@ body[data-ui="phone"] #topbar,body[data-ui="phone"] #taskbar,body.tv #topbar{dis
   <div id="notif-panel" hidden></div>
 </div>
 <script src="https://datumhq.pages.dev/datum-account.js" defer></script>
-<script src="/app.js?v=5273-d9d4bc18" defer></script>
+<script src="/app.js?v=5275-18d0802c" defer></script>
 <script src="/theme/accent-row.js" defer></script>
 <script>
 /* The dock floats over the home screen, so the scroll container has to reserve the dock's own height. The
@@ -167,7 +167,7 @@ body[data-ui="phone"] #topbar,body[data-ui="phone"] #taskbar,body.tv #topbar{dis
 (function(){try{
   if(localStorage.getItem("omni.theme")!==null)return;
   var light=!!(window.matchMedia&&window.matchMedia("(prefers-color-scheme: light)").matches);
-  var want=light?"frost":"emerald";
+  var want=light?"aurora-day":"aurora-night";
   localStorage.setItem("omni.theme",JSON.stringify(want));
   var put=function(){try{document.documentElement.setAttribute("data-theme",want);if(document.body)document.body.setAttribute("data-theme",want);}catch(e){}};
   put();addEventListener("DOMContentLoaded",put);

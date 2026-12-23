@@ -28,7 +28,7 @@ function photoEditor(p) {
 }
 // Settings: language, accent, wallpaper, data reset.
 const ACCENTS = ['#10b981', '#f5c542', '#2fd4c4', '#5b8cff', '#9b5bff', '#ff8a5b'];
-const THEMES = [['emerald', 'Emerald Gold', '#10b981,#f5c542'], ['glass', 'Aurora Glass', '#274a86,#14c8b4'], ['neon', 'Midnight Neon', '#8a2bff,#ff2e93'], ['frost', 'Light Frost', '#cfe0ff,#bff5ea'],
+const THEMES = [['emerald', 'Emerald Gold', '#10b981,#f5c542'], ['glass', 'Aurora Glass', '#274a86,#14c8b4'], ['aurora-night', 'Aurora Night', '#7c9bff,#122454'], ['aurora-day', 'Aurora Day', '#3b5bdb,#ead6ea'], ['neon', 'Midnight Neon', '#8a2bff,#ff2e93'], ['frost', 'Light Frost', '#cfe0ff,#bff5ea'],
   ['sunset', 'Sunset', '#ff7a45,#c2185b'], ['forest', 'Forest', '#1f8a5b,#0b3d2e'], ['ocean', 'Ocean', '#0a6cff,#00d4ff'],
   ['amoled', 'AMOLED Black', '#000000,#1a1a1a'], ['sakura', 'Sakura', '#ff8fb8,#b86bff'],
   ['crimson', 'Crimson Arena', '#ff2d55,#5a0a1c'], ['gold', 'Royal Gold', '#ffcf4d,#6a4a00'], ['mint', 'Mint Fresh', '#2fe0b4,#0b8fd6'], ['lavender', 'Lavender', '#b9a2ff,#6a4bd8'],

@@ -254,3 +254,76 @@ body[data-ui="phone"] .home.os > .os-grid .app-icon .itile { width: 38px !import
  * more row space, then the launcher ends above the bar with nothing to scroll. */
 body[data-ui="phone"] .home.os > .os-grid { row-gap: 0 !important; }
 body[data-ui="phone"] .home.os > .os-grid .app-icon { padding: 2px 2px !important; }
+/* AURORA, DIRECTION 9 - HIS PICK, READ OFF THE REAL SHEET.
+ * Measured from the panel he actually chose from (CORTEX-09-aurora), not from the earlier sheet that turned out
+ * to be the wrong round. That panel is two screens: a DAY computer and phone on a pale aurora, and a LIGHT (dark)
+ * computer and phone on the same aurora at night. Sampled, five points across each frame:
+ *
+ *   DAY    ground corners #bfdaf6 (pale blue, top left) and #ead6ea (pale lilac, top right), settling to #dbe2ef
+ *          with a mint tint low centre (#eaf9f0, #c6dcda); cards near-white and translucent (#f0f7fe, #f8f5fc,
+ *          #f0faf7); one accent, the dock's active square, #3b5bdb.
+ *   NIGHT  ground #090e1a with three blooms: blue #122454 upper left, violet #351647 upper right, teal #0c2a37
+ *          low centre; cards #1a1e36 over #0e1829; the same accent lifted to #7c9bff for a dark ground.
+ *
+ * So the aurora is blue-violet-teal, not green. The green palette measured earlier was the wrong round's panel and
+ * is gone; the structure and the day/night plumbing are unchanged.
+ *
+ * The day ground is on the sheet, so it is read, not invented. What is still ours is how the wash maps onto this
+ * structure - the bloom positions are placed to keep the icon grid and the search panel over the calm part of it. */
+body[data-theme="aurora-night"] {
+  --bg: #090e1a; --text: #eef2ff; --muted: #8f9bb8; --muted2: #9aa6c2;
+  --panel: rgba(16, 22, 40, .82); --panel-solid: #0e1526;
+  --line: rgba(124, 155, 255, .20);
+  --glass: rgba(26, 30, 54, .60); --glass-b: rgba(124, 155, 255, .26);
+  --blob1: #122454; --blob2: #351647;
+  --aurora-accent: #7c9bff;
+  background:
+    radial-gradient(90vmax 70vmax at 12% 18%, rgba(18, 36, 84, .85) 0%, rgba(18, 36, 84, 0) 65%),
+    radial-gradient(80vmax 65vmax at 88% 28%, rgba(53, 22, 71, .85) 0%, rgba(53, 22, 71, 0) 62%),
+    radial-gradient(70vmax 60vmax at 50% 102%, rgba(12, 42, 55, .90) 0%, rgba(12, 42, 55, 0) 62%),
+    #090e1a !important;
+}
+body[data-theme="aurora-day"] {
+  --bg: #dbe2ef; --text: #0b1226; --muted: #4a5878; --muted2: #56658a;
+  --panel: rgba(255, 255, 255, .78); --panel-solid: #ffffff;
+  --line: rgba(59, 91, 219, .18);
+  --glass: rgba(255, 255, 255, .62); --glass-b: rgba(59, 91, 219, .20);
+  --blob1: #bfdaf6; --blob2: #ead6ea;
+  --aurora-accent: #3b5bdb;
+  background:
+    radial-gradient(90vmax 70vmax at 8% 4%, rgba(191, 218, 246, .95) 0%, rgba(191, 218, 246, 0) 62%),
+    radial-gradient(80vmax 65vmax at 92% 8%, rgba(234, 214, 234, .95) 0%, rgba(234, 214, 234, 0) 60%),
+    radial-gradient(70vmax 60vmax at 50% 102%, rgba(198, 220, 218, .90) 0%, rgba(198, 220, 218, 0) 62%),
+    #dbe2ef !important;
+}
+/* THE WASH WAS PAINTED AND THEN COVERED. Measured on the built page: the body carried the gradients and #root
+ * painted var(--bg) straight over them, with a dark three-stop gradient on .home.os on top of that. Both layers go
+ * transparent for Aurora and the body's wash is the ground. */
+body[data-theme^="aurora"] #root { background: transparent !important; }
+body[data-theme^="aurora"] .home.os { background: transparent !important; }
+/* The two drifting blobs the app paints carry the same hues, at low strength, so they add motion without
+ * doubling the wash. */
+body[data-theme="aurora-night"]::before, body[data-theme="aurora-night"]::after,
+body[data-theme="aurora-day"]::before, body[data-theme="aurora-day"]::after { opacity: .18; }
+/* One accent, in the places the sheet puts it: hairlines, the dock, small labels. */
+body[data-theme^="aurora"] .os-legal { color: var(--muted); }
+body[data-theme="aurora-night"] .tb-btn, body[data-theme="aurora-night"] #tb-title,
+body[data-theme="aurora-day"] .tb-btn, body[data-theme="aurora-day"] #tb-title { color: var(--text); }
+body[data-theme="aurora-night"] .os-time { background: linear-gradient(180deg, #eef2ff, #7c9bff); -webkit-background-clip: text; background-clip: text; }
+body[data-theme="aurora-day"] .os-time { background: linear-gradient(180deg, #0b1226, #3b5bdb); -webkit-background-clip: text; background-clip: text; }
+/* The day mode is a light theme, so the fields the app only lightens for frost/arctic/lavender need it too. */
+:is(body[data-theme="aurora-day"]) :is(input, textarea, select, .b-bar input, label input, .n-text, #hs-results, #sm-q) { color: var(--text); }
+body[data-theme="aurora-day"] .os-dock, body[data-theme="aurora-night"] .os-dock { border: 1px solid var(--line); }
+/* THE DAY MODE'S HEADER STRIP. Measured on the day frame: the ground was pale and the top strip stayed dark with
+ * the app's name in dark ink on it - a dark band across a light screen. The header is the panel surface, its ink
+ * the light theme's ink. */
+body[data-theme="aurora-day"] #topbar { background: rgba(255, 255, 255, .72) !important; border-bottom: 1px solid var(--line) !important; }
+/* The night header had the same split the other way round: a near-black strip above a navy ground, so the top of the
+ * screen read as a different surface from the screen. On the sheet the header is the ground itself. */
+body[data-theme="aurora-night"] #topbar { background: rgba(10, 16, 30, .72) !important; border-bottom: 1px solid var(--line) !important; }
+body[data-theme="aurora-night"] #topbar #tb-title,
+body[data-theme="aurora-night"] #topbar .tb-btn,
+body[data-theme="aurora-night"] #topbar .os-time { color: var(--text) !important; }
+body[data-theme="aurora-day"] #topbar #tb-title,
+body[data-theme="aurora-day"] #topbar .tb-btn,
+body[data-theme="aurora-day"] #topbar .os-time { color: var(--text) !important; }

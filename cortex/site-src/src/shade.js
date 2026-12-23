@@ -66,7 +66,7 @@ if (typeof window !== 'undefined') {
     console.error(msg);
   }
 }
-const THEME_IDS = ['emerald', 'glass', 'neon', 'frost', 'sunset', 'forest', 'ocean', 'amoled', 'sakura'];
+const THEME_IDS = ['emerald', 'glass', 'aurora-night', 'aurora-day', 'neon', 'frost', 'sunset', 'forest', 'ocean', 'amoled', 'sakura'];
 
 let shade, scrim;
 function build() {
