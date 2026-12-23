@@ -10,6 +10,9 @@ for f in deploy/src/*.js; do node --check "$f" || { echo "FAIL: $f does not pars
 node check/routes.mjs
 node check/two-writers.mjs
 node check/chat-section.mjs
+# THE PIN PATH: a pepper from the Worker env, an iteration count that fits the plan, and the two older forms still
+# logging in and upgrading. Planted cases, because each one is a way to lock a student out of their own account.
+node check/account-hash.mjs
 # NO LIST INHERITS A SURFACE IT DID NOT ASK FOR. Twice on 2026-12-23 a shared rule landed on a list it was never
 # written for, the second time putting a 140px card on the oldest message in the office thread. The rule now
 # requires .lead, every list declares lead or plain, and this check fails the build when one does not - with its

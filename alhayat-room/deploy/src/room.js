@@ -267,16 +267,36 @@ export class Room {
      verified with the old function and rewritten with the new one on the first successful login, which is the
      only moment the PIN exists in a form we can hash. `alg` on the stored account is what says which form it is
      in, and an account with no `alg` is the old one - a value, not an absence to be guessed at. */
-  static get PIN_ITERS() { return 210000; }
+  /* THE ITERATION COUNT HAS TO FIT THE CPU BUDGET THE PLAN ACTUALLY GIVES, AND 210,000 DID NOT.
+     Measured 2026-12-23 at 20:30-23:59: PBKDF2-SHA256 at 210,000 iterations, 43 ms per hash in Node, on a Worker
+     whose free plan allows 10 ms of CPU per request. Every account CREATE answered HTTP 500 "error code: 1101" -
+     the Worker killed mid-hash - for five and a half hours, while every existing account still logged in because
+     those are the old single-SHA-256 form. Nobody saw it because the deploy's durability probe was skipping on a
+     rate-limited ping. The count is a var now (AH_PIN_ITERS) so the ceiling can be re-measured against the plan
+     without editing code, and the default is the number measured to fit with headroom - see PIN_ITERS_DEFAULT.
+     A 4-digit PIN is a 10,000-candidate space: the iterations buy seconds against a leaked store, and the PEPPER
+     (AH_PEPPER, a Worker secret, never in the store) is what makes the lower count defensible - without it a
+     dumped store is walkable offline in whatever the iteration count allows. */
+  static get PIN_ITERS_DEFAULT() { return 50000; }
+  iters() {
+    const n = Number((this.env && this.env.AH_PIN_ITERS) || 0);
+    return Number.isFinite(n) && n >= 1000 ? Math.min(Math.floor(n), 600000) : Room.PIN_ITERS_DEFAULT;
+  }
+  /* THE PEPPER IS A SECRET, NOT A SALT: it lives in the Worker's env, never in the account record, so a dump of
+     the Durable Object alone cannot test a PIN offline. An account records whether it was hashed with one (pep),
+     because a Worker deployed without the secret must still verify the accounts made with it. */
+  pepper() { return String((this.env && this.env.AH_PEPPER) || ""); }
+  static get PIN_ITERS() { return 50000; }
   async hashLegacy(salt, pin) {
     const data = new TextEncoder().encode(salt + "|" + pin);
     const buf = await crypto.subtle.digest("SHA-256", data);
     return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
   }
-  async hash(salt, pin) {
+  async hash(salt, pin, withPepper = true) {
     const enc = new TextEncoder();
-    const key = await crypto.subtle.importKey("raw", enc.encode(String(pin)), "PBKDF2", false, ["deriveBits"]);
-    const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: enc.encode(salt), iterations: Room.PIN_ITERS }, key, 256);
+    const secret = withPepper ? this.pepper() + "|" + String(pin) : String(pin);
+    const key = await crypto.subtle.importKey("raw", enc.encode(secret), "PBKDF2", false, ["deriveBits"]);
+    const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: enc.encode(salt), iterations: this.iters() }, key, 256);
     return [...new Uint8Array(bits)].map((b) => b.toString(16).padStart(2, "0")).join("");
   }
   /* a constant-time-ish compare: the values are hex strings of equal length, and a plain !== leaks where they
@@ -303,8 +323,8 @@ export class Room {
       if (existing) return new Response(JSON.stringify({ ok: false, error: "taken" }), { headers: this.cors(json) });
       const salt = crypto.randomUUID().slice(0, 16);
       const token = crypto.randomUUID();
-      const acc = { name, salt, alg: "pbkdf2-sha256", iters: Room.PIN_ITERS, hash: await this.hash(salt, pin),
-                    token, progress: {}, view: {}, lastSeen: Date.now() };
+      const acc = { name, salt, alg: "pbkdf2-sha256", iters: this.iters(), pep: this.pepper() ? 1 : 0,
+                    hash: await this.hash(salt, pin), token, progress: {}, view: {}, lastSeen: Date.now() };
       await this.ctx.storage.put(key, acc);
       await this.ctx.storage.put("tok:" + token, name);
       return new Response(JSON.stringify({ ok: true, created: true, token, name, role: this.roleOf(name), office: this.officeServed(), progress: {}, view: {}, pic: null, picAt: 0 }), { headers: this.cors(json) });
@@ -313,13 +333,23 @@ export class Room {
     /* the check, in whichever form the account is stored, and the migration on the one login where the PIN is
        in hand. A failed check changes nothing - a wrong PIN must not rewrite the account. */
     if (existing.alg === "pbkdf2-sha256") {
-      if (!this.same(existing.hash, await this.hash(existing.salt, pin)))
+      /* AN ACCOUNT MADE BEFORE THE PEPPER IS VERIFIED THE WAY IT WAS MADE, and upgraded on the one login where the
+         PIN is in hand - the same bargain the SHA-256 migration already makes. Without this, adding the secret
+         would lock out every account created in the hour before it. */
+      let ok = this.same(existing.hash, await this.hash(existing.salt, pin, !!existing.pep));
+      if (!ok)
         return new Response(JSON.stringify({ ok: false, error: "wrong_pin" }), { headers: this.cors(json) });
+      if (!existing.pep && this.pepper()) {
+        existing.hash = await this.hash(existing.salt, pin, true);
+        existing.pep = 1;
+        existing.iters = this.iters();
+      }
     } else {
       if (!this.same(existing.hash, await this.hashLegacy(existing.salt, pin)))
         return new Response(JSON.stringify({ ok: false, error: "wrong_pin" }), { headers: this.cors(json) });
       existing.alg = "pbkdf2-sha256";
-      existing.iters = Room.PIN_ITERS;
+      existing.iters = this.iters();
+      existing.pep = this.pepper() ? 1 : 0;
       existing.hash = await this.hash(existing.salt, pin);
     }
     existing.lastSeen = Date.now();

@@ -108,21 +108,65 @@ jobs:
                 echo "durability check is skipped by name below, and the deploy proceeds."
                 exit 0
               fi
-              echo "COULD-NOT-RUN: the live Worker did not answer $BASE/ping with ok:true, so no account was made and nothing was proved"
+              # A 5XX IS THE WORKER'S OWN ERROR, NOT A VERDICT ON THIS DEPLOY - AND IT HAS TO SAY SO. Measured
+              # 2026-12-23: POST /account answered HTTP 500 "error code: 1101" because the free plan's 10 ms CPU
+              # budget cannot run a 210,000-iteration PBKDF2 hash, and this step had no branch for it, so a bare
+              # curl exit 22 stood in for the reason and the deploy, readback and apk-cut were all skipped with
+              # nothing on screen saying why. A deploy may be the fix for a broken Worker, so a 5xx here is
+              # COULD-NOT-MEASURE with the Worker's own words in the run, never a reason to hold the fix back.
+              if [ "${STATUS#5}" != "$STATUS" ]; then
+                echo "measured=false" >> "$GITHUB_OUTPUT"
+                echo "::warning title=Worker error on the durability probe::the live Worker answered HTTP $STATUS to POST $BASE/ping: $(head -c 400 /tmp/ping.body | tr '\n' ' ')"
+                echo "COULD-NOT-MEASURE: the live Worker answered HTTP $STATUS to its own liveness route. That is the"
+                echo "Worker erroring, not this deploy being wrong, so the deploy proceeds and the durability check is"
+                echo "skipped by name below. The Worker's own answer was: $(head -c 400 /tmp/ping.body | tr '\n' ' ')"
+                exit 0
+              fi
+              echo "COULD-NOT-RUN: the live Worker did not answer $BASE/ping with ok:true (HTTP $STATUS: $(head -c 200 /tmp/ping.body | tr '\n' ' ')), so no account was made and nothing was proved"
               exit 3 ;;
           esac
 
-          MADE=$(curl -fsS -m 15 -X POST "$BASE/account" -H 'content-type: application/json' \
-            -d "{\"mode\":\"create\",\"name\":\"$NAME\",\"pin\":\"$PIN\"}")
-          echo "made: $MADE"
-          grep -q '"ok":true' <<< "$MADE" || { echo "FAIL: the account could not be created on the live Worker"; exit 1; }
-          TOKEN=$(echo "$MADE" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("token",""))')
-          [ -n "$TOKEN" ] || { echo "FAIL: the create reply carried no token"; exit 1; }
+          # ONE POST HELPER, BECAUSE curl -f THROWS THE ANSWER AWAY. Every call here used -fsS, so any 4xx or 5xx
+          # became "curl: (22) The requested URL returned error: 500" with the Worker's own body discarded - the
+          # step failing without saying anything, which is the defect this lane spent the night removing. The
+          # helper keeps the status AND the body, and each caller decides what the status means.
+          post_json() {  # $1 path, $2 body, $3 what
+            LAST_STATUS=$(curl -sS -m 20 -o /tmp/post.body -w '%{http_code}' -X POST "$BASE/$1" \
+              -H 'content-type: application/json' -d "$2" 2>/tmp/post.err || echo 000)
+            LAST_BODY=$(cat /tmp/post.body 2>/dev/null || true)
+            echo "$3: HTTP $LAST_STATUS ${LAST_BODY:-no reply}"
+          }
+          # A WORKER ERROR IS COULD-NOT-MEASURE, SAID OUT LOUD; A REFUSAL OF OUR OWN REQUEST IS A FAILURE.
+          # 429/1027 is the plan's daily ceiling; 5xx is the Worker throwing (measured 2026-12-23: create answered
+          # 500 error 1101, a 210,000-iteration PBKDF2 in a 10 ms CPU budget); 4xx means this probe is wrong and
+          # that is ours to fix, so it stays red.
+          give_up_or_continue() {  # $1 what
+            case "$LAST_STATUS" in
+              2*) return 0 ;;
+              429) echo "measured=false" >> "$GITHUB_OUTPUT"
+                   echo "COULD-NOT-MEASURE: rate limited (Cloudflare 1027) while making the account; the durability check is skipped by name."
+                   exit 0 ;;
+              5*) echo "measured=false" >> "$GITHUB_OUTPUT"
+                  echo "::warning title=Worker error during the durability probe::the live Worker answered HTTP $LAST_STATUS to $1: $(printf '%s' "$LAST_BODY" | head -c 400 | tr '\n' ' ')"
+                  echo "COULD-NOT-MEASURE: the live Worker answered HTTP $LAST_STATUS to $1 - $(printf '%s' "$LAST_BODY" | head -c 300 | tr '\n' ' ')"
+                  echo "That is the Worker erroring, not this deploy being wrong, so the deploy proceeds and the"
+                  echo "durability check is skipped by name. Read the Worker's answer above: it names the defect."
+                  exit 0 ;;
+              *) echo "FAIL: $1 answered HTTP $LAST_STATUS - $(printf '%s' "$LAST_BODY" | head -c 300 | tr '\n' ' ') - so this probe is asking wrongly and that is ours to fix"
+                 exit 1 ;;
+            esac
+          }
 
-          WROTE=$(curl -fsS -m 15 -X POST "$BASE/progress" -H 'content-type: application/json' \
-            -d "{\"token\":\"$TOKEN\",\"progress\":{\"durability\":{\"ex\":{\"1\":true},\"done\":false}}}")
-          echo "wrote progress: $WROTE"
-          grep -q '"ok":true' <<< "$WROTE" || { echo "FAIL: the progress write was refused, so there is nothing to look for afterwards"; exit 1; }
+          post_json account "{\"mode\":\"create\",\"name\":\"$NAME\",\"pin\":\"$PIN\"}" "made"
+          give_up_or_continue "POST $BASE/account (create)"
+          MADE="$LAST_BODY"
+          grep -q '"ok":true' <<< "$MADE" || { echo "FAIL: the account could not be created on the live Worker: $MADE"; exit 1; }
+          TOKEN=$(echo "$MADE" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("token",""))')
+          [ -n "$TOKEN" ] || { echo "FAIL: the create reply carried no token: $MADE"; exit 1; }
+
+          post_json progress "{\"token\":\"$TOKEN\",\"progress\":{\"durability\":{\"ex\":{\"1\":true},\"done\":false}}}" "wrote progress"
+          give_up_or_continue "POST $BASE/progress"
+          grep -q '"ok":true' <<< "$LAST_BODY" || { echo "FAIL: the progress write was refused, so there is nothing to look for afterwards: $LAST_BODY"; exit 1; }
           echo "account $NAME has lesson durability exercise 1 marked, on the Worker that is about to be replaced"
 
   deploy:

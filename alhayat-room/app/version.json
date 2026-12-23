@@ -1,9 +1,9 @@
 {
- "version": "1.5.141",
- "webVersion": "1.5.141",
+ "version": "1.5.142",
+ "webVersion": "1.5.142",
  "date": "2026-12-23",
  "notes": {
-  "ar": "مفيش عنصر بياخد شكل أو مقاس من مكانه في القايمة - لازم يقول إنه عايزه، وفيه check بيفشل البيلد لو حد أخده من غير ما يطلبه.",
-  "en": "Nothing takes a surface, a size or a weight from where it sits in a list - it has to ask - and a check fails the build if one does."
+  "ar": "إنشاء حساب جديد كان بيقع على السيرفر - الباسورد كان بيتشفر أبطأ من اللي الخطة بتسمح بيه. دلوقتي بيتشفر بمفتاح سري من إعدادات السيرفر وعدد لفات اللي البنية بتستحمله، والحسابات القديمة بتتحدّث أول ما تدخل.",
+  "en": "Creating an account was failing on the server - the PIN was hashed slower than the plan allows. It is hashed with a secret held outside the store and a count the Worker can afford, and older accounts upgrade on their next login."
  }
 }
