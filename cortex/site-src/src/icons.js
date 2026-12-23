@@ -1,4 +1,7 @@
+import { ORBIT_MARK, ORBIT_FOR, layeredMark } from './icons-1b.js';
 // Vector app icons: stroke paths on a 24 grid, drawn per app, rendered on gradient glass tiles.
+// Since 2026-12-23 the grid wears the 1b pack (see icons-1b.js); the paths below are what the apps ORBIT has
+// no mark for are drawn from, in the pack's own three-layer manner.
 const P = {
   phone: '<path d="M6.6 3.5h3l1.4 4-2 1.4a11 11 0 005.1 5.1l1.4-2 4 1.4v3a2 2 0 01-2.2 2A15.5 15.5 0 014.6 5.7 2 2 0 016.6 3.5z"/>',
   msg: '<path d="M4 5.5h16a1.5 1.5 0 011.5 1.5v9A1.5 1.5 0 0120 17.5h-8l-5 3.5v-3.5H4A1.5 1.5 0 012.5 16V7A1.5 1.5 0 014 5.5z"/><path d="M7.5 10h9M7.5 13.5h5"/>',
@@ -33,6 +36,9 @@ const G = {
   drawer: ['#3d5f52', '#14322a'], notes: ['#fde68a', '#e0a82e'], clock: ['#6ee7b7', '#059669'], timer: ['#fbbf24', '#b45309'], convert: ['#2dd4bf', '#0f766e'], todo: ['#86efac', '#16a34a'], tv: ['#e8c15a', '#9a6b0a'],
 };
 export function iconSvg(id) {
+  /* 1b FIRST: an app ORBIT has a mark for wears it exactly, and every other app is drawn in the same manner. */
+  const orbitId = ORBIT_FOR[id];
+  if (orbitId && ORBIT_MARK[orbitId]) return `<svg viewBox="0 0 24 24" aria-hidden="true">${ORBIT_MARK[orbitId]}</svg>`;
   const p = P[id] || P.home;
   /* The glyph carries the product's own colour, because the icon is the shape only: no plate, no
      rounded square, no backing card. Same stroke language as before, painted with the app's gradient. */
@@ -45,11 +51,7 @@ export function iconSvg(id) {
     if (lum < 0.42) { const k = (0.42 - lum) / (1 - lum) * 0.85; r = Math.round(r + (255 - r) * k); gg = Math.round(gg + (255 - gg) * k); b = Math.round(b + (255 - b) * k); }
     return '#' + [r, gg, b].map((v) => v.toString(16).padStart(2, '0')).join('');
   };
-  const c0 = lift(g[0]), c1 = lift(g[1]);
-  return `<svg viewBox="0 0 24 24" fill="none" stroke="url(#${gid})" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">` +
-    `<defs><linearGradient id="${gid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c0}"/><stop offset="1" stop-color="${c1}"/></linearGradient></defs>` +
-    `<g stroke="rgba(4,16,11,.55)" stroke-width="3.1" fill="none">${p}</g>` +
-    `<g stroke="url(#${gid})" stroke-width="1.7">${p}</g></svg>`;
+  return `<svg viewBox="0 0 24 24" aria-hidden="true">${layeredMark(p, g[1], lift(g[0]), g[0])}</svg>`;
 }
 export function iconTile(id, cls = '') {
   const g = G[id] || G.home;
