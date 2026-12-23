@@ -6087,3 +6087,24 @@ names the wrong author and the wrong reason.
 
 The rule: stage paths, never `-A`, on this tree. A patch that arrives in the working tree is a change nobody has
 reviewed yet, and `git add -A` is what turns "I applied a patch" into "I landed it" without either of us saying so.
+
+## A force-update can keep the tree and lose the history, and a green tree will not tell you.
+
+Measured 2026-12-23. Main was force-updated to `cbba02d` in the morning. The six commits that put every Android
+adaptive foreground inside the 33dp safe circle - `8886501a0` (alhayat), `4d7832bc9` (alhayat-room), `c6a2ddb85`
+(cortex), `fdc8440ca` (forge), `f59d48bd9` (ident/sentrix), `c6007d683` (orion) - are no longer ancestors of main.
+They were reported as lost work, and a rebuild from main would regenerate clipped foregrounds.
+
+The tree had not lost anything. All 30 files those commits touch (5 PNGs each) are byte-identical on main to the
+cut commit's version, and `tools/release/icon-safe-circle.py` measures the xxxhdpi foreground of all six inside the
+safe circle: alhayat 32.42dp, alhayat-room 32.40dp, cortex 32.71dp, forge 32.42dp, ident 32.61dp, orion 32.47dp,
+against a 33dp bound. The content came through the rewrite folded into other commits - `62e2c8ab3` is one of them.
+
+What was lost is the record of which change did it. `git log` on those paths now names commits whose subjects are
+about something else, so the next person asking "why is this foreground cut like this" gets an answer that does not
+mention the safe circle, and the next person asking "was this ever fixed" gets "no commit says so".
+
+The rule: a force-update has to be judged on two things, not one. The tree surviving is not the history surviving,
+and a green build after a rewrite proves only the first. If the rewrite is unavoidable, the changes it orphans need
+their own record - a note naming the original commits and what they did - or the same class of work will be
+rediscovered and redone as if it had never happened.
