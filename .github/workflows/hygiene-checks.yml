@@ -59,7 +59,10 @@ on:
       - '*-android-gate/**'
       - '*-desk-gate/**'
   schedule:
-    - cron: '17 3 * * *'
+    # 08:23, one of the daily sweeps spread across the hours the door has actually answered in - the daily
+    # crons sat between 01:17 and 03:40Z, which is inside the window where the door was shut until 02:25Z on
+    # 2026-12-22, and a sweep that meets a closed door loses the day rather than the run (docs/decisions/2026-12-23-the-quota-has-no-reset-hour.md).
+    - cron: '23 8 * * *'
   workflow_dispatch:
   # Called by hygiene-full.yml, the hourly run that no push can cancel. Two costs, two jobs: a push run reads
   # only the files the push changed and never cancels, and the full run carries every whole-tree gate. The

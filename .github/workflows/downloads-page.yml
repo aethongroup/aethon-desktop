@@ -66,7 +66,10 @@ on:
     # is rebuilt daily whether or not anything changed. The route alarm stays independent and is
     # deliberately not wired to dispatch this: an alarm that mutates the thing it watches makes a red
     # harder to read, and if the regeneration is itself broken the result is a loop instead of a signal.
-    - cron: '37 3 * * *'
+    # 10:37, not 03:37: the rebuild is a clock, and a clock that fires into a closed door costs a day.
+    # It sits in the window the door has actually answered in, one sweep per half hour
+    # (docs/decisions/2026-12-23-the-quota-has-no-reset-hour.md).
+    - cron: '37 10 * * *'
     # The sweep, every 30 minutes, and it is not a second full rebuild. The page is what every install
     # link points at, and on 10 Dec it stood stale for an hour after two generations died on GitHub 504s
     # and the only thing that moved it was another commit landing; a daily clock means up to twelve hours
