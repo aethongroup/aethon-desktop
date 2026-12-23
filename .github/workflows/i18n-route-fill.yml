@@ -206,7 +206,12 @@ jobs:
         # and the directory rather than a quiet no-op.
         run: |
           set -uo pipefail
-          if [ -n "$REPO_IN" ]; then
+          # SELF_FILL, NOT "REPO_IN is set". The resolver fills REPO_IN with THIS repository for a product whose
+          # packs live here, so a non-empty REPO_IN stopped meaning "the packs live somewhere else" and this
+          # step then demanded a site-repo checkout that the step above now correctly does not make:
+          #   FAIL: aethongroup/aethon-desktop was named but the checkout produced no site-repo directory
+          # Measured on runs 51210995055 and 51211003939, after the checkout was fixed and before this was.
+          if [ -n "$REPO_IN" ] && [ "${SELF_FILL:-}" != "1" ]; then
             DIR="site-repo/$DIR"
             WHERE="$REPO_IN"
             [ -d site-repo ] || { echo "FAIL: $REPO_IN was named but the checkout produced no site-repo directory, so there is nothing to fill"; exit 1; }
