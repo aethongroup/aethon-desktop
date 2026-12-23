@@ -1,3 +1,26 @@
+
+/* THE FALLBACK MARKER COMES OFF WHEN THE SHELL'S OWN SHEET IS ON.
+   <html class="shell-pending"> carries the no-stylesheet identity: dark ground, pale text, no aurora
+   wallpaper (structure.css scopes it away). The marker is cleared only when app.css has actually applied,
+   which is what its --shell-css sentinel answers - the file is one fetch over the network and it can fail
+   offline, behind a captive portal, or truncated by a cache. Checked now, again on load, and for a few
+   seconds after, because the sheet can land after this module runs. If it never applies, the marker
+   stays and the page keeps looking like the product instead of like a lighter one. */
+(function clearShellPending() {
+  const h = document.documentElement;
+  if (!h.classList.contains('shell-pending')) return;
+  const applied = () => {
+    let v = '';
+    try { v = getComputedStyle(h).getPropertyValue('--shell-css').trim(); } catch (e) { v = ''; }
+    if (!v) return false;
+    h.classList.remove('shell-pending');
+    return true;
+  };
+  if (applied()) return;
+  addEventListener('load', applied);
+  let n = 0;
+  const t = setInterval(() => { if (applied() || ++n > 20) clearInterval(t); }, 150);
+})();
 import "./guard.js";
 import { t, initI18n } from './i18n.js';
 import { showWelcome } from './welcome.js';
