@@ -228,6 +228,18 @@ jobs:
           set -euo pipefail
           node tests/artifacts-worker.mjs
 
+      # ROUTE PARITY BEFORE THE DEPLOY, NOT AFTER A SCARE. Measured 2026-12-23: the literal comparison of the
+      # two programs reported no route-shaped literal missing on either side while the route comparison found
+      # that a deploy would have removed /versions.json and /document/versions.json - the document every
+      # updater and the page read. A check that compares a source against a deployment has to be in the units
+      # the deployment serves. This asks the live worker and this source the same 593 paths and refuses the
+      # deploy if a path the live worker serves would stop being served.
+      - name: No route the live worker serves may be lost by this deploy
+        shell: bash
+        run: |
+          set -euo pipefail
+          node tools/release/datum-dl-worker/route-parity.mjs
+
       - name: Deploy
         shell: bash
         env:

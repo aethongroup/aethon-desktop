@@ -2531,7 +2531,14 @@ async function handle(request, env, sentrixCompat) {
       return one;
     }
 
-    var dvm = path.match(/^\/dl\/versions(?:\.json)?\/?$/);
+    /* THE DOCUMENT'S OWN ADDRESS, WHICH THIS SOURCE DID NOT ANSWER. Measured 2026-12-23 by asking both
+       programs the same 593 paths: the live worker answers /versions.json and /document/versions.json with
+       200, and this source answered both with bad_path - so a deploy of this source would have removed the
+       route every updater and the page read the document from, while the literal comparison between the two
+       programs reported no route-shaped literal missing on either side. PARITY.md lists these two among the
+       routes "the readable source does not have"; it was right, and nothing had measured it. The table built
+       below IS that document, so the route answers with the same bytes it already produces. */
+    var dvm = path.match(/^\/dl\/versions(?:\.json)?\/?$/) || path.match(/^\/(?:document\/)?versions\.json$/);
     if (dvm) {
       var allProducts = Object.keys(PRODUCTS);
       var table = {};

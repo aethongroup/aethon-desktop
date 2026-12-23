@@ -61,8 +61,17 @@ const worker = (await import(pathToFileURL(path.resolve(path.dirname(fileURLToPa
 const sourceCode = async (p) => {
   try {
     const res = await worker.fetch(new Request('https://aethon-dl.example' + p, { headers: { accept: 'application/json' } }), {}, {});
-    return res.status;
-  } catch { return 0; }
+    /* A 5xx from this side can mean two different things, and they are not the same finding: the route is
+       gone (404 bad_path - a route the deploy would remove), or the route is there and could not reach
+       GitHub from this process (502 lookup_failed). Only the second is could-not-run, and it is named as
+       such rather than counted as parity or as a loss. */
+    if (res.status >= 500) {
+      let body = '';
+      try { body = await res.text(); } catch { body = ''; }
+      return { status: res.status, offline: /lookup_failed|could_not_check|document_unreadable/.test(body) };
+    }
+    return { status: res.status, offline: false };
+  } catch { return { status: 0, offline: false }; }
 };
 const liveCode = async (p) => {
   try {
@@ -77,8 +86,8 @@ for (const p of list) {
   const [src, live] = [await sourceCode(p), await liveCode(p)];
   const serves = (c) => (c >= 200 && c < 400);
   if (live === 0) { unmeasured.push(`${p} (the live worker did not answer)`); continue; }
-  if (src === 503 || src === 0) { couldNotRun.push(`${p} (live ${live}, source ${src} - the source could not reach what it needs offline)`); continue; }
-  if (serves(live) && !serves(src)) lost.push(`${p} live=${live} source=${src}`);
+  if (src.offline || src.status === 0) { couldNotRun.push(`${p} (live ${live}, source ${src.status} - the source could not reach what it needs offline)`); continue; }
+  if (serves(live) && !serves(src.status)) lost.push(`${p} live=${live} source=${src.status}`);
 }
 for (const c of couldNotRun) console.log('could-not-run ' + c);
 for (const u of unmeasured) console.log('unmeasured ' + u);

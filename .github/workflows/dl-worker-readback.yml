@@ -7,6 +7,12 @@ name: Download router readback
 # the same string literals, in the same order, with no route or family present on one side only.
 on:
   workflow_dispatch:
+  # A SOURCE THAT HAS MOVED AHEAD OF THE LIVE WORKER IS A STANDING FACT, NOT A SURPRISE. This ran on
+  # dispatch only, and its previous run was 2026-12-08 - fifteen days in which nobody could have known the
+  # two had diverged. The schedule does not deploy and does not block anything: it reports the divergence
+  # daily, and the deploy's own parity step is what refuses a deploy that would lose a route.
+  schedule:
+    - cron: '17 5 * * *'
 permissions:
   contents: read
 env:
