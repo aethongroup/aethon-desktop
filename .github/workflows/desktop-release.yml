@@ -256,6 +256,9 @@ env:
   # has always done, so a dispatch that does not name it behaves exactly as before.
   RELEASE_BODY_MODE: ${{ inputs.body_writer }}
   MAC_UNRUN_NOTE: ${{ inputs.mac_unrun_note }}
+  # the same input before the default sentence fills MAC_UNRUN_NOTE, so a caller's own sentence can replace
+  # the generated one instead of following it
+  MAC_NOTE_INPUT: ${{ inputs.mac_unrun_note }}
   OTHERS_PHRASE: ${{ inputs.others_phrase }}
   SOURCE_REF: ${{ inputs.source_ref }}
   VERSION_ORDER_FILE: ${{ inputs.version_order_file }}
@@ -2284,13 +2287,11 @@ jobs:
             # point a mac user at, and the feed cannot name one until a mac leg publishes. When the feed
             # names an older version, the generated sentence is used and this one is ignored, so a
             # supplied sentence can never paper over a real previous version.
-            # THE SIXTH ARGUMENT IS THE DISPATCHER'S OWN SENTENCE, AND IT REPLACES THE GENERATED ONE. The note
-            # carried both until 2026-12-23: "The macOS build for 0.1.20 did not publish, so macOS stays on
-            # 0.1.19..." and then "macOS was not built for this cut: no Intel runner was offered...". Two claims
-            # about one fact, and the second is the reason. Only the dispatch input is passed here - the default
-            # sentence further up is not - so a run that was not told why keeps the generated sentence and the
-            # note it already had.
-            sent=$(FEED_BASE=https://datum-dl.pages.dev bash gate-common/release-notes.sh missing "$SLUG" "$VERSION" mac "$OTHERS_PHRASE" "${MAC_UNRUN_NOTE:-}" "${{ inputs.mac_unrun_note }}") || {
+            # THE SIXTH ARGUMENT IS THE DISPATCHER'S OWN SENTENCE, AND IT REPLACES THE GENERATED ONE: FERRY
+            # 0.1.20 carried "did not publish, so macOS stays on 0.1.19" and then "was not built for this cut:
+            # no Intel runner was offered", two claims about one fact. MAC_NOTE_INPUT is the dispatch input
+            # before the default below fills MAC_UNRUN_NOTE, so a run nobody told why keeps the generated one.
+            sent=$(FEED_BASE=https://datum-dl.pages.dev bash gate-common/release-notes.sh missing "$SLUG" "$VERSION" mac "$OTHERS_PHRASE" "${MAC_UNRUN_NOTE:-}" "${MAC_NOTE_INPUT:-}") || {
               echo "FAIL: the macOS sentence could not be generated from the feed, so no note can say what a macOS user gets instead - nothing is published"; exit 1; }
             echo "generated: $sent"
             extra="$sent"
