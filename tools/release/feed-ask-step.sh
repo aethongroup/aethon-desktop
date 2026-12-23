@@ -112,6 +112,12 @@ else
 fi
 rc=${PIPESTATUS[0]}
 conclusion=$(conclusion_for "$rc")
+# THE EXIT CODE IT RECEIVED, SAID OUT LOUD. On 2026-12-23 IDENT's step printed the ask script's own NOT-YET
+# line and then failed, and nothing in the run said which exit code the script had given - so two lanes spent
+# an hour inferring whether it was "behind" (4, not red) or "failed" (1, red) from the message rather than
+# from the number. One line here makes the next occurrence answer itself.
+echo "feed-ask-step: ask-feed-rebuild exited $rc -> $conclusion"
+
 
 case "$conclusion" in
   pass)
