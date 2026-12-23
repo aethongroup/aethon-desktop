@@ -40,14 +40,33 @@ case "${1:-} ${2:-}" in
         printf '%s\n' "$args" >> "${EDITS:?}"
         printf '{"draft":false}\n'; exit 0 ;;
     esac
+    # THE LIST IS MATCHED BEFORE THE DRAFT READ, because the list call carries --jq with isDraft: .draft
+    # in it and the draft matcher below caught it first, answering "true" where a list of releases was asked
+    # for. Order of matching is part of a stub's contract.
+    case "$args" in
+      *"releases?per_page"*)
+        # THE VERSION-FORWARD GUARD NOW READS THE LIST THROUGH gh api, PAGE BY PAGE (2026-12-23), and this
+        # stub still answered that call with the release id - so the reader parsed "4242" as a release, read
+        # tagName off a number, and every case died with "TypeError: Cannot read properties of undefined
+        # (reading 'match')". The fixtures declare no public release of their own family, so the honest
+        # answer is one draft row, which the reader skips: a list that is not empty (an empty list is
+        # COULD-NOT-MEASURE) and adds no sibling. RELEASELIST, when a case sets it, is a JSON array and is
+        # printed one row per line, which is the shape --jq gives a reader.
+        if [ -n "${RELEASELIST:-}" ]; then
+          python3 -c 'import json,sys
+rows = json.load(open(sys.argv[1]))
+for r in (rows if isinstance(rows, list) else [rows]):
+    print(json.dumps(r))' "$RELEASELIST"
+        else
+          printf '{"tagName":"__selftest__","isDraft":true,"publishedAt":"2026-01-01T00:00:00Z"}\n'
+        fi
+        exit 0 ;;
+    esac
     case "$args" in
       *"--jq"*".draft"*)
         if [ -s "${EDITS:-/dev/null}" ]; then printf 'false\n'; else
           python3 -c 'import json,sys;print(str(json.load(open(sys.argv[1]))["draft"]).lower())' "${RELJSON:?}"; fi
         exit 0 ;;
-    esac
-    case "$args" in
-      *"releases?per_page"*) printf '4242\n'; exit 0 ;;
     esac
     cat "${RELJSON:?}"; exit 0 ;;
   "release edit")

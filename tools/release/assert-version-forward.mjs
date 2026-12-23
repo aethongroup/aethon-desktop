@@ -69,7 +69,35 @@ function readReleases() {
     console.error('COULD-NOT-MEASURE: the release list for ' + repo + ' could not be read (' + String(e.message || e).split('\n')[0] + '), so this check did not run.');
     process.exit(2);
   }
-  const rows = out.split('\n').filter((l) => l.trim()).map((l) => JSON.parse(l));
+  /* ONE ROW PER LINE, OR A PAGE THAT IS AN ARRAY. `gh api --paginate --jq '.[] | {...}'` prints one object per
+     line, and that is what this reads - but a gh that printed a page as an array instead put an array in
+     `rows`, `r.tagName` came back undefined, and the guard died with a TypeError inside a check whose whole
+     job is to refuse rather than crash. A reader that can only read one shape is a reader that reports the
+     wrong thing on the day the shape moves, so both are flattened here. Measured 2026-12-23: the publish
+     gate's own self-test answered this call with a bare number and every case failed the same way. */
+  const rows = [];
+  for (const line of out.split('\n')) {
+    if (!line.trim()) continue;
+    let parsed;
+    try {
+      parsed = JSON.parse(line);
+    } catch (e) {
+      console.error('COULD-NOT-MEASURE: the release list for ' + repo + ' came back as something that is not JSON (' +
+        String(e.message || e).split('\n')[0] + '), so this check did not run.');
+      process.exit(2);
+    }
+    if (Array.isArray(parsed)) rows.push(...parsed);
+    else if (parsed && typeof parsed === 'object') rows.push(parsed);
+    else {
+      console.error('COULD-NOT-MEASURE: the release list for ' + repo + ' came back as ' + JSON.stringify(parsed) +
+        ', which is not a release, so this check did not run.');
+      process.exit(2);
+    }
+  }
+  if (rows.some((r) => !r || typeof r.tagName !== 'string')) {
+    console.error('COULD-NOT-MEASURE: a row of the release list for ' + repo + ' carries no tagName, so the list was not read as releases and this check did not run.');
+    process.exit(2);
+  }
   if (!rows.length) {
     console.error('COULD-NOT-MEASURE: the release list for ' + repo + ' came back empty, so this check did not run.');
     process.exit(2);
