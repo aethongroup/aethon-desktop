@@ -56,7 +56,9 @@ case "${1:-} ${2:-}" in
       # it, with a counter of one, is a reporting bug; a counter of two is a lock that did not hold.
       echo "create" >> "$STATE/creates"
       : > "$STATE/release"
-      echo "created"
+      t="${3:-v1}"
+      if [ -n "${UNTAGGED:-}" ]; then printf '%s\n' "untagged-abc123" > "$STATE/made"; else printf '%s\n' "$t" > "$STATE/made"; fi
+      echo "https://github.com/aethongroup/aethon-desktop/releases/tag/$(cat "$STATE/made")"
       exit 0
     fi
     # GitHub only says already_exists once the object is there: wait for the winner to finish, which is
@@ -74,9 +76,10 @@ case "${1:-} ${2:-}" in
     for a in "$@"; do case "$a" in ref=refs/tags/*) ref="${a#ref=refs/tags/}";; sha=*) sha="${a#sha=}";; esac; done
     if [ -f "$STATE/tag-$ref" ]; then echo "HTTP 422: Reference already exists" >&2; exit 1; fi
     printf '%s\n' "$sha" > "$STATE/tag-$ref"; echo '{"ref":"refs/tags/'"$ref"'"}'; exit 0 ;;
-  api)
+  api*)
     case "${2:-}" in
       */git/ref/tags/*) t="${2##*/}"; if [ -f "$STATE/tag-$t" ]; then echo '{"object":{"sha":"'"$(cat "$STATE/tag-$t")"'"}}'; exit 0; fi; echo "Not Found" >&2; exit 1 ;;
+      */releases/tags/*) n="${2##*/}"; if [ -f "$STATE/release" ] && [ "$(cat "$STATE/made" 2>/dev/null)" = "$n" ]; then echo '{"id":424242,"tag_name":"'"$n"'"}'; exit 0; fi; echo "Not Found" >&2; exit 1 ;;
     esac
     echo "stub gh api: unhandled $*" >&2; exit 1 ;;
   *) echo "stub gh: unhandled $*" >&2; exit 1 ;;
@@ -133,16 +136,19 @@ case "${1:-} ${2:-}" in
     sleep 0.2
     echo "create" >> "$STATE/creates"
     : > "$STATE/release"
-    echo "created"
+    t="${3:-v1}"
+      if [ -n "${UNTAGGED:-}" ]; then printf '%s\n' "untagged-abc123" > "$STATE/made"; else printf '%s\n' "$t" > "$STATE/made"; fi
+      echo "https://github.com/aethongroup/aethon-desktop/releases/tag/$(cat "$STATE/made")"
     exit 0 ;;
   "api -X")
     ref=""; sha=""
     for a in "$@"; do case "$a" in ref=refs/tags/*) ref="${a#ref=refs/tags/}";; sha=*) sha="${a#sha=}";; esac; done
     if [ -f "$STATE/tag-$ref" ]; then echo "HTTP 422: Reference already exists" >&2; exit 1; fi
     printf '%s\n' "$sha" > "$STATE/tag-$ref"; echo '{"ref":"refs/tags/'"$ref"'"}'; exit 0 ;;
-  api)
+  api*)
     case "${2:-}" in
       */git/ref/tags/*) t="${2##*/}"; if [ -f "$STATE/tag-$t" ]; then echo '{"object":{"sha":"'"$(cat "$STATE/tag-$t")"'"}}'; exit 0; fi; echo "Not Found" >&2; exit 1 ;;
+      */releases/tags/*) n="${2##*/}"; if [ -f "$STATE/release" ] && [ "$(cat "$STATE/made" 2>/dev/null)" = "$n" ]; then echo '{"id":424242,"tag_name":"'"$n"'"}'; exit 0; fi; echo "Not Found" >&2; exit 1 ;;
     esac
     echo "stub gh api: unhandled $*" >&2; exit 1 ;;
   *) echo "stub gh: unhandled $*" >&2; exit 1 ;;
@@ -205,9 +211,10 @@ case "${1:-} ${2:-}" in
     for a in "$@"; do case "$a" in ref=refs/tags/*) ref="${a#ref=refs/tags/}";; sha=*) sha="${a#sha=}";; esac; done
     if [ -f "$STATE/tag-$ref" ]; then echo "HTTP 422: Reference already exists" >&2; exit 1; fi
     printf '%s\n' "$sha" > "$STATE/tag-$ref"; echo '{"ref":"refs/tags/'"$ref"'"}'; exit 0 ;;
-  api)
+  api*)
     case "${2:-}" in
       */git/ref/tags/*) t="${2##*/}"; if [ -f "$STATE/tag-$t" ]; then echo '{"object":{"sha":"'"$(cat "$STATE/tag-$t")"'"}}'; exit 0; fi; echo "Not Found" >&2; exit 1 ;;
+      */releases/tags/*) n="${2##*/}"; if [ -f "$STATE/release" ] && [ "$(cat "$STATE/made" 2>/dev/null)" = "$n" ]; then echo '{"id":424242,"tag_name":"'"$n"'"}'; exit 0; fi; echo "Not Found" >&2; exit 1 ;;
     esac
     echo "stub gh api: unhandled $*" >&2; exit 1 ;;
   *) echo "stub gh: unhandled $*" >&2; exit 1 ;;
@@ -229,12 +236,12 @@ set -u
 STATE="${STATE:?}"
 case "${1:-} ${2:-}" in
   "release view") if [ -f "$STATE/release" ]; then echo '{"tagName":"v"}'; exit 0; fi; echo "release not found" >&2; exit 1 ;;
-  "release create") : > "$STATE/release"; echo created; exit 0 ;;
+  "release create") : > "$STATE/release"; t="${3:-v1}"; if [ -n "${UNTAGGED:-}" ]; then printf '%s\n' "untagged-abc123" > "$STATE/made"; else printf '%s\n' "$t" > "$STATE/made"; fi; echo "https://github.com/aethongroup/aethon-desktop/releases/tag/$(cat "$STATE/made")"; exit 0 ;;
   "api -X") ref=""; sha=""
     for a in "$@"; do case "$a" in ref=refs/tags/*) ref="${a#ref=refs/tags/}";; sha=*) sha="${a#sha=}";; esac; done
     if [ -f "$STATE/tag-$ref" ]; then echo "HTTP 422: Reference already exists" >&2; exit 1; fi
     printf '%s\n' "$sha" > "$STATE/tag-$ref"; echo ok; exit 0 ;;
-  api) case "${2:-}" in */git/ref/tags/*) t="${2##*/}"; if [ -f "$STATE/tag-$t" ]; then echo '{"object":{"sha":"'"$(cat "$STATE/tag-$t")"'"}}'; exit 0; fi; echo "Not Found" >&2; exit 1 ;; esac; echo "unhandled" >&2; exit 1 ;;
+  api*) case "${2:-}" in */git/ref/tags/*) t="${2##*/}"; if [ -f "$STATE/tag-$t" ]; then echo '{"object":{"sha":"'"$(cat "$STATE/tag-$t")"'"}}'; exit 0; fi; echo "Not Found" >&2; exit 1 ;; */releases/tags/*) n="${2##*/}"; if [ -f "$STATE/release" ] && [ "$(cat "$STATE/made" 2>/dev/null)" = "$n" ]; then echo '{"id":424242,"tag_name":"'"$n"'"}'; exit 0; fi; echo "Not Found" >&2; exit 1 ;; esac; echo "unhandled" >&2; exit 1 ;;
   *) echo "unhandled: $*" >&2; exit 1 ;;
 esac
 STUBTAG
@@ -248,6 +255,23 @@ STUBTAG
   else bad=$((bad+1)); echo "SELF-TEST FAIL tag-built: rc=$rc tag=$wrote :: $out"; fi
 
   mkdir -p "$st/blind"
+  # THE DRAFT'S OWN tag_name IS ASSERTED, AND THIS CASE IS WHAT MAKES THAT REAL. UNTAGGED=1 models what GitHub
+  # did on 2026-12-23: the create succeeded and printed a draft named untagged-<hash>, which no read by tag can
+  # find. Before the assertion, the next step was the one that died, five reads later, with "no release tagged
+  # ..." - a message about a release that existed the whole time. Now the create refuses it and says what to do.
+  mkdir -p "$st/untagged"
+  uout=$(STATE="$st/untagged" UNTAGGED=1 bash "$0" v9 aethongroup/aethon-desktop -- --title nine 2>&1); urc=$?
+  if [ "$urc" = 1 ] && printf '%s' "$uout" | grep -q "is a draft with no tag attached"; then
+    echo "PASS self-test: a create whose release comes back untagged is refused before any asset, and the sentence names the draft"
+  else
+    bad=$((bad+1)); echo "SELF-TEST FAIL untagged: rc=$urc, wanted 1 with the untagged sentence :: $uout"
+  fi
+  mkdir -p "$st/tagged"
+  tout=$(STATE="$st/tagged" bash "$0" v9 aethongroup/aethon-desktop -- --title nine 2>&1); trc=$?
+  if [ "$trc" = 0 ] && printf '%s' "$tout" | grep -q "its own tag_name reads back as v9"; then
+    echo "PASS self-test: a create whose release carries its tag is accepted, and the tag_name is read back"
+  else
+    bad=$((bad+1)); echo "SELF-TEST FAIL tagged: rc=$trc, wanted 0 with the readback :: $tout"
   cat > "$st/bin/gh" <<'STUB2'
 #!/usr/bin/env bash
 echo "HTTP 403: API rate limit exceeded for installation" >&2
@@ -258,6 +282,8 @@ STUB2
   if [ "$rc" = 3 ] && printf '%s' "$out" | grep -q 'COULD-NOT-RUN'; then echo "PASS self-test: a 403 is could-not-run, and nothing is created"; else bad=$((bad+1)); echo "SELF-TEST FAIL blind: rc=$rc :: $out"; fi
 
   if [ "$bad" -ne 0 ]; then echo "SELF-TEST FAILED: $bad case(s) did not behave"; exit 1; fi
+
+  fi
   echo "SELF-TEST PASS: the tag is created at the built commit; two creates at once leave one release and no twin, an existing release is not recreated, a create that fails is a FAIL only when the API said the tag is absent and a could-not-run when the re-check could not read, and a 403 creates nothing"
   exit 0
 fi
@@ -350,7 +376,43 @@ fi
 
 if out=$(gh release create "$tag" --repo "$repo" "$@" 2>&1); then
   printf '%s\n' "$out"
-  echo "release $tag created by this run"
+  # THE DRAFT MUST CARRY THE TAG THIS RUN WROTE, AND ITS OWN FIELD HAS TO SAY SO.
+  # Measured 2026-12-23, run 51395855819 (the room's cut, both legs green): the tag
+  # alhayat-room-desktop-v1.5.159 existed at the built commit, this create printed
+  # https://github.com/aethongroup/aethon-desktop/releases/tag/untagged-7211cab5c28270df59e0, and the next step
+  # died with "FAIL [publish-asset]: no release tagged alhayat-room-desktop-v1.5.159 ... after 5 reads". An
+  # untagged-<hash> name is how GitHub names a draft with no tag attached, so the release existed and no read
+  # by tag could ever find it. The create "succeeded" and left the cut with nothing to attach to.
+  # --verify-tag is NOT the answer and is deliberately not passed: it refuses when the ref is not readable yet,
+  # which is exactly the state a second leg is in while the first is creating it, so it would turn the race this
+  # script exists to survive into a red. The assertion below costs nothing when the tag is attached and is the
+  # only thing that can tell the two outcomes apart.
+  # So the release the create made is read back by the name the create itself printed, and its tag_name is
+  # compared with the tag this run wrote. Before any asset is uploaded, because everything downstream looks the
+  # release up by tag and would be looking for something that does not exist.
+  url=$(printf '%s\n' "$out" | grep -o 'https://github.com/[^[:space:]]*' | tail -1 || true)
+  made=${url##*/}
+  if [ -z "$made" ]; then
+    echo "::error::COULD-NOT-RUN: gh created $tag in $repo and printed no release URL, so the release it made cannot be read back and nothing here says the draft carries its tag. Its own output was: $(printf '%s' "$out" | tail -1)"
+    exit 3
+  fi
+  got=""; rid=""
+  for _ in 1 2 3 4 5; do
+    readback=$(gh api "/repos/$repo/releases/tags/$made" 2>/dev/null || true)
+    got=$(printf '%s' "$readback" | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -1)
+    rid=$(printf '%s' "$readback" | sed -n 's/.*"id": *\([0-9]*\).*/\1/p' | head -1)
+    [ -n "$got" ] && break
+    sleep "${RELEASE_GUARD_RECHECK_DELAY:-0.2}"
+  done
+  if [ -z "$got" ]; then
+    echo "::error::COULD-NOT-RUN: $tag was created and the release at $url could not be read back, so whether the draft carries its tag is unknown. The create printed $url; do not attach assets until that release can be read."
+    exit 3
+  fi
+  if [ "$got" != "$tag" ]; then
+    echo "::error::FAIL: the release this run created is named '$got' and not '$tag', so it is a draft with no tag attached and no read by tag can find it - which is exactly how run 51395855819 lost a green cut at 'no release tagged ... after 5 reads'. The draft is at $url${rid:+ (id $rid)}; attach the tag with: gh api -X PATCH /repos/$repo/releases/${rid:-<id>} -f tag_name=$tag"
+    exit 1
+  fi
+  echo "release $tag created by this run, and its own tag_name reads back as $tag"
   exit 0
 fi
 
