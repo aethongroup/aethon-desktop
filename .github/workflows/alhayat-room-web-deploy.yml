@@ -32,6 +32,11 @@ on:
         required: false
         default: ''
         type: string
+      cut:
+        description: 'Cut an Android APK even if the shell did not change (1 = cut)'
+        required: false
+        default: ''
+        type: string
 
 permissions:
   # contents: write, for the deployment record at the end of the deploy job: one line appended to
@@ -433,6 +438,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+          # FULL HISTORY, because the decision below is a diff: the shell's own files between the commit this
+          # push started from and the one it landed.
+          fetch-depth: 0
       # THE PAGE THE CUT WRAPS IS BUILT, NOT COMMITTED. tools/release/apk-cuts.json names
       # alhayat-room/deploy/public/index.html as the page this cut wraps, and build.sh writes it, so a job that
       # only checks out the tree has no page to read. The dispatch then refuses by name - "that page is not in
@@ -450,8 +458,43 @@ jobs:
       #
       # It runs after the deploy and its read-back, so it runs only when the deploy itself succeeded. A release for that version already public stops the step - the app already follows this
       # payload, and most deploys do not move it - and it prints the numbers it read so a skip is never silent.
+      # AN APK IS CUT WHEN THE SHELL CHANGES, NOT WHEN THE PAGE DOES.
+      #
+      # The APK is a shell that loads the live page, so a page fix already reaches the phone the moment the page
+      # deploys - a new APK for a CSS change buys nothing and costs a release, an artifact and API quota the
+      # account is already rationing. Measured 2026-12-23: the Android version went 1.5.73 -> 1.5.138 in nine
+      # hours, 65 releases, every res png byte-identical, because the dispatch below fired once per page version.
+      #
+      # So: the page still publishes on every fix - that is what makes the fix live - and the cut happens only
+      # when something inside the APK changed (alhayat-room-android-src: its assets, its webview config, its
+      # icons), or when a person dispatches this workflow with cut=1. The skip PRINTS its reason, because a silent
+      # skip is the same failure class as a check that fails without saying anything.
+      - name: Does the shell need a new APK?
+        id: shell
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          WANT: ${{ inputs.cut }}
+          BEFORE: ${{ github.event.before }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -uo pipefail
+          if [ "$EVENT" = "workflow_dispatch" ] && [ "$WANT" = "1" ]; then
+            echo "cut=1" >> "$GITHUB_OUTPUT"; echo "apk-cut: cutting - dispatched with cut=1, so the shell rule is overridden on purpose"; exit 0
+          fi
+          if [ -z "${BEFORE:-}" ] || ! git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
+            echo "cut=1" >> "$GITHUB_OUTPUT"; echo "apk-cut: cutting - there is no previous commit to compare (first push or a new branch), so this assumes the shell may have moved rather than assuming it did not"; exit 0
+          fi
+          if git diff --quiet "$BEFORE" "$SHA" -- alhayat-room-android-src; then
+            echo "cut=0" >> "$GITHUB_OUTPUT"
+            echo "apk-cut: SKIPPED - nothing under alhayat-room-android-src changed in this push. The APK is a shell that loads the live page, so this deploy's page fix already reaches every phone; a new APK would cost a release and an artifact and buy nothing. Dispatch this workflow with cut=1 when a phone genuinely needs a new artifact."
+          else
+            echo "cut=1" >> "$GITHUB_OUTPUT"
+            echo "apk-cut: cutting - the shell changed in this push:"
+            git diff --name-only "$BEFORE" "$SHA" -- alhayat-room-android-src | head -20 | sed 's/^/  /'
+          fi
       - name: The Android app follows the payload this deploy just made live
-        if: env.HELD != '1'
+        if: env.HELD != '1' && steps.shell.outputs.cut == '1'
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
