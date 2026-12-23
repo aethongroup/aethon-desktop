@@ -55,6 +55,12 @@ final class EntryScreen implements NativeRoot.Screen {
            reader would say instead of by a coordinate that moves when a font does. */
         nameIn.setContentDescription("field:name");
         pinIn.setContentDescription("field:pin");
+        /* Declared before the fields, because the card adds it directly under them. */
+        final TextView err = new TextView(r.act);
+        err.setTextSize(12f);
+        err.setTextColor(p.textDim);
+        err.setPadding(0, Palette.dp(r.act, 8), 0, Palette.dp(r.act, 4));
+        err.setVisibility(View.GONE);
         card.addView(nameIn);
         card.addView(pinIn);
         /* THE REFUSAL SITS UNDER THE FIELD IT IS ABOUT. Measured 2026-12-23: the sentence "The PIN must be 4 to 8
@@ -86,14 +92,6 @@ final class EntryScreen implements NativeRoot.Screen {
         nameIn.setOnFocusChangeListener(bringIntoView);
         pinIn.setOnFocusChangeListener(bringIntoView);
 
-        final TextView err = new TextView(r.act);
-        err.setTextSize(12f);
-        err.setTextColor(p.textDim);
-        err.setPadding(0, Palette.dp(r.act, 8), 0, 0);
-        err.setVisibility(View.GONE);
-        // The sentence about what went wrong lives in the footer with the action, not in the scrolling card:
-        // a failure the person cannot see is the same as a silent return, which is what this screen did before.
-        err.setPadding(0, 0, 0, Palette.dp(r.act, 6));
 
         /* THE NOTE LIVES BELOW THE CARD, NOT INSIDE IT. Measured 2026-12-23 on the keyboard frame from run
            51298022356: the card was taller than the space above the keyboard and its last paragraph was cut
