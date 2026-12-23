@@ -3831,7 +3831,25 @@ const addAliasRows = () => {
   for (const [oldName, spec] of Object.entries(RETIRED_REDIRECTS)) {
     if (!all[oldName] || !spec || !spec.to) continue;
     all[oldName].retired_of = spec.to;
+    /* SAID IN THE ROW, not only inferred from a mismatch: a reader of versions.json alone must be able to tell
+       a retired product from a live one, so the row carries the flag and the sentence as well as the pointer. */
+    all[oldName].retired = true;
     if (spec.message) all[oldName].retired_message = spec.message;
+    /* THE DOWNLOAD FOLLOWS THE SUCCESSOR; THE VERSION STAYS ITS OWN. /dl/<retired>/<os> already hands out the
+       successor's asset (DOWNLOAD_ROWS below), and the page's link for that row is built from this feed row -
+       so leaving the row pointing at the retired product's own asset made the two disagree, and the link check
+       refused the page on 2026-12-23 with exactly that: "/dl/alhayat/android -> ...alhayat-room-android-v1.5.141
+       ... -- the feed names ...". The truthful shape is the one a person's tap follows: what you can still
+       download is the thing that replaced it. version and tag are restored after the copy, because /version
+       must keep answering this product's own last build - that is the no-op a shipped client needs. */
+    const target = all[spec.to];
+    if (target && target.platforms) {
+      for (const [os, row] of Object.entries(all[oldName].platforms || {})) {
+        const t = target.platforms[os];
+        if (!t || !row) continue;
+        Object.assign(row, t, { version: row.version, tag: row.tag });
+      }
+    }
   }
 };
 /* Rows whose file the door would not hand out for the same release. Empty on a healthy generation; a name here
