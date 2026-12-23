@@ -334,7 +334,14 @@ if (skipFile && !fs.existsSync(skipFile)) {
   console.error(`FAIL: --skip-file ${skipFile} does not exist; nothing was run`);
   process.exit(2);
 }
-if (!skipFile) console.log('no --skip-file: every key the route refuses is asked again this run');
+/* THE RECORD ALREADY REMEMBERS REFUSALS, so this line has to say which memory is in force. It said "every
+   key the route refuses is asked again this run" while a --provenance file was loaded and alreadyPaid() was
+   filtering exactly those keys out - measured 2026-12-23, when the reader of the cortex fill's log was sent to
+   wire a second mechanism for a rule the first one already keeps. The skip-file stays as an addition for a
+   lane with no record yet; it is not the record's replacement. */
+if (skipFile) console.log('skip-file: ' + skipFile + ' (added to the record\'s own refusal memory)');
+else if (provFile) console.log('no --skip-file: refusals come from the record at ' + provFile + ', so a code that clears on its own is asked again and one that does not waits for the day to turn');
+else console.log('no --skip-file and no --provenance file: every key the route refuses is asked again this run');
 const skip = new Set(skipFile ? JSON.parse(fs.readFileSync(skipFile, 'utf8')) : []);
 /* A product name inside a string stays Latin: the short-label guard fails a value that lost it, so a fill
    that drops CORTEX is a wrong value however well it reads. Brand-bearing keys are not skipped - that

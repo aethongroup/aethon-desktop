@@ -511,12 +511,18 @@ jobs:
           set -uo pipefail
           git status --porcelain > /tmp/changed.txt || true
           cat /tmp/changed.txt
-          git diff > /tmp/fill.patch || true
+          # HEAD, NOT THE WORKING TREE. The write-back step runs `git add -A` before it measures, so by the time
+          # this step runs the fill's own bytes are staged and `git diff` (unstaged only) prints nothing.
+          # Measured 2026-12-23 on run 51239320398: /tmp/fill.patch was 0 bytes while changed.txt named
+          # "M  lang/af.json" and "M  lang/am.json" - the two packs holding 475 filled cells - so when the
+          # write-back refused them the bytes had no second copy anywhere and the spend was unrecoverable.
+          git diff HEAD > /tmp/fill.patch || true
           if [ -d site-repo ]; then
             echo "== ${FILL_REPO:-the product repository} =="
             git -C site-repo status --porcelain | tee -a /tmp/changed.txt || true
-            git -C site-repo diff > /tmp/fill-product.patch || true
+            git -C site-repo diff HEAD > /tmp/fill-product.patch || true
           fi
+          ls -l /tmp/fill*.patch 2>/dev/null || true
           ls -l /tmp/filllog-*.json 2>/dev/null || echo "no filllog: the fill did not reach its own record"
 
       - uses: actions/upload-artifact@v4
@@ -527,6 +533,7 @@ jobs:
             ai-spend.jsonl
             /tmp/spend.txt
             /tmp/fill.patch
+            /tmp/fill-product.patch
             /tmp/changed.txt
             /tmp/filllog-*.json
           if-no-files-found: warn
