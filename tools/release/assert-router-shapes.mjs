@@ -123,7 +123,11 @@ async function rows() {
     if (ONLY && product !== ONLY) continue;
     for (const [os, row] of Object.entries(v.platforms || {})) {
       if (!row || typeof row !== 'object' || !row.tag) continue;
-      out.push({ product, os, tag: row.tag, file: row.file || '', url: row.url || '' });
+      /* The retired flag travels with the row: a retired product owes a refusal on /sha256 (it owns no
+         download to digest) and a 302 on /latest and /dl (it hands the successor's file), so this check has
+         to know which kind of row it is looking at. */
+      out.push({ product, os, tag: row.tag, file: row.file || '', url: row.url || '',
+                 retired: Boolean(row.retired || row.state === 'retired') });
     }
   }
   return { rows: out, generated: d.generated || '' };
@@ -230,7 +234,16 @@ async function checkHost(BASE) {
           ? await headFollowing(`${BASE}/${shape}/${row.product}/${row.os}`, deadline)
           : await head(`${BASE}/${shape}/${row.product}/${row.os}`, deadline);
         perShape[shape].checked += 1;
-        const v = verdict(shape, r);
+        /* A RETIRED ROW OWES A REFUSAL ON /sha256, NOT A DIGEST. main's decision, 2026-12-23 08:40: /sha256 is
+           a download-layer route, a retired product owns no download, and naming its file is the same lie /dl
+           would have told - in the one place a person goes to verify bytes. The router now refuses it with
+           404 no_asset and retired:true, so this check must expect that refusal rather than a digest document.
+           Measured 2026-12-23 07:29 on run 51274681187: "sha256: /sha256/alhayat/windows answered 404 after
+           0.0 s where the digest document should be" - the check was demanding the lie back. /latest and /dl
+           keep their 302 for a retired row (they hand the successor's file) and verdict() already allows it. */
+        const v = shape === 'sha256' && row.retired
+          ? (r.code === 404 ? null : `answered ${r.code || 'nothing'} where a refusal should be - a retired product owns no download to digest`)
+          : verdict(shape, r);
         if (v) {
           const line = `${shape}: /${shape}/${row.product}/${row.os} ${v}${row.tag ? ` (the feed resolves ${row.tag})` : ''}`;
           if (unanswered(r)) { perShape[shape].unmeasured++; unansweredRoutes.push(line); continue; }
@@ -253,7 +266,14 @@ async function checkHost(BASE) {
        answers). Asserting a shape the router never had would report a loss that never happened. */
     const shaRow = feed.rows.find((r) => r.product === p);
     const sha = await head(`${BASE}/sha256/${p}/${shaRow.os}`, SLOW_ROUTE_DEADLINE_MS);
-    if (sha.code !== 200 && sha.code !== 302) (unanswered(sha) ? unansweredRoutes : anomalies).push(`sha256: /sha256/${p}/${shaRow.os} answered ${answerOf(sha)} where the digest document should be`);
+    /* A RETIRED PRODUCT OWES A REFUSAL HERE, NOT A DIGEST. main's decision, 2026-12-23 08:40: /sha256 is a
+       download-layer route, a retired product owns no download, and the router now answers 404 no_asset with
+       retired:true. Measured 2026-12-23 07:29 on run 51274681187: this line reported "/sha256/alhayat/windows
+       answered 404 ... where the digest document should be" - the check was demanding the lie back. The
+       version layer's digest is still asserted where a client reads it, on /version. */
+    if (shaRow && shaRow.retired) {
+      if (sha.code !== 404) (unanswered(sha) ? unansweredRoutes : anomalies).push(`sha256: /sha256/${p}/${shaRow.os} answered ${answerOf(sha)} where a refusal should be - a retired product owns no download to digest`);
+    } else if (sha.code !== 200 && sha.code !== 302) (unanswered(sha) ? unansweredRoutes : anomalies).push(`sha256: /sha256/${p}/${shaRow.os} answered ${answerOf(sha)} where the digest document should be`);
     else if (sha.ms >= SLOW_ROUTE_MS) slowRoutes.push(`sha256: /sha256/${p}/${shaRow.os} answered ${sha.code} after ${secs(sha.ms)} s, which a person clicking it also waits`);
     if (quotaRefusal) break;
     const row = feed.rows.find((r) => r.product === p && r.url);
