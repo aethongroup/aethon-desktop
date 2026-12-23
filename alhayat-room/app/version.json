@@ -1,9 +1,9 @@
 {
-  "version": "1.5.151",
-  "webVersion": "1.5.151",
+  "version": "1.5.152",
+  "webVersion": "1.5.152",
   "date": "2026-12-23",
   "notes": {
-    "ar": "المواد بقت مليانة: 56 درس و346 تمرين و2,039 معلومة على الست مواد، كل مادة فوق 300 معلومة. والشريط العلوي بيتنقل مع الصفحة، واسم القسم فوق أكتر، وفي الكود تختار اللغة من فوق، والتطبيق بيطلب المايك والكاميرا بنفسه، والمجلد بيفتح، وأيقونات البرامج بقت أيقوناتها الحقيقية، والألوان بتتغير بسرعة وباينة.",
-    "en": "The material is real now: 56 lessons, 346 exercises and 2,039 information points across the six subjects, every subject over 300. Plus: the header travels with the page, section names sit higher, the code section has a language picker at the top, the app asks for the mic and camera itself, folders open, the programs wear their real icons, and the colour cycle is visible."
+    "ar": "المواد بقت مليانة: 56 درس و346 تمرين و2,039 معلومة على الست مواد، كل مادة فوق 300 معلومة. والشريط العلوي بيتنقل مع الصفحة، واسم القسم فوق أكتر، وفي الكود تختار اللغة من فوق، والتطبيق بيطلب المايك والكاميرا بنفسه، والمجلد بيفتح، وأيقونات البرامج بقت أيقوناتها الحقيقية، والألوان بتتغير بسرعة وباينة. والشريط اللوني اللي كان تحت اتشال: الصفحة بتخلص على لونها.",
+    "en": "The material is real now: 56 lessons, 346 exercises and 2,039 information points across the six subjects, every subject over 300. Plus: the header travels with the page, section names sit higher, the code section has a language picker at the top, the app asks for the mic and camera itself, folders open, the programs wear their real icons, and the colour cycle is visible. The coloured strip under the last row is gone: the page ends on its own colour."
   }
 }

@@ -85,12 +85,11 @@ input{font-family:inherit}
 /* the light itself: two soft sources that travel with the hue */
 .app::before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;
   background:
-    radial-gradient(62% 42% at 88% -6%,hsl(var(--h) var(--s) var(--l) / .22),transparent 72%),
-    /* THE BOTTOM LIGHT IS THE APP'S OWN LIGHT. It was the accent hue + 26 degrees, at 16%, from 104% - a second
-       colour glowing under the last row, which reads as a band pasted under the app rather than as part of it.
-       His words on 2026-12-23: «وفي خطأ هو شريط لوني من تحت مش مدمج مع لون البرنامج». Same hue, weaker, and it
-       ends well before the edge so the page finishes on its own colour. */
-    radial-gradient(54% 34% at 6% 102%,hsl(var(--h) var(--s) var(--l) / .09),transparent 62%)}
+    radial-gradient(62% 42% at 88% -6%,hsl(var(--h) var(--s) var(--l) / .22),transparent 72%)}
+/* NO LIGHT AT THE BOTTOM. There used to be a second radial under the last row (the accent at 16%, then 9%), and he
+   photographed it on 2026-12-23: a saturated stripe at the foot of the window with a hard edge, reading as a bar
+   pasted under the app. Any glow under the last row is that stripe at some strength, so the page now ends on its
+   own ground and the accent lives only inside the app's surfaces - the bar fills, the active tab, the numbers. */
 .app>*{position:relative;z-index:1}
 /* status strip: the app is full screen, so it carries its own clock */
 .sb{margin-top:var(--sa-t);margin-left:var(--sa-l);margin-right:var(--sa-r);flex:0 0 auto;height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 22px 0 18px;font-size:12px;font-weight:600;color:var(--txt-80);letter-spacing:.2px}
