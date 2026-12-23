@@ -1295,6 +1295,12 @@ jobs:
             const chk=JSON.parse(await ev('window.aethonUpdater.check({manual:true}).then(function(r){return JSON.stringify(r)})'));
             console.log('check asked for: manual (a person pressing Update now asks the same way)');
             console.log('check='+JSON.stringify(chk));
+            // THE CARD IS DRAWN BY THIS TEST, NOT BY THE FEED. __aethonOtaState plants the state a real check
+            // would produce; nothing below proves that the feed offers 9.9.9, and on a release gate it cannot,
+            // because the build under test is the newest version the feed knows. What the row proves about the
+            // feed is the check= answer above (a 304 or a version); what it proves about the card is that a card
+            // drawn from an available state renders, names the version, and dismisses on Later. A reader who
+            // takes 9.9.9 for evidence of a real offer has been misled by this file, so it says so here.
             await ev('window.__aethonOtaState(JSON.stringify({state:"available",version:"9.9.9"}))'); await sleep(900);
             const card=JSON.parse(await ev('JSON.stringify((function(){var c=document.getElementById("aethonOtaCard");return {display:c?getComputedStyle(c).display:"none",text:c?c.innerText:""};})())'));
             console.log('card='+JSON.stringify(card));
