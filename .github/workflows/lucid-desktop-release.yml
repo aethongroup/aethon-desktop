@@ -1,5 +1,13 @@
 # One entry point for a LUCID desktop cut, and ONE publisher at the end of it.
 #
+# A PAYLOAD IS A FROZEN COPY OF THE TREE, AND THE BUILDER READS ITS package.json. Measured 2026-12-23: the
+# packaging lane fixed lucid's build.files to carry apply-update.cjs on main, and every desktop cut kept failing
+# with "FAIL apply-update.cjs is loaded by main.js but is not in the package" - because each cut builds from a
+# payload packed BEFORE that fix, and the package.json inside that payload still excluded the file. A fix to
+# packaging, to build.files, or to anything the builder reads has to be IN THE PAYLOAD, not only in the repo.
+# Cutting from a newer commit cannot help; the payload name is derived from the version and the web tree's build
+# id, so a new payload needs a new version number. Re-pack from the current tree, then cut from that payload.
+#
 # Why this exists at all: publishing used to be a step inside each leg. Each leg waited for its own asset,
 # then called publish-platforms.sh, which would publish if every platform its family builds for was present -
 # or if the release's body carried a platform set saying which were missing, a set written four lines earlier

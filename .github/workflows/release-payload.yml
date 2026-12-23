@@ -1,4 +1,12 @@
 name: Release chain - a payload from the repo's web tree
+#
+# A PAYLOAD IS A FROZEN COPY OF THE TREE, AND THE BUILDER READS ITS package.json. Measured 2026-12-23: the
+# packaging lane fixed lucid's build.files to carry apply-update.cjs on main, and every desktop cut kept failing
+# with "FAIL apply-update.cjs is loaded by main.js but is not in the package" - because each cut builds from a
+# payload packed BEFORE that fix, and the package.json inside that payload still excluded the file. A fix to
+# packaging, to build.files, or to anything the builder reads has to be IN THE PAYLOAD, not only in the repo.
+# Cutting from a newer commit cannot help; the payload name is derived from the version and the web tree's build
+# id, so a new payload needs a new version number. Re-pack from the current tree, then cut from that payload.
 # The run's name is the record of the dispatch. A payload that fails to pack leaves no release behind,
 # so without this the only trace of the attempt is a run nobody can find by version - and the drift job
 # that dispatches it cannot tell "never tried" from "tried and failed".
