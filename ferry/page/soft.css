@@ -557,7 +557,7 @@ html[data-theme="dark"] .sf-pill.is-on { color: #14102c; }
   .sf-dev-name { font-size: 13px; }
   .sf-sonar { flex-direction: column; align-items: stretch; gap: var(--u3); padding: var(--u3); }
   .sf-scope { width: 168px; height: 168px; max-width: 100%; flex: 0 0 auto; margin: 0 auto; }
-  .sf { padding-bottom: 66px; gap: var(--u3); }
+  .sf { padding-bottom: var(--u4); gap: var(--u3); }
   .sf-sonar { padding: var(--u3); gap: var(--u2); }
   .sf-sonar-side .sf-cap { font-size: 12px; line-height: 1.35; }
   .sf-blip span { max-width: 96px; font-size: 10px; }
@@ -582,13 +582,16 @@ html[data-theme="dark"] .sf-pill.is-on { color: #14102c; }
   .sf-sonar-side .sf-cap { max-width: none; text-align: center; }
   .sf-tags { justify-content: center; }
   .sf-row { --sf-num: 62px; --sf-state: 88px; font-size: 12.5px; gap: var(--u2); }
+  /* A row across the top, not a bar at the bottom. It was sticky to the bottom edge with 66px of the
+   * screen reserved for it, so on a phone the three buttons were a bottom bar that slid over the
+   * content - the opposite of the row he picked. In the flow, at the top, like the rest of the card
+   * layout. */
   .sf-pills {
-    position: sticky;
-    bottom: 0;
+    position: static;
     justify-content: stretch;
     gap: 6px;
-    padding: var(--u2) 0 calc(var(--u2) + env(safe-area-inset-bottom, 0px));
-    background: linear-gradient(to top, var(--sf-card) 62%, transparent);
+    padding: 0;
+    background: none;
   }
   .sf-pill { flex: 1 1 0; justify-content: center; padding: 12px 6px; font-size: 13px; }
   .sf-qr { width: 92px; height: 92px; flex-basis: 92px; }

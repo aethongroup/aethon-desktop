@@ -1,0 +1,317 @@
+{
+ "_what": "FERRY's presentation, as he picked it: three round buttons across the top - files, receive, send - with the content below them and the QR inside the flow, and the scan only after send or receive is chosen. Read by tools/release/presentation-test.mjs; measured by ferry/tools/release/presentation-shoot.mjs.",
+ "name": "ferry",
+ "screens": {
+  "home-desk": {
+   "rules": [
+    {
+     "kind": "order",
+     "controls": [
+      "[data-row=\"pill-files\"]",
+      "[data-row=\"pill-receive\"]",
+      "[data-row=\"pill-send\"]"
+     ]
+    },
+    {
+     "kind": "topBand",
+     "row": ".sf-pills",
+     "minTop": 0,
+     "maxTop": 200,
+     "static": true,
+     "above": [
+      ".sf-a-pair",
+      ".sf-a-sonar",
+      ".sf-a-rows"
+     ]
+    },
+    {
+     "kind": "round",
+     "controls": [
+      "[data-row=\"pill-files\"]",
+      "[data-row=\"pill-receive\"]",
+      "[data-row=\"pill-send\"]"
+     ]
+    },
+    {
+     "kind": "below",
+     "row": ".sf-pills",
+     "below": [
+      ".sf-a-pair",
+      ".sf-a-sonar",
+      ".sf-a-rows"
+     ]
+    },
+    {
+     "kind": "absent",
+     "selector": "[data-row=\"qr\"]"
+    }
+   ]
+  },
+  "send-desk": {
+   "rules": [
+    {
+     "kind": "order",
+     "controls": [
+      "[data-row=\"pill-files\"]",
+      "[data-row=\"pill-receive\"]",
+      "[data-row=\"pill-send\"]"
+     ]
+    },
+    {
+     "kind": "topBand",
+     "row": ".sf-pills",
+     "minTop": 0,
+     "maxTop": 200,
+     "static": true,
+     "above": [
+      ".sf-a-pair",
+      ".sf-a-sonar",
+      ".sf-a-rows"
+     ]
+    },
+    {
+     "kind": "round",
+     "controls": [
+      "[data-row=\"pill-files\"]",
+      "[data-row=\"pill-receive\"]",
+      "[data-row=\"pill-send\"]"
+     ]
+    },
+    {
+     "kind": "below",
+     "row": ".sf-pills",
+     "below": [
+      ".sf-a-pair",
+      ".sf-a-sonar",
+      ".sf-a-rows"
+     ]
+    },
+    {
+     "kind": "present",
+     "selector": "[data-row=\"qr\"]"
+    },
+    {
+     "kind": "below",
+     "row": ".sf-pills",
+     "below": [
+      "[data-row=\"qr\"]"
+     ]
+    }
+   ]
+  },
+  "files-desk": {
+   "rules": [
+    {
+     "kind": "order",
+     "controls": [
+      "[data-row=\"pill-files\"]",
+      "[data-row=\"pill-receive\"]",
+      "[data-row=\"pill-send\"]"
+     ]
+    },
+    {
+     "kind": "topBand",
+     "row": ".sf-pills",
+     "minTop": 0,
+     "maxTop": 200,
+     "static": true,
+     "above": [
+      ".sf-a-pair",
+      ".sf-a-sonar",
+      ".sf-a-rows"
+     ]
+    },
+    {
+     "kind": "round",
+     "controls": [
+      "[data-row=\"pill-files\"]",
+      "[data-row=\"pill-receive\"]",
+      "[data-row=\"pill-send\"]"
+     ]
+    },
+    {
+     "kind": "below",
+     "row": ".sf-pills",
+     "below": [
+      ".sf-a-pair",
+      ".sf-a-sonar",
+      ".sf-a-rows"
+     ]
+    },
+    {
+     "kind": "absent",
+     "selector": "[data-row=\"qr\"]"
+    }
+   ]
+  },
+  "home-phone": {
+   "rules": [
+    {
+     "kind": "order",
+     "controls": [
+      "[data-row=\"pill-files\"]",
+      "[data-row=\"pill-receive\"]",
+      "[data-row=\"pill-send\"]"
+     ]
+    },
+    {
+     "kind": "topBand",
+     "row": ".sf-pills",
+     "minTop": 0,
+     "maxTop": 200,
+     "static": true,
+     "above": [
+      ".sf-a-pair",
+      ".sf-a-sonar",
+      ".sf-a-rows"
+     ]
+    },
+    {
+     "kind": "round",
+     "controls": [
+      "[data-row=\"pill-files\"]",
+      "[data-row=\"pill-receive\"]",
+      "[data-row=\"pill-send\"]"
+     ]
+    },
+    {
+     "kind": "below",
+     "row": ".sf-pills",
+     "below": [
+      ".sf-a-pair",
+      ".sf-a-sonar",
+      ".sf-a-rows"
+     ]
+    },
+    {
+     "kind": "equalWidth",
+     "controls": [
+      "[data-row=\"pill-files\"]",
+      "[data-row=\"pill-receive\"]",
+      "[data-row=\"pill-send\"]"
+     ],
+     "tolerance": 1
+    },
+    {
+     "kind": "absent",
+     "selector": "[data-row=\"qr\"]"
+    }
+   ]
+  },
+  "send-phone": {
+   "rules": [
+    {
+     "kind": "order",
+     "controls": [
+      "[data-row=\"pill-files\"]",
+      "[data-row=\"pill-receive\"]",
+      "[data-row=\"pill-send\"]"
+     ]
+    },
+    {
+     "kind": "topBand",
+     "row": ".sf-pills",
+     "minTop": 0,
+     "maxTop": 200,
+     "static": true,
+     "above": [
+      ".sf-a-pair",
+      ".sf-a-sonar",
+      ".sf-a-rows"
+     ]
+    },
+    {
+     "kind": "round",
+     "controls": [
+      "[data-row=\"pill-files\"]",
+      "[data-row=\"pill-receive\"]",
+      "[data-row=\"pill-send\"]"
+     ]
+    },
+    {
+     "kind": "below",
+     "row": ".sf-pills",
+     "below": [
+      ".sf-a-pair",
+      ".sf-a-sonar",
+      ".sf-a-rows"
+     ]
+    },
+    {
+     "kind": "equalWidth",
+     "controls": [
+      "[data-row=\"pill-files\"]",
+      "[data-row=\"pill-receive\"]",
+      "[data-row=\"pill-send\"]"
+     ],
+     "tolerance": 1
+    },
+    {
+     "kind": "present",
+     "selector": "[data-row=\"qr\"]"
+    },
+    {
+     "kind": "below",
+     "row": ".sf-pills",
+     "below": [
+      "[data-row=\"qr\"]"
+     ]
+    }
+   ]
+  },
+  "files-phone": {
+   "rules": [
+    {
+     "kind": "order",
+     "controls": [
+      "[data-row=\"pill-files\"]",
+      "[data-row=\"pill-receive\"]",
+      "[data-row=\"pill-send\"]"
+     ]
+    },
+    {
+     "kind": "topBand",
+     "row": ".sf-pills",
+     "minTop": 0,
+     "maxTop": 200,
+     "static": true,
+     "above": [
+      ".sf-a-pair",
+      ".sf-a-sonar",
+      ".sf-a-rows"
+     ]
+    },
+    {
+     "kind": "round",
+     "controls": [
+      "[data-row=\"pill-files\"]",
+      "[data-row=\"pill-receive\"]",
+      "[data-row=\"pill-send\"]"
+     ]
+    },
+    {
+     "kind": "below",
+     "row": ".sf-pills",
+     "below": [
+      ".sf-a-pair",
+      ".sf-a-sonar",
+      ".sf-a-rows"
+     ]
+    },
+    {
+     "kind": "equalWidth",
+     "controls": [
+      "[data-row=\"pill-files\"]",
+      "[data-row=\"pill-receive\"]",
+      "[data-row=\"pill-send\"]"
+     ],
+     "tolerance": 1
+    },
+    {
+     "kind": "absent",
+     "selector": "[data-row=\"qr\"]"
+    }
+   ]
+  }
+ }
+}

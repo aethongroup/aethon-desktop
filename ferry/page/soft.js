@@ -24,7 +24,11 @@
 (function (root) {
   'use strict';
 
-  var MODES = ['send', 'receive', 'files'];
+  /* His direction, in his order: the three round buttons across the top read files, receive, send.
+   * They were in the reverse order, so in English the row opened with Send and in Arabic it opened
+   * with the send pill on the right - the opposite of the row he picked. The array is the order on
+   * screen; the reading direction decides which end it starts from, not the array. */
+  var MODES = ['files', 'receive', 'send'];
   // '' is the dashboard: the screen as it opens, with the circle still
   var current = '';
   var active = false, mounted = false, lastSig = '';
