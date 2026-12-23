@@ -218,6 +218,28 @@ function poolRefusalFrom(status, j) {
      short-label    a short label and a one-word source are written and never claimed as proven Every branch that keeps the English is proved
    here with the answer that would have been written, so a fill cannot quietly write a cell the prover
    refused -- the failure mode is a plausible value in a pack, and nobody goes back to look at it. */
+/* THE SOURCE A CELL IS TRANSLATED FROM, AND THE FOURTH CHECK, as pure functions so the self-test can prove each
+   shape offline. The defect they exist for: ORBIT's keys are identifiers (s3_reset_q), the batch sent the key
+   itself as the string to translate, and 87 cells came back as the key answered in the target language
+   ("s3_reset_q weergawe", "items_hier_folders_en_bestande") while every shape check passed. A check on the shape
+   of an answer cannot tell whether the answer is to the question asked. */
+function sourceFor(key, en) {
+  const k = String(key);
+  const v = en && typeof en[key] === 'string' && en[key].trim() ? en[key] : null;
+  if (v) return { src: v, from: 'english' };
+  /* Cortex and desk-src carry English sentences as keys and an en pack with empty values: there the key IS the
+     source, and a rule that refused every key-as-source would stop that whole lane. */
+  return { src: k, from: /\s/.test(k) ? 'key-prose' : 'none' };
+}
+function sourceDefect(key, src, out) {
+  const k = String(key);
+  if (String(src) === k && !/\s/.test(k)) return 'no-english-source';
+  if (String(src) !== k) {
+    const re = new RegExp('(^|[^A-Za-z0-9_])' + k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^A-Za-z0-9_]|$)');
+    if (re.test(String(out)) && !re.test(String(src))) return 'key-echo';
+  }
+  return null;
+}
 if ((IS_PROGRAM && WANTS_SELF_TEST)) {
   const bad = []; const ok = (c, m) => { if (!c) bad.push(m); };
   ok(admit('No iOS build yet - see all platforms', 'x', 'see all platforms').state === 'drift', 'a lost half must keep the English');
@@ -263,6 +285,14 @@ if ((IS_PROGRAM && WANTS_SELF_TEST)) {
   ok(shapeCheck('Ready?', 'Bereit') === 'terminal-mark-?-to-none', 'a lost question mark is refused');
   ok(shapeCheck('{n} pages', 'Seiten') === 'placeholder', 'a dropped placeholder is refused');
   ok(shapeCheck('A new version of the app is ready.', 'Eine neue Version der App ist bereit.') === null, 'an ordinary sentence passes');
+  /* THE FOURTH CHECK: A CELL MUST ANSWER ITS SOURCE, NOT ITS KEY. */
+  ok(sourceFor('s3_reset_q', { s3_reset_q: 'Reset ORBIT and erase everything?' }).src === 'Reset ORBIT and erase everything?', 'a keyed cell is translated from its English value, never from the key');
+  ok(sourceFor('s3_reset_q', {}).from === 'none', 'an identifier key with no English value has no source at all');
+  ok(sourceFor('Hello there', { 'Hello there': '' }).from === 'key-prose', 'a prose key with an empty en value is its own source, so the cortex lane still fills');
+  ok(sourceDefect('s3_reset_q', 's3_reset_q', 's3_reset_q weergawe') === 'no-english-source', 'an identifier key is refused before it can reach the door');
+  ok(sourceDefect('a_about', 'About ORBIT', 'Oor a_about') === 'key-echo', 'a value that repeats its own key is refused, which is the cell that proved it');
+  ok(sourceDefect('Hello there', 'Hello there', 'Hallo daar') === null, 'a prose-key cell that answers the key is a translation, not an echo');
+  ok(sourceDefect('a_about', 'About ORBIT', 'Oor ons') === null, 'an ordinary keyed cell passes the fourth check');
   ok(restoreShape(' days', 'Tage') === ' Tage', 'the source leading space is restored, and only it');
   ok(restoreShape(' of surah ', 'der Sure') === ' der Sure ', 'both source spaces are restored');
   ok(restoreShape('Ready', 'Bereit') === null, 'a source with no space never gains one');
@@ -278,7 +308,7 @@ if ((IS_PROGRAM && WANTS_SELF_TEST)) {
   ok(agreeInMeaning('Versionen', 'Version') === false, 'a plural against a singular is a disagreement');
   ok(agreeInMeaning('Positionsgenauigkeit', 'Positionsgenauigkeit ±') === true, 'a stray symbol is not a disagreement');
   if (bad.length) { bad.forEach((b) => console.error('self-test FAILED: ' + b)); process.exit(1); }
-  console.log('self-test passed: a door refusal stops the run after one attempt and a single refused cell does not; '
+  console.log('self-test passed: a cell is translated from its English value and never from its key, and an identifier key with no English value is refused by name; a door refusal stops the run after one attempt and a single refused cell does not; '
     + 'drift, a quota refusal, a model error and a missing back-translation all keep the English; '
     + 'a proven cell is the only one written as proven; a short label is written and never claimed as proven; '
     + 'a count cell that cannot be right on its own never reaches a batch');
@@ -584,6 +614,13 @@ for (const code of targets) {
   const { p, pack } = q;
   if (!pack) continue;
   const keys = q.keys.slice();
+  /* THE SOURCE TEXT IS THE ENGLISH VALUE, NEVER THE KEY. Measured 2026-12-23: ORBIT's keys are identifiers
+     (s3_reset_q), and the batch sent the key itself as the string to translate, so 87 cells came back as the key
+     answered in the target language ("s3_reset_q weergawe") while every shape check passed. The English pack is
+     the source; a cell with no English value is not translatable and keeps its English with that reason (the
+     fourth check below refuses it by name). */
+  const enSrc = load(`${dir}/en.${kind}`) || {};
+  const srcText = (k) => sourceFor(k, enSrc).src;
   if (!keys.length && !q.held.length) continue;
   /* The cells written into the pack as they are accepted; the loop below pushes to it and the write-back reads it. */
   const add = [];
@@ -598,7 +635,23 @@ for (const code of targets) {
        "STOPPED after one attempt" twice and made two calls, and a 1,097-cell locale would have made twenty-eight
        after the day's allocation was already spent. The refusal is a fact about the run, not about the batch. */
     if (poolRefusal) break;
-    const batch = keys.slice(i, i + size);
+    const batchKeys = keys.slice(i, i + size);
+    /* A CELL WITH NO ENGLISH SOURCE IS NOT ASKED FOR AT ALL. An identifier key has nothing to translate, and
+       sending it both invites the model to answer the key - the 87-cell defect - and pays for the cell. It is
+       recorded here, before the request, so the log and the record both say it was never asked, and the batch is
+       built from the cells that have a real source. */
+    const askable = [];
+    for (const k of batchKeys) {
+      const s = sourceFor(k, enSrc);
+      if (s.from === 'none') {
+        kept.push({ key: k, why: 'no english source: the pack carries no value for this key, so there is nothing to translate and the key is not a sentence' });
+        if (prov) { prov[code] = prov[code] || {}; prov[code][k] = { source: 'refused', code: 'no-english-source', at: RECORD_DAY }; }
+        continue;
+      }
+      askable.push({ key: k, src: s.src });
+    }
+    if (!askable.length) continue;
+    const batch = askable.map((a) => a.src);
     const endpoint = route === 'translate' ? '/translate' : '/translate-instruct';
     /* LUCID names its packs with a region (he-IL, gu-IN, mr-IN) and the route has no such target, so it
        answered nothing and the run printed filled 0 three times. The route target is the bare code; the
@@ -688,7 +741,7 @@ for (const code of targets) {
       if (prov) {
         prov[code] = prov[code] || {};
         const codeOf = classifyRefusal(pool).code;
-        for (const k of batch) if (!prov[code][k]) prov[code][k] = { source: 'refused', code: codeOf, at: RECORD_DAY, note: 'not asked: the door refused the batch' };
+        for (const k of batchKeys) if (!prov[code][k]) prov[code][k] = { source: 'refused', code: codeOf, at: RECORD_DAY, note: 'not asked: the door refused the batch' };
         try { fs.writeFileSync(provFile, JSON.stringify(prov, null, 1)); } catch (e) { /* the record is written again at the end of the locale */ }
       }
       console.error(`STOPPED after one attempt in ${code}: the door refused (${pool}).`);
@@ -709,6 +762,13 @@ for (const code of targets) {
        2026-12-23 against a port with nothing on it. `unreachable` already holds the reason and the run's own check
        turns that into exit 3; there is nothing else to do with this batch. */
     if (!j) continue;
+    /* The door echoes the string it was sent, which is now the English value. Each answer is keyed back to the
+       pack's key by position, and the source text travels with it so every check below compares the value with
+       the English it was asked to translate. Nothing downstream can see the key as a source again. */
+    (j.results || []).forEach((x, idx) => {
+      const a = askable[idx];
+      if (a) { x.src = a.src; x.in = a.key; }
+    });
     /* An empty answer is not a clean run. The worker returns no results at all for a target code it has no
        vocabulary for (zh-TW against m2m100 is one), and that used to print "filled 0" and read as "nothing
        to do here". It is a route gap and it says so. */
@@ -722,7 +782,7 @@ for (const code of targets) {
          already the record's verdict for them, so they are left out of the proof request entirely. */
       const asked = (j.results || []).filter((x) => {
         if (!x.out || String(x.out).trim() === '') return false;
-        const pre = proofVerdict(x.in, 'x', { out: x.out }, null);
+        const pre = proofVerdict(x.src != null ? x.src : x.in, 'x', { out: x.out }, null);
         return !(pre.state === 'skipped' && pre.why === 'short-label');
       });
       if (asked.length) {
@@ -779,7 +839,26 @@ for (const code of targets) {
          route never explained: measured 2026-12-23, ORBIT's eighteen route-only codes each reported
          "filled 0, kept English 14" and the log carried no reason for any of them, so a reader could not tell
          a guard from a silent refusal. The reason is recorded with the cell and printed per locale. */
-      const keptBy = fragmentCheck(x.in, x.out) ? 'fragment' : brandCheck(x.in, x.out) ? 'brand' : refuses(x.in, x.out) ? 'guard v6' : null;
+      /* THE SOURCE IS THE ENGLISH VALUE, NOT THE KEY. Every check below compares the value with the English it
+         was asked to translate, so a check that looks at the source (the brand terms, the spacing, the
+         placeholders) sees the sentence the person will read. */
+      const src = x.src != null ? String(x.src) : String(x.in);
+      /* THE FOURTH SHAPE CHECK: AN ANSWER TO THE WRONG QUESTION IS NOT AN ANSWER. Measured 2026-12-23: 87 ORBIT
+         cells answered their key in the target language ("s3_reset_q weergawe", "items_hier_folders_en_bestande")
+         and every shape check passed, because a check on the shape of an answer cannot tell whether the answer
+         is to the question asked. A cell whose pack carries no English value has nothing to translate - the key
+         is an identifier, not a sentence - and a value that repeats its own key is answering the key. Both are
+         refused and kept English with the reason, so the next run sees the cell was never translatable. */
+      const defect = sourceDefect(x.in, src, x.out);
+      if (defect) {
+        const why = defect === 'no-english-source'
+          ? 'no english source: the pack carries no value for this key, so there is nothing to translate and the key is not a sentence'
+          : 'key-echo: the value repeats the key itself, so it answers the key and not the source';
+        kept.push({ key: x.in, why });
+        if (prov) { prov[code] = prov[code] || {}; prov[code][x.in] = { source: 'refused', code: defect, at: RECORD_DAY }; }
+        continue;
+      }
+      const keptBy = fragmentCheck(src, x.out) ? 'fragment' : brandCheck(src, x.out) ? 'brand' : refuses(src, x.out) ? 'guard v6' : null;
       if (keptBy) { kept.push({ key: x.in, why: keptBy }); continue; }
       /* A VALUE MUST KEEP THE SHAPE OF ITS SOURCE. NUR's German work list carries 41 fragments - ' days', ' min',
          ' of surah ' - which the app concatenates beside a number or a name, and a translation that drops the
@@ -790,11 +869,11 @@ for (const code of targets) {
       /* THE DOOR'S TRIMMING IS NOT A TRANSLATION DEFECT. If the only thing wrong is the whitespace the source
          carries, restore it from the source and say so on the cell. */
       let restoredWhitespace = false;
-      if (shapeCheck(x.in, x.out)) {
-        const fixed = restoreShape(x.in, x.out);
-        if (fixed && !shapeCheck(x.in, fixed)) { x.out = fixed; restoredWhitespace = true; }
+      if (shapeCheck(src, x.out)) {
+        const fixed = restoreShape(src, x.out);
+        if (fixed && !shapeCheck(src, fixed)) { x.out = fixed; restoredWhitespace = true; }
       }
-      const badShape = shapeCheck(x.in, x.out);
+      const badShape = shapeCheck(src, x.out);
       if (badShape) {
         const why = badShape === 'trailing-space-lost'
           ? 'shape: the source ends with a space and the value does not, so the app concatenates the next word onto it'
@@ -805,7 +884,7 @@ for (const code of targets) {
         continue;
       }
       const back = PROVE ? (backByIn.get(x.in) || null) : null;
-      const adm = PROVE ? admit(x.in, x.out, back && back.out, x.rejected) : { state: 'unproven', out: x.out };
+      const adm = PROVE ? admit(src, x.out, back && back.out, x.rejected) : { state: 'unproven', out: x.out };
       /* A SHORT LABEL NEEDS A SECOND READER. The first rendering is the door's; the second comes from the other
          route; agreement is the only thing that lets a three-word cell be called translated. A disagreement keeps
          the English and records both readings, so a person decides and not a coin. */
@@ -820,7 +899,7 @@ for (const code of targets) {
         adm.state = 'unproven';
         log.same_route_unproven = (log.same_route_unproven || 0) + 1;
       } else if (adm.state === 'short-label' && SECOND_READER) {
-        const other = secondByIn.has(String(x.in)) ? secondByIn.get(String(x.in)) : await secondRendering(x.in, code);
+        const other = secondByIn.has(String(src)) ? secondByIn.get(String(src)) : await secondRendering(src, code);
         const first = String(adm.out).trim();
         const second = other == null ? null : String(other).trim();
         log.second_reader = log.second_reader || {};
