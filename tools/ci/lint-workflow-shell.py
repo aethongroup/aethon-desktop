@@ -95,6 +95,50 @@ def errexit_rc_captures(script):
     return out
 
 
+UNBRACED_SUFFIX = re.compile(r'\$([A-Z][A-Z0-9_]*[a-z][A-Za-z0-9_]*)')
+ALLOW_COMMENT = re.compile(r'#\s*shell-lint:\s*allow\s+(\$[A-Za-z0-9_]+)')
+
+
+def declared_names(text):
+    """Every name this workflow declares: env keys and assignments anywhere in the file."""
+    names = set()
+    for m in re.finditer(r'(?m)^\s*([A-Z][A-Z0-9_]{1,})\s*:', text):
+        names.add(m.group(1))
+    for m in re.finditer(r'([A-Z][A-Z0-9_]{1,})=', text):
+        names.add(m.group(1))
+    return names
+
+
+def unbraced_suffix_refs(script, known):
+    """(line number, line, name, prefix) for `$BUDGETm` where BUDGET is declared and BUDGETm is not.
+
+    Measured 2026-12-23 on run 51239320398: i18n-route-fill.yml line 388 wrote `budget $BUDGETm` where the
+    step forty lines above wrote `${BUDGET}m`. Under `set -u` that is an unbound variable, so a run that had
+    already filled eight minutes of packs died before its `git commit` and threw the work away. Every check
+    in tools/ci passed on it, because `$BUDGETm` is a perfectly well-formed reference to a variable nobody
+    set - and a linter that only asks whether a block parses cannot see that.
+
+    The rule fires only when the prefix is DECLARED somewhere in this workflow and the longer name is not,
+    which is what separates the bug from a variable that legitimately ends in lowercase: `$HOMEbrew` names
+    nothing this workflow declares, so it is left alone. A line that really does mean such a variable
+    carries `# shell-lint: allow $NAME`, which puts the exception in the diff where a reviewer sees it.
+    """
+    out = []
+    for i, line in enumerate(script.split('\n'), 1):
+        allowed = set(ALLOW_COMMENT.findall(line))
+        for m in UNBRACED_SUFFIX.finditer(line):
+            name = m.group(1)
+            if '$' + name in allowed:
+                continue
+            split = re.match(r'^([A-Z][A-Z0-9_]*?)([a-z][A-Za-z0-9_]*)$', name)
+            if not split:
+                continue
+            prefix = split.group(1)
+            if prefix in known and name not in known:
+                out.append((i, line.strip(), name, prefix))
+    return out
+
+
 def run(root):
     try:
         import yaml
@@ -117,6 +161,7 @@ def run(root):
     checked = skipped = unreadable = 0
     bad = []
     rc_bad = []
+    suffix_bad = []
     tmp = tempfile.mkdtemp()
     for name in files:
         try:
@@ -125,6 +170,7 @@ def run(root):
             unreadable += 1
             bad.append((name, '(whole file)', f'could not be read as YAML: {str(e)[:90]}'))
             continue
+        declared = declared_names(open(os.path.join(wf_dir, name), encoding='utf-8').read())
         for label, script, shell in shell_blocks(doc):
             if any(x in shell for x in NOT_BASH):
                 skipped += 1
@@ -135,6 +181,8 @@ def run(root):
                 fh.write(script + '\n')
             for i, text in errexit_rc_captures(script):
                 rc_bad.append((name, label, i, text))
+            for i, text, bad_name, prefix in unbraced_suffix_refs(script, declared):
+                suffix_bad.append((name, label, i, text, bad_name, prefix))
             r = subprocess.run(['bash', '-n', f], capture_output=True, text=True)
             if r.returncode != 0:
                 err = [l for l in r.stderr.strip().split('\n') if l.strip()]
@@ -164,7 +212,17 @@ def run(root):
         for name, label, err in bad:
             print(f'  {name} :: {label}\n      {err}')
         return 1
-    if rc_bad:
+    if suffix_bad:
+        print(f'FAIL: {len(suffix_bad)} reference(s) name a variable this workflow never declares, and the name '
+              'is a declared variable with text stuck on the end - `$BUDGETm` where `${BUDGET}m` was meant. '
+              'Under `set -u` that is an unbound variable, so the step dies at that line:')
+        for name, label, i, text, bad_name, prefix in suffix_bad:
+            print(f'  {name} :: {label} line {i}')
+            print(f'      {text[:170]}')
+            print(f"      ${bad_name} is not declared; ${prefix} is. Write it as ${{{prefix}}} followed by the text.")
+        print("      A line that really does mean a variable ending in lowercase carries "
+              "`# shell-lint: allow $NAME` on the line, so the exception is visible in the diff.")
+    if rc_bad or suffix_bad:
         return 1
     print('PASS: every shell block a workflow runs parses, and none captures $? where errexit would skip '
           'the capture. A step whose shell does not parse, or that dies silently at its own assignment, '
@@ -245,7 +303,30 @@ def self_test():
           exit "$rc"
 ''', 0)
 
-    print('selftest passed: 8 cases' if not fails else f'SELF-TEST FAILED: {fails} case(s)')
+    # Proved by the real input that defeated it, byte for byte, from run 51239320398.
+    case('the line that killed run 51239320398 is refused', head + """      - name: The filled packs go back to the repository that holds them
+        env:
+          BUDGET_IN: ${{ inputs.budget_minutes }}
+        run: |
+          set -uo pipefail
+          BUDGET=${BUDGET_IN:-8}
+          echo "i18n: packs filled by the route $ROUTE, budget $BUDGETm"
+""", 1)
+    case('a variable that really ends in lowercase is left alone', head + """      - name: not a bug
+        run: |
+          set -u
+          echo "$HOMEbrew is a name this workflow never declares, so the rule must not fire on it"
+""", 0)
+    case('the same line braced is not refused', head + """      - name: braced is the fix
+        env:
+          BUDGET_IN: ${{ inputs.budget_minutes }}
+        run: |
+          set -u
+          BUDGET=${BUDGET_IN:-8}
+          echo "i18n: budget ${BUDGET}m"
+""", 0)
+
+    print('selftest passed: 11 cases' if not fails else f'SELF-TEST FAILED: {fails} case(s)')
     return 0 if not fails else 1
 
 
