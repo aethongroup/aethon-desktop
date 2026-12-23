@@ -1,6 +1,7 @@
 {
  "_note": "The domain terms that outrank the meaning judge, one file per product, one entry per English source term. Anyone may add an entry: add the term, the rendering this language requires, the renderings it forbids, and the reason. A cell whose source carries a term must carry a required rendering and none of the forbidden ones, whatever the judge says - measured 2026-12-23, the judge rejected m2m's 'Rektoren und Quellen' for 'Reciters and sources' with the right reason and then accepted the other route's 'Vortragende und Quellen', which is speakers, not reciters, and it passed 'Download auf Verse gestoppt' as 'nothing differs'. A term that slips into a landed cell anyway is a red in the land tool's audit, not a cell quietly held.",
  "_rule": "The term is matched on the source, case-insensitively, as a whole word; required and forbidden are matched in the candidate case-insensitively, as substrings, so an inflected form of a required rendering passes and an inflected form of a forbidden one fails. An entry with an empty required list holds every cell carrying the term until a person fills it in. An entry with no reason is refused by the loader: a rule that cannot say why it refused is a rule nobody can argue with. An entry with an empty required list is a hold: the cell stays English, a person must supply the rendering, and the land tool does not ask the door for it at all - a term no route can produce is a fact worth recording, not a question to retry in every language.",
+ "_undecided": "Terms deliberately left without a rule for id, so that this is a decision and not an omission: 'recitation' (tilawah against bacaan - the instruct route says bacaan, which a reader understands, and tilawah is the term of art; a person decides), 'prayer' (salat against the common sholat), and 'Ramadan' (Ramadan is already the Indonesian form). A term goes here, not in the locale list, until someone can say which rendering the app should carry.",
  "product": "nur",
  "locales": {
   "de": [
@@ -19,6 +20,18 @@
    {"term": "Choose a reciter", "required": [], "forbidden": ["Rezension", "Vorleser", "Leser"], "why": "held 2026-12-23: no route produced a rendering that carries Rezitator - m2m gave 'Rezension' (a review) and 'Leser', instruct gave 'Vorleser' (a reader). A person must supply the German; until then the cell stays English, and this entry stops the next run spending a neuron asking again."},
    {"term": "Choose another reciter", "required": [], "forbidden": ["Vorleser", "Leser", "Vortragende"], "why": "held 2026-12-23: the routes gave 'Leser' (a reader) and 'Vortragende' (speakers), neither of which is a reciter. A person must supply the German."},
    {"term": "Every reciter by name, with the folder it comes from", "required": [], "forbidden": ["Reziter", "Vortragende"], "why": "held 2026-12-23: the routes gave 'Reziter', which is not a German word, and 'Vortragende', which is speakers. A person must supply the German."}
+  ],
+  "id": [
+   {"term": "verses", "required": ["ayat"], "forbidden": ["versi", "bait", "sajak", "puisi"], "why": "measured 2026-12-23: m2m rendered ' verses' as 'Versi' (a version) while instruct said 'Ayat'. A Quran verse is an ayat, and Indonesian does not inflect for the plural, so one rendering serves both numbers."},
+   {"term": "verse", "required": ["ayat"], "forbidden": ["versi", "bait", "sajak", "puisi"], "why": "the singular of the same term; same evidence"},
+   {"term": "surahs", "required": ["surah"], "forbidden": ["bab", "pasal"], "why": "both routes already say surah, and it is the Indonesian word; a chapter of the Quran is not a bab"},
+   {"term": "surah", "required": ["surah"], "forbidden": ["bab", "pasal"], "why": "the singular of the same term"},
+   {"term": "reciter", "required": ["qari"], "forbidden": ["rektor", "pembaca", "penulis", "narator"], "why": "measured 2026-12-23: m2m said 'Rektor' (a rector) and 'Penulis' (a writer), instruct said 'Pembaca' (a reader). A reciter of the Quran is a qari; none of those three is one, and the same failure the German batch had is already here in the first forty-seven strings."},
+   {"term": "tajweed", "required": ["tajwid"], "forbidden": ["tajweed"], "why": "Indonesian spells it tajwid, which is what the instruct route returned while m2m left the English form"},
+   {"term": "dhikr", "required": ["zikir"], "forbidden": ["dhikr"], "why": "Indonesian spells it zikir; both routes left the English form untouched"},
+   {"term": "mushaf", "required": ["mushaf"], "forbidden": [], "why": "a transliterated term of art, the same word in Indonesian"},
+   {"term": "adhan", "required": ["azan"], "forbidden": ["adhan"], "why": "Indonesian spells it azan, which is what the instruct route returned while m2m left the English form"},
+   {"term": "hadith", "required": ["hadis", "hadits"], "forbidden": ["hadith"], "why": "Indonesian writes hadis (KBBI) and hadits in common use; both routes returned hadits, so both spellings are accepted"}
   ]
  }
 }
