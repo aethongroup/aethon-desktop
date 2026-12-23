@@ -26,6 +26,36 @@ if (WANTS_SELF_TEST && process.argv[2] && !process.argv[2].startsWith('-')) {
   console.error('FAIL: --self-test was given with a product ("' + process.argv[2] + '"). A self-test and a fill are not the same run; give one or the other.');
   process.exit(2);
 }
+/* AN ARGUMENT THIS SCRIPT DOES NOT UNDERSTAND IS REFUSED, NOT IGNORED. The two spellings above fix one instance;
+   this is the rule behind it. A script that ignores what it does not understand will, on some future night, be
+   given a flag by someone who expects it to mean "don't" and will do the thing instead - which is what happened
+   on 2026-12-23, when --self-test fell through to a fill that spent cells. Named here, and checked before the
+   product, the route or the packs are read, so a typo costs an exit code and not a neuron. */
+const VALUE_FLAGS = new Set(['endpoint', 'key', 'locales', 'provenance', 'rate-limited-gap', 'route', 'skip-file', 'sources-file', 'stale-file']);
+const BOOL_FLAGS = new Set(['no-prove', 'no-spend-check', 'self-test', 'selftest']);
+{
+  const unknown = [];
+  let positionals = 0;
+  for (let i = 2; i < process.argv.length; i++) {
+    const a = process.argv[i];
+    if (a.startsWith('--')) {
+      const name = a.slice(2);
+      if (BOOL_FLAGS.has(name)) continue;
+      if (VALUE_FLAGS.has(name)) { i++; continue; }
+      unknown.push(a);
+    } else {
+      positionals++;
+    }
+  }
+  if (unknown.length) {
+    console.error('FAIL: unknown argument(s): ' + unknown.join(' ') + '. Known flags: --' + [...VALUE_FLAGS, ...BOOL_FLAGS].join(', --') + '. Nothing was read and nothing was spent.');
+    process.exit(2);
+  }
+  if (positionals > 4) {
+    console.error('FAIL: ' + positionals + ' positional argument(s); this script takes product, dir, kind and budget only. Nothing was read and nothing was spent.');
+    process.exit(2);
+  }
+}
 const codes = "as dv eo eu haw ku ky la mi mt ny rw sm sn te tg tk ug".split(' ');
 const [,, name, dir, kind, budgetMin] = process.argv;
 // Usage: node i18n_route_fill.mjs <PRODUCT> <dir> <json|js> <budget-minutes>
