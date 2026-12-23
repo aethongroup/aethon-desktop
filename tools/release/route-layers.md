@@ -76,3 +76,41 @@ One row, three answers, one morning:
    the file is actually served from; version questions go to `/version`. A reader that asks the
    version layer for a digest, or the download layer for a version, will keep inventing answers.
 4. **Time the read, not the log.** A route that hangs has no answer; only a duration shows it.
+
+## The advertising invariant, and the purge that keeps it
+
+Written 2026-12-23 after a retired product's digest kept answering for two days.
+
+Two rules, and they are about advertising rather than existence:
+
+1. **Every URL any document, feed row or page advertises must resolve at the origin.** A link a person can
+   click is a promise; if it 404s at the origin the promise is broken.
+2. **No URL that nothing advertises may answer anywhere** - not at the origin, not at the edge. A digest for a
+   product that owns no file is a URL nobody advertises, still answering anyone who kept it.
+
+A retired row is *supposed* to 404 at the origin. That is the agreed shape, and it means a check that fails a
+deploy for "a previously served path no longer resolves" would fail the deploy for doing the right thing. The
+invariant is the pair above, not existence.
+
+### What actually happens to a withdrawn path (measured 2026-12-23)
+
+- Every path that still exists answers with **no `cf-cache-status` and no `age` at all**: `/versions.json`,
+  `/build.json`, `/version/nur/android`, `/version/alhayat/android`, `/sha256/nur/linux`,
+  `/sha256/redline/linux`. Each request is a miss that reaches the origin; nothing is being held.
+- The two withdrawn digest paths answered **`HIT` with an age**: `/sha256/alhayat/android` at 28707 s and
+  `/sha256/alhayat/windows` at 195537 s, against their own `max-age=60`. The cache-buster form of both, which
+  is a miss, answered 404 from the origin.
+
+So the mechanism is not a zone-wide rule overriding the path's TTL - live paths would carry ages too. It is the
+entry left behind when a deploy stopped producing the file: the origin now 404s, the edge keeps the last 200 it
+stored, and **a 404 does not invalidate a stored 200**. A 60-second object lived for two days.
+
+### The requirement for the deploy
+
+**When a deploy finishes, diff the paths the previous generation served against the ones this one serves, and
+purge every path that dropped out.** That is a step in the deploy, not a red. It leaves no orphans for a cache
+to keep alive, and it covers every future retirement rather than this one product.
+
+`pin-guard.py`'s STALE-EDGE classification is the detector that proves the purge ran: origin 404 with edge 200,
+both ages in the sentence, and "purge the zone" as the named action. When the purge is in place that verdict
+stops appearing without anything else changing.
