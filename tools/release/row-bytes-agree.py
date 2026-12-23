@@ -392,12 +392,21 @@ def main(argv):
     print(f"SOURCE: versions.json generated {gen}")
 
     agree, disagree, unread, uncovered = [], [], [], []
+    retired = []
     nested = []
     shapes = {}
     for product, body in sorted((doc.get("products") or {}).items()):
         if product_filter and product != product_filter:
             continue
         for os_, row in sorted(((body or {}).get("platforms") or {}).items()):
+            if str((row or {}).get("state") or "") == "retired":
+                # A RETIRED ROW OWNS NO FILE, so it is not an installer and it is not a gap. Its door
+                # points at its successor's asset, relative to this host, and a reader that opens that
+                # string as a URL fails and calls the row unread - which is how a retirement silently
+                # moved this pass's uncovered count from 34 to 30 on 2026-12-23. It is counted and named
+                # here, and kept out of both the numerator and the denominator.
+                retired.append(f"{product}/{os_}")
+                continue
             if os_ in UNCOVERED:
                 state, line, _shape = grade_identity(product, os_, row or {})
                 if state == "uncovered":
@@ -427,7 +436,10 @@ def main(argv):
         prev = json.load(open(STATE, encoding="utf-8")).get("shapes", {}) if os.path.exists(STATE) else {}
     except Exception:
         prev = {}
+    retired_set = set(retired)
     for key in sorted(set(prev) | set(shapes)):
+        if key in retired_set:
+            continue
         was, now = prev.get(key), shapes.get(key)
         if was and now and was != now:
             print(f"SHAPE CHANGE {key}: was {was}, now {now}")
@@ -453,8 +465,12 @@ def main(argv):
     else:
         print("UNCOVERED 0 installer row(s) carry no identity this check can read - every installer row "
               "was graded from its own bytes or from the identity published beside it")
+    if retired:
+        print(f"RETIRED {len(retired)} row(s) own no file and are outside this population: "
+              + ", ".join(retired) + " - a retired row's door points at its successor's asset, so it is "
+              "neither agreed with nor counted as a gap")
     print(f"COUNT agree={len(agree)} disagree={len(disagree)} unread={len(unread)} "
-          f"uncovered={len(uncovered)}")
+          f"uncovered={len(uncovered)} retired={len(retired)}")
     if disagree:
         return 1
     if unread:
@@ -621,11 +637,44 @@ def _selftest():
             print(f"FAIL selftest: the count line did not carry uncovered=0 (exit {rc})")
             bad += 1
 
+    # A RETIRED ROW IS NOT AN INSTALLER AND NOT A GAP. It carries a relative door to its successor's asset,
+    # which this reader cannot open as a URL, and on 2026-12-23 that turned six retired rows into six unread
+    # rows and moved the uncovered count from 34 to 30 without anything about coverage changing. The planted
+    # case is the live shape: a retired row beside a normal one, and the count must say retired=1, unread=0,
+    # and leave the retired row out of the uncovered set.
+    with tempfile.TemporaryDirectory() as d3:
+        globals()["STATE"] = _os.path.join(d3, "row-bytes-shape.json")
+        feedp = _os.path.join(d3, "versions.json")
+        json.dump({"generated": "2026-01-01T00:00:00Z",
+                   "products": {
+                       "old": {"retired_of": "new",
+                               "platforms": {"android": {"state": "retired", "retired_of": "new",
+                                                         "door": "/dl/new/android", "version": "2.7.14"}}},
+                       "x": {"platforms": {"web": {"version": "1.0.0",
+                                                   "url": "file:///" + _os.path.join(d3, "z.zip")}}}}},
+                  open(feedp, "w"))
+        open(_os.path.join(d3, "z.zip"), "wb").write(payloads["same"])
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = main(["--feed", feedp])
+        out = buf.getvalue()
+        if "retired=1" not in out or "unread=0" not in out:
+            print(f"FAIL selftest: a retired row was not counted out of the population (exit {rc}): "
+                  f"{[l for l in out.splitlines() if l.startswith('COUNT')]}")
+            bad += 1
+        if "RETIRED 1 row(s)" not in out:
+            print("FAIL selftest: the retired row was not named")
+            bad += 1
+        if "old/android" in (out.split("UNCOVERED ")[1].split("\n")[0] if "UNCOVERED " in out else ""):
+            print("FAIL selftest: a retired row was counted as an uncovered installer")
+            bad += 1
+
     if bad:
         return 1
     print("SELFTEST OK: a row that states what its bytes carry passes, a row that does not fails with both "
-          "numbers, a payload whose version.json sits one directory down is still read, and a row with no "
-          "url or no version is unread rather than agreed")
+          "numbers, a payload whose version.json sits one directory down is still read, a row with no "
+          "url or no version is unread rather than agreed, and a retired row is counted out of the "
+          "population instead of becoming an unread or an uncovered installer")
     return 0
 
 
