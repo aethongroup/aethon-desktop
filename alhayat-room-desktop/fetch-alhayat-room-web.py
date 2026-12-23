@@ -438,6 +438,7 @@ def main():
     # Same source and same stamp rule as the APK's build-apk.sh: the host comes from
     # tools/release/product-hosts.json (alhayat-room-classroom), and a page that is not a classroom refuses.
     classroom_url = _classroom_host()
+    classroom_stamp = ''
     if classroom_url:
         try:
             cbody, ctype, cfinal = get(classroom_url, timeout=60)
@@ -445,20 +446,26 @@ def main():
             fail('the classroom page could not be fetched from %s (%s), so the computer would open an app '
                  'with a screen missing that the phone has' % (classroom_url, e))
         stamps = sorted(set(re.findall(rb'alhayat-web-[0-9][0-9.]*', cbody)))
-        stamp = stamps[-1].decode() if stamps else ''
-        if not re.match(r'^alhayat-web-2\.', stamp or ''):
+        # THE CLASSROOM'S STAMP IS NOT THIS PAGE'S STAMP. This used to reassign `stamp`, and `stamp` is what
+        # build-identity.json writes as shellStamp - so from the moment the classroom page started travelling,
+        # every package claimed to wrap the CLASSROOM page. Measured 2026-12-23 on the 1.5.76 linux artifact:
+        # shellStamp "alhayat-web-2.7.14" while page.sha256 was the room's 1.5.143 page, byte for byte. A reader
+        # asking "which page does this package wrap" got the wrong answer from the file that exists to answer it.
+        classroom_stamp = stamps[-1].decode() if stamps else ''
+        if not re.match(r'^alhayat-web-2\.', classroom_stamp or ''):
             fail('%s does not carry a classroom stamp (found: %s), so it is not the classroom page and it '
                  'will not be packed under that name' % (classroom_url, stamp or 'none'))
         csha = hashlib.sha256(cbody).hexdigest()
         open(os.path.join(dest, 'classroom.html'), 'wb').write(cbody)
         files.append({'path': 'classroom.html', 'bytes': len(cbody), 'sha256': csha})
-        print('  classroom page: %s, %d bytes, from %s' % (stamp, len(cbody), classroom_url))
+        print('  classroom page: %s, %d bytes, from %s' % (classroom_stamp, len(cbody), classroom_url))
     else:
         print('  no classroom host is configured, so no classroom page travels (the phone has one)')
 
     identity = {
         'product': PRODUCT,
         'shellStamp': stamp,
+        'classroomStamp': classroom_stamp if classroom_url else '',
         'fetchedFrom': fetched_from,
         'page': {'path': 'index.html', 'bytes': len(page), 'sha256': sha},
         'files': files,
