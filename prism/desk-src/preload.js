@@ -62,7 +62,9 @@ contextBridge.exposeInMainWorld('PrismNative', {
 });
 
 contextBridge.exposeInMainWorld('aethonUpdater', {
-  check: () => ipcRenderer.invoke('update:check'),
+  // The argument is passed through: the main process has read opts.manual since it was written, and a bridge
+  // that drops it is why a card asking as a person still got the startup check's cooldown answer.
+  check: (opts) => ipcRenderer.invoke('update:check', opts || {}),
   apply: () => ipcRenderer.invoke('update:apply'),
   onProgress: (cb) => { try { ipcRenderer.on('update:progress', (_e, d) => { try { cb(d); } catch (err) {} }); } catch (e) {} }
 });

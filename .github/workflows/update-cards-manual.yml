@@ -1,0 +1,40 @@
+name: Every update card asks as a manual check
+
+# The class, not the line. Measured 2026-12-23: IDENT's card called a bare check(), the app's startup check had
+# already set the cooldown, and the card was answered "checked-recently" - so a person opening the app was never
+# shown the offer at all. The same line had been copied into PRISM's and FORGE's cards and into CORTEX's launch
+# check, and each of their bridges dropped the argument that would have carried the manual flag.
+#
+# The gate reads the cards and the bridges in the tree and refuses a card that asks as the startup check would,
+# or a bridge that drops the argument. It runs on every change to any of them, because the next copy is the one
+# that comes back.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'sentrix-desk-src/public/ota.js'
+      - 'sentrix-desk-src/preload-update.js'
+      - 'prism/desk-src/app/ota.js'
+      - 'prism/desk-src/preload.js'
+      - 'forge-desk-src/ota-card.js'
+      - 'forge-desk-src/preload.js'
+      - 'cortex/site-src/src/update-launch.js'
+      - 'cortex/desk-src/preload.js'
+      - 'tools/ci/check-update-cards-manual.mjs'
+      - '.github/workflows/update-cards-manual.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: A card asks as a person, and the bridge carries the ask
+        run: node tools/ci/check-update-cards-manual.mjs

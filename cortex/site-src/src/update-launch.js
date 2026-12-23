@@ -54,7 +54,10 @@ export async function checkForUpdateAtLaunch() {
   const bridge = window.aethonDesktop;
   if (!bridge || typeof bridge.updateCheck !== 'function') return;
   let r;
-  try { r = await bridge.updateCheck(); } catch (e) { return; }
+  /* MANUAL, BECAUSE THE CARD IS THE PERSON OPENING THE APP. A bare check is answered from the cooldown the
+     startup check set, so the card is never painted - the same fault measured on IDENT's Windows sweep
+     51281462289, where the log offered 2.2.86 twice and the proof found no control for 120 s. */
+  try { r = await bridge.updateCheck({ manual: true }); } catch (e) { return; }
   if (!r || !r.available || !r.version) return;
   launchUpdate.available = true;
   launchUpdate.version = r.version;

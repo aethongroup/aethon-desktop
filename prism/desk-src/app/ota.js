@@ -35,6 +35,10 @@
   }
 
   setTimeout(function () {
-    try { Promise.resolve(U.check()).then(function (i) { if (i && i.available) card(i); }).catch(function () {}); } catch (e) {}
+    /* MANUAL, BECAUSE THE CARD IS THE PERSON ASKING. The app checks at startup and that check sets the
+       updater's cooldown, so a bare check() here answers {"skipped":true,"why":"checked-recently"} and the card
+       never shows - measured on IDENT's Windows sweep 51281462289, where the log said "offering 2.2.86" twice
+       and the proof found no control for 120 s. The same line was copied into every card in the fleet. */
+    try { Promise.resolve(U.check({ manual: true })).then(function (i) { if (i && i.available) card(i); }).catch(function () {}); } catch (e) {}
   }, 4000);
 })();

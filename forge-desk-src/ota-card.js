@@ -74,7 +74,9 @@
 
   setTimeout(function () {
     try {
-      Promise.resolve(U.check()).then(function (i) { if (i && i.available) card(i); }).catch(function () {});
+      /* MANUAL, BECAUSE THE CARD IS THE PERSON ASKING - see prism/desk-src/app/ota.js for the measurement.
+         A bare check() answers the startup check's cooldown and the card never shows. */
+      Promise.resolve(U.check({ manual: true })).then(function (i) { if (i && i.available) card(i); }).catch(function () {});
     } catch (e) {}
   }, 4000);
 })();

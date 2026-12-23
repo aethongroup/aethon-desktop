@@ -1,6 +1,8 @@
 const {contextBridge, ipcRenderer} = require('electron');
 contextBridge.exposeInMainWorld('aethonUpdater', {
-  check: () => ipcRenderer.invoke('update:check'),
+  // Passes the argument through: the main process reads opts.manual, and dropping it here is what let the
+  // startup check's cooldown answer a card that a person was looking at.
+  check: (opts) => ipcRenderer.invoke('update:check', opts || {}),
   apply: () => ipcRenderer.invoke('update:apply'),
   onProgress: cb => ipcRenderer.on('update:progress', (e, p) => { try { cb(p); } catch (x) {} })
 });
