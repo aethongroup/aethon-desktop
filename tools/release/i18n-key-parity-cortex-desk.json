@@ -659,10 +659,6 @@
    "packs": 2,
    "class": "keyset_drift"
   },
-  "CORTEX Android 5.15.1": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
   "CORTEX App Marketplace": {
    "packs": 2,
    "class": "keyset_drift"
