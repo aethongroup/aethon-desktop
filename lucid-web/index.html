@@ -15,7 +15,15 @@ if(i.top!=null)r.setProperty('--native-sat',i.top+'px');
 if(i.bottom!=null)r.setProperty('--native-sab',i.bottom+'px');
 if(i.left!=null)r.setProperty('--native-sal',i.left+'px');
 if(i.right!=null)r.setProperty('--native-sar',i.right+'px');
-if(i.ime!=null)r.setProperty('--ime',i.ime+'px')}catch(e){}};
+/* THE SHELL'S IME IS DEVICE PIXELS; EVERY NUMBER THE PAGE COMPARES IT WITH IS CSS PIXELS. This setter
+   wrote i.ime straight into --ime, so at 411 CSS px (dpr 2.625) the shell's 872 device pixels became
+   "872px" against a 731px layout: keyboard-inset.js discards a shell value above 85% of the layout as "a
+   number that arrived from the wrong place", so lift stayed 0, the composer stayed at the bottom of a
+   full-height box, and the device gate measured it 165px (63dp) under the keyboard's top edge. At 360 CSS
+   px dpr is 1, which is why that width never showed the defect. Divided here, once, like the other
+   products' setter already does. */
+var _d=window.devicePixelRatio||1;
+if(i.ime!=null)r.setProperty('--ime',Math.round(i.ime/_d)+'px')}catch(e){}};
 </script>
 <!-- The keyboard is its own measurement, and it is not the shell's --ime: measured on the phone,
      --ime read 299px with an 860px keyboard on screen and 0 with the keyboard still up (run
