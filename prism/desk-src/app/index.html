@@ -2143,7 +2143,7 @@ projects:"المشاريع",projectsHint:"محفوظة على جهازك. اضغ
    takes to offer them again. */
 /* 98 languages declared: Arabic + English written by hand; the other 96 are machine-translated dictionaries
    in /i18n/<code>.json (English source text as key), loaded only when a language is chosen. */
-const WL="en ar es fr de pt it nl sv da no fi pl cs sk hu ro bg el hr sr sl uk ru be lt lv et tr az ka hy he fa ur ps ku hi bn pa gu mr ta te ml si ne zh-CN zh-TW ja ko th vi id ms tl my km lo mn kk uz ky tg sw am yo ig zu xh af so sn mg ny rw ht ceb haw sm la eo is ga cy mt sq mk bs ca eu gl lb fy yi sd".split(" ");
+const WL="en ar es fr de pt it nl sv da no fi pl cs sk hu ro bg el hr sr sl uk ru be lt lv et tr az ka hy he fa ur ps ku hi bn pa gu mr ta te ml si ne zh-CN zh-TW ja ko th vi id ms tl my km lo mn kk uz ky tg sw am yo ig zu xh af so sn mg ny rw ht ceb haw sm la eo is ga cy mt sq mk bs ca eu gl lb fy yi sd ha kn".split(" ");
 const RTLS=["ar","he","fa","ur","ps","sd","yi"];
 /* Device language, used only when the person has not chosen one. A saved choice always wins: that is
    the user overriding the device. Match by base tag, so ar-EG finds ar and fr-CA finds fr. */
@@ -2311,9 +2311,17 @@ function followsPhone(){return !localStorage.getItem("prism-lang")&&!URL_LANG}
 function buildLsel(){
   const sel=$("lsel");if(!sel)return;
   const have=haveLangs();
-  if(!sel.options.length){
+  /* THE LIST IS REBUILT WHEN THE LIST CHANGES, not only when the select is empty. Measured 2026-12-23 on
+     the served page: buildLsel() runs during boot, before i18n/index.json has answered, so it built the
+     fallback's 96 codes and the fetch's 98 never replaced them - the select was non-empty, so the guard
+     below skipped the rebuild for the life of the page. Hausa and Kannada have packs and were unpickable
+     on every load where the index had not landed first. The fallback stays for a build whose index fetch
+     fails, and a successful fetch now always wins it. */
+  const want='auto|en|ar|'+have.filter(c=>c!=="en"&&c!=="ar").join(',');
+  if(sel.dataset.built!==want){
     const rest=have.filter(c=>c!=="en"&&c!=="ar").map(c=>[c,lname(c)]).sort((a,b)=>a[1].localeCompare(b[1]));
     sel.innerHTML='<option value="auto" data-i="t_followPhone">'+T("t_followPhone")+'</option><option value="en">English</option><option value="ar">العربية</option>'+rest.map(x=>'<option value="'+x[0]+'">'+x[1]+'</option>').join("");
+    sel.dataset.built=want;
   }
   sel.value=followsPhone()?"auto":(have.includes(LANG)?LANG:"en");
 }
