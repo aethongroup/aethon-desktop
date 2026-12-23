@@ -104,10 +104,16 @@
     if (s.state === 'available') { show(s.version); return; }
   };
 
+  /* A MANUAL CHECK, BECAUSE THE CARD IS THE PERSON ASKING. The app checks on startup, and that check sets the
+     cooldown the updater honours; a bare check() from this card therefore answers
+     {"skipped":true,"why":"checked-recently"} and the card stays hidden. Measured on the Windows self-update
+     sweep 51281462289: the app's log said "offering 2.2.86" twice while the proof found no visible control for
+     120 s, so a person who opened the app at the wrong moment was never shown the offer at all. The card asks
+     as a manual check, which is what it is: someone is looking at the screen. */
   function check(cb) {
     var done = cb || function () {};
     if (window.aethonUpdater) {
-      window.aethonUpdater.check().then(function (r) { done(r || {}); }).catch(function () { done({}); });
+      window.aethonUpdater.check({ manual: true }).then(function (r) { done(r || {}); }).catch(function () { done({}); });
     } else { done({}); }
   }
 
