@@ -76,6 +76,79 @@ function stampOfHtml(html) {
   return m ? m[1].trim() : '';
 }
 
+/* THE PAGE HAS TO BE TOLD WHERE ITS ROOM IS, and that is not decoration. The room page computes its server
+   from where it was loaded: `location.protocol === "https:" ? location.origin + "/room/hayat" :
+   "http://127.0.0.1:8100"`. On the site that is right; in a package it asks a port nothing listens on, which
+   is what made the 1.5.73 desktop say "بيعيد الاتصال…" and list 0 groups while the phone listed the group.
+   The fetcher rewrites it at build time (tools/release/room_base.py) and the Android bundler calls the same
+   module, so a page fetched at runtime has to be rewritten the same way or a cached page is a page that
+   cannot connect. This is that rule in the shell: every `const ROOM = …` carrying the hardcoded fallback is
+   rewritten to read window.AH_ROOM_BASE, the base is injected once into the page, and a script that names
+   the fallback in a shape this rule does not know refuses the whole refresh. The Python rule and this one
+   are compared byte for byte by a test, so they cannot drift apart quietly. */
+const ROOM_FALLBACK = '127.0.0.1:8100';
+const ROOM_MARK = 'window.AH_ROOM_BASE';
+const ROOM_DECL = /^([ \t]*)const ROOM = (.*);[ \t]*$/gm;
+
+function rewriteRoomBase(src, base, where) {
+  const text = String(src);
+  if (!/^https?:\/\//.test(String(base || ''))) throw new Error('the room base ' + JSON.stringify(base) + ' is not an address');
+  const hits = [];
+  let m;
+  ROOM_DECL.lastIndex = 0;
+  while ((m = ROOM_DECL.exec(text)) !== null) {
+    if (m[2].includes(ROOM_FALLBACK)) hits.push(m);
+  }
+  if (!hits.length) {
+    if (text.includes(ROOM_FALLBACK)) {
+      throw new Error((where || 'a script') + ' names the fallback room port but not in a room declaration this rule rewrites, so the page would ship computing a dead port');
+    }
+    return { text, inject: '' };
+  }
+  const out = text.replace(ROOM_DECL, (all, ind, expr) => {
+    if (!expr.includes(ROOM_FALLBACK) || expr.includes(ROOM_MARK)) return all;
+    return ind + 'const ROOM = (' + ROOM_MARK + ' || (' + expr + '));';
+  });
+  return { text: out, inject: '<script>' + ROOM_MARK + '=' + JSON.stringify(base) + ';</script>' };
+}
+
+function verifyRoomBase(src, where) {
+  ROOM_DECL.lastIndex = 0;
+  let m;
+  while ((m = ROOM_DECL.exec(String(src))) !== null) {
+    if (!m[2].includes(ROOM_MARK)) {
+      throw new Error((where || 'a script') + ' still computes its room without ' + ROOM_MARK + ': ' + m[0].trim().slice(0, 90));
+    }
+  }
+  return true;
+}
+
+/* Every top-level .js the package carries, then the page. Refuses rather than returning text it did not
+   change: a cached page whose room line moved is a page that opens and never connects. */
+function applyRoomBase(dir, base) {
+  const rewritten = [];
+  let inject = '';
+  const names = fs.readdirSync(dir).filter((n) => n.endsWith('.js')).sort();
+  for (const name of names) {
+    const file = path.join(dir, name);
+    const src = fs.readFileSync(file, 'utf8');
+    const got = rewriteRoomBase(src, base, name);
+    if (got.text !== src) { fs.writeFileSync(file, got.text); rewritten.push(name); }
+    if (got.inject && !inject) inject = got.inject;
+  }
+  for (const name of names) verifyRoomBase(fs.readFileSync(path.join(dir, name), 'utf8'), name);
+  let injectedInto = '';
+  const index = path.join(dir, 'index.html');
+  if (inject && fs.existsSync(index)) {
+    const page = fs.readFileSync(index, 'utf8');
+    if (!page.includes(ROOM_MARK)) {
+      fs.writeFileSync(index, page.replace('</head>', inject + '\n</head>'));
+      injectedInto = 'index.html';
+    }
+  }
+  return { rewritten, injectedInto };
+}
+
 /* What the live page asks for by name. The bundle's file list is the OLD page's list, so a version that
    adds a script would be refreshed into a page missing it - the fault that froze the phone when content.js
    was loaded from code and no fetch took it. The live document's own href/src are therefore read as well,
@@ -376,6 +449,27 @@ async function refresh(opts) {
     return result;
   }
 
+  /* The page has to be told where its room is before it can be cached, or the cache is a page that opens
+     and never connects. Refused as a whole if the page's room line moved out of the rule's reach. */
+  const roomBase = site + '/room/hayat';
+  let roomApplied;
+  try {
+    roomApplied = applyRoomBase(d.staging, roomBase);
+  } catch (e) {
+    removeTree(d.staging);
+    const why = 'the cached page could not be told where its room is (' + e.message + '), so the page in use stays ' + inUse;
+    log(why);
+    writeState({ lastResult: why });
+    result.reason = why;
+    return result;
+  }
+  const servedBytes = indexBytes.length;
+  const servedSha = indexSha;
+  const packaged = fs.readFileSync(path.join(d.staging, 'index.html'));
+  const packagedSha = sha256(packaged);
+  const indexEntry = files.find((f) => f.path === 'index.html');
+  if (indexEntry) { indexEntry.bytes = packaged.length; indexEntry.sha256 = packagedSha; }
+
   /* Files the package carries that the page does not name - classroom.html is the one today - come from the
      package, because they are another product's page on another host and not this page's to refresh. */
   const fetched = new Set(files.map((f) => f.path));
@@ -399,7 +493,17 @@ async function refresh(opts) {
     fetchedFrom: site + '/',
     refreshedAt: new Date(started).toISOString(),
     bundleStamp: inUse,
-    page: { path: 'index.html', bytes: indexBytes.length, sha256: indexSha },
+    roomBase: roomApplied && (roomApplied.rewritten.length || roomApplied.injectedInto) ? roomBase : '',
+    /* Two hashes, because the page in the cache is a derived copy of the one the host served: the fetcher
+       records the served page and the package carries the rewritten one, and a reader who compares the
+       cache's index.html to a single number deserves the number it actually hashes to. */
+    page: {
+      path: 'index.html',
+      bytes: packaged.length,
+      sha256: packagedSha,
+      servedBytes,
+      servedSha256: servedSha
+    },
     files: files.slice().sort((a, b) => (a.path < b.path ? -1 : 1))
   };
   try {
@@ -414,9 +518,13 @@ async function refresh(opts) {
      failure has to leave the package's own page in place, which is the one thing that always opens. */
   const readBack = readJson(path.join(d.staging, 'build-identity.json'));
   const readSha = hashFile(path.join(d.staging, 'index.html'));
-  if (!readBack || readBack.shellStamp !== liveStamp || readSha !== indexSha) {
+  /* The staged page is the SERVED page after the room rewrite, so it is compared to the hash of the file
+     that will be loaded - not to the hash the host served. Both are recorded, and both are checked here:
+     a swap whose two numbers disagree is a cache that would lie about what it holds. */
+  if (!readBack || readBack.shellStamp !== liveStamp || readSha !== packagedSha ||
+      readBack.page.servedSha256 !== servedSha) {
     removeTree(d.staging);
-    const why = 'the staged page did not read back as ' + liveStamp + ' (' + (readSha || 'unreadable') + '), so it was discarded';
+    const why = 'the staged page did not read back as ' + liveStamp + ' (' + (readSha || 'unreadable') + ' vs ' + packagedSha + '), so it was discarded';
     writeState({ lastResult: why });
     result.reason = why;
     return result;
@@ -454,6 +562,9 @@ module.exports = {
   bundledIdentity,
   referencesOf,
   sameHost,
+  rewriteRoomBase,
+  verifyRoomBase,
+  applyRoomBase,
   chooseRenderer,
   refresh
 };

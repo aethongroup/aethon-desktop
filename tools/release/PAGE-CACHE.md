@@ -1,7 +1,7 @@
 # The page cache: a package that wraps a page which keeps moving
 
 Status: the rule and its module are built and tested (`tools/desktop/shell/page-cache.js`,
-`tools/desktop/shell/page-cache.test.mjs`, 23 tests, `node --test`). The shell wiring is written out at the
+`tools/desktop/shell/page-cache.test.mjs`, 26 tests, `node --test`). The shell wiring is written out at the
 end of this file and **not applied yet**: it changes every product's `app.asar`, so it lands as its own
 commit and is proved by a cut rather than by a test.
 
@@ -79,13 +79,52 @@ After the window has shown, `refresh()` runs once and is never awaited by the wi
 - **Write, read back, swap**: `page-cache/staging/` → `page-cache/current/` by rename. The read-back
   checks the stamp and the `index.html` hash before the swap; a failure deletes staging.
 - **Files from another host** (`origin` ≠ this site) are copied from the package, never fetched.
+- **The room base is rewritten** (see below) before the page is staged, and the identity records both the
+  hash the host served and the hash of the file that will actually load.
 
 Nothing is deleted from the package, and no network call happens before the window is up.
+
+## The room base: a cached page has to be told where its room is
+
+The room page computes its server from where it was loaded:
+
+```js
+const ROOM = LS.get("ah.room", location.protocol === "https:"
+  ? location.origin + "/room/hayat" : "http://127.0.0.1:8100");
+```
+
+On the site that is right. In a package `location.protocol` is not `https:`, so the page asks
+`127.0.0.1:8100` — a port nothing listens on, which is what made the shipped 1.5.73 desktop say
+"بيعيد الاتصال…" and list 0 groups while the phone beside it listed the group. The fetcher rewrites the
+declaration at build time and injects `window.AH_ROOM_BASE` into the page (`tools/release/room_base.py`,
+which the Android bundler also calls), so a page fetched at runtime must be rewritten the same way or the
+cache is worse than no cache.
+
+The shell therefore applies the same rule to the staged tree: every top-level `.js` whose `const ROOM = …`
+carries the fallback is rewritten to read `window.AH_ROOM_BASE`, the base (`<site>/room/hayat`) is injected
+into the page once, every declaration is verified afterwards, and **a script that names the fallback in a
+shape the rule does not know refuses the whole refresh** — the same refusal the fetcher makes, for the same
+reason: silence there ships a page that opens and never connects.
+
+Two implementations of one rule drift unless something compares them. A test runs `room_base.py` and the
+shell's copy over the same fixture and compares every resulting file byte for byte, so a change to either
+side that the other does not make is a red test rather than a package that cannot connect.
+
+Because the packaged page is a derived copy of the served one, the identity records both numbers:
+
+```json
+"page": { "path": "index.html", "bytes": 2559, "sha256": "b41d25ad…", "servedBytes": 2463, "servedSha256": "af66000a…" }
+```
+
+The bundle's own identity does not carry both — it records the served page (`page.sha256` is the host's
+bytes) while the package carries the rewritten file. That is truthful about the served page and confusing
+about the packaged one, and it is the reason `chooseRenderer` compares a cache's `index.html` to
+`page.sha256` and never to a bundle's.
 
 ## Tests
 
 ```
-node --test tools/desktop/shell/page-cache.test.mjs     # 23 tests, no window, no network, no package
+node --test tools/desktop/shell/page-cache.test.mjs     # 26 tests, no window, no network, no package
 ```
 
 They cover: numeric stamp order (`1.5.145` > `1.5.99`), two prefixes refused, the stamp read from the page,
@@ -93,7 +132,9 @@ each row of the table above, the swap and the next launch loading the cache, the
 from the package, a script the live page adds, a sample `<img>` inside inline script text not being a
 reference, a cross-host stylesheet not being fetched, the fallback refusal, a 404 discarding the whole
 tree, an unreadable host, the 6h window making no request, the gate off making no request, and a path that
-climbs out of the staging directory.
+climbs out of the staging directory, the room base injected into a cached page, a page whose room line
+moved out of the rule's reach refusing the refresh, and the Python rule and the shell's copy agreeing byte
+for byte.
 
 ## Known limits
 

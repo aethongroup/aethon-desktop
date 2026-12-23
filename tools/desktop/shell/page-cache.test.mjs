@@ -13,6 +13,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { spawnSync } from 'node:child_process';
 
 const require = createRequire(import.meta.url);
 const cache = require('./page-cache.js');
@@ -402,4 +403,91 @@ test('a cross-host reference in the live page is not fetched from this site', as
   });
   assert.equal(got.applied, true, got.reason);
   assert.ok(!host.calls.some((u) => u.includes('fonts.example.com')));
+});
+
+/* ---------------------------------------------------------------- the room base */
+
+const ROOM_APP_JS = 'const ROOM = LS.get("ah.room", location.protocol === "https:" ? location.origin + "/room/hayat" : "http://127.0.0.1:8100");\nfoo();\n';
+const ROOM_CHAT_JS = '  const ROOM = LSGET("ah.room", null) || (location.protocol === "https:" ? location.origin + "/room/hayat" : "http://127.0.0.1:8100");\nbar();\n';
+
+test('a cached page is told where its room is, the way the fetcher tells the packaged one', async () => {
+  const bundle = makeBundle();
+  const userData = tmp('ud');
+  const live = liveMap('alhayat-room-web-1.5.145');
+  live['app.js'] = ROOM_APP_JS;
+  live['chat.js'] = ROOM_CHAT_JS;
+  live['index.html'] = pageHtml('alhayat-room-web-1.5.145', 'live')
+    .replace('<script src="app.js"></script>', '<script src="app.js"></script><script src="chat.js"></script>');
+  const host = makeHost(live);
+  const got = await cache.refresh({
+    enabled: true, userData, bundleDir: bundle.dir, site: SITE, fetchBytes: host.fetchBytes, now: () => 1
+  });
+  assert.equal(got.applied, true, got.reason);
+  const d = cache.dirs(userData);
+  const app = fs.readFileSync(path.join(d.current, 'app.js'), 'utf8');
+  const chat = fs.readFileSync(path.join(d.current, 'chat.js'), 'utf8');
+  assert.match(app, /const ROOM = \(window\.AH_ROOM_BASE \|\| \(/);
+  assert.match(chat, /const ROOM = \(window\.AH_ROOM_BASE \|\| \(/);
+  const page = fs.readFileSync(path.join(d.current, 'index.html'), 'utf8');
+  assert.ok(page.includes('<script>window.AH_ROOM_BASE=' + JSON.stringify(SITE + '/room/hayat') + ';</script>'));
+  const identity = JSON.parse(fs.readFileSync(path.join(d.current, 'build-identity.json'), 'utf8'));
+  assert.equal(identity.roomBase, SITE + '/room/hayat');
+  /* the cache's index.html is a derived copy: its own hash, and the served page's recorded beside it */
+  assert.equal(identity.page.sha256, sha(page));
+  assert.notEqual(identity.page.sha256, identity.page.servedSha256);
+  assert.equal(identity.page.servedSha256, sha(pageHtml('alhayat-room-web-1.5.145', 'live')
+    .replace('<script src="app.js"></script>', '<script src="app.js"></script><script src="chat.js"></script>')));
+  const next = cache.chooseRenderer({ enabled: true, userData, bundleDir: bundle.dir });
+  assert.equal(next.source, 'cache', next.reason);
+});
+
+test('a page whose room line moved out of the rule\'s reach refuses the whole refresh', async () => {
+  const bundle = makeBundle();
+  const userData = tmp('ud');
+  const live = liveMap('alhayat-room-web-1.5.145');
+  /* the fallback is still named, but not in a declaration this rule rewrites: silence here is how a package
+     ships that opens and never connects, so the refresh has to refuse rather than cache it */
+  live['app.js'] = 'const SERVER = "http://127.0.0.1:8100";\n';
+  const host = makeHost(live);
+  const got = await cache.refresh({
+    enabled: true, userData, bundleDir: bundle.dir, site: SITE, fetchBytes: host.fetchBytes, now: () => 1
+  });
+  assert.equal(got.applied, false);
+  assert.match(got.reason, /could not be told where its room is/);
+  assert.equal(fs.existsSync(cache.dirs(userData).current), false);
+  assert.equal(fs.existsSync(cache.dirs(userData).staging), false);
+});
+
+test('the shell\'s room rule and tools/release/room_base.py produce the same bytes', (t) => {
+  const repo = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', '..', '..');
+  const fixture = {
+    'index.html': pageHtml('alhayat-room-web-1.5.145', 'live')
+      .replace('<script src="app.js"></script>', '<script src="app.js"></script><script src="chat.js"></script>'),
+    'app.js': ROOM_APP_JS,
+    'chat.js': ROOM_CHAT_JS,
+    'plain.js': 'console.log("no room here");\n'
+  };
+  const base = SITE + '/room/hayat';
+  const pyDir = tmp('py');
+  const jsDir = tmp('js');
+  for (const [rel, body] of Object.entries(fixture)) {
+    fs.writeFileSync(path.join(pyDir, rel), body);
+    fs.writeFileSync(path.join(jsDir, rel), body);
+  }
+  const script = [
+    'import sys',
+    'sys.path.insert(0, ' + JSON.stringify(path.join(repo, 'tools', 'release')) + ')',
+    'import room_base',
+    'print(room_base.apply_to_dir(' + JSON.stringify(pyDir) + ', ' + JSON.stringify(base) + '))'
+  ].join('\n');
+  const run = spawnSync('python3', ['-c', script], { encoding: 'utf8' });
+  if (run.status !== 0) {
+    t.skip('python3 is not available here: ' + (run.stderr || '').trim().split('\n')[0]);
+    return;
+  }
+  cache.applyRoomBase(jsDir, base);
+  for (const rel of Object.keys(fixture)) {
+    assert.equal(fs.readFileSync(path.join(jsDir, rel), 'utf8'), fs.readFileSync(path.join(pyDir, rel), 'utf8'),
+      rel + ' differs between the shell rule and room_base.py');
+  }
 });
