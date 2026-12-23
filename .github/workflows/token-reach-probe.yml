@@ -1,3 +1,4 @@
+
 name: Which secret can reach which repository
 # One question, asked by using the credential rather than by looking at it: can this named secret read this
 # repository right now?
@@ -54,6 +55,9 @@ jobs:
       max-parallel: 6
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/release
       - name: Read ${{ matrix.repo }} with ${{ matrix.secret }}
         shell: bash
         env:
