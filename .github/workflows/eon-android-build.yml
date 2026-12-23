@@ -485,4 +485,3 @@ jobs:
           APK=$(ls "$GITHUB_WORKSPACE"/EON-Android-*.apk 2>/dev/null | head -1 || true)
           test -f "$APK" || { echo "FAIL: the build produced no EON APK in the workspace"; ls -l "$GITHUB_WORKSPACE" | head; exit 1; }
           AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
-[main frame content truncated to preserve nested frames. Use find or scroll for more.]
