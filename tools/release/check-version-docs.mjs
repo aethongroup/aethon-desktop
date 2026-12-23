@@ -267,6 +267,23 @@ function routeOutcome(r) {
   return 'refused';
 }
 
+/* BLOCKED ON THE ACCOUNT: ONE READ BEFORE EIGHTY-THREE, AND NOT A VERDICT.
+   Measured 2026-12-23: the account hit its Cloudflare plan limit at about 19:00Z, and this gate spent 83
+   document reads against a Worker that answered 429 to every one of them, then reported a red. The run that
+   did it (3667) was the publisher, so the feed froze at 19:00:59.822Z and stayed frozen for two hours - a
+   refusal that was never a fault of any document cost the whole download page its next generation.
+   The first document read is now a probe: if the host refuses it twice in a row, nothing else is asked, the
+   generation is recorded as OWED rather than published or graded, and this exits 5 (blocked), which is
+   neither a pass nor a failure of the documents. A host that answers gets the full walk, and the probe's
+   answer is reused as that row's answer, so a green pass costs exactly what it always did. */
+const BLOCKED_CONFIRMATIONS = 2;
+
+/* Two refusals in a row, not one: a single 429 can be a burst. Both have to be quota answers, so a served
+   probe followed by anything at all is not a block. Pure, so the self-test can assert it both ways. */
+function accountBlocked(outcomes) {
+  return outcomes.length >= BLOCKED_CONFIRMATIONS && outcomes.every((o) => o === 'throttled');
+}
+
 /* --self-test: the two rules, both ways, against the document that was actually served on 2026-12-16 and
    the same document with its URL corrected. No network: the rules are pure and the asset answer is passed in. */
 if ((IS_PROGRAM && process.argv.includes('--self-test'))) {
@@ -310,6 +327,16 @@ if ((IS_PROGRAM && process.argv.includes('--self-test'))) {
   ok(routeOutcome({ status: 429, body: null }) === 'throttled',
     'a quota refusal is throttled, so it is neither served, refused, nor unserved');
   ok(routeOutcome(null) === 'unread', 'a read that never returned is unread, not unserved');
+  /* THE BLOCK RULE, BOTH WAYS. It exists so a refusing host costs two reads instead of eighty-three and is
+     not graded as a verdict on any document; a rule that blocked on one refusal would let a single burst
+     freeze the publisher, and one that blocked on a refusal after a served answer would hide a real walk. */
+  ok(accountBlocked(['throttled', 'throttled']) === true,
+    'two quota refusals in a row block the walk instead of spending every read on the same refusal');
+  ok(accountBlocked(['throttled']) === false, 'one refusal is not enough to call the account blocked');
+  ok(accountBlocked(['throttled', 'served']) === false, 'a host that answers after one refusal is not blocked');
+  ok(accountBlocked(['served', 'throttled']) === false, 'a served probe is never a block, whatever follows it');
+  ok(accountBlocked([]) === false, 'no probe is not a block');
+  ok(BLOCKED_CONFIRMATIONS >= 2, 'a block needs more than one answer');
   ok(UNSERVED_ATTEMPTS >= 2, 'an unserved document is retried before the run calls it a break');
 
   /* THE TWO CASES THE FILE EXISTS FOR, both ways. Without the second one the file becomes a way to make
@@ -473,14 +500,61 @@ for (const label of (onlySet.size ? [] : EXPECTED)) {
    aethon-dl.aethongroup.workers.dev and datum-dl.pages.dev, with the version the feed carried. The
    whole-product document /version/<product> answered 503 {"error":"incomplete"} on both hosts, so an
    assertion on that path would have called a working updater broken. */
+/* THE PROBE, before the walk. One row, asked twice at most, and only a host that answers gets the rest. */
+const probeReads = new Map();
+let probeTarget = null;
+for (const label of EXPECTED) {
+  const slug = SLUG[label];
+  if (!feedRows[slug]) continue;
+  const plats = Object.keys(feedRows[slug].rows).sort();
+  if (plats.length) { probeTarget = { label, slug, plat: plats[0], row: feedRows[slug].rows[plats[0]] }; break; }
+}
+if (probeTarget && !onlySet.size) {
+  const probeOutcomes = [];
+  for (let i = 1; i <= BLOCKED_CONFIRMATIONS; i++) {
+    const url = `${WORKER}/version/${probeTarget.slug}/${probeTarget.plat}?refresh=1&cb=${cb}${i > 1 ? '-confirm' : ''}`;
+    const r = await getJson(url);
+    const outcome = routeOutcome(r);
+    probeOutcomes.push(outcome);
+    if (outcome !== 'throttled') { probeReads.set(`${probeTarget.slug}/${probeTarget.plat}`, r); break; }
+    if (i < BLOCKED_CONFIRMATIONS) await new Promise((res) => setTimeout(res, 1500));
+  }
+  if (accountBlocked(probeOutcomes)) {
+    const asked = Object.values(feedRows).reduce((a, r) => a + r.count, 0);
+    const owed = {
+      kind: 'owed-generation',
+      reason: 'BLOCKED-ON-THE-ACCOUNT: the Worker answered a quota refusal to the first document read, twice',
+      generation: feed.generated || null,
+      commit: build.commit || null,
+      document_reads_asked: asked,
+      probe_route: `/version/${probeTarget.slug}/${probeTarget.plat}`,
+      probe_status: 429,
+      spend: spendLine(),
+      recorded_at: new Date().toISOString(),
+      owed_to: 'the next run that finds the host answering must publish this generation and check its documents',
+    };
+    const owedPath = process.env.OWED_FILE || '/tmp/owed-generation.json';
+    try {
+      const fs = await import('node:fs');
+      fs.writeFileSync(owedPath, JSON.stringify(owed, null, 2));
+      console.log(`OWED: written to ${owedPath}`);
+    } catch (e) {
+      console.log(`OWED: could not be written to ${owedPath} (${e.message}); the line below is the record`);
+    }
+    console.log(`OWED-GENERATION: ${owed.generation} (commit ${String(owed.commit || 'unknown').slice(0, 8)}) was NOT published and its documents were NOT checked. It is owed, not green and not red.`);
+    console.log(`BLOCKED-ON-THE-ACCOUNT: /version/${probeTarget.slug}/${probeTarget.plat} answered a quota refusal twice in a row, so the host is refusing this reader and the other ${Math.max(asked - 1, 0)} document(s) were not asked. Nothing here is a verdict on any document, and nothing about the deployment was measured. SPEND: ${spendLine()}`);
+    process.exit(5);
+  }
+}
+
 const perPlatform = {};
 for (const label of EXPECTED) {
   const slug = SLUG[label];
   if (!feedRows[slug]) continue;
   for (const [plat, row] of Object.entries(feedRows[slug].rows)) {
     if (onlySet.size && !onlySet.has(`${label}/${plat}`)) { onlySkipped++; continue; }
-    let r = null, lastErr = '';
-    for (let attempt = 1; attempt <= UNSERVED_ATTEMPTS; attempt++) {
+    let r = probeReads.get(`${slug}/${plat}`) || null, lastErr = '';
+    for (let attempt = 1; r === null && attempt <= UNSERVED_ATTEMPTS; attempt++) {
       try {
       /* refresh=1 as well as the cache-buster: the worker caches the generated document, and this check
          runs seconds after that document was deployed. On 2026-12-16 it read IDENT/web as 5f6635293e70

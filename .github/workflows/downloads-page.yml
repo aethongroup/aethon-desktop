@@ -2471,6 +2471,9 @@ jobs:
           # does what it was written for (give the other writer a moment to catch up); it just stops paying for
           # every document to watch one row move. Each attempt prints what it spent, and a re-read is named, not
           # cached: waiting for a lagging writer is the point, and a hidden re-read would be a hidden cost.
+          # WHERE THE OWED RECORD GOES. A blocked run writes the generation it could not check so the debt has
+          # an artifact and not only a line in a log that scrolls away.
+          OWED_FILE="${RUNNER_TEMP:-/tmp}/owed-generation.json"; export OWED_FILE
           WINDOW=120; START=$(date +%s); ELAPSED=0; RC=1; ONLY=""; ATTEMPT=0
           while :; do
             ATTEMPT=$((ATTEMPT + 1)); RC=0
@@ -2482,6 +2485,13 @@ jobs:
             ELAPSED=$(( $(date +%s) - START ))
             echo "attempt ${ATTEMPT} at ${ELAPSED}s: $(grep -m1 '^SPEND:' /tmp/version-docs.txt || echo 'no spend line was printed')"
             if [ "$RC" = "0" ]; then break; fi
+            # 5 IS BLOCKED ON THE ACCOUNT, and it is not a disagreement to wait out. Measured 2026-12-23: the
+            # gate spent 83 reads against a Worker answering 429 to every one of them, then went red. The
+            # probe in the gate stops at two reads now; this stops the loop from asking again.
+            if [ "$RC" = "5" ]; then
+              echo "attempt ${ATTEMPT} at ${ELAPSED}s: the host refused this reader (blocked on the account), so no document was measured and there is nothing to re-read - stopping here instead of spending another read on the same refusal"
+              break
+            fi
             if [ "$ELAPSED" -ge "$WINDOW" ]; then break; fi
             NEXT=$(grep -m1 '^DISAGREEING:' /tmp/version-docs.txt | sed 's/^DISAGREEING:[[:space:]]*//')
             if [ -z "$NEXT" ]; then
@@ -2493,7 +2503,7 @@ jobs:
             sleep 10
           done
           tail -40 /tmp/version-docs.txt
-          if [ "$RC" != "0" ]; then
+          if [ "$RC" != "0" ] && [ "$RC" != "5" ]; then
             echo "the disagreement held for ${ELAPSED}s, re-read every 10s up to a ${WINDOW}s window. The page and the feed rows are written by THIS generation; the /version documents are answered by the Worker, a separate deploy. The lines above say which side moved and which is behind."
           fi
           bash tools/release/gate-exit.sh "the version documents the feed describes" "$RC" /tmp/version-docs.txt

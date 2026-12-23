@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Turn a gate's exit code into a step conclusion, once, for every deploy path.
 #
-# The contract every gate in this repo follows is 0 pass, 1 fail, 3 could not measure, 4 not applicable.
+# The contract every gate in this repo follows is 0 pass, 1 fail, 3 could not measure, 4 not applicable,
+# 5 blocked on the account (the host refused the reader, so nothing about the product was measured and the
+# work is owed), 78 not run.
 # GitHub's runner
 # knows only one thing: a non-zero exit is a red step. So a gate that honestly says "I could not see"
 # arrives at the runner as a failure and blames a deploy for the account's state. On 2026-12-12 that
@@ -101,6 +103,12 @@ if [ "${1:-}" = "--self-test" ]; then
   want 1 "and carries the gate's own sentence" "never came to the front"   -- "a gate" 78 "$T/nr.txt"
   want 1 "and does not read as a failure of the product" "what this is not: a failure of the thing being measured" -- "a gate" 78 "$T/nr.txt"
   want 1 "78 with no log cannot carry a sentence" "needs the gate's log"   -- "a gate" 78
+  printf 'OWED: written to /tmp/owed-generation.json\nOWED-GENERATION: 2026-12-23T19:00:59.822Z was NOT published and its documents were NOT checked\nBLOCKED-ON-THE-ACCOUNT: /version/alhayat-room/android answered a quota refusal twice in a row, so the other 87 document(s) were not asked\n' > "$T/blk.txt"
+  want 1 "a blocked-on-the-account is red, not green" "::error title=BLOCKED ON THE ACCOUNT" -- "a gate" 5 "$T/blk.txt"
+  want 1 "and says what was refused"          "answered a quota refusal twice" -- "a gate" 5 "$T/blk.txt"
+  want 1 "and says what is owed"               "OWED-GENERATION"           -- "a gate" 5 "$T/blk.txt"
+  want 1 "and does not read as a failure of the thing measured" "not a verdict on what it grades" -- "a gate" 5 "$T/blk.txt"
+  want 1 "5 with no log cannot carry a sentence" "needs the gate's log"    -- "a gate" 5
   want 1 "an unplanned code fails loudly"      "exited 2"                  -- "a gate" 2 "$T/nv.txt"
   want 1 "an empty label is refused"           "needs a label"             -- "" 0
   rm -rf "$T"
@@ -180,7 +188,34 @@ case "$CODE" in
     echo "::notice title=NOT APPLICABLE - $LABEL::$ESC"
     echo "NOT APPLICABLE: $LABEL has nothing to measure (exit 4), and the line above is the artifact's own statement of why. This is not the same as a could-not-measure: nothing failed to be seen, there was nothing to see."
     exit 0 ;;
+  5)
+    # BLOCKED ON THE ACCOUNT. Added 2026-12-23, after the publisher spent 83 document reads against a Worker
+    # that answered 429 to every one of them and then reported a red: the account had hit its plan limit, no
+    # document was ever read, and the run went red as though a document disagreed. The step is still red,
+    # because a gate that could not get its evidence has not answered the question and the generation must not
+    # publish unchecked - the difference from 3 is who refused and what is owed, and it is said in the title so
+    # nobody debugs a deploy over an account limit.
+    if [ -z "$LOG" ] || [ ! -f "$LOG" ]; then
+      echo "FAIL: $LABEL exited 5 (blocked on the account) and gate-exit.sh needs the gate's log to carry its own sentence, so the step can say what was refused and what is owed instead of only a colour."
+      exit 1
+    fi
+    # THE ANNOTATION CARRIES THE REFUSAL, NOT THE BOOKKEEPING. The first version took whichever of the two
+    # lines came first in the file, which is the OWED line, so the sentence a reader saw said a generation
+    # was owed without saying who refused it. The self-test's "says what was refused" case is what caught it.
+    SENT=$(grep -E '^BLOCKED-ON-THE-ACCOUNT' "$LOG" | head -1)
+    [ -n "$SENT" ] || SENT=$(grep -E '^OWED-GENERATION' "$LOG" | head -1)
+    [ -n "$SENT" ] || SENT=$(grep -v '^[[:space:]]*$' "$LOG" | tail -1)
+    [ -n "$SENT" ] || SENT="the gate exited 5 and wrote no line saying what the host refused"
+    OWEDLINE=$(grep -E '^OWED-GENERATION' "$LOG" | head -1)
+    ESC=$(printf '%s' "$SENT" | sed -e 's/%/%25/g' -e 's/\r/%0D/g' -e 's/$/%0A/')
+    echo "::error title=BLOCKED ON THE ACCOUNT - $LABEL::$ESC"
+    echo "BLOCKED ON THE ACCOUNT (exit 5): $LABEL could not measure anything because the host refused this reader, so this step is not green and this is not a verdict on what it grades."
+    echo "  the gate's own line: $SENT"
+    [ -n "${OWEDLINE:-}" ] && echo "  owed: $OWEDLINE"
+    echo "  what this is not: a failure of the thing being measured (that is 1), a blind instrument on a working host (that is 3), or a machine that would not run the measurement (that is 78). The account is out of allowance; the work is owed and the next run that finds the host answering must do it."
+    echo "  why this is red: a gate that could not get its evidence has not answered the question, and a generation must not publish unchecked. The red is the step's, and the title says whose it is not."
+    exit 1 ;;
   *)
-    echo "FAIL: $LABEL exited $CODE, which is not 0 (pass), 1 (fail), 3 (could not measure), 4 (not applicable) or 78 (not run). An exit code nobody planned for is a defect in the tooling, not a result - grading it either way here would be a guess, so this fails with the code named."
+    echo "FAIL: $LABEL exited $CODE, which is not 0 (pass), 1 (fail), 3 (could not measure), 4 (not applicable), 5 (blocked on the account) or 78 (not run). An exit code nobody planned for is a defect in the tooling, not a result - grading it either way here would be a guess, so this fails with the code named."
     exit 1 ;;
 esac
