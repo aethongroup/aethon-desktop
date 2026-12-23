@@ -60,6 +60,9 @@ function aethonRescue(why) {
     if (marker) { fs.mkdirSync(path.dirname(marker), {recursive: true}); fs.writeFileSync(marker, new Date().toISOString() + ' ' + why + '\n'); }
   } catch (e) {}
   aethonNote('rescue: ' + why);
+  /* The sweep reads the update log, not gpu-rescue.log: a restart caused by the GPU rescue has to appear where
+     the person reading the update row is looking, or it reads as a restart with no cause. */
+  try { forgeUpdateLog('quit gpu-rescue: ' + why + ' - relaunching with software rendering'); } catch (e) {}
   try { console.log('gpu-rescue: ' + why + ', restarting with software rendering'); } catch (e) {}
   try { app.relaunch({args: process.argv.slice(1).concat(['--disable-gpu'])}); } catch (e) { return; }
   app.exit(0);
@@ -167,6 +170,14 @@ const UPDATE_PRODUCT = 'forge';
 const { createUpdateLog } = require('./updatelog.cjs');
 const forgeLog = createUpdateLog({ app, product: 'FORGE' });
 function forgeUpdateLog(m) { forgeLog.write(m); }
+/* A QUIT THAT SAYS WHY. The self-update sweep read two start lines and no reason for the first one ending:
+   measured 2026-12-23 on runs 51286157694 and 51291254216, "offering 1.0.58" then, 2.5s later, a fresh
+   "start FORGE 1.0.57" with nothing between them. A process that ends silently is indistinguishable from a
+   process that was killed, so every path that ends this one writes the line first. */
+function quitBecause(why, ms) {
+  try { forgeUpdateLog('quit ' + why); } catch (e) {}
+  if (ms) setTimeout(() => app.quit(), ms); else app.quit();
+}
 
 function updateOs() {
   if (process.platform === 'win32') return 'windows';
@@ -209,7 +220,7 @@ async function updateCheckOnce(manual) {
     /* THE POLICY IS THE SHARED ONE: whether to ask, the If-None-Match, and what a 429 means. This
        function is only what to do with the answer. */
     const r = await sharedCheck.check({ app, url, manual: !!manual, userAgent: 'aethon-updater' });
-    if (r.kind === 'skipped') return {available: false, skipped: true, why: r.why};
+    if (r.kind === 'skipped') { forgeUpdateLog('skip: the check was not made - ' + r.why); return {available: false, skipped: true, why: r.why}; }
     /* A 304 IS THE SAME ANSWER RESTATED. The shared policy remembers the row beside the etag and hands it back
        here, so this is the document this app last read - not an empty feed. Measured 2026-12-23 on Al-Hayat Room
        1.5.77: the app told a person the feed listed no build while the feed named a newer one, because the second
@@ -235,11 +246,12 @@ async function updateCheckOnce(manual) {
     if (r.kind === 'error') throw new Error(r.message || 'the check did not answer');
     const j = JSON.parse(r.body);
     forgeUpdateLog('feed ' + UPDATE_BASE + '/version/' + UPDATE_PRODUCT + '/' + updateOs() + ' lists ' + (j && j.version ? j.version : 'nothing') + '; this build is ' + app.getVersion());
-    if (!j || !j.version) return {available: false, current: app.getVersion(), noRelease: true};
+    if (!j || !j.version) { forgeUpdateLog('skip: the feed names no version for ' + updateOs() + ', so there is nothing to offer'); return {available: false, current: app.getVersion(), noRelease: true}; }
     if (cmpVer(j.version, app.getVersion()) > 0) {
       forgeUpdateLog('offering ' + j.version + ' (Update now / Later, in the app); this build is ' + app.getVersion());
       return {available: true, version: j.version, url: j.url, sha256: j.sha256, file: j.file};
     }
+    forgeUpdateLog('skip: this build is ' + app.getVersion() + ' and the feed lists ' + j.version + ', so there is nothing newer to offer');
     return {available: false, current: app.getVersion(), latest: j.version};
   } catch (e) {
     const msg = String(e && e.message);
@@ -378,7 +390,7 @@ async function applyUpdateNow() {
           log: forgeUpdateLog,
         });
         if (!(child && child.pid)) forgeUpdateLog('the apply-update command returned no pid for ' + dest + ', so nothing was started');
-        setTimeout(() => app.quit(), 600);
+        quitBecause('update: the Windows installer was handed over, it will start the app again', 600);
         return {ok: true, restarting: true};
       } catch (e) {
         const m = String((e && e.message) || e);
@@ -393,7 +405,7 @@ async function applyUpdateNow() {
       fs.chmodSync(tmp, 0o755);
       fs.renameSync(tmp, cur);
       spawn(cur, [], {detached: true, stdio: 'ignore'}).unref();
-      setTimeout(() => app.quit(), 800);
+      quitBecause('update: the AppImage was replaced and a new one started', 800);
       return {ok: true, restarting: true};
     }
     await shell.openPath(dest);
@@ -459,4 +471,4 @@ app.whenReady().then(() => {
   createWindow();
   app.on('activate', () => { if (BaseWindow.getAllWindows().length === 0) createWindow(); });
 });
-app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
+app.on('window-all-closed', () => { if (process.platform !== 'darwin') quitBecause('window-all-closed: the window went away, and the app has nothing left to show'); });
