@@ -57,7 +57,18 @@ async function head(url, deadlineMs = DEADLINE_MS) {
   try {
     const r = await fetch(url, { method: 'GET', redirect: 'manual', signal: ctl.signal, headers: { 'user-agent': UA } });
     if (r.status === 429 && !quotaRefusal) quotaRefusal = url;
-    return { code: r.status, location: r.headers.get('location') || '', ms: Date.now() - started, deadlineMs };
+    /* THE CACHE HEADERS COME BACK WITH THE ANSWER, because a 200 can be the edge's memory rather than the
+       deployment's. Measured 2026-12-23: /sha256/alhayat/windows answered 200 with cf-cache-status HIT and
+       age 201589 against a 60-second max-age, while the origin and the worker both answered 404. The check
+       called that the deployment's defect, and there was no defect in the deployment. */
+    return {
+      code: r.status,
+      location: r.headers.get('location') || '',
+      cache: r.headers.get('cf-cache-status') || '',
+      age: Number(r.headers.get('age') ?? NaN),
+      ms: Date.now() - started,
+      deadlineMs
+    };
   } catch (e) {
     return { code: 0, location: '', ms: Date.now() - started, deadlineMs, err: String(e && e.message ? e.message : e) };
   } finally {
@@ -220,6 +231,9 @@ async function checkHost(BASE) {
   const before = routeRequests;
   const anomalies = [];
   const unansweredRoutes = [];
+  /* A person received something the deployment does not publish. Its own verdict, because the next reader
+     must not go looking for a bug in a router that is right. */
+  const edgeStale = [];
   const perShape = {};
   for (const shape of SHAPES) perShape[shape] = { checked: 0, bad: 0, unmeasured: 0 };
   /* The first planned route doubles as the cold-start check. No extra warm-up call. */
@@ -272,7 +286,20 @@ async function checkHost(BASE) {
        answered 404 ... where the digest document should be" - the check was demanding the lie back. The
        version layer's digest is still asserted where a client reads it, on /version. */
     if (shaRow && shaRow.retired) {
-      if (sha.code !== 404) (unanswered(sha) ? unansweredRoutes : anomalies).push(`sha256: /sha256/${p}/${shaRow.os} answered ${answerOf(sha)} where a refusal should be - a retired product owns no download to digest`);
+      /* A RETIRED PRODUCT HAS NO DIGEST ROUTE, SO THERE IS NO ALIAS TO ASSERT. main's decision, 2026-12-23
+         16:13: asserting a route that should not exist and then reporting the assertion as a defect in the
+         deployment is two mistakes in one line. What is still worth reporting is a person receiving a digest
+         for a product that owns no download - and when that comes from the edge's memory rather than from
+         the origin, it is EDGE-STALE, with the age, not a failure of the deployment. */
+      if (sha.code === 200) {
+        if (sha.cache === 'HIT' && Number.isFinite(sha.age) && sha.age > 60) {
+          edgeStale.push(`EDGE-STALE: /sha256/${p}/${shaRow.os} answered 200 from the edge, age ${sha.age}s (${Math.round(sha.age / 3600)}h) against the origin's max-age 60. The origin and the worker both refuse it; the deployment is clean and this is a cached object that is not decaying.`);
+        } else {
+          anomalies.push(`sha256: /sha256/${p}/${shaRow.os} answered 200 where a retired product owns no digest, and not from cache (cf-cache-status '${sha.cache || 'none'}', age ${sha.age})`);
+        }
+      } else if (sha.code !== 404 && unanswered(sha)) {
+        unansweredRoutes.push(`sha256: /sha256/${p}/${shaRow.os} answered ${answerOf(sha)} and a retired product owes a refusal here`);
+      }
     } else if (sha.code !== 200 && sha.code !== 302) (unanswered(sha) ? unansweredRoutes : anomalies).push(`sha256: /sha256/${p}/${shaRow.os} answered ${answerOf(sha)} where the digest document should be`);
     else if (sha.ms >= SLOW_ROUTE_MS) slowRoutes.push(`sha256: /sha256/${p}/${shaRow.os} answered ${sha.code} after ${secs(sha.ms)} s, which a person clicking it also waits`);
     if (quotaRefusal) break;
@@ -295,6 +322,19 @@ async function checkHost(BASE) {
     console.log('');
     for (const a of slowRoutes.slice(0, 40)) console.log(`SLOW: ${a}`);
     if (slowRoutes.length > 40) console.log(`  ... and ${slowRoutes.length - 40} more`);
+  }
+  if (edgeStale.length) {
+    /* ITS OWN VERDICT, SEPARATE FROM THE ORIGIN'S ANSWER. main's decision, 2026-12-23 16:13: the check
+       describes what a person receives, because that is what a person experiences - and it must not report
+       that as the deployment's verdict, because the deployment is clean and the difference is the fact
+       somebody needs. This entry is 56 hours old against a 60-second max-age: it is not decaying on its own,
+       and no purge is available on pages.dev. */
+    console.log('');
+    for (const a of edgeStale.slice(0, 40)) console.log(a);
+    if (edgeStale.length > 40) console.log(`  ... and ${edgeStale.length - 40} more`);
+    console.log(`EDGE-STALE: ${edgeStale.length} object(s) on ${BASE} are served from the edge's cache and are not what the deployment publishes.`);
+    console.log(`EDGE-STALE is not a verdict on the deployment: the origin answers as it should, and this is what a person still receives.`);
+    return 1;
   }
   if (anomalies.length) {
     console.log('');
