@@ -106,7 +106,8 @@ def main(argv):
 
     now = datetime.datetime.now(datetime.timezone.utc)
     since = (now - datetime.timedelta(hours=hours)).strftime("%Y-%m-%dT%H:%M:%SZ")
-    fails, unmeasured, stale, in_flight, cancelled = [], [], [], 0, 0
+    fails, unmeasured, stale, in_flight = [], [], [], 0
+    never_ran, cancelled_after_start, cancel_unknown = [], [], 0
     for repo in repos:
         try:
             d = api("https://api.github.com/repos/aethongroup/%s/actions/runs?created=>%s&per_page=100" % (repo, since), tok)
@@ -114,8 +115,28 @@ def main(argv):
             print("COULD-NOT-RUN: %s could not be listed (%s)" % (repo, e))
             continue
         runs = d.get("workflow_runs") or []
-        cancelled += sum(1 for r in runs if r.get("conclusion") == "cancelled")
         in_flight += sum(1 for r in runs if r.get("status") in ("in_progress", "queued", "pending"))
+        for r in runs:
+            if r.get("conclusion") != "cancelled":
+                continue
+            # A RUN THAT NEVER STARTED IS NOT A CANCELLED RUN. Measured 2026-12-23: LUCID's 51236880297 arrived
+            # in the summary as a failure with no failed job - its mac job sat fifteen and a half minutes, ran
+            # zero steps, and was cancelled, and the one line the fleet prints said "cancelled" beside runs that
+            # had work in flight. "No runner was ever acquired" is a fact about the queue; "cancelled with a job
+            # running" is a fact about a decision. They are counted and printed separately.
+            row = (repo, r["id"], r["name"], r["head_sha"][:7], r["created_at"])
+            try:
+                jobs = api("https://api.github.com/repos/aethongroup/%s/actions/runs/%s/jobs?per_page=100" % (repo, r["id"]), tok)
+            except (urllib.error.HTTPError, urllib.error.URLError, ValueError):
+                cancel_unknown += 1
+                continue
+            js = jobs.get("jobs")
+            if js is None:
+                cancel_unknown += 1
+            elif not js or all(len(j.get("steps") or []) == 0 for j in js):
+                never_ran.append(row)
+            else:
+                cancelled_after_start.append(row)
         for r in runs:
             if r.get("conclusion") != "failure":
                 continue
@@ -158,7 +179,13 @@ def main(argv):
         age = (now - datetime.datetime.fromisoformat(created.replace("Z", "+00:00"))).total_seconds() / 3600.0
         flag = "  STALE-INSTRUMENT" if age > 24 else ""
         print("  %s %s %-40s %s  %.1fh  %s%s" % (repo, rid, name[:40], sha, age, first_cause(said), flag))
-    print("IN FLIGHT: %d | CANCELLED: %d" % (in_flight, cancelled))
+    print("NEVER RAN: %d (cancelled before a single step ran - no runner acquired, or the queue dropped it)" % len(never_ran))
+    for repo, rid, name, sha, created in never_ran:
+        print("  %s %s %-40s %s  %s" % (repo, rid, name[:40], sha, created))
+    print("CANCELLED AFTER START: %d (a job was running when it was cancelled)" % len(cancelled_after_start))
+    if cancel_unknown:
+        print("CANCEL UNMEASURED: %d (the run's jobs could not be read, so which of the two it was is unknown)" % cancel_unknown)
+    print("IN FLIGHT: %d" % in_flight)
     if not fails and not unmeasured:
         print("PASS: nothing failed and nothing was left unmeasured in the window")
     return 0
