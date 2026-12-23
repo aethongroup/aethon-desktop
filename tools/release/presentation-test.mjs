@@ -96,6 +96,21 @@ const R = {
     }
     return out;
   },
+  /* survivesRepeat: pressing the control a second time does not undo what it opened. A mode button
+   * that toggles itself off looks right to every rule that measures one screen, and a person finds it
+   * in ten seconds by tapping Send twice. The device gate found it because it presses twice; this is
+   * the cheapest rule in the set and it is here so the next program gets it for free. */
+  survivesRepeat(m, rule) {
+    const after = m.afterRepeat;
+    if (!after) return [`${rule.control} was not pressed twice, so there is nothing to judge`];
+    const kept = after.rects[rule.keeps];
+    const out = [];
+    if (!kept) { out.push(`after a second press on ${rule.control}, ${rule.keeps} is gone from the screen`); return out; }
+    const win = after.win || {};
+    if (kept.bottom > win.h) out.push(`after a second press on ${rule.control}, ${rule.keeps} ends at y=${kept.bottom}, past the ${win.h}px viewport`);
+    if (kept.y < 0) out.push(`after a second press on ${rule.control}, ${rule.keeps} starts above the viewport at y=${kept.y}`);
+    return out;
+  },
   present(m, rule) {
     return rule.selector && !m.rects[rule.selector] ? [`${rule.selector} is missing from this screen`] : [];
   },

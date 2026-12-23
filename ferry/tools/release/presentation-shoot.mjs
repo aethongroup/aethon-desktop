@@ -41,7 +41,22 @@ async function measure(w, h, mobile, lang, screens) {
       }
       return { dir: document.documentElement.getAttribute('dir') || 'ltr', lang: document.documentElement.getAttribute('lang') || '', win: { w: innerWidth, h: innerHeight }, rects, positions };
     }, SEL);
-    if (screen !== 'home') { await p.evaluate(s => document.querySelector('[data-row="mode-' + s + '"]').click(), screen); await wait(500); }
+    if (screen !== 'home') {
+      // the same control, a second time: what it opened has to still be there
+      await p.evaluate(s => document.querySelector('[data-row="mode-' + s + '"]').click(), screen);
+      await wait(900);
+      out[screen].afterRepeat = await p.evaluate(sel => {
+        const rects = {}, positions = {};
+        for (const s of sel) {
+          const e = document.querySelector(s);
+          if (!e) continue;
+          const r = e.getBoundingClientRect(), cs = getComputedStyle(e);
+          rects[s] = { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height), bottom: Math.round(r.bottom), radius: parseFloat(cs.borderTopLeftRadius) || 0 };
+          positions[s] = cs.position;
+        }
+        return { rects, positions, win: { w: innerWidth, h: innerHeight } };
+      }, SEL);
+    }
   }
   await ctx.close();
   return out;

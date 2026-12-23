@@ -115,6 +115,11 @@
       "[data-row=\"qr\"]"
      ],
      "slack": 0
+    },
+    {
+     "kind": "survivesRepeat",
+     "control": "[data-row=\"mode-send\"]",
+     "keeps": "[data-row=\"qr\"]"
     }
    ]
   },
@@ -171,6 +176,11 @@
       "[data-row=\"folder\"]"
      ],
      "slack": 0
+    },
+    {
+     "kind": "survivesRepeat",
+     "control": "[data-row=\"mode-files\"]",
+     "keeps": "[data-row=\"files\"]"
     }
    ]
   },
@@ -305,6 +315,11 @@
       "[data-row=\"qr\"]"
      ],
      "slack": 0
+    },
+    {
+     "kind": "survivesRepeat",
+     "control": "[data-row=\"mode-send\"]",
+     "keeps": "[data-row=\"qr\"]"
     }
    ]
   },
@@ -370,6 +385,11 @@
       "[data-row=\"folder\"]"
      ],
      "slack": 0
+    },
+    {
+     "kind": "survivesRepeat",
+     "control": "[data-row=\"mode-files\"]",
+     "keeps": "[data-row=\"files\"]"
     }
    ]
   },
@@ -504,6 +524,11 @@
       "[data-row=\"qr\"]"
      ],
      "slack": 0
+    },
+    {
+     "kind": "survivesRepeat",
+     "control": "[data-row=\"mode-send\"]",
+     "keeps": "[data-row=\"qr\"]"
     }
    ]
   },
@@ -569,6 +594,11 @@
       "[data-row=\"folder\"]"
      ],
      "slack": 0
+    },
+    {
+     "kind": "survivesRepeat",
+     "control": "[data-row=\"mode-files\"]",
+     "keeps": "[data-row=\"files\"]"
     }
    ]
   }
