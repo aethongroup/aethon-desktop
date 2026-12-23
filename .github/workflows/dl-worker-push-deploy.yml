@@ -179,6 +179,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: The Worker host is configured
+        if: ${{ !cancelled() }}
         shell: bash
         run: ': "${DL_WORKER_HOST:?DL_WORKER_HOST is not set - set the repository variable before this workflow can build a download URL}"'
         env:
@@ -192,6 +193,7 @@ jobs:
       # gate reports old logic as current. NUR's publish died with exit 127 on exactly this on
       # 2026-12-13. What is deployed stays at the pin; what checks it comes from here.
       - name: The tooling this lane carries, which the pinned tree may not
+        if: ${{ !cancelled() }}
         shell: bash
         run: |
           set -e
@@ -200,6 +202,7 @@ jobs:
           test -d tools/release || { echo "FAIL: tools/release did not arrive from $GITHUB_SHA, so every gate below would run whatever the pinned tree carries"; exit 1; }
           echo "tooling from $GITHUB_SHA; the tree being deployed stays at the pin"
       - name: The tree is the commit the pin job chose
+        if: ${{ !cancelled() }}
         shell: bash
         run: |
           set -euo pipefail
@@ -214,10 +217,13 @@ jobs:
         with:
           node-version: '22'
       - name: The resolver does not confuse ORION with the Simulator
+        if: ${{ !cancelled() }}
         run: node tests/dl-route-families.mjs
       - name: Legacy SENTRIX checks and downloads stay on the published IDENT row
+        if: ${{ !cancelled() }}
         run: node tests/dl-sentrix-fallback.mjs
       - name: The versions table stays inside the subrequest ceiling
+        if: ${{ !cancelled() }}
         # The test answers three things and this read them as two: 0 inside the ceiling, 1 over it, and
         # 3 could-not-run - it could not read the release feed, which on this account is usually the
         # shared API allowance rather than anything about the Worker. On 2026-12-12 a 403 there failed
@@ -236,21 +242,28 @@ jobs:
             *) exit "$rc" ;;
           esac
       - name: The aggregate route never answers 200 with a hole
+        if: ${{ !cancelled() }}
         run: node tests/dl-aggregate.mjs
       - name: A versioned name wins a tie, whatever order the assets arrive in
+        if: ${{ !cancelled() }}
         run: node tests/dl-asset-preference.mjs
       - name: A rebuild suffix is a build of the version, not part of it
+        if: ${{ !cancelled() }}
         run: node tests/dl-rebuild-suffix.mjs
       - name: /version reads the document, and costs one subrequest
+        if: ${{ !cancelled() }}
         run: node tests/dl-version-from-document.mjs
       - name: A withdrawal is honoured by the door, not only by the documents
+        if: ${{ !cancelled() }}
         # Measured 2026-12-21: every document said DATUM TV Android was withheld and /dl still answered
         # 302 to the withdrawn APK. This case asks for a withheld cell and for an ordinary one, so it
         # fails if the door hands out a withdrawn file and also if the rule becomes "refuse everything".
         run: node tests/dl-withheld-door.mjs
       - name: The /latest-against-/version table can say SAME before it is allowed to say DIFFER
+        if: ${{ !cancelled() }}
         run: python3 tools/release/dl-latest-parity.py --self-test
       - name: The correction rewrites the rule and nothing else, and refuses what it cannot read
+        if: ${{ !cancelled() }}
         run: python3 tests/dl-latest-parity-correction.py
 
   deploy:

@@ -51,6 +51,7 @@ jobs:
         with:
           ref: ${{ github.sha }}
       - name: The tree is the commit this run was created for
+        if: ${{ !cancelled() }}
         shell: bash
         run: |
           HEAD_SHA=$(git rev-parse HEAD)
@@ -63,23 +64,30 @@ jobs:
         with:
           node-version: '20'
       - name: Ask the worker about the products it must not confuse
+        if: ${{ !cancelled() }}
         run: node tests/dl-route-families.mjs
       - name: A person's first click never waits on the cross-check behind it
+        if: ${{ !cancelled() }}
         run: node tests/dl-cold-path-budget.mjs
       - name: Legacy SENTRIX checks and downloads stay on the published IDENT row
+        if: ${{ !cancelled() }}
         run: node tests/dl-sentrix-fallback.mjs
       - name: The versions table must stay well inside the subrequest ceiling
+        if: ${{ !cancelled() }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: node tests/dl-subrequest-budget.mjs
       - name: The aggregate route reads the feed once and never answers 200 with a hole
+        if: ${{ !cancelled() }}
         run: node tests/dl-aggregate.mjs
       # The duplicate-draft bug, as a test: a read that failed must never come back as "no release".
       # It failed on the code before the fix - 404 no_release on a feed whose second page 403'd - and
       # passes after, which is the only reason to believe the fix.
       - name: A refused read fails the route instead of rendering an empty feed
+        if: ${{ !cancelled() }}
         run: node tests/dl-refusal.mjs
       - name: A name alone is never a selection
+        if: ${{ !cancelled() }}
         # Two releases can carry the same file name with different bytes. The tag has to be in the
         # selection, in the cache and in every generated static rule, or a route picks by filename.
         run: node tests/dl-asset-binding.mjs
@@ -88,20 +96,24 @@ jobs:
       # publish the versioned name now and the old releases keep the unversioned one, so both shapes
       # can sit on one release and a coin toss is not an answer.
       - name: A versioned name wins a tie, whatever order the assets arrive in
+        if: ${{ !cancelled() }}
         run: node tests/dl-asset-preference.mjs
       # A rebuild is the same version built again: cortex-desktop-v5.87.1-r35 states 5.87.1 and sorts
       # after the plain build, instead of handing callers a version string that is not a version.
       - name: A rebuild suffix is a build of the version, not part of it
+        if: ${{ !cancelled() }}
         run: node tests/dl-rebuild-suffix.mjs
       # /version answers from the generated document instead of walking a feed past a thousand releases:
       # one subrequest, and the same row /versions.json carries.
       - name: /version reads the document, and costs one subrequest
+        if: ${{ !cancelled() }}
         run: node tests/dl-version-from-document.mjs
       # No shipped app may name the Worker host. The Worker answered 429 to every path twice this week
       # and every updater went dark with it, and an address compiled into an app cannot be changed from
       # the field: ORION was reading it while the comment above the constant said Pages. The rule has a
       # control - the step runs the scanner's own fixtures first, so a scanner that cannot fail is a red.
       - name: No updater names the Worker host
+        if: ${{ !cancelled() }}
         run: |
           node tests/updaters-never-name-the-worker.mjs --self-test
           node tests/updaters-never-name-the-worker.mjs

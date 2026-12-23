@@ -327,7 +327,7 @@
  },
  "dl-route-tests.yml": {
   "families": {
-   "hidden": 10,
+   "hidden": 0,
    "suites": 11
   }
  },
@@ -353,7 +353,7 @@
    "suites": 4
   },
   "tests": {
-   "hidden": 9,
+   "hidden": 0,
    "suites": 10
   }
  },
@@ -676,7 +676,7 @@
  "lucid-gate-tests.yml": {
   "gate-tests": {
    "hidden": 0,
-   "suites": 23
+   "suites": 24
   }
  },
  "lucid-i18n-key-nearmiss.yml": {
