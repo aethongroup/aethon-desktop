@@ -228,11 +228,15 @@ async function fetchOnce(url, timeoutMs = 20000) {
   const r = await fetch(url, {
     headers: { 'user-agent': UA, 'cache-control': 'no-cache', pragma: 'no-cache' },
     cache: 'no-store',
-    redirect: 'follow',
+    /* MANUAL, because a redirect IS the answer for a path the tree serves as a rule. Following it hides the
+       rule and compares the target's bytes with this path's file: measured 2026-12-23 on run 51379757816, all
+       fourteen version/orbit/* paths answered 302 to /version/orion/* and every one of them was reported as
+       "served other bytes". */
+    redirect: 'manual',
     signal: AbortSignal.timeout(Math.max(1000, timeoutMs)),
   });
   const body = Buffer.from(await r.arrayBuffer());
-  return { status: r.status, body };
+  return { status: r.status, body, location: r.headers.get('location') || '' };
 }
 
 /* The edge in front of a freshly deployed site answers the previous bytes for a few seconds. That is not
@@ -255,7 +259,7 @@ async function fetchUntil(url, want, { wait, interval, deadlineAt = Infinity, re
       continue;
     }
     const gotSha = sha256(got.body);
-    last = { attempt: i, attempts, status: got.status, sha: gotSha, bytes: got.body.length, head: got.body.toString('utf8').slice(0, 200) };
+    last = { attempt: i, attempts, status: got.status, sha: gotSha, bytes: got.body.length, head: got.body.toString('utf8').slice(0, 200), location: got.location };
     if (got.status === 200 && want !== null && gotSha === want) return { ...last, matched: true };
     if (i < attempts && Date.now() < deadlineAt) await new Promise((r) => setTimeout(r, Math.min(interval * 1000, Math.max(0, deadlineAt - Date.now()))));
   }
@@ -485,8 +489,8 @@ export async function run(o) {
        nine such paths were reported as "served with sha256 X and the reference carries Y", each retried for 60s,
        and those nine retries alone ate the 600s wall and left 97 files unread. The rule is named, counted, and
        not called a mismatch; a path that answers with a redirect is answering correctly. */
-    if (got.head && /^\s*Redirecting to \//i.test(got.head)) {
-      const to = (got.head.match(/Redirecting to (\S+)/) || [])[1] || 'another path';
+    if ((got.status >= 300 && got.status < 400) || (got.head && /^\s*Redirecting to \//i.test(got.head))) {
+      const to = got.location || (got.head.match(/Redirecting to (\S+)/) || [])[1] || 'another path';
       say(`RULE: ${s.path} is a redirect to ${to.replace(/\?.*$/, '')} - a rule in the tree, not a file the host carries`);
       rows.push({ path: s.path, kind: 'present', status: got.status, rule: true });
       rules += 1;
@@ -571,10 +575,12 @@ async function selfTest() {
   const late = new Map();
   const hits = new Map();
   const hang = new Set();
+  const redirects = new Map();
   const server = http.createServer((req, res) => {
     const raw = req.url.split('?')[0].replace(/^\//, '');
     const key = decodeURIComponent(raw);
     hits.set(key, (hits.get(key) || 0) + 1);
+    if (redirects.has(key)) { res.writeHead(302, { location: redirects.get(key) }); res.end('Redirecting to ' + redirects.get(key)); return; }
     if (hang.has(key)) { /* a socket that accepts and never answers: the shape that wedged the nur deploy */ return; }
     if (late.has(key)) {
       const { first, then } = late.get(key);
@@ -762,6 +768,16 @@ async function selfTest() {
   served.set('i18n/de.json', 'Redirecting to /version/orion/linux');
   beforeFrom({ 'i18n/de.json': 'f'.repeat(64) });
   await expect('a path the host answers with a redirect is a rule, not a wrong file', ['--base', base, '--manifest', before], 0, 'RULE: i18n/de.json is a redirect to /version/orion/linux');
+  serveAll();
+
+  /* 25. A REAL 302. Case 24 covers the host's redirect BODY; this is the status code the host actually sends,
+     and the difference matters: fetch follows a 302 by default, which is how fourteen paths compared the
+     target's bytes with their own file on 2026-12-23. */
+  serveAll();
+  redirects.set('i18n/de.json', '/version/orion/linux');
+  beforeFrom({ 'i18n/de.json': 'f'.repeat(64) });
+  await expect('a path the host answers 302 for is a rule, not a wrong file', ['--base', base, '--manifest', before], 0, 'RULE: i18n/de.json is a redirect to /version/orion/linux');
+  redirects.clear();
   serveAll();
 
   server.close();
