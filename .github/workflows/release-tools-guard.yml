@@ -1,0 +1,69 @@
+name: Release tools guard
+# A change under tools/release/ runs the generator before it can reach main.
+#
+# Written 2026-12-23 after two pushes in one day took the whole feed down with changes that a syntax check
+# would have passed: e88d420d3 declared a helper inside a block and called it from module scope, so every
+# generation died in decide with "ReferenceError: attachRetiredRecord is not defined" and no deploy,
+# generation or router change could land for the twenty minutes it took to notice from a downstream red.
+# node --check parses that file cleanly: the binding is simply absent at the call. Only running the thing
+# finds it, which is why the second step here is a real generation into a throwaway directory.
+#
+# It publishes nothing: --out sends the feed to /tmp and no deploy step exists in this workflow.
+on:
+  push:
+    paths:
+      - 'tools/release/**'
+  pull_request:
+    paths:
+      - 'tools/release/**'
+permissions:
+  contents: read
+concurrency:
+  group: release-tools-guard-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Name the files this change touches
+        run: |
+          set -eu
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            base="${{ github.event.pull_request.base.sha }}"
+          else
+            base="${{ github.event.before }}"
+          fi
+          if [ -z "$base" ] || [ "$base" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            echo "the base commit is not in this checkout, so the changed set cannot be named: checking every release tool instead"
+            git ls-files 'tools/release/*.mjs' 'tools/release/*.js' > /tmp/changed.txt
+          else
+            git diff --name-only "$base" "$GITHUB_SHA" -- 'tools/release/*.mjs' 'tools/release/*.js' > /tmp/changed.txt || true
+          fi
+          sed -i '/^$/d' /tmp/changed.txt
+          echo "changed files: $(wc -l < /tmp/changed.txt)"
+          cat /tmp/changed.txt
+      - name: node --check every changed file
+        run: |
+          set -eu
+          fail=0
+          while IFS= read -r f; do
+            [ -n "$f" ] || continue
+            if [ ! -f "$f" ]; then echo "deleted in this change: $f"; continue; fi
+            if node --check "$f"; then echo "OK syntax $f"; else echo "SYNTAX FAIL $f"; fail=1; fi
+          done < /tmp/changed.txt
+          exit $fail
+      - name: A dry generation, because a syntax pass cannot see a binding that is not there
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -eu
+          rm -rf /tmp/dry-feed && mkdir -p /tmp/dry-feed
+          node tools/release/derive-downloads.mjs --out /tmp/dry-feed
+          echo "the generator ran to the end into /tmp/dry-feed, and published nothing"
