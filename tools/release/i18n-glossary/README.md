@@ -29,3 +29,12 @@ came back as Wëllkomm (welcome), Azerbaijani Fog as Qırmızı (red), lb Nebula
 (birthday), az Snow as Səyahət (journey). Agreement between them was not evidence either -
 two of the three paths were machine values already in our own packs, so they agree by
 lineage. Independence has to mean a source that did not learn from the same place.
+
+## The product files that outrank the judge
+
+What is in this directory is research: terms found in a source, with the status of each, and `chosen: null`
+where nobody has decided yet. The rule the landing tool enforces is a different file, one per product, at
+`tools/release/<product>-i18n-glossary.json` - `nur-i18n-glossary.json`, `prism-i18n-glossary.json`. Add a
+term there, not here, when the point is that a cell must read a particular word: the land tool checks it
+before any cell is judged, audits the whole pack against it before writing it, and fails (exit 1) when a
+landed cell carries the term without its required rendering.

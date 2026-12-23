@@ -18,18 +18,26 @@
  *   - the model is named in the record and in the commit message, so the price of a cell is a fact and not a guess.
 
  * Usage:
- *   node tools/release/i18n-agree-land.mjs --readings /tmp/nurpack/two-route-de.jsonl --pack nur/de.json --locale de --out /tmp/landed/de.json --record /tmp/landed/de-record.json --message /tmp/landed/message.txt
+ *   node tools/release/i18n-agree-land.mjs --readings /tmp/nurpack/two-route-de.jsonl --pack nur/de.json --product nur --locale de --out /tmp/landed/de.json --record /tmp/landed/de-record.json --message /tmp/landed/message.txt
+ *   node tools/release/i18n-agree-land.mjs --audit i18n/de.json --product nur --locale de
  *   node tools/release/i18n-agree-land.mjs --selftest
- * Exit: 0 the pack was written; 3 nothing was read.
- */
+ * Exit: 0 the pack was written, or the audit was clean; 1 a landed cell breaks the rule it was landed under, so
+ *       nothing was written; 3 nothing was read.
+
+ * THE GLOSSARY IS ONE FILE PER PRODUCT: tools/release/<product>-i18n-glossary.json, one entry per source term with
+ * the rendering that is required, the ones that are forbidden, and the reason. It outranks the judge, it is checked
+ * before a cell is judged, and the whole pack is audited against it before it is written: a landed cell that
+ * carries a term without its required rendering is a red, not a cell quietly held. --product is therefore
+ * required - a default would apply one product's terms to another. */
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { pathToFileURL } from 'node:url';
+import { pathToFileURL, fileURLToPath } from 'node:url';
 import { placeholdersKept } from './i18n_roundtrip_prover.mjs';
 import { spend, LEDGER } from './ai-spend.mjs';
 
 const IS_PROGRAM = Boolean(process.argv[1]) && import.meta.url === pathToFileURL(process.argv[1]).href;
+const HERE = path.dirname(fileURLToPath(import.meta.url));
 const opt = (k, d) => { const i = process.argv.indexOf('--' + k); return i >= 0 ? process.argv[i + 1] : d; };
 const ENDPOINT = opt('endpoint') || 'https://datum-tr.aethongroup.workers.dev';
 const STUB = !!opt('endpoint') && !/^https:\/\/datum-tr\.aethongroup\.workers\.dev/.test(String(opt('endpoint')));
@@ -61,7 +69,7 @@ export function glossaryVerdict(glossary, source, candidate) {
   for (const entry of glossary) {
     const term = String(entry.term || '').toLowerCase();
     if (!term) continue;
-    const hit = new RegExp('(^|[^\\p{L}])' + term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '($|[^\\p{L}])', 'u').test(src);
+    const hit = termPattern(term).test(src);
     if (!hit) continue;
     const forbidden = (entry.forbidden || []).find((f) => cand.includes(String(f).toLowerCase()));
     if (forbidden) return { term: entry.term, why: 'glossary: "' + forbidden + '" is not the term; ' + (entry.why || '') };
@@ -72,9 +80,104 @@ export function glossaryVerdict(glossary, source, candidate) {
   return null;
 }
 
+function termPattern(term) {
+  return new RegExp('(^|[^\\p{L}])' + String(term).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '($|[^\\p{L}])', 'u');
+}
+
+/* Which glossary terms the source carries. Counted apart from the verdict, so a report can say how many landed
+   cells the rule actually covered instead of implying the whole pack was checked against it. */
+export function glossaryTermsIn(glossary, source) {
+  if (!Array.isArray(glossary)) return [];
+  const src = String(source).toLowerCase();
+  return glossary.filter((e) => e && e.term && termPattern(String(e.term).toLowerCase()).test(src)).map((e) => e.term);
+}
+
+export class GlossaryInvalid extends Error {}
+
+/* ONE FILE PER PRODUCT, at tools/release/<product>-i18n-glossary.json, so a term is added by editing one file and
+   nothing else - the shape prism's invariant-token glossary already has. Every entry is checked before a single
+   cell is judged: an entry with no reason, a term listed twice, or a rendering that is both required and forbidden
+   is a defect in the rule, and a rule that cannot say why it refused is a rule nobody can argue with. */
+export function loadGlossary({ product, locale, file } = {}) {
+  const p = String(product || '').toLowerCase();
+  if (!p) throw new GlossaryInvalid('no product was named, so there is no glossary file to find; a default product would apply one product\'s terms to another');
+  const wanted = file || path.join(HERE, p + '-i18n-glossary.json');
+  if (!fs.existsSync(wanted)) return { entries: [], file: null, wanted, note: `no glossary file for ${p} (${wanted} does not exist), so this batch lands with no domain rule` };
+  let raw;
+  try { raw = JSON.parse(fs.readFileSync(wanted, 'utf8')); } catch (e) { throw new GlossaryInvalid(`${wanted} is not JSON: ${e.message}`); }
+  if (!raw || typeof raw !== 'object' || !raw.locales || typeof raw.locales !== 'object') {
+    return { entries: [], file: wanted, note: `${wanted} has no "locales" block, so it is not a per-locale rendering rule (the invariant-token glossary is a different check); no domain rule was applied` };
+  }
+  const list = raw.locales[locale];
+  if (!Array.isArray(list)) return { entries: [], file: wanted, note: `${wanted} carries no entries for ${locale}, so this batch lands with no domain rule in that language` };
+  const seen = new Map();
+  list.forEach((e, i) => {
+    const where = `${wanted} locales.${locale}[${i}]`;
+    if (!e || typeof e !== 'object') throw new GlossaryInvalid(`${where} is not an entry`);
+    const term = String(e.term || '').trim();
+    if (!term) throw new GlossaryInvalid(`${where} has no term`);
+    if (!String(e.why || '').trim()) throw new GlossaryInvalid(`${where} ("${term}") has no reason; an entry that cannot say why it refused is a refusal nobody can argue with`);
+    if (seen.has(term.toLowerCase())) throw new GlossaryInvalid(`${where} ("${term}") repeats the entry at [${seen.get(term.toLowerCase())}], so the second rule would silently win`);
+    seen.set(term.toLowerCase(), i);
+    if (!Array.isArray(e.required)) throw new GlossaryInvalid(`${where} ("${term}") has no "required" list; use [] to hold every cell with this term until a person fills it in`);
+    for (const r of e.required) if (!String(r || '').trim()) throw new GlossaryInvalid(`${where} ("${term}") lists an empty required rendering`);
+    const forb = e.forbidden == null ? [] : e.forbidden;
+    if (!Array.isArray(forb)) throw new GlossaryInvalid(`${where} ("${term}") has a "forbidden" that is not a list`);
+    for (const f of forb) if (!String(f || '').trim()) throw new GlossaryInvalid(`${where} ("${term}") lists an empty forbidden rendering`);
+    const both = e.required.find((r) => forb.some((f) => String(f).toLowerCase() === String(r).toLowerCase()));
+    if (both) throw new GlossaryInvalid(`${where} ("${term}") requires and forbids "${both}", so no cell with this term could ever pass`);
+  });
+  return { entries: list, file: wanted, note: `${list.length} term(s) from ${wanted}` };
+}
+
+/* THE AUDIT IS A RED, NOT A SKIP. The verdict refuses a candidate before it lands; a refused cell stays English and
+   is counted, which is a hold and not a failure. This is the other direction: the pack already carries a
+   translation for a cell whose source has a glossary term, and that translation does not match the required
+   rendering. It happens when a term is added after a cell landed, when a pack arrives from another route, or when
+   a cell was edited by hand. Landing that silently would make the glossary a suggestion, so the run fails and the
+   pack is not written. An English cell is not a red: it is the hold the rule asks for, and it is counted. */
+export function auditPack(glossary, pack, locale) {
+  const res = { cells: 0, translated: 0, english: 0, with_term: 0, violations: [] };
+  for (const [key, value] of Object.entries(pack || {})) {
+    if (key.startsWith('_')) continue;   /* a _ key is metadata: never a string, never counted */
+    res.cells += 1;
+    if (typeof value !== 'string') { res.violations.push({ key, value, kind: 'not-a-string', why: 'the cell is not a string' }); continue; }
+    if (value.trim() === key.trim()) { res.english += 1; continue; }
+    res.translated += 1;
+    if (glossaryTermsIn(glossary, key).length) res.with_term += 1;
+    const gl = glossaryVerdict(glossary, key, value);
+    if (gl) { res.violations.push({ key, value, kind: 'glossary', term: gl.term, why: gl.why }); continue; }
+    /* A landed cell must still pass the gate it was landed under, and keep the source's shape: the space a
+       fragment carries and the mark it ends with are part of the string the app joins to a number. */
+    const gate = structural(key, value, locale);
+    if (gate) { res.violations.push({ key, value, kind: 'structural', why: gate }); continue; }
+    const shape = shapeOf(key, value);
+    if (shape) res.violations.push({ key, value, kind: 'shape', why: shape });
+  }
+  return res;
+}
+
+/* The source's own spacing and terminal mark, as a check rather than a repair: restoreShape fixes these on the way
+   in, and this proves the pack carries them. A fragment like ' days' that lost its leading space reads as '5Tage'
+   once the app joins it to a number, and no other check looks at whitespace. */
+export function shapeOf(source, value) {
+  if (typeof source !== 'string' || typeof value !== 'string') return null;
+  const lead = (s) => /^\s/.test(s);
+  const trail = (s) => /\s$/.test(s);
+  if (lead(source) !== lead(value)) return 'leading-space-' + (lead(source) ? 'lost' : 'added');
+  if (trail(source) !== trail(value)) return 'trailing-space-' + (trail(source) ? 'lost' : 'added');
+  const mark = (s) => { const t = String(s).trim(); if (/\.\.\.$/.test(t)) return '\u2026'; const m = t.match(/([.!?:\u2026])["') \]]?$/); return m ? m[1] : ''; };
+  /* "..." and "\u2026" are the same mark typed two ways: the rule is that the mark is kept, not which codepoint the
+     engine chose, and a red nobody can clear without re-translating the cell is a red that gets baselined. */
+  const want = mark(source), got = mark(value);
+  if (want && want !== got) return 'terminal-mark-' + want + '-to-' + (got || 'none');
+  /* A mark with no space after it: 'Verbindung.Der' is a lost space, not a typographic choice. */
+  if (/[.!?\u2026][\p{L}]/u.test(value)) return 'no-space-after-mark';
+  return null;
+}
+
 /* The source's own spacing and terminal mark, restored when the door dropped them. Never invents a character the
-   source does not have. */
-export function restoreShape(source, candidate) {
+   source does not have. */export function restoreShape(source, candidate) {
   const lead = (source.match(/^\s+/) || [''])[0];
   const trail = (source.match(/\s+$/) || [''])[0];
   let core = String(candidate).trim();
@@ -103,19 +206,56 @@ async function judge(source, candidate, locale) {
   } catch (e) { return { available: null, error: e.message }; }
 }
 
+/* The same audit as its own command, so a pack landed by anything can be measured, and so the check a product's
+   pack commit runs costs no neurons: --audit i18n/de.json --product nur --locale de. Exit 0 clean, 1 a violation,
+   3 when it read no cell. */
+function auditMain() {
+  const raw = opt('audit');
+  const named = (raw && !String(raw).startsWith('--') ? String(raw) : (opt('pack') || '')).split(',').map((s) => s.trim()).filter(Boolean);
+  if (!named.length) { console.error('COULD-NOT-RUN: --audit named no pack file, so nothing was read'); process.exit(3); }
+  const product = String(opt('product') || '').toLowerCase();
+  let glossary = [], glossaryFile = null, glossaryNote = '';
+  try {
+    const g = loadGlossary({ product, locale: opt('locale') || '', file: opt('glossary') });
+    glossary = g.entries; glossaryFile = g.file; glossaryNote = g.note;
+  } catch (e) { console.error('COULD-NOT-RUN: ' + e.message); process.exit(3); }
+  /* AN AUDIT WITH NO RULE IS NOT A PASS. If the product has no glossary file, or the file has no entries for this
+     language, the pack was measured against nothing, and exit 3 says that instead of a green tick over an
+     unchecked pack. */
+  if (!glossary.length) { console.error(`COULD-NOT-RUN: no rule was applied to this pack - ${glossaryNote}; this is not a pass`); process.exit(3); }
+  let files = 0, cells = 0, violations = 0;
+  for (const f of named) {
+    if (!fs.existsSync(f)) { console.error(`COULD-NOT-RUN: ${f} is not readable, so this is not a pass`); process.exit(3); }
+    const locale = opt('locale') || path.basename(f).replace(/\.json$/, '');
+    let pack; try { pack = JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { console.error(`COULD-NOT-RUN: ${f} is not JSON: ${e.message}`); process.exit(3); }
+    files += 1;
+    const g = glossaryFile ? loadGlossary({ product, locale, file: glossaryFile }).entries : glossary;
+    const a = auditPack(g, pack, locale);
+    cells += a.cells;
+    console.log(`${f}: ${a.cells} cell(s), ${a.translated} translated, ${a.english} English, ${a.with_term} covered by a glossary term`);
+    for (const v of a.violations) { violations += 1; console.log(`FAIL ${v.kind} ${locale} ${JSON.stringify(v.key)} -> ${JSON.stringify(v.value)}${v.term ? ' [term: ' + v.term + ']' : ''}: ${v.why}`); }
+  }
+  console.log(`read ${files} file(s) of ${named.length} named, ${cells} cell(s); glossary: ${glossaryNote}`);
+  if (!cells) { console.error('COULD-NOT-RUN: the pack(s) held no cell, so nothing was measured'); process.exit(3); }
+  console.log(violations ? `VERDICT FAIL [glossary audit]: ${violations} cell(s)` : 'VERDICT PASS [glossary audit]: every landed cell matches its rule');
+  process.exit(violations ? 1 : 0);
+}
+
 async function main() {
+  if (process.argv.includes('--audit')) return auditMain();
   const readingsFile = opt('readings'); const packFile = opt('pack'); const locale = opt('locale') || 'de';
   const outFile = opt('out'); const recordFile = opt('record'); const messageFile = opt('message');
   for (const [flag, v] of [['--readings', readingsFile], ['--pack', packFile]]) if (!v || !fs.existsSync(v)) { console.error(`COULD-NOT-RUN: ${flag} ${v || '(none)'} was not readable`); process.exit(3); }
-  /* The glossary for this product and locale, if the fleet has one. Absent means no domain rule for this pair,
-     which is said in the summary rather than assumed to be fine. */
-  const product = (opt('product') || 'nur').toLowerCase();
-  let glossary = null;
+  /* The glossary is one file per product. Absent means no domain rule for this product, which is said in the
+     summary and in the commit message rather than assumed to be fine; a malformed entry stops the run, because a
+     rule that cannot be read is not a rule that passed. */
+  const product = String(opt('product') || '').toLowerCase();
+  let glossary = [], glossaryFile = null, glossaryNote = '';
   try {
-    const g = JSON.parse(fs.readFileSync(opt('glossary') || 'tools/release/i18n-glossary.json', 'utf8'));
-    glossary = (g.products && g.products[product] && g.products[product][locale]) || [];
-  } catch { glossary = []; }
-  console.log(`glossary: ${glossary.length} term(s) for ${product}/${locale}`);
+    const g = loadGlossary({ product, locale, file: opt('glossary') });
+    glossary = g.entries; glossaryFile = g.file; glossaryNote = g.note;
+  } catch (e) { console.error('COULD-NOT-RUN: ' + e.message); process.exit(3); }
+  console.log(`glossary: ${glossary.length} term(s) for ${product || '(no product named)'}/${locale} - ${glossaryNote}`);
   const readings = new Map();
   for (const line of fs.readFileSync(readingsFile, 'utf8').split('\n')) { if (!line.trim()) continue; try { const r = JSON.parse(line); readings.set(r.string, r); } catch { /* a torn line is skipped and reported by the count below */ } }
   const pack = JSON.parse(fs.readFileSync(packFile, 'utf8'));
@@ -135,6 +275,15 @@ async function main() {
     if (record[key]) continue;
     if (fresh >= limit) { console.log(`limit reached: ${fresh} cell(s) decided this pass, the rest continue next run`); break; }
     fresh += 1;
+    /* A SOURCE THAT IS THE TERM ITSELF takes the glossary's required rendering. The entry already decided it, with
+       a reason, and asking the door again only gives an engine a chance to disagree with a decision a person made:
+       measured on the de pack, 'Reciter' came back as 'Vorleser' (a reader) and 'Verse' as 'Verse' (the plural of a
+       singular label) while the glossary said Rezitator and Vers. No judge call, because there is nothing to judge. */
+    const exact = glossary.find((e) => String(e.term).trim().toLowerCase() === key.trim().toLowerCase() && Array.isArray(e.required) && e.required.length === 1);
+    if (exact) {
+      const v = restoreShape(key, exact.required[0]);
+      if (!structural(key, v, locale)) { out[key] = v; record[key] = { decision: 'shipped', how: 'glossary: the source is the term itself, so its required rendering ships', value: v, gate: 'clean' }; shipped += 1; continue; }
+    }
     const r = readings.get(key);
     if (!r || (r.m2m == null && r.instruct == null)) { out[key] = key; record[key] = { decision: 'english', why: 'no reading' }; reasons['no reading'] = (reasons['no reading'] || 0) + 1; english += 1; noReading += 1; continue; }
     const a = r.m2m == null ? null : restoreShape(key, r.m2m);
@@ -170,6 +319,17 @@ async function main() {
     if (chosen) { out[key] = chosen.value; record[key] = { decision: 'shipped', how: 'judge accepted the ' + chosen.route + ' reading', value: chosen.value, verdicts }; shipped += 1; }
     else { out[key] = key; record[key] = { decision: 'english', why: 'no reading passed the judge and the gate', verdicts }; reasons['no reading passed the judge and the gate'] = (reasons['no reading passed the judge and the gate'] || 0) + 1; english += 1; }
   }
+  /* THE AUDIT RUNS BEFORE THE WRITE, and it is a red. A pack that already carries a translation the glossary
+     refuses - a term added after the cell landed, a cell edited by hand, a pack from another route - must not be
+     written again as if it were fine. Held-English cells are not violations: they are the hold the rule asks for. */
+  const audit = auditPack(glossary, out, locale);
+  if (audit.violations.length) {
+    console.error(`GLOSSARY RED: ${audit.violations.length} landed cell(s) of ${audit.cells} in this pack do not match the rule they were landed under`);
+    for (const v of audit.violations.slice(0, 60)) console.error(`  ${v.kind} ${JSON.stringify(v.key)} -> ${JSON.stringify(v.value)}${v.term ? ' [term: ' + v.term + ']' : ''}: ${v.why}`);
+    if (audit.violations.length > 60) console.error(`  ... and ${audit.violations.length - 60} more`);
+    console.error('nothing was written: fix those cells, or hold them English, before this pack is landed');
+    process.exit(1);
+  }
   if (outFile) { fs.mkdirSync(path.dirname(outFile), { recursive: true }); fs.writeFileSync(outFile, JSON.stringify(out, null, 1) + '\n'); }
   /* Counted from the record, so a resumed pass reports the whole pack rather than the slice it just did. */
   shipped = Object.values(record).filter((r) => r.decision === 'shipped').length;
@@ -182,7 +342,9 @@ async function main() {
   const priorFree = (prior && prior.summary && prior.summary.shipped_without_judge) || 0;
   const summary = { locale, cells: keys.length, shipped, english, no_reading: noReading,
     judge_calls: priorCalls + judged, judge_calls_this_pass: judged,
-    shipped_without_judge: priorFree + agreedFree, judge_model: JUDGE_MODEL, reasons };
+    shipped_without_judge: priorFree + agreedFree, judge_model: JUDGE_MODEL, reasons,
+    glossary: { product, file: glossaryFile, terms: glossary.length, note: glossaryNote,
+      audit: { cells: audit.cells, translated: audit.translated, english: audit.english, with_term: audit.with_term, violations: 0 } } };
   if (recordFile) { fs.mkdirSync(path.dirname(recordFile), { recursive: true }); fs.writeFileSync(recordFile, JSON.stringify({ summary, cells: record }, null, 1) + '\n'); }
   console.log(`shipped ${shipped}, kept English ${english} (${noReading} with no reading), judge calls ${judged}, shipped without a judge ${agreedFree}, model ${JUDGE_MODEL}`);
   for (const [why, n] of Object.entries(reasons)) console.log(`  ${n} x ${why}`);
@@ -192,6 +354,9 @@ async function main() {
       '',
       `cells: ${keys.length}; shipped ${shipped}; kept English ${english}`,
       `judge: ${JUDGE_MODEL}, ${summary.judge_calls} call(s) in total; ${summary.shipped_without_judge} cell(s) shipped on identical routes without a judge call`,
+      glossary.length
+        ? `glossary: ${glossary.length} term(s) for ${product}/${locale} from ${path.relative(process.cwd(), glossaryFile)}; audit of the written pack: 0 violation(s), ${audit.with_term} landed cell(s) covered by a term`
+        : `glossary: none for ${product}/${locale} (${glossaryNote}), so no domain rule was applied to this batch`,
       'gate: placeholders and brace tokens identical to the English, no English left, script and length checked,',
       '      source spacing and terminal mark restored from the source where the door dropped them',
       '',
@@ -206,7 +371,8 @@ function selftest() {
   const ok = (c, m) => { if (!c) { console.error('FAIL: ' + m); process.exit(1); } console.log('ok: ' + m); };
   ok(structural('Next page', 'Nächste Seite', 'de') === null, 'a clean German rendering passes the gate');
   ok(structural('Next page', 'Next page', 'de') === 'still-english', 'English left behind is refused');
-  const gl = [{ term: 'Reciters', required: ['Rezitatoren'], forbidden: ['Rektoren', 'Vortragende'], why: 'reciters' }];
+  const gl = [{ term: 'Reciters', required: ['Rezitatoren'], forbidden: ['Rektoren', 'Vortragende'], why: 'reciters' },
+              { term: 'reciter', required: ['Rezitator'], forbidden: ['Vorleser', 'Leser', 'Rektor'], why: 'the singular, which the picker uses' }];
   ok(glossaryVerdict(gl, 'Reciters and sources', 'Vortragende und Quellen') !== null, 'a glossary term carried as the wrong word is refused whatever the judge says');
   ok(glossaryVerdict(gl, 'Reciters and sources', 'Rezitatoren und Quellen') === null, 'the required rendering passes the glossary');
   ok(glossaryVerdict(gl, 'Next page', 'Nächste Seite') === null, 'a cell without the term is not touched by the glossary');
@@ -218,18 +384,62 @@ function selftest() {
   ok(restoreShape('Ready', 'Bereit') === 'Bereit', 'nothing is invented for a source with no mark');
   const dir = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'land-'));
   const rd = path.join(dir, 'r.jsonl'); const pk = path.join(dir, 'de.json');
-  fs.writeFileSync(pk, JSON.stringify({ 'Next page': 'Next page', 'Save': 'Save', 'Gone': 'Gone' }));
+  const glf = path.join(dir, 'nur-i18n-glossary.json');
+  fs.writeFileSync(glf, JSON.stringify({ _note: 'test', locales: { de: gl } }));
+  fs.writeFileSync(pk, JSON.stringify({ 'Next page': 'Next page', 'Save': 'Save', 'Gone': 'Gone', ' days': ' days', 'Reciter': 'Reciter' }));
   fs.writeFileSync(rd, [
     JSON.stringify({ string: 'Next page', m2m: 'Nächste Seite', instruct: 'Nächste Seite', differs: false }),
     JSON.stringify({ string: 'Save', m2m: 'Speichern', instruct: 'Sichern', differs: true }),
   ].join('\n') + '\n');
-  const r = spawnSync(process.execPath, [process.argv[1], '--readings', rd, '--pack', pk, '--locale', 'de', '--out', path.join(dir, 'out.json'), '--endpoint', 'http://127.0.0.1:9'], { encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [process.argv[1], '--readings', rd, '--pack', pk, '--product', 'nur', '--glossary', glf, '--locale', 'de', '--out', path.join(dir, 'out.json'), '--endpoint', 'http://127.0.0.1:9'], { encoding: 'utf8' });
   const outPack = JSON.parse(fs.readFileSync(path.join(dir, 'out.json'), 'utf8'));
   ok(outPack['Next page'] === 'Nächste Seite', 'identical routes with a clean gate ship without any judge call');
   ok(outPack['Gone'] === 'Gone', 'a cell with no reading stays English');
-  ok(/shipped 1, kept English 2/.test(r.stdout), 'the summary counts shipped and English cells');
+  ok(/shipped 2, kept English 3/.test(r.stdout), 'the summary counts shipped and English cells');
+  ok(outPack['Reciter'] === 'Rezitator', 'a source that is the term itself ships the required rendering, with no reading and no judge call');
+
+  /* THE GLOSSARY IS A FILE PER PRODUCT, and a defect in the file stops the run instead of being skipped. */
+  const missing = loadGlossary({ product: 'orbit', file: path.join(dir, 'orbit-i18n-glossary.json') });
+  ok(missing.entries.length === 0 && /does not exist/.test(missing.note), 'a product with no glossary file says so by name, and applies no rule');
+  ok(/no product was named/.test((() => { try { loadGlossary({ locale: 'de' }); return ''; } catch (e) { return e.message; } })()), 'a run with no product named is refused rather than defaulted');
+  const bad = (obj) => { const f = path.join(dir, 'bad-i18n-glossary.json'); fs.writeFileSync(f, JSON.stringify(obj)); try { loadGlossary({ product: 'bad', locale: 'de', file: f }); return ''; } catch (e) { return e.message; } };
+  ok(/has no reason/.test(bad({ locales: { de: [{ term: 'Reciters', required: ['Rezitatoren'], why: '' }] } })), 'an entry with an empty reason is refused');
+  ok(/repeats the entry/.test(bad({ locales: { de: [{ term: 'verse', required: ['Vers'], why: 'x' }, { term: 'Verse', required: ['Verse'], why: 'y' }] } })), 'two entries for one term are refused');
+  ok(/requires and forbids/.test(bad({ locales: { de: [{ term: 'verse', required: ['Vers'], forbidden: ['Vers'], why: 'x' }] } })), 'an entry that requires and forbids the same rendering is refused');
+  ok(/no "required" list/.test(bad({ locales: { de: [{ term: 'verse', why: 'x' }] } })), 'an entry with no required list is refused instead of holding every cell');
+  const tokenFile = path.join(dir, 'token-i18n-glossary.json');
+  fs.writeFileSync(tokenFile, JSON.stringify({ strings: { 'TikTok hook': { must: ['tiktok'], why: 'x' } } }));
+  ok(/no "locales" block/.test(loadGlossary({ product: 'prism', locale: 'de', file: tokenFile }).note), 'a glossary in the invariant-token shape is named as a different check, not silently treated as no rule');
+
+  /* THE AUDIT: a landed cell that breaks its rule is a red; an English cell is the hold the rule asks for. */
+  const audit = auditPack(gl, { 'Reciters and sources': 'Vortragende und Quellen', 'Next page': 'Nächste Seite', 'Save': 'Save', '_meta': 'x', ' days': 'Tage' }, 'de');
+  ok(audit.violations.length === 2, 'the audit finds exactly the two broken cells: the glossary term and the lost leading space');
+  ok(audit.violations.some((v) => v.kind === 'glossary') && audit.violations.some((v) => v.kind === 'shape'), 'and it names which rule each one broke');
+  ok(audit.english === 1 && audit.cells === 4, 'the English cell is counted as a hold, and a _ key is not a cell');
+  ok(auditPack(gl, { 'Reciters and sources': 'Rezitatoren und Quellen' }, 'de').violations.length === 0, 'a pack that matches its rule audits clean');
+
+  /* END TO END: a pack already carrying a refused translation is not written again. */
+  const priorOut = path.join(dir, 'prior.json'); const priorRec = path.join(dir, 'prior-record.json');
+  fs.writeFileSync(priorOut, JSON.stringify({ 'Reciters and sources': 'Vortragende und Quellen' }));
+  fs.writeFileSync(priorRec, JSON.stringify({ summary: { judge_calls: 1, shipped_without_judge: 0 }, cells: { 'Reciters and sources': { decision: 'shipped', value: 'Vortragende und Quellen' } } }));
+  const r2 = spawnSync(process.execPath, [process.argv[1], '--readings', rd, '--pack', pk, '--product', 'nur', '--glossary', glf, '--locale', 'de', '--limit', '1', '--out', priorOut, '--record', priorRec, '--endpoint', 'http://127.0.0.1:9'], { encoding: 'utf8' });
+  ok(r2.status === 1 && /GLOSSARY RED/.test(r2.stderr), 'a landed cell that breaks the glossary stops the run with a red');
+  ok(JSON.parse(fs.readFileSync(priorOut, 'utf8'))['Reciters and sources'] === 'Vortragende und Quellen', 'and the pack on disk is left exactly as it was, not written over');
+
+  /* THE AUDIT AS ITS OWN COMMAND: 0 clean, 1 a violation, 3 nothing read. */
+  const clean = path.join(dir, 'clean.json'); fs.writeFileSync(clean, JSON.stringify({ 'Next page': 'Nächste Seite', 'Save': 'Save' }));
+  const empty = path.join(dir, 'empty.json'); fs.writeFileSync(empty, JSON.stringify({}));
+  const a1 = spawnSync(process.execPath, [process.argv[1], '--audit', clean, '--product', 'nur', '--glossary', glf, '--locale', 'de'], { encoding: 'utf8' });
+  ok(a1.status === 0 && /read 1 file\(s\) of 1 named/.test(a1.stdout), 'the audit command passes a clean pack and says how many files it read');
+  const a2 = spawnSync(process.execPath, [process.argv[1], '--audit', priorOut, '--product', 'nur', '--glossary', glf, '--locale', 'de'], { encoding: 'utf8' });
+  ok(a2.status === 1, 'the audit command fails a pack that breaks its rule');
+  const a3 = spawnSync(process.execPath, [process.argv[1], '--audit', empty, '--product', 'nur', '--glossary', glf, '--locale', 'de'], { encoding: 'utf8' });
+  ok(a3.status === 3, 'the audit command exits 3 when the pack held no cell');
+  const a4 = spawnSync(process.execPath, [process.argv[1], '--audit', clean, '--product', 'nur', '--glossary', glf, '--locale', 'fr'], { encoding: 'utf8' });
+  ok(a4.status === 3 && /no rule was applied/.test(a4.stderr), 'an audit in a language the glossary does not cover exits 3 instead of passing an unchecked pack');
+
   fs.rmSync(dir, { recursive: true, force: true });
-  console.log('self-test passed: the gate refuses English, a dropped placeholder, the wrong script and the wrong length; the shape is restored from the source; identical routes ship free; a cell with no reading stays English');
+  console.log('self-test passed: the gate refuses English, a dropped placeholder, the wrong script and the wrong length; the shape is restored from the source; identical routes ship free; a cell with no reading stays English; a glossary entry with no reason, a repeated term or a self-contradicting rendering stops the run; a landed cell that breaks its rule is a red and the pack is not written; the audit command exits 0, 1 and 3 for clean, broken and empty');
 }
 
 if (IS_PROGRAM) { if (process.argv.includes('--selftest')) selftest(); else main(); }

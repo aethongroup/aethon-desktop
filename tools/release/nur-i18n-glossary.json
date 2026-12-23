@@ -1,0 +1,21 @@
+{
+ "_note": "The domain terms that outrank the meaning judge, one file per product, one entry per English source term. Anyone may add an entry: add the term, the rendering this language requires, the renderings it forbids, and the reason. A cell whose source carries a term must carry a required rendering and none of the forbidden ones, whatever the judge says - measured 2026-12-23, the judge rejected m2m's 'Rektoren und Quellen' for 'Reciters and sources' with the right reason and then accepted the other route's 'Vortragende und Quellen', which is speakers, not reciters, and it passed 'Download auf Verse gestoppt' as 'nothing differs'. A term that slips into a landed cell anyway is a red in the land tool's audit, not a cell quietly held.",
+ "_rule": "The term is matched on the source, case-insensitively, as a whole word; required and forbidden are matched in the candidate case-insensitively, as substrings, so an inflected form of a required rendering passes and an inflected form of a forbidden one fails. An entry with an empty required list holds every cell carrying the term until a person fills it in. An entry with no reason is refused by the loader: a rule that cannot say why it refused is a rule nobody can argue with.",
+ "product": "nur",
+ "locales": {
+  "de": [
+   {"term": "Reciters", "required": ["Rezitatoren"], "forbidden": ["Rektoren", "Vortragende"], "why": "a reciter of the Quran is a Rezitator; Rektoren are rectors and Vortragende are speakers"},
+   {"term": "reciter", "required": ["Rezitator"], "forbidden": ["Rektor", "Vortragender", "Sprecher"], "why": "the singular of the same term, which the picker and the 'Recitation by ' label use"},
+   {"term": "recitation", "required": ["Rezitation"], "forbidden": ["Vortrag", "Lesung"], "why": "the app's own noun for a recitation"},
+   {"term": "verse", "required": ["Vers"], "forbidden": ["Strophe"], "why": "a Quran verse is a Vers; a Strophe is a stanza of poetry"},
+   {"term": "verses", "required": ["Verse"], "forbidden": ["Strophen"], "why": "the plural the app shows beside a number"},
+   {"term": "surah", "required": ["Sure"], "forbidden": ["Surah", "Kapitel"], "why": "German uses Sure for a surah"},
+   {"term": "surahs", "required": ["Suren"], "forbidden": ["Surahs", "Kapitel"], "why": "the plural"},
+   {"term": "tafsir", "required": ["Tafsir"], "forbidden": [], "why": "a transliterated term of art, not a word to translate"},
+   {"term": "tajweed", "required": ["Tajweed"], "forbidden": [], "why": "a transliterated term of art"},
+   {"term": "dhikr", "required": ["Dhikr"], "forbidden": [], "why": "a transliterated term of art"},
+   {"term": "mushaf", "required": ["Mushaf"], "forbidden": [], "why": "a transliterated term of art"},
+   {"term": "stopped at verse", "required": ["Vers"], "forbidden": ["auf Verse"], "why": "the resume label reads 'bei Vers' in German, never 'auf Verse'"}
+  ]
+ }
+}
