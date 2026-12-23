@@ -78,9 +78,20 @@ public final class NativeRoot extends FrameLayout {
         content.setOnApplyWindowInsetsListener(new OnApplyWindowInsetsListener() {
             @Override public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
                 int t = 0, b = 0, l = 0, r = 0;
+                /* THE KEYBOARD IS AN INSET LIKE ANY OTHER, AND IT WAS NOT BEING COUNTED. Measured 2026-12-23
+                   on the native entry screen (frames run 51290281643): with the keyboard open the card ran
+                   under it and "Enter the room" was cut in half at the bottom edge, so the primary action of
+                   the first screen a student meets could not be pressed without dismissing the keyboard. The
+                   window is adjustResize, but this listener returned systemBars() only, so the padding never
+                   grew with the IME and the ScrollView had nothing to scroll against.
+                   It is fixed here, once, for every screen: a screen that adds a field gets this without
+                   knowing it exists, which is the only way a class of defect stays fixed as screens are
+                   added. The legacy branch below has no IME type to ask for, and there the window resize is
+                   the whole mechanism. */
                 if (Build.VERSION.SDK_INT >= 30) {
                     android.graphics.Insets i = insets.getInsets(
-                            WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                            WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout()
+                                    | WindowInsets.Type.ime());
                     t = i.top; b = i.bottom; l = i.left; r = i.right;
                 } else {
                     t = insets.getSystemWindowInsetTop();

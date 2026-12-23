@@ -123,16 +123,30 @@ jobs:
             adb shell input text "saeed"
             python3 tools/android/tap-text.py "field:pin" || echo "note: no \"field:pin\" on this screen - the frame beside this line shows what was"
             adb shell input text "1234"
-            python3 tools/android/tap-text.py "حساب جديد" || echo "note: no \"حساب جديد\" on this screen - the frame beside this line shows what was"
+            # The app follows the device locale, and the emulator is English: measured 2026-12-23 on run
+            # 51290281643, where every Arabic label missed and five frames were the same entry screen.
+            # Each control is asked for in both languages, Arabic first because that is the app he uses.
+            python3 tools/android/tap-text.py "حساب جديد" || python3 tools/android/tap-text.py "New account" || echo "note: neither \"حساب جديد\" nor \"New account\" is on this screen - the frame beside this line shows what was"
             sleep 4
             # Take the screen whatever it is before asking for the next label: on run 49637754243 the harness
             # went looking for the subjects label and found nothing, and with no frame of the moment after the
             # create tap there was no way to tell a refused account from a screen that never moved.
             adb exec-out screencap -p > frames/1-after-create.png
+            # THE KEYBOARD CASE, TAKEN ON PURPOSE. The card used to run under the keyboard with "Enter the room"
+            # cut in half; this frame is the one that proves the IME inset and the button being whole.
+            python3 tools/android/tap-text.py "field:pin" || true
+            sleep 2
+            adb exec-out screencap -p > frames/1b-keyboard.png
             timeout 60 adb logcat -d > frames/logcat-after-create.txt || true
-            python3 tools/android/tap-text.py "الدروس" || echo "note: no \"الدروس\" on this screen - the frame beside this line shows what was"
+            # The app follows the device locale, and the emulator is English: measured 2026-12-23 on run
+            # 51290281643, where every Arabic label missed and five frames were the same entry screen.
+            # Each control is asked for in both languages, Arabic first because that is the app he uses.
+            python3 tools/android/tap-text.py "الدروس" || python3 tools/android/tap-text.py "Lessons" || echo "note: neither \"الدروس\" nor \"Lessons\" is on this screen - the frame beside this line shows what was"
             sleep 1
-            python3 tools/android/tap-text.py "الانجليزي" || echo "note: no \"الانجليزي\" on this screen - the frame beside this line shows what was"
+            # The app follows the device locale, and the emulator is English: measured 2026-12-23 on run
+            # 51290281643, where every Arabic label missed and five frames were the same entry screen.
+            # Each control is asked for in both languages, Arabic first because that is the app he uses.
+            python3 tools/android/tap-text.py "الانجليزي" || python3 tools/android/tap-text.py "English" || echo "note: neither \"الانجليزي\" nor \"English\" is on this screen - the frame beside this line shows what was"
             sleep 1
             python3 tools/android/tap-text.py "Hello" || echo "note: no \"Hello\" on this screen - the frame beside this line shows what was"
             sleep 1
@@ -141,12 +155,21 @@ jobs:
             python3 tools/android/tap-text.py "am" || echo "note: no \"am\" on this screen - the frame beside this line shows what was"
             sleep 1
             adb exec-out screencap -p > frames/3-exercise-marked.png
-            python3 tools/android/tap-text.py "الإعدادات" || echo "note: no \"الإعدادات\" on this screen - the frame beside this line shows what was"
+            # The app follows the device locale, and the emulator is English: measured 2026-12-23 on run
+            # 51290281643, where every Arabic label missed and five frames were the same entry screen.
+            # Each control is asked for in both languages, Arabic first because that is the app he uses.
+            python3 tools/android/tap-text.py "الإعدادات" || python3 tools/android/tap-text.py "Settings" || echo "note: neither \"الإعدادات\" nor \"Settings\" is on this screen - the frame beside this line shows what was"
             sleep 1
-            python3 tools/android/tap-text.py "نهاري" || echo "note: no \"نهاري\" on this screen - the frame beside this line shows what was"
+            # The app follows the device locale, and the emulator is English: measured 2026-12-23 on run
+            # 51290281643, where every Arabic label missed and five frames were the same entry screen.
+            # Each control is asked for in both languages, Arabic first because that is the app he uses.
+            python3 tools/android/tap-text.py "نهاري" || python3 tools/android/tap-text.py "Day" || echo "note: neither \"نهاري\" nor \"Day\" is on this screen - the frame beside this line shows what was"
             sleep 2
             adb exec-out screencap -p > frames/4-settings-light.png
-            python3 tools/android/tap-text.py "ليلي" || echo "note: no \"ليلي\" on this screen - the frame beside this line shows what was"
+            # The app follows the device locale, and the emulator is English: measured 2026-12-23 on run
+            # 51290281643, where every Arabic label missed and five frames were the same entry screen.
+            # Each control is asked for in both languages, Arabic first because that is the app he uses.
+            python3 tools/android/tap-text.py "ليلي" || python3 tools/android/tap-text.py "Night" || echo "note: neither \"ليلي\" nor \"Night\" is on this screen - the frame beside this line shows what was"
             sleep 2
             adb exec-out screencap -p > frames/5-settings-dark.png
             ls -l frames
