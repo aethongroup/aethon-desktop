@@ -352,7 +352,14 @@ jobs:
         # differences: the branch is named for the run so two fills cannot overwrite each other, and the change
         # arrives as a pull request rather than as a push to main - the fill is generated text, and the gate that
         # judges generated text should run on it before main carries it.
-        if: env.REPO_IN == ''
+        # SELF_FILL, NOT "REPO_IN is empty". The resolver FILLS REPO_IN with this repository for a self fill, so
+        # `env.REPO_IN == ''` was never true and this step never ran: measured 2026-12-23 on run 51259992755,
+        # which printed "sn: filled 1, short-label 0, kept English 0" and then landed nothing at all. The step
+        # below it then said "no branch i18n-fill/51259992755 was pushed: the fill changed nothing", which was
+        # wrong twice - the branch was never attempted, and it looked for it in site-repo, a directory that only
+        # exists when the packs live in ANOTHER repository. A fill that reports a cell and leaves no diff is the
+        # shape of a guard reading a different question than the step under it asks.
+        if: env.SELF_FILL == '1'
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
@@ -499,22 +506,6 @@ jobs:
           else
             echo "COULD-NOT-RUN: the branch $FILL_BRANCH carries the filled packs on $FILL_REPO and the pull request could not be opened. The bytes are on the branch; nothing else is lost."
           fi
-
-      - name: The fill comes back as a pull request, when the packs live here
-        # A branch nobody can find is the same as no branch. This opens the pull request for a self fill, so the
-        # filled packs arrive where a person reviews them; it does not merge anything, and it does not touch main.
-        if: env.SELF_FILL == '1'
-        env:
-          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
-        run: |
-          set -uo pipefail
-          if ! git -C site-repo ls-remote --exit-code --heads origin "$BRANCH" >/dev/null 2>&1; then
-            echo "no branch $BRANCH was pushed: the fill changed nothing, so there is no pull request to open"
-            exit 0
-          fi
-          gh pr create --repo "$REPO_IN" --base main --head "$BRANCH" \
-            --title "i18n: $PRODUCT packs filled by the route $ROUTE" \
-            --body "Filled by .github/workflows/i18n-route-fill.yml run ${{ github.run_id }}, route $ROUTE, budget ${BUDGET}m. A cell whose back-translation disagreed with its key keeps the English and is named in the run's record. Nothing here was committed to main by the run; the number this should move is printed by node tools/release/i18n-caption-count.mjs for PRISM."
 
       - name: What this run spent, by product and route
         if: always()
