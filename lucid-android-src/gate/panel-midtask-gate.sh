@@ -51,6 +51,10 @@ PANEL="$PKG/.MainActivity"
 # default this gate does use is printed on the row, so a green says what it measured with.
 OUT="${OUT:-/tmp/lucid-panel-midtask}"
 ADB="${ADB:-adb}"
+# The boot wait and the launch live in one place for the whole fleet: see gate-common/launch-app.sh.
+_gate_dir=$(cd "$(dirname "$0")" && pwd)
+. "$_gate_dir/../../gate-common/launch-app.sh" 2>/dev/null || true
+command -v aethon_wait_for_boot >/dev/null 2>&1 || { echo "COULD-NOT-RUN: gate-common/launch-app.sh could not be sourced from $_gate_dir/../../gate-common, so the panel start cannot wait for a booted system and nothing was measured about this build."; exit 3; }
 DEVICE="${DEVICE:-}"
 ADB_TIMEOUT="${ADB_TIMEOUT:-90}"
 TASK_WAIT="${TASK_WAIT:-90}"
@@ -235,7 +239,15 @@ decision_count() {
 }
 
 open_panel() {
-  must "the panel start" adb_t shell am start -n "$PANEL" --ez aethon_control_panel true
+  # A START THE SYSTEM REFUSED IS NOT THE PANEL FAILING TO OPEN. The output used to go through must(), which
+  # reads the exit code - and am start exits 0 having printed "Too early to start activity" while the guest
+  # was still booting its activity manager, so the gate then measured whatever was on screen as the panel.
+  aethon_wait_for_boot 120 || true
+  adb_t shell am start -n "$PANEL" --ez aethon_control_panel true > "$OUT/panel-launch.txt" 2>&1
+  if grep -q 'Too early to start activity' "$OUT/panel-launch.txt" 2>/dev/null; then
+    echo "COULD-NOT-RUN: the system refused the panel start with \"Too early to start activity\" while it was still booting, so the panel was never opened and nothing below is evidence about the app. This is the emulator, not the build."
+    exit 3
+  fi
   sleep "${1:-3}"
 }
 
