@@ -83,7 +83,12 @@ def main():
     y = int(round(cy * dpr))
     sys.stderr.write("the page says its send control's centre is CSS %.1f,%.1f in a %d x %d viewport, which is "
                      "device %d,%d at density %.3f\n" % (cx, cy, width, height, x, y, dpr))
+    # TWO LINES: the point to tap, then the control's own box in device pixels. The gate needs both facts - the
+    # point it taps, and the rect that point has to fall inside - and the second is not derivable from the first
+    # once anyone changes where the tap comes from.
     print("%d %d" % (x, y))
+    print("BOX %d %d %d %d" % (int(round(left * dpr)), int(round(top * dpr)),
+                               int(round(right * dpr)), int(round(bottom * dpr))))
 
 
 if __name__ == "__main__":

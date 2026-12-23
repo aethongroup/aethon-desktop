@@ -40,16 +40,49 @@ const button = el('button', 'sendBtn');
 const svg = el('svg', '', el('span', '', button));
 const plain = el('div', '', null);
 
-check('a tap on the send button names it', probe.format(button), 'probe=click tag=button id=sendBtn');
-check('a tap on the send button\'s icon names the button, not the icon', probe.format(svg), 'probe=click tag=button id=sendBtn');
-check('a tap on an unnamed element still reports a line', probe.format(plain), 'probe=click tag=div id=-');
+/* BOTH FACTS ON EVERY LINE: the control that would receive the click, and the element the finger landed on.
+   Run 51259243717 refused a tap that had landed exactly where the page aimed, because the line carried only
+   one of the two and it was the wrong one of the two - the icon inside the button. */
+check('a tap on the send button names it', probe.format(button), 'probe=click tag=button id=sendBtn at=button#sendBtn');
+check('a tap on the send button\'s icon names the button, and says what was under the finger', probe.format(svg), 'probe=click tag=button id=sendBtn at=svg#-');
+check('a tap on an unnamed element still reports a line', probe.format(plain), 'probe=click tag=div id=- at=div#-');
 check('no element is no line', probe.format(null), '');
 
 /* The exact pattern the gate greps, so a format change cannot pass this test and break the gate. */
 const gatePattern = /probe=click tag=[^ ]* id=[^ ]*/;
 const line = probe.format(button);
 check('the line matches the gate\'s own grep', gatePattern.test(line) ? 'matches' : 'does not match', 'matches');
+check('the line carries what the tap reached as well as the control', /at=[a-z]+#/.test(line) ? 'carries it' : 'missing', 'carries it');
 check('the send control is recognisable in the line', /sendBtn/.test(line) ? 'named' : 'not named', 'named');
+
+/* AN ID ON THE ICON DOES NOT MAKE THE ICON THE CONTROL. The real DOM on run 51259243717 was a <span id="sendIco">
+   inside <button id="sendBtn">, and the probe named the span because it stopped at the nearest id. This fake
+   honours the selector, so it can tell the two behaviours apart - the older fake below ignores the selector and
+   would have passed either way. */
+const realNode = (tag, id, parent) => ({
+  tagName: tag.toUpperCase(), id: id || '', parent: parent || null,
+  closest(sel) {
+    for (let n = this; n; n = n.parent) {
+      const ok = sel.split(',').some((part) => {
+        const t = part.trim();
+        if (t === '[id]') return !!n.id;
+        if (t.startsWith('[data-')) return !!n.dataAct;
+        return n.tagName === t.toUpperCase();
+      });
+      if (ok) return n;
+    }
+    return null;
+  },
+});
+const realButton = realNode('button', 'sendBtn');
+const realSpan = realNode('span', 'sendIco', realButton);
+const realIcon = realNode('svg', '', realSpan);
+check('a tap on an icon with its own id inside the button names the button, not the icon',
+  probe.format(realIcon), 'probe=click tag=button id=sendBtn at=svg#-');
+check('a tap on the id-bearing span itself still names the button around it',
+  probe.format(realSpan), 'probe=click tag=button id=sendBtn at=span#sendIco');
+check('the span inside the button has no button of its own, so the button is found above it',
+  probe.identify(realSpan).id, 'sendBtn');
 
 /* A TAP THAT IS NOT A CLICK STILL REPORTS, AND A TARGET WITH NO IDENTITY STILL REPORTS.
    Run 51244828357 saw no click line for a tap that demonstrably worked (the composer took focus and the
@@ -64,11 +97,11 @@ const bound = probe.bind(fakeWin, fakeDoc);
 check('bind() listens for pointerdown, touchend and click', ['pointerdown', 'touchend', 'click'].every((t) => listeners[t] && listeners[t].length).toString(), 'true');
 check('bind() also watches the document for typing, so a grown composer is re-reported', ['input', 'focusin', 'focusout', 'keyup'].every((t) => listeners[t] && listeners[t].length).toString(), 'true');
 listeners.pointerdown.forEach((fn) => fn({ target: button }));
-check('a pointerdown on the send button reports it, with its phase', logged[logged.length - 1], 'probe=click tag=button id=sendBtn ev=down');
+check('a pointerdown on the send button reports it, with its phase', logged[logged.length - 1], 'probe=click tag=button id=sendBtn at=button#sendBtn ev=down');
 listeners.touchend.forEach((fn) => fn({ target: svg }));
-check('a touchend on the button\'s icon names the button, with its phase', logged[logged.length - 1], 'probe=click tag=button id=sendBtn ev=up');
+check('a touchend on the button\'s icon names the button, with its phase', logged[logged.length - 1], 'probe=click tag=button id=sendBtn at=svg#- ev=up');
 listeners.click.forEach((fn) => fn({ target: { } }));
-check('a click whose target has no tagName still reports a line', /^probe=click tag=unknown id=- ev=click$/.test(logged[logged.length - 1]) ? 'reported' : 'dropped: ' + logged[logged.length - 1], 'reported');
+check('a click whose target has no tagName still reports a line', /^probe=click tag=unknown id=- at=unknown#- ev=click$/.test(logged[logged.length - 1]) ? 'reported' : 'dropped: ' + logged[logged.length - 1], 'reported');
 check('the module reports through console.log when the bridge has no probe', logged.length >= 3 ? 'reported' : 'nothing reported', 'reported');
 /* AND IT SAYS THAT IT STARTED. Without this line a missing click line cannot be told apart from a module that
    never initialised, which is the difference between fixing the listener and fixing the load. */

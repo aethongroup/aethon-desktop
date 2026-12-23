@@ -24,7 +24,10 @@ bad() { printf 'FAIL: %s -> %s, expected %s\n' "$1" "$2" "$3"; fails=$((fails + 
 
 # run <line> <density> ; sets RC, OUT, ERR
 run() {
-  OUT=$(python3 "$PY" "$1" "$2" 2>/tmp/send-point-err.$$); RC=$?; ERR=$(cat /tmp/send-point-err.$$ 2>/dev/null); rm -f /tmp/send-point-err.$$
+  _all=$(python3 "$PY" "$1" "$2" 2>/tmp/send-point-err.$$); RC=$?
+  OUT=$(printf '%s\n' "$_all" | sed -n '1p')
+  BOX=$(printf '%s\n' "$_all" | sed -n 's/^BOX //p')
+  ERR=$(cat /tmp/send-point-err.$$ 2>/dev/null); rm -f /tmp/send-point-err.$$
 }
 
 # 1. THE LINE THE PAGE ACTUALLY SENT ON 2026-12-23 at 411 CSS px, dpr 2.625. The point is the control's own
@@ -37,6 +40,11 @@ case "$OUT" in
   234*) bad 'the point is not the old mirror' "$OUT" "anything but 234 x" ;;
   *) pass 'the point is not the old mirror (device 234)' "$OUT" ;;
 esac
+# THE BOX, IN DEVICE PIXELS, IS A SECOND FACT AND IS CHECKED SEPARATELY. The gate asserts the point it tapped
+# falls inside this rect; run 51259243717 is why both facts exist - the tap landed inside the button and named
+# the icon, and only the box could have told the gate that the place was right while the word was wrong.
+[ "$BOX" = "793 1475 898 1580" ] && pass 'the page-sent rect gives the control box in device px' "$BOX" \
+  || bad 'the page-sent rect gives the control box in device px' "${BOX:-none}" "793 1475 898 1580"
 
 # 2. The same at 360 CSS px, dpr 1.0: CSS 269.5,701.5 -> device 270,702.
 run 'probe=rect send=250,682,289,721 composer=14,692,346,754 vw=360 vh=800' 160

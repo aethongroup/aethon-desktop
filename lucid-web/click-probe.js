@@ -25,7 +25,15 @@
      itself. A tap on the send button's icon reports the button, not the <svg>. */
   function identify(el) {
     if (!el) return null;
-    var named = el.closest ? el.closest('[id],button,a,[data-act],[data-copy-msg],[data-regen]') : null;
+    /* THE CONTROL BEFORE THE ID. Measured 2026-12-23 (run 51259243717): the gate tapped the point the page
+       itself gave for its send control, and the tap reached "probe=click tag=span id=sendIco" - the icon
+       inside the button. This walked to the nearest ancestor carrying an id, and the icon has an id of its
+       own, so it stopped at the icon and the gate refused a tap that had landed exactly where it aimed: it
+       looks for the control, and "sendIco" is not the control. A person pressing the icon is pressing the
+       button, so the button is named first and an id is the fallback for the things that have no button
+       around them (the composer's own textarea#input, which is how that tap was always named correctly). */
+    var control = el.closest ? el.closest('button,a,[data-act]') : null;
+    var named = control || (el.closest ? el.closest('[id],button,a,[data-act],[data-copy-msg],[data-regen]') : null);
     var e = named || el;
     var tag = (e.tagName || '').toLowerCase();
     /* A CLICK THAT CANNOT NAME ITS TARGET STILL HAS TO SAY SOMETHING. This used to return null - and the line
@@ -39,7 +47,14 @@
   function format(el, phase) {
     var f = identify(el);
     if (!f) return '';
-    return 'probe=click tag=' + f.tag + ' id=' + f.id + (phase ? ' ev=' + phase : '');
+    /* BOTH FACTS ON ONE LINE, BECAUSE THEY ARE DIFFERENT FACTS. tag/id is the control that would receive the
+       click; at= is the element the finger actually landed on. Run 51259243717 refused a tap that had landed
+       exactly where the page aimed, because the line named only one of the two and it was the wrong one of
+       the two: the icon inside the button. A reader can now see the control AND what was under the finger,
+       and the gate can require a control without having to guess which word means which. */
+    var hit = (el && el.tagName) ? (el.tagName || '').toLowerCase() : 'unknown';
+    var hitId = (el && el.id) ? el.id : '-';
+    return 'probe=click tag=' + f.tag + ' id=' + f.id + ' at=' + hit + '#' + hitId + (phase ? ' ev=' + phase : '');
   }
 
   function bind(win, doc) {

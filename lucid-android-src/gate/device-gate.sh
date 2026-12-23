@@ -755,26 +755,42 @@ PYB
       # page named it as div id=app at both widths, which is a correct measurement of an empty place; the mirror
       # is what put it there. The page's own answer replaces it, and a page that will not give one is still
       # COULD-NOT-RUN and never a guess.
-      if ! _page_pt=$(page_send_point); then
+      if ! _page_all=$(page_send_point); then
         echo "COULD-NOT-RUN: the frame holds two equally accent-filled controls in the composer row, and the page did not say where its own send control is (the line above says why), so this gate has no point to tap that the page agreed to; nothing below is evidence about the build"
         HARNESS=1
         return 1
       fi
-      note "two accent-filled controls are equally lit in the composer row, so the frame cannot say which is the send button; the page says where its own send control is, and the tap goes there: device ${_page_pt}"
-      xy="$_page_pt"
+      xy=$(printf '%s\n' "$_page_all" | sed -n '1p')
+      _box=$(printf '%s\n' "$_page_all" | sed -n 's/^BOX //p')
+      note "two accent-filled controls are equally lit in the composer row, so the frame cannot say which is the send button; the page says where its own send control is, and the tap goes there: device ${xy}, inside its own box ${_box:-not reported}"
       adb_t logcat -c 2>/dev/null || true
       tap_in_app $xy "the send button (located and named by the page)" || return 1
       sleep 2
-      _send_hit=$(adb_t logcat -d 2>/dev/null | grep -o 'probe=click tag=[^ ]* id=[^ ]*' | tail -1 || true)
+      # WHAT THE TAP REACHED, AND WHAT IT SHOULD HAVE REACHED - two facts, checked apart. The page has to name
+      # a control (any control: this no longer compares against a hardcoded name, because a check that looks for
+      # the word sendBtn fails the day the control is renamed or, as on run 51259243717, when the finger lands on
+      # the icon inside it), and the point this gate tapped has to fall inside the rect the page gave for its own
+      # send control. A tap that reached something is not a tap that reached the right place, and that run is the
+      # proof: it named span#sendIco, which is inside the button, and the gate called it a refusal.
+      _send_hit=$(adb_t logcat -d 2>/dev/null | grep -o 'probe=click tag=[^ ]* id=[^ ]* at=[^ ]*' | tail -1 || true)
       case "$_send_hit" in
-        *sendBtn*|*tag=send*)
-          note "the page says the tap reached the send control: ${_send_hit}" ;;
-        *)
+        ''|*'id=-'*|*'tag=unknown'*)
           logcat_window "the send tap"
-          echo "COULD-NOT-RUN: the frame holds two equally accent-filled controls in the composer row, and the page did not name the control the tap reached (${_send_hit:-no click probe in the log}), so this gate cannot say which is the send button; nothing below is evidence about the build"
+          echo "COULD-NOT-RUN: the frame holds two equally accent-filled controls in the composer row, and the page named no control for the tap it received (${_send_hit:-no click probe in the log}), so this gate cannot say which is the send button; nothing below is evidence about the build"
           HARNESS=1
           return 1 ;;
       esac
+      if [ -z "$_box" ]; then
+        echo "COULD-NOT-RUN: the page named the control the tap reached (${_send_hit}) but gave no box for its send control, so whether the tap landed inside it was not measured; nothing below is evidence about the build"
+        HARNESS=1
+        return 1
+      fi
+      if ! awk -v x="${xy% *}" -v y="${xy#* }" -v l="$(echo "$_box" | cut -d' ' -f1)" -v t="$(echo "$_box" | cut -d' ' -f2)" -v r="$(echo "$_box" | cut -d' ' -f3)" -v b="$(echo "$_box" | cut -d' ' -f4)" 'BEGIN{exit !(x >= l && x <= r && y >= t && y <= b)}'; then
+        echo "COULD-NOT-RUN: the tap at device ${xy} is outside the box the page gave for its send control (${_box}), so what it reached is not evidence about the send control; nothing below is evidence about the build"
+        HARNESS=1
+        return 1
+      fi
+      note "the page says the tap reached a control (${_send_hit}), and the point ${xy} is inside the send control box (${_box}) that the page reported"
       sleep 4
       adb_t exec-out screencap > "$after" 2>/dev/null
       d=$(frame_diff "$before" "$after")
