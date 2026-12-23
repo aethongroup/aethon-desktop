@@ -1655,3 +1655,6 @@ html[data-theme="light"] .ws .ws-out pre{background:#F7FAFE}
 .simdoc .docbody p{margin:0;font-size:14px;line-height:1.7;color:#111}
 .simdoc .docul{margin:0;padding-inline-start:22px}
 .simdoc .docul li{font-size:14px;line-height:1.7;color:#111}
+/* a folder in the code tree answers a tap: the chevron says open or shut, and a shut folder hides its children */
+.ws-dir{cursor:pointer;display:flex;align-items:center;gap:6px}
+.ws-dir .ws-dchev{font-style:normal;font-size:9px;color:var(--txt-55);width:10px;display:inline-block}
