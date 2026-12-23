@@ -2095,6 +2095,17 @@ jobs:
           # step at the pipeline, so the reason wrangler printed sat in /tmp/deploy.txt and never reached
           # the annotation. A red that names nothing sends someone to the log to guess, and the two runs
           # of that commit disagreed - the sibling deployed the same tree - so the difference mattered.
+          # THE BYTES AT THE DOOR ARE THE BYTES THE BUILD WROTE. The book library reported Success twice while
+          # serving a file called "index (3).html" - a browser-download rename uploaded instead of the build -
+          # and nothing between the build and the host looked at the name or the bytes. The digest is taken
+          # here, after every gate on this tree has run and before the upload, and the guard compares it with
+          # the page at the upload path: a name that is not a plain .html, a page that is gone, or bytes that
+          # are not the build all stop the deploy. Exit 0 pass, 1 refuse, and the refusal names the condition.
+          # The self-test runs first, so the refusal is watched firing in the run that relies on it.
+          DOWNLOADS_INDEX_SHA=$(sha256sum downloads/index.html | cut -d' ' -f1)
+          node "$GITHUB_WORKSPACE/tools/release/handoff-guard.mjs" --self-test
+          node "$GITHUB_WORKSPACE/tools/release/handoff-guard.mjs" "sha256:$DOWNLOADS_INDEX_SHA" downloads/index.html \
+            || { echo "::error title=Handoff guard refused::the page at the upload path is not the page the build wrote, so nothing was published"; exit 1; }
           set +e
           bash "$GITHUB_WORKSPACE/tools/release/wrangler.sh" pages deploy downloads --project-name "$PROJECT" --branch main --commit-dirty=true 2>&1 | tee /tmp/deploy.txt
           WRANGLER_RC=${PIPESTATUS[0]}
