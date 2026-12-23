@@ -867,13 +867,23 @@ panel_probe() {
   adb logcat -c >/dev/null 2>&1 || true
   adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
   adb shell am start -W -n "$ACT" --es aethon_panel_probe settings-data > ev/twopress-start.txt 2>&1 || true
-  sleep 8
-  adb logcat -d -s ${TAG}:I > ev/panelprobe.logcat.txt 2>/dev/null || true
-  PP_LINE=$(grep 'panelprobe ok id=st-reset' ev/panelprobe.logcat.txt 2>/dev/null | tail -1 || true)
-  if [ -z "$PP_LINE" ]; then
+  # WAIT FOR THE PAGE'S ANSWER, NOT FOR A CLOCK. Measured on run 51394832281: the wrapper asked at 17:36:38.7
+  # ("panelprobe=asked value=panelprobe started") and this read happened before the page had rendered Settings,
+  # so the gate reported "no panelprobe line at all" about a probe that had in fact run. The page polls for the
+  # control for thirty seconds; this waits for its verdict, up to forty, and reads the whole log each time.
+  PP_LINE=""; PP_MISS=""; PP_ASK=""
+  for _pp in $(seq 1 20); do
+    sleep 2
+    adb logcat -d -s ${TAG}:I > ev/panelprobe.logcat.txt 2>/dev/null || true
+    PP_LINE=$(grep 'panelprobe ok id=st-reset' ev/panelprobe.logcat.txt 2>/dev/null | tail -1 || true)
+    [ -n "$PP_LINE" ] && break
     PP_MISS=$(grep 'panelprobe missing' ev/panelprobe.logcat.txt 2>/dev/null | tail -1 || true)
+    [ -n "$PP_MISS" ] && break
+    PP_ASK=$(grep 'panelprobe=asked' ev/panelprobe.logcat.txt 2>/dev/null | tail -1 || true)
+  done
+  if [ -z "$PP_LINE" ]; then
     if [ -n "$PP_MISS" ]; then
-      echo "GATE: NOT RUN - the page's own router opened Settings and the page itself could not find the erase control: $PP_MISS"
+      echo "GATE: NOT RUN - the page looked for the erase control for thirty seconds and did not find it: $PP_MISS (the wrapper asked at: ${PP_ASK:-no ask line})"
       exit 78
     fi
     echo "GATE: NOT RUN - the wrapper logged no panelprobe line at all, so the page was never asked where the control is. Instrument: the aethon_panel_probe extra in MainActivity; the launch line is in ev/twopress-start.txt and the log is in ev/panelprobe.logcat.txt."
