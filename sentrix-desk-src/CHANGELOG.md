@@ -2,6 +2,8 @@
 
 Each line: English // العربي. This file is shown inside the app ("What's new") and used for release notes.
 
+## 2.2.86 - 2026-12-23
+- When the app checks for updates it now remembers the version the feed gave it, so a second check that the feed answers with "nothing has changed" no longer reads as "there is no build" - the app can tell you what is available instead of telling you there is nothing. // لما التطبيق بيسأل عن التحديثات بقى بيفتكر النسخة اللي الخادم قالها، فالسؤال التاني اللي الخادم بيرد عليه بـ"مفيش تغيير" مبقاش يتقري كإن مفيش نسخة خالص — التطبيق بقى يقولك إيه المتاح بدل ما يقولك مفيش حاجة.
 ## 2.2.85 - 2026-12-22
 - The console's API and sign-in paths are answered by the API again instead of by the app page, so a sign-in screen can no longer look alive while every request behind it returns a page. // مسارات الـAPI وتسجيل الدخول في الكونسول رجعت تتجاوب من الـAPI بدل صفحة التطبيق، فمبقاش ينفع شاشة الدخول تبان شغالة وكل طلب وراها بيرجع صفحة.
 ## 2.2.83 - 2026-12-22
