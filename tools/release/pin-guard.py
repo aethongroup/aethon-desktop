@@ -59,13 +59,32 @@ def feed_predates_build(ver, feed):
     return bool(pub and gen and pub > gen)
 
 
-def get(url, as_json=True, fresh=False):
+def route_predates_feed(ver, vintage, feed):
+    """Did this route answer come from before the feed generation it is being judged against?
+
+    Measured 2026-12-23 04:26, on main's question about this guard: it passed at 03:24 EET and failed at
+    04:24 EET while the route document carried the same generation stamp in both reads. The 03:24 pass was
+    real - it compared a route answer read at ~00:57Z, and the alhayat/android row was still correct then -
+    but it had been handed that answer by the shared sweep, which keeps a route for up to 45 minutes, and a
+    worker deploy inside that window changes the route without this guard looking. That is a blind window,
+    not an intermittent check, and the fix is the same vintage rule in the other direction: if the route
+    answer's own stamp is older than the feed's generation, it was read before this generation existed, so
+    read it again rather than judging a row with it.
+    """
+    stamp = str((vintage or {}).get("stamp") or "")
+    gen = str((feed or {}).get("generated") or "")
+    return bool(stamp and gen and stamp < gen)
+
+
+def get(url, as_json=True, fresh=False, vintage_out=None):
     # THE ROUTES THIS GUARD READS ARE ALSO READ BY page-version-check AND route-freshness. route-freshness
     # owns the sweep; a fresh answer here is read from it and its age travels with the verdict, so the same
     # route is asked once a window rather than once per check. A 429 or a timeout is never recorded.
     cached, age, vintage = (None, None, None) if fresh else SWEEP.read(url)
     if cached is not None:
         ANSWERS.note_reuse(age, vintage)
+        if vintage_out is not None:
+            vintage_out.update(vintage or {})
         if as_json:
             try:
                 return json.loads(cached) if isinstance(cached, str) else cached
@@ -213,12 +232,25 @@ def selftest():
     if feed_predates_build({"tag": "p-v1.0.0"}, {"generated": "2026-12-22T16:57:59.344Z"}):
         print("FAIL selftest: a route answer with no published stamp was called older than the feed")
         bad += 1
+    # THE BLIND WINDOW OF 2026-12-23, on its own stamps: a route answer carrying the 01:22:38.735Z generation
+    # judged against a feed generated at 02:16:33.165Z must be read again; the same answer against its own
+    # generation must not, and an answer with no stamp at all is not evidence of being older.
+    if not route_predates_feed({}, {"stamp": "2026-12-23T01:22:38.735Z"}, {"generated": "2026-12-23T02:16:33.165Z"}):
+        print("FAIL selftest: a route answer older than the feed generation was not recognised")
+        bad += 1
+    if route_predates_feed({}, {"stamp": "2026-12-23T02:16:33.165Z"}, {"generated": "2026-12-23T02:16:33.165Z"}):
+        print("FAIL selftest: a route answer from this generation was called older")
+        bad += 1
+    if route_predates_feed({}, {}, {"generated": "2026-12-23T02:16:33.165Z"}):
+        print("FAIL selftest: a route answer with no stamp was called older than the feed")
+        bad += 1
     if bad:
         return 1
     print("SELFTEST OK: 13 planted cases - the clean case stays quiet; a moved tag, a same-tag byte change, a"
           " sidecar naming another file, a sidecar disagreeing with the feed, a route with no tag, a missing"
           " feed row, a silent /version and all three capture-pin failures each fire; a capture notice"
-          " prints once and not again; and a feed generated before the build published is not read as drift")
+          " prints once and not again; a feed generated before the build published is not read as drift; and a"
+          " route answer older than the feed generation is read again rather than judged")
     return 0
 
 
@@ -255,8 +287,9 @@ def main():
         if not row:
             errors.append("%s/android: the feed names no Android build" % product)
             continue
+        vintage = {}
         try:
-            ver = get("%s/version/%s/android" % (HOST, product))
+            ver = get("%s/version/%s/android" % (HOST, product), vintage_out=vintage)
         except Exception as e:
             errors.append("%s/android: /version could not be read: %s" % (product, e))
             continue
@@ -265,6 +298,18 @@ def main():
         except Exception as e:
             errors.append("%s/android: the sidecar could not be read: %s" % (product, e))
             continue
+        # A ROUTE ANSWER READ BEFORE THIS GENERATION EXISTED IS NOT THIS GENERATION'S ROUTE. The sweep keeps
+        # one for up to 45 minutes so three checks share a read; a worker deploy inside that window changes
+        # the route and this guard would judge the old one. Read it again when the stamp says so.
+        if route_predates_feed(ver, vintage, feed):
+            print("%s/android: the route answer in hand carries %s, older than the feed's generation %s, so it"
+                  " was read before this generation - reading the route again"
+                  % (product, (vintage or {}).get("stamp"), feed.get("generated")))
+            try:
+                vintage = {}
+                ver = get("%s/version/%s/android" % (HOST, product), fresh=True, vintage_out=vintage)
+            except Exception as e:
+                print("COULD-NOT-MEASURE: %s/android: the route could not be read again (%s)" % (product, e))
         if feed_predates_build(ver, feed):
             print("%s/android: the feed this run read was generated %s, before this build published %s, so its"
                   " row cannot speak about it - reading the feed again" % (product, feed.get("generated"),
