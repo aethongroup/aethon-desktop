@@ -216,9 +216,19 @@ function showSplash() {
   const loadSplash = (file) => splash.loadFile(file);
   let splashFile = splashPath;
   try {
+    /* THE COPY CARRIES ITS OWN MARK, NOT A RELATIVE ONE. splash.html names the mark `src="icon.png"`, which
+       is the file beside it in the package. The runtime copy is written to userData, so the same relative src
+       asked for userData/icon.png - a directory the icon was never in. FERRY 0.1.20 logged
+       "opening screen painted: {"bg":"rgb(7, 16, 24)","mark":{"w":0,"h":0}}" on both windows and linux: the
+       background painted, the logo did not, and the screen was exactly the empty rectangle the splash exists
+       to prevent. The copy rewrites the src to the packaged icon's own absolute file URL, which resolves from
+       any directory, and the line below says which URL it used. */
+    const iconUrl = require('url').pathToFileURL(iconPath).href;
     fs.writeFileSync(runtimeSplash, fs.readFileSync(splashPath, 'utf8')
-      .replace(/background: #[0-9a-fA-F]{6}/, 'background: ' + safeBg));
+      .replace(/background: #[0-9a-fA-F]{6}/, 'background: ' + safeBg)
+      .replace('src="icon.png"', 'src="' + iconUrl + '"'));
     splashFile = runtimeSplash;
+    console.log('opening screen: the runtime copy names the mark as ' + iconUrl);
   } catch (e) {
     console.error('opening screen: could not prepare the runtime copy, loading the packaged one (' + e.message + ')');
   }

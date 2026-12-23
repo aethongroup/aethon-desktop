@@ -36,8 +36,8 @@ set -uo pipefail
 command -v identify >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no identify on this machine, so nothing was proved here"; exit 3; }
 command -v python3 >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no python3 on this machine, so nothing was proved here"; exit 3; }
 
-verdict() {  # <sha> <installed> <engine> <info> <window> <frame> <content>
-  local sha="$1" installed="$2" engine="$3" info="$4" window="$5" frame="$6" content="$7"
+verdict() {  # <sha> <installed> <engine> <info> <window> <frame> <content> <mark>
+  local sha="$1" installed="$2" engine="$3" info="$4" window="$5" frame="$6" content="$7" mark="${8:-none}"
   # A product that ships no engine cannot answer on a port, and requiring one of it is the `ferry` mistake in
   # another place: the check assumed one product's shape and called every other product broken. EON's 1.12.23
   # linux leg failed this way with a correct app - "it installed but never started its engine" about a package
@@ -96,6 +96,22 @@ verdict() {  # <sha> <installed> <engine> <info> <window> <frame> <content>
     echo "FAIL: the app is running but no window carrying ${PRODUCT:-the product} or the executable's class exists"
     return 1
   fi
+  # THE OPENING SCREEN'S MARK IS A ROW, NOT A LINE IN A LOG NOBODY READS. FERRY 0.1.20 printed
+  # "opening screen painted: {"bg":"rgb(7, 16, 24)","mark":{"w":0,"h":0}}" on windows and linux and every
+  # row went green: the background painted, the logo did not, and the screen was the empty rectangle the
+  # splash exists to prevent. A mark of zero pixels is a screen with nothing on it, so it fails here by name.
+  # `none` is a product that ships no splash at all, and says so rather than passing quietly.
+  case "$mark" in
+    0x*|*x0)
+      echo "FAIL: the opening screen painted with a mark of ${mark} pixels - the background is there and the product's own logo is not, which is an empty screen with a colour on it"
+      return 1 ;;
+    not-painted)
+      echo "COULD-NOT-RUN: the app opened its splash but never reported the mark's box, so whether the logo drew was not measured"
+      return 3 ;;
+    unreadable)
+      echo "COULD-NOT-RUN: the splash reported a painted screen but its mark's box could not be read out of the line"
+      return 3 ;;
+  esac
   if [ "$frame" != "yes" ]; then
     echo "COULD-NOT-RUN: no frame of the window was captured, so what is on it was not measured"
     return 3
@@ -121,9 +137,9 @@ verdict() {  # <sha> <installed> <engine> <info> <window> <frame> <content>
 
 self_test() {
   local ok=0 total=0
-  case_run() {  # <name> <want> <sha> <installed> <engine> <info> <window> <frame> <content>
+  case_run() {  # <name> <want> <sha> <installed> <engine> <info> <window> <frame> <content> [mark]
     local name="$1" want="$2" got
-    verdict "$3" "$4" "$5" "$6" "$7" "$8" "$9" >/dev/null 2>&1
+    verdict "$3" "$4" "$5" "$6" "$7" "$8" "$9" "${10:-none}" >/dev/null 2>&1
     got=$?
     total=$((total+1))
     if [ "$got" = "$want" ]; then ok=$((ok+1)); echo "PASS self-test: $name (exit $got)"
@@ -143,6 +159,13 @@ self_test() {
   ENGINE_DECLARED=yes case_run "an engine IS declared and never started: still a red"                    1 yes yes no  no  yes yes yes
   ENGINE_DECLARED=no case_run "no engine declared and the frame carries no content: still a red"         1 yes yes no  no  yes yes no
   ENGINE_DECLARED=no case_run "no engine declared and no window: still a red"                            1 yes yes no  no  no  yes yes
+  # The opening screen's mark, three ways. A zero box is the empty screen FERRY 0.1.20 shipped and every row
+  # called green; a splash that painted without reporting its box is a could-not-run, not a pass; and a product
+  # that ships no splash at all says `none` and is not asked.
+  case_run "the opening screen painted with no mark on it"         1 yes yes yes yes yes yes yes 0x0
+  case_run "the opening screen's mark is zero in one direction"    1 yes yes yes yes yes yes yes 48x0
+  case_run "the splash painted but never reported its mark"        3 yes yes yes yes yes yes yes not-painted
+  case_run "the opening screen drew its mark"                      0 yes yes yes yes yes yes yes 151x151
   echo "self-test: $ok/$total"
   [ "$ok" = "$total" ]
 }
@@ -406,7 +429,17 @@ if [ "$INSTALLED" = yes ]; then
   kill -TERM "$XVFBJOB" 2>/dev/null || true
   echo "app exit: $(cat "$EV/app.rc" 2>/dev/null || echo unknown)"
   [ -s "$SHOT" ] && FRAME=yes
-  echo "engine: $ENGINE, api: $INFO, window: $WINDOW, frame: $FRAME"
+  # What the splash said its mark measured. Three shapes, and each is a different fact: a box with two
+  # positive numbers, a box with a zero in it, and no box at all - either because the splash never painted or
+  # because this product ships no splash. The verdict decides what each means; this line only reports it.
+  MARK=none
+  if grep -q 'opening screen painted' "$EV/app.log" 2>/dev/null; then
+    MARK=$(sed -n 's/.*"mark":{"w":\([0-9]*\),"h":\([0-9]*\)}.*/\1x\2/p' "$EV/app.log" 2>/dev/null | tail -1)
+    [ -n "$MARK" ] || MARK=unreadable
+  elif grep -q 'opening screen' "$EV/app.log" 2>/dev/null; then
+    MARK=not-painted
+  fi
+  echo "engine: $ENGINE, api: $INFO, window: $WINDOW, frame: $FRAME, mark: $MARK"
   if [ "$FRAME" = yes ]; then
     # The frame is the evidence, and its own content decides: a splash and a blank surface both fail here.
     # FERRY ships a committed page with its own looks, and the one it opens in is not the teal the shared
@@ -436,4 +469,4 @@ if [ "$INSTALLED" = yes ]; then
   fi
 fi
 
-verdict "$SHA" "$INSTALLED" "$ENGINE" "$INFO" "$WINDOW" "$FRAME" "$CONTENT"
+verdict "$SHA" "$INSTALLED" "$ENGINE" "$INFO" "$WINDOW" "$FRAME" "$CONTENT" "$MARK"
