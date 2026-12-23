@@ -1,4 +1,5 @@
 import fs from 'fs'; import vm from 'vm';
+import { dirname, resolve } from 'node:path';
 import { spawnSync } from 'child_process';
 import { check as fragmentCheck } from './i18n_fragment_lint.mjs';
 import { resolveRoute } from './i18n_route.mjs';
@@ -270,7 +271,26 @@ const provFile = opt('provenance');
 /* A first run has nothing to remember, and the comment below says so - but the code read the file
    unconditionally and threw ENOENT on a first run, so the one case the comment excuses was the one that
    crashed. A record that does not exist yet starts empty. */
-const prov = provFile ? (fs.existsSync(provFile) ? JSON.parse(fs.readFileSync(provFile, 'utf8')) : {}) : null;
+let prov = provFile ? (fs.existsSync(provFile) ? JSON.parse(fs.readFileSync(provFile, 'utf8')) : {}) : null;
+/* A RECORD IS ONLY EVIDENCE ABOUT THE TREE THAT CARRIES IT. Measured 2026-12-23: CORTEX's fill bought 59 cells
+   and died before its write-back step, so the record was never committed - and the same record had been uploaded
+   as a run artifact, where the next run could have adopted it. A record whose bytes never landed says "filled"
+   about cells that are still English, and every later run would skip them: a permanent hole recorded as a memory.
+   So the write-back stamps the commit its packs landed in, and a record whose stamp is absent, or names a commit
+   this tree does not have, is not used. It is refused as a record - the run continues with an empty one and says
+   so, because refusing the run would wall the queue behind a file nobody can fix from inside the run. */
+if (prov) {
+  const landed = prov._landed_in;
+  let known = false;
+  if (landed) {
+    const r = spawnSync('git', ['-C', dirname(resolve(provFile)), 'cat-file', '-e', String(landed) + '^{commit}'], { stdio: 'ignore' });
+    known = r.status === 0;
+  }
+  if (!landed || !known) {
+    console.error('REFUSED RECORD: ' + provFile + ' ' + (landed ? 'names commit ' + landed + ', which this tree does not have' : 'names no commit, so it describes bytes that never landed') + '. Not used: this run has no memory and will pay for those cells again, and the record it writes will name the commit its own packs land in.');
+    prov = {};
+  }
+}
 if (provFile) console.log('provenance: ' + provFile);
 /* No provenance file means no memory: the candidate set is "every value still identical to its English
    key", so a run without this file pays again for every cell it filled last time, including the ones whose

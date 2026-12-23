@@ -317,6 +317,24 @@ jobs:
             echo "spent for bytes nobody keeps."
           } > /tmp/fill-msg.txt
           git commit -q -F /tmp/fill-msg.txt
+          # THE RECORD NAMES THE COMMIT ITS PACKS LANDED IN. Without a stamp the next run cannot tell a record
+          # that describes bytes in this tree from one left behind by a run whose write-back never happened -
+          # CORTEX's 51239271701 bought 59 cells, died before this step, and its record was still uploaded as a
+          # run artifact, where adopting it would have skipped those cells forever. The stamp is the commit the
+          # first commit above just made; the record travels in one commit of its own so the number is true.
+          REC="$GITHUB_WORKSPACE/$(dirname "$FILL_DIR")/i18n-fill-record.json"
+          if [ -f "$REC" ]; then
+            LANDED=$(git rev-parse --short HEAD)
+            if node -e 'const fs=require("fs");const [p,c]=process.argv.slice(1);const j=JSON.parse(fs.readFileSync(p,"utf8"));j._landed_in=c;fs.writeFileSync(p,JSON.stringify(j,null,1)+"\n")' "$REC" "$LANDED"; then
+              git add "$REC"
+              git commit -q -m "i18n: the record names the commit its packs landed in ($LANDED)"
+              echo "record: $REC stamped $LANDED"
+            else
+              echo "WARNING: the record could not be stamped, so the next run will refuse it and pay for those cells again"
+            fi
+          else
+            echo "record: no $REC was written, so this run leaves no memory behind it"
+          fi
           # WHICH TOKEN CAN PUSH HERE IS PROVED BY USING IT, NOT ASSUMED. RELEASE_TOKEN is the obvious one - it is
           # the token the other-repository checkout already uses - but "obvious" is how a fill spends the account
           # and then cannot land its own output. So the push is attempted with RELEASE_TOKEN and, if that token
@@ -378,6 +396,24 @@ jobs:
             echo "written and forgotten."
           } > /tmp/fill-msg.txt
           git commit -q -F /tmp/fill-msg.txt
+          # THE RECORD NAMES THE COMMIT ITS PACKS LANDED IN. Without a stamp the next run cannot tell a record
+          # that describes bytes in this tree from one left behind by a run whose write-back never happened -
+          # CORTEX's 51239271701 bought 59 cells, died before this step, and its record was still uploaded as a
+          # run artifact, where adopting it would have skipped those cells forever. The stamp is the commit the
+          # first commit above just made; the record travels in one commit of its own so the number is true.
+          REC="$GITHUB_WORKSPACE/$(dirname "$FILL_DIR")/i18n-fill-record.json"
+          if [ -f "$REC" ]; then
+            LANDED=$(git rev-parse --short HEAD)
+            if node -e 'const fs=require("fs");const [p,c]=process.argv.slice(1);const j=JSON.parse(fs.readFileSync(p,"utf8"));j._landed_in=c;fs.writeFileSync(p,JSON.stringify(j,null,1)+"\n")' "$REC" "$LANDED"; then
+              git add "$REC"
+              git commit -q -m "i18n: the record names the commit its packs landed in ($LANDED)"
+              echo "record: $REC stamped $LANDED"
+            else
+              echo "WARNING: the record could not be stamped, so the next run will refuse it and pay for those cells again"
+            fi
+          else
+            echo "record: no $REC was written, so this run leaves no memory behind it"
+          fi
           git push origin "HEAD:$BRANCH" 2>&1 | tail -3
           echo "committed $N path(s) to $FILL_REPO"
 
