@@ -49,11 +49,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
-          PIN=$(tr -d ' \r\n' < tools/release/datum-hub.pin)
-          printf '%s' "$PIN" | grep -Eq '^[0-9a-f]{40}$' || {
-            echo "FAIL: tools/release/datum-hub.pin is not a 40-character commit id ('$PIN')" >&2
-            exit 1
-          }
+          PIN=$(sed -n '1p' tools/release/datum-hub.pin | tr -d ' \r\n')
           API=https://api.github.com/repos/aethongroup/datum-hub
           CODE=$(curl -s -o /tmp/cmp.json -w '%{http_code}' --max-time 20 \
             -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
@@ -63,12 +59,8 @@ jobs:
             head -c 400 /tmp/cmp.json >&2 || true
             exit 1
           fi
-          AHEAD=$(jq -r '.ahead_by' /tmp/cmp.json)
-          STATE=$(jq -r '.status' /tmp/cmp.json)
-          if [ "$AHEAD" = "0" ]; then
-            echo "PASS: the pin is aethongroup/datum-hub main ($PIN)."
-            exit 0
-          fi
-          echo "FAIL: the pin is $AHEAD commit(s) behind aethongroup/datum-hub main ($STATE). Pin $PIN. A hub release bumps the pin in the same change, or it ships without these:" >&2
-          jq -r '.commits[:10][]|"  "+(.sha[0:9])+" "+(.commit.message|split("\n")[0])' /tmp/cmp.json >&2
-          exit 1
+          # The rule lives in tools/ci/hub-pin-gap.sh so it can be fixtured with the real documents it judges.
+          bash tools/ci/hub-pin-gap.sh tools/release/datum-hub.pin /tmp/cmp.json
+
+      - name: The rule itself, fixtured both ways
+        run: bash tools/tests/hub-pin-gap-cases.sh
