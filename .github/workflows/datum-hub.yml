@@ -481,8 +481,17 @@ jobs:
           // built" sent its first reader to the wrong place.
           if (doc.commit !== process.env.SOURCE_COMMIT)
             fail('commit is not the hub source this package was built from (' + process.env.SOURCE_COMMIT + ')');
-          if (doc.publisher_commit !== process.env.COMMIT)
-            fail('publisher_commit is not the workflow commit that published this package (' + process.env.COMMIT + ')');
+          /* THE PACKAGE NO LONGER CARRIES THE PUBLISHER, AND THIS CHECK WAS WHY IT COULD NOT STAY. The
+             dispatching commit is a fact about the run, not about the bytes: two builds of one tag differ in
+             it, so a package carrying it can never be rebuilt to the same digest. Measured 2026-12-23 - the
+             whole difference inside app.asar between two builds of hub-v1.1.25 was build-identity.json, and
+             publisher_commit, runId and builtAt were the three fields that moved. The packaged document now
+             states product, version, versionCode, build, commit and site, all of which derive from content;
+             the publisher and the build time are printed in the run's own output, which is where a reader
+             looks for "which run made this". main's instruction, 2026-12-23 10:29. */
+          if (doc.builtAt !== undefined) fail('the packaged identity carries builtAt, so two builds of this tag cannot be byte-identical');
+          if (doc.runId !== undefined) fail('the packaged identity carries runId, so two builds of this tag cannot be byte-identical');
+          if (doc.publisher_commit !== undefined) fail('the packaged identity carries publisher_commit, so two builds of this tag cannot be byte-identical');
           if (String(doc.versionCode) !== code) fail('versionCode disagrees with the manifest (' + code + ')');
           console.log('identity: ' + JSON.stringify(doc));
           JS
