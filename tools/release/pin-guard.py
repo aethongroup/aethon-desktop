@@ -241,18 +241,6 @@ def judge(product, pin, row, ver, side, state, retired_of=None, door=None, side_
                 "%s %r" % (f, (ver or {}).get(f)) for f in carried))
         if named != retired_of:
             problems.append("/version names the successor %r, not %r" % (named or "", retired_of))
-        if side and side.strip():
-            problems.append("/sha256 still answers %r for a product that owns no file" % side.split()[0])
-        elif side_cache and side_cache.get("stale_edge"):
-            # THE ROUTE IS CORRECT AND THE EDGE IS NOT. Not a shrug: this is a fault with a named owner and a
-            # named action, because the edge is where a person actually stands.
-            return ("%s/android: STALE-EDGE - the origin answers 404 for /sha256 (correct for a retired row),"
-                    " and the plain request still answers 200 with Age %s s against max-age %s s, so the edge"
-                    " is handing out a digest for a product that owns no file. Action: purge the zone."
-                    % (product, side_cache.get("age"), side_cache.get("max_age"))), None, None
-        elif side_cache and side_cache.get("origin_status") is None:
-            return ("UNMEASURED: %s/android: retired of %s, and /sha256 could not be read at the origin, so"
-                    " whether it answers nothing was not measured" % (product, retired_of)), None, None
         if door is not None:
             d_status, d_loc = door
             if d_status != 302:
@@ -260,13 +248,31 @@ def judge(product, pin, row, ver, side, state, retired_of=None, door=None, side_
             elif retired_of and retired_of not in (d_loc or ""):
                 problems.append("/dl answers 302 to %r, which does not name the successor %r"
                                 % ((d_loc or "")[:80], retired_of))
+        # THE THREE DOCUMENTS ARE REPORTED TOGETHER, because one must never mask another: on 2026-12-23 the
+        # /version body carried file and sha256 again while the edge was serving a withdrawn digest, and an
+        # early return on the edge finding would have hidden the regression that matters more.
+        edge = None
+        unread = None
+        if side and side.strip():
+            problems.append("/sha256 still answers %r for a product that owns no file" % side.split()[0])
+        elif side_cache and side_cache.get("stale_edge"):
+            # THE ROUTE IS CORRECT AND THE EDGE IS NOT: a fault with a named owner and a named action,
+            # because the edge is where a person actually stands.
+            edge = ("STALE-EDGE - the origin answers 404 for /sha256 (correct for a retired row), and the"
+                    " plain request still answers 200 with Age %s s against max-age %s s, so the edge is"
+                    " handing out a digest for a product that owns no file. Action: purge the zone."
+                    % (side_cache.get("age"), side_cache.get("max_age")))
+        elif side_cache and side_cache.get("origin_status") is None:
+            unread = ("retired of %s, and /sha256 could not be read at the origin, so whether it answers"
+                      " nothing was not measured" % retired_of)
         if problems:
-            return "%s/android: retired of %s, but %s" % (product, retired_of, "; ".join(problems)), None, None
-        # A REFUSAL IS NOT AN EMPTY ANSWER: only a measured 404 at the origin counts as "answers nothing",
-        # and an edge that still serves the withdrawn body is its own finding rather than a shrug.
-        if side_cache and side_cache.get("origin_status") is None:
-            return ("UNMEASURED: %s/android: retired of %s, and /sha256 could not be read at the origin, so"
-                    " whether it answers nothing was not measured" % (product, retired_of)), None, None
+            tail = ("; " + edge) if edge else ""
+            return ("%s/android: retired of %s, but %s%s"
+                    % (product, retired_of, "; ".join(problems), tail)), None, None
+        if edge:
+            return "%s/android: %s" % (product, edge), None, None
+        if unread:
+            return "UNMEASURED: %s/android: %s" % (product, unread), None, None
         return None, None, None
     if not row:
         return "%s/android: the feed names no Android build" % product, None, None
@@ -506,9 +512,20 @@ def selftest():
         print("FAIL selftest: a fresh digest answer on a retired row was not refused: %r" % (fresh[0],))
         bad += 1
 
+    # ONE FAULT MUST NOT MASK ANOTHER. The /version body carrying file and sha256 is the regression that
+    # matters more, and on 2026-12-23 an early return on the edge finding hid it for a run.
+    both = judge("p", {"mode": "newest"}, {}, dict(hybrid), "", {}, retired_of="room",
+                 door=(302, "https://x/releases/download/room-android-v9/Room.apk"),
+                 side_cache={"origin_status": 404, "edge_status": 200, "age": 32193, "max_age": 60,
+                             "stale_edge": True})
+    if not both[0] or "still carries" not in both[0] or "STALE-EDGE" not in both[0]:
+        print("FAIL selftest: a version regression and a stale edge were not reported together: %r"
+              % (both[0],))
+        bad += 1
+
     if bad:
         return 1
-    print("SELFTEST OK: 25 planted cases - the clean case stays quiet; a moved tag, a same-tag byte change, a"
+    print("SELFTEST OK: 26 planted cases - the clean case stays quiet; a moved tag, a same-tag byte change, a"
           " sidecar naming another file, a sidecar disagreeing with the feed, a route with no tag, a missing"
           " feed row, a silent /version and all three capture-pin failures each fire; a capture notice"
           " prints once and not again; a feed generated before the build published is not read as drift; and a"
