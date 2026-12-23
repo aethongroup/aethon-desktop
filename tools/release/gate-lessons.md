@@ -5781,3 +5781,36 @@ their feed directly with a cache-buster and never touch the sweep; `check-versio
 own generation, which is the same rule stated as a cache key. One gap found and closed: `apk-behind-coverage.py`
 read the feed with no cache-buster and decided which families publish an APK from that body - the ninth shape,
 caught before it fired.
+
+## A default that is safe for the caller is not safe for the product (2026-12-23)
+
+The shared assembler writes `engine: none configured` when the caller passes no engine input, and that default
+is right for every caller that has no engine: nothing breaks, nothing has to be supplied, and a product that
+serves a remote page never notices it. FERRY is not that caller. It runs a server on the phone and serves its
+own page from it, so its packages need an engine and a page outside the asar - and because the caller said
+nothing, all three of FERRY 0.1.20's packages shipped with `resources/app.asar` and nothing beside it. The app
+opened a window onto nothing on Windows, on the .deb and in the AppImage, and the release went out.
+
+The check made the same mistake in the same shape: the engine rows ran only when the DISPATCHER passed an
+`engine` input. So coverage was decided by the person dispatching, the person dispatching had no reason to pass
+one, and the linux leg reported `engine: yes, api: yes` over a package that carried no engine at all - a pass
+that measured something other than the package it installed. A default is safe for the caller when the caller
+can leave it empty and nothing in the run goes red; that is exactly the condition under which it is dangerous
+for the product, because the run's silence is then indistinguishable from the product's health.
+
+What the fix looks like:
+
+- the caller that needs the thing declares it (`ferry-desktop.yml` passes `engine: ferry/engine` and
+  `engine_entry: node/ferry-server.js`), so the default is never the only thing that knows;
+- the check derives its coverage from the ARTEFACT, not from the dispatch: a package that carries an engine
+  directory, or whose main process asks for a path outside the asar, is asked about its engine whether or not
+  anybody passed an input, and skipping takes a named reason;
+- and the tree is asserted before anything is launched, so a package missing its engine fails on its own
+  contents rather than on a timeout thirty seconds later.
+
+The fleet question that followed - "if FERRY's Windows leg lost extraResources, does every desktop app open
+onto nothing?" - was answered by unpacking the installers rather than by reading the builder config. Only FERRY
+declares an engine. Al-Hayat Room 1.5.76's installer carries `resources/app.asar` and `elevate.exe`, and the
+page is inside the asar (`renderer/`: app.js 146086 bytes, classroom.html, build-identity.json and the rest), so
+its window opens onto its own page with nothing outside the asar to lose. FORGE 1.0.57 carries
+`resources/app/app/...`. The defect was one product's missing declaration, not the fleet's builder.
