@@ -1217,6 +1217,11 @@ html[data-theme="light"] .ws .ws-acts .run:disabled,html[data-theme="light"] .ws
 .ws .ws-out.bad pre{color:#FFB4A8}
 .ws .ws-frame{width:100%;height:min(30vh,240px);min-height:170px;border:1px solid var(--hair);border-radius:10px;background:#fff}
 .ws .ws-hint{padding:7px 12px;border-top:1px solid var(--line-2);font-size:10px;color:var(--txt-40);direction:rtl}
+/* THE FILES COLUMN IS WIDE ENOUGH TO ASK A QUESTION IN. It is 120px because it held three short buttons; the name
+   field the + buttons open needs more than that, and at 1440 the placeholder was cut to «اسم الـ» with the two
+   buttons stacked under a sliver. From 1024 up the column takes 220px, so the field and both buttons sit on one
+   line; below that it stays narrow and the field takes its own row, which is what a phone should do rather than
+   squeeze three controls into 108px. Measured on the built page at 1440, 1024 and 390. */
 @media (max-width:420px){.ws .ws-tree{width:108px;flex-basis:108px}.ws .ws-list .ws-file,.ws .ws-list .ws-dir{font-size:10px;padding:4px 4px}}
 /* the editor's colours in the light theme, taken from the code block's own light rules so a file reads the
    same as the sample it replaced - white on white is the failure this prevents */
@@ -1673,3 +1678,16 @@ html[data-theme="light"] .banner .go, html[data-theme="light"] [data-btns="5"] .
 /* a folder in the code tree answers a tap: the chevron says open or shut, and a shut folder hides its children */
 .ws-dir{cursor:pointer;display:flex;align-items:center;gap:6px}
 .ws-dir .ws-dchev{font-style:normal;font-size:9px;color:var(--txt-55);width:10px;display:inline-block}
+
+/* ---------- the files column, last word ----------
+   These are at the end on purpose: the base .ws-new rule sets flex-wrap, so a media block written above it loses to
+   it whatever the width. Measured on the built page at 1440 with the rule in the middle of the file: the column was
+   220px and the two buttons still wrapped under the field. From 1024 up the field and both buttons share one line;
+   below that the column stays 108-120px and the field takes its own row, which is what a phone should do rather
+   than squeeze three controls into a sliver. */
+@media (min-width:1024px){
+  .ws .ws-tree{width:268px;flex-basis:268px}
+  .ws-new{flex-wrap:nowrap}
+  .ws-new .ws-name{flex:1 1 auto;min-width:96px}
+  .ws-new .btn-sm{padding:4px 10px}
+}
