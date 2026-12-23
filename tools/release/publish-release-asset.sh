@@ -148,6 +148,12 @@ if [ "${1:-}" = "api" ]; then
         echo "HTTP 403: API rate limit exceeded for installation (https://api.github.com/repos/o/r/releases?per_page=100&page=1)" >&2; exit 1
       fi
       if [ -n "${LISTJSON:-}" ]; then cat "$LISTJSON"; exit 0; fi
+      # The list can miss a release too, for the second before the create returns: emptied once here so the
+      # retry is exercised on the path that now consults the list as well as the tag endpoint.
+      if [ -n "${LIST_EMPTY_ONCE:-}" ] && [ ! -f "${LIST_EMPTY_ONCE}.done" ]; then
+        : > "${LIST_EMPTY_ONCE}.done"; printf '[]\n'; exit 0
+      fi
+      if [ "${LIST_EMPTY:-}" = "1" ]; then printf '[]\n'; exit 0; fi
       if [ "${RELDUP:-}" = "1" ]; then
         printf '[{"id":4242,"tag_name":"v9","draft":false,"assets":[]},{"id":4243,"tag_name":"v9","draft":false,"assets":[]}]\n'
       else
@@ -404,11 +410,11 @@ STUB
   fi
   # THE RELEASE THAT IS NOT VISIBLE YET. ferry-v0.1.24 on 2026-12-23: read back as public with nine
   # assets at 16:09:34.18, then "no release tagged" at 16:09:34.27. Once, then it answers.
-  mkdir -p "$st/lag"; rm -f "$st/lag/notfound.done"
+  mkdir -p "$st/lag"; rm -f "$st/lag/notfound.done" "$st/lag/listempty.done"
   printf '{"draft":false,"assets":[]}\n' > "$st/lag/rel.json"
   : > "$st/lag/uploads"
   _rc=0
-  _out=$(REL_NOT_FOUND_ONCE="$st/lag/notfound" PUBLISH_NOT_FOUND_WAIT=0 PUBLISH_NOT_FOUND_TRIES=4 \
+  _out=$(REL_NOT_FOUND_ONCE="$st/lag/notfound" LIST_EMPTY_ONCE="$st/lag/listempty" PUBLISH_NOT_FOUND_WAIT=0 PUBLISH_NOT_FOUND_TRIES=4 \
          RELJSON="$st/lag/rel.json" UPLOADS="$st/lag/uploads" bash "$0" v9 /etc/hostname 2>&1) || _rc=$?
   n=$((n+1))
   if [ "$_rc" = 0 ] && printf '%s' "$_out" | grep -qF "the release is not visible yet"; then
@@ -416,15 +422,29 @@ STUB
   else
     bad=$((bad+1)); echo "SELF-TEST FAIL release-lag: exit $_rc"; printf '%s\n' "$_out" | sed 's/^/    /'
   fi
-  # AND A RELEASE THAT NEVER APPEARS IS STILL A REFUSAL, not an infinite wait.
+  # AND A RELEASE THAT NEVER APPEARS IS STILL A REFUSAL, not an infinite wait. The list is emptied too,
+  # because the list is where a draft is found: with the tag in the list this is the draft case below.
   _rc=0
-  _out=$(REL_NOT_FOUND_ALWAYS=1 PUBLISH_NOT_FOUND_WAIT=0 PUBLISH_NOT_FOUND_TRIES=2 \
+  _out=$(REL_NOT_FOUND_ALWAYS=1 LIST_EMPTY=1 PUBLISH_NOT_FOUND_WAIT=0 PUBLISH_NOT_FOUND_TRIES=2 \
          RELJSON="$st/lag/rel.json" UPLOADS="$st/lag/uploads" bash "$0" v9 /etc/hostname 2>&1) || _rc=$?
   n=$((n+1))
   if [ "$_rc" = 1 ] && printf '%s' "$_out" | grep -qF "after 2 reads"; then
     echo "PASS self-test: release-never-appears -> a not-found that never clears is refused, and the line says how many reads it took"
   else
     bad=$((bad+1)); echo "SELF-TEST FAIL release-never-appears: exit $_rc, wanted 1"; printf '%s\n' "$_out" | sed 's/^/    /'
+  fi
+  # THE DRAFT THAT THE BY-TAG ENDPOINT CANNOT SEE. prism-web-v2bfb4c0 on 2026-12-23: the tag endpoint said
+  # not-found while the release existed as a draft, and the publish died with nothing to publish onto. The
+  # list names it, so the id comes from there and the upload lands.
+  _rc=0
+  : > "$st/lag/uploads"
+  _out=$(REL_NOT_FOUND_ALWAYS=1 PUBLISH_NOT_FOUND_WAIT=0 PUBLISH_NOT_FOUND_TRIES=2 \
+         RELJSON="$st/lag/rel.json" UPLOADS="$st/lag/uploads" bash "$0" v9 /etc/hostname 2>&1) || _rc=$?
+  n=$((n+1))
+  if [ "$_rc" = 0 ] && printf '%s' "$_out" | grep -qF "the release list names it as" && [ -s "$st/lag/uploads" ]; then
+    echo "PASS self-test: draft-invisible-to-the-tag-endpoint -> the id came from the release list and the upload landed"
+  else
+    bad=$((bad+1)); echo "SELF-TEST FAIL draft-invisible-to-the-tag-endpoint: exit $_rc"; printf '%s\n' "$_out" | sed 's/^/    /'
   fi
 
   # 8. two releases carry the tag: the id this script resolved is only one of them, so the publish
@@ -611,7 +631,7 @@ errf=$(mktemp) || { echo "::error::COULD-NOT-RUN [publish-asset]: no temp file, 
 # permanent, and an upload is never retried this way, because an upload's not-found is a real answer.
 exec 3>&2
 resolve_release() {
-  local tries="${PUBLISH_NOT_FOUND_TRIES:-5}" wait_s="${PUBLISH_NOT_FOUND_WAIT:-2}" n=1 out rc
+  local tries="${PUBLISH_NOT_FOUND_TRIES:-5}" wait_s="${PUBLISH_NOT_FOUND_WAIT:-2}" n=1 out rc msg list
   while :; do
     # BY THE LIST, NOT BY THE TAG. A release this path publishes onto is a DRAFT until the publish job
     # flips it, and neither the REST tag endpoint nor `gh release view <tag>` can see a draft: measured
@@ -624,10 +644,24 @@ resolve_release() {
     fi
     if [ "$rc" -eq 0 ] && [ -n "$out" ]; then printf '%s\n' "$out"; return 0; fi
     if [ "$rc" -eq 0 ]; then rc=1; fi
-    if ! printf '%s' "$out" | grep -qiE 'not found|no release|HTTP 404'; then
-      printf '%s\n' "$out" >&2; return "$rc"
+    msg=$out
+    if ! printf '%s' "$msg" | grep -qiE 'not found|no release|HTTP 404'; then
+      printf '%s\n' "$msg" >&2; return "$rc"
     fi
-    if [ "$n" -ge "$tries" ]; then printf '%s\n' "$out" >&2; return 1; fi
+    # A DRAFT IS INVISIBLE TO THE BY-TAG LOOKUP, AND A DRAFT IS WHAT THE RELEASE LANES PUBLISH ONTO.
+    # `gh release view <tag>` reads the same endpoint as GET /releases/tags/<tag>, and both answer not-found
+    # for a release that is still a draft. Measured 2026-12-23 on prism-web-v2bfb4c0: the release workflow
+    # created the draft, this lookup answered not-found five times, and the job ended "no release tagged
+    # ... after 5 reads" with the draft sitting there empty - so the tag was named in the router's feed with
+    # nothing to download. The release list includes drafts for anyone who can write, which is everyone who
+    # reaches this line, so the id is taken from there before a not-found is believed.
+    if list=$(gh_retry gh api "repos/$repo/releases?per_page=100" 2>/dev/null); then
+      if out=$(printf '%s' "$list" | jq -r --arg t "$tag" 'if type == "array" then (map(select(.tag_name == $t)) | .[0].id // empty) else empty end' 2>/dev/null) && [ -n "$out" ]; then
+        echo "$tag does not answer at the by-tag endpoint, and the release list names it as $out - a draft is invisible there, so the id comes from the list" >&3
+        printf '%s\n' "$out"; return 0
+      fi
+    fi
+    if [ "$n" -ge "$tries" ]; then printf '%s\n' "$msg" >&2; return 1; fi
     # TO THE LOG, NOT INTO THE CAPTURED ID. This function's stdout is the release id and its stderr is
     # captured into a temp file for the failure message, so a retry written to either would be invisible:
     # a retry nobody can see is how a race gets blamed on the release again.
