@@ -1,5 +1,5 @@
 {
-  "_commit": "bcd16cd832babfac580ffa121429f91ca42387c6",
+  "_commit": "612d9757e46eadc94bf36a56362567484f346466",
   "_checkout": "full",
   "_unmeasured_here": {
     "count": 4,
@@ -26,9 +26,6 @@
     ],
     "rows-agree": [
       "85b8b62b5175"
-    ],
-    "rule-fixtures": [
-      "ab5d2b6f89ce"
     ]
   }
 }
