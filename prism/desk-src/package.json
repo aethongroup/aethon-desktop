@@ -24,6 +24,7 @@
     "files": [
       "main.js",
       "updatelog.cjs",
+      "update-check.cjs",
       "drive-auth.js",
       "preload.js",
       "app/**/*",
