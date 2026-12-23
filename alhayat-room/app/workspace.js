@@ -268,7 +268,7 @@ window.WS = (() => {
           ${naming ? `<div class="ws-new">
             <input id="wsNewName" class="ws-name" autocomplete="off" spellcheck="false"
               placeholder="${esc(t(naming === "dir" ? "ws_folder_name" : "ws_file_name"))}"
-              value="${naming === "dir" ? "notes" : "file.js"}">
+              value="">
             <button class="btn-sm" data-wsnewok="1">${esc(t("ws_new_ok"))}</button>
             <button class="btn-sm ghost" data-wsnewcancel="1">${esc(t("ws_new_cancel"))}</button>
           </div>` : ""}
@@ -469,8 +469,11 @@ window.WS = (() => {
      same, so the keyboard and the pointer cannot disagree. */
   function commitName() {
     const box = document.getElementById("wsNewName");
-    const name = box ? String(box.value || "").trim() : "";
     const kind = naming;
+    const typed = box ? String(box.value || "").trim() : "";
+    /* an empty field is not a cancel: it takes the name the dialog used to offer, which is what a student who just
+       pressed the button and pressed Enter expects. Cancel is the other button, or Escape. */
+    const name = typed || (kind === "dir" ? "notes" : "file.js");
     naming = null;
     if (name) { kind === "dir" ? addDir(name) : addFile(name); }
     render();

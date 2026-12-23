@@ -1648,7 +1648,11 @@ html[data-theme="light"] .banner .go, html[data-theme="light"] [data-btns="5"] .
    The two + buttons ask for a name in a field here, not in a native dialog: the phone's WebView has no prompt and a
    headless run blocks on one, so a dialog is a button that does nothing on the machine it ships to. The field sits
    where the row it will create will appear, so the ask and the answer are in the same place. */
-.ws-new{display:flex;gap:6px;align-items:center;margin:4px 0 6px}
+.ws-new{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 6px}
+/* THE FIELD TAKES ITS OWN ROW IN A NARROW COLUMN. The tree is about a hundred pixels wide on this screen, so a
+   field and two buttons side by side left the field a sliver with the placeholder cut off - measured on the built
+   page at 1440, 2026-12-23. Full width for the field, the two buttons under it. */
+.ws-new .ws-name{flex:1 1 100%}
 .ws-new .ws-name{flex:1;min-width:0;height:30px;border-radius:9px;border:1px solid var(--line);
   background:var(--s2);color:var(--txt);padding:0 10px;font-size:12px;font-family:'IBM Plex Sans Arabic'}
 .ws-new .ws-name:focus{outline:none;border-color:var(--accent-line)}
