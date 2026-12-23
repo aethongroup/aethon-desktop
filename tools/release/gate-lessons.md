@@ -5814,3 +5814,29 @@ declares an engine. Al-Hayat Room 1.5.76's installer carries `resources/app.asar
 page is inside the asar (`renderer/`: app.js 146086 bytes, classroom.html, build-identity.json and the rest), so
 its window opens onto its own page with nothing outside the asar to lose. FORGE 1.0.57 carries
 `resources/app/app/...`. The defect was one product's missing declaration, not the fleet's builder.
+
+## A job that got a runner and wrote nothing is invisible (2026-12-23)
+
+Two ORION runs sat with a runner assigned and nothing to show for it. Run 51181853565, job `build`, runner
+`GitHub Actions 1000156129`, started 22:05:04Z: eight hours. Run 51209383317, job `proof`, runner
+`GitHub Actions 1000157304`, started 00:36:36Z: three and a half hours. Both still reported `in_progress`.
+
+What a person can see: a run in progress. What they cannot see from it is that it stopped writing minutes after it
+started, because nothing ages a run out and no gate looks at one. `in_progress` reads the same whether the job is
+working or hung, and the only way to learn which is to ask the API for the job's `started_at` and compare it with
+the run's own last update - which is what this note did.
+
+The cost is not only the dead run. A hung job holds a runner for the whole day, and every dispatch behind it
+queues against a corpse: the same shape as the eon and almahdy jobs that failed before a runner was assigned, in
+the opposite direction. One says "no machine ever came"; this one says "a machine came and nothing happened", and
+neither says so on the page.
+
+The fix this lane would build, named as the next step rather than done tonight: a watchdog that fails or cancels
+a job which has written nothing for N minutes, with its own sentence naming the runner and the last line it
+wrote - `COULD-NOT-RUN: job <name> has written nothing since <stamp> on runner <runner>, so it is hung rather than
+slow; cancelled` - and that reports the runner it released. The instrument has to be the job's own last output,
+not its status, because the status is exactly the thing that lies here.
+
+Until then, the manual rule, and it belongs in every lane's sweep: when a run has been in progress longer than
+the work can take, read its job's `started_at` and the runner name. If it has a runner and no output, it is hung,
+and it needs a cancel before the next dispatch - not after.
