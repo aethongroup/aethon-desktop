@@ -10,9 +10,11 @@ name: Al-Hayat room web deploy
 on:
   # A push to the page is the deploy, the same footing as every other surface. Until 2026-12-21 this
   # workflow was manual only, and the cost was measured: the page stood at 1.5.58 while the desktop app
-  # was 1.5.38, and nothing in either lane could see the gap. The Android cut it dispatches at the end
-  # already stops when that version is already public, so a push that does not move the page costs a
-  # deploy and prints why it skipped the cut, rather than a number spent on a payload that did not move.
+  # was 1.5.38, and nothing in either lane could see the gap.
+  # THE CUT IS NOT PER PAGE. The Android app is a shell that loads the live page, so a page fix reaches every
+  # phone when the page deploys. The apk-cut job now cuts only when something inside the shell changed
+  # (alhayat-room-android-src) or when this workflow is dispatched with cut=1, and it prints why it skipped.
+  # Measured 2026-12-23 before the rule: 65 APK releases in nine hours, every icon byte-identical.
   push:
     branches: [main]
     paths:
