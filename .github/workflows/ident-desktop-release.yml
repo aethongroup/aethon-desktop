@@ -1828,6 +1828,7 @@ jobs:
             exit 1
           fi
       - name: Publish the draft, now that its assets are uploaded
+        id: released
         # The release is created as a draft, so a run cancelled mid-upload leaves a draft nobody can fetch and no
         # later run has to repair a tag that is behind its assets - which, with the refuse-by-name guards in place,
         # would be a tag that refuses its own repair. The publish is one step, here, and everything after this point
@@ -1901,14 +1902,26 @@ jobs:
             # the instrument and exits 3, and a real absence says how many assets the record does carry.
             LISTED=""; REC=""; NAMES=0
             for ltry in $(seq 1 12); do
-              REC=$(gh release view "$t" --repo "${{ github.repository }}" --json assets --jq '.assets[].name') || {
-                echo "COULD-NOT-RUN: the release record for $t could not be read on ask $ltry of 12, so this step cannot say whether $f is in it"; exit 3; }
+              # A FAILED READ IS RETRIED, NOT FATAL. Measured 2026-12-23 on run 51250791294: gh answered "release
+              # not found" on ask 1 of 12, this exited 3 immediately, and the step that tells the feed never ran -
+              # so ident-v2.2.85 published with all six assets and the feed kept naming 2.2.81 for a release that
+              # was public. The twelve asks exist for this case; the loop spent them only on "the asset is not in
+              # the record yet", which is the case where waiting is optional and a read failure is where it is not.
+              if ! REC=$(gh release view "$t" --repo "${{ github.repository }}" --json assets --jq '.assets[].name'); then
+                echo "the release record for $t could not be read on ask $ltry of 12; asking again"
+                sleep 10
+                continue
+              fi
               NAMES=$(printf '%s\n' "$REC" | grep -c . || true)
               LISTED=$(printf '%s\n' "$REC" | grep -Fx "$f" || true)
               [ -n "$LISTED" ] && break
               echo "$f is not in the record yet (ask $ltry of 12); the record carries $NAMES asset(s), so the upload may still be in flight"
               sleep 10
             done
+            if [ -z "$REC" ]; then
+              echo "COULD-NOT-MEASURE: the release record for $t could not be read on any of the twelve asks, so whether $f is in it was not measured - the record did not answer, which is not a file the release is missing"
+              exit 3
+            fi
             CODE=""
             if [ -n "$LISTED" ]; then
               for attempt in $(seq 1 24); do
@@ -1959,6 +1972,11 @@ jobs:
           # the door refused it with bad_path, and a correct release went red on a route nothing requests.
           node tools/release/update-route-from-bytes.mjs --artifact "$F" --product ident --os linux
       - name: The feed is told, and this release says whether it landed
+        # AND IT RUNS WHEN THE RELEASE PUBLISHED, even if the step above refused to measure. A public release the
+        # feed does not name is the worst state this job can leave behind: every installed app keeps being handed
+        # the old build. Measured 2026-12-23 on run 51250791294, where one unreadable gh answer skipped this step
+        # and left ident-v2.2.85 public and unfed.
+        if: ${{ always() && steps.released.outcome == 'success' }}
         # The feed a person's app checks is a stored document, refreshed by downloads-page.yml. Its own comment
         # records why the release trigger was removed there (a 144-route walk 139 times a day against a free
         # allowance), and the consequence is what this step exists for: the router can serve the previous build
