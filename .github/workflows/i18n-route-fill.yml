@@ -362,6 +362,13 @@ jobs:
         if: env.SELF_FILL == '1'
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          # THE WORKFLOW TOKEN IS NOT IN THE SHELL UNLESS IT IS PUT THERE. `${{ github.token }}` is available to
+          # an expression but not as an environment variable, so `GH_TOKEN="${GITHUB_TOKEN:-}"` handed gh an
+          # empty string and it answered "To use GitHub CLI in a GitHub Actions workflow, set the GH_TOKEN
+          # environment variable" - measured 2026-12-23 on run 51260771426, whose branch pushed and whose PR
+          # then could not open. It is mapped here under its own name so the PR step can use it without
+          # touching the release token.
+          WF_TOKEN: ${{ github.token }}
         run: |
           set -uo pipefail
           if [ -z "$(git status --porcelain)" ]; then
@@ -444,7 +451,7 @@ jobs:
           # then answered "pull request create failed: GraphQL: Resource not accessible by personal access token
           # (createPullRequest)", so the fallback to the workflow token is now the only path.
           open_pr() {
-            GH_TOKEN="${GITHUB_TOKEN:-}" gh pr create --repo "$GITHUB_REPOSITORY" --head "$BRANCH_NAME" --base main \
+            GH_TOKEN="${WF_TOKEN:-}" gh pr create --repo "$GITHUB_REPOSITORY" --head "$BRANCH_NAME" --base main \
               --title "i18n: $PRODUCT packs filled by the $ROUTE route (run ${{ github.run_id }})" \
               --body-file /tmp/fill-msg.txt 2>&1 | tail -3
           }
