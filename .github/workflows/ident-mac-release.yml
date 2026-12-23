@@ -648,7 +648,7 @@ jobs:
           # at 15:44. So a check on the refreshing route asserts on an answer no install ever gets. The refreshing
           # read is kept below as one printed debug line, read once, never compared.
           URL="${{ vars.DL_WORKER_HOST }}/version/ident/mac"
-          echo "debug, not asserted: $(curl -sS --max-time 20 "$URL?refresh=1" 2>/dev/null | jq -c '{tag, document_behind, observed_tag}' 2>/dev/null || echo unreadable)"
+          echo "debug, not asserted: $(curl -sS --max-time 20 "$URL?refresh=1" 2>/dev/null | jq -c '{tag, cross_check, observed_tag}' 2>/dev/null || echo unreadable)"
           END=$(( $(date +%s) + 360 ))
           while :; do
             BODY=$(curl -sS --max-time 20 "$URL" || true)
@@ -656,7 +656,7 @@ jobs:
               echo "COULD NOT MEASURE: $URL answered nothing, so this step cannot tell which row the route serves."
               exit 3
             fi
-            if ! FIELD=$(printf '%s' "$BODY" | jq -r '[.tag, (if .document_behind == true then "behind" else "current" end), (.observed_tag // "")] | @tsv' 2>/dev/null); then
+            if ! FIELD=$(printf '%s' "$BODY" | jq -r '[.tag, (.cross_check // ""), (.observed_tag // "")] | @tsv' 2>/dev/null); then
               echo "COULD NOT MEASURE: $URL did not answer JSON this step can read: $(printf '%s' "$BODY" | cut -c1-200)"
               exit 3
             fi
@@ -664,12 +664,12 @@ jobs:
             BEHIND=$(printf '%s' "$FIELD" | cut -f2)
             OBS=$(printf '%s' "$FIELD" | cut -f3)
             if [ -z "$SERVED" ] || [ -z "$BEHIND" ]; then
-              echo "COULD NOT MEASURE: $URL answered a body with no tag or no document_behind field: $(printf '%s' "$BODY" | cut -c1-200)"
+              echo "COULD NOT MEASURE: $URL answered a body with no tag: $(printf '%s' "$BODY" | cut -c1-200)"
               exit 3
             fi
             echo "read: served '$SERVED' ($BEHIND) observed '${OBS:-none}'"
             if [ "$SERVED" = "$t" ] && [ "$BEHIND" = "current" ]; then
-              echo "ROUTER SERVES $t: the served field names it and document_behind is not set"
+              echo "ROUTER SERVES $t: the served field names it, and the route annotates nothing (cross_check '${CROSS:-none}')"
               exit 0
             fi
             NOW=$(date +%s)
