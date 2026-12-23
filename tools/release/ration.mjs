@@ -81,6 +81,27 @@ const PER_CELL = { translate: 0.93, instruct: 24.5, 'instruct-8b': 6.1 };
 const COOL_MINUTES = 15;
 const PROBE_CELLS = 10;
 
+/* THE ARITHMETIC, IN ONE PLACE, BECAUSE --share-check USED TO COMPUTE ITS OWN.
+ *
+ * The diagnostic printed floor(asked * SHARE) - its own version of the rule - and answered 0 for a two-cell
+ * ask while the real path granted 2. That is the format-string lesson in a calculator: a check that recomputes
+ * the rule describes it instead of running it, and it agrees with itself for ever. Both callers call this now,
+ * and --share-check prints rawCapacity, capacity, spent and grant separately so the arithmetic is visible
+ * rather than asserted.
+ *
+ *   capacity is the share of the whole portion (and of the whole ceiling), never of what is left of them;
+ *   a positive capacity under one cell is rounded up to one, so the last cell can still be bought;
+ *   the day's spend comes off once; and byCeiling - what the account has left - stays a hard bound. */
+function grantFor({ byCeiling, portion, perCell, ceilingNeurons, spentCells, asked }) {
+  const portionCells = Math.floor(portion / perCell);
+  const ceilingCells = Math.floor(ceilingNeurons / perCell);
+  const rawCapacity = Math.max(0, Math.min(ceilingCells, portionCells)) * SHARE;
+  const capacity = rawCapacity > 0 ? Math.max(1, Math.floor(rawCapacity)) : 0;
+  const remaining = Math.max(0, capacity - spentCells);
+  const grant = Math.max(0, Math.min(asked || Infinity, remaining, Math.max(0, byCeiling)));
+  return { rawCapacity, capacity, spent: spentCells, remaining, grant };
+}
+
 /* A GRANT IS NOT A LICENCE TO SPEND THE DAY AT ONCE. Measured 2026-12-23: the midnight fill was granted its
  * whole 20,000-neuron portion and took it before 00:23Z, and every measurement that needed the first minutes
  * after the reset found the door already cooling until 00:40:04Z. The pool is shared with the products, and a
@@ -100,11 +121,23 @@ const SHARE = (() => {
   return n;
 })();
 
-/* --share-check N prints the cap without reading the account: this proves the arithmetic and the refusal of
- * a share outside (0, 1], and it says nothing about any account. The account read is what the real run does. */
+/* --share-check runs the SAME function the real path runs, with --spent defaulting to 0, and prints
+ * rawCapacity, capacity, spent and grant as separate numbers. It reads no account: --day-neurons stubs the
+ * day's total the way the tests do, and defaults to 0, so this proves the arithmetic and nothing else. */
 if (process.argv.includes('--share-check')) {
-  const asked = Number(process.argv[process.argv.indexOf('--share-check') + 1] || 100);
-  console.log(JSON.stringify({ asked, share: SHARE, granted: Math.floor(asked * SHARE) }));
+  const argv2 = process.argv.slice(2);
+  const argAt2 = (name) => { const i = argv2.indexOf('--' + name); return i === -1 ? null : argv2[i + 1]; };
+  const asked = Number(argv2[argv2.indexOf('--share-check') + 1] || 100);
+  const product = argAt2('product') || 'nur-fill';
+  const route = argAt2('route') || 'instruct';
+  const perCell = PER_CELL[route];
+  if (!perCell) { console.error(JSON.stringify({ verdict: 'refuse', why: 'no per-cell figure for route ' + route })); process.exit(2); }
+  const portion = PORTIONS[product] !== undefined ? PORTIONS[product] : DEFAULT_PORTION_NEURONS;
+  const dayNeurons = Number(argAt2('day-neurons') || 0);
+  const spent = Number(argAt2('spent') || 0);
+  const byCeiling = Math.floor(Math.max(0, POLICY_CEILING_NEURONS - dayNeurons) / perCell);
+  const d = grantFor({ byCeiling, portion, perCell, ceilingNeurons: POLICY_CEILING_NEURONS, spentCells: spent, asked });
+  console.log(JSON.stringify({ asked, share: SHARE, rawCapacity: d.rawCapacity, capacity: d.capacity, spent: d.spent, grant: d.grant }));
   process.exit(0);
 }
 
@@ -207,14 +240,29 @@ const portion = PORTIONS[product] !== undefined ? PORTIONS[product] : DEFAULT_PO
 /* What the product has spent is what it USED where it said so, and what it was granted where it did not. */
 const usedCells = today.filter((r) => r.kind === 'used' && r.product === product).reduce((n, r) => n + (r.cells || 0), 0);
 const grantedCells = today.filter((r) => r.kind === 'grant' && r.product === product).reduce((n, r) => n + (r.granted_cells || 0), 0);
-const spentCells = usedCells > 0 ? usedCells : grantedCells;
+/* A GRANT IS NOT A SPEND. capacity is about neurons, and a grant nobody used spends none: charging the day
+   for a grant charges it for a decision rather than an expense, and that is what made the queue look exhausted
+   while nothing had been filled. remaining is recomputed from actual spend before every grant, so a run that
+   granted 122 and used 0 leaves 122 for the next one, and the run that uses them leaves 0.
+   THE BOUND DEPENDS ON THIS BEING READ AT GRANT TIME: two fills reading spent=0 at the same moment could each
+   be granted the full capacity, which is a race and not a rule. The answer to it is the dispatch shape - one
+   fill at a time - and if concurrent fills ever happen, this check has to move to spend time. */
+const spentCells = usedCells;
 const productSpent = spentCells * perCell;
 const accountLeft = POLICY_CEILING_NEURONS - dayNeurons;
 const productLeft = portion - productSpent;
 const byCeiling = Math.floor(Math.max(0, accountLeft) / perCell);
 const byPortion = Math.floor(Math.max(0, productLeft) / perCell);
-let grant = Math.max(0, Math.min(byCeiling, byPortion, cellsAsked || Infinity));
-grant = Math.floor(grant * SHARE);
+/* THE SHARE BOUNDS THE DAY, NOT THE ASK. Measured 2026-12-23: this line multiplied the ask by the share, so a
+   fill asking for one, two or three cells was granted floor(ask * 0.25) = 0 and refused with "this product has
+   taken its portion of the day" - a false reason, and a zero that reads as "nothing to do". The capacity is what
+   the share applies to; the ask is then capped by it, and by what is left of the capacity today. */
+/* CAPACITY COMES FROM THE WHOLE PORTION, NOT FROM WHAT IS LEFT OF IT. byPortion is the portion minus today's
+   spend, and subtracting the spend again would charge it twice: a day that had used 60 of its 122 cells would
+   be granted 47 rather than 62. The rule itself lives in grantFor(), above, so this path and --share-check
+   cannot drift apart. */
+const decision = grantFor({ byCeiling, portion, perCell, ceilingNeurons: POLICY_CEILING_NEURONS, spentCells, asked: cellsAsked });
+const { rawCapacity, capacity: capacityCells, remaining: remainingCells, grant } = decision;
 
 const base = {
   day, product, route,

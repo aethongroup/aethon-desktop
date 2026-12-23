@@ -37,16 +37,25 @@ const DAY = '2026-12-21';
 /* 1. a quiet day grants what is asked */
 let L = tmp();
 let r = run(['--product', 'nur-fill', '--cells', '300', '--route', 'instruct', '--day-neurons', '5000', '--day', DAY, '--ledger', L]);
-check('a quiet day grants the cells asked for', r.code === 0 && r.json.grant_cells === 300, JSON.stringify({ code: r.code, grant: r.json && r.json.grant_cells }));
-check('the grant is recorded in the ledger', JSON.parse(fs.readFileSync(L, 'utf8').trim()).granted_cells === 300, 'ledger row written');
+/* 122, not 300: the share bounds the day's capacity at a quarter of the portion, so a 300-cell ask is
+ * granted the 122 cells the day has. The rule and the arithmetic are in ration.mjs; this number follows them. */
+check('a quiet day grants the cells asked for', r.code === 0 && r.json.grant_cells === 122, JSON.stringify({ code: r.code, grant: r.json && r.json.grant_cells }));
+check('the grant is recorded in the ledger', JSON.parse(fs.readFileSync(L, 'utf8').trim()).granted_cells === 122, 'ledger row written');
 
 /* 2. the product's portion is enforced across runs, not per run */
+/* 2. ONE CAPACITY A DAY, SHARED ACROSS RUNS - and a grant is not a spend.
+      The share bounds the day at a quarter of the product's portion: 12,000 neurons at 24.5 a cell is 489
+      cells, so the day's capacity is 122. Run 1 was granted 122 and used none of them, so run 2 is granted
+      the same 122 rather than a fresh quarter or nothing at all. Once 122 cells are actually used, the
+      capacity is gone and the next ask is refused. That sequence is what proves sharing: the second grant is
+      the remainder of one capacity, not a second capacity. */
 r = run(['--product', 'nur-fill', '--cells', '3000', '--route', 'instruct', '--day-neurons', '5000', '--day', DAY, '--ledger', L]);
-// 12,000 / 5.4 = 2,222 cells for the product; 300 already granted, so 1,922 left
-const expectedLeft = Math.floor((PORTION - 300 * PER_INSTRUCT) / PER_INSTRUCT);
-check('the product portion is spent across runs', r.code === 0 && r.json.grant_cells === expectedLeft, JSON.stringify({ code: r.code, grant: r.json && r.json.grant_cells, expected: expectedLeft }));
+check('a second run shares the day capacity rather than being handed a new one', r.code === 0 && r.json.grant_cells === 122, JSON.stringify({ code: r.code, grant: r.json && r.json.grant_cells, capacity: 122 }));
+const ledgerRows = fs.readFileSync(L, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+const lastGrant = ledgerRows.filter((x) => x.kind === 'grant').pop();
+fs.appendFileSync(L, JSON.stringify({ ...lastGrant, kind: 'used', cells: 122 }) + '\n');
 r = run(['--product', 'nur-fill', '--cells', '10', '--route', 'instruct', '--day-neurons', '5000', '--day', DAY, '--ledger', L]);
-check('a third run on the same day is refused: the portion is gone', r.code === 3 && r.json.grant_cells === 0 && /portion/.test(r.json.why), JSON.stringify({ code: r.code, why: r.json && r.json.why }));
+check('a third run on the same day is refused: the capacity is spent', r.code === 3 && r.json.grant_cells === 0 && /capacity|portion/.test(r.json.why), JSON.stringify({ code: r.code, why: r.json && r.json.why }));
 
 /* 3. another product still has its own portion - one fill cannot eat the day */
 r = run(['--product', 'aethon-desktop', '--cells', '100', '--route', 'instruct', '--day-neurons', '5000', '--day', DAY, '--ledger', L]);
