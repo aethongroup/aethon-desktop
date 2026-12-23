@@ -52,6 +52,11 @@ on:
         description: 'How long the app gets to settle before each screenshot - required, because a default here would be a number nobody chose'
         required: true
         type: string
+      copy_check:
+        description: 'Also prove the copy control on the phone: tap it on lesson e1 and read the clipboard back (1 or 0)'
+        required: false
+        default: '0'
+        type: string
 permissions:
   contents: read
 concurrency:
@@ -177,6 +182,7 @@ jobs:
           EXPECT_VCODE: ${{ inputs.expect_vcode }}
           EXPECT_VNAME: ${{ inputs.expect_vname }}
           SETTLE_SECONDS: ${{ inputs.settle_seconds }}
+          COPY_CHECK: ${{ inputs.copy_check }}
         with:
           script: bash alhayat-android-gate/device.sh
           api-level: '33'

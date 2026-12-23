@@ -420,6 +420,19 @@ TREE=$(screen_text final)
 note "the accessibility tree, read last: $(printf '%s' "$TREE" | grep -c . || true) text line(s)"
 printf '%s\n' "$TREE" | head -20 > ev/final-tree.txt 2>/dev/null || true
 
+# ---- 7. the copy control, on the phone, read from the clipboard -------------------------------
+# The page half is proved in a browser. This is the shell half: the tap goes through the WebView's
+# bridge into Android's clipboard, and the reading is the clipboard's, not the page's opinion.
+if [ "${COPY_CHECK:-0}" = "1" ]; then
+  echo "=== 7. the copy control: does a tap put the lesson's bytes on the clipboard"
+  PKG="$PKG" bash alhayat-android-gate/copy-check-device.sh
+  case $? in
+    0) note "PASS: the copy check measured the clipboard and it held the lesson's bytes" ;;
+    3) unmeasured "the copy check could not measure the clipboard on this device" ;;
+    *) fail "the copy check ran and the clipboard did not hold the lesson's bytes" ;;
+  esac
+fi
+
 echo "=== summary: $FAILS failing check(s), $UNMEASURED check(s) that could not run"
 [ "$UNMEASURED" -gt 0 ] && echo "This run is NOT a pass: $UNMEASURED check(s) never measured."
 [ "$FAILS" -gt 0 ] && echo "This run is NOT a pass: $FAILS check(s) failed."
