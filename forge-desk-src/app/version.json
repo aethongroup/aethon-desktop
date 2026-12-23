@@ -1,0 +1,9 @@
+{
+  "product": "forge",
+  "repository": "aethongroup/aethon-desktop",
+  "build": "forge-v4d846a7",
+  "version": "1.0.59",
+  "source_commit": "398b3bae16be0bcab6ea46e8b27ac6692ddfea80",
+  "server": "vf936d65",
+  "id_def": 5
+}

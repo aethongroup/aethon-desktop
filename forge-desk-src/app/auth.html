@@ -1,149 +1,158 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" dir="ltr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Signing in · DATUM</title>
+<meta name="color-scheme" content="dark light">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#0a0d16">
-<link rel="icon" href="/icon-512.png">
-<!-- /auth answers a 308 to /auth/ on Pages and the query string survives it, which is why the
-     registered redirect can stay without the trailing slash. Do not "fix" the hop by moving
-     this file: it would mean re-registering every client's redirect.
-     The callback captures the code and clears it from the address bar BEFORE any other
-     script on this page runs. The shared modal reads ?code on load and would spend it,
-     so this block stays first in the head and this page never loads the modal. -->
-<script>
-window.__OAUTH_GOT = (function () {
-  var out = { code: "", state: "", error: "", error_description: "" };
-  try {
-    var q = new URLSearchParams(location.search);
-    out.code = q.get("code") || "";
-    out.state = q.get("state") || "";
-    out.error = q.get("error") || "";
-    out.error_description = q.get("error_description") || "";
-    if (out.code || out.error) {
-      var u = new URL(location.href);
-      ["code", "state", "error", "error_description", "error_uri"].forEach(function (k) { u.searchParams.delete(k); });
-      history.replaceState(null, "", u.pathname + u.search + u.hash);
-    }
-  } catch (e) {}
-  return out;
-})();
-</script>
+<title>FORGE · Sign in</title>
 <style>
-  :root{--bg:#0a0d16;--card:rgba(255,255,255,.045);--bd:rgba(255,255,255,.12);--fg:#eef1fb;--mut:#9aa3bf;--a:#7c8cff}
+  :root{
+    --bg:#121413; --card:#1a1d1b; --line:#2a2f2c; --tx:#f2f5f0; --tx2:#9aa39b;
+    --ac:#a3e635; --err:#ff9d9d;
+  }
+  html[data-th=light]{ --bg:#f5f7f2; --card:#ffffff; --line:#dfe4da; --tx:#121413; --tx2:#5d675c; --err:#b3261e; }
   *{box-sizing:border-box}
-  html,body{margin:0;min-height:100%}
-  body{min-height:100vh;display:grid;place-items:center;padding:24px;background:radial-gradient(120% 90% at 50% 0%,#141a2e 0%,var(--bg) 60%);color:var(--fg);font:16px/1.6 "Exo 2",system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif}
-  .card{width:100%;max-width:440px;padding:34px 24px 28px;border-radius:26px;background:var(--card);border:1px solid var(--bd);backdrop-filter:blur(12px);text-align:center}
-  img{width:52px;height:52px;display:block;margin:0 auto 16px;border-radius:14px}
-  h1{font-size:1.2rem;margin:0 0 8px;font-weight:700}
-  p{margin:6px 0 0;color:var(--mut);word-break:break-word}
-  .detail{margin-top:12px;font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:#c9d2ea;background:rgba(255,255,255,.04);border:1px solid var(--bd);border-radius:12px;padding:10px 12px;text-align:start;word-break:break-all}
-  .detail[hidden]{display:none}
-  .btn{display:inline-flex;align-items:center;justify-content:center;margin-top:22px;padding:13px 22px;border-radius:999px;background:linear-gradient(180deg,#8f9cff,#5d6bf0);color:#08101f;font-weight:800;text-decoration:none}
-  .btn[hidden]{display:none}
-  .ar{direction:rtl;font-family:Tajawal,"Segoe UI",Tahoma,sans-serif;margin-top:10px}
-  .spin{width:22px;height:22px;margin:0 auto 14px;border-radius:50%;border:2px solid rgba(255,255,255,.18);border-top-color:#8f9cff;animation:sp .9s linear infinite}
-  .spin[hidden]{display:none}
+  html,body{height:100%;margin:0}
+  body{background:var(--bg);color:var(--tx);
+    font:16px/1.6 system-ui,-apple-system,"Segoe UI",Tahoma,"Noto Sans Arabic",sans-serif;
+    display:grid;place-items:center;padding:max(20px,env(safe-area-inset-top)) 18px max(20px,env(safe-area-inset-bottom))}
+  main{width:min(400px,100%);text-align:center}
+  .mk{width:64px;height:64px;display:block;margin:0 auto 18px;border-radius:16px}
+  h1{font-size:20px;font-weight:600;margin:0 0 6px;letter-spacing:-.01em}
+  .sub{margin:0;color:var(--tx2);font-size:13px}
+  .card{margin-top:20px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;min-height:64px;display:grid;place-items:center}
+  .st{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--tx);min-height:1.4em;text-align:start}
+  .st.err{color:var(--err)}
+  .spin{width:18px;height:18px;flex:0 0 auto;border-radius:50%;border:2px solid var(--line);border-top-color:var(--ac);animation:sp .8s linear infinite}
   @keyframes sp{to{transform:rotate(360deg)}}
-  @media (prefers-reduced-motion: reduce){.spin{animation:none}}
+  @media (prefers-reduced-motion:reduce){.spin{animation-duration:2.4s}}
+  a.btn{display:inline-flex;align-items:center;justify-content:center;margin-top:18px;padding:11px 20px;
+    border-radius:999px;border:1px solid var(--line);color:var(--tx);text-decoration:none;font-size:14px;
+    background:transparent;min-height:44px}
+  a.btn:hover,a.btn:focus-visible{border-color:var(--ac);outline:none}
+  .note{margin-top:14px;font-size:12px;color:var(--tx2)}
 </style>
 </head>
 <body>
-<main class="card" role="status" aria-live="polite">
-  <img src="/icon-512.png" alt="DATUM">
-  <div class="spin" id="sp"></div>
-  <h1 id="h">Signing you in…</h1>
-  <p id="m">One moment while DATUM hands your session back to the app.</p>
-  <p class="ar" id="mar" dir="rtl">لحظة واحدة وبنرجّع تسجيل الدخول للتطبيق.</p>
-  <div class="detail" id="d" hidden></div>
-  <a class="btn" id="b" href="/" hidden>Back to DATUM</a>
+<main>
+  <img class="mk" id="mk" src="/forge-mark.png" alt="" draggable="false">
+  <h1 id="h">Sign in</h1>
+  <p class="sub" id="sub">FORGE · DATUM</p>
+  <div class="card"><div class="st" id="st"><span class="spin"></span><span id="stt"></span></div></div>
+  <a class="btn" id="back" href="/" hidden>Back to Forge</a>
+  <p class="note" id="note" hidden></p>
 </main>
+<script src="https://datumhq.pages.dev/datum-oauth.v1.js?v=72ad38ca"></script>
 <script>
-(function () {
-  var el = {
-    sp: document.getElementById("sp"),
-    h: document.getElementById("h"),
-    m: document.getElementById("m"),
-    mar: document.getElementById("mar"),
-    d: document.getElementById("d"),
-    b: document.getElementById("b")
+/* The DATUM callback page for FORGE.
+ *
+ * Registered redirect URI for this origin is exactly https://aethonforge.pages.dev/auth
+ * (no trailing slash), so this file is served as /auth by Pages' pretty-URL handling.
+ *
+ * Order matters: capture code/state/error from the address bar and clear it before anything else
+ * runs. A code left in the URL leaks into history, screenshots and shared links, and a code spent
+ * twice fails. The exchange itself is not written here - window.DATUM_OAUTH (loaded above) owns it,
+ * sends the exact registered redirect_uri, and stores the token in localStorage["aethon_token"],
+ * which is the key the app already reads.
+ *
+ * Four states, each a sentence from the app's own language pack:
+ *   busy      - a code arrived and is being exchanged
+ *   ok        - signed in; the page returns to the app
+ *   err       - the exchange failed; a plain sentence, the provider's code stays in the console
+ *   idle      - opened by hand with nothing to finish; not an error
+ */
+(function(){
+  'use strict';
+  var q = new URLSearchParams(location.search);
+  var got = { code:q.get('code')||'', state:q.get('state')||'', error:q.get('error')||'', error_description:q.get('error_description')||'' };
+  if(location.search.length>1){ try{ history.replaceState(null,'',location.pathname); }catch(e){} }
+
+  var H=document.getElementById('h'), ST=document.getElementById('st'), STT=document.getElementById('stt'),
+      SUB=document.getElementById('sub'), BACK=document.getElementById('back'), NOTE=document.getElementById('note');
+
+  /* the language this device already chose in the app: forge-tl holds the code, forge-ui the settings */
+  function lang(){
+    var c='';
+    try{ c=localStorage.getItem('forge-tl')||''; }catch(e){}
+    if(!c){ try{ var ui=JSON.parse(localStorage.getItem('forge-ui')||'{}'); c=(ui&&ui.lang)||''; }catch(e){} }
+    if(!c){ try{ c=(window.S&&S.lang)||''; }catch(e){} }
+    c=String(c||'').toLowerCase();
+    if(!/^[a-z]{2,3}(-[a-z]{2,4})?$/.test(c)) c='en';
+    return c;
+  }
+  var LANG=lang();
+  var RTL=['ar','fa','ur','he','yi','ps','sd','dv','ckb','ku'];
+  var PACK=null;
+  function T(k){
+    if(PACK && PACK[k]) return PACK[k];
+    if(LANG==='ar' && FALLBACK[k]) return FALLBACK[k];
+    return k;
+  }
+  /* Arabic is hand-written in this product, never machine, so the callback page carries it inline as
+     well as in /i18n/ar.json: if the pack cannot be fetched the page still reads correctly. */
+  var FALLBACK = {
+    'Sign in':'تسجيل دخول',
+    'Finishing the sign-in…':'بنجهّز الدخول…',
+    'You are signed in':'تم تسجيل الدخول',
+    'Sign-in did not complete. Try again.':'تسجيل الدخول مكملش. جرّب تاني.',
+    'No sign-in is in progress on this page. Start it from the account button in Forge.':'مفيش عملية دخول شغالة على الصفحة دي. ابدأها من زر الحساب في Forge.',
+    'Back to Forge':'رجوع إلى Forge',
+    'Signed in as ':'داخل باسم '
   };
-  function show(title, msg, arabic, detail) {
-    el.sp.hidden = true;
-    el.h.textContent = title;
-    el.m.textContent = msg;
-    el.mar.textContent = arabic || "";
-    el.mar.style.display = arabic ? "" : "none";
-    if (detail) { el.d.textContent = detail; el.d.hidden = false; }
-    el.b.hidden = false;
+
+  function rtl(){ return RTL.indexOf(LANG.split('-')[0])>=0; }
+  function paint(){
+    if(rtl()){ document.documentElement.lang=LANG; document.documentElement.dir='rtl'; }
+    else { document.documentElement.lang=LANG; document.documentElement.dir='ltr'; }
+    H.textContent = T('Sign in');
+    BACK.textContent = T('Back to Forge');
+    SUB.textContent = 'FORGE · DATUM';
+    document.title = 'FORGE · '+T('Sign in');
+    if(!busyShown) STT.textContent = T('Sign in');
   }
-  function safeNext(n) {
-    n = String(n || "");
-    if (!/^\//.test(n) || /^\/\//.test(n)) return "/";
-    if (/^\/auth(\/|\?|$)/.test(n)) return "/";
-    return n;
+  try{ var ui0=JSON.parse(localStorage.getItem('forge-ui')||'{}'); if(ui0&&ui0.th==='light') document.documentElement.setAttribute('data-th','light'); }catch(e){}
+
+  var busyShown=false;
+  function done(kind, heading, line){
+    var sp=ST.querySelector('.spin'); if(sp) sp.remove();
+    H.textContent = heading;
+    STT.textContent = line;
+    ST.className = 'st' + (kind==='err' ? ' err' : '');
+    BACK.hidden = false;
+    if(kind==='ok') setTimeout(function(){ location.replace('/'); }, 900);
   }
-  /* The origin table and the PKCE helpers are one file, and it lives on datumhq. This page is a
-     copy of tools/release/datum-auth-page.html and nothing else: it holds no handler code and it
-     asks for no copy on its own origin, so a stale file on a product's origin can never win. */
-  function fromCanon(res) {
-    var s = document.createElement("script");
-    s.src = "https://datumhq.pages.dev/datum-oauth.v1.js?v=72ad38ca";
-    s.onload = function () { res(window.DATUM_OAUTH || null); };
-    s.onerror = function () { res(null); };
-    document.head.appendChild(s);
-  }
-  function withLib() {
-    if (window.DATUM_OAUTH) return Promise.resolve(window.DATUM_OAUTH);
-    return new Promise(fromCanon);
-  }
-  var got = window.__OAUTH_GOT || {};
-  withLib().then(function (D) {
-    if (!D) {
-      show("Sign-in did not finish", "The DATUM sign-in script could not load. Try again from the app.", "تسجيل الدخول مكملش. جرّب تاني من التطبيق.", "datum-oauth.v1.js did not load");
-      return;
+
+  paint();
+  /* the pack makes every sentence follow the device's language; if it cannot be fetched the page
+     keeps the English text (and Arabic its inline text) rather than showing a blank screen */
+  var ready = (LANG==='en') ? Promise.resolve() :
+    fetch('/i18n/'+LANG+'.json').then(function(r){ return r.ok?r.json():null; })
+      .then(function(d){ if(d){ PACK=d; } }).catch(function(){})
+      .then(function(){ paint(); });
+
+  ready.then(function(){
+    if(got.error){
+      try{ console.warn('[forge auth] provider returned', got.error, got.error_description||''); }catch(e){}
+      return done('err', T('Sign in'), T('Sign-in did not complete. Try again.'));
     }
-    /* The provider's code, in the person's own words. A code we do not know falls back to
-       the provider's raw string instead of inventing a meaning for it. */
-    var REASON = {
-      access_denied: ["You cancelled the sign-in", "Nothing was changed. Sign in again when you are ready.", "إنت لغيت تسجيل الدخول. مفيش حاجة اتغيرت. سجّل الدخول لما تحب."],
-      invalid_request: ["That sign-in link was not valid", "Start again from the app's sign-in button.", "لينك تسجيل الدخول مش صالح. ابدأ تاني من زرار الدخول."],
-      server_error: ["DATUM had a problem", "The sign-in could not finish. Try again in a moment.", "حصلت مشكلة في DATUM. جرّب تاني بعد لحظة."],
-      temporarily_unavailable: ["DATUM is busy", "The sign-in is not answering right now. Try again in a moment.", "تسجيل الدخول مش بيرد دلوقتي. جرّب تاني بعد لحظة."],
-      unauthorized_client: ["This app cannot sign in", "It is not allowed to use DATUM sign-in.", "التطبيق ده مش مسموح له يسجّل الدخول بـ DATUM."],
-      unsupported_response_type: ["This app's sign-in is not supported", "Start again from the app's sign-in button.", "نوع تسجيل الدخول ده مش مدعوم. ابدأ تاني من زرار الدخول."],
-      invalid_scope: ["This app asked for more than it may have", "Sign in again from the app.", "التطبيق طلب صلاحية أكبر من المسموح. سجّل الدخول تاني."],
-      login_required: ["Sign-in did not finish", "Start again from the app's sign-in button.", "تسجيل الدخول مكتملش. ابدأ تاني من زرار الدخول."],
-      consent_required: ["Sign-in needs your approval", "Start again and approve the app.", "تسجيل الدخول محتاج موافقتك. ابدأ تاني ووافق على التطبيق."]
-    };
-    if (got.error) {
-      var kr = REASON[got.error] || ["Sign-in was not completed", "DATUM did not finish the sign-in: " + got.error.replace(/_/g, " ") + ".", "تسجيل الدخول مكتملش: " + got.error.replace(/_/g, " ") + "."];
-      show(kr[0], kr[1], kr[2], got.error_description || got.error);
-      return;
+    if(!got.code){
+      /* opened by hand, or the browser came back without a code: nothing is broken */
+      return done('info', T('Sign in'), T('No sign-in is in progress on this page. Start it from the account button in Forge.'));
     }
-    if (!got.code) {
-      show("Nothing to finish", "This page completes a sign-in. Open it from the app's sign-in button.", "الصفحة دي بتكمّل تسجيل الدخول. افتحها من زرار الدخول في التطبيق.");
-      return;
-    }
-    D.finish(got).then(function (r) {
-      if (r && r.ok) {
-        show("You are signed in", r.email ? ("Signed in as " + r.email + ".") : "Signed in.", r.email ? ("تم تسجيل الدخول باسم " + r.email + ".") : "تم تسجيل الدخول.");
-        el.b.hidden = true;
-        setTimeout(function () { location.replace(safeNext(r.next)); }, 350);
-        return;
+    busyShown=true;
+    H.textContent = T('Sign in');
+    STT.textContent = T('Finishing the sign-in…');
+    if(!window.DATUM_OAUTH){ return done('err', T('Sign in'), T('Sign-in did not complete. Try again.')); }
+    window.DATUM_OAUTH.finish(got).then(function(r){
+      if(r && r.ok){
+        try{ localStorage.setItem('forge-auth-email', r.email||''); }catch(e){}
+        return done('ok', T('You are signed in'), (r.email ? (T('Signed in as ')+r.email) : T('You are signed in')));
       }
-      var map = {
-        no_verifier: ["This browser lost the attempt", "Start again from the app.", "المتصفح ضيّع المحاولة. ابدأ تاني من التطبيق."],
-        state_mismatch: ["That attempt did not match", "Start again from the app.", "المحاولة مرجعتش مطابقة. ابدأ تاني من التطبيق."],
-        unknown_origin: ["This address cannot sign in", "Open the app on its main address and sign in from there.", "العنوان ده مش مسموح له يسجّل الدخول. افتح التطبيق من عنوانه الأساسي."],
-        network: ["Could not reach DATUM", "Check the connection and start the sign-in again.", "مش قادرين نوصل لـ DATUM. راجع الاتصال وجرّب تاني."],
-        no_code: ["Nothing to finish", "This page completes a sign-in. Open it from the app's sign-in button.", "الصفحة دي بتكمّل تسجيل الدخول. افتحها من زرار الدخول في التطبيق."]
-      };
-      var k = map[r && r.error] || ["Sign-in did not finish", "DATUM could not complete the sign-in. Try again from the app.", "تسجيل الدخول مكتملش. جرّب تاني من التطبيق."];
-      show(k[0], k[1], k[2], (r && (r.description || r.error)) || "");
+      try{ console.warn('[forge auth] exchange failed', (r&&r.error)||'', (r&&r.description)||''); }catch(e){}
+      done('err', T('Sign in'), T('Sign-in did not complete. Try again.'));
+    }, function(){
+      done('err', T('Sign in'), T('Sign-in did not complete. Try again.'));
     });
   });
 })();
