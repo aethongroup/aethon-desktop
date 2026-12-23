@@ -5840,3 +5840,32 @@ not its status, because the status is exactly the thing that lies here.
 Until then, the manual rule, and it belongs in every lane's sweep: when a run has been in progress longer than
 the work can take, read its job's `started_at` and the runner name. If it has a runner and no output, it is hung,
 and it needs a cancel before the next dispatch - not after.
+
+## HEAD is not "my work", it is whatever this clone is standing on (2026-12-23)
+
+A lane pushed `HEAD:main` from a clone that was standing on sixteen commits of another lane's series. The push
+fast-forwarded, main gained work nobody had announced, and the one commit the operator meant to land was not on
+main at all. Nothing was destroyed and nothing was rewritten - the tree was coherent and the commits were real -
+and it was still the defect of the night in its purest form: the instrument was not the thing the operator
+thought it was.
+
+The honest part, which is why this entry exists rather than a private apology: the check that was skipped is the
+one this lane had been running all night on other people's work - read what the thing actually contains before
+trusting what it is called. `git log --oneline FETCH_HEAD..HEAD` takes two seconds and would have printed sixteen
+lines that were not mine.
+
+The guard, `tools/release/pre-push-guard.sh`, prints both lists before a push and refuses on either:
+
+- **behind** - commits the target has and this branch does not. This clone is standing on a stale view of main,
+  and a push from it is a push from a tree nobody has looked at. Refused unless `--allow-behind`, which is a
+  separate sentence from the next one because it is a separate fact.
+- **ahead** - commits this branch would add. More than one, or one that was not named, is refused by name, with
+  the incident in the sentence. `--carry-all` is how an operator says the extra commits are theirs.
+
+`--install` writes it as the clone's `pre-push` hook, so the default is that it runs; `DATUM_PUSH_ANYWAY=1` is the
+bypass, and a bypass has to be said out loud when the push is reported. Five self-test cases, and the one that
+matters plants a clone carrying three foreign commits and requires the refusal to name them.
+
+Run against the real case before it was committed: `pre-push-guard.sh --branch lane/shell-pin-verdict --target
+main` printed `this push would carry 1 commit(s) and this clone is 0 commit(s) behind main` and named the one
+commit - which is what the push should have looked like the first time.
