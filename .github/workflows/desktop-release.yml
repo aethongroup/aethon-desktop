@@ -2285,7 +2285,12 @@ jobs:
             MAC_CONC=""; MAC_RUNNER=""; MAC_STEPS=""
             MAC_JOBS=$(curl -sS -m 20 -H "Authorization: Bearer ${GH_TOKEN:-}" \
               "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/jobs?per_page=100" 2>/dev/null || true)
-            MAC_ROW=$(printf '%s' "${MAC_JOBS:-}" | jq -r '[.jobs[] | select((.name|ascii_downcase)|contains("mac"))] | .[0] | "\(.conclusion // "null")|\(.runner_name // "EMPTY")|\(.steps|length)"' 2>/dev/null || true)
+            # A RUN WITH NO MAC JOB AT ALL IS NOT "UNKNOWN". `.[0]` on an empty list is null, and the row then
+            # read "null|EMPTY|0" - a value, so the "skipped|''" branch that means "never dispatched" was
+            # unreachable, and a product that never asked for a mac leg got the unknown sentence instead of
+            # "was never asked for". That is the case this rule was written for (four products sat with
+            # "incomplete: mac" and no reason), so an empty list now yields an empty row and takes that branch.
+            MAC_ROW=$(printf '%s' "${MAC_JOBS:-}" | jq -r '[.jobs[] | select((.name|ascii_downcase)|contains("mac"))] | if length == 0 then "" else (.[0] | "\(.conclusion // "null")|\(.runner_name // "EMPTY")|\(.steps|length)") end' 2>/dev/null || true)
             if [ -n "${MAC_ROW:-}" ] && [ "$MAC_ROW" != "null" ] && [ "$MAC_ROW" != "||" ]; then
               IFS='|' read -r MAC_CONC MAC_RUNNER MAC_STEPS <<< "$MAC_ROW"
             fi
@@ -2324,7 +2329,11 @@ jobs:
                 fi
                 MAC_UNRUN_NOTE="mac is not carried on this release. The mac lane ran for this version and did not produce a dmg.${MAC_SAID_WHY} The last mac release is ${MAC_LAST:-the last version that carried one}." ;;
               *)
-                MAC_UNRUN_NOTE="mac is not carried on this release, and the reason is not recorded." ;;
+                # THE ONE BRANCH THAT USED TO SAY NOTHING. "the reason is not recorded" is the silence this rule
+                # exists to forbid: a body that admits it does not know is a body a reader cannot act on, and it
+                # dropped the last mac version every other branch carries. A run whose mac job record names no
+                # conclusion is now said out loud, with the version a person can still install.
+                MAC_UNRUN_NOTE="mac is not carried on this release. The run does not say what happened to the mac leg - its record names no conclusion - so this body cannot name a cause. The last mac release is ${MAC_LAST:-the last version that carried one}." ;;
             esac
             export MAC_UNRUN_NOTE
             echo "the macOS note this release will carry: $MAC_UNRUN_NOTE"
