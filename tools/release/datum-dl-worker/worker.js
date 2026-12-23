@@ -2881,7 +2881,17 @@ async function handle(request, env, sentrixCompat) {
          an explicit ?refresh=1 still goes to no-store, because a caller asking for fresh must not be handed
          a cached answer. */
       var routerHost = /\.workers\.dev$/.test(url.hostname);
-      var headers = { ...REDIRECT_CORS, location: latestTarget + (url.search || ""), "cache-control": refresh ? "no-store" : rowCache, "x-dl-source": reader };
+      /* THE CACHE-BUSTER IS NOT PART OF THE DOWNLOAD. Measured 2026-12-23: /latest/lucid/windows?refresh=1
+         answered a Location of .../LUCID.Setup.1.10.121.exe?refresh=1 - the parameter that exists to bypass
+         this worker's own cache was appended to the asset URL it redirects to, so the download URL carried a
+         query nothing asked for and a CDN in front of GitHub would key a second copy of a 90 MB file on it.
+         The parameters this route understands are consumed here; anything else a caller sends is forwarded,
+         because a query on a download URL can be meaningful to the store behind it. */
+      var forward = new URLSearchParams(url.search || "");
+      forward.delete("refresh");
+      forward.delete("no-cache");
+      var forwardQs = forward.toString();
+      var headers = { ...REDIRECT_CORS, location: latestTarget + (forwardQs ? "?" + forwardQs : ""), "cache-control": refresh ? "no-store" : rowCache, "x-dl-source": reader };
       return new Response(null, { status: 302, headers: headers });
     }
 
