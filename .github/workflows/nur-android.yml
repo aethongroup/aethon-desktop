@@ -1378,6 +1378,18 @@ jobs:
           # what the gate counts.
           ( cd "$GITHUB_WORKSPACE" && sha256sum Nour.apk > Nour.apk.sha256 )
           cat "$GITHUB_WORKSPACE/Nour.apk.sha256"
+          # THE IDENTITY DOCUMENT, written here, in the step that has the bytes - not afterwards from memory.
+          # It is a sibling rather than extra lines in Nour.apk.txt on purpose: that file is sha256sum's own
+          # output and both the release gate and assert-published read it as a checksum, so a machine and a
+          # commit inside it would break the only two readers it has. assert-published already treats
+          # *.build.txt as evidence rather than a payload, so this file needs no digest of its own.
+          # The machine is the runner image the build ran on, the commit is the one this run checked out and
+          # asserted above, and the digest is the APK's - three facts, none of them typed in by a person.
+          APK_SHA=$(cut -d' ' -f1 "$GITHUB_WORKSPACE/Nour.apk.txt")
+          printf '# built on %s/%s at commit %s\nsha256 %s\n' \
+            "${ImageOS:-unknown}" "${ImageVersion:-unknown}" "$GITHUB_SHA" "$APK_SHA" \
+            > "$GITHUB_WORKSPACE/Nour-$VERSION-android.build.txt"
+          cat "$GITHUB_WORKSPACE/Nour-$VERSION-android.build.txt"
       - name: The token this job needs, read before it is used
         # THIS JOB IS WHERE THE TOKEN IS USED, so the guard belongs here and nowhere else. The marker
         # it leaves lives in this job's $RUNNER_TEMP: a call in another job cannot be seen by the
@@ -1452,7 +1464,7 @@ jobs:
           elif [ "$rel" != 0 ]; then
             echo "COULD-NOT-RUN: could not read whether $TAG exists, so nothing was created and nothing was uploaded"; exit 3
           fi
-          bash "$GITHUB_WORKSPACE/tools/release/publish-release-asset.sh" "$TAG" Nour.apk Nour.apk.txt Nour.apk.sha256
+          bash "$GITHUB_WORKSPACE/tools/release/publish-release-asset.sh" "$TAG" Nour.apk Nour.apk.txt Nour.apk.sha256 "Nour-$VERSION-android.build.txt"
           # Public only once the apk and its digest are on it and counted.
           # The platform set is written before the gate reads it, so the page and the assets are
           # compared rather than the page being blank: a blank one is the NOBLOCK dead end that
