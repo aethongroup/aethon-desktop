@@ -21,6 +21,7 @@ serving it to the next tool as though it were an answer would turn one bad minut
 The file is deliberately plain JSON at a fixed path, readable with `cat`, so anyone can see what the
 sweep holds and when it was taken.
 """
+import hashlib
 import json
 import os
 import time
@@ -88,6 +89,24 @@ def _vintage(payload):
     return None, None
 
 
+def body_digest(payload):
+    return hashlib.sha256(str(payload).encode("utf-8", "replace")).hexdigest()
+
+
+def moved_under_stamp(url):
+    """The last time this URL answered with the SAME document stamp but DIFFERENT bytes, or None.
+
+    Measured 2026-12-23 04:24-04:26: the feed answered sha256 29a5040ab4a31f13... at generation
+    2026-12-23T02:16:33.165Z, and two minutes later the same generation stamp carried be02a7ed0921b1a4...
+    A document that changes without changing its stamp makes every vintage comparison against it unanchored -
+    the stamp is what a consumer uses to decide whether two reads are the same read. Nothing in the fleet
+    looked for that, so nothing could have said it out loud.
+    """
+    doc = _load()
+    moved = (doc.get("moved_under_stamp") or {}).get(_key(url))
+    return moved if isinstance(moved, dict) else None
+
+
 def record(url, payload):
     """Remember a successful answer, with the vintage of what was read.
 
@@ -99,7 +118,18 @@ def record(url, payload):
     doc = _load()
     stamp, field = _vintage(payload)
     now = int(time.time())
-    doc["answers"][_key(url)] = {"at": now, "payload": payload, "stamped": True,
+    digest = body_digest(payload)
+    key = _key(url)
+    prev = (doc.get("answers") or {}).get(key)
+    # THE SAME STAMP MUST MEAN THE SAME DOCUMENT. When it does not, the fact is recorded rather than
+    # overwritten silently, so a consumer can say "this document changed under its own stamp" instead of
+    # comparing two reads that its stamp says are one.
+    if isinstance(prev, dict) and prev.get("stamped") and stamp and prev.get("stamp") == stamp \
+            and prev.get("digest") and prev.get("digest") != digest:
+        doc.setdefault("moved_under_stamp", {})[key] = {
+            "stamp": stamp, "was": prev["digest"], "now": digest, "at": now,
+            "first_read_at": prev.get("read_at"), "this_read_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now))}
+    doc["answers"][key] = {"at": now, "payload": payload, "stamped": True, "digest": digest,
                                  "stamp": stamp, "stamp_field": field,
                                  "read_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now))}
     doc["written"] = now
@@ -216,6 +246,19 @@ def self_test():
             if p3 is not None:
                 bad.append("an expired answer was handed out")
 
+            # THE SAME STAMP, DIFFERENT BYTES: recorded, and readable back.
+            record("https://example.test/versions.json",
+                   '{"generated": "2026-12-22T16:35:59.312Z", "products": {}, "note": "changed"}')
+            moved = moved_under_stamp("https://example.test/versions.json")
+            if not moved or moved.get("stamp") != "2026-12-22T16:35:59.312Z" or moved.get("was") == moved.get("now"):
+                bad.append(f"a document that changed under its own stamp was not recorded: {moved!r}")
+            # A NEW stamp is an ordinary new generation, not a move under a stamp.
+            record("https://example.test/versions.json",
+                   '{"generated": "2026-12-22T17:00:00.000Z", "products": {}}')
+            moved2 = moved_under_stamp("https://example.test/versions.json")
+            if moved2 and moved2.get("stamp") == "2026-12-22T17:00:00.000Z":
+                bad.append("a new generation was recorded as a move under the old stamp")
+
             # A body with no stamp of its own is still stamped with the read time, and says so.
             record("https://example.test/sha256/p/android", "deadbeef  P-1.0.0.apk")
             p4, a4, v4 = read("https://example.test/sha256/p/android")
@@ -229,7 +272,7 @@ def self_test():
         return 1
     print("SELFTEST OK: an answer carries the document's own stamp and the field that carried it, an entry with "
           "no vintage metadata is never handed out, an expired answer is a miss, and a plain-text body is "
-          "stamped with the read time")
+          "stamped with the read time, and a document that changes under its own stamp is recorded")
     return 0
 
 

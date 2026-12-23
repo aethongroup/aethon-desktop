@@ -183,6 +183,19 @@ def main():
                   f"feed older than the page")
             return 3
 
+    # A GENERATION THAT IS NOT STABLE CANNOT ANCHOR A COMPARISON. Measured 2026-12-23: the feed answered two
+    # different bodies under the same generation stamp 02:16:33.165Z, two minutes apart - one with alhayat's
+    # android row naming AlHayat-2.7.14.apk, one naming the Room's. The sweep records that when it happens, and
+    # this is the check that says it out loud instead of judging rows against a stamp that does not mean one
+    # document.
+    moved = SWEEP.moved_under_stamp(f"{BASE}/versions.json")
+    if moved:
+        print(f"COULD-NOT-MEASURE: the feed changed under its own generation stamp - {moved.get('was', '')[:16]}... "
+              f"at generation {moved.get('stamp')} (read {moved.get('first_read_at')}) and "
+              f"{moved.get('now', '')[:16]}... at the same stamp (read {moved.get('this_read_at')}). A generation "
+              f"that is not stable cannot anchor a comparison, so no row is judged against it this run.")
+        return 3
+
     feed_rows = {}
     for prod, body in (feed.get("products") or {}).items():
         rows = {plat: row for plat, row in ((body or {}).get("platforms") or {}).items()

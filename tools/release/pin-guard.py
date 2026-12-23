@@ -122,13 +122,67 @@ def save_state(state):
         pass
 
 
-def judge(product, pin, row, ver, side, state):
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def door_target(url):
+    """/dl/<product>/<platform> must answer 302 to the successor, so read the status and the Location.
+
+    A retired product keeps its click path - that is the user's own retirement instruction of 2026-12-19 -
+    so the door is the one document that still points at a file, and it must point at the SUCCESSOR's file.
+    """
+    opener = urllib.request.build_opener(_NoRedirect)
+    req = urllib.request.Request(url, headers={"User-Agent": "aethon-pin-guard", "Cache-Control": "no-cache"})
+    try:
+        with opener.open(req, timeout=30) as r:
+            return r.status, r.headers.get("Location") or ""
+    except urllib.error.HTTPError as e:
+        return e.code, e.headers.get("Location") or "" if e.headers else ""
+    except Exception as e:
+        return None, str(e)
+
+
+def judge(product, pin, row, ver, side, state, retired_of=None, door=None):
     """One product's verdict: (error or None, notice or None, state key set or None).
 
     Extracted from main() so the rules can be driven by planted cases - a guard whose only ever-green run
     is the one nobody can re-run is not a guard. The order of the checks is the order of the messages, so a
     report still names the first thing that is wrong rather than the last.
     """
+    # A RETIRED PRODUCT'S THREE DOCUMENTS MUST BE UNABLE TO DISAGREE. main's decision, 2026-12-23 04:28:
+    # /dl keeps its 302 to the successor (that is the user's retirement instruction, and the thing a person
+    # clicks); /version answers retired, names the successor, and carries no file, size, digest or url; and
+    # /sha256 answers nothing, because a retired product owns no file. The row that produced this rule carried
+    # version 2.7.14 with the successor's 1.5.141 file and digest, while the sidecar still answered the old
+    # 2.7.14 digest - a hybrid that cannot be read without an exception.
+    if retired_of:
+        if ver is None:
+            return "%s/android: /version did not answer with a document" % product, None, None
+        state_v = str((ver or {}).get("state") or "")
+        carried = [f for f in ("file", "size", "sha256", "url") if (ver or {}).get(f)]
+        named = str((ver or {}).get("retired_of") or (ver or {}).get("successor") or "")
+        problems = []
+        if state_v != "retired":
+            problems.append("/version answers state %r, not retired" % state_v)
+        if carried:
+            problems.append("/version still carries %s" % ", ".join(
+                "%s %r" % (f, (ver or {}).get(f)) for f in carried))
+        if named != retired_of:
+            problems.append("/version names the successor %r, not %r" % (named or "", retired_of))
+        if side and side.strip():
+            problems.append("/sha256 still answers %r for a product that owns no file" % side.split()[0])
+        if door is not None:
+            d_status, d_loc = door
+            if d_status != 302:
+                problems.append("/dl answered %r instead of a 302 to the successor" % (d_status,))
+            elif retired_of and retired_of not in (d_loc or ""):
+                problems.append("/dl answers 302 to %r, which does not name the successor %r"
+                                % ((d_loc or "")[:80], retired_of))
+        if problems:
+            return "%s/android: retired of %s, but %s" % (product, retired_of, "; ".join(problems)), None, None
+        return None, None, None
     if not row:
         return "%s/android: the feed names no Android build" % product, None, None
     if ver is None:
@@ -244,13 +298,34 @@ def selftest():
     if route_predates_feed({}, {}, {"generated": "2026-12-23T02:16:33.165Z"}):
         print("FAIL selftest: a route answer with no stamp was called older than the feed")
         bad += 1
+    # THE RETIRED SHAPE, both ways: the correct three documents pass, and a retired row that carries a file
+    # again fails - that is the object this rule exists to make impossible.
+    good_ver = {"state": "retired", "retired_of": "room"}
+    ok_retired = judge("p", {"mode": "newest"}, {}, good_ver, "", {}, retired_of="room",
+                       door=(302, "https://x/releases/download/room-android-v9/Room.apk"))
+    if ok_retired[0]:
+        print("FAIL selftest: the correct retired shape was refused: %r" % (ok_retired[0],))
+        bad += 1
+    hybrid = {"state": "build", "retired_of": "room", "version": "2.7.14", "tag": "p-android-v2.7.14",
+              "file": "Room-1.5.141.apk", "size": 3219069, "sha256": "b" * 64}
+    bad_retired = judge("p", {"mode": "newest"}, {}, hybrid, "a" * 64 + " Old.apk", {}, retired_of="room",
+                        door=(302, "https://x/releases/download/room-android-v9/Room.apk"))
+    if not bad_retired[0] or "retired of room" not in bad_retired[0]:
+        print("FAIL selftest: a retired row carrying a file and a sidecar digest was not refused: %r"
+              % (bad_retired[0],))
+        bad += 1
+    door_bad = judge("p", {"mode": "newest"}, {}, good_ver, "", {}, retired_of="room", door=(200, ""))
+    if not door_bad[0]:
+        print("FAIL selftest: a retired product whose door did not 302 to the successor was not refused")
+        bad += 1
     if bad:
         return 1
     print("SELFTEST OK: 13 planted cases - the clean case stays quiet; a moved tag, a same-tag byte change, a"
           " sidecar naming another file, a sidecar disagreeing with the feed, a route with no tag, a missing"
           " feed row, a silent /version and all three capture-pin failures each fire; a capture notice"
           " prints once and not again; a feed generated before the build published is not read as drift; and a"
-          " route answer older than the feed generation is read again rather than judged")
+          " route answer older than the feed generation is read again rather than judged; and a retired row"
+          " passes only when its three documents cannot disagree")
     return 0
 
 
@@ -283,7 +358,27 @@ def main():
     state = load_state()
     errors, notices, unmeasured = [], [], []
     for product, pin in sorted(pins.items()):
-        row = ((feed.get("products") or {}).get(product) or {}).get("platforms", {}).get("android") or {}
+        prod_doc = (feed.get("products") or {}).get(product) or {}
+        retired_of = prod_doc.get("retired_of") or ""
+        row = (prod_doc.get("platforms") or {}).get("android") or {}
+        if retired_of:
+            # A retired row is judged by its own shape, and the door is read because it is the one document
+            # that still points at a file.
+            vintage = {}
+            try:
+                ver = get("%s/version/%s/android" % (HOST, product), vintage_out=vintage)
+            except Exception as e:
+                ver = None
+                print("COULD-NOT-MEASURE: %s/android: /version could not be read (%s)" % (product, e))
+            try:
+                side = get("%s/sha256/%s/android" % (HOST, product), as_json=False).strip()
+            except Exception:
+                side = ""
+            door = door_target("%s/dl/%s/android" % (HOST, product))
+            err, notice, key = judge(product, pin, row, ver, side, state, retired_of=retired_of, door=door)
+            if err:
+                errors.append(err)
+            continue
         if not row:
             errors.append("%s/android: the feed names no Android build" % product)
             continue
