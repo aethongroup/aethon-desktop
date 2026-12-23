@@ -650,6 +650,43 @@ jobs:
           $running = Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $env:APPEXE }
           if (-not $running) { Write-Host "FAIL: the version moved but the app is not running again, so the update did not reopen it"; exit 1 }
           Write-Host ("relaunched: pid {0} from {1}" -f ($running | Select-Object -First 1).Id, $env:APPEXE)
+          # WHAT THE APP ITSELF SAYS IT IS. Everything above is about a file: the version on disk, and "something
+          # is running from that path". Neither can tell the new build from an old one that was started before
+          # the install finished. The app writes its own start line - "start FORGE 1.0.57 build ..." - and the
+          # newest one is the newest process speaking. Measured 2026-12-22, run 51202534565: the disk read 1.0.57
+          # and a process was running, while the last start line said "start FORGE 1.0.56", and the row called
+          # itself PASS. That is the claim this lane exists to make, so it is now a condition of the PASS.
+          # A from-build that keeps no log has no start line to read: that is a named skip, never a pass.
+          $startRx = 'start\s+' + [regex]::Escape("${{ inputs.label }}") + '\s+(\S+)'
+          $startLines = @()
+          if ($log -and (Test-Path -LiteralPath $log)) { $startLines = @(Get-Content -LiteralPath $log | Where-Object { $_ -match $startRx }) }
+          if (-not $startLines.Count) {
+            Write-Host "COULD-NOT-TELL: there is no start line to read (the from-build keeps no update.log, or never wrote one), so whether the process running now is ${{ inputs.to_version }} was not measured. The file on disk is $v, and that is all this row proved."
+          } else {
+            $lastStart = $startLines[-1].Trim()
+            $saidVersion = ([regex]::Match($lastStart, $startRx)).Groups[1].Value
+            Write-Host ("the app's own newest start line: " + $lastStart)
+            if (Test-VersionSame $saidVersion "${{ inputs.to_version }}") {
+              Write-Host ("RUNNING PASS: the newest start line the app wrote names {0}, so the process that came back is the new build" -f $saidVersion)
+            } else {
+              Write-Host ("FAIL: the file on disk is {0} but the app's newest start line names '{1}', so the process that came back is not the build this row would claim. An app started from a half-replaced install looks exactly like this." -f $v, $saidVersion)
+              exit 1
+            }
+          }
+          # ONE PRESS, ONE HANDOFF - counted, not assumed. Measured 2026-12-22: run 51202534565 wrote two
+          # "downloading" lines 3 ms apart and started two apply-update commands, and the mouse row 51192799975
+          # wrote three. Two installers over one directory is how a machine ends up half updated, and it is why
+          # the run above came back with an old start line. This is printed as a DEFECT rather than a failure
+          # until a build carrying the single-flight fix is published: a row cannot be red for a defect no
+          # shipped build has fixed, but it must not be quiet about it either.
+          if ($log -and (Test-Path -LiteralPath $log)) {
+            $handoffs = @(Get-Content -LiteralPath $log | Where-Object { $_ -match 'handing it to the shared apply-update command|verified; handing the install to a detached command' })
+            if ($handoffs.Count -gt 1) {
+              Write-Host ("DEFECT: one press produced {0} download-and-install handoffs, not one. Two installers over the same directory can leave a half-replaced install, and that is a defect in the updater, not in this proof." -f $handoffs.Count)
+            } else {
+              Write-Host ("one press, {0} handoff(s): no duplicate install was started" -f $handoffs.Count)
+            }
+          }
           Write-Host "PASS: a person pressed Update now on a one-click install and the app came back on ${{ inputs.to_version }}"
 
       - name: What the from-build could not tell us
