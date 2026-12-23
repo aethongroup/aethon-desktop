@@ -150,3 +150,34 @@ That is the account's daily Workers AI allocation, not this worker's caps (its o
 `daily_cap_reached` and `rate_limited`). While it stands, nothing reaches a model through this door at
 all - so a fill night cannot run, and an i18n drift gate that is red because cells are stale is red for
 this reason rather than because the fill is broken. Read this before reading any such red as a defect.
+
+## 2026-12-23 - the door's refusals are Cloudflare's rate limit, not the model's allowance
+
+Measured, not inferred. Three probes through `tools/release/nur-probe.mjs` tonight:
+
+| time (Z) | answer | served counter |
+| --- | --- | --- |
+| 17:03:58 | PROBE_OK, a cell served | - |
+| 20:03:56 | 429, HTML body | 34,022.027 |
+| 21:20:44 | 429, HTML body | 34,022.027 |
+| 21:21:17 | 429, HTML body | 34,022.027 |
+
+The body says it in its own words: "This website has been temporarily rate limited | datum-tr.aethongroup.workers.dev |
+Cloudflare", with `cf-ray: ...-PDX` and `server: cloudflare`. So the wall is the Worker's own edge rate limit, not the
+Workers AI allowance and not the account_quota/4006 answer the door gave earlier in the day. Two different mechanisms,
+and only the second is about the pool.
+
+### The counter test that could never fire
+
+An earlier note here proposed settling burst-vs-pool by reading `neurons_served_today` at a refusal and again an hour
+later: same value means a burst limit, a fall means a pool draining. That test cannot fire. The field is a CUMULATIVE
+DAILY TOTAL - it rises or it resets at the UTC day boundary, and it never falls, so "if it fell" describes something
+the definition forbids. The two identical readings above (34,022.027, 77 minutes apart) say one narrow thing: nothing
+was served in between. They say nothing about burst versus pool.
+
+The test that can fire is the day boundary: probe shortly after 00:00Z. If the door serves again with the counter
+reset, the refusal was a daily allowance; if it still refuses with a fresh counter, it is the edge limit (or a blocked
+key), and the ration question changes shape entirely. A probe is scheduled for 00:10Z on 2026-12-24 for exactly that.
+
+`nur-probe.mjs` now records the refusal's headers (`cf-ray`, `cf-mitigated`, `retry-after`, `x-ratelimit*`, `server`,
+`content-type`) and the body's own text, so the next refusal is read rather than guessed.

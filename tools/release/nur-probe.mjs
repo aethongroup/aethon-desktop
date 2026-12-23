@@ -63,11 +63,23 @@ try {
   let body = null;
   try { body = JSON.parse(text); } catch (e) { /* a non-JSON answer is recorded as text */ }
   const res = (body && (body.results || [])[0]) || {};
+  /* THE REFUSAL'S OWN WORDS AND THE EDGE'S OWN HEADERS. A 429 with an HTML body is not the model's quota answer, and
+     the page usually names which wall it is; the headers say whether it came from the edge (cf-ray, cf-mitigated,
+     retry-after) or from the account. Recorded, not interpreted - measured 2026-12-23 on two refusals whose body was
+     a hosted gateway's error page and whose counter never moved. */
+  const hdr = {};
+  for (const [k, v] of r.headers.entries()) {
+    const n = k.toLowerCase();
+    if (/^(cf-ray|cf-mitigated|retry-after|x-ratelimit|ratelimit|x-quota|cf-cache-status|server|content-type)$/.test(n)) hdr[n] = String(v).slice(0, 120);
+  }
+  const plain = String(body ? '' : text).replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
   answer = {
     http: r.status,
     verdict: r.status === 200 && res.out != null ? 'served' : 'refused',
     rejected: res.rejected || (r.status === 200 ? null : 'http_' + r.status),
-    message: String(res.message || (body ? '' : text)).slice(0, 240),
+    message: String(res.message || plain).slice(0, 240),
+    body_text: plain.slice(0, 400),
+    headers: hdr,
     out: res.out == null ? null : String(res.out).slice(0, 80)
   };
 } catch (e) {
