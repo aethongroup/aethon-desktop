@@ -112,6 +112,26 @@ const read = (rel) => {
   ok(rel + ' - each leg that resolves its HEAD exports BUILT_SHA (cdaa9ec2a)',
     legs >= 1 && exported === legs,
     exported + ' of ' + legs + ' build-commit step(s) export BUILT_SHA: a leg that resolves HEAD without exporting it leaves the record to guess');
+
+  // ...and the SAME RULE for the identity documents, which the first version of this check could not see.
+  // Measured 2026-12-23: the build.txt writers were all fixed, and all three legs' build-identity-<container>.json
+  // still wrote "source_commit":"$GITHUB_SHA" - the dispatch commit, beside a build.txt naming BUILT_SHA. One
+  // release could then carry two records that disagreed about which commit built it, and the reader would have to
+  // know which to trust. The check matched the phrase "at commit %s" and nothing else, so the json documents went
+  // on lying for a day after the fix was called done: a guard written against one shape of record is not a guard
+  // on the records.
+  // The arguments sit on the continuation line - the printf line ends with a backslash - so the match carries
+  // the line after it. A check that read only the format string would see the %s and none of what fills it,
+  // which is the same blindness in a smaller place.
+  const jsonWriters = s
+    ? [...s.matchAll(/printf[^\n]*"source_commit":"%s"[^\n]*\\\n[^\n]*\n/g)].map((m) => m[0])
+    : [];
+  const jsonBad = jsonWriters.filter((line) => !line.includes('BUILT_SHA'));
+  ok(rel + ' - every identity document is written from the leg\'s own HEAD too (2026-12-23)',
+    !!s && jsonWriters.length >= 1 && jsonBad.length === 0,
+    !s ? 'file is gone'
+      : jsonWriters.length === 0 ? 'no identity-document writer was found at all, so this check cannot see one'
+        : jsonBad.length + ' identity document(s) still record a commit that is not BUILT_SHA: ' + jsonBad.join(' | ').slice(0, 300));
 }
 
 //   2026-12-23: ten releases carried a latest.yml naming a file that did not exist, because GitHub turns the
