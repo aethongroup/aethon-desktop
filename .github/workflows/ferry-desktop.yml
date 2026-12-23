@@ -46,6 +46,11 @@ on:
         required: false
         default: 'none'
         type: string
+      mac_retry:
+        description: 'true on a second dispatch of the same release after a REFUSED mac runner. A refused runner is a retry, not an absence: the first refusal is a red that says dispatch again, and the waiver is earned by the second.'
+        required: false
+        default: 'false'
+        type: string
       mac_unrun_note:
         description: 'What the release note says about macOS.'
         required: false
@@ -125,6 +130,7 @@ jobs:
       source_ref: ${{ inputs.ref }}
       version_order_file: ferry/VERSION-ORDER
       version_order_family: ferry
+      mac_retry: ${{ inputs.mac_retry }}
       carries_android: ${{ inputs.carries_android }}
       icon: ferry/desktop/build/icon.png
       fetcher: ferry/tools/release/fetch-page.py

@@ -163,6 +163,11 @@ on:
         required: false
         default: ''
         type: string
+      mac_retry:
+        description: 'true on a second dispatch of the same release after a REFUSED mac runner. A refused runner is a retry, not an absence: the first refusal is a red that says dispatch again, and the waiver is earned by the second, with the note saying it was tried twice.'
+        required: false
+        default: 'false'
+        type: string
       others_phrase:
         description: 'The platforms this release does carry, as they read in the missing-macOS sentence, e.g. "Windows and Linux". Required when allow_missing names mac: the script default is true only for the product it was written for, and a false sentence is worse than a missing one.'
         required: false
@@ -211,6 +216,9 @@ on:
       allow_missing: { required: false, type: string, default: '' }
       carries_android: { required: false, type: string, default: 'auto' }
       mac_unrun_note: { required: false, type: string, default: '' }
+      # true on a second dispatch of the same release after a REFUSED mac runner. The first refusal is a red
+      # that says "dispatch again"; the waiver is earned by the second. See the guard in the finalize job.
+      mac_retry: { required: false, type: string, default: 'false' }
       others_phrase: { required: false, type: string, default: '' }
       # A product that declares an ordered version publishes under it and nobody types it. Empty
       # means this product does not: its tag and version are exactly what its caller passed, which
@@ -263,6 +271,7 @@ env:
   # the same input before the default sentence fills MAC_UNRUN_NOTE, so a caller's own sentence can replace
   # the generated one instead of following it
   MAC_NOTE_INPUT: ${{ inputs.mac_unrun_note }}
+  MAC_RETRY: ${{ inputs.mac_retry }}
   OTHERS_PHRASE: ${{ inputs.others_phrase }}
   SOURCE_REF: ${{ inputs.source_ref }}
   VERSION_ORDER_FILE: ${{ inputs.version_order_file }}
@@ -2295,7 +2304,11 @@ jobs:
               | jq -r --arg p "${SLUG:-}" '.products[$p].platforms.mac.version // empty' 2>/dev/null || true)
             case "$MAC_KIND" in
               refused)
-                MAC_UNRUN_NOTE="mac is not carried on this release. Its leg was cancelled before it was given a runner - the job never acquired a hosted macOS runner - so no dmg was built. macOS remains on ${MAC_LAST:-the last version that carried one}." ;;
+                MAC_TRIED=""
+                if [ "${MAC_RETRY:-false}" = "true" ]; then
+                  MAC_TRIED=" It was dispatched twice and the runner was refused both times."
+                fi
+                MAC_UNRUN_NOTE="mac is not carried on this release. Its leg was cancelled before it was given a runner - the job never acquired a hosted macOS runner - so no dmg was built.${MAC_TRIED} macOS remains on ${MAC_LAST:-the last version that carried one}." ;;
               never)
                 MAC_UNRUN_NOTE="mac is not carried on this release. No mac build was dispatched for this cut: the release was finished by the other legs and the mac leg was never asked for. macOS remains on ${MAC_LAST:-the last version that carried one}." ;;
               failed)
@@ -2354,6 +2367,15 @@ jobs:
           # sentence would drift, and the second copy is always the one nobody updates.
             mac_unrun_note
             echo "::error::macOS is missing from $TAG for an infrastructure reason ('$MAC_RESULT', no runner), not a build failure. The release publishes with that hole named in its body and in the feed, and this row is red so it is tracked."
+            # A REFUSED RUNNER IS A RETRY, NOT AN ABSENCE. Measured 2026-12-23: 17 mac jobs in the previous seven
+            # days, 11 acquired a hosted runner, 8 produced a build, and the latest was two days old - the runner
+            # exists and the refusal is intermittent. Waiving on the first refusal is how a platform disappears
+            # for a month without anybody noticing, which is exactly what cortex's mac lane did. So the first
+            # refusal is a red that says "dispatch again", and the waiver is earned by the second.
+            if [ "$MAC_RESULT" = "queued and never got a runner" ] && [ "${MAC_RETRY:-false}" != "true" ]; then
+              echo "FAIL: the macOS leg was refused a runner, and this release has not retried it. A refused runner is a retry, not an absence: dispatch this release again with mac_retry=true and let the mac leg try once more. If the second attempt is refused too, the waiver stands and the note will say it was tried twice."
+              exit 1
+            fi
             ALLOW=mac
             OTHERS_PHRASE="${OTHERS_PHRASE:-Windows and Linux}"
             export OTHERS_PHRASE
