@@ -381,6 +381,12 @@ OUT="/tmp/deploy-${B}"
 PROJECT=prism
 ACCOUNT="${CLOUDFLARE_ACCOUNT_ID:-958e5017e0e74e6858938ea978382ae9}"
 REPO=aethongroup/aethon-desktop
+# WHICH TREE THIS RUN PUBLISHES, SAID OUT LOUD. Everything above derives $B from the tree's own bytes and
+# $OUT from $B, and until now nothing printed the two together, so a log that stopped early could not say
+# which directory it was about to upload - the one fact anyone needs to inspect or reproduce a failed
+# deploy. A behaviour-neutral line, printed before the first gate so it is in every log that gets that far,
+# including the logs that stop.
+echo "== 0/6 this run publishes $OUT to the $PROJECT project, as build $B"
 
 # A heartbeat, so a stall is visible while it is happening and the log says which step it was on. Six runs in
 # a row stopped at their outer bound with an artifact of 1319 or 1382 bytes that could not name the call - and,
