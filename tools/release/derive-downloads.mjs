@@ -6392,7 +6392,17 @@ if (ASSETS_OUT) {
        disagree), so at this point the file is not on disk yet - and reading it here made this check
        report 74 disagreements on a tree whose rules and rows agreed exactly. The comparison is about
        the mapping between a rule and the row it was cut from, and both are in memory. */
-    const v = ((all[product] || {}).platforms || {})[os];
+    /* A RETIRED PRODUCT'S RULE NAMES ITS SUCCESSOR, SO THAT IS WHAT IT IS COMPARED WITH. /latest/alhayat/<os>
+       is cut from the successor's row - that is the whole point of a retired door - while this check used to
+       compare it with the retired row's own tag and file, which by construction cannot match. It went red on
+       every run from 2026-12-22 onward naming six rows, and because the message quotes the row while saying
+       "/version/...", it read as a sidecar problem and sent two lanes to look at the wrong document. Measured
+       2026-12-23 on run 51232523856: /latest/alhayat/windows named alhayat-room-desktop-v1.5.77 while "the
+       sidecar" named alhayat-desktop-v2.6.25 - the row's own tag, restored by the alias copy on purpose. */
+    const retiredOf = (all[product] || {}).retired_of;
+    const v = retiredOf
+      ? (((all[retiredOf] || {}).platforms || {})[os] || null)
+      : ((all[product] || {}).platforms || {})[os];
     if (!v || !v.tag || !v.file) { bad.push(`/latest/${key}/${shapeOs} has a rule but ${product}/${os} has no resolved row`); continue; }
     /* Either shape is correct, and which one is right depends on who the rule is for: the store page's
        door routes through our own /gh path (a person taps it), and the Worker's own static /latest
