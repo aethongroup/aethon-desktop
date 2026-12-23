@@ -79,7 +79,7 @@ if [ "$DOWNLOAD" = "1" ] && [ "$CODE" = "0" ]; then
   prev=""
   for a in "$@"; do
     case "$prev" in
-      -D) dest="$a" ;;
+      -D|--dir) dest="$a" ;;
       --pattern) pats+=("$a") ;;
     esac
     prev="$a"
@@ -90,7 +90,11 @@ if [ "$DOWNLOAD" = "1" ] && [ "$CODE" = "0" ]; then
     case "$name" in
       *.sha256) continue ;;
     esac
-    printf '%s' "$name" > "$dest/$name"
+    # A NAMED FIXTURE WINS OVER THE NAME. The default content is the file's own name, which is all a hash check
+    # needs; but a caller that downloads a build-identity file parses it as JSON, and a stub that answered a
+    # JSON read with a filename would make every identity assertion refuse for the stub's reason instead of the
+    # release's. A file of that name in the scenario directory is copied verbatim.
+    if [ -f "$DIR/$name" ]; then cp "$DIR/$name" "$dest/$name"; else printf '%s' "$name" > "$dest/$name"; fi
   done
   for name in ${pats[@]+"${pats[@]}"}; do
     case "$name" in
