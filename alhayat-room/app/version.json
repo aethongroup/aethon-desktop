@@ -1,9 +1,9 @@
 {
-  "version": "1.5.149",
-  "webVersion": "1.5.149",
+  "version": "1.5.150",
+  "webVersion": "1.5.150",
   "date": "2026-12-23",
   "notes": {
-    "ar": "الشريط العلوي بقى بيتنقل مع الصفحة بدل ما يقف مكانه، واسم القسم بقى فوق أكتر فالمحتوى باين، وفي قسم الكود تختار اللغة من فوق وهي اللي بيشتغل بيها، والتطبيق بيطلب المايك والكاميرا بنفسه أول مرة، والأزرار بقى ليها عمق وباين لما تتضغط.",
-    "en": "The header now travels with the page instead of staying pinned, section names sit higher so the content is visible, the code section has a language picker at the top that sets what runs, the app asks for the mic and the camera itself at first open, and buttons have depth and answer a press."
+    "ar": "شاشة الدرس بقت تبدأ بالشرح: الشرح الأول وبعده التمارين، والنص أكبر ويتقري على الموبايل، والعربي مش درجة تحت الإنجليزي.",
+    "en": "The lesson screen starts with the explanation: the explanation first and the exercises after it, the text is bigger and reads on a phone, and the Arabic sits at the same level as the English."
   }
 }

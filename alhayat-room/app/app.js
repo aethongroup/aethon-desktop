@@ -1120,6 +1120,12 @@ function viewLesson(id) {
   const l = getLesson(id);
   if (!l) return `<div class="empty">${t("err_lesson")}</div>`;
   const p = state.progress[id] || { ex: {} };
+  /* THE EXPLANATION COMES FIRST, THEN THE EXERCISES. It was the other way round in the DOM, so on a phone the
+     student met the questions before the text that answers them and the lesson read as a quiz with a footnote.
+     His words on 2026-12-23: «الشاشة اللي بتوضيح زبالة ... كأن مفيش شرح» - the screen has to have room for real
+     explanation, examples and exercises, and on a phone the order is what decides which of them is seen.
+     (This note sits here, outside the template, because the first attempt put it inside the backticks and it was
+     rendered on the screen as part of the lesson.) */
   return `<button class="back" data-go="subject/${l.subject}">${backArrow()}${t("back")}</button>
   ${lessonHero(l, p)}
   <div class="second one">
@@ -1127,10 +1133,8 @@ function viewLesson(id) {
     <div class="meta"><span class="chip">${l.mins} ${t("minutes")}</span><span class="chip">${l.ex.length} ${t("exercises")}</span></div>
     <div class="goal"><b>${t("goal")}:</b> ${tt(l.goal)}</div>
   </div>
-  <div class="lgrid"><div class="lex">
-  <section class="sect" style="margin-top:0"><div class="sect-h"><h2>${t("exercises")}</h2><span>${Object.keys(p.ex || {}).length}/${l.ex.length}</span></div>
-    ${l.ex.map((e, i) => exerciseHtml(l.id, e, i, p.ex && p.ex[i])).join("")}
-  </section></div><div class="lbody">
+  <div class="lgrid"><div class="lbody">
+  <div class="sect-h lb-h"><h2>${t("lesson_body")}</h2><span>${l.blocks.length}</span></div>
   ${l.blocks.map((b) => {
     if (b.t === "p") return `<div class="blk"><p class="p-en" dir="ltr">${b.en || ""}</p>${b.ar ? `<p class="p-ar" dir="rtl">${bidi(b.ar)}</p>` : ""}</div>`;
     if (b.t === "words") return `<div class="blk"><div class="words">${b.items.map(([en, ar]) => `<div><b>${en}</b><span>${ar}</span></div>`).join("")}</div></div>`;
@@ -1139,7 +1143,10 @@ function viewLesson(id) {
     if (b.t === "tbl") return `<div class="blk"><table class="tbl"><thead><tr>${b.head.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${b.rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
     return "";
   }).join("")}
-  </div>
+  </div><div class="lex">
+  <section class="sect" style="margin-top:0"><div class="sect-h"><h2>${t("exercises")}</h2><span>${Object.keys(p.ex || {}).length}/${l.ex.length}</span></div>
+    ${l.ex.map((e, i) => exerciseHtml(l.id, e, i, p.ex && p.ex[i])).join("")}
+  </section></div>
   </div>`;
 }
 
