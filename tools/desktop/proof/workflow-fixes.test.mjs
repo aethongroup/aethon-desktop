@@ -114,6 +114,25 @@ const read = (rel) => {
     exported + ' of ' + legs + ' build-commit step(s) export BUILT_SHA: a leg that resolves HEAD without exporting it leaves the record to guess');
 }
 
+//   2026-12-23: ten releases carried a latest.yml naming a file that did not exist, because GitHub turns the
+//   spaces in an uploaded asset's name into dots and the manifest was written from the local name. The repair
+//   was of the output; the fix is at the name: the installer is renamed to the name it will be served under
+//   before anything writes that name down. This check fails if the rename leaves the manifest step, or if it
+//   ever lands after the line that picks the file - which is the same defect with a later date on it.
+{
+  const rel = '.github/workflows/desktop-release.yml';
+  const s = read(rel);
+  const step = s ? (s.match(/- name: The update file electron-updater reads[\s\S]{0,4000}?\n      - name: /) || [''])[0] : '';
+  const settle = step.indexOf("case \"$f\" in");
+  const pick = step.indexOf('EXE=$(ls *.exe');
+  ok(rel + ' - the installer is renamed to its served name before latest.yml names it (2c7e1d9f8)',
+    !!step && settle >= 0 && step.includes("tr ' ' '.'") && pick >= 0 && settle < pick,
+    !step ? 'the manifest step is gone'
+      : settle < 0 ? 'the name is no longer settled in the manifest step, so a space in a product name reaches latest.yml again'
+        : pick < 0 ? 'no installer pick was found, so this check cannot see the order'
+          : 'the rename runs after the file is picked, which is the same defect in a new place');
+}
+
 if (failures) {
   console.log('\n' + failures + ' fix(es) are gone from the tree. Each line above names the commit that put it there and why it exists; restore it rather than deleting the check.');
   process.exit(1);
