@@ -487,6 +487,27 @@ jobs:
             echo "FAIL: $SITE answered, but its page carries no <meta name=\"build\"> - this is not an unreachable site, it is a page this build cannot identify, so the package could not say which shell it carries. The page begins:"
             head -c 400 work/renderer/index.html; echo; exit 1
           fi
+          # THE PAGE IN THE PACKAGE MUST BE THE PAGE THE SITE NAMES NOW, not the one its edge was still
+          # holding a moment ago. Measured 2026-12-23: desktop 1.5.80 wrapped the page 1.5.146 (2,559 bytes)
+          # while the site served 1.5.147 (2,463 bytes) - the cut was dispatched four minutes after the web
+          # deploy was queued and its fetch read the edge's older copy - and the parity check then refused the
+          # release after it had published, as a disagreement nobody could act on. The deploy writes the
+          # version document, so reading it without a cache answers what the site says now; a page older than
+          # that is a race, and a race must fail here rather than ship.
+          VJSON=$(curl -fsS -H 'cache-control: no-cache' --max-time 30 "$SITE/version.json" 2>/dev/null || true)
+          if [ -z "$VJSON" ]; then
+            echo "COULD-NOT-RUN: $SITE/version.json could not be read, so whether the page this cut fetched is the page the site names now was not measured (exit 3)."
+            exit 3
+          fi
+          SITE_PAGE=$(printf '%s' "$VJSON" | python3 -c "import json,sys; d=json.load(sys.stdin); print(d.get('webVersion') or d.get('version') or '')")
+          if [ -z "$SITE_PAGE" ]; then
+            echo "COULD-NOT-RUN: $SITE/version.json names no version, so the page this cut fetched cannot be compared with it (exit 3)."
+            exit 3
+          fi
+          case "$SHELL_BUILD" in
+            *"$SITE_PAGE"*) echo "page: the site names $SITE_PAGE and the page this cut fetched is $SHELL_BUILD" ;;
+            *) echo "FAIL: this cut fetched the page $SHELL_BUILD and the site names $SITE_PAGE now. A package carrying the older page shows what the deployment has already replaced; cut again once the deploy has landed, rather than publishing this one."; exit 1 ;;
+          esac
           echo "SHELL_BUILD=$SHELL_BUILD" >> "$GITHUB_ENV"
           # The address named here is the one the fetcher actually read, not the one this job passed in: a
           # fetcher may pin itself to an immutable deployment named in its own manifest, and a line that

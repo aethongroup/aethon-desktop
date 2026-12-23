@@ -46,3 +46,19 @@ A PRISM version bump is four runs, and the first three can refuse for reasons th
    published APK's own manifest rather than incremented from a note;
 3. `prism-web-deploy.yml`, once the APK exists;
 4. the desktop build the payload dispatched, re-run if it refused at step 3's boundary.
+
+## A desktop package wraps the page the site names now, not the one its edge was holding
+
+Measured 2026-12-23: desktop 1.5.80 wrapped the room page 1.5.146 (2,559 bytes) while the site served 1.5.147
+(2,463 bytes). The cut was dispatched four minutes after the web deploy was queued, and its fetch read the edge's
+older copy; the parity check then refused the release after it had published, as a disagreement nobody could act
+on.
+
+So the web deploy precedes the desktop cut, and the cut proves it rather than assuming it: after fetching, the cut
+reads the site's own `version.json` with `cache-control: no-cache` and requires the page it fetched to carry that
+version. A page older than the version the site names is a race, and a race fails at the cut - exit 1 with both
+stamps - rather than shipping a package that shows what the deployment has already replaced. An unreadable
+`version.json` is COULD-NOT-RUN (exit 3), never a pass.
+
+This is the same shape as the cache-buster rule in `gate-lessons.md`: a document read once, immediately after the
+write it judges, is a coin flip reported as a fact. The verification owns the wait.
