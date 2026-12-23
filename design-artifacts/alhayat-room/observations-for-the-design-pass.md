@@ -44,3 +44,21 @@ desktop window that ends halfway down reads as empty.
 
 Frames: `n-subjects-390.png`, `w-subjects-1440.png`, `n-subject-english-390.png`, `n-lesson-e1-390.png`,
 `n-progress-390.png`, `w-progress-1440.png`, `w-subject-english-1440.png`, `w-lesson-e1-1440.png`.
+
+## The classic inbox and its context pane are kept, and are not on the current path
+
+Measured 2026-12-23 on the shipped maktab web build, before any direction is chosen: the render path is
+`S.conv && S.threadOpen ? orbitThread() : orbitHome()`. The orbit layout IS the inbox in this build, so the
+classic inbox view (`inboxView()`) and the customer context pane it draws (`contextPane()`, the only caller of
+the `.kv` rows) are in the source and are not drawn.
+
+They stay. A direction that brings the classic inbox back revives this pane rather than adding one, and
+nothing here is removed unasked. What that means for a reader of this pass:
+
+- a screenshot of the customer detail cannot be taken on this build, because there is nothing to photograph -
+  three frames of the orbit in two themes would be identical in both states and would prove nothing;
+- the `.kv` styles in `web/styles.css` are dead until the view returns, and are kept for the same reason;
+- the positional-debt entry for `.kv span:first-child` is closed as impossible to pair, not open. Its fix
+  (the label carries `.k` and the rule names the class) stands on its own and is in the stylesheet.
+
+The code says the same thing where the pane lives, so the next person reads it instead of spending the hour.

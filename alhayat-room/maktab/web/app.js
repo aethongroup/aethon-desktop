@@ -217,6 +217,15 @@ function threadPane() {
   </main>`;
 }
 
+/* KEPT, AND NOT ON THE CURRENT PATH. This pane and the classic inbox view that draws it (inboxView(), below)
+   are the screen the office had before the orbit layout: the render path is
+   `S.conv && S.threadOpen ? orbitThread() : orbitHome()`, so the shipped inbox is the orbit and nothing draws
+   this pane today. It stays because the owner is choosing a direction for the program and a direction that
+   brings the classic inbox back revives it - and because nothing here is removed unasked. Measured 2026-12-23:
+   the orbit node opens a thread (body class "thread-open") but renders orbitThread, and the nav's inbox entry
+   leaves the orbit in place, so a .kv row cannot be photographed on this build. The .kv styles in styles.css
+   are therefore dead until this view returns; they are kept for the same reason. Do not spend another hour
+   discovering this. */
 function contextPane() {
   if (!S.conv) return '<aside class="context"></aside>';
   const c = S.conv;
