@@ -2,9 +2,15 @@ import { makeT, LANGS, ensureLocale } from './i18n.js';
 import { VERSION, BUILD } from './version.js';
 
 // Storage can throw inside a third-party frame (the room embeds this app): never let that stop boot.
+/* THE STORE THAT CALLED ITSELF. Until 2026-12-23 both of these recursed - get() returned LS.get(k), set()
+   called LS.set(k, v) - so every read threw a stack overflow into the catch and every write did nothing. The
+   effect was silent and total: the theme, the language and the direction could never persist, and the app
+   always booted in its defaults (dark, English, direction 1). Found while shooting the ten-direction round,
+   where all twenty pictures came out as the same screen: a preference store that cannot fail loudly is a
+   preference store nobody notices is broken. */
 const LS = {
-  get(k) { try { return LS.get(k); } catch { return null; } },
-  set(k, v) { try { LS.set(k, v); } catch {} },
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, String(v)); } catch {} },
 };
 const QS = new URLSearchParams(location.search);
 const QPARAM = (k) => { const v = QS.get(k); return v && v.length < 20 ? v : null; };
@@ -13,7 +19,9 @@ const S = {
   lang: QPARAM('lang') || LS.get('maktab.lang') || 'en', me: 'u1',
   filter: 'all', channel: 'all', q: '', convs: [], active: null, boot: null,
   an: null, auto: null, ord: null, stock: null, conv: null, threadOpen: false,
-  dir: Number(LS.get('maktab.dir') || 1),
+  /* the direction is addressable in the URL as well, so a round of shots is a set of addresses rather than a
+     set of browser states - a picture that depends on what a browser remembered is not reproducible */
+  dir: Number(QPARAM('dir') || LS.get('maktab.dir') || 1),
   idea: Number(LS.get('maktab.idea') || 0),
 };
 const t = (k) => makeT(S.lang)(k);
