@@ -422,9 +422,16 @@ fi
   # 'location,الموقع'" on a screen whose location row was there the whole time, so the row was called absent
   # because the gate never scrolled. Scroll the app's own list and look again before saying a row is missing.
   found=no
-  for try in 0 1 2 3; do
+  # SIX ATTEMPTS, NOT FOUR, AND EACH ONE CHECKS WHETHER THE ROW IS EVEN ON THE GLASS. Measured 2026-12-23 (run
+  # 51405436991): the location row's label was at y=1766 with its badge at 1777 and its hint and its own pair
+  # below 1824 on a screen that ends at 1855 - laid out, but its controls under the fold. The dump before the
+  # camera row put the same list 567 pixels higher (camera 1519 then 952), so the list does scroll; the loop
+  # simply ran out of attempts with the row still at the bottom edge. Two more attempts, and the row's own
+  # presence is re-read each time so the next sentence can tell a row that is not there from a row whose
+  # controls are not.
+  for try in 0 1 2 3 4 5; do
     if out=$(python3 cortex-android-src/gate/rowtap.py "ev/ui-before-$perm.xml" "$words" "$acts"); then found=yes; break; fi
-    [ "$try" = 3 ] && break
+    [ "$try" = 5 ] && break
     adb shell input swipe 540 1400 540 700 300 >/dev/null 2>&1 || true
     sleep 1
     adb shell rm -f /sdcard/cortex-before.xml || true
@@ -433,7 +440,14 @@ fi
     note "scrolled the app's permission rows (attempt $try) looking for $perm"
   done
   if [ "$found" != yes ]; then
-    unmeasured "$perm was not driven: no row labelled '$words' with an action of its own in ev/ui-before-$perm.xml, scrolled top to bottom"
+    # A ROW THAT IS THERE WITH NO CONTROL IS A PRODUCT DEFECT; A ROW THAT IS NOT THERE IS AN INSTRUMENT ANSWER.
+    # Until now both came out NOT MEASURED, which said the gate could not look when what it had found was a row a
+    # person cannot act on. The label is what separates them, and it is read from the same dump.
+    if python3 cortex-android-src/gate/rowlabel.py "ev/ui-before-$perm.xml" "$words" >/dev/null 2>&1; then
+      fail "$perm: the row is on the glass and carries no control of its own after six scrolls, so a person cannot grant it from the app (ev/ui-before-$perm.xml). This is the row, not the instrument."
+    else
+      unmeasured "$perm was not driven: no row labelled '$words' in ev/ui-before-$perm.xml, scrolled top to bottom - the row itself is absent, so nothing here is a statement about the app's controls"
+    fi
     continue
   fi
   # THE CONTROL HAS TO BE FULLY ON THE GLASS BEFORE IT IS PRESSED. Measured 2026-12-19: run 50461341561 tapped
