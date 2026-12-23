@@ -39,7 +39,7 @@ final class SubjectScreen implements NativeRoot.Screen {
         LinearLayout head = new LinearLayout(r.act);
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        r.title(head, Course.text(subject, "name", "ar".equals(root.lang()) ? "ar" : "en"), 22f, true);
+        r.headTitle(head, Course.text(subject, "name", "ar".equals(root.lang()) ? "ar" : "en"), 22f);
         head.addView(new TextView(r.act), new LinearLayout.LayoutParams(0,
                 LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         Button backBtn = new Button(r.act);
@@ -54,7 +54,7 @@ final class SubjectScreen implements NativeRoot.Screen {
         });
         head.addView(backBtn);
         col.addView(head);
-        r.body(col, root.t("دروس الغرفة", "Room lessons"));
+        r.headSub(col, root.t("دروس الغرفة", "Room lessons"));
 
         JSONArray units = subject.optJSONArray("units");
         String lang = "ar".equals(root.lang()) ? "ar" : "en";

@@ -44,7 +44,7 @@ final class SubjectsScreen implements NativeRoot.Screen {
         LinearLayout head = new LinearLayout(r.act);
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        r.title(head, root.t("دروس الغرفة", "Room lessons"), 22f, true);
+        r.headTitle(head, root.t("دروس الغرفة", "Room lessons"), 22f);
         LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(0,
                 LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
         head.addView(new TextView(r.act), glp);
@@ -62,7 +62,7 @@ final class SubjectsScreen implements NativeRoot.Screen {
         col.addView(head);
 
         /* which place this is: the room's own lessons, not the classroom */
-        r.body(col, root.t("دروس الغرفة · ست مواد", "Room lessons · six subjects"));
+        r.headSub(col, root.t("دروس الغرفة · ست مواد", "Room lessons · six subjects"));
 
         progressNote = new TextView(r.act);
         progressNote.setTextSize(12f);

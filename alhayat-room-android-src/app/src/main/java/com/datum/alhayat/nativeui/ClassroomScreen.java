@@ -43,7 +43,7 @@ final class ClassroomScreen implements NativeRoot.Screen {
         head.setGravity(Gravity.CENTER_VERTICAL);
         /* the classroom keeps its own name: الفصول is the label on the way in from the rooms screen,
            and renaming the product inside its own screen would read as a replacement. */
-        r.title(head, root.t("الدروس","Lessons"), 22f, true);
+        r.headTitle(head, root.t("الدروس","Lessons"), 22f);
         TextView gap = new TextView(r.act);
         LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(0,
                 LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
@@ -63,7 +63,7 @@ final class ClassroomScreen implements NativeRoot.Screen {
 
         /* The shell is bilingual; the lessons are Arabic, because that is what they are and what the
            students read. Saying so in the header is the difference between deliberate and broken. */
-        r.body(col, root.t("المحتوى بالعربي","The lessons are in Arabic"));
+        r.headSub(col, root.t("المحتوى بالعربي","The lessons are in Arabic"));
 
         web = new WebView(r.act);
         WebSettings s = web.getSettings();

@@ -61,10 +61,10 @@ final class RoomScreen implements NativeRoot.Screen {
         LinearLayout head = new LinearLayout(r.act);
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        r.title(head, root.t("الغرفة","The room"), 22f, true);
+        r.headTitle(head, root.t("الغرفة","The room"), 22f);
         count = new TextView(r.act);
         count.setTextSize(12f);
-        count.setTextColor(r.p.textDim);
+        count.setTextColor(r.p.headDim);
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(0,
                 LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
         clp.setMarginStart(Palette.dp(r.act, 10));

@@ -19,6 +19,11 @@ android {
         // exactly as it does today; a debug build may have it set by whoever launched it, which is how
         // the smoke run drives the real app against the room server it starts on the runner. A release
         // APK never reads it from the launch - see NativeRoot.setBase.
+        // WHICH HEADER LOOK IS IN THIS APK. A (the accent wash with the theme's own ink) is the default,
+        // because A is what is in the tree and the owner has not chosen between them; -PahHeaderLookB=true
+        // builds B (a dark band with light ink) from the same source, so the two sets of frames differ by
+        // one value rather than by two trees.
+        buildConfigField "boolean", "HEADER_LOOK_B", ((findProperty('ahHeaderLookB') ?: 'false').toString())
         buildConfigField "String", "ROOM_BASE", '"https://alhayat-room.aethongroup.workers.dev/room/hayat"'
         // Stamped by build-apk.sh from the page's own build stamp, passed in as -P properties.
         // There is no default on purpose: a gradle project that quietly falls back to a version is

@@ -33,9 +33,9 @@ final class RoomsScreen implements NativeRoot.Screen {
         col.setPadding(pad, pad, pad, pad);
         sc.addView(col);
 
-        r.title(col, root.t("الحياة","Al-Hayat"), 26f, true);
+        r.headTitle(col, root.t("الحياة","Al-Hayat"), 26f);
         String nm = r.name();
-        r.body(col, nm == null ? root.t("مرخص من وزارة العمل","Licensed by the Ministry of Labour") : root.t("أهلاً ","Hello ") + nm + root.t(" · مرخص من وزارة العمل"," · Licensed by the Ministry of Labour"));
+        r.headSub(col, nm == null ? root.t("مرخص من وزارة العمل","Licensed by the Ministry of Labour") : root.t("أهلاً ","Hello ") + nm + root.t(" · مرخص من وزارة العمل"," · Licensed by the Ministry of Labour"));
 
         /* Language and theme: the person's own two switches, on the screen they land on. The page has
            the same two; here they are the shell's, so they hold on every screen. */

@@ -25,6 +25,13 @@ jobs:
   frames:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    # THE TWO LOOKS, FROM THE SAME COMMIT. The owner is choosing between them, and a choice made from
+    # pictures of two different trees is not a choice between two looks. Both legs build the tree this run
+    # names and differ by one build flag (-PahHeaderLookB), so a difference in the frames is the look.
+    strategy:
+      fail-fast: false
+      matrix:
+        look: [a, b]
     steps:
       # Pinned to the commit this run names. The hygiene rule is right about this file: a build that takes
       # whatever main is at the moment cannot be evidence about the commit its run names, and this lane
@@ -77,8 +84,9 @@ jobs:
           # frames lane had been calling gradle directly since before the guard existed.
           set -- $(../tools/apk-version.sh app/src/main/assets/app.html)
           test -n "${2:-}" || { echo "FAIL: the page in this tree carries no version the build can derive"; exit 1; }
-          echo "frames: building $2 / $1 from the page in this tree"
-          ./gradlew --no-daemon assembleDebug -PahVersionCode="$1" -PahVersionName="$2"
+          echo "frames: building $2 / $1 from the page in this tree, header look ${{ matrix.look }}"
+          ./gradlew --no-daemon assembleDebug -PahVersionCode="$1" -PahVersionName="$2" \
+            -PahHeaderLookB=${{ matrix.look == 'b' }}
           cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/room-debug.apk"
           ls -l "$GITHUB_WORKSPACE/room-debug.apk"
 
@@ -215,7 +223,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: alhayat-room-android-frames
+          name: alhayat-room-android-frames-${{ matrix.look }}
           path: frames/
           if-no-files-found: warn
           retention-days: 14

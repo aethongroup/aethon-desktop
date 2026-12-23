@@ -1,8 +1,18 @@
 package com.datum.alhayat.nativeui;
 
+import com.datum.alhayat.BuildConfig;
+
 import android.content.Context;
 import android.content.res.Configuration;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.ColorFilter;
+import android.graphics.LinearGradient;
+import android.graphics.Paint;
+import android.graphics.PixelFormat;
+import android.graphics.Rect;
+import android.graphics.Shader;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.util.TypedValue;
 
@@ -33,8 +43,22 @@ final class Palette {
         return n[cycleIndex];
     }
 
+    /* LOOK A AND LOOK B, SHOT FROM THE SAME TREE.
+       A is what shipped: the light theme's header sits on the accent wash at alpha 26, with the theme's own
+       dark ink on it (title 14.66:1, subtitle 12.21:1, back chip 14.27:1 on run 51298022356).
+       B is the other way of holding the same header: a dark band across the top - the accent at alpha 35
+       over the night ground #070B12 - with light ink on it. Measured on the same six accents: title #EAF2FF
+       8.43:1 at its worst (grey), secondary #9FB2C8 4.38:1 at its worst, which is under 4.5, so B's
+       secondary is #B6C4D6 at 5.36:1 worst. The numbers are in the report beside the frames.
+       One build flag decides which one is in the APK: -PahHeaderLookB=true. A is the default, because A is
+       what is in the tree and the owner has not chosen yet. */
+    static final boolean LOOK_B = BuildConfig.HEADER_LOOK_B;
+    private static final int BAND_ALPHA = 35;
+
     final boolean dark;
     final int ground, card, text, textDim, accent, accentInk, line, glass, glassLine, glassHi;
+    /* what the header's own text is drawn in: the theme's ink in A, light ink on the band in B */
+    final int headText, headDim;
 
     private Palette(boolean dark) {
         this.dark = dark;
@@ -69,6 +93,8 @@ final class Palette {
             accentInk = Color.parseColor("#FFFFFF");
             line = Color.parseColor("#D3DAE6");
         }
+        headText = LOOK_B ? Color.parseColor("#EAF2FF") : text;
+        headDim = LOOK_B ? Color.parseColor("#B6C4D6") : textDim;
     }
 
     static Palette of(Context c) {
@@ -118,11 +144,38 @@ final class Palette {
     private static final int WASH_ALPHA_LIGHT = 26;
     private static final int WASH_ALPHA_DARK = 90;
 
-    GradientDrawable groundGlow(Context c) {
+    Drawable groundGlow(Context c) {
+        if (LOOK_B) return band();
         int alpha = dark ? WASH_ALPHA_DARK : WASH_ALPHA_LIGHT;
         int top = Color.argb(alpha, Color.red(accent), Color.green(accent), Color.blue(accent));
         GradientDrawable d = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
                 new int[] { top, ground, ground });
         return d;
+    }
+
+    /* LOOK B'S SURFACE: a dark band at the top that ends above the first card, then the theme's own ground.
+       The band is the accent at 35 over the night ground, opaque, so the light ink on it has one colour to
+       be measured against whatever accent is passing - the whole reason the wash became a token.
+       In the night theme the band and the ground are the same colour, so B and A are the same screen at
+       night; the difference B makes is in the day theme, which is the theme the wash failed in. */
+    private Drawable band() {
+        final int bandSolid = Color.rgb(
+                Math.round(BAND_ALPHA / 100f * Color.red(accent) + (1 - BAND_ALPHA / 100f) * 7),
+                Math.round(BAND_ALPHA / 100f * Color.green(accent) + (1 - BAND_ALPHA / 100f) * 11),
+                Math.round(BAND_ALPHA / 100f * Color.blue(accent) + (1 - BAND_ALPHA / 100f) * 18));
+        final int g = ground;
+        return new Drawable() {
+            private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            @Override public void draw(Canvas cv) {
+                Rect b = getBounds();
+                paint.setShader(new LinearGradient(b.left, b.top, b.left, b.bottom,
+                        new int[] { bandSolid, bandSolid, g, g },
+                        new float[] { 0f, 0.13f, 0.22f, 1f }, Shader.TileMode.CLAMP));
+                cv.drawRect(b, paint);
+            }
+            @Override public void setAlpha(int a) { }
+            @Override public void setColorFilter(ColorFilter cf) { }
+            @Override public int getOpacity() { return PixelFormat.OPAQUE; }
+        };
     }
 }

@@ -221,10 +221,26 @@ public final class NativeRoot extends FrameLayout {
     }
 
     void title(LinearLayout parent, String text, float sp, boolean strong) {
+        text(parent, text, sp, strong, p.text);
+    }
+
+    /* THE HEADER'S OWN TEXT, IN WHICHEVER INK THE LOOK GIVES IT.
+       Every screen's title row and the line under it goes through these two, so look B (a dark band with
+       light ink) is one palette decision rather than an edit per screen - and a screen added later gets the
+       right ink by asking for a header instead of by remembering which colour the header uses. */
+    void headTitle(LinearLayout parent, String text, float sp) {
+        text(parent, text, sp, true, p.headText);
+    }
+
+    void headSub(LinearLayout parent, String text) {
+        text(parent, text, 13f, false, p.headDim);
+    }
+
+    private void text(LinearLayout parent, String text, float sp, boolean strong, int color) {
         android.widget.TextView t = new android.widget.TextView(act);
         t.setText(text);
         t.setTextSize(sp);
-        t.setTextColor(p.text);
+        t.setTextColor(color);
         if (strong) t.setTypeface(t.getTypeface(), android.graphics.Typeface.BOLD);
         parent.addView(t);
     }

@@ -48,7 +48,7 @@ final class CodeScreen implements NativeRoot.Screen {
         LinearLayout head = new LinearLayout(r.act);
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        r.title(head, root.t("الكود", "Code"), 22f, true);
+        r.headTitle(head, root.t("الكود", "Code"), 22f);
         head.addView(new TextView(r.act), new LinearLayout.LayoutParams(0,
                 LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         Button backBtn = new Button(r.act);
@@ -63,7 +63,7 @@ final class CodeScreen implements NativeRoot.Screen {
         });
         head.addView(backBtn);
         col.addView(head);
-        r.body(col, root.t("قسم الكود بتاع الغرفة", "The room's code section"));
+        r.headSub(col, root.t("قسم الكود بتاع الغرفة", "The room's code section"));
 
         web = new WebView(r.act);
         WebSettings s = web.getSettings();
