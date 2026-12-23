@@ -264,9 +264,9 @@ function rowFromDocument(doc, key, os, repo) {
         os: os,
         version: row.version,
         tag: row.tag,
-        file: row.version_file || undefined,
-        url: retiredUrl || undefined,
-        sha256: row.version_sha256 || undefined,
+        /* NO FILE, NO URL, NO DIGEST ON A RETIRED ROW. main's decision, 2026-12-23 15:30: the answer was
+           handing out the retired row's own last file and digest while /sha256 answers nothing for it. The
+           row keeps version_file for the door's 302; the answer about a retired product names only itself. */
         published: row.published,
         retired: true,
         retired_of: row.retired_of,

@@ -33,8 +33,11 @@ export function routeAnswer(product, os, asset, reason, body, generated, generat
       retired_of: body.retired_of, successor,
       ...(row.version ? { version: row.version } : {}),
       ...(row.tag ? { tag: row.tag } : {}),
-      ...(row.version_file ? { file: row.version_file } : {}),
-      ...(row.version_sha256 ? { sha256: row.version_sha256 } : {}),
+      /* AND NO FILE AND NO DIGEST, EVEN WHEN THE ROW STILL CARRIES THEM. main's decision, 2026-12-23 15:30:
+         the response was handing out "AlHayat-2.7.14.apk" and its sha256 for a row that is retired of
+         alhayat-room, so a reader could download a file the route says does not exist. The row keeps
+         version_file and version_sha256 because /dl's door is the one document that still points at a file -
+         that is the retirement instruction - but the answer about a retired product carries neither. */
       ...(row.published ? { published: row.published } : {}),
       ...(reason ? { unavailable: reason } : {}),
       generated, generator

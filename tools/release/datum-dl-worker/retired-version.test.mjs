@@ -60,10 +60,14 @@ check(a.body && a.body.retired === true && a.body.successor && String(a.body.suc
   'the answer says retired and where to go', a.body && { retired: a.body.retired, successor: a.body.successor });
 check(a.body && a.body.file === undefined && a.body.url === undefined, 'and it names no file and no url it does not own', a.body && { file: a.body.file, url: a.body.url });
 
-// 2. A retired row that still carries a version_file keeps naming it, and its url is built from the tag.
+// 2. A retired row that still carries a version_file names NEITHER the file nor a digest, and no url.
+// main's decision, 2026-12-23 15:30: the answer was handing out "AlHayat-2.7.14.apk" and its sha256 for a row
+// that is retired of alhayat-room, while /sha256 answers nothing for it - a reader could fetch a file the
+// route says does not exist. The row keeps version_file for /dl's door; the answer carries neither.
 const b = await ask('alhayat/windows');
-check(b.status === 200 && b.body && b.body.file === 'ALHAYAT-Setup-2.6.25.exe', 'a retired row with a version_file still names it', b.body && b.body.file);
-check(b.body && typeof b.body.url === 'string' && b.body.url.includes('alhayat-desktop-v2.6.25'), 'and its url is built from the row\'s own tag', b.body && b.body.url);
+check(b.status === 200 && b.body && b.body.file === undefined, 'a retired row does not name a file, even one the row still carries', b.body && b.body.file);
+check(b.body && b.body.sha256 === undefined, 'and it does not name a digest', b.body && b.body.sha256);
+check(b.body && b.body.url === undefined, 'and it does not hand out a download url', b.body && b.body.url);
 
 // 3. A build row is untouched by any of this.
 const c = await ask('ident/linux');

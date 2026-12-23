@@ -66,7 +66,9 @@ ok(a.s.file === undefined && a.s.sha256 === undefined, 'a retired row with no fi
 
 // 4. A retired row that still carries a file names it, on both sides.
 const b = await agree('alhayat', 'windows', 'a retired row that carries a version_file');
-ok(b.s.file === 'ALHAYAT-Setup-2.6.25.exe', 'the static side carries the file the row owns');
+// main's decision, 2026-12-23 15:30: a retired row's answer carries no file and no digest, on either side.
+ok(b.s.file === undefined, 'the static side does not name a file for a retired row', b.s.file);
+ok(b.s.sha256 === undefined, 'and does not name a digest', b.s.sha256);
 
 // 5. A build row, untouched by any of this.
 const c = await agree('ident', 'linux', 'a build row');

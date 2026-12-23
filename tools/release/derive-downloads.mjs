@@ -4981,6 +4981,11 @@ writeFileSync(join(OUT, 'build.json'), JSON.stringify({ repository: REPOSITORY, 
 // in the clients reads it today (they take the hash from the JSON feed), but the checksum tooling
 // does, and it re-hashes the bytes itself precisely because the route used to lie.
 const shaDir = join(OUT, 'sha256');
+/* THE DIRECTORY IS DERIVED, SO IT IS REBUILT RATHER THAN ADDED TO. Measured 2026-12-23: /sha256/alhayat/android
+   answered 200 from the edge with Age 32208s against max-age 60 while the origin answered 404, because the file
+   from an earlier derivation was still on disk and the deploy publishes this directory as it finds it. A
+   retired product is skipped below, which stops it being written - and never removed what had been written. */
+rmSync(shaDir, { recursive: true, force: true });
 mkdirSync(shaDir, { recursive: true });
 let shaFiles = 0;
 for (const product of Object.keys(PRODUCTS)) {
