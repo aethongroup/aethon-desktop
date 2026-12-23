@@ -93,6 +93,30 @@ def ids_from(doc):
     return out
 
 
+def app_version(apk):
+    """The APP's own versionName and versionCode, read from the artifact's AndroidManifest.xml.
+
+    Why this exists: the row used to print `versionName <the payload's version>` and `versionCode unread`,
+    because the only version it had was the web payload's, taken out of assets/version.json. Measured
+    2026-12-23 on ORION: the gate reported "the APK is versionName 0.5.52 / versionCode unread" for an APK
+    whose release notes say "app: versionName 0.6.8, versionCode 608" and whose payload was "web version
+    0.5.52" - so the column named the web version as if it were the app's, for every product. Two numbers
+    that answer two different questions (can this install over the one on the phone / which web build does
+    it carry) must not be printed as one. tools/release/apk-versioncode.py already parses the binary
+    manifest; this is the reader that uses it.
+    """
+    here = os.path.dirname(os.path.abspath(__file__))
+    try:
+        import importlib.util as _ilu
+        spec = _ilu.spec_from_file_location('apk_versioncode', os.path.join(here, 'apk-versioncode.py'))
+        mod = _ilu.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        _pkg, vc, vn = mod.read_apk(apk)
+    except Exception:
+        return None, None
+    return (str(vn) if vn not in (None, '') else None,
+            str(vc) if vc not in (None, '') else None)
+
 def read_packaged(apk):
     try:
         zf = zipfile.ZipFile(apk)
@@ -345,6 +369,16 @@ def order(pv, sv):
 # The cases. They live here, not only in a workflow, because this file is a gate: the fixture-coverage
 # rule is that a refusal without a case that makes it fail has never been seen working. Each case plants
 # an artifact and a site document and requires one of the four verdicts.
+def _app_manifest(vcode, vname, pkg='dev.example.fixture'):
+    """A real (binary) AndroidManifest.xml for a fixture APK, built by the reader that parses it."""
+    import importlib.util as _ilu
+    here = os.path.dirname(os.path.abspath(__file__))
+    spec = _ilu.spec_from_file_location('apk_versioncode_fx', os.path.join(here, 'apk-versioncode.py'))
+    mod = _ilu.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod._fixture(vcode, vname, pkg)
+
+
 CASES = [
     # name, apk bytes (zip members), site doc, expected exit, a word the output must carry
     ('in step', {'assets/version.json': '{"product":"x","build":"vAAAA","version":"1.0.0"}'},
@@ -434,6 +468,14 @@ CASES = [
     ('the APK packages a page the site is not serving',
      {'assets/build-identity.json': '{"product":"almahdy","commit":"94e655c54faa393dd32583daa6cf90388a344f2f","version":"1.0.24","pageStamp":"t270-shell-list","pageMd5":"1720b29aed179caf250138888677e0f8"}'},
      '{"commit":"94e655c54faa393dd32583daa6cf90388a344f2f","pageMd5":"0badc0ffee0ddf00d0badc0ffee0ddf"}', 1, 'page bytes differ, no version to order them'),
+    # THE APP'S NUMBER IS THE APP'S. Measured 2026-12-23 on ORION: the row read "versionName 0.5.52 /
+    # versionCode unread" for an APK whose manifest says versionName 0.6.8 / versionCode 608 and whose web
+    # payload was 0.5.52 - the web version printed as if it were the app's, for every product. This APK's
+    # manifest and its payload disagree on purpose: the row must read the manifest.
+    ('the app version is the APK\'s own, not its web payload\'s',
+     {'AndroidManifest.xml': _app_manifest(999, '9.9.9'),
+      'assets/version.json': '{"product":"orion","build":"vWEBPAY","version":"1.0.0"}'},
+     '{"product":"orion","build":"vSITE01","version":"2.0.0"}', 1, 'app 9.9.9 (versionCode 999)'),
 ]
 
 
@@ -477,7 +519,7 @@ def suite(script, tmp):
 # The cases this file has. The suite counts them as it runs them and fails when the two disagree, so this
 # number is checked by the run rather than believed: tools/ci/lint-fixture-coverage.py reads it as the file's
 # claim and refuses a declaration that nothing backs.
-CASES_DECLARED = 25
+CASES_DECLARED = 26
 
 
 def self_test():
@@ -766,9 +808,13 @@ def main():
     # PAGE BUILD; the versions beside them are the site versions those builds belonged to, and the APK's own
     # versionName and versionCode are a third thing that this comparison never touched. Printed separately so
     # a reader can tell which number they are being asked to change.
-    apk_vn = pids.get('versionName') or pids.get('version') or 'unread'
-    apk_vc = pids.get('versionCode') or 'unread'
-    apk_say = 'the APK is versionName %s / versionCode %s and its page build is %s (site version %s)' % (
+    # THE APP'S NUMBER AND THE WEB'S NUMBER ARE TWO DIFFERENT FACTS, so they are printed as two. The app's
+    # come from the artifact's own manifest; the web version is the payload's, named as the web's. Before this,
+    # `versionName` was the payload's version and `versionCode` was never read at all - see app_version().
+    app_vn, app_vc = app_version(a.apk)
+    apk_vn = app_vn or 'unread'
+    apk_vc = app_vc or 'unread'
+    apk_say = 'the APK is app %s (versionCode %s), carrying web build %s (web version %s)' % (
         apk_vn, apk_vc, P, pver or 'unstated')
     site_say = 'the site serves page build %s (site version %s)' % (S, sver or 'unstated')
     if o == 'behind':
