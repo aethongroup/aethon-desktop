@@ -459,8 +459,13 @@
       var ic = el('span'); ic.innerHTML = SHAPE[m];
       b.appendChild(ic);
       b.appendChild(el('span', null, names[m]));
+      /* A mode button selects its mode. It used to toggle: pressing the mode already in front sent the
+       * screen back to the landing, so a second press - the gate's "back to the send mode", or a person
+       * tapping Send twice - took the code card off the screen. The device gate read qr=0 at that
+       * moment and was right; a single press in a static run showed the card and was also right. The
+       * press is idempotent now, which is what a mode button means. */
       (function (mode) {
-        b.addEventListener('click', function () { setMode(mode === current ? '' : mode); });
+        b.addEventListener('click', function () { setMode(mode); });
       })(m);
       wrap.appendChild(b);
     }
