@@ -363,3 +363,27 @@ div.glass {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
+
+/*   ARABIC TEXT KEEPS ITS OWN FACE WHERE A LATER SHEET FORCED system-ui.
+
+   Measured 2026-12-24 with tests/arabic-display-face.mjs on a phone viewport in Arabic: the shell title
+   and every app label on the home screen resolved to system-ui, not to the bundled Arabic faces. The
+   cascade says why - cortex-mix.css sets `font: ... system-ui, sans-serif !important` on #tb-title,
+   #tb-clock, #hs-input, .datum-account-btn/.hs-account button and .ai-name, and an !important in a sheet
+   loaded after app.css beats the html[lang="ar"] family rules there however specific they are. So the
+   Arabic faces were declared and never applied to those elements, and the Arabic a reader saw came from
+   whatever the handset installs - on a device with no Arabic system face, boxes.
+
+   This sheet loads last, so the same rule here wins. Scoped to html[lang="ar"]: English is untouched,
+   and the test checks that too. Only the family is set, never the rest of the shorthand, so size,
+   weight and line-height stay exactly as cortex-mix.css put them. */
+html[lang="ar"] #tb-title {
+  font-family: "CORTEX Arabic Display", "CORTEX Arabic Sans", system-ui, sans-serif !important;
+}
+html[lang="ar"] #tb-clock,
+html[lang="ar"] #hs-input,
+html[lang="ar"] .datum-account-btn,
+html[lang="ar"] .hs-account button,
+html[lang="ar"] .ai-name {
+  font-family: "CORTEX Arabic Sans", var(--font, "Segoe UI"), system-ui, sans-serif !important;
+}
