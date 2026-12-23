@@ -47,6 +47,9 @@ const fs = require('fs');
 const crypto = require('crypto');
 const { spawn } = require('child_process');
 const { aboutText } = require('./about.js');
+/* THE PAGE CACHE, for a product whose page moves between cuts. Empty in every product's app-config.json today,
+   so nothing below runs and every package behaves exactly as it did. See tools/release/PAGE-CACHE.md. */
+const pageCache = require('./page-cache.js');
 
 const CONFIG = JSON.parse(fs.readFileSync(path.join(__dirname, 'app-config.json'), 'utf8'));
 const PRODUCT = CONFIG.product || 'DATUM';
@@ -67,6 +70,10 @@ const SCHEME = String(CONFIG.serveScheme || '').trim().replace(/:$/, '');
 const ENGINE = CONFIG.engine && CONFIG.engine.entry ? CONFIG.engine : null;
 let ENGINE_PORT = 0;
 const RENDERER = path.join(__dirname, 'renderer');
+/* The directory the window actually loads: the package's renderer unless a newer page was cached on a previous
+   launch. Set once, in the ready handler, before anything reads it. */
+let RENDER_DIR = RENDERER;
+const PAGE_CACHE = CONFIG.pageCache && CONFIG.pageCache.site ? CONFIG.pageCache : null;
 if (SCHEME) {
   // registerSchemesAsPrivileged must run before the app is ready, which is why it is here and not
   // inside the ready handler. standard + supportFetchAPI are the two that make fetch() and Worker work;
@@ -83,8 +90,8 @@ function installScheme() {
     const url = new URL(request.url);
     let rel = decodeURIComponent(url.pathname).replace(/^\/+/, '');
     if (!rel) rel = 'index.html';
-    const full = path.normalize(path.join(RENDERER, rel));
-    if (full !== RENDERER && !full.startsWith(RENDERER + path.sep)) {
+    const full = path.normalize(path.join(RENDER_DIR, rel));
+    if (full !== RENDER_DIR && !full.startsWith(RENDER_DIR + path.sep)) {
       return new Response('forbidden: ' + rel, { status: 403 });
     }
     const TYPES = {
@@ -320,7 +327,7 @@ function create() {
     if (!global.__aethonSchemeInstalled) { global.__aethonSchemeInstalled = true; installScheme(); }
     win.loadURL(SCHEME + '://bundle/index.html');
   } else {
-    win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
+    win.loadFile(path.join(RENDER_DIR, 'index.html'));
   }
   // The window shows the bundled shell and nothing else; links leave for the system browser.
   win.webContents.on('will-navigate', (e, u) => {
@@ -479,6 +486,37 @@ function newerVersion(a, b) { // is a newer than b, both x.y.z
    against the legacy host (which answered in ~15s) produced no offer, no dialog and not one line in
    update.log. An updater that treats slow as absent is how a person stays several versions behind
    without ever being told. */
+/* A page, not JSON: the refresh asks the host for its page and its files and needs the bytes. Redirects are
+   followed (the host may answer with one), the body is capped, and a timeout is a refusal rather than a hang. */
+function httpsBytes(url, opts) {
+  const timeoutMs = (opts && opts.timeoutMs) || 8000;
+  const MAX = 12 * 1024 * 1024;
+  return new Promise((resolve, reject) => {
+    const go = (target, hops) => {
+      let u;
+      try { u = new URL(target); } catch (e) { return reject(new Error('not a URL: ' + target)); }
+      if (u.protocol !== 'https:' && u.protocol !== 'http:') return reject(new Error('not http(s): ' + u.protocol));
+      const req = require('https').get(u, { timeout: timeoutMs, headers: { 'user-agent': PRODUCT + ' page-cache' } }, (res) => {
+        if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location && hops < 3) {
+          res.resume();
+          return go(new URL(res.headers.location, u).toString(), hops + 1);
+        }
+        const chunks = [];
+        let size = 0;
+        res.on('data', (c) => {
+          size += c.length;
+          if (size > MAX) { req.destroy(new Error('the response is past the ' + MAX + ' byte ceiling')); return; }
+          chunks.push(c);
+        });
+        res.on('end', () => resolve({ status: res.statusCode, body: Buffer.concat(chunks) }));
+      });
+      req.on('timeout', () => req.destroy(new Error('timed out after ' + timeoutMs + 'ms')));
+      req.on('error', reject);
+    };
+    go(url, 0);
+  });
+}
+
 function fetchJson(url, redirects, deadlineMs) {
   const hops = redirects || 0;
   const budget = deadlineMs || 0;
@@ -879,7 +917,32 @@ if (!lock) {
     ulog('start ' + PRODUCT + ' ' + app.getVersion() + ' build ' + (process.env.BUILD_ID || (CONFIG && CONFIG.build) || 'unlabelled') + ' on ' + process.platform + '-' + process.arch + ' (electron ' + (process.versions.electron || '?') + ')');
     menu();
     ENGINE_PORT = await startEngine();
+    if (PAGE_CACHE) {
+      /* Disk only, no network: the decision cannot delay an opening. A cache that is newer, hashes to what its
+         identity recorded and carries every file it lists is loaded; anything else falls back to the package,
+         and a cache that is older or corrupt is removed by the same call. */
+      try {
+        const pick = pageCache.chooseRenderer({ enabled: true, userData: app.getPath('userData'), bundleDir: RENDERER });
+        RENDER_DIR = pick.dir;
+        ulog('page: ' + pick.source + ' ' + pick.stamp + ' - ' + pick.reason);
+      } catch (e) {
+        ulog('page: the package is the page (' + e.message + ')');
+      }
+    }
     create();
+    if (PAGE_CACHE) {
+      /* After the window is up, never awaited: one attempt per launch window, only a strictly newer page is
+         taken, and the running window is never reloaded. What it caches loads on the next launch. */
+      pageCache.refresh({
+        enabled: true,
+        userData: app.getPath('userData'),
+        bundleDir: RENDERER,
+        site: PAGE_CACHE.site,
+        ttlHours: PAGE_CACHE.ttlHours,
+        fetchBytes: httpsBytes,
+        log: (m) => ulog('page cache: ' + m)
+      }).then((r) => ulog('page cache: ' + r.reason)).catch((e) => ulog('page cache: ' + e.message));
+    }
     // Noticed after the window is up, so the first thing on screen is the product and not a dialog.
     reportLastInstall();
     ulog(DISMISS_RULES_LINE);
