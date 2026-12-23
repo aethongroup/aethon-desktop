@@ -101,6 +101,27 @@ jobs:
             exit 1
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
+      # THE ONE FILE EVERY LANE WRITES AND NOBODY OWNS. tools/release/products.json lost 679 lines twice in one
+      # hour on 2026-12-23, both times because a commit carried an older branch's copy of it, and both times a
+      # person reading the diff caught it rather than a check. The pre-push guard refuses that on a push from a
+      # clone; this step is the same rule on the path a push takes when it comes from the API or the web UI,
+      # where no hook runs. Its subject is tools/release/products.json, and tools/** is in the paths above.
+      - name: A push to main may not quietly delete what products.json carries
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          BEFORE="${{ github.event.before }}"
+          if [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then
+            echo "ok: this push created the branch, so there is no before-tree and nothing to have removed"
+            exit 0
+          fi
+          git fetch -q --depth=1 origin "$BEFORE" 2>/dev/null || git fetch -q origin "$BEFORE" 2>/dev/null || true
+          if ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            echo "COULD-NOT-RUN: the push's before-commit $BEFORE is not in this clone, so whether this push removed something from tools/release/products.json was not measured"
+            exit 3
+          fi
+          python3 tools/release/products-removal-guard.py --repo "$GITHUB_WORKSPACE" --before "$BEFORE" --after "$GITHUB_SHA"
       - name: The push-gate lint still catches a whole-tree push gate with no entry
         if: ${{ !cancelled() }}
         run: python3 tools/ci/lint-push-gates.py --self-test
