@@ -53,6 +53,19 @@ export class Room {
 
   async ensure() {
     if (this.history === null) this.history = (await this.ctx.storage.get("history")) || [];
+    await this.ensureLinkTables();
+  }
+
+  /* THE LINKING TABLES. The code is stored as its hash and nothing else: after minting, the room never needs the
+     code again, so a copy of this object's storage is not a list of live codes. consumed_at is the single-use
+     marker, and the redeem is one conditional UPDATE that sets it - not a read followed by a write. */
+  async ensureLinkTables() {
+    if (this.linkSchema) return;
+    const sql = this.ctx.storage.sql;
+    sql.exec("CREATE TABLE IF NOT EXISTS link_codes (code_hash TEXT PRIMARY KEY, name TEXT NOT NULL, created_at TEXT NOT NULL, expires_at TEXT NOT NULL, consumed_at TEXT)");
+    sql.exec("CREATE TABLE IF NOT EXISTS link_tokens (token TEXT PRIMARY KEY, name TEXT NOT NULL, chat_id TEXT, created_at TEXT NOT NULL, revoked_at TEXT)");
+    sql.exec("CREATE TABLE IF NOT EXISTS link_attempts (key TEXT PRIMARY KEY, window_start INTEGER NOT NULL, n INTEGER NOT NULL)");
+    this.linkSchema = true;
   }
 
   /* MARK, NEVER DELETE. Runs at most once a day, and only touches accounts whose lastSeen is older than a year. */
@@ -834,28 +847,122 @@ export class Room {
     return f.at && Date.now() - f.at < 3600000 ? f : { n: 0, at: 0 };
   }
 
+  /* CROCKFORD BASE32, BECAUSE A PERSON READS THIS ALOUD. The alphabet leaves out I, L, O and U so that 1 and I,
+     0 and O, and U and V cannot be confused when someone types what they see; the bridge folds those letters to
+     their digits before comparing, and so does this. 15 random bytes is 120 bits, so guessing is not the threat
+     model - the ten-minute life and the single use are. */
+  b32(bytes) {
+    const A = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+    let bits = 0, value = 0, out = "";
+    for (const b of bytes) {
+      value = (value << 8) | b; bits += 8;
+      while (bits >= 5) { out += A[(value >>> (bits - 5)) & 31]; bits -= 5; }
+    }
+    if (bits > 0) out += A[(value << (5 - bits)) & 31];
+    return out;
+  }
+
+  async sha256hex(text) {
+    const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+    return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  }
+
+  /* what a typed code becomes before it is hashed: no dashes, no spaces, upper case, and the four letters
+     Crockford leaves out folded to the digits they look like */
+  normCode(raw) {
+    return String(raw == null ? "" : raw).toUpperCase().replace(/[^0-9A-Z]/g, "")
+      .replace(/[IL]/g, "1").replace(/O/g, "0").replace(/U/g, "V");
+  }
+
+  /* one comparison for the bridge key, and it does not stop at the first wrong character */
+  sameKey(a, b) {
+    const x = String(a == null ? "" : a), y = String(b == null ? "" : b);
+    if (!x || !y || x.length !== y.length) return false;
+    let d = 0;
+    for (let i = 0; i < x.length; i++) d |= x.charCodeAt(i) ^ y.charCodeAt(i);
+    return d === 0;
+  }
+
+  /* ONE STATEMENT PER ATTEMPT, SO TWO CALLERS CANNOT BOTH READ A ZERO. Returns the count in the current window. */
+  countAttempt(key, windowMs) {
+    const win = Math.floor(Date.now() / windowMs);
+    const rows = [...this.ctx.storage.sql.exec(
+      "INSERT INTO link_attempts(key, window_start, n) VALUES(?, ?, 1) " +
+      "ON CONFLICT(key) DO UPDATE SET n = CASE WHEN link_attempts.window_start = excluded.window_start " +
+      "THEN link_attempts.n + 1 ELSE 1 END, window_start = excluded.window_start RETURNING n", key, win)];
+    return rows.length ? Number(rows[0].n) : 1;
+  }
+
   async linkCode(request, url) {
     const json = { "content-type": "application/json" };
     let body = {}; try { body = await request.json(); } catch {}
     const me = await this.accNameOf(body.token);
-    if (!me) return new Response(JSON.stringify({ ok: false, error: "no_account" }), { status: 401, headers: this.cors(json) });
-    const key = this.failKey(request, me);
-    const spent = await this.failsOf(key);
-    if (spent.n >= 30)
-      return new Response(JSON.stringify({ ok: false, error: "too_many" }), { status: 429, headers: this.cors(json) });
-    await this.ctx.storage.put(key, { n: spent.n + 1, at: spent.at || Date.now() });
-    const old = await this.ctx.storage.get("lcBy:" + me.toLowerCase());
-    if (old) await this.ctx.storage.delete("lc:" + old);
-    let code = "";
-    for (let i = 0; i < 5; i++) {
-      const c = String(Math.floor(100000 + Math.random() * 900000));
-      if (!(await this.ctx.storage.get("lc:" + c))) { code = c; break; }
+    /* A CODE IS MINTED ONLY FOR A SESSION THAT IS ALREADY SIGNED IN. There is no path here that takes a name and
+       a PIN, and there must never be one: the whole point of the code is that the PIN does not travel through a
+       messaging platform. */
+    if (!me) return new Response(JSON.stringify({ ok: false, error: "no_session" }), { status: 401, headers: this.cors(json) });
+    const bytes = new Uint8Array(15);
+    crypto.getRandomValues(bytes);
+    const plain = this.b32(bytes);
+    const code = "AHR-" + plain.slice(0, 6) + "-" + plain.slice(6, 12) + "-" + plain.slice(12, 18) + "-" + plain.slice(18, 24);
+    const now = new Date();
+    const expires = new Date(now.getTime() + 10 * 60 * 1000);
+    const hash = await this.sha256hex(plain);
+    this.ctx.storage.sql.exec("INSERT INTO link_codes(code_hash, name, created_at, expires_at, consumed_at) VALUES(?, ?, ?, ?, NULL)",
+      hash, me, now.toISOString(), expires.toISOString());
+    return new Response(JSON.stringify({ ok: true, code, expiresAt: expires.toISOString() }), { headers: this.cors(json) });
+  }
+
+  /* THE REDEEM. Called by the bridge, which is the only caller that may present the bridge key, and it answers one
+     shape whatever happened: ok with a scoped token, or ok:false with a reason. The bridge collapses unknown,
+     expired and used into one sentence for the student, because telling a stranger which of the three it was
+     tells them whether a code exists. */
+  async linkRedeem(request, url) {
+    const json = { "content-type": "application/json" };
+    const want = String((this.env && this.env.BRIDGE_KEY) || "");
+    if (!want) return new Response(JSON.stringify({ ok: false, error: "not_configured" }), { status: 503, headers: this.cors(json) });
+    if (!this.sameKey(request.headers.get("x-bridge-key"), want))
+      return new Response(JSON.stringify({ ok: false, error: "forbidden" }), { status: 403, headers: this.cors(json) });
+    let body = {}; try { body = await request.json(); } catch {}
+    /* BOTH FORMS ARRIVE HERE: the app shows AHR-XXXXXX-..., and the Telegram start payload is the same 24
+       characters with no prefix and no dashes. The prefix carries no information, so it is dropped when it is
+       there and the hash is always over the 24 characters the app and the bridge both hold. */
+    let plain = this.normCode(body.code);
+    if (plain.length === 27 && plain.slice(0, 3) === "AHR") plain = plain.slice(3);
+    const chatId = String(body.chatId == null ? "" : body.chatId).slice(0, 40);
+    /* THE THROTTLE IS THE ROOM'S, NOT THE BRIDGE'S: a counter in the bridge would be a second authority over the
+       same fact. Two counters, one per chat and one per source address, and the chat one is the tight one. */
+    const ip = String(request.headers.get("cf-connecting-ip") || request.headers.get("x-forwarded-for") || "").split(",")[0].trim() || "unknown";
+    if (chatId && this.countAttempt("chat:" + chatId, 10 * 60 * 1000) > 5)
+      return new Response(JSON.stringify({ ok: false, error: "too_many" }), { headers: this.cors(json) });
+    if (this.countAttempt("src:" + ip, 10 * 60 * 1000) > 100)
+      return new Response(JSON.stringify({ ok: false, error: "too_many" }), { headers: this.cors(json) });
+    if (plain.length !== 24)
+      return new Response(JSON.stringify({ ok: false, error: "unknown" }), { headers: this.cors(json) });
+    const hash = await this.sha256hex(plain);
+    const nowIso = new Date().toISOString();
+    /* ONE CONDITIONAL UPDATE. Two simultaneous redemptions of the same code cannot both win: the second finds
+       consumed_at set by the first. A read followed by a write would let both through. */
+    const won = [...this.ctx.storage.sql.exec(
+      "UPDATE link_codes SET consumed_at = ? WHERE code_hash = ? AND consumed_at IS NULL AND expires_at > ? RETURNING name",
+      nowIso, hash, nowIso)];
+    if (!won.length) {
+      const row = [...this.ctx.storage.sql.exec("SELECT consumed_at, expires_at FROM link_codes WHERE code_hash = ?", hash)];
+      if (!row.length) return new Response(JSON.stringify({ ok: false, error: "unknown" }), { headers: this.cors(json) });
+      const err = row[0].consumed_at ? "used" : "expired";
+      return new Response(JSON.stringify({ ok: false, error: err }), { headers: this.cors(json) });
     }
-    if (!code) return new Response(JSON.stringify({ ok: false, error: "busy" }), { status: 503, headers: this.cors(json) });
-    const exp = Date.now() + 10 * 60 * 1000;
-    await this.ctx.storage.put("lc:" + code, { name: me, exp });
-    await this.ctx.storage.put("lcBy:" + me.toLowerCase(), code);
-    return new Response(JSON.stringify({ ok: true, code, exp }), { headers: this.cors(json) });
+    const name = String(won[0].name || "");
+    if (!(await this.ctx.storage.get("acc:" + name.toLowerCase())))
+      return new Response(JSON.stringify({ ok: false, error: "unknown" }), { headers: this.cors(json) });
+    /* A SCOPED TOKEN, NOT THE ACCOUNT'S OWN. The account's token is the student's session credential; handing it
+       to a chat platform would turn one guessed code into an account. This one is a separate value, it is
+       recorded so it can be revoked on its own, and revoking it leaves the student signed in on their phone. */
+    const tok = [...crypto.getRandomValues(new Uint8Array(24))].map((b) => b.toString(16).padStart(2, "0")).join("");
+    this.ctx.storage.sql.exec("INSERT INTO link_tokens(token, name, chat_id, created_at, revoked_at) VALUES(?, ?, ?, ?, NULL)", tok, name, chatId, nowIso);
+    await this.ctx.storage.put("tok:" + tok, name);
+    this.ctx.storage.sql.exec("DELETE FROM link_attempts WHERE key = ?", "chat:" + chatId);
+    return new Response(JSON.stringify({ ok: true, name, token: tok, expiresAt: null }), { headers: this.cors(json) });
   }
 
 
