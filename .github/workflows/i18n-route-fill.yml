@@ -231,6 +231,28 @@ jobs:
           set -uo pipefail
           args=( "$PRODUCT" "$FILL_DIR" "$KIND" "$BUDGET" --route "$ROUTE" )
           if [ -n "$LOCALES" ]; then args+=( --locales "$LOCALES" ); fi
+          # THE FILL'S OWN MEMORY. Without --provenance the candidate set is "every value still identical to
+          # its English key", so a run pays again for every cell it filled last time - measured on CORTEX
+          # 51239271701, which refilled cells earlier runs had already paid for, and on the queue as a whole:
+          # the account spent the same neurons two and three times and the cap arrived while the packs were
+          # still half empty. The sidecar is in the tree, the fill rewrites it as it fills, and the branch this
+          # run pushes carries it back, so once the pull request lands the next run reads it from main.
+          # The fill READS this file, so it has to exist before the call; an empty object is a true first run
+          # (nothing remembered yet) and the run that follows fills it. A product with no sidecar is given one
+          # here rather than left with no memory: CORTEX, IDENT and ORBIT had none, which is why their runs
+          # kept re-asking for cells an earlier run had already paid for.
+          # It lives in the repository that holds the packs, not in this one: a fill of another product commits
+          # inside site-repo, so a sidecar written to the aethon-desktop checkout would be thrown away with the
+          # runner and the next run would start empty again.
+          PROV_ROOT="$(git -C "$FILL_DIR" rev-parse --show-toplevel 2>/dev/null || echo .)"
+          mkdir -p "$PROV_ROOT/tools/release"
+          PROV="$PROV_ROOT/tools/release/${PRODUCT}-i18n-provenance.json"
+          if [ ! -f "$PROV" ]; then
+            printf '{}\n' > "$PROV"
+            echo "provenance: created $PROV (first run for $PRODUCT has nothing to remember yet)"
+          fi
+          args+=( --provenance "$PROV" )
+          echo "provenance: $PROV, so this run will not pay again for cells it already filled"
           # A STALE CELL IS NOT IN THE FILL'S DEFAULT SET. That set is the cells whose value still equals the English
           # key; a cell that translates an older sentence of the same key has a translated value, so the fill walks
           # past it - which is how 96 SENTRIX cells sat behind every gate on 2026-12-21 while every run reported
