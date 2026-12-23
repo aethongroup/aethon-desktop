@@ -39,6 +39,7 @@ declare('engine-data-env-not-var-subdir', 'FAIL: --engine-data-env is not VAR=su
 declare('required-flag-missing', 'FAIL: a required flag was not given, and the flag is named in the message');
 declare('version-not-semver', 'FAIL: --version is not x.y.z');
 declare('shell-requires-an-unshipped-module', 'FAIL: the shell requires a module the package does not carry, named');
+declare('shell-module-not-in-the-asar-allowlist', 'FAIL: a shell module is copied into the app directory and package.json.tmpl build.files does not name it');
 declare('shell-without-index-html', 'FAIL: the fetched shell has no index.html');
 declare('icon-missing', 'FAIL: no icon at the path given');
 declare('win-icon-missing', 'FAIL: no Windows icon at the path given');
@@ -115,6 +116,23 @@ if ((IS_PROGRAM && process.argv.includes('--self-test')) || WANT_REFUSALS) {
     const r = run(d);
     fired('shell-requires-an-unshipped-module');
     expectFail('a shell that requires a module the package does not carry is refused by name', r, "requires './ghost.js'");
+  }
+  // 0a-allowlist. The case that would have caught page-cache.js on 2026-12-23: the module is copied into the app
+  //     directory and the asar allowlist does not name it, so the package carries a main.js whose require the
+  //     packaged app cannot resolve - a runner sees a red step, a person sees an app that never paints.
+  {
+    const d = tree('allowlist-missing-module', { pkg: { name: 'x', version: '1.0.0', author: { name: 'X', email: 'x@example.com' }, build: { files: ['main.js'] } } });
+    const r = run(d);
+    fired('shell-module-not-in-the-asar-allowlist');
+    expectFail('a shell module the asar allowlist does not name is refused by name', r, 'build.files does not name');
+  }
+  // 0a-allowlist-ok. The same tree with every module in the allowlist assembles: the rule refuses an omission,
+  //     not an allowlist.
+  {
+    const d = tree('allowlist-complete', { pkg: { name: 'x', version: '1.0.0', author: { name: 'X', email: 'x@example.com' }, build: { files: [...SHELL_FILES] } } });
+    const r = run(d);
+    if (r.code !== 0) bad('a tree whose allowlist names every shell module assembles', r.out.trim().split('\n')[0]);
+    else pass('a tree whose allowlist names every shell module assembles');
   }
   // 0a-requires-ok. And the same tree with the module shipped assembles: the check refuses a missing file,
   //     not a require.
@@ -488,6 +506,24 @@ try {
   // letting a stack trace stand in for the reason.
   console.error(`FAIL: ${join(template, 'package.json.tmpl')} is not JSON, so no package can be assembled from it: ${err.message}`);
   process.exit(1);
+}
+/* THE SECOND HAND LIST. build.files in the template decides what electron-builder puts in the asar; SHELL_FILES
+ * above decides what is on disk to be packed. Both are written by hand, and on 2026-12-23 page-cache.js was
+ * copied into the app directory and left out of the allowlist: the asar then carried a main.js requiring a module
+ * it did not contain, and the packaged-app check refused two legs of the cut four minutes in (run 51239320235).
+ * The require scan below cannot see this, because the file IS in the app directory - it is the asar that drops it.
+ * So read the two lists against each other here, before anything is built, and name the file. */
+{
+  const allow = pkgJson.build && Array.isArray(pkgJson.build.files) ? pkgJson.build.files : null;
+  if (allow) {
+    // deb-after-install.sh is run by electron-builder as the deb's postinst; it is copied for that and is not packed.
+    const packed = SHELL_FILES.filter((f) => f !== 'deb-after-install.sh');
+    const absent = packed.filter((f) => !allow.includes(f));
+    if (absent.length) {
+      console.error(`FAIL: ${absent.join(', ')} is copied into the app directory and package.json.tmpl's build.files does not name ${absent.length === 1 ? 'it' : 'them'}, so the asar carries a main.js that requires a module it does not contain: "Cannot find module './${absent[0]}'" on a person's machine, not on a runner.`);
+      process.exit(1);
+    }
+  }
 }
 // A path is never spliced into JSON text. The first version of this substituted an absolute path into the
 // template and on Windows its backslashes were invalid escapes, so assembly died with "Bad escaped
