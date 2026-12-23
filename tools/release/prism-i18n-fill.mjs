@@ -46,6 +46,33 @@ import { spend, tokensFromText } from './ai-spend.mjs';
 
 const argv = process.argv.slice(2);
 const opt = (n, d) => { const i = argv.indexOf('--' + n); return i >= 0 ? argv[i + 1] : d; };
+
+/* AN UNKNOWN ARGUMENT IS REFUSED, NOT IGNORED. A fill that ignores a flag it does not understand will, on some
+   night, be given one by someone who expects it to mean "do not spend" and will spend: measured 2026-12-23 in
+   this fleet's route fill, where --self-test fell through to a real fill and bought cells. The declared list is
+   below; a flag the script mentions anywhere in its own source is allowed but named, so an omission from the
+   list is visible instead of being either a refusal that breaks a lane or a silence that hides a typo. */
+const KNOWN_VALUE_FLAGS = new Set(['batch', 'consec', 'dir', 'limit', 'only', 'sidecar', 'state', 'strings', 'workers']);
+const KNOWN_BOOL_FLAGS = new Set(['allow-google', 'declare', 'no-google', 'redo-declared', 'write']);
+{
+  const SELF = fs.readFileSync(new URL(import.meta.url), 'utf8');
+  const unknown = [], mentioned = [];
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (typeof a !== 'string' || !a.startsWith('--')) continue;
+    const name = a.slice(2);
+    if (KNOWN_BOOL_FLAGS.has(name)) continue;
+    if (KNOWN_VALUE_FLAGS.has(name)) { i++; continue; }
+    if (SELF.includes('--' + name)) { mentioned.push(a); continue; }
+    unknown.push(a);
+  }
+  if (mentioned.length) console.error('WARNING: ' + mentioned.join(' ') + ' is mentioned in this script but missing from its declared flag list; it was allowed, and the list should carry it.');
+  if (unknown.length) {
+    console.error('FAIL: unknown argument(s): ' + unknown.join(' ') + '. Known flags: --' + [...KNOWN_VALUE_FLAGS, ...KNOWN_BOOL_FLAGS].join(', --') + '. Nothing was read and nothing was spent.');
+    process.exit(2);
+  }
+}
+
 const DIR = path.resolve(opt('dir', 'prism/desk-src/app/i18n'));
 const STRINGS_FILE = opt('strings');
 const STATE = path.resolve(opt('state', '/tmp/prism-i18n-fill-state.json'));
