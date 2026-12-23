@@ -2,6 +2,9 @@
 
 Each line: English // العربي. This file is shown inside the app ("What's new") and used for release notes.
 
+## 2.2.87 - 2026-12-23
+- When you press Update now, the app now writes down what it was asked to do before it does it: the check, the download address, the bytes it received, the checksum, the handover to the installer, and the reason if any of those stops. Until today the record ended at "an update is available", so a press that failed could not be told apart from a press that never arrived. // لما بتدوس تحديث الآن، التطبيق بقى بيكتب عمل إيه قبل ما يعمله: السؤال، وعنوان التحميل، وحجم اللي نزل، والتحقق، وتسليم المثبّت، والسبب لو أي خطوة وقفت. لحد النهارده السجل كان بيقف عند "فيه تحديث متاح"، فمقدرناش نفرّق بين ضغطة فشلت وضغطة ما وصلتش أصلاً.
+- Every way the app closes now leaves a line in that same log, so an app that disappears on its own can be read afterwards instead of guessed at. // كل طريقة التطبيق بيقفل بيها بقت تسيب سطر في نفس السجل، فالتطبيق اللي بيختفي لوحده بقى ينفع يتقري بعد كده بدل التخمين.
 ## 2.2.86 - 2026-12-23
 - When the app checks for updates it now remembers the version the feed gave it, so a second check that the feed answers with "nothing has changed" no longer reads as "there is no build" - the app can tell you what is available instead of telling you there is nothing. // لما التطبيق بيسأل عن التحديثات بقى بيفتكر النسخة اللي الخادم قالها، فالسؤال التاني اللي الخادم بيرد عليه بـ"مفيش تغيير" مبقاش يتقري كإن مفيش نسخة خالص — التطبيق بقى يقولك إيه المتاح بدل ما يقولك مفيش حاجة.
 ## 2.2.85 - 2026-12-22
