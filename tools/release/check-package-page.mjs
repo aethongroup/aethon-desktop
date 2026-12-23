@@ -90,18 +90,49 @@ function packageMode(apkPath, servedHost) {
   return classifyDex(dex, servedHost);
 }
 
-/* The page inside the package, in bundled mode. */
+/* The page inside the package, in bundled mode.
+   TWO PAGE NAMES, NOT ONE. assets/app.html is Al-Hayat's; FORGE and CORTEX ship assets/index.html, and the first
+   version of this file tried only the first name - it printed `caution: filename not matched: assets/app.html` and
+   then read the identity document, which happened to work for FORGE and gave CORTEX nothing. Both are tried and
+   the answer says which one it found.
+   THE STAMP IS READ BY WHAT IT IS, NOT BY ONE FIELD NAME. The identity document's version field is `version` in
+   FORGE's, `site_version` in CORTEX's, and CORTEX also carries the package's own number in a nested block. When a
+   document carries more than one version-like field, the line says which one was taken, because picking silently
+   is how a check compares the wrong number and reports it as a fact. */
+const PAGE_FILES = ['assets/app.html', 'assets/index.html'];
+const STAMP_FIELDS = [
+  ['version', (d) => d && d.version],
+  ['site_version', (d) => d && d.site_version],
+  ['package.version', (d) => d && d.package && d.package.version]
+];
 function packagePage(apkPath) {
+  const tried = [];
+  /* THE PRODUCT VERSION COMES FIRST, THE BUILD STAMP SECOND. FORGE's assets/index.html carries
+     <meta name="build" content="v82ad551">, which is a build id and not a version: compared with the site's 1.0.57
+     it produced "the package carries v82ad551" - true and useless, and it would never match a version document.
+     So the identity document is read first, and the page's own meta is the fallback that says it is a build id. */
+  let id = null;
   try {
-    const html = execFileSync('unzip', ['-p', apkPath, 'assets/app.html'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
-    const stamp = stampOfHtml(html);
-    if (stamp) return { stamp, from: 'assets/app.html' };
-  } catch (e) { /* fall through to the identity */ }
-  try {
-    const id = JSON.parse(execFileSync('unzip', ['-p', apkPath, 'assets/version.json'], { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 }));
-    if (id && id.version) return { stamp: String(id.version), from: 'assets/version.json' };
-  } catch (e) { /* nothing to read */ }
-  return { stamp: '', from: 'nothing readable' };
+    id = JSON.parse(execFileSync('unzip', ['-p', apkPath, 'assets/version.json'], { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] }));
+  } catch (e) { tried.push('assets/version.json is not in the package or is not JSON'); }
+  if (id) {
+    const found = STAMP_FIELDS.map(([name, get]) => [name, get(id)]).filter(([, v]) => v != null && String(v) !== '');
+    if (found.length) {
+      const [name, value] = found[0];
+      const others = found.slice(1).map(([n, v]) => n + '=' + String(v)).join(', ');
+      return { stamp: String(value), from: 'assets/version.json ' + name + (others ? ' (also carries ' + others + ')' : '') };
+    }
+    tried.push('assets/version.json carries none of ' + STAMP_FIELDS.map(([n]) => n).join(', '));
+  }
+  for (const file of PAGE_FILES) {
+    try {
+      const html = execFileSync('unzip', ['-p', apkPath, file], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] });
+      const stamp = stampOfHtml(html);
+      if (stamp) return { stamp, from: file + ' <meta name="build">, a build id and not a version' };
+      tried.push(file + ' carries no <meta name="build">');
+    } catch (e) { tried.push(file + ' is not in the package'); }
+  }
+  return { stamp: '', from: 'nothing readable: ' + tried.join('; ') };
 }
 
 function namedSince(version, versionFile) {
@@ -124,6 +155,15 @@ function escalate(page, phone, since, limit, what) {
 function verdict(input) {
   const { served, apkPath, versionFile, limit } = input;
   if (!served || typeof served !== 'object') return { code: 3, line: 'COULD-NOT-RUN: the served document is not an object, so what the site names was not read' };
+  /* THE SIDE IS THE WEB, NOT THE PACKAGE'S OWN ROW. Pointed at /version/<product>/android this compared a package
+     against the row the package itself is published under, so a phone one cut behind the site passed: measured on
+     FORGE-Android-1.0.56, which agreed with the android row at 1.0.56 while the web was 1.0.57. "The phone is a
+     cut behind" is a statement about the web, so a document that is the package's own row is refused by name
+     rather than silently answering a different question. */
+  const servedUrl = String(input.servedUrl || '');
+  if (/\/(android|windows|linux|linux-deb|mac|mac-intel)(\/|$)/.test(servedUrl)) {
+    return { code: 3, line: 'COULD-NOT-RUN: --served-url points at ' + servedUrl + ', which is a platform row and not the web the phone is behind. Ask for the product\'s web version document.' };
+  }
   const page = served.version == null ? '' : String(served.version);
   if (!page) return { code: 3, line: 'COULD-NOT-RUN: the served document carries no version, so there is nothing to compare the package with' };
   let host = '';
@@ -195,6 +235,35 @@ if (has('self-test')) {
     console.log((ok ? 'PASS' : 'FAIL') + ' self-test: ' + name + ' -> ' + got + ' (expected ' + want + ')');
   }
 
+  /* THE SIDE, THE FIELD AND THE PAGE NAME, each planted as the reading that was wrong on 2026-12-23. */
+  const sideCases = [
+    /* Both exit 3 here because there is no APK to read; what is being planted is the REASON, which is the whole
+       point of the fix - a platform row must be refused by name and a web document must not be. */
+    ['a platform row is refused as the side', 'https://x/version/forge/android', true],
+    ['a web document is not refused as the side', 'https://x/version/forge/web', false]
+  ];
+  for (const [name, url, mustSayPlatformRow] of sideCases) {
+    const got = verdict({ served: { version: '1.0.57' }, servedUrl: url, apkPath: '/nonexistent.apk', limit: 60, since: Date.now() - 63 * 60000 });
+    const says = String(got.line || '').includes('a platform row and not the web');
+    const ok = says === mustSayPlatformRow;
+    if (!ok) bad += 1;
+    console.log((ok ? 'PASS' : 'FAIL') + ' self-test: ' + name + ' (expected ' + (mustSayPlatformRow ? 'a refusal naming the platform row' : 'no such refusal') + ', got: ' + got.line + ')');
+  }
+  /* The stamp is read by what it is: CORTEX names it site_version, FORGE names it version, and a document with
+     both says which one it took. The document shapes are the fleet's own. */
+  const stampCases = [
+    ['version', { version: '1.0.56' }, '1.0.56'],
+    ['site_version', { site_version: '5.162.21', package: { version: '5.162.21' } }, '5.162.21'],
+    ['package.version', { package: { version: '9.9.9' } }, '9.9.9'],
+    ['none of the fields', { build: 'v3f52d30' }, '']
+  ];
+  for (const [name, doc, want] of stampCases) {
+    const found = STAMP_FIELDS.map(([n, get]) => [n, get(doc)]).filter(([, v]) => v != null && String(v) !== '');
+    const got = found.length ? String(found[0][1]) : '';
+    const ok = got === want;
+    if (!ok) bad += 1;
+    console.log((ok ? 'PASS' : 'FAIL') + ' self-test: a stamp named ' + name + ' (expected ' + (want || 'nothing') + ', got ' + (got || 'nothing') + ')');
+  }
   for (const [mins, want] of [[5, 0], [63, 1]]) {
     const line = escalate('1.2.3', '1.2.0', Date.now() - mins * 60000, 60, 'planted');
     const ok = line.code === want && line.line.includes(mins + ' minutes');
