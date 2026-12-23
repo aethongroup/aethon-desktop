@@ -141,6 +141,13 @@ final class Palette {
        own ink: 26 in the light theme leaves the top around (211,220,233), where #16202C measures about 11:1 and
        the arrow and subtitle hold above 9:1; the night theme keeps 90, because there the ink is light and the
        wash wants to be dark. Every future colour on this header has one surface to be measured against. */
+    /* TWO RADIUS VALUES, BECAUSE THE SCREEN HAD FIVE. Measured 2026-12-23 on the rooms screen: the card was
+       drawn at 18, the primary action at 14, the second action at 14, the third at 14, and the two switches at
+       12 - every element the same soft rectangle at the same weight, which is the generated look the owner
+       named in his own words on 22 December. A surface is 16; a small control is 10; nothing else. */
+    static final int RADIUS_SURFACE = 16;
+    static final int RADIUS_SMALL = 10;
+
     private static final int WASH_ALPHA_LIGHT = 26;
     private static final int WASH_ALPHA_DARK = 90;
 

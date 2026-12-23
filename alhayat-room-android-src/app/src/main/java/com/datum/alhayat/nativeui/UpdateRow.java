@@ -39,16 +39,19 @@ final class UpdateRow {
         this.root = r;
         view = new LinearLayout(r.act);
         view.setOrientation(LinearLayout.VERTICAL);
-        view.setBackground(r.p.rounded(r.p.card, 14, r.act));
-        int pad = Palette.dp(r.act, 14);
-        view.setPadding(pad, pad, pad, pad);
+        /* A LINE, NOT A CARD. Measured 2026-12-23 on the rooms screen: the offer was a filled card at the top of
+           the screen, the same weight as the content, and it competed with the room itself. It is a slim line
+           with no surface under it, because an offer is news, not content. */
+        view.setBackground(null);
+        int pad = Palette.dp(r.act, 6);
+        view.setPadding(0, pad, 0, pad);
         view.setVisibility(View.GONE);
         /* a handle the walk can find, so the offer is photographed as a node and not inferred from pixels */
         view.setContentDescription("update-row");
 
         text = new TextView(r.act);
-        text.setTextSize(14f);
-        text.setTextColor(r.p.text);
+        text.setTextSize(13f);
+        text.setTextColor(r.p.textDim);
         text.setGravity(Gravity.START);
         view.addView(text);
     }
