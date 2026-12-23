@@ -11,10 +11,12 @@ on:
   # A push to the page is the deploy, the same footing as every other surface. Until 2026-12-21 this
   # workflow was manual only, and the cost was measured: the page stood at 1.5.58 while the desktop app
   # was 1.5.38, and nothing in either lane could see the gap.
-  # THE CUT IS NOT PER PAGE. The Android app is a shell that loads the live page, so a page fix reaches every
-  # phone when the page deploys. The apk-cut job now cuts only when something inside the shell changed
-  # (alhayat-room-android-src) or when this workflow is dispatched with cut=1, and it prints why it skipped.
-  # Measured 2026-12-23 before the rule: 65 APK releases in nine hours, every icon byte-identical.
+  # THE CUT FOLLOWS THE PAYLOAD. The Android app is NOT a shell that loads the live page - measured 2026-12-23 by
+  # reading the published APK: its classes.dex has no file:// and no android_asset, and serves its own
+  # assets/app.html to the WebView from a loopback server, so a page fix reaches a phone only in a new APK. The
+  # apk-cut job therefore cuts when alhayat-room/app or alhayat-room-android-src changed, or when this workflow is
+  # dispatched with cut=1, and it prints why it skipped. The 65-release night that produced the old rule was real,
+  # and its cause was that the page was not in the package at all.
   push:
     branches: [main]
     paths:
@@ -460,17 +462,23 @@ jobs:
       #
       # It runs after the deploy and its read-back, so it runs only when the deploy itself succeeded. A release for that version already public stops the step - the app already follows this
       # payload, and most deploys do not move it - and it prints the numbers it read so a skip is never silent.
-      # AN APK IS CUT WHEN THE SHELL CHANGES, NOT WHEN THE PAGE DOES.
+      # AN APK IS CUT WHEN THE PAGE CHANGES OR WHEN THE SHELL DOES. The rule here used to be "only when the
+      # shell changes", on the premise that "the APK is a shell that loads the live page, so a page fix already
+      # reaches the phone the moment the page deploys".
       #
-      # The APK is a shell that loads the live page, so a page fix already reaches the phone the moment the page
-      # deploys - a new APK for a CSS change buys nothing and costs a release, an artifact and API quota the
-      # account is already rationing. Measured 2026-12-23: the Android version went 1.5.73 -> 1.5.138 in nine
-      # hours, 65 releases, every res png byte-identical, because the dispatch below fired once per page version.
+      # THAT PREMISE WAS FALSE, measured on 2026-12-23 by reading the published 1.5.141 APK rather than the
+      # tree: its classes.dex carries no file:// and no android_asset, and carries http:// and 127.0.0.1 - the
+      # WebView is served the app's OWN assets/app.html from a loopback server inside the app. The only live
+      # addresses in it are the room API and version.json, which is the update check. So the phone renders its
+      # bundled page, and every page fix since 1.5.141 reached the site and not the phone: the page said
+      # 1.5.146 while the APK the page offered carried 1.5.141's page, five cuts behind.
       #
-      # So: the page still publishes on every fix - that is what makes the fix live - and the cut happens only
-      # when something inside the APK changed (alhayat-room-android-src: its assets, its webview config, its
-      # icons), or when a person dispatches this workflow with cut=1. The skip PRINTS its reason, because a silent
-      # skip is the same failure class as a check that fails without saying anything.
+      # So the cut now follows the payload: a push that changes alhayat-room/app (the page the APK bundles) or
+      # alhayat-room-android-src (the shell) cuts, and the version and versionCode still come out of
+      # alhayat-room/app/version.json. The 65-release night that produced this rule was real, but its cause was
+      # the dispatch firing once per page version with the page NOT in the package; with the page in the package
+      # a cut per page version is the only thing that makes the fix reach a phone at all. The skip still PRINTS
+      # its reason, because a silent skip is the same failure class as a check that fails without saying anything.
       - name: Does the shell need a new APK?
         id: shell
         shell: bash
@@ -487,13 +495,15 @@ jobs:
           if [ -z "${BEFORE:-}" ] || ! git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
             echo "cut=1" >> "$GITHUB_OUTPUT"; echo "apk-cut: cutting - there is no previous commit to compare (first push or a new branch), so this assumes the shell may have moved rather than assuming it did not"; exit 0
           fi
-          if git diff --quiet "$BEFORE" "$SHA" -- alhayat-room-android-src; then
+          # THE PAGE IS IN THE PACKAGE, so a page change is a package change. Measured 2026-12-23: the APK
+          # serves its own assets/app.html from a loopback server, and the live page is only the update check.
+          if git diff --quiet "$BEFORE" "$SHA" -- alhayat-room-android-src alhayat-room/app; then
             echo "cut=0" >> "$GITHUB_OUTPUT"
-            echo "apk-cut: SKIPPED - nothing under alhayat-room-android-src changed in this push. The APK is a shell that loads the live page, so this deploy's page fix already reaches every phone; a new APK would cost a release and an artifact and buy nothing. Dispatch this workflow with cut=1 when a phone genuinely needs a new artifact."
+            echo "apk-cut: SKIPPED - nothing under alhayat-room-android-src or alhayat-room/app changed in this push, so the package a phone runs still carries the page it was cut with. Dispatch this workflow with cut=1 when a phone genuinely needs a new artifact."
           else
             echo "cut=1" >> "$GITHUB_OUTPUT"
-            echo "apk-cut: cutting - the shell changed in this push:"
-            git diff --name-only "$BEFORE" "$SHA" -- alhayat-room-android-src | head -20 | sed 's/^/  /'
+            echo "apk-cut: cutting - the page or the shell changed in this push:"
+            git diff --name-only "$BEFORE" "$SHA" -- alhayat-room-android-src alhayat-room/app | head -20 | sed 's/^/  /'
           fi
       - name: The Android app follows the payload this deploy just made live
         if: env.HELD != '1' && steps.shell.outputs.cut == '1'
@@ -515,6 +525,23 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+      - name: The page and the APK name the same version, or the difference has a name
+        # A WARNING, NOT A FAILURE, and the reason is the clock: the cut this deploy dispatches publishes about
+        # fifteen minutes later, so inside one deploy cycle the pointer is legitimately behind. What must never
+        # happen again is the gap going unnamed - on 2026-12-23 the page said 1.5.146 and offered an APK carrying
+        # 1.5.141's page, five cuts behind, and no line anywhere said so. This line says so, with both numbers.
+        if: always() && needs.deploy.outputs.held != '1' && needs.deploy.outputs.superseded != '1'
+        shell: bash
+        run: |
+          set +e
+          node tools/release/check-apk-pointer.mjs --self-test || { echo "::error::the pointer check's own cases do not hold, so its verdict about the page means nothing"; exit 1; }
+          out=$(node tools/release/check-apk-pointer.mjs 2>&1); rc=$?
+          echo "$out"
+          [ "$rc" -eq 0 ] && exit 0
+          [ "$rc" -eq 3 ] && { echo "::warning::$out"; exit 0; }
+          echo "::warning::$out"
+          exit 0
+
       - name: Read the live origin back
         # A separate job, so its verdict is its own: the deploy job is green because the upload and the
         # version id are proven, and this job is red only when the live origin disagrees or cannot be read.
