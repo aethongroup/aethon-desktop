@@ -165,6 +165,12 @@ jobs:
             # The app follows the device locale, and the emulator is English: measured 2026-12-23 on run
             # 51290281643, where every Arabic label missed and five frames were the same entry screen.
             # Each control is asked for in both languages, Arabic first because that is the app he uses.
+            # THE SAME SCREEN AT NIGHT, so the secondary text is checked in both themes rather than one.
+            python3 tools/android/tap-text.py "theme-toggle light" || echo "note: no theme toggle on this screen - the frame beside this line shows what was"
+            sleep 2
+            adb exec-out screencap -p > frames/2b-rooms-night.png
+            python3 tools/android/tap-text.py "theme-toggle dark" || echo "note: no theme toggle back on this screen - the frame beside this line shows what was"
+            sleep 1
             python3 tools/android/tap-text.py "الإعدادات" || python3 tools/android/tap-text.py "Settings" || echo "note: neither \"الإعدادات\" nor \"Settings\" is on this screen - the frame beside this line shows what was"
             sleep 1
             # The app follows the device locale, and the emulator is English: measured 2026-12-23 on run

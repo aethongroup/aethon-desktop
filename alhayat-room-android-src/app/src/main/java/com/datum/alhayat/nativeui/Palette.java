@@ -57,7 +57,15 @@ final class Palette {
             glassLine = Color.argb(60, 20, 32, 46);
             glassHi = Color.argb(200, 255, 255, 255);
             text = Color.parseColor("#16202C");
-            textDim = Color.parseColor("#5B6B7C");
+            /* MEASURED, NOT CHOSEN BY EYE. On the rooms screen the header line "Hello saeed · Licensed by the
+               Ministry of Labour" is drawn on the light gradient wash, not on the flat ground, and #5B6B7C
+               gives 1.92:1 against that wash - the frame from run 51294422310 reads 2.59:1 at the pixel, and
+               both are unreadable. It was picked against the ground (#E9EDF5), where it is 4.66:1, and the
+               text it colours does not sit there.
+               #26313D is 4.65:1 on the wash and 11.26:1 on the ground, so one token holds for both surfaces
+               the light theme draws text on. The night pair was measured the same way: #9FB2C8 on #070B12 is
+               9.08:1 and is unchanged. */
+            textDim = Color.parseColor("#26313D");
             accentInk = Color.parseColor("#FFFFFF");
             line = Color.parseColor("#D3DAE6");
         }
