@@ -6015,8 +6015,11 @@ nobody looked at.
 
 The rules, and they belong in every checker that reads a served document:
 
-- **A cache-buster may not change the answer.** If the busted URL 404s and the bare URL answers, the bare
-  URL's answer is the answer. A query string is a request for freshness, never a different resource.
+- **When a cache-buster changes the answer, that IS the finding.** A query string is a cache miss, so the two
+  answers are the origin and the edge. Measured 2026-12-23: every path that still exists answers with no `age`
+  at all (not held), while two withdrawn `/sha256` paths answered `HIT` with `Age` 28686 s and 195537 s against
+  their own `max-age=60`. The verdict is STALE-EDGE with both numbers, and the action is purge - never a shrug
+  and never a pass.
 - **A refusal is not an empty answer.** An unreadable document is COULD-NOT-MEASURE, never "nothing". Keep the
   three states three: proven, unread, absent. Where "absent" is a passing answer, an unread that is recorded as
   absent is a false green by construction.

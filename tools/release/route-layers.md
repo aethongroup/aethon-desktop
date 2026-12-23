@@ -57,8 +57,9 @@ One row, three answers, one morning:
 
 - Pages `/sha256/alhayat/android`: 200 with `29a5040a…  AlHayat-2.7.14.apk` - a digest for a file
   the product no longer owns.
-- The same path with any query string (`?cb=…`): 404. Live products answer 200 on both forms, so
-  this is the retired path only.
+- The same path with any query string (`?cb=…`): 404. A query is a cache miss, so that answer comes from the
+  ORIGIN - the file is gone and the edge is still holding it. Live products answer 200 on both forms, and they
+  answer with no `age` at all, which is how you can tell the two apart.
 - The Worker `/sha256/alhayat/android`: 502, then repeated 12-second timeouts with zero bytes,
   while `/sha256/nur/linux?cb=…` answered 200 in 0.49 s in the same minute. The door was trying to
   produce a digest for a row that owns no file, so it had no answer at all rather than a fast
@@ -66,8 +67,8 @@ One row, three answers, one morning:
 
 ## Rules for the readers of these routes
 
-1. **A cache-buster may not change the answer.** If a URL with `?cb=` 404s and the bare URL
-   answers, the bare URL's answer is the answer. See `pin-guard.py::_read_url`.
+1. **When a cache-buster changes the answer, that IS the finding.** The busted URL is the origin and the bare
+   URL is the edge; report both and name the stale one. See `pin-guard.py::sidecar_read`.
 2. **A refusal is not an empty answer.** An unreadable document is `UNMEASURED`, never "nothing".
    On a retired row "nothing" is the wanted answer, so a swallowed refusal reads as a pass - the
    exact false green this file was written after.

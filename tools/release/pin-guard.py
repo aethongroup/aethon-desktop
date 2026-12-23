@@ -20,6 +20,7 @@ Exit 0 quiet, 0 with a one-line notice not reported before, 1 an error, 3 the so
 A 429 or a 1027 is a quota answer, not a moved build.
 """
 import json
+import re
 import os
 import sys
 import time
@@ -27,6 +28,8 @@ import urllib.error
 import urllib.request
 
 HOST = "https://datum-dl.pages.dev"
+# The live row whose key count is the bar a retired body must stay under (see the fewer-keys check).
+LIVE_FOR_KEYS = "ident"
 PINS = os.environ.get("PIN_GUARD_PINS", os.path.join(os.path.dirname(os.path.abspath(__file__)), "android-pins.json"))
 STATE = os.environ.get("PIN_GUARD_STATE", "/downloads/watch/pin-guard.state.json")
 
@@ -162,7 +165,49 @@ def door_target(url):
         return None, str(e)
 
 
-def judge(product, pin, row, ver, side, state, retired_of=None, door=None):
+def sidecar_read(url):
+    """(origin body or None, note) for a digest document, measured at the origin and at the edge.
+
+    A 60-SECOND PATH THAT HAS BEEN HELD FOR TWO DAYS IS EVIDENCE ABOUT THE EDGE, NOT AN ABSENCE OF EVIDENCE.
+    main's 14:31 rule: measure twice and report the pair. The plain request is what a person's phone gets;
+    the same path with a cache-buster is what the route now produces. Measured 2026-12-23 14:31 on the live
+    host: every path that still exists answers with no cf-cache-status and no age at all - they are not held -
+    while /sha256/alhayat/android answers HIT Age 28686 s and /sha256/alhayat/windows HIT Age 195537 s against
+    their own max-age=60, and the cache-buster form of both answers 404 from the origin. So the route is
+    correct, the origin has withdrawn the file, and the edge is still handing out a digest for a product that
+    owns no file. The verdict for that state is STALE-EDGE and the action it names is purge.
+    """
+    headers = {"User-Agent": "aethon-pin-guard", "Cache-Control": "no-cache"}
+    note = {"edge_status": None, "origin_status": None, "age": None, "max_age": None, "stale_edge": False}
+
+    def once(u, want_headers=False):
+        with urllib.request.urlopen(urllib.request.Request(u, headers=headers), timeout=30) as r:
+            body = r.read().decode("utf-8", "replace")
+            return (body, r.status, r.headers) if want_headers else (body, r.status, None)
+
+    edge_body = None
+    try:
+        edge_body, note["edge_status"], hdrs = once(url, want_headers=True)
+        age = hdrs.get("age")
+        note["age"] = int(age) if age is not None else None
+        m = re.search(r"max-age=(\d+)", hdrs.get("cache-control") or "")
+        note["max_age"] = int(m.group(1)) if m else None
+    except urllib.error.HTTPError as e:
+        note["edge_status"] = e.code
+    except Exception:
+        note["edge_status"] = None
+    try:
+        # The buster is a cache miss, so this is the origin's answer, not the edge's.
+        origin_body, note["origin_status"], _ = once("%s?cb=%d" % (url, int(time.time())))
+    except urllib.error.HTTPError as e:
+        origin_body, note["origin_status"] = None, e.code
+    except Exception:
+        origin_body, note["origin_status"] = None, None
+    note["stale_edge"] = (note["origin_status"] == 404 and note["edge_status"] == 200)
+    return origin_body, note
+
+
+def judge(product, pin, row, ver, side, state, retired_of=None, door=None, side_cache=None):
     """One product's verdict: (error or None, notice or None, state key set or None).
 
     Extracted from main() so the rules can be driven by planted cases - a guard whose only ever-green run
@@ -178,16 +223,15 @@ def judge(product, pin, row, ver, side, state, retired_of=None, door=None):
     if retired_of:
         if ver is None:
             return "%s/android: /version did not answer with a document" % product, None, None
-        if side is None:
-            # A REFUSAL IS NOT AN EMPTY ANSWER. On 2026-12-23 this check passed a retired row whose /sha256
-            # still served the old 2.7.14 digest, because the read that would have seen it was refused and
-            # the refusal was read as "answers nothing" - which is exactly what the rule asks for. The
-            # unreadable state has to travel as unmeasured, or the one document that cannot disagree with
-            # itself is the one nobody looked at.
-            return ("UNMEASURED: %s/android: retired of %s, and /sha256 could not be read, so whether it"
-                    " answers nothing was not measured" % (product, retired_of)), None, None
         state_v = str((ver or {}).get("state") or "")
-        carried = [f for f in ("file", "size", "sha256", "url") if (ver or {}).get(f)]
+        # main's decision, 2026-12-23 14:30: version_file and version_sha256 belong to the FEED ROW, as
+        # provenance; the /version RESPONSE carries no file, no sha256, no size and no url. A shipped client
+        # asking about a retired family needs three facts - that it is retired, which family succeeded it,
+        # and which version its family last shipped - and must not be handed an artifact, because a client
+        # that reads file+url treats that as "update available, download this". A reader has to be able to
+        # tell "the family's last build" from "a downloadable offer" by the presence of a file field alone.
+        carried = [f for f in ("file", "size", "sha256", "url", "version_file", "version_sha256", "door")
+                   if (ver or {}).get(f)]
         named = str((ver or {}).get("retired_of") or (ver or {}).get("successor") or "")
         problems = []
         if state_v != "retired":
@@ -199,6 +243,16 @@ def judge(product, pin, row, ver, side, state, retired_of=None, door=None):
             problems.append("/version names the successor %r, not %r" % (named or "", retired_of))
         if side and side.strip():
             problems.append("/sha256 still answers %r for a product that owns no file" % side.split()[0])
+        elif side_cache and side_cache.get("stale_edge"):
+            # THE ROUTE IS CORRECT AND THE EDGE IS NOT. Not a shrug: this is a fault with a named owner and a
+            # named action, because the edge is where a person actually stands.
+            return ("%s/android: STALE-EDGE - the origin answers 404 for /sha256 (correct for a retired row),"
+                    " and the plain request still answers 200 with Age %s s against max-age %s s, so the edge"
+                    " is handing out a digest for a product that owns no file. Action: purge the zone."
+                    % (product, side_cache.get("age"), side_cache.get("max_age"))), None, None
+        elif side_cache and side_cache.get("origin_status") is None:
+            return ("UNMEASURED: %s/android: retired of %s, and /sha256 could not be read at the origin, so"
+                    " whether it answers nothing was not measured" % (product, retired_of)), None, None
         if door is not None:
             d_status, d_loc = door
             if d_status != 302:
@@ -208,6 +262,11 @@ def judge(product, pin, row, ver, side, state, retired_of=None, door=None):
                                 % ((d_loc or "")[:80], retired_of))
         if problems:
             return "%s/android: retired of %s, but %s" % (product, retired_of, "; ".join(problems)), None, None
+        # A REFUSAL IS NOT AN EMPTY ANSWER: only a measured 404 at the origin counts as "answers nothing",
+        # and an edge that still serves the withdrawn body is its own finding rather than a shrug.
+        if side_cache and side_cache.get("origin_status") is None:
+            return ("UNMEASURED: %s/android: retired of %s, and /sha256 could not be read at the origin, so"
+                    " whether it answers nothing was not measured" % (product, retired_of)), None, None
         return None, None, None
     if not row:
         return "%s/android: the feed names no Android build" % product, None, None
@@ -349,7 +408,9 @@ def selftest():
     # read was refused (the cache-buster 404s on that path) and the refusal was recorded as an empty answer,
     # which is the shape the rule asks for. The three states have to stay three.
     unread_side = judge("p", {"mode": "newest"}, {}, good_ver, None, {}, retired_of="room",
-                        door=(302, "https://x/releases/download/room-android-v9/Room.apk"))
+                        door=(302, "https://x/releases/download/room-android-v9/Room.apk"),
+                        side_cache={"origin_status": None, "edge_status": None, "age": None,
+                                    "max_age": None, "stale_edge": False})
     if not unread_side[0] or not unread_side[0].startswith("UNMEASURED: "):
         print("FAIL selftest: an unreadable sidecar on a retired row was not unmeasured: %r" % (unread_side[0],))
         bad += 1
@@ -389,9 +450,65 @@ def selftest():
             bad += 1
     finally:
         srv.shutdown()
+    # A RETIRED /version BODY MAY NAME A VERSION AND A TAG AND NOTHING THAT POINTS AT BYTES. main's 14:30
+    # decision splits the two statements that looked like they met: version_file/version_sha256 are the FEED
+    # ROW's provenance, and the /version RESPONSE carries no file, no sha256, no size and no url, because a
+    # client that reads file+url treats that as "update available, download this" and a retired family has no
+    # install to give. Each case below is the same retired row with one key changed.
+    provenance_only = {"state": "retired", "retired": True, "retired_of": "room", "successor": "/dl/room/android",
+                       "version": "2.7.14", "tag": "p-android-v2.7.14", "published": "2026-12-23T02:29:03Z"}
+    ok_prov = judge("p", {"mode": "newest"}, {}, dict(provenance_only), "", {}, retired_of="room",
+                    door=(302, "https://x/releases/download/room-android-v9/Room.apk"))
+    if ok_prov[0]:
+        print("FAIL selftest: a retired body carrying only version_file/version_sha256 was refused: %r"
+              % (ok_prov[0],))
+        bad += 1
+    for leak in ("file", "sha256", "size", "url", "version_file", "version_sha256", "door"):
+        body = dict(provenance_only)
+        body[leak] = "x"
+        if leak == "version_file":
+            body[leak] = "Old.apk"
+        if leak == "version_sha256":
+            body[leak] = "b" * 64
+        got = judge("p", {"mode": "newest"}, {}, body, "", {}, retired_of="room",
+                    door=(302, "https://x/releases/download/room-android-v9/Room.apk"))
+        if not got[0] or "still carries" not in (got[0] or ""):
+            print("FAIL selftest: a retired body carrying %r was not refused: %r" % (leak, got[0]))
+            bad += 1
+    # A STALE EDGE COPY IS NOT THE ORIGIN'S ANSWER. Age 28649 s against max-age 60 is a cache artifact; the
+    # same body with Age 10 is the origin answering and must fail.
+    # origin 404, edge 200: the route is correct and the edge is not. side is empty because the ORIGIN is
+    # what "answers nothing" is measured on; the edge's body is the stale artifact, not the route's answer.
+    stale = judge("p", {"mode": "newest"}, {}, dict(provenance_only), "", {},
+                  retired_of="room", door=(302, "https://x/releases/download/room-android-v9/Room.apk"),
+                  side_cache={"origin_status": 404, "edge_status": 200, "age": 28649, "max_age": 60,
+                              "stale_edge": True})
+    if not stale[0] or "STALE-EDGE" not in stale[0] or "purge" not in stale[0]:
+        print("FAIL selftest: a stale edge copy was not named STALE-EDGE with purge as the action: %r"
+              % (stale[0],))
+        bad += 1
+    if not stale[0] or "28649" not in stale[0] or "60" not in stale[0]:
+        print("FAIL selftest: the STALE-EDGE sentence did not carry both numbers: %r" % (stale[0],))
+        bad += 1
+    # origin unreadable is the only unmeasured case here
+    unread = judge("p", {"mode": "newest"}, {}, dict(provenance_only), None, {}, retired_of="room",
+                   door=(302, "https://x/releases/download/room-android-v9/Room.apk"),
+                   side_cache={"origin_status": None, "edge_status": None, "age": None, "max_age": None,
+                               "stale_edge": False})
+    if not unread[0] or not unread[0].startswith("UNMEASURED: "):
+        print("FAIL selftest: an unreadable digest route was not unmeasured: %r" % (unread[0],))
+        bad += 1
+    fresh = judge("p", {"mode": "newest"}, {}, dict(provenance_only), "%s  Old.apk" % ("a" * 64), {},
+                  retired_of="room", door=(302, "https://x/releases/download/room-android-v9/Room.apk"),
+                  side_cache={"origin_status": 200, "edge_status": 200, "age": 10, "max_age": 60,
+                              "stale_edge": False})
+    if not fresh[0] or "/sha256 still answers" not in fresh[0]:
+        print("FAIL selftest: a fresh digest answer on a retired row was not refused: %r" % (fresh[0],))
+        bad += 1
+
     if bad:
         return 1
-    print("SELFTEST OK: 16 planted cases - the clean case stays quiet; a moved tag, a same-tag byte change, a"
+    print("SELFTEST OK: 25 planted cases - the clean case stays quiet; a moved tag, a same-tag byte change, a"
           " sidecar naming another file, a sidecar disagreeing with the feed, a route with no tag, a missing"
           " feed row, a silent /version and all three capture-pin failures each fire; a capture notice"
           " prints once and not again; a feed generated before the build published is not read as drift; and a"
@@ -427,6 +544,7 @@ def main():
         print(answers_line)
 
     state = load_state()
+    live_keys = None
     errors, notices, unmeasured = [], [], []
     for product, pin in sorted(pins.items()):
         prod_doc = (feed.get("products") or {}).get(product) or {}
@@ -441,13 +559,24 @@ def main():
             except Exception as e:
                 ver = None
                 print("COULD-NOT-MEASURE: %s/android: /version could not be read (%s)" % (product, e))
-            side = None
-            try:
-                side = get("%s/sha256/%s/android" % (HOST, product), as_json=False).strip()
-            except Exception:
-                side = None
+            side, side_cache = sidecar_read("%s/sha256/%s/android" % (HOST, product))
             door = door_target("%s/dl/%s/android" % (HOST, product))
-            err, notice, key = judge(product, pin, row, ver, side, state, retired_of=retired_of, door=door)
+            err, notice, key = judge(product, pin, row, ver, side, state, retired_of=retired_of, door=door,
+                                    side_cache=side_cache)
+            # A RETIRED BODY MUST BE STRICTLY SMALLER THAN A LIVE ONE. main's 14:30 rule: a reader has to be
+            # able to tell "the family's last build" from "a downloadable offer" by the presence of a file
+            # field alone, and the way that gets widened back is somebody adding a field for a live case and
+            # letting the retired shape inherit it. The live body is read once and its key count is the bar.
+            if live_keys is None:
+                try:
+                    live_keys = len(set((get("%s/version/%s/android" % (HOST, LIVE_FOR_KEYS)) or {}) or {}))
+                except Exception:
+                    live_keys = 0
+            if live_keys and len(set(ver or {})) >= live_keys:
+                err = (err + "; " if err else "") + (
+                    "%s/android: the retired body carries %d key(s), not fewer than the %d a live row carries,"
+                    " so nothing tells a client it is not being offered a download"
+                    % (product, len(set(ver or {})), live_keys))
             if err and err.startswith("UNMEASURED: "):
                 unmeasured.append(err[len("UNMEASURED: "):])
             elif err:
