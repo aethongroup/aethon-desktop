@@ -21,14 +21,14 @@ on:
     branches: [main]
     paths:
       - 'alhayat-room/**'
-      # A WORKFLOW THAT RUNS A SHARED TOOL AND DOES NOT RE-EXERCISE WHEN THAT TOOL CHANGES IS A CHECK NOBODY
-      # RUNS. This deploy runs tools/release/refuse-superseded-worker-deploy.mjs, the vars gate and the copy
-      # gate, and until 2026-12-22 a change to any of them needed a manual dispatch to be exercised - which
-      # is how two dispatches were needed on the day the guard landed. A tool-only change costs one deploy
-      # and publishes nothing when the page has not moved: the guard answers ALREADY COVERED or SUPERSEDED
-      # and the run stays green.
-      - 'tools/release/**'
-      - 'tools/ci/**'
+      # THE DEPLOY FOLLOWS ITS OWN PRODUCT'S SOURCE, AND NOTHING ELSE. tools/release/** and tools/ci/** were
+      # added here on 2026-12-22 so that a change to a shared guard would be re-exercised rather than needing a
+      # manual dispatch. Measured 2026-12-23: this workflow ran 250 times in 14.6 hours - 88 of them push runs
+      # in six hours - because this repository pushes to tools/ dozens of times an hour, and every run made a
+      # throwaway account on the live Worker and spent /account, /ping, /progress and /groups on it. That is
+      # the room's whole rise in Worker requests that day, and the room is a student app that should be
+      # deployed when its own tree moves. A shared-tool change that genuinely affects it is one manual
+      # dispatch, and the guard still runs in the workflows that own those tools.
   workflow_dispatch:
     inputs:
       reason:

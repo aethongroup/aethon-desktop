@@ -22,6 +22,12 @@
  */
 import { execFileSync } from 'node:child_process';
 
+/* THE REQUEST SAYS WHICH CHECK MADE IT. Measured 2026-12-23 from the account's own request table: every curl
+   here arrived as "curl/8.5.0", a bucket 9,504 requests deep on aethon-dl in half a day, shared with every
+   other script and every workflow step that shells out. A UA that names the check is what makes the next
+   reading an attribution instead of a guess. */
+const UA = 'assert-published/1 (+https://github.com/aethongroup/aethon-desktop)';
+
 const argv = process.argv.slice(2);
 const arg = (n, d) => { const i = argv.indexOf('--' + n); return i >= 0 ? argv[i + 1] : d; };
 const all = (n) => argv.reduce((acc, v, i) => (v === '--' + n ? acc.concat(argv[i + 1]) : acc), []);
@@ -33,7 +39,7 @@ if (!tag && !argv.includes('--self-test')) { console.log('usage: assert-publishe
 
 const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN || '';
 const api = (path, withToken) => {
-  const args = ['-sS', '-H', 'Accept: application/vnd.github+json'];
+  const args = ['-sS', '-A', UA, '-H', 'Accept: application/vnd.github+json'];
   if (withToken && token) args.push('-H', 'Authorization: Bearer ' + token);
   args.push('https://api.github.com' + path);
   return execFileSync('curl', args, { encoding: 'utf8' });
@@ -41,7 +47,7 @@ const api = (path, withToken) => {
 // A ranged GET, not a HEAD: some hosts answer HEAD with a 200 and no body, and the question here is
 // whether bytes come back. One byte is enough to prove the route is live.
 const probe = (url, withToken) => {
-  const args = ['-sS', '-L', '-r', '0-0', '-o', '/dev/null', '-w', '%{http_code} %{size_download}'];
+  const args = ['-sS', '-A', UA, '-L', '-r', '0-0', '-o', '/dev/null', '-w', '%{http_code} %{size_download}'];
   if (withToken && token) args.push('-H', 'Authorization: Bearer ' + token);
   args.push(url);
   const out = execFileSync('curl', args, { encoding: 'utf8' }).trim().split(' ');
@@ -171,7 +177,7 @@ for (const want of requireList) {
 }
 
 const fetchText = (url) => {
-  try { return execFileSync('curl', ['-sSL', '--max-time', '25', url], { encoding: 'utf8' }); } catch { return ''; }
+  try { return execFileSync('curl', ['-sSL', '-A', UA, '--max-time', '25', url], { encoding: 'utf8' }); } catch { return ''; }
 };
 const sums = assets.filter((a) => isSum(a.name));
 let sumText = sums.map((x) => fetchText(x.browser_download_url)).join('\n');

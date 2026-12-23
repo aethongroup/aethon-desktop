@@ -413,18 +413,23 @@ jobs:
           # 31 of 83 dl-worker-deploy failures were this step, each 24-36 s long with one line of output,
           # and the five-minute retry and the COULD-NOT-RUN verdict below never ran once.
           set +e
-          # Five minutes, ten samples of thirty seconds, and every sample is kept and named so the wait is
-          # readable afterwards rather than inferred from a duration.
-          for i in $(seq 1 10); do
+          # TWO SAMPLES, NOT TEN, AND THE SECOND IS ONLY THE WAIT. Ten samples of the whole walk was four
+          # extra minutes of HEADs on every router deploy, and the walk is ~94 rows, each one a Pages request
+          # plus a Worker request: measured 2026-12-23 from the edge's own table, the UA this step sets
+          # (aethon-dl-served-bytes/1) spent 33,995 Worker requests in 14.6 hours - 2,325 an hour, most of it
+          # this loop waiting. A deploy still stale after 60 seconds is not fixed by four more minutes of the
+          # same HEADs; it is the mapping, and the verdict below says so. Every sample is still kept and named
+          # so the wait is readable afterwards rather than inferred from a duration.
+          for i in $(seq 1 2); do
             node tools/release/served-bytes.mjs https://datum-dl.pages.dev > "/tmp/served-$i.txt" 2>&1
             code=$?
-            echo "--- sample $i of 10"
+            echo "--- sample $i of 2"
             cat "/tmp/served-$i.txt"
-            if [ "$code" = "0" ]; then echo "PASS: every route sends the bytes of the release it names (sample $i of 10)"; exit 0; fi
+            if [ "$code" = "0" ]; then echo "PASS: every route sends the bytes of the release it names (sample $i of 2)"; exit 0; fi
             if [ "$code" = "3" ]; then echo "COULD-NOT-RUN: the deploy landed, and the served bytes could not be checked - the COULD-NOT-RUN line above names which input was missing or unreadable (DL_ROUTER, or the release list). This is not a green and not a claim that the routes are wrong."; exit 3; fi
-            if [ "$i" -lt 10 ]; then echo "sample $i: routes are serving bytes that are not the newest release's; waiting 30s for the edge"; sleep 30; fi
+            if [ "$i" -lt 2 ]; then echo "sample $i: routes are serving bytes that are not the newest release's; waiting 30s for the edge"; sleep 30; fi
           done
-          echo "COULD-NOT-RUN: the deploy step succeeded and the edge had not caught up within five minutes (10 samples, 30 s apart, in /tmp/served-1.txt .. /tmp/served-10.txt)."
+          echo "COULD-NOT-RUN: the deploy step succeeded and the edge had not caught up within a minute (2 samples, 30 s apart, in /tmp/served-1.txt .. /tmp/served-2.txt)."
           echo "               That is propagation, not a failed deploy: the routes above name both sizes, and a person clicking download in this window gets the previous body under the new name."
           echo "               This row is not a green and not a red about the artifact. If the same route is stale on the next deploy, that is the mapping and it belongs to the router."
           # Exit 0: the deploy step already decided whether the deploy happened, and a step that exits

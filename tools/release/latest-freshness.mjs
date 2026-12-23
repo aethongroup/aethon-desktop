@@ -19,10 +19,13 @@ const HOST = arg('host', 'https://aethon-dl.aethongroup.workers.dev').replace(/\
 const PRODUCT = arg('product', '');
 const LIMIT = Number(arg('limit', '0'));
 const asJson = process.argv.includes('--json');
+/* THE REQUEST SAYS WHICH CHECK MADE IT: this one arrived as "node" in the account's request table, a bucket
+   every fetch in this repository shares. Named, it is attributable on the next reading. */
+const UA = 'latest-freshness/1 (+https://github.com/aethongroup/aethon-desktop)';
 
 let doc;
 try {
-  const res = await fetch('https://datum-dl.pages.dev/versions.json', { headers: { accept: 'application/json' } });
+  const res = await fetch('https://datum-dl.pages.dev/versions.json', { headers: { accept: 'application/json', 'user-agent': UA } });
   if (!res.ok) throw new Error('HTTP ' + res.status);
   doc = await res.json();
 } catch (e) {
@@ -50,7 +53,7 @@ const results = [];
 for (const r of list) {
   const url = `${HOST}/latest/${r.product}/${r.os}?refresh=1`;
   let res;
-  try { res = await fetch(url, { headers: { accept: 'application/json' }, redirect: 'manual' }); }
+  try { res = await fetch(url, { headers: { accept: 'application/json', 'user-agent': UA }, redirect: 'manual' }); }
   catch (e) { results.push({ ...r, state: 'could-not-run', why: 'the host did not answer: ' + e.message }); continue; }
   const loc = res.headers.get('location') || '';
   const got = tagOf(loc);

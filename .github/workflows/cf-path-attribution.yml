@@ -60,7 +60,7 @@ jobs:
           echo "reading $DAY for account $ACCOUNT"
           # The token is passed on stdin to curl's config, never on a command line and never echoed.
           cat > /tmp/q.json <<JSON
-          {"query":"query { viewer { accounts(filter:{accountTag:\"${ACCOUNT}\"}) { httpRequestsAdaptiveGroups(limit:${LIMIT}, filter:{datetime_geq:\"${FROM}\", datetime_leq:\"${TO}\"}, orderBy:[count_DESC]) { count dimensions { clientRequestHTTPHost clientRequestPath userAgent } } } } }"}
+          {"query":"query { viewer { accounts(filter:{accountTag:\"${ACCOUNT}\"}) { httpRequestsAdaptiveGroups(limit:${LIMIT}, filter:{datetime_geq:\"${FROM}\", datetime_leq:\"${TO}\"}, orderBy:[count_DESC]) { count dimensions { clientRequestHTTPHost clientRequestPath userAgent edgeResponseStatus } } } } }"}
           JSON
           CODE=$(curl -sS -o /tmp/out.json -w '%{http_code}' --max-time 60 \
             -H "Authorization: Bearer ${CF_API_TOKEN}" -H 'content-type: application/json' \
@@ -94,18 +94,29 @@ jobs:
               raise SystemExit(3)
           print(f'## Host and path, {day} (requests dataset)')
           print('')
-          print('| requests | host | path | user agent |')
-          print('|---:|---|---|---|')
+          print('| requests | host | path | user agent | status |')
+          print('|---:|---|---|---|---:|')
           by_host = {}
+          by_status = {}
           for g in rows:
               dim = g['dimensions']
               host = dim.get('clientRequestHTTPHost') or '-'
               path = dim.get('clientRequestPath') or '-'
               ua = (dim.get('userAgent') or '-')[:40]
+              st = dim.get('edgeResponseStatus')
               by_host[host] = by_host.get(host, 0) + g['count']
-              print(f"| {g['count']} | {host} | {path} | {ua} |")
+              if st is not None and int(st) >= 500:
+                  by_status[host] = by_status.get(host, 0) + g['count']
+              print(f"| {g['count']} | {host} | {path} | {ua} | {st if st is not None else '-'} |")
           print('')
           print('Totals by host: ' + ', '.join(f'{h} {c}' for h, c in sorted(by_host.items(), key=lambda x: -x[1])))
+          # THE STATUS COLUMN IS WHY THIS EXISTS. A count of invocations cannot say whether a script is
+          # answering or erroring, and on 2026-12-23 the room's 24 errors could only be guessed at from the
+          # one 5xx path in its code. Every row now carries the edge status it was served with, so the next
+          # reading names the codes instead of inferring them. 5xx by host is printed apart from the total
+          # because an error is a request that was spent and answered with nothing.
+          if by_status:
+              print('5xx by host: ' + ', '.join(f'{h} {c}' for h, c in sorted(by_status.items(), key=lambda x: -x[1])))
           PY
       - name: Write the table to the run summary
         if: always()
@@ -121,10 +132,11 @@ jobs:
           except Exception as e:
               print(f'no table was read: {e}')
               raise SystemExit(0)
-          print('| requests | host | path | user agent |')
-          print('|---:|---|---|---|')
+          print('| requests | host | path | user agent | status |')
+          print('|---:|---|---|---|---:|')
           for g in rows:
               dim = g['dimensions']
-              print(f"| {g['count']} | {dim.get('clientRequestHTTPHost') or '-'} | {dim.get('clientRequestPath') or '-'} | {(dim.get('userAgent') or '-')[:40]} |")
+              st = dim.get('edgeResponseStatus')
+              print(f"| {g['count']} | {dim.get('clientRequestHTTPHost') or '-'} | {dim.get('clientRequestPath') or '-'} | {(dim.get('userAgent') or '-')[:40]} | {st if st is not None else '-'} |")
           PY
           } >> "$GITHUB_STEP_SUMMARY"
