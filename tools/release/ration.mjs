@@ -34,6 +34,15 @@
  * the time, the model and the answer. A refused call is a measurement of the refusal, never of the pool; the
  * first 200 is the boundary, and only that is written down as one.
  *
+ * THE BOUNDARY, MEASURED ON 23 DEC, WRITTEN HERE SO THE NEXT PERSON DOES NOT REBUILD THE ASSUMPTION:
+ *   refused 01:26:26Z  account_quota/4006, the account's own served total reading 0 neurons
+ *   refused 01:59:24Z  account_quota/4006, same reading
+ *   served  05:00:11.393Z  one cell, 8b, "دروازه باز است.", the account's served total 11,754.804 neurons
+ *                           and 4,587 calls for the day
+ * So the door was shut at 01:59Z and open at 05:00Z: the boundary is somewhere inside that window and nowhere
+ * finer was observed. It is not 00:00Z, which is what the old schedule assumed, and a fill placed "just after
+ * the reset" is still guessing. Ask the door before spending.
+ *
  * The first version of this file treated a refusal as closing the day for every product. That was the right
  * rule for a spent day and the wrong rule here: it would have idled both fills for the rest of 21 Dec after a
  * refusal that cleared in twenty minutes. So a refusal now records a cool-off (COOL_MINUTES, the same window
