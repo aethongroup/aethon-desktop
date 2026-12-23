@@ -161,53 +161,40 @@ jobs:
             # create tap there was no way to tell a refused account from a screen that never moved.
             adb exec-out screencap -p > frames/1-after-create.png
             timeout 60 adb logcat -d > frames/logcat-after-create.txt || true
-            # The app follows the device locale, and the emulator is English: measured 2026-12-23 on run
-            # 51290281643, where every Arabic label missed and five frames were the same entry screen.
-            # Each control is asked for in both languages, Arabic first because that is the app he uses.
-            python3 tools/android/tap-text.py "دروس الغرفة" || python3 tools/android/tap-text.py "Room lessons" || echo "note: neither \"الدروس\" nor \"Lessons\" is on this screen - the frame beside this line shows what was"
-            sleep 1
-            # The app follows the device locale, and the emulator is English: measured 2026-12-23 on run
-            # 51290281643, where every Arabic label missed and five frames were the same entry screen.
-            # Each control is asked for in both languages, Arabic first because that is the app he uses.
-            python3 tools/android/tap-text.py "المحادثة" || python3 tools/android/tap-text.py "Open the room" || echo "note: neither \"الانجليزي\" nor \"English\" is on this screen - the frame beside this line shows what was"
-            sleep 1
-            python3 tools/android/tap-text.py "Hello" || echo "note: no \"Hello\" on this screen - the frame beside this line shows what was"
-            sleep 1
-            adb exec-out screencap -p > frames/2-lesson.png
-            # the first choice exercise's first option, answered right
-            python3 tools/android/tap-text.py "am" || echo "note: no \"am\" on this screen - the frame beside this line shows what was"
-            sleep 1
-            adb exec-out screencap -p > frames/3-exercise-marked.png
-            # The app follows the device locale, and the emulator is English: measured 2026-12-23 on run
-            # 51290281643, where every Arabic label missed and five frames were the same entry screen.
-            # Each control is asked for in both languages, Arabic first because that is the app he uses.
-            # THE SAME SCREEN AT NIGHT, so the secondary text is checked in both themes rather than one.
-            python3 tools/android/tap-text.py "theme-toggle light" || echo "note: no theme toggle on this screen - the frame beside this line shows what was"
-            sleep 2
-            adb exec-out screencap -p > frames/2b-rooms-night.png
-            # THE ACCENT WALKS SIX COLOURS, ONE EVERY NINE SECONDS, and the header's wash is derived from it. A
-            # token that holds for one accent and not another is the same defect one step later, so the same
-            # screen is photographed once per accent rather than once per run.
+            # THE HEADER IS ON THE ROOMS SCREEN, SO THE HEADER IS PHOTOGRAPHED THERE. Measured 2026-12-23 on
+            # run 51307518976: the drive left the rooms screen before the accent loop and the theme toggle, so
+            # 2-lesson, 2b-rooms-night and all six accent frames were the subjects screen and the toggle was
+            # never there to press. The wash is what the owner is choosing between; it is photographed on the
+            # screen that carries it, six accents and both themes, before anything navigates away.
             for i in 1 2 3 4 5 6; do
               adb exec-out screencap -p > "frames/2c-accent-$i.png"
               sleep 9
             done
+            python3 tools/android/tap-text.py "theme-toggle light" || echo "note: no theme toggle on this screen - the frame beside this line shows what was"
+            sleep 2
+            adb exec-out screencap -p > frames/2b-rooms-night.png
             python3 tools/android/tap-text.py "theme-toggle dark" || echo "note: no theme toggle back on this screen - the frame beside this line shows what was"
             sleep 1
-            python3 tools/android/tap-text.py "الإعدادات" || python3 tools/android/tap-text.py "Settings" || echo "note: neither \"الإعدادات\" nor \"Settings\" is on this screen - the frame beside this line shows what was"
+            # Then a second screen, because the header treatment has to hold where the header is not the
+            # rooms screen: the subjects list and a lesson inside it.
+            python3 tools/android/tap-text.py "دروس الغرفة" || python3 tools/android/tap-text.py "Room lessons" || echo "note: neither \"دروس الغرفة\" nor \"Room lessons\" is on this screen - the frame beside this line shows what was"
+            sleep 2
+            adb exec-out screencap -p > frames/2-lesson.png
+            python3 tools/android/tap-text.py "Hello" || echo "note: no \"Hello\" on this screen - the frame beside this line shows what was"
             sleep 1
-            # The app follows the device locale, and the emulator is English: measured 2026-12-23 on run
-            # 51290281643, where every Arabic label missed and five frames were the same entry screen.
-            # Each control is asked for in both languages, Arabic first because that is the app he uses.
-            python3 tools/android/tap-text.py "نهاري" || python3 tools/android/tap-text.py "Day" || echo "note: neither \"نهاري\" nor \"Day\" is on this screen - the frame beside this line shows what was"
+            python3 tools/android/tap-text.py "am" || echo "note: no \"am\" on this screen - the frame beside this line shows what was"
+            sleep 1
+            adb exec-out screencap -p > frames/3-exercise-marked.png
+            # BACK TO THE ROOMS SCREEN FOR THE DAY AND NIGHT PAIR. These two used to be named for a settings
+            # screen the app does not have: the theme and language switches are the two chips on the rooms
+            # screen, and the frames called 4-settings-light and 5-settings-dark were whatever screen the
+            # drive happened to be on. They are the rooms screen in both themes, named for what they are.
+            python3 tools/android/tap-text.py "رجوع" || python3 tools/android/tap-text.py "Back" || echo "note: no \"رجوع\"/\"Back\" on this screen - the frame beside this line shows what was"
             sleep 2
-            adb exec-out screencap -p > frames/4-settings-light.png
-            # The app follows the device locale, and the emulator is English: measured 2026-12-23 on run
-            # 51290281643, where every Arabic label missed and five frames were the same entry screen.
-            # Each control is asked for in both languages, Arabic first because that is the app he uses.
-            python3 tools/android/tap-text.py "ليلي" || python3 tools/android/tap-text.py "Night" || echo "note: neither \"ليلي\" nor \"Night\" is on this screen - the frame beside this line shows what was"
+            adb exec-out screencap -p > frames/4-rooms-day.png
+            python3 tools/android/tap-text.py "theme-toggle light" || echo "note: no theme toggle on this screen - the frame beside this line shows what was"
             sleep 2
-            adb exec-out screencap -p > frames/5-settings-dark.png
+            adb exec-out screencap -p > frames/5-rooms-night.png
             ls -l frames
             # what the app itself says happened, so the frames have a log beside them
             timeout 60 adb logcat -d -s AlHayatRoomUpdate:* | tail -20 || true

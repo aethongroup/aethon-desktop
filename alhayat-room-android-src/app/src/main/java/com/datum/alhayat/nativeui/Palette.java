@@ -147,10 +147,29 @@ final class Palette {
     Drawable groundGlow(Context c) {
         if (LOOK_B) return band();
         int alpha = dark ? WASH_ALPHA_DARK : WASH_ALPHA_LIGHT;
-        int top = Color.argb(alpha, Color.red(accent), Color.green(accent), Color.blue(accent));
+        /* THE WASH'S TOP STOP IS A COLOUR, NOT A WINDOW SHOWING THROUGH.
+           It was Color.argb(alpha, accent) - a translucent colour where a palette value belongs - and a
+           translucent stop in a gradient composites against whatever is behind the view, not against the
+           ground the gradient ends in. Measured 2026-12-23 on the light theme's own frame (run 51307518976,
+           frames-a/1-after-create.png): the top-left corner reads (19,32,30), the title's own glyphs are
+           #16202C (22,32,44), and the contrast across the title runs from 1.27:1 at its left to 3.19:1 at
+           its right - dark ink on a band that had gone nearly black, on the theme that is supposed to be the
+           light one. The subtitle is the same story: 1.24:1 at its left edge.
+           Blended against the ground the gradient ends in, the same 26 leaves (188,222,219) for the mint
+           accent and #16202C on it is about 11:1, which is what this token was always meant to say. */
+        int top = blend(accent, alpha, ground);
         GradientDrawable d = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
                 new int[] { top, ground, ground });
         return d;
+    }
+
+    /* fg at alpha percent, opaque, over bg. A colour a gradient stop can carry on its own. */
+    private static int blend(int fg, int alphaPct, int bg) {
+        float a = alphaPct / 100f;
+        return Color.rgb(
+                Math.round(a * Color.red(fg) + (1 - a) * Color.red(bg)),
+                Math.round(a * Color.green(fg) + (1 - a) * Color.green(bg)),
+                Math.round(a * Color.blue(fg) + (1 - a) * Color.blue(bg)));
     }
 
     /* LOOK B'S SURFACE: a dark band at the top that ends above the first card, then the theme's own ground.
@@ -159,10 +178,7 @@ final class Palette {
        In the night theme the band and the ground are the same colour, so B and A are the same screen at
        night; the difference B makes is in the day theme, which is the theme the wash failed in. */
     private Drawable band() {
-        final int bandSolid = Color.rgb(
-                Math.round(BAND_ALPHA / 100f * Color.red(accent) + (1 - BAND_ALPHA / 100f) * 7),
-                Math.round(BAND_ALPHA / 100f * Color.green(accent) + (1 - BAND_ALPHA / 100f) * 11),
-                Math.round(BAND_ALPHA / 100f * Color.blue(accent) + (1 - BAND_ALPHA / 100f) * 18));
+        final int bandSolid = blend(accent, BAND_ALPHA, Color.rgb(7, 11, 18));
         final int g = ground;
         return new Drawable() {
             private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
