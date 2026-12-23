@@ -204,6 +204,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+          # THE WHOLE HISTORY, BECAUSE THE GATE READS A COMMIT OUT OF THE LIVE DOCUMENT. "The files this
+          # deploy changed are the bytes the host serves" compares this tree with the commit the site's own
+          # version.json names, and a depth-1 clone does not carry it: run 51316486431 refused with
+          # CANNOT MEASURE - commit 45a07c64 is not in the clone at . - about a commit that is nine behind
+          # main and plainly present in the repository. A gate that cannot look is not a gate, and the fix
+          # is to give it the history rather than to weaken what it asks.
+          fetch-depth: 0
       - name: The token this job needs, read before it is used
         id: guard_cf
         # This job reads the secret and refuses when it is empty; the guard is the same refusal in one
