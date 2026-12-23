@@ -18,10 +18,22 @@
 #      caller runs tools/release/annotate-platforms.sh and re-runs this, or waits for the missing leg.
 #   1  FAIL: no declaration for this family, the release could not be read, or the publish did not take.
 #
-# A release MAY go public while a platform is missing - that is how an Android update ships the day the
-# mac runner is refused - but only when the release's own platform-set block names exactly the platforms
-# that are missing. A page that says what it carries is honest; a page that says nothing while a platform
-# is absent is the state that cost a night.
+# A release MAY go public while a platform is missing - that is how an update ships the day the mac runner
+# is refused - but only when the DISPATCHER declared that platform missing (--allow-missing, which the caller
+# passes from its own dispatch input), the release's own platform-set block names exactly the platforms that
+# are missing, and the two agree. This paragraph described that route for a day while the code below had no
+# way to take it: on 2026-12-23 FERRY 0.1.20 built both legs, attached all eleven assets, generated the
+# missing-macOS sentence and annotated the platform set, and was then refused by this script with no route
+# left to publish at all. A gate whose own documentation describes a route that does not exist is how a lane
+# spends a night rebuilding a release that could never publish. So the route exists, it is one flag, and the
+# fixture proves both directions: declared publishes, undeclared refuses.
+#
+# THE DECLARATION IS NOT THE BLOCK, AND THAT IS THE WHOLE POINT. Until 2026-12-19 a block that read
+# "incomplete" was permission to publish, and on eon-android-v1.12.31 that published a page saying android
+# was missing about a release carrying the file, because the suffix list looked for .apk.sha256 and that lane
+# writes .sha256. A gap the assets describe can be a naming bug. A gap a person declared at dispatch cannot:
+# the dispatcher says which platform it knows it is not building, and a mismatch between that declaration and
+# the assets still refuses.
 #
 # A FILE IS ONLY THERE IF IT HAS BYTES. The asset list answers with a name and a size, and for a while this
 # script asked only the name: an upload that attached a zero-byte FERRY-x64.dmg satisfied "mac is present",
@@ -53,9 +65,14 @@ fi
 REPO="${GITHUB_REPOSITORY:-aethongroup/aethon-desktop}"
 VERIFY=false
 LATEST=false
+# THE DISPATCHER'S OWN DECLARATION, EMPTY UNLESS SOMEONE MAKES IT. Only a caller that was told, at dispatch,
+# which platform it is not building may pass this; it is what turns "a platform is missing" from a refusal
+# into a release that says so. See the header.
+ALLOW_MISSING=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --repo) REPO="${2:?--repo needs owner/repo}"; shift 2 ;;
+    --allow-missing) ALLOW_MISSING="${2:?--allow-missing needs a platform name}"; shift 2 ;;
     # --family names the family when the tag does not. aethongroup/redline-downloads publishes its desktop
     # release under the plain tag v<version>, so there is no prefix to read a family out of - and guessing one
     # from the repository name would be a second place that knows what the release is. The caller that knows
@@ -173,6 +190,14 @@ else
   echo "publish-platforms: every platform in that set is on the release"
 fi
 
+# A DECLARATION ABOUT A GAP THAT IS NOT THERE IS A WRONG PAGE, NOT A HARMLESS ONE. A dispatcher that says
+# mac may be missing, on a release that carries the dmg, would publish a note telling mac users there is no
+# build for them. Refused, and named, rather than ignored.
+if [ -n "$ALLOW_MISSING" ] && [ -z "$MISSING" ]; then
+  echo "REFUSED: the dispatch declared '$ALLOW_MISSING' may be missing and every platform in the family's set is on the release. The note would tell those users there is no build for them. Nothing was published."
+  exit 1
+fi
+
 DRAFT=$(printf '%s' "$RELEASE" | jq -r '.draft')
 if [ "$DRAFT" = "false" ]; then
   echo "publish-platforms: $TAG is already public; nothing to publish"
@@ -180,9 +205,10 @@ if [ "$DRAFT" = "false" ]; then
 fi
 
 if [ -n "$MISSING" ]; then
-  # A release may go public with a platform absent only when its own block says so. The block is written by
-  # annotate-platforms.sh from the same data, so this compares the page against the assets rather than
-  # trusting either the caller or the previous step.
+  # A release may go public with a platform absent only when the dispatcher declared that platform missing AND
+  # its own block says so. The block is written by annotate-platforms.sh from the same data, so this compares
+  # the page against the assets rather than trusting either the caller or the previous step; the declaration is
+  # what tells a real gap apart from a naming bug (see the route out, further down).
   BLOCK_MISSING=$(printf '%s' "$RELEASE" | python3 -c '
 import json, re, sys
 rel = json.load(sys.stdin)
@@ -214,6 +240,20 @@ print(" ".join(sorted(re.findall(r"^- \*\*([a-z]+): MISSING\*\*", m.group(1), re
   # release)" about a release carrying EON-Android-1.12.31.sha256, because the shared suffix list looks for
   # .apk.sha256 and that lane writes .sha256. A page that says a package is missing is not permission to publish
   # it; it is the reason to find out why. So this refuses, and names what it looked for and what it saw.
+  # THE ONE ROUTE OUT, AND IT IS A DECLARATION RATHER THAN A SENTENCE ON THE PAGE. --allow-missing names the
+  # platform the dispatcher knows it is not building. It publishes only when it names EXACTLY the platforms
+  # the assets lack: a declaration that is narrower or wider than the gap is a page that would describe a
+  # different release, so it refuses and says which of the two is wrong. Without the flag this is the same
+  # refusal it has been since 2026-12-19.
+  if [ -n "$ALLOW_MISSING" ]; then
+    ALLOW_NORM=$(printf '%s' "$ALLOW_MISSING" | tr ',' ' ' | tr ' ' '\n' | sed '/^$/d' | sort | tr '\n' ' ' | sed 's/ $//')
+    echo "  the dispatch declared these platforms may be missing: $ALLOW_NORM"
+    if [ "$ALLOW_NORM" != "$WANT" ]; then
+      echo "REFUSED: the dispatch declared '$ALLOW_NORM' may be missing and the release's own assets say '$WANT'. A declaration that does not match the gap is not permission to publish it. Nothing was published."
+      exit 1
+    fi
+    echo "PUBLISHING WITH $MISSING DECLARED MISSING: the dispatcher declared exactly the platforms the assets lack, the release's own platform set names them, and its note says so."
+  else
   LOOKFOR=$(printf '%s\n' "$SET" | sed -n 's/^LOOKFOR //p')
   HAVE=$(printf '%s\n' "$SET" | sed -n 's/^HAVE //p')
   echo "REFUSED: $TAG is missing $MISSING and its own block says so. Nothing was published."
@@ -222,7 +262,10 @@ print(" ".join(sorted(re.findall(r"^- \*\*([a-z]+): MISSING\*\*", m.group(1), re
   echo "  A naming mismatch and a real gap look the same from here. Fix the declaration in"
   echo "  tools/release/products.json (release_platforms.$FAMILY.assets) or the file the lane writes;"
   echo "  do not publish a page that says a package is missing."
+  echo "  If the gap is real and the dispatcher knows it - no mac runner was offered - pass --allow-missing $MISSING"
+  echo "  from that dispatch input, and the release publishes saying so."
   exit 1
+  fi
 fi
 
 if [ "$VERIFY" = "true" ]; then
@@ -237,9 +280,9 @@ fi
 # promote-release.sh reads when it is not given --repo, and the repository this script was told to publish
 # in is the one the guard must check.
 if [ "$LATEST" = "true" ]; then
-  GITHUB_REPOSITORY="$REPO" bash "$HERE/promote-release.sh" "$TAG" --latest || exit $?
+  GITHUB_REPOSITORY="$REPO" bash "$HERE/promote-release.sh" "$TAG" --latest ${ALLOW_MISSING:+--allow-missing "$ALLOW_MISSING"} || exit $?
 else
-  GITHUB_REPOSITORY="$REPO" bash "$HERE/promote-release.sh" "$TAG" || exit $?
+  GITHUB_REPOSITORY="$REPO" bash "$HERE/promote-release.sh" "$TAG" ${ALLOW_MISSING:+--allow-missing "$ALLOW_MISSING"} || exit $?
 fi
 STATE=$(gh release view "$TAG" --repo "$REPO" --json isDraft --jq '.isDraft')
 [ "$STATE" = "false" ] || { echo "FAIL: asked $REPO to publish $TAG and it still answers isDraft=$STATE"; exit 1; }

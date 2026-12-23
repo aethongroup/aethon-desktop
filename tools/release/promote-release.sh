@@ -29,9 +29,16 @@ TAG=""
 REPO="${GITHUB_REPOSITORY:-aethongroup/aethon-desktop}"
 DRY=false
 EXTRA=()
+# A platform the DISPATCHER declared missing, forwarded to the platform-set check below. promote-release.sh
+# is the second reader of that fact - it asks publish-platforms.sh --verify-only before it edits anything -
+# and it did not forward the declaration, so a release that publish-platforms.sh had just said it would
+# publish was refused by this script a line later, on the same evidence. Measured in the fixture before it
+# could be measured on ferry-v0.1.20.
+ALLOW_MISSING=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --repo) REPO="${2:?--repo needs OWNER/NAME}"; shift 2 ;;
+    --allow-missing) ALLOW_MISSING="${2:?--allow-missing needs a platform name}"; shift 2 ;;
     --draft=false) shift ;;                       # implied: this script IS the promote
     --dry-run) DRY=true; shift ;;                 # run every check, publish nothing
     *) if [ -z "$TAG" ] && [ "${1#-}" = "$1" ]; then TAG="$1"; else EXTRA+=("$1"); fi; shift ;;
@@ -61,7 +68,7 @@ fi
 # without publishing (--verify-only). So a promote now asks it first: a set that is incomplete, empty, or
 # unreadable is a refusal here rather than a hand edit that bypasses the only reader of that fact.
 rc=0
-bash "$HERE/publish-platforms.sh" "$TAG" --repo "$REPO" --verify-only || rc=$?
+bash "$HERE/publish-platforms.sh" "$TAG" --repo "$REPO" --verify-only ${ALLOW_MISSING:+--allow-missing "$ALLOW_MISSING"} || rc=$?
 if [ "$rc" -ne 0 ]; then
   echo "REFUSED: $TAG was not made public. The platform-set check above said no (exit $rc)."
   echo "  A release is published when it carries every platform its family builds, or when its own body says"

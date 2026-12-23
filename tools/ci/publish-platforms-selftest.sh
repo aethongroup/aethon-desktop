@@ -141,6 +141,22 @@ else
   bad=$((bad+1)); echo "SELF-TEST FAIL: the refusal did not name the suffixes and the files"; printf '%s\n' "$out" | sed 's/^/    /'
 fi
 
+# 2c. THE SAME RELEASE, WITH THE DISPATCHER DECLARING mac MISSING: it publishes. This pair is the whole rule -
+# the case above refuses the release and this one publishes it, and the only difference between them is the
+# flag. --allow-missing comes from a dispatch input, so it is a person saying "I know there is no mac build
+# for this cut", not a page saying "something is missing", which is what 2026-12-19 removed.
+run ferry-missing-declared "$st/r-stated.json" 0 "PUBLISHING WITH mac DECLARED MISSING" ferry-v0.1.15 --allow-missing mac
+grep -qE -- '(-F draft=false)' <<< "$(edits_of ferry-missing-declared)" && echo "PASS self-test: ferry-missing-declared published the release" \
+  || { bad=$((bad+1)); echo "SELF-TEST FAIL ferry-missing-declared: it said it would publish and did not"; }
+# ...and a declaration that names a platform the assets do not lack is refused, in both directions: narrower
+# than the gap, and about a gap that is not there at all.
+run ferry-declared-wrong-platform "$st/r-stated.json" 1 "does not match the gap" ferry-v0.1.15 --allow-missing linux
+[ -z "$(edits_of ferry-declared-wrong-platform)" ] && echo "PASS self-test: a declaration that does not match the gap published nothing" \
+  || { bad=$((bad+1)); echo "SELF-TEST FAIL ferry-declared-wrong-platform: it published on a declaration that did not match"; }
+# ...and the declaration does not replace the block: a page that carries no platform set still waits, because
+# the release has to SAY what it does not carry, not only have someone who knows.
+run ferry-declared-no-block "$st/r-missing.json" 3 "carries no platform set at all" ferry-v0.1.15 --allow-missing mac
+
 # 2b. one requirement, two accepted spellings: the eon-android lane writes EON-Android-<v>.sha256 while the
 # shared list looks for .apk.sha256, and before the declaration accepted both, a release carrying the file read
 # as absent and the page said "android: MISSING" about a package that was right there.
@@ -164,6 +180,14 @@ fi
 # 4. a complete release publishes
 mkrel "$st/r-full.json" true 'FERRY-x64.exe,FERRY-windows.sha256,latest.yml,FERRY-x86_64.AppImage,FERRY-amd64.deb,FERRY-linux.sha256,FERRY-x64.dmg,FERRY-arm64.dmg,FERRY-mac.sha256,FERRY.apk,FERRY.apk.sha256' ''
 run ferry-complete "$st/r-full.json" 0 "published ferry-v0.1.15" ferry-v0.1.15
+
+# 4b. the same declaration on a release that is COMPLETE: refused, because the note would tell those users
+# there is no build for them when there is one. The declaration is about a gap, and a gap that is not there
+# makes it a wrong page rather than a harmless extra.
+mkrel "$st/r-full2.json" true 'FERRY-x64.exe,FERRY-windows.sha256,latest.yml,FERRY-x86_64.AppImage,FERRY-amd64.deb,FERRY-linux.sha256,FERRY-x64.dmg,FERRY-arm64.dmg,FERRY-mac.sha256,FERRY.apk,FERRY.apk.sha256' ''
+run ferry-declared-nothing-missing "$st/r-full2.json" 1 "every platform in the family's set is on the release" ferry-v0.1.15 --allow-missing mac
+[ -z "$(edits_of ferry-declared-nothing-missing)" ] && echo "PASS self-test: a declaration about a gap that is not there published nothing" \
+  || { bad=$((bad+1)); echo "SELF-TEST FAIL ferry-declared-nothing-missing: it published a note telling mac users there is no build"; }
 
 # 5. an android-only family: its own line says android alone, so an apk is complete
 mkrel "$st/r-android.json" true 'Almahdy-Android-1.0.25-release.apk,Almahdy-Android-1.0.25-release.apk.sha256' ''
@@ -244,7 +268,7 @@ mkrel "$st/r-forgemac-shared.json" true 'FORGE-macOS-arm64.dmg,FORGE-macOS-x64.d
 run forgemac-shared-suffix "$st/r-forgemac-shared.json" 3 "missing: mac" forge-mac-v1.0.18
 
 if [ "$bad" -eq 0 ]; then
-  echo "SELF-TEST PASS: $n cases - the two CORTEX android families publish on an apk and its digest and are refused without the digest; a release missing a platform its family builds for does not publish and names the platform; the same release is refused when its own block says a platform is missing, and the refusal names the suffix it looked for beside the files the release carries; a family that accepts two spellings of its checksum publishes on either; a stale block is refused and prints what the page says beside what the assets say; a complete release publishes; an android-only family publishes on its apk; an undeclared family is refused rather than guessed; --verify-only writes nothing; an already-public release is left alone; and an asset with the right name and no bytes keeps the release a draft, naming the file, while the same file with bytes publishes; --latest reaches the publish only when it is asked for; a web family publishes on a zip and a tarball; and a family whose own suffix map is the only one that describes it publishes under that map and is refused under the shared one"
+  echo "SELF-TEST PASS: $n cases - a release missing a platform publishes when the dispatch declared exactly that platform missing and is refused without the declaration, refused on a declaration that does not match the gap, refused on a declaration about a gap that is not there, and still waits when its page carries no platform set; the two CORTEX android families publish on an apk and its digest and are refused without the digest; a release missing a platform its family builds for does not publish and names the platform; the same release is refused when its own block says a platform is missing, and the refusal names the suffix it looked for beside the files the release carries; a family that accepts two spellings of its checksum publishes on either; a stale block is refused and prints what the page says beside what the assets say; a complete release publishes; an android-only family publishes on its apk; an undeclared family is refused rather than guessed; --verify-only writes nothing; an already-public release is left alone; and an asset with the right name and no bytes keeps the release a draft, naming the file, while the same file with bytes publishes; --latest reaches the publish only when it is asked for; a web family publishes on a zip and a tarball; and a family whose own suffix map is the only one that describes it publishes under that map and is refused under the shared one"
   exit 0
 fi
 echo "SELF-TEST FAILED: $bad of $n cases did not behave"

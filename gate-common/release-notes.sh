@@ -534,8 +534,15 @@ EOF_NAMES
 }
 
 cmd_missing() {
-  local product version platform others base prev
+  local product version platform others base prev ownsentence
   product="${1:-}"; version="${2:-}"; platform="${3:-}"
+  # THE DISPATCHER'S OWN SENTENCE, WHEN IT GAVE ONE. A caller that knows WHY the platform is absent - no Intel
+  # runner was offered - says it in one sentence, and that sentence replaces the generated one rather than
+  # being appended after it. FERRY 0.1.20's note carried both, and they disagreed about the same fact: "The
+  # macOS build for 0.1.20 did not publish" and then "macOS was not built for this cut". The first was true and
+  # the second was the reason, and a reader got two claims where there was one fact. The feed checks below
+  # still run, so a supplied sentence cannot paper over a feed that already names this version for mac.
+  ownsentence="${6:-}"
   # The platforms this release does carry. "derive" reads them from the release's own assets; a phrase
   # is used as given and doubles as the fallback when the assets cannot be read.
   others="${4:-Windows, Linux and Android}"
@@ -571,6 +578,10 @@ cmd_missing() {
   [ "$prev" != "$version" ] || { echo "FAIL: the feed already names $product $platform at $version, so a note saying that build did not publish would be false" >&2; return 1; }
   # One platform is singular: "Linux are 0.1.14" is the sentence a derivation with a single asset
   # would otherwise write.
+  if [ -n "$ownsentence" ]; then
+    printf '%s' "$ownsentence"
+    return 0
+  fi
   local verb="are"
   case "$others" in
     *,*|*" and "*) ;;
@@ -608,6 +619,26 @@ if [ "${1:-}" = "--self-test" ]; then
   st_run caller-supplied-list "file://$st/feed" 1.12.16 mac 0 \
     'Windows and Linux are 1.12.16.' 'Windows and Linux'
   st_run feed-names-no-mac "file://$st/empty" 1.12.16 mac 1 'names no mac version'
+  # A DISPATCHER THAT SAYS WHY: its sentence replaces the generated one rather than following it, so the note
+  # carries one claim about one fact. FERRY 0.1.20 carried both - "did not publish, so macOS stays on 0.1.19"
+  # and "was not built for this cut: no Intel runner was offered" - and a reader had to reconcile them.
+  own='macOS was not built for this cut: no Intel runner was offered, so this release carries Windows and Linux only.'
+  out=$(FEED_BASE="file://$st/feed" bash "$0" missing eon 1.12.16 mac 'Windows and Linux' '' "$own" 2>&1) && rc=0 || rc=$?
+  n=$((n+1))
+  if [ "$rc" = 0 ] && [ "$out" = "$own" ]; then
+    echo "PASS self-test: own-sentence-replaces-the-generated-one -> exit 0, and the note carries only the caller's sentence"
+  else
+    bad=$((bad+1)); echo "SELF-TEST FAIL own-sentence-replaces-the-generated-one: exit $rc, and it said: $out"
+  fi
+  # ...and a supplied sentence is still refused when the feed already names this version for mac: the feed
+  # check runs before the sentence is chosen, so a caller cannot talk its way past a false claim.
+  out=$(FEED_BASE="file://$st/feed" bash "$0" missing eon 1.12.14 mac 'Windows and Linux' '' "$own" 2>&1) && rc=0 || rc=$?
+  n=$((n+1))
+  if [ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'would be false'; then
+    echo "PASS self-test: own-sentence-cannot-skip-the-feed-check -> exit 1, and it said why"
+  else
+    bad=$((bad+1)); echo "SELF-TEST FAIL own-sentence-cannot-skip-the-feed-check: exit $rc, and it said: $out"
+  fi
   # The two facts that must not be confused. A product that has never shipped mac has no version to
   # point at, so a caller that knows that supplies the sentence and it is used verbatim...
   out=$(FEED_BASE="file://$st/empty" bash "$0" missing eon 1.12.16 mac "Windows and Linux" \
