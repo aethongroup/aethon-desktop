@@ -18,6 +18,7 @@
 // splash_icon from the icon-512 this writes, so the two are the same drawing by construction.
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
 import { createHash } from "node:crypto";
+import { productIcons } from "../brand/icon-set.mjs";
 import { dirname, join } from "node:path";
 
 const ROOT = process.cwd();
@@ -41,17 +42,21 @@ function fail(msg) {
   process.exit(1);
 }
 
+/* THE ICONS ARE THE BRAND SET, AND THIS TOOL WAS STILL READING THE COPY OF THEM.
+ *
+ * Until 2026-12-22 ident-console/src/063-console_default.mjs held a `var ICONS = {...}` of four base64 PNGs.
+ * 2ed67f50a ("the icons are the brand set, read at build time") replaced it with tools/brand/icon-set.mjs, and
+ * this tool kept looking for the block that commit removed. From that commit on it could only ever fail, and on
+ * 2026-12-23 it failed IDENT's Android cut at "The marks are the console's own, not copies somebody made once":
+ * "063-console_default.mjs has no 'var ICONS = {'". The source moved; the reader did not. Reading an embedded
+ * copy here would also be the second master that tools/ci/console-icons-from-brand.test.mjs exists to prevent,
+ * so the set is read the way the console build reads it. */
 function iconsMap() {
-  const src = readFileSync(ICONS_SRC, "utf8");
-  const start = src.indexOf("var ICONS = {");
-  if (start < 0) fail(`${ICONS_SRC} has no 'var ICONS = {' - the marks are not where this tool reads them`);
-  const end = src.indexOf("};", start);
-  if (end < 0) fail(`${ICONS_SRC}: the ICONS map is not closed; refusing to guess where it ends`);
-  const body = src.slice(start, end);
-  const out = new Map();
-  for (const m of body.matchAll(/"([a-z0-9-]+)"\s*:\s*"([A-Za-z0-9+/=]+)"/g)) out.set(m[1], m[2]);
-  if (!out.size) fail(`${ICONS_SRC}: the ICONS map parsed to nothing, so nothing can be written from it`);
-  return out;
+  try {
+    return new Map(Object.entries(productIcons("sentrix", ROOT)));
+  } catch (e) {
+    fail(`the brand set could not be read (${String((e && e.message) || e).slice(0, 200)}), so the payload marks were not compared`);
+  }
 }
 
 function markB64() {
@@ -69,7 +74,7 @@ function wanted() {
   const files = new Map();
   for (const [key, name] of FROM_ICONS) {
     const b64 = icons.get(key);
-    if (!b64) fail(`${ICONS_SRC} has no "${key}" in ICONS, so ${name} cannot be written from it`);
+    if (!b64) fail(`the brand set has no "${key}", so ${name} cannot be written from it`);
     files.set(name, Buffer.from(b64, "base64"));
   }
   for (const name of FROM_MARK) files.set(name, Buffer.from(mark, "base64"));
@@ -97,7 +102,7 @@ if (mode === "--write") {
     writeFileSync(p, buf);
     console.log(`${name}: ${before === sha(buf) ? "already the console's" : "written from the console source"} (${buf.length} bytes)`);
   }
-  console.log(`PASS: ${files.size} payload icon(s) come from ${ICONS_SRC.replace(ROOT + "/", "")} and ${MARK_SRC.replace(ROOT + "/", "")}`);
+  console.log(`PASS: ${files.size} payload icon(s) come from the brand set (brand/icons/sentrix) and ${MARK_SRC.replace(ROOT + "/", "")}`);
   process.exit(0);
 }
 
