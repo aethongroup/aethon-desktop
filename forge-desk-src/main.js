@@ -289,7 +289,14 @@ function sha256File(file) {
 
 ipcMain.handle('update:check', () => updateCheck());
 
-ipcMain.handle('update:apply', async () => {
+// ONE PRESS, ONE HANDOFF. Measured 2026-12-22 (run 51202534565): one Enter on Update now wrote "downloading"
+// twice 3 ms apart, verified the same bytes twice, and started two apply-update commands over the same install
+// directory; the mouse row 51192799975 did it three times. Nothing refused the second caller, because a second
+// caller is not a second person. Two installers racing over one directory is how a machine ends up with a
+// half-replaced install and an app that comes back on the old build - that run's newest start line said 1.0.56
+// while 1.0.57 was on disk. So the first call owns the work, and a call that arrives while it is running is
+// joined to it and written down, rather than starting a second download and a second install.
+async function applyUpdateNow() {
   const info = await updateCheck({ manual: true });
   if (!info.available) return {ok: false, reason: 'none'};
   const name = (info.file || 'aethon-update').replace(/[^\w.\-]/g, '_');
@@ -380,6 +387,16 @@ ipcMain.handle('update:apply', async () => {
     forgeUpdateLog('the update did not apply: ' + m);
     return {ok: false, reason: m};
   }
+}
+
+let applyInFlight = null;
+ipcMain.handle('update:apply', () => {
+  if (applyInFlight) {
+    forgeUpdateLog('a second update:apply arrived while an update was already running; joined it instead of downloading the installer again');
+    return applyInFlight;
+  }
+  applyInFlight = applyUpdateNow().finally(() => { applyInFlight = null; });
+  return applyInFlight;
 });
 
 app.whenReady().then(() => {
