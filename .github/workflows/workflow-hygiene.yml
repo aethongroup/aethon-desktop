@@ -435,6 +435,11 @@ jobs:
       # block is still refused. Only the first would let the rule stop catching the silence it was written for.
       - name: A declared gap writes the platform set, and a silent gap is still refused
         run: bash tools/ci/allow-missing-platform-set.test.sh
+      # A MISSING MAC LEG OWES A REASON, AND NEVER SILENCE. Drives the workflow's own note function through
+      # skipped, failed, cancelled and unreadable, and asserts each names its cause and the last version that
+      # carried a Mac download.
+      - name: A missing macOS leg says why, in the run's own words
+        run: bash tools/ci/mac-unrun-note.test.sh
 
   release-atomicity:
     # A release must not be public while an asset is still being written: `gh release create <tag> <files>` creates

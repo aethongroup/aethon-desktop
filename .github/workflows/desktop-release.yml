@@ -2274,8 +2274,36 @@ jobs:
             # waiver applies: the release body says which platform is missing and why in plain words, and a
             # row goes red so it is tracked rather than forgotten. The red row is this annotation; the words
             # are MAC_UNRUN_NOTE, which the note generator writes into the body and the feed.
-            MAC_UNRUN_NOTE="${MAC_UNRUN_NOTE:-GitHub never gave this build a macOS machine: the macOS leg ended '$MAC_RESULT' with no runner, so this version has no Mac download yet. The Mac download for the previous version is still there and still works.}"
+          # THE REASON COMES FROM THE RUN, NOT FROM A SENTENCE SOMEBODY HAS TO REMEMBER TO PASS. Four
+          # products sat with "incomplete: mac" and no reason at all - cortex stopped dispatching its mac lane
+          # after 5.162.21, lucid's has failed since 12-07, alhayat-room has seven cuts with no dmg - because
+          # mac_unrun_note is an input and every caller left it empty. A body that says a download "appears
+          # when it lands" seven cuts in a row is the same defect: it promises instead of explaining.
+          #
+          # A function because the note is owed on BOTH paths: the one where the leg ran and ended badly, and
+          # the one where a dispatch declared mac missing and the leg never ran at all. Two copies of this
+          # sentence would drift, and the second copy is always the one nobody updates.
+          mac_unrun_note() {
+            [ -n "${MAC_UNRUN_NOTE:-}" ] && return 0
+            case "${MAC_RESULT:-}" in
+              skipped) MAC_WHY="its leg was not dispatched for this cut" ;;
+              failure) MAC_WHY="its leg ran and failed (conclusion 'failure')" ;;
+              ''|null) MAC_WHY="the run does not say what happened to it" ;;
+              *) MAC_WHY="the macOS leg ended '$MAC_RESULT'" ;;
+            esac
+            MAC_LAST=$(curl -sS -m 20 "${FEED_BASE:-https://datum-dl.pages.dev}/versions.json?cb=$(date +%s)" 2>/dev/null \
+              | jq -r --arg p "${SLUG:-}" '.products[$p].platforms.mac.version // empty' 2>/dev/null || true)
+            if [ -n "${MAC_LAST:-}" ]; then
+              MAC_TAIL="The last version that carried a Mac download is $MAC_LAST, and it is still there."
+            else
+              MAC_TAIL="The feed names no Mac download for this product, so whether an earlier one exists could not be established."
+            fi
+            MAC_UNRUN_NOTE="macOS was not built for this release: $MAC_WHY. $MAC_TAIL"
             export MAC_UNRUN_NOTE
+            echo "the macOS note this release will carry: $MAC_UNRUN_NOTE"
+            return 0
+          }
+            mac_unrun_note
             echo "::error::macOS is missing from $TAG for an infrastructure reason ('$MAC_RESULT', no runner), not a build failure. The release publishes with that hole named in its body and in the feed, and this row is red so it is tracked."
             ALLOW=mac
             OTHERS_PHRASE="${OTHERS_PHRASE:-Windows and Linux}"
@@ -2285,6 +2313,10 @@ jobs:
             ''|mac) ;;
             *) echo "FAIL: allow_missing is '$ALLOW'; the only platform this release note can describe as missing is mac, so nothing else may be declared missing"; exit 1 ;;
           esac
+          # A DECLARED GAP OWES THE SAME SENTENCE AS A MISSING RUNNER. A dispatch with allow_missing=mac never
+          # enters the branch above, so without this the release publishes with mac absent and no reason - which
+          # is the state four products are in today. The function reads the run and the feed and writes the note.
+          if [ "$ALLOW" = "mac" ]; then mac_unrun_note; fi
           # The phrase default belongs to the waiver, not to the branch that happens to set the flag. A run
           # dispatched with allow_missing=mac skips the auto branch above, so OTHERS_PHRASE stayed empty and
           # the guard further down refused the release with "allow_missing=mac needs others_phrase" - a
