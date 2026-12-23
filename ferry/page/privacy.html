@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en" dir="ltr" class="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark light">
+<title>Privacy · FERRY by DATUM</title>
+<link rel="stylesheet" href="doc.css">
+<script>(function(){var m='system';try{m=localStorage.getItem('ferry.mode')||'system'}catch(e){}
+var dark=m==='dark'||(m==='system'&&!(window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)').matches));
+document.documentElement.className=dark?'dark':'light';})();</script>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <a class="brand" href="/">
+      <svg viewBox="0 0 120 120" width="22" height="22" aria-hidden="true"><path d="M30 44 L54 68 L30 92" fill="none" stroke="currentColor" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/><path d="M90 44 L66 68 L90 92" fill="none" stroke="currentColor" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      FERRY by DATUM
+    </a>
+    <span class="langswitch"><a href="privacy.ar.html" lang="ar" dir="rtl">العربية</a></span>
+  </div>
+
+  <div class="card">
+    <h1>Privacy</h1>
+    <p class="sub">FERRY is a file transfer app that runs entirely on your own devices. This page says exactly what it does with your files and your data.</p>
+
+    <h2>Nothing leaves your network</h2>
+    <p>FERRY works over the local network: your phone's hotspot, or the Wi-Fi you and the other device are both on. The app has no internet connection of its own, no server in the cloud, and no way to send your files anywhere else. There is nothing to sign up for and no account to link.</p>
+    <p>Every file you transfer goes from one of your devices directly to the other, over that local link. Nobody in between sees it.</p>
+
+    <h2>No tracking, no analytics</h2>
+    <p>FERRY does not collect usage statistics, crash reports, device identifiers or advertising data. It makes no network request to any server other than the device you are transferring with. The page has no external fonts, no external scripts, no cookies set by anyone else, and no third-party code at all.</p>
+
+    <h2>What is stored, and where</h2>
+    <ul>
+      <li><strong>Files you send</strong> are written to a FERRY folder on the receiving device: <code>inbox</code> for files that arrived from a browser, <code>share</code> for files the device itself offered.</li>
+      <li><strong>Partially sent files</strong> stay in a <code>parts</code> folder until the transfer finishes or you cancel it. Cancelling deletes them.</li>
+      <li><strong>Your settings</strong> (language and light/dark mode) are kept in the browser's own local storage on your device. They never leave it.</li>
+      <li><strong>Nothing else.</strong> No history of what you transferred is uploaded anywhere. The list you see in the app is read from those folders on your own device.</li>
+    </ul>
+
+    <h2>Who can open the page</h2>
+    <p>While FERRY is running, any device on the same network can open its address in a browser. That is the point of the app, and it is also the limit you should know about: treat the hotspot as the boundary. Use a password on your hotspot, and stop FERRY when you are finished with it. Anyone who can reach the address can send you files and download the files you have offered.</p>
+
+    <h2>Permissions</h2>
+    <p>The Android app asks for network access so it can run the local server, and for a foreground service so the transfer survives the screen going off. It asks for files only when you pick them yourself. It does not read your storage on its own.</p>
+
+    <h2>Children</h2>
+    <p>FERRY is a general-purpose tool with no accounts, no advertising and no data collection. It is not directed at children and collects nothing from anyone.</p>
+
+    <h2>Changes</h2>
+    <p>If this policy changes, the new text ships with the app version it belongs to, and the version is printed on the app's own screen. There is no email to send because there is no account.</p>
+
+    <p class="note">FERRY by DATUM. This page is part of the app: it is served from the same local address as the app itself, so it works with no internet at all.</p>
+  </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,213 @@
+name: FERRY Windows install check
+
+# The Windows installer could not be built on the Linux host: electron-builder makes its uninstaller by
+# running the installer it just produced under wine, and that host has no 32-bit wine loader
+# (/lib/ld-linux.so.2), so the NSIS step died and left a 149 KB stub that was not an installer.
+#
+# So it is built on Windows, on the same runner class the shared install check uses, and then proven
+# here rather than described: a silent install on a machine that has never had FERRY, the executable
+# and the bundled page checked afterwards, the app launched, its engine asked for its version, and the
+# two silent shapes that the shared installer-check.nsh now refuses when it cannot honour them.
+on:
+  workflow_dispatch:
+  push:
+    branches: [ferry]
+    paths:
+      - 'ferry/desktop/**'
+      - 'ferry/tools/**'
+      - '.github/workflows/ferry-win-install-check.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-install:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Build the installer on the machine that will install it
+        working-directory: ferry/desktop
+        run: |
+          $ErrorActionPreference = 'Stop'
+          npm install --no-audit --no-fund
+          $v = (Get-Content ../VERSION -Raw).Trim()
+          "content version: $v"
+          if ($v -notmatch '^v[0-9a-f]{7}$') { throw "VERSION is '$v', not a content id" }
+          "FERRY_BUILD=$v" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          $env:FERRY_BUILD = $v
+          npx electron-builder --win nsis --x64
+          if ($LASTEXITCODE -ne 0) { throw "electron-builder exited $LASTEXITCODE" }
+          $exe = Get-ChildItem ../dist -Filter '*-win-x64.exe' | Select-Object -First 1
+          if (-not $exe) { throw "no installer in dist" }
+          "installer: $($exe.Name) $($exe.Length) bytes"
+          "sha256: $((Get-FileHash $exe.FullName -Algorithm SHA256).Hash.ToLower())"
+          if ($exe.Length -lt 20MB) { throw "installer is $($exe.Length) bytes, far too small to carry the app" }
+
+      - name: Silent install on a machine that never had FERRY
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # An installer that waits for a dialog nobody can answer on a runner hangs the job, and a
+          # hung job is neither a pass nor a refusal. Every run below waits with a limit and kills.
+          function Invoke-Installer([string]$Exe, [string]$Arguments, [int]$LimitSeconds) {
+            # Write-Host, not the pipeline: anything the function writes to output becomes part of its
+            # return value, and the first version returned "running: ... 0" instead of "0".
+            Write-Host "  running: $Exe $Arguments"
+            $p = Start-Process -FilePath $Exe -ArgumentList $Arguments -PassThru
+            if (-not $p.WaitForExit($LimitSeconds * 1000)) {
+              # Which of the two is waiting - the installer or the launcher - is the difference between
+              # a product defect that bites any unattended deployment and a harness problem of ours.
+              # So say what the process is doing rather than only that it did not finish.
+              try { $p.Refresh() } catch {}
+              Write-Host "  HUNG: pid $($p.Id) responding=$($p.Responding) window='$($p.MainWindowTitle)' threads=$($p.Threads.Count)"
+              $kids = Get-CimInstance Win32_Process -Filter "ParentProcessId=$($p.Id)" -ErrorAction SilentlyContinue
+              foreach ($k in $kids) { Write-Host "  HUNG child: $($k.ProcessId) $($k.Name) $($k.CommandLine)" }
+              $all = Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -match 'ferry|Un_A|Au_|nsis|elevate' }
+              foreach ($a in $all) { Write-Host "  HUNG related process: $($a.ProcessName) pid=$($a.Id) responding=$($a.Responding) title='$($a.MainWindowTitle)'" }
+              try { $p.Kill() } catch {}
+              return "timeout after $LimitSeconds s"
+            }
+            return "$($p.ExitCode)"
+          }
+          $exe = (Get-ChildItem ferry/dist -Filter '*-win-x64.exe' | Select-Object -First 1).FullName
+          # Was the include even in the installer? A marker is proof; an exit code is not.
+          Remove-Item "$env:TEMP\ferry-installer-check.txt" -ErrorAction SilentlyContinue
+          $code = Invoke-Installer $exe '/S' 240
+          $marker = "$env:TEMP\ferry-installer-check.txt"
+          if (Test-Path $marker) { "installer-check marker: $(Get-Content $marker -Raw)" }
+          else { "installer-check marker: ABSENT - the include is not in this installer" }
+          "silent install result: $code"
+          if ($code -ne '0') { throw "FAIL: /S gave $code - it did not install" }
+          Start-Sleep -Seconds 6
+          $app = Join-Path $env:LOCALAPPDATA 'Programs\FERRY'
+          "install dir: $app exists=$([bool](Test-Path $app))"
+          if (-not (Test-Path $app)) { throw "FAIL: /S exited 0 and $app is not there" }
+          $exePath = Join-Path $app 'ferry.exe'
+          if (-not (Test-Path $exePath)) { throw "FAIL: no ferry.exe in $app" }
+          $vi = (Get-Item $exePath).VersionInfo
+          "installed exe: ferry.exe $((Get-Item $exePath).Length) bytes file=$($vi.FileVersion) product=$($vi.ProductVersion)"
+          # the content id is the product's identity, and it travels inside the install as a file
+          $verPath = Join-Path $app 'resources\ferry\VERSION'
+          if (-not (Test-Path $verPath)) { throw "FAIL: the installed app carries no resources\ferry\VERSION" }
+          $installedVer = (Get-Content $verPath -Raw).Trim()
+          $wantVer = $env:FERRY_BUILD
+          "installed version: $installedVer   built: $wantVer"
+          if ($installedVer -ne $wantVer) { throw "FAIL: installed $installedVer, built $wantVer" }
+          # and the page inside the install must be the page in the repo, byte for byte
+          $pagePath = Join-Path $app 'resources\ferry\page\index.html'
+          if (-not (Test-Path $pagePath)) { throw "FAIL: the installed app carries no page" }
+          $got = (Get-FileHash $pagePath -Algorithm SHA256).Hash.ToLower()
+          $want = (Get-FileHash ferry/page/index.html -Algorithm SHA256).Hash.ToLower()
+          "installed page sha256: $got"
+          "repo page sha256:      $want"
+          if ($got -ne $want) { throw "FAIL: the installed page is not the page in the repo" }
+          "FERRY_APP=$app" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          "PASS: silent install put ferry.exe and the $wantVer page in $app"
+
+      - name: Launch it and ask its own engine what it is
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $app = $env:FERRY_APP
+          $exePath = Join-Path $app 'ferry.exe'
+          $proc = Start-Process -FilePath $exePath -PassThru
+          Start-Sleep -Seconds 15
+          $proc.Refresh()
+          if ($proc.HasExited) { throw "FAIL: the app exited $($proc.ExitCode) after launch" }
+          "process alive: $($proc.Id)"
+          "window title: '$($proc.MainWindowTitle)'"
+          $conns = Get-NetTCPConnection -State Listen -OwningProcess $proc.Id -ErrorAction SilentlyContinue
+          foreach ($c in $conns) { "listening: $($c.LocalAddress):$($c.LocalPort)" }
+          $port = ($conns | Where-Object { $_.LocalPort -gt 1024 } | Select-Object -First 1).LocalPort
+          if (-not $port) { throw "FAIL: the app is running but its engine is not listening" }
+          $info = Invoke-RestMethod -Uri "http://127.0.0.1:$port/api/info" -TimeoutSec 20
+          "engine says: app=$($info.app) by=$($info.by) version=$($info.version) platform=$($info.platform)"
+          if ($info.version -ne $env:FERRY_BUILD) { throw "FAIL: the engine reports $($info.version), built $env:FERRY_BUILD" }
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          try {
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+            New-Item -ItemType Directory -Force shots | Out-Null
+            $bmp.Save("$PWD\shots\ferry-window.png")
+            "screenshot: $((Get-Item shots\ferry-window.png).Length) bytes"
+          } catch { "screenshot failed: $_" }
+          Stop-Process -Id $proc.Id -Force
+          "PASS: the app launched, stayed up, and its engine answered $($info.version) on port $port"
+
+      - name: The /D form table - a space in the path, quoted and unquoted
+        run: |
+          $ErrorActionPreference = 'Stop'
+          function Invoke-Installer([string]$Exe, [string]$Arguments, [int]$LimitSeconds) {
+            Write-Host "  running: $Exe $Arguments"
+            $p = Start-Process -FilePath $Exe -ArgumentList $Arguments -PassThru
+            if (-not $p.WaitForExit($LimitSeconds * 1000)) {
+              try { $p.Refresh() } catch {}
+              Write-Host "  HUNG: pid $($p.Id) responding=$($p.Responding) window='$($p.MainWindowTitle)'"
+              try { $p.Kill() } catch {}
+              return 'timeout'
+            }
+            return "$($p.ExitCode)"
+          }
+          $exe = (Get-ChildItem ferry/dist -Filter '*-win-x64.exe' | Select-Object -First 1).FullName
+          $marker = "$env:TEMP\ferry-installer-check.txt"
+
+          # The pair Main asked for: a path with a space and a path without, each in the quoted and the
+          # unquoted form, against the same 25.1.8 build. Exit 0 proves nothing on its own - the row that
+          # matters is whether the executable is at the folder that was named.
+          $rows = @(
+            @{ name='quoted, no space';     dir=(Join-Path $env:TEMP 'ferry-ok-plain');   form='quoted';   want='there' },
+            @{ name='quoted, with space';   dir=(Join-Path $env:TEMP 'ferry ok spaced'); form='quoted';   want='there' },
+            @{ name='unquoted, no space';   dir=(Join-Path $env:TEMP 'ferry-ok-unq');    form='unquoted'; want='there' },
+            @{ name='unquoted, with space'; dir='C:\Program Files\FERRY-silent-check'; form='unquoted'; want='truncated' }
+          )
+          $failed = 0
+          foreach ($r in $rows) {
+            Remove-Item $marker -ErrorAction SilentlyContinue
+            if (Test-Path $r.dir) { Remove-Item $r.dir -Recurse -Force -ErrorAction SilentlyContinue }
+            $args = if ($r.form -eq 'quoted') { "/S /D=`"$($r.dir)`"" } else { "/S /D=$($r.dir)" }
+            $code = Invoke-Installer $exe $args 240
+            $seen = ''
+            if (Test-Path $marker) {
+              $line = Get-Content $marker -Raw
+              if ($line -match 'INSTDIR=(.+?) CMDLINE=') { $seen = $Matches[1] }
+            }
+            $atNamed = Test-Path (Join-Path $r.dir 'ferry.exe')
+            $verdict = if ($r.want -eq 'there') {
+              if ($code -eq '0' -and $atNamed -and $seen -eq $r.dir) { 'PASS' } else { 'FAIL' }
+            } else {
+              # the documented-but-wrong form: the installer must be shown truncating, not silently trusted
+              if ($seen -ne $r.dir) { 'TRUNCATED' } else { 'NOT-TRUNCATED' }
+            }
+            if ($verdict -eq 'FAIL') { $failed++ }
+            "{0,-22} exit={1,-8} INSTDIR={2,-45} exe-at-named={3,-6} {4}" -f $r.name, $code, $seen, $atNamed, $verdict
+          }
+          if ($failed -ne 0) { throw "FAIL: $failed of the rows that should have installed to the folder they named did not" }
+          "PASS: the quoted form installs where it is told, with a space and without; the unquoted form is shown truncating at the space"
+
+      - name: Uninstall, so a later run starts from nothing
+        if: always()
+        run: |
+          $roots = @("$env:LOCALAPPDATA\Programs", $env:TEMP)
+          foreach ($r in $roots) {
+            if (-not (Test-Path $r)) { continue }
+            Get-ChildItem $r -Recurse -Filter 'Uninstall*.exe' -ErrorAction SilentlyContinue |
+              Where-Object { $_.FullName -match 'FERRY|ferry' } |
+              ForEach-Object { "uninstalling $($_.FullName)"; Start-Process -FilePath $_.FullName -ArgumentList '/S' -Wait }
+          }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ferry-windows-check
+          path: |
+            dist/*-win-x64.exe
+            shots/

@@ -1,0 +1,857 @@
+{
+ "generated": "tools/i18n/gen-lang-names.mjs",
+ "cldr": "cldr-localenames-full@49.0.0",
+ "note": "One entry per base language tag any picker in this repo offers. source \"cldr\" means the name came from that language's own CLDR locale data, so a native name that equals the English exonym is CLDR saying the two are the same word. source \"exception\" means CLDR has no self-entry and the name is hand-entered with a reference in lang-name-exceptions.json.",
+ "names": {
+  "af": {
+   "native": "Afrikaans",
+   "en": "Afrikaans",
+   "same": true,
+   "source": "cldr",
+   "locale": "af"
+  },
+  "am": {
+   "native": "አማርኛ",
+   "en": "Amharic",
+   "same": false,
+   "source": "cldr",
+   "locale": "am"
+  },
+  "ar": {
+   "native": "العربية",
+   "en": "Arabic",
+   "same": false,
+   "source": "cldr",
+   "locale": "ar"
+  },
+  "az": {
+   "native": "azərbaycan",
+   "en": "Azerbaijani",
+   "same": false,
+   "source": "cldr",
+   "locale": "az"
+  },
+  "be": {
+   "native": "беларуская",
+   "en": "Belarusian",
+   "same": false,
+   "source": "cldr",
+   "locale": "be"
+  },
+  "bg": {
+   "native": "български",
+   "en": "Bulgarian",
+   "same": false,
+   "source": "cldr",
+   "locale": "bg"
+  },
+  "bn": {
+   "native": "বাংলা",
+   "en": "Bangla",
+   "same": false,
+   "source": "cldr",
+   "locale": "bn"
+  },
+  "bs": {
+   "native": "bosanski",
+   "en": "Bosnian",
+   "same": false,
+   "source": "cldr",
+   "locale": "bs"
+  },
+  "ca": {
+   "native": "català",
+   "en": "Catalan",
+   "same": false,
+   "source": "cldr",
+   "locale": "ca"
+  },
+  "ceb": {
+   "native": "Cebuano",
+   "en": "Cebuano",
+   "same": true,
+   "source": "cldr",
+   "locale": "ceb"
+  },
+  "co": {
+   "native": "Corsu",
+   "en": "Corsican",
+   "same": false,
+   "source": "exception",
+   "note": "CLDR 49 ships no `co` locale. Reference: co.wikipedia.org article \"Lingua corsa\" (retrieved 2026-12-10); \"Corsu\" is the adjective form pickers use as the language label."
+  },
+  "cs": {
+   "native": "čeština",
+   "en": "Czech",
+   "same": false,
+   "source": "cldr",
+   "locale": "cs"
+  },
+  "cy": {
+   "native": "Cymraeg",
+   "en": "Welsh",
+   "same": false,
+   "source": "cldr",
+   "locale": "cy"
+  },
+  "da": {
+   "native": "dansk",
+   "en": "Danish",
+   "same": false,
+   "source": "cldr",
+   "locale": "da"
+  },
+  "de": {
+   "native": "Deutsch",
+   "en": "German",
+   "same": false,
+   "source": "cldr",
+   "locale": "de"
+  },
+  "el": {
+   "native": "Ελληνικά",
+   "en": "Greek",
+   "same": false,
+   "source": "cldr",
+   "locale": "el"
+  },
+  "en": {
+   "native": "English",
+   "en": "English",
+   "same": true,
+   "source": "cldr",
+   "locale": "en"
+  },
+  "eo": {
+   "native": "Esperanto",
+   "en": "Esperanto",
+   "same": true,
+   "source": "cldr",
+   "locale": "eo"
+  },
+  "es": {
+   "native": "español",
+   "en": "Spanish",
+   "same": false,
+   "source": "cldr",
+   "locale": "es"
+  },
+  "et": {
+   "native": "eesti",
+   "en": "Estonian",
+   "same": false,
+   "source": "cldr",
+   "locale": "et"
+  },
+  "eu": {
+   "native": "euskara",
+   "en": "Basque",
+   "same": false,
+   "source": "cldr",
+   "locale": "eu"
+  },
+  "fa": {
+   "native": "فارسی",
+   "en": "Persian",
+   "same": false,
+   "source": "cldr",
+   "locale": "fa"
+  },
+  "fi": {
+   "native": "suomi",
+   "en": "Finnish",
+   "same": false,
+   "source": "cldr",
+   "locale": "fi"
+  },
+  "fil": {
+   "native": "Filipino",
+   "en": "Filipino",
+   "same": true,
+   "source": "cldr",
+   "locale": "fil"
+  },
+  "fr": {
+   "native": "français",
+   "en": "French",
+   "same": false,
+   "source": "cldr",
+   "locale": "fr"
+  },
+  "fy": {
+   "native": "Frysk",
+   "en": "Western Frisian",
+   "same": false,
+   "source": "cldr",
+   "locale": "fy"
+  },
+  "ga": {
+   "native": "Gaeilge",
+   "en": "Irish",
+   "same": false,
+   "source": "cldr",
+   "locale": "ga"
+  },
+  "gd": {
+   "native": "Gàidhlig",
+   "en": "Scottish Gaelic",
+   "same": false,
+   "source": "cldr",
+   "locale": "gd"
+  },
+  "gl": {
+   "native": "galego",
+   "en": "Galician",
+   "same": false,
+   "source": "cldr",
+   "locale": "gl"
+  },
+  "gu": {
+   "native": "ગુજરાતી",
+   "en": "Gujarati",
+   "same": false,
+   "source": "cldr",
+   "locale": "gu"
+  },
+  "ha": {
+   "native": "Hausa",
+   "en": "Hausa",
+   "same": true,
+   "source": "cldr",
+   "locale": "ha"
+  },
+  "haw": {
+   "native": "ʻŌlelo Hawaiʻi",
+   "en": "Hawaiian",
+   "same": false,
+   "source": "cldr",
+   "locale": "haw"
+  },
+  "he": {
+   "native": "עברית",
+   "en": "Hebrew",
+   "same": false,
+   "source": "cldr",
+   "locale": "he"
+  },
+  "hi": {
+   "native": "हिन्दी",
+   "en": "Hindi",
+   "same": false,
+   "source": "cldr",
+   "locale": "hi"
+  },
+  "hr": {
+   "native": "hrvatski",
+   "en": "Croatian",
+   "same": false,
+   "source": "cldr",
+   "locale": "hr"
+  },
+  "ht": {
+   "native": "Kreyòl ayisyen",
+   "en": "Haitian Creole",
+   "same": false,
+   "source": "exception",
+   "note": "CLDR 49 ships no `ht` locale. Reference: ht.wikipedia.org article title \"Kreyòl ayisyen\" (retrieved 2026-12-10)."
+  },
+  "hu": {
+   "native": "magyar",
+   "en": "Hungarian",
+   "same": false,
+   "source": "cldr",
+   "locale": "hu"
+  },
+  "hy": {
+   "native": "հայերեն",
+   "en": "Armenian",
+   "same": false,
+   "source": "cldr",
+   "locale": "hy"
+  },
+  "id": {
+   "native": "Indonesia",
+   "en": "Indonesian",
+   "same": false,
+   "source": "cldr",
+   "locale": "id"
+  },
+  "ig": {
+   "native": "Asụsụ Igbo",
+   "en": "Igbo",
+   "same": false,
+   "source": "cldr",
+   "locale": "ig"
+  },
+  "is": {
+   "native": "íslenska",
+   "en": "Icelandic",
+   "same": false,
+   "source": "cldr",
+   "locale": "is"
+  },
+  "it": {
+   "native": "italiano",
+   "en": "Italian",
+   "same": false,
+   "source": "cldr",
+   "locale": "it"
+  },
+  "ja": {
+   "native": "日本語",
+   "en": "Japanese",
+   "same": false,
+   "source": "cldr",
+   "locale": "ja"
+  },
+  "jv": {
+   "native": "Jawa",
+   "en": "Javanese",
+   "same": false,
+   "source": "cldr",
+   "locale": "jv"
+  },
+  "jw": {
+   "native": "Jawa",
+   "en": "Javanese",
+   "same": false,
+   "source": "cldr",
+   "locale": "jv"
+  },
+  "ka": {
+   "native": "ქართული",
+   "en": "Georgian",
+   "same": false,
+   "source": "cldr",
+   "locale": "ka"
+  },
+  "kk": {
+   "native": "қазақ тілі",
+   "en": "Kazakh",
+   "same": false,
+   "source": "cldr",
+   "locale": "kk"
+  },
+  "km": {
+   "native": "ខ្មែរ",
+   "en": "Khmer",
+   "same": false,
+   "source": "cldr",
+   "locale": "km"
+  },
+  "kn": {
+   "native": "ಕನ್ನಡ",
+   "en": "Kannada",
+   "same": false,
+   "source": "cldr",
+   "locale": "kn"
+  },
+  "ko": {
+   "native": "한국어",
+   "en": "Korean",
+   "same": false,
+   "source": "cldr",
+   "locale": "ko"
+  },
+  "ku": {
+   "native": "kurdî (kurmancî)",
+   "en": "Kurdish",
+   "same": false,
+   "source": "cldr",
+   "locale": "ku"
+  },
+  "ky": {
+   "native": "кыргызча",
+   "en": "Kyrgyz",
+   "same": false,
+   "source": "cldr",
+   "locale": "ky"
+  },
+  "la": {
+   "native": "Latina",
+   "en": "Latin",
+   "same": false,
+   "source": "exception",
+   "note": "CLDR 49 ships no `la` locale. Reference: la.wikipedia.org article title \"Lingua Latina\" (retrieved 2026-12-10); the language names itself \"Latina\" in a picker label."
+  },
+  "lb": {
+   "native": "Lëtzebuergesch",
+   "en": "Luxembourgish",
+   "same": false,
+   "source": "cldr",
+   "locale": "lb"
+  },
+  "lo": {
+   "native": "ລາວ",
+   "en": "Lao",
+   "same": false,
+   "source": "cldr",
+   "locale": "lo"
+  },
+  "lt": {
+   "native": "lietuvių",
+   "en": "Lithuanian",
+   "same": false,
+   "source": "cldr",
+   "locale": "lt"
+  },
+  "lv": {
+   "native": "latviešu",
+   "en": "Latvian",
+   "same": false,
+   "source": "cldr",
+   "locale": "lv"
+  },
+  "mg": {
+   "native": "Malagasy",
+   "en": "Malagasy",
+   "same": true,
+   "source": "cldr",
+   "locale": "mg"
+  },
+  "mi": {
+   "native": "Māori",
+   "en": "Māori",
+   "same": true,
+   "source": "cldr",
+   "locale": "mi"
+  },
+  "mk": {
+   "native": "македонски",
+   "en": "Macedonian",
+   "same": false,
+   "source": "cldr",
+   "locale": "mk"
+  },
+  "ml": {
+   "native": "മലയാളം",
+   "en": "Malayalam",
+   "same": false,
+   "source": "cldr",
+   "locale": "ml"
+  },
+  "mn": {
+   "native": "монгол",
+   "en": "Mongolian",
+   "same": false,
+   "source": "cldr",
+   "locale": "mn"
+  },
+  "mr": {
+   "native": "मराठी",
+   "en": "Marathi",
+   "same": false,
+   "source": "cldr",
+   "locale": "mr"
+  },
+  "ms": {
+   "native": "Melayu",
+   "en": "Malay",
+   "same": false,
+   "source": "cldr",
+   "locale": "ms"
+  },
+  "mt": {
+   "native": "Malti",
+   "en": "Maltese",
+   "same": false,
+   "source": "cldr",
+   "locale": "mt"
+  },
+  "my": {
+   "native": "မြန်မာ",
+   "en": "Burmese",
+   "same": false,
+   "source": "cldr",
+   "locale": "my"
+  },
+  "nb": {
+   "native": "norsk bokmål",
+   "en": "Norwegian Bokmål",
+   "same": false,
+   "source": "cldr",
+   "locale": "nb"
+  },
+  "ne": {
+   "native": "नेपाली",
+   "en": "Nepali",
+   "same": false,
+   "source": "cldr",
+   "locale": "ne"
+  },
+  "nl": {
+   "native": "Nederlands",
+   "en": "Dutch",
+   "same": false,
+   "source": "cldr",
+   "locale": "nl"
+  },
+  "no": {
+   "native": "norsk",
+   "en": "Norwegian",
+   "same": false,
+   "source": "cldr",
+   "locale": "no"
+  },
+  "ny": {
+   "native": "Chichewa",
+   "en": "Nyanja",
+   "same": false,
+   "source": "exception",
+   "note": "CLDR 49 ships no `ny` locale. Reference: ny.wikipedia.org article title \"Chilankhulo cha Chichewa\" (retrieved 2026-12-10); the language name inside it is Chichewa."
+  },
+  "or": {
+   "native": "ଓଡ଼ିଆ",
+   "en": "Odia",
+   "same": false,
+   "source": "cldr",
+   "locale": "or"
+  },
+  "pa": {
+   "native": "ਪੰਜਾਬੀ",
+   "en": "Punjabi",
+   "same": false,
+   "source": "cldr",
+   "locale": "pa"
+  },
+  "pl": {
+   "native": "polski",
+   "en": "Polish",
+   "same": false,
+   "source": "cldr",
+   "locale": "pl"
+  },
+  "ps": {
+   "native": "پښتو",
+   "en": "Pashto",
+   "same": false,
+   "source": "cldr",
+   "locale": "ps"
+  },
+  "pt": {
+   "native": "português",
+   "en": "Portuguese",
+   "same": false,
+   "source": "cldr",
+   "locale": "pt"
+  },
+  "ro": {
+   "native": "română",
+   "en": "Romanian",
+   "same": false,
+   "source": "cldr",
+   "locale": "ro"
+  },
+  "ru": {
+   "native": "русский",
+   "en": "Russian",
+   "same": false,
+   "source": "cldr",
+   "locale": "ru"
+  },
+  "rw": {
+   "native": "Ikinyarwanda",
+   "en": "Kinyarwanda",
+   "same": false,
+   "source": "cldr",
+   "locale": "rw"
+  },
+  "sd": {
+   "native": "سنڌي",
+   "en": "Sindhi",
+   "same": false,
+   "source": "cldr",
+   "locale": "sd"
+  },
+  "si": {
+   "native": "සිංහල",
+   "en": "Sinhala",
+   "same": false,
+   "source": "cldr",
+   "locale": "si"
+  },
+  "sk": {
+   "native": "slovenčina",
+   "en": "Slovak",
+   "same": false,
+   "source": "cldr",
+   "locale": "sk"
+  },
+  "sl": {
+   "native": "slovenščina",
+   "en": "Slovenian",
+   "same": false,
+   "source": "cldr",
+   "locale": "sl"
+  },
+  "sm": {
+   "native": "Gagana Sāmoa",
+   "en": "Samoan",
+   "same": false,
+   "source": "exception",
+   "note": "CLDR 49 ships no `sm` locale. Reference: sm.wikipedia.org article title \"Gagana faʻa Sāmoa\" (retrieved 2026-12-10); the label is the language name without the possessive particle."
+  },
+  "sn": {
+   "native": "chiShona",
+   "en": "Shona",
+   "same": false,
+   "source": "cldr",
+   "locale": "sn"
+  },
+  "so": {
+   "native": "Soomaali",
+   "en": "Somali",
+   "same": false,
+   "source": "cldr",
+   "locale": "so"
+  },
+  "sq": {
+   "native": "shqip",
+   "en": "Albanian",
+   "same": false,
+   "source": "cldr",
+   "locale": "sq"
+  },
+  "sr": {
+   "native": "српски",
+   "en": "Serbian",
+   "same": false,
+   "source": "cldr",
+   "locale": "sr"
+  },
+  "su": {
+   "native": "Basa Sunda",
+   "en": "Sundanese",
+   "same": false,
+   "source": "cldr",
+   "locale": "su"
+  },
+  "sv": {
+   "native": "svenska",
+   "en": "Swedish",
+   "same": false,
+   "source": "cldr",
+   "locale": "sv"
+  },
+  "sw": {
+   "native": "Kiswahili",
+   "en": "Swahili",
+   "same": false,
+   "source": "cldr",
+   "locale": "sw"
+  },
+  "ta": {
+   "native": "தமிழ்",
+   "en": "Tamil",
+   "same": false,
+   "source": "cldr",
+   "locale": "ta"
+  },
+  "te": {
+   "native": "తెలుగు",
+   "en": "Telugu",
+   "same": false,
+   "source": "cldr",
+   "locale": "te"
+  },
+  "tg": {
+   "native": "тоҷикӣ",
+   "en": "Tajik",
+   "same": false,
+   "source": "cldr",
+   "locale": "tg"
+  },
+  "th": {
+   "native": "ไทย",
+   "en": "Thai",
+   "same": false,
+   "source": "cldr",
+   "locale": "th"
+  },
+  "tk": {
+   "native": "türkmen dili",
+   "en": "Turkmen",
+   "same": false,
+   "source": "cldr",
+   "locale": "tk"
+  },
+  "tl": {
+   "native": "Tagalog",
+   "en": "Tagalog",
+   "same": true,
+   "source": "exception",
+   "note": "CLDR 49 has no `tl` locale and maps Tagalog data to `fil` (Filipino), which is a different language name. Reference: tl.wikipedia.org article title \"Wikang Tagalog\" (retrieved 2026-12-10). The two names are the same word in both languages, which is why this entry is flagged same."
+  },
+  "tr": {
+   "native": "Türkçe",
+   "en": "Turkish",
+   "same": false,
+   "source": "cldr",
+   "locale": "tr"
+  },
+  "ug": {
+   "native": "ئۇيغۇرچە",
+   "en": "Uyghur",
+   "same": false,
+   "source": "cldr",
+   "locale": "ug"
+  },
+  "uk": {
+   "native": "українська",
+   "en": "Ukrainian",
+   "same": false,
+   "source": "cldr",
+   "locale": "uk"
+  },
+  "ur": {
+   "native": "اردو",
+   "en": "Urdu",
+   "same": false,
+   "source": "cldr",
+   "locale": "ur"
+  },
+  "uz": {
+   "native": "o‘zbek",
+   "en": "Uzbek",
+   "same": false,
+   "source": "cldr",
+   "locale": "uz"
+  },
+  "vi": {
+   "native": "Tiếng Việt",
+   "en": "Vietnamese",
+   "same": false,
+   "source": "cldr",
+   "locale": "vi"
+  },
+  "xh": {
+   "native": "IsiXhosa",
+   "en": "Xhosa",
+   "same": false,
+   "source": "cldr",
+   "locale": "xh"
+  },
+  "yi": {
+   "native": "ייִדיש",
+   "en": "Yiddish",
+   "same": false,
+   "source": "cldr",
+   "locale": "yi"
+  },
+  "yo": {
+   "native": "Èdè Yorùbá",
+   "en": "Yoruba",
+   "same": false,
+   "source": "cldr",
+   "locale": "yo"
+  },
+  "zh": {
+   "native": "中文",
+   "en": "Chinese",
+   "same": false,
+   "source": "cldr",
+   "locale": "zh"
+  },
+  "zu": {
+   "native": "isiZulu",
+   "en": "Zulu",
+   "same": false,
+   "source": "cldr",
+   "locale": "zu"
+  }
+ },
+ "regional": {
+  "af-ZA": "Afrikaans (Suid-Afrika)",
+  "am-ET": "አማርኛ (ኢትዮጵያ)",
+  "ar-EG": "العربية (مصر)",
+  "ar-SA": "العربية (المملكة العربية السعودية)",
+  "az-AZ": "azərbaycan (Azərbaycan)",
+  "be-BY": "беларуская (Беларусь)",
+  "bg-BG": "български (България)",
+  "bn-BD": "বাংলা (বাংলাদেশ)",
+  "bs-BA": "bosanski (Bosna i Hercegovina)",
+  "ca-ES": "català (Espanya)",
+  "ceb-PH": "Cebuano (Philippines)",
+  "cs-CZ": "čeština (Česko)",
+  "cy-GB": "Cymraeg (Y Deyrnas Unedig)",
+  "da-DK": "dansk (Danmark)",
+  "de-DE": "Deutsch (Deutschland)",
+  "el-GR": "Ελληνικά (Ελλάδα)",
+  "en-US": "English (United States)",
+  "es-ES": "español (España)",
+  "et-EE": "eesti (Eesti)",
+  "eu-ES": "euskara (Espainia)",
+  "fa-IR": "فارسی (ایران)",
+  "fi-FI": "suomi (Suomi)",
+  "fr-FR": "français (France)",
+  "ga-IE": "Gaeilge (Éire)",
+  "gl-ES": "galego (España)",
+  "gu-IN": "ગુજરાતી (ભારત)",
+  "ha-NG": "Hausa (Nijeriya)",
+  "he-IL": "עברית (ישראל)",
+  "hi-IN": "हिन्दी (भारत)",
+  "hr-HR": "hrvatski (Hrvatska)",
+  "hu-HU": "magyar (Magyarország)",
+  "hy-AM": "հայերեն (Հայաստան)",
+  "id-ID": "Indonesia (Indonesia)",
+  "ig-NG": "Asụsụ Igbo (Naịjịrịa)",
+  "is-IS": "íslenska (Ísland)",
+  "it-IT": "italiano (Italia)",
+  "ja-JP": "日本語 (日本)",
+  "jv-ID": "Jawa (Indonesia)",
+  "ka-GE": "ქართული (საქართველო)",
+  "kk-KZ": "қазақ тілі (Қазақстан)",
+  "km-KH": "ខ្មែរ (កម្ពុជា)",
+  "kn-IN": "ಕನ್ನಡ (ಭಾರತ)",
+  "ko-KR": "한국어 (대한민국)",
+  "ku-TR": "kurdî (kurmancî) (Türkiye)",
+  "ky-KG": "кыргызча (Кыргызстан)",
+  "lb-LU": "Lëtzebuergesch (Lëtzebuerg)",
+  "lo-LA": "ລາວ (ລາວ)",
+  "lt-LT": "lietuvių (Lietuva)",
+  "lv-LV": "latviešu (Latvija)",
+  "mg-MG": "Malagasy (Madagasikara)",
+  "mk-MK": "македонски (Северна Македонија)",
+  "ml-IN": "മലയാളം (ഇന്ത്യ)",
+  "mn-MN": "монгол (Монгол)",
+  "mr-IN": "मराठी (भारत)",
+  "ms-MY": "Melayu (Malaysia)",
+  "mt-MT": "Malti (Malta)",
+  "my-MM": "မြန်မာ (မြန်မာ)",
+  "ne-NP": "नेपाली (नेपाल)",
+  "nl-NL": "Nederlands (Nederland)",
+  "pa-IN": "ਪੰਜਾਬੀ (ਭਾਰਤ)",
+  "pl-PL": "polski (Polska)",
+  "ps-AF": "پښتو (افغانستان)",
+  "pt-BR": "português (Brasil)",
+  "pt-PT": "português (Portugal)",
+  "ro-RO": "română (România)",
+  "ru-RU": "русский (Россия)",
+  "rw-RW": "Ikinyarwanda (U Rwanda)",
+  "sd-PK": "سنڌي (پاڪستان)",
+  "si-LK": "සිංහල (ශ්‍රී ලංකාව)",
+  "sk-SK": "slovenčina (Slovensko)",
+  "sl-SI": "slovenščina (Slovenija)",
+  "so-SO": "Soomaali (Soomaaliya)",
+  "sq-AL": "shqip (Shqipëri)",
+  "sr-RS": "српски (Србија)",
+  "su-ID": "Basa Sunda (Basa Indonesia)",
+  "sv-SE": "svenska (Sverige)",
+  "sw-KE": "Kiswahili (Kenya)",
+  "ta-IN": "தமிழ் (இந்தியா)",
+  "te-IN": "తెలుగు (భారతదేశం)",
+  "tg-TJ": "тоҷикӣ (Тоҷикистон)",
+  "th-TH": "ไทย (ไทย)",
+  "tr-TR": "Türkçe (Türkiye)",
+  "ug-CN": "ئۇيغۇرچە (جۇڭگو)",
+  "uk-UA": "українська (Україна)",
+  "ur-PK": "اردو (پاکستان)",
+  "uz-UZ": "o‘zbek (Oʻzbekiston)",
+  "vi-VN": "Tiếng Việt (Việt Nam)",
+  "xh-ZA": "IsiXhosa (EMzantsi Afrika)",
+  "yo-NG": "Èdè Yorùbá (Nàìjíríà)",
+  "zh-CN": "中文 (中国)",
+  "zh-TW": "中文 (台湾)",
+  "zu-ZA": "isiZulu (iNingizimu Afrika)"
+ }
+}

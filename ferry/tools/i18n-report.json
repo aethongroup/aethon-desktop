@@ -1,0 +1,678 @@
+{
+ "ar": {
+  "ok": true,
+  "strings": 168
+ },
+ "es": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "fr": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "de": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "pt": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "it": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "nl": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "sv": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "da": {
+  "ok": false,
+  "problems": [
+   "missing 11 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "no": {
+  "ok": false,
+  "problems": [
+   "missing 11 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "fi": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "pl": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "cs": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "sk": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "hu": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "ro": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "bg": {
+  "ok": false,
+  "problems": [
+   "missing 11 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "el": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "hr": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "sr": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "sl": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "uk": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "ru": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "be": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "lt": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "lv": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "et": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "tr": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "az": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "ka": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "hy": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "he": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "fa": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "ur": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "ps": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "ku": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "hi": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "bn": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "pa": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "gu": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "mr": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "ta": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "te": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "kn": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "ml": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "si": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "ne": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "zh-CN": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "zh-TW": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "ja": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "ko": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "th": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "vi": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "id": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "ms": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "tl": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "my": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "km": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "lo": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "mn": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "kk": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "uz": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "ky": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "tg": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "sw": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "am": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "ha": {
+  "ok": false,
+  "problems": [
+   "missing 11 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "yo": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "ig": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "zu": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "xh": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "af": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "so": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "sn": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "mg": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "ny": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "rw": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "ht": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "ceb": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "haw": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "sm": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "la": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "eo": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "is": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "ga": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "cy": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "mt": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "sq": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "mk": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "bs": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "ca": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "eu": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "gl": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "lb": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "fy": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "yi": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ },
+ "sd": {
+  "ok": false,
+  "problems": [
+   "missing 10 keys: net_hotspot,net_wifi,net_carrier,needHotspot",
+   "placeholder {n} lost in otherAddresses"
+  ]
+ }
+}

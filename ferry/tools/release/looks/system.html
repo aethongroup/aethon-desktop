@@ -1,0 +1,688 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>FERRY - ten screens, one system</title>
+<!--
+  TEN SCREENS, ONE SYSTEM.
+
+  The system is the constant across all twenty states; the metaphor is the variable. That is the point:
+  ten different ideas, one hand. Everything below is a token, not an eyeball.
+
+  TYPE - a real pairing, three faces with three jobs:
+    text      Nimbus Sans        (neutral grotesque, tight tracking at display sizes)
+    machine   Nimbus Mono PS     (addresses, figures, labels that are facts)
+    arabic    Noto Kufi Arabic   (the Arabic voice; falls back per glyph)
+  scale 11 / 12 / 13 / 15 / 17 / 22 / 28 / 36 / 44 / 72 / 96 with a line-height per step.
+
+  SPACE - one 4px grid: 4 8 12 16 20 24 32 40 48 64. Gutters 20 at 360, 24 at 390 (media query).
+  RADIUS - 0 (rules, fields), 8 (buttons), 12 (surfaces), 999 (only the avatar and the composer pill).
+
+  COLOUR - one accent, one neutral ramp, measured not eyeballed (WCAG 2.1 ratios on the ground #FBFBFA):
+    ink    #0A0A0B  19.11:1
+    ink-2  #3F3F46  10.09:1
+    muted  #71717A   4.67:1  (AA at 12px and up, never for 11px)
+    line   #E4E4E7   1.24:1  (a rule, never text)
+    faint  #A1A1AA   2.48:1  (disabled state only, never carries meaning alone)
+    accent #2B4BFF   5.71:1 on ground, white on it 5.91:1
+  The accent appears at most twice per screen: once as the live signal, once as the primary action.
+
+  ICONS - one 24px box, 1.5 stroke, round caps and joins, geometry on whole or half pixels.
+
+  MOTION - one transition per screen (220ms cubic-bezier(.2,.7,.2,1)) on the state change, and a linear
+  140ms fill for progress. No loop, no glow, no ambient anything.
+
+  The data is a fixture: 192.168.1.42:8080 on the phone's own wifi, holiday-clip.mp4 at 24 MB going to a
+  device called Pixel-7 at 3.2 MB/s. No bytes move. Nothing here is in the shipped page.
+-->
+<style>
+:root{
+  --ink:#0A0A0B; --ink2:#3F3F46; --muted:#71717A; --faint:#A1A1AA;
+  --line:#E4E4E7; --line2:#EFEFF1; --bg:#FBFBFA; --card:#FFFFFF;
+  --accent:#2B4BFF; --accent-soft:#EEF1FF;
+  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:20px; --s6:24px; --s8:32px; --s10:40px; --s12:48px; --s16:64px;
+  --dur:220ms; --ease:cubic-bezier(.2,.7,.2,1);
+  --f-text:'Nimbus Sans','Noto Kufi Arabic',sans-serif;
+  --f-mono:'Nimbus Mono PS','Noto Kufi Arabic',monospace;
+}
+*{box-sizing:border-box; margin:0; padding:0}
+html,body{height:100%}
+body{background:#8A8A8A; overflow:hidden; -webkit-font-smoothing:antialiased;
+  font-family:var(--f-text); color:var(--ink); font-variant-numeric:tabular-nums}
+.phone{position:relative; width:100%; max-width:390px; height:100dvh; margin:0 auto; overflow:hidden;
+  background:var(--bg); display:flex; flex-direction:column; padding:0 20px}
+@media (min-width:380px){ .phone{padding:0 24px} }
+svg{display:block}
+.ico{width:24px; height:24px; flex:none}
+.ico *{fill:none; stroke:currentColor; stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round}
+.num{font-family:var(--f-mono); font-variant-numeric:tabular-nums; direction:ltr; unicode-bidi:isolate}
+.micro{font-size:11px; line-height:1.3; letter-spacing:.08em; text-transform:uppercase; color:var(--muted)}
+.h1{font-size:22px; line-height:1.2; letter-spacing:-.01em}
+.h2{font-size:17px; line-height:1.3; letter-spacing:-.005em}
+.body{font-size:15px; line-height:1.45}
+.small{font-size:13px; line-height:1.4; color:var(--muted)}
+.hair{height:1px; background:var(--line); border:0}
+.btn{width:100%; height:48px; border:0; border-radius:8px; background:var(--accent); color:#fff;
+  font-family:var(--f-text); font-size:15px; display:flex; align-items:center; justify-content:center; gap:var(--s2)}
+.btn-ghost{width:100%; height:48px; border:1px solid var(--line); border-radius:8px; background:transparent;
+  color:var(--ink); font-family:var(--f-text); font-size:15px; display:flex; align-items:center; justify-content:center; gap:var(--s2)}
+.link{background:none; border:0; font-family:var(--f-text); font-size:13px; color:var(--muted);
+  text-decoration:underline; text-underline-offset:3px; text-decoration-thickness:1px}
+.fill{position:relative; background:var(--line); overflow:hidden}
+.fill > i{position:absolute; inset-block:0; inset-inline-start:0; width:0; background:var(--accent);
+  transition:width 140ms linear}
+.topbar{height:56px; display:flex; align-items:center; gap:var(--s3); border-bottom:1px solid var(--line); flex:none}
+.grow{flex:1}
+.stack{flex:1; display:flex; flex-direction:column; min-height:0}
+.foot{padding:var(--s4) 0 var(--s5); flex:none}
+/* the one transition */
+.swap{transition:opacity var(--dur) var(--ease), transform var(--dur) var(--ease)}
+body[data-state="before"] .only-during, body[data-state="during"] .only-before{opacity:0; transform:translateY(6px);
+  pointer-events:none; position:absolute; inset-inline:0}
+.only-during{opacity:0; transform:translateY(6px); pointer-events:none}
+body[data-state="during"] .only-during{opacity:1; transform:none; pointer-events:auto}
+body[data-state="before"] .only-before{opacity:1; transform:none}
+.dim{transition:opacity var(--dur) var(--ease)}
+body[data-state="during"] .dim{opacity:.38}
+
+/* 01 conversation */
+.thr{flex:1; display:flex; flex-direction:column; justify-content:flex-end; gap:var(--s2); padding:var(--s5) 0; overflow:hidden}
+.bub{max-width:280px; padding:var(--s3) var(--s4); border-radius:12px; font-size:15px; line-height:1.4; position:relative}
+.bub.in{background:var(--card); border:1px solid var(--line); align-self:flex-start; border-start-start-radius:4px}
+.bub.out{background:var(--accent-soft); align-self:flex-end; border-end-end-radius:4px}
+.bub .t{display:block; font-size:11px; color:var(--muted); margin-top:var(--s1)}
+.bub .filebar{position:absolute; inset-inline:0; bottom:0; height:2px; background:var(--line); border-radius:0 0 12px 12px; overflow:hidden}
+.bub .filebar i{position:absolute; inset-block:0; inset-inline-start:0; width:0; background:var(--accent); transition:width 140ms linear}
+.composer{display:flex; align-items:center; gap:var(--s2); padding:var(--s3) 0 var(--s5); flex:none}
+.composer .field{flex:1; height:44px; border:1px solid var(--line); border-radius:999px; display:flex; align-items:center;
+  padding-inline:var(--s4); font-size:14px; color:var(--muted); background:var(--card)}
+.composer .send{width:44px; height:44px; border-radius:999px; background:var(--accent); color:#fff; border:0;
+  display:flex; align-items:center; justify-content:center}
+
+/* 02 faces */
+.faces{display:grid; grid-template-columns:repeat(3,1fr); gap:var(--s2); padding-top:var(--s4)}
+.hero-dev{display:flex; align-items:center; gap:var(--s4); border:1px solid var(--accent); border-radius:12px;
+  padding:var(--s4); background:var(--card); margin-top:var(--s6); position:relative; overflow:hidden}
+.hero-dev .av{width:56px; height:56px; border-radius:999px; background:var(--accent); color:#fff; display:flex;
+  align-items:center; justify-content:center; font-size:20px}
+.hero-dev .nm{font-size:17px; line-height:1.25}
+.hist{margin-top:var(--s8)}
+.hist .hr{display:flex; align-items:baseline; justify-content:space-between; padding:var(--s3) 0; border-bottom:1px solid var(--line2); font-size:13px}
+.hist .hr .m{font-size:11px; color:var(--muted); font-family:var(--f-mono)}
+.hero-dev .st{font-size:12px; color:var(--muted); margin-top:2px}
+.hero-dev .rt{margin-inline-start:auto; font-family:var(--f-mono); font-size:15px; color:var(--accent)}
+.hero-dev .prog{position:absolute; inset-inline:0; bottom:0; height:2px}
+.hero-dev .prog i{display:block; height:100%; width:0; background:var(--accent); transition:width 140ms linear}
+.face{border:1px solid var(--line); border-radius:12px; padding:var(--s3); background:var(--card); position:relative; overflow:hidden}
+.face .av{width:36px; height:36px; border-radius:999px; background:#F1F1F3; color:var(--ink2); display:flex;
+  align-items:center; justify-content:center; font-size:15px; margin-bottom:var(--s2)}
+.face .nm{font-size:13px; line-height:1.3}
+.face .st{font-size:11px; color:var(--muted); margin-top:2px}
+.face.on{border-color:var(--accent)}
+.face.on .av{background:var(--accent); color:#fff}
+.face .prog{position:absolute; inset-inline:0; bottom:0; height:2px; background:transparent}
+.face .prog i{display:block; height:100%; width:0; background:var(--accent); transition:width 140ms linear}
+
+/* 03 one action */
+.one{flex:1; display:flex; flex-direction:column; justify-content:center; align-items:flex-start; position:relative}
+.verb{font-size:72px; line-height:.95; letter-spacing:-.035em; display:flex; align-items:center; gap:var(--s3)}
+.verb svg{width:44px; height:44px; color:var(--accent)}
+.verb svg *{stroke-width:2}
+
+/* 04 scan */
+.qrwrap{flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; position:relative}
+.qr{position:relative; width:216px; height:216px; display:flex; align-items:center; justify-content:center}
+.qr canvas{width:180px; height:180px; display:block}
+.corner{position:absolute; width:24px; height:24px; border:2px solid var(--ink); transition:border-color var(--dur) var(--ease)}
+body[data-state="during"] .corner{border-color:var(--accent)}
+.corner.tl{top:0; left:0; border-right:0; border-bottom:0; border-start-start-radius:4px}
+.corner.tr{top:0; right:0; border-left:0; border-bottom:0}
+.corner.bl{bottom:0; left:0; border-right:0; border-top:0}
+.corner.br{bottom:0; right:0; border-left:0; border-top:0}
+
+/* 05 feed */
+.feed{flex:1; display:flex; flex-direction:column; padding-top:var(--s2)}
+.row{display:flex; align-items:center; gap:var(--s3); padding:var(--s3) 0; border-bottom:1px solid var(--line); position:relative}
+.row .nm{font-size:15px; line-height:1.3}
+.row .mt{font-size:11px; color:var(--muted); margin-top:2px}
+.row .rt{margin-inline-start:auto; text-align:end; font-size:12px; color:var(--muted)}
+.row .rt.on{color:var(--accent); font-family:var(--f-mono)}
+.row .rowbar{position:absolute; inset-inline:0; bottom:-1px; height:2px; background:var(--line); overflow:hidden}
+.row .rowbar i{position:absolute; inset-block:0; inset-inline-start:0; width:0; background:var(--accent); transition:width 140ms linear}
+.tile{width:40px; height:40px; border-radius:8px; background:#F1F1F3; display:flex; align-items:center; justify-content:center; color:var(--ink2)}
+
+/* 06 drop */
+.drop{flex:1; display:flex; flex-direction:column; justify-content:center; padding-block:var(--s6)}
+.zone{position:relative; height:320px; border:2px dashed var(--line); border-radius:12px; display:flex; flex-direction:column;
+  align-items:center; justify-content:center; gap:var(--s2); overflow:hidden; transition:border-color var(--dur) var(--ease)}
+body[data-state="during"] .zone{border-style:solid; border-color:var(--accent)}
+.zone .liq{position:absolute; inset-inline:0; bottom:0; height:0; background:rgba(43,75,255,.05);
+  border-top:2px solid var(--accent); transition:height 140ms linear}
+.zone .zlab{position:relative; font-size:15px}
+.zone .zsub{position:relative; font-size:12px; color:var(--muted)}
+
+/* 07 keypad */
+.keys{display:grid; grid-template-columns:repeat(3,1fr); grid-auto-rows:1fr;
+  direction:ltr; border-top:1px solid var(--line); flex:1; min-height:0}
+.keys button{background:none; border:0; border-bottom:1px solid var(--line); border-inline-end:1px solid var(--line);
+  font-family:var(--f-mono); font-size:22px; color:var(--ink)}
+.keys button:nth-child(3n){border-inline-end:0}
+.keys button.bs{color:var(--muted)}
+.addr{font-family:var(--f-mono); font-size:28px; letter-spacing:.01em; direction:ltr; text-align:start}
+
+/* 08 split */
+.split{flex:1; display:grid; grid-template-columns:1fr 1px 1fr; gap:0; padding-top:var(--s5); position:relative}
+.split .divider{background:var(--line)}
+.pane{padding-inline:var(--s4)}
+.pane .plabel{font-size:11px; letter-spacing:.06em; color:var(--muted); margin-bottom:var(--s4)}
+.pane .pf{display:flex; align-items:baseline; justify-content:space-between; padding:var(--s3) 0; font-size:13px; border-bottom:1px solid var(--line2)}
+.pane .tot{display:flex; align-items:baseline; justify-content:space-between; padding-top:var(--s3); font-size:13px; color:var(--ink)}
+.pane .pf .sz{font-family:var(--f-mono); font-size:11px; color:var(--muted); direction:ltr}
+.bridge{position:absolute; top:46%; inset-inline:0; height:1px; background:var(--accent); transform:scaleX(0);
+  transform-origin:right center; transition:transform var(--dur) var(--ease)}
+body[data-state="during"] .bridge{transform:scaleX(1)}
+.bridge .pill{position:absolute; top:-13px; left:50%; transform:translateX(-50%); background:var(--bg);
+  border:1px solid var(--accent); color:var(--accent); border-radius:999px; padding:2px 10px; font-family:var(--f-mono); font-size:12px}
+
+/* 09 timeline */
+.plan{flex:1; padding-top:var(--s6); position:relative; display:flex; flex-direction:column}
+.step{display:grid; grid-template-columns:24px 1fr; gap:var(--s3); position:relative; flex:1}
+.step .dot{width:12px; height:12px; border-radius:999px; border:1.5px solid var(--line); margin-top:4px; justify-self:center; background:var(--bg)}
+.step.done .dot{background:var(--ink); border-color:var(--ink)}
+.step.now .dot{border-color:var(--accent); box-shadow:inset 0 0 0 3px var(--bg)}
+.step .rail{position:absolute; top:16px; bottom:0; inset-inline-start:11px; width:1px; background:var(--line)}
+.step:last-child .rail{display:none}
+.step .ttl{font-size:15px; line-height:1.35}
+.step .sub{font-size:12px; color:var(--muted); margin-top:2px}
+
+.sys{font-size:11px; color:var(--muted); text-align:center; padding:var(--s2) 0}
+body[data-state="sending"] .corner{border-color:var(--accent)}
+body[data-state="sending"] .zone{border-style:solid; border-color:var(--accent)}
+/* 10 poster */
+.post{flex:1; display:flex; flex-direction:column; justify-content:center; position:relative}
+.bigaddr{font-size:38px; line-height:1.02; letter-spacing:-.03em; direction:ltr; text-align:right;
+  white-space:nowrap; font-weight:400}
+.bigaddr em{font-style:normal; color:var(--accent)}
+.huge{font-size:96px; line-height:.9; letter-spacing:-.045em; direction:ltr; text-align:start; font-family:var(--f-text)}
+</style>
+</head>
+<body data-concept="01" data-state="before">
+<div class="phone" id="phone"></div>
+<script>
+/* ---------- shared icons: one 24px box, 1.5 stroke, round caps ---------- */
+const I = {
+  back: '<svg class="ico" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
+  file: '<svg class="ico" viewBox="0 0 24 24"><path d="M14 4H7.5A1.5 1.5 0 0 0 6 5.5v13A1.5 1.5 0 0 0 7.5 20h9a1.5 1.5 0 0 0 1.5-1.5V8z"/><path d="M14 4v4h4"/></svg>',
+  up:   '<svg class="ico" viewBox="0 0 24 24"><path d="M12 19V5"/><path d="M6 11l6-6 6 6"/></svg>',
+  check:'<svg class="ico" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  stop: '<svg class="ico" viewBox="0 0 24 24"><rect x="7.5" y="7.5" width="9" height="9" rx="1.5"/></svg>',
+  plus: '<svg class="ico" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+  tray: '<svg class="ico" viewBox="0 0 24 24" style="width:40px;height:40px"><path d="M4 9.5 6.4 4.5h11.2L20 9.5V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M4 13.5h4l1.2 2h5.6l1.2-2h4"/></svg>',
+  bs:   '<svg class="ico" viewBox="0 0 24 24"><path d="M9 5h10.5A1.5 1.5 0 0 1 21 6.5v11a1.5 1.5 0 0 1-1.5 1.5H9l-6-7z"/><path d="M12.5 9.5l4 5M16.5 9.5l-4 5"/></svg>',
+  dev:  '<svg class="ico" viewBox="0 0 24 24" style="width:40px;height:40px"><rect x="7" y="3.5" width="10" height="17" rx="2"/><path d="M10.5 17.5h3"/></svg>',
+  dir:  '<svg class="ico" viewBox="0 0 24 24" style="width:20px;height:20px"><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></svg>',
+};
+const num = s => `<span class="num">${s}</span>`;
+
+/* ---------- ten screens, each with its own before and during ---------- */
+const S = {
+/* 01 CONVERSATION - the link is a thread with the other device */
+'01': {
+  before: `
+  <div class="topbar"><span style="color:var(--ink)">${I.back}</span>
+    <div><div style="font-size:15px;line-height:1.2">Pixel-7</div>
+    <div style="font-size:11px;color:var(--muted)">${num('192.168.1.42:8080')} · متصل</div></div></div>
+  <div class="thr">
+    <div class="bub in">جاهز للاستقبال.<span class="t">11:42</span></div>
+    <div class="bub out"><div>سأرسل هذا الملف</div>
+      <div class="num" style="font-size:13px;margin-top:2px">holiday-clip.mp4 · 24 MB</div><span class="t">11:43</span></div>
+    <div class="bub in">تمام، أرسله.<span class="t">11:43</span></div>
+  </div>
+  <div class="composer"><div class="field">اكتب أو أرسل ملفًا</div>
+    <button class="send">${I.up}</button></div>`,
+  during: `
+  <div class="topbar"><span style="color:var(--ink)">${I.back}</span>
+    <div><div style="font-size:15px;line-height:1.2">Pixel-7</div>
+    <div style="font-size:11px;color:var(--muted)">${num('192.168.1.42:8080')} · جارٍ الإرسال</div></div></div>
+  <div class="thr">
+    <div class="bub in dim">جاهز للاستقبال.<span class="t">11:42</span></div>
+    <div class="bub out dim"><div>سأرسل هذا الملف</div>
+      <div class="num" style="font-size:13px;margin-top:2px">holiday-clip.mp4 · 24 MB</div><span class="t">11:43</span></div>
+    <div class="bub out" style="padding-bottom:var(--s4)">${num('holiday-clip.mp4')}
+      <span class="t"><span data-pct></span> · ${num('3.2')} ميجا/ث</span>
+      <span class="filebar"><i data-fill></i></span></div>
+    <div class="bub in" style="background:var(--card)">أستقبل الآن…<span class="t">11:44</span></div>
+  </div>
+  <div class="composer"><div class="field">إيقاف الإرسال</div>
+    <button class="send" style="background:var(--ink)">${I.stop}</button></div>`,
+},
+/* 02 FACES - nearby devices as faces you pick */
+'02': {
+  before: `
+  <div style="padding-top:var(--s6)"><div class="h1">الأجهزة القريبة</div>
+    <div class="small" style="margin-top:var(--s1)">على شبكة هذا الهاتف</div></div>
+  <div class="hero-dev"><div class="av">P</div>
+    <div><div class="nm">Pixel-7</div><div class="st">${num('192.168.1.42:8080')}</div></div>
+    <div class="rt">جاهز</div></div>
+  <div class="faces">
+    <div class="face"><div class="av">M</div><div class="nm">MacBook</div><div class="st">متصل</div></div>
+    <div class="face"><div class="av">T</div><div class="nm">ThinkPad</div><div class="st">غير جاهز</div></div>
+    <div class="face"><div class="av">S</div><div class="nm">Surface</div><div class="st">متصل</div></div>
+  </div>
+  <div class="hist"><div class="micro">آخر نقل</div>
+    <div class="hr"><span>holiday-clip.mp4</span><span class="m">${num('11:42')}</span></div>
+    <div class="hr"><span>invoices-q4.zip</span><span class="m">${num('10:15')}</span></div></div>
+  <div class="grow"></div>
+  <div class="foot"><button class="btn">${I.file}<span>اختر الملفات</span></button></div>`,
+  during: `
+  <div style="padding-top:var(--s6)"><div class="h1">جارٍ الإرسال</div>
+    <div class="small" style="margin-top:var(--s1)">إلى Pixel-7 · ${num('holiday-clip.mp4')}</div></div>
+  <div class="hero-dev"><div class="av">P</div>
+    <div><div class="nm">holiday-clip.mp4</div><div class="st">${num('16.3')} من ${num('24')} ميجا · ${num('3.2')} ميجا/ث</div></div>
+    <div class="rt" data-pct></div><div class="prog"><i data-fill></i></div></div>
+  <div class="faces">
+    <div class="face dim"><div class="av">M</div><div class="nm">MacBook</div><div class="st">متصل</div></div>
+    <div class="face dim"><div class="av">T</div><div class="nm">ThinkPad</div><div class="st">غير جاهز</div></div>
+    <div class="face dim"><div class="av">S</div><div class="nm">Surface</div><div class="st">متصل</div></div>
+  </div>
+  <div class="hist"><div class="micro">باقي <span data-eta></span> ث · ${num('3.2')} ميجا/ث</div></div>
+  <div class="grow"></div>
+  <div class="foot"><button class="btn-ghost">${I.stop}<span>إيقاف</span></button></div>`,
+},
+/* 03 ONE ACTION - the address is gone, there is one thing to do */
+'03': {
+  before: `
+  <div style="padding-top:var(--s6)"><div class="micro">Ferry</div></div>
+  <div class="one">
+    <div class="verb">أرسل ${I.up}</div>
+    <div class="small" style="margin-top:var(--s4)">إلى Pixel-7 · آخر مرة منذ ${num('4')} دقائق</div>
+  </div>
+  <div class="foot" style="text-align:start"><button class="link">تغيير الجهاز</button></div>`,
+  during: `
+  <div style="padding-top:var(--s6)"><div class="micro">جارٍ الإرسال إلى Pixel-7</div></div>
+  <div class="one">
+    <div style="display:flex;align-items:baseline;gap:var(--s1);direction:ltr"><span class="huge" data-pctnum>0</span>
+      <span style="font-size:36px;letter-spacing:-.02em">%</span></div>
+    <div class="fill" style="height:2px;width:100%;margin-top:var(--s5)"><i data-fill></i></div>
+    <div class="small" style="margin-top:var(--s3)">${num('holiday-clip.mp4')} · باقي <span data-eta></span> ث</div>
+  </div>
+  <div class="foot" style="text-align:start"><button class="link">إيقاف</button></div>`,
+},
+/* 04 SCAN - a code first, the address is a caption */
+'04': {
+  before: `
+  <div style="padding-top:var(--s6)"><div class="h2">امسح الرمز على الجهاز الآخر</div>
+    <div class="small" style="margin-top:var(--s1)">أو اكتب العنوان بنفسك</div></div>
+  <div class="qrwrap">
+    <div class="qr"><canvas id="qrc" width="360" height="360"></canvas>
+      <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span></div>
+    <div class="small" style="margin-top:var(--s8);font-family:var(--f-mono);direction:ltr">${num('192.168.1.42:8080')}</div>
+  </div>
+  <div class="foot"><button class="btn-ghost">${I.file}<span>اختر الملفات بعد المسح</span></button></div>`,
+  during: `
+  <div style="padding-top:var(--s6)"><div class="h2">جارٍ الإرسال</div>
+    <div class="small" style="margin-top:var(--s1)">إلى Pixel-7 على هذه الشبكة</div></div>
+  <div class="qrwrap">
+    <div class="qr" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--s2)">
+      <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
+      <div style="font-family:var(--f-mono);font-size:48px;letter-spacing:-.02em;direction:ltr" data-pct></div>
+      <div class="small" style="font-family:var(--f-mono);font-size:12px">${num('16.3 / 24 MB')}</div></div>
+    <div class="small" style="margin-top:var(--s8)">${num('holiday-clip.mp4')} · ${num('3.2')} ميجا/ث</div>
+  </div>
+  <div class="foot"><button class="btn-ghost">${I.stop}<span>إيقاف</span></button></div>`,
+},
+/* 05 FEED - transfers as a chronological ledger */
+'05': {
+  before: `
+  <div style="padding-top:var(--s6);display:flex;align-items:baseline;justify-content:space-between">
+    <div class="h1">النقل</div><div class="micro">كل شيء محلي</div></div>
+  <div class="feed">
+    <div class="row"><div class="tile">${I.file}</div>
+      <div><div class="nm">holiday-clip.mp4</div><div class="mt">إلى Pixel-7 · ${num('24')} ميجا · ${num('11:42')}</div></div>
+      <div class="rt">تم</div></div>
+    <div class="row"><div class="tile">${I.file}</div>
+      <div><div class="nm">invoices-q4.zip</div><div class="mt">من MacBook · ${num('8')} ميجا · ${num('10:15')}</div></div>
+      <div class="rt">تم</div></div>
+    <div class="row"><div class="tile">${I.file}</div>
+      <div><div class="nm">scan-0042.pdf</div><div class="mt">إلى Surface · ${num('2')} ميجا · أمس</div></div>
+      <div class="rt">فشل</div></div>
+    <div class="row"><div class="tile">${I.file}</div>
+      <div><div class="nm">voice-note.m4a</div><div class="mt">من Pixel-7 · ${num('1')} ميجا · أمس</div></div>
+      <div class="rt">تم</div></div>
+    <div class="row"><div class="tile">${I.file}</div>
+      <div><div class="nm">contract-final.pdf</div><div class="mt">إلى MacBook · ${num('3')} ميجا · أمس</div></div>
+      <div class="rt">تم</div></div>
+    <div class="row"><div class="tile">${I.file}</div>
+      <div><div class="nm">IMG_3391.heic</div><div class="mt">من Pixel-7 · ${num('6')} ميجا · أمس</div></div>
+      <div class="rt">تم</div></div>
+    <div class="row" style="border-bottom:0"><div class="tile">${I.file}</div>
+      <div><div class="nm">backup-2025.zip</div><div class="mt">إلى Surface · ${num('120')} ميجا · الأحد</div></div>
+      <div class="rt">تم</div></div>
+  </div>
+  <div class="foot"><button class="btn">${I.plus}<span>أرسل ملفًا</span></button></div>`,
+  during: `
+  <div style="padding-top:var(--s6);display:flex;align-items:baseline;justify-content:space-between">
+    <div class="h1">النقل</div><div class="micro" style="color:var(--accent)">جارٍ</div></div>
+  <div class="feed">
+    <div class="row" style="padding-bottom:var(--s4)"><div class="tile" style="background:var(--accent-soft);color:var(--accent)">${I.file}</div>
+      <div><div class="nm">holiday-clip.mp4</div><div class="mt">إلى Pixel-7 · باقي <span data-eta></span> ث</div></div>
+      <div class="rt on" data-pct></div>
+      <div class="rowbar"><i data-fill></i></div></div>
+    <div class="row dim"><div class="tile">${I.file}</div>
+      <div><div class="nm">invoices-q4.zip</div><div class="mt">من MacBook · ${num('8')} ميجا · ${num('10:15')}</div></div>
+      <div class="rt">تم</div></div>
+    <div class="row dim"><div class="tile">${I.file}</div>
+      <div><div class="nm">scan-0042.pdf</div><div class="mt">إلى Surface · ${num('2')} ميجا · أمس</div></div>
+      <div class="rt">فشل</div></div>
+    <div class="row dim" style="border-bottom:0"><div class="tile">${I.file}</div>
+      <div><div class="nm">voice-note.m4a</div><div class="mt">من Pixel-7 · ${num('1')} ميجا · أمس</div></div>
+      <div class="rt">تم</div></div>
+  </div>
+  <div class="foot"><button class="btn-ghost">${I.stop}<span>إيقاف</span></button></div>`,
+},
+/* 06 DROP - a physical tray you drop files into */
+'06': {
+  before: `
+  <div style="padding-top:var(--s6)"><div class="h2">أوصل الملف إلى Pixel-7</div>
+    <div class="small" style="margin-top:var(--s1);font-family:var(--f-mono);direction:ltr">${num('192.168.1.42:8080')}</div></div>
+  <div class="drop">
+    <div class="zone"><span style="color:var(--muted)">${I.tray}</span>
+      <div class="zlab">أفلت الملفات هنا</div><div class="zsub">أو اضغط للاختيار</div></div>
+  </div>
+  <div class="foot" style="padding-top:0"><div class="micro">واي فاي المنزل · ${num('2')} أجهزة متصلة</div></div>`,
+  during: `
+  <div style="padding-top:var(--s6)"><div class="h2">جارٍ الإرسال إلى Pixel-7</div>
+    <div class="small" style="margin-top:var(--s1);font-family:var(--f-mono);direction:ltr">${num('192.168.1.42:8080')}</div></div>
+  <div class="drop">
+    <div class="zone"><div class="liq" data-liq></div>
+      <div class="zlab" style="font-family:var(--f-mono)">holiday-clip.mp4</div>
+      <div style="position:relative;font-family:var(--f-mono);font-size:28px;direction:ltr" data-pct></div>
+      <div class="zsub" style="position:relative">${num('3.2')} ميجا/ث · باقي <span data-eta></span> ث</div></div>
+  </div>
+  <div class="foot" style="padding-top:0"><button class="btn-ghost">${I.stop}<span>إيقاف</span></button></div>`,
+},
+/* 07 KEYPAD - the address is typed, digit by digit */
+'07': {
+  before: `
+  <div style="padding-top:var(--s6)"><div class="micro">عنوان هذا الهاتف</div>
+    <div class="addr" style="margin-top:var(--s3)">192.168.1.42<span style="color:var(--accent)">:8080</span></div></div>
+  <div class="keys">
+    ${['1','2','3','4','5','6','7','8','9'].map(k=>`<button>${k}</button>`).join('')}
+    <button>.</button><button>0</button><button class="bs">${I.bs}</button>
+  </div>
+  <div class="foot" style="padding-top:var(--s4)"><button class="btn">أرسل ملفًا إلى هذا العنوان</button></div>`,
+  during: `
+  <div style="padding-top:var(--s6)"><div class="micro">جارٍ الإرسال إلى Pixel-7</div>
+    <div class="addr" style="margin-top:var(--s3)">192.168.1.42<span style="color:var(--accent)">:8080</span></div></div>
+  <div style="flex:1;display:flex;flex-direction:column;justify-content:center;align-items:flex-start">
+    <div style="font-family:var(--f-mono);font-size:88px;line-height:1;letter-spacing:-.04em;direction:ltr" data-pctnum>0</div>
+    <div class="small" style="margin-top:var(--s3)">${num('holiday-clip.mp4')} · ${num('16.3')} من ${num('24')} ميجا</div>
+    <div class="fill" style="height:2px;width:100%;margin-top:var(--s5)"><i data-fill></i></div>
+  </div>
+  <div class="foot"><button class="btn-ghost">${I.stop}<span>إيقاف</span></button></div>`,
+},
+/* 08 SPLIT - this phone and that phone, side by side */
+'08': {
+  before: `
+  <div style="padding-top:var(--s6)"><div class="h2">ما الذي ينتقل</div></div>
+  <div class="split">
+    <div class="pane"><div class="plabel">هذا الهاتف</div>
+      <div class="pf"><span>holiday-clip.mp4</span><span class="sz">24 MB</span></div>
+      <div class="pf"><span>notes.txt</span><span class="sz">2 MB</span></div>
+      <div class="pf"><span>photo-8812.jpg</span><span class="sz">12 MB</span></div>
+      <div class="pf"><span>budget.xlsx</span><span class="sz">1 MB</span></div>
+      <div class="pf"><span>scan-0042.pdf</span><span class="sz">2 MB</span></div>
+      <div class="pf"><span>voice-note.m4a</span><span class="sz">1 MB</span></div>
+      <div class="tot"><span>الإجمالي</span><span class="sz" style="color:var(--ink)">38 MB</span></div></div>
+    <div class="divider"></div>
+    <div class="pane"><div class="plabel">Pixel-7</div>
+      <div style="color:var(--muted);margin-top:var(--s2)">${I.dev}</div>
+      <div class="small" style="margin-top:var(--s3)">متصل · جاهز</div>
+      <div class="small" style="font-family:var(--f-mono);direction:ltr;margin-top:var(--s1)">${num('192.168.1.42')}</div>
+      <div style="margin-top:var(--s6);border-top:1px solid var(--line2)">
+        <div class="pf"><span>مساحة فارغة</span><span class="sz">41 GB</span></div>
+        <div class="pf"><span>البطارية</span><span class="sz">82%</span></div>
+        <div class="pf"><span>الشبكة</span><span class="sz">5 GHz</span></div></div></div>
+  </div>
+  <div class="foot"><button class="btn">${I.dir}<span>أرسل 3 ملفات · 38 ميجا</span></button></div>`,
+  during: `
+  <div style="padding-top:var(--s6)"><div class="h2">جارٍ الإرسال</div></div>
+  <div class="split">
+    <div class="bridge"><span class="pill" data-pct></span></div>
+    <div class="pane"><div class="plabel">هذا الهاتف</div>
+      <div class="pf" style="border-bottom-color:var(--accent)"><span>holiday-clip.mp4</span><span class="sz">24</span></div>
+      <div class="pf dim"><span>notes.txt</span><span class="sz">2 MB</span></div>
+      <div class="pf dim"><span>photo-8812.jpg</span><span class="sz">12 MB</span></div>
+      <div class="pf dim"><span>budget.xlsx</span><span class="sz">1 MB</span></div>
+      <div class="pf dim"><span>scan-0042.pdf</span><span class="sz">2 MB</span></div>
+      <div class="pf dim"><span>voice-note.m4a</span><span class="sz">1 MB</span></div>
+      <div class="tot"><span>الإجمالي</span><span class="sz" style="color:var(--ink)">38 MB</span></div></div>
+    <div class="divider"></div>
+    <div class="pane dim"><div class="plabel">Pixel-7</div>
+      <div style="color:var(--muted);margin-top:var(--s2)">${I.dev}</div>
+      <div class="small" style="margin-top:var(--s3)">جارٍ الاستقبال</div>
+      <div class="small" style="font-family:var(--f-mono);direction:ltr;margin-top:var(--s1)">${num('192.168.1.42')}</div></div>
+  </div>
+  <div class="foot"><button class="btn-ghost">${I.stop}<span>إيقاف · باقي <span data-eta></span> ث</span></button></div>`,
+},
+/* 09 TIMELINE - the plan of what will happen, one step running */
+'09': {
+  before: `
+  <div style="padding-top:var(--s6)"><div class="h1">الخطة</div>
+    <div class="small" style="margin-top:var(--s1)">${num('3')} خطوات · ${num('38')} ميجا</div></div>
+  <div class="plan">
+    <div class="step done"><span class="dot"></span><span class="rail"></span>
+      <div><div class="ttl">جهازان على الشبكة</div><div class="sub">Pixel-7 · ${num('192.168.1.42:8080')}</div></div></div>
+    <div class="step now"><span class="dot"></span><span class="rail"></span>
+      <div><div class="ttl">إرسال 3 ملفات</div><div class="sub">جاهز للبدء · ${num('3.2')} ميجا/ث متوقعة</div></div></div>
+    <div class="step"><span class="dot"></span>
+      <div><div class="ttl">تحقّق من الطرف الآخر</div><div class="sub">مقارنة الحجم بعد النقل</div></div></div>
+  </div>
+  <div class="foot"><button class="btn">ابدأ الإرسال</button></div>`,
+  during: `
+  <div style="padding-top:var(--s6)"><div class="h1">جارٍ الإرسال</div>
+    <div class="small" style="margin-top:var(--s1)">الخطوة ${num('2')} من ${num('3')}</div></div>
+  <div class="plan">
+    <div class="step done"><span class="dot"></span><span class="rail"></span>
+      <div><div class="ttl">جهازان على الشبكة</div><div class="sub">Pixel-7 · ${num('192.168.1.42:8080')}</div></div></div>
+    <div class="step now" style="padding-bottom:var(--s5)"><span class="dot"></span><span class="rail"></span>
+      <div><div class="ttl">جارٍ إرسال holiday-clip.mp4</div>
+        <div class="sub" style="font-family:var(--f-mono)"><span data-pct></span> · باقي <span data-eta></span> ث</div>
+        <div class="fill" style="height:2px;margin-top:var(--s3)"><i data-fill></i></div></div></div>
+    <div class="step"><span class="dot"></span>
+      <div><div class="ttl">تحقّق من الطرف الآخر</div><div class="sub">مقارنة الحجم بعد النقل</div></div></div>
+  </div>
+  <div class="foot"><button class="btn-ghost">${I.stop}<span>إيقاف</span></button></div>`,
+},
+/* 10 POSTER - type only, one fact dominates */
+'10': {
+  before: `
+  <div style="padding-top:var(--s6)"><div class="micro">Ferry · عنوان هذا الهاتف</div></div>
+  <div class="post">
+    <div class="bigaddr">192.168.1.42<em style="font-style:normal;color:var(--accent)">:8080</em></div>
+    <div style="height:1px;background:var(--ink);margin-top:var(--s5)"></div>
+    <div style="display:flex;justify-content:space-between;margin-top:var(--s3)" class="small">
+      <span>واي فاي المنزل</span><span>${num('2')} أجهزة</span></div>
+  </div>
+  <div class="foot"><button style="background:none;border:0;font-family:var(--f-text);font-size:15px;color:var(--ink);
+    display:flex;align-items:center;gap:var(--s2);padding:0">اختر الملفات ${I.dir}</button></div>`,
+  during: `
+  <div style="padding-top:var(--s6)"><div class="micro">جارٍ الإرسال إلى Pixel-7</div></div>
+  <div class="post">
+    <div class="huge"><span data-pctnum>0</span><span style="font-size:44px;letter-spacing:-.02em">%</span></div>
+    <div class="fill" style="height:2px;margin-top:var(--s5)"><i data-fill></i></div>
+    <div style="display:flex;justify-content:space-between;margin-top:var(--s3)" class="small">
+      <span style="font-family:var(--f-mono)">holiday-clip.mp4</span><span>باقي <span data-eta></span> ث</span></div>
+  </div>
+  <div class="foot"><button style="background:none;border:0;font-family:var(--f-text);font-size:15px;color:var(--ink);padding:0">إيقاف</button></div>`,
+},
+};
+
+
+/* ---------- the third moment: sending - the link is being made, no bytes yet ---------- */
+const SENDING = {
+'01': `
+  <div class="topbar"><span style="color:var(--ink)">${I.back}</span>
+    <div><div style="font-size:15px;line-height:1.2">Pixel-7</div>
+    <div style="font-size:11px;color:var(--muted)">${num('192.168.1.42:8080')} · جارٍ الاتصال</div></div></div>
+  <div class="thr">
+    <div class="bub in dim">جاهز للاستقبال.<span class="t">11:42</span></div>
+    <div class="sys">أُرسل الطلب · بانتظار قبول Pixel-7</div>
+    <div class="bub out dim"><div>سأرسل هذا الملف</div>
+      <div class="num" style="font-size:13px;margin-top:2px">holiday-clip.mp4 · 24 MB</div><span class="t">11:43</span></div>
+  </div>
+  <div class="composer"><div class="field">جارٍ الاتصال</div>
+    <button class="send" style="background:var(--ink)">${I.stop}</button></div>`,
+'02': `
+  <div style="padding-top:var(--s6)"><div class="h1">جارٍ الاتصال</div>
+    <div class="small" style="margin-top:var(--s1)">holiday-clip.mp4 · ${num('24')} ميجا</div></div>
+  <div class="hero-dev"><div class="av">P</div>
+    <div><div class="nm">Pixel-7</div><div class="st">بانتظار القبول</div></div>
+    <div class="rt" style="font-size:12px">جارٍ الاتصال</div></div>
+  <div class="faces">
+    <div class="face dim"><div class="av">M</div><div class="nm">MacBook</div><div class="st">متصل</div></div>
+    <div class="face dim"><div class="av">T</div><div class="nm">ThinkPad</div><div class="st">غير جاهز</div></div>
+    <div class="face dim"><div class="av">S</div><div class="nm">Surface</div><div class="st">متصل</div></div>
+  </div>
+  <div class="hist"><div class="micro">لا بيانات بعد · سيبدأ النقل عند القبول</div></div>
+  <div class="grow"></div>
+  <div class="foot"><button class="btn-ghost">${I.stop}<span>إلغاء</span></button></div>`,
+'03': `
+  <div style="padding-top:var(--s6)"><div class="micro">Ferry</div></div>
+  <div class="one">
+    <div style="font-size:44px;line-height:1.05;letter-spacing:-.03em">جارٍ الاتصال</div>
+    <div class="small" style="margin-top:var(--s4)">Pixel-7 · بانتظار القبول</div>
+    <div class="fill" style="height:2px;width:100%;margin-top:var(--s5)"><i style="width:8%"></i></div>
+  </div>
+  <div class="foot" style="text-align:start"><button class="link">إلغاء</button></div>`,
+'04': `
+  <div style="padding-top:var(--s6)"><div class="h2">تم الربط</div>
+    <div class="small" style="margin-top:var(--s1)">بانتظار قبول Pixel-7</div></div>
+  <div class="qrwrap">
+    <div class="qr" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--s3)">
+      <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
+      <span style="color:var(--accent)">${I.check.replace('class="ico"','class="ico" style="width:56px;height:56px"')}</span>
+      <div class="small" style="font-family:var(--f-mono);font-size:12px">${num('192.168.1.42:8080')}</div></div>
+    <div class="small" style="margin-top:var(--s8)">holiday-clip.mp4 · ${num('24')} ميجا جاهزة</div>
+  </div>
+  <div class="foot"><button class="btn-ghost">${I.stop}<span>إلغاء</span></button></div>`,
+'05': `
+  <div style="padding-top:var(--s6);display:flex;align-items:baseline;justify-content:space-between">
+    <div class="h1">النقل</div><div class="micro" style="color:var(--accent)">جارٍ الاتصال</div></div>
+  <div class="feed">
+    <div class="row"><div class="tile" style="background:var(--accent-soft);color:var(--accent)">${I.file}</div>
+      <div><div class="nm">holiday-clip.mp4</div><div class="mt">إلى Pixel-7 · بانتظار القبول</div></div>
+      <div class="rt on">جارٍ الاتصال</div>
+      <div class="rowbar"><i style="width:8%"></i></div></div>
+    <div class="row dim"><div class="tile">${I.file}</div>
+      <div><div class="nm">invoices-q4.zip</div><div class="mt">من MacBook · ${num('8')} ميجا · ${num('10:15')}</div></div>
+      <div class="rt">تم</div></div>
+    <div class="row dim"><div class="tile">${I.file}</div>
+      <div><div class="nm">scan-0042.pdf</div><div class="mt">إلى Surface · ${num('2')} ميجا · أمس</div></div>
+      <div class="rt">فشل</div></div>
+    <div class="row dim"><div class="tile">${I.file}</div>
+      <div><div class="nm">voice-note.m4a</div><div class="mt">من Pixel-7 · ${num('1')} ميجا · أمس</div></div>
+      <div class="rt">تم</div></div>
+  </div>
+  <div class="foot"><button class="btn-ghost">${I.stop}<span>إلغاء</span></button></div>`,
+'06': `
+  <div style="padding-top:var(--s6)"><div class="h2">أُرسل الطلب إلى Pixel-7</div>
+    <div class="small" style="margin-top:var(--s1);font-family:var(--f-mono);direction:ltr">${num('192.168.1.42:8080')}</div></div>
+  <div class="drop">
+    <div class="zone">
+      <div class="zlab" style="font-family:var(--f-mono)">holiday-clip.mp4</div>
+      <div style="position:relative;font-family:var(--f-mono);font-size:28px;direction:ltr">24 MB</div>
+      <div class="zsub" style="position:relative">بانتظار القبول · لا بيانات بعد</div></div>
+  </div>
+  <div class="foot" style="padding-top:0"><button class="btn-ghost">${I.stop}<span>إلغاء</span></button></div>`,
+'07': `
+  <div style="padding-top:var(--s6)"><div class="micro">جارٍ الاتصال بالعنوان</div>
+    <div class="addr" style="margin-top:var(--s3)">192.168.1.42<span style="color:var(--accent)">:8080</span></div></div>
+  <div class="keys" style="opacity:.45">
+    ${['1','2','3','4','5','6','7','8','9'].map(k=>`<button>${k}</button>`).join('')}
+    <button>.</button><button>0</button><button class="bs">${I.bs}</button>
+  </div>
+  <div style="padding-top:var(--s4)"><div class="fill" style="height:2px"><i style="width:8%"></i></div>
+    <div class="small" style="margin-top:var(--s2)">بانتظار القبول</div></div>
+  <div class="foot" style="padding-top:var(--s3)"><button class="btn-ghost">${I.stop}<span>إلغاء</span></button></div>`,
+'08': `
+  <div style="padding-top:var(--s6)"><div class="h2">جارٍ الاتصال</div>
+    <div class="small" style="margin-top:var(--s1)">holiday-clip.mp4 · بانتظار القبول</div></div>
+  <div class="split">
+    <div class="bridge" style="transform:scaleX(.08)"><span class="pill" style="border-color:var(--line);color:var(--muted)">·</span></div>
+    <div class="pane"><div class="plabel">هذا الهاتف</div>
+      <div class="pf"><span>holiday-clip.mp4</span><span class="sz">24 MB</span></div>
+      <div class="pf"><span>notes.txt</span><span class="sz">2 MB</span></div>
+      <div class="pf"><span>photo-8812.jpg</span><span class="sz">12 MB</span></div>
+      <div class="pf"><span>budget.xlsx</span><span class="sz">1 MB</span></div></div>
+    <div class="divider"></div>
+    <div class="pane"><div class="plabel">Pixel-7</div>
+      <div style="color:var(--muted);margin-top:var(--s2)">${I.dev}</div>
+      <div class="small" style="margin-top:var(--s3)">بانتظار القبول</div>
+      <div class="small" style="font-family:var(--f-mono);direction:ltr;margin-top:var(--s1)">${num('192.168.1.42')}</div></div>
+  </div>
+  <div class="foot"><button class="btn-ghost">${I.stop}<span>إلغاء</span></button></div>`,
+'09': `
+  <div style="padding-top:var(--s6)"><div class="h1">جارٍ الاتصال</div>
+    <div class="small" style="margin-top:var(--s1)">الخطوة ${num('2')} من ${num('3')}</div></div>
+  <div class="plan">
+    <div class="step done"><span class="dot"></span><span class="rail"></span>
+      <div><div class="ttl">جهازان على الشبكة</div><div class="sub">Pixel-7 · ${num('192.168.1.42:8080')}</div></div></div>
+    <div class="step now"><span class="dot"></span><span class="rail"></span>
+      <div><div class="ttl">جارٍ الاتصال بـ Pixel-7</div><div class="sub">بانتظار القبول · لا بيانات بعد</div></div></div>
+    <div class="step"><span class="dot"></span>
+      <div><div class="ttl">تحقّق من الطرف الآخر</div><div class="sub">مقارنة الحجم بعد النقل</div></div></div>
+  </div>
+  <div class="foot"><button class="btn-ghost">${I.stop}<span>إلغاء</span></button></div>`,
+'10': `
+  <div style="padding-top:var(--s6)"><div class="micro">Ferry · بانتظار القبول</div></div>
+  <div class="post">
+    <div class="bigaddr">192.168.1.42<em style="font-style:normal;color:var(--accent)">:8080</em></div>
+    <div style="height:1px;background:var(--ink);margin-top:var(--s5);position:relative">
+      <span style="position:absolute;inset-block:0;inset-inline-start:0;width:8%;background:var(--accent)"></span></div>
+    <div style="display:flex;justify-content:space-between;margin-top:var(--s3)" class="small">
+      <span>holiday-clip.mp4</span><span>جارٍ الاتصال</span></div>
+  </div>
+  <div class="foot"><button style="background:none;border:0;font-family:var(--f-text);font-size:15px;color:var(--ink);padding:0">إلغاء</button></div>`,
+};
+
+/* ---------- render + the two things the capture script drives ---------- */
+const q = new URLSearchParams(location.search);
+const concept = q.get('concept') || '01';
+const state = q.get('state') || 'before';
+document.body.dataset.concept = concept;
+document.body.dataset.state = state;
+document.getElementById('phone').innerHTML = state === 'sending' ? SENDING[concept] : S[concept][state];
+window.setState = s => { document.body.dataset.state = s; };
+window.setProgress = p => {
+  const pct = Math.round(p * 100);
+  document.querySelectorAll('[data-fill]').forEach(el => el.style.width = pct + '%');
+  document.querySelectorAll('[data-pct]').forEach(el => el.textContent = pct + '%');
+  document.querySelectorAll('[data-pctnum]').forEach(el => el.textContent = String(pct));
+  document.querySelectorAll('[data-eta]').forEach(el => el.textContent = String(Math.max(1, Math.round((1 - p) * 24 / 3.2))));
+  const liq = document.querySelector('[data-liq]'); if (liq) liq.style.height = pct + '%';
+};
+/* a QR-shaped thing: finder patterns in three corners, deterministic modules between */
+(function drawQR(){
+  const c = document.getElementById('qrc'); if (!c) return;
+  const ctx = c.getContext('2d'), N = 25, m = c.width / N, Q = 0;
+  ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, c.width, c.height);
+  const on = (x, y) => { ctx.fillStyle = '#0A0A0B'; ctx.fillRect((x+Q)*m, (y+Q)*m, m, m); };
+  const off = (x, y) => { ctx.fillStyle = '#FFFFFF'; ctx.fillRect((x+Q)*m, (y+Q)*m, m, m); };
+  let h = 2166136261; const rnd = () => { h ^= h << 13; h ^= h >>> 17; h ^= h << 5; return ((h >>> 0) % 100) / 100; };
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { if (rnd() > .48) on(x, y); }
+  const finder = (x, y) => { for (let j = -1; j < 8; j++) for (let i = -1; i < 8; i++) {
+      const edge = i === -1 || j === -1 || i === 7 || j === 7;
+      const ring = (i === 0 || i === 6 || j === 0 || j === 6);
+      const core = (i >= 2 && i <= 4 && j >= 2 && j <= 4);
+      if (edge) off(x + i, y + j); else if (ring || core) on(x + i, y + j); else off(x + i, y + j); } };
+  finder(0, 0); finder(N - 7, 0); finder(0, N - 7);
+  for (let i = 8; i < N - 8; i++) { (i % 2 ? on : off)(i, 6); (i % 2 ? on : off)(6, i); }
+  for (let j = 0; j < 5; j++) for (let i = 0; i < 5; i++) {
+    const ring = i === 0 || i === 4 || j === 0 || j === 4, core = i === 2 && j === 2;
+    (ring || core ? on : off)(N - 9 + i, N - 9 + j); }
+})();
+</script>
+</body>
+</html>

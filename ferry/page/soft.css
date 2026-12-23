@@ -1,0 +1,839 @@
+/* FERRY by DATUM - the soft-card screen.
+ *
+ * His pick: direction 10 (soft cards, two devices, one progress bar) with the search circle from
+ * direction 1 inside it. The circle is on the screen, and it only starts looking once Send or
+ * Receive is chosen - that order is his rule and it is built into the state machine, not drawn
+ * as a note.
+ *
+ * The palette is the direction's own: lavender paper in daylight, deep indigo at night, one
+ * violet accent and a pink second stop. It is scoped to this screen (and to the page ground while
+ * this screen is the one showing), so the app's other screens keep their own colours.
+ *
+ * Rules this file keeps:
+ *   1. every row is one grid with fixed numeric columns, so a size sits above a size;
+ *   2. one spacing scale (--u1..--u6), no ad-hoc margins;
+ *   3. nothing is drawn in a colour the card behind it already is: every shape that carries
+ *      meaning has its own contrast rule for day and for night.
+ */
+
+.sf {
+  /* one spacing scale: 4 8 12 16 24 32 */
+  --u1: 4px;
+  --u2: 8px;
+  --u3: 12px;
+  --u4: 16px;
+  --u5: 24px;
+  --u6: 32px;
+
+  --sf-card: #ffffff;
+  --sf-card-2: #f7f4ff;
+  --sf-line: rgba(64, 40, 140, .10);
+  --sf-ring: rgba(100, 64, 232, .22);
+  --sf-ink: #221a44;
+  --sf-dim: #5f5686;
+  --sf-faint: #6d6590;
+  --sf-accent: #6440e8;
+  /* the scanning sweep was color-mix(accent 42%, transparent); that is Chrome 111, the floor is 84 to
+   * 86. The same colour written out: the accent above at 42% alpha. */
+  --sf-sweep: rgba(100, 64, 232, .42);
+  --sf-accent-2: #e2569f;
+  --sf-accent-soft: rgba(100, 64, 232, .10);
+  --sf-ok: #128a4b;
+  --sf-shadow: 0 10px 30px rgba(40, 26, 96, .09), 0 1px 2px rgba(40, 26, 96, .06);
+  --sf-tile: #f3effe;
+  --sf-track: rgba(70, 46, 150, .13);
+  --sf-field: #ffffff;
+  --sf-field-2: #f6f3ff;
+
+  --sf-name: 1fr;
+  --sf-num: 84px;
+  --sf-state: 104px;
+
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--u4);
+  padding: var(--u3) 0 var(--u4);
+  color: var(--sf-ink);
+}
+
+html[data-theme="dark"] .sf {
+  --sf-card: #171233;
+  --sf-card-2: #1d1740;
+  --sf-line: rgba(180, 160, 255, .14);
+  --sf-ring: rgba(180, 160, 255, .30);
+  --sf-ink: #f0ecff;
+  --sf-dim: #b3a9d8;
+  --sf-faint: #8b81b4;
+  --sf-accent: #9b7bff;
+  --sf-sweep: rgba(155, 123, 255, .42);
+  --sf-accent-2: #ff7ab8;
+  --sf-accent-soft: rgba(155, 123, 255, .16);
+  --sf-ok: #57e39b;
+  --sf-shadow: 0 18px 44px rgba(0, 0, 0, .46), inset 0 1px 0 rgba(255, 255, 255, .05);
+  --sf-tile: rgba(255, 255, 255, .055);
+  --sf-track: rgba(255, 255, 255, .13);
+  --sf-field: #241d4c;
+  --sf-field-2: #2e2559;
+}
+
+/* the page ground follows the screen while it is the one showing */
+html.sf-on body {
+  background:
+    radial-gradient(1100px 620px at 8% -12%, rgba(100, 64, 232, .10), transparent 62%),
+    radial-gradient(900px 560px at 104% 4%, rgba(226, 86, 159, .09), transparent 58%),
+    linear-gradient(168deg, #f6f4fd, #eeeafb 55%, #f3f0fc);
+}
+html.sf-on[data-theme="dark"] body {
+  background:
+    radial-gradient(1100px 640px at 6% -14%, rgba(155, 123, 255, .18), transparent 60%),
+    radial-gradient(900px 560px at 106% 2%, rgba(255, 122, 184, .10), transparent 58%),
+    linear-gradient(168deg, #0e0b21, #140f2e 55%, #0b0819);
+}
+
+/* ---------------------------------------------------------------- the top line */
+
+.sf-top {
+  display: flex;
+  align-items: baseline;
+  gap: var(--u2);
+  padding: 0 var(--u1);
+}
+.sf-name {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -.01em;
+}
+.sf-net {
+  margin-inline-start: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--u2);
+  font-size: 12px;
+  color: var(--sf-dim);
+}
+.sf-net i {
+  font-style: normal;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--sf-line);
+  background: var(--sf-card);
+  color: var(--sf-dim);
+}
+.sf-net i b { font-weight: 600; color: var(--sf-ink); }
+.sf-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--sf-ok); }
+
+/* ---------------------------------------------------------------- the grid */
+
+.sf-grid {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  grid-template-areas:
+    "pair   sonar"
+    "prog   sess"
+    "step   sess"
+    "rows   sess";
+  grid-template-rows: min-content min-content min-content minmax(0, 1fr);
+  gap: var(--u4);
+  align-items: start;
+}
+.sf-a-rows { height: 100%; display: flex; flex-direction: column; }
+.sf-a-rows .sf-rows { flex: 1 1 auto; }
+.sf-a-pair  { grid-area: pair; align-self: stretch; align-content: center; height: 100%; }
+.sf-a-sonar { grid-area: sonar; }
+.sf-a-prog  { grid-area: prog; }
+.sf-a-step  { grid-area: step; }
+.sf-a-rows  { grid-area: rows; }
+.sf-a-sess  { grid-area: sess; }
+
+/* ---------------------------------------------------------------- a card */
+
+.sf-card {
+  border: 1px solid var(--sf-line);
+  border-radius: 22px;
+  background: var(--sf-card);
+  box-shadow: var(--sf-shadow);
+  padding: var(--u4);
+  min-width: 0;
+}
+.sf-card.sf-flat { background: var(--sf-card-2); box-shadow: none; }
+
+.sf-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--u2);
+  margin-bottom: var(--u3);
+}
+.sf-title {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .10em;
+  text-transform: uppercase;
+  color: var(--sf-dim);
+}
+.sf-count { margin-inline-start: auto; font-size: 12px; color: var(--sf-faint); }
+
+/* ---------------------------------------------------------------- the pair */
+
+.sf-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 28px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--u2);
+  padding: var(--u3);
+}
+.sf-dev {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--u2);
+  padding: var(--u4) var(--u3);
+  border-radius: 18px;
+  background: var(--sf-tile);
+  text-align: center;
+  min-width: 0;
+}
+.sf-dev.is-here { background: var(--sf-accent-soft); }
+.sf-chip {
+  width: 44px; height: 44px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  background: var(--sf-card);
+  color: var(--sf-accent);
+  box-shadow: 0 2px 8px rgba(40, 26, 96, .10);
+}
+html[data-theme="dark"] .sf-chip { background: rgba(255, 255, 255, .09); box-shadow: none; }
+.sf-dev-name {
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--sf-ink);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sf-dev-sub { font-size: 11.5px; color: var(--sf-dim); }
+.sf-join {
+  display: grid;
+  place-items: center;
+  color: var(--sf-faint);
+  font-size: 15px;
+  line-height: 1;
+}
+
+/* ---------------------------------------------------------------- the progress */
+
+.sf-prog { padding: var(--u4) var(--u4) var(--u3); }
+.sf-bar {
+  height: 9px;
+  border-radius: 999px;
+  background: var(--sf-track);
+  overflow: hidden;
+}
+.sf-bar > i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--sf-accent), var(--sf-accent-2));
+}
+.sf-prog-row {
+  display: flex;
+  align-items: baseline;
+  gap: var(--u2);
+  margin-top: var(--u2);
+  font-size: 12px;
+  color: var(--sf-dim);
+}
+.sf-prog-row .sf-right { margin-inline-start: auto; }
+.sf-ltr { direction: ltr; unicode-bidi: isolate; font-variant-numeric: tabular-nums; }
+
+/* ---------------------------------------------------------------- the search circle */
+
+.sf-sonar {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--u3);
+  padding: var(--u4);
+}
+.sf-scope {
+  position: relative;
+  width: 236px;
+  height: 236px;
+  max-width: 100%;
+  /* a square field without aspect-ratio, which is Chrome 88 and the floor is 84 to 86: on the oldest
+   * WebView the declaration is dropped and the circle becomes a zero-height strip. The field has one
+   * size on the card and one on a phone, and both are written here and in the phone block below. */
+  margin: 0 auto;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  /* the field is its own surface, lighter than the card behind it, so the rings, the blips and
+   * the phone in the middle all read against it in both modes */
+  background:
+    radial-gradient(circle at 50% 42%, var(--sf-field-2), var(--sf-field) 74%);
+  border: 1px solid var(--sf-line);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.06);
+  overflow: visible;
+}
+.sf-scope .sf-ring {
+  position: absolute;
+  border-radius: 50%;
+  border: 1px solid var(--sf-ring);
+  /* longhands, not the inset shorthand: the shorthand is Chrome 87 and the floor is 84 to 86, where
+   * it is ignored and a ring collapses to a dot instead of filling the field. */
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+}
+.sf-scope .sf-ring.r2 { top: 18%; right: 18%; bottom: 18%; left: 18%; }
+.sf-scope .sf-ring.r3 { top: 34%; right: 34%; bottom: 34%; left: 34%; }
+.sf-sweep {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: 50%;
+  overflow: hidden;
+  background: conic-gradient(from 0deg,
+    var(--sf-accent-soft) 0deg,
+    var(--sf-sweep) 26deg,
+    transparent 58deg,
+    transparent 360deg);
+  opacity: 0;
+  transition: opacity .4s ease;
+}
+.sf-sonar.is-scanning .sf-sweep { opacity: 1; animation: sf-sweep 3.4s linear infinite; }
+@keyframes sf-sweep { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .sf-sonar.is-scanning .sf-sweep { animation: none; opacity: .55; }
+}
+.sf-core {
+  position: absolute;
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  color: var(--sf-ink);
+}
+.sf-core .sf-chip { width: 38px; height: 38px; border-radius: 12px; background: var(--sf-field-2); box-shadow: 0 2px 10px rgba(0,0,0,.12); }
+html[data-theme="dark"] .sf-core .sf-chip { background: var(--sf-field-2); }
+.sf-core span {
+  font-size: 9.5px;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--sf-dim);
+}
+.sf-blip {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 46%;
+}
+.sf-blip b {
+  width: 9px; height: 9px;
+  border-radius: 50%;
+  background: var(--sf-accent);
+  box-shadow: 0 0 0 4px var(--sf-accent-soft);
+  flex: 0 0 auto;
+}
+.sf-blip span {
+  font-size: 10.5px;
+  color: var(--sf-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  direction: ltr;
+  unicode-bidi: isolate;
+  max-width: 118px;
+}
+.sf-blip.is-idle b { background: var(--sf-faint); box-shadow: none; }
+.sf-sonar-side { display: flex; flex-direction: column; gap: var(--u2); min-width: 0; }
+.sf-sonar-side { gap: 6px; }
+.sf-sonar-side .sf-title { text-align: center; }
+.sf-sonar-side .sf-cap {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--sf-dim);
+  text-align: center;
+}
+.sf-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.sf-tag {
+  font-size: 11px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: var(--sf-tile);
+  color: var(--sf-dim);
+  border: 1px solid var(--sf-line);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------------------------------------------------------------- rows */
+
+.sf-rows { display: flex; flex-direction: column; }
+.sf-row {
+  display: grid;
+  grid-template-columns: var(--sf-name) var(--sf-num) var(--sf-state);
+  align-items: center;
+  gap: var(--u3);
+  padding: 10px 0;
+  border-top: 1px solid var(--sf-line);
+  font-size: 13px;
+  min-width: 0;
+}
+.sf-row:first-child { border-top: 0; }
+.sf-row .sf-file { display: flex; align-items: center; gap: var(--u2); min-width: 0; }
+.sf-row .sf-file i {
+  width: 26px; height: 26px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  background: var(--sf-accent-soft);
+  color: var(--sf-accent);
+  flex: 0 0 auto;
+}
+.sf-row .sf-file b {
+  font-weight: 550;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sf-row .sf-size { text-align: end; color: var(--sf-dim); font-variant-numeric: tabular-nums; }
+.sf-row .sf-state { text-align: end; color: var(--sf-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sf-row .sf-state.is-ok { color: var(--sf-ok); font-weight: 600; }
+.sf-row .sf-state.is-live { color: var(--sf-accent); font-weight: 600; }
+.sf-empty {
+  padding: var(--u3) 0;
+  font-size: 12.5px;
+  color: var(--sf-dim);
+}
+
+/* ---------------------------------------------------------------- the session card */
+
+.sf-kv { display: flex; flex-direction: column; gap: 2px; }
+.sf-kv-row {
+  display: flex;
+  align-items: baseline;
+  gap: var(--u2);
+  padding: 8px 0;
+  border-top: 1px solid var(--sf-line);
+  font-size: 12.5px;
+  color: var(--sf-dim);
+}
+.sf-kv-row:first-child { border-top: 0; }
+.sf-kv-row b {
+  margin-inline-start: auto;
+  color: var(--sf-ink);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------------------------------------------------------------- the way in */
+
+.sf-in {
+  display: flex;
+  align-items: center;
+  gap: var(--u4);
+  width: 100%;
+  text-align: start;
+  border: 1px solid var(--sf-line);
+  border-radius: 22px;
+  background: var(--sf-card);
+  box-shadow: var(--sf-shadow);
+  padding: var(--u4);
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+}
+.sf-qr {
+  width: 108px; height: 108px;
+  flex: 0 0 108px;
+  border-radius: 14px;
+  background: #fff;
+  padding: 6px;
+  display: grid;
+  place-items: center;
+}
+.sf-qr svg, .sf-qr canvas, .sf-qr img { width: 100%; height: 100%; display: block; }
+.sf-in-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.sf-code {
+  font-family: var(--mono);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: .10em;
+  color: var(--sf-ink);
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+.sf-in-sub { font-size: 12.5px; color: var(--sf-dim); }
+
+/* ---------------------------------------------------------------- the pills */
+
+.sf-pills {
+  display: flex;
+  gap: var(--u3);
+  justify-content: flex-start;
+  align-items: stretch;
+}
+.sf-pill { min-height: 44px; }
+.sf-pill {
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  padding: 11px 22px;
+  border-radius: 999px;
+  border: 1px solid var(--sf-line);
+  background: var(--sf-card);
+  color: var(--sf-ink);
+  cursor: pointer;
+  box-shadow: var(--sf-shadow);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.sf-pill.is-on {
+  background: linear-gradient(120deg, var(--sf-accent), var(--sf-accent-2));
+  border-color: transparent;
+  color: #fff;
+}
+html[data-theme="dark"] .sf-pill.is-on { color: #14102c; }
+.sf-pill svg { display: block; }
+
+/* ---------------------------------------------------------------- the pickers (files mode) */
+
+.sf-acts { display: flex; gap: var(--u2); flex-wrap: wrap; }
+.sf-act {
+  font: inherit;
+  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--sf-line);
+  background: var(--sf-tile);
+  color: var(--sf-ink);
+  cursor: pointer;
+}
+
+/* ---------------------------------------------------------------- phone */
+
+@media (max-width: 900px) {
+  .sf-grid {
+    grid-template-columns: minmax(0, 1fr);
+    /* The step comes first on a phone. It used to sit under the search circle, which put the code
+     * card at y=624 in a 640-tall screen: choosing Send showed 16px of the way in, and the device gate
+     * read qr=0 and said the step a person chose had no way in on it. What they asked for comes first. */
+    grid-template-areas:
+      "step"
+      "pair"
+      "prog"
+      "sonar"
+      "rows"
+      "sess";
+    grid-template-rows: none;
+  }
+}
+@media (max-width: 700px) {
+  /* the page scrolls on a phone under a mode row that stays at the top with it */
+  .sf { padding-bottom: 86px; }
+  .sf { padding: var(--u2) 0 0; gap: var(--u3); }
+  .sf-card { border-radius: 20px; padding: var(--u3); }
+  .sf-pair { grid-template-columns: minmax(0, 1fr) 20px minmax(0, 1fr); padding: var(--u2); gap: 6px; }
+  .sf-dev { padding: var(--u3) var(--u2); border-radius: 16px; }
+  .sf-dev-name { font-size: 13px; }
+  .sf-sonar { flex-direction: column; align-items: stretch; gap: var(--u3); padding: var(--u3); }
+  .sf-scope { width: 168px; height: 168px; max-width: 100%; flex: 0 0 auto; margin: 0 auto; }
+  .sf { padding-bottom: var(--u4); gap: var(--u3); }
+  .sf-sonar { padding: var(--u3); gap: var(--u2); }
+  .sf-sonar-side .sf-cap { font-size: 12px; line-height: 1.35; }
+  .sf-blip span { max-width: 96px; font-size: 10px; }
+  .sf-tags { display: none; }
+  /* the session reads as one strip on a phone: four numbers on one line, not four rows */
+  .sf-a-sess { display: none; }
+  .sf-a-sess .sf-head { display: none; }
+  .sf-a-sess .sf-kv { flex-direction: row; gap: var(--u2); }
+  .sf-a-sess .sf-kv-row {
+    flex: 1 1 0;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1px;
+    border-top: 0;
+    padding: 0;
+    font-size: 10.5px;
+  }
+  .sf-a-sess .sf-kv-row b { margin-inline-start: 0; font-size: 12.5px; }
+  .sf-dev { padding: var(--u3) var(--u2); }
+  .sf-chip { width: 38px; height: 38px; border-radius: 12px; }
+  .sf-rows .sf-row { padding: 9px 0; }
+  .sf-sonar-side .sf-cap { max-width: none; text-align: center; }
+  .sf-tags { justify-content: center; }
+  .sf-row { --sf-num: 62px; --sf-state: 88px; font-size: 12.5px; gap: var(--u2); }
+  /* A row across the top, not a bar at the bottom. It was sticky to the bottom edge with 66px of the
+   * screen reserved for it, so on a phone the three buttons were a bottom bar that slid over the
+   * content - the opposite of the row he picked. In the flow, at the top, like the rest of the card
+   * layout. */
+  .sf-pills {
+    position: static;
+    justify-content: stretch;
+    gap: 6px;
+    padding: 0;
+    background: none;
+  }
+  .sf-pill { flex: 1 1 0; justify-content: center; padding: 12px 6px; font-size: 13px; }
+  .sf-qr { width: 92px; height: 92px; flex-basis: 92px; }
+  .sf-code { font-size: 19px; }
+  .sf-top { padding: 0; }
+  .sf-name { font-size: 17px; }
+}
+
+/* ---------------------------------------------------------------- colour schemes
+ * Six numbered schemes, each its own hue family and temperature rather than one screen
+ * recoloured: paper violet, mint, amber console, rose, ice, olive. A scheme is a token
+ * block plus its own page ground, so the screen is the same screen in a different light.
+ * Chosen the way the app stores its look: localStorage 'ferry.sf' -> <html data-sf="N">.
+ * Scheme 1 is the one in the picture he picked; 2-6 are the round. */
+/* scheme 1, day: paper violet */
+html[data-sf="1"] .sf {
+  --sf-card: #ffffff;
+  --sf-card-2: #f7f3fc;
+  --sf-line: rgba(71,42,111,.12);
+  --sf-ring: rgba(91,36,168,.26);
+  --sf-ink: #1f172c;
+  --sf-dim: #584870;
+  --sf-faint: #6c5a87;
+  --sf-accent: #491396;
+  --sf-accent-2: #af1d66;
+  --sf-accent-soft: rgba(100,25,204,.10);
+  --sf-ok: #0f7a45;
+  --sf-shadow: 0 10px 30px rgba(59,38,89,.11), 0 1px 2px rgba(59,38,89,.07);
+  --sf-tile: #f1ebf9;
+  --sf-track: rgba(59,38,89,.14);
+}
+/* scheme 1, night: paper violet */
+html[data-sf="1"][data-theme="dark"] .sf {
+  --sf-card: #1d1528;
+  --sf-card-2: #271d35;
+  --sf-line: rgba(205,184,234,.16);
+  --sf-ring: rgba(205,182,237,.28);
+  --sf-ink: #f4effa;
+  --sf-dim: #c5b9d4;
+  --sf-faint: #aa9bbf;
+  --sf-accent: #a874f1;
+  --sf-accent-2: #f490c2;
+  --sf-accent-soft: rgba(168,116,241,.17);
+  --sf-ok: #63e6a0;
+  --sf-shadow: 0 18px 44px rgba(0,0,0,.52), inset 0 1px 0 rgba(255,255,255,.05);
+  --sf-tile: rgba(255,255,255,.06);
+  --sf-track: rgba(255,255,255,.14);
+}
+html[data-sf="1"].sf-on body { background: radial-gradient(1100px 620px at 8% -12%, rgba(100,25,204,.10), transparent 62%), radial-gradient(900px 560px at 104% 4%, rgba(197,32,115,.08), transparent 58%), linear-gradient(168deg, #f9f7fd, #f4f0fa 55%, #f7f3fb); }
+html[data-sf="1"].sf-on[data-theme="dark"] body { background: radial-gradient(1100px 640px at 6% -14%, rgba(168,116,241,.17), transparent 60%), radial-gradient(900px 560px at 106% 2%, rgba(242,125,184,.09), transparent 58%), linear-gradient(168deg, #110c18, #1b1325 55%, #0c0911); }
+/* scheme 2, day: mint */
+html[data-sf="2"] .sf {
+  --sf-card: #ffffff;
+  --sf-card-2: #f3fcf9;
+  --sf-line: rgba(42,111,94,.12);
+  --sf-ring: rgba(36,168,135,.26);
+  --sf-ink: #172c26;
+  --sf-dim: #487066;
+  --sf-faint: #5a877b;
+  --sf-accent: #139675;
+  --sf-accent-2: #1d92af;
+  --sf-accent-soft: rgba(25,204,160,.10);
+  --sf-ok: #0f7a45;
+  --sf-shadow: 0 10px 30px rgba(38,89,76,.11), 0 1px 2px rgba(38,89,76,.07);
+  --sf-tile: #ebf9f6;
+  --sf-track: rgba(38,89,76,.14);
+}
+/* scheme 2, night: mint */
+html[data-sf="2"][data-theme="dark"] .sf {
+  --sf-card: #152823;
+  --sf-card-2: #1d352f;
+  --sf-line: rgba(184,234,222,.16);
+  --sf-ring: rgba(182,237,223,.28);
+  --sf-ink: #effaf8;
+  --sf-dim: #b9d4ce;
+  --sf-faint: #9bbfb6;
+  --sf-accent: #74f1d2;
+  --sf-accent-2: #90e0f4;
+  --sf-accent-soft: rgba(116,241,210,.17);
+  --sf-ok: #63e6a0;
+  --sf-shadow: 0 18px 44px rgba(0,0,0,.52), inset 0 1px 0 rgba(255,255,255,.05);
+  --sf-tile: rgba(255,255,255,.06);
+  --sf-track: rgba(255,255,255,.14);
+}
+html[data-sf="2"].sf-on body { background: radial-gradient(1100px 620px at 8% -12%, rgba(25,204,160,.10), transparent 62%), radial-gradient(900px 560px at 104% 4%, rgba(32,164,197,.08), transparent 58%), linear-gradient(168deg, #f7fdfb, #f0faf7 55%, #f3fbf9); }
+html[data-sf="2"].sf-on[data-theme="dark"] body { background: radial-gradient(1100px 640px at 6% -14%, rgba(116,241,210,.17), transparent 60%), radial-gradient(900px 560px at 106% 2%, rgba(125,219,242,.09), transparent 58%), linear-gradient(168deg, #0c1815, #132521 55%, #09110f); }
+/* scheme 3, day: amber console */
+html[data-sf="3"] .sf {
+  --sf-card: #ffffff;
+  --sf-card-2: #fcf8f3;
+  --sf-line: rgba(111,79,42,.12);
+  --sf-ring: rgba(168,106,36,.26);
+  --sf-ink: #2c2217;
+  --sf-dim: #705d48;
+  --sf-faint: #87725a;
+  --sf-accent: #965913;
+  --sf-accent-2: #5a1daf;
+  --sf-accent-soft: rgba(204,121,25,.10);
+  --sf-ok: #0f7a45;
+  --sf-shadow: 0 10px 30px rgba(89,65,38,.11), 0 1px 2px rgba(89,65,38,.07);
+  --sf-tile: #f9f3eb;
+  --sf-track: rgba(89,65,38,.14);
+}
+/* scheme 3, night: amber console */
+html[data-sf="3"][data-theme="dark"] .sf {
+  --sf-card: #281f15;
+  --sf-card-2: #352a1d;
+  --sf-line: rgba(234,211,184,.16);
+  --sf-ring: rgba(237,211,182,.28);
+  --sf-ink: #faf5ef;
+  --sf-dim: #d4c8b9;
+  --sf-faint: #bfaf9b;
+  --sf-accent: #f1b774;
+  --sf-accent-2: #b990f4;
+  --sf-accent-soft: rgba(241,183,116,.17);
+  --sf-ok: #63e6a0;
+  --sf-shadow: 0 18px 44px rgba(0,0,0,.52), inset 0 1px 0 rgba(255,255,255,.05);
+  --sf-tile: rgba(255,255,255,.06);
+  --sf-track: rgba(255,255,255,.14);
+}
+html[data-sf="3"].sf-on body { background: radial-gradient(1100px 620px at 8% -12%, rgba(204,121,25,.10), transparent 62%), radial-gradient(900px 560px at 104% 4%, rgba(101,32,197,.08), transparent 58%), linear-gradient(168deg, #fdfaf7, #faf5f0 55%, #fbf8f3); }
+html[data-sf="3"].sf-on[data-theme="dark"] body { background: radial-gradient(1100px 640px at 6% -14%, rgba(241,183,116,.17), transparent 60%), radial-gradient(900px 560px at 106% 2%, rgba(174,125,242,.09), transparent 58%), linear-gradient(168deg, #18120c, #251d13 55%, #110d09); }
+/* scheme 4, day: rose */
+html[data-sf="4"] .sf {
+  --sf-card: #ffffff;
+  --sf-card-2: #fcf3f7;
+  --sf-line: rgba(111,42,71,.12);
+  --sf-ring: rgba(168,36,91,.26);
+  --sf-ink: #2c171f;
+  --sf-dim: #704858;
+  --sf-faint: #875a6c;
+  --sf-accent: #961349;
+  --sf-accent-2: #5a1daf;
+  --sf-accent-soft: rgba(204,25,100,.10);
+  --sf-ok: #0f7a45;
+  --sf-shadow: 0 10px 30px rgba(89,38,59,.11), 0 1px 2px rgba(89,38,59,.07);
+  --sf-tile: #f9ebf1;
+  --sf-track: rgba(89,38,59,.14);
+}
+/* scheme 4, night: rose */
+html[data-sf="4"][data-theme="dark"] .sf {
+  --sf-card: #28151d;
+  --sf-card-2: #351d27;
+  --sf-line: rgba(234,184,205,.16);
+  --sf-ring: rgba(237,182,205,.28);
+  --sf-ink: #faeff4;
+  --sf-dim: #d4b9c5;
+  --sf-faint: #bf9baa;
+  --sf-accent: #f174a8;
+  --sf-accent-2: #b990f4;
+  --sf-accent-soft: rgba(241,116,168,.17);
+  --sf-ok: #63e6a0;
+  --sf-shadow: 0 18px 44px rgba(0,0,0,.52), inset 0 1px 0 rgba(255,255,255,.05);
+  --sf-tile: rgba(255,255,255,.06);
+  --sf-track: rgba(255,255,255,.14);
+}
+html[data-sf="4"].sf-on body { background: radial-gradient(1100px 620px at 8% -12%, rgba(204,25,100,.10), transparent 62%), radial-gradient(900px 560px at 104% 4%, rgba(101,32,197,.08), transparent 58%), linear-gradient(168deg, #fdf7f9, #faf0f4 55%, #fbf3f7); }
+html[data-sf="4"].sf-on[data-theme="dark"] body { background: radial-gradient(1100px 640px at 6% -14%, rgba(241,116,168,.17), transparent 60%), radial-gradient(900px 560px at 106% 2%, rgba(174,125,242,.09), transparent 58%), linear-gradient(168deg, #180c11, #25131b 55%, #11090c); }
+/* scheme 5, day: ice */
+html[data-sf="5"] .sf {
+  --sf-card: #ffffff;
+  --sf-card-2: #f3f7fc;
+  --sf-line: rgba(42,76,111,.12);
+  --sf-ring: rgba(36,102,168,.26);
+  --sf-ink: #17212c;
+  --sf-dim: #485c70;
+  --sf-faint: #5a7087;
+  --sf-accent: #135496;
+  --sf-accent-2: #1d97af;
+  --sf-accent-soft: rgba(25,115,204,.10);
+  --sf-ok: #0f7a45;
+  --sf-shadow: 0 10px 30px rgba(38,64,89,.11), 0 1px 2px rgba(38,64,89,.07);
+  --sf-tile: #ebf2f9;
+  --sf-track: rgba(38,64,89,.14);
+}
+/* scheme 5, night: ice */
+html[data-sf="5"][data-theme="dark"] .sf {
+  --sf-card: #151f28;
+  --sf-card-2: #1d2935;
+  --sf-line: rgba(184,209,234,.16);
+  --sf-ring: rgba(182,209,237,.28);
+  --sf-ink: #eff5fa;
+  --sf-dim: #b9c7d4;
+  --sf-faint: #9badbf;
+  --sf-accent: #74b2f1;
+  --sf-accent-2: #90e3f4;
+  --sf-accent-soft: rgba(116,178,241,.17);
+  --sf-ok: #63e6a0;
+  --sf-shadow: 0 18px 44px rgba(0,0,0,.52), inset 0 1px 0 rgba(255,255,255,.05);
+  --sf-tile: rgba(255,255,255,.06);
+  --sf-track: rgba(255,255,255,.14);
+}
+html[data-sf="5"].sf-on body { background: radial-gradient(1100px 620px at 8% -12%, rgba(25,115,204,.10), transparent 62%), radial-gradient(900px 560px at 104% 4%, rgba(32,170,197,.08), transparent 58%), linear-gradient(168deg, #f7fafd, #f0f5fa 55%, #f3f7fb); }
+html[data-sf="5"].sf-on[data-theme="dark"] body { background: radial-gradient(1100px 640px at 6% -14%, rgba(116,178,241,.17), transparent 60%), radial-gradient(900px 560px at 106% 2%, rgba(125,223,242,.09), transparent 58%), linear-gradient(168deg, #0c1218, #131c25 55%, #090d11); }
+/* scheme 6, day: olive */
+html[data-sf="6"] .sf {
+  --sf-card: #ffffff;
+  --sf-card-2: #f9fcf3;
+  --sf-line: rgba(90,111,42,.12);
+  --sf-ring: rgba(129,168,36,.26);
+  --sf-ink: #252c17;
+  --sf-dim: #647048;
+  --sf-faint: #79875a;
+  --sf-accent: #6e9613;
+  --sf-accent-2: #af6b1d;
+  --sf-accent-soft: rgba(151,204,25,.10);
+  --sf-ok: #0f7a45;
+  --sf-shadow: 0 10px 30px rgba(74,89,38,.11), 0 1px 2px rgba(74,89,38,.07);
+  --sf-tile: #f5f9eb;
+  --sf-track: rgba(74,89,38,.14);
+}
+/* scheme 6, night: olive */
+html[data-sf="6"][data-theme="dark"] .sf {
+  --sf-card: #222815;
+  --sf-card-2: #2e351d;
+  --sf-line: rgba(219,234,184,.16);
+  --sf-ring: rgba(220,237,182,.28);
+  --sf-ink: #f7faef;
+  --sf-dim: #ccd4b9;
+  --sf-faint: #b5bf9b;
+  --sf-accent: #ccf174;
+  --sf-accent-2: #f4c590;
+  --sf-accent-soft: rgba(204,241,116,.17);
+  --sf-ok: #63e6a0;
+  --sf-shadow: 0 18px 44px rgba(0,0,0,.52), inset 0 1px 0 rgba(255,255,255,.05);
+  --sf-tile: rgba(255,255,255,.06);
+  --sf-track: rgba(255,255,255,.14);
+}
+html[data-sf="6"].sf-on body { background: radial-gradient(1100px 620px at 8% -12%, rgba(151,204,25,.10), transparent 62%), radial-gradient(900px 560px at 104% 4%, rgba(197,120,32,.08), transparent 58%), linear-gradient(168deg, #fbfdf7, #f7faf0 55%, #f9fbf3); }
+html[data-sf="6"].sf-on[data-theme="dark"] body { background: radial-gradient(1100px 640px at 6% -14%, rgba(204,241,116,.17), transparent 60%), radial-gradient(900px 560px at 106% 2%, rgba(242,188,125,.09), transparent 58%), linear-gradient(168deg, #14180c, #202513 55%, #0e1109); }
+
+html[data-sf="1"] .sf { --sf-field: #ffffff; --sf-field-2: #f7f3fc; }
+html[data-sf="1"][data-theme="dark"] .sf { --sf-field: #291d39; --sf-field-2: #35264a; }
+html[data-sf="2"] .sf { --sf-field: #ffffff; --sf-field-2: #f3fcf9; }
+html[data-sf="2"][data-theme="dark"] .sf { --sf-field: #1d3932; --sf-field-2: #264a41; }
+html[data-sf="3"] .sf { --sf-field: #ffffff; --sf-field-2: #fcf8f3; }
+html[data-sf="3"][data-theme="dark"] .sf { --sf-field: #392c1d; --sf-field-2: #4a3926; }
+html[data-sf="4"] .sf { --sf-field: #ffffff; --sf-field-2: #fcf3f7; }
+html[data-sf="4"][data-theme="dark"] .sf { --sf-field: #391d29; --sf-field-2: #4a2635; }
+html[data-sf="5"] .sf { --sf-field: #ffffff; --sf-field-2: #f3f7fc; }
+html[data-sf="5"][data-theme="dark"] .sf { --sf-field: #1d2b39; --sf-field-2: #26384a; }
+html[data-sf="6"] .sf { --sf-field: #ffffff; --sf-field-2: #f9fcf3; }
+html[data-sf="6"][data-theme="dark"] .sf { --sf-field: #31391d; --sf-field-2: #3f4a26; }

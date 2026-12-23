@@ -1,0 +1,1218 @@
+/* FERRY by DATUM - page styles.
+ *
+ * Glass surfaces, no external font, no external anything: the other machine may be an old
+ * laptop on a hotspot with no internet, so every byte here ships with the app.
+ *
+ * Two themes, both real. The mode is set on <html data-theme> before first paint by the inline
+ * script in index.html, so nothing ever flashes the default one first.
+ */
+
+:root {
+  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial,
+          "Noto Sans", "Noto Sans Arabic", "Noto Sans SC", sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --r-lg: 22px;
+  --r-md: 14px;
+  --r-sm: 10px;
+  --pad: 16px;
+  --ease: cubic-bezier(.22,.61,.36,1);
+  --accent: #3fe0c6;
+  --accent-lo: #20ab95;   /* the gradient button's deep stop: this accent at 71% of its lightness, same hue (Al-Hayat 62 -> 44) */
+  --accent-2: #ffc46b;
+  /* what is written on top of the accent: the filled button's label, the primary action. It was
+   * #04201d written twice in two rules, so a look with a lighter accent could not fix its own
+   * contrast without a selector war. One token, and a palette sets it with its accent. */
+  --on-accent: #04201d;
+  --ok: #4be08a;
+  --bad: #ff6b6b;
+  --accent-hi: #7df0dd;
+  --glow-1: rgba(63,224,198,.15);
+  --glow-2: rgba(255,196,107,.13);
+  --glow-3: rgba(63,224,198,.10);
+  --accent-line: rgba(63,224,198,.42);
+  --accent-soft: rgba(63,224,198,.16);
+  --focus: rgba(63,224,198,.55);
+}
+
+html.theme-dark {
+  --ink: #eaf6f7;
+  --ink-dim: #9fb6bd;
+  --ink-faint: #6d848c;
+  --ring-line: rgba(255,255,255,.16);
+  --glass: rgba(255,255,255,.055);
+  --glass-2: rgba(255,255,255,.09);
+  --glass-line: rgba(255,255,255,.10);
+  --glass-hi: rgba(255,255,255,.16);
+  --bg-1: #071018;
+  --bg-2: #0a1c24;
+  --bg-3: #050b11;
+  --shadow: 0 24px 60px rgba(0,0,0,.45);
+  --field: rgba(255,255,255,.06);
+  --track: rgba(255,255,255,.10);
+}
+
+html.theme-light {
+  --ink: #08222b;
+  --ink-dim: #3f5a64;
+  --ink-faint: #7b939b;
+  --ring-line: rgba(10,60,70,.22);
+  --glass: rgba(255,255,255,.62);
+  --glass-2: rgba(255,255,255,.80);
+  --glass-line: rgba(10,60,70,.12);
+  --glass-hi: rgba(255,255,255,.95);
+  --bg-1: #e9f2f4;
+  --bg-2: #f6fbfb;
+  --bg-3: #dcebee;
+  --shadow: 0 18px 44px rgba(12,50,60,.14);
+  --field: rgba(255,255,255,.85);
+  --track: rgba(10,60,70,.10);
+  --accent: #12a894;
+  --accent-lo: #0f7567;   /* the gradient button's deep stop: this accent at 71% of its lightness, same hue (Al-Hayat 62 -> 44) */
+  --accent-2: #d9821f;
+  --accent-hi: #35cbb4;
+  --glow-1: rgba(18,168,148,.16);
+  --glow-2: rgba(217,130,31,.12);
+  --glow-3: rgba(18,168,148,.10);
+  --accent-line: rgba(18,168,148,.40);
+  --accent-soft: rgba(18,168,148,.12);
+  --focus: rgba(18,168,148,.55);
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+/* A class that sets display beats the hidden attribute's own rule, which is how the sheet sat
+ * over the whole page with its backdrop blur on and every tap landed on it. One rule, once. */
+[hidden] { display: none !important; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  font-family: var(--font);
+  color: var(--ink);
+  background: var(--bg-3);
+  overscroll-behavior: none;
+}
+
+body {
+  background:
+    radial-gradient(1200px 700px at 12% -10%, var(--glow-1), transparent 62%),
+    radial-gradient(900px 620px at 108% 8%, var(--glow-2), transparent 58%),
+    radial-gradient(1000px 800px at 50% 118%, var(--glow-3), transparent 60%),
+    linear-gradient(168deg, var(--bg-1), var(--bg-2) 52%, var(--bg-3));
+  background-attachment: fixed;
+  min-height: 100%;
+}
+
+/* nothing draws under the status bar or the nav bar */
+.app {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding-top: calc(env(safe-area-inset-top, 0px) + 6px);
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 6px);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+/* ---------------------------------------------------------------- opening screen */
+
+#splash {
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  background:
+    radial-gradient(900px 600px at 50% 30%, var(--glow-1), transparent 60%),
+    linear-gradient(168deg, var(--bg-1), var(--bg-3));
+  transition: opacity .42s var(--ease), visibility .42s var(--ease);
+}
+#splash.is-gone { opacity: 0; visibility: hidden; pointer-events: none; }
+.splash-mark { perspective: 700px; }
+.splash-mark svg {
+  animation: ferry-in 1.5s var(--ease) both;
+  filter: drop-shadow(0 12px 30px var(--accent-line));
+}
+.splash-name {
+  font-size: 15px;
+  letter-spacing: .42em;
+  text-indent: .42em;
+  color: var(--ink-dim);
+  animation: ferry-name 1.2s .25s var(--ease) both;
+}
+@keyframes ferry-in {
+  0%   { transform: rotateY(-72deg) rotateX(14deg) scale(.7); opacity: 0; }
+  55%  { transform: rotateY(10deg) rotateX(0) scale(1.04); opacity: 1; }
+  100% { transform: rotateY(0) scale(1); opacity: 1; }
+}
+@keyframes ferry-name { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* ---------------------------------------------------------------- bar */
+
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px var(--pad) 8px;
+}
+.brand { display: flex; align-items: center; gap: 9px; min-width: 0; }
+/* On a phone the wordmark and the four controls were sharing one 360-wide strip, and the wordmark
+ * was the thing competing with them for it. It is the thing that can move: the app's identity on a
+ * phone is its icon, and the controls are what a thumb needs. Wide enough for both, both are shown. */
+@media (max-width: 480px) {
+  .bar .brand { display: none; }
+}
+.brand-mark { color: var(--accent); display: flex; }
+.brand-text { display: flex; flex-direction: column; line-height: 1.05; min-width: 0; }
+.brand-text b { font-size: 15px; letter-spacing: .22em; font-weight: 650; }
+.brand-text i { font-size: 10.5px; font-style: normal; letter-spacing: .16em; color: var(--ink-faint); text-transform: uppercase; }
+.bar-actions { display: flex; gap: 8px; }
+
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 11px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--glass-line);
+  background: var(--glass);
+  color: var(--ink);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  backdrop-filter: blur(16px) saturate(140%);
+  cursor: pointer;
+  transition: background .18s var(--ease), border-color .18s var(--ease), transform .12s var(--ease);
+}
+.icon-btn:hover { background: var(--glass-2); border-color: var(--glass-hi); }
+.icon-btn:active { transform: scale(.96); }
+.lang-chip { font-size: 11px; letter-spacing: .1em; color: var(--ink-dim); text-transform: uppercase; }
+
+/* ---------------------------------------------------------------- main */
+
+.main {
+  flex: 1 1 auto;
+  padding: 4px var(--pad) 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  max-width: 1080px;
+  margin: 0 auto;
+}
+
+.card {
+  position: relative;
+  border-radius: var(--r-lg);
+  border: 1px solid var(--glass-line);
+  background: linear-gradient(160deg, var(--glass-2), var(--glass));
+  box-shadow: var(--shadow), inset 0 1px 0 var(--glass-hi);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  backdrop-filter: blur(22px) saturate(150%);
+}
+
+.addr-card {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  padding: 16px;
+}
+.addr-left { flex: 1 1 auto; min-width: 0; }
+.eyebrow {
+  font-size: 10.5px;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+.addr {
+  font-family: var(--mono);
+  font-size: clamp(15px, 4.5vw, 25px);
+  font-weight: 600;
+  letter-spacing: .01em;
+  margin: 3px 0 4px;
+  color: var(--ink);
+  overflow-wrap: break-word;
+  word-break: normal;
+  user-select: all;
+  line-height: 1.18;
+}
+.addr-sub { display: flex; gap: 7px; align-items: center; font-size: 12px; color: var(--ink-dim); flex-wrap: wrap; }
+.dot { opacity: .5; }
+.addr-hint { font-size: 12.5px; color: var(--ink-dim); margin-top: 7px; max-width: 46ch; line-height: 1.45; }
+.addr-actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+.addr-qr {
+  flex: 0 0 auto;
+  width: 108px;
+  height: 108px;
+  border-radius: var(--r-lg);
+  background: #fff;
+  padding: 8px;
+  display: grid;
+  place-items: center;
+}
+.addr-qr svg, .addr-qr canvas { display: block; width: 100%; height: 100%; }
+
+/* ---------------------------------------------------------------- buttons */
+
+.btn {
+  appearance: none;
+  border: 1px solid transparent;
+  border-radius: var(--r-md);
+  padding: 10px 15px;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--on-accent);
+  background: linear-gradient(180deg, var(--accent-hi), var(--accent));
+  box-shadow: 0 1px 0 rgba(0,0,0,.45), 0 3px 6px rgba(0,0,0,.32);
+  cursor: pointer;
+  transition: transform .07s var(--ease), box-shadow .07s var(--ease), filter .18s var(--ease);
+}
+/* Only the filled button flips to white text in light mode. The ghost button keeps the ink
+ * colour, otherwise it is white text on white glass - which is exactly what the desktop capture
+ * showed: two empty pills where "QR code" and "Choose folder" should be. */
+/* on a light page the shadow has paper to fall on, so it is soft and wide rather than tight and dark */
+html.theme-light .btn:not(.ghost) { box-shadow: 0 1px 1px rgba(6,32,40,.10), 0 2px 4px rgba(6,32,40,.14), 0 7px 14px rgba(6,32,40,.10); }
+html.theme-light .btn:not(.ghost) { color: var(--on-accent); }
+/* A disabled button keeps the ink label in every palette: the theme rule above is more specific than
+ * a plain .btn:disabled, and in the amber daylight palette that left white text on a near-white flat
+ * face - a button that looked empty rather than off. */
+html .btn:disabled:not(.ghost), html .btn.is-disabled:not(.ghost) { color: var(--ink); }
+/* The other two filled action buttons in the product - the dirs screen's and the phases screen's -
+ * are the same action in a different layout, so they carry the same treatment. Toggles and chips
+ * (.seg-btn.is-on, .dr-chip.is-on, .pair-dot) are not actions and are left alone. */
+.dr-btn-primary, .ph-btn-primary {
+  background-image: linear-gradient(180deg, var(--accent-hi), var(--accent));
+  box-shadow: 0 1px 0 rgba(0,0,0,.45), 0 3px 6px rgba(0,0,0,.32);
+  transition: transform .07s var(--ease), box-shadow .07s var(--ease), filter .18s var(--ease);
+}
+html.theme-light .dr-btn-primary, html.theme-light .ph-btn-primary {
+  box-shadow: 0 1px 1px rgba(6,32,40,.10), 0 2px 4px rgba(6,32,40,.14), 0 7px 14px rgba(6,32,40,.10);
+}
+.dr-btn-primary:active, .ph-btn-primary:active {
+  transform: translateY(3px);
+  background-image: linear-gradient(180deg, var(--accent), var(--accent-hi));
+  box-shadow: 0 0 0 rgba(0,0,0,0);
+}
+.dr-btn-primary:disabled, .ph-btn-primary:disabled {
+  transform: none; background-image: none; box-shadow: none; opacity: .45;
+}
+/* Lift: the button treatment he picked in Al-Hayat, in FERRY's own colours. A filled gradient face,
+ * a dark label, a real shadow under it; pressed travels down 3px and the shadow collapses tight;
+ * disabled is flat, dimmed and casts nothing. The dark label is also the honest one here - measured,
+ * the white label it replaces was 3.0:1 on the light-theme accent and 1.7:1 on the dark-theme one,
+ * where the dark label is 5.5:1 and 10.0:1. */
+.btn:hover { filter: brightness(1.06); }
+.btn:active, .btn.is-pressed {
+  transform: translateY(3px);
+  background-image: linear-gradient(180deg, var(--accent), var(--accent-hi));
+  box-shadow: 0 0 0 rgba(0,0,0,0);
+}
+.btn:disabled, .btn.is-disabled {
+  transform: none;
+  background-image: none;
+  background: var(--glass-2);
+  color: var(--ink);
+  box-shadow: none;
+}
+.btn.ghost {
+  background: var(--glass);
+  color: var(--ink);
+  border-color: var(--glass-line);
+}
+.btn.ghost:hover { background: var(--glass-2); }
+.btn.tiny { padding: 7px 11px; font-size: 12px; border-radius: var(--r-md); }
+.btn:disabled { opacity: .45; cursor: default; }
+
+/* ---------------------------------------------------------------- tabs */
+
+.tabs {
+  display: flex;
+  gap: 6px;
+  padding: 5px;
+  border-radius: var(--r-lg);
+  border: 1px solid var(--glass-line);
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+}
+.tab {
+  flex: 1 1 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 10px 6px;
+  border: 0;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--ink-dim);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background .18s var(--ease), color .18s var(--ease);
+}
+.tab.is-on {
+  background: linear-gradient(180deg, var(--glass-2), var(--glass));
+  color: var(--ink);
+  box-shadow: inset 0 1px 0 var(--glass-hi);
+}
+.tab-count {
+  font-size: 11px;
+  min-width: 18px;
+  padding: 1px 5px;
+  border-radius: var(--r-sm);
+  background: var(--track);
+  color: var(--ink-dim);
+}
+.tab-count:empty { display: none; }
+
+/* ---------------------------------------------------------------- panes */
+
+.pane { display: flex; flex-direction: column; gap: 10px; }
+.pane-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.pane-title { font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-faint); }
+.pane-hint { font-size: 12.5px; color: var(--ink-dim); margin-top: -4px; }
+
+.drop {
+  border-radius: var(--r-lg);
+  border: 1.5px dashed var(--accent-line);
+  background: linear-gradient(160deg, var(--glass-2), var(--glass));
+  padding: 26px 18px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: border-color .18s var(--ease), background .18s var(--ease), transform .18s var(--ease);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+}
+.drop.is-over {
+  border-color: var(--accent);
+  background: linear-gradient(160deg, var(--accent-soft), var(--glass));
+  transform: scale(1.006);
+}
+.drop-icon { color: var(--accent); opacity: .95; }
+.drop-title { font-size: 17px; font-weight: 650; margin-top: 2px; }
+.drop-sub { font-size: 12.5px; color: var(--ink-dim); max-width: 34ch; line-height: 1.45; }
+.drop-btns { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; justify-content: center; }
+
+/* ---------------------------------------------------------------- queue rows */
+
+.queue { display: flex; flex-direction: column; gap: 8px; }
+.queue-empty, .empty {
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--ink-faint);
+  padding: 14px 0;
+}
+
+.row {
+  border-radius: var(--r-md);
+  border: 1px solid var(--glass-line);
+  background: var(--glass);
+  padding: 11px 12px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px 10px;
+  align-items: center;
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+.row-name {
+  font-size: 13.5px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.row-meta { font-size: 11.5px; color: var(--ink-dim); font-variant-numeric: tabular-nums; }
+.row-meta .bad { color: var(--bad); }
+.row-meta .ok { color: var(--ok); }
+.row-act { display: flex; gap: 6px; align-items: center; }
+.bar-track {
+  grid-column: 1 / -1;
+  height: 5px;
+  border-radius: var(--r-sm);
+  background: var(--track);
+  overflow: hidden;
+}
+.bar-fill {
+  height: 100%;
+  width: 0;
+  border-radius: var(--r-sm);
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  transition: width .16s linear;
+}
+.row.is-done .bar-fill { background: linear-gradient(90deg, var(--ok), var(--accent)); }
+.row.is-failed .bar-fill { background: var(--bad); }
+
+.x-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--glass-line);
+  background: transparent;
+  color: var(--ink-dim);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.x-btn:hover { background: var(--glass-2); color: var(--ink); }
+
+/* ---------------------------------------------------------------- lists */
+
+.list { display: flex; flex-direction: column; gap: 7px; }
+.item {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 11px 12px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--glass-line);
+  background: var(--glass);
+  text-decoration: none;
+  color: var(--ink);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  transition: background .16s var(--ease);
+}
+.item:hover { background: var(--glass-2); }
+.item-icon { color: var(--accent); flex: 0 0 auto; display: flex; }
+.item-body { min-width: 0; flex: 1 1 auto; }
+.item-name { font-size: 13.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.item-sub { font-size: 11.5px; color: var(--ink-dim); font-variant-numeric: tabular-nums; }
+.item-go { color: var(--ink-faint); flex: 0 0 auto; }
+
+/* ---------------------------------------------------------------- footer */
+
+.foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px var(--pad) 4px;
+  font-size: 11.5px;
+  color: var(--ink-faint);
+  max-width: 1080px;
+  margin: 0 auto;
+  width: 100%;
+}
+.foot a { color: var(--ink-dim); text-decoration: none; }
+.foot a:hover { color: var(--ink); text-decoration: underline; }
+.foot-links { display: inline-flex; gap: 7px; align-items: center; }
+
+/* ---------------------------------------------------------------- sheet */
+
+.sheet { position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 80; display: flex; align-items: flex-end; justify-content: center; }
+.sheet-bg { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,.42); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+.sheet-panel {
+  position: relative;
+  width: 100%;
+  max-width: 560px;
+  max-height: 78vh;
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--r-lg) var(--r-lg) 0 0;
+  border: 1px solid var(--glass-line);
+  border-bottom: 0;
+  background: linear-gradient(170deg, var(--glass-2), var(--glass));
+  -webkit-backdrop-filter: blur(26px) saturate(150%);
+  backdrop-filter: blur(26px) saturate(150%);
+  box-shadow: 0 -20px 60px rgba(0,0,0,.4);
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 10px);
+  animation: sheet-up .26s var(--ease) both;
+}
+@keyframes sheet-up { from { transform: translateY(18px); opacity: .6; } to { transform: none; opacity: 1; } }
+.sheet-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 14px 6px; }
+.sheet-title { font-size: 14px; font-weight: 650; letter-spacing: .04em; }
+.sheet-body { overflow: auto; padding: 6px 14px 8px; -webkit-overflow-scrolling: touch; }
+
+.lang-search {
+  width: 100%;
+  padding: 11px 13px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--glass-line);
+  background: var(--field);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 14px;
+  margin-bottom: 8px;
+}
+.lang-search:focus { outline: 2px solid var(--focus); outline-offset: 1px; }
+.lang-list { display: flex; flex-direction: column; }
+.lang-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 6px;
+  border: 0;
+  border-bottom: 1px solid var(--glass-line);
+  background: transparent;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 14px;
+  text-align: start;
+  cursor: pointer;
+}
+.lang-item:last-child { border-bottom: 0; }
+.lang-item.is-on { color: var(--accent); font-weight: 650; }
+.lang-native { font-size: 12px; color: var(--ink-faint); }
+
+.qr-big { display: grid; place-items: center; gap: 12px; padding: 8px 0 16px; }
+.qr-big .frame { background: #fff; padding: 14px; border-radius: var(--r-lg); }
+.qr-big .frame svg { width: min(66vw, 300px); height: auto; display: block; }
+.qr-url { font-family: var(--mono); font-size: 13px; color: var(--ink-dim); text-align: center; word-break: break-all;
+  /* A URL is not a sentence: in the Arabic layout the trailing slash of "http://10.0.2.15:8080/"
+   * was reordered to the front of the line, so the code sheet read "/http://10.0.2.15:8080" and
+   * looked like a broken address. The string was right; where its last character was drawn was not. */
+  direction: ltr; unicode-bidi: isolate; }
+
+/* ---------------------------------------------------------------- toast */
+
+.toast {
+  position: fixed;
+  left: 50%;
+  /* at the top, under the header: a toast at the bottom covers the action row or the card, and both
+     are things a person is reading while the toast is talking */
+  top: calc(env(safe-area-inset-top, 0px) + 74px);
+  bottom: auto;
+  transform: translateX(-50%);
+  z-index: 95;
+  padding: 10px 16px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--glass-line);
+  background: var(--glass-2);
+  color: var(--ink);
+  font-size: 12.5px;
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  box-shadow: var(--shadow);
+  animation: toast-in .2s var(--ease) both;
+}
+@keyframes toast-in { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
+
+/* ---------------------------------------------------------------- wide screens */
+
+@media (min-width: 860px) {
+  .addr-card { padding: 20px 22px; }
+  .addr-qr { width: 132px; height: 132px; }
+  .main { padding-top: 10px; }
+  .pane { min-height: 0; }
+}
+
+/* On a phone the address gets the whole width: an IP split across two lines is a number nobody
+ * can read out loud to the other machine. The QR moves under it instead of squeezing it. */
+/* The smallest phones still sold (320x568) and any language taller than English: the drop zone is
+ * the one block that can lose its illustration and its second line without losing a way to send a
+ * file. Measured 2026-12-11: Arabic at 320x568 was 638px of content in a 568px screen with the
+ * footer entirely below the fold, which is the same silent overflow as the original complaint. */
+@media (max-height: 600px) and (max-width: 900px) {
+  .wrap, main { gap: 8px; }
+  .addr-card { padding: 8px 10px; }
+  .drop-icon { display: none; }
+  .drop-sub { display: none; }
+  .drop { padding: 6px 10px; }
+  .drop-title { font-size: 14px; }
+  .drop-btns { margin-top: 4px; }
+  .queue-empty { font-size: 11.5px; }
+  footer { padding-top: 2px; }
+}
+
+@media (max-width: 560px) {
+  .addr-card { flex-direction: column; align-items: stretch; padding: 14px; gap: 10px; }
+  .addr-qr { align-self: center; width: 128px; height: 128px; padding: 8px; border-radius: var(--r-md); order: 2; }
+  .addr-left { order: 1; }
+  .addr-hint { font-size: 12px; }
+  .addr-actions { margin-top: 10px; }
+}
+
+/* Short screens: the phone is wide enough for the layout but not tall enough for it. Measured
+ * 2026-12-11 at 360x640: the document was 771px for a 640px screen and the "Choose files" button was
+ * cut in half at the fold - which reads as "the screen is not complete", because it is not. The
+ * vertical rhythm gives way first, then the QR, so the address, the tabs and both buttons stay on
+ * screen. Nothing is hidden: the footer still follows the content, the page still scrolls if a
+ * person's own font size pushes it over. */
+@media (max-height: 720px) and (max-width: 900px) {
+  .wrap, main { gap: 10px; }
+  .addr-card { padding: 12px 14px; gap: 8px; }
+  .addr-qr { width: 72px; height: 72px; padding: 5px; }
+  .addr-hint { font-size: 12px; }
+  .addr-actions { margin-top: 8px; }
+  .tabs { margin-top: 2px; }
+  .drop { padding: 14px 16px; }
+  .drop-btns { margin-top: 8px; }
+  footer { padding-top: 6px; }
+}
+
+/* Under 700px the QR goes entirely and the rhythm tightens again: it is the largest thing on a short
+ * screen and the least needed there - a person reading the address off this phone is not scanning it
+ * with the same phone, and the "QR code" button still opens it full size. Everything a person needs
+ * to move a file then fits without scrolling, and the footer sits above the fold instead of below it.
+ * Nothing is hidden that the screen needs: the footer still follows the content, and the page still
+ * scrolls if someone's own font size pushes it over. */
+/* The inline QR gives way first, on one plain rule that does not depend on the language: under
+ * 800px of height it is not drawn, and the "QR code" button still opens it full size. Arabic runs
+ * taller than English in every block below it, so a threshold tuned on English alone left an
+ * Arabic screen 59px over at 360x780 with the footer silently gone.
+ *
+ * The short-screen rules below are bounded by width as well as height, because height alone was the
+ * wrong question on a computer: a 1280x800 window is 800px tall and has room to spare, since the QR
+ * sits beside the address instead of under it. Height-only rules took the QR off a desktop and
+ * tightened a layout that was not tight. Narrow and short is a phone; wide is a computer. */
+@media (max-height: 800px) and (max-width: 900px) {
+  .addr-qr { display: none; }
+}
+
+@media (max-height: 700px) and (max-width: 900px) {
+  .addr-hint { display: none; }
+  .addr-card { padding: 10px 12px; gap: 6px; }
+  .addr-actions { margin-top: 6px; }
+  .tabs { padding: 3px; }
+  .drop { padding: 8px 12px; }
+  .drop-icon { width: 26px; height: 26px; }
+  .drop-title { font-size: 15px; }
+  .drop-hint { font-size: 12px; }
+  .drop-btns { margin-top: 6px; }
+  footer { padding-top: 4px; font-size: 11px; }
+}
+
+/* ---- the access sheet: the screen that says what FERRY touches ----
+ * Plain sentences, one idea per block, no permission names dressed up as choices. The state chip is
+ * the only coloured thing: it is the answer the phone actually gave. */
+.perm { display: flex; flex-direction: column; gap: 14px; padding-bottom: 10px; }
+.perm-sub { margin: 0; font-size: 13px; line-height: 1.5; color: var(--ink-dim); }
+.perm-sec { display: flex; flex-direction: column; gap: 5px; padding-top: 12px; border-top: 1px solid var(--glass-line); }
+.perm-h { margin: 0; font-size: 11.5px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
+html[dir="rtl"] .perm-h { letter-spacing: 0; }
+.perm-p { margin: 0; font-size: 13.5px; line-height: 1.6; color: var(--ink); }
+.perm-ask { display: flex; flex-direction: column; gap: 7px; margin-top: 4px; padding: 11px 12px; border-radius: var(--r-md); border: 1px solid var(--glass-line); background: var(--glass-2); }
+.perm-ask-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.perm-name { font-size: 14px; font-weight: 650; }
+.perm-chip { font-size: 11.5px; padding: 4px 9px; border-radius: var(--r-sm); border: 1px solid var(--glass-line); color: var(--ink-dim); }
+.perm-chip.is-ok { color: var(--ok); border-color: rgba(75,224,138,.45); background: rgba(75,224,138,.12); }
+.perm-chip.is-warn { color: var(--accent-2); border-color: rgba(255,196,107,.45); background: rgba(255,196,107,.12); }
+.perm-chip.is-none { color: var(--ink-dim); }
+.perm-ask .btn { align-self: flex-start; }
+
+/* Desktop shell: the window's traffic lights are top-left, so the product name sits on the far
+ * side of the page bar instead of under them. Same elements, same colours, other side. */
+html[dir="ltr"].in-shell .bar { flex-direction: row-reverse; }
+html.in-shell .bar { padding-top: 10px; }
+
+/* RTL: the whole layout mirrors, the numbers do not */
+html[dir="rtl"] .bar, html[dir="rtl"] .row, html[dir="rtl"] .item { direction: rtl; }
+html[dir="rtl"] .addr { direction: ltr; text-align: right; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .001s !important; transition-duration: .001s !important; }
+}
+
+/* settings surface: one row per thing a person sets once */
+.set { display: flex; flex-direction: column; gap: 8px; padding-bottom: 10px; }
+.set-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 14px; border-radius: var(--r-md); border: 1px solid var(--glass-line); background: var(--glass-2); color: var(--ink); font: inherit; text-align: start; }
+.set-row:disabled { opacity: .55; }
+.set-label { font-size: 14.5px; font-weight: 600; }
+.set-value { font-size: 13px; color: var(--ink-dim); }
+
+/* ------------------------------------------------------------------ the main screen: 01
+ * Devices, in flight, done. The three blocks are the screen; everything below them is the same
+ * behaviour the app already had, moved out of tabs and onto one page. Sizes are the sheet's 390
+ * frame: a card is a card, a row is a row, and the progress bar is the only moving thing. */
+
+.card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 16px 8px;
+}
+.card-title { font-size: 15px; font-weight: 650; letter-spacing: -.01em; }
+.card-count { font-size: 12px; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
+
+.pair { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; color: var(--ink-dim); }
+.pair-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ink-faint); opacity: .55; }
+.pair-dot.is-on { background: var(--accent); opacity: 1; box-shadow: 0 0 0 3px var(--accent-soft); }
+
+.dev-card, .fly-card, .done-card, .thin-card { padding-bottom: 10px; }
+.dev-list, .done-list { display: flex; flex-direction: column; gap: 8px; padding: 2px 12px 6px; }
+
+.dev-row {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 11px 12px;
+  border-radius: var(--r-md);
+  border: 1px solid transparent;
+  background: var(--glass);
+}
+.dev-row.is-live { border-color: var(--accent-line); background: var(--accent-soft); }
+.dev-ic {
+  flex: 0 0 auto;
+  width: 30px; height: 30px;
+  display: grid; place-items: center;
+  border-radius: var(--r-sm);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.dev-body { min-width: 0; }
+.dev-name { font-size: 14.5px; font-weight: 650; }
+.dev-meta { font-size: 12px; color: var(--ink-dim); font-variant-numeric: tabular-nums; }
+.dev-empty { padding: 4px 16px 8px; font-size: 12.5px; color: var(--ink-faint); }
+
+.addr-line {
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 16px 2px;
+  flex-wrap: wrap;
+}
+.addr-line .addr { font-size: clamp(13px, 4vw, 18px); }
+.addr-line .btn { padding: 6px 10px; }
+
+.fly-card .drop {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 2px 16px 10px;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.drop-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+
+.done-row {
+  display: flex; align-items: center; gap: 10px;
+  padding: 9px 12px;
+  border-radius: var(--r-md);
+  background: var(--glass);
+}
+.done-body { min-width: 0; flex: 1 1 auto; }
+.done-name { font-size: 13.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.done-meta { font-size: 11.5px; color: var(--ink-dim); font-variant-numeric: tabular-nums; }
+.done-ok { color: var(--ok); flex: 0 0 auto; }
+
+/* the in-flight row keeps the queue's own markup; 01 puts the percent on the right of the name */
+.fly-card .row-name { font-weight: 650; }
+
+/* the main screen's own spacing: the QR lives in its sheet, and the hint lines sit inside a card
+   rather than inside a pane that used to carry its own padding */
+#mainArea #qrBox { display: none; }
+.addr-sub { padding: 2px 16px 0; font-size: 12px; color: var(--ink-faint); }
+.thin-card .pane-hint { padding: 0 16px 6px; }
+.thin-card .list, .thin-card .empty { padding-left: 12px; padding-right: 12px; }
+
+/* ------------------------------------------------------------------ 04's shell + 03's list
+ * Three segments at the top, a card under them, and inside the card a rail: one vertical line, one
+ * dot per file, name and meta stacked, the bar under the meta. The rail is the card's left margin,
+ * so it has to be inset far enough that the dot never touches the card edge at 390. */
+
+.seg {
+  display: flex;
+  gap: 6px;
+  padding: 4px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--glass-line);
+  background: var(--glass);
+}
+.seg-btn {
+  flex: 1 1 0;
+  padding: 9px 8px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  color: var(--ink-dim);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.seg-btn.is-on { background: var(--accent); color: var(--on-accent); }
+html.theme-light .seg-btn.is-on { color: #032a24; }
+
+.rail { position: relative; padding: 2px 14px 8px 30px; }
+.rail::before {
+  content: "";
+  position: absolute;
+  left: 18px; top: 10px; bottom: 14px;
+  width: 1px;
+  background: var(--glass-line);
+}
+.rail .row, .rail .done-row {
+  position: relative;
+  display: block;
+  padding: 10px 0 12px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.rail .row::before, .rail .done-row::before {
+  content: "";
+  position: absolute;
+  left: -16px; top: 17px;
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.rail .row-name, .rail .done-name {
+  font-size: 14.5px;
+  font-weight: 650;
+  letter-spacing: -.01em;
+  padding-right: 46px;
+}
+.rail .row-meta, .rail .done-meta { font-size: 12px; color: var(--ink-dim); }
+.rail .row-pct {
+  position: absolute;
+  right: 0; top: 12px;
+  font-size: 12.5px;
+  color: var(--ink-dim);
+  font-variant-numeric: tabular-nums;
+}
+.rail .bar-track { margin-top: 8px; height: 4px; border-radius: var(--r-sm); background: var(--track); }
+.rail .bar-fill { height: 100%; border-radius: var(--r-sm); background: var(--accent); }
+.rail .row-act { position: absolute; right: -4px; top: 6px; }
+
+.sub-head {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 8px; padding: 14px 16px 2px;
+}
+#pane-devices .pane-hint { padding: 0 16px 6px; }
+#pane-devices .list, #pane-devices .empty { padding-left: 12px; padding-right: 12px; }
+#mainArea #qrBox { display: none; }
+
+/* the percent sits inside the rail's right margin, clear of the cancel control, and the pickers are
+   two buttons rather than the big dashed drop zone the old send pane had */
+.rail .row-pct { right: 38px; }
+#pane-sending .drop {
+  border: 0;
+  background: none;
+  box-shadow: none;
+  padding: 0 16px 6px;
+  min-height: 0;
+  gap: 6px;
+}
+#pane-sending .drop-sub { font-size: 12px; color: var(--ink-faint); }
+
+/* The segment's card is the segment's height and the list scrolls inside it: a short list at the
+ * top of a full card reads as an app pane, a card that stops halfway reads as unfinished. The
+ * minimum row height keeps a one-row list from looking like a void. */
+.main { min-height: 0; }
+.seg-pane {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.rail {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.rail .row, .rail .done-row { min-height: 62px; }
+.seg-pane .queue-empty, .seg-pane .empty { margin-top: 2px; }
+
+/* the rail belongs to the rows, not to the card: a line drawn to the bottom of a full-height card
+   runs through empty space and reads as a broken rule. Each row draws the segment below its own dot,
+   so the rail ends with the last row. */
+.rail::before { display: none; }
+.rail .row::after, .rail .done-row::after {
+  content: "";
+  position: absolute;
+  left: -12.5px;
+  top: 24px;
+  bottom: -14px;
+  width: 1px;
+  background: var(--glass-line);
+}
+.rail .row:last-child::after, .rail .done-row:last-child::after { display: none; }
+
+/* ------------------------------------------------------------------ the three directions
+ * Radar (a dial), Station (QR first), Tray (title, list, actions). Same tokens as the rest of the
+ * page: a direction changes the shape of the screen, never the palette. */
+
+.dirhost { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; padding: 4px var(--pad) 10px; }
+.dr { display: flex; flex-direction: column; gap: 12px; flex: 1 1 auto; min-height: 0; }
+.dr-card {
+  border-radius: var(--r-lg);
+  border: 1px solid var(--glass-line);
+  background: linear-gradient(160deg, var(--glass-2), var(--glass));
+  box-shadow: var(--shadow), inset 0 1px 0 var(--glass-hi);
+  padding: 12px 14px;
+}
+.dr-cardhead { font-size: 13px; font-weight: 650; margin-bottom: 8px; }
+.dr-row { display: flex; gap: 10px; position: relative; padding: 8px 0; align-items: flex-start; }
+.dr-rail { width: 8px; flex: 0 0 8px; }
+.dr-dot { display: block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-top: 6px; }
+.dr-body { flex: 1 1 auto; min-width: 0; }
+.dr-name { font-weight: 650; font-size: 14.5px; letter-spacing: -.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dr-meta { font-size: 12px; color: var(--ink-dim); font-variant-numeric: tabular-nums; }
+.dr-track { height: 4px; border-radius: var(--r-sm); background: var(--track); margin-top: 8px; overflow: hidden; }
+.dr-fill { height: 100%; background: var(--accent); border-radius: var(--r-sm); }
+.dr-pct { font-size: 12.5px; color: var(--ink-dim); font-variant-numeric: tabular-nums; }
+.dr-chip { font-size: 11px; padding: 3px 8px; border-radius: var(--r-sm); border: 1px solid var(--glass-line); color: var(--ink-dim); white-space: nowrap; }
+.dr-chip.is-on { background: var(--accent); color: var(--on-accent); border-color: transparent; }
+.dr-chip.is-done { color: var(--ok); border-color: transparent; }
+.dr-empty { font-size: 12.5px; color: var(--ink-faint); padding: 6px 0; }
+.dr-acts { display: flex; gap: 10px; }
+.dr-acts-stack { flex-direction: column; }
+.dr-btn {
+  flex: 1 1 0; padding: 13px 14px; border-radius: var(--r-md); border: 1px solid var(--glass-line);
+  background: var(--glass); color: var(--ink); font: inherit; font-size: 14px; font-weight: 650; cursor: pointer;
+}
+.dr-btn-primary { background: var(--accent); color: var(--on-accent); border-color: transparent; }
+.dr-iconbtn {
+  display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%;
+  border: 1px solid var(--glass-line); background: var(--glass); color: var(--ink); cursor: pointer;
+}
+
+/* radar: the dial is the screen */
+.rd-dial { position: relative; flex: 1 1 auto; min-height: 240px; display: grid; place-items: center; }
+.rd-ring {
+  position: relative;
+  /* height written out as well as aspect-ratio: an engine without aspect-ratio (Chrome 88) would
+   * otherwise size this box to its content and the circle would collapse. */
+  width: min(74vw, 290px); height: min(74vw, 290px); aspect-ratio: 1; border-radius: 50%;
+  display: grid; place-items: center;
+  box-shadow: inset 0 0 0 1px var(--glass-line), 0 0 0 10px rgba(63,224,198,.05), 0 0 0 22px rgba(63,224,198,.03);
+}
+.rd-inner {
+  width: 76%; height: 76%; border-radius: 50%;
+  background: linear-gradient(160deg, var(--glass-2), var(--glass));
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 6px; text-align: center; padding: 0 16px;
+}
+.rd-file { font-size: 16px; font-weight: 700; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.rd-state { font-size: 12px; color: var(--ink-dim); }
+.rd-pills { position: absolute; bottom: 12px; left: 0; right: 0; display: flex; gap: 6px; justify-content: center; }
+.rd-pill { font-size: 11px; padding: 3px 9px; border-radius: var(--r-sm); background: var(--glass); border: 1px solid var(--glass-line); color: var(--ink-dim); }
+.rd-plus { position: absolute; right: 30px; top: 50%; transform: translateY(-50%); background: var(--accent); color: var(--on-accent); border-color: transparent; }
+.rd-left { position: absolute; left: 0; bottom: 44px; display: flex; flex-direction: column; gap: 8px; }
+.rd-right { position: absolute; right: 0; bottom: 44px; }
+
+/* station: the code is the first thing */
+.st-qr { background: #fff; border-radius: var(--r-lg); padding: 14px; display: grid; place-items: center; }
+.st-qr-inner { width: 190px; height: 190px; }
+.st-addr { font-family: var(--mono); font-size: 12.5px; text-align: center; margin-top: 10px; color: var(--ink-dim); }
+.st-list { display: flex; flex-direction: column; }
+.st-all, .st-row { display: flex; align-items: center; gap: 10px; padding: 9px 2px; border-bottom: 1px solid var(--glass-line); }
+.st-all span { font-size: 12px; color: var(--ink-dim); }
+.st-name { font-size: 13.5px; font-weight: 600; }
+.st-meta { font-size: 11.5px; color: var(--ink-dim); }
+.st-empty { font-size: 12.5px; color: var(--ink-faint); padding: 6px 0; }
+.st-prog { margin-top: 10px; }
+.st-prog-top { font-size: 12px; color: var(--ink-dim); margin-bottom: 6px; font-variant-numeric: tabular-nums; }
+
+/* tray: the title says what it is for, the list says what is in it */
+.tr-head { padding: 2px 2px 0; }
+.tr-mark { font-size: 12px; letter-spacing: .26em; color: var(--ink-dim); font-weight: 700; }
+.tr-title { font-size: 26px; line-height: 1.14; margin: 8px 0 6px; font-weight: 750; letter-spacing: -.02em; }
+.tr-sub { font-size: 13px; color: var(--ink-dim); margin: 0; }
+.tr-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+.tr-drop { border: 1px dashed var(--glass-line); border-radius: var(--r-md); padding: 14px; text-align: center; font-size: 12.5px; color: var(--ink-faint); }
+
+/* the dial keeps its structure when nothing is moving: an empty track, tick marks, the labels */
+.rd-ring > .dial { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; }
+.rd-ring .dial-ticks line { stroke: var(--glass-line); }
+html.theme-light .rd-ring .dial-ticks line { stroke: var(--ink-faint); }
+.rd-dial { padding-right: 6px; }
+/* the tray's card ends with its content; the drop hint sits right under it */
+.tr-list { flex: 0 1 auto; }
+/* station's actions belong at the bottom of the screen, not under the second card */
+.dr-station .dr-acts { margin-top: auto; }
+
+/* the scanner: a full-screen sheet with the camera in it, closed by the button or the backdrop */
+.scan-ov { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 120; background: rgba(0,0,0,.72); display: grid; place-items: center; padding: 20px; }
+.scan-box { width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 10px; }
+.scan-box .vidwrap { position: relative; width: 100%; padding-bottom: 100%; }
+.scan-box video { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover;
+  border-radius: var(--r-lg); background: #000; }
+.scan-note { color: #eaf6f7; font-size: 13px; text-align: center; }
+.scan-close { background: rgba(255,255,255,.12); color: #eaf6f7; border-color: transparent; }
+
+/* a toast pushes the screen down instead of sitting on it: the page is what it describes */
+html.toast-up .dirhost, html.toast-up .main { padding-top: 64px; }
+
+/* ---------------------------------------------------------------- phases
+ * Two screens, one per phase: search while nothing moves, transfer while a file does. Both draw
+ * only what the engine told them - devices come out of the transfer log's own peer addresses, and
+ * the numbers come out of the page's queue. A phone no other device has opened says so in one
+ * line instead of drawing a ring of decoration.
+ */
+.ph { display: flex; flex-direction: column; gap: 12px; flex: 1 1 auto; min-height: 0; }
+.ph-top { display: flex; align-items: center; justify-content: flex-end; padding: 2px 2px 0; }
+.ph-brand { font-size: 13px; font-weight: 700; letter-spacing: .24em; }
+.ph-serve {
+  display: inline-flex; align-items: center; gap: 7px; font-size: 11px; font-weight: 600;
+  color: var(--ink-dim); border: 1px solid var(--glass-line); background: var(--glass);
+  border-radius: var(--r-sm); padding: 6px 11px;
+}
+.ph-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.ph-serve.is-moving .ph-dot { animation: phPulse 1.6s ease-in-out infinite; }
+@keyframes phPulse { 0%, 100% { opacity: 1; } 50% { opacity: .3; } }
+
+/* The height is written out rather than taken from aspect-ratio: on his phone the box came back
+ * zero-height, so the ring inside it had nothing to be and the address simply overflowed a box that
+ * did not exist - the screen looked like it had no dial at all. A width and a height cannot disagree
+ * the way a width and an aspect-ratio can. */
+/* The ring also yields to height: on the emulator's 728 CSS window an "other addresses" row pushed
+ * the button row below the fold, so the primary action needed a scroll to reach. 34vh at that size
+ * is 247px, which is still a circle the address fits in. */
+.ph-radar { position: relative; width: min(78vw, 300px, 34vh); height: min(78vw, 300px, 34vh); margin: 4px auto 0; display: grid; place-items: center; }
+.ph-dialsvg { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; }
+/* The search ring: one circle, the size of the box it is in. Nothing turns and nothing measures. */
+.ph-ring { position: absolute; top: 0; right: 0; bottom: 0; left: 0; border-radius: 50%; border: 1px solid var(--ring-line);
+  box-shadow: inset 0 0 0 6px var(--glass), inset 0 0 40px var(--glass); }
+/* Nothing on this screen turns, sweeps or spins. The search dial used to carry a radar sweep - a
+ * wedge rotating every 7 seconds - and it measured nothing, so it is gone rather than slowed down.
+ * What moves on this screen means something: the serve dot pulses while the phone is serving, and
+ * a device that starts a transfer puts itself on the ring. */
+.ph-radar .dial-ticks line { stroke: var(--glass-line); }
+
+.ph-here {
+  position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 5px;
+  text-align: center; width: 82%; padding: 12px 6px; border-radius: var(--r-lg); border: 1px solid transparent;
+  background: transparent; color: var(--ink); font: inherit; cursor: pointer;
+}
+.ph-here:active { background: var(--glass); border-color: var(--glass-line); }
+.ph-here-t { font-size: 9.5px; letter-spacing: .16em; font-weight: 700; color: var(--ink-dim); text-transform: uppercase; }
+/* The address is the one thing a person came to this screen for: read across a room, typed with a
+ * thumb. It is the biggest text on the screen by a clear margin, and the port is a separate span in
+ * the accent colour so the boundary between the address and the port is unmistakable rather than a
+ * suffix at the end of a number. */
+/* An address is not Arabic, Hebrew or anything else: "172.20.0.175:8081" is one left-to-right run
+ * with the port attached to the host, and in an RTL page the two halves used to swap and put the
+ * port on the left, which is the wrong sequence the moment anyone reads it or copies half of it.
+ * Isolation on the element that holds both halves keeps the string exactly as typed, in every
+ * language, and keeps it from dragging the line's direction with it. */
+.ph-here-a { display: inline-flex; align-items: baseline; gap: 2px; white-space: nowrap; font-weight: 700; font-variant-numeric: tabular-nums; direction: ltr; unicode-bidi: isolate; }
+.ph-here-a b { font-size: 27px; letter-spacing: -.01em; }
+.ph-here-a i { font-style: normal; font-size: 20px; font-weight: 700; color: var(--accent); }
+.ph-here-k { margin-top: 2px; }
+
+.ph-blip { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 5px; z-index: 3; }
+.ph-blip-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft), 0 0 14px var(--accent-soft); }
+.ph-blip-l {
+  display: flex; flex-direction: column; align-items: center; gap: 2px; background: rgba(0, 0, 0, .3);
+  border: 1px solid var(--glass-line); border-radius: var(--r-sm); padding: 3px 6px;
+}
+.ph-blip-l b { font-size: 9.5px; font-weight: 650; font-variant-numeric: tabular-nums; unicode-bidi: isolate; }
+.ph-blip-l em { font-size: 8px; color: var(--ink-dim); font-style: normal; }
+html.theme-light .ph-blip-l { background: rgba(255, 255, 255, .68); }
+
+.ph-here-k { font-size: 9.5px; letter-spacing: .1em; text-transform: uppercase; font-weight: 700; color: var(--accent); }
+.ph-need { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; width: 76%; }
+/* The centre of the ring is one control: what is missing, and the thing that fixes it, in the one
+ * object a person is already looking at. The whole centre is pressable, so the target is the circle
+ * rather than a bar under it. */
+.ph-need-act {
+  background: none; border: 0; padding: 4px; font: inherit; color: inherit; cursor: pointer;
+  gap: 10px; width: 82%; border-radius: 16px;
+}
+.ph-need-act:active { background: var(--glass); }
+.ph-need-go {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 42px; padding: 0 16px; border-radius: 12px;
+  background: var(--accent); color: var(--on-accent);
+  font-size: 13px; font-weight: 700; line-height: 1.25; text-align: center;
+}
+.ph-need-t { font-size: 12.5px; line-height: 1.45; color: var(--ink-dim); }
+.ph-more { align-self: center; margin: 6px auto 0; background: var(--glass); border: 1px solid var(--glass-line);
+  border-radius: var(--r-sm); font: inherit; font-size: 11.5px; color: var(--ink-dim); cursor: pointer; padding: 6px 12px; }
+.ph-addrs { display: flex; flex-direction: column; gap: 6px; padding: 0 18px; }
+.ph-addr-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 11.5px; }
+.ph-addr-row b { font-weight: 650; font-variant-numeric: tabular-nums; }
+.ph-addr-row em { font-style: normal; color: var(--ink-dim); }
+/* A button is the size of its label. This one had flex:1 from .ph-btn and the rule that was meant
+ * to stop it growing came earlier in the file, so the later one won and the button filled the whole
+ * remaining column - a teal panel half the screen tall with a label in the middle. Specificity
+ * rather than order, and a height of its own. */
+.ph-btn.ph-open-hotspot { flex: 0 0 auto; width: 100%; height: 46px; }
+.ph-hint { text-align: center; font-size: 12px; line-height: 1.45; color: var(--ink-dim); padding: 0 18px; }
+
+.ph-list {
+  display: flex; flex-direction: column; flex: 0 1 auto; min-height: 0; overflow: hidden;
+  border-radius: var(--r-lg); border: 1px solid var(--glass-line);
+  background: linear-gradient(160deg, var(--glass-2), var(--glass));
+  box-shadow: var(--shadow), inset 0 1px 0 var(--glass-hi); padding: 10px 12px;
+}
+.ph-lh { display: flex; justify-content: space-between; font-size: 9.5px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--ink-dim); padding-bottom: 5px; }
+.ph-lh em { font-style: normal; color: var(--accent); }
+.ph-empty { font-size: 11.5px; color: var(--ink-dim); padding: 5px 0 3px; line-height: 1.45; }
+.ph-dev { display: flex; align-items: center; gap: 9px; padding: 6px 0; }
+.ph-dev-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); flex: none; }
+.ph-dev-dot.is-file { border-radius: var(--r-sm); background: var(--ink-dim); }
+.ph-dev-m { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.ph-dev-m b { font-size: 12px; font-weight: 650; font-variant-numeric: tabular-nums; unicode-bidi: isolate; }
+.ph-dev-m em { font-size: 9.5px; color: var(--ink-dim); font-style: normal; }
+.ph-dev-t { font-size: 10px; color: var(--ink-dim); }
+
+.ph-acts { display: flex; flex-wrap: wrap; gap: 9px; margin-top: auto; padding-bottom: 2px; }
+/* The column distributes its own space. Pushing the ring down with margin-top:auto left one dead
+ * band above it and nothing anywhere else; spread evenly, the same space reads as a layout. */
+.ph-search { justify-content: space-between; }
+.ph-search .ph-radar { margin-top: 0; }
+.icon-btn:focus { outline: none; }
+.icon-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ph-btn { flex: 1; min-width: 0; height: 46px; padding: 0 6px; border-radius: var(--r-md); font: inherit; font-size: 12.5px; font-weight: 650; cursor: pointer; border: 1px solid var(--glass-line); background: var(--glass); color: var(--ink); }
+/* The primary action gets its own line and the two secondary ones share the next: at his phone's
+ * width three buttons side by side wrapped every label onto two lines, which reads as unfinished. */
+/* The screen's own drop area. The space between the devices list and the buttons was two thirds of
+ * his screen doing nothing; this is the app's gesture in it - one large area a computer can drop a
+ * file onto, and on a phone the same area is the way in, because a drop target that does nothing
+ * under a thumb is a dead control. */
+.ph-drop {
+  flex: 1 1 auto; min-height: 0; width: 100%;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px;
+  padding: 18px 16px; margin: 0;
+  border: 1.5px dashed var(--accent-line); border-radius: var(--r-lg);
+  background: linear-gradient(160deg, var(--glass-2), var(--glass));
+  color: var(--ink); font: inherit; text-align: center; cursor: pointer;
+  transition: border-color .18s var(--ease), background .18s var(--ease), transform .12s var(--ease);
+}
+.ph-drop:hover { border-color: var(--accent); }
+.ph-drop:active { transform: scale(.996); }
+.ph-drop.is-over { border-color: var(--accent); background: linear-gradient(160deg, var(--accent-soft), var(--glass)); }
+.ph-drop-t { font-size: 17px; font-weight: 650; }
+/* On a phone the same region holds the pairing code instead of a drop surface. It is the app's own
+ * QR, at a size a second phone can read from a hand's length away, and it is not a control: the
+ * button that shows the code full-screen is still where it was. */
+.ph-pair { flex: 1 1 auto; min-height: 0; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }
+.ph-pair-t { font-size: 12.5px; font-weight: 650; color: var(--ink-dim); letter-spacing: .04em; }
+.ph-qr-frame { background: #fff; padding: 12px; border-radius: var(--r-lg); box-shadow: var(--shadow); line-height: 0; }
+.ph-drop-s { font-size: 12.5px; color: var(--ink-dim); max-width: 34ch; line-height: 1.45; }
+.ph-btn-primary { flex: 1 0 100%; background: var(--accent); color: var(--on-accent); border-color: transparent; }
+
+.ph-mid { margin: auto; display: flex; flex-direction: column; align-items: center; gap: 16px; width: 100%; }
+.ph-stage { position: relative; display: grid; place-items: center; width: min(82vw, 320px); height: min(82vw, 320px); aspect-ratio: 1; }
+.ph-stage .dial { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; }
+.ph-core { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; padding: 0 26px; }
+.ph-pct { font-size: 34px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.ph-file { font-size: 12.5px; font-weight: 600; }
+.ph-sub { font-size: 10.5px; color: var(--ink-dim); }
+.ph-meta { text-align: center; font-size: 11px; color: var(--ink-dim); }
+
+/* The space above the buttons only exists on a tall window, and this was measured rather than
+ * guessed: at his phone's size - 360x800 CSS, of which about 728 is usable - the ring, the hint,
+ * the address list and the buttons come to 703 of 728, and the screen with the region in it comes to
+ * 965. There is no third of the screen to fill there. The gap that was reported came from a frame
+ * rendered in a 720x1600 window, which is a desktop-sized viewport, and it is the desktop app and a
+ * tablet that have the room. So the region is drawn when the window is tall enough to hold it
+ * (965 measured) and not otherwise; on a phone it is not drawn at all, and nothing overflows. */
+@media (max-height: 979px) {
+  .ph-pair, .ph-drop { display: none; }
+}
+
+/* `inset` is a shorthand from 2020 and the engine this page is aimed at does not have it: on the
+ * gate's device `inset: 0` was ignored, so an absolutely positioned empty box sized itself to
+ * nothing and the search ring rendered as a 2x2 dot in the middle of the radar - for every run
+ * since the ring was written. The longhands above do the same job in every engine, and the page's
+ * own rule is that it works on the worst browser in the room. */

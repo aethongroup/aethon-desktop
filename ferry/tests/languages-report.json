@@ -1,0 +1,51 @@
+{
+ "when": "2026-12-13T18:35:02.095Z",
+ "listed": 98,
+ "served": 98,
+ "problems": [],
+ "browser": [
+  {
+   "code": "ar",
+   "dir": "ltr",
+   "ok": false,
+   "sample": "Choose files"
+  },
+  {
+   "code": "zh-CN",
+   "dir": "ltr",
+   "ok": true,
+   "sample": "选择文件"
+  },
+  {
+   "code": "ja",
+   "dir": "ltr",
+   "ok": true,
+   "sample": "ファイルを選ぶ"
+  },
+  {
+   "code": "am",
+   "dir": "ltr",
+   "ok": true,
+   "sample": "ፋይሎችን ምረጥ"
+  },
+  {
+   "code": "yi",
+   "dir": "rtl",
+   "ok": true,
+   "sample": "קלייב טעקעס"
+  },
+  {
+   "code": "sd",
+   "dir": "rtl",
+   "ok": true,
+   "sample": "فائلون چونڊيو"
+  },
+  {
+   "code": "sw",
+   "dir": "ltr",
+   "ok": true,
+   "sample": "Chagua faili"
+  }
+ ],
+ "consoleErrors": []
+}

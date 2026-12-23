@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="app.ferry"
+    android:versionCode="1000"
+    android:versionName="4081829">
+
+  <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="34"/>
+
+  <!-- the engine listens on the hotspot interface and the page is loaded from 127.0.0.1 -->
+  <uses-permission android:name="android.permission.INTERNET"/>
+  <!-- the camera is used for one thing: reading the other device's code when that button is
+       pressed. It is asked for at that moment, never at start. -->
+  <uses-permission android:name="android.permission.CAMERA"/>
+  <uses-feature android:name="android.hardware.camera" android:required="false"/>
+  <!-- ACCESS_NETWORK_STATE was declared and never used: nothing in the app asks the system about the
+       network, it listens on its own sockets. A permission nobody uses is a promise to nobody. -->
+  <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>
+  <!-- the transfer has to survive the screen going off: a foreground service, a partial wake
+       lock and a wifi lock. Without these the OS freezes the app in the background. -->
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
+  <uses-permission android:name="android.permission.WAKE_LOCK"/>
+  <!-- The notification is the foreground service's own, and on Android 13+ it is hidden without
+       this permission. Nothing of ours runs while the app is closed: no boot receiver, no exact
+       alarm, no notification this service did not start. -->
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+  <!-- Reading a file the system hands over. On Android 12 and below a share can arrive as a
+       file:// path rather than a granted content:// one, and reading that path needs this; on
+       Android 13+ there is no such permission and the picker's per-file grant is the whole door.
+       Bounded to 32 so the app never holds a storage permission it cannot use. -->
+  <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32"/>
+  <!-- The update row installs FERRY and nothing else: the session names this app's own package, so
+       the permission is never a way to install whatever a feed happens to point at. Android still
+       shows its own install screen; nothing is replaced silently, and nothing is installed while a
+       transfer is running. -->
+  <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
+
+  <application
+      android:label="@string/app_name"
+      android:icon="@mipmap/ic_launcher"
+      android:roundIcon="@mipmap/ic_launcher_round"
+      android:theme="@style/AppTheme"
+      android:allowBackup="false"
+      android:supportsRtl="true"
+      android:networkSecurityConfig="@xml/network_security_config">
+
+    <activity
+        android:name="app.ferry.MainActivity"
+        android:exported="true"
+        android:launchMode="singleTask"
+        android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout|uiMode"
+        android:windowSoftInputMode="adjustResize">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+      </intent-filter>
+      <!-- share sheet: any file can be handed to FERRY, which then offers it to the browser -->
+      <intent-filter>
+        <action android:name="android.intent.action.SEND"/>
+        <category android:name="android.intent.category.DEFAULT"/>
+        <data android:mimeType="*/*"/>
+      </intent-filter>
+      <intent-filter>
+        <action android:name="android.intent.action.SEND_MULTIPLE"/>
+        <category android:name="android.intent.category.DEFAULT"/>
+        <data android:mimeType="*/*"/>
+      </intent-filter>
+      <!-- No ACTION_VIEW filter. It registered FERRY as a viewer for every file type on the phone and
+           nothing in the app ever read an incoming view: opening a photo "with FERRY" would have
+           landed on the main screen with the photo nowhere. FERRY does not view files; it moves them. -->
+    </activity>
+
+    <service
+        android:name="app.ferry.FerryService"
+        android:exported="false"
+        android:foregroundServiceType="dataSync"/>
+
+
+    <receiver android:name="app.ferry.InstallReceiver" android:exported="false">
+      <intent-filter><action android:name="app.ferry.INSTALL_STATUS"/></intent-filter>
+    </receiver>
+    <!-- FERRY has to come back after it replaces itself: the replacement kills this process and the person
+         is left on the home screen mid-transfer. ACTION_MY_PACKAGE_REPLACED arrives in the new process, so
+         a launch from here is a launch of the new build; the installer's own success is a second hook, for
+         the moment the old process is still alive. Neither claims anything on screen. -->
+    <receiver android:name="app.ferry.RelaunchReceiver" android:exported="false">
+      <intent-filter>
+        <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+        <action android:name="app.ferry.INSTALL_STATUS"/>
+      </intent-filter>
+    </receiver>
+  </application>
+</manifest>

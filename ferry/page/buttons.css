@@ -1,0 +1,151 @@
+/* ------------------------------------------------------------------ the button
+ *
+ * Treatment 6, الزجاج المصبوب - poured glass. His words: "6 بس زجاجي", then "يكون زجاجي".
+ * The body of the button is glass: the surface behind it comes through the button, blurred, with a
+ * band of light inside the top and a lit rim along the bottom edge. Not a solid fill with a
+ * highlight painted on it. If a frame reads as a coloured pill with a sheen, it is the wrong thing.
+ *
+ * How the glass is made, and why each piece is here:
+ *   body        a very low alpha white over whatever is behind, so the surface still shows through
+ *   refraction  backdrop-filter blur + a little saturation, the same trick the cards on this screen
+ *               already use, so the button behaves like the glass around it instead of a flat tint
+ *   the band    one white stop inside the top 13%, then nothing until 56%: light entering the top of
+ *               a poured block, which is what reads as thickness rather than as a colour
+ *   the rim     a lit bottom edge (inset 0 -1px): the light comes out the far side
+ *   the cast    one shadow under it, so it sits on the surface instead of floating over it
+ *
+ * The accent is no longer painted into the body. The glass is the same on every button and the
+ * accent marks what a button *is*: a ring on the chosen pill, a ring on the primary action. That
+ * keeps the accent colour where it was and keeps the body see-through, which is the point.
+ *
+ * Pressed keeps the Lift rule that is already system-wide here: down 3px, the cast shadow pulled in.
+ * Disabled keeps no shadow, no movement, flatter glass.
+ *
+ * Scope: the action buttons on both screens - the three action pills (.sf-pill), the primary button
+ * in the steps (.btn:not(.ghost)), the mix screen's actions (.mx-act) and the phone primary
+ * (.ph-btn-primary). The icon buttons, the segment tabs and the ghost buttons are not actions in
+ * that sense and keep their own shape: he named the button treatment, not every control.
+ *
+ * Theme tokens: soft.css keeps light as the base and dark behind [data-theme="dark"], so these do
+ * the same. Load order matters - buttons.css is linked before soft.css, so the sf-pill rules carry
+ * an html prefix to land after soft.css's own.
+ */
+html {
+  --pg-glass: rgba(240, 247, 250, .34);
+  --pg-glass-2: rgba(240, 247, 250, .46);
+  --pg-top: rgba(255, 255, 255, .98);
+  --pg-bottom: rgba(255, 255, 255, .80);
+  --pg-edge: rgba(255, 255, 255, .95);
+  --pg-hair: rgba(12, 58, 70, .08);
+  --pg-cast: rgba(14, 56, 66, .20);
+  --pg-cast-2: rgba(14, 56, 66, .14);
+}
+html[data-theme="dark"] {
+  --pg-glass: rgba(24, 40, 52, .22);
+  --pg-glass-2: rgba(28, 46, 60, .34);
+  --pg-top: rgba(255, 255, 255, .50);
+  --pg-bottom: rgba(255, 255, 255, .28);
+  --pg-edge: rgba(255, 255, 255, .34);
+  --pg-hair: rgba(0, 0, 0, .22);
+  --pg-cast: rgba(0, 0, 0, .42);
+  --pg-cast-2: rgba(0, 0, 0, .30);
+}
+
+.btn:not(.ghost),
+.mx-act,
+.ph-btn-primary,
+html .sf-act,
+html .sf-pill {
+  background:
+    linear-gradient(180deg,
+      var(--pg-top) 0,
+      rgba(255, 255, 255, 0) 14%),
+    var(--pg-glass);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  backdrop-filter: blur(14px) saturate(160%);
+  border: 1px solid var(--pg-edge);
+  color: var(--ink);
+  box-shadow:
+    0 0 0 1px var(--pg-hair),
+    0 10px 24px var(--pg-cast),
+    inset 0 1px 0 var(--pg-top),
+    inset 0 -1px 0 var(--pg-bottom);
+  transition: transform .09s ease, box-shadow .09s ease, background-color .09s ease;
+}
+html .sf-pill { color: var(--sf-ink); }
+
+/* the accent marks the control, it does not fill it */
+.btn:not(.ghost),
+.mx-act,
+.ph-btn-primary {
+  box-shadow:
+    0 0 0 1px var(--accent),
+    0 10px 24px var(--pg-cast),
+    0 6px 18px -6px var(--accent-line),
+    inset 0 1px 0 var(--pg-top),
+    inset 0 -1px 0 var(--pg-bottom);
+}
+html .sf-pill.is-on {
+  background:
+    linear-gradient(180deg,
+      var(--pg-top) 0,
+      rgba(255, 255, 255, 0) 14%),
+    var(--pg-glass-2);
+  border-color: var(--sf-accent);
+  color: var(--sf-ink);
+  box-shadow:
+    0 0 0 1px var(--sf-accent),
+    0 10px 24px var(--pg-cast),
+    0 6px 18px -6px var(--sf-accent-soft),
+    inset 0 1px 0 var(--pg-top),
+    inset 0 -1px 0 var(--pg-bottom);
+}
+
+/* The chosen pill keeps the screen's ink. soft.css sets a dark #14102c on the chosen pill for the
+ * old filled accent background, and it still wins over the rule above because it names the theme as
+ * well - so the chosen pill drew dark text on dark glass, which measured as unreadable at his size.
+ * Same declaration, one element deeper, so the glass keeps a legible label in both themes. */
+html[data-theme="dark"] body .sf-pill.is-on,
+html[data-theme="light"] body .sf-pill.is-on,
+html.theme-light body .sf-pill.is-on {
+  color: var(--sf-ink);
+}
+
+/* pressed: the Lift rule, down 3px and the cast shadow goes */
+.btn:not(.ghost):active,
+.mx-act:active,
+.ph-btn-primary:active,
+html .sf-pill:active {
+  transform: translateY(3px);
+  filter: none;
+  box-shadow: 0 2px 6px var(--pg-cast-2), inset 0 1px 0 var(--pg-top);
+}
+
+/* disabled: no cast shadow, no movement, flatter glass */
+.btn:not(.ghost):disabled,
+.mx-act:disabled,
+.ph-btn-primary:disabled {
+  background: var(--pg-glass);
+  color: var(--ink-dim);
+  border-color: var(--glass-line);
+  box-shadow: none;
+  transform: none;
+}
+
+/* the phone's sticky pill bar carries a card-coloured fade so rows do not run into the buttons.
+ * With a glass button that fade becomes the thing you see through the glass instead of the app, so
+ * it is cut back to a soft fade that still separates the bar from the rows underneath. */
+@media (max-width: 700px) {
+  /* the surface is behind the buttons now, so the bar is not painted at all: a card-coloured veil
+   * would be the thing you see through the glass, and its edge shows as a band above the first card.
+   * The buttons carry their own shadow and sit over whatever scrolls under them. */
+  html .sf-pills {
+    background: none;
+  }
+}
+
+/* what sits on the glass keeps the screen's ink, not the on-accent colour a filled button needed */
+.mx-act .mx-act-label,
+.mx-act .mx-shape {
+  color: inherit;
+}

@@ -1,0 +1,89 @@
+{
+  "name": "ferry",
+  "productName": "FERRY",
+  "version": "0.1.0",
+  "description": "FERRY by DATUM - move files between this computer and any browser on the same network",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "^33.4.11",
+    "electron-builder": "^25.1.8"
+  },
+  "author": {
+    "name": "DATUM"
+  },
+  "build": {
+    "appId": "com.datum.ferry",
+    "productName": "FERRY",
+    "files": [
+      "main.js",
+      "preload.js",
+      "shell.html",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../engine",
+        "to": "ferry/engine"
+      },
+      {
+        "from": "../page",
+        "to": "ferry/page"
+      },
+      {
+        "from": "../VERSION",
+        "to": "ferry/VERSION"
+      }
+    ],
+    "directories": {
+      "output": "../dist",
+      "buildResources": "build"
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "category": "Utility",
+      "icon": "build/icon.png",
+      "artifactName": "FERRY-${env.FERRY_BUILD}-linux-x86_64.${ext}"
+    },
+    "executableName": "ferry",
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "artifactName": "FERRY-${env.FERRY_BUILD}-win-${arch}.${ext}"
+    },
+    "nsis": {
+      "include": "./build/installer-check.nsh",
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "runAfterFinish": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "multiLanguageInstaller": true,
+      "installerLanguages": [
+        "en_US",
+        "ar_SA"
+      ],
+      "shortcutName": "FERRY",
+      "deleteAppDataOnUninstall": false
+    }
+  }
+}

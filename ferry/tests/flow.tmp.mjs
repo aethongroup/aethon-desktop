@@ -1,0 +1,27 @@
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import puppeteer from 'puppeteer-core';
+const ROOT='/home/sandbox/aethon/ferry', PORT=8822, BASE='http://127.0.0.1:'+PORT;
+const wait=(ms)=>new Promise(r=>setTimeout(r,ms));
+const OUT='/downloads/ferry-flow'; fs.rmSync(OUT,{recursive:true,force:true}); fs.mkdirSync(OUT,{recursive:true});
+fs.rmSync('/tmp/ferry-flow',{recursive:true,force:true}); fs.mkdirSync('/tmp/ferry-flow',{recursive:true});
+const srv=spawn(process.execPath,[ROOT+'/engine/node/ferry-server.js','--port',String(PORT),'--bind','127.0.0.1','--data','/tmp/ferry-flow'],{stdio:'ignore'});
+for(let i=0;i<80;i++){try{const r=await fetch(BASE+'/api/health');if(r.ok)break;}catch(e){}await wait(100);}
+const br=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:true,args:['--no-sandbox','--disable-gpu','--lang=ar']});
+const p=await br.newPage(); await p.setViewport({width:390,height:844,deviceScaleFactor:2,isMobile:true,hasTouch:true});
+const errs=[]; p.on('pageerror',e=>errs.push(String(e)));
+await p.goto(BASE+'/?lang=ar&mode=dark',{waitUntil:'domcontentloaded'}); await p.waitForSelector('.mx',{timeout:15000}); await wait(1500);
+await p.screenshot({path:OUT+'/1-choose.png'});
+const rows1=await p.evaluate(()=>Array.from(document.querySelectorAll('.mx [data-row]')).map(e=>e.getAttribute('data-row')));
+await p.click('[data-row="choose-send"]'); await wait(600);
+await p.screenshot({path:OUT+'/2-send.png'});
+const rows2=await p.evaluate(()=>Array.from(document.querySelectorAll('.mx [data-row]')).map(e=>e.getAttribute('data-row')));
+await p.click('[data-row="back"]'); await wait(400);
+await p.click('[data-row="choose-receive"]'); await wait(600);
+await p.screenshot({path:OUT+'/3-receive.png'});
+const rows3=await p.evaluate(()=>Array.from(document.querySelectorAll('.mx [data-row]')).map(e=>e.getAttribute('data-row')));
+console.log('choose rows', JSON.stringify(rows1));
+console.log('send rows', JSON.stringify(rows2));
+console.log('receive rows', JSON.stringify(rows3));
+console.log('errors', JSON.stringify(errs.slice(0,3)));
+await br.close(); srv.kill();
