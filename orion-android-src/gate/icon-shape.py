@@ -85,10 +85,16 @@ def judge(res):
 
 
 def selftest(res):
-    """The judge must accept the real icons and reject a plated copy of them."""
-    if judge(res):
-        print('GATE BROKEN: icon-shape rejects the icons it is meant to accept.')
-        return 1
+    """Prove the judge, then judge the tree.
+
+    Two different faults can stop a build here and they need different answers, so this
+    reports them separately instead of collapsing both into "gate broken":
+      - the tree's icons disagree with each other  -> a build fault, name the files
+      - the judge accepts a plated control          -> a gate fault, the judge is not judging
+    The plate control is always run, because a judge that is never exercised against a bad
+    input is not proven even when the tree happens to be right.
+    """
+    problems = judge(res)
     tmp = '/tmp/icon-shape-selftest'
     os.makedirs(tmp, exist_ok=True)
     for d, px in DENS:
@@ -98,9 +104,21 @@ def selftest(res):
             plated = Image.new('RGBA', fg.size, (26, 92, 192, 255))
             plated.alpha_composite(fg)
             plated.save(os.path.join(tmp, 'mipmap-%s' % d, name))
-    if not judge(tmp):
+    control = judge(tmp)
+    plate_rejected = any('fills its border' in c for c in control)
+    if not plate_rejected:
         print('GATE BROKEN: icon-shape accepts a mark flattened onto a plate, so it is not')
         print('             judging the shape. The build is not at fault.')
+        return 1
+    print('GATE OK: the judge rejects a plated copy of the same mark.')
+    if problems:
+        # The tree's own icons are this script's input, so a rejection here is a statement
+        # about the build. Saying "GATE BROKEN" sent a lane hunting the judge when the fault
+        # was that the adaptive foreground had been cut to the safe scale and the legacy
+        # launcher had not moved with it (ORION 0.6.9, 2026-12-23).
+        print("THE TREE'S ICONS DISAGREE WITH EACH OTHER - a build fault, not a gate fault:")
+        for p in problems:
+            print('  ' + p)
         return 1
     print('SELFTEST PASS: the judge accepts the mark at the adaptive scale and rejects a plate.')
     return 0
