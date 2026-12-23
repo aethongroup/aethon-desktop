@@ -1866,7 +1866,12 @@ jobs:
         # that cannot say the files answer is a green run that proves nothing about the download.
         env:
           WANT: ${{ matrix.ver }}
-          TAGINPUT: $TAG
+          # ${{ env.TAG }}, NOT $TAG. A bare $TAG in a YAML value is not expanded by GitHub - it is the literal
+          # string "$TAG" - so on run 51250791294 this step asked gh for a release named "$TAG", gh answered
+          # "release not found", the step exited 3, and the step that tells the feed never ran: ident-v2.2.85 was
+          # published and public while the feed kept naming 2.2.81. A reader of that log saw "$TAG" in the message
+          # and had to work out which release it meant, which is how the cause stayed hidden behind the symptom.
+          TAGINPUT: ${{ env.TAG }}
           # This step reads the release record with gh, and gh answers nothing without a token: run
           # 50956220575 published ident-v2.2.81 with all six assets, then this step exited 3 with "To use
           # GitHub CLI in a GitHub Actions workflow, set the GH_TOKEN environment variable" and could not
@@ -1989,7 +1994,12 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
           WANT: ${{ matrix.ver }}
-          TAGINPUT: $TAG
+          # ${{ env.TAG }}, NOT $TAG. A bare $TAG in a YAML value is not expanded by GitHub - it is the literal
+          # string "$TAG" - so on run 51250791294 this step asked gh for a release named "$TAG", gh answered
+          # "release not found", the step exited 3, and the step that tells the feed never ran: ident-v2.2.85 was
+          # published and public while the feed kept naming 2.2.81. A reader of that log saw "$TAG" in the message
+          # and had to work out which release it meant, which is how the cause stayed hidden behind the symptom.
+          TAGINPUT: ${{ env.TAG }}
         run: |
           set -uo pipefail
           t="${TAGINPUT:-}"; [ -n "$t" ] || t="ident-v$WANT"
