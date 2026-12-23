@@ -48,6 +48,18 @@ on:
         description: 'Version to build and attach to an existing release (1.0.1)'
         required: true
         type: string
+      # A PAGE DEPLOY MUST NOT BE ABLE TO MOVE A BINARY. This workflow is the only thing that deploys the hub
+      # page, and it also builds and attaches the installers - so before this input, unfreezing the page meant
+      # a release operation. Measured 2026-12-23 on run 51282818110: four of four artifacts rebuilt from
+      # hub-v1.1.25 differed from the attached bytes, the guard refused, and the page could not be deployed
+      # without clobbering a published release. With this true, the linux, windows and android jobs and the
+      # release job do not run at all, so there is no binary in the run to move: the web job builds the ui/
+      # tree from the tag's own source and deploys it. main's instruction, 2026-12-23 10:13.
+      page_only:
+        description: 'Deploy only the hub page for this version; build and attach nothing'
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -142,6 +154,7 @@ jobs:
 
   linux:
     needs: version
+    if: ${{ !inputs.page_only }}
     runs-on: ubuntu-latest
     # a linux build that compiles and packages: ten minutes of real work, three times that before a hang. A job with no timeout can sit in progress forever and look exactly like a job that is
     # working.
@@ -230,6 +243,7 @@ jobs:
 
   windows:
     needs: version
+    if: ${{ !inputs.page_only }}
     runs-on: windows-latest
     # an installer build on windows, which is the slowest of the five and still not an hour. A job with no timeout can sit in progress forever and look exactly like a job that is
     # working.
@@ -307,7 +321,7 @@ jobs:
     # made that true, so every hub-v* tag run also ran it, hit the signing environment's branch policy and
     # reported "android: failure" beside four greens. A skipped leg that was never meant to run on a tag is
     # honest; a failed one reads as a broken build. The APK is cut by dispatching this workflow on main.
-    if: ${{ github.event_name == 'workflow_dispatch' }}
+    if: ${{ github.event_name == 'workflow_dispatch' && !inputs.page_only }}
     # The keystore is an environment secret, so the job has to declare the environment to read it.
     # This leg runs from a workflow_dispatch on main, not from the hub-v* tag: the signing environment's
     # deployment policy admits the branch main and nothing else, and that policy is the owner's to change.
@@ -488,6 +502,10 @@ jobs:
     # release and guessed, which is what put 1.1.10 on it at 10:52:13Z for a release that appeared at
     # 10:54:39Z.
     needs: [version, release]
+    # On a page-only dispatch the release job is skipped on purpose, and a job whose needs skipped is skipped
+    # too - so the condition is always() plus an explicit "the page was asked for". A real release still has
+    # to have succeeded for the page to deploy.
+    if: ${{ always() && needs.version.result == 'success' && (inputs.page_only || needs.release.result == 'success') }}
     runs-on: ubuntu-latest
     # a build and one upload. A job with no timeout can sit in progress forever and look exactly like a job that is
     # working.
@@ -721,7 +739,7 @@ jobs:
     # A tag that builds three legs and ships none of them reads as a release and is not one; the feed stayed
     # on the previous version and nothing said why. The condition below keeps the rule that matters - every
     # leg that RAN must have succeeded - and stops treating "did not run" as "failed".
-    if: ${{ !cancelled() && needs.version.result == 'success' && needs.linux.result == 'success' && needs.windows.result == 'success' && (needs.android.result == 'success' || needs.android.result == 'skipped') }}
+    if: ${{ !cancelled() && !inputs.page_only && needs.version.result == 'success' && needs.linux.result == 'success' && needs.windows.result == 'success' && (needs.android.result == 'success' || needs.android.result == 'skipped') }}
     runs-on: ubuntu-latest
     # it uploads every platform asset and then waits on the feed rebuild. A job with no timeout can sit in progress forever and look exactly like a job that is
     # working.
