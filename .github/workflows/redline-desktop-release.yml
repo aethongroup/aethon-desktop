@@ -30,6 +30,21 @@ on:
         required: true
         default: 'false'
         type: string
+      allow_missing:
+        description: 'The one platform this cut may ship without. Only "mac" is accepted, and it needs others_phrase. A macOS runner is refused about one cut in three (measured on aethon-desktop, week to 2026-12-23: 8 acquired and built, 5 refused, 1 still queued after eighteen hours), and a cut that dies for that dies for nothing.'
+        required: false
+        default: ''
+        type: string
+      others_phrase:
+        description: 'The platforms this release does carry, as they read in the missing-macOS sentence, e.g. "Windows and Linux". Required when allow_missing names mac.'
+        required: false
+        default: ''
+        type: string
+      mac_unrun_note:
+        description: 'The sentence the macOS row carries when the leg did not run, e.g. "macOS: no runner was acquired for this cut; the app is unchanged and the asset is built by a separate dispatch."'
+        required: false
+        default: ''
+        type: string
 permissions: { contents: write }
 concurrency:
   group: redline-desktop-${{ inputs.version }}
@@ -254,6 +269,11 @@ jobs:
           echo "handing over ${#files[@]} file(s): ${files[*]}"
           bash tools/release/exchange.sh put 'dist/*.AppImage' 'dist/*.deb'
   mac:
+    # AND A CUT DECLARED FINISHED-WITHOUT-MACOS DOES NOT SCHEDULE THIS LEG AT ALL. Asking a runner that was
+    # refused once to refuse again costs the cut nothing but time, and the refusal is not evidence about the
+    # app. The row is still written - in the release note, through mac_unrun_note - so the hole is stated
+    # rather than left for a reader to notice.
+    if: inputs.allow_missing != 'mac'
     runs-on: macos-15-intel
     timeout-minutes: 90
     steps:
@@ -344,6 +364,13 @@ jobs:
           bash tools/release/exchange.sh put 'dist/*.dmg'
   release:
     needs: [win, linux, mac]
+    # A CUT NEEDS WINDOWS AND LINUX; macOS MAY BE DECLARED MISSING. Run 51331866997 finished at 12:41 UTC with
+    # linux and win green, mac cancelled with "The job was not acquired by Runner of type hosted even after
+    # multiple attempts", and this job skipped - the whole cut lost to a runner the fleet does not control.
+    # always() because a skipped mac leg would otherwise skip this job by default.
+    if: |
+      always() && needs.win.result == 'success' && needs.linux.result == 'success'
+      && (needs.mac.result == 'success' || inputs.allow_missing == 'mac')
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:
@@ -386,7 +413,27 @@ jobs:
       - name: Collect what this run built
         working-directory: redline
         run: bash tools/release/exchange.sh get out
+      - name: The one platform this cut may ship without is mac, and it is named
+        # NOTHING ELSE MAY BE DECLARED MISSING. A note that can say any platform was skipped is a note that
+        # stops being evidence, and the fleet has one intermittent platform, not five.
+        env:
+          ALLOW: ${{ inputs.allow_missing }}
+          OTHERS: ${{ inputs.others_phrase }}
+          MAC_NOTE: ${{ inputs.mac_unrun_note }}
+        run: |
+          set -euo pipefail
+          case "$ALLOW" in
+            '') echo "this cut covers every platform it builds" ;;
+            mac)
+              [ -n "$OTHERS" ] || { echo "::error::allow_missing=mac needs others_phrase - the note must say which platforms this release does carry"; exit 1; }
+              [ -n "$MAC_NOTE" ] || { echo "::error::allow_missing=mac needs mac_unrun_note - a missing platform with no sentence reads as a platform nobody noticed"; exit 1; }
+              echo "macOS is declared missing for this cut; the note will name $OTHERS"
+              ;;
+            *) echo "::error::allow_missing is '$ALLOW'; the only platform this release note can describe as missing is mac, so nothing else may be declared missing"; exit 1 ;;
+          esac
       - name: Every artifact the build produced is here, or this release does not happen
+        env:
+          ALLOW: ${{ inputs.allow_missing }}
         run: |
           set -euo pipefail
           cd redline/out
@@ -395,8 +442,12 @@ jobs:
           check '*.exe' 'Windows installer'
           check '*.AppImage' 'Linux AppImage'
           check '*.deb' 'Linux deb'
-          check '*mac-arm64.dmg' 'macOS arm64 dmg'
-          check '*mac-x64.dmg' 'macOS x64 dmg'
+          if [ "$ALLOW" = "mac" ]; then
+            echo "macOS was declared missing, so no dmg is expected and none is published"
+          else
+            check '*mac-arm64.dmg' 'macOS arm64 dmg'
+            check '*mac-x64.dmg' 'macOS x64 dmg'
+          fi
           ls -la
           exit $miss
       - name: One .sha256 beside each file
@@ -442,6 +493,27 @@ jobs:
             done
           } >> notes.md
           cat notes.md
+      - name: The note names what shipped and what did not
+        # BOTH SIDES, ALWAYS. "Windows and Linux" with a silent macOS row is the half-truth that reads as a
+        # full release: the sentence comes from mac_unrun_note, and the guard above refuses a cut that declares
+        # macOS missing without one.
+        env:
+          ALLOW: ${{ inputs.allow_missing }}
+          OTHERS: ${{ inputs.others_phrase }}
+          MAC_NOTE: ${{ inputs.mac_unrun_note }}
+        run: |
+          set -euo pipefail
+          if [ "$ALLOW" = "mac" ]; then
+            {
+              echo ""
+              echo "This release carries $OTHERS."
+              echo "macOS: $MAC_NOTE"
+            } >> notes.md
+            echo "the note now names both sides:"
+            tail -4 notes.md
+          else
+            echo "this release covers every platform it builds, so the note needs no missing-platform line"
+          fi
       - name: The downloads repository can be written before anything is published
         if: inputs.publish == 'true'
         run: |

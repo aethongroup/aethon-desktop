@@ -120,6 +120,11 @@ rules() {
 # workflow's paths with a run that had no jobs at all - 0.0s, failure, and a lane that had stopped existing
 # while looking like it had simply not fired. 545 files cost 6.6s here, which is less than one wasted run.
 workflow-yaml: a workflow GitHub would refuse|python3 tools/ci/check-workflows.py
+# A REDLINE desktop cut died on a refused macOS runner at 12:41 on 2026-12-23 (run 51331866997): linux and
+# win green, mac never acquired a runner, release skipped. The ORION-family cut had carried allow_missing for a
+# week and this workflow never got it. The fixture fails if the tolerant condition, the guard, the conditional
+# dmg checks or either half of the sentence is removed.
+release-allow-missing: a cut needs windows and linux, and macOS may be declared missing in words|bash tools/tests/redline-release-allow-missing.sh|.github/workflows/redline-desktop-release.yml
 # A module that calls a function it never imported still parses, so `node --check` passes it and the run
 # dies at that line: on 2026-12-21 derive-downloads.mjs did exactly that and froze every feed run for hours.
 # This runs the generator and asserts only that it gets past loading its own module, with a planted copy
