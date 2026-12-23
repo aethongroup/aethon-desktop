@@ -139,8 +139,25 @@ def main():
         return 3
     names = re.findall(r'(@?webview_devtools_remote_\d+)', unix.stdout)
     if not names:
-        print('COULD-NOT-RUN: no WebView devtools socket is open, so the app was not started with --ez webdebug '
-              'true and the page could not be asked what it is showing')
+        # NO SOCKET HAS TWO CAUSES AND THEY ARE NOT THE SAME FINDING. The message here used to name one of them
+        # every time - "the app was not started with --ez webdebug true" - and on run 51311872227 the walk HAD
+        # passed that flag: the 1.5.20 package draws its own native screens, so there was no WebView on the glass
+        # to open a socket for. A check that asserts a cause the walk's own log contradicts teaches the next
+        # reader to distrust the last line, which is the line that matters. So the hierarchy is read first, and
+        # the answer says which of the two it is.
+        top = sh('adb', 'shell', 'dumpsys', 'activity', 'top')
+        webview = top.returncode == 0 and re.search(r'\bWebView\b', top.stdout or '')
+        if top.returncode != 0:
+            print('COULD-NOT-RUN: no WebView devtools socket is open and the foreground hierarchy could not be '
+                  'read (%s), so which of the two reasons applies was not measured' % (top.stderr or '').strip()[:100])
+            return 3
+        if not webview:
+            print('COULD-NOT-RUN: this build draws native screens - the foreground hierarchy carries no WebView - '
+                  'so there is no page to ask. The page check does not apply to this build; nothing here is a '
+                  'verdict about what it drew')
+            return 3
+        print('COULD-NOT-RUN: a WebView is on the glass but no devtools socket is open, so the app was not started '
+              'with --ez webdebug true and the page could not be asked what it is showing')
         return 3
     name = names[0].lstrip('@')
 
