@@ -532,27 +532,13 @@ function fetchJson(url, redirects, deadlineMs) {
 
 /* Download, verify, run, relaunch. The hash is checked before the file is executed and a mismatch
    deletes it: installing bytes that are not the bytes the feed named is worse than not updating. */
-function downloadTo(url, dest, redirects) {
-  const hops = redirects || 0;
-  return new Promise((resolve, reject) => {
-    const req = https.get(url, { timeout: 60000, headers: { 'user-agent': PRODUCT + '/' + app.getVersion() } }, (res) => {
-      if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location && hops < 5) {
-        res.resume();
-        resolve(downloadTo(new URL(res.headers.location, url).toString(), dest, hops + 1));
-        return;
-      }
-      if (res.statusCode !== 200) { res.resume(); reject(new Error('HTTP ' + res.statusCode + ' from ' + url)); return; }
-      const out = fs.createWriteStream(dest);
-      const hash = crypto.createHash('sha256');
-      res.on('data', (c) => hash.update(c));
-      res.pipe(out);
-      out.on('finish', () => out.close(() => resolve(hash.digest('hex'))));
-      out.on('error', reject);
-      res.on('error', reject);
-    });
-    req.on('timeout', () => req.destroy(new Error('timed out downloading ' + url)));
-    req.on('error', reject);
-  });
+function downloadTo(url, dest) {
+  // ONE DOWNLOAD, ONE COPY. The body of this used to be the third copy of "fetch the installer and hash it", and
+  // the copies disagreed about whether a failed download was recorded (see download-installer.cjs). The work now
+  // lives in that module: it enforces the idle deadline, writes the stop to this app's own log with how long it
+  // waited and what it was waiting for, and returns the digest of the bytes it wrote.
+  return downloadInstaller({ url, dest, userAgent: PRODUCT + '/' + app.getVersion(), log: ulog })
+    .then((r) => r.sha256);
 }
 
 async function applyUpdate(entry) {
@@ -570,7 +556,23 @@ async function applyUpdate(entry) {
   const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), SLUG + '-update-'));
   const dest = path.join(dir, name);
   ulog('downloading ' + url);
-  const got = await downloadTo(url, dest, 0);
+  // A FAILED DOWNLOAD HAS TO BE IN THE LOG, not only in a box on a screen. Measured 2026-12-23 on run
+  // 51222139291: Al-Hayat Room 1.5.73 started the 1.5.76 download and its own log stopped at that line for the
+  // whole ten minutes the proof waited, while the version never moved. The reason existed only in console.log,
+  // which a packaged Windows app has nowhere to put, and in a modal dialog. A reader could not tell a stalled
+  // transfer from a 60-second socket timeout from a full disk, and a person saw "could not update itself" with
+  // the explanation written where only a developer with a console could find it. This line says how long it
+  // waited, what it was waiting for, and what came back - and it is written before the throw, so it survives
+  // whatever the caller does with the error.
+  const downloadStartedAt = Date.now();
+  let got;
+  try {
+    got = await downloadTo(url, dest, 0);
+  } catch (e) {
+    const waited = Math.round((Date.now() - downloadStartedAt) / 1000);
+    ulog('the download stopped after ' + waited + 's without a file: ' + url + ' - ' + ((e && e.message) || String(e)));
+    throw e;
+  }
   if (got !== want) {
     try { fs.unlinkSync(dest); } catch (e) {}
     throw new Error('the downloaded bytes are not the bytes the feed named (got ' + got + ', expected ' + want + '). Nothing was installed.');
@@ -619,6 +621,8 @@ async function applyUpdate(entry) {
 // tools/desktop/shell/updatelog.cjs. Each shell used to grow its own, and four products could not say
 // what they did during a real update because theirs wrote nothing.
 const { createUpdateLog } = require('./updatelog.cjs');
+// Vendored beside this file, byte-identical to tools/desktop/shared/download-installer.cjs (the source of truth).
+const { downloadInstaller } = require('./download-installer.cjs');
 const updateLog = createUpdateLog({ app, product: PRODUCT });
 const UPDATE_LOG = updateLog.file();
 function ulog(m) { updateLog.write(m); }
@@ -816,12 +820,16 @@ async function checkForUpdateOnce(opts) {
       return { ok: true, state: 'handed-off' };
     } catch (e) {
       console.log('[update] failed: ' + e.message);
+      ulog('the update failed: ' + e.message);
       await dialog.showMessageBox(win, {
         type: 'error', buttons: ['OK'], noLink: true,
         message: PRODUCT + ' could not update itself.',
         detail: e.message + '\n\nYour ' + current + ' install is untouched. The release is at ' + url
       });
-      return { ok: false, state: 'failed', detail: e.message };
+      // `reason` as well as `detail`: the in-page cards read data-reason off the answer, so the same sentence a
+      // person sees is the one a harness can read. Two names for one fact, because two callers already ask by
+      // different names and a second lookup is how a reason gets lost.
+      return { ok: false, state: 'failed', detail: e.message, reason: e.message };
     }
   } else if (r.response === 1) rememberDismissed(String(entry.version));
   return { ok: false, state: 'declined' };
