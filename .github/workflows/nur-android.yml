@@ -1155,6 +1155,12 @@ jobs:
           gate-timeout-minutes: '22'
           # Permissions granted before the gate runs, so a dialog is never something the run waits for.
           app-id: com.aethon.nur
+      - name: The renderer-row rule, proved on fixtures before it decides a release
+        # The rule at the tail of gate.sh decides whether a build publishes when the runner's renderer
+        # could not draw (parent's ruling, 2026-12-23). This runs its cases here, in the job whose
+        # release it decides, so the branch cannot be edited into something that never fires.
+        shell: bash
+        run: bash nur-android-src/gate/pixel-row-test.sh
       - name: Save the evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -1335,6 +1341,27 @@ jobs:
         with:
           name: nur-android-${{ inputs.version || '1.0.0' }}-release
           path: apk
+      - name: The gate's own sentence about a screen it could not photograph, if it wrote one
+        # Written by nur-android-src/gate/gate.sh beside the measurement that produced it, and carried
+        # in the evidence artifact. It is read here rather than retyped: the release body says what the
+        # gate measured, in the gate's words. A run whose renderer drew normally writes no such file,
+        # and this step then says so instead of inventing a sentence about a photograph that exists.
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: nur-evidence
+          path: evidence
+      - name: What the gate said about the screen, for the release body
+        shell: bash
+        run: |
+          set -uo pipefail
+          F=evidence/pixel-not-photographed.txt
+          if [ -s "$F" ]; then
+            echo "the gate left a sentence about the screen; it will go into the release body"
+            cat "$F"
+          else
+            echo "the gate left no sentence about the screen: either it photographed it or the evidence artifact is absent (this step is continue-on-error and does not decide that)"
+          fi
       - name: Name it Nour.apk
         shell: bash
         run: |
@@ -1392,6 +1419,14 @@ jobs:
           if [ -n "$ALLOWED" ] && [ -s "$ALLOWED" ]; then
             echo "" >> "$NOTES"
             cat "$ALLOWED" >> "$NOTES"
+          fi
+          # The gate's own sentence about a screen it could not photograph (parent's ruling, 2026-12-23,
+          # decision (e)): the body says what was gated and what was not photographed, in Arabic and in
+          # English, because a person installing this build is owed that fact in the language they read.
+          PIXEL="$GITHUB_WORKSPACE/evidence/pixel-not-photographed.txt"
+          if [ -s "$PIXEL" ]; then
+            echo "" >> "$NOTES"
+            cat "$PIXEL" >> "$NOTES"
           fi
           python3 tools/check-versioncode.py --apk "$GITHUB_WORKSPACE/Nour.apk"
           # The fleet rule from the STASH downgrade (2026-12-15): the number must rise above the highest

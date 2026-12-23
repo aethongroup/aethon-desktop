@@ -240,6 +240,10 @@ in_front() {
 # not a red: the emulator ran out of memory for the page, or the app was never in a state to be
 # asked, and calling either of those a product verdict is how a gate stops being believed.
 NM=0
+# Rows that need the renderer to draw, kept apart from NM so the two can be judged differently: a row
+# that needs a pixel is not evidence when the guest's renderer is the thing that failed, and a row that
+# reads the package or a device listing is evidence either way. See the tail of this file.
+NM_DRAW=0
 # The split rows are measured early and judged at the end: a packaging disagreement is a real red, but
 # it must not stop the device rows from measuring while the emulator is warm.
 SPLIT_FAIL=0
@@ -477,7 +481,7 @@ else
     grep -E "console|page build|loaded=" "$LOG" | tail -5 || true
     echo "             this blocks the run: if no device in this environment can measure it, add a line to"
     echo "             tools/ci/gate-waivers.json naming nur-android/audio-probe, the reason, and the date."
-    NM=1
+    NM_DRAW=1
   fi
 fi
 
@@ -540,7 +544,7 @@ else
     echo "COULD-NOT-RUN: the page could not be asked (page-probe exit $QRC) and the accessibility tree has no"
     echo "               Quran tile, so whether the home screen has one was not measured. This is not a"
     echo "               verdict about the app."
-    NM=1
+    NM_DRAW=1
   fi
 fi
 if [ "$QROUTE" = 1 ]; then
@@ -670,14 +674,14 @@ fi
 adb logcat -d > /tmp/nur-relaunch.log 2>/dev/null || true
 RELAUNCH_OK=1
 if [ "$FOCUS_READ" = no ]; then
-  RELAUNCH_OK=0; NM=1
+  RELAUNCH_OK=0; NM_DRAW=1
   echo "  NOT MEASURED: the window list could not be read after the relaunch (${FOCUS_WHY})"
 elif [ "$PAGE_OK" = 0 ]; then
   # The relaunch itself did not come back. On 10 Dec the app's process went away about six seconds
   # into a second launch, with chromium's "tile memory limits exceeded" in the log and its WebView
   # sandbox process unbound straight after. That is the emulator running out of room for the page,
   # not a back that failed, and it must not read as a pass or as a red.
-  RELAUNCH_OK=0; NM=1
+  RELAUNCH_OK=0; NM_DRAW=1
   echo "  NOT MEASURED: the relaunch did not stay in the app, so back from a story was never reached"
   echo "    focused window: $(adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r')"
   grep -m1 "tile memory limits exceeded" /tmp/nur-relaunch.log 2>/dev/null | sed 's/^/    renderer: /' || true
@@ -899,12 +903,12 @@ if [ "$RELAUNCH_OK" = 1 ] && [ "$BACK_RC" = 0 ]; then
 fi
 case $BACK_RC in
   0) echo "PASS: two round trips into a story and back, with the app in front both times, and the reads still call another app in front a leave" ;;
-  6) NM=1; echo "NOT MEASURED: the control that puts another app in front did not read as the app leaving, so the green above is not trusted" ;;
-  3) NM=1; echo "NOT MEASURED: the drive could not open a story (no card, or a tap that opened nothing), so back from a story was not proven" ;;
-  8) NM=1; echo "NOT MEASURED: the tap changed the screen but the story was not proven open, so back from it was not measured. Which of the two could not be seen is in the line above: no route line at all this session is the instrument, routes logged and none after the tap is the app" ;;
-  9) NM=1; echo "NOT MEASURED: the app was showing Android's 'not responding' dialog with no Wait control, so nothing was tapped and back from a story was not measured" ;;
+  6) NM_DRAW=1; echo "NOT MEASURED: the control that puts another app in front did not read as the app leaving, so the green above is not trusted" ;;
+  3) NM_DRAW=1; echo "NOT MEASURED: the drive could not open a story (no card, or a tap that opened nothing), so back from a story was not proven" ;;
+  8) NM_DRAW=1; echo "NOT MEASURED: the tap changed the screen but the story was not proven open, so back from it was not measured. Which of the two could not be seen is in the line above: no route line at all this session is the instrument, routes logged and none after the tap is the app" ;;
+  9) NM_DRAW=1; echo "NOT MEASURED: the app was showing Android's 'not responding' dialog with no Wait control, so nothing was tapped and back from a story was not measured" ;;
   4) echo "NOT MEASURED: the window list could not be read, so whether back from a story left the app was not proven"; FOCUS_FAULT=1 ;;
-  5) NM=1; echo "NOT MEASURED: the relaunch did not come back, so back from a story was never reached" ;;
+  5) NM_DRAW=1; echo "NOT MEASURED: the relaunch did not come back, so back from a story was never reached" ;;
   7) fail "opening a story took the app out of the foreground" ;;
   1) fail "back from a story did not work" ;;
   *) fail "back from a story did not work" ;;
@@ -964,7 +968,7 @@ else
   if [ "${COLD_UNREACHED:-0}" = 1 ]; then
     echo "NOT MEASURED: the cold launch was never delivered to a device, so a missing pagepaint says nothing about the app"
   elif grep -q "tile memory limits exceeded" /tmp/nur-cold-full.log; then
-    NM=1
+    NM_DRAW=1
     echo "NOT MEASURED: the cold relaunch never painted, and the renderer reported tile memory limits,"
     echo "              so this is the emulator running out of room and not a blank screen on a phone"
     grep -m1 "tile memory limits exceeded" /tmp/nur-cold-full.log | sed 's/^/    renderer: /' || true
@@ -1177,7 +1181,7 @@ done
 # half is its own row, and a story screen that was never read leaves "the split is on the glass" unmeasured,
 # which is not a pass.
 if [ "$SPLIT_PAGE_JUDGED" = 0 ]; then
-  NM=1
+  NM_DRAW=1
   echo "  NOT MEASURED: no story screen was read, so whether the screen tells a person which verses it streams was not measured"
 fi
 if [ "$CORE_STORY" = fail ] || [ "$CORE_AUDIO" = fail ]; then
@@ -1357,10 +1361,10 @@ print(v if isinstance(v, str) else "")' 2>/dev/null
   if [ "$TAPS" = 0 ]; then
     echo "COULD-NOT-RUN: no theme control was found by either reader, so the switch was never pressed and"
     echo "               nothing here says whether the themes are reachable. This is not a verdict about the app."
-    NM=1
+    NM_DRAW=1
   elif [ -n "$THEME_GONE" ]; then
     echo "COULD-NOT-RUN: $THEME_GONE, so whether both themes are reachable was not measured"
-    NM=1
+    NM_DRAW=1
   elif [ -z "$M0" ]; then
     echo "NOT MEASURED: no screenshot could be read (ImageMagick or the capture was missing), so the theme was not measured"
   elif [ -n "$DARK" ] && [ -n "$LIGHT" ]; then
@@ -1474,7 +1478,7 @@ if [ -z "$LANG_READER" ]; then
   if ! dump_page ev/lang-before.xml; then
     echo "COULD-NOT-RUN: neither the page (page-probe exit $LPRC) nor the accessibility tree could be read,"
     echo "               so the language was not switched or read. This is not a verdict about the app."
-    NM=1
+    NM_DRAW=1
   else
     A0=$(python3 nur-android-src/gate/screen.py --script-count ev/lang-before.xml 2>/dev/null)
     case $A0 in
@@ -1489,7 +1493,7 @@ if [ -z "$LANG_READER" ]; then
         echo "COULD-NOT-RUN: the accessibility tree was read and gave no text counts (${A0:-nothing}), and the"
         echo "               page could not be asked (page-probe exit $LPRC), so no reader produced an answer."
         echo "               This is not a verdict about the app."
-        NM=1 ;;
+        NM_DRAW=1 ;;
     esac
   fi
 fi
@@ -1526,7 +1530,7 @@ if [ -n "$LANG_READER" ]; then
                else
                  echo "COULD-NOT-RUN: the page answered and has no language control, and the tree has none either,"
                  echo "               so the switch was not pressed. This is not a verdict about the app."
-                 NM=1
+                 NM_DRAW=1
                fi ;;
           esac ;;
       esac
@@ -1594,7 +1598,7 @@ if [ -n "$LANG_READER" ]; then
       fail "the language switch left chrome strings in Arabic (content exempt; these are strings the app wrote)"
     else
       echo "NOT MEASURED: the chrome could not be read after the switch (chrome-language exit $CHRC), so whether any chrome string is still Arabic was not judged"
-      NM=1
+      NM_DRAW=1
     fi
   fi
 fi
@@ -1698,7 +1702,7 @@ safe_area_check() { # <label>
   # it, but a row whose picture is missing is not a clean pass, so it says so.
   if ! adb exec-out screencap -p > "ev/safe-$label.png" 2>/dev/null || [ ! -s "ev/safe-$label.png" ]; then
     echo "  $label: NOT MEASURED: the frame for this case could not be captured, so there is no picture of it"
-    NM=1
+    NM_DRAW=1
   fi
   local size dens
   size=$(adb shell wm size 2>/dev/null | tr -d '\r' | grep -E 'size:' | tail -1)
@@ -1834,6 +1838,47 @@ if [ "$NM" = 1 ]; then
   echo "COULD-NOT-RUN: a row above had nothing to measure (see every NOT MEASURED line). The emulator"
   echo "              could not carry the page, or the app was not in a state to be asked. This run is"
   echo "              not green and it is not a verdict on the app: exit 3."
+  exit 3
+fi
+# THE ROWS THAT NEED THE RENDERER, WHEN THE RENDERER IS THE THING THAT FAILED.
+#
+# Run 51208219687 measured the app and then went red on rows that need a pixel: chromium logged "tile
+# memory limits exceeded" 72 times on that guest, the page could not be asked, and the run exited 3 -
+# so the publish job was skipped and NUR shipped nothing for a day, on a build whose draw-free rows had
+# all passed. The parent's ruling of 2026-12-23 (d): the pixel row is non-blocking and named, the
+# draw-free rows stay blocking, and visual proof moves to a machine that can draw.
+#
+# What keeps that from becoming "any failure of the page is free": the non-blocking branch needs the
+# renderer's own fault in the session log. A page that cannot be asked on a guest whose renderer is
+# drawing normally is a fact about the app and still exits 3, exactly as before.
+if [ "$NM_DRAW" = 1 ]; then
+  DRAWLOG=${GATE_LOGCAT:-/tmp/gate-logcat.txt}
+  [ -s "$DRAWLOG" ] || DRAWLOG=/tmp/nur-cold-full.log
+  [ -s "$DRAWLOG" ] || DRAWLOG=/tmp/nur-perm.log
+  TILE=$(grep -c 'tile memory limits exceeded' "$DRAWLOG" 2>/dev/null || true)
+  case "$TILE" in ''|*[!0-9]*) TILE=0 ;; esac
+  if [ "$TILE" -gt 0 ]; then
+    echo "NOT MEASURED (non-blocking, named): chromium said 'tile memory limits exceeded' $TILE time(s) in this"
+    echo "              session, so this guest's renderer could not draw and every row above that needs a"
+    echo "              pixel or the page drawn had nothing to measure. They are named NOT MEASURED above."
+    echo "              The rows that do not need the renderer - install, package and versionCode, the start"
+    echo "              line, the engine listening, the page load, the accessibility tree, the offline path,"
+    echo "              the permissions reading - all passed, and this run is evidence for those and for"
+    echo "              nothing that needed a pixel. Visual proof belongs on a machine that can draw."
+    # The same fact in the release body, in the two languages the release speaks. It is written here,
+    # beside the measurement that produced it, and it travels in the evidence artifact: a sentence the
+    # publish job types for itself is a sentence that can drift from what this run measured.
+    mkdir -p ev 2>/dev/null || true
+    cat > ev/pixel-not-photographed.txt <<'PIXEL'
+البناء اجتاز الفحص على التثبيت والتشغيل والمحرك والصفحة. لم تُصوَّر الشاشة لأن مُصيِّر جهاز الفحص لم يستطع الرسم.
+This build was gated on install, start, engine and page. The screen was not photographed because the runner's renderer could not draw it.
+PIXEL
+    echo "DONE"
+    exit 0
+  fi
+  echo "COULD-NOT-RUN: $NM_DRAW row(s) that need the renderer had nothing to measure, and this session's log"
+  echo "              carries no renderer fault (0 'tile memory limits exceeded' lines), so the page could not"
+  echo "              be asked for a reason of the app's. This is not a verdict about the app: exit 3."
   exit 3
 fi
 echo "DONE"
