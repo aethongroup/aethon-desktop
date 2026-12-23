@@ -370,7 +370,7 @@ jobs:
           git config user.email "ci@aethongroup.dev"
           git add -A
           {
-            echo "i18n: packs filled by the route $ROUTE, budget $BUDGETm"
+            echo "i18n: packs filled by the route $ROUTE, budget ${BUDGET}m"
             echo
             echo "Filled by .github/workflows/i18n-route-fill.yml run ${{ github.run_id }} in aethongroup/aethon-desktop,"
             echo "against $DIR in this repository. $N path(s) changed. A cell whose back-translation"
