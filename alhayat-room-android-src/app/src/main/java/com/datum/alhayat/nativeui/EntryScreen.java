@@ -58,6 +58,28 @@ final class EntryScreen implements NativeRoot.Screen {
         card.addView(nameIn);
         card.addView(pinIn);
 
+        /* THE FIELD BEING TYPED INTO IS SCROLLED WHOLE ABOVE THE KEYBOARD. Measured 2026-12-23 on run
+           51294643839: the footer was whole but the card ended in a hard cut at the keyboard boundary and the
+           PIN field's lower half was under it, so the one thing the person was asked to type into was the one
+           thing partly hidden, with nothing on screen to say the card scrolls. A footer that is whole does not
+           make the form whole.
+           Focus is the moment the person needs that field, so focus is when the scroll happens: the field's
+           position inside the card is scrolled to the top of the visible area, which leaves it whole with the
+           footer still below it. */
+        final View.OnFocusChangeListener bringIntoView = new View.OnFocusChangeListener() {
+            @Override public void onFocusChange(final View v, boolean has) {
+                if (!has) return;
+                sc.post(new Runnable() {
+                    @Override public void run() {
+                        int y = v.getTop() + (v.getParent() instanceof View ? ((View) v.getParent()).getTop() : 0);
+                        sc.smoothScrollTo(0, Math.max(0, y - Palette.dp(r.act, 12)));
+                    }
+                });
+            }
+        };
+        nameIn.setOnFocusChangeListener(bringIntoView);
+        pinIn.setOnFocusChangeListener(bringIntoView);
+
         final TextView err = new TextView(r.act);
         err.setTextSize(12f);
         err.setTextColor(p.textDim);
