@@ -6046,3 +6046,26 @@ the population. "Not in the first hundred" is a fact about a hundred. "No releas
 and it needs a read that could have found one: the feed row for that product, the tag, or the API's own total.
 
 Where a bounded list is the only instrument, the answer is "not found in the first N", with N in the sentence.
+
+## A run's output is evidence about the run, not about the world
+
+Measured 2026-12-23, three times in one night, each one a report that answered a question about the world from
+the last artifact the reporter happened to hold:
+
+- `ident-desktop-release.yml` set `TAGINPUT: $TAG` in a step's `env:`. GitHub does not expand a bare `$TAG` in a
+  YAML value; it passes the five characters. The step asked gh for a release named `$TAG`, gh truthfully answered
+  "release not found", the step exited 3, and the step that tells the feed never ran - so ident-v2.2.85 published
+  with all six assets and the feed kept naming 2.2.81. The log line said `the release record for $TAG could not be
+  read`, and it was read as a formatting slip in the message rather than as the message being right: there was no
+  release by that name, because the name was the variable.
+- A drift check reported that seven copies of `updatelog.cjs` held two versions. The obvious resolution - copy
+  the six over the one - would have restored a comment that a payload check had already refused once. A drift
+  check names which copies differ and never which one is correct; the resolution has to read the difference.
+- A dispatched generation failed, and that failure was reported as "the page still does not carry 2.2.85". The
+  page did: its own stamp read `generated 2026-12-23T05:20:16.631Z`, one minute after the release, and its rows
+  named `ident-v2.2.85`. The failing run was evidence about that run. Nobody had fetched the page.
+
+  an artifact answers a question about the artifact. Before saying what the world is, read the thing the artifact
+  is about - the page, the release, the feed - and when an artifact names a variable, a count, or a difference
+  rather than a value, treat the naming as the finding. A message that prints `$TAG` is not a message that needs
+  tidying; it is a message telling you the tag was never expanded.
