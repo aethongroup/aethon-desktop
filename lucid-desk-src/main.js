@@ -375,12 +375,25 @@ async function updCheck(manual) {
 }
 
 async function updDownload() {
-  if (upd.status !== 'available' || !upd.url) return Object.assign({}, upd);
+  /* WHAT THIS PRESS WAS ASKED TO DO, WRITTEN BEFORE ANYTHING CAN GO WRONG. Measured 2026-12-23 on run
+     51310666549: the card was pressed, the page's own state never moved, and update.log had no line after
+     "check: available version 1.10.139" - so the record could not say whether the press arrived, whether
+     this function returned at the guard below, or whether the download started and died. A path whose first
+     line is written only after it has succeeded cannot be read from outside. This line is the entry. */
+  updLog('download: asked for (status ' + upd.status + ', url ' + (upd.url ? 'set' : 'none') + ', version ' + (upd.version || 'none') + ')');
+  if (upd.status !== 'available' || !upd.url) {
+    updLog('download: not started, because the updater state is ' + upd.status + (upd.url ? '' : ' and no url is known') + ' - the card asked for a download the state does not support');
+    return Object.assign({}, upd);
+  }
   upd.status = 'downloading'; upd.progress = 0; upd.error = null; upd.errorKind = null; updPush();
   // Every failure is written down. On run 50756013645 the download succeeded and the update then
   // died with "Failed to parse URL from 9a3021a1...", and nothing in update.log said so - the card
   // showed it and the file, which is what a proof reads, did not.
   const fail = (kind, msg) => { upd.errorKind = kind; updLog('failed: ' + kind + ': ' + msg); throw new Error(msg); };
+  /* EVERY THROW IS WRITTEN DOWN, NOT ONLY THE ONES THAT GO THROUGH fail(). The try below had no catch, so a
+     rejected net.fetch, a refused write, or anything else that threw skipped fail() entirely and left
+     update.log with nothing at all - which is exactly what run 51310666549 shows. The catch writes the error
+     with its code, marks the state, and rethrows so the page still sees the rejection. */
   try {
     const fs = require('fs'), crypto = require('crypto');
     const name = (upd.url.split('/').pop() || 'lucid-update').replace(/[^A-Za-z0-9._-]/g, '_');
@@ -392,7 +405,23 @@ async function updDownload() {
     fs.mkdirSync(dir, { recursive: true });
     const dest = appimg ? path.join(dir, '.' + path.basename(appimg) + '.lucid-new') : path.join(dir, name);
     upd.target = appimg || dest;
-    const r = await net.fetch(upd.url, { signal: AbortSignal.timeout(300000) });
+    updLog('download: fetching ' + upd.url + ' -> ' + dest);
+    /* A TIMEOUT THAT DEPENDS ON THE FETCH HONOURING A SIGNAL IS NOT A TIMEOUT. Run 51310666549 pressed
+       Update on 1.10.121, the page's state never moved, and update.log had nothing after the check for
+       nineteen minutes: the only thing between "fetching" and the next line was net.fetch, and the card
+       stayed on Update as if the press had not happened. So the wait is bounded from outside the fetch as
+       well: an AbortController for the fetch itself, and a race that rejects on its own clock whether or
+       not the signal is honoured. Whichever one ends it, the next line says which. */
+    const ctl = new AbortController();
+    const abortTimer = setTimeout(() => { try { ctl.abort(); } catch (e) {} }, 300000);
+    let r;
+    try {
+      r = await Promise.race([
+        net.fetch(upd.url, { signal: ctl.signal }),
+        new Promise((_resolve, reject) => setTimeout(() => reject(new Error('the download did not answer within 300s (the fetch was aborted; this line means the abort did not end it)')), 310000)),
+      ]);
+    } finally { clearTimeout(abortTimer); }
+    updLog('download: the route answered ' + (r && r.status) + ' after ' + 'the wait');
     if (!r.ok) fail('download', 'download ' + r.status);
     const buf = Buffer.from(await r.arrayBuffer());
     fs.writeFileSync(dest, buf);
@@ -461,7 +490,13 @@ async function updDownload() {
       upd.handed = true;
     }
     upd.status = 'handed';
-  } catch (e) { upd.status = 'error'; upd.errorKind = upd.errorKind || 'other'; upd.error = String((e && e.message) || e); }
+  } catch (e) {
+    upd.status = 'error'; upd.errorKind = upd.errorKind || 'other'; upd.error = String((e && e.message) || e);
+    /* THE CATCH THAT SAID NOTHING. This branch has always set the state the card renders, and never wrote a
+       line to update.log - so every failure that did not come through fail() was invisible to the one file
+       a proof reads, and the run above could not say what happened after the press. Now it can. */
+    updLog('failed: ' + (upd.errorKind || 'other') + ': ' + upd.error);
+  }
   updPush(); return Object.assign({}, upd);
 }
 

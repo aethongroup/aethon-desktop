@@ -760,15 +760,25 @@ setTimeout(function(){var p=document.getElementById('lucidopen-pre');if(p&&p.par
          prompt, and an update that asks for a password is not the update he asked for. */
       if(state.pkg==='deb'&&D&&D.open){return D.open().then(function(s){return s?adopt(s):snap()}).catch(function(){return snap()})}
       wasApplying=true;
+      /* A PRESS THAT LEAVES NO TRACE IS INDISTINGUISHABLE FROM A PRESS THAT NEVER ARRIVED. On run
+         51310666549 the proof clicked this control, the page's own state log gained nothing, and the
+         card kept saying Update: whether the handler ran, whether the bridge rejected, or whether the
+         download hung could not be told from outside. So the press says which branch it took, and every
+         ending repaints the card so a failure is something the person can see. */
+      otaNote('apply',{status:state.status,pkg:state.pkg||null,hasDownload:!!(D&&typeof D.download==='function')});
       /* On "could not check" the button says Try again, so it asks the route again rather than
          asking for a download that was never offered. */
       if(state.status==='unknown'){manual=true;return D.check().then(function(s){var r=adopt(s);manual=false;return r}).catch(function(){manual=false;return snap()})}
-      if(state.status==='error'){state.status='applying';return D.check().then(function(s){return (s&&s.status==='available')?D.download():s}).then(adopt).catch(function(){state.status='error';return snap()})}
+      if(state.status==='error'){state.status='applying';paint();return D.check().then(function(s){return (s&&s.status==='available')?D.download():s}).then(adopt).catch(function(e){otaNote('apply-failed',String((e&&e.message)||e));state.status='error';paint();return snap()})}
       /* Ask for notifications here, where there is a reason to: the notice this update will post is
          exactly what the grant is for. Fire-and-forget - the download must not wait on a sheet, and a
          refusal must not stop the install. */
       try{ if(D&&D.askNotifications) D.askNotifications().catch(function(){}) }catch(e){}
-      state.status='applying';return D.download().then(adopt).catch(function(){state.status='error';return snap()})};
+      state.status='applying';paint();
+      /* THE CATCH THAT SWALLOWED IT. It set the state to error and returned a snapshot without repainting
+         and without a note, so a rejected download left the card reading exactly what it read before the
+         press. The next press then looked like the first, and nothing anywhere said otherwise. */
+      return D.download().then(function(s){otaNote('apply-answered',s?{status:s.status,version:s.version,errorKind:s.errorKind||null}:null);return adopt(s)}).catch(function(e){otaNote('apply-failed',String((e&&e.message)||e));state.status='error';state.errorKind=state.errorKind||'other';state.error=String((e&&e.message)||e);paint();return snap()})};
     D.onState(function(s){otaNote('pushed');adopt(s)});
     otaNote('listening',{state:typeof D.state,check:typeof D.check});
     D.state().then(adopt).catch(function(e){otaNote('state-rejected',String((e&&e.message)||e))});
