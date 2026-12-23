@@ -12,6 +12,19 @@ import { ROOM_PATH, checkRoomRoutes } from "./routes.js";
 checkRoomRoutes(Room);          // a route cannot ship without its handler
 export { Room, MaktabDb };
 
+/* WHICH OFFICE ROUTE THIS IS, AND WHETHER IT IS OPEN. Pure, so the test can assert the four shapes without a
+   database, a desk or a network: the desk flag gates /maktab and /api, the webhook flag gates /webhook alone,
+   and a closed route answers exactly like a route that does not exist. */
+export function officeRoute(pathname, env) {
+  const path = String(pathname || "");
+  const deskOn = String((env && env.AH_MAKTAB) || "") === "1";
+  const hookOn = String((env && env.AH_MAKTAB_WEBHOOK) || "") === "1";
+  if (path === "/webhook") return hookOn ? "webhook" : "none";
+  if (path === "/api" || path.startsWith("/api/")) return deskOn ? "api" : "none";
+  if (/^\/maktab(\/.*)?$/.test(path)) return deskOn ? "maktab" : "none";
+  return "asset";
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -32,15 +45,15 @@ export default {
        decide whether to draw the section - so removing it hid the door and left the room behind it open:
        measured 2026-12-22, /maktab/ served and /api answered the whole desk with no account at all. The
        switch now owns the mount: no AH_MAKTAB, no /maktab, no /api, no /webhook, 404. */
-    const officeOn = String((env && env.AH_MAKTAB) || "") === "1";
-    if (!officeOn && (url.pathname === "/api" || url.pathname.startsWith("/api/") || url.pathname === "/webhook" ||
-        /^\/maktab(\/.*)?$/.test(url.pathname))) {
-      return new Response("Not found", { status: 404 });
-    }
-    if (url.pathname === "/api" || url.pathname.startsWith("/api/") || url.pathname === "/webhook") {
-      return inbox.fetch(request, env);
-    }
-    const maktab = url.pathname.match(/^\/maktab(\/.*)?$/);
+    /* TWO FLAGS, BECAUSE THE DESK AND THE WEBHOOK ARE TWO DIFFERENT RISKS. AH_MAKTAB opens the desk: the page
+       at /maktab and the staff API at /api, both behind the inbox's own session gate. AH_MAKTAB_WEBHOOK opens
+       /webhook, which is the one surface that receives traffic we cannot un-receive, so it has its own switch
+       and is closed even when the desk is open. Measured 2026-12-23: with one flag the two could only move
+       together, so opening the desk for one staff account would also have opened Meta's endpoint. */
+    const where = officeRoute(url.pathname, env || {});
+    if (where === "none") return new Response("Not found", { status: 404 });
+    if (where === "webhook" || where === "api") return inbox.fetch(request, env);
+    const maktab = where === "maktab" ? url.pathname.match(/^\/maktab(\/.*)?$/) : null;
     if (maktab) {
       const inner = new URL(request.url);
       inner.pathname = maktab[1] || "/";
