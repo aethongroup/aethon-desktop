@@ -1081,3 +1081,4 @@
 {"surface":"nur-bpc","deployment_id":"fbaa2342-e52d-4947-9ace-70cf466f9260","commit":"70e4422f66f60cf71d9071d6a4235ee2461d6aca","by":"host-watch","deployed_from":"aethongroup/nur-web","workflow":"heads","at":"2026-12-23T16:12:33.514Z"}
 {"surface":"cortex-datum","deployment_id":"2ebcd5e8-4a30-4fc1-836c-8ea4382ba1bf","commit":"20183df982da5099591c5ac4801f7849f934d995","run_id":51386833877,"workflow":"cortex-web-deploy.yml","at":"2026-12-23T16:55:34.654Z"}
 {"surface":"cortex-datum","deployment_id":"ff1323d7-2b29-49a2-9bd4-b1f594cf3c47","commit":"a50cc64f6926108a2288e1b54f0133c54ebd7dae","run_id":51388755842,"workflow":"cortex-web-deploy.yml","at":"2026-12-23T17:05:24.525Z"}
+{"surface":"cortex-datum","deployment_id":"d5f235ea-04e6-4cb4-8427-382a0ca948d7","commit":"ea6c9928bebf0937fb85dcbb1326d2c707b80a3a","run_id":51392024920,"workflow":"cortex-web-deploy.yml","at":"2026-12-23T17:20:15.884Z"}
