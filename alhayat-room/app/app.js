@@ -434,12 +434,33 @@ function clock() {
    camera is first used, which is the same prompt by the same route. Nothing in the app tells him to go and find
    a setting unless the phone has already refused twice. */
 function askPermissionsAtFirstOpen() {
+  /* THE APP ASKS FOR ITS OWN PERMISSIONS, AT FIRST OPEN, THROUGH THE REAL PROMPT. His standing rule, repeated on
+     2026-12-23: «وانت بردو لسة محلصتش مشكلة الأذونات» - no explanation screen, no sending him to settings, and a
+     real OS prompt rather than a drawing of one. Until now this asked for the microphone only, and only inside the
+     Android wrapper, so the camera was never asked anywhere and the browser and the desktop asked for nothing at
+     first open at all.
+     - Android: the bridge's requestPermission raises the system dialog; files and screen recording are not runtime
+       permissions there - the system picker and the capture consent are the permission, and Android asks each time
+       it is used, which is why they are not in this list.
+     - Browser and desktop: getUserMedia is the real prompt. It is called once, the tracks are stopped immediately,
+       and nothing is recorded - the ask is the point, not a stream.
+     A device that refuses leaves the app working: every capture path asks again when he actually taps it. */
   try {
-    const nat = nativeUpd();
-    if (!nat || !nat.requestPermission) return;
     if (LS.get("ah.permsAsked", false)) return;
     LS.set("ah.permsAsked", true);
-    if (nat.permissionState && nat.permissionState("mic") === "unknown") nat.requestPermission("mic");
+    const nat = nativeUpd();
+    if (nat && nat.requestPermission) {
+      ["mic", "camera"].forEach((kind) => {
+        try { if (!nat.permissionState || nat.permissionState(kind) === "unknown") nat.requestPermission(kind); } catch (e) {}
+      });
+      return;
+    }
+    const md = navigator.mediaDevices;
+    if (!md || !md.getUserMedia) return;
+    const ask = (constraints) => md.getUserMedia(constraints).then((st) => { st.getTracks().forEach((t) => t.stop()); })
+      .catch(() => {});   /* a refusal is an answer, not an error to show */
+    ask({ audio: true });
+    ask({ video: true });
   } catch (e) {}
 }
 
@@ -1473,7 +1494,16 @@ function pushProgress() {
    no longer hands them a host. The single-file editor that used to live on this screen is gone with them: two
    editors over the same files is how a screen ends up disagreeing with itself about which file is open. */
 function viewCode() {
-  return `<div class="codefit"><div class="hd"><div><h1>${t("nav_code")}</h1><span class="lic">${t("code_hint")}</span></div></div>
+  /* THE LANGUAGE IS CHOSEN AT THE TOP, AND IT IS THE LANGUAGE THAT RUNS. He asked for it in those words
+     («والمفروض في الكود اختار اللغة اللي هشتغل بيها من فوق زي قسم الغرفة»). The control sits on the header's
+     trailing edge, where a screen's own selector belongs, and choosing one opens (or makes) the file of that
+     language and makes it the active file - so the run button, the "where it runs" line and the editor all
+     follow the choice instead of a remembered value beside it. */
+  const cur = window.WS && window.WS.currentLang ? window.WS.currentLang() : "";
+  const list = (window.CODE && window.CODE.L) || [];
+  const opts = list.map((l) => `<option value="${escH(l.id)}"${l.id === cur ? " selected" : ""}>${escH(l.name)}</option>`).join("");
+  return `<div class="codefit"><div class="hd"><div><h1>${t("nav_code")}</h1><span class="lic">${t("code_hint")}</span></div>
+    ${list.length ? `<select class="lang-pick" id="codeLang" aria-label="${t("code_lang")}" title="${t("code_lang")}">${opts}</select>` : ""}</div>
   <div id="wsHost"></div></div>`;
 }
 
@@ -1733,6 +1763,9 @@ function wire() {
     rv.play().catch(() => {});
   }
   document.querySelectorAll("[data-go]").forEach((b) => b.onclick = () => go(b.dataset.go));
+  /* the code screen's picker: one handler, attached after every render, because the header is redrawn */
+  const lp = document.getElementById("codeLang");
+  if (lp) lp.onchange = () => { try { window.WS.pickLang(lp.value); } catch (e) { console.error("code language", e); } render(); };
   document.querySelectorAll("[data-theme]:not(html)").forEach((b) => b.onclick = () => setTheme(b.dataset.theme));
   document.querySelectorAll("[data-lang]").forEach((b) => b.onclick = () => {
     state.lang = b.dataset.lang; LS.set("ah.lang", state.lang); render();

@@ -119,8 +119,12 @@ input{font-family:inherit}
 /* THE SCREEN'S NAME STAYS. A real app keeps its header while the content moves under it, and this one scrolled its
    own title away with the list. Sticky, on the app's own ground with the same blur the other panes use, so rows pass
    under it instead of through it. On a computer the top nav is fixed at 58px, so the header sits under it. */
-.hd{display:flex;align-items:center;justify-content:space-between;padding:8px 0 8px;
-  position:sticky;top:0;z-index:6;
+.hd{display:flex;align-items:center;justify-content:space-between;padding:2px 0 7px;
+  /* THE HEADER TRAVELS WITH THE PAGE. It was position:sticky;top:0, so the الحياة mark and the title sat over the
+     content for the whole scroll - his words on 2026-12-23: «والحياة مش بيتنقل من مكانه وانا بزل». A header that
+     never leaves is a bar covering the thing it names; it scrolls with the page now, and nothing floats over the
+     content it belongs to. */
+  position:static;
   /* near-opaque on purpose: at 88% the blur under the title read as a smear above «المواد» on the phone - a band of
      dirt rather than a surface. The header is a surface, so it is painted like one, and the hairline under it says
      where it ends. */
@@ -195,7 +199,12 @@ input{font-family:inherit}
    Now there is one scale, and it is the same on every screen: --gap-sect between sections, --gap-head
    (larger) between a section's header and its content, --gap-card between cards and between a row's
    controls. The button row under the grid is separated by --gap-sect, not by a few pixels. */
-:root{--gap-sect:20px;--gap-head:28px;--gap-card:12px}
+/* THE SECTION'S NAME SITS HIGHER THAN ITS CONTENT. His words on 2026-12-23: «المفروض اسم القسم اللي يظهر يكون
+   فوق اكتر عشان اللي جوة القسم يكون باين» - the title and the room above the content were pushing the content
+   itself off the screen. --gap-head is the gap between a section's header and its first row, and it was 28px,
+   which is a blank line where the content should start; it is 14 now, and the header, the hero and the rule
+   above each section lose the same few pixels. */
+:root{--gap-sect:18px;--gap-head:14px;--gap-card:12px;--btn-depth:0 2px 0 hsl(var(--h) var(--s) calc(var(--l) - 22%) / .55),0 6px 16px hsl(var(--h) var(--s) var(--l) / .22)}
 .sect{margin-top:var(--gap-sect)}
 .sect-h{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:var(--gap-head)}
 .sect-h h2{margin:0;font-size:13px;font-weight:700;font-family:'Cairo';letter-spacing:-.2px}
@@ -332,7 +341,11 @@ html[data-theme="light"] .banner .go.ghost{color:var(--accent-strong)}
 .sheet .grab{width:38px;height:4px;border-radius:10px;background:var(--hair);margin:0 auto 12px}
 .sheet h3{margin:0 0 2px;font-size:13px;font-family:'Cairo'}
 .sheet p{margin:0 0 4px;font-size:11px;color:var(--txt-55)}
-.btn{display:block;width:100%;text-align:center;background:var(--accent);color:#10251F;border-radius:16px;padding:11px;font-size:12px;font-weight:800;margin-top:14px}
+.btn{display:block;width:100%;text-align:center;background:var(--accent);color:#10251F;border-radius:var(--r-sfc);padding:11px;font-size:12px;font-weight:800;margin-top:14px;box-shadow:var(--btn-depth);transition:box-shadow .18s ease,transform .08s ease}
+/* A BUTTON THAT IS PRESSED LOOKS PRESSED. He named the buttons on 2026-12-23 («والازرار ... وشكلها»): a flat
+   fill gives no answer under a finger, and every control looked like every other. One depth token, one pressed
+   state, and the radii are the two the app already has - a surface and a control. */
+.btn:active,.hero-btn:active,.btn-sm:active{transform:translateY(1px);box-shadow:none}
 .btn.ghost{background:var(--accent-soft);border:1px solid var(--accent-line);color:var(--accent);font-weight:600}
 /* a quiet action: the second thing on a card, not a second accent. Direction 2 gives the top of a screen one
    action and makes everything else visibly second, and a card with two accent buttons breaks that rule once
@@ -425,7 +438,7 @@ html[data-theme="light"] .banner .go.ghost{color:var(--accent-strong)}
 .sline{display:flex;align-items:baseline;gap:8px;margin-top:8px;font-size:11px;color:var(--txt-55);min-width:0}
 .sline b{color:var(--txt-80);font-weight:600;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sbtns{display:flex;gap:8px;margin-top:11px}
-.btn-sm{flex:1;text-align:center;background:var(--accent-soft);border:1px solid var(--accent-line);color:var(--accent);border-radius:10px;padding:9px 10px;font-size:11px;font-weight:700;font-family:'Cairo'}
+.btn-sm{flex:1;text-align:center;background:var(--accent-soft);border:1px solid var(--accent-line);color:var(--accent);border-radius:var(--r-ctl);padding:9px 10px;font-size:11px;font-weight:700;font-family:'Cairo';transition:box-shadow .18s ease,transform .08s ease}
 .btn-sm.ghost{background:var(--accent-soft);border-color:var(--accent-line);color:var(--accent);font-weight:600}
 .urow{display:flex;align-items:center;gap:9px;margin-top:8px}
 .urow .ut{flex:1;min-width:0;font-size:10px;color:var(--txt-70);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -1034,7 +1047,7 @@ html[data-theme="dark"] .stage video{background:rgba(255,255,255,.07) !important
    The reader sees the same 8px of air under the strip either way. */
 .hd{padding-top:8px;padding-bottom:8px}
 /* the section title is a title, not a band: same reason, it painted a second black rectangle mid-screen */
-.sect-h{padding:10px 0 8px; margin-bottom:var(--gap-head)}
+.sect-h{padding:4px 0 6px; margin-bottom:var(--gap-head)}
 /* the three numbers are a row of their own, never clipped by the header above them */
 .stats{margin:2px 0 10px; padding-bottom:2px}
 .stats .stat{padding:10px 6px 8px}
@@ -1346,7 +1359,7 @@ html[data-theme="light"] .ws .ws-out pre{background:#F7FAFE}
 /* THE CHOSEN DIRECTION (his pick, 22 Dec 18:45, «الخطوة الجاية»): the first screen is one thing - what the
    student should do now - with the whole top of the page, and everything else below a line. The action is
    computed in nextAction(), not taken from the top of a list, and each state gets its own sentence. */
-.hero{padding:22px 0 18px;max-width:800px}
+.hero{padding:12px 0 14px;max-width:800px}
 /* THE HERO BAND IS A BAND, NOT A COLUMN WITH A MARGIN. At 1440 the hero sat in the right half and the left
    third was empty from the nav to the rule, which reads as a phone layout with a wide margin. The numbers
    that used to be stranded under it are its second column now. */
@@ -1411,13 +1424,13 @@ html[data-theme="light"] .ws .ws-out pre{background:#F7FAFE}
    resolved to a transparent background with inherited colour - measured in the render at 1440: background
    rgba(0,0,0,0), 86x50, on المواد. It now takes the accent and the ink the rest of the app puts on it, which
    exist in both themes. */
-.hero-btn{font-size:15px;font-weight:700;padding:14px 30px;border-radius:10px;background:var(--accent);color:#10251F;border:none;cursor:pointer;font-family:'Cairo'}
+.hero-btn{font-size:15px;font-weight:700;padding:14px 30px;border-radius:var(--r-ctl);background:var(--accent);color:#10251F;border:none;cursor:pointer;font-family:'Cairo';box-shadow:var(--btn-depth);transition:box-shadow .18s ease,transform .08s ease}
 /* a hairline, not a dashed line: the rule separates two parts of one list, and it has no reason to look different
    from the six hairlines under it. Dashes read as decoration, which is the thing being removed. */
 /* THE LABEL SITS UNDER ITS RULE. It used to sit ON the line with `background:var(--bg)` to punch a hole in it - and
    --bg is a radial gradient, so the hole was a 120x15 patch of gradient that read as an empty chip floating beside the
    words. A caption under the line needs no patch and cannot look like a control. */
-.fold{border-top:1px solid var(--line);margin:14px 0 20px;padding-top:8px}
+.fold{border-top:1px solid var(--line);margin:10px 0 14px;padding-top:6px}
 .fold span{display:block;font-size:10px;letter-spacing:.18em;color:var(--muted)}
 .second .sect-h h2{font-size:15px}
 /* the section's count sits beside its title, not at the far end of the row: a bare «0» alone at the left edge of a
@@ -1474,7 +1487,9 @@ html[data-theme="light"] .ws .ws-out pre{background:#F7FAFE}
   .sect.chatsec .sect-h{justify-content:flex-start;gap:12px;text-align:start}
 }
 @media (min-width:1080px){
-  .hd .live{position:fixed;top:12px;left:22px;z-index:7;margin:0;padding:5px 12px;border-radius:999px;
+  /* the presence chip followed the sticky header into the window's corner; with the header travelling it is a
+     chip in the header's own row again, so nothing is pinned to the glass. */
+  .hd .live{position:static;margin:0;padding:5px 12px;border-radius:999px;
             background:color-mix(in oklab,var(--bg) 88%,transparent);border:1px solid var(--line);font-size:12px}
 }
 
@@ -1603,3 +1618,15 @@ html[data-theme="light"] .ws .ws-out pre{background:#F7FAFE}
 .coursestate b{font-size:15px;color:var(--txt)}
 .coursestate span{font-size:12px;line-height:1.65;color:var(--txt-70);max-width:56ch}
 .coursestate .btn-sm{margin-top:8px}
+
+/* ---------- the code screen's language picker ----------
+   He asked for the language to be chosen at the top of الكود, the way the room section carries its own selector
+   («والمفروض في الكود اختار اللغة اللي هشتغل بيها من فوق زي قسم الغرفة»). It sits in the header row, on the
+   trailing edge, and it is the control that decides what runs - not a label beside the editor. */
+.lang-pick{appearance:none;font-family:'Cairo',system-ui,sans-serif;font-size:12.5px;font-weight:700;
+  color:var(--txt-80);background:var(--s2);border:1px solid var(--line);border-radius:var(--r-ctl);
+  padding:7px 26px 7px 12px;max-width:44vw;cursor:pointer;
+  background-image:linear-gradient(45deg,transparent 50%,var(--txt-55) 50%),linear-gradient(135deg,var(--txt-55) 50%,transparent 50%);
+  background-position:calc(100% - 15px) calc(50% + 1px),calc(100% - 10px) calc(50% + 1px);
+  background-size:5px 5px,5px 5px;background-repeat:no-repeat}
+.lang-pick:focus-visible{outline:2px solid var(--accent);outline-offset:2px}

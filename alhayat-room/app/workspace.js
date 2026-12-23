@@ -104,6 +104,33 @@ window.WS = (() => {
     for (let i = 2; i < 500; i++) if (!node(base + i + ext)) return base + i + ext;
     return base + Date.now() + ext;
   }
+  /* WHICH LANGUAGE THE CODE SCREEN IS ON, AND THE PICKER THAT SETS IT. The extension of the open file decides
+     which runner answers - that rule is older than this control and stays - so choosing a language here opens
+     the file of that language, or makes one, and makes it active. A picker that only relabelled the screen
+     would leave the run button doing something else, which is the defect he named. */
+  const EXT_OF = { javascript: "js", typescript: "ts", python: "py", html: "html", bash: "sh", sql: "sql",
+                   php: "php", ruby: "rb", java: "java", c: "c", cpp: "cpp", csharp: "cs", go: "go",
+                   rust: "rs", kotlin: "kt", swift: "swift", dart: "dart", r: "r" };
+  function currentLang() {
+    const s = state();
+    const a = s.active && node(s.active) ? s.active : null;
+    return (a && langOf(a)) || LS.get("ah.code.lang", "javascript");
+  }
+  function pickLang(id) {
+    const want = String(id || "").trim();
+    if (!want) return null;
+    LS.set("ah.code.lang", want);
+    const s = state();
+    const hit = s.nodes.map((n) => n.p).find((p) => langOf(p) === want);
+    if (hit) { open(hit); save(); return hit; }
+    const name = unique("main." + (EXT_OF[want] || "txt"));
+    const meta = ((window.CODE && window.CODE.L) || []).find((l) => l.id === want);
+    s.nodes.push({ p: name, t: (meta && meta.starter) || "" });
+    open(name);
+    save();
+    return name;
+  }
+
   function addFile(p) {
     const s = state();
     const name = unique(String(p || "").trim() || "file.js");
@@ -505,5 +532,5 @@ window.WS = (() => {
     if (i) i.textContent = nowOpen ? "\u25b4" : "\u25be";
   });
 
-  return { card, wire, render, state, reset: () => { try { LS.set(KEY, fresh()); } catch (e) {} st = null; } };
+  return { card, wire, render, state, currentLang, pickLang, reset: () => { try { LS.set(KEY, fresh()); } catch (e) {} st = null; } };
 })();
