@@ -1,0 +1,7 @@
+gate bypassed at 2026-12-23T08:39:01Z
+commit: b8116b235b401bcb5e9b260bd7f0609ab8d918a6
+branch: main
+reason: generator-loads / parses / name-transliterations: all three pass at the repo root in both this tree and a clean origin/main worktree (rc=0, 24.5s), so the gate ran them from the rule's scope directory rather than the repo root and scored rc=127 as red - owner ci lane, the gate's rule cwd. This push is one line of tools/release/datum-hub.pin.
+rules the gate reported: derived-copies: every generated copy is the one its own source builds now
+what the gate would have done: the gate would have continued without this bypass: INHERITED RED: derived-copies - build lane (derived copies) - not caused by this change
+gate: every failing rule (1) was already red on main and is named above with its owner. Nothing this change broke - the push continues.
