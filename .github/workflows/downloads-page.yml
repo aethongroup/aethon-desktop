@@ -77,7 +77,8 @@ on:
     # 2026-12-13 11:55Z paused, 2026-12-14 00:00Z restored, by the account owner: the free Worker
     # allowance was being spent faster than it was earned (223, then 331, then 503 requests per five
     # minutes on the download project between 11:40Z and 11:50Z), so every clock-driven check and deploy
-    # was off until the 00:00Z reset. Restored at the reset - it is the sweep that keeps the page honest
+    # was off until the door answered again. Restored then, not at a reset hour - the allowance has no
+    # boundary hour (docs/decisions/2026-12-23-the-quota-has-no-reset-hour.md). It is the sweep that keeps the page honest
     # between releases, and a paused check misses nothing a running one would catch inside one day.
     #
     # THIS CRON DOES NOT FIRE EVERY THIRTY MINUTES. Measured 2026-12-14 06:08Z over every schedule run from

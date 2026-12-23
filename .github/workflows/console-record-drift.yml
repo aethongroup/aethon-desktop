@@ -46,7 +46,8 @@ jobs:
         run: node tools/release/console-record-drift.mjs --self-test
       - name: What production serves, against the record
         # Through the shared adapter, so a Worker that cannot be read - the daily allowance answers 429 and
-        # 1027 until 02:00 - arrives as NOT VERIFIED with the gate's own sentence instead of a red that
+        # 1027 until it answers again, and there is no boundary hour to wait for - arrives as NOT VERIFIED
+        # with the gate's own sentence instead of a red that
         # blames the record. On 2026-12-13 this run printed "COULD-NOT-MEASURE: ... answered HTTP 429, so
         # nothing was compared" and went red anyway, which reads as a defect in the console.
         env:
