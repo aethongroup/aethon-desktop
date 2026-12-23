@@ -534,14 +534,26 @@ jobs:
             # A PUBLISHED ASSET IS NEVER REPLACED. This was `upload --clobber`, which overwrites bytes a person
             # may already have downloaded under that name. Refuse, name the file, and leave it to a version bump.
             EXIST=$(gh release view "$TAG" -R aethongroup/redline-downloads --json assets --jq '.assets[].name')
-            for f in redline/out/*; do
-              a=$(basename "$f")
-              if grep -qx -- "$a" <<< "$EXIST"; then
-                echo "REFUSING TO PUBLISH: $TAG in aethongroup/redline-downloads already carries $a, and a published asset is never replaced. Bump the version and publish under a new tag; nothing was uploaded."
-                exit 1
-              fi
-            done
-            gh release upload "$TAG" -R aethongroup/redline-downloads redline/out/*
+            # A DRAFT IS NOT A PUBLISHED ASSET, AND ITS FILES ARE THIS LANE'S OWN. The rule this loop enforces -
+            # a published asset is never replaced, because a person may already have downloaded it - is about
+            # what is PUBLIC. A draft left by a failed attempt carries the previous attempt's uploads of the
+            # same bytes, and refusing to overwrite them makes every retry impossible: on 2026-12-23 the retry
+            # died with "already carries REDLINE-0.8.58-linux.AppImage, and a published asset is never
+            # replaced" on a draft nobody could download. So a draft's files are replaced, and a public
+            # release's are still refused, by name.
+            if [ "$(gh release view "$TAG" -R aethongroup/redline-downloads --json isDraft --jq '.isDraft')" = "true" ]; then
+              gh release upload "$TAG" -R aethongroup/redline-downloads redline/out/* --clobber
+              echo "the release is a draft, so its files were replaced by this run's bytes; nothing public was touched"
+            else
+              for f in redline/out/*; do
+                a=$(basename "$f")
+                if grep -qx -- "$a" <<< "$EXIST"; then
+                  echo "REFUSING TO PUBLISH: $TAG in aethongroup/redline-downloads already carries $a, and a published asset is never replaced. Bump the version and publish under a new tag; nothing was uploaded."
+                  exit 1
+                fi
+              done
+              gh release upload "$TAG" -R aethongroup/redline-downloads redline/out/*
+            fi
             # A RELEASE THAT ALREADY EXISTS MAY STILL BE A DRAFT, AND THAT IS NOT PUBLISHED. On 2026-12-23 a cut
             # that had failed earlier left draft redline-desktop-v0.8.58 behind; the next run found it by tag,
             # took this branch, uploaded its six assets and printed "PUBLISHED ..." - while the release was still
