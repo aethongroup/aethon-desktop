@@ -3842,13 +3842,22 @@ const addAliasRows = () => {
        ... -- the feed names ...". The truthful shape is the one a person's tap follows: what you can still
        download is the thing that replaced it. version and tag are restored after the copy, because /version
        must keep answering this product's own last build - that is the no-op a shipped client needs. */
-    const target = all[spec.to];
-    if (target && target.platforms) {
-      for (const [os, row] of Object.entries(all[oldName].platforms || {})) {
-        const t = target.platforms[os];
-        if (!t || !row) continue;
-        Object.assign(row, t, { version: row.version, tag: row.tag, successor_tag: t.tag });
-      }
+    /* THE DOOR NAMES THE SUCCESSOR'S DOOR, NOT ITS FILE. main's decision, 2026-12-23 04:55: a retired row
+       needs nothing from the successor except its name, so /dl/<retired>/<os> answers 302 to
+       /dl/<successor>/<os>, which resolves on its own like any other door. The copy this replaces made one
+       generation depend on the successor's release being readable in that same run: when it was not, the
+       generation dropped successor_tag and refused itself (run 51231931241), and the feed stayed on an
+       older generation for hours. It also produced the hybrid nobody could read - version 2.7.14 with the
+       Room's 1.5.146 file and the Room's digest. */
+    all[oldName].door = `/dl/${spec.to}`;
+    for (const os of Object.keys(all[oldName].platforms || {})) {
+      const row = all[oldName].platforms[os];
+      if (!row) continue;
+      const door = `/dl/${spec.to}/${os}`;
+      all[oldName].platforms[os] = {
+        state: 'retired', retired: true, retired_of: spec.to, door,
+        version: row.version, tag: row.tag,
+      };
     }
   }
 };
@@ -4106,6 +4115,7 @@ if (availabilityGaps.length) {
 export { carryDisagreement, classifyCarriedLong };
 
 const droppedFields = [];
+const droppedRetiredShape = [];
 /* Notes carried forward unread, listed so the run log says which rows rest on an earlier measurement
    rather than on this generation's. */
 const carriedNotes = [];
@@ -4377,6 +4387,15 @@ if (previousFeed && previousFeed.products) {
         }
         if (field === 'checkOwed' && checkOwedPaid(nextRow)) {
           droppedCheckOwed.push(`${product}/${os}.checkOwed (this run read these bytes: ${String(nextRow.checkedSha256).slice(0, 12)})`);
+          continue;
+        }
+        /* A RETIRED ROW NO LONGER OWNS THE SUCCESSOR'S FIELDS. Until 2026-12-23 a retired row was a copy of
+           the successor's row with its own name on it, so it carried successor_tag and the successor's
+           asset. The door now names the successor's /dl path and the row owns no file, so successor_tag is
+           not a field this shape has - and counting its absence as a drop refused six rows on every
+           generation from 02:16 to 06:15, which is what kept four products on an old download page. */
+        if (field === 'successor_tag' && (all[product] || {}).retired_of) {
+          droppedRetiredShape.push(`${product}/${os}.successor_tag (the row is retired; the door names the successor, so it owns no file)`);
           continue;
         }
         droppedFields.push(`${product}/${os}.${field}`);
