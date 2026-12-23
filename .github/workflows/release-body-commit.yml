@@ -35,7 +35,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          sparse-checkout: tools/release/release-body-commit.mjs
+          sparse-checkout: |
+            tools/release/release-body-commit.mjs
+            tools/release/release-body-commit.history.txt
           sparse-checkout-cone-mode: false
       - name: The reader refuses the shapes it was written for, before it judges the releases
         run: node tools/release/release-body-commit.mjs --selftest
@@ -48,7 +50,12 @@ jobs:
           : > /tmp/releases.json
           echo '[' > /tmp/releases.json
           first=1
-          for page in 1 2 3; do
+          # Every page, not the first three. Measured 2026-12-23: the repository carries 400+ releases and
+          # this loop stopped at 300, so the oldest hundred were never judged - and the historical count this
+          # run prints would then move as releases age in and out of the window, which is a number that
+          # cannot be trusted to only shrink. The loop ends on a short page, with a ceiling so a host that
+          # always answers a full page cannot spin here forever.
+          for page in $(seq 1 12); do
             gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100&page=$page" > /tmp/page.json || {
               echo "COULD-NOT-RUN: the release list did not answer on page $page"; exit 3; }
             n=$(jq 'length' /tmp/page.json)

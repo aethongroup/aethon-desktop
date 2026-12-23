@@ -9,6 +9,17 @@
  * points at. Releases published before RULE_FROM predate the rule and are counted as LEGACY rather than failed,
  * because a rule that turns the whole history red is a rule everybody learns to ignore.
  *
+ * THE LEGACY SET IS A FIXED LIST OF TAGS, in release-body-commit.history.txt, and the count may only shrink
+ * (parent's decision, 2026-12-23). A permanently red gate over two hundred old bodies teaches everyone to read
+ * red as normal, which is how a real red gets missed; a count that is printed every run and cannot grow keeps
+ * the debt visible without making the colour meaningless. So:
+ *   - a release published after RULE_FROM whose body names no commit is a hard FAIL, with no allowance and no
+ *     entry in any list;
+ *   - a LEGACY release naming no commit is debt, printed as "historical bodies naming no commit: N of M";
+ *   - N > M is a FAIL, and so is a legacy tag that is not in the recorded set - a new tag cannot join it;
+ *   - a recorded tag that now names a commit is reported as AMENDED, and removing its line is how the work
+ *     is recorded.
+ *
  *   release-body-commit.mjs --releases rel.json --tags tags.txt [--json] [--rule-from <iso>]
  *   release-body-commit.mjs --selftest
  *
@@ -63,6 +74,27 @@ export function judge(releases, tags, ruleFrom = RULE_FROM) {
   return rows;
 }
 
+/* The recorded historical set: tags, one per line, '#' comments allowed. A missing file is not an empty set -
+   an empty set would silently make every legacy body "new debt" on the first run after somebody deleted it. */
+export function readHistory(text) {
+  const set = new Set();
+  for (const line of String(text).split('\n')) {
+    const t = line.trim();
+    if (!t || t.startsWith('#')) continue;
+    set.add(t);
+  }
+  return set;
+}
+
+/* What the run says about the debt, and whether it grew. Split out so its cases can be proved without the
+   network: the numbers are the whole point of it. */
+export function judgeHistory(rows, history) {
+  const legacyNoCommit = rows.filter((r) => r.verdict === 'LEGACY' && !r.named).map((r) => r.tag);
+  const joined = legacyNoCommit.filter((t) => !history.has(t));
+  const amended = [...history].filter((t) => !legacyNoCommit.includes(t));
+  return { count: legacyNoCommit.length, recorded: history.size, joined, amended, grew: legacyNoCommit.length > history.size };
+}
+
 function selftest() {
   const fails = []; let n = 0;
   const want = (c, m) => { n++; console.log((c ? 'PASS self-test: ' : 'SELF-TEST FAIL: ') + m); if (!c) fails.push(m); };
@@ -92,6 +124,18 @@ function selftest() {
   const t = parseTags(`${C}\trefs/tags/v1\n${D}\trefs/tags/v2\n${'c'.repeat(40)}\trefs/tags/v3\n${C}\trefs/tags/v3^{}\n`);
   want(t.get('v3') === C, 'an annotated tag resolves to the commit it points at, not the tag object');
 
+  /* The historical set: the four cases the parent's decision names, each one a state that must be seen. */
+  const H = readHistory('# a comment\nv1\nv2\n');
+  want(H.size === 2 && H.has('v1') && H.has('v2'), 'the recorded set is read, and a comment is not a tag');
+  let j = judgeHistory([{ verdict: 'LEGACY', tag: 'v1', named: null }, { verdict: 'LEGACY', tag: 'v2', named: null }], H);
+  want(j.count === 2 && j.recorded === 2 && !j.grew && j.joined.length === 0, 'the debt at its recorded size is not a failure');
+  j = judgeHistory([{ verdict: 'LEGACY', tag: 'v1', named: null }, { verdict: 'LEGACY', tag: 'v2', named: null }, { verdict: 'LEGACY', tag: 'v3', named: null }], H);
+  want(j.grew && j.joined.includes('v3'), 'a tag that is not in the recorded set has joined the debt, and the run says which');
+  j = judgeHistory([{ verdict: 'LEGACY', tag: 'v1', named: null }], H);
+  want(!j.grew && j.amended.includes('v2'), 'an amended body is reported as amended, and its line is what has to go');
+  j = judgeHistory([{ verdict: 'FAIL', tag: 'v9', named: null }, { verdict: 'LEGACY', tag: 'v1', named: null }], H);
+  want(j.count === 1, 'a post-rule release is not counted as historical debt - it is a failure of its own');
+
   if (fails.length) { console.log('SELF-TEST FAIL: ' + fails.length + ' case(s)'); return 1; }
   console.log(`selftest passed: ${n} cases, none of them needing the network`);
   return 0;
@@ -112,7 +156,15 @@ try { tags = parseTags(readFileSync(tagFile, 'utf8')); } catch (e) { console.log
 if (!tags.size) { console.log('COULD-NOT-RUN: the tag list is empty, so no release can be tied to a commit'); process.exit(3); }
 
 const ruleFrom = arg('rule-from') || RULE_FROM;
+const historyPath = arg('history') || new URL('./release-body-commit.history.txt', import.meta.url).pathname;
+let history;
+try { history = readHistory(readFileSync(historyPath, 'utf8')); } catch (e) {
+  console.log('COULD-NOT-RUN: the recorded historical set could not be read (' + historyPath + ': ' + e.message + '), so whether the debt grew cannot be said. A missing file is not an empty set: an empty one would report every historical body as new debt.');
+  process.exit(3);
+}
+if (!history.size) { console.log('COULD-NOT-RUN: the recorded historical set is empty (' + historyPath + '), so it cannot say what the debt is'); process.exit(3); }
 const rows = judge(releases, tags, ruleFrom);
+const debt = judgeHistory(rows, history);
 const count = (v) => rows.filter((x) => x.verdict === v).length;
 const bad = rows.filter((x) => x.verdict === 'FAIL' || x.verdict === 'UNRESOLVED');
 const other = rows.filter((x) => x.verdict === 'NAMED_OTHER');
@@ -121,6 +173,10 @@ else {
   for (const b of bad) console.log(`FAIL: ${b.tag}: ${b.why}` + (b.named ? ` (body says ${b.named.slice(0, 12)}, tag is ${String(b.tag_commit).slice(0, 12)})` : ''));
   for (const o of other) console.log(`NAMED_OTHER: ${o.tag}: body says ${o.named.slice(0, 12)}, tag is ${String(o.tag_commit).slice(0, 12)} - legitimate only if it is the build commit`);
   console.log(`SUMMARY: ${count('PASS')} pass, ${count('FAIL')} fail, ${count('NAMED_OTHER')} named another commit, ${count('UNRESOLVED')} unresolved, ${count('LEGACY')} legacy (published before ${ruleFrom})`);
+  console.log(`historical bodies naming no commit: ${debt.count} of ${debt.recorded}`);
+  for (const t of debt.joined) console.log(`FAIL: ${t}: published before the rule and not in the recorded historical set, so it has joined the debt - a new tag cannot join it, and a body that names no commit is what has to change`);
+  for (const t of debt.amended) console.log(`AMENDED: ${t}: now names a commit, so remove its line from ${historyPath.split('/').pop()} and the debt shrinks`);
+  if (debt.grew) console.log(`FAIL: the debt grew: ${debt.count} historical bodies name no commit against ${debt.recorded} recorded`);
 }
 const measured = count('PASS') + count('FAIL') + count('UNRESOLVED');
 if (measured === 0) {
@@ -131,4 +187,4 @@ if (measured === 0) {
   console.log(`PASS: ${count('LEGACY')} releases, every one published before ${ruleFrom}, so nothing has been judged yet`);
   process.exit(0);
 }
-process.exit(bad.length ? 1 : 0);
+process.exit(bad.length || debt.grew || debt.joined.length ? 1 : 0);
