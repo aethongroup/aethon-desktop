@@ -136,6 +136,16 @@ jobs:
             adb shell settings put secure user_setup_complete 1 >/dev/null 2>&1 || true
             adb shell pm disable-user --user 0 com.google.android.apps.photos >/dev/null 2>&1 || true
             adb shell am force-stop com.google.android.apps.photos >/dev/null 2>&1 || true
+            # THE GUEST ASKS ONE QUESTION BEFORE THE APP EXISTS: "Remember photo locations?" - the platform's own
+            # location consent, drawn on the AOSP image as well as the one with Google apps (measured on run
+            # 51329224780, where 4-rooms-day was still that dialog after target: default). It is answered here,
+            # before the app is installed, so the taps below cannot land on it and the app cannot be blamed for a
+            # screen it did not draw. 0-guest.png is kept so the guest's state is visible in the artifact.
+            for i in 1 2 3; do
+              python3 tools/android/tap-text.py "NEXT" --timeout 6 >/dev/null 2>&1 || true
+              sleep 1
+            done
+            adb exec-out screencap -p > frames/0-guest.png
             adb install -r "$GITHUB_WORKSPACE/room-debug.apk"
             adb shell pm grant com.alhayat.room android.permission.INTERNET || true
             # The activity is resolved on the device, not named here: this line used to start
