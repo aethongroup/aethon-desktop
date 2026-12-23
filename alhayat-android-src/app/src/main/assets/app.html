@@ -4251,9 +4251,14 @@ function paintStatic() {
 /* ---- this phone's rooms ---------------------------------------------------------
    One list, not two. The join screen used to draw the broker's directory - every class that
    had ever been announced, with its code - above a second list of the rooms this phone had
-   actually been in. The directory is gone (see publishRoomNote), so the only rooms a phone can
-   see are the ones it was handed the code to, and they live in the local store. The count in
-   the pill is the number of rows below it, which is what it says it is. */
+   actually been in. The directory is gone from this file - there is no publisher here to point at,
+   and the older comment that said "see publishRoomNote" named a function that does not exist in
+   this tree, which cost a reader time on 2026-12-23 when a room was found in that directory anyway.
+   The only rooms a phone can see are the ones it was handed the code to, and they live in the local
+   store. The count in the pill is the number of rows below it, which is what it says it is.
+   IF YOU ARE HERE BECAUSE A ROOM APPEARED IN THE BROKER'S DIRECTORY: the publisher is not in this
+   file. It was in a build released before this removal and is still running on devices that have not
+   updated, so removing it here stops new builds and does not stop those phones. */
 function localRooms() {
   const rooms = store.get('bench.rooms', []);
   return Array.isArray(rooms) ? rooms.filter((r) => r && r.code) : [];
