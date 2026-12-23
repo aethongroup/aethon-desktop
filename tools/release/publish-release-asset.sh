@@ -150,7 +150,24 @@ if [ "${1:-}" = "api" ]; then
   esac
   cat "${RELJSON:?}"; exit 0
 fi
-if [ "${1:-}" = "release" ] && [ "${2:-}" = "view" ]; then printf '4242\n'; exit 0; fi
+if [ "${1:-}" = "release" ] && [ "${2:-}" = "view" ]; then
+  # A release this run just published can lag the very next read: measured 2026-12-23 on ferry-v0.1.24,
+  # where the lookup nine hundredths of a second after a successful read-back said the release did not
+  # exist. Planted here so the retry is exercised, and so a release that never appears is still refused.
+  # ONLY THE RESOLUTION CALL (the one that asks for --json databaseId) is made to lag. An earlier
+  # lookup in the same run may ask the same question for another reason, and a stub that fails that
+  # one measures the wrong thing.
+  case " $* " in
+    *" --json "*)
+      if [ -n "${REL_NOT_FOUND_ONCE:-}" ] && [ ! -f "${REL_NOT_FOUND_ONCE}.done" ]; then
+        : > "${REL_NOT_FOUND_ONCE}.done"
+        echo "release not found" >&2; exit 1
+      fi
+      if [ "${REL_NOT_FOUND_ALWAYS:-}" = "1" ]; then echo "release not found" >&2; exit 1; fi
+      ;;
+  esac
+  printf '4242\n'; exit 0
+fi
 if [ "${1:-}" = "release" ] && [ "${2:-}" = "upload" ]; then
   # Two failures the publisher must treat differently, planted here so both paths are proved: a rate-limit
   # 403 that clears on the next attempt, and a permission 403 that never will.
@@ -377,6 +394,31 @@ STUB
   else
     bad=$((bad+1)); echo "SELF-TEST FAIL one-release-rate-refused: exit $_rc, wanted 3 with the API's own words"; printf '%s\n' "$_out" | sed 's/^/    /'
   fi
+  # THE RELEASE THAT IS NOT VISIBLE YET. ferry-v0.1.24 on 2026-12-23: read back as public with nine
+  # assets at 16:09:34.18, then "no release tagged" at 16:09:34.27. Once, then it answers.
+  mkdir -p "$st/lag"; rm -f "$st/lag/notfound.done"
+  printf '{"draft":false,"assets":[]}\n' > "$st/lag/rel.json"
+  : > "$st/lag/uploads"
+  _rc=0
+  _out=$(REL_NOT_FOUND_ONCE="$st/lag/notfound" PUBLISH_NOT_FOUND_WAIT=0 PUBLISH_NOT_FOUND_TRIES=4 \
+         RELJSON="$st/lag/rel.json" UPLOADS="$st/lag/uploads" bash "$0" v9 /etc/hostname 2>&1) || _rc=$?
+  n=$((n+1))
+  if [ "$_rc" = 0 ] && printf '%s' "$_out" | grep -qF "the release is not visible yet"; then
+    echo "PASS self-test: release-lag -> a not-found right after a publish was read again and the upload landed"
+  else
+    bad=$((bad+1)); echo "SELF-TEST FAIL release-lag: exit $_rc"; printf '%s\n' "$_out" | sed 's/^/    /'
+  fi
+  # AND A RELEASE THAT NEVER APPEARS IS STILL A REFUSAL, not an infinite wait.
+  _rc=0
+  _out=$(REL_NOT_FOUND_ALWAYS=1 PUBLISH_NOT_FOUND_WAIT=0 PUBLISH_NOT_FOUND_TRIES=2 \
+         RELJSON="$st/lag/rel.json" UPLOADS="$st/lag/uploads" bash "$0" v9 /etc/hostname 2>&1) || _rc=$?
+  n=$((n+1))
+  if [ "$_rc" = 1 ] && printf '%s' "$_out" | grep -qF "after 2 reads"; then
+    echo "PASS self-test: release-never-appears -> a not-found that never clears is refused, and the line says how many reads it took"
+  else
+    bad=$((bad+1)); echo "SELF-TEST FAIL release-never-appears: exit $_rc, wanted 1"; printf '%s\n' "$_out" | sed 's/^/    /'
+  fi
+
   # 8. two releases carry the tag: the id this script resolved is only one of them, so the publish
   #    refuses before uploading and names both, which is the state eon-desktop-v1.12.11 was in.
   mk dup-upload B "$newbin"
@@ -417,7 +459,7 @@ STUB
     *) echo "PASS self-test: perm-403 -> it did not retry a permanent permission error" ;;
   esac
 
-  echo "SELF-TEST PASS: $n cases - the count itself answers one release, no release, other tags, a duplicate draft and an unreadable listing; a draft's rebuilt pair lands, a draft's stale sidecar does not, a sidecar naming nothing is refused, a published release refuses a changed binary with --require-exact, skips it loudly and records it in the run summary without it, and still refuses a lying sidecar while allowing a repair, and a rebuilt binary takes its rebuilt sidecar out of the upload with it, a release created published and empty takes its first pair, and a tag carrying two releases is refused before anything is uploaded, a rate-limit 403 is retried until the upload lands, and a permission 403 is refused without a retry"
+  echo "SELF-TEST PASS: $n cases - the count itself answers one release, no release, other tags, a duplicate draft and an unreadable listing; a draft's rebuilt pair lands, a draft's stale sidecar does not, a sidecar naming nothing is refused, a published release refuses a changed binary with --require-exact, skips it loudly and records it in the run summary without it, and still refuses a lying sidecar while allowing a repair, and a rebuilt binary takes its rebuilt sidecar out of the upload with it, a release created published and empty takes its first pair, and a tag carrying two releases is refused before anything is uploaded, a rate-limit 403 is retried until the upload lands, a permission 403 is refused without a retry, a release that is not visible yet is read again, and one that never appears is refused saying how many reads it took"
   exit 0
 fi
 
@@ -550,8 +592,35 @@ gh_retry() {
 }
 
 errf=$(mktemp) || { echo "::error::COULD-NOT-RUN [publish-asset]: no temp file, so the release could not be resolved"; exit 3; }
-relid=$(gh_retry gh release view "$tag" --repo "$repo" --json databaseId --jq '.databaseId' 2>"$errf") || {
-  echo "::error::FAIL [publish-asset]: no release tagged $tag in $repo, so there is nothing to publish onto ($(tail -1 "$errf"))"; rm -f "$errf"; exit 1; }
+# A RELEASE THIS RUN JUST PUBLISHED CAN BE INVISIBLE TO THE VERY NEXT READ, AND A NOT-FOUND IS NOT A VERDICT.
+# Measured 2026-12-23 on ferry-v0.1.24: the run printed "PUBLISHED AND READ BACK: ferry-v0.1.24 is public,
+# its tag names a3fc96cc52..., and it carries 9 asset(s)" at 16:09:34.18, and this lookup answered "no
+# release tagged ferry-v0.1.24" at 16:09:34.27 - nine hundredths of a second later. The step then told the
+# reader the release could not say which page it carries, while both identity documents were on it, and the
+# cut went red on a release that was complete. A red that accuses a release of being incomplete when its
+# assets are sitting there is worse than no check: it teaches everyone to ignore the red.
+# So a not-found here is retried a few times before it is believed. Only a not-found: a permission 403 stays
+# permanent, and an upload is never retried this way, because an upload's not-found is a real answer.
+exec 3>&2
+resolve_release() {
+  local tries="${PUBLISH_NOT_FOUND_TRIES:-5}" wait_s="${PUBLISH_NOT_FOUND_WAIT:-2}" n=1 out rc
+  while :; do
+    if out=$(gh_retry gh release view "$tag" --repo "$repo" --json databaseId --jq '.databaseId' 2>&1); then rc=0; else rc=$?; fi
+    if [ "$rc" -eq 0 ] && [ -n "$out" ]; then printf '%s\n' "$out"; return 0; fi
+    if [ "$rc" -eq 0 ]; then rc=1; fi
+    if ! printf '%s' "$out" | grep -qiE 'not found|no release|HTTP 404'; then
+      printf '%s\n' "$out" >&2; return "$rc"
+    fi
+    if [ "$n" -ge "$tries" ]; then printf '%s\n' "$out" >&2; return 1; fi
+    # TO THE LOG, NOT INTO THE CAPTURED ID. This function's stdout is the release id and its stderr is
+    # captured into a temp file for the failure message, so a retry written to either would be invisible:
+    # a retry nobody can see is how a race gets blamed on the release again.
+    echo "the release is not visible yet (attempt $n of $tries); a release this run just published can lag the read - waiting ${wait_s}s" >&3
+    sleep "$wait_s"; n=$((n+1)); wait_s=$((wait_s*2))
+  done
+}
+relid=$(resolve_release 2>"$errf") || {
+  echo "::error::FAIL [publish-asset]: no release tagged $tag in $repo after ${PUBLISH_NOT_FOUND_TRIES:-5} reads, so there is nothing to publish onto ($(tail -1 "$errf"))"; rm -f "$errf"; exit 1; }
 [ -n "$relid" ] || { echo "::error::FAIL [publish-asset]: $repo answered for $tag without a release id, so nothing about it was measured"; exit 1; }
 release=$(gh_retry gh api "repos/$repo/releases/$relid" 2>"$errf") || {
   echo "::error::FAIL [publish-asset]: could not read release $relid ($tag) in $repo ($(tail -1 "$errf"))"; rm -f "$errf"; exit 1; }
