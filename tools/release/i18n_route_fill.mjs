@@ -285,7 +285,8 @@ const provFile = opt('provenance');
 /* A first run has nothing to remember, and the comment below says so - but the code read the file
    unconditionally and threw ENOENT on a first run, so the one case the comment excuses was the one that
    crashed. A record that does not exist yet starts empty. */
-let prov = provFile ? (fs.existsSync(provFile) ? JSON.parse(fs.readFileSync(provFile, 'utf8')) : {}) : null;
+const provExisted = provFile ? fs.existsSync(provFile) : false;
+let prov = provFile ? (provExisted ? JSON.parse(fs.readFileSync(provFile, 'utf8')) : {}) : null;
 /* A RECORD IS ONLY EVIDENCE ABOUT THE TREE THAT CARRIES IT. Measured 2026-12-23: CORTEX's fill bought 59 cells
    and died before its write-back step, so the record was never committed - and the same record had been uploaded
    as a run artifact, where the next run could have adopted it. A record whose bytes never landed says "filled"
@@ -293,7 +294,12 @@ let prov = provFile ? (fs.existsSync(provFile) ? JSON.parse(fs.readFileSync(prov
    So the write-back stamps the commit its packs landed in, and a record whose stamp is absent, or names a commit
    this tree does not have, is not used. It is refused as a record - the run continues with an empty one and says
    so, because refusing the run would wall the queue behind a file nobody can fix from inside the run. */
-if (prov) {
+/* ONLY A RECORD THAT EXISTS IS JUDGED. An absent record is a first run, and the empty object that stands for it
+   is truthy - so this block ran on nothing, found no stamp and printed REFUSED RECORD on every first run: measured
+   2026-12-23 on ORBIT's third fill, which said "names no commit, so it describes bytes that never landed" about a
+   file that does not exist on the branch it checked out. A refusal aimed at a file that was never there sends the
+   reader looking for a record to fix. */
+if (prov && provExisted) {
   const landed = prov._landed_in;
   let known = false;
   if (landed) {
