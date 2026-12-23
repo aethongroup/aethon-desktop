@@ -1811,13 +1811,23 @@ html[data-theme="light"] .ws .ws-acts .run:not(:disabled){
    something behind it: the files column carries a faint accent wash in light, and the run control is a translucent
    white sheet over that wash with a bright top edge and a hairline of its own. */
 .ws .ws-acts .run{align-self:stretch}
-html[data-theme="light"] .ws .ws-tree{background:hsl(var(--h) var(--s) var(--l) / .07)}
+/* GLASS NEEDS SOMETHING BEHIND IT, AND WHITE IS NOT SOMETHING. Measured on the live page at 1.5.166: the sheet was
+   translucent but the column behind it was near-white, so it read as an empty white box - clearly not a third pill,
+   which was the point, but "empty" is not "glass". What sells glass is variation behind the pane: the column now
+   carries a wash that is deeper at the top and the bottom than in the middle, and the pane itself is a faint tint
+   rather than a white fill, with a sheen across it, a bright top edge and a hairline of its own. On white paper a
+   frosted pane shows the colour behind it; that is what this is. */
+html[data-theme="light"] .ws .ws-tree{
+  background:linear-gradient(180deg, hsl(var(--h) var(--s) var(--l) / .17), hsl(var(--h) var(--s) var(--l) / .05) 45%, hsl(var(--h) var(--s) var(--l) / .13));
+}
 html[data-theme="light"] .ws .ws-acts .run,
 html[data-theme="light"] .ws .ws-acts .run:not(:disabled){
-  background:linear-gradient(180deg, rgba(255,255,255,.94), rgba(255,255,255,.40)) !important;
-  border:1px solid hsl(var(--h) var(--s) var(--l) / .55) !important;
-  color:hsl(var(--h) var(--s) calc(var(--l) - 34%)) !important;
-  -webkit-backdrop-filter:blur(14px) saturate(160%) !important;
-  backdrop-filter:blur(14px) saturate(160%) !important;
-  box-shadow:inset 0 1px 0 #FFFFFF, inset 0 -1px 0 hsl(var(--h) var(--s) var(--l) / .22), 0 4px 10px rgba(31,42,58,.16) !important;
+  background:
+    linear-gradient(160deg, rgba(255,255,255,.55), rgba(255,255,255,0) 52%),
+    hsl(var(--h) var(--s) var(--l) / .13) !important;
+  border:1px solid hsl(var(--h) var(--s) var(--l) / .52) !important;
+  color:hsl(var(--h) var(--s) calc(var(--l) - 36%)) !important;
+  -webkit-backdrop-filter:blur(16px) saturate(190%) !important;
+  backdrop-filter:blur(16px) saturate(190%) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.95), inset 0 -1px 0 hsl(var(--h) var(--s) var(--l) / .20), 0 3px 9px rgba(31,42,58,.15) !important;
 }
