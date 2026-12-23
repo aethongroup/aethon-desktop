@@ -33,6 +33,81 @@ command -v gh >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no gh on this machine, s
 # had just created. So: resolve every input, then refuse on any that did not.
 fail() { echo "COULD-NOT-RUN: $1"; exit 3; }
 
+# WHAT A FAILED GATE RUN MEANS IS DECIDED BY THE GATE'S OWN LINES, NOT BY A KEYWORD ANYWHERE IN ITS LOG.
+# 2026-12-23, CORTEX 5.162.29, gate run 51455280875: the gate ran every case and refused the APK -
+#   failures: 0, not measured: 0
+#   RESULT: all checks passed
+#   FAIL: the log carries a crash or an ANR in com.aethon.omniverse
+# - and this step still reported COULD-NOT-MEASURE, because the emulator had printed, one line and ten seconds
+# before adb started the daemon itself and the device came up,
+#   ERROR        | Unable to connect to adb daemon on port: 5037
+# A transient the gate recovered from was read as a dead instrument, and a real finding about the app was thrown
+# away. So the gate's verdict lines decide, in this order, and the emulator's chatter is only evidence when the
+# gate never spoke:
+#   1. a FAIL line  -> the gate judged the APK and refused it (exit 1), and that line is the sentence
+#   2. an unmeasured marker (COULD-NOT-RUN / GATE: NOT RUN / "not measured: N" with N above zero)
+#                   -> nothing about the APK was measured (exit 3)
+#   3. neither      -> the run died before the gate said anything; still could-not-measure (exit 3)
+# $1 is the log file. Prints the sentence on stdout and returns 1 (refused) or 3 (could not measure).
+classify_gate_log() {
+  local log="$1" fails unmeasured chatter
+  _strip() { sed -E -e 's/^.*[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z ?//' -e 's/^##\[(error|warning)\]//'; }
+  fails=$(grep -aE 'FAIL: ' "$log" | grep -avE '^[0-9:.Z -]*##\[debug\]' | _strip | tail -1 || true)
+  unmeasured=$(grep -aiE 'COULD-NOT-RUN|GATE: NOT RUN|could not be measured|not measured: *[1-9]' "$log" | _strip | tail -1 || true)
+  chatter=$(grep -aiE 'Unable to connect to adb|adb.*failed with exit code|adb daemon|no devices?|device offline' "$log" | _strip | tail -1 || true)
+  if [ -n "$fails" ]; then
+    printf 'FAIL: the device gate judged this APK and refused it: %s\n' "$fails"
+    return 1
+  fi
+  if [ -n "$unmeasured" ]; then
+    printf 'COULD-NOT-MEASURE: the device gate could not measure this APK: %s\n' "$unmeasured"
+    return 3
+  fi
+  printf 'COULD-NOT-MEASURE: the device gate ended without a verdict on this APK, and the last instrument line it printed was: %s\n' "${chatter:-nothing the log names}"
+  return 3
+}
+
+# The classifier above is only worth what a fixture proves. Both directions, from the real run:
+# a log where the emulator complained and the gate still judged the app must read as a refusal, and a log where
+# the emulator complained and the gate never spoke must read as could-not-measure.
+if [ "${1:-}" = "--self-test" ]; then
+  st_dir=$(mktemp -d); rc=0
+  cat > "$st_dir/judged.log" <<'FIXTURE'
+2026-12-23T22:40:41.1404203Z ERROR        | Unable to connect to adb daemon on port: 5037
+2026-12-23T22:40:50.6232477Z * daemon not running; starting now at tcp:5037
+2026-12-23T22:45:40.5142132Z   failures: 0, not measured: 0, frames: 5
+2026-12-23T22:45:40.5171600Z RESULT: all checks passed
+2026-12-23T22:45:40.5369145Z ##[error]FAIL: the log carries a crash or an ANR in com.aethon.omniverse
+FIXTURE
+  cat > "$st_dir/dead.log" <<'FIXTURE'
+2026-12-23T22:40:41.1404203Z ERROR        | Unable to connect to adb daemon on port: 5037
+2026-12-23T22:40:52.0000000Z adb: device offline
+FIXTURE
+  cat > "$st_dir/notmeasured.log" <<'FIXTURE'
+2026-12-23T22:40:41.1404203Z ERROR        | Unable to connect to adb daemon on port: 5037
+2026-12-23T22:41:00.0000000Z   failures: 0, not measured: 3, frames: 1
+FIXTURE
+  got=0; out=$(classify_gate_log "$st_dir/judged.log") || got=$?
+  case "$got:$out" in
+    1:FAIL:*"crash or an ANR in com.aethon.omniverse"*) echo "PASS self-test: an emulator complaint plus a gate FAIL reads as the gate's refusal" ;;
+    *) echo "FAIL self-test: a log the gate judged ($got) came back as: $out"; rc=1 ;;
+  esac
+  got=0; out=$(classify_gate_log "$st_dir/dead.log") || got=$?
+  case "$got:$out" in
+    3:*adb*) echo "PASS self-test: an emulator that died before the gate spoke reads as could-not-measure, naming the adb line it printed" ;;
+    *) echo "FAIL self-test: a dead emulator ($got) came back as: $out"; rc=1 ;;
+  esac
+  got=0; out=$(classify_gate_log "$st_dir/notmeasured.log") || got=$?
+  case "$got:$out" in
+    3:*"not measured: 3"*) echo "PASS self-test: the gate's own 'not measured: 3' reads as could-not-measure" ;;
+    *) echo "FAIL self-test: a not-measured gate ($got) came back as: $out"; rc=1 ;;
+  esac
+  got=0; out=$(classify_gate_log /dev/null) || got=$?
+  case "$got" in 3) echo "PASS self-test: a log with nothing in it is could-not-measure, not a pass" ;; *) echo "FAIL self-test: an empty log returned $got"; rc=1 ;; esac
+  rm -rf "$st_dir"
+  exit $rc
+fi
+
 # Outside Actions there is no GITHUB_REPOSITORY, and the script must still know which repository it is
 # asking about before it dispatches anything into the void.
 REPO="${GITHUB_REPOSITORY:-}"
@@ -143,16 +218,22 @@ for i in $(seq 1 90); do
       # failure, so a dead emulator was indistinguishable from an APK that drew wrong. The refusal stands
       # either way, because publishing on an unmeasured build is not acceptable; what changes is the
       # sentence, so nobody spends an hour hunting a drawing bug that was an adb daemon.
-      WHY=$(gh run view "$GATE_ID" --log-failed 2>/dev/null \
-              | grep -viE '^deploy|^release' \
-              | grep -iE 'COULD-NOT-RUN|could not be measured|Unable to connect to adb|adb.*failed with exit code|adb daemon|no devices?|device offline' \
-              | head -1 | sed -E 's/^.*[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z ?//' || true)
-      if [ -n "$WHY" ]; then
-        echo "COULD-NOT-MEASURE: the device gate (run $GATE_ID) ended '$READ' and the instrument it needed did not work, so this APK was never judged: $WHY"
-        echo "  Nothing may publish from an unmeasured build. This is not a refusal - the gate never got to"
-        echo "  look at the APK - so the next step is another dispatch, not a fix to the product."
-        exit 3
+      GATE_LOG=$(mktemp)
+      gh run view "$GATE_ID" --log-failed 2>/dev/null > "$GATE_LOG" || true
+      set +e
+      SENTENCE=$(classify_gate_log "$GATE_LOG"); CLS=$?
+      set -e
+      rm -f "$GATE_LOG"
+      if [ "$CLS" = "1" ]; then
+        echo "$SENTENCE"
+        echo "  Nothing is published from a build the gate has judged and refused. A person who decides otherwise"
+        echo "  writes the reason into the release body."
+        exit 1
       fi
+      echo "$SENTENCE"
+      echo "  Nothing may publish from an unmeasured build. This is not a refusal - the gate never got to"
+      echo "  look at the APK - so the next step is another dispatch, not a fix to the product."
+      exit 3
       echo "FAIL: the device gate did not pass (run $GATE_ID: $READ). Nothing is published from a build the gate has judged and refused, and a gate that could not run is not a pass either - a person who decides otherwise writes the reason into the release body."; exit 1 ;;
   esac
   sleep 20

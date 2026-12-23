@@ -729,6 +729,14 @@ jobs:
       # this step, and cortex-gate-verdict.yml dispatched by hand against an APK that already exists. It was
       # inline here until 2026-12-14, when it was skipped twice - once by its own bugs, once by a red row
       # above it - and went unexercised both times.
+      # The verdict reader is only worth what a fixture proves, so it is proved before it is used: a log where
+      # the emulator complained and the gate still judged the app must read as the gate's refusal, and a log where
+      # the emulator complained and the gate never spoke must read as could-not-measure. Run here, every time,
+      # because a reader that is only exercised on the night it blocks a release is a reader nobody has tested.
+      - name: The gate's verdict reader answers on fixtures before it reads a real run
+        if: ${{ inputs.publish == 'true' || inputs.run_gate == 'true' }}
+        shell: bash
+        run: bash tools/release/cortex-gate-verdict.sh --self-test
       - name: The device gate judges this APK before anything public is created
         if: ${{ inputs.publish == 'true' || inputs.run_gate == 'true' }}
         shell: bash
