@@ -423,6 +423,22 @@ kb_probe() {
     echo "    ${1}: shell last insets line = ${line:-<none>}"
   }
   echo "  === keyboard probe at ${w} css px"
+  # A PROBE THAT TAPS A REMEMBERED RECTANGLE AND PHOTOGRAPHS GMAIL HAS MEASURED NOTHING. Run 51207214122 did
+  # exactly that at 411: this block tapped the composer's recorded centre while another app held the front, the
+  # frame it saved was Gmail's first-run page, and the reader answered NONE - a probe row that reads like a
+  # measurement of LUCID and is a photograph of something else. The app is asserted in front before the tap and
+  # again after it; when it is not, the block says NOT MEASURED and prints the focused window instead of a frame.
+  # It stays non-fatal, because a probe is not the verdict - the composer check after it is.
+  if [ "${GATE_INJECT_FOREGROUND_FAULT:-}" = 1 ]; then
+    echo "  INJECTED FAULT (GATE_INJECT_FOREGROUND_FAULT=1): the launcher is brought to the front before the keyboard probe, so the probe must refuse to tap and photograph it. A run carrying this line proves that path and is not evidence about the build."
+    adb_t shell input keyevent 3 >/dev/null 2>&1 || true; sleep 2
+  fi
+  _probe_fg=$(focused)
+  case "$_probe_fg" in
+    *"$PKG"*) ;;
+    *) echo "    NOT MEASURED: the app is not in front before the keyboard probe (focused window: ${_probe_fg:-none}), so a tap here would drive whatever is in front and the block would photograph it"
+       return 0 ;;
+  esac
   # A PROBE MUST NOT FAIL THE GATE. The first version called tap_in_app with the coordinates as one quoted
   # argument, which broke the tap, recorded a failure, and ended the run at exit 1 with only the keyboard-down
   # block printed - the measurement the whole night was waiting for, lost to a quoting mistake in the
@@ -434,7 +450,11 @@ kb_probe() {
     # shellcheck disable=SC2086
     adb_t shell input tap $xy >/dev/null 2>&1 || true
     sleep 3
-    probe_one up
+    _probe_fg_up=$(focused)
+    case "$_probe_fg_up" in
+      *"$PKG"*) probe_one up ;;
+      *) echo "    up: NOT MEASURED - after the tap the focused window is ${_probe_fg_up:-nothing}, not $PKG, so a frame here would be a photograph of another screen";;
+    esac
     adb_t shell input keyevent 4 >/dev/null 2>&1 || true; sleep 1
   else
     echo "    up: NOT MEASURED - no composer rect is recorded for ${w} css px, so the probe has nothing to tap"

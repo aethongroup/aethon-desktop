@@ -40,6 +40,11 @@ on:
         required: false
         default: false
         type: boolean
+      inject_foreground_fault:
+        description: 'Make the foreground fault on purpose, to prove that the keyboard probe refuses to tap and photograph another app. The launcher is brought to the front before the probe, which must then print NOT MEASURED instead of a frame: a run with this set is not evidence about the build. Measured 2026-12-23 (run 51207214122): the probe photographed Gmail at 411 and its row read like a measurement of LUCID.'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   # write, because this gate records its own verdict on the release it measured - the line the publisher
@@ -128,6 +133,7 @@ jobs:
           EXPECT_VERSION: ${{ inputs.tag }}
           EXPECT_LOCALE: ${{ inputs.locale }}
           GATE_INJECT_LAUNCH_FAULT: ${{ inputs.inject_launch_fault && '1' || '' }}
+          GATE_INJECT_FOREGROUND_FAULT: ${{ inputs.inject_foreground_fault && '1' || '' }}
         with:
           # One line, deliberately: the emulator action runs this through /usr/bin/sh, and a multi-line
           # if/exit block did not take - run 47991194240 passed every check, the gate exited 3 to say the
