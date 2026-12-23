@@ -81,13 +81,29 @@ function Log-Says([string]$path, [string]$pattern) {
   try { return [bool](Select-String -LiteralPath $path -Pattern $pattern -Quiet -ErrorAction SilentlyContinue) } catch { return $false }
 }
 
+# THIS LAUNCH'S LINES ONLY. The log is one file across every instance the row starts, and this row starts two:
+# the a11y step launches the app, reads it and kills it, and the press step launches its own. Reading the whole
+# file made the press step quote the a11y instance's offer as if it were its own, and made a retry fire on the
+# harness's own second launch (run 51297582151, 2026-12-23: "start IDENT" at 09:27:02.602 was pid 4788 being
+# launched by the press step, not the app relaunching). So the count of lines already there when this step starts
+# is the baseline, and everything below reads only what came after it.
+$script:logBase = -1
+function Get-NewLogLines([string]$path) {
+  if (-not $path -or -not (Test-Path -LiteralPath $path)) { return @() }
+  try {
+    $all = @(Get-Content -LiteralPath $path)
+    if ($script:logBase -lt 0) { return $all }
+    if ($all.Count -le $script:logBase) { return @() }
+    return @($all[$script:logBase..($all.Count - 1)])
+  } catch { return @() }
+}
+
 # The line itself, not a yes/no, so the log can quote what the app actually said about the offer.
 function Log-OfferLine([string]$path, [string]$pattern) {
   if (-not $path -or -not (Test-Path -LiteralPath $path)) { return $null }
   try {
-    $hit = Select-String -LiteralPath $path -Pattern $pattern -ErrorAction SilentlyContinue | Select-Object -First 1
-    if (-not $hit) { return $null }
-    return ([string]$hit.Line).Trim()
+    foreach ($line in (Get-NewLogLines $path)) { if ($line -match $pattern) { return ([string]$line).Trim() } }
+    return $null
   } catch { return $null }
 }
 
@@ -99,7 +115,7 @@ function Log-OfferLine([string]$path, [string]$pattern) {
 # reason it read from the app's own log at that run.
 function Test-CheckSkipped([string]$path) {
   if (-not $path -or -not (Test-Path -LiteralPath $path)) { return $false }
-  try { return [bool](Select-String -LiteralPath $path -Pattern 'the check was skipped \(' -Quiet -ErrorAction SilentlyContinue) } catch { return $false }
+  try { foreach ($line in (Get-NewLogLines $path)) { if ($line -match 'the check was skipped \(') { return $true } }; return $false } catch { return $false }
 }
 
 # AN OFFER THAT A RESTART SWALLOWED. Some builds write the offer and then start again a few seconds later, and the
@@ -111,7 +127,7 @@ function Test-CheckSkipped([string]$path) {
 function Test-OfferLostToRestart([string]$path) {
   if (-not $path -or -not (Test-Path -LiteralPath $path)) { return $false }
   try {
-    $lines = @(Get-Content -LiteralPath $path)
+    $lines = @(Get-NewLogLines $path)
     $lastOffer = -1
     for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i] -match '\boffering ') { $lastOffer = $i } }
     if ($lastOffer -lt 0) { return $false }
@@ -800,7 +816,16 @@ if ($PressMode -eq 'later') {
 $keyboardPressed = ($PressMode -eq 'keyboard' -and $kb -and $kb.pressed)
 $cadenceRetried = $false
 while ((-not $keyboardPressed) -and ((Get-Date) -lt $deadline)) {
-  if (-not $LogPath) { $LogPath = Find-UpdateLog $LogPath; if ($LogPath) { Write-Host ("log: found at " + $LogPath); Set-LogEnv $LogPath } }
+  if (-not $LogPath) {
+    $LogPath = Find-UpdateLog $LogPath
+    if ($LogPath) {
+      Write-Host ("log: found at " + $LogPath)
+      Set-LogEnv $LogPath
+      # Everything already in this file belongs to an instance this step did not launch.
+      try { $script:logBase = @(Get-Content -LiteralPath $LogPath).Count } catch { $script:logBase = 0 }
+      Write-Host ("this launch starts at line " + ($script:logBase + 1) + " of that log; lines before it belong to an earlier instance")
+    }
+  }
   # One retry, and only when the app's own log says the check was skipped: a cadence skip is not an offer that
   # never came, and a row that reports the first as the second is wrong about the product.
   $lostOffer = (-not $cadenceRetried -and $PressMode -ne 'later' -and -not $pressed -and -not $pagePressedAt -and (Test-OfferLostToRestart $LogPath))
@@ -907,6 +932,16 @@ if ($connected) {
 
 if ($keyboardPressed) { $pressed = $true; $pressedHow = ("'" + $kbSelector + "' with Enter after " + $kb.tabs + " tab(s)") }
 if (-not $pressed) {
+  # A LAUNCH THAT WROTE ITS START LINE AND NOTHING ELSE has no check line to read, no skip line and no offer.
+  # The control is missing because the launch never reached its update code, which is a different fact from
+  # "the app offered nothing", and it points at a different owner.
+  $new = @(Get-NewLogLines $LogPath)
+  $starts = @($new | Where-Object { $_ -match '\bstart ' }).Count
+  $others = @($new | Where-Object { $_.Trim() -and ($_ -notmatch '\bstart ') }).Count
+  if ($starts -gt 0 -and $others -eq 0) {
+    Write-Host ("COULD-NOT-PRESS: this launch wrote its start line and nothing else in {0}s - no check line, no skip line, no offer - so nothing was offered and nothing was pressed. Nothing here is a verdict about whether the app updates; the question is why a fresh launch of this build reaches no update code." -f $WaitOfferSeconds)
+    exit 3
+  }
   Write-Host ("COULD-NOT-PRESS: after {0}s this app showed no update control this proof can press in mode '{1}'. In 'auto' that means no native dialog carrying Update now and no in-page control among the shapes in update-controls.json; in 'page' the native dialog was left alone on purpose and only the page was asked; in 'dialog' only the dialog was asked. Nothing was pressed, so nothing here is a verdict about whether the app updates." -f $WaitOfferSeconds, $PressMode)
   exit 3
 }

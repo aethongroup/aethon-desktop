@@ -215,6 +215,29 @@ const read = (rel) => {
     s2 === null ? 'the press script is gone' : 'the restart retry is gone: a row will report "no offer" about a launch that did offer');
 }
 
+// N+6. The press step reads only the lines its own launch wrote.
+//    Added 2026-12-23 after run 51297582151: the a11y step launches the app, reads it and kills it, then the press
+//    step launches its own - and the press step quoted the killed instance's offer as its own and would have
+//    retried on the harness's own second launch. The row starts two instances; the log is one file.
+{
+  const rel = 'tools/desktop/proof/press-update.ps1';
+  const s2 = read(rel);
+  ok(rel + ' - the press step reads only the lines its own launch wrote (2026-12-23)',
+    s2 !== null && /function Get-NewLogLines/.test(s2) && /\$script:logBase/.test(s2),
+    s2 === null ? 'the press script is gone' : 'the baseline is gone: the press step will read the a11y instance\'s lines as its own');
+}
+
+// N+7. The a11y launch does not spend the press launch's check.
+//    Added 2026-12-23: the a11y instance writes userData/update-check.json, which puts the press launch inside the
+//    shell's four-hour window. Removing it makes the press launch a first ask, which is what a person gets.
+{
+  const rel = '.github/workflows/windows-self-update-proof.yml';
+  const s2 = read(rel);
+  ok(rel + ' - the a11y launch leaves no check window behind for the press launch (2026-12-23)',
+    s2 !== null && /removed the check window the a11y launch wrote/.test(s2),
+    s2 === null ? 'the workflow is gone' : 'the cleanup is gone: the press launch will be inside the a11y launch\'s window');
+}
+
 if (failures) {
   console.log('\n' + failures + ' fix(es) are gone from the tree. Each line above names the commit that put it there and why it exists; restore it rather than deleting the check.');
   process.exit(1);

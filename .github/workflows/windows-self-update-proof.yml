@@ -368,6 +368,17 @@ jobs:
             }
             exit 0
           }
+          # THE A11Y LAUNCH IS NOT THE PRESS LAUNCH, AND IT MUST NOT SPEND THE PRESS LAUNCH'S CHECK. This step
+          # starts the app, reads it and kills it; that instance writes userData/update-check.json, which puts the
+          # press step's own launch inside the shell's four-hour window. On 2026-12-23 that is what made the press
+          # step read the a11y instance's offer as its own (run 51297582151: the offer at 09:26:59.338Z came from
+          # pid 4684, killed at 09:27:01, and the press step launched pid 4788 at 09:27:02.425Z). Removing the
+          # window here makes the press launch a first ask, which is the launch a person gets.
+          $state = Join-Path $env:APPDATA "${{ inputs.label }}\update-check.json"
+          if (Test-Path -LiteralPath $state) {
+            Remove-Item -LiteralPath $state -Force -ErrorAction SilentlyContinue
+            Write-Host ("removed the check window the a11y launch wrote (" + $state + "), so the press launch is a first ask")
+          }
           if ($rc -ne 0) { exit $rc }
 
       - name: Plant a dismissal, when this row is about one
