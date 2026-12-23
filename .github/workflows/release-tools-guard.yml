@@ -20,7 +20,11 @@ permissions:
   contents: read
 concurrency:
   group: release-tools-guard-${{ github.ref }}
-  cancel-in-progress: true
+  # NOT cancel-in-progress: this guard's verdict belongs to the commit that triggered it, and cancelling an
+  # earlier run because a later push arrived would mean the broken commit's verdict never exists - which is the
+  # hole the guard was written to close. Measured 2026-12-23 16:55: the first four runs on main left one
+  # cancelled and one pending, so a red could have been cancelled out of existence by the next push.
+  cancel-in-progress: false
 jobs:
   guard:
     runs-on: ubuntu-latest
