@@ -2735,7 +2735,17 @@ const webLines = {};
    while the only file behind it was the 1.0.37 zip, and a client told 1.0.45 that can only fetch 1.0.37
    never updates and never complains. */
 function versionInName(text) {
-  const m = String(text || '').match(/(\d+\.\d+(?:\.\d+)*(?:-[A-Za-z0-9]+)?)/);
+  /* THE DOTTED NUMBER AND NOTHING ELSE, because a field whose type changes between generations cannot be
+     compared across them. main's measurement, 2026-12-23: lucid's web row read 1.10.141-467f924 while forge,
+     ident and prism read a bare 1.0.59 / 2.2.89 / 1.0.156 in one generation and the string "unknown" in the
+     next - one field carrying a version, a version-with-a-commit and a word, depending on which generation
+     you opened. The commit in that tag is already the row's `build`; keeping it inside `version` too made the
+     same fact appear twice in two shapes.
+     The shape is now: `version` is a string always; it is the dotted version the tag or file name carries,
+     and the literal 'unknown' only when the name carries none at all - never because the generator could not
+     resolve one. `versionSource` says which name it came from, `versionNote` says what the bytes and the live
+     app say instead. */
+  const m = String(text || '').match(/(\d+\.\d+(?:\.\d+)*)/);
   return m ? m[1] : null;
 }
 
