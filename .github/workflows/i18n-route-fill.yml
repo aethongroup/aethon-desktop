@@ -166,10 +166,20 @@ jobs:
       # failure this fleet keeps paying for. When repo names another repository, that tree is checked out and
       # the fill runs inside it; the tool itself still comes from this one, below.
       - name: The product's own repository, when it is not this one
-        if: env.REPO_IN != ''
+        # TWO DEFECTS IN THREE LINES, and the nightly run of 2026-12-23 died on both at once:
+        #   ##[error]Invalid repository '$REPO_IN'. Expected format {owner}/{repo}.
+        # First, the resolver above FILLS REPO_IN with this repository for a self-fill, so "REPO_IN is not
+        # empty" stopped meaning "the packs live somewhere else" - every product whose packs live here
+        # checked this repository out a second time into site-repo and then looked for the pack directory
+        # under it. SELF_FILL is the flag the resolver already sets for exactly that case, so it is what
+        # the condition reads now.
+        # Second, `with:` is not a shell: GitHub does not expand $REPO_IN there, so the action was handed
+        # the literal string and refused it. The expression form is the only one that reaches an action's
+        # input.
+        if: env.REPO_IN != '' && env.SELF_FILL != '1'
         uses: actions/checkout@v4
         with:
-          repository: $REPO_IN
+          repository: ${{ env.REPO_IN }}
           path: site-repo
           token: ${{ secrets.RELEASE_TOKEN }}
           fetch-depth: 1
