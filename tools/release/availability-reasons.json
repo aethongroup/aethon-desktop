@@ -308,63 +308,27 @@
           "reason_source": "https://github.com/aethongroup/aethon-desktop/releases/tag/ferry-v3ef9d64",
           "route_error": "not_available"
         },
-        "windows": {
-          "status": "not_available",
-          "code": "release_defect",
-          "kind": "release_defect",
-          "reason": "FERRY 0.1.20 was published without its engine on any desktop platform: the installer, the .deb and the AppImage each carry resources/app.asar and no resources/engine, so the app opens a window and cannot transfer a file. The Windows update also does not complete. Android is unaffected and is offered. FERRY desktop returns when 0.1.21 is built with its engine and proved on all three.",
-          "reason_source": "https://github.com/aethongroup/aethon-desktop/releases/tag/ferry-v0.1.20",
-          "route_error": "not_available",
-          "override": {
-            "why": "ferry-v0.1.20 shipped without resources/engine on every desktop platform (verified by unpacking the exe, the deb and the AppImage); the row must not offer a desktop download that cannot transfer a file",
-            "review_by": "2027-01-06"
-          }
-        },
-        "linux": {
-          "status": "not_available",
-          "code": "release_defect",
-          "kind": "release_defect",
-          "reason": "FERRY 0.1.20 was published without its engine on any desktop platform: the installer, the .deb and the AppImage each carry resources/app.asar and no resources/engine, so the app opens a window and cannot transfer a file. The Windows update also does not complete. Android is unaffected and is offered. FERRY desktop returns when 0.1.21 is built with its engine and proved on all three.",
-          "reason_source": "https://github.com/aethongroup/aethon-desktop/releases/tag/ferry-v0.1.20",
-          "route_error": "not_available",
-          "override": {
-            "why": "ferry-v0.1.20 shipped without resources/engine on every desktop platform (verified by unpacking the exe, the deb and the AppImage); the row must not offer a desktop download that cannot transfer a file",
-            "review_by": "2027-01-06"
-          }
-        },
-        "linux-deb": {
-          "status": "not_available",
-          "code": "release_defect",
-          "kind": "release_defect",
-          "reason": "FERRY 0.1.20 was published without its engine on any desktop platform: the installer, the .deb and the AppImage each carry resources/app.asar and no resources/engine, so the app opens a window and cannot transfer a file. The Windows update also does not complete. Android is unaffected and is offered. FERRY desktop returns when 0.1.21 is built with its engine and proved on all three.",
-          "reason_source": "https://github.com/aethongroup/aethon-desktop/releases/tag/ferry-v0.1.20",
-          "route_error": "not_available",
-          "override": {
-            "why": "ferry-v0.1.20 shipped without resources/engine on every desktop platform (verified by unpacking the exe, the deb and the AppImage); the row must not offer a desktop download that cannot transfer a file",
-            "review_by": "2027-01-06"
-          }
-        },
         "mac": {
           "status": "not_available",
-          "code": "release_defect",
-          "kind": "release_defect",
-          "reason": "FERRY has no macOS download either, and for the same reason: 0.1.19's dmg was built by the same caller that named no engine, and its Resources carry app.asar and no engine - an app that opens a window and cannot transfer a file. Every desktop platform is withdrawn until 0.1.21 is built with its engine and proved by an install that opens and transfers; Android is offered.",
-          "reason_source": "https://github.com/aethongroup/aethon-desktop/releases/tag/ferry-v0.1.19",
+          "code": "not_available",
+          "kind": "missing_build",
+          "reason": "FERRY 0.1.21 carries no macOS build: the release holds the Windows installer, the .deb, the AppImage and the APK, and no dmg at all. macOS returns when a mac cut publishes one - this is a missing build, not a defective one. Android is offered, and Windows and Linux are offered from 0.1.21, which carries its engine and transfers.",
+          "reason_source": "https://github.com/aethongroup/aethon-desktop/releases/tag/ferry-v0.1.21",
           "route_error": "not_available",
           "override": {
-            "why": "ferry-v0.1.19's dmg carries Contents/Resources/app.asar and no engine (verified by unpacking FERRY-0.1.19-x64.dmg), so it is the same defect as 0.1.20",
+            "why": "ferry-v0.1.21 carries no macOS asset, so the mac row has nothing of its own to offer; the override stays so the row cannot fall back to 0.1.19's dmg, which was built by a caller that named no engine and cannot transfer a file",
             "review_by": "2027-01-06"
           }
         },
         "mac-intel": {
           "status": "not_available",
-          "code": "release_defect",
-          "kind": "release_defect",
-          "reason": "FERRY has no macOS download either, and for the same reason: 0.1.19's dmg was built by the same caller that named no engine, and its Resources carry app.asar and no engine - an app that opens a window and cannot transfer a file. Every desktop platform is withdrawn until 0.1.21 is built with its engine and proved by an install that opens and transfers; Android is offered.",
-          "reason_source": "https://github.com/aethongroup/aethon-desktop/releases/tag/ferry-v0.1.19",
+          "code": "not_available",
+          "kind": "missing_build",
+          "reason": "FERRY 0.1.21 carries no macOS build: the release holds the Windows installer, the .deb, the AppImage and the APK, and no dmg at all. macOS returns when a mac cut publishes one - this is a missing build, not a defective one. Android is offered, and Windows and Linux are offered from 0.1.21, which carries its engine and transfers.",
+          "reason_source": "https://github.com/aethongroup/aethon-desktop/releases/tag/ferry-v0.1.21",
           "route_error": "not_available",
           "override": {
-            "why": "ferry-v0.1.19's dmg carries Contents/Resources/app.asar and no engine (verified by unpacking FERRY-0.1.19-x64.dmg), so it is the same defect as 0.1.20",
+            "why": "ferry-v0.1.21 carries no macOS asset, so the mac row has nothing of its own to offer; the override stays so the row cannot fall back to 0.1.19's dmg, which was built by a caller that named no engine and cannot transfer a file",
             "review_by": "2027-01-06"
           }
         }
