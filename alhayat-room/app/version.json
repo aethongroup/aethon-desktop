@@ -1,9 +1,9 @@
 {
- "version": "1.5.144",
- "webVersion": "1.5.144",
+ "version": "1.5.145",
+ "webVersion": "1.5.145",
  "date": "2026-12-23",
  "notes": {
-  "ar": "الكومنت اللي جنب الباك-أوف كان بيقول ٦ ساعات والرقم ٣ - اتصلّح، والفحص بتاع الكادنس بقى بيشتغل في البيلد.",
-  "en": "The comment beside the update backoff said six hours and the number was three; corrected, and the cadence self-test now runs in the build."
+  "ar": "نبضة الغرفة بقت كل دقيقة بدل ١٥ ثانية، ومدة الحضور اتظبطت معاها - الغرفة المفتوحة كانت بتاكل ٢٤٠ طلب في الساعة من غير ما حد يتكلم.",
+  "en": "The room beat is one minute instead of fifteen seconds, and the presence window moved with it - an open room was spending 240 requests an hour before anyone said a word."
  }
 }

@@ -12,7 +12,11 @@ const SWEEP_EVERY_MS = 24 * 60 * 60 * 1000;
 
 const MAX_HISTORY = 60;
 const MAX_GMSGS = 60;
-const ALIVE_MS = 40000;
+/* THE LIVENESS WINDOW IS THE PAGE'S BEAT, NOT A NUMBER OF ITS OWN. It was 40s beside a 15s beat; the page
+   now beats at 60s with 0-20% jitter (app/app.js), so the window is 120s - above the 72s a fully jittered
+   beat can reach, with room for a slow request. The cost of a wider window is the other side of the same
+   number: a client that vanishes without cancelling its stream lingers in presence up to this long. */
+const ALIVE_MS = 120000;
 
 /* a device that worked offline must not wipe what another device did */
 function mergeView(oldV, newV) {

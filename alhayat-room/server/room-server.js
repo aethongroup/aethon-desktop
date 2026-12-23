@@ -17,7 +17,7 @@ const crypto = require("crypto");
 const PORT = process.env.PORT || 8100;
 
 const clients = new Map();          // id -> {id, name, device, res, since, seen}
-const ALIVE_MS = 40000;
+const ALIVE_MS = 120000;   // keeps the local mirror equal to deploy/src/room.js
 const history = [];                 // last messages, replayed to anyone who joins
 const groups = new Map();           // id -> {id, title, owner, members:[name], at}
 const gmsgs = new Map();            // id -> that group's last messages, members only

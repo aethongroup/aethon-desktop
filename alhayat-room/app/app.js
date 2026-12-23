@@ -732,11 +732,23 @@ function connect() {
     state.room.retryMs = Math.min(wait * 2, 120000);
     state.room.retry = setTimeout(() => { try { connect(); } catch (e) {} }, wait);
   };
-  if (state.room.beat) clearInterval(state.room.beat);
-  state.room.beat = setInterval(() => {
+  /* ONE MINUTE WITH JITTER, NOT FIFTEEN SECONDS. The beat is the room's floor: every open instance spends
+     one request per beat, so at 15s a single open room costs 240 requests an hour before anyone says
+     anything, and at 60s it costs 60. The random 0-20% keeps a fleet from asking in one voice after a
+     deploy. The number this is safe against is the server's own liveness window (ALIVE_MS in
+     deploy/src/room.js) and the two moved together: 40000 -> 120000, above the 72s a fully jittered beat
+     can reach. A ping only refreshes a row that already exists (ping() in deploy/src/room.js), so a beat
+     that arrives after the window has closed does NOT bring the person back - measured on the room server
+     on 2026-12-23, not assumed: a client that missed its window stayed out of every presence list while
+     it kept pinging. */
+  if (state.room.beat) clearTimeout(state.room.beat);
+  const BEAT_MS = 60000;
+  const beat = () => {
     fetch(ROOM + "/ping", { method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({ device: DEVICE }) }).catch(() => {});
-  }, 15000);
+    state.room.beat = setTimeout(beat, Math.round(BEAT_MS * (1 + Math.random() * 0.2)));
+  };
+  state.room.beat = setTimeout(beat, Math.round(BEAT_MS * (1 + Math.random() * 0.2)));
 }
 
 /* THE OFFICE IS THE CHAT SECTION, SEEN BY THE PEOPLE WHO ANSWER. Al-Hayat's chat is students talking to
