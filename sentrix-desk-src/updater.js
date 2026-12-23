@@ -103,9 +103,22 @@ function install({ product, getView }) {
        is only what to do with the answer. */
     const r = await updateCheckShared.check({ app, url, manual: !!manual, userAgent: 'aethon-updater' });
     if (r.kind === 'skipped') return { available: false, skipped: true, why: r.why };
+    /* A 304 IS THE SAME ANSWER RESTATED. The shared policy remembers the row beside the etag and hands it back
+       here, so this is the document this app last read - not an empty feed. Measured 2026-12-23 on Al-Hayat Room
+       1.5.77: the app told a person the feed listed no build while the feed named a newer one, because the second
+       ask of a launch is answered 304 and nothing was remembered to answer it with. */
     if (r.kind === 'not-modified') {
-      identUpdateLog('update check: the feed answered 304, so nothing has changed since the last check');
-      return { available: false, current: app.getVersion(), unchanged: true };
+      const row = r.row || updateCheckShared.rememberedRow(app);
+      if (!row || !row.version) {
+    identUpdateLog('the feed answered 304 and this machine has no row from it yet, so nothing can be compared');
+        return { available: false, current: app.getVersion(), unchanged: true };
+      }
+    identUpdateLog('the feed answered 304; the row it last gave is ' + row.version);
+      if (cmpVer(row.version, app.getVersion()) > 0) {
+    identUpdateLog('offering ' + row.version + ' from the remembered row (304); this build is ' + app.getVersion());
+        return { available: true, version: row.version, url: row.url, sha256: row.sha256, file: row.file, unchanged: true };
+      }
+      return { available: false, current: app.getVersion(), latest: row.version, unchanged: true };
     }
     if (r.kind === 'refused') {
       /* A REFUSAL IS NOT A MACHINE WITH NO NETWORK, and a 429 is a quota answer rather than a fault: it is not
