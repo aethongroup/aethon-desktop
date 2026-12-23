@@ -15,6 +15,17 @@ import { refusalSentence, classifyRefusal } from './door-refusal.mjs';
    prove it proved nothing and the run looked green. Swept on 2026-12-22 after derive-downloads.mjs was
    found doing exactly that to its own suite for a day (see depth-from-tree.mjs). */
 const IS_PROGRAM = Boolean(process.argv[1]) && import.meta.url === pathToFileURL(process.argv[1]).href;
+/* ONE SPELLING, OR THE FLAG IS NOT A GUARD. This file has always answered --selftest; every other script in the
+   fleet, and every reader, types --self-test - and a flag that is not recognised is not ignored here, it falls
+   through to a real fill. Measured 2026-12-23: `i18n_route_fill.mjs orbit cortex/desk-src/app/i18n json 1
+   --route auto --self-test` filled cells in eo, eu, haw and ku and stopped on product_cap_reached, while the
+   caller believed it was running a suite. Both spellings are accepted now, and a run that asks for the suite
+   AND names a product is refused rather than resolved by precedence: a test and a fill are not the same run. */
+const WANTS_SELF_TEST = process.argv.includes('--selftest') || process.argv.includes('--self-test');
+if (WANTS_SELF_TEST && process.argv[2] && !process.argv[2].startsWith('-')) {
+  console.error('FAIL: --self-test was given with a product ("' + process.argv[2] + '"). A self-test and a fill are not the same run; give one or the other.');
+  process.exit(2);
+}
 const codes = "as dv eo eu haw ku ky la mi mt ny rw sm sn te tg tk ug".split(' ');
 const [,, name, dir, kind, budgetMin] = process.argv;
 // Usage: node i18n_route_fill.mjs <PRODUCT> <dir> <json|js> <budget-minutes>
@@ -107,7 +118,7 @@ function poolRefusalFrom(status, j) {
      short-label    a short label and a one-word source are written and never claimed as proven Every branch that keeps the English is proved
    here with the answer that would have been written, so a fill cannot quietly write a cell the prover
    refused -- the failure mode is a plausible value in a pack, and nobody goes back to look at it. */
-if ((IS_PROGRAM && process.argv.includes('--selftest'))) {
+if ((IS_PROGRAM && WANTS_SELF_TEST)) {
   const bad = []; const ok = (c, m) => { if (!c) bad.push(m); };
   ok(admit('No iOS build yet - see all platforms', 'x', 'see all platforms').state === 'drift', 'a lost half must keep the English');
   ok(admit('The call limit could not be checked, so nothing was sent. Try again in a moment.', 'x', null, 'account_quota').state === 'refused', 'a quota refusal must keep the English');
