@@ -6027,3 +6027,22 @@ The rules, and they belong in every checker that reads a served document:
 
 Which route belongs to which layer is written down in `route-layers.md`, so a checker author can see whether the
 question they are asking belongs to `/version` or to `/sha256` before they write the reader.
+
+## A page is not a population
+
+Measured 2026-12-23, three times in one night, each one a check or a report that answered a question about a set
+from a single bounded read:
+
+- the releases API returns the latest hundred. A tag that was not in that page was reported as "PRISM has no
+  desktop release at all", while the feed's own row named prism-desktop-v1.0.155 and a published file. The
+  product was published; the list was one page.
+- the feed build's field comparison was read as if it named every field a row carries, when it names the ones
+  this generation dropped.
+- a stylesheet sweep over the first eighty files was read as "the fleet's positional debt is one entry", when the
+  sweep had not walked the rest of the tree.
+
+The rule: before reporting an absence, name the bound on the read that produced it, and say whether the bound is
+the population. "Not in the first hundred" is a fact about a hundred. "No release" is a fact about all of them,
+and it needs a read that could have found one: the feed row for that product, the tag, or the API's own total.
+
+Where a bounded list is the only instrument, the answer is "not found in the first N", with N in the sentence.
