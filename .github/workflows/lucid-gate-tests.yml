@@ -42,6 +42,9 @@ on:
       - '.github/workflows/lucid-build-android.yml'
       - 'tools/release/ota-words-gate.mjs'
       - 'tools/release/publish-wait.sh'
+      - 'tools/ci/publish-gate-selftest.sh'
+      - 'tools/ci/stub-gh.sh'
+      - 'tools/release/publish-gate.sh'
       - '.github/workflows/lucid-gate-tests.yml'
 
 
@@ -155,6 +158,13 @@ jobs:
         # 19 cases, and until 2026-12-19 no workflow ran them: the file had been red since the promote moved
         # to gh api, and nobody saw it because nothing asked. A fixture nobody runs is not a fixture.
         run: bash tools/ci/publish-platforms-selftest.sh
+      - name: The desktop publish gate's own verdicts, against a stub gh
+        if: ${{ !cancelled() }}
+        # 16 cases, and until 2026-12-23 it had failed 6 of 6 on main: it called the gate with three positional
+        # arguments after the gate moved to --tag/--version/--expect, so it could not reach the thing it tests and
+        # read as coverage anyway. It is the only suite that proves the gate refuses, so it sits here, above the
+        # steps that can be red, with !cancelled() like its neighbours.
+        run: bash tools/ci/publish-gate-selftest.sh
       - name: The flag translation, one case per flag
         if: ${{ !cancelled() }}
         run: bash tools/release/api-flags-test.sh
