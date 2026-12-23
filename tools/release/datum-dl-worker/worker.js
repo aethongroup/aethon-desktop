@@ -1634,6 +1634,12 @@ async function hashHex(env, product, os, refresh) {
 }
 
 function jsonOut(obj, status, cacheControl) {
+  /* A REFUSAL MUST NOT BE CACHEABLE. main's decision, 2026-12-23 16:16: the edge kept serving a 200 for
+     /sha256/alhayat/windows for 56 hours after the product was retired and the origin had begun refusing it.
+     Whatever the edge's reason - a stale copy of an object that no longer exists, held because nothing told it
+     the answer had changed - a refusal that arrives with a lifetime is an answer the edge is invited to keep.
+     Every 4xx and 5xx from this Worker now says no-store, whatever the caller passed. */
+  const refusal = (status || 200) >= 400;
   return new Response(JSON.stringify(obj, null, 2), {
     status: status || 200,
     headers: {
@@ -1654,7 +1660,7 @@ function jsonOut(obj, status, cacheControl) {
          feed regenerates on a thirty-minute schedule, so the lag it adds is inside a window that already
          exists. A read that must not come from the cache passes ?refresh=1 - and note that a ?cb= random
          query parameter does NOT bypass this cache, because the cache key is the origin and pathname. */
-      "cache-control": cacheControl || "public, max-age=30, s-maxage=900",
+      "cache-control": refusal ? "no-store" : (cacheControl || "public, max-age=30, s-maxage=900"),
       "access-control-allow-origin": "*"
     }
   });
@@ -2220,12 +2226,14 @@ var PAGE_CSS = [
 ].join("\n");
 
 function pageOut(html, status) {
+  /* A page that names a version ages with the row it was built from, not longer - and a page that says "there
+     is nothing here" is a refusal, so it is not aged at all. Same decision as jsonOut above, 2026-12-23 16:16. */
+  const refusal = (status || 200) >= 400;
   return new Response(html, {
     status: status || 200,
     headers: {
       "content-type": "text/html; charset=utf-8",
-      /* A page that names a version ages with the row it was built from, not longer. */
-      "cache-control": "public, max-age=60"
+      "cache-control": refusal ? "no-store" : "public, max-age=60"
     }
   });
 }
