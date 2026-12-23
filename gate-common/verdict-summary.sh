@@ -46,15 +46,36 @@ control() { # exit, api_level, gate_stop
   esac
 }
 
-device() { # exit
-  local rc="${1:-}"
+device() { # exit [log the gate wrote]
+  local rc="${1:-}" logf="${2:-}" line n=0
   case "$rc" in
     0) echo "GATE: clean pass - every check passed and the emulator did not interfere." ;;
-    3) echo "GATE: INFRASTRUCTURE - every check passed, but the emulator's Play Services died mid-run and killed the app; the harness relaunched it and the checks ran on the relaunched app. A valid pass over a broken environment, not a clean one, and not evidence of a build fault." ;;
+    # EXIT 3 IS "MEASURED NOTHING", AND THE REASON COMES FROM THE GATE, NOT FROM HERE. Until 2026-12-23 this
+    # arm printed "the emulator's Play Services died mid-run and killed the app; the harness relaunched it" -
+    # an assertion about a cause this script cannot see, published over a log whose own line said "relaunches
+    # because the system killed the app: 0" (run 51241209284, whose two send checks could not be driven). It
+    # now says what an exit 3 is and quotes the gate's own COULD-NOT-RUN lines verbatim when it is handed the
+    # log. A summary that names a cause it did not measure is the same defect as a check that grades its own
+    # input.
+    3) echo "GATE: INFRASTRUCTURE (exit 3) - measured nothing: every check that ran passed, but the harness recorded a fault that stopped at least one check, so this run is neither a clean pass nor a verdict about the build."
+       if [ -n "$logf" ] && [ -f "$logf" ]; then
+         while IFS= read -r line; do
+           echo "  the gate's own line: ${line}"
+           n=$((n+1))
+           [ "$n" -ge 3 ] && break
+         done < <(grep -a 'COULD-NOT-RUN' "$logf" 2>/dev/null \
+                  | sed -e 's/\x1b\[[0-9;]*m//g' -e 's/\r$//' \
+                  | sed -E 's/^([^\t]*\t){2}[0-9T:.Z-]+ //' \
+                  | sed -E 's/^[[:space:]]+//' \
+                  | grep -a '^COULD-NOT-RUN' \
+                  | awk '!seen[$0]++')
+         [ "$n" -eq 0 ] && echo "  the gate wrote no COULD-NOT-RUN line, which is itself a defect: an exit 3 with nothing said about what could not be driven"
+       else
+         echo "  (this summary was given no log, so the gate's own COULD-NOT-RUN lines are not quoted here; they are in the step above)"
+       fi ;;
     # 78 IS THE MACHINE REFUSING TO RUN THE MEASUREMENT, NOT A CHECK THAT DID NOT PASS. Until 2026-12-23 this
     # fell into the arm below and a run whose own log said "nothing about this build was measured" published
-    # "GATE: FAILED (exit 78) - a check did not pass" - the product's name next to a failure the product did not
-    # cause. The gate's own sentence is in the log above; this line says what kind of nothing it was.
+    # "GATE: FAILED (exit 78) - a check did not pass": the product's name next to a failure it did not cause.
     78) echo "GATE: NOT RUN (exit 78) - the machine would not run the measurement, so this run has no verdict and is not evidence about LUCID. A start the system refused, or a guest that never finished booting, is the usual cause, and the gate's own line above names it. The answer is another run, not a fix to the build." ;;
     *) echo "GATE: FAILED (exit $rc) - a check did not pass." ;;
   esac
@@ -62,6 +83,9 @@ device() { # exit
 
 self_test() {
   local bad=0 out rc
+  # A GLOBAL, NOT A LOCAL: the trap fires at EXIT, after this function's scope is gone, and a local there is
+  # an unbound variable in the trap itself.
+  ST=$(mktemp -d); trap 'rm -rf "$ST"' EXIT
   run() { # kind, then the rest
     local k="$1"; shift
     out=$("$0" "$k" "$@" 2>&1); rc=$?
@@ -89,12 +113,21 @@ self_test() {
   run device ""
   [ "$rc" -eq 3 ] || { echo "FAIL: the device gate with no exit code exited $rc, not 3"; bad=1; }
   case "$out" in *FAILED*) echo "FAIL: the device gate with no exit code was reported as a failure: $out"; bad=1 ;; esac
-  # 7. A NOT RUN must never read as a failed check: the app is not blamed for the machine's refusal.
+  # 7. AN EXIT 3 MAY NOT NAME A CAUSE IT DID NOT MEASURE. Run 51241209284 ended 3 with the gate's own line
+  # saying zero relaunches, and this arm published "Play Services died mid-run and killed the app".
+  printf 'COULD-NOT-RUN: the frame holds two equally accent-filled controls\n' > "$ST/log3.txt"
+  out=$("$0" device 3 "$ST/log3.txt" 2>&1); rc=$?
+  [ "$rc" -eq 0 ] || { echo "FAIL: printing an infrastructure result exited $rc"; bad=1; }
+  case "$out" in *"the gate's own line: COULD-NOT-RUN: the frame holds two equally accent-filled controls"*) ;; *) echo "FAIL: an exit 3 did not quote the gate's own line: $out"; bad=1 ;; esac
+  case "$out" in *"measured nothing"*) ;; *) echo "FAIL: an exit 3 did not say it measured nothing: $out"; bad=1 ;; esac
+  case "$out" in *"INFRASTRUCTURE"*) ;; *) echo "FAIL: exit 3 was not reported as INFRASTRUCTURE: $out"; bad=1 ;; esac
+  case "$out" in *"Play Services"*) echo "FAIL: exit 3 asserted the Play Services cause without measuring it: $out"; bad=1 ;; esac
+  # 8. A NOT RUN must never read as a failed check: the app is not blamed for the machine's refusal.
   run device 78
   [ "$rc" -eq 0 ] || { echo "FAIL: printing a NOT RUN exited $rc"; bad=1; }
   case "$out" in *"NOT RUN (exit 78)"*) ;; *) echo "FAIL: exit 78 was not reported as NOT RUN: $out"; bad=1 ;; esac
   case "$out" in *FAILED*) echo "FAIL: a NOT RUN was reported as a failed gate: $out"; bad=1 ;; esac
-  if [ "$bad" -eq 0 ]; then echo "verdict-summary: 7 of 7 planted cases behave"; else echo "verdict-summary: FAIL"; fi
+  if [ "$bad" -eq 0 ]; then echo "verdict-summary: 8 of 8 planted cases behave"; else echo "verdict-summary: FAIL"; fi
   return "$bad"
 }
 
@@ -110,6 +143,6 @@ esac
 if [ -z "${2:-}" ]; then absent "$kind"; exit 3; fi
 case "$kind" in
   control) control "$2" "${3:-}" "${4:-}" ;;
-  device)  device  "$2" ;;
+  device)  device  "$2" "${3:-}" ;;
 esac
 exit 0

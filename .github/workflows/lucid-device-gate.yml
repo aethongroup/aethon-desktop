@@ -163,7 +163,11 @@ jobs:
           # to fall into the failure arm and read as a verdict on LUCID; it is its own branch now and
           # exits 3, because a gate that never ran measured nothing.
           rc=0
-          bash gate-common/verdict-summary.sh device "$GATE_EXIT" > /tmp/verdict.txt 2>&1 || rc=$?
+          # THE LOG IS PASSED SO THE SUMMARY CAN QUOTE THE GATE RATHER THAN GUESS ITS CAUSE. Run 51241209284
+          # ended 3 and the summary published "Play Services died mid-run and killed the app; the harness
+          # relaunched it" over a log whose own line said relaunches: 0. The gate writes /tmp/lucid-device-gate.log
+          # in the step above, in this same job.
+          bash gate-common/verdict-summary.sh device "$GATE_EXIT" /tmp/lucid-device-gate.log > /tmp/verdict.txt 2>&1 || rc=$?
           cat /tmp/verdict.txt >> "$GITHUB_STEP_SUMMARY"
           cat /tmp/verdict.txt
           # The adapter, so a gate that could not measure reads as 3 with its own sentence rather than
