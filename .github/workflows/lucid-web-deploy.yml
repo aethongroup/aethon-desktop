@@ -1343,6 +1343,7 @@ jobs:
           echo "the deployed site answered its API as data, measured by every step that asked"
 
       - name: The files this deploy changed are the bytes the host serves
+        timeout-minutes: 12
         # Every other proof in this workflow reads a document the deploy wrote about itself, or one document
         # out of hundreds. This reads the files this deploy changed. The reference is the commit the site's
         # own version.json names, read out of this repository with git show, so a checkout that has moved on

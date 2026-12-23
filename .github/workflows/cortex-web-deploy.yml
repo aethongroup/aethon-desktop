@@ -314,6 +314,7 @@ jobs:
             --stale /datum-oauth.v1.js --handler /api/auth/oauth/datum/token \
             --document cortex/site-src/public/index.html
       - name: The files this deploy changed are the bytes the host serves
+        timeout-minutes: 12
         # The site gate above proves four things about four paths. This proves the one thing none of them
         # asks: that the host serves, byte for byte, the files this deploy changed. The reference is the
         # commit the site's own build.json names, read out of this repository with git show, so a checkout

@@ -173,6 +173,7 @@ jobs:
           # own description: a derived file changed and nothing served did.
           bash deploy.sh "${{ inputs.branch }}" $([ "${{ inputs.republish }}" = "true" ] && echo --republish)
       - name: The files this deploy changed are the bytes the host serves
+        timeout-minutes: 12
         if: steps.guard.outputs.proceed == 'true'
         shell: bash
         run: |

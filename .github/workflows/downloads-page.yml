@@ -2149,6 +2149,7 @@ jobs:
           bash tools/release/gate-exit.sh "the deployment's /versions/ read-back" "$RB" /tmp/readback-versions.txt
 
       - name: The host serves the bytes this run built
+        timeout-minutes: 12
         # THE BIGGEST PUBLISHER IN THIS FLEET NEVER ASKED THE HOST WHAT IT SERVED. Everything above proves the
         # deployment address answers /versions/ and that build.json names this run's generation; none of it
         # compares a published file with the file in the tree. A deploy that uploaded a truncated or

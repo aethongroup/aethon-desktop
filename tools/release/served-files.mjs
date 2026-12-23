@@ -73,6 +73,13 @@ function args(argv) {
   const o = {
     base: '', root: '.', prefix: '', manifest: '', changedSince: '', commit: '', commitFroms: [],
     all: false, excludes: [], wait: 120, interval: 10, json: false, selfTest: false, quiet: false,
+    /* THE WALL. A read-back that can wait forever is worse than no read-back: on 2026-12-23 the nur deploy
+       published v291 at 14:43, this tool sat on it until the lane cancelled the run at 15:18, and because
+       that workflow's concurrency group is never superseded every later dispatch queued behind a check that
+       was never going to answer. 35 minutes of a deploy slot spent on a check that had already been beaten
+       by the edge. So the total is bounded, each request is bounded, and when the wall is hit the verdict is
+       COULD NOT MEASURE with the files it never reached named - never a pass, and never an endless wait. */
+    deadline: 600, requestTimeout: 20,
   };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
@@ -90,6 +97,8 @@ function args(argv) {
     else if (a === '--commit-from') o.commitFroms.push(val());
     else if (a === '--exclude') o.excludes.push(val().replace(/^\/+/, ''));
     else if (a === '--wait') o.wait = Number(val());
+    else if (a === '--deadline') o.deadline = Number(val());
+    else if (a === '--request-timeout') o.requestTimeout = Number(val());
     else if (a === '--interval') o.interval = Number(val());
     else if (a === '--all') o.all = true;
     else if (a === '--json') o.json = true;
@@ -212,11 +221,14 @@ function referenceBytes(o, ref, rel) {
   }
 }
 
-async function fetchOnce(url) {
+async function fetchOnce(url, timeoutMs = 20000) {
+  /* A SOCKET THAT NEVER ANSWERS IS THE FAILURE THIS TOOL WAS LEAST ABLE TO SEE. fetch has no default timeout,
+     so one hung connection held the whole read-back open with no verdict and no end. */
   const r = await fetch(url, {
     headers: { 'user-agent': UA, 'cache-control': 'no-cache', pragma: 'no-cache' },
     cache: 'no-store',
     redirect: 'follow',
+    signal: AbortSignal.timeout(Math.max(1000, timeoutMs)),
   });
   const body = Buffer.from(await r.arrayBuffer());
   return { status: r.status, body };
@@ -225,28 +237,32 @@ async function fetchOnce(url) {
 /* The edge in front of a freshly deployed site answers the previous bytes for a few seconds. That is not
    a disagreement, it is "not yet", and a check that cannot tell them apart reds correct deploys until
    somebody turns it off. So a mismatch is retried inside --wait and the verdict names the attempt. */
-async function fetchUntil(url, want, { wait, interval }) {
+async function fetchUntil(url, want, { wait, interval, deadlineAt = Infinity, requestTimeout = 20000 }) {
   const attempts = Math.max(1, Math.floor(wait / Math.max(1, interval)) + 1);
   let last = null;
   for (let i = 1; i <= attempts; i += 1) {
+    /* The wall outranks the retry window: a file whose --wait is longer than what is left of the total
+       must not spend the rest of the total on itself. */
+    if (Date.now() >= deadlineAt) { last = { ...(last || {}), attempt: i, attempts, deadline: true }; return last; }
     const bust = `${url.includes('?') ? '&' : '?'}cb=${Date.now()}-${i}`;
     let got;
     try {
-      got = await fetchOnce(url + bust);
+      got = await fetchOnce(url + bust, Math.min(requestTimeout * 1000, Math.max(1000, deadlineAt - Date.now())));
     } catch (e) {
       last = { attempt: i, attempts, unreachable: e.message };
-      if (i < attempts) await new Promise((r) => setTimeout(r, interval * 1000));
+      if (i < attempts && Date.now() < deadlineAt) await new Promise((r) => setTimeout(r, Math.min(interval * 1000, Math.max(0, deadlineAt - Date.now()))));
       continue;
     }
     const gotSha = sha256(got.body);
     last = { attempt: i, attempts, status: got.status, sha: gotSha, bytes: got.body.length };
     if (got.status === 200 && want !== null && gotSha === want) return { ...last, matched: true };
-    if (i < attempts) await new Promise((r) => setTimeout(r, interval * 1000));
+    if (i < attempts && Date.now() < deadlineAt) await new Promise((r) => setTimeout(r, Math.min(interval * 1000, Math.max(0, deadlineAt - Date.now()))));
   }
   return { ...last, matched: false };
 }
 
 export async function run(o) {
+  const deadlineAt = Date.now() + Math.max(1, Number(o.deadline) || 600) * 1000;
   const base = o.base.replace(/\/+$/, '');
   const rows = [];
   const say = (line) => { if (!o.quiet) console.log(line); };
@@ -359,16 +375,24 @@ export async function run(o) {
   }
 
   const bad = [];
+  /* BLIND IS NOT WRONG. A file the host never answered for, and a file the wall stopped the walk before
+     reaching, are both "this run could not see it" - 3, the instrument's own failure. Only a file that
+     answered with other bytes is 1, the host's. They were one list until 2026-12-23, and the mixed list made
+     a timed-out socket print "do not hold", which blames a deploy for a network fault. */
+  const blind = [];
+  const unreached = [];
   let unreachable = 0;
   for (const s of kept) {
+    /* THE WALL IS CHECKED BEFORE EACH FILE, so what it costs is bounded by the total and not by the tree. */
+    if (Date.now() >= deadlineAt) { unreached.push(s.path); continue; }
     const url = `${base}/${s.path.split('/').map(encodeURIComponent).join('/')}`;
     if (s.kind === 'deleted') {
-      const got = await fetchUntil(url, null, { wait: Math.min(o.wait, 30), interval: o.interval });
+      const got = await fetchUntil(url, null, { wait: Math.min(o.wait, 30), interval: o.interval, deadlineAt, requestTimeout: o.requestTimeout });
       rows.push({ path: s.path, kind: 'deleted', status: got.status });
       if (got.unreachable) {
         unreachable += 1;
         say(`COULD NOT READ: ${s.path} - ${got.unreachable}`);
-        bad.push({ path: s.path, why: `the host did not answer (${got.unreachable})` });
+        blind.push({ path: s.path, why: `the host did not answer (${got.unreachable})` });
       } else if (got.status === 404 || got.status === 410) {
         say(`REMOVED: ${s.path} is gone from the reference and the host answers ${got.status}, so it is not served`);
       } else {
@@ -383,12 +407,12 @@ export async function run(o) {
       bad.push({ path: s.path, why: 'the reference does not carry this file' });
       continue;
     }
-    const got = await fetchUntil(url, w, { wait: o.wait, interval: o.interval });
+    const got = await fetchUntil(url, w, { wait: o.wait, interval: o.interval, deadlineAt, requestTimeout: o.requestTimeout });
     rows.push({ path: s.path, kind: 'present', status: got.status, sha: got.sha, want: w, matched: Boolean(got.matched) });
     if (got.unreachable) {
       unreachable += 1;
       say(`COULD NOT READ: ${s.path} - ${got.unreachable}`);
-      bad.push({ path: s.path, why: `the host did not answer (${got.unreachable})` });
+      blind.push({ path: s.path, why: `the host did not answer (${got.unreachable})` });
     } else if (got.status !== 200) {
       say(`FAIL: ${s.path} answered ${got.status} where the reference carries it (${got.bytes} bytes, sha256 ${w.slice(0, 16)})`);
       bad.push({ path: s.path, why: `answered ${got.status} where the reference carries it` });
@@ -400,7 +424,26 @@ export async function run(o) {
     }
   }
 
+  for (const r of rows) {
+    if (r.deadline && !unreached.includes(r.path)) unreached.push(r.path);
+  }
+
   if (o.json) console.log(JSON.stringify({ base, reference: ref.kind === 'commit' ? ref.commit : 'checkout', compared: kept.length, excluded: dropped.length, rows }, null, 1));
+
+  if (bad.length > 0) {
+    if (unreached.length > 0) say(`and the ${o.deadline}s wall stopped the walk with ${unreached.length} file(s) never reached: ${unreached.slice(0, 20).join(', ')}${unreached.length > 20 ? ` and ${unreached.length - 20} more` : ''}`);
+    if (blind.length > 0) say(`and ${blind.length} file(s) could not be read at all: ${blind.slice(0, 20).map((b) => b.path).join(', ')}${blind.length > 20 ? ` and ${blind.length - 20} more` : ''}`);
+  }
+
+  if (bad.length === 0 && (blind.length > 0 || unreached.length > 0)) {
+    /* THE WALL, AND IT IS ITS OWN ANSWER. Not a pass, and not a wrong-bytes failure: the instrument stopped
+       looking or never got an answer, and the sentence names the files so the next run does not have to guess. */
+    const parts = [];
+    if (unreached.length > 0) parts.push(`the read-back hit its ${o.deadline}s wall with ${unreached.length} of ${kept.length} file(s) never reached (${unreached.slice(0, 20).join(', ')}${unreached.length > 20 ? ` and ${unreached.length - 20} more` : ''})`);
+    if (blind.length > 0) parts.push(`${blind.length} of ${kept.length} file(s) did not answer (${blind.slice(0, 20).map((b) => b.path).join(', ')}${blind.length > 20 ? ` and ${blind.length - 20} more` : ''})`);
+    say(`CANNOT MEASURE: ${parts.join('; ')}. Nothing here is a pass: these files were not seen, so what the host serves for them is unknown.`);
+    return 3;
+  }
 
   if (bad.length > 0) {
     /* Unreachable is not the same job as disagreeing: 3 is "the instrument was blind", 1 is "the host is
@@ -442,10 +485,12 @@ async function selfTest() {
   const served = new Map();
   const late = new Map();
   const hits = new Map();
+  const hang = new Set();
   const server = http.createServer((req, res) => {
     const raw = req.url.split('?')[0].replace(/^\//, '');
     const key = decodeURIComponent(raw);
     hits.set(key, (hits.get(key) || 0) + 1);
+    if (hang.has(key)) { /* a socket that accepts and never answers: the shape that wedged the nur deploy */ return; }
     if (late.has(key)) {
       const { first, then } = late.get(key);
       const body = hits.get(key) > 1 ? then : first;
@@ -600,6 +645,31 @@ async function selfTest() {
   /* 15. --changed-since, the other way to name the set: a git range under the prefix. */
   await expect('--changed-since compares the files a commit changed and nothing else', ['--base', base, '--changed-since', 'HEAD~1', '--exclude', 'build.json', '--exclude', 'gone.js'], 1, 'i18n/de.json');
   await expect('--changed-since with a sha git does not know is CANNOT MEASURE (3)', ['--base', base, '--changed-since', 'nosuchsha'], 3, 'git could not list');
+
+  /* 22. THE WALL. A host that accepts the connection and never answers must not hold the check open: the
+     per-request timeout turns one silent socket into a verdict in about a second. */
+  serveAll();
+  beforeFrom({ 'i18n/de.json': 'f'.repeat(64) });
+  hang.add('i18n/de.json');
+  await expect('a host that never answers is CANNOT MEASURE, not a wait (per-request timeout)', ['--base', base, '--manifest', before, '--deadline', '30', '--request-timeout', '1'], 3, 'did not answer (');
+
+  /* 23. THE WALL, TOTAL. When the total runs out with files still to ask, the verdict names the ones it never
+     reached - on 2026-12-23 the alternative was a deploy slot spent waiting for an answer that never came. */
+  hang.add('app.js');
+  hang.add('sub/same.js');
+  const wallCase = await (async () => {
+    cases += 1;
+    let text = '';
+    const orig = console.log;
+    console.log = (x) => { text += `${x}\n`; };
+    let code;
+    try { code = await run(args(['--root', root, '--prefix', 'site', '--base', base, '--all', '--wait', '0', '--interval', '1', '--deadline', '1', '--request-timeout', '5'])); } finally { console.log = orig; }
+    const ok = code === 3 && text.includes('hit its 1s wall') && text.includes('never reached');
+    if (!ok) { console.log(`SELF-TEST FAIL: the total wall wanted exit 3 and a sentence naming the files it never reached, got exit ${code}: ${text}`); fails += 1; }
+    else console.log('PASS self-test: the total wall stops the walk, names the files it never reached, and is CANNOT MEASURE (exit 3)');
+  })();
+  hang.clear();
+  void wallCase;
 
   server.close();
   rmSync(dir, { recursive: true, force: true });

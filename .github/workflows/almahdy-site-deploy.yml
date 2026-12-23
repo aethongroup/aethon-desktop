@@ -271,6 +271,7 @@ jobs:
           bash tools/ci/commit-record.sh almahdy-store
 
       - name: The files this deploy published are the bytes the host serves
+        timeout-minutes: 12
         # The destination is $BASE, which the step above read out of tools/android/publish-destinations.txt -
         # not a literal in this file. A host typed here would be a measurement of my guess rather than of the
         # store that was actually published.

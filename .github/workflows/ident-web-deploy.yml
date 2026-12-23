@@ -527,6 +527,7 @@ jobs:
             echo "- served page: $(sha256sum /tmp/served.html | cut -d' ' -f1)"
           } >> "$GITHUB_STEP_SUMMARY"
       - name: The files this deploy changed are the bytes the host serves
+        timeout-minutes: 12
         # The site gate proves the served document is the tree's; this proves the other 200-odd files. The
         # reference is the commit IDENT's own version.json names (source_commit), read out of this repository
         # with git show, so a checkout that moved on cannot make the comparison agree with itself.
