@@ -2500,7 +2500,12 @@ jobs:
         if: inputs.publish == 'true' && inputs.platforms != 'none'
         shell: bash
         env:
-          TAG: ${{ steps.version.outputs.tag }}
+          # THE TAG IS THE JOB'S OWN, NOT A STEP OUTPUT THAT DOES NOT EXIST. Measured 2026-12-23 on the room's
+          # 1.5.82 cut: this line read steps.version.outputs.tag, no step in this job has that id, so TAG was
+          # empty, publish-release-asset.sh answered "usage: <tag> <file>", both attaches failed, and the cut
+          # went red AFTER its release was already public. The job's env.TAG is the same tag every other step
+          # in this job uses.
+          TAG: ${{ env.TAG }}
           VERSION: ${{ inputs.version }}
           PRODUCT: ${{ inputs.product }}
           CONTAINERS: linux=${{ needs.linux.outputs.shell_stamp }} windows=${{ needs.windows.outputs.shell_stamp }} mac=${{ needs.mac.outputs.shell_stamp }}
@@ -2530,7 +2535,16 @@ jobs:
             wrote="$wrote $c"
           done
           if [ -z "$wrote" ]; then
-            echo "COULD-NOT-RUN: no leg carried a page stamp in this run, so no identity document was written (exit 3)"
+            # WHICH FAILURE IT WAS. Saying "no leg carried a page stamp" when the legs did carry one and the
+            # attach failed sends the next reader to the fetch step; measured on the room's 1.5.82 cut, where
+            # linux and windows both measured alhayat-room-web-1.5.147 and the upload was what broke.
+            had=0
+            for pair in $CONTAINERS; do [ -n "${pair#*=}" ] && had=1; done
+            if [ "$had" = 1 ]; then
+              echo "COULD-NOT-RUN: a leg measured a page stamp and its identity document did not reach the release, so the release cannot say which page it carries (exit 3). The reasons are in the FAIL lines above."
+            else
+              echo "COULD-NOT-RUN: no leg carried a page stamp in this run, so no identity document was written (exit 3)"
+            fi
             exit 3
           fi
           echo "identity documents on the release:$wrote"
