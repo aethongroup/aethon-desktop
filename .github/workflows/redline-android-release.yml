@@ -212,7 +212,15 @@ jobs:
           # gradle, not ./gradlew: this tree carries no wrapper, and a wrapper that is not there reads as a build
           # fault rather than a missing file. setup-gradle above puts 8.9 on PATH, the same version the capture
           # workflow builds this tree with.
-          gradle assembleRelease --no-daemon
+          #
+          # THE DISPATCHED VERSION IS HANDED TO THE BUILD. The tree reads versionName and versionCode from -Pvn
+          # and -Pvc and falls back to the version in its source, so a build with no flags is whatever the source
+          # last said. This step used to run with no flags and the step below then compared the APK against the
+          # dispatch: on 2026-12-23 that comparison refused a correct dispatch of 0.8.58 / 70 because the build
+          # had produced 0.8.57 / 69, the source's own pair - the check was right and the build had never been
+          # told what it was building (run 51328622686). The check stays exactly as it is: it is the proof that
+          # the flags reached the APK, not a substitute for passing them.
+          gradle assembleRelease --no-daemon -Pvn="${{ inputs.version }}" -Pvc="${{ inputs.version_code }}"
 
       - name: The APK says the version this release is
         shell: bash
