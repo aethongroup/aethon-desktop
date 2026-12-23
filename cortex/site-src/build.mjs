@@ -280,3 +280,19 @@ execFileSync(process.execPath, [new URL('./tools/guard-build-stamp.mjs', import.
    changes. On 2026-12-11 one line added to the pre-paint script made its hash stop matching and the
    browser refused to run it: the page loaded, only the language and theme pre-paint were gone. */
 execFileSync(process.execPath, [new URL('./tools/check-csp-hashes.mjs', import.meta.url).pathname], { stdio: 'inherit' });
+/* AND THE DESKTOP'S COPY OF THIS PAGE, so one build leaves the tree in the state the deploy accepts. The deploy
+   refuses a site whose cortex/desk-src/app is not the bytes of the build, and it tells you to run desk-copy --sync by
+   hand. That is a trap rather than a rule: on 2026-12-24 two separate site changes each needed a second commit to
+   sync the copy before the deploy would pass, and the second one blocked five deploys in a row. The sync belongs
+   here, after the last write to the page, so the check that refuses the deploy is never asking for a step the build
+   did not take. It is the same tool the deploy names, so the two cannot disagree about what "synced" means. */
+{
+  const root = new URL('../../', import.meta.url).pathname;
+  const deskCopy = new URL('../../tools/release/desk-copy.mjs', import.meta.url).pathname;
+  try {
+    execFileSync(process.execPath, [deskCopy, root, '--sync'], { stdio: 'inherit' });
+  } catch (e) {
+    console.error('build: the desk copy could not be synced (' + (e && e.message ? e.message : e) + '), so the deploy will refuse this tree until it is');
+    process.exit(1);
+  }
+}
