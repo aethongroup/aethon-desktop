@@ -109,3 +109,26 @@ the attribute back and removing its `products.json` field. That is a per-product
 it reintroduces the drift for that product alone. If the shape turns out to be wrong fleet-wide, the rollback is
 to restore each tree's version attributes from the last release's read-back values - which is only possible
 because condition 3 made every release record its own version.
+
+## The web label is derived from the feed, and a deploy may not assert one
+
+Status: DECISION, settled 2026-12-23. Implemented for PRISM's web deploy; the rule is for every product.
+
+A site deploy writes a version label into the document it serves. Until 2026-12-23 PRISM's took it from
+`prism/desk-src/package.json`, which made the site a second source of truth for a fact the download feed already
+owns - and it made three gates refuse each other in a circle:
+
+- the web deploy refused because no published payload or Android release carried the new version;
+- the payload refused because the site was not yet serving the tree it was packing;
+- the Android build refused because it needs a payload tag first.
+
+No order existed. 1.0.155 had landed only because one of the three was satisfied by accident.
+
+The rule: a deploy's version label is derived from the feed for that product and platform, the deploy prints the
+label it pinned and the feed row it came from, and the deploy may never assert a version of its own. Every check
+that compared the tree's package number to the label compares the bytes it uploaded to the bytes the host serves
+instead. A label derived from the feed is not an assertion, so it cannot be the thing a collision rule collides
+on - the site's own identity is its build id and the commit it derives from.
+
+An unreadable feed is a could-not-run, not a licence to fall back to the tree's number: a label nobody could
+read is not a measured deploy. The deploy that would have pinned it stops with nothing uploaded.

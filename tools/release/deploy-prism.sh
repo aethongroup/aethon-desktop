@@ -422,7 +422,61 @@ rm -rf "$OUT"
 node tools/release/stamp-build.mjs --src "$APP" --out "$OUT" --version-from prism/desk-src/package.json --emit-packs
 node tools/release/page-integrity.mjs "$OUT" --require-stamp
 # The machine-readable answer has to be in the bytes being deployed, and it has to be this build.
-PV=$(jq -r .version prism/desk-src/package.json)
+# THE LABEL IS THE FEED'S, NOT THIS TREE'S.
+#
+# Until 2026-12-23 this line read prism/desk-src/package.json, so the site ASSERTED a version: it published
+# "1.0.156" because the tree said so, whether or not anything installable carried it. That made three gates
+# refuse each other in a circle - the deploy wanted a published payload or Android release at the new version,
+# the payload wanted the site to be serving the new tree, and the Android build wanted the payload - and no
+# order existed in which any of them could go first. Main's ruling, 2026-12-23: "the web deploy treats its own
+# label as a fact it asserts. It should never assert a version... the build is the site's own; the version
+# belongs to the feed."
+#
+# So the version written into the built copy is the newest version the download feed names for every platform
+# that has a row - the newest complete family - and this deploy says which one it pinned and why. The build id
+# and the commit remain the site's own facts and are proved as before. When the family finishes, the feed names
+# the new version and the page's label follows from it; this deploy does not lead it.
+#
+# An unreadable feed is a COULD-NOT-RUN, not a licence to assert the tree's number: a label nobody could read
+# is not a measured deploy.
+feed_label() {
+  local json rc=0
+  if [ -n "${PRISM_FEED_FILE:-}" ]; then
+    json=$(cat "$PRISM_FEED_FILE" 2>/dev/null) || rc=$?
+  else
+    json=$(curl -sS --max-time 20 "${PRISM_FEED_URL:-https://datum-dl.pages.dev}/versions.json?deploy=$(date +%s)" 2>/dev/null) || rc=$?
+  fi
+  if [ "$rc" != "0" ] || [ -z "${json:-}" ]; then
+    echo "CANNOT MEASURE: the download feed could not be read, so which version the family actually carries is unknown and this deploy will not assert one; nothing was uploaded" >&2
+    return 3
+  fi
+  printf '%s' "$json" | python3 -c '
+import json,sys,re
+try: d=json.load(sys.stdin)
+except Exception: sys.exit(3)
+pl=(d.get("products",{}).get("prism",{}) or {}).get("platforms",{}) or {}
+counts={}
+for row in pl.values():
+    v=(row or {}).get("version") or ""
+    if re.match(r"^\d+\.\d+\.\d+$", v): counts[v]=counts.get(v,0)+1
+if not counts: sys.exit(3)
+best=max(counts.values())
+top=[v for v,c in counts.items() if c==best]
+top.sort(key=lambda v: [int(x) for x in v.split(".")])
+print(top[-1])
+print(f"{len(pl)} platform(s) carry a version, {best} of them name {top[-1]}", file=sys.stderr)
+'
+}
+_feed_rc=0
+PV=$(feed_label 2>/tmp/prism-feed.txt) || _feed_rc=$?
+if [ "$_feed_rc" != "0" ]; then
+  cat /tmp/prism-feed.txt >&2 || true
+  echo "FAIL: the version this deploy would advertise could not be read from the feed, and the deploy does not assert one of its own. Nothing was uploaded." >&2
+  exit 1
+fi
+cat /tmp/prism-feed.txt >&2 || true
+echo "== 1b/6 the label: the feed names PRISM $PV for the family, so this deploy advertises $PV and not the tree's own number"
+echo "   ($(tail -1 /tmp/prism-feed.txt 2>/dev/null))"
 # The app version belongs to the payload pack, which is the only thing that knows what version it is packing,
 # so stamp-build preserves the version it finds and writes null when it finds none. A site deploy has no
 # payload behind it: the tree's version.json is the "unstamped" placeholder, so the file would go live naming
@@ -430,10 +484,13 @@ PV=$(jq -r .version prism/desk-src/package.json)
 # 868a1062, and why the site sat behind its tree. The version is not a guess here: it is the one in
 # prism/desk-src/package.json, the same file the guard reads, so the deploy writes it into the built copy and
 # the guard then proves the file it just wrote.
-if [ "$(jq -r '.version // empty' "$OUT/version.json")" = "unstamped" ] || [ -z "$(jq -r '.version // empty' "$OUT/version.json")" ]; then
-  jq --arg v "$PV" '.version=$v' "$OUT/version.json" > "$OUT/version.json.tmp" && mv "$OUT/version.json.tmp" "$OUT/version.json"
-  echo "version.json: the tree carries the unstamped placeholder, so this deploy writes the product version $PV into it"
-fi
+# THE PINNED LABEL IS WRITTEN OVER WHATEVER THE TREE CARRIES. It used to be written only when the tree held the
+# "unstamped" placeholder, which left the desk package's number in the bytes whenever the two differed - and on
+# 2026-12-23 that is exactly the state this change creates: the package says 1.0.156 because the family is being
+# cut, the feed says 1.0.155 because nothing at 1.0.156 is installable yet, and the deploy must advertise the
+# feed's answer. A deploy that leaves the package's number in the file is asserting it after all.
+jq --arg v "$PV" '.version=$v' "$OUT/version.json" > "$OUT/version.json.tmp" && mv "$OUT/version.json.tmp" "$OUT/version.json"
+echo "version.json: the advertised version is the feed's $PV, written into the bytes this deploy uploads"
 bash "$(dirname "$0")/jqbody.sh" --file "$OUT/version.json" --arg b "$B" --arg v "$PV" '.build==$b and .product=="prism" and .version==$v' >/dev/null \
   || { echo "FAIL: the built version.json does not carry $B"; cat "$OUT/version.json" 2>/dev/null | head -c 200; echo; exit 1; }
 # WHICH REPOSITORY PUBLISHED THIS PAGE. A document that names a commit and not the repository the commit is

@@ -420,6 +420,11 @@ jobs:
       # token read as a comparison that agreed.
       - name: The adapter is red when the comparison cannot read the live side, proved on the step's own body
         run: bash tools/ci/dl-worker-vars-could-not-look.test.sh
+      # A DEPLOY MAY NOT INVENT A VERSION. PRISM's web deploy took its label from the desk package, which made
+      # three gates refuse each other in a circle on 2026-12-23. This drives the real script both ways: a
+      # readable feed pins its version and says so, an unreadable one stops with nothing uploaded.
+      - name: The web label comes from the feed, and an unreadable feed stops the deploy
+        run: bash tools/ci/prism-label-from-feed.test.sh
 
   release-atomicity:
     # A release must not be public while an asset is still being written: `gh release create <tag> <files>` creates
