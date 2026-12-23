@@ -22,7 +22,7 @@ import urllib.request
 API = "https://api.github.com"
 
 
-def verdict(cmp_body, pin):
+def verdict(cmp_body, pin, branch="main"):
     """The rule, in one function, so --self-test drives the same code the run does."""
     if not isinstance(cmp_body, dict):
         return 3, f"COULD-NOT-RUN: the compare answer is not an object ({type(cmp_body).__name__})"
@@ -31,7 +31,16 @@ def verdict(cmp_body, pin):
         return 3, f"COULD-NOT-RUN: the compare answer carries status {status!r}, which this check cannot read"
     ahead = cmp_body.get("ahead_by")
     if status == "identical":
-        return 0, f"PASS: the pin {pin[:8]} is the hub's main"
+        return 0, f"PASS: the pin {pin[:8]} is the hub's {branch}"
+    if branch != "main":
+        # A pin may name the head of a declared branch - the shape main chose on 2026-12-23 so a fix can
+        # reach the page without dragging the hub's newer look onto it. Judged against that branch, the
+        # compare reads from the branch's side: ahead means the branch has commits the pin does not.
+        if status == "ahead":
+            return 0, (f"PASS: the pin {pin[:8]} is the head of datum-hub branch {branch} "
+                       f"(the branch has moved {cmp_body.get('ahead_by')} commit(s) past it, which the pin file must then name)")
+        return 1, (f"FAIL: the pin {pin[:8]} is not in datum-hub branch {branch} (status {status}), so a release "
+                   f"would ship a hub tree that branch does not describe.")
     if status == "ahead":
         return 0, (f"PASS: the pin {pin[:8]} is in the hub's history, {ahead} commit(s) behind main - the hub has "
                    f"moved since the pin, and a commit that is in the history is still the tree the package wraps")
@@ -52,17 +61,29 @@ def _selftest():
         ("an answer that is not an object", "nope", 3, "COULD-NOT-RUN"),
         ("a pin the hub has no commit for is a failure, not a blind spot", {"status": "behind", "ahead_by": 1}, 1, "not in datum-hub's history"),
     ]
+    branch_cases = [
+        ("a pin that is the head of a declared branch", {"status": "identical", "ahead_by": 0}, 0, "is the hub's hub/site-flags"),
+        ("a pin in a declared branch's history", {"status": "ahead", "ahead_by": 2}, 0, "is the head of datum-hub branch hub/site-flags"),
+        ("a pin that branch does not have", {"status": "behind", "ahead_by": 1}, 1, "is not in datum-hub branch hub/site-flags"),
+        ("a pin diverged from that branch", {"status": "diverged", "ahead_by": 1}, 1, "is not in datum-hub branch hub/site-flags"),
+    ]
     bad = 0
     for label, body, want_code, want_text in cases:
         code, text = verdict(body, "0" * 40)
         if code != want_code or want_text not in text:
             print(f"FAIL selftest: {label} gave exit {code} and {text!r}, expected {want_code} and {want_text!r}")
             bad += 1
+    for label, body, want_code, want_text in branch_cases:
+        code, text = verdict(body, "0" * 40, branch="hub/site-flags")
+        if code != want_code or want_text not in text:
+            print(f"FAIL selftest: {label} gave exit {code} and {text!r}, expected {want_code} and {want_text!r}")
+            bad += 1
     if bad:
         return 1
-    print(f"SELFTEST OK: {len(cases)} cases - the tip passes, a commit in the history passes with its distance "
-          f"printed, a commit the hub does not have fails, divergence fails, and an answer this check cannot "
-          f"read is a could-not-run rather than a verdict")
+    print(f"SELFTEST OK: {len(cases) + len(branch_cases)} cases - the tip passes, a commit in the history passes with its distance "
+          f"printed, a commit the hub does not have fails, divergence fails, an answer this check cannot "
+          f"read is a could-not-run rather than a verdict, and a pin on a declared branch is judged against "
+          f"that branch")
     return 0
 
 
@@ -71,6 +92,7 @@ def main(argv):
     ap.add_argument("--pin")
     ap.add_argument("--repo", default="aethongroup/datum-hub")
     ap.add_argument("--token", default="")
+    ap.add_argument("--branch", default="main", help="the datum-hub branch the pin must be in (default main)")
     ap.add_argument("--compare-json", help="a canned compare answer, for the self-test and for a dry run")
     ap.add_argument("--self-test", action="store_true")
     a = ap.parse_args(argv)
@@ -87,7 +109,7 @@ def main(argv):
             print(f"COULD-NOT-RUN: the canned compare answer could not be read ({e})", file=sys.stderr)
             return 3
     else:
-        url = f"{API}/repos/{a.repo}/compare/{pin}...main"
+        url = f"{API}/repos/{a.repo}/compare/{pin}...{a.branch}"
         req = urllib.request.Request(url, headers={"Accept": "application/vnd.github+json",
                                                   "Authorization": f"Bearer {a.token}",
                                                   "User-Agent": "hub-pin-check"})

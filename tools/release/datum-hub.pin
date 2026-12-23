@@ -1,3 +1,1 @@
 8764bf99a0dc2f79e93f682fe616f8d3ecebb413
-gap: behind aethongroup/datum-hub main - the newer hub look (80cc4ed onward) is not what hub-v1.1.25 carries, and a page built from it disagrees with the app it offers. It ships with the next hub version's package, not as a page on its own.
-branch: hub/site-flags - the page builds from this branch so the site-flag fix reaches the page without main's newer look. It is folded into datum-hub main when the next hub version ships, so this is a debt with an end, not a second main.

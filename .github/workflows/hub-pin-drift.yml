@@ -61,7 +61,10 @@ jobs:
           fi
           # A pin may also be the head of a named datum-hub branch, and then the branch's own head is what
           # the rule judges it against. The branch name is read from the pin file, never guessed.
-          BRANCH=$(sed -n 's/^branch:[[:space:]]*\([^[:space:]]*\).*/\1/p' tools/release/datum-hub.pin | head -1)
+          BRANCH=""
+          if [ -s tools/release/datum-hub.pin.why ]; then
+            BRANCH=$(sed -n 's/^branch:[[:space:]]*\([^[:space:]]*\).*/\1/p' tools/release/datum-hub.pin.why | head -1)
+          fi
           BRANCH_HEAD=""
           if [ -n "$BRANCH" ]; then
             if curl -fsS --max-time 20 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \

@@ -1,0 +1,2 @@
+branch: hub/site-flags
+The page is built from the pin, and the pin was held at the look the shipped hub-v1.1.25 package carries while datum-hub main moved on. The site-flag fix has to reach the page without dragging main's newer look onto it, so it lives on this branch and the pin is the branch's head. The branch is folded into datum-hub main when the next hub version ships: a debt with an end, not a second main.

@@ -36,9 +36,19 @@ CMP_JSON=${2:?usage: hub-pin-gap.sh <pin-file> <compare-json> [branch-head-sha]}
 BRANCH_HEAD=${3:-}
 
 PIN=$(sed -n '1p' "$PIN_FILE" | tr -d ' \r\n')
-GAP=$(sed -n '2,$p' "$PIN_FILE" | tr -d '\r' | grep '^gap:' || true)
-BRANCH_LINE=$(sed -n '2,$p' "$PIN_FILE" | tr -d '\r' | grep '^branch:' || true)
-BRANCH_NAME=$(printf '%s' "$BRANCH_LINE" | sed -E 's/^branch:[[:space:]]*([^[:space:]]+).*/\1/')
+# THE PIN FILE IS ONE LINE, AND STAYS ONE LINE. Everything about why it is old or where it comes from lives
+# in a sibling file beside it, because a file format is a contract with every reader that exists today - and
+# on 2026-12-23 making the pin three lines broke datum-hub.yml's own reader, which had every right to assume
+# one line, and stopped a release. The sibling is optional: no sibling means a plain pin, judged against main.
+WHY_FILE="${PIN_FILE}.why"
+GAP=""
+BRANCH_LINE=""
+BRANCH_NAME=""
+if [ -s "$WHY_FILE" ]; then
+  GAP=$(sed -n 's/^gap:[[:space:]]*//p' "$WHY_FILE" | tr -d '\r')
+  BRANCH_LINE=$(grep '^branch:' "$WHY_FILE" | head -1 | tr -d '\r' || true)
+  BRANCH_NAME=$(printf '%s' "$BRANCH_LINE" | sed -E 's/^branch:[[:space:]]*([^[:space:]]+).*/\1/')
+fi
 
 printf '%s' "$PIN" | grep -Eq '^[0-9a-f]{40}$' || {
   echo "FAIL: $PIN_FILE's first line is not a 40-character commit id ('$PIN')" >&2
@@ -55,9 +65,9 @@ if [ -z "$STATUS" ] || [ -z "$MAIN_AHEAD" ] || [ -z "$PIN_EXTRA" ]; then
 fi
 
 named_gap() {
+  [ -n "$GAP" ] || return 1
   case "$GAP" in
     gap:*) ;;
-    *) return 1 ;;
   esac
   printf '%s' "$GAP" | grep -qi 'behind' || return 1
   [ "${#GAP}" -ge 40 ] || return 1
