@@ -44,9 +44,23 @@ function readStores(file) {
 
 function judge(current, baseline, requireShrink) {
   const problems = [];
-  const still2 = Object.entries(current).filter(([, d]) => d < 3).map(([p]) => p).sort();
+  const FLOOR = 3;
+  const still2 = Object.entries(current).filter(([, d]) => d < FLOOR).map(([p]) => p).sort();
   for (const [p, d] of Object.entries(current)) {
-    if (!(p in baseline)) { problems.push(`${p} is at id_def ${d} and is not in the baseline - a store may not be added to this list`); continue; }
+    if (!(p in baseline)) {
+      /* BASELINE MEANS OLDER THAN THE RATCHET; ABSENT MEANS NEW, AND ONLY ONE OF THOSE MAY BE BELOW THE FLOOR.
+         This used to say "a store may not be added to this list" for both, which was true and useless: on
+         2026-12-23 a cut was refused for datum-tv and hub, and the shortest way to a green cut was to write
+         both into the baseline - grandfathering a brand new store at definition 2 and turning the ratchet
+         into a list anyone may join. So the two cases are named separately, and the one that is debt says
+         what to do instead of inviting an exception. */
+      if (d < FLOOR) {
+        problems.push(`${p} is a NEW store at id_def ${d}, below the floor of ${FLOOR}, and is not in the baseline - the baseline records debt older than the ratchet and may not be added to, so this store has to reach definition ${FLOOR} before it ships`);
+      } else {
+        problems.push(`${p} is at id_def ${d} and is not in the baseline - record it at that value, because every store that derives an id has to be recorded here (it is above the floor, so recording it is bookkeeping, not debt)`);
+      }
+      continue;
+    }
     if (d < baseline[p]) problems.push(`${p} went from id_def ${baseline[p]} to ${d} - the definition may not move backwards`);
   }
   for (const p of Object.keys(baseline)) {
@@ -68,11 +82,24 @@ function selfTest() {
     if (got !== want) { console.log(`FAIL ${label}: exit ${got}, expected ${want} (${problems[0] || 'no problem named'})`); failed++; }
     else console.log(`PASS ${label}: exit ${got}${problems[0] ? ' - ' + problems[0] : ''}`);
   };
+  const checkMessage = (label, current, baseline, re) => {
+    const { problems } = judge(current, baseline, false);
+    const hit = problems.find((m) => re.test(m));
+    if (hit) console.log(`PASS ${label}: ${hit}`);
+    else { console.log(`FAIL ${label}: no problem matched ${re} (${problems.join(' | ') || 'no problem named'})`); failed++; }
+  };
   const base = { lucid: 3, prism: 2, cortex: 2 };
   check('the list holding is not a failure', { lucid: 3, prism: 2, cortex: 2 }, base, false, 0);
   check('a product moving to 3 passes', { lucid: 3, prism: 3, cortex: 2 }, base, false, 0);
   check('a product regressing to 2 fails', { lucid: 2, prism: 2, cortex: 2 }, base, false, 1);
-  check('a store added to the list fails', { lucid: 3, prism: 2, cortex: 2, eon: 2 }, base, false, 1);
+  check('a new store below the floor fails', { lucid: 3, prism: 2, cortex: 2, eon: 2 }, base, false, 1);
+  /* The two cases the single old sentence conflated, asserted by their words so neither can drift back. */
+  checkMessage('a new store below the floor says it is new and names the floor',
+    { lucid: 3, prism: 2, cortex: 2, eon: 2 }, base, /eon is a NEW store at id_def 2, below the floor of 3/);
+  checkMessage('a new store at the floor is refused for being unrecorded, not for being below it',
+    { lucid: 3, prism: 2, cortex: 2, hub: 4 }, base, /hub is at id_def 4 and is not in the baseline - record it at that value/);
+  check('a store already in the baseline and below the floor is the debt being paid, not a failure',
+    { lucid: 3, prism: 2, cortex: 2 }, base, false, 0);
   check('a product removed from products.json fails', { lucid: 3, prism: 2 }, base, false, 1);
   check('a cut that moved nothing fails when shrink is required', { lucid: 3, prism: 2, cortex: 2 }, base, true, 1);
   check('a cut that moved one store passes when shrink is required', { lucid: 3, prism: 3, cortex: 2 }, base, true, 0);
