@@ -443,7 +443,23 @@ kb_probe() {
   # argument, which broke the tap, recorded a failure, and ended the run at exit 1 with only the keyboard-down
   # block printed - the measurement the whole night was waiting for, lost to a quoting mistake in the
   # instrument that was meant to end the guessing. The tap here is a raw adb input, and every step is || true.
+  # BACK HIDES THE KEYBOARD AND CAN ALSO LEAVE THE APP. Measured 2026-12-23 (run 51218802434, 411 leg): this
+  # line pressed BACK to close the keyboard, the app left the front, and the tap that followed landed on the
+  # launcher, where a Gmail shortcut sat under the composer's recorded centre - the probe photographed Gmail
+  # and the run carried a row that read like a measurement of LUCID. The foreground is checked after BACK and
+  # the app is brought back before anything is tapped, so the probe measures the app it names.
   adb_t shell input keyevent 4 >/dev/null 2>&1 || true; sleep 2
+  case "$(focused)" in
+    *"$PKG"*) ;;
+    *)
+      echo "    BACK left the app: bringing it back before the probe taps anything"
+      adb_t shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
+      sleep 3
+      case "$(focused)" in
+        *"$PKG"*) echo "    the app is in front again" ;;
+        *) echo "    NOT MEASURED: the app did not come back after BACK (focused window: $(focused))"; return 0 ;;
+      esac ;;
+  esac
   probe_one down
   xy=$(composer_xy "$w" 2>/dev/null || true)
   if [ -n "${xy:-}" ]; then
