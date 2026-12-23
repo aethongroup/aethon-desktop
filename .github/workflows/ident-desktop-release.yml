@@ -1286,7 +1286,14 @@ jobs:
             await sleep(6000);
             const api=await ev('typeof window.aethonUpdater');
             console.log('api='+api);
-            const chk=JSON.parse(await ev('window.aethonUpdater.check().then(function(r){return JSON.stringify(r)})'));
+            // ASK FOR A CHECK THAT IS ALLOWED TO RUN. A bare check() is answered from the cooldown the app's own
+            // startup check sets - {"skipped":true,"why":"checked-recently"} - so the test measured nothing and
+            // called the refusal a failure (run 51238320189). manual:true is the same flag a person's press of
+            // Update now carries; the main process has read it since updater.js was written and the preload
+            // dropped it until 2026-12-23. What this does NOT prove: that a check the app makes on its own, inside
+            // the cooldown, reaches the host - that is a different question and this row does not ask it.
+            const chk=JSON.parse(await ev('window.aethonUpdater.check({manual:true}).then(function(r){return JSON.stringify(r)})'));
+            console.log('check asked for: manual (a person pressing Update now asks the same way)');
             console.log('check='+JSON.stringify(chk));
             await ev('window.__aethonOtaState(JSON.stringify({state:"available",version:"9.9.9"}))'); await sleep(900);
             const card=JSON.parse(await ev('JSON.stringify((function(){var c=document.getElementById("aethonOtaCard");return {display:c?getComputedStyle(c).display:"none",text:c?c.innerText:""};})())'));
