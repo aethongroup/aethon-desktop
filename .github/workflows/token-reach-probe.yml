@@ -1,4 +1,3 @@
-
 name: Which secret can reach which repository
 # One question, asked by using the credential rather than by looking at it: can this named secret read this
 # repository right now?
@@ -65,6 +64,7 @@ jobs:
           SECRET_NAME: ${{ matrix.secret }}
           REPO: ${{ matrix.repo }}
         run: |
+          set +e
           set -uo pipefail
           if [ -z "${TOKEN:-}" ]; then
             echo "RESULT $SECRET_NAME -> $REPO: NOT-PRESENT (no such secret in this repository)"
@@ -79,4 +79,5 @@ jobs:
           else
             echo "RESULT $SECRET_NAME -> $REPO: REFUSED (git exit $rc)"
             printf '%s\n' "$safe"
+            exit 1
           fi
