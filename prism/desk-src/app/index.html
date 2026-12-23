@@ -505,7 +505,8 @@ html[data-theme=dark] .abdmkl{display:inline-block}
    in a 96px box). */
 @media (max-width:560px) and (min-height:800px) and (max-height:900px){
   #app>#timeline{flex:0 0 auto;height:auto;min-height:0}
-  #app>#panel{max-height:22dvh}
+  /* The panel's 22dvh cap is gone with the rest of the cap: the sheet fills the column above the dock, and
+     a height limit here is what left the empty ground between the sheet and the dock on these screens. */
 }
 @media (max-width:560px){#tabs{overflow-x:auto;scrollbar-width:none}}
 @media (max-height:480px) and (orientation:landscape){
@@ -8851,22 +8852,39 @@ html[lang^="ar"] *:not(.brand-mark), html[dir="rtl"] *:not(.brand-mark), [lang^=
   #tabBody select,#tabBody input{min-height:30px;font-size:11px}
   /* The panel's bottom edge is fixed by the mode bar, so whatever row is at that edge gets sliced. With
      the controls smaller the rows came up short of the edge by a different amount and the frame-rate row
-     was cut in half at 390x844 (row 770..800 against an edge at 782). 20dvh moves the fold into the gap
-     after the canvas-size row - at 390x844 the last full row ends at 770 and at 360x800 at 735 - so the
-     default screen shows whole rows only, and the panel still scrolls for the rest. The space it gives
-     back goes to the stage, 319 -> 336, which is a letterboxed preview and the one thing on screen that
-     is not a control. */
-  #app>#panel,#panel{max-height:20dvh}
+     was cut in half at 390x844 (row 770..800 against an edge at 782). 20dvh put the fold in the gap after
+     the canvas-size row, so the default screen showed whole rows only and the panel scrolled for the rest.
+     Capping the sheet was only safe while something else grew into the space it gave back. It is not safe
+     now: the stage became the row that shrinks (flex:0 1 auto, above), so nothing grew and the column
+     ended at 674 on an 844-tall screen - 106px of empty ground between the canvas-size row and the dock,
+     measured 2026-12-23, and none of it on the desktop, where the panel is a column of its own. The sheet
+     takes the space now and scrolls its own body: at 390x844 it runs 497..780, and the media tab shows
+     frame rate and canvas background below canvas size instead of hiding them behind a 121px window.
+     The basis is 0, not auto, on purpose: with auto the sheet asks for its whole content (748px at 390)
+     and then has to be shrunk back, and shrinking is shared with the timeline by basis - the sheet took
+     most of it and the timeline lost half its height. A zero basis gives the sheet exactly the space the
+     rest of the column leaves and nothing more, and leaves today's overflow behaviour alone, because a
+     flex item with a zero basis contributes no shrink capacity: a long label still takes it out of the
+     timeline, as it did before. */
+  #app>#panel,#panel{flex:1 1 0;max-height:none;min-height:20dvh}
   #tabBody{padding-bottom:12px}
-  /* The sheet's scroll window ended at the viewport's bottom, where the fixed mode bar paints over it.
-     Measured at 390x844 with the sheet at rest: ADD SAMPLE CLIP sat at y 814..844 in an 844-tall viewport,
-     26px of it under a bar whose top edge is 788, and elementFromPoint at the middle of that button
-     returned the BROADCAST tab - a tap aimed at the button opened the tab underneath it. The app column
-     now ends at the bar's top edge instead of the viewport's, and the sheet's own scroll content reserves
-     the bar's height so its last row can be scrolled clear of the edge rather than coming to rest on it.
-     Nothing here changes a control's look: same heights, same labels, same colours. */
-  #app{height:calc(100dvh - 56px - var(--sab))!important;min-height:0!important;padding-bottom:0!important}
-  #tabBody{padding-bottom:calc(12px + 56px + var(--sab))!important}
+  /* The sheet's scroll window used to end at the viewport's bottom, where the fixed mode bar paints over
+     it. Measured at 390x844 with the sheet at rest: ADD SAMPLE CLIP sat at y 814..844 in an 844-tall
+     viewport, 26px of it under a bar whose top edge is 788, and elementFromPoint at the middle of that
+     button returned the BROADCAST tab - a tap aimed at the button opened the tab underneath it. The column
+     ends at the bar's top edge instead of the viewport's, and nothing here changes a control's look: same
+     heights, same labels, same colours.
+     The 64 is the glass dock's own footprint, not the flat bar's. soft-glass.css lifts the dock 10px off
+     the bottom edge and makes it 54px tall, and its own note says the app column reserves 64px for it;
+     this rule still reserved the 56 the flat bar needed, so the column ended 8px under the dock (measured
+     2026-12-23: app 0..788, dock 780..834). While the sheet was capped nothing showed in those 8px, and
+     with the sheet filling the column they would be its last row sitting under the dock - the sliced-row
+     defect this whole block exists to avoid. That is also why the scroll content no longer reserves the
+     bar's height: the window stops at the dock now, so a reserve there would only be dead space. */
+  #app{height:calc(100dvh - 64px - var(--sab))!important;min-height:0!important;padding-bottom:0!important}
+  /* The sheet's scroll window no longer reaches the bar: the column stops at the dock's top edge, so the
+     56px reserve that used to sit at the end of this content is dead space inside the scroll. */
+  #tabBody{padding-bottom:calc(12px + var(--sab))!important}
   /* "the buttons look nicer than this and are not stuck to anything else" - his words, 2026-12-12, the
      half of that pass the sizes did not cover. Nothing about a control changes here: same height, same
      label size, same colours, same cut corner. This is the space around and between them, measured at 390
