@@ -803,6 +803,16 @@ export class Room {
     return new Response(JSON.stringify({ ok: false, error: "no_message" }), { status: 404, headers: this.cors(json) });
   }
 
+  /* REDEEM IS GONE, AND THIS COMMENT IS WHY IT IS NOT COMING BACK IN THIS SHAPE. Until 2026-12-23 this file
+     also served /link/redeem: it took a six-digit code with no bridge key at all and, on a hit, returned
+     acc.token - the account's own session credential - so a guessed digit was an account. The bridge that
+     redeems today sends a 24-character Crockford code and an x-bridge-key header, and this route answered it
+     400 bad_code, which means the route had no legitimate caller left. It is removed rather than fixed
+     because the contract that replaces it stores only sha256(code), consumes the code in one conditional
+     UPDATE ... RETURNING, and hands back a scoped token that can be revoked on its own.
+     /link/code stays until that replacement lands: alhayat-room/app/chat.js:156 is a live caller of it (the
+     student's linking card), and removing it before the replacement would break a screen that works. */
+
   /* LINKING A CHAT ACCOUNT TO A MESSAGING PLATFORM, WITHOUT TYPING A PIN INTO IT.
      The signed-in app asks for a code; the student sends that code to the bot; the bot redeems it and gets
      back the account's name and token. Six digits, ten minutes, single use, replaced when the same account
@@ -848,28 +858,5 @@ export class Room {
     return new Response(JSON.stringify({ ok: true, code, exp }), { headers: this.cors(json) });
   }
 
-  async linkRedeem(request, url) {
-    const json = { "content-type": "application/json" };
-    let body = {}; try { body = await request.json(); } catch {}
-    const raw = String(body.code == null ? "" : body.code).replace(/\s/g, "");
-    if (!/^[0-9]{6}$/.test(raw))
-      return new Response(JSON.stringify({ ok: false, error: "bad_code" }), { status: 400, headers: this.cors(json) });
-    const ipKey = this.failKey(request, null);
-    const fails = await this.failsOf(ipKey);
-    if (fails.n >= 30)
-      return new Response(JSON.stringify({ ok: false, error: "too_many" }), { status: 429, headers: this.cors(json) });
-    const hit = await this.ctx.storage.get("lc:" + raw);
-    if (!hit || Number(hit.exp) < Date.now()) {
-      await this.ctx.storage.put(ipKey, { n: fails.n + 1, at: fails.at || Date.now() });
-      return new Response(JSON.stringify({ ok: false, error: "bad_code" }), { status: 404, headers: this.cors(json) });
-    }
-    const acc = await this.ctx.storage.get("acc:" + String(hit.name).toLowerCase());
-    if (!acc) return new Response(JSON.stringify({ ok: false, error: "no_account" }), { status: 404, headers: this.cors(json) });
-    await this.ctx.storage.delete("lc:" + raw);
-    await this.ctx.storage.delete("lcBy:" + String(hit.name).toLowerCase());
-    await this.ctx.storage.delete(ipKey);
-    await this.ctx.storage.delete(this.failKey(request, acc.name));
-    return new Response(JSON.stringify({ ok: true, name: acc.name, token: acc.token }), { headers: this.cors(json) });
-  }
 
 }
