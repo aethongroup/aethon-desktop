@@ -25,6 +25,18 @@
 #   - An empty screencap, a blank frame, a control that is not there and a step that did not run are all
 #     failures. Absence of the gate's own input is never a pass.
 set -u
+# A TOOL THIS GATE CANNOT RUN IS A COULD-NOT-RUN, NOT A NUMBER. Every frame fact below is read with python3
+# (and every dpr with awk), and until 2026-12-23 two of those calls swallowed the failure and supplied a value
+# instead: a "?" where the keyboard's top edge should be, and a screen height of 4000 px where the frame's own
+# height should be. On a machine without python3 the gate would have carried on with invented numbers and
+# reported them - the class of failure that has cost this project the most. The tools are asserted once, here,
+# before anything reads a frame.
+for _tool in python3 awk; do
+  command -v "$_tool" >/dev/null 2>&1 || {
+    echo "COULD-NOT-RUN: $_tool is not on this machine, and this gate reads every frame fact with it, so nothing was measured. This is not a verdict about the build."
+    exit 3
+  }
+done
 PKG=com.aethon.lucid
 APK="${APK:?set APK to the published apk path}"
 # The version comes from the tag being gated, so the gate is not tied to one release.
@@ -392,7 +404,14 @@ kb_probe() {
     local frame="$OUT/_probe-${1}-${w}.png" line top
     adb_t exec-out screencap -p > "$frame" 2>/dev/null || true
     line=$(adb_t logcat -d 2>/dev/null | grep 'insets status=' | tail -1 | tr -d '\r' || true)
-    top=$(python3 "$(dirname "$0")/composer-above-keyboard.py" "$frame" --keyboard-top 2>/dev/null || echo "?")
+    # A PROBE MUST NOT FAIL THE GATE, AND IT MUST NOT INVENT A NUMBER EITHER. This used to read "|| echo ?" and
+    # print the question mark where a measurement belongs; the probe stays non-fatal, but what it prints when
+    # the reader fails says so in words and names the error.
+    if top=$(python3 "$(dirname "$0")/composer-above-keyboard.py" "$frame" --keyboard-top 2>"$OUT/_probe-${1}-${w}.err"); then
+      :
+    else
+      top="COULD-NOT-MEASURE: composer-above-keyboard.py failed ($(tail -1 "$OUT/_probe-${1}-${w}.err" 2>/dev/null || echo 'no message'))"
+    fi
     echo "    ${1}: frame keyboard top edge = ${top}"
     echo "    ${1}: shell last insets line = ${line:-<none>}"
   }
@@ -558,9 +577,18 @@ EOF
   # has to contain is the control, and the row's own bottom is the app's business; the top of the bar is
   # the only number here that does not move, so it is the only one used. Two accent-filled controls in
   # that larger band is still exit 4, said plainly, rather than a guess.
-  BAND=$(python3 - "$(dirname "$0")/composer-rect.json" "$CSSW" "${DENS:-160}" "${OY:-0}" "$(python3 -c "import struct,sys;d=open(sys.argv[1],'rb').read();print(struct.unpack('>II',d[16:24])[1])" "$OUT/_send-point.png" 2>/dev/null || echo 4000)" <<'PYB'
+  # THE FRAME'S OWN HEIGHT, OR A NAMED COULD-NOT-RUN. This read "|| echo 4000", so a frame whose header could
+  # not be read produced a screen height of 4000 px - a number nobody measured - and the band built from it was
+  # then a claim about a screen that does not exist. It is read once, here, and a failure names itself.
+  _send_h=$(python3 -c "import struct,sys;d=open(sys.argv[1],'rb').read();print(struct.unpack('>II',d[16:24])[1])" "$OUT/_send-point.png" 2>"$OUT/_send-point-h.err") || _send_h=""
+  if [ -z "$_send_h" ]; then
+    echo "COULD-NOT-RUN: the send-point frame's height could not be read ($(tail -1 "$OUT/_send-point-h.err" 2>/dev/null || echo 'no message')), so the band the send control must sit inside was not computed; nothing below is evidence about the build"
+    HARNESS=1
+    return 1
+  fi
+  BAND=$(python3 - "$(dirname "$0")/composer-rect.json" "$CSSW" "${DENS:-160}" "${OY:-0}" "$_send_h" <<'PYB'
 import json, sys
-path, width, dens, oy, screen_h = sys.argv[1], int(sys.argv[2]), float(sys.argv[3] or 160), int(sys.argv[4] or 0), int(sys.argv[5] or 4000)
+path, width, dens, oy, screen_h = sys.argv[1], int(sys.argv[2]), float(sys.argv[3] or 160), int(sys.argv[4] or 0), int(sys.argv[5])
 rects = json.load(open(path))
 for k, v in rects.items():
     if k.isdigit() and abs(int(k) - width) <= 2:
