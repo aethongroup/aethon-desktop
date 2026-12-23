@@ -498,6 +498,20 @@ jobs:
           $p = if ($env:UPDATELOG) { $env:UPDATELOG } else { Join-Path $env:APPDATA "${{ inputs.label }}\update.log" }
           if (Test-Path $p) { Write-Host "--- $p"; Get-Content $p | ForEach-Object { Write-Host ("  " + $_) } }
           else { Write-Host "no update.log at $p - the app never reached the update code, so nothing was asked of the feed" }
+          # AND WHETHER A GPU RESCUE FIRED, for every product, not only the one whose lane read it first. A shared
+          # instrument is the point of a shared shell: cortex, forge and prism carry a rescue block that restarts the
+          # app in software rendering when the GPU fails, and a restart a few seconds after a check would look exactly
+          # like an offer that vanished. On a machine with a bad GPU that is a real path to losing an offer, so the
+          # row says whether it happened instead of leaving a reader to guess.
+          foreach ($rescue in @('gpu-rescue.log', 'gpu-rescue.txt')) {
+            $rp = Join-Path (Split-Path -Parent $p) $rescue
+            if (Test-Path -LiteralPath $rp) {
+              Write-Host ("--- GPU RESCUE, this build restarted itself in software rendering: " + $rp)
+              Get-Content -LiteralPath $rp | ForEach-Object { Write-Host ("  " + $_) }
+            } else {
+              Write-Host ("no " + $rescue + " beside the app's log, so no GPU rescue restarted this app")
+            }
+          }
 
       - name: What the updater did, and the version after
         if: ${{ always() }}
