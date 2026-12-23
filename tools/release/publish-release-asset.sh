@@ -712,8 +712,14 @@ errf=$(mktemp) || { echo "::error::COULD-NOT-RUN [publish-asset]: no temp file, 
 # permanent, and an upload is never retried this way, because an upload's not-found is a real answer.
 exec 3>&2
 resolve_release() {
-  local tries="${PUBLISH_NOT_FOUND_TRIES:-5}" wait_s="${PUBLISH_NOT_FOUND_WAIT:-2}" n=1 out rc msg list
+  local tries="${PUBLISH_NOT_FOUND_TRIES:-5}" wait_s="${PUBLISH_NOT_FOUND_WAIT:-2}" n=1 reads=0 out rc msg list
   while :; do
+    # HOW MANY READS THIS FUNCTION ACTUALLY MADE, not how many it was allowed. The failure line said
+    # "after 5 reads" on a call that made none: the first error was not a not-found (gh with no GH_TOKEN
+    # prints its own boilerplate), so the loop returned before reading anything, and the number it reported
+    # was the retry budget. Measured 2026-12-23 on the room's 1.5.163 desktop cut. A count nobody measured
+    # is the same defect as a version nobody built.
+    reads=$((reads + 1))
     # BY THE LIST, NOT BY THE TAG. A release this path publishes onto is a DRAFT until the publish job
     # flips it, and neither the REST tag endpoint nor `gh release view <tag>` can see a draft: measured
     # 2026-12-23 on ferry-v0.1.25, where five reads over thirty seconds all answered "no release tagged
@@ -736,7 +742,9 @@ resolve_release() {
     else
       msg=$out
       if ! printf '%s' "$msg" | grep -qiE 'not found|no release|HTTP 404'; then
-        printf '%s\n' "$msg" >&2; return "$rc"
+        printf '%s\n' "$msg" >&2
+        printf 'the release list was read %s time(s) and the error was not a not-found, so it was not retried\n' "$reads" >&2
+        return "$rc"
       fi
     fi
     # A DRAFT IS INVISIBLE TO THE BY-TAG LOOKUP, AND A DRAFT IS WHAT THE RELEASE LANES PUBLISH ONTO.
@@ -752,7 +760,7 @@ resolve_release() {
         printf '%s\n' "$out"; return 0
       fi
     fi
-    if [ "$n" -ge "$tries" ]; then printf '%s\n' "$msg" >&2; return 1; fi
+    if [ "$n" -ge "$tries" ]; then printf '%s (after %s reads of the release list)\n' "$msg" "$reads" >&2; return 1; fi
     # TO THE LOG, NOT INTO THE CAPTURED ID. This function's stdout is the release id and its stderr is
     # captured into a temp file for the failure message, so a retry written to either would be invisible:
     # a retry nobody can see is how a race gets blamed on the release again.
@@ -761,7 +769,7 @@ resolve_release() {
   done
 }
 relid=$(resolve_release 2>"$errf") || {
-  echo "::error::FAIL [publish-asset]: no release tagged $tag in $repo after ${PUBLISH_NOT_FOUND_TRIES:-5} reads, so there is nothing to publish onto ($(tail -1 "$errf"))"; rm -f "$errf"; exit 1; }
+  echo "::error::FAIL [publish-asset]: no release tagged $tag in $repo, so there is nothing to publish onto ($(tail -1 "$errf"))"; rm -f "$errf"; exit 1; }
 [ -n "$relid" ] || { echo "::error::FAIL [publish-asset]: $repo answered for $tag without a release id, so nothing about it was measured"; exit 1; }
 release=$(gh_retry gh api "repos/$repo/releases/$relid" 2>"$errf") || {
   echo "::error::FAIL [publish-asset]: could not read release $relid ($tag) in $repo ($(tail -1 "$errf"))"; rm -f "$errf"; exit 1; }

@@ -2620,6 +2620,14 @@ jobs:
           # empty, publish-release-asset.sh answered "usage: <tag> <file>", both attaches failed, and the cut
           # went red AFTER its release was already public. The job's env.TAG is the same tag every other step
           # in this job uses.
+          # THIS STEP HAD NO TOKEN, AND THAT IS THE WHOLE OF THE RED IT PRODUCED. Measured 2026-12-23 on
+          # the room's 1.5.163 cut: step 14 published the release at 22:10:32, this step started at
+          # 22:10:34.50 and failed at 22:10:34.58 - a tenth of a second - because gh without GH_TOKEN
+          # answers its own boilerplate and the last line of that boilerplate ("GH_TOKEN: ${{ github.token }}")
+          # was printed as the reason. Both identity documents were already on the release, attached with
+          # every other leg's assets by the step that creates it. The token is the publish step's own, above:
+          # the read-back needs to read, and the re-attach of identical bytes is allowed to skip.
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
           TAG: ${{ env.TAG }}
           VERSION: ${{ inputs.version }}
           PRODUCT: ${{ inputs.product }}
