@@ -5869,3 +5869,31 @@ matters plants a clone carrying three foreign commits and requires the refusal t
 Run against the real case before it was committed: `pre-push-guard.sh --branch lane/shell-pin-verdict --target
 main` printed `this push would carry 1 commit(s) and this clone is 0 commit(s) behind main` and named the one
 commit - which is what the push should have looked like the first time.
+
+## When a rule matches on a name, ask what the object with two names does (2026-12-23)
+
+Three shapes of one mistake arrived in the same night, and the fix was never a stricter match.
+
+**A path filter cannot tell the image from the instruments that check it.** ORION's ISO workflow builds on a
+push that touches `build/**`, because `build/` is the image: `build/live/` is 77 MB of chroot content and
+`build/build.sh` runs the checks as it builds. But `build/` also holds 72 Python files, 39 of them `check-*.py`,
+and most never reach the disc. A one-line print change in `build/check-shell-tip.py` therefore started a
+nineteen-minute build and a two-and-a-half-hour harness run, on a run that could not publish, while the Android
+proof queued behind it. The narrowing that suggests itself - list the paths that compose the image - is the wrong
+fix: an allowlist goes stale, and a stale allowlist here ships no build for a real change, silently. The fix is to
+put the instruments where they belong (`tools/proof/`), so `build/**` means the image again.
+
+**A resolution rule that requires one name is wrong about an object that legitimately carries two.** The downloads
+feed's latest-versus-version check compared a `/latest` rule against the row it resolved to, and failed a retired
+product's rule for naming the successor's build - three runs of "the link a person taps hands them another file"
+about a link that was doing exactly what the retirement says. A retired row answers two questions at once: its own
+last build, because that is the no-op the installed copy needs, and the successor's, because that is the app that
+exists. The fix was to name both (`retired_of`) and compare against the right one, not to loosen the match.
+
+**A comparison that reads a field from the wrong object finds nothing and says nothing.** The same check's branch
+for a retired product could never fire, because the loop handed it the platform row and `retired_of` lives on the
+product row. It had been written, reviewed and never executed. A branch that cannot run is not coverage.
+
+The general form, worth carrying: when a rule matches on a name, the question is not "is the match strict enough",
+it is "what does the object that carries two names do, and where does the name it is being matched on actually
+live".
