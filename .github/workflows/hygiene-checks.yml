@@ -92,6 +92,7 @@ jobs:
         with:
           ref: ${{ github.sha }}
       - name: The tree is the commit this run was created for
+        if: ${{ !cancelled() }}
         shell: bash
         run: |
           HEAD_SHA=$(git rev-parse HEAD) || { echo "COULD-NOT-RUN: the tree's commit could not be read (git rev-parse HEAD failed), so whether this tree is the commit the run was created for was not measured"; exit 3; }
@@ -101,60 +102,76 @@ jobs:
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
       - name: The push-gate lint still catches a whole-tree push gate with no entry
+        if: ${{ !cancelled() }}
         run: python3 tools/ci/lint-push-gates.py --self-test
       - name: Every push workflow reads the files the push changed, or is declared in the debt file
+        if: ${{ !cancelled() }}
         run: python3 tools/ci/lint-push-gates.py
       # A gate wired to its instrument instead of its subject. Three found on 2026-12-22: the room's build-id check
       # (paths listed six trees and not the room's), prism-layout-widths (triggered by the script that measures, not
       # by the page measured), ident-console-deploy (compared ident-web without being triggered by it). The
       # self-test comes first so the check is seen refusing before it is trusted to pass.
       - name: Every workflow that opens a directory is triggered by that directory
+        if: ${{ !cancelled() }}
         run: |
           node tools/release/gate-trigger-coverage.mjs --self-test
           node tools/release/gate-trigger-coverage.mjs
       # The product-list lint. Every defect of 2026-12-20 had one shape: a script held its own copy of a
       # decision that lives in a data file, and the copy drifted. This fails on the next copy.
       - name: The product-list lint still catches a planted copy, and a recorded one that grows
+        if: ${{ !cancelled() }}
         run: python3 tools/ci/lint-product-lists.py --self-test
       - name: No script carries its own list of product names
+        if: ${{ !cancelled() }}
         run: python3 tools/ci/lint-product-lists.py
       # The fan-out guard. On 2026-12-20 one release started six workflows and cost 1,329 runner-seconds plus
       # about 21 minutes of cancelled duplicates; they were folded into downloads-page.yml's release job, and this
       # is what stops a seventh arriving unnoticed.
       - name: The check still sees a release trigger however it is written
+        if: ${{ !cancelled() }}
         run: python3 tools/ci/one-release-listener.py --self-test
       - name: One release answers in one workflow
+        if: ${{ !cancelled() }}
         run: python3 tools/ci/one-release-listener.py
       - name: The rule still catches a planted copy, and leaves a pointer alone
+        if: ${{ !cancelled() }}
         run: python3 tools/ci/lint-gate-rules.py --self-test
       - name: Every lane README points at the shared list and carries no rule of its own
+        if: ${{ !cancelled() }}
         run: python3 tools/ci/lint-gate-rules.py
       - name: The artefact-name check still catches the order it was written for
+        if: ${{ !cancelled() }}
         run: python3 tools/ci/lint-artifact-names.py --self-test
       - name: The log-marker check still catches a finding outside a marked block
+        if: ${{ !cancelled() }}
         # A check that prints its own source unmarked makes a finding out of an argument: on 2026-12-21 a
         # FORGE mac log's "FAIL: no i18n directory holding json packs" was the check's text, and two lanes
         # went looking at a pack that was in the artifact and correct.
         run: python3 tools/ci/lint-log-markers.py --self-test
       - name: An artefact's name puts its version before its architecture
+        if: ${{ !cancelled() }}
         # The fleet settled on version first on 2026-12-21: a reader anchored on the product name finds the
         # version there, and CORTEX and LUCID already shipped that order. The baseline holds the configs that
         # carry no version at all, a different defect, and can only shrink.
         run: python3 tools/ci/lint-artifact-names.py
       - name: The unbounded-read ratchet still bites
+        if: ${{ !cancelled() }}
         # A read with no deadline does not fail slowly, it hangs, and a hung step holds the concurrency
         # group everything behind it needs - measured twice on 2026-12-17. This proves the ratchet
         # catches a planted read with no signal, a curl with no --max-time, and a count above the list.
         run: python3 tools/ci/lint-unbounded-reads.py --self-test
       - name: The source-fallback gate's own cases, on every push that touches tools
+        if: ${{ !cancelled() }}
         run: bash tools/release/i18n-source-fallback_fixtures.sh
       - name: The PRISM parity rules, judged from a capture instead of a device
+        if: ${{ !cancelled() }}
         # prism-parity.sh drives an emulator and had nineteen refusals with no case that made any of them
         # happen. Its judging half is now a file that takes what the probe returned and nothing else, and
         # this replays a capture a real run produced (run 48054457157) plus one wrong input per rule. It
         # needs no device, which is the point: the rules are testable on every push from now on.
         run: node tools/release/gate/prism-parity-judge.mjs --self-test
       - name: How much of PRISM runs on the English source, counted every push
+        if: ${{ !cancelled() }}
         # REPORT, NOT A VERDICT, and the difference is the point: 3,264 cells across 99 packs carry the English
         # source and 0 of them are declared, so a blocking step here would be red on every push until the
         # declarations are written - and a step that is red every time is a step people learn to skip. The
@@ -168,26 +185,31 @@ jobs:
           if [ "$code" = "3" ]; then echo "::error::COULD-NOT-RUN: the fallback gate could not look, so the count above is not a count"; exit 3; fi
           exit 0
       - name: The build-id walk's pointer cases, on every push that touches tools
+        if: ${{ !cancelled() }}
         # Two cases for the exclusion that lets the room's site follow its app: a pointer beside the page does
         # not move the page's id, and with no pointer declared the id is what the walk derived before - plus
         # the two controls that make those mean something.
         run: python3 tools/release/build-id-pointer-fixture.py
       - name: The i18n sense check's own cases, on every push that touches tools
+        if: ${{ !cancelled() }}
         # Its ten planted cases, in CI rather than in the lane's shell: a pin with no provenance is
         # could-not-run and not a pass, a plausible-but-wrong word is a failure, and --report turns that
         # failure into a report without turning it into a pass. The check itself reads 13 packs and runs
         # in the product's own gate; this proves the check can tell those apart before it is believed.
         run: bash tools/release/i18n-sense-critical_fixtures.sh
       - name: No script a workflow runs carries a new read with no deadline
+        if: ${{ !cancelled() }}
         run: python3 tools/ci/lint-unbounded-reads.py
 
       - name: A workflow that runs a gate runs it through the adapter
+        if: ${{ !cancelled() }}
         # The contract is 0 pass, 1 fail, 3 could not measure, and the runner only knows non-zero. A gate
         # that honestly says "I could not see" therefore arrives as a red step and blames whatever ran it -
         # twice on 2026-12-13. The debt is declared in tools/ci/gates-without-adapter.txt and this fails any
         # workflow that adds to it, or that leaves a line behind after paying it off.
         run: python3 tools/ci/lint-gate-adapter.py
       - name: The shell a workflow runs parses before the workflow is allowed to be green
+        if: ${{ !cancelled() }}
         # 0240148 moved --no-check-links off a generator line and left it after the closing `fi`. That is a
         # bash syntax error, bash exits 2 on one, and nothing here could see it: actionlint parses the
         # workflow, not the shell inside it. The router deploy died on it at 19:32, and because the log had
@@ -199,8 +221,10 @@ jobs:
           cat /tmp/shell-lint.txt
           bash tools/release/gate-exit.sh "every shell block a workflow runs" "$rc" /tmp/shell-lint.txt || exit $?
       - name: The shell lint itself has been seen to fail on a planted block
+        if: ${{ !cancelled() }}
         run: python3 tools/ci/lint-workflow-shell.py --self-test
       - name: No apostrophe inside a ${...} expansion, and the rule catches a planted one
+        if: ${{ !cancelled() }}
         # 2026-12-17: the ORION Android gate died three runs in a row at an echo whose message carried
         # "the labels' scale" inside a ${PANEL_WIDTH_PX:-...} default. bash quote-processes the word inside
         # ${}, so the apostrophe opened a quote that only closed at the next one further down the file, and
@@ -209,30 +233,37 @@ jobs:
         # check can see this class, which is why the rule is about the text and why it is planted first.
         run: python3 tools/ci/lint-expansion-quotes.py --self-test
       - name: No apostrophe inside a ${...} expansion in any shell script
+        if: ${{ !cancelled() }}
         run: python3 tools/ci/lint-expansion-quotes.py
       - name: A gate that cancels in progress can be dispatched on a ref
+        if: ${{ !cancelled() }}
         # Measured 2026-12-14: 29 commits in two hours became 134 runs, and Hygiene's own push job cancels in
         # progress with a run longer than the four-minute average push interval, so every run it started was
         # cancelled by the next push - eleven in a row, none completed. The escape is a dispatch run, which the
         # group's event key keeps out of the push group's way. This fails any workflow that cancels without one.
         run: python3 tools/ci/lint-cancel-dispatch.py
       - name: The cancel/dispatch lint itself has been seen to fail on a planted workflow
+        if: ${{ !cancelled() }}
         run: python3 tools/ci/lint-cancel-dispatch.py --self-test
       - name: The adapter lint itself has been seen to fail on a planted offender
+        if: ${{ !cancelled() }}
         # It is a gate too, and until 2026-12-13 it had four refusals and no case at all - the fixture
         # coverage lint said so. Five cases now: an undeclared offender fails, a declared one passes, a
         # converted line is stale, one converted step does not convert a workflow, and a tree with no gate
         # script cannot pass.
         run: python3 tools/ci/lint-gate-adapter.py --self-test
       - name: Every gate-exit call is given a code the gate itself produced
+        if: ${{ !cancelled() }}
         # The LUCID device gate handed the translator the return code of verdict-summary.sh for months: the
         # summariser exits 0 whenever it printed a sentence, so every outcome arrived as "pass", and run
         # 49592481163 carried "NOT RUN (exit 78)" and "gate: the LUCID device gate passed" two lines apart.
         run: python3 tools/ci/lint-gate-exit-code.py
       - name: The gate-exit-code lint itself has been seen to fail, both ways
+        if: ${{ !cancelled() }}
         # A call given the summariser's code, and a call given a variable the step never set.
         run: python3 tools/ci/lint-gate-exit-code.py --self-test
       - name: Nothing turns the adapter's three codes back into a green
+        if: ${{ !cancelled() }}
         # gate-exit.sh is the one place a 3 becomes a step conclusion, and since 2026-12-15 that conclusion
         # is a failing step. The temptation that follows is to put the green back by wrapping the call - a
         # `|| true`, a local copy of the script with the 3 branch edited, a continue-on-error. Each leaves a
@@ -240,28 +271,34 @@ jobs:
         # tools/ci/gate-exit-bypass-baseline.txt, which may only shrink.
         run: python3 tools/ci/lint-gate-exit-bypass.py
       - name: The bypass lint itself has been seen to fail on each thing it forbids
+        if: ${{ !cancelled() }}
         # Thirteen planted cases: a clean wrapped call passes; a call followed by || true, || :, || exit 0
         # and ; true each fail; a copy by name and a copy by text each fail; a 3 that exits 0 fails in its
         # block form and its one-line form; continue-on-error on a step that runs the adapter fails; and a
         # 3 that exits 3, a comment about the rule, and a workflow that names the adapter in prose all pass.
         run: python3 tools/ci/lint-gate-exit-bypass.py --self-test
       - name: Every voice the picker offers is a voice the engine will speak with
+        if: ${{ !cancelled() }}
         # A picker entry the engine does not know falls through to the next model, so the row would be a
         # label that changes nothing when chosen. This reads both lists - the worker's GEMINI_VOICES and
         # the app's VOICES - and refuses an entry that is not in the first.
         run: node tests/lucid-voice-picker.mjs
       - name: The voice-picker check itself has been seen to fire, and to stay quiet
+        if: ${{ !cancelled() }}
         run: node tests/lucid-voice-picker.mjs --self-test
 
       - name: No run block that carries an expression is over GitHub's 21000-character limit
+        if: ${{ !cancelled() }}
         # lucid-build-mac.yml stopped loading on 15 December: every push made a run with zero jobs, and the
         # reason - "Exceeded max expression length 21000" at the run: | line - was only in the run's
         # annotations. YAML parsers and actionlint all accepted the file, so nothing else could have caught it.
         run: python3 tools/ci/lint-expression-budget.py
       - name: The expression-budget lint itself has been seen to fire, and to stay quiet
+        if: ${{ !cancelled() }}
         run: python3 tools/ci/lint-expression-budget.py --self-test
 
       - name: A job that writes a release body takes the one-writer group
+        if: ${{ !cancelled() }}
         # FERRY 0.1.13's body was written twice on 15 December - the Android lane at 07:33 with the install
         # line, desktop finalize at 08:40 with its own sentence - and the install line was gone. The releases
         # API has no conditional write, so no retry inside a writer can fix it: two writers on one tag have to
@@ -270,28 +307,37 @@ jobs:
         # tools/ci/body-writers-baseline.txt, which may only shrink.
         run: python3 tools/ci/lint-body-writers.py
       - name: The body-writer lint itself has been seen to fail on a planted writer
+        if: ${{ !cancelled() }}
         run: python3 tools/ci/lint-body-writers.py --self-test
       - name: The direct-publish lint still catches a lane that publishes a release itself, and a record that has gone stale
+        if: ${{ !cancelled() }}
         run: python3 tools/ci/lint-direct-publishes.py --self-test
       - name: The duplicate-key lint has been seen to fail on the defect that produced two zero-job runs
+        if: ${{ !cancelled() }}
         # A duplicate key is the one failure no other parser in the chain reports: safe_load keeps the last of
         # two identical keys, actionlint and the editor do the same, and GitHub refuses the file. On
         # 2026-12-17 datum-hub.yml declared env: twice in one step and every push to main made a 0.0-second
         # run with no jobs at all, which reads as "nothing happened" rather than "the hub cannot build".
         run: python3 tools/ci/lint-duplicate-workflow-keys.py --self-test
       - name: No workflow carries a duplicate key
+        if: ${{ !cancelled() }}
         run: python3 tools/ci/lint-duplicate-workflow-keys.py
       - name: The secret guard still refuses an empty value, and still fails an assertion it never earned
+        if: ${{ !cancelled() }}
         run: bash tools/ci/require-secret.sh --self-test
       - name: The secret-guard lint still catches a workflow that reads a secret without the guard
+        if: ${{ !cancelled() }}
         run: python3 tools/ci/lint-secret-guards.py --self-test
       - name: No workflow reads a secret without the guard, beyond the debt the record names
+        if: ${{ !cancelled() }}
         run: python3 tools/ci/lint-secret-guards.py
       - name: Every lane that makes a release public itself is recorded, and no recorded lane has stopped publishing
+        if: ${{ !cancelled() }}
         # "Converted" is a claim about the publish, not about the run: a lane absent from the record can still
         # fail after a successful build, so this says nothing about whether a lane can go red.
         run: python3 tools/ci/lint-direct-publishes.py
       - name: A catch that handles a failed child names the exit status, and says something when it printed nothing
+        if: ${{ !cancelled() }}
         # Measured 2026-12-14: the opening screen mark check printed "failed: " and nothing else for a whole
         # deploy run, because it read e.stdout and the child wrote to stderr. The rule is
         # tools/ci/child-failure.mjs; this keeps new code on it. The rule is narrower than "report both
@@ -341,11 +387,13 @@ jobs:
             *) echo "COULD-NOT-MEASURE: the lint exited $rc, so the rule was not measured - this step fails rather than passing quietly"; exit 1 ;;
           esac
       - name: The publish script's page-sha rule still refuses what is not a sha256
+        if: ${{ !cancelled() }}
         # tools/alhayat-publish.sh is run by a person, not by a workflow, so nothing would ever run its
         # self-test. Its eleventh refusal - the page-sha shape - was added with no case, and the push-path
         # check named every commit on main for it. This runs the cases here, where a person reads reds.
         run: bash tools/alhayat-publish.sh --self-test
       - name: The guards whose refusals had no case still refuse, and their cases still fail when a rule goes
+        if: ${{ !cancelled() }}
         # These seven were named by the push-path audit on 12 December for adding a refusal with no fixture.
         # Each case was proved by removing its rule and watching that case go red; this step is what keeps them
         # running, since a build script's self-test is not otherwise invoked by anything.
@@ -367,6 +415,7 @@ jobs:
             esac
           done
       - name: Every shipped icon still draws its approved mark (report, not yet a gate)
+        if: ${{ !cancelled() }}
         # icon-png-check.py checks format and size and icon-gate.mjs checks that a named file exists and
         # decodes; neither compares the drawing, so the wrong drawing at the right size passed - the DATUM
         # site served a stale SENTRIX mark and nothing noticed. tools/icon-mark-check.py compares each icon
@@ -385,6 +434,7 @@ jobs:
             echo "::warning::icons that do not carry their approved mark: $(grep -c '^MISMATCH' "$RUNNER_TEMP/icon-mark.txt") - see the list above"
           fi
       - name: The export checker still sees the editor's selection box, and passes a file without one
+        if: ${{ !cancelled() }}
         # tools/release/export-clean-check.mjs reads the picture rather than the source: it decodes the video and
         # looks for a dashed white outline, 8 px on and 6 px off, repeated along a straight row - the mark only
         # the editor draws. A grep for a function name is a check on a string that goes green or red on a
@@ -420,6 +470,7 @@ jobs:
           echo "the export checker sees the mark, and passes a clean file"
 
       - name: The desktop-shell require check still catches a copy that drifted, and a tree with nothing to compare
+        if: ${{ !cancelled() }}
         # tools/release/desk-requires-resolve.mjs, from the site lane, committed at b0b75beda and wired here. On
         # 2026-12-13 a commit added require('./updatelog.cjs') to prism/desk-src/main.js and created the shared
         # module, and only two of the six shells ended up holding a copy: PRISM's release build failed at prepare,
@@ -434,20 +485,24 @@ jobs:
         # script rather than a hope here.
         run: node tools/release/desk-requires-resolve.mjs --self-test
       - name: An APK's own two documents are read out of the package, and a contradiction fails
+        if: ${{ !cancelled() }}
         # versionName and versionCode from the binary manifest, the version from the identity the build
         # writes. Added 2026-12-21, after an EON cut could only be checked against a build log.
         run: python3 tools/release/apk-identity.py --selftest
       - name: A row that states a version is graded against its own bytes, and the readers can fail
+        if: ${{ !cancelled() }}
         # The two readers added on 2026-12-21 (.deb control Version, PE VS_FIXEDFILEINFO) and the comparison
         # that lets an installer state its version at its own precision. Both directions are planted: a row
         # that states what its bytes carry passes, a row that states another number fails with both.
         run: python3 tools/release/row-bytes-agree.py --selftest
       - name: A generation's depth is a property of the tree it replaces, not of its caller
+        if: ${{ !cancelled() }}
         # The full-read flag is a default, not a requirement: a tree that already holds a full read cannot
         # be regenerated as a windowed one by omission. Measured 2026-12-21, that omission published the
         # previous day's duplicate report beside a fresh feed, with every log line true.
         run: node tools/release/depth-from-tree.mjs --self-test
       - name: Every relative require in a desktop shell resolves, and every shared module is the canonical bytes
+        if: ${{ !cancelled() }}
         # Whole-tree, and it names the shells by the shape of the directory name, so the next product's shell is
         # covered the day it lands rather than the day somebody remembers to add it to a list.
         run: node tools/release/desk-requires-resolve.mjs

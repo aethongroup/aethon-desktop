@@ -495,7 +495,7 @@
  },
  "hygiene-checks.yml": {
   "gate-rules": {
-   "hidden": 31,
+   "hidden": 0,
    "suites": 32
   },
   "publish-coverage-record": {
