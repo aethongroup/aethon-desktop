@@ -1265,7 +1265,7 @@
           "version.json",
           "_*"
         ],
-        "id_def": 2,
+        "id_def": 5,
         "stamped_in_tree": true,
         "owner": "aethon-desktop"
       }
