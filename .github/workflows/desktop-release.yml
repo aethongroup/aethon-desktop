@@ -849,7 +849,10 @@ jobs:
           # built green. `sha256sum` already prints the name as it is, and both readers take the name from
           # the line's remainder, so nothing needs rewriting for a space.
           # THE IDENTITY DOCUMENT, written in the same step that names the page and hashes the artefact, so it
-          # cannot be written afterwards from memory. `build` is the shell the PACKAGED page carries, read out of
+          # cannot be written afterwards from memory. Its source_commit is the leg's own resolved HEAD, the same
+          # value the build.txt above names: a document that records the commit the DISPATCH came from is the
+          # caller's commit wearing the build's name, and it agrees with the build.txt only when the two happen to
+          # be the same commit - which is exactly the case where nobody notices it was wrong. `build` is the shell the PACKAGED page carries, read out of
           # the fetched page in this job; an empty one is a failure, not a document claiming a build it cannot name.
           [ -n "${SHELL_BUILD:-}" ] || { echo "FAIL: the packaged page carries no build id, so no identity document can say what this build wrapped"; exit 1; }
           printf '{"product":"%s","container":"linux","build":"%s","version":"%s","source_commit":"%s"}\n' \
@@ -1317,7 +1320,7 @@ jobs:
           # the fetched page in this job; an empty one is a failure, not a document claiming a build it cannot name.
           [ -n "${SHELL_BUILD:-}" ] || { echo "FAIL: the packaged page carries no build id, so no identity document can say what this build wrapped"; exit 1; }
           printf '{"product":"%s","container":"windows","build":"%s","version":"%s","source_commit":"%s"}\n' \
-            "$PRODUCT" "$SHELL_BUILD" "$VERSION" "$GITHUB_SHA" > "$PRODUCT-$VERSION.build-identity-windows.json"
+            "$PRODUCT" "$SHELL_BUILD" "$VERSION" "${BUILT_SHA:-$GITHUB_SHA}" > "$PRODUCT-$VERSION.build-identity-windows.json"
           cat "$PRODUCT-$VERSION.build-identity-windows.json"
           sha256sum *.exe latest.yml "$PRODUCT-$VERSION-windows.build.txt" "$PRODUCT-$VERSION.build-identity-windows.json" > "$PRODUCT-$VERSION-windows.sha256"
           cat "$PRODUCT-$VERSION-windows.sha256"
