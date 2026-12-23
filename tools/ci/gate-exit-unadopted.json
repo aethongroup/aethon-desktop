@@ -22,9 +22,6 @@
   "pages-sources.yml": [
    "Read every project's source"
   ],
-  "policies-deploy.yml": [
-   "Refuse to publish a build older than the one the site serves"
-  ],
   "prism-export-clean.yml": [
    "Control - the same check on a file that does carry the mark must fail"
   ],
