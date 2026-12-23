@@ -113,7 +113,21 @@ if [ -n "$BYPASS_WHY" ]; then
   # prints today ("FAIL (N) - ..." then "  - <rule>: ..."), and the classification the normal path makes
   # with gate-baseline.sh --compare, so a receipt says whether the bypass was even needed.
   GATE_TMP=$(mktemp) || { echo "FAIL: no temp file for the gate's output, so this bypass cannot leave a receipt"; exit 3; }
-  bash tools/ci/pre-push-consistency.sh --changed > "$GATE_TMP" 2>&1
+  # SAY SO BEFORE THE SILENCE. This runs the whole gate with its output captured, and until 2026-12-23 it said
+  # nothing until the gate finished: two lanes read that as push.sh hanging, and one of them (me) bypassed by
+  # hand twice because a tool that prints its reason and then goes quiet for minutes looks broken. The output
+  # is streamed as well as captured, so the wait is visible, and it is bounded - a check that cannot finish
+  # exits with a verdict instead of waiting forever.
+  echo "push.sh: running the gate once to record what this bypass skipped - the same run the normal path makes,"
+  echo "push.sh: so this can take minutes; its output follows."
+  timeout 900 bash tools/ci/pre-push-consistency.sh --changed 2>&1 | tee "$GATE_TMP"
+  gate_rc=${PIPESTATUS[0]}
+  if [ "$gate_rc" -eq 124 ]; then
+    echo "push.sh: COULD-NOT-RUN - the gate did not finish inside 900s, so this bypass cannot say what it skipped."
+    echo "push.sh: nothing was pushed; the receipt would have been a sentence about a run that never reached a verdict."
+    rm -f "$GATE_TMP"
+    exit 3
+  fi
   SKIPPED=$(awk '/^FAIL \([0-9]+\)/{f=1;next} f && /^  - /{sub(/^  - /,"");printf "%s;",$0;next} f{exit}' "$GATE_TMP" | sed 's/;$//')
   [ -n "$SKIPPED" ] || SKIPPED="nothing: the gate reported no failing rule when it was bypassed"
   if WOULD=$(bash tools/ci/gate-baseline.sh --compare "$GATE_TMP" 2>&1); then
