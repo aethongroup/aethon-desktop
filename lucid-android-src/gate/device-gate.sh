@@ -860,6 +860,22 @@ if [ -n "$PID" ]; then note "the process is alive (pid $PID)"; else fail "the ap
 resumed | tee "$OUT/resumed.txt" | sed 's/^/  /'
 grep -q "$PKG" "$OUT/resumed.txt" || fail "the app is not the resumed activity after launch"
 
+# DID THE PAGE'S OWN PROBE START, AND DID IT SEE THE TAPS? The page writes probe= lines through Capacitor's
+# console forwarding, and every tap path clears the logcat buffer before it taps - so a line written at page
+# load ("probe=clickprobe bound 3") is gone by the time any tap looks for a click, and three runs could not tell
+# a module that never initialised from a listener that never fired. This reads the buffer ONCE, after the app is
+# up and before the first clear, and prints what the page said about itself. It is a diagnostic, not a check:
+# nothing here fails the gate, because a page that says nothing yet is not a product failure - but the log now
+# carries the answer.
+echo "=== 4b. what the page said about itself when it loaded"; elapsed
+_page_probe=$(adb_t logcat -d 2>/dev/null | grep -aE 'probe=clickprobe' | tail -3 | tr -d '\r' | cut -c1-200 || true)
+if [ -n "$_page_probe" ]; then
+  printf '%s\n' "$_page_probe" | sed 's/^/  /'
+else
+  echo "  the page said nothing about the click probe in this window (no probe=clickprobe line); either the module did not load, or its line was written before this read"
+  logcat_window "page load"
+fi
+
 echo "=== 5. the composer, and a chat send at ${CSSW}px"; elapsed
 # The probe runs before the checks at this width, so its block is in the log whatever the checks then decide.
 kb_probe
