@@ -52,10 +52,13 @@ aethon_wait_for_boot() {
 # refusal or an error is in the log a reader already has, not only in an artifact.
 aethon_launch() {
   local pkg="$1" comp="$2" out="${3:-/dev/null}" i=0 fg why refused=0 w
+  shift 3 2>/dev/null || shift $#
+  # Any further arguments go to am start unchanged, for a gate that opens an activity with an extra
+  # (LUCID's control panel is started with --ez aethon_control_panel true).
   while [ "$i" -lt "$AETHON_LAUNCH_ATTEMPTS" ]; do
     i=$((i+1))
     why=""
-    aethon_adb shell am start -W -n "$comp" > "$out" 2>&1
+    aethon_adb shell am start -W -n "$comp" "$@" > "$out" 2>&1
     if grep -q 'Too early to start activity' "$out" 2>/dev/null; then
       refused=$((refused+1))
       if [ "$refused" -gt "$AETHON_REFUSAL_WAITS" ]; then

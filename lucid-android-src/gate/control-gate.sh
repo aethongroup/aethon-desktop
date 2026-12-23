@@ -32,6 +32,8 @@ PANEL="$PKG/.MainActivity"
 APK="${APK:?set APK to the published apk path}"
 OUT="${OUT:-/tmp/lucid-control}"
 ADB="${ADB:-adb}"
+# The wait and the launch live in one place for the whole fleet: see gate-common/launch-app.sh.
+. "$(dirname "$0")/../../gate-common/launch-app.sh"
 T0=$(date +%s)
 FAILS=0
 WIFI_OUTCOME=unknown
@@ -308,7 +310,14 @@ open_panel() {
     adb_t shell am force-stop "$PKG" >/dev/null 2>&1
     sleep 1
   fi
-  adb_t shell am start -n "$PANEL" --ez aethon_control_panel true >/dev/null 2>&1
+  # A GUEST STILL BOOTING REFUSES THE START, AND THAT IS NOT THE PANEL FAILING TO OPEN. The output used to go
+  # to /dev/null, so "Too early to start activity" was invisible and the row below read as a fact about LUCID.
+  aethon_wait_for_boot 120 || true
+  adb_t shell am start -n "$PANEL" --ez aethon_control_panel true > "$OUT/panel-launch.txt" 2>&1
+  if grep -q 'Too early to start activity' "$OUT/panel-launch.txt" 2>/dev/null; then
+    echo "COULD-NOT-RUN: the system refused the panel start with \"Too early to start activity\" while it was still booting, so the panel was never opened and nothing below is evidence about the app. This is the emulator, not the build."
+    exit 3
+  fi
   sleep 3
   # A system dialog in front of the panel is not a panel: if one is there, answer it and read again.
   if dump_ui "$OUT/ui-dialog.xml"; then

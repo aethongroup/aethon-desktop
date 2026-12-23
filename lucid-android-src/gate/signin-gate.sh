@@ -111,11 +111,19 @@ adb_t shell pm list packages | grep -q "$PKG" || { echo "FAIL: $PKG is not insta
 
 echo "== launch"
 adb_t shell am force-stop "$PKG"
-adb_t shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || { echo "FAIL: the app did not start"; exit 1; }
-for i in $(seq 1 20); do
-  case "$(focused)" in *"$PKG"*) break;; esac
-  sleep 2
-done
+# A START THE SYSTEM REFUSED IS NOT THE APP FAILING TO START. Until 2026-12-23 this line was
+#   am start ... >/dev/null 2>&1 || { echo "FAIL: the app did not start"; exit 1; }
+# so a guest still booting its activity manager - which answers "Too early to start activity" - was reported
+# as a failure of the build, and the gate then measured nothing at all. The wait, the retry and the app-in-front
+# requirement now live in gate-common/launch-app.sh, which every gate in the fleet is adopting.
+. "$(dirname "$0")/../../gate-common/launch-app.sh"
+aethon_wait_for_boot 180 || { echo "COULD-NOT-RUN: the guest never finished booting (sys.boot_completed was not 1 after 180s), so no launch could be started on it and nothing about this build was measured."; exit 3; }
+aethon_launch "$PKG" "$PKG/.MainActivity" "$OUT/launch.txt"
+case $? in
+  0) ;;
+  2) echo "COULD-NOT-RUN: the system refused every start with \"Too early to start activity\", so no launch ever reached $PKG and nothing about this build was measured. This is the emulator, not the app."; exit 3 ;;
+  *) echo "FAIL: the app did not come to the front in three launches (the launches' own words are in $OUT/launch.txt)"; exit 1 ;;
+esac
 sleep 8
 # The notification sheet 1.10.47 asks for on first launch sits over the app, and on 1.10.48 it was the only
 # thing this gate failed: "the app is not in front after launch (mCurrentFocus=...GrantPermissionsActivity...)"
