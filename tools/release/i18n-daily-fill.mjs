@@ -326,7 +326,22 @@ if (argv.includes('--plan')) {
   console.log('plan: would fill ' + queue.length + ' cell(s) from ' + cellsShort + ' short (' + (cellsShort - labelCells) + ' proved by round trip, ' + labelCells + ' by two agreeing votes), ' + shortKeys.length + ' key(s) short');
   process.exit(0);
 }
-if (!queue.length) { console.log('nothing to do: every key of ' + refPath + ' is in all ' + packs.size + ' pack(s)'); process.exit(3); }
+/* An empty queue has two causes and they are different facts: the run was told to do nothing, or there was
+   nothing to do. Printing the second when the first is true is a sentence that is true only sometimes, printed
+   as if always - the same shape as a record that describes a tree from another day. Measured 2026-12-23: with
+   --limit 0 this line said every key was in all 96 packs while the line above it said 4,104 cells were short. */
+if (!queue.length) {
+  if (LIMIT === 0) {
+    console.log('told to do nothing: --limit 0, so no cell was queued and none was written. The shortfall printed above is unchanged: '
+      + cellsShort + ' cell(s) across ' + shortKeys.length + ' key(s) in ' + packsShort + ' pack(s).');
+  } else if (!cellsShort) {
+    console.log('nothing to do: every key of ' + refPath + ' is in all ' + packs.size + ' pack(s)');
+  } else {
+    console.log('nothing queued although ' + cellsShort + ' cell(s) are short: the queue came back empty for a reason this line cannot see - '
+      + 'run with --plan to see what it would fill, and treat this as a defect in the queue, not as a complete product');
+  }
+  process.exit(3);
+}
 /* The slice is cut to what the ration owner grants. Asking for the whole queue and spending it was the old
  * behaviour, and it is what made one fill invisible to another. */
 const rationRoute = ROUTE_TAG === 'instruct' ? 'instruct' : 'translate';
