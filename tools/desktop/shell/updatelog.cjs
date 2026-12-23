@@ -20,10 +20,15 @@
  * The file is capped so a long-lived install cannot grow it without bound, and a write that fails never
  * changes what the updater does: a read-only profile still updates, it just cannot record it.
  *
- * Usage:
- *   const { createUpdateLog } = require('../../tools/desktop/shell/updatelog.cjs');
+ * Usage, from a shell that carries its own copy of this file:
+ *   const { createUpdateLog } = require('./updatelog.cjs');
  *   const ulog = createUpdateLog({ app, product: 'PRISM' });
  *   ulog.start(process.platform + '-' + process.arch);
+ *
+ * This copy is packed with the shell, so it must never require anything outside the shell's directory: a relative
+ * path that reaches into tools/ works in the tree and is absent from the package. The payload check on run
+ * 50847940530 read the old comment here as exactly that require and refused the payload - the check doing its job
+ * on a comment - so the comment now names the local copy it really means.
  */
 const fs = require('fs');
 const path = require('path');
