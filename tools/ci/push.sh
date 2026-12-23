@@ -47,7 +47,20 @@ case "${1:-}" in
   gate) MODE=gate; shift ;;
   push) MODE=push; shift ;;
 esac
-RECEIPT_DIR="$ROOT/.git/gate-receipts"
+# ONE PATH FOR A WORKTREE AND FOR THE CLONE IT BELONGS TO. A linked worktree's .git is a FILE pointing at the
+# main clone, so "$ROOT/.git/gate-receipts" resolved to a path that could not be created from the worktree: the
+# gate printed a receipt path, the push looked for the same path and found nothing, and the tree could gate
+# forever and never push (measured 2026-12-23, a lane worked around it by cherry-picking into the main clone).
+# The git COMMON dir is the one directory both resolve to, so it is where the receipts live.
+GIT_COMMON=$(git -C "$ROOT" rev-parse --git-common-dir 2>/dev/null || true)
+if [ -z "$GIT_COMMON" ]; then
+  echo "push.sh: COULD-NOT-RUN - git could not say where this repository's common directory is, so the receipt path is unknown"; exit 3
+fi
+case "$GIT_COMMON" in
+  /*) ;;
+  *) GIT_COMMON="$ROOT/$GIT_COMMON" ;;
+esac
+RECEIPT_DIR="$GIT_COMMON/gate-receipts"
 RECEIPT_MAX_AGE_MINUTES=180
 
 # WHICH RULES MEASURE THE COMMIT, AND WHICH MEASURE THE WORLD AROUND IT. A rebase leaves the diff alone but moves
@@ -137,6 +150,7 @@ fi
 if [ "$MODE" = "push" ]; then
   if [ -z "$_tree" ] || [ ! -r "$_receipt" ]; then
     echo "push.sh: COULD-NOT-RUN - no gate receipt for this tree (${_tree:-unknown})."
+    echo "push.sh: looked for $_receipt, which is not readable from here."
     echo "push.sh: run 'push.sh gate' first; this tree has not been proved by this clone."
     exit 3
   fi
