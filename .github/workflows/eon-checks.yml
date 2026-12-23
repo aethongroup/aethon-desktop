@@ -36,12 +36,17 @@ jobs:
     steps:
       - name: Check out aethongroup/eon with the CI token
         env:
-          EON_READ_TOKEN: ${{ secrets.EON_READ_TOKEN }}
+          # RELEASE_TOKEN, not EON_READ_TOKEN. EON_READ_TOKEN read this tree at 2026-12-22 05:12Z (run
+          # #20 named commit 85d245d) and was rejected on the same repository at 2026-12-23 03:32 EET
+          # (probe run 51219170840: "could not read Username for https://github.com"), while
+          # RELEASE_TOKEN read aethongroup/eon in that same probe. The same swap as
+          # alhayat-pointer-watch on 2026-12-16, for the same reason.
+          EON_TREE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -euo pipefail
-          test -n "$EON_READ_TOKEN" || { echo "FAIL: EON_READ_TOKEN is not set, so aethongroup/eon cannot be read and nothing below would be a check"; exit 1; }
+          test -n "$EON_TREE_TOKEN" || { echo "FAIL: RELEASE_TOKEN is not set, so aethongroup/eon cannot be read and nothing below would be a check"; exit 1; }
           rm -rf eon
-          if ! bash "$GITHUB_WORKSPACE/tools/release/git-auth.sh" "$EON_READ_TOKEN" clone --depth 1 --branch main https://github.com/aethongroup/eon.git eon; then
+          if ! bash "$GITHUB_WORKSPACE/tools/release/git-auth.sh" "$EON_TREE_TOKEN" clone --depth 1 --branch main https://github.com/aethongroup/eon.git eon; then
             echo "FAIL: the checkout of aethongroup/eon failed, so this run checked nothing. The job fails rather than reporting on an empty tree."
             exit 1
           fi
