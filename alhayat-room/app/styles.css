@@ -1762,3 +1762,26 @@ html[data-theme="dark"] .ws .ws-acts .run{
   backdrop-filter:blur(14px) saturate(140%) !important;
   box-shadow:inset 0 1px 0 rgba(255,255,255,.14) !important;
 }
+
+/* ---------- the lift has to be visible in the day theme too ----------
+   Measured on the light page at 1.5.162: the accent-soft fill is hsl(var(--h) var(--s) var(--l) / .14) over a near-white
+   panel, so the buttons came out as faint outlines and the treatment he chose read as nothing in half the app. A
+   treatment that cannot be seen is not a softer version of the one he picked. In light the fill carries more accent, a
+   stronger hairline and a shadow dark enough to lift it off white; the glass run control gets a tinted, bordered
+   surface instead of white-on-white, because glass needs something behind it to be glass. */
+html[data-theme="light"] .ws .ws-acts .btn-sm,
+html[data-theme="light"] .ws .ws-acts .btn-sm.ghost{
+  background:hsl(var(--h) var(--s) var(--l) / .26) !important;
+  border:1px solid hsl(var(--h) var(--s) calc(var(--l) - 18%) / .55) !important;
+  color:hsl(var(--h) var(--s) calc(var(--l) - 34%)) !important;
+  box-shadow:0 1px 0 #FFFFFF, 0 3px 10px rgba(31,42,58,.20) !important;
+}
+html[data-theme="light"] .ws .ws-acts .run,
+html[data-theme="light"] .ws .ws-acts .run:not(:disabled){
+  background:hsl(var(--h) var(--s) var(--l) / .16) !important;
+  border:1px solid hsl(var(--h) var(--s) var(--l) / .40) !important;
+  color:hsl(var(--h) var(--s) calc(var(--l) - 34%)) !important;
+  -webkit-backdrop-filter:blur(14px) saturate(150%) !important;
+  backdrop-filter:blur(14px) saturate(150%) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.85), 0 2px 8px rgba(31,42,58,.14) !important;
+}
