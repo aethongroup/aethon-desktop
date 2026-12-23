@@ -408,6 +408,19 @@ jobs:
                   || { echo "FAIL: GET $P answered 200 with a body that is neither the shell nor JSON"; FAILED="$FAILED $P(200-not-json)"; continue; }
                 echo "GET $P -> 200 json, the worker ran and the API answered" ;;
               404) echo "GET $P -> 404, the console is told there is nothing there rather than handed a page" ;;
+              # A REDIRECT TO THIS SITE IS THE WORKER RUNNING, NOT THE SHELL PAGE BEING SERVED. Measured
+              # 2026-12-23 10:02 on https://ident-web.pages.dev: /logout answers 302 to the site root (a
+              # logout lands you back on the page) and /auth/status answers 302 to
+              # https://ident-web.pages.dev/#sso-error=unknown%20provider (the SSO handler refusing a call
+              # with no provider). Neither body is the shell, and neither is an error - the check simply had
+              # no case for a 302 and called both failures. What it must still refuse is a 302 that lands
+              # anywhere other than this site, so the destination is read rather than assumed.
+              302)
+                LOC=$(curl -sS --max-time 20 -o /dev/null -w '%{redirect_url}' "$SITE$P" || true)
+                case "$LOC" in
+                  "$SITE"*|"") echo "GET $P -> 302 to ${LOC:-a relative path}, the worker redirected rather than serving the shell page" ;;
+                  *) echo "FAIL: GET $P answered 302 to $LOC, which is not this site"; FAILED="$FAILED $P(302-elsewhere)"; continue ;;
+                esac ;;
               429|502|503|504) echo "GET $P -> $CODE, the worker ran and passed the upstream's refusal through ($(head -c 80 /tmp/dyn.body | tr -d '\n'))" ;;
               *) echo "FAIL: GET $P answered $CODE with a body that is not the shell but is not an answer this check understands"; FAILED="$FAILED $P($CODE)" ;;
             esac
