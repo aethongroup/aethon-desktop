@@ -1143,7 +1143,13 @@ jobs:
           # reading before the splat existed. The shape is asserted in "The mirror answers /version and
           # /sha256 from the Worker", immediately after the mirror has written it.
           # A rule for a platform with no build would hand out an older file, so there must be none.
-          if grep -qE '^/(dl|latest)/[a-z0-9-]+/[a-z-]+ /' downloads/_redirects; then
+          # A RETIRED DOOR POINTS AT ANOTHER DOOR, AND THAT IS NOT A PAGE. main's decision, 2026-12-23 04:55:
+          # /dl/alhayat/android answers 302 to /dl/alhayat-room/android, which the catch-all hands to the
+          # Worker like every other door - so a /dl target is a door, not the site's own page. Measured on
+          # run 51251360118: this line called the retired door "a redirect that points at a page" and stopped
+          # the page job one step after check-dl-rules had passed the same rule. Every other local target is
+          # still the failure it was written for.
+          if grep -E '^/(dl|latest)/[a-z0-9-]+/[a-z-]+ /' downloads/_redirects | grep -vq ' /dl/'; then
             echo "FAIL: a redirect points at a page instead of a release asset"; exit 1
           fi
 
