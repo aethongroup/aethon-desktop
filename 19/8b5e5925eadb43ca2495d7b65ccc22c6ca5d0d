@@ -1,0 +1,7 @@
+gate bypassed at 2026-12-23T06:39:46Z
+commit: 198b5e5925eadb43ca2495d7b65ccc22c6ca5d0d
+branch: main
+reason: derived-copies: FAIL web tree - ident-web drift returned at 08:36 after clearing at 08:25 on push d1fda41ad; not my change (measured in a clean worktree at origin/main earlier: 5 checked, 1 stale); owner: IDENT web/console lane; main has ruled keep declaring the bypass until it clears
+rules the gate reported: derived-copies: every generated copy is the one its own source builds now
+what the gate would have done: the gate would have refused this push on a rule this change broke: NEW RED: derived-copies - build lane (derived copies) - this change broke it:  every generated copy is the one its own source builds now
+gate: 1 rule(s) this change broke, 0 inherited from main and named above. The push is refused.
