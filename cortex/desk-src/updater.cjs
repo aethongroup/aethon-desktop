@@ -95,7 +95,23 @@ async function updateCheckOnce(app, manual) {
     /* THE POLICY IS THE SHARED ONE: whether to ask, the If-None-Match, and what a 429 means. */
     const r = await sharedCheck.check({ app, url: checkUrl, manual: !!manual, userAgent: 'aethon-updater' });
     if (r.kind === 'skipped') return {available: false, skipped: true, why: r.why};
-    if (r.kind === 'not-modified') return {available: false, current: app.getVersion(), unchanged: true};
+    /* A 304 IS THE SAME ANSWER RESTATED. The shared policy remembers the row beside the etag and hands it back
+       here, so this is the document this app last read - not an empty feed. Measured 2026-12-23 on Al-Hayat Room
+       1.5.77: the app told a person the feed listed no build while the feed named a newer one, because the second
+       ask of a launch is answered 304 and nothing was remembered to answer it with. */
+    if (r.kind === 'not-modified') {
+      const row = r.row || sharedCheck.rememberedRow(app);
+      if (!row || !row.version) {
+    cortexUpdateLog(app, 'the feed answered 304 and this machine has no row from it yet, so nothing can be compared');
+        return { available: false, current: app.getVersion(), unchanged: true };
+      }
+    cortexUpdateLog(app, 'the feed answered 304; the row it last gave is ' + row.version);
+      if (cmpVer(row.version, app.getVersion()) > 0) {
+    cortexUpdateLog(app, 'offering ' + row.version + ' from the remembered row (304); this build is ' + app.getVersion());
+        return { available: true, version: row.version, url: row.url, sha256: row.sha256, file: row.file, unchanged: true };
+      }
+      return { available: false, current: app.getVersion(), latest: row.version, unchanged: true };
+    }
     if (r.kind === 'refused') {
       if (r.status === 404) return {available: false, current: app.getVersion(), noRelease: true};
       cortexUpdateLog.write('update check: the host refused it with HTTP ' + r.status + (r.status === 429 ? ' (a quota answer: not retried, and the next automatic check waits)' : ' (not offline)'));
