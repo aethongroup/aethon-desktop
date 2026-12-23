@@ -5,10 +5,15 @@
 #
 # The pin file's first line is the commit. Any line after it that starts with "gap:" is the declared gap.
 #
+# The document is GitHub's compare of PIN...main, so its fields are read from MAIN's side, not the pin's:
+# ahead_by is how many commits main has that the pin does not (the pin lags by this), and behind_by is how
+# many the pin has that main does not (the pin is ahead by this). Reading them the other way round is how a
+# lagging pin gets reported as a commit main does not have - measured 2026-12-23 on run 51290253938, which
+# called a 6-commit lag "ahead: 6 ahead, 0 behind".
+#
 #   identical  pass, and a declared gap is stale: the file says the page is behind when it is not
-#   behind     pass only when a gap line names what the gap is; silent-behind fails
-#   ahead      fail: the pin is a commit main does not have, so the page would be built from a tree no
-#              release carries
+#   ahead      main is ahead of the pin: pass only when a gap line names what the pin is behind by
+#   behind     the pin carries commits main does not: fail, the page would be built from a tree no release has
 #   diverged   fail, same reason
 #
 # A declared gap must say "behind" and name what it is behind by - the sentence a reader lands on, so the
@@ -26,16 +31,15 @@ printf '%s' "$PIN" | grep -Eq '^[0-9a-f]{40}$' || {
 }
 
 STATUS=$(jq -r '.status // ""' "$CMP_JSON")
-AHEAD=$(jq -r '.ahead_by // ""' "$CMP_JSON")
-BEHIND=$(jq -r '.behind_by // ""' "$CMP_JSON")
-if [ -z "$STATUS" ] || [ -z "$AHEAD" ] || [ -z "$BEHIND" ]; then
+MAIN_AHEAD=$(jq -r '.ahead_by // ""' "$CMP_JSON")
+PIN_EXTRA=$(jq -r '.behind_by // ""' "$CMP_JSON")
+if [ -z "$STATUS" ] || [ -z "$MAIN_AHEAD" ] || [ -z "$PIN_EXTRA" ]; then
   echo "FAIL: the comparison document carries no status/ahead_by/behind_by, so this says nothing about the pin." >&2
   head -c 400 "$CMP_JSON" >&2 || true
   exit 1
 fi
 
 named_gap() {
-  # A gap line names the gap: it starts with "gap:", says "behind", and carries a sentence, not a shrug.
   case "$GAP" in
     gap:*) ;;
     *) return 1 ;;
@@ -54,17 +58,17 @@ case "$STATUS" in
     fi
     echo "PASS: the pin is aethongroup/datum-hub main ($PIN), and no gap is declared."
     ;;
-  behind)
+  ahead)
     if ! named_gap; then
-      echo "FAIL: the pin is $BEHIND commit(s) behind aethongroup/datum-hub main ($PIN) and $PIN_FILE names no gap. A pin may lag, but not silently: add a second line starting 'gap:' that says what the page is behind by and which release that gap belongs to." >&2
+      echo "FAIL: the pin is $MAIN_AHEAD commit(s) behind aethongroup/datum-hub main ($PIN) and $PIN_FILE names no gap. A pin may lag, but not silently: add a second line starting 'gap:' that says what the page is behind by and which release that gap belongs to." >&2
       jq -r '.commits[:10][]|"  "+(.sha[0:9])+" "+(.commit.message|split("\n")[0])' "$CMP_JSON" >&2 || true
       exit 1
     fi
-    echo "PASS: the pin is $BEHIND commit(s) behind aethongroup/datum-hub main ($PIN) and the gap is named:"
+    echo "PASS: the pin is $MAIN_AHEAD commit(s) behind aethongroup/datum-hub main ($PIN) and the gap is named:"
     printf '%s\n' "$GAP" | sed 's/^/  /'
     ;;
   *)
-    echo "FAIL: the pin $PIN is not on aethongroup/datum-hub main ($STATUS: $AHEAD ahead, $BEHIND behind). A page built from a commit main does not have is built from a tree no release carries." >&2
+    echo "FAIL: the pin $PIN is not on aethongroup/datum-hub main ($STATUS: main is $MAIN_AHEAD ahead, the pin carries $PIN_EXTRA commit(s) main does not). A page built from a commit main does not have is built from a tree no release carries." >&2
     exit 1
     ;;
 esac

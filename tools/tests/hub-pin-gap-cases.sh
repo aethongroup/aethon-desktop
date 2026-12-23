@@ -12,12 +12,13 @@ fails=0
 cmp_doc() { printf '%s' "$2" > "$TMP/$1.json"; }
 pin_file() { printf '%s\n' "$2" > "$TMP/$1.pin"; }
 
-# 1. behind, and the gap is named: pass.
-cmp_doc behind '{"status":"behind","ahead_by":6,"behind_by":0,"commits":[]}'
+# The documents below are GitHub's compare of PIN...main, read from main's side: ahead_by is the pin's lag.
+# 1. the pin lags main and the gap is named: pass.
+cmp_doc behind '{"status":"ahead","ahead_by":6,"behind_by":0,"commits":[]}'
 pin_file named "$PIN
 $GAP"
 out=$(bash "$RULE" "$TMP/named.pin" "$TMP/behind.json" 2>&1); rc=$?
-[ $rc -eq 0 ] && printf '%s' "$out" | grep -q 'the gap is named' && echo "ok 1 - behind and named passes" || { echo "FAIL 1 - behind and named must pass (rc=$rc): $out"; fails=$((fails+1)); }
+[ $rc -eq 0 ] && printf '%s' "$out" | grep -q 'the gap is named' && echo "ok 1 - a lagging pin with a named gap passes" || { echo "FAIL 1 - a lagging pin with a named gap must pass (rc=$rc): $out"; fails=$((fails+1)); }
 
 # 2. behind, silent: fail, and say what to add.
 pin_file silent "$PIN"
@@ -39,10 +40,10 @@ out=$(bash "$RULE" "$TMP/silent.pin" "$TMP/same.json" 2>&1); rc=$?
 out=$(bash "$RULE" "$TMP/named.pin" "$TMP/same.json" 2>&1); rc=$?
 [ $rc -ne 0 ] && printf '%s' "$out" | grep -q 'stale declaration' && echo "ok 5 - identical with a stale gap fails" || { echo "FAIL 5 - stale gap must fail (rc=$rc): $out"; fails=$((fails+1)); }
 
-# 6. ahead: fail. The pin is a commit main does not have.
-cmp_doc ahead '{"status":"ahead","ahead_by":0,"behind_by":2,"commits":[]}'
+# 6. the pin carries commits main does not: fail, even with a gap named - no release has that tree.
+cmp_doc ahead '{"status":"behind","ahead_by":0,"behind_by":2,"commits":[]}'
 out=$(bash "$RULE" "$TMP/named.pin" "$TMP/ahead.json" 2>&1); rc=$?
-[ $rc -ne 0 ] && printf '%s' "$out" | grep -q 'not on aethongroup/datum-hub main' && echo "ok 6 - a pin main does not have fails" || { echo "FAIL 6 - ahead must fail (rc=$rc): $out"; fails=$((fails+1)); }
+[ $rc -ne 0 ] && printf '%s' "$out" | grep -q 'not on aethongroup/datum-hub main' && echo "ok 6 - a pin carrying commits main does not have fails" || { echo "FAIL 6 - ahead must fail (rc=$rc): $out"; fails=$((fails+1)); }
 
 # 7. diverged: fail.
 cmp_doc diverged '{"status":"diverged","ahead_by":1,"behind_by":3,"commits":[]}'
