@@ -1628,9 +1628,18 @@ jobs:
       UA: "curl/8 aethon-dl-checks/1 (+https://github.com/aethongroup/aethon-desktop)"
     timeout-minutes: 25
     steps:
+      # THE GUARD BELOW DECIDES BY COMMIT LINEAGE, SO IT HAS TO BE GIVEN THE LINEAGE. With the default
+      # depth of one, deploy-lineage.mjs cannot see the live commit at all, falls back to the two generated
+      # stamps, and refuses when this run's stamp is a few seconds older - which is what happened on
+      # 2026-12-23 (run 51304478499): incoming generated 10:17:26.208Z from addbe6ad, live generated
+      # 10:17:29.556Z from ccaf3d64, and ccaf3d64 is addbe6ad's parent, so the incoming tree was the NEWER
+      # code with the older stamp and the deploy was refused as backwards. The full graph with no blobs
+      # costs one tree fetch and lets the guard answer from history instead of from clocks.
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+          fetch-depth: 0
+          filter: blob:none
 
       - name: The token this job needs, read before it is used
         # This job reads the secret and refuses when it is empty; the guard is the same refusal in one
