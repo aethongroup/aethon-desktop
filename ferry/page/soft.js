@@ -451,7 +451,10 @@
       var m = MODES[i];
       var b = el('button', 'sf-pill' + (m === current ? ' is-on' : ''));
       b.type = 'button';
-      b.setAttribute('data-row', 'pill-' + m);
+      /* The fleet's name for a mode button, the same one the mix screen uses and the same one the
+       * device gate presses by: mode-<mode>. It was pill-<mode> on this screen alone, so the gate
+       * counted zero mode controls on the screen the app actually ships and could not press Send. */
+      b.setAttribute('data-row', 'mode-' + m);
       b.setAttribute('aria-pressed', m === current ? 'true' : 'false');
       var ic = el('span'); ic.innerHTML = SHAPE[m];
       b.appendChild(ic);

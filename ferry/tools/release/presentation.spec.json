@@ -7,9 +7,9 @@
     {
      "kind": "order",
      "controls": [
-      "[data-row=\"pill-files\"]",
-      "[data-row=\"pill-receive\"]",
-      "[data-row=\"pill-send\"]"
+      "[data-row=\"mode-files\"]",
+      "[data-row=\"mode-receive\"]",
+      "[data-row=\"mode-send\"]"
      ]
     },
     {
@@ -27,9 +27,9 @@
     {
      "kind": "round",
      "controls": [
-      "[data-row=\"pill-files\"]",
-      "[data-row=\"pill-receive\"]",
-      "[data-row=\"pill-send\"]"
+      "[data-row=\"mode-files\"]",
+      "[data-row=\"mode-receive\"]",
+      "[data-row=\"mode-send\"]"
      ]
     },
     {
@@ -52,9 +52,9 @@
     {
      "kind": "order",
      "controls": [
-      "[data-row=\"pill-files\"]",
-      "[data-row=\"pill-receive\"]",
-      "[data-row=\"pill-send\"]"
+      "[data-row=\"mode-files\"]",
+      "[data-row=\"mode-receive\"]",
+      "[data-row=\"mode-send\"]"
      ]
     },
     {
@@ -72,9 +72,9 @@
     {
      "kind": "round",
      "controls": [
-      "[data-row=\"pill-files\"]",
-      "[data-row=\"pill-receive\"]",
-      "[data-row=\"pill-send\"]"
+      "[data-row=\"mode-files\"]",
+      "[data-row=\"mode-receive\"]",
+      "[data-row=\"mode-send\"]"
      ]
     },
     {
@@ -104,9 +104,9 @@
     {
      "kind": "order",
      "controls": [
-      "[data-row=\"pill-files\"]",
-      "[data-row=\"pill-receive\"]",
-      "[data-row=\"pill-send\"]"
+      "[data-row=\"mode-files\"]",
+      "[data-row=\"mode-receive\"]",
+      "[data-row=\"mode-send\"]"
      ]
     },
     {
@@ -124,9 +124,9 @@
     {
      "kind": "round",
      "controls": [
-      "[data-row=\"pill-files\"]",
-      "[data-row=\"pill-receive\"]",
-      "[data-row=\"pill-send\"]"
+      "[data-row=\"mode-files\"]",
+      "[data-row=\"mode-receive\"]",
+      "[data-row=\"mode-send\"]"
      ]
     },
     {
@@ -149,9 +149,9 @@
     {
      "kind": "order",
      "controls": [
-      "[data-row=\"pill-files\"]",
-      "[data-row=\"pill-receive\"]",
-      "[data-row=\"pill-send\"]"
+      "[data-row=\"mode-files\"]",
+      "[data-row=\"mode-receive\"]",
+      "[data-row=\"mode-send\"]"
      ]
     },
     {
@@ -169,9 +169,9 @@
     {
      "kind": "round",
      "controls": [
-      "[data-row=\"pill-files\"]",
-      "[data-row=\"pill-receive\"]",
-      "[data-row=\"pill-send\"]"
+      "[data-row=\"mode-files\"]",
+      "[data-row=\"mode-receive\"]",
+      "[data-row=\"mode-send\"]"
      ]
     },
     {
@@ -186,9 +186,9 @@
     {
      "kind": "equalWidth",
      "controls": [
-      "[data-row=\"pill-files\"]",
-      "[data-row=\"pill-receive\"]",
-      "[data-row=\"pill-send\"]"
+      "[data-row=\"mode-files\"]",
+      "[data-row=\"mode-receive\"]",
+      "[data-row=\"mode-send\"]"
      ],
      "tolerance": 1
     },
@@ -203,9 +203,9 @@
     {
      "kind": "order",
      "controls": [
-      "[data-row=\"pill-files\"]",
-      "[data-row=\"pill-receive\"]",
-      "[data-row=\"pill-send\"]"
+      "[data-row=\"mode-files\"]",
+      "[data-row=\"mode-receive\"]",
+      "[data-row=\"mode-send\"]"
      ]
     },
     {
@@ -223,9 +223,9 @@
     {
      "kind": "round",
      "controls": [
-      "[data-row=\"pill-files\"]",
-      "[data-row=\"pill-receive\"]",
-      "[data-row=\"pill-send\"]"
+      "[data-row=\"mode-files\"]",
+      "[data-row=\"mode-receive\"]",
+      "[data-row=\"mode-send\"]"
      ]
     },
     {
@@ -240,9 +240,9 @@
     {
      "kind": "equalWidth",
      "controls": [
-      "[data-row=\"pill-files\"]",
-      "[data-row=\"pill-receive\"]",
-      "[data-row=\"pill-send\"]"
+      "[data-row=\"mode-files\"]",
+      "[data-row=\"mode-receive\"]",
+      "[data-row=\"mode-send\"]"
      ],
      "tolerance": 1
     },
@@ -264,9 +264,9 @@
     {
      "kind": "order",
      "controls": [
-      "[data-row=\"pill-files\"]",
-      "[data-row=\"pill-receive\"]",
-      "[data-row=\"pill-send\"]"
+      "[data-row=\"mode-files\"]",
+      "[data-row=\"mode-receive\"]",
+      "[data-row=\"mode-send\"]"
      ]
     },
     {
@@ -284,9 +284,9 @@
     {
      "kind": "round",
      "controls": [
-      "[data-row=\"pill-files\"]",
-      "[data-row=\"pill-receive\"]",
-      "[data-row=\"pill-send\"]"
+      "[data-row=\"mode-files\"]",
+      "[data-row=\"mode-receive\"]",
+      "[data-row=\"mode-send\"]"
      ]
     },
     {
@@ -301,9 +301,9 @@
     {
      "kind": "equalWidth",
      "controls": [
-      "[data-row=\"pill-files\"]",
-      "[data-row=\"pill-receive\"]",
-      "[data-row=\"pill-send\"]"
+      "[data-row=\"mode-files\"]",
+      "[data-row=\"mode-receive\"]",
+      "[data-row=\"mode-send\"]"
      ],
      "tolerance": 1
     },
