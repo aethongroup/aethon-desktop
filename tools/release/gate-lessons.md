@@ -5997,3 +5997,33 @@ it was pointed at.
 Both are fixed: the release list is read page by page and an empty read is COULD-NOT-MEASURE, the age has two
 named sources (git when a version file is given, otherwise the served document's own `source_commit`), and the
 default version file is gone.
+
+## A cache-buster may not change the answer, and a refusal is not an empty answer (2026-12-23)
+
+Two rules from one false green, and they are the pair that cost the most tonight. `pin-guard` went green on a
+retired row whose `/sha256` still served the old digest, and it went green because of two faults that each look
+harmless alone.
+
+The reader appended a cache-buster to every URL: `?cb=<epoch>`. On the live host, `/sha256/alhayat/android`
+answers 200 with the digest, and the same path with any query string answers 404. So the document that was there
+read as nothing. Live products answer 200 to both forms; only the retired path 404s on a query, which is exactly
+the path whose "nothing" answer is the one the rule wants.
+
+Then the read's exception was recorded as an empty string. On a retired row, "answers nothing" is the correct
+answer, so a read that failed became a pass. The one document that cannot disagree with itself was the one
+nobody looked at.
+
+The rules, and they belong in every checker that reads a served document:
+
+- **A cache-buster may not change the answer.** If the busted URL 404s and the bare URL answers, the bare
+  URL's answer is the answer. A query string is a request for freshness, never a different resource.
+- **A refusal is not an empty answer.** An unreadable document is COULD-NOT-MEASURE, never "nothing". Keep the
+  three states three: proven, unread, absent. Where "absent" is a passing answer, an unread that is recorded as
+  absent is a false green by construction.
+- **Time the read, not the log.** The same row's digest route on the Worker answered 502 twice and then hung for
+  twelve seconds with zero bytes while a live product answered in 0.49 s in the same minute. A route that hangs
+  has no answer, and only a duration shows it; a log line saying "no digest" reads identically to a route that
+  said none.
+
+Which route belongs to which layer is written down in `route-layers.md`, so a checker author can see whether the
+question they are asking belongs to `/version` or to `/sha256` before they write the reader.
