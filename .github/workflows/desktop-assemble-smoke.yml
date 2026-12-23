@@ -85,6 +85,11 @@ jobs:
           # the controls: a renamed button fails here instead of turning into a proof that cannot
           # press and a red that reads like a product that cannot update (2026-12-21).
           node tools/desktop/proof/update-press.test.mjs
+          # The sweep takes its pairs as an input, so the rule that decides which pair is honest lives in
+          # tools/desktop/proof/pick-pair.mjs: the from-build is the newest published build below the
+          # version the feed names, never the feed's number minus one. 2026-12-23: the feed named 1.5.80
+          # while 1.5.81 was already published, and that pair would have gone red for the feed moving.
+          node tools/desktop/proof/pick-pair.test.mjs
           # The fixes that live inside a file somebody may replace wholesale, each held by a marker
           # with the commit that introduced it. On 2026-12-22 cd77c6f19 replaced the whole of
           # windows-self-update-proof.yml for a CSS lift and took the exit-by-name fix with it; the

@@ -93,6 +93,37 @@ jobs:
           # job existed.
           printf 'matrix=%s\n' "$(printf '%s' "$M" | jq -c '{include: .}')" >> "$GITHUB_OUTPUT"
           echo "sweeping exactly the pairs it was given: $(printf '%s' "$M" | jq -r '[.[] | "\(.label) \(.from_version) -> \(.to_version)"] | join(", ")')"
+      - uses: actions/checkout@v4
+      - name: Refuse a pair the feed has left behind, or one that skips a newer cut
+        # THE FROM-BUILD IS THE NEWEST PUBLISHED BUILD BELOW THE VERSION THE FEED NAMES. It is never the
+        # feed's number minus one, and this is decided here rather than by whoever dispatches the run.
+        # On 2026-12-23 Room cut 1.5.79, 1.5.80 and 1.5.81 inside 95 minutes while the feed generates
+        # about every 30, so at 07:24Z the feed named 1.5.80 with 1.5.81 already published. The pair the
+        # two numbers suggest, 1.5.79 -> 1.5.80, would have been refused by its own feed precondition, or
+        # come back red because the app was offered 1.5.81 while the row expected 1.5.80. A red caused by
+        # the feed's own lag teaches nothing and costs a run. Main, 2026-12-23: put it in the sweep as the
+        # rule, and add the case to its tests (tools/desktop/proof/pick-pair.test.mjs).
+        env:
+          PAIRS: ${{ inputs.pairs }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          N=$(printf '%s' "$PAIRS" | jq 'length')
+          rc=0
+          for i in $(seq 0 $((N - 1))); do
+            FAMILY=$(printf '%s' "$PAIRS" | jq -r ".[$i].family")
+            FROM=$(printf '%s' "$PAIRS" | jq -r ".[$i].from_version")
+            TO=$(printf '%s' "$PAIRS" | jq -r ".[$i].to_version")
+            echo "--- $FAMILY $FROM -> $TO"
+            if ! node tools/desktop/proof/pick-pair.mjs --family "$FAMILY" --from "$FROM" --to "$TO"; then
+              rc=1
+            fi
+          done
+          if [ "$rc" -ne 0 ]; then
+            echo "FAIL: at least one pair is not the pair the feed serves, so this run swept nothing."
+            echo "      COULD-NOT-RUN, not a product result: no proof was dispatched for the pairs named above."
+          fi
+          exit "$rc"
 
   sweep:
     needs: plan

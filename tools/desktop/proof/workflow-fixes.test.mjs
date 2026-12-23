@@ -133,6 +133,24 @@ const read = (rel) => {
           : 'the rename runs after the file is picked, which is the same defect in a new place');
 }
 
+// N. The sweep refuses a pair the feed has left behind.
+//    Added 2026-12-23 after main asked for the rule to live in the sweep rather than in one agent's
+//    judgement on one dispatch. Room cut 1.5.79, 1.5.80 and 1.5.81 inside 95 minutes while the feed
+//    generates about every 30, so the feed named 1.5.80 with 1.5.81 already published; proving
+//    1.5.79 -> 1.5.80 would have come back red for the feed moving, not for the product failing.
+{
+  const rel = '.github/workflows/windows-updater-sweep.yml';
+  const s2 = read(rel);
+  const marker = 'Refuse a pair the feed has left behind, or one that skips a newer cut';
+  const at = s2 ? s2.indexOf(marker) : -1;
+  const body = at >= 0 ? s2.slice(at, at + 2000) : '';
+  ok(rel + ' - the sweep refuses a pair the feed has left behind (2026-12-23)',
+    at >= 0 && /pick-pair\.mjs/.test(body) && /exit "\$rc"/.test(body),
+    at < 0
+      ? 'the rule step is gone: the sweep will sweep whatever pair it is handed, including one the feed has already left behind'
+      : 'the step is there but no longer runs pick-pair.mjs or no longer fails on its refusal');
+}
+
 if (failures) {
   console.log('\n' + failures + ' fix(es) are gone from the tree. Each line above names the commit that put it there and why it exists; restore it rather than deleting the check.');
   process.exit(1);
