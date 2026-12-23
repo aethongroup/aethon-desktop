@@ -117,10 +117,13 @@ fi
 [ -n "$REPO" ] || fail "this script cannot tell which repository to ask, and without one the gate would be dispatched nowhere"
 
 [ -n "${BUILD_RUN_ID:-}" ] || fail "this step has no run id to hand the gate, so the gate could not know which APK to fetch"
+# APK is only set later, once the artifact is found, so a run handed an empty version used to abort here with
+# "APK: unbound variable" under set -u - the by-hand entry (cortex-gate-verdict.yml) with version left empty hit it
+# on 2026-12-23 (run 51460629292) and reported it as the gate refusing, which it never reached.
 if [ -z "${VERSION:-}" ]; then
-  VERSION=$(basename "$APK" | sed -n 's/^CORTEX-Android-\(.*\)-release\.apk$/\1/p' || true)
+  VERSION=$(basename "${APK:-}" | sed -n 's/^CORTEX-Android-\(.*\)-release\.apk$/\1/p' || true)
 fi
-[ -n "${VERSION:-}" ] || fail "the version resolved to nothing: inputs.version was empty and the APK name '$APK' does not carry one, so the gate would compare an update against no version"
+[ -n "${VERSION:-}" ] || fail "the version resolved to nothing: inputs.version was empty and the APK name '${APK:-no APK named yet}' does not carry one, so the gate would compare an update against no version"
 [ -n "${ARTIFACT:-}" ] || fail "the artifact name resolved to nothing, so the gate would fetch no binary"
 # THE LIST IS READ MORE THAN ONCE. Run 49560311090 uploaded cortex-plain-android--release and this step
 # asked for the list a second later: the API answered with only the other artifact, the step refused with
