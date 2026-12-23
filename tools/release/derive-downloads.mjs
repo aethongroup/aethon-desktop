@@ -1588,29 +1588,45 @@ if (process.argv.includes('--self-test')) {
     if (staleComparisons([{ lastMeasured: null }], nowMs, 24).length !== 1) failures.push('a carried comparison with no date was treated as fresh, which is the way to never look again');
   }
 
-  // A web row's version comes from its bytes, never from the live app. The case that makes it fail is the
-  // one that happened on 2026-12-17: an app at 1.0.45 and a zip carrying 1.0.37.
+  // A WEB ROW'S VERSION COMES FROM ITS TAG OR ITS FILE NAME, NEVER FROM ITS BYTES. main's rule, 2026-12-23
+  // 16:49, replacing the 2026-12-17 rule that made the zip's number the row's: a number nothing else in the
+  // product agrees with reads as a release that exists. Both directions are tested, because a rule that only
+  // ever blanks a row is as wrong as one that never does.
   {
-    const mislabelled = webRowVersion({ assetV: '1.0.37', declared: '1.0.45', fromAsset: { ok: true }, file: 'forge-web-x.zip' });
-    if (mislabelled.version !== '1.0.37') {
-      failures.push('a row whose bytes carry 1.0.37 while the app reports 1.0.45 stated ' + JSON.stringify(mislabelled.version) + ', so the row still promises a version its file does not carry');
+    const named = webRowVersion({ assetV: '1.0.37', declared: '1.0.45', fromAsset: { ok: true },
+                                  file: 'forge-web-1.0.37.zip', tag: 'forge-web-v1.0.37' });
+    if (named.version !== '1.0.37') {
+      failures.push('a row whose tag carries 1.0.37 did not state it: ' + JSON.stringify(named));
     }
-    if (!/carries 1\.0\.37; the live app reports 1\.0\.45/.test(String(mislabelled.versionNote))) {
-      failures.push('the disagreement was not recorded on the row: ' + JSON.stringify(mislabelled.versionNote));
+    if (!String(named.versionSource).startsWith('tag:')) {
+      failures.push('a row named by its tag did not credit the tag: ' + JSON.stringify(named.versionSource));
     }
-    if (!String(mislabelled.versionSource).startsWith('asset:')) {
-      failures.push('the row credited the app as its version source while stating the asset number: ' + JSON.stringify(mislabelled.versionSource));
+    // THE PRISM SHAPE: the tag and the file carry no version, and the bytes carry one nothing else agrees with.
+    const unnamed = webRowVersion({ assetV: '1.0.156', declared: '1.0.155', fromAsset: { ok: true },
+                                    file: 'prism-vaadcf95-web.zip', tag: 'prism-web-vaadcf95' });
+    if (unnamed.version !== 'unknown') {
+      failures.push('a row whose name carries no version stated ' + JSON.stringify(unnamed.version)
+        + ' - the number came from its bytes, which is the prism case');
     }
-    const unreadable = webRowVersion({ assetV: null, declared: '1.0.45', fromAsset: { ok: false, why: 'the zip answered 404' }, file: 'x.zip' });
-    if (unreadable.version !== null) {
-      failures.push('a row whose zip could not be read fell back to the app and stated ' + JSON.stringify(unreadable.version));
+    if (!/tag \(prism-web-vaadcf95\) nor the file/.test(String(unnamed.versionNote))
+        || !/zip declares 1\.0\.156/.test(String(unnamed.versionNote))
+        || !/app reports 1\.0\.155/.test(String(unnamed.versionNote))) {
+      failures.push('an unnamed row did not record both numbers and the reason: ' + JSON.stringify(unnamed.versionNote));
     }
-    if (!/may not state a version its bytes do not carry/.test(String(unreadable.versionNote))) {
+    const unreadable = webRowVersion({ assetV: null, declared: '1.0.45',
+                                       fromAsset: { ok: false, why: 'the zip answered 404' },
+                                       file: 'x.zip', tag: 'x-v1' });
+    if (unreadable.version !== 'unknown') {
+      failures.push('a row whose zip could not be read stated ' + JSON.stringify(unreadable.version)
+        + ' - it must state none rather than fall back to the app');
+    }
+    if (!/could not be read: the zip answered 404/.test(String(unreadable.versionNote))) {
       failures.push('an unreadable zip was not explained on the row: ' + JSON.stringify(unreadable.versionNote));
     }
-    const agreeing = webRowVersion({ assetV: '1.12.29', declared: '1.12.29', fromAsset: { ok: true }, file: 'eon.zip' });
+    const agreeing = webRowVersion({ assetV: '1.12.29', declared: '1.12.29', fromAsset: { ok: true },
+                                     file: 'EON-1.12.29.zip', tag: 'eon-web-v1.12.29' });
     if (agreeing.version !== '1.12.29' || agreeing.versionNote) {
-      failures.push('a row whose app and zip agree did not state the number plainly: ' + JSON.stringify(agreeing));
+      failures.push('a row whose name and bytes agree did not state the number plainly: ' + JSON.stringify(agreeing));
     }
   }
 
@@ -1618,7 +1634,7 @@ if (process.argv.includes('--self-test')) {
     for (const f of failures) console.error('self-test FAIL: ' + f);
     process.exit(1);
   }
-  console.log('self-test: 1.11.9 published after 1.12.11 keeps 1.12.11 and records regression; a changed asset under one tag is reported; a hash tag is unparsed, not guessed; the edge rule is the Worker\'s own Location, and an unpublished route, a redirect with no Location and a Worker that answers another asset each stop the run; a 403 or a network error on the visibility read is not an answer, and is asked again with the token; a cached answer stands in for a read that failed, a repo with neither leaves its rows marked UNKNOWN instead of refusing the page\'s table, the router\'s own table still stops in that state because it has nothing behind it, and a served tree with rows in the feed and no /latest rule still stops when every repo answered that it is not reachable without our token; a platform a newer release left out is marked with that release and its reason, and one published without the waiver is not; the version-parity table matches the router\'s families platform by platform, and parity reports a product at three versions and not one that agrees; every route says which answer it is - build or withheld - and a route with both or neither is refused rather than written; and a store list naming a product the router does not have is refused rather than silently dropping a real one; and a reason that withholds a build the resolver still finds is refused unless it is an override with a sentence and a future review date, so a withdrawn build leaves the feed instead of sitting behind a button that answers 404; and a quarantined run exits 1 when a row is wrong and 3 when the rows could not be measured at all; and a HEAD that could not be made is COULD-NOT-MEASURE - the row is served and the check owed - while a 404 still withholds it; and since the served tree writes /latest as one splat, every build row is asked on its own - a route that answers an older build is a note on the row, a route ahead of it is the feed lagging a release, and a route that answers no redirect is a missing route, and none of the three writes a /latest rule; and a web row states the version its zip carries and not the version the live app reports, a zip that could not be read leaves the row stating no version at all, and an agreeing pair carries no note');
+  console.log('self-test: 1.11.9 published after 1.12.11 keeps 1.12.11 and records regression; a changed asset under one tag is reported; a hash tag is unparsed, not guessed; the edge rule is the Worker\'s own Location, and an unpublished route, a redirect with no Location and a Worker that answers another asset each stop the run; a 403 or a network error on the visibility read is not an answer, and is asked again with the token; a cached answer stands in for a read that failed, a repo with neither leaves its rows marked UNKNOWN instead of refusing the page\'s table, the router\'s own table still stops in that state because it has nothing behind it, and a served tree with rows in the feed and no /latest rule still stops when every repo answered that it is not reachable without our token; a platform a newer release left out is marked with that release and its reason, and one published without the waiver is not; the version-parity table matches the router\'s families platform by platform, and parity reports a product at three versions and not one that agrees; every route says which answer it is - build or withheld - and a route with both or neither is refused rather than written; and a store list naming a product the router does not have is refused rather than silently dropping a real one; and a reason that withholds a build the resolver still finds is refused unless it is an override with a sentence and a future review date, so a withdrawn build leaves the feed instead of sitting behind a button that answers 404; and a quarantined run exits 1 when a row is wrong and 3 when the rows could not be measured at all; and a HEAD that could not be made is COULD-NOT-MEASURE - the row is served and the check owed - while a 404 still withholds it; and since the served tree writes /latest as one splat, every build row is asked on its own - a route that answers an older build is a note on the row, a route ahead of it is the feed lagging a release, and a route that answers no redirect is a missing route, and none of the three writes a /latest rule; and a web row states the version its tag or file name carries, a row whose name carries none states none and records what the zip and the live app claim, and a name and bytes that agree carry no note');
   process.exit(0);
 }
 

@@ -63,6 +63,16 @@ jobs:
             if node --check "$f"; then echo "OK syntax $f"; else echo "SYNTAX FAIL $f"; fail=1; fi
           done < /tmp/changed.txt
           exit $fail
+      - name: The generators' own self-tests
+        # Added 2026-12-23 17:00, after a red this guard let through: a change to webRowVersion broke five
+        # fixtures in derive-downloads --self-test, the dry generation below ran to the end and passed, and
+        # the page job refused the generation. A dry run exercises the code; the self-test is the spec the
+        # code is held to, and both are needed.
+        run: |
+          set -eu
+          node tools/release/derive-downloads.mjs --self-test
+          node tools/release/version-parity.mjs --self-test
+          python3 tools/release/dl-hub-route-check.py --self-test
       - name: A dry generation, because a syntax pass cannot see a binding that is not there
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
