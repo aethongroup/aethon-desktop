@@ -496,34 +496,32 @@ jobs:
           # which deployment is newest, and an unreadable history is COULD-NOT-MEASURE rather than foreign.
           DEPLOYED="${{ steps.id.outputs.id }}"
           LIVEID=$(curl -fsS -H 'cache-control: no-cache' "$BASE/build.json" 2>/dev/null | jq -r '.id // .build // ""' 2>/dev/null || true)
-          if [ "$RC" = "0" ] && [ -n "$LIVEID" ] && [ "$LIVEID" = "$DEPLOYED" ]; then
-            echo "HOST: current - names $DEPLOYED after ${ELAPSED}s"
-            exit 0
-          fi
-          # THE HISTORY READ OWNS ITS OWN WAIT, because it is what decides between "lagging" and "foreign".
+          # THE HISTORY READ OWNS ITS OWN WAIT, because it is what decides between "lagging" and "unknown".
           # Measured 2026-12-23 on run 51264618456: the host poll ran its whole window, the deployment appeared at
           # 06:20:15Z, this read ran at 06:20:18Z - three seconds later - and the project's list did not yet
           # contain it, so a deploy that had just landed was reported "foreign ... a build this run did not make".
-          # The account API now shows that deployment as the newest. A verdict read once, immediately after the
-          # write it judges, is the same coin flip the host poll was fixed for; so this reads until the run's own
-          # tree is newest, or until the short window closes, and only then says foreign.
-          HIST=""; NEWEST=""
+          # The account API now shows that deployment as the newest.
+          #
+          # And a verdict read once, immediately after the write it judges, is the same coin flip the host poll
+          # was fixed for. Run 51290751441 is why the answer changed shape: seven polls over seventy seconds, the
+          # newest deployment was still someone else's, and the step printed "foreign" - a claim about what the
+          # host serves - while the deploy had landed and its documents were verifiable from outside minutes
+          # later. A check that could not see must not publish a verdict about what it did not see, so the three
+          # answers are current, lagging, and could-not-measure, and the last one is exit 3 with what was read.
+          # The rule lives in tools/release/forge-host-verdict.sh, fixtured by
+          # tools/tests/forge-host-verdict-cases.sh, so the sentence is judged with the documents it judges.
+          HIST=/tmp/forge-deployments.json; : > "$HIST"
           for _ in 1 2 3 4 5 6 7; do
-            HIST=$(curl -fsS -H "Authorization: Bearer $(cat "$CLOUDFLARE_API_TOKEN_FILE")" "https://api.cloudflare.com/client/v4/accounts/958e5017e0e74e6858938ea978382ae9/pages/projects/aethonforge/deployments?per_page=20" 2>/dev/null || true)
-            NEWEST=$(printf '%s' "$HIST" | jq -r '.result[0].deployment_trigger.metadata.commit_hash // ""' 2>/dev/null || true)
+            if ! curl -fsS -H "Authorization: Bearer $(cat "$CLOUDFLARE_API_TOKEN_FILE")" "https://api.cloudflare.com/client/v4/accounts/958e5017e0e74e6858938ea978382ae9/pages/projects/aethonforge/deployments?per_page=20" -o "$HIST" 2>/dev/null; then
+              : > "$HIST"
+            fi
+            NEWEST=$(jq -r '.result[0].deployment_trigger.metadata.commit_hash // ""' "$HIST" 2>/dev/null || true)
             [ "$NEWEST" = "${{ steps.forge.outputs.sha }}" ] && break
             sleep 10
           done
-          if [ -z "$NEWEST" ]; then
-            echo "COULD-NOT-MEASURE: the host names ${LIVEID:-<nothing>} and this run deployed $DEPLOYED, and the project's deployment history could not be read, so whether the host is lagging or serving someone else's build is unknown (exit 3)."
-            exit 3
-          fi
-          if [ "$NEWEST" = "${{ steps.forge.outputs.sha }}" ]; then
-            echo "HOST: lagging ${ELAPSED}s - still names ${LIVEID:-<nothing>}, this run deployed $DEPLOYED. This run's deployment is the newest on the project, so the edge has not caught up. Not a failure; the record of this deploy is the pair of ids."
-            exit 0
-          fi
-          echo "HOST: foreign - names ${LIVEID:-<nothing>}; this run deployed $DEPLOYED from tree ${{ steps.forge.outputs.sha }}, and the newest deployment on this project is ${NEWEST} - a build this run did not make, so another deploy won the race."
-          exit 1
+          bash "$GITHUB_WORKSPACE/tools/release/forge-host-verdict.sh" \
+            --live-id "$LIVEID" --deployed "$DEPLOYED" --commit "${{ steps.forge.outputs.sha }}" \
+            --history "$HIST" --elapsed "$ELAPSED"
 
       - name: The deployment serves the bytes that were named, and its API answers
         if: inputs.publish == 'true'

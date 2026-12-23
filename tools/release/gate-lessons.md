@@ -6108,3 +6108,28 @@ The rule: a force-update has to be judged on two things, not one. The tree survi
 and a green build after a rewrite proves only the first. If the rewrite is unavoidable, the changes it orphans need
 their own record - a note naming the original commits and what they did - or the same class of work will be
 rediscovered and redone as if it had never happened.
+
+## A check that cannot read must not publish a verdict about what it did not read (2026-12-23)
+
+Three reds in one morning, none of them a thing that was wrong.
+
+FORGE site deploy run 51290751441 published, then failed its readback: the step's own comment says a verdict
+read once, immediately after the write it judges, is a coin flip - and then it read the deployment history
+seven times over seventy seconds and, when the newest deployment was still someone else's, printed "foreign -
+a build this run did not make". The deploy had landed; the served documents were verifiable from outside
+minutes later. The sentence was a claim about the world, made from a read that did not cover it.
+
+The hub pin check (run 51290253938) called a six-commit lag "ahead: 6 ahead, 0 behind", because it read
+GitHub's compare document from the pin's side when the document is written from main's side. Every case was
+inverted, and it read every field correctly while meaning the opposite.
+
+The pre-push gate scored three rules red with "this change broke it" on a push that changed one line of a pin
+file: the rule lines carry a scope directory, the commands were run from inside it, and rc=127 - command not
+found - was reported as a broken rule. The commands pass at the repo root in both the pushed tree and a clean
+main worktree.
+
+  a check has three answers, not two: it passed, it failed, or it could not see. The third is its own exit
+  code and its own words, and it never borrows the words of the other two. "The host serves something else"
+  is a fact about a read that covered the host; "the newest deployment is not mine" is not that fact. Name
+  what was read, how long it waited, and what remains unknown - a reader can act on that, and nobody learns
+  to ignore a red that was only a blindfold.
