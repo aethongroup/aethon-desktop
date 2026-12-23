@@ -143,8 +143,17 @@ def counts(surveyed):
 def report():
     s = survey()
     c = counts(s)
+    t = totals()
     total = sum(n for jobs in c.values() for n in jobs.values())
-    print('%d workflow(s), %d job(s), %d suite step(s) a red suite above can hide' %
+    # BOTH DENOMINATORS, SAID OUT LOUD. This printed only the first one - "86 workflow(s), 99 job(s), 279
+    # suite step(s)" - and read as the size of the fleet, which it is not: 86 is the workflows that HAVE a
+    # hidden suite, out of the 219 that have any suite step. Measured 2026-12-23, that reading made a number
+    # whose denominator had tripled look like a number that had not moved. The scope and both counts are
+    # printed together now, so the next reader does not have to reconstruct which one they are looking at.
+    print('scope: %s' % os.path.relpath(WF, ROOT))
+    print('the fleet: %d workflow(s) with any suite step, %d job(s), %d suite step(s)' %
+          (len(t), sum(len(j) for j in t.values()), sum(n for j in t.values() for n in j.values())))
+    print('of those, %d workflow(s) and %d job(s) hide %d suite step(s) behind a red suite above them' %
           (len(c), sum(len(j) for j in c.values()), total))
     for wf, jobs in sorted(c.items(), key=lambda kv: -sum(kv[1].values())):
         print('%3d  %s' % (sum(jobs.values()), wf))
