@@ -55,7 +55,12 @@ jobs:
           # run prints would then move as releases age in and out of the window, which is a number that
           # cannot be trusted to only shrink. The loop ends on a short page, with a ceiling so a host that
           # always answers a full page cannot spin here forever.
-          for page in $(seq 1 12); do
+          # THE CEILING WAS THE BUG. Measured 2026-12-23: the repository holds 1,940 releases, so twelve pages
+          # ended 740 releases before the end of the history and the oldest were never judged - and the count of
+          # historical bodies could then only be read as "this many are missing", never as "this is all of them".
+          # The loop still ends on a short page; the ceiling is now far above the repository's size so that a
+          # short page, not the ceiling, is what ends the read.
+          for page in $(seq 1 40); do
             gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100&page=$page" > /tmp/page.json || {
               echo "COULD-NOT-RUN: the release list did not answer on page $page"; exit 3; }
             n=$(jq 'length' /tmp/page.json)
