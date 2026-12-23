@@ -71,7 +71,7 @@ export const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
 
 function args(argv) {
   const o = {
-    base: '', root: '.', prefix: '', manifest: '', changedSince: '', commit: '', commitFrom: '',
+    base: '', root: '.', prefix: '', manifest: '', changedSince: '', commit: '', commitFroms: [],
     all: false, excludes: [], wait: 120, interval: 10, json: false, selfTest: false, quiet: false,
   };
   for (let i = 0; i < argv.length; i += 1) {
@@ -87,7 +87,7 @@ function args(argv) {
     else if (a === '--manifest') o.manifest = val();
     else if (a === '--changed-since') o.changedSince = val();
     else if (a === '--commit') o.commit = val();
-    else if (a === '--commit-from') o.commitFrom = val();
+    else if (a === '--commit-from') o.commitFroms.push(val());
     else if (a === '--exclude') o.excludes.push(val().replace(/^\/+/, ''));
     else if (a === '--wait') o.wait = Number(val());
     else if (a === '--interval') o.interval = Number(val());
@@ -167,18 +167,24 @@ function git(root, argv) {
 async function reference(o, say) {
   let commit = o.commit;
   let source = '--commit';
-  if (!commit && o.commitFrom) {
-    const r = await readJson(o.commitFrom);
-    if (!r.ok) return { ok: false, why: `${o.commitFrom} could not be read (${r.why}), so the commit the site says it deployed is unknown` };
-    /* Every spelling the fleet's documents actually use: CORTEX and LUCID write `commit`, IDENT and PRISM
-       write `source_commit`, and a document that carries one of them has named the commit it was published
-       from. Read here rather than in four callers, so a product cannot look like it names none because its
-       writer chose a different key. */
-    commit = String(r.doc.commit || r.doc.source_commit || r.doc.sourceCommit || r.doc.git_commit
-      || r.doc.sha || r.doc.head || '');
-    source = o.commitFrom;
+  /* Every spelling the fleet's documents actually use - CORTEX and LUCID write `commit`, IDENT, PRISM and
+     FORGE write `source_commit` - AND more than one document may be named, because a product may put the
+     field in either. Measured 2026-12-23: FORGE's version.json carries source_commit while its build.json
+     carries only a build id, and CORTEX's build.json carries commit while its version.json does not. A reader
+     that took one document with one key list reported both as naming none; the fault was the reader's. */
+  const froms = o.commitFroms || (o.commitFrom ? [o.commitFrom] : []);
+  if (!commit && froms.length) {
+    const misses = [];
+    for (const url of froms) {
+      const r = await readJson(url);
+      if (!r.ok) { misses.push(`${url}: ${r.why}`); continue; }
+      const found = String(r.doc.commit || r.doc.source_commit || r.doc.sourceCommit || r.doc.git_commit
+        || r.doc.sha || r.doc.head || '');
+      if (found) { commit = found; source = url; break; }
+      misses.push(`${url} names no commit`);
+    }
     if (!commit) {
-      say(`REFERENCE: ${o.commitFrom} names no commit, so the reference is the tree this run checked out (${o.root}${o.prefix ? `/${o.prefix}` : ''}) - the site cannot say which commit it published`);
+      say(`REFERENCE: none of the site's documents names a commit (${misses.join('; ')}), so the reference is the tree this run checked out (${o.root}${o.prefix ? `/${o.prefix}` : ''}) - the site cannot say which commit it published`);
       return { ok: true, kind: 'tree' };
     }
   }
@@ -578,6 +584,15 @@ async function selfTest() {
   /* 13. a build.json that names no commit is named as such, and the checkout is the reference. */
   served.set('build.json', JSON.stringify({ product: 'x', stamp: 'v1' }));
   await expect('a build.json with no commit says so and falls back to the checkout, named', ['--base', base, '--commit-from', buildUrl, '--all', '--exclude', 'build.json', '--exclude', 'gone.js'], 1, 'names no commit');
+
+  /* 13b. a product may name its commit in either document: the first that names one wins, and the reader
+         does not stop at a document that carries only a build id. Measured on FORGE, whose version.json has
+         source_commit and whose build.json has none. */
+  served.set('stampless.json', JSON.stringify({ product: 'x', build: 'v1234567' }));
+  served.set('build.json', JSON.stringify({ product: 'x', source_commit: deployed }));
+  await expect('the first document naming a commit wins, so a build-id-only document does not hide it',
+    ['--base', base, '--commit-from', `${base}/stampless.json`, '--commit-from', `${base}/build.json`,
+     '--all', '--exclude', 'build.json', '--exclude', 'stampless.json', '--exclude', 'gone.js'], 0, 'REFERENCE: commit');
 
   /* 14. a reference commit this clone does not have cannot be read, and that is not a pass. */
   await expect('a reference commit the clone does not have is CANNOT MEASURE (3)', ['--base', base, '--commit', '0'.repeat(40), '--all'], 3, 'is not in the clone');
