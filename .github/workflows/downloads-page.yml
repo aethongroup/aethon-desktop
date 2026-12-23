@@ -3821,6 +3821,16 @@ jobs:
               echo "FAIL: the page job found nothing to deploy but could not read which generation the edge serves, so there is no evidence that this run matched it."
               exit 1
             fi
+            # A QUIET GREEN IS NOT EVIDENCE ABOUT THE VERSION DOCUMENTS. The check that compares the feed's rows
+            # with the Worker's /version documents lives in the deploy job, so a run that deployed nothing never
+            # made it. Measured 2026-12-23 on run 51206107088: every job green, the deploy job skipped, and that
+            # check absent from the whole run - while the lane's open question was whether the 429 fix (ec1e6ad)
+            # works. A reader can take such a green for proof of that fix. It proves the generation, not the fix.
+            # So the run says it in its own summary, where the colour is read, and not only in a report.
+            {
+              echo
+              echo "**Not measured by this run:** the version documents the feed describes. That check runs inside the deploy job, and this run deployed nothing, so the feed's rows were never compared with the Worker's /version documents here. The green above is a statement about this generation, not about those documents, and not about any fix to the check that reads them."
+            } >> "$GITHUB_STEP_SUMMARY"
             echo "green: generation ${{ github.sha }} matched the generation the edge already serves (${{ needs.page.outputs.live }}), so the page had nothing to publish and the site job was skipped - a quiet run that found nothing, not a run that did not try"
             exit 0
           fi
