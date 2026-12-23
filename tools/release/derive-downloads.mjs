@@ -4619,29 +4619,12 @@ newest.sort((a, b) => a.product.localeCompare(b.product) || a.platform.localeCom
 // the desk tag), and a number that contradicts the page is the fault this check exists to catch.
 const parityRows = Object.fromEntries(Object.entries(all).map(([k, v]) => [k, (v && v.platforms) || {}]));
 const parity = parityFromRows(parityRows);
-/* A PRODUCT THAT MOVED MUST NOT LAND SPLIT. The count above stays a fact; this is the narrower gate, and
-   the rule and its reasons live in version-parity.mjs and version-parity-known-red.json. A product that
-   did not move is not this generation's problem, and the products that were already split are named so
-   the rule could land on a feed that is honest about its own state. */
-{
-  const { movedSplitFailures } = await import('./version-parity.mjs');
-  let knownRed = { products: {} };
-  try { knownRed = JSON.parse(readFileSync(new URL('./version-parity-known-red.json', import.meta.url), 'utf8')); }
-  catch (e) { throw new Error(`the known-red list could not be read (${e.message}), so whether a product moved and landed split was not measured - refusing to publish a generation whose parity gate could not run`); }
-  const prevProducts = Object.fromEntries(Object.entries((previousFeed && previousFeed.products) || {}).map(([k, v]) => [k, (v && v.platforms) || {}]));
 
-// An instrument that measures nothing and reports zero is the fault this whole check exists to catch, so a
-// run that fed it products and got none back stops rather than publishing a clean count over an empty read.
-if (parity.products_checked === 0 && Object.keys(parityRows).length > 0) {
-  throw new Error(`version parity read no platform row out of ${Object.keys(parityRows).length} product(s), so its count would say nothing - refusing to publish a number that measured nothing`);
-}
-for (const pr of parity.problems) {
-  console.log(`version parity: ${pr.product} carries ${pr.versions.length} versions: ${pr.platforms}`);
-  for (const r of pr.lagging) {
-    console.log(`  ${pr.product}/${r.os} is on ${r.version}: ${r.held ? `held for ${r.held}, so the release says why` : 'no held marker, so nothing says why'}`);
-  }
-}
-console.log(`version parity: ${parity.count} of ${parity.products_checked} product(s) carry more than one version, ${parity.unexplained_count} of them with a platform behind and no held marker saying why`);
+/* A FUNCTION, NOT A BLOCK-SCOPED DECLARATION. It was first written inside the block below and called from
+   module scope, and on 2026-12-23 that shipped as "ReferenceError: attachRetiredRecord is not defined" at
+   line 4986 - the decide job died in 79 seconds, every other job was skipped, and no generation, deploy or
+   router change happened until it was reverted. node --check cannot see it: the file parses, the binding
+   is just not there at the call. It is defined at module scope now, before the first reader. */
 /* A RETIRED PRODUCT'S ROWS ARE A FROZEN RECORD, NOT LIVE WORK, and the count has to say so where it is read.
    Measured 2026-12-23: alhayat is retired end to end - every one of its rows is state retired, retired_of
    alhayat-room - so its remaining mac rows are the last builds a family that has a successor ever published.
@@ -4671,6 +4654,30 @@ function attachRetiredRecord(parity, all) {
       + ' - their rows are the last builds the family published and nobody opens a lane to close them');
   }
 }
+
+/* A PRODUCT THAT MOVED MUST NOT LAND SPLIT. The count above stays a fact; this is the narrower gate, and
+   the rule and its reasons live in version-parity.mjs and version-parity-known-red.json. A product that
+   did not move is not this generation's problem, and the products that were already split are named so
+   the rule could land on a feed that is honest about its own state. */
+{
+  const { movedSplitFailures } = await import('./version-parity.mjs');
+  let knownRed = { products: {} };
+  try { knownRed = JSON.parse(readFileSync(new URL('./version-parity-known-red.json', import.meta.url), 'utf8')); }
+  catch (e) { throw new Error(`the known-red list could not be read (${e.message}), so whether a product moved and landed split was not measured - refusing to publish a generation whose parity gate could not run`); }
+  const prevProducts = Object.fromEntries(Object.entries((previousFeed && previousFeed.products) || {}).map(([k, v]) => [k, (v && v.platforms) || {}]));
+
+// An instrument that measures nothing and reports zero is the fault this whole check exists to catch, so a
+// run that fed it products and got none back stops rather than publishing a clean count over an empty read.
+if (parity.products_checked === 0 && Object.keys(parityRows).length > 0) {
+  throw new Error(`version parity read no platform row out of ${Object.keys(parityRows).length} product(s), so its count would say nothing - refusing to publish a number that measured nothing`);
+}
+for (const pr of parity.problems) {
+  console.log(`version parity: ${pr.product} carries ${pr.versions.length} versions: ${pr.platforms}`);
+  for (const r of pr.lagging) {
+    console.log(`  ${pr.product}/${r.os} is on ${r.version}: ${r.held ? `held for ${r.held}, so the release says why` : 'no held marker, so nothing says why'}`);
+  }
+}
+console.log(`version parity: ${parity.count} of ${parity.products_checked} product(s) carry more than one version, ${parity.unexplained_count} of them with a platform behind and no held marker saying why`);
 
 /* THE GATE RUNS AFTER THE DIAGNOSTICS, so a reader sees every product that is split before the run refuses. */
   /* THE NUMBER THAT MUST REACH ZERO. Every product split today has the same shape: every desktop platform on
