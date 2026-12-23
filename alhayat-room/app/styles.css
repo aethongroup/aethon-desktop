@@ -1509,6 +1509,11 @@ html[data-theme="light"] .ws .ws-out pre{background:#F7FAFE}
   background:transparent !important; border:0 !important; box-shadow:none !important;
   color:var(--accent) !important; padding:8px 2px !important; font-weight:800;
 }
+/* THE UPDATE ROW'S ACTION IN THE DAY THEME. Measured 2026-12-23 with the light theme forced: «تحديث» was accent mint
+   on the light banner at 1.30:1 - the one text pair in the whole light theme under 4.5, and it is the row's only
+   control. The accent as ink only works on a dark surface; on the light one the ink is the darker accent, which is
+   the same colour read at a lightness the surface can carry. */
+html[data-theme="light"] .banner .go, html[data-theme="light"] [data-btns="5"] .banner .go{color:var(--accent-strong) !important}
 
 /* a finished lesson's tick, in the row's own tile: neutral, because the accent on this screen is the one action */
 .srow .ic.done-ic{background:transparent;border:1px solid var(--line);color:var(--txt-55);font-size:13px}
