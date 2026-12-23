@@ -224,6 +224,22 @@ jobs:
           # was a release behind while being perfectly consistent with the feed it actually served.
           # Freshness is its own step now, judged on its own clock.
           curl -fsS --max-time 20 "$SITE/versions.json" -o /tmp/site-feed.json
+
+          # A SPENT ALLOWANCE IS NOT EIGHTY-EIGHT BROKEN ROUTES. Measured 2026-12-23: the account's
+          # 100,000 daily requests ran out at 20:33 EET, and every run after that walked the routes into
+          # the same 429 and reported each one as a failure. One request tells the difference between a
+          # host that is refusing and routes that are wrong, and a refusal is COULD-NOT-RUN: it is not a
+          # verdict about any route. Nothing is remembered between runs - the probe runs every time, so
+          # the walk resumes by itself on the first run that finds the host answering.
+          PROBE_CODE=$(curl -s -o /tmp/router-probe.txt -w '%{http_code}' --max-time 20 "$DL_WORKER_HOST/version/forge/windows") || PROBE_CODE=000
+          if [ "$PROBE_CODE" = "429" ] || grep -q 'error code: 1027' /tmp/router-probe.txt 2>/dev/null; then
+            echo "COULD-NOT-RUN: the router answered $PROBE_CODE for one route, so the account's daily request allowance is spent and no route was walked. This is not a verdict about any route; the walk resumes on the next run that finds the host answering."
+            exit 3
+          fi
+          if [ "$PROBE_CODE" = "000" ]; then
+            echo "COULD-NOT-RUN: the router did not answer at all, so no route was walked and nothing is concluded about any route."
+            exit 3
+          fi
           # A watch that builds its coverage out of the document it audits cannot report the document
           # shrinking: a row that disappears takes its own check with it and the run still prints green over
           # whatever is left. So the pairs the feed carried on 2026-12-13 are asserted first, from the list in
