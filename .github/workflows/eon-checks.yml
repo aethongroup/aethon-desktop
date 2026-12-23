@@ -34,6 +34,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
+      - name: The tooling this job runs, from this repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/release
       - name: Check out aethongroup/eon with the CI token
         env:
           # RELEASE_TOKEN, not EON_READ_TOKEN. EON_READ_TOKEN read this tree at 2026-12-22 05:12Z (run
