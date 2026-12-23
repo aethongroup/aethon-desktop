@@ -730,7 +730,8 @@ async function fetchFeedRow(manual) {
     // said nothing changed (304), or the host refused the check (429 included, which is a quota answer and
     // is never retried). None of them may read as "the feed lists no build".
     if (r.kind === 'skipped') return { ok: true, checkUrl, entry: null, skipped: r.why };
-    if (r.kind === 'not-modified') return { ok: true, checkUrl, entry: null, unchanged: true };
+    // The module remembers the row beside the etag, so "unchanged" arrives with the document it means.
+    if (r.kind === 'not-modified') return { ok: true, checkUrl, entry: r.row || null, unchanged: true };
     if (r.kind === 'refused') {
       ulog('check refused by the host: HTTP ' + r.status + (r.status === 429 ? ' (a quota answer: not retried, and the next automatic check waits)' : ''));
       return { ok: false, checkUrl, error: { message: 'the host refused the check with HTTP ' + r.status }, body: r.body || '' };
@@ -827,19 +828,17 @@ async function checkForUpdateOnce(opts) {
      window's own status and the dialog), and only the first ask gets a body: the second is answered 304 with
      no body, which used to fall through to the branch below and tell the person the feed lists no build.
      Measured 2026-12-23 on an installed 1.5.77: the feed named 1.5.78 and the app said there was nothing. */
-  if (feed.unchanged || feed.skipped) {
-    const remembered = String((sharedCheck.readState(app) || {}).lastVersion || '');
-    ulog((feed.unchanged ? 'the feed answered 304 (nothing has changed since the last check' : 'the check was skipped (' + feed.skipped + ')')
-      + (remembered ? '; the last row it gave was ' + remembered : '') + ')');
-    if (feed.unchanged && remembered && newerVersion(remembered, current)) {
-      // A revalidated read still names a newer build: ask once more without the stored etag to get the row.
-      ulog('that row is newer than this build, so the check is repeated without the stored etag');
-      try { sharedCheck.writeState(app, { ...(sharedCheck.readState(app) || {}), etag: '' }); } catch (e) { /* the retry is best effort */ }
-      const again = await fetchFeedRow(!quiet);
-      if (again.ok && again.entry && again.entry.version) entry = again.entry;
-      else return say({ type: 'info', message: 'The update feed still lists ' + remembered + '.', detail: 'This build is ' + current + '. Open ' + UPDATE_FEED + ' to download it.' });
-    } else {
-      return say({ type: 'info', message: PRODUCT + ' ' + current + ' is the newest version.', detail: 'The feed answered that nothing has changed since the last check' + (remembered ? ', which listed ' + remembered : '') + '.' });
+  if (feed.skipped) {
+    ulog('the check was skipped (' + feed.skipped + '), so nothing was measured this launch');
+    return say({ type: 'info', message: PRODUCT + ' checked for updates ' + feed.skipped + '.', detail: 'It will ask again when the window is up.' });
+  }
+  if (feed.unchanged) {
+    /* A 304 IS THE SAME ANSWER RESTATED, and the module hands back the row it restates. So this path carries an
+       entry like any other and falls through to the comparison below - it does not get its own sentence about
+       being up to date, which is how the app came to say the feed listed nothing. */
+    ulog('the feed answered 304; the row it last gave is ' + (entry && entry.version ? entry.version : 'not on this machine'));
+    if (!entry || !entry.version) {
+      return say({ type: 'info', message: 'The update feed has not changed since the last check.', detail: 'This machine has no row from the feed yet, so nothing can be compared against ' + current + '. Open ' + UPDATE_FEED + ' to see the builds.' });
     }
   }
   ulog('feed ' + UPDATE_BASE + '/version/' + SLUG + '/' + PLATFORM_KEY + ' lists ' + (entry && entry.version ? entry.version : 'nothing') + '; this build is ' + current);
