@@ -64,6 +64,16 @@ case "${1:-} ${2:-}" in
     for _ in $(seq 1 100); do [ -f "$STATE/release" ] && break; sleep 0.1; done
     echo "HTTP 422: Validation Failed - already_exists" >&2
     exit 1 ;;
+  "api -X")
+    ref=""; sha=""
+    for a in "$@"; do case "$a" in ref=refs/tags/*) ref="${a#ref=refs/tags/}";; sha=*) sha="${a#sha=}";; esac; done
+    if [ -f "$STATE/tag-$ref" ]; then echo "HTTP 422: Reference already exists" >&2; exit 1; fi
+    printf '%s\n' "$sha" > "$STATE/tag-$ref"; echo '{"ref":"refs/tags/'"$ref"'"}'; exit 0 ;;
+  api)
+    case "${2:-}" in
+      */git/ref/tags/*) t="${2##*/}"; if [ -f "$STATE/tag-$t" ]; then echo '{"object":{"sha":"'"$(cat "$STATE/tag-$t")"'"}}'; exit 0; fi; echo "Not Found" >&2; exit 1 ;;
+    esac
+    echo "stub gh api: unhandled $*" >&2; exit 1 ;;
   *) echo "stub gh: unhandled $*" >&2; exit 1 ;;
 esac
 STUB
@@ -120,6 +130,16 @@ case "${1:-} ${2:-}" in
     : > "$STATE/release"
     echo "created"
     exit 0 ;;
+  "api -X")
+    ref=""; sha=""
+    for a in "$@"; do case "$a" in ref=refs/tags/*) ref="${a#ref=refs/tags/}";; sha=*) sha="${a#sha=}";; esac; done
+    if [ -f "$STATE/tag-$ref" ]; then echo "HTTP 422: Reference already exists" >&2; exit 1; fi
+    printf '%s\n' "$sha" > "$STATE/tag-$ref"; echo '{"ref":"refs/tags/'"$ref"'"}'; exit 0 ;;
+  api)
+    case "${2:-}" in
+      */git/ref/tags/*) t="${2##*/}"; if [ -f "$STATE/tag-$t" ]; then echo '{"object":{"sha":"'"$(cat "$STATE/tag-$t")"'"}}'; exit 0; fi; echo "Not Found" >&2; exit 1 ;;
+    esac
+    echo "stub gh api: unhandled $*" >&2; exit 1 ;;
   *) echo "stub gh: unhandled $*" >&2; exit 1 ;;
 esac
 STUBB
@@ -175,6 +195,16 @@ set -u
 case "${1:-} ${2:-}" in
   "release view") echo "release not found" >&2; exit 1 ;;
   "release create") echo "HTTP 422: Validation Failed - title is too long" >&2; exit 1 ;;
+  "api -X")
+    ref=""; sha=""
+    for a in "$@"; do case "$a" in ref=refs/tags/*) ref="${a#ref=refs/tags/}";; sha=*) sha="${a#sha=}";; esac; done
+    if [ -f "$STATE/tag-$ref" ]; then echo "HTTP 422: Reference already exists" >&2; exit 1; fi
+    printf '%s\n' "$sha" > "$STATE/tag-$ref"; echo '{"ref":"refs/tags/'"$ref"'"}'; exit 0 ;;
+  api)
+    case "${2:-}" in
+      */git/ref/tags/*) t="${2##*/}"; if [ -f "$STATE/tag-$t" ]; then echo '{"object":{"sha":"'"$(cat "$STATE/tag-$t")"'"}}'; exit 0; fi; echo "Not Found" >&2; exit 1 ;;
+    esac
+    echo "stub gh api: unhandled $*" >&2; exit 1 ;;
   *) echo "stub gh: unhandled $*" >&2; exit 1 ;;
 esac
 STUB4
@@ -183,6 +213,34 @@ STUB4
   if [ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'FAIL: creating v1' && printf '%s' "$out" | grep -q 'title is too long'; then
     echo "PASS self-test: a create that failed with the API saying the tag is absent is a FAIL, and the reason survives"
   else bad=$((bad+1)); echo "SELF-TEST FAIL create-broken: rc=$rc :: $out"; fi
+
+  # THE TAG MUST NAME THE BUILT COMMIT, and a tag that already names another tree is refused rather than
+  # attached to. This is the case the whole change exists for: before it the release was created with
+  # target_commitish main, the tag landed on the branch head, and the body named a different commit.
+  # These two cases install their own stub, so they do not depend on whichever stub the cases above left.
+  cat > "$st/bin/gh" <<'STUBTAG'
+#!/usr/bin/env bash
+set -u
+STATE="${STATE:?}"
+case "${1:-} ${2:-}" in
+  "release view") if [ -f "$STATE/release" ]; then echo '{"tagName":"v"}'; exit 0; fi; echo "release not found" >&2; exit 1 ;;
+  "release create") : > "$STATE/release"; echo created; exit 0 ;;
+  "api -X") ref=""; sha=""
+    for a in "$@"; do case "$a" in ref=refs/tags/*) ref="${a#ref=refs/tags/}";; sha=*) sha="${a#sha=}";; esac; done
+    if [ -f "$STATE/tag-$ref" ]; then echo "HTTP 422: Reference already exists" >&2; exit 1; fi
+    printf '%s\n' "$sha" > "$STATE/tag-$ref"; echo ok; exit 0 ;;
+  api) case "${2:-}" in */git/ref/tags/*) t="${2##*/}"; if [ -f "$STATE/tag-$t" ]; then echo '{"object":{"sha":"'"$(cat "$STATE/tag-$t")"'"}}'; exit 0; fi; echo "Not Found" >&2; exit 1 ;; esac; echo "unhandled" >&2; exit 1 ;;
+  *) echo "unhandled: $*" >&2; exit 1 ;;
+esac
+STUBTAG
+  chmod +x "$st/bin/gh"
+
+  mkdir -p "$st/fresh"
+  out=$(STATE="$st/fresh" RELEASE_BUILT_SHA=3333333333333333333333333333333333333333 bash "$0" v2 aethongroup/aethon-desktop -- --title "x" 2>&1); rc=$?
+  wrote=$(cat "$st/fresh/tag-v2" 2>/dev/null || echo none)
+  if [ "$rc" = 0 ] && [ "$wrote" = "3333333333333333333333333333333333333333" ]; then
+    echo "PASS self-test: the tag is created at the built commit, before the release"
+  else bad=$((bad+1)); echo "SELF-TEST FAIL tag-built: rc=$rc tag=$wrote :: $out"; fi
 
   mkdir -p "$st/blind"
   cat > "$st/bin/gh" <<'STUB2'
@@ -195,7 +253,7 @@ STUB2
   if [ "$rc" = 3 ] && printf '%s' "$out" | grep -q 'COULD-NOT-RUN'; then echo "PASS self-test: a 403 is could-not-run, and nothing is created"; else bad=$((bad+1)); echo "SELF-TEST FAIL blind: rc=$rc :: $out"; fi
 
   if [ "$bad" -ne 0 ]; then echo "SELF-TEST FAILED: $bad case(s) did not behave"; exit 1; fi
-  echo "SELF-TEST PASS: two creates at once leave one release and no twin, an existing release is not recreated, a create that fails is a FAIL only when the API said the tag is absent and a could-not-run when the re-check could not read, and a 403 creates nothing"
+  echo "SELF-TEST PASS: the tag is created at the built commit; two creates at once leave one release and no twin, an existing release is not recreated, a create that fails is a FAIL only when the API said the tag is absent and a could-not-run when the re-check could not read, and a 403 creates nothing"
   exit 0
 fi
 
@@ -242,6 +300,46 @@ if [ "$has_body" = no ]; then
   else
     echo "::error::FAIL: $tag would be created with no body and none could be generated (no commit readable here), so a reader could not trace it back. Pass --notes-file, or cut from a checkout that knows its commit."
     exit 1
+  fi
+fi
+
+# THE TAG MUST POINT AT THE COMMIT THE RELEASE WAS BUILT FROM, NOT AT THE BRANCH HEAD.
+# Measured 2026-12-23: lucid-desktop-v1.10.139 pointed at 2496410e7 - an ident-web commit - because the release
+# was created with target_commitish "main", while the release's own body named 9141eb88 as the commit it was
+# built from. A tag is what a person reads to learn what produced the bytes, so a tag on the branch head names
+# a tree that never produced them. Passing --target <sha> instead is refused by GitHub with a 403 whenever that
+# commit touches .github/workflows, so the tag is created here first, at the built commit, and the release is
+# then created against the tag that already exists.
+built="${RELEASE_BUILT_SHA:-$(git -C "${RELEASE_BODY_REPO:-.}" rev-parse HEAD 2>/dev/null || true)}"
+if [ -z "$built" ]; then
+  echo "::error::FAIL: $tag cannot be created, because the commit it was built from is not readable here (no RELEASE_BUILT_SHA, and no commit in ${RELEASE_BODY_REPO:-.}). A tag that names nothing is worse than no release."
+  exit 1
+fi
+if gh api -X POST "/repos/$repo/git/refs" -f "ref=refs/tags/$tag" -f "sha=$built" > /tmp/ensure-tag.out 2>&1; then
+  echo "tag $tag created at $built before the release, so the tag names the built commit"
+else
+  # The other leg may have created the ref a moment ago and not finished writing it, exactly as it may still
+  # be committing the release object below. Read it a few times before calling it unreadable.
+  have=""
+  for _ in 1 2 3 4 5; do
+    have=$(gh api "/repos/$repo/git/ref/tags/$tag" 2>/dev/null | sed -n 's/.*"sha":"\([0-9a-f]\{7,40\}\)".*/\1/p' | head -1)
+    [ -n "$have" ] && break
+    sleep "${RELEASE_GUARD_RECHECK_DELAY:-0.2}"
+  done
+  if [ -z "$have" ]; then
+    # ANOTHER LEG MAY BE MID-CREATE, and a leg that cannot read the ref yet is not a verdict on the release.
+    # The create below is idempotent and its own re-check decides, and the ref is read back after it, so this
+    # warns rather than refusing - a refusal here would turn a race between two legs into a failed cut.
+    echo "::warning title=the tag could not be read back yet::$tag could not be created ($(tail -1 /tmp/ensure-tag.out 2>/dev/null)) and the ref could not be read; the release create below is idempotent and the tag is read back after it"
+  else
+  case "$built" in
+    "$have"*) echo "tag $tag already points at the built commit $built" ;;
+    *) case "$have" in
+         "$built"*) echo "tag $tag already points at the built commit $built" ;;
+         *) echo "::error::FAIL: tag $tag already points at $have, and this release was built from $built. Refusing to attach a release to a tag that names a different tree."
+            exit 1 ;;
+       esac ;;
+  esac
   fi
 fi
 
