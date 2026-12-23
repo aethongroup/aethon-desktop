@@ -658,6 +658,7 @@ jobs:
           # itself PASS. That is the claim this lane exists to make, so it is now a condition of the PASS.
           # A from-build that keeps no log has no start line to read: that is a named skip, never a pass.
           $startRx = 'start\s+' + [regex]::Escape("${{ inputs.label }}") + '\s+(\S+)'
+          $lastStart = ''
           $startLines = @()
           if ($log -and (Test-Path -LiteralPath $log)) { $startLines = @(Get-Content -LiteralPath $log | Where-Object { $_ -match $startRx }) }
           if (-not $startLines.Count) {
@@ -676,17 +677,30 @@ jobs:
           # ONE PRESS, ONE HANDOFF - counted, not assumed. Measured 2026-12-22: run 51202534565 wrote two
           # "downloading" lines 3 ms apart and started two apply-update commands, and the mouse row 51192799975
           # wrote three. Two installers over one directory is how a machine ends up half updated, and it is why
-          # the run above came back with an old start line. This is printed as a DEFECT rather than a failure
-          # until a build carrying the single-flight fix is published: a row cannot be red for a defect no
-          # shipped build has fixed, but it must not be quiet about it either.
+          # the run above came back with an old start line. A DEFECT rather than a failure until a build carrying
+          # the single-flight fix is published: a row cannot be red for a defect no shipped build has fixed.
+          $handoffCount = 0
           if ($log -and (Test-Path -LiteralPath $log)) {
-            $handoffs = @(Get-Content -LiteralPath $log | Where-Object { $_ -match 'handing it to the shared apply-update command|verified; handing the install to a detached command' })
-            if ($handoffs.Count -gt 1) {
-              Write-Host ("DEFECT: one press produced {0} download-and-install handoffs, not one. Two installers over the same directory can leave a half-replaced install, and that is a defect in the updater, not in this proof." -f $handoffs.Count)
-            } else {
-              Write-Host ("one press, {0} handoff(s): no duplicate install was started" -f $handoffs.Count)
-            }
+            $handoffCount = @(Get-Content -LiteralPath $log | Where-Object { $_ -match 'handing it to the shared apply-update command|verified; handing the install to a detached command' }).Count
           }
+          $defectNote = ''
+          if ($handoffCount -gt 1) {
+            $defectNote = ("one press produced {0} download-and-install handoffs, not one. Two installers over the same directory can leave a half-replaced install, and that is a defect in the updater, not in this proof." -f $handoffCount)
+            Write-Host ("DEFECT: " + $defectNote)
+          } else {
+            Write-Host ("one press, {0} handoff(s): no duplicate install was started" -f $handoffCount)
+          }
+          # THE ROW'S OWN SUMMARY, because a green row that keeps a known defect only in its step log is how that
+          # defect gets forgotten. Whatever this run found travels with the row, in the run's summary, next to the
+          # colour a reader looks at first.
+          $sum = @()
+          $sum += ("### {0} {1} -> {2} (press: {3})" -f "${{ inputs.label }}", "${{ inputs.from_version }}", "${{ inputs.to_version }}", "${{ inputs.press }}")
+          $sum += ""
+          $sum += ("- version on disk: {0} -> {1}, expected {2}" -f "${{ inputs.from_version }}", $v, "${{ inputs.to_version }}")
+          $sum += ("- the app's own newest start line: " + $(if ($lastStart) { $lastStart } else { 'none to read' }))
+          $sum += ("- handoffs for this press: {0}" -f $handoffCount)
+          if ($defectNote) { $sum += ""; $sum += ("**DEFECT:** " + $defectNote) }
+          if ($env:GITHUB_STEP_SUMMARY) { $sum -join "`n" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8 }
           Write-Host "PASS: a person pressed Update now on a one-click install and the app came back on ${{ inputs.to_version }}"
 
       - name: What the from-build could not tell us
