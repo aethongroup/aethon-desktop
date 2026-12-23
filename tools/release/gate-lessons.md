@@ -5728,3 +5728,56 @@ never publish. The route exists now as one flag, `--allow-missing`, taken from t
 published only when it names exactly the gap the assets show. The rule: when a gate stops accepting something,
 the sentence that says it accepts it is part of the change, or the next reader will rebuild a release against a
 door that is not there.
+
+## A check that compares a fresh answer against a cached document must know the document's vintage before it judges (2026-12-23)
+
+This one has a rule inside it rather than a bug, so it is written as the rule.
+
+Measured 2026-12-23 02:55 EET. `page-version-check.py` failed five rows in one run:
+
+    FAIL version ALHAYAT-ROOM/android: the updater is told 1.5.141 while the feed carries 1.5.138
+    FAIL version FERRY/android:       the updater is told 0.1.20 while the feed carries 0.1.19
+    FAIL version FERRY/linux:         the updater is told 0.1.20 while the feed carries 0.1.19
+    FAIL version FERRY/linux-deb:     the updater is told 0.1.20 while the feed carries 0.1.19
+    FAIL version FERRY/windows:       the updater is told 0.1.20 while the feed carries 0.1.19
+
+Every one was false. Both releases had published before the generation the check was judging -
+`alhayat-room-android-v1.5.141` at 23:45:06Z and `ferry-v0.1.20` at 00:31:46Z - and the live feed, read fresh,
+carries both at generation 00:42:19.584Z. The body in hand was a `versions.json` generated 23:26:43.799Z, served
+by the shared route sweep, which keeps an answer for up to 45 minutes. The routes were live, the feed was a
+generation old, and the disagreement was the difference between the two clocks rather than anything about a
+product.
+
+The same shape hit `pin-guard.py` twenty minutes earlier, in the other direction: a route answer read at ~16:58
+(alhayat-room 1.5.77) against a feed body generated 16:35:59.312Z, reported as "the sidecar names
+AlHayat-Room-1.5.77.apk, the feed row names AlHayat-Room-1.5.76.apk". Also false; the live feed agreed with the
+route.
+
+  a cached body is only safe to compare against if the thing it is compared with carries a stamp on the same
+  clock, and the check that the two vintages agree belongs in the consumer, because only the consumer knows
+  what it is comparing. A cache that hands out a document without its stamp is an invitation to write this
+  defect again; a consumer that ignores the stamp it was handed is visibly ignoring something.
+
+What the three fixes look like, so the next person has a pattern rather than a principle:
+
+- the source: `route-sweep.py` stamps every entry with the document's own stamp and the field that carried it
+  (`generated`, `published`, `checkedAt`, `built_at`), returns it with the payload and the age, and refuses to
+  hand out an entry that has no stamp metadata at all. An unstamped body costs one re-read, once.
+- the consumer that compares two documents: `page-version-check.py` checks that `versions.json`'s stamp equals
+  `build.json`'s, because one generator writes both, and re-reads past the cache when they differ. A body that
+  is not this generation's feed is not evidence about this generation's routes.
+- the consumer that compares a document against a route: `pin-guard.py` checks that the feed's generation is
+  not older than the build's own `published` stamp, re-reads the feed when it is, and answers
+  COULD-NOT-MEASURE naming both stamps if it still cannot tell.
+
+Both fixes were proved by planting the real numbers as self-test cases - the 16:54:42Z route against the
+16:35:59.312Z feed, and the 23:26:43.799Z feed against the 00:42:19.584Z build - so the case that would
+otherwise come back is the case that is now a test.
+
+The sweep of every other reader, done the same night: `dl-hub-route-check.py` and `route-freshness.py` fetch
+their feed directly with a cache-buster and never touch the sweep; `check-version-docs.mjs`,
+`check-version-agreement.mjs`, `page-vs-feed.mjs`, `dl-three-ways.mjs` and `apk-vs-site.py` all send
+`cache-control: no-cache` or a cache-buster; `latest-vs-version.mjs` carries pairs forward keyed on the feed's
+own generation, which is the same rule stated as a cache key. One gap found and closed: `apk-behind-coverage.py`
+read the feed with no cache-buster and decided which families publish an APK from that body - the ninth shape,
+caught before it fired.

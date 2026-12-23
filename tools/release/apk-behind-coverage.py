@@ -17,6 +17,7 @@ import argparse
 import json
 import sys
 import urllib.error
+import time
 import urllib.request
 
 FEED = 'https://datum-dl.pages.dev/versions.json'
@@ -47,7 +48,14 @@ def android_families(feed):
 def read_feed(url):
     # A User-Agent is not optional: Cloudflare answers urllib's default one with 403, which would make this
     # check COULD-NOT-RUN on every run while curl and a browser read the same URL fine.
-    req = urllib.request.Request(url, headers={'User-Agent': 'apk-behind-coverage/1.0 (+aethon-desktop CI)'})
+    # AND A CACHE-BUSTER, for the same reason every other feed reader here has one: the edge serves a
+    # versions.json for minutes, and this check decides which families publish an APK from that body. A body
+    # from an older generation would name a family set that is not the one being published now - the ninth
+    # shape of the vintage defect, caught in the sweep main asked for on 2026-12-23 and closed before it fired.
+    if '?' not in url:
+        url = '%s?cb=%d' % (url, int(time.time()))
+    req = urllib.request.Request(url, headers={'User-Agent': 'apk-behind-coverage/1.0 (+aethon-desktop CI)',
+                                               'Cache-Control': 'no-cache'})
     with urllib.request.urlopen(req, timeout=30) as r:
         return json.load(r)
 
