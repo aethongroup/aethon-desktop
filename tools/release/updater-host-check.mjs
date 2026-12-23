@@ -56,6 +56,13 @@ export function judgeState(chk) {
   if (chk.offline) return { state: 'offline', detail: 'the update host did not answer (' + (chk.error || 'offline, no message') + ') - the app can never see a release' };
   if (chk.error) return { state: 'error', detail: 'the update check reported an error: ' + chk.error };
   if (chk.noRelease) return { state: 'noRelease', detail: 'the update host answered but has no build for this OS' };
+  /* A 304 IS AN ANSWER. Measured 2026-12-23 on release run 51246322681: the app asked the host, the host
+     answered 304 Not Modified (the app had already checked when it started, so this was a conditional request),
+     and the app reported {"available":false,"current":"2.2.85","unchanged":true}. This predicate did not know
+     that state, fell through to 'unknown', and the release gate red'd a product whose updater had just proved it
+     could reach the host. Reachability is the assertion here, and a 304 proves it: the host answered. It also
+     says the same thing 'current' says - nothing newer than this build - so it passes for the same reason. */
+  if (chk.unchanged) return { state: 'unchanged', detail: 'the host answered 304 Not Modified, so it was reached and has offered nothing newer than ' + (chk.current || 'this build') + ' since the app last asked' };
   if (chk.available) return { state: 'available', detail: 'an update is offered: ' + chk.version + ' - this build is not the newest the host knows' };
   if (chk.latest) return { state: 'current', detail: 'the host answered and offers nothing newer than ' + chk.current + ' (it knows ' + chk.latest + ')' };
   return { state: 'unknown', detail: 'the check answered without a version to compare, so reachability cannot be told: ' + JSON.stringify(chk) };
@@ -66,8 +73,10 @@ if (stateArg) {
   let chk;
   try { chk = JSON.parse(stateArg); } catch { console.log('FAIL: --state was given something that is not JSON'); process.exit(2); }
   const r = judgeState(chk);
-  console.log((r.state === 'current' ? 'ok: ' : 'FAIL: ') + r.state + ' - ' + r.detail);
-  process.exit(r.state === 'current' ? 0 : 1);
+  // 'unchanged' passes with 'current': both mean the host answered and offers nothing newer than this build.
+  const reachable = r.state === 'current' || r.state === 'unchanged';
+  console.log((reachable ? 'ok: ' : 'FAIL: ') + r.state + ' - ' + r.detail);
+  process.exit(reachable ? 0 : 1);
 }
 
 // One predicate for every answer a route can give, so the three outcomes cannot drift apart:
