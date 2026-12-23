@@ -2285,12 +2285,32 @@ jobs:
           # sentence would drift, and the second copy is always the one nobody updates.
           mac_unrun_note() {
             [ -n "${MAC_UNRUN_NOTE:-}" ] && return 0
+            MAC_LOOK=0
             case "${MAC_RESULT:-}" in
               skipped) MAC_WHY="its leg was not dispatched for this cut" ;;
-              failure) MAC_WHY="its leg ran and failed (conclusion 'failure')" ;;
+              failure) MAC_WHY="its leg ran and failed (conclusion 'failure')"; MAC_LOOK=1 ;;
+              cancelled|timed_out|abandoned) MAC_WHY="the macOS leg ended '$MAC_RESULT'"; MAC_LOOK=1 ;;
               ''|null) MAC_WHY="the run does not say what happened to it" ;;
               *) MAC_WHY="the macOS leg ended '$MAC_RESULT'" ;;
             esac
+            # A CONCLUSION IS A FACT; THE RUN'S OWN SENTENCE IS A DIAGNOSIS. "the macOS leg ended 'cancelled'"
+            # invites a reader to assume it was a choice. "the job was not acquired by Runner of type hosted"
+            # tells the next person whether to retry or to fix something - and it is already written down, on
+            # the job's own annotation. Quoted and attributed, never paraphrased; the bare conclusion stands
+            # when the run says nothing more.
+            if [ "$MAC_LOOK" = "1" ]; then
+              MAC_JOB_ID=$(curl -sS -m 20 -H "Authorization: Bearer ${GH_TOKEN:-}" \
+                "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/jobs?per_page=100" 2>/dev/null \
+                | jq -r '[.jobs[] | select((.name|ascii_downcase)|startswith("mac"))] | .[0].id // empty' 2>/dev/null || true)
+              if [ -n "${MAC_JOB_ID:-}" ]; then
+                MAC_SAID=$(curl -sS -m 20 -H "Authorization: Bearer ${GH_TOKEN:-}" \
+                  "https://api.github.com/repos/${GITHUB_REPOSITORY}/check-runs/${MAC_JOB_ID}/annotations" 2>/dev/null \
+                  | jq -r '.[0].message // empty' 2>/dev/null || true)
+                if [ -n "${MAC_SAID:-}" ]; then
+                  MAC_WHY="$MAC_WHY - the run says, in its own words: \"$MAC_SAID\" (run ${GITHUB_RUN_ID})"
+                fi
+              fi
+            fi
             MAC_LAST=$(curl -sS -m 20 "${FEED_BASE:-https://datum-dl.pages.dev}/versions.json?cb=$(date +%s)" 2>/dev/null \
               | jq -r --arg p "${SLUG:-}" '.products[$p].platforms.mac.version // empty' 2>/dev/null || true)
             if [ -n "${MAC_LAST:-}" ]; then

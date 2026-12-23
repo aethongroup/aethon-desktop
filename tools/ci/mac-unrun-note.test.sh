@@ -37,10 +37,16 @@ PY
 mkdir -p "$TMP/bin"
 cat > "$TMP/bin/curl" <<'CURL'
 #!/usr/bin/env bash
-echo '{"products":{"demo":{"platforms":{"mac":{"version":"2.2.86"}}}}}'
+# Two answers: the feed, and the run's own annotation. The second is what turns a conclusion into a
+# diagnosis, so the fixture has to serve it.
+case "$*" in
+  *"/jobs?per_page"*) echo '{"jobs":[{"id":4242,"name":"mac"}]}' ;;
+  *"/annotations"*) echo '[{"message":"The job was not acquired by Runner of type hosted even after multiple attempts"}]' ;;
+  *) echo '{"products":{"demo":{"platforms":{"mac":{"version":"2.2.86"}}}}}' ;;
+esac
 CURL
 chmod +x "$TMP/bin/curl"
-export PATH="$TMP/bin:$PATH" SLUG=demo FEED_BASE=http://fixture.invalid
+export PATH="$TMP/bin:$PATH" SLUG=demo FEED_BASE=http://fixture.invalid GH_TOKEN=fixture GITHUB_REPOSITORY=o/r GITHUB_RUN_ID=999
 
 run() { # <mac result> -> sets note
   MAC_UNRUN_NOTE=""
@@ -54,9 +60,11 @@ run failure
 case "$note" in *"ran and failed"*) ok "a leg that ran and failed says so";; *) bad "failure produced: $note";; esac
 run cancelled
 case "$note" in *"ended 'cancelled'"*) ok "a cancelled leg names its own conclusion";; *) bad "cancelled produced: $note";; esac
+case "$note" in *"not acquired by Runner of type hosted"*) ok "and carries the run's own annotation, quoted";; *) bad "the annotation was dropped: $note";; esac
+case "$note" in *"run 999"*) ok "and attributes it to the run it came from";; *) bad "the run id is missing: $note";; esac
 run ""
 case "$note" in *"does not say what happened"*) ok "a run that says nothing gets 'unknown', never silence";; *) bad "empty produced: $note";; esac
 case "$note" in *"2.2.86"*) ok "and every case names the last version that carried a Mac download";; *) bad "the last good version is missing: $note";; esac
 
-if [ "$fails" = "0" ]; then echo "fixture passed: 5 case(s), the workflow's own function"; exit 0; fi
+if [ "$fails" = "0" ]; then echo "fixture passed: 7 case(s), the workflow's own function"; exit 0; fi
 echo "FIXTURE FAILED: $fails case(s)"; exit 1
