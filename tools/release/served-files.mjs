@@ -1,0 +1,586 @@
+#!/usr/bin/env node
+/* Does the host serve the bytes the commit it says it deployed actually carries?
+ *
+ * Why this exists. On 2026-12-23 nur-bpc.pages.dev served i18n/de.json from build nur-web-v289 while the
+ * repository carried three commits of new translations: the deploy that published the site ran at
+ * 23:10Z the night before, the packs landed at 08:02Z that morning, and an i18n-only commit has no
+ * deploy trigger. Nothing in that deploy's run said anything was wrong, because nothing asked the host
+ * for a file. The site's own manifest named the old sha the whole time - the record was right, and
+ * nobody compared it with the tree.
+ *
+ * Every deploy path in this fleet already proves something: the deployment's own stamp
+ * (deploy-readback.sh), the served version and build (assert-live-version.sh), the served document
+ * (site-gate.py), the served tree's derived id (served-vs-committed.mjs). All of them read a document
+ * the deploy wrote about itself, or one document out of hundreds. None of them reads the files the
+ * deploy changed. That is the gap: a deploy can succeed, stamp itself, answer /version and /, and still
+ * be serving yesterday's pack, with every gate green while it does.
+ *
+ * WHAT "MATCHES" MEANS HERE, before the expression that decides it (tools/ci/checker-habits.md):
+ *   same sha256 over the exact response body, byte for byte, no normalisation, no stamp substitution.
+ * A file whose bytes a deploy legitimately rewrites - version.json, build.json, a manifest, an
+ * apk-bundle - is EXCLUDED BY NAME and printed as excluded. An exclusion is never a pass and is never
+ * silent; a run whose only difference is an excluded file exits 4, which says there was nothing here to
+ * compare rather than that the site agreed.
+ *
+ * WHICH BYTES ARE THE REFERENCE. Not this checkout, unless nothing better is named: the site's own
+ * build.json names the commit it deployed, and the file at that commit is the thing the host is
+ * claiming to serve. So:
+ *   --commit-from <url>   read build.json there and take its commit (also --commit <sha> directly).
+ *                         Files are read out of that commit with `git show`, in --root, under --prefix.
+ *                         A build.json that names no commit is printed as such and the checkout is the
+ *                         reference instead - named, never silent, because the two are different claims.
+ *   --prefix <dir>        the site tree's directory inside the repository (cortex/site-src/public, say).
+ *
+ * WHICH FILES. The question is "the files whose content changed", so the set is named, not guessed:
+ *   --changed-since <sha>   git diff --name-only <sha>..<reference>, inside --root, under --prefix.
+ *                           In a deploy that means the commit the site served BEFORE this one.
+ *   --manifest <url|path>   the manifest the site served before the deploy: a file whose manifest sha
+ *                           differs, a file the tree carries that the manifest does not, and a file the
+ *                           manifest lists that the tree no longer has, are the set. A manifest URL that
+ *                           answers 404 means the site published no manifest yet, so every file is
+ *                           compared and the run says so.
+ *   --all                   every file under the tree. For a first deploy, and for a sweep.
+ * None of the three is exit 3, not a pass: a check that compared nothing has answered nothing.
+ *
+ * Exit: 0 every compared file matches (VERIFIED)
+ *       1 at least one does not, or a file the tree deleted is still served (FAIL)
+ *       3 nothing could be measured - the host did not answer, or no set could be determined
+ *       4 nothing to compare: every file already matches, or every difference is an excluded file
+ *
+ * Usage:
+ *   node tools/release/served-files.mjs --base https://cortex-datum.pages.dev \
+ *     --root . --prefix cortex/site-src/public --commit-from https://cortex-datum.pages.dev/build.json \
+ *     --changed-since <previous deployed commit> --exclude build.json
+ *   node tools/release/served-files.mjs --self-test
+ */
+import { createHash } from 'node:crypto';
+import { readFileSync, existsSync, statSync, readdirSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import path from 'node:path';
+import http from 'node:http';
+import { pathToFileURL } from 'node:url';
+
+/* This file's self-test runs only when this file is the program: an importer run with --self-test must not
+   run somebody else's suite on the import and exit (tools/ci/lint-gate-exit-adapter.mjs records that shape). */
+const IS_PROGRAM = Boolean(process.argv[1]) && import.meta.url === pathToFileURL(process.argv[1]).href;
+
+const UA = 'aethon-served-files/1 (+https://github.com/aethongroup/aethon-desktop)';
+const SKIP_DIRS = new Set(['.git', '.upload', 'node_modules', '.github']);
+
+export const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
+
+function args(argv) {
+  const o = {
+    base: '', root: '.', prefix: '', manifest: '', changedSince: '', commit: '', commitFrom: '',
+    all: false, excludes: [], wait: 120, interval: 10, json: false, selfTest: false, quiet: false,
+  };
+  for (let i = 0; i < argv.length; i += 1) {
+    const a = argv[i];
+    const val = () => {
+      i += 1;
+      if (i >= argv.length) throw new Error(`${a} needs a value`);
+      return argv[i];
+    };
+    if (a === '--base') o.base = val();
+    else if (a === '--root') o.root = val();
+    else if (a === '--prefix') o.prefix = val().replace(/^\/+|\/+$/g, '');
+    else if (a === '--manifest') o.manifest = val();
+    else if (a === '--changed-since') o.changedSince = val();
+    else if (a === '--commit') o.commit = val();
+    else if (a === '--commit-from') o.commitFrom = val();
+    else if (a === '--exclude') o.excludes.push(val().replace(/^\/+/, ''));
+    else if (a === '--wait') o.wait = Number(val());
+    else if (a === '--interval') o.interval = Number(val());
+    else if (a === '--all') o.all = true;
+    else if (a === '--json') o.json = true;
+    else if (a === '--quiet') o.quiet = true;
+    else if (a === '--self-test' || a === '--selftest') o.selfTest = true;
+    else throw new Error(`unknown option ${a}`);
+  }
+  return o;
+}
+
+/* Every file the tree carries, relative and sorted. The deploy's staged directory (.upload) and the
+   repository's own furniture are not served files. */
+function walk(root, dir = '', out = []) {
+  const full = path.join(root, dir);
+  for (const name of readdirSync(full).sort()) {
+    if (SKIP_DIRS.has(name)) continue;
+    const rel = dir ? `${dir}/${name}` : name;
+    const st = statSync(path.join(root, rel));
+    if (st.isDirectory()) walk(root, rel, out);
+    else if (st.isFile()) out.push(rel);
+  }
+  return out;
+}
+
+async function readJson(source) {
+  const where = source.startsWith('http') ? source : path.resolve(source);
+  let raw;
+  let status = 200;
+  try {
+    if (source.startsWith('http')) {
+      const r = await fetch(where, { headers: { 'user-agent': UA, 'cache-control': 'no-cache' }, cache: 'no-store' });
+      status = r.status;
+      if (!r.ok) return { ok: false, status, why: `HTTP ${r.status} from ${where}` };
+      raw = Buffer.from(await r.arrayBuffer());
+    } else {
+      raw = readFileSync(where);
+    }
+  } catch (e) {
+    return { ok: false, status: 0, why: `could not read ${where}: ${e.message}` };
+  }
+  try {
+    return { ok: true, status, doc: JSON.parse(raw.toString('utf8')), where };
+  } catch (e) {
+    return { ok: false, status, why: `${where} is not JSON: ${e.message}` };
+  }
+}
+
+/* Two manifest shapes are in the fleet: nur-files.json lists [{path, bytes, sha256}], and a
+   manifest-files.json lists an object keyed by path. A document that is neither is not a manifest, and
+   says so rather than yielding an empty set - an empty set reads as "nothing changed". */
+function manifestMap(doc) {
+  const map = new Map();
+  if (Array.isArray(doc.files)) {
+    for (const f of doc.files) {
+      if (!f || typeof f.path !== 'string') continue;
+      const sha = String(f.sha256 || f.sha || '').toLowerCase();
+      if (sha) map.set(f.path.replace(/^\/+/, ''), sha);
+    }
+  } else if (doc.files && typeof doc.files === 'object') {
+    for (const [p, v] of Object.entries(doc.files)) {
+      const sha = typeof v === 'string' ? v : String((v && (v.sha256 || v.sha)) || '');
+      if (sha) map.set(p.replace(/^\/+/, ''), sha.toLowerCase());
+    }
+  }
+  return map;
+}
+
+function git(root, argv) {
+  return execFileSync('git', ['-C', root, ...argv], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+}
+
+/* The reference, decided once and printed. `commit` is the site's own claim about what it deployed;
+   the checkout is what this run happens to have. They are different claims and the run names which one
+   it compared against. */
+async function reference(o, say) {
+  let commit = o.commit;
+  let source = '--commit';
+  if (!commit && o.commitFrom) {
+    const r = await readJson(o.commitFrom);
+    if (!r.ok) return { ok: false, why: `${o.commitFrom} could not be read (${r.why}), so the commit the site says it deployed is unknown` };
+    commit = String(r.doc.commit || r.doc.sha || r.doc.head || '');
+    source = o.commitFrom;
+    if (!commit) {
+      say(`REFERENCE: ${o.commitFrom} names no commit, so the reference is the tree this run checked out (${o.root}${o.prefix ? `/${o.prefix}` : ''}) - the site cannot say which commit it published`);
+      return { ok: true, kind: 'tree' };
+    }
+  }
+  if (!commit) return { ok: true, kind: 'tree' };
+  try {
+    git(o.root, ['cat-file', '-e', `${commit}^{commit}`]);
+  } catch (e) {
+    return { ok: false, why: `the reference commit ${commit} (from ${source}) is not in the clone at ${o.root}, so the bytes it carries cannot be read (${String(e.message).split('\n')[0]})` };
+  }
+  say(`REFERENCE: commit ${commit.slice(0, 12)} (named by ${source}), files read at ${o.prefix || '<repo root>'}`);
+  return { ok: true, kind: 'commit', commit };
+}
+
+/* Bytes for one path, out of the reference. `null` when the reference does not carry the path. */
+function referenceBytes(o, ref, rel) {
+  if (ref.kind === 'tree') {
+    const p = path.join(o.root, o.prefix, rel);
+    return existsSync(p) ? readFileSync(p) : null;
+  }
+  const p = (o.prefix ? `${o.prefix}/` : '') + rel;
+  try {
+    return execFileSync('git', ['-C', o.root, 'show', `${ref.commit}:${p}`], { stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 * 1024 * 1024 });
+  } catch (e) {
+    return null;
+  }
+}
+
+async function fetchOnce(url) {
+  const r = await fetch(url, {
+    headers: { 'user-agent': UA, 'cache-control': 'no-cache', pragma: 'no-cache' },
+    cache: 'no-store',
+    redirect: 'follow',
+  });
+  const body = Buffer.from(await r.arrayBuffer());
+  return { status: r.status, body };
+}
+
+/* The edge in front of a freshly deployed site answers the previous bytes for a few seconds. That is not
+   a disagreement, it is "not yet", and a check that cannot tell them apart reds correct deploys until
+   somebody turns it off. So a mismatch is retried inside --wait and the verdict names the attempt. */
+async function fetchUntil(url, want, { wait, interval }) {
+  const attempts = Math.max(1, Math.floor(wait / Math.max(1, interval)) + 1);
+  let last = null;
+  for (let i = 1; i <= attempts; i += 1) {
+    const bust = `${url.includes('?') ? '&' : '?'}cb=${Date.now()}-${i}`;
+    let got;
+    try {
+      got = await fetchOnce(url + bust);
+    } catch (e) {
+      last = { attempt: i, attempts, unreachable: e.message };
+      if (i < attempts) await new Promise((r) => setTimeout(r, interval * 1000));
+      continue;
+    }
+    const gotSha = sha256(got.body);
+    last = { attempt: i, attempts, status: got.status, sha: gotSha, bytes: got.body.length };
+    if (got.status === 200 && want !== null && gotSha === want) return { ...last, matched: true };
+    if (i < attempts) await new Promise((r) => setTimeout(r, interval * 1000));
+  }
+  return { ...last, matched: false };
+}
+
+export async function run(o) {
+  const base = o.base.replace(/\/+$/, '');
+  const rows = [];
+  const say = (line) => { if (!o.quiet) console.log(line); };
+  if (!base) {
+    say('CANNOT MEASURE: no --base was given, so there is no host to ask what it serves');
+    return 3;
+  }
+  if (!existsSync(o.root) || !statSync(o.root).isDirectory()) {
+    say(`CANNOT MEASURE: --root ${o.root} is not a directory, so there is no tree to compare the host with`);
+    return 3;
+  }
+  const ref = await reference(o, say);
+  if (!ref.ok) {
+    say(`CANNOT MEASURE: ${ref.why}`);
+    return 3;
+  }
+  const treeDir = path.join(o.root, o.prefix);
+  if (!existsSync(treeDir)) {
+    say(`CANNOT MEASURE: ${treeDir} is not a directory, so there is no published tree to compare the host with`);
+    return 3;
+  }
+  const tree = walk(treeDir);
+  const treeSet = new Set(tree);
+  const excluded = new Set(o.excludes);
+  /* An exclusion that names nothing is a typo that quietly excluded nothing, and the run must not look
+     like it excluded something. Say it. */
+  for (const x of excluded) if (!treeSet.has(x)) say(`NOT EXCLUDED: --exclude ${x} names no file this tree carries`);
+
+  const want = new Map();
+  const wantFor = (rel) => {
+    if (want.has(rel)) return want.get(rel);
+    const b = referenceBytes(o, ref, rel);
+    const sha = b === null ? null : sha256(b);
+    want.set(rel, sha);
+    return sha;
+  };
+
+  let selected = [];
+  let selectionWhy = '';
+  if (o.changedSince) {
+    const p = (o.prefix ? `${o.prefix}/` : '');
+    const range = ref.kind === 'commit' ? `${o.changedSince}..${ref.commit}` : `${o.changedSince}..HEAD`;
+    let out;
+    try {
+      out = git(o.root, ['diff', '--name-only', '--no-renames', range, '--', o.prefix || '.']);
+    } catch (e) {
+      say(`CANNOT MEASURE: git could not list the files changed in ${range} under ${o.root}/${o.prefix} (${String(e.message).split('\n')[0]}), so nothing was compared`);
+      return 3;
+    }
+    selectionWhy = `the set is git diff --name-only ${range}${o.prefix ? ` under ${o.prefix}` : ''}`;
+    for (const line of out.split('\n').map((s) => s.trim()).filter(Boolean)) {
+      const rel = p && line.startsWith(p) ? line.slice(p.length) : line;
+      if (treeSet.has(rel)) selected.push({ path: rel, kind: 'present' });
+      else selected.push({ path: rel, kind: 'deleted' });
+    }
+  } else if (o.manifest) {
+    const m = await readJson(o.manifest);
+    const map = m.ok ? manifestMap(m.doc) : new Map();
+    if (!m.ok && m.status === 404) {
+      selectionWhy = `the site published no manifest (404 from ${o.manifest}), so there is no record of what it served and every file the tree carries is compared`;
+      selected = tree.map((p) => ({ path: p, kind: 'present' }));
+    } else if (!m.ok) {
+      say(`CANNOT MEASURE: ${m.why}, so which files changed could not be determined and nothing was compared`);
+      return 3;
+    } else if (map.size === 0) {
+      say(`CANNOT MEASURE: ${m.where} carries no per-file sha256, so it cannot say what the site served`);
+      return 3;
+    } else {
+      selectionWhy = `the set is the difference between ${m.where} and the reference`;
+      for (const p of tree) {
+        const w = wantFor(p);
+        if (w === null) { selected.push({ path: p, kind: 'present' }); continue; }
+        const had = map.get(p);
+        if (had && had === w) continue;
+        selected.push({ path: p, kind: 'present' });
+      }
+      for (const p of map.keys()) if (!treeSet.has(p)) selected.push({ path: p, kind: 'deleted' });
+    }
+  } else if (o.all) {
+    selectionWhy = 'every file the tree carries was compared (--all)';
+    selected = tree.map((p) => ({ path: p, kind: 'present' }));
+  } else {
+    say('CANNOT MEASURE: no --changed-since, --manifest or --all was given, so which files changed could not be determined. Checking nothing is not a pass.');
+    return 3;
+  }
+
+  const kept = selected.filter((s) => !excluded.has(s.path));
+  const dropped = selected.filter((s) => excluded.has(s.path));
+  for (const d of dropped) say(`EXCLUDED: ${d.path} is written by the deploy, so the host's bytes are not the reference's by design - not compared`);
+
+  say(`selection: ${selectionWhy}`);
+  say(`tree: ${tree.length} files; to compare: ${kept.length}; excluded: ${dropped.length}`);
+
+  if (kept.length === 0) {
+    if (dropped.length > 0) {
+      say(`NOT COMPARED: every file that differs is one the deploy rewrites (${dropped.length}), so this run has nothing here to compare and says so instead of passing`);
+      return 4;
+    }
+    say(`NOT COMPARED: the reference and the site's own record agree for every file (${tree.length} files read, none differ), so this deploy changed no served file`);
+    return 4;
+  }
+
+  const bad = [];
+  let unreachable = 0;
+  for (const s of kept) {
+    const url = `${base}/${s.path.split('/').map(encodeURIComponent).join('/')}`;
+    if (s.kind === 'deleted') {
+      const got = await fetchUntil(url, null, { wait: Math.min(o.wait, 30), interval: o.interval });
+      rows.push({ path: s.path, kind: 'deleted', status: got.status });
+      if (got.unreachable) {
+        unreachable += 1;
+        say(`COULD NOT READ: ${s.path} - ${got.unreachable}`);
+        bad.push({ path: s.path, why: `the host did not answer (${got.unreachable})` });
+      } else if (got.status === 404 || got.status === 410) {
+        say(`REMOVED: ${s.path} is gone from the reference and the host answers ${got.status}, so it is not served`);
+      } else {
+        say(`FAIL: ${s.path} is gone from the reference and the host still answers ${got.status} with ${got.bytes} bytes (sha256 ${String(got.sha).slice(0, 16)})`);
+        bad.push({ path: s.path, why: `gone from the reference and still served (${got.status}, ${got.bytes} bytes)` });
+      }
+      continue;
+    }
+    const w = wantFor(s.path);
+    if (w === null) {
+      say(`FAIL: ${s.path} is not in the reference at all (${ref.kind === 'commit' ? `commit ${ref.commit.slice(0, 12)}` : o.root}), so what the host should serve for it cannot be said`);
+      bad.push({ path: s.path, why: 'the reference does not carry this file' });
+      continue;
+    }
+    const got = await fetchUntil(url, w, { wait: o.wait, interval: o.interval });
+    rows.push({ path: s.path, kind: 'present', status: got.status, sha: got.sha, want: w, matched: Boolean(got.matched) });
+    if (got.unreachable) {
+      unreachable += 1;
+      say(`COULD NOT READ: ${s.path} - ${got.unreachable}`);
+      bad.push({ path: s.path, why: `the host did not answer (${got.unreachable})` });
+    } else if (got.status !== 200) {
+      say(`FAIL: ${s.path} answered ${got.status} where the reference carries it (${got.bytes} bytes, sha256 ${w.slice(0, 16)})`);
+      bad.push({ path: s.path, why: `answered ${got.status} where the reference carries it` });
+    } else if (!got.matched) {
+      say(`FAIL: ${s.path} is served with sha256 ${String(got.sha).slice(0, 16)} (${got.bytes} bytes) and the reference carries ${w.slice(0, 16)} (${got.attempts} read(s) over ${o.wait}s)`);
+      bad.push({ path: s.path, why: `served sha256 ${String(got.sha).slice(0, 16)} where the reference carries ${w.slice(0, 16)}` });
+    } else {
+      say(`MATCH: ${s.path} sha256 ${w.slice(0, 16)} (${got.bytes} bytes${got.attempt > 1 ? `, on attempt ${got.attempt}` : ''})`);
+    }
+  }
+
+  if (o.json) console.log(JSON.stringify({ base, reference: ref.kind === 'commit' ? ref.commit : 'checkout', compared: kept.length, excluded: dropped.length, rows }, null, 1));
+
+  if (bad.length > 0) {
+    /* Unreachable is not the same job as disagreeing: 3 is "the instrument was blind", 1 is "the host is
+       serving the wrong bytes". When everything was unreadable there is no verdict at all; when some
+       files disagreed, the disagreement is the stronger fact and the run says both. */
+    if (unreachable === kept.length) {
+      say(`CANNOT MEASURE: the host ${base} did not answer for any of the ${kept.length} file(s) compared, so nothing here is a verdict about what it serves`);
+      return 3;
+    }
+    say(`FAIL: ${bad.length} of ${kept.length} compared file(s) do not hold:`);
+    for (const b of bad) say(`  ${b.path}  ${b.why}`);
+    say('      A deploy that reports success while the host serves other bytes is a check that looks at something other than what ships. Republish the tree that carries these bytes; if the deploy already ran, read its own step log before republishing.');
+    return 1;
+  }
+  say(`VERIFIED: the host ${base} serves the reference's bytes for all ${kept.length} compared file(s), and ${dropped.length} excluded file(s) were named rather than compared`);
+  return 0;
+}
+
+/* ---------------------------------------------------------------------------------------------------
+   The cases. Each is a planted fault that must be seen, and each asserts the exit code and the sentence
+   that says why: a suite that only reads exit codes passes on a gate that refuses everything for the
+   wrong reason. No network - a loopback server and a temporary tree.
+   --------------------------------------------------------------------------------------------------- */
+async function selfTest() {
+  const { mkdtempSync, writeFileSync, mkdirSync, rmSync } = await import('node:fs');
+  const os = await import('node:os');
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'served-files-'));
+  const root = path.join(dir, 'repo');
+  const site = path.join(root, 'site');
+  mkdirSync(path.join(site, 'i18n'), { recursive: true });
+  mkdirSync(path.join(site, 'sub'), { recursive: true });
+  const W = (rel, body) => writeFileSync(path.join(site, rel), body);
+  W('i18n/de.json', '{"a":"Hallo"}\n');
+  W('app.js', 'console.log(1);\n');
+  W('sub/same.js', 'same;\n');
+  W('gone.js', 'removed;\n');
+  W('version.json', '{"version":"1"}\n');
+
+  const served = new Map();
+  const late = new Map();
+  const hits = new Map();
+  const server = http.createServer((req, res) => {
+    const raw = req.url.split('?')[0].replace(/^\//, '');
+    const key = decodeURIComponent(raw);
+    hits.set(key, (hits.get(key) || 0) + 1);
+    if (late.has(key)) {
+      const { first, then } = late.get(key);
+      const body = hits.get(key) > 1 ? then : first;
+      res.writeHead(200, { 'content-length': Buffer.byteLength(body) }); res.end(body); return;
+    }
+    if (!served.has(key)) { res.writeHead(404, { 'content-type': 'text/html' }); res.end('nope'); return; }
+    const body = served.get(key);
+    res.writeHead(200, { 'content-length': Buffer.byteLength(body) }); res.end(body);
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const before = path.join(dir, 'before.json');
+  const shaOf = (rel) => sha256(readFileSync(path.join(site, rel)));
+  /* The before-record is built from the whole tree, with the case's own changes applied: a file whose sha
+     is overridden is "changed", a file set to null is "deleted from the tree", and a path the tree does not
+     carry is "new". Built this way the selected set is exactly what the case means, instead of every file
+     the case forgot to mention - which is how the first draft of this suite compared four files and called
+     a correct run red. */
+  const beforeFrom = (over = {}) => {
+    const entries = [];
+    for (const rel of walk(site)) {
+      if (rel in over) { if (over[rel] !== null) entries.push({ path: rel, sha256: over[rel] }); }
+      else entries.push({ path: rel, sha256: shaOf(rel) });
+    }
+    for (const [rel, sha] of Object.entries(over)) {
+      if (sha && !existsSync(path.join(site, rel))) entries.push({ path: rel, sha256: sha });
+    }
+    writeFileSync(before, JSON.stringify({ files: entries }));
+  };
+
+  let fails = 0;
+  let cases = 0;
+  const expect = async (label, argv, wantCode, wantText) => {
+    cases += 1;
+    let text = '';
+    const orig = console.log;
+    console.log = (s) => { text += `${s}\n`; };
+    let code;
+    try { code = await run(args(['--root', root, '--prefix', 'site', '--wait', '0', '--interval', '1', ...argv])); } finally { console.log = orig; }
+    if (code !== wantCode) { console.log(`SELF-TEST FAIL: ${label} wanted exit ${wantCode}, got ${code}: ${text}`); fails += 1; return; }
+    if (wantText && !text.includes(wantText)) { console.log(`SELF-TEST FAIL: ${label} exit ${code} but no line carried ${JSON.stringify(wantText)}: ${text}`); fails += 1; return; }
+    console.log(`PASS self-test: ${label} (exit ${code})`);
+  };
+  const serveAll = () => {
+    served.clear();
+    served.set('i18n/de.json', '{"a":"Hallo"}\n');
+    served.set('app.js', 'console.log(1);\n');
+    served.set('sub/same.js', 'same;\n');
+    served.set('version.json', '{"version":"1"}\n');
+  };
+
+  /* 1. the reference's bytes, served byte for byte. */
+  serveAll();
+  beforeFrom({ 'i18n/de.json': 'f'.repeat(64) });
+  await expect('a changed file served byte for byte is VERIFIED', ['--base', base, '--manifest', before], 0, 'VERIFIED');
+
+  /* 2. same length, different bytes: a size comparison passes this and a hash cannot. */
+  served.set('i18n/de.json', '{"a":"Hello"}\n');
+  await expect('same length, different bytes is a FAIL', ['--base', base, '--manifest', before], 1, 'served sha256');
+
+  /* 3. a file the reference carries that the host does not have at all. */
+  served.delete('i18n/de.json');
+  await expect('a changed file answered 404 is a FAIL', ['--base', base, '--manifest', before], 1, 'answered 404');
+
+  /* 4. the edge answering yesterday's bytes once, and this deploy's on the next read. */
+  late.set('i18n/de.json', { first: '{"a":"Alt"}\n', then: '{"a":"Hallo"}\n' });
+  await expect('a host that serves the previous bytes once and the reference\u2019s on the next read is VERIFIED', ['--base', base, '--manifest', before, '--wait', '5', '--interval', '1'], 0, 'VERIFIED');
+  late.delete('i18n/de.json');
+
+  /* 5. a file removed from the reference that the host still serves is not "gone". */
+  /* the file leaves the tree, which is what "deleted from the reference" means; the record still lists it */
+  const { rmSync: rm } = await import('node:fs');
+  rm(path.join(site, 'gone.js'));
+  served.set('gone.js', 'removed;\n');
+  beforeFrom({ 'gone.js': 'd'.repeat(64) });
+  await expect('a file deleted from the reference and still served is a FAIL', ['--base', base, '--manifest', before], 1, 'still answers 200');
+  served.delete('gone.js');
+  await expect('a file deleted from the reference and answered 404 is VERIFIED', ['--base', base, '--manifest', before], 0, 'REMOVED');
+  W('gone.js', 'removed;\n');
+
+  /* 6. every difference is a file the deploy rewrites: declared, never passed. */
+  serveAll();
+  beforeFrom({ 'version.json': 'e'.repeat(64) });
+  await expect('only an excluded file differing is NOT COMPARED (4), not a pass', ['--base', base, '--manifest', before, '--exclude', 'version.json'], 4, 'NOT COMPARED');
+  beforeFrom({});
+  await expect('an exclusion naming no file in the tree is named as excluding nothing', ['--base', base, '--manifest', before, '--exclude', 'nope.json'], 4, 'NOT EXCLUDED');
+
+  /* 7. a record that already agrees with the reference is not a pass either. */
+  beforeFrom({});
+  await expect('a record that already agrees with the reference is NOT COMPARED (4)', ['--base', base, '--manifest', before], 4, 'agree for every file');
+
+  /* 8. no selection, and a manifest that cannot say what it served. */
+  await expect('no selection is CANNOT MEASURE (3)', ['--base', base], 3, 'Checking nothing is not a pass');
+  writeFileSync(path.join(dir, 'stampless.json'), JSON.stringify({ files: [{ path: 'a', bytes: 1 }] }));
+  await expect('a manifest with no per-file sha256 is CANNOT MEASURE (3)', ['--base', base, '--manifest', path.join(dir, 'stampless.json')], 3, 'no per-file sha256');
+
+  /* 9. a host that answers nothing is a blind instrument, not a disagreement. */
+  await expect('a host that does not answer is CANNOT MEASURE (3)', ['--base', 'http://127.0.0.1:1', '--all'], 3, 'CANNOT MEASURE');
+
+  /* 10. --all, with one stale file among the ones that match. */
+  serveAll();
+  served.set('app.js', 'console.log(2);\n');
+  await expect('--all finds the one stale file among the ones that match', ['--base', base, '--all', '--exclude', 'gone.js'], 1, 'app.js');
+  serveAll();
+  await expect('--all on a host that serves the whole tree is VERIFIED', ['--base', base, '--all', '--exclude', 'gone.js'], 0, 'VERIFIED');
+
+  /* 11. a first deploy: the site publishes no manifest, so every file is compared and the run says why. */
+  serveAll();
+  await expect('a site with no manifest compares every file and says so', ['--base', base, '--manifest', `${base}/nur-files.json`, '--exclude', 'gone.js'], 0, 'published no manifest');
+
+  /* 12. the reference is the commit the site's own build.json names, not this checkout: the checkout is
+         moved on afterwards, and the comparison must still be against the deployed commit. */
+  const { execFileSync: x } = await import('node:child_process');
+  const gitRun = (...a) => x('git', ['-C', root, '-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { stdio: 'ignore' });
+  gitRun('init', '-q');
+  gitRun('add', '-A');
+  gitRun('commit', '-qm', 'deployed');
+  const deployed = x('git', ['-C', root, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+  /* the checkout moves on: the same file, different bytes, committed after the deploy */
+  W('i18n/de.json', '{"a":"Hallo, neu"}\n');
+  gitRun('add', '-A');
+  gitRun('commit', '-qm', 'after the deploy');
+  serveAll();
+  const buildUrl = `${base}/build.json`;
+  served.set('build.json', JSON.stringify({ product: 'x', commit: deployed }));
+  await expect('the reference is the commit build.json names, not the moved-on checkout', ['--base', base, '--commit-from', buildUrl, '--all', '--exclude', 'build.json', '--exclude', 'gone.js'], 0, 'REFERENCE: commit');
+  /* and the same run against the checkout would fail, which is the point of reading the commit: */
+  await expect('the checkout as reference disagrees, which is why the commit is read instead', ['--base', base, '--all', '--exclude', 'build.json', '--exclude', 'gone.js'], 1, 'served sha256');
+
+  /* 13. a build.json that names no commit is named as such, and the checkout is the reference. */
+  served.set('build.json', JSON.stringify({ product: 'x', stamp: 'v1' }));
+  await expect('a build.json with no commit says so and falls back to the checkout, named', ['--base', base, '--commit-from', buildUrl, '--all', '--exclude', 'build.json', '--exclude', 'gone.js'], 1, 'names no commit');
+
+  /* 14. a reference commit this clone does not have cannot be read, and that is not a pass. */
+  await expect('a reference commit the clone does not have is CANNOT MEASURE (3)', ['--base', base, '--commit', '0'.repeat(40), '--all'], 3, 'is not in the clone');
+
+  /* 15. --changed-since, the other way to name the set: a git range under the prefix. */
+  await expect('--changed-since compares the files a commit changed and nothing else', ['--base', base, '--changed-since', 'HEAD~1', '--exclude', 'build.json', '--exclude', 'gone.js'], 1, 'i18n/de.json');
+  await expect('--changed-since with a sha git does not know is CANNOT MEASURE (3)', ['--base', base, '--changed-since', 'nosuchsha'], 3, 'git could not list');
+
+  server.close();
+  rmSync(dir, { recursive: true, force: true });
+  if (fails === 0) { console.log(`selftest passed: ${cases} cases, none of them needing the network`); return 0; }
+  console.log(`SELF-TEST FAIL: ${fails} case(s)`);
+  return 1;
+}
+
+if (IS_PROGRAM) {
+  let o;
+  try {
+    o = args(process.argv.slice(2));
+  } catch (e) {
+    console.log(`CANNOT MEASURE: ${e.message}`);
+    process.exit(3);
+  }
+  if (o.selfTest) selfTest().then((c) => process.exit(c));
+  else run(o).then((c) => process.exit(c)).catch((e) => { console.log(`CANNOT MEASURE: ${e.message}`); process.exit(3); });
+}

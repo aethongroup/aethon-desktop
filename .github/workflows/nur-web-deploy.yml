@@ -139,6 +139,24 @@ jobs:
               exit 1
               ;;
           esac
+      - name: What the site serves before this deploy, so the read-back can name what changed
+        if: steps.guard.outputs.proceed == 'true'
+        shell: bash
+        run: |
+          set -uo pipefail
+          # The read-back below compares the files whose content changed. That set is the difference between
+          # what the site served before this deploy and the tree this run publishes, and the site's own
+          # manifest is the record of the "before". Without it the run would have to compare all 559 files or
+          # nothing - and "nothing" is the shape that let i18n/de.json sit three commits behind on
+          # 2026-12-23 while every step above it reported success.
+          if curl -fsSL --max-time 25 https://nur-bpc.pages.dev/nur-files.json -o "$RUNNER_TEMP/before-nur-files.json"; then
+            echo "recorded what the site served before this deploy: $(wc -c < "$RUNNER_TEMP/before-nur-files.json") bytes of manifest"
+          else
+            # A site that has published no manifest has no before. The read-back compares every file in that
+            # case and says so out loud, which is a fact about the run rather than a skip.
+            rm -f "$RUNNER_TEMP/before-nur-files.json"
+            echo "the site served no manifest before this deploy, so the read-back will compare every file the tree carries"
+          fi
       - name: Publish, stamp, regenerate the manifest and record the deployment
         if: steps.guard.outputs.proceed == 'true'
         shell: bash
@@ -154,12 +172,37 @@ jobs:
           # --republish is passed by name, only when this run asked for it, and the reason is in the input's
           # own description: a derived file changed and nothing served did.
           bash deploy.sh "${{ inputs.branch }}" $([ "${{ inputs.republish }}" = "true" ] && echo --republish)
-      - name: What the host says it serves, read after the deploy
+      - name: The files this deploy changed are the bytes the host serves
+        if: steps.guard.outputs.proceed == 'true'
         shell: bash
         run: |
-          set -euo pipefail
-          echo "build.json:"; curl -fsSL https://nur-bpc.pages.dev/build.json | cut -c1-400; echo
-          echo "version.json:"; curl -fsSL https://nur-bpc.pages.dev/version.json | cut -c1-400; echo
+          set -uo pipefail
+          # What this step replaces, and why it had to be replaced rather than extended: the step here used
+          # to curl build.json and version.json and print them. Both are documents the deploy writes about
+          # itself. On 2026-12-23 this workflow published nothing at all (the tree was three i18n commits
+          # ahead of the site and an i18n-only commit has no deploy trigger), and on the day it did publish,
+          # a run of this step would have printed the site's own claim that it was fine. nur-bpc served
+          # i18n/de.json from build nur-web-v289 - 15,938 bytes, sha256 5d512ea9 - while the tree carried
+          # 22,379 bytes, sha256 4dcef4d9. Nothing failed, because nothing asked the host for a file.
+          #
+          # tools/release/served-files.mjs asks the host for each changed file and compares its sha256 with
+          # the same file in the tree this run published. Its own suite runs first: a gate whose refusals
+          # have not been watched fire is a gate that may not work.
+          node tools-repo/tools/release/served-files.mjs --self-test
+          ARGS=(--base https://nur-bpc.pages.dev --root site-repo
+                --exclude build.json --exclude nur-files.json --exclude version.json --exclude apk-bundle.json)
+          if [ -s "$RUNNER_TEMP/before-nur-files.json" ]; then
+            ARGS+=(--manifest "$RUNNER_TEMP/before-nur-files.json")
+          else
+            ARGS+=(--all)
+          fi
+          set +e
+          node tools-repo/tools/release/served-files.mjs "${ARGS[@]}" 2>&1 | tee /tmp/served-files.log
+          RC=${PIPESTATUS[0]}
+          set -e
+          # 0 verified, 1 the host serves other bytes, 3 could not measure, 4 nothing to compare. The adapter
+          # keeps 3 and 1 different in the words, because they are different jobs for whoever reads it at 2am.
+          bash tools-repo/tools/release/gate-exit.sh "the files this deploy changed" "$RC" /tmp/served-files.log
       - name: Every secret this job needed was read through the guard
         # The last word of the run, and it is what makes the guard more than a step somebody can delete: the
         # marker require-secret.sh leaves is asserted here even when a step above failed, so a job that lost
