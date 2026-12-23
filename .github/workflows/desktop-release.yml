@@ -324,6 +324,12 @@ jobs:
     # A release builds all three; finishing a release whose other legs already published builds one.
     if: inputs.platforms == 'all' || inputs.platforms == 'linux'
     runs-on: ubuntu-latest
+    # WHAT THIS LEG WRAPPED, CARRIED TO THE JOB THAT PUBLISHES. The identity document says which page
+    # a release carries; only the leg that fetched and assembled the app knows, so it hands the stamp it
+    # measured to finalize. A publish that cannot read this says COULD-NOT-RUN rather than writing a
+    # document with nothing in it. Shape taken from ident-mac-release.yml (8e872e116), which did it first.
+    outputs:
+      shell_stamp: ${{ steps.fetch.outputs.shell_stamp }}
     timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
@@ -447,6 +453,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - name: Fetch the live shell, then assemble the app from the shared shell
+        id: fetch
         run: |
           set -e
           mkdir -p work/renderer
@@ -509,6 +516,10 @@ jobs:
             *) echo "FAIL: this cut fetched the page $SHELL_BUILD and the site names $SITE_PAGE now. A package carrying the older page shows what the deployment has already replaced; cut again once the deploy has landed, rather than publishing this one."; exit 1 ;;
           esac
           echo "SHELL_BUILD=$SHELL_BUILD" >> "$GITHUB_ENV"
+          # THE STAMP IS HANDED ON WHERE IT IS MEASURED. The identity document says which page a release carries,
+          # and this leg is the only place in the run that knows it: the publish job reads it from here rather
+          # than re-reading a package, which would be a second measurement of the same thing.
+          printf 'shell_stamp=%s\n' "$SHELL_BUILD" >> "$GITHUB_OUTPUT"
           # The address named here is the one the fetcher actually read, not the one this job passed in: a
           # fetcher may pin itself to an immutable deployment named in its own manifest, and a line that
           # printed the argument would then report an address nothing was fetched from.
@@ -866,6 +877,12 @@ jobs:
     # of it a runner gets is a rollout detail that churns under us, and pinning it made every rollout
     # a coin flip.
     runs-on: windows-2022
+    # WHAT THIS LEG WRAPPED, CARRIED TO THE JOB THAT PUBLISHES. The identity document says which page
+    # a release carries; only the leg that fetched and assembled the app knows, so it hands the stamp it
+    # measured to finalize. A publish that cannot read this says COULD-NOT-RUN rather than writing a
+    # document with nothing in it. Shape taken from ident-mac-release.yml (8e872e116), which did it first.
+    outputs:
+      shell_stamp: ${{ steps.fetch.outputs.shell_stamp }}
     timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
@@ -1024,6 +1041,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - name: Fetch the live shell, then assemble the app from the shared shell
+        id: fetch
         shell: bash
         run: |
           set -e
@@ -1059,6 +1077,10 @@ jobs:
           SHELL_BUILD=$(grep -oE '<meta name="build" content="[^"]*"' work/renderer/index.html | head -1 | sed 's/.*content="//;s/"$//')
           test -n "$SHELL_BUILD" || { echo "FAIL: the fetched page carries no build identity, so the package could not say which shell it carries"; exit 1; }
           echo "SHELL_BUILD=$SHELL_BUILD" >> "$GITHUB_ENV"
+          # THE STAMP IS HANDED ON WHERE IT IS MEASURED. The identity document says which page a release carries,
+          # and this leg is the only place in the run that knows it: the publish job reads it from here rather
+          # than re-reading a package, which would be a second measurement of the same thing.
+          printf 'shell_stamp=%s\n' "$SHELL_BUILD" >> "$GITHUB_OUTPUT"
           echo "shell fetched: $SHELL_BUILD"
           # The caller's named shell is held here too, as the linux leg holds it. It was checked in one leg only, so a
           # stale windows or mac leg would wrap whatever the alias served at its own fetch and only finalize, after the
@@ -1319,6 +1341,12 @@ jobs:
     # job is `if: always()`, so it still runs and states the hole through mac_unrun_note.
     if: (inputs.platforms == 'all' || inputs.platforms == 'mac') && inputs.allow_missing != 'mac'
     runs-on: ${{ inputs.mac_runner != '' && inputs.mac_runner || 'macos-15-intel' }}
+    # WHAT THIS LEG WRAPPED, CARRIED TO THE JOB THAT PUBLISHES. The identity document says which page
+    # a release carries; only the leg that fetched and assembled the app knows, so it hands the stamp it
+    # measured to finalize. A publish that cannot read this says COULD-NOT-RUN rather than writing a
+    # document with nothing in it. Shape taken from ident-mac-release.yml (8e872e116), which did it first.
+    outputs:
+      shell_stamp: ${{ steps.fetch.outputs.shell_stamp }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -1450,6 +1478,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - name: Fetch the live shell, then assemble the app from the shared shell
+        id: fetch
         run: |
           set -e
           mkdir -p work/renderer
@@ -1484,6 +1513,10 @@ jobs:
           SHELL_BUILD=$(grep -oE '<meta name="build" content="[^"]*"' work/renderer/index.html | head -1 | sed 's/.*content="//;s/"$//')
           test -n "$SHELL_BUILD" || { echo "FAIL: the fetched page carries no build identity, so the package could not say which shell it carries"; exit 1; }
           echo "SHELL_BUILD=$SHELL_BUILD" >> "$GITHUB_ENV"
+          # THE STAMP IS HANDED ON WHERE IT IS MEASURED. The identity document says which page a release carries,
+          # and this leg is the only place in the run that knows it: the publish job reads it from here rather
+          # than re-reading a package, which would be a second measurement of the same thing.
+          printf 'shell_stamp=%s\n' "$SHELL_BUILD" >> "$GITHUB_OUTPUT"
           echo "shell fetched: $SHELL_BUILD"
           # The caller's named shell is held here too, as the linux leg holds it. It was checked in one leg only, so a
           # stale windows or mac leg would wrap whatever the alias served at its own fetch and only finalize, after the
@@ -2457,6 +2490,51 @@ jobs:
           else
             echo "$TAG is published with all three platforms"
           fi
+
+      # A RELEASE THAT CANNOT SAY WHICH PAGE IT CARRIES IS A RELEASE NOBODY CAN AUDIT. The stamp comes from the leg
+      # that fetched and assembled the app, carried here as a job output; this writes one document per container
+      # that actually published, attaches it, and refuses if it is not on the release afterwards. It sits after
+      # the published-bytes check, so a document only exists for a release whose artifacts are the ones this run
+      # built. Shape taken from ident-mac-release.yml (8e872e116), which did it first for macOS.
+      - name: The release says which page each container carries
+        if: inputs.publish == 'true' && inputs.platforms != 'none'
+        shell: bash
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+          VERSION: ${{ inputs.version }}
+          PRODUCT: ${{ inputs.product }}
+          CONTAINERS: linux=${{ needs.linux.outputs.shell_stamp }} windows=${{ needs.windows.outputs.shell_stamp }} mac=${{ needs.mac.outputs.shell_stamp }}
+        run: |
+          set -uo pipefail
+          rc=0
+          wrote=""
+          for pair in $CONTAINERS; do
+            c="${pair%%=*}"; stamp="${pair#*=}"
+            if [ -z "$stamp" ]; then
+              # A leg that did not run has no stamp and owes no document; a leg that ran and produced no stamp is
+              # a measurement that failed, and that is COULD-NOT-RUN rather than a document with a blank field.
+              echo "note: the $c leg carries no page stamp in this run, so no build-identity-$c.json was written for it"
+              continue
+            fi
+            # jq rather than a python heredoc: a heredoc body has to sit at column 0, which ends the YAML block
+            # scalar this step is written in. The document is five fields and jq writes them without a language
+            # that needs its own indentation rules.
+            jq -n --arg p "$PRODUCT" --arg c "$c" --arg b "$stamp" --arg v "$VERSION" --arg s "$GITHUB_SHA" \
+              '{product:$p, container:$c, build:$b, version:$v, source_commit:$s}' > "build-identity-$c.json"
+            cat "build-identity-$c.json"
+            bash tools/release/publish-release-asset.sh "$TAG" "build-identity-$c.json" \
+              || { echo "FAIL: build-identity-$c.json could not be attached to $TAG"; rc=1; continue; }
+            gh release view "$TAG" --repo "${{ github.repository }}" --json assets -q '.assets[].name' \
+              | grep -qx "build-identity-$c.json" \
+              || { echo "FAIL: build-identity-$c.json is not on the release after the upload"; rc=1; continue; }
+            wrote="$wrote $c"
+          done
+          if [ -z "$wrote" ]; then
+            echo "COULD-NOT-RUN: no leg carried a page stamp in this run, so no identity document was written (exit 3)"
+            exit 3
+          fi
+          echo "identity documents on the release:$wrote"
+          exit "$rc"
 
       # A release that is public and a feed that says it is not is the failure that cost three
       # agents a night: every status green, the feed a version behind. The publish path asks.
