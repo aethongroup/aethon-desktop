@@ -2168,8 +2168,34 @@ jobs:
         run: |
           set -euo pipefail
           node tools/release/served-files.mjs --self-test
+          # WHAT THIS ASKS THE HOST FOR, AND WHY IT IS NOT ALWAYS THE WHOLE TREE. Measured 2026-12-23: 521
+          # files per run, four runs in one evening, and the account's Workers Free allowance - which every
+          # Worker and every Pages Function on it shares - ran out at about 18:13Z. A check that spends a
+          # thousand requests a night to prove a page is not what the allowance is for.
+          #   the daily cron: the whole tree, once a day. That is the sweep that would catch a file nobody
+          #     looks at being uploaded wrong.
+          #   every other run: the index documents only - versions.json, build.json, and one /version
+          #     document per product and platform, which is what an updater reads before it downloads
+          #     anything. A few dozen requests, and it still fails on a truncated or stale index.
+          if [ "${{ github.event.schedule }}" = '37 10 * * *' ]; then
+            SEL=(--all)
+          else
+            node -e '
+              const fs = require("node:fs");
+              const d = JSON.parse(fs.readFileSync("downloads/versions.json", "utf8"));
+              const files = [];
+              const add = (p) => { const f = "downloads/" + p; if (fs.existsSync(f)) files.push({ path: p, sha256: require("node:crypto").createHash("sha256").update(fs.readFileSync(f)).digest("hex") }); };
+              add("versions.json"); add("build.json");
+              for (const [product, v] of Object.entries(d.products || {})) {
+                for (const os of Object.keys((v && v.platforms) || {})) add(`version/${product}/${os}`);
+              }
+              fs.writeFileSync("/tmp/index-docs.json", JSON.stringify({ files }));
+              console.log(`index documents: ${files.length}`);
+            '
+            SEL=(--manifest /tmp/index-docs.json)
+          fi
           set +e
-          node tools/release/served-files.mjs --base "$DEPLOYED_AT" --root downloads --all --wait 20 --interval 5 --concurrency 8 > /tmp/served-downloads.log 2>&1
+          node tools/release/served-files.mjs --base "$DEPLOYED_AT" --root downloads "${SEL[@]}" --wait 20 --interval 5 --concurrency 8 > /tmp/served-downloads.log 2>&1
           RC=$?
           set -e
           tail -40 /tmp/served-downloads.log
