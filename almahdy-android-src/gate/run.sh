@@ -17,8 +17,61 @@ stop() {  # stop <reason> - the suite cannot continue this early, and says so as
   exit 3
 }
 
+# -----------------------------------------------------------------------------------------------------------
+# THE INSTRUMENT HAS TO KNOW WHEN IT DID NOT LOOK.
+# Main, 2026-12-23, after LUCID's gate reported "the guest never brought the app to the front" as a fact about a
+# build when every launch had in fact been refused by the system with "Too early to start activity": this gate
+# started the app without waiting for sys.boot_completed and threw every launch's own words away with
+# >/dev/null 2>&1 || true across nineteen launches. A refused start was therefore silent, and whatever was on
+# screen was measured and reported as the product.
+#   aethon_wait_for_boot - 0 the system is ready to start an activity, 1 it never was
+#   aethon_launch        - 0 the app is in front, 1 it never came to the front (a real failure),
+#                          2 the system refused every start (COULD-NOT-RUN, never a failure of the app)
+# gate-common/launch-app.sh is the fleet's copy of that; this gate sources it rather than writing its own.
+if [ -f "$(dirname "$0")/../../../gate-common/launch-app.sh" ]; then
+  . "$(dirname "$0")/../../../gate-common/launch-app.sh"
+elif [ -f gate-common/launch-app.sh ]; then
+  . gate-common/launch-app.sh
+else
+  stop "gate-common/launch-app.sh is not on disk, so this gate has no way to tell a system refusal from a failed launch"
+fi
+
+# For the launches that are NOT our app - the system's own settings screens - the same rule applies to the one
+# thing that matters: a refusal is the system's, not the app's, and it stops the run as COULD-NOT-RUN.
+alm_start() { # alm_start <outfile> <am start args...>
+  local out="$1"; shift
+  aethon_adb shell am start "$@" > "$out" 2>&1 || true
+  if grep -q 'Too early to start activity' "$out" 2>/dev/null; then
+    stop "the system refused this start with \"Too early to start activity\" ($(tr -d '\r' < "$out" | grep -m1 'Too early' | cut -c1-160)), so that screen was never opened and nothing was measured on it"
+  fi
+  if grep -qE 'Exception occurred|^Error' "$out" 2>/dev/null; then
+    echo "  the launch said: $(tr -d '\r' < "$out" | grep -m1 -E 'Exception occurred|^Error' | cut -c1-200)"
+  fi
+}
+
+# A launch of our own app: 0 in front, 1 never came to the front (reported, and the rows judge the screen as
+# before), 2 the system refused every start - which is this gate's instrument failing, not the app's.
+alm_launch() { # alm_launch <outfile> [extra am start args...]
+  local out="$1"; shift
+  local rc=0
+  aethon_launch "$PKG" "$ACT" "$out" "$@" || rc=$?
+  case "$rc" in
+    0) : ;;
+    2) stop "the system refused every start with \"Too early to start activity\" ($(tr -d '\r' < "$out" | grep -m1 'Too early' | cut -c1-160)), so no launch in this run reached the app" ;;
+    *) echo "  the app did not come to the front on this launch (aethon_launch=$rc); the rows below judge what was on screen, and this line says the launch itself did not land" ;;
+  esac
+  return 0
+}
+
 bash "$(dirname "$0")/../../tools/ci/require-binaries.sh" --no-install adb python3 \
   || stop "this gate cannot measure anything without adb python3"
+
+# A GUEST THAT HAS NOT FINISHED BOOTING CANNOT BE MEASURED. sys.boot_completed, not "the launcher is on screen":
+# HOME leaving the SDK setup activity is not the same as ActivityManagerService accepting a start, and a start it
+# refuses arrives as java.lang.IllegalStateException: Too early to start activity - which, with the output thrown
+# away, was invisible here and would have been reported as the app's own failure.
+aethon_wait_for_boot 180 || stop "the guest never finished booting: sys.boot_completed was not 1 within 180 s, so no launch in this run would have reached the app and nothing here is a measurement of it"
+echo "the guest finished booting (sys.boot_completed=1); every launch below starts from a system that accepts starts"
 # A quarantine may not become permanent. The first one is allowed, the second in a row is refused and
 # the row goes back to being a failure: two in a row is not contention any more, and a third state that
 # everything lands in is a fourth way of being ignored.
@@ -287,7 +340,7 @@ anr_rerun_first_launch() {
   adb logcat -c >/dev/null 2>&1 || true
   adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
   adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
-  adb shell am start -n "$PKG/$ACT" >/dev/null 2>&1 || true
+  alm_launch /tmp/anr-rerun-start.txt
   sleep 30
   adb logcat -b events -d > /tmp/anr-rerun-events.txt 2>/dev/null || true
   if [ ! -s /tmp/anr-rerun-events.txt ]; then
@@ -581,7 +634,7 @@ capture_icon_evidence() {
   local rc=${1:-$?}
   if [ ! -s ev/almahdy-3-home.png ]; then
     echo "--- launcher icon and drawer, captured on the way out (exit $rc)"
-    adb shell am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:$PKG >/dev/null 2>&1 || true
+    alm_start /tmp/alm-settings.txt -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:$PKG
     sleep 10
     adb shell screencap -p /sdcard/almahdy-icon-exit.png >/dev/null 2>&1 || true
     adb pull /sdcard/almahdy-icon-exit.png ev/almahdy-2-icon.png >/dev/null 2>&1 || true
@@ -1081,7 +1134,7 @@ if ! in_front; then
   echo "NOTE: the app was not in front after the cold-start probe; bringing it back"
   adb shell dumpsys window > /tmp/almahdy-window.txt 2>/dev/null || true
   grep -m2 -E "mCurrentFocus|mFocusedApp" /tmp/almahdy-window.txt || true
-  adb shell am start -n "$ACT" >/dev/null 2>&1 || true
+  alm_launch /tmp/alm-start.txt
   for i in $(seq 1 20); do
     if in_front; then break; fi
     sleep 3
@@ -1232,7 +1285,7 @@ box_probe "before the launch"
 BOX_PRE_SLOW=$BOX_SLOW; BOX_PRE_LINE="load1=$BOX_LOAD cpu=$BOX_NCPU mem=${BOX_MEM}MB adb ${BOX_LAT}ms"
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 adb logcat -c >/dev/null 2>&1 || true
-adb shell am start -W -n "$ACT" >/tmp/cr-start.txt 2>&1 || true
+alm_launch /tmp/cr-start-start.txt
 CR_WAITS=0
 while [ "$CR_WAITS" -lt 60 ]; do
   if adb logcat -d -s "$CR_TAG" 2>/dev/null | grep -qE 'platform splash is released ms=|cover fade starts ms='; then break; fi
@@ -1381,7 +1434,7 @@ fi
 # without the page's own word.
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 adb logcat -c >/dev/null 2>&1 || true
-adb shell am start -W -n "$ACT" --ez aethon_ignore_content_ready true >/tmp/cr-cap-start.txt 2>&1 || true
+alm_launch /tmp/cr-cap-start-start.txt --ez aethon_ignore_content_ready true
 # With the signal suppressed the cover does not lift, so there is no reveal line to wait for: the
 # valve's own line is the event, and the wait is bounded by the valve's 8 s plus room for a slow box.
 CR_CAP_WAITS=0
@@ -1486,7 +1539,7 @@ while [ "$DIST_I" -lt "$DIST_N" ]; do
   adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
   sleep 1
   adb logcat -c >/dev/null 2>&1 || true
-  adb shell am start -W -n "$ACT" >/dev/null 2>&1 || true
+  alm_launch /tmp/alm-start.txt
   DIST_W=0
   while [ "$DIST_W" -lt 60 ]; do
     if adb logcat -d -s "$CR_TAG" 2>/dev/null | grep -qE 'platform splash is released ms=|cover fade starts ms=|the page never spoke'; then break; fi
@@ -1631,7 +1684,7 @@ while [ "$REC_WAITS" -lt 40 ]; do
 done
 echo "record: the recorder was writing after $REC_WAITS wait(s) of 250 ms"
 adb logcat -c >/dev/null 2>&1 || true
-adb shell am start -W -n "$ACT" > /tmp/rec-start.txt 2>&1 || true
+alm_launch /tmp/rec-start.txt
 # The recorder is left to stop by itself. Killing it truncated the file: run 48441535608 pulled 388731
 # bytes and ffmpeg read 0 frames out of them, because an mp4 killed rather than closed has no index.
 # screenrecord writes one when it stops cleanly at its own time limit, so the gate waits for the line
@@ -1777,7 +1830,7 @@ while [ "$i" -lt 80 ]; do
   sleep 0.25
 done
 echo "fadeburst: listening after ${i} waits of 250 ms"
-adb shell am start -W -n "$ACT" >/tmp/amstart-fade.txt 2>&1 || true
+alm_launch /tmp/amstart-fade-start.txt
 grep -E "Status|TotalTime|WaitTime" /tmp/amstart-fade.txt | tr '\n' ' ' | sed 's/^/fadeburst: am start said: /' || true
 echo
 wait $FB 2>/dev/null || true
@@ -2270,7 +2323,7 @@ SESSION=0
 if [ -z "${FIX_NAME:-}" ] || [ -z "${FIX_PIN:-}" ]; then
   fixture_row "session:not given" "no fixture name and PIN reached this run, so the page is signed out and every row that needs a session - the back button's history, the nav button, the control tap - cannot be measured. Nothing about them is judged here."
 else
-  adb shell am start -n "$ACT" --ez almahdy_login_probe true --es almahdy_login_name "$FIX_NAME" --es almahdy_login_pin "$FIX_PIN" >/dev/null 2>&1 || true
+  alm_launch /tmp/alm-start.txt --ez almahdy_login_probe true --es almahdy_login_name "$FIX_NAME" --es almahdy_login_pin "$FIX_PIN"
   for i in $(seq 1 12); do
     sleep 2
     adb logcat -d -s ALMAHDY:I > /tmp/almahdy-login-log.txt 2>/dev/null || true
@@ -2319,7 +2372,7 @@ echo "--- back button proof"
 # The log is not cleared here: the full-screen proof later reads the launch-time
 # inset lines out of it, and clearing it made that check fail on a correct app.
 # Staleness is handled by pinning both waits to the pid that is running now.
-adb shell am start -n "$ACT" --ez almahdy_back_probe true >/dev/null 2>&1 || true
+alm_launch /tmp/alm-start.txt --ez almahdy_back_probe true
 PID_SETTLE=0
 PID_DUMP=$(settled_pid) || PID_SETTLE=$?
 PID=$(printf '%s\n' "$PID_DUMP" | awk '{print $1}')
@@ -2514,7 +2567,7 @@ focus_note "before the microphone proof"
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 sleep 3
 adb logcat -c >/dev/null 2>&1 || true
-adb shell am start -W -n "$ACT" --ez almahdy_mic_probe true --ez almahdy_ime_probe true > /tmp/almahdy-mic-start.txt 2>&1 || true
+alm_launch /tmp/almahdy-mic-start.txt --ez almahdy_mic_probe true --ez almahdy_ime_probe true
 tail -4 /tmp/almahdy-mic-start.txt
 sleep 8
 if ! python3 almahdy-android-src/gate/mic-proof.py ev/almahdy-4-mic-dialog.png; then
@@ -2619,7 +2672,7 @@ echo "--- control: does a synthetic tap reach this WebView at all"
 # had to log in again, and nine seconds later there was no nav button to tap - so the control came back
 # could-not-measure on a technicality of my own making. By this point in the run the app has been up for
 # minutes and its nav is rendered, so the probe goes to the instance that is already there.
-adb shell am start -n "$ACT" --ez almahdy_navprobe true >/dev/null 2>&1 || true
+alm_launch /tmp/alm-start.txt --ez almahdy_navprobe true
 NAV_WAIT=0
 for i in $(seq 1 10); do
   sleep 2
@@ -2660,7 +2713,7 @@ echo "camera app on this emulator: ${CAM:-none}"
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 sleep 2
 adb logcat -c >/dev/null 2>&1 || true
-adb shell am start -W -n "$ACT" --ez almahdy_capture_probe true --ez almahdy_live_probe true >/dev/null 2>&1 || true
+alm_launch /tmp/alm-start.txt --ez almahdy_capture_probe true --ez almahdy_live_probe true
 sleep 14
 adb logcat -d -s ALMAHDY:I > /tmp/almahdy-cam-log.txt 2>/dev/null || true
 grep -E "capbtn=|filechooser|camera=" /tmp/almahdy-cam-log.txt | tail -6 || true
@@ -2712,7 +2765,7 @@ adb pull /sdcard/almahdy-sheet.png ev/almahdy-11-capture-sheet.png || true
 python3 almahdy-android-src/gate/dismiss-overlay.py >/dev/null 2>&1 || true
 # No rect, no hit probe: asking the page what sits at 0,0 answers a question nobody asked.
 if [ -n "$X" ] && [ -n "$Y" ]; then
-  adb shell am start -n "$ACT" --ez almahdy_hit_probe true --ei almahdy_hit_x "$X" --ei almahdy_hit_y "$Y" >/dev/null 2>&1 || true
+  alm_launch /tmp/alm-start.txt --ez almahdy_hit_probe true --ei almahdy_hit_x "$X" --ei almahdy_hit_y "$Y"
 else
   echo "the page gave no camera-button rect, so the hit probe is not asked"
 fi
@@ -2804,7 +2857,7 @@ else
   # The third instrument: press the capture input from the app side, with no tap in
   # the way. A chooser here and not from the tap means the page's own handler is what
   # is missing; a chooser from neither means the input or the WebView is.
-  adb shell am start -n "$ACT" --ez almahdy_directclick_probe true >/dev/null 2>&1 || true
+  alm_launch /tmp/alm-start.txt --ez almahdy_directclick_probe true
   sleep 8
   adb logcat -d -s ALMAHDY:I > /tmp/almahdy-direct-log.txt 2>/dev/null || true
   grep -E "directclick|filechooser" /tmp/almahdy-direct-log.txt | tail -4 || true
@@ -3013,7 +3066,7 @@ fi
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 sleep 2
 adb logcat -c >/dev/null 2>&1 || true
-adb shell am start -W -n "$ACT" --ez almahdy_live_probe true >/dev/null 2>&1 || true
+alm_launch /tmp/alm-start.txt --ez almahdy_live_probe true
 sleep 12
 adb exec-out screencap -p > ev/almahdy-20-safe-full.png 2>/dev/null || true
 if [ "$SIZE_SETTLE" = "0" ]; then convert ev/almahdy-20-safe-full.png -crop "${W}x$((H/4))+0+0" +repage ev/almahdy-21-safe-top.png || echo "NOTE: top crop failed"; else echo "no crop: the screen size never settled"; fi
@@ -3041,7 +3094,7 @@ ls -l ev/almahdy-2[0-4]-*.png 2>/dev/null || true
 echo "--- keyboard safe area"
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 sleep 2
-adb shell am start -W -n "$ACT" --ez almahdy_ime_probe true --ez almahdy_live_probe true >/dev/null 2>&1 || true
+alm_launch /tmp/alm-start.txt --ez almahdy_ime_probe true --ez almahdy_live_probe true
 sleep 16
 adb exec-out screencap -p > ev/almahdy-23-keyboard.png 2>/dev/null || true
 if [ "$SIZE_SETTLE" = "0" ]; then convert ev/almahdy-23-keyboard.png -crop "${W}x$((H/3))+0+$((H-H/3))" +repage ev/almahdy-24-keyboard-bottom.png || echo "NOTE: keyboard crop failed"; else echo "no crop: the screen size never settled"; fi
@@ -3120,7 +3173,7 @@ else
 fi
 
 # The launcher icon, as the phone draws it, plus the home screen.
-adb shell am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:$PKG >/dev/null 2>&1 || true
+alm_start /tmp/alm-settings.txt -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:$PKG
 sleep 14
 adb shell screencap -p /sdcard/almahdy-icon.png || true
 adb pull /sdcard/almahdy-icon.png ev/almahdy-2-icon.png || true
