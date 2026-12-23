@@ -79,7 +79,7 @@ function args(argv) {
        was never going to answer. 35 minutes of a deploy slot spent on a check that had already been beaten
        by the edge. So the total is bounded, each request is bounded, and when the wall is hit the verdict is
        COULD NOT MEASURE with the files it never reached named - never a pass, and never an endless wait. */
-    deadline: 600, requestTimeout: 20, expectCommit: '',
+    deadline: 600, requestTimeout: 20, expectCommit: '', concurrency: 1,
   };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
@@ -100,6 +100,7 @@ function args(argv) {
     else if (a === '--deadline') o.deadline = Number(val());
     else if (a === '--request-timeout') o.requestTimeout = Number(val());
     else if (a === '--expect-commit') o.expectCommit = val();
+    else if (a === '--concurrency') o.concurrency = Number(val());
     else if (a === '--interval') o.interval = Number(val());
     else if (a === '--all') o.all = true;
     else if (a === '--json') o.json = true;
@@ -457,9 +458,14 @@ export async function run(o) {
   const unreached = [];
   let rules = 0;
   let unreachable = 0;
-  for (const s of kept) {
+  /* ONE FILE AT A TIME WAS THE ONLY REASON THE WALL WAS EVER HIT. 521 files at the runner's ~1.4s per
+     request is twelve minutes on its own: measured 2026-12-23 on run 51385772445, the walk reached 429 of
+     521 and the wall stopped it with 92 named. The requests are independent and the host is the same, so
+     they run in a small pool - --concurrency, default 1 so every existing caller is unchanged - and the
+     rows are pushed in completion order while the verdict reads them by path. */
+  const compareOne = async (s) => {
     /* THE WALL IS CHECKED BEFORE EACH FILE, so what it costs is bounded by the total and not by the tree. */
-    if (Date.now() >= deadlineAt) { unreached.push(s.path); continue; }
+    if (Date.now() >= deadlineAt) { unreached.push(s.path); return; }
     const url = `${base}/${s.path.split('/').map(encodeURIComponent).join('/')}`;
     if (s.kind === 'deleted') {
       const got = await fetchUntil(url, null, { wait: Math.min(o.wait, 30), interval: o.interval, deadlineAt, requestTimeout: o.requestTimeout });
@@ -474,13 +480,13 @@ export async function run(o) {
         say(`FAIL: ${s.path} is gone from the reference and the host still answers ${got.status} with ${got.bytes} bytes (sha256 ${String(got.sha).slice(0, 16)})`);
         bad.push({ path: s.path, why: `gone from the reference and still served (${got.status}, ${got.bytes} bytes)` });
       }
-      continue;
+      return;
     }
     const w = wantFor(s.path);
     if (w === null) {
       say(`FAIL: ${s.path} is not in the reference at all (${ref.kind === 'commit' ? `commit ${ref.commit.slice(0, 12)}` : o.root}), so what the host should serve for it cannot be said`);
       bad.push({ path: s.path, why: 'the reference does not carry this file' });
-      continue;
+      return;
     }
     const got = await fetchUntil(url, w, { wait: o.wait, interval: o.interval, deadlineAt, requestTimeout: o.requestTimeout });
     /* A PATH THE TREE SERVES AS A RULE IS NOT A FILE THE HOST CAN CARRY. downloads/version/<product>/<platform>
@@ -494,7 +500,7 @@ export async function run(o) {
       say(`RULE: ${s.path} is a redirect to ${to.replace(/\?.*$/, '')} - a rule in the tree, not a file the host carries`);
       rows.push({ path: s.path, kind: 'present', status: got.status, rule: true });
       rules += 1;
-      continue;
+      return;
     }
     rows.push({ path: s.path, kind: 'present', status: got.status, sha: got.sha, want: w, matched: Boolean(got.matched) });
     if (got.unreachable) {
@@ -510,6 +516,19 @@ export async function run(o) {
     } else {
       say(`MATCH: ${s.path} sha256 ${w.slice(0, 16)} (${got.bytes} bytes${got.attempt > 1 ? `, on attempt ${got.attempt}` : ''})`);
     }
+    };
+  const conc = Math.max(1, Math.min(16, Number(o.concurrency) || 1));
+  {
+    let next = 0;
+    const workers = Array.from({ length: Math.min(conc, kept.length) }, async () => {
+      for (;;) {
+        const idx = next;
+        next += 1;
+        if (idx >= kept.length) return;
+        await compareOne(kept[idx]);
+      }
+    });
+    await Promise.all(workers);
   }
 
   for (const r of rows) {
@@ -778,6 +797,17 @@ async function selfTest() {
   beforeFrom({ 'i18n/de.json': 'f'.repeat(64) });
   await expect('a path the host answers 302 for is a rule, not a wrong file', ['--base', base, '--manifest', before], 0, 'RULE: i18n/de.json is a redirect to /version/orion/linux');
   redirects.clear();
+  serveAll();
+
+  /* 26. THE SAME VERDICT FROM A POOL. --concurrency changes how many requests are in flight, not what the
+     run concludes: the walk is the same walk and the verdict reads rows by path. */
+  serveAll();
+  /* the tree's file was rewritten by an earlier case, so serve what it holds now rather than a literal */
+  served.set('i18n/de.json', readFileSync(path.join(site, 'i18n/de.json'), 'utf8'));
+  beforeFrom({ 'i18n/de.json': 'f'.repeat(64) });
+  await expect('--concurrency 4 reaches the same verdict as one at a time', ['--base', base, '--manifest', before, '--concurrency', '4'], 0, 'VERIFIED');
+  served.set('i18n/de.json', '{"a":"Hello"}\n');
+  await expect('--concurrency 4 still fails a wrong file', ['--base', base, '--manifest', before, '--concurrency', '4'], 1, 'served sha256');
   serveAll();
 
   server.close();
