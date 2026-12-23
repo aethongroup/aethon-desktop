@@ -447,6 +447,12 @@ rm -rf "$OUT"
 # answered 404 from the deployed origin. Measured 2026-12-21.
 node tools/release/stamp-build.mjs --src "$APP" --out "$OUT" --version-from prism/desk-src/package.json --emit-packs
 node tools/release/page-integrity.mjs "$OUT" --require-stamp
+# THE PAGE THE BUILD WROTE, RECORDED BEFORE ANYTHING ELSE TOUCHES THE DIRECTORY. stamp-build writes the page it
+# uploads, so a path-to-path guard here would compare a file with itself; the build's own digest is what the
+# upload has to still match. What runs between this line and the upload rewrites version.json (the feed's label)
+# and reads the tree - none of it is supposed to touch the page, and this is what says so. A page rewritten,
+# truncated or replaced after this point is refused at the door instead of published under the build's name.
+BUILT_INDEX_SHA=$(sha256sum "$OUT/index.html" | cut -d' ' -f1)
 # The machine-readable answer has to be in the bytes being deployed, and it has to be this build.
 # THE LABEL IS THE FEED'S, NOT THIS TREE'S.
 #
@@ -878,6 +884,14 @@ fi
 if [ "${SKIP_UPLOAD:-0}" = "1" ]; then
   echo "   skipped: the site already serves these exact bytes"
 else
+  # THE LAST THING BEFORE THE UPLOAD. tools/release/handoff-guard.mjs reads the digest the build recorded and the
+  # file at the upload path: a name that is not a plain *.html ("index (3).html" is the case it was written for),
+  # a page that is no longer there, or bytes that are not the build's all stop the deploy here. Exit 0 pass,
+  # 1 refuse; it prints the reason on its own line. The self-test runs first, so the refusal is watched firing in
+  # the same run that relies on it.
+  node tools/release/handoff-guard.mjs --self-test
+  node tools/release/handoff-guard.mjs "sha256:$BUILT_INDEX_SHA" "$OUT/index.html" \
+    || { echo "FAIL: the page at the upload path is not the page the build wrote, so nothing was uploaded"; exit 1; }
   deploy_step
 fi
 

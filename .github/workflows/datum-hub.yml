@@ -678,6 +678,17 @@ jobs:
           set -e
           test -n "$CLOUDFLARE_API_TOKEN" || { echo "FAIL: CF_API_TOKEN is not set for this repository; the web build cannot be published." >&2; exit 1; }
           bash "$GITHUB_WORKSPACE/tools/release/wrangler3.sh" pages project create datum-hub --production-branch=main 2>/dev/null || true
+          # THE BYTES AT THE DOOR ARE THE BYTES THE COMMIT HOLDS. This job writes two files into ui/ (build.json and
+          # version.json) and uploads the directory, so the page it publishes has to still be the page the hub's
+          # commit carries. The guard reads the committed blob and the file at the upload path and refuses on a name
+          # that is not a plain *.html - "index (3).html" at the upload path is the case it was written for - on a
+          # missing page, and on any difference between the commit's bytes and the bytes about to be uploaded.
+          # Exit 0 pass, 1 refuse, and it prints why. The self-test runs first, so the refusal is watched firing in
+          # the run that relies on it.
+          mkdir -p /tmp/hub-built
+          git show "HEAD:ui/index.html" > /tmp/hub-built/index.html
+          node "$GITHUB_WORKSPACE/tools/release/handoff-guard.mjs" --self-test
+          node "$GITHUB_WORKSPACE/tools/release/handoff-guard.mjs" /tmp/hub-built/index.html ui/index.html
           OUT=$(bash "$GITHUB_WORKSPACE/tools/release/wrangler3.sh" pages deploy ui --project-name=datum-hub --branch=main --commit-dirty=true 2>&1 | tee /dev/stderr)
           # wrangler prints only the per-deployment URL, <hash>.<project>.pages.dev. The project's own address is that
           # URL with the hash label removed, and the project name is whatever the output says it is - datum-hub-4o8 -
