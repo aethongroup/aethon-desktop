@@ -426,9 +426,16 @@ while : ; do
       # 2026-12-22 while a fetch of the single branch and a push landed first try. The branch being pushed is the
       # only ref this loop needs, and fetching it still updates refs/remotes/<remote>/<branch>, which is what the
       # rebase below reads.
-      git fetch -q "$REMOTE_REF" "${REFSPEC:-main}" >/dev/null 2>&1 || { echo "push.sh: FAIL: the fetch from $REMOTE_REF failed, so the race was not resolved"; exit 1; }
+      # THE FETCH NEEDS THE BRANCH, NOT THE REFSPEC. `git fetch origin HEAD:main` is not a valid fetch refspec
+      # and git refuses it, so with the `HEAD:main` form this script printed "the fetch from origin failed"
+      # and gave up on a race a rebase would have landed - measured 2026-12-23, three pushes in a row, on a
+      # commit that was correct the whole time. The destination side of the refspec is the branch to fetch.
+      DEST=${REFSPEC#*:}
+      if [ "$DEST" = "$REFSPEC" ]; then DEST=$REFSPEC; fi
+      DEST=${DEST:-main}; DEST=${DEST#refs/heads/}
+      git fetch -q "$REMOTE_REF" "$DEST" >/dev/null 2>&1 || { echo "push.sh: FAIL: the fetch of $DEST from $REMOTE_REF failed, so the race was not resolved"; exit 1; }
       UPSTREAM=$(git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' 2>/dev/null || true)
-      [ -n "$UPSTREAM" ] || UPSTREAM="$REMOTE_REF/${REFSPEC:-main}"
+      [ -n "$UPSTREAM" ] || UPSTREAM="$REMOTE_REF/$DEST"
       # A DIRTY TREE IS NOT A CONTENT CONFLICT, AND SAYING IT IS SENDS THE NEXT PERSON HUNTING ONE THAT DOES NOT
       # EXIST. Measured 2026-12-22: this branch printed "rebasing onto origin/main conflicted, so this is a
       # decision and not a race" when the real cause was ten unstaged files - git refused to START the rebase,
