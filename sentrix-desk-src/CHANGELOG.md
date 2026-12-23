@@ -2,6 +2,8 @@
 
 Each line: English // العربي. This file is shown inside the app ("What's new") and used for release notes.
 
+## 2.2.89 - 2026-12-23
+- The update card now appears whenever a newer version exists, even if you open the app a few seconds after it started, and pressing Update now writes down every step it takes so a failed update can be read instead of guessed at. // كارت التحديث بقى يظهر طول ما فيه نسخة أحدث، حتى لو فتحت التطبيق بعد ثواني من تشغيله، والضغط على تحديث الآن بقى بيسجّل كل خطوة بيعملها، فأي تحديث يفشل ينفع يتقري بدل ما يتخمّن.
 ## 2.2.88 - 2026-12-23
 - The update card now asks as a person, so the check that runs when the app starts can no longer hide the offer: opening the app a few seconds after launch used to leave you with no card at all, even though the app knew a newer version was there. // كارت التحديث بقى بيسأل باسم الشخص اللي قدام الشاشة، فالسؤال اللي بيحصل مع بداية التشغيل مبقاش يقدر يخفي العرض: كان بيحصل إنك تفتح التطبيق بعد الثواني الأولى فتلافي مفيش كارت خالص، مع إن التطبيق عارف إن فيه نسخة أحدث.
 ## 2.2.87 - 2026-12-23
