@@ -617,6 +617,7 @@
         "updatelog.cjs",
         "update-check.cjs",
         "update-doc.cjs",
+        "apply-update.cjs",
         "build/after-install.sh",
         "build/icon.ico",
         "build/icon.png"
