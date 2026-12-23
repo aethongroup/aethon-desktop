@@ -130,6 +130,14 @@ if [ "${1:-}" = "api" ]; then
     # the releases listing the one-release assertion reads. RELDUP=1 answers with the twin that
     # eon-desktop-v1.12.11 had on 2026-12-09, so the refusal is exercised and not just written down.
     *"releases?"*)
+      # THE RELEASE THAT IS NOT VISIBLE YET, and one that never is. The resolution reads this list
+      # because a draft is invisible to the tag endpoint; planted here so the retry and the refusal
+      # are both exercised.
+      if [ -n "${REL_NOT_FOUND_ONCE:-}" ] && [ ! -f "${REL_NOT_FOUND_ONCE}.done" ]; then
+        : > "${REL_NOT_FOUND_ONCE}.done"
+        echo "release not found" >&2; exit 1
+      fi
+      if [ "${REL_NOT_FOUND_ALWAYS:-}" = "1" ]; then echo "release not found" >&2; exit 1; fi
       # A rate limit on the listing itself: once (then the read answers) and always, so the retry and
       # the honest refusal are both exercised rather than written down.
       if [ -n "${LISTRATE_ONCE:-}" ] && [ ! -f "${LISTRATE_ONCE}.done" ]; then
@@ -605,7 +613,15 @@ exec 3>&2
 resolve_release() {
   local tries="${PUBLISH_NOT_FOUND_TRIES:-5}" wait_s="${PUBLISH_NOT_FOUND_WAIT:-2}" n=1 out rc
   while :; do
-    if out=$(gh_retry gh release view "$tag" --repo "$repo" --json databaseId --jq '.databaseId' 2>&1); then rc=0; else rc=$?; fi
+    # BY THE LIST, NOT BY THE TAG. A release this path publishes onto is a DRAFT until the publish job
+    # flips it, and neither the REST tag endpoint nor `gh release view <tag>` can see a draft: measured
+    # 2026-12-23 on ferry-v0.1.25, where five reads over thirty seconds all answered "no release tagged
+    # ferry-v0.1.25" while the draft sat on the tag with its nine assets. The list carries drafts, which
+    # is why assert_one_release above already reads it.
+    if out=$(gh_retry gh api "repos/$repo/releases?per_page=100" 2>&1); then rc=0; else rc=$?; fi
+    if [ "$rc" -eq 0 ]; then
+      out=$(printf '%s' "$out" | jq -r --arg t "$tag" '[.[] | select(.tag_name == $t)][0].id // empty' 2>/dev/null) || out=""
+    fi
     if [ "$rc" -eq 0 ] && [ -n "$out" ]; then printf '%s\n' "$out"; return 0; fi
     if [ "$rc" -eq 0 ]; then rc=1; fi
     if ! printf '%s' "$out" | grep -qiE 'not found|no release|HTTP 404'; then
