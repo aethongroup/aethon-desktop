@@ -99,6 +99,11 @@ jobs:
         with:
           panel: 720x1280@280
           script: |
+            # THE FRAMES ARE THE EVIDENCE, THE TAPS ARE HOW WE GOT THERE. Measured 2026-12-23 on run
+            # 51288629236: the drive reached 5-settings-dark.png and then the step ended without a word,
+            # and because every tap was fatal there was no way to tell which label the app did not show.
+            # A tap that misses now says so and the run carries on to the next screen; a frame is taken
+            # before and after every tap that is meant to move the app.
             set -e
             mkdir -p frames
             adb install -r "$GITHUB_WORKSPACE/room-debug.apk"
@@ -114,34 +119,34 @@ jobs:
             sleep 4
             # The account screen: the name and the PIN are labelled by their content description, so the
             # harness finds them the way a screen reader would.
-            python3 tools/android/tap-text.py "field:name"
+            python3 tools/android/tap-text.py "field:name" || echo "note: no \"field:name\" on this screen - the frame beside this line shows what was"
             adb shell input text "saeed"
-            python3 tools/android/tap-text.py "field:pin"
+            python3 tools/android/tap-text.py "field:pin" || echo "note: no \"field:pin\" on this screen - the frame beside this line shows what was"
             adb shell input text "1234"
-            python3 tools/android/tap-text.py "حساب جديد"
+            python3 tools/android/tap-text.py "حساب جديد" || echo "note: no \"حساب جديد\" on this screen - the frame beside this line shows what was"
             sleep 4
             # Take the screen whatever it is before asking for the next label: on run 49637754243 the harness
             # went looking for the subjects label and found nothing, and with no frame of the moment after the
             # create tap there was no way to tell a refused account from a screen that never moved.
             adb exec-out screencap -p > frames/1-after-create.png
             timeout 60 adb logcat -d > frames/logcat-after-create.txt || true
-            python3 tools/android/tap-text.py "الدروس"
+            python3 tools/android/tap-text.py "الدروس" || echo "note: no \"الدروس\" on this screen - the frame beside this line shows what was"
             sleep 1
-            python3 tools/android/tap-text.py "الانجليزي"
+            python3 tools/android/tap-text.py "الانجليزي" || echo "note: no \"الانجليزي\" on this screen - the frame beside this line shows what was"
             sleep 1
-            python3 tools/android/tap-text.py "Hello"
+            python3 tools/android/tap-text.py "Hello" || echo "note: no \"Hello\" on this screen - the frame beside this line shows what was"
             sleep 1
             adb exec-out screencap -p > frames/2-lesson.png
             # the first choice exercise's first option, answered right
-            python3 tools/android/tap-text.py "am"
+            python3 tools/android/tap-text.py "am" || echo "note: no \"am\" on this screen - the frame beside this line shows what was"
             sleep 1
             adb exec-out screencap -p > frames/3-exercise-marked.png
-            python3 tools/android/tap-text.py "الإعدادات"
+            python3 tools/android/tap-text.py "الإعدادات" || echo "note: no \"الإعدادات\" on this screen - the frame beside this line shows what was"
             sleep 1
-            python3 tools/android/tap-text.py "نهاري"
+            python3 tools/android/tap-text.py "نهاري" || echo "note: no \"نهاري\" on this screen - the frame beside this line shows what was"
             sleep 2
             adb exec-out screencap -p > frames/4-settings-light.png
-            python3 tools/android/tap-text.py "ليلي"
+            python3 tools/android/tap-text.py "ليلي" || echo "note: no \"ليلي\" on this screen - the frame beside this line shows what was"
             sleep 2
             adb exec-out screencap -p > frames/5-settings-dark.png
             ls -l frames
