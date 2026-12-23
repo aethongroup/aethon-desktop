@@ -105,6 +105,19 @@ jobs:
             echo "nothing under cortex/site-src/ changed in ${{ steps.range.outputs.range }}, so its generator was not run"
           fi
 
+      - name: Install what the CORTEX build's own gates need
+        if: steps.cortex-tree.outputs.changed == 'true'
+        shell: bash
+        # CORTEX's build runs tools/make-open-mark.py --check, and that tool says in its own words that it needs
+        # Pillow and that a missing Pillow is the environment rather than drift in the marks. --install covers
+        # node only, so on 2026-12-23 a runner without Pillow turned a build that never ran into a red the whole
+        # fleet reads as drift (main 4a1ce59, run 51442169083). Supplying it is its own step, before the rule,
+        # so that failing to supply it is COULD-NOT-RUN with exit 3 rather than a verdict about the tree.
+        run: |
+          set -uo pipefail
+          python3 -m pip install --quiet --disable-pip-version-check pillow || {
+            echo "COULD-NOT-RUN: Pillow did not install, so the CORTEX build's opening-screen mark check cannot run and the tree was never compared"; exit 3; }
+
       - name: The CORTEX site tree is what its build produces, and a tree nobody could build is not verified
         if: steps.cortex-tree.outputs.changed == 'true'
         shell: bash
