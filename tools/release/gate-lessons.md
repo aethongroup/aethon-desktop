@@ -5897,3 +5897,30 @@ product row. It had been written, reviewed and never executed. A branch that can
 The general form, worth carrying: when a rule matches on a name, the question is not "is the match strict enough",
 it is "what does the object that carries two names do, and where does the name it is being matched on actually
 live".
+
+## A name that resolves to something other than what it means (2026-12-23)
+
+Two instances in one night, both about work that never lands rather than about a gate being wrong.
+
+**The branch ref pointed three commits behind its own head.** ORION's proof lane worked on
+`android-shell-and-link`. The ref pointed at `a38e19a1`; the commits it had cut six patches against were
+`fc1bab71d`, three commits further on, and those three existed in **no remote ref at all**. Everyone who fetched
+the branch got a tree without the patches, the patches "did not apply", and the lane's last three commits - the
+work that made the patches make sense - could not be reached by anybody. The rule that catches it costs one line:
+after a commit, `HEAD` must equal `origin/<branch>`. If it does not, the work exists in exactly one place.
+
+**Main's proof harness was 308 lines while the branch's was 915, and nobody could see it.** The whole proof
+apparatus - `CLAIMS_FILE`, `harness_guard`, `write_verdict`, the summary, `check-proof-publication.py`, a
+1519-line daemon against main's 429 - lived only on that branch, for weeks. Every proof row the fleet read was
+produced by a harness that only existed there, and a row from main's harness and a row from the branch's harness
+look identical in a report. That is the same shape as the stamp that covers two bodies and the retired row that
+carries two names: a name - here "the proof" - that resolves to something other than what it means.
+
+The check that would have caught it, to build next: **fail when main's proof harness is older than the newest
+harness in any ref in the repository** - compare `build/android-proof.sh` and `check-proof-publication.py` by
+content across every remote branch, and name the branch that is ahead. If that had existed, the merge would have
+happened weeks ago and none of tonight's confusing proof rows would have been read as product facts.
+
+Neither is built yet. Both are written down here with the incident as the evidence, and they are picked up after
+the post-merge proof run reports - the order matters, because a check that compares harnesses is only worth
+trusting once the merged harness has produced a row of its own.
