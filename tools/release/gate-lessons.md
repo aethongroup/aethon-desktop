@@ -5945,3 +5945,24 @@ run that needed root could see it.
 And the sentence worth keeping from the same night: the shell-pin row read **current** on the merged tree for the
 first time - "the deployment still says b8f03990e3d2, which is what this tree carries". The pin was never wrong;
 the tree it was being compared against had never been merged.
+
+## A check on a format string passes a broken call (2026-12-23)
+
+ORION's proof publish step wrote its verdict stub as `"verdict": "%s"` with the argument list left as it was, so
+the extra hole pulled the next argument in and the verdict field recorded the run id. `proof/last-run.json` shows
+it plainly: run 51229028013 carries `"verdict": "51209383317"`, the previous run's id sitting where a verdict
+belongs.
+
+The fix is one `write_stub()` for both cases, arguments in field order, and three outcome words - **cancelled**,
+**not run**, **crashed** - because a run that never started its proof is not a crash, and calling it one is the
+same mistake in the other direction.
+
+What matters for the next check written in this fleet: **the new check runs the publish block with each outcome
+rather than matching its text.** A check that greps a format string passes a call with the wrong number of
+fillings, because the string is exactly what it was before the bug. Only executing the block with a known outcome
+and reading the field back catches an argument in the wrong place. That is the same rule as the gate that checks
+whether its own instrument is present, one level down: a check must exercise the thing, not describe it.
+
+And the honest part, which belongs in the record: the lane that wrote this found it within the hour, on its own
+output, and reported it before anyone asked. A defect caught that way costs a dispatch; the same defect caught by
+a reader of the feed costs a night.
