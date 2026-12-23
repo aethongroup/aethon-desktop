@@ -1,9 +1,9 @@
 {
-  "version": "1.5.148",
-  "webVersion": "1.5.148",
+  "version": "1.5.149",
+  "webVersion": "1.5.149",
   "date": "2026-12-23",
   "notes": {
-    "ar": "شاشة الغرفة: المواد بقت صفوف تحت خط رفيع زي شاشة المواد، مش ستة كروت كل واحد بزر. الأكشن الوحيد على الشاشة هو زر واحد، وفي كارت واحد بس.",
-    "en": "Room screen: the subjects are rows under a hairline, the same row the المواد screen uses, instead of six cards that each acted like a button. One accent action on the screen, one card."
+    "ar": "الشريط العلوي بقى بيتنقل مع الصفحة بدل ما يقف مكانه، واسم القسم بقى فوق أكتر فالمحتوى باين، وفي قسم الكود تختار اللغة من فوق وهي اللي بيشتغل بيها، والتطبيق بيطلب المايك والكاميرا بنفسه أول مرة، والأزرار بقى ليها عمق وباين لما تتضغط.",
+    "en": "The header now travels with the page instead of staying pinned, section names sit higher so the content is visible, the code section has a language picker at the top that sets what runs, the app asks for the mic and the camera itself at first open, and buttons have depth and answer a press."
   }
 }
