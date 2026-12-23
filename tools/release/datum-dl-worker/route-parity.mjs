@@ -20,7 +20,12 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i >= 0 ? process.argv[i + 1] : d; };
-const BASE = arg('base', 'https://aethon-dl.aethongroup.workers.dev');
+/* TWO HOSTS SERVE THIS ROUTER, and they do not have to be in the same state. Measured 2026-12-23: a deploy
+   removed /versions.json from the worker host while datum-dl.pages.dev kept answering it, so a single-host
+   check would have called that parity and a single-host alarm would have been half true. --base takes a
+   comma-separated list, each host is asked the same paths, and each host gets its own verdict. */
+const BASES = String(arg('base', 'https://aethon-dl.aethongroup.workers.dev,https://datum-dl.pages.dev')).split(',').map((x) => x.trim()).filter(Boolean);
+const BASE = BASES[0];
 const LIMIT = Number(arg('limit', '0'));
 
 const PRODUCTS = ['forge', 'eon', 'lucid', 'ident', 'prism', 'cortex', 'redline', 'majlis', 'almahdy', 'stash',
@@ -73,28 +78,34 @@ const sourceCode = async (p) => {
     return { status: res.status, offline: false };
   } catch { return { status: 0, offline: false }; }
 };
-const liveCode = async (p) => {
+const liveCode = async (host, p) => {
   try {
-    const res = await fetch(BASE + p, { headers: { accept: 'application/json' }, redirect: 'manual' });
+    const res = await fetch(host + p, { headers: { accept: 'application/json' }, redirect: 'manual' });
     return res.status;
   } catch { return 0; }
 };
 
 const list = LIMIT > 0 ? paths.slice(0, LIMIT) : paths;
-const lost = [], couldNotRun = [], unmeasured = [];
+let lost = [], couldNotRun = [], unmeasured = [];
+let anyLost = false;
+const perHost = [];
+for (const host of BASES) {
+lost = []; couldNotRun = []; unmeasured = [];
 for (const p of list) {
-  const [src, live] = [await sourceCode(p), await liveCode(p)];
+  const [src, live] = [await sourceCode(p), await liveCode(host, p)];
   const serves = (c) => (c >= 200 && c < 400);
   if (live === 0) { unmeasured.push(`${p} (the live worker did not answer)`); continue; }
   if (src.offline || src.status === 0) { couldNotRun.push(`${p} (live ${live}, source ${src.status} - the source could not reach what it needs offline)`); continue; }
   if (serves(live) && !serves(src.status)) lost.push(`${p} live=${live} source=${src.status}`);
 }
+console.log(`== ${host}`);
 for (const c of couldNotRun) console.log('could-not-run ' + c);
 for (const u of unmeasured) console.log('unmeasured ' + u);
-if (lost.length) {
-  for (const l of lost) console.log('FAIL ' + l);
-  console.log(`FAIL: ${lost.length} route(s) the live worker serves would not be served by this source`);
-  process.exit(1);
+for (const l of lost) console.log('FAIL ' + l);
+if (lost.length) anyLost = true;
+perHost.push({ host, lost: lost.length, couldNotRun: couldNotRun.length, unmeasured: unmeasured.length });
 }
-console.log(`route parity (document from ${docFrom}): ${list.length} paths asked, ${lost.length} lost, ${couldNotRun.length} could not be answered offline, ${unmeasured.length} unmeasured`);
+for (const h of perHost) console.log(`route parity on ${h.host}: ${list.length} paths asked, ${h.lost} lost, ${h.couldNotRun} could not be answered offline, ${h.unmeasured} unmeasured`);
+console.log(`document read from ${docFrom}`);
+if (anyLost) { console.log('FAIL: a route a host serves would not be served by this source'); process.exit(1); }
 process.exit(0);
