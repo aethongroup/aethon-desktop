@@ -172,7 +172,35 @@ cd android
 # The shipped build is the `direct` flavour (the one with the self-updater), so the probe is built
 # from the same flavour. The output path carries the flavour and the build type, which is why a
 # hard-coded app/build/outputs/apk/debug finds nothing - run 49510369366 stopped exactly there.
-./gradlew --no-daemon -q assembleDirectDebug
+# A RATE LIMIT IS NOT A VERDICT ABOUT THE APK. On 2026-12-23 the control gate for LUCID 1.10.140 failed at this
+# build with "Could not GET .../jsr305-3.0.2.pom. Received status code 429 from server: Too Many Requests" and
+# "Could not resolve org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.9.0" - the probe never compiled, so the gate never
+# reached the app, and the job read as a build failure. Maven Central throttles shared runner IPs and will keep
+# doing it. So the resolve is retried a bounded number of times with a wait, and ONLY on the rate-limit signature:
+# anything else still fails on the first try with gradle's own message, because a real resolution failure retried
+# three times is a slower way of saying the same thing.
+_gradle_try() {
+  local log="$1" attempt=1 rc=0
+  while :; do
+    set +e
+    ./gradlew --no-daemon -q assembleDirectDebug > "$log" 2>&1
+    rc=$?
+    set -e
+    [ "$rc" -eq 0 ] && { cat "$log"; return 0; }
+    if grep -qiE 'status code 429|Too Many Requests|rate.?limit' "$log" && [ "$attempt" -lt 4 ]; then
+      echo "the probe's dependency resolve was rate limited (attempt $attempt of 3); waiting $((attempt * 45))s and asking again"
+      grep -iE 'status code 429|Too Many Requests' "$log" | head -2
+      sleep $((attempt * 45)); attempt=$((attempt + 1)); continue
+    fi
+    cat "$log"
+    if grep -qiE 'status code 429|Too Many Requests|rate.?limit' "$log"; then
+      echo "COULD-NOT-RUN: the probe's dependencies were rate limited three times, so the probe never compiled and this gate says nothing about the app."
+      return 3
+    fi
+    return "$rc"
+  done
+}
+_gradle_try "${RUNNER_TEMP:-/tmp}/probe-gradle.log" || exit $?
 APK=$(find app/build/outputs/apk -name '*.apk' -path '*direct*debug*' 2>/dev/null | head -1 || true)
 [ -n "$APK" ] || APK=$(find app/build/outputs/apk -name '*.apk' -path '*debug*' | head -1)
 if [ -z "$APK" ] || [ ! -f "$APK" ]; then
