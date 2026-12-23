@@ -580,7 +580,14 @@ jobs:
             # Published by the one script that counts the family, against the repository the release actually lives
             # in. The family is named rather than read from the tag: this repository publishes its desktop release
             # under the plain v<version>, so there is no prefix to read one out of.
-            bash tools/release/publish-platforms.sh "$TAG" --repo aethongroup/redline-downloads --family redline-desktop || { rc=$?; echo "FAIL: publish-platforms refused to publish $TAG (exit $rc), so it stays a draft"; exit "$rc"; }
+            # THE WAIVER HAS TO REACH THE PUBLISHER, NOT ONLY THE ARTIFACT CHECK. On 2026-12-23 this line was
+            # called with no --allow-missing, so the run built without mac, the artifact check honoured the
+            # declaration, and publish-platforms refused the very gap the dispatch had named - in its own words:
+            # "If the gap is real and the dispatcher knows it - no mac runner was offered - pass --allow-missing
+            # mac from that dispatch input". An input that stops at the second of three readers is not a waiver.
+            ALLOW_ARGS=()
+            [ -n "${{ inputs.allow_missing }}" ] && ALLOW_ARGS=(--allow-missing "${{ inputs.allow_missing }}")
+            bash tools/release/publish-platforms.sh "$TAG" --repo aethongroup/redline-downloads --family redline-desktop "${ALLOW_ARGS[@]}" || { rc=$?; echo "FAIL: publish-platforms refused to publish $TAG (exit $rc), so it stays a draft"; exit "$rc"; }
           fi
           # THE WORD IS EARNED. "PUBLISHED" is printed only after the release reads back public, so a log can no
           # longer say a release is downloadable while it is a draft - which is exactly what it said on
