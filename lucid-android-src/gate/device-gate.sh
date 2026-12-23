@@ -407,10 +407,17 @@ kb_probe() {
     # A PROBE MUST NOT FAIL THE GATE, AND IT MUST NOT INVENT A NUMBER EITHER. This used to read "|| echo ?" and
     # print the question mark where a measurement belongs; the probe stays non-fatal, but what it prints when
     # the reader fails says so in words and names the error.
-    if top=$(python3 "$(dirname "$0")/composer-above-keyboard.py" "$frame" --keyboard-top 2>"$OUT/_probe-${1}-${w}.err"); then
-      :
+    # THE READER'S OWN WORD IS KEPT. composer-above-keyboard.py answers on stdout - a number, or UNREADABLE when
+    # the frame will not decode, or NONE when it finds no keyboard edge - and exits 2 or 3 for the last two. The
+    # first version of this line read only stderr on failure and printed "failed ()", which threw away the one
+    # word that says which of those it was (run 51207214122 printed exactly that). Both streams are captured now.
+    _probe_out=$(python3 "$(dirname "$0")/composer-above-keyboard.py" "$frame" --keyboard-top 2>&1); _probe_rc=$?
+    if [ "$_probe_rc" = 0 ]; then
+      top="$_probe_out"
     else
-      top="COULD-NOT-MEASURE: composer-above-keyboard.py failed ($(tail -1 "$OUT/_probe-${1}-${w}.err" 2>/dev/null || echo 'no message'))"
+      _probe_why=$(printf '%s\n' "$_probe_out" | grep -v '^$' | tail -1 | tr -d '\r')
+      [ -n "$_probe_why" ] || _probe_why='it printed nothing'
+      top="COULD-NOT-MEASURE: composer-above-keyboard.py said $_probe_why (exit $_probe_rc)"
     fi
     echo "    ${1}: frame keyboard top edge = ${top}"
     echo "    ${1}: shell last insets line = ${line:-<none>}"
