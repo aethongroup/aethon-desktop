@@ -457,7 +457,11 @@ def main():
                  'will not be packed under that name' % (classroom_url, stamp or 'none'))
         csha = hashlib.sha256(cbody).hexdigest()
         open(os.path.join(dest, 'classroom.html'), 'wb').write(cbody)
-        files.append({'path': 'classroom.html', 'bytes': len(cbody), 'sha256': csha})
+        # WHICH HOST A FILE CAME FROM TRAVELS WITH IT. classroom.html is another product on another address,
+        # and the page cache (tools/desktop/shell/page-cache.js) refreshes a package's own page from this
+        # site at startup: unmarked, it would ask the room's host for classroom.html, get a 404 and refuse
+        # the whole refresh. Marked, the file is carried from the package and never fetched from this site.
+        files.append({'path': 'classroom.html', 'bytes': len(cbody), 'sha256': csha, 'origin': classroom_url})
         print('  classroom page: %s, %d bytes, from %s' % (classroom_stamp, len(cbody), classroom_url))
     else:
         print('  no classroom host is configured, so no classroom page travels (the phone has one)')
