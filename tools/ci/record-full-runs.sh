@@ -263,6 +263,14 @@ else
     state=success; desc="green with $n_measured declared red(s), none new: $(first_few "$measured")"
   fi
   echo "full run record: $n_measured red job(s) measured, $n_new not in the record, $n_gone declared and no longer red"
+  # THE THREE LISTS, NOT ONLY THEIR COUNTS. The reconciliation this record owes is a per-entry judgment - every
+  # measured red given an owner and a reason, every declared red that has gone removed - and a count cannot be
+  # worked through: on 2026-12-23 the run said "35 measured, 11 not in the record, 1 declared and no longer red"
+  # and the names had to be recovered from the job list afterwards, which is not the same set the record compares.
+  # Printing them makes the next pass a reading job.
+  printf '%s\n' "$new_reds" | sed '/^$/d' | sed 's/^/full run record: NOT IN THE RECORD: /'
+  printf '%s\n' "$gone_reds" | sed '/^$/d' | sed 's/^/full run record: DECLARED AND NO LONGER RED: /'
+  printf '%s\n' "$measured" | sed '/^$/d' | comm -12 - <(printf '%s\n' "$recorded" | sed '/^$/d') | sed 's/^/full run record: DECLARED AND STILL RED: /'
 fi
 desc=$(trim "$desc")
 echo "full run record: this run measured $SHA on $BRANCH; per-push gates $FAST, sweep $SWEEP, so $state"
