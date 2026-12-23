@@ -356,6 +356,9 @@ function splitFillable(keys, allSources, code) {
    because it is a 4x cut that keeps a single request well inside a client timeout; --batch=N raises it
    for a fast route. */
 const BATCH = Math.min(200, Math.max(1, Number((process.argv.find((a) => a.startsWith('--batch=')) || '').split('=')[1]) || 40));
+/* The size a batch is ASKED at, which is not always BATCH: the door's own subrequest budget refuses the tail of a
+   batch that is too large, and the run halves this when it happens. */
+let size = BATCH;
 let askedTotal = 0;   /* batches actually sent: an empty backlog and a silent route are different answers */
 /* ONE ATTEMPT, THEN NOTHING FOR FIFTEEN MINUTES. The door's cooldown runs from the last attempt: measured
  * 2026-12-21 by another lane with three probes fifteen minutes apart (12:23Z, 12:50Z and 13:16Z came back with
@@ -443,14 +446,14 @@ for (const code of targets) {
   let filled = 0; const slp = []; const kept = [];
   for (const r of q.held) kept.push({ key: r.key, why: 'plural: ' + r.why, note: r.note });
   if (q.held.length) console.log(`${code}: ${q.held.length} count cell(s) kept English - ${q.held.map((r) => r.key + ' (' + r.why + ')').join(', ')}`);
-  for (let i = 0; i < keys.length; i += BATCH) {
+  for (let i = 0; i < keys.length; i += size) {
     if (Date.now() > deadline) { console.log(`STOPPED at budget in ${code} after ${filled} fills`); break; }
     /* THE BATCH LOOP STOPS TOO. Setting poolRefusal and breaking the attempt loop left the next batch to be asked,
        refused and booked again: measured 2026-12-23 with a stub answering 4006, 75 cells over two batches printed
        "STOPPED after one attempt" twice and made two calls, and a 1,097-cell locale would have made twenty-eight
        after the day's allocation was already spent. The refusal is a fact about the run, not about the batch. */
     if (poolRefusal) break;
-    const batch = keys.slice(i, i + BATCH);
+    const batch = keys.slice(i, i + size);
     const endpoint = route === 'translate' ? '/translate' : '/translate-instruct';
     /* LUCID names its packs with a region (he-IL, gu-IN, mr-IN) and the route has no such target, so it
        answered nothing and the run printed filled 0 three times. The route target is the bare code; the
@@ -648,6 +651,28 @@ for (const code of targets) {
           ? { source: 'machine', proven: 'back-translation kept the sense', back: adm.back, route: route === 'translate' ? 'm2m' : 'instruct', model: route === 'translate' ? 'm2m100' : 'llama', at: new Date().toISOString().slice(0, 10) }
           : { source: 'machine', proven: adm.state === 'short-label' ? 'short label: no back-translation can prove it' : 'not proven', route: route === 'translate' ? 'm2m' : 'instruct', model: route === 'translate' ? 'm2m100' : 'llama', at: new Date().toISOString().slice(0, 10) };
       }
+    }
+    /* THE DOOR'S SUBREQUEST BUDGET IS A HARD CLOUDFLARE BOUND, AND THE FILL HAS TO LIVE INSIDE IT. Measured
+       2026-12-23: ORBIT's eo kept 49 of 65 cells with "model_error - Too many subrequests by single Worker
+       invocation" (eu 52 of 60, haw 50 of 62, ku 29 of 35). Those counts are not multiples of the batch size, so
+       the refusal is per cell inside a batch: the door spends at least one subrequest per cell and its invocation
+       runs out partway through, so the tail of every batch is refused. The fill cannot batch the door's calls for
+       it, but it can stop asking for more than the door can answer in one invocation: on that refusal the batch
+       halves and the new size is kept for the rest of the run, and the refused cells stay English with the cause
+       named. A wasted halving costs one batch; asking 40 cells at a door that answers 10 costs the cap. */
+    const tooMany = (j.results || []).filter((x) => x && x.rejected === 'model_error' && /too many subrequests/i.test(String(x.message || '')));
+    if (tooMany.length && size > 1) {
+      const next = Math.max(1, Math.floor(size / 2));
+      console.error(`${code}: ${tooMany.length} of ${(j.results || []).length} cell(s) refused for the door's subrequest budget at batch ${size}; halving to ${next} for the rest of this run`);
+      log.subrequest_batches = (log.subrequest_batches || []).concat([{ code, size, refused: tooMany.length, of: (j.results || []).length }]);
+      size = next;
+    } else if (tooMany.length) {
+      /* ONE CELL IS THE SMALLEST ASK THERE IS. If the door refuses that too, its invocation cannot carry a
+         translation at all tonight, and asking the remaining cells one at a time is the same refusal a thousand
+         times over. The run stops and says so instead. */
+      poolRefusal = 'subrequest budget: the door refused even a one-cell invocation (' + String((tooMany[0] && tooMany[0].message) || '').slice(0, 120) + ')';
+      console.error(`${code}: the door refused a single-cell batch for its subrequest budget, so nothing further is asked this run`);
+      break;
     }
     for (const s of j.short_label_path || []) slp.push(s);
   }
