@@ -1,0 +1,11 @@
+{
+ "fr": {
+  "TikTok hook": {
+   "source": "machine",
+   "proven": "not proven: the only reading came from the same route that wrote it",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-23"
+  }
+ }
+}
