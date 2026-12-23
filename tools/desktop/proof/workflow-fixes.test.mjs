@@ -285,6 +285,22 @@ const read = (rel) => {
       : 'the handed-over baseline is gone: the press step will call its own launch\'s first lines an earlier instance\'s');
 }
 
+// N+10. A row with no start line reads the running process's own image instead of giving up.
+//    Added 2026-12-24 after Al-Hayat Room ended three rows in a row (51402045001, 51408247201, 51460389818) with
+//    "COULD-NOT-TELL: there is no start line to read (the from-build keeps no update.log, or never wrote one)" -
+//    a sentence that was false each time, because the log existed and held the press. What is missing is a line
+//    from the NEW instance, and the process that came back still carries its version in its own image. Reading it
+//    turns a standing unknown into a measurement, and gives the row a FAIL path it did not have: an old image
+//    running under a replaced exe is exactly the half-replaced install this row exists to catch.
+{
+  const rel = '.github/workflows/windows-self-update-proof.yml';
+  const s2 = read(rel);
+  ok(rel + ' - a row with no start line reads the running process image (2026-12-24)',
+    s2 !== null && /MainModule\.FileVersionInfo\.FileVersion/.test(s2) && /RUNNING PASS from the process image/.test(s2)
+      && /the app wrote no start line this launch/.test(s2),
+    s2 === null ? 'the workflow is gone' : 'the image fallback is gone: a product that writes no start line can only ever report not-measured');
+}
+
 if (failures) {
   console.log('\n' + failures + ' fix(es) are gone from the tree. Each line above names the commit that put it there and why it exists; restore it rather than deleting the check.');
   process.exit(1);

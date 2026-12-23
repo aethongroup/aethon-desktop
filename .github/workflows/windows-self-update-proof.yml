@@ -662,7 +662,25 @@ jobs:
           $startLines = @()
           if ($log -and (Test-Path -LiteralPath $log)) { $startLines = @(Get-Content -LiteralPath $log | Where-Object { $_ -match $startRx }) }
           if (-not $startLines.Count) {
-            Write-Host "COULD-NOT-TELL: there is no start line to read (the from-build keeps no update.log, or never wrote one), so whether the process running now is ${{ inputs.to_version }} was not measured. The file on disk is $v, and that is all this row proved."
+            # NO START LINE IS NOT THE END OF THE MEASUREMENT. The app that comes back from an install sometimes
+            # writes nothing at all - measured three times on Al-Hayat Room on 2026-12-23 (51402045001,
+            # 51408247201, 51460389818), where the log existed and held the press, and simply had no line from
+            # the new instance. The old sentence blamed the from-build for keeping no log, which was false in all
+            # three. The process that came back is still a fact: it is the installed exe, and its own image
+            # carries the version it is running. So read that, and say where it came from.
+            $imgVer = ''
+            try { $imgVer = [string]($running | Select-Object -First 1).MainModule.FileVersionInfo.FileVersion } catch { $imgVer = '' }
+            if ($imgVer) {
+              Write-Host ("the app wrote no start line this launch, so the version comes from the running process's own image: pid {0} running {1} reports '{2}'" -f ($running | Select-Object -First 1).Id, $env:APPEXE, $imgVer)
+              if (Test-VersionSame $imgVer "${{ inputs.to_version }}") {
+                Write-Host ("RUNNING PASS from the process image, not from the app's own line: the process that came back is {0}" -f $imgVer)
+              } else {
+                Write-Host ("FAIL: the file on disk is {0} but the running process's image is '{1}', so the process that came back is not the build this row would claim. An app started from a half-replaced install looks exactly like this." -f $v, $imgVer)
+                exit 1
+              }
+            } else {
+              Write-Host "COULD-NOT-TELL: the app wrote no start line this launch and the running process's own image version could not be read, so whether the process running now is ${{ inputs.to_version }} was not measured. The file on disk is $v, and that is all this row proved."
+            }
           } else {
             $lastStart = $startLines[-1].Trim()
             $saidVersion = ([regex]::Match($lastStart, $startRx)).Groups[1].Value
