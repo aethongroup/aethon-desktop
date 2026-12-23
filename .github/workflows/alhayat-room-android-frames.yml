@@ -126,7 +126,14 @@ jobs:
             # The app follows the device locale, and the emulator is English: measured 2026-12-23 on run
             # 51290281643, where every Arabic label missed and five frames were the same entry screen.
             # Each control is asked for in both languages, Arabic first because that is the app he uses.
+            # "NEW ACCOUNT" IS A MODE SWITCH, NOT THE ACTION. Measured 2026-12-23 on run 51292215392: the drive
+            # tapped it, the app correctly stayed on the entry screen, and the report read as a silent failure.
+            # The action is "Enter the room", which is the button the keyboard was covering. So: the mode is set,
+            # the keyboard is put away, and the action is pressed.
             python3 tools/android/tap-text.py "حساب جديد" || python3 tools/android/tap-text.py "New account" || echo "note: neither \"حساب جديد\" nor \"New account\" is on this screen - the frame beside this line shows what was"
+            adb shell input keyevent 4
+            sleep 1
+            python3 tools/android/tap-text.py "ادخل الغرفة" || python3 tools/android/tap-text.py "Enter the room" || echo "note: neither \"ادخل الغرفة\" nor \"Enter the room\" is on this screen - the frame beside this line shows what was"
             sleep 4
             # Take the screen whatever it is before asking for the next label: on run 49637754243 the harness
             # went looking for the subjects label and found nothing, and with no frame of the moment after the
