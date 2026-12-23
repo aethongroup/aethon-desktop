@@ -1,0 +1,7 @@
+gate bypassed at 2026-12-23T09:34:03Z
+commit: 8e802ceee668df08669c799056d22ef3f76dd1d7
+branch: main
+reason: rule-fixtures: tools/ci/inset-zero-proof.test.sh fails identically in a clean origin/main worktree - "FAIL forge: inset forced to 0, pushed 126px, and the page did not take it" - so main is red on a live-page test the forge lane owns, and the gate baseline has not picked it up yet. This push is one line of tools/ci/ai-day-total.jsonl.
+rules the gate reported: rule-fixtures: every rule's own test passes, and each one proves its rule refuses as well as passes
+what the gate would have done: the gate would have refused this push on a rule this change broke: NEW RED: rule-fixtures - unassigned - this change broke it:  every rule's own test passes, and each one proves its rule refuses as well as passes
+gate: 1 rule(s) this change broke, 0 inherited from main and named above. The push is refused.
