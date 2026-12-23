@@ -441,6 +441,16 @@ jobs:
             echo "FAIL: the filled packs were committed on this runner and neither token could push $BRANCH_NAME, so the fill landed nowhere. The commit and the patch are in the artifact; nothing was retried in a loop."
             exit 1
           fi
+          # A PUSH THAT SAID SO IS NOT THE DELIVERABLE. The deliverable is the branch being on origin, so it is
+          # read back with the token that pushed it. Measured 2026-12-23: run 51285240849 reported the branch
+          # pushed and the summary said nothing about what existed, so a reader had to trust the log line.
+          if [ "${PUSH_TOKEN_KIND:-}" = "release" ]; then READBACK_TOKEN="${GH_TOKEN:-}"; else READBACK_TOKEN="${GITHUB_TOKEN:-}"; fi
+          if bash "$GITHUB_WORKSPACE/tools/release/git-auth.sh" "${READBACK_TOKEN}" ls-remote "https://github.com/${GITHUB_REPOSITORY}.git" "refs/heads/$BRANCH_NAME" 2>/dev/null | grep -q .; then
+            echo "read back: $BRANCH_NAME is on origin"
+          else
+            echo "FAIL: $BRANCH_NAME was reported pushed and is not on origin, so the filled packs do not exist anywhere a person can review them."
+            exit 1
+          fi
           # A pull request, not a push to main: the fill is generated text, and whatever judges generated text in
           # this repository should see it before main carries it. A PR that cannot be opened is named, not hidden.
           #
@@ -455,11 +465,31 @@ jobs:
               --title "i18n: $PRODUCT packs filled by the $ROUTE route (run ${{ github.run_id }})" \
               --body-file /tmp/fill-msg.txt 2>&1 | tail -3
           }
+          # WHAT GREEN MEANS HERE, AND WHAT IT DOES NOT. The deliverable is "the filled packs are on a branch and
+          # readable"; a pull request is a ceiling this repository sets, because Actions is not permitted to open
+          # one - a defensible default for an account where a token leaked once, and not something a fill should
+          # widen to save a step. So the absence of a PR is stated in one line and the summary names exactly what
+          # was produced: a green whose deliverable does not exist is the defect, a green that names its ceiling
+          # is not.
+          PR_LINE="branch pushed, no PR: the repository does not allow Actions to open one"
           if open_pr; then
             echo "opened the pull request with the workflow token (pull-requests: write)"
+            PR_LINE="pull request opened against main"
           else
             echo "COULD-NOT-RUN: the branch $BRANCH_NAME carries the filled packs and the workflow token could not open the pull request, so the bytes are on the branch and not in review. Nothing else is lost: this step can be re-run against the same branch."
+            echo "$PR_LINE"
           fi
+          HEAD_SHA=$(git rev-parse HEAD)
+          PACK_SHA=$(git log -1 --format=%h -- "$FILL_DIR" 2>/dev/null || echo unknown)
+          {
+            echo "### i18n fill: ${PRODUCT:-?}, ${ROUTE:-?} route, run ${{ github.run_id }}"
+            echo ""
+            echo "- branch: \`$BRANCH_NAME\` (read back from origin)"
+            echo "- head: \`$HEAD_SHA\`"
+            echo "- packs landed in: \`$PACK_SHA\` in \`$FILL_DIR\`"
+            echo "- pushed with: ${PUSH_TOKEN_KIND:-unknown} token"
+            echo "- $PR_LINE"
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: The filled packs go back to the repository that holds them
         # The fill writes into a checkout on a runner, and a runner's checkout is thrown away: run 50335207744
