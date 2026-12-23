@@ -3117,7 +3117,10 @@ async function probeRouterAtGeneration() {
   /* The per-platform document, not /version/<product>: that whole-product route answers 404 with the
      HTML page in its body, so a probe of it is a probe that can only ever fail. Measured 2026-12-20:
      /version/forge 404, /version/forge/windows 200. */
-  const url = `${PUBLIC_DOOR}/version/${PROBE_PRODUCT}/${PROBE_OS}`;
+  /* ROUTER_PROBE_URL exists so a generation can be proved in both directions without a network: point it at
+     a dead host and the page must say it could not read the router, point it at the live door and the page
+     must say it answered. A claim nobody can make false is not a claim. */
+  const url = process.env.ROUTER_PROBE_URL || `${PUBLIC_DOOR}/version/${PROBE_PRODUCT}/${PROBE_OS}`;
   try {
     const res = await fetch(url, {
       signal: AbortSignal.timeout(Math.min(FETCH_MS, 8000)),
@@ -3190,9 +3193,16 @@ footer a{display:inline;border:0;padding:0;color:#8f95a6;min-width:0}
    is the worst shape of failure we have. So it asks the router once, on load, and when the answer
    does not come it says so and marks the links. No retry, no quiet fallback: a person has to be able
    to see it. */
-#routerdown{display:none;margin:0 0 28px;padding:14px 16px;border:1px solid #7f1d1d;background:#2a0f12;border-radius:10px;color:#fca5a5;font-size:14px;line-height:1.5}
-#routerdown strong{display:block;color:#fecaca;margin-bottom:4px}
-html.router-down #routerdown{display:block}
+/* ONE NOTICE ABOUT THE ROUTER, NEVER TWO. Until 2026-12-23 the page carried a hidden alarm div whose text
+   said the router was not answering, beside a paragraph saying it had answered when the page was built. A
+   browser showed one of them; the HTML said both, and every reader of the source, every text extraction and
+   every visitor whose script did not run read a page contradicting itself. The sentence is chosen once, from
+   the same probe result that fills the timestamp, and the page's own live probe REPLACES it when it has its
+   own evidence - so a page states one truth about the router at a time, and the first one it states is the
+   one it measured. */
+#routernotice{margin:0 0 28px;padding:14px 16px;border:1px solid #334155;background:#111a26;border-radius:10px;color:#cbd5e1;font-size:14px;line-height:1.5}
+#routernotice.alarm{border-color:#7f1d1d;background:#2a0f12;color:#fca5a5}
+html.router-down li a{opacity:.4;pointer-events:none}
 html.router-down li a{opacity:.4;pointer-events:none}
 html.router-down li a .ver::after{content:" · not answering";color:#fca5a5;font-weight:400}
 /* Same shape for the other quiet failure: the page is a list of the newest published builds, and it is
@@ -3206,9 +3216,8 @@ html.feed-stale #feedstale{display:block}
 <main>
 <h1>DATUM downloads</h1>
 <div id="feedstale" role="alert"><strong>This list may be behind: it was last rebuilt on <span id="feedstale-at">${esc(generatedHuman)}</span>.</strong> "Behind" is not a guess from the clock - it is what the document itself says: it names the newest release it was built from, and if a release has been published since that one, this list is behind it. The links below still work; they may not be the newest.</div>
-<div id="routerdown" role="alert"><strong>The download router is not answering.</strong> Every link below points at it, so none of them will work right now. This page is the list, not the files, and there is no mirror behind it. Try again in a few minutes.</div>
 <p class="lead">Every link below is the newest published build for that platform, read from the release feed when this page was generated (${esc(generatedHuman)}). Nothing here is typed by hand.</p>
-<p class="lead" id="genline">${esc(routerGenerationLine())}</p>
+<div id="routernotice" role="status">${esc(routerGenerationLine())}</div>
 ${visible.map(productSection).join('\n')}
 ${absentExplained.map(absenceSection).join('\n')}
 <footer>Generated from <a href="https://github.com/aethongroup/aethon-desktop/releases">the release feed</a>. A product with no release says so rather than showing an older one. &middot; <a href="https://datum-legal.pages.dev/datum-site/privacy">Privacy</a> &middot; <a href="https://datum-legal.pages.dev/datum-site/terms">Terms</a></footer>
@@ -3228,7 +3237,15 @@ ${absentExplained.map(absenceSection).join('\n')}
    proves nothing and says nothing. */
 (function(){
   var root=document.documentElement;
-  var down=function(){root.className+=' router-down';};
+  /* THE LIVE ACCUSATION IS WRITTEN BY THE PROBE THAT MAKES IT. The page arrives with one sentence about the
+     router, chosen at generation from the generation-time probe; this replaces it only when the browser's own
+     two requests come back and say no. A page that could not look says nothing, and the sentence it replaces
+     is the one it printed, not a second one it carried all along. */
+  var down=function(){
+    var n=document.getElementById('routernotice');
+    if(n){n.className='alarm';n.textContent='The download router is not answering right now. Every link below points at it, so none of them will work until it answers. This page is the list, not the files, and there is no mirror behind it. Try again in a few minutes.';}
+    root.className+=' router-down';
+  };
   var product='${esc(PROBE_PRODUCT)}';
   var os='${esc(PROBE_OS)}';
   /* HOW OLD IS THIS PAGE? A copy that has been sitting in a cache for a day is not evidence that the
@@ -3727,6 +3744,31 @@ function carryForwardRows() {
 const carriedRowCount = carryForwardRows();
 
   await probeRouterAtGeneration();
+/* ONE CLAIM ABOUT THE ROUTER ON ONE PAGE, AND IT IS THE ONE THIS RUN MEASURED. The page carried two until
+   2026-12-23 - a hidden alarm div and a "it answered when this page was generated" line - and a browser
+   showed one of them while the HTML said both. This refuses to write a page whose sentences disagree with
+   each other or with the probe, because a page that states two possible truths is worse than one that
+   states neither. */
+function assertOneRouterClaim(html) {
+  const outside = html.replace(/<script[\s\S]*?<\/script>/gi, '');
+  const claims = outside.match(/download router/gi) || [];
+  if (claims.length !== 1) {
+    console.error('FAIL: the page carries ' + claims.length + ' sentences about the download router outside its script, and a page that states two of them states neither. Nothing was written.');
+    process.exit(1);
+  }
+  const notice = outside.match(/<div id="routernotice"[^>]*>([\s\S]*?)<\/div>/i);
+  if (!notice) {
+    console.error('FAIL: the page has no router notice, so it says nothing about the one thing every link on it depends on. Nothing was written.');
+    process.exit(1);
+  }
+  const want = routerGenerationLine();
+  if (notice[1] !== esc(want)) {
+    console.error('FAIL: the router notice says "' + notice[1] + '" and this run measured "' + want + '". Nothing was written.');
+    process.exit(1);
+  }
+  return true;
+}
+
   const html = renderPage();
   assertDirection(html);
   /* A page that silently loses a product is the one failure he would notice first, and it is what
@@ -3749,6 +3791,7 @@ const carriedRowCount = carryForwardRows();
       process.exit(3);
     }
   }
+  assertOneRouterClaim(html);
   writeFileSync(join(OUT, 'index.html'), html);
 }
 
@@ -5825,7 +5868,8 @@ if (ASSETS_OUT) {
        feed was just written from, so a withheld row is a withheld row on both. */
     const html = renderPage();
     assertDirection(html);
-    writeFileSync(join(OUT, 'index.html'), html);
+    assertOneRouterClaim(html);
+  writeFileSync(join(OUT, 'index.html'), html);
     console.log('page re-rendered after the edge decision, so the page and versions.json carry the same judged rows');
   }
   const byRoute = new Map(edge.rules.map((r) => [r.split(' ')[0], r]));
