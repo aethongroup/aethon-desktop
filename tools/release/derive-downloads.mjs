@@ -4475,6 +4475,22 @@ if (carriedLong.length) {
    The self-test below drives this function directly with both shapes and with the refusal, so the
    field cannot be dropped without a red. */
 function routeAnswer(product, os, asset, reason, body, generated) {
+  /* A RETIRED PRODUCT'S THREE DOCUMENTS MUST BE UNABLE TO DISAGREE. main's decision, 2026-12-23 04:28:
+     /dl keeps its 302 to the successor's file - the door is the one document that still points at a file,
+     because that is the retirement instruction of 2026-12-19 and it is what a person clicks - while
+     /version answers retired and carries no file, size, digest or url, and /sha256 answers nothing, because
+     a retired product owns no file. The hybrid this replaces carried version 2.7.14 with the successor's
+     1.5.141 file and digest while the sidecar still answered the old 2.7.14 digest: three documents that
+     could only be read by an exception. The asset is still on the row for the door; it stops here. */
+  if (body && body.retired_of) {
+    const successor = `/dl/${body.retired_of}/${os}`;
+    return {
+      product, os, state: 'retired', available: false,
+      retired_of: body.retired_of, successor,
+      ...(reason ? { unavailable: reason } : {}),
+      generated, generator: GENERATOR
+    };
+  }
   if (Boolean(asset) === Boolean(reason)) return null;
   if (asset) return { product, os, ...asset, state: 'build', generated, generator: GENERATOR };
   return {
@@ -4946,6 +4962,10 @@ const shaDir = join(OUT, 'sha256');
 mkdirSync(shaDir, { recursive: true });
 let shaFiles = 0;
 for (const product of Object.keys(PRODUCTS)) {
+  /* A retired product owns no file, so it has no digest to answer with: /sha256 for it answers nothing.
+     Writing the successor's digest here is how the sidecar came to answer 2.7.14's digest for a row that
+     was already handing out the Room's file. */
+  if (all[product] && all[product].retired_of) continue;
   for (const os of PLATFORMS) {
     const r = resolved[product][os];
     if (!r || !r.ok || !r.sha256) continue;
