@@ -34,7 +34,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
-      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # RELEASE_TOKEN, because a build waits for its gate as a DRAFT release and a draft is invisible to
+      # the workflow token: on 2026-12-23 this reader answered "Not Found, status 404" for
+      # lucid-android-v1.10.140 on every run while the release sat there holding its APK, and reported
+      # NOT MEASURED for the product it exists to watch. The device gate already reads drafts this way
+      # (lucid-device-gate.yml), so this is the same token doing the same job. With it, a draft whose asset
+      # is named right is read and compared, and a release that genuinely has no APK still says so.
+      GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v4
       - name: The reader can still say IN STEP, BEHIND, AHEAD and COULD-NOT-RUN, and fails when a refusal is taken out

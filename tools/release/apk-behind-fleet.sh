@@ -254,13 +254,42 @@ while IFS=$'\t' read -r family site label owner reason; do
       NOTMEASURED=$((NOTMEASURED+1)); continue
     fi
   else
-    apk_url=$(gh api "repos/$REPO/releases/tags/$tag" --jq '[.assets[] | select(.name|test("\\.apk$"))][0].browser_download_url' 2>/dev/null || true)
-    if [ -z "$apk_url" ] || [ "$apk_url" = "null" ]; then
-      echo "NOT MEASURED  $label ($tag): the release carries no .apk asset, so there is nothing to read [owner: $owner]"
+    # A DRAFT RELEASE IS INVISIBLE TO A TOKEN THAT CANNOT SEE DRAFTS, and a build waits for its gate as a
+    # draft - so the by-tag read answered 404 for lucid-android-v1.10.140 all day on 2026-12-23 while the
+    # release sat there holding LUCID-1.10.140-release.apk (7,860,473 bytes, release id 494530226), and this
+    # reader said NOT MEASURED for the one product it exists to watch. The device gate already proves the
+    # pattern (lucid-device-gate.yml: "a draft release is readable only with a token that can see drafts");
+    # apk-behind-site.yml now passes RELEASE_TOKEN here for the same reason.
+    # gh api PRINTS THE ERROR BODY ON STDOUT for a 404, so an emptiness test is not enough: this reader used
+    # to hand {"message":"Not Found",...} to curl as if it were a URL and report "the asset could not be
+    # downloaded from <that JSON>", which reads as a broken asset rather than a release the token cannot see.
+    #
+    # AND A DRAFT'S ASSET IS NOT AT A BROWSER URL AT ALL: releases/download/untagged-<hash>/<name> answers 404
+    # to everything, with or without a token, and the bytes come from the asset endpoint with
+    # Accept: application/octet-stream. Measured on 2026-12-23 against lucid-android-v1.10.140 (release id
+    # 494530226): the browser URL 404'd with a token, the asset id downloaded 7,860,473 bytes.
+    read_apk_url() { gh api "$1" --jq '[.assets[] | select(.name|test("\\.apk$"))][0].browser_download_url' 2>/dev/null | grep -E '^https?://' || true; }
+    read_apk_asset() { gh api "$1" --jq '[.assets[] | select(.name|test("\\.apk$"))][0].id' 2>/dev/null | grep -E '^[0-9]+$' || true; }
+    apk_url=$(read_apk_url "repos/$REPO/releases/tags/$tag")
+    apk_asset=""
+    if [ -z "$apk_url" ]; then
+      rel_id=$(gh api "repos/$REPO/releases?per_page=100" --jq ".[]|select(.tag_name==\"$tag\")|.id" 2>/dev/null | head -1 || true)
+      if [ -n "$rel_id" ]; then
+        apk_asset=$(read_apk_asset "repos/$REPO/releases/$rel_id")
+        [ -n "$apk_asset" ] && echo "   (reading $tag as a draft release, id $rel_id, asset id $apk_asset)"
+      fi
+    fi
+    if [ -z "$apk_url" ] && [ -z "$apk_asset" ]; then
+      echo "NOT MEASURED  $label ($tag): no release with that tag is visible to this token, or its release carries no .apk asset - a DRAFT release needs a token that can see drafts (RELEASE_TOKEN, set in apk-behind-site.yml) [owner: $owner]"
       NOTMEASURED=$((NOTMEASURED+1)); continue
     fi
-    if ! curl -fsSL --max-time 300 -o "$apk" "$apk_url"; then
-      echo "NOT MEASURED  $label ($tag): the asset could not be downloaded from $apk_url"
+    if [ -n "$apk_url" ]; then
+      if ! curl -fsSL --max-time 300 -o "$apk" "$apk_url"; then
+        echo "NOT MEASURED  $label ($tag): the asset could not be downloaded from $apk_url"
+        NOTMEASURED=$((NOTMEASURED+1)); rm -f "$apk"; continue
+      fi
+    elif ! gh api "repos/$REPO/releases/assets/$apk_asset" -H "Accept: application/octet-stream" > "$apk" 2>/dev/null || [ ! -s "$apk" ]; then
+      echo "NOT MEASURED  $label ($tag): the draft's asset (id $apk_asset) could not be downloaded through the API"
       NOTMEASURED=$((NOTMEASURED+1)); rm -f "$apk"; continue
     fi
   fi
