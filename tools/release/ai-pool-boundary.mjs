@@ -54,14 +54,27 @@ function report() {
   for (const x of r) {
     if (x.code !== last) { console.log(`  ${x.ts}  ${x.code}${x.until ? ' until ' + x.until : ''}${x.http ? ' (http ' + x.http + ')' : ''}`); last = x.code; }
   }
-  /* THREE CODES, NOT TWO. A probe that lands inside the door's fifteen-minute cooling window records pool_cooling,
+  /* FOUR CODES, NOT TWO. A probe that lands inside the door's fifteen-minute cooling window records pool_cooling,
      not 4006, so on a thirty-minute cadence roughly half the points would be neither "refused by Cloudflare" nor
      "answered" and the series would read as though the pool were sometimes fine. pool_cooling is still evidence: it
      proves a real refusal happened within the previous fifteen minutes, which is why the row keeps its until time
      and why the counts below are printed rather than folded together. */
   const count = (c) => r.filter((x) => x.code === c).length;
-  console.log(`codes: ok ${count('ok')}, account_quota ${count('account_quota')}, pool_cooling ${count('pool_cooling')}`
-    + (r.length - count('ok') - count('account_quota') - count('pool_cooling') ? `, other ${r.length - count('ok') - count('account_quota') - count('pool_cooling')}` : ''));
+  /* EVERY CODE THE PROBE RECORDS IS NAMED IN THE REPORT. Measured 2026-12-23: twenty of forty-nine rows carried
+     http_429 and the report folded them into "other 20", so the whole outage window read as an unexplained
+     remainder that the next reader had to go and interpret. A code called "other" is a code nobody fixes. The
+     detail field stays exactly as it was recorded - an empty detail is a fact about the answer, not a gap. */
+  const NAMED = ['ok', 'account_quota', 'pool_cooling', 'http_429', 'no_such_model', 'empty_answer', 'unreachable', 'no-response'];
+  const named = NAMED.map((c) => [c, count(c)]).filter(([, n]) => n > 0);
+  const unnamed = [...new Set(r.map((x) => x.code).filter((c) => !NAMED.includes(c)))];
+  console.log('codes: ' + named.map(([c, n]) => `${c} ${n}`).join(', ')
+    + (unnamed.length ? ', NOT NAMED ABOVE: ' + unnamed.map((c) => `${c} ${count(c)}`).join(', ') : ''));
+  if (count('http_429')) {
+    const first = r.find((x) => x.code === 'http_429');
+    const last = [...r].reverse().find((x) => x.code === 'http_429');
+    console.log(`  http_429 is Cloudflare's own refusal, not the door's breaker and not the allocation message: `
+      + `${count('http_429')} row(s), ${first.ts} .. ${last.ts}. A run that lands here was refused before anything in this fleet decided.`);
+  }
   const ok = r.find((x) => x.code === 'ok');
   if (ok) {
     console.log(`BOUNDARY: the first answering probe in this series was ${ok.ts} (previous probe ${r[Math.max(0, r.indexOf(ok) - 1)].ts})`);
