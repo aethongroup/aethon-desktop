@@ -708,7 +708,48 @@ def print_cron_row(crons_state):
     print(f"CRONS: {len(crons)} cron(s) {crons or '[]'} | takes a full read: {full or 'none'}")
 
 
-def staleness_verdict(age, limit, gen, source_stamp, crons_state=None, now=None):
+def classify_publish(jobs):
+    """Did this run publish a generation: 'published', 'skipped', or 'unknown'.
+
+    A GREEN RUN IS NOT A GENERATION. Measured 2026-12-23: eight downloads-page runs sat queued behind one
+    concurrency group, the newest completed one was green, and it had skipped both the page and the deploy
+    jobs because a newer commit had superseded it - so a reader counting runs saw a healthy clock while the
+    served feed went past its own staleAfter. A skipped publish is a named outcome, not a green.
+    """
+    names = {}
+    for j in jobs or []:
+        if isinstance(j, dict):
+            names[str(j.get("name") or "")] = str(j.get("conclusion") or j.get("status") or "")
+    if not names:
+        return "unknown"
+    for name, state in names.items():
+        low = name.lower()
+        if (low.startswith("deploy") or low.startswith("site")) and state == "success":
+            return "published"
+    page = [st for name, st in names.items() if name.lower().startswith("page")]
+    dep = [st for name, st in names.items() if name.lower().startswith("deploy") or name.lower().startswith("site")]
+    if page and all(st in ("skipped", "success") for st in page) and dep and all(st == "skipped" for st in dep):
+        return "skipped"
+    return "unknown"
+
+
+def run_jobs(run_id):
+    """One run's job list, or None when it could not be read."""
+    url = "https://api.github.com/repos/aethongroup/aethon-desktop/actions/runs/%s/jobs" % run_id
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "route-freshness",
+                                                   "Accept": "application/vnd.github+json"})
+        token = os.environ.get("GITHUB_TOKEN") or os.environ.get("RF_TOKEN")
+        if token:
+            req.add_header("Authorization", "token " + token)
+        with urllib.request.urlopen(req, timeout=20) as r:
+            body = json.loads(r.read().decode() or "{}")
+        return body.get("jobs")
+    except Exception:
+        return None
+
+
+def staleness_verdict(age, limit, gen, source_stamp, crons_state=None, now=None, published=None):
     """Which kind of staleness this is: the clock that asks for a run, or the run itself.
 
     Returns (word, lines). The word is one of FRESH, RUNS FAILED, GENERATOR RAN, SOURCE DID NOT MOVE,
@@ -740,6 +781,21 @@ def staleness_verdict(age, limit, gen, source_stamp, crons_state=None, now=None)
             f"VERDICT: RUNS FAILED - {len(failed)} run(s) started after the source was written concluded "
             f"{n.get('conclusion')} (newest {n['id']} at {n['created'].strftime('%Y-%m-%dT%H:%M:%SZ')}). "
             f"The cause is the run, not the clock."]
+    # A RUN THAT PUBLISHED NOTHING IS NOT A GENERATION. Before blaming the clock or the run, ask the newest
+    # few green runs whether any of them actually published: eight serialised runs on 2026-12-23 all came
+    # back green having skipped the page and the deploy, and the feed went stale behind a queue of them.
+    if published:
+        recent = [r for r in since if (r.get("conclusion") or "") == "success"][:3]
+        states = [(r["id"], published.get(r["id"])) for r in recent]
+        known = [(i, st) for i, st in states if st in ("skipped", "published")]
+        if known and all(st == "skipped" for _i, st in known):
+            return "NO-OP GREENS", [
+                f"VERDICT: NO-OP GREENS - {len(known)} run(s) started after the source was written concluded "
+                f"success and published nothing (the page and deploy jobs were skipped, so each was superseded "
+                f"before it ran). A count of runs says nothing about generations: the clock asked and the "
+                f"queue answered, and the served file is still "
+                f"{source_stamp.strftime('%Y-%m-%dT%H:%M:%SZ') if source_stamp else 'unknown'}. The cause is "
+                f"the queue, not the clock and not the generator."]
     if asked:
         n = asked[0]
         when = n["created"].strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -927,7 +983,18 @@ def source_stamp_guard(dupfeed):
               f"published by the downloads-page deploy.")
         # The red above is the same red for two different faults. Name which one this is, from the run
         # list, so the morning's first reader knows whether to wait for a clock or fix a run.
-        _word, _lines = staleness_verdict(age, limit, gen_runs, t, crons_state)
+        # Only when the source is stale: ask the newest green runs whether any of them published, so a
+        # queue of skipped runs is named as a queue rather than read as a clock that stopped.
+        _pub = None
+        if gen_runs and not gen_runs.get("error"):
+            _recent = [r for r in (gen_runs.get("runs") or [])
+                       if t is not None and r["created"] > t and (r.get("conclusion") or "") == "success"][:3]
+            if _recent:
+                _pub = {}
+                for _r in _recent:
+                    _jobs = run_jobs(_r["id"])
+                    _pub[_r["id"]] = classify_publish(_jobs) if _jobs is not None else "unknown"
+        _word, _lines = staleness_verdict(age, limit, gen_runs, t, crons_state, published=_pub)
         for _l in _lines:
             print(_l)
         return 1
@@ -1505,9 +1572,10 @@ def main():
         g = self_test_release_shape()
         h = self_test_quota()
         i = self_test_feed_lag()
+        j = self_test_noop_greens()
         if c:
             return c
-        return 0 if (a == 0 and b == 0 and d == 0 and e == 0 and f == 0 and g == 0 and h == 0 and i == 0) else 2
+        return 0 if (a == 0 and b == 0 and d == 0 and e == 0 and f == 0 and g == 0 and h == 0 and i == 0 and j == 0) else 2
     try:
         # A fixed URL is served from the edge cache for a while, and a cached feed reads as a route behind
         # a release that is already live: on 2026-12-10 the plain URL still answered the 07:45:30 object
@@ -2006,6 +2074,68 @@ def main():
     # red nobody's caller recognises is a red that gets ignored.
     return freshness_exit(behind, missing_rows, payload_grew, other_grew, id_fail, strict, agree, no_baseline,
                           feed_stale=feed_stale)
+
+
+def self_test_noop_greens():
+    """A green run that published nothing is not a generation, and a queue of them is not a clock.
+
+    Measured 2026-12-23 13:22-13:40: eight downloads-page runs sat behind one concurrency group; the newest
+    completed one was green at 13:35:40 having skipped the page and deploy jobs because a newer commit
+    superseded it, and the served feed went past its staleAfter while a reader counting runs saw a healthy
+    clock. Each case below is one run's job list.
+    """
+    bad = 0
+    cases = [
+        ("page and deploy both skipped", [
+            {"name": "decide", "conclusion": "success"},
+            {"name": "page", "conclusion": "skipped"},
+            {"name": "deploy", "conclusion": "skipped"},
+            {"name": "verdict", "conclusion": "success"}], "skipped"),
+        ("the deploy job published", [
+            {"name": "decide", "conclusion": "success"},
+            {"name": "page", "conclusion": "success"},
+            {"name": "deploy", "conclusion": "success"}], "published"),
+        ("the site job published", [
+            {"name": "page", "conclusion": "success"},
+            {"name": "site (site-datum main, not this run's commit)", "conclusion": "success"}], "published"),
+        # The page generated a tree and the deploy that would have published it was skipped: nothing
+        # reached the host, so this is a no-op green like any other.
+        ("the page ran and its deploy was skipped", [
+            {"name": "page", "conclusion": "success"},
+            {"name": "deploy", "conclusion": "skipped"}], "skipped"),
+        ("no jobs at all", [], "unknown"),
+    ]
+    for label, jobs, want in cases:
+        got = classify_publish(jobs)
+        ok = got == want
+        bad += 0 if ok else 1
+        print("SELF-TEST no-op green: %-46s -> %s (want %s) %s" % (label, got, want, "PASS" if ok else "FAIL"))
+    # The verdict: three green runs that published nothing, a stale source, and the answer must be the
+    # queue rather than the clock.
+    gen = {"runs": [{"id": 1, "event": "push", "created": datetime(2026, 12, 23, 13, 35, tzinfo=timezone.utc),
+                     "conclusion": "success", "status": "completed"},
+                    {"id": 2, "event": "push", "created": datetime(2026, 12, 23, 13, 40, tzinfo=timezone.utc),
+                     "conclusion": "success", "status": "completed"}],
+           "newest": {"id": 2, "event": "push", "created": datetime(2026, 12, 23, 13, 40, tzinfo=timezone.utc)}}
+    word, lines = staleness_verdict(100, 90, gen,
+                                    datetime(2026, 12, 23, 12, 11, tzinfo=timezone.utc),
+                                    published={1: "skipped", 2: "skipped"},
+                                    now=datetime(2026, 12, 23, 15, 49, tzinfo=timezone.utc))
+    if word != "NO-OP GREENS" or not any("published nothing" in l for l in lines):
+        print("FAIL selftest: a queue of skipped greens was not named NO-OP GREENS: %r" % (word,))
+        bad += 1
+    # And a run that did publish must fall through to the older verdicts rather than claiming the queue.
+    word2, _ = staleness_verdict(100, 90, gen, datetime(2026, 12, 23, 12, 11, tzinfo=timezone.utc),
+                                 published={1: "published", 2: "skipped"},
+                                 now=datetime(2026, 12, 23, 15, 49, tzinfo=timezone.utc))
+    if word2 == "NO-OP GREENS":
+        print("FAIL selftest: a run that published was still called a no-op green")
+        bad += 1
+    if bad:
+        return 2
+    print("SELFTEST OK: a green that skipped its publish is a no-op green, not a generation, and a queue of "
+          "them is named as the queue")
+    return 0
 
 
 def self_test_feed_lag():
