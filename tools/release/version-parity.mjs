@@ -328,6 +328,20 @@ export function parityFromRows(products, rows = PRODUCT_ROWS, seriesDecl = SERIE
       versions,
       platforms: all.map((r) => `${r.os} ${r.version}`).join(', '),
       lagging,
+      /* EVERY ROW THAT DISAGREES, IN ONE LIST A READER CAN ACT ON. Measured 2026-12-23: nur was reported as a
+         split product with lagging [] and unexplained [], because its android row is on a declared separate
+         series and the lagging list only ever held rows that were BEHIND - so the entry named a product and no
+         row of it, which is a number nobody can act on. `rows` carries every row of the product with the reason
+         it is where it is: separate-series, held, behind, top, or unorderable. A product in this block always
+         has at least two of these disagreeing, which is why it is here. */
+      rows: all.map((r) => ({
+        os: r.os,
+        version: r.version,
+        why: own && own.has(r.os) ? 'separate-series'
+          : r.held ? 'held'
+          : !dotted(r.version) ? 'unorderable'
+          : vcmp(r.version, top) < 0 ? 'behind' : 'top',
+      })),
       // A platform behind the newest number is only a lie when nothing says why. A held marker names the
       // release that skipped it and the release note's reason; without one, the gap is the drift.
       unexplained: lagging.filter((r) => !r.held),
@@ -607,6 +621,19 @@ if (!isMain) {
                                   PRODUCT_ROWS, { nur: new Set(['android']) });
     if (cortex.count !== 1 || cortex.problems[0].lagging.length !== 2) {
       failures.push('a product outside the declaration changed shape: ' + JSON.stringify(cortex.problems));
+    }
+    /* AN ENTRY MUST NAME THE ROWS THAT DISAGREE, not just the product. Measured 2026-12-23: nur was listed as
+       a split product with lagging [] and unexplained [], because its android row is on a declared separate
+       series and lagging only ever held rows that were behind it. The entry named a product and no row of it. */
+    const nur = parityFromRows({ nur: { windows: { version: '1.0.16' }, linux: { version: '1.0.16' },
+                                        'linux-deb': { version: '1.0.16' }, mac: { version: '1.0.16' },
+                                        'mac-intel': { version: '1.0.16' }, android: { version: '1.0.20' } } },
+                               PRODUCT_ROWS, { nur: new Set(['android']) });
+    const nurEntries = (nur.problems[0] && nur.problems[0].rows) || [];
+    const nurAndroid = nurEntries.find((r) => r.os === 'android');
+    if (nur.count !== 1 || nur.problems[0].lagging.length !== 0 || !nurAndroid || nurAndroid.why !== 'separate-series') {
+      failures.push('a split product whose only disagreeing row is on a declared series did not name that row: '
+        + JSON.stringify(nur.problems));
     }
   }
 
