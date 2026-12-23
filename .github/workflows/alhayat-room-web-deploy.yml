@@ -338,6 +338,9 @@ jobs:
           # own "build" is a content id, not a commit.
           bash "$GITHUB_WORKSPACE/tools/release/wrangler.sh" deploy --keep-vars --tag "$GITHUB_SHA" 2>&1 | tee /tmp/wrangler.log
 
+      - name: The vars check's own cases, before it decides
+        run: node tools/release/live-vars-check.test.mjs
+
       - name: The live vars are the declared vars, or the difference has a name
         if: always() && env.HELD != '1' && steps.lineage.outputs.superseded != '1'
         shell: bash
@@ -351,29 +354,23 @@ jobs:
           # purpose - --keep-vars exists to protect them - so they are named rather than counted as drift.
           # AH_PEPPER and AH_STAFF are the same shape for a different reason: they are SECRETS, set out of band,
           # and a secret cannot be declared in wrangler.jsonc without becoming a plain-text var in the repository.
-          # Measured 2026-12-23 on run 51204735397: the first deploy after AH_PEPPER was set failed this gate with
-          # "AH_PEPPER is LIVE and not declared (secret_text)" - a secret reported as drift because the check
-          # compares every live binding against a file that must never hold one. The gate's doctrine is that the
-          # difference has a name, so it gets one here.
-          # THE LIVE SIDE IS THE VERSION THIS DEPLOY MADE. Measured 2026-12-22 on run 51070658057: the deploy
-          # printed all five of this worker's bindings and the version id it created, and this check read the
-          # worker's /settings a second later, got a 200 that did not yet list the new version's bindings, and
-          # reported five FAILs - ASSETS among them. The next run of this workflow passed on the same tree.
-          # So the check asks about the version the deploy just created, whose id wrangler printed, and the
-          # drift check keeps its teeth: an empty list for a worker the config binds is COULD-NOT-RUN, and it
-          # should never fire on this path - if it does, the read can still come back empty and we learn it.
-          VERSION_ID=$(grep -oE 'Current Version ID: [0-9a-f-]+' /tmp/wrangler.log | tail -1 | awk '{print $NF}')
-          echo "the version this deploy created: ${VERSION_ID:-none printed, so the check reads the worker settings instead}"
-          if [ -n "${VERSION_ID:-}" ]; then
-            python3 tools/release/worker-vars-drift.py --config alhayat-room/deploy/wrangler.jsonc \
-              --worker alhayat-room --allow-live-only BRIDGE_URL,BRIDGE_KEY,AH_PEPPER,AH_STAFF --version-id "$VERSION_ID"
-          else
-            python3 tools/release/worker-vars-drift.py --config alhayat-room/deploy/wrangler.jsonc \
-              --worker alhayat-room --allow-live-only BRIDGE_URL,BRIDGE_KEY,AH_PEPPER,AH_STAFF
-          fi
+          # THE LIVE SIDE IS THE VERSION THIS DEPLOY MADE, read from the log the deploy step wrote.
+          # MEASURED 2026-12-23 ON RUN 51337983842: that read was a bare grep in this step, the deploy step had
+          # been skipped, the log did not exist, grep exited 2 and the runner's set -e killed the step before
+          # the drift check ran - a reported failure on a check that compared nothing. The rule now lives in
+          # tools/release/live-vars-check.sh, with cases: a log that is absent or empty is could-not-run in its
+          # own words, never a shell error. This step only maps that code to this product's policy, which is a
+          # warning: a deploy that could not read the vars has not established anything about them.
+          set +e
+          bash tools/release/live-vars-check.sh alhayat-room \
+            --config alhayat-room/deploy/wrangler.jsonc \
+            --allow-live-only BRIDGE_URL,BRIDGE_KEY,AH_PEPPER,AH_STAFF
           rc=$?
-          # 3 is could-not-run: the settings could not be read, so nothing about the vars was established.
-          [ "$rc" -eq 3 ] && { echo "::warning::the live vars were not read, so this deploy cannot say they match the file"; exit 0; }
+          set -e
+          if [ "$rc" -eq 3 ]; then
+            echo "::warning::the live vars were not read, so this deploy cannot say they match the file"
+            exit 0
+          fi
           exit "$rc"
 
       - name: Record this deployment, from the document the Worker serves
