@@ -96,6 +96,7 @@ async function main() {
   const problems = []; const agreed = []; const notOffered = [];
   for (const { key, product, os, row } of rows) {
     const says = {};
+    const retired = row.state === 'retired' || row.retired === true;
     /* sheet: the page must offer this row. It may do it three ways, and all three are the same row: the asset
        URL, the /gh/ door for a repository that is not public, or the /dl/<product>/<os> rule that resolves to
        the row. A row the sheet does not offer at all is not a disagreement - the sheet offers a subset - but a
@@ -111,8 +112,31 @@ async function main() {
           ? (JSON.parse(readFileSync(ROUTES_FILE, 'utf8'))[`${product}/${os}`] || {})
           : await get(`${ROUTES}/${product}/${os}?cb=${Date.now()}`, 'json');
         const diffs = [];
-        for (const f of ['version', 'tag', 'file', 'sha256', 'size']) {
-          if ((r[f] ?? null) !== (row[f] ?? null)) diffs.push(`${f} ${JSON.stringify(r[f] ?? null)}`);
+        /* A RETIRED ROW IS COMPARED AS A RETIRED ROW. main's decision, 2026-12-23 07:30: the download layer
+           follows a retirement and /dl points at the successor, but /version answers an INSTALLED CLIENT
+           about itself - so its version, tag, file and digest are the retired family's own last build, held
+           in the version-layer fields version_file and version_sha256, and never the file the download row
+           used to carry. Comparing the two shapes field by field is how this check reported six alhayat rows
+           as disagreeing on 2026-12-23 05:57 (run 51260904018): the row had no file for the download layer
+           and the route was still pre-fix. The three parts of the no-op are asserted here, all three, so a
+           route that says retired with no build does not pass as one that answers the no-op. */
+        if (retired) {
+          if (r.retired !== true) diffs.push(`retired ${JSON.stringify(r.retired ?? null)}`);
+          for (const [got, want, name] of [
+            [r.version, row.version, 'version'],
+            [r.tag, row.tag, 'tag'],
+            [r.file, row.version_file, 'file (from version_file)'],
+            [r.sha256, row.version_sha256, 'sha256 (from version_sha256)'],
+          ]) {
+            if (want != null && (got ?? null) !== want) diffs.push(`${name} ${JSON.stringify(got ?? null)}`);
+          }
+          const successor = typeof r.successor === 'string' ? r.successor : (r.successor && r.successor.door) || null;
+          if (row.door && successor && successor !== row.door) diffs.push(`successor ${JSON.stringify(successor)} vs door ${JSON.stringify(row.door)}`);
+          else if (row.door && !successor) diffs.push('successor missing');
+        } else {
+          for (const f of ['version', 'tag', 'file', 'sha256', 'size']) {
+            if ((r[f] ?? null) !== (row[f] ?? null)) diffs.push(`${f} ${JSON.stringify(r[f] ?? null)}`);
+          }
         }
         says.route = diffs.length ? diffs.join(', ') : 'ok';
       } catch (e) { says.route = `unreadable (${e.message})`; }
@@ -123,14 +147,22 @@ async function main() {
     if (!rel) says.release = `no release named ${row.tag} in ${repo}`;
     else if (rel.__error) says.release = `unreadable (${rel.__error})`;
     else {
-      const asset = (rel.assets || []).find((a) => a.name === row.file);
-      if (!asset) says.release = `no asset ${row.file} in ${row.tag}`;
+      /* A retired row owns no file for the download layer, so "no asset undefined" was this check asking a
+         retired row to have a download. The version layer's field is what must exist in that release, and it
+         must be the retired family's own artifact - a no-op that names a different app is the disaster the
+         19 December paragraph exists to prevent. */
+      const assetName = retired ? row.version_file : row.file;
+      if (retired && !assetName) says.release = 'retired row names no version_file, so no build can be checked';
+      else {
+      const asset = (rel.assets || []).find((a) => a.name === assetName);
+      if (!asset) says.release = `no asset ${assetName} in ${row.tag}`;
       else {
         const diffs = [];
         if (row.size != null && asset.size != null && Number(asset.size) !== Number(row.size)) diffs.push(`size ${asset.size} vs feed ${row.size}`);
         const digest = sha(asset.digest);
         if (digest && row.sha256 && digest !== sha(row.sha256)) diffs.push(`sha256 ${digest.slice(0, 12)}… vs feed ${sha(row.sha256).slice(0, 12)}…`);
         says.release = diffs.length ? diffs.join(', ') : 'ok';
+      }
       }
     }
     const bad = Object.entries(says).filter(([, v]) => v !== 'ok' && v !== 'ok (offline)' && v !== 'not offered on the sheet');
