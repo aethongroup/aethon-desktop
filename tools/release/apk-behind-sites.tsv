@@ -99,6 +99,12 @@ stash-android	-	STASH	NO-LANE-NAMED	the feed publishes no web platform for STASH
 # packages orion-web-v569 at version 0.5.7 and the site serves orion-web-v720 at the same 0.5.7, so nothing
 # downstream can order them.
 orion-android	https://orion-2t5.pages.dev	ORION	ORION lane, with the APK itself built by the APK and wrapper lane
+# orbit-android is the same product under the name the fleet now uses, and it publishes the SAME tags:
+# versions.json lists /products/orbit/platforms/android/tag = orion-android-v0.6.8 and
+# /products/orion/platforms/android/tag = the same string. It still needs its own row, because this file is
+# keyed by family and a family with no row is a product nobody watches: run 51211803221 failed on exactly
+# that - 18 android families in the feed, 17 rows here, and orbit-android the one left out.
+orbit-android	https://orion-2t5.pages.dev	ORBIT	ORBIT lane, with the APK itself built by the APK and wrapper lane
 #
 # UNCONFIRMED, recorded as guesses and NOT used above - main supplied these names on 2026-12-13 and none of
 # them is visible in the repo (no lane-signed commits in the product's tree, no owner field anywhere):
