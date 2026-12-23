@@ -33,7 +33,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { pathToFileURL } from 'node:url';
+import { pathToFileURL, fileURLToPath } from 'node:url';
 
 const IS_PROGRAM = Boolean(process.argv[1]) && import.meta.url === pathToFileURL(process.argv[1]).href;
 const opt = (k, d) => { const i = process.argv.indexOf('--' + k); return i >= 0 ? process.argv[i + 1] : d; };
@@ -297,7 +297,10 @@ function main() {
 /* ---- the self-test. Fixtures on disk, no door, no ledger, no spend. ---- */
 function selfTest() {
   let bad = 0;
-  const t = (name, ok, why) => { if (ok) console.log(`PASS self-test case: ${name}`); else { bad += 1; console.log(`SELF-TEST FAIL ${name}: ${why}`); } };
+  /* THE SUMMARY COUNTS ITSELF. It said "22 cases" while 26 assertions ran, because the number was written when
+     there were 22 and four were added afterwards - a check reporting a count nobody re-derived. */
+  let ran = 0;
+  const t = (name, ok, why) => { ran += 1; if (ok) console.log(`PASS self-test case: ${name}`); else { bad += 1; console.log(`SELF-TEST FAIL ${name}: ${why}`); } };
   const tmp = fs.mkdtempSync('/tmp/preflight-selftest-');
   const mk = (rel, body) => { const p = path.join(tmp, rel); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, body); return p; };
 
@@ -316,14 +319,14 @@ function selfTest() {
   t('packs are counted, other files are counted but not read as packs', r3.ok === true && r3.line.includes('2 pack file(s) read of 3'), r3.line);
 
   /* 4. the route: m2m100 cannot do the eighteen, and auto splits them */
-  // THE FIXTURE IS BUILT HERE, NOT ASSUMED ON THE MACHINE. This case read root '/tmp/all', a directory that
-  // existed on the machine the file was written on and nowhere else, so the self-test failed on every other
-  // machine with "is not in this checkout" - a test that could only pass where it was authored. The route
-  // cases need exactly one file from the tree, so they get a root built from it.
-  const root = path.join(tmp, 'route-root');
-  fs.mkdirSync(path.join(root, 'tools/release'), { recursive: true });
-  const _vocabSrc = path.join(path.dirname(new URL(import.meta.url).pathname), 'm2m100-languages.json');
-  fs.copyFileSync(_vocabSrc, path.join(root, 'tools/release/m2m100-languages.json'));
+  /* THE VOCABULARY COMES FROM BESIDE THIS FILE, never from a path that happens to exist on the machine that
+     wrote the test. '/tmp/all' made this case pass only at home: the check then measures a directory instead of
+     the thing it claims to measure, which is the class of defect this lane spent the day on. A copy of the
+     script and this one JSON file is enough to run the suite anywhere. */
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  const root = path.join(tmp, 'vocab');
+  fs.mkdirSync(path.join(root, 'tools', 'release'), { recursive: true });
+  fs.copyFileSync(path.join(here, 'm2m100-languages.json'), path.join(root, 'tools', 'release', 'm2m100-languages.json'));
   const c4 = checkRoute({ root, route: 'translate', locales: ['dv', 'haw'] });
   t('route m2m refuses a locale set it cannot carry', c4.ok === false && c4.code === 'route', JSON.stringify(c4));
   const c5 = checkRoute({ root, route: 'auto', locales: ['dv', 'de'] });
@@ -393,7 +396,7 @@ function selfTest() {
   t('the queue counts cells across locales and skips metadata', q.cells === 3 && q.locales === 2, JSON.stringify(q));
 
   if (bad) { console.log(`SELF-TEST FAIL: ${bad} case(s) did not hold`); return 1; }
-  console.log('self-test passed: 22 cases - a missing tree, a tree with no packs, packs counted against what is there, m2m refusing a set it cannot carry, auto splitting, a stale tree of this fill refused and a stale tree elsewhere left alone, an unmeasured invariant, a red gate refused and a green one named and a missing one never a pass, a cap from today refused and one from another day not, a fill read as a fill, a repeat refused and released by a reason and by a success and by the window, a self fill with nowhere to push, a named repository with no checkout, a missing vocabulary refused by name, a check that throws refused as a refusal and not a pass, and the queue count');
+  console.log(`self-test passed: ${ran} cases - a missing tree, a tree with no packs, packs counted against what is there, m2m refusing a set it cannot carry, auto splitting, a stale tree of this fill refused and a stale tree elsewhere left alone, an unmeasured invariant, a red gate refused and a green one named and a missing one never a pass, a cap from today refused and one from another day not, a fill read as a fill, a repeat refused and released by a reason and by a success and by the window, a self fill with nowhere to push, a named repository with no checkout, a missing vocabulary refused by name, a check that throws refused as a refusal and not a pass, and the queue count`);
   return 0;
 }
 
