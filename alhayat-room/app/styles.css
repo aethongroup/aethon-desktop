@@ -208,7 +208,7 @@ input{font-family:inherit}
    itself off the screen. --gap-head is the gap between a section's header and its first row, and it was 28px,
    which is a blank line where the content should start; it is 14 now, and the header, the hero and the rule
    above each section lose the same few pixels. */
-:root{--gap-sect:18px;--gap-head:14px;--gap-card:12px;--btn-depth:0 2px 0 hsl(var(--h) var(--s) calc(var(--l) - 22%) / .55),0 6px 16px hsl(var(--h) var(--s) var(--l) / .22)}
+:root{--gap-sect:18px;--gap-head:14px;--gap-card:12px}
 .sect{margin-top:var(--gap-sect)}
 .sect-h{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:var(--gap-head)}
 .sect-h h2{margin:0;font-size:13px;font-weight:700;font-family:'Cairo';letter-spacing:-.2px}
@@ -351,11 +351,7 @@ html[data-theme="light"] .banner .go.ghost{color:var(--accent-strong)}
 .sheet .grab{width:38px;height:4px;border-radius:10px;background:var(--hair);margin:0 auto 12px}
 .sheet h3{margin:0 0 2px;font-size:13px;font-family:'Cairo'}
 .sheet p{margin:0 0 4px;font-size:11px;color:var(--txt-55)}
-.btn{display:block;width:100%;text-align:center;background:var(--accent);color:#10251F;border-radius:var(--r-sfc);padding:11px;font-size:12px;font-weight:800;margin-top:14px;box-shadow:var(--btn-depth);transition:box-shadow .18s ease,transform .08s ease}
-/* A BUTTON THAT IS PRESSED LOOKS PRESSED. He named the buttons on 2026-12-23 («والازرار ... وشكلها»): a flat
-   fill gives no answer under a finger, and every control looked like every other. One depth token, one pressed
-   state, and the radii are the two the app already has - a surface and a control. */
-.btn:active,.hero-btn:active,.btn-sm:active{transform:translateY(1px);box-shadow:none}
+.btn{display:block;width:100%;text-align:center;background:var(--accent);color:#10251F;border-radius:16px;padding:11px;font-size:12px;font-weight:800;margin-top:14px}
 .btn.ghost{background:var(--accent-soft);border:1px solid var(--accent-line);color:var(--accent);font-weight:600}
 /* a quiet action: the second thing on a card, not a second accent. Direction 2 gives the top of a screen one
    action and makes everything else visibly second, and a card with two accent buttons breaks that rule once
@@ -448,7 +444,7 @@ html[data-theme="light"] .banner .go.ghost{color:var(--accent-strong)}
 .sline{display:flex;align-items:baseline;gap:8px;margin-top:8px;font-size:11px;color:var(--txt-55);min-width:0}
 .sline b{color:var(--txt-80);font-weight:600;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sbtns{display:flex;gap:8px;margin-top:11px}
-.btn-sm{flex:1;text-align:center;background:var(--accent-soft);border:1px solid var(--accent-line);color:var(--accent);border-radius:var(--r-ctl);padding:9px 10px;font-size:11px;font-weight:700;font-family:'Cairo';transition:box-shadow .18s ease,transform .08s ease}
+.btn-sm{flex:1;text-align:center;background:var(--accent-soft);border:1px solid var(--accent-line);color:var(--accent);border-radius:10px;padding:9px 10px;font-size:11px;font-weight:700;font-family:'Cairo'}
 .btn-sm.ghost{background:var(--accent-soft);border-color:var(--accent-line);color:var(--accent);font-weight:600}
 .urow{display:flex;align-items:center;gap:9px;margin-top:8px}
 .urow .ut{flex:1;min-width:0;font-size:10px;color:var(--txt-70);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -1436,7 +1432,7 @@ html[data-theme="light"] .ws .ws-out pre{background:#F7FAFE}
    resolved to a transparent background with inherited colour - measured in the render at 1440: background
    rgba(0,0,0,0), 86x50, on المواد. It now takes the accent and the ink the rest of the app puts on it, which
    exist in both themes. */
-.hero-btn{font-size:15px;font-weight:700;padding:14px 30px;border-radius:var(--r-ctl);background:var(--accent);color:#10251F;border:none;cursor:pointer;font-family:'Cairo';box-shadow:var(--btn-depth);transition:box-shadow .18s ease,transform .08s ease}
+.hero-btn{font-size:15px;font-weight:700;padding:14px 30px;border-radius:10px;background:var(--accent);color:#10251F;border:none;cursor:pointer;font-family:'Cairo'}
 /* a hairline, not a dashed line: the rule separates two parts of one list, and it has no reason to look different
    from the six hairlines under it. Dashes read as decoration, which is the thing being removed. */
 /* THE LABEL SITS UNDER ITS RULE. It used to sit ON the line with `background:var(--bg)` to punch a hole in it - and
