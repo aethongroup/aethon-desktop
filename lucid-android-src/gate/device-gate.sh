@@ -887,6 +887,33 @@ grep -q "Success" "$OUT/install.txt" || fail "adb install did not report Success
 adb_t shell dumpsys package "$PKG" 2>/dev/null | grep -E "versionName|versionCode|lastUpdateTime" | head -4 | tee "$OUT/package.txt" | sed 's/^/  /'
 grep -q "versionName=${EXPECT_VERSION}" "$OUT/package.txt" || fail "the installed package does not report versionName ${EXPECT_VERSION}, so this is not the build that was asked for"
 
+# A RUNTIME PERMISSION DIALOG IS NOT THE APP. Measured 2026-12-24 on LUCID 1.10.143: the APK installed, and the
+# first thing in front was com.google.android.permissioncontroller GrantPermissionsActivity - so the gate refused to
+# drive whatever was in front, which is the right refusal and stays exactly as it is. The fix belongs on this side of
+# the harness: preset the runtime permission state before the app can ask, so no dialog is there to refuse.
+# The list comes from the INSTALLED PACKAGE's own requested permissions, not a hard-coded one, because a list typed
+# here is a list that goes stale the moment the manifest changes. A permission the platform will not let adb set is
+# recorded by name: an unmeasurable permission is a named gap, never a licence to click Allow blind.
+echo "=== 3a. the permissions the manifest asks for, preset before the app can ask for them"; elapsed
+PERMS=$(adb_t shell dumpsys package "$PKG" 2>/dev/null | sed -n '/requested permissions:/,/^  [A-Za-z]/p' \
+        | grep -oE 'android\.permission\.[A-Za-z_]+' | sort -u | tr -d '\r')
+: > "$OUT/permissions.txt"
+if [ -z "$PERMS" ]; then
+  echo "  NOT MEASURED: the installed package requests no android.permission.* in dumpsys, so nothing was preset and no dialog was expected" | tee -a "$OUT/permissions.txt"
+else
+  granted_n=0; refused_n=0
+  for _p in $PERMS; do
+    _o=$(adb_t shell pm grant "$PKG" "$_p" 2>&1 | tr -d '\r')
+    if [ -z "$_o" ]; then
+      echo "  granted $_p" >> "$OUT/permissions.txt"; granted_n=$((granted_n+1))
+    else
+      echo "  NOT GRANTED $_p - $_o" >> "$OUT/permissions.txt"; refused_n=$((refused_n+1))
+    fi
+  done
+  sed 's/^/  /' "$OUT/permissions.txt"
+  echo "  permissions preset: $granted_n granted, $refused_n the platform would not let adb set (named above, a gap and not a pass)"
+fi
+
 echo "=== 3. geometry"; elapsed
 read_geom
 echo "  screen ${W}x${H} at ${DENS}dpi = ${CSSW} CSS px wide"
