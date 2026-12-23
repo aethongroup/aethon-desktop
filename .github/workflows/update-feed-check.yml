@@ -1,0 +1,44 @@
+name: Update feed names a real asset
+
+# THE IN-APP UPDATER FETCHES EXACTLY THE NAME IN latest.yml. If that name is not an asset the release carries,
+# every installed copy answers 404 to its own update check and can never update itself - and nothing in the build
+# notices, because the file is written from the same variable the upload uses.
+#
+# Measured 2026-12-23 on alhayat-room-desktop-v1.5.75: latest.yml said "Al-Hayat Room-1.5.75-x64.exe" (spaces),
+# the release carried "Al-Hayat.Room-1.5.75-x64.exe" (dots). The guard inside desktop-release.yml was
+# `grep -qE -- "- url: $EXE_RE$" latest.yml`, whose pattern is built from the same variable that wrote the line -
+# a check made from the value it checks, which can never fail.
+#
+# This reads the OTHER side: the release's own asset list, from the API. It runs when a release is published, so
+# the failure lands on the release that caused it rather than on a user's updater a week later.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag to check (blank = the release that triggered this run)'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      TAG: ${{ inputs.tag || github.event.release.tag_name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: latest.yml must name a file the release carries
+        run: |
+          set -uo pipefail
+          [ -n "${TAG:-}" ] || { echo "::error::no tag to check"; exit 2; }
+          node tools/release/check-update-feed.mjs --repo "${{ github.repository }}" --tag "$TAG"
