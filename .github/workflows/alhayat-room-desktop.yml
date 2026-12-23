@@ -83,6 +83,10 @@ jobs:
       version: ${{ inputs.version }}
       icon: alhayat-mark/alhayat-mark-1024-clear.png
       fetcher: alhayat-room-desktop/fetch-alhayat-room-web.py
+      # THE PAGE MOVES BETWEEN CUTS. The room ships several times a day; a package wraps the page that was live
+      # when it was cut, so the shell refreshes it at startup and caches a newer one for the next launch, with
+      # the package's own copy as the offline fallback. The office is one reason: it is a page on this site.
+      page_cache: https://alhayat-room.aethongroup.workers.dev
       # The page's own theme-color, so the window behind the page is the app's colour rather than a guess.
       background: '#0F1620'
       publish: ${{ inputs.publish }}

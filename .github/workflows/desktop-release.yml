@@ -193,6 +193,9 @@ on:
       icon_win: { required: false, type: string, default: '' }
       # The Windows installer's own icon resource. The .ico cannot go in `icon`: the app loads that
       fetcher: { required: true, type: string }
+      # The site whose page this package may refresh at startup (tools/release/PAGE-CACHE.md). Empty for every
+      # product that does not, and then app-config.json carries no pageCache and the shell does nothing.
+      page_cache: { required: false, type: string, default: '' }
       background: { required: false, type: string, default: '#05070f' }
       serve_scheme: { required: false, type: string, default: '' }
       # A product that runs its own engine on this machine names it here: the directory in the product tree,
@@ -248,6 +251,7 @@ env:
   FETCHER: ${{ inputs.fetcher }}
   BACKGROUND: ${{ inputs.background }}
   SERVE_SCHEME: ${{ inputs.serve_scheme }}
+  PAGE_CACHE: ${{ inputs.page_cache }}
   ENGINE: ${{ inputs.engine }}
   ENGINE_ENTRY: ${{ inputs.engine_entry }}
   ENGINE_DATA_ENV: ${{ inputs.engine_data_env }}
@@ -533,7 +537,7 @@ jobs:
           fi
           node tools/desktop/assemble.mjs --template tools/desktop/shell --out work/app \
             --renderer work/renderer --product "$PRODUCT" --slug "$SLUG" --appid "$APP_ID" \
-            --version "$VERSION" --site "${FETCHED_FROM:-$SITE}" --homepage "$SITE" --icon "$ICON" --background "$BACKGROUND" --serve-scheme "$SERVE_SCHEME" --credit "$CREDIT" $ENGINE_ARGS
+            --version "$VERSION" --site "${FETCHED_FROM:-$SITE}" --homepage "$SITE" --icon "$ICON" --background "$BACKGROUND" --serve-scheme "$SERVE_SCHEME" --credit "$CREDIT" --page-cache "$PAGE_CACHE" $ENGINE_ARGS
           # The site is the source of truth for which shell this package carries: whatever it served when
           # this job fetched it. No constant in the caller can say otherwise, and a caller's constant would
           # only be a stale copy of this fact that blocks a good build or passes a bad one.
@@ -1098,7 +1102,7 @@ jobs:
           fi
           node tools/desktop/assemble.mjs --template tools/desktop/shell --out work/app \
             --renderer work/renderer --product "$PRODUCT" --slug "$SLUG" --appid "$APP_ID" \
-            --version "$VERSION" --site "${FETCHED_FROM:-$SITE}" --icon "$ICON" --background "$BACKGROUND" --serve-scheme "$SERVE_SCHEME" --credit "$CREDIT" $ENGINE_ARGS \
+            --version "$VERSION" --site "${FETCHED_FROM:-$SITE}" --icon "$ICON" --background "$BACKGROUND" --serve-scheme "$SERVE_SCHEME" --credit "$CREDIT" --page-cache "$PAGE_CACHE" $ENGINE_ARGS \
             "${WIN_ICON_ARG[@]}"
       - name: Build the Windows installer
         shell: bash
@@ -1519,7 +1523,7 @@ jobs:
           fi
           node tools/desktop/assemble.mjs --template tools/desktop/shell --out work/app \
             --renderer work/renderer --product "$PRODUCT" --slug "$SLUG" --appid "$APP_ID" \
-            --version "$VERSION" --site "${FETCHED_FROM:-$SITE}" --icon "$ICON" --background "$BACKGROUND" --serve-scheme "$SERVE_SCHEME" --credit "$CREDIT" $ENGINE_ARGS
+            --version "$VERSION" --site "${FETCHED_FROM:-$SITE}" --icon "$ICON" --background "$BACKGROUND" --serve-scheme "$SERVE_SCHEME" --credit "$CREDIT" --page-cache "$PAGE_CACHE" $ENGINE_ARGS
       - name: Build the macOS images
         run: |
           set -e

@@ -625,6 +625,11 @@ writeFileSync(join(out, 'package.json'), pkgFinal);
 // else; the page it shows comes from ./renderer inside the package, so an unreachable address cannot
 // change what the app displays.
 const CONFIG = { product, site, background, updateBase, slug, serveScheme: arg('serve-scheme', false) || '' };
+/* A PRODUCT THAT WANTS ITS PACKAGE TO CARRY A PAGE WHICH MOVES names its site here, and the shell then refreshes
+   it at startup and caches a newer one for the next launch (tools/release/PAGE-CACHE.md). Empty for every
+   product that does not, and then app-config.json is byte for byte what it was. */
+const PAGE_CACHE_SITE = arg('page-cache', false) || '';
+if (PAGE_CACHE_SITE) CONFIG.pageCache = { site: PAGE_CACHE_SITE, ttlHours: Number(arg('page-cache-ttl', false) || 6) };
 if (ENGINE_DIR) {
   // The engine's own layout is kept: shipped at resources/engine with its page at resources/page, which is
   // exactly where ferry-server.js resolves it (PAGE is ../../page from node/ferry-server.js).
