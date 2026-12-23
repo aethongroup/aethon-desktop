@@ -297,12 +297,18 @@ export function parityFromRows(products, rows = PRODUCT_ROWS, seriesDecl = SERIE
    * be able to account for every row they can see. */
   const entries = [];
   let checked = 0;
+  /* EVERY PRODUCT ROW THE DOCUMENT CARRIES IS COUNTED, INCLUDING THE ONES WITH NOTHING TO COMPARE.
+     Measured 2026-12-24: the published block said products_checked 19 while the document it came from
+     carried 20 product rows, because a product with no versioned platform was skipped before the counter.
+     A count that disagrees with its own document makes every other number in it suspect, so the count is
+     the rows read and the ones that contributed no version are named instead of silently dropped. */
+  const withoutVersions = [];
   for (const [product, platforms] of Object.entries(products || {})) {
     if (!platforms || typeof platforms !== 'object') continue;
     const all = Object.entries(platforms)
       .filter(([, r]) => r && r.version)
       .map(([os, r]) => ({ os, version: r.version, held: (r.held && r.held.version) || null }));
-    if (!all.length) continue;
+    if (!all.length) { checked += 1; withoutVersions.push(product); continue; }
     checked += 1;
     const own = (seriesDecl && seriesDecl[product]) || null;
     /* A BARE INTEGER IS A BUILD COUNTER, NOT A VERSION. ident's web row states 816 - a payload build number -
@@ -316,6 +322,16 @@ export function parityFromRows(products, rows = PRODUCT_ROWS, seriesDecl = SERIE
     /* A BUILD SUFFIX IS NOT A DIFFERENT VERSION. EON's web row states 1.12.35-6eca25e7 and its six binary rows
        state 1.12.35: one product, one version, and a distinct-strings comparison called that two. The base
        number is what a reader compares; the suffix is the build it was cut from. */
+    /* "unknown" IS NOT A VERSION AND MUST NOT READ LIKE ONE. forge's web row carries the literal string
+       "unknown" in a field typed as a version, which a reader has to interpret; the state is that no web
+       build has been published for that product, and that is what the line says. A bare integer is left
+       alone - it is a build counter, not a missing value. */
+    const shownVersion = (v) => {
+      const t = String(v == null ? '' : v).trim();
+      if (!t) return '(none published)';
+      if (/^unknown$/i.test(t)) return '(no version published)';
+      return t;
+    };
     const base = (v) => String(v == null ? '' : v).trim().split('-')[0];
     const versions = [...new Set(numericRows.map((r) => base(r.version)))];
     if (versions.length < 2) continue;
@@ -326,7 +342,7 @@ export function parityFromRows(products, rows = PRODUCT_ROWS, seriesDecl = SERIE
     entries.push({
       product,
       versions,
-      platforms: all.map((r) => `${r.os} ${r.version}`).join(', '),
+      platforms: all.map((r) => `${r.os} ${shownVersion(r.version)}`).join(', '),
       lagging,
       /* EVERY ROW THAT DISAGREES, IN ONE LIST A READER CAN ACT ON. Measured 2026-12-23: nur was reported as a
          split product with lagging [] and unexplained [], because its android row is on a declared separate
@@ -353,6 +369,7 @@ export function parityFromRows(products, rows = PRODUCT_ROWS, seriesDecl = SERIE
     .map((e) => ({ product: e.product, platforms: e.separate_series }));
   const unexplained_count = entries.filter((e) => e.unexplained.length).length;
   return { products_checked: checked, count: entries.length, unexplained_count, problems: entries,
+           ...(withoutVersions.length ? { products_without_versions: withoutVersions } : {}),
            ...(series.length ? { separate_series: series } : {}) };
 }
 
