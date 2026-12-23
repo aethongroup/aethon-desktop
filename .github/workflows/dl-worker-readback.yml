@@ -42,6 +42,19 @@ jobs:
           echo "repo copy:   $(wc -c < $R) bytes sha256 $(sha256sum $R | cut -d' ' -f1)"
           head -c 200 /tmp/live.js; echo
 
+      - name: The worker's own tests, before anything is compared
+        shell: bash
+        run: |
+          set -euo pipefail
+          # A TEST NOTHING RUNS IS A TEST NOBODY WILL RUN. The files in this directory were only ever run by
+          # hand, which is how a branch like the retired-row page can be added and never exercised. Each one
+          # proves its branch against a stub document with no network, so a COULD-NOT-RUN here (exit 3) is a
+          # failure: the worker is in this checkout, and there is nothing it could not have read.
+          for t in tools/release/datum-dl-worker/*.test.mjs; do
+            echo "== $(basename "$t")"
+            if ! node "$t"; then echo "FAIL: $(basename "$t") refused"; exit 1; fi
+          done
+
       - name: Prove the comparison can say SAME before it is allowed to say DIFFER
         shell: bash
         run: |

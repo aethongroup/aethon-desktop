@@ -2274,8 +2274,27 @@ async function productPage(request, env, product, refresh) {
   }
 
   var label = pageLabel(read.doc, key);
+  /* A RETIRED ROW IS NOT A BUILD THIS DOOR HANDS OUT, AND IT IS NOT A MISSING BUILD EITHER.
+     Measured 2026-12-23 on the live worker and on this source: /dl/alhayat printed "Android APK 2.7.14"
+     and linked /latest/alhayat/android, which the same worker redirects to com.alhayat.room - a different
+     program under a different package id, so a person who read the version and tapped got something else
+     with no way to tell. The feed had said state: retired, retired_of: alhayat-room, door: /dl/alhayat-room/
+     android the whole time. So the page reads those three fields and says where the product went, and it
+     never prints the version of a build it will not serve. */
+  function retiredRow(os) {
+    var raw = rawRowFromDocument(read.doc, key, os);
+    if (!raw || !raw.state || raw.state === "build") return null;
+    var to = raw.retired_of || "";
+    return {
+      to: to ? pageLabel(read.doc, to) : "",
+      door: raw.door || (to ? "/dl/" + to + "/" + os : "")
+    };
+  }
+
   var rows = PAGE_PLATFORMS.map(function (pp) {
     var r = latestFromDocument(read, key, pp.os, repoFor(key));
+    var gone = retiredRow(pp.os);
+    if (gone) return { pp: pp, row: null, moved: gone, why: "" };
     return { pp: pp, row: r.status === 200 ? r.row : null, why: r.status === 200 ? "" : whyNoBuild(read.doc, key, pp.os) };
   });
 
@@ -2286,9 +2305,19 @@ async function productPage(request, env, product, refresh) {
   var primary = null;
   for (var i = 0; i < rows.length; i++) if (rows[i].pp.os === mine) primary = rows[i];
 
+  var moved = rows.filter(function (x) { return !!x.moved; });
+  var movedTo = moved.length && moved[0].moved.to ? moved[0].moved.to : "";
+  var allMoved = rows.every(function (x) { return !!x.moved; });
   var anyBuild = rows.some(function (x) { return !!x.row; });
   var sub = anyBuild ? "The newest build we publish, per platform. Pick yours below."
                      : "Nothing of " + label + " is published for download yet.";
+  if (movedTo) {
+    sub = label + " has moved to " + movedTo + ". " + (allMoved
+      ? "Nothing of " + label + " is offered for download here any more; the link below opens " + movedTo + "."
+      : "The platforms below open " + movedTo + ".");
+  } else if (moved.length) {
+    sub = label + " is no longer offered for download here.";
+  }
   if (mine === "ios") sub = label + " has no iOS build. The platforms it does build are listed below.";
   var body = "<h1>" + escHtml(label) + "</h1>";
   var described = read.doc.products && read.doc.products[key] && read.doc.products[key].description;
@@ -2316,6 +2345,11 @@ async function productPage(request, env, product, refresh) {
 
   var items = rows.map(function (x) {
     var name = "<b>" + escHtml(x.pp.label) + "</b>" + (x.pp.note ? "<em>" + escHtml(x.pp.note) + "</em>" : "");
+    if (x.moved) {
+      var said = x.moved.to ? "Moved to " + x.moved.to : "No longer offered";
+      if (!x.moved.door) return "<li><span class=\"row\"><span>" + name + "</span><span class=\"ver\">" + escHtml(said) + "</span></span></li>";
+      return "<li><a class=\"row\" href=\"" + escHtml(x.moved.door) + "\"><span>" + name + "</span><span class=\"ver\">" + escHtml(said) + "</span></a></li>";
+    }
     if (!x.row) {
       return "<li><span class=\"row\"><span>" + name + "</span><span class=\"ver\">" +
         escHtml(sharedWhy ? "Not offered" : (x.why || "Not offered")) + "</span></span></li>";
