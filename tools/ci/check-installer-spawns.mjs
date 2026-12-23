@@ -144,6 +144,28 @@ for (const hit of found) {
   }
 }
 
+// The download is one module for the same reason the handoff is, and it was two copies disagreeing that made
+// 2026-12-23's failed download leave nothing in the app's own log but the word "downloading". The copies must be
+// byte-identical, and the source must keep the two things that make a failure visible at all: a deadline on the
+// socket, and the stop written through the caller's log.
+{
+  const source = join(ROOT, 'tools/desktop/shared/download-installer.cjs');
+  const copies = ['tools/desktop/shell/download-installer.cjs'];
+  let want = null;
+  try { want = readFileSync(source); } catch { problems.push('tools/desktop/shared/download-installer.cjs is missing: it is the source of truth for every shell that downloads an installer.'); }
+  if (want) {
+    const text = want.toString('utf8');
+    if (!/timeout:\s*idleTimeoutMs/.test(text)) problems.push('tools/desktop/shared/download-installer.cjs sets no idle deadline on the download: a socket that stops delivering would leave a person on "Downloading..." with nothing to read.');
+    if (!/log\('the download stopped after '/.test(text)) problems.push("tools/desktop/shared/download-installer.cjs does not write a stopped download to the caller's log: the reason would exist only in a console a packaged app does not have.");
+    for (const rel of copies) {
+      try {
+        const got = readFileSync(join(ROOT, rel));
+        if (!got.equals(want)) problems.push(`${rel} has drifted from tools/desktop/shared/download-installer.cjs. Copy the source of truth over it; do not edit the copy.`);
+      } catch { problems.push(`${rel} is missing, and the shell requires it - the app would fail to start its update path.`); }
+    }
+  }
+}
+
 // The hub's switch is in the script it writes, not in the spawn's argument list, so it is asserted on the text
 // that builds the script: `start "" /wait "<installer>" /S` followed by a start of the app.
 {
