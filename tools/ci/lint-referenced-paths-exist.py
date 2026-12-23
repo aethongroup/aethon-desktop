@@ -35,7 +35,11 @@ KNOWN_ELSEWHERE = {
 }
 
 CALL = re.compile(r'(?:^|[\s;&|(])(?:' + '|'.join(re.escape(c) for c in COMMANDS) + r')\s+([^\s;&|()\'"]+)')
-BARE = re.compile(r'^\s*(?:-\s+)?([A-Za-z0-9_.\-]+/[A-Za-z0-9_./\-]+\.(?:sh|py|mjs|js|cjs|ts))\b')
+# A CASE LABEL IS NOT A PATH. Measured 2026-12-23 on i18n-route-fill.yml:333, whose line reads
+#     tools/i18n-chrome.mjs) node "site-repo/$gate" check ...
+# - the leading word is a `case` pattern, and the file it runs is "site-repo/$gate", a path in the OTHER
+# repository. The lookahead refuses a token that closes a case branch, so a label cannot be read as a file.
+BARE = re.compile(r'^\s*(?:-\s+)?([A-Za-z0-9_.\-]+/[A-Za-z0-9_./\-]+\.(?:sh|py|mjs|js|cjs|ts))\b(?!\))')
 
 
 def run_blocks(path):
@@ -110,6 +114,12 @@ def _drop_cd_blocks(blocks):
 
 def judgeable(token):
     if not token or '$' in token or '*' in token or '`' in token:
+        return False
+    # A PATH UNDER site-repo/ BELONGS TO THE REPOSITORY CHECKED OUT THERE. Several workflows check out the
+    # repository that holds a product's packs at site-repo/ and run its tools from there; judging those
+    # against this tree reports a missing file every time the step runs, and a red that is always wrong is
+    # how people learn to ignore the record.
+    if token.startswith('site-repo/'):
         return False
     if token.startswith(('/tmp', '/downloads', '/home', '/usr', '/opt', '/dev', '/proc', './', '../', '~')):
         return False
@@ -188,6 +198,21 @@ def self_test():
         missing, checked = scan(tmp)
         say(missing is not None and [m[2] for m in missing] == ['tools/release/maybe.mjs'],
             'a variable, a glob and an absolute path are left alone, and a plain missing path is still caught')
+        # A PATH UNDER site-repo/ IS ANOTHER REPOSITORY'S, AND A CASE LABEL IS NOT A PATH.
+        open(wf, 'w').write(
+            'jobs:\n  a:\n    steps:\n      - run: |\n'
+            '          node site-repo/tools/gone.mjs\n'
+            '          case "$g" in\n'
+            '            tools/other.mjs) node "site-repo/$g" check ;;\n'
+            '          esac\n'
+            '          bash tools/release/gone.sh\n')
+        missing, checked = scan(tmp)
+        say(missing is not None and not any(m[2].startswith('site-repo/') for m in missing),
+            'a path under site-repo/ is another repository\'s and is not this tree\'s red')
+        say(missing is not None and not any(m[2] == 'tools/other.mjs' for m in missing),
+            'a case label is not read as a path it runs')
+        say(missing is not None and any(m[2] == 'tools/release/gone.sh' for m in missing),
+            'a missing file that is NOT under site-repo/ is still a red')
         # no workflows at all is could-not-measure, never a pass
         shutil.rmtree(os.path.join(tmp, '.github'))
         missing, checked = scan(tmp)
@@ -197,7 +222,7 @@ def self_test():
     if bad:
         print('SELF-TEST FAIL: %d case(s)' % bad)
         return 1
-    print('selftest passed: 5 cases')
+    print('selftest passed: 8 cases')
     return 0
 
 
