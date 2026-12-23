@@ -628,7 +628,7 @@ jobs:
                   # corrected one costs the users who needed it. So it publishes, says why, and the step
                   # below counts the miss and goes red on its own when the count passes the limit.
                   run=true
-                  echo "the door was not compared (exit ${rc}), so a table-only change cannot be ruled out; publishing, and the run says below how many runs in a row have now been unmeasured"
+                  echo "COULD NOT MEASURE: the door was not compared (exit ${rc}), so a table-only change cannot be ruled out; publishing, and the run says below how many runs in a row have now been unmeasured"
                   echo "door=unmeasured" >> "$GITHUB_OUTPUT" ;;
               esac
               unset rc
