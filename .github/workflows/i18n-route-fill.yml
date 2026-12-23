@@ -78,7 +78,7 @@ on:
   # products in the order the language lane set, one a night, by day of year. A dispatch keeps every input it
   # had and overrides all of it.
   schedule:
-    - cron: '20 0 * * *'
+    - cron: '20 4 * * *'
 permissions:
   # WRITE, BECAUSE THIS RUN'S OWN OUTPUT HAS TO SURVIVE THE RUNNER. Until 2026-12-21 this was read-only and the
   # only step that pushed was the one for packs that live in ANOTHER repository (REPO_IN set), so a product whose
@@ -112,7 +112,10 @@ jobs:
       KIND_IN: ${{ inputs.kind }}
       LOCALES_IN: ${{ inputs.locales }}
       ROUTE_IN: ${{ inputs.route }}
-      BUDGET_IN: ${{ inputs.budget }}
+      # The input is budget_minutes, not budget: actionlint caught `inputs.budget` here on 2026-12-23, so this
+      # line had always been empty and every run silently took the 8-minute default below. A name that does not
+      # exist is not a default; it is a value nobody chose.
+      BUDGET_IN: ${{ inputs.budget_minutes }}
       BRANCH_IN: ${{ inputs.branch }}
     steps:
       - name: Which product tonight, when nobody named one

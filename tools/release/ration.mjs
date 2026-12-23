@@ -67,6 +67,34 @@ const PER_CELL = { translate: 0.93, instruct: 24.5, 'instruct-8b': 6.1 };
 const COOL_MINUTES = 15;
 const PROBE_CELLS = 10;
 
+/* A GRANT IS NOT A LICENCE TO SPEND THE DAY AT ONCE. Measured 2026-12-23: the midnight fill was granted its
+ * whole 20,000-neuron portion and took it before 00:23Z, and every measurement that needed the first minutes
+ * after the reset found the door already cooling until 00:40:04Z. The pool is shared with the products, and a
+ * fill is not more important than the day's real work. So a grant is a share of the portion: by default a
+ * quarter, and the rest of the day is left for everything that is not a fill. AI_RATION_SHARE=1 restores the
+ * old behaviour deliberately, and says so in the row it books rather than doing it silently.
+ * This bounds the fill. It does not settle the account's real daily allowance, which is still unknown: the
+ * ceiling above is a policy number, and the rows in the ledger are what will name the real one. */
+const SHARE = (() => {
+  const raw = process.env.AI_RATION_SHARE;
+  if (raw === undefined || raw === '') return 0.25;
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n <= 0 || n > 1) {
+    console.error(JSON.stringify({ verdict: 'refuse', why: 'AI_RATION_SHARE must be a number above 0 and at most 1; refusing rather than guessing what was meant', share: raw }));
+    process.exit(4);
+  }
+  return n;
+})();
+
+/* --share-check N prints the cap without reading the account: this proves the arithmetic and the refusal of
+ * a share outside (0, 1], and it says nothing about any account. The account read is what the real run does. */
+if (process.argv.includes('--share-check')) {
+  const asked = Number(process.argv[process.argv.indexOf('--share-check') + 1] || 100);
+  console.log(JSON.stringify({ asked, share: SHARE, granted: Math.floor(asked * SHARE) }));
+  process.exit(0);
+}
+
+
 const argv = process.argv.slice(2);
 const argAt = (name) => { const i = argv.indexOf('--' + name); return i === -1 ? null : argv[i + 1]; };
 const LEDGER = argAt('ledger') ? path.resolve(String(argAt('ledger'))) : path.join(ROOT, 'tools/ci/ai-ration.jsonl');
@@ -172,6 +200,7 @@ const productLeft = portion - productSpent;
 const byCeiling = Math.floor(Math.max(0, accountLeft) / perCell);
 const byPortion = Math.floor(Math.max(0, productLeft) / perCell);
 let grant = Math.max(0, Math.min(byCeiling, byPortion, cellsAsked || Infinity));
+grant = Math.floor(grant * SHARE);
 
 const base = {
   day, product, route,
@@ -181,6 +210,7 @@ const base = {
   product_portion_neurons: portion,
   product_granted_cells_today: grantedCells,
   product_spent_cells_today: spentCells,
+  share_of_portion: undefined,
   per_cell_neurons: perCell,
   cells_asked: cellsAsked,
   ceiling_basis: 'half of the largest day this account has spent (76,392 neurons, 2026-12-10); a policy number, not the account allowance, which is unknown'
@@ -201,5 +231,5 @@ if (effectiveGrant <= 0) {
   console.log(JSON.stringify({ ...base, grant_cells: 0, verdict: 'refuse', why }));
   process.exit(3);
 }
-append({ kind: 'grant', ts: nowIso, day, product, route, cells_asked: cellsAsked, granted_cells: effectiveGrant, probe: probeCapped, account_day_neurons: Number(dayNeurons.toFixed(1)), ceiling_neurons: POLICY_CEILING_NEURONS });
-console.log(JSON.stringify({ ...base, grant_cells: effectiveGrant, verdict: 'grant', probe_grant: probeCapped || undefined }));
+append({ kind: 'grant', ts: nowIso, day, product, route, cells_asked: cellsAsked, granted_cells: effectiveGrant, share: SHARE, probe: probeCapped, account_day_neurons: Number(dayNeurons.toFixed(1)), ceiling_neurons: POLICY_CEILING_NEURONS });
+console.log(JSON.stringify({ ...base, grant_cells: effectiveGrant, verdict: 'grant', share: SHARE, probe_grant: probeCapped || undefined }));

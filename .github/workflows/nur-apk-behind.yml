@@ -62,8 +62,13 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
+          # NOT AT THE RESET. Measured 2026-12-23: the fill dispatched at 00:24Z, and by 00:23Z the account's
+          # Workers AI allocation was already gone - the door was cooling until 00:40:04Z and every
+          # measurement that needed the first minutes of the day found nothing to ask. A fill that runs on the
+          # boundary spends the day before the day's work can use it, so the slot is 04:00Z: after the reset
+          # measurements, before the working day.
           hour=$(date -u +%H)
-          if [ "$hour" != "00" ]; then
+          if [ "$hour" != "04" ]; then
             echo "not the midnight slot ($(date -u +%FT%TZ)); nothing dispatched"
             exit 0
           fi
