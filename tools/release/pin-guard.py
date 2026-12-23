@@ -687,6 +687,13 @@ def main():
                 unmeasured.append(err[len("UNMEASURED: "):])
             elif err:
                 errors.append(err)
+            elif notice:
+                # THE NOTICE CHANNEL WAS NEVER WIRED ON THIS BRANCH. It only ever returned errors, so a notice
+                # from judge() was dropped on the floor - measured 2026-12-23 16:34, when the stale-edge notice
+                # was produced by judge() and the run printed nothing at all.
+                notices.append(notice)
+                if key:
+                    state[key] = True
             continue
         if not row:
             errors.append("%s/android: the feed names no Android build" % product)
