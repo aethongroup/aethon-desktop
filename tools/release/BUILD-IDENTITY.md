@@ -338,3 +338,24 @@ The rule:
 says whether the platforms *within one tag family* must all be on a release before it publishes, which
 is why a phone family is "alone" and a desktop family is "together". It has never said that a product's
 phone and desktop share a version line.
+
+## A digest's carrier is the file that ships beside the artefact, never a log line
+
+Measured 2026-12-23, twice in one night, in the same lane.
+
+The first time: a device gate was dispatched with a sha256 taken from `grep` over the cut run's log.
+The gate downloaded the asset, measured 7,858,447 bytes and `319bcdae...`, refused to test a file that
+was not the one it was told to test, and recorded COULD-NOT-RUN on the release. The gate was right. The
+number handed to it was not the artefact's.
+
+The second time: the same value was read the right way - `gh release download ... --pattern
+*.apk.sha256`, then read the file - and the sha matched the bytes the gate pulled.
+
+The rule. A log is a rendering of a value. The `.sha256` that ships beside the artefact IS the value.
+Wherever a digest is compared, the expectation comes from the shipped file and the measurement comes
+from the bytes, and a log line is at most a hint about where to look. A log line that agrees with the
+bytes is a coincidence of the moment; one that disagrees is a wrong instruction wearing the same shape.
+
+This is the same class as the rest of that night's work: a number nobody re-read, believed because it
+looked like the right shape. The difference is that a digest is load-bearing in the strongest way - it
+is the only thing that says the bytes being tested are the bytes being shipped.
