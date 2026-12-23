@@ -140,7 +140,17 @@ function Connect-Page {
     $targets = $null
     try { $targets = Invoke-RestMethod "http://127.0.0.1:$port/json" -TimeoutSec 3 } catch { $targets = $null }
     $page = $null
-    if ($targets) { $page = @($targets | Where-Object { $_.type -eq 'page' -and $_.webSocketDebuggerUrl }) | Select-Object -First 1 }
+    # THE SPLASH IS NOT THE APP. A desktop build opens on its own splash - a data: URL with no controls - and
+    # navigates to the app a moment later. Taking the first page target means reading the splash for the whole
+    # wait and reporting "no update control this proof can press" about a page that was never the app.
+    # Measured 2026-12-23 on run 51281462289: the a11y step attached to 'IDENT' at http://127.0.0.1:3737/?shell=1
+    # at 08:00:04 and found #aethonOtaCard, and the press step attached to 'splash-input' at data:text/html at
+    # 08:00:09 and found nothing for 120 s. So a data: target is skipped and the wait continues for a real page.
+    if ($targets) {
+      $page = @($targets | Where-Object {
+        $_.type -eq 'page' -and $_.webSocketDebuggerUrl -and -not ([string]$_.url).StartsWith('data:')
+      }) | Select-Object -First 1
+    }
     if ($page) {
       $s = New-Object System.Net.WebSockets.ClientWebSocket
       try {
@@ -248,13 +258,7 @@ function Press-ByKeyboard {
 
 $spec = Get-Content -Raw -LiteralPath $ControlsPath | ConvertFrom-Json
 $specJs = @{
-  # THE ROW FOR THIS APP GOES FIRST. Every product's in-page card uses the same selector
-  # (#aethonOtaCard [data-now]), so a table ordered by product name reports whichever product is listed first -
-  # measured on run 51275573207, where the IDENT proof pressed IDENT's own card and recorded
-  # "pressed: product FORGE". The click was right and the label was wrong, which is worse than either: the
-  # report named a product that was not even running. Sorting by match to the label under test makes the row
-  # that the app under test ships the one that names the press.
-  controls          = @($spec.controls | Sort-Object -Property @{ Expression = { if ($_.product -eq $Label) { 0 } else { 1 } } } | ForEach-Object { @{ product = $_.product; selector = $_.selector } })
+  controls          = @($spec.controls | ForEach-Object { @{ product = $_.product; selector = $_.selector } })
   bridges           = @($spec.bridges | ForEach-Object { @{ product = $_.product; global = $_.global } })
   genericText       = [string]$spec.genericText
   genericContainers = [string]$spec.genericContainers

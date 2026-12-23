@@ -90,13 +90,18 @@ try {
 if ($spec -and $spec.selector) {
   Say ("page control for " + $Label + " from update-controls.json: '" + $spec.selector + "' drawn by " + $spec.source)
   $script:sock = $null
+  $script:socketGone = $false
   $script:cdpId = 0
   function Connect-Cdp([int]$port, [int]$seconds) {
     $end = (Get-Date).AddSeconds($seconds)
     while ((Get-Date) -lt $end) {
       try {
         $targets = Invoke-RestMethod "http://127.0.0.1:$port/json" -TimeoutSec 3
-        $page = @($targets | Where-Object { $_.type -eq 'page' -and $_.webSocketDebuggerUrl }) | Select-Object -First 1
+        # The splash is not the app: a data: target has no controls, and reading it for the whole wait reports
+        # "the control was not offered" about a page that was never the app (run 51281462289, 2026-12-23).
+        $page = @($targets | Where-Object {
+          $_.type -eq 'page' -and $_.webSocketDebuggerUrl -and -not ([string]$_.url).StartsWith('data:')
+        }) | Select-Object -First 1
         if ($page) {
           $s2 = New-Object System.Net.WebSockets.ClientWebSocket
           $s2.ConnectAsync([Uri]$page.webSocketDebuggerUrl, [Threading.CancellationToken]::None).Wait(15000) | Out-Null
@@ -116,13 +121,19 @@ if ($spec -and $spec.selector) {
     $msg = @{ id = $id; method = $method; params = $params } | ConvertTo-Json -Compress -Depth 8
     $bytes = [Text.Encoding]::UTF8.GetBytes($msg)
     $seg = New-Object 'System.ArraySegment[byte]' -ArgumentList @(,$bytes)
-    $script:sock.SendAsync($seg, [Net.WebSockets.WebSocketMessageType]::Text, $true, [Threading.CancellationToken]::None).Wait(8000) | Out-Null
+    try { $script:sock.SendAsync($seg, [Net.WebSockets.WebSocketMessageType]::Text, $true, [Threading.CancellationToken]::None).Wait(8000) | Out-Null }
+    catch { $script:socketGone = $true; $script:sock = $null; return $null }
     $deadline = (Get-Date).AddSeconds(20)
     while ((Get-Date) -lt $deadline) {
       $buf = New-Object byte[] 1048576
       $rseg = New-Object 'System.ArraySegment[byte]' -ArgumentList @(,$buf)
       $t = $script:sock.ReceiveAsync($rseg, [Threading.CancellationToken]::None)
-      if (-not $t.Wait(20000)) { return $null }
+      # A PAGE THAT GOES AWAY MID-READ IS NOT A CRASH. The app navigates from its splash to itself and the
+      # socket closes under the read: "The remote party closed the WebSocket connection without completing the
+      # close handshake" was an unhandled exception that failed the a11y step on run 51275573207. It is
+      # COULD-NOT-RUN - the control was not measured - and the caller says so in those words.
+      try { $done = $t.Wait(20000) } catch { $script:socketGone = $true; $script:sock = $null; return $null }
+      if (-not $done) { return $null }
       $reply = [Text.Encoding]::UTF8.GetString($buf, 0, $t.Result.Count)
       try {
         $obj = $reply | ConvertFrom-Json
@@ -185,6 +196,11 @@ if ($spec -and $spec.selector) {
       if ($Require) { exit 1 }
       Say 'A11Y: reported only (not required by this row yet).'
       exit 0
+    }
+    if ($script:socketGone) {
+      Say ("COULD-NOT-RUN: the page's debugging socket closed while it was being read, so whether " + $spec.selector + " reaches the accessibility tree was not measured. Nothing here is a verdict about the control.")
+      try { Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue } catch { }
+      exit 3
     }
     Say ("page: the page was read but " + $spec.selector + " was not in it within " + [int]([Math]::Floor($WaitSeconds / 2)) + "s, so the control was not offered in this launch")
     try { Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue } catch { }
