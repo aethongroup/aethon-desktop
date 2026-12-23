@@ -20,6 +20,20 @@
  * models (8b, 70b, scout) answered a cell normally. The account's day stood at 5,691 neurons through both
  * refusals, on an account that has spent 76,392 in a day. So 4006 is not a day's ration on this account.
  *
+ * WHAT THE ACCOUNT'S OWN RECORD SAYS ABOUT THE 10,000 FIGURE, measured on 2026-12-23 from
+ * aiInferenceAdaptiveGroups, per model, because the account total hides which caller spent it:
+ *   21 Dec  account 21,529   llama-3.3-70b 14,081 (556 calls) - llama-3.1-8b 3,343 (2,991) - scout 3,123 (583) - qwen 980 (82)
+ *   22 Dec  account 12,940   llama-3.3-70b 12,918 (164 calls) - llama-3.1-8b 19 (5) - every other model 0
+ *   23 Dec  account      0   every model 0: 42 calls between 00:00Z and 01:25Z, every one refused
+ * The figure "14,083 on 21 Dec" that has been quoted around is the 70b's share of that day, not the account's
+ * total, which was 21,529. And the 10,000 in the 4006 text is not a per-UTC-day neuron budget: this account has
+ * served 76,392 in a day (10 Dec) and 12,918 the day before, and served 0 on 23 Dec while refusing every call.
+ * Whatever the counter counts, it is not our UTC day - so a fill scheduled "just after the reset" is guessing
+ * at a boundary nobody has observed, and the 02:10 EET schedule built on it filled nothing and cost a night.
+ * THE BOUNDARY IS FOUND BY ASKING, NOT BY INFERRING: tools/release/nur-probe.mjs sends ONE cell and records
+ * the time, the model and the answer. A refused call is a measurement of the refusal, never of the pool; the
+ * first 200 is the boundary, and only that is written down as one.
+ *
  * The first version of this file treated a refusal as closing the day for every product. That was the right
  * rule for a spent day and the wrong rule here: it would have idled both fills for the rest of 21 Dec after a
  * refusal that cleared in twenty minutes. So a refusal now records a cool-off (COOL_MINUTES, the same window
