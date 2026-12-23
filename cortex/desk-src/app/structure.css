@@ -270,7 +270,7 @@ body[data-ui="phone"] .home.os > .os-grid .app-icon { padding: 2px 2px !importan
  *
  * The day ground is on the sheet, so it is read, not invented. What is still ours is how the wash maps onto this
  * structure - the bloom positions are placed to keep the icon grid and the search panel over the calm part of it. */
-body[data-theme="aurora-night"] {
+html:not(.shell-pending) body[data-theme="aurora-night"] {
   --bg: #090e1a; --text: #eef2ff; --muted: #8f9bb8; --muted2: #9aa6c2;
   --panel: rgba(16, 22, 40, .82); --panel-solid: #0e1526;
   --line: rgba(124, 155, 255, .20);
@@ -283,7 +283,7 @@ body[data-theme="aurora-night"] {
     radial-gradient(70vmax 60vmax at 50% 102%, rgba(12, 42, 55, .90) 0%, rgba(12, 42, 55, 0) 62%),
     #090e1a !important;
 }
-body[data-theme="aurora-day"] {
+html:not(.shell-pending) body[data-theme="aurora-day"] {
   --bg: #dbe2ef; --text: #0b1226; --muted: #4a5878; --muted2: #56658a;
   --panel: rgba(255, 255, 255, .78); --panel-solid: #ffffff;
   --line: rgba(59, 91, 219, .18);
@@ -362,4 +362,28 @@ body[data-theme="aurora-day"] #topbar .os-time { color: var(--text) !important; 
 div.glass {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
+}
+
+/*   ARABIC TEXT KEEPS ITS OWN FACE WHERE A LATER SHEET FORCED system-ui.
+
+   Measured 2026-12-24 with tests/arabic-display-face.mjs on a phone viewport in Arabic: the shell title
+   and every app label on the home screen resolved to system-ui, not to the bundled Arabic faces. The
+   cascade says why - cortex-mix.css sets `font: ... system-ui, sans-serif !important` on #tb-title,
+   #tb-clock, #hs-input, .datum-account-btn/.hs-account button and .ai-name, and an !important in a sheet
+   loaded after app.css beats the html[lang="ar"] family rules there however specific they are. So the
+   Arabic faces were declared and never applied to those elements, and the Arabic a reader saw came from
+   whatever the handset installs - on a device with no Arabic system face, boxes.
+
+   This sheet loads last, so the same rule here wins. Scoped to html[lang="ar"]: English is untouched,
+   and the test checks that too. Only the family is set, never the rest of the shorthand, so size,
+   weight and line-height stay exactly as cortex-mix.css put them. */
+html[lang="ar"] #tb-title {
+  font-family: "CORTEX Arabic Display", "CORTEX Arabic Sans", system-ui, sans-serif !important;
+}
+html[lang="ar"] #tb-clock,
+html[lang="ar"] #hs-input,
+html[lang="ar"] .datum-account-btn,
+html[lang="ar"] .hs-account button,
+html[lang="ar"] .ai-name {
+  font-family: "CORTEX Arabic Sans", var(--font, "Segoe UI"), system-ui, sans-serif !important;
 }
