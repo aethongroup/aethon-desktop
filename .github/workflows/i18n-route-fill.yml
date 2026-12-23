@@ -375,7 +375,11 @@ jobs:
         # The fill writes into a checkout on a runner, and a runner's checkout is thrown away: run 50335207744
         # filled NUR's packs and left them there, so the money bought bytes nobody kept. This commits and pushes
         # them to the product's repository, which is the only place they survive.
-        if: env.REPO_IN != ''
+        # SELF_FILL, NOT "REPO_IN is set": the resolver fills REPO_IN with this repository for a product whose
+        # packs live here, so this step ran for a self fill, cd'd into a site-repo that correctly does not
+        # exist, and failed after the fill had already been paid for - CORTEX's 51242048912 bought 35 cells
+        # (te 2, tg 4, ug 29) and lost them there, and ORBIT's 51242006667 lost 492 the same night.
+        if: env.REPO_IN != '' && env.SELF_FILL != '1'
         run: |
           set -uo pipefail
           cd site-repo
@@ -414,8 +418,23 @@ jobs:
           else
             echo "record: no $REC was written, so this run leaves no memory behind it"
           fi
-          git push origin "HEAD:$BRANCH" 2>&1 | tail -3
-          echo "committed $N path(s) to $FILL_REPO"
+          # A LANE DOES NOT PUSH TO A PRODUCT REPOSITORY'S MAIN FROM CI. ORBIT's 51242006667 filled 492 cells
+          # and was refused by git itself - "hint: 'git pull' before pushing again" - because the checkout is
+          # fetch-depth 1 and anything that landed in that repository during the eight-minute fill made the push
+          # impossible. The race is structural, not bad luck: a run-named branch cannot lose it, and a
+          # rebase-from-CI retry would put a lane's hands on main to save a commit.
+          FILL_BRANCH="i18n-fill/${{ github.run_id }}"
+          git push origin "HEAD:$FILL_BRANCH" 2>&1 | tail -3
+          echo "committed $N path(s) to $FILL_REPO on $FILL_BRANCH"
+          # The branch is useless if nobody can find it: the pull request is opened here, with the same shape
+          # the self-fill path uses, and a token that cannot open one says so rather than reporting success.
+          if GH_TOKEN="${RELEASE_TOKEN:-}" gh pr create --repo "$REPO_IN" --base main --head "$FILL_BRANCH" \
+              --title "i18n: $PRODUCT packs filled by the route $ROUTE" \
+              --body "Filled by .github/workflows/i18n-route-fill.yml run ${{ github.run_id }}, route $ROUTE, budget ${BUDGET}m, against $DIR in $FILL_REPO. A cell whose back-translation disagreed with its key keeps the English and is named in the run's record, which names the commit its packs landed in. Nothing here was pushed to main by the run." 2>&1 | tail -3; then
+            echo "opened the pull request for $FILL_BRANCH against $FILL_REPO"
+          else
+            echo "COULD-NOT-RUN: the branch $FILL_BRANCH carries the filled packs on $FILL_REPO and the pull request could not be opened. The bytes are on the branch; nothing else is lost."
+          fi
 
       - name: The fill comes back as a pull request, when the packs live here
         # A branch nobody can find is the same as no branch. This opens the pull request for a self fill, so the
