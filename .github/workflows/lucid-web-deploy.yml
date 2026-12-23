@@ -1359,7 +1359,7 @@ jobs:
           set -uo pipefail
           node tools/release/served-files.mjs --self-test
           ARGS=(--base https://lucid-aethon.pages.dev --root . --prefix lucid-web
-                --commit-from https://lucid-aethon.pages.dev/version.json
+                --commit-from https://lucid-aethon.pages.dev/version.json --expect-commit "$GITHUB_SHA"
                 --exclude version.json)
           if [ -s "$RUNNER_TEMP/before-commit.txt" ]; then
             ARGS+=(--changed-since "$(cat "$RUNNER_TEMP/before-commit.txt")")

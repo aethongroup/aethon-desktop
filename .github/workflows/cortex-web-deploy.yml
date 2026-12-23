@@ -329,7 +329,7 @@ jobs:
           set -uo pipefail
           node tools/release/served-files.mjs --self-test
           ARGS=(--base https://cortex-datum.pages.dev --root . --prefix cortex/site-src/public
-                --commit-from https://cortex-datum.pages.dev/build.json
+                --commit-from https://cortex-datum.pages.dev/build.json --expect-commit "$GITHUB_SHA"
                 --exclude build.json --exclude manifest-files.json)
           if [ -s "$RUNNER_TEMP/before-manifest-files.json" ]; then
             ARGS+=(--manifest "$RUNNER_TEMP/before-manifest-files.json")

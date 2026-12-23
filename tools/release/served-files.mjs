@@ -79,7 +79,7 @@ function args(argv) {
        was never going to answer. 35 minutes of a deploy slot spent on a check that had already been beaten
        by the edge. So the total is bounded, each request is bounded, and when the wall is hit the verdict is
        COULD NOT MEASURE with the files it never reached named - never a pass, and never an endless wait. */
-    deadline: 600, requestTimeout: 20,
+    deadline: 600, requestTimeout: 20, expectCommit: '',
   };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
@@ -99,6 +99,7 @@ function args(argv) {
     else if (a === '--wait') o.wait = Number(val());
     else if (a === '--deadline') o.deadline = Number(val());
     else if (a === '--request-timeout') o.requestTimeout = Number(val());
+    else if (a === '--expect-commit') o.expectCommit = val();
     else if (a === '--interval') o.interval = Number(val());
     else if (a === '--all') o.all = true;
     else if (a === '--json') o.json = true;
@@ -261,6 +262,55 @@ async function fetchUntil(url, want, { wait, interval, deadlineAt = Infinity, re
   return { ...last, matched: false };
 }
 
+/* Which commit a host's own document says it is serving. Every product names it differently and the tool
+   reads the three keys the fleet actually writes rather than one site's spelling. */
+const NAMED_COMMIT_KEYS = ['source_commit', 'sourceCommit', 'commit'];
+
+async function commitNamedBy(source, timeoutMs) {
+  try {
+    const r = await fetch(`${source}${source.includes('?') ? '&' : '?'}cb=${Date.now()}`, {
+      headers: { 'user-agent': UA, 'cache-control': 'no-cache', pragma: 'no-cache' },
+      cache: 'no-store', redirect: 'follow', signal: AbortSignal.timeout(Math.max(1000, timeoutMs)),
+    });
+    if (!r.ok) return { error: `answered ${r.status}` };
+    const j = JSON.parse(Buffer.from(await r.arrayBuffer()).toString('utf8'));
+    for (const k of NAMED_COMMIT_KEYS) if (typeof j[k] === 'string' && j[k]) return { commit: j[k] };
+    return { error: 'named no commit' };
+  } catch (e) {
+    return { error: e.message };
+  }
+}
+
+async function waitForNamedCommit(o, say) {
+  const want = String(o.expectCommit).toLowerCase();
+  const sources = o.commitFroms.slice();
+  if (sources.length === 0) {
+    say(`CANNOT MEASURE: --expect-commit ${o.expectCommit.slice(0, 12)} was given with no --commit-from, so there is no host document to read the served commit out of`);
+    return false;
+  }
+  const started = Date.now();
+  const window = Math.max(0, Math.min(o.wait * 1000, 300000));
+  let last = '';
+  for (;;) {
+    for (const src of sources) {
+      const got = await commitNamedBy(src, Math.min(o.requestTimeout * 1000, 20000));
+      if (got.commit) {
+        if (got.commit.toLowerCase() === want) {
+          say(`the host names this deploy's commit ${got.commit.slice(0, 12)} (${src}), after ${Math.round((Date.now() - started) / 1000)}s`);
+          return true;
+        }
+        last = `${got.commit.slice(0, 12)} (${src})`;
+      } else {
+        last = `${got.error} (${src})`;
+      }
+    }
+    if (Date.now() - started >= window) break;
+    await new Promise((r) => setTimeout(r, Math.max(1, o.interval) * 1000));
+  }
+  say(`CANNOT MEASURE: the host never named this deploy's commit ${o.expectCommit.slice(0, 12)} within ${Math.round((Date.now() - started) / 1000)}s; it last said ${last}. Nothing was compared: the bytes on the host are not known to be the bytes this run published, so a comparison against this tree would be a comparison with the wrong thing.`);
+  return false;
+}
+
 export async function run(o) {
   const deadlineAt = Date.now() + Math.max(1, Number(o.deadline) || 600) * 1000;
   const base = o.base.replace(/\/+$/, '');
@@ -273,6 +323,17 @@ export async function run(o) {
   if (!existsSync(o.root) || !statSync(o.root).isDirectory()) {
     say(`CANNOT MEASURE: --root ${o.root} is not a directory, so there is no tree to compare the host with`);
     return 3;
+  }
+  /* THE HOST LAGS THE UPLOAD, AND THAT LAG USED TO ARRIVE AS A BROKEN CLONE. ident-web-deploy run
+     51368324061 (2026-12-23) published 98cca45, the host's version.json still named the previous commit
+     46551b82, and the read-back then tried to read that commit out of a one-commit checkout: "the reference
+     commit is not in the clone", exit 3, a red deploy on main for a deploy that had worked.
+     --expect-commit names the commit this run published. The tool waits, inside the same wall, for the host
+     to name it; if the host never does, that is its own sentence and its own 3, and no bytes are compared
+     against a tree this run did not publish. */
+  if (o.expectCommit) {
+    const got = await waitForNamedCommit(o, say);
+    if (!got) return 3;
   }
   const ref = await reference(o, say);
   if (!ref.ok) {

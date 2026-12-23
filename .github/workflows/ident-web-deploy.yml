@@ -543,7 +543,7 @@ jobs:
           node tools/release/served-files.mjs --self-test
           set +e
           node tools/release/served-files.mjs --base "$SITE" --root . --prefix ident-web \
-            --commit-from "$SITE/version.json" --all \
+            --commit-from "$SITE/version.json" --expect-commit "$GITHUB_SHA" --wait 300 --all \
             --exclude version.json --exclude index.html --exclude sw.js 2>&1 | tee /tmp/ident-served.log
           RC=${PIPESTATUS[0]}
           set -e
