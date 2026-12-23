@@ -195,6 +195,18 @@ ok(!(held.json && held.json.retired === true), 'a held row is not a retired row 
 TAGS = ['cortex-desktop-v5.87.1-r35', 'stash-android-v1.0.13'];
 delete DOCUMENT.products.alhayat;
 
+// 9. The digest route refuses a retired row. /sha256 is a download-layer route and a retired product owns
+//    no download, so naming its file is the same lie /dl would have told - in the one place a person goes to
+//    verify bytes. main's decision, 2026-12-23 08:40. The version layer keeps its digest on /version only.
+DOCUMENT.products.alhayat = { platforms: { android: RETIRED } };
+TAGS = ['cortex-desktop-v5.87.1-r35', 'stash-android-v1.0.13', 'alhayat-android-v2.7.14'];
+const digest = await ask('/sha256/alhayat/android');
+ok(digest.status === 404, 'the digest route refuses a retired row (got ' + digest.status + ')');
+ok(digest.json && digest.json.error === 'no_asset' && digest.json.retired === true, 'and says there is no asset because it is retired (got ' + JSON.stringify(digest.json && digest.json.error) + ')');
+ok(!(digest.json && digest.json.sha256) && !/29a5040a/.test(JSON.stringify(digest.json || {})), 'and carries no digest for a file nobody can download');
+TAGS = ['cortex-desktop-v5.87.1-r35', 'stash-android-v1.0.13'];
+delete DOCUMENT.products.alhayat;
+
 if (reportGaps(harnessGaps)) failures++;
 console.log(failures ? '\n' + failures + ' FAILED' : '\n/version reads the document: one subrequest, the document\'s own row');
 process.exit(failures ? 1 : 0);

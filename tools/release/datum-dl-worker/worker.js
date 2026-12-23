@@ -1519,6 +1519,24 @@ async function hashLine(env, product, os, refresh) {
     try {
       var docRead = await documentRows(env, refresh);
       var docRow = docRead && docRead.ok ? rowFromDocument(docRead.doc, key, os, repo) : null;
+      /* A RETIRED ROW OWNS NO DOWNLOAD, SO THIS ROUTE REFUSES IT. main's decision, 2026-12-23 08:40:
+         /sha256 is a download-layer route, and the version layer's digest belongs on the version route only.
+         The document row carries sha256 now that a retired row answers the version layer, so without this
+         check this route answered 200 with "29a5040a... AlHayat-2.7.14.apk" for a product that offers no
+         download - the same lie /dl would have told, in the one place a person goes to verify bytes. The
+         retiredFor() test above reads the older static table, which no longer carries a product retired
+         through RETIRED_REDIRECTS, so the row itself is the fact this check has to read. */
+      if (docRow && docRow.retired) {
+        return jsonOut({
+          error: "no_asset",
+          product: product,
+          os: os,
+          retired: true,
+          retired_of: docRow.retired_of,
+          successor: docRow.successor,
+          message: "This product is retired and offers no download; " + (docRow.retired_of || "its successor") + " is the app that replaced it."
+        }, 404);
+      }
       if (docRow && /^[a-f0-9]{64}$/i.test(docRow.sha256 || "")) {
         /* THE CROSS-CHECK MUST NOT BE ABLE TO SPEND THE ANSWER. The first version of this waited on the release
            list before answering, and the release list is the slow read: /version/ferry/windows reports
