@@ -124,28 +124,24 @@ const tt = (o) => bidi((o && (o[state.lang] || o.ar || o.en)) || "");
    at each end. Only hue and the lightness needed to hold its brightness move;
    saturation is fixed, so the accent keeps the same contrast at every point. */
 const PALETTE = [
-  { id: "mint",   h: 165, s: 65, l: 70.0, ar: "نعناع",  en: "Mint" },
-  { id: "green",  h: 142, s: 58, l: 68.0, ar: "أخضر",   en: "Green" },
-  { id: "teal",   h: 190, s: 65, l: 70.0, ar: "تركواز", en: "Teal" },
-  { id: "sky",    h: 214, s: 65, l: 76.5, ar: "سماوي",  en: "Sky" },
-  { id: "steel",  h: 210, s: 9,  l: 74.0, ar: "رصاصي",  en: "Gunmetal" },
-  { id: "purple", h: 285, s: 58, l: 78.0, ar: "موف",   en: "Purple" },
-  /* THE TEN SETS HE CHOSE ON 2026-12-22 ARE PART OF THE ROTATION, NOT OPTIONS. His words: "ضيف الالوان دي
-     كلها في الدورة في الحياة والون بيتغير مع لون التطبيق" - add all ten into the cycle, and the colour
-     changes with the app's colour. So they are entries here, walked in the same order, one at a time, and
-     the surface recolours with each because accent, glass tint and ground all derive from --h.
-     Each entry carries the ACCENT of its set, not the set's page: the app's ground rule (GROUND 215, pulled
-     12% toward the accent) is what makes a set read as this app rather than as ten different apps. */
-  { id: "olive",   h: 78,  s: 45, l: 62.0, ar: "زيتوني",  en: "Olive" },
-  { id: "indigo",  h: 244, s: 55, l: 70.0, ar: "نيلي",    en: "Indigo" },
-  { id: "aqua",    h: 186, s: 62, l: 66.0, ar: "فيروزي",  en: "Aqua" },
-  { id: "violet",  h: 285, s: 52, l: 74.0, ar: "بنفسجي",  en: "Violet" },
-  { id: "brick",   h: 12,  s: 58, l: 60.0, ar: "طوبي",    en: "Brick" },
-  { id: "forest",  h: 118, s: 52, l: 64.0, ar: "غابة",    en: "Forest" },
-  { id: "neon",    h: 330, s: 78, l: 66.0, ar: "نيون",    en: "Neon" },
-  { id: "coral",   h: 18,  s: 72, l: 64.0, ar: "مرجاني",  en: "Coral" },
-  { id: "gold",    h: 42,  s: 70, l: 60.0, ar: "ذهبي",    en: "Gold" },
-  { id: "navy",    h: 222, s: 62, l: 62.0, ar: "أزرق",    en: "Navy" }
+  /* DISTINCT COLOURS, NOT A DRIFT. His words on 2026-12-23: «كل لون في قرب من التاني يكونو بعد بعد بالتدرج» - the
+     colours that sit close to each other have to be spaced apart. The old list had neighbours four degrees apart
+     (teal 190 / aqua 186, sky 214 / steel 210) and two entries at the same hue (purple 285 / violet 285), so the
+     cycle read as one shade sliding rather than as colours changing. His ten sets are all still here; the ones that
+     were a duplicate of another are not, and the rest are ordered around the wheel so every step is at least 57
+     degrees - a colour you can name before the next one arrives. */
+  { id: "mint",   h: 165, s: 65, l: 70.0, ar: "نعناع",   en: "Mint" },
+  { id: "navy",   h: 222, s: 62, l: 62.0, ar: "أزرق",    en: "Navy" },
+  { id: "brick",  h: 12,  s: 58, l: 60.0, ar: "طوبي",    en: "Brick" },
+  { id: "forest", h: 118, s: 52, l: 64.0, ar: "غابة",    en: "Forest" },
+  { id: "sky",    h: 214, s: 65, l: 76.5, ar: "سماوي",   en: "Sky" },
+  { id: "gold",   h: 42,  s: 70, l: 60.0, ar: "ذهبي",    en: "Gold" },
+  { id: "indigo", h: 244, s: 55, l: 70.0, ar: "نيلي",    en: "Indigo" },
+  { id: "coral",  h: 18,  s: 72, l: 64.0, ar: "مرجاني",  en: "Coral" },
+  { id: "olive",  h: 78,  s: 45, l: 62.0, ar: "زيتوني",  en: "Olive" },
+  { id: "neon",   h: 330, s: 78, l: 66.0, ar: "نيون",    en: "Neon" },
+  { id: "teal",   h: 190, s: 65, l: 70.0, ar: "تركواز",  en: "Teal" },
+  { id: "violet", h: 285, s: 52, l: 74.0, ar: "بنفسجي",  en: "Violet" }
 ];
 const easeInOut = (k) => (k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2);
 const shortDelta = (from, to) => ((to - from) % 360 + 540) % 360 - 180;
@@ -195,7 +191,10 @@ const GROUND = 215, GROUND_PULL = 0.12;   // the ground barely follows the accen
    number; with sixteen a fixed pass would walk the new sets in three seconds each, which is the flicker he
    ruled out ("يتغير بالتدريج، لون لون"). So the pass is derived from the dwell: the rate is unchanged, the
    pass is longer, and a colour still arrives gradually and leaves gradually. */
-const DWELL_MS = 9000;
+/* TEN SECONDS HAS TO SHOW IT MOVING. It was 9000ms a colour, so a person looking for ten seconds saw one colour
+   and no change - he has said this twice. 4500ms a colour over twelve colours is a 54-second loop: a colour every
+   4.5 seconds, which is long enough to read the app in it and short enough that ten seconds shows two changes. */
+const DWELL_MS = 4500;
 const PASS_MS = DWELL_MS * (PALETTE.length - 1);
 const N_STEPS = PALETTE.length - 1;
 /* speed eases to a stop at each end and is fastest in the middle, so the turn is never a jerk */
