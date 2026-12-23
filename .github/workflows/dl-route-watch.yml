@@ -25,9 +25,11 @@ on:
   # guard. Six hours is the most this account can afford to be wrong about a storefront route.
   schedule:
     - cron: '17 4 * * *'
-    # 2026-12-13 11:55Z paused, 2026-12-14 00:00Z restored: the six-hourly pass was off while the
-    # account was within 15,000 requests of the free allowance, and the 00:00Z reset is the point it was
-    # held for. Restored - it is the only thing that catches a route that breaks between the daily
+    # 2026-12-13 11:55Z paused, 2026-12-14 restored: the six-hourly pass was off while the account was
+    # within 15,000 requests of the free allowance, and it came back when the door answered again. It was
+    # NOT held for midnight UTC: the allowance has no boundary hour - measured 2026-12-23, refused until
+    # 02:25Z one day and open from 01:02Z the next (docs/decisions/2026-12-23-the-quota-has-no-reset-hour.md).
+    # Restored - it is the only thing that catches a route that breaks between the daily
     # backstop and the next worker push.
     - cron: '17 */6 * * *'
   push:

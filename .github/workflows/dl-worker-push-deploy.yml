@@ -563,7 +563,7 @@ jobs:
                   open(FAILS, 'a').write(line + '\n')
                   bad.append(os_name)
           if unmeasured:
-              line = ('COULD-NOT-MEASURE: the host refused %d of the reads this check needs (%s), so whether the /latest rules name the builds /version names was not measured. HTTP 429 on a *.workers.dev host is the account-wide Workers daily request quota, which resets at 00:00 UTC; nothing here says a rule is wrong.'
+              line = ('COULD-NOT-MEASURE: the host refused %d of the reads this check needs (%s), so whether the /latest rules name the builds /version names was not measured. HTTP 429 on a *.workers.dev host is the account-wide Workers daily request quota, and it has no boundary hour: 2026-12-22 refused until 02:25Z and then refused again for ten hours in the afternoon, 2026-12-23 was open from 01:02Z. Nothing here says a rule is wrong.'
                       % (len(unmeasured), '; '.join(unmeasured[:4])))
               print(line)
               open(UNVERIFIED, 'w').write(line + '\n')
@@ -778,7 +778,7 @@ jobs:
             fi
             echo
             if [ -s "$UNVERIFIED" ] && [ ! -s "$FAILS" ]; then
-              echo "What this means: the worker is answering, so nothing will look broken, but it is serving an older version of the router than main, and nobody has measured whether the deploy was good. The host refused the reads this check needs (HTTP 429 on a *.workers.dev host is the account-wide Workers daily request quota; it resets at 00:00 UTC), so re-running after the reset is the next step. Do not go looking for a defect here: nothing was found, and nothing was measured."
+              echo "What this means: the worker is answering, so nothing will look broken, but it is serving an older version of the router than main, and nobody has measured whether the deploy was good. The host refused the reads this check needs (HTTP 429 on a *.workers.dev host is the account-wide Workers daily request quota, which has no boundary hour), so the next step is to ask again and re-run when the door answers - not at a particular time. Do not go looking for a defect here: nothing was found, and nothing was measured."
             else
               echo "What this means: the worker is answering, so nothing will look broken, but it is serving an older version of the router than main. Fix whatever failed the readback and push again, or deploy by hand and confirm the routes."
             fi
