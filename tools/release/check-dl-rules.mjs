@@ -51,7 +51,13 @@ export function pairsNamedByFeed(feed) {
   for (const [product, body] of Object.entries(products)) {
     const platforms = (body && body.platforms) || {};
     for (const [os, row] of Object.entries(platforms)) {
-      if (row && typeof row === 'object' && row.tag) out.push({ pair: `${product}/${os}`, tag: row.tag, file: row.file || '', url: row.url || '' });
+      /* The row's own retirement fields travel with it. A retired row carries its own tag (for /version) and
+         its successor's asset (for the download), and a check that dropped the second pair of fields could not
+         tell which of the two a rule named - it called a correct rule wrong on 2026-12-23 for exactly that. */
+      if (row && typeof row === 'object' && row.tag) {
+        out.push({ pair: `${product}/${os}`, tag: row.tag, file: row.file || '', url: row.url || '',
+          retired_of: (body && body.retired_of) || row.retired_of || '', successor_tag: row.successor_tag || '' });
+      };
     }
   }
   return out;
@@ -99,15 +105,31 @@ export function resolvePair(table, row) {
   if (isWorker && (dest.includes(':splat') || dest.includes(':product'))) {
     return { pair: row.pair, verdict: 'catch-all', entry: hit.entry, rule: hit.src, dest, why: 'the catch-all hands this path to the Worker, which is where the pair is answered' };
   }
-  // An explicit rule must name the release asset this row is about.
-  const namesTag = row.tag && dest.includes(`/download/${row.tag}/`);
+  // An explicit rule must name the release asset this row is about - and a retired row is about two things,
+  // so the rule may name either one. Measured 2026-12-23: alhayat is retired in favour of alhayat-room, /dl
+  // hands out the room's build on purpose, and the row keeps its own tag because /version must answer this
+  // product's last own build. The check read only row.tag, called the rule wrong, and refused the page - so
+  // it now reads the successor's tag from the row itself and says WHICH of the two it matched, because a
+  // failure that says "the rule and the row disagree" without saying which row it read took three runs to
+  // find. The row names its successor in retired_of and successor_tag; without those this is the old rule.
+  const namesOwnTag = row.tag && dest.includes(`/download/${row.tag}/`);
+  const namesSuccessorTag = Boolean(row.retired_of && row.successor_tag) && dest.includes(`/download/${row.successor_tag}/`);
+  const namesTag = namesOwnTag || namesSuccessorTag;
   const namesFile = !row.file || dest.endsWith(row.file) || dest.includes(`/${row.file}`);
   if (namesTag && namesFile) {
-    return { pair: row.pair, verdict: 'explicit', entry: hit.entry, rule: hit.src, dest, why: 'an explicit rule names this pair\'s release asset' };
+    return { pair: row.pair, verdict: 'explicit', entry: hit.entry, rule: hit.src, dest,
+      why: namesOwnTag ? 'an explicit rule names this pair\'s release asset'
+        : `an explicit rule names the successor's asset (${row.successor_tag}); this row is retired_of ${row.retired_of} and keeps ${row.tag} for /version` };
   }
   return {
     pair: row.pair, verdict: 'wrong-target', entry: hit.entry, rule: hit.src, dest,
-    why: 'the first rule that answers this path does not name the release asset the feed does'
+    /* WHICH ROW IT READ, in the failure itself. "The rule and the row disagree" cost three runs on
+       2026-12-23 because the sentence never said whether it had compared against the product's own tag or its
+       successor's. Now it prints the row's own tag, its file, and - when the row is retired - the successor it
+       should have named instead. */
+    why: `the first rule that answers this path (${dest}) names neither this row's asset (tag ${row.tag || '-'}, file ${row.file || '-'})`
+      + (row.retired_of ? ` nor its successor's (retired_of ${row.retired_of}, successor_tag ${row.successor_tag || 'not on the row'})` : '')
+      + ' - so the feed and the rule disagree about what a person would download'
   };
 }
 

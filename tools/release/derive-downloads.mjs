@@ -3847,7 +3847,7 @@ const addAliasRows = () => {
       for (const [os, row] of Object.entries(all[oldName].platforms || {})) {
         const t = target.platforms[os];
         if (!t || !row) continue;
-        Object.assign(row, t, { version: row.version, tag: row.tag });
+        Object.assign(row, t, { version: row.version, tag: row.tag, successor_tag: t.tag });
       }
     }
   }
