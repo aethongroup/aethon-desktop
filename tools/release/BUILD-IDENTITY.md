@@ -359,3 +359,43 @@ bytes is a coincidence of the moment; one that disagrees is a wrong instruction 
 This is the same class as the rest of that night's work: a number nobody re-read, believed because it
 looked like the right shape. The difference is that a digest is load-bearing in the strongest way - it
 is the only thing that says the bytes being tested are the bytes being shipped.
+
+## The identity document: written where it is measured, published by the leg that publishes
+
+Settled 2026-12-23, after FORGE published a release with no document at all and CORTEX's publish step
+reported a document it had not written.
+
+A release can say which page it wraps only if the value was measured where the page was fetched, and
+carried to the step that publishes. There are exactly two shapes in the fleet, and a new product picks
+one of them rather than inventing a third.
+
+**Shape 1, one workflow with two jobs (FORGE, IDENT mac).** The job that builds exposes what it measured
+as job outputs - the page's own build stamp read out of the fetched `index.html`, and the pack it came
+from - written to `$GITHUB_OUTPUT` in the same step that fetched the page:
+
+    printf 'shell_stamp=%s\npack_tag=%s\n' "$SHELL_STAMP" "$PACK" >> "$GITHUB_OUTPUT"
+
+The publishing job reads `needs.<build job>.outputs.shell_stamp`, passes it to
+`tools/release/desk-identity.mjs`, attaches `build-identity-<container>.json` with
+`publish-release-asset.sh`, and re-reads the release's asset list to confirm the file is on it.
+
+**Shape 2, one workflow per platform (CORTEX desktop).** The build leg writes the stamp to
+`$GITHUB_OUTPUT` (`live_build`) and the publish step writes `build-identity-<container>.json` from it,
+uploads it, and checks the release carries it.
+
+Three rules hold for both shapes, and they are the whole point:
+
+- **Carry mode says so.** A publish that did not build - it downloaded an earlier run's artifact - has no
+  stamp, and it must print `COULD-NOT-RUN: this run did not build, so the page it wrapped is not known
+  here and no identity document was written` rather than write a document with a blank page build. A
+  document that names nothing is worse than no document: it satisfies a presence check and answers no
+  question. Measured 2026-12-23 on forge-desktop-v1.0.59, which published in carry mode and correctly
+  shipped no document.
+- **The publish step re-reads the release.** Attaching a file and believing it attached is how a release
+  ends up with a document nobody can download. The step greps the release's own asset list for the file
+  it just uploaded and fails if it is not there.
+- **A product with no document is named, not assumed.** `desk-identity-present.sh` keeps listing the
+  releases cut before their lane was wired. That list is the honest record of which builds cannot say
+  what they wrap; it shrinks by new cuts superseding old ones, never by adding a document to an old
+  release after the fact - a document written by hand about a build that has already shipped is a claim
+  with no measurement behind it.
