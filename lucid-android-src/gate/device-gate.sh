@@ -766,7 +766,7 @@ PYB
       # HOW MANY MESSAGES IT HOLDS BEFORE THE TAP, read before the buffer is cleared. After the tap the same
       # line says how many it holds then; one more is the message, and that is the measurement. The pixel diff
       # below stays as a second line because a bubble that renders blank is a real failure a count cannot see.
-      _count_before=$(adb_t logcat -d 2>/dev/null | grep -o 'probe=count msgs=[0-9]* last=.*' | tail -1 || true)
+      _count_before=$(adb_t logcat -d 2>/dev/null | grep -o 'probe=count msgs=[^ ]* last=.*' | tail -1 || true)
       note "the page held ${_count_before:-no count line} before the tap"
       adb_t logcat -c 2>/dev/null || true
       tap_in_app $xy "the send button (located and named by the page)" || return 1
@@ -797,7 +797,7 @@ PYB
       fi
       note "the page says the tap reached a control (${_send_hit}), and the point ${xy} is inside the send control box (${_box}) that the page reported"
       sleep 4
-      _count_after=$(adb_t logcat -d 2>/dev/null | grep -o 'probe=count msgs=[0-9]* last=.*' | tail -1 || true)
+      _count_after=$(adb_t logcat -d 2>/dev/null | grep -o 'probe=count msgs=[^ ]* last=.*' | tail -1 || true)
       adb_t exec-out screencap > "$after" 2>/dev/null
       d=$(frame_diff "$before" "$after")
       note "the screen changed by ${d}% of its pixels"
@@ -814,8 +814,16 @@ PYB
         fail "tapping the send button at $xy, the point the page gave for its own send control, left the page holding ${_n_after} message(s), the same as the ${_n_before} before the tap (the screen changed ${d:-0}%), so no message went out"
         return 1
       fi
-      # NO COUNT LINE FROM THE PAGE: fall back to the pixels, and say plainly that this is the weaker evidence.
-      note "the page reported no message count, so this verdict rests on the pixels alone"
+      # NO COUNT LINE FROM THE PAGE: fall back to the pixels, and say plainly that this is the weaker evidence -
+      # AND SAY WHAT THE BUFFER ACTUALLY HELD, because "the page said nothing" and "this check looked in the
+      # wrong place" are different faults and both look like silence. Measured 2026-12-23 (run 51269306120):
+      # the page's count line was in the device log (probe=count msgs=4 last=... at 06:55:02), and this gate
+      # reported "no count line from the page" at both widths - so the reading, not the page, is what needs
+      # explaining. The pattern above also rejected msgs=- (a page that has not found its message list yet),
+      # which is a fact the gate should print rather than swallow.
+      _count_seen=$(adb_t logcat -d 2>/dev/null | grep -c 'probe=count' || true)
+      _count_last=$(adb_t logcat -d 2>/dev/null | grep -o 'probe=count[^ ]* [^ ]* [^ ]*' | tail -3 || true)
+      note "the page reported no message count this gate could read (${_count_seen:-0} probe=count line(s) in the buffer; last: ${_count_last:-none}), so this verdict rests on the pixels alone"
       if awk "BEGIN{exit !(${d:-0} > 3)}"; then
         note "the send took: the screen changed by ${d}% (no count line from the page)"
         return 0
