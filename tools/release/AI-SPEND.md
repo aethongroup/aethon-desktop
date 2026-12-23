@@ -181,3 +181,26 @@ key), and the ration question changes shape entirely. A probe is scheduled for 0
 
 `nur-probe.mjs` now records the refusal's headers (`cf-ray`, `cf-mitigated`, `retry-after`, `x-ratelimit*`, `server`,
 `content-type`) and the body's own text, so the next refusal is read rather than guessed.
+
+### Is the edge limit our own traffic? (23 Dec, after the 429 was read)
+
+The question worth chasing: an edge rate limit on a single Worker is what a request storm leaves behind, and
+datum-tr's worker (`datum-tr.aethongroup.workers.dev`, cf-ray `a6ea6a4308fcd0a0-PDX`) is the one refusing.
+
+What is measured here: the refusal is Cloudflare's, on that host, from 20:03Z onward, while the same door served
+cells all afternoon until 17:03Z. Nothing else about the cause is in this ledger, and two things that would settle it
+are not readable from here:
+- no per-worker request counts for 23 Dec (the Worker's own analytics are not in this repo);
+- this repository's own run list shows no storm today - the busiest workflow on 2026-12-23 has 8 runs, and the
+  download-feed workflow has 3. So if a 106-run / 39,795-request spike exists, it is not visible in this repo's runs.
+
+What that means, stated plainly rather than inferred: the correlation with a download-traffic spike is plausible and
+unproven. If it is ours, the wall is our own spend, the fix is in aethon-dl's request volume and not in the AI ration,
+and a UTC-day reset will NOT lift it - an edge rate limit decays with quiet, not with a clock. If it is not ours, the
+same conclusion holds for a different reason: the door is being throttled by something outside the model, and the
+ration is not the instrument to fix it.
+
+Either way: stop probing between refusals. A rate-limited endpoint that keeps being asked is a rate limit that keeps
+being renewed. One probe after the day boundary, and if it is still 429 the next is an hour later, never sooner. The
+180-minute probe schedule was deleted for that reason on 23 Dec; the one-shot probe at 00:10Z on 24 Dec is the only
+one left.
