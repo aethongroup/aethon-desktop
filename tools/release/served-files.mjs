@@ -170,7 +170,12 @@ async function reference(o, say) {
   if (!commit && o.commitFrom) {
     const r = await readJson(o.commitFrom);
     if (!r.ok) return { ok: false, why: `${o.commitFrom} could not be read (${r.why}), so the commit the site says it deployed is unknown` };
-    commit = String(r.doc.commit || r.doc.sha || r.doc.head || '');
+    /* Every spelling the fleet's documents actually use: CORTEX and LUCID write `commit`, IDENT and PRISM
+       write `source_commit`, and a document that carries one of them has named the commit it was published
+       from. Read here rather than in four callers, so a product cannot look like it names none because its
+       writer chose a different key. */
+    commit = String(r.doc.commit || r.doc.source_commit || r.doc.sourceCommit || r.doc.git_commit
+      || r.doc.sha || r.doc.head || '');
     source = o.commitFrom;
     if (!commit) {
       say(`REFERENCE: ${o.commitFrom} names no commit, so the reference is the tree this run checked out (${o.root}${o.prefix ? `/${o.prefix}` : ''}) - the site cannot say which commit it published`);
