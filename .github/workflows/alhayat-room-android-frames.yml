@@ -148,12 +148,12 @@ jobs:
             # The app follows the device locale, and the emulator is English: measured 2026-12-23 on run
             # 51290281643, where every Arabic label missed and five frames were the same entry screen.
             # Each control is asked for in both languages, Arabic first because that is the app he uses.
-            python3 tools/android/tap-text.py "الدروس" || python3 tools/android/tap-text.py "Lessons" || echo "note: neither \"الدروس\" nor \"Lessons\" is on this screen - the frame beside this line shows what was"
+            python3 tools/android/tap-text.py "دروس الغرفة" || python3 tools/android/tap-text.py "Room lessons" || echo "note: neither \"الدروس\" nor \"Lessons\" is on this screen - the frame beside this line shows what was"
             sleep 1
             # The app follows the device locale, and the emulator is English: measured 2026-12-23 on run
             # 51290281643, where every Arabic label missed and five frames were the same entry screen.
             # Each control is asked for in both languages, Arabic first because that is the app he uses.
-            python3 tools/android/tap-text.py "الانجليزي" || python3 tools/android/tap-text.py "English" || echo "note: neither \"الانجليزي\" nor \"English\" is on this screen - the frame beside this line shows what was"
+            python3 tools/android/tap-text.py "المحادثة" || python3 tools/android/tap-text.py "Open the room" || echo "note: neither \"الانجليزي\" nor \"English\" is on this screen - the frame beside this line shows what was"
             sleep 1
             python3 tools/android/tap-text.py "Hello" || echo "note: no \"Hello\" on this screen - the frame beside this line shows what was"
             sleep 1
