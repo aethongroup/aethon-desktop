@@ -257,6 +257,33 @@ jobs:
           else
             echo "stale: no slot list for $FILL_DIR (the gate could not read this tree here), so this run fills the default set only"
           fi
+          # THE CELLS THAT ARE NOT THERE AT ALL. The fill's default queue is "the value still equals the key", which
+          # cannot select a key the pack does not carry; the drift list is stale cells only. Measured 2026-12-23:
+          # ORBIT was missing 74 of its 1,171 keys in each of 96 locales - 7,104 cells, the number its own
+          # check-tree reports as lang gaps - and no path in this workflow could ask for one of them, so a run
+          # that reported a queue could not move the debt. This writes the list the fill already accepts, from the
+          # keys the product asks for (its own asked-for-keys.json when the repository carries one) minus what the
+          # pack carries, and the fill prints the queue before it spends a neuron.
+          MISSING="${RUNNER_TEMP:-/tmp}/missing-slots.json"
+          rm -f "$MISSING"
+          ASKED=""
+          for cand in "$FILL_DIR/../tools/asked-for-keys.json" "$FILL_DIR/tools/asked-for-keys.json"; do
+            if [ -f "$cand" ]; then ASKED="$cand"; break; fi
+          done
+          if [ -d "$FILL_DIR" ]; then
+            if [ -n "$ASKED" ]; then
+              node tools/release/i18n-slot-list.mjs --tree "$FILL_DIR" --asked "$ASKED" --out "$MISSING" || true
+            else
+              node tools/release/i18n-slot-list.mjs --tree "$FILL_DIR" --out "$MISSING" || true
+            fi
+          fi
+          if [ -s "$MISSING" ]; then
+            M=$(node -e 'const j=require(process.argv[1]);console.log(Object.values(j).reduce((n,a)=>n+a.length,0))' "$MISSING")
+            echo "missing: $M cell(s) the packs do not carry at all are in this run's queue"
+            args+=( --sources-file "$MISSING" )
+          else
+            echo "missing: no list for $FILL_DIR (nothing readable there, or every pack carries every asked key), so this run asks only for what the drift gate listed"
+          fi
           # Through the wrapper, so every door call this run makes carries a user agent and a product even if the
           # script's own header line changes: an unnamed client is booked as anonymous, and on 2026-12-21 one
           # anonymous client was 6,497 neurons nobody could attribute to a product or a person.

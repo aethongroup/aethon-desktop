@@ -353,43 +353,82 @@ let poolRefusal = null; const notAsked = [];
    refused call. Any entry here ends the run 3 - the fill did not run, and the run says which route it
    could not reach instead of dying on a stack trace. */
 const unreachable = [];
-for (const code of targets) {
-  if (poolRefusal) { notAsked.push(code); continue; }
-  route = routeFor(code);
-  if (only.length && !only.includes(code)) continue;
+/* THE QUEUE, NAMED BEFORE IT SPENDS. A run whose queue is reconstructed from its bill cannot be argued with, and a
+   number that means three things at once cannot be fixed. Measured 2026-12-23: ORBIT reported "filled 0, kept
+   English 14" in seventeen locales, and the 14 were a plural form-set refused as a set, the zeros were keys the
+   queue never contained, and the queue itself was the drift list rather than the debt. So the queue is computed in
+   one place, printed for every locale before the first call, and the same computation is what the loop fills. */
+function queueFor(code) {
   const p = `${dir}/${code}.${kind}`;
   const pack = load(p);
-  if (!pack) continue;
+  if (!pack) return { p, pack: null, keys: [], held: [], paid: 0, source: 'no pack' };
   const staleKeys = staleByLocale && Array.isArray(staleByLocale[code]) ? staleByLocale[code] : [];
-  const allow = (sourcesByLocale || staleKeys.length)
-    ? new Set([...(sourcesByLocale ? sourcesByLocale[code] || [] : []), ...staleKeys])
-    : null;
   /* When the gate dumped the slots, its list is the definition of a target, not "the value equals the key".
      The gate counts a slot when the value reads as English, and a cell can read as English without being
      byte-identical to the key: EON zh-TW had 47 counted slots and the equality test found none of them, so
      a fill that looked like it ran moved nothing. Filling one set and counting another is how a number
      stops meaning anything. */
-  const add = [];
+  const allow = (sourcesByLocale || staleKeys.length)
+    ? new Set([...(sourcesByLocale ? sourcesByLocale[code] || [] : []), ...staleKeys])
+    : null;
   /* The English pack is the list of strings the product actually asks for, so a slot the gate counted and
      this pack lacks can be written, and a stale slot the English pack does not carry cannot. */
   const enPack = load(`${dir}/en.${kind}`) || {};
   /* EON keeps no en pack: English lives in the code, and the gate's slot list is derived from it. So when
      there is no en pack to check against, the slot list itself is the authority on which keys exist. */
   const enHas = Object.keys(enPack).length ? (k) => k in enPack : () => true;
-  const keys = allow
-    ? [...allow].filter((k) => !skip.has(k) && (!onlyKey || k === onlyKey) && (typeof pack[k] === 'string' || enHas(k)) && !(prov && prov[code] && alreadyPaid(prov[code][k])))
-    : Object.entries(pack).filter(([k, v]) => typeof v === 'string' && v === k && !skip.has(k) && (!onlyKey || k === onlyKey) && !(prov && prov[code] && alreadyPaid(prov[code][k]))).map(([k]) => k);
-  if (!keys.length) continue;
+  const paid = (k) => Boolean(prov && prov[code] && alreadyPaid(prov[code][k]));
+  const eligible = allow
+    ? [...allow].filter((k) => !skip.has(k) && (!onlyKey || k === onlyKey) && (typeof pack[k] === 'string' || enHas(k)))
+    : Object.entries(pack).filter(([k, v]) => typeof v === 'string' && v === k && !skip.has(k) && (!onlyKey || k === onlyKey)).map(([k]) => k);
+  /* A cell the record already paid for is counted and left out, so the queue line says how much of it a previous
+     run bought rather than pretending the queue was always this size. */
+  const already = eligible.filter(paid);
+  const keys = eligible.filter((k) => !paid(k));
   /* Every string this product asks for, so a count string can see its siblings. The English pack is that
      list; when a product keeps no English pack (EON), the keys in hand are all there is, which still catches
      a form set whose members are both in this run. */
   const allSources = Object.keys(enPack).length ? Object.keys(enPack) : keys;
   const split = splitFillable(keys, allSources, code);
-  keys.length = 0; keys.push(...split.fillable);
+  return { p, pack, keys: split.fillable, held: split.refused, paid: already.length, source: allow ? 'the slot list' : 'value equals the key' };
+}
+/* BEFORE THE FIRST CALL: what this run is about to ask for, per locale and in total. A locale with nothing to do is
+   named with its zero rather than left out, because a locale missing from a log and a locale with an empty queue
+   are different facts and the log used to say neither. The budget can still stop the run before it reaches every
+   locale; the total is what the run would ask for if it reached them all. */
+const plan = new Map();
+{
+  let ask = 0, paidTotal = 0, heldTotal = 0, withWork = 0, seen = 0;
+  for (const code of targets) {
+    if (only.length && !only.includes(code)) continue;
+    const q = queueFor(code);
+    plan.set(code, q);
+    if (!q.pack) continue;
+    seen += 1;
+    const n = q.keys.length + q.held.length + q.paid;
+    if (!n) continue;
+    withWork += 1; ask += q.keys.length; paidTotal += q.paid; heldTotal += q.held.length;
+    console.log(`queue ${q.keys.length} cell(s) for ${code}, of which ${q.paid} already filled and ${q.held.length} held as form-sets (source: ${q.source})`);
+  }
+  console.log(withWork
+    ? `queue: ${ask} cell(s) to ask across ${withWork} of ${seen} locale(s), ${paidTotal} already paid and skipped, ${heldTotal} held as form-sets`
+    : `queue: 0 cell(s) across ${seen} locale(s) - nothing to ask, so this run spends nothing`);
+}
+for (const code of targets) {
+  if (poolRefusal) { notAsked.push(code); continue; }
+  route = routeFor(code);
+  if (only.length && !only.includes(code)) continue;
+  const q = plan.get(code) || queueFor(code);
+  const { p, pack } = q;
+  if (!pack) continue;
+  const keys = q.keys.slice();
+  if (!keys.length && !q.held.length) continue;
+  /* The cells written into the pack as they are accepted; the loop below pushes to it and the write-back reads it. */
+  const add = [];
   let text = fs.readFileSync(p, 'utf8');
   let filled = 0; const slp = []; const kept = [];
-  for (const r of split.refused) kept.push({ key: r.key, why: 'plural: ' + r.why, note: r.note });
-  if (split.refused.length) console.log(`${code}: ${split.refused.length} count cell(s) kept English - ${split.refused.map((r) => r.key + ' (' + r.why + ')').join(', ')}`);
+  for (const r of q.held) kept.push({ key: r.key, why: 'plural: ' + r.why, note: r.note });
+  if (q.held.length) console.log(`${code}: ${q.held.length} count cell(s) kept English - ${q.held.map((r) => r.key + ' (' + r.why + ')').join(', ')}`);
   for (let i = 0; i < keys.length; i += BATCH) {
     if (Date.now() > deadline) { console.log(`STOPPED at budget in ${code} after ${filled} fills`); break; }
     const batch = keys.slice(i, i + BATCH);
@@ -575,14 +614,37 @@ for (const code of targets) {
     for (const s of j.short_label_path || []) slp.push(s);
   }
   if (add.length) {
-    const before = JSON.stringify(pack);
-    const cut = text.lastIndexOf('}');
+    /* WHAT THE PACK SHOULD READ BACK AS IS `text`, NOT THE COPY READ AT THE START. A locale can both replace an
+       existing value and gain a missing key in the same run, and the comparison below used the pack as it was
+       before either: measured 2026-12-23 in a rehearsal over ORBIT's es, 71 missing keys were appended, one echoed
+       cell was replaced, and the whole append was reverted because the replaced cell no longer matched the stale
+       copy - "filled 1, kept English 71", a run that had done the work and thrown it away. */
+    const parseText = (src) => {
+      if (kind === 'json') { try { return JSON.parse(src); } catch { return null; } }
+      const ctx = { window: {} }; vm.createContext(ctx);
+      try { vm.runInContext(src, ctx); } catch { return null; }
+      const T = ctx.window.LUCIDTR || ctx.window.EONTR;
+      const k = Object.keys(T || {})[0];
+      return k ? T[k] : null;
+    };
+    const expect = parseText(text) || pack;
+    /* THE CLOSING BRACE IS THE LAST ONE, NOT THE LAST ONE IN THE FILE. `text.lastIndexOf('}')` finds the brace
+       inside a value - es.json carries "sin elementos." and "{n} núcleos" - so the append landed inside a string
+       and the file stopped being JSON: measured 2026-12-23 in the ORBIT rehearsal, 71 keys reverted and the pack
+       left as it was. The end of the object is the last non-space character when it is a brace. */
+    let cut = text.length - 1;
+    while (cut >= 0 && /\s/.test(text[cut])) cut -= 1;
+    if (text[cut] !== '}') cut = text.lastIndexOf('}');
     const added = add.map(([k, v]) => JSON.stringify(k) + ': ' + JSON.stringify(v)).join(', ');
     const next = text.slice(0, cut) + (text.slice(0, cut).trimEnd().endsWith('{') ? '' : ', ') + added + text.slice(cut);
     fs.writeFileSync(p, next);
     const after = load(p);
-    const ok = after && JSON.stringify(after) !== null && add.every(([k, v]) => after[k] === v) &&
-      Object.keys(pack).every((k) => after[k] === pack[k]);
+    /* A VALUE THAT IS AN OBJECT IS NEVER === TO ITS RE-PARSE. Every pack carries a _meta object, so the check
+       below reverted every append it was ever given: measured 2026-12-23 in the ORBIT rehearsal, 71 keys reverted
+       with "the pack did not read back the same" while the pack had read back exactly the same. Compared as text. */
+    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    const ok = Boolean(after) && add.every(([k, v]) => same(after[k], v)) &&
+      Object.keys(expect).every((k) => same(after[k], expect[k]));
     if (!ok) { fs.writeFileSync(p, text); kept.push(...add.map(([k]) => ({ key: k, why: 'reverted: the pack did not read back the same' }))); console.error(`${code}: ${add.length} new key(s) reverted - the pack did not read back the same`); }
     else { filled += add.length; text = next;
       if (prov) for (const [k] of add) { prov[code] = prov[code] || {}; prov[code][k] = { source: 'machine', route: route === 'translate' ? 'm2m' : 'instruct', model: route === 'translate' ? 'm2m100' : 'llama', at: new Date().toISOString().slice(0, 10), added: true }; }

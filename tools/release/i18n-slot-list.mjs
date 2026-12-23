@@ -1,0 +1,185 @@
+#!/usr/bin/env node
+/* The cells a fill should ask for that the fill's own rule cannot see.
+
+ * WHY. Measured 2026-12-23: ORBIT was missing 74 of the 1,171 English keys in every one of its 96 locales -
+ * 7,104 cells, the number its own check-tree reports as lang gaps - and no fill path could ask for a single one
+ * of them. The route fill's default queue is "the value still equals the key", which cannot select a cell that is
+ * not there. The only routes that can write an absent key are --sources-file and --stale-file, and the workflow's
+ * only source for those was the drift gate, which lists *stale* cells (a value translated from an older source).
+ * Missing is not stale. So a product whose debt is absence was invisible to the whole queue while every run
+ * reported a queue - and the run that reported it, ORBIT, filled 0 cells in seventeen locales.
+ *
+ * WHAT IT WRITES. The per-locale key list the fill already accepts, { "<locale>": ["<key>", ...] }:
+ *   - every key the product asks for that the pack does not carry at all;
+ *   - every cell whose value still equals its key, which is the fill's own default set, written down instead of
+ *     implied. Passing --sources-file makes the slot list the definition of a target, so a list that left the
+ *     default set out would silently stop the fill from doing what it did before.
+ *
+ * WHAT IT CANNOT SEE, stated because a list that hides its blind spot is worse than none:
+ *   - a cell that carries the English *text* in a tree whose keys are ids (ORBIT: 56 cells in es, 76 in af). The
+ *     value is a translation-shaped copy of the source, not the key, so this list does not carry it. That is the
+ *     survivors gate's debt (tools/release/i18n-english-survivors.mjs), not the fill's, and it is printed as a
+ *     count so nobody reads this list as the whole of a pack's debt.
+ *   - a cell whose value is a wrong translation. Nothing here reads meaning.
+ *
+ * Usage:
+ *   node tools/release/i18n-slot-list.mjs --tree orion-web/lang --out /tmp/missing-slots.json
+ *   node tools/release/i18n-slot-list.mjs --tree orion-web/lang --asked orion-web/tools/asked-for-keys.json --out ...
+ *   node tools/release/i18n-slot-list.mjs --tree orion-web/lang --echo off      (missing keys only)
+ *   node tools/release/i18n-slot-list.mjs --selftest
+ *
+ * Exit: 0 the list was written (an empty list is written and said out loud); 3 nothing was read.
+ */
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
+
+const IS_PROGRAM = Boolean(process.argv[1]) && import.meta.url === pathToFileURL(process.argv[1]).href;
+const opt = (k, d) => { const i = process.argv.indexOf('--' + k); return i >= 0 ? process.argv[i + 1] : d; };
+const has = (k) => process.argv.includes('--' + k);
+/* A locale code is a language, optionally a region. Anything else in the directory (a README, a baseline, a
+   manifest) is counted and named as skipped rather than parsed as a pack: a file nobody meant to be a pack is
+   not a pack that failed. */
+const CODE = /^[A-Za-z]{2,3}(?:[-_][A-Za-z0-9]{2,4})?$/;
+const META = (k) => k.startsWith('_');          /* the _ rule: a key beginning with _ is metadata, never a string */
+
+const parse = (file, raw) => (file.endsWith('.js') ? objectIn(raw) : JSON.parse(raw));
+/* A .js pack is a `window.XTR = { ... }` assignment. The largest object literal in the file is the pack, the same
+   reader the drift gate uses, so two tools cannot disagree about what a .js pack says. */
+function objectIn(src) {
+  let best = null, bestKeys = -1;
+  for (let i = src.indexOf('{'); i >= 0; i = src.indexOf('{', i + 1)) {
+    let depth = 0, end = -1, inStr = false, esc = false, q = '';
+    for (let j = i; j < src.length; j += 1) {
+      const c = src[j];
+      if (inStr) { if (esc) { esc = false; continue; } if (c === '\\') { esc = true; continue; } if (c === q) inStr = false; continue; }
+      if (c === '"' || c === "'") { inStr = true; q = c; continue; }
+      if (c === '{') depth += 1;
+      else if (c === '}') { depth -= 1; if (depth === 0) { end = j; break; } }
+    }
+    if (end < 0) continue;
+    let j2 = null;
+    try { j2 = JSON.parse(src.slice(i, end + 1)); } catch { continue; }
+    if (!j2 || typeof j2 !== 'object' || Array.isArray(j2)) continue;
+    const n = Object.keys(j2).length;
+    if (n > bestKeys) { bestKeys = n; best = j2; }
+    i = end;
+  }
+  return best;
+}
+
+export function readPacks(dir) {
+  const packs = {}; const skipped = [];
+  let found = 0;
+  for (const f of fs.readdirSync(dir)) {
+    if (!/\.(json|js)$/.test(f)) continue;
+    found += 1;
+    const code = f.replace(/\.(json|js)$/, '');
+    if (!CODE.test(code)) { skipped.push(f); continue; }
+    try {
+      const j = parse(f, fs.readFileSync(path.join(dir, f), 'utf8'));
+      if (j && typeof j === 'object' && !Array.isArray(j)) packs[code] = j; else skipped.push(f);
+    } catch { skipped.push(f); }
+  }
+  return { packs, found, skipped };
+}
+
+/* The source list: what the product actually asks for. An asked-for file is the narrower, more honest list (it is
+   what the shell calls for, not what a pack happens to contain), so when it is given it wins, intersected with the
+   English pack because a key the English pack does not carry cannot be written from it. */
+export function slotsFor({ packs, asked, echo = true }) {
+  const en = packs.en || {};
+  const enKeys = Object.keys(en).filter((k) => !META(k));
+  const askedKeys = asked && Array.isArray(asked.keys) ? asked.keys.filter((k) => typeof k === 'string' && !META(k)) : null;
+  const source = askedKeys ? askedKeys.filter((k) => k in en) : enKeys;
+  const out = {}; const stat = { missing: 0, echo: 0, carriedEnglish: 0 };
+  for (const [code, pack] of Object.entries(packs)) {
+    if (code === 'en') continue;
+    const keys = [];
+    for (const k of source) if (!(k in pack)) keys.push(k);
+    const missing = keys.length;
+    let carried = 0;   /* the local counter used to be called echo, which shadowed the option of the same name */
+    for (const [k, v] of Object.entries(pack)) {
+      if (META(k) || typeof v !== 'string') continue;
+      if (v === k) { if (echo) keys.push(k); stat.echo += 1; }
+      else if (k in en && v === en[k]) carried += 1;
+    }
+    stat.missing += missing; stat.carriedEnglish += carried;
+    if (keys.length) out[code] = keys;
+  }
+  return { slots: out, source, sourceKind: askedKeys ? 'the asked-for list' : 'the en pack', stat };
+}
+
+function main() {
+  const tree = opt('tree');
+  const out = opt('out');
+  if (!tree) { console.error('COULD-NOT-RUN: --tree <pack directory> is required'); process.exit(3); }
+  if (!fs.existsSync(tree)) { console.error(`COULD-NOT-RUN: ${tree} does not exist, so nothing was read`); process.exit(3); }
+  const { packs, found, skipped } = readPacks(tree);
+  const codes = Object.keys(packs);
+  /* HOW MANY IT READ BESIDE HOW MANY IT FOUND. A tool that read nothing and a tool that read everything and found
+     nothing are different facts, and a count alone cannot tell them apart. */
+  console.log(`read ${codes.length} pack(s) in ${tree}, ${found} pack file(s) found` + (skipped.length ? `, ${skipped.length} skipped (not a locale pack: ${skipped.slice(0, 5).join(' ')})` : ''));
+  if (!codes.length) { console.error('COULD-NOT-RUN: no readable pack here, so no slot list was written'); process.exit(3); }
+  if (!packs.en) { console.error('COULD-NOT-RUN: no en pack in this tree, so there is no statement of what the product asks for'); process.exit(3); }
+  let asked = null;
+  const askedFile = opt('asked');
+  if (askedFile) {
+    try { asked = JSON.parse(fs.readFileSync(askedFile, 'utf8')); }
+    catch (e) { console.error(`COULD-NOT-RUN: --asked ${askedFile} could not be read: ${e.message}`); process.exit(3); }
+    if (!Array.isArray(asked.keys)) { console.error(`COULD-NOT-RUN: --asked ${askedFile} carries no keys array`); process.exit(3); }
+  }
+  const echoOn = !(has('echo') && opt('echo') === 'off');
+  const { slots, source, sourceKind, stat } = slotsFor({ packs, asked, echo: echoOn });
+  const locales = Object.keys(slots).length;
+  const cells = Object.values(slots).reduce((n, a) => n + a.length, 0);
+  console.log(`source: ${source.length} key(s) from ${sourceKind}`);
+  console.log(`slots: ${cells} cell(s) across ${locales} of ${codes.length - 1} locale(s) - ${stat.missing} key(s) the pack does not carry, ${stat.echo} cell(s) whose value still equals its key` + (echoOn ? '' : ' (the echoed cells are counted and left out of the list: --echo off)'));
+  /* STATED, NOT HIDDEN: what this list does not carry. */
+  console.log(`limit: ${stat.carriedEnglish} cell(s) carry the English text in a pack whose keys are ids; they are the survivors gate's debt and are not in this list`);
+  if (out) {
+    fs.writeFileSync(out, JSON.stringify(slots, null, 1) + '\n');
+    console.log(`slot list written: ${out} (${Object.keys(slots).length} locale(s), ${Object.values(slots).reduce((n, a) => n + a.length, 0)} cell(s))`);
+  }
+  if (!cells) console.log('empty: every pack carries every key the product asks for and none of them equals its key, so this run asks for nothing and spends nothing');
+}
+
+function selftest() {
+  const ok = (c, m) => { if (!c) { console.error('FAIL: ' + m); process.exit(1); } console.log('ok: ' + m); };
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'slotlist-'));
+  fs.writeFileSync(path.join(dir, 'en.json'), JSON.stringify({ k1: 'One', k2: 'Two', k3: 'Three', _meta: { note: 'x' } }));
+  fs.writeFileSync(path.join(dir, 'es.json'), JSON.stringify({ k1: 'Uno', k2: 'k2', k3: 'Tres' }));   /* k2 still equals its key */
+  fs.writeFileSync(path.join(dir, 'fr.json'), JSON.stringify({ k1: 'Un', k2: 'Deux', k3: 'Trois' }));
+  fs.writeFileSync(path.join(dir, 'README.md'), 'not a pack');
+  fs.writeFileSync(path.join(dir, 'asked.json'), JSON.stringify({ note: 'x', keys: ['k1', 'k2', 'k3', 'k9'] }));
+  const outFile = path.join(dir, 'slots.json');
+  const run = (extra) => spawnSync(process.execPath, [process.argv[1], '--tree', dir, '--out', outFile, ...extra], { encoding: 'utf8' });
+  const r1 = run([]);
+  ok(r1.status === 0, 'a readable tree exits 0');
+  ok(/read 3 pack\(s\) .*, 4 pack file\(s\) found/.test(r1.stdout), 'it prints how many packs it read beside how many files it found');
+  const s1 = JSON.parse(fs.readFileSync(outFile, 'utf8'));
+  ok(JSON.stringify(s1.es) === JSON.stringify(['k2']), 'es gets the one cell whose value still equals its key');
+  ok(s1.fr === undefined, 'a complete pack is not in the list at all');
+  ok(!('_meta' in s1) && !Object.values(s1).some((a) => a.includes('_meta')), 'a key beginning with _ is metadata and never a slot');
+  const r2 = run(['--asked', path.join(dir, 'asked.json')]);
+  const s2 = JSON.parse(fs.readFileSync(outFile, 'utf8'));
+  ok(r2.status === 0 && /source: 3 key\(s\) from the asked-for list/.test(r2.stdout), 'the asked-for list is the source when it is given, and k9 is not invented');
+  ok(JSON.stringify(s2.es) === JSON.stringify(['k2']), 'the asked-for list does not change a pack that carries every asked key');
+  fs.unlinkSync(path.join(dir, 'en.json'));
+  const r3 = run([]);
+  ok(r3.status === 3 && /COULD-NOT-RUN/.test(r3.stderr), 'a tree with no en pack exits 3 and says why');
+  const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'slotlist-empty-'));
+  const r4 = spawnSync(process.execPath, [process.argv[1], '--tree', empty, '--out', outFile], { encoding: 'utf8' });
+  ok(r4.status === 3 && /read 0 pack\(s\) .*, 0 pack file\(s\) found/.test(r4.stdout), 'a tree with nothing in it exits 3 and says it read nothing');
+  const gone = spawnSync(process.execPath, [process.argv[1], '--tree', path.join(empty, 'nope'), '--out', outFile], { encoding: 'utf8' });
+  ok(gone.status === 3, 'a tree that is not there exits 3');
+  fs.rmSync(dir, { recursive: true, force: true }); fs.rmSync(empty, { recursive: true, force: true });
+  console.log('self-test passed: a missing key and an echoed cell are both slots, a complete pack is absent, _ is metadata, the asked-for list narrows the source without inventing a key, and every way of reading nothing exits 3 with the count it read');
+}
+
+if (IS_PROGRAM) {
+  if (process.argv.includes('--selftest')) selftest();
+  else main();
+}
