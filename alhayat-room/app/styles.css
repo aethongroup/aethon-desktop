@@ -86,7 +86,11 @@ input{font-family:inherit}
 .app::before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;
   background:
     radial-gradient(62% 42% at 88% -6%,hsl(var(--h) var(--s) var(--l) / .22),transparent 72%),
-    radial-gradient(54% 38% at 6% 104%,hsl(calc(var(--h) + 26) var(--s) var(--l) / .16),transparent 72%)}
+    /* THE BOTTOM LIGHT IS THE APP'S OWN LIGHT. It was the accent hue + 26 degrees, at 16%, from 104% - a second
+       colour glowing under the last row, which reads as a band pasted under the app rather than as part of it.
+       His words on 2026-12-23: «وفي خطأ هو شريط لوني من تحت مش مدمج مع لون البرنامج». Same hue, weaker, and it
+       ends well before the edge so the page finishes on its own colour. */
+    radial-gradient(54% 34% at 6% 102%,hsl(var(--h) var(--s) var(--l) / .09),transparent 62%)}
 .app>*{position:relative;z-index:1}
 /* status strip: the app is full screen, so it carries its own clock */
 .sb{margin-top:var(--sa-t);margin-left:var(--sa-l);margin-right:var(--sa-r);flex:0 0 auto;height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 22px 0 18px;font-size:12px;font-weight:600;color:var(--txt-80);letter-spacing:.2px}
@@ -834,7 +838,9 @@ html[data-theme="light"]{
   --glass-blur:blur(0px);
 }
 html[data-theme="light"] body{background:var(--page)}
-html[data-theme="light"] .app{background:linear-gradient(180deg,#F4F7FC 0%,#E9EDF5 60%,#E4E9F2 100%)}
+/* the light theme finishes on the colour the bar above the bottom edge is painted with, so the last band of the
+   page is the app's own surface and not a grey strip under it */
+html[data-theme="light"] .app{background:linear-gradient(180deg,#F4F7FC 0%,#E9EDF5 60%,#EDF1F8 100%)}
 html[data-theme="light"] .app::before{opacity:.35}
 /* every surface: the same fill as the page, lifted by its shadows */
 html[data-theme="light"] .card,
@@ -1636,3 +1642,16 @@ html[data-theme="light"] .ws .ws-out pre{background:#F7FAFE}
   background-position:calc(100% - 15px) calc(50% + 1px),calc(100% - 10px) calc(50% + 1px);
   background-size:5px 5px,5px 5px;background-repeat:no-repeat}
 .lang-pick:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* ---------- the Word page ----------
+   A simulated Word exercise is a page, not a form: the tools he presses have to change the text on it. White sheet,
+   a shadow so it reads as paper on the app's surface, and the two states the exercises use (portrait, landscape). */
+.simdoc{background:#fff;color:#111;border-radius:6px;box-shadow:0 2px 10px rgba(0,0,0,.28);margin:10px 0 4px;
+  padding:18px 20px;min-height:96px;max-width:520px}
+.simdoc.landscape{max-width:none;min-height:70px}
+.simdoc .dochead{font-size:11px;color:#777;border-bottom:1px solid #e2e2e2;padding-bottom:6px;margin-bottom:10px}
+.simdoc .docruler{height:12px;background:repeating-linear-gradient(90deg,#d8d8d8 0 1px,transparent 1px 12px);
+  border-bottom:1px solid #e6e6e6;margin-bottom:10px}
+.simdoc .docbody p{margin:0;font-size:14px;line-height:1.7;color:#111}
+.simdoc .docul{margin:0;padding-inline-start:22px}
+.simdoc .docul li{font-size:14px;line-height:1.7;color:#111}
