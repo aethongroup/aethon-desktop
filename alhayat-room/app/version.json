@@ -1,9 +1,9 @@
 {
-  "version": "1.5.165",
-  "webVersion": "1.5.165",
+  "version": "1.5.166",
+  "webVersion": "1.5.166",
   "date": "2026-12-24",
   "notes": {
-    "ar": "أي كود في الدرس عليه زرار «اتنسخ»: بيديك الكود زي ما هو مكتوب، سطر سطر، بالمسافات وبالعربي اللي جواه، وبيقوله «اتنسخ ✓» لما ينزل. ونفس الزرار على الكمبيوتر والموبايل.",
-    "en": "Every code block in a lesson has a Copy button: it gives you the code exactly as written, line for line, spacing and any Arabic inside it included, and says Copied when it lands. The same button on the computer and the phone."
+    "ar": "اسم الدخول بقى فوق الكارت بتاعه مش بعيد عنه، وزرار التشغيل في النهار بقى زجاج زي ما هو في الليل، وبقى بنفس عرض زرارين الملف والمجلد على الموبايل زي الكمبيوتر.",
+    "en": "The sign-in label sits on its own card instead of floating away from it, the run button reads as glass in the day theme the way it does at night, and it is the same width as the file and folder buttons on the phone as on the computer."
   }
 }

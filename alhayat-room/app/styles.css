@@ -1795,3 +1795,29 @@ html[data-theme="light"] .ws .ws-acts .run:not(:disabled){
   box-shadow:0 1px 0 rgba(255,255,255,.10), 0 2px 6px rgba(0,0,0,.22)}
 .ex .cp.ok{background:var(--accent);color:#10251F;border-color:var(--accent)}
 .ex .cp.bad{border-color:var(--danger);color:var(--danger)}
+
+/* ---------- the door's label belongs to its card ----------
+   Measured on the live page at 1.5.165: «ادخل بسمك والـ PIN» sat in the hero's other column, roughly 500px from the
+   card it labels, so the first screen a new person sees read as a broken layout. It is the card's own heading, so it
+   sits directly above the card, in the card's column, aligned to the card's edge and no wider than it. */
+.wel-hero .hero-main{display:block}
+.wel-hero .hero-k{max-width:460px;margin:0 auto 8px;text-align:start;padding-inline-start:2px}
+@media (min-width:1080px){ .wel-hero .hero-k{max-width:420px} }
+
+/* ---------- the run control is one shape, and in the day theme it is glass ----------
+   Two things he named at 1.5.165, both about the same button. It was a full-width pill on the desk and a small square
+   on the phone, which is one control wearing two shapes for no reason; it stretches with the pills above it now. And in
+   the day theme it read as a third filled pill rather than the one glass surface in the column, because glass needs
+   something behind it: the files column carries a faint accent wash in light, and the run control is a translucent
+   white sheet over that wash with a bright top edge and a hairline of its own. */
+.ws .ws-acts .run{align-self:stretch}
+html[data-theme="light"] .ws .ws-tree{background:hsl(var(--h) var(--s) var(--l) / .07)}
+html[data-theme="light"] .ws .ws-acts .run,
+html[data-theme="light"] .ws .ws-acts .run:not(:disabled){
+  background:linear-gradient(180deg, rgba(255,255,255,.94), rgba(255,255,255,.40)) !important;
+  border:1px solid hsl(var(--h) var(--s) var(--l) / .55) !important;
+  color:hsl(var(--h) var(--s) calc(var(--l) - 34%)) !important;
+  -webkit-backdrop-filter:blur(14px) saturate(160%) !important;
+  backdrop-filter:blur(14px) saturate(160%) !important;
+  box-shadow:inset 0 1px 0 #FFFFFF, inset 0 -1px 0 hsl(var(--h) var(--s) var(--l) / .22), 0 4px 10px rgba(31,42,58,.16) !important;
+}
