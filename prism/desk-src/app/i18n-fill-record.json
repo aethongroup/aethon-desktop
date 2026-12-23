@@ -1,12 +1,11 @@
 {
  "fr": {
-  "TikTok hook": {
+  "Reels intro": {
    "source": "machine",
    "proven": "not proven: the only reading came from the same route that wrote it",
    "route": "instruct",
    "model": "llama",
    "at": "2026-12-23"
   }
- },
- "_landed_in": "47da74a"
+ }
 }
