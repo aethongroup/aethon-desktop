@@ -1,0 +1,45 @@
+name: The push that just landed did not remove what main's table carries
+
+# A pre-push hook lives in a clone, and a clone is not the fleet: on 2026-12-24 a lane chained the guard and the push
+# with `;`, the guard refused, the push ran anyway. This is the half of that guard that does not need a clone to
+# cooperate - it runs on main after the fact and puts the refusal in the run history where a person sees it.
+#
+# What it can decide without guessing intent: whether the pushed range removes a product key, a web block, a bump
+# block or a version_series entry that main carried. A removal is allowed only when the range's own commit messages
+# declare it a retirement and name the product. That is deterministic, so it fails correctly and never on a hunch.
+#
+# It is not yet a required status check on main: this token gets 403 on the branch-protection API, so the setting is
+# an admin's to make. Until then it reports, which is worth having - a red run on main is a thing people see.
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: pre-push-guard-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  table:
+    name: products.json carries at least what it carried before this push
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: The guard's own fixtures answer before it judges this push
+        run: python3 tools/release/products-removal-guard.py --self-test
+      - name: What this push would have carried, named
+        run: |
+          set -euo pipefail
+          before='${{ github.event.before }}'
+          after='${{ github.event.after }}'
+          case "$before" in
+            ''|0000000000000000000000000000000000000000)
+              echo "this push created the branch, so there is no earlier table to compare against - nothing to refuse"
+              exit 0 ;;
+          esac
+          git log --format='%s%n%b' "$before..$after" > /tmp/messages.txt
+          echo "this push added $(git rev-list --count "$before..$after") commit(s):"
+          git log --format='  %h %s' "$before..$after"
+          python3 tools/release/products-removal-guard.py --repo . --before "$before" --after "$after" --messages /tmp/messages.txt
