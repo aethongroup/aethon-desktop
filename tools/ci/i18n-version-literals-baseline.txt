@@ -1,0 +1,6 @@
+# Every translated string that carries a bare version literal, recorded 2026-12-23.
+#
+# This is a fixed set identified by file, key-or-value and the string itself, and it may only
+# shrink: a new literal fails the lint on its first appearance, and a line leaves the file when
+# the string is deleted or the version is taken out of it. The language lane owns the deletion;
+# the rule and this record are what stop the shape coming back in the next product.

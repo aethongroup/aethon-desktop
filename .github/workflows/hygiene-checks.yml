@@ -333,6 +333,17 @@ jobs:
       - name: The body-writer lint itself has been seen to fail on a planted writer
         if: ${{ !cancelled() }}
         run: python3 tools/ci/lint-body-writers.py --self-test
+      - name: No translated string carries a bare version number
+        if: ${{ !cancelled() }}
+        # CORTEX's Android package shipped the key "CORTEX Android 5.15.1" in 104 language packs while the product
+        # was on 5.162.23 - the Amharic pack said 5.15.1 because the English key did. Nothing rendered it, which
+        # is the only reason it was harmless: a version inside a translated string goes stale in every language
+        # at once, and the fix then looks like a hundred translation edits instead of one line. The strings that
+        # already carry one are recorded in tools/ci/i18n-version-literals-baseline.txt, which may only shrink.
+        run: python3 tools/ci/lint-i18n-version-literals.py
+      - name: The i18n version lint has been seen to fire on a planted literal, and to leave HTTP/1.1 alone
+        if: ${{ !cancelled() }}
+        run: python3 tools/ci/lint-i18n-version-literals.py --self-test
       - name: The direct-publish lint still catches a lane that publishes a release itself, and a record that has gone stale
         if: ${{ !cancelled() }}
         run: python3 tools/ci/lint-direct-publishes.py --self-test
