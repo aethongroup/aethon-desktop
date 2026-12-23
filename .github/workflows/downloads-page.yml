@@ -153,7 +153,10 @@ on:
         default: 'none'
         type: string
 permissions:
-  contents: read
+  # write, for one file: tools/release/not-measured-streak.json, the count of consecutive runs in which the
+  # mirror comparison was declared not measured. A counter a workflow only reads is a counter that resets
+  # every run, which is how a declared miss becomes a standing excuse.
+  contents: write
   # The quarantine job at the end cancels the runs queued behind a feed state this run has already
   # measured. Nothing else in this workflow writes anything outside the Pages project.
   actions: write
@@ -2199,17 +2202,32 @@ jobs:
           # below was written to turn that into a warning, and -e killed the step first.
           rc=0
           bash tools/release/compare-mirror.sh || rc=$?
+          STREAK=tools/release/not-measured-streak.json
           case "$rc" in
-            0) exit 0 ;;
-            3)
-              # 3 IS COULD-NOT-MEASURE AND STAYS DISTINCT FROM DRIFT. Measured 2026-12-22 on run 51128131409:
-              # the script did exactly the right thing and said so - "redline: UNMEASURED - the host answered
-              # 429 (quota) ... it is not drift", twice, then "COULD-NOT-MEASURE: all 2 compared row(s) were
-              # refused by the host with a quota answer (429), so the mirror was not compared this run" - and
-              # this step turned that into a failure anyway, because it exited with the script's 3. The fix
-              # that made the script honest was defeated one line later by the step that called it.
-              echo "::warning title=mirror not compared::the mirror answered a quota refusal for every row compared, so this run says nothing about it - unverified, not drift"
+            0)
+              # The comparison ran: the streak goes back to zero, and the record is put on main so the next
+              # run starts from a count this one actually earned.
+              bash tools/release/not-measured-streak.sh --state "$STREAK" --key downloads-page/mirror --limit 3 hit > /tmp/mirror-streak.txt 2>&1 || true
+              cat /tmp/mirror-streak.txt
+              bash tools/release/record-streak.sh --state "$STREAK" --message "mirror: the comparison ran, streak reset" || true
               exit 0 ;;
+            3)
+              # 3 IS COULD-NOT-MEASURE AND STAYS DISTINCT FROM DRIFT, AND IT IS NOW COUNTED. Measured
+              # 2026-12-22 on run 51128131409: the script said "COULD-NOT-MEASURE: all 2 compared row(s) were
+              # refused by the host with a quota answer (429), so the mirror was not compared this run" and
+              # this step turned that into a failure by exiting with the script's 3 - the fix that made the
+              # script honest was defeated one line later by the step that called it. So the step no longer
+              # exits the script's code. It records the miss against a committed count and lets that decide:
+              # run 1..3 of a row is a declared 4 (measured nothing, and says so on the run page), the fourth
+              # is a red, because a mirror nobody has compared for four runs is itself the defect and a quota
+              # refusal is a reason to miss a measurement, never a standing excuse to stop making it.
+              SRC=0
+              bash tools/release/not-measured-streak.sh --state "$STREAK" --key downloads-page/mirror --limit 3 \
+                miss --why "the mirror answered a quota refusal for every row compared" > /tmp/mirror-streak.txt 2>&1 || SRC=$?
+              cat /tmp/mirror-streak.txt
+              bash tools/release/record-streak.sh --state "$STREAK" --message "mirror: a run that could not compare, counted" || true
+              bash tools/release/gate-exit.sh "the two hosts agree on the long spelling of a version document" "$SRC" /tmp/mirror-streak.txt
+              ;;
             *) exit "$rc" ;;
           esac
 
