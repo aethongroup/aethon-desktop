@@ -263,7 +263,11 @@ if (recEntries.length) {
   let disagree = 0; let example = null;
   for (const [key, meta] of recEntries) {
     const measured = (missing.get(key) || []).length;
-    const implied = packs.size - Number(meta.packs);
+    /* The debt record counts packs that do NOT carry the key - that is what i18n-key-parity.mjs writes, and what
+       the record's own "why" says. This cross-check read it as the opposite and printed a disagreement for every
+       entry: on IDENT, 43 keys, 43 "disagreements", every one of them the record being right. A cross-check that
+       cries wolf on a correct record is worse than no cross-check, because the next reader learns to skip the line. */
+    const implied = Number(meta.packs);
     if (implied !== measured) { disagree++; if (!example) example = key + ': record implies ' + implied + ' pack(s) short, measured ' + measured; }
   }
   console.log('record: ' + recEntries.length + ' key(s), ' + disagree + ' disagree with the packs'
