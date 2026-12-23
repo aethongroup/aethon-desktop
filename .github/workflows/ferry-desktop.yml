@@ -41,6 +41,11 @@ on:
         required: false
         default: 'ferry'
         type: string
+      carries_android:
+        description: 'Whether this desktop release also carries Android. The FERRY phone app is its own family now (ferry-android-v*), so no .apk belongs on ferry-v*: none says exactly that and the shared check prints it. auto would demand an .apk on this tag and refuse the release, which is how run 51355597873 ended after windows and linux had built.'
+        required: false
+        default: 'none'
+        type: string
       mac_unrun_note:
         description: 'What the release note says about macOS.'
         required: false
@@ -120,6 +125,7 @@ jobs:
       source_ref: ${{ inputs.ref }}
       version_order_file: ferry/VERSION-ORDER
       version_order_family: ferry
+      carries_android: ${{ inputs.carries_android }}
       icon: ferry/desktop/build/icon.png
       fetcher: ferry/tools/release/fetch-page.py
       background: '#071018'
