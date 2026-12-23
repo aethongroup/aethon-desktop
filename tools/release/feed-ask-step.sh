@@ -39,6 +39,14 @@
 # say which one this is. A caller that needs the gate contract for something else keeps gate-exit.sh.
 set -uo pipefail
 
+# A name a caller forgot must not turn a verdict into a crash. Measured 2026-12-23 on IDENT android
+# run 51239044876: this wrapper printed the correct PENDING line - "the release is published and the
+# route has not caught up yet. This is not done and it is not a failure." - and then died on
+# "feed-ask-step.sh: line 151: FEED_ROUTE_BASE: unbound variable", so a PENDING reported as a red and
+# four steps after it were skipped. The route is named when the lane passes it; when it does not, the
+# line says so and the verdict stands. Lanes should still pass it (FEED_ROUTE_BASE=${{ vars.DL_WORKER_HOST }}).
+FEED_ROUTE_BASE="${FEED_ROUTE_BASE:-}"
+
 # The three-state decision for a pointer that is behind, in one place so it can be tested rather than
 # read: accepted (a lane said late is fine), fail (a stated bound expired, or the lane wants the old red),
 # pending (the release is real and the feed has not caught up - neither green nor red).
@@ -154,7 +162,7 @@ case "$conclusion" in
         # the whole 900 s window, and the feed caught up on its own minutes later. So the step says
         # PENDING, names what it is waiting for and for how long, and turns neither green nor red.
         echo "PENDING: $label - the release is published and the route has not caught up yet. This is not done and it is not a failure."
-        echo "  route: $FEED_ROUTE_BASE/version/$FEED_PRODUCT/$FEED_OS serves ${SERVES}; this publish released ${FEED_VERSION:-the version above}"
+        echo "  route: ${FEED_ROUTE_BASE:-the route base this lane did not set}/version/${FEED_PRODUCT:-?}/${FEED_OS:-?} serves ${SERVES}; this publish released ${FEED_VERSION:-the version above}"
         echo "  waited: ${WAITED}s"
         [ -n "$SENT" ] && echo "  the instrument's own line: $SENT"
         if [ -n "${FEED_PENDING_BOUND_SECONDS:-}" ]; then

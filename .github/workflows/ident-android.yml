@@ -844,6 +844,11 @@ jobs:
           # and will carry the release either way; the route is the outcome, not the run.
           FEED_TAG: ${{ env.TAG_FULL }}
           FEED_BASE: https://datum-dl.pages.dev
+          # The host the router answers on. Every other publish lane passes this and this one did not, so
+          # the wrapper's PENDING line reached for a name that was never set: on run 51239044876 it printed
+          # the right sentence and then died on "FEED_ROUTE_BASE: unbound variable", turning a PENDING into
+          # a red after ident-android-v2.2.86 had already published with isDraft=false.
+          FEED_ROUTE_BASE: ${{ vars.DL_WORKER_HOST }}
           # 900 + 600, not 1500 + 900. The step's own patience has to fit inside the job that contains it,
           # or the job ceiling reports instead of the step: measured 2026-12-15 on run 49475837299, the
           # build job spent about 37 minutes on build and install, the feed's queue was backed up, and the
