@@ -1,5 +1,5 @@
 {
- "_what": "FERRY's presentation, as he picked it: three round buttons across the top - files, receive, send - with the content below them and the QR inside the flow, and the scan only after send or receive is chosen. Read by tools/release/presentation-test.mjs; measured by ferry/tools/release/presentation-shoot.mjs.",
+ "_what": "FERRY's presentation, as he picked it: three round buttons across the top - files, receive, send - with the content below them and the QR inside the flow, and the scan only after send or receive is chosen. Read by tools/release/presentation-test.mjs; measured by ferry/tools/release/presentation-shoot.mjs. Every control the flow needs must also be fully inside the viewport, at his size as well as at 844 - a control below the fold is a control nobody can press.",
  "name": "ferry",
  "screens": {
   "home-desk": {
@@ -44,6 +44,15 @@
     {
      "kind": "absent",
      "selector": "[data-row=\"qr\"]"
+    },
+    {
+     "kind": "inViewport",
+     "controls": [
+      "[data-row=\"mode-files\"]",
+      "[data-row=\"mode-receive\"]",
+      "[data-row=\"mode-send\"]"
+     ],
+     "slack": 0
     }
    ]
   },
@@ -96,6 +105,16 @@
      "below": [
       "[data-row=\"qr\"]"
      ]
+    },
+    {
+     "kind": "inViewport",
+     "controls": [
+      "[data-row=\"mode-files\"]",
+      "[data-row=\"mode-receive\"]",
+      "[data-row=\"mode-send\"]",
+      "[data-row=\"qr\"]"
+     ],
+     "slack": 0
     }
    ]
   },
@@ -141,6 +160,17 @@
     {
      "kind": "absent",
      "selector": "[data-row=\"qr\"]"
+    },
+    {
+     "kind": "inViewport",
+     "controls": [
+      "[data-row=\"mode-files\"]",
+      "[data-row=\"mode-receive\"]",
+      "[data-row=\"mode-send\"]",
+      "[data-row=\"files\"]",
+      "[data-row=\"folder\"]"
+     ],
+     "slack": 0
     }
    ]
   },
@@ -195,6 +225,15 @@
     {
      "kind": "absent",
      "selector": "[data-row=\"qr\"]"
+    },
+    {
+     "kind": "inViewport",
+     "controls": [
+      "[data-row=\"mode-files\"]",
+      "[data-row=\"mode-receive\"]",
+      "[data-row=\"mode-send\"]"
+     ],
+     "slack": 0
     }
    ]
   },
@@ -256,6 +295,16 @@
      "below": [
       "[data-row=\"qr\"]"
      ]
+    },
+    {
+     "kind": "inViewport",
+     "controls": [
+      "[data-row=\"mode-files\"]",
+      "[data-row=\"mode-receive\"]",
+      "[data-row=\"mode-send\"]",
+      "[data-row=\"qr\"]"
+     ],
+     "slack": 0
     }
    ]
   },
@@ -310,6 +359,216 @@
     {
      "kind": "absent",
      "selector": "[data-row=\"qr\"]"
+    },
+    {
+     "kind": "inViewport",
+     "controls": [
+      "[data-row=\"mode-files\"]",
+      "[data-row=\"mode-receive\"]",
+      "[data-row=\"mode-send\"]",
+      "[data-row=\"files\"]",
+      "[data-row=\"folder\"]"
+     ],
+     "slack": 0
+    }
+   ]
+  },
+  "home-his": {
+   "rules": [
+    {
+     "kind": "order",
+     "controls": [
+      "[data-row=\"mode-files\"]",
+      "[data-row=\"mode-receive\"]",
+      "[data-row=\"mode-send\"]"
+     ]
+    },
+    {
+     "kind": "topBand",
+     "row": ".sf-pills",
+     "minTop": 0,
+     "maxTop": 200,
+     "static": true,
+     "above": [
+      ".sf-a-pair",
+      ".sf-a-sonar",
+      ".sf-a-rows"
+     ]
+    },
+    {
+     "kind": "round",
+     "controls": [
+      "[data-row=\"mode-files\"]",
+      "[data-row=\"mode-receive\"]",
+      "[data-row=\"mode-send\"]"
+     ]
+    },
+    {
+     "kind": "below",
+     "row": ".sf-pills",
+     "below": [
+      ".sf-a-pair",
+      ".sf-a-sonar",
+      ".sf-a-rows"
+     ]
+    },
+    {
+     "kind": "equalWidth",
+     "controls": [
+      "[data-row=\"mode-files\"]",
+      "[data-row=\"mode-receive\"]",
+      "[data-row=\"mode-send\"]"
+     ],
+     "tolerance": 1
+    },
+    {
+     "kind": "absent",
+     "selector": "[data-row=\"qr\"]"
+    },
+    {
+     "kind": "inViewport",
+     "controls": [
+      "[data-row=\"mode-files\"]",
+      "[data-row=\"mode-receive\"]",
+      "[data-row=\"mode-send\"]"
+     ],
+     "slack": 0
+    }
+   ]
+  },
+  "send-his": {
+   "rules": [
+    {
+     "kind": "order",
+     "controls": [
+      "[data-row=\"mode-files\"]",
+      "[data-row=\"mode-receive\"]",
+      "[data-row=\"mode-send\"]"
+     ]
+    },
+    {
+     "kind": "topBand",
+     "row": ".sf-pills",
+     "minTop": 0,
+     "maxTop": 200,
+     "static": true,
+     "above": [
+      ".sf-a-pair",
+      ".sf-a-sonar",
+      ".sf-a-rows"
+     ]
+    },
+    {
+     "kind": "round",
+     "controls": [
+      "[data-row=\"mode-files\"]",
+      "[data-row=\"mode-receive\"]",
+      "[data-row=\"mode-send\"]"
+     ]
+    },
+    {
+     "kind": "below",
+     "row": ".sf-pills",
+     "below": [
+      ".sf-a-pair",
+      ".sf-a-sonar",
+      ".sf-a-rows"
+     ]
+    },
+    {
+     "kind": "equalWidth",
+     "controls": [
+      "[data-row=\"mode-files\"]",
+      "[data-row=\"mode-receive\"]",
+      "[data-row=\"mode-send\"]"
+     ],
+     "tolerance": 1
+    },
+    {
+     "kind": "present",
+     "selector": "[data-row=\"qr\"]"
+    },
+    {
+     "kind": "below",
+     "row": ".sf-pills",
+     "below": [
+      "[data-row=\"qr\"]"
+     ]
+    },
+    {
+     "kind": "inViewport",
+     "controls": [
+      "[data-row=\"mode-files\"]",
+      "[data-row=\"mode-receive\"]",
+      "[data-row=\"mode-send\"]",
+      "[data-row=\"qr\"]"
+     ],
+     "slack": 0
+    }
+   ]
+  },
+  "files-his": {
+   "rules": [
+    {
+     "kind": "order",
+     "controls": [
+      "[data-row=\"mode-files\"]",
+      "[data-row=\"mode-receive\"]",
+      "[data-row=\"mode-send\"]"
+     ]
+    },
+    {
+     "kind": "topBand",
+     "row": ".sf-pills",
+     "minTop": 0,
+     "maxTop": 200,
+     "static": true,
+     "above": [
+      ".sf-a-pair",
+      ".sf-a-sonar",
+      ".sf-a-rows"
+     ]
+    },
+    {
+     "kind": "round",
+     "controls": [
+      "[data-row=\"mode-files\"]",
+      "[data-row=\"mode-receive\"]",
+      "[data-row=\"mode-send\"]"
+     ]
+    },
+    {
+     "kind": "below",
+     "row": ".sf-pills",
+     "below": [
+      ".sf-a-pair",
+      ".sf-a-sonar",
+      ".sf-a-rows"
+     ]
+    },
+    {
+     "kind": "equalWidth",
+     "controls": [
+      "[data-row=\"mode-files\"]",
+      "[data-row=\"mode-receive\"]",
+      "[data-row=\"mode-send\"]"
+     ],
+     "tolerance": 1
+    },
+    {
+     "kind": "absent",
+     "selector": "[data-row=\"qr\"]"
+    },
+    {
+     "kind": "inViewport",
+     "controls": [
+      "[data-row=\"mode-files\"]",
+      "[data-row=\"mode-receive\"]",
+      "[data-row=\"mode-send\"]",
+      "[data-row=\"files\"]",
+      "[data-row=\"folder\"]"
+     ],
+     "slack": 0
     }
    ]
   }

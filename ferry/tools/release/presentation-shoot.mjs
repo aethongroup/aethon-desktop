@@ -15,7 +15,8 @@ const puppeteer = (await import(process.env.PUPPETEER_MODULE || '/tmp/shots/node
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
 const SEL = ['.sf-top', '.sf-pills', '[data-row="mode-files"]', '[data-row="mode-receive"]', '[data-row="mode-send"]',
-  '.sf-a-pair', '.sf-a-sonar', '.sf-a-rows', '[data-row="qr"]', '.sf-scope'];
+  '.sf-a-pair', '.sf-a-sonar', '.sf-a-rows', '[data-row="qr"]', '.sf-scope',
+  '[data-row="files"]', '[data-row="folder"]'];
 
 const srv = spawn(process.execPath, [ROOT + '/engine/node/ferry-server.js', '--port', PORT, '--bind', '127.0.0.1', '--data', '/tmp/fd-pres-' + PORT], { stdio: 'ignore' });
 for (let i = 0; i < 80; i++) { try { const r = await fetch('http://127.0.0.1:' + PORT + '/api/health'); if (r.ok) break; } catch (e) {} await wait(100); }
@@ -48,9 +49,13 @@ async function measure(w, h, mobile, lang, screens) {
 
 const desk = await measure(1440, 900, false, 'en', ['home', 'send', 'files']);
 const phone = await measure(390, 844, true, 'ar', ['home', 'send', 'files']);
+// his size, and the one the fold is judged at: a control that only fits at 844 is a control he has to
+// scroll for
+const his = await measure(360, 640, true, 'ar', ['home', 'send', 'files']);
 const measures = {};
 for (const k of Object.keys(desk)) measures[k + '-desk'] = desk[k];
 for (const k of Object.keys(phone)) measures[k + '-phone'] = phone[k];
+for (const k of Object.keys(his)) measures[k + '-his'] = his[k];
 fs.writeFileSync(OUT, JSON.stringify(measures, null, 1));
 console.log('measured', Object.keys(measures).join(', '), '->', OUT);
 srv.kill(); await br.close(); process.exit(0);

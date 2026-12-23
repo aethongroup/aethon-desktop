@@ -80,6 +80,22 @@ const R = {
     return pos && pos !== 'static' && pos !== 'relative'
       ? [`${rule.selector} is position:${pos}, so it floats over the screen instead of sitting in it`] : [];
   },
+  /* inViewport: the control is not merely on the page, it is on the screen. A box that exists at
+   * y=624 in a 640-tall screen is a control nobody can press without scrolling, and every rule that
+   * measures rectangles passes while it sits there - which is exactly how the send step shipped with
+   * its code card below the fold and the gate, not the test, found it. */
+  inViewport(m, rule) {
+    const out = [];
+    const win = m.win || {};
+    for (const s of rule.controls) {
+      const e = m.rects[s];
+      if (!e) { out.push(`${s} is not on the screen`); continue; }
+      const top = e.y - (rule.slack || 0), bottom = e.bottom + (rule.slack || 0);
+      if (top < 0) out.push(`${s} starts at y=${e.y}, above the top of the ${win.h}px viewport`);
+      if (bottom > win.h) out.push(`${s} ends at y=${e.bottom}, past the bottom of the ${win.h}px viewport (${Math.round(e.bottom - win.h)}px below the fold)`);
+    }
+    return out;
+  },
   present(m, rule) {
     return rule.selector && !m.rects[rule.selector] ? [`${rule.selector} is missing from this screen`] : [];
   },
