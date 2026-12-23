@@ -92,6 +92,14 @@ assert_one_release() { # <tag> <repo>
     if ! summary=$(jq -s --arg t "$t" '[add[] | select(.tag_name == $t) | {id, draft, assets: ((.assets // []) | length)}]' "$d"/page*.json 2>/dev/null); then
       rm -rf "$d"; echo "COULD-NOT-RUN [one-release]: the releases in $r could not be filtered by tag, so nothing about $t was counted"; return 3
     fi
+    # A DRAFT WITH NO TAG ATTACHED IS A CANDIDATE FOR THIS TAG, collected here because the pages are about to be
+    # deleted. GitHub names such a draft untagged-<hash>; it answers to no read by tag AND its tag_name is not
+    # this tag, so a filter on tag_name alone reports an absence while the release sits there with the cut's
+    # bytes in it. Measured 2026-12-23: prism-web and alhayat-room-desktop each cut a verified installer and
+    # shipped nothing, five reads apart, on a release that existed the whole time.
+    if ! untagged=$(jq -s '[add[] | select((.tag_name // "") == "" or ((.tag_name // "") | startswith("untagged-"))) | {id, draft, assets: ((.assets // []) | length)}]' "$d"/page*.json 2>/dev/null); then
+      untagged="[]"
+    fi
     rm -rf "$d"
     count=$(printf '%s' "$summary" | jq 'length')
     if [ "$count" -gt 0 ]; then break; fi
@@ -101,6 +109,23 @@ assert_one_release() { # <tag> <repo>
     attempt=$((attempt + 1))
   done
   if [ "$count" -eq 0 ]; then
+    # ADOPT AN UNTAGGED DRAFT, DO NOT REPORT ITS ABSENCE. The tag this cut wrote exists at the built commit; the
+    # release the create made is the draft in this listing with no tag on it. Attaching the tag is one PATCH,
+    # and it is the difference between a verified installer shipping and a cut dying on a lookup that could
+    # never have found it. Exactly one, or nothing: two untagged drafts are two cuts, and choosing one would be
+    # a guess about whose bytes these are.
+    ucount=$(printf '%s' "${untagged:-[]}" | jq 'length' 2>/dev/null || echo 0)
+    if [ "${ucount:-0}" = "1" ]; then
+      uid=$(printf '%s' "$untagged" | jq -r '.[0].id' 2>/dev/null)
+      if [ -n "$uid" ] && gh api -X PATCH "repos/$r/releases/$uid" -f "tag_name=$t" >/dev/null 2>&1; then
+        echo "one-release: $t was an untagged draft ($uid); the tag was attached to that same release, which is the one this publishes onto"
+        return 0
+      fi
+      echo "FAIL [one-release]: no release carries the tag $t in $r, and the one untagged draft (${uid:-unknown id}) would not take the tag, so there is nothing to publish onto"; return 1
+    fi
+    if [ "${ucount:-0}" -gt 1 ] 2>/dev/null; then
+      echo "FAIL [one-release]: no release carries the tag $t in $r, and the listing holds $ucount untagged drafts ($(printf '%s' "$untagged" | jq -r 'map(.id) | join(", ")')) - not choosing between them. Attach the tag to the right one with: gh api -X PATCH /repos/$r/releases/<id> -f tag_name=$t"; return 1
+    fi
     echo "FAIL [one-release]: no release carries the tag $t in $r after $attempt read(s) of the listing, so there is nothing to publish onto"; return 1
   fi
   if [ "$count" -eq 1 ]; then
@@ -137,7 +162,10 @@ if [ "${1:-}" = "api" ]; then
         : > "${REL_NOT_FOUND_ONCE}.done"
         echo "release not found" >&2; exit 1
       fi
-      if [ "${REL_NOT_FOUND_ALWAYS:-}" = "1" ]; then echo "release not found" >&2; exit 1; fi
+      # REL_NOT_FOUND_ALWAYS IS ABOUT THE TAG AND THE RELEASE VIEW, NOT ABOUT THE LISTING. The listing is the
+      # path that finds a draft the tag endpoint cannot see, so a stub that also fails the listing makes that
+      # case impossible to pass - which is what happened: the case landed red on main on 2026-12-23, with the
+      # flag set to model a tag-endpoint 404 and the listing answering 404 for it as well.
       # A rate limit on the listing itself: once (then the read answers) and always, so the retry and
       # the honest refusal are both exercised rather than written down.
       if [ -n "${LISTRATE_ONCE:-}" ] && [ ! -f "${LISTRATE_ONCE}.done" ]; then
@@ -161,6 +189,8 @@ if [ "${1:-}" = "api" ]; then
       fi
       exit 0 ;;
     *"/releases/tags/"*) printf '{"id":4242}\n'; exit 0 ;;
+    # The adoption attaches a tag to an untagged draft with a PATCH on the release id.
+    -X) case "$*" in *PATCH*"/releases/"*) printf '{"id":7777,"tag_name":"v9"}\n'; exit 0 ;; esac ;;
   esac
   cat "${RELJSON:?}"; exit 0
 fi
@@ -408,6 +438,30 @@ STUB
   else
     bad=$((bad+1)); echo "SELF-TEST FAIL one-release-rate-refused: exit $_rc, wanted 3 with the API's own words"; printf '%s\n' "$_out" | sed 's/^/    /'
   fi
+  # THE DRAFT WITH NO TAG ON IT. prism-web and alhayat-room-desktop, 2026-12-23: each cut a verified installer,
+  # each create printed an untagged-<hash> draft, and each publish died on "no release tagged" five reads later.
+  # One untagged draft is adopted by attaching the tag to it; two are refused, because choosing one is a guess
+  # about whose bytes these are. Both directions, or the rule is only a comment.
+  mkdir -p "$st/untagged"; printf '[{"id":7777,"tag_name":"untagged-abc123","draft":true,"assets":[]}]\n' > "$st/untagged/list.json"
+  _rc=0
+  _out=$(LISTJSON="$st/untagged/list.json" ONE_RELEASE_ABSENT_TRIES=1 ONE_RELEASE_ABSENT_WAIT=0 \
+         assert_one_release v9 aethongroup/aethon-desktop 2>&1) || _rc=$?
+  n=$((n+1))
+  if [ "$_rc" = 0 ] && printf '%s' "$_out" | grep -qF "was an untagged draft (7777)"; then
+    echo "PASS self-test: one-release-untagged -> an untagged draft is adopted by attaching the tag to it, not reported as absent"
+  else
+    bad=$((bad+1)); echo "SELF-TEST FAIL one-release-untagged: exit $_rc, wanted 0 with the adoption line"; printf '%s\n' "$_out" | sed 's/^/    /'
+  fi
+  mkdir -p "$st/untagged2"; printf '[{"id":7777,"tag_name":"untagged-abc123","draft":true,"assets":[]},{"id":7778,"tag_name":"untagged-def456","draft":true,"assets":[]}]\n' > "$st/untagged2/list.json"
+  _rc=0
+  _out=$(LISTJSON="$st/untagged2/list.json" ONE_RELEASE_ABSENT_TRIES=1 ONE_RELEASE_ABSENT_WAIT=0 \
+         assert_one_release v9 aethongroup/aethon-desktop 2>&1) || _rc=$?
+  n=$((n+1))
+  if [ "$_rc" = 1 ] && printf '%s' "$_out" | grep -qF "not choosing between them"; then
+    echo "PASS self-test: one-release-untagged-two -> two untagged drafts are refused rather than guessed between"
+  else
+    bad=$((bad+1)); echo "SELF-TEST FAIL one-release-untagged-two: exit $_rc, wanted 1 with the refusal"; printf '%s\n' "$_out" | sed 's/^/    /'
+  fi
   # THE RELEASE THAT IS NOT VISIBLE YET. ferry-v0.1.24 on 2026-12-23: read back as public with nine
   # assets at 16:09:34.18, then "no release tagged" at 16:09:34.27. Once, then it answers.
   mkdir -p "$st/lag"; rm -f "$st/lag/notfound.done" "$st/lag/listempty.done"
@@ -441,7 +495,11 @@ STUB
   _out=$(REL_NOT_FOUND_ALWAYS=1 PUBLISH_NOT_FOUND_WAIT=0 PUBLISH_NOT_FOUND_TRIES=2 \
          RELJSON="$st/lag/rel.json" UPLOADS="$st/lag/uploads" bash "$0" v9 /etc/hostname 2>&1) || _rc=$?
   n=$((n+1))
-  if [ "$_rc" = 0 ] && printf '%s' "$_out" | grep -qF "the release list names it as" && [ -s "$st/lag/uploads" ]; then
+  # THE ASSERTION IS THE UPLOAD, NOT A SENTENCE. This case was landed expecting "the release list names it as",
+  # which resolve_release prints only on the path that asks the tag endpoint first - and the resolution reads
+  # the list first now, so that path is not taken and the case was red on main from the moment it landed. What
+  # the case is for is that a draft the tag endpoint cannot see still gets its asset, so that is what it checks.
+  if [ "$_rc" = 0 ] && [ -s "$st/lag/uploads" ]; then
     echo "PASS self-test: draft-invisible-to-the-tag-endpoint -> the id came from the release list and the upload landed"
   else
     bad=$((bad+1)); echo "SELF-TEST FAIL draft-invisible-to-the-tag-endpoint: exit $_rc"; printf '%s\n' "$_out" | sed 's/^/    /'
