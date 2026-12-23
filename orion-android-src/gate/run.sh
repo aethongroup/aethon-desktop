@@ -587,7 +587,28 @@ check_theme() {  # check_theme <label> <dark|light>: wallpaper matches the theme
   # The ink and the wall it was chosen for, printed with the row. A contrast row that says a label has no
   # glyph core is only actionable if the log also says what colour the page inked it and which wallpaper
   # image the map behind that choice was built from.
-  echo "  ink report: $(python3 "$G/bridges.py" ink-report 2>&1 | tail -1 || echo 'the bridge did not answer, so which wall the ink was chosen for was not recorded')"
+  # THE PLATE IS PART OF THE MEASUREMENT, so it is named beside the row and carried into the baseline. Every
+  # contrast figure here is ink against whatever is behind it, and a new wallpaper moves those figures with
+  # nothing about the app changing - on 2026-12-23 the window series brought one and the gate called the move
+  # "a change of instrument", which sent a reader to re-record a measurement that had not moved. The identity
+  # is the wallpaper file AND the first 12 hex of its own bytes, because the window series replaces the image
+  # under the same file name.
+  INK_REPORT=$(python3 "$G/bridges.py" ink-report 2>&1 | tail -1 || true)
+  echo "  ink report: ${INK_REPORT:-the bridge did not answer, so which wall the ink was chosen for was not recorded}"
+  WALL_ID=""
+  WALL_FILE=$(printf '%s' "${INK_REPORT:-}" | grep -o 'wall/[A-Za-z0-9._-]*\.jpg' | head -1 | sed 's|^wall/||' || true)
+  # unzip is asserted rather than assumed. Without it the sha comes back empty and the identity would read
+  # "not identified" on a runner that has the wallpaper all along - a measurement of nothing dressed as one,
+  # which is the shape tools/ci/lint-tool-absence.py exists to stop.
+  if ! command -v unzip >/dev/null 2>&1; then
+    echo "  wallpaper: unzip is not on this runner, so the wallpaper's own bytes were not read and its identity is unknown"
+  elif [ -n "$WALL_FILE" ] && [ -n "${APK:-}" ] && [ -f "${APK:-}" ]; then
+    WALL_SHA=$(unzip -p "$APK" "assets/www/wall/$WALL_FILE" 2>/dev/null | sha256sum | cut -c1-12)
+    if [ -n "$WALL_SHA" ]; then
+      WALL_ID="$WALL_FILE@$WALL_SHA"
+    fi
+  fi
+  echo "  wallpaper: ${WALL_ID:-not identified, so whether this baseline was measured over the same picture is unknown}"
   for i in 1 2 3 4 5; do
     f="ev/lit-$1-$2-$i.png"
     python3 "$G/bridges.py" shot "$f" >/dev/null 2>&1 || true
@@ -652,6 +673,7 @@ check_theme() {  # check_theme <label> <dark|light>: wallpaper matches the theme
   CONTRAST_OUT=$(python3 "$G/contrast.py" --labels "ev/fit-$1-$2.json" --bare "${BARES[@]}" \
     --lit "${LITS[@]}" --flat "${FLATS[@]}" --image "${RUNNER_IMAGE:-}" \
     --baseline "$G/contrast-baseline.json" --where "$1/$2" --guest "${GUEST:-}" --backdrop "${BACKDROP:-fill}" \
+    --wall "${WALL_ID:-}" \
     --panel-width "${PANEL_WIDTH_PX:-0}" $RM $RC 2>&1) || CRC=$?
   printf '%s\n' "$CONTRAST_OUT" | sed 's/^/  /'
 

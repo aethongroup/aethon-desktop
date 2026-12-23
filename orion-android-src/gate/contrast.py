@@ -275,6 +275,11 @@ def main():
                     help='record labels this baseline has never seen, and judge the rest. Off by default: a '
                          'baseline written from the capture in front of it can never catch a regression')
     ap.add_argument('--where', default='')
+    ap.add_argument('--wall', default='',
+                    help='which wallpaper these frames were taken over, as "<file>@<sha256 prefix of the '
+                         'image bytes>". Recorded with the baseline and compared on every judging run: a '
+                         'wallpaper that changed moves the ink figure because the glyph is antialiased '
+                         'against it, and that is content, not a change of instrument')
     ap.add_argument('--guest', default='',
                     help='what guest this reading came from (sdk, memory, image). Recorded with the '
                          'baseline and compared on every judging run: a reading from a different guest '
@@ -583,6 +588,13 @@ def main():
     recorded_guest = baseline.get('_guest') if isinstance(baseline, dict) else None
     image = (a.image or '').strip()
     recorded_image = baseline.get('_image') if isinstance(baseline, dict) else None
+    # THE PLATE IS PART OF THE MEASUREMENT. Every ratio here is ink against whatever is behind it, so a new
+    # wallpaper moves the figures without anything about the app changing. Before this, that arrived as "a
+    # change of instrument rather than a change in the app", which is right about ink and wrong about the
+    # plate - measured 2026-12-23, when the window series brought a new dark wallpaper and one geometry read
+    # 2.73 better on the glyph core. Naming the wallpaper turns that into what it is: content changed.
+    wall = (a.wall or '').strip()
+    recorded_wall = baseline.get('_wallpaper|' + key_prefix) if isinstance(baseline, dict) else None
     if not (a.record or a.record_missing):
         if other_machine(recorded_image, image, 'runner image'):
             print('COULD-NOT-RUN: this baseline was recorded on runner image %r and this run is on %r. The '
@@ -602,6 +614,13 @@ def main():
         if not recorded_guest:
             print('  NOTE: this baseline records no guest, so whether it was read on this one is unknown. A '
                   'recording run from now on writes the guest beside the ratios.')
+        moved = wallpaper_verdict(recorded_wall, wall)
+        if moved:
+            print(moved)
+            return 3
+        if wall and not recorded_wall:
+            print('  NOTE: this baseline records no wallpaper, so whether it was measured over this one is '
+                  'unknown. A recording run from now on writes the wallpaper beside the ratios.')
 
     def key(name, label):
         return '%s|%s|%s' % (key_prefix, name, label)
@@ -669,6 +688,8 @@ def main():
                 # single frame moves when a second frame arrives, and the next reader calls that drift.
                 if r.get('median') is not None:
                     baseline[key('frames', r['label'])] = r.get('painted', 0)
+            if wall:
+                baseline['_wallpaper|' + key_prefix] = wall
             if guest:
                 baseline['_guest'] = guest
             if image:
@@ -867,6 +888,20 @@ TOLERANCE = {'dark': (1.5, 'the smallest ink change worth firing on, four times 
              'light': (1.3, 'the moving-wall repeat spread, not yet re-derived on the fill')}
 
 
+def wallpaper_verdict(recorded, current):
+    """Did the plate change? None when it did not, or when either side is unknown; a sentence when it did.
+
+    Pure, so the rule can be proved without a device. The figures this file judges are ink against whatever is
+    behind it, so a new wallpaper moves them with nothing about the app changing - and until 2026-12-23 that
+    arrived as "a change of instrument rather than a change in the app", which sent a reader to re-record a
+    measurement that had not moved. The plate is content, and it is named as content."""
+    if not recorded or not current or recorded == current:
+        return None
+    return ('CONTENT CHANGED: these rows were measured over wallpaper %r and this run is over %r - the plate '
+            'behind the ink moved, not the ink. Re-record with --record and a reason that names the change.'
+            % (recorded, current))
+
+
 def tolerance_for(theme, override):
     """How far a label may drop before it is a regression, and why. Pure, so it can be proved without a device.
 
@@ -884,12 +919,20 @@ def tolerance_for(theme, override):
 
 def self_test():
     ok = 0
-    total = 7
+    total = 8
     t, why = tolerance_for('dark', None)
     if t == 1.5 and 'ink change' in why:
         ok += 1; print('ok   the dark theme takes its chosen figure and says it was chosen')
     else:
         print('FAIL dark theme gave %r (%s)' % (t, why))
+    if (wallpaper_verdict('411-organic-bloom-dark.jpg@a1b2c3', '411-organic-bloom-dark.jpg@d4e5f6')
+            and 'CONTENT CHANGED' in wallpaper_verdict('411@a1', '411@d4')
+            and wallpaper_verdict('411@a1', '411@a1') is None
+            and wallpaper_verdict('', '411@a1') is None
+            and wallpaper_verdict('411@a1', '') is None):
+        ok += 1; print('ok   a changed wallpaper is content, and an unknown one on either side is not a verdict')
+    else:
+        print('FAIL the wallpaper rule did not tell a changed plate from an unchanged or unknown one')
     t, why = tolerance_for('sepia', None)
     if t is None and 'no measured repeat spread' in why:
         ok += 1; print('ok   a theme nobody measured is a could-not-run rather than a number')
