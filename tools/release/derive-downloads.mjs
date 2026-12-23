@@ -4635,6 +4635,27 @@ for (const pr of parity.problems) {
   }
 }
 console.log(`version parity: ${parity.count} of ${parity.products_checked} product(s) carry more than one version, ${parity.unexplained_count} of them with a platform behind and no held marker saying why`);
+/* A RETIRED PRODUCT'S ROWS ARE A FROZEN RECORD, NOT LIVE WORK, and the count has to say so where it is read.
+   Measured 2026-12-23: alhayat is retired end to end - every one of its rows is state retired, retired_of
+   alhayat-room - so its remaining mac rows are the last builds a family that has a successor ever published.
+   They belong in the count (they are still what a reader sees on the page) and they must not read as an
+   invitation to open a mac lane for a product that is gone. Decided by main 2026-12-23: say it wherever the
+   count is reported. */
+const retiredRecord = [];
+for (const pr of parity.problems) {
+  const rowset = parityRows[pr.product] || {};
+  const served = Object.values(rowset).filter((r) => r && r.version);
+  if (!served.length) continue;
+  if (!served.every((r) => String(r.state || '') === 'retired')) continue;
+  const successor = (served.find((r) => r.retired_of) || {}).retired_of || null;
+  retiredRecord.push({ product: pr.product, retired_of: successor });
+}
+if (retiredRecord.length) {
+  parity.retired_record = { count: retiredRecord.length, products: retiredRecord };
+  console.log(`version parity: ${retiredRecord.length} of those product(s) are a frozen record of a retired family, not live work: `
+    + retiredRecord.map((x) => `${x.product}${x.retired_of ? ` (retired_of ${x.retired_of})` : ''}`).join(', ')
+    + ' - their rows are the last builds the family published and nobody opens a lane to close them');
+}
 /* THE GATE RUNS AFTER THE DIAGNOSTICS, so a reader sees every product that is split before the run refuses. */
   /* THE NUMBER THAT MUST REACH ZERO. Every product split today has the same shape: every desktop platform on
      one version and android behind. That is one failure repeated, not a category, and it is the one the estate

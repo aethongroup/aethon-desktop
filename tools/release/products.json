@@ -1314,6 +1314,12 @@
         "android"
       ],
       "reason": "The APK takes its version from the page at cut time (webVersion in app/version.json) while the desktop release takes `version`, and no android workflow calls tree-version.sh, so the two legs read different files. Declared 2026-12-23."
+    },
+    "alhayat": {
+      "independent": [
+        "android"
+      ],
+      "reason": "Declared 2026-12-23 on the same written reason as the room: the APK's version is stamped from the web page's build stamp while the desktop legs take the desktop number, so the two legs read different files. Stronger here, because alhayat/android is the successor's APK under a retired family rather than a cut of alhayat's own - the row is a fact about the record, not a gap in a product. What is left of alhayat after this declaration is a FROZEN RECORD of a retired family, not live work: nobody opens a mac lane for a product that has a successor."
     }
   }
 }
