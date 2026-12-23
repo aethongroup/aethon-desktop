@@ -63,36 +63,46 @@ final class EntryScreen implements NativeRoot.Screen {
         err.setTextColor(p.textDim);
         err.setPadding(0, Palette.dp(r.act, 8), 0, 0);
         err.setVisibility(View.GONE);
-        card.addView(err);
+        // The sentence about what went wrong lives in the footer with the action, not in the scrolling card:
+        // a failure the person cannot see is the same as a silent return, which is what this screen did before.
+        err.setPadding(0, 0, 0, Palette.dp(r.act, 6));
 
-        LinearLayout modes = new LinearLayout(r.act);
-        modes.setOrientation(LinearLayout.HORIZONTAL);
+        r.body(card, root.t("أول دخول محتاج نت عشان الحساب بيتعمل على السيرفر. بعد كده الدروس والمحرر بيفتحوا من غير نت.","The first sign-in needs a connection, because the account is made on the server. After that the lessons and the editor open without one."));
+
+        /* THE MODE SWITCH IS A SWITCH AND THE ACTION IS THE ACTION, AND THEY SIT IN DIFFERENT PLACES.
+           Measured 2026-12-23: "Sign in" and "New account" read as the thing to press - the drive pressed one,
+           I read the run as a silent failure, and a student will read it the same way - while the button that
+           actually does the work, "Enter the room", was the one the keyboard covered.
+           So: the two modes are one segmented control (a track with the selected half filled), the action is a
+           single accent button, and both live in a footer OUTSIDE the ScrollView. NativeRoot counts the IME as
+           an inset, so the footer sits above the keyboard and the action stays whole and pressable while a
+           field is being typed into - on every screen that uses this shape, not only this one. */
+        LinearLayout seg = new LinearLayout(r.act);
+        seg.setOrientation(LinearLayout.HORIZONTAL);
+        seg.setBackground(p.rounded(p.ground, 14, r.act));
+        int sp = Palette.dp(r.act, 4);
+        seg.setPadding(sp, sp, sp, sp);
         final Button signIn = pill(r, root.t("دخول","Sign in"), true);
         final Button newAcc = pill(r, root.t("حساب جديد","New account"), false);
-        LinearLayout.LayoutParams half = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-        modes.addView(signIn, half);
-        LinearLayout.LayoutParams half2 = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-        half2.setMarginStart(Palette.dp(r.act, 8));
-        modes.addView(newAcc, half2);
-        LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        mlp.topMargin = Palette.dp(r.act, 12);
-        card.addView(modes, mlp);
+        LinearLayout.LayoutParams half = new LinearLayout.LayoutParams(0, Palette.dp(r.act, 44), 1f);
+        seg.addView(signIn, half);
+        LinearLayout.LayoutParams half2 = new LinearLayout.LayoutParams(0, Palette.dp(r.act, 44), 1f);
+        half2.setMarginStart(Palette.dp(r.act, 4));
+        seg.addView(newAcc, half2);
 
         final Button go = pill(r, root.t("ادخل الغرفة","Enter the room"), true);
         LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, Palette.dp(r.act, 52));
-        glp.topMargin = Palette.dp(r.act, 14);
-        card.addView(go, glp);
-
-        r.body(card, root.t("أول دخول محتاج نت عشان الحساب بيتعمل على السيرفر. بعد كده الدروس والمحرر بيفتحوا من غير نت.","The first sign-in needs a connection, because the account is made on the server. After that the lessons and the editor open without one."));
+        glp.topMargin = Palette.dp(r.act, 10);
 
         final Runnable paint = new Runnable() {
             @Override public void run() {
-                signIn.setBackground(p.rounded(create ? p.card : p.accent, 14, r.act));
-                signIn.setTextColor(create ? p.text : p.accentInk);
-                newAcc.setBackground(p.rounded(create ? p.accent : p.card, 14, r.act));
-                newAcc.setTextColor(create ? p.accentInk : p.text);
+                // The selected half is filled and the other is the track: a selector you can read at a glance,
+                // rather than two buttons that both look pressable.
+                signIn.setBackground(p.rounded(create ? p.ground : p.accent, 12, r.act));
+                signIn.setTextColor(create ? p.textDim : p.accentInk);
+                newAcc.setBackground(p.rounded(create ? p.accent : p.ground, 12, r.act));
+                newAcc.setTextColor(create ? p.accentInk : p.textDim);
             }
         };
         paint.run();
@@ -149,7 +159,23 @@ final class EntryScreen implements NativeRoot.Screen {
                 }).start();
             }
         });
-        return sc;
+        LinearLayout foot = new LinearLayout(r.act);
+        foot.setOrientation(LinearLayout.VERTICAL);
+        int fp = Palette.dp(r.act, 8);
+        foot.setPadding(pad, fp, pad, fp);
+        foot.addView(err, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        foot.addView(seg, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        foot.addView(go, glp);
+
+        LinearLayout outer = new LinearLayout(r.act);
+        outer.setOrientation(LinearLayout.VERTICAL);
+        outer.addView(sc, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+        outer.addView(foot, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        return outer;
     }
 
     private void show(TextView err, String msg) {
