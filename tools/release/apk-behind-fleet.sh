@@ -259,7 +259,10 @@ while IFS=$'\t' read -r family site label owner reason; do
     # release sat there holding LUCID-1.10.140-release.apk (7,860,473 bytes, release id 494530226), and this
     # reader said NOT MEASURED for the one product it exists to watch. The device gate already proves the
     # pattern (lucid-device-gate.yml: "a draft release is readable only with a token that can see drafts");
-    # apk-behind-site.yml now passes RELEASE_TOKEN here for the same reason.
+    # apk-behind-site.yml now passes RELEASE_TOKEN here for the same reason. The three facts about drafts -
+    # which token sees one, that its bytes are at the asset endpoint and never at a browser URL, and that gh api
+    # prints a 404's error body on stdout - are written out where the next reader will meet them, above the
+    # download step in .github/workflows/lucid-device-gate.yml.
     # gh api PRINTS THE ERROR BODY ON STDOUT for a 404, so an emptiness test is not enough: this reader used
     # to hand {"message":"Not Found",...} to curl as if it were a URL and report "the asset could not be
     # downloaded from <that JSON>", which reads as a broken asset rather than a release the token cannot see.

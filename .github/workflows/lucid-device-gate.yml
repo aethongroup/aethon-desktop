@@ -119,6 +119,18 @@ jobs:
         # sitting right there - so it uses the same token the build's own byte check uses, which does
         # read drafts. Falls back to the workflow token, and then says what it could not read instead
         # of reporting a missing release.
+        #
+        # THREE FACTS ABOUT DRAFTS, because each one cost a day to find (2026-12-23, lucid-android-v1.10.140,
+        # release id 494530226, and the fleet reader that could not see it):
+        #   1. A draft is invisible to a token that cannot see drafts. The workflow token is one; a PAT with
+        #      repo access is not. Reading a draft with the wrong one answers 404 for a release that exists.
+        #   2. A draft's bytes are NOT at a browser URL. releases/download/untagged-<hash>/<name> answers 404
+        #      to everything, with or without a token. The bytes come from the asset endpoint,
+        #      repos/<repo>/releases/assets/<asset id>, with Accept: application/octet-stream. Download by
+        #      asset id, and take the id from repos/<repo>/releases/<release id>.
+        #   3. gh api PRINTS THE ERROR BODY ON STDOUT for a 404, so `apk_url=$(gh api ...)` leaves
+        #      {"message":"Not Found",...} in the variable. Test what came back is a URL, not merely non-empty,
+        #      or the next line hands JSON to curl and the failure reads as a broken asset.
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
         run: |
