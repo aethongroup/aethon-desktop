@@ -1,0 +1,156 @@
+{
+ "_about": "Pairs whose answer is known by hand, so an agreement rule can be scored before it measures anything. same = a German reader would call them equivalent; different = one content word changes the meaning; punctuation = the same sentence with its mark changed.",
+ "source": "NUR de pack, 2026-12-23, with the paraphrases written by hand",
+ "cases": [
+  {
+   "kind": "same",
+   "a": " · In Ihrem Tempo: In den letzten sieben Tagen nichts gelesen",
+   "b": " · Nach Ihrem Tempo: in den vergangenen sieben Tagen nichts gelesen"
+  },
+  {
+   "kind": "same",
+   "a": "Was gerettet wurde, wird bewahrt, und du kannst weitermachen.",
+   "b": "Was gespeichert wurde, bleibt erhalten, und Sie können fortfahren."
+  },
+  {
+   "kind": "same",
+   "a": "604 Seiten als gedruckt, mit tajweed Farben, offline",
+   "b": "604 Seiten wie gedruckt, mit Tajweed-Farben, offline"
+  },
+  {
+   "kind": "same",
+   "a": "Ein Zähler, der offline funktioniert, mit einem Ziel für jeden dhikr",
+   "b": "Ein Zähler, der ohne Netz arbeitet, mit einem Ziel pro Dhikr"
+  },
+  {
+   "kind": "same",
+   "a": "Eine neue Version der App ist fertig.",
+   "b": "Eine neue App-Version ist bereit."
+  },
+  {
+   "kind": "same",
+   "a": "Eine Rezitation wird einmal heruntergeladen und bleibt auf Ihrem Gerät.",
+   "b": "Eine Rezitation lädt einmal herunter und bleibt auf Ihrem Gerät."
+  },
+  {
+   "kind": "same",
+   "a": "Farben kommen aus der veröffentlichten tajweed-Ausgabe, nicht aus dem Urteil. 63 Verse tragen keine Regel und bleiben einfach.",
+   "b": "Die Farben stammen aus der veröffentlichten Tajweed-Ausgabe, nicht aus einer Bewertung. 63 Verse haben keine Regel und bleiben schlicht."
+  },
+  {
+   "kind": "same",
+   "a": "Kompass live - drehen Sie die Spitze des Telefons, bis der Pfeil aufweist",
+   "b": "Kompass live - drehen Sie das Telefon, bis der Pfeil nach oben zeigt"
+  },
+  {
+   "kind": "same",
+   "a": "Zählen wird nur auf diesem Gerät gehalten, und jeder Tag beginnt wieder.",
+   "b": "Die Zählung bleibt nur auf diesem Gerät, und jeden Tag beginnt sie neu."
+  },
+  {
+   "kind": "same",
+   "a": "Das heruntergeladene Audio wird auf diesem Gerät gespeichert. Wiedergabe mit dem Netzwerk aus ist in der installierten App noch nicht bestätigt, daher verspricht diese Zeile es nicht.",
+   "b": "Heruntergeladenes Audio liegt auf diesem Gerät. Ob die Wiedergabe ohne Netz in der installierten App funktioniert, ist noch nicht bestätigt, deshalb verspricht diese Zeile es nicht."
+  },
+  {
+   "kind": "different",
+   "a": " · In Ihrem Tempo: In den letzten sieben Tagen nichts gelesen",
+   "b": " · In Ihrem Tempo: In den letzten sieben Tagen nichts geschrieben"
+  },
+  {
+   "kind": "different",
+   "a": "Was gerettet wurde, wird bewahrt, und du kannst weitermachen.",
+   "b": "Was gelöscht wurde, wird bewahrt, und du kannst weitermachen."
+  },
+  {
+   "kind": "different",
+   "a": "604 Seiten als gedruckt, mit tajweed Farben, offline",
+   "b": "604 Seiten als gescannt, mit tajweed Farben, offline"
+  },
+  {
+   "kind": "different",
+   "a": "Ein Zähler, der offline funktioniert, mit einem Ziel für jeden dhikr",
+   "b": "Ein Zähler, der offline funktioniert, mit einem Fehler für jeden dhikr"
+  },
+  {
+   "kind": "different",
+   "a": "Eine neue Version der App ist fertig.",
+   "b": "Eine alte Version der App ist fertig."
+  },
+  {
+   "kind": "different",
+   "a": "Eine Rezitation wird einmal heruntergeladen und bleibt auf Ihrem Gerät.",
+   "b": "Eine Rezitation wird einmal heruntergeladen und bleibt auf Ihrem Server."
+  },
+  {
+   "kind": "different",
+   "a": "Farben kommen aus der veröffentlichten tajweed-Ausgabe, nicht aus dem Urteil. 63 Verse tragen keine Regel und bleiben einfach.",
+   "b": "Farben kommen aus der veröffentlichten tajweed-Ausgabe, nicht aus dem Urteil. 63 Verse tragen keine Farbe und bleiben einfach."
+  },
+  {
+   "kind": "different",
+   "a": "Kompass live - drehen Sie die Spitze des Telefons, bis der Pfeil aufweist",
+   "b": "Kompass live - drehen Sie die Spitze des Telefons, bis der Balken aufweist"
+  },
+  {
+   "kind": "different",
+   "a": "Zählen wird nur auf diesem Gerät gehalten, und jeder Tag beginnt wieder.",
+   "b": "Zählen wird nur auf diesem Gerät gehalten, und jede Stunde beginnt wieder."
+  },
+  {
+   "kind": "different",
+   "a": "Das heruntergeladene Audio wird auf diesem Gerät gespeichert. Wiedergabe mit dem Netzwerk aus ist in der installierten App noch nicht bestätigt, daher verspricht diese Zeile es nicht.",
+   "b": "Das heruntergeladene Audio wird auf diesem Gerät gespeichert. Wiedergabe mit dem Netzwerk aus ist in der installierten App noch nicht bestätigt, daher verspricht diese Seite es nicht."
+  },
+  {
+   "kind": "punctuation",
+   "a": " · In Ihrem Tempo: In den letzten sieben Tagen nichts gelesen",
+   "b": "· In Ihrem Tempo: In den letzten sieben Tagen nichts gelesen"
+  },
+  {
+   "kind": "punctuation",
+   "a": "Was gerettet wurde, wird bewahrt, und du kannst weitermachen.",
+   "b": "Was gerettet wurde, wird bewahrt, und du kannst weitermachen"
+  },
+  {
+   "kind": "punctuation",
+   "a": "604 Seiten als gedruckt, mit tajweed Farben, offline",
+   "b": "604 Seiten als gedruckt, mit tajweed Farben, offline"
+  },
+  {
+   "kind": "punctuation",
+   "a": "Ein Zähler, der offline funktioniert, mit einem Ziel für jeden dhikr",
+   "b": "Ein Zähler, der offline funktioniert, mit einem Ziel für jeden dhikr"
+  },
+  {
+   "kind": "punctuation",
+   "a": "Eine neue Version der App ist fertig.",
+   "b": "Eine neue Version der App ist fertig"
+  },
+  {
+   "kind": "punctuation",
+   "a": "Eine Rezitation wird einmal heruntergeladen und bleibt auf Ihrem Gerät.",
+   "b": "Eine Rezitation wird einmal heruntergeladen und bleibt auf Ihrem Gerät"
+  },
+  {
+   "kind": "punctuation",
+   "a": "Farben kommen aus der veröffentlichten tajweed-Ausgabe, nicht aus dem Urteil. 63 Verse tragen keine Regel und bleiben einfach.",
+   "b": "Farben kommen aus der veröffentlichten tajweed-Ausgabe, nicht aus dem Urteil. 63 Verse tragen keine Regel und bleiben einfach"
+  },
+  {
+   "kind": "punctuation",
+   "a": "Kompass live - drehen Sie die Spitze des Telefons, bis der Pfeil aufweist",
+   "b": "Kompass live - drehen Sie die Spitze des Telefons, bis der Pfeil aufweist"
+  },
+  {
+   "kind": "punctuation",
+   "a": "Zählen wird nur auf diesem Gerät gehalten, und jeder Tag beginnt wieder.",
+   "b": "Zählen wird nur auf diesem Gerät gehalten, und jeder Tag beginnt wieder"
+  },
+  {
+   "kind": "punctuation",
+   "a": "Das heruntergeladene Audio wird auf diesem Gerät gespeichert. Wiedergabe mit dem Netzwerk aus ist in der installierten App noch nicht bestätigt, daher verspricht diese Zeile es nicht.",
+   "b": "Das heruntergeladene Audio wird auf diesem Gerät gespeichert. Wiedergabe mit dem Netzwerk aus ist in der installierten App noch nicht bestätigt, daher verspricht diese Zeile es nicht"
+  }
+ ]
+}

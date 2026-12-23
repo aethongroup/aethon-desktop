@@ -4,6 +4,7 @@ import { spawnSync } from 'child_process';
 import { check as fragmentCheck, shape as shapeCheck } from './i18n_fragment_lint.mjs';
 import { resolveRoute } from './i18n_route.mjs';
 import { verdict as proofVerdict, senseWords } from './i18n_roundtrip_prover.mjs';
+import { contentWords, agreeInMeaning } from './i18n_meaning.mjs';
 import { spend, LEDGER, LEDGER_IS_FLEET } from './ai-spend.mjs';
 import { fillRefusal } from './i18n_plural_forms.mjs';
 import { pathToFileURL } from 'node:url';
@@ -131,22 +132,6 @@ function restoreShape(source, value) {
   if (srcMark && !valMark) core += srcMark;
   const out = lead + core + trail;
   return out === value ? null : out;
-}
-/* AGREEMENT IS A FACT ABOUT MEANING, NOT ABOUT BYTES. Two German renderings of a UI label differ legitimately all
-   the time - "Die Quelle:" against "Quelle", "Der Koran: Vers" against "Koran: Vers" - and an equality test
-   rejects every one of them, which keeps a pack English and teaches nobody anything. So the test drops what a
-   label varies on (definite and indefinite articles, punctuation, word order) and compares the content words as a
-   set. What it still catches is the case this exists for: "Rektoren und Quellen" against "Rezitatoren und Quellen"
-   differ by a content word, and that is a disagreement for a person, not a coin flip. Stated limit: two renderings
-   that are wrong in the SAME way agree, so this is a second opinion and not a proof of correctness. */
-const ARTICLES = new Set(['der', 'die', 'das', 'den', 'dem', 'des', 'ein', 'eine', 'einen', 'einem', 'einer', 'eines']);
-export function contentWords(s) {
-  return new Set(String(s).toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter((w) => w && !ARTICLES.has(w)));
-}
-export function agreeInMeaning(a, b) {
-  const A = contentWords(a), B = contentWords(b);
-  if (!A.size || !B.size) return false;
-  return A.size === B.size && [...A].every((w) => B.has(w));
 }
 /* THE OTHER ROUTE, ONE CALL FOR THE WHOLE BATCH. Asking per cell made a second reader cost one invocation per
    label, which is exactly the shape the door's subrequest cap punishes: measured 2026-12-23, a 40-cell batch cost
