@@ -526,10 +526,14 @@ jobs:
         with:
           ref: ${{ github.sha }}
       - name: The page and the APK name the same version, or the difference has a name
-        # A WARNING, NOT A FAILURE, and the reason is the clock: the cut this deploy dispatches publishes about
-        # fifteen minutes later, so inside one deploy cycle the pointer is legitimately behind. What must never
-        # happen again is the gap going unnamed - on 2026-12-23 the page said 1.5.146 and offered an APK carrying
-        # 1.5.141's page, five cuts behind, and no line anywhere said so. This line says so, with both numbers.
+        # A WARNING FOR ONE HOUR, A FAILURE AFTER IT. The cut this deploy dispatches publishes about fifteen
+        # minutes later, so inside one deploy cycle the pointer is legitimately behind and a hard failure here
+        # would red a deploy that landed. But a warning that stays a warning forever is what let the gap live: on
+        # 2026-12-23 the page said 1.5.146 and offered an APK carrying 1.5.141's page, five cuts behind, and no
+        # line anywhere said so. So the check reads the age of the gap from the commit that set the page's
+        # version - git already remembers it, so nothing has to be stored - warns with the minutes while it is
+        # under the limit, and fails with the minutes once it is over. Exit 3 is could-not-run: the served
+        # document could not be read, which is not evidence about the pointer.
         if: always() && needs.deploy.outputs.held != '1' && needs.deploy.outputs.superseded != '1'
         shell: bash
         run: |
@@ -537,10 +541,11 @@ jobs:
           node tools/release/check-apk-pointer.mjs --self-test || { echo "::error::the pointer check's own cases do not hold, so its verdict about the page means nothing"; exit 1; }
           out=$(node tools/release/check-apk-pointer.mjs 2>&1); rc=$?
           echo "$out"
-          [ "$rc" -eq 0 ] && exit 0
-          [ "$rc" -eq 3 ] && { echo "::warning::$out"; exit 0; }
-          echo "::warning::$out"
-          exit 0
+          case "$rc" in
+            0) exit 0 ;;
+            3) echo "::warning::$out"; exit 0 ;;
+            *) echo "::error::$out"; exit "$rc" ;;
+          esac
 
       - name: Read the live origin back
         # A separate job, so its verdict is its own: the deploy job is green because the upload and the
