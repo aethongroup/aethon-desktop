@@ -157,6 +157,18 @@ jobs:
             echo "the device resolves $ACT"
             adb shell am start -n "$ACT" --es base http://10.0.2.2:8100
             sleep 4
+            # A SHOT IS ONLY EVIDENCE IF THE APP IS IN FRONT. Measured 2026-12-23 on run 51332070546: 1c-door-retry
+            # was the launcher, not the app - the package had gone to the background (or been killed) between taps,
+            # and every tap after that went to the launcher while the frames kept being taken. So the focus is
+            # read before each frame and the app is brought back if it is not the one in front; the line it prints
+            # says which of the two happened.
+            ensure_app() {
+              F=$(adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus" | head -1)
+              case "$F" in
+                *com.alhayat.room*) echo "in front: the app" ;;
+                *) echo "NOT IN FRONT: ${F:-nothing} - relaunching the app"; adb shell am start -n "$ACT" --es base http://10.0.2.2:8100 >/dev/null 2>&1; sleep 3 ;;
+              esac
+            }
             # The account screen: the name and the PIN are labelled by their content description, so the
             # harness finds them the way a screen reader would.
             python3 tools/android/tap-text.py "field:name" || echo "note: no \"field:name\" on this screen - the frame beside this line shows what was"
@@ -175,6 +187,7 @@ jobs:
             # whole above it, and the action above that. This is the frame the inset and the scroll exist for,
             # so it is taken at the moment they are supposed to be doing their work, not after.
             sleep 2
+            ensure_app
             adb exec-out screencap -p > frames/1b-keyboard.png
             # The app follows the device locale, and the emulator is English: measured 2026-12-23 on run
             # 51290281643, where every Arabic label missed and five frames were the same entry screen.
@@ -199,6 +212,7 @@ jobs:
             # Take the screen whatever it is before asking for the next label: on run 49637754243 the harness
             # went looking for the subjects label and found nothing, and with no frame of the moment after the
             # create tap there was no way to tell a refused account from a screen that never moved.
+            ensure_app
             adb exec-out screencap -p > frames/1-after-create.png
             # ONE MORE TRY AT THE DOOR, BECAUSE THE WIDE PANEL DOES NOT ALWAYS TAKE THE MODE SWITCH. Measured on
             # runs 51316429239 and 51319354321: the wide leg tapped New account, pressed Enter the room, and the
@@ -212,6 +226,7 @@ jobs:
             sleep 1
             python3 tools/android/tap-text.py "ادخل الغرفة" || python3 tools/android/tap-text.py "Enter the room" || true
             sleep 4
+            ensure_app
             adb exec-out screencap -p > frames/1c-door-retry.png
             timeout 60 adb logcat -d > frames/logcat-after-create.txt || true
             # THE HEADER IS ON THE ROOMS SCREEN, SO THE HEADER IS PHOTOGRAPHED THERE. Measured 2026-12-23 on
@@ -220,11 +235,13 @@ jobs:
             # never there to press. The wash is what the owner is choosing between; it is photographed on the
             # screen that carries it, six accents and both themes, before anything navigates away.
             for i in 1 2 3 4 5 6; do
+              ensure_app
               adb exec-out screencap -p > "frames/2c-accent-$i.png"
               sleep 9
             done
             python3 tools/android/tap-text.py "theme-toggle light" || echo "note: no theme toggle on this screen - the frame beside this line shows what was"
             sleep 2
+            ensure_app
             adb exec-out screencap -p > frames/2b-rooms-night.png
             python3 tools/android/tap-text.py "theme-toggle dark" || echo "note: no theme toggle back on this screen - the frame beside this line shows what was"
             sleep 1
@@ -232,11 +249,13 @@ jobs:
             # rooms screen: the subjects list and a lesson inside it.
             python3 tools/android/tap-text.py "دروس الغرفة" || python3 tools/android/tap-text.py "Room lessons" || echo "note: neither \"دروس الغرفة\" nor \"Room lessons\" is on this screen - the frame beside this line shows what was"
             sleep 2
+            ensure_app
             adb exec-out screencap -p > frames/2-lesson.png
             python3 tools/android/tap-text.py "Hello" || echo "note: no \"Hello\" on this screen - the frame beside this line shows what was"
             sleep 1
             python3 tools/android/tap-text.py "am" || echo "note: no \"am\" on this screen - the frame beside this line shows what was"
             sleep 1
+            ensure_app
             adb exec-out screencap -p > frames/3-exercise-marked.png
             # BACK TO THE ROOMS SCREEN FOR THE DAY AND NIGHT PAIR. These two used to be named for a settings
             # screen the app does not have: the theme and language switches are the two chips on the rooms
@@ -244,9 +263,11 @@ jobs:
             # drive happened to be on. They are the rooms screen in both themes, named for what they are.
             python3 tools/android/tap-text.py "رجوع" || python3 tools/android/tap-text.py "Back" || echo "note: no \"رجوع\"/\"Back\" on this screen - the frame beside this line shows what was"
             sleep 2
+            ensure_app
             adb exec-out screencap -p > frames/4-rooms-day.png
             python3 tools/android/tap-text.py "theme-toggle light" || echo "note: no theme toggle on this screen - the frame beside this line shows what was"
             sleep 2
+            ensure_app
             adb exec-out screencap -p > frames/5-rooms-night.png
             ls -l frames
             # what the app itself says happened, so the frames have a log beside them
