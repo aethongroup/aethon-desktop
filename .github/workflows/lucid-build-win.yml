@@ -329,7 +329,13 @@ jobs:
           # compares the site against nothing.
           WEBV=$(grep -oE 'const C = "[^"]+"' /tmp/p/www/sw.js | cut -d'"' -f2)
           test -n "$WEBV" || { echo "FAIL: the payload has no sw.js cache version to compare the site against"; exit 1; }
-          node tools/release/health-gate.mjs --url https://lucid-aethon.pages.dev --expect "$WEBV" --require-ok --wait 60
+          # 0 measured and right, 1 measured and wrong, 3 could not measure - and 3 is not the same
+          # verdict as 1: it says the host answered /api/* with an HTML page, which is what a
+          # deployment with no Functions bundle does, so the app was never measured. gate-exit.sh
+          # translates the three into three different annotations, and keeps 3 red.
+          rc=0; node tools/release/health-gate.mjs --url https://lucid-aethon.pages.dev --expect "$WEBV" --require-ok --wait 60 > /tmp/health-gate.txt 2>&1 || rc=$?
+          cat /tmp/health-gate.txt
+          bash tools/release/gate-exit.sh "the live site reports the build this cut ships" "$rc" /tmp/health-gate.txt || exit $?
       - name: The release carries the first-install probe's own log
         # A release that says "twenty first installs passed" without the log beside it asks a reader to sign in
         # and take it on trust, and a run that expires takes the evidence with it. This is the asset name the

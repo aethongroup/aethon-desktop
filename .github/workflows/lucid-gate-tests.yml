@@ -243,6 +243,14 @@ jobs:
       - name: Every refusal in the in-app update discovery fires, with the sentence it prints
         if: ${{ !cancelled() }}
         run: bash tools/release/in-app-update-discover.sh --selftest
+      # The health gate reported "answered 404 with <!doctype html>" as a product failure on LUCID's
+      # 1.10.142 linux leg after every packaging check in it had passed, because a host serving assets
+      # with no Functions bundle looks exactly like a site serving the wrong build from outside. Six
+      # shapes a real host has answered, one per branch, plus the sentence: a 3 that does not say what
+      # was not measured reads as a failure of the app at 2am.
+      - name: The health gate tells a missing Functions bundle from a site serving the wrong build
+        if: ${{ !cancelled() }}
+        run: node tools/release/health-gate.mjs --self-test
       - name: A baseline with no updater in it is refused, and one with an updater is not
         if: ${{ !cancelled() }}
         # Run 49351989930 pointed the update proof at 1.10.38, which was built before any updater existed in
