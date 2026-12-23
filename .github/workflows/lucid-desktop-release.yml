@@ -137,7 +137,11 @@ jobs:
     concurrency:
       group: release-body-lucid
       cancel-in-progress: false
-    timeout-minutes: 20
+    # 50, not 20. This job now waits for a feed generation, and a generation is a release listing over every
+    # family plus a deploy: measured today, one was still running twenty minutes after the release event asked
+    # for it. The steps inside carry their own timeouts (30 for the generation wait, 12 for the announce), so
+    # this is the ceiling above both, not the thing that decides.
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
       # Before the release is judged, the tree is: a family that has converted must not have grown a second
@@ -258,6 +262,50 @@ jobs:
       # leg waited 900s for a release it had not published and went red, and the publisher, which needs
       # every leg, never ran. A leg builds and reports; this job publishes and announces; nothing else
       # claims shipped.
+      # A PUBLISH MUST CAUSE THE GENERATION, NOT ONLY WAIT FOR IT. The download document is generated from the
+      # release list, and the generation that ran before this release does not know it exists: on 2026-12-23 the
+      # live document read "generated 09:35:12Z" while this release's exe was uploaded at 09:38:34Z, and its own
+      # freshness claim (generated + 90 minutes) called it fresh. The announce step then waited five minutes on
+      # a document nothing had been asked to rewrite, which can only ever time out. So this step makes sure a
+      # generation exists after the publish and waits for THAT ONE to finish before the announce reads anything.
+      - name: A feed generation exists for this release, and this job waits for it
+        timeout-minutes: 30
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          TAG: ${{ inputs.tag }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -uo pipefail
+          WF=downloads-page.yml
+          # The release event asks for a generation by itself, and when it does that run is the one to wait on.
+          # A dispatch is the fallback for the case where no run was created - and the reason it is a fallback
+          # and not the first move: two generations for one publish is two deploys of the same document.
+          RUN=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "$WF" --event release --limit 5 \
+                  --json databaseId,createdAt,status -q '.[0].databaseId // empty' 2>/dev/null || true)
+          if [ -z "$RUN" ]; then
+            echo "no generation was created by the release event, so this job asks for one"
+            gh workflow run "$WF" --repo "$GITHUB_REPOSITORY" --ref main \
+              || { echo "NOT SERVED: no generation exists for $TAG and this job could not ask for one. The release is public; the routes are not measured."; exit 1; }
+            sleep 10
+            RUN=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "$WF" --limit 1 --json databaseId -q '.[0].databaseId // empty')
+          fi
+          [ -n "$RUN" ] || { echo "NOT SERVED: no generation of the download document could be identified, so whether $TAG is in it is not measured."; exit 1; }
+          echo "waiting for generation run $RUN to finish before anything claims a route serves $TAG"
+          deadline=$(( $(date +%s) + 1740 ))
+          while :; do
+            S=$(gh run view "$RUN" --repo "$GITHUB_REPOSITORY" --json status,conclusion -q '.status+" "+(.conclusion // "")' 2>/dev/null || echo "unknown ")
+            case "$S" in
+              completed*) break ;;
+            esac
+            [ "$(date +%s)" -lt "$deadline" ] || { echo "NOT SERVED: generation run $RUN had not finished after 29 minutes. The release is public and nothing here claims a route serves it."; exit 1; }
+            sleep 30
+          done
+          if [ "${S#completed }" != "success" ]; then
+            echo "NOT SERVED: generation run $RUN finished '${S#completed }', so the download document was not rewritten from this release. The release is public; the routes are still on the previous build."
+            exit 1
+          fi
+          echo "generation run $RUN finished success"
+
       - name: "Announce: the feed names this version, or this is not shipped"
         # A STEP THAT CAN BE CANCELLED IS NOT A GATE. On 2026-12-23 this step was cancelled by this job's own
         # 20-minute timeout while it waited five minutes each for linux, windows and mac - and mac is the one
