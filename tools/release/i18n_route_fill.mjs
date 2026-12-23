@@ -7,7 +7,7 @@ import { verdict as proofVerdict, senseWords } from './i18n_roundtrip_prover.mjs
 import { contentWords, agreeInMeaning } from './i18n_meaning.mjs';
 import { spend, LEDGER, LEDGER_IS_FLEET } from './ai-spend.mjs';
 import { fillRefusal } from './i18n_plural_forms.mjs';
-import { pathToFileURL } from 'node:url';
+import { pathToFileURL, fileURLToPath } from 'node:url';
 import { refusalSentence, classifyRefusal } from './door-refusal.mjs';
 
 /* THIS FILE'S SELF-TEST RUNS ONLY WHEN THIS FILE IS THE PROGRAM.
@@ -232,6 +232,34 @@ function nextBatchSize(size, answered) {
    queue ends up disagreeing with its guard. The defect they exist for: ORBIT's keys are identifiers, the batch sent
    the key itself as the string to translate, and 87 cells came back as the key answered in the target language
    ("s3_reset_q weergawe") while every shape check passed. */
+/* A NAME ON THE LIST, NOT EVERY RUN OF CAPITALS. A product name inside a string stays Latin: the short-label
+   guard fails a value that lost it, so a fill that drops CORTEX is a wrong value however well it reads.
+   Brand-bearing keys are not skipped - that would leave whole locales English - they are translated and then
+   checked for the name.
+   THE RULE USED TO BE "any run of three or more capitals in the source must appear unchanged in the answer",
+   which reads a time-zone abbreviation as a brand. Measured 2026-12-23: PRISM's Arabic cell "Auto captions have
+   reached today's free limit ... resets at midnight UTC ..." was kept English as "1 x brand" because the answer
+   rendered UTC in Arabic, and no answer that rendered it could ever have been written - a real gap made
+   permanently unfillable by a rule about capitals. The names are the ones in
+   tools/release/i18n-invariant-tokens.json: the same list orion-web's check-tree reads, and the one
+   tools/release/brand-terms-parity.mjs holds the two copies together with. A run of capitals that is not on
+   that list is just capitals.
+   A list that cannot be read falls back to the old rule and says so: refusing too much is the safe direction,
+   silently refusing nothing is not. */
+const BRAND_LIST = (() => {
+  const p = fileURLToPath(new URL('./i18n-invariant-tokens.json', import.meta.url));
+  try {
+    const t = JSON.parse(fs.readFileSync(p, 'utf8')).tokens;
+    if (Array.isArray(t) && t.length) return t.filter((x) => typeof x === 'string' && x.trim().length > 1);
+    console.error('WARNING: ' + p + ' carries no tokens, so every run of capitals is treated as a brand name again');
+  } catch (e) {
+    console.error('WARNING: ' + p + ' could not be read (' + (e && e.message) + '), so every run of capitals is treated as a brand name again');
+  }
+  return null;
+})();
+const brandCheck = (k, out) => (BRAND_LIST
+  ? BRAND_LIST.some((b) => k.includes(b) && !out.includes(b))
+  : (k.match(/[A-Z]{3,}/g) || []).some((b) => !out.includes(b)));
 if ((IS_PROGRAM && WANTS_SELF_TEST)) {
   const bad = []; const ok = (c, m) => { if (!c) bad.push(m); };
   ok(admit('No iOS build yet - see all platforms', 'x', 'see all platforms').state === 'drift', 'a lost half must keep the English');
@@ -270,6 +298,17 @@ if ((IS_PROGRAM && WANTS_SELF_TEST)) {
   ok(poolRefusalFrom(200, { results: [{ rejected: 'model_error', message: 'invalid data for language' }, { rejected: 'model_error', message: 'invalid data for language' }] }) === null,
     'a model error that does not name the allocation must not stop the run: it is a per-cell cause, not the day');
   ok(poolRefusalFrom(200, { results: [{ out: 'Hola' }] }) === null, 'an answered batch must not stop the run');
+  /* THE BRAND RULE IS THE LIST, NOT THE CAPITALS. Proved on the cell that made it a defect and on the names it
+     is actually for, so a rule that stops protecting CORTEX fails here rather than in a pack. */
+  ok(BRAND_LIST && BRAND_LIST.length >= 20, 'the brand list is read from tools/release/i18n-invariant-tokens.json, not guessed from capitals');
+  ok(brandCheck('Auto captions have reached today\'s free limit. They come back when it resets at midnight UTC. Your audio and captions were not changed.',
+    'ترجمات تلقائية: تم بلوغ الحد المجاني اليومي، ويعود عند منتصف الليل بالتوقيت العالمي. لم يتغير شيء.' ) === false,
+    'a run of capitals that is not a name (UTC) must not make a cell unfillable');
+  ok(brandCheck('Reset ORBIT and erase everything?', 'ORBIT zurücksetzen und alles löschen?') === false, 'an answer that keeps the name passes');
+  ok(brandCheck('Reset ORBIT and erase everything?', 'Alles zurücksetzen und löschen?') === true, 'an answer that drops the name is refused');
+  ok(brandCheck('Open CORTEX', 'CORTEX öffnen') === false, 'a name at the start of a short label passes');
+  ok(brandCheck('A product of DATUM TECHNOLOGY GROUP', 'DATUM TECHNOLOGY GROUP ürünü') === false, 'a compound name kept in full passes');
+  ok(brandCheck('Sync with Google Drive', 'Google Drive ile eşitle') === false, 'a name that is not on the list is not required to survive');
   /* The shape rule, proved on the cells it exists for. */
   ok(shapeCheck(' days', 'Tage') === 'leading-space-lost', 'a fragment that loses its leading space is refused, because the app concatenates it');
   ok(shapeCheck(' days', ' Tage') === null, 'a fragment that keeps its leading space passes');
@@ -503,10 +542,6 @@ if (skipFile) console.log('skip-file: ' + skipFile + ' (added to the record\'s o
 else if (provFile) console.log('no --skip-file: refusals come from the record at ' + provFile + ', so a code that clears on its own is asked again and one that does not waits for the day to turn');
 else console.log('no --skip-file and no --provenance file: every key the route refuses is asked again this run');
 const skip = new Set(skipFile ? JSON.parse(fs.readFileSync(skipFile, 'utf8')) : []);
-/* A product name inside a string stays Latin: the short-label guard fails a value that lost it, so a fill
-   that drops CORTEX is a wrong value however well it reads. Brand-bearing keys are not skipped - that
-   would leave whole locales English - they are translated and then checked for the name. */
-const brandCheck = (k, out) => { for (const b of k.match(/[A-Z]{3,}/g) || []) if (!out.includes(b)) return true; return false; };
 const refuses = (k, out) => k.length < 2 || !/[A-Za-z]/.test(k) || (k.length <= 3 && out.length > Math.max(6, k.length * 3));
 /* A count string is not one cell to fill. Filled on its own it produces a value that is right for the number
    in it and wrong for every other number the language distinguishes, and neither a key count nor a
