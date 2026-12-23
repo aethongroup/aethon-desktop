@@ -1,70 +1,141 @@
 /* ------------------------------------------------------------------ the button
  *
- * Treatment 5, التدرّج - the gradient button he picked in Al-Hayat Room. The reference is that shipped
- * implementation, not a description of it: alhayat-room/app/styles.css, the [data-btns="5"] block, whose
- * own comment reads "treatment 5 (his pick): mint-to-teal gradient with a drop shadow. Same shape, same
- * shadow depth and the same press everywhere; disabled loses the shadow."
+ * Treatment 6, الزجاج المصبوب - poured glass. His words: "6 بس زجاجي", then "يكون زجاجي".
+ * The body of the button is glass: the surface behind it comes through the button, blurred, with a
+ * band of light inside the top and a lit rim along the bottom edge. Not a solid fill with a
+ * highlight painted on it. If a frame reads as a coloured pill with a sheen, it is the wrong thing.
  *
- * What comes across is what he named: the gradient, its depth, the pressed state and the disabled state.
- *   gradient   135deg, the accent itself to a deep stop (there: hsl(h 70% 62%) -> hsl(h+24 66% 44%),
- *              so the light end of the button is the accent, not a highlight above it)
- *   depth      0 8px 20px of the accent itself, not of black (there: hsl(h 65% 38% / .45))
- *   pressed    the control darkens one step, moves down 3px, and the shadow shrinks to 0 2px 6px
- *   disabled   no gradient, no shadow, no movement: a flat glass ground and a hairline edge
+ * How the glass is made, and why each piece is here:
+ *   body        a very low alpha white over whatever is behind, so the surface still shows through
+ *   refraction  backdrop-filter blur + a little saturation, the same trick the cards on this screen
+ *               already use, so the button behaves like the glass around it instead of a flat tint
+ *   the band    one white stop inside the top 13%, then nothing until 56%: light entering the top of
+ *               a poured block, which is what reads as thickness rather than as a colour
+ *   the rim     a lit bottom edge (inset 0 -1px): the light comes out the far side
+ *   the cast    one shadow under it, so it sits on the surface instead of floating over it
  *
- * What does not come across is Al-Hayat's mint. Both stops are this theme's own accent: --accent for the
- * light end and --accent-lo, the same accent at 71% of its lightness, for the deep end - which is the ratio
- * Al-Hayat's own two stops have (62% -> 44%). FERRY keeps FERRY's palette, and every look it already has
- * keeps its own accent through those two tokens: there is one --accent-lo beside every --accent.
+ * The accent is no longer painted into the body. The glass is the same on every button and the
+ * accent marks what a button *is*: a ring on the chosen pill, a ring on the primary action. That
+ * keeps the accent colour where it was and keeps the body see-through, which is the point.
  *
- * The radius stays FERRY's. He named the gradient, the depth and the states; the shape of a FERRY button
- * is part of the screen he already picked, so it is not restyled here.
+ * Pressed keeps the Lift rule that is already system-wide here: down 3px, the cast shadow pulled in.
+ * Disabled keeps no shadow, no movement, flatter glass.
  *
- * Not on the two choice tiles on the landing screen. He named the button treatment, and those tiles are
- * the screen's structure rather than an action: his rule is that a look he already chose stays until he
- * changes it, and two gold slabs is a different landing screen. The action buttons keep it everywhere,
- * including the files step, which is where a person presses something.
+ * Scope: the action buttons on both screens - the three action pills (.sf-pill), the primary button
+ * in the steps (.btn:not(.ghost)), the mix screen's actions (.mx-act) and the phone primary
+ * (.ph-btn-primary). The icon buttons, the segment tabs and the ghost buttons are not actions in
+ * that sense and keep their own shape: he named the button treatment, not every control.
  *
- * Loaded last, after mix.css, because these are one treatment applied across the screens that were
- * written by two different stylesheets and it must win over both without repeating itself in each.
+ * Theme tokens: soft.css keeps light as the base and dark behind [data-theme="dark"], so these do
+ * the same. Load order matters - buttons.css is linked before soft.css, so the sf-pill rules carry
+ * an html prefix to land after soft.css's own.
  */
+html {
+  --pg-glass: rgba(240, 247, 250, .34);
+  --pg-glass-2: rgba(240, 247, 250, .46);
+  --pg-top: rgba(255, 255, 255, .98);
+  --pg-bottom: rgba(255, 255, 255, .80);
+  --pg-edge: rgba(255, 255, 255, .95);
+  --pg-hair: rgba(12, 58, 70, .08);
+  --pg-cast: rgba(14, 56, 66, .20);
+  --pg-cast-2: rgba(14, 56, 66, .14);
+}
+html[data-theme="dark"] {
+  --pg-glass: rgba(24, 40, 52, .22);
+  --pg-glass-2: rgba(28, 46, 60, .34);
+  --pg-top: rgba(255, 255, 255, .50);
+  --pg-bottom: rgba(255, 255, 255, .28);
+  --pg-edge: rgba(255, 255, 255, .34);
+  --pg-hair: rgba(0, 0, 0, .22);
+  --pg-cast: rgba(0, 0, 0, .42);
+  --pg-cast-2: rgba(0, 0, 0, .30);
+}
 
 .btn:not(.ghost),
 .mx-act,
+.ph-btn-primary,
+html .sf-act,
+html .sf-pill {
+  background:
+    linear-gradient(180deg,
+      var(--pg-top) 0,
+      rgba(255, 255, 255, 0) 14%),
+    var(--pg-glass);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  backdrop-filter: blur(14px) saturate(160%);
+  border: 1px solid var(--pg-edge);
+  color: var(--ink);
+  box-shadow:
+    0 0 0 1px var(--pg-hair),
+    0 10px 24px var(--pg-cast),
+    inset 0 1px 0 var(--pg-top),
+    inset 0 -1px 0 var(--pg-bottom);
+  transition: transform .09s ease, box-shadow .09s ease, background-color .09s ease;
+}
+html .sf-pill { color: var(--sf-ink); }
+
+/* the accent marks the control, it does not fill it */
+.btn:not(.ghost),
+.mx-act,
 .ph-btn-primary {
-  background: linear-gradient(135deg, var(--accent), var(--accent-lo));
-  color: var(--on-accent);
-  border-color: transparent;
-  box-shadow: 0 8px 20px var(--accent-line);
-  transition: transform .09s ease, box-shadow .09s ease, background .09s ease;
+  box-shadow:
+    0 0 0 1px var(--accent),
+    0 10px 24px var(--pg-cast),
+    0 6px 18px -6px var(--accent-line),
+    inset 0 1px 0 var(--pg-top),
+    inset 0 -1px 0 var(--pg-bottom);
+}
+html .sf-pill.is-on {
+  background:
+    linear-gradient(180deg,
+      var(--pg-top) 0,
+      rgba(255, 255, 255, 0) 14%),
+    var(--pg-glass-2);
+  border-color: var(--sf-accent);
+  color: var(--sf-ink);
+  box-shadow:
+    0 0 0 1px var(--sf-accent),
+    0 10px 24px var(--pg-cast),
+    0 6px 18px -6px var(--sf-accent-soft),
+    inset 0 1px 0 var(--pg-top),
+    inset 0 -1px 0 var(--pg-bottom);
 }
 
-/* the press: the same control, one step darker, down 3px, shadow pulled in. Al-Hayat's pressed state is
- * the same gradient with both stops 8 lighter than the resting ones; brightness(.9) on the whole control
- * is the same step with no third colour to keep in step across twenty palettes. */
+/* pressed: the Lift rule, down 3px and the cast shadow goes */
 .btn:not(.ghost):active,
 .mx-act:active,
-.ph-btn-primary:active {
+.ph-btn-primary:active,
+html .sf-pill:active {
   transform: translateY(3px);
-  filter: brightness(.9);
-  box-shadow: 0 2px 6px var(--accent-line);
+  filter: none;
+  box-shadow: 0 2px 6px var(--pg-cast-2), inset 0 1px 0 var(--pg-top);
 }
 
-/* disabled loses the shadow, the gradient and the movement */
+/* disabled: no cast shadow, no movement, flatter glass */
 .btn:not(.ghost):disabled,
 .mx-act:disabled,
 .ph-btn-primary:disabled {
-  background: var(--glass-2);
+  background: var(--pg-glass);
   color: var(--ink-dim);
   border-color: var(--glass-line);
   box-shadow: none;
   transform: none;
 }
 
-/* What sits on the gradient has to be readable on it: these carry their own colours for the glass
- * ground they used to have, and an accent-coloured label on an accent-coloured button is a button with
- * no label. */
+/* the phone's sticky pill bar carries a card-coloured fade so rows do not run into the buttons.
+ * With a glass button that fade becomes the thing you see through the glass instead of the app, so
+ * it is cut back to a soft fade that still separates the bar from the rows underneath. */
+@media (max-width: 700px) {
+  /* the surface is behind the buttons now, so the bar is not painted at all: a card-coloured veil
+   * would be the thing you see through the glass, and its edge shows as a band above the first card.
+   * The buttons carry their own shadow and sit over whatever scrolls under them. */
+  html .sf-pills {
+    background: none;
+  }
+}
+
+/* what sits on the glass keeps the screen's ink, not the on-accent colour a filled button needed */
 .mx-act .mx-act-label,
 .mx-act .mx-shape {
-  color: var(--on-accent);
+  color: inherit;
 }
