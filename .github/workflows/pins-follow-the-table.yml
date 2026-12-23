@@ -1,0 +1,64 @@
+name: Pins follow the table
+# Nothing moved the consumer pins. tools/ci/pin-freshness.py reads each consumer's pin and fails when the
+# pin's table is older than the one main publishes - and it only reports. So every change to
+# tools/release/products.json left every consumer behind until a person moved it, and on 2026-12-23 three
+# products were behind in the same hour (eon and forge on pin-freshness, REDLINE's row behind a release).
+# A report-only check was never going to hold a fleet whose table moves every few minutes.
+#
+# This job is the writer: on a push that changes the table, every consumer's pin moves to that commit, and
+# the run names every repository it wrote. A repository that refuses stops the run, because half a fleet
+# moved is worse than none - the next reader cannot tell which half.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'tools/release/products.json'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  # One writer at a time: two table commits a minute apart must not race the same consumer file.
+  group: pins-follow-the-table
+  cancel-in-progress: false
+jobs:
+  pins:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: The tree is the commit this run was created for
+        shell: bash
+        run: |
+          set -euo pipefail
+          HEAD_SHA=$(git rev-parse HEAD) || { echo "COULD-NOT-RUN: the tree's commit could not be read, so whether this is the commit the run was created for was not measured"; exit 3; }
+          if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
+            echo "::error::FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            exit 1
+          fi
+          echo "pinning every consumer to $GITHUB_SHA"
+      # The fixtures come first, so the writer is seen refusing before it is trusted to write: a pin regex
+      # that matches nothing is COULD-NOT-RUN, a file that pins twice is refused, a file already at the
+      # commit is left alone.
+      - name: The writer's own cases
+        run: node tools/release/write-consumer-pins.mjs --self-test
+      - name: Move every consumer pin to the commit that changed the table
+        env:
+          PINS_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${PINS_TOKEN:-}" ]; then
+            echo "COULD-NOT-RUN: RELEASE_TOKEN is empty, so no consumer pin could be read or written. Nothing was measured."
+            exit 3
+          fi
+          node tools/release/write-consumer-pins.mjs --sha "$GITHUB_SHA" --token-env PINS_TOKEN
+      # The report-only check agrees with the writer, in the same run. A writer that says it wrote and a
+      # reader that still sees the old pin is the one state neither alone can catch.
+      - name: pin-freshness agrees afterwards
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: python3 tools/ci/pin-freshness.py
