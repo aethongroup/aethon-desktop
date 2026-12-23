@@ -62,3 +62,24 @@ stamps - rather than shipping a package that shows what the deployment has alrea
 
 This is the same shape as the cache-buster rule in `gate-lessons.md`: a document read once, immediately after the
 write it judges, is a coin flip reported as a fact. The verification owns the wait.
+
+## A parity check compares the document, after undoing the rewrites the cut applies on purpose
+
+Corrected 2026-12-23, same night as the section above. The 2,559-versus-2,463 reading was not a stale page: the
+fetcher injects one line into `index.html` before packaging,
+
+    <script>window.AH_ROOM_BASE="https://alhayat-room.aethongroup.workers.dev/room/hayat";</script>
+
+96 bytes, and `c48d62e6` is the served page plus that line. So 1.5.80 and 1.5.81 each wrapped exactly the page the
+site was serving, and the parity check called the rewrite drift. The row that proved it was the manifest beside it:
+byte-identical in the same run, because the rewrite does not touch it. A file the rewrite does not touch is the
+control; a file it does touch can only be compared with the rewrite undone.
+
+So a parity check must undo each rewrite the cut applies on purpose before it compares, print what it removed, and
+return COULD-NOT-RUN when it cannot tell which copy carries the rewrite - never pass or fail on a guess. After the
+rewrites are undone the comparison is still byte for byte, which is the whole point: a stamp survives a stale copy
+and a sha256 of the right document does not.
+
+The fetch itself sends `Cache-Control: no-cache`, and a page whose stamp does not name the site's `version.json` is
+read once more with a buster before the cut refuses, naming both stamps. A single stale read is a cache; two in a
+row is the fetch path.
