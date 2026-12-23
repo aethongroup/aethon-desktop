@@ -168,6 +168,18 @@ _want_work_updatelog_cjs="$(jqr '.desktop_files["updatelog.cjs"]' /tmp/manifest.
 [ -n "${_got_work_updatelog_cjs}" ] || { echo "FAIL: nothing was compared: work/updatelog.cjs gave no hash (it was missing or unreadable)"; exit 1; }
 [ -n "${_want_work_updatelog_cjs}" ] || { echo "FAIL: nothing was compared: the manifest carries no hash for work/updatelog.cjs"; exit 1; }
 test "$_got_work_updatelog_cjs" = "$_want_work_updatelog_cjs" || { echo "FAIL: work/updatelog.cjs is not the payload's updatelog.cjs"; exit 1; }
+
+# apply-update.cjs is required by main.js the same way updatelog.cjs is, and for the same reason: it is the file
+# that hands the install over and brings the app back. It was added to main.js on 2026-12-23 and this script did
+# not carry it, so the linux leg refused with "FAIL apply-update.cjs is loaded by main.js but is not in the
+# package" - the check doing its job on a file the packaging list had not caught up with.
+cp /tmp/p/apply-update.cjs work/apply-update.cjs || { echo "FAIL: the payload carries no apply-update.cjs, so the shell would require a file that is not there"; exit 1; }
+_got_work_apply_update_cjs="$(sha256sum work/apply-update.cjs | cut -d' ' -f1 || true)"
+_want_work_apply_update_cjs="$(jqr '.desktop_files["apply-update.cjs"]' /tmp/manifest.json || true)"
+[ -n "${_got_work_apply_update_cjs}" ] || { echo "FAIL: nothing was compared: work/apply-update.cjs gave no hash (it was missing or unreadable)"; exit 1; }
+[ -n "${_want_work_apply_update_cjs}" ] || { echo "FAIL: nothing was compared: the manifest carries no hash for work/apply-update.cjs"; exit 1; }
+test "$_got_work_apply_update_cjs" = "$_want_work_apply_update_cjs" || { echo "FAIL: work/apply-update.cjs is not the payload's apply-update.cjs"; exit 1; }
+
 _got_work_main_js="$(sha256sum work/main.js | cut -d' ' -f1 || true)"
 _want_work_main_js="$(jqr '.desktop_files["main.js"]' /tmp/manifest.json || true)"
 [ -n "${_got_work_main_js}" ] || { echo "FAIL: nothing was compared: work/main.js gave no hash (it was missing or unreadable)"; exit 1; }
