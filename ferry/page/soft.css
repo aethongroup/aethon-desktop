@@ -295,6 +295,11 @@ html[data-theme="dark"] .sf-chip { background: rgba(255, 255, 255, .09); box-sha
 }
 .sf-scope .sf-ring.r2 { top: 18%; right: 18%; bottom: 18%; left: 18%; }
 .sf-scope .sf-ring.r3 { top: 34%; right: 34%; bottom: 34%; left: 34%; }
+/* The loading circle is a line, not a colour - his words: تحميل الدائرة يكون بخط بدل لون. It used to
+ * be a conic gradient: a wedge of accent swept across a filled sector, which reads as a coloured
+ * disc turning. A stroked arc is the same motion drawn as the ring's own edge: two border sides
+ * coloured, the other two transparent, so the ring carries a half-length line that turns. Nothing
+ * else about it moves - same box, same speed, same 3.4s, still stopped under reduced motion. */
 .sf-sweep {
   position: absolute;
   top: 0;
@@ -302,19 +307,21 @@ html[data-theme="dark"] .sf-chip { background: rgba(255, 255, 255, .09); box-sha
   bottom: 0;
   left: 0;
   border-radius: 50%;
-  overflow: hidden;
-  background: conic-gradient(from 0deg,
-    var(--sf-accent-soft) 0deg,
-    var(--sf-sweep) 26deg,
-    transparent 58deg,
-    transparent 360deg);
+  /* the border is part of the box, or the line sits outside the ring it is meant to trace */
+  box-sizing: border-box;
+  border: 2px solid transparent;
+  border-top-color: var(--sf-accent);
+  border-right-color: var(--sf-accent);
   opacity: 0;
   transition: opacity .4s ease;
 }
 .sf-sonar.is-scanning .sf-sweep { opacity: 1; animation: sf-sweep 3.4s linear infinite; }
 @keyframes sf-sweep { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {
-  .sf-sonar.is-scanning .sf-sweep { animation: none; opacity: .55; }
+  /* Frozen, the line is the only thing a reduced-motion user ever sees, so it has to stay above the
+   * 3:1 floor for a drawn element on its own field. At .55 it composited to 2.6:1 on both themes;
+   * at .75 it is 3.7:1 night and 4.1:1 day. Nothing new moves - the arc simply stops, as before. */
+  .sf-sonar.is-scanning .sf-sweep { animation: none; opacity: .75; }
 }
 .sf-core {
   position: absolute;
