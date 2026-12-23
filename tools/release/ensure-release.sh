@@ -17,6 +17,11 @@
 # created it first. Exit 0 in all three. Exit 3 when the API could not be read at all, because a create
 # we could not check for is how the twin is born.
 set -uo pipefail
+# EVERY VERDICT IN THIS SCRIPT IS READ OUT OF gh, and nothing asserted gh was there. The gate's tool-absence
+# rule caught it on 2026-12-23: without the assertion, a machine with no gh answers every read with an empty
+# string, and this script would report that the API could not be read - a could-not-run wearing the wrong
+# reason - instead of naming the missing tool.
+command -v gh >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no gh on this machine, so no tag or release could be checked or created" >&2; exit 3; }
 
 HERE=$(cd "$(dirname "$0")" && pwd)
 EXISTS="$HERE/release-exists.sh"
