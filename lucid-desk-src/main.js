@@ -261,6 +261,33 @@ const { createUpdateLog } = require('./updatelog.cjs');
 const lucidLog = createUpdateLog({ app, product: 'LUCID' });
 function updLog(line) { lucidLog.write(line); }
 
+/* THE STATIC DOCUMENT AND THE POLICY THAT KEEPS THE FLEET OFF THE COUNTER.
+   LUCID used to ask /version/lucid/<os> on every launch. That route is a Worker invocation, and on 22 Dec the
+   account's free Workers allowance ran out - aethon-dl was 89.4% of the account's requests and the rest of the
+   fleet paid for it in 429s. versions.json is static: it costs no Worker request, it carries every product and
+   platform row with version, url, size and sha256, and it answers a real ETag and a 304. update-check.cjs is
+   the shared policy (four-hour floor, If-None-Match, never retry a 429) and update-doc.cjs turns its answer
+   into the card's verdict.
+   BOTH ARE REQUIRED, NOT ASSUMED. If a packaging change ever leaves one out, this says so and makes no check
+   at all - the one outcome that is neither "current" nor a check on every launch. */
+const UPD_DOC = UPD_BASE + '/versions.json';
+let updPolicy = null, updDoc = null;
+try { updPolicy = require('./update-check.cjs'); updDoc = require('./update-doc.cjs'); }
+catch (e) { updLog('updater: the shared policy or the document reader is missing from this package (' + ((e && e.message) || e) + '), so no check will be made rather than one on every launch'); }
+
+/* THE ROW THE LAST 200 ANSWERED, KEPT SO A 304 HAS SOMETHING TO MEAN. A 304 says the document has not changed;
+   on a launch where this process has never read it, that sentence alone decides nothing, and reporting "could
+   not check" for four hours would be the instrument-that-lies problem in reverse. The cached row is what the
+   last 200 said, with the document's own generated stamp, and it is only ever used to answer a 304. */
+const updRowFile = () => path.join(app.getPath('userData'), 'update-row.json');
+function updReadCachedRow() {
+  try { const j = JSON.parse(require('fs').readFileSync(updRowFile(), 'utf8')); return (j && j.row) || null; } catch (e) { return null; }
+}
+function updWriteCachedRow(row, generated) {
+  try { require('fs').writeFileSync(updRowFile(), JSON.stringify({ generated: generated || null, at: new Date().toISOString(), row })); }
+  catch (e) { updLog('check: the row could not be cached: ' + ((e && e.message) || e)); }
+}
+
 /* WHETHER THE UPDATE CAME BACK. The Windows self-update sweep on 2026-12-21 (1.10.104 -> 1.10.106) found the
    download, the checksum, the install and the version bump all working, and then "FAIL: the version moved but
    the app is not running again, so the update did not reopen it". A person presses Update, the app disappears,
@@ -306,52 +333,44 @@ function updPush() { if (win && !win.isDestroyed()) { try { win.webContents.send
 function verParts(v) { return String(v || '').replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0); }
 function verNewer(a, b) { const x = verParts(a), y = verParts(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { const p = x[i] || 0, q = y[i] || 0; if (p !== q) return p > q; } return false; }
 
-/* One route answer, read in three states and not two.
-   A row that carries a build is either newer than what is running (offer it) or not (say current).
-   A row that carries no build but a reason is NOT "nothing available": it is the feed saying it
-   cannot vouch for the bytes it has, and until now this function threw "no version in route" for
-   it, so the card could only render a plain failure - and a quiet one on a background check. The
-   difference between "you are current" and "I could not check" is the difference between a user
-   who trusts the updater and one who stops looking, so the answer is read here and rendered as
-   its own state, never folded into either of the other two. */
-function updReadRoute(j, current) {
-  const state = String((j && j.state) || '');
-  const reason = (j && j.unavailable) || null;
-  const code = (reason && (reason.code || reason.kind || reason.status)) || null;
-  const said = (kind, err) => ({ status: 'unknown', version: null, url: null, sha256Url: null, errorKind: kind, error: err });
-  /* A withheld row is recognised by its own state field, and also by the shape every feed before
-     that field used, so an older generation cannot be read as an offer. */
-  if (state === 'withheld' || reason || (j && j.available === false)) {
-    return said('withheld', code ? ('the feed withheld this route: ' + code) : 'the feed withheld this route');
-  }
-  if (j && j.version) {
-    const version = String(j.version);
-    return { status: verNewer(version, current) ? 'available' : 'current', version,
-      url: j.url || null, sha256Url: j.sha256 || null, errorKind: null, error: null };
-  }
-  if (j && j.no_builds) return said('no_build', 'no build is published for this platform');
-  return said('check', 'the route answered nothing this app can read');
-}
-
-async function updCheck() {
+/* ONE DOCUMENT, ONE VERDICT, AND THE THREE ANSWERS KEPT APART.
+   decideFromCheck() in update-doc.cjs does the reading and is pure, so every branch below has a test without a
+   window or a network. This function is only the part that touches Electron: the policy call, the log and the
+   state the card paints.
+   A CHECK THE CADENCE SKIPPED HAS NO VERDICT - it measured nothing, so the previous answer stands and the log
+   says why it did not look. That is the difference between an updater a person trusts and one that says "up to
+   date" because it never asked. */
+async function updCheck(manual) {
   upd.checks++; upd.lastCheck = new Date().toISOString(); upd.status = 'checking'; upd.error = null; updPush();
-  try {
-    updLog('check: asking ' + UPD_BASE + '/version/lucid/' + updOS() + ' as version ' + app.getVersion());
-    const r = await net.fetch(UPD_BASE + '/version/lucid/' + updOS(), { signal: AbortSignal.timeout(8000) });
-    if (!r.ok) throw new Error('route ' + r.status);
-    const j = await r.json();
-    upd.os = updOS(); upd.current = app.getVersion();
-    updLog('check: route answered ' + JSON.stringify({ version: j && j.version, state: j && j.state, url: j && j.url, sha256: j && j.sha256 }));
-    const a = updReadRoute(j, upd.current);
-    updLog('check: ' + a.status + (a.version ? ' version ' + a.version : '') + (a.errorKind ? ' (' + a.errorKind + ': ' + a.error + ')' : ''));
-    upd.status = a.status; upd.version = a.version; upd.url = a.url; upd.sha256Url = a.sha256Url;
-    upd.errorKind = a.errorKind; upd.error = a.error;
-  } catch (e) {
-    /* The request never produced an answer: that is "could not check", not "nothing to install".
-       error stays 'unknown' and the reason is named, so the card can say so instead of going quiet. */
-    upd.status = 'unknown'; upd.errorKind = 'network'; upd.error = String((e && e.message) || e);
-    updLog('check: could not read the route: ' + upd.error);
+  upd.os = updOS(); upd.current = app.getVersion();
+  if (!updPolicy || !updDoc) {
+    upd.status = 'unknown'; upd.errorKind = 'instrument';
+    upd.error = 'this package does not carry the shared update policy, so no check was made';
+    updLog('check: not made - ' + upd.error); updPush(); return Object.assign({}, upd);
   }
+  let r;
+  try {
+    updLog('check: asking ' + UPD_DOC + ' as version ' + app.getVersion() + (manual ? ' (the person asked)' : ' (startup, cadence applies)'));
+    r = await updPolicy.check({ app, url: UPD_DOC, manual: !!manual, userAgent: 'lucid/' + app.getVersion() });
+  } catch (e) {
+    /* The policy does not throw, and this is here so a defect in it cannot take the updater down either. */
+    r = { kind: 'error', message: String((e && e.message) || e) };
+  }
+  updLog('check: the policy returned ' + r.kind + (r.why ? ' (' + r.why + ')' : '') + (r.status ? ' ' + r.status : ''));
+  const v = updDoc.decideFromCheck(r, updReadCachedRow(), app.getVersion(), { product: 'lucid', os: updOS() });
+  if (v.status === 'skipped') {
+    updLog('check: skipped by the cadence (' + v.why + '), so nothing was measured and the previous answer stands');
+    upd.status = upd.status === 'checking' ? 'idle' : upd.status;
+    updPush(); return Object.assign({}, upd);
+  }
+  if (v.row) updWriteCachedRow(v.row, v.generated);
+  upd.status = v.status;
+  upd.version = v.version || null;
+  upd.url = v.url || null;
+  upd.sha256Url = v.sha256Url || null;
+  upd.errorKind = v.errorKind || null;
+  upd.error = v.error || null;
+  updLog('check: ' + v.status + (v.version ? ' version ' + v.version : '') + (v.errorKind ? ' (' + v.errorKind + ': ' + v.error + ')' : '') + (v.notModified ? ' from the cached row, because the document answered 304' : '') + (v.generated ? ' document generated ' + v.generated : ''));
   updPush(); return Object.assign({}, upd);
 }
 
@@ -447,7 +466,7 @@ async function updDownload() {
 }
 
 ipcMain.handle('lucid:update:state', () => Object.assign({}, upd));
-ipcMain.handle('lucid:update:check', () => updCheck());
+ipcMain.handle('lucid:update:check', () => updCheck(true));
 ipcMain.handle('lucid:update:download', () => updDownload());
 /* A package that cannot install itself still has to be able to say where the new one is. This opens
    the route's own download in the system browser and does nothing else: no file is fetched here, no
@@ -502,7 +521,7 @@ app.whenReady().then(() => {
      background on his machine, and a timer that asks the download router every six hours is a
      request nobody asked for on a clock nobody set. The check that matters still happens when the
      app opens and whenever the person asks for it (ipcMain.handle('lucid:update:check') below). */
-  setTimeout(() => { updCheck().catch(() => {}); }, 2500);
+  setTimeout(() => { updCheck(false).catch(() => {}); }, 2500);
   app.on('activate', () => { if (!win || win.isDestroyed()) createWindow(); else win.show(); });
 });
 /* A QUIT A PERSON ASKED FOR IS NOT A PLACE TO BE THOROUGH.

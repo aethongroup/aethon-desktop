@@ -22,6 +22,8 @@
     "files": [
       "main.js",
       "updatelog.cjs",
+      "update-check.cjs",
+      "update-doc.cjs",
       "preload.js",
       "www/**/*",
       "package.json",

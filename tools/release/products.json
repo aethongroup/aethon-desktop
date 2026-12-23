@@ -609,6 +609,8 @@
         "package.json",
         "agent-client.js",
         "updatelog.cjs",
+        "update-check.cjs",
+        "update-doc.cjs",
         "build/after-install.sh",
         "build/icon.ico",
         "build/icon.png"
@@ -616,7 +618,9 @@
       "web_dir": "www",
       "must_contain": {
         "main.js": [
-          "app.isPackaged"
+          "app.isPackaged",
+          "require('./update-check.cjs')",
+          "require('./update-doc.cjs')"
         ]
       }
     },
