@@ -112,6 +112,13 @@ jobs:
       - name: Drive the app and take the frames
         uses: ./.github/actions/android-emu
         with:
+          # AN IMAGE WITH NO GOOGLE APPS, BECAUSE THE GUEST KEPT PHOTOGRAPHING ITSELF. Measured 2026-12-23 on runs
+          # 51323633260 and 51326600919: Google Photos' first-run "Remember photo locations?" prompt took the
+          # screen mid-walk, and disabling and force-stopping the package did not stop it - the phone leg's
+          # 4-rooms-day and 5-rooms-night were byte-identical, and both were that dialog. The room app needs no
+          # Play Services, so the gate runs on the AOSP image, where there is nothing of Google's to take the
+          # screen. target: default is the action's own word for that image.
+          target: default
           panel: ${{ matrix.panel }}
           script: |
             # THE FRAMES ARE THE EVIDENCE, THE TAPS ARE HOW WE GOT THERE. Measured 2026-12-23 on run
