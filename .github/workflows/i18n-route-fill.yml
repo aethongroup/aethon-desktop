@@ -65,6 +65,14 @@ on:
         required: true
         default: '8'
         type: string
+      key:
+        # ONE SOURCE STRING, WHEN THE POINT IS TO PROVE THE PIPELINE RATHER THAN FILL A LANGUAGE. The tool has
+        # carried --key since it was written ("--key asks for exactly that one source string"); the workflow
+        # never exposed it, so proving the write-back cost a whole locale instead of a handful of cells.
+        description: 'fill exactly this one source key, in every locale asked for; empty means the normal set'
+        required: false
+        default: ''
+        type: string
       branch:
         # Declared because the workflow reads it: BRANCH_IN is ${{ inputs.branch }} and actionlint refused the
         # file for reading an input nobody declared. On a scheduled run it is empty and the fill uses main.
@@ -227,6 +235,8 @@ jobs:
 
       - name: Fill
         # The script writes the packs it fills into the checkout; nothing is committed from here.
+        env:
+          KEY_IN: ${{ inputs.key }}
         run: |
           set -uo pipefail
           args=( "$PRODUCT" "$FILL_DIR" "$KIND" "$BUDGET" --route "$ROUTE" )
@@ -238,6 +248,7 @@ jobs:
           echo "fill record: $PROV"
           args+=( --provenance "$PROV" )
           if [ -n "$LOCALES" ]; then args+=( --locales "$LOCALES" ); fi
+          if [ -n "${KEY_IN:-}" ]; then args+=( --key "$KEY_IN" ); echo "one key only: $KEY_IN"; fi
           # A STALE CELL IS NOT IN THE FILL'S DEFAULT SET. That set is the cells whose value still equals the English
           # key; a cell that translates an older sentence of the same key has a translated value, so the fill walks
           # past it - which is how 96 SENTRIX cells sat behind every gate on 2026-12-21 while every run reported
