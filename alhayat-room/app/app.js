@@ -925,12 +925,19 @@ ${window.CHAT ? window.CHAT.section() : ""}
     <div class="sect-h"><h2>${t("subjects")}</h2><span>${t("subjects_hint")}</span></div>
     ${window.CONTENT ? window.CONTENT.subjects.map((s) => {
       const st = subjectStats(s);
-      return `<button class="subj" data-go="subject/${s.id}">
-        <span class="ic p${s.id}">${window.APPICON(s.id, 30) || s.code}</span>
-        <span class="tx"><b dir="auto">${tt(s.name)}</b><small dir="auto">${tt(s.desc)}</small>
-          <span class="bar"><i style="width:${st.pct}%"></i></span>
-          <small class="snext">${st.done}/${st.total} ${t("lessons")} · ${t("next_lesson")}: <b dir="auto">${tt(st.next.title)}</b></small></span>
-        <span class="ar">${fwdArrow()}</span></button>`;
+      /* A DESTINATION IS A ROW, NOT A BUTTON. On this screen the one action is the hero's; six cards each
+         carrying a bar, an arrow and a surface made six more actions of the same weight, which is the defect
+         the native rooms screen was rebuilt for on 23 December. The same facts in a row with a hairline and a
+         percentage, in the shape المواد already uses, so both screens read as one product. */
+      return `<div class="srow" data-go="subject/${s.id}">
+        <span class="ic p${s.id}">${window.APPICON(s.id, 28) || s.code}</span>
+        <div class="tx">
+          <b dir="auto">${tt(s.name)}</b>
+          <small dir="auto">${st.done} ${t("of")} ${st.total} ${t("lessons")} · ${t("next_lesson")}: ${tt(st.next.title)}</small>
+        </div>
+        <span class="pct">${st.pct}%</span>
+        <span class="srow-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M15 5 L8 12 L15 19"/></svg></span>
+      </div>`;
     }).join("") : `<div class="pn" style="margin-top:6px">${t("ws_loading_course")}</div>`}
     ${window.CONTENT && window.CONTENT.subjects && window.CONTENT.subjects.length === 0 ? `<div class="coursestate">
       <b>${t("course_empty_t")}</b><span>${t("course_empty_m")}</span></div>` : ""}
