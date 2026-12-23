@@ -128,7 +128,7 @@ for (const hit of found) {
 // copies again with a nicer name.
 {
   const source = join(ROOT, 'tools/desktop/shared/apply-update.cjs');
-  const copies = ['cortex/desk-src/apply-update.cjs', 'forge-desk-src/apply-update.cjs', 'sentrix-desk-src/apply-update.cjs', 'lucid-desk-src/apply-update.cjs'];
+  const copies = ['cortex/desk-src/apply-update.cjs', 'forge-desk-src/apply-update.cjs', 'sentrix-desk-src/apply-update.cjs', 'lucid-desk-src/apply-update.cjs', 'ferry/desktop/apply-update.cjs'];
   let want = null;
   try { want = readFileSync(source); } catch { problems.push('tools/desktop/shared/apply-update.cjs is missing: it is the source of truth for every shell that hands an install over.'); }
   if (want) {
@@ -150,7 +150,7 @@ for (const hit of found) {
 // socket, and the stop written through the caller's log.
 {
   const source = join(ROOT, 'tools/desktop/shared/download-installer.cjs');
-  const copies = ['tools/desktop/shell/download-installer.cjs'];
+  const copies = ['tools/desktop/shell/download-installer.cjs', 'ferry/desktop/download-installer.cjs'];
   let want = null;
   try { want = readFileSync(source); } catch { problems.push('tools/desktop/shared/download-installer.cjs is missing: it is the source of truth for every shell that downloads an installer.'); }
   if (want) {

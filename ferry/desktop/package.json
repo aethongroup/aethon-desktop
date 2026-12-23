@@ -22,7 +22,11 @@
       "main.js",
       "preload.js",
       "shell.html",
-      "package.json"
+      "package.json",
+      "update-target.js",
+      "update-check.cjs",
+      "download-installer.cjs",
+      "apply-update.cjs"
     ],
     "extraResources": [
       {

@@ -11,7 +11,12 @@ contextBridge.exposeInMainWorld('FerryNative', {
   /* The page reads this one's answer as a string and shows it, so it is answered synchronously the
    * way the phone answers it: where the settings were written, or nothing. */
   saveSettings: (json) => ipcRenderer.sendSync('ferry:settings', json),
-  /* The answer comes back through window.__upd in the page, one word at a time, exactly as the
-   * phone reports it - so the page has one update path on every platform. */
-  checkUpdate: (url) => ipcRenderer.send('ferry:update', url)
+  /* THE PAGE ASKS, THE SHELL DECIDES. Neither call takes an argument: which feed to read and which
+   * bytes to install are the shell's, taken from the row it read itself for this platform. Until
+   * 2026-12-23 checkUpdate took the page's url - the android route, on a computer - and installUpdate
+   * did not exist at all, so the published desktop could look for an update and could never install
+   * one. The answer still comes back through window.__upd in the page, one word at a time, exactly as
+   * the phone reports it, so the page keeps one update path on every platform. */
+  checkUpdate: () => ipcRenderer.send('ferry:update'),
+  installUpdate: () => ipcRenderer.invoke('ferry:update-install')
 });

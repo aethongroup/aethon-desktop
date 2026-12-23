@@ -592,9 +592,12 @@
     setTimeout(reportRects, 700);
   }
 
-  /* The update row reads the family's own router, the same answer every other product reads, so
-   * there is one place that knows what the newest build is. The page owns the decision; the native
-   * side does the fetching, because a fetch from this page would be cross origin. */
+  /* THE PHONE'S ROUTE. This file is one page for two platforms, and on a phone the bridge is the side
+   * that downloads and hashes the apk, so it is handed the route to ask. The desktop shell never reads
+   * this value: it carries its own route for its own platform and is called with no arguments at all,
+   * because a computer that installs what the page names is a computer that installs anything the page
+   * names. Until 2026-12-23 the desktop was handed this android route and offered an apk it could not
+   * run, from a button that had no install call behind it. */
   var FEED_URL = 'https://aethon-dl.aethongroup.workers.dev/version/ferry/android';
   var upd = { state: 'idle', info: null };
 
@@ -612,8 +615,16 @@
   function checkUpdate() {
     upd.state = 'checking';
     try {
-      if (!(window.FerryNative && window.FerryNative.checkUpdate)) { upd.state = 'nofeed'; return; }
-      window.FerryNative.checkUpdate(FEED_URL);
+      // An update this page cannot finish installing is not offered: both members have to be there,
+      // because a row the page can draw and the shell cannot install is the 0.1.23 desktop, whose
+      // Update button did nothing at all.
+      var nat = window.FerryNative;
+      if (!(nat && nat.checkUpdate && nat.installUpdate)) { upd.state = 'nofeed'; return; }
+      // THE DESKTOP SHELL READS ITS OWN ROUTE AND INSTALLS ONLY WHAT IT VERIFIED, so it is asked with
+      // nothing. The phone is handed the route because the phone's installer is the side that hashes
+      // the apk it downloads - the same rule one layer down, not a second one.
+      if (isDesktopShell()) nat.checkUpdate();
+      else nat.checkUpdate(FEED_URL);
     } catch (e) { upd.state = 'error'; }
   }
 
@@ -650,8 +661,13 @@
   function openUpdate() {
     if (upd.state === 'new' && upd.info && upd.info.url) {
       try {
-        if (window.FerryNative && window.FerryNative.installUpdate) {
-          window.FerryNative.installUpdate(upd.info.url, upd.info.sha256 || '', 0, upd.info.file || '');
+        // NO ARGUMENTS ON A COMPUTER. The url, the hash and the file name belong to the shell, which
+        // read them from its own route and hashes the bytes before it runs anything. The phone is
+        // handed the row it drew, because its installer downloads and verifies the apk itself.
+        var nat = window.FerryNative;
+        if (nat && nat.installUpdate) {
+          if (isDesktopShell()) nat.installUpdate();
+          else nat.installUpdate(upd.info.url, upd.info.sha256 || '', 0, upd.info.file || '');
         }
       } catch (e) {}
       return;

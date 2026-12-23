@@ -30,6 +30,10 @@ on:
       - 'tools/tests/desktop-updater-assets.sh'
       - '.github/workflows/desktop-release.yml'
       - '.github/workflows/desktop-assemble-smoke.yml'
+      # FERRY's shell carries its own vendored updater and its own update test, so a change to either
+      # is a change to the rule this job holds.
+      - 'ferry/desktop/**'
+      - 'ferry/page/**'
       # A product's own caller can reintroduce the same faults - a caller's grant block, or the shape in
       # which it passes an empty flag - so every desktop caller counts as a change to this check.
       - '.github/workflows/*-desktop.yml'
@@ -43,6 +47,8 @@ on:
       - 'tools/tests/desktop-updater-assets.sh'
       - '.github/workflows/desktop-release.yml'
       - '.github/workflows/desktop-assemble-smoke.yml'
+      - 'ferry/desktop/**'
+      - 'ferry/page/**'
       - '.github/workflows/*-desktop.yml'
 
 permissions:
@@ -80,6 +86,11 @@ jobs:
           node --test tools/desktop/shell/test/update-install-authority.test.mjs
           node tools/desktop/shell/test/update-bridge.test.mjs
           node tools/desktop/shell/test/update-affordance.test.mjs
+          # FERRY's own half of the same rule: both calls take no arguments, the shell reads its own
+          # route, and the row is validated and the bytes hashed before anything is handed to an
+          # installer. Added 2026-12-23 with the fix for a published desktop that could check for an
+          # update and could never install one - the affordance check above is what found it.
+          node --test ferry/desktop/test/update-install.test.mjs
           # The Windows self-update proof presses each product's own update control, from
           # tools/desktop/proof/update-controls.json. This holds that table to the sources that draw
           # the controls: a renamed button fails here instead of turning into a proof that cannot
