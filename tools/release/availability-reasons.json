@@ -343,6 +343,30 @@
             "why": "ferry-v0.1.20 shipped without resources/engine on every desktop platform (verified by unpacking the exe, the deb and the AppImage); the row must not offer a desktop download that cannot transfer a file",
             "review_by": "2027-01-06"
           }
+        },
+        "mac": {
+          "status": "not_available",
+          "code": "release_defect",
+          "kind": "release_defect",
+          "reason": "FERRY has no macOS download either, and for the same reason: 0.1.19's dmg was built by the same caller that named no engine, and its Resources carry app.asar and no engine - an app that opens a window and cannot transfer a file. Every desktop platform is withdrawn until 0.1.21 is built with its engine and proved by an install that opens and transfers; Android is offered.",
+          "reason_source": "https://github.com/aethongroup/aethon-desktop/releases/tag/ferry-v0.1.19",
+          "route_error": "not_available",
+          "override": {
+            "why": "ferry-v0.1.19's dmg carries Contents/Resources/app.asar and no engine (verified by unpacking FERRY-0.1.19-x64.dmg), so it is the same defect as 0.1.20",
+            "review_by": "2027-01-06"
+          }
+        },
+        "mac-intel": {
+          "status": "not_available",
+          "code": "release_defect",
+          "kind": "release_defect",
+          "reason": "FERRY has no macOS download either, and for the same reason: 0.1.19's dmg was built by the same caller that named no engine, and its Resources carry app.asar and no engine - an app that opens a window and cannot transfer a file. Every desktop platform is withdrawn until 0.1.21 is built with its engine and proved by an install that opens and transfers; Android is offered.",
+          "reason_source": "https://github.com/aethongroup/aethon-desktop/releases/tag/ferry-v0.1.19",
+          "route_error": "not_available",
+          "override": {
+            "why": "ferry-v0.1.19's dmg carries Contents/Resources/app.asar and no engine (verified by unpacking FERRY-0.1.19-x64.dmg), so it is the same defect as 0.1.20",
+            "review_by": "2027-01-06"
+          }
         }
       }
     },
@@ -551,6 +575,24 @@
         "withdrawn_at": "2026-12-23",
         "why": "no engine in the published package on this platform",
         "evidence": "unpacked FERRY-0.1.20-x64.exe (NSIS app-64.7z), FERRY-0.1.20-amd64.deb (data.tar.xz) and FERRY-0.1.20-x86_64.AppImage: resources/ carries app.asar only, no resources/engine and no resources/page",
+        "restored_by": "ferry-v0.1.21 with engine: ferry/engine and engine_entry: node/ferry-server.js, proved by an install that opens and transfers"
+      },
+      "mac": {
+        "tags": [
+          "ferry-v0.1.19"
+        ],
+        "withdrawn_at": "2026-12-23",
+        "why": "no engine in the published dmg",
+        "evidence": "unpacked FERRY-0.1.19-x64.dmg: Contents/Resources holds app.asar and the .lproj folders, and 0 entries under Resources/engine",
+        "restored_by": "ferry-v0.1.21 with engine: ferry/engine and engine_entry: node/ferry-server.js, proved by an install that opens and transfers"
+      },
+      "mac-intel": {
+        "tags": [
+          "ferry-v0.1.19"
+        ],
+        "withdrawn_at": "2026-12-23",
+        "why": "no engine in the published dmg",
+        "evidence": "unpacked FERRY-0.1.19-x64.dmg: Contents/Resources holds app.asar and the .lproj folders, and 0 entries under Resources/engine",
         "restored_by": "ferry-v0.1.21 with engine: ferry/engine and engine_entry: node/ferry-server.js, proved by an install that opens and transfers"
       }
     }
