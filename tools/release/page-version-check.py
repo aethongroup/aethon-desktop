@@ -85,12 +85,23 @@ SWEEP = _sweep()
 ANSWERS = SWEEP.Counter()
 
 
-def fetch(url, timeout=30):
+def feed_is_this_generation(feed, stamp):
+    """Did the feed body in hand come from the generation build.json describes?
+
+    build.json and versions.json are written together by the same generator, so their stamps agree. A feed
+    body with an older stamp came from the shared sweep, which serves an answer for up to 45 minutes - and
+    judging this generation's routes against it produces failures about releases that published before the
+    generation it was reading. A function so the self-test can plant the case.
+    """
+    return str((feed or {}).get("generated") or "") == str((stamp or {}).get("generated") or "")
+
+
+def fetch(url, timeout=30, fresh=False):
     # THE SAME ROUTES ARE ASKED BY THREE CHECKS. route-freshness owns the sweep and this reads its last
     # answer when it is fresh, so a route is asked once a window instead of once per check; the age of the
     # answer travels with the verdict. A failed read is never recorded, so nothing here can turn one 429
     # into three red checks.
-    cached, age, vintage = SWEEP.read(url)
+    cached, age, vintage = (None, None, None) if fresh else SWEEP.read(url)
     if cached is not None and isinstance(cached, str):
         ANSWERS.note_reuse(age, vintage)
         return 200, cached
@@ -150,6 +161,27 @@ def main():
     except Exception as e:
         print(f"COULD-NOT-RUN: the feed could not be read ({e})")
         return 3
+
+    # THE FEED BODY MUST BE THIS GENERATION'S FEED. build.json and versions.json are written together by the
+    # same generator, so a feed body whose own stamp is older than build.json's did not come from the
+    # generation this run is judging - it came from the shared sweep, which serves an answer for up to 45
+    # minutes. Measured 2026-12-23 02:55: the sweep handed back a versions.json generated 23:26:43.799Z while
+    # build.json said 00:42:19.584Z, and this check failed five rows - alhayat-room/android at 1.5.141 against
+    # a feed row of 1.5.138, and all four ferry platforms at 0.1.20 against 0.1.19 - for releases that
+    # published at 23:45:06Z and 00:31:46Z, both BEFORE the generation it was judging. The live feed, read
+    # fresh, carries both. A stale input wearing a verdict, the eighth of the night, one consumer on.
+    if not feed_is_this_generation(feed, stamp):
+        print(f"STALE FEED: versions.json in hand was generated {feed.get('generated') or 'unknown'} while "
+              f"build.json says {stamp.get('generated') or 'unknown'}, so that body is not this generation's "
+              f"feed - reading it again")
+        try:
+            _, feed_raw = fetch(f"{BASE}/versions.json?cb={cb}-fresh", fresh=True)
+            feed = json.loads(feed_raw)
+            print(f"FEED (re-read): generated {feed.get('generated', 'unknown')}")
+        except Exception as e:
+            print(f"COULD-NOT-RUN: the feed could not be read again ({e}), so no row was judged against a "
+                  f"feed older than the page")
+            return 3
 
     feed_rows = {}
     for prod, body in (feed.get("products") or {}).items():
@@ -423,6 +455,12 @@ def _selftest():
         BASE, WORKER = saved
         qsrv.shutdown()
     text = out.getvalue()
+    if feed_is_this_generation({"generated": "2026-12-22T23:26:43.799Z"}, {"generated": "2026-12-23T00:42:19.584Z"}):
+        print("FAIL selftest: a feed body older than build.json was accepted as this generation's feed")
+        return 1
+    if not feed_is_this_generation({"generated": "2026-12-23T00:42:19.584Z"}, {"generated": "2026-12-23T00:42:19.584Z"}):
+        print("FAIL selftest: a feed body from this generation was called stale")
+        return 1
     if code != 3:
         print(f"FAIL selftest: a quota answer on every /version route exited {code}, not 3 (unmeasured)")
         print(text[-1200:])
