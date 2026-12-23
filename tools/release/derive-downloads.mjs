@@ -1731,7 +1731,7 @@ const NO_BUILD_REASON = {
 };
 const PLATFORMS = R.PLATFORMS;
 import { readHeld } from './held-marker.mjs';
-import { parityFromRows, PRODUCTS as PARITY_PRODUCTS, RENAMES as PARITY_RENAMES } from './version-parity.mjs';
+import { parityFromRows, PRODUCTS as PARITY_PRODUCTS, RENAMES as PARITY_RENAMES, SERIES_DECL } from './version-parity.mjs';
 /* The moment this generation started. It is declared here, above every function that reads it: a
    row's versionNote is built from it and that path runs before the line this used to be declared on,
    so any run that reached the asset-read branch with these flags died with "Cannot access 'generated'
@@ -2718,20 +2718,41 @@ const webLines = {};
    from the live app. Extracted on 2026-12-17 so the self-test can make it fail: forge/web stated 1.0.45
    while the only file behind it was the 1.0.37 zip, and a client told 1.0.45 that can only fetch 1.0.37
    never updates and never complains. */
-function webRowVersion({ assetV, declared, fromAsset, file }) {
-  if (assetV) {
+function versionInName(text) {
+  const m = String(text || '').match(/(\d+\.\d+(?:\.\d+)*(?:-[A-Za-z0-9]+)?)/);
+  return m ? m[1] : null;
+}
+
+function webRowVersion({ assetV, declared, fromAsset, file, tag }) {
+  /* A ROW'S VERSION COMES FROM ITS TAG OR ITS FILE NAME, AND FROM NOWHERE ELSE.
+   *
+   * main's rule, 2026-12-23 16:49: PRISM's web row said 1.0.156 while its tag prism-web-vaadcf95 carries no
+   * version at all, every other prism row said 1.0.155, and prism-axd.pages.dev served 1.0.155 build vaadcf95.
+   * The number had been read out of the zip's own version.json, which is a different artifact from the
+   * release this row names. A version that nothing else in the product agrees with is worse than a blank,
+   * because it reads as a release that exists.
+   *
+   * This REVERSES the 2026-12-15 rule, "a web row states the version its zip carries and not the version the
+   * live app reports", and the reversal is written down rather than silently overwritten: that rule fixed a
+   * row disagreeing with its own BYTES, this one fixes a row disagreeing with its own NAME. The zip's number
+   * and the live app's number are both still read and both still recorded as context, in assetCompare; the
+   * row's own version field is now the name's. */
+  const fromTag = versionInName(tag);
+  const fromFile = versionInName(file);
+  const named = fromTag || fromFile;
+  if (named) {
     return {
-      version: assetV,
-      versionSource: `asset:${file}`,
-      versionNote: (declared && declared !== assetV)
-        ? `The published zip this row points at carries ${assetV}; the live app reports ${declared}. The row states the zip's own version, because that is the file a visitor downloads.`
+      version: named,
+      versionSource: fromTag ? `tag:${tag}` : `file:${file}`,
+      versionNote: (assetV && assetV !== named)
+        ? `The row states ${named}, which its ${fromTag ? 'tag' : 'file name'} carries. The published zip declares ${assetV} and the live app reports ${declared || 'no version'}; neither is this row's version.`
         : null,
     };
   }
   return {
-    version: null,
+    version: 'unknown',
     versionSource: null,
-    versionNote: `The published zip could not be read for its version (${(fromAsset && fromAsset.why) || 'no reason recorded'}), so this row states no version: the only other number available is the live app's (${declared || 'none'}), and a row may not state a version its bytes do not carry.`,
+    versionNote: `Neither the tag (${tag || 'none'}) nor the file (${file || 'none'}) carries a version, so this row states none. The published zip declares ${assetV || 'no version'}${(fromAsset && fromAsset.ok === false) ? ' (and could not be read: ' + fromAsset.why + ')' : ''} and the live app reports ${declared || 'no version'}; a row may not take a number from either, because a version nothing else in the product agrees with reads as a release that exists.`,
   };
 }
 
@@ -2764,7 +2785,9 @@ for (const product of Object.keys(WEB_APPS)) {
     const prevWeb = previousFeed && previousFeed.products && previousFeed.products[product]
       && previousFeed.products[product].platforms && previousFeed.products[product].platforms.web;
     const unchanged = prevWeb && prevWeb.tag === w.tag && prevWeb.version
-      && typeof prevWeb.versionSource === 'string' && prevWeb.versionSource.startsWith('asset:');
+      && typeof prevWeb.versionSource === 'string'
+      && (prevWeb.versionSource.startsWith('asset:') || prevWeb.versionSource.startsWith('tag:')
+          || prevWeb.versionSource.startsWith('file:'));
     const fromAsset = unchanged
       ? { ok: true, json: { version: prevWeb.version, build: prevWeb.build }, cached: true }
       : await assetVersion(w.url || '');
@@ -2800,7 +2823,7 @@ for (const product of Object.keys(WEB_APPS)) {
     /* The row states what its bytes carry. The app's number is still read and still recorded - it is the
        `app` side of assetCompare - but it is no longer the row's version, because the app and the zip are
        different objects and only one of them is the file a visitor downloads. */
-    const decided = webRowVersion({ assetV, declared, fromAsset, file: w.file });
+    const decided = webRowVersion({ assetV, declared, fromAsset, file: w.file, tag: w.tag });
     w.version = decided.version;
     w.versionSource = decided.versionSource;
     if (decided.versionNote) w.versionNote = decided.versionNote; else delete w.versionNote;
@@ -4617,6 +4640,45 @@ newest.sort((a, b) => a.product.localeCompare(b.product) || a.platform.localeCom
 // The row-level answer: what the feed is about to serve, product by product. A release-level read would
 // disagree with the page wherever the router falls back across families (prism's macOS image is served from
 // the desk tag), and a number that contradicts the page is the fault this check exists to catch.
+/* THE ODD ONE OUT. main's rule, 2026-12-23 16:49: "the same check should fail a row whose version no other
+   row for that product shares, and name the odd one out - that is the prism case exactly, and it would have
+   caught it at generation rather than at a census two hours later."
+
+   It is applied to rows whose version did NOT come from their own name. A row whose tag or file carries the
+   number is a release that exists under that name, and a product whose one lane moved first is churn, not a
+   wrong number - main called that out separately ("41 rows now ... churn, not regression"). A row that took
+   its number from somewhere else and that nothing else in the product shares has no release behind it, so it
+   states none and says why, here, where it is written rather than two hours later by a census. */
+for (const [product, doc] of Object.entries(all)) {
+  const rows = Object.entries((doc && doc.platforms) || {})
+    .filter(([, r]) => r && typeof r.version === 'string' && /^\d+\.\d+/.test(r.version));
+  const counts = new Map();
+  for (const [, r] of rows) counts.set(r.version, (counts.get(r.version) || 0) + 1);
+  if (counts.size !== 2) continue;
+  const [v1, v2] = [...counts.keys()];
+  const lone = counts.get(v1) === 1 ? v1 : (counts.get(v2) === 1 ? v2 : null);
+  if (!lone) continue;
+  const shared = lone === v1 ? v2 : v1;
+  const hit = rows.find(([, r]) => r.version === lone);
+  if (!hit) continue;
+  const [os, row] = hit;
+  /* ONLY A ROW WHOSE NUMBER CAME FROM SOMEWHERE OTHER THAN ITS NAME IS REFUSED, and never a declared lane.
+     Measured 2026-12-23 16:51 on a dry generation: the first version of this rule blanked nur/android (1.0.17
+     against five rows at 1.0.16) - a declared separate series - and ferry/android (0.1.23 against 0.1.21),
+     which is one lane moving first, the churn main named as churn. Both were the rule overreaching, not a
+     wrong number. What is left is the prism shape: a row that took its version from its bytes. */
+  const src = String(row.versionSource || '');
+  if (!src.startsWith('asset:')) continue;
+  const decl = (SERIES_DECL && SERIES_DECL[product]) || null;
+  if (decl && decl.has(os)) continue;
+  row.version = 'unknown';
+  row.versionNote = `This row said ${lone} while every other ${product} row says ${shared}, and its own name carries no version`
+    + (src ? ` (its version came from ${src})` : '')
+    + `. A version nothing else in the product agrees with reads as a release that exists, so this row states none.`;
+  console.log(`ROW VERSION REFUSED: ${product}/${os} said ${lone}`
+    + ` (${src || 'source not recorded'}) while every other ${product} row says ${shared}`
+    + ` - the row now states no version and says why`);
+}
 const parityRows = Object.fromEntries(Object.entries(all).map(([k, v]) => [k, (v && v.platforms) || {}]));
 const parity = parityFromRows(parityRows);
 
@@ -4665,6 +4727,22 @@ function attachRetiredRecord(parity, all) {
   try { knownRed = JSON.parse(readFileSync(new URL('./version-parity-known-red.json', import.meta.url), 'utf8')); }
   catch (e) { throw new Error(`the known-red list could not be read (${e.message}), so whether a product moved and landed split was not measured - refusing to publish a generation whose parity gate could not run`); }
   const prevProducts = Object.fromEntries(Object.entries((previousFeed && previousFeed.products) || {}).map(([k, v]) => [k, (v && v.platforms) || {}]));
+  /* WHICH OF THESE MOVED IN THIS GENERATION, so the block can say churn rather than look like a fault. main,
+     2026-12-23 16:48: "several products moved on one lane only. That is churn, not regression, and the block
+     should be able to say so rather than looking like a fault." */
+  {
+    const movedIn = (product) => {
+      const now = parityRows[product] || {};
+      const prev = prevProducts[product] || null;
+      if (!prev) return true;   // a product the previous feed did not carry is new, and new counts as moved
+      for (const [os, row] of Object.entries(now)) {
+        if (((prev[os] || {}).version || null) !== ((row && row.version) || null)) return true;
+      }
+      return false;
+    };
+    for (const e of parity.problems) e.moved = movedIn(e.product);
+    parity.moved_count = parity.problems.filter((e) => e.moved).length;
+  }
 
 // An instrument that measures nothing and reports zero is the fault this whole check exists to catch, so a
 // run that fed it products and got none back stops rather than publishing a clean count over an empty read.
@@ -4672,7 +4750,13 @@ if (parity.products_checked === 0 && Object.keys(parityRows).length > 0) {
   throw new Error(`version parity read no platform row out of ${Object.keys(parityRows).length} product(s), so its count would say nothing - refusing to publish a number that measured nothing`);
 }
 for (const pr of parity.problems) {
-  console.log(`version parity: ${pr.product} carries ${pr.versions.length} versions: ${pr.platforms}`);
+  if (pr.separate_series && !pr.lagging.length) {
+    console.log(`version parity: ${pr.product} carries ${pr.versions.length} versions: ${pr.platforms}`
+      + ` - ${pr.separate_series} is its own declared series, so this is the row list, not a disagreement`);
+    continue;
+  }
+  console.log(`version parity: ${pr.product} carries ${pr.versions.length} versions: ${pr.platforms}`
+    + (pr.separate_series ? ` (${pr.separate_series} is its own series and is not compared)` : ''));
   for (const r of pr.lagging) {
     console.log(`  ${pr.product}/${r.os} is on ${r.version}: ${r.held ? `held for ${r.held}, so the release says why` : 'no held marker, so nothing says why'}`);
   }
@@ -4695,6 +4779,7 @@ console.log(`version parity: ${parity.count} of ${parity.products_checked} produ
   const DESKTOP_ROWS = ['windows', 'linux', 'linux-deb', 'mac', 'mac-intel'];
   const androidSplit = [];
   for (const pr of parity.problems) {
+    if (pr.separate_series && /android/.test(pr.separate_series)) continue;   // its own lane, not a split
     const row = (os) => (parityRows[pr.product] || {})[os] || null;
     const a = row('android');
     if (!a || !a.version) continue;
@@ -4708,7 +4793,11 @@ console.log(`version parity: ${parity.count} of ${parity.products_checked} produ
   parity.android_split = { count: androidSplit.length, products: androidSplit };
   const behindCount = androidSplit.filter((x) => x.direction === 'behind').length;
   console.log(`android split: ${androidSplit.length} product(s) whose android row disagrees with its desktop legs (${behindCount} behind, ${androidSplit.length - behindCount} ahead)${androidSplit.length ? ': ' + androidSplit.map((x) => `${x.product} android ${x.android} vs desktop ${x.desktop} (${x.direction})`).join(', ') : ''} - this number must reach zero, and the gate refuses until it does`);
-  const gate = movedSplitFailures({ problems: parity.problems, rows: parityRows, previous: prevProducts, knownRed: knownRed.products || {} });
+  /* A DECLARED LANE IS NOT A SPLIT. nur/android and the two successor APKs are compared within their own
+     series, so they enter the row list and must not enter the gate: with them in it, nur would be reported as
+     "moved and is still split" on every generation and the list it was removed from would be asked for again. */
+  const gate = movedSplitFailures({ problems: parity.problems.filter((e) => e.lagging.length),
+                                    rows: parityRows, previous: prevProducts, knownRed: knownRed.products || {} });
   for (const f of gate.failures) console.error(`version parity GATE: ${f}`);
   /* A SPLIT PRODUCT IS NAMED ON ITS OWN ROW, NOT HIDDEN AND NOT A STOP FOR THE FLEET. Measured 2026-12-21:
      this gate threw on every generation for an hour, and the products that moved and landed split in that hour

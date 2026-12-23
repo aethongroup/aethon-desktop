@@ -269,7 +269,7 @@ export const vcmp = (a, b) => {
  * It is not an exemption from a gap INSIDE a series: a desktop leg behind another desktop leg is still a
  * problem, and a product not named there is compared exactly as before.
  */
-const SERIES_DECL = (() => {
+export const SERIES_DECL = (() => {
   try {
     const doc = JSON.parse(readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), 'products.json'), 'utf8'));
     const out = {};
@@ -283,44 +283,62 @@ const SERIES_DECL = (() => {
 })();
 
 export function parityFromRows(products, rows = PRODUCT_ROWS, seriesDecl = SERIES_DECL) {
-  const problems = [];
-  const series = [];
+  /* ONE ARRAY, ONE PASS, AND THE COUNT IS ITS LENGTH.
+   *
+   * Measured 2026-12-23 16:48: the block said count 8 while the document's own rows showed ten products
+   * carrying more than one version - nur (android 1.0.17 against five rows at 1.0.16) and prism (web 1.0.156
+   * against six rows at 1.0.155) were missing from it. The summary was computed beside the rows rather than
+   * from them: a series declaration and a platform whitelist each dropped a product the reader could see.
+   * So every row the feed carries for a product is read, the entries ARE the count, and a row that is
+   * excluded from the comparison is still named in its entry with the reason, never silently dropped.
+   *
+   * `rows` is kept for callers that want a subset, but a product's own platforms decide what is compared:
+   * a platform outside that list is still printed, because a reader comparing the page with the block must
+   * be able to account for every row they can see. */
+  const entries = [];
   let checked = 0;
   for (const [product, platforms] of Object.entries(products || {})) {
     if (!platforms || typeof platforms !== 'object') continue;
-    const all = rows.filter((os) => platforms[os] && platforms[os].version)
-      .map((os) => ({ os, version: platforms[os].version, held: (platforms[os].held && platforms[os].held.version) || null }));
+    const all = Object.entries(platforms)
+      .filter(([, r]) => r && r.version)
+      .map(([os, r]) => ({ os, version: r.version, held: (r.held && r.held.version) || null }));
     if (!all.length) continue;
     checked += 1;
     const own = (seriesDecl && seriesDecl[product]) || null;
-    const seen = own ? all.filter((r) => !own.has(r.os)) : all;
-    const apart = own ? all.filter((r) => own.has(r.os)) : [];
-    // The platforms on their own lane are reported beside the product as a separate series, with their own
-    // numbers, so a reader can still see them - they are simply not a version the other legs are held to.
-    if (apart.length) {
-      series.push({ product, platforms: apart.map((r) => `${r.os} ${r.version}`).join(', '),
-                    versions: [...new Set(apart.map((r) => r.version))] });
-    }
-    if (!seen.length) continue;
-    const versions = [...new Set(seen.map((r) => r.version))];
+    /* A BARE INTEGER IS A BUILD COUNTER, NOT A VERSION. ident's web row states 816 - a payload build number -
+       and counting it as a fourth version would make every web row look like drift. A dotted number is a
+       version; anything else is printed and never ranked. */
+    const dotted = (v) => /^\d+\.\d+/.test(String(v == null ? '' : v).trim());
+    const numericRows = all.filter((r) => dotted(r.version));
+    const unorderable = all.filter((r) => !dotted(r.version));
+    // A build id is context, not a version: it is printed and never ranked. A dotted number on any row -
+    // web included - is a version a reader compares, so it counts.
+    /* A BUILD SUFFIX IS NOT A DIFFERENT VERSION. EON's web row states 1.12.35-6eca25e7 and its six binary rows
+       state 1.12.35: one product, one version, and a distinct-strings comparison called that two. The base
+       number is what a reader compares; the suffix is the build it was cut from. */
+    const base = (v) => String(v == null ? '' : v).trim().split('-')[0];
+    const versions = [...new Set(numericRows.map((r) => base(r.version)))];
     if (versions.length < 2) continue;
-    const orderable = seen.filter((r) => numeric(r.version));
-    const unorderable = seen.filter((r) => !numeric(r.version));
-    const top = orderable.reduce((m, r) => (vcmp(r.version, m) > 0 ? r.version : m), '0');
-    const lagging = orderable.filter((r) => vcmp(r.version, top) < 0);
-    // A platform behind the newest number is only a lie when nothing says why. A held marker names the
-    // release that skipped it and the release note's reason; without one, the gap is the drift.
-    problems.push({
+    const apart = own ? all.filter((r) => own.has(r.os)) : [];
+    const compared = numericRows.filter((r) => !(own && own.has(r.os)));
+    const top = compared.reduce((m, r) => (vcmp(r.version, m) > 0 ? r.version : m), '0');
+    const lagging = compared.filter((r) => vcmp(r.version, top) < 0);
+    entries.push({
       product,
       versions,
-      platforms: seen.map((r) => `${r.os} ${r.version}`).join(', '),
+      platforms: all.map((r) => `${r.os} ${r.version}`).join(', '),
       lagging,
+      // A platform behind the newest number is only a lie when nothing says why. A held marker names the
+      // release that skipped it and the release note's reason; without one, the gap is the drift.
       unexplained: lagging.filter((r) => !r.held),
+      ...(apart.length ? { separate_series: apart.map((r) => `${r.os} ${r.version}`).join(', ') } : {}),
       ...(unorderable.length ? { unorderable } : {}),
     });
   }
-  const unexplained_count = problems.filter((pr) => pr.unexplained.length).length;
-  return { products_checked: checked, count: problems.length, unexplained_count, problems,
+  const series = entries.filter((e) => e.separate_series)
+    .map((e) => ({ product: e.product, platforms: e.separate_series }));
+  const unexplained_count = entries.filter((e) => e.unexplained.length).length;
+  return { products_checked: checked, count: entries.length, unexplained_count, problems: entries,
            ...(series.length ? { separate_series: series } : {}) };
 }
 
@@ -547,9 +565,19 @@ if (!isMain) {
     if (undeclared.count !== 1 || undeclared.problems[0].lagging.length !== 5) {
       failures.push('a declared-series product without its declaration was not reported as split: ' + JSON.stringify(undeclared.problems));
     }
+    // THE ROW LIST AND THE COUNT ARE THE SAME ARRAY. A declared lane still appears in the list, because a
+    // reader comparing the block with the document's rows must find every product whose rows disagree there -
+    // it simply carries no lagging rows, so it is not a disagreement. Measured 2026-12-23 16:48: the block said
+    // count 8 while its own rows showed ten, and the two missing were exactly this shape.
     const declared = parityFromRows(nurRows, PRODUCT_ROWS, { nur: new Set(['android']) });
-    if (declared.count !== 0) {
-      failures.push('nur was still reported split across its two lanes with the declaration in place: ' + JSON.stringify(declared.problems));
+    if (declared.count !== 1 || !declared.problems.length) {
+      failures.push('a product whose rows disagree was left out of the count: ' + JSON.stringify(declared));
+    }
+    if ((declared.problems[0] || {}).lagging.length) {
+      failures.push('a declared lane still produced lagging rows: ' + JSON.stringify(declared.problems));
+    }
+    if (!(declared.problems[0] || {}).separate_series) {
+      failures.push('a declared lane was not named in its own entry: ' + JSON.stringify(declared.problems));
     }
     if (!(declared.separate_series || []).some((x) => x.product === 'nur' && /android 1\.0\.17/.test(x.platforms))) {
       failures.push('the phone lane left the comparison without being named as its own series: ' + JSON.stringify(declared.separate_series));
@@ -563,6 +591,16 @@ if (!isMain) {
     const roomLag = room.problems[0] ? room.problems[0].lagging.map((r) => r.os) : [];
     if (room.count !== 1 || roomLag.join(',') !== 'mac,mac-intel') {
       failures.push('the room\'s own desktop legs behind each other were not reported once the APK left the comparison: ' + JSON.stringify(room.problems));
+    }
+    // A ROW OUTSIDE THE OLD WHITELIST IS STILL A ROW A READER SEES. prism's web row carried a dotted version
+    // while its six other rows carried another, and the whitelist dropped it from the count entirely.
+    const prism = parityFromRows({ prism: { windows: { version: '1.0.155' }, linux: { version: '1.0.155' },
+                                             'linux-deb': { version: '1.0.155' }, mac: { version: '1.0.155' },
+                                             'mac-intel': { version: '1.0.155' }, android: { version: '1.0.155' },
+                                             web: { version: '1.0.156' } } }, PRODUCT_ROWS, {});
+    if (prism.count !== 1 || (prism.problems[0].lagging || []).length !== 6) {
+      failures.push('a dotted web row was left out of the row list, which is how prism stayed invisible: '
+        + JSON.stringify(prism.problems));
     }
     // And a product the declaration does not name is compared exactly as before.
     const cortex = parityFromRows({ cortex: { windows: { version: '5.162.24' }, mac: { version: '5.162.21' }, android: { version: '5.162.23' } } },
