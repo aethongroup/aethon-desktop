@@ -190,7 +190,13 @@ jobs:
           repository: ${{ env.REPO_IN }}
           path: site-repo
           token: ${{ secrets.RELEASE_TOKEN }}
-          fetch-depth: 1
+          # DEEP ENOUGH TO SEE THE RECORD'S OWN STAMP. The fill reads <dir>/../i18n-fill-record.json, which names
+          # the commit its packs landed in, and it asks git whether this tree has that commit. A depth-1 clone
+          # does not, so it refused a record that was telling the truth: measured 2026-12-23 on run 51259490487,
+          # "REFUSED RECORD: site-repo/i18n-fill-record.json names commit 41562df, which this tree does not have.
+          # Not used: this run has no memory and will pay for those cells again". A product-repo fill then pays
+          # twice every run no matter how well the record is kept, which is the whole point of keeping it.
+          fetch-depth: 50
 
       - uses: actions/setup-node@v4
         with:
@@ -288,10 +294,16 @@ jobs:
               node tools/release/i18n-slot-list.mjs --tree "$FILL_DIR" --out "$MISSING" || true
             fi
           fi
-          if [ -s "$MISSING" ]; then
+          if [ -s "$MISSING" ] && [ -z "${KEY_IN:-}" ]; then
             M=$(node -e 'const j=require(process.argv[1]);console.log(Object.values(j).reduce((n,a)=>n+a.length,0))' "$MISSING")
             echo "missing: $M cell(s) the packs do not carry at all are in this run's queue"
             args+=( --sources-file "$MISSING" )
+          elif [ -n "${KEY_IN:-}" ]; then
+            # A NAMED KEY IS THE WHOLE QUEUE, so the slot list must not replace it. Measured 2026-12-23 on run
+            # 51259490487: --key qs_airplane with --sources-file handed the fill a candidate set that did not
+            # contain that key, so it printed "nothing to fill: 0 cell(s) across 2 locale(s)" and proved
+            # nothing at the price of nothing. A run that names one key asks for that key.
+            echo "missing: not read, because this run names one key ($KEY_IN) and that is the whole queue"
           else
             echo "missing: no list for $FILL_DIR (nothing readable there, or every pack carries every asked key), so this run asks only for what the drift gate listed"
           fi
