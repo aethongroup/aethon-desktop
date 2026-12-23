@@ -2328,13 +2328,31 @@ jobs:
           # still fails, and it fails at the end of the window with a line saying which side is this generation
           # and which side is the Worker. What this does NOT do is excuse a disagreement - it only stops calling
           # a lagging writer a defect.
-          WINDOW=120; START=$(date +%s); ELAPSED=0; RC=1
+          # ONE ATTEMPT READS EVERY DOCUMENT; A RETRY RE-READS ONLY THE ROWS THAT DISAGREED. Until 2026-12-23
+          # this loop re-ran the whole script every ten seconds, so a lagging Worker cost 109 reads a time for
+          # up to twelve attempts - against a host that had already answered 429 for 72 of them. The retry still
+          # does what it was written for (give the other writer a moment to catch up); it just stops paying for
+          # every document to watch one row move. Each attempt prints what it spent, and a re-read is named, not
+          # cached: waiting for a lagging writer is the point, and a hidden re-read would be a hidden cost.
+          WINDOW=120; START=$(date +%s); ELAPSED=0; RC=1; ONLY=""; ATTEMPT=0
           while :; do
-            RC=0
-            node tools/release/check-version-docs.mjs > /tmp/version-docs.txt 2>&1 || RC=$?
+            ATTEMPT=$((ATTEMPT + 1)); RC=0
+            if [ -n "$ONLY" ]; then
+              node tools/release/check-version-docs.mjs --only "$ONLY" > /tmp/version-docs.txt 2>&1 || RC=$?
+            else
+              node tools/release/check-version-docs.mjs > /tmp/version-docs.txt 2>&1 || RC=$?
+            fi
             ELAPSED=$(( $(date +%s) - START ))
+            echo "attempt ${ATTEMPT} at ${ELAPSED}s: $(grep -m1 '^SPEND:' /tmp/version-docs.txt || echo 'no spend line was printed')"
             if [ "$RC" = "0" ]; then break; fi
             if [ "$ELAPSED" -ge "$WINDOW" ]; then break; fi
+            NEXT=$(grep -m1 '^DISAGREEING:' /tmp/version-docs.txt | sed 's/^DISAGREEING:[[:space:]]*//')
+            if [ -z "$NEXT" ]; then
+              echo "attempt ${ATTEMPT} named no disagreeing row (a refusal, or a document that could not be read), so re-reading the whole set would spend the same reads for the same answer - stopping here instead"
+              break
+            fi
+            echo "attempt ${ATTEMPT} disagreed on: ${NEXT} - the next attempt re-reads those rows only"
+            ONLY="$NEXT"
             sleep 10
           done
           tail -40 /tmp/version-docs.txt

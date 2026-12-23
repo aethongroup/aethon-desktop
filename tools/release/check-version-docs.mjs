@@ -34,6 +34,15 @@ const arg = (name, fallback) => {
 const BASE = arg('base', 'https://datum-dl.pages.dev');
 const WORKER = arg('worker', 'https://aethon-dl.aethongroup.workers.dev');
 
+/* --only <label/plat,...> re-reads just the rows a previous attempt named. Added 2026-12-23: the step that
+   calls this script retries for up to two minutes when it disagrees, and every retry re-read the whole set -
+   109 reads a time, against a host that had already answered 429 for 72 of them. A retry that names its rows
+   costs disagreements x attempts instead. The re-read is counted and printed, never cached away: waiting for a
+   lagging writer is the whole point of the retry, and a hidden re-read would be a hidden cost. */
+const ONLY = (arg('only', '') || '').split(',').map((s) => s.trim()).filter(Boolean);
+const onlySet = new Set(ONLY);
+let onlySkipped = 0;
+
 /* WHAT THIS RUN SPENT, so a refusal names the spend and not only the symptom. Measured 2026-12-22 23:00Z: 109
    document reads plus their asset reads against one host, and the host answered 429 for 72 of them. Two checks
    in the same run read that host independently (this one and compare-mirror.sh), and neither said how many
@@ -453,7 +462,7 @@ const headings = [...html.matchAll(/<h2[^>]*>([\s\S]*?)<\/h2>/gi)]
   .filter(Boolean);
 const norm = (t) => t.toUpperCase().replace(/[^A-Z0-9]/g, '');
 const shown = EXPECTED.filter((label) => headings.some((h) => norm(h) === norm(label)));
-for (const label of EXPECTED) {
+for (const label of (onlySet.size ? [] : EXPECTED)) {
   if (shown.includes(label)) continue;
   const carried = (feedRows[SLUG[label]] || {}).count || 0;
   fails.push(`FAIL page: no row for ${label}` + (carried ? `, while the feed carries ${carried} build row(s) for ${SLUG[label]}` : '') + ` (the page's headings: ${headings.join(', ') || 'none'}). This product is in the feed, off the page and not in tools/release/unlisted-products.json - being absent on purpose is a decision with a reason and a date, and it belongs in that file.`);
@@ -469,6 +478,7 @@ for (const label of EXPECTED) {
   const slug = SLUG[label];
   if (!feedRows[slug]) continue;
   for (const [plat, row] of Object.entries(feedRows[slug].rows)) {
+    if (onlySet.size && !onlySet.has(`${label}/${plat}`)) { onlySkipped++; continue; }
     let r = null, lastErr = '';
     for (let attempt = 1; attempt <= UNSERVED_ATTEMPTS; attempt++) {
       try {
@@ -539,7 +549,7 @@ for (const label of EXPECTED) {
    disagrees with what the per-platform paths serve: a document that says a platform failed while that
    platform answers 200 is telling a lie about itself, and the day something depends on it that lie
    becomes an outage. */
-for (const label of EXPECTED) {
+for (const label of (onlySet.size ? [] : EXPECTED)) {
   const slug = SLUG[label];
   if (!feedRows[slug]) continue;
   let r;
@@ -562,6 +572,8 @@ for (const label of EXPECTED) {
   }
 }
 
+/* WHAT THIS ATTEMPT COST, printed every time so a retry's price is visible beside its verdict. */
+console.log(`SPEND: ${spendLine()}` + (onlySet.size ? ` (scoped to ${ONLY.length} row(s): ${ONLY.join(', ')}; ${onlySkipped} row(s) skipped)` : ''));
 for (const line of couldNotRun) console.log(line);
 for (const line of throttled) console.log(line);
 for (const line of unserved) console.log(line);
@@ -570,6 +582,13 @@ const unservedNames = unserved.map((l) => ((l.match(/^UNSERVED version ([^:]+?)(
 const unservedClause = unserved.length
   ? ` Separately, ${unserved.length} document(s) were not served at all and are NOT counted as disagreements: ${unservedNames.join(', ')} - each UNSERVED line above names the status it answered and the attempts made.`
   : '';
+/* THE ROWS TO RE-READ, named so the next attempt can be scoped to them. Read off the FAIL lines rather than
+   pushed at each branch: a row that fails and then continues would otherwise be dropped, and a retry that
+   silently leaves out the worst row is worse than no retry. */
+const disagreeing = [...new Set(fails
+  .map((l) => ((l.match(/^(?:FAIL document|FAIL version) ([^/]+\/[a-z0-9-]+)/) || [, ''])[1] || '').trim())
+  .filter(Boolean))];
+if (disagreeing.length) console.log(`DISAGREEING: ${disagreeing.join(', ')}`);
 if (fails.length) {
   for (const line of fails) console.log(line);
   /* The summary is last and it carries the count, because the sentence a reader sees is the one the
