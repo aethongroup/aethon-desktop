@@ -2920,6 +2920,18 @@ if (!COMMIT) {
   console.error('FAIL: this run cannot name the commit it generated from (no --commit, no GITHUB_SHA, and git could not be read here), so /build.json would say "unknown" and no assertion could check what is live. Refusing to write a build stamp nobody can verify.');
   process.exit(1);
 }
+/* A RETIRED PRODUCT THAT POINTS AT A SUCCESSOR ON THIS PAGE SAYS SO, ON THE SUCCESSOR'S SECTION. The page must
+   not resurrect a product that was deliberately unlisted, and it must not leave a person who is still on the
+   old app with nothing to read either. So the sentence lives where the person already is: what this replaces,
+   and that the old downloads are still served. The words are the feed's own retired_message - one source, so
+   the page and the feed cannot say different things about the same retirement. */
+const retiredNote = (product) => Object.entries(RETIRED_REDIRECTS)
+  .filter(([, spec]) => spec && spec.to === product)
+  .map(([oldName, spec]) => {
+    const said = String(spec.message || `${LABEL[oldName] || oldName} is retired.`).trim();
+    return `<p class="retired">${esc(said)} Its downloads are still served for anyone still on it.</p>`;
+  })
+  .join('');
 const generatedHuman = generated.slice(0, 16).replace('T', ' ') + ' UTC';
 
 /* Every build row the feed carries must have a /dl rule, and this is the comparison, pure so a fixture can drive
@@ -3027,7 +3039,7 @@ function productSection(product) {
     .map(([os]) => (AVAILABILITY[product] || {})[os])
     .map((why) => String((why && why.reason) || '').trim())
     .filter(Boolean);
-  return `<section><h2>${esc(label)}</h2>${descLine(product)}${emptyLine(any, reasons)}<ul>${items}</ul></section>`;
+  return `<section><h2>${esc(label)}</h2>${descLine(product)}${retiredNote(product)}${emptyLine(any, reasons)}<ul>${items}</ul></section>`;
 }
 
 /* The store page's list is a decision, not a derivation.
