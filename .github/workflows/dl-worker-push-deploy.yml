@@ -420,6 +420,7 @@ jobs:
           node tools/release/datum-dl-worker/route-parity.mjs
 
       - name: Deploy the router to both script names it answers on
+        id: deploy
         shell: bash
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
@@ -469,6 +470,7 @@ jobs:
           exit "$rc"
 
       - name: The routes an app asks must answer, and one of them must hand back an executable
+        if: always()
         shell: bash
         run: |
           set -uo pipefail
@@ -670,7 +672,7 @@ jobs:
             --attempts 6 --wait 10 --sweeps 4 --sweep-wait 20 2>&1 | tee -a "$GITHUB_WORKSPACE/readback-failures.txt"
 
       - name: Put back the version that was serving, if the readback failed
-        if: failure()
+        if: failure() || cancelled()
         shell: bash
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
@@ -836,3 +838,19 @@ jobs:
         # The half that survives the next workflow: a run that never called the guard cannot report
         # success, because this step asks for the marker the guard leaves and exits 3 without it.
         run: bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN
+
+      # A RUN THAT WAS CANCELLED AFTER IT DEPLOYED IS NOT A RUN THAT PASSED. The steps above now run on a
+      # cancelled job, and the rollback runs on cancellation as well as failure, so the two ways this run can
+      # end without a verdict are both closed - but the run's own conclusion still reads "cancelled", which
+      # says nothing about what is deployed. This step says it: the deploy step's outcome, the readback's
+      # outcome, and whether the routes answered, in one line, whatever happened.
+      - name: What this run actually left deployed
+        if: always()
+        shell: bash
+        run: |
+          set -uo pipefail
+          echo "deploy step:    ${{ steps.deploy.outcome }}"
+          echo "readback steps: see the steps above; a cancelled step is a route nobody proved"
+          if [ "${{ steps.deploy.outcome }}" = "success" ] && [ "${{ job.status }}" = "cancelled" ]; then
+            echo "::warning title=deployed then cancelled::this run deployed the router and was cancelled before it could prove the routes; the rollback step is what puts the previous version back, and its outcome is above"
+          fi
