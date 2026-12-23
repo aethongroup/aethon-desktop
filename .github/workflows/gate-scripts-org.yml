@@ -11,7 +11,10 @@ name: gate-scripts-org
 on:
   workflow_dispatch:
   schedule:
-    - cron: '17 3 * * *'
+    # 07:13, one of the daily sweeps spread across the hours the door has actually answered in - the daily
+    # crons sat between 01:17 and 03:40Z, which is inside the window where the door was shut until 02:25Z on
+    # 2026-12-22, and a sweep that meets a closed door loses the day rather than the run (docs/decisions/2026-12-23-the-quota-has-no-reset-hour.md).
+    - cron: '13 7 * * *'
   push:
     # Main only. A push to a product branch re-ran this workflow against a tree that is not the one it
     # checks: measured 2026-12-12, 106 of 200 runs in ninety minutes came from three product branches,

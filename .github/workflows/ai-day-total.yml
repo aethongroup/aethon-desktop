@@ -14,7 +14,10 @@ on:
   schedule:
     # ONCE A DAY, AFTER MIDNIGHT UTC. Four reads a day of a day still running is how the zeros got into the
     # file: each read was true when it was taken and none of them was a daily total.
-    - cron: '17 1 * * *'
+    # 02:47, one of the daily sweeps spread across the hours the door has actually answered in - the daily
+    # crons sat between 01:17 and 03:40Z, which is inside the window where the door was shut until 02:25Z on
+    # 2026-12-22, and a sweep that meets a closed door loses the day rather than the run (docs/decisions/2026-12-23-the-quota-has-no-reset-hour.md).
+    - cron: '47 2 * * *'
   workflow_dispatch:
     inputs:
       day:
