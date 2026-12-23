@@ -116,6 +116,26 @@ def survey(root=WF):
     return out
 
 
+def totals(root=WF):
+    """{workflow: {job: suite steps in that job}} - the other half of the ratchet.
+
+    WHY BOTH NUMBERS. The hidden count can fall for two different reasons and they are not the same event:
+    a suite MOVED above the red (the fleet got better) and a suite was DELETED (the check is gone). A
+    ratchet that watches only the hidden count reads both as progress, which is how a suite disappears
+    quietly. So a job's total may not fall either, and lowering it is the deliberate act of rewriting the
+    baseline - the same act as accepting a rise, and it should be as visible."""
+    out = {}
+    for fn in sorted(os.listdir(root)):
+        if not fn.endswith(('.yml', '.yaml')):
+            continue
+        jobs = parse_workflow(os.path.join(root, fn))
+        per = {job: sum(1 for s in steps if is_suite(s)) for job, steps in jobs.items()}
+        per = {job: n for job, n in per.items() if n}
+        if per:
+            out[fn] = per
+    return out
+
+
 def counts(surveyed):
     return {wf: {job: len(v) for job, v in jobs.items()} for wf, jobs in surveyed.items()}
 
@@ -135,37 +155,61 @@ def report():
 
 def write_baseline():
     c = counts(survey())
-    json.dump(c, open(BASELINE, 'w'), indent=1, sort_keys=True)
+    t = totals()
+    base = {}
+    for wf in sorted(set(c) | set(t)):
+        base[wf] = {}
+        for job in sorted(set(c.get(wf, {})) | set(t.get(wf, {}))):
+            base[wf][job] = {'hidden': c.get(wf, {}).get(job, 0), 'suites': t.get(wf, {}).get(job, 0)}
+    json.dump(base, open(BASELINE, 'w'), indent=1, sort_keys=True)
     open(BASELINE, 'a').write('\n')
-    print('wrote %s: %d workflow(s), %d suite step(s) at risk' %
-          (os.path.relpath(BASELINE, ROOT), len(c), sum(n for j in c.values() for n in j.values())))
+    print('wrote %s: %d workflow(s), %d job(s), %d suite step(s) recorded, %d of them hidden' %
+          (os.path.relpath(BASELINE, ROOT), len(base), sum(len(j) for j in base.values()),
+           sum(v['suites'] for j in base.values() for v in j.values()),
+           sum(v['hidden'] for j in base.values() for v in j.values())))
     return 0
 
 
-def compare():
-    if not os.path.exists(BASELINE):
+def compare(base_path=BASELINE, root=WF):
+    if not os.path.exists(base_path):
         print('COULD-NOT-RUN: no baseline at %s, so there is nothing to compare against and this check '
-              'cannot fail. Run --baseline once to record the tree as it stands.' % BASELINE)
+              'cannot fail. Run --baseline once to record the tree as it stands.' % base_path)
         return 3
-    base = json.load(open(BASELINE))
-    now = counts(survey())
-    worse = []
-    for wf, jobs in now.items():
-        for job, n in jobs.items():
-            was = base.get(wf, {}).get(job, 0)
-            if n > was:
-                worse.append((wf, job, was, n))
-    gone = [(wf, job, n) for wf, jobs in base.items() for job, n in jobs.items()
-            if now.get(wf, {}).get(job, 0) < n]
-    for wf, job, was, n in gone:
-        print('IMPROVED: %s job %s: %d -> %d suite step(s) a red step above can hide' % (wf, job, was, n))
-    if worse:
-        for wf, job, was, n in worse:
-            print('FAIL: %s job %s: %d -> %d suite step(s) a red suite above can hide. A suite that must '
-                  'never be skipped sits above the red, or carries if: ${{ !cancelled() }}.' % (wf, job, was, n))
+    base = json.load(open(base_path))
+    now_hidden = counts(survey(root))
+    now_total = totals(root)
+    worse, shrunk = [], []
+    for wf in sorted(set(base) | set(now_hidden) | set(now_total)):
+        jobs = sorted(set(base.get(wf, {})) | set(now_hidden.get(wf, {})) | set(now_total.get(wf, {})))
+        for job in jobs:
+            rec = base.get(wf, {}).get(job)
+            # A baseline written before this recorded both numbers carries a bare count: treat it as the
+            # hidden count and read the total as unknown rather than as zero, so an old file cannot read as
+            # "every suite in this job was deleted".
+            was_hidden = rec if isinstance(rec, int) else (rec or {}).get('hidden', 0)
+            was_total = None if (rec is None or isinstance(rec, int)) else rec.get('suites')
+            n_hidden = now_hidden.get(wf, {}).get(job, 0)
+            n_total = now_total.get(wf, {}).get(job, 0)
+            if n_hidden > was_hidden:
+                worse.append((wf, job, was_hidden, n_hidden))
+            if was_total is not None and n_total < was_total:
+                shrunk.append((wf, job, was_total, n_total))
+            elif rec is None and n_total:
+                worse.append((wf, job, 0, n_hidden))
+            if n_hidden < was_hidden:
+                print('IMPROVED: %s job %s: %d -> %d suite step(s) a red step above can hide' %
+                      (wf, job, was_hidden, n_hidden))
+    for wf, job, was, n in worse:
+        print('FAIL: %s job %s: %d -> %d suite step(s) a red suite above can hide. A suite that must never '
+              'be skipped sits above the red, or carries if: ${{ !cancelled() }}.' % (wf, job, was, n))
+    for wf, job, was, n in shrunk:
+        print('FAIL: %s job %s: %d -> %d suite step(s). A suite that disappears is not a suite that moved; if '
+              'it was meant to go, lower the baseline deliberately in the same commit and say why.'
+              % (wf, job, was, n))
+    if worse or shrunk:
         return 1
-    print('PASS: no job hides more suite steps than the baseline records (%d workflow(s) recorded)'
-          % len(base))
+    print('PASS: no job hides more suite steps than the baseline records, and no job lost one (%d '
+          'workflow(s) recorded)' % len(base))
     return 0
 
 
@@ -232,6 +276,46 @@ def selftest():
         ]))
         got = survey(d).get('e.yml', {}).get('j')
         check('two suites under a build step: the second is the hidden one', got, ['the last suite'])
+
+        with tempfile.TemporaryDirectory() as d2:
+            # THE RATCHET ITSELF, BOTH DIRECTIONS. A job that hides more fails; a job that LOST a suite fails
+            # too, because a deleted suite and a moved suite both lower the hidden count and only one of them
+            # is progress. A suite moved above the red passes and says IMPROVED.
+            import contextlib, io
+            open(os.path.join(d2, 'f.yml'), 'w').write(wf([
+                '      - uses: actions/checkout@v4',
+                suite_step('the first suite'),
+                suite_step('the hidden one'),
+            ]))
+            base_path = os.path.join(d2, 'base.json')
+            json.dump({'f.yml': {'j': {'hidden': 1, 'suites': 2}}}, open(base_path, 'w'))
+            with contextlib.redirect_stdout(io.StringIO()):
+                same = compare(base_path, d2)
+            check('the ratchet is quiet when nothing moved', same, 0)
+
+            json.dump({'f.yml': {'j': {'hidden': 0, 'suites': 2}}}, open(base_path, 'w'))
+            with contextlib.redirect_stdout(io.StringIO()):
+                rose = compare(base_path, d2)
+            check('the ratchet fails when a job hides one more suite', rose, 1)
+
+            open(os.path.join(d2, 'f.yml'), 'w').write(wf([
+                '      - uses: actions/checkout@v4',
+                suite_step('the only suite left'),
+            ]))
+            json.dump({'f.yml': {'j': {'hidden': 0, 'suites': 2}}}, open(base_path, 'w'))
+            with contextlib.redirect_stdout(io.StringIO()):
+                deleted = compare(base_path, d2)
+            check('the ratchet fails when a suite disappears instead of moving', deleted, 1)
+
+            open(os.path.join(d2, 'f.yml'), 'w').write(wf([
+                '      - uses: actions/checkout@v4',
+                suite_step('the hidden one', 'if: ${{ !cancelled() }}'),
+                suite_step('the other suite'),
+            ]))
+            json.dump({'f.yml': {'j': {'hidden': 1, 'suites': 2}}}, open(base_path, 'w'))
+            with contextlib.redirect_stdout(io.StringIO()):
+                moved = compare(base_path, d2)
+            check('a suite that moved above the red is progress, not a failure', moved, 0)
 
     print()
     if fails:
