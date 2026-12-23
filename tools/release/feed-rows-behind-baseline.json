@@ -1,0 +1,305 @@
+{
+  "_note": "Rows this feed serves that are behind the newest release their product has published. Recorded 2026-12-23 from the live feed at main 193a83995. This is a work list: each row names the product and platform that owns it, the version it serves and the version that overtook it. A fix shrinks this file; nothing may be added to it without a commit naming who owns the row and why.",
+  "rows": [
+    {
+      "product": "forge",
+      "os": "mac",
+      "version": "1.0.56",
+      "tag": "forge-mac-v1.0.56",
+      "overtaken_by_os": "windows",
+      "top_version": "1.0.57",
+      "top_tag": "forge-desktop-v1.0.57",
+      "owner": null
+    },
+    {
+      "product": "forge",
+      "os": "mac-intel",
+      "version": "1.0.56",
+      "tag": "forge-mac-v1.0.56",
+      "overtaken_by_os": "windows",
+      "top_version": "1.0.57",
+      "top_tag": "forge-desktop-v1.0.57",
+      "owner": null
+    },
+    {
+      "product": "forge",
+      "os": "android",
+      "version": "1.0.56",
+      "tag": "forge-android-v1.0.56",
+      "overtaken_by_os": "windows",
+      "top_version": "1.0.57",
+      "top_tag": "forge-desktop-v1.0.57",
+      "owner": null
+    },
+    {
+      "product": "lucid",
+      "os": "windows",
+      "version": "1.10.121",
+      "tag": "lucid-desktop-v1.10.121",
+      "overtaken_by_os": "web",
+      "top_version": "1.10.131",
+      "top_tag": "lucid-web-v1.10.131-de93426-sf869492",
+      "owner": null
+    },
+    {
+      "product": "lucid",
+      "os": "linux",
+      "version": "1.10.121",
+      "tag": "lucid-desktop-v1.10.121",
+      "overtaken_by_os": "web",
+      "top_version": "1.10.131",
+      "top_tag": "lucid-web-v1.10.131-de93426-sf869492",
+      "owner": null
+    },
+    {
+      "product": "lucid",
+      "os": "linux-deb",
+      "version": "1.10.121",
+      "tag": "lucid-desktop-v1.10.121",
+      "overtaken_by_os": "web",
+      "top_version": "1.10.131",
+      "top_tag": "lucid-web-v1.10.131-de93426-sf869492",
+      "owner": null
+    },
+    {
+      "product": "lucid",
+      "os": "mac",
+      "version": "1.10.121",
+      "tag": "lucid-desktop-v1.10.121",
+      "overtaken_by_os": "web",
+      "top_version": "1.10.131",
+      "top_tag": "lucid-web-v1.10.131-de93426-sf869492",
+      "owner": null
+    },
+    {
+      "product": "lucid",
+      "os": "mac-intel",
+      "version": "1.10.121",
+      "tag": "lucid-desktop-v1.10.121",
+      "overtaken_by_os": "web",
+      "top_version": "1.10.131",
+      "top_tag": "lucid-web-v1.10.131-de93426-sf869492",
+      "owner": null
+    },
+    {
+      "product": "lucid",
+      "os": "android",
+      "version": "1.10.127",
+      "tag": "lucid-android-v1.10.127",
+      "overtaken_by_os": "web",
+      "top_version": "1.10.131",
+      "top_tag": "lucid-web-v1.10.131-de93426-sf869492",
+      "owner": null
+    },
+    {
+      "product": "ident",
+      "os": "windows",
+      "version": "2.2.81",
+      "tag": "ident-v2.2.81",
+      "overtaken_by_os": "web",
+      "top_version": "2.2.83",
+      "top_tag": "ident-web-v68bb286-s756d5a4",
+      "owner": null
+    },
+    {
+      "product": "ident",
+      "os": "linux",
+      "version": "2.2.81",
+      "tag": "ident-v2.2.81",
+      "overtaken_by_os": "web",
+      "top_version": "2.2.83",
+      "top_tag": "ident-web-v68bb286-s756d5a4",
+      "owner": null
+    },
+    {
+      "product": "ident",
+      "os": "linux-deb",
+      "version": "2.2.81",
+      "tag": "ident-v2.2.81",
+      "overtaken_by_os": "web",
+      "top_version": "2.2.83",
+      "top_tag": "ident-web-v68bb286-s756d5a4",
+      "owner": null
+    },
+    {
+      "product": "ident",
+      "os": "mac",
+      "version": "2.2.81",
+      "tag": "ident-mac-v2.2.81",
+      "overtaken_by_os": "web",
+      "top_version": "2.2.83",
+      "top_tag": "ident-web-v68bb286-s756d5a4",
+      "owner": null
+    },
+    {
+      "product": "ident",
+      "os": "mac-intel",
+      "version": "2.2.81",
+      "tag": "ident-mac-v2.2.81",
+      "overtaken_by_os": "web",
+      "top_version": "2.2.83",
+      "top_tag": "ident-web-v68bb286-s756d5a4",
+      "owner": null
+    },
+    {
+      "product": "ident",
+      "os": "android",
+      "version": "2.2.81",
+      "tag": "ident-android-v2.2.81",
+      "overtaken_by_os": "web",
+      "top_version": "2.2.83",
+      "top_tag": "ident-web-v68bb286-s756d5a4",
+      "owner": null
+    },
+    {
+      "product": "nur",
+      "os": "windows",
+      "version": "0.1.12",
+      "tag": "nur-desktop-v0.1.12",
+      "overtaken_by_os": "android",
+      "top_version": "1.0.15",
+      "top_tag": "nur-android-v1.0.15",
+      "owner": null
+    },
+    {
+      "product": "nur",
+      "os": "linux",
+      "version": "0.1.12",
+      "tag": "nur-desktop-v0.1.12",
+      "overtaken_by_os": "android",
+      "top_version": "1.0.15",
+      "top_tag": "nur-android-v1.0.15",
+      "owner": null
+    },
+    {
+      "product": "nur",
+      "os": "linux-deb",
+      "version": "0.1.12",
+      "tag": "nur-desktop-v0.1.12",
+      "overtaken_by_os": "android",
+      "top_version": "1.0.15",
+      "top_tag": "nur-android-v1.0.15",
+      "owner": null
+    },
+    {
+      "product": "nur",
+      "os": "mac",
+      "version": "0.1.12",
+      "tag": "nur-desktop-v0.1.12",
+      "overtaken_by_os": "android",
+      "top_version": "1.0.15",
+      "top_tag": "nur-android-v1.0.15",
+      "owner": null
+    },
+    {
+      "product": "nur",
+      "os": "mac-intel",
+      "version": "0.1.12",
+      "tag": "nur-desktop-v0.1.12",
+      "overtaken_by_os": "android",
+      "top_version": "1.0.15",
+      "top_tag": "nur-android-v1.0.15",
+      "owner": null
+    },
+    {
+      "product": "alhayat",
+      "os": "windows",
+      "version": "2.6.25",
+      "tag": "alhayat-desktop-v2.6.25",
+      "overtaken_by_os": "android",
+      "top_version": "2.7.14",
+      "top_tag": "alhayat-android-v2.7.14",
+      "owner": null
+    },
+    {
+      "product": "alhayat",
+      "os": "linux",
+      "version": "2.6.25",
+      "tag": "alhayat-desktop-v2.6.25",
+      "overtaken_by_os": "android",
+      "top_version": "2.7.14",
+      "top_tag": "alhayat-android-v2.7.14",
+      "owner": null
+    },
+    {
+      "product": "alhayat",
+      "os": "linux-deb",
+      "version": "2.6.25",
+      "tag": "alhayat-desktop-v2.6.25",
+      "overtaken_by_os": "android",
+      "top_version": "2.7.14",
+      "top_tag": "alhayat-android-v2.7.14",
+      "owner": null
+    },
+    {
+      "product": "alhayat",
+      "os": "mac",
+      "version": "2.6.24",
+      "tag": "alhayat-desktop-v2.6.24",
+      "overtaken_by_os": "android",
+      "top_version": "2.7.14",
+      "top_tag": "alhayat-android-v2.7.14",
+      "owner": null
+    },
+    {
+      "product": "alhayat",
+      "os": "mac-intel",
+      "version": "2.6.24",
+      "tag": "alhayat-desktop-v2.6.24",
+      "overtaken_by_os": "android",
+      "top_version": "2.7.14",
+      "top_tag": "alhayat-android-v2.7.14",
+      "owner": null
+    },
+    {
+      "product": "alhayat-room",
+      "os": "windows",
+      "version": "1.5.77",
+      "tag": "alhayat-room-desktop-v1.5.77",
+      "overtaken_by_os": "android",
+      "top_version": "1.5.141",
+      "top_tag": "alhayat-room-android-v1.5.141",
+      "owner": null
+    },
+    {
+      "product": "alhayat-room",
+      "os": "linux",
+      "version": "1.5.77",
+      "tag": "alhayat-room-desktop-v1.5.77",
+      "overtaken_by_os": "android",
+      "top_version": "1.5.141",
+      "top_tag": "alhayat-room-android-v1.5.141",
+      "owner": null
+    },
+    {
+      "product": "alhayat-room",
+      "os": "linux-deb",
+      "version": "1.5.77",
+      "tag": "alhayat-room-desktop-v1.5.77",
+      "overtaken_by_os": "android",
+      "top_version": "1.5.141",
+      "top_tag": "alhayat-room-android-v1.5.141",
+      "owner": null
+    },
+    {
+      "product": "alhayat-room",
+      "os": "mac",
+      "version": "1.5.75",
+      "tag": "alhayat-room-desktop-v1.5.75",
+      "overtaken_by_os": "android",
+      "top_version": "1.5.141",
+      "top_tag": "alhayat-room-android-v1.5.141",
+      "owner": null
+    },
+    {
+      "product": "alhayat-room",
+      "os": "mac-intel",
+      "version": "1.5.75",
+      "tag": "alhayat-room-desktop-v1.5.75",
+      "overtaken_by_os": "android",
+      "top_version": "1.5.141",
+      "top_tag": "alhayat-room-android-v1.5.141",
+      "owner": null
+    }
+  ]
+}
