@@ -4647,22 +4647,31 @@ console.log(`version parity: ${parity.count} of ${parity.products_checked} produ
    alhayat-room - so its remaining mac rows are the last builds a family that has a successor ever published.
    They belong in the count (they are still what a reader sees on the page) and they must not read as an
    invitation to open a mac lane for a product that is gone. Decided by main 2026-12-23: say it wherever the
-   count is reported. */
-const retiredRecord = [];
-for (const pr of parity.problems) {
-  const rowset = parityRows[pr.product] || {};
-  const served = Object.values(rowset).filter((r) => r && r.version);
-  if (!served.length) continue;
-  if (!served.every((r) => String(r.state || '') === 'retired')) continue;
-  const successor = (served.find((r) => r.retired_of) || {}).retired_of || null;
-  retiredRecord.push({ product: pr.product, retired_of: successor });
+   count is reported.
+
+   IT RUNS AFTER addAliasRows(), and that ordering is the whole reason this is a function. addAliasRows() is
+   what turns a retired product's rows into the retired shape, and it runs at the two write sites below - so a
+   block that read `state` where the parity count is computed saw no retired row at all and published
+   retired_record: null over a product that is retired end to end. Measured 2026-12-23 16:21 on the generation
+   built from 0e6e01374: the block was absent, because every row still said state: build at that point. */
+function attachRetiredRecord(parity, all) {
+  const retiredRecord = [];
+  for (const pr of parity.problems || []) {
+    const rowset = (all[pr.product] && all[pr.product].platforms) || {};
+    const served = Object.values(rowset).filter((r) => r && r.version);
+    if (!served.length) continue;
+    if (!served.every((r) => String(r.state || '') === 'retired')) continue;
+    const successor = (served.find((r) => r.retired_of) || {}).retired_of || (all[pr.product] && all[pr.product].retired_of) || null;
+    retiredRecord.push({ product: pr.product, retired_of: successor });
+  }
+  if (retiredRecord.length) {
+    parity.retired_record = { count: retiredRecord.length, products: retiredRecord };
+    console.log(`version parity: ${retiredRecord.length} of those product(s) are a frozen record of a retired family, not live work: `
+      + retiredRecord.map((x) => `${x.product}${x.retired_of ? ` (retired_of ${x.retired_of})` : ''}`).join(', ')
+      + ' - their rows are the last builds the family published and nobody opens a lane to close them');
+  }
 }
-if (retiredRecord.length) {
-  parity.retired_record = { count: retiredRecord.length, products: retiredRecord };
-  console.log(`version parity: ${retiredRecord.length} of those product(s) are a frozen record of a retired family, not live work: `
-    + retiredRecord.map((x) => `${x.product}${x.retired_of ? ` (retired_of ${x.retired_of})` : ''}`).join(', ')
-    + ' - their rows are the last builds the family published and nobody opens a lane to close them');
-}
+
 /* THE GATE RUNS AFTER THE DIAGNOSTICS, so a reader sees every product that is split before the run refuses. */
   /* THE NUMBER THAT MUST REACH ZERO. Every product split today has the same shape: every desktop platform on
      one version and android behind. That is one failure repeated, not a category, and it is the one the estate
@@ -4974,6 +4983,7 @@ const freshness = {
   time_backstop_means: 'may be behind. It cannot mean "current": a document cannot see a release it was not built with',
 };
 addAliasRows();
+attachRetiredRecord(parity, all);
 const versionsBody = JSON.stringify({ generated, staleAfter, freshness, generator: GENERATOR, version_parity: parity, products: all, parts }, null, 2) + '\n';
 // A windowed generation cannot write the served report, but the tree it deploys must still carry one:
 // the last full read travels with it, or the site answers 404 for /duplicate-names.json (measured
@@ -5967,6 +5977,7 @@ if (ASSETS_OUT) {
        Two writers of one document is the shape that lets a field exist in the generation and vanish from
        the artifact; both write the same body now. */
     addAliasRows();
+    attachRetiredRecord(parity, all);
     writeFileSync(join(OUT, 'versions.json'), JSON.stringify({ generated, staleAfter, doorMaxAgeSeconds: DOOR_MAX_AGE_SECONDS, freshness, generator: GENERATOR, version_parity: parity, products: all, parts }, null, 2) + '\n');
     /* The page was rendered before the Worker was asked, so it offered rows the feed had not judged yet:
        on 2026-12-12 one generation's page advertised the FORGE 1.0.38 installer eleven times while its
