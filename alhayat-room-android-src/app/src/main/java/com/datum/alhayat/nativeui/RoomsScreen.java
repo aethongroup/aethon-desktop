@@ -91,17 +91,15 @@ final class RoomsScreen implements NativeRoot.Screen {
         /* THE ROOM'S STATE IS A LINE, NOT A SURFACE. Measured on the first frames of this rebuild (run
            51316429239): the card was given the remaining height and became a large white block holding two
            short lines - the void again, wearing a card. A card is for content that fills it. */
-        TextView roomLabel = label(r, root.t("في الغرفة","In the room"));
-        LinearLayout.LayoutParams rlp0 = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        rlp0.topMargin = Palette.dp(r.act, 14);
-        col.addView(roomLabel, rlp0);
-
+        /* THE LABEL GOES AND THE VALUE STANDS ALONE. Measured on run 51319354321: subtitle, "In the room" and
+           "Nobody in the room" were three lines of the same colour at similar weights and even spacing, so the
+           eye read three equal things before it reached the button. "Nobody in the room" says everything the
+           label was going to say, so the label is gone and the value is louder than the line above it. */
         status = new TextView(r.act);
-        status.setTextSize(14f);
+        status.setTextSize(15f);
         status.setTextColor(r.p.text);
         status.setText(root.t("بيسأل الغرفة…","Asking the room…"));
-        status.setPadding(0, Palette.dp(r.act, 4), 0, Palette.dp(r.act, 4));
+        status.setPadding(0, Palette.dp(r.act, 14), 0, Palette.dp(r.act, 2));
         col.addView(status);
 
         list = new LinearLayout(r.act);
@@ -113,8 +111,8 @@ final class RoomsScreen implements NativeRoot.Screen {
         open.setText(root.t("افتح الغرفة","Open the room"));
         open.setAllCaps(false);
         open.setTextSize(16f);
-        open.setTextColor(r.p.accentInk);
-        open.setBackground(r.p.rounded(r.p.accent, Palette.RADIUS_SURFACE, r.act));
+        open.setTextColor(r.p.actionInk);
+        open.setBackground(r.p.rounded(r.p.actionFill, Palette.RADIUS_SURFACE, r.act));
         open.setStateListAnimator(null);
         LinearLayout.LayoutParams olp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, Palette.dp(r.act, 54));

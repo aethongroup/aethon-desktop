@@ -55,8 +55,15 @@ final class Palette {
     static final boolean LOOK_B = BuildConfig.HEADER_LOOK_B;
     private static final int BAND_ALPHA = 35;
 
+    /* THE ACTION'S FILL IS A DARKER ACCENT, IN BOTH THEMES, WITH WHITE ON IT. The accent itself is a light
+       colour: white on the raw accent measures 3.08:1 on the turquoise, and the night theme's accentInk is
+       near-black, which made the one control that should read as pressed read as switched off. At 65% the fill
+       holds white at 4.65:1 on the worst of the six accents (grey) and 8.31:1 on the best, in both themes. */
+    private static final float ACTION_FILL = 0.65f;
+
     final boolean dark;
     final int ground, card, text, textDim, accent, accentInk, line, glass, glassLine, glassHi;
+    final int actionFill, actionInk;
     /* what the header's own text is drawn in: the theme's ink in A, light ink on the band in B */
     final int headText, headDim;
 
@@ -93,6 +100,9 @@ final class Palette {
             accentInk = Color.parseColor("#FFFFFF");
             line = Color.parseColor("#D3DAE6");
         }
+        actionFill = Color.rgb(Math.round(Color.red(accent) * ACTION_FILL),
+                Math.round(Color.green(accent) * ACTION_FILL), Math.round(Color.blue(accent) * ACTION_FILL));
+        actionInk = Color.WHITE;
         headText = LOOK_B ? Color.parseColor("#EAF2FF") : text;
         headDim = LOOK_B ? Color.parseColor("#B6C4D6") : textDim;
     }
@@ -149,7 +159,14 @@ final class Palette {
     static final int RADIUS_SMALL = 10;
 
     private static final int WASH_ALPHA_LIGHT = 26;
-    private static final int WASH_ALPHA_DARK = 90;
+    /* THE NIGHT WASH IS THE SAME ALPHA AS THE DAY ONE, BECAUSE 90 WAS NOT DARK. At 90 the band IS the accent -
+       measured over the six: (57,161,136) (66,157,101) (57,144,162) (63,113,178) (156,163,172) (154,77,181) -
+       and no light ink survives on it: the night subtitle's #9FB2C8 reaches 1.17:1 at its worst, and even a
+       #CDD8E6 ink tops out at 3.55. The frame that made this visible (run 51319354321) measured 3.02:1 for the
+       subtitle where the band was darkest. At 26 the band is (21,54,52) to (53,25,60) and the inks that are
+       already in the palette hold: title 10.64:1 worst, subtitle 5.52:1 worst. Raising the ink cannot fix a
+       bright band; the band was the defect. */
+    private static final int WASH_ALPHA_DARK = 26;
 
     Drawable groundGlow(Context c) {
         if (LOOK_B) return band();
