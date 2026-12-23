@@ -1700,3 +1700,36 @@ html[data-theme="light"] .banner .go, html[data-theme="light"] [data-btns="5"] .
 html[data-theme="light"] .modal{background:rgba(31,42,58,.28)}
 html[data-theme="light"] .modal-in{background:#FFFFFF;border:1px solid rgba(31,42,58,.10);
   box-shadow:0 18px 40px rgba(31,42,58,.18)}
+
+/* ---------- the file tabs sit in the screen's header, beside the language picker ----------
+   His words, 2026-12-23: «الصفحات اللي بشتغل عليها ... يكونو فوق جمب اختيار اللغة». Same .ws-tab, painted in the
+   header row; the editor keeps its own strip so the two can never disagree about which file is open. */
+.hd .hd-tabs{display:flex;align-items:center;gap:6px;margin-inline-start:auto;margin-inline-end:10px;
+  max-width:min(52vw,560px);overflow-x:auto;scrollbar-width:none}
+.hd .hd-tabs::-webkit-scrollbar{display:none}
+.hd .hd-tabs .ws-tab{flex:0 0 auto}
+@media (max-width:520px){ .hd .hd-tabs{max-width:44vw;margin-inline-end:6px} }
+
+/* ---------- every button on the working surface lifts, the run button is glass ----------
+   «والازرار كلها lift زي بعض ما عدا زر التشغيل يكون زجاجي». One treatment for the buttons he presses on this screen -
+   the accent-soft fill the product already uses, raised on its own shadow - and the run control keeps the glass the
+   system already uses for a surface you look through rather than press. */
+.ws .ws-acts .btn-sm,
+.ws .ws-acts .btn-sm.ghost{
+  background:var(--accent-soft);border:1px solid var(--accent-line);color:var(--accent);
+  box-shadow:0 1px 0 rgba(255,255,255,.10), 0 3px 8px rgba(0,0,0,.28);
+  transition:transform .12s ease, box-shadow .12s ease;
+}
+.ws .ws-acts .btn-sm:active{transform:translateY(1px);box-shadow:0 1px 0 rgba(255,255,255,.06), 0 1px 3px rgba(0,0,0,.3)}
+.ws .ws-acts .run{
+  background:var(--glass);border:1px solid var(--line);color:var(--accent);
+  -webkit-backdrop-filter:blur(14px) saturate(140%); backdrop-filter:blur(14px) saturate(140%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.14);
+}
+.ws .ws-acts .run:active{background:var(--glass-2)}
+
+/* ---------- the registration screen is a column, not the whole width ----------
+   «والمفروض شاشة التسجيل متكونش عريضة اوي كدا». The card took the page's full width on a desk screen; it is a form
+   of two fields and one button, so it takes a column and stays centred. */
+.wel-card{max-width:460px;margin-inline:auto}
+@media (min-width:1080px){ .wel-card{max-width:420px} }

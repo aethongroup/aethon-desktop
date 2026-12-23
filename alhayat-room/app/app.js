@@ -1509,6 +1509,7 @@ function viewCode() {
   const list = (window.CODE && window.CODE.L) || [];
   const opts = list.map((l) => `<option value="${escH(l.id)}"${l.id === cur ? " selected" : ""}>${escH(l.name)}</option>`).join("");
   return `<div class="codefit"><div class="hd"><div><h1>${t("nav_code")}</h1><span class="lic">${t("code_hint")}</span></div>
+    <div class="hd-tabs" id="codeTabs"></div>
     ${list.length ? `<select class="lang-pick" id="codeLang" aria-label="${t("code_lang")}" title="${t("code_lang")}">${opts}</select>` : ""}</div>
   <div id="wsHost"></div></div>`;
 }

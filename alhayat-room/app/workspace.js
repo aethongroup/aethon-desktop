@@ -580,11 +580,34 @@ window.WS = (() => {
     }
   }
 
+  /* THE TABS LIVE IN THE SCREEN'S HEADER NOW, beside the language picker - his words on 2026-12-23: «الصفحات اللي
+     بشتغل عليها ... يكونو فوق جمب اختيار اللغة». They are the same tabs, painted twice: the editor keeps its own
+     strip and the header gets a copy, so the header does not become a second source of truth about which file is
+     open. Both call the same open/close handlers. */
+  function paintHeaderTabs() {
+    const box = document.getElementById("codeTabs");
+    if (!box) return;
+    const tabs = state().tabs.map((p) => {
+      const on = state().active === p ? " on" : "";
+      return `<span class="ws-tab${on}" data-wstab="${esc(p)}">${esc(p.split("/").pop())}<b data-wsclosetab="${esc(p)}">×</b></span>`;
+    }).join("");
+    box.innerHTML = tabs || `<span class="ws-tab on">${t("ws_no_file")}</span>`;
+    if (box.__wsClick) box.removeEventListener("click", box.__wsClick);
+    box.__wsClick = (ev) => {
+      const tab = ev.target.closest("[data-wstab]");
+      const ct = ev.target.closest("[data-wsclosetab]");
+      if (ct) { ev.stopPropagation(); closeTab(ct.dataset.wsclosetab); render(); return; }
+      if (tab) { open(tab.dataset.wstab); render(); return; }
+    };
+    box.addEventListener("click", box.__wsClick);
+  }
+
   function render() {
     const host = document.getElementById("wsHost");
     if (!host) return;
     host.innerHTML = card();
     wire(host);
+    paintHeaderTabs();
   }
 
   /* one tap on the bar opens or closes the files; the choice is remembered. The buttons inside the bar keep
