@@ -185,7 +185,14 @@ function candidates(text, product, os) {
      report a failure against a product that is fine. */
   const gh = [...new Set((text.match(GH_RELEASES) || []).filter((u) => /\/aethongroup\//.test(u)))];
   if (text.indexOf('/version') < 0 && !gh.length) return { whole: [], hosts: [], all: [] };
-  const whole = [...new Set((text.match(WHOLE) || []).concat(gh).concat(text.match(FEED_JSON) || []).concat(text.match(LEGACY_FEED) || []))];
+  /* A URL IS ONLY A ROUTE IF ITS HOST IS A REAL HOST. Measured 2026-12-23 on the IDENT 2.2.86 AppImage: the
+     package carries update-check.cjs, whose self-test names https://x/version/a/b and https://x/version/p/os to
+     prove a manual check sends the stored etag and a 304 is an answer. This scan read those two as routes the app
+     asks, could not fetch them, and exited 3 - refusing a publish that was fine. The self-test stays in the
+     package (it is the only proof of that behaviour); the scan stops treating a placeholder host as a route.
+     A host with no dot cannot be a download host, and every real one the fleet uses has one. */
+  const realHost = (u) => /^https:\/\/[^/]*\.[^/]+\//.test(u);
+  const whole = [...new Set((text.match(WHOLE) || []).concat(gh).concat(text.match(FEED_JSON) || []).concat(text.match(LEGACY_FEED) || []))].filter(realHost);
   const hosts = [...new Set(text.match(HOST) || [])];
   const fromBytes = productIdsFromBytes(text);
   const segs = fromBytes.length ? fromBytes : (product ? [product] : []);
@@ -310,7 +317,12 @@ async function run(o) {
     for (const f of read.files) if (f.text.indexOf(url) >= 0) return f.path;
     return '';
   };
-  const assertSet = c.whole.length ? c.whole : c.all;
+  /* THE APP'S OWN ROUTE FIRST. The route an updater asks is built from its base host, its product segment and its
+     os - the reconstruction below is that constant, read out of the bytes. A whole URL in the package is evidence
+     of a route only when the app has no base to build one from (an APK whose dex names the full path), so it is
+     asserted only when nothing was reconstructed. When neither exists the caller gets "NOT READ", which is the
+     honest answer rather than a pass. */
+  const assertSet = c.all.length && c.segs && c.segs.length ? c.all.filter((u) => !c.whole.includes(u)).concat(c.whole.filter((u) => c.all.includes(u))) : (c.whole.length ? c.whole : c.all);
   const infoSet = c.whole.length ? c.all.filter((u) => !c.whole.includes(u)) : [];
   const perPage = Number(o.perPage || 100);
   const pages = Number(o.pages || 8);
