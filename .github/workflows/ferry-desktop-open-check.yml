@@ -56,7 +56,10 @@ jobs:
           # xvfb is the display: these runners have no screen, and an Electron app with no display never
           # draws. xdotool is how the window is seen to exist. Pillow reads the frame's pixels.
           sudo apt-get update -qq
-          sudo apt-get install -y -qq xvfb xdotool
+          # imagemagick is `identify`, which frame-content.py's own cases call; without it the self-test
+          # answered COULD-NOT-RUN on 2026-12-23 and the run went red before a package was installed -
+          # an instrument that cannot look, reported as a failed proof of the build.
+          sudo apt-get install -y -qq xvfb xdotool imagemagick
           python3 -m pip install --quiet --break-system-packages pillow 2>/dev/null \
             || python3 -m pip install --quiet pillow
 
@@ -98,7 +101,10 @@ jobs:
           # xvfb is the display: these runners have no screen, and an Electron app with no display never
           # draws. xdotool is how the window is seen to exist. Pillow reads the frame's pixels.
           sudo apt-get update -qq
-          sudo apt-get install -y -qq xvfb xdotool
+          # imagemagick is `identify`, which frame-content.py's own cases call; without it the self-test
+          # answered COULD-NOT-RUN on 2026-12-23 and the run went red before a package was installed -
+          # an instrument that cannot look, reported as a failed proof of the build.
+          sudo apt-get install -y -qq xvfb xdotool imagemagick
           python3 -m pip install --quiet --break-system-packages pillow 2>/dev/null \
             || python3 -m pip install --quiet pillow
 
