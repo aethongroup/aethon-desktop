@@ -54,8 +54,19 @@ public class MainActivity extends Activity {
     /* 2026-12-17: false. The native screens are a shell - they list subjects and open nothing, because the lesson
        body, the exercise runner and the program window are still the next slice. The page has all of it in the look
        he chose, so the app opens the page it already carries as a bundled asset, offline, against the same server.
-       The native track continues with no deadline, and flips back when it can open a lesson. */
-    static final boolean NATIVE_UI = false;
+       The native track continues with no deadline, and flips back when it can open a lesson.
+
+       FLIPPED ON 2026-12-23, BECAUSE THE REASON IT WAS OFF NO LONGER HOLDS. "Flips back when it can open a
+       lesson" was written before the lesson path existed; the tree now carries SubjectsScreen, SubjectScreen,
+       CourseScreen and ClassroomScreen, and the emulator smoke photographed the classroom painting the real
+       engine inside the app's own header. What was still missing when this was false was the WebView shell's
+       whole surface - which is the surface he rejected on 15 December: "فين نسخة الموبايل الحقيقية". Shipping
+       the shell while the native screens sat behind a boolean is the one outcome worse than shipping an
+       incomplete native app, because the shell is not the app he asked for at all.
+       What is still unproved and belongs in the release notes, not in a chat: the classroom engine has no
+       interface language of its own, the two-client chat has not been driven on the room's own routes, and
+       nothing here has run on a real phone, on a real network, or through an update. */
+    static final boolean NATIVE_UI = true;
     /* the feed the page used to hand to the bridge. On the native path there is no page, so the app
        asks for itself: same feed, same Updater, so it still comes back after updating itself. */
     private static final String FEED_URL = "https://alhayat-room.aethongroup.workers.dev/version.json";
