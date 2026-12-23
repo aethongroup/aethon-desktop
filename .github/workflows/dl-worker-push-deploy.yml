@@ -34,6 +34,14 @@ on:
       # worker kept answering 404 no_apk_yet for an APK /version was already naming.
       - 'tools/release/availability-reasons.json'
       - 'tools/release/dl-static-rules.mjs'
+      # THE CHECKS THIS WORKFLOW RUNS ARE PART OF WHAT IT DEPLOYS. Measured 2026-12-23: this list named
+      # five tools and the workflow runs six - dl-latest-parity.py and tools/ci/require-secret.sh were
+      # missing, so the fix to the parity sweep's retired-row rule (bced9fea1, 09:09) pushed to main and
+      # triggered nothing, and the check that would have retargeted the router's stale alhayat-room rules
+      # never ran. A file a workflow executes is a file whose change must run it, or the fix is published
+      # and never exercised.
+      - 'tools/release/dl-latest-parity.py'
+      - 'tools/ci/require-secret.sh'
       - 'tools/release/duplicate-names.mjs'
       - 'tools/release/held-dl-paths.mjs'
       - 'tools/release/iso-parts.mjs'
