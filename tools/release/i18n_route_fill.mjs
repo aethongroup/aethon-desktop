@@ -22,6 +22,8 @@ const IS_PROGRAM = Boolean(process.argv[1]) && import.meta.url === pathToFileURL
    --route auto --self-test` filled cells in eo, eu, haw and ku and stopped on product_cap_reached, while the
    caller believed it was running a suite. Both spellings are accepted now, and a run that asks for the suite
    AND names a product is refused rather than resolved by precedence: a test and a fill are not the same run. */
+import { sourceFor, sourceDefect, cellVerdict } from './i18n-cell-rules.mjs';
+
 const WANTS_SELF_TEST = process.argv.includes('--selftest') || process.argv.includes('--self-test');
 if (WANTS_SELF_TEST && process.argv[2] && !process.argv[2].startsWith('-')) {
   console.error('FAIL: --self-test was given with a product ("' + process.argv[2] + '"). A self-test and a fill are not the same run; give one or the other.');
@@ -218,28 +220,11 @@ function poolRefusalFrom(status, j) {
      short-label    a short label and a one-word source are written and never claimed as proven Every branch that keeps the English is proved
    here with the answer that would have been written, so a fill cannot quietly write a cell the prover
    refused -- the failure mode is a plausible value in a pack, and nobody goes back to look at it. */
-/* THE SOURCE A CELL IS TRANSLATED FROM, AND THE FOURTH CHECK, as pure functions so the self-test can prove each
-   shape offline. The defect they exist for: ORBIT's keys are identifiers (s3_reset_q), the batch sent the key
-   itself as the string to translate, and 87 cells came back as the key answered in the target language
-   ("s3_reset_q weergawe", "items_hier_folders_en_bestande") while every shape check passed. A check on the shape
-   of an answer cannot tell whether the answer is to the question asked. */
-function sourceFor(key, en) {
-  const k = String(key);
-  const v = en && typeof en[key] === 'string' && en[key].trim() ? en[key] : null;
-  if (v) return { src: v, from: 'english' };
-  /* Cortex and desk-src carry English sentences as keys and an en pack with empty values: there the key IS the
-     source, and a rule that refused every key-as-source would stop that whole lane. */
-  return { src: k, from: /\s/.test(k) ? 'key-prose' : 'none' };
-}
-function sourceDefect(key, src, out) {
-  const k = String(key);
-  if (String(src) === k && !/\s/.test(k)) return 'no-english-source';
-  if (String(src) !== k) {
-    const re = new RegExp('(^|[^A-Za-z0-9_])' + k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^A-Za-z0-9_]|$)');
-    if (re.test(String(out)) && !re.test(String(src))) return 'key-echo';
-  }
-  return null;
-}
+/* THE SOURCE A CELL IS TRANSLATED FROM, AND THE FOURTH CHECK, live in i18n-cell-rules.mjs: the slot list decides
+   which cells a run asks for and the fill decides which answers are written, and two copies of that rule is how a
+   queue ends up disagreeing with its guard. The defect they exist for: ORBIT's keys are identifiers, the batch sent
+   the key itself as the string to translate, and 87 cells came back as the key answered in the target language
+   ("s3_reset_q weergawe") while every shape check passed. */
 if ((IS_PROGRAM && WANTS_SELF_TEST)) {
   const bad = []; const ok = (c, m) => { if (!c) bad.push(m); };
   ok(admit('No iOS build yet - see all platforms', 'x', 'see all platforms').state === 'drift', 'a lost half must keep the English');
@@ -569,7 +554,12 @@ function queueFor(code) {
   /* EON keeps no en pack: English lives in the code, and the gate's slot list is derived from it. So when
      there is no en pack to check against, the slot list itself is the authority on which keys exist. */
   const enHas = Object.keys(enPack).length ? (k) => k in enPack : () => true;
-  const paid = (k) => Boolean(prov && prov[code] && alreadyPaid(prov[code][k]));
+  /* A PAID CELL IS NOT A RIGHT CELL. The record says a previous run bought this key; it does not say the answer was
+     to the question asked. Measured 2026-12-23: the 87 ORBIT cells that kept check-tree red were recorded as
+     'machine' by the run that wrote them, so every later run skipped them as already paid and no fill could ever
+     repair them. A record that cannot forget is worse than no record. */
+  const defective = (k) => (typeof pack[k] === 'string' ? cellVerdict(k, enPack, pack[k]).defect : null);
+  const paid = (k) => Boolean(prov && prov[code] && alreadyPaid(prov[code][k])) && !defective(k);
   const eligible = allow
     ? [...allow].filter((k) => !skip.has(k) && (!onlyKey || k === onlyKey) && (typeof pack[k] === 'string' || enHas(k)))
     : Object.entries(pack).filter(([k, v]) => typeof v === 'string' && v === k && !skip.has(k) && (!onlyKey || k === onlyKey)).map(([k]) => k);
@@ -577,12 +567,15 @@ function queueFor(code) {
      run bought rather than pretending the queue was always this size. */
   const already = eligible.filter(paid);
   const keys = eligible.filter((k) => !paid(k));
+  /* The cells the record called paid and this run asks again anyway, counted so the queue line cannot be read as a
+     run that ignored its own memory. */
+  const reAsked = eligible.filter((k) => defective(k) && prov && prov[code] && alreadyPaid(prov[code][k])).length;
   /* Every string this product asks for, so a count string can see its siblings. The English pack is that
      list; when a product keeps no English pack (EON), the keys in hand are all there is, which still catches
      a form set whose members are both in this run. */
   const allSources = Object.keys(enPack).length ? Object.keys(enPack) : keys;
   const split = splitFillable(keys, allSources, code);
-  return { p, pack, keys: split.fillable, held: split.refused, paid: already.length, source: allow ? 'the slot list' : 'value equals the key' };
+  return { p, pack, keys: split.fillable, held: split.refused, paid: already.length, reAsked, source: allow ? 'the slot list' : 'value equals the key' };
 }
 /* BEFORE THE FIRST CALL: what this run is about to ask for, per locale and in total. A locale with nothing to do is
    named with its zero rather than left out, because a locale missing from a log and a locale with an empty queue
@@ -600,7 +593,7 @@ const plan = new Map();
     const n = q.keys.length + q.held.length + q.paid;
     if (!n) continue;
     withWork += 1; ask += q.keys.length; paidTotal += q.paid; heldTotal += q.held.length;
-    console.log(`queue ${q.keys.length} cell(s) for ${code}, of which ${q.paid} already filled and ${q.held.length} held as form-sets (source: ${q.source})`);
+    console.log(`queue ${q.keys.length} cell(s) for ${code}, of which ${q.paid} already filled and ${q.held.length} held as form-sets (source: ${q.source})` + (q.reAsked ? `, and ${q.reAsked} paid cell(s) asked again because the value cannot be an answer to its English source` : ''));
   }
   console.log(withWork
     ? `queue: ${ask} cell(s) to ask across ${withWork} of ${seen} locale(s), ${paidTotal} already paid and skipped, ${heldTotal} held as form-sets`

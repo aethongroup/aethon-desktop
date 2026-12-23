@@ -14,13 +14,19 @@
  *   - every cell whose value still equals its key, which is the fill's own default set, written down instead of
  *     implied. Passing --sources-file makes the slot list the definition of a target, so a list that left the
  *     default set out would silently stop the fill from doing what it did before.
+ *   - every cell whose value cannot be an answer to its English source: it repeats its key, or it dropped a
+ *     placeholder the app substitutes, or it dropped a brand term that must stay Latin. Measured 2026-12-23: the
+ *     87 ORBIT cells that kept check-tree red were invisible to every queue for exactly this reason - their values
+ *     were the key answered in the target language, so they were neither absent nor equal to the key.
  *
  * WHAT IT CANNOT SEE, stated because a list that hides its blind spot is worse than none:
  *   - a cell that carries the English *text* in a tree whose keys are ids (ORBIT: 56 cells in es, 76 in af). The
  *     value is a translation-shaped copy of the source, not the key, so this list does not carry it. That is the
  *     survivors gate's debt (tools/release/i18n-english-survivors.mjs), not the fill's, and it is printed as a
  *     count so nobody reads this list as the whole of a pack's debt.
- *   - a cell whose value is a wrong translation. Nothing here reads meaning.
+ *   - a cell whose value is a wrong translation of the right source. Nothing here reads meaning; it reads the two
+ *     things a value can drop mechanically, a placeholder the app substitutes and a brand term that must stay Latin
+ *     (i18n-cell-rules.mjs). A value that answers the wrong sentence with the right shape is still invisible here.
  *
  * Usage:
  *   node tools/release/i18n-slot-list.mjs --tree orion-web/lang --out /tmp/missing-slots.json
@@ -35,6 +41,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
+import { cellVerdict } from './i18n-cell-rules.mjs';
 
 const IS_PROGRAM = Boolean(process.argv[1]) && import.meta.url === pathToFileURL(process.argv[1]).href;
 const opt = (k, d) => { const i = process.argv.indexOf('--' + k); return i >= 0 ? process.argv[i + 1] : d; };
@@ -89,12 +96,12 @@ export function readPacks(dir) {
 /* The source list: what the product actually asks for. An asked-for file is the narrower, more honest list (it is
    what the shell calls for, not what a pack happens to contain), so when it is given it wins, intersected with the
    English pack because a key the English pack does not carry cannot be written from it. */
-export function slotsFor({ packs, asked, echo = true }) {
+export function slotsFor({ packs, asked, echo = true, wrong = true }) {
   const en = packs.en || {};
   const enKeys = Object.keys(en).filter((k) => !META(k));
   const askedKeys = asked && Array.isArray(asked.keys) ? asked.keys.filter((k) => typeof k === 'string' && !META(k)) : null;
   const source = askedKeys ? askedKeys.filter((k) => k in en) : enKeys;
-  const out = {}; const stat = { missing: 0, echo: 0, carriedEnglish: 0 };
+  const out = {}; const stat = { missing: 0, echo: 0, carriedEnglish: 0, wrong: 0, wrongWhy: {}, noSource: 0 };
   for (const [code, pack] of Object.entries(packs)) {
     if (code === 'en') continue;
     const keys = [];
@@ -105,6 +112,17 @@ export function slotsFor({ packs, asked, echo = true }) {
       if (META(k) || typeof v !== 'string') continue;
       if (v === k) { if (echo) keys.push(k); stat.echo += 1; }
       else if (k in en && v === en[k]) carried += 1;
+      /* A CELL THAT CANNOT BE AN ANSWER TO ITS ENGLISH SOURCE IS ASKED AGAIN. This is what made the 87 ORBIT cells
+         invisible: their values were the key answered in the target language, so they were neither absent nor equal
+         to the key, and every gate's shape check passed. */
+      else if (k in en) {
+        const d = cellVerdict(k, en, v).defect;
+        /* A CELL WITH NO ENGLISH VALUE IS NOT A FILL'S DEBT. The key is an identifier and the en pack carries no
+           sentence for it, so there is nothing to translate and asking would only pay for a refusal. It is counted
+           and said out loud, because the product owes that string and a fill cannot supply it. */
+        if (d === 'no-english-source') stat.noSource += 1;
+        else if (d) { if (wrong) keys.push(k); stat.wrong += 1; stat.wrongWhy[d] = (stat.wrongWhy[d] || 0) + 1; }
+      }
     }
     stat.missing += missing; stat.carriedEnglish += carried;
     if (keys.length) out[code] = keys;
@@ -136,7 +154,8 @@ function main() {
   const locales = Object.keys(slots).length;
   const cells = Object.values(slots).reduce((n, a) => n + a.length, 0);
   console.log(`source: ${source.length} key(s) from ${sourceKind}`);
-  console.log(`slots: ${cells} cell(s) across ${locales} of ${codes.length - 1} locale(s) - ${stat.missing} key(s) the pack does not carry, ${stat.echo} cell(s) whose value still equals its key` + (echoOn ? '' : ' (the echoed cells are counted and left out of the list: --echo off)'));
+  console.log(`slots: ${cells} cell(s) across ${locales} of ${codes.length - 1} locale(s) - ${stat.missing} key(s) the pack does not carry, ${stat.echo} cell(s) whose value still equals its key, ${stat.wrong} cell(s) whose value cannot be an answer to its English source` + (stat.wrong ? ` (${Object.entries(stat.wrongWhy).map(([k, n]) => k + ' ' + n).join(', ')})` : '') + (echoOn ? '' : ' (the echoed cells are counted and left out of the list: --echo off)'));
+  if (stat.noSource) console.log(`limit: ${stat.noSource} cell(s) sit on a key the en pack carries no value for, so no fill can write them; that is the product's debt, not this queue's`);
   /* STATED, NOT HIDDEN: what this list does not carry. */
   console.log(`limit: ${stat.carriedEnglish} cell(s) carry the English text in a pack whose keys are ids; they are the survivors gate's debt and are not in this list`);
   if (out) {

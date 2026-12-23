@@ -85,11 +85,34 @@ if (r.after[KEY2] !== GOOD) bad.push('a proper answer to the English was not wri
 if (r.after[KEY3] !== UNTOUCHED) bad.push('the cell with no English source was rewritten: ' + JSON.stringify(r.after[KEY3]));
 if (!/no english source/.test(r.out)) bad.push('the fill did not say why the cell with no English source was kept English');
 
+/* A PAID CELL IS NOT A RIGHT CELL. The record the fill writes says a run bought this key, not that the answer was
+ * to the question asked: the 87 ORBIT cells were recorded as 'machine' by the run that wrote them, so every later
+ * run skipped them as already paid and no fill could repair them. With the record marking both cells as filled, the
+ * run must still ask the one whose value cannot be an answer and must still leave the good one alone. */
+const provFile = path.join(dir, 'i18n-fill-record.json');
+/* The record refuses to be used unless it names a commit this tree has: a record with no proof of landing describes
+ * bytes that never landed. The fixture names this checkout's own HEAD. */
+/* The stamp is checked against the repository the record sits in, so the fixture is given its own one-commit
+ * repository: a record in a directory that is not a checkout names a commit nothing there can have. */
+execFileSync('git', ['init', '-q'], { cwd: dir });
+execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', 'commit', '-q', '--allow-empty', '-m', 'fixture'], { cwd: dir });
+const HEAD_SHA = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: dir, encoding: 'utf8' }).trim();
+fs.writeFileSync(provFile, JSON.stringify({ _landed_in: HEAD_SHA, de: {
+  [KEY1]: { source: 'machine', at: '2026-12-22' },
+  [KEY2]: { source: 'machine', at: '2026-12-22' },
+  [KEY3]: { source: 'machine', at: '2026-12-22' }
+} }, null, 1));
+const r2 = await run(dir, ['--stale-file', staleFile, '--provenance', provFile]);
+console.log("--- second run output ---\n" + r2.out + "--- end ---");
+if (!r2.sent.includes(EN1)) bad.push('a paid cell whose value repeats its key was skipped as already paid; the record must not be able to forget a defect');
+if (r2.sent.includes(EN2)) bad.push('a paid cell whose value is a proper answer was asked again; the record must still save that money');
+if (!/asked again because the value cannot be an answer/.test(r2.out)) bad.push('the run did not say it was asking a paid cell again, so the queue line cannot be read');
+
 const after = statusOf();
 const touched = after.split('\n').filter(Boolean).map((l) => l.slice(3)).filter((f) => !before.includes(f));
 for (const f of touched) { try { execFileSync('git', ['checkout', '--', f], { cwd: process.cwd() }); } catch { /* an untracked stamp is reported, not removed silently */ } }
 if (touched.length) console.log('restored after the fill restamped them: ' + touched.join(' '));
 
 for (const m of bad) console.log('FAIL: ' + m);
-console.log(bad.length ? `FAIL: ${bad.length} of 8 assertion(s) broke` : 'PASS: the door is sent the English value and never the key, a key-echo is refused and kept English, and a key with no English value is refused by name before anything is asked');
+console.log(bad.length ? `FAIL: ${bad.length} of 11 assertion(s) broke` : 'PASS: the door is sent the English value and never the key, a key-echo is refused and kept English, a key with no English value is refused by name before anything is asked, and a paid cell that repeats its key is asked again while a paid cell with a proper answer is left alone');
 process.exit(bad.length ? 1 : 0);
