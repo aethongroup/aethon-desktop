@@ -31,6 +31,7 @@ import { execSync, execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { verdictTwo, senseWords } from './i18n_roundtrip_prover.mjs';
 import { spend, tokensFromText } from './ai-spend.mjs';
+import { refusalSentence, classifyRefusal } from './door-refusal.mjs';
 
 const argv = process.argv.slice(2);
 const opt = (k, d) => { const i = argv.indexOf('--' + k); return i >= 0 ? argv[i + 1] : d; };
@@ -204,7 +205,11 @@ if (!NO_PREFLIGHT) {
   console.log('pre-flight: the account recorded ' + spent + ' neuron(s) over ' + calls + ' call(s) on ' + TODAY_UTC
     + ' (read ' + String(dayReading.at || '?') + '); headroom ' + headroom + ' of ' + ALLOWANCE + ', floor ' + FLOOR);
   if (calls > 0 && spent === 0) {
-    fail(3, 'the account refused every call it recorded today (' + calls + ' call(s), 0 neuron(s)): the allocation is spent, so this run will not ask again');
+    /* Calls with no neurons means every call was refused - it does not say why. On 2026-12-23 this line said "the
+       allocation is spent" while the door was answering rate_limited with a probe reading ok, so the sentence
+       named one of four causes and the lane would have waited for the wrong thing. The refusal codes in the run's
+       own log say which; this line says only what the account recorded. */
+    fail(3, 'the account refused every call it recorded today (' + calls + ' call(s), 0 neuron(s)): something refused them, and this reading does not say which of the four causes it was - read the refusal codes in the fill log (door-refusal.mjs names them and what clears each) before dispatching again');
   }
   if (headroom < FLOOR) {
     fail(3, 'headroom ' + headroom + ' is under the floor ' + FLOOR + ': this run will not spend the tail of the day');
@@ -392,6 +397,12 @@ async function post(route, body) {
    * A second route is still a spend attempt, and a refusal is not a verdict on a string that another route
    * could overturn. */
   if (refusedAll) return null;
+  /* ONE EXPLICIT SECOND ATTEMPT, AND ONLY FOR rate_limited. A refused call is not a spent cell, so the cost of
+     asking again after a longer gap is one call and a wait; the cost of not asking is a queue that sits
+     untouched on a limiter that clears on its own schedule. It is keyed to that one code because for
+     pool_cooling and account_quota a retry is pointless and only extends the breaker. It is logged so a reader
+     can see two attempts and why there were two - never a silent retry. */
+  let rateRetryUsed = false;
   for (let a = 0; a < 3; a++) {
     try {
       const r = await fetch(BASE + PATHS[route], { method: 'POST', headers: UA, body: JSON.stringify(body) });
@@ -403,11 +414,23 @@ async function post(route, body) {
         if (r.status === 429) {
           let why = 'http 429 with no body';
           try { const b = await r.json(); why = (b && (b.error || b.code)) || why; if (b && b.message) why += ' - ' + b.message; } catch (e) { /* a 429 with no body is still a 429 */ }
+          const cause = classifyRefusal(why);
+          if (cause.code === 'rate_limited' && !rateRetryUsed) {
+            rateRetryUsed = true;
+            const wait = Number(opt('rate-limited-gap', '90'));
+            console.error('second attempt: the first refusal was rate_limited (' + why + '); waiting ' + wait + 's before asking once more, because a refused call is not a spent cell and this limiter clears on its own schedule');
+            await sleep(wait * 1000);
+            console.error('second attempt: asking ' + PATHS[route] + ' again after ' + wait + 's');
+            continue;
+          }
           refusal = 'pool refused: ' + why;
           refusedAll = true;
           recordRefusal('door refused: ' + why);
-          console.error('\nSTOPPED: the door refused with ' + why + ' - this is the account pool, not a verdict on a string.');
-          console.error('Nothing further is asked: a retry through a pool refusal is charged and cannot succeed.');
+          /* Not every 429 is the pool: the body names the cause and the causes clear differently (see
+             door-refusal.mjs). A driver that says "the account pool" for a rate limiter teaches the lane to wait
+             for a window that is not the one it is in. */
+          console.error('\nSTOPPED: ' + refusalSentence(why) + ' - not a verdict on a string.');
+          console.error('Nothing further is asked in this run: a retry through a refusal is charged and cannot succeed.');
           return null;
         }
         return null;
@@ -430,8 +453,8 @@ async function post(route, body) {
         refusedAll = true;
         const why = String((res[0] && res[0].message) || 'account_quota');
         recordRefusal('cloudflare 4006: ' + why.slice(0, 200));
-        console.error('\nSTOPPED: the door refused with account_quota - ' + why.slice(0, 200) + ' - this is the account pool, not a verdict on a string.');
-        console.error('Nothing further is asked: a retry through a pool refusal is charged and restarts the door cooldown.');
+        console.error('\nSTOPPED: ' + refusalSentence('account_quota - ' + why.slice(0, 200)) + ' - not a verdict on a string.');
+        console.error('Nothing further is asked in this run: a retry through a refusal is charged and restarts the door cooldown.');
         return null;
       }
       return j;

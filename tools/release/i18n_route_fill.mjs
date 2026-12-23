@@ -6,6 +6,7 @@ import { verdict as proofVerdict } from './i18n_roundtrip_prover.mjs';
 import { spend, LEDGER, LEDGER_IS_FLEET } from './ai-spend.mjs';
 import { fillRefusal } from './i18n_plural_forms.mjs';
 import { pathToFileURL } from 'node:url';
+import { refusalSentence, classifyRefusal } from './door-refusal.mjs';
 
 /* THIS FILE'S SELF-TEST RUNS ONLY WHEN THIS FILE IS THE PROGRAM.
    The guard used to be the flag alone, which is true for every importer as well: a module imported by a
@@ -61,6 +62,7 @@ const load = (p) => {
    in the record, and leaves every written cell unproven; it exists so a run can be stopped, not so a lane
    can skip the proof by saying nothing. */
 const PROVE = !process.argv.includes('--no-prove');
+let rateRetried = false;
 function admit(source, out, back, rejected) {
   if (rejected || out == null || String(out).trim() === '') return { state: 'refused' };
   const v = proofVerdict(source, 'x', { out }, back ? { out: back } : null);
@@ -241,8 +243,34 @@ const onlyKey = opt('key');
   }
 })();
 if (!LEDGER_IS_FLEET) console.error('WARNING: booking to ' + LEDGER + ', which is not the fleet ledger in aethongroup/ai-spend; set AI_SPEND_LEDGER or AI_SPEND_REPO before a real fill, or the row exists only on this machine');
+/* THE RECORD THAT SURVIVES THE RUN. Without one, every run pays again for cells an earlier run already
+   bought: the candidate set is "every value still identical to its English key", which includes the cells a
+   previous run filled with a legitimate English answer, and it also re-asks cells a refusal already settled for
+   the day. Measured 2026-12-23: the cortex fill bought 59 cells, stopped on rate_limited, and the next run would
+   have bought them again. So the record holds, per locale and key, whether the cell was filled (never pay twice)
+   or refused and with which code (re-ask only when that code clears on its own; a product cap or the day's
+   allocation does not clear until the day turns). */
+const CODES_THAT_DO_NOT_CLEAR_TODAY = ['product_cap_reached', 'account_quota', '4006'];
+const RECORD_DAY = new Date().toISOString().slice(0, 10);
+function alreadyPaid(entry) {
+  if (!entry || typeof entry !== 'object') return false;
+  if (entry.source === 'machine' || entry.source === 'hand' || entry.proven) return true;
+  if (entry.source === 'refused') {
+    const code = String(entry.code || '');
+    if (!CODES_THAT_DO_NOT_CLEAR_TODAY.some((c) => code.includes(c))) return false;
+    /* NOT FOREVER: "not until the day turns" means the next day asks again. The record was written with the
+       date and nothing read it, so a product_cap_reached or an account_quota refusal on one day would have
+       suppressed those cells for every day after it - a permanent hole in the queue, recorded as a memory.
+       An entry with no date cannot prove it is current, so it is asked again. */
+    return String(entry.at || '') === RECORD_DAY;
+  }
+  return false;
+}
 const provFile = opt('provenance');
-const prov = provFile ? JSON.parse(fs.readFileSync(provFile, 'utf8')) : null;
+/* A first run has nothing to remember, and the comment below says so - but the code read the file
+   unconditionally and threw ENOENT on a first run, so the one case the comment excuses was the one that
+   crashed. A record that does not exist yet starts empty. */
+const prov = provFile ? (fs.existsSync(provFile) ? JSON.parse(fs.readFileSync(provFile, 'utf8')) : {}) : null;
 if (provFile) console.log('provenance: ' + provFile);
 /* No provenance file means no memory: the candidate set is "every value still identical to its English
    key", so a run without this file pays again for every cell it filled last time, including the ones whose
@@ -329,8 +357,8 @@ for (const code of targets) {
      there is no en pack to check against, the slot list itself is the authority on which keys exist. */
   const enHas = Object.keys(enPack).length ? (k) => k in enPack : () => true;
   const keys = allow
-    ? [...allow].filter((k) => !skip.has(k) && (!onlyKey || k === onlyKey) && (typeof pack[k] === 'string' || enHas(k)) && !(prov && prov[code] && prov[code][k]))
-    : Object.entries(pack).filter(([k, v]) => typeof v === 'string' && v === k && !skip.has(k) && (!onlyKey || k === onlyKey)).map(([k]) => k);
+    ? [...allow].filter((k) => !skip.has(k) && (!onlyKey || k === onlyKey) && (typeof pack[k] === 'string' || enHas(k)) && !(prov && prov[code] && alreadyPaid(prov[code][k])))
+    : Object.entries(pack).filter(([k, v]) => typeof v === 'string' && v === k && !skip.has(k) && (!onlyKey || k === onlyKey) && !(prov && prov[code] && alreadyPaid(prov[code][k]))).map(([k]) => k);
   if (!keys.length) continue;
   /* Every string this product asks for, so a count string can see its siblings. The English pack is that
      list; when a product keeps no English pack (EON), the keys in hand are all there is, which still catches
@@ -363,7 +391,12 @@ for (const code of targets) {
        died with a stack trace - booking no row, so the workflow then failed with "this run booked no row
        at all". Nothing was spent and nothing was reported, which is the worst pair. Now the batch is booked
        as the refused call it was, the route is named, and the run ends 3 saying what it could not reach. */
-    let r;
+    /* ONE EXPLICIT SECOND ATTEMPT, AND ONLY FOR rate_limited - the same rule as the driver's, for the same
+       reason: a refused call is not a spent cell, and a limiter that clears on its own schedule is cleared by
+       asking again later, not by waiting for a pool window. It prints that it is a second attempt, what the
+       first refusal was, how long it waited and then the outcome, so a log with two attempts explains itself. */
+    let r = null, j = null, gaveUp = false;
+    for (let attempt = 0; attempt < 2 && !gaveUp; attempt++) {
     try {
       r = await fetch(ENDPOINT + endpoint, {
         method: 'POST', headers: { 'content-type': 'application/json', 'user-agent': 'aethon-translate-client/1.0 (+https://aethongroup.com)', 'x-aethon-product': 'aethon-desktop' },
@@ -386,9 +419,10 @@ for (const code of targets) {
         });
       } catch (e2) { /* accounting never breaks the fill */ }
       unreachable.push(why);
+      gaveUp = true;
       break;
     }
-    const j = await r.json().catch(() => ({}));
+    j = await r.json().catch(() => ({}));
     /* Book the spend at the call site: the account's allowance is shared by every product, and a fill
        that does not book its own rows is why nobody could say which lane spent the day. Tokens are
        estimated from the characters when the route does not return a count, and the row says so. */
@@ -413,12 +447,29 @@ for (const code of targets) {
     /* THE DOOR SAID NO, SO THE RUN STOPS HERE. The refused call is booked above as the refused call it was;
        what it must not do is lead to the next batch. */
     const pool = poolRefusalFrom(r.status, j);
+    if (pool && attempt === 0 && !rateRetried && classifyRefusal(pool).code === 'rate_limited') {
+      rateRetried = true;
+      const wait = Number(opt('rate-limited-gap') || 90);
+      console.error(`second attempt in ${code}: the first refusal was rate_limited (${pool}); waiting ${wait}s before asking once more, because a refused call is not a spent cell and this limiter clears on its own schedule`);
+      await new Promise((res) => setTimeout(res, wait * 1000));
+      console.error(`second attempt in ${code}: asking ${endpoint} again after ${wait}s`);
+      continue;
+    }
     if (pool) {
       poolRefusal = pool;
+      /* The batch was never asked, so every cell in it is recorded as refused with this code: the next run
+         re-asks the ones whose code clears on its own and leaves the rest until the day turns. */
+      if (prov) {
+        prov[code] = prov[code] || {};
+        const codeOf = classifyRefusal(pool).code;
+        for (const k of batch) if (!prov[code][k]) prov[code][k] = { source: 'refused', code: codeOf, at: RECORD_DAY, note: 'not asked: the door refused the batch' };
+        try { fs.writeFileSync(provFile, JSON.stringify(prov, null, 1)); } catch (e) { /* the record is written again at the end of the locale */ }
+      }
       console.error(`STOPPED after one attempt in ${code}: the door refused (${pool}).`);
-      console.error('  Nothing further is asked this run: a retry restarts the door\'s fifteen-minute window for every lane. Wait it out and dispatch again.');
+      console.error('  Nothing further is asked this run: ' + refusalSentence(pool));
       break;
     }
+    }  /* end of the one-second-attempt loop */
     /* An empty answer is not a clean run. The worker returns no results at all for a target code it has no
        vocabulary for (zh-TW against m2m100 is one), and that used to print "filled 0" and read as "nothing
        to do here". It is a route gap and it says so. */
@@ -464,7 +515,12 @@ for (const code of targets) {
       /* Every refusal is kept English and recorded, model_error included. Dropping model_error silently made
          a locale report "filled 3, kept 0" out of thirteen targets, which reads as if ten strings had never
          been asked for. They were asked for and the route failed them. */
-      if (!x.out) { kept.push(x.in); log.refused = log.refused || {}; (log.refused[code] = log.refused[code] || []).push([x.in, x.rejected || 'no output']); continue; }
+      if (!x.out) {
+        kept.push(x.in); log.refused = log.refused || {}; (log.refused[code] = log.refused[code] || []).push([x.in, x.rejected || 'no output']);
+        /* A refusal is recorded with its code, so the next run knows whether to ask again. */
+        if (prov) { prov[code] = prov[code] || {}; prov[code][x.in] = { source: 'refused', code: x.rejected || 'no output', at: RECORD_DAY }; }
+        continue;
+      }
       // The worker's guard cannot see an instruction appended to a Latin-script value - "Color" ->
       // "Color \nshould be \nColores" passed it twice - so the pack-side lint runs here, before the
       // write, and a value it refuses is kept English rather than written and reverted later.
@@ -540,7 +596,10 @@ fs.writeFileSync(`/tmp/filllog-${name.replace(/\W/g, '')}.json`, JSON.stringify(
    their unchanged packs as "nothing to do here". */
 if (poolRefusal) {
   console.error('FAIL: the fill stopped after one refusal (' + poolRefusal + '); ' + notAsked.length + ' locale(s) were not asked: ' + (notAsked.join(' ') || 'none'));
-  console.error('  Nothing was retried. Wait for the door\'s window (fifteen minutes) before dispatching again.');
+  /* Four codes, four clearing conditions. This line used to say "wait for the door's window (fifteen minutes)"
+     whatever the code was, which is true for pool_cooling and wrong for the other three: on 2026-12-23 a
+     rate_limited refusal was reported with the pool instruction while the 30-minute probe was answering ok. */
+  console.error('  Nothing was retried. ' + refusalSentence(poolRefusal));
   process.exit(1);
 }
 /* A ROUTE THAT NEVER ANSWERED IS COULD-NOT-RUN, AND IT SAYS SO BEFORE THE "WROTE NOTHING" CHECK BELOW.

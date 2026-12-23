@@ -37,6 +37,13 @@ export const CAUSES = [
     retry: 'later, with a longer gap than the last attempt, and not by waiting for a pool reset that does not apply',
   },
   {
+    code: 'product_cap_reached',
+    test: /product_cap/i,
+    meaning: "this product's own cap for the period is reached, which is not the account and not the day",
+    clears: "when that product's cap resets, which is not tonight and not on a probe",
+    retry: 'when the product cap resets, not before',
+  },
+  {
     code: 'http_429',
     test: /http\s*4(29|03)/i,
     meaning: 'the edge refused and named no cause',
@@ -64,6 +71,7 @@ if (process.argv[1] && /door-refusal\.mjs$/.test(process.argv[1]) && process.arg
     ['http 429 account_quota', 'account_quota'],
     ['cloudflare 4006: the account is out of neurons', 'account_quota'],
     ['http 429 rate_limited', 'rate_limited'],
+    ['http 429 product_cap_reached', 'product_cap_reached'],
     ['http 429', 'http_429'],
     ['http 403', 'http_429'],
     ['something else entirely', 'unrecognised'],
