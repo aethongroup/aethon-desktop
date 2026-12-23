@@ -50,6 +50,13 @@ const LIGHT = {
   'p.desc':          ['#f6f7f9', '#4b5265'],
   'footer':          ['#f6f7f9', '#4b5265'],
   'footer a':        ['#f6f7f9', '#3f4657'],
+  /* The router banner is painted by the generator's own rule and this theme does not override it, so the
+     light theme paints the dark pair. Measured at the same values rather than left uncovered: on
+     2026-12-23 the page job refused the whole generation because these two selectors had no pair, and a
+     page nobody can generate is a page nobody can fix. If a light override is ever added, this is the line
+     that has to change with it. */
+  '#routernotice':       ['#111a26', '#cbd5e1'],
+  '#routernotice.alarm': ['#2a0f12', '#fca5a5'],
 };
 
 const CSS = `
@@ -245,6 +252,16 @@ function darkPairs(html) {
   pairs.push(['.stale', bg, pick(/\.stale\{[^}]*color:(#[0-9a-f]{6})/i)]);
   pairs.push(['footer', bg, pick(/footer\{[^}]*color:(#[0-9a-f]{6})/i)]);
   pairs.push(['footer a', bg, pick(/footer a\{[^}]*color:(#[0-9a-f]{6})/i)]);
+  /* The router banner paints its own background, so its pair is read from its own rule rather than against
+     the page's. Both selectors are on the page and both were uncovered on 2026-12-23, which stopped the
+     generation: a banner nobody measured is a banner nobody checked. */
+  for (const [sel, re] of [['#routernotice', /#routernotice\{([^}]*)\}/i], ['#routernotice.alarm', /#routernotice\.alarm\{([^}]*)\}/i]]) {
+    const rule = re.exec(css);
+    if (!rule) continue;
+    const b = /background:(#[0-9a-f]{6})/i.exec(rule[1]);
+    const f = /(?:^|;)color:(#[0-9a-f]{6})/i.exec(rule[1]);
+    if (b && f) pairs.push([sel, b[1], f[1]]);
+  }
   return pairs.filter(([, b, f]) => b && f);
 }
 
