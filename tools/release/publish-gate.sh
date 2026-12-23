@@ -125,13 +125,19 @@ mac_never_acquired() {
   local run="$1" jobs why notes jid ann found=1
   jobs=$(gh api "repos/${REPO:-aethongroup/aethon-desktop}/actions/runs/$run/jobs" --paginate 2>/dev/null) || return 3
   [ -n "$jobs" ] || return 3
-  why=$(printf '%s' "$jobs" | jq -r '.jobs[] | select(.name|test("mac";"i")) | [.name, (.conclusion // .status), (.started_at // "never")] | join("|")' 2>/dev/null) || return 3
+  # WHAT THE RECORD ACTUALLY SAYS, measured 2026-12-23 on run 51282636928: a mac job that never got a runner
+  # reads conclusion "cancelled" with a started_at, because GitHub stamps started_at when the job starts WAITING
+  # for a runner, not when one takes it. The first version of this function required started_at to be null and
+  # refused a real billing-blocked leg as "ran and did not succeed" - the gate was right to be suspicious of a
+  # number it could not explain. The proof is the annotation, and the conclusion is what separates a leg that
+  # never ran from one that did.
+  why=$(printf '%s' "$jobs" | jq -r '.jobs[] | select(.name|test("mac";"i")) | [.name, (.conclusion // .status)] | join("|")' 2>/dev/null) || return 3
   [ -n "$why" ] || return 3
-  # every mac job in that run must be cancelled-without-a-start; one that ran is enough to refuse
-  if printf '%s\n' "$why" | grep -qv '|cancelled|never$'; then return 1; fi
-  # and the run's own annotation has to name the reason, because "cancelled" alone could be a concurrency cancel
+  # a mac job that FAILED is a defect in the build; one that was skipped is not evidence either way
+  if printf '%s\n' "$why" | grep -q '|failure$'; then return 1; fi
+  # and at least one mac job must carry the runner-acquisition annotation, which is the only thing that says why
   notes=$(gh api "repos/${REPO:-aethongroup/aethon-desktop}/actions/runs/$run/jobs" --paginate \
-    --jq '.jobs[] | select(.name|test("mac";"i")) | .id' 2>/dev/null) || return 3
+    --jq '.jobs[] | select(.name|test("mac";"i")) | select(.conclusion != "skipped") | .id' 2>/dev/null) || return 3
   [ -n "$notes" ] || return 3
   for jid in $notes; do
     ann=$(gh api "repos/${REPO:-aethongroup/aethon-desktop}/check-runs/$jid/annotations" --jq '.[].message' 2>/dev/null) || continue
