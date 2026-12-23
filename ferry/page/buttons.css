@@ -101,6 +101,16 @@ html .sf-pill.is-on {
     inset 0 -1px 0 var(--pg-bottom);
 }
 
+/* The chosen pill keeps the screen's ink. soft.css sets a dark #14102c on the chosen pill for the
+ * old filled accent background, and it still wins over the rule above because it names the theme as
+ * well - so the chosen pill drew dark text on dark glass, which measured as unreadable at his size.
+ * Same declaration, one element deeper, so the glass keeps a legible label in both themes. */
+html[data-theme="dark"] body .sf-pill.is-on,
+html[data-theme="light"] body .sf-pill.is-on,
+html.theme-light body .sf-pill.is-on {
+  color: var(--sf-ink);
+}
+
 /* pressed: the Lift rule, down 3px and the cast shadow goes */
 .btn:not(.ghost):active,
 .mx-act:active,

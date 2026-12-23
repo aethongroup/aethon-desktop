@@ -489,16 +489,23 @@
     wrap.appendChild(topLine());
     wrap.appendChild(pills());
     var grid = el('div', 'sf-grid');
+    /* The step a person chose comes first, directly under the mode buttons. It used to be built after
+     * the device cards and the search circle, so on a phone the thing they had just asked for started
+     * at y=624 in a 640-tall screen: pressing Send gave a code card with 16px of it visible, and the
+     * device gate read qr=0 and said - correctly - that the step a person chose had no way in on it.
+     * Choosing a mode is a request for that mode's content; it belongs at the top of the flow. */
+    var step = null;
+    if (current === 'send') { step = (addr() ? wayIn() : noAddress()); }
+    // no address at all: the landing has to carry the way to turn the hotspot on. Without this the
+    // screen said there was no hotspot and offered nothing to press.
+    else if (!addr()) { step = noAddress(); }
+    else if (current === 'receive') { step = inboxCard(); }
+    else if (current === 'files') { step = pickers(); }
+    if (step) { step.classList.add('sf-a-step'); grid.appendChild(step); }
     var pair = pairCard(); pair.classList.add('sf-a-pair'); grid.appendChild(pair);
     var sonar = sonarCard(); sonar.classList.add('sf-a-sonar'); grid.appendChild(sonar);
     var prog = progressCard();
     if (prog) { prog.classList.add('sf-a-prog'); grid.appendChild(prog); }
-    if (current === 'send') { var w = (addr() ? wayIn() : noAddress()); w.classList.add('sf-a-step'); grid.appendChild(w); }
-    // no address at all: the landing has to carry the way to turn the hotspot on. Without this the
-    // screen said there was no hotspot and offered nothing to press.
-    else if (!addr()) { var na = noAddress(); na.classList.add('sf-a-step'); grid.appendChild(na); }
-    if (current === 'receive') { var ic = inboxCard(); ic.classList.add('sf-a-step'); grid.appendChild(ic); }
-    if (current === 'files') { var pk = pickers(); pk.classList.add('sf-a-step'); grid.appendChild(pk); }
     var rows = filesCard(); rows.classList.add('sf-a-rows'); grid.appendChild(rows);
     var sess = sessionCard(); sess.classList.add('sf-a-sess'); grid.appendChild(sess);
     wrap.appendChild(grid);

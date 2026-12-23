@@ -536,19 +536,21 @@ html[data-theme="dark"] .sf-pill.is-on { color: #14102c; }
 @media (max-width: 900px) {
   .sf-grid {
     grid-template-columns: minmax(0, 1fr);
+    /* The step comes first on a phone. It used to sit under the search circle, which put the code
+     * card at y=624 in a 640-tall screen: choosing Send showed 16px of the way in, and the device gate
+     * read qr=0 and said the step a person chose had no way in on it. What they asked for comes first. */
     grid-template-areas:
+      "step"
       "pair"
       "prog"
       "sonar"
-      "step"
       "rows"
       "sess";
     grid-template-rows: none;
   }
 }
 @media (max-width: 700px) {
-  /* the page scrolls on a phone and the three pills stay at the bottom of it; the last card
-   * keeps clear of them so nothing ends up underneath */
+  /* the page scrolls on a phone under a mode row that stays at the top with it */
   .sf { padding-bottom: 86px; }
   .sf { padding: var(--u2) 0 0; gap: var(--u3); }
   .sf-card { border-radius: 20px; padding: var(--u3); }
