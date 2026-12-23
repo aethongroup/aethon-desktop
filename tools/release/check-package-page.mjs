@@ -28,6 +28,9 @@
  *        --apk PATH [--version-file PATH] [--max-lag-minutes N] [--json]
  *   node tools/release/check-package-page.mjs --self-test
  * Exit: 0 the phone has the page, or the difference is younger than the limit / the package loads the live page;
+ *       4 not applicable: this product serves no page at all (state withheld / available false), so there is no
+ *         site for the package to be behind. Distinct from 3 on purpose: 3 sends the reader looking for a
+ *         broken instrument, and here there is none;
  *       1 the phone is behind by more than the limit, or the site offers an APK it cannot name;
  *       3 the check could not tell (no APK, an unreadable document, a dex it cannot classify).
  *
@@ -144,12 +147,44 @@ function namedSince(version, versionFile) {
   } catch (e) { return null; }
 }
 
-function escalate(page, phone, since, limit, what) {
+/* THE AGE HAS TWO SOURCES, BECAUSE ONE OF THEM IS OFTEN NOT THERE. git answers "when did this page's version
+   last change here", and it is only readable when the caller passes a --version-file from a tree that holds the
+   page. A fleet run asks a URL instead - and IDENT's page lives in another tree, so measured 2026-12-23 the
+   check said "the age of the gap could not be read from git, so it is not escalated" about a gap of four
+   numbers. The served document names its own source_commit and repository, so that commit is asked for its date
+   and the line says which source answered. A check that cannot say where its age came from is a check whose
+   escalation nobody can audit. */
+function commitSince(servedDoc) {
+  const sha = servedDoc && (servedDoc.source_commit || servedDoc.sourceCommit || servedDoc.commit);
+  const repo = servedDoc && (servedDoc.repository || servedDoc.repo);
+  if (!sha || !repo) return { at: null, why: 'the served document names no source_commit and no repository' };
+  try {
+    const out = execFileSync('gh', ['api', 'repos/' + repo + '/commits/' + sha, '--jq', '.commit.committer.date'],
+      { encoding: 'utf8', timeout: 25000, stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    const t = Date.parse(out);
+    if (!Number.isFinite(t)) return { at: null, why: 'the served document\'s source_commit ' + String(sha).slice(0, 9) + ' answered a date this check cannot read (' + String(out).slice(0, 40) + ')' };
+    return { at: t, why: '' };
+  } catch (e) {
+    return { at: null, why: 'the served document\'s source_commit ' + String(sha).slice(0, 9) + ' could not be read (' + String((e.message || e)).split('\n')[0].slice(0, 80) + ')' };
+  }
+}
+
+function ageOf(page, versionFile, servedDoc) {
+  const fromGit = versionFile ? namedSince(page, versionFile) : null;
+  if (fromGit != null) return { at: fromGit, source: 'git, from the commit that last set the version in ' + versionFile };
+  const fromDoc = commitSince(servedDoc);
+  if (fromDoc.at != null) return { at: fromDoc.at, source: 'the served document\'s own source_commit (' + String((servedDoc && (servedDoc.source_commit || servedDoc.sourceCommit || servedDoc.commit)) || '').slice(0, 9) + ')' };
+  const gitWhy = versionFile ? 'git answered nothing for that version in ' + versionFile : 'no --version-file was given, so git had nothing to read in this tree';
+  return { at: null, source: gitWhy + '; and ' + fromDoc.why };
+}
+
+function escalate(page, phone, since, limit, what, source) {
   const ageMin = since == null ? null : Math.floor((Date.now() - since) / 60000);
   const base = 'the site is serving ' + page + ' and the package carries ' + phone + ' (' + what + ')';
-  if (ageMin == null) return { code: 0, line: 'WARNING: ' + base + '. The age of the gap could not be read from git, so it is not escalated.' };
-  if (ageMin >= limit) return { code: 1, line: 'FAIL: ' + base + ', and the site has named ' + page + ' for ' + ageMin + ' minutes. The phone is showing an older page than the site for ' + ageMin + ' minutes.' };
-  return { code: 0, line: 'WARNING: ' + base + '. The site has named ' + page + ' for ' + ageMin + ' minutes; this fails at ' + limit + '.' };
+  const said = source ? ' (age from ' + source + ')' : '';
+  if (ageMin == null) return { code: 0, line: 'WARNING: ' + base + '. The age of the gap was not read: ' + (source || 'no source answered') + ', so it is not escalated.' };
+  if (ageMin >= limit) return { code: 1, line: 'FAIL: ' + base + ', and the site has named ' + page + ' for ' + ageMin + ' minutes' + said + '. The phone is showing an older page than the site for ' + ageMin + ' minutes.' };
+  return { code: 0, line: 'WARNING: ' + base + '. The site has named ' + page + ' for ' + ageMin + ' minutes' + said + '; this fails at ' + limit + '.' };
 }
 
 function verdict(input) {
@@ -165,6 +200,14 @@ function verdict(input) {
     return { code: 3, line: 'COULD-NOT-RUN: --served-url points at ' + servedUrl + ', which is a platform row and not the web the phone is behind. Ask for the product\'s web version document.' };
   }
   const page = served.version == null ? '' : String(served.version);
+  /* A PRODUCT THAT SERVES NO PAGE IS NOT A MEASUREMENT THAT FAILED. NUR's web row is state "withheld", and the
+     check answered COULD-NOT-RUN about a phone that is not behind anything: there is no site for it to be behind.
+     That is its own ending - not applicable - because the next reader of a COULD-NOT-RUN goes looking for a
+     broken instrument, and there is none. */
+  const servedState = String(served.state || '');
+  if (!page && (servedState === 'withheld' || served.available === false)) {
+    return { code: 4, line: 'NOT APPLICABLE: this product serves no page (' + (servedState || 'unavailable') + '), so there is no site for the package to be behind. The package is graded on its own bytes, and nothing about it is unproven.' };
+  }
   if (!page) return { code: 3, line: 'COULD-NOT-RUN: the served document carries no version, so there is nothing to compare the package with' };
   let host = '';
   try { host = new URL(input.servedUrl || 'https://example.invalid').host; } catch (e) { host = ''; }
@@ -179,7 +222,8 @@ function verdict(input) {
   const phone = inside.stamp.replace(/^.*?(\d+(?:\.\d+)*)$/, '$1');
   const siteNum = page.replace(/^.*?(\d+(?:\.\d+)*)$/, '$1');
   if (phone === siteNum) return { code: 0, line: 'ok: the site and the package both carry ' + page };
-  return escalate(page, inside.stamp, input.since === undefined ? namedSince(page, versionFile) : input.since, limit, 'from ' + inside.from);
+  const age = input.since === undefined ? ageOf(page, versionFile, served) : { at: input.since, source: 'the caller' };
+  return escalate(page, inside.stamp, age.at, limit, 'from ' + inside.from, age.source);
 }
 
 async function served() {
@@ -249,6 +293,20 @@ if (has('self-test')) {
     if (!ok) bad += 1;
     console.log((ok ? 'PASS' : 'FAIL') + ' self-test: ' + name + ' (expected ' + (mustSayPlatformRow ? 'a refusal naming the platform row' : 'no such refusal') + ', got: ' + got.line + ')');
   }
+  /* A PRODUCT THAT SERVES NO PAGE HAS ITS OWN ENDING, planted as NUR's document is: state withheld, available
+     false. Before this it answered COULD-NOT-RUN, which sends the next reader looking for a broken instrument -
+     and there is none, there is simply no site for the package to be behind. */
+  const noPageCases = [
+    ['a product whose web row is withheld', { state: 'withheld', available: false }, 4],
+    ['a product whose web row is a build with no version', { state: 'build' }, 3]
+  ];
+  for (const [name, doc, want] of noPageCases) {
+    const got = verdict({ served: doc, servedUrl: 'https://x/version/nur/web', apkPath: '/nonexistent.apk', limit: 60 });
+    const ok = got.code === want;
+    if (!ok) bad += 1;
+    console.log((ok ? 'PASS' : 'FAIL') + ' self-test: ' + name + ' (expected exit ' + want + ', got ' + got.code + ')');
+  }
+
   /* The stamp is read by what it is: CORTEX names it site_version, FORGE names it version, and a document with
      both says which one it took. The document shapes are the fleet's own. */
   const stampCases = [
@@ -279,7 +337,12 @@ try {
     served: doc,
     servedUrl: arg('served-url', ''),
     apkPath: arg('apk', ''),
-    versionFile: arg('version-file', 'alhayat-room/app/version.json'),
+    /* NO DEFAULT VERSION FILE. This defaulted to alhayat-room/app/version.json, which is the right file for
+       exactly one product: every other caller read the age of its own gap out of AL-HAYAT ROOM's history, or got
+       nothing and was told the age could not be read. A default that names one product's file is a check that
+       answers about that product whatever it was pointed at. Empty means "the caller did not say", and the age
+       line then says so and falls back to the served document's own source_commit. */
+    versionFile: arg('version-file', ''),
     limit: Number(arg('max-lag-minutes', '60'))
   });
   if (has('json')) console.log(JSON.stringify({ code: got.code, line: got.line }));

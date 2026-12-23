@@ -5966,3 +5966,34 @@ whether its own instrument is present, one level down: a check must exercise the
 And the honest part, which belongs in the record: the lane that wrote this found it within the hour, on its own
 output, and reported it before anyone asked. A defect caught that way costs a dispatch; the same defect caught by
 a reader of the feed costs a night.
+
+## A bounded read that silently truncates answers "nothing to compare" in the voice of a pass (2026-12-23)
+
+`assert-version-forward.mjs` read the release list with `gh release list --limit 300`. aethon-desktop has more
+than 300 releases, so `nur-desktop-v0.1.12` - published four days earlier, public, ten assets - was not in the
+list. The filter for the product's siblings came back empty, and the check printed:
+
+    version-forward: nur-desktop-v1.0.16 is the first published release of nur-desktop, so there is nothing to
+    move backwards from
+
+Every word of that was true about the list it had read, and false about the repository. The guard whose entire
+job is "never relabel a product downward" had compared against nothing, and reported it as a pass. It was at its
+most confident exactly when it had read least.
+
+The rule, and it will be in other checks: **any check that reads "the newest N" of something must prove it read
+the whole list, or say it did not.** A bounded read that truncates is indistinguishable from an empty one, and
+both answer "nothing to compare" in the voice of a pass. So:
+
+- read every page (`gh api --paginate`), not a capped list, and treat "the list came back empty" as
+  COULD-NOT-MEASURE rather than as a fact about the world;
+- when a cap is unavoidable, compare what came back against the cap and refuse to conclude when they are equal;
+- and say which source answered, so a reader can audit the number rather than trust the sentence.
+
+The same shape was found the same hour in `check-package-page.mjs`, whose default `--version-file` was
+`alhayat-room/app/version.json`: every other product's age of gap was being read out of AL-HAYAT ROOM's history,
+or read as nothing. A default that names one product's file is a check that answers about that product whatever
+it was pointed at.
+
+Both are fixed: the release list is read page by page and an empty read is COULD-NOT-MEASURE, the age has two
+named sources (git when a version file is given, otherwise the served document's own `source_commit`), and the
+default version file is gone.
