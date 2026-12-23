@@ -154,6 +154,28 @@ boundRects.reportRects();
 check('a moved control is reported again', rectLog[rectLog.length - 1],
   'probe=rect send=302,630,342,670 composer=14,627,397,688 vw=411 vh=731');
 
+/* THE DIRECT QUESTION: how many messages, and what the last one says. A percentage was a proxy for "a message
+   appeared" and run 51264045717 measured 2.7% against a 3% bar on a send that had worked. */
+const msgsDoc = {
+  addEventListener: () => {},
+  getElementById: (id) => (id === 'messages'
+    ? { querySelectorAll: () => ([{ textContent: 'first reply' }, { textContent: 'gate  check\n' }]) }
+    : null),
+};
+const msgsLog = [];
+const msgsWin = { console: { log: (l) => msgsLog.push(l) }, LucidAndroid: {}, addEventListener: () => {}, setTimeout: () => 1, setInterval: () => 1 };
+const boundMsgs = probe.bind(msgsWin, msgsDoc);
+boundMsgs.reportCount();
+check('the page says how many messages it holds, and the last one\'s words', msgsLog[msgsLog.length - 1],
+  'probe=count msgs=2 last=gate check');
+check('the count line matches the gate\'s own grep', /^probe=count msgs=\d+ last=/.test(msgsLog[msgsLog.length - 1]) ? 'matches' : 'does not match', 'matches');
+const emptyMsgs = probe.bind(msgsWin, { addEventListener: () => {}, getElementById: () => ({ querySelectorAll: () => [] }) });
+emptyMsgs.reportCount();
+check('a page with no messages says zero, not nothing', msgsLog[msgsLog.length - 1], 'probe=count msgs=0 last=-');
+const noBox = probe.bind(msgsWin, { addEventListener: () => {}, getElementById: () => null });
+noBox.reportCount();
+check('a page with no message list says so rather than reporting zero', msgsLog[msgsLog.length - 1], 'probe=count msgs=- last=-');
+
 /* And it is wired into the page, or nothing above ever runs. */
 const html = readFileSync(path.join(here, '..', 'lucid-web', 'index.html'), 'utf8');
 check('index.html loads click-probe.js', /<script src="click-probe\.js\?v=[0-9a-f]+"><\/script>/.test(html) ? 'loaded' : 'missing', 'loaded');

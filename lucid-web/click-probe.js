@@ -123,6 +123,36 @@
         report(line);
       } catch (e) { /* a probe that breaks the page is worse than no probe */ }
     }
+    /* HOW MANY MESSAGES THE PAGE HOLDS, AND WHAT THE LAST ONE SAYS - the direct question, asked instead of
+       inferred. Measured 2026-12-23 (run 51264045717): at 360 the send worked - the frames show the composer
+       emptied and a second message with its reply - and the gate called it "no message went out" because the
+       screen changed by 2.7% against a 3% bar. That check was not lying; it was measuring a proxy for "a
+       message appeared", and 2.7 against 3.0 is the region where the threshold decides the verdict and the app
+       does not. When a proxy and the thing it stands for can both be measured, measure the thing: the count and
+       the last message's own words. The pixel diff stays in the gate as a second line, because a bubble that
+       renders blank is a real failure a count cannot see. */
+    function countLine() {
+      var box = null;
+      try { box = doc.getElementById ? doc.getElementById('messages') : null; } catch (e) { box = null; }
+      if (!box || !box.querySelectorAll) return 'probe=count msgs=- last=-';
+      var nodes = box.querySelectorAll('.msg');
+      var n = nodes.length;
+      var last = '-';
+      if (n) {
+        var text = (nodes[n - 1].textContent || '').replace(/\s+/g, ' ').trim();
+        last = text ? text.slice(0, 80) : '-';
+      }
+      return 'probe=count msgs=' + n + ' last=' + last;
+    }
+    var lastCount = '';
+    function reportCount() {
+      try {
+        var line = countLine();
+        if (line === lastCount) return;
+        lastCount = line;
+        report(line);
+      } catch (e) { /* same */ }
+    }
     var pending = null;
     function scheduleRects() {
       try {
@@ -139,14 +169,25 @@
     }
     var typing = ['input', 'focusin', 'focusout', 'keyup'];
     for (var k = 0; k < typing.length; k++) doc.addEventListener(typing[k], scheduleRects, true);
-    try { if (typeof win.setInterval === 'function') win.setInterval(reportRects, 1000); } catch (e) { /* same */ }
+    try { if (typeof win.setInterval === 'function') win.setInterval(function () { reportRects(); reportCount(); }, 1000); } catch (e) { /* same */ }
+    /* A MESSAGE ARRIVING IS A DOM EVENT, SO THE COUNT IS REPORTED WHEN IT HAPPENS rather than at the next tick:
+       the gate reads the newest line after its tap and the wait can be a second instead of a guess. */
+    try {
+      var msgs = doc.getElementById ? doc.getElementById('messages') : null;
+      if (msgs && win.MutationObserver) {
+        new win.MutationObserver(reportCount).observe(msgs, { childList: true, subtree: true, characterData: true });
+      }
+    } catch (e) { /* the tick still reports it */ }
     scheduleRects();
     /* IT SAYS THAT IT STARTED, ONCE, IN THE SAME CHANNEL. Without this line, "no click line" cannot be told
        apart from "this module never initialised in that WebView", and those are two different fixes: run
        51249378210 proved the page's console reaches logcat (one console line during the composer tap) while no
        click line appeared, which left both explanations standing. One line settles it. */
     report('probe=clickprobe bound ' + types.length);
-    return { format: format, report: report, rects: rectsLine, reportRects: reportRects };
+    /* The count comes after the line that says the module started, so the first thing in the log is still the
+       probe announcing itself - the order the earlier test asserts and the order a reader expects. */
+    reportCount();
+    return { format: format, report: report, rects: rectsLine, reportRects: reportRects, count: countLine, reportCount: reportCount };
   }
 
   return { identify: identify, format: format, bind: bind };

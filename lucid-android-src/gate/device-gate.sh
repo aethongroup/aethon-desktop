@@ -763,6 +763,11 @@ PYB
       xy=$(printf '%s\n' "$_page_all" | sed -n '1p')
       _box=$(printf '%s\n' "$_page_all" | sed -n 's/^BOX //p')
       note "two accent-filled controls are equally lit in the composer row, so the frame cannot say which is the send button; the page says where its own send control is, and the tap goes there: device ${xy}, inside its own box ${_box:-not reported}"
+      # HOW MANY MESSAGES IT HOLDS BEFORE THE TAP, read before the buffer is cleared. After the tap the same
+      # line says how many it holds then; one more is the message, and that is the measurement. The pixel diff
+      # below stays as a second line because a bubble that renders blank is a real failure a count cannot see.
+      _count_before=$(adb_t logcat -d 2>/dev/null | grep -o 'probe=count msgs=[0-9]* last=.*' | tail -1 || true)
+      note "the page held ${_count_before:-no count line} before the tap"
       adb_t logcat -c 2>/dev/null || true
       tap_in_app $xy "the send button (located and named by the page)" || return 1
       sleep 2
@@ -792,11 +797,27 @@ PYB
       fi
       note "the page says the tap reached a control (${_send_hit}), and the point ${xy} is inside the send control box (${_box}) that the page reported"
       sleep 4
+      _count_after=$(adb_t logcat -d 2>/dev/null | grep -o 'probe=count msgs=[0-9]* last=.*' | tail -1 || true)
       adb_t exec-out screencap > "$after" 2>/dev/null
       d=$(frame_diff "$before" "$after")
       note "the screen changed by ${d}% of its pixels"
+      _n_before=$(printf '%s' "$_count_before" | sed -n 's/.*msgs=\([0-9]*\).*/\1/p')
+      _n_after=$(printf '%s' "$_count_after" | sed -n 's/.*msgs=\([0-9]*\).*/\1/p')
+      if [ -n "$_n_before" ] && [ -n "$_n_after" ]; then
+        if [ "$_n_after" -gt "$_n_before" ]; then
+          note "the send took: the page holds ${_n_after} message(s) after the tap, one more than the ${_n_before} before it, and the last one says: $(printf '%s' "$_count_after" | sed -n 's/.*last=//p')"
+          return 0
+        fi
+        # THE COUNT IS THE MEASUREMENT AND THE PIXELS ARE THE SECOND OPINION. A page that holds the same number
+        # of messages after the tap did not send, whatever the screen did; a page that gained one sent, whatever
+        # the percentage says. Measured 2026-12-23 (run 51264045717): 2.7% was a sent message at 360 CSS px.
+        fail "tapping the send button at $xy, the point the page gave for its own send control, left the page holding ${_n_after} message(s), the same as the ${_n_before} before the tap (the screen changed ${d:-0}%), so no message went out"
+        return 1
+      fi
+      # NO COUNT LINE FROM THE PAGE: fall back to the pixels, and say plainly that this is the weaker evidence.
+      note "the page reported no message count, so this verdict rests on the pixels alone"
       if awk "BEGIN{exit !(${d:-0} > 3)}"; then
-        note "the send took: the screen changed by ${d}%"
+        note "the send took: the screen changed by ${d}% (no count line from the page)"
         return 0
       fi
       fail "tapping the send button at $xy, the point the page gave for its own send control, changed ${d:-0}% of the screen (under 3%), so no message went out"
