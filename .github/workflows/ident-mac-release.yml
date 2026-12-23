@@ -81,6 +81,12 @@ jobs:
     needs: runner-label
     runs-on: ${{ needs.runner-label.outputs.label }}
     timeout-minutes: 60
+    # WHAT THIS RUN WRAPPED, CARRIED TO THE JOB THAT PUBLISHES. The identity document says which page a release
+    # carries; the mac job is the only leg that knows, because it stamps the pages itself (scripts/stamp-build.js)
+    # after copying the tree and before electron-builder reads it. A publish that cannot read this says so rather
+    # than writing a document with nothing in it.
+    outputs:
+      shell_stamp: ${{ steps.build.outputs.shell_stamp }}
     steps:
       - name: The Worker host is configured
         shell: bash
@@ -149,6 +155,7 @@ jobs:
           esac
           echo "TAG_RESOLVED=$t" >> "$GITHUB_ENV"
       - name: Build unsigned dmg (x64 + arm64)
+        id: build
         env:
           WANT: ${{ inputs.version }}
         run: |
@@ -161,6 +168,12 @@ jobs:
           # "FAIL public/index.html: no build stamp"). Stamping happens here, after the copy and before
           # electron-builder reads the tree, so the stamp is in the bytes the dmg contains.
           node scripts/stamp-build.js "$WANT"
+          # THE STAMP IS MEASURED WHERE IT IS WRITTEN, and handed to the publish job: this is the page build the
+          # release carries, and nothing else in the run can name it.
+          STAMPED=$(node -e "const fs=require('fs');const h=fs.readFileSync('public/index.html','utf8');const m=h.match(/<meta name=\"build\" content=\"([^\"]*)\">/);if(!m){console.error('FAIL: the stamped page carries no build meta, so the release cannot say which page it holds');process.exit(1)}process.stdout.write(m[1])")
+          test -n "$STAMPED" || { echo "FAIL: the stamped page carries no build stamp"; exit 1; }
+          echo "stamped page: $STAMPED"
+          printf 'shell_stamp=%s\n' "$STAMPED" >> "$GITHUB_OUTPUT"
           npm install
           # Nothing here decides the version: the tree already carries it and the step above refused a
           # mismatch. This only fills the two metadata fields electron-builder wants and the source
@@ -528,6 +541,27 @@ jobs:
           gh release download "$TAG" --repo ${{ github.repository }} -p "*.dmg" -D /tmp/pubmac
           for f in mac/*.dmg; do n=$(basename "$f"); A=$(shasum -a 256 "$f" | cut -d' ' -f1); B=$(shasum -a 256 "/tmp/pubmac/$n" | cut -d' ' -f1); echo "$n built $A published $B"; [ "$A" = "$B" ] || { echo "FAIL: published $n is not the dmg this run built"; exit 1; }; done
           echo "PUBLISHED BYTES PASS"
+          echo "--- the identity document this release owes"
+          # A RELEASE THAT CANNOT SAY WHICH PAGE IT CARRIES IS A RELEASE NOBODY CAN AUDIT. The stamp comes from the
+          # leg that built it; if that leg did not run, the document is not written with an empty field.
+          if [ -z "${{ needs.mac.outputs.shell_stamp }}" ]; then
+            echo "COULD-NOT-RUN: this publish has no page build from the mac job (the stamp output is empty), so build-identity-mac.json was not written"
+            exit 3
+          fi
+          python3 - "$TAG" "${{ needs.mac.outputs.shell_stamp }}" "$WANT" "$GITHUB_SHA" <<'W4KP'
+          import json, sys
+          tag, build, version, sha = sys.argv[1:5]
+          doc = {"product": "IDENT", "container": "mac", "build": build, "version": version, "source_commit": sha}
+          open("build-identity-mac.json", "w").write(json.dumps(doc, indent=1) + "\n")
+          print("identity document:", json.dumps(doc))
+          W4KP
+          bash tools/release/publish-release-asset.sh "$TAG" build-identity-mac.json \
+            || { echo "FAIL: build-identity-mac.json could not be attached to $TAG"; exit 1; }
+          gh release view "$TAG" --repo ${{ github.repository }} --json assets -q '.assets[].name' \
+            | grep -qx "build-identity-mac.json" \
+            || { echo "FAIL: build-identity-mac.json is not on the release after the upload"; exit 1; }
+          echo "identity document on the release: build-identity-mac.json (page build ${{ needs.mac.outputs.shell_stamp }})"
+
       - name: The token this job needs, read before it is used
         # THIS JOB IS WHERE THE TOKEN IS USED, so the guard belongs here and nowhere else. The marker
         # it leaves lives in this job's $RUNNER_TEMP: a call in another job cannot be seen by the
