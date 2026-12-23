@@ -469,17 +469,27 @@ async function updDownload() {
       /* --updated, because /S alone installs the new build and then leaves nothing running: electron-builder's
          NSIS relaunches the app after a silent update only when it is told this is an update. That is the
          sweep's finding, measured - the version moved and no window came back. */
-      require('child_process').spawn(dest, ['/S', '--updated'], { detached: true, stdio: 'ignore' }).unref();
-      upd.handed = true;
-      upd.relaunchExpected = upd.version || null;
-      writeRelaunchMarker(app.getVersion(), upd.version);
-      updLog('handoff: the installer was started with --updated; this process is the old version until it exits, and the installer is expected to bring ' + (upd.version || 'the new build') + ' back');
-      /* Then get out of the installer's way. NSIS cannot replace the files of a running app: left
-         running, it either refuses or sits on "LUCID is running, close it?" - and a person who does
-         not answer that prompt still has the old version, which is the complaint this whole path
-         exists to answer. The spawned installer is detached, so quitting does not take it with us;
-         it installs and launches the new build itself. */
-      setTimeout(() => { try { app.quit(); } catch (e) {} }, 1500);
+      /* THE INSTALLER IS NOT ASKED TO BRING THE APP BACK. It was, until 2026-12-23: this spawned LUCID's own
+         installer with --updated and quit, trusting electron-builder's NSIS to relaunch. Measured on run
+         51348483946 (1.10.139 -> 1.10.140): the download, the sha and the install all landed - version before
+         1.10.139, after 1.10.140 - and the app never came back; no start line for the new build, sixty-three
+         seconds after the handoff, and the relaunch marker written before quitting had nothing alive to read it.
+         Every other product in the fleet hands the install to tools/desktop/shared/apply-update.cjs, which writes
+         a detached command that WAITS for this process to exit, runs the installer with /wait /S, records its exit
+         code, and then starts the app again itself. This is that call. */
+      try {
+        const { applyWindowsUpdate } = require('./apply-update.cjs');
+        applyWindowsUpdate({ installerPath: dest, appPath: process.execPath, log: (m) => updLog(m) });
+        upd.handed = true;
+        upd.relaunchExpected = upd.version || null;
+        /* The marker stays, and it is no longer the mechanism: it is how the next start knows to say the update
+           came back, and the shared command is what makes a next start happen at all. */
+        writeRelaunchMarker(app.getVersion(), upd.version);
+        updLog('handoff: the shared apply-update command will wait for this process to exit, run the installer with /wait /S, record its exit code, and start ' + (upd.version || 'the new build') + ' again itself');
+        setTimeout(() => { try { app.quit(); } catch (e) {} }, 600);
+      } catch (e) {
+        fail('installer', 'could not hand the install over: ' + ((e && e.message) || e));
+      }
     }
     else {
       /* openPath returns an error string when nothing is registered to handle the file. Discarding

@@ -36,7 +36,7 @@ const SHIPPING = {
   // place. It now hands the install to the same module CORTEX uses, so it is found by that call.
   'forge-desk-src/main.js': { args: [], handoff: String.raw`applyWindowsUpdate\s*\(`, note: 'FORGE hands the install to the shared apply-update module, which pauses until this process is gone, runs the installer with /wait and /S, and starts the app again' },
   'sentrix-desk-src/updater.js': { args: [], handoff: String.raw`applyWindowsUpdate\s*\(`, note: 'IDENT hands the install to the shared apply-update module, which waits for this process to exit, runs /wait and /S, records the installer exit code and starts the app itself' },
-  'lucid-desk-src/main.js': { args: ['/S', '--updated'], note: 'LUCID; the fix is in 1.10.107 onward' },
+  'lucid-desk-src/main.js': { args: [], handoff: String.raw`applyWindowsUpdate\s*\(`, note: 'LUCID hands the install to the shared apply-update module, which waits for this process to go, runs the installer with /wait and /S, records the exit code and starts the app again itself - the same call FORGE and CORTEX make. Until 2026-12-23 this entry allowed a bare spawn of the installer with /S --updated, and the note said the fix was in 1.10.107 onward; run 51348483946 installed 1.10.140 and the app never came back, so the allowance was the defect' },
   // PRISM's handoff is its own launcher, which spawns the installer with no arguments. It is not a bare spawn
   // that was overlooked: PRISM 1.0.147 -> 1.0.149 is PROVEN with it, so its installer installs silently by
   // default, and naming a switch would change a proven path.
@@ -128,7 +128,7 @@ for (const hit of found) {
 // copies again with a nicer name.
 {
   const source = join(ROOT, 'tools/desktop/shared/apply-update.cjs');
-  const copies = ['cortex/desk-src/apply-update.cjs', 'forge-desk-src/apply-update.cjs', 'sentrix-desk-src/apply-update.cjs'];
+  const copies = ['cortex/desk-src/apply-update.cjs', 'forge-desk-src/apply-update.cjs', 'sentrix-desk-src/apply-update.cjs', 'lucid-desk-src/apply-update.cjs'];
   let want = null;
   try { want = readFileSync(source); } catch { problems.push('tools/desktop/shared/apply-update.cjs is missing: it is the source of truth for every shell that hands an install over.'); }
   if (want) {
