@@ -702,6 +702,14 @@ jobs:
           if ($defectNote) { $sum += ""; $sum += ("**DEFECT:** " + $defectNote) }
           if ($env:GITHUB_STEP_SUMMARY) { $sum -join "`n" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8 }
           Write-Host "PASS: a person pressed Update now on a one-click install and the app came back on ${{ inputs.to_version }}"
+          # AND THE STEP ENDS ON THAT PASS, BY NAME. A pwsh step that falls off the end exits with
+          # $LASTEXITCODE, which still holds whatever the last native command in this script returned - so a
+          # step that printed PASS can still hand GitHub exit 1. Measured twice on this file: runs 51183985244
+          # and 51190716343. THIS IS THE THIRD TIME IT HAS HAD TO BE ADDED, and the first two were lost the
+          # same way: a whole-file rewrite of this workflow by a commit whose title was about something else
+          # (cd77c6f19, a CSS lift). tools/desktop/proof/workflow-fixes.test.mjs now fails on the push that
+          # removes it, so the next rewrite is caught rather than noticed three runs later.
+          exit 0
 
       - name: What the from-build could not tell us
         # Kept as a note, not a verdict. The update is judged above, by the version on disk changing and
