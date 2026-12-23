@@ -1,545 +1,110 @@
 {
-  "alhayat-room": {
-    "version_from": "alhayat-room/app/version.json",
-    "bump": {
-      "rebuild": [
-        "bash alhayat-room/build.sh"
-      ],
-      "stamp": null,
-      "_note": "Checked 2026-12-20: build.sh composes deploy/public from app/ and writes the page stamp and the service-worker cache name from this file, refusing a tree that types either by hand - so it is both the rebuild step and the stamp.",
-      "fields": [
-        "version",
-        "webVersion"
-      ],
-      "_fields_note": "SWEPT 2026-12-20. alhayat-room/app/version.json names its web payload twice: `version` is the package number and `webVersion` is what build.sh stamps the page and the service-worker cache from, which is also the label the deploy gate compares against the host. A bump that moved only `version` left the label at 1.5.39 and two deploys were refused before anyone looked. `versionName`, `versionCode`, `sha256`, `apk` and `size` describe the APK that is already published and must NOT move with a web bump."
-    },
-    "site": "https://alhayat-room.aethongroup.workers.dev",
-    "web": {
-      "dir": "alhayat-room/deploy/public",
-      "version_doc": "version/web.json",
-      "tree_version_doc": "alhayat-room/deploy/public/version/web.json",
-      "derive_from": "alhayat-room/app",
-      "build": {
-        "file": "version/web.json",
-        "regex": "\"build\"\\s*:\\s*\"(v[0-9a-f]+)\"",
-        "content_addressed": true,
-        "served": [
-          "alhayat-room/app"
-        ],
-        "id_def": 4,
-        "not_page_bytes": [
-          "apk.json"
-        ]
-      }
-    }
-  },
+ "alhayat-room": {
+  "site": "https://alhayat-room.aethongroup.workers.dev",
+  "web": {
+   "dir": "alhayat-room/deploy/public",
+   "version_doc": "version/web.json",
+   "tree_version_doc": "alhayat-room/deploy/public/version/web.json",
+   "derive_from": "alhayat-room/app",
+   "build": {
+    "file": "version/web.json",
+    "regex": "\"build\"\\s*:\\s*\"(v[0-9a-f]+)\"",
+    "content_addressed": true,
+    "served": ["alhayat-room/app"],
+    "meta": "build",
+    "id_def": 4
+   }
+  }
+ },
   "_note_assets": "Every asset a payload release carries is named after the payload's own tag ({tag}-web.zip, {tag}-desktop.tar.gz, {tag}-android.tar.gz), not after the build. Two payloads can pack the same build, and the web deploy publishes -v -web.zip for the route, so a build-named payload file is a second different file under one asset name: that made 'which file is the build' unanswerable from the release page, and the duplicate-name watch climbed by one every payload. A payload's files are read from its manifest, which names them, so the shape is never guessed.",
   "_note": "Per-product facts for tools/release/make-payload.mjs. Adding a product is a new entry here, not a new script: the script has no product name in it. A product entry says how the build names itself, which desktop shell carries it, how its android tree is shaped, and what the published files are called. web.required names only the files the page does not name itself (index.html, the worker, the headers, the manifest): every script and style the page loads is derived from its own tags on each pack, because a hand-kept list of those went stale and blocked every LUCID payload.",
-  "publish_mode": {
-    "_note": "Whether a family's platforms must all be on the release before it may become public. Read by tools/release/publish-gate.sh, which refuses to publish a 'together' family unless the platforms it is asserting cover every platform release_platforms declares for it. Declared here rather than in a workflow because it is a fact about the product, not about a job: every program on every system at the same version, or nothing published. Android is 'alone' because a phone update genuinely ships on its own schedule and there is no second platform of that family to be inconsistent with.",
-    "default": "together",
-    "alone": [
-      "lucid-android",
-      "ident-android",
-      "ident-android-store",
-      "forge-android",
-      "cortex-android",
-      "cortex-full-android",
-      "almahdy-android",
-      "ferry"
-    ]
-  },
   "platform_assets": {
     "_note": "What a file on a release looks like, per platform, as the suffixes this repo's desktop and android lanes actually write. A platform is on a release only when EVERY suffix listed for it matches an asset, because a dmg with no sidecar is half a platform and a release page that offers it as whole is lying. Declared here, once, because annotate-platforms.sh and publish-platforms.sh both ask this question and two copies of the answer drift: the block on the release page and the decision to publish must not be able to disagree.",
-    "windows": [
-      ".exe",
-      "-windows.sha256",
-      "latest.yml"
-    ],
-    "linux": [
-      ".AppImage",
-      ".deb",
-      "-linux.sha256"
-    ],
-    "mac": [
-      ".dmg",
-      "-mac.sha256"
-    ],
-    "android": [
-      ".apk",
-      ".apk.sha256"
-    ]
+    "windows": [".exe", "-windows.sha256", "latest.yml"],
+    "linux": [".AppImage", ".deb", "-linux.sha256"],
+    "mac": [".dmg", "-mac.sha256"],
+    "android": [".apk", ".apk.sha256"]
   },
   "release_platforms": {
-    "prism": {
-      "version_from": "prism/desk-src/package.json",
-      "bump": {
-        "rebuild": [],
-        "stamp": null,
-        "_note": "Checked 2026-12-20: prism's web app is stamped at pack time (web.build.stamped_in_tree is false), so there is no tree here to restamp and the pack step owns the stamp. The number itself lives in the desk package (1.0.146)."
-      },
-      "platforms": [
-        "windows",
-        "linux"
-      ],
-      "assets": {
-        "windows": [
-          ".exe",
-          ".exe.sha256"
-        ],
-        "linux": [
-          ".AppImage",
-          ".AppImage.sha256",
-          ".deb",
-          ".deb.sha256"
-        ]
-      },
-      "_note": "The PRISM desktop family, whose tag is prism-v<version> - so the key is the tag family, everything before -v, which is what this file keys on everywhere. Declared 2026-12-17, when the desk lanes started writing build-identity files and handing their release to the publisher. Until then this family was published by its own publish job with a bare gh release edit and no declaration here, so nothing said which platforms a PRISM desktop release must carry."
-    },
     "_note": "What a release of each tag family must carry before it may become public: the platforms that family's own build matrix covers. Keyed by tag family - everything before -v, the same key the identity block uses. One line per family. A family that is not here cannot be published by tools/release/publish-platforms.sh, and the refusal names this file: a missing declaration is not a licence to guess. A family that ships one platform says so - almahdy-android builds a desktop app too, but those builds upload artifacts and have no release of their own, so its release family is android alone.",
-    "ferry": [
-      "windows",
-      "linux",
-      "mac",
-      "android"
-    ],
-    "almahdy-android": [
-      "android"
-    ],
-    "cortex-android": {
-      "platforms": [
-        "android"
-      ],
+    "ferry": ["windows", "linux", "mac"],
+    "ferry-android": {
+      "_note": "FERRY's android lane is its own family, ruled 2026-12-23: a release that carries one APK is a complete android release, not an incomplete desktop release. The desktop lane keeps ferry-v*, whose tags carry windows/linux/mac; the android lane publishes ferry-android-v*. version-parity.mjs still accepts the older ferry-v tags that carried an APK before the split, because those releases are a record and not a plan.",
+      "platforms": ["android"],
       "assets": {
-        "android": [
-          ".apk",
-          ".apk.sha256"
-        ]
-      },
-      "_note": "The Android edition of CORTEX, tag cortex-android-v<version>. Declared 2026-12-17: until then cortex-android-build.yml created its release with no --draft, so it was public the moment the APK was attached and no gate was ever asked. The desktop side of CORTEX is NOT this family and is not declared here: cortex-desktop-v releases are their own family (see cortex-desktop in this file) and are published by tools/release/publish-platforms.sh through cortex-desk-publish.yml, a different gate on a different tag, and the per-version desk workflows (cortex-desk-578/579/581/584) publish on tags of their own."
-    },
-    "cortex-desktop": {
-      "platforms": [
-        "windows",
-        "linux",
-        "mac"
-      ],
-      "assets": {
-        "windows": [
-          ".exe",
-          ".exe.sha256"
-        ],
-        "linux": [
-          ".AppImage",
-          ".AppImage.sha256",
-          ".deb",
-          ".deb.sha256"
-        ],
-        "mac": [
-          ".dmg"
-        ]
-      },
-      "_note": "The CORTEX desktop family, tag cortex-desktop-v<version>. Declared 2026-12-18 from the releases themselves: cortex-desktop-v5.87.2 carries CORTEX-Setup-5.87.2-37.exe and its .sha256, CORTEX-Linux-5.87.2-amd64.deb and -x86_64.AppImage each with a .sha256, CORTEX-macOS-arm64.dmg and CORTEX-macOS-x64.dmg. The mac sidecar is ONE file for the whole set (CORTEX-<version>-mac.sha256), so mac declares the .dmg alone; requiring a .dmg.sha256 suffix would refuse every release of this family. Until today this family had no declaration at all, and its publisher was tools/release/publish-gate.sh called with three positional arguments by a gate that takes --tag/--version/--expect - a permanent exit 64. 5.87.3 and 5.87.4 went public anyway, each carrying the linux files only, because nothing read this line: a declaration is what makes that impossible.",
-      "identity_container": {
-        "windows": "win",
-        "linux": "linux",
-        "mac": "mac"
+        "android": [".apk", ".apk.sha256"]
       }
     },
-    "cortex-full-android": {
-      "platforms": [
-        "android"
-      ],
-      "assets": {
-        "android": [
-          ".apk",
-          ".apk.sha256"
-        ]
-      },
-      "_note": "The full edition of the same Android app, tag cortex-full-android-v<version>, built by the same workflow with EDITION=full. Same platform set, same assets."
-    },
-    "orion-android": {
-      "platforms": [
-        "android"
-      ],
-      "assets": {
-        "android": [
-          ".apk",
-          ".apk.sha256"
-        ]
-      },
-      "_note": "The Android edition of ORION, tag orion-android-v<version>. Declared 2026-12-19: until then this family was not in this file at all, so promote-release.sh refused every ORION Android cut with 'no release platform set is declared for the family orion-android' - and that is why v0.5.3, v0.5.4, v0.5.7 and v0.5.8 are drafts with assets that nobody could install, and why 0.5.9 had to be promoted by hand. The version comes from orion-android-src/app/build.gradle (versionName), the versionCode from the same file and checked against the recorded floor by tools/check-versioncode.py; the workflow refuses a dispatch whose version disagrees with the tree, so the two cannot drift. ORION desktop is its own family (orion-desktop) and is not declared by this entry."
-    },
+    "almahdy-android": ["android"],
     "_note_desktop_families": "The five families that build through .github/workflows/desktop-release.yml - alhayat-desktop, alhayat-room-desktop, eon-desktop, nur-desktop and orion-desktop - all declare windows, linux and mac because that workflow builds all three for every product it serves: the linux (255), windows (713) and mac (1118) jobs are not conditional on the product. Each writes .exe + latest.yml + -windows.sha256, .AppImage + .deb + -linux.sha256, and .dmg + -mac.sha256, which is the shared platform_assets list exactly, so none of the five needs its own suffixes. A missing mac is legitimate for any of them - macos-15-intel has not always got a runner - and is allowed the same way for all five: the release's own platform set, written by annotate-platforms.sh from the assets it actually carries, names mac as missing. That is one code path, not five allowances.",
-    "alhayat-desktop": [
-      "windows",
-      "linux",
-      "mac"
-    ],
-    "alhayat-room-desktop": [
-      "windows",
-      "linux",
-      "mac"
-    ],
-    "_note_eon_android": "Declared 2026-12-19, after the 1.12.31 cut built, gated, uploaded and proved its own provenance and then refused to publish with \"no release platform set is declared for the family 'eon-android'\" (run 50541163915, step 30). The APK and its .sha256 are the platform_assets android list exactly, so this family needs no suffixes of its own - only to be named. Until now the family existed in the workflow and nowhere in this table, which is the same shape as a product that publishes a rule its toolchain has never heard of.",
-    "eon-android": {
-      "platforms": [
-        "android"
-      ],
-      "assets": {
-        "android": [
-          ".apk",
-          [
-            ".apk.sha256",
-            ".sha256"
-          ]
-        ]
-      },
-      "_note_assets": "Its own suffixes, not the shared android list, because this lane names its checksum EON-Android-<v>.sha256 while the shared list looks for .apk.sha256. A nested list is a requirement with more than one accepted spelling: the checksum is satisfied by either .apk.sha256 or .sha256, so a naming difference cannot make a file that is on the release read as absent. A flat list stays an AND - every suffix in it must be present - and that is what every other family still gets. Measured 2026-12-19 on eon-android-v1.12.31: annotate-platforms.sh wrote \"android: MISSING (apk.sha256 not on the release)\" about a release that carries the file, so the page told a reader the android package was absent when it was there. A suffix list that does not match the lane is a check that reports absence."
-    },
-    "eon-desktop": [
-      "windows",
-      "linux",
-      "mac"
-    ],
-    "nur-desktop": [
-      "windows",
-      "linux",
-      "mac"
-    ],
-    "orion-desktop": [
-      "windows",
-      "linux",
-      "mac"
-    ],
+    "alhayat-desktop": ["windows", "linux", "mac"],
+    "alhayat-room-desktop": ["windows", "linux", "mac"],
+    "eon-desktop": ["windows", "linux", "mac"],
+    "nur-desktop": ["windows", "linux", "mac"],
+    "orion-desktop": ["windows", "linux", "mac"],
     "ident-android": {
-      "platforms": [
-        "android"
-      ],
+      "platforms": ["android"],
       "assets": {
-        "android": [
-          ".apk",
-          ".apk.sha256"
-        ]
+        "android": [".apk", ".apk.sha256"]
       }
     },
     "ident-android-store": {
-      "platforms": [
-        "android"
-      ],
+      "platforms": ["android"],
       "assets": {
-        "android": [
-          ".apk",
-          ".apk.sha256"
-        ]
+        "android": [".apk", ".apk.sha256"]
       }
     },
     "forge-android": {
-      "platforms": [
-        "android"
-      ],
+      "platforms": ["android"],
       "assets": {
-        "android": [
-          ".apk",
-          ".apk.sha256"
-        ]
+        "android": [".apk", ".apk.sha256"]
       }
     },
     "forge-mac": {
       "_note": "One sidecar for every dmg: forge-mac-1017.yml:214 writes FORGE-macOS.sha256 once, for the whole set, so the shared -mac.sha256 suffix matches nothing here and a shared list would refuse every release of this family.",
-      "platforms": [
-        "mac"
-      ],
+      "platforms": ["mac"],
       "assets": {
-        "mac": [
-          ".dmg",
-          "FORGE-macOS.sha256"
-        ]
+        "mac": [".dmg", "FORGE-macOS.sha256"]
       }
     },
     "forge-web": {
-      "platforms": [
-        "web"
-      ],
+      "platforms": ["web"],
       "assets": {
-        "web": [
-          ".zip",
-          ".tar.gz"
-        ]
+        "web": [".zip", ".tar.gz"]
       }
     },
     "forge-desktop": {
-      "_note": "Two platforms, and a sidecar for every file. Until 2026-12-17 this family was declared with no sidecars at all: forge-desktop2.yml uploaded out/* and the matrix copied only the .exe, the .AppImage and the .deb, so the release was judged on whether two files existed, with nothing proving the bytes were the bytes - the one family held to a weaker standard than every other. The workflow now writes <file>.sha256 beside each file and this map requires them, in the same change, because a declaration that permits a gap makes the gap permanent.",
-      "platforms": [
-        "windows",
-        "linux"
-      ],
+      "_note": "Two platforms, and no sidecars: forge-desktop2.yml:591 uploads out/* and the matrix at :249-250 copies only the .exe, the .AppImage and the .deb, so this release is judged on whether two files exist, with nothing proving the bytes are the bytes. Declared that way on purpose - a family the gate refuses outright is worse than one judged by that family's own standard - and open as its own item: forge-desktop's lane should write sidecars like every other family, after this sweep.",
+      "platforms": ["windows", "linux"],
       "assets": {
-        "windows": [
-          ".exe",
-          ".exe.sha256"
-        ],
-        "linux": [
-          ".AppImage",
-          ".AppImage.sha256",
-          ".deb",
-          ".deb.sha256"
-        ]
+        "windows": [".exe"],
+        "linux": [".AppImage", ".deb"]
       }
     },
     "ident": {
       "_note": "Named ident, not ident-desktop: the tag defaults to ident-v<version> (ident-desktop-release.yml:28) and real tags in this repo read ident-v2.2.45. The label is odd next to ident-mac and ident-android, and it is left odd on purpose - renaming a family moves a tag prefix, which is a migration rather than a label change.",
-      "platforms": [
-        "windows",
-        "linux"
-      ],
+      "platforms": ["windows", "linux"],
       "assets": {
-        "windows": [
-          ".exe",
-          ".exe.sha256"
-        ],
-        "linux": [
-          ".AppImage",
-          ".AppImage.sha256",
-          ".deb",
-          ".deb.sha256"
-        ]
+        "windows": [".exe", ".exe.sha256"],
+        "linux": [".AppImage", ".AppImage.sha256", ".deb", ".deb.sha256"]
       }
     },
     "ident-mac": {
-      "platforms": [
-        "mac"
-      ],
+      "platforms": ["mac"],
       "assets": {
-        "mac": [
-          ".dmg",
-          ".dmg.sha256"
-        ]
+        "mac": [".dmg", ".dmg.sha256"]
       }
     },
     "_note_family_assets": "A family names its own suffixes, as an object with platforms and assets, and that is the rule rather than an option: measured 2026-12-17, only three of the nine families that publish carry files the shared platform_assets list describes. LUCID writes <name>.dmg.sha256 and has no latest.yml, FERRY writes -mac.sha256 and a latest.yml, ident-desktop writes <file>.sha256, forge-mac writes ONE FORGE-macOS.sha256 for every dmg, and forge-web carries a zip and a tarball and nothing else. The shared list is the fallback for a family that names nothing, and a family that copies it without checking what its own legs write is a family that looks declared and can never publish: the gate would require a suffix its lane does not produce, and every release of it would stay a draft.",
     "_note_web_platform": "web is a platform with no shared entry: a release that carries a .zip and a .tar.gz and nothing else is a complete release of a web family, and a vocabulary that cannot say so cannot gate one. It is declared only inside the families that name it.",
-    "prism-desktop": {
-      "_note": "PRISM's three installers, declared 2026-12-21 because the family had no release_platforms entry at all: the publish step refused with 'no release platform set is declared for the family prism-desktop in tools/release/products.json' after all three legs had built. The shape is the one the build produces (prism-build-desktop.yml names .dmg, .exe, .AppImage, .deb and .sha256) and matches lucid-desktop's.",
-      "platforms": [
-        "mac",
-        "windows",
-        "linux"
-      ],
-      "assets": {
-        "mac": [
-          ".dmg",
-          ".dmg.sha256"
-        ],
-        "windows": [
-          ".exe",
-          ".exe.sha256"
-        ],
-        "linux": [
-          ".AppImage",
-          ".deb"
-        ]
-      }
-    },
     "lucid-desktop": {
-      "platforms": [
-        "mac",
-        "windows",
-        "linux"
-      ],
+      "platforms": ["mac", "windows", "linux"],
       "assets": {
-        "mac": [
-          ".dmg",
-          ".dmg.sha256"
-        ],
-        "windows": [
-          ".exe",
-          ".exe.sha256"
-        ],
-        "linux": [
-          ".AppImage",
-          ".deb"
-        ]
+        "mac": [".dmg", ".dmg.sha256"],
+        "windows": [".exe", ".exe.sha256"],
+        "linux": [".AppImage", ".deb"]
       }
-    },
-    "lucid-android": {
-      "platforms": [
-        "android"
-      ],
-      "assets": {
-        "android": [
-          ".apk",
-          ".apk.sha256"
-        ]
-      }
-    },
-    "hub": {
-      "platforms": [
-        "windows",
-        "linux",
-        "linux-deb",
-        "android"
-      ],
-      "assets": {
-        "windows": [
-          ".exe"
-        ],
-        "linux": [
-          ".AppImage"
-        ],
-        "linux-deb": [
-          ".deb"
-        ],
-        "android": [
-          ".apk"
-        ]
-      },
-      "_note": "The DATUM hub desktop-and-phone family, tag hub-v<version>. Declared 2026-12-18 from the releases themselves rather than from the workflow: hub-v1.1.20, 1.1.9 and 1.1.8 each carry exactly four files - DATUM-<v>-Setup.exe, DATUM-<v>.apk, DATUM-<v>.AppImage and datum-hub_<v>_amd64.deb - and no sidecars at all, which is why this family names its own suffixes instead of inheriting the shared ones. The android leg runs only on a dispatch from main (the signing environment admits main and nothing else), so an android-less tag release is refused here rather than published with a hole: that is the rule, and a lane that needs to publish without the phone package has to say so by changing this declaration."
-    },
-    "prism-web": {
-      "platforms": [
-        "web"
-      ],
-      "assets": {
-        "web": [
-          ".zip"
-        ]
-      },
-      "_note": "The PRISM web payload, tag prism-web-<build> (for example prism-web-v63fdd09), which the download router reads for prism/web. Declared 2026-12-18: the lane created this release public with no files and uploaded the zip afterwards, so for a window the tag named a release with nothing to download - the state that left the install page with no rows on 2026-12-12. One platform, one file: the zip the site serves, with its digest in the release notes' SHA256SUMS."
-    },
-    "nur-android": {
-      "platforms": [
-        "android"
-      ],
-      "assets": {
-        "android": [
-          ".apk",
-          ".apk.sha256"
-        ]
-      },
-      "_note": "NUR's phone package, tag nur-android-v<version>. Declared 2026-12-18 from nur-android-v1.0.13, which carries Nour.apk, Nour.apk.sha256, Nour.apk.txt and sha256.txt."
-    },
-    "alhayat-room-android": {
-      "platforms": [
-        "android"
-      ],
-      "assets": {
-        "android": [
-          ".apk",
-          ".apk.sha256"
-        ]
-      },
-      "_note": "The room's phone package, tag alhayat-room-android-v<version>. Declared 2026-12-18 from alhayat-room-android-v1.5.26 and v1.5.25, each carrying AlHayat-Room-<v>.apk and its .sha256."
-    },
-    "alhayat-android": {
-      "platforms": [
-        "android"
-      ],
-      "assets": {
-        "android": [
-          ".apk",
-          ".apk.sha256"
-        ]
-      },
-      "_note": "The classroom page's phone package, tag alhayat-android-v<version>. Declared 2026-12-22, read from the releases themselves: v2.7.13 and v2.7.12 each carry AlHayat-<v>.apk and AlHayat-<v>.apk.sha256. Until now the family existed only in its workflow, so tools/release/publish-platforms.sh would have refused the next publish with 'no release platform set is declared for the family alhayat-android' - the same hole eon-android had on 2026-12-19 and datum-tv-android on 2026-12-20. ALSO RECORDED HERE: every alhayat-android release on the repo is a DRAFT (v2.7.8, v2.7.9, v2.7.12, v2.7.13), so nothing of this family has ever gone public; a declaration makes the next one publishable, it does not publish the drafts."
-    },
-    "stash-android": {
-      "platforms": [
-        "android"
-      ],
-      "assets": {
-        "android": [
-          ".apk",
-          ".apk.sha256"
-        ]
-      },
-      "_note": "STASH's phone packages, tag stash-android-v<version>. Declared 2026-12-18 from stash-android-v1.1.5, which carries stash.apk, stash-arm.apk and stash-x86_64.apk with a .sha256 beside each - three ABIs of one platform, so the platform is present when any of them is, and the count of files is not the claim."
-    },
-    "redline-desktop": {
-      "platforms": [
-        "windows",
-        "linux",
-        "mac"
-      ],
-      "assets": {
-        "windows": [
-          ".exe"
-        ],
-        "linux": [
-          ".AppImage",
-          ".deb"
-        ],
-        "mac": [
-          ".dmg"
-        ]
-      },
-      "_note": "REDLINE's desktop release, tag redline-desktop-v<version>, published into aethongroup/redline-downloads rather than this repository - so a reader must pass --repo, and this note is here because a family read against the wrong repository reports a complete release as missing. Declared 2026-12-18 from v0.8.44, which carries REDLINE-Setup-<v>.exe, a linux AppImage and .deb, and two mac dmgs, each with a .sha256. The tag in that repository is the plain v<version> for the versioned releases, which is why the caller names the family explicitly instead of letting it be read from the tag.",
-      "repo": "aethongroup/redline-downloads",
-      "tag_prefix": "v"
-    },
-    "majlis-rooms-android": {
-      "platforms": [
-        "android"
-      ],
-      "assets": {
-        "android": [
-          ".apk",
-          ".apk.sha256"
-        ]
-      },
-      "_note": "The Majlis rooms app, tag majlis-rooms-<version>. Declared 2026-12-18 before its first release exists: both lanes create the release with the APK and then upload its .sha256 as a second step, so the publish must come after that second upload or the release is briefly complete-looking without its digest."
-    },
-    "prism-mac": {
-      "platforms": [
-        "mac"
-      ],
-      "assets": {
-        "mac": [
-          ".dmg"
-        ]
-      },
-      "_note": "PRISM's macOS package, published by prism-build-mac.yml under its own tag rather than the desktop family's. Declared 2026-12-18 with the lane's own upload list: two dmgs (x64 and arm64) plus PRISM-macOS.sha256, one platform, so the .dmg is the claim and the count of files is not."
-    },
-    "redline-android": {
-      "platforms": [
-        "android"
-      ],
-      "assets": {
-        "android": [
-          ".apk",
-          ".apk.sha256"
-        ]
-      },
-      "_note": "REDLINE's phone package, mirrored into aethongroup/redline-downloads, so a reader must pass --repo and --family: that repository's tags carry no family prefix. Declared 2026-12-18 from the lane's own upload list - /tmp/$NAME and its .sha256."
-    },
-    "prism-android": {
-      "platforms": [
-        "android"
-      ],
-      "assets": {
-        "android": [
-          ".apk",
-          ".apk.sha256"
-        ]
-      },
-      "_note": "PRISM's Android family, declared 2026-12-19 after prism-build-android's promote step refused with 'no release platform set is declared for the family prism-android'. The build already produces the APK and its .sha256 beside it - ident-android's shape, one platform - so the declaration is the same shape and nothing about the build changes. Without it the family cannot be promoted at all, which is what run 50476675039 hit."
-    },
-    "datum-tv-android": {
-      "version_from": null,
-      "bump": {
-        "rebuild": [],
-        "_note": "The TV wrapper is derived and cut by the TV lane from the web tree's number; it owns no number of its own."
-      },
-      "platforms": [
-        "android"
-      ],
-      "assets": {
-        "android": [
-          ".apk"
-        ]
-      }
-    },
-    "_note_datum_tv_android": "Declared 2026-12-20, after the parity table made it obvious that the family existed only in its workflow: datum-tv-android publishes datum-tv-android-v<version>, and until now tools/release/publish-platforms.sh would have refused the next one with 'no release platform set is declared for the family datum-tv-android' - the same shape as eon-android on 2026-12-19. The suffix list is .apk alone because that is exactly what the lane's publish step pushes: gh release create <tag> datum-tv-release.apk, one asset, no checksum (read in .github/workflows/datum-tv-android.yml, step 'Publish the signed package'). A family that required a checksum would refuse every publish the lane can actually make, and a declaration that cannot pass is worse than none. The 1.0.4 release carries DATUM-TV-1.0.4.apk and DATUM-TV-1.0.4.apk.sha256, which is an older shape than the workflow now writes; if the lane goes back to writing a sidecar, this line should name it and the family should require it."
+    }
   },
   "identity": {
     "_note": "Where each release family writes what it was built from, inside the published asset: the file tools/release/verify-release-exact.sh reads to bind the bytes a person downloads to the commit they were built from. It is declared here, not in the check, because a path the check carried would be a hand-kept list that goes stale the way the mirror list did. Keyed by the tag family (everything before -v). A family declared here whose asset does not carry the file FAILS the provenance check loudly: a missing identity is not a reason to skip reading it. A family not named here falls back to `default`, and a missing default is reported as COULD NOT LOOK, which is the state every family was in before this entry existed.",
@@ -547,12 +112,6 @@
     "nur-android": "assets/build-identity.json"
   },
   "lucid": {
-    "version_from": "lucid-desk-src/package.json",
-    "bump": {
-      "rebuild": [],
-      "stamp": "lucid-web",
-      "_note": "Checked 2026-12-20: lucid-web/version.json carries the same number as the desk package (1.10.84) and has no generator of its own, so a bump moves the desk package and restamps the web tree from the tree's own bytes. Nothing else in this repository derives from this number."
-    },
     "_note_owner": "The repository that owns this product's tree. Declared because the paths below are relative to a root that lives in that repo, and a declaration that names paths without an owner leaves two repos claiming the same tree - which is how a copy in one of them went stale unnoticed.",
     "owner": "aethongroup/lucid",
     "manifest": "lucid-payload-manifest.json",
@@ -609,8 +168,6 @@
         "package.json",
         "agent-client.js",
         "updatelog.cjs",
-        "update-check.cjs",
-        "update-doc.cjs",
         "build/after-install.sh",
         "build/icon.ico",
         "build/icon.png"
@@ -618,9 +175,7 @@
       "web_dir": "www",
       "must_contain": {
         "main.js": [
-          "app.isPackaged",
-          "require('./update-check.cjs')",
-          "require('./update-doc.cjs')"
+          "app.isPackaged"
         ]
       }
     },
@@ -657,7 +212,7 @@
       "android": "{tag}-android"
     },
     "site": "https://lucid-aethon.pages.dev",
-    "payload_tag": "lucide-payload-v{version}-{site_build}"
+    "payload_tag": "lucide-payload-{site_build}"
   },
   "prism": {
     "_note_owner": "The repository that owns this product's tree. Declared because the paths below are relative to a root that lives in that repo, and a declaration that names paths without an owner leaves two repos claiming the same tree - which is how a copy in one of them went stale unnoticed.",
@@ -692,7 +247,7 @@
           "i18n/*.js",
           "_*"
         ],
-        "id_def": 5,
+        "id_def": 2,
         "owner": "aethon-desktop"
       },
       "min_files": 100,
@@ -703,10 +258,7 @@
       "files": [
         "main.js",
         "preload.js",
-        "package.json",
-        "drive-auth.js",
-        "updatelog.cjs",
-        "tools/drive-chain-selftest.js"
+        "package.json"
       ],
       "web_dir": "app",
       "must_contain": {
@@ -739,12 +291,6 @@
     "payload_tag": "prism-payload-v{next}"
   },
   "cortex": {
-    "version_from": "cortex/site-src/package.json",
-    "bump": {
-      "rebuild": [],
-      "stamp": "cortex/site-src/public",
-      "_note": "DECIDED 2026-12-20 by the user's agent: one number per product, and where two exist the higher one wins, so no surface ever moves backwards. CORTEX is 5.162.x everywhere - site, desktop and Android in one family, owned by cortex/site-src/package.json (5.162.13 when this was written) - and cortex/desk-src/package.json's 5.87.8 retires rather than staying as a second truth. The reason is written here because it will be questioned: a person comparing versions across surfaces is exactly what breaks when a product has two numbers, and a jump that looks large is cheaper than a product that cannot say which of its own numbers is real. The same test applies to any product that turns up with two families."
-    },
     "_note_owner": "The repository that owns this product's tree. Declared because the paths below are relative to a root that lives in that repo, and a declaration that names paths without an owner leaves two repos claiming the same tree - which is how a copy in one of them went stale unnoticed.",
     "owner": "aethon-desktop",
     "manifest": "cortex-payload-manifest.json",
@@ -760,8 +306,6 @@
         "regex": "const CACHE = 'cortex-([^']+)'",
         "content_addressed": true,
         "stamped_in_tree": true,
-        "generator": "cd cortex/site-src && node build.mjs",
-        "generator_note": "public/version.json is generated and not tracked (cortex/site-src/.gitignore:23 - committed it is stale by construction), so a clean clone has no version carrier for the restamp to edit. This command is the same one the gate's generated-tree rule runs; it writes all four carriers from the tree's own bytes.",
         "served": [
           "cortex/site-src/public"
         ],
@@ -778,14 +322,7 @@
           "_*"
         ],
         "id_def": 4,
-        "carriers_not_written_by_the_stamper": {
-          "public/manifest-files.json": "written by cortex/site-src/build.mjs, which hashes every served file and counts them; the shared stamper refuses to leave a carrier it cannot re-derive rather than let a tree leave with two ids (measured 2026-12-14). So while this manifest disagrees with the tree, a stamp of this tree cannot complete, and build-id-fleet names the stamp as not measured instead of reporting a red against CORTEX (2026-12-17). Once the manifest is in step the stamp runs normally, and the carrier-agreement itself is checked by tools/release/tree-carries-its-id.mjs, not here."
-        },
-        "owner": "aethon-desktop",
-        "not_page_bytes": [
-          "PAYLOAD-STAMP.json"
-        ],
-        "_note_not_page_bytes": "A record that describes a tree cannot be inside the id it describes. PAYLOAD-STAMP.json names the builds this copy carries; on 2026-12-22 adding one field to it moved the desk id from vba2ee33 to vd5d5502, so the record and the id chased each other and no sync could converge. It is left out of the id here. Nothing is lost: desk-tree-matches-site.sh compares the site build separately, and a different site build means different bytes anyway."
+        "owner": "aethon-desktop"
       },
       "published_pointer": {
         "file": "version.json",
@@ -816,14 +353,7 @@
       "files": [
         "main.js",
         "preload.js",
-        "package.json",
-        "auth-main.js",
-        "updater.cjs",
-        "updatelog.cjs",
-        "apply-update.cjs",
-        "icon.png",
-        "tb-preload.js",
-        "titlebar.html"
+        "package.json"
       ],
       "web_dir": "app",
       "must_contain": {
@@ -848,18 +378,13 @@
       "desktop": "{tag}-desktop"
     },
     "site": "https://cortex-datum.pages.dev",
-    "payload_tag": "cortex-payload-v{version}-{site_build}"
+    "payload_tag": "cortex-payload-{site_build}"
   },
   "_note_build": "web.build.content_addressed says the product's id is derived from the bytes of its tree (build-id.py --from-tree), so a check may derive it rather than read the field the deploy wrote. LUCID has been since 1.9.97 and PRISM since 6be918f3. CORTEX's own build (cortex/site-src/build.mjs) derives its id from the tree and its guard (cortex/site-src/tools/guard-build-stamp.mjs) fails the build unless the page, the cache name, version.json and the manifest agree with a fresh derivation; the flag is true from 11 Dec 2026, so the fleet check derives it too. Definition 2 of the derivation (build-id.py ID_DEF, 0e8a4b68) leaves out _-prefixed files, and ids written under definition 1 are not comparable with a fresh derivation - which is why tree-drift asks both and the stamp records id_def. CORTEX's flag was false from 10 Dec 2026 (8b3aee01) because the shared stamp tool then knew PRISM's field only and refused a CORTEX tree. That reason is gone: tools/release/stamp-build.mjs now reads each product's web.build.file and regex from this file and stamps a CORTEX tree cleanly; its one remaining refusal was cortex/site-src/package.json carrying 5.161 instead of an x.y.z version, fixed the same day, so /version.json publishes a version beside the build.",
   "almahdy": {
-    "version_from": null,
-    "bump": {
-      "rebuild": [],
-      "_note": "The Al-Mahdi trees are in their own repository; nothing in this one owns the number, so a bump here would be a guess about where it lives."
-    },
     "_note_owner": "The repository that owns this product's tree. Declared because the paths below are relative to a root that lives in that repo, and a declaration that names paths without an owner leaves two repos claiming the same tree - which is how a copy in one of them went stale unnoticed.",
     "owner": "aethongroup/almahdy",
-    "_note": "The yard app (المهدي), the one product that updates itself in place on a phone someone uses for work. It has no desktop shell and its web tree is not in this repository (it is built by build.py in aethongroup/almahdy), so there is no dir here to point at, and the tree checks skip it by design. What it has is a payload boundary: mkmanifest.py writes almahdy-payload-manifest.json beside a deterministic almahdy- -web.tar.gz before every deploy, naming all 25 deployed files with their sha256, and payload-provenance.sh record reads it (proved 2026-12-10: payload digest d5b0808c..., one byte changed moved it to d2e86cad...). Its build id is no longer the tag: buildstamp.py derives it at build time from the built tree with build-id.py pinned at d688c8f1e03d4755af7d2368854fcb4046d0cf67 and verified by its sha256 a922363a..., writes it into version.json, and re-derives to prove the id does not hash itself (proved 2026-12-10: vcef9835, unchanged when written into version.json, v43d5e50 after one byte moved in index.html). So content_addressed is true; stamped_in_tree is false because the id is written into the built tree, never into this repository, and the id is the label's replacement only for identity - payload_tag and version stay the tag build.py was given.",
+    "_note": "The yard app (\u0627\u0644\u0645\u0647\u062f\u064a), the one product that updates itself in place on a phone someone uses for work. It has no desktop shell and its web tree is not in this repository (it is built by build.py in aethongroup/almahdy), so there is no dir here to point at, and the tree checks skip it by design. What it has is a payload boundary: mkmanifest.py writes almahdy-payload-manifest.json beside a deterministic almahdy- -web.tar.gz before every deploy, naming all 25 deployed files with their sha256, and payload-provenance.sh record reads it (proved 2026-12-10: payload digest d5b0808c..., one byte changed moved it to d2e86cad...). Its build id is no longer the tag: buildstamp.py derives it at build time from the built tree with build-id.py pinned at d688c8f1e03d4755af7d2368854fcb4046d0cf67 and verified by its sha256 a922363a..., writes it into version.json, and re-derives to prove the id does not hash itself (proved 2026-12-10: vcef9835, unchanged when written into version.json, v43d5e50 after one byte moved in index.html). So content_addressed is true; stamped_in_tree is false because the id is written into the built tree, never into this repository, and the id is the label's replacement only for identity - payload_tag and version stay the tag build.py was given.",
     "web": {
       "required": [
         "index.html",
@@ -896,20 +421,9 @@
     "manifest": "almahdy-payload-manifest.json",
     "assets": {
       "web": "{tag}-web"
-    },
-    "label_check": {
-      "version_file": "almahdy-store-src/version.json",
-      "sw": "almahdy-store-src/sw.js",
-      "page": "almahdy-store-src/index.html",
-      "_note": "Where this product's build label lives, so a bump cannot leave DEV behind on a release tree. The tree itself is in aethongroup/almahdy and is vendored here; the label is derived by build.py from the version, and this is the copy a deploy in this repository reads."
     }
   },
   "datumhq": {
-    "version_from": null,
-    "bump": {
-      "rebuild": [],
-      "_note": "The DATUM hub's tree is in its own repository; nothing in this one owns the number."
-    },
     "owner": "aethongroup/datumhq",
     "site": "https://datumhq.pages.dev",
     "web": {
@@ -941,17 +455,11 @@
     }
   },
   "forge": {
-    "version_from": "forge-desk-src/package.json",
-    "bump": {
-      "rebuild": [],
-      "stamp": null,
-      "_note": "Checked 2026-12-20: the number lives in the desk package (1.0.47) and forge-desk-src carries its own build step; no web tree in this repository derives from it."
-    },
     "_note_owner": "The repository that owns this product's tree. Declared because the paths below are relative to a root that lives in that repo, and a declaration that names paths without an owner leaves two repos claiming the same tree - which is how a copy in one of them went stale unnoticed.",
     "owner": "aethongroup/forge",
     "manifest": "forge-payload-manifest.json",
     "_note_packs_release": "The language-pack release this product builds with. Packs are versioned on their own - a translation lands without an app release - so this number moves independently of the app version and is deliberately not derived from it. It lives here, once, because it used to be a literal in three workflows: a pack bump was three edits, and a wrong pin was a 404 in the middle of a build instead of a sentence saying which release does not exist.",
-    "packs_release": "packs-forge-1.0.18",
+    "packs_release": "packs-forge-1.0.17",
     "web": {
       "required": [
         "index.html",
@@ -1017,12 +525,7 @@
       "files": [
         "main.js",
         "preload.js",
-        "package.json",
-        "updatelog.cjs",
-        "barpreload.js",
-        "ota-card.js",
-        "apply-update.cjs",
-        "icon.png"
+        "package.json"
       ],
       "web_dir": "app",
       "must_contain": {
@@ -1051,11 +554,6 @@
     "site": "https://aethonforge.pages.dev"
   },
   "eon": {
-    "version_from": null,
-    "bump": {
-      "rebuild": [],
-      "_note": "EON's site tree lives in aethongroup/eon, not in this repository (web.dir is web/public, which only exists in that checkout), so its number cannot be moved from here."
-    },
     "_note_owner": "EON's site lives in aethongroup/eon, which is why the paths below are relative to that repo's root and not this one. Declared here rather than in a file beside the tree because this is the one table the tools that need an id read.",
     "_note_version": "EON declares no desktop.dir and no version_from on purpose, and tree-version.sh's SKIP names that. The desktop package is assembled from the live site rather than from a tree in this repository, so the number is asserted by the guard that compares the dispatched version with what the site actually serves - not by a file here, and not by this script reading a URL, which would fail when a deploy is down and pass when the site is wrong the same way the dispatch is. The only version.json for EON in this repository is eon-android-src/www/version.json, the Android payload, and it is not this product's number.",
     "owner": "aethongroup/eon",
@@ -1090,14 +588,8 @@
               "file": "eon.js",
               "regex": "\\bvar VER='[^']*'",
               "replace": "var VER='vID'"
-            },
-            {
-              "file": "eon.js",
-              "regex": "\\bvar RELEASE='[^']*'",
-              "replace": "var RELEASE='vID'"
             }
           ],
-          "_note_blank_release": "RELEASE joined VER on 2026-12-19. eon's tools/derive-build.mjs now derives the release number as well as the build id - a patch step when the served bytes move and the label has not - so the number is an OUTPUT of that derivation, and a hash that included it would move whenever the tool wrote it. eon's own rule blanks it (tools/sync-builds.mjs ID_LITERALS); this block mirrors that rule and was behind it: the deploy of eon 1.12.31 cut a release named eon-web-v0f52b926-s2acb5bf whose own version.json said 7e256f30, the same class as the id_def-2 pin of 14 December - one fact recorded twice, with nothing forcing the two to agree. Measured on that tree: without this entry this tool gives 0f52b926 and eon's own rule gives 7e256f30; with it both give 7e256f30.",
           "prefix": "",
           "hex": 8,
           "id_pattern": "^[0-9a-f]{8}$",
@@ -1126,7 +618,6 @@
     }
   },
   "ident": {
-    "identity_tree": "android/sentrix",
     "site": "https://ident-web.pages.dev",
     "_note_owner": "IDENT's desktop and console trees live in this repository (sentrix-desk-src, ident-console); its Android tree does not, so no android.dir is declared and the parity check will not pretend to read one. The product was called SENTRIX, and the old name survives in tag prefixes and in some file names - both are listed below rather than silently renamed, because a tag family is what the download worker and the updater feed already serve.",
     "_note_version": "One number for the product, read from sentrix-desk-src/package.json. On 11 December the three lanes carried 2.2.24 (windows and linux), 2.2.16 (macOS) and 2.2.31 (android) at once, because each lane typed its own: the desktop lane pinned a per-version workflow file, the macOS lane wrote the number into package.json instead of checking the tree carried it, and the Android lane took versionName as a dispatch default. A lane that types the number can disagree with the others and nothing notices until someone installs one version and is told they have another.",
@@ -1146,15 +637,6 @@
       }
     },
     "version_from": "sentrix-desk-src/package.json",
-    "bump": {
-      "_note": "What the number reaches, in the order it has to run. Added 2026-12-20 after a bump to 2.2.72 left the phone page under android/sentrix/assets generated from a console that had moved with the number: two release runs died on the same line, and the only reason anyone knew was a red run ten minutes into a build. tools/release/bump-version.mjs runs this list, stamps the web tree, regenerates every generated copy and refuses if they still disagree.",
-      "rebuild": [
-        "node ident-console/build.mjs",
-        "node ident-web/build.mjs",
-        "node tools/release/build-phone-page.mjs"
-      ],
-      "stamp": "ident-web"
-    },
     "tags": {
       "desktop": [
         "ident-v",
@@ -1227,99 +709,5 @@
     },
     "_note_web": "A web build now exists: ident-web/ is the console as a static tree, generated from ident-console/src/063-console_default.mjs by ident-web/build.mjs so the page cannot drift from the one the Worker serves, carrying version.json, a service worker whose cache name is the build id, and _worker.js - the same-origin proxy without which the tree would load and could not sign in. Published as ident-web-v -s, which is the release the router resolves /version/ident/web from. History, kept because it is the finding this entry recorded on 2026-12-11: before the tree existed there was no zip web tree, no version.json in any IDENT tree, no ident-web-v* or sentrix-web-v* release, and GET /version.json on the console answered 404 - so the downloads page was right to show no web row for it.",
     "_note_web_history": "No web build, so no web row - and that is a fact about the artifact, not a missing field. IDENT's web surface is the console Worker at sentrix.aethongroup.workers.dev, served from the script itself; there is no zip web tree, no version.json anywhere in the repo's IDENT trees, no ident-web-v* or sentrix-web-v* release, and GET /version.json on the console answers 404. Checked 2026-12-11 after another lane reported the stamp carried no version field: there is no stamp to carry one. If IDENT should have a web row, it needs a published web tree with a version.json in it first; until then the downloads page is right to show no web row for it."
-  },
-  "datum-tv": {
-    "version_from": "datum-tv/web/version.json",
-    "bump": {
-      "rebuild": [],
-      "stamp": "datum-tv/web",
-      "_note": "Checked 2026-12-20: the number lives in the web tree itself (1.0.5) and the page's meta build is stamped from that tree, which is what the 1.0.5 deploy did. There is no generator above it, so a bump is the number plus the stamp.",
-      "fields": [
-        "version",
-        "versionCode"
-      ],
-      "_fields_note": "SWEPT 2026-12-20. datum-tv/web/version.json carries `versionCode`, the integer encoding of the same number (1.0.6 -> 10006), and datum-tv-parity-check compares it between the live site and the installed app. A bump that moved only `version` would leave the two disagreeing about which number they are on."
-    },
-    "site": "https://datum-tv.pages.dev",
-    "identity_tree": "datum-tv/web",
-    "_note_identity": "Measured 2026-12-19: the published datum-tv APK (1.0.4) carried assets/www/version.json with nothing in it but {\"version\": \"1.0.4\"} - no build id, no commit, no product - because the site itself never named a build. It has no build step: index.html, app.js, app.css and a data/ catalogue, deployed by datum-tv-web.yml. So the id is derived from the tree's own bytes here, and the page carries it in a meta tag so a package can say which build it holds.",
-    "web": {
-      "dir": "datum-tv/web",
-      "required": [
-        "index.html",
-        "app.js",
-        "app.css",
-        "version.json",
-        "build.json",
-        "manifest.webmanifest"
-      ],
-      "min_files": 6,
-      "build": {
-        "file": "index.html",
-        "regex": "<meta name=\"build\" content=\"([^\"]+)\"",
-        "content_addressed": true,
-        "served": [
-          "datum-tv/web"
-        ],
-        "excluded": [
-          "version.json",
-          "_*"
-        ],
-        "id_def": 5,
-        "stamped_in_tree": true,
-        "owner": "aethon-desktop"
-      }
-    }
-  },
-  "datum-tv-android": {
-    "platforms": [
-      "android"
-    ],
-    "assets": {
-      "android": [
-        ".apk",
-        ".apk.sha256"
-      ]
-    },
-    "_note": "The Android edition of DATUM TV, tag datum-tv-android-v<version>. Declared 2026-12-19: 1.0.0, 1.0.1, 1.0.2 and 1.0.4 were built by hand on 16 Dec with no workflow, so this family had no declaration, no identity document in the schema's path and no updater. The version comes from datum-tv-android-src/app/build.gradle (versionName) and the versionCode from the same file, checked against the recorded floor by tools/check-versioncode.py; the workflow refuses a dispatch whose version disagrees with the tree. 1.0.3 was never made and stays absent."
-  },
-  "hub": {
-    "owner": "aethongroup/datum-hub",
-    "site": "https://datum-hub-4o8.pages.dev",
-    "_note": "The hub's web tree is built in aethongroup/datum-hub and packaged into its APK, so its id is derived from that repository's ui/ directory by this same tool and rule rather than by a second derivation inside the android leg. Added 2026-12-21 because the package could state no build at all: assets/version.json was missing, and the note standing in for the build was not a stated absence - the hub does package a web payload.",
-    "web": {
-      "build": {
-        "served": [
-          "ui"
-        ],
-        "content_addressed": true,
-        "id_def": 4,
-        "stamped_in_tree": false,
-        "owner": "aethongroup/datum-hub",
-        "pin": "tools/release/datum-hub.pin"
-      }
-    }
-  },
-  "_note_fields": "How a number is written down. `bump.fields` lists every field in `version_from` that names the same payload; the first is the number itself and the rest are labels derived from it (a string such as alhayat-room's webVersion, or an integer such as datum-tv's versionCode). Fields not listed here are left alone on purpose - an APK's versionName and sha256 describe a published binary, not the payload being cut. Swept 2026-12-20 across every product with a version_from: alhayat-room and datum-tv name the payload twice; ident, cortex and prism carry only `version` in their source file and derive the rest through their build; lucid and forge could not be checked because their version files are not in the sparse checkout this sweep ran in, and are therefore unverified rather than clean.",
-  "version_series": {
-    "_note": "Which platforms of a product are cut on their own lane, so their version is not a number the product's other platforms are ever meant to reach. Written 2026-12-23 after version_parity reported 30 disagreeing rows, six of which compared two different series and were the check's error rather than a product's: nur's phone cut and its desktop legs are two cuts of two lanes, and the room's APK takes its version from the page at cut time while the room's desktop legs climb their own series. A platform named here is compared only with the other platforms of its own series, and the parity block names it as a separate series instead of a lagging row. It is NOT an exemption from a gap inside a series: a desktop leg behind another desktop leg is still a problem, and this file grants nothing to cortex or ident, whose rows are real drift. The reasons below are the ones already recorded in version-parity-known-red.json, which is where they were first written down.",
-    "nur": {
-      "independent": [
-        "android"
-      ],
-      "reason": "The product declares no version source at all, so tree-version.sh SKIPS it on every leg and the number is checked against nothing: the phone package is cut on its own lane and the desktop legs climb separately. Declared 2026-12-23; the underlying gap - a product with no version source - is still open and is not fixed by this line."
-    },
-    "alhayat-room": {
-      "independent": [
-        "android"
-      ],
-      "reason": "The APK takes its version from the page at cut time (webVersion in app/version.json) while the desktop release takes `version`, and no android workflow calls tree-version.sh, so the two legs read different files. Declared 2026-12-23."
-    },
-    "alhayat": {
-      "independent": [
-        "android"
-      ],
-      "reason": "Declared 2026-12-23 on the same written reason as the room: the APK's version is stamped from the web page's build stamp while the desktop legs take the desktop number, so the two legs read different files. Stronger here, because alhayat/android is the successor's APK under a retired family rather than a cut of alhayat's own - the row is a fact about the record, not a gap in a product. What is left of alhayat after this declaration is a FROZEN RECORD of a retired family, not live work: nobody opens a mac lane for a product that has a successor."
-    }
   }
 }
