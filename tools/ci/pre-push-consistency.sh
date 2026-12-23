@@ -173,6 +173,12 @@ two-sided-packs: a product that keeps two copies of its strings has no slot wher
 page-integrity: prism's inline script compiles and its cache name is a real build number|node tools/release/page-integrity.mjs prism/desk-src/app|prism/desk-src/
 generated-copies: every generated copy in this tree equals what its own generator builds, and a stale one names the command that regenerates it|node tools/release/generated-copies.mjs|ident-web/ ident-console/ android/sentrix/ sentrix-desk-src/src/ui/ tools/release/console-page-sync.mjs tools/release/build-phone-page.mjs
 build-id: a published pointer's markers agree with the id it names|node tests/build-id-published-pointer.mjs|tools/release/ tests/
+# A PRODUCT'S ROWS ARE ONE RELEASE. On 2026-12-23 a FORGE release moved four rows to 1.0.57 and left three
+# at 1.0.56, every one of them serving: the route was honest and behind at the same time, and a person
+# installing FORGE for Android got a build the page did not offer. Reads the served feed, and refuses any
+# row that is behind its product's newest release unless the row is recorded in
+# tools/release/feed-rows-behind-baseline.json - the work list that shrinks as each one is fixed.
+rows-agree: every platform row of a product agrees on which release is newest|node tools/release/feed-rows-agree.mjs --feed https://datum-dl.pages.dev/versions.json|tools/release/feed-rows-agree.mjs tools/release/feed-rows-behind-baseline.json
 build-id: a tree that must carry its id carries the id its own bytes derive|node tools/release/tree-carries-its-id.mjs|lucid-web/ cortex/ prism/ eon-web/ eon-android-src/ ident-web/ sentrix-desk-src/ alhayat-room/ tools/release/
 # The same invariant, through the guard, for the case that produced a red in the fleet on 2026-12-14: a fill
 # restamped its own tree, then a later edit moved one byte and nothing looked again. --check restamps nothing
