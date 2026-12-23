@@ -299,6 +299,12 @@ html[data-theme=dark] .abdmkl{display:inline-block}
 #tabs{display:flex;gap:6px;padding:8px 10px 0;overflow-x:auto;position:sticky;top:0;background:var(--panel);z-index:2}
 #tabs button{white-space:nowrap;padding:7px 13px;min-height:34px;font-size:12.5px;border-radius:9px 9px 0 0;border-bottom:none}
 #tabs button.on{border:1px solid var(--line);border-bottom:none;background:var(--panel2)}
+/* A dimmed clip tab has to read as unavailable in the day theme too. .off's 45% opacity alone leaves it a
+   softer tab there rather than a closed one - his complaint about things that are not clear, 2026-12-23 - so
+   the strip dims the ink and the edge as well. Scoped to the strip on purpose: .off is the app's disabled
+   look everywhere else and is left exactly as it was. */
+#tabs button.off{opacity:.5;color:var(--dim);border-style:dashed;border-color:var(--line)}
+#tabs button.off.on{border-style:dashed}
 #tabBody{padding:10px 12px 16px;background:var(--panel2);min-height:100px}
 .row{display:flex;align-items:center;gap:10px;margin:9px 0}
 .row label{flex:0 0 96px;font-size:12px;color:var(--dim)}
