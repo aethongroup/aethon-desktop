@@ -1,0 +1,11 @@
+{
+ "sn": {
+  "Accent color": {
+   "source": "machine",
+   "proven": "short label: no back-translation can prove it",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-23"
+  }
+ }
+}
