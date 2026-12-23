@@ -36,6 +36,8 @@ param(
   [string]$Label = '',
   [string]$LogPath = '',
   [string]$AppExe = '',
+  # The log's line count taken by the caller BEFORE it started the app. -1 means it was not given.
+  [int]$LogBase = -1,
   [int]$WaitOfferSeconds = 120,
   [int]$WaitHandoffSeconds = 300,
   [string]$ControlsPath = '',
@@ -821,8 +823,15 @@ while ((-not $keyboardPressed) -and ((Get-Date) -lt $deadline)) {
     if ($LogPath) {
       Write-Host ("log: found at " + $LogPath)
       Set-LogEnv $LogPath
-      # Everything already in this file belongs to an instance this step did not launch.
-      try { $script:logBase = @(Get-Content -LiteralPath $LogPath).Count } catch { $script:logBase = 0 }
+      # The baseline is the line count from BEFORE this launch. The caller starts the app and only then runs
+      # this script, and the app writes its own "start" line within a second, so a count taken here already
+      # holds this launch's first lines and the sentence below would call them an earlier instance's: FERRY run
+      # 51320887400 printed "this launch starts at line 8" over a launch whose start line was 6. -LogBase is
+      # that earlier count. A count taken here is the fallback, used when the caller passed nothing or when the
+      # file holds fewer lines now than then (rotated), so this can only ever be too high, never too low.
+      $counted = 0
+      try { $counted = @(Get-Content -LiteralPath $LogPath).Count } catch { $counted = 0 }
+      if ($LogBase -ge 0 -and $LogBase -le $counted) { $script:logBase = $LogBase } else { $script:logBase = $counted }
       Write-Host ("this launch starts at line " + ($script:logBase + 1) + " of that log; lines before it belong to an earlier instance")
     }
   }

@@ -436,6 +436,12 @@ jobs:
             Write-Host "::error::COULD-NOT-RUN: press mode '${{ inputs.press }}' is not one the press script accepts ($($accepted -join ', '))"
             exit 3
           }
+          # THE LINE COUNT BEFORE THIS LAUNCH. The app writes its own "start" line within a second of being
+          # started, and this step only reaches the press script afterwards, so a count taken inside the script
+          # already holds this launch's first lines and the script calls them somebody else's. Measured
+          # 2026-12-23 on FERRY run 51320887400: the launch's start line was log line 6 and the script printed
+          # "this launch starts at line 8". The count is taken here, handed over, and the script prefers it.
+          $logBefore = if ($env:UPDATELOG -and (Test-Path -LiteralPath $env:UPDATELOG)) { @(Get-Content -LiteralPath $env:UPDATELOG).Count } else { 0 }
           $p = Start-Process -FilePath $env:APPEXE -ArgumentList '--remote-debugging-port=9222' -PassThru
           Write-Host ("launched pid {0} with a debugging port, so the app can be asked what it is showing" -f $p.Id)
           # The app's own data directory is created when the app first runs, not by the installer, so
@@ -444,7 +450,7 @@ jobs:
           # -AppExe so the press step can get a launch that actually asks the feed: the app's own cadence refuses
           # a check inside its window, and on 2026-12-23 Room 1.5.80 restarted itself to take a new page package,
           # so the launch that was measured had skipped its check and never had an offer to press.
-          pwsh -NoProfile -File tools/desktop/proof/press-update.ps1 -Port 9222 -ProcessId $p.Id -Label "${{ inputs.label }}" -LogPath "$env:UPDATELOG" -AppExe "$env:APPEXE" -PressMode "${{ inputs.press }}"
+          pwsh -NoProfile -File tools/desktop/proof/press-update.ps1 -Port 9222 -ProcessId $p.Id -LogBase $logBefore -Label "${{ inputs.label }}" -LogPath "$env:UPDATELOG" -AppExe "$env:APPEXE" -PressMode "${{ inputs.press }}"
           $rc = $LASTEXITCODE
           # A press script that exits non-zero pressed nothing, so there is no update in flight to wait for. The
           # wait below is for an app that WAS pressed and is now installing; running it after a failed press is

@@ -250,6 +250,21 @@ const read = (rel) => {
     s2 === null ? 'pick-pair is gone' : 'the fixed window is gone: a pair whose from-build is far back will be refused as unpublished');
 }
 
+// N+9. The press launch's baseline is the count taken before the app was started.
+//    Added 2026-12-23 after FERRY run 51320887400: the workflow starts the app and then runs the press script,
+//    so a count taken inside the script already held this launch's own "start" line, and the row printed
+//    "this launch starts at line 8" over a launch whose start line was 6. The workflow now hands over the count
+//    it took before Start-Process, and the script prefers it.
+{
+  const wf = read('.github/workflows/windows-self-update-proof.yml');
+  const ps = read('tools/desktop/proof/press-update.ps1');
+  ok('.github/workflows/windows-self-update-proof.yml + press-update.ps1 - the baseline is counted before the app is started (2026-12-23)',
+    wf !== null && ps !== null && /-LogBase \$logBefore/.test(wf) && /\[int\]\$LogBase/.test(ps)
+      && /\$LogBase -ge 0 -and \$LogBase -le \$counted/.test(ps),
+    wf === null || ps === null ? 'the workflow or the press script is gone'
+      : 'the handed-over baseline is gone: the press step will call its own launch\'s first lines an earlier instance\'s');
+}
+
 if (failures) {
   console.log('\n' + failures + ' fix(es) are gone from the tree. Each line above names the commit that put it there and why it exists; restore it rather than deleting the check.');
   process.exit(1);
