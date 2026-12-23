@@ -4003,19 +4003,31 @@ pv.addEventListener("pointerdown",e=>{
 
 /* ---------- Panels ---------- */
 let curTab="media";
+/* THE CLIP TABS STAY ON THE STRIP WITH NOTHING SELECTED. They used to be built only when a clip was
+   selected, so a restored session - which comes back with nothing selected - showed a strip of two, and
+   the app read as if three tools had gone; a fresh open showed five because the first load selects the
+   sample clip. The strip now always carries all five and the clip tabs are dimmed (.off) and marked
+   disabled to assistive tech while nothing is selected. Nothing is preselected to achieve it: a
+   preselection would change the document on open, which is worse than a dimmed tab. Opening one of them
+   says what to do instead of drawing controls that would write to nothing. */
 function buildTabs(){
   const sc=selClip();
-  let tabs=["media","captions"];
-  if(sc){tabs=sc.c.kind==="text"?tabs.concat(["text","fx","anim"]):sc.c.kind==="shape"?tabs.concat(["shape","fx","anim"]):tabs.concat(["edit","fx","anim"]);}
+  const kind=sc?(sc.c.kind==="text"?"text":sc.c.kind==="shape"?"shape":"edit"):"edit";
+  const tabs=["media","captions",kind,"fx","anim"];
   if(!tabs.includes(curTab))curTab=tabs[1]||"media";
   const tc=$("tabs");tc.innerHTML="";
   for(const tb of tabs){
     const b=document.createElement("button");b.textContent=T(tb==="captions"?"captionTab":tb==="shape"?"shapeTab":tb);
     if(tb===curTab)b.classList.add("on");
+    if(!sc&&tb!=="media"&&tb!=="captions"){b.classList.add("off");b.setAttribute("aria-disabled","true");}
     b.onclick=()=>{curTab=tb;buildTabs();};
     tc.appendChild(b);
   }
   const body=$("tabBody");body.innerHTML="";
+  if(!sc&&curTab!=="media"&&curTab!=="captions"){
+    const p=document.createElement("div");p.className="muted";p.style.padding="6px 2px";p.textContent=T("t_needClip");
+    body.appendChild(p);return;
+  }
   if(curTab==="media")tabMedia(body);
   else if(curTab==="edit")tabEdit(body,sc);
   else if(curTab==="fx")tabFx(body,sc);
