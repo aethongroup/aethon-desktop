@@ -267,30 +267,79 @@ PY
 }
 
 # Bring the app to the front and require that it got there.
+# THE GUEST MUST BE AWAKE BEFORE ANYTHING IS STARTED ON IT, AND A START THE SYSTEM REFUSED IS NOT AN ATTEMPT
+# AGAINST THE APP. Two gate runs on 2026-12-23 (51221978993, 51224257977) both ended "the guest never brought the
+# app to the front", which reads as a fact about LUCID. It was not: all three launches in each run had been
+# refused by the system itself, every one carrying the same line -
+#   java.lang.IllegalStateException: Too early to start activity. (ActivityStarter$DefaultFactory.obtain)
+# The workflow waits for HOME to leave the SDK setup activity, which happens BEFORE ActivityManagerService is
+# ready to accept a start, so the gate installed the APK correctly and then started it into a system that would
+# not take it. So: wait for the guest to finish booting first, treat a refused start as the system's rather than
+# the app's, and give a cold start on this guest more than one look.
+system_ready() { [ "$(adb_t shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' | tail -1)" = 1 ]; }
+wait_for_system() {
+  local limit="${1:-180}" s=0
+  while ! system_ready; do
+    if [ "$s" -ge "$limit" ]; then return 1; fi
+    sleep 5; s=$((s+5))
+    case $((s % 30)) in 0) echo "  $(elapsed) waiting for the guest to finish booting (sys.boot_completed is not 1 yet, ${s}s of ${limit}s)";; esac
+  done
+  echo "  $(elapsed) the guest has finished booting (sys.boot_completed=1)"
+  return 0
+}
 launch_app() {
-  local tag="$1" i fg
-  for i in 1 2 3; do
+  local tag="$1" i=0 fg out why refused=0 w
+  if ! wait_for_system 180; then
+    echo "NOT RUN: the guest never finished booting (sys.boot_completed was not 1 after 180s), so no launch could be started on it and LUCID was not measured. This is the emulator, not the build. Run it again."
+    exit 78
+  fi
+  while [ "$i" -lt 3 ]; do
+    i=$((i+1))
+    out="$OUT/launch-$tag-$i.txt"
+    why=""
     if [ "${GATE_INJECT_LAUNCH_FAULT:-}" = 1 ]; then
       # A fault this gate was told to make, so the NOT RUN path can be proved on a real guest rather than
       # argued about. It says so on every attempt: a run carrying this line is not evidence about the build.
       echo "  INJECTED FAULT (GATE_INJECT_LAUNCH_FAULT=1): the app is installed and deliberately not started, so the focused window stays whatever it was. This run proves the NOT RUN path and is not evidence about the build."
-      : > "$OUT/launch-$tag-$i.txt"
+      : > "$out"
     else
-      adb_t shell am start -W -n "$PKG/.MainActivity" > "$OUT/launch-$tag-$i.txt" 2>&1
+      adb_t shell am start -W -n "$PKG/.MainActivity" > "$out" 2>&1
+      # THE SYSTEM'S OWN REFUSAL IS THE SYSTEM'S, NOT THE BUILD'S. It is waited out and does not use up one of
+      # the three attempts, because the app was never given a chance to come up.
+      if grep -q 'Too early to start activity' "$out" 2>/dev/null; then
+        refused=$((refused+1))
+        if [ "$refused" -gt 6 ]; then
+          echo "NOT RUN: the system refused every start with \"Too early to start activity\" (${refused} times), so no launch ever reached LUCID and LUCID was not measured. This is the emulator, not the build. Run it again."
+          exit 78
+        fi
+        echo "  attempt $i: the SYSTEM refused the start - \"Too early to start activity\" - so this was not an attempt against LUCID; waiting for it to finish booting (${refused} of 6)"
+        wait_for_system 60 || true
+        sleep 5
+        i=$((i-1))
+        continue
+      fi
+      why=$(grep -m1 -E 'Exception occurred|^Error|Error type' "$out" 2>/dev/null | tr -d '\r' | cut -c1-200 || true)
+      [ -n "$why" ] || why=$(tail -2 "$out" 2>/dev/null | tr -d '\r' | tr '\n' ' ' | cut -c1-200)
+      echo "  ${why:-the launch printed nothing}"
     fi
-    tail -2 "$OUT/launch-$tag-$i.txt" | sed 's/^/  /'
-    sleep 3
-    fg=$(focused)
+    # A COLD START HERE IS NOT THREE SECONDS. Poll for the app's own focus for up to 20s before calling the
+    # launch a miss: this guest has ~1.1 GB free and LUCID's first paint is a WebView.
+    w=0
+    while [ "$w" -lt 20 ]; do
+      sleep 2; w=$((w+2))
+      fg=$(focused)
+      case "$fg" in *"$PKG"*) break ;; esac
+    done
     case "$fg" in
       *"$PKG"*) note "the app is in front ($(printf '%s' "$fg" | sed 's/.*mCurrentFocus=//'))"; return 0 ;;
     esac
-    note "attempt $i left the focused window as ${fg:-nothing}"
+    note "attempt $i left the focused window as ${fg:-nothing}${why:+ (the launch said: $why)}"
   done
   if crashed; then
     fail "the app never came to the front: three launches left the focused window as ${fg:-nothing}, and the log carries its crash, so this is the build"
     return 1
   fi
-  echo "NOT RUN: the guest never brought the app to the front - three launches left the focused window as ${fg:-nothing}, and no crash of $PKG is in the log, so nothing about this build was measured. Run it again."
+  echo "NOT RUN: LUCID was not measured - three launches left the focused window as ${fg:-nothing}, and no crash of $PKG is in the log${why:+ (the last launch said: $why)}. Run it again."
   exit 78
 }
 
@@ -685,6 +734,12 @@ PYB
   fail "tapping the send button at $xy, the centre of its own rect at ${CSSW} CSS px, changed ${d:-0}% of the screen (under 3%), so no message went out"
   return 1
 }
+
+# A TEST SOURCES THIS FILE FOR ITS FUNCTIONS ONLY. With GATE_LIB_ONLY=1 the file defines every helper and stops
+# here, before it touches a device, so tests/device-gate-launch-wait.sh can drive launch_app against a fake adb
+# and prove the two paths that cost this project two runs on 2026-12-23: a system that refuses the start, and a
+# guest that never finishes booting. A real run never sets this, so nothing about a real run changes.
+if [ "${GATE_LIB_ONLY:-}" = 1 ]; then return 0 2>/dev/null || exit 0; fi
 
 echo "=== 1. the file being installed"; elapsed
 ls -l "$APK"
