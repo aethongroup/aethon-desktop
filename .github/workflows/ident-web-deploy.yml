@@ -206,6 +206,29 @@ jobs:
           test "$V" = "$PV" || { echo "FAIL: version.json says '$V' and sentrix-desk-src/package.json says '$PV'; the family shares one number"; exit 1; }
           echo "version.json carries $V"
 
+      - name: The committed version.json names no commit - only the copy this run uploads does
+        # Parent's rule, 2026-12-23: a deploy may write the commit into the copy it uploads and must never
+        # commit it back. A generated-and-committed file stays generated and committed; the served document is
+        # allowed, and expected, to differ in that one field - if it could never disagree with the tree, it
+        # could not tell anyone what was published. The failure this prevents is the record chasing the tree
+        # it describes: every deploy writes a field, every field is committed, every commit needs a deploy.
+        run: |
+          set -uo pipefail
+          python3 - <<'PY'
+          import json, subprocess, sys
+          p = 'ident-web/version.json'
+          head = subprocess.run(['git', 'show', 'HEAD:' + p], capture_output=True, text=True)
+          if head.returncode != 0:
+              print('COULD-NOT-RUN: the committed %s could not be read (%s), so whether it names a commit is unknown' % (p, head.stderr.strip()[:120]))
+              sys.exit(3)
+          d = json.loads(head.stdout)
+          carried = [k for k in ('commit', 'source_commit', 'sourceCommit', 'git_commit') if d.get(k)]
+          if carried:
+              print('FAIL: the committed %s already names a commit (%s = %r). The deploy writes that field into the copy it uploads and never commits it back; a committed commit field turns every deploy into another commit and the record chases the tree it describes.' % (p, carried[0], d[carried[0]]))
+              sys.exit(1)
+          print('PASS: the committed %s names no commit, so the field this deploy writes is the deploy\'s alone' % p)
+          PY
+
       - name: version.json names the commit this deploy ships, and the definition that stamped it
         run: |
           set -e
@@ -503,6 +526,28 @@ jobs:
             echo "- commit: $GITHUB_SHA"
             echo "- served page: $(sha256sum /tmp/served.html | cut -d' ' -f1)"
           } >> "$GITHUB_STEP_SUMMARY"
+      - name: The files this deploy changed are the bytes the host serves
+        # The site gate proves the served document is the tree's; this proves the other 200-odd files. The
+        # reference is the commit IDENT's own version.json names (source_commit), read out of this repository
+        # with git show, so a checkout that moved on cannot make the comparison agree with itself.
+        #
+        # index.html and sw.js are excluded BY NAME because this deploy restamps both from the tree's own bytes
+        # before it uploads: their served bytes differ from the committed bytes by design, and the served
+        # document is covered by the gate above with its stamp normalised. Excluded is not passed - the run
+        # names them and the count says how many were not compared.
+        if: always()
+        shell: bash
+        run: |
+          set -uo pipefail
+          node tools/release/served-files.mjs --self-test
+          set +e
+          node tools/release/served-files.mjs --base "$SITE" --root . --prefix ident-web \
+            --commit-from "$SITE/version.json" --all \
+            --exclude version.json --exclude index.html --exclude sw.js 2>&1 | tee /tmp/ident-served.log
+          RC=${PIPESTATUS[0]}
+          set -e
+          bash tools/release/gate-exit.sh "the files this IDENT deploy changed" "$RC" /tmp/ident-served.log
+
       - name: Every secret this job needed was read through the guard
         if: always()
         run: bash tools/ci/require-secret.sh --assert-guarded CF_API_TOKEN
