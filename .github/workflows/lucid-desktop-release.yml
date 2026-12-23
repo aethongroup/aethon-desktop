@@ -259,18 +259,42 @@ jobs:
       # every leg, never ran. A leg builds and reports; this job publishes and announces; nothing else
       # claims shipped.
       - name: "Announce: the feed names this version, or this is not shipped"
+        # A STEP THAT CAN BE CANCELLED IS NOT A GATE. On 2026-12-23 this step was cancelled by this job's own
+        # 20-minute timeout while it waited five minutes each for linux, windows and mac - and mac is the one
+        # platform that release does not carry, so one of the three waits could never have ended well. The run
+        # ended "failure" with no verdict in it and the routes still pointed at the previous build. Three
+        # changes, one rule: the step has its own timeout below the job's, it asks only about the platforms the
+        # release actually carries (read from the platform-set block the gate wrote from the assets), and it
+        # ends in a verdict - SHIPPED or NOT SERVED - instead of a warning that exits 0.
+        #
+        # The 2026-12-19 lesson still holds and is why the verdict is worded this way: a step that fails after
+        # shipping must not read as "the release failed". It says the release is public and the route does not
+        # serve it yet, because that is the true thing.
+        timeout-minutes: 12
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
           VERSION: ${{ inputs.version }}
           TAG: ${{ inputs.tag }}
         run: |
           set -uo pipefail
-          # THIS STEP RUNS AFTER THE RELEASE IS PUBLIC, so it must not be able to make the job red for a
-          # feed that has not caught up: a publish job whose last step fails after shipping teaches
-          # everyone to ignore a red publish. On 2026-12-19 this step failed with "COULD-NOT-RUN: FEED_BASE
-          # is not set" after lucid-desktop-v1.10.77 was already public, which is exactly that.
-          # The checks still run and still speak; what they can no longer do is call a shipped release a
-          # failure. A feed that stays behind is the feed watch's business, not this job's verdict.
+          # WHICH ROUTES THIS RELEASE OWES, read from the block the gate wrote from the assets. A platform whose
+          # line reads "- **mac: MISSING** (...)" is one this release does not carry; "- windows: ..." is one it
+          # does. Asking the feed about a platform the release says is missing can only end in a wait that
+          # cannot succeed, which is half of why this step was cancelled on 2026-12-23.
+          CARRIED=$(gh release view "$TAG" --json body -q .body 2>/dev/null \
+            | python3 -c 'import re,sys; b=sys.stdin.read(); m=re.search(r"<!-- platform-set:start -->(.*?)<!-- platform-set:end -->", b, re.S); print("NOBLOCK" if not m else (" ".join(re.findall(r"^- ([a-z-]+):", m.group(1), re.M)) or "NONE"))')
+          case "$CARRIED" in
+            NOBLOCK|NONE|"")
+              echo "NOT SERVED: $TAG is public and carries no readable platform-set block, so which routes it should serve is not measured. Nothing here claims a route serves it."
+              {
+                echo "### $TAG is public, and its platform set could not be read"
+                echo ""
+                echo "The release and its bytes are unaffected. What is missing is the block the publisher reads,"
+                echo "so this job cannot say which routes should name $VERSION."
+              } >> "$GITHUB_STEP_SUMMARY"
+              exit 1 ;;
+          esac
+          echo "this release carries: $CARRIED (read from the platform-set block on $TAG)"
           rc=0
           (
             set -euo pipefail
@@ -279,22 +303,24 @@ jobs:
             # feed it is asking about, and a missing host used to end the job after the release was out.
             FEED_BASE="${FEED_BASE:-https://datum-dl.pages.dev}" FEED_TAG="$TAG" \
               bash tools/release/feed-ask-step.sh "whether the download feed carries $TAG" --
-            # Every platform the family publishes, not one of them.
-            for _os in linux windows mac; do
+            # Every platform THIS RELEASE carries, not every platform the family has ever built. Asking about a
+            # platform the release says is missing can only ever end in a wait that cannot succeed.
+            for _os in $CARRIED; do
               FEED_READBACK_STRICT=1 FEED_BASE="${FEED_BASE:-https://datum-dl.pages.dev}" \
                 bash tools/release/feed-readback-step.sh \
                 "whether the download feed names $VERSION for $_os, before this publisher reports success" -- \
-                --product lucid --os "$_os" --version "${VERSION}" --wait 300
+                --product lucid --os "$_os" --version "${VERSION}" --wait 240
             done
           ) || rc=$?
           if [ "$rc" != 0 ]; then
-            echo "::warning::the feed read-back above failed (exit $rc). The release $TAG was ALREADY PUBLISHED by this run before this step started, so nothing was un-shipped and this job is not red for it."
+            echo "NOT SERVED: $TAG is public, and the feed does not name $VERSION on every platform it carries (exit $rc). The release is not un-shipped; the routes are still on the previous build."
             {
-              echo "### $TAG shipped, and the feed did not name it yet"
-              echo "The release was published by this run. The feed read-back failed with exit $rc, so the"
-              echo "download routes may still point at the previous build. That is a feed lag, tracked by"
-              echo "the feed watch, not a failed release."
+              echo "### $TAG is public, and its routes do not serve it yet"
+              echo ""
+              echo "The feed read-back failed with exit $rc for: $CARRIED. The release and its bytes are"
+              echo "unaffected and nothing was un-shipped. What failed is the last mile: the download feed does"
+              echo "not name this version, so the routes point at the previous build."
             } >> "$GITHUB_STEP_SUMMARY"
-            exit 0
+            exit 1
           fi
-          echo "SHIPPED: $TAG is public, published by run ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}, and the feed was read back naming it on linux, windows and mac before this job reported success." >> "$GITHUB_STEP_SUMMARY"
+          echo "SHIPPED: $TAG is public, published by run ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}, and the feed was read back naming it on every platform it carries ($CARRIED) before this job reported success." >> "$GITHUB_STEP_SUMMARY"
