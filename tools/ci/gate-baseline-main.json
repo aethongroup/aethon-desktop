@@ -1,17 +1,20 @@
 {
-  "_commit": "ff55a6641d277aa869156db9c4f9af50a5647174",
+  "_commit": "b73f5e2e49532cf362d9bc917b24082d54f5c823",
   "_checkout": "full",
   "_unmeasured_here": {
-    "count": 4,
+    "count": 3,
     "rules": [
       "i18n-half-strings: eon packs hold no English sentence",
       "generated-copies: every generated copy in this tree equals what its own generator builds, and a stale one names the command that regenerates it",
-      "build-id: a tree that must carry its id carries the id its own bytes derive",
       "generated-tree: cortex's site tree is what its build produces, and a tree nobody could build is not verified"
     ],
     "why": "these need a tree from another repository, so this checkout cannot measure them; they are not red and they are not passing"
   },
   "rules": {
+    "build-id": [
+      "13824a319828",
+      "6d84a8c679a5"
+    ],
     "console-rebuilds": [
       "729a16670a48"
     ],
@@ -29,9 +32,6 @@
     ],
     "rule-fixtures": [
       "ab5d2b6f89ce"
-    ],
-    "tool-absence": [
-      "b0d746f3d57d"
     ]
   }
 }
