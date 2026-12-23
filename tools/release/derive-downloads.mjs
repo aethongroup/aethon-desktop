@@ -6014,9 +6014,18 @@ export function heldPairsWithoutRules(held, table) {
   let written = 0;
   for (const pair of missing) {
     const [product, os] = pair.split('/');
-    const row = all[product] && all[product].platforms && all[product].platforms[os];
+    /* A HELD PATH ON A RETIRED PRODUCT LANDS ON THE SUCCESSOR. This read the product's own row, so the one
+       /dl rule that exists for alhayat - a link a person was actually given - named alhayat-android-v2.7.14,
+       the classroom build the owner retired on 2026-12-19, while every other alhayat route followed
+       RETIRED_REDIRECTS to the room. Measured 2026-12-23: /dl/alhayat/android answered 302 to
+       AlHayat-2.7.14.apk while /dl/alhayat-room/android served 1.5.141, so the old link handed a student the
+       app that was withdrawn. The version family still answers from the retired product's own build - that is
+       the no-op its installed copy needs - but a download goes to the app that exists. */
+    const retiredTo = (RETIRED_REDIRECTS[product] && RETIRED_REDIRECTS[product].to) || null;
+    const from = retiredTo && all[retiredTo] ? retiredTo : product;
+    const row = all[from] && all[from].platforms && all[from].platforms[os];
     if (!row || !row.tag || !row.url) { noRow.push(pair); continue; }
-    const repo = (PRODUCTS[product] && PRODUCTS[product].repo) || REPO_DEFAULT;
+    const repo = (PRODUCTS[from] && PRODUCTS[from].repo) || REPO_DEFAULT;
     const href = directHref(repo, row.tag, row.file, row) || row.url;
     if (!boundTarget(href)) throw new Error('refusing to write the held /dl rule for ' + pair + ' from the served row: ' + href + ' does not name the release that carries the file');
     lines.push(`/dl/${pair} ${href} 302`);
