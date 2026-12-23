@@ -104,5 +104,18 @@ fi
 if [ "$na" -gt 1 ] && ! has carry-all "$@"; then
   die "this push would add $na commits and only one of them can be yours by default. Name the ones you mean with --carry-all, or push a branch of your own: a clone that carries another lane's series is how main gained sixteen commits nobody announced on 2026-12-23."
 fi
+# A TABLE EVERY LANE WRITES AND NOBODY OWNS. tools/release/products.json lost 679 lines twice in one hour on
+# 2026-12-23, both times because a commit carried an older branch's copy of it, and both times a person reading
+# the diff caught it rather than a check. The rule lives in its own script with its own fixtures
+# (products-removal-guard.py --self-test): a product key, a web block, a bump block or a version_series entry
+# that the target carries and this push does not is refused by name, unless the push's own messages declare it
+# a retirement and name the product.
+if ! command -v python3 >/dev/null 2>&1; then
+  die "python3 is not on PATH, so whether this push removes something the target's products.json carries was not measured"
+fi
+python3 "$(cd "$(dirname "$0")" && pwd)/products-removal-guard.py" --repo "$(git rev-parse --show-toplevel)" --before "$tgt" --after "$branch"
+grc=$?
+[ "$grc" = "0" ] || die "the products.json comparison refused this push (exit $grc; the lines above name what it would remove, or say why it could not be measured)"
+
 echo "ok: $na commit(s) to add, $nb behind, and nothing in this push that was not accounted for"
 exit 0
