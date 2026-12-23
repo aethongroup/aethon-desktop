@@ -177,6 +177,55 @@ cp "$SC/expect-nomac.json" "$SC/expect.json"
 run_case "asserting a subset of a together-family refuses" 1 "ships every platform together"
 cp "$SC/expect.bak" "$SC/expect.json"
 
+# 17. THE SEAM THAT COST A RUN. The gate now asks annotate-platforms.sh to write the platform set, because the
+#     block publish-platforms.sh reads is <!-- platform-set:start --> ... <!-- platform-set:end --> and the prose
+#     this gate used to write was not it: run 51287929153 wrote its sentence, promote-release asked
+#     publish-platforms.sh, and that answered "its body carries no platform set at all" about a body that had
+#     one. So the writer is run here, its output captured, and the reader's own regex applied to it. A block the
+#     reader cannot read is the same defect however true its sentence is.
+printf 'release view\t0\tnomac.json\trepeat\nrelease edit\t0\t-\trepeat\n' > "$SC/responses"
+rm -f "$SC/body.out"
+if PATH="$TMP/bin:$PATH" GH_STUB_DIR="$SC" GITHUB_REPOSITORY="aethongroup/aethon-desktop" \
+   bash "$HERE/../release/annotate-platforms.sh" "$TAG" >/dev/null 2>&1 && [ -s "$SC/body.out" ]; then
+  cases=$((cases + 1))
+  seen=$(python3 - "$SC/body.out" <<'PY'
+import re, sys
+body = open(sys.argv[1], encoding="utf-8").read()
+m = re.search(r"<!-- platform-set:start -->(.*?)<!-- platform-set:end -->", body, re.S)
+print("NOBLOCK" if not m else " ".join(sorted(re.findall(r"^- \*\*([a-z]+): MISSING\*\*", m.group(1), re.M))))
+PY
+)
+  # The fixture's assets are LUCID-shaped, so the reader also calls windows and linux missing - that is the
+  # fixture's business, not the seam's. What the seam has to prove is that the reader FINDS a block at all and
+  # that mac is in it, which is the fact promote-release.sh acts on.
+  case " $seen " in
+  *" mac "*)
+    say "  ok   the block the gate writes is the block the publisher reads, and it names mac missing"
+    ;;
+  *)
+    say "  FAIL the block the gate writes is not what the publisher reads: its own reader says '$seen'"
+    sed 's/^/      /' "$SC/body.out"
+    fails=$((fails + 1))
+    ;;
+  esac
+else
+  say "  FAIL the platform block could not be written at all, so the seam is unproved"
+  fails=$((fails + 1)); cases=$((cases + 1))
+fi
+
+# 18. And the gate has to be the one calling that writer. This is a shape check, not a behaviour check, and it is
+#     here because the behaviour is only reachable with --apply, which this file does not exercise: the case above
+#     proves annotate's block is readable, and this one proves the gate asks annotate rather than the prose writer
+#     whose line nothing reads. A revert to the prose would put run 51287929153's refusal back with every
+#     behavioural case still green.
+cases=$((cases + 1))
+if grep -q 'annotate-platforms.sh' "$GATE" && ! grep -q 'publish-gate-body.py" ' "$GATE"; then
+  say "  ok   the gate writes the platform set through the script the publisher reads"
+else
+  say "  FAIL the gate does not call annotate-platforms.sh, or still calls the prose writer nothing reads"
+  fails=$((fails + 1))
+fi
+
 if [ "$fails" -ne 0 ]; then
   say "SELF-TEST FAILED: $fails of $cases case(s)"
   exit 1

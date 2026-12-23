@@ -233,16 +233,21 @@ echo "ALL $N CONTAINERS HOLD: $VERSION build $IDENT_BUILD from $IDENT_COMMIT"
 # THE PLATFORM SET IS DERIVED HERE, BY THE ONE PARTY THAT HAS SEEN EVERY LEG. It is written after the assertions
 # rather than before them, so it cannot describe a release that does not exist.
 if [ "$APPLY" -eq 1 ]; then
-  gh release view "$TAG" --json body -q .body > "$WORK/body.txt" 2>/dev/null || : > "$WORK/body.txt"
-  PLAT=$(jq -r '[.[].container] | join(", ")' "$EXPECT")
-  python3 "$(dirname "$0")/publish-gate-body.py" "$WORK/body.txt" "$PLAT" "$VERSION" \
-    || cant "the platform set could not be written into the body, so nothing was published"
-  gh release edit "$TAG" --notes-file "$WORK/body.txt" >/dev/null \
-    || cant "$TAG's body could not be written, so the platform set this gate derived is not on the release and nothing was published"
-  echo "the platform set on $TAG now says what was asserted: $PLAT, all at $VERSION"
+  # THE BLOCK ON THE PAGE IS WRITTEN BY THE SCRIPT THAT DERIVES IT FROM THE ASSETS, NOT BY THIS ONE.
+  # Until 2026-12-23 this wrote a prose line through publish-gate-body.py: "Platforms in this release: ... Missing:
+  # none. All at V." Nothing reads that line. The platform-set check in publish-platforms.sh looks for
+  # <!-- platform-set:start --> ... <!-- platform-set:end -->, so on run 51287929153 the gate wrote its sentence,
+  # promote-release.sh asked publish-platforms.sh, that answered "its body carries no platform set at all", and
+  # the release stayed a draft. The prose was also false: it said "Missing: none" on a release whose mac is not
+  # carried, because it was written from the assertions rather than from the assets. annotate-platforms.sh reads
+  # the assets, and it is the same reader publish-platforms.sh uses - one rule, one writer.
+  bash "$(dirname "$0")/annotate-platforms.sh" "$TAG" ${GITHUB_REPOSITORY:+--repo "$GITHUB_REPOSITORY"} \
+    || cant "the platform set could not be written onto $TAG, so nothing was published"
+  echo "the platform set on $TAG is now written from the release's own assets"
   # AND THE BODY SAYS WHAT IS NOT IN IT, IN THE SENTENCE A READER LOOKS FOR. A release that publishes with a
   # platform absent and does not say so is the "looks like it works" page this project keeps paying for.
   if [ -n "$MAC_MISSING" ]; then
+    gh release view "$TAG" --json body -q .body > "$WORK/body.txt" 2>/dev/null || : > "$WORK/body.txt"
     {
       echo ""
       echo "**mac is not carried on this release.** Its leg was never given a hosted runner (run $MAC_RUN: \"The job was not acquired by Runner of type hosted even after multiple attempts\"), which is the account's Actions billing limit rather than this build. Windows and Linux are on it; mac will follow when a runner can be acquired."
@@ -256,7 +261,13 @@ if [ "$APPLY" -eq 0 ]; then echo "VERDICT: every check passed, nothing published
 # The flip goes through the version-forward guard rather than around it: publishing a tag older than the
 # newest public release of its product stalls the downloads deploy, which is what cortex v5.87.3 did on
 # 2026-12-18. A refusal leaves the release a draft, which is the safe side of every check in this file.
-bash "$(dirname "$0")/promote-release.sh" "$TAG" || fail "the version-forward guard refused $TAG, or the release edit failed; $TAG is still a draft"
+# THE DECLARATION GOES WITH IT. publish-platforms.sh publishes a release with a platform absent only when the
+# caller names exactly that platform, and this gate is the caller's caller: it established on the record that
+# mac was never given a runner, so it is the party that declares mac missing. Without this the platform-set
+# check refuses the very gap the gate just measured and excused, which is what "WAITING: ... missing mac" was.
+ALLOW=""
+[ -n "$MAC_MISSING" ] && ALLOW="mac"
+bash "$(dirname "$0")/promote-release.sh" "$TAG" ${ALLOW:+--allow-missing "$ALLOW"} || fail "the version-forward guard refused $TAG, or the release edit failed; $TAG is still a draft"
 # Read the field with jq rather than gh's own --jq so the readback does not depend on the flag: this is
 # the one check that decides whether the gate says PUBLISHED, and it must read the same way everywhere.
 NOW=$(gh release view "$TAG" --json isDraft 2>/dev/null | jq -r '.isDraft | tostring' 2>/dev/null || echo unknown)

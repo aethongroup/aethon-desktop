@@ -63,6 +63,17 @@ pick() {
 }
 
 LINE=$(pick "$@") || exit 99
+
+# A WRITER'S OUTPUT IS THE EVIDENCE, SO THE STUB KEEPS IT. `gh release edit --notes-file X` writes the body, and
+# a caller that splices a block into that body can only be checked against the text it produced. The stub copies
+# the file to <dir>/body.out, which is where a case reads what was written rather than what was meant.
+prev=""
+for a in "$@"; do
+  case "$prev" in
+    --notes-file) [ -f "$a" ] && cp "$a" "$DIR/body.out" ;;
+  esac
+  prev="$a"
+done
 CODE=$(printf '%s' "$LINE" | cut -f2)
 BODY=$(printf '%s' "$LINE" | cut -f3)
 KIND=$(printf '%s' "$LINE" | cut -sf4)
