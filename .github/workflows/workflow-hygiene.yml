@@ -425,6 +425,11 @@ jobs:
       # readable feed pins its version and says so, an unreadable one stops with nothing uploaded.
       - name: The web label comes from the feed, and an unreadable feed stops the deploy
         run: bash tools/ci/prism-label-from-feed.test.sh
+      # AND THE CHECK THAT REPLACED THE OLD ONE HAS TO BE ABLE TO FAIL. A read-back that only ever goes green is
+      # the defect this whole day is about, so this serves a tree from a local host with one file's bytes
+      # changed and asserts the tool names it and exits 1.
+      - name: The served-bytes read-back goes red on a real difference, proved against a local host
+        run: bash tools/ci/prism-served-bytes-readback.test.sh
 
   release-atomicity:
     # A release must not be public while an asset is still being written: `gh release create <tag> <files>` creates

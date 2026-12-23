@@ -39,7 +39,7 @@ PRODUCT="${1:-}"
 if [ "$PRODUCT" = "--self-test" ]; then SELFTEST=1; else SELFTEST=0; fi
 case "$PRODUCT" in -*|"") [ "$SELFTEST" = "1" ] || { echo "usage: web-bytes-guard.sh <product in tools/release/products.json> [--site URL] [--tree DIR] [--preview]" >&2; exit 3; } ;; esac
 shift
-SITE=""; TREE=""; PREVIEW=0; VERSION_DOC=""; TREE_VERSION_DOC=""; DERIVE_FROM=""; TREE_BUILD_DECLARED=""
+SITE=""; TREE=""; PREVIEW=0; LABEL_FROM_FEED=0; VERSION_DOC=""; TREE_VERSION_DOC=""; DERIVE_FROM=""; TREE_BUILD_DECLARED=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --site) SITE="${2:-}"; shift 2 ;;
@@ -48,13 +48,14 @@ while [ $# -gt 0 ]; do
     --version-doc) VERSION_DOC="${2:?--version-doc needs a path}"; shift 2 ;;
     --tree-version) TREE_VERSION_DOC="${2:?--tree-version needs a path}"; shift 2 ;;
     --tree-build) TREE_BUILD_DECLARED="${2:?--tree-build needs the id the tree carries}"; shift 2 ;;
+    --label-from-feed) LABEL_FROM_FEED=1; shift ;;
     *) echo "unknown argument: $1" >&2; exit 3 ;;
   esac
 done
 
 # The verdict as a function, so --self-test drives the code the real path runs rather than a copy of it.
-decide() { # <served_version> <served_build> <tree_version> <tree_build> [<reid_from> <reid_to>]
-  local sv="$1" sb="$2" tv="$3" tb="$4" rf="${5:-}" rt="${6:-}"
+decide() { # <served_version> <served_build> <tree_version> <tree_build> [<reid_from> <reid_to> <label_from_feed>]
+  local sv="$1" sb="$2" tv="$3" tb="$4" rf="${5:-}" rt="${6:-}" lf="${7:-}"
   # A SITE THAT NAMES NO BUILD CANNOT COLLIDE WITH ONE. Measured 2026-12-19: DATUM TV's site served version
   # 1.0.4 with no build field at all, so the guard answered COULD-NOT-RUN and the deploy that would have given
   # it a build was the deploy it blocked - a bootstrap that could never finish, and the exact state the guard
@@ -67,6 +68,12 @@ decide() { # <served_version> <served_build> <tree_version> <tree_build> [<reid_
   esac
   if [ -z "$sv" ] || [ -z "$sb" ] || [ -z "$tv" ] || [ -z "$tb" ]; then printf 'couldnotrun\n'; return; fi
   if [ "$tb" = "$sb" ]; then printf 'same\n'; return; fi
+  # A LABEL DERIVED FROM THE FEED IS NOT AN ASSERTION, SO IT CANNOT BE WHAT A COLLISION COLLIDES ON (main's
+  # ruling, 2026-12-23). When the deploy takes its version from the download feed, the site's build moving
+  # while the family's number stands still is the normal state between a deploy and the family's cut - and a
+  # guard that refuses it is what made three gates refuse each other in a circle on 2026-12-23. The build is
+  # still compared: what fails a deploy is the read-back of the bytes the host serves after the promote.
+  if [ "${lf:-0}" = "1" ]; then printf 'moved\n'; return; fi
   if [ "$tv" != "$sv" ]; then printf 'moved\n'; return; fi
   # A DECLARED ONE-TIME RE-ID. When the derivation itself was wrong, the id the site serves was derived by the
   # old rule and no tree can reproduce it: on 2026-12-16 the room's id was mixed from the Android pointer's
@@ -98,7 +105,13 @@ if [ "$SELFTEST" = "1" ]; then
   # that day ran and passed without the number moving - the same defect as a suite that cannot tell "all
   # passed" from "none ran", one step smaller. It counts what it runs now, and a shortfall against the
   # declared number is a failure with both numbers in it.
-  WANT_CASES=16
+  WANT_CASES=18
+  wantlf() { # <wanted> <sv> <sb> <tv> <tb> - the same, with a feed-derived label
+    N=$((N+1))
+    got=$(decide "$2" "$3" "$4" "$5" "" "" 1)
+    if [ "$got" = "$1" ]; then echo "PASS self-test: feed-derived label, served $2/$3 vs tree $4/$5 -> $got"
+    else echo "SELF-TEST FAIL: feed-derived label, served $2/$3 vs tree $4/$5 wanted $1, got $got"; F=$((F+1)); fi
+  }
   want() { # <wanted> <sv> <sb> <tv> <tb> [<reid_from> <reid_to>]
     N=$((N+1))
     got=$(decide "$2" "$3" "$4" "$5" "${6:-}" "${7:-}")
@@ -106,6 +119,11 @@ if [ "$SELFTEST" = "1" ]; then
     else echo "SELF-TEST FAIL: served $2/$3 vs tree $4/$5 wanted $1, got $got"; F=$((F+1)); fi
   }
   want same       1.10.65 vc3144b7 1.10.65 vc3144b7   # nothing moved
+  # THE FEED-DERIVED LABEL: the same pair that is a collision above is a move here, because the label is the
+  # feed's and the site's build is its own. Two cases, one per direction, so the flag cannot silently stop
+  # being passed and the old refusal cannot silently come back.
+  wantlf moved    1.10.65 vc3144b7 1.10.65 vdb5bc68   # feed-derived label: new bytes under the family's number
+  wantlf same     1.10.65 vc3144b7 1.10.65 vc3144b7   # feed-derived label: nothing moved
   want collision  1.10.65 vc3144b7 1.10.65 vdb5bc68   # the LUCID case this was written for
   want moved      1.10.65 vc3144b7 1.10.66 va20d303   # a release being named
   want couldnotrun ''      ''       1.10.66 va20d303   # the host said nothing
@@ -317,6 +335,31 @@ else
   TREE_BUILD=$(python3 tools/release/build-id.py "$PRODUCT" --from-tree "$DERIVE_ROOT" 2>/dev/null | tail -1)
 fi
 
+# THE LABEL, WHEN IT IS THE FEED'S. In this mode the version this guard compares is the one the download feed
+# names for the product - the same reading the deploy pins - rather than the number the tree's own package
+# carries. Otherwise the guard would compare a number nobody advertises: on 2026-12-23 the package said 1.0.156,
+# the feed said 1.0.155, and the deploy published the feed's.
+if [ "$LABEL_FROM_FEED" = "1" ]; then
+  _feed_json=$(curl -sS --max-time 20 "${PRISM_FEED_URL:-https://datum-dl.pages.dev}/versions.json?guard=$(date +%s)" 2>/dev/null) || _feed_json=""
+  TREE_VERSION=$(printf '%s' "${_feed_json:-}" | python3 -c '
+import json,re,sys
+try: d=json.load(sys.stdin)
+except Exception: sys.exit(0)
+pl=(d.get("products",{}).get(sys.argv[1],{}) or {}).get("platforms",{}) or {}
+counts={}
+for row in pl.values():
+    v=(row or {}).get("version") or ""
+    if re.match(r"^\d+\.\d+\.\d+$", v): counts[v]=counts.get(v,0)+1
+if not counts: sys.exit(0)
+best=max(counts.values()); top=sorted([v for v,c in counts.items() if c==best], key=lambda v:[int(x) for x in v.split(".")])
+print(top[-1])' "$PRODUCT" 2>/dev/null)
+  if [ -z "$TREE_VERSION" ]; then
+    echo "COULD-NOT-RUN: the download feed could not be read, so the version this product advertises is unknown and there is nothing to compare the served label with"
+    exit 3
+  fi
+  echo "$PRODUCT: the label this deploy advertises is the feed's $TREE_VERSION, not the tree's own number"
+fi
+
 # A declared re-id that can no longer fire is a dead exception nobody remembers writing. Say so, once, and
 # keep going: the entry is spent the moment the site serves its "to".
 if [ -n "$REID_FROM" ] && [ -n "$SERVED_BUILD" ] && [ "$SERVED_BUILD" != "$REID_FROM" ]; then
@@ -356,12 +399,18 @@ moved_files() { # <served commit>
   return 0
 }
 
-case "$(decide "$SERVED_VERSION" "$SERVED_BUILD" "$TREE_VERSION" "$TREE_BUILD" "$REID_FROM" "$REID_TO")" in
+case "$(decide "$SERVED_VERSION" "$SERVED_BUILD" "$TREE_VERSION" "$TREE_BUILD" "$REID_FROM" "$REID_TO" "$LABEL_FROM_FEED")" in
   same)
     echo "$PRODUCT: this tree is the bytes the site already serves ($TREE_BUILD, $TREE_VERSION); nothing moves"
     exit 0 ;;
   moved)
-    echo "$PRODUCT: the bytes move and the version moves with them: $SERVED_BUILD/$SERVED_VERSION -> $TREE_BUILD/$TREE_VERSION"
+    if [ "$LABEL_FROM_FEED" = "1" ] && [ "$SERVED_VERSION" = "$TREE_VERSION" ]; then
+      echo "$PRODUCT: the bytes move and the label does not, because the label is the feed's: $SERVED_BUILD -> $TREE_BUILD at $TREE_VERSION"
+      echo "  A label derived from the feed is not an assertion, so new bytes under it is not a collision. What fails a"
+      echo "  deploy is the read-back of the bytes the host serves, after the promote."
+    else
+      echo "$PRODUCT: the bytes move and the version moves with them: $SERVED_BUILD/$SERVED_VERSION -> $TREE_BUILD/$TREE_VERSION"
+    fi
     exit 0 ;;
   firstbuild)
     echo "$PRODUCT: the site names no build yet (it serves version $SERVED_VERSION with no build field), and this tree derives"

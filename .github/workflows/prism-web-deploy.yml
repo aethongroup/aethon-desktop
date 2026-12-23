@@ -167,7 +167,7 @@ jobs:
         # is refused by its own guard and reaches nobody. LUCID's deploy caught exactly this on 2026-12-16.
         # The comparison reads the served build from the HOST, not from a record: a record is what goes stale.
         shell: bash
-        run: bash tools/release/web-bytes-guard.sh prism
+        run: bash tools/release/web-bytes-guard.sh prism --label-from-feed
 
       - name: Deploy a preview of this build
         id: preview
@@ -253,7 +253,16 @@ jobs:
           # only 1.0.154 payload carries v76e9376 - and nothing compared the two because the package cut had
           # already agreed with the site and this deploy came after it.
           curl -fsS "$PREVIEW_URL/version.json" -o /tmp/preview-version.json
-          python3 tools/release/prism-label-drift.py --version-json /tmp/preview-version.json || exit $?
+          # A LINE, NOT A GATE (main's ruling, 2026-12-23). The label the site carries is the download feed's, and
+          # the build it serves is the site's own, so "the preview serves a build no payload carries yet" is the
+          # NORMAL state between the deploy and the family's cut - refusing it is what made three gates refuse
+          # each other in a circle. It is still said out loud, because the way a page and a release body stop
+          # agreeing is a check that used to complain being switched off. What fails a deploy is the bytes:
+          # the read-back after the promote compares what the host serves with what this run uploaded.
+          drift_rc=0
+          drift_out=$(python3 tools/release/prism-label-drift.py --version-json /tmp/preview-version.json 2>&1) || drift_rc=$?
+          printf '%s\n' "$drift_out"
+          echo "  (a record, not a refusal - exit $drift_rc. The label belongs to the feed; the build belongs to the site.)"
           live=$(curl -fsS "$PREVIEW_URL/" | sha256sum | cut -d' ' -f1)
           echo "the preview index.html is $live"
           if [ -n "$EXPECT" ]; then

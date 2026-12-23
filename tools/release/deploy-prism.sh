@@ -126,6 +126,27 @@ deploy_step() {
   set -e
   # 0/1/3 in, one step conclusion out, in one place for every deploy path.
   bash tools/release/gate-exit.sh "PRISM's /api/health read-back" "$RB" /tmp/prism-readback.txt
+
+  # THE BYTES, FROM THE HOST. Everything above reads a document the deploy wrote about itself: the stamp, the
+  # version, the endpoint. None of them asks the host for a file the deploy changed, so a deploy can succeed,
+  # stamp itself and answer /api/health while serving yesterday's pack - which is what happened to NUR on
+  # 2026-12-23, with every gate green. This is the check main asked for: after the publish, fetch the files and
+  # compare each against the sha this run uploaded, and fail when the host disagrees.
+  #
+  # The control files are excluded by name because Pages reads them as configuration and answers 404 for them
+  # (measured on this project, run 50812032007): _headers, _redirects, _routes.json, _worker.js, functions/*.
+  # An exclusion is printed by the tool, never silent, and a run whose only difference is an exclusion exits 4 -
+  # "there was nothing here to compare", not "the site agreed".
+  echo "== 3c/6 the bytes the host serves"
+  SF_LOG=$(mktemp)
+  set +e
+  node tools/release/served-files.mjs --base "$DEPLOYED_AT" --root "$OUT" --all \
+    --exclude _headers --exclude _redirects --exclude _routes.json --exclude _worker.js \
+    > "$SF_LOG" 2>&1
+  SF_RC=$?
+  set -e
+  cat "$SF_LOG"
+  bash tools/release/gate-exit.sh "whether the host serves the bytes this deploy uploaded" "$SF_RC" "$SF_LOG"
 }
 
 # The two cases, run before anything is built: a wrangler that fails, and a deploy whose bundle shipped
