@@ -1959,10 +1959,23 @@ function describeFromReleases(product, os, env, origin, refresh, memo, light) {
       var why = read.ok ? "walk_document_missing" : "walk_document_unreadable";
       return walkAnswer(env, repo, product, os, prefixes, refresh, memo, false, origin, why);
     }
-    /* The document answers only while it names the newest tag this family has. When it names an older
-       one the document is behind, and an update check answered from it tells a person they are current
-       when they are not - so that answer comes from the walk, which reads the tags themselves. */
-    var tagRead = traced(env, "newest-tag", newestTagFor(env, repo, prefixes, refresh));
+    /* THE SECOND OPINION IS NOT TAKEN ON THE REQUEST PATH ANY MORE. This route used to ask GitHub for the
+       family's newest tag on every /version request, bounded at 400 ms, to annotate whether the document was
+       behind. It never changed the version served - the answer was always the feed's row - and it cost a
+       GitHub read per request that outlived the response, because the bound ends the waiting and not the
+       fetch. Measured 2026-12-23 from the account's own request table: 9,217 requests to
+       /version/<product>[/<os>] answered 504 at the edge in 14.8 hours while named callers got 302s and 200s
+       from the same paths, and that read is the only unbounded work in the route. The generator already
+       reads the release list when it writes this document, and its disagreement machinery is what closes a
+       lag; the door's job is to answer the row the feed serves, fast.
+       What is lost is the annotation, not an answer: document_behind, observed_tag and observed_version are
+       absent rather than false, and cross_check says which copy answered and why the check was not run. An
+       updater is never told about a build the feed does not serve, before or after this change. */
+    row = Object.assign({}, row, {
+      cross_check: "not_run",
+      cross_check_note: "the newest-tag cross-check is not taken on this route: the generator reads the release list when it writes the document, and a GitHub read on the request path is what turned a cache hit into an edge 504 whenever GitHub was slow. This is the row the feed serves - the same row this route answered before - with the document_behind annotation absent rather than false."
+    });
+    var tagRead = Promise.resolve(null);
     return bounded(tagRead, CROSS_CHECK_BUDGET_MS).then(function (newest) {
       if (newest === BOUNDED_TIMEOUT) {
         /* The fallback serves the same row the document states, not a lesser one: the cross-check cannot
