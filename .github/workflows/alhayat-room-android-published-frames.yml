@@ -24,6 +24,11 @@ on:
         description: 'why this run exists, printed in the log'
         required: false
         default: ''
+      locale:
+        description: 'Device locale the frames are shot in (ar-EG or en-US). The app follows the device: its own rule is navigator.language.startsWith("en") ? "en" : stored-or-"ar", so this input is the thing that decides the language on the glass.'
+        required: false
+        default: 'ar-EG'
+        type: string
 
 permissions:
   contents: read
@@ -90,13 +95,26 @@ jobs:
             # ARABIC, DAY, PHONE. The locale is set before the app is installed so its first launch is already
             # in the language the owner reads; a run that switches language after the first frame photographs
             # two different apps.
-            adb shell setprop persist.sys.locale ar-EG || true
-            adb shell setprop persist.sys.language ar || true
-            adb shell setprop persist.sys.country EG || true
-            adb shell stop >/dev/null 2>&1 || true
-            sleep 2
-            adb shell start >/dev/null 2>&1 || true
-            for i in $(seq 1 30); do adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' | grep -q 1 && break; sleep 2; done
+            # THE LOCALE HAS TO REACH THE WEBVIEW, AND setprop + stop/start DOES NOT DO IT. Measured
+            # 2026-12-24 on run 51673901585: persist.sys.locale was set to ar-EG and every frame still came
+            # out English, because the guest was never restarted with the locale applied and the WebView kept
+            # reporting en-US. The app follows the device on purpose - its rule is
+            # navigator.language.startsWith("en") ? "en" : stored-or-"ar" - so the guest is rebooted here and
+            # the boot is waited for, rather than the app being changed to ignore the device.
+            LOCALE="${{ inputs.locale }}"
+            LANG_CODE=$(printf '%s' "$LOCALE" | cut -d- -f1)
+            COUNTRY_CODE=$(printf '%s' "$LOCALE" | cut -d- -f2)
+            echo "locale: $LOCALE (language $LANG_CODE, country ${COUNTRY_CODE:-none})"
+            adb shell setprop persist.sys.locale "$LOCALE" || true
+            adb shell setprop persist.sys.language "$LANG_CODE" || true
+            adb shell setprop persist.sys.country "${COUNTRY_CODE:-}" || true
+            adb reboot || true
+            adb wait-for-device
+            for i in $(seq 1 90); do adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' | grep -q 1 && break; sleep 2; done
+            for i in 1 2 3; do
+              python3 tools/android/tap-text.py "NEXT" --timeout 6 >/dev/null 2>&1 || true
+              sleep 1
+            done
             adb exec-out screencap -p > frames/0-guest.png
 
             adb install -r "$GITHUB_WORKSPACE/$APK"
@@ -205,6 +223,33 @@ jobs:
             capture "home" frames/1-home.png ""
             HOME_LABELS="$SCREEN"
             require_label "Open the room" "home"
+
+            # THE SAME SCREEN IN BOTH THEMES. The page carries two themes and the day one is where the
+            # design is easiest to lose: the frames of 1.5.176 came out light and the owner's direction is the
+            # dark glass, so a run that photographs one theme answers half the question. The control the home
+            # screen carries (☾) switches it; the two pictures are then measured, not merely named - the
+            # darker one is filed as the dark theme, and if the two cannot be measured the run says so.
+            tap_any "the theme control" "☾" "🌙" "الوضع" || true
+            sleep 3
+            ensure_app
+            capture "home in the other theme" frames/1b-home-other-theme.png "$HOME_LABELS"
+            if command -v magick >/dev/null 2>&1; then
+              A=$(magick frames/1-home.png -colorspace gray -format "%[fx:mean]" info: 2>/dev/null || echo "")
+              B=$(magick frames/1b-home-other-theme.png -colorspace gray -format "%[fx:mean]" info: 2>/dev/null || echo "")
+              echo "theme brightness: first=$A other=$B"
+              if [ -n "$A" ] && [ -n "$B" ]; then
+                if awk "BEGIN{exit !($B < $A)}"; then
+                  mv frames/1-home.png frames/1-home-light.png; mv frames/1b-home-other-theme.png frames/1-home-dark.png
+                else
+                  mv frames/1-home.png frames/1-home-dark.png; mv frames/1b-home-other-theme.png frames/1-home-light.png
+                fi
+                echo "theme pair filed: 1-home-dark.png is the darker of the two by mean luminance"
+              else
+                echo "COULD-NOT-RUN: the two home frames could not be measured for brightness, so which is the dark theme is not recorded"
+              fi
+            else
+              echo "COULD-NOT-RUN: no magick on this runner, so the two home frames were not measured for brightness and are not named by theme"
+            fi
 
             # (2) THE ROOM'S CHAT, reached by the row this build puts on its home screen - not by a tab bar it
             # does not have. The 1.5.176 home dump reads "Nobody in the room|Open the room|Room lessons|Classroom|
