@@ -1284,6 +1284,622 @@ window.CONTENT_ITEMS = {
                 "ar": "(التسليم) بيشمل الملف الأصلي والـ PDF مع بعض.",
                 "en": "Handover includes the source file and the PDF together."
           }
+    ],
+    centre: [
+          {
+                "ar": "(السيرة الذاتية) بتبدأ بقالب بسيط وبعنوان واضح للاسم.",
+                "en": "A CV starts from a simple template with the name as the clear title."
+          },
+          {
+                "ar": "(السيرة) بتبقى صفحة أو اتنين للخريج الجديد.",
+                "en": "A new graduate's CV runs to one or two pages."
+          },
+          {
+                "ar": "(السيرة) بتستخدم عنوان لكل قسم: التعليم، الخبرة، المهارات.",
+                "en": "A CV gives each section a heading: education, experience, skills."
+          },
+          {
+                "ar": "(الخط) في السيرة واضح زي Calibri أو Arial بحجم 11 أو 12.",
+                "en": "CV type is clear, such as Calibri or Arial at 11 or 12 point."
+          },
+          {
+                "ar": "(التنسيق) الموحد أهم من الزخرفة في السيرة.",
+                "en": "Consistent formatting matters more than decoration on a CV."
+          },
+          {
+                "ar": "(التاريخ) في السيرة بيتكتب بالشكل المتعارف عليه في البلد.",
+                "en": "Dates on a CV follow the local convention."
+          },
+          {
+                "ar": "(الصورة) مش مطلوبة في كل بلد، فاسأل قبل ما تحطها.",
+                "en": "A photo is not wanted everywhere, so ask before adding one."
+          },
+          {
+                "ar": "(البيانات) في السيرة بتتراجع قبل الإرسال، وخصوصاً رقم التليفون.",
+                "en": "CV details get checked before sending, especially the phone number."
+          },
+          {
+                "ar": "(الحفظ) بصيغة PDF بيحمي التنسيق عند الإرسال.",
+                "en": "Saving as PDF protects the layout when you send it."
+          },
+          {
+                "ar": "(الخطاب) بيبدأ بالتاريخ ثم اسم الجهة ثم التحية.",
+                "en": "A letter opens with the date, then the recipient, then the greeting."
+          },
+          {
+                "ar": "(الخطاب) بينتهي بالتوقيع والاسم وبيانات التواصل.",
+                "en": "A letter closes with the signature, the name and the contact details."
+          },
+          {
+                "ar": "(الخطاب) الرسمي بيستخدم لغة واضحة من غير عامية.",
+                "en": "A formal letter uses clear language without slang."
+          },
+          {
+                "ar": "(هوامش) الخطاب 2.5 سم تقريباً من كل ناحية.",
+                "en": "Letter margins run about 2.5 cm on every side."
+          },
+          {
+                "ar": "(الخطاب) في صفحة واحدة بيفضل أوضح، ولو طال قسمه لعناوين.",
+                "en": "A one-page letter reads best; a longer one needs headings."
+          },
+          {
+                "ar": "(التقرير) بيبدأ بملخص ثم التفاصيل ثم التوصيات.",
+                "en": "A report opens with a summary, then the detail, then the recommendations."
+          },
+          {
+                "ar": "(التقرير) بيستخدم عناوين مرقمة عشان الفهرس يشتغل.",
+                "en": "A report numbers its headings so the contents page works."
+          },
+          {
+                "ar": "(التقرير) بيحتاج جدول محتويات لو أكتر من خمس صفحات.",
+                "en": "A report needs a contents page past five pages."
+          },
+          {
+                "ar": "(التقرير) بيوثق مصادره في الآخر.",
+                "en": "A report lists its sources at the end."
+          },
+          {
+                "ar": "(التقرير) بيستخدم جداول للأرقام مش فقرات.",
+                "en": "A report puts figures in tables, not paragraphs."
+          },
+          {
+                "ar": "(الشهادة) بتتعمل بقالب فيه مكان للاسم والتاريخ والتوقيع.",
+                "en": "A certificate uses a template with room for the name, the date and the signature."
+          },
+          {
+                "ar": "(الشهادة) بتحتاج دمج مراسلات لو الأسماء كتير.",
+                "en": "Many certificates need mail merge."
+          },
+          {
+                "ar": "(الشهادة) بتتحفظ نسخة لكل اسم لو هتتبعت لوحدها.",
+                "en": "Save one copy per name when each is sent separately."
+          },
+          {
+                "ar": "(الاستمارة) بتتعمل بجدول بحدود واضحة وخانات واسعة.",
+                "en": "A form is built on a table with clear borders and wide boxes."
+          },
+          {
+                "ar": "(الاستمارة) بتتحمي عشان محدش يعدل الأسئلة.",
+                "en": "A form is protected so nobody edits the questions."
+          },
+          {
+                "ar": "(الاستمارة) على الورق بتحتاج مسافات كافية للكتابة بالإيد.",
+                "en": "A paper form needs enough space to write by hand."
+          },
+          {
+                "ar": "(الملف) اللي بيقفل لوحده بيسأل عن الاسترداد في المرة الجاية.",
+                "en": "A file that closes itself offers recovery next time."
+          },
+          {
+                "ar": "(الملف) البطيء بيبقى فيه صور كبيرة أو مراجعات كتير.",
+                "en": "A slow file usually holds big pictures or too many tracked changes."
+          },
+          {
+                "ar": "(الملف) اللي مش بيفتح ممكن يتصلح بـ (فتح وإصلاح).",
+                "en": "A file that will not open can often be repaired with Open and Repair."
+          },
+          {
+                "ar": "(الخطوط) الناقصة بتظهر بخط تاني، وده بيغير الشكل.",
+                "en": "Missing fonts fall back to another face, which changes the look."
+          },
+          {
+                "ar": "(الطباعة) بتطلع صفحات زيادة لو فيه فواصل أقسام كتير.",
+                "en": "Extra blank pages come from too many section breaks."
+          },
+          {
+                "ar": "(الطباعة) الغلط في مقاس الورق بيقطع الهوامش.",
+                "en": "The wrong paper size cuts the margins."
+          },
+          {
+                "ar": "(الطباعة) على A4 من ملف Letter بتغير تقسيم الصفحات.",
+                "en": "Printing a Letter file on A4 changes the page breaks."
+          },
+          {
+                "ar": "(التعاون) بيحتاج حفظ على OneDrive أو SharePoint.",
+                "en": "Collaboration needs the file saved on OneDrive or SharePoint."
+          },
+          {
+                "ar": "(التعليقات) في الوقت الحقيقي بتظهر للكل فوراً.",
+                "en": "Comments appear for everyone at once in real-time editing."
+          },
+          {
+                "ar": "(التعديل) المتزامن بيحصل من غير تعارض لو الملف على السحابة.",
+                "en": "Simultaneous editing works without conflict on a cloud file."
+          },
+          {
+                "ar": "(النسخة) المحلية بتعمل تعارض لو اتعدلت في نفس الوقت.",
+                "en": "A local copy creates a conflict when edited at the same time."
+          },
+          {
+                "ar": "(التعارض) بيتحل باختيار نسخة، والأفضل تتفقوا على توزيع الأجزاء.",
+                "en": "A conflict is resolved by picking a copy; agreeing who edits what is better."
+          },
+          {
+                "ar": "(المراجعة) بتتم على نسخة واحدة معتمدة.",
+                "en": "Review happens on one agreed copy."
+          },
+          {
+                "ar": "(التعليمات) للقارئ بتتكتب في تعليق على الفقرة نفسها.",
+                "en": "Instructions for the reader go in a comment on that paragraph."
+          },
+          {
+                "ar": "(الأنماط) بتوفر وقت في المستندات الطويلة.",
+                "en": "Styles save time in long documents."
+          },
+          {
+                "ar": "(العنوان) بمستوى واحد بيتكرر في الفهرس وفي شريط التنقل.",
+                "en": "One heading level feeds both the contents page and the navigation pane."
+          },
+          {
+                "ar": "(الفقرة) الجديدة بتاخد نمط اللي قبلها افتراضياً.",
+                "en": "A new paragraph takes the previous paragraph's style by default."
+          },
+          {
+                "ar": "(الفهرس) بيعتمد على الأنماط، فالتنسيق اليدوي مش هيتقرا.",
+                "en": "The contents page reads styles, so hand formatting is invisible to it."
+          },
+          {
+                "ar": "(العنوان) اليدوي مش بيظهر في الفهرس، وده سبب شائع لفهرس ناقص.",
+                "en": "A hand-formatted title does not appear in the contents, a common reason it comes out short."
+          },
+          {
+                "ar": "(الأقسام) بتسمح بترقيم وهوامش مختلفة لكل جزء.",
+                "en": "Sections allow different numbering and margins per part."
+          },
+          {
+                "ar": "(رأس الصفحة) لكل قسم بيتظبط لوحده.",
+                "en": "Each section's header is set separately."
+          },
+          {
+                "ar": "(ربط بالحقل السابق) في الترويسة بيمنع الاتصال بالقسم اللي قبله.",
+                "en": "Link to Previous in a header detaches it from the section before."
+          },
+          {
+                "ar": "(الترقيم) في الأقسام بيتابع أو يبدأ من جديد حسب الاختيار.",
+                "en": "Numbering across sections continues or restarts by your choice."
+          },
+          {
+                "ar": "(الغلاف) من غير ترقيم بيحتاج قسم منفصل.",
+                "en": "A cover without a page number needs its own section."
+          },
+          {
+                "ar": "(المستند) الطويل بيتوثق بشيت غلاف وفهرس ومقدمة.",
+                "en": "A long document gets a cover, a contents page and an introduction."
+          },
+          {
+                "ar": "(المستند) الطويل بيتراجع على مراحل مش مرة واحدة.",
+                "en": "A long document is reviewed in stages, not all at once."
+          },
+          {
+                "ar": "(النسخ) بين المراجعين بتتسمى بوضوح.",
+                "en": "Copies between reviewers are named clearly."
+          },
+          {
+                "ar": "(التغييرات) المتتبعة بتتقبل أو تترفض قبل النشر.",
+                "en": "Tracked changes are accepted or rejected before publishing."
+          },
+          {
+                "ar": "(الحقول) زي اسم الملف والتاريخ بتتحدث تلقائي.",
+                "en": "Fields such as the file name and the date update themselves."
+          },
+          {
+                "ar": "(الحقل) بيتحدث عند الطباعة لو الخيار مفعّل.",
+                "en": "A field updates when printing if the option is on."
+          },
+          {
+                "ar": "(الفهرس) بيتحدث قبل الطباعة دايماً.",
+                "en": "The contents page is updated before printing, always."
+          },
+          {
+                "ar": "(الطباعة) النهائية بتتراجع صفحة صفحة في المعاينة.",
+                "en": "The final print is checked page by page in preview."
+          },
+          {
+                "ar": "(النسخة) المطبوعة بتتراجع بالإيد قبل التوقيع.",
+                "en": "The printed copy is checked by hand before signing."
+          },
+          {
+                "ar": "(التوقيع) في المستندات الرسمية بيتحط في المكان المخصص.",
+                "en": "A signature on an official document goes in its place."
+          },
+          {
+                "ar": "(الختم) بيتحط من غير ما يغطي النص.",
+                "en": "A stamp goes on without covering the text."
+          },
+          {
+                "ar": "(المستند) بيتحفظ بصيغة PDF بعد التوقيع عشان ميتعدلش.",
+                "en": "After signing, the document is saved as PDF so it cannot change."
+          },
+          {
+                "ar": "(الاسم) على الملف بيوصف المحتوى والتاريخ.",
+                "en": "The file name describes the content and the date."
+          },
+          {
+                "ar": "(المجلد) بيتقسم بالمشروع أو السنة.",
+                "en": "Folders split by project or year."
+          },
+          {
+                "ar": "(النسخة) الاحتياطية على السحابة بتنجي من تلف الجهاز.",
+                "en": "A cloud copy survives a broken machine."
+          },
+          {
+                "ar": "(الطباعة) المزدوجة بتوفر الورق في المستندات الطويلة.",
+                "en": "Duplex printing saves paper on long documents."
+          },
+          {
+                "ar": "(الطابعة) المشتركة بتحتاج طابور، فاطبع في وقت هادي.",
+                "en": "A shared printer needs a queue, so print when it is quiet."
+          },
+          {
+                "ar": "(الحبر) بيجف لو الطابعة مشتغلتش فترة، فاطبع صفحة اختبار.",
+                "en": "Ink dries when a printer sits idle, so print a test page."
+          },
+          {
+                "ar": "(المستند) المسحوب بالسكانر بيتحول لـ PDF قابل للبحث.",
+                "en": "A scanned document becomes a searchable PDF."
+          },
+          {
+                "ar": "(الصور) في المستند بتتقص قبل الحجم عشان متتشوهش.",
+                "en": "Pictures are cropped before resizing so they do not distort."
+          },
+          {
+                "ar": "(الجدول) الواسع بيتقسم أو بيتحول لأفقي.",
+                "en": "A wide table is split or the page goes landscape."
+          },
+          {
+                "ar": "(الجدول) الطويل بيتكرر عنوانه في كل صفحة.",
+                "en": "A long table repeats its header on every page."
+          },
+          {
+                "ar": "(الجدول) بيتظبط عرض الأعمدة بالتساوي قبل الطباعة.",
+                "en": "Column widths are evened out before printing a table."
+          },
+          {
+                "ar": "(الرسم) في المستند بيحتاج تسمية ومصدر.",
+                "en": "A figure in a document needs a caption and a source."
+          },
+          {
+                "ar": "(التسمية) بتتحط تحت الصورة أو الجدول.",
+                "en": "The caption goes under the picture or the table."
+          },
+          {
+                "ar": "(المراجع) بتترتب أبجدياً أو بالظهور حسب المطلوب.",
+                "en": "References are ordered alphabetically or by appearance, as required."
+          },
+          {
+                "ar": "(الاقتباس) المباشر بيتحط بين علامتي تنصيص وبيوثق.",
+                "en": "A direct quotation takes quotation marks and a citation."
+          },
+          {
+                "ar": "(السرقة الأدبية) بتتجنب بالتوثيق الكامل.",
+                "en": "Plagiarism is avoided by citing fully."
+          },
+          {
+                "ar": "(الملخص) بيتكتب في الآخر وبيتحط في الأول.",
+                "en": "A summary is written last and placed first."
+          },
+          {
+                "ar": "(المقدمة) بتشرح الغرض من المستند.",
+                "en": "An introduction explains what the document is for."
+          },
+          {
+                "ar": "(الخاتمة) بتلخص النتائج والتوصيات.",
+                "en": "A conclusion sums up the findings and the recommendations."
+          },
+          {
+                "ar": "(العنوان) بيوصف المحتوى في سطر واحد.",
+                "en": "The title describes the content in one line."
+          },
+          {
+                "ar": "(الصياغة) البسيطة بتتوصل أسرع من الطويلة.",
+                "en": "Plain wording lands faster than long sentences."
+          },
+          {
+                "ar": "(الجملة) القصيرة أسهل في القراءة من الطويلة.",
+                "en": "Short sentences read easier than long ones."
+          },
+          {
+                "ar": "(الفعل) المبني للمعلوم أوضح من المبني للمجهول.",
+                "en": "An active verb reads clearer than a passive one."
+          },
+          {
+                "ar": "(المصطلح) الواحد بيتكرر بنفس الشكل في المستند كله.",
+                "en": "One term keeps one form through the document."
+          },
+          {
+                "ar": "(التاريخ) بيتكتب بشكل واحد في المستند كله.",
+                "en": "The date takes one form across the document."
+          },
+          {
+                "ar": "(الاختصارات) بتتعرف أول مرة تظهر.",
+                "en": "An abbreviation is defined the first time it appears."
+          },
+          {
+                "ar": "(الفقرة) بتبدأ بجملة موضوعية توضح فكرتها.",
+                "en": "A paragraph opens with a topic sentence."
+          },
+          {
+                "ar": "(الفقرة) الواحدة لفكرة واحدة.",
+                "en": "One paragraph, one idea."
+          },
+          {
+                "ar": "(المسافات) بين الفقرات أوضح من المسافة البادئة.",
+                "en": "Space between paragraphs reads cleaner than an indent."
+          },
+          {
+                "ar": "(العنوان) مش بيتنقط في آخره.",
+                "en": "A heading does not end with a full stop."
+          },
+          {
+                "ar": "(الفاصلة) العربية «،» بتفصل الجمل القصيرة.",
+                "en": "The Arabic comma separates short clauses."
+          },
+          {
+                "ar": "(الفاصلة المنقوطة) «؛» بتفصل جملتين مرتبطتين.",
+                "en": "The Arabic semicolon joins two related clauses."
+          },
+          {
+                "ar": "(التشكيل) بيستخدم للتوضيح في الكلمات الملتبسة بس.",
+                "en": "Diacritics are used to clarify ambiguous words only."
+          },
+          {
+                "ar": "(المراجعة) اللغوية قبل التسليم بتكشف الأخطاء الصغيرة.",
+                "en": "A language check before handover catches the small slips."
+          },
+          {
+                "ar": "(القراءة) بصوت عالي بتكشف الجمل المتكسرة.",
+                "en": "Reading aloud exposes broken sentences."
+          },
+          {
+                "ar": "(القارئ) التاني بيكشف اللي إنت متعوده.",
+                "en": "A second reader catches what you have stopped seeing."
+          },
+          {
+                "ar": "(التسليم) بيشمل الملف الأصلي والـ PDF.",
+                "en": "Handover includes the source file and the PDF."
+          },
+          {
+                "ar": "(الاسم) على الملف بيسهل الرجوع له.",
+                "en": "A clear file name makes it findable later."
+          },
+          {
+                "ar": "(المستند) النهائي بيتأرشف في مجلد السنة.",
+                "en": "The final document is archived in the year's folder."
+          },
+          {
+                "ar": "(التعليقات) بتتشال قبل التسليم النهائي.",
+                "en": "Comments come out before the final handover."
+          },
+          {
+                "ar": "(التغييرات) المتتبعة بتتقبل قبل الطباعة.",
+                "en": "Tracked changes are accepted before printing."
+          },
+          {
+                "ar": "(الحفظ) المتكرر بيحمي من الفقد.",
+                "en": "Saving often protects against loss."
+          },
+          {
+                "ar": "(النسخة) الاحتياطية ضرورية قبل أي تعديل كبير.",
+                "en": "A backup is essential before a big edit."
+          },
+          {
+                "ar": "(المجلد) المنظم بيسهل الشغل الجماعي.",
+                "en": "An organised folder makes shared work easier."
+          },
+          {
+                "ar": "(الصلاحيات) بتتظبط حسب الدور مش حسب الشخص.",
+                "en": "Permissions follow the role, not the person."
+          },
+          {
+                "ar": "(المشاركة) برابط بتحدد صلاحية القراءة أو التعديل.",
+                "en": "Sharing by link sets read or edit permission."
+          },
+          {
+                "ar": "(الرابط) اللي بيسمح بالتعديل بيتشال بعد انتهاء المراجعة.",
+                "en": "An edit link is withdrawn once the review ends."
+          },
+          {
+                "ar": "(النسخة) المشتركة بتتقفل بعد الاعتماد.",
+                "en": "The shared copy is locked once it is approved."
+          },
+          {
+                "ar": "(الاعتماد) بيتوثق في سجل أو بريد.",
+                "en": "Approval is recorded in a log or an email."
+          },
+          {
+                "ar": "(التغيير) بعد الاعتماد بيحتاج اعتماد جديد.",
+                "en": "A change after approval needs approval again."
+          },
+          {
+                "ar": "(السجل) بيسهل تتبع مين وافق وامتى.",
+                "en": "The log shows who approved and when."
+          },
+          {
+                "ar": "(الأرشفة) بتحفظ الملفات القديمة من الضياع.",
+                "en": "Archiving keeps old files from being lost."
+          },
+          {
+                "ar": "(الاحتفاظ) بالبيانات له مدة حسب سياسة المركز.",
+                "en": "Data retention follows the centre's policy."
+          },
+          {
+                "ar": "(الخصوصية) في بيانات الطلاب مهمة وبتتحمي.",
+                "en": "Student data is private and is protected."
+          },
+          {
+                "ar": "(المشاركة) الخارجية بتحتاج موافقة.",
+                "en": "Sharing outside needs approval."
+          },
+          {
+                "ar": "(الوقت) المخصص للمراجعة جزء من الخطة.",
+                "en": "Review time is part of the plan."
+          },
+          {
+                "ar": "(التسليم) قبل الميعاد بيدي مساحة للمراجعة.",
+                "en": "Delivering early leaves room for review."
+          },
+          {
+                "ar": "(الملف) اللي اتسلم بيتوثق في سجل التسليم.",
+                "en": "A delivered file is recorded in the handover log."
+          },
+          {
+                "ar": "(الملاحظات) من العميل بتتوثق وبتتنفذ.",
+                "en": "The client's notes are recorded and acted on."
+          },
+          {
+                "ar": "(النسخة) اللي بتتسلم هي اللي اتراجعت.",
+                "en": "The copy delivered is the one that was checked."
+          },
+          {
+                "ar": "(الختم) والتوقيع بيتحطوا في الآخر.",
+                "en": "Stamp and signature go on last."
+          },
+          {
+                "ar": "(المسح) الضوئي بعد التوقيع بيحفظ نسخة رقمية موقعة.",
+                "en": "Scanning after signing keeps a signed digital copy."
+          },
+          {
+                "ar": "(النسخ) الاحتياطية بتتراجع كل شهر.",
+                "en": "Backups are checked monthly."
+          },
+          {
+                "ar": "(التوثيق) بيسهل الشغل لو الشخص مش موجود.",
+                "en": "Documentation keeps work moving when a person is away."
+          },
+          {
+                "ar": "(الإجراءات) المكتوبة بتوفر وقت التدريب.",
+                "en": "Written steps save training time."
+          },
+          {
+                "ar": "(القوالب) الجاهزة بتسرّع الشغل المتكرر.",
+                "en": "Ready templates speed up repeated work."
+          },
+          {
+                "ar": "(القالب) بيتحدث لما الإجراء يتغير.",
+                "en": "The template is updated when the process changes."
+          },
+          {
+                "ar": "(المراجعة) المزدوجة بتقلل الأخطاء في المستندات الرسمية.",
+                "en": "A double review cuts errors in official documents."
+          },
+          {
+                "ar": "(الملف) بيتفتح على جهاز تاني للتأكد من الخطوط.",
+                "en": "The file is opened on another machine to check the fonts."
+          },
+          {
+                "ar": "(الطباعة) التجريبية بتكشف مشاكل التنسيق قبل الطباعة الكبيرة.",
+                "en": "A trial print exposes layout problems before a big run."
+          },
+          {
+                "ar": "(الورق) المستعمل بيتحط في السلة المخصصة.",
+                "en": "Used paper goes in the right bin."
+          },
+          {
+                "ar": "(الملفات) القديمة بتتنقل لأرشيف بعد السنة.",
+                "en": "Old files move to the archive after the year."
+          }
+    ],
+    handover: [
+          {
+                "ar": "(المستند) بيتحفظ باسم واضح قبل أول تعديل كبير.",
+                "en": "Save under a clear name before the first big edit."
+          },
+          {
+                "ar": "(النسخة) التجريبية بتتميز بكلمة مسودة في الاسم.",
+                "en": "A trial copy carries the word draft in its name."
+          },
+          {
+                "ar": "(المراجعة) بتتم على نسخة واحدة مش على كذا نسخة متفرقة.",
+                "en": "Review happens on one copy, not several scattered ones."
+          },
+          {
+                "ar": "(الملاحظات) المكتوبة في التعليقات بتتقفل لما تتنفذ.",
+                "en": "A note in a comment is resolved once it is done."
+          },
+          {
+                "ar": "(التغيير) الكبير بيتوثق في سجل مع السبب.",
+                "en": "A big change is logged with its reason."
+          },
+          {
+                "ar": "(الملف) اللي فيه صور كتير بيتحفظ مضغوط قبل الإرسال.",
+                "en": "A file with many pictures is compressed before sending."
+          },
+          {
+                "ar": "(الخط) الافتراضي للمركز بيتظبط في القالب مش في كل مستند.",
+                "en": "The centre's default type is set in the template, not per document."
+          },
+          {
+                "ar": "(الترويسة) فيها اسم المركز ورقم الهاتف.",
+                "en": "The header carries the centre's name and phone number."
+          },
+          {
+                "ar": "(التذييل) فيه رقم الصفحة والتاريخ.",
+                "en": "The footer carries the page number and the date."
+          },
+          {
+                "ar": "(الغلاف) فيه عنوان المستند واسم صاحبه والتاريخ.",
+                "en": "The cover carries the title, its owner and the date."
+          },
+          {
+                "ar": "(الفهرس) بيتولد من العناوين ومش بيتكتب بالإيد.",
+                "en": "The contents page is generated from the headings, not typed."
+          },
+          {
+                "ar": "(الأرقام) في المستند بتتظبط بتنسيق واحد.",
+                "en": "Figures in a document use one format."
+          },
+          {
+                "ar": "(الوحدات) بتتكتب في العنوان أو جنب الرقم.",
+                "en": "Units go in the header or beside the number."
+          },
+          {
+                "ar": "(المصدر) تحت الجدول أو الرسم.",
+                "en": "The source goes under the table or figure."
+          },
+          {
+                "ar": "(الملاحظات) السفلية بترقّم تلقائي وبتتحدث لوحدها.",
+                "en": "Footnotes number and update themselves."
+          },
+          {
+                "ar": "(الاختصار) بيتعرف أول مرة وبيتستخدم بعده.",
+                "en": "An abbreviation is defined once and used after that."
+          },
+          {
+                "ar": "(الملف) النهائي بيتصدّر PDF وبيتبعت مع الأصلي.",
+                "en": "The final file is exported to PDF and sent with the source."
+          },
+          {
+                "ar": "(الاسم) على الملف بيتطابق مع السجل.",
+                "en": "The file name matches the log."
+          },
+          {
+                "ar": "(الأرشفة) بتحفظ نسخة في مجلد السنة.",
+                "en": "Archiving keeps a copy in the year's folder."
+          },
+          {
+                "ar": "(المراجعة) الأخيرة بتتم بعد الطباعة التجريبية.",
+                "en": "The last review comes after the trial print."
+          }
     ]
   },
   excel: {
