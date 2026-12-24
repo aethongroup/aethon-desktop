@@ -253,6 +253,19 @@ jobs:
           # where they are measured, not re-derived later: a second reading of the site would describe the
           # page as it is at publish time rather than the page that went into these bytes.
           printf 'shell_stamp=%s\npack_tag=%s\n' "$SHELL_STAMP" "$PACK" >> "$GITHUB_OUTPUT"
+          # THE DOCUMENT IS WRITTEN WHERE THE PAGE IS MEASURED, AND IT TRAVELS WITH THE ARTIFACT.
+          # It used to be written in the publish job from the installers job's outputs, and that shape only
+          # works when one run both builds and publishes. FORGE's cuts are two runs - one builds, one publishes
+          # the bytes that passed the run check - so on 2026-12-23 the publish job found no stamp, said
+          # "COULD-NOT-RUN: this run did not build", and forge-desktop-v1.0.59 published with no document at
+          # all: the exact state the document exists to prevent, arrived at by following the rule. out/ is what
+          # the artifact carries, so a carry publish now gets the document with the bytes it describes.
+          C='${{ matrix.name }}'
+          node tools/release/desk-identity.mjs --product forge --container "$C" \
+            --build "$SHELL_STAMP" --version "$VER" --commit "$GITHUB_SHA" --harness-commit "$GITHUB_SHA" \
+            --payload "$PACK" --out "build-identity-$C.json" \
+            || { echo "FAIL: the identity document for $C could not be written"; exit 1; }
+          cat "build-identity-$C.json"
           printf '{"site":"%s","stamp":"%s","index_sha256":"%s","index_bytes":%s,"fetched_at":"%s"}\n' "$SITE" "$SHELL_STAMP" "$SHELL_SHA" "$SHELL_BYTES" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > work/app/BUILD-STAMP.json
           (cd work && npm install)
           node -e "const f='work/package.json';const j=JSON.parse(require('fs').readFileSync(f,'utf8'));j.version=process.env.VER;j.homepage='https://github.com/aethongroup/aethon-desktop';j.author={name:'DATUM',email:'hello@aethongroup.pages.dev'};j.build.linux.maintainer='DATUM <hello@aethongroup.pages.dev>';require('fs').writeFileSync(f,JSON.stringify(j,null,2));console.log('packaging version '+j.version)"
@@ -468,7 +481,12 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: forge2-${{ matrix.name }}
-          path: out/*
+          # The identity document is part of what this leg measured, so it is part of what the leg hands on.
+          # A carry publish downloads these artifacts and nothing else, and a document left outside them is a
+          # document that exists only in the run that will be garbage-collected.
+          path: |
+            out/*
+            build-identity-*.json
           compression-level: 0
           retention-days: 3
   publish:
@@ -729,29 +747,45 @@ jobs:
         run: |
           set -uo pipefail
           TAG="forge-desktop-v$VER"
-          STAMP='${{ needs.installers.outputs.shell_stamp }}'
-          PACK='${{ needs.installers.outputs.pack_tag }}'
-          if [ -z "$STAMP" ]; then
-            echo "COULD-NOT-RUN: this run did not build, so the page it wrapped is not known here and no identity document was written. That is a fact about this path, not about the release."
-            exit 0
-          fi
+          RID='${{ inputs.publish_artifact_run_id }}'
           HAVE=$(gh release view "$TAG" --repo ${{ github.repository }} --json assets --jq '[.assets[].name] | join(" ")')
-          wrote=0
+          wrote=0; missing=""
           for pair in "win:.exe" "linux:.AppImage"; do
             C=${pair%%:*}; PAT=${pair#*:}
             printf '%s' "$HAVE" | grep -q -- "$PAT" || continue
-            node tools/release/desk-identity.mjs --product forge --container "$C" \
-              --build "$STAMP" --version "$VER" --commit "$GITHUB_SHA" --payload "$PACK" \
-              --out "build-identity-$C.json" || { echo "FAIL: the identity document for $C could not be written"; exit 1; }
+            # The document arrives with the artifact the leg measured, so it describes these bytes whether
+            # this run built them or carried them from the run that did. Nothing is re-derived here: a second
+            # reading of the site would describe the page as it is now, not the page inside these bytes.
+            if [ ! -f "out/build-identity-$C.json" ]; then missing="$missing $C"; continue; fi
+            cp "out/build-identity-$C.json" .
             bash tools/release/publish-release-asset.sh "$TAG" "build-identity-$C.json" \
               || { echo "FAIL: build-identity-$C.json could not be attached to $TAG"; exit 1; }
             gh release view "$TAG" --repo ${{ github.repository }} --json assets --jq '.assets[].name' \
               | grep -qx "build-identity-$C.json" \
               || { echo "FAIL: build-identity-$C.json is not on the release after the upload"; exit 1; }
-            echo "identity document on the release: build-identity-$C.json (page build $STAMP, pack ${PACK:-unstated})"
+            echo "identity document on the release: build-identity-$C.json -> $(tr -d '\n' < "build-identity-$C.json")"
             wrote=$((wrote + 1))
           done
-          test "$wrote" -gt 0 || { echo "FAIL: $TAG carries neither a .exe nor an .AppImage, so no identity document could describe it"; exit 1; }
+          if [ -n "$missing" ]; then
+            if [ -z "$RID" ]; then
+              echo "FAIL: this run built these bytes and wrote no identity document for:$missing, so the leg that measured the page did not hand one on"
+              exit 1
+            fi
+            # WHICH OF TWO FACTS THIS IS. A carried run from before the writer existed cannot produce one, and
+            # saying FAIL there would be reporting the writer's birthday as a defect in the release. A carried
+            # run whose own workflow DID carry the writer and still produced no document is the defect.
+            BSHA=$(gh api "repos/${{ github.repository }}/actions/runs/$RID" --jq .head_sha) \
+              || { echo "COULD-NOT-RUN: run $RID could not be read, so whether its workflow carried the writer was not measured"; exit 3; }
+            HAD=$(gh api "repos/${{ github.repository }}/contents/.github/workflows/forge-desktop2.yml?ref=$BSHA" --jq .content 2>/dev/null | base64 -d | grep -c 'desk-identity.mjs' || true)
+            if [ "${HAD:-0}" -gt 0 ]; then
+              echo "FAIL: run $RID ($BSHA) carries the writer in the workflow it ran, and its artifacts carry no identity document for:$missing - so the document is not being written where the page is measured"
+              exit 1
+            fi
+            echo "COULD-NOT-RUN: run $RID ($BSHA) predates the writer in forge-desktop2.yml, so its artifacts carry no identity document and none can be written in this run. That is a fact about that run, not about these bytes; the next cut that builds carries one."
+          fi
+          if [ "$wrote" -eq 0 ] && [ -z "$missing" ]; then
+            echo "FAIL: $TAG carries neither a .exe nor an .AppImage, so no identity document could describe it"; exit 1
+          fi
 
       - name: Say in the release body what these bytes are and where they came from
         # This path uploads with --clobber, so a body written by an earlier run would survive a replacement and
