@@ -212,7 +212,7 @@ device_ready() {
     note "the device is out of its lock screen after $i attempt(s)"
     return 0
   done
-  fail "the lock screen was still up after five unlocks, so nothing measured after this is the app"
+  fail "the lock screen was still up after five unlocks, so what this step exists to measure was not measured: the app coming up from an unlocked phone. Steps that run later measure their own subject, and this sentence is not a verdict on them"
 }
 clear_system_hint() {
   local i out

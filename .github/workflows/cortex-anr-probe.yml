@@ -33,7 +33,13 @@ permissions:
   contents: read
   actions: read
 concurrency:
-  group: cortex-anr-probe-${{ github.sha }}
+  # KEYED ON THE GPU MODE, NOT ON THE COMMIT ALONE. Measured 2026-12-24: dispatching the two modes back to back
+  # cancelled the first - swiftshader_indirect was cancelled at 14:56:40 by the angle_indirect dispatch four
+  # seconds later, because the group was the commit and both questions share it. The two modes are two
+  # questions about the same APK (software renderer versus hardware), and the answer is only worth anything
+  # with both: ANR in both modes is the app, ANR only on software is the renderer. Two runs of the SAME mode
+  # still cancel, because that is a re-ask of one question.
+  group: cortex-anr-probe-${{ github.sha }}-${{ inputs.gpu }}
   cancel-in-progress: true
 jobs:
   anr:

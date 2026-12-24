@@ -133,7 +133,8 @@ done
 
 if [ "$ready" != "1" ]; then
   cp "$DUMP" "$LOCKED_DUMP" 2>/dev/null || true
-  echo "FAIL: the lock screen was still up after $ATTEMPTS unlocks, so nothing measured after this is the app"
+  echo "FAIL: the lock screen was still up after $ATTEMPTS unlocks, so what this step exists to measure was not measured: "
+  echo "      the app coming up from an unlocked phone. Steps that run later measure their own subject, and this sentence is not a verdict on them."
   echo "  the dump from the last attempt is $LOCKED_DUMP, and the lines that read as locked are:"
   grep -oiE 'swipe up to unlock|slide up to unlock|enter pin|enter pattern|draw pattern|try again' "$DUMP" 2>/dev/null | sort -u | sed 's/^/    /' || true
   echo "  what the emulator said at each attempt is $STATE:"
