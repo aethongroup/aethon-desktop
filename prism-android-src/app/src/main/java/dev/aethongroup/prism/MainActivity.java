@@ -108,6 +108,13 @@ public class MainActivity extends Activity {
         }
 
         web = new WebView(this);
+
+        /* THE PAGE'S OWN NODES, ASKED FOR. A WebView exposes its page to the accessibility tree only when it is
+           asked to; on the default the dump of this app carries one WebView node and no text at all (measured
+           2026-12-23 on CORTEX, run 51389705804: six nodes, every one of them shell), so uiautomator cannot find
+           a control on the glass and a screen reader has the same empty page. This is the one setting behind both,
+           and it is the app's, not the gate's. */
+        web.setImportantForAccessibility(android.view.View.IMPORTANT_FOR_ACCESSIBILITY_YES);
         /* Transparent, so the window behind it keeps drawing the mark until the page paints. With the
            WebView opaque and the root view a flat fill, the mark vanished the moment the WebView was
            attached and came back only when the page painted: measured 0 mark pixels at 578 and 1358 ms

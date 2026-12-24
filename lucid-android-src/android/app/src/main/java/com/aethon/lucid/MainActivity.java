@@ -116,6 +116,14 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(com.aethon.capacitor.update.LucidUpdatePlugin.class);
 
         super.onCreate(savedInstanceState);
+        /* THE PAGE'S OWN NODES, ASKED FOR. Capacitor builds the WebView, so the app asks after the bridge exists:
+           a WebView exposes its page to the accessibility tree only when it is asked to, and on the default the
+           dump carries one WebView node and no text at all (measured 2026-12-23 on CORTEX, run 51389705804: six
+           nodes, every one of them shell), so uiautomator cannot find a control on the glass and a screen reader
+           has the same empty page. This is the one setting behind both, and it is the app's, not the gate's. */
+        if (getBridge() != null && getBridge().getWebView() != null) {
+            getBridge().getWebView().setImportantForAccessibility(android.view.View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+        }
         /* The gate's console probe: --ez aethon_console_probe true makes the wrapper call
            console.log inside the page's own JS context, so the line that must arrive under
            Capacitor/Console is one this launch produced. Inert unless the extra is set. */

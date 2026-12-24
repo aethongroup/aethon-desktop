@@ -66,6 +66,13 @@ final class ClassroomScreen implements NativeRoot.Screen {
         r.headSub(col, root.t("المحتوى بالعربي","The lessons are in Arabic"));
 
         web = new WebView(r.act);
+
+        /* THE PAGE'S OWN NODES, ASKED FOR. A WebView exposes its page to the accessibility tree only when it is
+           asked to; on the default the dump of this app carries one WebView node and no text at all (measured
+           2026-12-23 on CORTEX, run 51389705804: six nodes, every one of them shell), so uiautomator cannot find
+           a control on the glass and a screen reader has the same empty page. This is the one setting behind both,
+           and it is the app's, not the gate's. */
+        web.setImportantForAccessibility(android.view.View.IMPORTANT_FOR_ACCESSIBILITY_YES);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
