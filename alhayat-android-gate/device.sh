@@ -389,16 +389,18 @@ if printf '%s' "$ROOM1" | grep -qiE 'your name|اسمك'; then
     # The server's answer is not on the screen the instant the tap lands. The pass read it too early on
     # 24 December and took the cautious branch on a screen that had not spoken yet, so it reads the
     # screen until it says something it can act on, and the frame it keeps is the one it decided on.
+    # The server's answer took longer than ten seconds on 24 December: the screen was still blank when the poll
+    # gave up and the message appeared only after the fallback taps. Eight reads three seconds apart.
     SIGNIN_TRY=1
     while : ; do
-      sleep 2
+      sleep 3
       shot 03d-after-dialog
       ocr 03d-after-dialog
       if grep -qE 'Connected|main\.py|Run' "ev/03d-after-dialog.txt" 2>/dev/null; then break; fi
       if grep -qiE 'no account with that name|لا يوجد حساب' "ev/03d-after-dialog.txt" 2>/dev/null; then break; fi
-      if [ "$SIGNIN_TRY" -ge 5 ]; then break; fi
+      if [ "$SIGNIN_TRY" -ge 8 ]; then break; fi
       SIGNIN_TRY=$((SIGNIN_TRY+1))
-      note "the screen has not answered the sign-in yet (read $SIGNIN_TRY of 5); reading it again"
+      note "the screen has not answered the sign-in yet (read $SIGNIN_TRY of 8); reading it again"
     done
     if grep -qE 'Connected|main\.py|Run' "ev/03d-after-dialog.txt" 2>/dev/null; then
       MOVED=1; cp ev/03d-after-dialog.png ev/03-room.png; cp ev/03d-after-dialog.txt ev/03-room.txt
