@@ -134,6 +134,7 @@ jobs:
       contents: read
     outputs:
       deploy: ${{ steps.decide.outputs.deploy }}
+      gates_only: ${{ steps.decide.outputs.gates_only }}
       reason: ${{ steps.decide.outputs.reason }}
     steps:
       - uses: actions/checkout@v4
@@ -189,15 +190,26 @@ jobs:
               # promised a build they cannot download. Do not restore this check.
               echo "only the version label moved: deploying, because the chain is deploy, then payload, then APK, and the feed holds the previous APK until the new release exists"
             else
+            elif printf '%s\n' "$CHANGED" | grep -qE '^(tools/release/|tools/i18n/|tools/[^/]+\.py$|tests/|\.github/workflows/)'; then
+              # A TOOLING COMMIT RUNS THE GATES AND STOPS. It changed a check, not a version of anything,
+              # so it must run the same gates a deploy runs - a change to a gate that never runs is the
+              # defect this filter exists to prevent - and it must publish nothing: no deploy, no feed,
+              # no router. The deploy job below is the same job, in the same order, from the same steps;
+              # it stops before Deploy rather than duplicating them, because a copy of a gate is a gate
+              # that can disagree with the original.
+              echo "gates_only=yes" >> "$GITHUB_OUTPUT"
+              echo "reason=a tooling change: the gates run and nothing is published: $(printf '%s' "$CHANGED" | tr '\n' ' ' | cut -c1-300)" >> "$GITHUB_OUTPUT"
+              echo "GATES ONLY: the push changed tooling, not what the site serves"
               no "nothing the site serves changed; the push touched only: $(printf '%s' "$CHANGED" | tr '\n' ' ' | cut -c1-300)"
             fi
           fi
   deploy:
     needs: [scope]
-    if: needs.scope.outputs.deploy == 'yes'
+    if: needs.scope.outputs.deploy == 'yes' || needs.scope.outputs.gates_only == 'yes'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
+      GATES_ONLY: ${{ needs.scope.outputs.gates_only == 'yes' && '1' || '0' }}
       # The event is where "not a preview" belongs: a dispatch always carries inputs.preview (it has a
       # default), and a push carries no inputs at all - so an empty value here means a push, and a push
       # deploys production. Saying that once, here, is what lets every step below read $PREVIEW as a
@@ -226,7 +238,7 @@ jobs:
         # This job reads the secret and refuses when it is empty; the guard is the same refusal in one
         # place, and it leaves the marker the assertion at the end of this job asks for. Both are in this
         # job because a marker does not cross a job boundary.
-        if: env.ALREADY_COVERED != '1'
+        if: env.ALREADY_COVERED != '1' && env.GATES_ONLY != '1'
         shell: bash
         env:
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
@@ -651,7 +663,7 @@ jobs:
           esac
 
       - name: What the site served before this deploy, so the read-back can name what changed
-        if: env.ALREADY_COVERED != '1' && env.PREVIEW != '1'
+        if: env.ALREADY_COVERED != '1' && env.GATES_ONLY != '1' && env.PREVIEW != '1'
         shell: bash
         # The read-back at the end compares the files whose content changed. That set is the difference
         # between what the host served before this deploy and the tree this run publishes; after the deploy
@@ -673,7 +685,7 @@ jobs:
 
       - name: Deploy
         id: deploy
-        if: env.ALREADY_COVERED != '1'
+        if: env.ALREADY_COVERED != '1' && env.GATES_ONLY != '1'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
         run: |
@@ -700,7 +712,7 @@ jobs:
           echo "deployed $BRANCH; the steps below read $SITE"
 
       - name: The deployed site answers its API as data, not with the shell page
-        if: env.ALREADY_COVERED != '1'
+        if: env.ALREADY_COVERED != '1' && env.GATES_ONLY != '1'
         # A COULD-NOT-MEASURE MUST NOT TAKE THE REST OF THE DEPLOY WITH IT. Measured twice on 2026-12-22
         # (51193324311 at 23:04Z and 51148185932 at 19:23Z): the account answered no Pages Function at all,
         # this step said CANNOT MEASURE, named the control route as the alibi, and exited 3 - and because a
@@ -738,7 +750,7 @@ jobs:
           exit 0
 
       - name: Preview runs stop here, and say what they deployed
-        if: ${{ inputs.preview == '1' }}
+        if: ${{ inputs.preview == '1' && env.GATES_ONLY != '1' }}
         run: |
           set -e
           test -n "$SITE" || { echo "FAIL: no SITE, so this preview deployed somewhere unknown"; exit 1; }
@@ -748,7 +760,7 @@ jobs:
           echo "Every production URL below is this URL; every publish step refuses." >> "$GITHUB_STEP_SUMMARY"
 
       - name: The registered sign-in callback path answers with the app, not a 404
-        if: env.ALREADY_COVERED != '1'
+        if: env.ALREADY_COVERED != '1' && env.GATES_ONLY != '1'
         run: |
           set -e
           # The provider compares redirect_uri as an exact string, and the one registered for this client
@@ -777,7 +789,7 @@ jobs:
           echo "the 404 at /auth is gone: it answers 200 with the shell, and the shell loads the handler"
 
       - name: The API still answers as an API (no Functions bundle means the shell page answers /api/*)
-        if: env.ALREADY_COVERED != '1'
+        if: env.ALREADY_COVERED != '1' && env.GATES_ONLY != '1'
         # THE SAME STAND-DOWN AS THE STEP ABOVE, for the same two runs (51193324311, 51148185932). This is
         # the second of the job's two API measurements and it was behind the same wall: exiting 3 skipped the
         # publish, the router ask and the record. The known-bad half stays a hard failure - a check that
@@ -809,7 +821,7 @@ jobs:
           exit 0
 
       - name: Prove it against the change itself
-        if: env.ALREADY_COVERED != '1'
+        if: env.ALREADY_COVERED != '1' && env.GATES_ONLY != '1'
         env:
           EXPECT_ABSENT: ${{ inputs.expect_absent || 'none' }}
           EXPECT_PRESENT: ${{ inputs.expect_present || 'none' }}
@@ -901,13 +913,13 @@ jobs:
         # it leaves lives in this job's $RUNNER_TEMP: a call in another job cannot be seen by the
         # assertion at the end of this one, and a call in a job that reads no secret is a read that
         # exists only to satisfy a check.
-        if: env.ALREADY_COVERED != '1'
+        if: env.ALREADY_COVERED != '1' && env.GATES_ONLY != '1'
         shell: bash
         env:
           RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why "deploying, which needs the token that can write the release"
       - name: Publish this build as the web download the router serves
-        if: env.ALREADY_COVERED != '1'
+        if: env.ALREADY_COVERED != '1' && env.GATES_ONLY != '1'
         # A feed row that follows the site only when somebody remembers to run a script by hand is the same
         # failure as a version that only updates when somebody types it: on 9 Dec the row still named v865
         # while the site served v866. The deploy publishes its own build, and the script proves it through
@@ -1007,7 +1019,7 @@ jobs:
           echo "the publisher's log names tag '${PUBLISHED_TAG:-nothing}'"
 
       - name: Ask the router to regenerate, wait for it, then ask the feed
-        if: env.ALREADY_COVERED != '1'
+        if: env.ALREADY_COVERED != '1' && env.GATES_ONLY != '1'
         # The static feed is what /dl/<product>/<os> and version/<product>/<os>.json serve, and it only
         # moves when something regenerates it. `release: published` does not: this release is cut with
         # GITHUB_TOKEN, and GitHub starts no workflow run for an event a GITHUB_TOKEN causes, so
@@ -1125,7 +1137,7 @@ jobs:
           fi
 
       - name: The router resolves this build, once it has caught up (unmeasured is not a failure)
-        if: env.ALREADY_COVERED != '1'
+        if: env.ALREADY_COVERED != '1' && env.GATES_ONLY != '1'
         # Run 48359108270 is why this is not the publish step's last line. The paired tag
         # lucid-web-vfb7d905-s72227a6 was created and both assets uploaded correctly, and the check
         # failed on /latest because the worker still answered with the tag before it - the publish was
@@ -1171,7 +1183,7 @@ jobs:
           fi
 
       - name: The old handler path points at the canonical handler, not at a copy        # The file is deleted from the tree, but the edge kept answering 200 with the 11 KB handler for a
-        if: env.ALREADY_COVERED != '1'
+        if: env.ALREADY_COVERED != '1' && env.GATES_ONLY != '1'
         # path with no file behind it. _redirects now sends that path to the canonical handler on datumhq.
         # This step is the experiment and the proof at once: a 302 to the canonical URL passes, and the
         # cached object winning instead of the rule fails the run with the status it actually answered.
@@ -1193,7 +1205,7 @@ jobs:
           test "$body_bytes" -lt 400 || { echo "FAIL: the path answered $body_bytes bytes of body, so something is still published there"; exit 1; }
 
       - name: The page, the app build and the service worker cache name the same build
-        if: env.ALREADY_COVERED != '1'
+        if: env.ALREADY_COVERED != '1' && env.GATES_ONLY != '1'
         # tools/release/build-stamp-gate.mjs has existed since the day LUCID's page carried <meta
         # name="lucid-build" content="v823"> beside <meta name="build" content="v774"> and every gate that read
         # lucid-build said the site was current. Nothing ran it, so a gate that existed was the same as no
@@ -1201,7 +1213,7 @@ jobs:
         # cannot see.
         run: node tools/release/build-stamp-gate.mjs --base https://lucid-aethon.pages.dev
       - name: Every entry in the service worker's precache list answers 2xx, and the check can see a redirect
-        if: env.ALREADY_COVERED != '1'
+        if: env.ALREADY_COVERED != '1' && env.GATES_ONLY != '1'
         # cache.addAll() rejects on any entry that does not come back as a usable response, and one
         # redirecting path fails the whole install: the worker never activates and the previous worker keeps
         # serving and writing its own cache. Every deploy looked correct on the server and nothing was ever
@@ -1220,7 +1232,7 @@ jobs:
           bash tools/release/gate-exit.sh "LUCID's precache list" "$RC" /tmp/precache.txt
 
       - name: The shared version read-back
-        if: env.ALREADY_COVERED != '1'
+        if: env.ALREADY_COVERED != '1' && env.GATES_ONLY != '1'
         # LUCID already writes version.json from the derivation (build from build-id.py, version from the desk
         # package, commit, generated and id_def), and the site gate below compares the served document byte for
         # byte. This is the other half in the shared words: tools/release/assert-live-version.sh says whether
@@ -1241,7 +1253,7 @@ jobs:
           [ "$VRC" = "0" ] || { echo "FAIL: the shared version read-back did not verify $SITE (exit $VRC: 0 verified, 1 disagrees, 3 could not measure); its own sentence is above"; exit 1; }
 
       - name: The site read back, including its backend
-        if: env.ALREADY_COVERED != '1'
+        if: env.ALREADY_COVERED != '1' && env.GATES_ONLY != '1'
         # A Pages deploy uploads what is in the directory, so a deploy that leaves the Functions behind
         # turns every /api/* route into the app page with a 200 - the TTS and every model call go
         # through the worker here, so that failure would look like a broken voice rather than a broken
@@ -1270,7 +1282,7 @@ jobs:
             --document lucid-web/index.html --stamp-meta
 
       - name: The voice, measured, with the tail in the gate
-        if: env.ALREADY_COVERED != '1' && inputs.tts_gate == '1'
+        if: env.ALREADY_COVERED != '1' && env.GATES_ONLY != '1' && inputs.tts_gate == '1'
         # A gate that records only the median passes while one request in twenty takes twelve seconds,
         # and that is the request the person remembers. This one asserts the median AND the worst case,
         # and records which model answered each sample, because the slow sample in the first run was
@@ -1300,7 +1312,7 @@ jobs:
       # environment, so the host records this run's commit. alhayat's record takes its site tree's
       # commit instead because its host names bench-alhayat's.
       - name: Record it, so provenance can trace this surface to this run
-        if: always() && env.ALREADY_COVERED != '1' && inputs.preview != '1' && steps.deploy.outcome == 'success'
+        if: always() && env.ALREADY_COVERED != '1' && env.GATES_ONLY != '1' && inputs.preview != '1' && steps.deploy.outcome == 'success'
         # THE RECORD FOLLOWS THE DEPLOY, NOT THE MEASUREMENTS. A measurement that could not be taken (the
         # account answering no Pages Function, say) used to skip this step, so a deploy that really happened
         # left no line saying it did - and the next reader had a run marked failure and no record to set
@@ -1321,7 +1333,7 @@ jobs:
         id: rec
 
       - name: Commit the line
-        if: always() && env.ALREADY_COVERED != '1' && inputs.preview != '1' && steps.deploy.outcome == 'success' && steps.rec.outcome == 'success'
+        if: always() && env.ALREADY_COVERED != '1' && env.GATES_ONLY != '1' && inputs.preview != '1' && steps.deploy.outcome == 'success' && steps.rec.outcome == 'success'
         shell: bash
         run: |
           set -euo pipefail
@@ -1333,7 +1345,7 @@ jobs:
       - name: Every secret this run needed was read through the guard
         # Same condition as the two guarded reads above: on a run where the deploy was already covered the
         # reads are skipped, and an `always()` assertion then asks for a marker nothing could have left.
-        if: always() && env.ALREADY_COVERED != '1'
+        if: always() && env.ALREADY_COVERED != '1' && env.GATES_ONLY != '1'
         # The half that survives the next workflow: a run that never called the guard cannot report
         # success, because this step asks for the marker the guard leaves and exits 3 without it.
         #
@@ -1353,7 +1365,7 @@ jobs:
           bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN
       - name: Every secret this job needed was read through the guard
         shell: bash
-        if: always() && env.ALREADY_COVERED != '1'
+        if: always() && env.ALREADY_COVERED != '1' && env.GATES_ONLY != '1'
         run: |
           set -uo pipefail
           if [ "${{ steps.guard_cf.outcome }}" = "skipped" ]; then
@@ -1368,7 +1380,7 @@ jobs:
         # publish, the router ask and the record run on a deploy whose API could not be measured - and this
         # step is what stops that from being a pass. 0 is measured; 3 is could-not-run and ends the run on 3
         # with the sentence naming what was not measured; anything else is the fail-open class and ends it red.
-        if: always() && env.ALREADY_COVERED != '1'
+        if: always() && env.ALREADY_COVERED != '1' && env.GATES_ONLY != '1'
         run: |
           set -uo pipefail
           f="${RUNNER_TEMP:-/tmp}/lucid-deploy-measurements.txt"
@@ -1397,6 +1409,14 @@ jobs:
           fi
           echo "the deployed site answered its API as data, measured by every step that asked"
 
+      - name: This run was the gates, not a deploy - and it says so
+        if: always() && env.GATES_ONLY == '1'
+        run: |
+          set -e
+          SENTENCE="GATES ONLY: this run ran the deploy's gates, in the deploy's own order, and stopped before Deploy. Nothing was published, no build was stamped, the feed was not regenerated and the router was not asked. A green here says the gates hold on this tree; it does not say any version shipped."
+          echo "$SENTENCE"
+          echo "$SENTENCE" >> "$GITHUB_STEP_SUMMARY"
+
       - name: The files this deploy changed are the bytes the host serves
         timeout-minutes: 12
         # Every other proof in this workflow reads a document the deploy wrote about itself, or one document
@@ -1408,7 +1428,7 @@ jobs:
         # have already happened by the time it speaks, so a red here is a report about the host and cannot
         # block or revert anything live. Exit codes go through gate-exit.sh so a could-not-measure keeps its
         # own sentence rather than arriving as a bare red, and "nothing to compare" is a named 4.
-        if: always() && env.ALREADY_COVERED != '1' && env.PREVIEW != '1'
+        if: always() && env.ALREADY_COVERED != '1' && env.GATES_ONLY != '1' && env.PREVIEW != '1'
         shell: bash
         run: |
           set -uo pipefail
