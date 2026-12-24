@@ -103,14 +103,34 @@ function documentDoorBound(doc) {
 }
 /* The one place this file talks to the document's origin. Conditional, bounded, and it reports why it
    failed instead of returning null: a document outage and a gap in the document are different answers. */
+/* ONE ORIGIN READ AT A TIME PER ISOLATE.
+
+   A cold location with traffic arriving in a burst has nothing to coalesce on: every request that finds no
+   copy starts its own fetch of the same 152 KB document from the same origin, and they all wait on it. On
+   2026-12-24 the walk put hundreds of distinct /version paths through single locations inside a minute, and
+   a stampede is what that looks like from the origin's side even after the cache-bypass was fixed.
+
+   So one in-flight read is shared by every concurrent request in this isolate, and the next request after it
+   settles starts a new one. The gate is deliberately on the fetch and not on the cache read: requests that
+   already hold a confirmed copy never reach here at all. */
+var DOC_INFLIGHT = null;
 function fetchDocument(env, key, cache, meta, held) {
+  if (DOC_INFLIGHT) return DOC_INFLIGHT;
+  var run = fetchDocumentOnce(env, key, cache, meta, held);
+  DOC_INFLIGHT = run.then(
+    function (r) { DOC_INFLIGHT = null; return r; },
+    function (e) { DOC_INFLIGHT = null; throw e; }
+  );
+  return DOC_INFLIGHT;
+}
+function fetchDocumentOnce(env, key, cache, meta, held) {
   var headers = { "user-agent": "datum-dl-router" };
   if (meta && meta.etag) headers["if-none-match"] = meta.etag;
   return fetch(DOC_ORIGIN + "/versions.json", { headers: headers, signal: AbortSignal.timeout(DOC_FETCH_TIMEOUT_MS) }).then(function (r) {
     if (r.status === 304) {
       /* A 304 against a copy this location no longer holds would leave nothing to answer with, so the
          etag is dropped and the document asked for again in full. */
-      if (!held) return fetchDocument(env, key, cache, {}, null);
+      if (!held) return fetchDocumentOnce(env, key, cache, {}, null);
       countDocumentRead(env, "not_modified");
       return writeDocMeta(cache, { fetched_at: Date.now(), etag: (meta && meta.etag) || null, door_bound_ms: documentDoorBound(held) }).then(function () {
         return { ok: true, doc: held, revalidated: true, confirmed_ms_ago: 0 };

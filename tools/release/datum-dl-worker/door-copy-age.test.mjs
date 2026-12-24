@@ -55,7 +55,7 @@ function extract(name) {
 }
 
 const needed = ['documentRows', 'edgeCache', 'readDocMeta', 'writeDocMeta', 'readHeldDocument',
-                'countDocumentRead', 'documentDoorBound', 'fetchDocument'];
+                'countDocumentRead', 'documentDoorBound', 'fetchDocument', 'fetchDocumentOnce'];
 for (const fn of needed) {
   if (!extract(fn)) { console.log(`COULD-NOT-MEASURE the worker source has no ${fn}(), so the copy-age rule was not read`); process.exit(3); }
 }
@@ -80,7 +80,9 @@ ${extract('writeDocMeta')}
 ${extract('readHeldDocument')}
 ${extract('countDocumentRead')}
 ${extract('documentDoorBound')}
+var DOC_INFLIGHT = null;
 ${extract('fetchDocument')}
+${extract('fetchDocumentOnce')}
 ${extract('documentRows')}
 return { documentRows, DOC_KEY, DOC_META_KEY };
 `;
@@ -229,6 +231,15 @@ check('an origin that hangs is cut off at the ceiling instead of holding the req
   if (read.ok) return 'a hanging origin produced an answer';
   if (took > DOC_FETCH_TIMEOUT_MS + 1500) return `the read took ${took}ms against a ${DOC_FETCH_TIMEOUT_MS}ms ceiling`;
   if (!/did not answer within/.test(read.error || '')) return `the failure did not name the ceiling: ${read.error}`;
+  return null;
+});
+
+check('a burst of cold reads in one location makes one origin read, not one each', async () => {
+  const loc = makeLocation({ doc: null });
+  const reads = await Promise.all(Array.from({ length: 12 }, () => loc.read(false)));
+  if (loc.state.fetches !== 1) return `twelve concurrent cold reads asked the origin ${loc.state.fetches} time(s)`;
+  if (!reads.every((r) => r.ok)) return 'a read in the cold burst did not answer';
+  if (!reads.every((r) => r.doc && r.doc.generated)) return 'a read in the cold burst answered without the document';
   return null;
 });
 
