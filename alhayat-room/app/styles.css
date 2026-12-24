@@ -1995,8 +1995,8 @@ html[data-theme="light"] .sw2,html[data-theme="light"] .opt{
 .ref-topic .unit-h{margin:0 0 6px}
 .ref-item{padding:11px 0;border-top:1px solid var(--line-2)}
 .ref-topic .ref-item:first-of-type{border-top:0;padding-top:4px}
-.ref-item b{display:block;font-size:14px;line-height:1.8;font-weight:600;color:#fff;text-align:start}
-.ref-item small{display:block;font-size:12px;line-height:1.65;color:var(--txt-55);margin-top:2px;text-align:start;font-weight:400}
+.ref-item b{display:block;font-size:14px;line-height:1.8;font-weight:600;color:var(--txt)}
+.ref-item small{display:block;font-size:12px;line-height:1.65;color:var(--txt-70);margin-top:2px;font-weight:400}
 /* THE SECOND LINE BELONGS UNDER THE FIRST. Each line carries dir="auto", so an English line resolved
    itself to LTR and aligned to the page's left edge while the Arabic above it sat at the right - two
    columns of unrelated text, which is the "aligned to box edges" tell. The alignment follows the page,
