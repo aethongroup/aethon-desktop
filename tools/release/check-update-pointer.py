@@ -25,6 +25,7 @@ Usage:
 import argparse
 import hashlib
 import json
+from urllib.parse import quote
 import os
 import sys
 import urllib.request
@@ -53,10 +54,31 @@ def read_pointer(pointer, token):
     return json.loads(raw.decode('utf-8'))
 
 
+def release_by_tag(repo, tag, token):
+    """THE RELEASE THE POINTER NAMES, ASKED FOR BY ITS OWN TAG.
+
+    Measured 2026-12-24: the listing below stopped at five pages, and this repository publishes enough that
+    alhayat-android-v2.7.14 (published 2026-12-18T22:03:48Z, carrying AlHayat-2.7.14.apk and its sidecar)
+    was older than the window. The check then said the pointer named a build that does not exist, while the
+    pointer's own URL answered 200 with the sha256 it names. A false red on a true promise is worse than no
+    check: the next real one arrives into a channel that has learned to look away.
+
+    So the tag is asked for directly. One request, no page, no count, and nothing a later release can push
+    out of view."""
+    url = '%s/repos/%s/releases/tags/%s' % (API, repo, quote(tag, safe=''))
+    try:
+        return json.loads(fetch(url, token).decode('utf-8'))
+    except Exception:
+        return None
+
+
 def published_releases(repo, tag_prefix, token):
     out = []
     page = 1
-    while page <= 5:
+    # TWENTY PAGES, NOT FIVE, for the callers that still want a list: five pages is five hundred releases and
+    # this repository has passed eighteen hundred. The exact-tag read above is what the pointer check uses;
+    # this stays correct for anything that genuinely needs the history.
+    while page <= 20:
         url = '%s/repos/%s/releases?per_page=100&page=%d' % (API, repo, page)
         data = json.loads(fetch(url, token).decode('utf-8'))
         if not data:
@@ -171,6 +193,14 @@ def main(argv):
     except Exception as exc:
         print('NO CHECK: the releases of %s could not be listed: %s' % (args.repo, exc))
         return 2
+    if p_ver:
+        for candidate in (args.tag_prefix + p_ver, args.tag_prefix + 'v' + p_ver):
+            if not candidate or candidate == args.tag_prefix:
+                continue
+            rel = release_by_tag(args.repo, candidate, token)
+            if rel and not rel.get('draft'):
+                releases = [rel] + [r for r in releases if (r.get('tag_name') or '') != candidate]
+                break
     if not releases:
         # THE POINTER NAMES A BUILD THAT DOES NOT EXIST, and the sentence has to say so. It used to read
         # "there is nothing to compare the pointer against", which describes the checker's problem and not
