@@ -1,0 +1,13 @@
+{
+  "note": "A platform declared here is one that cannot build at all right now, so a product whose platforms are two numbers apart because of it is BLOCKED, not drifting. Every entry needs a platform, a reason and a since date: an entry with no reason is a silence and the gate refuses it. An entry goes STALE the moment that platform publishes a release dated after its since - the gate says so and treats the row as a disagreement again, so this can never become a permanent exemption.",
+  "blocked": [
+    {
+      "platform": "mac",
+      "reason": "mac builds have been blocked since 22 December on the GitHub Actions billing wall; clearing it is his to do",
+      "since": "2026-12-22",
+      "evidence": "mac release workflows have published nothing since 2026-12-22; the four products the parity gate names are all behind on their mac side",
+      "declared_by": "main",
+      "declared_at": "2026-12-24"
+    }
+  ]
+}

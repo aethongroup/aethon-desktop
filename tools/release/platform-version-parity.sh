@@ -13,9 +13,21 @@
 #
 #   bash tools/release/platform-version-parity.sh [--releases FILE] [--repo owner/name] [--selftest]
 #
-#   0  every declared desktop platform of every product is published and at one number
-#   1  a platform is missing, or two platforms of one product disagree
-#   3  could not look: the release list or products.json did not answer
+#   0  every declared desktop platform of every product is published and at one number - or the only rows that
+#      are two numbers apart are rows whose lagging side is a platform DECLARED BLOCKED (see below)
+#   1  a platform is missing, or two platforms of one product disagree, or a block declaration has gone stale
+#   3  could not look: the release list, products.json or the declaration file did not answer
+#
+# BLOCKED IS NOT A DISAGREEMENT, AND NOT AN EXEMPTION. Measured 2026-12-24 00:13Z, run 51470914668: four
+# products were named as drift - cortex, forge, ident and lucid - and in all four the lagging side was mac,
+# which has not been able to build since 22 December because of the GitHub Actions billing wall. Nothing in
+# that run could be cleared by anyone working on those products, and a gate that reports a blocked runner as
+# a drift is noise, and noise is what hides the one real drift when it comes.
+# The declaration lives in tools/release/blocked-platforms.json: one entry per blocked platform with a reason
+# and a since date, refused if either is missing. It EXPIRES BY EVIDENCE, not by anyone remembering: the
+# moment that platform publishes a release dated after its since, the gate prints STALE DECLARATION and the
+# row goes back to being a disagreement. A blocked row still prints both numbers, because a row that prints
+# only the word blocked is a row nobody comes back to.
 set -uo pipefail
 # tools/ci/lint-tool-absence.py: these are read without an assertion, so assert them here.
 command -v jq >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no jq on this machine, so nothing was proved here"; exit 3; }
@@ -49,6 +61,29 @@ DESKTOP_PLATFORMS='windows linux linux-deb mac'
 # tell from an oversight.
 RETIRED="prism prism-mac"
 
+# THE BLOCKED DECLARATION, read once and validated. A file that cannot be read or parsed is a could-not-run
+# rather than an empty list: an unreadable declaration would silently turn every blocked row back into a
+# drift, and a missing file is a different fact from a file that says nothing is blocked.
+BLOCKED_FILE=${BLOCKED_FILE:-$HERE/blocked-platforms.json}
+BLOCKED_JSON=""
+load_blocked() {
+  [ -r "$BLOCKED_FILE" ] || { BLOCKED_JSON='{"blocked":[]}'; return 0; }
+  BLOCKED_JSON=$(cat "$BLOCKED_FILE")
+  printf '%s' "$BLOCKED_JSON" | jq -e '.blocked | type=="array"' >/dev/null 2>&1 || {
+    echo "COULD-NOT-RUN: $BLOCKED_FILE is not the shape this gate reads (a blocked array), so which platforms are blocked was not measured"; return 3; }
+  local bad
+  bad=$(printf '%s' "$BLOCKED_JSON" | jq -r '[.blocked[] | select((.platform//"")=="" or (.reason//"")=="" or (.since//"")=="") ] | length')
+  if [ "${bad:-0}" != "0" ]; then
+    echo "COULD-NOT-RUN: $BLOCKED_FILE has $bad entry(s) with no platform, reason or since date. A decision without a reason is a silence, and this gate will not read one as a decision."
+    return 3
+  fi
+  return 0
+}
+
+blocked_entry() { # <platform> -> the declaration for it, or empty
+  printf '%s' "$BLOCKED_JSON" | jq -r --arg p "$1" '.blocked[] | select(.platform==$p) | "\(.since)\t\(.reason)\t\(.evidence // "no evidence recorded")"' 2>/dev/null | head -1
+}
+
 # A FAMILY IS NOT ALWAYS IN THIS REPOSITORY. redline-desktop publishes its desktop releases into
 # aethongroup/redline-downloads, where the tag is the plain v<version> rather than redline-desktop-v<version> -
 # products.json's own note says so and says a reader must pass --repo. Read against this repository it looked
@@ -78,6 +113,12 @@ tags_of() { # <repo> -> its tags, one per line
   [ -r "$f" ] || timeout -k 10 120 git ls-remote --tags --refs "https://github.com/$repo" 2>/dev/null | sed 's|.*refs/tags/||' > "$f"
   cat "$f"
 }
+
+# family_version runs inside $( ), so a global it sets is lost. The published date of the release it returns
+# is written to this file instead: the blocked declaration is judged against that date, so it has to survive
+# the subshell.
+FV_META=$(mktemp)
+trap 'rm -f "$FV_META" "$FV_META.tmp"' EXIT
 
 read_releases() { # sets RELEASES_JSON (fixture mode) or TAGS (live mode)
   if [ -n "$RELEASES" ]; then
@@ -114,9 +155,12 @@ family_version() {
         # . as $n binds the asset name; without the inner binding the endswith ran against the name itself
         # and every platform looked absent.
         | select([.assets[].name] | any(. as $n | ($exts|split("|")) | any(. as $e | $e != "" and ($n|endswith($e)))))
-        | .tag_name ]
+        | "\(.tag_name)\t\(.published_at // "")" ]
       | sort_by(ltrimstr($pre) | split(".") | map(tonumber? // 0))
-      | last // ""' 2>/dev/null | sed "s/^${family}-v//"
+      | last // ""' 2>/dev/null > "$FV_META.tmp"
+    local rec; rec=$(cat "$FV_META.tmp" 2>/dev/null)
+    printf '%s' "${rec%%$'\t'*}" | sed "s/^${family}-v//"
+    printf '%s' "${rec#*$'\t'}" > "$FV_META"
     return 0
   fi
   local repo pre
@@ -144,7 +188,10 @@ family_version() {
       select(.draft==false)
       | select([.assets[].name] | any(. as $n | ($exts|split("|")) | any(. as $e | $e != "" and ($n|endswith($e)))))
       | "yes"' 2>/dev/null)
-    if [ "$ok" = "yes" ]; then printf '%s' "${t#${pre}}"; return 0; fi
+    if [ "$ok" = "yes" ]; then
+      printf '%s' "$(printf '%s' "$json" | jq -r '.published_at // ""')" > "$FV_META"
+      printf '%s' "${t#${pre}}"; return 0
+    fi
   done
   if [ "$tried" -gt 0 ] && [ "$failed" -eq "$tried" ]; then return 3; fi
   printf ''
@@ -161,7 +208,7 @@ product_of() { # the product a family belongs to: the tag family minus its platf
 }
 
 check_all() {
-  local families products p f plat v vrc bad=0 unmeasured=0 declared=0
+  local families products p f plat v vrc bad=0 unmeasured=0 declared=0 blocked=0
   # A note or any other non-object entry in release_platforms is skipped rather than read as a family: one
   # string in that map made jq abort and this compared a single product while printing nothing about the rest.
   families=$(jq -r '.release_platforms | to_entries[] | select(.value|type=="object") | select(.value.platforms) | .key' "$HERE/products.json" 2>/dev/null)
@@ -197,11 +244,34 @@ check_all() {
           bad=1
           continue
         fi
+        pub=$(cat "$FV_META" 2>/dev/null)
         names="$names $f/$plat"
-        if [ -z "$first" ]; then first=$v; first_name="$f/$plat"; fi
+        if [ -z "$first" ]; then first=$v; first_name="$f/$plat"; first_pub=$pub; fi
         if [ "$v" != "$first" ]; then
-          echo "DISAGREE: $p is $first on $first_name and $v on $f/$plat - one product, two numbers"
-          bad=1
+          # WHICH SIDE IS BEHIND decides whether this is a drift or a block: a product is only drifting if both
+          # sides could have built. The lagging side is the lower version, compared with sort -V so 1.10.9 and
+          # 1.10.10 order correctly.
+          if [ "$(printf '%s\n%s\n' "$first" "$v" | sort -V | head -1)" = "$v" ]; then
+            lag_ver=$v; lag_name="$f/$plat"; lag_pub=$pub; lead_ver=$first; lead_name=$first_name
+          else
+            lag_ver=$first; lag_name=$first_name; lag_pub=$first_pub; lead_ver=$v; lead_name="$f/$plat"
+          fi
+          lag_plat=${lag_name##*/}; lead_plat=${lead_name##*/}
+          decl=$(blocked_entry "$lag_plat")
+          if [ -n "$decl" ]; then
+            since=${decl%%$'\t'*}; rest=${decl#*$'\t'}; reason=${rest%%$'\t'*}; evidence=${rest#*$'\t'}
+            if [ -n "$lag_pub" ] && [ "${lag_pub%%T*}" \> "$since" ]; then
+              echo "STALE DECLARATION: $lag_plat is declared blocked since $since, but $lag_name published on ${lag_pub%%T*} - after the block was declared - so the block has expired and this row is a disagreement again. Remove the $lag_plat entry from tools/release/blocked-platforms.json."
+              echo "DISAGREE: $p is $lag_ver on $lag_name and $lead_ver on $lead_name - one product, two numbers"
+              bad=1
+            else
+              echo "BLOCKED: $lag_plat $lag_ver against $lead_plat $lead_ver - $p's platforms are two numbers apart, and $lag_plat is declared blocked since $since: $reason ($evidence). This row is not a drift while the block stands; the gap is shown so a reader can see how wide it is."
+              blocked=$((blocked+1))
+            fi
+          else
+            echo "DISAGREE: $p is $first on $first_name and $v on $f/$plat - one product, two numbers"
+            bad=1
+          fi
         fi
         versions="$versions $v"
       done
@@ -211,6 +281,10 @@ check_all() {
   [ "$declared" -gt 0 ] || { echo "COULD-NOT-RUN: no desktop platform is declared anywhere, so nothing was compared"; return 3; }
   if [ "$bad" -eq 1 ]; then return 1; fi
   if [ "$unmeasured" -eq 1 ]; then echo "COULD-NOT-RUN: at least one declared platform could not be read, so this run does not say every product is at one number"; return 3; fi
+  if [ "$blocked" -gt 0 ]; then
+    echo "PASS with $blocked BLOCKED row(s): every declared desktop platform is published, and the only products two numbers apart are the ones whose lagging side is a declared-blocked platform - each row above prints both numbers, the block's since date and its reason, so nothing here is a drift being excused."
+    return 0
+  fi
   echo "PASS: every declared desktop platform is published and each product is at one number"; return 0
 }
 
@@ -222,14 +296,22 @@ if [ "$SELFTEST" = yes ]; then
   cat > "$tmp/agree.json" <<'J'
 [{"tag_name":"lucid-desktop-v1.10.120","draft":false,"assets":[{"name":"LUCID-1.10.120.AppImage"},{"name":"LUCID-1.10.120.exe"},{"name":"LUCID-1.10.120.dmg"}]}]
 J
+  # published_at is on these two because the blocked declaration is judged against the date the lagging side
+  # last published: 1.10.118 is the newest release that carries a dmg, so that date is the mac side's.
   cat > "$tmp/behind.json" <<'J'
-[{"tag_name":"lucid-desktop-v1.10.118","draft":false,"assets":[{"name":"LUCID-1.10.118.AppImage"},{"name":"LUCID-1.10.118.exe"},{"name":"LUCID-1.10.118.dmg"}]},
- {"tag_name":"lucid-desktop-v1.10.120","draft":false,"assets":[{"name":"LUCID-1.10.120.AppImage"},{"name":"LUCID-1.10.120.exe"}]}]
+[{"tag_name":"lucid-desktop-v1.10.118","draft":false,"published_at":"2026-12-20T10:00:00Z","assets":[{"name":"LUCID-1.10.118.AppImage"},{"name":"LUCID-1.10.118.exe"},{"name":"LUCID-1.10.118.dmg"}]},
+ {"tag_name":"lucid-desktop-v1.10.120","draft":false,"published_at":"2026-12-23T10:00:00Z","assets":[{"name":"LUCID-1.10.120.AppImage"},{"name":"LUCID-1.10.120.exe"}]}]
 J
   cat > "$tmp/never.json" <<'J'
 [{"tag_name":"lucid-desktop-v1.10.120","draft":false,"assets":[{"name":"LUCID-1.10.120.AppImage"},{"name":"LUCID-1.10.120.exe"}]}]
 J
   ONLY_PRODUCT=lucid
+  # No declaration for the first cases: they are about what the gate says when nothing is blocked.
+  printf '{"blocked":[]}' > "$tmp/none.json"
+  printf '{"blocked":[{"platform":"mac","reason":"fixture: mac cannot build","since":"2026-12-22","evidence":"fixture"}]}' > "$tmp/blocked.json"
+  printf '{"blocked":[{"platform":"mac","reason":"fixture: mac cannot build","since":"2026-12-01","evidence":"fixture"}]}' > "$tmp/blocked-stale.json"
+  printf '{"blocked":[{"platform":"mac","since":"2026-12-22"}]}' > "$tmp/blocked-noreason.json"
+  BLOCKED_FILE="$tmp/none.json"; load_blocked || exit 3
   case_run() { # name wanted file
     # read_releases FIRST: check_all compares against $RELEASES_JSON, and the self-test used to call it
     # without loading the fixture, so every family read as having no release at all.
@@ -246,10 +328,27 @@ J
   grep -q 'MISSING: lucid-desktop' /tmp/pvp.out || { echo "FAIL the missing platform is not named"; bad=$((bad+1)); }
   echo 'not json' > "$tmp/junk.json"
   case_run 'an unreadable list is could-not-look' 3 "$tmp/junk.json"
+
+  # THE BLOCKED DECLARATION, THREE WAYS. A block in force makes the row BLOCKED and the run passes with the
+  # row printed; a block older than the lagging side's own release is STALE and the row is a disagreement
+  # again; a declaration with no reason is refused rather than read as a decision.
+  BLOCKED_FILE="$tmp/blocked.json"; load_blocked || exit 3
+  case_run 'a declared-blocked mac row passes' 0 "$tmp/behind.json"
+  grep -q '^BLOCKED: mac 1.10.118 against' /tmp/pvp.out || { echo "FAIL the blocked row does not print both numbers"; bad=$((bad+1)); }
+  grep -q 'since 2026-12-22' /tmp/pvp.out || { echo "FAIL the blocked row does not print the since date"; bad=$((bad+1)); }
+  # Two rows, not one: mac is compared against windows and against linux, and each comparison is its own row.
+  grep -q 'PASS with 2 BLOCKED row' /tmp/pvp.out || { echo "FAIL the pass does not count the blocked rows"; bad=$((bad+1)); }
+  BLOCKED_FILE="$tmp/blocked-stale.json"; load_blocked || exit 3
+  case_run 'a declaration older than the lagging side is stale and the row is a disagreement' 1 "$tmp/behind.json"
+  grep -q 'STALE DECLARATION' /tmp/pvp.out || { echo "FAIL the stale declaration is not named"; bad=$((bad+1)); }
+  BLOCKED_FILE="$tmp/blocked-noreason.json"
+  if load_blocked >/tmp/pvp.out 2>&1; then echo "FAIL a declaration with no reason was accepted"; bad=$((bad+1));
+  else echo "ok   a declaration with no reason is refused"; fi
   rm -rf "$tmp"
-  if [ "$bad" -eq 0 ]; then echo 'SELF-TEST OK: 4 cases - agreement passes, a number behind is refused by name, a platform that never shipped is named missing, and an unreadable list is could-not-look'; exit 0; fi
+  if [ "$bad" -eq 0 ]; then echo 'SELF-TEST OK: 7 cases - agreement passes, a number behind is refused by name, a platform that never shipped is named missing, an unreadable list is could-not-look, a declared-blocked row passes with both numbers and its date, a stale declaration turns the row back into a disagreement, and a declaration with no reason is refused'; exit 0; fi
   echo "selftest FAILED: $bad case(s)"; exit 1
 fi
 
 read_releases || exit $?
+load_blocked || exit $?
 check_all
