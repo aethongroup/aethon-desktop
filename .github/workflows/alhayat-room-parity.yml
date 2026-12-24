@@ -74,8 +74,21 @@ jobs:
         run: |
           set -uo pipefail
           rc=0
+          # THE APK IS READ WHERE THE SITE POINTS AT IT, NOT THROUGH THE MIRROR. This step used the download feed's
+          # /latest route, and that feed is rebuilt from the release list on its own cadence - measured 2026-12-24:
+          # the release alhayat-room-android-v1.5.169 published at 07:20:32Z, the site served 1.5.169 from 07:13Z,
+          # and the feed still said android 1.5.167 at 07:27Z with a generated stamp of 07:10:29Z and staleAfter
+          # 08:40Z. So for up to ninety minutes after every deploy the check compared the live site with a mirror
+          # that had not caught up yet and called the gap DRIFT. The site's own document names the artifact a phone
+          # actually updates from, and it moves within minutes of the release; that is the thing to measure.
+          apk=$(curl -sS -m 30 https://alhayat-room.aethongroup.workers.dev/version.json | jq -r '.apk // empty')
+          if [ -z "$apk" ]; then
+            echo "::warning title=COULD-NOT-RUN::the site's own document names no APK, so there was nothing to compare with it."
+            exit 0
+          fi
+          echo "measuring the artifact the site points at: $apk"
           node tools/release/room-parity-check.mjs \
-            --apk-url https://datum-dl.pages.dev/latest/alhayat-room/android \
+            --apk-url "$apk" \
             --site https://alhayat-room.aethongroup.workers.dev || rc=$?
           if [ "$rc" = 3 ]; then
             echo "::warning title=COULD-NOT-RUN::the check could not read one side, so it decided nothing about the app. This is unmeasured, not a mismatch."
