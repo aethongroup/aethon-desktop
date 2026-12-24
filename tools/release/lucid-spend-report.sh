@@ -54,7 +54,14 @@ raw = sys.argv[1]
 try:
     doc = json.load(open(raw, encoding='utf-8'))
 except Exception as e:
-    print('COULD-NOT-RUN: the query output could not be read as JSON (%s)' % e); sys.exit(3)
+    # WHAT IT SAW, not only that it failed. Measured 2026-12-24: this answered "Expecting value: line 1 column 1"
+    # after the node floor was cleared, which says the output was not JSON at all but not what it was - and a
+    # COULD-NOT-RUN that cannot name what it saw sends the next reader to guess.
+    try:
+        head = open(raw, encoding='utf-8', errors='replace').read(400).replace('\n', ' ')
+    except Exception:
+        head = '(the file could not be read back)'
+    print('COULD-NOT-RUN: the query output could not be read as JSON (%s). It began: %s' % (e, head)); sys.exit(3)
 rows = None
 if isinstance(doc, list) and doc:
     rows = doc[0].get('results') if isinstance(doc[0], dict) else None
