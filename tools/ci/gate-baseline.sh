@@ -17,7 +17,11 @@
 #   - a rule red here that the baseline does not mention at all is THIS CHANGE, because the baseline was
 #     recorded on main and a rule that is red on main is in it.
 set -uo pipefail
-BASE=tools/ci/gate-baseline-main.json
+# WHAT IS RED ON MAIN, AS AN INPUT. The default is the recorded file; a test may point it at its own, because a
+# fixture whose verdict depends on what main happens to have recorded is not a fixture - it passes on the day the
+# rule is red on main and fails the day it is not, which is how the attribution fixture broke on 2026-12-24 at
+# 15:06 after passing at 14:44 with nothing about the rule changed.
+BASE=${GATE_BASELINE_FILE:-tools/ci/gate-baseline-main.json}
 OWNERS=tools/ci/gate-rule-owners.json
 MODE=${1:?usage: gate-baseline.sh --record|--compare <file>}
 FILE=${2:?usage: gate-baseline.sh --record|--compare <file>}
@@ -170,12 +174,12 @@ while IFS=$'\t' read -r name msg; do
   h=$(printf '%s' "$msg" | sha256sum | cut -c1-12)
   was=$(python3 -c '
 import json,sys
-d=json.load(open("tools/ci/gate-baseline-main.json")).get("rules", {})
+d=json.load(open(sys.argv[3])).get("rules", {})
 v=d.get(sys.argv[1])
 if v is None: print("")
 elif isinstance(v,list): print("same" if sys.argv[2] in v else "different")
 else: print("same" if v==sys.argv[2] else "different")
-' "$name" "$h" 2>/dev/null || true)
+' "$name" "$h" "$BASE" 2>/dev/null || true)
   # A RULE THE BASELINE COULD NOT MEASURE IS NOT A RULE THIS CHANGE BROKE. Measured 2026-12-24: the baseline
   # recorded at bc18184 lists `build-id` under _unmeasured_here ("these need a tree from another repository, so
   # this checkout cannot measure them"), and a checkout that does carry cortex's tree measured it and found it
@@ -187,12 +191,12 @@ else: print("same" if v==sys.argv[2] else "different")
   was_unmeasured=$(python3 -c '
 import json,sys
 try:
-    d=json.load(open("tools/ci/gate-baseline-main.json")).get("_unmeasured_here",{}).get("rules",[])
+    d=json.load(open(sys.argv[2])).get("_unmeasured_here",{}).get("rules",[])
 except Exception:
     d=[]
 name=sys.argv[1]
 print("1" if any(r.split(":")[0].strip()==name for r in d) else "0")
-' "$name" 2>/dev/null || echo 0)
+' "$name" "$BASE" 2>/dev/null || echo 0)
   if [ -z "$was" ] && [ "$was_unmeasured" = "1" ]; then
     echo "UNMEASURED-ON-MAIN: $name - $(owner_of "$name") - the baseline could not measure this rule on main, so its failure here is not evidence about this change, and it is not a pass: $msg"
     unmeasured_now=$((unmeasured_now+1))
