@@ -1954,11 +1954,24 @@ async function withheldFromDocument(env, key, os, repo) {
 
    The document carries the tag for every product and platform; that is what it is for, and the job that
    writes it is the one that reads the release list. So a row the document does not answer is a fact to
-   report, not work to do here. What is served instead is the last complete answer this location holds,
-   with its age on it, because a slightly old version row is better than no answer and an age makes it
-   honest - and when there is no last answer, the miss is named (document_missing, with which of the two
-   things happened) rather than dressed up as "nothing is published". */
-function documentMiss(env, product, os, repo, why) {
+   report, not work to do here.
+
+   WHICH CALLERS MAY BE ANSWERED STALE IS THE 2026-12-15 RULE, and it splits them. A download route that
+   answers with an old link is honest - the link still works and the person still gets the file - so it
+   serves the last complete answer this location holds with its age on it. An update check may not: a stale
+   "you are current" is a lie with a cost, because the person stops looking for an update they needed, so
+   /version refuses with the reason named (document_missing, and which of the two happened) rather than
+   answering from an old row. serveStale is that distinction, and it is the caller's to state. */
+function documentMiss(env, product, os, repo, why, serveStale) {
+  var refusal = {
+    error: "document_missing",
+    product: product,
+    os: os,
+    repo: repo,
+    reason: why,
+    message: "The generated document does not answer this row (" + why + "), and this route answers from the document. A miss is recorded rather than filled by walking the release list inside a request: the walk belongs to the job that writes the document. This is not a statement that nothing is published."
+  };
+  if (!serveStale) return Promise.resolve(jsonOut(refusal, 404));
   return readLastGood("os", product + "/" + os).then(function (lg) {
     if (lg) {
       var ageS = lg.saved_at ? Math.max(0, Math.round((Date.now() - Date.parse(lg.saved_at)) / 1000)) : null;
@@ -1969,27 +1982,20 @@ function documentMiss(env, product, os, repo, why) {
       });
       return staleJson(body, "the document does not answer this row (" + why + "); serving the last complete answer");
     }
-    return jsonOut({
-      error: "document_missing",
-      product: product,
-      os: os,
-      repo: repo,
-      reason: why,
-      message: "The generated document does not answer this row (" + why + "), and this route answers from the document. A miss is recorded rather than filled by walking the release list inside a request: the walk belongs to the job that writes the document."
-    }, 404);
+    return jsonOut(refusal, 404);
   });
 }
 
-async function describe(product, os, env, origin, refresh, memo, light) {
+async function describe(product, os, env, origin, refresh, memo, light, updateCheck) {
   var key = canonical(product);
   if (PRODUCTS[key] && !retiredFor(key, os)) {
     var withheld = await withheldFromDocument(env, key, os, repoFor(key));
     if (withheld) return jsonOut(withheld, 404);
   }
-  return describeFromReleases(product, os, env, origin, refresh, memo, light);
+  return describeFromReleases(product, os, env, origin, refresh, memo, light, updateCheck);
 }
 
-function describeFromReleases(product, os, env, origin, refresh, memo, light) {
+function describeFromReleases(product, os, env, origin, refresh, memo, light, updateCheck) {
   var key = canonical(product);
   var p = PRODUCTS[key];
   if (!p) return Promise.resolve(jsonOut({ error: "unknown_product", product: product, products: productNames() }, 404));
@@ -2027,7 +2033,7 @@ function describeFromReleases(product, os, env, origin, refresh, memo, light) {
     return traced(env, "document", documentRows(env, refresh)).then(function (read) {
       var row = read.ok ? rowFromDocument(read.doc, key, os, repo) : null;
       if (row) return jsonOut(Object.assign({}, row, { cross_check: "not_run", cross_check_note: "this route answers the row the feed serves; the release list is read by the generator that writes the document, not by a request" }), 200);
-      return documentMiss(env, product, os, repo, read.ok ? "walk_document_missing" : "walk_document_unreadable");
+      return documentMiss(env, product, os, repo, read.ok ? "walk_document_missing" : "walk_document_unreadable", !updateCheck);
     });
   }
   return traced(env, "document", documentRows(env, refresh)).then(function (read) {
@@ -2037,7 +2043,7 @@ function describeFromReleases(product, os, env, origin, refresh, memo, light) {
          cannot be read is an outage to fix, and a document that does not carry the product is a gap to
          fill. Both used to look like the same silence. */
       var why = read.ok ? "walk_document_missing" : "walk_document_unreadable";
-      return documentMiss(env, product, os, repo, why);
+      return documentMiss(env, product, os, repo, why, !updateCheck);
     }
     /* THE SECOND OPINION IS NOT TAKEN ON THE REQUEST PATH ANY MORE. This route used to ask GitHub for the
        family's newest tag on every /version request, bounded at 400 ms, to annotate whether the document was
@@ -2603,7 +2609,7 @@ async function handle(request, env, sentrixCompat) {
         var selection = await compatibilitySelection(env, os, refresh);
         return jsonOut(selection.row || selection.body, selection.status);
       }
-      var one = await describe(product, os, env, origin, refresh);
+      var one = await describe(product, os, env, origin, refresh, undefined, false, true);
       var oneJson = null;
       try { oneJson = await one.clone().json(); } catch (e) { oneJson = null; }
       if (oneJson && oneJson.error === "lookup_failed") {
