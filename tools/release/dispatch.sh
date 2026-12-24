@@ -98,6 +98,7 @@ fi
 ID=""
 for _ in $(seq 1 30); do
   sleep 2
+  # pagination-cap-ok: pagination-cap-ok: filtered to one branch and selected by run id, so the window only has to contain the newest few runs of that branch
   ID="$(gh api "repos/$REPO/actions/workflows/$WORKFLOW/runs?branch=$REF&per_page=5" --jq "[.workflow_runs[] | select(.id > $BEFORE) | .id] | max // empty" 2>/dev/null || true)"
   if [ -n "${ID:-}" ]; then break; fi
 done

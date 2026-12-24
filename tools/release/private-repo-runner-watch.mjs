@@ -120,6 +120,7 @@ for (const row of rows) {
   }
   let runs;
   try {
+    // pagination-cap-ok: pagination-cap-ok: the watchdog reports over the newest 30 runs and says the number in every row it prints ("25 runs since without"), so the window is stated rather than assumed
     runs = gh('repos/' + ORG + '/' + row.repo + '/actions/runs?per_page=30').workflow_runs || [];
   } catch (e) {
     out.push({ repo: row.repo, state: 'unmeasured', note: 'the run list could not be read: ' + e.message });

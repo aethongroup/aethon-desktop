@@ -232,6 +232,7 @@ jobs:
           if [ "$PRESS" != "auto" ]; then EXPECTED="$EXPECTED [$PRESS]"; fi
           RID=""
           for _ in $(seq 1 30); do
+            # pagination-cap-ok: pagination-cap-ok: the run it waits for was created after $SINCE, so it is among the newest runs of that workflow by construction, and the loop retries 30 times before giving up
             RID=$(gh api "repos/${{ github.repository }}/actions/workflows/windows-self-update-proof.yml/runs?per_page=20" \
               | jq -r --arg since "$SINCE" --arg want "$EXPECTED" '[.workflow_runs[] | select(.created_at > $since) | select((.display_title // "") == $want)] | .[0].id // empty')
             [ -n "$RID" ] && break

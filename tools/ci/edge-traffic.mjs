@@ -134,7 +134,9 @@ for (const repo of REPOS) {
        so on the page. */
     const all = [];
     let complete = false;
+    // pagination-cap-ok: the loop carries a complete flag, and a read that could not be paged to the end of the window prints a + with a legend saying a + is a floor and not a total
     for (let page = 1; page <= 10; page++) {
+      // pagination-cap-ok: pagination-cap-ok: the loop carries a complete flag, and a read that could not be paged to the end of the window prints a + with a legend saying a + is a floor and not a total
       const r = await fetch(`https://api.github.com/repos/aethongroup/${repo}/actions/runs?per_page=100&page=${page}`, {
         headers: { authorization: `Bearer ${GH}`, accept: 'application/vnd.github+json' },
       });

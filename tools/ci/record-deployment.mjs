@@ -300,6 +300,7 @@ if (FROM_WORKER_DOC) {
     const runId = process.env.GITHUB_RUN_ID;
     if (!repo || !tok || !runId) return null;
     try {
+      // pagination-cap-ok: pagination-cap-ok: the job list of one run; the record names the run, and a run with more than 50 jobs is not a shape this repository produces
       const res = await fetch(`https://api.github.com/repos/${repo}/actions/runs/${runId}/jobs?per_page=50`, {
         headers: { Authorization: `Bearer ${tok}`, Accept: 'application/vnd.github+json' } });
       if (!res.ok) return null;
@@ -369,6 +370,7 @@ if (FROM_WORKER_DOC) {
    successfully; anything else is left unnamed and said out loud, because a wrong run id is worse than none. */
 let hostRunNote = '';
 if (HOST_WATCH && ROW.repo && ROW.repo !== (process.env.GITHUB_REPOSITORY || '') && ghToken) {
+  // pagination-cap-ok: filtered to one head sha, so the list holds the runs of this commit alone and 50 is far more than a commit gets
   const q = `https://api.github.com/repos/${ROW.repo}/actions/runs?head_sha=${deploymentCommit}&per_page=50`;
   const res = await fetch(q, { headers: { Authorization: `Bearer ${ghToken}`, Accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(20000) })
     .then(async (x) => ({ ok: x.ok, status: x.status, body: await x.json().catch(() => null) })).catch((e) => ({ ok: false, status: 0, body: String(e) }));

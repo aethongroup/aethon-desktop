@@ -60,6 +60,7 @@ jobs:
           CUT="$GITHUB_REPOSITORY/actions/workflows/$WORKFLOW"
           NOW=$(date -u +%s)
           RUNS=$(curl -sSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            # pagination-cap-ok: pagination-cap-ok: the newest 20 failed runs of one workflow, and the step prints how many it examined (EXAMINED) - a failure older than that is not retried by design, and the count of what was looked at is in the output
             "$API/repos/$GITHUB_REPOSITORY/actions/workflows/$WORKFLOW/runs?status=failure&per_page=20")
           EXAMINED=0
           RETRIED=0

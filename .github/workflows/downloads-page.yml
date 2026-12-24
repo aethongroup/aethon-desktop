@@ -460,6 +460,7 @@ jobs:
           # comparison below fell to behind=true, and the sweep generated and deployed a generation
           # because the account's API budget would not answer. On 2026-12-11 that is exactly what the
           # installation limit did: "API rate limit exceeded for installation ... (HTTP 403)".
+          # pagination-cap-ok: pagination-cap-ok: takes the newest successful run on main from a newest-first list, so it would only be wrong if 20 newer successful generations of this same workflow existed
           if ! newest=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/downloads-page.yml/runs?per_page=20&status=success" \
             --jq '[.workflow_runs[] | select(.head_branch == "main")] | .[0].head_sha // ""' 2>/tmp/newest.err); then
             echo "COULD-NOT-RUN: the newest successful generation could not be read ($(tail -1 /tmp/newest.err 2>/dev/null || echo no reason given)), so this sweep cannot tell an edge that is behind from a list it was refused. Nothing was generated and nothing was deployed."
@@ -1803,14 +1804,24 @@ jobs:
           # this job long. So a run that is no longer the newest publishes and then stands down, and the
           # newest run does the reading. If the question cannot be answered the answer is "newest": a
           # check that cannot see must not skip itself.
+          # A FULL PAGE IS NOT AN ANSWER. Measured 2026-12-24: this read asked the newest 20 runs whether
+          # one newer than this run is queued, and a page of 20 runs newer than this one would have answered
+          # "no" while a 21st sat behind it - the same silent cap as the release readers, in the step that
+          # decides whether this run does the live read-back. A full page with no match is now unknown, and
+          # unknown already means "this run reads the site back", so a window that cannot see cannot skip.
           newer=$(curl -A "$UA" -sS --max-time 20 -H "Authorization: Bearer $GH_TOKEN" \
+            # pagination-cap-ok: a full page with no newer match answers "unknown", not "no", and unknown already
+            # means this run does the live read-back - so a window that cannot see cannot skip itself
             "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/workflows/downloads-page.yml/runs?per_page=20" \
             | jq -r --argjson me "$GITHUB_RUN_ID" '
-                [ .workflow_runs[]
+                (.workflow_runs | length) as $read
+                | [ .workflow_runs[]
                   | select(.id > $me)
                   | select(.status == "queued" or .status == "in_progress"
-                           or .status == "waiting" or .status == "pending") ]
-                | if length > 0 then "yes" else "no" end' 2>/dev/null || echo unknown)
+                           or .status == "waiting" or .status == "pending") ] as $hit
+                | if ($hit | length) > 0 then "yes"
+                  elif $read >= 20 then "unknown"
+                  else "no" end' 2>/dev/null || echo unknown)
           case "$newer" in
             no) echo "newest=yes" >> "$GITHUB_OUTPUT"
                 echo "no newer generation is queued, so this run reads the live site back" ;;

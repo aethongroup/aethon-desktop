@@ -513,6 +513,7 @@ jobs:
           # tools/tests/forge-host-verdict-cases.sh, so the sentence is judged with the documents it judges.
           HIST=/tmp/forge-deployments.json; : > "$HIST"
           for _ in 1 2 3 4 5 6 7; do
+            # pagination-cap-ok: pagination-cap-ok: takes the newest deployment's commit from a newest-first list, so it is the first item or nothing - a window cannot move the answer
             if ! curl -fsS -H "Authorization: Bearer $(cat "$CLOUDFLARE_API_TOKEN_FILE")" "https://api.cloudflare.com/client/v4/accounts/958e5017e0e74e6858938ea978382ae9/pages/projects/aethonforge/deployments?per_page=20" -o "$HIST" 2>/dev/null; then
               : > "$HIST"
             fi

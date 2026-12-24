@@ -76,7 +76,7 @@ jobs:
             local args=(-H "Accept: application/vnd.github+json")
             [ -n "$1" ] && args+=(-H "Authorization: Bearer $1")
             curl -sS -o /tmp/releases.json -w '%{http_code}' "${args[@]}" \
-              "https://api.github.com/repos/aethongroup/aethon-desktop/releases?per_page=5" || echo 000
+              "https://api.github.com/repos/aethongroup/aethon-desktop/releases?per_page=100" || echo 000
           }
           CODE=$(read_list "$GH_TOKEN")
           HOW="the workflow's own token"
@@ -90,7 +90,16 @@ jobs:
             echo "COULD-NOT-RUN: the release list read returned HTTP $CODE with $HOW - the list could not be read, so no route was compared against it."
             exit 3
           fi
-          echo "release list readable with $HOW: HTTP 200, $(python3 -c 'import json;print(len(json.load(open("/tmp/releases.json"))))') releases"
+          # A FULL PAGE IS A FLOOR, SAID OUT LOUD. This read used to ask for five releases and print the
+          # number as if it were the list; the route comparison below then covered five releases and read as
+          # the whole history. It now asks for the API's maximum and says so when the page came back full,
+          # because a window that is silently five is the same defect as a loop that silently stops.
+          NREL=$(python3 -c 'import json;print(len(json.load(open("/tmp/releases.json"))))')
+          echo "release list readable with $HOW: HTTP 200, $NREL releases"
+          if [ "$NREL" -ge 100 ]; then
+            echo "COULD-NOT-RUN: the release list answered a full page of 100, so it is longer than this read can see and the oldest releases are not compared. Raise the page count or page through the list before trusting the route comparison below."
+            exit 3
+          fi
       - name: Probe every download route
         env:
           # The script refuses to guess the host it probes, and this workflow never told it: run

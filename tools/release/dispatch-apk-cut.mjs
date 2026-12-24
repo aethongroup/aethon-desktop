@@ -276,6 +276,7 @@ async function readRoute(url) {
 async function cutInFlight({ repo, workflow, token, dryRun }) {
   if (dryRun) { say(`DRY RUN: would read ${API}/repos/${repo}/actions/workflows/${workflow}/runs first`); return null; }
   try {
+    // pagination-cap-ok: pagination-cap-ok: the run being looked for is the one just dispatched for this workflow, which is the newest run of that workflow
     const res = await fetch(`${API}/repos/${repo}/actions/workflows/${workflow}/runs?per_page=10`, {
       headers: { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json', 'user-agent': 'aethon-dispatch-apk-cut' }
     });

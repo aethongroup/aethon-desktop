@@ -116,6 +116,7 @@ jobs:
           # IS A DEPLOY RUNNING, OR DID ONE JUST STOP? Ask about a run, because that is what the verdict prints.
           # A run that has not finished is the only thing that makes "a deploy may be in flight" true; the commit
           # count says how much has landed, which is a different fact and stays in the message for context.
+          # pagination-cap-ok: pagination-cap-ok: asks which runs of one workflow are in flight now; an in-flight run older than the 40 newest would be missed, which is why the answer is only used to say whether anything is running and the count stays in the message
           RUNS=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$WF/runs?per_page=40" \
                    --jq '[.workflow_runs[] | select(.status=="in_progress" or .status=="queued" or .status=="waiting" or .status=="pending") | "\(.id) \(.status) \(.head_sha[0:8])"] | .[0] // ""' 2>/dev/null || true)
           case "$RUNS" in

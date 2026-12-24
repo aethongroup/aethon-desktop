@@ -98,6 +98,7 @@ function main() {
     process.exit(3);
   }
   const wf = args.workflow.split('/').pop();
+  // pagination-cap-ok: asks whether this workflow already has a run on this branch, and a truncated read can only under-count - finding one is still true, and the guard acts only on finding one
   const url = `https://api.github.com/repos/${args.repo}/actions/workflows/${encodeURIComponent(wf)}/runs?branch=${encodeURIComponent(args.ref)}&per_page=30`;
   let runs;
   try {

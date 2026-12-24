@@ -406,6 +406,7 @@ async function listenerState(ctx, repo, commit, workflow) {
   if (workflow && !files.includes(workflow)) files.push(workflow);
   const seen = [];
   for (const f of files) {
+    // pagination-cap-ok: pagination-cap-ok: filtered to one head sha, so the list holds the runs of this commit alone and five is more than a commit gets
     const url = `https://api.github.com/repos/${repo}/actions/workflows/${f}/runs?head_sha=${commit}&per_page=5`;
     const r = await ctx.http(url, { Authorization: `Bearer ${ctx.ghToken}`, Accept: 'application/vnd.github+json' });
     if (!r.ok) continue;

@@ -596,6 +596,7 @@ RF_MAX_AGE_FULL_MIN = int(os.environ.get("RF_MAX_AGE_FULL_MIN", "1560"))
 # did not publish (ours). The only thing that separates them is the run list, so every run reads it.
 RF_RUNS_URL = os.environ.get(
     "RF_RUNS_URL",
+    # pagination-cap-ok: pagination-cap-ok: asks for runs of one workflow on one branch and takes the newest match, so 40 newer runs of the same workflow on the same branch would have to exist to move the answer
     "https://api.github.com/repos/aethongroup/aethon-desktop/actions/workflows/downloads-page.yml/runs?per_page=40")
 # What counts as a run that could have taken a full read. The daily cron does it on its own; a dispatch
 # does it only when it was asked to, and the run list does not carry inputs, so a dispatch is counted as

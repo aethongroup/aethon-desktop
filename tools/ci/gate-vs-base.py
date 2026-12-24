@@ -131,6 +131,7 @@ def last_completed_run_head():
     wf = ref.split('@')[0].split('/.github/workflows/')[-1] if '/.github/workflows/' in ref else ''
     name = (os.environ.get('GITHUB_WORKFLOW') or '').strip()
     if wf:
+        # pagination-cap-ok: pagination-cap-ok: asks for runs of one workflow on one branch and matches the head sha, so the answer is the newest match and a window of 20 only fails if 20 newer runs of the same workflow landed on that branch
         url = 'repos/%s/actions/workflows/%s/runs?branch=%s&per_page=20' % (repo, wf, branch)
         jq = '.workflow_runs[] | [.id, (.conclusion // ""), .head_sha] | @tsv'
     elif name:

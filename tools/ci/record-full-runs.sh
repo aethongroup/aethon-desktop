@@ -277,6 +277,7 @@ echo "full run record: this run measured $SHA on $BRANCH; per-push gates $FAST, 
 
 # The newest completed full run, which is the commit the tree was last fully measured at. A cancelled run
 # measured nothing and is skipped; a head that is not an ancestor of this commit is another branch's.
+# pagination-cap-ok: filtered to one branch and read for the newest run, so 20 newer runs of this same workflow on the same branch would have to exist to move the answer
 runs=$(api "repos/$REPO/actions/workflows/hygiene-full.yml/runs?branch=$BRANCH&per_page=20" \
   --jq '.workflow_runs[] | "\(.id)\t\(.conclusion // "")\t\(.head_sha)"') || {
   echo "COULD-NOT-RUN: could not read the full runs on $BRANCH, so the commits before this one were not recorded; this commit's own verdict is still written below"

@@ -346,6 +346,7 @@ jobs:
           # queue this cap was waiting on could not move the feed at all. The next thing to publish was the
           # 10:37Z cron, sixteen hours later, with FERRY, NUR and LUCID all behind on the page a person
           # downloads from. A run that cannot deploy is not a regeneration waiting its turn.
+          # pagination-cap-ok: pagination-cap-ok: the only claim is whether any regeneration is queued or running; a truncated read can only under-count, so a non-zero answer stays true and the skip is still correct
           BUSY=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/downloads-page.yml/runs?per_page=30" \
             --jq '[.workflow_runs[] | select(.head_branch=="main") | select(.status=="queued" or .status=="in_progress" or .status=="pending" or .status=="waiting")] | length' 2>/dev/null || echo "")
           if [ -n "${BUSY:-}" ] && [ "${BUSY:-0}" != "0" ]; then

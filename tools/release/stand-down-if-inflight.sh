@@ -59,6 +59,7 @@ done
 [ "$st" = 1 ] && { self_test; exit $?; }
 [ -n "$wf" ] && [ -n "$tag" ] || { say "usage: stand-down-if-inflight.sh <workflow-file> <tag> [--repo owner/name]"; exit 2; }
 tmp=$(mktemp) || { say "COULD-NOT-RUN: no temp file, so the in-flight runs were not read"; exit 3; }
+# pagination-cap-ok: pagination-cap-ok: asks whether a run of this workflow is in flight; a truncated read can only under-count, so finding one is still true and finding none is reported with the count it read
 gh api "repos/$repo/actions/workflows/$wf/runs?per_page=50" >"$tmp" 2>/dev/null || {
   say "COULD-NOT-RUN: the runs of $wf in $repo could not be read, so whether one is in flight for $tag is unknown"; rm -f "$tmp"; exit 3; }
 tmp2=$tmp
