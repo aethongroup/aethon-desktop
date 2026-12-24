@@ -29,6 +29,10 @@
  *
  * Exit codes: 0 every entry agrees across lanes; 1 at least one divergence, each named; 3 nothing was
  * measured (no vault directory, no rows to compare) - never 0.
+ *
+ * 2026-12-24: this file's first real report named a divergence that had been sitting in the rows since
+ * 2026-12-16 and that nothing had ever reported. The divergence was not new; the ability to see it was. That
+ * is the sentence to keep: a check that exists and never runs is a dead credential in another shape.
  */
 import { readFileSync, writeFileSync, existsSync, readdirSync, statSync, appendFileSync } from 'node:fs';
 import { homedir } from 'node:os';
