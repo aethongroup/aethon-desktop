@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>الحياة - تحميل</title>
+<style>body{font:17px/1.6 system-ui,"Segoe UI",Tahoma,sans-serif;margin:0;padding:24px;background:#0b0e14;color:#e9edf6}
+h1{font-size:24px;margin:0 0 2px}p.sub{margin:0 0 18px;color:#9aa4b8}
+a.big{display:block;padding:16px;border-radius:12px;background:#1d6b4f;color:#fff;text-decoration:none;font-weight:700;font-size:19px;text-align:center;margin:0 0 14px}
+ul{list-style:none;padding:0;margin:0}li{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid #1d2330}
+a{color:#8ab4ff;text-decoration:none;font-weight:600}small{color:#9aa4b8}
+#lang{position:absolute;top:18px;inset-inline-end:18px;font-size:14px}
+[hidden]{display:none !important}
+li.absent a{color:#9aa4b8;font-weight:500}</style></head>
+<body>
+<a id="lang" href="#" onclick="return false"></a>
+<h1 id="title">الحياة</h1>
+<p class="sub" id="sub">جارٍ قراءة الإصدار الحالي...</p>
+<a class="big" id="main" href="https://datum-dl.pages.dev/" hidden>تحميل</a>
+<ul id="rows"></ul>
+<script>
+/* One app, one short link, in the app's own language: Arabic first, because the centre and the app are Arabic, with an
+   English switch for anyone who needs it. It reads the same release feed the download site reads, so every row is the
+   current release rather than a copy that ages, and every link goes through our own host so GitHub is never the
+   address a person sees. Nothing here names another product or a company. */
+(function () {
+  var T = {
+    ar: { title: 'الحياة', reading: 'جارٍ قراءة الإصدار الحالي...',
+      device: function (n) { return 'جهازك: ' + n + '. بقية الأنظمة بالأسفل.'; },
+      choose: 'اختر الملف المناسب لجهازك.', ios: 'لا يوجد إصدار لآيفون. ملف الهاتف لأندرويد، وملفات الحاسب بالأسفل.',
+      dl: function (v) { return 'تحميل ' + v; }, ver: function (v) { return 'الإصدار ' + v; },
+      name: { android: 'أندرويد', windows: 'ويندوز', mac: 'ماك', 'mac-intel': 'ماك (Intel)', linux: 'لينكس', 'linux-deb': 'لينكس (.deb)' },
+      forOs: function (n) { return 'الحياة — ' + n; }, noMac: 'ماك: لسه مش متبني — مفيش جهاز ماك على حساب البناء.', fail: 'تعذّر قراءة قائمة الإصدارات الآن. أعد المحاولة بعد قليل.', switchTo: 'English' },
+    en: { title: 'Al-Hayat', reading: 'Reading the current release...',
+      device: function (n) { return 'This is ' + n + '. Every other platform is listed below.'; },
+      choose: 'Choose the file for your device.', ios: 'There is no iPhone build. The phone file is for Android; the computer files are below.',
+      dl: function (v) { return 'Download ' + v; }, ver: function (v) { return 'version ' + v; },
+      name: { android: 'Android', windows: 'Windows', mac: 'Mac', 'mac-intel': 'Intel Mac', linux: 'Linux', 'linux-deb': 'Linux (.deb)' },
+      forOs: function (n) { return 'Al-Hayat for ' + n; }, noMac: 'Mac: not built yet - there is no macOS runner on the build account.', fail: 'The release list could not be read just now; please try again in a minute.', switchTo: 'العربية' }
+  };
+  var lang = 'ar';
+  try { if (localStorage.getItem('alhayat-lang') === 'en') lang = 'en'; } catch (e) {}
+  var ua = navigator.userAgent || '';
+  var os = /Android/i.test(ua) ? 'android'
+    : /iPhone|iPad|iPod/i.test(ua) ? 'ios'
+    : /Windows/i.test(ua) ? 'windows'
+    : /Macintosh|Mac OS X/i.test(ua) ? 'mac'
+    : /Linux/i.test(ua) ? 'linux' : '';
+  function paint() {
+    var t = T[lang];
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+    document.title = lang === 'ar' ? 'الحياة - تحميل' : 'Al-Hayat - download';
+    document.getElementById('title').textContent = t.title;
+    document.getElementById('lang').textContent = t.switchTo;
+    document.getElementById('sub').textContent = t.reading;
+    document.getElementById('rows').textContent = '';
+    var main = document.getElementById('main');
+    main.hidden = true;
+    fetch('https://datum-dl.pages.dev/versions.json', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (feed) {
+      var p = (feed.products || {})['alhayat-room'] || {};
+      var plats = p.platforms || {};
+      /* Mac is never "the build for this device": the feed still carries the last mac build from 22 December,
+         so asking whether the row is a build would put a Download 1.5.75 button in front of a Mac visitor next
+         to a list that says mac is not built. The platform is excluded here, where the button is decided. */
+      var mine = os && os !== 'mac' && os !== 'mac-intel' && plats[os] && plats[os].state === 'build' ? os : '';
+      var order = (mine ? [mine] : []).concat(['android', 'windows', 'mac', 'mac-intel', 'linux', 'linux-deb'].filter(function (o) { return o !== mine; }));
+      var rows = document.getElementById('rows');
+      order.forEach(function (o) {
+        var r = plats[o];
+        /* Mac is not a build that is behind; it is a platform this account cannot build. It says so, in the
+           same list, in both languages, with no link and no version - a row reading an old version next to the
+           phone's current one is the silent pass the rule forbids. */
+        if (o === 'mac' || o === 'mac-intel') {
+          var mli = document.createElement('li');
+          mli.className = 'absent';
+          var mn = document.createElement('span');
+          mn.textContent = t.forOs(t.name[o] || o);
+          var mv = document.createElement('small');
+          mv.textContent = t.noMac;
+          mli.appendChild(mn); mli.appendChild(mv); rows.appendChild(mli);
+          return;
+        }
+        if (!r || r.state !== 'build') return;
+        var li = document.createElement('li');
+        var a = document.createElement('a');
+        a.href = 'https://datum-dl.pages.dev/gh/aethongroup/aethon-desktop/' + r.tag + '/' + r.file;
+        a.textContent = t.forOs(t.name[o] || o);
+        var v = document.createElement('small');
+        v.textContent = t.ver(r.version || '');
+        li.appendChild(a); li.appendChild(v); rows.appendChild(li);
+      });
+      if (mine && plats[mine] && plats[mine].version) {
+        main.href = 'https://datum-dl.pages.dev/gh/aethongroup/aethon-desktop/' + plats[mine].tag + '/' + plats[mine].file;
+        main.textContent = t.dl(plats[mine].version || '');
+        main.hidden = false;
+        document.getElementById('sub').textContent = t.device(t.name[mine] || mine);
+      } else {
+        /* No button until the version it points at is known: a button that does nothing when pressed is worse
+           than no button, and the loading line above already says what is happening. */
+        main.hidden = true;
+        main.removeAttribute('href');
+        document.getElementById('sub').textContent = (os === 'mac') ? t.noMac : os === 'ios' ? t.ios : t.choose;
+      }
+    }).catch(function () { document.getElementById('sub').textContent = t.fail; });
+  }
+  document.getElementById('lang').addEventListener('click', function () {
+    lang = lang === 'ar' ? 'en' : 'ar';
+    try { localStorage.setItem('alhayat-lang', lang); } catch (e) {}
+    paint();
+  });
+  paint();
+})();
+</script>
+</body></html>

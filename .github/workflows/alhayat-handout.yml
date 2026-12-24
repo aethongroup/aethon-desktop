@@ -1,0 +1,70 @@
+name: Al-Hayat hand-out page
+
+# The page a person lands on when they are given the app: one short address, one row per platform, and the
+# version each row carries. It was deployed by hand on 2026-12-19 and had no source in this repository until
+# now - a page a training centre hands out cannot exist in one place with no history, and nothing could say
+# whether the live bytes were the bytes anyone meant. It deploys from this file only.
+#
+# The host is the project `alroom` (https://alroom.pages.dev), the address the owner's short link resolves to
+# since 19 December. Nothing new is pointed at it here: this workflow publishes the same host from the tree.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'alhayat-handout/**'
+      - '.github/workflows/alhayat-handout.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: alhayat-handout
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      # CF_API_TOKEN is the repository secret that can deploy Pages; CLOUDFLARE_API_TOKEN is scoped to other
+      # services and answers "No access" to Pages, which is why the room's web deploy uses this one too.
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: '958e5017e0e74e6858938ea978382ae9'
+      PROJECT: alroom
+      HOST: https://alroom.pages.dev
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The file that is about to be published
+        run: |
+          test -f alhayat-handout/index.html || { echo "FAIL: alhayat-handout/index.html is missing, so there is nothing to publish"; exit 1; }
+          test -n "${CLOUDFLARE_API_TOKEN:-}" || { echo "FAIL: no CF_API_TOKEN in this repository's secrets, so nothing can be uploaded"; exit 1; }
+          echo "committed sha256: $(sha256sum alhayat-handout/index.html | cut -d' ' -f1)"
+
+      - name: Deploy
+        run: npx --yes wrangler@3 pages deploy alhayat-handout --project-name "$PROJECT" --branch main --commit-dirty=true
+
+      - name: The host serves the committed bytes
+        # A deploy that wrangler calls successful is not a deploy: what counts is the host handing back the same
+        # file this run read from the tree. The edge can lag the upload by seconds, so this retries - and it fails
+        # rather than passing on a page it never compared.
+        run: |
+          want=$(sha256sum alhayat-handout/index.html | cut -d' ' -f1)
+          for i in 1 2 3 4 5 6; do
+            got=$(curl -sS --max-time 30 "$HOST/" | sha256sum | cut -d' ' -f1)
+            if [ "$got" = "$want" ]; then echo "PASS: $HOST serves the committed file ($got)"; exit 0; fi
+            echo "attempt $i: the host answered $got, the tree has $want - waiting for the edge"
+            sleep 8
+          done
+          echo "FAIL: $HOST does not serve the committed file, so this deploy did not land"
+          exit 1
+
+      - name: What the page will show, read from the host
+        run: |
+          body=$(curl -sS --max-time 30 "$HOST/")
+          for s in 'الحياة' 'noMac'; do
+            echo "$body" | grep -q "$s" || { echo "FAIL: the served page does not carry '$s'"; exit 1; }
+          done
+          if echo "$body" | grep -q 'غرفة الحياة'; then echo "FAIL: the served page still carries the old name"; exit 1; fi
+          echo "PASS: the served page carries the name and the mac absence, and no old name"
