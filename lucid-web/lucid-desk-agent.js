@@ -155,6 +155,32 @@
     return one();
   }
 
+  /* ASK UNTIL THE AGENT ANSWERS SOMETHING THAT IS NOT "I AM NOT RUNNING".
+     Measured on run 51496124089 (1.10.148), from the trace the page now carries: state answered
+     {"started":true,"connected":true,...,"lastErrorBeforeConnect":"connect ENOENT \\\\.\\pipe\\lucid-agent-v1"},
+     so the page believed the agent was up and asked at once - and the request came back as the not-running
+     refusal. The client's own bookkeeping says connected before the pipe accepts a command. So the page asks,
+     and asks again while the only answer is that refusal, for the same twenty seconds. It never retries a plan
+     it got, and it never retries a refusal the agent meant about the request. */
+  function askUntilAnswered(b, text, trace) {
+    var n = 0, last = null;
+    function one() {
+      return Promise.resolve(b.request('task', { text: text }, 20000)).then(function (plan) {
+        last = plan;
+        var notUp = !plan || plan.ok !== true || !plan.planId;
+        var saysNotRunning = !!(plan && (plan.error === 'agent_not_running' || (plan.result && plan.result.error === 'agent_not_running') || plan.reason === 'not_running'));
+        if (!notUp || !saysNotRunning || ++n >= 40) return plan;
+        if (trace) trace.retries = n;
+        return new Promise(function (r) { setTimeout(r, 500); }).then(one);
+      }).catch(function (e) {
+        last = { threw: String(e && e.message || e) };
+        if (++n >= 40) return last;
+        return new Promise(function (r) { setTimeout(r, 500); }).then(one);
+      });
+    }
+    return one();
+  }
+
   /* The whole path for one typed sentence. Returns null when the sentence is not an order, so the
      caller goes on to the model; otherwise what to show, and the plan to approve.
 
@@ -201,10 +227,10 @@
              started" on run 51476892295 even though start() had been called - the shell starts the agent on
              app ready (main.js:560) and the pipe takes a moment. Asking once is asking too early. */
           .then(function () { return waitUp(b, 40, 500, trace); })
-          .then(function (u) { trace.up = u; return b.request('task', { text: String(text == null ? '' : text) }, 20000); })
+          .then(function (u) { trace.up = u; return askUntilAnswered(b, String(text == null ? '' : text), trace); })
           .then(function (plan) {
             trace.request = plan;
-            if (!plan || plan.ok !== true || !plan.planId) return { ok: false, text: s('notRunning') + ' [' + JSON.stringify(trace).slice(0, 600) + ']', raw: plan };
+            if (!plan || plan.ok !== true || !plan.planId) return { ok: false, text: s('notRunning') + ' [' + JSON.stringify(trace).slice(0, 1400) + ']', raw: plan };
             return { ok: true, planId: plan.planId, steps: plan.steps || c.steps, raw: plan };
           })
           .catch(function (e) { return { ok: false, text: s('notRunning'), error: String(e && e.message || e) }; });
