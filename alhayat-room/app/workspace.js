@@ -324,7 +324,10 @@ window.WS = (() => {
           <div class="ws-col-f">${files().length} ${files().length === 1 ? t("ws_file_one") : t("ws_file_many")}</div>
         </div>
         <div class="ws-edit">
-          <div class="ws-tabs">${tabs || `<span class="ws-tab on">${t("ws_no_file")}</span>`}</div>
+          <!-- THE OPEN FILES ARE NOT LISTED TWICE. This row sat inside the panel and the header drew the same three
+               tabs above it, so the screen carried two identical strips for one thing. The header's strip is the one
+               that answers his instruction - «الفيلس تكون جمب بعضها صفحات ... من فوق» - and it stays visible when the
+               panel is folded away, which this row never did. -->
 
           <div class="ws-code" id="wsCode">
             <div class="ws-gutter" id="wsGutter"></div>
