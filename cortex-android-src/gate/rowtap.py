@@ -54,11 +54,13 @@ def find(root, wanted, actions):
 
 def main():
     if len(sys.argv) != 4:
-        return 1
+        return 2
     try:
         root = ET.parse(sys.argv[1]).getroot()
     except (ET.ParseError, OSError):
-        return 1
+        # A dump that could not be read is not a row that is missing. Returning 1 here said "this row offers no
+        # action" about a file nobody opened, which is the gate blaming the app for its own failure to look.
+        return 3
     wanted, actions = ({s.strip().casefold() for s in a.split(',') if s.strip()} for a in sys.argv[2:])
     hits = list(find(root, wanted, actions))
     if len(hits) != 1:
