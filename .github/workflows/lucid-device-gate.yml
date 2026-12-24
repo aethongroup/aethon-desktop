@@ -157,6 +157,23 @@ jobs:
           fi
           cp "$FOUND" "$GITHUB_WORKSPACE/release.apk"
           sha256sum "$GITHUB_WORKSPACE/release.apk"
+          # THE VERSION IS READ OUT OF THE APK, NOT TRUSTED FROM THE NUMBER THAT CHOSE IT. A run id and an
+          # expected version are two strings somebody types; a stale run id beside a current version would
+          # install an older build and this gate would go green for something nobody tested. The filename is
+          # no evidence either - a filename is a label. So the package's own versionName is read with aapt2
+          # and compared with the version this run was told to expect, and a disagreement fails naming both.
+          BT=$(ls -d "${ANDROID_HOME:-/usr/local/lib/android/sdk}"/build-tools/* 2>/dev/null | sort -V | tail -1)
+          AAPT="$BT/aapt2"
+          [ -x "$AAPT" ] || { echo "COULD-NOT-RUN: no aapt2 under $BT, so which version this APK carries cannot be read and nothing is claimed about it"; exit 3; }
+          IN_APK=$("$AAPT" dump badging "$GITHUB_WORKSPACE/release.apk" 2>/dev/null | sed -n "s/.*versionName='\([^']*\)'.*/\1/p" | head -1)
+          WANT_V="${{ inputs.expect_version }}"
+          [ -n "$WANT_V" ] || WANT_V="${{ inputs.tag }}"
+          [ -n "$IN_APK" ] || { echo "COULD-NOT-RUN: aapt2 read no versionName out of the APK, so which build this is cannot be said"; exit 3; }
+          echo "the APK carries versionName $IN_APK; this run expects $WANT_V (read from the APK by aapt2, not from its name)"
+          case "$WANT_V" in
+            *"$IN_APK"*) ;;
+            *) echo "FAIL: the APK carries $IN_APK and this run was told to expect $WANT_V, so the artifact is not the build it is testing. Nothing was installed."; exit 1 ;;
+          esac
 
       - name: Take the published asset, and refuse anything that is not it
         if: inputs.apk_run_id == ''
