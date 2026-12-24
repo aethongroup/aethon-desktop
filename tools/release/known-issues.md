@@ -2163,3 +2163,34 @@ ask manual so the person's own question cannot be answered by a cadence skip (PR
 neither, and its startup check ran after the person's ask rather than before it. A product built on the shared
 shell that inverts that order will have LUCID's defect without LUCID's code, and a sweep row will not catch it,
 because the card still asks manual.
+
+## The install page is correct and its deploy has been manual since 12 December (measured 2026-12-24)
+
+`datumhq.pages.dev/install/` reads the door's document in the browser at page load (`install/app.js` fetches
+`https://datum-dl.pages.dev/versions.json`, VURL at line 252, and paints each platform's own tag), so a published
+release reaches the page without a rebuild. Read off the rendered page at 18:28Z on 2026-12-24: LUCID's card
+painted `LUCID-1.10.158.AppImage` with sha256 `207fea9b95fd...ddb0`, which is the feed's own linux row for
+1.10.158, while the build artifact `install/versions.json` still said `lucid-desktop-v1.10.157`. REDLINE is the
+control in the other direction: the artifact says 0.8.60 and the page paints `REDLINE-0.8.59-linux.AppImage`,
+the feed's live row. The artifact is a record that lags between pin runs; the page is the feed.
+
+What is not deployed is the tree. `.github/workflows/deploy-on-push.yml` in aethongroup/datumhq is switched off
+with `if: false` since 2026-12-12, and the comment above it says why: private-repo Actions minutes are refused on
+this account ("recent account payments have failed or your spending limit needs to be increased"), so every run
+failed in under four seconds and mailed a failure on every push. The deploy is `sh tools/deploy.sh` from a
+workspace, straight to Cloudflare. Every run since is `skipped`, including run 51643745964 on 2026-12-24, so no
+push to that repo has published anything for twelve days. This is the same refused-minutes account problem other
+lanes hit the same night, and it is why a skipped deploy here means "nobody ran the script", not "nothing
+changed".
+
+Carried by the next deploy and not by any push: `tools/install-listing-guard.mjs` and the six `not_listed`
+entries added on 2026-12-24 (almahdy, majlis, datum-tv, hub, cortex-full, orbit). The guard fails the install
+hub generation when a product the feed ships a package for appears in neither `products` nor `not_listed`, which
+is what let the page carry five products while the door shipped eighteen. The next deploy is the morning after
+his answer on the listing, and if no answer comes it is still that morning: the guard and the six entries go up
+without waiting for a decision, because they decide nothing and the page is not complete without them.
+
+How to tell it landed: `node tools/install-listing-guard.mjs --feed https://datum-dl.pages.dev/versions.json`
+prints either PASS with the shipped/shown/held counts or the products in neither list, and the served page's
+build id line changes. A deploy that reports success while the workflow run says `skipped` is the one thing not
+to trust here - read the served page, not the run.
