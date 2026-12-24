@@ -2667,6 +2667,77 @@ for (const product of Object.keys(PRODUCTS)) {
   for (const os of PAGE_PLATFORMS) resolved[product][os] = resolveOne(product, os);
 }
 
+/* A RELEASE THAT NO LONGER EXISTS IS WITHDRAWN, AND THE ROW STEPS TO THE NEXT ONE THAT DOES.
+   Measured 2026-12-24: LUCID's android release 1.10.160 was deleted at 01:09 after failing a device gate at
+   411px. The feed row kept naming it, its URL answered 404 with a 9-byte body, and /version/lucid/android served
+   that dead tag to every installed client. The link check then refused the whole generation as a mismatch - so a
+   deleted release froze the document for everything, which is the freeze nobody can see except the guard.
+
+   The rule, and its cost: ask the chosen release BY TAG. 200 -> done, one read. 404 -> ask the paged listing
+   whether the tag exists anywhere: in the listing it is a draft and today's behaviour stands; not in the listing
+   it is WITHDRAWN, it is recorded, and the row steps to the next candidate - which costs a second read only in
+   that case. No candidate is ever scanned speculatively. */
+const WITHDRAWN = [];
+const _tagSeen = new Map();
+async function releaseExistsByTag(repo, tag) {
+  const key = repo + '@' + tag;
+  if (_tagSeen.has(key)) return _tagSeen.get(key);
+  let answer = null;
+  try {
+    const res = await fetch(`https://api.github.com/repos/${repo}/releases/tags/${encodeURIComponent(tag)}`,
+      { signal: AbortSignal.timeout(FETCH_MS), headers });
+    answer = res.ok ? true : (res.status === 404 ? false : null);
+  } catch (e) { answer = null; }
+  _tagSeen.set(key, answer);
+  return answer;
+}
+async function tagInListing(repo, tag) {
+  /* Pages the listing to its end: the order is not newest-first, so page 1 can miss a release that exists
+     (measured 2026-12-24: page 1's newest entry was 20:16:51Z while a release created 22:26:33Z sat on page 2).
+     A listing that cannot be read is null - not "absent" - because a withdrawal must never be declared on a
+     read that failed. */
+  try {
+    let url = `https://api.github.com/repos/${repo}/releases?per_page=100`;
+    for (let page = 0; page < 50 && url; page++) {
+      const res = await fetch(url, { signal: AbortSignal.timeout(FETCH_MS), headers });
+      if (!res.ok) return null;
+      const batch = await res.json();
+      if (!Array.isArray(batch)) return null;
+      if (batch.some((r) => r && r.tag_name === tag)) return true;
+      const link = res.headers.get('link') || '';
+      const next = link.match(/<([^>]+)>;\s*rel="next"/);
+      url = next ? next[1] : null;
+    }
+    return false;
+  } catch (e) { return null; }
+}
+{
+  const withdrawnByProduct = new Map();
+  for (const product of Object.keys(PRODUCTS)) {
+    for (const os of PAGE_PLATFORMS) {
+      const r = resolved[product][os];
+      if (!r || !r.ok || !r.tag) continue;
+      const repo = (PRODUCTS[product] && PRODUCTS[product].repo) || REPO_DEFAULT;
+      const exists = await releaseExistsByTag(repo, r.tag);
+      if (exists !== false) continue;                       // 200, or a read that could not answer: leave it alone
+      const listed = await tagInListing(repo, r.tag);
+      if (listed !== false) continue;                        // a draft, or a listing that could not be read
+      const record = { product, os, tag: r.tag, was: r.version || null, at: new Date().toISOString() };
+      WITHDRAWN.push(record);
+      console.log(`WITHDRAWN ${product}/${os}: the release ${r.tag} is gone - the tag endpoint answers 404 and the listing does not name it either - so this row steps to the newest release that still exists (it used to name ${record.was || 'an unstated version'})`);
+      if (!withdrawnByProduct.has(product)) withdrawnByProduct.set(product, new Set());
+      withdrawnByProduct.get(product).add(r.tag);
+    }
+  }
+  for (const [product, tags] of withdrawnByProduct) {
+    for (const os of PAGE_PLATFORMS) {
+      if (!resolved[product] || !resolved[product][os]) continue;
+      resolved[product][os] = resolveOne(product, os, tags);
+    }
+  }
+}
+if (WITHDRAWN.length) console.log(`withdrawn this generation: ${WITHDRAWN.length} row(s) - ${WITHDRAWN.map((w) => w.product + '/' + w.os + ' ' + w.tag).join(', ')}`);
+
 /* AN ALIAS MEANS THE SAME RELEASES, IN THE STATIC LAYER AS WELL AS THE ROUTE. The Worker resolves
    /version/alhayat/<os> through ALIASES to the product that ships now, while this generator was still
    building /latest/alhayat/<os> from the retired family's rows - so on 2026-12-22 the deploy refused with
@@ -5586,7 +5657,14 @@ export function newestReleaseOf(products) {
 const parts = await verifiedParts();
 for (const h of heldParts) console.log(`HELD OUT of this generation: ${h.path} - ${h.why}`);
 if (heldParts.length) console.log(`HELD OUT: ${heldParts.length} part(s) are not in this generation; every other row was published normally. This is absence, not a mismatch: a published part that does not match its record still refuses the whole generation.`);
-writeVerdict(heldParts.length ? 'held-out' : 'ok', { heldOut: heldParts.map((h) => ({ path: h.path, why: h.why })) });
+writeVerdict(heldParts.length ? 'held-out' : 'ok', {
+  heldOut: heldParts.map((h) => ({ path: h.path, why: h.why })),
+  /* THE COUNT, SO A QUIET DROP IS ONE NUMBER. A generation that stepped past three deleted releases must not
+     read like a generation that had nothing to step past - the diff would show it, but nobody reads a diff of a
+     generated document looking for absence. */
+  withdrawn: WITHDRAWN,
+  withdrawnCount: WITHDRAWN.length,
+});
 const newestRelease = newestReleaseOf(all);
 const freshness = {
   claim: newestRelease

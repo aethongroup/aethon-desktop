@@ -55,7 +55,14 @@ function heldFor(rels, prefixes, rel, os) {
   return null;
 }
 
-function resolveOne(product, os) {
+function resolveOne(product, os, skipTags = null) {
+  /* skipTags: releases this generation has measured as WITHDRAWN - gone from the tag endpoint AND absent from
+     the listing. The caller fills it from a pass that asks each chosen release by tag, so a product resolves to
+     the newest release that still exists instead of naming a deleted one. Measured 2026-12-24: LUCID's android
+     release 1.10.160 was deleted at 01:09 after failing a device gate, the feed row kept naming it, the row's
+     URL answered 404 with a 9-byte body, and /version/lucid/android served that dead tag to every installed
+     client - a version route is a promise that a file is there. */
+
   const p = PRODUCTS[product];
   if (!p) return { ok: false, why: 'unknown_product' };
   // A route the router has retired is not a download, and the feed must not offer one for it. Until
@@ -71,6 +78,7 @@ function resolveOne(product, os) {
   if (!prefixes) return { ok: false, why: 'no_build', message: `${LABEL[product] || product} does not build for ${OS_LABEL[os] || os}.` };
   const rels = feeds[p.repo || REPO_DEFAULT];
   for (const rel of rels) {
+    if (skipTags && skipTags.has(rel.tag_name)) continue;
     const prefix = prefixes.find((pre) => R.familyMatch(rel.tag_name, pre));
     if (!prefix) continue;
     const names = (rel.assets || []).map((a) => a.name);
