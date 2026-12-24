@@ -1845,12 +1845,26 @@ async function sendMessage(text, attachments) {
              ran and a step that hung look identical in a list of names. */
           if (tr && tr.events.length < 40) tr.events.push({ e: ev.event || '?', t: Date.now(), body: (() => { try { return JSON.stringify(ev).slice(0, 300); } catch (x) { return ''; } })() });
           if (ev.event === 'permission') { askPermission(dm, d, ev); return; }
+          if (ev.event === 'notice') { dm.content = ev.message_ar || ev.message || dm.content; saveNow(); renderAll(); return; }
           if (ev.event === 'step' && ev.summary_ar) { dm.content = ev.summary_ar; saveNow(); renderAll(); }
-          if (ev.event === 'result') { dm.content = (ev.summary_ar || dm.content || ''); dm.desk = 'done'; saveNow(); renderAll(); }
+          if (ev.event === 'result' || ev.event === 'stopped' || ev.event === 'error') {
+            dm.content = (ev.summary_ar || ev.message_ar || dm.content || '');
+            dm.desk = 'done';
+            saveNow(); renderAll();
+            if (typeof stop === 'function') stop();
+            return;
+          }
         });
         const r = await d.approvePlan(plan.planId);
         if (window.__lucidDeskTrace) window.__lucidDeskTrace.approve = r;
-        if (typeof stop === 'function') setTimeout(stop, 1000);
+        /* THE SUBSCRIPTION OUTLIVES THE REPLY. It used to be stopped one second after approvePlan
+           returned - but the reply to 'approve' is not the plan's result: the agent runs the steps after
+           it answers. Measured on four Windows rows (51514935928, 51521439561, 51527471917): the trace
+           held exactly four events, all from the first second, and the step's 'done', any permission ask
+           and the 'result' all happened with nobody listening. A page that stops listening a second in
+           cannot report anything but silence. */
+        const stopTimer = setTimeout(function () { if (typeof stop === 'function') stop(); }, 180000);
+        if (window.__lucidDeskTrace) window.__lucidDeskTrace.subscribed = true;
         if (!r.ok) { dm.content = d.running; dm.desk = 'refuse'; }
         else { dm.desk = 'done'; }
         saveNow(); renderAll(); scrollBottom(true);
