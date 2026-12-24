@@ -70,6 +70,26 @@ jobs:
         run: node tools/release/i18n-key-parity.mjs --parse-fault
       - name: The placeholder rule refuses what it exists for
         run: node tools/release/i18n-placeholders.mjs --self-test
+      # CORTEX keeps one pack set in two directories with nothing keeping them equal. Measured 2026-12-24: 107 files
+      # each, byte-identical, no generator on either side. That is a drift waiting to happen, so it is a step now.
+      - name: The two CORTEX pack directories are one set, not two copies drifting apart
+        run: node tools/release/check-cortex-pack-copies.mjs
+      # A green that cannot go red is decoration: plant one byte in one copy and the check has to name the file.
+      - name: That check must go red when the copies differ
+        shell: bash
+        run: |
+          set +e
+          f=cortex/desk-src/app/i18n/en.json
+          cp "$f" /tmp/cortex-en.bak
+          printf ' ' >> "$f"
+          node tools/release/check-cortex-pack-copies.mjs > /tmp/cortex.log 2>&1
+          rc=$?
+          cp /tmp/cortex-en.bak "$f"
+          cat /tmp/cortex.log
+          if [ "$rc" -eq 0 ]; then
+            echo "FAIL: the two copies differ and the check passed"
+            exit 1
+          fi
       # A green that cannot go red is decoration. Plant a key nothing carries and this check has to name it
       # and exit non-zero, or the step above proves nothing about the next key somebody adds.
       - name: The same check must go red on a planted key
