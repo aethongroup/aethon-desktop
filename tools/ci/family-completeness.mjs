@@ -101,12 +101,25 @@ async function judge(ctx, fam) {
      cannot see a product must not report the product as absent from the repository. The walk stops as soon as it
      has a match plus one more page (sibling tags of one version sit next to each other), and five pages is the
      bound so a product with nothing published cannot turn this into a crawl. */
+  /* NEWEST FIRST, AND ONLY AS FAR AS THE NEWEST FAMILY NEEDS.
+     This read used to walk to the end of the repository - forty pages of a hundred - and refuse the whole
+     product if it could not reach the last page. On 2026-12-24 that is exactly what it did: LUCID's release
+     list is longer than four thousand, the fortieth page was full, and the check answered "the newest version
+     cannot be named from a truncated history" about a repository whose newest version was on the FIRST page.
+     The API answers newest first, and everything this check judges - the newest published version, the
+     releases that make up its family, and whether a draft is newer than it - sits at the top of the list.
+     So the walk stops as soon as it has read a page that holds none of the newest version: the family cannot
+     extend past that page, because a release created later is read earlier. The oldest releases are never
+     needed to name the newest one, and paging to them was the wrong shape whatever the page limit was -
+     raising the limit would only move the wall. */
   const releases = [];
-  let matched = false;
   let readAny = false;
-  let pagedToEnd = false;
-  // pagination-cap-ok: the read ends on a short page, and reaching this ceiling with a full last page is loud - it names the truncated history and refuses to report a total - so a longer list cannot pass as the whole list
-  for (let page = 1; page <= 40; page += 1) {
+  let pagesRead = 0;
+  let familyReadPast = false;
+  let newestPublished = null;
+  const PAGE_CAP = 40;
+  // pagination-cap-ok: the walk ends when a page holds none of the newest version, or on a short page; the cap only stops a host that always answers a full page, and reaching it is reported as could-not-run naming the pages read
+  for (let page = 1; page <= PAGE_CAP; page += 1) {
     const url = `https://api.github.com/repos/${fam.repo}/releases?per_page=100&page=${page}`;
     const r = await ctx.http(url, { Authorization: `Bearer ${ctx.token}`, Accept: 'application/vnd.github+json' });
     if (!r.ok) {
@@ -114,18 +127,32 @@ async function judge(ctx, fam) {
       break;
     }
     readAny = true;
+    pagesRead = page;
     const batch = Array.isArray(r.body) ? r.body : [];
     releases.push(...batch);
-    const foundHere = batch.some((rel) => versionOf(rel.tag_name || '', fam.tags));
-    if (foundHere && matched) break;
-    if (foundHere) matched = true;
-    if (batch.length < 100) { pagedToEnd = true; break; }
+    /* THE NEWEST PUBLISHED VERSION IS THE FIRST PUBLISHED MATCH IN THE LIST, because the list is newest first. */
+    if (!newestPublished) {
+      for (const rel of batch) {
+        if (rel.draft === true) continue;
+        const v = versionOf(rel.tag_name || '', fam.tags);
+        if (v) { newestPublished = v; break; }
+      }
+    }
+    /* A PAGE WITH NONE OF IT ENDS THE FAMILY. Sibling tags of one version are created within hours of each
+       other, so a release created later - and therefore read earlier - is the only way the family could still
+       be growing, and it cannot be on a later page. */
+    if (newestPublished) {
+      const familyHere = batch.some((rel) => rel.draft !== true && versionOf(rel.tag_name || '', fam.tags) === newestPublished);
+      if (!familyHere) { familyReadPast = true; break; }
+    }
+    if (batch.length < 100) { familyReadPast = true; break; }
   }
-  /* A FULL LAST PAGE IS NOT THE END OF THE LIST. This read pages until a page comes back short; the
-     ceiling of 40 exists only so a host that always answers a full page cannot spin here forever. Reaching
-     it with a full last page means the history is longer than this reader can see, and saying nothing would
-     turn the oldest releases into ones that do not exist. */
-  if (!pagedToEnd) return { product: fam.product, verdict: 'could-not-run', line: `${fam.product}: 40 full pages of 100 releases and the list is still not read to the end, so the oldest releases were never seen and the newest version cannot be named from a truncated history` };
+  /* THE CAP, AND ONLY THE CAP, IS A REFUSAL HERE. A list that ended on its own was READ: if it holds no
+     published match, the sentence about drafts below is the right one and it names the draft; refusing above it
+     would throw that away and say only "no published release was seen". */
+  if (!familyReadPast) {
+    return { product: fam.product, verdict: 'could-not-run', line: `${fam.product}: ${pagesRead} page(s) of 100 releases read newest-first and the newest family still had releases on the last page read (${newestPublished ? `the newest published version is ${newestPublished}` : 'no published release matching any declared tag pattern was seen yet'}), so this family is unmeasured, not complete` };
+  }
   const published = releases.filter((rel) => rel.draft !== true);
   const versions = [];
   for (const rel of published) {
@@ -200,14 +227,30 @@ function selfTest() {
        nothing served yet, and the line has to say which draft is the reason. */
     { product: 'DRAFTRONLY', repo: 'draftonly/r', tags: ['l-v{v}'], assets: { linux: ['l-{v}.AppImage'] } },
     /* The family sits on page 2, behind a full page of another product's releases. */
-    { product: 'PAGED', repo: 'paged/r', tags: ['pg-v{v}'], assets: { linux: ['pg-{v}.AppImage'] } }
+    { product: 'PAGED', repo: 'paged/r', tags: ['pg-v{v}'], assets: { linux: ['pg-{v}.AppImage'] } },
+    /* LUCID's shape on 2026-12-24: more than forty full pages of releases, and the newest family on page 1.
+       This read walked to the end, could not reach it, and refused the product for a truncated history it
+       never needed to name a version that was sitting at the top of the list. */
+    { product: 'DEEP', repo: 'deep/r', tags: ['dp-v{v}'], assets: { linux: ['dp-{v}.AppImage'] } }
   ];
+  const deepPages = [];
   const ctx = {
     token: 't',
     http: async (url) => {
       if (url.includes('gone/r')) return { ok: false, status: 404, body: null };
       /* A repository whose newest hundred releases are other products': the family this check is asked about is
          on page 2. One page cannot see it, and a check that reads one page calls it absent. */
+      if (url.includes('deep/r')) {
+        const page = Number((url.match(/[?&]page=(\d+)/) || [])[1] || 1);
+        deepPages.push(page);
+        if (page === 1) {
+          return { ok: true, status: 200, body: [
+            { tag_name: 'dp-v3.0.0', assets: [{ name: 'dp-3.0.0.AppImage' }] },
+            ...Array.from({ length: 99 }, (_, i) => ({ tag_name: 'other-v9.9.' + i, assets: [] }))
+          ] };
+        }
+        return { ok: true, status: 200, body: Array.from({ length: 100 }, (_, i) => ({ tag_name: 'old-v0.' + page + '.' + i, assets: [] })) };
+      }
       if (url.includes('paged/r')) {
         const page = Number((url.match(/[?&]page=(\d+)/) || [])[1] || 1);
         if (page === 1) return { ok: true, status: 200, body: Array.from({ length: 100 }, (_, i) => ({ tag_name: 'other-v9.9.' + i, assets: [] })) };
@@ -271,14 +314,14 @@ function selfTest() {
   const want = {
     COMPLETE: 'pass', SPLIT: 'pass', SHORT: 'red', UNREADABLE: 'could-not-run', PAGED: 'pass',
     ANDROIDSPLIT: 'pass', ANDROIDGONE: 'red', DECLARED: 'pass', HALFBLOCK: 'red', DECLAREDBUTPRESENT: 'pass',
-    DRAFTNEWEST: 'pass', DRAFTRONLY: 'could-not-run'
+    DRAFTNEWEST: 'pass', DRAFTRONLY: 'could-not-run', DEEP: 'pass'
   };
-  return { fams, ctx, want };
+  return { fams, ctx, want, deepPages };
 }
 
 async function main() {
   if (has('self-test')) {
-    const { fams, ctx, want } = selfTest();
+    const { fams, ctx, want, deepPages } = selfTest();
     let bad = 0;
     for (const f of fams) {
       const v = await judge(ctx, f);
@@ -303,6 +346,11 @@ async function main() {
     const draftLine = (await judge(ctx, fams.find((f) => f.product === 'DRAFTNEWEST'))).line;
     if (!/is a draft/.test(draftLine)) { bad++; console.log('FAIL: a newer draft was not named in the line'); }
     if (!/DRAFTNEWEST 1\.0\.0 is complete/.test(draftLine)) { bad++; console.log('FAIL: the published family was not the verdict when a newer draft existed'); }
+    /* A LONG LIST IS NOT A REASON TO REFUSE, AND IT IS NOT A REASON TO CRAWL EITHER. The repository here holds
+       more than forty full pages; the family is on page 1, so the read must stop after the page that proves the
+       family is not still growing - two pages - and never walk to the end. */
+    if (deepPages.length === 0) { bad++; console.log('FAIL: the long-list case was never read at all'); }
+    else if (Math.max(...deepPages) > 2) { bad++; console.log(`FAIL: a family on page 1 was read to page ${Math.max(...deepPages)}, so the walk still crawls the history`); }
     const onlyLine = (await judge(ctx, fams.find((f) => f.product === 'DRAFTRONLY')));
     if (onlyLine.verdict === 'pass') { bad++; console.log('FAIL: a product with nothing published came back as a pass'); }
     if (!/exists only as a draft/.test(onlyLine.line)) { bad++; console.log('FAIL: a product with nothing published did not say which draft it has'); }
