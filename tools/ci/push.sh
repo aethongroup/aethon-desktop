@@ -92,6 +92,45 @@ gate_ran_rules() { # <file with the gate's output>
 # The synchronous `gate` is unchanged, so nothing that already calls this script behaves differently.
 # It lives here, before anything runs a rule, because both of these modes decide whether to run the gate at all.
 GATE_LOG_DIR="$GIT_COMMON/gate-logs"
+# THE TREE AND THE PATHS THE GATE WRITES BESIDE ITS RECEIPT. Every mode below needs them, and the kill note
+# and the duration have to exist BEFORE the gate runs: a trap installed after the work is a trap that misses it.
+_gtree=$(git rev-parse --verify -q 'HEAD^{tree}' 2>/dev/null || true)
+GATE_NOTE="$RECEIPT_DIR/${_gtree:-none}.killed"
+GATE_DURATION="$RECEIPT_DIR/${_gtree:-none}.seconds"
+_gate_started=$(date +%s)
+
+if [ "$MODE" = "gate" ] && [ "$GATE_DETACH" = "0" ]; then
+  # the note has to be writable when the kill arrives, and the kill can arrive before the gate has run a rule
+  mkdir -p "$RECEIPT_DIR" 2>/dev/null || true
+  gate_killed() {
+    _el=$(( $(date +%s) - _gate_started ))
+    printf '{"at":"%s","tree":"%s","after_seconds":%s,"what":"the gate did not finish: its caller killed it before it reached a verdict. Nothing was measured, so this is not a refusal and not a pass."}\n' \
+      "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$_gtree" "$_el" > "$GATE_NOTE" 2>/dev/null || true
+    echo "push.sh: NOTE: the gate was killed by its caller after ${_el}s, before it reached a verdict. That is not a refusal - nothing was measured. The note is $GATE_NOTE, and 'push.sh push' will say so instead of calling it a missing receipt."
+    echo "push.sh: if your caller has a time limit, run 'push.sh gate --detach' and then 'push.sh wait': the gate then finishes in its own session and writes the same receipt."
+    exit 143
+  }
+  trap gate_killed INT TERM HUP
+  # AND IF THE CALLER KNOWS ITS OWN LIMIT, IT CAN SAY SO BEFORE THE KILL RATHER THAN AFTER IT. GATE_COMMAND_LIMIT_
+  # SECONDS is the number; the last gate's duration is the evidence; a warning beats a note because a note costs
+  # a whole gate. The duration is written by every gate that finishes, so the second caller on a tree is warned.
+  _limit=${GATE_COMMAND_LIMIT_SECONDS:-}
+  case $_limit in
+    '') : ;;
+    *[!0-9]*) echo "push.sh: GATE_COMMAND_LIMIT_SECONDS is '$_limit', which is not a number of seconds, so this gate cannot say whether it fits" ;;
+    *)
+      _last=$(cat "$GATE_DURATION" 2>/dev/null || true)
+      case $_last in
+        ''|*[!0-9]*) : ;;
+        *) if [ "$_last" -ge "$_limit" ]; then
+             echo "push.sh: WARNING: the last gate on this tree took ${_last}s and your command limit is ${_limit}s, so this one is likely to be killed before it reaches a verdict."
+             echo "push.sh: run 'push.sh gate --detach' and then 'push.sh wait' instead: the gate finishes in its own session and writes the same receipt."
+           fi ;;
+      esac ;;
+  esac
+  command -v python3 >/dev/null 2>&1 || { echo "push.sh: COULD-NOT-RUN - no python3 here, so the receipt this gate just earned cannot be written down"; exit 3; }
+fi
+
 if [ "$MODE" = "wait" ] || { [ "$MODE" = "gate" ] && [ "$GATE_DETACH" = "1" ]; }; then
   _dtree=$(git rev-parse --verify -q 'HEAD^{tree}' 2>/dev/null || true)
   if [ -z "$_dtree" ]; then
@@ -127,6 +166,11 @@ if [ "$MODE" = "wait" ] || { [ "$MODE" = "gate" ] && [ "$GATE_DETACH" = "1" ]; }
       echo "push.sh: the gate has a verdict for tree $_dtree; its receipt is $_dreceipt"
       echo "push.sh: run 'push.sh push' to send it."
       exit 0
+    fi
+    if [ -r "$RECEIPT_DIR/$_dtree.killed" ]; then
+      echo "push.sh: the gate for tree $_dtree was killed by its caller before it reached a verdict - not a refusal, and nothing was measured. Its note:"
+      sed 's/^/  /' "$RECEIPT_DIR/$_dtree.killed"
+      exit 1
     fi
     _dpid=$(cat "$GATE_PID" 2>/dev/null || true)
     if grep -q '^GATE-ENDED' "$GATE_LOG" 2>/dev/null; then
@@ -227,7 +271,6 @@ if [ "$MODE" = "gate" ]; then
     echo "push.sh: COULD-NOT-RUN - no tree sha for HEAD, so no receipt could be written"; exit 3
   fi
   mkdir -p "$RECEIPT_DIR"
-  command -v python3 >/dev/null 2>&1 || { echo "push.sh: COULD-NOT-RUN - no python3 here, so the receipt this gate just earned cannot be written down"; exit 3; }
   # THE RECEIPT RECORDS WHAT THE GATE MEASURED, NOT ONLY THE TREE IT MEASURED IT ON. A receipt that says
   # "tree X passed" can only be reused while tree X is what is being pushed, and a rebase changes the tree by
   # exactly what the base gained - so the receipt died on every rebase and the gate was re-earned from nothing
@@ -240,11 +283,24 @@ if [ "$MODE" = "gate" ]; then
     echo "push.sh: COULD-NOT-RUN - the gate passed but its receipt could not be written, and a receipt that does not exist is a verdict nobody can reuse or read later."
     exit 3
   fi
+  _el=$(( $(date +%s) - _gate_started ))
+  echo "$_el" > "$GATE_DURATION" 2>/dev/null || true
+  rm -f "$GATE_NOTE"
+  echo "push.sh: the gate reached a verdict in ${_el}s."
   echo "push.sh: nothing was pushed; run 'push.sh push' to send it."
   exit 0
 fi
 if [ "$MODE" = "push" ]; then
   if [ -z "$_tree" ] || [ ! -r "$_receipt" ]; then
+    # THE NOTE IS READ FIRST. A killed gate used to be reported with the same words as a gate that ran and did
+    # not pass, and the difference matters more than the sentence: one means the tree is unproved, the other
+    # means nothing about the tree was measured at all.
+    if [ -n "$_tree" ] && [ -r "$RECEIPT_DIR/${_tree}.killed" ]; then
+      echo "push.sh: THIS IS NOT A REFUSAL. The gate for this tree was killed by its caller before it reached a verdict, and the note it left says so:"
+      sed 's/^/  /' "$RECEIPT_DIR/${_tree}.killed"
+      echo "push.sh: nothing was measured, so nothing was proved and nothing failed. Run 'push.sh gate --detach' and then 'push.sh wait'."
+      exit 3
+    fi
     echo "push.sh: COULD-NOT-RUN - no gate receipt for this tree (${_tree:-unknown})."
     echo "push.sh: looked for $_receipt, which is not readable from here."
     echo "push.sh: run 'push.sh gate' first; this tree has not been proved by this clone."
