@@ -85,15 +85,26 @@ GHSTUB
   # or that case reports the missing python3 instead of the missing jq it exists to prove.
   p=$(command -v python3 2>/dev/null) && ln -s "$p" "$ST/bin/python3"
 
-  # Every binary this file calls except gh, so "gh is not on PATH" can be a real absence.
-  mkdir -p "$ST/nogh"
-  # python3 belongs in this list: the tool began requiring it (line 31) after this fixture was written, and a
-  # stub PATH missing it answers "no python3 on this machine" for a case that is about gh being absent. The
-  # list is the fixture's promise that "every binary this file calls except gh" is here, so it has to move
-  # when the tool gains a dependency - otherwise the case fails for a reason that has nothing to do with gh.
-  for b in python3 mktemp jq sed sort head tr cut cat rm date dirname basename printf env; do
-    p=$(command -v "$b" 2>/dev/null) && ln -s "$p" "$ST/nogh/$b"
-  done
+  # A STUB PATH IS BUILT FROM THE TOOL'S OWN CHECKS, NOT FROM A LIST KEPT BY HAND. The list here used to be
+  # hand-kept, and it rotted the moment the tool gained a dependency: it began requiring python3, the stub PATH
+  # did not carry it, and the case that exists to prove "gh is not on PATH" answered "no python3 on this
+  # machine" instead - a failure that reads exactly like a tool bug and costs an hour. So the names come from
+  # the file's own `command -v` lines plus the ordinary text tools it uses, and the one binary a case is about
+  # is the one left out.
+  stub_path() { # stub_path <dir> <binary to leave out>
+    mkdir -p "$1"
+    { grep -oE 'command -v [A-Za-z0-9_.-]+' "$SELF" | awk '{print $3}'
+      echo "mktemp sed sort head tr cut cat rm date dirname basename printf env"
+    } | sort -u | while read -r b; do
+      [ -n "$b" ] || continue
+      [ "$b" = "$2" ] && continue
+      p=$(command -v "$b" 2>/dev/null) && ln -sf "$p" "$1/$b"
+    done
+  }
+  stub_path "$ST/nogh" gh
+  # The jq case needs the gh stub present and jq absent, so the stub goes in over whatever the list found.
+  stub_path "$ST/nojq" jq
+  ln -sf "$ST/bin/gh" "$ST/nojq/gh"
 
   # One draft that a published successor supersedes, and one draft that wedges its product.
   cat > "$ST/releases.json" <<'JSON'
@@ -113,7 +124,7 @@ JSON
   row "gh is not on PATH" 3 "gh is not on PATH" \
     env PATH="$ST/nogh" "$BASHBIN" "$SELF" --repo fixture/repo
   row "jq is not on PATH" 3 "jq is not on PATH" \
-    env PATH="$ST/bin" "$BASHBIN" "$SELF" --repo fixture/repo
+    env PATH="$ST/nojq" "$BASHBIN" "$SELF" --repo fixture/repo
   row "no temp dir" 3 "no temp dir" \
     env TMPDIR="$ST/not-a-dir" bash "$SELF" --repo fixture/repo
   row "a page of releases that could not be read" 3 "reading page 1 of the releases in fixture/repo failed" \
