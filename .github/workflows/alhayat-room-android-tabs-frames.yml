@@ -255,7 +255,12 @@ jobs:
             ensure_app
             adb exec-out screencap -p > frames/9-reference-items-explanations.png
             # A SECOND SUBJECT, SO THE STRIP CARRIES TWO TABS BESIDE EACH OTHER.
-            python3 tools/android/tap-text.py "رجوع" || python3 tools/android/tap-text.py "Back" || echo "note: no back on the subject screen"
+            # THE SYSTEM BACK, NOT THE BUTTON. Measured on run 51681758980: the screen was scrolled to the
+            # reference list, the Back button sits at the top of that scroll, tap-text could not see it, and
+            # the drive never left the screen - frames 10, 11 and 12 were the same reference list. The
+            # hardware back is routed by the app itself (NativeRoot.back), so it does not depend on what is
+            # on the glass.
+            adb shell input keyevent 4
             sleep 2
             python3 tools/android/tap-text.py "وورد" || python3 tools/android/tap-text.py "Word" || echo "note: no Word subject on this screen"
             sleep 3
@@ -268,42 +273,15 @@ jobs:
             ensure_app
             adb exec-out screencap -p > frames/11-tab-closed.png
             # AND REOPENED FROM THE SUBJECT LIST.
-            python3 tools/android/tap-text.py "رجوع" || python3 tools/android/tap-text.py "Back" || echo "note: no back on the subject screen"
+            adb shell input keyevent 4
             sleep 2
             python3 tools/android/tap-text.py "الانجليزي" || python3 tools/android/tap-text.py "English" || echo "note: no English subject on this screen"
             sleep 3
             ensure_app
             adb exec-out screencap -p > frames/12-tab-reopened.png
-            # BACK TO THE ROOMS SCREEN FOR THE DAY AND NIGHT PAIR. These two used to be named for a settings
-            # screen the app does not have: the theme and language switches are the two chips on the rooms
-            # screen, and the frames called 4-settings-light and 5-settings-dark were whatever screen the
-            # drive happened to be on. They are the rooms screen in both themes, named for what they are.
-            python3 tools/android/tap-text.py "رجوع" || python3 tools/android/tap-text.py "Back" || echo "note: no \"رجوع\"/\"Back\" on this screen - the frame beside this line shows what was"
-            sleep 2
-            ensure_app
-            adb exec-out screencap -p > frames/4-rooms-day.png
-            python3 tools/android/tap-text.py "theme-toggle light" || echo "note: no theme toggle on this screen - the frame beside this line shows what was"
-            sleep 2
-            ensure_app
-            adb exec-out screencap -p > frames/5-rooms-night.png
-            # THE COPY CONTROL, TAPPED AND READ BACK. A toast that says "copied" proves nothing, so the app writes the
-            # clipboard, reads it back through the same ClipboardManager and logs one line: copy-verify: wrote=N
-            # read=N same=true|false. This taps the control by its own label and then asserts on that line - a build
-            # whose copy button does not copy fails here instead of shipping a button nobody proved.
-            adb logcat -c >/dev/null 2>&1 || true
-            python3 tools/android/tap-text.py "الكود" || python3 tools/android/tap-text.py "Code" || echo "note: no code entry on this screen - the frame beside this line shows what was"
-            sleep 8
-            python3 tools/android/tap-text.py "نسخ" || python3 tools/android/tap-text.py "Copy" || echo "note: no copy control on the code screen - the frame beside this line shows what was"
-            sleep 3
-            adb exec-out screencap -p > frames/6-code-copy.png
-            copyline=$(timeout 30 adb logcat -d -s AlHayat:I 2>/dev/null | grep 'copy-verify' | tail -1 || true)
-            echo "copy-verify line: ${copyline:-none}"
-            printf '%s\n' "${copyline:-none}" > frames/copy-verify.txt
-            case "$copyline" in
-              *same=true*) echo "PASS: the clipboard holds exactly the file the code screen was showing" ;;
-              "") echo "::error::FAIL: tapping the copy control produced no copy-verify line, so nothing was proved about the clipboard"; exit 1 ;;
-              *) echo "::error::FAIL: the clipboard did not hold what was written - $copyline"; exit 1 ;;
-            esac
+            # THE DRIVE ENDS HERE. The room, lesson, settings and code frames and the clipboard assertion
+            # belong to the other lane's drive and are not part of this one: run 51681758980 went red at the
+            # end of a drive whose frames had all been taken, on a copy control this drive never opens.
             ls -l frames
             # what the app itself says happened, so the frames have a log beside them
             timeout 60 adb logcat -d -s AlHayatRoomUpdate:* | tail -20 || true
