@@ -1745,12 +1745,58 @@ async function sendMessage(text, attachments) {
   $('#input').value = ''; $('#composer').classList.remove('has-text'); attachments = []; renderAttachments();
   autosize(); updateTokenEst(); save(); renderAll();
 
+  /* The computer, on the same rule as the phone: a sentence that orders the machine is answered by the
+     agent behind the shell, never by the model. window.LucidDesk is absent on the web and on Android, so
+     this line changes nothing there - and when it is present, nothing runs until the plan is approved. */
+  const deskAsk = (!(attachments && attachments.length) && window.LucidDesk) ? window.LucidDesk.classify(text) : null;
+
   if (devAsk && devAsk.kind !== 'chat') {
     const dev = window.LucidControl.run(text) || { kind: 'refuse', text: window.LucidControl.strings('refuse') };
     const devMsg = { id: uid(), role: 'assistant', content: dev.text, time: nowTime(), ts: Date.now(), device: dev.kind };
     c.messages.push(devMsg);
     c.updatedAt = Date.now(); saveNow(); renderAll(); scrollBottom(true);
     return;
+  }
+
+  /* THE COMPUTER, ON THE SAME RULE. A sentence that orders the machine goes to the agent behind the
+     shell, and nothing runs until he approves the plan. Everything is inside one try: if any of this
+     is wrong on a build that has the bridge, the sentence falls through to the model as ordinary chat
+     rather than leaving the composer dead. */
+  if (deskAsk && deskAsk.kind !== 'chat') {
+    try {
+      const d = window.LucidDesk.run(text);
+      const dm = { id: uid(), role: 'assistant', content: '', time: nowTime(), ts: Date.now(), desk: d.kind };
+      c.messages.push(dm); c.updatedAt = Date.now(); saveNow(); renderAll();
+      const dnode = $('#messages').lastElementChild; const dmd = dnode.querySelector('.md');
+      if (d.kind === 'refuse') { dm.content = d.text; saveNow(); renderAll(); scrollBottom(true); return; }
+      const card = el('div', 'desk-plan');
+      card.style.cssText = 'border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:14px 16px;max-width:560px';
+      const head = el('div'); head.style.cssText = 'font-weight:600;margin-bottom:6px'; head.textContent = d.planTitle;
+      const steps = el('div'); steps.style.cssText = 'opacity:.8;margin-bottom:12px'; steps.textContent = '…';
+      const row = el('div'); row.style.cssText = 'display:flex;gap:10px';
+      const yes = el('button', 'btn primary'); yes.textContent = d.approve;
+      const no = el('button', 'btn'); no.textContent = d.deny;
+      row.appendChild(yes); row.appendChild(no); card.appendChild(head); card.appendChild(steps); card.appendChild(row);
+      dmd.innerHTML = ''; dmd.appendChild(card); scrollBottom(true);
+      const plan = await d.ask();
+      if (!plan.ok) { dm.content = plan.text; dm.desk = 'refuse'; saveNow(); renderAll(); scrollBottom(true); return; }
+      steps.textContent = (plan.steps || []).join(' · ');
+      no.onclick = () => { dm.content = d.denyPlan().text; dm.desk = 'denied'; saveNow(); renderAll(); scrollBottom(true); };
+      yes.onclick = async () => {
+        yes.disabled = true; no.disabled = true; steps.textContent = d.running;
+        const stop = d.onEvent((ev) => {
+          if (!ev) return;
+          if (ev.event === 'step' && ev.summary_ar) { dm.content = ev.summary_ar; saveNow(); renderAll(); }
+          if (ev.event === 'result') { dm.content = (ev.summary_ar || dm.content || ''); dm.desk = 'done'; saveNow(); renderAll(); }
+        });
+        const r = await d.approvePlan(plan.planId);
+        if (typeof stop === 'function') setTimeout(stop, 1000);
+        if (!r.ok) { dm.content = d.running; dm.desk = 'refuse'; }
+        else { dm.desk = 'done'; }
+        saveNow(); renderAll(); scrollBottom(true);
+      };
+      return;
+    } catch (e) { /* falls through to the model, as if the sentence were ordinary chat */ }
   }
 
   const aiMsg = { id: uid(), role: 'assistant', content: '', time: nowTime(), ts: Date.now() };
