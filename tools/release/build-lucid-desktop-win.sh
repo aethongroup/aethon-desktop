@@ -509,13 +509,23 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13 });
   const readDesk = async () => ev('(function(){var card=document.querySelector(".desk-plan");var msgs=document.querySelectorAll(".msg");var last=msgs.length?msgs[msgs.length-1]:null;var md=last?last.querySelector(".md"):null;return JSON.stringify({card:!!card,steps:card?((card.querySelector("div:nth-child(2)")||{}).textContent||""):"",text:md?(md.textContent||"").slice(0,400):""})})()');
   let desk = JSON.parse(await readDesk());
+  let sawCard = desk.card;
   let waited = 0;
   while (desk.card && (desk.steps === '\u2026' || desk.steps === '') && waited < 30000) { await sleep(500); waited += 500; desk = JSON.parse(await readDesk()); }
-  if (!desk.card) {
+  /* A CARD THAT OPENED AND THEN WENT AWAY IS NOT A CHAT SENTENCE. Measured 2026-12-24: the sentence routed
+     to a task, the plan never came because nothing had started the agent, and the card was replaced by the
+     refusal - and this row called that "ROUTE: chat", which is the one reading that would send the lane
+     looking at the reader when the fault was the agent. The card having been seen is the fact that says
+     which of the two happened. */
+  if (!desk.card && !sawCard) {
     /* No plan card: the reader called this a chat sentence, or the branch fell through. Say which, with
        the sentence, and do not pretend it was a pass or a failure of the agent. */
     console.log('ROUTE: chat - the sentence did not become a task; the last message reads: ' + desk.text.replace(/\s+/g, ' ').slice(0, 200));
     console.log('NOT PROVED: the sentence-to-plan path, because this sentence was not routed to the agent');
+  } else if (!desk.card) {
+    console.log('ROUTE: task - the plan card opened and was replaced without a plan; it now reads: ' + (desk.text || '(nothing)').replace(/\s+/g, ' ').slice(0, 240));
+    console.log('FAIL: the sentence reached the agent path but no plan came back, so the agent answered with a refusal instead of a plan');
+    process.exit(1);
   } else {
     console.log('ROUTE: task - the plan came back as: ' + desk.steps.replace(/\s+/g, ' '));
     const clicked = await ev('(function(){var b=document.querySelector(".desk-plan .btn.primary")||document.querySelector(".desk-plan button");if(!b)return "nobutton";b.click();return "ok"})()');

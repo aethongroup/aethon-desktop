@@ -148,7 +148,18 @@
       approve: s('approve'),
       deny: s('deny'),
       ask: function () {
-        return Promise.resolve(b.request('task', { text: String(text == null ? '' : text) }, 20000))
+        /* THE AGENT HAS TO BE RUNNING BEFORE IT CAN BE ASKED. Measured 2026-12-24 on the win leg: the
+           sentence routed correctly and the plan never came, because nothing had started the agent and
+           the answer was "the agent is not running, so nothing was started". state() first, start() when
+           it is down, and then the task - the page is the only thing that knows a person asked. */
+        return Promise.resolve()
+          .then(function () { return b.state ? b.state() : { running: true }; })
+          .then(function (st) {
+            var up = !!(st && (st.running === true || st.started === true || st.connected === true));
+            if (up || !b.start) return null;
+            return b.start();
+          })
+          .then(function () { return b.request('task', { text: String(text == null ? '' : text) }, 20000); })
           .then(function (plan) {
             if (!plan || plan.ok !== true || !plan.planId) return { ok: false, text: s('notRunning'), raw: plan };
             return { ok: true, planId: plan.planId, steps: plan.steps || c.steps, raw: plan };
