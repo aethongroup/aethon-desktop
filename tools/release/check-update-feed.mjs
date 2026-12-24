@@ -78,7 +78,30 @@ if (!assets) {
  * So the question is now the one that matters: does the app carry an updater, and does THAT updater's document answer?
  * The shape is named in the output, and the only red is a release that neither shape can reach.
  */
+/* A WEB PAYLOAD IS NOT AN INSTALLER, AND "WHICH UPDATER IT SHIPS" IS NOT A QUESTION ABOUT IT.
+ *
+ * Measured 2026-12-24 on lucid-web-v1.10.158-vb5d264c-sf869492: a web tree the site deploys and the router
+ * serves, carrying a zip and its digest and nothing else. The check below asked which updater it ships and
+ * reded it for carrying no latest.yml - a true sentence with a false conclusion, exactly the one this file's
+ * own comment above warns about for FORGE and PRISM. Nothing installs a web zip: the page IS the app, and the
+ * thing to compare for a web payload is its version.json against the site, which is a different check.
+ *
+ * So the question is asked only of a release that carries something an operating system installs. The test is
+ * the assets, not the tag: a tag convention is a name, and the bytes are the evidence.
+ */
+const INSTALLABLE = /\.(exe|msi|dmg|pkg|AppImage|deb|rpm|snap|apk|appx|msix)$/i;
+const installables = [...assets].filter((a) => INSTALLABLE.test(a));
+const webOnly = assets.size > 0 && installables.length === 0;
 const latest = assets.has("latest.yml") ? { name: "latest.yml" } : null;
+if (!latest && webOnly) {
+  console.log(`shape: a web payload - ${[...assets].join(", ")} and no installer, so no updater ships with it and there is nothing here to update`);
+  console.log(`ok: ${tag}: nothing is installed from this release, so the updater question does not apply to it (its version.json against the site is the check that does)`);
+  process.exit(0);
+}
+if (!latest && assets.size === 0) {
+  console.error(`FAIL: ${tag} carries no assets at all, so there is nothing to install, nothing to serve and nothing to check`);
+  process.exit(1);
+}
 if (!latest) {
   /* the shared updater's document, addressed the way the app addresses it */
   const m = /^(.+?)-(desktop|mac|win|windows|linux)-v(\d[\w.-]*)$/.exec(tag);
