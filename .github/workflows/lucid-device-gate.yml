@@ -142,9 +142,26 @@ jobs:
           # THE APK IS AN ARTIFACT OF THE RUN THAT BUILT IT, so a test needs no release, no draft and no
           # publish flag. Downloading by artifact id, and finding the .apk inside, keeps this gate reading the
           # build rather than a tag somebody had to create for it.
-          ART=$(gh api "/repos/${{ github.repository }}/actions/runs/${{ inputs.apk_run_id }}/artifacts" \
-            --jq 'if "${{ inputs.apk_artifact }}" != "" then (.[] | select(.name == "${{ inputs.apk_artifact }}") | .id) else (.[] | select(.name | test("apk|android"; "i")) | .id) end' 2>/dev/null | head -1 || true)
-          case "$ART" in ''|null) echo "FAIL: run ${{ inputs.apk_run_id }} has no artifact named '${{ inputs.apk_artifact }}' (or none carrying an APK), so nothing about this build was measured"; exit 1 ;; esac
+          #
+          # THE LIST IS READ ONCE, PARSED, AND PRINTED BEFORE ANYTHING IS SELECTED FROM IT. Run 51577184177
+          # answered "run 51563447096 has no artifact named 'lucid-android-1.10.157-release'" over a run that
+          # carried exactly that artifact, id 17758339522, unexpired. The selector indexed the response as an
+          # array; the endpoint returns {total_count, artifacts:[...]}, so jq failed with "Cannot index number
+          # with string name" - and 2>/dev/null threw that error away, leaving an empty variable that the next
+          # line read as a missing artifact. A broken lookup and an absent artifact must not share a sentence:
+          # an unreadable list is exit 3 (nothing measured), a list without the name is exit 1 (looked, absent).
+          LIST=$(gh api "/repos/${{ github.repository }}/actions/runs/${{ inputs.apk_run_id }}/artifacts?per_page=100" 2>&1) \
+            || { echo "COULD-NOT-RUN: the artifact list for run ${{ inputs.apk_run_id }} could not be read: $(printf '%s' "$LIST" | head -c 400)"; exit 3; }
+          printf '%s' "$LIST" | jq -e '.artifacts | type == "array"' >/dev/null 2>&1 \
+            || { echo "COULD-NOT-RUN: what came back for run ${{ inputs.apk_run_id }} is not an artifact list, so this gate cannot say what the run carries: $(printf '%s' "$LIST" | head -c 400)"; exit 3; }
+          echo "run ${{ inputs.apk_run_id }} carries $(printf '%s' "$LIST" | jq -r '.total_count') artifact(s): $(printf '%s' "$LIST" | jq -r '[.artifacts[] | "\(.name)\(if .expired then " (expired)" else "" end)"] | join(", ")')"
+          ART=$(printf '%s' "$LIST" | jq -r --arg n "${{ inputs.apk_artifact }}" \
+            '[.artifacts[] | select(if $n != "" then .name == $n else (.name | test("apk|android"; "i")) end) | select(.expired | not) | .id] | first // empty')
+          case "$ART" in
+            ''|null) echo "FAIL: run ${{ inputs.apk_run_id }} carries the artifacts listed above and none is named '${{ inputs.apk_artifact }}', so nothing about this build was measured"; exit 1 ;;
+            *[!0-9]*) echo "COULD-NOT-RUN: the artifact id selected out of that list is '$ART', which is not an id, so nothing was downloaded"; exit 3 ;;
+          esac
+          echo "selected artifact $ART"
           gh api "/repos/${{ github.repository }}/actions/artifacts/$ART/zip" > "$RUNNER_TEMP/dl/apk.zip"
           mkdir -p "$RUNNER_TEMP/dl/unz"
           unzip -o -q "$RUNNER_TEMP/dl/apk.zip" -d "$RUNNER_TEMP/dl/unz"
@@ -172,10 +189,16 @@ jobs:
           [ -n "$WANT_V" ] || WANT_V="${{ inputs.tag }}"
           [ -n "$IN_APK" ] || { echo "COULD-NOT-RUN: aapt2 read no versionName out of the APK, so which build this is cannot be said"; exit 3; }
           echo "the APK carries versionName $IN_APK; this run expects $WANT_V (read from the APK by aapt2, not from its name)"
-          case "$WANT_V" in
-            *"$IN_APK"*) ;;
-            *) echo "FAIL: the APK carries $IN_APK and this run was told to expect $WANT_V, so the artifact is not the build it is testing. Nothing was installed."; exit 1 ;;
-          esac
+          # EQUALITY, NOT A SUBSTRING. This compared with case *"$IN_APK"*, which passes when the APK's
+          # version is a prefix of the expected one: a build carrying 1.10.15 would have gone green against an
+          # expectation of 1.10.157. A leading v on either side is a label, not a different version, so it is
+          # stripped from both and what remains must be the same string.
+          WANT_C=${WANT_V#v}; WANT_C=${WANT_C#V}
+          IN_C=${IN_APK#v}; IN_C=${IN_C#V}
+          if [ "$WANT_C" != "$IN_C" ]; then
+            echo "FAIL: the APK carries $IN_APK and this run was told to expect $WANT_V, so the artifact is not the build it is testing. Nothing was installed."
+            exit 1
+          fi
 
       - name: Take the published asset, and refuse anything that is not it
         if: inputs.apk_run_id == ''
