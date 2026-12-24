@@ -1226,4 +1226,546 @@ window.CONTENT_ITEMS = {
           }
     ]
   },
+  powerpoint: {
+      "shortcuts": [
+          {
+              "ar": "Ctrl+N بيبدأ عرض جديد.",
+              "en": "Ctrl+N starts a new presentation."
+          },
+          {
+              "ar": "Ctrl+M بيضيف شريحة جديدة بعد الشريحة الحالية.",
+              "en": "Ctrl+M adds a new slide after the current one."
+          },
+          {
+              "ar": "Ctrl+D بينسخ الشريحة المحددة.",
+              "en": "Ctrl+D duplicates the selected slide."
+          },
+          {
+              "ar": "Ctrl+S بيحفظ، وF12 (حفظ باسم).",
+              "en": "Ctrl+S saves, and F12 opens Save As."
+          },
+          {
+              "ar": "Ctrl+P بيطبع، وCtrl+F2 معاينة الطباعة.",
+              "en": "Ctrl+P prints, and Ctrl+F2 opens print preview."
+          },
+          {
+              "ar": "Ctrl+Z يرجّع، وCtrl+Y يرجّع الخطوة.",
+              "en": "Ctrl+Z undoes, and Ctrl+Y redoes."
+          },
+          {
+              "ar": "Ctrl+C وCtrl+V ينسخوا ويلزقوا، وCtrl+X يقص.",
+              "en": "Ctrl+C and Ctrl+V copy and paste, and Ctrl+X cuts."
+          },
+          {
+              "ar": "Ctrl+F يفتح البحث في النص.",
+              "en": "Ctrl+F opens the search in the text."
+          },
+          {
+              "ar": "Ctrl+H بيستبدل نص بنص.",
+              "en": "Ctrl+H replaces text with text."
+          },
+          {
+              "ar": "Ctrl+A بيحدد كل العناصر في الشريحة، ومرة تانية كل الشرائح في الجزء الجانبي.",
+              "en": "Ctrl+A selects every object on the slide, and in the pane every slide."
+          },
+          {
+              "ar": "F5 بيبدأ العرض من الأول.",
+              "en": "F5 starts the show from the beginning."
+          },
+          {
+              "ar": "Shift+F5 بيبدأ العرض من الشريحة الحالية.",
+              "en": "Shift+F5 starts the show from the current slide."
+          },
+          {
+              "ar": "Alt+F5 بيبدأ عرض الحاضر (Presenter View).",
+              "en": "Alt+F5 starts Presenter View."
+          },
+          {
+              "ar": "Esc بيوقف العرض.",
+              "en": "Esc stops the show."
+          },
+          {
+              "ar": "B بيخلي الشاشة سوداء أثناء العرض، ونفس المفتاح بيرجّعها.",
+              "en": "B blacks the screen during a show, and the same key brings it back."
+          },
+          {
+              "ar": "W بيخلي الشاشة بيضاء أثناء العرض.",
+              "en": "W whites the screen during a show."
+          },
+          {
+              "ar": "رقم ثم Enter بينط لشريحة برقمها أثناء العرض.",
+              "en": "Type a number then Enter to jump to that slide during a show."
+          },
+          {
+              "ar": "Ctrl+L بيبدأ العرض من الشريحة الحالية في وضع الليزر.",
+              "en": "Ctrl+L turns the pointer into a laser during a show."
+          },
+          {
+              "ar": "Ctrl+P بيحوّل المؤشر لقلم أثناء العرض، وCtrl+A لسهم.",
+              "en": "Ctrl+P turns the pointer into a pen during a show, and Ctrl+A back to an arrow."
+          },
+          {
+              "ar": "Ctrl+E بيمسح الرسم بالقلم أثناء العرض.",
+              "en": "Ctrl+E erases the pen marks during a show."
+          },
+          {
+              "ar": "Ctrl+T بيفتح شاشة الخط أثناء العرض.",
+              "en": "Ctrl+T opens the font dialog during a show."
+          },
+          {
+              "ar": "Ctrl+Shift+F5 بيفتح (عرض شرائح مخصص).",
+              "en": "Ctrl+Shift+F5 opens a custom slide show."
+          },
+          {
+              "ar": "Ctrl+K بيحط رابط على النص أو الشكل المحدد.",
+              "en": "Ctrl+K puts a link on the selected text or shape."
+          },
+          {
+              "ar": "Ctrl+Shift+C بينسخ التنسيق، وCtrl+Shift+V بيلزقه.",
+              "en": "Ctrl+Shift+C copies formatting, and Ctrl+Shift+V applies it."
+          },
+          {
+              "ar": "Ctrl+Shift+G بيجمّع العناصر المحددة، وCtrl+Shift+H بيفكها.",
+              "en": "Ctrl+Shift+G groups the selection, and Ctrl+Shift+H ungroups it."
+          },
+          {
+              "ar": "Ctrl+G بيفتح (ترتيب) لترتيب العناصر للأمام والخلف.",
+              "en": "Ctrl+G opens Arrange to move objects forward and back."
+          },
+          {
+              "ar": "Alt+Shift+السهم لفوق أو لتحت بينقل الشريحة في الترتيب.",
+              "en": "Alt+Shift+Up or Down moves the slide in the order."
+          },
+          {
+              "ar": "Ctrl+Shift+D بيضيف شريحة بنفس تنسيق الشريحة الحالية.",
+              "en": "Ctrl+Shift+D adds a slide with the current slide's layout."
+          },
+          {
+              "ar": "Tab بينقل بين العناصر في الشريحة، وShift+Tab بيرجّع.",
+              "en": "Tab moves between objects on a slide, and Shift+Tab goes back."
+          },
+          {
+              "ar": "Enter بيدخل جوه العنصر المحدد لتعديل النص.",
+              "en": "Enter goes inside the selected object to edit its text."
+          },
+          {
+              "ar": "F2 بيدخل جوه العنصر المحدد زي Enter.",
+              "en": "F2 goes inside the selected object, like Enter."
+          },
+          {
+              "ar": "Ctrl+Enter بينقل للعنصر اللي بعده في نفس الشريحة.",
+              "en": "Ctrl+Enter moves to the next placeholder on the slide."
+          },
+          {
+              "ar": "Ctrl+Shift+Enter بينقل لآخر عنصر في الشريحة.",
+              "en": "Ctrl+Shift+Enter moves to the last placeholder on the slide."
+          },
+          {
+              "ar": "Ctrl+Space بيمسح التنسيق اليدوي من النص المحدد.",
+              "en": "Ctrl+Space clears manual formatting from the selection."
+          },
+          {
+              "ar": "Ctrl+Shift+> بيكبّر الخط، وCtrl+Shift+< بيصغّره.",
+              "en": "Ctrl+Shift+> grows the font, and Ctrl+Shift+< shrinks it."
+          },
+          {
+              "ar": "Ctrl+B وCtrl+I وCtrl+U للتنسيق الغامق والمائل والتحته خط.",
+              "en": "Ctrl+B, Ctrl+I and Ctrl+U apply bold, italic and underline."
+          },
+          {
+              "ar": "Ctrl+E بيوسّط النص، وCtrl+L وCtrl+R للشمال واليمين.",
+              "en": "Ctrl+E centres text, Ctrl+L aligns left, Ctrl+R aligns right."
+          },
+          {
+              "ar": "Ctrl+J بيضبط النص من الناحيتين.",
+              "en": "Ctrl+J justifies the text."
+          },
+          {
+              "ar": "Ctrl+Shift+8 بيوري علامات التنسيق.",
+              "en": "Ctrl+Shift+8 shows formatting marks."
+          },
+          {
+              "ar": "Ctrl+F1 بيخفي أو يظهر الشريط العلوي.",
+              "en": "Ctrl+F1 hides or shows the ribbon."
+          },
+          {
+              "ar": "Alt+Q بيفتح (قول لي) للوصول لأي أمر بالاسم.",
+              "en": "Alt+Q opens Tell Me to reach any command by name."
+          },
+          {
+              "ar": "F7 بيدقق الإملاء والنحو.",
+              "en": "F7 runs the spelling and grammar check."
+          },
+          {
+              "ar": "Ctrl+Shift+; بيفتح (محرر المعادلات) في بعض النسخ، والأسهل Alt+=.",
+              "en": "Alt+= opens the equation editor."
+          },
+          {
+              "ar": "Ctrl+Shift+Alt+M بيضيف تعليق.",
+              "en": "Ctrl+Shift+Alt+M adds a comment."
+          },
+          {
+              "ar": "Ctrl+Shift+E بيفتح (تنسيق الخلفية) للشريحة.",
+              "en": "Ctrl+Shift+E opens the slide background formatting."
+          },
+          {
+              "ar": "Ctrl+Shift+V بيلزق النص من غير تنسيقه.",
+              "en": "Ctrl+Shift+V pastes text without its formatting."
+          },
+          {
+              "ar": "Ctrl+Alt+M بيدخل تعليق جوه النص في بعض النسخ.",
+              "en": "Ctrl+Alt+M inserts a comment inside the text in some versions."
+          },
+          {
+              "ar": "Ctrl+Alt+Shift+O بيفتح (مخطط تفصيلي) في بعض النسخ.",
+              "en": "Ctrl+Alt+Shift+O opens the outline in some versions."
+          },
+          {
+              "ar": "Ctrl+Shift+Tab بينقل بين علامات تبويب الشريط.",
+              "en": "Ctrl+Shift+Tab moves between ribbon tabs."
+          },
+          {
+              "ar": "F6 بينقل التركيز بين أجزاء النافذة.",
+              "en": "F6 moves focus between parts of the window."
+          },
+          {
+              "ar": "Shift+F3 بيغير حالة الأحرف في النص المحدد.",
+              "en": "Shift+F3 changes the case of the selection."
+          },
+          {
+              "ar": "Ctrl+Shift+W بيعمل تحته خط للنص بس من غير المسافات.",
+              "en": "Ctrl+Shift+W underlines words only, not the spaces."
+          },
+          {
+              "ar": "Ctrl+= وCtrl+Shift+= للخط السفلي والعلوي.",
+              "en": "Ctrl+= and Ctrl+Shift+= give subscript and superscript."
+          },
+          {
+              "ar": "Ctrl+D في وضع العرض بيقفل القلم مش بينسخ شريحة.",
+              "en": "Ctrl+D during a show does not duplicate; the slide pane shortcut is for editing."
+          },
+          {
+              "ar": "Ctrl+Shift+F بيفتح شاشة الخط في الشريحة.",
+              "en": "Ctrl+Shift+F opens the Font dialog on the slide."
+          },
+          {
+              "ar": "Alt+F10 بيفتح جزء التحديد لاختيار العناصر.",
+              "en": "Alt+F10 opens the Selection pane to pick objects."
+          },
+          {
+              "ar": "Ctrl+Shift+Alt+P بيثبت موضع شريط الأدوات السريع.",
+              "en": "Ctrl+Shift+Alt+P pins the Quick Access Toolbar."
+          },
+          {
+              "ar": "Ctrl+Shift+Alt+E بيفتح محرر المعادلات في بعض النسخ.",
+              "en": "Ctrl+Shift+Alt+E opens the equation editor in some versions."
+          },
+          {
+              "ar": "F10 بيروح لقائمة الشريط، والأسهم بينقلوا.",
+              "en": "F10 goes to the ribbon and the arrows move inside it."
+          },
+          {
+              "ar": "Alt+F4 بيقفل البرنامج، وCtrl+F4 بيقفل العرض.",
+              "en": "Alt+F4 closes the program, and Ctrl+F4 closes the presentation."
+          }
+      ],
+      "rules": [
+          {
+              "ar": "(تخطيط الشريحة) هو اللي بيحدد أماكن العناصر، و(إعادة تعيين) بترجّع الشريحة للتخطيط.",
+              "en": "Slide Layout places the placeholders, and Reset puts the slide back to that layout."
+          },
+          {
+              "ar": "(النسخة الرئيسية) بتمسك الخط والألوان لكل الشرائح: عدّل فيها مرة بدل كل شريحة.",
+              "en": "The Slide Master holds the font and colours for every slide: change it once instead of slide by slide."
+          },
+          {
+              "ar": "(نمط التنسيق) في الجزء الجانبي بيعيد استخدام شكل عنصر جاهز.",
+              "en": "The format painter in the pane reuses a ready-made look."
+          },
+          {
+              "ar": "(محاذاة) العناصر من (تنسيق) ثم (محاذاة) بتمنع الأشكال اللي مش مظبوطة.",
+              "en": "Align on the Format tab stops shapes sitting crooked."
+          },
+          {
+              "ar": "(توزيع أفقي) بيساوي المسافات بين العناصر، وده أسرع من السحب بالإيد.",
+              "en": "Distribute Horizontally equalises the gaps, faster than dragging by hand."
+          },
+          {
+              "ar": "(شبكة) و(دليل) بيظهروا من (عرض) وبيساعدوا في الترتيب.",
+              "en": "Gridlines and Guides on the View tab help with alignment."
+          },
+          {
+              "ar": "(تكبير) بـ Ctrl+عجلة الماوس بيغيّر حجم العرض مش حجم النص.",
+              "en": "Ctrl+wheel zooms the view, not the text."
+          },
+          {
+              "ar": "(ملاحظات المتحدث) بتتحفظ مع الشريحة وبتطلع في عرض الحاضر.",
+              "en": "Speaker notes are saved with the slide and show in Presenter View."
+          },
+          {
+              "ar": "(تسجيل العرض) بيحفظ الصوت والتوقيت لكل شريحة.",
+              "en": "Record Slide Show saves narration and timing per slide."
+          },
+          {
+              "ar": "(الانتقالات) للشريحة، و(الحركات) للعناصر جواها؛ الاتنين مش نفس الحاجة.",
+              "en": "Transitions are for slides, animations for the objects on them; they are not the same thing."
+          },
+          {
+              "ar": "(انتقال) على كل الشرائح بيبان احترافي، و(عشوائي) بيبان غير منظم.",
+              "en": "One transition across all slides reads as care; random ones read as noise."
+          },
+          {
+              "ar": "(مدة) الانتقال الطويلة بتضايق، والنصف ثانية عادة كافية.",
+              "en": "A long transition annoys; half a second is usually enough."
+          },
+          {
+              "ar": "(بدء الحركة عند النقر) هو الافتراضي، و(مع السابق) بيمشي مع العنصر اللي قبله.",
+              "en": "Animations start on click by default; With Previous runs alongside the one before."
+          },
+          {
+              "ar": "(جزء النص) مش بيتحرك زي الشكل؛ لازم تحدد السطر أو الكلمة الأول.",
+              "en": "A text paragraph does not animate like a shape: select the line or word first."
+          },
+          {
+              "ar": "(خيارات التأثير) بتحدد اتجاه دخول الحركة.",
+              "en": "Effect Options set the direction an animation enters from."
+          },
+          {
+              "ar": "(جزء الحركة) في الجزء الجانبي بيوريك ترتيب الحركات وبتشيل وتنقل.",
+              "en": "The Animation Pane shows the order, and lets you delete and reorder."
+          },
+          {
+              "ar": "(إعادة ترتيب) الحركة من الجزء الجانبي بالسحب مش من الشريحة.",
+              "en": "Reorder animations by dragging in the pane, not on the slide."
+          },
+          {
+              "ar": "(نص بديل) لكل صورة ضروري لقارئ الشاشة، ومن (تنسيق الصورة) ثم (نص بديل).",
+              "en": "Alt text on every picture matters for screen readers; it lives in Picture Format, Alt Text."
+          },
+          {
+              "ar": "(ترتيب القراءة) في (تسهيل الوصول) بيحدد الترتيب اللي قارئ الشاشة بيمشي بيه.",
+              "en": "Reading Order in Accessibility sets the order a screen reader follows."
+          },
+          {
+              "ar": "(فحص التسهيل) بيلاقي الصور اللي من غير نص بديل والعناوين الناقصة.",
+              "en": "The Accessibility Checker finds pictures without alt text and missing titles."
+          },
+          {
+              "ar": "(الشرائح المخفية) بـ (إخفاء الشريحة) مش بتتشال من الملف، مش هتتعرض في العرض بس.",
+              "en": "Hide Slide does not delete the slide; it just skips it in the show."
+          },
+          {
+              "ar": "(عرض مخصص) بيختار مجموعة شرائح لعرض معين من نفس الملف.",
+              "en": "A custom show picks a set of slides for a particular audience from the same file."
+          },
+          {
+              "ar": "(الوقت التلقائي) من (انتقالات) ثم (بعد) بينقل الشريحة لوحده.",
+              "en": "Timing under Transitions advances the slide on its own."
+          },
+          {
+              "ar": "(تكرار العرض) بـ (إعداد عرض الشرائح) بيفضل يدور لحد ما توقف.",
+              "en": "Loop continuously under Slide Show Setup keeps running until you stop."
+          },
+          {
+              "ar": "(عرض الحاضر) بيوريك الملاحظات والشريحة اللي جاية.",
+              "en": "Presenter View shows your notes and the next slide."
+          },
+          {
+              "ar": "(الشاشة الممتدة) ضرورية لعرض الحاضر على جهازين.",
+              "en": "Extended display is needed for Presenter View across two screens."
+          },
+          {
+              "ar": "(تصدير) ثم (فيديو) بيعمل ملف فيديو بالمواقيت والتعليق.",
+              "en": "Export to Video makes a video with the timings and narration."
+          },
+          {
+              "ar": "(حفظ كـ PDF) بيحافظ على الشكل، و(طباعة) ثم (شرائح) بيطلع كل شريحة في صفحة.",
+              "en": "Save as PDF keeps the layout, and printing slides puts one per page."
+          },
+          {
+              "ar": "(طباعة) ثم (مذكرات) بتطبع الشرائح مع الملاحظات.",
+              "en": "Print Notes Pages puts each slide with its notes."
+          },
+          {
+              "ar": "(دمج المراسلات) في PowerPoint مش موجود؛ الأسماء بتتحط يدوي أو بـ Excel.",
+              "en": "There is no mail merge in PowerPoint; names come from Excel or by hand."
+          },
+          {
+              "ar": "(قص الصورة) بيمسح الأجزاء برة الإطار، و(ضغط) بيصغّر الحجم بس.",
+              "en": "Crop removes what is outside the frame; Compress only shrinks the file."
+          },
+          {
+              "ar": "(إزالة الخلفية) في (تنسيق الصورة) بتشيل الخلفية من غير برنامج خارجي.",
+              "en": "Remove Background in Picture Format drops the background without another program."
+          },
+          {
+              "ar": "(تنسيق الخلفية) بيخلي الصورة خلفية للشريحة، و(تنسيق الصورة) بيحطها كشكل.",
+              "en": "Format Background puts an image behind the slide; inserting a picture makes it an object."
+          },
+          {
+              "ar": "(شعار) على كل الشرائح يتحط في (النسخة الرئيسية) مش شريحة شريحة.",
+              "en": "A logo on every slide goes in the Slide Master, not slide by slide."
+          },
+          {
+              "ar": "(التنسيق السريع) بيعمل الشكل جاهز، و(تنسيق الشكل) بيظبط التفاصيل.",
+              "en": "Quick Styles give a ready look, and Format Shape tunes the details."
+          },
+          {
+              "ar": "(الشكل) و(مربع النص) مختلفين: الشكل بيتقفل ويتلوّن، ومربع النص للكتابة.",
+              "en": "A shape and a text box differ: the shape can be filled and outlined, the text box is for text."
+          },
+          {
+              "ar": "(تحويل النص لعناصر SmartArt) بيدي هيكل بدل قائمة.",
+              "en": "Convert text to SmartArt gives a structure instead of a list."
+          },
+          {
+              "ar": "(SmartArt) بيتظبط من (تصميم) و(تنسيق) و(جزء النص).",
+              "en": "SmartArt is tuned from Design, Format and the Text Pane."
+          },
+          {
+              "ar": "(الجدول) في PowerPoint بيتظبط من (تصميم الجدول)، و(دمج الخلايا) من (تخطيط).",
+              "en": "A table is styled from Table Design, and cells merge from Layout."
+          },
+          {
+              "ar": "(الرسم البياني) بيتفتح من (إدراج) وبياخد بياناته من نافذة صغيرة أو من Excel.",
+              "en": "A chart comes from Insert and takes its data from a small window or from Excel."
+          },
+          {
+              "ar": "(تحديث الرسم) من ملف Excel بيتعمل بـ (تحرير البيانات).",
+              "en": "Refreshing a chart from an Excel file is done through Edit Data."
+          },
+          {
+              "ar": "(الخط) العربي بيحتاج حجم أكبر من اللاتيني عشان يتقري من آخر القاعة.",
+              "en": "Arabic text needs a larger size than Latin to read from the back of a room."
+          },
+          {
+              "ar": "(الأرقام) في الشرائح العربية بتتكتب هندية أو عربية حسب إعداد الخط، واختار واحد وثبت عليه.",
+              "en": "Digits in Arabic slides can be Hindi or Arabic numerals; pick one and stay with it."
+          },
+          {
+              "ar": "(التخطيط من اليمين للشمال) بيتظبط من (فقرة) لكل مربع نص، ومش بيتوارث تلقائي.",
+              "en": "Right-to-left paragraph direction is set per text box and is not inherited automatically."
+          },
+          {
+              "ar": "(الشرائح) من 10 لـ 12 في العرض القصير، وأكتر من كده بيتوه.",
+              "en": "Ten to twelve slides suit a short talk; more than that loses the room."
+          },
+          {
+              "ar": "(قاعدة 6x6) تقريباً: ست نقط في الشريحة وست كلمات في النقطة.",
+              "en": "The 6x6 rule: about six bullets a slide and six words a bullet."
+          },
+          {
+              "ar": "(الخط أقل من 24) صغير على آخر القاعة، فكبره أو قسّم الشريحة.",
+              "en": "Text under 24 point is small at the back of a room: enlarge it or split the slide."
+          },
+          {
+              "ar": "(صور بدل نص) بتوصل أسرع، بس الصورة لازم تخدم الفكرة.",
+              "en": "Pictures land faster than text, but the picture has to serve the point."
+          },
+          {
+              "ar": "(ملاحظات) للتفاصيل مش للشريحة: الشريحة للجمهور والملاحظات ليك.",
+              "en": "Put detail in the notes, not the slide: the slide is for the room, the notes for you."
+          },
+          {
+              "ar": "(ألوان) عالية التباين بتتقري على البروجكتور، والفاتح على الفاتح بيضيع.",
+              "en": "High-contrast colours read on a projector; light on light disappears."
+          },
+          {
+              "ar": "(اختبار) العرض على شاشة العرض نفسها قبل اليوم، لأن الألوان بتختلف.",
+              "en": "Test the deck on the actual projector beforehand, because colours differ."
+          },
+          {
+              "ar": "(حفظ) نسخة PDF احتياطية في حالة إن الجهاز التاني مش فيه الخطوط.",
+              "en": "Keep a PDF copy in case the other machine lacks the fonts."
+          },
+          {
+              "ar": "(الخطوط) المخصصة مش بتتضمن في الملف، فلو الجهاز التاني مش عنده الخط الشكل بيتغير.",
+              "en": "Custom fonts are not embedded, so a machine without them changes the look."
+          },
+          {
+              "ar": "(تضمين الخطوط) من (خيارات) ثم (حفظ) بيمنع تغير الشكل على جهاز تاني.",
+              "en": "Embed fonts in Options, Save, so the deck looks the same elsewhere."
+          },
+          {
+              "ar": "(ضغط الوسائط) من (ملف) ثم (معلومات) بيصغّر الفيديو جوه الملف.",
+              "en": "Compress Media under File then Info shrinks video inside the file."
+          },
+          {
+              "ar": "(روابط الفيديو) على الإنترنت بتفشل في قاعة من غير نت؛ نزّل الفيديو جوه الملف.",
+              "en": "Online video links fail in a room without internet; embed the video in the file."
+          },
+          {
+              "ar": "(التعليقات) بتتشال قبل العرض من (مراجعة) ثم (حذف الكل).",
+              "en": "Delete all comments before presenting, from Review."
+          },
+          {
+              "ar": "(مراجعة) ثم (مقارنة) بتوريك الفرق بين نسختين من العرض.",
+              "en": "Review then Compare shows what changed between two versions."
+          },
+          {
+              "ar": "(التعاون) في OneDrive بيسمح بتعديل نفس العرض من أكتر من شخص.",
+              "en": "Co-authoring in OneDrive lets several people edit the same deck."
+          },
+          {
+              "ar": "(سجل الإصدارات) بيرجّع نسخة قديمة لو حصل خطأ كبير.",
+              "en": "Version history restores an older copy after a big mistake."
+          },
+          {
+              "ar": "(الشرائح الرئيسية) المتعددة بتسمح بأقسام بشكل مختلف في نفس الملف.",
+              "en": "Several masters allow differently styled sections in one file."
+          },
+          {
+              "ar": "(الانتقال من قسم لقسم) من (أقسام) بيخلي الترتيب واضح.",
+              "en": "Sections keep a long deck organised."
+          },
+          {
+              "ar": "(تكرار الشريحة) بـ Ctrl+D أسرع من نسخ ولزق.",
+              "en": "Ctrl+D duplicates a slide faster than copy and paste."
+          },
+          {
+              "ar": "(حذف الشريحة) بـ Delete بعد اختيارها من الجزء الجانبي.",
+              "en": "Delete removes a slide once it is selected in the pane."
+          },
+          {
+              "ar": "(ترتيب الشرائح) بالسحب في الجزء الجانبي، أو Alt+Shift+السهم.",
+              "en": "Reorder slides by dragging in the pane, or with Alt+Shift+arrow."
+          },
+          {
+              "ar": "(نص بديل) للرسوم البيانية كذلك، مش للصور بس.",
+              "en": "Alt text applies to charts too, not only pictures."
+          },
+          {
+              "ar": "(قارئ الشاشة) بيقرا الشريحة بالترتيب اللي في (ترتيب القراءة).",
+              "en": "A screen reader reads the slide in the order set by Reading Order."
+          },
+          {
+              "ar": "(التباين) بيتقاس بأدوات، والنسبة 4.5:1 حد أدنى للنص العادي.",
+              "en": "Contrast is measurable, and 4.5:1 is the minimum for ordinary text."
+          },
+          {
+              "ar": "(حركة كتير) بتشتت، وحركة واحدة لكل شريحة عادة كفاية.",
+              "en": "Too much animation distracts; one animation a slide is usually enough."
+          },
+          {
+              "ar": "(بدون حركة) مقبول تماماً، والمحتوى هو اللي بيقنع.",
+              "en": "No animation at all is fine; the content is what convinces."
+          },
+          {
+              "ar": "(الشريحة الأولى) عنوان واسمك وتاريخ، ومن غير زخرفة.",
+              "en": "The first slide carries the title, your name and the date, without decoration."
+          },
+          {
+              "ar": "(الشريحة الأخيرة) خلاصة أو شكر أو سؤال، مش صورة عشوائية.",
+              "en": "The last slide is a summary, a thank you or a question, not a random picture."
+          },
+          {
+              "ar": "(الطباعة) ثم (مخطط تفصيلي) بتطلع النص كله في صفحات قليلة للمراجعة.",
+              "en": "Print Outline view puts all the text on a few pages for review."
+          },
+          {
+              "ar": "(نسخة احتياطية) على فلاشة، لأن النت في القاعة مش مضمون.",
+              "en": "Carry a copy on a stick: the room's internet is not guaranteed."
+          }
+      ]
+  },
 };
