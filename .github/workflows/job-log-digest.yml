@@ -246,6 +246,8 @@ jobs:
 
           say "## Rows read from the log"
           say ""
+          say "- job file(s) the search looked at: $files"
+          say ""
 
           if [ -n "${STEP_FILTER:-}" ]; then
             want=$(norm "$STEP_FILTER")
