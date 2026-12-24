@@ -506,13 +506,13 @@ ID1=$(room_identity "$ROOM1")
 # three are printed by RoomScreen.java - the message box, the send control and the code control - and the row
 # below names the ones it actually found rather than asserting a list from memory.
 MARK1=''
-for m in 'Write a message|اكتب رسالة' 'Send|ابعت' 'Code|الكود'; do
+for m in 'The room|الغرفة' 'Write a message|اكتب رسالة' 'Code|الكود'; do
   printf '%s' "$ROOM1" | grep -qE "$m" && MARK1="${MARK1}${MARK1:+,}$(printf '%s' "$m" | cut -d'|' -f1)"
 done
 if [ -z "$ROOM1" ]; then
   unmeasured "OCR read nothing from the room screen, so the room's identity cannot be compared (screenshot attached)"
-elif [ "$MARK1" != "Write a message,Send,Code" ]; then
-  unmeasured "the screen carries only [$MARK1] of the room's three markers (Write a message, Send, Code), so it is not established that the room was opened (screenshots attached)"
+elif [ "$MARK1" != "The room,Write a message,Code" ]; then
+  unmeasured "the screen carries only [$MARK1] of the room's three markers (The room, Write a message, Code), so it is not established that the room was opened (screenshots attached)"
 else
   adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
   adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
