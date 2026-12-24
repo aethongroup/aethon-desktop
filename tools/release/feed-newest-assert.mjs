@@ -38,7 +38,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join as joinPath } from 'node:path';
 import { tagIsInFamily, doubledPrefix } from './tag-family.mjs';
-import { readRepoReleases as readReleaseList } from './release-list.mjs';
+import { readRepoReleases as readReleaseList, readRepoReleasesUntil } from './release-list.mjs';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -289,8 +289,32 @@ export function check(feed, releasesByRepo, families, sources = {}, defaultRepo 
 
 /* The paging lives in release-list.mjs, with its own fixture, so every reader that walks releases can
    share one answer to "where does the list end" instead of each carrying its own number. */
-async function readRepoReleases(repo) {
+async function readRepoReleases(repo, want = []) {
   return readReleaseList(repo, { token: TOKEN });
+}
+
+/* THE READ THAT KNOWS WHAT IT IS LOOKING FOR. Every row the feed names carries a tag, so the reader can stop
+   as soon as each of those tags has produced a published release instead of walking a list whose length
+   nobody controls. The tags the pages did not contain are asked for by their own tag - one request each -
+   because a tag lookup cannot be pushed out of view by later releases, and because "the pages did not
+   contain it" must never be read as "it does not exist". A tag lookup cannot tell a draft from a removed
+   release (both 404), so a missing tag stays one category until somebody needs the difference. */
+async function readRepoReleasesBounded(repo, want) {
+  if (!want || want.size === 0) return readRepoReleases(repo);
+  const { releases, missing, pages } = await readRepoReleasesUntil(repo, { want: [...want], token: TOKEN });
+  const looked = [];
+  for (const tag of missing) {
+    const res = await fetch(`https://api.github.com/repos/${repo}/releases/tags/${encodeURIComponent(tag)}`, {
+      headers: { accept: 'application/vnd.github+json', ...(TOKEN ? { authorization: `Bearer ${TOKEN}` } : {}) },
+      signal: AbortSignal.timeout(60000)
+    });
+    looked.push(tag);
+    if (res.status === 404) continue;   // one category: not on the pages, and not answerable by its tag
+    if (!res.ok) throw new Error(`the tag ${tag} in ${repo} answered ${res.status}, so what the feed names there was not measured`);
+    releases.push(await res.json());
+  }
+  console.error(`read ${repo}: ${pages} page(s) for ${want.size} named tag(s), ${missing.length} looked up by tag${looked.length ? ` (${looked.join(', ')})` : ''}`);
+  return releases;
 }
 
 /* CAN THIS ZIP SERVE A WEB ROW. Read from the artifact's own central directory: the row hands out the site
@@ -689,7 +713,17 @@ try {
     releases = readInput(resolve(RELEASES_JSON), 'releases');
   } else {
     const repos = new Set(Object.keys(feed.products).map((product) => record.raw?.[product]?.repo || REPO));
-    releases = Object.fromEntries(await Promise.all([...repos].map(async (repo) => [repo, await readRepoReleases(repo)])));
+    /* THE TAGS THE FEED NAMES, PER REPOSITORY. A row carries the tag it points at; the repository is the one
+       the product's family record names, or this repository when it names none. */
+    const wantByRepo = new Map([...repos].map((repo) => [repo, new Set()]));
+    for (const [product, pd] of Object.entries(feed.products || {})) {
+      const repo = record.raw?.[product]?.repo || REPO;
+      if (!wantByRepo.has(repo)) wantByRepo.set(repo, new Set());
+      for (const row of Object.values((pd && pd.platforms) || {})) {
+        if (row && typeof row === 'object' && row.tag) wantByRepo.get(repo).add(row.tag);
+      }
+    }
+    releases = Object.fromEntries(await Promise.all([...repos].map(async (repo) => [repo, await readRepoReleasesBounded(repo, wantByRepo.get(repo))])));
   }
 } catch (e) {
   console.error(`COULD-NOT-RUN: ${e.message}. No feed row was compared with a release.`);
