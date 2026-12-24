@@ -50,6 +50,17 @@ on:
       - '**/gate/**'
       - '*-android-gate/**'
       - '*-desk-gate/**'
+      # WHERE PAGE CODE LIVES, not which products exist today. The dialog gate counts prompt/confirm/alert in
+      # shipped page code, so a page change is exactly what it exists to judge - and no page pattern was in
+      # this list, so the job could only fire when a tool changed. Same defect
+      # tools/release/gate-trigger-coverage.mjs was written for. A list of product names would repeat the
+      # sparse-checkout mistake: a product added tomorrow is not in it, and nothing says so. So: any page,
+      # any script, and the Cloudflare Worker entry files excluded because a Worker cannot open a dialog.
+      # A CSS-only push still skips this, and that is correct - a stylesheet cannot introduce a dialog.
+      - '**/*.html'
+      - '**/*.js'
+      - '!**/*worker*.js'
+      - '!**/_worker.js'
   pull_request:
     paths:
       - '.github/**'
@@ -94,6 +105,40 @@ jobs:
         shell: bash
         run: bash tools/ci/run-rule-fixtures.sh
 
+  # A PAGE THAT CALLS prompt(), confirm() OR alert() CANNOT SHIP. prompt() returns null in the Android
+  # shell and is unsupported in Electron, so the button does nothing on the platforms people install while
+  # looking fine in a browser. This job runs the gate rather than describing it: the completeness guard
+  # first, because a checkout missing a product tree reports that product clean, then the dialog gate over
+  # every product tree the repository declares.
+  #
+  # The baseline is a ratchet, not a permission: a surface may not exceed its count, an unlisted surface may
+  # not have any, and an improvement is printed so the file shrinks. Measured on main at 98159d7e the debt is
+  # 53 calls in six surfaces; when the last entry goes the gate is a hard fail everywhere.
+  dialog-gate:
+    name: No shipped page calls a native dialog, and the checkout it counted is complete
+    concurrency:
+      group: dialog-gate-${{ github.ref }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: The checkout carries every product tree this repository declares
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: node tools/checkout-completeness.mjs
+      - name: No shipped page calls prompt, confirm or alert
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: node tools/no-native-dialogs.mjs --baseline tools/no-native-dialogs-baseline.json
+      - name: Both gates' own fixtures refuse when their rule is broken
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          node tools/no-native-dialogs.mjs --selftest
+          node tools/checkout-completeness.mjs --selftest
   gate-rules:
     name: The gate rules live in one file, and a lane that keeps its own copy says so
     concurrency:
