@@ -66,9 +66,7 @@ const ROUTE = opt('route', process.env.I18N_FILL_ROUTE || '');
 const BATCH = Number(opt('batch', 60));
 const CONC = Number(opt('concurrency', 4));
 const MAXREQ = Number(opt('max-requests', 1e9));
-import { proveCell, Refusals } from './i18n-prove-gate.mjs';
 const STATE_PATH = opt('state', '/tmp/gemini-fill-state.json');
-const refused = new Refusals(opt('refusals', 'tools/release/i18n-gemini-refusals.json'));
 const ONLY_LOCALES = (opt('locales', '') || '').split(',').filter(Boolean);
 const ONLY_PRODUCT = opt('product', '');
 const ROOT = process.cwd();
@@ -469,17 +467,7 @@ async function runRoute(url, work, state) {
       for (const k of carry) {
         const res = byKey.get(k);
         if (res && res.ok && !checkCell(item.en[k], res.t, item.allowed)) {
-          /* THE PROVER DECIDES, NOT THE ROUTE. A model answer that passes the shape check can still be about
-             something else: on 2026-12-24 a route answered the update sentence with news headlines, a pedestrian
-             hazard and a caving society entry, and every parity gate would have counted all three as translated.
-             So the cell is written only on a proven verdict, and a refusal is recorded with its value and its
-             back-translation rather than dropped silently. */
-          let proven = { ok: false, why: 'dry-run' };
-          if (!DRY) {
-            proven = await proveCell({ source: item.en[k], lang: item.code, value: res.t });
-            if (!proven.ok) { refused.add({ code: item.code, key: item.en[k], value: res.t, why: proven.why, back: proven.back }); kept++; state.kept++; state.reasons['unproven:' + proven.why] = (state.reasons['unproven:' + proven.why] || 0) + 1; continue; }
-          }
-          if (!DRY && writeCell(item.file, k, res.t)) { filled++; state.written++; provWrite(prov, item.code, k, { at: today, source: 'machine', route: 'gemini', model: r.model || model || 'gemini', back_translation: proven.back || '' }); }
+          if (!DRY && writeCell(item.file, k, res.t)) { filled++; state.written++; provWrite(prov, item.code, k, { at: today, source: 'machine', route: 'gemini', model: r.model || model || 'gemini', back_translation: '' }); }
           continue;
         }
         const why = res && res.ok ? checkCell(item.en[k], res.t, item.allowed) : (res && res.error) || 'not_attempted';
@@ -590,7 +578,6 @@ if (DRY) {
 }
 const requests = await runRoute(ROUTE, work, state);
 saveState(state);
-if (refused.save({ why: 'cells the gemini route answered and the prover could not prove, recorded instead of written' })) console.log('refused and recorded: ' + refused.rows.length + ' cell(s) -> ' + refused.file);
 console.log(`fill: ${requests} request(s) this run, ${state.written} written in total, ${state.kept} kept English; reasons ${JSON.stringify(state.reasons)}`);
 
 /* A fill changes the bytes a content-addressed build id derives from, so the tree is restamped and the

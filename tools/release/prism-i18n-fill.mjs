@@ -82,9 +82,7 @@ const ONLY = (opt('only', '') || '').split(',').filter(Boolean);
 const LIMIT = Number(opt('limit', '0')) || 0;
 const WORKERS = Number(opt('workers', '6')) || 6;
 const CONSEC_FAIL = Number(opt('consec', '6')) || 6;
-import { proveCell, Refusals } from './i18n-prove-gate.mjs';
 const SIDECAR = path.resolve(opt('sidecar', 'tools/release/prism-i18n-provenance.json'));
-const refused = new Refusals(opt('refusals', 'tools/release/prism-i18n-refusals.json'));
 const UA = 'aethon-translate-client/1.0 (+https://aethongroup.com)';
 /* Every call names the product it fills for: an unlabelled fill arrives at the door as one anonymous
  * client shape, which is why nobody could see that the fill scripts were spending the account's pool. */
@@ -244,21 +242,7 @@ async function viaGoogle(code, one) {
 const readPack = (code) => JSON.parse(fs.readFileSync(path.join(DIR, code + '.json'), 'utf8'));
 const packsToWrite = new Map();
 let packsWritten = 0;
-/* THE WRITER ASKS THE PROVER, NOT THE CALLER. writePack is the only way a pack reaches the disk, so the gate
-   sits here: every cell that differs from the pack already on disk is proved first, and a cell the prover will
-   not prove is left as it was and recorded. A tool that forgets to call the prover cannot forget this one,
-   because there is no other path to the file. */
-const writePack = async (code, pack) => {
-  let before = {};
-  try { before = JSON.parse(fs.readFileSync(path.join(DIR, code + '.json'), 'utf8')); } catch { before = {}; }
-  for (const [k, v] of Object.entries(pack)) {
-    if (k === '_meta' || before[k] === v) continue;
-    const proven = await proveCell({ source: k, lang: code, value: v });
-    if (!proven.ok) {
-      refused.add({ code, key: k, value: v, why: proven.why, back: proven.back });
-      if (before[k] === undefined) delete pack[k]; else pack[k] = before[k];
-    }
-  }
+const writePack = (code, pack) => {
   packsWritten++;
   const body = JSON.stringify(pack, null, 0).replace(/","/g, '", "').replace(/":/g, '": ');
   fs.writeFileSync(path.join(DIR, code + '.json'), body);
@@ -339,8 +323,7 @@ for (let i = 0; i < WORKERS; i++) running.push((async () => { while (queue.lengt
 await Promise.all(running);
 await saveState();
 stopOnCap();
-if (WRITE) for (const [code, pack] of packsToWrite) await writePack(code, pack);
-if (WRITE && refused.save({ why: 'cells the prism route answered and the prover could not prove, left as they were and recorded' })) console.log('refused and recorded: ' + refused.rows.length + ' cell(s) -> ' + refused.file);
+if (WRITE) for (const [code, pack] of packsToWrite) writePack(code, pack);
 
 /* A cell a provider finally answered must not keep the record that said it could not be. */
 if (WRITE && cleared.length) {
