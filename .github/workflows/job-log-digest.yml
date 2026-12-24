@@ -1,0 +1,163 @@
+name: Job log digest
+
+# Reads one workflow run's log and posts what its failing steps actually printed,
+# as the body of a new issue. The fleet can read issue bodies and cannot read job
+# logs, which is the whole reason this workflow exists.
+#
+# Two rules it keeps:
+#
+# It never posts an empty digest. If the log cannot be downloaded it says so and
+# names the failing steps the runs API reported, so a reader can never mistake
+# no rows for no failures.
+#
+# Every digest names the run, the head sha, the job and the step each row came
+# from, so a row quoted from it can be checked against the run without asking
+# anyone.
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Workflow run id to read (the number in the run URL)
+        required: true
+        type: string
+      max_lines_per_step:
+        description: How many of the last log lines to keep per failing step
+        required: false
+        default: "200"
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+  issues: write
+
+jobs:
+  digest:
+    name: Read the log and post the rows
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      REPO: ${{ github.repository }}
+      RUN_ID: ${{ inputs.run_id }}
+      MAX_LINES: ${{ inputs.max_lines_per_step }}
+    steps:
+      - name: Read the run, its jobs and its log, then post the digest
+        run: |
+          set -uo pipefail
+          body=/tmp/digest.md
+          : > "$body"
+          say() { printf '%s\n' "$*" >> "$body"; }
+
+          run_json=$(gh api "repos/$REPO/actions/runs/$RUN_ID" 2>/tmp/run.err)
+          if [ -z "$run_json" ]; then
+            say "# Could not read run $RUN_ID"
+            say ""
+            say "GitHub returned no run for id $RUN_ID in $REPO, so nothing was read. This digest says nothing about what the run did."
+            say ""
+            say "The error was:"
+            say '```'
+            head -20 /tmp/run.err >> "$body"
+            say '```'
+            title="Job log digest: run $RUN_ID could not be read"
+            if ! gh issue create --repo "$REPO" --title "$title" --body-file "$body"; then
+              echo "::error::could not open the issue either - nothing was published"
+              exit 1
+            fi
+            exit 1
+          fi
+
+          wf_name=$(jq -r '.name // "unnamed"' <<<"$run_json")
+          wf_path=$(jq -r '.path // ""' <<<"$run_json")
+          sha=$(jq -r '.head_sha // ""' <<<"$run_json")
+          branch=$(jq -r '.head_branch // ""' <<<"$run_json")
+          status=$(jq -r '.status // ""' <<<"$run_json")
+          conclusion=$(jq -r '.conclusion // "unknown"' <<<"$run_json")
+          attempt=$(jq -r '.run_attempt // 1' <<<"$run_json")
+          run_url=$(jq -r '.html_url // ""' <<<"$run_json")
+
+          jobs_json=$(gh api "repos/$REPO/actions/runs/$RUN_ID/jobs?per_page=100" 2>/tmp/jobs.err)
+          total_jobs=$(jq -r '.total_count // 0' <<<"$jobs_json" 2>/dev/null)
+
+          say "# Job log digest"
+          say ""
+          say "- workflow: $wf_name ($wf_path)"
+          say "- run: $run_url"
+          say "- head sha: $sha on branch $branch"
+          say "- status: $status, conclusion: $conclusion, attempt: $attempt"
+          say "- jobs in this run: $total_jobs"
+          say ""
+
+          failing=/tmp/failing.tsv
+          jq -r '.jobs[]? | .name as $job | .id as $jid | .steps[]? | select(.conclusion == "failure" or .conclusion == "timed_out") | [$job, ($jid|tostring), (.number|tostring), .name, .conclusion] | @tsv' <<<"$jobs_json" > "$failing" 2>/dev/null
+          if [ ! -s "$failing" ]; then
+            say "## Failing steps"
+            say ""
+            say "The runs API reports no failing or timed-out step in this run (conclusion: $conclusion)."
+            say ""
+          else
+            say "## Failing steps, as the runs API reports them"
+            say ""
+            while IFS=$'\t' read -r job jid num sname sconcl; do
+              say "- job \"$job\" (id $jid): step $num \"$sname\" ($sconcl)"
+            done < "$failing"
+            say ""
+          fi
+
+          if gh run view "$RUN_ID" --repo "$REPO" --log > /tmp/run.log 2>/tmp/log.err; then
+            say "## Rows read from the log"
+            say ""
+            if [ ! -s "$failing" ]; then
+              say "No failing step to quote. The last 100 lines of the run's log follow, marked as context and not as a finding."
+              say ""
+              say '```'
+              tail -100 /tmp/run.log | cut -f3- >> "$body"
+              say '```'
+              say ""
+            else
+              while IFS=$'\t' read -r job jid num sname sconcl; do
+                if [ "$(wc -c < "$body")" -gt 55000 ]; then
+                  say "Further failing steps are not shown: the digest reached GitHub's issue body limit. Read them in the run itself: $run_url"
+                  say ""
+                  break
+                fi
+                total=$(awk -F'\t' -v j="$job" -v s="$sname" '$1==j && $2==s {c++} END{print c+0}' /tmp/run.log)
+                say "### job \"$job\" step $num \"$sname\""
+                say ""
+                if [ "$total" -eq 0 ]; then
+                  say "The log contains no rows for this step: 0 lines matched the job and step names. That is an absence of rows, not a passing step."
+                  say ""
+                  continue
+                fi
+                shown=$total
+                if [ "$total" -gt "$MAX_LINES" ]; then shown=$MAX_LINES; fi
+                say "$total line(s) in the log for this step, showing the last $shown:"
+                say ""
+                say '```'
+                awk -F'\t' -v j="$job" -v s="$sname" -v n="$shown" '$1==j && $2==s {line[++c]=$0} END {start=c-n+1; if (start<1) start=1; for (i=start; i<=c; i++) {x=line[i]; sub(/^[^\t]*\t[^\t]*\t/, "", x); sub(/^[0-9T:.Z-]+ /, "", x); print x}}' /tmp/run.log >> "$body"
+                say '```'
+                say ""
+              done < "$failing"
+            fi
+          else
+            say "## The log could not be downloaded"
+            say ""
+            say "GitHub returned an error instead of the log for this run, so nothing inside the failing steps was read. The failing steps listed above are what the runs API reported, and no row from inside them is quoted anywhere in this digest."
+            say ""
+            say "The error was:"
+            say '```'
+            head -20 /tmp/log.err >> "$body"
+            say '```'
+            say ""
+          fi
+
+          if [ ! -s "$body" ]; then
+            say "The digest came out empty, which means this workflow failed before it wrote anything. Nothing here should be read as a finding about the run."
+          fi
+
+          title="Job log digest: run $RUN_ID - $wf_name - $conclusion"
+          if ! gh issue create --repo "$REPO" --title "$title" --body-file "$body"; then
+            echo "::error::the digest was built but the issue could not be created - nothing was published"
+            exit 1
+          fi
