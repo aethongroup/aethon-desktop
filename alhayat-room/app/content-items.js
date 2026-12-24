@@ -2622,6 +2622,508 @@ window.CONTENT_ITEMS = {
               "ar": "(نسخة احتياطية) على فلاشة، لأن النت في القاعة مش مضمون.",
               "en": "Carry a copy on a stick: the room's internet is not guaranteed."
           }
-      ]
+      ],
+    slides: [
+          {
+                "ar": "(تخطيط الشريحة) من (الصفحة الرئيسية) ثم (تخطيط) وبتختار شكل العناصر.",
+                "en": "Slide Layout on Home lets you pick how the placeholders sit."
+          },
+          {
+                "ar": "(إعادة تعيين) بترجّع الشريحة للتخطيط الأصلي وبتشيل السحب اليدوي.",
+                "en": "Reset puts the slide back to its layout and removes manual dragging."
+          },
+          {
+                "ar": "(تنسيق الخلفية) من (تصميم) ثم (تنسيق الخلفية).",
+                "en": "Format Background is on Design."
+          },
+          {
+                "ar": "(تطبيق على الكل) بعد تنسيق الخلفية بيوحّد شكل كل الشرائح.",
+                "en": "Apply to All after formatting the background makes every slide match."
+          },
+          {
+                "ar": "(صورة كخلفية) بتتحط من (تنسيق الخلفية) ثم (صورة أو نسيج).",
+                "en": "An image background goes in Format Background then Picture or Texture."
+          },
+          {
+                "ar": "(إدراج صورة) من (إدراج) ثم (صور) وبتتظبط من (تنسيق الصورة).",
+                "en": "Insert a picture from Insert then Pictures, and style it in Picture Format."
+          },
+          {
+                "ar": "(قص) الصورة بيتم من (تنسيق الصورة) ثم (قص) وبتسحب الحواف.",
+                "en": "Crop is in Picture Format, and you drag the edges."
+          },
+          {
+                "ar": "(إزالة الخلفية) بتشتغل على الصور البسيطة، والمعقدة بتحتاج برنامج.",
+                "en": "Remove Background works on simple pictures; complex ones need another tool."
+          },
+          {
+                "ar": "(ضغط الصور) من (ملف) ثم (معلومات) أو من (تنسيق الصورة).",
+                "en": "Compress Pictures is under File then Info, or in Picture Format."
+          },
+          {
+                "ar": "(أشكال) من (إدراج) ثم (أشكال)، وبتتظبط من (تنسيق الشكل).",
+                "en": "Shapes come from Insert then Shapes and are styled in Shape Format."
+          },
+          {
+                "ar": "(تعبئة الشكل) ممكن لون واحد أو تدرج أو صورة.",
+                "en": "Shape Fill can be a solid colour, a gradient or a picture."
+          },
+          {
+                "ar": "(حدود الشكل) من (مخطط الشكل) وبتتظبط بالسُمك واللون.",
+                "en": "Shape Outline is where the weight and colour are set."
+          },
+          {
+                "ar": "(تأثيرات الشكل) زي الظل والانعكاس من (تأثيرات الشكل).",
+                "en": "Shape Effects such as shadow and reflection come from Shape Effects."
+          },
+          {
+                "ar": "(محاذاة) العناصر من (تنسيق) ثم (محاذاة) وبتختار الشريحة كمرجع.",
+                "en": "Align from Format can use the slide as its reference."
+          },
+          {
+                "ar": "(توزيع أفقي) بيساوي المسافات، و(توزيع رأسي) كذلك.",
+                "en": "Distribute Horizontally equalises gaps, and Distribute Vertically does the same down the slide."
+          },
+          {
+                "ar": "(ترتيب) العناصر من (تنسيق) ثم (ترتيب) أو (إرسال للخلف).",
+                "en": "Arrange from Format moves objects forward and back."
+          },
+          {
+                "ar": "(تجميع) العناصر بـ Ctrl+G بيمنع تحركهم منفصلين.",
+                "en": "Grouping with Ctrl+G stops the objects moving apart."
+          },
+          {
+                "ar": "(جزء التحديد) من (تنسيق) ثم (جزء التحديد) بيوريك كل العناصر.",
+                "en": "The Selection Pane lists every object on the slide."
+          },
+          {
+                "ar": "(شبكة) و(أدلة) من (عرض) بتساعد في الترتيب.",
+                "en": "Gridlines and Guides on the View tab help alignment."
+          },
+          {
+                "ar": "(دليل أفقي) بيتسحب من المسطرة، وبيتكرر في كل الشرائح.",
+                "en": "A guide is dragged from the ruler and shows on every slide."
+          },
+          {
+                "ar": "(تكبير) بـ Ctrl+عجلة الماوس بيغير العرض مش النص.",
+                "en": "Ctrl+wheel zooms the view, not the text."
+          },
+          {
+                "ar": "(الجزء الجانبي) بيتقفل بـ (إغلاق) وبيتفتح من (عرض).",
+                "en": "The pane closes with Close and reopens from View."
+          },
+          {
+                "ar": "(عرض المصغرات) بيساعد في ترتيب الشرائح بالسحب.",
+                "en": "Thumbnail view helps reorder slides by dragging."
+          },
+          {
+                "ar": "(أقسام) من (إدراج) ثم (قسم) بتنظم عرض طويل.",
+                "en": "Sections from Insert keep a long deck organised."
+          },
+          {
+                "ar": "(شريحة مخفية) مش بتتشال من الملف، وبتتخطى في العرض.",
+                "en": "A hidden slide stays in the file and is skipped in the show."
+          },
+          {
+                "ar": "(تكرار الشريحة) بياخد التنسيق كله معاه.",
+                "en": "Duplicating a slide brings the whole format with it."
+          },
+          {
+                "ar": "(نسخ التنسيق) من شريحة لشريحة بـ (نسخ التنسيق).",
+                "en": "Format Painter copies the look from one slide to another."
+          },
+          {
+                "ar": "(النص) بيتحط في مربع نص أو عنصر نائب، والفرق في السلوك.",
+                "en": "Text lives in a text box or a placeholder, and they behave differently."
+          },
+          {
+                "ar": "(حجم النص) التلقائي بيصغّر النص لو زاد عن الإطار.",
+                "en": "AutoFit shrinks the text when it outgrows the box."
+          },
+          {
+                "ar": "(خيارات الضبط التلقائي) من (تنسيق الشكل) ثم (حجم النص).",
+                "en": "AutoFit options are in Shape Format then Text Size."
+          },
+          {
+                "ar": "(النقاط) بتتظبط من (الصفحة الرئيسية) ثم (قائمة نقطية).",
+                "en": "Bullets are set from Home then Bulleted List."
+          },
+          {
+                "ar": "(مستوى النص) بيتغير بـ Tab وShift+Tab جوه العنصر.",
+                "en": "Text level changes with Tab and Shift+Tab inside the placeholder."
+          },
+          {
+                "ar": "(المسافة بين الأسطر) من (فقرة) وبتأثر على قراءة الشريحة.",
+                "en": "Line spacing is in Paragraph and affects how the slide reads."
+          },
+          {
+                "ar": "(المحاذاة) من (الصفحة الرئيسية) أو من (فقرة).",
+                "en": "Alignment is on Home or in Paragraph."
+          },
+          {
+                "ar": "(الاتجاه من اليمين للشمال) بيتظبط لكل مربع نص عربي.",
+                "en": "Right-to-left is set per Arabic text box."
+          },
+          {
+                "ar": "(الخط العربي) حجمه أكبر من اللاتيني عشان يتقري من آخر القاعة.",
+                "en": "Arabic type needs a larger size than Latin to read from the back."
+          },
+          {
+                "ar": "(الشرائح) لازم تبان بسيطة، والعنوان هو أهم عنصر.",
+                "en": "Slides should read simply, and the title is the most important element."
+          },
+          {
+                "ar": "(التباين) بين النص والخلفية ضروري للقراءة على البروجكتور.",
+                "en": "Contrast between text and background is essential on a projector."
+          },
+          {
+                "ar": "(الخلفية الغامقة) مع نص فاتح بتشتغل في قاعة مظلمة.",
+                "en": "A dark background with light text works in a dark room."
+          },
+          {
+                "ar": "(الخلفية الفاتحة) مع نص غامق بتشتغل في قاعة منورة.",
+                "en": "A light background with dark text works in a bright room."
+          },
+          {
+                "ar": "(الخطوط) الغريبة مش موجودة على كل الأجهزة، فاختار خط شائع.",
+                "en": "Unusual fonts are not on every machine; pick a common one."
+          },
+          {
+                "ar": "(تضمين الخطوط) من (خيارات) ثم (حفظ) بيثبت الشكل.",
+                "en": "Embedding fonts in Options, Save, fixes the look."
+          },
+          {
+                "ar": "(الشرائح) من 10 لـ 15 للعرض النص ساعة، وأقل لو العرض قصير.",
+                "en": "Ten to fifteen slides suit a half-hour talk, fewer for a short one."
+          },
+          {
+                "ar": "(الشريحة الأولى) عنوان واسم المتحدث والتاريخ.",
+                "en": "The first slide carries the title, the speaker and the date."
+          },
+          {
+                "ar": "(الشريحة الأخيرة) خلاصة أو دعوة لسؤال.",
+                "en": "The last slide is a summary or an invitation to questions."
+          },
+          {
+                "ar": "(الانتقالات) من (انتقالات) وبتختار انتقال واحد لكل الشرائح.",
+                "en": "Transitions are on the Transitions tab, one for all slides."
+          },
+          {
+                "ar": "(مدة الانتقال) بتتظبط بالثواني في نفس التاب.",
+                "en": "Transition duration is set in seconds on the same tab."
+          },
+          {
+                "ar": "(الحركات) من (حركات) وبتتظبط لكل عنصر لوحده.",
+                "en": "Animations are on the Animations tab, per object."
+          },
+          {
+                "ar": "(جزء الحركة) بيوريك الترتيب وبيسمح بالسحب.",
+                "en": "The Animation Pane shows the order and allows dragging."
+          },
+          {
+                "ar": "(بدء عند النقر) أو (مع السابق) أو (بعد السابق) خيارات البداية.",
+                "en": "Start On Click, With Previous and After Previous are the start options."
+          },
+          {
+                "ar": "(مدة الحركة) الطويلة بتبطأ العرض، والقصيرة أنضف.",
+                "en": "Long animations slow a talk; short ones read cleaner."
+          },
+          {
+                "ar": "(الحركة) مش ضرورية، والمحتوى هو اللي بيقنع.",
+                "en": "Animation is optional; the content is what convinces."
+          },
+          {
+                "ar": "(عرض الشرائح) بـ F5 من الأول، وShift+F5 من الحالية.",
+                "en": "F5 starts from the beginning and Shift+F5 from the current slide."
+          },
+          {
+                "ar": "(عرض الحاضر) من (عرض الشرائح) ثم (عرض الحاضر).",
+                "en": "Presenter View is on the Slide Show tab."
+          },
+          {
+                "ar": "(الملاحظات) بتظهر في عرض الحاضر بس، مش للجمهور.",
+                "en": "Notes appear in Presenter View only, not to the audience."
+          },
+          {
+                "ar": "(القلم) أثناء العرض بـ Ctrl+P، و(الممحاة) بـ Ctrl+E.",
+                "en": "The pen during a show is Ctrl+P, and the eraser Ctrl+E."
+          },
+          {
+                "ar": "(الشاشة السوداء) بـ B بتخلي الجمهور يركز عليك.",
+                "en": "B blanks the screen so the room looks at you."
+          },
+          {
+                "ar": "(النط لشريحة) بالرقم ثم Enter أثناء العرض.",
+                "en": "Jump to a slide by typing its number then Enter during a show."
+          },
+          {
+                "ar": "(إنهاء العرض) بـ Esc أو Ctrl+Break.",
+                "en": "Esc or Ctrl+Break ends the show."
+          },
+          {
+                "ar": "(عرض مخصص) بيختار شرائح معينة لجمهور معين.",
+                "en": "A custom show picks slides for a particular audience."
+          },
+          {
+                "ar": "(تكرار) من (إعداد عرض الشرائح) بيفضل يدور.",
+                "en": "Loop from Slide Show Setup keeps it running."
+          },
+          {
+                "ar": "(الوقت التلقائي) من (انتقالات) ثم (بعد) بيمشي لوحده.",
+                "en": "Timing under Transitions advances on its own."
+          },
+          {
+                "ar": "(تسجيل) العرض بيحفظ الصوت والتوقيت.",
+                "en": "Recording the show saves narration and timing."
+          },
+          {
+                "ar": "(تصدير فيديو) من (ملف) ثم (تصدير) ثم (إنشاء فيديو).",
+                "en": "Export a video from File then Export then Create a Video."
+          },
+          {
+                "ar": "(حفظ كـ PDF) بيثبت الشكل ومش بيتعدل.",
+                "en": "Save as PDF fixes the layout and stops editing."
+          },
+          {
+                "ar": "(طباعة) ثم (شرائح) بتطبع شريحة في صفحة.",
+                "en": "Printing slides puts one per page."
+          },
+          {
+                "ar": "(طباعة) ثم (مذكرات) بتطبع الشريحة مع الملاحظات.",
+                "en": "Printing notes puts each slide with its notes."
+          },
+          {
+                "ar": "(طباعة) ثم (مخطط تفصيلي) بتطبع النص بس.",
+                "en": "Printing the outline puts the text only."
+          },
+          {
+                "ar": "(حجم الورق) و(الاتجاه) من (تصميم) ثم (حجم الشريحة).",
+                "en": "Paper size and orientation come from Design then Slide Size."
+          },
+          {
+                "ar": "(16:9) هو الافتراضي الحديث، و(4:3) للشاشات القديمة.",
+                "en": "16:9 is the modern default and 4:3 suits old screens."
+          },
+          {
+                "ar": "(حجم الشريحة) بيتغير من (تصميم) وبيسألك تكبّر المحتوى.",
+                "en": "Slide Size is on Design and asks whether to scale the content."
+          },
+          {
+                "ar": "(النسخة الرئيسية) من (عرض) ثم (النسخة الرئيسية للشرائح).",
+                "en": "The Slide Master is on the View tab."
+          },
+          {
+                "ar": "(النسخة الرئيسية) بتمسك الخطوط والألوان لكل الشرائح.",
+                "en": "The master holds the fonts and colours for every slide."
+          },
+          {
+                "ar": "(تخطيطات متعددة) في النسخة الرئيسية بتسمح بأشكال مختلفة.",
+                "en": "Several layouts in the master allow different shapes."
+          },
+          {
+                "ar": "(الشعار) بيتحط في النسخة الرئيسية عشان يظهر في كل شريحة.",
+                "en": "The logo goes in the master so it shows on every slide."
+          },
+          {
+                "ar": "(إخفاء عناصر النسخة الرئيسية) في شريحة معينة من (خلفية) ثم (إخفاء رسومات الخلفية).",
+                "en": "Hide Background Graphics hides the master's items on one slide."
+          },
+          {
+                "ar": "(السمات) من (تصميم) بتغير الخطوط والألوان مع بعض.",
+                "en": "Themes on Design change fonts and colours together."
+          },
+          {
+                "ar": "(تعديل السمة) بيسمح بتغيير الخطوط والألوان لوحدهم.",
+                "en": "Editing the theme lets you change the fonts and colours separately."
+          },
+          {
+                "ar": "(الألوان) في السمة بتتغير من (تنويعات).",
+                "en": "Theme colours change from the Variants list."
+          },
+          {
+                "ar": "(الخطوط) في السمة من (خطوط) ثم (تخصيص الخطوط).",
+                "en": "Theme fonts are set from Fonts then Customize Fonts."
+          },
+          {
+                "ar": "(النمط السريع) للشكل من (تنسيق الشكل).",
+                "en": "Quick Styles for a shape are in Shape Format."
+          },
+          {
+                "ar": "(SmartArt) من (إدراج) وبيتحول من قائمة لهيكل.",
+                "en": "SmartArt comes from Insert and turns a list into a structure."
+          },
+          {
+                "ar": "(جزء نص SmartArt) بيتيح الكتابة بالترتيب.",
+                "en": "The SmartArt Text Pane lets you type in order."
+          },
+          {
+                "ar": "(تحويل قائمة لـ SmartArt) من (تحويل إلى SmartArt).",
+                "en": "Convert to SmartArt turns a bullet list into a diagram."
+          },
+          {
+                "ar": "(الجدول) من (إدراج) ثم (جدول) وبيتنسق من (تصميم الجدول).",
+                "en": "A table comes from Insert and is styled from Table Design."
+          },
+          {
+                "ar": "(دمج خلايا) في جدول العرض من (تخطيط) ثم (دمج).",
+                "en": "Merging cells in a slide table is on Layout."
+          },
+          {
+                "ar": "(الرسم البياني) من (إدراج) ثم (رسم بياني) وبياخد البيانات من نافذة صغيرة.",
+                "en": "A chart comes from Insert and takes data from a small window."
+          },
+          {
+                "ar": "(تحرير البيانات) في الرسم بيفتح النافذة أو Excel.",
+                "en": "Edit Data in a chart opens the window or Excel."
+          },
+          {
+                "ar": "(تحديث الرسم) من Excel بيتعمل من (تحرير البيانات) كمان.",
+                "en": "A chart linked to Excel refreshes through Edit Data as well."
+          },
+          {
+                "ar": "(نوع الرسم) الأعمدة للمقارنة والخط للزمن والدائري للنسب.",
+                "en": "Columns compare, lines show time, pies show shares."
+          },
+          {
+                "ar": "(تسميات البيانات) من (إضافة عنصر رسم).",
+                "en": "Data labels are in Chart Elements."
+          },
+          {
+                "ar": "(شبكة) الرسم بتتشال من (إضافة عنصر رسم).",
+                "en": "Chart gridlines are removed from Chart Elements."
+          },
+          {
+                "ar": "(الوسائط) من (إدراج) ثم (فيديو) ومن (هذا الجهاز) أو (على الإنترنت).",
+                "en": "Media comes from Insert then Video, from This Device or Online."
+          },
+          {
+                "ar": "(فيديو على الإنترنت) بيفشل من غير نت، فالأفضل تضمينه.",
+                "en": "Online video fails without internet, so embedding is safer."
+          },
+          {
+                "ar": "(ضغط الوسائط) من (ملف) ثم (معلومات) بيصغّر الفيديو.",
+                "en": "Compress Media under File then Info shrinks the video."
+          },
+          {
+                "ar": "(التشغيل التلقائي) للفيديو من (تشغيل) ثم (تلقائي).",
+                "en": "Video starts automatically from Playback then Automatically."
+          },
+          {
+                "ar": "(الصوت) بيتسجل من (إدراج) ثم (صوت) ثم (تسجيل الصوت).",
+                "en": "Audio is recorded from Insert then Audio then Record Sound."
+          },
+          {
+                "ar": "(التعليقات) من (مراجعة) ثم (تعليق جديد).",
+                "en": "Comments come from Review then New Comment."
+          },
+          {
+                "ar": "(حذف كل التعليقات) قبل العرض من (مراجعة).",
+                "en": "Delete all comments before presenting, from Review."
+          },
+          {
+                "ar": "(مقارنة) بين نسختين من (مراجعة) ثم (مقارنة).",
+                "en": "Compare two versions from Review."
+          },
+          {
+                "ar": "(التعاون) في OneDrive بيسمح بتعديل نفس الملف.",
+                "en": "Co-authoring in OneDrive lets several people edit the same file."
+          },
+          {
+                "ar": "(سجل الإصدارات) بيرجّع نسخة قديمة.",
+                "en": "Version history restores an older copy."
+          },
+          {
+                "ar": "(حماية بكلمة سر) من (ملف) ثم (معلومات).",
+                "en": "Password protection is under File then Info."
+          },
+          {
+                "ar": "(علامة المسودة) قبل التسليم من (عرض) ثم (رأس وتذييل).",
+                "en": "A draft mark goes in View then Header and Footer."
+          },
+          {
+                "ar": "(ترقيم الشرائح) من (إدراج) ثم (رقم الشريحة).",
+                "en": "Slide numbers come from Insert then Slide Number."
+          },
+          {
+                "ar": "(التاريخ) في التذييل من (إدراج) ثم (رأس وتذييل).",
+                "en": "The date in the footer is set from Insert then Header and Footer."
+          },
+          {
+                "ar": "(الملاحظات) بتتطبع من (طباعة) ثم (مذكرات).",
+                "en": "Notes print from Print then Notes Pages."
+          },
+          {
+                "ar": "(الترويسة) في المذكرات بتتحط من (عرض) ثم (النسخة الرئيسية للمذكرات).",
+                "en": "The notes header is set from View then Notes Master."
+          },
+          {
+                "ar": "(المستند) بيتصدّر كـ (PDF) وبيتبعت قبل اليوم عشان المراجعة.",
+                "en": "Export to PDF and send it ahead of the day for review."
+          },
+          {
+                "ar": "(النسخة الاحتياطية) على فلاشة بتنجي العرض لو النت أو الجهاز فشل.",
+                "en": "A copy on a stick saves the talk when the network or the machine fails."
+          },
+          {
+                "ar": "(اختبار) العرض على شاشة القاعة قبل الوقت بيوري الألوان الحقيقية.",
+                "en": "Testing on the room's own screen beforehand shows the real colours."
+          },
+          {
+                "ar": "(الوقت) لكل شريحة بيساعد في التدريب، وأقل من دقيقة للشريحة عادة.",
+                "en": "Per-slide timing helps rehearsal, and under a minute a slide is usual."
+          },
+          {
+                "ar": "(التدريب) بصوت عالي بيكشف الجمل الطويلة في الشرائح.",
+                "en": "Rehearsing out loud exposes long sentences on the slides."
+          },
+          {
+                "ar": "(الأسئلة) آخر العرض محتاجة شريحة فاضية أو كلمة شكر.",
+                "en": "Questions at the end need a blank slide or a word of thanks."
+          },
+          {
+                "ar": "(الطباعة الورقية) للملاحظات أفضل من الشاشة أثناء التقديم في قاعة صغيرة.",
+                "en": "Printed notes beat a screen during a small-room talk."
+          },
+          {
+                "ar": "(الشرائح) اللي فيها جدول كبير لازم تتقسم على شريحتين.",
+                "en": "A slide with a big table belongs on two slides."
+          },
+          {
+                "ar": "(الصور) الكبيرة بتكبر الملف، والضغط بيقلل الحجم.",
+                "en": "Large pictures grow the file, and compressing reduces it."
+          },
+          {
+                "ar": "(الرسم) بيوضح الأرقام أسرع من الجدول.",
+                "en": "A chart explains numbers faster than a table."
+          },
+          {
+                "ar": "(الجدول) للتفاصيل الدقيقة، والرسم للاتجاه.",
+                "en": "Tables suit exact detail and charts suit the trend."
+          },
+          {
+                "ar": "(الخط) أقل من 18 صغير جداً في القاعة، فكبره.",
+                "en": "Type under 18 point is too small in a room; enlarge it."
+          },
+          {
+                "ar": "(الألوان) الدالة على معنى واحد بتتكرر بنفس اللون في كل الشرائح.",
+                "en": "A colour that means one thing stays that colour on every slide."
+          },
+          {
+                "ar": "(الأيقونات) بتساعد الفهم لو بسيطة ومتسقة.",
+                "en": "Icons help understanding when they are simple and consistent."
+          },
+          {
+                "ar": "(الرسوم) المتحركة الكتير بتشتت، والحركة الواحدة كفاية.",
+                "en": "Too much motion distracts; one animation is enough."
+          },
+          {
+                "ar": "(العرض) من غير قراءة من الشريحة بيبقى أقوى.",
+                "en": "Presenting without reading the slide is stronger."
+          },
+          {
+                "ar": "(الملاحظات) بتتحمل الكلام اللي هتقوله، والشريحة بتحمل الفكرة.",
+                "en": "The notes hold what you will say; the slide holds the idea."
+          }
+    ]
   },
 };
