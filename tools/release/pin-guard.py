@@ -705,11 +705,47 @@ def main():
         except Exception as e:
             errors.append("%s/android: /version could not be read: %s" % (product, e))
             continue
+        # A ROUTE ANSWER READ BEFORE THIS GENERATION EXISTED IS NOT THIS GENERATION'S ROUTE. The sweep keeps
+        # one for up to 45 minutes so three checks share a read; a worker deploy inside that window changes
+        # the route and this guard would judge the old one. Read it again when the stamp says so.
+        if route_predates_feed(ver, vintage, feed):
+            print("%s/android: the route answer in hand carries %s, older than the feed's generation %s, so it"
+                  " was read before this generation - reading the route again"
+                  % (product, (vintage or {}).get("stamp"), feed.get("generated")))
+            try:
+                vintage = {}
+                ver = get("%s/version/%s/android" % (HOST, product), fresh=True, vintage_out=vintage)
+            except Exception as e:
+                print("COULD-NOT-MEASURE: %s/android: the route could not be read again (%s)" % (product, e))
+        if feed_predates_build(ver, feed):
+            print("%s/android: the feed this run read was generated %s, before this build published %s, so its"
+                  " row cannot speak about it - reading the feed again" % (product, feed.get("generated"),
+                                                                           ver.get("published")))
+            try:
+                again = get(HOST + "/versions.json", fresh=True)
+                if isinstance(again, dict) and again.get("generated"):
+                    feed = again
+                    row = ((feed.get("products") or {}).get(product) or {}).get("platforms", {}).get("android") or {}
+                    print("SOURCE (re-read): versions.json generated %s" % feed["generated"])
+            except Exception as e:
+                print("COULD-NOT-MEASURE: %s/android: the feed could not be read again (%s)" % (product, e))
+            if feed_predates_build(ver, feed):
+                unmeasured.append("%s/android: the route serves a build published %s, after the feed's"
+                                  " generation %s, so the feed row cannot speak about it - this run does not"
+                                  " call it drift" % (product, ver.get("published"), feed.get("generated")))
+                continue
         # THE DIGEST DOCUMENT'S ADDRESS CARRIES THE DIGEST NOW. main's ruling, 2026-12-24 09:46: the stable key
         # /sha256/<product>/<os> was removed on purpose, because any node that still holds it answers it and no
         # deploy evicts it (measured 2026-12-23: 200 from the edge at Age 32,208 s against max-age 60 while the
         # origin answered 404). So the address is built from the digest the route itself names, and a route that
         # names none has nothing to ask for - which is a defect in the document, not in this guard.
+        #
+        # THIS READ COMES AFTER THE TWO FRESHNESS RE-READS ABOVE, AND THAT ORDER IS THE FIX. Measured 2026-12-24
+        # 10:38: read first, alhayat-room/android took its digest from a route answer the sweep had cached
+        # before the generation that published 1.5.170, fetched that older digest's document, and then compared
+        # its file name against the feed's newer row - a red that said the sidecar and the feed disagreed when
+        # the truth was that the route answer predated the feed. The guard already knew how to re-read a route
+        # that predates the feed; the digest read simply happened before it did.
         #
         # A DIGEST FROM A CACHED FEED CAN NAME AN OBJECT THE CURRENT TREE DOES NOT WRITE, and that is not a fault.
         # The sweep this guard shares keeps a feed answer for up to 45 minutes; the key now carries the digest, so
@@ -747,35 +783,6 @@ def main():
             errors.append("%s/android: the digest document at /sha256/%s/android/%s could not be read: %s"
                           % (product, product, sha, side_err))
             continue
-        # A ROUTE ANSWER READ BEFORE THIS GENERATION EXISTED IS NOT THIS GENERATION'S ROUTE. The sweep keeps
-        # one for up to 45 minutes so three checks share a read; a worker deploy inside that window changes
-        # the route and this guard would judge the old one. Read it again when the stamp says so.
-        if route_predates_feed(ver, vintage, feed):
-            print("%s/android: the route answer in hand carries %s, older than the feed's generation %s, so it"
-                  " was read before this generation - reading the route again"
-                  % (product, (vintage or {}).get("stamp"), feed.get("generated")))
-            try:
-                vintage = {}
-                ver = get("%s/version/%s/android" % (HOST, product), fresh=True, vintage_out=vintage)
-            except Exception as e:
-                print("COULD-NOT-MEASURE: %s/android: the route could not be read again (%s)" % (product, e))
-        if feed_predates_build(ver, feed):
-            print("%s/android: the feed this run read was generated %s, before this build published %s, so its"
-                  " row cannot speak about it - reading the feed again" % (product, feed.get("generated"),
-                                                                           ver.get("published")))
-            try:
-                again = get(HOST + "/versions.json", fresh=True)
-                if isinstance(again, dict) and again.get("generated"):
-                    feed = again
-                    row = ((feed.get("products") or {}).get(product) or {}).get("platforms", {}).get("android") or {}
-                    print("SOURCE (re-read): versions.json generated %s" % feed["generated"])
-            except Exception as e:
-                print("COULD-NOT-MEASURE: %s/android: the feed could not be read again (%s)" % (product, e))
-            if feed_predates_build(ver, feed):
-                unmeasured.append("%s/android: the route serves a build published %s, after the feed's"
-                                  " generation %s, so the feed row cannot speak about it - this run does not"
-                                  " call it drift" % (product, ver.get("published"), feed.get("generated")))
-                continue
         err, notice, key = judge(product, pin, row, ver, side, state)
         if err:
             errors.append(err)
