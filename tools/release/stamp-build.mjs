@@ -42,6 +42,7 @@ import { whyFailed } from '../ci/child-failure.mjs';
  *   node tools/release/stamp-build.mjs --src prism/desk-src/app          (stamps in place)
  *   node tools/release/stamp-build.mjs --src <dir> --product <name>      (when the tree is not at its web.dir)
  *   node tools/release/stamp-build.mjs --src <dir> --emit-packs          (also regenerate the locale packs)
+ *   node tools/release/stamp-build.mjs --src <dir> --source-commit <sha> (record a commit that is not HEAD)
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -400,9 +401,23 @@ const specEmitPackScripts = !matchesTree(src, prodCfg.desktop?.stamp_app) && pro
  * leaves a half-stamped tree behind, and the next run cannot tell that from a tree that was stamped. */
 let buildCommit = '';
 let revParseWhy = '';
-try { buildCommit = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(); } catch (e) { revParseWhy = whyFailed(e); }
+/* --source-commit is for one caller: one that already knows which commit these bytes came from and whose own
+ * HEAD is not it. desk-copy.mjs is that caller - it records the site commit a desk copy was synced from, and
+ * the build that runs the sync is not necessarily that commit. Reading HEAD there wrote a fact about the
+ * build machine into a committed record, and no commit can hold that in step with the build: measured
+ * 2026-12-24 on aethon-desktop 61c2c0a, the whole difference between the committed tree and the build was
+ * this one field, twice, and the second-tree job was red for it. */
+const askedCommit = String(opt('--source-commit') || '').trim();
+if (askedCommit) {
+  buildCommit = askedCommit;
+} else {
+  try { buildCommit = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(); } catch (e) { revParseWhy = whyFailed(e); }
+}
 if (!/^[0-9a-f]{40}$/.test(buildCommit)) {
-  console.error(`FAIL [stamp-build]: could not read the commit these bytes were built from (got ${JSON.stringify(buildCommit)}${revParseWhy ? '; git said: ' + revParseWhy : ''}), so a later deploy could not tell whether it moves the site forward`);
+  const where = askedCommit
+    ? `--source-commit was given as ${JSON.stringify(askedCommit)}, which is not a commit sha`
+    : (revParseWhy ? 'git said: ' + revParseWhy : 'git named no commit');
+  console.error(`FAIL [stamp-build]: could not read the commit these bytes were built from (got ${JSON.stringify(buildCommit)}; ${where}), so a later deploy could not tell whether it moves the site forward`);
   process.exit(1);
 }
 /* The sha has to exist for a reader, not only for the machine that wrote it - and this guard must not cry
@@ -471,11 +486,11 @@ async function upstreamSays(sha) {
 }
 const upstream = await upstreamSays(buildCommit);
 if (upstream.state === 'absent') {
-  console.error(`FAIL [stamp-build]: HEAD ${buildCommit} is not a commit the remote holds - ${upstream.why} - so a reader who clones this repository could not resolve the build identity this tree would carry`);
+  console.error(`FAIL [stamp-build]: the commit ${buildCommit} is not one the remote holds - ${upstream.why} - so a reader who clones this repository could not resolve the build identity this tree would carry`);
   process.exit(1);
 }
 if (upstream.state === 'unmeasured') {
-  console.error(`NOT MEASURED [stamp-build]: whether HEAD ${buildCommit} exists upstream could not be determined - ${upstream.why}. Nothing was written, and this is not a failure: run this where the commit is reachable, or push it first.`);
+  console.error(`NOT MEASURED [stamp-build]: whether the commit ${buildCommit} exists upstream could not be determined - ${upstream.why}. Nothing was written, and this is not a failure: run this where the commit is reachable, or push it first.`);
   process.exit(3);
 }
 

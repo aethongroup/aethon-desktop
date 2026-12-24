@@ -149,9 +149,26 @@ if (MODE === 'sync') {
      commit and this field came out empty. An empty provenance field is read as "no source" rather than
      "not recorded", which is the same class of defect as a count that prints zero when it could not read:
      the tree's own HEAD is the commit these bytes came from, so it is the fallback. */
-  let sourceCommit = siteVersion.source_commit || '';
-  if (!sourceCommit) {
-    try { sourceCommit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim(); } catch { sourceCommit = ''; }
+  /* THE COMMIT MOVES WHEN THE BYTES MOVE, NOT WHEN A BUILD RUNS. This field is read as the tree the packaged
+     web was built from - cortex-desk-584.yml hands it to desk-identity --commit - so a sync that copied
+     nothing has nothing new to record and keeps the commit the record already names. Before this every build
+     wrote its own HEAD, which made both records of this copy change on every commit: measured 2026-12-24 on
+     aethon-desktop 61c2c0a, the build rewrote PAYLOAD-STAMP.json and version.json, the whole difference was
+     this one field (234 vs 234 bytes, 222 vs 222), and the second-tree job was red with "the build writes
+     files the repository does not hold" while 0 files had been copied and both ids were unchanged. A record
+     that cannot stay in step with the build for more than one commit is not a record of anything. */
+  const copied = missing.length + differ.length;
+  let recordedCommit = '';
+  try { recordedCommit = JSON.parse(readFileSync(STAMP, 'utf8')).source_commit || ''; } catch { recordedCommit = ''; }
+  let sourceCommit = '';
+  if (copied === 0 && /^[0-9a-f]{40}$/.test(recordedCommit)) {
+    sourceCommit = recordedCommit;
+    console.log(`nothing was copied from the site tree, so the record keeps the commit these bytes came from: ${sourceCommit}`);
+  } else {
+    sourceCommit = siteVersion.source_commit || '';
+    if (!sourceCommit) {
+      try { sourceCommit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim(); } catch { sourceCommit = ''; }
+    }
   }
   writeFileSync(STAMP, JSON.stringify({
     what: 'the CORTEX site build this desk copy was synced from',
@@ -179,8 +196,11 @@ if (MODE === 'sync') {
     console.log(`version.json said ${before} and the desk package says ${deskPackageVersion}; wrote the package's number before deriving, so the id and the stamp read one version`);
   }
 
+  /* ONE VALUE, BOTH RECORDS. version.json's source_commit comes from the stamp rather than from this
+     process's own HEAD, so the two documents that say which tree this copy came from cannot disagree. */
   execFileSync(process.execPath, [join(TOOLS, 'stamp-build.mjs'), '--src', DESK,
-    '--version-from', join(dirname(DESK), 'package.json'), '--accept-version-change'], { stdio: 'inherit' });
+    '--version-from', join(dirname(DESK), 'package.json'), '--accept-version-change',
+    '--source-commit', sourceCommit], { stdio: 'inherit' });
 
   /* The sync is only finished if the tree it wrote passes its own check. A sync that half-applies hands the
      next person a remedy that cannot work, so the last thing this does is derive again and refuse, by name,
@@ -241,6 +261,17 @@ try {
   const packageVersion = JSON.parse(readFileSync(join(dirname(DESK), 'package.json'), 'utf8')).version;
   if (deskVersion.build !== deskBuild || deskVersion.version !== packageVersion) {
     console.error(`FAIL: desktop version.json must say ${deskBuild}, version ${packageVersion}`); bad++;
+  }
+  /* THE TWO RECORDS NAME ONE COMMIT. The stamp and version.json both say which tree this copy came from; the
+     sync writes both from one value so they cannot drift, and this asks. Two files that can disagree and are
+     never compared is the shape that gave this tree two ids per commit before. Compared only when both carry
+     a commit, so a record written before this change is not red for a field it predates. */
+  let stampedSource = '';
+  try { stampedSource = JSON.parse(readFileSync(STAMP, 'utf8')).source_commit || ''; } catch { stampedSource = ''; }
+  const versionSource = deskVersion.source_commit || '';
+  if (stampedSource && versionSource && stampedSource !== versionSource) {
+    console.error(`FAIL [source-commit-disagrees]: ${STAMP} names ${stampedSource} and cortex/desk-src/app/version.json names ${versionSource}, so the two records of this copy name two commits. Run: node tools/release/desk-copy.mjs . --sync`);
+    bad += 1;
   }
   for (const [f, re] of carriers) {
     if (readFileSync(join(DESK, f), 'utf8').match(re)?.[2] !== deskBuild) {
