@@ -9,8 +9,8 @@
     "why": "Served at sentrix.aethongroup.workers.dev: the live page (423,332 bytes) contains 210 of 300 sampled 60-character windows from this file, against 34-41 of 300 for the sentrix-engine copies. Whether a desktop or Android shell also wraps this page is not established; if one does, its confirm calls move to BROKEN."
   },
   "site.html": {
-    "platform": "electron",
-    "why": "Title 'ORION by DATUM'; ORION's desktop shell page. The shipping package is not yet verified, so this classification is provisional: on Electron its confirm works today and the replacement is a consistency item."
+    "platform": "not shipped",
+    "why": "Ships nowhere: not present in any of the 42 published desktop packages (14 debs listed with dpkg-deb, 14 Windows NSIS installers with $PLUGINSDIR/app-64.7z extracted, 14 AppImages) at their current versions, and five products publish no desktop package at all. The page exists only in the repository. Its one call is ORION's reset-to-guest confirm (line 8262, string rc_reset_q at 8272), so if the page is ever packaged it becomes a real item and this note is what makes it cheap to fix."
   },
   "sentrix-engine": {
     "platform": "not shipped",
