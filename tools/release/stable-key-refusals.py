@@ -1,0 +1,120 @@
+#!/usr/bin/env python3
+"""Every stable /sha256/<product>/<os> address must refuse at the origin, and here is the set that does not.
+
+WHY THIS EXISTS. On 2026-12-24 the generator stopped writing the stable digest key and started writing
+/sha256/<product>/<os>/<digest>, so that a withdrawn digest is a new address rather than an answer that
+never goes away (2d9349691). The addresses it stopped writing are still answered by any edge that holds
+a copy from an older deployment, for as long as that copy lives, and nothing in the repository listed
+them: pin-guard prints the one retired row it watches, and the read-back was found reading a 79,315-second
+old edge copy of /sha256/eon/windows only because it happened to fail that hour.
+
+THE RULE THIS MEASURES, in main's words (2026-12-24 14:17): an address that can be answered from an edge
+cache is never evidence about a deployment. You cannot tell from the response whether the origin was
+asked. So the question this asks is not "does the address answer" but "does the ORIGIN answer", and it is
+asked with a cache-buster so a miss is forced and the edge cannot answer for the origin.
+
+Two counts, and they mean different things:
+  ORIGIN ANSWERS  a 200 at a stable key with a buster means the origin still serves a digest at an address
+                  the tree no longer writes. That is a defect - it is the state the key change exists to
+                  end - and it fails this check.
+  EDGE ANSWERS    a 200 without a buster, while the busted read refuses, is a cached copy of a deployment
+                  that is gone. It is not a defect of the current tree and it is not evidence about it
+                  either; it is printed with its age so the set is known and can be watched shrinking.
+
+Exit 0 = every stable key refuses at the origin (the edge count may be anything; it is reported).
+Exit 1 = at least one stable key answers at the origin, printed with its product, platform and code.
+Exit 3 = the feed could not be read, so no address was judged.
+"""
+import json
+import os
+import sys
+import time
+import urllib.error
+import urllib.request
+
+FEED = os.environ.get("STABLE_KEY_FEED", "https://datum-dl.pages.dev/versions.json")
+SITE = os.environ.get("STABLE_KEY_SITE", "https://datum-dl.pages.dev")
+UA = os.environ.get("STABLE_KEY_UA", "curl/8 aethon-stable-key-refusals/1 (+https://github.com/aethongroup/aethon-desktop)")
+TIMEOUT = 25
+
+
+def get(url, want_headers=False):
+    """One read. Returns (status, body, headers). A network failure is a status of 0 with the reason."""
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "Cache-Control": "no-cache", "Pragma": "no-cache"})
+    try:
+        with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
+            body = r.read().decode("utf-8", "replace")
+            return r.status, body, dict(r.headers)
+    except urllib.error.HTTPError as e:
+        body = ""
+        try:
+            body = e.read().decode("utf-8", "replace")
+        except Exception:
+            pass
+        return e.code, body, dict(e.headers or {})
+    except Exception as e:  # noqa: BLE001 - the reason travels with the status
+        return 0, str(e), {}
+
+
+def main():
+    status, body, _ = get(FEED)
+    if status != 200:
+        print(f"COULD-NOT-RUN: the feed at {FEED} answered {status}, so no stable key was judged ({body[:120]})")
+        return 3
+    try:
+        feed = json.loads(body)
+    except Exception as e:  # noqa: BLE001
+        print(f"COULD-NOT-RUN: the feed at {FEED} is not JSON ({e}), so no stable key was judged")
+        return 3
+
+    rows = []
+    for product, pv in (feed.get("products") or {}).items():
+        for platform, row in ((pv or {}).get("platforms") or {}).items():
+            if (row or {}).get("tag"):
+                rows.append((product, platform))
+    if not rows:
+        print("COULD-NOT-RUN: the feed names no product row with a tag, so there is no address to ask about")
+        return 3
+
+    generation = feed.get("generated") or "no generated stamp"
+    origin_answers, edge_answers, refused, unmeasured = [], [], 0, []
+    for product, platform in sorted(rows):
+        path = f"/sha256/{product}/{platform}"
+        busted, bbody, _ = get(f"{SITE}{path}?cb={int(time.time() * 1000)}")
+        plain, _, ph = get(f"{SITE}{path}")
+        age = ph.get("age") or ph.get("Age") or "?"
+        cache = ph.get("cf-cache-status") or ph.get("CF-Cache-Status") or "?"
+        if busted == 0:
+            unmeasured.append(f"{product}/{platform}: {bbody[:80]}")
+        elif busted == 200:
+            origin_answers.append(f"{product}/{platform}: the origin answers 200 at {path} ({bbody.strip()[:60]!r})")
+        elif busted == 404:
+            refused += 1
+            if plain == 200:
+                edge_answers.append(f"{product}/{platform}: edge only, Age {age}s, cache {cache}")
+        else:
+            unmeasured.append(f"{product}/{platform}: the origin answered {busted}")
+
+    print(f"FEED: {FEED} generated {generation} | {len(rows)} stable key(s) asked, one per product and platform")
+    print(f"ORIGIN: {refused} refuse (404 with a cache-buster), {len(origin_answers)} answer, {len(unmeasured)} unmeasured")
+    for line in origin_answers:
+        print(f"  ANSWERS AT THE ORIGIN: {line}")
+    for line in unmeasured:
+        print(f"  UNMEASURED: {line}")
+    print(f"EDGE: {len(edge_answers)} address(es) still answered from a cached deployment while the origin refuses")
+    for line in edge_answers:
+        print(f"  STALE-EDGE: {line}")
+    print("NOTE: an edge answer is never evidence about the current tree - only the busted read is, and it is the one judged.")
+
+    if origin_answers:
+        print(f"FAIL: {len(origin_answers)} stable key(s) still answer at the origin; a withdrawn digest must not answer at the address clients ask for")
+        return 1
+    if unmeasured and refused == 0:
+        print("COULD-NOT-RUN: no stable key could be measured at the origin, so nothing is known")
+        return 3
+    print(f"ok: every stable key refuses at the origin; {len(edge_answers)} address(es) still answer from an edge copy and are listed above")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

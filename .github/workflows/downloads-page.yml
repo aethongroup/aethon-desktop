@@ -2933,6 +2933,16 @@ jobs:
           echo "the site's rules answer: /versions/ 200, /dl/ferry/windows ${dl:-could-not-ask}, /gh/... ${gh}"
 
       - name: Read the live page and feeds back
+        # AN ADDRESS THAT CAN BE ANSWERED FROM AN EDGE CACHE IS NEVER EVIDENCE ABOUT A DEPLOYMENT. Not
+        # "sometimes stale" - never, because the response does not say whether the origin was asked, so a
+        # green and a red can both be about a deployment that is gone. Measured twice on 2026-12-24: this
+        # step read /sha256/eon/windows as a "Not found" page at 11:53:27Z and as a digest from an edge
+        # object 79,315 seconds old at 12:04:41Z, same code, no change in between. So every read here that
+        # carries a verdict either busts the cache (a query string forces a miss, so the origin answers) or
+        # reads a content-addressed key; and every assertion of the form "the old address now refuses" is
+        # made at the origin, with a buster. tools/release/stable-key-refusals.py holds the whole set of
+        # stable keys and asserts that each one refuses at the origin, because a read of one row only ever
+        # tells you about that row.
         # THE EVENT THIS STEP MEASURES IS PUBLISHING, SO THAT IS WHAT IT WAITS FOR - not this run still
         # being the newest. Measured 2026-12-24: run 51558737452 published at 10:01-10:07Z and skipped this
         # step because a newer generation was queued at 10:01:10Z, and that was true of every run that
