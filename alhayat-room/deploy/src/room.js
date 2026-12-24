@@ -546,7 +546,13 @@ export class Room {
        class's conversation, and closing reading as well would change what the room is for a student who has lost
        their PIN. Posting is where the rule bites; reading follows when someone decides it should.
        FAIL CLOSED: with no roster set, nobody but staff may post, and the refusal says so. A room with no roster
-       is a room nobody has said who belongs to, and guessing on its behalf is how the four messages got in. */
+       is a room nobody has said who belongs to, and guessing on its behalf is how the four messages got in.
+       ADDING A NAME IS ONE STEP, no code change: set AH_ROOM_ROSTER on this worker to a comma-separated list of the
+       account names that belong in the room, e.g. AH_ROOM_ROSTER="aethonpass,amira". Nothing else has to change, and
+       the refusal above tells the person to ask the office for exactly that.
+       THE GATE'S ROOM IS A SEPARATE ROOM. The gate account and the proof script post to a room whose roster names
+       them, and the class's room must never name a test account: a roster that lists AethonPass is a roster that has
+       re-opened the door the four test messages came through. */
     const roster = await this.roster();
     if (!roster.allowed(from)) {
       await this.logRefusal(from, request, "not_enrolled");
@@ -554,7 +560,7 @@ export class Room {
         ok: false,
         error: "not_enrolled",
         say: roster.names.length
-          ? "This account is not enrolled in this room, so the message was not posted."
+          ? "This account is not enrolled in this room, so the message was not posted. Ask the office to add this name to the room's roster."
           : "This room has no roster set, so nobody may post in it yet. Ask the office to add you.",
       }), { status: 403, headers: this.cors(json) });
     }
