@@ -1,0 +1,184 @@
+name: LUCID publish an APK a build run already made
+# Why this exists, and what it is not: it builds nothing and it measures nothing about the app's behaviour.
+# It takes the signed APK out of a lucid-build-android.yml run that already produced it, proves what those
+# bytes are, and publishes them - in CI, so a release never appears without a run behind it.
+#
+# The alternative it replaces, on 2026-12-24: 1.10.157 had passed the device gate (run 51610312379, clean
+# pass on artifact 17758339522) and the only ways to publish it were (a) a hand publish from a laptop, which
+# is a release with no workflow behind it, or (b) dispatching the build with publish=true, which rebuilds and
+# ships bytes no gate has installed. Neither is acceptable, so the honest split is the one Nur already has:
+# the build run owns the measurement, this owns publication of bytes that already exist.
+#
+# It refuses an APK whose versionName is not the version it is told to publish (read out of the package with
+# aapt2, not from its filename), whose signature is not LUCID's, whose versionCode does not clear the
+# published floor, or an artifact that holds more than one APK.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'lucid-build-android.yml run id whose APK artifact is to be published'
+        required: true
+        type: string
+      version:
+        description: 'versionName the release is named for. Must be what the APK states.'
+        required: true
+        type: string
+      gate_run_id:
+        description: 'The device gate run that installed these bytes (recorded on the release, so the provenance is on the release rather than in a message). Empty means none was recorded.'
+        required: false
+        default: ''
+        type: string
+permissions:
+  contents: write
+  # write, because the last step asks the download feed to rebuild, and that is a workflow dispatch: with read
+  # it answers "HTTP 403: Resource not accessible by integration" and the feed stays a version behind until the
+  # cron. This permission is on this file alone, which does nothing but publish.
+  actions: write
+concurrency:
+  group: ${{ github.workflow }}-${{ inputs.run_id }}
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      VERSION: ${{ inputs.version }}
+      DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
+    steps:
+      - name: Take the build run's own commit, so the tools are the ones that built the APK
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}   # release-guard-ok: reads the build run's head commit, writes nothing
+          RUN: ${{ inputs.run_id }}
+        run: |
+          set -euo pipefail
+          SHA=$(gh api "repos/${{ github.repository }}/actions/runs/$RUN" --jq .head_sha)
+          test -n "$SHA" || { echo "FAIL: run $RUN names no head_sha, so the tree it was built from cannot be read"; exit 1; }
+          echo "build run $RUN was built from $SHA"
+          echo "BUILD_SHA=$SHA" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.BUILD_SHA }}
+      - name: The token this job needs, read before it is used
+        env:
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why "the release this job publishes"
+      - name: The tooling this lane carries, which the build commit may not
+        shell: bash
+        run: |
+          set -e
+          git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git --work-tree=. checkout "$GITHUB_SHA" -- tools/release tools/ci
+          test -f tools/release/promote-release.sh || { echo "FAIL: tools/release from $GITHUB_SHA has no promote-release.sh"; exit 1; }
+          echo "tooling from $GITHUB_SHA; the app tree stays at $BUILD_SHA"
+      - name: The tree is the commit the build run was created for
+        shell: bash
+        run: |
+          HEAD_SHA=$(git rev-parse HEAD)
+          if [ "$HEAD_SHA" != "$BUILD_SHA" ]; then
+            echo "::error::FAIL: the tree on disk is $HEAD_SHA and the build run was created for $BUILD_SHA"; exit 1
+          fi
+          echo "the tree is $BUILD_SHA, which is what the run record says"
+      - name: Take the APK from the run that made it
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}   # release-guard-ok: downloads the build run's artifact, writes nothing
+          RUN: ${{ inputs.run_id }}
+        run: |
+          set -euo pipefail
+          rm -rf apk; mkdir -p apk
+          gh run download "$RUN" --repo "${{ github.repository }}" -D apk -n "lucid-android-${VERSION}-release"
+          N=$(find apk -name '*.apk' | wc -l | tr -d ' ')
+          [ "$N" = "1" ] || { echo "FAIL: the artifact holds $N APK(s), and this job ships one"; exit 1; }
+          SRC=$(find apk -name '*.apk' | sed -n '1p')
+          cp "$SRC" "$GITHUB_WORKSPACE/LUCID-${VERSION}-release.apk"
+          ls -l "$GITHUB_WORKSPACE/LUCID-${VERSION}-release.apk"
+      - name: The package says which version it is, and it is the one this release is named for
+        shell: bash
+        # THE VERSION IS READ OUT OF THE APK, NOT TRUSTED FROM ITS NAME. A filename is a label: the build run's
+        # artifact could be an older build under a current name, and this job would publish it as $VERSION.
+        run: |
+          set -euo pipefail
+          BT=$(ls -d "${ANDROID_HOME:-/usr/local/lib/android/sdk}"/build-tools/* 2>/dev/null | sort -V | tail -1)
+          AAPT="$BT/aapt2"
+          [ -x "$AAPT" ] || { echo "COULD-NOT-RUN: no aapt2 under $BT, so which version this APK carries cannot be read and nothing is published"; exit 3; }
+          IN_APK=$("$AAPT" dump badging "$GITHUB_WORKSPACE/LUCID-${VERSION}-release.apk" 2>/dev/null | sed -n "s/.*versionName='\([^']*\)'.*/\1/p" | head -1)
+          [ -n "$IN_APK" ] || { echo "COULD-NOT-RUN: aapt2 read no versionName out of the APK, so which build this is cannot be said"; exit 3; }
+          echo "the APK carries versionName $IN_APK; this release is named $VERSION"
+          [ "$IN_APK" = "$VERSION" ] || { echo "FAIL: the APK carries $IN_APK and this release would be named $VERSION, so the artifact is not the build being published. Nothing was uploaded."; exit 1; }
+      - name: Its signature, its versionCode floor, and the digest that will travel with it
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="$GITHUB_WORKSPACE/LUCID-${VERSION}-release.apk"
+          python3 tools/check-versioncode.py --apk "$APK"
+          python3 tools/release/apk-signing-audit.py --require-installable "$APK"
+          python3 tools/release/apk-version-agrees.py --apk "$APK" --version "${VERSION}"
+          sha256sum "$APK" | sed "s| .*|  LUCID-${VERSION}-release.apk|" > "$GITHUB_WORKSPACE/LUCID-${VERSION}-release.apk.sha256"
+          cat "$GITHUB_WORKSPACE/LUCID-${VERSION}-release.apk.sha256"
+      - name: Publish the APK to its release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -euo pipefail
+          [ -n "${GH_TOKEN:-}" ] || { echo "FAIL: RELEASE_TOKEN is not set, so this publish has no token that can write a release"; exit 1; }
+          TAG="lucid-android-v$VERSION"
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+          NOTES=$(mktemp)
+          {
+            echo "LUCID for Android ${VERSION}."
+            echo ""
+            echo "Built from payload ${{ inputs.run_id }}'s own tree at commit $BUILD_SHA on a GitHub runner."
+            if [ -n "${{ inputs.gate_run_id }}" ]; then
+              echo "Measured by the device gate in run ${{ inputs.gate_run_id }}: that run installed this artifact, read ${VERSION} out of the package, drove the composer and the send at 411 and 360 CSS px, and reported a clean pass."
+            else
+              echo "No device gate run was recorded for these bytes."
+            fi
+            echo "Not measured: LUCID's answer path on a device - no runner has a key or a network to a model, so every reply in every run has been the app's own Arabic sentence saying the answer never came."
+            echo "provenance: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/${{ inputs.run_id }}"
+          } > "$NOTES"
+          bash tools/release/release-exists.sh "$TAG" ${{ github.repository }} && rel=0 || rel=$?
+          if [ "$rel" = 4 ]; then
+            gh release create "$TAG" --draft --repo ${{ github.repository }} --target "$BUILD_SHA" --title "LUCID Android ${VERSION}" --notes-file "$NOTES"
+          elif [ "$rel" != 0 ]; then
+            echo "COULD-NOT-RUN: could not read whether $TAG exists, so nothing was created and nothing was uploaded"; exit 3
+          fi
+          gh release upload "$TAG" "LUCID-${VERSION}-release.apk" "LUCID-${VERSION}-release.apk.sha256" --repo ${{ github.repository }} --clobber
+      - name: Say what the release carries, so a draft that is short says so on itself
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: bash tools/release/annotate-platforms.sh "$TAG" --repo ${{ github.repository }}
+      - name: Publish the draft, now that its assets are up
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -euo pipefail
+          bash tools/release/promote-release.sh "$TAG" --repo ${{ github.repository }}
+          STATE=$(gh release view "$TAG" --repo ${{ github.repository }} --json isDraft --jq '.isDraft')
+          if [ "$STATE" != "false" ]; then
+            echo "FAIL: the release is still a draft after the publish step (isDraft=$STATE), so nothing below measures a public release"; exit 1
+          fi
+          echo "published $TAG; isDraft=$STATE"
+      - name: The release, read back from the release itself
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh release view "$TAG" --repo ${{ github.repository }} --json tagName,isDraft,assets,publishedAt \
+            --jq '"\(.tagName) draft=\(.isDraft) published=\(.publishedAt)", (.assets[]|"  \(.name) \(.size)")'
+      - name: Ask the feed to catch up, and say whether it answered
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${DL_WORKER_HOST:-}" ]; then
+            echo "COULD-NOT-RUN: DL_WORKER_HOST is not set, so the feed was not asked to rebuild; it will catch up on its own schedule and this line is the reason nobody should read the feed as current yet"
+            exit 0
+          fi
+          gh workflow run "Download page and update feeds" --repo ${{ github.repository }} || { echo "COULD-NOT-RUN: the feed rebuild could not be dispatched"; exit 0; }
+          echo "asked the feed to rebuild"
