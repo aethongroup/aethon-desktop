@@ -230,6 +230,31 @@ export class Room {
      inside a Durable Object: the settings page shows the secret gone while a live instance still holds it.
      Treat a revocation as "takes effect when the instance turns over", and redeploy (or otherwise restart)
      when it has to be immediate. */
+  /* The room's roster: the account names that belong in this room, from AH_ROOM_ROSTER as a comma-separated list.
+     Staff named in AH_STAFF are always allowed, because the office is the room's own staff by definition. */
+  async roster() {
+    const raw = String((this.env && this.env.AH_ROOM_ROSTER) || "");
+    const names = raw.split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
+    const staff = String((this.env && this.env.AH_STAFF) || "")
+      .split(",").map((pair) => pair.slice(0, pair.lastIndexOf("=") > 0 ? pair.lastIndexOf("=") : 0).trim().toLowerCase())
+      .filter(Boolean);
+    const all = names.concat(staff);
+    return { names, allowed: (who) => all.indexOf(String(who || "").trim().toLowerCase()) >= 0 };
+  }
+
+  /* A refusal is recorded, not just returned: the next time a stranger writes into a class's room, the evidence
+     is on the server with a name and a time rather than reconstructed from screenshots. Bounded so it cannot grow
+     without limit. */
+  async logRefusal(who, request, why) {
+    try {
+      const log = (await this.ctx.storage.get("refusals")) || [];
+      log.push({ who: String(who || ""), why: String(why || ""), at: new Date().toISOString(),
+                 ua: String((request && request.headers && request.headers.get("user-agent")) || "").slice(0, 120) });
+      while (log.length > 200) log.shift();
+      await this.ctx.storage.put("refusals", log);
+    } catch (e) { /* a log that cannot be written must not turn a refusal into a crash */ }
+  }
+
   roleOf(name) {
     const raw = String((this.env && this.env.AH_STAFF) || "");
     const want = String(name || "").trim();
@@ -513,6 +538,26 @@ export class Room {
     const from = await this.accNameOf(body.token);
     if (!from) return new Response(JSON.stringify({ ok: false, error: "no_account" }),
       { status: 401, headers: this.cors(json) });
+    /* WHO MAY POST IN THIS ROOM. Measured 2026-12-24: the room's stored history held four test messages, written
+       by a gate account and a proof script that had signed in through the same door a student uses. Creating an
+       account in the room and being enrolled in it were the same act, so there was nothing to check. The roster
+       separates them: an account may be in the room and still not belong to it.
+       READING IS OPEN ON PURPOSE, and it is not an oversight: the damage a stranger can do is writing into a
+       class's conversation, and closing reading as well would change what the room is for a student who has lost
+       their PIN. Posting is where the rule bites; reading follows when someone decides it should.
+       FAIL CLOSED: with no roster set, nobody but staff may post, and the refusal says so. A room with no roster
+       is a room nobody has said who belongs to, and guessing on its behalf is how the four messages got in. */
+    const roster = await this.roster();
+    if (!roster.allowed(from)) {
+      await this.logRefusal(from, request, "not_enrolled");
+      return new Response(JSON.stringify({
+        ok: false,
+        error: "not_enrolled",
+        say: roster.names.length
+          ? "This account is not enrolled in this room, so the message was not posted."
+          : "This room has no roster set, so nobody may post in it yet. Ask the office to add you.",
+      }), { status: 403, headers: this.cors(json) });
+    }
     const text = String(body.text || "").trim().slice(0, 500);
     if (!text) return new Response(JSON.stringify({ ok: false, error: "empty" }),
       { status: 400, headers: this.cors(json) });

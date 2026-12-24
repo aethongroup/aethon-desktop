@@ -287,7 +287,16 @@ final class RoomScreen implements NativeRoot.Screen {
                     b.put("token", root.token() == null ? "" : root.token());
                     b.put("device", device);
                     JSONObject d = root.api.post("/send", b);
-                    if (!d.optBoolean("ok")) say(root.t("الرسالة ماوصلتش. جرب تاني.","The message did not arrive. Try again."));
+                    if (!d.optBoolean("ok")) {
+                        /* A REFUSAL IS READ, NOT SWALLOWED. If the server says this account is not enrolled, the person gets
+                           that sentence rather than a generic failure: a silent refusal looks like a broken app, and the
+                           person cannot tell that asking the office would fix it. */
+                        String err = d.optString("error", "");
+                        String why = d.optString("say", "");
+                        if (!why.isEmpty()) say(why);
+                        else if ("not_enrolled".equals(err)) say(root.t("الحساب ده مش مسجل في الغرفة دي، فالرسالة مابعتتش. اطلب من المكتب يضيفك.", "This account is not enrolled in this room, so the message was not sent. Ask the office to add you."));
+                        else say(root.t("الرسالة ماوصلتش. جرب تاني.","The message did not arrive. Try again."));
+                    }
                 } catch (Exception e) {
                     say(root.t("مفيش نت دلوقتي، فالرسالة ماوصلتش.","No connection, so the message did not arrive."));
                 }
