@@ -149,9 +149,14 @@ jobs:
           ACCOUNT="${ACCOUNT_A:-${ACCOUNT_B:-}}"
           DAY="${DAY:-$(date -u -d 'yesterday' +%F)}"
           FROM="${DAY}T00:00:00Z"; TO="${DAY}T23:59:59Z"
-          echo "reading the shape of $HOST on $DAY"
+          # THE PATH FILTER IS BUILT WITH ESCAPED QUOTES, because the query is a JSON string: a bare " here
+          # ends the string and Cloudflare answers "failed to recognize JSON request". Measured 2026-12-24 on
+          # the first attempt at this step.
+          FILTER=''
+          if [ -n "${ONLYPATH:-}" ]; then FILTER=$(printf ', clientRequestPath: \\"%s\\"' "$ONLYPATH"); fi
+          echo "reading the shape of $HOST on $DAY${ONLYPATH:+ for $ONLYPATH}"
           cat > /tmp/hq.json <<JSON
-          {"query":"query { viewer { accounts(filter:{accountTag:\"${ACCOUNT}\"}) { httpRequestsAdaptiveGroups(limit:10000, filter:{datetime_geq:\"${FROM}\", datetime_leq:\"${TO}\", clientRequestHTTPHost:\"${HOST}\"${ONLYPATH:+, clientRequestPath: \"${ONLYPATH}\"}}, orderBy:[count_DESC]) { count dimensions { datetimeHour userAgent clientRequestPath edgeResponseStatus clientIP } } } } }"}
+          {"query":"query { viewer { accounts(filter:{accountTag:\"${ACCOUNT}\"}) { httpRequestsAdaptiveGroups(limit:10000, filter:{datetime_geq:\"${FROM}\", datetime_leq:\"${TO}\", clientRequestHTTPHost:\"${HOST}\"${FILTER}}, orderBy:[count_DESC]) { count dimensions { datetimeHour userAgent clientRequestPath edgeResponseStatus clientIP } } } } }"}
           JSON
           CODE=$(curl -sS -o /tmp/hout.json -w '%{http_code}' --max-time 90 \
             -H "Authorization: Bearer ${CF_API_TOKEN}" -H 'content-type: application/json' \
