@@ -1702,17 +1702,35 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -uo pipefail
+          # AN EMPTY LIST MUST PRINT NOTHING, AND IT PRINTED "null null null". Measured on run 3776, the first run
+          # this step ever took: there are 2,960 artifacts in this repository and not one is named owed-generation,
+          # yet the step said "the newest owed-generation artifact belongs to {"message":"Not Found"...}, not this
+          # workflow". The cause was `.[0]` on an empty array, which yields null, and a jq interpolation of null,
+          # which yields the word "null" - so a lookup that found nothing produced three tokens, an artifact id of
+          # "null", and a run id of "null" that the runs endpoint answered with a 404 body that was then printed
+          # as if it were a workflow path. A reporter that invents a subject is worse than one that says nothing.
+          # The `select(. != null)` is the whole fix; the rest is so that a body this step cannot read is named as
+          # that and never carried as a path.
           art=$(gh api "repos/${{ github.repository }}/actions/artifacts?per_page=100" \
-            --jq '[.artifacts[] | select(.name=="owed-generation" and (.expired|not))] | sort_by(.created_at) | reverse | .[0] | "\(.id) \(.workflow_run.id // "") \(.created_at)"' 2>/dev/null || true)
+            --jq '[.artifacts[] | select(.name=="owed-generation" and (.expired|not))] | sort_by(.created_at) | reverse | .[0] | select(. != null) | "\(.id) \(.workflow_run.id // "") \(.created_at)"' 2>/dev/null || true)
           set -- $art
-          if [ -z "${1:-}" ]; then
-            echo "no held generation is on record: no run of this workflow has left an owed-generation artifact that has not expired"
+          if [ -z "${1:-}" ] || [ "${1:-}" = "null" ]; then
+            echo "no held generation is on record: none of the newest hundred artifacts in this repository is an unexpired owed-generation, so no run of this workflow has left a debt this step can read"
             exit 0
           fi
-          run_path=$(gh api "repos/${{ github.repository }}/actions/runs/${2:-0}" --jq .path 2>/dev/null || true)
+          run_path=""
+          if [ -n "${2:-}" ] && [ "${2:-}" != "null" ]; then
+            run_path=$(gh api "repos/${{ github.repository }}/actions/runs/$2" --jq '.path // empty' 2>/dev/null || true)
+          fi
           case "$run_path" in
             */downloads-page.yml*) ;;
-            *) echo "the newest owed-generation artifact belongs to $run_path, not this workflow, so it is not a debt of the feed; nothing is reported"; exit 0 ;;
+            *)
+              if [ -z "$run_path" ]; then
+                echo "an owed-generation artifact exists (id $1, $3) but this step could not read which run made it, so it cannot say whether it is a debt of the feed; nothing is reported and nothing is claimed"
+              else
+                echo "the newest owed-generation artifact belongs to $run_path, not this workflow, so it is not a debt of the feed; nothing is reported"
+              fi
+              exit 0 ;;
           esac
           rm -rf /tmp/owed && mkdir -p /tmp/owed
           gh api "repos/${{ github.repository }}/actions/artifacts/$1/zip" > /tmp/owed.zip
