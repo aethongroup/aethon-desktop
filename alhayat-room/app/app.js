@@ -1082,6 +1082,44 @@ function viewSubjects() {
    repetition of the heading. */
 function viewSubject(id) {
   const s = window.CONTENT.subjects.find((x) => x.id === id);
+/* THE REFERENCE ITEMS, ON THE SUBJECT'S OWN PAGE.
+   He set the floor at 500 a subject, and an item a student cannot reach is not content: so the list sits where the
+   subject lives, the count at the top is the number the build counts from the same file, the topic is a heading so
+   five hundred items do not read as one wall, and the search says in words when it finds nothing rather than
+   showing an empty box. Labels are the dialect he asked for; the English sits under the Arabic. */
+function refSection(s) {
+  if (!s || !s.items || !s.itemCount) return "";
+  const en = state.lang === "en";
+  const topics = Object.keys(s.items);
+  const rows = topics.map((k) => `<div class="ref-topic"><h3 class="unit-h">${escH(k)}</h3>
+    ${s.items[k].map((it) => `<div class="ref-item"><b dir="auto">${escH(en ? it.en : it.ar)}</b>${en ? "" : `<small dir="auto">${escH(it.en)}</small>`}</div>`).join("")}</div>`).join("");
+  return `<div class="fold"><span>${s.itemCount} ${en ? "reference items" : "معلومة مرجعية"}</span></div>
+  <div class="ref-wrap">
+    <input class="ref-q" type="search" dir="auto" placeholder="${en ? "Search the items" : "دوّر على معلومة"}" oninput="ahRefFilter(this.value)">
+    <div class="ref-list">${rows}</div>
+    <div class="ref-none" hidden>${en ? "Nothing matches that word. Try another." : "مفيش معلومة بالكلمة دي. جرّب كلمة تانية."}</div>
+  </div>`;
+}
+/* The filter runs on what is already on the page: five hundred short lines is small enough that hiding and showing
+   is faster than re-rendering, and it keeps the search working with no round trip. */
+window.ahRefFilter = function (q) {
+  const wrap = document.querySelector(".ref-wrap");
+  if (!wrap) return;
+  const want = String(q || "").trim().toLowerCase();
+  let shown = 0;
+  wrap.querySelectorAll(".ref-item").forEach((el) => {
+    const hit = !want || el.textContent.toLowerCase().indexOf(want) >= 0;
+    el.hidden = !hit;
+    if (hit) shown++;
+  });
+  wrap.querySelectorAll(".ref-topic").forEach((t) => {
+    const any = Array.prototype.some.call(t.querySelectorAll(".ref-item"), (el) => !el.hidden);
+    t.hidden = !any;
+  });
+  const none = wrap.querySelector(".ref-none");
+  if (none) none.hidden = shown > 0;
+};
+
   if (!s) return `<div class="empty">—</div>`;
   const st = subjectStats(s);
   const sd = subjDetail(s);
@@ -1115,7 +1153,8 @@ function viewSubject(id) {
           <span class="bar" style="height:3px;margin-top:6px"><i style="width:${Math.round(d * 100)}%"></i></span></span>
         <span class="go">${fwdArrow()}</span></button>`;
     }).join("")}</div>`).join("")}
-  </div>`;
+  </div>
+  ${refSection(s)}`;
 }
 
 /* THE LESSON'S NEXT ACTION IS AN EXERCISE, NOT A LESSON. On this screen the question "what do I do now" has
