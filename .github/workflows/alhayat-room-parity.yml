@@ -29,7 +29,10 @@ concurrency:
 jobs:
   parity:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # THE WAIT IS 20 MINUTES AND THIS JOB'S OWN TIMEOUT WAS 15. A job that outwaits its timeout is reported by
+    # GitHub as CANCELLED, not failed, so a publish that was simply slow read as somebody having stopped it.
+    # The budget now sits above the wait it contains, with room for the checkout and the checks around it.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
