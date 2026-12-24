@@ -841,7 +841,7 @@ jobs:
           # 2026-12-10 one row held every product's door for hours because the whole generation stopped
           # here.
           rc=0
-          node tools/release/derive-downloads.mjs --out downloads --commit "$GITHUB_SHA" --refuse-unversioned --check-links --edge-from-worker --quarantine-out quarantine.json | tee /tmp/gen.txt || rc=$?
+          node tools/release/derive-downloads.mjs --out downloads --commit "$GITHUB_SHA" --refuse-unversioned --check-links --edge-from-worker --quarantine-out quarantine.json --verdict-out /tmp/gen-verdict.json | tee /tmp/gen.txt || rc=$?
           # A run that cannot say what it failed on is its own defect. When the releases API cannot be
           # read - the account's quota is one bucket shared by every workflow in a release wave - the
           # generator says COULD-NOT-RUN and names the reset time, and that line has to survive into this
@@ -853,16 +853,50 @@ jobs:
           # word read as "it reported", and the step went on to the positive check with a log nobody could
           # read. tools/ci/log-verdict.mjs answers both halves of the negative case: COULD-NOT-RUN when
           # something it needed could not be read, FAILED when a line says it failed.
-          LINE=$(node tools/ci/log-verdict.mjs --log /tmp/gen.txt --exit 0 --oneline 2>/dev/null || true)
-          case "$LINE" in
-            COULD-NOT-RUN:*)
-              echo "FAIL: $LINE"
-              echo "FAIL: nothing was generated, so this run says nothing about any release - wait for the reset time above, do not retry into a spent quota"
-              exit 3 ;;
-            FAIL:*)
-              echo "FAIL: the generator printed a line that says it failed: $LINE"
-              exit 1 ;;
-          esac
+          # THE GENERATOR'S VERDICT IS DATA, NOT A WORD IN ITS PROSE. Measured 2026-12-24: this step decided a
+          # generation had failed by matching the prefix FAIL on a line, and a line whose own text said "this is
+          # absence, not a mismatch" was read as a failure - the feed froze from 14:39Z for two hours while the site
+          # served a two-hour-old generation. A row held out because it is not published yet is not a failed
+          # generation; a published row whose bytes disagree with its record is. Those two are told apart by the
+          # status field the generator writes, not by English. The log is still read, but only when there is no
+          # verdict file - which means the generator died before it could write one, and that is COULD-NOT-RUN.
+          if [ -s /tmp/gen-verdict.json ]; then
+            VSTATUS=$(node -e 'try{process.stdout.write(String((JSON.parse(require("fs").readFileSync("/tmp/gen-verdict.json","utf8"))||{}).status||""))}catch(e){process.stdout.write("")}')
+            case "$VSTATUS" in
+              ok)
+                echo "verdict: ok - the generator wrote every row and held nothing out" ;;
+              held-out)
+                echo "verdict: held-out - the generator left out rows that are not published yet and wrote every other row. That is not a failed generation."
+                node -e 'try{const v=JSON.parse(require("fs").readFileSync("/tmp/gen-verdict.json","utf8"))||{};for(const h of (v.heldOut||[]))console.log("  held out: "+h.path+" - "+h.why)}catch(e){}' ;;
+              mismatch)
+                echo "FAIL: the generator's verdict is mismatch - a published row disagrees with its record, so this generation is not publishable"
+                node -e 'try{const v=JSON.parse(require("fs").readFileSync("/tmp/gen-verdict.json","utf8"))||{};for(const q of (v.quarantined||[]))console.log("  "+q.key+": "+q.verdict+" ("+q.detail+")")}catch(e){}'
+                exit 1 ;;
+              refused)
+                echo "FAIL: the generator refused this generation before writing it, and its own reason is above"
+                exit 1 ;;
+              could-not-run)
+                echo "COULD-NOT-RUN: the generator could not read an input, so nothing here is a verdict about a row - do not retry into a spent quota"
+                exit 3 ;;
+              *)
+                echo "COULD-NOT-RUN: /tmp/gen-verdict.json carries the status '$VSTATUS', which this step does not know how to read. Nothing is claimed about the generation."
+                exit 3 ;;
+            esac
+          fi
+          # ONLY WHEN THERE IS NO VERDICT FILE. With one, the status field decided above and the prose is for a
+          # person; reading the prose as well is what let a word beat a reading five times tonight.
+          if [ ! -s /tmp/gen-verdict.json ]; then
+            LINE=$(node tools/ci/log-verdict.mjs --log /tmp/gen.txt --exit 0 --oneline 2>/dev/null || true)
+            case "$LINE" in
+              COULD-NOT-RUN:*)
+                echo "FAIL: $LINE"
+                echo "FAIL: nothing was generated, so this run says nothing about any release - wait for the reset time above, do not retry into a spent quota"
+                exit 3 ;;
+              FAIL:*)
+                echo "FAIL: the generator printed a line that says it failed: $LINE"
+                exit 1 ;;
+            esac
+          fi
           grep -q "platform(s) resolved" /tmp/gen.txt || {
             echo "FAIL: the generator did not report. Its last lines were:"
             tail -5 /tmp/gen.txt

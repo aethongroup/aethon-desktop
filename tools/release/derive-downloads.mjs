@@ -217,6 +217,39 @@ const ASSETS_OUT = arg('assets', null) ? resolve(String(arg('assets', null))) : 
  * guard) while the deploy job's own regeneration, which is the path that actually published three unversioned
  * rows at 03:13:19Z, still went through. So the publisher says so, by name, in the workflow file. */
 const REFUSE_UNVERSIONED = process.argv.includes('--refuse-unversioned');
+/* A MACHINE-READABLE VERDICT FOR THE GENERATION, because a prefix on prose is not a verdict.
+ *
+ * Measured 2026-12-24: the downloads workflow decided a generation had failed by matching the word FAIL on a line
+ * of this program's output, so a line that said "this is absence, not a mismatch" was read as a failure and the
+ * feed froze from 14:39Z for two hours while the site served a two-hour-old generation. Fixing the wording was a
+ * patch; the defect is that a consumer read English instead of a reading. So the generator writes its verdict as
+ * data - --verdict-out <path> - and a caller reads the field:
+ *
+ *   ok           every row was written and nothing was held out
+ *   held-out     rows that are not published yet were left out by name; every other row is publishable, and this
+ *                is NOT a failed generation (a draft release, a product deliberately unpublished)
+ *   mismatch     a published row disagrees with its record; this generation is not publishable
+ *   could-not-run an input could not be read, so nothing here is a verdict about a row
+ *   refused      the generation was refused before it was written (unversioned rows, a broken route document)
+ *
+ * The text this program prints stays as it is: a person reads the log. The file is what a machine reads. */
+const VERDICT_OUT = (() => {
+  const i = process.argv.indexOf('--verdict-out');
+  return i > 0 && process.argv[i + 1] ? process.argv[i + 1] : null;
+})();
+function writeVerdict(status, extra = {}) {
+  if (!VERDICT_OUT) return;
+  try {
+    writeFileSync(VERDICT_OUT, JSON.stringify({
+      status,
+      generator: GENERATOR,
+      at: new Date().toISOString(),
+      ...extra,
+    }, null, 2) + '\n');
+  } catch (e) {
+    console.error(`COULD-NOT-RUN: the verdict file ${VERDICT_OUT} could not be written (${e.message}), so a caller reading it will find nothing and must not read that as a pass`);
+  }
+}
 
 /* A REFUSAL IS NOT A QUARANTINE. Both used to exit 1, and the page job's step reads exit 1 with a
  * quarantine marker as "a row is bad, carry on and name it at the end" - so a refused generation was read as
@@ -5440,6 +5473,7 @@ export function newestReleaseOf(products) {
 const parts = await verifiedParts();
 for (const h of heldParts) console.log(`HELD OUT of this generation: ${h.path} - ${h.why}`);
 if (heldParts.length) console.log(`HELD OUT: ${heldParts.length} part(s) are not in this generation; every other row was published normally. This is absence, not a mismatch: a published part that does not match its record still refuses the whole generation.`);
+writeVerdict(heldParts.length ? 'held-out' : 'ok', { heldOut: heldParts.map((h) => ({ path: h.path, why: h.why })) });
 const newestRelease = newestReleaseOf(all);
 const freshness = {
   claim: newestRelease
@@ -7384,6 +7418,9 @@ if (quarantined.length) {
   console.error('      Every other row in this generation was written and is publishable, redirects included.');
   console.error(`      The rows carry "stale" in the feed; the list this run wrote is ${QUARANTINE_OUT}.`);
   const rc = quarantineExit(rows);
+  writeVerdict(rc === 3 ? 'could-not-run' : 'mismatch', {
+    quarantined: rows.map((q) => ({ key: q.key, verdict: q.verdict, detail: q.detail })),
+  });
   if (rc === 3) console.error("      Exit 3, COULD-NOT-RUN: nothing here is a verdict about a row - the fetches failed, and a run that could not look must not speak in the words of a failure.");
   process.exit(rc);
 }
@@ -7428,7 +7465,7 @@ const disposition = refusalDisposition({
   writesServedTree: EDGE_FROM_WORKER,
   count: refusals.length,
 });
-if (disposition === 'refuse') { refusalExit(refusals); process.exit(REFUSAL_EXIT_CODE); }
+if (disposition === 'refuse') { writeVerdict('refused', { refusals }); refusalExit(refusals); process.exit(REFUSAL_EXIT_CODE); }
 if (disposition === 'say-only') {
   console.error('NOT REFUSED: this tree carries ' + refusals.length + ' unversioned web row(s) and would be '
     + 'refused if this command published it; it publishes nothing, so the row(s) are dropped from the feed it '
