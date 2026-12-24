@@ -294,7 +294,7 @@ jobs:
           bash ../deploy-worker.sh datum-dl 45 -c wrangler.datum-dl.toml
           sleep 5
           echo "== the route an IDENT 2.2.15 install asks (its own update check)"
-          curl -sS "https://datum-dl.aethongroup.workers.dev/version/sentrix/android?refresh=1" -o /tmp/old-host.json
+          curl -A 'aethon-dl-worker-deploy/1' -sS "https://datum-dl.aethongroup.workers.dev/version/sentrix/android?refresh=1" -o /tmp/old-host.json
           cat /tmp/old-host.json; echo
           python3 - <<'PY2'
           import json

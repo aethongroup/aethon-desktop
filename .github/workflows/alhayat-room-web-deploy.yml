@@ -588,8 +588,8 @@ jobs:
           #    of the built payload, so an exact match on the version alone can never succeed. The prefix is
           #    what has to agree.
           for i in $(seq 1 18); do
-            curl -fsS -H 'cache-control: no-cache' "https://alhayat-room.aethongroup.workers.dev/sw.js" -o /tmp/live-sw.js || true
-            curl -fsS -H 'cache-control: no-cache' "https://alhayat-room.aethongroup.workers.dev/" -o /tmp/live-index.html || true
+            curl -A 'aethon-alhayat-room-web-deploy/1' -fsS -H 'cache-control: no-cache' "https://alhayat-room.aethongroup.workers.dev/sw.js" -o /tmp/live-sw.js || true
+            curl -A 'aethon-alhayat-room-web-deploy/1' -fsS -H 'cache-control: no-cache' "https://alhayat-room.aethongroup.workers.dev/" -o /tmp/live-index.html || true
             LIVE=$(grep -m1 -oE 'alhayat-room-web-[0-9]+\.[0-9]+\.[0-9]+' /tmp/live-index.html 2>/dev/null | head -1 | sed 's/.*alhayat-room-web-//')
             if [ -n "$LIVE" ] && grep -q "const VERSION = \"$LIVE" /tmp/live-sw.js 2>/dev/null; then
               if [ "$LIVE" = "$V" ]; then

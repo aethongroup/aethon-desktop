@@ -402,7 +402,7 @@ jobs:
           set -euo pipefail
           live=$(mktemp)
           trap 'rm -f "$live"' EXIT
-          if ! curl -fsSL --max-time 45 https://sentrix.aethongroup.workers.dev/ -o "$live"; then
+          if ! curl -A 'aethon-ident-android/1' -fsSL --max-time 45 https://sentrix.aethongroup.workers.dev/ -o "$live"; then
             echo "COULD-NOT-RUN: the live IDENT console could not be read; no APK may publish on unverified page parity"
             exit 3
           fi

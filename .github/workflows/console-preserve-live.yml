@@ -77,7 +77,7 @@ jobs:
 
           bytes=$(stat -c%s "$OUT")
           sha=$(sha256sum "$OUT" | cut -d' ' -f1)
-          stamp=$(curl -sS -m 30 https://sentrix.aethongroup.workers.dev/ | grep -o 'name="build" content="[^"]*"' | sed -n '1p' | sed 's/.*content="//; s/"$//')
+          stamp=$(curl -A 'aethon-console-preserve-live/1' -sS -m 30 https://sentrix.aethongroup.workers.dev/ | grep -o 'name="build" content="[^"]*"' | sed -n '1p' | sed 's/.*content="//; s/"$//')
           record_bytes=$(python3 -c "import json;d=json.load(open('ident-console/provenance.json'))['worker'];print(d['bytes'])")
           record_sha=$(python3 -c "import json;d=json.load(open('ident-console/provenance.json'))['worker'];print(d['sha256'])")
           echo "live:      $bytes bytes, sha256 $sha, build stamp ${stamp:-UNREADABLE}"

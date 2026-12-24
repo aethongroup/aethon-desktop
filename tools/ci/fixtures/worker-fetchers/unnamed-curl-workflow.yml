@@ -1,0 +1,10 @@
+# A planted workflow: an inline curl at the Worker with no -A, so the lint must catch it.
+name: planted unnamed
+on:
+  workflow_dispatch:
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    steps:
+      - name: read the door
+        run: curl -sS https://aethon-dl.aethongroup.workers.dev/version/cortex/mac
