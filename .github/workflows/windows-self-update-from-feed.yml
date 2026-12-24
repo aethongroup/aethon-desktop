@@ -95,15 +95,20 @@ jobs:
           $row = $null
           while ((Get-Date) -lt $deadline) {
             try { $row = Invoke-RestMethod -Uri $url -TimeoutSec 20 -Headers @{ 'cache-control' = 'no-cache' } } catch { $row = $null }
-            if ($row -and ("$($win.version)" -eq "${{ inputs.to_version }}")) { break }
+            # THE ROW FOR THIS PLATFORM, whichever shape the route answers: the Worker route IS the platform row,
+            # the static file carries every platform under .platforms. Read here, inside the loop, because the
+            # break has to see it - the first version of this patch tested a variable the loop had not set yet,
+            # and the row sat in the wait for the full ten minutes while the feed already named the version.
+            $cur = if ($row -and $route -eq 'static') { $row.platforms.windows } else { $row }
+            if ($cur -and ("$($cur.version)" -eq "${{ inputs.to_version }}")) { break }
             Start-Sleep -Seconds 15
           }
           # A STATIC DOCUMENT SAYS WHEN IT WAS MADE AND WHEN IT GOES STALE. A row that cannot read that stamp
           # cannot tell a fresh answer from a two-hour-old one, and proving an update against a stale document
           # proves the staleness. So the stamp is read first, and a stale document refuses the row.
-          $gen = $null; $stale = $null; $win = $row
+          $gen = $null; $stale = $null
+          $win = if ($row -and $route -eq 'static') { $row.platforms.windows } else { $row }
           if ($row -and $route -eq 'static') {
-            $win = $row.platforms.windows
             if ($row.generated) { try { $gen = [datetime]::Parse($row.generated, [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::AdjustToUniversal) } catch { $gen = $null } }
             if ($row.staleAfter) { try { $stale = [datetime]::Parse($row.staleAfter, [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::AdjustToUniversal) } catch { $stale = $null } }
             $nowUtc = (Get-Date).ToUniversalTime()
