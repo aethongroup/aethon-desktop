@@ -238,8 +238,32 @@ export class Room {
     const staff = String((this.env && this.env.AH_STAFF) || "")
       .split(",").map((pair) => pair.slice(0, pair.lastIndexOf("=") > 0 ? pair.lastIndexOf("=") : 0).trim().toLowerCase())
       .filter(Boolean);
+    /* TEST ACCOUNTS MAY NEVER POST IN A CLASS ROOM, whatever else is true. These are the names the device pass
+       and the proof script use; a class room that accepts them is a class room a script can write into, which is
+       how four test messages got into this one on 22 and 23 December. AH_ROOM_DENY adds to the list. */
+    const deny = ["aethonpass", "proof-0230"].concat(
+      String((this.env && this.env.AH_ROOM_DENY) || "").split(",").map((x) => x.trim().toLowerCase()).filter(Boolean));
     const all = names.concat(staff);
-    return { names, allowed: (who) => all.indexOf(String(who || "").trim().toLowerCase()) >= 0 };
+    return {
+      names, deny,
+      /* DECIDED 2026-12-24, by the owner's own order through main: an account made through the app may post.
+         He delivers on Saturday and cannot be the gatekeeper of names tonight, and a chat that refuses the
+         student is worse than a chat that admits a stranger who had to install the app and make an account.
+         A named roster, when one is set, is the tighter rule and wins; the tighter rule is a decision for the
+         centre after handover, not a hole left open here. */
+      allowed: (who) => {
+        const n = String(who || "").trim().toLowerCase();
+        if (!n) return false;
+        if (deny.indexOf(n) >= 0) return false;
+        if (!names.length) return true;
+        return all.indexOf(n) >= 0;
+      },
+      why: (who) => {
+        const n = String(who || "").trim().toLowerCase();
+        if (deny.indexOf(n) >= 0) return "test_account";
+        return names.length ? "not_enrolled" : "";
+      },
+    };
   }
 
   /* A refusal is recorded, not just returned: the next time a stranger writes into a class's room, the evidence
@@ -555,13 +579,14 @@ export class Room {
        re-opened the door the four test messages came through. */
     const roster = await this.roster();
     if (!roster.allowed(from)) {
-      await this.logRefusal(from, request, "not_enrolled");
+      const why = roster.why(from) || "not_enrolled";
+      await this.logRefusal(from, request, why);
       return new Response(JSON.stringify({
         ok: false,
-        error: "not_enrolled",
-        say: roster.names.length
-          ? "This account is not enrolled in this room, so the message was not posted. Ask the office to add this name to the room's roster."
-          : "This room has no roster set, so nobody may post in it yet. Ask the office to add you.",
+        error: why,
+        say: why === "test_account"
+          ? "This is a test account, so it may not post in a class room. Sign in with your own name."
+          : "This account is not on this room's roster, so the message was not posted. Ask the office to add this name.",
       }), { status: 403, headers: this.cors(json) });
     }
     const text = String(body.text || "").trim().slice(0, 500);
