@@ -104,6 +104,8 @@ async function judge(ctx, fam) {
   const releases = [];
   let matched = false;
   let readAny = false;
+  let pagedToEnd = false;
+  // pagination-cap-ok: the read ends on a short page, and reaching this ceiling with a full last page is loud - it names the truncated history and refuses to report a total - so a longer list cannot pass as the whole list
   for (let page = 1; page <= 5; page += 1) {
     const url = `https://api.github.com/repos/${fam.repo}/releases?per_page=100&page=${page}`;
     const r = await ctx.http(url, { Authorization: `Bearer ${ctx.token}`, Accept: 'application/vnd.github+json' });
@@ -117,8 +119,13 @@ async function judge(ctx, fam) {
     const foundHere = batch.some((rel) => versionOf(rel.tag_name || '', fam.tags));
     if (foundHere && matched) break;
     if (foundHere) matched = true;
-    if (batch.length < 100) break;
+    if (batch.length < 100) { pagedToEnd = true; break; }
   }
+  /* A FULL LAST PAGE IS NOT THE END OF THE LIST. This read pages until a page comes back short; the
+     ceiling of 5 exists only so a host that always answers a full page cannot spin here forever. Reaching
+     it with a full last page means the history is longer than this reader can see, and saying nothing would
+     turn the oldest releases into ones that do not exist. */
+  if (!pagedToEnd) return { product: fam.product, verdict: 'could-not-run', line: `${fam.product}: five full pages of 100 releases and the list is still not read to the end, so the oldest releases were never seen and the newest version cannot be named from a truncated history` };
   const published = releases.filter((rel) => rel.draft !== true);
   const versions = [];
   for (const rel of published) {

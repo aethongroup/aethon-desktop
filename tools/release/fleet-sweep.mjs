@@ -133,13 +133,20 @@ if (doc.error) { console.log(`COULD-NOT-RUN: the document could not be read (${d
 /* The releases themselves, so "newest published tag" is a fact and not a third opinion. */
 let releases = [];
 try {
+  let pagedToEnd = false;
+  // pagination-cap-ok: the read ends on a short page, and reaching this ceiling with a full last page is loud - it names the truncated history and refuses to report a total - so a longer list cannot pass as the whole list
   for (let page = 1; page <= 5; page++) {
     const r = await ghJson(`https://api.github.com/repos/aethongroup/aethon-desktop/releases?per_page=100&page=${page}`, { token: TOKEN });
     if (!r.ok) { console.log(`COULD-NOT-RUN: the release list answered ${r.status}, so the newest published tag is unknown and no row was judged.`); process.exit(3); }
     const batch = await r.json();
     releases.push(...batch);
-    if (batch.length < 100) break;
+    if (batch.length < 100) { pagedToEnd = true; break; }
   }
+  /* A FULL LAST PAGE IS NOT THE END OF THE LIST. This read pages until a page comes back short; the
+     ceiling of 5 exists only so a host that always answers a full page cannot spin here forever. Reaching
+     it with a full last page means the history is longer than this reader can see, and saying nothing would
+     turn the oldest releases into ones that do not exist. */
+  if (!pagedToEnd) console.log('COULD-NOT-RUN: five full pages of 100 releases and the list is still not read to the end, so the newest published tag is unknown and no row was judged'); process.exit(3);
 } catch (e) {
   console.log(e && e.name === 'BudgetSpent' ? e.message : `COULD-NOT-RUN: the release list could not be read (${e && e.message}), so no row was judged.`);
   process.exit(3);

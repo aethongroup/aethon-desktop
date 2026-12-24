@@ -60,6 +60,9 @@ jobs:
           # historical bodies could then only be read as "this many are missing", never as "this is all of them".
           # The loop still ends on a short page; the ceiling is now far above the repository's size so that a
           # short page, not the ceiling, is what ends the read.
+          paged_to_end=0
+          # pagination-cap-ok: the loop ends on a short page, and 40 full pages is a COULD-NOT-RUN that names the
+          # truncated history rather than a total, so a longer list cannot pass as the whole list
           for page in $(seq 1 40); do
             gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100&page=$page" > /tmp/page.json || {
               echo "COULD-NOT-RUN: the release list did not answer on page $page"; exit 3; }
@@ -69,8 +72,19 @@ jobs:
               jq -c ".[$i]" /tmp/page.json >> /tmp/releases.json
               first=0
             done
-            [ "$n" -lt 100 ] && break
+            if [ "$n" -lt 100 ]; then paged_to_end=1; break; fi
           done
+          # HITTING THE CEILING IS LOUD. Measured 2026-12-24: the loop above ends on a short page, and the
+          # ceiling of 40 exists only so a host that always answers a full page cannot spin here forever. But
+          # a ceiling reached with a full last page means the list was longer than this reader can see, and the
+          # loop used to say nothing at all - so the count printed below would be read as "this is all of them"
+          # when it was "this is the first 4,000". A ceiling is a fact about today's repository, not a property
+          # of the release list, and it decays upward: 1,940 releases on 2026-12-23, and nothing stops it. So
+          # the page that ends the read is named, and a full last page is a could-not-run rather than a total.
+          if [ "${paged_to_end:-0}" != "1" ]; then
+            echo "COULD-NOT-RUN: 40 full pages, so the release list is longer than this reader can see and the oldest bodies were never judged. Raise the ceiling in this step and run it again - until then the count below is a floor, not a total."
+            exit 3
+          fi
           echo ']' >> /tmp/releases.json
           git ls-remote --tags "https://github.com/$GITHUB_REPOSITORY" > /tmp/tags.txt || {
             echo "COULD-NOT-RUN: the tag list could not be read"; exit 3; }

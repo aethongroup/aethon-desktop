@@ -30,6 +30,8 @@ if (!ROUTER) {
 const GH = process.env.GITHUB_TOKEN || '';
 const REL = [];
 {
+  let pagedToEnd = false;
+  // pagination-cap-ok: the read ends on a short page, and reaching this ceiling with a full last page is loud - it names the truncated history and refuses to report a total - so a longer list cannot pass as the whole list
   for (let page = 1; page <= 12; page++) {
     /* Through the shared reader, so a spent account budget refuses here instead of spending the call the
        router needs. It refuses rather than falling back: this check compares a route against the release
@@ -50,8 +52,13 @@ const REL = [];
     }
     const batch = await r.json();
     REL.push(...batch);
-    if (batch.length < 100) break;
+    if (batch.length < 100) { pagedToEnd = true; break; }
   }
+  /* A FULL LAST PAGE IS NOT THE END OF THE LIST. This read pages until a page comes back short; the
+     ceiling of 12 exists only so a host that always answers a full page cannot spin here forever. Reaching
+     it with a full last page means the history is longer than this reader can see, and saying nothing would
+     turn the oldest releases into ones that do not exist. */
+  if (!pagedToEnd) console.log('COULD-NOT-RUN: twelve full pages of 100 releases and the list is still not read to the end, so no route was compared and nothing is claimed about the bytes being served'); process.exit(3);
 }
 const newest = (prefix) => REL.filter((r) => !r.draft && !r.prerelease && String(r.tag_name).startsWith(prefix))
   .sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at))[0] || null;

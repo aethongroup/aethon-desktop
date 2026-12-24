@@ -706,6 +706,8 @@ if (!isMain) {
       byRepo[REPO] = main;
       for (const repo of foreign) {
         const out = [];
+        let pagedToEnd = false;
+        // pagination-cap-ok: the read ends on a short page, and reaching this ceiling with a full last page is loud - it names the truncated history and refuses to report a total - so a longer list cannot pass as the whole list
         for (let page = 1; page <= 20; page++) {
           const body = execFileSync('curl', ['-s', '-H', `Authorization: Bearer ${TOKEN}`,
             `https://api.github.com/repos/${repo}/releases?per_page=100&page=${page}`], { maxBuffer: 64 << 20 }).toString();
@@ -713,8 +715,13 @@ if (!isMain) {
           if (!Array.isArray(batch)) throw new Error(`${repo}: the release listing could not be read: ${(batch && batch.message) || 'not an array'}`);
           if (!batch.length) break;
           out.push(...batch);
-          if (batch.length < 100) break;
+          if (batch.length < 100) { pagedToEnd = true; break; }
         }
+        /* A FULL LAST PAGE IS NOT THE END OF THE LIST. This read pages until a page comes back short; the
+           ceiling of 20 exists only so a host that always answers a full page cannot spin here forever. Reaching
+           it with a full last page means the history is longer than this reader can see, and saying nothing would
+           turn the oldest releases into ones that do not exist. */
+        if (!pagedToEnd) throw new Error(`${repo}: twenty full pages of 100 releases and the list is still not read to the end, so this comparison would be against a truncated history`);
         byRepo[repo] = out;
       }
       REL = { byRepo, fallback: main };
