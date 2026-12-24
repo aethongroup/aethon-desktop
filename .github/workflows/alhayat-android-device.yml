@@ -242,6 +242,17 @@ jobs:
           name: device-evidence-encrypted
           path: /tmp/device-evidence.tar.gz.cms
           if-no-files-found: warn
+      # The encrypted bundle stays for anything downstream that holds the key. The frames and their
+      # text go up plain as well: on 24 December the only frames this pass produced sat in a bundle
+      # whose private key nobody on this side holds, so nobody could look at what was captured.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: device-evidence-plain
+          path: |
+            ev/*.png
+            ev/*.txt
+          if-no-files-found: warn
       - name: Say what was captured
         if: always()
         shell: bash

@@ -366,11 +366,21 @@ else
   fi
 fi
 
-STRINGS_HIT=0; STRINGS_DATUM=0
+STRINGS_HIT=0; STRINGS_DATUM=0; DATUM_PAGE_UNREAD=""
 if unzip -p "$APK" assets/app.html > /tmp/shipped.html 2>/dev/null && [ -s /tmp/shipped.html ]; then
   STRINGS_HIT=$(grep -cF "$CREDIT" /tmp/shipped.html || true)
-  STRINGS_DATUM=$(grep -ciE 'datum|داتوم' /tmp/shipped.html || true)
-  note "source A, the page inside the APK ($(stat -c%s /tmp/shipped.html) bytes): '$CREDIT' $STRINGS_HIT occurrence(s), DATUM/داتوم $STRINGS_DATUM occurrence(s)"
+  # The brand rule is about what a user reads, so the count comes from the page's drawn text: text
+  # nodes and <title>, never an href, never a comment, never a string inside a <script>. Counting the
+  # file with grep read a hostname in a URL as if the name were on the screen - on 24 December that
+  # was the only reason this row went red, four hits that were two hostnames and a comment.
+  DRAWN=$(python3 "$(dirname "$0")/rendered-name.py" /tmp/shipped.html 'datum|داتوم' 2>/dev/null || true)
+  if printf '%s' "$DRAWN" | grep -qE '^[0-9]+$'; then
+    STRINGS_DATUM=$DRAWN
+    note "source A, the page inside the APK ($(stat -c%s /tmp/shipped.html) bytes): '$CREDIT' $STRINGS_HIT occurrence(s); DATUM/داتوم drawn in the page's text $STRINGS_DATUM time(s)"
+  else
+    DATUM_PAGE_UNREAD="the page's drawn text"
+    note "the shipped page could not be parsed for drawn text ($DRAWN), so the brand count is not a zero"
+  fi
 else
   unmeasured "the APK's own assets/app.html could not be read, so the shipped strings are not established"
 fi
@@ -411,9 +421,9 @@ for f in 01-first-screen 03-room 04-reopened 05-arabic; do
   fi
 done
 if [ "$STRINGS_DATUM" -gt 0 ] || [ "$DATUM_SCREEN" -gt 0 ]; then
-  fail "DATUM's name appears: $STRINGS_DATUM occurrence(s) in the shipped page, $DATUM_SCREEN on the screens"
-elif [ -n "$DATUM_UNREAD" ]; then
-  unmeasured "the DATUM/داتوم check could not read:$DATUM_UNREAD, so whether the name appears on those screens is not established. The screens that were read carried $DATUM_SCREEN mention(s), and the shipped page $STRINGS_DATUM"
+  fail "DATUM's name is drawn: $STRINGS_DATUM time(s) in the shipped page's text, $DATUM_SCREEN on the screens"
+elif [ -n "$DATUM_PAGE_UNREAD" ] || [ -n "$DATUM_UNREAD" ]; then
+  unmeasured "the DATUM/داتوم check could not read:$DATUM_PAGE_UNREAD$DATUM_UNREAD, so whether the name is drawn is not established. The screens that were read carried $DATUM_SCREEN mention(s), and the shipped page's text $STRINGS_DATUM"
 else
   note "PASS: neither DATUM nor داتوم appears in the shipped page or on any of the four screens read"
 fi
