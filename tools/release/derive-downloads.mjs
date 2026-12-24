@@ -1091,6 +1091,35 @@ if (process.argv.includes('--self-test')) {
     if (products.forge.platforms.windows.behindProduct) {
       failures.push('a product whose rows agree was marked behind');
     }
+    /* A WINDOWED GENERATION AGAINST A FULL LIVE DOCUMENT, which is the case that stopped the feed deploying on
+       2026-12-24: the run cannot compute behindProduct for rows outside its window, and it must carry the previous
+       feed's answer for a row that did not move rather than publishing a document missing the field. */
+    const windowed = {
+      orion: { platforms: { windows: { version: '0.6.8' }, linux: { version: '0.6.8' }, android: { version: '0.6.9' } } },
+    };
+    const previous = {
+      products: {
+        orion: { platforms: {
+          windows: { version: '0.6.8', behindProduct: { row: '0.6.8', newest: '0.6.9', newestPlatform: 'android', why: 'carried' } },
+          linux: { version: '0.6.7', behindProduct: { row: '0.6.7', newest: '0.6.9', newestPlatform: 'android', why: 'stale row' } },
+          android: { version: '0.6.9' },
+        } },
+      },
+    };
+    const carried = carryBehindProductFromPrevious(windowed, previous);
+    const wrow = windowed.orion.platforms.windows;
+    if (!wrow.behindProduct || wrow.behindProduct.newest !== '0.6.9') {
+      failures.push('a row the windowed run could not judge did not inherit the previous feed\'s verdict: ' + JSON.stringify(wrow));
+    }
+    if (windowed.orion.platforms.linux.behindProduct) {
+      failures.push('a row whose version MOVED inherited an old verdict instead of being judged again');
+    }
+    if (windowed.orion.platforms.android.behindProduct) {
+      failures.push('a row the previous feed said nothing about gained a behindProduct');
+    }
+    if (carried.length !== 1 || carried[0] !== 'orion/windows') {
+      failures.push('the carry named the wrong rows: ' + JSON.stringify(carried));
+    }
   }
 
   // 12. the build stamp: a commit named anywhere is used, and a run that cannot name one is refused
@@ -5086,6 +5115,37 @@ function annotateRowsBehindProduct(products, parity, measuredAt = null) {
   }
 }
 
+/* A ROW THAT DID NOT MOVE KEEPS THE VERDICT THE PREVIOUS FEED ALREADY REACHED ABOUT IT.
+ *
+ * 2026-12-24: a WINDOWED generation cannot see the newest release for rows outside its window, so it cannot
+ * compute behindProduct for them, so it wrote nothing there - and the drop guard below refused the whole
+ * generation, correctly, because the document it was about to publish was missing a field the live one carries.
+ * The feed then stopped deploying from 16:32 while every row in it was fine.
+ *
+ * The field is a statement about a release this run did not read, and the previous feed already answered it for
+ * that row. So it is carried forward - but only onto a row whose version is unchanged, because a row that moved
+ * has to be judged again rather than inherit an old verdict. Nothing is carried where the row is silent or where
+ * the previous feed had nothing to say: an absent answer stays absent rather than becoming a guess. */
+export function carryBehindProductFromPrevious(all, previousFeed) {
+  const prev = (previousFeed && previousFeed.products) || {};
+  const carried = [];
+  for (const product of Object.keys(all || {})) {
+    const rows = (all[product] && all[product].platforms) || {};
+    const prevRows = ((prev[product] || {}).platforms) || {};
+    for (const os of Object.keys(rows)) {
+      const row = rows[os];
+      if (!row || typeof row !== 'object') continue;
+      if (Object.prototype.hasOwnProperty.call(row, 'behindProduct')) continue;
+      const was = prevRows[os] && prevRows[os].behindProduct;
+      if (!was) continue;
+      if (String(row.version || '') !== String((prevRows[os] || {}).version || '')) continue;
+      row.behindProduct = was;
+      carried.push(`${product}/${os}`);
+    }
+  }
+  return carried;
+}
+
 function attachRetiredRecord(parity, all) {
   const retiredRecord = [];
   for (const pr of parity.problems || []) {
@@ -5487,6 +5547,14 @@ const freshness = {
 addAliasRows();
 attachRetiredRecord(parity, all);
 annotateRowsBehindProduct(all, parity, generated);
+{
+  /* The carry runs after the annotation, so a row this run COULD judge keeps this run's verdict and only the
+     rows it could not reach inherit the previous one. */
+  const carried = carryBehindProductFromPrevious(all, previousFeed);
+  if (carried.length) {
+    console.log(`carried forward: ${carried.length} row(s) keep the previous feed's behindProduct because this generation could not judge them and their version did not move: ${carried.join(', ')}`);
+  }
+}
 const versionsBody = JSON.stringify({ generated, staleAfter, freshness, generator: GENERATOR, version_parity: parity, products: all, parts }, null, 2) + '\n';
 // A windowed generation cannot write the served report, but the tree it deploys must still carry one:
 // the last full read travels with it, or the site answers 404 for /duplicate-names.json (measured

@@ -69,3 +69,21 @@ The check that separates them is the same shape every time: ask the runtime what
 for a rule (`document.styleSheets`, in order), the built page for a script (does the CSP name its hash), and
 the settled state for a value (read it seconds after load, not on the first paint). "Measured on the tree"
 has to mean the state the user ends up in, not the state the first frame shows.
+
+## A difference in what the reader could see is not a difference in the thing
+
+2026-12-24 produced five of these in one day, each reported as a fault in the product:
+
+- `build.json` was called broken because it has no `build` or `files` field - it never had them; that is
+  orion-web's document, and the reader asked for another document's shape;
+- the parity block was called wrong because the key it looked for was named differently in the feed;
+- a retired row's `successor` read as null because the feed calls the same fact `door`;
+- a release was reported free because the page walk stopped at a written-down cap and called three pages the
+  list;
+- a windowed generation was reported as dropping 36 fields, because it was compared with a full read it could
+  not see.
+
+The rule: before reporting that a document disagrees, says nothing, or has lost a field, ask whether the reader
+could see the thing at all. A key you cannot find is a fact about the reader before it is a fact about the
+document. A count of part of something is not a count of it. A window that cannot reach a release cannot speak
+about that release. And the repair belongs in the reader - never in loosening the check that caught it.
