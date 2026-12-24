@@ -341,6 +341,10 @@ function verNewer(a, b) { const x = verParts(a), y = verParts(b); for (let i = 0
    says why it did not look. That is the difference between an updater a person trusts and one that says "up to
    date" because it never asked. */
 async function updCheck(manual) {
+  /* THE ANSWER THAT STANDS IS THE ONE TO PUT BACK. Everything a check writes is remembered here, because a
+     check the cadence skips measured nothing and must leave the previous answer exactly as it was - see
+     stateAfterSkip in update-doc.cjs for the measurement that cost this the update card. */
+  const before = { status: upd.status, version: upd.version, url: upd.url, sha256Url: upd.sha256Url, error: upd.error, errorKind: upd.errorKind };
   upd.checks++; upd.lastCheck = new Date().toISOString(); upd.status = 'checking'; upd.error = null; updPush();
   upd.os = updOS(); upd.current = app.getVersion();
   if (!updPolicy || !updDoc) {
@@ -359,8 +363,11 @@ async function updCheck(manual) {
   updLog('check: the policy returned ' + r.kind + (r.why ? ' (' + r.why + ')' : '') + (r.status ? ' ' + r.status : ''));
   const v = updDoc.decideFromCheck(r, updReadCachedRow(), app.getVersion(), { product: 'lucid', os: updOS() });
   if (v.status === 'skipped') {
-    updLog('check: skipped by the cadence (' + v.why + '), so nothing was measured and the previous answer stands');
-    upd.status = upd.status === 'checking' ? 'idle' : upd.status;
+    /* NOTHING WAS MEASURED, SO NOTHING CHANGES - and the log says what the card now says, so the two cannot
+       disagree. This used to fall to 'idle' whenever the status was 'checking' (it always was, having just been
+       set), which erased an available version and left a person on 1.10.156 with no way to update. */
+    Object.assign(upd, updDoc.stateAfterSkip(before));
+    updLog('check: skipped by the cadence (' + v.why + '), so nothing was measured and the previous answer stands: the card says ' + upd.status + (upd.version ? ' ' + upd.version : '') + (upd.error ? ' (' + upd.error + ')' : ''));
     updPush(); return Object.assign({}, upd);
   }
   if (v.row) updWriteCachedRow(v.row, v.generated);

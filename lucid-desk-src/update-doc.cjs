@@ -152,4 +152,34 @@ function decideFromCheck(result, cached, current, opts) {
   return { status: 'unknown', errorKind: 'network', error: (r.message || 'the document did not answer'), generated: null };
 }
 
-module.exports = { PRODUCT, verNewer, pickRow, rowProblem, decideFromCheck };
+/* WHAT A SKIPPED CHECK LEAVES BEHIND.
+ *
+ * A check the cadence skipped measured nothing, so it cannot change the answer: the status, version, url and
+ * error from BEFORE the check come back exactly as they were.
+ *
+ * Why this is a function and not two lines in main.js. Measured 2026-12-24 on 1.10.156 against the live feed:
+ * updCheck() set status='checking' on entry, and its skip branch read
+ *   upd.status = upd.status === 'checking' ? 'idle' : upd.status
+ * - and since the status had just been set to 'checking', that expression is always 'idle'. So a cadence skip
+ * erased an "available 1.10.157" the previous check had found, while the log line printed at the same moment
+ * said "the previous answer stands". The app logged "available version 1.10.157", 40ms later the page's own
+ * state went checking then idle, and the update card was gone: a person on 1.10.156 opening LUCID had no way
+ * to update at all. A log line that says one thing while the state says another is how the next defect hides.
+ *
+ * The one status that is not restored is 'checking': putting it back would leave the card spinning forever, so
+ * a skip that finds a check already in flight settles to 'idle' and says so in the log.
+ */
+function stateAfterSkip(before) {
+  const b = before || {};
+  const keep = (v) => (v === undefined ? null : v);
+  return {
+    status: b.status && b.status !== 'checking' ? b.status : 'idle',
+    version: keep(b.version),
+    url: keep(b.url),
+    sha256Url: keep(b.sha256Url),
+    error: keep(b.error),
+    errorKind: keep(b.errorKind)
+  };
+}
+
+module.exports = { PRODUCT, verNewer, pickRow, rowProblem, decideFromCheck, stateAfterSkip };
