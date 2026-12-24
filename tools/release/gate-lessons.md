@@ -6136,3 +6136,36 @@ main worktree.
   is a fact about a read that covered the host; "the newest deployment is not mine" is not that fact. Name
   what was read, how long it waited, and what remains unknown - a reader can act on that, and nobody learns
   to ignore a red that was only a blindfold.
+
+## A re-gate that refuses what a fresh gate accepts is not measuring the commit (2026-12-24)
+
+One push, three attempts, two different verdicts about the same content.
+
+09:02Z, the reader fix (a change to one shell script, no tree touched) was refused by push.sh's own re-gate
+with two reds it attributed to the change:
+
+  NEW RED: build-id - build lane (tree stamps) - this change broke it:  a tree that must carry its id
+  carries the id its own bytes derive
+  NEW RED: build-id - build lane (tree stamps) - this change broke it:  no tree a lane edited describes
+  bytes it no longer has
+
+Nothing was pushed. The clone was rebased onto the same base the re-gate had used (13dbbac75a), gated again,
+and the same content passed: "RESULT: all 13 cheap consistency rule(s) in this push passed (29 skipped by
+scope, 0 could not run)". The push then went through on the next attempt.
+
+Two build-id rules, the expensive tree-stamp ones, disagreed with a fresh gate about a tree neither of them
+had been asked to change. The likeliest explanation is the one this file already carries in another form: the
+re-gate runs in its own worktree at the fetched tip, and a tree-stamp rule reads artifacts a worktree that
+has not built does not hold - so the verdict is a property of the worktree, not of the commit. That is a
+hypothesis, not a measurement: nobody has yet reproduced it, and it is recorded here so the next occurrence
+is a fixture rather than a shrug.
+
+  a gate that refuses content a fresh gate accepts has told you about its worktree, not about the commit.
+  When it happens: rebase, gate again, and record both verdicts with their times and bases. If it happens
+  twice, the rule is the suspect and the fixture is the fix - a rule whose subject is a built artifact must
+  either build it or say COULD-NOT-RUN.
+
+The same evening carried a second, plainer lesson from the same script: push.sh says in its own words that
+"a caller must not wrap this script in a timeout shorter than 900s", and a 115-second wrapper stopped a push
+mid-attempt at 09:07Z. The script reported "NO VERDICT ... must not be read as one - and must not be bypassed
+as one", which is exactly right, and the fix was to stop wrapping it rather than to read the partial output.
