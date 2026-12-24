@@ -251,7 +251,7 @@ jobs:
             want=$(norm "$STEP_FILTER")
             match=$(awk -F'\t' -v w="$want" '{ n=tolower($2); gsub(/[^a-z0-9]+/," ",n); gsub(/^ +| +$/,"",n); if (index(n, w) > 0) { print $0; exit } }' "$steps_tsv")
             if [ -z "$match" ]; then
-              for jf in $(find /tmp/logs -type f -name '*.txt' 2>/dev/null); do
+              while IFS= read -r jf; do
                 if grep -qi -- "$STEP_FILTER" "$jf" 2>/dev/null; then
                   say "### The step \"$STEP_FILTER\" is not a file in this run's archive, but its name appears inside one job's log"
                   say ""
@@ -266,7 +266,7 @@ jobs:
                   jf_hit=1
                   break
                 fi
-              done
+              done < <(find /tmp/logs -type f -name '*.txt' 2>/dev/null | sort)
               if [ "${jf_hit:-0}" = "1" ]; then jf_done=1; else
               say "### The step \"$STEP_FILTER\" is not in this run"
               say ""
