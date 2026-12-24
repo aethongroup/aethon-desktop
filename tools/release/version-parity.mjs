@@ -282,7 +282,31 @@ export const SERIES_DECL = (() => {
   } catch { return {}; }
 })();
 
-export function parityFromRows(products, rows = PRODUCT_ROWS, seriesDecl = SERIES_DECL) {
+/* A REASON WE HOLD IS A REASON THE BLOCK CAN WRITE.
+ *
+ * Measured 2026-12-24: 36 platform rows were behind across the 11 split products and 0 of them carried a
+ * held marker, so "unexplained" meant "lagging" - a field nothing fills makes its own count a synonym for
+ * the total, and a reader cannot tell "we do not know why" from "nobody wrote it down". The marker in a
+ * release body is the best place for a reason, but it is only written when someone writes the release.
+ *
+ * So a declared reason lives beside the check, in parity-held-reasons.json, keyed by PLATFORM, and it is
+ * only allowed to explain a row published at or before its `since`. A row that publishes after that moment
+ * is still unexplained, so the declaration can never swallow a new failure. An entry is removed when the
+ * platform publishes again, and the check's own output names any entry that no longer explains anything.
+ */
+export const HELD_DECL = (() => {
+  try {
+    const doc = JSON.parse(readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), 'parity-held-reasons.json'), 'utf8'));
+    const out = {};
+    for (const [os, v] of Object.entries(doc.held || {})) {
+      if (os.startsWith('_') || !v || !v.reason) continue;
+      out[os] = { reason: String(v.reason), since: v.since || null, source: v.source || null };
+    }
+    return out;
+  } catch { return {}; }
+})();
+
+export function parityFromRows(products, rows = PRODUCT_ROWS, seriesDecl = SERIES_DECL, heldDecl = HELD_DECL) {
   /* ONE ARRAY, ONE PASS, AND THE COUNT IS ITS LENGTH.
    *
    * Measured 2026-12-23 16:48: the block said count 8 while the document's own rows showed ten products
@@ -307,7 +331,7 @@ export function parityFromRows(products, rows = PRODUCT_ROWS, seriesDecl = SERIE
     if (!platforms || typeof platforms !== 'object') continue;
     const all = Object.entries(platforms)
       .filter(([, r]) => r && r.version)
-      .map(([os, r]) => ({ os, version: r.version, held: (r.held && r.held.version) || null }));
+      .map(([os, r]) => ({ os, version: r.version, held: (r.held && r.held.version) || null, published: r.published || null }));
     if (!all.length) { checked += 1; withoutVersions.push(product); continue; }
     checked += 1;
     const own = (seriesDecl && seriesDecl[product]) || null;
@@ -339,6 +363,25 @@ export function parityFromRows(products, rows = PRODUCT_ROWS, seriesDecl = SERIE
     const compared = numericRows.filter((r) => !(own && own.has(r.os)));
     const top = compared.reduce((m, r) => (vcmp(r.version, m) > 0 ? r.version : m), '0');
     const lagging = compared.filter((r) => vcmp(r.version, top) < 0);
+    /* A declaration may only explain a row it actually covers: the platform must be named, and the row must
+       have been published at or before the moment the declaration says nothing has published since. A row
+       published after that is still unexplained, which is what stops a stale declaration hiding a new gap. */
+    const declaredFor = (r) => {
+      const d = (heldDecl && heldDecl[r.os]) || null;
+      if (!d) return null;
+      /* A row with no published date cannot be matched to the moment a declaration names, and an undated row
+         is unknown, not explained. Only a row the declaration actually covers is allowed to use it. */
+      if (!r.published) return null;
+      if (d.since && String(r.published) > String(d.since)) return null;
+      return d;
+    };
+    const whyOf = (r) => {
+      if (own && own.has(r.os)) return 'separate-series';
+      if (r.held) return 'held';
+      if (!dotted(r.version)) return 'unorderable';
+      if (vcmp(r.version, top) >= 0) return 'top';
+      return declaredFor(r) ? 'held-declared' : 'behind';
+    };
     entries.push({
       product,
       versions,
@@ -350,25 +393,47 @@ export function parityFromRows(products, rows = PRODUCT_ROWS, seriesDecl = SERIE
          row of it, which is a number nobody can act on. `rows` carries every row of the product with the reason
          it is where it is: separate-series, held, behind, top, or unorderable. A product in this block always
          has at least two of these disagreeing, which is why it is here. */
-      rows: all.map((r) => ({
-        os: r.os,
-        version: r.version,
-        why: own && own.has(r.os) ? 'separate-series'
-          : r.held ? 'held'
-          : !dotted(r.version) ? 'unorderable'
-          : vcmp(r.version, top) < 0 ? 'behind' : 'top',
-      })),
+      rows: all.map((r) => {
+        const why = whyOf(r);
+        const d = why === 'held-declared' ? declaredFor(r) : null;
+        return { os: r.os, version: r.version, why,
+                 ...(d ? { reason: d.reason, since: d.since } : {}) };
+      }),
       // A platform behind the newest number is only a lie when nothing says why. A held marker names the
       // release that skipped it and the release note's reason; without one, the gap is the drift.
-      unexplained: lagging.filter((r) => !r.held),
-      ...(apart.length ? { separate_series: apart.map((r) => `${r.os} ${r.version}`).join(', ') } : {}),
+      unexplained: lagging.filter((r) => whyOf(r) === 'behind'),
+      ...(all.some((r) => whyOf(r) === 'held-declared')
+        ? { held_declared: all.filter((r) => whyOf(r) === 'held-declared')
+              .map((r) => ({ os: r.os, version: r.version, reason: declaredFor(r).reason, since: declaredFor(r).since })) }
+        : {}),
+      /* BOTH DIRECTIONS, NAMED. A platform on its own release flow can be ahead of the rest of its product
+         or behind it, and the two are the same defect seen from different ends. nur was reported as a split
+         product with nothing lagging because its android row was ahead; the direction is now in the block. */
+      ...(apart.length ? { separate_series: apart.map((r) => `${r.os} ${r.version}`).join(', '),
+        separate_series_detail: apart.map((r) => ({ os: r.os, version: r.version,
+          against: top, direction: vcmp(r.version, top) > 0 ? 'ahead' : 'behind' })) } : {}),
       ...(unorderable.length ? { unorderable } : {}),
     });
   }
   const series = entries.filter((e) => e.separate_series)
     .map((e) => ({ product: e.product, platforms: e.separate_series }));
   const unexplained_count = entries.filter((e) => e.unexplained.length).length;
+  /* ONE UNIT, NAMED, AND THE ROWS BESIDE IT. 11 products, 10 products and 36 rows were three numbers a
+     reader could not tell apart; the block now says which is which and prints both. */
+  const behindRows = entries.reduce((n, e) => n + e.lagging.length, 0);
+  const unexplainedRows = entries.reduce((n, e) => n + e.unexplained.length, 0);
+  const declaredRows = entries.reduce((n, e) => n + (e.held_declared || []).length, 0);
+  const seriesRows = entries.reduce((n, e) => n + (e.separate_series_detail || []).length, 0);
+  const seriesAhead = entries.reduce((n, e) => n + (e.separate_series_detail || []).filter((x) => x.direction === 'ahead').length, 0);
+  /* A DECLARATION THAT EXPLAINS NOTHING IS ITSELF A FINDING: the platform published, or the row moved, and
+     the file still claims a block. It is named here rather than left to rot. */
+  const unusedDeclarations = Object.keys(heldDecl || {}).filter((os) => !entries.some((e) => (e.held_declared || []).some((r) => r.os === os)));
   return { products_checked: checked, count: entries.length, unexplained_count, problems: entries,
+           count_unit: 'products', unexplained_unit: 'products',
+           lagging_rows: behindRows, unexplained_rows: unexplainedRows, held_declared_rows: declaredRows,
+           separate_series_rows: seriesRows,
+           ...(seriesRows ? { separate_series_direction: { ahead: seriesAhead, behind: seriesRows - seriesAhead } } : {}),
+           ...(unusedDeclarations.length ? { held_declarations_unused: unusedDeclarations } : {}),
            ...(withoutVersions.length ? { products_without_versions: withoutVersions } : {}),
            ...(series.length ? { separate_series: series } : {}) };
 }
@@ -531,6 +596,54 @@ if (!isMain) {
   }
   if (!(eonRows.unexplained_count === 1)) failures.push('the unexplained count was not 1: ' + eonRows.unexplained_count);
 
+  // A DECLARED REASON IS A REASON THE BLOCK CAN WRITE, and it is bounded by the moment it names. Measured
+  // 2026-12-24: 36 rows were behind and none carried a marker, so unexplained_count was the total.
+  const decl = { mac: { reason: 'the macOS lane has produced nothing since T', since: '2026-12-23T03:29:17Z' },
+                 'mac-intel': { reason: 'the macOS lane has produced nothing since T', since: '2026-12-23T03:29:17Z' } };
+  const declaredRows = parityFromRows({
+    forge: { windows: { version: '1.0.59' },
+             mac: { version: '1.0.56', published: '2026-12-22T09:09:29Z' },
+             'mac-intel': { version: '1.0.56', published: '2026-12-22T09:09:29Z' } },
+  }, undefined, undefined, decl);
+  const dp = declaredRows.problems[0];
+  if (!(dp && dp.unexplained.length === 0)) failures.push('a declared reason did not explain the rows it covers: ' + JSON.stringify(dp && dp.unexplained));
+  if (!(dp && (dp.held_declared || []).map((r) => r.os).join(',') === 'mac,mac-intel')) {
+    failures.push('the declared rows were not named with their reason: ' + JSON.stringify(dp && dp.held_declared));
+  }
+  if (!(declaredRows.unexplained_count === 0 && declaredRows.held_declared_rows === 2 && declaredRows.lagging_rows === 2)) {
+    failures.push('the declared counts were wrong: ' + JSON.stringify({ u: declaredRows.unexplained_count, h: declaredRows.held_declared_rows, l: declaredRows.lagging_rows }));
+  }
+
+  // A ROW PUBLISHED AFTER THE DECLARED MOMENT IS STILL UNEXPLAINED, so a stale reason cannot hide a new gap.
+  const afterSince = parityFromRows({
+    forge: { windows: { version: '1.0.59' }, mac: { version: '1.0.56', published: '2026-12-24T10:00:00Z' } },
+  }, undefined, undefined, decl);
+  if (!(afterSince.problems[0].unexplained.map((r) => r.os).join(',') === 'mac')) {
+    failures.push('a row published after the declared moment was explained away: ' + JSON.stringify(afterSince.problems[0].unexplained));
+  }
+
+  // A DECLARATION THAT EXPLAINS NOTHING IS NAMED, so a file nobody prunes cannot become the rule.
+  const unusedDecl = parityFromRows({ forge: { windows: { version: '1.0.59' }, mac: { version: '1.0.59' } } }, undefined, undefined, decl);
+  if (!(unusedDecl.count === 0 && (unusedDecl.held_declarations_unused || []).join(',') === 'mac,mac-intel')) {
+    failures.push('an unused declaration was not named: ' + JSON.stringify(unusedDecl.held_declarations_unused));
+  }
+
+  // BOTH DIRECTIONS OF A SEPARATE SERIES ARE COUNTED: a platform ahead of its product is the same defect as
+  // one behind, and the block used to call the ahead case explained because nothing was lagging.
+  const aheadSeries = parityFromRows({ nur: { windows: { version: '1.0.16' }, android: { version: '1.0.20' } } }, undefined, { nur: new Set(['android']) }, {});
+  if (!(aheadSeries.separate_series_direction && aheadSeries.separate_series_direction.ahead === 1 && aheadSeries.separate_series_direction.behind === 0)) {
+    failures.push('an android ahead of its desktop legs was not counted as ahead: ' + JSON.stringify(aheadSeries.separate_series_direction));
+  }
+  const behindSeries = parityFromRows({ nur: { windows: { version: '1.0.20' }, android: { version: '1.0.16' } } }, undefined, { nur: new Set(['android']) }, {});
+  if (!(behindSeries.separate_series_direction && behindSeries.separate_series_direction.behind === 1)) {
+    failures.push('an android behind its desktop legs was not counted as behind: ' + JSON.stringify(behindSeries.separate_series_direction));
+  }
+
+  // THE UNIT IS NAMED, because 11 products, 10 products and 36 rows were three numbers a reader conflated.
+  if (!(eonRows.count_unit === 'products' && eonRows.unexplained_unit === 'products' && typeof eonRows.lagging_rows === 'number')) {
+    failures.push('the block did not name its unit or its row count: ' + JSON.stringify({ c: eonRows.count_unit, u: eonRows.unexplained_unit, l: eonRows.lagging_rows }));
+  }
+
   // A product that agrees is not drift, and a version with a revision suffix still orders numerically.
   const prismRows = parityFromRows({ prism: { windows: { version: '1.0.122' }, mac: { version: '1.0.122' }, android: { version: '1.0.122' } } });
   if (prismRows.count !== 0) failures.push('rows that agree were reported as drift: ' + JSON.stringify(prismRows.problems));
@@ -658,7 +771,7 @@ if (!isMain) {
     for (const f of failures) console.error('self-test FAIL: ' + f);
     process.exit(1);
   }
-  console.log('version-parity self-test: EON macOS is read from the desktop tag that carries it; at the row level a product at three versions is one problem naming all three, the web build id is context and not a version, a held row is explained and an unheld one is not, a product that agrees is not drift, a revision suffix orders numerically, and a cut under a retired prefix is a failure only above the version that finished the rename');
+  console.log('version-parity self-test: EON macOS is read from the desktop tag that carries it; at the row level a product at three versions is one problem naming all three, the web build id is context and not a version, a held row is explained and an unheld one is not, a declared reason explains only rows published at or before the moment it names and an unused declaration is named, both directions of a separate series are counted, and the block states its unit, a product that agrees is not drift, a revision suffix orders numerically, and a cut under a retired prefix is a failure only above the version that finished the rename');
 } else {
   const REPO = arg('repo', 'aethongroup/aethon-desktop');
   const ONLY = arg('product', null);
