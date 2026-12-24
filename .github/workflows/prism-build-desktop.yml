@@ -623,6 +623,11 @@ jobs:
           # releases/488767936 answered 200, and the run after that fix still died because gh release view
           # resolves a tag through the same endpoint. A draft is exactly what this job publishes onto, so the
           # release is found the one way that cannot miss it: list the releases, match the tag name.
+          # WHAT BREAKS IF THAT LISTING IS EVER NARROWED TO ONE PAGE: this job publishes onto a draft it created
+          # seconds earlier, and a draft that lands past page 1 would read as absent - the run would refuse to
+          # publish onto a release that exists, or worse, create a second one. Measured 2026-12-24: page 1's
+          # newest entry was 20:16:51Z while a release created 22:26:33Z sat on page 2. So the resolver below
+          # must page the listing; a one-page read here is a defect even though it looks like a shortcut.
           # Resolved through the shared resolver, which asks the tag endpoint first, then the listing that
           # includes drafts, and retries because a release created a second ago may not be listed yet. On
           # 2026-12-19 this step read the listing once, a second after `gh release create`, got nothing back

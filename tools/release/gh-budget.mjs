@@ -1,6 +1,13 @@
 #!/usr/bin/env node
 /* The one place a lane reads the releases API, and it refuses when the account's budget is spent.
  *
+ * IT IS NOT A READER OF RELEASES, AND IT IS EXEMPT FROM THE LISTING-ORDER RULE ON PURPOSE. The rule, written
+ * down after 2026-12-24: the releases listing is not ordered newest-first (alhayat-room-desktop-v1.5.177,
+ * created 22:26:33Z, sat on page 2 while page 1's newest was 20:16:51Z), so nothing may answer "does this
+ * release exist" from one page of it. This file asks a different question - how much of the hourly bucket is
+ * left - and its answer is a count of requests, not the presence of a release. A caller that needs a release
+ * asks for it by tag. If this file ever starts returning releases to its callers, it loses the exemption.
+ *
  * WHY THIS EXISTS
  *
  * Every token holder in this org draws on one bucket: five thousand core requests an hour, shared by
