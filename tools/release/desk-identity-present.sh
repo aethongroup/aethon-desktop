@@ -116,30 +116,35 @@ check_all() {
       *" $fam "*) ;;
       *) echo "UNWATCHED: $fam publishes desktop releases and has no row in tools/release/desk-behind-sites.tsv, so nothing compares it with the site it packages"; bad=1; continue ;;
     esac
-    tag=$(newest_release "$fam")
+    # THE NEWEST PUBLISHED RELEASE, NOT THE NEWEST TAG. Every sentence below says "published", and until
+    # 2026-12-24 the code meant "newest tag": a draft tag shadowed the release that is actually served, and the
+    # message then described a release that does not exist (alhayat-desktop-v2.6.26 and lucid-desktop-v1.10.142,
+    # both 404 on the releases-by-tag endpoint, both named as "could not be read"). A tag with no published
+    # release is a real state and is said as one; COULD-NOT-RUN is kept for the case where no published release
+    # could be found at all, and for a read that failed for a reason that is not a 404.
+    tag=""; id=""; skipped=""; local rc why cand
+    for cand in $(printf '%s\n' "$TAGS" | grep -E "^${fam}-v[0-9]" | sort -Vr | head -3); do
+      id=$(identity_of "$cand"); rc=$?
+      if [ "$rc" -ne 0 ]; then
+        why=""; [ -r "$WHY_FILE" ] && why=$(cat "$WHY_FILE")
+        case "$why" in
+          *"HTTP 404"*|*"carries no release named"*) skipped="$skipped $cand"; continue ;;
+          *) echo "COULD-NOT-RUN: $fam's tag $cand could not be read, so whether it carries an identity document was not measured - why: $why"; unmeasured=1; break ;;
+        esac
+      fi
+      tag=$cand; break
+    done
     if [ -z "$tag" ]; then
-      echo "MISSING: $fam is in the tsv and no published release of it could be read, so its identity document was not checked"
-      bad=1; continue
+      if [ -n "$skipped" ]; then
+        echo "COULD-NOT-RUN: $fam has no published release among its newest tags ($(printf '%s' "$skipped" | sed 's/^ //')), so whether it carries an identity document was not measured"; unmeasured=1
+      fi
+      continue
     fi
-    id=$(identity_of "$tag"); local rc=$?
-    if [ "$rc" -ne 0 ]; then
-      local why=""; [ -r "$WHY_FILE" ] && why=$(cat "$WHY_FILE")
-      # A RELEASE NOBODY COULD READ IS NOT A RELEASE THAT CARRIES NOTHING. This branch set bad=1, so the run
-      # exited 1 and the mail said "failed" about a family nothing had been measured on. It is unmeasured now,
-      # and the run exits 3 with that word when it is the only thing wrong. Measured 2026-12-22, run
-      # 51172640338: alhayat-room-desktop-v1.5.130 and nur-desktop-v1.0.16 could not be read and the job went
-      # red as if both were missing their document.
-      # A 404 here is not an instrument failure: the tag exists and the release does not, which is what a draft
-      # looks like from outside. It is still unmeasured, but it is a different fact from a rate limit, and the
-      # message has to say which - the tag the check picked is not a published release at all.
-      local tail=""
-      case "$why" in
-        *"HTTP 404"*) tail=" (the tag has no published release: a draft or a bare tag shadows the newest published one, and this check follows tags, not releases)" ;;
-      esac
-      echo "COULD-NOT-RUN: $fam's newest published release $tag could not be read, so whether it carries an identity document was not measured${why:+ - why: $why}${tail}"; unmeasured=1; continue
-    fi
-    if [ -n "$id" ]; then echo "ok   $fam: $tag carries $id"
-    else echo "MISSING: $fam's newest published release $tag carries no build-identity-*.json, so which web build it packaged cannot be read from the release"; bad=1; fi
+    # A newer tag with no published release is worth saying: it is how a draft looks from outside, and it is the
+    # reason the newest published release is not the newest tag.
+    note=""; [ -n "$skipped" ] && note=" (newer tag(s)$skipped have no published release yet)"
+    if [ -n "$id" ]; then echo "ok   $fam: $tag carries $id$note"
+    else echo "MISSING: $fam's newest published release $tag carries no build-identity-*.json, so which web build it packaged cannot be read from the release$note"; bad=1; fi
     seen="$seen $fam"
   done
   [ "$bad" -eq 1 ] && return 1
@@ -151,6 +156,7 @@ if [ "$SELFTEST" = yes ]; then
   tmp=$(mktemp -d); bad=0
   cat > "$tmp/tags.txt" <<'T'
 lucid-desktop-v1.10.120
+forge-desktop-v1.0.57
 forge-desktop-v1.0.56
 unwatched-desktop-v9.9.9
 T
@@ -162,6 +168,13 @@ J
     if [ "$got" != "$want" ]; then echo "FAIL $name -> exit $got wanted $want: $(tail -1 /tmp/dip.out)"; bad=$((bad+1)); else echo "ok   $name"; fi; }
   case_run 'a watched family whose release carries the document is ok, and a release without it is refused' 1
   grep -q 'MISSING: forge-desktop' /tmp/dip.out || { echo "FAIL the release without a document is not named"; bad=$((bad+1)); }
+  # THE SUBJECT IS THE PUBLISHED RELEASE. forge-desktop-v1.0.57 is a tag with no release in the fixture, which is
+  # what a draft looks like from outside; the check must fall back to 1.0.56 and say that the newer tag has
+  # nothing published, rather than reporting 1.0.57 as unreadable.
+  grep -q 'MISSING: forge-desktop.\{0,4\} newest published release forge-desktop-v1.0.56' /tmp/dip.out \
+    || { echo "FAIL the check did not fall back to the newest PUBLISHED release"; bad=$((bad+1)); }
+  grep -q 'newer tag(s) forge-desktop-v1.0.57 have no published release yet' /tmp/dip.out \
+    || { echo "FAIL the tag with no published release is not named"; bad=$((bad+1)); }
   grep -q 'UNWATCHED: unwatched-desktop' /tmp/dip.out || { echo "FAIL a publishing family with no tsv row is not named unwatched"; bad=$((bad+1)); }
   grep -q 'ok   lucid-desktop' /tmp/dip.out || { echo "FAIL a family that does carry the document is not reported ok"; bad=$((bad+1)); }
   # The fourth case is the instrument, not the fleet: an unreadable release is could-not-look, never MISSING.
@@ -178,7 +191,7 @@ J
     rc=$?; [ "$rc" = 3 ] || { echo "FAIL an unreadable release list exited $rc instead of 3"; bad=$((bad+1)); }
   fi
   rm -rf "$tmp"
-  [ "$bad" -eq 0 ] && { echo 'SELF-TEST OK: 6 assertions - the document present passes, a release without it is refused by name, a publishing family with no tsv row is named unwatched, and an unreadable release or release list is could-not-look rather than a finding'; exit 0; }
+  [ "$bad" -eq 0 ] && { echo 'SELF-TEST OK: 8 assertions - the document present passes, a release without it is refused by name, a publishing family with no tsv row is named unwatched, and an unreadable release or release list is could-not-look rather than a finding'; exit 0; }
   echo "selftest FAILED: $bad"; exit 1
 fi
 
