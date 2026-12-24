@@ -183,21 +183,22 @@ jobs:
           echo "SERVED_VERSION=$SERVED_VERSION" >> "$GITHUB_ENV"
           RUN_COMMIT="${GITHUB_SHA:-}"
           if [ "$FROM_RUN" = "true" ]; then
-            # THE TREE IS THIS RUN'S. Proven rather than asserted: the version is read out of the tree that is
-            # about to be packed, and printed with the dispatched sha and with what the site currently serves,
-            # so a person reading the log sees all three numbers instead of a claim.
-            TREE_V=$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$WEBDIR/version.json" 2>/dev/null | head -1)
-            echo "dispatched sha $RUN_COMMIT; the packed tree says version ${TREE_V:-unreadable}; the site currently serves ${SERVED_VERSION:-unreadable} (information only for this product)"
-            if [ -z "$TREE_V" ]; then echo "COULD-NOT-RUN: $WEBDIR/version.json names no version, so what this payload would claim cannot be read from the tree it packs"; exit 3; fi
-            TREE_B=$(sed -n 's/.*"build"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$WEBDIR/version.json" 2>/dev/null | head -1)
-            echo "the packed tree's own build id is ${TREE_B:-unreadable}"
-            echo "TREE_VERSION=$TREE_V" >> "$GITHUB_ENV"
-            echo "TREE_COMMIT=$RUN_COMMIT" >> "$GITHUB_ENV"
-            # The tag this product's convention derives from the build, so the run tree's own id is what the
-            # name will carry - not the site's, which is the previous version's by definition here.
-            echo "PACKED_COMMIT=$RUN_COMMIT" >> "$GITHUB_ENV"
-            echo "PACKED_BUILD=$TREE_B" >> "$GITHUB_ENV"
-            exit 0
+            # THE TREE IS THIS RUN'S COMMIT, AND EVERYTHING BELOW STILL RUNS. Setting the commit the pack
+            # works from to this run's sha - instead of the commit the site serves - keeps the whole rest of
+            # the chain (the worktree, the stamped copy, the comparisons) on exactly the path it always took,
+            # just with the run's tree. An early exit here skipped the stamped copy and the version check then
+            # read a path that had never been written (run 51556572563).
+            SERVED_COMMIT="${GITHUB_SHA:-}"
+            SERVED_BUILD=$(sed -n 's/.*"build"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$WEBDIR/version.json" 2>/dev/null | head -1)
+            SERVED_VERSION=$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$WEBDIR/version.json" 2>/dev/null | head -1)
+            echo "this product packs its run's tree: sha ${SERVED_COMMIT:-unread}, version ${SERVED_VERSION:-unread}, build ${SERVED_BUILD:-unread}; the site serves ${SERVED_VERSION:+a different number} (information only)"
+            if [ -z "$SERVED_BUILD" ] || [ -z "$SERVED_VERSION" ]; then
+              echo "COULD-NOT-RUN: $WEBDIR/version.json names no version or no build, so what this payload would claim cannot be read from the tree it packs"; exit 3
+            fi
+            echo "TREE_VERSION=$SERVED_VERSION" >> "$GITHUB_ENV"
+            echo "TREE_COMMIT=$SERVED_COMMIT" >> "$GITHUB_ENV"
+            echo "PACKED_BUILD=$SERVED_BUILD" >> "$GITHUB_ENV"
+            echo "SERVED_VERSION=$SERVED_VERSION" >> "$GITHUB_ENV"
           fi
           if [ -z "$SERVED_COMMIT" ]; then
             # A site that cannot name its commit is not a licence to pack main: say what was read and stop,
