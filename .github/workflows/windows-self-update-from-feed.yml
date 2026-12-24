@@ -210,7 +210,16 @@ jobs:
           # before the press; any of them is the same offer. If this row ever starts forcing a check, that is
           # the day the line below stops meaning what it says.
           $to = "${{ inputs.to_version }}"
-          $offerLines = @(Get-Content -LiteralPath $log | Where-Object { $_ -match [regex]::Escape($to) -and $_ -match '(offering|lists|available version)' })
+          # ONLY WHAT WAS SAID BEFORE THE DOWNLOAD COUNTS AS THE OFFER. Measured on PRISM 1.0.155 -> 1.0.156,
+          # run 51603868179: the row's OFFERED line quoted "lists 1.0.156; this build is 1.0.156", which the NEW
+          # build wrote after it had installed - true, but not the offer that was pressed. The offer that counts
+          # is the one the build one version behind wrote before it downloaded anything.
+          $allLines = @(Get-Content -LiteralPath $log)
+          $dlAt = -1
+          for ($i = 0; $i -lt $allLines.Count; $i++) { if ($allLines[$i] -match 'downloading |sha256 matches') { $dlAt = $i; break } }
+          $beforeDownload = if ($dlAt -ge 0) { @($allLines[0..($dlAt - 1)]) } else { $allLines }
+          Write-Host ("the offer is read from the {0} line(s) before the download" -f $beforeDownload.Count)
+          $offerLines = @($beforeDownload | Where-Object { $_ -match [regex]::Escape($to) -and $_ -match '(offering|lists|available version)' })
           if (-not $offerLines.Count) {
             # NOT A WAIT AND NOT A RETRY. A person who opens this build is offered whatever the app's own check
             # found, and if it did not offer the version under test the promise is broken. That is the product,
