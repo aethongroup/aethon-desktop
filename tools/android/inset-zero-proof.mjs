@@ -60,7 +60,11 @@ const TARGETS = [
   },
   {
     name: 'eon',
-    page: process.env.EON_WEB_TREE ? join(process.env.EON_WEB_TREE, 'index.html') : 'web/public/index.html',
+    // EON's page is eon-web/index.html in this checkout. The default used to be web/public/index.html, which
+    // does not exist here, so the tool answered COULD-NOT-RUN for EON on every run and a could-not-run on a
+    // page that exists elsewhere is a path problem, not a missing page. Measured 2026-12-24 with the right
+    // path: inset forced to 0, pushed 126px, the property and the box took it (22px -> 148px).
+    page: process.env.EON_WEB_TREE ? join(process.env.EON_WEB_TREE, 'index.html') : 'eon-web/index.html',
     varName: '--native-sat',
     selector: '.wrap',
     prop: 'paddingTop',
