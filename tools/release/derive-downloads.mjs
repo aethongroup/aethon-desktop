@@ -1682,6 +1682,18 @@ if (process.argv.includes('--self-test')) {
     if (!/could not be read \(the zip answered 404\)/.test(String(unreadable.versionNote))) {
       failures.push('an unreadable zip was not explained on the row: ' + JSON.stringify(unreadable.versionNote));
     }
+    /* THE ROW A REFUSAL USED TO LEAVE BEHIND. The resolver had already put the tag's hash on it, and the
+       refusal only continued - so the 04:56 generation published 5f7fd95 as forge's version. */
+    {
+      const stale = { state: 'build', version: '5f7fd95', versionSource: 'tag:forge-web-v5f7fd95' };
+      withholdRefusedWebRow(stale, { versionNote: 'it states none' });
+      if (stale.version !== null || stale.versionSource !== undefined) {
+        failures.push('a refused row kept the resolver hash in its version field: ' + JSON.stringify(stale));
+      }
+      if (stale.state !== 'withheld' || stale.versionNote !== 'it states none') {
+        failures.push('a refused row was not withheld with its reason: ' + JSON.stringify(stale));
+      }
+    }
     const agreeing = webRowVersion({ assetV: '1.12.29', declared: '1.12.29', fromAsset: { ok: true },
                                      file: 'EON-1.12.29.zip', tag: 'eon-web-v1.12.29' });
     if (agreeing.version !== '1.12.29' || agreeing.versionNote) {
@@ -2927,6 +2939,24 @@ function webRowVersion({ assetV, declared, fromAsset, file, tag }) {
   };
 }
 
+/* A REFUSED ROW MUST NOT KEEP THE NUMBER THE RESOLVER PUT ON IT.
+ *
+ * Measured 2026-12-24 04:56:48Z: the generation published forge/web 5f7fd95, ident/web 2181d62-s4ee37d3 and
+ * prism/web 33b5197 - the tag's hash, sitting in a version field. The resolver sets that field from the tag
+ * before this code runs, and the refusal branch only `continue`d, so a row the run had just called unstateable
+ * was written anyway with the one value that must never be there. A refusal that leaves the row in place is
+ * not a refusal, and a field that falls back to a hash is how a reader learns to stop trusting the column.
+ *
+ * So a refused row is withheld: no version, no versionSource, state 'withheld' with the reason on it, which
+ * takes it out of the build set and its download route with it. */
+function withholdRefusedWebRow(w, decided) {
+  w.version = null;
+  delete w.versionSource;
+  w.state = 'withheld';
+  w.versionNote = decided.versionNote;
+  return w;
+}
+
 /* Products whose site is read for the row comparison and nothing else: they publish no web package, so they
    get no web row, but their site still says what the product is today and a row can be compared with it. */
 const SITE_ONLY = {
@@ -2997,6 +3027,7 @@ for (const product of Object.keys(WEB_APPS)) {
     const decided = webRowVersion({ assetV, declared, fromAsset, file: w.file, tag: w.tag });
     if (decided.unreadable) {
       refusals.push({ what: 'a web row states no version', product, ...decided.unreadable, note: decided.versionNote });
+      withholdRefusedWebRow(w, decided);
       continue;
     }
     w.version = decided.version;
