@@ -384,7 +384,11 @@ if printf '%s' "$ROOM1" | grep -qiE 'your name|اسمك'; then
   GATE_NAME="AethonPass"; GATE_PIN="4816"
   if [ "${ENTRY_STOPPED:-0}" = "1" ]; then
     note "the entry stopped before the room control: see the row above for what disagreed"
-  elif tap_button 'sign in|تسجيل الدخول' "Sign in with the gate account $GATE_NAME" 03b-named 03c-signin; then
+  # The app answers on its submit control, not on Sign in: Sign in with an unknown name shows nothing at all
+  # (twenty-four seconds of reading on run 51611631436), while Enter the room is what asks the server and prints
+  # "No account with that name. Make a new one." So the submit goes first, and the account is created only when
+  # that answer comes back.
+  elif tap_button 'enter the room|ادخل الغرفة|متابعة|دخول' "Enter the room with the gate account $GATE_NAME" 03b-named 03c-signin; then
     clear_permission_dialog
     # The server's answer is not on the screen the instant the tap lands. The pass read it too early on
     # 24 December and took the cautious branch on a screen that had not spoken yet, so it reads the
