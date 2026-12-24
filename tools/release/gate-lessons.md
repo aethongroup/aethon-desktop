@@ -6202,3 +6202,25 @@ diff (the fixture suite alone is about 104s).
   line and produce the patches, rather than improvising a fourth route or reading a killed attempt as a
   verdict - push.sh's own "NO VERDICT ... must not be read as one" is the reason the last two attempts were
   neither a pass nor a fail.
+
+## A check that reads a site must read it the way the product does, or it measures its own user agent (2026-12-24)
+
+The one comparison between the page a desktop cut fetched and the page the site names now was moved out of
+three copies of one step into `tools/release/page-vs-site.py`, and made kind-aware: a content-id product
+compares the page's `<meta name="build">` against version.json's build or buildDigest, every other product keeps
+the substring rule the linux copy carried. The first version of that script fetched version.json itself, with
+python's urllib. Cloudflare answered it with 403. The same URL, a minute apart, returned the document to curl:
+build e58977f81e2d, buildDigest e58977f81e2d, version 0.6.15, stamp orion-web-v838. The script did the correct
+thing and refused - COULD-NOT-RUN, exit 3, naming the read that failed - and the cost was two red legs on a
+healthy site: linux, which had failed before the change for the opposite reason, and windows, which had passed
+until then by never asking the question at all (run 51617263380).
+
+The document is read with curl now, which is how every leg already read it, and the script only compares. The
+step also prints the script's first line as `::error::` and exits with the script's own code, because the
+job-log endpoint answers 401 to the lane's token and an annotation is the only place a red's reason is readable
+without one.
+
+  a check that reads a live site reads it with the client the product or the fleet already uses, never with a
+  language's default user agent - otherwise it measures its own user agent and calls the result the site's.
+  Refusing on an unreadable input stays right; it is also indistinguishable from a defect until the sentence
+  names which read failed, so a refusal must be quotable where a red is read, not only in a log.
