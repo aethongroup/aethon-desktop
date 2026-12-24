@@ -161,6 +161,30 @@ proof() {
   [ -n "$act" ] || fail "$pkg installed but the device resolves no launchable activity for it"
   echo "launchable activity: $act"
 
+  # THE LAUNCHER IS ASKED BEFORE THE APP IS. 2026-12-24, run 51668409282: the app was resumed, its window
+  # drawn, visible and unobscured, and this gate could not bring it forward because the emulator's launcher had
+  # thrown an ANR - "Input dispatching timed out (Application does not have a focused window)". Asking the app
+  # to come forward while the device's input dispatch has already timed out measures the emulator, not the app,
+  # and it spent a publish doing it. So the device is proved able to answer at all before the app is asked for
+  # anything: a HOME intent must be accepted, and the activity manager must not have recorded an ANR. Either
+  # failing is exit 3 - a harness state that never publishes - and never a pass.
+  local lout lrc=0
+  if [ -n "$AM_BOUND" ]; then
+    lout=$("$AM_BOUND" "$START_BOUND" $ADB shell am start -W -a android.intent.action.MAIN -c android.intent.category.HOME 2>&1 | tr -d '\r') || lrc=$?
+  else
+    lout=$($ADB shell am start -W -a android.intent.action.MAIN -c android.intent.category.HOME 2>&1 | tr -d '\r') || lrc=$?
+  fi
+  [ "$lrc" = 124 ] && cannot "the device did not answer a HOME intent within ${START_BOUND}s, so its window manager could not accept a start at all and nothing about $pkg was measured. This is the emulator, not the app."
+  echo "$lout" | grep -q "Status: ok" || cannot "the device refused a HOME intent ($(printf '%s' "$lout" | tr '\n' ' ' | cut -c1-200)), so the launcher could not be put in front and nothing about $pkg was measured."
+  local anr
+  anr=$($ADB logcat -d -s ActivityManager:E 2>/dev/null | grep "ANR in" | tail -3 | tr -d '\r')
+  if [ -n "$anr" ]; then
+    echo "    the device recorded an ANR before the app was asked for:"
+    printf '%s\n' "$anr" | sed 's/^/      anr| /'
+    cannot "the device's activity manager recorded an ANR ($(printf '%s' "$anr" | tail -1)) before $pkg was asked to come forward. A device whose input dispatch has already timed out cannot say what a person sees, so whether $pkg opens was not measured in this run."
+  fi
+  echo "launcher answered a HOME intent before the app was asked: $(printf '%s' "$lout" | grep -m1 'Status')"
+
   local started am_rc=0
   started=$(am_start "$act") || am_rc=$?
   # A tripped bound is the instrument, not the app: am_start already wrote the reason, and 124 is the code the
@@ -550,8 +574,20 @@ EOF
   run() { # name expect_exit fake_adb_body
     local name="$1" want="$2" body="$3"
     rm -f "$dir/init"
+    # THE PROBE'S TWO CALLS ARE ANSWERED HERE, ONCE, so the fixtures below stay about the app: a HOME intent is
+    # not this script's subject, and a fixture that had to model a launcher in every case would be thirty-five
+    # copies of the same three lines. Everything else still reaches the fixture, including the app's own launch.
+    # ST_ANR makes the fake device one whose launcher has already thrown, which is the case the probe exists for.
     cat > "$dir/adb" <<EOF
 #!/usr/bin/env bash
+if [ "\$1" = "logcat" ]; then
+  case "\$*" in
+    *"ActivityManager:E"*) [ -n "\${ST_ANR:-}" ] && echo "E/ActivityManager: ANR in com.google.android.apps.nexuslauncher"; exit 0 ;;
+  esac
+fi
+if [ "\$1" = "shell" ] && [ "\$2" = "am" ]; then
+  case "\$*" in *" -n "*) : ;; *) echo "Status: ok"; exit 0 ;; esac
+fi
 $body
 EOF
     chmod +x "$dir/adb"
@@ -570,6 +606,17 @@ EOF
       sed -n '1,6p' "$dir/out"
     fi
   }
+  # THE PROBE HAS ITS OWN CASE, because a check that has never refused anything is a comment. This device
+  # installs the app and would show it, and its launcher has already thrown: the run must refuse as a harness
+  # state (exit 3) rather than pass, and rather than fail the app for a window manager that stopped answering.
+  ST_ANR=1 run "a device whose launcher already threw an ANR is not measured" 3 'case "$1" in
+  install) echo "Performing Streamed Install"; echo "Success"; device_installed ;;
+  shell) case "$2" in
+           cmd) echo "app.sentrix/.MainActivity" ;;
+           am) echo "Status: ok"; echo "Activity: app.sentrix/.MainActivity" ;;
+           dumpsys) case "$3" in package) device_version ;; *) echo "  mCurrentFocus=Window{1 u0 app.sentrix/app.sentrix.MainActivity}" ;; esac ;;
+         esac ;;
+esac'
   run "installs, starts and is in front" 0 'case "$1" in
   install) echo "Performing Streamed Install"; echo "Success"; device_installed ;;
   shell) case "$2" in
