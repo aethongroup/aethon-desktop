@@ -14,6 +14,14 @@
  * a hash of it - a hash of a secret is a secret-shaped thing in a repository, and length plus capability is
  * enough to see a rotation that did not reach a lane.
  *
+ * What it cannot see, stated here rather than left to be discovered: two lanes holding DIFFERENT values of the
+ * SAME length, both of which authenticate today, compare as agreeing. That is the case length plus capability
+ * gives up - the day one of those copies is revoked, the lane holding it breaks and nothing here warned. It is
+ * narrow, and naming it is what separates a check with a known blind spot from a check that looks complete.
+ * Closing it later needs a fingerprint computed inside a run and never stored: a salted hash over the value,
+ * compared in memory, thrown away. Not built, and not needed while length plus capability still catches the
+ * rotation that did not reach a lane - which is the failure this file was written for.
+ *
  * Usage:
  *   node tools/ci/credential-copies.mjs --record --lane <name>     # appends this lane's row
  *   node tools/ci/credential-copies.mjs --report                   # compares every row on file
