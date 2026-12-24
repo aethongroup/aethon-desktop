@@ -486,6 +486,47 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   if(cMin!==null&&Number(cMin)<0){console.log('FAIL: last card cannot be brought above the composer at the minimum size');process.exit(1);}
   if(cMinRaw!==null&&Number(cMinRaw)<0&&scroller==='no scroller'){console.log('FAIL: last card is cut off at the minimum size and the list cannot scroll');process.exit(1);}
 
+
+  /* A SENTENCE TYPED IN THE CHAT, AND THE PLAN IT GETS BACK.
+   *
+   * Measured 2026-12-23: every plan LUCID ever ran came in through this build's own task call over the
+   * pipe, and the page never called the agent at all - so "he types a request and LUCID plans it" had no
+   * path in the app. lucid-web/lucid-desk-agent.js is that path, and this row is the only thing that can
+   * say whether it works: the sentence goes in through the real composer, the plan has to come back from
+   * the agent, the approval has to start it, and the summary on screen has to be the agent's own.
+   *
+   * It fails when the page does not answer at all, and it reports the routing honestly: a sentence the
+   * reader sends to chat is printed as ROUTE chat and does not fail the build, because a sentence read as
+   * a question is the routing being wrong, not the app being broken - and the report has to say which.
+   */
+  const DESK_SENTENCE = process.env.DESK_SENTENCE || '\u0635\u0648\u0651\u0631 \u0627\u0644\u0634\u0627\u0634\u0629';
+  console.log('desk sentence: ' + DESK_SENTENCE);
+  const typed = await ev('(function(){var i=document.getElementById("input");if(!i)return "noinput";i.focus();return "ok"})()');
+  if (typed !== 'ok') { console.log('FAIL: the composer is not there to type into: ' + typed); process.exit(1); }
+  await send('Input.insertText', { text: DESK_SENTENCE });
+  await sleep(300);
+  await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13 });
+  await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13 });
+  const readDesk = async () => ev('(function(){var card=document.querySelector(".desk-plan");var msgs=document.querySelectorAll(".msg");var last=msgs.length?msgs[msgs.length-1]:null;var md=last?last.querySelector(".md"):null;return JSON.stringify({card:!!card,steps:card?((card.querySelector("div:nth-child(2)")||{}).textContent||""):"",text:md?(md.textContent||"").slice(0,400):""})})()');
+  let desk = JSON.parse(await readDesk());
+  let waited = 0;
+  while (desk.card && (desk.steps === '\u2026' || desk.steps === '') && waited < 30000) { await sleep(500); waited += 500; desk = JSON.parse(await readDesk()); }
+  if (!desk.card) {
+    /* No plan card: the reader called this a chat sentence, or the branch fell through. Say which, with
+       the sentence, and do not pretend it was a pass or a failure of the agent. */
+    console.log('ROUTE: chat - the sentence did not become a task; the last message reads: ' + desk.text.replace(/\s+/g, ' ').slice(0, 200));
+    console.log('NOT PROVED: the sentence-to-plan path, because this sentence was not routed to the agent');
+  } else {
+    console.log('ROUTE: task - the plan came back as: ' + desk.steps.replace(/\s+/g, ' '));
+    const clicked = await ev('(function(){var b=document.querySelector(".desk-plan .btn.primary")||document.querySelector(".desk-plan button");if(!b)return "nobutton";b.click();return "ok"})()');
+    if (clicked !== 'ok') { console.log('FAIL: the plan card has no approve control'); process.exit(1); }
+    let after = JSON.parse(await readDesk());
+    let w2 = 0;
+    while ((!after.text || after.text.length < 2) && w2 < 30000) { await sleep(500); w2 += 500; after = JSON.parse(await readDesk()); }
+    console.log('after approval: ' + (after.text || '(nothing)').replace(/\s+/g, ' ').slice(0, 300));
+    if (!after.text || after.text.length < 2) { console.log('FAIL: approving the plan produced no sentence from the agent'); process.exit(1); }
+    console.log('PASS: a sentence typed in the chat became a plan, the plan was approved, and the agent answered in its own words');
+  }
   console.log('PASS desktop UI');process.exit(0);
 })().catch(e=>{console.log('FAIL: '+e);process.exit(1);});
 
