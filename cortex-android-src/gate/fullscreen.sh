@@ -329,27 +329,15 @@ if ! app_in_front; then
 fi
 sleep 1; shot 01-fullscreen
 FRAME=$(app_frame); echo "  app window frame: ${FRAME:-not found}"
-if [ -z "$FRAME" ]; then
-  unmeasured "the window manager did not report the app's frame, so 'the app owns the whole display' was not measured"
-else
-  DW=${DISP%x*}; DH=${DISP#*x}
-  RIGHT=$(echo "$FRAME" | sed -E 's/.*\]\[([0-9]+),([0-9]+)\]/\1/')
-  BOT=$(echo "$FRAME" | sed -E 's/.*\]\[([0-9]+),([0-9]+)\]/\2/')
-  if [ "$RIGHT" = "$DW" ] && [ "$BOT" = "$DH" ]; then
-    note "the app window is ${FRAME}, the whole ${DISP} display"
-  else
-    fail "the app window is ${FRAME} against a ${DISP} display: $(( DH - BOT ))px of height and $(( DW - RIGHT ))px of width are being taken by something else, which is the strip he sees"
-  fi
-fi
-for bar in StatusBar NavigationBar; do
-  v=$(bar_visible "$bar")
-  case "${v:-absent}" in
-    false|absent) note "$bar: ${v:-no window}" ;;
-    true) fail "$bar is visible while the app is in front, so the screen is not full" ;;
-    unread) unmeasured "$bar could not be read: the reason is the line above this one, and it is either adb failing or a device that answered with no windows" ;;
-    *) unmeasured "$bar reported isVisible=${v}, which this gate cannot read as either state" ;;
-  esac
-done
+# Contract 13's decision lives in fullscreen-verdict.py, beside its own fixture (fullscreen-verdict.test.sh).
+# The three kinds of answer are kept apart on purpose: full is a note, a strip or a visible bar is a FAIL, and a
+# bar the device could not report is unmeasured - a pass there would be the gate inventing a fullscreen.
+FMSG=$(python3 "$(dirname "$0")/fullscreen-verdict.py" "$FRAME" "$DISP" "$(bar_visible StatusBar)" "$(bar_visible NavigationBar)"); FRC=$?
+case "$FRC" in
+  0) note "$FMSG" ;;
+  1) fail "$FMSG" ;;
+  *) unmeasured "$FMSG" ;;
+esac
 
 echo "=== a swipe from the bottom edge brings them back, and they go again"
 adb exec-out screencap > ev/_before-swipe.raw 2>/dev/null
@@ -397,11 +385,14 @@ note "after a swipe down from the top edge the status bar's isVisible over 2.5 s
 [ "$SWIPE_BOTTOM" = true ] && v=true || v=false
 # An empty v is the loop never producing a reading, which is the same verdict as 'absent' and says
 # so without borrowing a word the device could have reported.
-case "$v" in
-  true) note "the navigation bar came back on a swipe, as Android expects" ;;
-  ""|absent) unmeasured "no navigation bar window appeared after the swipe" ;;
-  false) fail "a swipe from the bottom edge did not bring the navigation bar back" ;;
-  *) unmeasured "the navigation bar reported isVisible=${v} after the swipe" ;;
+# Contract 14's decision lives in bar-swipe-verdict.py, beside its own fixture (bar-swipe-verdict.test.sh):
+# came back, never came back, and never reported a window are three different answers and only the middle one
+# is a defect.
+BSMSG=$(python3 "$(dirname "$0")/bar-swipe-verdict.py" NavigationBar "$v"); BSRC=$?
+case "$BSRC" in
+  0) note "$BSMSG" ;;
+  1) fail "$BSMSG" ;;
+  *) unmeasured "$BSMSG" ;;
 esac
 sleep 4; shot 03-bars-gone-again
 adb exec-out screencap > ev/_after-swipe.raw 2>/dev/null
@@ -514,11 +505,15 @@ if launch_and_wait; then
           unmeasured "no focused text field was found in ev/ui-360-kb.xml while the keyboard was up, so the composer's own rect was never compared with the keyboard"
         else
           set -- $FR
-          if [ "$1" -ge 0 ] && [ "$2" -le "$TOP" ]; then
-            note "the focused field sits entirely above the keyboard (field ${1}-${2}, keyboard top ${TOP})"
-          else
-            fail "the focused field runs from $1 to $2 and the keyboard starts at $TOP, so part of the composer is under the keyboard at 360"
-          fi
+          # Contract 15's decision lives in composer-verdict.py, beside its own fixture
+          # (composer-verdict.test.sh): above the keyboard passes, part of the composer under it is the defect,
+          # and a keyboard whose top edge was never reported is unmeasured rather than a pass.
+          CMSG=$(python3 "$(dirname "$0")/composer-verdict.py" "$1" "$2" "$TOP"); CRC=$?
+          case "$CRC" in
+            0) note "$CMSG" ;;
+            1) fail "$CMSG" ;;
+            *) unmeasured "$CMSG" ;;
+          esac
         fi
       else
         unmeasured "the keyboard's top edge was not reported, so 'the composer is above the keyboard' was not measured; ev/04-360-keyboard-up.png is the photograph"

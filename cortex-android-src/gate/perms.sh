@@ -148,8 +148,12 @@ print_texts() { # $1 = dump; every text node, for the log and the evidence
 perm_granted() { # $1 = permission
   adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | grep -A3 "android.permission.$1" | grep -q "granted=true"
 }
+# Contract 12's decision lives in sheet-verdict.py, beside its own fixture (sheet-verdict.test.sh). The grep
+# this replaces could not tell "no sheet" from "the dump could not be read", and at open those are the whole
+# rule: 0 a system sheet is up, 1 nothing the app draws itself counts as one, 3 neither was measured.
 system_sheet_up() {
-  adb shell dumpsys window 2>/dev/null | tr -d '\r' | grep -qiE "GrantPermissionsActivity|com.google.android.permissioncontroller|com.android.permissioncontroller"
+  adb shell dumpsys window 2>/dev/null | tr -d '\r' > ev/_window-sheet.txt
+  python3 "$(dirname "$0")/sheet-verdict.py" ev/_window-sheet.txt
 }
 wait_page() { # the page's own JS proves the shell got to the web layer
   local i
@@ -291,11 +295,12 @@ else
   gate_home_assert "ev/ui-focus.xml" || true
   fail "$FOCUS_MSG"
 fi
-if system_sheet_up; then
-  fail "a system permission dialog was up before anything was tapped: the app is asking for permissions at open instead of when a feature needs them"
-else
-  note "no system permission dialog at open, as intended"
-fi
+SHEET_RC=0; system_sheet_up || SHEET_RC=$?
+case "$SHEET_RC" in
+  0) fail "a system permission dialog was up before anything was tapped: the app is asking for permissions at open instead of when a feature needs them" ;;
+  3) unmeasured "the window dump at open could not be read, so 'no permission dialog at open' was not measured" ;;
+  *) note "no system permission dialog at open, as intended" ;;
+esac
 
 anr_trace() {
   mkdir -p ev/anr

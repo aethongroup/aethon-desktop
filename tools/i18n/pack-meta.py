@@ -128,6 +128,45 @@ SKIP = {'index.json', 'provenance.json', 'README.md', 'en.json', 'en.js'}
 LOCALE = re.compile(r'^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$')
 
 
+def pack_files(d):
+    """Every pack under a product's directory, at any depth, with no symlink followed.
+
+    A product that keeps a second set of packs one level down is invisible to a top-level glob: FORGE keeps its
+    apps surface in i18n/apps, 97 packs added on 2026-12-24, and this gate counted 97 packs for FORGE where the
+    tree holds 194. The number was right about what it looked at and wrong about the product, which is the shape
+    of every silent miss this gate exists to catch. os.walk with followlinks=False is deliberate: a symlinked
+    directory could point back up the tree, and a gate that hangs is worse than one that misses, so a link is
+    never descended and the count only ever comes from real directories.
+    """
+    out = []
+    for base, dirs, files in os.walk(d, followlinks=False):
+        dirs.sort()
+        for f in sorted(files):
+            if f.endswith('.json') or f.endswith('.js'):
+                out.append(os.path.join(base, f))
+    return out
+
+
+def pack_where(d, f):
+    """The label a reader needs to see where a pack sits: the subdirectory, or the product directory's own name."""
+    rel = os.path.relpath(f, d).replace(os.sep, '/')
+    return os.path.dirname(rel) or os.path.basename(os.path.abspath(d))
+
+
+def where_phrase(r):
+    """Where the packs sit, when they are not all in the product directory itself.
+
+    A bare total hides the shape: "packs 194" does not tell a reader that half of them are in a subdirectory the
+    gate used to skip entirely. So a product with packs outside its top level says so - "97 in apps as well as
+    97 in i18n" - and a product whose packs are all in one place says nothing extra.
+    """
+    where = r.get('where') or {}
+    if len(where) < 2:
+        return ''
+    parts = ['%d in %s' % (n, w) for w, n in sorted(where.items(), key=lambda kv: (-kv[1], kv[0]))]
+    return '  (' + ' as well as '.join(parts) + ')'
+
+
 def read_meta(path):
     """The pack's own record, or None. Works for .json and for a .js module carrying a _meta literal."""
     try:
@@ -170,7 +209,7 @@ def survey(root, only=None):
             rows.append({'product': name, 'dir': rel, 'packs': 0, 'recorded': 0, 'missing': 0,
                          'note': 'no directory in this tree'})
             continue
-        packs = [f for f in glob.glob(os.path.join(d, '*.json')) + glob.glob(os.path.join(d, '*.js'))
+        packs = [f for f in pack_files(d)
                  if os.path.basename(f) not in SKIP
                  and LOCALE.match(os.path.basename(f).rsplit('.', 1)[0])]
         recorded = 0
@@ -190,9 +229,13 @@ def survey(root, only=None):
                 eng = meta.get('machine') or meta.get('engine')
                 if isinstance(eng, str) and eng:
                     engines[eng] = engines.get(eng, 0) + 1
+        where = {}
+        for f in packs:
+            w = pack_where(d, f)
+            where[w] = where.get(w, 0) + 1
         rows.append({'product': name, 'dir': rel, 'packs': len(packs), 'recorded': recorded,
                      'missing': len(packs) - recorded, 'shapes': shapes, 'engines': engines,
-                     'packs_with_hand_cells': hand})
+                     'packs_with_hand_cells': hand, 'where': where})
     return rows
 
 
@@ -265,19 +308,24 @@ def main():
         d = os.path.join(a.root, r['dir'])
         if not r['packs']:
             continue
-        for f in glob.glob(os.path.join(d, '*.json')) + glob.glob(os.path.join(d, '*.js')):
+        for f in pack_files(d):
             stem = os.path.basename(f).rsplit('.', 1)[0]
             if os.path.basename(f) in SKIP or not LOCALE.match(stem):
                 if os.path.basename(f) in ('en.json', 'en.js') and os.path.isdir(d):
                     english_source += 1
                 continue
-            ident = '%s|%s' % (r['product'], os.path.basename(f))
+            # A pack's name has to say where it is, because two sets can hold the same locale: FORGE has both
+            # i18n/ar.json and i18n/apps/ar.json, and a name of "FORGE|ar.json" for both would make the baseline
+            # ambiguous and leave a reader unable to tell which pack a line is about. A top-level pack keeps the
+            # bare name, so every line written before this change still matches its own pack.
+            relf = os.path.relpath(f, d).replace(os.sep, '/')
+            ident = '%s|%s' % (r['product'], relf)
             scanned.add(ident)
             meta = read_meta(f)
             if shape_of(meta):
                 broken = hand_claim_broken(meta, f)
                 if broken:
-                    stale_hand.append('%s|%s (claims all %d cells, carries %d now)' % (r['product'], os.path.basename(f), broken[0], broken[1]))
+                    stale_hand.append('%s|%s (claims all %d cells, carries %d now)' % (r['product'], relf, broken[0], broken[1]))
                 continue
             unrecorded.append(ident)
 
@@ -309,14 +357,16 @@ def main():
             continue
         if r['missing']:
             bad += 1
-            print('%-12s %-34s packs %3d  recorded %3d  MISSING %3d%s' % (
+            print('%-12s %-34s packs %3d  recorded %3d  MISSING %3d%s%s' % (
                 r['product'], r['dir'], r['packs'], r['recorded'], r['missing'],
-                ('  (%s)' % ', '.join('%s %d' % (k, v) for k, v in r['shapes'].items())) if r['shapes'] else ''))
+                ('  (%s)' % ', '.join('%s %d' % (k, v) for k, v in r['shapes'].items())) if r['shapes'] else '',
+                where_phrase(r)))
         else:
-            print('%-12s %-34s packs %3d  recorded %3d  ok%s' % (
+            print('%-12s %-34s packs %3d  recorded %3d  ok%s%s' % (
                 r['product'], r['dir'], r['packs'], r['recorded'],
                 ('  (%s; engines %s)' % (', '.join('%s %d' % (k, v) for k, v in r['shapes'].items()),
-                                         ', '.join(sorted(r['engines'])) or 'none named')) if r['shapes'] else ''))
+                                         ', '.join(sorted(r['engines'])) or 'none named')) if r['shapes'] else '',
+                where_phrase(r)))
     if bad:
         print('%d product(s) carry packs that cannot say who wrote them' % bad)
 

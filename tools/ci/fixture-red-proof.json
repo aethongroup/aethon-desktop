@@ -140,6 +140,46 @@
    "planted": "the main-thread match went back to comparing the bare thread name, the shape that found nothing on a real trace",
    "expected_failure": "the trace is reported UNEXPLAINED although it carries the main thread",
    "observed": "FAIL: a trace that names the app and carries its main thread explains the stall answered 1, wanted 0"
+  },
+  {
+   "gate": "cortex-android-src/gate/fullscreen-verdict.py",
+   "case": "a status bar visible while the app is in front is not fullscreen (contract 13)",
+   "date": "2026-12-24",
+   "run_id": null,
+   "method": "mutation",
+   "planted": "the bar loop was removed, so a visible StatusBar no longer refused",
+   "expected_failure": "a window that fills the display with a visible status bar is refused",
+   "observed": "FAIL: a status bar visible while the app is in front is not fullscreen answered 0, wanted 1"
+  },
+  {
+   "gate": "cortex-android-src/gate/composer-verdict.py",
+   "case": "a field running under the keyboard is the defect (contract 15)",
+   "date": "2026-12-24",
+   "run_id": null,
+   "method": "mutation",
+   "planted": "the above-the-keyboard test was replaced with an unconditional pass",
+   "expected_failure": "a composer that ends below the keyboard's top edge is refused",
+   "observed": "FAIL: a field running under the keyboard is the defect answered 0, wanted 1"
+  },
+  {
+   "gate": "cortex-android-src/gate/bar-swipe-verdict.py",
+   "case": "a bar that never appears is the defect (contract 14)",
+   "date": "2026-12-24",
+   "run_id": null,
+   "method": "mutation",
+   "planted": "the never-came-back branch was removed, so a bar reported false fell through to unmeasured",
+   "expected_failure": "a navigation bar that never came back is a FAIL, not an unmeasured",
+   "observed": "FAIL: a bar that never appears is the defect answered 3, wanted 1"
+  },
+  {
+   "gate": "cortex-android-src/gate/sheet-verdict.py",
+   "case": "the permission controller's sheet is a system sheet, and an empty dump is not 'no sheet' (contract 12)",
+   "date": "2026-12-24",
+   "run_id": null,
+   "method": "mutation",
+   "planted": "the sheet branch returned 1 (no sheet) instead of 0, which is what a grep whose dump failed also did",
+   "expected_failure": "a real permission sheet is reported as not a sheet",
+   "observed": "FAIL: the permission controller's sheet is a system sheet answered 1, wanted 0"
   }
  ],
  "mutation_proofs_note": "Proved on 2026-12-24 by mutation on the tree, not by a CI run: each rule was broken, its own fixture was run, the refusal was read, and the rule was restored. No run id is recorded because there is no CI run yet - the step that fires these fixtures was added in the same change, and the first green CI run of it is what turns these into run-backed proofs."
