@@ -2194,3 +2194,32 @@ How to tell it landed: `node tools/install-listing-guard.mjs --feed https://datu
 prints either PASS with the shipped/shown/held counts or the products in neither list, and the served page's
 build id line changes. A deploy that reports success while the workflow run says `skipped` is the one thing not
 to trust here - read the served page, not the run.
+
+## Half the declared surfaces serve a deployment no workflow recorded (measured 2026-12-24)
+
+`Surface provenance`, run 51656516076 on `3166aad`, job "Every surface's live deployment traces to a workflow run",
+exit 1. Its own tally, printed by the run: "6 traced to a run, 6 deployed outside their workflow, 2 unverified, 1
+not applicable (a declared document the host does not serve yet), 1 could not be read, 1 still deploying (not
+judged yet)". The number is the finding: half of the surfaces the fleet declares are serving a deployment that
+`tools/ci/surface-deployments.jsonl` has no row for, so nothing connects what is live to the workflow that made
+it. The count moves run to run; what does not move is that the record is not what production is.
+
+The one red in that run: "redline-monitor: the host is serving deployment
+1d0f8544-907f-4762-b015-f64989e0e409 (a0481ccf1d68, 2026-12-23T20:17:26.91166Z), which is not in
+tools/ci/surface-deployments.jsonl - something deployed outside the workflow. the record holds no entry for
+redline-monitor at all." The record has no redline-monitor entry of any date, so this is not a stale row.
+
+Two candidate causes and this note does not choose between them, because the evidence that separates them has not
+been read:
+
+  - a workflow deploys redline-monitor and never writes its row - the fix is in that workflow, and the deployment
+    is legitimate;
+  - the deployment was made by hand - the fix is either a redeploy through the workflow or a recorded exception
+    with its date, and that is a decision rather than an edit.
+
+What must not happen is the shortcut: adding a table row to explain a deployment nobody recorded. That makes the
+run green and destroys the only property the table has, which is that a row means a workflow did it.
+
+To settle it: read the redline-monitor Pages project's deployment history for a0481ccf1d68 and see which
+workflow, if any, produced it. The other five unrecorded surfaces need the same read one at a time; they are not
+one defect, and the run that names them is the place to start rather than a fresh inventory.
