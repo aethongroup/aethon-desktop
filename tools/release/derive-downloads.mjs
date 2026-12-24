@@ -6115,17 +6115,21 @@ if (ASSETS_OUT) {
        the artifact; both write the same body now. */
     addAliasRows();
     attachRetiredRecord(parity, all);
-    /* A ROW THAT COULD NOT STATE A VERSION STOPS THE GENERATION. Nothing is written: the previous feed stays
-       as it was, which is stale but true, and this run goes red naming the product and the tag. */
+    writeFileSync(join(OUT, 'versions.json'), JSON.stringify({ generated, staleAfter, doorMaxAgeSeconds: DOOR_MAX_AGE_SECONDS, freshness, generator: GENERATOR, version_parity: parity, products: all, parts }, null, 2) + '\n');
+
+    /* THE ROW IS DROPPED AND THE RUN GOES RED, AFTER THE WRITE. A feed that says "unknown" reads as checked,
+       so the row is not written at all - but refusing the whole generation would take every other product's
+       feed down over one product's tag, and a stale feed is its own outage. So the feed is written without
+       the row and this run fails, naming what could not be stated. */
     if (refusals.length) {
       for (const r of refusals) {
         console.error('FAIL: ' + r.what + ': product ' + (r.product || '?') + ', tag ' + (r.tag || 'none')
           + ', file ' + (r.file || 'none') + '. ' + r.note);
       }
-      console.error('FAIL: ' + refusals.length + ' row(s) could not state a version, so no feed was written.');
+      console.error('FAIL: ' + refusals.length + ' row(s) could not state a version and were left out of this '
+        + 'generation; the feed is written without them and this run is red.');
       process.exit(1);
     }
-    writeFileSync(join(OUT, 'versions.json'), JSON.stringify({ generated, staleAfter, doorMaxAgeSeconds: DOOR_MAX_AGE_SECONDS, freshness, generator: GENERATOR, version_parity: parity, products: all, parts }, null, 2) + '\n');
     /* The page was rendered before the Worker was asked, so it offered rows the feed had not judged yet:
        on 2026-12-12 one generation's page advertised the FORGE 1.0.38 installer eleven times while its
        own versions.json withheld windows, linux and linux-deb for that product. Two projections of one
