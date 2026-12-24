@@ -6149,11 +6149,13 @@ if (ASSETS_OUT) {
     attachRetiredRecord(parity, all);
     writeFileSync(join(OUT, 'versions.json'), JSON.stringify({ generated, staleAfter, doorMaxAgeSeconds: DOOR_MAX_AGE_SECONDS, freshness, generator: GENERATOR, version_parity: parity, products: all, parts }, null, 2) + '\n');
 
-    /* THE ROW IS DROPPED AND THE RUN GOES RED, AFTER THE WRITE. A feed that says "unknown" reads as checked,
-       so the row is not written at all - but refusing the whole generation would take every other product's
-       feed down over one product's tag, and a stale feed is its own outage. So the feed is written without
-       the row and this run fails, naming what could not be stated. */
-    if (refusalExit(refusals)) process.exit(1);
+    /* THE REFUSAL IS NOT MADE HERE ANY MORE. It was, and that made it a property of this branch: the deploy
+       job regenerates the same tree with --publishes-nothing and no --edge-from-worker, which takes the
+       "probe, not a publish" branch below this one, so the refusal never ran on the command that produced
+       the tree that was actually published. Measured 2026-12-24: the page job refused three web rows and
+       deployed nothing (run 51496119512), while the deploy job's own regeneration of the same generation
+       published those three rows at 03:13:19Z. It now runs at the end of the program, after every write,
+       so a row that cannot state a version stops the run whichever command produced the tree. */
     /* The page was rendered before the Worker was asked, so it offered rows the feed had not judged yet:
        on 2026-12-12 one generation's page advertised the FORGE 1.0.38 installer eleven times while its
        own versions.json withheld windows, linux and linux-deb for that product. Two projections of one
@@ -7079,3 +7081,11 @@ console.log(compatDocs
 
 const siblings = writeExtensionlessSiblings();
 console.log(`extensionless documents: ${siblings} written beside their .json and .txt twins, so the host answers them without a rule`);
+
+/* THE ROW IS DROPPED AND THE RUN GOES RED, AFTER THE WRITE, ON EVERY PATH. A feed that says "unknown" reads
+   as checked, so the row is not written at all - but refusing the whole generation would take every other
+   product's feed down over one product's tag, and a stale feed is its own outage. So the tree is written
+   without the row and this run fails, naming what could not be stated. This call sits at the end of the
+   program rather than inside the edge branch, because the branch is the defect: two commands write this
+   tree and only one of them ran the refusal. */
+if (refusalExit(refusals)) process.exit(1);
