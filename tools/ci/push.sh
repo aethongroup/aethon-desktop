@@ -259,7 +259,12 @@ elif [ "$MODE" != "push" ]; then
   GATE_SLUGS=$(grep -oE '^[[:space:]]*- [a-zA-Z0-9_-]+:' "$GATE_OUT" 2>/dev/null | sed -E 's/^[[:space:]]*- ([a-zA-Z0-9_-]+):.*/\1/' | sort -u | tr '\n' ' ')
   # AND EVERY RULE THAT RAN, which is what a receipt covers. Read here because the file is deleted below.
   GATE_RAN=$(gate_ran_rules "$GATE_OUT")
-  rm -f "$GATE_OUT"
+  # THE GATE'S OWN OUTPUT IS KEPT UNTIL THE RECEIPT IS WRITTEN, AND THEN BESIDE THE RECEIPT. A verdict without
+  # the lines under it cannot be read afterwards: on 2026-12-24 a receipt said a tree had been measured while a
+  # fixture it had never seen was failing, and there was nothing left to read that would have shown it. The
+  # receipt keeps the reason now, so the next reader can see why a red was inherited instead of trusting that
+  # it was. Bounded, because a receipt is not a log: the last 400 lines are where a failure's own words are.
+  GATE_OUT_KEEP=$GATE_OUT
 fi
 
 # A RECEIPT FOR THIS TREE, OR THE PUSH DOES NOT HAPPEN. Keyed by the tree's sha so that an amended commit
@@ -283,6 +288,11 @@ if [ "$MODE" = "gate" ]; then
     echo "push.sh: COULD-NOT-RUN - the gate passed but its receipt could not be written, and a receipt that does not exist is a verdict nobody can reuse or read later."
     exit 3
   fi
+  if [ -n "${GATE_OUT_KEEP:-}" ] && [ -s "${GATE_OUT_KEEP:-}" ]; then
+    tail -n 400 "$GATE_OUT_KEEP" > "$RECEIPT_DIR/${_tree}.gate-output" 2>/dev/null \
+      && echo "push.sh: the gate's own output is beside the receipt at $RECEIPT_DIR/${_tree}.gate-output"
+  fi
+  rm -f "${GATE_OUT_KEEP:-}" 2>/dev/null || true
   _el=$(( $(date +%s) - _gate_started ))
   echo "$_el" > "$GATE_DURATION" 2>/dev/null || true
   rm -f "$GATE_NOTE"
