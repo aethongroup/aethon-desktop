@@ -94,6 +94,11 @@ const GOOD = [rel('lucid-desktop-v1.10.15', ['LUCID.Setup.1.10.15.exe'], '2026-1
 globalThis.fetch = async (input, init) => {
   const u = new URL(typeof input === 'string' ? input : input.url);
   const json = (b, st = 200) => new Response(JSON.stringify(b), { status: st, headers: { 'content-type': 'application/json' } });
+  /* The document is what /version answers from since 2026-12-24, so this section stubs it too: without a
+     row here the route records a miss and never reaches the last-known-good write this section is about. */
+  if (u.hostname === 'datum-dl.pages.dev') {
+    return json({ generated: '2026-12-11T09:00:00.000Z', products: { lucid: { platforms: { windows: { state: 'build', version: '1.10.15', tag: 'lucid-desktop-v1.10.15', file: 'LUCID.Setup.1.10.15.exe', url: 'https://github.com/aethongroup/aethon-desktop/releases/download/lucid-desktop-v1.10.15/LUCID.Setup.1.10.15.exe', size: 1, published: '2026-12-11T08:00:00Z' } } } } });
+  }
   if (u.hostname !== 'api.github.com') return json({ message: 'not stubbed: ' + u.href }, 500);
   if (u.pathname === '/graphql') return graphqlResponse(json, GOOD, init);
   if (u.pathname.endsWith('/releases')) return json(Number(u.searchParams.get('page') || '1') === 1 ? GOOD : []);

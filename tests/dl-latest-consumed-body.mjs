@@ -51,12 +51,16 @@ async function ask(p) {
    route answers 503 document_unreadable. That is the same property this file exists for - a consumer
    can tell "could not read the row" from "nothing is published" - expressed on the route's new path.
    A test that expects a status the route deliberately stopped sending teaches everyone to ignore the
-   colour, so the expectation moves with the policy and the reason is written here. */
-const NOT_AN_ANSWER = ['lookup_failed', 'could_not_check', 'document_unreadable'];
+   colour, so the expectation moves with the policy and the reason is written here.
+   Updated once more on 2026-12-24: /version no longer walks the release list at all, so an unreadable
+   document is a recorded miss - 404 document_missing with the reason - rather than a 503 could_not_check.
+   The property is unchanged: a consumer can still tell "the row was not read" from "nothing is published". */
+const NOT_AN_ANSWER = ['lookup_failed', 'could_not_check', 'document_unreadable', 'document_missing'];
 for (const p of ['/latest/orion/windows', '/latest/nur/android', '/version/orion/windows']) {
   const r = await ask(p);
   ok(!r.readError, p + ' returns a body that can still be read', r.readError ? String(r.readError.message || r.readError) : r.body.slice(0, 120));
-  ok(r.status === 502 || r.status === 503, p + ' answers a failure status rather than a 500 when the token is exhausted', 'status ' + r.status);
+  const recordedMiss = !!r.json && r.json.error === 'document_missing';
+  ok(r.status === 502 || r.status === 503 || (recordedMiss && r.status === 404), p + ' answers a failure status rather than a 500 when the token is exhausted', 'status ' + r.status);
   ok(!!r.json && NOT_AN_ANSWER.includes(r.json.error), p + ' says it could not ask, so a consumer can tell that from "nothing published"', r.body.slice(0, 200));
   ok(!!r.json && r.json.error !== 'no_release' && r.json.error !== 'not_available', p + ' does not report the product as absent when the question could not be asked', r.body.slice(0, 200));
 }

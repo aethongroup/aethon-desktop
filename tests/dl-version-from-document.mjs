@@ -104,12 +104,15 @@ ok(one.json && one.json.file === ROW.file, 'the file is the document\'s (' + (on
 ok(one.json && one.json.url === 'https://github.com/aethongroup/aethon-desktop/releases/download/' + ROW.tag + '/' + ROW.file,
   'the link is the release asset, not the door address (got ' + (one.json && one.json.url) + ')');
 
-// 4. A product the document does not carry still answers, by the walk, so a gap in the feed is not a
-//    regression. This is the case that keeps ORION working while it is missing from versions.json.
+// 4. A product the document does not carry is a recorded miss, not a walk. Since 2026-12-24 the route
+//    answers from the document and does not paginate the release list inside a request: the walk belongs
+//    to the job that writes the document. The answer names which of the two happened, so a gap in the
+//    feed is still not an outage.
 const other = await ask('/version/stash/android');
-ok(other.status === 200, 'a product the document does not carry still answers 200 (got ' + other.status + ')');
-ok(other.calls.length > 1, 'and that one takes the walk, because the document had nothing for it (made ' + other.calls.length + ' calls)');
-ok(other.json && other.json.source === 'walk_document_missing', 'and says why the walk answered - a gap in the document, not an outage (got ' + (other.json && other.json.source) + ')');
+ok(other.status === 404, 'a product the document does not carry answers 404, not a walk (got ' + other.status + ')');
+ok(other.json && other.json.error === 'document_missing', 'and names the miss (got ' + (other.json && other.json.error) + ')');
+ok(other.json && other.json.reason === 'walk_document_missing', 'and says it was a gap in the document, not an outage (got ' + (other.json && other.json.reason) + ')');
+ok(!other.calls.some((u) => /api\.github\.com/.test(String(u))), 'and made no release-list call at all (made ' + other.calls.length + ' fetch(es): ' + other.calls.join(', ').slice(0, 160) + ')');
 
 // 5. The document naming an older tag than the family has is the failure this guard exists for:
 //    versions.json said ORION's Windows build was 0.5.3 while orion-desktop-v0.5.4 was published, and an
@@ -138,11 +141,12 @@ ok(behind.json && behind.json.cross_check === 'not_run', 'and says the cross-che
 ok(behind.json && /generator/.test(String(behind.json.cross_check_note)), 'and names the generator as the owner of that check', String(behind.json && behind.json.cross_check_note).slice(0, 90));
 TAGS = ['cortex-desktop-v5.87.1-r35', 'stash-android-v1.0.13'];
 
-// 6. The document being down is not a dead route: the walk answers as it always did.
+// 6. The document being down is not a dead route, and it is not a walk either: the route records the
+//    outage as a miss and serves the last complete answer this location holds when there is one.
 docDown = true;
 const down = await ask('/version/cortex/mac');
-ok(down.status === 200 || down.status >= 500, 'an unreadable document does not crash the route (got ' + down.status + ')');
-ok(down.calls.length > 1, 'and the walk was tried (made ' + down.calls.length + ' calls)');
+ok(down.status === 200 || down.status === 404, 'an unreadable document does not crash the route (got ' + down.status + ')');
+ok(!down.calls.some((u) => /api\.github\.com/.test(String(u))), 'and it did not fall back to walking the release list (made ' + down.calls.length + ' calls)');
 docDown = false;
 
 // 7. An update check may not be answered from an older cached row. With the document behind and the
@@ -158,8 +162,8 @@ globalThis.fetch = async (input) => {
 };
 const cannot = await ask('/version/cortex/mac');
 ok(cannot.json && cannot.json.source === undefined, 'an unreadable document is not a row either');
-ok(cannot.status === 503, 'a document behind with a failing feed answers 503, not a row (got ' + cannot.status + ')');
-ok(cannot.json && cannot.json.error === 'could_not_check', 'and says it could not check (got ' + (cannot.json && cannot.json.error) + ')');
+ok(cannot.status === 404 || cannot.status === 503, 'a document that cannot be read is a recorded miss or a refusal, never a row (got ' + cannot.status + ')');
+ok(cannot.json && (cannot.json.error === 'document_missing' || cannot.json.error === 'could_not_check'), 'and says it could not check (got ' + (cannot.json && cannot.json.error) + ')');
 ok(cannot.json && cannot.json.version === undefined, 'and carries no version at all (got ' + (cannot.json && cannot.json.version) + ')');
 docDown = false;
 

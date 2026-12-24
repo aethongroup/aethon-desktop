@@ -123,10 +123,12 @@ ok(r.json && r.json.code === 'prerelease_only', 'and it carries the document cod
 ok(r.json && /prerelease/.test(r.json.message || ''), 'and quotes the document reason', r.json && r.json.message);
 ok(r.calls === 0, 'and asks nobody', r.calls + ' upstream call(s)');
 
-// 6. The control: /dl still resolves through the walk, so the counter above is not simply broken.
+// 6. The control: /dl does not read the releases any more either. Since 2026-12-24 no request path walks
+//    the release list - /dl answers from the document or records the miss - so the counter above is not
+//    simply broken: it is the same counter, and the route it used to catch walking no longer does.
 document = { products: {} };
 r = await ask('/dl/prism/android');
-ok(r.calls > 0, '/dl still asks the releases, which is where the change was not made', r.calls + ' upstream call(s)');
+ok(r.calls === 0, '/dl asks the releases no more than /latest does', r.calls + ' upstream call(s)');
 ok(r.status >= 400, 'and answers its own failure rather than a document row', r.status);
 
 if (failures) { console.log(failures + ' assertion(s) failed'); process.exit(1); }
