@@ -9,11 +9,12 @@
   "product is on Windows, Android and Linux' was measured against a set written on 2026-12-13 while 17 of the",
   "feed's 90 rows had arrived since. assert-required-rows.mjs now exits 4 and names them, and this file is",
   "refreshed in a commit with that reason. The one rule that is a promise rather than a snapshot is",
-  "web_everywhere below - every product installs from the browser."
+  "web_everywhere below - every product installs from the browser.",
+  "REFRESHED 2026-12-24 from 2026-12-24T08:57:09.011Z: 6 row(s) the feed carries had never been recorded (orbit/android, orbit/linux, orbit/linux-deb, orbit/mac, orbit/mac-intel, orbit/windows). No row was removed - the list only grows, so a row that goes stays required and is reported. ferry/mac and ferry/mac-intel are gone from the feed and stay here on purpose: mac is declared blocked in blocked-platforms.json, and that is what makes their absence a line rather than a red."
  ],
  "snapshot_of": "https://datum-dl.pages.dev/versions.json",
- "generated": "2026-12-22T08:14:10.835Z",
- "taken_at": "2026-12-22",
+ "generated": "2026-12-24T08:57:09.011Z",
+ "taken_at": "2026-12-24",
  "required_pairs": [
   "alhayat-room/android",
   "alhayat-room/linux",
@@ -85,6 +86,12 @@
   "nur/mac",
   "nur/mac-intel",
   "nur/windows",
+  "orbit/android",
+  "orbit/linux",
+  "orbit/linux-deb",
+  "orbit/mac",
+  "orbit/mac-intel",
+  "orbit/windows",
   "orion/android",
   "orion/linux",
   "orion/linux-deb",
