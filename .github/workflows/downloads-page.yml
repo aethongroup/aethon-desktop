@@ -1125,6 +1125,34 @@ jobs:
           test "$disagree" -eq 0 || { echo "FAIL: $disagree row(s) state a sha256 the check did not read. The claim and the confirmation disagree."; echo "disagreeing rows: $disagree_keys"; exit 1; }
           echo "every row that names a file carries a check that read those bytes"
 
+      # A FIELD THAT DISAPPEARS BETWEEN TWO STEPS IS A BISECT, NOT AN INVESTIGATION. Measured 2026-12-24: three
+      # consecutive generations of the served document carried every key the generator writes except
+      # doorMaxAgeSeconds, and the served bytes are the only place it could be seen - so the question "did the
+      # generator write it" had no evidence either way in the run. This prints the key list of the file that is on
+      # disk, right after the generator wrote it. If the field is here and absent from the artifact, the drop is
+      # between this line and the upload, and the deploy job's own tree is the next thing to print. If it is not
+      # here, the generator is not producing what its source says, which is louder and different.
+      - name: Say which keys the generation actually wrote
+        if: steps.gen.outcome == 'success'
+        run: |
+          set -uo pipefail
+          if [ ! -s downloads/versions.json ]; then
+            echo "COULD-NOT-RUN: the generator reported success and downloads/versions.json is not on disk, so the keys of this generation cannot be listed"
+            exit 3
+          fi
+          node -e '
+            const fs = require("fs");
+            const d = JSON.parse(fs.readFileSync("downloads/versions.json", "utf8"));
+            const keys = Object.keys(d);
+            console.log("generation keys: " + keys.join(", "));
+            if (Object.prototype.hasOwnProperty.call(d, "doorMaxAgeSeconds")) {
+              console.log("doorMaxAgeSeconds: " + JSON.stringify(d.doorMaxAgeSeconds));
+            } else {
+              console.log("doorMaxAgeSeconds: ABSENT from the file the generator wrote");
+            }
+          '
+          echo "generated: $(node -e 'process.stdout.write(String(JSON.parse(require("fs").readFileSync("downloads/versions.json","utf8")).generated||""))')"
+
       - name: Keep the refused generation, so a red names its rows and not only their number
         # The generation that a gate above refused is the only copy of the evidence, and until now it died
         # with the runner. Uploaded on failure only, so a green run costs nothing.
