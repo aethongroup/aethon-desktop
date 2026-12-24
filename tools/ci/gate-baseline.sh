@@ -113,10 +113,25 @@ for line in sys.stdin:
     if not name: continue
     d[name].add(hashlib.sha256(msg.encode()).hexdigest()[:12])
 unmeasured = [l for l in (sys.argv[3] or "").split("\n") if l.strip()]
+
+# THE IDENTITY OF A FAILURE IS WHAT FAILED, NOT WHERE THE RUN HAPPENED TO PUT IT. Measured 2026-12-24: feed-rows-agree
+# prints the path of the temp file it compared, so every run of it produces a different identity and every later
+# failure reads as NEW RED - a rule that can never be inherited is a rule that reds every lane on every push.
+# The gate refusing to inherit what it cannot match is right; the identity was wrong. So the run-varying tokens
+# are normalised out before the comparison, on both sides, and the RAW text is kept: the gate output keeps every
+# line the rule printed, and push.sh keeps the last 400 of them beside the receipt.
+def normalise(ident):
+    import re as _re
+    i = ident
+    i = _re.sub(r"/tmp/[^\s:;)\]]+", "<tmp>", i)
+    i = _re.sub(r"\bpid [0-9]+\b", "pid <n>", i)
+    i = _re.sub(r"\b[0-9a-f]{7,40}\b", "<sha>", i)
+    i = _re.sub(r"\b[0-9]{4,}\b", "<n>", i)
+    return i
 idents = collections.defaultdict(set)
 for line in open(sys.argv[4]):
     name, _, ident = line.rstrip("\n").partition("\t")
-    if name and ident: idents[name].add(ident)
+    if name and ident: idents[name].add(normalise(ident))
 doc = {"_commit": sys.argv[1], "_checkout": sys.argv[2],
        "_unmeasured_here": {"count": len(unmeasured), "rules": unmeasured,
                             "why": "these need a tree from another repository, so this checkout cannot measure them; they are not red and they are not passing"},
@@ -164,6 +179,21 @@ PY
 VERDICTS=$(python3 - "$FILE" "$BASE" "$(command -v git >/dev/null 2>&1 && echo yes || echo no)" <<'GATEIDENT'
 import json, subprocess, sys, hashlib
 
+# THE IDENTITY OF A FAILURE IS WHAT FAILED, NOT WHERE THE RUN HAPPENED TO PUT IT. Measured 2026-12-24: feed-rows-agree
+# prints the path of the temp file it compared, so every run of it produces a different identity and every later
+# failure reads as NEW RED - a rule that can never be inherited is a rule that reds every lane on every push.
+# The gate refusing to inherit what it cannot match is right; the identity was wrong. So the run-varying tokens
+# are normalised out before the comparison, on both sides, and the RAW text is kept: the gate output keeps every
+# line the rule printed, and push.sh keeps the last 400 of them beside the receipt.
+def normalise(ident):
+    import re as _re
+    i = ident
+    i = _re.sub(r"/tmp/[^\s:;)\]]+", "<tmp>", i)
+    i = _re.sub(r"\bpid [0-9]+\b", "pid <n>", i)
+    i = _re.sub(r"\b[0-9a-f]{7,40}\b", "<sha>", i)
+    i = _re.sub(r"\b[0-9]{4,}\b", "<n>", i)
+    return i
+
 out_path, base_path, have_git = sys.argv[1], sys.argv[2], sys.argv[3] == "yes"
 fails = []
 for line in open(out_path, errors="replace").read().split("\n"):
@@ -200,13 +230,14 @@ new = inherited = 0
 for name, msg, idents in fails:
     h = hashlib.sha256(msg.encode()).hexdigest()[:12]
     was = rules.get(name)
-    known = base_idents.get(name)
+    known = None if base_idents.get(name) is None else {normalise(i) for i in base_idents.get(name)}
     if was is None:
         print("NEW RED: %s - this change broke it: %s" % (name, msg))
         new += 1
         continue
     hashes = was if isinstance(was, list) else [was]
     if idents and known is not None:
+        idents = [normalise(i) for i in idents]
         unseen = [i for i in idents if i not in known]
         absent = [i for i in idents if not in_base_tree(path_of(i))]
         if unseen or absent:

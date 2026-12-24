@@ -183,8 +183,67 @@ else
 $OUT"
 fi
 
-if [ "$cases" -ne 9 ]; then
-  echo "FAIL case count :: $cases case(s) ran and 9 are written down - a case was removed or never ran"
+# =====================================================================================================
+# CASE 6: A TEMP PATH IS NOT AN IDENTITY. feed-rows-agree prints the path of the temp file it compared, so its
+# identity was different on every run and every later failure of it read as new. The words are the failure; the
+# path is where this run happened to put the file.
+# =====================================================================================================
+# the fixture has to exist at the baseline commit, or the path check would refuse it for the right reason and
+# this case would be about the path check instead of about normalisation
+printf '#!/usr/bin/env bash\nexit 0\n' > "$R/tools/ci/feed-rows-agree.test.sh"
+git -C "$R" add -A && git -C "$R" commit -qm 'add the fixture that prints a temp path'
+cat > "$WORK/base-tmp.txt" <<'BT'
+PASS  build-id
+FAIL  rule-fixtures: every rule's own test passes, and each one proves its rule refuses as well as passes
+FAIL-AT  rule-fixtures  tools/ci/feed-rows-agree.test.sh :: FAIL the file at /tmp/tmp.6Xy1Qa differs from the one it was compared with
+PASS  routes-current
+BT
+cat > "$WORK/head-tmp.txt" <<'HT'
+PASS  build-id
+FAIL  rule-fixtures: every rule's own test passes, and each one proves its rule refuses as well as passes
+FAIL-AT  rule-fixtures  tools/ci/feed-rows-agree.test.sh :: FAIL the file at /tmp/tmp.9Kd2Lm differs from the one it was compared with
+PASS  routes-current
+HT
+( cd "$R" && bash tools/ci/gate-baseline.sh --record "$WORK/base-tmp.txt" > "$WORK/record3.out" 2>&1 )
+OUT=$(cd "$R" && bash tools/ci/gate-baseline.sh --compare "$WORK/head-tmp.txt" 2>&1); rc=$?
+if [ "$rc" = "0" ] && printf '%s' "$OUT" | grep -q 'INHERITED RED: rule-fixtures'; then
+  pass "case 6: the same failure with a different temp path in it is still inherited"
+else
+  fail "case 6: the same failure with a different temp path in it is still inherited" "exit $rc
+$OUT"
+fi
+if grep -q '<tmp>' "$R/tools/ci/gate-baseline-main.json"; then
+  pass "case 6: and the baseline stores the normalised identity, not the path of one run"
+else
+  fail "case 6: and the baseline stores the normalised identity" "$(cat "$R/tools/ci/gate-baseline-main.json")"
+fi
+
+# =====================================================================================================
+# CASE 7: THE MECHANISM, REMOVED. A copy whose normalise() returns its input must call case 6 new again.
+# =====================================================================================================
+MUT2="$WORK/mutant-norm"
+mkdir -p "$MUT2/tools/ci"
+cp "$R/tools/ci/gate-baseline-main.json" "$MUT2/tools/ci/gate-baseline-main.json"
+cp "$R/tools/ci/gate-rule-owners.json" "$MUT2/tools/ci/gate-rule-owners.json"
+python3 - "$BASE_SH" "$MUT2/tools/ci/gate-baseline.sh" <<'CUT2'
+import sys
+src = open(sys.argv[1]).read()
+marker = "def normalise(ident):"
+i = src.index(marker)
+j = src.index("    return i", i) + len("    return i")
+open(sys.argv[2], "w").write(src[:i] + "def normalise(ident):\n    return ident" + src[j:])
+CUT2
+chmod +x "$MUT2/tools/ci/gate-baseline.sh"
+OUT=$(cd "$MUT2" && bash tools/ci/gate-baseline.sh --compare "$WORK/head-tmp.txt" 2>&1); rc=$?
+if [ "$rc" = "1" ] && printf '%s' "$OUT" | grep -q 'CHANGED RED: rule-fixtures'; then
+  pass "case 7: with normalisation cut out, the different temp path is a new red again - normalisation is what inherits it"
+else
+  fail "case 7: with normalisation cut out the different temp path is a new red again" "exit $rc
+$OUT"
+fi
+
+if [ "$cases" -ne 12 ]; then
+  echo "FAIL case count :: $cases case(s) ran and 12 are written down - a case was removed or never ran"
   fails=$((fails + 1))
 fi
 
