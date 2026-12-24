@@ -5,9 +5,14 @@ import { createHash } from 'node:crypto';
 const script = 'tools/release/assert-router-shapes.mjs';
 // THE ROWS CARRY A DIGEST, BECAUSE THE DIGEST DOCUMENT'S KEY NOW CARRIES IT (2026-12-24): the origin's
 // per-product probe asks /sha256/<product>/<os>/<digest>, so a fixture row with no sha256 leaves the check
+// THE FILE NAME IS ITS OWN FIELD AND IS NOT BUILT FROM THE TAG. The rows used to name the asset `${p}.zip`
+// beside the tag `${p}-v1`, which is the shape the 2026-12-18 forge release taught us to stop writing: the
+// packer there named forge-web-vvaacfd55.* from a tag that already carried the v. A fixture that models
+// "the asset is the tag plus an extension" teaches the next reader the habit, so the file is named for what
+// it is (`${os}-bundle.zip`) and the row carries it, which is where a real file name comes from.
 // with nothing to ask for and it exits 3 - which is what this test caught the moment the change landed.
 const sha = (p,os)=>createHash('sha256').update(`${p}/${os}`).digest('hex');
-const rows = Object.fromEntries(['alpha','beta'].map(p=>[p,{platforms:Object.fromEntries(['windows','linux','web'].map(os=>[os,{tag:`${p}-v1`,file:`${p}.zip`,sha256:sha(p,os),url:`https://github.com/aethongroup/aethon-desktop/releases/download/${p}-v1/${p}.zip`}]))}]));
+const rows = Object.fromEntries(['alpha','beta'].map(p=>[p,{platforms:Object.fromEntries(['windows','linux','web'].map(os=>[os,{tag:`${p}-v1`,file:`${os}-bundle.zip`,sha256:sha(p,os),url:`https://github.com/aethongroup/aethon-desktop/releases/download/${p}-v1/${os}-bundle.zip`}]))}]));
 let requests = [], mode;
 const server = createServer((req,res)=>{
  const path = req.url;
