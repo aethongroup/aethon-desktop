@@ -311,16 +311,18 @@ anr_trace() {
     adb shell dumpsys dropbox --print "$tag" > "ev/anr/dropbox-$tag.txt" 2>/dev/null || true
   done
   grep -l "$PKG" ev/anr/files/* ev/anr/dropbox-*.txt 2>/dev/null > ev/anr/naming-the-app.txt || true
-  if [ -s ev/anr/naming-the-app.txt ]; then
-    note "ANR trace taken; these files name $PKG: $(tr '\n' ' ' < ev/anr/naming-the-app.txt)"
-    f=$(head -1 ev/anr/naming-the-app.txt)
-    awk '/^"main"/{p=1} p{print; n++} n>25{exit}' "$f" > ev/anr/main-thread.txt 2>/dev/null || true
+  # Contract 20 as a decision rather than a note: the verdict, and the main-thread block, come from
+  # anr-trace-verdict.py, which has its own fixture (anr-trace-verdict.test.sh). It says UNEXPLAINED when no
+  # trace names the app, when the trace carries no main-thread block, and could-not-read when the directory is
+  # not there - three states that used to print as one sentence.
+  if python3 "$(dirname "$0")/anr-trace-verdict.py" ev/anr "$PKG" ev/anr/main-thread.txt > ev/anr/verdict.txt 2>&1; then
+    note "ANR trace taken and it names the app; the verdict is in ev/anr/verdict.txt"
     if [ -s ev/anr/main-thread.txt ]; then
       note "the main thread as the trace recorded it:"
       sed 's/^/    /' ev/anr/main-thread.txt | head -25
     fi
   else
-    note "ANR trace attempted and no file under /data/anr or in the dropbox entry names $PKG, so this refusal says the app stalled and does not say where - unexplained, not explained"
+    note "$(head -2 ev/anr/verdict.txt | tr '\n' ' ')"
   fi
 }
 
