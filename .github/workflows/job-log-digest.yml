@@ -58,6 +58,7 @@ jobs:
       - name: Read the run, its jobs and its log, then post the digest
         run: |
           set -uo pipefail
+          set +e
           body=/tmp/digest.md
           : > "$body"
           say() { printf '%s\n' "$*" >> "$body"; }
