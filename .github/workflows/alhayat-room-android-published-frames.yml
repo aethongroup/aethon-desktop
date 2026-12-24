@@ -83,6 +83,12 @@ jobs:
           # This lane keeps its own logcat beside the frames (frames/logcat.txt) and does not read the action's
           # /tmp/gate-logcat.txt, so it declares that rather than leaving an empty capture to read as a failure.
           logcat-declared: none
+          # THE LOCALE IS A BOOT PROPERTY, NOT SOMETHING TO SET ON A RUNNING GUEST. Measured 2026-12-25 on run
+          # 51678082443: the drive set persist.sys.locale to ar-EG and rebooted the guest, the run logged
+          # "locale: ar-EG", and the app still opened in English - the WebView had already resolved its
+          # language. The emulator's own launch line takes the property at boot, which is the point where the
+          # framework and the WebView read it.
+          extra-flags: -prop persist.sys.locale=${{ inputs.locale }}
           script: |
             set -e
             mkdir -p frames
@@ -102,15 +108,11 @@ jobs:
             # navigator.language.startsWith("en") ? "en" : stored-or-"ar" - so the guest is rebooted here and
             # the boot is waited for, rather than the app being changed to ignore the device.
             LOCALE="${{ inputs.locale }}"
-            LANG_CODE=$(printf '%s' "$LOCALE" | cut -d- -f1)
-            COUNTRY_CODE=$(printf '%s' "$LOCALE" | cut -d- -f2)
-            echo "locale: $LOCALE (language $LANG_CODE, country ${COUNTRY_CODE:-none})"
-            adb shell setprop persist.sys.locale "$LOCALE" || true
-            adb shell setprop persist.sys.language "$LANG_CODE" || true
-            adb shell setprop persist.sys.country "${COUNTRY_CODE:-}" || true
-            adb reboot || true
-            adb wait-for-device
-            for i in $(seq 1 90); do adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' | grep -q 1 && break; sleep 2; done
+            echo "locale: $LOCALE (passed to the emulator's launch line as -prop persist.sys.locale)"
+            echo "locale on the guest: $(adb shell getprop persist.sys.locale 2>/dev/null | tr -d '\r')"
+            if [ "$(adb shell getprop persist.sys.locale 2>/dev/null | tr -d '\r')" != "$LOCALE" ]; then
+              echo "::warning title=locale not applied::the guest reports a different locale than this run asked for, so the frames are in the guest's language and not in $LOCALE"
+            fi
             for i in 1 2 3; do
               python3 tools/android/tap-text.py "NEXT" --timeout 6 >/dev/null 2>&1 || true
               sleep 1
