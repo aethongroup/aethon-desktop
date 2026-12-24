@@ -14,6 +14,7 @@
  *   node tools/release/fleet-sweep.mjs [--base https://datum-dl.pages.dev] [--token-file FILE]
  * Exit 0 when every row was measured, 3 when the release list or the document could not be read.
  */
+import { walkGitHubPages } from './paginate.mjs';
 import { readFileSync, writeSync } from 'node:fs';
 import { ghJson } from './gh-budget.mjs';
 import { pathToFileURL } from 'node:url';
@@ -142,20 +143,13 @@ if (doc.error) { die(`COULD-NOT-RUN: the document could not be read (${doc.error
 /* The releases themselves, so "newest published tag" is a fact and not a third opinion. */
 let releases = [];
 try {
-  let pagedToEnd = false;
-  // pagination-cap-ok: the read ends on a short page, and reaching this ceiling with a full last page is loud - it names the truncated history and refuses to report a total - so a longer list cannot pass as the whole list
-  for (let page = 1; page <= 40; page++) {
-    const r = await ghJson(`https://api.github.com/repos/aethongroup/aethon-desktop/releases?per_page=100&page=${page}`, { token: TOKEN });
-    if (!r.ok) { die(`COULD-NOT-RUN: the release list answered ${r.status}, so the newest published tag is unknown and no row was judged.`); }
-    const batch = await r.json();
-    releases.push(...batch);
-    if (batch.length < 100) { pagedToEnd = true; break; }
-  }
-  /* A FULL LAST PAGE IS NOT THE END OF THE LIST. This read pages until a page comes back short; the
-     ceiling of 40 exists only so a host that always answers a full page cannot spin here forever. Reaching
-     it with a full last page means the history is longer than this reader can see, and saying nothing would
-     turn the oldest releases into ones that do not exist. */
-  if (!pagedToEnd) die('COULD-NOT-RUN: 40 full pages of 100 releases and the list is still not read to the end, so the newest published tag is unknown and no row was judged');
+  /* ONE WALK, SHARED. This used to read forty pages of a hundred and refuse if the fortieth was full; the
+     number was chosen the day it was written and the API says where the list ends, so it is followed now. */
+  /* THE BUDGET GUARD STAYS IN THE PATH. ghJson is what refuses when the account's read budget is spent, so the
+     shared walk is given it as its transport rather than reaching for fetch directly - a walk that bypassed the
+     guard would spend the calls the router needs, which is the failure this repository has already paid for. */
+  releases = await walkGitHubPages('https://api.github.com/repos/aethongroup/aethon-desktop/releases?per_page=100',
+    { what: 'the release list', fetchImpl: (url) => ghJson(url, { token: TOKEN }) });
 } catch (e) {
   /* A MESSAGE PRINTED AND THEN EXITED CAN VANISH. Measured 2026-12-24: this catch exited 3 with zero bytes on
      both stdout and stderr, because stdout to a pipe is asynchronous and process.exit does not wait for it - the

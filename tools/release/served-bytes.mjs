@@ -1,4 +1,5 @@
 const { ghJson } = await import('./gh-budget.mjs');
+const { walkGitHubPages } = await import('./paginate.mjs');
 /* THE DOOR IS READ THROUGH ONE PLACE THAT GIVES A TRANSIENT FAILURE A SECOND CHANCE.
    A 504 at the edge is not a verdict about the route: measured 2026-12-24, the same paths answered
    cleanly at 8-way concurrency and one in five was canceled at 40-way. The counters this returns are
@@ -43,55 +44,29 @@ const REL = [];
      making a claim about a list it had not read. The bound is now the API's own: the first page says how
      many pages there are in its Link header, and this reads exactly those. Nothing here grows with history
      except the number of calls, and a page the API says exists is a page this will read. */
-  let lastPage = 0;
-  for (let page = 1; page <= 500; page++) {
-    /* Through the shared reader, so a spent account budget refuses here instead of spending the call the
-       router needs. It refuses rather than falling back: this check compares a route against the release
-       list, and the document is exactly the thing it was written to stop trusting. */
-    let r;
-    if (process.env.SERVED_BYTES_PAGES_DIR) {
-      /* THE FIXTURE SEAM, and the only reason this file can be tested at all: a directory of page files and a
-         link.txt, so a truncated list can be planted and the reader's refusal can be watched instead of
-         argued about. It is read only when the variable is set, and it is named here so nobody has to guess
-         what it is for. See tools/release/served-bytes-truncation.test.mjs. */
-      const dir = process.env.SERVED_BYTES_PAGES_DIR;
-      const f = `${dir}/page-${page}.json`;
-      if (!fs.existsSync(f)) {
-        console.log(`COULD-NOT-RUN: page ${page} was not there to read, and the list was not read to its end, so no route was compared and nothing is claimed about the bytes being served`);
-        process.exit(3);
+  /* ONE WALK, SHARED, AND THE FIXTURE SEAM KEPT. This reader follows the API's own statement of where the list
+     ends through tools/release/paginate.mjs, so the ceiling is a bound on the loop rather than a claim about the
+     list. SERVED_BYTES_PAGES_DIR still plants a truncated list, because the refusal is the thing that has to be
+     watched rather than argued about - see tools/release/served-bytes-truncation.test.mjs. */
+  const dir = process.env.SERVED_BYTES_PAGES_DIR;
+  const fetchImpl = dir
+    ? async (url) => {
+        const page = Number(new URL(url).searchParams.get('page') || '1');
+        const f = `${dir}/page-${page}.json`;
+        if (!fs.existsSync(f)) throw new Error(`page ${page} was not there to read`);
+        const link = fs.existsSync(`${dir}/link.txt`) ? fs.readFileSync(`${dir}/link.txt`, 'utf8') : '';
+        return { status: 200, ok: true, headers: { get: (k) => (String(k).toLowerCase() === 'link' ? link : null) }, json: async () => JSON.parse(fs.readFileSync(f, 'utf8')) };
       }
-      const body = fs.readFileSync(f, 'utf8');
-      const link = fs.existsSync(`${dir}/link.txt`) ? fs.readFileSync(`${dir}/link.txt`, 'utf8') : '';
-      r = { ok: true, headers: { get: (k) => (String(k).toLowerCase() === 'link' ? link : null) }, json: async () => JSON.parse(body) };
-    } else {
-    try {
-      /* allowAnonymous: this check is run by hand without a token as often as it is run in CI, and a
-         tokenless read spends the anonymous sixty-an-hour bucket rather than the account's. Saying so here
-         is the decision; the guard's job is to make sure nobody spends a bucket by accident. */
-      r = await ghJson(`https://api.github.com/repos/aethongroup/aethon-desktop/releases?per_page=100&page=${page}`, { token: GH, allowAnonymous: true });
-    } catch (e) {
-      if (e && e.name === 'BudgetSpent') { console.log(e.message); process.exit(3); }
-      throw e;
-    }
-    }
-    if (!r.ok) {
-      console.log(`COULD-NOT-RUN: the release list could not be read (page ${page} answered ${r.status}), so no route was compared and nothing is claimed about the bytes being served`);
-      process.exit(3);
-    }
-    if (page === 1) {
-      const link = r.headers.get('link') || '';
-      const m = /[?&]page=(\d+)[^>]*>;\s*rel="last"/.exec(link);
-      lastPage = m ? Number(m[1]) : 0;
-    }
-    const batch = await r.json();
-    REL.push(...batch);
-    /* A short page is the end when the host did not say. A full page is never the end on its own. */
-    if (batch.length < 100) break;
-    if (lastPage && page >= lastPage) break;
-    if (page >= 500) {
-      console.log('COULD-NOT-RUN: five hundred pages of 100 releases and the list is still not read to the end, so no route was compared and nothing is claimed about the bytes being served');
-      process.exit(3);
-    }
+    : (url) => ghJson(url, { token: GH, allowAnonymous: true });
+  let lastPage = 0;
+  try {
+    const all = await walkGitHubPages('https://api.github.com/repos/aethongroup/aethon-desktop/releases?per_page=100',
+      { what: 'the release list', fetchImpl });
+    REL.push(...all);
+  } catch (e) {
+    if (e && e.name === 'BudgetSpent') { console.log(e.message); process.exit(3); }
+    console.log(`COULD-NOT-RUN: ${e && e.message ? e.message : 'the release list could not be read'}, so no route was compared and nothing is claimed about the bytes being served`);
+    process.exit(3);
   }
   console.log(`release list read to the end: ${REL.length} release(s)${lastPage ? ` across ${lastPage} page(s) the API named` : ''}`);
 }
