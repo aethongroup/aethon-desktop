@@ -63,6 +63,16 @@ since() { echo "$(( $(date +%s) - T0 ))s"; }
 pass() { printf 'ok   %s [%s]\n' "$1" "$(since)"; cases=$((cases + 1)); }
 fail() { printf 'FAIL %s [%s]\n' "$1" "$(since)"; printf '%s\n' "$2" | sed 's/^/     /'; fails=$((fails + 1)); cases=$((cases + 1)); }
 
+# WHAT THIS FIXTURE CAN SEE, AND WHERE EACH CASE BEGINS.
+# A duration only prints when a case finishes, so a fixture cut off by a ceiling printed nothing at all and
+# one gate run could not name the case it died in. Each case now says it is starting, before it runs, and the
+# fixture prints every environment variable whose name could change its behaviour - a fixture that behaves
+# differently under the gate than beside it is a fixture whose result depends on who ran it.
+step() { printf 'CASE start: %s [%s]\n' "$1" "$(since)"; }
+for _v in $(env | sed -n 's/^\(GATE_[A-Z_]*\|FIXTURE_[A-Z_]*\|CHANGED[A-Z_]*\|TMPDIR\|CI[A-Z_]*\)=.*/\1/p'); do
+  printf 'env: %s=%s\n' "$_v" "${!_v}"
+done
+
 # A lane-shaped clone whose rule runner is a stub with a stated duration. The subject is the lifetime of the
 # gate, not the rules, and a real gate would take minutes and measure something else.
 # THE STUB WAITS ON A FILE THE FIXTURE OWNS, NOT ON A CLOCK. A fixed sleep makes the fixture's verdict depend on
@@ -100,6 +110,7 @@ lane() { # <dir> <exit code>
 # =====================================================================================================
 # CASE 1 and 2: the caller is killed, process group and all, and the gate still finishes.
 # =====================================================================================================
+step "case 1 and 2"
 D="$WORK/killed"
 lane "$D" 0 || fail "case 1 setup" "the clone could not be made"
 # this case needs a gate that has NOT finished: the stub holds until GO exists
@@ -145,6 +156,7 @@ fi
 # =====================================================================================================
 # CASE 3: wait returns 0 with the verdict when the receipt appears.
 # =====================================================================================================
+step "case 3"
 D="$WORK/waitok"
 lane "$D" 0 || fail "case 3 setup" "the clone could not be made"
 OUT=$(cd "$D" && env -u GH_TOKEN bash tools/ci/push.sh gate --detach 2>&1); rc=$?
@@ -168,6 +180,7 @@ TREE3=$(git -C "$D" rev-parse 'HEAD^{tree}')
 # =====================================================================================================
 # CASE 4: a gate that ends without a receipt is a failure, and wait shows its own words rather than guessing.
 # =====================================================================================================
+step "case 4"
 D="$WORK/waitfail"
 lane "$D" 1 || fail "case 4 setup" "the clone could not be made"
 OUT=$(cd "$D" && env -u GH_TOKEN bash tools/ci/push.sh gate --detach 2>&1)
@@ -186,6 +199,7 @@ TREE4=$(git -C "$D" rev-parse 'HEAD^{tree}')
 # =====================================================================================================
 # CASE 5: a gate still running is NO VERDICT YET, not a pass and not a failure.
 # =====================================================================================================
+step "case 5"
 D="$WORK/waitlong"
 lane "$D" 0 || fail "case 5 setup" "the clone could not be made"
 # this case needs a gate that has NOT finished: the stub holds until GO exists
@@ -219,6 +233,7 @@ fi
 # A kill and a refusal used to read the same way - "no gate receipt for this tree" - and one of them means
 # nothing was measured at all. That is the difference this case exists for.
 # =====================================================================================================
+step "case 6"
 D="$WORK/killedsync"
 lane "$D" 0 || fail "case 6 setup" "the clone could not be made"
 # this case needs a gate that has NOT finished: the stub holds until GO exists
@@ -267,6 +282,7 @@ fi
 # CASE 7: a gate that finishes records how long it took, clears any stale note, and warns the next caller
 # whose declared limit is smaller than that. A warning before the kill costs nothing; a note costs a gate.
 # =====================================================================================================
+step "case 7"
 D="$WORK/duration"
 lane "$D" 0 || fail "case 7 setup" "the clone could not be made"
 # SLOW and GO together: the stub takes 1.2 seconds and then finishes, which is a duration this case can assert
@@ -302,6 +318,7 @@ fi
 # CASE 8: the gate's own output is kept beside the receipt. A verdict without the lines under it cannot be read
 # afterwards, and on 2026-12-24 a receipt said a tree was measured while a fixture it had never seen was failing.
 # =====================================================================================================
+step "case 8"
 D="$WORK/evidence"
 lane "$D" 0 || fail "case 8 setup" "the clone could not be made"
 : > "$D/GO"
@@ -324,6 +341,7 @@ fi
 # CASE 9: the inner gate cannot reach the real suite. The clone's rule runner is a stub, and the marker makes a
 # nested invocation of this file impossible even if something in the tree changed underneath it.
 # =====================================================================================================
+step "case 9"
 D="$WORK/inner"
 lane "$D" 0 || fail "case 9 setup" "the clone could not be made"
 if grep -q 'a stub rule that says what it measured' "$D/tools/ci/pre-push-consistency.sh" 2>/dev/null \
