@@ -1674,6 +1674,412 @@ window.CONTENT_ITEMS = {
                 "ar": "(تراجع) مش بينفع بعد إغلاق الملف، فالحفظ المتكرر هو الحماية الحقيقية.",
                 "en": "Undo does not survive closing the file, so saving often is the real protection."
           }
+    ],
+    work: [
+          {
+                "ar": "(الجدول) بيتحول لجدول محوري بضغطة من (إدراج) ثم (الجدول المحوري).",
+                "en": "A range becomes a pivot table from Insert then PivotTable."
+          },
+          {
+                "ar": "(الجدول المحوري) بيحتاج عناوين أعمدة واضحة عشان الحقول تظهر بأسمائها.",
+                "en": "A pivot table needs clear column headers so the fields show with their names."
+          },
+          {
+                "ar": "(مناطق) في المحوري بتخلي التخطيط يتغير بالسحب بين المناطق.",
+                "en": "Areas in a pivot table let the layout change by dragging between them."
+          },
+          {
+                "ar": "(تخطيط التقرير) في المحوري بيخلي الحقول تبان فوق بعض زي التقرير.",
+                "en": "Report Layout stacks the fields like a report."
+          },
+          {
+                "ar": "(إظهار العناصر بدون بيانات) بيفيد في مراجعة الفئات الفاضية.",
+                "en": "Show Items With No Data helps when reviewing empty categories."
+          },
+          {
+                "ar": "(تجميع) في المحوري بيجمع الأرقام لفئات، زي الشهور لفصول.",
+                "en": "Grouping in a pivot table rolls numbers up into categories, such as months into quarters."
+          },
+          {
+                "ar": "(حقل محسوب) في المحوري بيعمل حساب من الحقول الموجودة.",
+                "en": "A calculated field makes a new measure from existing fields."
+          },
+          {
+                "ar": "(عنصر محسوب) بيحسب على مستوى العناصر جوه حقل واحد.",
+                "en": "A calculated item works within the items of one field."
+          },
+          {
+                "ar": "(تحديث عند الفتح) في خيارات المحوري بيمنع الأرقام القديمة.",
+                "en": "Refresh on open in pivot options stops stale numbers."
+          },
+          {
+                "ar": "(الجدول المحوري) مش بياخد تنسيق الخلايا الأصلي، وبيتنسق من (تصميم).",
+                "en": "A pivot table does not inherit the source formatting; style it from Design."
+          },
+          {
+                "ar": "(مخطط محوري) بيتحدث مع المحوري لما تحدّثه.",
+                "en": "A pivot chart updates when the pivot table refreshes."
+          },
+          {
+                "ar": "(نسخ المحوري كقيم) بيمنع حد من تحديثه بالغلط.",
+                "en": "Copying a pivot table as values stops anyone refreshing it by accident."
+          },
+          {
+                "ar": "(تصفية المحوري) بأكتر من حقل بتضيّق النتيجة.",
+                "en": "Filtering a pivot table on several fields narrows the result."
+          },
+          {
+                "ar": "(الشرائح) و(الجدول الزمني) بيتحطوا من (تحليل المحوري).",
+                "en": "Slicers and Timelines are added from PivotTable Analyze."
+          },
+          {
+                "ar": "(الفرز) في المحوري من سهم الحقل، وممكن بالمجموع مش بالاسم.",
+                "en": "Sorting in a pivot table is from the field arrow, by total as well as by name."
+          },
+          {
+                "ar": "(الفلاتر) في المحوري بتتشال من (تحليل) ثم (مسح الفلاتر).",
+                "en": "Clear Filters in PivotTable Analyze removes every filter."
+          },
+          {
+                "ar": "(الجدول المحوري) بيشتغل أسرع لو المصدر جدول مش نطاق عادي.",
+                "en": "A pivot table works better on a table than on a plain range."
+          },
+          {
+                "ar": "(إضافة عمود) في المصدر بيحتاج تحديث المصدر في المحوري.",
+                "en": "A new column in the source needs the pivot's data source refreshed."
+          },
+          {
+                "ar": "(الخلايا الفارغة) في المحوري بتتعامل معاها بـ (خيارات) ثم (تخطيط وشكل).",
+                "en": "Blank cells in a pivot table are handled in Options then Layout and Format."
+          },
+          {
+                "ar": "(التنسيق الشرطي) بيشتغل على المحوري زي أي نطاق.",
+                "en": "Conditional formatting works on a pivot table like any range."
+          },
+          {
+                "ar": "(الرسم البياني) بيتظبط من (تصميم الرسم) و(تنسيق الرسم).",
+                "en": "A chart is styled from Chart Design and Format Chart."
+          },
+          {
+                "ar": "(إضافة عنوان) للرسم من (إضافة عنصر رسم) ثم (عنوان).",
+                "en": "Add a chart title from Chart Elements then Title."
+          },
+          {
+                "ar": "(تسميات البيانات) بتبان فوق الأعمدة، وممكن تتظبط بالخط والحجم.",
+                "en": "Data labels sit above the columns and can be set in font and size."
+          },
+          {
+                "ar": "(محور) بيتظبط من (تنسيق المحور) وبيتغير الحد الأدنى والأقصى.",
+                "en": "An axis is set in Format Axis, where the minimum and maximum change."
+          },
+          {
+                "ar": "(شبكة) الرسم بتتشال من (إضافة عنصر رسم) ثم (خطوط الشبكة).",
+                "en": "Gridlines are removed from Chart Elements."
+          },
+          {
+                "ar": "(نوع الرسم) الدائري للمقارنة بنسبة، والأعمدة للمقارنة بالقيمة.",
+                "en": "A pie suits shares, columns suit comparison by value."
+          },
+          {
+                "ar": "(رسم دائري) بأكتر من ست شرائح بيبقى مش مقروء، استخدم أعمدة.",
+                "en": "A pie with more than six slices stops being readable; use columns."
+          },
+          {
+                "ar": "(الرسم) بيتحفظ كصورة من (حفظ كصورة) بعد ما تحدد الرسم.",
+                "en": "A chart is saved as a picture with Save as Picture."
+          },
+          {
+                "ar": "(رسم مصغر) في خلية واحدة من (إدراج) ثم (رسم مصغر).",
+                "en": "A sparkline goes in one cell from Insert then Sparklines."
+          },
+          {
+                "ar": "(خريطة) من (إدراج) ثم (خرائط) لو البيانات فيها دول أو مدن.",
+                "en": "A map comes from Insert then Maps when the data holds countries or cities."
+          },
+          {
+                "ar": "(الأشكال) في Excel بتتظبط من (تنسيق الشكل) زي أي برنامج.",
+                "en": "Shapes in Excel are styled from Shape Format like anywhere else."
+          },
+          {
+                "ar": "(مربع نص) بيغطي على الأرقام، فخليه بعيد عن الجدول.",
+                "en": "A text box covers the numbers, so keep it away from the table."
+          },
+          {
+                "ar": "(التجميد) بيتطبق على الشيت الحالي بس، وكل شيت بيتظبط لوحده.",
+                "en": "Freezing applies to the current sheet only; each sheet is set separately."
+          },
+          {
+                "ar": "(إخفاء الشيت) من (الشيت) ثم (إخفاء)، وإظهاره من (إظهار).",
+                "en": "Hide a sheet from the Sheet menu, and unhide it from Unhide."
+          },
+          {
+                "ar": "(حماية الشيت) بكلمة سر بتمنع التعديل، و(حماية المصنف) بتمنع إضافة شيتات.",
+                "en": "Protect Sheet with a password blocks edits; Protect Workbook blocks adding sheets."
+          },
+          {
+                "ar": "(حماية المصنف) من (مراجعة) ثم (حماية المصنف).",
+                "en": "Protect Workbook is on the Review tab."
+          },
+          {
+                "ar": "(الخلية المقفولة) بتتقفل افتراضياً، وفك القفل من (تنسيق الخلايا) ثم (حماية).",
+                "en": "Cells are locked by default; unlock from Format Cells then Protection."
+          },
+          {
+                "ar": "(إخفاء الصيغ) مع حماية الورقة بيمنع حد يشوف المعادلة.",
+                "en": "Hiding formulas with sheet protection stops anyone reading them."
+          },
+          {
+                "ar": "(التحقق من البيانات) بيمنع الأرقام اللي برة النطاق، زي الرواتب السالبة.",
+                "en": "Data Validation blocks numbers outside a range, such as negative salaries."
+          },
+          {
+                "ar": "(رسالة الإدخال) في التحقق بتشرح المطلوب قبل الكتابة.",
+                "en": "An input message in validation explains what is wanted before typing."
+          },
+          {
+                "ar": "(تنبيه الخطأ) في التحقق بيحدد لو المنع صارم أو تحذير بس.",
+                "en": "The error alert in validation decides whether the block is strict or only a warning."
+          },
+          {
+                "ar": "(التنسيق الشرطي) بـ (معادلة) بيميز صف كامل بشرط في خلية واحدة.",
+                "en": "A formula rule can highlight a whole row from a condition in one cell."
+          },
+          {
+                "ar": "(المراجع النسبية) في التنسيق الشرطي بتتظبط لو التنسيق على صفوف كتير.",
+                "en": "Relative references in conditional formatting need care when applied to many rows."
+          },
+          {
+                "ar": "(قواعد التنسيق) بتتظبط من (إدارة القواعد) بالترتيب.",
+                "en": "Rules are ordered in Manage Rules."
+          },
+          {
+                "ar": "(أيقونات التنسيق) بتوري الحالة بأيقونة بدل لون.",
+                "en": "Icon sets show status with an icon instead of a colour."
+          },
+          {
+                "ar": "(طباعة منطقة) بتتظبط من (تخطيط الصفحة) ثم (منطقة الطباعة).",
+                "en": "Print Area is set on Page Layout."
+          },
+          {
+                "ar": "(فواصل الصفحات) بتتظبط من (تخطيط الصفحة) ثم (فواصل).",
+                "en": "Page breaks are set on Page Layout then Breaks."
+          },
+          {
+                "ar": "(العناوين) في الطباعة بتتكرر من (تخطيط الصفحة) ثم (طباعة العناوين).",
+                "en": "Print Titles repeats the headers, from Page Layout."
+          },
+          {
+                "ar": "(الترويسة) في الطباعة من (تخطيط الصفحة) ثم (طباعة العناوين) ثم (ترويسة/تذييل).",
+                "en": "The printed header comes from Page Layout then Print Titles."
+          },
+          {
+                "ar": "(المقياس) بيصغّر الطباعة عشان الجدول يدخل في صفحة.",
+                "en": "Scale shrinks the print so the table fits a page."
+          },
+          {
+                "ar": "(توسيط أفقي) في إعداد الصفحة بيمنع الجدول من إنه يبقى في جنب.",
+                "en": "Centre horizontally in Page Setup stops the table sitting to one side."
+          },
+          {
+                "ar": "(الحماية) من الطباعة بتتفعل من (إعداد الصفحة) ثم (ورقة).",
+                "en": "Print options are on Page Setup then Sheet."
+          },
+          {
+                "ar": "(الارتباط) بين الملفات بيتكسر لو الملف التاني اتنقل، وده سبب شائع للأرقام الغلط.",
+                "en": "Links between files break when the other file moves, a common cause of wrong numbers."
+          },
+          {
+                "ar": "(تحديث الارتباطات) بيتسأل عند الفتح، ولو قلت لا الأرقام تفضل قديمة.",
+                "en": "Excel asks about updating links on open; saying no leaves the numbers stale."
+          },
+          {
+                "ar": "(المصنف المشترك) بيسمح بكذا واحد، بس بيقلل الميزات.",
+                "en": "A shared workbook allows several editors but removes features."
+          },
+          {
+                "ar": "(التعاون) في OneDrive أفضل من المشاركة القديمة.",
+                "en": "Co-authoring in OneDrive is better than the old shared workbook."
+          },
+          {
+                "ar": "(مراجعة التغييرات) في OneDrive بتبان بالاسم والوقت.",
+                "en": "Changes in OneDrive show with the name and the time."
+          },
+          {
+                "ar": "(التعليقات) في Excel بتتحول لملاحظات، و(المحادثات) بتبقى في الخيط.",
+                "en": "Comments became notes in Excel, and threads hold the discussion."
+          },
+          {
+                "ar": "(التعليق) على خلية معينة بيفيد في المراجعة قبل التسليم.",
+                "en": "A comment on a cell is useful when reviewing before handover."
+          },
+          {
+                "ar": "(التحقق من الصيغ) بـ (تقييم المعادلة) بيمشي خطوة خطوة.",
+                "en": "Evaluate Formula walks a formula step by step."
+          },
+          {
+                "ar": "(الأخطاء) بتبان بمثلث أخضر، و(خيارات الأخطاء) بتشرحها.",
+                "en": "Errors show as a green triangle, and the options explain them."
+          },
+          {
+                "ar": "(تجاهل الخطأ) ممكن، بس الأفضل تفهمه الأول.",
+                "en": "Ignoring an error is possible, but understanding it comes first."
+          },
+          {
+                "ar": "(تحويل الأرقام) من نص لرقم بـ VALUE أو بـ (نص إلى أعمدة).",
+                "en": "Text numbers become real numbers with VALUE or Text to Columns."
+          },
+          {
+                "ar": "(الفواصل العشرية) بتتظبط من إعدادات النظام مش من Excel.",
+                "en": "Decimal separators come from the system settings, not from Excel."
+          },
+          {
+                "ar": "(التاريخ) بيتحول لرقم لو الخلية نص، والفرق بيبان غلط في الحساب.",
+                "en": "A date stored as text behaves like text, and date arithmetic goes wrong."
+          },
+          {
+                "ar": "(المدة) بين تاريخين بتتحسب بطرح بسيط لو الاتنين تاريخ حقيقي.",
+                "en": "The gap between two dates is a plain subtraction when both are real dates."
+          },
+          {
+                "ar": "(ساعات العمل) بيتحسب بـ (NETWORKDAYS) و(ساعات) في عمود تاني.",
+                "en": "Working hours use NETWORKDAYS plus an hours column."
+          },
+          {
+                "ar": "(الراتب) والخصومات بيتحسبوا بمعادلات مش بإدخال يدوي.",
+                "en": "Salary and deductions belong in formulas, not typed by hand."
+          },
+          {
+                "ar": "(الفواتير) بترقيم تلقائي بـ ROW أو بـ SEQUENCE.",
+                "en": "Invoices number themselves with ROW or SEQUENCE."
+          },
+          {
+                "ar": "(كشف الحساب) بيتعمل من جدول محوري على الحركات.",
+                "en": "A statement comes from a pivot table over the transactions."
+          },
+          {
+                "ar": "(المخزون) بيحتاج عمود للوارد وعمود للمنصرف وعمود للرصيد بمعادلة.",
+                "en": "Stock needs an in column, an out column, and a balance column with a formula."
+          },
+          {
+                "ar": "(الرصيد) بيتحسب بجمع تراكمي: =SUM($D$2:D2).",
+                "en": "A running balance is a growing sum: =SUM($D$2:D2)."
+          },
+          {
+                "ar": "(البحث عن تكرار) بـ COUNTIF أكبر من 1.",
+                "en": "Finding duplicates uses COUNTIF greater than 1."
+          },
+          {
+                "ar": "(دمج بيانات من ملفين) بـ VLOOKUP أو XLOOKUP على عمود مشترك.",
+                "en": "Merging two files uses VLOOKUP or XLOOKUP on a shared column."
+          },
+          {
+                "ar": "(تنظيف المسافات) بـ TRIM قبل أي بحث، وده أهم خطوة في الدمج.",
+                "en": "TRIM before any lookup, and it is the most important step in merging."
+          },
+          {
+                "ar": "(الأسماء) بتتكتب بصيغة واحدة قبل البحث، وإلا مش هتلاقي حاجة.",
+                "en": "Names must be written one way before a lookup, or nothing matches."
+          },
+          {
+                "ar": "(الأرقام) اللي فيها مسافات أو شرطات بتحتاج تنظيف بـ SUBSTITUTE.",
+                "en": "Numbers with spaces or dashes need SUBSTITUTE to clean them."
+          },
+          {
+                "ar": "(التقسيم) لاسمين بـ (نص إلى أعمدة) أو بـ LEFT وFIND.",
+                "en": "Splitting a name uses Text to Columns or LEFT with FIND."
+          },
+          {
+                "ar": "(الدمج) للاسم الأول والأخير بـ & مع مسافة.",
+                "en": "Joining first and last names uses & with a space."
+          },
+          {
+                "ar": "(الحروف الكبيرة) بتوحّد الأسماء بـ UPPER قبل المقارنة.",
+                "en": "UPPER normalises names before a comparison."
+          },
+          {
+                "ar": "(الفرز) بيفصل الأرقام عن النصوص، والنصوص بتترتب أبجدياً.",
+                "en": "Sorting separates numbers from text, and text sorts alphabetically."
+          },
+          {
+                "ar": "(الفرز المخصص) بترتيب أيام الأسبوع من (فرز) ثم (مخصص).",
+                "en": "Custom sort orders the weekdays, from Sort then Custom List."
+          },
+          {
+                "ar": "(الفرز) بيلغي الدمج لو الخلايا مدمجة، وده سبب شائع للفشل.",
+                "en": "Sorting fails on merged cells, a common reason it goes wrong."
+          },
+          {
+                "ar": "(الفلتر) بيشتغل على عمود واحد أو أكتر بـ (تصفية متقدمة).",
+                "en": "Filtering works on one column, or several with Advanced Filter."
+          },
+          {
+                "ar": "(تصفية متقدمة) بتحتاج نطاق معايير فوق البيانات.",
+                "en": "Advanced Filter needs a criteria range above the data."
+          },
+          {
+                "ar": "(نسخ النتيجة) من التصفية المتقدمة بيتحط في مكان تاني.",
+                "en": "Advanced Filter can copy the result somewhere else."
+          },
+          {
+                "ar": "(البيانات) اللي فيها صفوف فاضية بتقطع الفرز والفلتر، فنضّفها الأول.",
+                "en": "Blank rows inside data break sorting and filtering; clear them first."
+          },
+          {
+                "ar": "(الصف الإجمالي) في الجدول بيتحسب لوحده من (تصميم الجدول).",
+                "en": "A table's Total Row calculates on its own from Table Design."
+          },
+          {
+                "ar": "(مراجع الجدول) بتتكتب بالاسم: =SUM(Sales[Amount]).",
+                "en": "Table references are written by name: =SUM(Sales[Amount])."
+          },
+          {
+                "ar": "(الأعمدة المحسوبة) في الجدول بتتكرر تلقائي في كل صف.",
+                "en": "A calculated column in a table fills every row automatically."
+          },
+          {
+                "ar": "(توسيع الجدول) بيحصل لوحده لما تكتب في الصف اللي بعده.",
+                "en": "A table grows by itself when you type in the row below it."
+          },
+          {
+                "ar": "(الجدول) بياخد اسم من (تصميم الجدول) وده بيخلي المعادلات أوضح.",
+                "en": "A table takes a name from Table Design, which makes formulas clearer."
+          },
+          {
+                "ar": "(الفرز داخل الجدول) بيفضل جوه حدود الجدول.",
+                "en": "Sorting inside a table stays within the table."
+          },
+          {
+                "ar": "(تجميد) الجدول مع الفلتر بيخلي الشغل أسرع على البيانات الطويلة.",
+                "en": "A table with a filter and a frozen header is faster work on long data."
+          },
+          {
+                "ar": "(النسخ من الويب) بيلزق تنسيق غريب، و(لصق كنص) أنضف.",
+                "en": "Copying from the web brings odd formatting; paste as text is cleaner."
+          },
+          {
+                "ar": "(الصور) في الشيت بتكبر الملف، والضغط بيحل جزء منها.",
+                "en": "Pictures grow the file, and compressing helps a little."
+          },
+          {
+                "ar": "(الرسوم) الكتير بتقلل سرعة الملف، والرسم الواحد أوضح من عشرة.",
+                "en": "Many charts slow a workbook; one chart is clearer than ten."
+          },
+          {
+                "ar": "(المعادلات الطويلة) بتتقسم لخطوات في أعمدة مساعدة، وده أسهل في المراجعة.",
+                "en": "Long formulas split into steps in helper columns, which are easier to review."
+          },
+          {
+                "ar": "(الأعمدة المساعدة) بتتشال بعد التأكد إن النتيجة صح.",
+                "en": "Helper columns are removed once the result is verified."
+          },
+          {
+                "ar": "(التوثيق) بصف في الأول يشرح كل عمود، وده أهم من التنسيق.",
+                "en": "A header row explaining each column matters more than the formatting."
+          },
+          {
+                "ar": "(النسخة) النهائية بتتحفظ باسم فيه التاريخ، وده بيحمي من التعديل الغلط.",
+                "en": "The final copy is saved with the date in its name, which protects against wrong edits."
+          }
     ]
   },
   powerpoint: {
