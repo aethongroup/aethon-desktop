@@ -32,6 +32,9 @@ ROOT=$(git rev-parse --show-toplevel 2>/dev/null) || { echo "FAIL: not in a git 
 cd "$ROOT" || exit 1
 
 BYPASS_WHY=""
+# THE RECEIPT THE CALLER EARNED, KEPT ACROSS THE REBASES THAT FOLLOW. The tree sha it is filed under stops
+# matching the moment a rebase lands, so the path is remembered here and re-read after each one.
+_gated_receipt=""
 
 # TWO PHASES, BECAUSE ONE OF THEM IS SLOW AND ONE OF THEM MUST NOT BE.
 # Measured 2026-12-23: the gate on this tree takes about two minutes, and every caller that has to finish
@@ -63,6 +66,16 @@ esac
 RECEIPT_DIR="$GIT_COMMON/gate-receipts"
 RECEIPT_MAX_AGE_MINUTES=180
 
+# WHICH RULES THE GATE ACTUALLY RAN, from the gate's own lines. This is not the same question as "which rules
+# did it report as red" - and the difference cost this repository a sound fast path. GATE_SLUGS below reads the
+# "- name: ..." bullets of the FAIL/INHERITED summary, so on a clean run it is empty and on a red run it names
+# only the reds; the receipt has to name everything that measured this push, or reuse would be decided over a
+# list that leaves out the rules that passed.
+gate_ran_rules() { # <file with the gate's output>
+  awk '/^(PASS|FAIL)  /{ sub(/^(PASS|FAIL)  /,""); print; next }
+       /^COULD-NOT-RUN(-external)?  /{ sub(/^COULD-NOT-RUN(-external)?  /,""); sub(/  \(exit 3:.*$/,""); print }' "$1" 2>/dev/null | sort -u
+}
+
 # WHICH RULES MEASURE THE COMMIT, AND WHICH MEASURE THE WORLD AROUND IT. A rebase leaves the diff alone but moves
 # the base, and a rule that reads the base - a pin row, a drift check, "is this commit in the base's history" - was
 # measured against the old main. Re-using that result would be a green from another run wearing this run's name.
@@ -78,7 +91,12 @@ RECEIPT_MAX_AGE_MINUTES=180
 #       base-independent for a different reason: it compares the tree's shell pin against the DEPLOYED shell. A
 #       rebase cannot change that answer, though a deploy can - which is fine here, because a deploy is not what
 #       this loop is racing. If it ever grows a "is the base ahead of the deployed shell" row, it comes off this list.
-CONTENT_RULES=" build-id routes-current console-rebuilds version-owes-its-build generated-tree ident-changelog workflow-shell "
+# version-owes-its-build IS OUT OF THIS LIST AS OF 2026-12-24, and it should never have been in it: its command is
+# `node tools/ci/version-owes-build.mjs --range origin/main..HEAD`, so its answer is a function of what main has
+# carried since - the one thing this list promises it does not read. A rebase that brought main forward could
+# change its verdict, and the skip below would have reused the older one. The rule now declares reads=base in
+# the rule table and always re-runs; the entry is removed rather than left as a claim nothing checks.
+CONTENT_RULES=" build-id routes-current console-rebuilds generated-tree ident-changelog workflow-shell "
 
 # THE CONFIRMATION NEEDS ITS OWN ENVIRONMENT, AND IT IS BETTER TO SAY SO BEFORE THE PUSH THAN AFTER IT.
 # Measured 2026-12-22: a push landed and then printed "COULD-NOT-RUN: the push was not confirmed against the API
@@ -128,6 +146,8 @@ elif [ "$MODE" != "push" ]; then
   # What the gate actually ran, by the rule slugs it printed. Kept past the temp file because the retry loop
   # asks whether this run's rules are all content rules before it re-uses this result.
   GATE_SLUGS=$(grep -oE '^[[:space:]]*- [a-zA-Z0-9_-]+:' "$GATE_OUT" 2>/dev/null | sed -E 's/^[[:space:]]*- ([a-zA-Z0-9_-]+):.*/\1/' | sort -u | tr '\n' ' ')
+  # AND EVERY RULE THAT RAN, which is what a receipt covers. Read here because the file is deleted below.
+  GATE_RAN=$(gate_ran_rules "$GATE_OUT")
   rm -f "$GATE_OUT"
 fi
 
@@ -140,10 +160,19 @@ if [ "$MODE" = "gate" ]; then
     echo "push.sh: COULD-NOT-RUN - no tree sha for HEAD, so no receipt could be written"; exit 3
   fi
   mkdir -p "$RECEIPT_DIR"
-  printf '{"tree":"%s","commit":"%s","at":"%s","verdict":"%s"}\n' \
-    "$_tree" "$(git rev-parse HEAD)" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-    "${GATE_VERDICT:-pass}" > "$_receipt"
-  echo "push.sh: gate receipt written for tree $_tree: $_receipt"
+  command -v python3 >/dev/null 2>&1 || { echo "push.sh: COULD-NOT-RUN - no python3 here, so the receipt this gate just earned cannot be written down"; exit 3; }
+  # THE RECEIPT RECORDS WHAT THE GATE MEASURED, NOT ONLY THE TREE IT MEASURED IT ON. A receipt that says
+  # "tree X passed" can only be reused while tree X is what is being pushed, and a rebase changes the tree by
+  # exactly what the base gained - so the receipt died on every rebase and the gate was re-earned from nothing
+  # (2026-12-23/24: five refusals in a row for one lane). Recording the base, the rules that ran and what each
+  # of those rules reads is what makes the question answerable later: could any of them have said something
+  # else on the new base? gate-receipt-reuse.py answers it; this line is what gives it the facts.
+  _gate_base=$(git rev-parse --verify -q origin/main 2>/dev/null || true)
+  if ! python3 tools/ci/gate-receipt-reuse.py --write --receipt "$_receipt" --tree "$_tree" \
+       --commit "$(git rev-parse HEAD)" --base "$_gate_base" --ran "$GATE_RAN" --verdict "${GATE_VERDICT:-pass}"; then
+    echo "push.sh: COULD-NOT-RUN - the gate passed but its receipt could not be written, and a receipt that does not exist is a verdict nobody can reuse or read later."
+    exit 3
+  fi
   echo "push.sh: nothing was pushed; run 'push.sh push' to send it."
   exit 0
 fi
@@ -161,6 +190,7 @@ if [ "$MODE" = "push" ]; then
     exit 3
   fi
   echo "push.sh: receipt found for tree $_tree, written ${_age} minute(s) ago - pushing without re-running the gate."
+  _gated_receipt=$_receipt
 fi
 
 if [ -n "$BYPASS_WHY" ] && [ "$MODE" != "push" ]; then
@@ -331,6 +361,90 @@ report_unpushed() { # <why>
   echo "push.sh: STOPPED ($1) at attempt $attempt after $(elapsed)s of a ${PUSH_BUDGET}s ceiling. Nothing was pushed. This clone holds the commit locally on $(git rev-parse --short HEAD) and has been rebased onto the tip it fetched; re-run when the push traffic settles. Each attempt re-gates, so a caller must not wrap this script in a timeout shorter than ${PUSH_BUDGET}s."
 }
 trap 'report_unpushed "interrupted"; exit 130' INT TERM
+
+# AFTER A REBASE, ASK THE RECEIPT WHAT STILL HOLDS INSTEAD OF RE-EARNING ALL OF IT.
+#
+# Measured 2026-12-23/24: the gate takes about ninety seconds and main takes a commit every sixty to ninety
+# seconds, so a lane that had to rebase re-ran the whole gate and then raced the next commit with the result,
+# and one lane was refused five times in a row. The receipt was keyed by the tree's sha, which is exactly what
+# a rebase changes, so a verdict that was still true was thrown away every time the base moved.
+#
+# A rebase does not change the change: it changes the base, and the tree moves by exactly what the base gained.
+# So the receipt is asked the only question that matters - could any rule the gate ran have answered
+# differently on the new base? gate-receipt-reuse.py answers that from the rule table (what each rule reads)
+# and the delta (what the base moved); this function carries out the answer, and every ending writes down what
+# it decided, so a reader of the commit can see why the gate was not run again:
+#   0  nothing the gate measured can have moved: push now, with the delta and the reuse in the receipt.
+#   1  some rules can have moved: re-check those and only those, then push if they pass.
+#   2  the receipt cannot be reasoned about, or the answer could not be written down: run the whole gate,
+#      which is what this script did before any of this existed. Never a skip, and never a refusal for a
+#      question the script simply could not ask.
+recheck_after_rebase() { # <new base sha> <tree sha now>
+  local new_base=$1 tree_now=$2 dec drc delta reread ok=1 g2 r line
+  # A HELPER THAT IS NOT HERE IS NOT A VERDICT. tools/ci is outside one lane's sparse checkout, and a clone
+  # that cannot ask the question must fall back to the whole gate - which is what this script did before any of
+  # this existed - rather than refusing a push it could have proved or skipping one it could not.
+  if ! command -v python3 >/dev/null 2>&1 || [ ! -r tools/ci/gate-receipt-reuse.py ]; then
+    echo "push.sh: this clone cannot ask the receipt what still holds (no python3, or no tools/ci/gate-receipt-reuse.py here), so the whole gate runs again - the slow path, never a skip."
+    return 2
+  fi
+  dec=$(python3 tools/ci/gate-receipt-reuse.py --decide --receipt "$_gated_receipt" --new-base "$new_base" 2>&1)
+  drc=$?
+  printf '%s\n' "$dec" | sed 's/^/  /'
+  case $drc in
+    0)
+      line=$(printf '%s\n' "$dec" | grep '^VERDICT=' | head -1)
+      echo "push.sh: REUSED - the base moved and no rule this receipt covers measures what it moved, so the gate's verdict still answers for this tree. Pushing now; the receipt carries the delta and this reuse."
+      python3 tools/ci/gate-receipt-reuse.py --successor --receipt "$_gated_receipt" \
+        --to "$RECEIPT_DIR/$tree_now.json" --tree "$tree_now" --commit "$(git rev-parse HEAD)" \
+        --base "$new_base" --decision "$line" >/dev/null || {
+        echo "push.sh: the decision was REUSE and the receipt recording it could not be written, so this push will not lean on that decision: the whole gate runs again and earns its own receipt."
+        return 2; }
+      _gated_receipt="$RECEIPT_DIR/$tree_now.json"
+      return 0
+      ;;
+    4)
+      delta=$(printf '%s\n' "$dec" | sed -n 's/^DELTA-PATH: //p')
+      reread=$(printf '%s\n' "$dec" | sed -n 's/^VERDICT=RECHECK .*REREAD=//p' | head -1)
+      echo "push.sh: re-checking only the rule(s) the base can reach - $(printf '%s' "$reread" | tr ',' '\n' | sed '/^$/d' | paste -sd ', ' -) - and not the whole gate"
+      g2=$(mktemp) || { echo "push.sh: COULD-NOT-RUN - no temp file for the re-check's output"; return 3; }
+      # PASS ONE: every rule the delta is scoped to, plus every unscoped rule - the runner always runs those,
+      # because an unscoped rule is one whose answer does not depend on which paths moved.
+      if ! CHANGED_PATHS=$(printf '%s\n' "$delta") bash tools/ci/pre-push-consistency.sh --changed 2>&1 | tee "$g2"; then
+        bash tools/ci/gate-baseline.sh --compare "$g2" || ok=0
+      fi
+      # PASS TWO: a base-reading rule that also has a scope was skipped by pass one when the delta missed that
+      # scope, and its answer does not depend on the scope at all - it depends on the base. Named by the
+      # decision, run by name, and reported through the same baseline as everything else.
+      for r in $(printf '%s\n' "$dec" | sed -n 's/^SCOPED-BASE-RULES: //p' | head -1); do
+        if ! bash tools/ci/pre-push-consistency.sh --only "$r" 2>&1 | tee -a "$g2"; then
+          bash tools/ci/gate-baseline.sh --compare "$g2" || ok=0
+        fi
+      done
+      rm -f "$g2"
+      if [ "$ok" != "1" ]; then
+        echo "push.sh: REFUSED - a rule the base can reach now fails on the tree this rebase produced, and the lines above name it. Nothing was pushed; the commit is still on this clone's HEAD and the remote does not carry it."
+        return 1
+      fi
+      line="RECHECK delta=$(printf '%s\n' "$delta" | grep -c . ) reread=$reread"
+      python3 tools/ci/gate-receipt-reuse.py --successor --receipt "$_gated_receipt" \
+        --to "$RECEIPT_DIR/$tree_now.json" --tree "$tree_now" --commit "$(git rev-parse HEAD)" \
+        --base "$new_base" --decision "$line" >/dev/null || {
+        echo "push.sh: the re-check passed and the receipt recording it could not be written, so the whole gate runs again rather than pushing on a proof with nothing behind it."
+        return 2; }
+      _gated_receipt="$RECEIPT_DIR/$tree_now.json"
+      echo "push.sh: the rules the base can reach passed on the rebased tree; pushing now with that written into the receipt"
+      return 0
+      ;;
+    *)
+      # 5 is the program's own "cannot reason about this receipt", and anything else is a helper that did not
+      # answer at all. Both endings are the same instruction: run the gate. The one thing this must never do is
+      # treat an unreadable answer as a pass.
+      echo "push.sh: the receipt cannot be reasoned about after this rebase (exit $drc, and its own line above says why), so the whole gate runs again - which is the slow path, taken on purpose rather than guessed at."
+      return 2
+      ;;
+  esac
+}
 echo "push.sh: ceiling ${PUSH_BUDGET}s, at most 6 attempts, each attempt re-gates against the tip it fetched."
 attempt=0
 while : ; do
@@ -500,9 +614,23 @@ while : ; do
       # gate here puts the slow half back inside the call that was cut. Measured 2026-12-23: this branch re-gated
       # at attempt 1 and the call died 39s in with nothing pushed.
       _tree_now=$(git rev-parse --verify -q 'HEAD^{tree}' 2>/dev/null || true)
-      if [ -z "$BYPASS_WHY" ] && [ "$MODE" = "push" ] && [ -n "$_tree_now" ] && [ -r "$RECEIPT_DIR/$_tree_now.json" ]; then
+      _reproved=0
+      if [ -z "$BYPASS_WHY" ] && [ -n "$_tree_now" ] && [ -r "$RECEIPT_DIR/$_tree_now.json" ]; then
         echo "push.sh: the base moved but a gate receipt exists for this tree ($_tree_now); not re-running the gate."
-      elif [ -z "$BYPASS_WHY" ]; then
+        _gated_receipt="$RECEIPT_DIR/$_tree_now.json"
+        _reproved=1
+      elif [ -z "$BYPASS_WHY" ] && [ -n "$_gated_receipt" ] && [ -r "$_gated_receipt" ]; then
+        # THE RECEIPT THE CALLER EARNED IS STILL THE ONE THAT ANSWERS, even though the rebase changed the tree's
+        # sha: what moved is the base, and the receipt knows which rules that can reach.
+        _rr=0
+        recheck_after_rebase "$(git rev-parse --verify -q "$UPSTREAM" 2>/dev/null || true)" "$_tree_now" || _rr=$?
+        case $_rr in
+          0) _reproved=1; GATED_PATCH="$NOW_PATCH" ;;
+          1) exit 1 ;;
+          *) _reproved=0 ;;
+        esac
+      fi
+      if [ -z "$BYPASS_WHY" ] && [ "$_reproved" != "1" ]; then
         echo "push.sh: re-running the gate on the rebased tree before trying again"
         GATE_OUT2=$(mktemp)
         if ! bash tools/ci/pre-push-consistency.sh --changed 2>&1 | tee "$GATE_OUT2"; then
@@ -512,12 +640,26 @@ while : ; do
             exit 1
           fi
         fi
+        # AND THE RECEIPT IS RE-EARNED FOR THE TREE THE REBASE PRODUCED, or the next rebase in this loop would
+        # have nothing to ask. A receipt that is not written here is a verdict the next attempt cannot reuse,
+        # and the loop would spend the whole gate again on the commit after this one.
+        _ran_now=$(gate_ran_rules "$GATE_OUT2")
         rm -f "$GATE_OUT2"
         GATED_PATCH="$NOW_PATCH"
+        if [ "$MODE" = "push" ] && [ -n "$_tree_now" ] && command -v python3 >/dev/null 2>&1; then
+          python3 tools/ci/gate-receipt-reuse.py --write --receipt "$RECEIPT_DIR/$_tree_now.json" \
+            --tree "$_tree_now" --commit "$(git rev-parse HEAD)" \
+            --base "$(git rev-parse --verify -q "$UPSTREAM" 2>/dev/null || true)" \
+            --ran "$_ran_now" >/dev/null \
+            && _gated_receipt="$RECEIPT_DIR/$_tree_now.json"
+        fi
       fi
       # A wait that is not the same every time: three attempts a second apart all land inside the same burst
       # of fleet traffic and lose the same way.
-      sleep $(( (RANDOM % 7) + 3 ))
+      # PUSH_RETRY_WAIT exists for a fixture that is not racing anything: the wait is what makes two attempts
+      # different, and a fixture pays it for no reason. It changes nothing about what runs, only how long the
+      # space between two attempts is.
+      sleep "${PUSH_RETRY_WAIT:-$(( (RANDOM % 7) + 3 ))}"
       continue
       ;;
     *)

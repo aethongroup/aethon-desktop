@@ -92,10 +92,32 @@ while [ $# -gt 0 ]; do
       printf '%s' "$out6" | grep -q 'it rewrote the tree it reads' || { echo "self-test FAILED: the mutation was not named, so the reader cannot see what moved"; bad=1; }
       cmp -s "$probe" "$d/probe.orig" || { echo "self-test FAILED: the runner did not put back the bytes a rule changed, so the next rule reads a different tree"; cp "$d/probe.orig" "$probe"; bad=1; }
       [ "$rc6" -eq 1 ] || { echo "self-test FAILED: a rule that mutates its subject exited $rc6, not 1"; bad=1; }
+      # THE FOURTH FIELD IS WHAT MAKES A GATE RESULT REUSABLE ACROSS A REBASE, SO IT IS PARSED, CHECKED AND
+      # DETECTED HERE RATHER THAN TRUSTED. A class nobody can reason about must be refused, not defaulted: the
+      # default is the permissive direction, and a typo would silently become one.
+      printf 'a rule that reads the base|sh -c "git diff --name-only origin/main...HEAD"||reads=base\n' > "$d/reads"
+      rj=$(RULES_FILE="$d/reads" bash "$0" --rules-json 2>&1); rr=$?
+      [ "$rr" -eq 0 ] || { echo "self-test FAILED: --rules-json exited $rr on a rule that declares reads=base: $rj"; bad=1; }
+      printf '%s' "$rj" | grep -q '"reads": "base"' || { echo "self-test FAILED: a declared reads=base did not reach the rule table, so a receipt could not reuse anything by it"; bad=1; }
+      printf 'a rule that names a base ref and says nothing|sh -c "git diff --name-only origin/main...HEAD"|\n' > "$d/silent"
+      out7=$(RULES_FILE="$d/silent" bash "$0" --check-base-reads 2>&1); rc7=$?
+      [ "$rc7" -eq 1 ] || { echo "self-test FAILED: --check-base-reads exited $rc7 on a rule that names origin/main and declares no class"; bad=1; }
+      printf '%s' "$out7" | grep -q 'must declare reads=base' || { echo "self-test FAILED: --check-base-reads did not say what the rule has to do"; bad=1; }
+      printf '%s' "$out7" | grep -q 'a rule that names a base ref and says nothing' || { echo "self-test FAILED: --check-base-reads did not name the rule it refused"; bad=1; }
+      printf 'a rule with a class this runner cannot reason about|true||reads=sometimes\n' > "$d/badclass"
+      out8=$(RULES_FILE="$d/badclass" bash "$0" --rules-json 2>&1); rc8=$?
+      [ "$rc8" -eq 2 ] || { echo "self-test FAILED: reads=sometimes exited $rc8, not 2 - an unknown class was defaulted instead of refused"; bad=1; }
+      # and a rule that declares a class while naming no base ref is left alone: the declaration is the rule's
+      # own claim about a ref its command passes to a script, and only the opposite direction is a defect.
+      printf 'a rule that declares the base it reads in a script|true||reads=base\n' > "$d/declared"
+      out9=$(RULES_FILE="$d/declared" bash "$0" --check-base-reads 2>&1); rc9=$?
+      [ "$rc9" -eq 0 ] || { echo "self-test FAILED: a rule declaring reads=base without a base ref in its command was refused ($rc9), and that is the shape most of these rules have"; bad=1; }
       rm -rf "$d"
       [ "$bad" -eq 0 ] && echo "self-test passed: a passing rule passes, a failing rule fails, a rule's own reason reaches the lane, the count is right, and the run exits 1 so the commit stops, and a rule outside the push is skipped and named rather than failed"
       exit "$bad"
       ;;
+    --rules-json) RULES_JSON=1; shift ;;
+    --check-base-reads) CHECK_BASE_READS=1; shift ;;
     --only) ONLY=$2; shift 2 ;;
     --all) SCOPED=0; shift ;;
     --changed) SCOPED=1; BASE=${2:-origin/main}; case ${2:-} in ''|-*) shift ;; *) shift 2 ;; esac ;;
@@ -184,7 +206,7 @@ build-id: a published pointer's markers agree with the id it names|node tests/bu
 # sentrix-desk-src/package.json by hand, ident-web - whose build id is derived from that number - was never
 # regenerated, and every lane's push then needed a declared bypass on the stale-copy red. The tool that does
 # both in one command already existed and was not used; this refuses the commit that skips it.
-version-with-copies: a commit that moves a product's number carries the tree that number derives into, in the same commit|node tools/release/version-with-copies.mjs --base origin/main
+version-with-copies: a commit that moves a product's number carries the tree that number derives into, in the same commit|node tools/release/version-with-copies.mjs --base origin/main|reads=base
 # A PRODUCT'S ROWS ARE ONE RELEASE. On 2026-12-23 a FORGE release moved four rows to 1.0.57 and left three
 # at 1.0.56, every one of them serving: the route was honest and behind at the same time, and a person
 # installing FORGE for Android got a build the page did not offer. Reads the served feed, and refuses any
@@ -212,8 +234,8 @@ console-rebuilds: ident-console's tree rebuilds the bytes provenance records|bef
 # Not tools/catalogue: its build writes tools/catalogue/dist/catalogue.json, and dist/ is in .gitignore, so no
 # commit can be missing it and a rule over it could never fail. A rule that cannot fail is not a rule; the
 # catalogue is generated where it is served.
-version-owes-its-build: a version that moved carries the build it names|node tools/ci/version-owes-build.mjs --range origin/main..HEAD|cortex/ lucid-web/ lucid-desk-src/ tools/ci/
-generated-tree: cortex's site tree is what its build produces, and a tree nobody could build is not verified|bash tools/ci/generated-tree-rule.sh cortex/site-src/public --range origin/main..HEAD --install cortex/site-src --mask-key version.json:source_commit -- sh -c 'cd cortex/site-src && node build.mjs'|cortex/site-src/
+version-owes-its-build: a version that moved carries the build it names|node tools/ci/version-owes-build.mjs --range origin/main..HEAD|cortex/ lucid-web/ lucid-desk-src/ tools/ci/|reads=base
+generated-tree: cortex's site tree is what its build produces, and a tree nobody could build is not verified|bash tools/ci/generated-tree-rule.sh cortex/site-src/public --range origin/main..HEAD --install cortex/site-src --mask-key version.json:source_commit -- sh -c 'cd cortex/site-src && node build.mjs'|cortex/site-src/|reads=base
 ident-changelog: the desktop version already has its in-app release notes|node sentrix-desk-src/scripts/release-notes.js "$(node -p 'require("./sentrix-desk-src/package.json").version')"|sentrix-desk-src/package.json sentrix-desk-src/CHANGELOG.md sentrix-desk-src/scripts/release-notes.js
 generated-tree: ident-web is what the console it derives from produces|node ident-web/build.mjs --check|ident-web/ ident-console/
 generated-tree: prism's language manifest is what its packs produce|bash tools/ci/generator-current.sh prism/desk-src/app/i18n -- sh -c 'cd prism/desk-src && node tools/gen-lang-manifest.mjs'|prism/desk-src/
@@ -248,6 +270,12 @@ tool-absence: no count or a verdict is read out of a tool the script never asser
 # one language over: the file every push goes through is the last file that should rely on somebody's memory.
 # Scoped to tools/ and to .sh, so it costs a syntax pass over the scripts, not the tree.
 shell-parses: every .sh under tools/ parses|bash tools/ci/shell-check-all.sh|tools/
+# THE DECLARATION A REUSED RECEIPT RESTS ON IS ITSELF A RULE. push.sh reuses a gate result across a rebase by
+# asking which rules the base can move, and it answers that from the reads= field beside each rule. A rule whose
+# command names origin/main and says nothing would be reused on the assumption that the base cannot move it -
+# which is the quiet skip this whole mechanism is supposed to make impossible. This checks the declarations
+# against the commands, so the two cannot drift apart without a red.
+rule-base-reads: every rule that reads the base says so, because a receipt is reused by that claim|bash tools/ci/pre-push-consistency.sh --check-base-reads|tools/ci/
 # A rule with a fixture that proves both directions is a rule; one without is a hope. This runs every
 # tools/ci/*.test.sh, so the next person wires a fixture by writing one file beside the rule it proves.
 rule-fixtures: every rule's own test passes, and each one proves its rule refuses as well as passes|bash tools/ci/run-rule-fixtures.sh|tools/ci/
@@ -262,10 +290,33 @@ derived-copies: every generated copy is the one its own source builds now|(cd id
 RULES
 }
 
-# A rule line is name|command|scope. The command may contain a pipe of its own (|| { echo ...; exit 1; }),
-# so the scope is the last field and only counts as a scope when every token in it is a path prefix.
+# A rule line is name|command|scope[|reads=class]. The command may contain a pipe of its own
+# (|| { echo ...; exit 1; }), so the scope is the last field and only counts as a scope when every token in
+# it is a path prefix.
+#
+# THE OPTIONAL FOURTH FIELD SAYS WHAT THE RULE READS FROM THE BASE, and it exists because push.sh reuses a
+# gate result across a rebase. On 2026-12-23/24 a lane was refused five times in a row: the gate takes ~90s,
+# main takes a commit every 60-90s, and the receipt was keyed by the tree's sha - which a rebase changes -
+# so every rebase threw away a verdict that was still true. Reusing it needs a fact nobody had written down:
+# which rules can answer differently when the base moves.
+#   scope    it measures the paths in its scope, and nothing else (the default). The base moves its answer
+#            only when the base's delta lands inside one of those prefixes - so a receipt can stand on it.
+#   base     it reads the base's history or identity - --base origin/main, --range origin/main..HEAD, a
+#            merge-base question. Any commit on main can move its answer, so it always re-runs.
+# There is no third class, and a first draft had one: `content`, meaning "it rebuilds from the pushed tree and
+# compares, so the base is not an input". It is not a safe class. A rebase does not leave the tree alone - it
+# moves it by exactly what the base gained - so a rule that rebuilds from the tree is reading a tree the base
+# changed. `scope` says that honestly: name the paths you read, and the delta decides.
+# A rule whose command names a base ref and does not say reads=base is refused by --check-base-reads, which
+# is a rule in this same file, so the declaration cannot fall behind the command it describes.
+BASE_TOKENS='origin/|--base[ =]|--range[ =]|@\{upstream\}|merge-base|rev-list|HEAD~|FETCH_HEAD|refs/remotes/'
 split_rule() {
-  R_NAME=${1%%|*}; local rest=${1#*|}; local maybe_scope=${rest##*|}; local maybe_cmd=${rest%|*}
+  local line=$1
+  R_READS=
+  case $line in
+    *'|reads='*) R_READS=${line##*|reads=}; line=${line%|reads=*} ;;
+  esac
+  R_NAME=${line%%|*}; local rest=${line#*|}; local maybe_scope=${rest##*|}; local maybe_cmd=${rest%|*}
   local ok=1 t
   # A scope token is a directory (trailing /) or a file path. Both are needed: a rule that guards one file -
   # ident-changelog guards three - was silently unscoped before this, because a file does not end in a slash,
@@ -285,7 +336,67 @@ if [ "${LIST:-}" = "1" ]; then
   # comments carry the why; the runner skips them, so the list must too
   rules | while IFS= read -r line; do case $line in ''|'#'*) continue ;; esac
     split_rule "$line"
-    if [ -n "$R_SCOPE" ]; then echo "$R_NAME  [$R_SCOPE]"; else echo "$R_NAME  [whole repo]"; fi; done
+    if [ -n "$R_SCOPE" ]; then echo "$R_NAME  [$R_SCOPE] ${R_READS:+reads=$R_READS}"; else echo "$R_NAME  [whole repo] ${R_READS:+reads=$R_READS}"; fi; done
+  exit 0
+fi
+
+# THE RULE TABLE, AS DATA. gate-receipt-reuse.py asks which rules a receipt covers and what each reads, and
+# it must ask this file rather than keep a second copy of the rules - a copy of a rule is a second truth that
+# drifts. One tab-separated line per rule: name, declared class, scope, the base refs its command names.
+# The class in the JSON is the declared one, or `base` when the command names a base ref and the rule did not
+# say otherwise, or `scope` for everything else - the safe direction, because a rule wrongly called `scope`
+# is a rule that could be reused when it should have re-run.
+rules_tsv() { # <outfile>
+  local out=$1 line
+  : > "$out" || return 3
+  while IFS= read -r line; do
+    case $line in ''|'#'*) continue ;; esac
+    split_rule "$line"
+    case ${R_READS:-} in
+      ''|scope|base) ;;
+      *) echo "FAIL: rule $R_NAME declares reads=$R_READS, which is not scope or base - a class this runner cannot reason about is refused rather than defaulted" >&2; return 2 ;;
+    esac
+    printf '%s\t%s\t%s\t%s\n' "$R_NAME" "${R_READS:-}" "$R_SCOPE" "$(printf '%s' "$R_CMD" | grep -oE "$BASE_TOKENS" | sort -u | tr '\n' ' ')" >> "$out"
+  done < <(rules)
+}
+
+if [ "${RULES_JSON:-}" = "1" ] || [ "${CHECK_BASE_READS:-}" = "1" ]; then
+  command -v python3 >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no python3 here, so the rule table could not be written as data"; exit 3; }
+  RT=$(mktemp) || { echo "COULD-NOT-RUN: no temp file for the rule table"; exit 3; }
+  rules_tsv "$RT"; rc=$?
+  [ "$rc" -eq 0 ] || { rm -f "$RT"; exit "$rc"; }
+  if [ "${RULES_JSON:-}" = "1" ]; then
+    python3 -c '
+import json, sys
+out = []
+for line in sys.stdin:
+    parts = line.rstrip("\n").split("\t")
+    if len(parts) < 3:
+        continue
+    name, declared, scope = parts[0], parts[1], parts[2]
+    tokens = (parts[3] if len(parts) > 3 else "").strip()
+    # THE DECLARATION WINS WHERE IT IS MORE CAREFUL THAN THE DETECTOR, AND THE DETECTOR WINS WHERE THE
+    # DECLARATION IS ABSENT. A rule may declare reads=base with no base ref in its command (the ref is an
+    # argument inside a script); a rule may not declare content or scope while naming a base ref, because
+    # --check-base-reads refuses that.
+    reads = declared or ("base" if tokens else "scope")
+    out.append({"name": name, "reads": reads, "declared": declared, "scope": scope, "base_tokens": tokens})
+json.dump(out, sys.stdout, indent=1)
+print()
+' < "$RT"
+    rm -f "$RT"
+    exit 0
+  fi
+  # --check-base-reads: a rule that names a base ref and does not say so is a rule whose reuse decision would
+  # be made from a fact the runner had to guess. This is a gate rule, so the declaration is checked, not trusted.
+  BAD=$(awk -F'\t' '$4 != "" && $2 != "base" { printf "%s  reads=%s  names: %s\n", $1, ($2 == "" ? "(nothing, so it defaults to scope)" : $2), $4 }' "$RT")
+  rm -f "$RT"
+  if [ -n "$BAD" ]; then
+    echo "FAIL: a rule whose command names a base ref must declare reads=base, because the base can move its answer and a receipt that reuses it would be reusing a verdict about a different world:"
+    printf '%s\n' "$BAD" | sed 's/^/  /'
+    exit 1
+  fi
+  echo "PASS: every rule that names a base ref declares reads=base, so no reuse decision has to guess what a rule reads"
   exit 0
 fi
 
