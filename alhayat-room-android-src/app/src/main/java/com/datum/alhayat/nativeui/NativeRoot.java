@@ -30,6 +30,25 @@ public final class NativeRoot extends FrameLayout {
 
     final Activity act;
     Palette p;
+
+    /* The subjects a student has open on this phone, in the order he opened them, and the pack they are
+       read from. The strip that draws them lives in SubjectScreen; the list lives here so it survives
+       going back to the subject list and coming in again - which is what closing one and returning to it
+       means. Nothing about this state is a page: the strip is drawn natively. */
+    final java.util.List<String> openSubjects = new java.util.ArrayList<String>();
+    private Course courseCache;
+
+    Course course() {
+        if (courseCache == null) courseCache = Course.load(act);
+        return courseCache;
+    }
+
+    void openSubject(String id) {
+        if (id == null || id.isEmpty()) return;
+        if (!openSubjects.contains(id)) openSubjects.add(id);
+    }
+
+    void closeSubject(String id) { if (id != null) openSubjects.remove(id); }
     Api api;
     final SharedPreferences prefs;
     private final FrameLayout content;
