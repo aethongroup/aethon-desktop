@@ -147,7 +147,7 @@
  "Fields ({{templates}} allowed)": "Fields ({{templates}} allowed)",
  "Fill sample data": "Fill sample data",
  "Fix it, then press Resume below: the ": "Fix it, then press Resume below: the ",
- "Fix it, then press Resume below: {{n}} finished steps are not repeated.": "Fix it, then press Resume below: {{n}} finished steps are not repeated.",
+ "Fix it, then press Resume below: {{n}} finished steps are not repeated.": "Fix it, then press Resume below: {n, plural, zero {# finished steps are not repeated.} one {# finished step is not repeated.} two {# finished steps are not repeated.} few {# finished steps are not repeated.} many {# finished steps are not repeated.} other {# finished steps are not repeated.}}",
  "Flow": "Flow",
  "For example: when a customer fills my form, save it in Airtable and tell the team on Slack": "For example: when a customer fills my form, save it in Airtable and tell the team on Slack",
  "For scripts and integrations of this workspace. They cannot manage people, secrets, billing or other tokens. Shown once when created.": "For scripts and integrations of this workspace. They cannot manage people, secrets, billing or other tokens. Shown once when created.",
