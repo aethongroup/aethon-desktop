@@ -42,4 +42,8 @@ if ! awk -v h="$have" -v n="$NODE_FLOOR" 'BEGIN{
   echo "      finding about the build. Move the runner's node up, or pin a tool version whose floor it clears."
   exit 3
 fi
-echo "toolchain: node v$have at $NODE_PATH_RESOLVED clears the $TOOL floor of $NODE_FLOOR"
+# STDERR, because this line is a status message and its callers capture stdout as data. Measured 2026-12-24:
+# lucid-spend-report.sh read this sentence in front of wrangler's JSON and answered COULD-NOT-RUN - "Expecting
+# value: line 1 column 1" - so a working query looked like a broken one. A diagnostic that lands in the stream
+# the caller parses is the same defect as a log line that reads like a result.
+echo "toolchain: node v$have at $NODE_PATH_RESOLVED clears the $TOOL floor of $NODE_FLOOR" >&2
