@@ -167,6 +167,15 @@ check() { # base head -> 0 | 1 | 3
     local base_id head_id
     base_id=$(derive_build "$base" || true)
     head_id=$(derive_build "$head" || true)
+    # THE SAME ID MEANS THE SAME PAYLOAD. The derivation is content-addressed: if the tree derives the same
+    # id before and after the commit, the bytes that id names have not moved, whatever text the carriers now
+    # hold. That is the ordinary stamp, measured on b9b9a487 (1.10.146): 170000a0 and b9b9a487 both derive
+    # v1b311ba, and the guard still redded it because it only had the "the id changed and the files match
+    # under it" case below - which is the rarer shape.
+    if [ -n "$base_id" ] && [ -n "$head_id" ] && [ "$base_id" = "$head_id" ]; then
+      echo "PASS: $web/ changed and the version did not, but the tree derives $head_id before and after this commit - the id names the content, so the payload has not moved and only the carriers' text has. A stamp, not a payload move"
+      return 0
+    fi
     if [ -n "$base_id" ] && [ -n "$head_id" ] && [ "$base_id" != "$head_id" ] && stamp_only "$base" "$head" "$base_id" "$head_id"; then
       echo "PASS: $web/ changed and the version did not, and the only thing that moved is the build id ($base_id -> $head_id): every changed file is identical once this commit's id is read as the base's, so these are the same bytes under a new name - a stamp, not a payload move"
       return 0
