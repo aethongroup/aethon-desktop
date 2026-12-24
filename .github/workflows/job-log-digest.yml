@@ -295,12 +295,15 @@ jobs:
                 say ""
                 if [ -z "$match" ]; then
                   jobfile=$(find /tmp/logs -type f -name "${job}.txt" 2>/dev/null | head -1)
+                  if [ -z "$jobfile" ]; then
+                    jobfile=$(find /tmp/logs -type f -name "*_${job}.txt" 2>/dev/null | head -1)
+                  fi
                   if [ -n "$jobfile" ]; then
                     say "This run's archive holds one file per job, not one per step, so these rows are the whole job's log. This step's rows are inside them, but the file is not cut at the step's boundary - read the rows below as the job's, not as the step's."
                     say ""
                     print_rows "$jobfile" job
                   else
-                    say "The archive holds $files file(s) and none of them is this step by name, and no file is named \"${job}.txt\" either. Nothing is quoted in its place. The archive's own file names are listed at the end of this digest."
+                    say "The archive holds $files file(s) and none of them is this step by name, and no file is named \"${job}.txt\" or \"*_${job}.txt\" either. Nothing is quoted in its place. The archive's own file names are listed at the end of this digest."
                     say ""
                   fi
                   continue
