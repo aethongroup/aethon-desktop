@@ -260,6 +260,13 @@ check_all() {
           decl=$(blocked_entry "$lag_plat")
           if [ -n "$decl" ]; then
             since=${decl%%$'\t'*}; rest=${decl#*$'\t'}; reason=${rest%%$'\t'*}; evidence=${rest#*$'\t'}
+            # STRICTLY AFTER THE SINCE DATE, AND THAT IS AN ASSUMPTION WORTH SEEING. A release published ON
+            # the since date counts as blocked, not as the block having ended. That is right for this one:
+            # the wall started on 2026-12-22 and forge-mac's last release is dated 2026-12-22, so a >= here
+            # would have called the block stale on the day it was declared. It will be wrong for a block
+            # declared mid-day whose platform then publishes that same afternoon - that release would be
+            # read as blocked for up to a day. If a block is ever declared part-way through a day, this
+            # comparison is the line to change, and the fix is a timestamp rather than a date.
             if [ -n "$lag_pub" ] && [ "${lag_pub%%T*}" \> "$since" ]; then
               echo "STALE DECLARATION: $lag_plat is declared blocked since $since, but $lag_name published on ${lag_pub%%T*} - after the block was declared - so the block has expired and this row is a disagreement again. Remove the $lag_plat entry from tools/release/blocked-platforms.json."
               echo "DISAGREE: $p is $lag_ver on $lag_name and $lead_ver on $lead_name - one product, two numbers"
