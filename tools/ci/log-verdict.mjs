@@ -123,8 +123,14 @@ const ZERO_COUNTER = /(^|\s)0\s+(failed|failures|errors)\b|\b(failed|failures|er
 // failure that names its count, and a count nobody wrote down ("some mismatch(es)") is a failure rather
 // than a guess. The FAILURE list above is untouched: a line that says FAIL: is a failure whatever
 // numbers it carries.
+//
+// THE NOUN CAN BE THE SECOND WORD OF A COMPOUND. Measured the same evening, run 51612594910: the next shape
+// the reader met was "94 row(s) compared, 0 kept at a higher version, 5 not comparable, 0 replaced-asset
+// failure(s)", where the count is "0 replaced-asset failure(s)" - a number, a qualifier, then the noun. Read
+// as a noun with no number, it refused a clean generation for the second time in an hour, so the count form
+// allows one qualifier word before the noun.
 const COUNT_NOUNS = String.raw`mismatch|disagreement|quarantined|unfetchable|regression|failure`;
-const COUNT_WITH_NUMBER = new RegExp(String.raw`(?:^|\s)(\d+)\s+(${COUNT_NOUNS})\(([a-z]{1,3})\)`, 'gi');
+const COUNT_WITH_NUMBER = new RegExp(String.raw`(?:^|\s)(\d+)\s+(?:([A-Za-z][A-Za-z-]*)\s+)?(${COUNT_NOUNS})\(([a-z]{1,3})\)`, 'gi');
 const COUNT_NO_NUMBER = new RegExp(String.raw`(?:^|[^A-Za-z0-9])(?:${COUNT_NOUNS})\([a-z]{1,3}\)`, 'i');
 
 // Read every count form in the log once. What comes back is what the reader needs to answer with a
@@ -137,10 +143,10 @@ function countForms(lines) {
   for (const line of lines) {
     let number = null;
     let noun = null;
-    const without = line.replace(COUNT_WITH_NUMBER, (_m, num, word, suffix) => {
+    const without = line.replace(COUNT_WITH_NUMBER, (_m, num, qualifier, word, suffix) => {
       if (number === null && Number(num) > 0) {
         number = Number(num);
-        noun = `${word}(${suffix})`;
+        noun = `${qualifier ? `${qualifier} ` : ''}${word}(${suffix})`;
       }
       return ' ';
     });

@@ -196,6 +196,25 @@ export const fixtures = [
     line: 'some mismatch(es)',
   },
   {
+    name: '20. a zero count whose noun carries a qualifier',
+    // Measured 2026-12-24, run 51612594910: the second shape the reader met in an hour, and the second time
+    // a clean generation was refused. "0 replaced-asset failure(s)" is a count of zero, not a noun with no
+    // number, and the qualifier before the noun must not hide the number from the reader.
+    log: [
+      'previous feed https://datum-dl.pages.dev/versions.json: 94 row(s) compared, 0 kept at a higher version, 5 not comparable, 0 replaced-asset failure(s)',
+    ].join('\n'),
+    exitCode: 0,
+    expect: PASS,
+    line: null,
+  },
+  {
+    name: '21. the same qualifier with a count above zero',
+    log: ['previous feed: 94 row(s) compared, 2 replaced-asset failure(s)'].join('\n'),
+    exitCode: 0,
+    expect: FAILED,
+    line: '2 replaced-asset failure(s)',
+  },
+  {
     name: '15. the exit code recorded only inside the log',
     // When the step's exit code is not passed in, a log that records it is still evidence.
     log: ['[test] running', 'Process completed with exit code 1'].join('\n'),
