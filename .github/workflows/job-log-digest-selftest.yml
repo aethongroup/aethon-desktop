@@ -1,0 +1,157 @@
+name: Job log digest self-test
+
+# Runs the digest's own script - extracted from job-log-digest.yml, not a copy -
+# against fixtures, under bash -e, with stubbed gh and curl. Four cases, each one a
+# way the digest has been wrong or could be:
+#
+#   1. a per-step archive: the failing step is quoted
+#   2. a job-level archive whose job name contains spaces: the job's rows are quoted,
+#      and the digest says they are the job's and not a step's
+#   3. a filter that names no file but matches a line: that line is quoted
+#   4. a zero-byte log: the digest says the log could not be read, quotes nothing,
+#      and fails
+#
+# The fixtures exist because of real failures: case 2 covers the archive shape that
+# made three device digests rowless, and case 3 covers the word-split loop that made
+# a filter search nothing and report "not in the run" while the line was in the file.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/job-log-digest.yml
+      - .github/workflows/job-log-digest-selftest.yml
+
+permissions:
+  contents: read
+
+jobs:
+  selftest:
+    name: Four fixtures against the digest's own script
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Extract the digest script from the workflow
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import yaml
+          wf = yaml.safe_load(open('.github/workflows/job-log-digest.yml'))
+          script = wf['jobs']['digest']['steps'][0]['run']
+          open('/tmp/digest.sh', 'w').write(script)
+          print('extracted %d line(s) from the digest workflow' % len(script.splitlines()))
+          PY
+          bash -n /tmp/digest.sh
+
+      - name: Build the fixtures and the stubs
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import zipfile, json, os
+          os.makedirs('/tmp/fx', exist_ok=True)
+
+          step = 'device/10_Install over the existing build, open cold, one room, full screen, same room, credit line.txt'
+          rows = [
+            '2026-12-24T00:36:01.0Z === 1. install over the existing build, and read versionCode/versionName',
+            '2026-12-24T00:36:02.0Z   before: versionCode=20714 versionName=2.7.14',
+            '2026-12-24T00:36:03.0Z   after: versionCode=20714 versionName=2.7.14',
+            '2026-12-24T00:36:04.0Z FAIL: the installed build is versionCode 20714, not the 10667 this pass was asked for',
+          ]
+          with zipfile.ZipFile('/tmp/fx/perstep.zip', 'w') as z:
+              z.writestr(step, '\n'.join(rows) + '\n')
+              z.writestr('device/9_Run emulator.txt', '2026-12-24T00:35:00.0Z booted\n')
+
+          # A job-level archive whose job name has spaces, as every job in this repo does.
+          job = 'Fill one slice, and say what it spent'
+          jrows = []
+          for i in range(1, 301):
+              if i == 200:
+                  jrows.append('2026-12-24T04:41:00.0Z STOPPED after one attempt in eu: the door refused (http 429 product_cap_reached).')
+              elif i == 201:
+                  jrows.append('2026-12-24T04:41:01.0Z refused (product_cap_reached): this product own cap for the period is reached')
+              else:
+                  jrows.append('2026-12-24T04:39:00.0Z noise line %d' % i)
+          with zipfile.ZipFile('/tmp/fx/jobleveL.zip', 'w') as z:
+              z.writestr('0_%s.txt' % job, '\n'.join(jrows) + '\n')
+              z.writestr('%s/system.txt' % job, '2026-12-24T04:38:00.0Z hello\n')
+
+          json.dump({"name": "Fixture workflow", "path": ".github/workflows/fixture.yml",
+                     "head_sha": "0123456789abcdef0123456789abcdef01234567", "head_branch": "main",
+                     "status": "completed", "conclusion": "failure", "run_attempt": 1,
+                     "html_url": "https://github.com/o/r/actions/runs/1"},
+                    open('/tmp/fx/run.json', 'w'))
+          json.dump({"total_count": 1, "jobs": [{"id": 159000000000, "name": "device", "conclusion": "failure",
+                     "steps": [{"number": 10,
+                                "name": "Install over the existing build, open cold, one room, full screen, same room, credit line",
+                                "conclusion": "failure"}]}]},
+                    open('/tmp/fx/jobs-device.json', 'w'))
+          # The job-level fixture must be asked about by the job name the archive actually
+          # carries, or the test would pass for the wrong reason.
+          json.dump({"total_count": 1, "jobs": [{"id": 159000000001, "name": job, "conclusion": "failure",
+                     "steps": [{"number": 10, "name": "Fill", "conclusion": "failure"}]}]},
+                    open('/tmp/fx/jobs-fill.json', 'w'))
+          print('fixtures built')
+          PY
+
+          mkdir -p /tmp/fx/bin
+          cat > /tmp/fx/bin/gh <<'SH'
+          #!/bin/bash
+          case "$1 $2" in
+            "api "*runs/*jobs*) cat "${JOBS_FILE:-/tmp/fx/jobs-device.json}" ;;
+            "api "*runs/*) cat /tmp/fx/run.json ;;
+            "issue create")
+               while [ $# -gt 0 ]; do case "$1" in --title) T="$2"; shift 2;; --body-file) B="$2"; shift 2;; *) shift;; esac; done
+               cp "$B" /tmp/fx/out.md; echo "issue: $T" ;;
+            *) echo "stub gh unhandled: $*" >&2; exit 1 ;;
+          esac
+          SH
+          cat > /tmp/fx/bin/curl <<'SH'
+          #!/bin/bash
+          hdr=""; out=""
+          while [ $# -gt 0 ]; do case "$1" in -D) hdr="$2"; shift 2;; -o) out="$2"; shift 2;; -H|--header) shift 2;; -w) shift 2;; *) shift;; esac; done
+          if [ "$hdr" = "/tmp/loghdr.txt" ]; then
+            printf 'HTTP/2 302\r\nlocation: https://blob.example/x\r\n' > "$hdr"; echo 302
+          elif [ "${FIXTURE_MODE:-ok}" = "empty" ]; then
+            : > "$out"; printf 'HTTP/2 200\r\n' > "$hdr"; echo 200
+          else
+            cp "${FIXTURE_ZIP:?}" "$out"; printf 'HTTP/2 200\r\n' > "$hdr"; echo 200
+          fi
+          SH
+          chmod +x /tmp/fx/bin/gh /tmp/fx/bin/curl
+
+      - name: Case 1 - per-step archive quotes the failing step
+        run: |
+          set -euo pipefail
+          FIXTURE_ZIP=/tmp/fx/perstep.zip PATH=/tmp/fx/bin:$PATH REPO=o/r RUN_ID=1 STEP_FILTER="" MAX_LINES=200 GH_TOKEN=x bash -e /tmp/digest.sh
+          grep -q 'FAIL: the installed build is versionCode 20714' /tmp/fx/out.md
+          echo "case 1: the step's rows are quoted"
+
+      - name: Case 2 - job-level archive with spaces in the job name
+        run: |
+          set -euo pipefail
+          FIXTURE_ZIP=/tmp/fx/jobleveL.zip JOBS_FILE=/tmp/fx/jobs-fill.json PATH=/tmp/fx/bin:$PATH REPO=o/r RUN_ID=1 STEP_FILTER="" MAX_LINES=200 GH_TOKEN=x bash -e /tmp/digest.sh
+          grep -q "whole job's log" /tmp/fx/out.md
+          grep -q 'job file(s) the search looked at: 2' /tmp/fx/out.md
+          echo "case 2: the job's rows are quoted and named as the job's"
+
+      - name: Case 3 - a filter that matches a line, not a file name
+        run: |
+          set -euo pipefail
+          FIXTURE_ZIP=/tmp/fx/jobleveL.zip PATH=/tmp/fx/bin:$PATH REPO=o/r RUN_ID=1 STEP_FILTER="refused" MAX_LINES=200 GH_TOKEN=x bash -e /tmp/digest.sh
+          grep -q 'STOPPED after one attempt in eu: the door refused' /tmp/fx/out.md
+          grep -q 'job file(s) the search looked at: 2' /tmp/fx/out.md
+          echo "case 3: the matching line is quoted with its line number"
+
+      - name: Case 4 - a zero-byte log is a failed read, not an empty step
+        run: |
+          set -euo pipefail
+          set +e
+          FIXTURE_MODE=empty PATH=/tmp/fx/bin:$PATH REPO=o/r RUN_ID=1 STEP_FILTER="" MAX_LINES=200 GH_TOKEN=x bash -e /tmp/digest.sh
+          rc=$?
+          set -e
+          [ "$rc" -eq 1 ] || { echo "::error::case 4: expected exit 1 on a zero-byte log, got $rc"; exit 1; }
+          grep -q 'The log could not be read' /tmp/fx/out.md
+          grep -q 'zero bytes received, which is an empty body and not an empty step' /tmp/fx/out.md
+          echo "case 4: a zero-byte log says so and fails"
