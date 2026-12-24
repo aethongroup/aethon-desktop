@@ -4370,575 +4370,717 @@ window.CONTENT_ITEMS = {
    },
    {
     "ar": "(الصفحات الفاضية) بتيجي من خلايا فيها مسافات بعيدة، وامسحها.",
-    "en": "Blank pages come from distant cells holding spaces; clear them."
+    "en": "Blank pages come from distant cells holding spaces; clear them.",
+    "plain": "الصفحات الفاضية بتيجي من خلايا فيها مسافات بعيدة، فامسحها والطباعة ترجع طبيعية.",
    },
    {
     "ar": "(الخلايا الفاضية) بتمدد الطباعة، و(مسح الكل) بيمنعها.",
-    "en": "Empty-looking cells stretch the print; Clear All stops it."
+    "en": "Empty-looking cells stretch the print; Clear All stops it.",
+    "plain": "الخلايا الفاضية بتمدد منطقة الطباعة، ومسح الكل بيمنع الصفحات الزيادة.",
    },
    {
     "ar": "(الأعمدة المخفية) بتطبع مخفية في بعض الإعدادات، فاتأكد.",
-    "en": "Hidden columns can still print in some settings, so check."
+    "en": "Hidden columns can still print in some settings, so check.",
+    "plain": "الأعمدة المخفية ممكن تتطبع في بعض الإعدادات، فاتأكد قبل ما تسلم الورق.",
    },
    {
     "ar": "(الورق) A4 هو المتعارف في مصر، وLetter في أمريكا.",
-    "en": "A4 is usual in Egypt and Letter in the US."
+    "en": "A4 is usual in Egypt and Letter in the US.",
+    "plain": "ورق A4 هو المتعارف عليه في مصر، وLetter في أمريكا، واختيار الغلط بيقطع الهوامش.",
    },
    {
     "ar": "(الاتجاه) أفقي للجداول الواسعة.",
-    "en": "Landscape suits wide tables."
+    "en": "Landscape suits wide tables.",
+    "plain": "لو الجدول أعرض من الطول، خلي اتجاه الصفحة أفقي عشان الأعمدة تدخل.",
    },
    {
     "ar": "(التكرار) للعناوين في الطباعة ضروري للجداول الطويلة.",
-    "en": "Repeating headers is essential for long tables on paper."
+    "en": "Repeating headers is essential for long tables on paper.",
+    "plain": "تكرار العناوين في الطباعة ضروري للجداول الطويلة، وإلا الصفحة التانية تبقى بلا معنى.",
    },
    {
     "ar": "(الملف) النهائي بيتحفظ باسم فيه التاريخ والموضوع.",
-    "en": "The final file is saved with the date and subject in its name."
+    "en": "The final file is saved with the date and subject in its name.",
+    "plain": "اسم الملف النهائي بيتحط فيه التاريخ والموضوع، فتعرف النسخة الصح بعد شهور.",
    },
    {
     "ar": "(المراجعة) على الورق بتكشف أخطاء الأرقام أسرع.",
-    "en": "A paper review catches number errors faster."
+    "en": "A paper review catches number errors faster.",
+    "plain": "المراجعة على الورق بتكشف أخطاء الأرقام أسرع من الشاشة، لأن عينك بتقرا السطر كله.",
    },
    {
     "ar": "(المعادلات) بتتوثق بتعليق يشرح الغرض منها.",
-    "en": "Formulas are documented with a comment explaining their purpose."
+    "en": "Formulas are documented with a comment explaining their purpose.",
+    "plain": "كل معادلة معقدة بتتوثق بتعليق بيشرح الغرض منها، فمش محتاج تفكها بعدين.",
    },
    {
     "ar": "(الأعمدة المساعدة) بتتشال بعد التأكد من النتيجة.",
-    "en": "Helper columns are removed once the result is verified."
+    "en": "Helper columns are removed once the result is verified.",
+    "plain": "الأعمدة المساعدة بتتشال بعد التأكد من النتيجة، عشان الشيت يفضل مفهوم.",
    },
    {
     "ar": "(النسخة) النهائية بتتقفل بكلمة سر عشان محدش يعدل.",
-    "en": "The final copy is locked with a password so nobody edits it."
+    "en": "The final copy is locked with a password so nobody edits it.",
+    "plain": "النسخة النهائية بتتقفل بكلمة سر عشان محدش يعدل رقم وانت مش واخد بالك.",
    },
    {
     "ar": "(التسليم) بيشمل ملف البيانات وملف التقارير.",
-    "en": "Handover includes the data file and the report file."
+    "en": "Handover includes the data file and the report file.",
+    "plain": "التسليم بيشمل ملف البيانات وملف التقارير، لأن حد ممكن يحتاج الأرقام الخام.",
    },
    {
     "ar": "(المصنف) اللي فيه شيتات كتير بيتوثق بشيت فهرس.",
-    "en": "A workbook with many sheets gets an index sheet."
+    "en": "A workbook with many sheets gets an index sheet.",
+    "plain": "المصنف اللي فيه شيتات كتير بيتوثق بشيت فهرس بيقول كل شيت فيه إيه.",
    },
    {
     "ar": "(أسماء الشيتات) بتتوضح بالغرض مش برقم.",
-    "en": "Sheet names state the purpose, not a number."
+    "en": "Sheet names state the purpose, not a number.",
+    "plain": "أسماء الشيتات بتتوضح بالغرض مش برقم، لأن شيت 3 مش بيقول حاجة.",
    },
    {
     "ar": "(الألوان) في التبويبات بتساعد في التنقل.",
-    "en": "Colour on the sheet tabs helps navigation."
+    "en": "Colour on the sheet tabs helps navigation.",
+    "plain": "ألوان التبويبات بتساعد في التنقل، زي أحمر للشيتات المهمة وأزرق للأرشيف.",
    },
    {
     "ar": "(التجميع) في التبويبات بيعمل مجموعة قابلة للطي.",
-    "en": "Grouping sheet tabs makes a collapsible set."
+    "en": "Grouping sheet tabs makes a collapsible set.",
+    "plain": "التجميع في التبويبات بيعمل مجموعة قابلة للطي، فتشوف الشيتات اللي بتشتغل عليها بس.",
    },
    {
     "ar": "(النوافذ) المتعددة بتسمح بمقارنة شيتين.",
-    "en": "Several windows let you compare two sheets."
+    "en": "Several windows let you compare two sheets.",
+    "plain": "فتح نافذتين بيخليك تقارن شيتين جنب بعض بدل ما تنقل بينهم.",
    },
    {
     "ar": "(عرض الصفحات) بيفيد في مراجعة الشكل قبل الطباعة.",
-    "en": "Page Layout view helps check the look before printing."
+    "en": "Page Layout view helps check the look before printing.",
+    "plain": "عرض الصفحات بيفيد في مراجعة الشكل قبل الطباعة، فتشوف الصفحات كلها مرة واحدة.",
    },
    {
     "ar": "(الرسم) الواحد أوضح من عشرة في التقرير.",
-    "en": "One chart reads clearer than ten in a report."
+    "en": "One chart reads clearer than ten in a report.",
+    "plain": "الرسم الواحد الواضح أنفع من عشرة، والتقرير بيتقري بالأرقام مش بالرسوم.",
    },
    {
     "ar": "(الألوان) في التقرير بتعني معنى واحد ثابت.",
-    "en": "Colours in a report keep one fixed meaning."
+    "en": "Colours in a report keep one fixed meaning.",
+    "plain": "لما تحدد لون لمعنى، خليه ثابت في التقرير كله، أحمر يعني متأخر في كل صفحة.",
    },
    {
     "ar": "(الوحدات) لازم تكون مكتوبة في العنوان أو الترويسة.",
-    "en": "Units belong in the title or the header."
+    "en": "Units belong in the title or the header.",
+    "plain": "الوحدات لازم تتكتب في العنوان، لأن رقم 500 من غير جنيه أو كيلو ملهوش معنى.",
    },
    {
     "ar": "(الأرقام) بتتقرب لخانتين عشريتين في التقرير.",
-    "en": "Report figures round to two decimals."
+    "en": "Report figures round to two decimals.",
+    "plain": "الأرقام في التقرير بتتقرب لخانتين عشريتين، عشان الجدول يبقى مقروء.",
    },
    {
     "ar": "(المصدر) بيتكتب تحت الجدول.",
-    "en": "The source goes under the table."
+    "en": "The source goes under the table.",
+    "plain": "المصدر بيتكتب تحت الجدول، فالقارئ يعرف الأرقام جاية منين.",
    },
    {
     "ar": "(التاريخ) على التقرير ضروري لمعرفة الحداثة.",
-    "en": "The date on a report is essential to know how current it is."
+    "en": "The date on a report is essential to know how current it is.",
+    "plain": "تاريخ التقرير ضروري، لأن رقم من الشهر اللي فات مش زي رقم النهاردة.",
    },
    {
     "ar": "(المراجعة) من شخص تاني قبل التسليم بتكشف الأخطاء.",
-    "en": "A second reader before handover catches the mistakes."
+    "en": "A second reader before handover catches the mistakes.",
+    "plain": "مراجعة شخص تاني قبل التسليم بتكشف الأخطاء اللي انت متعوّد عليها.",
    },
    {
     "ar": "(النسخة) الاحتياطية على سحابة أو فلاشة.",
-    "en": "A backup copy goes to cloud storage or a stick."
+    "en": "A backup copy goes to cloud storage or a stick.",
+    "plain": "النسخة الاحتياطية على سحابة أو فلاشة بتحمي الشغل لو الجهاز باظ.",
    }
   ],
   "discipline": [
    {
     "ar": "(العمود) بيعرض قيمته بعنوان واضح، والوحدة في العنوان.",
-    "en": "A column shows one value with a clear header, and the unit in the header."
+    "en": "A column shows one value with a clear header, and the unit in the header.",
+    "plain": "كل عمود بيعرض قيمة واحدة بعنوان واضح، والوحدة بتتكتب في العنوان نفسه.",
    },
    {
     "ar": "(الصف) للعنصر الواحد، والعمود للحقل الواحد، وده أساس الجدول الصح.",
-    "en": "A row is one record and a column one field; that is the basis of a sound table."
+    "en": "A row is one record and a column one field; that is the basis of a sound table.",
+    "plain": "الصف للعنصر الواحد والعمود للحقل الواحد، وده أساس الجدول اللي بيتفلتر ويتفرز.",
    },
    {
     "ar": "(الجدول) لازم يبقى مستطيل كامل من غير صفوف أو أعمدة فاضية.",
-    "en": "A table is a complete rectangle with no blank rows or columns."
+    "en": "A table is a complete rectangle with no blank rows or columns.",
+    "plain": "الجدول لازم يبقى مستطيل كامل، صفوف وأعمدة فاضية بتكسر الفرز والمحوري.",
    },
    {
     "ar": "(العنوان) في صف واحد بس، والدمج مش مستحسن فوق البيانات.",
-    "en": "One header row only, and merged cells above data are a bad idea."
+    "en": "One header row only, and merged cells above data are a bad idea.",
+    "plain": "العنوان في صف واحد بس، والدمج فوق البيانات بيلخبط الفرز والفلتر.",
    },
    {
     "ar": "(البيانات) بتبدأ من صف واحد تحت العنوان على طول.",
-    "en": "Data starts on the row directly under the header."
+    "en": "Data starts on the row directly under the header.",
+    "plain": "البيانات بتبدأ من صف واحد تحت العنوان على طول، من غير صفوف فاضية في النص.",
    },
    {
     "ar": "(الخلايا المدمجة) في البيانات بتمنع الفرز والفلتر.",
-    "en": "Merged cells in data block sorting and filtering."
+    "en": "Merged cells in data block sorting and filtering.",
+    "plain": "الخلايا المدمجة في البيانات بتمنع الفرز والفلتر، فخليها للعناوين بس.",
    },
    {
     "ar": "(التنسيق) بيتطبق على العمود كله مش على خلية واحدة.",
-    "en": "Formatting applies to the whole column, not one cell."
+    "en": "Formatting applies to the whole column, not one cell.",
+    "plain": "التنسيق بيتطبق على العمود كله مش على خلية واحدة، وإلا الشكل يبقى متقطع.",
    },
    {
     "ar": "(الأرقام) بتتنسق بفاصل الآلاف عشان تتقري.",
-    "en": "Numbers take a thousands separator so they can be read."
+    "en": "Numbers take a thousands separator so they can be read.",
+    "plain": "فاصل الآلاف بيخلي الرقم الطويل يتقري بسرعة، زي 1,250,000.",
    },
    {
     "ar": "(التاريخ) بتنسيق واحد في العمود كله.",
-    "en": "Dates use one format down the column."
+    "en": "Dates use one format down the column.",
+    "plain": "التاريخ بتنسيق واحد في العمود، لأن خلط الأشكال بيلخبط الفرز.",
    },
    {
     "ar": "(النصوص) بتتظبط على اليمين لو عربي، والرقم على الشمال أو اليمين حسب الإعداد.",
-    "en": "Text aligns right in Arabic, and numbers follow the sheet's direction setting."
+    "en": "Text aligns right in Arabic, and numbers follow the sheet's direction setting.",
+    "plain": "النصوص العربية بتتظبط على اليمين، والأرقام حسب الإعداد، فالشكل يبقى متسق.",
    },
    {
     "ar": "(العناوين) بتتنسق بغامق وخلفية مختلفة عن البيانات.",
-    "en": "Headers are bold with a different fill from the data."
+    "en": "Headers are bold with a different fill from the data.",
+    "plain": "العناوين بغامق وخلفية مختلفة، فبتفرق عن البيانات من نظرة.",
    },
    {
     "ar": "(الصفوف) بتتبادل الألوان لو الجدول طويل، وده بيسهل القراءة.",
-    "en": "Alternating row colour helps on a long table."
+    "en": "Alternating row colour helps on a long table.",
+    "plain": "تبادل ألوان الصفوف بيسهل القراءة في الجداول الطويلة، ومش زخرفة.",
    },
    {
     "ar": "(الحدود) بتفصل الجدول عن باقي الشيت.",
-    "en": "Borders separate the table from the rest of the sheet."
+    "en": "Borders separate the table from the rest of the sheet.",
+    "plain": "الحدود بتفصل الجدول عن باقي الشيت، فالقارئ يعرف الجدول بيبدأ وينتهي فين.",
    },
    {
     "ar": "(التجميد) للعنوان بيمنع اللخبطة وانت بتنزل.",
-    "en": "Freezing the header stops confusion as you scroll."
+    "en": "Freezing the header stops confusion as you scroll.",
+    "plain": "تجميد صف العنوان بيمنع اللخبطة وانت بتنزل في البيانات الطويلة.",
    },
    {
     "ar": "(الفلتر) في العنوان بيسهل الوصول لصف معين.",
-    "en": "A filter on the header makes one row easy to reach."
+    "en": "A filter on the header makes one row easy to reach.",
+    "plain": "الفلتر على العنوان بيخليك توصل لصف معين بضغطة بدل ما تدور.",
    },
    {
     "ar": "(الفرز) بيتأكد قبل تطبيقه لأنه بيغير ترتيب الصفوف.",
-    "en": "Sorting deserves a check first because it reorders the rows."
+    "en": "Sorting deserves a check first because it reorders the rows.",
+    "plain": "الفرز بيغير ترتيب الصفوف، فاتأكد إن الصفوف كلها محددة مع بعض قبل ما تطبقه.",
    },
    {
     "ar": "(الفرز) على عمود واحد بس لو مش متأكد من العلاقات.",
-    "en": "Sort on one column only unless you are sure of the relationships."
+    "en": "Sort on one column only unless you are sure of the relationships.",
+    "plain": "لو مش متأكد من العلاقات بين الأعمدة، افرز على عمود واحد بس.",
    },
    {
     "ar": "(النسخ) قبل الفرز بيحمي من الترتيب الغلط.",
-    "en": "A copy before sorting protects against the wrong order."
+    "en": "A copy before sorting protects against the wrong order.",
+    "plain": "خد نسخة قبل الفرز، لأنه أسهل من إنك ترجع الترتيب القديم بالإيد.",
    },
    {
     "ar": "(التكرار) بيتشال بـ (إزالة التكرارات) أو بيتكشف بـ COUNTIF.",
-    "en": "Duplicates are removed with Remove Duplicates or found with COUNTIF."
+    "en": "Duplicates are removed with Remove Duplicates or found with COUNTIF.",
+    "plain": "التكرار بيتشال بإزالة التكرارات أو بيتكشف بـ COUNTIF أكبر من 1.",
    },
    {
     "ar": "(القيم الشاذة) بتتكشف بالرسم أو بالانحراف المعياري.",
-    "en": "Outliers show up in a chart or by the standard deviation."
+    "en": "Outliers show up in a chart or by the standard deviation.",
+    "plain": "القيم الشاذة بتتكشف بالرسم أو بالانحراف المعياري، لأنها بتضلل المتوسط.",
    },
    {
     "ar": "(الفجوات) في البيانات بتتكشف بالفلتر على (فارغ).",
-    "en": "Gaps in data are found by filtering for blanks."
+    "en": "Gaps in data are found by filtering for blanks.",
+    "plain": "الفجوات في البيانات بتتكشف بفلتر على فارغ، وبعدها تقرر تكملها ولا تسيبها.",
    },
    {
     "ar": "(التحقق) من المدخلات بيوفر وقت التصحيح.",
-    "en": "Validating the input saves correction time later."
+    "en": "Validating the input saves correction time later.",
+    "plain": "التحقق من المدخلات بيوفر وقت التصحيح، لأن الغلط بيتمنع من الأول.",
    },
    {
     "ar": "(القوائم) المنسدلة بتمنع الأخطاء في الأسماء.",
-    "en": "Drop-down lists stop names being typed wrongly."
+    "en": "Drop-down lists stop names being typed wrongly.",
+    "plain": "القوايم المنسدلة بتمنع الأخطاء في الأسماء، فمفيش أحمد وأحمد تانيين.",
    },
    {
     "ar": "(الأسماء) بتتوحد في جدول مرجعي وبتتنادى بـ VLOOKUP.",
-    "en": "Names are kept in one reference table and looked up."
+    "en": "Names are kept in one reference table and looked up.",
+    "plain": "الأسماء بتتوحد في جدول مرجعي وبتتنادى بـ VLOOKUP، فالتقرير يطلع بأسماء واحدة.",
    },
    {
     "ar": "(المراجع) بين الشيتات بتتوثق في شيت فهرس.",
-    "en": "References between sheets are documented on an index sheet."
+    "en": "References between sheets are documented on an index sheet.",
+    "plain": "المراجع بين الشيتات بتتوثق في شيت فهرس، فتعرف كل رقم جاي منين.",
    },
    {
     "ar": "(الألوان) في التنسيق الشرطي بتوضح الحالة: أحمر متأخر، أخضر مكتمل.",
-    "en": "Conditional colours show status: red late, green done."
+    "en": "Conditional colours show status: red late, green done.",
+    "plain": "التنسيق الشرطي بيوضح الحالة بلون: أحمر متأخر وأخضر مكتمل، والقراءة تبقى أسرع.",
    },
    {
     "ar": "(التنسيق الشرطي) على صف كامل بمعادلة على عمود واحد.",
-    "en": "A whole row can be coloured from a formula on one column."
+    "en": "A whole row can be coloured from a formula on one column.",
+    "plain": "تلوين صف كامل بمعادلة على عمود واحد بيمشي على الصف كله، وده أوضح من خلية واحدة.",
    },
    {
     "ar": "(الطباعة) بتحتاج منطقة محددة وعناوين متكررة.",
-    "en": "Printing needs a set area and repeated headers."
+    "en": "Printing needs a set area and repeated headers.",
+    "plain": "الطباعة محتاجة منطقة محددة وعناوين متكررة، وإلا الصفحات تطلع ناقصة.",
    },
    {
     "ar": "(المراجعة) بالعين على الورق بتكشف الأخطاء أسرع.",
-    "en": "A paper review catches mistakes faster."
+    "en": "A paper review catches mistakes faster.",
+    "plain": "المراجعة بالعين على الورق بتكشف الأخطاء أسرع، لأن الشاشة بتخلي عينك تعدي.",
    },
    {
     "ar": "(التوثيق) في شيت منفصل بيشرح كل عمود ومصدره.",
-    "en": "A separate sheet documents each column and where it came from."
+    "en": "A separate sheet documents each column and where it came from.",
+    "plain": "شيت توثيق منفصل بيشرح كل عمود ومصدره، وده بينفع لما حد تاني يفتح الملف.",
    },
    {
     "ar": "(النسخة) النهائية بتتقفل ومتتعدلش.",
-    "en": "The final copy is locked and not edited."
+    "en": "The final copy is locked and not edited.",
+    "plain": "النسخة النهائية بتتقفل ومتتعدلش، فأي تعديل بعدها يبقى نسخة جديدة.",
    },
    {
     "ar": "(الأرشفة) باسم وتاريخ في مجلد منظم.",
-    "en": "Archiving uses a name and a date in an organised folder."
+    "en": "Archiving uses a name and a date in an organised folder.",
+    "plain": "الأرشفة باسم وتاريخ في مجلد منظم بتخلي الرجوع للشغل القديم سهل.",
    },
    {
     "ar": "(الملف) بيتحفظ على السحابة كنسخة احتياطية.",
-    "en": "The file is saved to the cloud as a backup."
+    "en": "The file is saved to the cloud as a backup.",
+    "plain": "الملف بيتحفظ على السحابة كنسخة احتياطية، فلو الجهاز باظ الشغل موجود.",
    },
    {
     "ar": "(المشاركة) بصلاحية قراءة للتقارير وكتابة للبيانات.",
-    "en": "Sharing gives read access to reports and write access to data."
+    "en": "Sharing gives read access to reports and write access to data.",
+    "plain": "المشاركة بصلاحية قراءة للتقارير وكتابة للبيانات، فمحدش يعدل تقرير بالغلط.",
    },
    {
     "ar": "(التحديث) من المصدر بيتم قبل أي تقرير.",
-    "en": "Refresh from the source before any report."
+    "en": "Refresh from the source before any report.",
+    "plain": "قبل أي تقرير، التحديث من المصدر بيتم الأول، وإلا الأرقام قديمة.",
    },
    {
     "ar": "(الأرقام) في التقرير بتتراجع مع المصدر.",
-    "en": "Report figures are checked against the source."
+    "en": "Report figures are checked against the source.",
+    "plain": "الأرقام في التقرير بتتراجع مع المصدر، لأن رقم واحد غلط بيلغي الثقة في التقرير كله.",
    },
    {
     "ar": "(الفرق) بين الخطتين بيتحسب بمعادلة واضحة.",
-    "en": "The difference between two plans is a clear formula."
+    "en": "The difference between two plans is a clear formula.",
+    "plain": "الفرق بين الخطتين بيتحسب بمعادلة واضحة، فمش محتاج تحسبه بإيدك.",
    },
    {
     "ar": "(السيناريوهات) بتتحسب في أعمدة منفصلة عشان المقارنة.",
-    "en": "Scenarios sit in separate columns for comparison."
+    "en": "Scenarios sit in separate columns for comparison.",
+    "plain": "السيناريوهات بتتحسب في أعمدة منفصلة عشان تقارنها جنب بعض.",
    },
    {
     "ar": "(الحساسية) بتتحسب بتغيير قيمة واحدة ومشاهدة الأثر.",
-    "en": "Sensitivity is tested by changing one value and watching the effect."
+    "en": "Sensitivity is tested by changing one value and watching the effect.",
+    "plain": "الحساسية بتتحسب بتغيير قيمة واحدة ومشاهدة الأثر على النتيجة.",
    },
    {
     "ar": "(التحقق) من الإجمالي بمجموع الأجزاء.",
-    "en": "Check the total against the sum of the parts."
+    "en": "Check the total against the sum of the parts.",
+    "plain": "التحقق من الإجمالي بمجموع الأجزاء بيمسك الغلط قبل ما التقرير يطلع.",
    },
    {
     "ar": "(الفروق) الصغيرة في التقريب بتتجمع، فاستخدم ROUND قبل الجمع.",
-    "en": "Small rounding differences accumulate, so ROUND before summing."
+    "en": "Small rounding differences accumulate, so ROUND before summing.",
+    "plain": "الفروق الصغيرة في التقريب بتتجمع، فاستخدم ROUND قبل الجمع عشان المجموع يطابق.",
    },
    {
     "ar": "(المعادلة) الواحدة أسهل في المراجعة من عشرة أعمدة.",
-    "en": "One clear formula is easier to review than ten columns."
+    "en": "One clear formula is easier to review than ten columns.",
+    "plain": "معادلة واحدة واضحة أسهل في المراجعة من عشرة أعمدة متشابكة.",
    },
    {
     "ar": "(الأعمدة المساعدة) بتتحط على جنب وبتتشال بعد المراجعة.",
-    "en": "Helper columns sit to one side and come out after review."
+    "en": "Helper columns sit to one side and come out after review.",
+    "plain": "الأعمدة المساعدة بتتحط على جنب وبتتشال بعد المراجعة، فالشيت يفضل نضيف.",
    },
    {
     "ar": "(الأخطاء) بتتكشف بـ (تقييم المعادلة) و(تدقيق المعادلات).",
-    "en": "Errors are found with Evaluate Formula and Trace Precedents."
+    "en": "Errors are found with Evaluate Formula and Trace Precedents.",
+    "plain": "الأخطاء بتتكشف بتقييم المعادلة وتدقيق المعادلات، لأن التتبع بالعين بيضيع.",
    },
    {
     "ar": "(المراجع) المكسورة بتطلع #REF!، وبتصلح بالبحث عن المصدر.",
-    "en": "#REF! means a broken reference, fixed by finding the source."
+    "en": "#REF! means a broken reference, fixed by finding the source.",
+    "plain": "المراجع المكسورة بتطلع #REF!، وبتصلح بالبحث عن المصدر الأصلي.",
    },
    {
     "ar": "(الصيغ) بتبان بـ Ctrl+` قبل التسليم.",
-    "en": "Formulas are shown with Ctrl+` before handover."
+    "en": "Formulas are shown with Ctrl+` before handover.",
+    "plain": "Ctrl+` بيوري كل الصيغ، وده أسرع مراجعة قبل التسليم.",
    },
    {
     "ar": "(الحماية) بتمنع التعديل الغلط في التقارير النهائية.",
-    "en": "Protection prevents wrong edits on final reports."
+    "en": "Protection prevents wrong edits on final reports.",
+    "plain": "الحماية بتمنع التعديل الغلط في التقارير النهائية، وده أرخص من تصحيح رقم بعد التسليم.",
    },
    {
     "ar": "(التوقيع) أو الختم على التقرير المطبوع حسب سياسة المركز.",
-    "en": "The printed report carries a signature or stamp per the centre's policy."
+    "en": "The printed report carries a signature or stamp per the centre's policy.",
+    "plain": "التوقيع أو الختم على التقرير المطبوع بيتحط حسب سياسة المركز.",
    },
    {
     "ar": "(التسليم) بيشمل الملف والنسخة المطبوعة لو مطلوب.",
-    "en": "Handover includes the file and a printed copy when asked."
+    "en": "Handover includes the file and a printed copy when asked.",
+    "plain": "التسليم بيشمل الملف والنسخة المطبوعة لو مطلوب، فاسأل قبل ما تسلم.",
    },
    {
     "ar": "(الاسم) الواضح للملف بيسهل الرجوع له بعد شهور.",
-    "en": "A clear file name makes it findable months later."
+    "en": "A clear file name makes it findable months later.",
+    "plain": "الاسم الواضح للملف بيسهل الرجوع له بعد شهور، والاسم الغامض بيخليك تفتح كل ملف.",
    },
    {
     "ar": "(النسخة) الورقية بتتراجع قبل التوقيع.",
-    "en": "The paper copy is checked before signing."
+    "en": "The paper copy is checked before signing.",
+    "plain": "النسخة الورقية بتتراجع قبل التوقيع، لأن التوقيع معناه إنك وافقت.",
    },
    {
     "ar": "(التاريخ) على الملف والطبعة لازم يتطابقوا.",
-    "en": "The date on the file and the print must match."
+    "en": "The date on the file and the print must match.",
+    "plain": "التاريخ على الملف والطبعة لازم يتطابقوا، وإلا يبقى فيه نسختين في السوق.",
    },
    {
     "ar": "(المسودة) بتتميز بوضوح عن النهائية.",
-    "en": "A draft is clearly marked apart from the final."
+    "en": "A draft is clearly marked apart from the final.",
+    "plain": "المسودة بتتميز بوضوح في الاسم عشان محدش يبعتها على إنها نهائية.",
    },
    {
     "ar": "(المراجعة) مع الزميل بتكشف العمى الوظيفي.",
-    "en": "A colleague's read catches what you cannot see."
+    "en": "A colleague's read catches what you cannot see.",
+    "plain": "المراجعة مع الزميل بتكشف العمى الوظيفي، لأن كل واحد شايف اللي التاني مش شايفه.",
    },
    {
     "ar": "(التعديل) بعد التسليم بيتوثق في سجل تغييرات.",
-    "en": "Changes after handover go in a change log."
+    "en": "Changes after handover go in a change log.",
+    "plain": "أي تعديل بعد التسليم بيتوثق في سجل تغييرات، فتعرف إيه اللي اتغير وليه.",
    },
    {
     "ar": "(السجل) بيسهل معرفة مين غير إيه وامتى.",
-    "en": "The log shows who changed what and when."
+    "en": "The log shows who changed what and when.",
+    "plain": "السجل بيسهل معرفة مين غير إيه وامتى، وده مهم لو حصل خلاف.",
    },
    {
     "ar": "(النسخ) القديمة بتتحفظ في مجلد أرشيف.",
-    "en": "Old copies stay in an archive folder."
+    "en": "Old copies stay in an archive folder.",
+    "plain": "النسخ القديمة بتتحفظ في مجلد أرشيف بدل ما تتمسح.",
    },
    {
     "ar": "(الخصوصية) في الملفات اللي فيها بيانات طلاب لازم تتحمي.",
-    "en": "Files holding student data need protecting."
+    "en": "Files holding student data need protecting.",
+    "plain": "الملفات اللي فيها بيانات طلاب لازم تتحمي، لأنها بيانات ناس مش بيانات شغل.",
    },
    {
     "ar": "(كلمة السر) بتتبعت في قناة تانية غير الملف.",
-    "en": "A password goes through a different channel than the file."
+    "en": "A password goes through a different channel than the file.",
+    "plain": "كلمة السر بتتبعت في قناة تانية غير الملف، وإلا الحماية بتبقى بلا معنى.",
    },
    {
     "ar": "(البيانات) الحساسة بتتشال قبل مشاركة الملف خارج المركز.",
-    "en": "Sensitive data comes out before the file leaves the centre."
+    "en": "Sensitive data comes out before the file leaves the centre.",
+    "plain": "قبل المشاركة خارج المركز، البيانات الحساسة بتتشال من الملف.",
    },
    {
     "ar": "(الملف) بيتفتح على جهاز تاني للتأكد من التنسيق.",
-    "en": "The file is opened on another machine to check the layout."
+    "en": "The file is opened on another machine to check the layout.",
+    "plain": "افتح الملف على جهاز تاني للتأكد من التنسيق، لأن الخطوط ممكن تختلف.",
    },
    {
     "ar": "(الطباعة) بتتراجع أول صفحة قبل طباعة الباقي.",
-    "en": "The first page is checked before printing the rest."
+    "en": "The first page is checked before printing the rest.",
+    "plain": "قبل طباعة كل النسخ، راجع أول صفحة، لأن الغلط بيتكرر في كل الورق.",
    },
    {
     "ar": "(الحبر) والورق بيتحسبوا في خطة العمل.",
-    "en": "Ink and paper count in the work plan."
+    "en": "Ink and paper count in the work plan.",
+    "plain": "الحبر والورق بيتحسبوا في خطة العمل، فالطباعة الزيادة بتكلف.",
    },
    {
     "ar": "(النسخ) الاحتياطية بتتراجع كل فترة عشان تتأكد إنها تفتح.",
-    "en": "Backups are checked periodically to make sure they open."
+    "en": "Backups are checked periodically to make sure they open.",
+    "plain": "النسخ الاحتياطية بتتراجع كل فترة، لأن نسخة مش بتفتح مش نسخة.",
    },
    {
     "ar": "(الملف) التالف بيتصلح بـ (فتح وإصلاح).",
-    "en": "A damaged file is repaired with Open and Repair."
+    "en": "A damaged file is repaired with Open and Repair.",
+    "plain": "الملف التالف بيتصلح بفتح وإصلاح قبل ما تفكر في استرجاع نسخة قديمة.",
    },
    {
     "ar": "(النسخة) الاحتياطية بتنجي في حالة التلف.",
-    "en": "The backup is what saves you when a file is damaged."
+    "en": "The backup is what saves you when a file is damaged.",
+    "plain": "النسخة الاحتياطية بتنجي في حالة التلف، بشرط إنها على مكان تاني.",
    },
    {
     "ar": "(الأرشفة) السنوية بتنقل الملفات القديمة لمجلد منفصل.",
-    "en": "An annual archive moves old files to their own folder."
+    "en": "An annual archive moves old files to their own folder.",
+    "plain": "الأرشفة السنوية بتنقل ملفات السنة اللي فاتت لمجلد منفصل، فالمجلد الحالي يفضل خفيف.",
    },
    {
     "ar": "(الأسماء) في الملفات بتتبع قاعدة واحدة زي السنة_الشهر_الموضوع.",
-    "en": "File names follow one rule, such as year_month_subject."
+    "en": "File names follow one rule, such as year_month_subject.",
+    "plain": "قاعدة واحدة لأسماء الملفات زي السنة_الشهر_الموضوع بتخلي الترتيب منطقي.",
    },
    {
     "ar": "(المجلدات) بتنظم بالمشروع أو السنة مش بالشخص.",
-    "en": "Folders organise by project or year, not by person."
+    "en": "Folders organise by project or year, not by person.",
+    "plain": "المجلدات بتنظم بالمشروع أو السنة، مش بالشخص، لأن الشخص بيتغير.",
    },
    {
     "ar": "(البحث) بيلاقي الملف أسرع لو الاسم واضح.",
-    "en": "Search finds a file faster when the name is clear."
+    "en": "Search finds a file faster when the name is clear.",
+    "plain": "البحث بيلاقي الملف أسرع لو الاسم واضح، والاسم الغامض بيخليك تدور على الفاضي.",
    },
    {
     "ar": "(النسخ) المتعددة بتتشال بعد الدمج عشان مفيش لبس.",
-    "en": "Duplicate copies are removed after merging so nothing is ambiguous."
+    "en": "Duplicate copies are removed after merging so nothing is ambiguous.",
+    "plain": "النسخ المتعددة بتتشال بعد الدمج، وإلا تفتح النسخة الغلط في يوم من الأيام.",
    },
    {
     "ar": "(المراجعة) الأخيرة على الورق هي اللي بتكشف الأخطاء المطبعية.",
-    "en": "The final paper read is what catches the typos."
+    "en": "The final paper read is what catches the typos.",
+    "plain": "المراجعة الأخيرة على الورق هي اللي بتكشف الأخطاء المطبعية اللي الشاشة بتخبيها.",
    },
    {
     "ar": "(التسليم) في الميعاد أهم من الكمال في التفاصيل.",
-    "en": "Delivering on time matters more than perfecting the details."
+    "en": "Delivering on time matters more than perfecting the details.",
+    "plain": "التسليم في الميعاد أهم من الكمال في التفاصيل، لأن المتأخر مش بيستفيد منه حد.",
    },
    {
     "ar": "(النسخة) اللي بتتسلم لازم تكون اللي اتراجعت.",
-    "en": "The copy handed over must be the one that was checked."
+    "en": "The copy handed over must be the one that was checked.",
+    "plain": "النسخة اللي بتتسلم لازم تكون اللي اتراجعت، مش نسخة اتعدلت بعد المراجعة.",
    },
    {
     "ar": "(الأرشفة) بتوفر وقت كبير لما تحتاج ترجع لشغل قديم.",
-    "en": "Archiving saves hours when you need old work again."
+    "en": "Archiving saves hours when you need old work again.",
+    "plain": "الأرشفة بتوفر وقت كبير لما تحتاج ترجع لشغل قديم، بدل ما تبدأ من الأول.",
    },
    {
     "ar": "(الملف) المفتوح على جهازين بيسبب تعارض، فاتأكد مين شغال.",
-    "en": "A file open on two machines conflicts, so check who is working."
+    "en": "A file open on two machines conflicts, so check who is working.",
+    "plain": "الملف المفتوح على جهازين بيسبب تعارض، فاتأكد مين شغال قبل ما تعدل.",
    },
    {
     "ar": "(التعاون) بيحتاج اتفاق على الأعمدة قبل الشغل.",
-    "en": "Co-authoring needs the columns agreed before work starts."
+    "en": "Co-authoring needs the columns agreed before work starts.",
+    "plain": "قبل الشغل الجماعي، اتفقوا على الأعمدة وأسمائها، وإلا كل واحد يضيف عمود من عنده.",
    },
    {
     "ar": "(المراجعة) المشتركة بتحتاج نسخة واحدة معتمدة.",
-    "en": "A shared review needs one agreed copy."
+    "en": "A shared review needs one agreed copy.",
+    "plain": "المراجعة المشتركة محتاجة نسخة واحدة معتمدة، مش نسخة على كل جهاز.",
    },
    {
     "ar": "(التغييرات) بتتوثق باسم الشخص والتاريخ.",
-    "en": "Changes carry the person's name and the date."
+    "en": "Changes carry the person's name and the date.",
+    "plain": "التغييرات بتتوثق باسم الشخص والتاريخ، فتعرف مين عمل إيه.",
    },
    {
     "ar": "(المسؤولية) واضحة لما كل عمود له مالك.",
-    "en": "Ownership is clear when each column has an owner."
+    "en": "Ownership is clear when each column has an owner.",
+    "plain": "المسؤولية بتبقى واضحة لما كل عمود له مالك معروف.",
    },
    {
     "ar": "(الجودة) بتتحقق بالمراجعة المزدوجة.",
-    "en": "Quality comes from a double review."
+    "en": "Quality comes from a double review.",
+    "plain": "الجودة بتتحقق بالمراجعة المزدوجة، واحد يبني وواحد يراجع.",
    },
    {
     "ar": "(السرعة) مش بديل عن الدقة في الأرقام.",
-    "en": "Speed is no substitute for accuracy in numbers."
+    "en": "Speed is no substitute for accuracy in numbers.",
+    "plain": "السرعة مش بديل عن الدقة، لأن رقم غلط بياخد وقت أطول في التصحيح.",
    },
    {
     "ar": "(الملف) الصح بيوفر ساعات، والملف الغلط بيكلف أيام.",
-    "en": "The right file saves hours; the wrong one costs days."
+    "en": "The right file saves hours; the wrong one costs days.",
+    "plain": "الملف الصح بيوفر ساعات كل شهر، والملف الغلط بيكلف أيام تصحيح.",
    }
   ],
   "basics": [
    {
     "ar": "(الخلية النشطة) هي اللي المؤشر عليها، والكتابة بتروحلها.",
-    "en": "The active cell is the one the cursor is on, and typing goes there."
+    "en": "The active cell is the one the cursor is on, and typing goes there.",
+    "plain": "الخلية النشطة هي اللي المؤشر عليها، وأي كتابة بتروح لها.",
    },
    {
     "ar": "(شريط الصيغة) بيعرض محتوى الخلية، والمعادلة بتظهر كاملة فيه.",
-    "en": "The formula bar shows the cell's content, and a formula shows in full there."
+    "en": "The formula bar shows the cell's content, and a formula shows in full there.",
+    "plain": "شريط الصيغة بيعرض محتوى الخلية، والمعادلة بتظهر كاملة فيه بدل نتيجتها.",
    },
    {
     "ar": "(مربع الاسم) بيعرض عنوان الخلية، وبتكتب فيه للانتقال السريع.",
-    "en": "The Name Box shows the address and accepts a typed jump."
+    "en": "The Name Box shows the address and accepts a typed jump.",
+    "plain": "مربع الاسم بيعرض عنوان الخلية، وبتكتب فيه A1:C10 للانتقال السريع.",
    },
    {
     "ar": "(ورقة العمل) = الشيت، والمصنف = الملف اللي فيه شيتات.",
-    "en": "A worksheet is one sheet; a workbook is the file that holds them."
+    "en": "A worksheet is one sheet; a workbook is the file that holds them.",
+    "plain": "ورقة العمل هي الشيت، والمصنف هو الملف اللي فيه كل الشيتات.",
    },
    {
     "ar": "(الصف) بيتحدد بالضغط على رقمه، والعمود بحرفه.",
-    "en": "A row is selected by its number and a column by its letter."
+    "en": "A row is selected by its number and a column by its letter.",
+    "plain": "الصف بيتحدد بالضغط على رقمه، والعمود بحرفه، والتقاطع بينهم هو الخلية.",
    },
    {
     "ar": "(نطاق) بيتحدد بالسحب أو بكتابة A1:C10 في مربع الاسم.",
-    "en": "A range is selected by dragging or by typing A1:C10 in the Name Box."
+    "en": "A range is selected by dragging or by typing A1:C10 in the Name Box.",
+    "plain": "النطاق بيتحدد بالسحب أو بكتابة A1:C10 في مربع الاسم، والكتابة أسرع للنطاقات الكبيرة.",
    },
    {
     "ar": "(الخلية) ممكن تحتوي رقم أو نص أو تاريخ أو معادلة، ومش أكتر من نوع.",
-    "en": "A cell holds a number, text, a date or a formula, one of them."
+    "en": "A cell holds a number, text, a date or a formula, one of them.",
+    "plain": "الخلية بتحتوي رقم أو نص أو تاريخ أو معادلة، ونوعها بيحدد إيه اللي ينفع عليها.",
    },
    {
     "ar": "(المحتوى) بيظهر في شريط الصيغة، والقيمة المعروضة ممكن تكون مختلفة.",
-    "en": "The content shows in the formula bar, and the displayed value can differ."
+    "en": "The content shows in the formula bar, and the displayed value can differ.",
+    "plain": "المحتوى اللي في شريط الصيغة ممكن يختلف عن اللي معروض، لأن التنسيق بيغير العرض.",
    },
    {
     "ar": "(تنسيق الخلية) بيغير العرض مش القيمة.",
-    "en": "Cell formatting changes the display, not the value."
+    "en": "Cell formatting changes the display, not the value.",
+    "plain": "تنسيق الخلية بيغير الشكل بس، والقيمة الحقيقية بتفضل زي ما هي.",
    },
    {
     "ar": "(التاريخ) بيتحول لرقم لو غيرت التنسيق لرقم.",
-    "en": "A date becomes a number when you switch the format to number."
+    "en": "A date becomes a number when you switch the format to number.",
+    "plain": "لو غيرت تنسيق التاريخ لرقم، هتلاقي رقم زي 45000، وده معناه إن التاريخ متخزن رقم.",
    },
    {
     "ar": "(النص) الطويل بيمتد على الخلية اللي جنبها لو فاضية.",
-    "en": "Long text spills into the next cell when that cell is empty."
+    "en": "Long text spills into the next cell when that cell is empty.",
+    "plain": "النص الطويل بيمتد على الخلية اللي جنبها لو فاضية، ولو فيها حاجة بيتقطع.",
    },
    {
     "ar": "(التفاف النص) من (تنسيق الخلايا) ثم (محاذاة).",
-    "en": "Wrap text is in Format Cells then Alignment."
+    "en": "Wrap text is in Format Cells then Alignment.",
+    "plain": "التفاف النص من تنسيق الخلايا ثم محاذاة بيخلي النص ينزل سطر جديد جوه الخلية.",
    },
    {
     "ar": "(دمج وتوسيط) بيوسع الخلية على كذا عمود، وبيصعّب الفرز.",
-    "en": "Merge and Centre spans several columns and makes sorting harder."
+    "en": "Merge and Centre spans several columns and makes sorting harder.",
+    "plain": "دمج وتوسيط بيوسع الخلية على كذا عمود، وده اللي بيكسر الفرز بعدين.",
    },
    {
     "ar": "(الحدود) بتظهر في الطباعة، والخلفية كذلك.",
-    "en": "Borders and fills both print."
+    "en": "Borders and fills both print.",
+    "plain": "الحدود والخلفية بتظهر في الطباعة، فلو محتاج الشكل على الورق ظبطهم.",
    },
    {
     "ar": "(التعبئة) بالسحب بتنسخ القيمة أو تكمل السلسلة.",
-    "en": "Fill by dragging copies the value or continues a series."
+    "en": "Fill by dragging copies the value or continues a series.",
+    "plain": "التعبئة بالسحب بتنسخ القيمة، أو بتكمل سلسلة لو الأرقام متتالية.",
    },
    {
     "ar": "(السلسلة) بتتكمل لو الرقمين متتاليين، زي 1 و2.",
-    "en": "A series continues when the first two numbers step by one."
+    "en": "A series continues when the first two numbers step by one.",
+    "plain": "لو كتبت 1 و2 وشديت، السلسلة بتكمل لوحدها، ولو كتبت 1 بس بتتكرر.",
    },
    {
     "ar": "(التعبئة) بتكمل الشهور والأيام لو كتبت واحد وشديت.",
-    "en": "Fill continues months and weekdays from one entry."
+    "en": "Fill continues months and weekdays from one entry.",
+    "plain": "الشهور والأيام بتتكمل لو كتبت واحد وشديت، لأن Excel عارف ترتيبها.",
    },
    {
     "ar": "(مقبض التعبئة) هو المربع الصغير في زاوية الخلية.",
-    "en": "The fill handle is the small square at the cell's corner."
+    "en": "The fill handle is the small square at the cell's corner.",
+    "plain": "مقبض التعبئة هو المربع الصغير في زاوية الخلية، ومنه بتسحب.",
    },
    {
     "ar": "(النسخ) بالسحب بيسأل لو عايز تنسخ أو تكمل السلسلة.",
-    "en": "Dragging asks whether to copy or continue the series."
+    "en": "Dragging asks whether to copy or continue the series.",
+    "plain": "لما تسحب، Excel بيسألك تنسخ ولا تكمل سلسلة، وده بيتحدد من الأرقام اللي كتبتها.",
    },
    {
     "ar": "(Alt) مع السحب بيفتح خيارات التعبئة.",
-    "en": "Alt while dragging opens the fill options."
+    "en": "Alt while dragging opens the fill options.",
+    "plain": "Alt مع السحب بيفتح خيارات التعبئة، فتقدر تختار التعبئة بس من غير تنسيق.",
    },
    {
     "ar": "(الحذف) بـ Delete بيمسح المحتوى ويسيب التنسيق.",
-    "en": "Delete clears the content and keeps the formatting."
+    "en": "Delete clears the content and keeps the formatting.",
+    "plain": "Delete بيمسح المحتوى ويسيب التنسيق، فلو عايز تشيل اللون كمان استخدم مسح الكل.",
    },
    {
     "ar": "(مسح الكل) بيمسح المحتوى والتنسيق والتعليقات.",
-    "en": "Clear All removes content, formatting and comments."
+    "en": "Clear All removes content, formatting and comments.",
+    "plain": "مسح الكل بيمسح المحتوى والتنسيق والتعليقات، والخلي ترجع زي ما كانت.",
    },
    {
     "ar": "(إدراج صف) بيدفع اللي تحته لتحت.",
-    "en": "Inserting a row pushes what is below it down."
+    "en": "Inserting a row pushes what is below it down.",
+    "plain": "إدراج صف بيدفع اللي تحته لتحت، والمعادلات بتتظبط على الصفوف الجديدة.",
    },
    {
     "ar": "(حذف صف) بيقرب اللي تحته لفوق.",
-    "en": "Deleting a row pulls what is below it up."
+    "en": "Deleting a row pulls what is below it up.",
+    "plain": "حذف صف بيقرّب اللي تحته لفوق، وخد بالك من المعادلات اللي بتشاور عليه.",
    },
    {
     "ar": "(إدراج عمود) بيدفع اللي على اليمين.",
-    "en": "Inserting a column pushes what is to the right."
+    "en": "Inserting a column pushes what is to the right.",
+    "plain": "إدراج عمود بيدفع اللي على اليمين، والمراجع في المعادلات بتتحدث.",
    },
    {
     "ar": "(اختصار الإدراج) بـ Ctrl+Shift+= لإدراج خلايا.",
-    "en": "Ctrl+Shift+= inserts cells."
+    "en": "Ctrl+Shift+= inserts cells.",
+    "plain": "Ctrl+Shift+= بيدرج خلايا، وExcel بيسألك تنزل الموجود لتحت ولا لليمين.",
    },
    {
     "ar": "(اختصار الحذف) بـ Ctrl+- لحذف خلايا.",
-    "en": "Ctrl+- deletes cells."
+    "en": "Ctrl+- deletes cells.",
+    "plain": "Ctrl+- بيحذف خلايا، وExcel بيسألك اللي جنبها يطلع لفوق ولا لشمال.",
    },
    {
     "ar": "(نسخ الشيت) بالسحب مع Ctrl.",
-    "en": "Copying a sheet is a drag with Ctrl."
+    "en": "Copying a sheet is a drag with Ctrl.",
+    "plain": "نسخ الشيت بالسحب مع Ctrl بيعمل نسخة كاملة، وبتقدر تسميها باسم تاني.",
    },
    {
     "ar": "(نقل الشيت) بالسحب في التبويبات.",
-    "en": "Sheets move by dragging their tabs."
+    "en": "Sheets move by dragging their tabs.",
+    "plain": "نقل الشيت بالسحب بين التبويبات بيغير ترتيبه، وده بيفرق في المعادلات اللي بتشاور بالاسم.",
    },
    {
     "ar": "(تبويب الشيت) بيتلون من (لون التبويب).",
-    "en": "A sheet tab takes a colour from Tab Color."
+    "en": "A sheet tab takes a colour from Tab Color.",
+    "plain": "لون التبويب من لون التبويب بيساعدك تميز الشيتات، زي أحمر للمهم.",
    },
    {
     "ar": "(إخفاء الشيت) من (الشيت) ثم (إخفاء).",
-    "en": "Hide a sheet from the Sheet menu."
+    "en": "Hide a sheet from the Sheet menu.",
+    "plain": "إخفاء الشيت من الشيت ثم إخفاء بيشيله من الشريط، والبيانات لسه في الملف.",
    },
    {
     "ar": "(حماية الشيت) بتمنع التعديل وبتسمح بالقراءة.",
-    "en": "Protecting a sheet blocks edits and allows reading."
+    "en": "Protecting a sheet blocks edits and allows reading.",
+    "plain": "حماية الشيت بتمنع التعديل وبتسمح بالقراءة، فالملف يتفتح لكن محدش يغير.",
    },
    {
     "ar": "(النافذة) ممكن تتقسم لعرض جزء ثابت.",
-    "en": "The window can split to keep part of the sheet in view."
+    "en": "The window can split to keep part of the sheet in view.",
+    "plain": "تقسيم النافذة بيوريك جزء ثابت وانت بتنزل في جزء تاني، وده بيفيد في الجداول الطويلة.",
    },
    {
     "ar": "(التكبير) بيتم من شريط الحالة أو بـ Ctrl+عجلة الماوس.",
