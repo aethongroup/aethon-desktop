@@ -20,6 +20,13 @@ Two counts, and they mean different things:
   EDGE ANSWERS    a 200 without a buster, while the busted read refuses, is a cached copy of a deployment
                   that is gone. It is not a defect of the current tree and it is not evidence about it
                   either; it is printed with its age so the set is known and can be watched shrinking.
+                  THE EDGE COUNT IS A LOWER BOUND AND MOVES BETWEEN RUNS. Cloudflare holds the copy in some
+                  locations and not others, so the same address answers 200 from one edge and 404 from
+                  another: this check counted 26 at 14:18, 2 at 17:12 and 26 again at 23:12 on 2026-12-24
+                  with nothing deployed in between that could explain it, and a single read of
+                  /sha256/alhayat/android answered 404 at 18:42 and 200 with an Age of 155,511 s at 01:45.
+                  Never read one run's count as the set, and never read one address's 404 as the object
+                  being gone - the ages are what separate a surviving copy from a fresh write.
 
 Exit 0 = every stable key refuses at the origin (the edge count may be anything; it is reported).
 Exit 1 = at least one stable key answers at the origin, printed with its product, platform and code.
