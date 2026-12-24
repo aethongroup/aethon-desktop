@@ -37,6 +37,34 @@ jobs:
           node-version: '20'
       - name: The check catches what it claims to, before it judges anything
         run: node tools/release/room-parity-check.mjs --self-test
+      - name: Give the cut its time before judging it
+        # A PUSH STARTS THREE THINGS AT ONCE: the deploy, the APK cut, and this check. This check read the two sides
+        # in the first minute of that race and reported the gap as a defect - measured 2026-12-24 on run
+        # 51533237000: "the installed app : build alhayat-room-web-1.5.167 / the live site : build
+        # alhayat-room-web-1.5.168 ... DRIFT", with the cut for 1.5.168 still running. Both readings were correct
+        # and the conclusion was wrong: the instrument was reading a moment, not a state.
+        #
+        # So it waits on the site's own document, which is the only place the two facts are written together:
+        # `version` is the page the site serves and `versionName` is the APK its pointer names. Equality means the
+        # cut published and the pointer was written, which is the first moment a drift is a drift. The wait is
+        # bounded and it says how long it waited; if the app is genuinely behind, the check below still reds and
+        # the warning above says the verdict was taken after waiting rather than in the race.
+        run: |
+          set -uo pipefail
+          v=""; w=""
+          for i in $(seq 1 40); do
+            doc=$(curl -sS -m 20 https://alhayat-room.aethongroup.workers.dev/version.json || true)
+            w=$(printf '%s' "$doc" | jq -r '.version // empty' 2>/dev/null || true)
+            v=$(printf '%s' "$doc" | jq -r '.versionName // empty' 2>/dev/null || true)
+            echo "wait $i: page $w / app $v"
+            if [ -n "$v" ] && [ -n "$w" ] && [ "$v" = "$w" ]; then
+              echo "the app has caught up: page and app are both $w"
+              exit 0
+            fi
+            sleep 30
+          done
+          echo "::warning title=The app has not caught up::after 20 minutes the site serves page $w and the APK it points at is $v. The check below judges that state, not the race."
+          exit 0
       - name: The published APK against the live room
         # EXIT 3 IS UNMEASURED, NOT A MISMATCH. The check returns 3 when it could not read one of its two sides
         # (a download route that answered with something that is not an APK, a site that refused). Under set -e
