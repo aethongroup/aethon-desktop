@@ -75,7 +75,17 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           # The self-test runs beside the walk, because a watch that has drifted from the script it reads
           # is a watch whose green means nothing.
-          node tools/release/route-watch.mjs --self-test | tee -a "$GITHUB_STEP_SUMMARY"
+          # THE SELF-TEST'S OWN FAILURE HAS TO REACH THE VERDICT. This ran `node ... | tee`, and a pipeline
+          # returns tee's status, so a self-test that failed reached the summary and not the exit code - a
+          # watch whose own instrument was broken would have reported green. The status is captured from the
+          # pipeline itself and named, and it outranks the walk's own rc: a broken instrument means the walk's
+          # answer was not a measurement.
+          ST=0
+          node tools/release/route-watch.mjs --self-test | tee -a "$GITHUB_STEP_SUMMARY" || ST=${PIPESTATUS[0]}
+          if [ "${ST:-0}" -ne 0 ]; then
+            echo "FAIL: the route watch's own self-test failed (exit $ST), so this run's walk is not evidence of anything"
+            exit "$ST"
+          fi
           exit "$RC"
 
       - name: Save the cache and state

@@ -500,6 +500,10 @@ jobs:
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          # PIPE STATUS, EXPLICITLY. The drift check's status is read from PIPESTATUS below, and pipefail
+          # says so to the lint and to the shell: without it a pipeline returns tee's status, and the one
+          # line that decides this step is the one whose failure would be invisible.
+          set -o pipefail
           # This step is written to survive a failing drift check (set +e, rc captured, error annotation).
           # That shape also survives a missing token: with an empty CF_API_TOKEN every API call fails and
           # the log reads like a drift report. So the token is checked before the drift check starts.
