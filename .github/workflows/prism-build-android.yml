@@ -850,8 +850,12 @@ jobs:
         run: bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN
   promote:
     needs: android
-    # A RUN THAT MEASURED NOTHING PUBLISHES NOTHING. The condition is here as well as in the android job, so a
-    # future edit to that job cannot publish an unmeasured APK by forgetting to fail.
+    # A RUN THAT MEASURED NOTHING PUBLISHES NOTHING - AND THIS IS THE SECOND OF TWO CHECKS FOR THAT ONE RULE.
+    # Do not delete either of them as a duplicate. The android job's own step fails the job when the emulator
+    # could not measure, which covers today's paths. This condition covers the day someone edits that job and
+    # loses the failure: a job that ends green with `measured` unset or false cannot reach the publish, because
+    # publishing is the irreversible half and it does not get to depend on a step elsewhere staying correct.
+    # The same rule twice, once where the fact is known and once where the consequence is.
     if: ${{ inputs.publish == 'true' && needs.android.outputs.measured == 'true' }}
     runs-on: ubuntu-latest
     # What the publish could not do has to outlive the step that said it. promote-release.sh prints COULD-NOT-RUN and
