@@ -88,7 +88,22 @@ function report() {
 }
 
 async function probe() {
-  const body = JSON.stringify({ strings: ['Storm'], source: 'en', target: 'ar', model: MODEL, max_tokens: 32 });
+  /* A REAL WORD THAT IS NOT THE ONE THE LAST RUN SENT. Two facts measured on 2026-12-24 shape this: a
+     gibberish nonce is refused by the door ("translated":0, out null), so the string has to be language the
+     door will translate; and the door caches, so the same word twice in a row never reaches the model. A word
+     chosen by the hour gives a different real word to each scheduled probe, and it is recorded in the row so a
+     refusal is diagnosable instead of mysterious. */
+  const WORDS = ['Storm', 'Thunderstorm', 'Drizzle', 'Hailstorm', 'Blizzard', 'Sleet', 'Downpour', 'Gust',
+    'Overcast', 'Sunbeam', 'Rainbow', 'Frost', 'Thaw', 'Breeze', 'Gale', 'Monsoon', 'Tempest', 'Squall',
+    'Mist', 'Dew', 'Puddle', 'Riverbank', 'Harbour', 'Lighthouse', 'Compass', 'Lantern', 'Meadow', 'Orchard',
+    'Cellar', 'Anvil', 'Kettle', 'Pebble', 'Marble', 'Velvet', 'Copper', 'Amber', 'Cedar', 'Willow'];
+  /* A NUMBER AFTER THE WORD, because the word alone is not enough. Measured 18:10Z: "Rainbow" came back
+     rejected:"identical" - m2m100 echoed the single word, and the door refuses a translation whose output is
+     the input, so a lone noun is a coin toss between a real call and an empty_answer that measures nothing.
+     With a number after it the model always produces a different string ("Storm 48151" -> "عاصفة 48151",
+     "Thunderstorm 2" -> "طوفان 2"), and the number is what makes the payload one the door has never cached. */
+  const probeWord = WORDS[Math.floor(Date.now() / 3600000) % WORDS.length] + ' ' + (Math.floor(Date.now() / 1000) % 1000000);
+  const body = JSON.stringify({ strings: [probeWord], source: 'en', target: 'ar', model: MODEL, max_tokens: 32 });
   let http = null, code = 'no-response', until = null, detail = '';
   try {
     const r = await fetch(URL_, { method: 'POST', headers: { 'content-type': 'application/json', 'user-agent': UA, 'x-aethon-product': 'aethon-desktop' }, body });
@@ -110,7 +125,7 @@ async function probe() {
   } catch (e) {
     code = 'unreachable'; detail = e.message;
   }
-  const row = { ts: new Date().toISOString(), code, http, until, model: MODEL, detail };
+  const row = { ts: new Date().toISOString(), code, http, until, model: MODEL, word: probeWord, detail };
   fs.mkdirSync(LOG.replace(/\/[^/]+$/, ''), { recursive: true });
   fs.appendFileSync(LOG, JSON.stringify(row) + '\n');
   console.log(`${row.ts} ${code}${until ? ' until ' + until : ''}${detail ? ' - ' + detail : ''}`);
