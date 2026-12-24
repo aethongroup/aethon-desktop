@@ -217,18 +217,6 @@ writeFileSync('public/version.json', JSON.stringify({ product: 'cortex', build: 
 // The file list the site publishes about itself: every file it serves, with its sha256, written last
 // so it covers everything above. The desktop build mirrors the live site from this list and fails if
 // a packaged file differs or a served file is missing - parity by construction, not by memory.
-  // Everything that can change a file has now been written. Derive the id from that tree, then put it
-  // into the fields that carry it. build-id.py blanks exactly those fields, so the guard's re-derivation
-  // from the written tree gives the same answer - and any file that is NOT a carrier still moves the id.
-  const stamp = deriveStamp();
-  for (const f of ['public/sw.js', 'public/index.html', 'public/version.json']) {
-    const before = readFileSync(f, 'utf8');
-    const after = before.split(PLACEHOLDER).join(stamp);
-    if (after === before) { console.error('build id: FAIL - ' + f + ' never carried the placeholder, so the id is not in it'); process.exit(1); }
-    writeFileSync(f, after);
-  }
-  stamped = true;
-  console.log('build id: ' + stamp);
 
 /* The locale packs are generated from public/i18n/<code>.json, and until 2026-12-14 only the stamper
  * generated them - not the build. So a tree stamped on a machine that had run the stamper carried 268 files
@@ -267,6 +255,23 @@ writeFileSync('public/version.json', JSON.stringify({ product: 'cortex', build: 
 }
 {
   emitPacks('public');
+  // THE STAMP COMES AFTER EVERYTHING THAT WRITES A FILE, INCLUDING THE PACKS. The packs and
+  // emitPacks('public') both write into public/, and they used to run after the id was derived, so the id
+  // described a tree that stopped existing one statement later: the guard re-derived it from the written
+  // tree, disagreed, refused its own stamp, and left sw.js carrying the previous pass's id. A build that
+  // needs two passes to converge is a build whose id is not the tree's.
+  // Everything that can change a file has now been written. Derive the id from that tree, then put it
+  // into the fields that carry it. build-id.py blanks exactly those fields, so the guard's re-derivation
+  // from the written tree gives the same answer - and any file that is NOT a carrier still moves the id.
+  const stamp = deriveStamp();
+  for (const f of ['public/sw.js', 'public/index.html', 'public/version.json']) {
+    const before = readFileSync(f, 'utf8');
+    const after = before.split(PLACEHOLDER).join(stamp);
+    if (after === before) { console.error('build id: FAIL - ' + f + ' never carried the placeholder, so the id is not in it'); process.exit(1); }
+    writeFileSync(f, after);
+  }
+  stamped = true;
+  console.log('build id: ' + stamp);
   const { count: fileCount, fingerprint } = writeManifest('public', stamp);
   console.log('content fingerprint: ' + fingerprint);
   console.log('manifest-files.json: ' + fileCount + ' files');
