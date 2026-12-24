@@ -25,6 +25,12 @@ function load(file, expr) {
 }
 
 const content = load("alhayat-room/app/content.js", "window.CONTENT");
+/* THE REFERENCE ITEMS ARE MERGED IN HERE, not copied into content.js. His floor for Saturday is 500 pieces of
+   information per subject, and those items live in their own file beside his lesson text so that his text stays
+   his. A subject with no items file still builds; it simply carries none, and the floor check is what fails. */
+let itemsBySubject = {};
+try { itemsBySubject = load("alhayat-room/app/content-items.js", "window.CONTENT_ITEMS") || {}; }
+catch (e) { console.log("note: content-items.js did not load (" + e.message + "), so no reference items are carried"); }
 const i18n = load("alhayat-room/app/i18n.js", "window.I18N");
 
 if (!content || !Array.isArray(content.subjects)) {
@@ -36,7 +42,19 @@ if (!i18n || !i18n.ar || !i18n.en) {
   process.exit(1);
 }
 
-let units = 0, lessons = 0, exercises = 0, blocks = 0;
+let units = 0, lessons = 0, exercises = 0, blocks = 0, refItems = 0;
+for (const sub of content.subjects) {
+  const mine = itemsBySubject[sub.id];
+  if (!mine) continue;
+  sub.items = mine;
+  /* THE COUNT A STUDENT SEES IS THIS COUNT. It is written here, from the same file the floor check reads, so the
+     number on the screen and the number the build refuses on cannot drift apart and nobody can quote two totals
+     for the same subject. */
+  let n = 0;
+  for (const k of Object.keys(mine)) n += (mine[k] || []).length;
+  sub.itemCount = n;
+  refItems += n;
+}
 for (const s of content.subjects) for (const u of (s.units || [])) {
   units++;
   for (const l of (u.lessons || [])) {
@@ -50,6 +68,7 @@ fs.mkdirSync(outDir, { recursive: true });
 fs.writeFileSync(path.join(outDir, "content.json"), JSON.stringify(content));
 fs.writeFileSync(path.join(outDir, "i18n.json"), JSON.stringify(i18n));
 
+console.log("reference items carried: " + refItems);
 console.log("wrote " + outDir + "/content.json and i18n.json");
 console.log("  subjects " + content.subjects.length + ", units " + units + ", lessons " + lessons +
             ", blocks " + blocks + ", exercises " + exercises);
