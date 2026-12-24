@@ -92,7 +92,17 @@ function judge(rows) {
   const lines = [];
   const divergences = [];
   const single = [];
-  for (const [entry, copies] of byEntry) {
+  const history = [];
+  for (const [entry, copiesAll] of byEntry) {
+    /* A row marked historical is a RECORD, not a lane: on 2026-12-16 the dead pre-rotation copy was written
+       into this file on purpose, so the report would have something that names both values. Comparing it as a
+       live lane turned that evidence into a permanent red nobody could act on. It is printed as history and
+       never counted as a divergence. */
+    const copies = copiesAll.filter((c) => c.historical !== true);
+    for (const h of copiesAll.filter((c) => c.historical === true)) {
+      history.push(`${entry}: ${h.lane}: ${h.length} chars, mtime ${String(h.mtime).slice(0, 10)}, ${h.ok === null ? 'not-probed' : h.capability}${h.note ? ` - ${h.note}` : ''}`);
+    }
+    if (copies.length === 0) continue;
     const lengths = [...new Set(copies.map((c) => c.length))];
     const caps = [...new Set(copies.map((c) => (c.ok === null ? 'not-probed' : c.ok ? 'ok' : c.capability)))];
     const oldest = copies.slice().sort((a, b) => String(a.mtime).localeCompare(String(b.mtime)))[0];
@@ -109,7 +119,7 @@ function judge(rows) {
       lines.push(`agree ${entry}: ${lengths[0]} chars across ${copies.length} lane(s), ${caps[0]}, oldest copy ${String(oldest.mtime).slice(0, 10)}`);
     }
   }
-  return { lines, divergences, single };
+  return { lines, divergences, single, history };
 }
 
 function selfTest() {
@@ -160,10 +170,11 @@ function main(argv) {
     if (!existsSync(LEDGER)) { console.log(`COULD-NOT-RUN: no ledger at ${LEDGER}, so there are no lanes to compare`); return 3; }
     const rows = readFileSync(LEDGER, 'utf8').split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
     if (!rows.length) { console.log(`COULD-NOT-RUN: ${LEDGER} holds no readable row, so there is nothing to compare`); return 3; }
-    const { lines, divergences, single } = judge(rows);
+    const { lines, divergences, single, history } = judge(rows);
     console.log("LIMIT: this compares copies of a credential across lanes. It cannot tell which copy the fleet is meant to be using, and a copy that agrees with another copy can still be the stale one.");
     for (const l of lines) console.log(l);
     for (const s of single) console.log(`single-lane ${s}`);
+    for (const h of history) console.log(`history ${h}`);
     if (divergences.length) {
       console.log(`DIVERGENCE: ${divergences.length} entr(y/ies) differ across lanes`);
       for (const d of divergences) console.log(`  ${d}`);
