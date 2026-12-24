@@ -10,6 +10,7 @@ import { spend, LEDGER, LEDGER_IS_FLEET } from './ai-spend.mjs';
 import { fillRefusal } from './i18n_plural_forms.mjs';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { refusalSentence, classifyRefusal } from './door-refusal.mjs';
+import { judgeCounts, refusalOrder, defaultRecordPath, unmarkedCells, markPackProvenance } from './i18n-fill-report.mjs';
 
 /* THIS FILE'S SELF-TEST RUNS ONLY WHEN THIS FILE IS THE PROGRAM.
    The guard used to be the flag alone, which is true for every importer as well: a module imported by a
@@ -17,6 +18,12 @@ import { refusalSentence, classifyRefusal } from './door-refusal.mjs';
    prove it proved nothing and the run looked green. Swept on 2026-12-22 after derive-downloads.mjs was
    found doing exactly that to its own suite for a day (see depth-from-tree.mjs). */
 const IS_PROGRAM = Boolean(process.argv[1]) && import.meta.url === pathToFileURL(process.argv[1]).href;
+/* THIS FILE SPENDS MONEY WHEN IT RUNS, SO IT REFUSES TO BE IMPORTED. Its body is the program - there is no
+   `if (IS_PROGRAM) main()` at the bottom - so reading it runs a fill. Measured 2026-12-24: `node -e
+   "import('i18n_route_fill.mjs')"` printed the fill's own lines and stopped only because the argv named no
+   product; an argv shaped like a fill's would have run one. The pure helpers live in i18n-fill-report.mjs,
+   which is importable, and this file says so in one line instead of exiting on a lucky argv. */
+if (!IS_PROGRAM) throw new Error('i18n_route_fill.mjs is a program, not a module: importing it would run a fill. Import i18n-fill-report.mjs for the helpers.');
 /* ONE SPELLING, OR THE FLAG IS NOT A GUARD. This file has always answered --selftest; every other script in the
    fleet, and every reader, types --self-test - and a flag that is not recognised is not ignored here, it falls
    through to a real fill. Measured 2026-12-23: `i18n_route_fill.mjs orbit cortex/desk-src/app/i18n json 1
@@ -529,7 +536,11 @@ function alreadyPaid(entry) {
   }
   return false;
 }
-const provFile = opt('provenance');
+/* A FILL WITH NO RECORD CANNOT AVOID REPEATING ITSELF. Measured 2026-12-24: the first nightly run passed the
+   preflight with "record could not look - no record at ident-web/i18n-fill-record.json", kept no memory of what
+   it refused, and the next dispatch could only be stopped by the repeat guard reading state this run wrote
+   afterwards. With no --provenance the run now reads and writes the record where the preflight looks. */
+const provFile = opt('provenance') || defaultRecordPath(dir);
 /* A first run has nothing to remember, and the comment below says so - but the code read the file
    unconditionally and threw ENOENT on a first run, so the one case the comment excuses was the one that
    crashed. A record that does not exist yet starts empty. */
@@ -569,7 +580,7 @@ if (provFile) console.log('provenance: ' + provFile);
    key", so a run without this file pays again for every cell it filled last time, including the ones whose
    answer legitimately is the English. It is not refused, because a first run has nothing to remember, but
    it says so loudly and the spend is booked. */
-if (!provFile) console.error('WARNING: no --provenance file, so this run has no memory of what was already filled and will pay for those cells again next run');
+if (!opt('provenance')) console.log('record: no --provenance was named, so this run reads and writes ' + provFile + ' - a fill that keeps no record of what it refused pays for the same cells again');
 const sourcesFile = opt('sources-file');
 const sourcesByLocale = sourcesFile ? JSON.parse(fs.readFileSync(sourcesFile, 'utf8')) : null;
 if (sourcesFile) console.log('sources-file: ' + sourcesFile);
@@ -607,7 +618,7 @@ const refuses = (k, out) => k.length < 2 || !/[A-Za-z]/.test(k) || (k.length <= 
 function splitFillable(keys, allSources, code) {
   const fillable = [], refused = [];
   for (const k of keys) {
-    const r = fillRefusal(k, allSources, code);
+    const r = fillRefusal(k, allSources, code, keys);
     if (r) refused.push({ key: k, ...r }); else fillable.push(k);
   }
   return { fillable, refused };
@@ -634,6 +645,9 @@ let askedTotal = 0;   /* batches actually sent: an empty backlog and a silent ro
  * other lane sharing the account. A refusal therefore stops the run, names the locales that were not asked, and
  * exits non-zero, because the night was refused rather than empty. */
 let poolRefusal = null; const notAsked = [];
+/* every refusal, in the order it happened, so the run says which came first */
+const refusalLog = [];
+const unmarkedTotal = [];
 /* Routes that did not answer at all this run: a timeout or a failed request, each already booked as a
    refused call. Any entry here ends the run 3 - the fill did not run, and the run says which route it
    could not reach instead of dying on a stack trace. */
@@ -829,6 +843,7 @@ for (const code of targets) {
     /* THE DOOR SAID NO, SO THE RUN STOPS HERE. The refused call is booked above as the refused call it was;
        what it must not do is lead to the next batch. */
     const pool = poolRefusalFrom(r.status, j);
+    if (pool) refusalLog.push({ at: new Date().toISOString(), code: classifyRefusal(pool).code, raw: String(pool).slice(0, 120), locale: code });
     if (pool && attempt === 0 && !rateRetried && classifyRefusal(pool).code === 'rate_limited') {
       rateRetried = true;
       const wait = Number(opt('rate-limited-gap') || 90);
@@ -1111,6 +1126,12 @@ for (const code of targets) {
     }
   }
   fs.writeFileSync(p, text);
+  /* the pack says where its strings came from, in the same run that wrote them */
+  const wrote = (add || []).map(([k]) => k);
+  const marked = markPackProvenance(dir, code, wrote);
+  if (marked) console.log(`${code}: ${marked} cell(s) marked machine in the pack's own provenance`);
+  const unmarked = unmarkedCells(dir, code, wrote);
+  if (unmarked.length) { unmarkedTotal.push(...unmarked.map((k) => code + '|' + k)); console.error(`${code}: ${unmarked.length} written cell(s) have no provenance entry (${unmarked.slice(0, 4).join(', ')}) - the pack ships with no origin until they do`); }
   if (prov) { prov._packs_digest = packsDigest(dir); fs.writeFileSync(provFile, JSON.stringify(prov, null, 1)); }
   log.filled[code] = filled;
   log.short_label_path[code] = slp;
@@ -1134,7 +1155,13 @@ process.stdout.write((guard.stdout || '').split('\n').slice(-1)[0] + '\n');
   /* The reasons, counted and shown. A kept cell with no reason was the one thing this line could not say. */
   const why = {};
   for (const k of kept) { const w = (k && k.why) || 'no reason recorded'; why[w] = (why[w] || 0) + 1; }
-  console.log(`${code}: filled ${filled}, short-label ${slp.length}, kept English ${kept.length}`
+  /* THREE STATES, NOT TWO. A short label cannot be proved by a back-translation, so the prover skips it; a skip
+     used to read as a clean cell beside a proven one. Measured 2026-12-24: a two-word source passed on a wrong
+     two-word answer and nothing in the count said so. Unjudged is neither a pass nor a failure - it is a cell
+     nobody has judged, counted so the number cannot look clean while it is not. */
+  const { agreed, judgedWrong, unjudged } = judgeCounts(log.agreements && log.agreements[code], slp.length, kept);
+  console.log(`${code}: filled ${filled} (judged-agreeing ${agreed}, unjudged ${unjudged}), kept English ${kept.length}`
+    + (judgedWrong ? ' (of which judged-wrong ' + judgedWrong + ')' : '')
     + (kept.length ? ' -> ' + Object.entries(why).sort((a, b) => b[1] - a[1]).map(([w, n]) => n + ' x ' + w).join('; ') : ''));
 }
 fs.writeFileSync(`/tmp/filllog-${name.replace(/\W/g, '')}.json`, JSON.stringify(log, null, 1));
@@ -1151,6 +1178,7 @@ if (poolRefusal) {
      whatever the code was, which is true for pool_cooling and wrong for the other three: on 2026-12-23 a
      rate_limited refusal was reported with the pool instruction while the 30-minute probe was answering ok. */
   console.error('  Nothing was retried. ' + refusalSentence(poolRefusal));
+  if (refusalLog.length > 1) console.error('  Refusals in the order they happened: ' + refusalOrder(refusalLog));
   process.exit(1);
 }
 /* A ROUTE THAT NEVER ANSWERED IS COULD-NOT-RUN, AND IT SAYS SO BEFORE THE "WROTE NOTHING" CHECK BELOW.
@@ -1161,6 +1189,13 @@ if (unreachable.length) {
   console.error('COULD-NOT-RUN: the route did not answer this run, so nothing is claimed about ' + targets.length + ' locale(s): ' + unreachable.join('; '));
   console.error('  Every attempt is booked in the ledger as a refused call with its reason. Dispatch again when the door is reachable; nothing here says the strings cannot be translated.');
   process.exit(3);
+}
+/* A FILL THAT WROTE CELLS IT DID NOT MARK IS A FAILED FILL: the cells exist, the count went down, and the tree
+   cannot ship. It fails here rather than in the ship gate, where the person who finds it cannot fix it. */
+if (unmarkedTotal.length) {
+  console.error('FAIL: ' + unmarkedTotal.length + ' written cell(s) carry no provenance entry, so the packs ship with no origin: ' + unmarkedTotal.slice(0, 8).join(', '));
+  console.error('  Mark them in tools/provenance/<locale>.provenance.json in this same change; a cell with no origin is a cell nobody can trace.');
+  process.exit(1);
 }
 const wroteTotal = Object.values(log.filled).reduce((a, b) => a + (b || 0), 0);
 const emptyLocales = Object.entries(log.filled).filter(([, n]) => !n).map(([c]) => c);

@@ -15,7 +15,9 @@
  *      because a tree that is already stale fails the guard after the fill and takes the cells with it;
  *   4. the product's own gate is green on the tree as it stands, because a gate that is already red cannot
  *      turn green by filling;
- *   5. the filled packs have somewhere to land (a checkout to push from, and the token a pull request needs);
+ *   5. the filled packs have somewhere to land (a checkout to push from, and the token a pull request needs) -
+ *      or a patch file named with --land as-patch --patch-out FILE, which is a destination this guard checks
+ *      like any other: a patch is somewhere for the bytes to go, so it is named, not a way around the check;
  *   6. the record does not already carry, for today, a refusal whose code does not clear today;
  *   7. the last run for this product did not fail with nothing succeeding since - a second dispatch with the
  *      same cause is a repetition, not a retry, and it is refused unless the dispatch carries a reason.
@@ -26,6 +28,12 @@
  * THE QUEUE IS COUNTED HERE, ONCE. The slot list this writes is the same file the fill is then handed as
  * --sources-file, so the number printed before the money is the number the fill asks for. Computing it twice
  * would let the two disagree, and the disagreement would be invisible until the bill.
+ *
+ * RUN THE FILL IN THE FOREGROUND, WITH A BUDGET THAT FITS INSIDE THE CALL. Measured 2026-12-24: a fill started
+ * detached paid for a batch and was killed when the shell returned, before its write-back - so the money went
+ * out and no pack changed, and the next run paid for the same cells again. A budget longer than the call is a
+ * promise the shell cannot keep; give it minutes that fit, run it in the foreground, and let it end by naming
+ * the cells it wrote.
  *
  * Exit: 0 the fill may spend; 3 refused, or read nothing. A check that could not look says so on its own line
  * and does not turn into a pass.
@@ -156,9 +164,60 @@ export function checkGate(ctx) {
   return { ok: true, code: 'gate', line: `${ran.join(' and ')} green on the tree as it stands` };
 }
 
+/* 4b. THE QUEUE MUST BE THE QUEUE THAT WAS ASKED FOR.
+
+   The landing check asks whether the bytes have somewhere to go. It never asked whether they are the bytes
+   anyone asked for: on 2026-12-24 a request for one language produced a slot list of 6,988 cells across 97
+   locales, and every check in this file would have passed it. A fill pays for what it is handed, so a queue
+   wider than the request is the same failure as a fill with nowhere to land - money spent on work nobody
+   asked for - and it is worse to notice, because the bill looks like a big night rather than a mistake.
+
+   So the queue is compared with the scope the run names. If the list holds a locale the request did not name,
+   the run refuses and prints both numbers, and writes the narrowed list so the next run has something honest
+   to hand the fill. A run with no --locales says so instead of passing: "no scope was named" is not a match.
+   */
+export function checkScope(ctx, listPath) {
+  const want = (ctx.locales || []).slice();
+  if (!want.length) return { ok: null, code: 'scope', line: 'no --locales was named, so there is no scope to compare the queue against; the fill would be handed whatever the tree holds' };
+  let doc;
+  try { doc = JSON.parse(fs.readFileSync(listPath, 'utf8')); } catch (e) {
+    return { ok: false, code: 'scope', line: `the slot list at ${listPath} could not be read (${e.message}), so the queue cannot be compared with the ${want.length} locale(s) this run names` };
+  }
+  const have = Object.keys(doc).filter((k) => !k.startsWith('_'));
+  const cells = have.reduce((n, k) => n + (Array.isArray(doc[k]) ? doc[k].length : 0), 0);
+  const wantCells = want.reduce((n, k) => n + (Array.isArray(doc[k]) ? doc[k].length : 0), 0);
+  const extra = have.filter((c) => !want.includes(c));
+  if (extra.length) return { ok: false, code: 'scope', cells, wantCells, extra, line: `the queue holds ${cells} cell(s) across ${have.length} locale(s) but this run was asked for ${wantCells} cell(s) across ${want.length} (${want.join(', ')}); the ${extra.length} other locale(s) hold ${cells - wantCells} cell(s) the request did not name` };
+  const absent = want.filter((c) => !have.includes(c));
+  if (absent.length) return { ok: false, code: 'scope', cells, wantCells, line: `this run was asked for ${want.join(', ')} but the queue holds nothing for ${absent.join(', ')}, so the scope and the list disagree` };
+  /* A QUEUE NARROWER THAN THE REQUEST IS THE QUIET FAILURE. Wider spends too much and shows up in the bill; narrower
+     looks like success and leaves cells behind while the report says the language is done. So when the request names
+     how many cells it expects, the list has to hold that many: 73 against 88 was the ORBIT queue that would have
+     left the surf labels and every plural form unfilled under a green light. */
+  if (ctx.expectCells && cells !== ctx.expectCells) {
+    return { ok: false, code: 'scope', cells, wantCells, line: `the queue holds ${cells} cell(s) for ${have.length} locale(s) but this run expects ${ctx.expectCells}, so ${cells < ctx.expectCells ? 'it would leave ' + (ctx.expectCells - cells) + ' cell(s) behind and report the language done' : 'it would buy ' + (cells - ctx.expectCells) + ' cell(s) the request did not name'}` };
+  }
+  return { ok: true, code: 'scope', cells, wantCells, line: `${cells} cell(s) across ${have.length} locale(s), which is the scope this run named` + (ctx.expectCells ? ` and the ${ctx.expectCells} it expects` : '') };
+}
+
 /* 5. Where the filled packs land. A fill whose bytes have nowhere to go has spent the account for nothing:
    run 50335207744 filled NUR's packs into a runner checkout and threw them away. */
 export function checkLanding(ctx) {
+  /* A PATCH IS A DESTINATION, NOT A WAY AROUND THIS CHECK. The check exists because a fill whose bytes have
+     nowhere to go spends the account for nothing. A patch file is somewhere for the bytes to go, so the run names
+     it and the guard checks that the name is a real destination: a directory that exists, and a path no other run
+     has already written, because two runs' cells in one file cannot be traced to the spend that paid for them.
+     Naming the mode without naming the file refuses rather than passing: a forgotten flag must not become a
+     silent spend, and a guard that treats "no destination named" as "destination fine" is a rubber stamp. */
+  const mode = ctx.land === 'as-patch' ? 'patch' : ctx.land;
+  if (mode === 'patch') {
+    if (!ctx.patchOut) return { ok: false, code: 'landing', line: 'patch mode was named but no patch file was named, so there is no destination to check and a forgotten --patch-out would be a silent spend' };
+    const outDir = path.dirname(path.resolve(ctx.root, ctx.patchOut));
+    if (!fs.existsSync(outDir)) return { ok: false, code: 'landing', line: `patch mode names ${ctx.patchOut} but ${outDir} is not there, so the patch this run pays for would have nowhere to be written` };
+    if (fs.existsSync(path.resolve(ctx.root, ctx.patchOut))) return { ok: false, code: 'landing', line: `patch mode names ${ctx.patchOut} and a file is already there, so this run's cells would be mixed into another run's patch and the spend could not be traced to the file` };
+    return { ok: true, code: 'landing', line: `packs land as a patch at ${ctx.patchOut}, which the build lane applies; this run must end by naming that file and the cells it carries` };
+  }
+  if (mode) return { ok: false, code: 'landing', line: `landing mode "${ctx.land}" is not one this guard knows; the modes are as-patch with --patch-out, a self fill with --self-fill, or a site checkout with --repo-in` };
   if (ctx.selfFill) {
     const rem = run(['git', 'remote', 'get-url', 'origin'], ctx.root);
     if (rem.status !== 0) return { ok: false, code: 'landing', line: `this is a self fill but the checkout has no origin remote, so the branch the packs go back on cannot be pushed and the money buys bytes nobody keeps` };
@@ -242,6 +301,9 @@ function main() {
     sourcesOut: opt('sources-out', ''),
     staleOut: opt('stale-out', ''),
     repoRoot: opt('repo-root', ''),
+    land: opt('land', ''),
+    patchOut: opt('patch-out', ''),
+    expectCells: Number(opt('expect-cells', '')) || 0,
     root: process.cwd(),
   };
   if (!ctx.product || !ctx.dir) {
@@ -255,7 +317,14 @@ function main() {
   /* The queue, before anything else is checked, because a fill with nothing to do costs nothing and a refusal
      about a run that was never going to spend anything is noise. */
   let queue = null;
-  if (ctx.sourcesOut) {
+  /* A SCOPED LIST IS NOT REGENERATED. The first run writes one when the tree's queue is wider than the request,
+     and the second run hands it back; regenerating it from the tree would put the wider list back and the run
+     would refuse forever, which is a guard that cannot be satisfied rather than one that cannot be fooled. */
+  const alreadyScoped = ctx.sourcesOut && /\.scoped\.json$/i.test(ctx.sourcesOut) && fs.existsSync(ctx.sourcesOut);
+  if (alreadyScoped) {
+    queue = countSlots(ctx.sourcesOut);
+    console.log(`preflight: queue ${queue.cells} cell(s) across ${queue.locales} locale(s), read from the scoped list ${ctx.sourcesOut} as it stands`);
+  } else if (ctx.sourcesOut) {
     /* THE SAME TWO PLACES THE FILL STEP LOOKED IN, so moving the queue out of that step does not quietly stop
        a product's own asked-for-keys.json from being read. */
     const asked = [path.join(ctx.dir, '..', 'tools', 'asked-for-keys.json'), path.join(ctx.dir, 'tools', 'asked-for-keys.json')]
@@ -276,6 +345,28 @@ function main() {
   }
   if (ctx.staleOut) run(['node', 'tools/release/i18n-source-drift.mjs', '--tree', ctx.dir, '--sources-file', ctx.staleOut], ctx.root);
 
+  /* The scope check runs before the rest, because it is the one that decides whether the money buys the right
+     work: a run whose queue is wider than its request is refused here, and the narrowed list is written beside
+     the wide one so the next run can hand it to the fill. */
+  if (queue && ctx.sourcesOut) {
+    const sc = guard('scope', () => checkScope(ctx, ctx.sourcesOut));
+    console.log(`preflight: scope ${sc.ok === true ? 'ok' : sc.ok === null ? 'could not look' : 'REFUSED'} - ${sc.line}`);
+    if (sc.ok === false) {
+      const scopedPath = ctx.sourcesOut.replace(/\.json$/i, '') + '.scoped.json';
+      try {
+        const doc = JSON.parse(fs.readFileSync(ctx.sourcesOut, 'utf8'));
+        const only = {};
+        for (const k of Object.keys(doc)) if (k.startsWith('_') || ctx.locales.includes(k)) only[k] = doc[k];
+        fs.writeFileSync(scopedPath, JSON.stringify(only, null, 1) + '\n');
+        console.error(`REFUSED-BEFORE-SPEND scope: ${sc.line}; the list narrowed to this run's scope is ${scopedPath} (nothing was sent; nothing was spent)`);
+        console.error(`re-run with --sources-out ${scopedPath} to hand the fill the queue this request named`);
+      } catch (e) {
+        console.error(`REFUSED-BEFORE-SPEND scope: ${sc.line}, and the narrowed list could not be written (${e.message}) (nothing was sent; nothing was spent)`);
+      }
+      process.exit(3);
+    }
+  }
+
   const checks = [
     ['route', () => checkRoute(ctx)],
     ['tree-id', () => checkTreeId(ctx, run(['node', 'tools/release/i18n_write_guard.mjs', '--check'], ctx.root))],
@@ -290,6 +381,7 @@ function main() {
     if (r.ok === false) { console.error(`REFUSED-BEFORE-SPEND ${r.code}: ${r.line} (nothing was sent; nothing was spent)`); process.exit(3); }
   }
   if (queue) console.log(`preflight: queue ${queue.cells} cell(s) across ${queue.locales} locale(s), which is the list the fill is handed`);
+  if (ctx.land === 'patch') console.log(`preflight: landing mode patch - this run must write ${ctx.patchOut} and end by printing that path with the ${queue ? queue.cells : 0} cell(s) it bought, so the spend is traceable to the file it produced`);
   console.log(`PREFLIGHT OK: ${ctx.product} at ${ctx.dir}, route ${ctx.route}, every check that can refuse this fill passed before the first model call`);
   process.exit(0);
 }
@@ -382,6 +474,33 @@ function selfTest() {
   t('a self fill with no origin remote refuses before spending', c15.ok === false && c15.code === 'landing', JSON.stringify(c15));
   const c16 = checkLanding({ selfFill: false, root: tmp, repoIn: 'aethongroup/nur-web' });
   t('a named repository with no site-repo refuses before spending', c16.ok === false && c16.code === 'landing', JSON.stringify(c16));
+  const c16b = checkLanding({ land: 'patch', root: tmp, patchOut: '' });
+  t('patch mode with no patch file refuses before spending', c16b.ok === false && c16b.code === 'landing' && c16b.line.includes('no patch file'), JSON.stringify(c16b));
+  const c16c = checkLanding({ land: 'patch', root: tmp, patchOut: 'not-here/x.patch' });
+  t('patch mode naming a directory that is not there refuses', c16c.ok === false && c16c.code === 'landing', JSON.stringify(c16c));
+  const taken = path.join(tmp, 'taken.patch'); fs.writeFileSync(taken, 'x');
+  const c16d = checkLanding({ land: 'patch', root: tmp, patchOut: taken });
+  t('patch mode refuses a file another run already wrote', c16d.ok === false && c16d.code === 'landing', JSON.stringify(c16d));
+  const c16e = checkLanding({ land: 'patch', root: tmp, patchOut: path.join(tmp, 'fresh.patch') });
+  t('patch mode with a real destination passes and names it', c16e.ok === true && c16e.line.includes('fresh.patch'), JSON.stringify(c16e));
+  const wide = mk('scope/wide.json', JSON.stringify({ id: ['a', 'b'], de: ['c'], _note: 'x' }));
+  const s1 = checkScope({ locales: ['id'] }, wide);
+  t('a queue wider than the request refuses and counts both', s1.ok === false && s1.code === 'scope', JSON.stringify(s1));
+  const narrow = mk('scope/narrow.json', JSON.stringify({ id: ['a', 'b'] }));
+  const s2 = checkScope({ locales: ['id'] }, narrow);
+  t('a queue that is the scope passes', s2.ok === true && s2.cells === 2, JSON.stringify(s2));
+  const s3 = checkScope({ locales: [] }, narrow);
+  t('no scope named is could-not-look, not a pass', s3.ok === null, JSON.stringify(s3));
+  const s5 = checkScope({ locales: ['id'], expectCells: 5 }, narrow);
+  t('a queue narrower than the expected count refuses and says how many would be left', s5.ok === false && s5.line.includes('leave 3'), JSON.stringify(s5));
+  const s6 = checkScope({ locales: ['id'], expectCells: 2 }, narrow);
+  t('a queue that holds the expected count passes', s6.ok === true, JSON.stringify(s6));
+  const s4 = checkScope({ locales: ['id', 'fr'] }, narrow);
+  t('a scope the list does not hold refuses', s4.ok === false && s4.code === 'scope', JSON.stringify(s4));
+  const c16g = checkLanding({ land: 'as-patch', root: tmp, patchOut: path.join(tmp, 'named.patch') });
+  t('the flag the parent named, --land as-patch, is the mode the guard reads', c16g.ok === true && c16g.line.includes('named.patch'), JSON.stringify(c16g));
+  const c16f = checkLanding({ land: 'somewhere-else', root: tmp });
+  t('a landing mode the guard does not know refuses rather than passing', c16f.ok === false && c16f.code === 'landing', JSON.stringify(c16f));
 
   /* 9b. a vocabulary file that is not there refuses by name instead of throwing, and a check that throws is a
          refusal rather than a pass */
