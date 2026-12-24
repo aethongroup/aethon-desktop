@@ -10313,6 +10313,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: for two hours ago. الصح: two hours ago، من غير for.",
     "en": "Wrong: for two hours ago. / Right: two hours ago.",
+    "plain": "ago معناها خلاص عدّى، فمابنحتاجش for معاها، لأن for بتعد مدة مستمرة.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e3",
@@ -10321,6 +10322,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: I will do it after two hours. الصح: in two hours.",
     "en": "Wrong: after two hours (معناها بعد مرور ساعتين في سياق تاني). / Right: in two hours.",
+    "plain": "in + فترة معناها بعد كده، وafter بتستخدم مع حدث مش مع مدة.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e3",
@@ -10329,6 +10331,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: in Monday / at Monday. الصح: on Monday.",
     "en": "Wrong: in Monday. / Right: on Monday.",
+    "plain": "الأيام بتاخد on، والقاعدة دي ثابتة مابتتغيرش.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e4",
@@ -10337,6 +10340,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: on the morning. الصح: in the morning.",
     "en": "Wrong: on the morning. / Right: in the morning.",
+    "plain": "أوقات اليوم بتاخد in، والاستثناء الوحيد at night.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e4",
@@ -10345,6 +10349,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: at 2026 / at May. الصح: in 2026 / in May.",
     "en": "Wrong: at May. / Right: in May.",
+    "plain": "الشهر والسنة بيتاخدوا in، وat للساعة بس.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e4",
@@ -10353,6 +10358,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: in the same time. الصح: at the same time.",
     "en": "Wrong: in the same time. / Right: at the same time.",
+    "plain": "العبارة الثابتة at the same time، لأن at بتحط النقطة الزمنية.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e4",
@@ -10361,6 +10367,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: in this moment. الصح: at the moment.",
     "en": "Wrong: in this moment. / Right: at the moment.",
+    "plain": "at the moment معناها دلوقتي، وهي عبارة ثابتة.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e4",
@@ -10369,6 +10376,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: in the last week. الصح: last week.",
     "en": "Wrong: in the last week. / Right: last week.",
+    "plain": "last week من غير حرف جر، لأنها بتقول الأسبوع اللي فات بالظبط.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e4",
@@ -10377,6 +10385,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: next Friday في معنى \"يوم الجمعة الجاي\" و\"الجمعة اللي فاتت\"؟ لازم توضح. الصح: this Friday / Friday next week.",
     "en": "Use this Friday for the coming one, next week for clarity.",
+    "plain": "next Friday غامضة، فالأوضح تحدد إذا الجمعة الجاية ولا اللي فاتت.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e4",
@@ -10385,6 +10394,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: I am student. الصح: I am a student.",
     "en": "Wrong: I am student. / Right: I am a student.",
+    "plain": "الوظيفة اسم معدود، فلازم a أو an قبلها.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e2",
@@ -10393,6 +10403,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: the Egypt, the Cairo. الصح: Egypt, Cairo من غير the.",
     "en": "Wrong: the Egypt. / Right: Egypt.",
+    "plain": "أسماء البلاد والمدن مابتاخدش the، إلا لو الاسم نفسه جمع أو نهر.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e2",
@@ -10401,6 +10412,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: I am engineer. الصح: I am an engineer.",
     "en": "Wrong: I am engineer. / Right: I am an engineer.",
+    "plain": "الوظيفة اللي بتبدأ بحرف متحرك بتاخد an، والقاعدة دي نطق مش كتابة.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e2",
@@ -10409,6 +10421,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: The life is hard. الصح: Life is hard.",
     "en": "Wrong: The life is hard. / Right: Life is hard.",
+    "plain": "الحياة بمعنى عام من غير the، لأنها مش حاجة محددة.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e2",
@@ -10417,6 +10430,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: I like the music. الصح: I like music.",
     "en": "Wrong: I like the music. / Right: I like music.",
+    "plain": "الموسيقى بشكل عام من غير the، وthe بتستخدم لو بتتكلم عن حاجة معينة.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e2",
@@ -10425,6 +10439,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: a news / a bread. الصح: some news، a loaf of bread.",
     "en": "Wrong: a news. / Right: some news.",
+    "plain": "news وbread أسماء لامعدودة، فمابياخدوش a، وبنستخدم some أو وحدة قياس.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e2",
@@ -10433,6 +10448,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: two breads. الصح: two loaves of bread.",
     "en": "Wrong: two breads. / Right: two loaves of bread.",
+    "plain": "الأكل اللامعدود بيتقاس بوحدة، فبنقول loaves بدل ما نعدّه.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e2",
@@ -10441,6 +10457,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: every students. الصح: every student.",
     "en": "Wrong: every students. / Right: every student.",
+    "plain": "every بياخد اسم مفرد، فمابنحطش s على الاسم.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e2",
@@ -10449,6 +10466,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: one of my friend. الصح: one of my friends.",
     "en": "Wrong: one of my friend. / Right: one of my friends.",
+    "plain": "one of معناها واحد من مجموعة، فالاسم بعدها لازم جمع.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e2",
@@ -10457,6 +10475,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: my all friends. الصح: all my friends.",
     "en": "Wrong: my all friends. / Right: all my friends.",
+    "plain": "all بتيجي قبل my مش بعدها، والترتيب ده ثابت.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e2",
@@ -10465,6 +10484,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: I and my brother went. الصح: My brother and I went.",
     "en": "Wrong: I and my brother. / Right: My brother and I.",
+    "plain": "المتكلم بييجي في الآخر مع غيره، وده أدب في الإنجليزي.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e2",
@@ -10473,6 +10493,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: me and him went out. الصح: He and I went out.",
     "en": "Wrong: Me and him went. / Right: He and I went.",
+    "plain": "ضمير الفاعل هو اللي بيبدأ الجملة، مش ضمير المفعول.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e2",
@@ -10481,6 +10502,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: between you and I. الصح: between you and me.",
     "en": "Wrong: between you and I. / Right: between you and me.",
+    "plain": "بعد between بنستخدم ضمير المفعول، لأنها حرف جر.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e2",
@@ -10489,6 +10511,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: the people is happy. الصح: the people are happy.",
     "en": "Wrong: The people is happy. / Right: The people are happy.",
+    "plain": "people جمع في المعنى، فبياخد فعل جمع.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e2",
@@ -10497,6 +10520,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: the news are bad. الصح: the news is bad.",
     "en": "Wrong: The news are bad. / Right: The news is bad.",
+    "plain": "news شكلها جمع لكنها مفردة في المعنى، ففعلها مفرد.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e2",
@@ -10505,6 +10529,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: my hair are long. الصح: my hair is long.",
     "en": "Wrong: My hair are long. / Right: My hair is long.",
+    "plain": "hair لما نتكلم عن شعر الرأس كله بتتعامل مفرد.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e2",
@@ -10513,6 +10538,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: the money are here. الصح: the money is here.",
     "en": "Wrong: The money are here. / Right: The money is here.",
+    "plain": "money لامعدودة، فبتاخد فعل مفرد.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e2",
@@ -10521,6 +10547,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: I have much friends. الصح: I have many friends.",
     "en": "Wrong: I have much friends. / Right: I have many friends.",
+    "plain": "friends اسم معدود، فبياخد many مش much.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e5",
@@ -10529,6 +10556,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: too much people. الصح: too many people.",
     "en": "Wrong: too much people. / Right: too many people.",
+    "plain": "people معدود في المعنى، فبنستخدم many.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e5",
@@ -10537,6 +10565,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: less students. الصح: fewer students.",
     "en": "Wrong: less students. / Right: fewer students.",
+    "plain": "الأسماء المعدودة بتاخد fewer، واللامعدودة less.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e5",
@@ -10545,6 +10574,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: the amount of people. الصح: the number of people.",
     "en": "Wrong: the amount of people. / Right: the number of people.",
+    "plain": "people بتتحسب بالعدد، فبنستخدم number مش amount.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e5",
@@ -10553,6 +10583,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: I am very much tired. الصح: I am very tired.",
     "en": "Wrong: I am very much tired. / Right: I am very tired.",
+    "plain": "very بتقوي الصفة على طول، ومحتاجش much.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e5",
@@ -10561,6 +10592,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: It is so much good. الصح: It is very good / so good.",
     "en": "Wrong: so much good. / Right: so good.",
+    "plain": "so أو very مع الصفة، وso much بتيجي مع الأسماء.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e5",
@@ -10569,6 +10601,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: He is more tall than me. الصح: He is taller than me.",
     "en": "Wrong: more tall. / Right: taller.",
+    "plain": "الصفة القصيرة بتاخد er، ومابنحطهاش مع more.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e6",
@@ -10577,6 +10610,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: more better / more easier. الصح: better / easier.",
     "en": "Wrong: more better. / Right: better.",
+    "plain": "الصيغة الغلط بتجمع بين more وer، والصح واحدة بس.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e6",
@@ -10585,6 +10619,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: the most cheapest. الصح: the cheapest.",
     "en": "Wrong: the most cheapest. / Right: the cheapest.",
+    "plain": "cheapest أصلاً تفضيل، فمابنحطش most معاها.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e6",
@@ -10593,6 +10628,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: different than. الصح: different from.",
     "en": "Wrong: different than (أمريكي شائع لكن مش قياسي في الامتحان). / Right: different from.",
+    "plain": "different بتاخد from، وهي عبارة ثابتة في الإنجليزي.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e6",
@@ -10601,6 +10637,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: the same like. الصح: the same as.",
     "en": "Wrong: the same like. / Right: the same as.",
+    "plain": "the same بتاخد as، والقاعدة دي بتتحفظ.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e6",
@@ -10609,6 +10646,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: good in English. الصح: good at English.",
     "en": "Wrong: good in English. / Right: good at English.",
+    "plain": "good at معناها شاطر في حاجة، وin مش بتنفع هنا.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e6",
@@ -10617,6 +10655,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: afraid from dogs. الصح: afraid of dogs.",
     "en": "Wrong: afraid from. / Right: afraid of.",
+    "plain": "afraid of هي التركيبة الثابتة، ومبتاخدش from.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e6",
@@ -10625,6 +10664,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: interested about computers. الصح: interested in computers.",
     "en": "Wrong: interested about. / Right: interested in.",
+    "plain": "interested in هي الصح، وabout غلط مع الكلمة دي.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e6",
@@ -10633,6 +10673,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: explain me the rule. الصح: explain the rule to me.",
     "en": "Wrong: explain me. / Right: explain it to me.",
+    "plain": "explain مابتاخدش مفعولين بالشكل ده، فبنقول to me.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e7",
@@ -10641,6 +10682,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: discuss about the problem. الصح: discuss the problem.",
     "en": "Wrong: discuss about. / Right: discuss.",
+    "plain": "discuss مابتاخدش about، لأنها شايلة معنى الكلام في المشكلة.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e7",
@@ -10649,6 +10691,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: depend of the price. الصح: depend on the price.",
     "en": "Wrong: depend of. / Right: depend on.",
+    "plain": "depend on هي التركيبة الثابتة، ومبتاخدش of.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e7",
@@ -10657,6 +10700,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: listen music. الصح: listen to music.",
     "en": "Wrong: listen music. / Right: listen to music.",
+    "plain": "listen بتاخد to قبل الحاجة اللي بتسمعها.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e7",
@@ -10665,6 +10709,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: reply me soon. الصح: reply to me soon.",
     "en": "Wrong: reply me. / Right: reply to me.",
+    "plain": "reply بتاخد to قبل الشخص، لأنها بترد على حد.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e7",
@@ -10673,6 +10718,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: call to me. الصح: call me.",
     "en": "Wrong: call to me. / Right: call me.",
+    "plain": "call مابتاخدش to، لأنها فعل متعدي بياخد المفعول على طول.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e7",
@@ -10681,6 +10727,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: married with a doctor. الصح: married to a doctor.",
     "en": "Wrong: married with. / Right: married to.",
+    "plain": "married to هي الصح، لأنها حالة مش مشاركة.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e7",
@@ -10689,6 +10736,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: arrive to Cairo. الصح: arrive in Cairo، وarrive at the station.",
     "en": "Wrong: arrive to. / Right: arrive in / arrive at.",
+    "plain": "arrive in للمدينة والبلد، وarrive at للمكان المحدد.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e7",
@@ -10697,6 +10745,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: go to home. الصح: go home.",
     "en": "Wrong: go to home. / Right: go home.",
+    "plain": "home من غير to، لأنها ظرف مكان مش اسم.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e7",
@@ -10705,6 +10754,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: in the TV / in the internet. الصح: on TV، on the internet.",
     "en": "Wrong: in the TV. / Right: on TV.",
+    "plain": "on TV وon the internet عبارات ثابتة، لأنها سطح أو وسيلة.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e7",
@@ -10713,6 +10763,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: I play in the team. الصح: I play on the team.",
     "en": "Wrong: play in the team. / Right: play on the team.",
+    "plain": "on the team هي الصح، لأنك عضو في فريق.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e7",
@@ -10721,6 +10772,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: I look forward to meet you. الصح: I look forward to meeting you.",
     "en": "Wrong: look forward to meet. / Right: look forward to meeting.",
+    "plain": "look forward to بتاخد ing، لأن to هنا حرف جر مش علامة مصدر.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e8",
@@ -10729,6 +10781,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: I am boring in the class. الصح: I am bored in the class.",
     "en": "Wrong: I am boring. / Right: I am bored.",
+    "plain": "bored بمعنى زهقان، وboring بمعنى ممل، والفرق في مين بيحس.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e8",
@@ -10737,6 +10790,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: I am interesting in this job. الصح: I am interested in this job.",
     "en": "Wrong: I am interesting in. / Right: I am interested in.",
+    "plain": "interested بمعنى مهتم، وinteresting بمعنى مثير للاهتمام.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e8",
@@ -10745,6 +10799,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: I need that you help me. الصح: I need you to help me.",
     "en": "Wrong: I need that you help me. / Right: I need you to help me.",
+    "plain": "need بتاخد المفعول وبعده to + مصدر، مش جملة بـ that.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e8",
@@ -10753,6 +10808,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: I suggest you to go. الصح: I suggest that you go / I suggest going.",
     "en": "Wrong: I suggest you to go. / Right: I suggest that you go.",
+    "plain": "suggest مابتاخدش to + مفعول، والصيغة الصح that + جملة أو ing.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e8",
@@ -10761,6 +10817,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: advice me. الصح: advise me (فعل)، والاسم advice.",
     "en": "Wrong: advice me. / Right: advise me.",
+    "plain": "advise فعل، وadvice اسم، والفرق حرف واحد بس في المعنى كله.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e8",
@@ -10769,6 +10826,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: I have a doubt. الصح: I have a question.",
     "en": "Wrong: I have a doubt. / Right: I have a question.",
+    "plain": "a doubt معناها شك، والسؤال اللي بتسأله هو question.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e8",
@@ -10777,6 +10835,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: Can you repeat again? الصح: Can you repeat that?",
     "en": "Wrong: Can you repeat again? / Right: Can you repeat that?",
+    "plain": "repeat كفاية لوحدها، لأن again تكرار للمعنى.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e8",
@@ -10785,6 +10844,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: according to me. الصح: in my opinion.",
     "en": "Wrong: according to me. / Right: in my opinion.",
+    "plain": "according to بتستخدم لمصدر مش لرأيك، ورأيك in my opinion.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e8",
@@ -10793,6 +10853,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: in my opinion I think. الصح: In my opinion, … أو I think …",
     "en": "Wrong: In my opinion I think. / Right: In my opinion, this is better.",
+    "plain": "التعبيرين بيعملوا نفس الشغل، فاستخدم واحد بس.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e8",
@@ -10801,6 +10862,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: I will send you the file tomorrow، وتكتبها I will sent. الصح: will + مصدر.",
     "en": "Wrong: I will sent. / Right: I will send.",
+    "plain": "بعد will الفعل مصدر، لأن will هي اللي شايلة المستقبل.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e8",
@@ -10809,6 +10871,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: thank you God. الصح: thank God.",
     "en": "Wrong: thank you God. / Right: thank God.",
+    "plain": "التعبير الإنجليزي thank God، ومابيتقالش thank you God.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e8",
@@ -10817,6 +10880,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: thanks you. الصح: thank you.",
     "en": "Wrong: thanks you. / Right: thank you.",
+    "plain": "thank you هي الصح، والجمع thanks بيتقال لوحده.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e8",
@@ -10825,6 +10889,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: i am ahmed. الصح: I am Ahmed.",
     "en": "Wrong: i am ahmed. / Right: I am Ahmed.",
+    "plain": "الضمير I بيتكتب بحرف كبير في أي مكان في الجملة.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e1",
@@ -10833,6 +10898,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: I'm living in cairo. الصح: I live in Cairo.",
     "en": "Wrong: cairo. / Right: Cairo.",
+    "plain": "الحالة المستمرة بتتقال بالمضارع البسيط، والاسم بيتكتب بحرف كبير.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e1",
@@ -10841,6 +10907,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: im fine. الصح: I'm fine.",
     "en": "Wrong: im. / Right: I'm.",
+    "plain": "الاختصار محتاج فاصلة عليا، والضمير بحرف كبير.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e1",
@@ -10849,6 +10916,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: alot. الصح: a lot.",
     "en": "Wrong: alot. / Right: a lot.",
+    "plain": "a lot بتتكتب كلمتين، لأنها أداة كمية مش كلمة واحدة.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e1",
@@ -10857,6 +10925,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: becouse. الصح: because.",
     "en": "Wrong: becouse. / Right: because.",
+    "plain": "الترتيب الصح للحروف هو because، والغلط شائع في الكتابة السريعة.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e1",
@@ -10865,6 +10934,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: recieve. الصح: receive.",
     "en": "Wrong: recieve. / Right: receive.",
+    "plain": "قاعدة i قبل e إلا بعد c، والكلمة دي بتتحفظ.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e1",
@@ -10873,6 +10943,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: writting. الصح: writing.",
     "en": "Wrong: writting. / Right: writing.",
+    "plain": "write بتنتهي بـ e، فبتتشال قبل ing، والحرف الساكن بيتضاعف في حالة تانية.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e1",
@@ -10881,6 +10952,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: definately. الصح: definitely.",
     "en": "Wrong: definately. / Right: definitely.",
+    "plain": "الكلمة بتتكتب definitely، والغلط بيجي من النطق السريع.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e1",
@@ -10889,6 +10961,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: tommorow. الصح: tomorrow.",
     "en": "Wrong: tommorow. / Right: tomorrow.",
+    "plain": "tomorrow بحرف m واحد وr واحد، والغلط شائع في الكتابة.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e1",
@@ -10897,6 +10970,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: beutiful. الصح: beautiful.",
     "en": "Wrong: beutiful. / Right: beautiful.",
+    "plain": "beautiful بحرف u بعد ea، والقاعدة بتتحفظ بالممارسة.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e1",
@@ -10905,6 +10979,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: buisness. الصح: business.",
     "en": "Wrong: buisness. / Right: business.",
+    "plain": "business بتبدأ بbusi، والغلط بيجي من نطقها.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e1",
@@ -10913,6 +10988,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: goverment. الصح: government.",
     "en": "Wrong: goverment. / Right: government.",
+    "plain": "government فيها n بعد r، والغلط شائع في الكتابة السريعة.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e1",
@@ -10921,6 +10997,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: i have 3 brother. الصح: I have three brothers.",
     "en": "Wrong: 3 brother. / Right: three brothers.",
+    "plain": "الرقم بيتكتب كلمة في الكتابة الرسمية، والاسم بعد أكتر من واحد بياخد جمع.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e1",
@@ -10929,6 +11006,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: I am used to work here. الصح: I used to work here (كنت بشتغل)، وI am used to working here (متعود).",
     "en": "used to work = past habit · be used to working = accustomed.",
+    "plain": "الصيغتين معناهم مختلف: used to للماضي، وbe used to للتعود.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e9",
@@ -10937,6 +11015,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: I didn't found the file. الصح: I didn't find the file.",
     "en": "Wrong: didn't found. / Right: didn't find.",
+    "plain": "بعد didn't الفعل مصدر، والزمن اتحمل بالفعل المساعد.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e9",
@@ -10945,6 +11024,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: Yesterday I go to the centre. الصح: Yesterday I went to the centre.",
     "en": "Wrong: Yesterday I go. / Right: Yesterday I went.",
+    "plain": "الحدث اللي خلص في الماضي بيتقال بالماضي البسيط، حتى لو الكلمة بتقول امتى.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e9",
@@ -10953,6 +11033,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: I have seen him yesterday. الصح: I saw him yesterday.",
     "en": "Wrong: I have seen him yesterday. / Right: I saw him yesterday.",
+    "plain": "yesterday وقت ماضي محدد، فالماضي البسيط هو الصح مش التام.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e9",
@@ -10961,6 +11042,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: When I was a child, I have played football. الصح: I played football.",
     "en": "Wrong: I have played. / Right: I played.",
+    "plain": "الحكاية في الماضي بتفضل ماضي، والزمن مابيتغيرش في نصها.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e9",
@@ -10969,6 +11051,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: I will going to Cairo. الصح: I will go to Cairo / I am going to Cairo.",
     "en": "Wrong: I will going. / Right: I will go.",
+    "plain": "الصيغة الغلط بتجمع will وgoing to، وواحدة كفاية.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e10",
@@ -10977,6 +11060,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: When I will finish, I will call you. الصح: When I finish, I will call you.",
     "en": "Wrong: When I will finish. / Right: When I finish.",
+    "plain": "بعد when في المستقبل بنستخدم المضارع، مش will.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e10",
@@ -10985,6 +11069,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: If I will see him, I tell him. الصح: If I see him, I will tell him.",
     "en": "Wrong: If I will see him. / Right: If I see him, I will tell him.",
+    "plain": "الشرط بياخد مضارع، والجواب بياخد will، والخلط بيلغي الشرط.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e10",
@@ -10993,6 +11078,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: I am going to home now. الصح: I am going home now.",
     "en": "Wrong: going to home. / Right: going home.",
+    "plain": "home من غير to، لأنها ظرف مش مكان.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e10",
@@ -11001,6 +11087,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: I have a good news. الصح: I have good news / I have a piece of good news.",
     "en": "Wrong: a good news. / Right: good news.",
+    "plain": "news لامعدودة، فمابياخدش a، وبنقول a piece of لو عايز واحدة.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e3",
@@ -11009,6 +11096,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: How much years do you have? الصح: How old are you? / How many years have you worked here?",
     "en": "Wrong: How much years. / Right: How many years.",
+    "plain": "السؤال عن السن بصيغة ثابتة، وhow many للعدد.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e5",
@@ -11017,6 +11105,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: He is a teacher in the centre، والصح لو بيشتغل هناك: He works at the centre.",
     "en": "He works at the centre. / He is a teacher at the centre.",
+    "plain": "لو بتتكلم عن مكان الشغل، at the centre أو works at أدق من in.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e6",
@@ -11025,6 +11114,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: What means this word? الصح: What does this word mean?",
     "en": "Wrong: What means this word? / Right: What does this word mean?",
+    "plain": "السؤال بيحتاج فعل مساعد، والفعل الأصلي بيرجع للمصدر.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e7",
@@ -11033,6 +11123,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: Where you are from? الصح: Where are you from?",
     "en": "Wrong: Where you are from? / Right: Where are you from?",
+    "plain": "السؤال بيبدأ بكلمة السؤال وبعدها الفعل المساعد، والترتيب ثابت.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e7",
@@ -11041,6 +11132,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: What you do? الصح: What do you do?",
     "en": "Wrong: What you do? / Right: What do you do?",
+    "plain": "السؤال بيحتاج do، والترتيب: كلمة سؤال، مساعد، فاعل، فعل.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e7",
@@ -11049,6 +11141,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: Why you are late? الصح: Why are you late?",
     "en": "Wrong: Why you are late? / Right: Why are you late?",
+    "plain": "فعل be بيتقدم على الفاعل في السؤال، ومش محتاج do.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e7",
@@ -11057,6 +11150,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: How much cost this? الصح: How much does this cost?",
     "en": "Wrong: How much cost this? / Right: How much does this cost?",
+    "plain": "السؤال عن السعر بياخد does، والفعل cost بيرجع للمصدر.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e7",
@@ -11065,6 +11159,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: I am 5 minutes late كل يوم، والصح في الماضي: I was 5 minutes late.",
     "en": "Wrong: I am late yesterday. / Right: I was late yesterday.",
+    "plain": "لو بتتكلم عن مرة حصلت، الماضي، ولو عادة، المضارع.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e7",
@@ -11073,6 +11168,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: Please I want to ask you a question؟ وعلامة استفهام على طلب. الصح: Can I ask you a question?",
     "en": "Wrong: Please I want to ask you a question? / Right: Can I ask you a question?",
+    "plain": "الطلب المؤدب بيبدأ بـ Can I، ومابياخدش علامة استفهام على الطلب.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e8",
@@ -11083,6 +11179,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "التحية حسب الوقت: Good morning لحد الضهر، Good afternoon بعد الضهر، Good evening بعد المغرب.",
     "en": "Good morning. / Good afternoon. / Good evening.",
+    "plain": "التحية بتتغير حسب وقت اليوم، والاختيار الغلط بيبان قلة خبرة.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e1"
@@ -11090,6 +11187,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الوداع: Goodbye، وSee you tomorrow، وHave a nice day.",
     "en": "Goodbye. / See you tomorrow. / Have a nice day.",
+    "plain": "الوداع بجمل قصيرة، وكل واحدة ليها وقتها.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e1"
@@ -11097,6 +11195,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "السؤال عن الحال: How are you? والرد الطبيعي: Fine, thanks, and you?",
     "en": "How are you? — Fine, thanks. And you?",
+    "plain": "الرد على How are you قصير ومهذب، ومش محتاج تفاصيل.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e1"
@@ -11104,6 +11203,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "التعارف: Nice to meet you، والرد: Nice to meet you too.",
     "en": "Nice to meet you. — Nice to meet you too.",
+    "plain": "الرد على التعارف بيرجع نفس الجملة بtoo.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e1"
@@ -11111,6 +11211,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تقديم حد تاني: This is my colleague, Ahmed.",
     "en": "This is my colleague, Ahmed. / Let me introduce you to Mona.",
+    "plain": "تقديم حد تاني بـ This is، وبعدها اسمه ووظيفته.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e1"
@@ -11118,6 +11219,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تسأل عن الاسم بأدب: Could I have your name, please?",
     "en": "Could I have your name, please? / What's your name?",
+    "plain": "السؤال المؤدب عن الاسم بيبدأ بـ Could I have.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e1"
@@ -11125,6 +11227,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لما تنسى الاسم: Sorry, I've forgotten your name.",
     "en": "Sorry, I've forgotten your name. / Remind me of your name, please.",
+    "plain": "لما تنسى الاسم، اعتذر بجملة قصيرة بدل ما تسأل من غير مقدمة.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e1"
@@ -11132,6 +11235,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "كلام مجاملة قصير في الشغل: How was your weekend? / How is the family?",
     "en": "How was your weekend? / How is your family?",
+    "plain": "المجاملة القصيرة بتبني علاقة، ومش محتاجة تفاصيل.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e1"
@@ -11139,6 +11243,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "قبل ما تسأل عن حاجة: Excuse me, could you help me?",
     "en": "Excuse me, could you help me, please?",
+    "plain": "قبل أي طلب، Excuse me بتهيئ المستمع.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e1"
@@ -11146,6 +11251,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الشكر: Thank you so much، والرد: You're welcome / No problem.",
     "en": "Thank you so much. — You're welcome. / No problem.",
+    "plain": "الشكر والرد عليه بجمل قصيرة، والرد مهم عشان العلاقة.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e1"
@@ -11153,6 +11259,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الاعتذار: I'm sorry, it was my mistake، والرد: That's all right.",
     "en": "I'm sorry, it was my mistake. — That's all right.",
+    "plain": "الاعتذار بيعترف بالغلط، والرد بيقفل الموضوع بأدب.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e1"
@@ -11160,6 +11267,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تطلب إذن: May I come in? / Can I use your phone?",
     "en": "May I come in? / Can I use your phone for a minute?",
+    "plain": "طلب الإذن بـ May I أو Can I، وبعده الفعل في المصدر.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e1"
@@ -11167,6 +11275,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لما مش فاهم: Sorry, I don't understand. Could you explain?",
     "en": "Sorry, I don't understand. Could you explain, please?",
+    "plain": "لما مش فاهم، قول كده بصراحة، وأطلب شرح بدل ما تعمل غلط.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e1"
@@ -11174,6 +11283,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تطلب التكرار: Could you say that again, please?",
     "en": "Could you say that again, please? / Sorry, one more time.",
+    "plain": "طلب التكرار بجملة مؤدبة، ومش بترفع الصوت.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e1"
@@ -11181,6 +11291,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تطلب التحدث ببطء: Could you speak more slowly, please?",
     "en": "Could you speak more slowly, please?",
+    "plain": "طلب التحدث ببطء بيساعد لو النطق سريع، وده أسهل من التخمين.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e1"
@@ -11188,6 +11299,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تتأكد إنك فهمت: So, you mean the class starts at nine?",
     "en": "So, you mean the class starts at nine?",
+    "plain": "إعادة الصياغة بتتأكد من الفهم، وده بيمنع الأخطاء الكبيرة.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e1"
@@ -11195,6 +11307,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "توصف نفسك في سطر: I'm a student at the Al-Hayat centre and I'm learning English.",
     "en": "I'm a student at the Al-Hayat centre and I'm learning English.",
+    "plain": "التعريف بنفسك في سطر بيغطي الحاجة والهدف، وده أنفع في المقابلات.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e2"
@@ -11202,6 +11315,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تتكلم عن شغلك: I work as a technician in a small company.",
     "en": "I work as a technician in a small company.",
+    "plain": "الشغل بيتقال بـ work as، وبعده الوظيفة.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e2"
@@ -11209,6 +11323,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تتكلم عن دراستك: I'm studying accounting and I finish next year.",
     "en": "I'm studying accounting and I finish next year.",
+    "plain": "الدراسة والانتهاء بيتقالوا بالمضارع المستمر والتاريخ.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e2"
@@ -11216,6 +11331,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تتكلم عن هدفك: I want to improve my English for work.",
     "en": "I want to improve my English for work.",
+    "plain": "الهدف من التعلم بيبدأ بـ I want to، وبعده السبب.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e2"
@@ -11223,6 +11339,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تسأل حد عن شغله: What do you do? / Where do you work?",
     "en": "What do you do? / Where do you work?",
+    "plain": "السؤال عن الشغل بصيغتين، والرد بيقول الوظيفة والمكان.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e2"
@@ -11230,6 +11347,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تسأل عن السكن: Where do you live? — I live in Fayoum.",
     "en": "Where do you live? — I live in Fayoum.",
+    "plain": "السؤال عن السكن بـ where do you live، والرد بالمكان.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e2"
@@ -11237,6 +11355,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الموافقة: Sure / Of course / That's a good idea.",
     "en": "Sure. / Of course. / That's a good idea.",
+    "plain": "الموافقة بجمل قصيرة، وكل واحدة ليها درجة حماس مختلفة.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e3"
@@ -11244,6 +11363,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الرفض بأدب: I'm afraid I can't. / Maybe another time.",
     "en": "I'm afraid I can't. / Maybe another time.",
+    "plain": "الرفض المؤدب بيبدأ بـ I'm afraid، وبعده بديل لو متاح.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e3"
@@ -11251,6 +11371,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تقترح ميعاد: How about Tuesday at four?",
     "en": "How about Tuesday at four? / Shall we meet at ten?",
+    "plain": "الاقتراح بـ How about + وقت، وده بيخلي الطرف التاني يوافق.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e3"
@@ -11258,6 +11379,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لما تحتاج وقت تفكر: Let me check and get back to you.",
     "en": "Let me check and get back to you.",
+    "plain": "طلب وقت للتفكير بجملة مهنية، وبعدها رد واضح.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e3"
@@ -11265,6 +11387,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تسأل عن الوقت: What time is it? / Could you tell me the time, please?",
     "en": "What time is it? / Could you tell me the time, please?",
+    "plain": "السؤال عن الوقت بصيغتين، والثانية أكتر أدباً.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e4"
@@ -11272,6 +11395,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تحدد ميعاد: Let's meet at half past nine.",
     "en": "Let's meet at half past nine. / I'll be there at ten to nine.",
+    "plain": "تحديد الميعاد بصيغة let's، وبعدها الوقت بالظبط.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e4"
@@ -11279,6 +11403,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تعتذر عن التأخير: Sorry I'm late — the traffic was terrible.",
     "en": "Sorry I'm late — the traffic was terrible.",
+    "plain": "الاعتذار عن التأخير بذكر السبب، وده بيقلل الانطباع السلبي.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e4"
@@ -11286,6 +11411,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تقول إنك مشغول: I'm a bit busy right now. Can we talk later?",
     "en": "I'm a bit busy right now. Can we talk later?",
+    "plain": "رفض الحديث دلوقتي بأدب بيحفظ العلاقة ويوفر وقت.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e4"
@@ -11293,6 +11419,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "في المحل: How much is this? / Do you have it in a bigger size?",
     "en": "How much is this? / Do you have it in a bigger size?",
+    "plain": "في المحل السؤال عن السعر والمقاس، والاتنين بيبدأوا بـ do you have.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e5"
@@ -11300,6 +11427,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تطلب حاجة: I'd like two kilos of tomatoes, please.",
     "en": "I'd like two kilos of tomatoes, please.",
+    "plain": "الطلب في المحل بـ I'd like، وبعده الكمية والمنتج.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e5"
@@ -11307,6 +11435,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تسأل عن الخصم: Is there a discount for students?",
     "en": "Is there a discount for students?",
+    "plain": "السؤال عن الخصم مباشر ومقبول، وبيوفر فلوس.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e5"
@@ -11314,6 +11443,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تدفع: Can I pay by card? / I'll pay in cash.",
     "en": "Can I pay by card? / I'll pay in cash.",
+    "plain": "طريقة الدفع بتتحدد بكلمة can I، وده سؤال مش افتراض.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e5"
@@ -11321,6 +11451,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو السعر غالي: That's a bit expensive. Can you do a better price?",
     "en": "That's a bit expensive. Can you do a better price?",
+    "plain": "السؤال عن سعر أفضل بأدب، وده عادي في الأسواق.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e5"
@@ -11328,6 +11459,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان ترجّع حاجة: I'd like to return this, please. Here's the receipt.",
     "en": "I'd like to return this, please. Here's the receipt.",
+    "plain": "الإرجاع محتاج الإيصال، والجملة بتبدأ بـ I'd like to.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e5"
@@ -11335,6 +11467,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تسأل عن المتوفر: Do you have this in black? / Is this the last one?",
     "en": "Do you have this in black? / Is this the last one?",
+    "plain": "السؤال عن المتوفر بجملة قصيرة، وبيوفر وقت في المحل.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e5"
@@ -11342,6 +11475,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تطلب الفاتورة: Could I have the receipt, please?",
     "en": "Could I have the receipt, please?",
+    "plain": "طلب الفاتورة بجملة مؤدبة، والإيصال مهم للضمان.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e5"
@@ -11349,6 +11483,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "في المطعم: A table for two, please.",
     "en": "A table for two, please.",
+    "plain": "في المطعم بتبدأ بطلب ترابيزة، وبعدها الأكل.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e3"
@@ -11356,6 +11491,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تطلب الأكل: I'll have the chicken and a salad, please.",
     "en": "I'll have the chicken and a salad, please.",
+    "plain": "الطلب في المطعم بـ I'll have، وده أسرع من I want.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e3"
@@ -11363,6 +11499,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تسأل عن المكونات: Does this contain nuts? / Is it spicy?",
     "en": "Does this contain nuts? / Is it spicy?",
+    "plain": "السؤال عن المكونات مهم لو فيه حساسية، والجملة واضحة.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e3"
@@ -11370,6 +11507,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "في الآخر: Could we have the bill, please?",
     "en": "Could we have the bill, please? / Can we pay separately?",
+    "plain": "طلب الحساب في الآخر بجملة مؤدبة، ومش بيتقال bill في أمريكا بل check.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e3"
@@ -11377,6 +11515,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تبدأ مكالمة: Hello, this is Ahmed from Al-Hayat centre.",
     "en": "Hello, this is Ahmed from Al-Hayat centre.",
+    "plain": "بداية المكالمة بتعريف بالنفس والجهة، وده بيمنع اللبس.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e7"
@@ -11384,6 +11523,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تسأل عن حد: Could I speak to Mr Hassan, please?",
     "en": "Could I speak to Mr Hassan, please?",
+    "plain": "طلب التحدث لشخص بـ could I speak to، وده مؤدب.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e7"
@@ -11391,6 +11531,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لما الشخص مش موجود: Could I leave a message?",
     "en": "Could I leave a message? / When is a good time to call back?",
+    "plain": "لو الشخص مش موجود، سيب رسالة بدل ما تقفل.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e7"
@@ -11398,6 +11539,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تستنى لحظة: Hold on a moment, please. I'll check.",
     "en": "Hold on a moment, please. I'll check.",
+    "plain": "طلب الانتظار بجملة قصيرة، وبعدها ترجع للمكالمة.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e7"
@@ -11405,6 +11547,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تأكد من الرقم: Sorry, could you repeat the number, please?",
     "en": "Sorry, could you repeat the number, please?",
+    "plain": "تأكيد الرقم مهم في الأرقام والعناوين، والغلط فيه بيكلف.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e7"
@@ -11412,6 +11555,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الصوت مش واضح: I'm sorry, I can't hear you well. Could you speak up?",
     "en": "I'm sorry, I can't hear you well. Could you speak up?",
+    "plain": "لو الصوت مش واضح، قول كده بصراحة، لأن التخمين بيزود الغلط.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e7"
@@ -11419,6 +11563,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تقفل المكالمة: Thank you for calling. Goodbye.",
     "en": "Thank you for calling. Goodbye. / Thanks, bye.",
+    "plain": "إغلاق المكالمة بشكر ووداع، وده بيقفلها بشكل مهني.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e7"
@@ -11426,6 +11571,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تسجل رسالة على الفويس ميل: Hi, this is Mona. Please call me back on 010…",
     "en": "Hi, this is Mona. Please call me back when you can.",
+    "plain": "الرسالة الصوتية بتشمل الاسم والرقم والسبب، وإلا محدش بيرد.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e7"
@@ -11433,6 +11579,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "بداية إيميل رسمي: Dear Mr Hassan, / Dear Sir or Madam,",
     "en": "Dear Mr Hassan, / Dear Sir or Madam,",
+    "plain": "الإيميل الرسمي بيبدأ بـ Dear، وبعده اللقب والاسم.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e8"
@@ -11440,6 +11587,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "بداية إيميل غير رسمي: Hi Ahmed, / Hello team,",
     "en": "Hi Ahmed, / Hello team,",
+    "plain": "الإيميل غير الرسمي بيبدأ بـ Hi، وده مقبول مع الزملاء.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e8"
@@ -11447,6 +11595,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "سبب الرسالة: I am writing to ask about the course starting in May.",
     "en": "I am writing to ask about the course starting in May.",
+    "plain": "سبب الرسالة في جملة واحدة، وده بيوفر وقت القارئ.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e8"
@@ -11454,6 +11603,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "طلب واضح: Could you please send me the timetable?",
     "en": "Could you please send me the timetable?",
+    "plain": "الطلب المؤدب بيبدأ بـ could you please، وبعده طلب محدد.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e8"
@@ -11461,6 +11611,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "إرفاق ملف: Please find the report attached.",
     "en": "Please find the report attached. / I've attached the file.",
+    "plain": "الإشارة للمرفق بجملة ثابتة، وبعدها اسم الملف لو مهم.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e8"
@@ -11468,6 +11619,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "ختام رسمي: Best regards, / Kind regards, وبعدها اسمك.",
     "en": "Best regards, / Kind regards, + your name.",
+    "plain": "الختام الرسمي بيتكتب في سطر، وبعده اسمك.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e8"
@@ -11475,6 +11627,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "ختام غير رسمي: Thanks, / See you, / All the best,",
     "en": "Thanks, / See you, / All the best,",
+    "plain": "الختام غير الرسمي أقصر، ومقبول مع الزملاء.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e8"
@@ -11482,6 +11635,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "متابعة: Just following up on my email from Monday.",
     "en": "Just following up on my email from Monday.",
+    "plain": "المتابعة بجملة قصيرة ومهنية، ومش بتتهم الطرف التاني بالإهمال.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e8"
