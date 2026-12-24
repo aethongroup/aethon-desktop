@@ -1,0 +1,24 @@
+{
+  "_note": [
+    "Reasons the version-parity block is allowed to write for a platform that is behind.",
+    "An entry is a fact we hold, not a guess: it names the source it was measured from and the moment after",
+    "which nothing published. It explains only a row published at or before `since`; a row published after",
+    "that moment is still unexplained, so a stale entry cannot hide a new gap.",
+    "Delete an entry when the platform publishes again. The block names any entry that no longer explains a",
+    "row, in held_declarations_unused, so a file nobody prunes cannot quietly become the rule.",
+    "Measured 2026-12-24: before this file existed, 36 platform rows were behind across the 11 split",
+    "products and 0 of them carried a held marker, so unexplained_count was a synonym for the total."
+  ],
+  "held": {
+    "mac": {
+      "reason": "No macOS build has published since 2026-12-23T03:29:17Z: the macOS lane has produced nothing since then, so every macOS row sits on the last build it completed while the product's other platforms keep moving.",
+      "since": "2026-12-23T03:29:17Z",
+      "source": "the feed's own mac rows: newest published 2026-12-23T03:29:17Z (nur 1.0.16), read 2026-12-24"
+    },
+    "mac-intel": {
+      "reason": "No macOS build has published since 2026-12-23T03:29:17Z: the macOS lane has produced nothing since then, so every macOS row sits on the last build it completed while the product's other platforms keep moving.",
+      "since": "2026-12-23T03:29:17Z",
+      "source": "the feed's own mac-intel rows: newest published 2026-12-23T03:29:17Z (nur 1.0.16), read 2026-12-24"
+    }
+  }
+}

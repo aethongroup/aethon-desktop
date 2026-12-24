@@ -225,7 +225,12 @@ for (const s of surfaces) {
      both spellings. */
   let declared = surfacePlatform[s];
   if (!declared) {
-    const key = Object.keys(surfacePlatform).filter((k) => s === k || s.startsWith(k + '/') || k.startsWith(s + '/')).sort((a, b) => b.length - a.length)[0];
+    /* A surface named by a path (gateproof/before/sentrix-desk-src) is the same product as one named by its
+       directory (sentrix-desk-src): match on any path segment, longest key first. */
+    const parts = s.split('/');
+    const key = Object.keys(surfacePlatform)
+      .filter((k) => s === k || s.startsWith(k + '/') || k.startsWith(s + '/') || parts.includes(k))
+      .sort((a, b) => b.length - a.length)[0];
     if (key) declared = surfacePlatform[key];
   }
   const platform = (declared || 'unknown').toLowerCase();
