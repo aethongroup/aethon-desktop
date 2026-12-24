@@ -1997,6 +1997,12 @@ html[data-theme="light"] .sw2,html[data-theme="light"] .opt{
 .ref-topic .ref-item:first-of-type{border-top:0;padding-top:4px}
 .ref-item b{display:block;font-size:14px;line-height:1.8;font-weight:600;color:#fff;text-align:start}
 .ref-item small{display:block;font-size:12px;line-height:1.65;color:var(--txt-55);margin-top:2px;text-align:start;font-weight:400}
+/* THE SECOND LINE BELONGS UNDER THE FIRST. Each line carries dir="auto", so an English line resolved
+   itself to LTR and aligned to the page's left edge while the Arabic above it sat at the right - two
+   columns of unrelated text, which is the "aligned to box edges" tell. The alignment follows the page,
+   not the string: both lines start at the same edge in either language. */
+[dir="rtl"] .ref-item b,[dir="rtl"] .ref-item small,[dir="rtl"] .ref-q{text-align:right}
+[dir="ltr"] .ref-item b,[dir="ltr"] .ref-item small,[dir="ltr"] .ref-q{text-align:left}
 .ref-item[hidden]{display:none}
 .ref-topic[hidden]{display:none}
 .ref-none{color:var(--txt-55);font-size:13px;padding:10px 0}
