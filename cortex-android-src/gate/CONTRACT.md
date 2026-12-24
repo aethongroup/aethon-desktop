@@ -70,17 +70,6 @@ boots and measures on every run; where the two disagree, Al-Mahdi is the proven 
 ## Reporting
 
 16. Every check prints PASS, FAIL or NOT MEASURED, and NOT MEASURED fails the run the same way FAIL does.
-    NOT RUN is the fourth outcome and the only one that is about the harness rather than the product: the
-    machine would not run the check at all (the guest would not bring the app forward, the dumper wrote no
-    file, the WebView exposed no nodes). It exits **78**, never 0, and `tools/release/gate-exit.sh` turns 78
-    into a failed step whose annotation title says NOT RUN - it was green until run 51074039680 carried
-    "conclusion success" while its own log said NOT RUN, which is the worst shape this repo has. The
-    distinction is the point: 1 is "the product was measured and is wrong", 3 is "the gate could not look",
-    78 is "the machine would not run the measurement, and the answer is another run". Until 2026-12-24 this
-    rule said three words while the gate spoke four, and a reader who trusted the contract filed the fourth
-    as a defect; the words and the codes are named in one place now. `fullscreen.sh` prints its harness case
-    as NOT MEASURED with exit 78 for the same reason the adapter keeps the sentence: the words a check
-    answers with are the three, and the run-level outcome carries its own code.
 17. The evidence directory is uploaded whatever happens, including on a failed boot.
 18. The run names the artifact it installed: file name, sha256, versionCode and versionName, read from the
     device after install.
@@ -93,15 +82,6 @@ boots and measures on every run; where the two disagree, Al-Mahdi is the proven 
     allows it) and the `data_app_anr` / `system_app_anr` dropbox entries printed. A run that can say "spent
     5664ms processing FocusEvent" and cannot say what the main thread was doing is half a measurement. If
     neither source names the app's package, the refusal says so in those words - unexplained, not explained.
-21. **The package measured is the package installed.** Read the applicationId from the artifact's own manifest
-    (`aapt2 dump badging`) and assert it against the package the gate is about to measure and the packages the
-    device carries, before any row is measured. On Al-Hayat's run 51476409040 the gate installed
-    `com.alhayat.room`, measured `com.datum.alhayat` - the classroom app the baseline had added, and the
-    namespace in the manifest makes them look like one app - and printed a true row about the wrong subject:
-    "the installed build is versionCode 20714, not the 10667 this pass was asked for". The room app's install
-    over the previous build had therefore never been measured, on any version. A row that is honest about the
-    wrong subject is indistinguishable from a pass on the right one.
-
 
 ## What the gate has measured on 5.16.8 so far
 

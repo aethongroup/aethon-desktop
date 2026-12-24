@@ -323,13 +323,7 @@ if ! app_in_front; then
   if crashed; then
     fail "the app never held the front with the phone unlocked, and the log carries its crash, so this is the build"
   else
-    # Contract 16 in words, gate-exit.sh's contract in code. The message is one of the three the gate answers
-    # with; the exit stays 78 because that is this repository's sanctioned "the machine would not run the
-    # measurement" code, and gate-exit.sh turns it into a FAILED step with a NOT RUN title (it was green until
-    # run 51074039680 proved that a harness failure must not pass). Collapsing it to 1 would make a guest that
-    # would not bring the app forward read as a product defect, which is the one thing this gate exists to
-    # keep apart.
-    unmeasured "the guest would not bring CORTEX to the front with the phone unlocked (three attempts), and no crash of $PKG is in the log, so nothing in the fullscreen phase is a measurement - the check did not run. Run it again."
+    echo "NOT RUN: the guest would not bring CORTEX to the front with the phone unlocked (three attempts), and no crash of $PKG is in the log, so nothing in the fullscreen phase is a measurement. Run it again."
     exit 78
   fi
 fi
@@ -549,8 +543,6 @@ adb shell wm size reset; adb shell wm density reset
 
 echo "=== summary"
 echo "  failures: $FAILS, not measured: $UNMEASURED, frames: $(ls ev/*.png 2>/dev/null | wc -l)"
-# Contract 16: NOT MEASURED fails the run the same way FAIL does. The block lives in verdict-exit.sh, which
-# carries its own fixture - these three lines were copied into each gate script and could not be run without a
-# device, which is how a rule with two copies has no proof at all.
-. "$(dirname "$0")/verdict-exit.sh"
-verdict_exit
+if [ "$FAILS" -gt 0 ]; then echo "RESULT: $FAILS check(s) failed"; exit 1; fi
+if [ "$UNMEASURED" -gt 0 ]; then echo "RESULT: NOT MEASURED - $UNMEASURED check(s) could not get their evidence"; exit 1; fi
+echo "RESULT: all checks passed"

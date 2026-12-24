@@ -68,20 +68,11 @@ for side in candidate baseline; do
   stalls=$(grep -E "^$side-[0-9]+ " ev-startup/summary.txt 2>/dev/null | grep -c 'anr=yes' || true)
   printf '%s: %s launch(es), %s stalled\n' "$side" "${n:-0}" "${stalls:-0}" | tee -a ev-startup/summary.txt
 done
-# Contract 16: this was three lines beginning "VERDICT:" while the run's actual status came from $rc, which is
-# a note wearing a verdict's shape - a reader could take the classification for the outcome. The classification
-# is a note now, and the one verdict below is printed from the exit the script really returns.
 if grep -E 'class=ours' ev-startup/summary.txt >/dev/null 2>&1; then
-  class_note="a stall put our own code on the main thread - the app is the cause, not the guest"
+  echo "VERDICT: a stall put our own code on the main thread - the app is the cause, not the guest"
 elif grep -E 'class=unclear' ev-startup/summary.txt >/dev/null 2>&1; then
-  class_note="at least one stall has no frames this script can read - read ev-startup/<trial>/anr/main-thread.txt before deciding"
+  echo "VERDICT: at least one stall has no frames this script can read - read ev-startup/<trial>/anr/main-thread.txt before deciding"
 else
-  class_note="every stall this run saw waited in the renderer, with none of our frames on the main thread"
+  echo "VERDICT: every stall this run saw waited in the renderer, with none of our frames on the main thread"
 fi
-printf '  the stalls this run saw: %s\n' "$class_note" | tee -a ev-startup/summary.txt
-if [ "$rc" -ne 0 ]; then
-  echo "FAIL: a launch in this comparison did not complete - the stalls this run saw: $class_note"
-  exit 1
-fi
-echo "PASS: every launch in this comparison completed - the stalls this run saw: $class_note"
-exit 0
+exit "$rc"
