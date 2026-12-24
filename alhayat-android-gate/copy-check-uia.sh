@@ -45,6 +45,12 @@ for attempt in 1 2 3; do
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
   adb pull /sdcard/ui.xml "ev/copy-$attempt.xml" >/dev/null 2>&1 || true
   if [ -s "ev/copy-$attempt.xml" ]; then
+    # What screen is this? The entry form and the room are different screens, and a dump of the form can
+    # never hold a Copy control. "No Copy control" about the form is true and useless; naming the screen is
+    # what tells the next reader whether the app failed or the pass never got to the room at all.
+    if grep -q 'What is your name?\|Enter the room\|PIN, 4 to 8 digits' "ev/copy-$attempt.xml" 2>/dev/null; then
+      ENTRY="the entry form, which carries 'What is your name?', the PIN field and 'Enter the room'"
+    fi
     XY=$(python3 "$HERE/ui-node.py" "ev/copy-$attempt.xml" --button 'نسخ|copy' 2>/dev/null) || XY=""
     if [ -n "$XY" ]; then
       note "the Copy button is on the screen and the dump labels it '$(printf '%s' "$XY" | cut -f2)'"
@@ -55,7 +61,14 @@ for attempt in 1 2 3; do
   note "no Copy control on the dump yet (attempt $attempt); waiting"
   sleep 4
 done
-[ -n "$FOUND" ] || { un "no control labelled Copy/نسخ was in the accessibility tree, so nothing was tapped and the clipboard was never written to"; finish; }
+[ -n "$FOUND" ] || {
+  if [ -n "$ENTRY" ]; then
+    un "the screen the app opened on is $ENTRY, not a room, so no room was reached, there is no lesson on screen, and the clipboard was never written to"
+  else
+    un "no control labelled Copy/نسخ was in the accessibility tree of a screen that is not the entry form, so nothing was tapped and the clipboard was never written to"
+  fi
+  finish
+}
 
 adb shell input tap "$(printf '%s' "$FOUND" | awk '{print $1}')" "$(printf '%s' "$FOUND" | awk '{print $2}')" >/dev/null 2>&1 || true
 sleep 3

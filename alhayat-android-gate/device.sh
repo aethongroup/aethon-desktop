@@ -29,12 +29,24 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 # shellcheck source=prompt-check.sh
 . "$HERE/prompt-check.sh"
 mkdir -p ev
-FAILS=0; UNMEASURED=0
+FAILS=0; UNMEASURED=0; NA=0; PASSED=0
 CREDIT='مرخص من وزارة العمل'
 CREDIT_EN='Licensed by the Ministry of Labour'
 fail() { echo "FAIL: $1"; FAILS=$((FAILS+1)); }
 unmeasured() { echo "COULD-NOT-RUN: $1"; UNMEASURED=$((UNMEASURED+1)); }
-note() { echo "  $*"; }
+note() { echo "  $*"; case "$*" in PASS:*) PASSED=$((PASSED+1)) ;; esac; }
+# Three classes, not two. FAIL is the build being wrong. COULD-NOT-RUN is in scope and the instrument could
+# not measure it, so the pass is not a pass. N/A is out of scope for THIS run, and it may only be claimed when
+# the run itself declared that scope (SCOPE, set by the workflow): a row cannot decide it is out of scope on
+# its own behalf, or N/A becomes a place to put anything inconvenient.
+na() {  # $1 = the scope this row needs declared, $2 = the sentence a reader will see
+  if ! printf '%s' "${SCOPE:-}" | tr ',' ' ' | grep -qw -- "$1"; then
+    unmeasured "$2 - this row asked to be out of scope for '$1', and this run declared SCOPE='${SCOPE:-}', which does not include it"
+    return
+  fi
+  echo "N/A ($1): $2"
+  NA=$((NA+1))
+}
 shot() {
   local front bad
   front=$(adb shell dumpsys activity activities 2>/dev/null | tr -d '\r' | grep -m1 -E 'mResumedActivity|topResumedActivity')
@@ -492,7 +504,7 @@ for m in Connected Run Explain; do printf '%s' "$ROOM2" | grep -qF "$m" && MARK2
     fail "the reopened app shows different room markers: was $MARK1, now $MARK2"
   fi
 fi
-unmeasured "a second physical device was not part of this run, so no join was attempted and the prompt at the join was not observed; the reload above is the only re-entry measured, and this row is COULD-NOT-RUN for lack of a second device, not because a screen could not be read"
+na single-device "a second physical device was not part of this run, so no join was attempted and the prompt at the join was not observed; the reload above is the only re-entry measured, and this row is COULD-NOT-RUN for lack of a second device, not because a screen could not be read"
 
 # ---- 6. the credit line on the screen, in the app's own language, and DATUM nowhere --------
 echo "=== 6. credit line visible, DATUM's name absent - two sources, reported separately"
@@ -619,8 +631,9 @@ if [ "${COPY_CHECK:-0}" = "1" ]; then
   esac
 fi
 
-echo "=== summary: $FAILS failing check(s), $UNMEASURED check(s) that could not run"
+echo "=== summary: $PASSED passed, $FAILS failed, $UNMEASURED could not run, $NA out of scope"
 [ "$UNMEASURED" -gt 0 ] && echo "This run is NOT a pass: $UNMEASURED check(s) never measured."
 [ "$FAILS" -gt 0 ] && echo "This run is NOT a pass: $FAILS check(s) failed."
-[ "$FAILS" -eq 0 ] && [ "$UNMEASURED" -eq 0 ] && echo "PASS: all six checks ran and held."
+[ "$NA" -gt 0 ] && echo "This run excused $NA row(s) as out of scope for a declared reason; each printed its reason above and is counted here so it is seen, not hidden."
+[ "$FAILS" -eq 0 ] && [ "$UNMEASURED" -eq 0 ] && echo "PASS: every check in this run either passed or was declared out of scope by the run itself."
 [ "$FAILS" -eq 0 ] && [ "$UNMEASURED" -eq 0 ] || exit 3

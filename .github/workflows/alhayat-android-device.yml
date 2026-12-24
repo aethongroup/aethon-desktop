@@ -207,6 +207,9 @@ jobs:
           EXPECT_VNAME: ${{ inputs.expect_vname }}
           SETTLE_SECONDS: ${{ inputs.settle_seconds }}
           COPY_CHECK: ${{ inputs.copy_check }}
+          # The scope this pass declares for itself. A row may only be reported N/A for a scope named here;
+          # this pass runs one emulator, so a second physical device is out of scope and says so.
+          SCOPE: single-device
         with:
           script: bash alhayat-android-gate/device.sh
           api-level: '33'
