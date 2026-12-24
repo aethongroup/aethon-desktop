@@ -1,8 +1,11 @@
 package com.datum.alhayat.nativeui;
 
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -109,6 +112,104 @@ final class SubjectScreen implements NativeRoot.Screen {
                         LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
             }
         }
+        addReference(col, r);
         return sc;
+    }
+
+    /* THE REFERENCE ITEMS ON THE PHONE, which is the surface he hands over: the count at the top from the number the
+       build stamps from the same file the floor check counts, the topic as a heading so five hundred items are not one
+       wall, the dialect line with the English under it, and a search that says in words when it finds nothing. */
+    private void addReference(final LinearLayout col, final NativeRoot r) {
+        JSONObject items = subject.optJSONObject("items");
+        final int count = subject.optInt("itemCount", 0);
+        if (items == null || count <= 0) return;
+        final boolean en = "en".equals(root.lang());
+
+        TextView head = new TextView(r.act);
+        head.setText(count + root.t(" معلومة مرجعية", " reference items"));
+        head.setTextSize(15f);
+        head.setTextColor(root.p.text);
+        head.setTypeface(head.getTypeface(), Typeface.BOLD);
+        head.setPadding(0, Palette.dp(r.act, 22), 0, Palette.dp(r.act, 6));
+        col.addView(head);
+
+        final EditText q = new EditText(r.act);
+        q.setHint(root.t("دوّر على معلومة", "Search the items"));
+        q.setSingleLine(true);
+        q.setTextSize(14f);
+        q.setTextColor(root.p.text);
+        q.setHintTextColor(root.p.textDim);
+        GradientDrawable bg = root.p.rounded(root.p.ground, 12, r.act);
+        bg.setStroke(Palette.dp(r.act, 1), root.p.line);
+        q.setBackground(bg);
+        int qp = Palette.dp(r.act, 12);
+        q.setPadding(qp, qp, qp, qp);
+        col.addView(q);
+
+        final java.util.List<View> rows = new java.util.ArrayList<View>();
+        final java.util.List<String> hay = new java.util.ArrayList<String>();
+        final java.util.List<TextView> topics = new java.util.ArrayList<TextView>();
+
+        java.util.Iterator<String> keys = items.keys();
+        while (keys.hasNext()) {
+            String topic = keys.next();
+            JSONArray arr = items.optJSONArray(topic);
+            if (arr == null || arr.length() == 0) continue;
+            TextView th = new TextView(r.act);
+            th.setText(topic);
+            th.setTextSize(12f);
+            th.setTextColor(root.p.textDim);
+            th.setPadding(0, Palette.dp(r.act, 14), 0, Palette.dp(r.act, 4));
+            col.addView(th);
+            topics.add(th);
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject it = arr.optJSONObject(i);
+                if (it == null) continue;
+                String ar = it.optString("ar", "");
+                String ens = it.optString("en", "");
+                LinearLayout row = new LinearLayout(r.act);
+                row.setOrientation(LinearLayout.VERTICAL);
+                row.setPadding(0, Palette.dp(r.act, 6), 0, Palette.dp(r.act, 6));
+                TextView main = new TextView(r.act);
+                main.setText(en ? ens : ar);
+                main.setTextSize(14f);
+                main.setTextColor(root.p.text);
+                row.addView(main);
+                if (!en && !ens.isEmpty()) {
+                    TextView sub = new TextView(r.act);
+                    sub.setText(ens);
+                    sub.setTextSize(11f);
+                    sub.setTextColor(root.p.textDim);
+                    row.addView(sub);
+                }
+                col.addView(row);
+                rows.add(row);
+                hay.add((ar + " " + ens).toLowerCase());
+            }
+        }
+
+        final TextView none = new TextView(r.act);
+        none.setText(root.t("مفيش معلومة بالكلمة دي. جرّب كلمة تانية.", "Nothing matches that word. Try another."));
+        none.setTextSize(13f);
+        none.setTextColor(root.p.textDim);
+        none.setPadding(0, Palette.dp(r.act, 14), 0, Palette.dp(r.act, 6));
+        none.setVisibility(View.GONE);
+        col.addView(none);
+
+        q.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void afterTextChanged(android.text.Editable e) {
+                String want = e.toString().trim().toLowerCase();
+                int shown = 0;
+                for (int i = 0; i < rows.size(); i++) {
+                    boolean hit = want.isEmpty() || hay.get(i).indexOf(want) >= 0;
+                    rows.get(i).setVisibility(hit ? View.VISIBLE : View.GONE);
+                    if (hit) shown++;
+                }
+                for (TextView t : topics) t.setVisibility(shown > 0 ? View.VISIBLE : View.GONE);
+                none.setVisibility(shown > 0 ? View.GONE : View.VISIBLE);
+            }
+        });
     }
 }
