@@ -1644,6 +1644,26 @@ if (process.argv.includes('--self-test')) {
     if (noArtifactVersion.version !== null || !noArtifactVersion.unreadable) {
       failures.push('a row whose artifact declares no version took the app\'s number: ' + JSON.stringify(noArtifactVersion));
     }
+    /* TWO NUMBERS ON THE PAGE, AND NOTHING WHEN THEY AGREE. The row records both; the page printed one. */
+    {
+      const differ = liveVersionLabel({ state: 'behind', asset: '1.0.156', app: '1.0.155' });
+      if (!/downloadable <bdi>1\.0\.156<\/bdi>/.test(differ) || !/live <bdi>1\.0\.155<\/bdi>/.test(differ)) {
+        failures.push('a row whose zip and app disagree did not label both numbers: ' + JSON.stringify(differ));
+      }
+      if (!/للتنزيل/.test(differ) || !/العاملة/.test(differ)) {
+        failures.push('the two-number line carries no Arabic labels: ' + JSON.stringify(differ));
+      }
+      if (!/dir="rtl" lang="ar"/.test(differ) || !/dir="ltr"/.test(differ)) {
+        failures.push('the two-number line does not isolate its runs, so bidi reorders an Arabic label beside a Latin version: ' + JSON.stringify(differ));
+      }
+      if (liveVersionLabel({ state: 'equal', asset: '1.0.59', app: '1.0.59' }) !== '') {
+        failures.push('a row whose two numbers agree printed both, which is noise on every card');
+      }
+      if (liveVersionLabel({ state: 'cannot-order', asset: '2.2.89', app: '70e850a27fdf' }) !== '') {
+        failures.push('a build id was printed as if it were a second version');
+      }
+      if (liveVersionLabel(null) !== '') failures.push('a row with no comparison printed a two-number line');
+    }
     /* THE EXIT CODE IS LOAD-BEARING, SO IT GETS ITS OWN FIXTURE. The row-level cases above prove a row is
        refused; they say nothing about the run that drops it. This drives refusalExit directly, both ways,
        with the console captured so the fixture does not print in the verdict's voice. */
@@ -3250,6 +3270,14 @@ function productSection(product) {
   const any = rows.some(([, r]) => r.ok);
   if (!any && PRODUCTS[product].hidden) return '';
   const items = rows.map(([os, r]) => {
+    /* A WITHHELD ROW IS NOT A ROW WITH A BLANK VERSION. The generator withholds a row it refused to state a
+       version for - version cleared, state withheld, the reason on the row - and a withheld row that still
+       rendered would hand a visitor a download beside a version the run had just said it could not state.
+       So it renders as a line with no link, in the same shape as a cell that has no build. */
+    if (r.state === 'withheld') {
+      const why = String(r.versionNote || '').trim() || 'this build was withheld';
+      return `<li class="none"><span class="os">${esc(OS_LABEL[os] || os)}</span><span class="why">${esc(why)}</span></li>`;
+    }
     if (!r.ok) {
       // A cell with a recorded reason says the reason. "no build published" is true of every gap and
       // tells a person nothing about this one: on 2026-12-11 the Al-Hayat Android cell read "no build
@@ -3265,6 +3293,19 @@ function productSection(product) {
     // version to show: a bare build number reads like a version, which is exactly the thing that was
     // wrong, and an empty cell reads like a bug.
     const shown = r.version ? (/^\d+$/.test(r.version) ? r.tag : r.version) : (r.tag || 'no version');
+    /* TWO NUMBERS, LABELLED, WHEN THE FILE AND THE APP DISAGREE.
+     *
+     * The feed row records both - the version inside the published zip, which is what a visitor downloads, and
+     * the one the live app reports, which is what is deployed - and the page printed one of them. A reader saw
+     * "1.0.156" with nothing saying the app on the other end is 1.0.155, which is the gap somebody needs to
+     * see and the reason the field was split. When they agree nothing is added: a page that prints
+     * "1.0.59 downloadable / 1.0.59 live" on every card is noise, and noise is how a real difference stops
+     * being noticed.
+     *
+     * BIDI: the labels are Arabic as well as English because the page is served dir="rtl" too, and an Arabic
+     * label sitting next to a Latin version reorders unless each run is isolated. <bdi> isolates the number and
+     * every label span carries its own dir, so the same line reads correctly in both directions. */
+    const liveNote = liveVersionLabel(r.assetCompare);
     const macNote = (os === 'mac' || os === 'mac-intel') ? `<span class="macfirst">${esc(MAC_FIRST_OPEN)}</span>` : '';
     // A quarantined row is shown, not hidden: the build is real and downloadable, and the one thing this
     // page must never do is present an unverified row as the newest thing we have.
@@ -3283,7 +3324,7 @@ function productSection(product) {
        through one metered host fails completely when that host does. Both, then: href is ours, the
        fallback is the file itself, and the handler below uses it only when the door does not answer. */
     const fallback = directHref((PRODUCTS[product] && PRODUCTS[product].repo) || REPO_DEFAULT, r.tag, r.file, r) || '';
-    return `<li><a href="${esc(doorHref(r, (PRODUCTS[product] && PRODUCTS[product].repo) || REPO_DEFAULT))}"${fallback ? ` data-fallback="${esc(fallback)}"` : ''} rel="noopener"><span class="os">${esc(OS_LABEL[os] || os)}</span><span class="ver">${esc(shown)}</span><span class="meta" dir="ltr">${esc(meta)}</span><span class="file">${esc(r.file)}</span></a>${macNote}${staleNote}${heldNote}</li>`;
+    return `<li><a href="${esc(doorHref(r, (PRODUCTS[product] && PRODUCTS[product].repo) || REPO_DEFAULT))}"${fallback ? ` data-fallback="${esc(fallback)}"` : ''} rel="noopener"><span class="os">${esc(OS_LABEL[os] || os)}</span><span class="ver">${esc(shown)}</span>${liveNote}<span class="meta" dir="ltr">${esc(meta)}</span><span class="file">${esc(r.file)}</span></a>${macNote}${staleNote}${heldNote}</li>`;
   }).join('\n');
   /* THE SENTENCE AND THE REASON, both from the feed.
    *
@@ -3424,6 +3465,27 @@ const routerGenerationLine = () => {
 // Rendered after the link check, not before it: the page has to say that a row is quarantined, and the
 // quarantine happens in the check below. A function for that reason - the page used to be rendered from
 // rows that had not been checked yet.
+/* TWO NUMBERS, LABELLED, WHEN THE FILE AND THE APP DISAGREE - as a pure function so a case can hold it.
+ *
+ * The feed row records both: the version inside the published zip, which is what a visitor downloads, and the
+ * one the live app reports, which is what is deployed. The page printed one of them, so a reader saw "1.0.156"
+ * with nothing saying the app on the other end is 1.0.155 - which is the gap somebody needs to see, and the
+ * reason the field was split in the first place. Agreement adds nothing: a card that says
+ * "1.0.59 downloadable / 1.0.59 live" on every product is noise, and noise is how a real difference stops
+ * being noticed.
+ *
+ * BIDI: the page is served dir="rtl" as well as ltr, and an Arabic label beside a Latin version reorders
+ * unless each run is isolated. <bdi> isolates the number and every label span carries its own dir, so the same
+ * line reads correctly in both directions. */
+function liveVersionLabel(cmp) {
+  if (!cmp || (cmp.state !== 'behind' && cmp.state !== 'ahead')) return '';
+  if (!cmp.asset || !cmp.app) return '';
+  const a = esc(cmp.asset);
+  const l = esc(cmp.app);
+  return `<span class="livever"><span class="lbl" dir="ltr">downloadable <bdi>${a}</bdi> · live <bdi>${l}</bdi></span>`
+    + `<span class="lbl ar" dir="rtl" lang="ar">للتنزيل <bdi>${a}</bdi> · العاملة <bdi>${l}</bdi></span></span>`;
+}
+
 const renderPage = () => `<!doctype html>
 <html lang="en">
 <head>
@@ -3450,6 +3512,10 @@ a{display:block;padding:9px 13px;border:1px solid #232734;border-radius:10px;col
 a:hover{border-color:#3d4457;background:#10131a}
 .os{display:block;font-size:13px;color:#8f95a6;letter-spacing:.02em}
 .ver{display:block;font-weight:600}
+/* The two-number line: the download and the deployed app, labelled, and each label in its own direction. */
+.livever{display:block;font-size:.86em;opacity:.85}
+.livever .lbl{display:block}
+.livever .lbl.ar{font-family:inherit}
 .meta,.file{display:block;font-size:12px;color:#6f7688;font-variant-numeric:tabular-nums}
 .macfirst{display:block;margin-top:6px;font-size:12px;line-height:1.45;color:#a9b0c2}
 li.none{padding:9px 13px;border:1px dashed #232734;border-radius:10px;min-width:210px;color:#6f7688}
