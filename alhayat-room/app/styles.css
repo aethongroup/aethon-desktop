@@ -121,7 +121,8 @@ input{font-family:inherit}
 /* header */
 /* THE SCREEN'S NAME STAYS. A real app keeps its header while the content moves under it, and this one scrolled its
    own title away with the list. Sticky, on the app's own ground with the same blur the other panes use, so rows pass
-   under it instead of through it. On a computer the top nav is fixed at 58px, so the header sits under it. */
+   under it instead of through it. On a computer the nav is a bar across the bottom of the window (see the 1080 block
+   below), so the header needs no offset from it and the top of the window belongs to the page. */
 .hd{display:flex;align-items:center;justify-content:space-between;padding:2px 0 7px;
   /* THE HEADER TRAVELS WITH THE PAGE. It was position:sticky;top:0, so the الحياة mark and the title sat over the
      content for the whole scroll - his words on 2026-12-23: «والحياة مش بيتنقل من مكانه وانا بزل». A header that
@@ -135,7 +136,6 @@ input{font-family:inherit}
      thing that marks its end is the hairline. */
   background:none;
   border-bottom:1px solid var(--line)}
-@media (min-width:1080px){.hd{top:58px}}
 .hd h1{margin:0;font-size:24px;font-weight:600;letter-spacing:-.3px;font-family:'Cairo'}
 .lic{display:block;font-size:10px;color:var(--txt-55);margin-top:5px}
 .live{font-size:10px;font-weight:600;background:var(--s3);border:1px solid var(--hair);border-radius:999px;padding:5px 10px;backdrop-filter:blur(8px);color:var(--txt-80)}
@@ -1195,6 +1195,23 @@ html[data-theme="light"] .ws .ws-acts .run:disabled,html[data-theme="light"] .ws
 .ws .ws-code{position:relative;display:flex;flex:1;min-height:0;background:var(--s1);direction:ltr;overflow:hidden}
 .ws .ws-gutter{flex:0 0 34px;padding:8px 6px 8px 0;text-align:right;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:12px;line-height:1.7;color:var(--txt-40);background:var(--s1);overflow:hidden;user-select:none;white-space:pre}
 .ws .ws-layer{position:relative;flex:1;min-width:0}
+/* THE GUIDES ARE A LAYER, NOT SPANS IN THE LINE. One hairline per level of a line's own indent, drawn behind the
+   text at the same font metrics, so a block inside another block is visible from where it sits. They are painted by
+   their own element for one reason: the highlighter's token spans cross line ends inside comments and strings, so a
+   guide spliced into the highlighted line would have to cut a token in half - and the bidi isolation on the line is
+   the thing that must not be disturbed. */
+.ws .ws-guides{position:absolute;inset:0;margin:0;padding:8px 10px;overflow:hidden;pointer-events:none;user-select:none;
+  font-family:'JetBrains Mono',ui-monospace,monospace;font-size:12px;line-height:1.7;white-space:pre;letter-spacing:0;
+  color:transparent;direction:ltr;z-index:0}
+.ws .ws-guides i{display:inline-block;width:2ch;height:1.7em;vertical-align:top;
+  border-inline-start:1px solid rgba(255,255,255,.17)}
+/* A GUIDE HAS TO BE SEEN TO BE A GUIDE. On the near-white day surface the night theme's hairline vanished - measured on
+   the built page: the rules were in the frame and read as nothing. The day theme gets the product's own ink at a
+   strength that survives white paper, and each level one step stronger than the one outside it, so depth is read from
+   the line and not only from the gap. */
+html[data-theme="light"] .ws .ws-guides i{border-inline-start-color:hsl(var(--h) var(--s) calc(var(--l) - 8%) / .34)}
+.ws .ws-hl{z-index:1}
+.ws .ws-ta{z-index:2}
 .ws .ws-hl,.ws .ws-ta{margin:0;padding:8px 10px;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:12px;line-height:1.7;border:0;white-space:pre;tab-size:2;letter-spacing:0}
 .ws .ws-hl{position:absolute;inset:0;overflow:auto;color:#E8F1F6;pointer-events:none;scrollbar-width:none}
 .ws .ws-hl::-webkit-scrollbar{display:none}
@@ -1453,7 +1470,7 @@ html[data-theme="light"] .ws .ws-out pre{background:#F7FAFE}
    at 1440 the hero gets a band of its own with the room state beside it, and what is below the line is two
    columns rather than one long scroll. */
 @media (min-width:1080px){
-  .view{max-width:1180px;margin:0 auto;padding:0 34px}
+  .view{max-width:1180px;margin:0 auto;padding:0 34px calc(58px + var(--gap-sect,20px) + 24px)}
   /* the rows take the height the screen has, in proportion: the list is the body of this screen, so its rows grow
      rather than the page ending 260px short and leaving open background under the last one */
   .srow{padding:22px 2px}
@@ -1475,20 +1492,31 @@ html[data-theme="light"] .ws .ws-out pre{background:#F7FAFE}
   .second > .sect.chatsec{grid-column:2;grid-row:1}
   .second > .card.share{grid-column:1 / -1}
   /* A DESKTOP WINDOW HAS ITS OWN NAVIGATION. The phone's floating pill at the bottom of a 1440 window is the
-     exact thing he named at 15:02 («تاب بار الموبايل قاعد في نص نافذة ١٤٤٠»): a phone control in a window. */
+     exact thing he named at 15:02 («تاب بار الموبايل قاعد في نص نافذة ١٤٤٠»): a phone control in a window.
+     IT IS STILL THE BOTTOM. On 2026-12-24 he named the next thing wrong with the fix: the bar belongs at the bottom
+     and this one had moved to the top of the window («الشكل زي الاول بتاع الشريط اللي تحت بدل فوق»). Both things
+     are true at once, so the desktop bar is the phone's position without the phone's shape - it runs the whole width
+     of the window, on the bottom edge, with a hairline instead of a floating pill. */
   /* ONE COLUMN FOR THE WHOLE PAGE: the bar runs the window, its contents run the content column, so the mark starts on
      the column's leading edge and the last item ends on its trailing edge - the same edges the hero and every rule
-     below them take. */
-  .nav{position:fixed;top:0;left:0;right:0;bottom:auto;height:58px;width:auto;max-width:none;transform:none;
-       border-radius:0;border:0;border-bottom:1px solid var(--line);box-shadow:none;
-       justify-content:space-between;gap:6px;padding:0 max(20px, calc((100% - 980px) / 2));
+     below them take. The inset is the content column's own: .view is 1180 wide with 34 either side, so the bar's
+     contents start where the page's contents do (measured at 1440: 164px, and 164 is what this resolves to). */
+  .nav{position:fixed;top:auto;left:0;right:0;bottom:0;height:58px;width:auto;max-width:none;transform:none;
+       border-radius:0;border:0;border-top:1px solid var(--line);box-shadow:none;
+       justify-content:space-between;gap:6px;padding:0 max(34px, calc((100% - 1112px) / 2));
        background:color-mix(in oklab,var(--bg) 92%,transparent)}
+  /* the light theme drops the pill's top border and paints a shadow upward; on a bar that sits on the window's bottom
+     edge the hairline is what separates it from the page, so it comes back - and the upward shadow is already right. */
+  html[data-theme="light"] .nav{border-top:1px solid var(--line)}
   /* the filled pill for the current screen is the phone's shape; on a computer the current screen is a word with a
      rule under it, which is what the header is for. */
   .nav button{flex-direction:row;gap:8px;font-size:13px;padding:8px 14px;border-radius:0;background:transparent}
   .nav button.on{background:transparent;color:var(--accent);box-shadow:inset 0 -2px 0 var(--accent)}
   .nav button svg{width:17px;height:17px}
-  body{padding-top:58px}
+  /* THE PAGE OWNS THE WHOLE WINDOW. This reserved 58px at the top for the bar and gave the app height:100dvh on top
+     of it, so the bottom 58px of every wide screen was clipped - the app was 958px tall in a 900px window. The bar is
+     fixed to the bottom edge now, so the page starts at the top and .view's own bottom inset (above) is what keeps the
+     last row out from under the bar. */
 }
 
 /* TWO ALIGNMENTS AND ONE STRAY LABEL, measured on the 1.5.78 frames:
@@ -1637,10 +1665,15 @@ html[data-theme="light"] .banner .go, html[data-theme="light"] [data-btns="5"] .
 .coursestate span{font-size:12px;line-height:1.65;color:var(--txt-70);max-width:56ch}
 .coursestate .btn-sm{margin-top:8px}
 
-/* ---------- the code screen's language picker ----------
+/* ---------- the code screen's language picker, and the run control beside it ----------
    He asked for the language to be chosen at the top of الكود, the way the room section carries its own selector
    («والمفروض في الكود اختار اللغة اللي هشتغل بيها من فوق زي قسم الغرفة»). It sits in the header row, on the
-   trailing edge, and it is the control that decides what runs - not a label beside the editor. */
+   trailing edge, and it is the control that decides what runs - not a label beside the editor.
+
+   IT STAYS AS IT IS. On 2026-12-24 he asked for every language side by side, and then, having seen it, said the
+   selector as it is is better («واختيار اللغة يكون زي ما هو افضل ومكان زر التشغيل يكون جمب اختيار اللغة»). So this
+   control is untouched: same shape, same size, same place. What moved is the run button, which is now its neighbour
+   in .code-tools. */
 .lang-pick{appearance:none;font-family:'Cairo',system-ui,sans-serif;font-size:12.5px;font-weight:700;
   color:var(--txt-80);background:var(--s2);border:1px solid var(--line);border-radius:var(--r-ctl);
   padding:7px 26px 7px 12px;max-width:44vw;cursor:pointer;
@@ -1648,6 +1681,11 @@ html[data-theme="light"] .banner .go, html[data-theme="light"] [data-btns="5"] .
   background-position:calc(100% - 15px) calc(50% + 1px),calc(100% - 10px) calc(50% + 1px);
   background-size:5px 5px,5px 5px;background-repeat:no-repeat}
 .lang-pick:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+/* THE PICKER AND THE RUN CONTROL ARE ONE ROW, AT EVERY WIDTH. They were two siblings of the header and wrapped onto
+   two lines at 390 and at 1440 both - measured in the built page: picker at y=71 and the control at y=169 - so the
+   button he asked to sit beside the picker sat under it. One flex row holds both, the picker keeps its own width and
+   the control keeps its 46px. */
+.code-tools{display:flex;align-items:center;gap:10px;flex:0 1 auto;min-width:0;margin-inline-start:16px}
 
 /* ---------- the name field in the files tree ----------
    The two + buttons ask for a name in a field here, not in a native dialog: the phone's WebView has no prompt and a
@@ -1686,10 +1724,15 @@ html[data-theme="light"] .banner .go, html[data-theme="light"] [data-btns="5"] .
    below that the column stays 108-120px and the field takes its own row, which is what a phone should do rather
    than squeeze three controls into a sliver. */
 @media (min-width:1024px){
-  .ws .ws-tree{width:268px;flex-basis:268px}
-  .ws-new{flex-wrap:nowrap}
-  .ws-new .ws-name{flex:1 1 auto;min-width:96px}
-  .ws-new .btn-sm{padding:4px 10px}
+  /* 268 -> 196 on 2026-12-24: «قصر عرض قسم الملفات متكونش عريضة كدا». The 268 was set so the new-file field and its
+     two buttons shared one line, and a narrower column wraps them under the field - which is the defect that number
+     was fixing. So the field and the buttons are made smaller in the same breath: 56px of field, 8px of button
+     padding and a 4px gap fit on one line inside 196 (measured: field 56 + ok 40 + cancel 50 + gaps 8 = 154 of the
+     188 the column gives them). */
+  .ws .ws-tree{width:196px;flex-basis:196px}
+  .ws-new{flex-wrap:nowrap;gap:4px}
+  .ws-new .ws-name{flex:1 1 auto;min-width:56px}
+  .ws-new .btn-sm{padding:4px 8px}
 }
 
 /* ---------- the sheets in the day theme ----------
@@ -1701,14 +1744,12 @@ html[data-theme="light"] .modal{background:rgba(31,42,58,.28)}
 html[data-theme="light"] .modal-in{background:#FFFFFF;border:1px solid rgba(31,42,58,.10);
   box-shadow:0 18px 40px rgba(31,42,58,.18)}
 
-/* ---------- the file tabs sit in the screen's header, beside the language picker ----------
-   His words, 2026-12-23: «الصفحات اللي بشتغل عليها ... يكونو فوق جمب اختيار اللغة». Same .ws-tab, painted in the
-   header row; the editor keeps its own strip so the two can never disagree about which file is open. */
-.hd .hd-tabs{display:flex;align-items:center;gap:6px;margin-inline-start:auto;margin-inline-end:10px;
-  max-width:min(52vw,560px);overflow-x:auto;scrollbar-width:none}
-.hd .hd-tabs::-webkit-scrollbar{display:none}
-.hd .hd-tabs .ws-tab{flex:0 0 auto}
-@media (max-width:520px){ .hd .hd-tabs{max-width:44vw;margin-inline-end:6px} }
+/* ---------- the file tabs, in the editor and not in the header ----------
+   They were painted twice from 2026-12-23: the editor's own strip and a copy in the header beside the language
+   picker, because he asked for them up there («الصفحات اللي بشتغل عليها ... يكونو فوق جمب اختيار اللغة»). On
+   2026-12-24 he named that copy as the thing to remove («الغي الصفح اللي جنب اللغة») - the header carries the
+   languages now, and the open files are where the files are: the strip above the editor and the tree beside it.
+   The header element is gone from the markup, so paintHeaderTabs() finds nothing and returns. */
 
 /* ---------- every button on the working surface lifts, the run button is glass ----------
    «والازرار كلها lift زي بعض ما عدا زر التشغيل يكون زجاجي». One treatment for the buttons he presses on this screen -
@@ -1830,4 +1871,33 @@ html[data-theme="light"] .ws .ws-acts .run:not(:disabled){
   -webkit-backdrop-filter:blur(16px) saturate(190%) !important;
   backdrop-filter:blur(16px) saturate(190%) !important;
   box-shadow:inset 0 1px 0 rgba(255,255,255,.95), inset 0 -1px 0 hsl(var(--h) var(--s) var(--l) / .20), 0 3px 9px rgba(31,42,58,.15) !important;
+}
+
+/* ---------- the run control in the header, beside the languages ----------
+   «زر التشغيل يبقى زجاجي والأفضل يبقى جنب اختيار اللغة» (2026-12-24). The same pane the files column used, moved to
+   the header row where the languages are and keeping its one shape: a square-ish glass control with the play mark,
+   not a full-width pill. It carries its own theme rules at the end of the file for the same reason the column's
+   version does - an older rule of equal specificity must not repaint it. */
+.run-glass{flex:0 0 auto;width:46px;height:40px;display:grid;place-items:center;
+  border-radius:var(--r-ctl);cursor:pointer;transition:background .2s,transform .12s}
+.run-glass svg{width:15px;height:15px;display:block}
+.run-glass:active{transform:translateY(1px)}
+.run-glass.busy{opacity:.6;pointer-events:none}
+html[data-theme] .run-glass{
+  background:var(--glass) !important;border:1px solid var(--line) !important;color:var(--accent) !important;
+  -webkit-backdrop-filter:blur(14px) saturate(140%) !important;backdrop-filter:blur(14px) saturate(140%) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.14) !important;
+}
+html[data-theme="light"] .run-glass{
+  background:
+    linear-gradient(160deg, rgba(255,255,255,.55), rgba(255,255,255,0) 52%),
+    hsl(var(--h) var(--s) var(--l) / .16) !important;
+  border:1px solid hsl(var(--h) var(--s) var(--l) / .52) !important;
+  color:hsl(var(--h) var(--s) calc(var(--l) - 36%)) !important;
+  -webkit-backdrop-filter:blur(16px) saturate(190%) !important;backdrop-filter:blur(16px) saturate(190%) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.95), inset 0 -1px 0 hsl(var(--h) var(--s) var(--l) / .20), 0 3px 9px rgba(31,42,58,.15) !important;
+}
+html[data-theme] .run-glass:disabled,
+html[data-theme] .run-glass[aria-disabled="true"]{
+  color:var(--txt-40) !important;border:1px dashed var(--line) !important;box-shadow:none !important;cursor:not-allowed;
 }

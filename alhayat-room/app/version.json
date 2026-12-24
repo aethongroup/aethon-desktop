@@ -1,9 +1,9 @@
 {
-  "version": "1.5.167",
-  "webVersion": "1.5.167",
+  "version": "1.5.168",
+  "webVersion": "1.5.168",
   "date": "2026-12-24",
   "notes": {
-    "ar": "زرار التشغيل في النهار بقى زجاج فعلاً: الشريط اللي تحته ليه لون، والزرار شفاف بيبان اللي وراه.",
-    "en": "The run button in the day theme reads as glass now: the column behind it carries colour, and the button is a tinted pane you see through rather than a white box."
+    "ar": "الشريط رجع تحت زي الأول: على الكمبيوتر بقى شريط عريض على حرف النافذة السفلي، وعلى الموبايل زي ما هو.",
+    "en": "The bar is back at the bottom, as it was: on a computer it is a full-width bar on the window's bottom edge, and the phone keeps the bar it already had."
   }
 }

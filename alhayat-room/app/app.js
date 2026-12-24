@@ -1558,9 +1558,19 @@ function viewCode() {
   const cur = window.WS && window.WS.currentLang ? window.WS.currentLang() : "";
   const list = (window.CODE && window.CODE.L) || [];
   const opts = list.map((l) => `<option value="${escH(l.id)}"${l.id === cur ? " selected" : ""}>${escH(l.name)}</option>`).join("");
+  /* THE RUN CONTROL SITS BESIDE THE LANGUAGE, AND THE LANGUAGE IS UNTOUCHED. He asked for every language side by
+     side at 09:04 («والافضل أن اللغات تكون كلها جنب بعض زي اللي في الغرفة») and then said the selector as it is is
+     better («واختيار اللغة يكون زي ما هو افضل ومكان زر التشغيل يكون جمب اختيار اللغة») - so the picker is exactly the
+     control it was, in the same place, and the change is the button beside it: the run control moves out of the files
+     column, where it was the third button under «+ ملف» and «+ مجلد», and becomes the glass pane the product uses for
+     a surface you look through. Same id, so workspace.js's wire() finds it wherever it is drawn and run() adds .busy. */
+  const act = (window.WS && window.WS.state ? window.WS.state().active : "") || "";
+  const runBtn = `<button class="run-glass" id="wsRun"${act ? "" : ' disabled aria-disabled="true"'}
+      title="${act ? t("run") : t("ws_no_file")}" aria-label="${act ? t("run") : t("ws_no_file")}">${I.play}</button>`;
   return `<div class="codefit"><div class="hd"><div><h1>${t("nav_code")}</h1><span class="lic">${t("code_hint")}</span></div>
-    <div class="hd-tabs" id="codeTabs"></div>
-    ${list.length ? `<select class="lang-pick" id="codeLang" aria-label="${t("code_lang")}" title="${t("code_lang")}">${opts}</select>` : ""}</div>
+    <div class="code-tools">
+      ${list.length ? `<select class="lang-pick" id="codeLang" aria-label="${t("code_lang")}" title="${t("code_lang")}">${opts}</select>` : ""}
+      ${runBtn}</div></div>
   <div id="wsHost"></div></div>`;
 }
 
@@ -1830,6 +1840,11 @@ function wire() {
   const sw = document.getElementById("cycleSw");
   if (sw) sw.onclick = () => { setCycle(state.colour.mode !== "cycle"); };
   document.querySelectorAll("[data-colour]").forEach((b) => b.onclick = () => setColour(b.dataset.colour));
+  /* the header's glass run control, on the code screen: the view draws it, the workspace owns what running means */
+  const hrun = document.getElementById("wsRun");
+  if (hrun && hrun.classList.contains("run-glass") && window.WS && window.WS.run) {
+    hrun.onclick = () => { try { window.WS.run(); } catch (e) { console.error("run", e); } };
+  }
   const run = document.getElementById("runBtn");
   if (run) run.onclick = runCode;
   const os = document.getElementById("officeSend");

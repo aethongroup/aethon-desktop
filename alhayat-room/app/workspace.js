@@ -259,11 +259,15 @@ window.WS = (() => {
           <div class="ws-acts">
             <button class="btn-sm" data-wsnew="file">${t("ws_new_file")}</button>
             <button class="btn-sm ghost" data-wsnew="dir">${t("ws_new_folder")}</button>
-            ${(() => { const can = !!(state().active && node(state().active)); /* THE RUN CONTROL IS A SYMBOL, NOT A WORD. He asked for it twice - «وخلي تشغيل برمز فقط» - and it is the
+            ${onCode ? "" : (() => { const can = !!(state().active && node(state().active)); /* THE RUN CONTROL IS A SYMBOL, NOT A WORD. He asked for it twice - «وخلي تشغيل برمز فقط» - and it is the
                screen's standing rule: a control says what it does with a mark, not with a word that has to fit in a
                46px column in two languages. The label does not disappear, it moves to where a screen reader reads
                it: title for the pointer, aria-label for the assistive tree. */
             return `<button class="run" id="wsRun"${can ? "" : ' disabled aria-disabled="true"'} title="${can ? t("run") : t("ws_no_file")}" aria-label="${can ? t("run") : t("ws_no_file")}">${I.play}</button>`; })()}
+            <!-- ON THE CODE SCREEN THE RUN CONTROL IS IN THE HEADER, BESIDE THE LANGUAGES («زر التشغيل يبقى زجاجي
+                 والأفضل يبقى جنب اختيار اللغة», 2026-12-24). This column keeps it on every other screen, where the
+                 workspace is a panel inside a lesson and the header belongs to the lesson. One id either way, so
+                 run() adds .busy to whichever one is drawn. -->
           </div>
           ${naming ? `<div class="ws-new">
             <input id="wsNewName" class="ws-name" autocomplete="off" spellcheck="false"
@@ -299,6 +303,7 @@ window.WS = (() => {
           <div class="ws-code" id="wsCode">
             <div class="ws-gutter" id="wsGutter"></div>
             <div class="ws-layer">
+              <pre class="ws-guides" id="wsGuides" aria-hidden="true"></pre>
               <pre class="ws-hl" id="wsHl" aria-hidden="true"></pre>
               <textarea class="ws-ta" id="wsTa" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off"></textarea>
             </div>
@@ -316,6 +321,57 @@ window.WS = (() => {
   let sugIdx = 0;
   let sugWords = [];
 
+  /* ---------- formatting: where a line sits IS the block it belongs to ----------
+     «عايزين كمان نضيف فورمات لكل مكان في الكود عشان مكانه يتظبط والخطوط تبان عشان كل كود لو جوة كود تاني»
+     (2026-12-24). Two halves, kept apart on purpose:
+       * the TEXT is re-indented per nesting level when it is pasted and when Enter opens a block, so a block's place
+         is its depth;
+       * the GUIDES are a layer of their own behind the text, one hairline for each level of the line's own indent,
+         so a block inside another block is visible without counting spaces. They are not spans spliced into the
+         highlighted line: the highlighter's token spans cross line ends inside comments and strings, so splicing
+         would have to cut them, and the bidi isolation the line already has is exactly what must not be touched.
+     The indentation changes the FILE, which is the same text the checker lints - there is no composed line here that
+     the checker could read instead of the source. */
+  function famOf(langId) {
+    const id = String(langId || "").toLowerCase();
+    if (id === "python" || id === "ruby" || id === "r" || id === "bash") return "hash";
+    if (id === "html") return "markup";
+    if (id === "sql") return "sql";
+    return "clike";
+  }
+  const INDENT = "  ";
+  /* leading whitespace is the only thing this rewrites: a block's place is recomputed, its contents are not touched */
+  function reindent(text, langId) {
+    const fam = famOf(langId);
+    if (fam === "markup" || fam === "sql") return text;
+    if (fam === "hash") return text.replace(/\t/g, "    ");
+    let depth = 0;
+    return text.split("\n").map((line) => {
+      const t = line.trim();
+      if (!t) return "";
+      const leadClosers = (t.match(/^[}\])]+/) || [""])[0].length;
+      depth = Math.max(0, depth - leadClosers);
+      const out = INDENT.repeat(depth) + t;
+      const opens = (t.match(/[{[(]/g) || []).length;
+      const closes = (t.match(/[}\])]/g) || []).length;
+      depth = Math.max(0, depth + opens - closes);
+      return out;
+    }).join("\n");
+  }
+
+  function paintGuides(text) {
+    if (!el.guides) return;
+    el.guides.innerHTML = text.split("\n").map((ln) => {
+      const m = /^[ \t]*/.exec(ln)[0];
+      let cols = 0;
+      for (const ch of m) cols += ch === "\t" ? 2 : 1;
+      const depth = Math.floor(cols / 2);
+      return depth ? "<i></i>".repeat(depth) : "";
+    }).join("\n") + "\n";
+    el.guides.scrollTop = el.ta ? el.ta.scrollTop : 0;
+    el.guides.scrollLeft = el.ta ? el.ta.scrollLeft : 0;
+  }
+
   function paint() {
     const p = state().active;
     const n = p ? node(p) : null;
@@ -330,6 +386,7 @@ window.WS = (() => {
     el.hl.scrollTop = el.ta.scrollTop;
     el.hl.scrollLeft = el.ta.scrollLeft;
     el.gutter.scrollTop = el.ta.scrollTop;
+    paintGuides(text);
   }
 
   function caretXY() {
@@ -495,10 +552,23 @@ window.WS = (() => {
     el = {
       ta: root.querySelector("#wsTa"), hl: root.querySelector("#wsHl"), gutter: root.querySelector("#wsGutter"),
       sug: root.querySelector("#wsSug"), find: root.querySelector("#wsFind"), rep: root.querySelector("#wsRep"),
+      guides: root.querySelector("#wsGuides"),
       out: root.querySelector("#wsOut"), count: root.querySelector("#wsCount"), bar: root.querySelector("#wsFindBar"),
       hint: root.querySelector(".ws-hint")
     };
     const active = state().active && node(state().active) ? state().active : null;
+    /* THE HEADER'S RUN CONTROL FOLLOWS THE FILE THAT IS OPEN. On the code screen the control is drawn by the view
+       (app.js), and the view does not re-render when a file is opened or closed in this card - so the card tells it,
+       every time the card is drawn, what it can run. One id and one truth: the state that decides the column's
+       button decides this one too. */
+    const hb = document.getElementById("wsRun");
+    if (hb && hb.classList.contains("run-glass")) {
+      const can = !!active;
+      hb.disabled = !can;
+      hb.setAttribute("aria-disabled", can ? "false" : "true");
+      const label = can ? t("run") : t("ws_no_file");
+      hb.title = label; hb.setAttribute("aria-label", label);
+    }
     if (!active && el.ta) {
       /* NO FILE, NO CODE. The editor used to keep the last file's text after the only tab was closed, so the
          card showed a file's code beside a tab that said no file was open. Empty is the honest state. */
@@ -559,13 +629,46 @@ window.WS = (() => {
         suggest();
         count();
       });
+      /* PASTED CODE IS FORMATTED, NOT DROPPED IN RAW. A block pasted from a lesson, a chat or a file arrives with
+         whatever indentation its source had; it takes this editor's own levels instead. */
+      el.ta.addEventListener("paste", (ev) => {
+        const dt = ev.clipboardData || window.clipboardData;
+        const txt = dt ? dt.getData("text") : "";
+        if (!txt) return;
+        ev.preventDefault();
+        const ta = el.ta;
+        const before = ta.value.slice(0, ta.selectionStart);
+        const body = reindent(txt, langOf(state().active));
+        ta.value = before + body + ta.value.slice(ta.selectionEnd);
+        ta.selectionStart = ta.selectionEnd = before.length + body.length;
+        write(state().active, ta.value); paint(); count();
+      });
       el.ta.addEventListener("scroll", () => {
         el.hl.scrollTop = el.ta.scrollTop;
         el.hl.scrollLeft = el.ta.scrollLeft;
         el.gutter.scrollTop = el.ta.scrollTop;
+        if (el.guides) { el.guides.scrollTop = el.ta.scrollTop; el.guides.scrollLeft = el.ta.scrollLeft; }
         if (el.sug) el.sug.hidden = true;
       });
+      /* A NEW LINE STAYS IN ITS BLOCK. Enter carries the line's own indent, and adds a level when the line it is
+         pressed on opens one - the brace for the C-like languages, the colon for Python - which is the half of
+         «فورمات لكل مكان» that a person feels while typing. */
       el.ta.addEventListener("keydown", (ev) => {
+        if (ev.key === "Enter" && !ev.shiftKey && el.sug.hidden) {
+          const ta = el.ta;
+          const before = ta.value.slice(0, ta.selectionStart);
+          const ls = before.lastIndexOf("\n") + 1;
+          const line = before.slice(ls);
+          const ind = (/^[ \t]*/.exec(line) || [""])[0];
+          const fam = famOf(langOf(state().active));
+          const opens = /[{[(:]\s*$/.test(line) && (fam === "hash" ? /:\s*$/.test(line) : /[{[()]\s*$/.test(line));
+          const insert = "\n" + ind + (opens ? INDENT : "");
+          ev.preventDefault();
+          ta.value = before + insert + ta.value.slice(ta.selectionEnd);
+          ta.selectionStart = ta.selectionEnd = before.length + insert.length;
+          write(state().active, ta.value); paint(); count(); suggest();
+          return;
+        }
         if (ev.key === "Tab" && !el.sug.hidden && sugWords.length) { ev.preventDefault(); takeSug(sugIdx); return; }
         if (ev.key === "ArrowDown" && !el.sug.hidden) { ev.preventDefault(); sugIdx = (sugIdx + 1) % sugWords.length; [...el.sug.children].forEach((c, i) => c.classList.toggle("on", i === sugIdx)); return; }
         if (ev.key === "ArrowUp" && !el.sug.hidden) { ev.preventDefault(); sugIdx = (sugIdx - 1 + sugWords.length) % sugWords.length; [...el.sug.children].forEach((c, i) => c.classList.toggle("on", i === sugIdx)); return; }
@@ -625,5 +728,5 @@ window.WS = (() => {
     if (i) i.textContent = nowOpen ? "\u25b4" : "\u25be";
   });
 
-  return { card, wire, render, state, currentLang, pickLang, reset: () => { try { LS.set(KEY, fresh()); } catch (e) {} st = null; } };
+  return { card, wire, render, run, state, currentLang, pickLang, reset: () => { try { LS.set(KEY, fresh()); } catch (e) {} st = null; } };
 })();
