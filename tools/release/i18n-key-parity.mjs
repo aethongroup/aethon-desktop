@@ -28,6 +28,7 @@
 */
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 
 const argv = process.argv.slice(2);
 const opt = (k, d) => { const i = argv.indexOf('--' + k); return i >= 0 ? argv[i + 1] : d; };
@@ -193,6 +194,33 @@ if (DEBT_ARG === 'none') {
   console.log('note: no debt record at ' + DEBT_PATH + ', so this run measures the gap with nothing recorded');
 }
 const recorded = debt.entries || {};
+
+/* THE RECORD MAY ONLY SHRINK, AND THIS IS WHERE THAT IS ENFORCED RATHER THAN PROMISED. The file's own why line
+   has said "the count may only shrink" since it was written, and a sentence in a record is not a guard: anyone
+   can raise a number to turn a red build green, and the commit that does it looks like housekeeping. So the
+   record in this tree is compared with the one in HEAD, the version it replaces. An entry whose packs count went
+   up is refused. A NEW entry is allowed only when it says why, which is the difference between declaring a
+   string that needs a person and parking a problem. --write-debt skips this, since rewriting the record is
+   exactly the act it guards. */
+const WRITE_DEBT_EARLY = opt('write-debt', '');
+if (!WRITE_DEBT_EARLY && DEBT_ARG !== 'none' && fs.existsSync(DEBT_PATH)) {
+  let prev = null;
+  try {
+    prev = JSON.parse(execFileSync('git', ['show', 'HEAD:' + DEBT_PATH], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }));
+  } catch { prev = null; }
+  if (prev && prev.entries) {
+    for (const [k, v] of Object.entries(debt.entries || {})) {
+      const was = prev.entries[k];
+      const now = Number(v && v.packs) || 0;
+      if (!was) {
+        if (!v || !v.why) fails.push('the debt record declares a new string with no reason: ' + JSON.stringify(k).slice(0, 90) + ' - a new entry must say why it needs a person');
+        continue;
+      }
+      const before = Number(was.packs) || 0;
+      if (now > before) fails.push('the debt record grew for ' + JSON.stringify(k).slice(0, 80) + ': ' + before + ' pack(s) in HEAD, ' + now + ' here - the count may only shrink, so a person cannot widen it to make a build green');
+    }
+  }
+}
 
 const measured = {};
 let checked = 0;
