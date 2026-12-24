@@ -27,6 +27,12 @@ on:
         type: string
 permissions:
   contents: read
+  # THE RED NEEDS SOMEWHERE TO LAND THAT A PERSON ACTS ON. Measured 2026-12-24: this workflow was red for
+  # three hourly runs from 07:51Z and nobody noticed, because its only output was a step in the Actions list.
+  # A scheduled check cannot be a required status check, so the repository's own reach-a-person channel is the
+  # one job-log-digest.yml already uses: an issue. One issue, updated on every red, closed when the run is
+  # green - not a new issue each hour, which is the same unread surface with more noise.
+  issues: write
 concurrency:
   # One run per workflow per ref, and a new push supersedes its predecessor: this checks and reports and
   # publishes nothing (tools/ci/concurrency-rule.md, rules 1 and 2).
@@ -77,3 +83,57 @@ jobs:
           fi
           cat "$log"
           bash tools/release/gate-exit.sh "desk-behind-fleet.sh (which desktop releases package an older web build)" "$rc" "$log"
+
+      - name: A red here opens one issue and keeps it open
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        # One issue, found by its exact title and commented on rather than duplicated. The body names the run and
+        # the two checks; the full log is one dispatch away (job-log-digest.yml takes a run id and puts the log in
+        # an issue), so this does not try to be the log as well. The run URL comes from the GITHUB_* variables
+        # rather than an expression, so the same script can be run and read outside Actions.
+        run: |
+          set -uo pipefail
+          title='[fleet] a desktop release is behind its site, or carries no identity document'
+          run_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          existing=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 100 \
+            --json number,title --jq '.[] | "\(.number)\t\(.title)"' 2>/dev/null \
+            | awk -F'\t' -v t="$title" '$2==t{print $1; exit}')
+          body="$(printf '%s\n' \
+            "The hourly desktop-behind check is red: $run_url" \
+            "" \
+            "What it asks: every desktop release publishes build-identity-<container>.json, every publishing family has a row in tools/release/desk-behind-sites.tsv, and no release packages a web build older than the site it points at." \
+            "" \
+            "The failing step's own sentence is in the run. For the whole log as an issue body: dispatch job-log-digest.yml with run_id ${GITHUB_RUN_ID}." \
+            "" \
+            "This issue is closed by the next green run and commented on by every red one, so it stays one place rather than one per hour.")"
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --repo "$GITHUB_REPOSITORY" --body "$body" \
+              || echo "::error::the tracking issue $existing could not be commented on, so this red reached nobody"
+            echo "commented on the open tracking issue #$existing"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "$body" \
+              || echo "::error::the tracking issue could not be opened, so this red reached nobody"
+          fi
+
+      - name: A green run closes the issue it opened
+        if: success()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        # A tracker that never closes is a second unread surface with a longer life. Green closes it, naming the
+        # run that closed it, so the next red starts from a fresh issue with a clean history.
+        run: |
+          set -uo pipefail
+          title='[fleet] a desktop release is behind its site, or carries no identity document'
+          run_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          existing=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 100 \
+            --json number,title --jq '.[] | "\(.number)\t\(.title)"' 2>/dev/null \
+            | awk -F'\t' -v t="$title" '$2==t{print $1; exit}')
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --repo "$GITHUB_REPOSITORY" \
+              --body "Green again: $run_url - every desktop family carries its identity document and none packages a web build older than its site." \
+              && gh issue close "$existing" --repo "$GITHUB_REPOSITORY" \
+              && echo "closed tracking issue #$existing"
+          else
+            echo "no open tracking issue; nothing to close"
+          fi
