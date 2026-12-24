@@ -6224,3 +6224,18 @@ without one.
   language's default user agent - otherwise it measures its own user agent and calls the result the site's.
   Refusing on an unreadable input stays right; it is also indistinguishable from a defect until the sentence
   names which read failed, so a refusal must be quotable where a red is read, not only in a log.
+
+## A frozen updated_at and a dead job look identical on the runs page; the heartbeat is the instrument that tells them apart (2026-12-24)
+
+Both ORION ISO discs sat in_progress for over three hours with step 52 failed and the API's `updated_at` frozen
+at 12:48:39Z and 12:48:44Z - the minute they started. That reads as a hung job, and a hung job reads as a reason
+to cancel and start again. It was not hung: the run publishes its phase to a heartbeat branch, and on the same
+day the ORBIT lane read `install-start 15:46:22Z` and `install-write 15:47:16Z` off it while `updated_at` had
+not moved, with the install inside the installed system and advancing. Its INSTALL_TIMEOUT of 5400s from 14:34Z
+meant it would end on its own at about 16:04Z and free the slot for the next run.
+
+  for a run whose log page is truncated or whose status has not moved, read the heartbeat branch before drawing
+  any conclusion - and before proposing a cancel. `updated_at` is not a liveness instrument: it says when the
+  API last changed the row, not when the job last did anything. A run with a dead-looking row and a moving
+  heartbeat is working; a run with both still is dead. Cancelling on the row alone throws away the work the
+  heartbeat was reporting.
