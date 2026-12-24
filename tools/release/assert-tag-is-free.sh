@@ -43,7 +43,7 @@ list_releases() {
   # assumed: a missing interpreter would otherwise swallow into "no last page" and the walk would carry on.
   command -v python3 >/dev/null 2>&1 || { echo "COULD-NOT-RUN: python3 is not on this machine, so the releases listing cannot be read and whether $TAG is free was not measured" >&2; return 3; }
   command -v curl >/dev/null 2>&1 || { echo "COULD-NOT-RUN: curl is not on this machine, so the releases listing cannot be read and whether $TAG is free was not measured" >&2; return 3; }
-  local page=1 last="" backstop=200 body hdrs
+  local page=1 last="" backstop="${RELEASES_MAX_PAGES:-200}" body hdrs
   while [ "$page" -le "$backstop" ]; do
     hdrs=$(mktemp) || return 1
     body=$(curl -sS -m 30 -D "$hdrs" -H "Authorization: Bearer ${GH_TOKEN:-}" \
@@ -117,8 +117,42 @@ if [ "$SELF_TEST" = yes ]; then
   out=$(printf 'not json' > "$T/bad.json"; RELEASES_LIST_CMD="cat $T/bad.json" TAG_REF_CMD="printf no" bash "$0" lucid-desktop-v1.10.73 2>&1); rc=$?
   if [ "$rc" = 3 ] && printf '%s' "$out" | grep -q 'COULD-NOT-RUN'; then ok "an unreadable list answers 3, not a verdict"
   else bad "an unreadable list wanted 3, got $rc: $out"; fi
+  # THE PAGE WALK ITSELF, AGAINST A FAKE CURL. The six cases above feed the listing through RELEASES_LIST_CMD,
+  # so none of them ever reaches the walk - which is exactly why the walk's ending was unproved when the bound
+  # moved from a written-down three pages to the listing's own last page. These two drive it.
+  FAKE="$T/bin"; mkdir -p "$FAKE"
+  cat > "$FAKE/curl" <<'FAKECURL'
+#!/usr/bin/env bash
+# A full page every time, and a Link header when LINK_LAST names the last page.
+page=1; hdr=""; prev=""
+for a in "$@"; do
+  case "$a" in *page=*) page="${a##*page=}" ;; esac
+  [ "$prev" = "-D" ] && hdr="$a"
+  prev="$a"
+done
+if [ -n "${LINK_LAST:-}" ] && [ -n "$hdr" ]; then
+  printf 'HTTP/1.1 200 OK\nlink: <https://api.github.com/repos/x/y/releases?per_page=100&page=%s>; rel="last"\n\n' "$LINK_LAST" > "$hdr"
+fi
+[ -n "${FAKE_LOG:-}" ] && echo "$page" >> "$FAKE_LOG"
+python3 -c 'import json,sys
+n=int(sys.argv[1])
+print(json.dumps([{"id": (n-1)*100+i, "tag_name": "r%d" % ((n-1)*100+i), "draft": False, "assets": []} for i in range(100)]))' "$page"
+FAKECURL
+  chmod +x "$FAKE/curl"
+  # 1. the listing names its last page: the walk reads exactly those pages and can say the list is complete
+  : > "$T/pages"
+  out=$(PATH="$FAKE:$PATH" FAKE_LOG="$T/pages" LINK_LAST=2 TAG_REF_CMD="printf no" bash "$0" lucid-desktop-v1.10.73 2>&1); rc=$?
+  pages=$(wc -l < "$T/pages" | tr -d ' ')
+  if [ "$rc" = 0 ] && [ "$pages" = 2 ]; then ok "a listing that names page 2 is read to page 2 and the tag is free"
+  else bad "a listing naming its last page wanted 0 over 2 pages, got rc=$rc over $pages: $out"; fi
+  # 2. the listing never ends and never says where it ends: that is COULD-NOT-RUN, never a free tag
+  : > "$T/pages"
+  out=$(PATH="$FAKE:$PATH" FAKE_LOG="$T/pages" RELEASES_MAX_PAGES=3 TAG_REF_CMD="printf no" bash "$0" lucid-desktop-v1.10.73 2>&1); rc=$?
+  if [ "$rc" = 3 ] && printf '%s' "$out" | grep -q 'COULD-NOT-RUN'; then
+    ok "a listing that never names its last page answers COULD-NOT-RUN, not a free tag"
+  else bad "an endless listing wanted 3 with COULD-NOT-RUN, got rc=$rc: $out"; fi
   rm -rf "$T"
-  if [ "$F" = 0 ]; then echo "selftest passed: 6 cases"; exit 0; fi
+  if [ "$F" = 0 ]; then echo "selftest passed: 8 cases"; exit 0; fi
   echo "SELF-TEST FAIL: $F case(s)"; exit 1
 fi
 
