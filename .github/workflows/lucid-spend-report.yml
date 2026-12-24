@@ -31,7 +31,11 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          # 22, not 20. Measured 2026-12-24: with node 20 the report answered COULD-NOT-RUN on every dispatch -
+          # "wrangler@4.171.0 declares Node >= 22.12.0; this runner resolves node v20.20.2" - so the per-route
+          # spend table could not be read at all, and the only visible line was an exit code. A report that
+          # cannot start is not a report of zero spend.
+          node-version: '22'
       - name: The report can tell "nothing was spent" from "I could not look"
         # Through the adapter, for the same reason as every other gate: the code the report exits with is
         # translated in one place. The self-test says 0 or 1; the step keeps that meaning and gains the
