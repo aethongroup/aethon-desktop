@@ -340,5 +340,6 @@ window.LUCIDTR["ar"] = {
  "Could not check for updates.": "تعذّر التحقق من التحديثات.",
  "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works.",
  "Download": "تنزيل",
- "Machine translated, not yet read by a speaker.": "مترجمة آليًا، ولم يقرأها متحدث باللغة بعد."
+ "Machine translated, not yet read by a speaker.": "مترجمة آليًا، ولم يقرأها متحدث باللغة بعد.",
+ "The update service is answering with old information. Try again shortly.": "خدمة التحديث تُجيب بمعلومات قديمة. أعد المحاولة بعد قليل."
 };

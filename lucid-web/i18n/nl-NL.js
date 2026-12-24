@@ -323,5 +323,6 @@ window.LUCIDTR["nl-NL"] = {
  "The new version is not available yet. What you have still works.": "De nieuwe versie is nog niet beschikbaar.Wat je hebt, werkt nog steeds.",
  "This build cannot open a name field here": "Deze build kan hier geen naamveld openen",
  "OK": "OK",
- "Download": "Downloaden"
+ "Download": "Downloaden",
+ "The update service is answering with old information. Try again shortly.": "De updatedienst antwoordt met oude informatie. Probeer het zo opnieuw."
 };

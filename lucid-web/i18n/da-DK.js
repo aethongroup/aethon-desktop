@@ -321,5 +321,6 @@ window.LUCIDTR["da-DK"] = {
  "The new version is not available yet. What you have still works.": "Den nye version er ikke tilgængelig endnu.",
  "This build cannot open a name field here": "Denne build kan ikke åbne et navnefelt her",
  "OK": "OK",
- "Download": "Download"
+ "Download": "Download",
+ "The update service is answering with old information. Try again shortly.": "Opdateringstjenesten svarer med forældede oplysninger. Prøv igen om lidt."
 };

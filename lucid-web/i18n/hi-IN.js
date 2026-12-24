@@ -341,5 +341,6 @@ window.LUCIDTR["hi-IN"] = {
  "The new version is not available yet. What you have still works.": "नया संस्करण अभी तक उपलब्ध नहीं है. आपके पास क्या है अभी भी काम करता है।",
  "OK": "OK",
  "This build cannot open a name field here": "इस निर्माण में यहाँ नाम क्षेत्र नहीं खोला जा सकता",
- "Download": "डाउनलोड"
+ "Download": "डाउनलोड",
+ "The update service is answering with old information. Try again shortly.": "अपडेट सेवा पुरानी जानकारी लौटा रही है। थोड़ी देर बाद फिर कोशिश करें।"
 };

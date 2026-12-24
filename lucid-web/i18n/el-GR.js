@@ -339,5 +339,6 @@ window.LUCIDTR["el-GR"] = {
  "The new version is not available yet. What you have still works.": "Η νέα έκδοση δεν είναι ακόμα διαθέσιμη. Αυτό που έχετε εξακολουθεί να λειτουργεί.",
  "OK": "OK",
  "This build cannot open a name field here": "Αυτή η έκδοση δεν μπορεί να ανοίξει ένα πεδίο ονόματος εδώ",
- "Download": "Λήψη"
+ "Download": "Λήψη",
+ "The update service is answering with old information. Try again shortly.": "Η υπηρεσία ενημερώσεων απαντά με παλιές πληροφορίες. Δοκιμάστε ξανά σε λίγο."
 };

@@ -317,5 +317,6 @@ window.LUCIDTR["fi-FI"] = {
  "The new version is not available yet. What you have still works.": "Uusi versio ei ole vielä saatavilla. Mitä sinulla on, toimii edelleen.",
  "This build cannot open a name field here": "Tämä rakenne ei voi avata nimikenttää täällä",
  "OK": "OK",
- "Download": "Lataa"
+ "Download": "Lataa",
+ "The update service is answering with old information. Try again shortly.": "Päivityspalvelu vastaa vanhentuneilla tiedoilla. Yritä hetken päästä uudelleen."
 };

@@ -319,5 +319,6 @@ window.LUCIDTR["vi-VN"] = {
  "The new version is not available yet. What you have still works.": "Phiên bản mới chưa có sẵn. những gì bạn có vẫn hoạt động.",
  "This build cannot open a name field here": "Build này không thể mở một trường tên ở đây",
  "OK": "OK",
- "Download": "Tải xuống"
+ "Download": "Tải xuống",
+ "The update service is answering with old information. Try again shortly.": "Dịch vụ cập nhật đang trả lời bằng thông tin cũ. Hãy thử lại sau một lát."
 };

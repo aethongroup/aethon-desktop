@@ -339,5 +339,6 @@ window.LUCIDTR["ja-JP"] = {
 ,"Follow the phone":"電話に従ってください","Could not check for updates.":"アップデートを確認できませんでした。",
  "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works.",
  "OK": "OK",
- "Download": "ダウンロード"
+ "Download": "ダウンロード",
+ "The update service is answering with old information. Try again shortly.": "更新サービスが古い情報を返しています。しばらくしてからもう一度お試しください。"
 };

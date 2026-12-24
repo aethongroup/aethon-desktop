@@ -317,5 +317,6 @@ window.LUCIDTR["hu-HU"] = {
  "The new version is not available yet. What you have still works.": "Az új verzió még nem érhető el. Ami van, még mindig működik.",
  "This build cannot open a name field here": "Ez a build nem tudja megnyitni a név mezőt itt",
  "OK": "OK",
- "Download": "Letöltés"
+ "Download": "Letöltés",
+ "The update service is answering with old information. Try again shortly.": "A frissítési szolgáltatás régi információkkal válaszol. Próbálja újra hamarosan."
 };

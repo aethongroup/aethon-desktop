@@ -338,5 +338,6 @@ window.LUCIDTR["de-DE"] = {
  "The new version is not available yet. What you have still works.": "Die neue Version ist noch nicht verfügbar. Was Sie haben, funktioniert immer noch.",
  "This build cannot open a name field here": "Dieser Build kann hier kein Namefeld öffnen",
  "OK": "OK",
- "Download": "Herunterladen"
+ "Download": "Herunterladen",
+ "The update service is answering with old information. Try again shortly.": "Der Update-Dienst antwortet mit veralteten Informationen. Versuche es gleich noch einmal."
 };

@@ -317,5 +317,6 @@ window.LUCIDTR["ro-RO"] = {
  "The new version is not available yet. What you have still works.": "Noua versiune nu este încă disponibilă. ceea ce aveți încă funcționează.",
  "This build cannot open a name field here": "Această construcție nu poate deschide un câmp de nume aici",
  "OK": "OK",
- "Download": "Descarcă"
+ "Download": "Descarcă",
+ "The update service is answering with old information. Try again shortly.": "Serviciul de actualizare răspunde cu informații vechi. Încearcă din nou în curând."
 };

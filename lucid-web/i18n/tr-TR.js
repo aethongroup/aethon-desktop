@@ -318,5 +318,6 @@ window.LUCIDTR["tr-TR"] = {
  "The new version is not available yet. What you have still works.": "Yeni versiyonu henüz kullanılamıyor.Senin sahip olduğun şey hala çalışıyor.",
  "This build cannot open a name field here": "Bu yapı burada bir isim alanı açamaz",
  "OK": "OK",
- "Download": "İndir"
+ "Download": "İndir",
+ "The update service is answering with old information. Try again shortly.": "Güncelleme hizmeti eski bilgilerle yanıt veriyor. Kısa süre sonra tekrar deneyin."
 };

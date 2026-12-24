@@ -339,5 +339,6 @@ window.LUCIDTR["cs-CZ"] = {
  "The new version is not available yet. What you have still works.": "Nová verze ještě není k dispozici. Co máte stále funguje.",
  "This build cannot open a name field here": "Tato stavba zde nemůže otevřít pole s názvem",
  "OK": "OK",
- "Download": "Stáhnout"
+ "Download": "Stáhnout",
+ "The update service is answering with old information. Try again shortly.": "Služba aktualizací odpovídá zastaralými informacemi. Zkuste to znovu za chvíli."
 };

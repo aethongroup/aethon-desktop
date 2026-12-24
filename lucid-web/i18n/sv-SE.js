@@ -324,5 +324,6 @@ window.LUCIDTR["sv-SE"] = {
  "The new version is not available yet. What you have still works.": "Den nya versionen är inte tillgänglig ännu. Det du har fungerar fortfarande.",
  "This build cannot open a name field here": "Denna build kan inte öppna ett namnfält här",
  "OK": "OK",
- "Download": "Ladda ner"
+ "Download": "Ladda ner",
+ "The update service is answering with old information. Try again shortly.": "Uppdateringstjänsten svarar med gammal information. Försök igen om en stund."
 };

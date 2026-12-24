@@ -319,5 +319,6 @@ window.LUCIDTR["id-ID"] = {
  "The new version is not available yet. What you have still works.": "Versi baru belum tersedia. apa yang Anda miliki masih berfungsi.",
  "This build cannot open a name field here": "Build ini tidak dapat membuka bidang nama di sini",
  "OK": "OK",
- "Download": "Unduh"
+ "Download": "Unduh",
+ "The update service is answering with old information. Try again shortly.": "Layanan pembaruan menjawab dengan informasi lama. Coba lagi sebentar lagi."
 };

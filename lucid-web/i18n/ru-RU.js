@@ -319,5 +319,6 @@ window.LUCIDTR["ru-RU"] = {
  "The new version is not available yet. What you have still works.": "Новая версия еще не доступна.То, что у вас есть, все еще работает.",
  "OK": "OK",
  "This build cannot open a name field here": "Эта сборка не может открыть поле имени здесь",
- "Download": "Скачать"
+ "Download": "Скачать",
+ "The update service is answering with old information. Try again shortly.": "Служба обновлений отвечает устаревшими данными. Попробуйте ещё раз чуть позже."
 };

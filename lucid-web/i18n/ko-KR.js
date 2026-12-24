@@ -318,5 +318,6 @@ window.LUCIDTR["ko-KR"] = {
  "The new version is not available yet. What you have still works.": "새 버전은 아직 사용할 수 없습니다.당신이 가지고있는 것은 여전히 작동합니다.",
  "OK": "OK",
  "This build cannot open a name field here": "이 빌드는 이름 필드를 여기에 열 수 없습니다",
- "Download": "다운로드"
+ "Download": "다운로드",
+ "The update service is answering with old information. Try again shortly.": "업데이트 서비스가 오래된 정보를 응답하고 있습니다. 잠시 후 다시 시도하세요."
 };

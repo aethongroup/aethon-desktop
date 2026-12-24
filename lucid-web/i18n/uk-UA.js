@@ -319,5 +319,6 @@ window.LUCIDTR["uk-UA"] = {
  "The new version is not available yet. What you have still works.": "Нова версія ще не доступна.Те, що у вас є, все ще працює.",
  "OK": "OK",
  "This build cannot open a name field here": "Ця збірка не може відкрити поле імені тут",
- "Download": "Завантажити"
+ "Download": "Завантажити",
+ "The update service is answering with old information. Try again shortly.": "Служба оновлень відповідає застарілими даними. Спробуйте ще раз незабаром."
 };

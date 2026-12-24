@@ -315,5 +315,6 @@ window.LUCIDTR["cy-GB"] = {
 ,"Follow the phone":"Dilynwch y ffôn","{n} chats":"{n} sgwrs","Attachments not ready":"Atodiadau ddim yn barod","Audio saved ✓":"Sain wedi'i gadw ✓","Could not add the photo":"Methu ychwanegu'r llun","Full backup exported ✓":"Copi wrth gefn llawn wedi'i allforio ✓","Kept on your device, and not removed when a chat is deleted.":"Wedi'i gadw ar eich dyfais, a heb ei dynnu pan fydd sgwrs yn cael ei dileu.","No conversation":"Dim sgwrs","No projects yet":"Dim prosiectau eto","No saved attachments yet":"Dim atodiadau wedi'u cadw eto","Not a valid backup":"Ddim yn gopi wrth gefn dilys","Nothing to read":"Dim byd i'w ddarllen","Popup blocked":"Popup wedi'i rwystro","Preparing…":"Wrthi'n paratoi…","Project name":"Enw'r prosiect","Projects group chats. Deleting a project only removes its name; the chats stay.":"Sgyrsiau grŵp prosiectau. Mae dileu prosiect yn dileu ei enw yn unig; mae'r sgyrsiau yn aros.","Removed; chats kept":"Wedi'i ddileu; sgyrsiau a gedwir","Restored — reloading":"Wedi'i adfer - ail-lwytho","Save audio":"Arbed sain","Saved to codes":"Wedi'i gadw i godau","code":"cod",
  "The new version is not available yet. What you have still works.": "Fersiwn newydd nad oes ar gael eto. Mae'r hyn sydd gennych yn dal i weithio.",
  "OK": "OK",
- "Download": "Lawrlwytho"
+ "Download": "Lawrlwytho",
+ "The update service is answering with old information. Try again shortly.": "Mae'r gwasanaeth diweddaru yn ateb â hen wybodaeth. Ceisiwch eto cyn bo hir."
 };
