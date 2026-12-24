@@ -224,12 +224,32 @@ export function sourceCountDefects(entries, localeCodes, product) {
  * A literal count sentence ("0 tokens") is not refused: translating it as written is right, and its defect
  * is that the source has no template at all, which is the source fix, not this cell's.
  */
-export function fillRefusal(sourceText, allSources, targetCode) {
+export function fillRefusal(sourceText, allSources, targetCode, queueKeys = null) {
   const need = CATS_OF(targetCode) || ['other'];
   const src = String(sourceText);
   const vals = Object.fromEntries(allSources.map((x) => [String(x), String(x)]));
   for (const [base, keys] of formFamilies(allSources, vals)) {
-    if (keys.includes(src)) return { why: 'form-set', family: base, forms: keys.length, note: 'the forms of one phrase are filled as a set, never as separate cells' };
+    if (!keys.includes(src)) continue;
+    /* A SET IS WHOLE WHEN THE QUEUE HOLDS EVERY FORM THIS LANGUAGE HAS. The rule is that the forms of one phrase
+       are filled as a set rather than as separate cells, and for a language with one category the whole set is one
+       form - so a queue that holds exactly that form IS the set, and refusing it left Indonesian's fourteen plural
+       forms unwritable while the count went on calling them owed. The same test covers the other direction: a
+       language with four categories whose queue holds two of them is still a partial set and is still refused, so
+       nothing is written that is right for the number in it and wrong for the rest. */
+    const catOf = (k) => { const t = String(k); const i = Math.max(t.lastIndexOf('_'), t.lastIndexOf('.')); return i < 0 ? '' : t.slice(i + 1); };
+    /* A FORM THE LANGUAGE DOES NOT HAVE IS NEVER WRITTEN, whatever the queue says: filling it would put a cell in
+       the pack that the runtime can never select, and a key count would call it done. */
+    if (!need.includes(catOf(src))) return { why: 'not-a-category', family: base, category: catOf(src), need, note: 'this language has no ' + catOf(src) + ' form, so the cell cannot be drawn and is not filled' };
+    const wanted = keys.filter((k) => need.includes(catOf(k)));
+    const covered = need.filter((c) => keys.some((k) => catOf(k) === c));
+    const queued = queueKeys ? wanted.filter((k) => queueKeys.includes(k)) : [];
+    const stray = queueKeys ? keys.filter((k) => !need.includes(catOf(k)) && queueKeys.includes(k)) : [];
+    /* WHOLE MEANS EVERY CATEGORY THE LANGUAGE HAS, NOT EVERY FORM THE SOURCE HAPPENS TO CARRY. A four-category
+       language whose source defines only one and other is a source defect, and filling those two writes a value
+       that is right for one and other and wrong for few and many - so the family has to cover the language before
+       a queue holding its members counts as a whole set. */
+    if (queueKeys && !stray.length && covered.length === need.length && wanted.length && queued.length === wanted.length) continue;
+    return { why: 'form-set', family: base, forms: keys.length, need: need.length, queued: queued.length, note: 'the forms of one phrase are filled as a set, never as separate cells' + (queueKeys ? `: this language needs ${wanted.length} of them and the queue holds ${queued.length}` : '') };
   }
   if (hasBareCount(src) && !hasIcu(src) && need.length >= 3) {
     return { why: 'needs-icu', categories: need.length, note: 'this language distinguishes ' + need.length + ' plural categories and one string cannot carry them: the source needs one ICU template ("{n, plural, one {…} other {…}}") and the runtime picks the form' };
@@ -365,6 +385,14 @@ function selftest() {
   ok(fillRefusal('{n} chats', one, 'de') === null, 'a two-category language may take one form of a bare count template');
   ok(fillRefusal('0 tokens', one, 'ar') === null, 'a literal count sentence is translated as written: its defect is the source');
   ok(fillRefusal('chats.one', ['chats.one', 'chats.other'], 'ar')?.why === 'form-set', 'a member of a form set must not be filled on its own');
+  /* THE QUEUE DECIDES WHETHER THE SET IS WHOLE. A one-category language's set is one form, and a four-category
+     language needs all four in the same run; anything in between is a partial set and stays refused. */
+  const six = ['k.zero', 'k.one', 'k.two', 'k.few', 'k.many', 'k.other'];
+  ok(fillRefusal('k.other', six, 'id', ['k.other']) === null, 'a one-category language may fill its single form when the queue holds it');
+  ok(fillRefusal('k.other', six, 'ru', ['k.one', 'k.other'])?.why === 'form-set', 'two of four categories is still a partial set');
+  ok(fillRefusal('c.other', ['c.one', 'c.other'], 'ru', ['c.one', 'c.other'])?.why === 'form-set', 'a family that does not cover the language is refused even when the queue holds all of it');
+  ok(fillRefusal('k.other', six, 'ru', ['k.one', 'k.few', 'k.many', 'k.other']) === null, 'all four categories in one queue is a whole set');
+  ok(fillRefusal('k.one', six, 'id', ['k.other'])?.why === 'not-a-category', 'a form the language does not have is refused whatever the queue holds');
   if (bad) { console.log('self-test FAILED: ' + bad + ' case(s)'); process.exit(1); }
   console.log('self-test passed: counts group and identifiers do not, a key-per-form family is one phrase, identical forms are a finding for a six-category language and not for a one-category one, ICU is accepted and its loss is a finding, a literal count set is a source defect rather than a pack failure, the fill is refused the cells that cannot be right on their own, and the selector falls back to the base form rather than to a blank');
   process.exit(0);

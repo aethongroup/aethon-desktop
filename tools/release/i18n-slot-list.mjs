@@ -96,16 +96,37 @@ export function readPacks(dir) {
 /* The source list: what the product actually asks for. An asked-for file is the narrower, more honest list (it is
    what the shell calls for, not what a pack happens to contain), so when it is given it wins, intersected with the
    English pack because a key the English pack does not carry cannot be written from it. */
-export function slotsFor({ packs, asked, echo = true, wrong = true }) {
+export function slotsFor({ packs, asked, echo = true, wrong = true, cats = null }) {
   const en = packs.en || {};
   const enKeys = Object.keys(en).filter((k) => !META(k));
   const askedKeys = asked && Array.isArray(asked.keys) ? asked.keys.filter((k) => typeof k === 'string' && !META(k)) : null;
-  const source = askedKeys ? askedKeys.filter((k) => k in en) : enKeys;
-  const out = {}; const stat = { missing: 0, echo: 0, carriedEnglish: 0, wrong: 0, wrongWhy: {}, noSource: 0 };
+  /* THE KEY SPACE IS THE EN PACK, NOT A DERIVED LIST OF IT. Measured 2026-12-24: the asked-for list named 1,146 of
+     ORBIT's keys and the en pack defined 1,257, and the keys the list did not name included the three surf labels -
+     so a queue built on the list could not ask for cells the product demonstrably ships. The list is derived by an
+     extractor, and an extractor that cannot read a dictionary is silent about what it missed; the en pack is the
+     statement of what the product ships, and every product's own gate already refuses an en key that nothing draws.
+     So the source is the pack, and the asked-for list is reported against it rather than trusted over it. */
+  const source = enKeys;
+  const askedNotInSource = askedKeys ? askedKeys.filter((k) => !(k in en)).length : 0;
+  const sourceNotAsked = askedKeys ? enKeys.filter((k) => !askedKeys.includes(k)).length : 0;
+  const out = {}; const stat = { missing: 0, echo: 0, carriedEnglish: 0, wrong: 0, wrongWhy: {}, noSource: 0, notApplicable: 0, askedNotInSource, sourceNotAsked };
   for (const [code, pack] of Object.entries(packs)) {
     if (code === 'en') continue;
     const keys = [];
-    for (const k of source) if (!(k in pack)) keys.push(k);
+    /* A PLURAL FAMILY IS ONLY OWED BY A LANGUAGE THAT HAS THE CATEGORY. en defines all six forms of each family so
+       the shell can ask for whichever its CLDR rules select; a language with only "other" owes one form, not six,
+       and asking a fill for the other five buys cells that language will never draw. The categories come from the
+       tree's own tools/plural-categories.json - the same file the shell's table is checked against - and a locale it
+       does not describe keeps every form, counted, rather than being guessed at. */
+    for (const k of source) {
+      if (k in pack) continue;
+      if (k.startsWith('plf_') && cats) {
+        const cat = k.slice(k.lastIndexOf('_') + 1);
+        const mine = cats[code];
+        if (Array.isArray(mine) && !mine.includes(cat)) { stat.notApplicable += 1; continue; }
+      }
+      keys.push(k);
+    }
     const missing = keys.length;
     let carried = 0;   /* the local counter used to be called echo, which shadowed the option of the same name */
     for (const [k, v] of Object.entries(pack)) {
@@ -150,10 +171,15 @@ function main() {
     if (!Array.isArray(asked.keys)) { console.error(`COULD-NOT-RUN: --asked ${askedFile} carries no keys array`); process.exit(3); }
   }
   const echoOn = !(has('echo') && opt('echo') === 'off');
-  const { slots, source, sourceKind, stat } = slotsFor({ packs, asked, echo: echoOn });
+  /* the tree's own plural categories, if the tree keeps them: the file the shell's table is checked against */
+  let cats = null;
+  try { cats = JSON.parse(fs.readFileSync(path.join(path.dirname(path.resolve(tree)), 'tools', 'plural-categories.json'), 'utf8')).locales || null; }
+  catch (e) { cats = null; }
+  const { slots, source, sourceKind, stat } = slotsFor({ packs, asked, echo: echoOn, cats });
   const locales = Object.keys(slots).length;
   const cells = Object.values(slots).reduce((n, a) => n + a.length, 0);
-  console.log(`source: ${source.length} key(s) from ${sourceKind}`);
+  console.log(`source: ${source.length} key(s) from ${sourceKind}` + (stat.askedNotInSource || stat.sourceNotAsked ? ` - the asked-for list names ${stat.askedNotInSource} key(s) the pack does not define and misses ${stat.sourceNotAsked} the pack does; the pack wins` : ''));
+  if (stat.notApplicable) console.log(`left out: ${stat.notApplicable} plural form(s) a locale does not have, so no fill is asked to buy a form that language will never draw`);
   console.log(`slots: ${cells} cell(s) across ${locales} of ${codes.length - 1} locale(s) - ${stat.missing} key(s) the pack does not carry, ${stat.echo} cell(s) whose value still equals its key, ${stat.wrong} cell(s) whose value cannot be an answer to its English source` + (stat.wrong ? ` (${Object.entries(stat.wrongWhy).map(([k, n]) => k + ' ' + n).join(', ')})` : '') + (echoOn ? '' : ' (the echoed cells are counted and left out of the list: --echo off)'));
   if (stat.noSource) console.log(`limit: ${stat.noSource} cell(s) sit on a key the en pack carries no value for, so no fill can write them; that is the product's debt, not this queue's`);
   /* STATED, NOT HIDDEN: what this list does not carry. */
