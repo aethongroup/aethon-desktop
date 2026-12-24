@@ -93,6 +93,21 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      - name: The package the APK declares is the package this gate measures
+        # `pkg` is an input, and an input is a promise from the caller, not a reading. On 2026-12-24 the
+        # Al-Hayat device gate turned out to install a baseline, read the package name the baseline added,
+        # and then measure that package - a true sentence about the wrong app, for every version. The same
+        # shape here is a caller passing a pkg that is not the APK's: this reads the APK and refuses it.
+        shell: bash
+        run: |
+          set -e
+          AAPT2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 2>/dev/null | sort -V | tail -1)
+          [ -n "$AAPT2" ] || { echo "COULD-NOT-RUN: no aapt2 on this runner, so the APK's package was not read and the caller's pkg was not checked (exit 3)"; exit 3; }
+          FROM_APK=$("$AAPT2" dump badging ./app.apk 2>/dev/null | sed -n "s/^package: name='\([^']*\)'.*/\1/p" | head -1)
+          [ -n "$FROM_APK" ] || { echo "COULD-NOT-RUN: aapt2 read no package from ./app.apk, so nothing was compared (exit 3)"; exit 3; }
+          echo "the APK declares $FROM_APK; this gate was asked to measure ${{ inputs.pkg }}"
+          [ "$FROM_APK" = "${{ inputs.pkg }}" ] || { echo "FAIL: the APK declares $FROM_APK and this gate would measure ${{ inputs.pkg }}. A gate that measures a different package than it installs reports a true sentence about the wrong app."; exit 1; }
+
       - name: The app and the site, on one screen
         uses: reactivecircus/android-emulator-runner@v2
         with:
