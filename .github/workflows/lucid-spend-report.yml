@@ -47,8 +47,15 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: '958e5017e0e74e6858938ea978382ae9'
         # The report's own verdicts - 3 when the account could not be read, 4 when a route records no
         # count at all - arrive here as a warning or a notice rather than as a red step.
+        #
+        # `|| rc=$?`, and it is not style. Measured 2026-12-24: the step ran under bash -e, the script exited
+        # 3 (could not read the account), and -e ended the step at that line - so `cat "$log"` never ran, the
+        # report's own reason never reached the log, and the only thing anyone could see was "Process completed
+        # with exit code 3". A report that cannot be read when it fails is a report that fails silently, which
+        # is the same defect as a check that cannot look and says PASS.
         run: |
           log=/tmp/lucid-spend-report.log
-          bash tools/release/lucid-spend-report.sh --days "${{ inputs.days }}" --failures > "$log" 2>&1; rc=$?
+          rc=0
+          bash tools/release/lucid-spend-report.sh --days "${{ inputs.days }}" --failures > "$log" 2>&1 || rc=$?
           cat "$log"
           bash tools/release/gate-exit.sh "lucid-spend-report.sh (what each route spent)" "$rc" "$log"
