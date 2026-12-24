@@ -13486,6 +13486,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تخلي الحقل بياخد أول حرف كبير بس: Format = > (علامة أكبر من).",
     "en": "Format > capitalises the entry.",
+    "plain": "علامة > في التنسيق بتحول أول حرف لكبير، وده بيفيد في الأسماء من غير ما تعدلها بإيدك.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2",
@@ -13494,6 +13495,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو عايز الحقل يظهر بالعربي والإنجليزي حسب اللغة، الأنسب تخزين القيمة مرة واحدة وعرضها بـ Caption واضح.",
     "en": "Store one value; use Caption for the label.",
+    "plain": "خزّن القيمة مرة واحدة، واستخدم التسمية التوضيحية للعرض، لأن تخزين نصين لنفس الحاجة بيعمل تعارض.",
     "kind": "step",
     "topic": "الجداول وأنواع الحقول وخصائصها",
     "lesson": "a2"
@@ -13503,6 +13505,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تفتح نافذة العلاقات: Database Tools > Relationships، وبتظهر كل العلاقات المحفوظة.",
     "en": "Database Tools > Relationships.",
+    "plain": "نافذة العلاقات من أدوات القاعدة، وفيها بتشوف كل العلاقات المحفوظة في مخطط واحد.",
     "kind": "step",
     "topic": "العلاقات والتكامل المرجعي",
     "lesson": "a8",
@@ -13511,6 +13514,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو النافذة فاضية أو ناقصها جداول: Design tab > Add Tables واختار الجداول اللي هتترابط.",
     "en": "Design > Add Tables puts the tables in the window.",
+    "plain": "لو الجداول مش ظاهرة في النافذة، ضيفها من Add Tables، وإلا مش هتقدر تربطها.",
     "kind": "step",
     "topic": "العلاقات والتكامل المرجعي",
     "lesson": "a8",
@@ -13519,6 +13523,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تعمل علاقة: اسحب حقل المفتاح الأساسي من الجدول الأول وحطه على حقل المفتاح الأجنبي في الجدول التاني.",
     "en": "Drag the primary key onto the foreign key.",
+    "plain": "السحب من المفتاح الأساسي للمفتاح الأجنبي هو اللي بيعمل العلاقة، وأكسس بيقترح الحقول لوحده.",
     "kind": "step",
     "topic": "العلاقات والتكامل المرجعي",
     "lesson": "a8",
@@ -13527,6 +13532,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "نافذة Edit Relationships بتظهر بعد السحب، وفيها بتأكد الجدولين والحقلين قبل ما تضغط Create.",
     "en": "Edit Relationships confirms both fields.",
+    "plain": "نافذة تعديل العلاقة بتوريك الجدولين والحقلين، فراجعهم قبل Create لأن الغلط هنا بيكسر البيانات.",
     "kind": "step",
     "topic": "العلاقات والتكامل المرجعي",
     "lesson": "a8",
@@ -13535,6 +13541,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "علاقة واحد لمتعدد (One-to-Many) هي الأشهر: طالب واحد ليه كذا سجل حضور.",
     "en": "One-to-many: one student, many attendance rows.",
+    "plain": "واحد لمتعدد هو الشكل الغالب: طالب واحد وله كذا سجل، والابن بيشاور على الأب برقمه.",
     "kind": "def",
     "topic": "العلاقات والتكامل المرجعي",
     "lesson": "a8",
@@ -13543,6 +13550,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "علاقة واحد لواحد نادرة، وبتحتاج المفتاحين فريدين، زي بيانات الطالب وبياناته الطبية.",
     "en": "One-to-one needs both keys unique.",
+    "plain": "واحد لواحد نادر، وبيحتاج المفتاحين فريدين في الجدولين، زي بيانات الطالب وبياناته الطبية.",
     "kind": "def",
     "topic": "العلاقات والتكامل المرجعي",
     "lesson": "a8"
@@ -13550,6 +13558,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "علاقة متعدد لمتعدد بتحتاج جدول وسيط فيه مفتاحين أجنبيين، زي تسجيل طالب في دورة.",
     "en": "Many-to-many uses a junction table with two foreign keys.",
+    "plain": "متعدد لمتعدد محتاج جدول وسيط، لأن كل طالب بيسجل في كذا دورة وكل دورة فيها كذا طالب.",
     "kind": "def",
     "topic": "العلاقات والتكامل المرجعي",
     "lesson": "a8"
@@ -13557,6 +13566,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "مفتاح جدول الوسيط مركب من العمودين مع بعض، وده بيمنع تسجيل نفس الطالب في نفس الدورة مرتين.",
     "en": "A composite key stops duplicate links.",
+    "plain": "المفتاح المركب في جدول الوسيط بيمنع تسجيل نفس الطالب في نفس الدورة مرتين.",
     "kind": "step",
     "topic": "العلاقات والتكامل المرجعي",
     "lesson": "a8",
@@ -13565,6 +13575,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تفعّل التكامل المرجعي: علّم على Enforce Referential Integrity في نافذة Edit Relationships.",
     "en": "Tick Enforce Referential Integrity.",
+    "plain": "التكامل المرجعي هو اللي بيحمي البيانات من الأبناء اليتيمة، ففعّله على كل علاقة.",
     "kind": "step",
     "topic": "العلاقات والتكامل المرجعي",
     "lesson": "a8",
@@ -13573,6 +13584,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "التكامل المرجعي معناه إن الابن مايتضافش إلا لو الأب موجود، والأب مايتمسحش وله أبناء.",
     "en": "Referential integrity blocks orphan records.",
+    "plain": "مع التكامل، الابن مش بيتضاف من غير أب، والأب مش بيتمسح وله أبناء.",
     "kind": "def",
     "topic": "العلاقات والتكامل المرجعي",
     "lesson": "a8"
@@ -13580,6 +13592,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Cascade Update Related Fields بيحدّث المفتاح الأجنبي لو المفتاح الأساسي اتغير، ومهم لو المفتاح نص.",
     "en": "Cascade Update follows a key change.",
+    "plain": "التحديث المتسلسل بيمشي على المفتاح الأجنبي لما المفتاح الأساسي يتغير، ومهم لو المفتاح نص.",
     "kind": "step",
     "topic": "العلاقات والتكامل المرجعي",
     "lesson": "a8",
@@ -13588,6 +13601,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Cascade Delete Related Records بيمسح الأبناء مع الأب — خطير، استخدمه بس لو ده المطلوب فعلاً.",
     "en": "Cascade Delete removes children with the parent.",
+    "plain": "الحذف المتسلسل بيمسح الأبناء مع الأب، وده خطر لو مش مقصود، فشغله بس لو متأكد.",
     "kind": "step",
     "topic": "العلاقات والتكامل المرجعي",
     "lesson": "a8",
@@ -13596,6 +13610,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو التكامل مفعّل وحاولت تمسح أب عنده أبناء، Access بيرفض الحذف ويوضح إن فيه سجلات مرتبطة.",
     "en": "Access refuses to delete a parent with children.",
+    "plain": "رفض الحذف معناه إن التكامل شغال صح، وفيه أبناء مرتبطين بالأب ده.",
     "kind": "step",
     "topic": "العلاقات والتكامل المرجعي",
     "lesson": "a8"
@@ -13603,6 +13618,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تعرف الأبناء اللي بيمنعوا الحذف: اعمل فلتر على المفتاح الأجنبي في الجدول الابن.",
     "en": "Filter the child table on the foreign key.",
+    "plain": "قبل الحذف، اعمل فلتر على المفتاح الأجنبي، وشوف الأبناء اللي بيمنعوا الحذف.",
     "kind": "step",
     "topic": "العلاقات والتكامل المرجعي",
     "lesson": "a8",
@@ -13611,6 +13627,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تعدل علاقة موجودة: دبل كليك على خط العلاقة وبيفتح Edit Relationships.",
     "en": "Double-click the line to edit the relationship.",
+    "plain": "تعديل العلاقة بيتعمل بالدبل كليك على الخط، ومنه تفعّل التكامل أو تغير نوع الربط.",
     "kind": "step",
     "topic": "العلاقات والتكامل المرجعي",
     "lesson": "a8",
@@ -13619,6 +13636,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تمسح علاقة: علم على الخط > Delete، والبيانات مابتتمسحش، العلاقة بس بتتشال.",
     "en": "Delete removes the relationship only.",
+    "plain": "مسح خط العلاقة بيشيل العلاقة بس، والبيانات بتفضل في الجدولين زي ما هي.",
     "kind": "step",
     "topic": "العلاقات والتكامل المرجعي",
     "lesson": "a8",
@@ -13627,6 +13645,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "زر Join Type في Edit Relationships بيحدد نوع الربط الافتراضي للاستعلامات الجديدة.",
     "en": "Join Type sets the default join.",
+    "plain": "نوع الربط في العلاقة بيحدد افتراضي الاستعلامات الجديدة، فمش بتحتاج تظبطه كل مرة.",
     "kind": "step",
     "topic": "العلاقات والتكامل المرجعي",
     "lesson": "a8",
@@ -13635,6 +13654,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان ترتب الشكل: Design > Clear Layout، والترتيب مابيأثرش على البيانات.",
     "en": "Clear Layout only tidies the picture.",
+    "plain": "ترتيب الشكل في النافذة للعرض بس، ومابيأثرش على البيانات ولا على العلاقات.",
     "kind": "step",
     "topic": "العلاقات والتكامل المرجعي",
     "lesson": "a8",
@@ -13643,6 +13663,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تطبع المخطط: Design > Relationship Report، وبيتحفظ كتقرير في لوحة التنقل.",
     "en": "Relationship Report saves a printable report.",
+    "plain": "تقرير العلاقات بيتحفظ كتقرير في لوحة التنقل، فتقدر تطبعه أو تراجعه بعدين.",
     "kind": "step",
     "topic": "العلاقات والتكامل المرجعي",
     "lesson": "a8",
@@ -13651,6 +13672,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "قبل أي تعديل في العلاقات على قاعدة فيها بيانات، خد نسخة احتياطية.",
     "en": "Back up before changing relationships.",
+    "plain": "أي تعديل في العلاقات على قاعدة فيها بيانات محتاج نسخة احتياطية الأول، لأن الغلط مش سهل التراجع.",
     "kind": "step",
     "topic": "العلاقات والتكامل المرجعي",
     "lesson": "a8",
@@ -13659,6 +13681,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو المفتاح الأجنبي نص، لازم نفس النوع ونفس الحجم بالظبط في الجدولين، وإلا العلاقة مش بتتعمل.",
     "en": "Both key fields must share type and size.",
+    "plain": "المفتاح الأجنبي لازم نفس نوع وحجم المفتاح الأساسي، وإلا العلاقة مش بتتعمل.",
     "kind": "step",
     "topic": "العلاقات والتكامل المرجعي",
     "lesson": "a8"
@@ -13666,6 +13689,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "العلاقة بتظهر بعلامة 1 جنب المفتاح الأساسي وعلامة ∞ جنب المفتاح الأجنبي.",
     "en": "The 1 and ∞ marks show the sides.",
+    "plain": "العلامة 1 جنب الأساسي و∞ جنب الأجنبي بتوريك اتجاه العلاقة من نظرة.",
     "kind": "def",
     "topic": "العلاقات والتكامل المرجعي",
     "lesson": "a8"
@@ -13673,6 +13697,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "حقل المفتاح الأجنبي يفضل Indexed = Yes (Duplicates OK) عشان البحث يبقى أسرع.",
     "en": "Index the foreign key.",
+    "plain": "المفتاح الأجنبي بيفضل مفهرس بالتكرار المسموح، لأن البحث فيه بيتكرر كتير.",
     "kind": "step",
     "topic": "العلاقات والتكامل المرجعي",
     "lesson": "a8",
@@ -13681,6 +13706,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو ضفت جدول مش ظاهر في العلاقات: Add Tables، وبعدها اسحب الحقل من جديد.",
     "en": "Add Tables brings a missing table in.",
+    "plain": "لو جدول مش ظاهر، ضيفه من Add Tables واسحب الحقل من جديد.",
     "kind": "step",
     "topic": "العلاقات والتكامل المرجعي",
     "lesson": "a8",
@@ -13689,6 +13715,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Subdatasheet بيوريك سجلات الابن جوّا الجدول الأب: اضغط + جنب السجل.",
     "en": "The + sign expands child rows.",
+    "plain": "الجدول الفرعي بيوريك أبناء السجل تحتيه، وتقدر تشوفهم من غير ما تفتح جدول تاني.",
     "kind": "step",
     "topic": "العلاقات والتكامل المرجعي",
     "lesson": "a8",
@@ -13697,6 +13724,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو + مش موجود، بيتظبط من Table Design > Property Sheet > Subdatasheet Name.",
     "en": "Subdatasheet Name sets the expansion.",
+    "plain": "لو علامة + مش موجودة، الخاصية Subdatasheet Name هي اللي بتظبط الجدول الفرعي.",
     "kind": "step",
     "topic": "العلاقات والتكامل المرجعي",
     "lesson": "a8",
@@ -13705,6 +13733,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "حقل Lookup بيخزن الرقم ويعرض الاسم، وده بيقلل أخطاء الإدخال في المفتاح الأجنبي.",
     "en": "A lookup field stores the id and shows the name.",
+    "plain": "حقل البحث بيخزن الرقم ويعرض الاسم، فالمستخدم يختار اسم والمخزون يفضل رقم.",
     "kind": "step",
     "topic": "العلاقات والتكامل المرجعي",
     "lesson": "a8",
@@ -13713,6 +13742,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو شلت جدول مرتبط، علاقاته بتتشال معاه، والجداول التانية بتفضل زي ما هي.",
     "en": "Deleting a table drops its relationships.",
+    "plain": "مسح جدول مرتبط بيشيل علاقاته، والجداول التانية بتفضل، فخد بالك من الاستعلامات.",
     "kind": "step",
     "topic": "العلاقات والتكامل المرجعي",
     "lesson": "a8"
@@ -13720,6 +13750,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "استيراد جدول من قاعدة تانية: External Data > New Data Source > From Database > Access، واختار Import أو Link.",
     "en": "Import or link from another Access file.",
+    "plain": "الاستيراد من قاعدة تانية بياخد نسخة، والربط بيخلي البيانات في الملف الأصلي.",
     "kind": "step",
     "topic": "العلاقات والتكامل المرجعي",
     "lesson": "a8",
@@ -13728,6 +13759,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو ربطت جداول، البيانات بتفضل في الملف الأصلي وأكسس بيقرأ منها.",
     "en": "Linked tables keep data in the source.",
+    "plain": "الربط بيخلي أكسس يقرا من الملف الأصلي، فأي تعديل هناك بيبان عندك.",
     "kind": "step",
     "topic": "العلاقات والتكامل المرجعي",
     "lesson": "a8"
@@ -13735,6 +13767,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تغير مكان الملف المربوط: External Data > Linked Table Manager.",
     "en": "Linked Table Manager re-points the links.",
+    "plain": "لو الملف المربوط اتنقل، مدير الجداول المترابطة هو اللي بيصلح المسار.",
     "kind": "step",
     "topic": "العلاقات والتكامل المرجعي",
     "lesson": "a8",
@@ -13743,6 +13776,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تقسيم القاعدة: Database Tools > Move Data > Access Database، فيبقى فيه ملف بيانات وملف واجهة.",
     "en": "Split into data file and front end.",
+    "plain": "التقسيم بيحط البيانات في ملف والواجهة في ملف تاني، فالتحديث بيتم في مكان واحد.",
     "kind": "step",
     "topic": "العلاقات والتكامل المرجعي",
     "lesson": "a8",
@@ -13751,6 +13785,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "في القاعدة المقسمة، كل مستخدم عنده نسخة واجهة، والبيانات واحدة على السيرفر.",
     "en": "Front end per user, one shared data file.",
+    "plain": "في القاعدة المقسمة كل مستخدم عنده واجهة، والبيانات مشتركة في مكان واحد.",
     "kind": "step",
     "topic": "العلاقات والتكامل المرجعي",
     "lesson": "a8"
@@ -13758,6 +13793,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "قبل الاستيراد من إكسل: صف عناوين واحد، من غير خلايا مدمجة، ومن غير صفوف فاضية.",
     "en": "Clean the sheet before importing.",
+    "plain": "الاستيراد بيفشل لو فيه خلايا مدمجة أو صفوف فاضية، فنضّف الملف قبل الاستيراد.",
     "kind": "step",
     "topic": "العلاقات والتكامل المرجعي",
     "lesson": "a8"
@@ -13765,6 +13801,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "معالج الاستيراد يقدر يضيف AutoNumber كمفتاح أساسي لو الجدول المستورد مالوش مفتاح.",
     "en": "The wizard can add an AutoNumber key.",
+    "plain": "المعالج بيضيف ترقيم تلقائي لو الجدول المستورد مالوش مفتاح، وده بيخليه قابل للربط.",
     "kind": "step",
     "topic": "العلاقات والتكامل المرجعي",
     "lesson": "a8"
@@ -13772,6 +13809,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو صفوف فشلت في الاستيراد، Access بيعمل جدول Import Errors؛ افتحه واعرف سبب كل صف.",
     "en": "Failed rows land in Import Errors.",
+    "plain": "جدول أخطاء الاستيراد بيقولك سبب فشل كل صف، فراجعه قبل ما تمسحه.",
     "kind": "step",
     "topic": "العلاقات والتكامل المرجعي",
     "lesson": "a8",
@@ -13780,6 +13818,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "بعد الاستيراد، راجع العلاقات: الجداول المستوردة مابتجيبش علاقاتها معاها.",
     "en": "Imported tables arrive without relationships.",
+    "plain": "العلاقات مش بتيجي مع الاستيراد، فلازم تعيد ربط الجداول بعد الاستيراد.",
     "kind": "step",
     "topic": "العلاقات والتكامل المرجعي",
     "lesson": "a8"
@@ -13787,6 +13826,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لتحديث شهري من إكسل: استخدم Append Query بدل المسح والاستيراد من الأول.",
     "en": "Append for monthly refreshes.",
+    "plain": "الاستعلام الإضافي بيضيف الجديد من غير ما يمسح القديم، وده أنسب للتحديث الشهري.",
     "kind": "step",
     "topic": "العلاقات والتكامل المرجعي",
     "lesson": "a8",
@@ -13795,6 +13835,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تلاقي سجلات يتيمة: Create > Query Wizard > Find Unmatched Query Wizard.",
     "en": "Find Unmatched Query Wizard finds orphans.",
+    "plain": "معالج غير المتطابق بيلاقي السجلات اللي ملهاش أب، وده أول حاجة تتصلح في البيانات.",
     "kind": "step",
     "topic": "العلاقات والتكامل المرجعي",
     "lesson": "a8",
@@ -13803,6 +13844,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تلاقي المكرر: Create > Query Wizard > Find Duplicates Query Wizard.",
     "en": "Find Duplicates Query Wizard lists repeats.",
+    "plain": "معالج المكرر بيلاقي القيم المتكررة، وبيفيد قبل ما تحط فهرس يمنع التكرار.",
     "kind": "step",
     "topic": "العلاقات والتكامل المرجعي",
     "lesson": "a8",
@@ -13811,6 +13853,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "قبل حذف سجلات مرتبطة، اعمل استعلام Count على المفتاح الأجنبي وشوف عدد الأبناء لكل أب.",
     "en": "Count children per parent before deleting.",
+    "plain": "عدّ الأبناء لكل أب قبل الحذف بيمنعك من مسح بيانات ليها تبعيات.",
     "kind": "step",
     "topic": "العلاقات والتكامل المرجعي",
     "lesson": "a8",
@@ -13819,6 +13862,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "خلي أسماء المفاتيح واحدة في الجدولين: StudentID في الاتنين، مش ID وStudentNo.",
     "en": "Use one key name in both tables.",
+    "plain": "نفس اسم المفتاح في الجدولين بيسهل القراءة، ومش شرط تقني لكن بيمنع اللخبطة.",
     "kind": "step",
     "topic": "العلاقات والتكامل المرجعي",
     "lesson": "a8"
@@ -13826,6 +13870,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو المفتاح الأساسي نص، لازم يكون قصير وثابت، لأن تغييره بيمس كل الأبناء.",
     "en": "Text keys must be short and stable.",
+    "plain": "المفتاح النصي لازم يكون قصير وثابت، لأن تغييره بيتنقل لكل الأبناء.",
     "kind": "step",
     "topic": "العلاقات والتكامل المرجعي",
     "lesson": "a8"
@@ -13833,6 +13878,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "العلاقة لوحدها مابتمنعش تكرار السجل الابن؛ المنع بمفتاح مركب أو فهرس No Duplicates.",
     "en": "A relationship does not stop duplicate child rows.",
+    "plain": "العلاقة مابتمنعش تكرار الابن، والمنع بمفتاح مركب أو فهرس بلا تكرار.",
     "kind": "step",
     "topic": "العلاقات والتكامل المرجعي",
     "lesson": "a8"
@@ -13840,6 +13886,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تشوف كل العلاقات المحفوظة: Design > All Relationships.",
     "en": "All Relationships shows every saved link.",
+    "plain": "عرض كل العلاقات بيرجع الجداول اللي شيلتها من الشكل، فتقدر تراجعها كلها.",
     "kind": "step",
     "topic": "العلاقات والتكامل المرجعي",
     "lesson": "a8",
@@ -13848,6 +13895,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تخفي جدول من الشكل من غير مسح العلاقة: كليك يمين > Hide Table.",
     "en": "Hide Table only hides the box.",
+    "plain": "إخفاء الجدول من الشكل بيسهل القراءة، والعلاقة بتفضل شغالة.",
     "kind": "step",
     "topic": "العلاقات والتكامل المرجعي",
     "lesson": "a8",
@@ -13856,6 +13904,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الاستعلام ممكن يربط جدولين من غير علاقة محفوظة، لكن العلاقة هي اللي بتحمي البيانات من الغلط.",
     "en": "Queries can join without a saved relationship; the relationship protects the data.",
+    "plain": "الاستعلام بيشتغل بخط ربط مؤقت، لكن العلاقة المحفوظة هي اللي بتحمي البيانات.",
     "kind": "step",
     "topic": "العلاقات والتكامل المرجعي",
     "lesson": "a8"
@@ -13863,6 +13912,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "قبل التسليم افتح Relationships وتأكد إن كل خط واصل حقلين صح ومفيش خطوط مقطوعة.",
     "en": "Check every line before delivery.",
+    "plain": "قبل التسليم، راجع كل خط واصل حقلين صح، لأن خط مقطوع معناه علاقة ناقصة.",
     "kind": "step",
     "topic": "العلاقات والتكامل المرجعي",
     "lesson": "a8",
@@ -13871,6 +13921,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "رسالة \"a related record is required\" معناها إنك بتحاول تضيف ابن من غير أب موجود.",
     "en": "That error means the parent record is missing.",
+    "plain": "رسالة السجل المرتبط المطلوب معناها إنك بتضيف ابن من غير أب، فاكتب المفتاح الأجنبي صح.",
     "kind": "step",
     "topic": "العلاقات والتكامل المرجعي",
     "lesson": "a8"
@@ -13878,6 +13929,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "رسالة \"cannot be deleted because related records exist\" معناها إن التكامل المرجعي شغال صح.",
     "en": "That message means referential integrity is doing its job.",
+    "plain": "رسالة عدم القدرة على الحذف معناها إن فيه أبناء مرتبطين، وده التكامل شغال صح.",
     "kind": "step",
     "topic": "العلاقات والتكامل المرجعي",
     "lesson": "a8"
@@ -13885,6 +13937,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "جرّب العلاقة بنفسك: ضيف طالب، ضيفله حضور، وحاول تمسح الطالب وشوف الرسالة.",
     "en": "Test: student, attendance, then delete the student.",
+    "plain": "جرب العلاقة بنفسك بإدخال بيانات تجريبية، لأن التجربة بتكشف الغلط أسرع من المراجعة.",
     "kind": "step",
     "topic": "العلاقات والتكامل المرجعي",
     "lesson": "a8"
@@ -13892,6 +13945,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "العلاقات مابينفعش بين ملفين مختلفين؛ لو محتاجها، وحّد الجداول في قاعدة واحدة.",
     "en": "Relationships only work inside one file.",
+    "plain": "العلاقات بين ملفين مش ممكنة، فلو محتاجها وحّد الجداول في قاعدة واحدة.",
     "kind": "step",
     "topic": "العلاقات والتكامل المرجعي",
     "lesson": "a8"
@@ -13899,6 +13953,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تنقل القاعدة: اقفل الملف الأول وبعدها انسخه، لأن النسخ وقت الفتح ممكن يتلفه.",
     "en": "Close the file before copying it.",
+    "plain": "انسخ القاعدة والملف مقفول، لأن النسخ وقت الفتح ممكن يطلع ملف تالف.",
     "kind": "step",
     "topic": "العلاقات والتكامل المرجعي",
     "lesson": "a8"
@@ -13906,6 +13961,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "في مشروع المركز: Students وAttendance بعلاقة واحد لمتعدد على StudentID، وبعدها استعلام بيجمعهم للتأكد.",
     "en": "Students 1-to-many Attendance on StudentID.",
+    "plain": "في مشروع المركز: الطلاب والحضور بعلاقة واحد لمتعدد، والاستعلام بيجمعهم للتأكد.",
     "kind": "step",
     "topic": "العلاقات والتكامل المرجعي",
     "lesson": "a8",
@@ -13914,6 +13970,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو السجل الابن لازم يكون له أب دايماً، خلي المفتاح الأجنبي Required = Yes.",
     "en": "Required = Yes forces a parent.",
+    "plain": "لو الابن لازم يكون له أب، خلي المفتاح الأجنبي مطلوب، وإلا هيتضاف من غير ربط.",
     "kind": "step",
     "topic": "العلاقات والتكامل المرجعي",
     "lesson": "a8",
@@ -13922,6 +13979,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو حقل المفتاح الأجنبي بيسمح Null، السجل ممكن يتضاف من غير ربط، وده مصدر بيانات يتيمة.",
     "en": "A nullable foreign key allows orphans.",
+    "plain": "السماح بالفراغ في المفتاح الأجنبي بيعمل سجلات يتيمة، فقفله لو الشغل مش محتاجها.",
     "kind": "step",
     "topic": "العلاقات والتكامل المرجعي",
     "lesson": "a8"
@@ -13931,6 +13989,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تبدأ استعلام: Create > Query Design، وبيفتح Show Table لاختيار الجداول.",
     "en": "Create > Query Design.",
+    "plain": "استعلام التصميم بيفتح نافذة اختيار الجداول، ومنها تبدأ الربط.",
     "kind": "step",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5",
@@ -13939,6 +13998,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "اختار الجدول واضغط Add وبعدها Close؛ الجدول بيظهر فوق وشبكة المعايير تحت.",
     "en": "Add the table, then Close.",
+    "plain": "بعد الإضافة اضغط Close، والجدول بيظهر فوق وشبكة الشروط تحت.",
     "kind": "step",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5",
@@ -13947,6 +14007,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تضيف جدول بعد ما بدأت: Design tab > Add Tables.",
     "en": "Design > Add Tables.",
+    "plain": "لو نسيت جدول، Add Tables بيضيفه في أي وقت من غير ما تبدأ من الأول.",
     "kind": "step",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5",
@@ -13955,6 +14016,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "شبكة التصميم فيها: Field وTable وSort وShow وCriteria وor.",
     "en": "Grid columns: Field, Table, Sort, Show, Criteria, or.",
+    "plain": "شبكة التصميم فيها الحقل والترتيب والإظهار والشرط، وكل عمود بيعمل حاجة.",
     "kind": "step",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5"
@@ -13962,6 +14024,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تضيف حقل: دبل كليك عليه في الجدول اللي فوق، أو اختاره من قائمة Field.",
     "en": "Double-click a field to add it.",
+    "plain": "الدبل كليك على الحقل بيضيفه للشبكة، وده أسرع من الاختيار من القايمة.",
     "kind": "step",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5"
@@ -13969,6 +14032,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "علامة * بتجيب كل الحقول من غير ما تحدد كل واحد.",
     "en": "The * brings every field.",
+    "plain": "النجمة بتجيب كل الحقول، وبتستخدم لما مش محتاج تحدد حقول معينة.",
     "kind": "step",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5"
@@ -13976,6 +14040,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تشغّل الاستعلام: Design tab > Run (علامة !)، أو View > Datasheet View.",
     "en": "Design > Run (!).",
+    "plain": "علامة التعجب بتشغل الاستعلام، وDatasheet View بتوريك النتيجة زي الجدول.",
     "kind": "step",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5",
@@ -13984,6 +14049,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "احفظ بـ Ctrl+S وسمّي الاستعلام باسم واضح زي qryAttendanceToday.",
     "en": "Ctrl+S and a clear name.",
+    "plain": "الاسم الواضح للاستعلام بيساعدك تلاقيه بعدين، وخصوصاً لو عندك عشرات الاستعلامات.",
     "kind": "step",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5",
@@ -13992,6 +14058,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "شرط النص بين علامتي تنصيص، زي \"Cairo\".",
     "en": "Text criteria in double quotes.",
+    "plain": "شرط النص محتاج علامتي تنصيص، وإلا أكسس بيفهمه كاسم حقل.",
     "kind": "step",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5"
@@ -13999,6 +14066,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "شرط التاريخ بين علامتي #، زي #12/5/2026#.",
     "en": "Dates between # signs.",
+    "plain": "شرط التاريخ محتاج علامتي #، والغلط في الشكل بيخلي النتيجة فاضية.",
     "kind": "step",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5"
@@ -14006,6 +14074,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الأرقام من غير علامات، زي 100 أو >=50.",
     "en": "Numbers need no delimiters.",
+    "plain": "الأرقام من غير علامات، والمقارنة بعلامات زي >= و<.",
     "kind": "step",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5"
@@ -14013,6 +14082,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "شرطين في نفس الصف معناها AND: لازم الاتنين.",
     "en": "Same row = AND.",
+    "plain": "الشرطين في صف واحد لازم يتحققوا مع بعض، وده معنى AND.",
     "kind": "step",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5"
@@ -14020,6 +14090,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "شرطين في صفوف مختلفة معناها OR: يكفي واحد.",
     "en": "Different rows = OR.",
+    "plain": "الشرط في صف تاني معناه بديل، فتكفي واحدة من الحالتين.",
     "kind": "step",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5"
@@ -14027,6 +14098,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Like \"Ah*\" بتجيب كل نص بيبدأ بـ Ah.",
     "en": "Like \"Ah*\" matches the start.",
+    "plain": "النجمة في النص بتعوض أي عدد حروف، فبتدور على البداية بس.",
     "kind": "step",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5"
@@ -14034,6 +14106,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "علامة ? بتعوض حرف واحد بالظبط، زي Like \"A?med\".",
     "en": "? matches exactly one character.",
+    "plain": "علامة الاستفهام بتعوض حرف واحد بالظبط، وده للشكل الثابت.",
     "kind": "step",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5"
@@ -14041,6 +14114,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "علامة # في Like بتعوض رقم واحد، زي Like \"2026##\".",
     "en": "# matches one digit inside Like.",
+    "plain": "علامة # في النص بتعوض رقم واحد، وده بيفيد في الأكواد المرقمة.",
     "kind": "step",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5"
@@ -14048,6 +14122,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Like \"[A-M]*\" بتحدد أول حرف بين A وM.",
     "en": "Like \"[A-M]*\" sets a letter range.",
+    "plain": "المدى بين الأقواس المربعة بيحدد أول حرف، فبتجيب الحروف من A لـ M.",
     "kind": "step",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5"
@@ -14055,6 +14130,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Like \"[!A]*\" معناها كل اللي مش بيبدأ بـ A.",
     "en": "Like \"[!A]*\" excludes A.",
+    "plain": "علامة التعجب جوه الأقواس معناها استبعاد، فبتجيب كل اللي مش بيبدأ بالحرف.",
     "kind": "step",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5"
@@ -14062,6 +14138,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Between 10 And 20 بيحدد مدى، وبيشتغل مع التواريخ كمان.",
     "en": "Between 10 And 20 sets a range.",
+    "plain": "المدى بين قيمتين بيشتغل مع الأرقام والتواريخ، وبيوفر كتابة شرطين.",
     "kind": "step",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5"
@@ -14069,6 +14146,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "In(\"A\";\"B\";\"C\") بتقبل قيم محددة وبتوفر كتابة OR كتير.",
     "en": "In(\"A\";\"B\") lists allowed values.",
+    "plain": "القايمة بتختصر شروط OR الكتيرة في شرط واحد.",
     "kind": "step",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5"
@@ -14076,6 +14154,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Is Null بيدور على الخانات الفاضية، وIs Not Null على اللي فيها قيمة.",
     "en": "Is Null / Is Not Null.",
+    "plain": "الفراغ في أكسس نوع بيانات لوحده، فاختبار الفراغ بيعمل بحقل مش بعلامتي تنصيص.",
     "kind": "step",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5"
@@ -14083,6 +14162,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "المعاملات: <> مش يساوي، >= و<= و= .",
     "en": "Operators: <>, >=, <=, =.",
+    "plain": "علامات المقارنة بتتكتب قبل القيمة، والفرق بين <> و= واضح في النتيجة.",
     "kind": "step",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5"
@@ -14090,6 +14170,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الفرز من عمود Sort: Ascending أو Descending، والأولوية من الشمال لليمين.",
     "en": "Sort priority runs left to right.",
+    "plain": "أولوية الترتيب من الشمال لليمين في الشبكة، فالعمود الأول هو الترتيب الأساسي.",
     "kind": "step",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5"
@@ -14097,6 +14178,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Show = unchecked بيستخدم الحقل في الشرط من غير ما يظهر في النتيجة.",
     "en": "Unchecked Show hides a criteria field.",
+    "plain": "إخفاء الحقل بيخليه يشتغل في الشرط من غير ما يزحم النتيجة.",
     "kind": "step",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5"
@@ -14104,6 +14186,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "استعلام بمعامل: اكتب [Enter the city] في Criteria، وAccess بيسأل وقت التشغيل.",
     "en": "[Enter the city] asks at run time.",
+    "plain": "المعامل بيسأل وقت التشغيل، وده بيفيد لو نفس الاستعلام بيتكرر بقيم مختلفة.",
     "kind": "step",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5"
@@ -14111,6 +14194,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تحدد نوع المعامل: Design tab > Parameter، واكتب الاسم والنوع Date/Time.",
     "en": "Design > Parameter declares the type.",
+    "plain": "تحديد نوع المعامل ضروري للتواريخ، وإلا أكسس بيقارن كنص.",
     "kind": "step",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5",
@@ -14119,6 +14203,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "معامل من غير نوع بيتعامل كنص، وده بيبوّظ مقارنة التواريخ.",
     "en": "An undeclared parameter is treated as text.",
+    "plain": "المعامل من غير نوع بيبوّظ مقارنة التواريخ، فدايماً عرّف النوع.",
     "kind": "step",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5"
@@ -14126,6 +14211,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "حقل محسوب في الاستعلام: Total: [Price]*[Qty]، والاسم قبل النقطتين.",
     "en": "Total: [Price]*[Qty].",
+    "plain": "الحقل المحسوب في الاستعلام بيتكتب باسم وبعدين نقطتين وبعدها المعادلة.",
     "kind": "step",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5"
@@ -14133,6 +14219,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الاسم قبل النقطتين لازم يكون جديد، وإلا Access يفهمه كحقل موجود.",
     "en": "The alias must be new.",
+    "plain": "الاسم قبل النقطتين لازم يكون جديد، وإلا أكسس بيعتبره حقل موجود ومش هيحسب.",
     "kind": "step",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5"
@@ -14140,6 +14227,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تجمع: Design tab > Totals وبيظهر صف Total.",
     "en": "Design > Totals.",
+    "plain": "صف الإجمالي هو اللي بيفتح التجميع والحساب، ومن غيره الاستعلام بيرجع صفوف بس.",
     "kind": "step",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5",
@@ -14148,6 +14236,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "في صف Total: Group By للتجميع، وSum للجمع، وCount للعدد، وAvg للمتوسط.",
     "en": "Group By, Sum, Count, Avg, Min, Max.",
+    "plain": "كل عمود له وظيفة في صف الإجمالي: تجميع أو جمع أو عد أو متوسط.",
     "kind": "step",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5"
@@ -14155,6 +14244,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Where في صف Total بيحط شرط على حقل من غير ما تجمعه.",
     "en": "Where applies a condition without grouping.",
+    "plain": "الشرط على حقل غير مجمّع بيتحط Where، وإلا بيطلع خطأ في الاستعلام.",
     "kind": "step",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5"
@@ -14162,6 +14252,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عدد السجلات: Count على حقل، أو Count(*) لعدد الصفوف.",
     "en": "Count counts records.",
+    "plain": "العد على النجمة بيعد الصفوف، والعد على حقل بيتجاهل الفراغ.",
     "kind": "step",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5"
@@ -14169,6 +14260,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تجميع بالشهر: Group By على Format([Date];\"yyyy-mm\").",
     "en": "Group by Format([Date];\"yyyy-mm\").",
+    "plain": "التجميع بالشهر بيعمل تقرير شهري، وده أساس أي كشف حساب.",
     "kind": "step",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5"
@@ -14176,6 +14268,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "أعلى 10 قيم: Property Sheet > Top Values = 10، أو 10% لو نسبة.",
     "en": "Top Values in the property sheet.",
+    "plain": "أعلى القيم بيوريك الأكبر بس، وده أسرع من الفرز والمراجعة.",
     "kind": "step",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5",
@@ -14184,6 +14277,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "منع التكرار: Property Sheet > Unique Values = Yes.",
     "en": "Unique Values = Yes.",
+    "plain": "القيم الفريدة بتشيل التكرار من النتيجة، من غير ما تغير البيانات.",
     "kind": "step",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5",
@@ -14192,6 +14286,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "ربط جدولين: اسحب حقل على الحقل المكافئ وبيظهر خط ربط.",
     "en": "Drag a field onto its match.",
+    "plain": "السحب بين الحقلين بيعمل ربط، وأكسس بيقترح النوع لوحده.",
     "kind": "step",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5"
@@ -14199,6 +14294,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو فيه علاقة محفوظة، خط الربط بيظهر لوحده أول ما تضيف الجدولين.",
     "en": "Saved relationships add the join automatically.",
+    "plain": "العلاقة المحفوظة بتظهر كخط أول ما تضيف الجدولين، فمش محتاج تربط كل مرة.",
     "kind": "step",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5"
@@ -14206,6 +14302,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تغير نوع الربط: دبل كليك على خط الربط > Join Properties.",
     "en": "Double-click the join line.",
+    "plain": "نوع الربط بيتحدد من خصائص الربط، وده اللي بيفرق بين الداخلي والخارجي.",
     "kind": "step",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5"
@@ -14213,6 +14310,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الربط الداخلي بيرجع الصفوف اللي ليها تطابق في الجدولين بس.",
     "en": "Inner join returns matching rows only.",
+    "plain": "الربط الداخلي بيرجع المتطابق بس، وده اللي بيخلي الأرقام مطابقة.",
     "kind": "def",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5"
@@ -14220,6 +14318,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الربط الخارجي بيجيب كل صفوف جدول حتى اللي ملهاش تطابق.",
     "en": "Outer join keeps unmatched rows.",
+    "plain": "الربط الخارجي بيجيب الصفوف اللي ملهاش تطابق، وده بيكشف النواقص.",
     "kind": "def",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5"
@@ -14227,6 +14326,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "في Join Properties: اختيار 2 بيجيب كل سجلات الجدول الأول، و3 كل سجلات التاني.",
     "en": "Options 2 and 3 are the outer joins.",
+    "plain": "الاختيار 2 أو 3 بيحدد أنهي جدول بياخد كل صفوفه، فاختار حسب السؤال.",
     "kind": "step",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5"
@@ -14234,6 +14334,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "استعلام على استعلام: ضيف استعلام محفوظ بدل جدول، وأكسس بيتعامل معاه كجدول.",
     "en": "Add a saved query instead of a table.",
+    "plain": "الاستعلام على استعلام بيبني طبقات، وده بيفيد في التقسيم بدل معادلة طويلة.",
     "kind": "step",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5"
@@ -14241,6 +14342,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تشوف الكود: Home > View > SQL View.",
     "en": "Home > View > SQL View.",
+    "plain": "عرض SQL بيوريك الكود اللي أكسس بيبنيه، وده أسرع طريقة تفهم الاستعلام.",
     "kind": "step",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5",
@@ -14249,6 +14351,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "بعد تعديل SQL ارجع Design View واختار Yes لتحديث الشبكة.",
     "en": "Switch back to refresh the grid.",
+    "plain": "بعد تعديل الكود، ارجع للتصميم واختار Yes، وإلا الشبكة تفضل على القديم.",
     "kind": "step",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5"
@@ -14256,6 +14359,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "شرط على حقل مش ظاهر: ضيفه، شيل Show، وحط الشرط.",
     "en": "Add the field, uncheck Show.",
+    "plain": "الحقل المخفي بيشتغل في الشرط، وده أنضف من تعرض عمود مش محتاجه.",
     "kind": "step",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5"
@@ -14263,6 +14367,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "مقارنة بين حقلين: في Criteria اكتب >[ReorderLevel] بدل رقم ثابت.",
     "en": "Compare fields: >[ReorderLevel].",
+    "plain": "المقارنة بين حقلين بتعمل شرط متغير، زي الكمية أقل من حد إعادة الطلب.",
     "kind": "step",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5"
@@ -14270,6 +14375,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Year([Date])=2026 بيجيب سجلات سنة 2026 بس.",
     "en": "Year([Date])=2026 filters a year.",
+    "plain": "الدالة على التاريخ بتجيب سنة معينة، وده بيفيد في التقارير السنوية.",
     "kind": "step",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5"
@@ -14277,6 +14383,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "سجلات النهاردة: =Date().",
     "en": "=Date() returns today.",
+    "plain": "تاريخ النهاردة بيتكتب بدالة، فبيتغير لوحده كل يوم.",
     "kind": "step",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5"
@@ -14284,6 +14391,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "آخر 30 يوم: >=Date()-30.",
     "en": ">=Date()-30 is the last thirty days.",
+    "plain": "آخر 30 يوم بيتحسب بطرح أيام من تاريخ النهاردة، وده للمتابعة الحديثة.",
     "kind": "step",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5"
@@ -14291,6 +14399,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تدوير على نص جوّا نص: Like \"*ahmed*\".",
     "en": "Like \"*ahmed*\" finds it anywhere.",
+    "plain": "النجمة قبل وبعد النص بتدور على النص في أي مكان جوه الحقل.",
     "kind": "step",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5"
@@ -14298,6 +14407,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "البحث في النص مش حساس لحالة الحروف: A وa زي بعض.",
     "en": "Text comparison ignores case.",
+    "plain": "البحث في النص مش حساس للحروف، فمش محتاج تضبط الحالة.",
     "kind": "step",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5"
@@ -14305,6 +14415,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان ترجع كل الأعمدة مع شرط: ضيف * وضيف الحقل اللي عليه الشرط في عمود تاني.",
     "en": "Add * plus the filtered field.",
+    "plain": "النجمة مع حقل الشرط بتجيب كل الأعمدة، وده أسرع من تحديد كل حقل.",
     "kind": "step",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5"
@@ -14312,6 +14423,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو شرط التاريخ مش لاقي حاجة، اتأكد من شكل التاريخ في ويندوز واستخدم #شهر/يوم/سنة#.",
     "en": "Date criteria follow the Windows format.",
+    "plain": "شرط التاريخ بيتأثر بإعدادات ويندوز، فلو النتيجة فاضية راجع شكل التاريخ.",
     "kind": "step",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5"
@@ -14319,6 +14431,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "رسالة \"Data type mismatch in criteria expression\" معناها شرط نص على حقل رقم أو العكس.",
     "en": "Data type mismatch = criteria type is wrong.",
+    "plain": "عدم تطابق النوع معناه شرط على نوع غلط، زي نص على حقل رقم.",
     "kind": "step",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5"
@@ -14326,6 +14439,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "رسالة \"Too few parameters\" معناها اسم معامل مكتوب غلط أو مش معرّف.",
     "en": "Too few parameters = a bad parameter name.",
+    "plain": "قلة المعاملات معناها اسم معامل مكتوب غلط أو مش معرّف في الاستعلام.",
     "kind": "step",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5"
@@ -14333,6 +14447,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "قيمة من نموذج: [Forms]![frmStudents]![txtStudentID].",
     "en": "Criteria from a form control.",
+    "plain": "قيمة من نموذج بتتكتب بمسار النموذج والحقل، وده بيربط الشاشة بالاستعلام.",
     "kind": "step",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5"
@@ -14340,6 +14455,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "النموذج لازم يكون مفتوح وقت تشغيل الاستعلام، وإلا القيمة بتبقى فاضية.",
     "en": "The form must be open when the query runs.",
+    "plain": "النموذج لازم يكون مفتوح، وإلا القيمة بتبقى فاضية والنتيجة مش منطقية.",
     "kind": "step",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5"
@@ -14347,6 +14463,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "للاختبار السريع: Property Sheet > Top Values = 5 بدل ما تفتح آلاف السجلات.",
     "en": "Top Values = 5 speeds up testing.",
+    "plain": "أعلى القيم بيسرّع الاختبار، لأن فتح آلاف السجلات بياخد وقت.",
     "kind": "step",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5"
@@ -14354,6 +14471,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "قبل تحويل استعلام لاستعلام عمل، اختبر نسخة Select منه الأول.",
     "en": "Test the select version before an action query.",
+    "plain": "اختبر نسخة القراءة الأول، لأن استعلام العمل بيغير البيانات ومش بيرجع.",
     "kind": "step",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5"
@@ -14361,6 +14479,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "نسخ استعلام: Ctrl+C وCtrl+V، وبعدها غيّر الاسم وعدّل.",
     "en": "Copy and rename the query.",
+    "plain": "نسخ الاستعلام بيوفر إعادة كتابة نفس الشروط، وبعدها تعدل النسخة.",
     "kind": "step",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5",
@@ -14369,6 +14488,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الاستعلام بيحفظ السؤال مش النتيجة؛ النتيجة بتتغير مع البيانات.",
     "en": "A query stores the question, not the answer.",
+    "plain": "الاستعلام محفوظ كسؤال، فالنتيجة بتتغير مع البيانات من غير ما تحفظ.",
     "kind": "step",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5"
@@ -14376,6 +14496,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو عايز تحفظ النتيجة نفسها: Make Table Query أو تصدير.",
     "en": "Make Table or export to keep the result.",
+    "plain": "لو محتاج النتيجة نفسها محفوظة، اعمل جدول أو صدّر، لأن الاستعلام بيعيد الحساب.",
     "kind": "step",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5"
@@ -14383,6 +14504,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تلاقي السجلات اللي ملهاش مقابل: ربط خارجي + Is Null على مفتاح الجدول التاني.",
     "en": "Outer join plus Is Null finds unmatched rows.",
+    "plain": "الربط الخارجي مع فراغ بيلاقي السجلات اللي ملهاش مقابل، وده أساس تنظيف البيانات.",
     "kind": "step",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5"
@@ -14390,6 +14512,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "في المعالج: Create > Query Wizard وفيه Simple وCrosstab وFind Duplicates وFind Unmatched.",
     "en": "Query Wizard has four ready types.",
+    "plain": "المعالج فيه أنواع جاهزة، فمش محتاج تبني كل استعلام من الصفر.",
     "kind": "step",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5",
@@ -14398,6 +14521,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "من غير Sort ترتيب الصفوف مش مضمون، حتى لو الجدول عنده مفتاح أساسي.",
     "en": "Without Sort the order is not guaranteed.",
+    "plain": "من غير ترتيب صريح، ترتيب الصفوف مش مضمون، فمتعتمدش على الشكل الافتراضي.",
     "kind": "step",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5"
@@ -14405,6 +14529,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "أسماء الأعمدة المحسوبة خليها واضحة ومن غير مسافات، عشان تظهر صح في النماذج والتقارير.",
     "en": "Keep calculated column names clean.",
+    "plain": "أسماء الأعمدة المحسوبة بتظهر في التقارير، فخليها واضحة ومن غير مسافات.",
     "kind": "step",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5"
@@ -14412,6 +14537,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الفهرسة على حقول الشروط هي أسرع تحسين متاح في أكسس، لأن مفيش خطة تنفيذ تشوفها.",
     "en": "Index the fields you filter on.",
+    "plain": "الفهرسة على حقول الشروط أسرع تحسين، لأن أكسس مابيوريك خطة تنفيذ.",
     "kind": "step",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5"
@@ -14419,6 +14545,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "شرط على حقل Yes/No: اكتب True أو False.",
     "en": "Yes/No criteria: True / False.",
+    "plain": "حقل نعم/لا بيتقارن بـ True أو False، مش بـ 1 و0 في الشرط.",
     "kind": "step",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5"
@@ -14426,6 +14553,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "جمع النصوص بـ & مش Sum؛ Sum للأرقام بس.",
     "en": "Use & for text, Sum for numbers.",
+    "plain": "الجمع للنصوص بيستخدم &، وSum بترجع خطأ لو الحقل نص.",
     "kind": "step",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5"
@@ -14433,6 +14561,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "قبل ما تعتمد الاستعلام في تقرير، جرّبه ببيانات حقيقية وشوف أول 20 صف.",
     "en": "Test with real data first.",
+    "plain": "تجربة الاستعلام ببيانات حقيقية بتكشف الأخطاء قبل ما يتبني عليه تقرير.",
     "kind": "step",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5"
@@ -14440,6 +14569,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو النتيجة فاضية وانت متأكد إن فيه بيانات، شيل الشروط واحد واحد لحد ما تلاقي المانع.",
     "en": "Remove criteria one at a time.",
+    "plain": "لو النتيجة فاضية، شيل الشروط واحد واحد لحد ما تلاقي الشرط اللي بيمنع.",
     "kind": "step",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5"
@@ -14447,6 +14577,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "مقارنة تواريخ من غير وقت: DateValue([DateTime]) بيرجع التاريخ بس.",
     "en": "DateValue strips the time.",
+    "plain": "التاريخ مع الوقت بيتقارن غلط، فاستخدم دالة التاريخ بس لو بتقارن أيام.",
     "kind": "step",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5"
@@ -14454,6 +14585,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "سجلات الشهر الحالي: Month([Date])=Month(Date()) And Year([Date])=Year(Date()).",
     "en": "Current month filter.",
+    "plain": "سجلات الشهر الحالي محتاجة شرطين: الشهر والسنة، وإلا بتجيب نفس الشهر من سنين تانية.",
     "kind": "step",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5"
@@ -14461,6 +14593,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الاستعلام ممكن يكون مصدر بيانات لنموذج أو تقرير، وأي تعديل فيه بيظهر فيهم.",
     "en": "A query can be a record source.",
+    "plain": "الاستعلام مصدر بيانات للنماذج والتقارير، فأي تعديل فيه بيظهر فيهم.",
     "kind": "step",
     "topic": "تصميم الاستعلامات والمعايير",
     "lesson": "a5"
@@ -14470,6 +14603,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "التعبير (Expression) معادلة بتبدأ بـ = أو باسم حقل، وبترجع قيمة واحدة.",
     "en": "An expression returns a single value.",
+    "plain": "التعبير بيرجع قيمة واحدة، وبيبدأ بعلامة = أو باسم حقل.",
     "kind": "def",
     "topic": "التعبيرات والدوال",
     "lesson": "a5"
@@ -14477,6 +14611,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تبني تعبير من غير حفظ: Expression Builder من زر ... في أي خانة، وبيوريك الحقول والدوال.",
     "en": "Expression Builder helps you write one.",
+    "plain": "باني التعبير بيوريك الحقول والدوال، فبتختار بدل ما تحفظ الأسماء.",
     "kind": "step",
     "topic": "التعبيرات والدوال",
     "lesson": "a5",
@@ -14485,6 +14620,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "علامة & بتوصل نصين: [FirstName] & \" \" & [LastName].",
     "en": "& joins text with a space.",
+    "plain": "علامة & بتوصل النصوص، والمسافة بينهم لازم تتكتب بين علامتي تنصيص.",
     "kind": "step",
     "topic": "التعبيرات والدوال",
     "lesson": "a5"
@@ -14492,6 +14628,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "& بتتعامل مع Null كأنه نص فاضي، لكن + بترجع Null لو فيه Null؛ فاستخدم & للنصوص دايماً.",
     "en": "& treats Null as empty; + can return Null.",
+    "plain": "علامة + بترجع فراغ لو فيه فراغ، فاستخدم & للنصوص عشان النتيجة تبقى مضمونة.",
     "kind": "def",
     "topic": "التعبيرات والدوال",
     "lesson": "a5"
@@ -14499,6 +14636,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "العمليات الحسابية: + و- و* و/ ، والقوسين بيحددوا الأولوية: ([Price]-[Cost])*[Qty].",
     "en": "Arithmetic with parentheses for order.",
+    "plain": "الأقواس في المعادلة بتحدد الأولوية، وإلا الضرب بيسبق الجمع.",
     "kind": "step",
     "topic": "التعبيرات والدوال",
     "lesson": "a5"
@@ -14506,6 +14644,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "القسمة الصحيحة بـ \\ والباقي بـ Mod: 7 Mod 2 = 1.",
     "en": "\\ is integer division, Mod is the remainder.",
+    "plain": "القسمة الصحيحة بترمي الكسر، والباقي بيفيد في معرفة الزوجي والفردي.",
     "kind": "step",
     "topic": "التعبيرات والدوال",
     "lesson": "a5"
@@ -14513,6 +14652,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "IIf(شرط; قيمة لو صح; قيمة لو غلط) هو الشرط في تعبير واحد.",
     "en": "IIf(condition; true value; false value).",
+    "plain": "دالة الشرط بترجع قيمة أو قيمة تانية، وده بيوفر كتابة معادلتين.",
     "kind": "step",
     "topic": "التعبيرات والدوال",
     "lesson": "a5"
@@ -14520,6 +14660,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تقدير الدرجة: IIf([Grade]>=50;\"ناجح\";\"راسب\").",
     "en": "IIf([Grade]>=50;\"Pass\";\"Fail\").",
+    "plain": "الشرط على الدرجة بيطلع ناجح أو راسب، وده أبسط استخدام للدالة.",
     "kind": "example",
     "topic": "التعبيرات والدوال",
     "lesson": "a5"
@@ -14527,6 +14668,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "IIf ممكن يتداخل: IIf([Grade]>=85;\"ممتاز\";IIf([Grade]>=50;\"ناجح\";\"راسب\")).",
     "en": "Nested IIf for three bands.",
+    "plain": "التداخل بيديك تدرج في التقييم، بس بيصعب القراءة بعد مستويين.",
     "kind": "step",
     "topic": "التعبيرات والدوال",
     "lesson": "a5"
@@ -14534,6 +14676,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Nz([Field];0) بتحول Null لصفر، ومهمة في الجمع لأن Null بيفسد النتيجة.",
     "en": "Nz([Field];0) turns Null into 0.",
+    "plain": "تحويل الفراغ لصفر ضروري في الجمع، لأن أي فراغ بيفسد المجموع كله.",
     "kind": "step",
     "topic": "التعبيرات والدوال",
     "lesson": "a5"
@@ -14541,6 +14684,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Nz على نص: Nz([Notes];\"لا يوجد\") عشان الخانة الفاضية تظهر بكلام مفهوم.",
     "en": "Nz on text gives a readable default.",
+    "plain": "تحويل الفراغ لنص مفهوم بيخلي التقرير يتقري، بدل خانة فاضية.",
     "kind": "step",
     "topic": "التعبيرات والدوال",
     "lesson": "a5"
@@ -14548,6 +14692,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "IsNull([Field]) بترجع True لو الحقل فاضي، وبتستخدم في IIf.",
     "en": "IsNull() tests for an empty field.",
+    "plain": "اختبار الفراغ بيرجع صح أو خطأ، وبيتستخدم جوه دالة الشرط.",
     "kind": "step",
     "topic": "التعبيرات والدوال",
     "lesson": "a5"
@@ -14555,6 +14700,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Date() تاريخ النهاردة من غير وقت، وNow() التاريخ مع الوقت.",
     "en": "Date() is today; Now() includes the time.",
+    "plain": "دالة التاريخ بترجع اليوم بس، ودالة الوقت بترجع اليوم مع الساعة.",
     "kind": "step",
     "topic": "التعبيرات والدوال",
     "lesson": "a5"
@@ -14562,6 +14708,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Year([Date]) وMonth([Date]) وDay([Date]) بيرجعوا أجزاء التاريخ كأرقام.",
     "en": "Year, Month, Day return the parts.",
+    "plain": "أجزاء التاريخ بترجع أرقام، فتقدر تجمع عليها أو تقارن.",
     "kind": "step",
     "topic": "التعبيرات والدوال",
     "lesson": "a5"
@@ -14569,6 +14716,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "MonthName(Month([Date])) بيرجع اسم الشهر بالعربي أو الإنجليزي حسب إعدادات النظام.",
     "en": "MonthName(Month([Date])) gives the month name.",
+    "plain": "اسم الشهر بيتحول من رقم لنص، وده أنفع في التقارير المطبوعة.",
     "kind": "step",
     "topic": "التعبيرات والدوال",
     "lesson": "a5"
@@ -14576,6 +14724,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "WeekdayName(Weekday([Date])) بيرجع اسم اليوم.",
     "en": "WeekdayName(Weekday([Date])).",
+    "plain": "اسم اليوم بيتحول من رقم لنص، زي الجمعة والسبت.",
     "kind": "step",
     "topic": "التعبيرات والدوال",
     "lesson": "a5"
@@ -14583,6 +14732,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "DateAdd(\"d\";30;[Date]) بيضيف 30 يوم، و\"m\" بيضيف شهور، و\"yyyy\" سنين.",
     "en": "DateAdd(\"d\";30;[Date]) adds days.",
+    "plain": "إضافة المدد بتتظبط بوحدة الزمن، فالفرق بين يوم وشهر في الحرف الأول.",
     "kind": "step",
     "topic": "التعبيرات والدوال",
     "lesson": "a5"
