@@ -47,12 +47,20 @@ if [ "$q" -gt 0 ]; then
   echo "NOTE: ${line%;} - these fixtures did NOT run, so their rules are unproven on this run"
 fi
 bad=0
+# A FAILURE THAT HAS TO BE SEARCHED FOR IS HALF A FAILURE. Measured 2026-12-24: the gate printed
+# "FAIL: 1 of 35 rule fixture(s) did not pass" with the middle of this list elided, so the failing fixture's
+# name was not in the output at all and the only way to learn it was to re-run the suite by hand with a
+# bigger budget. The gate shows the first lines and the LAST line, so the names go in the last line: the
+# count alone starts a search, the count plus the names starts an investigation.
+failed=()
 for f in "${files[@]}"; do
-  out=$(bash "$f" 2>&1) || { bad=$((bad + 1)); echo "FAIL: $f"; printf '%s\n' "$out" | tail -6 | sed 's/^/    /'; continue; }
+  out=$(bash "$f" 2>&1) || { bad=$((bad + 1)); failed+=("$f"); echo "FAIL: $f"; printf '%s\n' "$out" | tail -6 | sed 's/^/    /'; continue; }
   echo "ok   $(basename "$f")"
 done
 if [ "$bad" -gt 0 ]; then
-  echo "FAIL: $bad of ${#files[@]} rule fixture(s) did not pass. A fixture that fails is a rule whose own proof does not hold."
+  names=$(printf '%s, ' "${failed[@]}"); names=${names%, }
+  echo "FAILING FIXTURES ($bad of ${#files[@]}): $names"
+  echo "FAIL: $bad of ${#files[@]} rule fixture(s) did not pass - $names. A fixture that fails is a rule whose own proof does not hold."
   exit 1
 fi
 echo "PASS: ${#files[@]} rule fixture(s) pass, each proving its rule refuses as well as passes"
