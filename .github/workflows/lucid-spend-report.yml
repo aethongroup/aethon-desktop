@@ -5,8 +5,13 @@ name: LUCID spend - what each route cost, and which routes cannot report
 # the routes whose rows never carried a count: a route that cannot report its cost is a fact to see, not a
 # gap to average away.
 #
-# It is dispatch-only on purpose. A schedule would email a red every morning while the window is empty, and
-# an empty window is COULD-NOT-RUN rather than a quiet zero - so a person asks when they want the answer.
+# ON A SCHEDULE, WHICH IS THE OPPOSITE OF WHAT THIS SAID YESTERDAY. The argument for dispatch-only was that a
+# schedule would email a red every morning while the window is empty. Measured 2026-12-24: the cost of that
+# choice was a report that could not start at all - node 20 under a wrangler that needs 22 - and nobody saw it
+# for as long as it had been broken, because nobody was asking. A report nobody reads and a report that cannot
+# run look the same from outside. So it runs daily, its verdict is a line in the log either way, and exit 4
+# (routes that record no count) is a warning rather than a red: the finding this exists for is "the table
+# cannot name the cost", which is a sentence to read, not an alarm to silence.
 on:
   workflow_dispatch:
     inputs:
@@ -15,6 +20,9 @@ on:
         required: false
         default: '1'
         type: string
+  schedule:
+    # 04:41 UTC, clear of the seven daily sweeps (03:53, 07:13, 07:53, 08:23, 09:53, 10:37, 11:17).
+    - cron: '41 4 * * *'
 permissions:
   contents: read
 concurrency:
@@ -60,6 +68,9 @@ jobs:
         run: |
           log=/tmp/lucid-spend-report.log
           rc=0
-          bash tools/release/lucid-spend-report.sh --days "${{ inputs.days }}" --failures > "$log" 2>&1 || rc=$?
+          # `inputs.days || '1'`, because on a schedule there are no inputs at all and an empty --days would
+          # reach the script as an argument it cannot use. A scheduled run reads the last day, which is what
+          # the dispatch default does too.
+          bash tools/release/lucid-spend-report.sh --days "${{ inputs.days || '1' }}" --failures > "$log" 2>&1 || rc=$?
           cat "$log"
           bash tools/release/gate-exit.sh "lucid-spend-report.sh (what each route spent)" "$rc" "$log"
