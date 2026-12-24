@@ -38,6 +38,101 @@ var CACHE_VERSION = "v35";
    in which a person is told about a release, and long enough that ordinary traffic still shares one read. */
 var DOC_MAX_AGE_MS = 90 * 1000;
 
+/* HOW OFTEN ONE LOCATION MAY GO BACK TO THE ORIGIN FOR A DOCUMENT IT ALREADY HOLDS.
+
+   The bound above is a fact about the document's age, and the document states its own generation time.
+   The generator runs when the feed changes, which is roughly hourly, so for most of every hour the
+   document's `generated` stamp is older than doorMaxAgeSeconds - and until 2026-12-24 every single
+   request that noticed that replaced the copy. Measured that day: 160,784 reads of /versions.json in
+   13.7 hours against a document that changed at most once an hour, 1,613 of them inside one five-minute
+   window, and 5,908 client 504s on /version/<product>/<os> while the origin was saturated. A 504 carries
+   no body, so an update check learned nothing at all - the one answer it cannot use.
+
+   So the rule keeps its first half and gains a floor taken from the same number the generator wrote:
+   a copy whose stamp is past the bound is still replaced, but only once this location has held it for
+   that long. One read per location per doorBound, revalidated with If-None-Match so the usual cost is a
+   304 and no body. A copy taken before a generation is therefore replaced within doorBound of it (300 s
+   as the document is written today) instead of within one request of it, which is inside the window the
+   generator itself promises. */
+
+/* THE ORIGIN READ HAS A CEILING. Without one a saturated origin holds the request open until the edge
+   gives up on the worker and answers the caller with a bare 504. 2.5 s is several times the origin's warm
+   latency (0.06-0.09 s measured, about 1.3 s under forty concurrent cold reads) and well inside the four
+   seconds a version answer is allowed below. */
+var DOC_FETCH_TIMEOUT_MS = 2500;
+
+/* THE VERSION ANSWER HAS A CEILING OF ITS OWN. A route an updater calls must come back with something it
+   can use, and "nothing" is not that. Four seconds is longer than any read on this path takes when the
+   document is reachable and short enough that an app retries rather than giving up. */
+var VERSION_ANSWER_BUDGET_MS = 4000;
+
+var DOC_KEY = "https://dl.edge-cache/" + CACHE_VERSION + "/document/versions.json";
+var DOC_META_KEY = "https://dl.edge-cache/" + CACHE_VERSION + "/document/versions.meta.json";
+
+/* What this location last confirmed with the origin: when, and the etag that says whether the bytes it
+   holds are still the bytes being served. Kept beside the document rather than in it, so a revalidation
+   costs one small read and no body. */
+function readDocMeta() {
+  var c = edgeCache();
+  if (!c) return Promise.resolve(null);
+  return c.match(DOC_META_KEY).then(function (hit) { return hit ? hit.json() : null; }).catch(function () { return null; });
+}
+function writeDocMeta(cache, meta) {
+  if (!cache) return Promise.resolve();
+  return cache.put(DOC_META_KEY, new Response(JSON.stringify(meta), {
+    headers: { "content-type": "application/json", "cache-control": "public, max-age=604800" }
+  })).catch(function () {});
+}
+function readHeldDocument(key) {
+  var c = edgeCache();
+  if (!c) return Promise.resolve(null);
+  return c.match(key).then(function (hit) { return hit ? hit.json().catch(function () { return null; }) : null; }).catch(function () { return null; });
+}
+/* Counted so the saving is a number from the account's own table rather than an argument: how many reads
+   went to the origin, how many were answered with 304, and how many failed. */
+function countDocumentRead(env, kind) {
+  try {
+    var a = env && env.DL_ANALYTICS;
+    if (a && typeof a.writeDataPoint === "function") a.writeDataPoint({ indexes: ["/document"], blobs: ["/document", String(kind)] });
+  } catch (e) {}
+}
+function documentDoorBound(doc) {
+  var stated = Number(doc && doc.doorMaxAgeSeconds);
+  if (isFinite(stated) && stated > 0) return Math.max(DOC_MAX_AGE_MS, Math.min(6 * 60 * 60 * 1000, stated * 1000));
+  return DOC_MAX_AGE_MS;
+}
+/* The one place this file talks to the document's origin. Conditional, bounded, and it reports why it
+   failed instead of returning null: a document outage and a gap in the document are different answers. */
+function fetchDocument(env, key, cache, meta, held) {
+  var headers = { "user-agent": "datum-dl-router" };
+  if (meta && meta.etag) headers["if-none-match"] = meta.etag;
+  return fetch(DOC_ORIGIN + "/versions.json", { headers: headers, signal: AbortSignal.timeout(DOC_FETCH_TIMEOUT_MS) }).then(function (r) {
+    if (r.status === 304) {
+      /* A 304 against a copy this location no longer holds would leave nothing to answer with, so the
+         etag is dropped and the document asked for again in full. */
+      if (!held) return fetchDocument(env, key, cache, {}, null);
+      countDocumentRead(env, "not_modified");
+      return writeDocMeta(cache, { fetched_at: Date.now(), etag: (meta && meta.etag) || null, door_bound_ms: documentDoorBound(held) }).then(function () {
+        return { ok: true, doc: held, revalidated: true, confirmed_ms_ago: 0 };
+      });
+    }
+    if (!r.ok) return { ok: false, error: "the download document answered " + r.status + " from " + DOC_ORIGIN, status: r.status };
+    var next = r.headers.get("etag");
+    countDocumentRead(env, "body");
+    return r.json().then(function (doc) {
+      var bound = documentDoorBound(doc);
+      var body = new Response(JSON.stringify(doc), { headers: { "content-type": "application/json", "cache-control": "public, max-age=" + Math.max(1, Math.round(bound / 1000)) } });
+      return Promise.all([
+        cache ? cache.put(key, body).catch(function () {}) : null,
+        writeDocMeta(cache, { fetched_at: Date.now(), etag: next || null, door_bound_ms: bound })
+      ]).then(function () { return { ok: true, doc: doc, revalidated: false, confirmed_ms_ago: 0 }; });
+    });
+  }).catch(function (e) {
+    countDocumentRead(env, "failed");
+    return { ok: false, error: "the download document did not answer within " + DOC_FETCH_TIMEOUT_MS + "ms (" + String((e && e.message) || e) + ")" };
+  });
+}
+
 /* The generated download document. The router answers a version question from this document instead of
    enumerating releases and tags on every request: that walk grew with the release feed until one read of
    /version/cortex/mac spent the invocation's whole subrequest budget and answered lookup_failed with
@@ -53,56 +148,42 @@ var DOC_ORIGIN = "https://datum-dl.pages.dev";
    rate-limited, and the last-good answered an update check with an older row. A caller cannot reason
    about a null that means two things. */
 function documentRows(env, refresh) {
-  var key = "https://dl.edge-cache/" + CACHE_VERSION + "/document/versions.json";
-  return cachedJson(key, refresh, function () {
-    return fetch(DOC_ORIGIN + "/versions.json", { headers: { "user-agent": "datum-dl-router" } }).then(function (r) {
-      if (!r.ok) throw new Error("the download document answered " + r.status + " from " + DOC_ORIGIN);
-      return r.json();
-    });
-  }).then(function (doc) {
-    /* A CACHED COPY CAN BE SUPERSEDED WHILE ITS OWN staleAfter IS STILL IN THE FUTURE. staleAfter is the
-       generator saying how long it may be silent, not how old this copy is, so a copy taken before a
-       generation and never replaced answers with a version the document has already moved past - and the
-       stale guard never fires, because by the document's own reckoning it is fresh.
-       Measured 2026-12-20: /version/lucid/android answered 1.10.85 for over ten minutes after
-       versions.json carried 1.10.86, while ?refresh=1 on the same route answered 1.10.86 at once. The
-       per-location cache kept a document that nothing re-read; the once-a-minute cron refreshes the copy
-       in whichever location it runs, which is not every location that answers.
-       So the copy's age is read from the document's own `generated` stamp, and a copy older than the
-       bound is replaced from the origin by the request that noticed. One writer, one fact: this reads the
-       same document the static host serves, it just refuses to keep an old one. If the origin cannot be
-       read at that moment the copy still answers, because a document the generator says is current beats
-       no answer at all - and the staleAfter guard above still refuses once that bound passes. */
-    /* THE BOUND COMES FROM THE GENERATOR, NOT FROM THIS FILE. DOC_MAX_AGE_MS (90 seconds) was the door's own
-       guess and it made the origin fetches scale with how often the document is READ - 55,020 in one day on
-       2026-12-21 - instead of with how often it is REGENERATED. The document now states doorMaxAgeSeconds: how
-       long the door may answer from a copy, written by the thing that knows when it will next run.
-       It is not staleAfter, and that distinction was paid for: on 2026-12-20 this route answered lucid/android
-       1.10.85 for over ten minutes after the document carried 1.10.86, because staleAfter promises how long the
-       generator may be SILENT, not that the copy is still correct. A copy is still replaced on the same rule as
-       before - when its `generated` stamp is older than the bound - so a copy taken before a generation is
-       replaced exactly as it was, only the bound changed.
-       The floor stays at DOC_MAX_AGE_MS so a document carrying no such field behaves exactly as it did, and the
-       ceiling keeps a wrong value from pinning a stale copy for a day. */
-    var gen = Date.parse(String((doc && doc.generated) || ""));
-    var doorBound = DOC_MAX_AGE_MS;
-    var stated = Number(doc && doc.doorMaxAgeSeconds);
-    if (isFinite(stated) && stated > 0) doorBound = Math.max(DOC_MAX_AGE_MS, Math.min(6 * 60 * 60 * 1000, stated * 1000));
-    /* AN ABSENT OR UNREADABLE STAMP IS STALE, NOT FRESH. Until 2026-12-24 the test below required a readable
-       `generated` before it would re-read, so a copy whose stamp could not be parsed was trusted for as long as
-       it stayed cached - the one direction an absent input must never fail in. Measured that afternoon: the
-       document served from datum-dl carried no doorMaxAgeSeconds at all (its generator is not this repo's, see
-       the note below), the row for prism/web answered v33b5197 for 29 minutes after versions.json carried
-       v1a3b2d5, and the identity check in downloads-page.yml called the generation identical because it compares
-       the origin, which was right. A missing stamp now means "read the origin", and the copy answers only if the
-       origin cannot be read at that moment. */
+  var key = DOC_KEY;
+  var cache = edgeCache();
+  /* A CACHED COPY CAN BE SUPERSEDED WHILE ITS OWN staleAfter IS STILL IN THE FUTURE. staleAfter is the
+     generator saying how long it may be silent, not how old this copy is, so a copy taken before a
+     generation and never replaced answers with a version the document has already moved past - and the
+     stale guard never fires, because by the document's own reckoning it is fresh.
+     Measured 2026-12-20: /version/lucid/android answered 1.10.85 for over ten minutes after
+     versions.json carried 1.10.86, while ?refresh=1 on the same route answered 1.10.86 at once.
+     So the copy's age is read from the document's own `generated` stamp, and a copy older than the bound
+     is replaced from the origin by the request that noticed. If the origin cannot be read at that moment
+     the copy still answers, because a document the generator says is current beats no answer at all.
+     AN ABSENT OR UNREADABLE STAMP IS STALE, NOT FRESH: a copy whose stamp cannot be parsed is replaced on
+     the next request rather than trusted for as long as it stays cached.
+     WHAT CHANGED 2026-12-24: "replaced by the request that noticed" was every request that noticed, and
+     because the stamp is past the bound for most of every hour that was every request. The copy is now
+     replaced at most once per doorBound per location, which is the window the generator itself states.
+     Between replacements the held copy answers and says how long ago it was confirmed. */
+  return Promise.all([readHeldDocument(key), readDocMeta()]).then(function (pair) {
+    var held = pair[0];
+    var meta = pair[1] || {};
+    var gen = Date.parse(String((held && held.generated) || ""));
+    var doorBound = documentDoorBound(held);
+    var confirmed = Number(meta.fetched_at) || 0;
+    var confirmedAgo = confirmed > 0 ? Date.now() - confirmed : Infinity;
     var stale = !isFinite(gen) || (Date.now() - gen) > doorBound;
-    if (!refresh && stale) {
-      return documentRows(env, true).then(function (fresh) {
-        return fresh.ok ? fresh : { ok: true, doc: doc, refresh_error: fresh.error };
-      });
+    if (held && !refresh && confirmedAgo < doorBound) {
+      return { ok: true, doc: held, confirmed_ms_ago: confirmedAgo, revalidated: false };
     }
-    return { ok: true, doc: doc };
+    return fetchDocument(env, key, cache, meta, held).then(function (out) {
+      if (out.ok) return out;
+      if (held) {
+        /* The origin could not be read and a copy is held. It answers, and says it is stale and why. */
+        return { ok: true, doc: held, refresh_error: out.error, stale: true, confirmed_ms_ago: isFinite(confirmedAgo) ? confirmedAgo : null };
+      }
+      return out;
+    });
   }).catch(function (e) {
     return { ok: false, error: String((e && e.message) || e), origin: DOC_ORIGIN };
   });
@@ -1931,12 +2012,16 @@ function traced(env, name, p) {
    It repeats the document; it never invents a reason. A row the document does not carry still gets the
    sentence below, unchanged, because "no row" and "we do not offer this, and here is why" are different
    answers and only the generation can tell them apart. */
-async function withheldFromDocument(env, key, os, repo) {
+function withheldFromRead(docRead, key, os, repo) {
   try {
-    var docRead = await documentRows(env, false);
     var r = latestFromDocument(docRead, key, os, repo);
     if (r && r.status === 404 && r.body && (r.body.state || r.body.unavailable)) return r.body;
     return null;
+  } catch (e) { return null; }
+}
+async function withheldFromDocument(env, key, os, repo) {
+  try {
+    return withheldFromRead(await documentRows(env, false), key, os, repo);
   } catch (e) { return null; }
 }
 
@@ -1997,14 +2082,19 @@ function documentMiss(env, product, os, repo, why, serveStale) {
 
 async function describe(product, os, env, origin, refresh, memo, light, updateCheck) {
   var key = canonical(product);
+  /* ONE READ OF THE DOCUMENT PER REQUEST. This used to read it here and again inside
+     describeFromReleases: two reads of the same cache key, and on a location whose copy had just expired
+     two reads of the origin for one answer. The read is taken once and handed down. */
+  var preRead = null;
   if (PRODUCTS[key] && !retiredFor(key, os)) {
-    var withheld = await withheldFromDocument(env, key, os, repoFor(key));
+    preRead = await documentRows(env, false);
+    var withheld = withheldFromRead(preRead, key, os, repoFor(key));
     if (withheld) return jsonOut(withheld, 404);
   }
-  return describeFromReleases(product, os, env, origin, refresh, memo, light, updateCheck);
+  return describeFromReleases(product, os, env, origin, refresh, memo, light, updateCheck, preRead);
 }
 
-function describeFromReleases(product, os, env, origin, refresh, memo, light, updateCheck) {
+function describeFromReleases(product, os, env, origin, refresh, memo, light, updateCheck, preRead) {
   var key = canonical(product);
   var p = PRODUCTS[key];
   if (!p) return Promise.resolve(jsonOut({ error: "unknown_product", product: product, products: productNames() }, 404));
@@ -2039,13 +2129,13 @@ function describeFromReleases(product, os, env, origin, refresh, memo, light, up
      only while it names the newest tag the family has, and why a fallback that reads the tags themselves
      is kept rather than deleted as an optimisation nobody needed. */
   if (light) {
-    return traced(env, "document", documentRows(env, refresh)).then(function (read) {
+    return traced(env, "document", preRead ? Promise.resolve(preRead) : documentRows(env, refresh)).then(function (read) {
       var row = read.ok ? rowFromDocument(read.doc, key, os, repo) : null;
       if (row) return jsonOut(Object.assign({}, row, { cross_check: "not_run", cross_check_note: "this route answers the row the feed serves; the release list is read by the generator that writes the document, not by a request" }), 200);
       return documentMiss(env, product, os, repo, read.ok ? "walk_document_missing" : "walk_document_unreadable", !updateCheck);
     });
   }
-  return traced(env, "document", documentRows(env, refresh)).then(function (read) {
+  return traced(env, "document", preRead ? Promise.resolve(preRead) : documentRows(env, refresh)).then(function (read) {
     var row = read.ok ? rowFromDocument(read.doc, key, os, repo) : null;
     if (!row) {
       /* Which of the two happened is in the answer, because they are different problems: a document that
@@ -2618,7 +2708,22 @@ async function handle(request, env, sentrixCompat) {
         var selection = await compatibilitySelection(env, os, refresh);
         return jsonOut(selection.row || selection.body, selection.status);
       }
-      var one = await describe(product, os, env, origin, refresh, undefined, false, true);
+      var one = await bounded(describe(product, os, env, origin, refresh, undefined, false, true), VERSION_ANSWER_BUDGET_MS);
+      if (one === BOUNDED_TIMEOUT) {
+        /* AN UPDATE CHECK THAT COULD NOT BE MADE SAYS SO. It is not answered from the last complete copy:
+           that rule is 2026-12-15 and it is written a few lines below, and a stale "you are current" is
+           the one wrong answer this route may not give. What it may not do either is hang until the edge
+           returns a bare 504 with no body, which is what happened 5,908 times on 2026-12-24 while the
+           origin was saturated. So it answers 503 with the reason named. */
+        return jsonOut({
+          error: "could_not_check",
+          product: product,
+          os: os,
+          repo: repoFor(product),
+          answer_deadline_ms: VERSION_ANSWER_BUDGET_MS,
+          message: "the download feed could not be read within " + VERSION_ANSWER_BUDGET_MS + "ms, so this is not an answer about what " + product + " has for " + os + ". An update check that guessed here would tell an app it is current when it may not be; retry."
+        }, 503);
+      }
       var oneJson = null;
       try { oneJson = await one.clone().json(); } catch (e) { oneJson = null; }
       if (oneJson && oneJson.error === "lookup_failed") {
