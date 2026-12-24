@@ -1901,3 +1901,14 @@ html[data-theme] .run-glass:disabled,
 html[data-theme] .run-glass[aria-disabled="true"]{
   color:var(--txt-40) !important;border:1px dashed var(--line) !important;box-shadow:none !important;cursor:not-allowed;
 }
+
+/* ---------- the template control in the files column ----------
+   «قوالب لكل مادة»: one select, the width of the column, in the same shape as the two buttons above it so the column
+   reads as one set of controls rather than a button stack with a form field at the bottom. */
+.ws .ws-acts .ws-tpl{width:100%;font-family:'Cairo',system-ui,sans-serif;font-size:10px;font-weight:700;
+  color:var(--accent);background:var(--accent-soft);border:1px solid var(--accent-line);border-radius:10px;
+  padding:4px 6px;cursor:pointer;appearance:none;text-align:center;text-align-last:center}
+.ws .ws-acts .ws-tpl:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+html[data-theme="light"] .ws .ws-acts .ws-tpl{
+  background:hsl(var(--h) var(--s) var(--l) / .26);border:1px solid hsl(var(--h) var(--s) calc(var(--l) - 18%) / .55);
+  color:hsl(var(--h) var(--s) calc(var(--l) - 34%))}

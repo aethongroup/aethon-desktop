@@ -102,6 +102,23 @@ window.WS = (() => {
     n.t = text;
     save();
   }
+  /* A TEMPLATE ADDS ITS FILES; IT DOES NOT REPLACE ONE. A student who already wrote main.js and then opens the
+     إكسل template keeps main.js and gets the sheet beside it, open. Re-opening the same template rewrites its own
+     file only, which is what a template is for - a known-good starting point, not a lock. */
+  function loadTemplate(id) {
+    const tpl = ((window.CODE && CODE.templates) || []).find((x) => x.id === id);
+    if (!tpl || !tpl.files || !tpl.files.length) return;
+    const st = state();
+    tpl.files.forEach((f) => {
+      const at = st.nodes.findIndex((n) => n.p === f.p);
+      if (at >= 0) st.nodes[at].t = f.t; else st.nodes.push({ p: f.p, t: f.t });
+      if (st.tabs.indexOf(f.p) < 0) st.tabs.push(f.p);
+    });
+    st.active = tpl.files[0].p;
+    save();
+    render();
+  }
+
   function unique(p) {
     if (!node(p)) return p;
     const dot = p.lastIndexOf(".");
@@ -259,6 +276,15 @@ window.WS = (() => {
           <div class="ws-acts">
             <button class="btn-sm" data-wsnew="file">${t("ws_new_file")}</button>
             <button class="btn-sm ghost" data-wsnew="dir">${t("ws_new_folder")}</button>
+            ${(() => { const tp = (window.CODE && CODE.templates) || [];
+              if (!tp.length) return "";
+              /* «قوالب لكل مادة» - one control, and choosing a subject adds that subject's starting files. A select
+                 rather than five more buttons: the column is 196 wide on a computer and 108 on a phone, and five
+                 more stacked buttons would be the whole column. */
+              return `<select class="ws-tpl" id="wsTpl" aria-label="${esc(t("ws_template"))}" title="${esc(t("ws_template"))}">
+                <option value="">${esc(t("ws_template"))}</option>
+                ${tp.map((x) => `<option value="${esc(x.id)}">${esc((x.name && (x.name[String(document.documentElement.lang || 'ar').slice(0,2)] || x.name.ar)) || x.id)}</option>`).join("")}
+              </select>`; })()}
             ${onCode ? "" : (() => { const can = !!(state().active && node(state().active)); /* THE RUN CONTROL IS A SYMBOL, NOT A WORD. He asked for it twice - «وخلي تشغيل برمز فقط» - and it is the
                screen's standing rule: a control says what it does with a mark, not with a word that has to fit in a
                46px column in two languages. The label does not disappear, it moves to where a screen reader reads
@@ -499,7 +525,9 @@ window.WS = (() => {
     if (!l) { out(t("ws_no_runner"), false); return; }
     const btn = document.getElementById("wsRun");
     if (btn) btn.classList.add("busy");
-    const r = await CODE.run(l, n.t, window.AH_ROOM_BASE || "");
+    /* the app's own language decides the language the error is explained in - «اشرح الخطأ» is a sentence for the
+       person reading it, not for the engine that raised it */
+    const r = await CODE.run(l, n.t, window.AH_ROOM_BASE || "", document.documentElement.lang || "ar");
     if (btn) btn.classList.remove("busy");
     if (r && r.ok) {
       if (r.frame) { out("", true); if (el.out) el.out.innerHTML = `<iframe class="ws-frame" sandbox="allow-scripts"></iframe>`; const f = el.out.querySelector("iframe"); if (f) f.srcdoc = r.frame; return; }
@@ -676,7 +704,11 @@ window.WS = (() => {
         if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "f") { ev.preventDefault(); el.bar.hidden = false; el.find.focus(); return; }
         if (ev.key === "Enter" && !el.sug.hidden) { ev.preventDefault(); takeSug(sugIdx); return; }
       });
-      if (el.find) el.find.addEventListener("input", count);
+      /* the template select answers to a CHANGE, not to a click inside the card: the value lands after the click, so a
+       click handler read the previous value and the template never loaded. */
+    const tsel = root.querySelector("#wsTpl");
+    if (tsel) tsel.onchange = () => { const v = tsel.value; tsel.value = ""; if (v) loadTemplate(v); };
+    if (el.find) el.find.addEventListener("input", count);
       /* the textarea is the editor; the highlighted layer is behind it, so a scroll or a resize has to be
          carried across rather than assumed */
       requestAnimationFrame(paint);

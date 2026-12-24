@@ -1,9 +1,9 @@
 {
-  "version": "1.5.168",
-  "webVersion": "1.5.168",
+  "version": "1.5.169",
+  "webVersion": "1.5.169",
   "date": "2026-12-24",
   "notes": {
-    "ar": "الشريط رجع تحت زي الأول: على الكمبيوتر بقى شريط عريض على حرف النافذة السفلي، وعلى الموبايل زي ما هو.",
-    "en": "The bar is back at the bottom, as it was: on a computer it is a full-width bar on the window's bottom edge, and the phone keeps the bar it already had."
+    "ar": "لو الكود فيه غلطة، البرنامج بيقولك معناها بالعربي وفي أي سطر وإزاي تصلحها. وفيه قوالب جاهزة لكل مادة: وورد، إكسل، بوربوينت، أكسس، أوتلوك.",
+    "en": "When code fails the app explains the error in Arabic, names the line and says how to fix it. And every subject has a ready template: Word, Excel, PowerPoint, Access, Outlook."
   }
 }

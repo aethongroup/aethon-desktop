@@ -27,6 +27,122 @@ window.CODE = (() => {
     { id: "dart", name: "Dart", mode: "server", starter: `void main() {\n  for (var i = 1; i <= 5; i++) print(i * i);\n}` },
     { id: "r", name: "R", mode: "server", starter: `for (i in 1:5) cat(i * i, "\\n")` }
   ];
+  /* ---------- قوالب لكل مادة: a starting file per subject, not an empty editor ----------
+     «قوالب لكل مادة - ready templates per subject: Word, Excel, PowerPoint, Access, Outlook, each with its starter
+     code» (his list, 2026-12-24). Each one is a real, runnable starting point in the language that subject teaches:
+     وورد is a document you lay out, إكسل is a sheet that adds up, بوربوينت is slides, أكسس is SQL against the
+     students table the room already has, أوتلوك is a message you write. They are templates, so choosing one adds its
+     files to the workspace and opens the first - it never overwrites a file the student already wrote. */
+  const TEMPLATES = [
+    { id: "word", name: { ar: "وورد", en: "Word" }, lang: "html", files: [{ p: "مستند.html", t:
+`<!doctype html>
+<html lang="ar" dir="rtl">
+<head><meta charset="utf-8"><style>
+  body { font-family: 'IBM Plex Sans Arabic', serif; padding: 28px; color: #1b1b1b; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .rule { height: 2px; background: #2f9e8f; width: 64px; margin: 10px 0 18px; }
+  p { line-height: 1.9; margin: 0 0 12px; }
+  table { border-collapse: collapse; width: 100%; margin-top: 14px; }
+  th, td { border: 1px solid #cfd6dd; padding: 8px 10px; text-align: start; font-size: 14px; }
+  th { background: #f1f6f5; }
+</style></head>
+<body>
+  <h1>تقرير: خطة التدريب الأسبوعية</h1>
+  <div class="rule"></div>
+  <p>اكتب هنا مقدمة قصيرة عن الأسبوع: الهدف، والموضوعات، والتمارين المطلوبة.</p>
+  <table>
+    <tr><th>اليوم</th><th>الموضوع</th><th>التمرين</th></tr>
+    <tr><td>السبت</td><td>المتوسط</td><td>حساب متوسط خمس أرقام</td></tr>
+    <tr><td>الأحد</td><td>الشرط</td><td>الزوجي والفردي</td></tr>
+  </table>
+</body>
+</html>` }] },
+    { id: "excel", name: { ar: "إكسل", en: "Excel" }, lang: "html", files: [{ p: "جدول.html", t:
+`<!doctype html>
+<html lang="ar" dir="rtl">
+<head><meta charset="utf-8"><style>
+  body { font-family: 'IBM Plex Sans Arabic', sans-serif; padding: 22px; }
+  table { border-collapse: collapse; }
+  th, td { border: 1px solid #cfd6dd; padding: 7px 14px; text-align: center; }
+  th { background: #f1f6f5; }
+  td.sum { font-weight: 700; }
+</style></head>
+<body>
+  <h3>درجات الاختبار</h3>
+  <table>
+    <tr><th>الطالب</th><th>الدرجة</th><th>النسبة</th></tr>
+    <tr><td>علي</td><td id="a">80</td><td id="pa"></td></tr>
+    <tr><td>منى</td><td id="b">64</td><td id="pb"></td></tr>
+    <tr><td class="sum">المتوسط</td><td class="sum" id="m"></td><td></td></tr>
+  </table>
+  <script>
+    // الدالة دي بتحسب النسبة لكل طالب، والمتوسط تحت
+    const max = 100;
+    const a = Number(document.getElementById("a").textContent);
+    const b = Number(document.getElementById("b").textContent);
+    document.getElementById("pa").textContent = (a / max) * 100 + "%";
+    document.getElementById("pb").textContent = (b / max) * 100 + "%";
+    document.getElementById("m").textContent = (a + b) / 2;
+  </script>
+</body>
+</html>` }] },
+    { id: "powerpoint", name: { ar: "بوربوينت", en: "PowerPoint" }, lang: "html", files: [{ p: "شرائح.html", t:
+`<!doctype html>
+<html lang="ar" dir="rtl">
+<head><meta charset="utf-8"><style>
+  body { font-family: 'IBM Plex Sans Arabic', sans-serif; background: #eef2f4; padding: 22px; }
+  section { background: #fff; border-radius: 10px; box-shadow: 0 4px 14px rgba(31,42,58,.14);
+    padding: 26px; margin-bottom: 18px; }
+  h1 { font-size: 26px; margin: 0 0 10px; }
+  h2 { font-size: 19px; margin: 0 0 12px; }
+  li { line-height: 2; }
+</style></head>
+<body>
+  <section><h1>مقدمة في البرمجة</h1><p>مركز الحياة للتدريب المهني</p></section>
+  <section><h2>إيه اللي هنتعلمه</h2>
+    <ul><li>المتغيرات</li><li>الشرط</li><li>التكرار</li></ul></section>
+  <section><h2>تمرين</h2><p>اطبع مربعات الأرقام من 1 لـ 5.</p></section>
+</body>
+</html>` }] },
+    { id: "access", name: { ar: "أكسس", en: "Access" }, lang: "sql", files: [{ p: "طلاب.sql", t:
+`-- قاعدة بيانات الطلاب: الجدول الأول، وبعده استعلام
+CREATE TABLE students (
+  id INTEGER PRIMARY KEY,
+  name TEXT NOT NULL,
+  mark INTEGER
+);
+
+INSERT INTO students (id, name, mark) VALUES
+  (1, 'علي', 80),
+  (2, 'منى', 64),
+  (3, 'سارة', 92);
+
+-- اللي نجحوا، من الأعلى للأقل
+SELECT name, mark FROM students WHERE mark >= 50 ORDER BY mark DESC;` }] },
+    { id: "outlook", name: { ar: "أوتلوك", en: "Outlook" }, lang: "html", files: [{ p: "رسالة.html", t:
+`<!doctype html>
+<html lang="ar" dir="rtl">
+<head><meta charset="utf-8"><style>
+  body { font-family: 'IBM Plex Sans Arabic', sans-serif; background: #eef2f4; padding: 22px; }
+  .mail { background: #fff; border: 1px solid #dbe2e8; border-radius: 10px; padding: 18px 20px; max-width: 620px; }
+  .row { display: flex; gap: 10px; font-size: 13px; color: #55606b; padding: 4px 0; }
+  .row b { color: #1b1b1b; min-width: 62px; }
+  .body { margin-top: 14px; font-size: 14px; line-height: 1.9; }
+</style></head>
+<body>
+  <div class="mail">
+    <div class="row"><b>إلى</b><span>student@alhayat.edu</span></div>
+    <div class="row"><b>الموضوع</b><span>موعد حصة يوم السبت</span></div>
+    <div class="body">
+      <p>أهلاً،</p>
+      <p>الحصة يوم السبت الساعة 6 مساءً، وموضوعها التكرار. متنساش تجيب تمرين الأسبوع اللي فات.</p>
+      <p>شكراً،<br>مركز الحياة</p>
+    </div>
+  </div>
+</body>
+</html>` }] }
+  ];
+
   const ERR = {
     ReferenceError: { ar: "بتستخدم اسم مش موجود. اتأكد من اسم المتغير.", en: "You used a name that does not exist." },
     TypeError: { ar: "بتستخدم قيمة من نوع غلط، زي إنك تجمع رقم على نص.", en: "A value is the wrong type for this operation." },
@@ -51,23 +167,91 @@ window.CODE = (() => {
     return pyLoading;
   }
 
-  function runJS(code) {
+  /* ---------- اشرح الخطأ: what this error means, and what to do about it ----------
+     «اشرح الخطأ - when code fails, the app explains what the error means in Arabic and how to fix it, from the
+     actual error, not a generic message» (his list, 2026-12-24). So the sentence is built from the engine's own
+     message and from the line that produced it: the name the engine complained about, the line it is on, that line
+     as written, and the one edit that fixes it. The class-level sentence is still there, but it is the last line
+     rather than the whole answer - "a value is the wrong type" tells nobody which value, on which line. */
+  const T = (ui, ar, en) => (String(ui || "ar").toLowerCase().indexOf("en") === 0 ? en : ar);
+  function explain(e, code, ui) {
+    const name = (e && e.name) || "Error";
+    const msg = String((e && e.message) || "");
+    const lines = String(code || "").split("\n");
+    let who = "", line = 0, kind = "";
+    let m = /^([A-Za-z_$][\w$]*) is not defined/.exec(msg);
+    if (m) { who = m[1]; kind = "undefined-name"; }
+    if (!kind && (m = /^([A-Za-z_$][\w$]*) is not a function/.exec(msg))) { who = m[1]; kind = "not-function"; }
+    if (!kind && (m = /Cannot read propert(?:y|ies) of (undefined|null) \(reading '([^']+)'\)/.exec(msg))) { who = m[2]; kind = "read-of-null"; }
+    if (!kind && (m = /Cannot set propert(?:y|ies) of (undefined|null)/.exec(msg))) { kind = "write-to-null"; }
+    if (!kind && /Unexpected token|Unexpected end of input|Invalid or unexpected token/.test(msg)) { kind = "syntax"; }
+    if (!kind && name === "RangeError") kind = "range";
+    /* WHERE IT HAPPENED. The engine names a line in the composed function, which is not the file's line; the name it
+       complained about is the better address, so the file is searched for it first and the stack is the fallback. */
+    if (who) {
+      const re = new RegExp("\\b" + who.replace(/[$]/g, "\\$&") + "\\b");
+      for (let i = 0; i < lines.length; i++) { if (re.test(lines[i])) { line = i + 1; break; } }
+    }
+    if (!line && e && e.stack) {
+      const mm = /<anonymous>:(\d+):(\d+)/.exec(String(e.stack));
+      if (mm) line = Math.max(1, Math.min(lines.length, Number(mm[1]) - 2));
+    }
+    const shown = line ? lines[line - 1] : "";
+    const head = T(ui, "الخطأ ده معناه إيه", "What this error means");
+    let why, how;
+    if (kind === "undefined-name") {
+      why = T(ui, `الاسم «${who}» مستخدم في الكود ومش معرّف في أي مكان.`, `The name «${who}» is used but never defined.`);
+      const near = (lines.join(" ").match(/[A-Za-z_$][\w$]{2,}/g) || []).find((w) => w !== who && w.length > 3
+        && (w.indexOf(who.slice(0, 3)) === 0 || who.indexOf(w.slice(0, 3)) === 0));
+      how = T(ui, near ? `الأقرب ليه هو «${near}» - غالباً حرف ناقص أو زيادة في الاسم.`
+                       : `عرّفه قبل ما تستخدمه، مثلاً: let ${who} = ... ;`,
+                near ? `The closest name in the file is «${near}» - most likely a typo.`
+                     : `Define it before you use it, e.g. let ${who} = ... ;`);
+    } else if (kind === "not-function") {
+      why = T(ui, `«${who}» متكتب كإنه دالة وهو مش دالة.`, `«${who}» is called like a function and is not one.`);
+      how = T(ui, `اتأكد إن الاسم صح وإنه معرّف بـ function أو => قبل السطر ده.`,
+                   `Check the name and that it is defined with function or => above this line.`);
+    } else if (kind === "read-of-null") {
+      why = T(ui, `بتقرأ «${who}» من حاجة قيمتها undefined - العنصر اللي بتقرأ منه مش موجود.`,
+                   `You read «${who}» from something that is undefined - the thing you read from does not exist.`);
+      how = T(ui, `اتأكد إن الحاجة اتعملت قبل السطر ده، وإن الاسم مطابق، وإن فيه عنصر أصلاً.`,
+                   `Make sure the thing exists before this line, and that the name matches.`);
+    } else if (kind === "write-to-null") {
+      why = T(ui, `بتكتب في حاجة قيمتها undefined.`, `You are writing into something that is undefined.`);
+      how = T(ui, `اعمل الحاجة الأول (new / {} / []) قبل ما تحط فيها قيمة.`,
+                   `Create the thing first (new / {} / []) before assigning into it.`);
+    } else if (kind === "syntax") {
+      why = T(ui, `الكود مكتوب بشكل مش مفهوم: قوس أو علامة ناقصة أو زيادة.`,
+                   `The code is not written in a way the engine can read: a bracket or a mark is missing or extra.`);
+      how = T(ui, `عدّ الأقواس {} و () و [] في السطر ${line || "ده"} - كل قوس اتفتح لازم يتقفل.`,
+                   `Count the { } ( ) [ ] around line ${line || "this one"} - every one that opens has to close.`);
+    } else if (kind === "range") {
+      why = T(ui, `القيمة خرجت عن المدى المسموح.`, `A value is outside the allowed range.`);
+      how = T(ui, `راجع الأرقام في السطر ${line || "ده"}، خصوصاً الطول أو التكرار.`,
+                   `Check the numbers on line ${line || "this one"}, especially sizes and repeats.`);
+    } else {
+      why = T(ui, (ERR[name] || {}).ar || "في غلطة في الكود.", (ERR[name] || {}).en || "Something went wrong in the code.");
+      how = T(ui, "اقرا السطر اللي قبله واللي بعده، والخطأ غالباً فيهم.", "Read the line before and after it - the mistake is usually there.");
+    }
+    const where = line ? T(ui, `السطر ${line}: ${shown.trim()}`, `Line ${line}: ${shown.trim()}`) : "";
+    return [head, where, why, T(ui, "إزاي تصلحه: ", "How to fix it: ") + how].filter(Boolean).join("\n");
+  }
+
+  function runJS(code, ui) {
     const out = [];
     const log = (...a) => out.push(a.map((x) => typeof x === "string" ? x : JSON.stringify(x)).join(" "));
     try { new Function("console", code)({ log, error: log, warn: log, info: log }); return { ok: true, out: out.join("\n") }; }
     catch (e) {
       const name = e && e.name ? e.name : "Error";
-      const ar = (ERR[name] || {}).ar || "في غلطة في الكود.";
-      const en = (ERR[name] || {}).en || "Something went wrong in the code.";
-      return { ok: false, err: `${name}: ${e.message}\n${ar}\n${en}` };
+      return { ok: false, err: `${name}: ${e && e.message ? e.message : ""}\n\n` + explain(e, code, ui) };
     }
   }
 
-  function runTS(code) {
+  function runTS(code, ui) {
     const stripped = code
       .replace(/^\s*(interface|type)\s+\w+[\s\S]*?;?\s*$/gm, "")
       .replace(/:\s*(number|string|boolean|any|void|unknown|never)(\[\])?/g, "");
-    return runJS(stripped);
+    return runJS(stripped, ui);
   }
 
   function runHTML(code) { return { ok: true, frame: code }; }
@@ -95,9 +279,9 @@ window.CODE = (() => {
     return d.code === 0 ? { ok: true, out: d.out || "" } : { ok: false, err: (d.err || "") + "\nالكود وقف بخطأ. الكود خرج بكود خطأ.\nThe program exited with an error." };
   }
 
-  async function run(id, code, room) {
+  async function run(id, code, room, ui) {
     const l = lang(id);
-    if (l.mode === "browser") return id === "html" ? runHTML(code) : id === "typescript" ? runTS(code) : runJS(code);
+    if (l.mode === "browser") return id === "html" ? runHTML(code) : id === "typescript" ? runTS(code, ui) : runJS(code, ui);
     if (l.mode === "pyodide") { try { return await runPython(code); } catch { return { ok: false, err: "مكتبة بايثون مش اتحملت. محتاجة نت أول مرة.\nPyodide did not load. It needs the network the first time." }; } }
     try { return await runServer(id, code, room); } catch { return { ok: false, err: "مفيش اتصال بالسيرفر.\nNo connection to the server." }; }
   }
@@ -173,5 +357,5 @@ window.CODE = (() => {
      highlighter paints with, so a suggestion and a colour never disagree */
   const keywords = (langId) => (KEYWORDS[FAMILY[langId] || "clike"] || "").split(" ").filter(Boolean);
 
-  return { L, lang, run, badge, highlight, keywords };
+  return { L, lang, run, badge, highlight, keywords, explain, templates: TEMPLATES };
 })();
