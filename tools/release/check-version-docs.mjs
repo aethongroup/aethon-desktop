@@ -17,7 +17,8 @@
  */
 import process from 'node:process';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 /* THIS FILE'S SELF-TEST RUNS ONLY WHEN THIS FILE IS THE PROGRAM.
@@ -284,6 +285,96 @@ function accountBlocked(outcomes) {
   return outcomes.length >= BLOCKED_CONFIRMATIONS && outcomes.every((o) => o === 'throttled');
 }
 
+/* WHY THIS CHECK CANNOT STAND IN FRONT OF THE DEPLOY, WRITTEN DOWN SO NOBODY MOVES IT THERE.
+
+   The router's /version document IS the deployed feed. tools/release/datum-dl-worker/worker.js:48 sets
+   DOC_ORIGIN to https://datum-dl.pages.dev, and documentRows() (:55-58) derives every /version answer from
+   DOC_ORIGIN + "/versions.json". There is no env var, no query parameter and no override: the answer is a
+   function of the feed that is live.
+
+   So a run of this file placed before the upload would compare THIS generation's rows with the PREVIOUS
+   generation's document. Every row the generation changes disagrees by construction, and holding the deploy
+   holds the very document the router reads, so those rows could never come to agree: the gate would red every
+   run and stop the feed publishing altogether - the 2026-12-23 freeze, permanent and self-inflicted.
+
+   That is why the gate that runs before the upload is --tree (see treeRowProblems below, which asks the tree
+   what a tree can answer) and this walk stays after the deploy, where alone it can be asked. Main ruled this
+   on 2026-12-24 09:05 after the ordering was measured rather than assumed.
+
+   --tree <dir>: judge the generation in hand, with no network at all.
+
+   Two rules, and both are classes this repo has paid for:
+     - every product the feed carries a build row for has a row on the page (2026-12-13: nine rows on the page,
+       ten in the feed);
+     - every build row carries the fields a document is made from - version, tag, file, url, sha256 - and its
+       digest object is in the tree and states the row's own digest and file (2026-12-16: a document that
+       advertised 10519 while naming the 1.5.18 file; and a /sha256 path that answers a digest for a file the
+       feed no longer hands out).
+   What it cannot answer, and says it cannot: whether the router, reading this feed once it is live, agrees with
+   it. That is the post-deploy walk, and nothing here pretends to replace it. */
+const TREE_ROW_FIELDS = ['version', 'tag', 'file', 'url', 'sha256'];
+
+/* One row, against what the tree must carry for the router to answer it. Pure: the digest object's text is
+   passed in, so the self-test can assert both ways without a tree on disk. */
+function treeRowProblems(product, os, row, digestText) {
+  const out = [];
+  const label = `${product}/${os}`;
+  for (const field of TREE_ROW_FIELDS) {
+    const v = row ? row[field] : undefined;
+    if (typeof v !== 'string' || !v.trim()) {
+      out.push({ row: label, field, expected: `a non-empty ${field}`, got: v === undefined ? 'absent' : String(v),
+        sentence: `the row ${label} carries no ${field}, so the document the router makes from it would name nothing a person can download` });
+    }
+  }
+  const sha = row && typeof row.sha256 === 'string' ? row.sha256 : '';
+  if (sha && !/^[0-9a-f]{64}$/i.test(sha)) {
+    out.push({ row: label, field: 'sha256', expected: '64 hexadecimal characters', got: sha,
+      sentence: `the row ${label} states sha256 ${sha}, which is not a sha256 - a digest nobody can check is a claim, not a check` });
+  }
+  /* THE DIGEST OBJECT IS PART OF THE ROW, NOT A SEPARATE FILE. The generator writes
+     downloads/sha256/<product>/<os>.txt as "<digest>  <file>" (derive-downloads.mjs:5423), and the router serves
+     that same shape at /sha256/<product>/<os>. A row whose object is missing is a feed row promising a checksum
+     path that answers nothing; a row whose object states a different digest is worse, because the person who
+     checks their download gets a disagreement with a file that is fine. */
+  const objPath = `sha256/${product}/${os}.txt`;
+  if (digestText == null) {
+    out.push({ row: label, field: objPath, expected: `${objPath} in the tree`, got: 'absent',
+      sentence: `the tree carries no digest object at ${objPath} for ${label}, so /sha256/${product}/${os} answers nothing while the feed publishes a row for it` });
+  } else if (sha) {
+    const parts = String(digestText).trim().split(/\s+/).filter(Boolean);
+    const stated = (parts[0] || '').toLowerCase();
+    const named = parts.slice(1).join(' ');
+    if (stated !== sha.toLowerCase()) {
+      out.push({ row: label, field: objPath, expected: sha, got: parts[0] || 'nothing',
+        sentence: `the digest object ${objPath} states ${parts[0] || 'nothing'} while the row states ${sha} - a checksum for something other than the file being handed out` });
+    }
+    const file = row && row.file ? String(row.file) : '';
+    if (file && named !== file) {
+      out.push({ row: label, field: objPath, expected: file, got: named || 'nothing',
+        sentence: `the digest object ${objPath} names ${named || 'no file'} while the row hands out ${file} - sha256sum -c would refuse the download it is meant to check` });
+    }
+  }
+  return out;
+}
+
+/* The page's own headings, compared with the products the feed carries. Kept as one function because the live
+   walk and the tree walk must ask the identical question: a second copy of this is how two checks drift into
+   disagreeing about the same page. */
+function pageCoverageProblems(html, expected, slug, feedRows) {
+  const headings = [...String(html || '').matchAll(/<h2[^>]*>([\s\S]*?)<\/h2>/gi)]
+    .map((m) => m[1].replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim())
+    .filter(Boolean);
+  const norm = (t) => t.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const shown = expected.filter((label) => headings.some((h) => norm(h) === norm(label)));
+  const out = [];
+  for (const label of expected) {
+    if (shown.includes(label)) continue;
+    const carried = (feedRows[slug[label]] || {}).count || 0;
+    out.push(`FAIL page: no row for ${label}` + (carried ? `, while the feed carries ${carried} build row(s) for ${slug[label]}` : '') + ` (the page's headings: ${headings.join(', ') || 'none'}). This product is in the feed, off the page and not in tools/release/unlisted-products.json - being absent on purpose is a decision with a reason and a date, and it belongs in that file.`);
+  }
+  return { problems: out, headings, shown };
+}
+
 /* --self-test: the two rules, both ways, against the document that was actually served on 2026-12-16 and
    the same document with its URL corrected. No network: the rules are pure and the asset answer is passed in. */
 if ((IS_PROGRAM && process.argv.includes('--self-test'))) {
@@ -361,6 +452,29 @@ if ((IS_PROGRAM && process.argv.includes('--self-test'))) {
   ok(realFile.has('alhayat') && /2026-12-20/.test(realFile.get('alhayat').since),
     'the file in the tree names alhayat, the product this was written for, with its date');
 
+  /* THE TREE RULES, BOTH WAYS. A guard that only runs the code and not the spec passed a change whose own
+     fixtures refused it on 2026-12-23, so these are asserted here before the tree branch can use them. */
+  const goodRow = { version: '1.0.59', tag: 'forge-web-v5f7fd95', file: 'forge-web-v5f7fd95.zip',
+    url: 'https://github.com/aethongroup/aethon-desktop/releases/download/forge-web-v5f7fd95/forge-web-v5f7fd95.zip',
+    sha256: '17aca8faf2906dbcddbaf908216001673515ebf1423e62c38c935c41097eeb4f' };
+  const goodObj = `${goodRow.sha256}  ${goodRow.file}\n`;
+  ok(treeRowProblems('forge', 'web', goodRow, goodObj).length === 0,
+    'a row with all five fields and a digest object that states its own digest and file passes', JSON.stringify(treeRowProblems('forge', 'web', goodRow, goodObj)));
+  ok(treeRowProblems('forge', 'web', { ...goodRow, file: '' }, goodObj).some((p) => p.field === 'file'),
+    'a row with no file is refused, naming the field');
+  ok(treeRowProblems('forge', 'web', { ...goodRow, sha256: '17aca8f' }, goodObj).some((p) => p.field === 'sha256' && /not a sha256/.test(p.sentence)),
+    'a truncated digest is refused as not being a sha256 at all');
+  ok(treeRowProblems('forge', 'web', goodRow, null).some((p) => /no digest object/.test(p.sentence)),
+    'a row whose digest object is missing from the tree is refused, naming the path');
+  ok(treeRowProblems('forge', 'web', goodRow, `${'f'.repeat(64)}  ${goodRow.file}\n`).some((p) => p.expected === goodRow.sha256),
+    'a digest object stating a different digest is refused, naming both digests');
+  ok(treeRowProblems('forge', 'web', goodRow, `${goodRow.sha256}  forge-web-v5f7fd96.zip\n`).some((p) => /names forge-web-v5f7fd96/.test(p.sentence)),
+    'a digest object naming a different file is refused, because sha256sum -c would then refuse the real download');
+  const treePage = '<h2>FORGE</h2><h2>EON</h2>';
+  ok(pageCoverageProblems(treePage, ['FORGE', 'EON'], {}, {}).problems.length === 0, 'a page carrying every expected product passes');
+  ok(pageCoverageProblems(treePage, ['FORGE', 'PRISM'], { PRISM: 'prism' }, { prism: { count: 2 } }).problems.some((s) => /no row for PRISM/.test(s)),
+    'a product in the feed and off the page is refused, naming the product and the rows the feed carries');
+
   if (bad) { console.log(`self-test FAILED: ${bad} of ${n}`); process.exit(1); }
   console.log(`self-test: ${n} checks passed`);
   process.exit(0);
@@ -380,6 +494,96 @@ if (process.argv.includes('--doc')) {
   if (problems.length) { for (const x of problems) console.log(`FAIL ${url}: ${x}`); process.exit(1); }
   console.log(`OK ${url}: advertises ${r.body.versionName || r.body.version}${got ? ` and the file it names is that version, ${got.bytes} bytes hashing ${got.sha256.slice(0, 12)}...` : ''}`);
   process.exit(0);
+}
+
+/* --tree <dir>: the gate that CAN stand in front of the deploy, because it asks only what a tree knows.
+
+   Exit 0 pass, 1 a row or the page cannot be answered from this generation, 3 the tree could not be read. Any
+   non-zero exit writes the owed record, naming what held the deploy in the shape the rest of this fleet uses:
+   which row, which field, which expected value. A debt object that only says "held" is a note to look it up
+   again, which is the work it was meant to save. */
+function writeOwed(record) {
+  const path = process.env.OWED_FILE || '/tmp/owed-generation.json';
+  try {
+    writeFileSync(path, JSON.stringify(record, null, 2) + '\n');
+    console.log(`OWED: written to ${path}`);
+  } catch (e) {
+    console.log(`OWED: could not be written to ${path} (${e.message}); the lines above are the record`);
+  }
+  return path;
+}
+
+if (IS_PROGRAM && process.argv.includes('--tree')) {
+  const dir = arg('tree', '');
+  if (!dir) { console.log('COULD-NOT-RUN: --tree needs the generated tree, for example --tree downloads'); process.exit(3); }
+  const fromTree = (rel) => { try { return readFileSync(join(dir, rel), 'utf8'); } catch (e) { return null; } };
+  const feedText = fromTree('versions.json');
+  const buildText = fromTree('build.json');
+  const htmlText = fromTree('index.html');
+  const unlistedText = (() => { try { return readFileSync(UNLISTED_FILE, 'utf8'); } catch (e) { return null; } })();
+  const missing = [];
+  if (feedText == null) missing.push('versions.json');
+  if (buildText == null) missing.push('build.json');
+  if (htmlText == null) missing.push('index.html');
+  if (unlistedText == null) missing.push('tools/release/unlisted-products.json');
+  if (missing.length) {
+    const sentence = `COULD-NOT-RUN: the tree at ${dir} carries no ${missing.join(', no ')} - a generation whose own files cannot be read has not been judged, and nothing about it was measured`;
+    console.log(sentence);
+    writeOwed({ kind: 'owed-generation', held_by: 'the tree gate (check-version-docs.mjs --tree)', reason: sentence,
+      tree: dir, generation: null, commit: null, held: [], recorded_at: new Date().toISOString(),
+      owed_to: 'the next run that produces a readable tree must publish and check this generation' });
+    console.log(`OWED-GENERATION: unknown - the tree could not be read, so this run cannot say which generation it held`);
+    process.exit(3);
+  }
+  let treeFeed, treeBuild, unlistedTree;
+  try {
+    treeFeed = JSON.parse(feedText); treeBuild = JSON.parse(buildText); unlistedTree = readUnlisted(unlistedText);
+  } catch (e) {
+    const sentence = `COULD-NOT-RUN: a file in the tree at ${dir} could not be parsed (${e.message}), so this generation was not judged`;
+    console.log(sentence);
+    writeOwed({ kind: 'owed-generation', held_by: 'the tree gate (check-version-docs.mjs --tree)', reason: sentence,
+      tree: dir, generation: null, commit: null, held: [], recorded_at: new Date().toISOString(),
+      owed_to: 'the next run that produces a readable tree must publish and check this generation' });
+    process.exit(3);
+  }
+  const treeRows = {};
+  for (const [prod, body] of Object.entries(treeFeed.products || {})) {
+    const rows = Object.entries((body && body.platforms) || {}).filter(([, r]) => r && r.state === 'build');
+    if (rows.length) treeRows[prod] = { count: rows.length, rows: Object.fromEntries(rows) };
+  }
+  const treeExpected = deriveExpected(Object.keys(treeRows), unlistedTree);
+  const totalRows = Object.values(treeRows).reduce((a, r) => a + r.count, 0);
+  console.log(`SOURCE (written by this generation, read from disk): ${dir}/build.json commit ${String(treeBuild.commit || 'unknown').slice(0, 8)} generated ${treeBuild.generated || 'unknown'}`);
+  console.log(`FEED (written by this generation): generated ${treeFeed.generated || 'unknown'} | ${totalRows} build row(s) over ${Object.keys(treeRows).length} product(s) | ${treeExpected.labels.length} must have a page row`);
+  console.log('SPEND: no network reads - the tree is on disk, which is the whole reason this gate can run before the upload');
+
+  const problems = [];
+  for (const line of pageCoverageProblems(htmlText, treeExpected.labels, treeExpected.slug, treeRows).problems) {
+    problems.push({ row: 'page', field: 'row', expected: line.match(/no row for ([^(,]+)/) ? 'a row for ' + line.match(/no row for ([^(,]+)/)[1].trim() : 'a row', got: 'absent', sentence: line.replace(/^FAIL page: /, '') });
+  }
+  for (const [prod, body] of Object.entries(treeRows)) {
+    for (const [os, row] of Object.entries(body.rows)) {
+      const digestText = fromTree(`sha256/${prod}/${os}.txt`);
+      problems.push(...treeRowProblems(prod, os, row, digestText));
+    }
+  }
+  for (const p of problems) console.log(`FAIL ${p.row}: ${p.sentence}`);
+  if (!problems.length) {
+    console.log(`OK: every one of the ${totalRows} build row(s) in this generation carries version, tag, file, url and sha256, its digest object states that row's own digest and file, and the page carries a row for each of the ${treeExpected.labels.length} product(s) the feed carries - so the router, reading this feed once it is live, has a row it can answer for every product on it`);
+    console.log('NOT MEASURED HERE: whether the router, reading this feed once it is live, agrees with it. That is the post-deploy walk, and it is the only place it can be asked.');
+    process.exit(0);
+  }
+  const first = problems[0];
+  const summary = `FAIL: ${problems.length} problem(s) in this generation over ${totalRows} build row(s) - first: ${first.row} ${first.field}, expected ${first.expected}, got ${first.got}`;
+  console.log(summary);
+  writeOwed({ kind: 'owed-generation', held_by: 'the tree gate (check-version-docs.mjs --tree)', reason: summary,
+    tree: dir, generation: treeFeed.generated || null, commit: treeBuild.commit || null,
+    rows: totalRows, products: Object.keys(treeRows).length, page_rows_expected: treeExpected.labels.length,
+    problems: problems.length, held: problems.slice(0, 40),
+    recorded_at: new Date().toISOString(),
+    owed_to: 'the next run that finds a tree with none of these problems must publish this generation' });
+  console.log(`OWED-GENERATION: ${treeFeed.generated || 'unknown'} (commit ${String(treeBuild.commit || 'unknown').slice(0, 8)}) was NOT published by this run, because the tree it built cannot be answered - ${first.row} ${first.field}, expected ${first.expected}, got ${first.got}`);
+  process.exit(1);
 }
 
 let html = '';
@@ -484,16 +688,10 @@ console.log(`EXPECTED: ${EXPECTED.length} of ${Object.keys(feedRows).length} fee
    "Al-Hayat", and a prefix test would let the Room row stand in for the product row that was missing.
    When a heading gains a suffix this goes red and prints the headings it read, which is the right way
    to be wrong. */
-const headings = [...html.matchAll(/<h2[^>]*>([\s\S]*?)<\/h2>/gi)]
-  .map((m) => m[1].replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim())
-  .filter(Boolean);
-const norm = (t) => t.toUpperCase().replace(/[^A-Z0-9]/g, '');
-const shown = EXPECTED.filter((label) => headings.some((h) => norm(h) === norm(label)));
-for (const label of (onlySet.size ? [] : EXPECTED)) {
-  if (shown.includes(label)) continue;
-  const carried = (feedRows[SLUG[label]] || {}).count || 0;
-  fails.push(`FAIL page: no row for ${label}` + (carried ? `, while the feed carries ${carried} build row(s) for ${SLUG[label]}` : '') + ` (the page's headings: ${headings.join(', ') || 'none'}). This product is in the feed, off the page and not in tools/release/unlisted-products.json - being absent on purpose is a decision with a reason and a date, and it belongs in that file.`);
-}
+const coverage = pageCoverageProblems(html, onlySet.size ? [] : EXPECTED, SLUG, feedRows);
+const headings = coverage.headings;
+const shown = coverage.shown;
+for (const line of coverage.problems) fails.push(line);
 
 /* The path that matters is the one the updaters use: /version/<product>/<os>, with the OS in the path.
    Measured 2026-12-13 13:38 EET: all 27 product/platform pairs answered 200 on both
