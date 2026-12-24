@@ -79,22 +79,10 @@ device_ready() {
   # display is still drawing the lock screen: runs 48012173656 and 48013268947 photographed "Swipe up to
   # unlock" with the app already focused. So the swipe is issued and the screen itself is asked, not the
   # window manager: a dump that still says "Swipe up to unlock" is a locked phone, whatever the flags say.
-  local i
-  for i in 1 2 3 4 5; do
-    adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
-    adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
-    adb shell input keyevent 82 >/dev/null 2>&1 || true
-    adb shell input swipe 540 1800 540 600 250 >/dev/null 2>&1 || true
-    sleep 2
-    ui_dump ready
-    if grep -qiE 'swipe up to unlock|slide up to unlock' ev/ui-ready.xml 2>/dev/null; then
-      note "the lock screen is still up (attempt $i), swiping again"
-      continue
-    fi
-    note "the device is out of its lock screen after $i attempt(s)"
-    return 0
-  done
-  fail "the lock screen was still up after five unlocks, so nothing measured after this is the app"
+  # Contract 4 and 5 live in keyguard.sh, which carries its own fixture: the screen decides, and a phone that
+  # will not unlock fails the run instead of reporting a FAIL verdict about the app.
+  . "$(dirname "$0")/keyguard.sh"
+  keyguard_settle
 }
 clear_system_hint() {
   local i out
@@ -175,6 +163,7 @@ echo "=== a fresh install, so no grant can be inherited"
 # non-existent suffixed class in the full edition, as the emulator recorded in runs 50348429909 and 50351664760.
 . "$(dirname "$0")/apk-component.sh" || exit 1
 AAPT_PKG=$(cortex_find_aapt2) || { echo 'FAIL: aapt2 could not be found to read the APK launch identity'; exit 1; }
+"$AAPT_PKG" dump badging "$APK" > ev/badging.txt 2>/dev/null || true
 ACT=$(cortex_apk_component "$AAPT_PKG" "$APK") || { echo 'FAIL: the APK launch identity could not be read'; exit 1; }
 PKG=${ACT%%/*}
 printf '  the APK launcher is %s\n' "$ACT" | tee ev/apk-component.txt
@@ -183,7 +172,28 @@ if ! adb install -r "$APK" | tail -2; then
   unmeasured "the requested APK did not install"
   exit 3
 fi
-adb shell dumpsys package "$PKG" | tr -d '\r' | grep -E "versionCode|versionName" | head -2 | sed 's/^/  /'
+# Contract 21: the package measured is the package installed. On Al-Hayat's run 51476409040 the gate measured
+# com.datum.alhayat (the classroom app the baseline had added) while it had installed com.alhayat.room, and
+# printed an honest row about the wrong subject. The assertion is made before anything is measured.
+adb shell pm list packages 2>/dev/null | tr -d '\r' > ev/installed-packages.txt
+pi_out=$(python3 "$(dirname "$0")/package-identity.py" ev/badging.txt "$PKG" ev/installed-packages.txt 2>&1); pi_rc=$?
+printf '%s\n' "$pi_out" | sed 's/^/  /'
+case "$pi_rc" in
+  0) : ;;
+  3) unmeasured "the package identity could not be read, so no row below can be attributed to the artifact" ;;
+  *) fail "the package this run measures is not the package the artifact installs" ;;
+esac
+# Contract 18: the run names the artifact it installed - file name, sha256, versionCode, versionName - and the
+# last two are read off the device, so a run that installed something other than the build it names says so.
+# The check lives in artifact-verdict.py, which carries its own fixture.
+adb shell dumpsys package "$PKG" | tr -d '\r' > ev/dumpsys-package.txt 2>/dev/null
+art_out=$(python3 "$(dirname "$0")/artifact-verdict.py" "$APK" ev/dumpsys-package.txt 2>&1); art_rc=$?
+printf '%s\n' "$art_out" | tee ev/artifact.txt | sed 's/^/  /'
+case "$art_rc" in
+  0) : ;;
+  3) unmeasured "the artifact's four facts could not be read, so the run cannot name what it installed" ;;
+  *) fail "the artifact the run installed is not the build it names" ;;
+esac
 device_ready
 # Declared is a fact about the APK's manifest, so it is read from the APK, not from a dumpsys grep that
 # said CAMERA was missing on an APK whose manifest carries it. The device's own view is printed beside it
@@ -201,13 +211,15 @@ fi
 adb shell dumpsys package "$PKG" > ev/dumpsys-package.txt 2>&1 || true
 echo "  the device reports for this package:"
 sed -n '/requested permissions/,/^$/p' ev/dumpsys-package.txt | head -20 | sed 's/^/    /'
-for p in CAMERA ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION RECORD_AUDIO; do
-  if grep -qx "android.permission.$p" ev/declared.txt 2>/dev/null; then
-    note "$p is declared in the APK's manifest"
-  elif [ -n "$DECLARED" ]; then
-    fail "$p is not declared in the APK's manifest, so a request for it is refused with no dialog at all"
-  fi
-done
+# Contract 8's decision lives in declared-verdict.py, beside its own fixture (declared-verdict.test.sh): every
+# permission confirmed, one named as undeclared, or - the state the loop printed nothing for - a list that was
+# never read, which is unmeasured and not an undeclared permission.
+DMSG=$(python3 "$(dirname "$0")/declared-verdict.py" ev/declared.txt CAMERA ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION RECORD_AUDIO); DRC=$?
+case "$DRC" in
+  0) printf '%s\n' "$DMSG" | while IFS= read -r l; do note "$l"; done ;;
+  1) printf '%s\n' "$DMSG" | while IFS= read -r l; do fail "$l"; done ;;
+  *) unmeasured "$(printf '%s' "$DMSG" | head -1)" ;;
+esac
 
 echo "=== cold start"; adb logcat -c
 # THE HOME CHOOSER IS NOT THE APP. This product declares android.intent.category.HOME on purpose (it is a
@@ -478,7 +490,14 @@ fi
     adb shell uiautomator dump /sdcard/cortex-before.xml >> "ev/before-dump-$perm.txt" 2>&1 || true
     adb pull /sdcard/cortex-before.xml "ev/ui-before-$perm.xml" >> "ev/before-dump-$perm.txt" 2>&1 || true
     note "the row's action was clipped at the edge; scrolled it into view (attempt $try)"
-    out=$(python3 cortex-android-src/gate/rowtap.py "ev/ui-before-$perm.xml" "$words" "$acts") || {
+    out=$(python3 cortex-android-src/gate/rowtap.py "ev/ui-before-$perm.xml" "$words" "$acts"); tap_rc=$?
+    if [ "$tap_rc" = 3 ]; then
+      # Could not read the dump at all. That is the instrument, not the app: rowtap.py returns 3 for an unreadable
+      # file since 2026-12-24, and saying "the row was no longer found" about it blamed the app for a failed read.
+      unmeasured "$perm was not driven: ev/ui-before-$perm.xml could not be read, so the row was not looked at"
+      continue 2
+    fi
+    [ "$tap_rc" = 0 ] || {
       unmeasured "$perm was not driven: after scrolling for the clipped action the row was no longer found in ev/ui-before-$perm.xml"
       continue 2; }
   done
@@ -537,15 +556,18 @@ adb logcat -d > ev/logcat.txt 2>/dev/null
 # Contract 19: a FATAL EXCEPTION names its own process on the next line. "FATAL EXCEPTION: UiAutomation" is
 # the accessibility dumper's process dying from repeated dumps, not the app - run 48014507127 was failed for
 # it while the app logged nothing. Only a crash whose Process: line is the app's package is the app's crash.
+# The decision lives in crash-verdict.py, which carries its own fixture: this block only carries its answer.
+# 3 is the instrument's answer (the log could not be read), and it is NOT MEASURED, not "the app was clean" -
+# the two used to be the same word here.
 CRASH=no
-for proc in $(grep -A2 "FATAL EXCEPTION" ev/logcat.txt 2>/dev/null | grep -oE "Process: [^,]+" | sed 's/Process: //' | sort -u); do
-  note "the log carries a FATAL EXCEPTION in process $proc"
-  case "$proc" in
-    "$PKG"*) CRASH=yes ;;
-    *) note "  that is not $PKG, so it is the instrument's process and not the app's crash" ;;
-  esac
-done
-if grep -qE "ANR in $PKG" ev/logcat.txt; then CRASH=yes; grep -n "ANR in $PKG" ev/logcat.txt | head -3 | sed 's/^/  /'; fi
+crash_out=$(python3 "$(dirname "$0")/crash-verdict.py" ev/logcat.txt "$PKG" 2>&1); crash_rc=$?
+printf '%s\n' "$crash_out" | sed 's/^/  /'
+case "$crash_rc" in
+  0) CRASH=yes ;;
+  1) : ;;
+  3) unmeasured "the log could not be read, so a crash in the app could not be looked for" ;;
+  *) unmeasured "crash-verdict.py answered $crash_rc, which is not a verdict" ;;
+esac
 # Where the time went, not only that it went. A refusal that says "spent 5664ms processing FocusEvent" and
 # cannot say what the main thread was doing is half a measurement. On any refusal that saw an ANR or an input
 # dispatch timeout, the trace comes off the device before the row goes red. /data/anr needs root, which the
@@ -682,6 +704,8 @@ fi
 
 echo "=== summary"
 echo "  failures: $FAILS, not measured: $UNMEASURED, frames: $(ls ev/*.png 2>/dev/null | wc -l)"
-if [ "$FAILS" -gt 0 ]; then echo "RESULT: $FAILS check(s) failed"; exit 1; fi
-if [ "$UNMEASURED" -gt 0 ]; then echo "RESULT: NOT MEASURED - $UNMEASURED check(s) could not get their evidence"; exit 1; fi
-echo "RESULT: all checks passed"
+# Contract 16: NOT MEASURED fails the run the same way FAIL does. The block lives in verdict-exit.sh, which
+# carries its own fixture - these three lines were copied into each gate script and could not be run without a
+# device, which is how a rule with two copies has no proof at all.
+. "$(dirname "$0")/verdict-exit.sh"
+verdict_exit
