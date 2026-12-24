@@ -118,7 +118,8 @@
           "kind": "product_decision",
           "reason": "STASH is a native Android UI over an embedded Python runtime. A desktop build would be a rewrite rather than a port, so it is not part of this product - the absence is the decision, not a queue.",
           "reason_source": "decision, 2026-12-24: this is not a gap and not a build that is late; the platform is not part of the product",
-          "route_error": "not_available"
+          "route_error": "not_available",
+          "owner": "the STASH lane - stash-release.yml, which publishes the APK under stash-android-v<version> and builds nothing else"
         },
         "linux-deb": {
           "status": "not_available",
@@ -126,7 +127,8 @@
           "kind": "product_decision",
           "reason": "STASH is a native Android UI over an embedded Python runtime. A desktop build would be a rewrite rather than a port, so it is not part of this product - the absence is the decision, not a queue.",
           "reason_source": "decision, 2026-12-24: this is not a gap and not a build that is late; the platform is not part of the product",
-          "route_error": "not_available"
+          "route_error": "not_available",
+          "owner": "the STASH lane - stash-release.yml, which publishes the APK under stash-android-v<version> and builds nothing else"
         },
         "mac": {
           "status": "not_published",
@@ -398,7 +400,8 @@
           "kind": "product_decision",
           "reason": "DATUM TV is a television app. It ships as a web surface and an Android build for the TV, and a desktop package is not part of the product - so this is a decision rather than a build that is behind.",
           "reason_source": "decision, 2026-12-24: this is not a gap and not a build that is late; the platform is not part of the product",
-          "route_error": "not_available"
+          "route_error": "not_available",
+          "owner": "the DATUM TV lane - datum-tv-android.yml builds and gates the Android shell, and the web build is the app itself"
         },
         "linux-deb": {
           "status": "not_available",
@@ -406,7 +409,8 @@
           "kind": "product_decision",
           "reason": "DATUM TV is a television app. It ships as a web surface and an Android build for the TV, and a desktop package is not part of the product - so this is a decision rather than a build that is behind.",
           "reason_source": "decision, 2026-12-24: this is not a gap and not a build that is late; the platform is not part of the product",
-          "route_error": "not_available"
+          "route_error": "not_available",
+          "owner": "the DATUM TV lane - datum-tv-android.yml builds and gates the Android shell, and the web build is the app itself"
         },
         "mac": {
           "status": "not_published",
