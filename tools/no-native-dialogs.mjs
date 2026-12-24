@@ -1,0 +1,194 @@
+#!/usr/bin/env node
+/* Gate: shipped page code must not call a native dialog.
+ *
+ * Why: prompt() returns null in the Android shell and is unsupported in Electron, so a button wired to it
+ * does nothing on the platforms people install while looking fine in a browser. confirm() has the same
+ * shell problem. alert() is kept only where it is a plain acknowledgement with no answer to give back.
+ *
+ * The check reads shipped page code (.js/.html) and ignores translation packs, vendor bundles and
+ * node_modules. A call counts when the identifier is bare, or is reached through window/globalThis/self -
+ * `dialog.confirm(` is a method on an object the page owns and is not this defect.
+ *
+ * Two exclusions exist because a false positive here is worse than a miss: a gate that fires on a string
+ * literal teaches the next person to add an exclusion, and that exclusion then hides a real call. So the
+ * two are narrow and printed, never silent:
+ *   - a call inside a string literal is not a call (LUCID's code-sample pane shows "alert('It works')" to
+ *     the reader as example text);
+ *   - a surface that defines its own prompt/confirm/alert is not calling the browser's (SENTRIX and IDENT's
+ *     console both define an alert() of their own, one of them a webhook sender). The definition's file and
+ *     line are printed so the exclusion can be checked rather than trusted.
+ *
+ * The rule this gate exists to enforce, written here because it was broken twice in one morning:
+ * before any fix, prove the file you are editing is the one that ships. Byte-compare it against the shipped
+ * artifact or the built bundle; if the file is generated, name what generates it and edit that instead. A fix
+ * to a snapshot is not a fix and it reads exactly like one - on 2026-12-24 two products were reported fixed
+ * whose shipped pages had never had the defect, because the edits landed in a generated snapshot the build
+ * deletes (eon-android-src/www, recreated from eon-tree/web/public) and in an older revision of a page main
+ * had already solved in-page. A tree carrying a GENERATED-*.md is therefore not counted as fleet work: it is
+ * printed by name as generated, and the generator it names is where a fix belongs.
+ *
+ * Before it counts anything it asks tools/checkout-completeness.mjs whether every product tree declared at
+ * this revision is actually on disk. On 2026-12-24 this gate passed cleanly over a clone that was missing
+ * four product trees (sentrix-desk-src, sentrix-engine, ident-web, ident-console), and the review it fed
+ * reported those products as "not checked out" while the gate said zero. A narrowed checkout is not a clean
+ * fleet; the gate now fails instead of counting what happens to be present.
+ *
+ * Usage:
+ *   node tools/no-native-dialogs.mjs --surfaces lucid-web,prism,eon-web
+ *   node tools/no-native-dialogs.mjs --dir <path> --dir <path>
+ *   node tools/no-native-dialogs.mjs --selftest
+ *
+ * Exit 0 clean, 1 findings, 2 nothing to check (a surface that does not exist is reported, never passed).
+ */
+import { readFileSync, readdirSync, statSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { join, extname, dirname } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { tmpdir } from 'node:os';
+
+const args = process.argv.slice(2);
+const opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
+const multi = (k) => args.reduce((acc, a, i) => (a === '--' + k ? acc.concat(args[i + 1]) : acc), []);
+
+/* Shipped page code, not the repository around it: a gate that fails on a test fixture or a build script
+   is a gate everyone learns to ignore. tools/, tests/ and the zip-extras payload are not shipped pages. */
+const SKIP_DIR = /(^|\/)(node_modules|i18n|lang|locales|vendor|dist|\.git|tools|tests?|__tests__|scripts|examples|fixtures|zip-extras)(\/|$)/i;
+const SKIP_FILE = /(^|\/)(sw|service-worker)[^/]*\.js$/i;
+
+/* Strip comments so a line that documents the defect is not counted as the defect. Strings are left in
+   place: a page that prints "alert(" inside a string is rare, and stripping strings reliably needs a
+   parser - the cost of a false positive here is a look at one line, the cost of a false negative is a
+   dead button. */
+function stripComments(src) {
+  return src
+    .replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' '))
+    .replace(/(^|[^:\\])\/\/[^\n]*/g, (m, p) => p + ' '.repeat(m.length - p.length));
+}
+
+const CALL = /(?:^|[^\w$.])((?:window|globalThis|self)\s*\.\s*)?(prompt|confirm|alert)\s*\(/g;
+
+function walk(dir, out = []) {
+  for (const name of readdirSync(dir)) {
+    const p = join(dir, name);
+    if (SKIP_DIR.test(p) || SKIP_FILE.test(p)) continue;
+    const st = statSync(p);
+    if (st.isDirectory()) walk(p, out);
+    else if (['.js', '.html', '.htm', '.mjs'].includes(extname(p))) out.push(p);
+  }
+  return out;
+}
+
+/* A call inside a string is not a call: LUCID's code-sample pane shows the reader
+   "alert('It works')" as example text, and counting that would send someone to fix a button that does not
+   exist. Before the match, an odd number of unescaped quotes of one kind on the same line means the match
+   is inside a string literal. */
+function insideString(lineText) {
+  for (const q of ["'", '"', '`']) {
+    let n = 0;
+    for (let i = 0; i < lineText.length; i++) {
+      if (lineText[i] === '\\') { i++; continue; }
+      if (lineText[i] === q) n++;
+    }
+    if (n % 2 === 1) return true;
+  }
+  return false;
+}
+
+function scanFile(path) {
+  const src = stripComments(readFileSync(path, 'utf8'));
+  const hits = [];
+  let m;
+  CALL.lastIndex = 0;
+  while ((m = CALL.exec(src))) {
+    const kind = m[2];
+    const upto = src.slice(0, m.index);
+    const line = upto.split('\n').length;
+    const lineStart = upto.lastIndexOf('\n') + 1;
+    if (insideString(upto.slice(lineStart))) continue;
+    hits.push({ file: path, line, kind, native: Boolean(m[1]) || kind === 'prompt' || kind === 'confirm' });
+  }
+  return hits;
+}
+
+if (args.includes('--selftest')) {
+  /* The fixture is written, scanned and expected to fail. A gate nobody has seen fail is an assertion. */
+  const d = mkdtempSync(join(tmpdir(), 'nnd-'));
+  writeFileSync(join(d, 'bad.html'), `<script>
+    var name = prompt('Name?');
+    if (confirm('Sure?')) { alert('done'); }
+    var w = window.prompt('again');
+    /* a comment saying alert( is not a call */
+    var dialog = { confirm: function () {} }; dialog.confirm('not native');
+  </script>`);
+  writeFileSync(join(d, 'good.html'), `<script>
+    /* alert( inside a comment */
+    var el = document.createElement('div'); el.textContent = 'ok';
+  </script>`);
+  const hits = walk(d).flatMap(scanFile);
+  rmSync(d, { recursive: true, force: true });
+  const byKind = hits.reduce((a, h) => (a[h.kind] = (a[h.kind] || 0) + 1, a), {});
+  const ok = hits.length === 4 && byKind.prompt === 2 && byKind.confirm === 1 && byKind.alert === 1;
+  console.log(`selftest: planted page -> ${hits.length} finding(s) ${JSON.stringify(byKind)} (expected 4: prompt 2, confirm 1, alert 1)`);
+  console.log(`selftest: clean page with alert( in a comment -> 0, and dialog.confirm( not counted`);
+  console.log(ok ? 'selftest PASS' : 'selftest FAIL');
+  process.exit(ok ? 0 : 1);
+}
+
+/* A narrowed checkout must fail here, not be counted as clean. A snapshot that is not a git work tree
+   cannot be checked, and says so rather than pretending. */
+if (!args.includes('--no-completeness')) {
+  try {
+    execFileSync(process.execPath, [join(dirname(fileURLToPath(import.meta.url)), 'checkout-completeness.mjs'), '--quiet'], { stdio: 'inherit' });
+  } catch (e) {
+    if (e.status === 1) { console.error('no-native-dialogs: refusing to report counts from an incomplete checkout (see above)'); process.exit(1); }
+    if (!args.includes('--quiet')) console.error('no-native-dialogs: note: checkout completeness not verifiable here (not a git work tree)');
+  }
+}
+
+let surfaces = multi('dir');
+const named = opt('surfaces', '');
+if (named) surfaces = surfaces.concat(named.split(',').map((s) => s.trim()).filter(Boolean));
+if (!surfaces.length) { console.error('need --surfaces a,b,c or --dir <path> (or --selftest)'); process.exit(2); }
+
+/* A surface that defines its own prompt/confirm/alert is not calling the browser's. IDENT's console has
+   `async function alert(env, msg)` - a webhook sender, called from its routes - and counting those as
+   dialogs would send someone to fix a button that does not exist. The name is shadowed for the whole
+   surface and the shadowing definition is printed, so the exclusion is visible rather than silent. */
+function shadowed(files) {
+  const found = {};
+  for (const f of files) {
+    const src = readFileSync(f, 'utf8');
+    for (const name of ['prompt', 'confirm', 'alert']) {
+      const re = new RegExp(`(?:function\\s+|(?:const|let|var)\\s+)${name}\\s*[=(]`);
+      const m = re.exec(src);
+      if (m) found[name] = { file: f, line: src.slice(0, m.index).split('\n').length };
+    }
+  }
+  return found;
+}
+
+let total = 0, missing = 0;
+const perSurface = [];
+for (const s of surfaces) {
+  /* A generated snapshot is not shipped page code: the build replaces it. Print it rather than counting it,
+     so the exclusion is visible and names what to edit instead. */
+  try {
+    const gen = readdirSync(s).find((f) => /^GENERATED-.*\.md$/i.test(f));
+    if (gen) { console.log(`note: ${s} is a generated snapshot (${s}/${gen}) - not counted as shipped; edit what generates it`); continue; }
+  } catch { /* not a directory, or unreadable: the surface check below reports it */ }
+  let st;
+  try { st = statSync(s); } catch (e) { console.log(`NOT CHECKED: ${s} does not exist`); missing++; continue; }
+  const files = st.isDirectory() ? walk(s) : [s];
+  const sh = shadowed(files);
+  const hits = files.flatMap(scanFile).filter((h) => !sh[h.kind]);
+  for (const [name, at] of Object.entries(sh)) console.log(`   note: ${s} defines its own ${name}() at ${at.file}:${at.line}; calls to it are not native dialogs`);
+  perSurface.push([s, hits]);
+  total += hits.length;
+}
+for (const [s, hits] of perSurface) {
+  const byKind = hits.reduce((a, h) => (a[h.kind] = (a[h.kind] || 0) + 1, a), {});
+  console.log(`${s}: ${hits.length} call(s) ${JSON.stringify(byKind)}`);
+  for (const h of hits) console.log(`   ${h.file}:${h.line}  ${h.kind}(`);
+}
+console.log(`\ntotal ${total} call(s) across ${perSurface.length} surface(s)` + (missing ? `; ${missing} surface(s) NOT CHECKED` : ''));
+process.exit(total || missing ? 1 : 0);
