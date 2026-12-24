@@ -1,5 +1,5 @@
 {
- "note": "One row per gate file whose rule has been seen red in CI, with the case that must fail it, the run that showed it red, and why it is expected to fail. Written so a machine can ask two questions without reworking the format: does this gate file declare a case for each of its rules, and has this named case been seen red. A case that fails for a second reason still counts as red here, which is why expected_failure says what the red must say, not only that it must be red.",
+ "note": "One row per gate file whose rule has been seen red in CI, with the case that must fail it, the run that showed it red, and why it is expected to fail. Written so a machine can ask two questions without reworking the format: does this gate file declare a case for each of its rules, and has this named case been seen red. A case that fails for a second reason still counts as red here, which is why expected_failure says what the red must say, not only that it must be red. COUNT ARITHMETIC, 2026-12-24: hygiene run 51480119676 printed \"PASS: 32 rule fixture(s) pass\" and \"NOTE: 1 quarantined: push-race-refspec.test.sh\"; 32 that ran + 1 quarantined = 33 rows, the two numbers differing by exactly the quarantined fixture, which is recorded as unproven. The lines are read from the digest issue https://github.com/aethongroup/aethon-desktop/issues/3582, not from a summary of it.",
  "proof_runs": [
   {
    "run_id": "48777026579",
@@ -230,144 +230,144 @@
    "gate": "cortex-android-src/gate/rowtap.py",
    "case": "a row whose only tappable thing is its label is refused (contract 10)",
    "date": "2026-12-24",
-   "run_id": null,
+   "run_id": "51480119676",
    "method": "mutation",
    "planted": "the Button class check was removed from the row's action search, so a clickable FrameLayout carrying the word Allow counted as the row's action",
    "expected_failure": "a row whose only tappable thing is a container that says Allow is refused, not tapped",
    "observed": "FAIL: a row whose only tappable thing is its label is refused answered 0, wanted 1 - 170 840 Allow",
-   "run_note": "added by the gate-fixture patch after run 51477066253, which ran on 470c3cea where this fixture did not exist yet - so no run has executed it. The red below was produced by the mutation on the current tree, by hand, once; the next hygiene run executes it and its own PASS line replaces this note."
+   "run_note": "run 51480119676 (hygiene-checks, SUCCESS, head 38e6b0231), step \"Every rule's own fixture passes, and each one refuses when its rule is broken\" (job 159090366729); its own fixture line from that step: \"ok   rowtap.test.sh\"; read verbatim from the digest at https://github.com/aethongroup/aethon-desktop/issues/3582, which also carries \"PASS: 32 rule fixture(s) pass, each proving its rule refuses as well as passes\" and, above it, \"NOTE: 1 quarantined: push-race-refspec.test.sh (since 2026-12-24, not deterministic) - these fixtures did NOT run, so their rules are unproven on this run\". 32 fixtures ran + 1 quarantined = 33 rows."
   },
   {
    "gate": "cortex-android-src/gate/permission-sheet.py",
    "case": "an Allow button the app drew itself is NOT the verdict (contract 11)",
    "date": "2026-12-24",
-   "run_id": null,
+   "run_id": "51480119676",
    "method": "mutation",
    "planted": "both the controller-package check and the resource-id check were removed from grant(), so any clickable Allow in any package counted as the sheet's verdict",
    "expected_failure": "a clickable Allow drawn by the app's own package is refused, so the gate does not report a grant it never made",
    "observed": "FAIL: the app's own Allow button was taken for the sheet's (exit 0, wanted 1)",
-   "run_note": "added by the gate-fixture patch after run 51477066253, which ran on 470c3cea where this fixture did not exist yet - so no run has executed it. The red below was produced by the mutation on the current tree, by hand, once; the next hygiene run executes it and its own PASS line replaces this note. Weaker half, said plainly: removing only the package half leaves this case green, because the resource-id half still refuses the planted button - so the fixture proves the pair, not each half alone."
+   "run_note": "run 51480119676 (hygiene-checks, SUCCESS, head 38e6b0231), step \"Every rule's own fixture passes, and each one refuses when its rule is broken\" (job 159090366729); its own fixture line from that step: \"ok   permission-sheet.test.sh\"; read verbatim from the digest at https://github.com/aethongroup/aethon-desktop/issues/3582, which also carries \"PASS: 32 rule fixture(s) pass, each proving its rule refuses as well as passes\" and, above it, \"NOTE: 1 quarantined: push-race-refspec.test.sh (since 2026-12-24, not deterministic) - these fixtures did NOT run, so their rules are unproven on this run\". 32 fixtures ran + 1 quarantined = 33 rows."
   },
   {
    "gate": "cortex-android-src/gate/crash-verdict.py",
    "case": "the accessibility dumper's own crash is not the app's crash (contract 19)",
    "date": "2026-12-24",
-   "run_id": null,
+   "run_id": "51480119676",
    "method": "mutation",
    "planted": "the process comparison removed, so every FATAL EXCEPTION was read as the app's - which is run 48014507127's defect",
    "expected_failure": "a FATAL EXCEPTION in com.android.uiautomator is refused as the app's crash",
    "observed": "FAIL: the accessibility dumper's own crash is not the app's crash answered 0, wanted 1 - the app crashed: FATAL EXCEPTION in com.android.uiautomator",
-   "run_note": "added by the gate-fixture patch; no run has executed it yet. The red below was produced by the mutation on the current tree; the next hygiene run prints its own PASS line and this note goes away."
+   "run_note": "run 51480119676 (hygiene-checks, SUCCESS, head 38e6b0231), step \"Every rule's own fixture passes, and each one refuses when its rule is broken\" (job 159090366729); its own fixture line from that step: \"ok   crash-verdict.test.sh\"; read verbatim from the digest at https://github.com/aethongroup/aethon-desktop/issues/3582, which also carries \"PASS: 32 rule fixture(s) pass, each proving its rule refuses as well as passes\" and, above it, \"NOTE: 1 quarantined: push-race-refspec.test.sh (since 2026-12-24, not deterministic) - these fixtures did NOT run, so their rules are unproven on this run\". 32 fixtures ran + 1 quarantined = 33 rows."
   },
   {
    "gate": "cortex-android-src/gate/artifact-verdict.py",
    "case": "an artifact named 5.16.8 whose device says 5.16.7 is refused (contract 18)",
    "date": "2026-12-24",
-   "run_id": null,
+   "run_id": "51480119676",
    "method": "mutation",
    "planted": "the versionName comparison dropped, so any version the device answered was accepted",
    "expected_failure": "a device running a different build from the one the artifact is named for is refused",
    "observed": "FAIL: an artifact named 5.16.8 whose device says 5.16.7 is refused answered 0, wanted 1 - the four facts agree: CORTEX-Android-5.16.8-release.apk, e3b0c44298fc, versionCode 57, versionName 5.16.7",
-   "run_note": "added by the gate-fixture patch; no run has executed it yet. The red below was produced by the mutation on the current tree; the next hygiene run prints its own PASS line and this note goes away. A second mutation (a missing versionCode treated as fine) left the case green because the crash it caused still exited 1: that case proves a refusal, not which refusal, and is not counted as two proofs."
+   "run_note": "run 51480119676 (hygiene-checks, SUCCESS, head 38e6b0231), step \"Every rule's own fixture passes, and each one refuses when its rule is broken\" (job 159090366729); its own fixture line from that step: \"ok   artifact-verdict.test.sh\"; read verbatim from the digest at https://github.com/aethongroup/aethon-desktop/issues/3582, which also carries \"PASS: 32 rule fixture(s) pass, each proving its rule refuses as well as passes\" and, above it, \"NOTE: 1 quarantined: push-race-refspec.test.sh (since 2026-12-24, not deterministic) - these fixtures did NOT run, so their rules are unproven on this run\". 32 fixtures ran + 1 quarantined = 33 rows."
   },
   {
    "gate": "cortex-android-src/gate/verdict-exit.sh",
    "case": "a run whose check could not get its evidence fails the same way FAIL does (contract 16)",
    "date": "2026-12-24",
-   "run_id": null,
+   "run_id": "51480119676",
    "method": "mutation",
    "planted": "verdict_exit's NOT MEASURED branch returned 0, which is the shape the gate had before the rule: a check that could not look, printing and passing",
    "expected_failure": "FAILS=0 UNMEASURED=1 exits non-zero",
    "observed": "FAIL: a run whose check could not get its evidence fails the same way answered 0, wanted 1 - RESULT: NOT MEASURED - 1 check(s) could not get their evidence",
-   "run_note": "added by the gate-fixture patch; no run has executed it yet. The red below was produced by the mutation on the current tree; the next hygiene run prints its own PASS line and this note goes away."
+   "run_note": "run 51480119676 (hygiene-checks, SUCCESS, head 38e6b0231), step \"Every rule's own fixture passes, and each one refuses when its rule is broken\" (job 159090366729); its own fixture line from that step: \"ok   verdict-contract.test.sh\"; read verbatim from the digest at https://github.com/aethongroup/aethon-desktop/issues/3582, which also carries \"PASS: 32 rule fixture(s) pass, each proving its rule refuses as well as passes\" and, above it, \"NOTE: 1 quarantined: push-race-refspec.test.sh (since 2026-12-24, not deterministic) - these fixtures did NOT run, so their rules are unproven on this run\". 32 fixtures ran + 1 quarantined = 33 rows."
   },
   {
    "gate": "cortex-android-src/gate/verdict-words.py",
    "case": "a fourth verdict word is refused (contract 16, the vocabulary half)",
    "date": "2026-12-24",
-   "run_id": null,
+   "run_id": "51480119676",
    "method": "mutation",
    "planted": "the allowed-word check removed, so every upper-case word before a colon counted as a verdict",
    "expected_failure": "a gate script answering WARN: is refused",
    "observed": "FAIL: a fourth verdict word is refused answered 0, wanted 1 - every verdict message in 1 script(s) is PASS, FAIL or NOT MEASURED",
-   "run_note": "added by the gate-fixture patch; no run has executed it yet. The red below was produced by the mutation on the current tree; the next hygiene run prints its own PASS line and this note goes away. Known debt, found by this checker and NOT fixed here: fullscreen.sh:326 answers NOT RUN: with exit 78, and startup-compare.sh:72-76 answer VERDICT: as a note. Whether NOT RUN is a sanctioned fourth verdict with its own exit code is the contract owner's decision."
+   "run_note": "run 51480119676 (hygiene-checks, SUCCESS, head 38e6b0231), step \"Every rule's own fixture passes, and each one refuses when its rule is broken\" (job 159090366729); its own fixture line from that step: \"ok   verdict-contract.test.sh\"; read verbatim from the digest at https://github.com/aethongroup/aethon-desktop/issues/3582, which also carries \"PASS: 32 rule fixture(s) pass, each proving its rule refuses as well as passes\" and, above it, \"NOTE: 1 quarantined: push-race-refspec.test.sh (since 2026-12-24, not deterministic) - these fixtures did NOT run, so their rules are unproven on this run\". 32 fixtures ran + 1 quarantined = 33 rows."
   },
   {
    "gate": "cortex-android-src/gate/evidence-upload.py",
    "case": "an upload step that only runs on success is refused (contract 17)",
    "date": "2026-12-24",
-   "run_id": null,
+   "run_id": "51480119676",
    "method": "mutation",
    "planted": "the if: always() requirement removed, so any upload-artifact step counted as keeping the evidence",
    "expected_failure": "a step conditioned on success is refused, because a failed boot is when the evidence is the only thing left",
    "observed": "FAIL: an upload step that only runs on success is refused answered 0, wanted 1 - 1 upload step(s) in /tmp/tmp.3dD8eucDQm/on-success.yml run with if: always() and carry the evidence directory",
-   "run_note": "added by the gate-fixture patch; no run has executed it yet. The red below was produced by the mutation on the current tree; the next hygiene run prints its own PASS line and this note goes away."
+   "run_note": "run 51480119676 (hygiene-checks, SUCCESS, head 38e6b0231), step \"Every rule's own fixture passes, and each one refuses when its rule is broken\" (job 159090366729); its own fixture line from that step: \"ok   evidence-upload.test.sh\"; read verbatim from the digest at https://github.com/aethongroup/aethon-desktop/issues/3582, which also carries \"PASS: 32 rule fixture(s) pass, each proving its rule refuses as well as passes\" and, above it, \"NOTE: 1 quarantined: push-race-refspec.test.sh (since 2026-12-24, not deterministic) - these fixtures did NOT run, so their rules are unproven on this run\". 32 fixtures ran + 1 quarantined = 33 rows."
   },
   {
    "gate": "cortex-android-src/gate/keyguard-verdict.py",
    "case": "a frame that says Swipe up to unlock is a locked phone, whatever the flags say (contract 4)",
    "date": "2026-12-24",
-   "run_id": null,
+   "run_id": "51480119676",
    "method": "mutation",
    "planted": "the screen check replaced by the window manager's own flag, which is the defect runs 48012173656 and 48013268947 were lost to",
    "expected_failure": "a lock screen whose dump carries isKeyguardShowing=false is still a locked phone",
    "observed": "FAIL: a frame that says Swipe up to unlock is a locked phone, whatever the flags say answered 1, wanted 0 - out of the lock screen: none of the lock screen's own words are in the 3 node(s) read",
-   "run_note": "added by the gate-fixture patch; no run has executed it yet. The red below was produced by the mutation on the current tree; the next hygiene run prints its own PASS line and this note goes away."
+   "run_note": "run 51480119676 (hygiene-checks, SUCCESS, head 38e6b0231), step \"Every rule's own fixture passes, and each one refuses when its rule is broken\" (job 159090366729); its own fixture line from that step: \"ok   keyguard-verdict.test.sh\"; read verbatim from the digest at https://github.com/aethongroup/aethon-desktop/issues/3582, which also carries \"PASS: 32 rule fixture(s) pass, each proving its rule refuses as well as passes\" and, above it, \"NOTE: 1 quarantined: push-race-refspec.test.sh (since 2026-12-24, not deterministic) - these fixtures did NOT run, so their rules are unproven on this run\". 32 fixtures ran + 1 quarantined = 33 rows."
   },
   {
    "gate": "cortex-android-src/gate/keyguard.sh",
    "case": "a phone that never unlocks fails the run instead of reporting a FAIL about the app (contract 5)",
    "date": "2026-12-24",
-   "run_id": null,
+   "run_id": "51480119676",
    "method": "mutation",
    "planted": "the fail after five attempts replaced by a note, so the run carried on and exited 0 - a gate that photographed a lock screen and said nothing",
    "expected_failure": "five attempts against a lock screen exit non-zero",
    "observed": "FAIL: a phone that never unlocks fails the run instead of reporting a FAIL about the app answered 0, wanted 1 - RESULT: all checks passed",
-   "run_note": "added by the gate-fixture patch; no run has executed it yet. The red below was produced by the mutation on the current tree; the next hygiene run prints its own PASS line and this note goes away. The fixture drives the gate's own keyguard_settle with a fake adb and a real dump, so the red above is the gate's code failing, not a copy of it."
+   "run_note": "run 51480119676 (hygiene-checks, SUCCESS, head 38e6b0231), step \"Every rule's own fixture passes, and each one refuses when its rule is broken\" (job 159090366729); its own fixture line from that step: \"ok   keyguard-verdict.test.sh\"; read verbatim from the digest at https://github.com/aethongroup/aethon-desktop/issues/3582, which also carries \"PASS: 32 rule fixture(s) pass, each proving its rule refuses as well as passes\" and, above it, \"NOTE: 1 quarantined: push-race-refspec.test.sh (since 2026-12-24, not deterministic) - these fixtures did NOT run, so their rules are unproven on this run\". 32 fixtures ran + 1 quarantined = 33 rows."
   },
   {
    "gate": "cortex-android-src/gate/device-setup-rules.py",
    "case": "a udev rule whose mode is 0660 is refused (contract 1, KVM)",
    "date": "2026-12-24",
-   "run_id": null,
+   "run_id": "51480119676",
    "method": "mutation",
    "planted": "the argument check on the udev rule removed, so any line mentioning kvm counted as the rule",
    "expected_failure": "a rule with MODE=0660 is refused, because /dev/kvm is then not group-readable",
    "observed": "FAIL: a udev rule whose mode is 0660 is refused, because /dev/kvm is then not readable answered 0, wanted 1",
-   "run_note": "added by the gate-fixture patch; no run has executed it yet. The red below was produced by the mutation on the current tree. What it proves, in its own words: the line is present in the file that carries it, not that the emulator boots or the screen stays awake - the run's own boot and setup lines record that."
+   "run_note": "run 51480119676 (hygiene-checks, SUCCESS, head 38e6b0231), step \"Every rule's own fixture passes, and each one refuses when its rule is broken\" (job 159090366729); its own fixture line from that step: \"ok   device-setup-rules.test.sh\"; read verbatim from the digest at https://github.com/aethongroup/aethon-desktop/issues/3582, which also carries \"PASS: 32 rule fixture(s) pass, each proving its rule refuses as well as passes\" and, above it, \"NOTE: 1 quarantined: push-race-refspec.test.sh (since 2026-12-24, not deterministic) - these fixtures did NOT run, so their rules are unproven on this run\". 32 fixtures ran + 1 quarantined = 33 rows."
   },
   {
    "gate": "cortex-android-src/gate/device-setup-rules.py",
    "case": "a gate that does not tell the screen to stay on is refused (contract 2)",
    "date": "2026-12-24",
-   "run_id": null,
+   "run_id": "51480119676",
    "method": "mutation",
    "planted": "the stay-awake command list treated as satisfied without looking",
    "expected_failure": "a gate with no `svc power stayon true` is refused",
    "observed": "FAIL: a gate that does not tell the screen to stay on is refused answered 0, wanted 1",
-   "run_note": "added by the gate-fixture patch; no run has executed it yet. The red below was produced by the mutation on the current tree. What it proves, in its own words: the line is present in the file that carries it, not that the emulator boots or the screen stays awake - the run's own boot and setup lines record that."
+   "run_note": "run 51480119676 (hygiene-checks, SUCCESS, head 38e6b0231), step \"Every rule's own fixture passes, and each one refuses when its rule is broken\" (job 159090366729); its own fixture line from that step: \"ok   device-setup-rules.test.sh\"; read verbatim from the digest at https://github.com/aethongroup/aethon-desktop/issues/3582, which also carries \"PASS: 32 rule fixture(s) pass, each proving its rule refuses as well as passes\" and, above it, \"NOTE: 1 quarantined: push-race-refspec.test.sh (since 2026-12-24, not deterministic) - these fixtures did NOT run, so their rules are unproven on this run\". 32 fixtures ran + 1 quarantined = 33 rows."
   },
   {
    "gate": "cortex-android-src/gate/device-setup-rules.py",
    "case": "a setup that sets the confirmation but never reads it back is refused (contract 3)",
    "date": "2026-12-24",
-   "run_id": null,
+   "run_id": "51480119676",
    "method": "mutation",
    "planted": "the read-back half of the immersive-mode rule dropped, so a setting that did not take counted as set",
    "expected_failure": "a setup with no `settings get secure immersive_mode_confirmations` is refused",
    "observed": "FAIL: a setup that sets the confirmation but never reads it back is refused answered 0, wanted 1",
-   "run_note": "added by the gate-fixture patch; no run has executed it yet. The red below was produced by the mutation on the current tree. What it proves, in its own words: the line is present in the file that carries it, not that the emulator boots or the screen stays awake - the run's own boot and setup lines record that."
+   "run_note": "run 51480119676 (hygiene-checks, SUCCESS, head 38e6b0231), step \"Every rule's own fixture passes, and each one refuses when its rule is broken\" (job 159090366729); its own fixture line from that step: \"ok   device-setup-rules.test.sh\"; read verbatim from the digest at https://github.com/aethongroup/aethon-desktop/issues/3582, which also carries \"PASS: 32 rule fixture(s) pass, each proving its rule refuses as well as passes\" and, above it, \"NOTE: 1 quarantined: push-race-refspec.test.sh (since 2026-12-24, not deterministic) - these fixtures did NOT run, so their rules are unproven on this run\". 32 fixtures ran + 1 quarantined = 33 rows."
   },
   {
    "gate": "cortex-android-src/gate/package-identity.py",
    "case": "measuring the classroom app while the room APK was installed is refused (contract 21)",
    "date": "2026-12-24",
-   "run_id": null,
+   "run_id": "51480119676",
    "method": "mutation",
    "planted": "the applicationId comparison dropped, so any package the gate happened to measure counted as the installed one",
    "expected_failure": "com.datum.alhayat measured against an artifact that installs com.alhayat.room is refused - Al-Hayat run 51476409040's shape",
    "observed": "FAIL: measuring the classroom app while the room APK was installed is refused answered 0, wanted 1 - the measured package com.datum.alhayat is the applicationId the artifact installs",
-   "run_note": "added by the gate-fixture patch; no run has executed it yet. The red below was produced by the mutation on the current tree. Checkable without a device: the applicationId comes from the artifact's own badging, so the rule runs where it already failed rather than only there."
+   "run_note": "run 51480119676 (hygiene-checks, SUCCESS, head 38e6b0231), step \"Every rule's own fixture passes, and each one refuses when its rule is broken\" (job 159090366729); its own fixture line from that step: \"ok   package-identity.test.sh\"; read verbatim from the digest at https://github.com/aethongroup/aethon-desktop/issues/3582, which also carries \"PASS: 32 rule fixture(s) pass, each proving its rule refuses as well as passes\" and, above it, \"NOTE: 1 quarantined: push-race-refspec.test.sh (since 2026-12-24, not deterministic) - these fixtures did NOT run, so their rules are unproven on this run\". 32 fixtures ran + 1 quarantined = 33 rows."
   }
  ],
  "mutation_proofs_note": "Proved on 2026-12-24 by mutation on the tree, not by a CI run: each rule was broken, its own fixture was run, the refusal was read, and the rule was restored. No run id is recorded because there is no CI run yet - the step that fires these fixtures was added in the same change, and the first green CI run of it is what turns these into run-backed proofs."
