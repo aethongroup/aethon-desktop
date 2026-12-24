@@ -22,14 +22,10 @@ git -C "$ROOT" worktree add --detach "$TMP" HEAD >/tmp/gc-worktree.log 2>&1 || {
 
 run() { ( cd "$TMP" && node tools/release/generated-copies.mjs --quiet >"$1" 2>&1 ); }
 
-# THE CONSOLE BUNDLE IS A BUILD OUTPUT AND IS NOT IN A FRESH WORKTREE. Without it the rule answers
-# COULD-NOT-RUN (exit 3) for two of the five copies, and a fixture that read that as "refused" would prove
-# nothing - so it is built here, and a failure to build is its own COULD-NOT-RUN rather than a red.
-if ! ( cd "$TMP" && node ident-console/build.mjs >/tmp/gc-console.log 2>&1 ); then
-  echo "COULD-NOT-RUN: the console bundle could not be built in the worktree, so the copies it feeds were not measured"
-  tail -3 /tmp/gc-console.log; exit 3
-fi
-
+# NO PRE-BUILT CONSOLE HERE, DELIBERATELY. A fresh worktree has no ident-console/dist/, and that is the
+# machine the gate cannot trust: the rule now joins the console sources into a temp bundle of its own, so the
+# clean case must pass on a checkout with no dist/ at all. If this fixture ever has to build the console
+# first, the rule has gone back to reading whatever a previous local build left behind.
 if ! run /tmp/gc-clean.txt; then
   echo "FAIL: the rule refuses a clean tree, so it cannot be the thing that catches a stale one"
   tail -5 /tmp/gc-clean.txt; exit 1

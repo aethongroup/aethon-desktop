@@ -29,6 +29,7 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import crypto from 'node:crypto';
 
 const sha = (p) => crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');
@@ -46,24 +47,36 @@ const wanted = (name) => !ONLY || ONLY.some((o) => name.includes(o));
  *
  * fix: the command that regenerates the copy, in the order the checks are listed - the console bundle
  * first, because the two pages are derived from it and a page built from a stale bundle is still stale. */
+const BUNDLE_PATH = path.join(os.tmpdir(), 'generated-copies-bundle-' + process.pid + '.mjs');
+process.on('exit', () => { try { fs.unlinkSync(BUNDLE_PATH); } catch {} });
+
 const CHECKS = [
   {
     name: 'console bundle',
     /* Not a comparison: dist/ is not committed, so the question is whether this checkout has a bundle at all.
        Absent is COULD-NOT-RUN with the command, never a build from inside the gate. */
     run: () => {
-      if (!fs.existsSync('ident-console/dist/worker.mjs')) {
-        const e = new Error('COULD-NOT-MEASURE: ident-console/dist/worker.mjs is not in this checkout (dist/ is not committed), so the pages derived from it were not compared. Run: node ident-console/build.mjs');
-        e.status = 3;
-        throw e;
+      /* BUILT HERE, INTO A TEMP FILE, AND NOT READ FROM dist/. dist/ is not committed, so whatever sits there
+       * is what a previous local build left: measured 2026-12-24, a working clone's stale bundle said the
+       * committed desk page was wrong (423332 bytes on disk against 421714 "console builds") while a fresh
+       * clone of the same commit answered COULD-NOT-MEASURE because the file was not there at all. A verdict
+       * that depends on which machine ran it is not a verdict. --bundle-out joins the sources and touches no
+       * dependant, so this cannot repair the finding it is about to report. */
+      try {
+        execFileSync('node', ['ident-console/build.mjs', '--bundle-out', BUNDLE_PATH], { encoding: 'utf8', stdio: 'pipe' });
+      } catch (e) {
+        const err = new Error('COULD-NOT-MEASURE: ident-console/build.mjs could not join its sources into a bundle in this checkout ('
+          + String((e && (e.stderr || e.message)) || e).trim().split('\n').slice(-1)[0] + '), so the pages derived from it were not compared.');
+        err.status = 3;
+        throw err;
       }
-      return 'ident-console/dist/worker.mjs is present\n';
+      return 'ident-console sources joined into a bundle for this run, touching no dependant\n';
     },
     fix: ['node', ['ident-console/build.mjs']],
   },
   {
     name: 'desk console page',
-    run: () => execFileSync('node', ['tools/release/console-page-sync.mjs', '--check'], { encoding: 'utf8', stdio: 'pipe' }),
+    run: () => execFileSync('node', ['tools/release/console-page-sync.mjs', '--check', '--bundle', BUNDLE_PATH], { encoding: 'utf8', stdio: 'pipe' }),
     fix: ['node', ['tools/release/console-page-sync.mjs', '--write']],
   },
   {

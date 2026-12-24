@@ -102,6 +102,29 @@ const fullBody = body + '\nvar PAYLOAD_FILES = ' + JSON.stringify(payload) + ';\
 console.log('payload embedded: %d files, index.html %d bytes; the bundle actually written is %d bytes, sha256 %s',
   Object.keys(payload).length, Buffer.byteLength(payload['index.html'], 'utf8'),
   Buffer.byteLength(fullBody, 'utf8'), createHash('sha256').update(fullBody, 'utf8').digest('hex'));
+/* --bundle-out <path>: join the sources into ONE FILE AND STOP.
+ *
+ * A gate that compares the committed pages against "what the console builds" has to build it somewhere, and
+ * building in place regenerates the dependants - which REPAIRS the very finding the gate is there to report.
+ * Measured 2026-12-24: the desk-page check read a dist/worker.mjs left behind by a local build in a working
+ * clone and called the committed page wrong, while a fresh clone of the same commit answered
+ * COULD-NOT-MEASURE because the file was not there at all. Same commit, two verdicts, both about the machine.
+ * So the bundle can be produced at a path of the caller's choosing, with no dependant touched. */
+const bundleOutIx = process.argv.indexOf('--bundle-out');
+const BUNDLE_OUT = bundleOutIx > -1 ? process.argv[bundleOutIx + 1] : null;
+if (BUNDLE_OUT) {
+  writeFileSync(BUNDLE_OUT, fullBody);
+  try {
+    execFileSync(process.execPath, [new URL('../tools/release/guard-page-escapes.mjs', import.meta.url).pathname, BUNDLE_OUT], { stdio: 'inherit' });
+    execFileSync(process.execPath, [new URL('../tools/release/guard-no-native-dialogs.mjs', import.meta.url).pathname, BUNDLE_OUT], { stdio: 'inherit' });
+  } catch {
+    console.error('build stopped: the page the bundle builds does not survive its own escapes');
+    process.exit(1);
+  }
+  console.log('bundle written to %s (%d bytes) and nothing else was touched', BUNDLE_OUT, Buffer.byteLength(fullBody, 'utf8'));
+  process.exit(0);
+}
+
 mkdirSync(new URL('./dist/', import.meta.url), { recursive: true });
 writeFileSync(new URL('./dist/worker.mjs', import.meta.url), fullBody);
 console.log('src/ joined to dist/worker.mjs: %d bytes, sha256 %s - this is the input to the bundler, not the served script', bytes, sha);
