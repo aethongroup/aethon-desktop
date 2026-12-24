@@ -69,7 +69,10 @@ final class SubjectScreen implements NativeRoot.Screen {
                         if (root.openSubjects.isEmpty()) root.go(new SubjectsScreen(root));
                         else root.go(new SubjectScreen(root, subjectById(root.openSubjects.get(0))));
                     } else {
-                        root.go(new SubjectScreen(root, subjectById(id)));
+                        /* closing a tab that is not the one being read leaves him where he is: the strip is
+                           redrawn without that tab. Navigating to the tab just closed is the opposite of
+                           closing it. */
+                        root.go(new SubjectScreen(root, subject));
                     }
                 }
             });
