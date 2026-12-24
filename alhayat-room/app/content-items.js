@@ -18155,6 +18155,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تلاقي كل الرسايل اللي عليها علامة: افتح To-Do List أو Search Folder للـ Flagged.",
     "en": "The To-Do List collects flagged items.",
+    "plain": "To-Do List بيعرض كل اللي عليه علامة في مكان واحد، فمش محتاج تفتح مجلد مجلد.",
     "kind": "step",
     "topic": "المجلدات والقواعد والتنظيم",
     "lesson": "o3"
@@ -18162,6 +18163,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تعمل Quick Step بيحوّل رسالة لمجلد ويعلمها مقروءة بضغطة: Home > Quick Steps > Create New.",
     "en": "Quick Steps automate two or three steps.",
+    "plain": "Quick Step بيجمع خطوتين أو تلاتة في ضغطة، زي نقل لمجلد وتعليم مقروء مع بعض.",
     "kind": "step",
     "topic": "المجلدات والقواعد والتنظيم",
     "lesson": "o3",
@@ -18170,6 +18172,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تعمل Search Folder (مجلد بحث): Folder > New Search Folder، واختار النوع زي Unread Mail أو From a person.",
     "en": "Folder > New Search Folder.",
+    "plain": "مجلد البحث بيتعمل من Folder، وتختار النوع اللي يهمك زي غير المقروء أو رسايل شخص.",
     "kind": "step",
     "topic": "المجلدات والقواعد والتنظيم",
     "lesson": "o3",
@@ -18178,6 +18181,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Search Folder مابيحفظش رسايل، هو عرض حي لنتيجة شرط، فلو الرسالة اتمسحت بتختفي منه.",
     "en": "A search folder is a live view, not storage.",
+    "plain": "مجلد البحث مش بيحفظ نسخة، فهو عرض حي للنتيجة، ولو الرسالة اتمسحت بتختفي منه.",
     "kind": "def",
     "topic": "المجلدات والقواعد والتنظيم",
     "lesson": "o3"
@@ -18185,6 +18189,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تتجاهل محادثة: Home > Ignore، وكل الرسايل الجديدة فيها بتروح للمحذوفات.",
     "en": "Home > Ignore mutes the whole conversation.",
+    "plain": "تجاهل المحادثة بيبعت كل ردودها للمحذوفات، وده ينفع في موضوع انتهى.",
     "kind": "step",
     "topic": "المجلدات والقواعد والتنظيم",
     "lesson": "o3",
@@ -18193,6 +18198,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان توقف التجاهل: افتح Conversation History أو المجلد، واختار Stop Ignoring.",
     "en": "Stop Ignoring reverses it.",
+    "plain": "لو تجاهلت محادثة وطلعت مهمة، Stop Ignoring بيرجعها للصندوق.",
     "kind": "step",
     "topic": "المجلدات والقواعد والتنظيم",
     "lesson": "o3"
@@ -18200,6 +18206,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تنظّف محادثة من الردود المكررة: Home > Clean Up > Clean Up Conversation.",
     "en": "Clean Up Conversation removes redundant copies.",
+    "plain": "تنظيف المحادثة بيشيل الردود المكررة ويسيب النسخة الأخيرة، فالقائمة تبقى أقصر.",
     "kind": "step",
     "topic": "المجلدات والقواعد والتنظيم",
     "lesson": "o3",
@@ -18208,6 +18215,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تشوف المحادثة كلها في مكان واحد: View > Show as Conversations، وبعدها تتوسّع بالأسهم.",
     "en": "Show as Conversations groups the thread.",
+    "plain": "عرض المحادثات بيجمع الردود تحت الأصل، وتتوسع بالأسهم عشان تشوف الردود كلها.",
     "kind": "step",
     "topic": "المجلدات والقواعد والتنظيم",
     "lesson": "o3",
@@ -18216,6 +18224,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تحدد الرسايل المقروءة والغير مقروءة: Ctrl+Q مقروء، Ctrl+U غير مقروء.",
     "en": "Ctrl+Q read, Ctrl+U unread.",
+    "plain": "Ctrl+Q وCtrl+U بيغيروا حالة القراءة، وده بيفيد لو بتتابع رسايل بالترتيب.",
     "kind": "step",
     "topic": "المجلدات والقواعد والتنظيم",
     "lesson": "o3"
@@ -18223,6 +18232,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تعلم مجموعة كلها مقروءة: علم عليهم > Home > Mark as Read.",
     "en": "Select several and Mark as Read.",
+    "plain": "تعليم مجموعة مقروءة بيمنع الرقم الأحمر من إنه يفضل جنب المجلد.",
     "kind": "step",
     "topic": "المجلدات والقواعد والتنظيم",
     "lesson": "o3",
@@ -18231,6 +18241,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان ترجع رسالة اتمسحت: Deleted Items > Recover Deleted Items، وبترجع لو لسه في المدة.",
     "en": "Deleted Items > Recover Deleted Items.",
+    "plain": "الرسايل المحذوفة نهائياً بترجع من Recover Deleted Items لو لسه في المدة.",
     "kind": "step",
     "topic": "المجلدات والقواعد والتنظيم",
     "lesson": "o3",
@@ -18239,6 +18250,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "قبل ما تفرّغ المحذوفات، دوّر فيها على أي رسالة مهمة اتمسحت بالغلط.",
     "en": "Search Deleted Items before emptying.",
+    "plain": "قبل تفريغ المحذوفات، دوّر فيها، لأن رسايل مهمة بتتمسح بالغلط وقت التنضيف.",
     "kind": "step",
     "topic": "المجلدات والقواعد والتنظيم",
     "lesson": "o3"
@@ -18246,6 +18258,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان ترتب المجلدات في مجموعات: كليك يمين على Inbox > New Folder، وحط المجلدات الفرعية تحته.",
     "en": "Nest folders under Inbox.",
+    "plain": "المجلدات الفرعية بتنظم المشروع تحت أب واحد، فالنقل والمسح بيمشوا مع الأب.",
     "kind": "step",
     "topic": "المجلدات والقواعد والتنظيم",
     "lesson": "o3"
@@ -18253,6 +18266,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تعرف الرسالة رايحة فين بقاعدة: جرّب القاعدة على رسالة واحدة قبل ما تشغلها على الكل.",
     "en": "Test a rule on one message before running it widely.",
+    "plain": "جرب القاعدة على رسالة واحدة الأول، لأن القاعدة الغلط بتخفي رسايل من غير ما تلاحظ.",
     "kind": "step",
     "topic": "المجلدات والقواعد والتنظيم",
     "lesson": "o3"
@@ -18260,6 +18274,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تمنع قاعدة غلط، ابدأ بـ Move to folder بدل Delete، وانت بتشوف النتيجة.",
     "en": "Start a new rule with Move, not Delete.",
+    "plain": "ابدأ القاعدة بـ Move to folder بدل Delete، فتشوف النتيجة قبل ما تخسر رسالة.",
     "kind": "step",
     "topic": "المجلدات والقواعد والتنظيم",
     "lesson": "o3"
@@ -18267,6 +18282,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تعمل قاعدة على موضوع معين: اختار كلمة في الموضوع > Home > Rules > Create Rule > Subject contains.",
     "en": "Rules can key on subject words.",
+    "plain": "القاعدة على كلمة في الموضوع بتشتغل على الرسايل الجاية، مش القديمة.",
     "kind": "step",
     "topic": "المجلدات والقواعد والتنظيم",
     "lesson": "o3"
@@ -18274,6 +18290,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تخلي رسايل المدير تنبّهك: Create Rule > Display in the New Item Alert window.",
     "en": "A rule can show a new-item alert.",
+    "plain": "تنبيه المدير على الشاشة بيمنع تفويت رسالة مهمة وسط البريد اليومي.",
     "kind": "step",
     "topic": "المجلدات والقواعد والتنظيم",
     "lesson": "o3"
@@ -18281,6 +18298,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تعرف القواعد اللي شغالة على حسابك: File > Manage Rules & Alerts، وفيها قائمة كاملة.",
     "en": "File > Manage Rules & Alerts lists them.",
+    "plain": "مدير القواعد بيوريك القواعد الشغالة كلها، فتعرف إيه اللي بيمشي على بريدك.",
     "kind": "step",
     "topic": "المجلدات والقواعد والتنظيم",
     "lesson": "o3",
@@ -18289,6 +18307,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تنسخ قاعدة لحساب تاني: في Manage Rules & Alerts > Copy، وبعدها Change Folder.",
     "en": "Copy a rule and change its folder.",
+    "plain": "نسخ القاعدة لحساب تاني بيوفر إعادة بناء نفس الشروط من الأول.",
     "kind": "step",
     "topic": "المجلدات والقواعد والتنظيم",
     "lesson": "o3",
@@ -18297,6 +18316,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو القاعدة مش شغالة، اتأكد إنها مفعّلة ومفيش قاعدة قبلها بـ Stop Processing.",
     "en": "Check the rule is enabled and nothing stops before it.",
+    "plain": "لو القاعدة مش شغالة، دور على قاعدة قبلها فيها Stop Processing، لأنها بتوقف اللي بعدها.",
     "kind": "step",
     "topic": "المجلدات والقواعد والتنظيم",
     "lesson": "o3"
@@ -18304,6 +18324,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الرسايل المهمة في الشغل يفضل تفضل في Inbox أو مجلد متابعة، مش تختفي في مجلد بعيد.",
     "en": "Keep work-critical mail visible.",
+    "plain": "رسايل الشغل المهمة خليها في الصندوق أو مجلد متابعة، لأن المجلد البعيد بيخليها تنسى.",
     "kind": "step",
     "topic": "المجلدات والقواعد والتنظيم",
     "lesson": "o3"
@@ -18311,6 +18332,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تعمل مجلد أرشيف شهري: Archive2026-01 وArchive2026-02، وبيسهل البحث بعدين.",
     "en": "Monthly archive folders make searching easy.",
+    "plain": "مجلد أرشيف لكل شهر بيسهل البحث، لأنك بتدور في شهر واحد مش في سنة كاملة.",
     "kind": "step",
     "topic": "المجلدات والقواعد والتنظيم",
     "lesson": "o3"
@@ -18318,6 +18340,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تنقل رسايل كتير مرة واحدة: علم على المدى > Ctrl+Shift+V، واختار المجلد.",
     "en": "Select a range and Ctrl+Shift+V.",
+    "plain": "نقل مجموعة رسايل مرة واحدة بيوفر وقت كبير، وCtrl+Shift+V بيفتح قايمة المجلدات.",
     "kind": "step",
     "topic": "المجلدات والقواعد والتنظيم",
     "lesson": "o3"
@@ -18325,6 +18348,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تخلي عمود الحجم ظاهر: View > Add Columns > Size، وبتشوف المرفقات الكبيرة.",
     "en": "View > Add Columns > Size.",
+    "plain": "عمود الحجم بيوريك المرفقات الكبيرة، وده أول حاجة تتشال لما الصندوق يملى.",
     "kind": "step",
     "topic": "المجلدات والقواعد والتنظيم",
     "lesson": "o3",
@@ -18333,6 +18357,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو صندوقك قرب يمتلئ، رتب حسب Size ونزّل المرفقات الكبيرة أو امسحها.",
     "en": "Sort by Size to find the big items.",
+    "plain": "الترتيب حسب الحجم بيوريك أكتر الرسايل تقل، فامسح المرفقات القديمة.",
     "kind": "step",
     "topic": "المجلدات والقواعد والتنظيم",
     "lesson": "o3"
@@ -18340,6 +18365,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تعمل Clean Up Folder: Home > Clean Up > Clean Up Folder، وبيشيل النسخ المكررة.",
     "en": "Clean Up Folder removes duplicate copies.",
+    "plain": "تنظيف المجلد بيشيل النسخ المكررة من نفس المحادثة، والصندوق يبقى أخف.",
     "kind": "step",
     "topic": "المجلدات والقواعد والتنظيم",
     "lesson": "o3",
@@ -18348,6 +18374,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "قبل Clean Up Folder، خد بالك إنه بيمسح الرسايل اللي فيها نفس النص، فراجعه على مجلد تجريبي الأول.",
     "en": "Try Clean Up on a test folder first.",
+    "plain": "التنظيف بيعتمد على تشابه النص، فجربه على مجلد تجريبي الأول عشان متخسرش حاجة.",
     "kind": "step",
     "topic": "المجلدات والقواعد والتنظيم",
     "lesson": "o3"
@@ -18355,6 +18382,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تصنّف رسالة كمهمة: اسحبها لـ Tasks، أو Home > Follow Up > Add Reminder.",
     "en": "Drag to Tasks or add a reminder.",
+    "plain": "تحويل الرسالة لمهمة بيحطها في قائمة المهام، فمش بتضيع في البريد.",
     "kind": "step",
     "topic": "المجلدات والقواعد والتنظيم",
     "lesson": "o3"
@@ -18362,6 +18390,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تحوّل رسالة لموعد: اسحبها لـ Calendar، وبتفتح كموعد فيه نص الرسالة.",
     "en": "Drag a message to Calendar to make an appointment.",
+    "plain": "سحب الرسالة للتقويم بيعمل موعد فيه نص الرسالة، وده سريع لاجتماع من إيميل.",
     "kind": "step",
     "topic": "المجلدات والقواعد والتنظيم",
     "lesson": "o3"
@@ -18369,6 +18398,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تعمل مجلد للحاجات اللي مستنية رد: Waiting، وبتحط فيه كل رسالة مستنية إجابة.",
     "en": "A Waiting folder tracks replies you owe or expect.",
+    "plain": "مجلد Waiting بيميز اللي مستني رد، فمش بتسأل نفسك كل يوم مين ماردش.",
     "kind": "step",
     "topic": "المجلدات والقواعد والتنظيم",
     "lesson": "o3"
@@ -18376,6 +18406,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تنضّف Inbox كل يوم خمس دقايق: امسح، انقل، علّم كمتابعة، واقفل.",
     "en": "Five minutes a day keeps the Inbox usable.",
+    "plain": "خمس دقايق تنضيف كل يوم بيمنع الصندوق من إنه يتراكم لآلاف الرسايل.",
     "kind": "step",
     "topic": "المجلدات والقواعد والتنظيم",
     "lesson": "o3"
@@ -18383,6 +18414,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو المجلدات كترت وبقيت مش لاقي حاجة، رجّع التنظيم لخمس مجلدات أساسية بس.",
     "en": "Five core folders beat thirty unused ones.",
+    "plain": "لو التنظيم كبر أوي، رجّع لخمس مجلدات أساسية، لأن التنظيم الزيادة بيمنعك تلاقي حاجة.",
     "kind": "step",
     "topic": "المجلدات والقواعد والتنظيم",
     "lesson": "o3"
@@ -18392,6 +18424,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تفتح التقويم: Ctrl+2، أو كليك على أيقونة التقويم تحت.",
     "en": "Ctrl+2 opens Calendar.",
+    "plain": "Ctrl+2 بينقلك للتقويم من أي مكان، وده أسرع من الماوس.",
     "kind": "step",
     "topic": "التقويم والمواعيد والاجتماعات",
     "lesson": "o6",
@@ -18400,6 +18433,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تعمل موعد: Ctrl+Shift+A، وبيتفتح على التاريخ والوقت المحدد.",
     "en": "Ctrl+Shift+A makes an appointment.",
+    "plain": "Ctrl+Shift+A بيفتح موعد جديد على التاريخ اللي انت واقف عليه.",
     "kind": "step",
     "topic": "التقويم والمواعيد والاجتماعات",
     "lesson": "o6",
@@ -18408,6 +18442,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تعمل اجتماع وتدعو ناس: Ctrl+Shift+Q، وبيفتح نافذة فيها Attendees.",
     "en": "Ctrl+Shift+Q makes a meeting with attendees.",
+    "plain": "Ctrl+Shift+Q بيفتح اجتماع، وبيعتمد على خانة Attendees عشان يبعت الدعوات.",
     "kind": "step",
     "topic": "التقويم والمواعيد والاجتماعات",
     "lesson": "o6",
@@ -18416,6 +18451,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الموعد (Appointment) على تقويمك بس، والاجتماع (Meeting) بيتبعت دعوة لناس تانية.",
     "en": "An appointment is yours; a meeting invites others.",
+    "plain": "الموعد على تقويمك بس، والاجتماع بيبعت دعوة، فاختار حسب لو حد تاني محتاج يعرف.",
     "kind": "def",
     "topic": "التقويم والمواعيد والاجتماعات",
     "lesson": "o6"
@@ -18423,6 +18459,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تدعو حد لاجتماع: في خانة To اكتب الإيميل أو اختار من جهات الاتصال.",
     "en": "Add attendees in the To box.",
+    "plain": "خانة To في الاجتماع بتقبل إيميل أو اسم من جهات الاتصال، وبتظهر الأوقات الفاضية.",
     "kind": "step",
     "topic": "التقويم والمواعيد والاجتماعات",
     "lesson": "o6"
@@ -18430,6 +18467,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تشوف أوقات الناس فاضية إمتى: Meeting > Scheduling Assistant.",
     "en": "Scheduling Assistant shows everyone's availability.",
+    "plain": "Scheduling Assistant بيوريك أوقات الناس، فمش بتختار وقت على العمياني.",
     "kind": "step",
     "topic": "التقويم والمواعيد والاجتماعات",
     "lesson": "o6",
@@ -18438,6 +18476,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "في Scheduling Assistant، الخطوط الخضرا فاضي، والزرقا مشغول، والرمادية بره ساعات العمل.",
     "en": "Green is free, blue busy, grey outside work hours.",
+    "plain": "الألوان في الجدول بتقول حالة كل شخص: فاضي أو مشغول أو بره ساعات العمل.",
     "kind": "step",
     "topic": "التقويم والمواعيد والاجتماعات",
     "lesson": "o6"
@@ -18445,6 +18484,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تختار قاعة اجتماعات: Rooms، وبتضيفها كأنها مشارك.",
     "en": "Add a room like an attendee.",
+    "plain": "القاعات بتتضاف كمشارك، ولو محجوزة هتبان مشغولة في الجدول.",
     "kind": "step",
     "topic": "التقويم والمواعيد والاجتماعات",
     "lesson": "o6",
@@ -18453,6 +18493,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تخلي الموعد متكرر: Meeting > Recurrence، وتحدد يومي أو أسبوعي أو شهري وعدد المرات.",
     "en": "Recurrence sets a repeating event.",
+    "plain": "التكرار بيتظبط بالمدة أو بعدد المرات، والاختيار بيأثر على كل النسخ بعدين.",
     "kind": "step",
     "topic": "التقويم والمواعيد والاجتماعات",
     "lesson": "o6",
@@ -18461,6 +18502,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لما تعدّل موعد متكرر، أوتلوك بيسألك: السلسلة كلها ولا النسخة دي بس.",
     "en": "Editing a series asks: this occurrence or the whole series.",
+    "plain": "لما تعدل موعد متكرر، اختار النسخة دي بس لو التغيير استثناء، والسلسلة لو التغيير دايم.",
     "kind": "step",
     "topic": "التقويم والمواعيد والاجتماعات",
     "lesson": "o6"
@@ -18468,6 +18510,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تعمل موعد ليوم كامل: علم على All day event، وبيظهر في الشريط العلوي.",
     "en": "All day event sits in the top band.",
+    "plain": "الموعد ليوم كامل بيظهر في الشريط العلوي، ومش بياخد ساعات في الجدول.",
     "kind": "step",
     "topic": "التقويم والمواعيد والاجتماعات",
     "lesson": "o6"
@@ -18475,6 +18518,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تعرض يومين أو أسبوع: View > Day أو Work Week أو Week أو Month.",
     "en": "View > Day / Work Week / Week / Month.",
+    "plain": "عرض اليوم أو الأسبوع بيغير كمية التفاصيل اللي تشوفها، فاختار حسب شغلك.",
     "kind": "step",
     "topic": "التقويم والمواعيد والاجتماعات",
     "lesson": "o6",
@@ -18483,6 +18527,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Schedule View بيعرض تقويمك وتقويم اللي معاك جنب بعض بالعرض الأفقي.",
     "en": "Schedule View lines up several calendars horizontally.",
+    "plain": "Schedule View بيعرض تقاويم أكتر من شخص جنب بعض، فتلاقي وقت مشترك بسرعة.",
     "kind": "step",
     "topic": "التقويم والمواعيد والاجتماعات",
     "lesson": "o6",
@@ -18491,6 +18536,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تقارن تقويمين فوق بعض: علم على Overlay في تبويب التقويم.",
     "en": "Overlay stacks two calendars.",
+    "plain": "التراكب (Overlay) بيحط تقويمين فوق بعض، فتشوف التعارض من نظرة.",
     "kind": "step",
     "topic": "التقويم والمواعيد والاجتماعات",
     "lesson": "o6",
@@ -18499,6 +18545,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تغيّر حالة الموعد: Show As > Free أو Tentative أو Busy أو Out of Office.",
     "en": "Show As: Free, Tentative, Busy, Out of Office.",
+    "plain": "حالة الموعد هي اللي الناس بتشوفها، فاختار Free لو مش مشغول فعلاً.",
     "kind": "step",
     "topic": "التقويم والمواعيد والاجتماعات",
     "lesson": "o6"
@@ -18506,6 +18553,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو عايز الناس تعرف إنك في أجازة، اختار Out of Office مش Busy.",
     "en": "Use Out of Office for leave, not Busy.",
+    "plain": "Out of Office بيقول للناس إنك مش موجود، وده أوضح من Busy.",
     "kind": "step",
     "topic": "التقويم والمواعيد والاجتماعات",
     "lesson": "o6"
@@ -18513,6 +18561,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تخلي الموعد خاص: Private، وباقي الناس تشوف إنك مشغول بس.",
     "en": "Private hides the details from others.",
+    "plain": "الموعد الخاص بيخلي الناس تشوف إنك مشغول بس، من غير تفاصيل.",
     "kind": "step",
     "topic": "التقويم والمواعيد والاجتماعات",
     "lesson": "o6"
@@ -18520,6 +18569,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تضيف تنبيه: Reminder، وبتحدد قبل الموعد بكام دقيقة.",
     "en": "A reminder alerts you before the event.",
+    "plain": "التنبيه بيظهر قبل الموعد، والوقت اللي تختاره بيفرق حسب أهمية الموعد.",
     "kind": "step",
     "topic": "التقويم والمواعيد والاجتماعات",
     "lesson": "o6"
@@ -18527,6 +18577,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تغيّر التنبيه الافتراضي: File > Options > Calendar > Calendar options > Default reminders.",
     "en": "File > Options > Calendar sets the default reminder.",
+    "plain": "التنبيه الافتراضي بيتطبق على كل موعد جديد، فظبطه مرة وارتاح.",
     "kind": "step",
     "topic": "التقويم والمواعيد والاجتماعات",
     "lesson": "o6",
@@ -18535,6 +18586,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تحدّد ساعات العمل: File > Options > Calendar > Work time، وبتحدد الأيام والساعات.",
     "en": "Work time sets the working hours.",
+    "plain": "ساعات العمل بتحدد الأوقات اللي الناس تشوفك فيها متاح، فظبطها صح.",
     "kind": "step",
     "topic": "التقويم والمواعيد والاجتماعات",
     "lesson": "o6",
@@ -18543,6 +18595,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تضيف بلد تانية: File > Options > Calendar > Time zones > Show a second time zone.",
     "en": "A second time zone helps with remote teams.",
+    "plain": "الساعة التانية بتوريك توقيت الطرف التاني، فمش بتحسب الفرق في دماغك.",
     "kind": "step",
     "topic": "التقويم والمواعيد والاجتماعات",
     "lesson": "o6",
@@ -18551,6 +18604,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "في الاجتماع، ضيف المرفقات والملاحظات في نفس النافذة قبل ما تبعت الدعوة.",
     "en": "Add attachments and an agenda before sending.",
+    "plain": "المرفقات والملاحظات في الدعوة بتوصل للمشاركين مع الدعوة نفسها.",
     "kind": "step",
     "topic": "التقويم والمواعيد والاجتماعات",
     "lesson": "o6"
@@ -18558,6 +18612,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تشوف مين رد: افتح الاجتماع من التقويم > Tracking، وفيها حالة كل مشارك.",
     "en": "The Tracking tab shows every response.",
+    "plain": "تبويب Tracking بيوريك مين قبل ومين لسه، وده أسرع من تسأل واحد واحد.",
     "kind": "step",
     "topic": "التقويم والمواعيد والاجتماعات",
     "lesson": "o6",
@@ -18566,6 +18621,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الردود: Accept أو Tentative أو Decline، وبتقدر تضيف تعليق قبل الإرسال.",
     "en": "Accept, Tentative, Decline.",
+    "plain": "الرد بيعرّف المنظّم بموقفك، والتعليق بيوضح السبب لو مش هتحضر.",
     "kind": "step",
     "topic": "التقويم والمواعيد والاجتماعات",
     "lesson": "o6"
@@ -18573,6 +18629,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تقترح وقت تاني: Propose New Time، وبيروح للمنظّم كاقتراح.",
     "en": "Propose New Time sends an alternative.",
+    "plain": "اقتراح وقت جديد بيروح للمنظّم، وهو اللي بيوافق أو يرفض.",
     "kind": "step",
     "topic": "التقويم والمواعيد والاجتماعات",
     "lesson": "o6",
@@ -18581,6 +18638,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الموافقة على دعوة بتحط الموعد في تقويمك، والرفض بيشيله.",
     "en": "Accept adds it; Decline removes it.",
+    "plain": "القبول بيحط الموعد في تقويمك، والرفض بيخلي المنظّم يعرف إنك مش جاي.",
     "kind": "step",
     "topic": "التقويم والمواعيد والاجتماعات",
     "lesson": "o6"
@@ -18588,6 +18646,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو قبلت دعوة واتغير ميعادها، أوتلوك بيحدّث الموعد تلقائياً.",
     "en": "Accepted meetings update when the organiser changes them.",
+    "plain": "لو الميعاد اتغير بعد ما قبلت، الموعد بيتحدث لوحده، فمش محتاج تعمل حاجة.",
     "kind": "step",
     "topic": "التقويم والمواعيد والاجتماعات",
     "lesson": "o6"
@@ -18595,6 +18654,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تلغي اجتماع انت منظّمه: افتحه > Cancel Meeting، وبيتبعت إلغاء للكل.",
     "en": "Cancel Meeting notifies everyone.",
+    "plain": "إلغاء الاجتماع بيتبعت للكل، والموعد بيتشال من تقاويمهم.",
     "kind": "step",
     "topic": "التقويم والمواعيد والاجتماعات",
     "lesson": "o6"
@@ -18602,6 +18662,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو انت مش المنظّم، تقدر ترفض أو تسيب المنصب بس، مش تلغي الاجتماع.",
     "en": "Only the organiser can cancel the meeting.",
+    "plain": "لو انت مش المنظّم، سيب المنصب بدل ما تلغي اجتماع حد تاني.",
     "kind": "step",
     "topic": "التقويم والمواعيد والاجتماعات",
     "lesson": "o6"
@@ -18609,6 +18670,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تحوّل الدعوة لشخص تاني: Forward، مع ملاحظة إنه مش هيبقى مشارك رسمي.",
     "en": "Forwarding an invitation does not make them a participant.",
+    "plain": "التحويل مش بيخلي الشخص مشارك رسمي، فهو بيشوف الدعوة بس.",
     "kind": "step",
     "topic": "التقويم والمواعيد والاجتماعات",
     "lesson": "o6"
@@ -18616,6 +18678,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تحجز وقت تركيز: اعمل موعد Show As = Busy اسمه Focus Time.",
     "en": "Block focus time as Busy.",
+    "plain": "وقت التركيز بيتحجز كموعد مشغول، فمحدش يحجز عليك اجتماع في النص.",
     "kind": "step",
     "topic": "التقويم والمواعيد والاجتماعات",
     "lesson": "o6"
@@ -18623,6 +18686,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تنقل موعد: اسحبه لمكان جديد، أو افتحه وعدّل الوقت.",
     "en": "Drag to move an event.",
+    "plain": "سحب الموعد بيغير وقته، ولو فيه مشاركين بيتسألك تبعت تحديث ولا لأ.",
     "kind": "step",
     "topic": "التقويم والمواعيد والاجتماعات",
     "lesson": "o6"
@@ -18630,6 +18694,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تعمل نسخة من موعد: Ctrl+اسحب، وبتطلع نسخة بنفس التفاصيل.",
     "en": "Ctrl+drag copies an event.",
+    "plain": "Ctrl مع السحب بيعمل نسخة من الموعد، وده أسرع من تعيد كتابته.",
     "kind": "step",
     "topic": "التقويم والمواعيد والاجتماعات",
     "lesson": "o6"
@@ -18637,6 +18702,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تطبع التقويم: File > Print، واختار Weekly Style أو Monthly Style.",
     "en": "File > Print offers weekly and monthly styles.",
+    "plain": "طباعة التقويم بتطلع شكل أسبوعي أو شهري، وده أنفع للتعليق على الورق.",
     "kind": "step",
     "topic": "التقويم والمواعيد والاجتماعات",
     "lesson": "o6",
@@ -18645,6 +18711,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تشوف التقويم في الإيميل: Calendar Peek بيظهر لما تحط الماوس على أيقونة التقويم.",
     "en": "Calendar Peek shows it without switching module.",
+    "plain": "Calendar Peek بيوريك مواعيدك من غير ما تسيب البريد.",
     "kind": "step",
     "topic": "التقويم والمواعيد والاجتماعات",
     "lesson": "o6"
@@ -18652,6 +18719,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تبحث في التقويم: خانة البحث في تبويب التقويم، وتقدر تدور بكلمة في الموضوع.",
     "en": "The search box works in Calendar too.",
+    "plain": "البحث في التقويم بيدور في الموضوع والمكان، فتلاقي اجتماع قديم بسرعة.",
     "kind": "step",
     "topic": "التقويم والمواعيد والاجتماعات",
     "lesson": "o6"
@@ -18659,6 +18727,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تضيف عطلات رسمية: File > Options > Calendar > Add Holidays.",
     "en": "File > Options > Calendar > Add Holidays.",
+    "plain": "إضافة العطلات الرسمية بتمنع حجز اجتماعات في أيام مش شغل.",
     "kind": "step",
     "topic": "التقويم والمواعيد والاجتماعات",
     "lesson": "o6",
@@ -18667,6 +18736,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تصنّف المواعيد: Categorize، زي محاضرات واجتماعات وإجازات بألوان مختلفة.",
     "en": "Categorize appointments by colour.",
+    "plain": "التصنيف بالألوان بيخلي نوع الموعد يبان من نظرة على الأسبوع.",
     "kind": "step",
     "topic": "التقويم والمواعيد والاجتماعات",
     "lesson": "o6"
@@ -18674,6 +18744,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تعمل مجموعة تقويمات: Calendar Groups > Create New Calendar Group، وتجمع فيها تقويمات الفريق.",
     "en": "Calendar Groups collect team calendars.",
+    "plain": "مجموعة التقويمات بتجمع تقاويم الفريق تحت اسم واحد، فتشوفهم مع بعض.",
     "kind": "step",
     "topic": "التقويم والمواعيد والاجتماعات",
     "lesson": "o6",
@@ -18682,6 +18753,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تفتح تقويم حد تاني: Open Calendar > From Address Book، وبيظهر جنب تقويمك.",
     "en": "Open Calendar > From Address Book.",
+    "plain": "تقويم الزميل بيتفتح جنب تقويمك، وده بيسهل تلاقي وقت مشترك.",
     "kind": "step",
     "topic": "التقويم والمواعيد والاجتماعات",
     "lesson": "o6",
@@ -18690,6 +18762,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو مش شايف تفاصيل تقويم زميلك، ده صلاحيات مشاركة، وبيتحدد من عنده.",
     "en": "Missing details are a sharing permission.",
+    "plain": "لو مش شايف تفاصيل تقويم حد، دي صلاحية مشاركة من عنده، مش مشكلة عندك.",
     "kind": "step",
     "topic": "التقويم والمواعيد والاجتماعات",
     "lesson": "o6"
@@ -18697,6 +18770,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تشارك تقويمك: Home > Share Calendar، وبتحدد الشخص وصلاحية العرض.",
     "en": "Share Calendar sets what others can see.",
+    "plain": "مشاركة التقويم بتحدد صلاحية العرض، فممكن تدي تفاصيل أو أوقات بس.",
     "kind": "step",
     "topic": "التقويم والمواعيد والاجتماعات",
     "lesson": "o6",
@@ -18705,6 +18779,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تبعت مواعيدك كصورة أو جدول: Home > E-mail Calendar، وبتختار المدى والتفاصيل.",
     "en": "E-mail Calendar sends a snapshot.",
+    "plain": "إرسال التقويم بالإيميل بيدي الناس جدولك كنص أو صورة، من غير صلاحية.",
     "kind": "step",
     "topic": "التقويم والمواعيد والاجتماعات",
     "lesson": "o6",
@@ -18713,6 +18788,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تصدّر التقويم: File > Save Calendar، وبيتحفظ كملف .ics.",
     "en": "File > Save Calendar exports .ics.",
+    "plain": "التصدير لملف ics بيخليك تنقل المواعيد لبرنامج تاني.",
     "kind": "step",
     "topic": "التقويم والمواعيد والاجتماعات",
     "lesson": "o6",
@@ -18721,6 +18797,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تستورد تقويم من ملف .ics: File > Open & Export > Import an iCalendar (.ics).",
     "en": "File > Open & Export > Import an iCalendar.",
+    "plain": "الاستيراد من ics بيضيف المواعيد لتقويمك، وتقدر تختار التقويم الوجهة.",
     "kind": "step",
     "topic": "التقويم والمواعيد والاجتماعات",
     "lesson": "o6",
@@ -18729,6 +18806,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تخلي الموعد متاح للكل من غير دعوة: Publish Online أو Share، حسب نوع الحساب.",
     "en": "Publishing depends on the account type.",
+    "plain": "النشر على الإنترنت بيدي رابط للمواعيد، وده مش مناسب لكل حساب.",
     "kind": "step",
     "topic": "التقويم والمواعيد والاجتماعات",
     "lesson": "o6"
@@ -18736,6 +18814,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "قبل ما تعمل اجتماع، اسأل نفسك: ينفع إيميل؟ الاجتماع بياكل وقت كل الحاضرين.",
     "en": "Ask whether an email would do instead.",
+    "plain": "قبل ما تعمل اجتماع، فكر لو ينفع إيميل، لأن الاجتماع بياكل وقت كل الحاضرين.",
     "kind": "step",
     "topic": "التقويم والمواعيد والاجتماعات",
     "lesson": "o6"
@@ -18743,6 +18822,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "خلي مدة الاجتماع 25 أو 50 دقيقة بدل 30 و60، وده بيدي مساحة تنفس بين الاجتماعات.",
     "en": "25 and 50 minute meetings leave breathing room.",
+    "plain": "مدة 25 أو 50 دقيقة بتدي مساحة تنفس، والناس بتيجي مرتاحة للاجتماع اللي بعده.",
     "kind": "step",
     "topic": "التقويم والمواعيد والاجتماعات",
     "lesson": "o6"
@@ -18750,6 +18830,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "في الدعوة، اكتب هدف الاجتماع وجدول الأعمال، عشان الناس تيجي مستعدة.",
     "en": "Put the goal and agenda in the invitation.",
+    "plain": "هدف الاجتماع في الدعوة بيخلي الناس تجهز، والاجتماع بيخلص أسرع.",
     "kind": "step",
     "topic": "التقويم والمواعيد والاجتماعات",
     "lesson": "o6"
@@ -18757,6 +18838,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو الاجتماع هيبقى أونلاين، حط رابط الاجتماع في المكان المخصص أو في نص الدعوة.",
     "en": "Put the online meeting link in the invitation.",
+    "plain": "رابط الاجتماع الأونلاين لازم يبقى واضح في الدعوة، وإلا كل واحد يدور عليه.",
     "kind": "step",
     "topic": "التقويم والمواعيد والاجتماعات",
     "lesson": "o6"
@@ -18764,6 +18846,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تعرف الناس هتوصل إمتى: في الرد بتقدر تكتب تعليق، وبيظهر للمنظّم في Tracking.",
     "en": "Responses with comments show on the Tracking tab.",
+    "plain": "التعليق في الرد بيوصل للمنظّم، فتقدر تقول إنك هتتأخر عشر دقايق.",
     "kind": "step",
     "topic": "التقويم والمواعيد والاجتماعات",
     "lesson": "o6"
@@ -18771,6 +18854,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو الموعد اتأجل، حدّثه من التقويم عشان الدعوات تتحدث تلقائياً، مش تبعت إيميل جديد.",
     "en": "Update the event so invitations refresh.",
+    "plain": "تحديث الموعد من التقويم بيبعت تحديث للكل، وده أنضف من إيميل جديد.",
     "kind": "step",
     "topic": "التقويم والمواعيد والاجتماعات",
     "lesson": "o6"
@@ -18778,6 +18862,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تعمل موعد أسبوعي ثابت: Recurrence > Weekly > كل يوم أحد، وعدد المرات أو بدون نهاية.",
     "en": "Weekly recurrence with an end date.",
+    "plain": "التكرار الأسبوعي بيعمل سلسلة، والتعديل عليها بيسألك عن النطاق.",
     "kind": "step",
     "topic": "التقويم والمواعيد والاجتماعات",
     "lesson": "o6"
@@ -18785,6 +18870,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو نسيت تحدد نهاية للتكرار، السلسلة بتفضل للأبد؛ راجع Recurrence وحدد النهاية.",
     "en": "A series without an end repeats forever.",
+    "plain": "سلسلة من غير نهاية بتفضل تتكرر، فراجعها كل فترة وحدد نهاية لو مش محتاجها.",
     "kind": "step",
     "topic": "التقويم والمواعيد والاجتماعات",
     "lesson": "o6"
@@ -18792,6 +18878,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تحذف موعد متكرر: Delete > Delete Occurrence أو Delete Series.",
     "en": "Delete one occurrence or the whole series.",
+    "plain": "حذف نسخة واحدة بيخلي باقي السلسلة، وحذف السلسلة بيشيل الكل.",
     "kind": "step",
     "topic": "التقويم والمواعيد والاجتماعات",
     "lesson": "o6"
@@ -18799,6 +18886,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو المواعيد كتير ومش لاحق، ابدأ بتقصير المدد وتقليل عدد الحاضرين.",
     "en": "Shorter meetings with fewer people.",
+    "plain": "لو المواعيد كتير، قصّر المدد وقلل الحاضرين، وده أسرع من تحاول تلحق.",
     "kind": "step",
     "topic": "التقويم والمواعيد والاجتماعات",
     "lesson": "o6"
@@ -18806,6 +18894,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "في التقويم، اللون بيساعد: اجتماعات بلون، تدريب بلون، إجازة بلون تالت.",
     "en": "Colour-code meeting types.",
+    "plain": "لون لكل نوع موعد بيخلي الأسبوع مفهوم من نظرة واحدة.",
     "kind": "step",
     "topic": "التقويم والمواعيد والاجتماعات",
     "lesson": "o6"
@@ -18813,6 +18902,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تضيف مهمة للتقويم: اسحبها من Tasks للتقويم، وبتظهر كموعد.",
     "en": "Drag a task onto the calendar.",
+    "plain": "المهمة اللي في التقويم بتاخد وقت، فمش بتفضل في قائمة بس.",
     "kind": "step",
     "topic": "التقويم والمواعيد والاجتماعات",
     "lesson": "o6"
@@ -18820,6 +18910,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "قبل ما تقبل دعوة، شوف هل فيه تعارض: أوتلوك بيعرض التعارض في نفس النافذة.",
     "en": "Outlook shows conflicts before you accept.",
+    "plain": "أوتلوك بيوريك التعارض قبل القبول، فمتقبلش على العمياني.",
     "kind": "step",
     "topic": "التقويم والمواعيد والاجتماعات",
     "lesson": "o6"
@@ -18827,6 +18918,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو قبلت دعوة بالغلط، افتحها واختار Decline، وده بيبلّغ المنظّم.",
     "en": "Decline notifies the organiser.",
+    "plain": "لو قبلت بالغلط، الرفض بيبلّغ المنظّم وبيشيل الموعد من تقويمك.",
     "kind": "step",
     "topic": "التقويم والمواعيد والاجتماعات",
     "lesson": "o6"
@@ -18834,6 +18926,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تعمل موعد من رسالة: اسحب الرسالة لتبويب التقويم، وبيتحول لموعد فيه نصها.",
     "en": "Drag an email to Calendar.",
+    "plain": "سحب رسالة للتقويم بيعمل موعد فيه نصها، وده بيفيد لو الرسالة فيها تفاصيل اجتماع.",
     "kind": "step",
     "topic": "التقويم والمواعيد والاجتماعات",
     "lesson": "o6"
@@ -18841,6 +18934,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو بتشتغل مع فريق في بلد تاني، فعّل الساعة التانية واكتب المواعيد بالتوقيت المحلي للطرفين.",
     "en": "Show a second time zone and state both times.",
+    "plain": "الساعة التانية بتوريك توقيت الطرف التاني، فمش بتحسب الفرق في دماغك.",
     "kind": "step",
     "topic": "التقويم والمواعيد والاجتماعات",
     "lesson": "o6"
@@ -18850,6 +18944,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "وحدة People (Ctrl+4) فيها جهات الاتصال ومجموعاتها.",
     "en": "Ctrl+4 opens People.",
+    "plain": "Ctrl+4 بينقلك للأشخاص، وده أسرع من تدور في القوايم.",
     "kind": "step",
     "topic": "الأشخاص والمهام",
     "lesson": "o7",
@@ -18858,6 +18953,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تضيف جهة اتصال: Ctrl+Shift+C، واكتب الاسم والإيميل والتليفون.",
     "en": "Ctrl+Shift+C adds a contact.",
+    "plain": "جهة الاتصال بتتضاف ببياناتها، وبعدها بتظهر في الإكمال التلقائي للعناوين.",
     "kind": "step",
     "topic": "الأشخاص والمهام",
     "lesson": "o7",
@@ -18866,6 +18962,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تضيف مرسل رسالة لجهات الاتصال: كليك يمين على اسمه > Add to Outlook Contacts.",
     "en": "Right-click the sender > Add to Outlook Contacts.",
+    "plain": "إضافة المرسل لجهات الاتصال بتخلي اسمه يظهر في الرسايل الجاية، فمش بتنساه.",
     "kind": "step",
     "topic": "الأشخاص والمهام",
     "lesson": "o7",
@@ -18874,6 +18971,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "جهة الاتصال فيها حقول كتير: الاسم الأول والأخير، الشركة، الوظيفة، التليفون، والعنوان.",
     "en": "A contact holds name, company, phones, address, notes.",
+    "plain": "الحقول الكاملة بتخلي جهة الاتصال مفيدة بعدين، مش اسم وإيميل بس.",
     "kind": "step",
     "topic": "الأشخاص والمهام",
     "lesson": "o7"
@@ -18881,6 +18979,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "خانة Notes مفيدة تسجل فيها أي معلومة عن الشخص، زي إنه بيفضل الاتصال بعد الضهر.",
     "en": "Notes hold the small facts you would otherwise forget.",
+    "plain": "الملاحظات في جهة الاتصال بتفكرك بأي حاجة مهمة عن الشخص قبل ما تكلمه.",
     "kind": "step",
     "topic": "الأشخاص والمهام",
     "lesson": "o7"
@@ -18888,6 +18987,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تضيف صورة لجهة اتصال: دبل كليك على الصورة > Add Picture.",
     "en": "Add Picture on the contact card.",
+    "plain": "الصورة بتخليك تفتكر الشخص، وده بيفيد لو بتتعامل مع ناس كتير.",
     "kind": "step",
     "topic": "الأشخاص والمهام",
     "lesson": "o7"
@@ -18895,6 +18995,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Contact Card بتظهر لما تحط الماوس على الاسم في رسالة، وفيها الإيميل والتليفون بسرعة.",
     "en": "The contact card appears on hover.",
+    "plain": "بطاقة الاتصال بتظهر بسرعة من غير ما تفتح جهة الاتصال كاملة.",
     "kind": "step",
     "topic": "الأشخاص والمهام",
     "lesson": "o7"
@@ -18902,6 +19003,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تعمل مجموعة: Ctrl+Shift+L، وسمّيها زي team_alhayat، وبعدها Add Members.",
     "en": "Ctrl+Shift+L makes a contact group.",
+    "plain": "المجموعة بتتجمع باسم واضح، وبتتحدث لما الأعضاء يتغيروا.",
     "kind": "step",
     "topic": "الأشخاص والمهام",
     "lesson": "o7",
@@ -18910,6 +19012,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "المجموعة بتوفر وقت، لكن لو حد فيها اتغير لازم تعدّلها، مش تعتمد على الذاكرة.",
     "en": "Update the group when a member changes.",
+    "plain": "المجموعة القديمة ممكن يبقى فيها ناس مش المفروض، فراجعها قبل أي إرسال جماعي.",
     "kind": "step",
     "topic": "الأشخاص والمهام",
     "lesson": "o7"
@@ -18917,6 +19020,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "في الرسالة، اضغط السهم جنب اسم المجموعة واختار Expand عشان تشوف الأعضاء وتتأكد.",
     "en": "Expand shows the members before you send.",
+    "plain": "Expand بيوريك الأعضاء الحقيقيين، فمش بتبعت لمجموعة مش متأكد منها.",
     "kind": "step",
     "topic": "الأشخاص والمهام",
     "lesson": "o7"
@@ -18924,6 +19028,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تصنّف جهات الاتصال: Categorize، زي موردين وطلبة وزملاء.",
     "en": "Categorize contacts by relationship.",
+    "plain": "تصنيف جهات الاتصال بيسهل تلاقي الموردين أو الطلبة لما تحتاجهم.",
     "kind": "step",
     "topic": "الأشخاص والمهام",
     "lesson": "o7",
@@ -18932,6 +19037,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تلاقي حد بسرعة: اكتب حرفين في خانة البحث في People.",
     "en": "The People search box finds by name.",
+    "plain": "البحث بحرفين بيلاقي الاسم بسرعة، وده أسرع من تنزل في القايمة.",
     "kind": "step",
     "topic": "الأشخاص والمهام",
     "lesson": "o7"
@@ -18939,6 +19045,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تشوف جهات الاتصال في قائمة: View > List View، وبتفرز بالأعمدة.",
     "en": "View > List View sorts by column.",
+    "plain": "عرض القائمة بيفرز بالأعمدة، فتقدر ترتب بالشركة أو الاسم.",
     "kind": "step",
     "topic": "الأشخاص والمهام",
     "lesson": "o7",
@@ -18947,6 +19054,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Address Book (Ctrl+Shift+B) بيوريك جهات الاتصال والجالوبال ليست بتاعة الشركة.",
     "en": "Ctrl+Shift+B opens the address book.",
+    "plain": "دفتر العناوين بيشمل جهات الاتصال والجالوبال ليست بتاعة الشركة.",
     "kind": "step",
     "topic": "الأشخاص والمهام",
     "lesson": "o7",
@@ -18955,6 +19063,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تحفظ جهة اتصال كملف: افتحها > File > Save As > vCard Files (.vcf).",
     "en": "Save a contact as .vcf.",
+    "plain": "حفظ جهة الاتصال كملف vcf بيخليك تنقلها لجهاز أو برنامج تاني.",
     "kind": "step",
     "topic": "الأشخاص والمهام",
     "lesson": "o7",
@@ -18963,6 +19072,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تبعت جهة اتصال لحد: Forward Contact، أو Insert > Outlook Item في رسالة.",
     "en": "Forward Contact sends the card.",
+    "plain": "إرسال جهة الاتصال بيوصل كملف، والمستلم يضيفها بضغطة.",
     "kind": "step",
     "topic": "الأشخاص والمهام",
     "lesson": "o7"
@@ -18970,6 +19080,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تستورد جهات اتصال من ملف CSV: File > Open & Export > Import/Export > Import from another program.",
     "en": "File > Open & Export > Import/Export.",
+    "plain": "الاستيراد من CSV بيوفر إدخال مئات الأسماء يدوي.",
     "kind": "step",
     "topic": "الأشخاص والمهام",
     "lesson": "o7",
@@ -18978,6 +19089,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "قبل الاستيراد، اربط الأعمدة صح: الاسم في Name، والإيميل في E-mail Address.",
     "en": "Map the columns before importing.",
+    "plain": "لو الأعمدة مش مربوطة صح، الأسماء بتستورد في خانة غلط، فراجع الربط.",
     "kind": "step",
     "topic": "الأشخاص والمهام",
     "lesson": "o7"
@@ -18985,6 +19097,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو عندك جهات اتصال مكررة، رتب List View بالاسم وامسح المكرر يدوي — أوتلوك مابيدمجهمش لوحده.",
     "en": "Outlook does not merge duplicates automatically.",
+    "plain": "أوتلوك مابيدمجش المكرر لوحده، فالتنظيف اليدوي ضروري بعد الاستيراد.",
     "kind": "step",
     "topic": "الأشخاص والمهام",
     "lesson": "o7"
@@ -18992,6 +19105,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تعمل دمج بريدي من جهات الاتصال: Word > Mailings > Select Recipients > Choose from Outlook Contacts.",
     "en": "Word Mailings uses Outlook contacts.",
+    "plain": "الدمج البريدي من Word بيسحب من جهات الاتصال، فتقدر تبعت لكل واحد باسمه.",
     "kind": "step",
     "topic": "الأشخاص والمهام",
     "lesson": "o7",
@@ -19000,6 +19114,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "المهام: Ctrl+Shift+K بيعمل مهمة جديدة.",
     "en": "Ctrl+Shift+K makes a task.",
+    "plain": "Ctrl+Shift+K بيفتح مهمة جديدة من أي مكان.",
     "kind": "step",
     "topic": "الأشخاص والمهام",
     "lesson": "o7",
@@ -19008,6 +19123,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "المهمة فيها: الموضوع، البداية، الاستحقاق، الحالة، النسبة المنجزة، والتنبيه.",
     "en": "A task holds subject, start, due, status, percent, reminder.",
+    "plain": "المهمة بتبقى مفيدة لما فيها تاريخ استحقاق وحالة، مش موضوع بس.",
     "kind": "step",
     "topic": "الأشخاص والمهام",
     "lesson": "o7"
@@ -19015,6 +19131,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "To-Do List بتجمع المهام والرسايل اللي عليها علامة متابعة في مكان واحد.",
     "en": "The To-Do List collects tasks and flagged mail.",
+    "plain": "قائمة المهام بتجمع المهام والرسايل المعلّمة، فمفيش حاجة بتنسى.",
     "kind": "step",
     "topic": "الأشخاص والمهام",
     "lesson": "o7",
@@ -19023,6 +19140,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تحوّل رسالة لمهمة: اسحبها لـ Tasks، وبتتحول لمهمة فيها نص الرسالة.",
     "en": "Drag a message to Tasks.",
+    "plain": "تحويل الرسالة لمهمة بيحفظ نصها، فمش محتاج تفتحها تاني.",
     "kind": "step",
     "topic": "الأشخاص والمهام",
     "lesson": "o7"
@@ -19030,6 +19148,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تعلّم مهمة كاملة: علم عليها واضغط Mark Complete، وبتختفي من القائمة النشطة.",
     "en": "Mark Complete closes the task.",
+    "plain": "تعليم المهمة كاملة بيشيلها من القائمة النشطة، فالقائمة تفضل واقعية.",
     "kind": "step",
     "topic": "الأشخاص والمهام",
     "lesson": "o7",
@@ -19038,6 +19157,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان مهمة تتكرر: Task > Recurrence، زي تقرير أسبوعي كل خميس.",
     "en": "Recurrence repeats a task.",
+    "plain": "المهمة المتكررة بتفضل تطلع في موعدها، زي تقرير كل خميس.",
     "kind": "step",
     "topic": "الأشخاص والمهام",
     "lesson": "o7",
@@ -19046,6 +19166,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تسند مهمة لزميل (في Exchange): Task > Assign Task، وبتبعتله طلب.",
     "en": "Assign Task sends a task request.",
+    "plain": "إسناد المهمة بيبعتها لزميل، والمتابعة بتبقى من عنده.",
     "kind": "step",
     "topic": "الأشخاص والمهام",
     "lesson": "o7",
@@ -19054,6 +19175,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لما تسند مهمة، مابتقدرش تعدّلها عندك بعد كده؛ بتبقى عند الشخص التاني.",
     "en": "An assigned task belongs to the assignee.",
+    "plain": "بعد الإسناد المهمة بتبقى عند الشخص التاني، فمش هتقدر تعدلها عندك.",
     "kind": "step",
     "topic": "الأشخاص والمهام",
     "lesson": "o7"
@@ -19061,6 +19183,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تتابع شغل حد: ابعتله Task Request واطلب تحديث، بدل ما تسأله كل يوم.",
     "en": "Task requests reduce status chasing.",
+    "plain": "طلب تحديث بيسأل عن الحالة، وده أسرع من مكالمة كل يوم.",
     "kind": "step",
     "topic": "الأشخاص والمهام",
     "lesson": "o7"
@@ -19068,6 +19191,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تعمل تنبيه لمهمة: Reminder، وحدد التاريخ والوقت.",
     "en": "A reminder on the task.",
+    "plain": "تنبيه المهمة بيرجعها في وقت تختاره، فمش بتعتمد على ذاكرتك.",
     "kind": "step",
     "topic": "الأشخاص والمهام",
     "lesson": "o7"
@@ -19075,6 +19199,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تصنّف المهام: Categorize، زي إداري وتدريب ومتابعة.",
     "en": "Categorize tasks.",
+    "plain": "تصنيف المهام بيساعدك ترتب الأولويات، زي إداري وتدريب.",
     "kind": "step",
     "topic": "الأشخاص والمهام",
     "lesson": "o7"
@@ -19082,6 +19207,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تشوف المهام المتأخرة: View > Overdue Tasks، أو رتب بعمود Due Date.",
     "en": "Sort by Due Date to see overdue work.",
+    "plain": "عرض المتأخرات بيوريك اللي فات ميعاده، وده أول حاجة تخلص.",
     "kind": "step",
     "topic": "الأشخاص والمهام",
     "lesson": "o7"
@@ -19089,6 +19215,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تخلي المهام ظاهرة وانت في البريد: View > To-Do Bar > Tasks.",
     "en": "View > To-Do Bar > Tasks.",
+    "plain": "شريط المهام في البريد بيخليك تشوف مهامك وانت بتقرا الرسايل.",
     "kind": "step",
     "topic": "الأشخاص والمهام",
     "lesson": "o7",
@@ -19097,6 +19224,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "To-Do Bar بيعرض كمان التقويم والرسايل المعلّمة في عمود على اليمين.",
     "en": "The To-Do Bar shows calendar and flagged mail.",
+    "plain": "شريط المهام فيه كمان التقويم والرسايل المعلّمة، فكل حاجة في عمود واحد.",
     "kind": "step",
     "topic": "الأشخاص والمهام",
     "lesson": "o7"
@@ -19104,6 +19232,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تحدد مهمة كمهمة شخصية: Private، عشان ماتظهرش لحد بيشوف تقويمك.",
     "en": "Private hides the task details.",
+    "plain": "المهمة الخاصة مش بتظهر لحد بيشوف تقويمك أو مهامك.",
     "kind": "step",
     "topic": "الأشخاص والمهام",
     "lesson": "o7"
@@ -19111,6 +19240,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو مهمة كبيرة، قسمها لمهام صغيرة بتاريخ استحقاق لكل واحدة.",
     "en": "Split big tasks into smaller dated ones.",
+    "plain": "المهمة الكبيرة بتتقسم لمهام صغيرة، لأن كل واحدة ليها تاريخ ونتيجة.",
     "kind": "step",
     "topic": "الأشخاص والمهام",
     "lesson": "o7"
@@ -19118,6 +19248,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تشوف المهام حسب الشخص: Group by > Contacts، وبتعرف كل شخص مستني إيه منك.",
     "en": "Group tasks by contact.",
+    "plain": "التجميع حسب الشخص بيوريك كل شخص مستني إيه منك.",
     "kind": "step",
     "topic": "الأشخاص والمهام",
     "lesson": "o7"
@@ -19125,6 +19256,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "خلي أسماء المهام أفعال واضحة: \"ابعت تقرير الحضور\" أفضل من \"تقرير\".",
     "en": "Start task names with a verb.",
+    "plain": "اسم المهمة بفعل واضح بيخليك تعرف تبدأ منين، ومش محتاج تفتكر.",
     "kind": "step",
     "topic": "الأشخاص والمهام",
     "lesson": "o7"
@@ -19132,6 +19264,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تمسح مهمة: علم عليها > Delete، وبتروح للمحذوفات زي الرسايل.",
     "en": "Delete moves it to Deleted Items.",
+    "plain": "مسح المهمة بيروح للمحذوفات زي الرسايل، فممكن ترجع.",
     "kind": "step",
     "topic": "الأشخاص والمهام",
     "lesson": "o7"
@@ -19139,6 +19272,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان ترجع مهمة اتمسحت: Deleted Items > Recover Deleted Items.",
     "en": "Recover Deleted Items brings it back.",
+    "plain": "استرجاع مهمة اتمسحت من المحذوفات، لو لسه في المدة.",
     "kind": "step",
     "topic": "الأشخاص والمهام",
     "lesson": "o7",
@@ -19147,6 +19281,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو بتستخدم أوتلوك على أكتر من جهاز، المهام بتتزامن مع السيرفر في حسابات Exchange.",
     "en": "Tasks sync through Exchange accounts.",
+    "plain": "المهام بتتزامن مع السيرفر في Exchange، فبتظهر على كل أجهزتك.",
     "kind": "step",
     "topic": "الأشخاص والمهام",
     "lesson": "o7"
@@ -19154,6 +19289,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "في جهات الاتصال، خانة Company مفيدة لو بتتعامل مع شركات، وتقدر تجمّع حسبها.",
     "en": "Company groups contacts by organisation.",
+    "plain": "خانة الشركة بتخليك تجمّع جهات الاتصال حسب الجهة اللي بتتعامل معاها.",
     "kind": "step",
     "topic": "الأشخاص والمهام",
     "lesson": "o7"
@@ -19161,6 +19297,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تشوف كل رسايل شخص معين: افتح جهة الاتصال > Activities، أو ابحث بإيميله.",
     "en": "Contact Activities lists the related items.",
+    "plain": "Activities في جهة الاتصال بتوريك كل الرسايل والمواعيد مع الشخص.",
     "kind": "step",
     "topic": "الأشخاص والمهام",
     "lesson": "o7"
@@ -19168,6 +19305,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تضيف رقم تليفون تاني: Phone numbers فيها Business وHome وMobile وOther.",
     "en": "Several phone fields are available.",
+    "plain": "أكتر من رقم تليفون بيفيد لو الشخص ليه رقم شغل ورقم شخصي.",
     "kind": "step",
     "topic": "الأشخاص والمهام",
     "lesson": "o7"
@@ -19175,6 +19313,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو بتستخدم جهة الاتصال على الموبايل، تأكد إنها متزامنة مع الحساب مش محفوظة على الجهاز بس.",
     "en": "Keep contacts on the account, not the device only.",
+    "plain": "لو جهة الاتصال محفوظة على الجهاز بس، مش هتلاقيها على جهاز تاني.",
     "kind": "step",
     "topic": "الأشخاص والمهام",
     "lesson": "o7"
@@ -19182,6 +19321,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "في مقابلة أو اجتماع، سجّل اسم الشخص وشركته في جهة اتصال بعد اللقاء مباشرة.",
     "en": "Record the contact right after meeting someone.",
+    "plain": "تسجيل بيانات الشخص بعد اللقاء مباشرة بيمنع نسيان التفاصيل المهمة.",
     "kind": "step",
     "topic": "الأشخاص والمهام",
     "lesson": "o7"
@@ -19189,6 +19329,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "قبل ما تبعت لمجموعة كبيرة، راجع الأعضاء: مجموعة قديمة ممكن يبقى فيها ناس مش المفروض تشوف الرسالة.",
     "en": "Review old group membership before sending.",
+    "plain": "المجموعة القديمة ممكن يبقى فيها ناس مش المفروض، فراجعها قبل أي إرسال جماعي.",
     "kind": "step",
     "topic": "الأشخاص والمهام",
     "lesson": "o7"
@@ -19196,6 +19337,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تعمل مجموعة موردين: Contact Group منفصلة، وبتحطها في Bcc لما تبعت للكل.",
     "en": "Suppliers in their own group, sent via Bcc.",
+    "plain": "مجموعة الموردين في Bcc بتحمي عناوينهم، وكلهم بيوصلهم نفس الرسالة.",
     "kind": "step",
     "topic": "الأشخاص والمهام",
     "lesson": "o7"
@@ -19203,6 +19345,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تحتفظ بسجل: خلي Notes في جهة الاتصال فيها ملخص آخر تواصل مع الشخص.",
     "en": "Keep a short contact history in Notes.",
+    "plain": "ملخص آخر تواصل في الملاحظات بيفكرك انت اتكلمت معاه امتى وعن إيه.",
     "kind": "step",
     "topic": "الأشخاص والمهام",
     "lesson": "o7"
@@ -19212,6 +19355,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "البحث السريع: Ctrl+E بيروح لخانة البحث، واكتب أي كلمة، وEnter.",
     "en": "Ctrl+E focuses the search box.",
+    "plain": "Ctrl+E بينقلك لخانة البحث في الوحدة اللي انت فيها، والنتيجة تظهر وانت بتكتب.",
     "kind": "step",
     "topic": "البحث في أوتلوك",
     "lesson": "o5",
@@ -19220,6 +19364,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "البحث بيدور في المجلد الحالي افتراضياً، فلو مش لاقي حاجة غيّر النطاق.",
     "en": "Search starts in the current folder.",
+    "plain": "البحث بيدور في المجلد الحالي، فلو مش لاقي حاجة وسّع النطاق.",
     "kind": "step",
     "topic": "البحث في أوتلوك",
     "lesson": "o5"
@@ -19227,6 +19372,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "النطاق: Search tab > Scope، واختار Current Folder أو All Folders أو All Outlook Items.",
     "en": "Scope: Current Folder, All Folders, All Outlook Items.",
+    "plain": "تغيير النطاق بيدور في كل المجلدات أو في كل عناصر أوتلوك.",
     "kind": "step",
     "topic": "البحث في أوتلوك",
     "lesson": "o5",
@@ -19235,6 +19381,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تلاقي مرفق: اكتب hasattachment:yes في خانة البحث.",
     "en": "hasattachment:yes finds attachments.",
+    "plain": "hasattachment:yes بيلاقي الرسايل اللي فيها مرفقات، وده أسرع من تدور بعينك.",
     "kind": "step",
     "topic": "البحث في أوتلوك",
     "lesson": "o5"
@@ -19242,6 +19389,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تدور على مرسل: from:ahmed@example.com أو from:Ahmed.",
     "en": "from: filters by sender.",
+    "plain": "from: بيدور على المرسل، وتقدر تكتب جزء من الاسم أو الإيميل كامل.",
     "kind": "step",
     "topic": "البحث في أوتلوك",
     "lesson": "o5"
@@ -19249,6 +19397,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تدور على مستلم: to:ahmed@example.com.",
     "en": "to: filters by recipient.",
+    "plain": "to: بيدور على المستلم، وده بيفيد لو بتدور على رسايل بعتها لشخص.",
     "kind": "step",
     "topic": "البحث في أوتلوك",
     "lesson": "o5"
@@ -19256,6 +19405,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تدور في الموضوع بس: subject:فاتورة.",
     "en": "subject: searches the subject only.",
+    "plain": "subject: بيدور في الموضوع بس، فبيلاقي الرسالة أسرع من البحث في النص كله.",
     "kind": "step",
     "topic": "البحث في أوتلوك",
     "lesson": "o5"
@@ -19263,6 +19413,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تدور في نص الرسالة: body:\"كلمة محددة\".",
     "en": "body: searches the message text.",
+    "plain": "body: بيدور في نص الرسالة، وحط الكلمة بين علامتي تنصيص لو فيها أكتر من كلمة.",
     "kind": "step",
     "topic": "البحث في أوتلوك",
     "lesson": "o5"
@@ -19270,6 +19421,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تدور في فترة: received:>=01/05/2026، أو received:this week.",
     "en": "received:>=01/05/2026 filters by date.",
+    "plain": "received: بيدور في تاريخ الوصول، وتقدر تكتب تاريخ أو this week.",
     "kind": "step",
     "topic": "البحث في أوتلوك",
     "lesson": "o5"
