@@ -3323,14 +3323,14 @@ jobs:
         if: steps.queue.outputs.newest == 'no' || env.ALREADY_COVERED == '1'
         run: |
           set -euo pipefail
-          reason="a newer generation superseded this one, so this run published nothing new"
+          reason="a newer generation is already queued, so this run publishes and stands down and the newest generation's run measures the site"
           if [ "${ALREADY_COVERED:-0}" = "1" ]; then reason="this run did not deploy, so there was nothing of its own to read back"; fi
-          echo "::warning title=The read-back did not run::The live page and feeds were not read back: $reason. The newest generation's run is the one that measures them. This run is green for the generation it published, and it measured no route."
+          echo "::warning title=The read-back did not run::The live page and feeds were not read back: $reason. This run's green says the generation it published reached the project; it measured no route."
           {
             echo "### The read-back did not run"
             echo ""
             echo "The live page and feeds were not read back, because $reason."
-            echo "This run's green says the generation published. It says nothing about what the site answers -"
+            echo "This run's green says the generation it published reached the project. It says nothing about what the site answers -"
             echo "the newest generation's run is the one that measures that."
           } >> "$GITHUB_STEP_SUMMARY"
 
