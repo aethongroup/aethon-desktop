@@ -144,7 +144,13 @@ jobs:
           elif [ "$rel" != 0 ]; then
             echo "COULD-NOT-RUN: could not read whether $TAG exists, so nothing was created and nothing was uploaded"; exit 3
           fi
-          gh release upload "$TAG" "LUCID-${VERSION}-release.apk" "LUCID-${VERSION}-release.apk.sha256" --repo ${{ github.repository }} --clobber
+          # THE ASSET PUBLISHER, NOT gh release upload --clobber. A clobbering upload replaces the bytes under a
+          # tag that may already have served a different file - the shape recorded in the feed's own log for
+          # hub-v1.1.20, where an APK moved from 3,102,328 to 3,102,913 bytes under a tag that already existed.
+          # tools/release/publish-release-asset.sh allows an identical retry, replaces freely on a draft, and
+          # refuses changed bytes on a published release, so a second dispatch of this workflow cannot move what
+          # a person has already downloaded.
+          bash tools/release/publish-release-asset.sh "$TAG" "LUCID-${VERSION}-release.apk" "LUCID-${VERSION}-release.apk.sha256"
       - name: Say what the release carries, so a draft that is short says so on itself
         shell: bash
         env:
