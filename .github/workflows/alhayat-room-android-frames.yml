@@ -269,6 +269,24 @@ jobs:
             sleep 2
             ensure_app
             adb exec-out screencap -p > frames/5-rooms-night.png
+            # THE COPY CONTROL, TAPPED AND READ BACK. A toast that says "copied" proves nothing, so the app writes the
+            # clipboard, reads it back through the same ClipboardManager and logs one line: copy-verify: wrote=N
+            # read=N same=true|false. This taps the control by its own label and then asserts on that line - a build
+            # whose copy button does not copy fails here instead of shipping a button nobody proved.
+            adb logcat -c >/dev/null 2>&1 || true
+            python3 tools/android/tap-text.py "الكود" || python3 tools/android/tap-text.py "Code" || echo "note: no code entry on this screen - the frame beside this line shows what was"
+            sleep 8
+            python3 tools/android/tap-text.py "نسخ" || python3 tools/android/tap-text.py "Copy" || echo "note: no copy control on the code screen - the frame beside this line shows what was"
+            sleep 3
+            adb exec-out screencap -p > frames/6-code-copy.png
+            copyline=$(timeout 30 adb logcat -d -s AlHayat:I 2>/dev/null | grep 'copy-verify' | tail -1 || true)
+            echo "copy-verify line: ${copyline:-none}"
+            printf '%s\n' "${copyline:-none}" > frames/copy-verify.txt
+            case "$copyline" in
+              *same=true*) echo "PASS: the clipboard holds exactly the file the code screen was showing" ;;
+              "") echo "::error::FAIL: tapping the copy control produced no copy-verify line, so nothing was proved about the clipboard"; exit 1 ;;
+              *) echo "::error::FAIL: the clipboard did not hold what was written - $copyline"; exit 1 ;;
+            esac
             ls -l frames
             # what the app itself says happened, so the frames have a log beside them
             timeout 60 adb logcat -d -s AlHayatRoomUpdate:* | tail -20 || true
