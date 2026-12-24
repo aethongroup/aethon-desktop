@@ -180,6 +180,16 @@ async function secondRendering(text, code) {
   } catch { return null; }
 }
 let rateRetried = false;
+/* THE THREE STATES OF A CELL THIS RUN TOUCHED, counted in one place so the line and the test cannot disagree:
+   judged-agreeing (a second reader confirmed the meaning), judged-wrong (the readers disagreed, the cell kept its
+   English), unjudged (a short label no reading could settle). Pure, so the suite can hold it. */
+export function judgeCounts(agreements, shortLabels, kept) {
+  const agreed = Array.isArray(agreements) ? agreements.length : 0;
+  const judgedWrong = (kept || []).filter((k) => k && /^two readers disagree/.test(k.why || '')).length;
+  const unjudged = Math.max(0, (shortLabels || 0) - agreed);
+  return { agreed, judgedWrong, unjudged };
+}
+
 function admit(source, out, back, rejected) {
   if (rejected || out == null || String(out).trim() === '') return { state: 'refused' };
   const v = proofVerdict(source, 'x', { out }, back ? { out: back } : null);
@@ -330,6 +340,9 @@ if ((IS_PROGRAM && WANTS_SELF_TEST)) {
     ok(doc.origin.old === 'authored', 'a mark that was already there is never overwritten');
   }
 
+  ok(judgeCounts([[1,2,3],[4,5,6]], 5, [{ why: 'two readers disagree: m2m "a" / instruct "b"' }]).unjudged === 3, 'a short label nobody judged is counted unjudged, not passed');
+  ok(judgeCounts([[1,2,3]], 1, []).unjudged === 0 && judgeCounts([[1,2,3]], 1, []).agreed === 1, 'a short label the second reader confirmed is judged-agreeing');
+  ok(judgeCounts([], 2, [{ why: 'two readers disagree: m2m "a" / instruct "nothing"' }]).judgedWrong === 1, 'a disagreement is counted judged-wrong');
   /* The door itself: a cell that cannot be right alone is not in the batch, and a sentence is. */
   const srcList = ['{n} chats', '{n} files', 'Model', '0 tokens', '1 tokens', 'chats.one', 'chats.other'];
   const ru = splitFillable(srcList, srcList, 'ru');
@@ -1198,7 +1211,16 @@ process.stdout.write((guard.stdout || '').split('\n').slice(-1)[0] + '\n');
   /* The reasons, counted and shown. A kept cell with no reason was the one thing this line could not say. */
   const why = {};
   for (const k of kept) { const w = (k && k.why) || 'no reason recorded'; why[w] = (why[w] || 0) + 1; }
-  console.log(`${code}: filled ${filled}, short-label ${slp.length}, kept English ${kept.length}`
+  /* THREE STATES, NOT TWO, AND THE THIRD IS NAMED. A short label cannot be proved by a back-translation, so the
+     prover skips it; a skip used to be reported as "short-label", which reads as a clean cell beside a proven one.
+     Measured 2026-12-24: a two-word source passed on a wrong two-word answer and nothing in the count said so. The
+     line now separates the three: judged and agreeing (a second reader confirmed the meaning), judged and wrong
+     (the readers disagreed and the cell was kept English), and unjudged (no reading was possible - a short label on
+     a route with no independent second reader). Unjudged is neither a pass nor a failure: it is a cell nobody has
+     judged, and it is counted so the number cannot look clean while it is not. */
+  const { agreed, judgedWrong, unjudged } = judgeCounts(log.agreements && log.agreements[code], slp.length, kept);
+  console.log(`${code}: filled ${filled} (judged-agreeing ${agreed}, unjudged ${unjudged}), kept English ${kept.length}`
+    + (judgedWrong ? ' (of which judged-wrong ' + judgedWrong + ')' : '')
     + (kept.length ? ' -> ' + Object.entries(why).sort((a, b) => b[1] - a[1]).map(([w, n]) => n + ' x ' + w).join('; ') : ''));
 }
 fs.writeFileSync(`/tmp/filllog-${name.replace(/\W/g, '')}.json`, JSON.stringify(log, null, 1));
