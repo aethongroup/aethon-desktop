@@ -177,14 +177,14 @@ globalThis.caches.default.match = async (key) => {
 // The document answers per-platform too, so the first assertion is that it is used rather than walked.
 r = await call('https://dl.example.invalid/version/cortex/android');
 ok(r.status === 200 && r.body && r.body.version === '5.85.0', 'per-platform answers from the document (got ' + r.status + ', ' + (r.body && r.body.version) + ')');
-// When the document does not carry the row the route falls back to the walk, and the walk finds the
-// release on the feed, so it still answers. The property that a refused lookup is never a 200 belongs to
-// the walk and is held by tests/dl-refusal.mjs and tests/dl-version-from-document.mjs; asserting it here
-// would mean stubbing a feed that cannot resolve the platform, which is a different test's job.
+// When the document does not carry the row the route records the miss. Since 2026-12-24 it does not walk
+// the release list inside a request (worker.js documentMiss): the walk belongs to the job that writes the
+// document. The property that a refused lookup is never a 200 belongs to the routes that still read the
+// feed, and is held by tests/dl-refusal.mjs.
 docMode = 'nodoc';
 store.clear();
 r = await call('https://dl.example.invalid/version/cortex/android');
-ok(r.status === 200 && r.body && r.body.version === '5.85.0', 'a document without the row falls back to the walk and still answers (got ' + r.status + ', ' + (r.body && r.body.version) + ')');
+ok(r.status === 404 && r.body && r.body.error === 'document_missing', 'a document without the row records the miss instead of walking (got ' + r.status + ', ' + (r.body && r.body.error) + ')');
 
 fs.unlinkSync(tmp);
 if (harnessGaps.size) {

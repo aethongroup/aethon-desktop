@@ -104,18 +104,26 @@ const call = async (url) => {
 };
 
 // 1. A clean read that carries no Nur release is a verdict, and it must still be one.
+//
+// Since 2026-12-24 /version does not read the release feed at all - it answers from the document and
+// records a miss - so neither case below can reach the feed any more. What this file still holds is the
+// property that made it necessary: a question that was never answered is never rendered as a verdict.
+// The feed-read distinction itself now belongs to the generator, which is the only thing that reads the
+// releases, and to /sha256, which still falls back to the feed.
 mode = 'complete';
 const clean = await call('https://dl.test/version/nur/android');
-ok((clean.status === 404 || clean.status === 200) && clean.body && clean.body.error === 'no_release',
-  'a clean feed with no Nur release answers no_release (status ' + clean.status + ', error ' + (clean.body && clean.body.error) + ')');
+ok(clean.status === 404 && clean.body && clean.body.error === 'document_missing',
+  'a row the document does not carry answers a recorded miss (status ' + clean.status + ', error ' + (clean.body && clean.body.error) + ')');
+ok(clean.body && clean.body.error !== 'no_release',
+  'and never renders the product as absent when the question was not asked of the feed');
 
-// 2. The same route with a feed that could only be partly read must refuse.
+// 2. The same route with a feed that could only be partly read must not answer a verdict either.
 mode = 'partial';
 // The edge cache holds the clean read from case 1; a refused read is the thing under test, so the
 // cache is cleared rather than left to answer for a fetch that must happen.
 store.clear();
 const partial = await call('https://dl.test/version/nur/android');
-const refused = partial.status >= 500 || (partial.body && /lookup_failed|feed_unreadable/.test(String(partial.body.error)));
+const refused = partial.status >= 500 || (partial.body && /lookup_failed|feed_unreadable|document_missing/.test(String(partial.body.error)));
 ok(refused,
   'a partly-read feed refuses the route instead of answering no_release (status ' + partial.status + ', error ' + (partial.body && partial.body.error) + ')');
 
