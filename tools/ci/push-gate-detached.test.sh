@@ -43,8 +43,13 @@ await_file() { # <path> <seconds>
 }
 cases=0
 fails=0
-pass() { printf 'ok   %s\n' "$1"; cases=$((cases + 1)); }
-fail() { printf 'FAIL %s\n' "$1"; printf '%s\n' "$2" | sed 's/^/     /'; fails=$((fails + 1)); cases=$((cases + 1)); }
+# EVERY CASE SAYS HOW LONG IT TOOK. A fixture whose cost is a function of state rather than of its subject is
+# invisible until somebody adds up the numbers - measured 2026-12-24, 19 seconds here and cut off at 180 in the
+# real tree, with nothing in the log to say which case spent it.
+T0=$(date +%s)
+since() { echo "$(( $(date +%s) - T0 ))s"; }
+pass() { printf 'ok   %s [%s]\n' "$1" "$(since)"; cases=$((cases + 1)); }
+fail() { printf 'FAIL %s [%s]\n' "$1" "$(since)"; printf '%s\n' "$2" | sed 's/^/     /'; fails=$((fails + 1)); cases=$((cases + 1)); }
 
 # A lane-shaped clone whose rule runner is a stub with a stated duration. The subject is the lifetime of the
 # gate, not the rules, and a real gate would take minutes and measure something else.
@@ -64,8 +69,13 @@ lane() { # <dir> <exit code>
   # STARTED is how a case knows the gate is inside the rule run: it is written by the stub itself, so it cannot
   # appear before the gate armed its trap. SLOW exists only for the case that measures an elapsed duration, where
   # a fixed wait is safe because nothing asserts that something has NOT happened yet.
-  printf '#!/usr/bin/env bash\ncase "${1:-}" in --rules-json) echo "[]"; exit 0 ;; esac\necho "PASS  a stub rule that says what it measured"\n: > "%s/STARTED"\nif [ -f "%s/SLOW" ]; then sleep 2.5; fi\nwhile [ ! -f "%s/GO" ]; do sleep 0.1; done\nexit %s\n' \
-    "$dir" "$dir" "$dir" "$rc" > "$dir/tools/ci/pre-push-consistency.sh"
+  # IT FINISHES AT ONCE UNLESS THE CASE ASKS IT TO HOLD. The stub used to wait for a GO file in every case, which
+  # made every case pay for the ones that need a gate that has NOT finished - and a case that forgot to release it
+  # then waited out its own deadline. Measured 2026-12-24 in the real tree: this fixture ran at 19 seconds when
+  # things lined up and was cut off at 180 when one did not. A fixture whose cost is a function of state rather
+  # than of its subject reds for the wrong reason on a stranger's branch.
+  printf '#!/usr/bin/env bash\ncase "${1:-}" in --rules-json) echo "[]"; exit 0 ;; esac\necho "PASS  a stub rule that says what it measured"\n: > "%s/STARTED"\nif [ -f "%s/HOLD" ]; then while [ ! -f "%s/GO" ]; do sleep 0.1; done; fi\nif [ -f "%s/SLOW" ]; then sleep 1.2; fi\nexit %s\n' \
+    "$dir" "$dir" "$dir" "$dir" "$rc" > "$dir/tools/ci/pre-push-consistency.sh"
   printf '#!/usr/bin/env bash\nexit 1\n' > "$dir/tools/ci/gate-baseline.sh"
   chmod +x "$dir/tools/ci"/*.sh
   git init -q -b main "$dir" || return 1
@@ -80,6 +90,8 @@ lane() { # <dir> <exit code>
 # =====================================================================================================
 D="$WORK/killed"
 lane "$D" 0 || fail "case 1 setup" "the clone could not be made"
+# this case needs a gate that has NOT finished: the stub holds until GO exists
+: > "$D/HOLD"
 TREE=$(git -C "$D" rev-parse 'HEAD^{tree}')
 RECEIPT="$D/.git/gate-receipts/$TREE.json"
 # The sandbox kills the whole process group at its command limit, so that is what is simulated: a caller in its
@@ -107,7 +119,7 @@ if [ -e "$RECEIPT" ]; then
 fi
 : > "$D/GO"
 GOT=""
-await_file "$RECEIPT" 30 && GOT=1
+await_file "$RECEIPT" 10 && GOT=1
 if [ -n "$GOT" ]; then
   pass "case 2: the gate outlived the kill and wrote its receipt for the tree"
 else
@@ -128,7 +140,7 @@ else
   fail "case 3: gate --detach returns at once" "it exited $rc: $OUT"
 fi
 : > "$D/GO"
-OUT=$(cd "$D" && bash tools/ci/push.sh wait 30 2>&1); rc=$?
+OUT=$(cd "$D" && bash tools/ci/push.sh wait 10 2>&1); rc=$?
 if [ "$rc" = "0" ] && printf '%s' "$OUT" | grep -q 'has a verdict for tree'; then
   pass "case 3: wait returns 0 once the receipt exists"
 else
@@ -146,7 +158,7 @@ D="$WORK/waitfail"
 lane "$D" 1 || fail "case 4 setup" "the clone could not be made"
 OUT=$(cd "$D" && env -u GH_TOKEN bash tools/ci/push.sh gate --detach 2>&1)
 : > "$D/GO"
-OUT=$(cd "$D" && bash tools/ci/push.sh wait 30 2>&1); rc=$?
+OUT=$(cd "$D" && bash tools/ci/push.sh wait 10 2>&1); rc=$?
 if [ "$rc" = "1" ] && printf '%s' "$OUT" | grep -q 'ended without writing a receipt'; then
   pass "case 4: wait returns 1 when the gate ends without a receipt"
 else
@@ -162,6 +174,8 @@ TREE4=$(git -C "$D" rev-parse 'HEAD^{tree}')
 # =====================================================================================================
 D="$WORK/waitlong"
 lane "$D" 0 || fail "case 5 setup" "the clone could not be made"
+# this case needs a gate that has NOT finished: the stub holds until GO exists
+: > "$D/HOLD"
 OUT=$(cd "$D" && env -u GH_TOKEN bash tools/ci/push.sh gate --detach 2>&1)
 # The stub cannot finish until GO exists, so "the gate has not finished" is a fact here and not a window: this
 # is the assertion a fixed sleep could not make, and it is the one that failed under load on 2026-12-24.
@@ -178,7 +192,7 @@ TREE5=$(git -C "$D" rev-parse 'HEAD^{tree}')
 # AND THE SAME GATE REACHES ITS VERDICT ONCE IT IS LET THROUGH. Without this half, a gate that never finishes
 # would pass case 5 too, and case 5 would be satisfied by a gate that does nothing at all.
 : > "$D/GO"
-OUT=$(cd "$D" && bash tools/ci/push.sh wait 30 2>&1); rc=$?
+OUT=$(cd "$D" && bash tools/ci/push.sh wait 10 2>&1); rc=$?
 if [ "$rc" = "0" ] && printf '%s' "$OUT" | grep -q 'has a verdict for tree'; then
   pass "case 5: and the same gate reaches its verdict when it is let through"
 else
@@ -193,13 +207,15 @@ fi
 # =====================================================================================================
 D="$WORK/killedsync"
 lane "$D" 0 || fail "case 6 setup" "the clone could not be made"
+# this case needs a gate that has NOT finished: the stub holds until GO exists
+: > "$D/HOLD"
 # exec, so that $! is push.sh's own pid: a signal to a wrapping subshell never reaches the trap inside it, and
 # the case would then prove nothing about the note while looking like it did.
 ( cd "$D" && exec env -u GH_TOKEN bash tools/ci/push.sh gate >"$WORK/sync.out" 2>&1 ) &
 SYNC=$!
 # the stub writes STARTED from inside the rule run, so by the time this returns the gate is past its trap and
 # is still running (GO does not exist). That is the fact the SIGTERM needs, and a sleep only guessed at it.
-await_file "$D/STARTED" 30
+await_file "$D/STARTED" 10
 kill -TERM "$SYNC" 2>/dev/null
 # BASH RUNS A TRAP WHEN THE FOREGROUND CHILD RETURNS, NOT WHEN THE SIGNAL ARRIVES. So the stub is released after
 # the signal: the gate's trap then writes its note. A real caller killed at its command limit has its whole
@@ -208,7 +224,7 @@ kill -TERM "$SYNC" 2>/dev/null
 wait "$SYNC" 2>/dev/null
 TREE6=$(git -C "$D" rev-parse 'HEAD^{tree}')
 NOTE="$D/.git/gate-receipts/$TREE6.killed"
-await_file "$NOTE" 30
+await_file "$NOTE" 10
 if [ -r "$NOTE" ]; then
   pass "case 6: a killed gate leaves a note beside the receipt path"
 else
@@ -239,7 +255,7 @@ fi
 # =====================================================================================================
 D="$WORK/duration"
 lane "$D" 0 || fail "case 7 setup" "the clone could not be made"
-# SLOW and GO together: the stub takes 2.5 seconds and then finishes, which is a duration this case can assert
+# SLOW and GO together: the stub takes 1.2 seconds and then finishes, which is a duration this case can assert
 # on. Nothing here asserts that something has not happened yet, so a fixed wait cannot make it flaky.
 : > "$D/SLOW"
 : > "$D/GO"
