@@ -314,9 +314,15 @@ function accountBlocked(outcomes) {
    it. That is the post-deploy walk, and nothing here pretends to replace it. */
 const TREE_ROW_FIELDS = ['version', 'tag', 'file', 'url', 'sha256'];
 
-/* One row, against what the tree must carry for the router to answer it. Pure: the digest object's text is
-   passed in, so the self-test can assert both ways without a tree on disk. */
-function treeRowProblems(product, os, row, digestText) {
+/* One row, against what the tree must carry for the router to answer it. Pure: the digest objects' text is
+   passed in, so the self-test can assert both ways without a tree on disk.
+
+   TWO OBJECTS, AND THEY MUST AGREE. The generator writes the same document at the stable key
+   (sha256/<product>/<os>.txt) and at the key that carries the digest (sha256/<product>/<os>/<digest>) while the
+   change is in flight (derive-downloads.mjs, stage A). Main's addition, 2026-12-24 09:35: two objects that both
+   exist and disagree is the one state that lets a person verify a download against the wrong hash, so agreeing
+   is asserted, not assumed from the fact that one writer produced both. */
+function treeRowProblems(product, os, row, digestText, addressedText) {
   const out = [];
   const label = `${product}/${os}`;
   for (const field of TREE_ROW_FIELDS) {
@@ -332,27 +338,43 @@ function treeRowProblems(product, os, row, digestText) {
       sentence: `the row ${label} states sha256 ${sha}, which is not a sha256 - a digest nobody can check is a claim, not a check` });
   }
   /* THE DIGEST OBJECT IS PART OF THE ROW, NOT A SEPARATE FILE. The generator writes
-     downloads/sha256/<product>/<os>.txt as "<digest>  <file>" (derive-downloads.mjs:5423), and the router serves
+     downloads/sha256/<product>/<os>.txt as "<digest>  <file>" (derive-downloads.mjs), and the router serves
      that same shape at /sha256/<product>/<os>. A row whose object is missing is a feed row promising a checksum
      path that answers nothing; a row whose object states a different digest is worse, because the person who
      checks their download gets a disagreement with a file that is fine. */
-  const objPath = `sha256/${product}/${os}.txt`;
-  if (digestText == null) {
-    out.push({ row: label, field: objPath, expected: `${objPath} in the tree`, got: 'absent',
-      sentence: `the tree carries no digest object at ${objPath} for ${label}, so /sha256/${product}/${os} answers nothing while the feed publishes a row for it` });
-  } else if (sha) {
-    const parts = String(digestText).trim().split(/\s+/).filter(Boolean);
-    const stated = (parts[0] || '').toLowerCase();
-    const named = parts.slice(1).join(' ');
-    if (stated !== sha.toLowerCase()) {
-      out.push({ row: label, field: objPath, expected: sha, got: parts[0] || 'nothing',
-        sentence: `the digest object ${objPath} states ${parts[0] || 'nothing'} while the row states ${sha} - a checksum for something other than the file being handed out` });
+  const read = (text) => {
+    if (text == null) return null;
+    const parts = String(text).trim().split(/\s+/).filter(Boolean);
+    return { stated: (parts[0] || '').toLowerCase(), named: parts.slice(1).join(' '), first: parts[0] || 'nothing' };
+  };
+  const file = row && row.file ? String(row.file) : '';
+  const checkOne = (objPath, text, what) => {
+    if (text == null) {
+      out.push({ row: label, field: objPath, expected: `${objPath} in the tree`, got: 'absent',
+        sentence: `the tree carries no ${what} at ${objPath} for ${label}, so /${objPath} answers nothing while the feed publishes a row for it` });
+      return null;
     }
-    const file = row && row.file ? String(row.file) : '';
-    if (file && named !== file) {
-      out.push({ row: label, field: objPath, expected: file, got: named || 'nothing',
-        sentence: `the digest object ${objPath} names ${named || 'no file'} while the row hands out ${file} - sha256sum -c would refuse the download it is meant to check` });
+    const r = read(text);
+    if (sha && r.stated !== sha.toLowerCase()) {
+      out.push({ row: label, field: objPath, expected: sha, got: r.first,
+        sentence: `the ${what} ${objPath} states ${r.first} while the row states ${sha} - a checksum for something other than the file being handed out` });
     }
+    if (file && r.named !== file) {
+      out.push({ row: label, field: objPath, expected: file, got: r.named || 'nothing',
+        sentence: `the ${what} ${objPath} names ${r.named || 'no file'} while the row hands out ${file} - sha256sum -c would refuse the download it is meant to check` });
+    }
+    return r;
+  };
+  const stablePath = `sha256/${product}/${os}.txt`;
+  const stable = checkOne(stablePath, digestText, 'digest object');
+  /* THE KEY THAT CARRIES THE DIGEST. Named from the row's own digest, so the path a client asks for and the
+     digest inside the document cannot be two different facts. */
+  const addressedPath = `sha256/${product}/${os}/${sha || '<digest>'}`;
+  const addressed = checkOne(addressedPath, addressedText, 'content-addressed digest object');
+  if (stable && addressed && (stable.stated !== addressed.stated || stable.named !== addressed.named)) {
+    out.push({ row: label, field: `${stablePath} vs ${addressedPath}`, expected: `${stable.stated}  ${stable.named}`,
+      got: `${addressed.stated}  ${addressed.named}`,
+      sentence: `the two digest objects for ${label} disagree: ${stablePath} says '${stable.stated}  ${stable.named}' and ${addressedPath} says '${addressed.stated}  ${addressed.named}' - a person checking their download against one of them would be checking it against a hash the other does not name` });
   }
   return out;
 }
@@ -458,18 +480,27 @@ if ((IS_PROGRAM && process.argv.includes('--self-test'))) {
     url: 'https://github.com/aethongroup/aethon-desktop/releases/download/forge-web-v5f7fd95/forge-web-v5f7fd95.zip',
     sha256: '17aca8faf2906dbcddbaf908216001673515ebf1423e62c38c935c41097eeb4f' };
   const goodObj = `${goodRow.sha256}  ${goodRow.file}\n`;
-  ok(treeRowProblems('forge', 'web', goodRow, goodObj).length === 0,
-    'a row with all five fields and a digest object that states its own digest and file passes', JSON.stringify(treeRowProblems('forge', 'web', goodRow, goodObj)));
-  ok(treeRowProblems('forge', 'web', { ...goodRow, file: '' }, goodObj).some((p) => p.field === 'file'),
+  ok(treeRowProblems('forge', 'web', goodRow, goodObj, goodObj).length === 0,
+    'a row with all five fields and two digest objects that state its own digest and file passes', JSON.stringify(treeRowProblems('forge', 'web', goodRow, goodObj, goodObj)));
+  ok(treeRowProblems('forge', 'web', { ...goodRow, file: '' }, goodObj, goodObj).some((p) => p.field === 'file'),
     'a row with no file is refused, naming the field');
-  ok(treeRowProblems('forge', 'web', { ...goodRow, sha256: '17aca8f' }, goodObj).some((p) => p.field === 'sha256' && /not a sha256/.test(p.sentence)),
+  ok(treeRowProblems('forge', 'web', { ...goodRow, sha256: '17aca8f' }, goodObj, goodObj).some((p) => p.field === 'sha256' && /not a sha256/.test(p.sentence)),
     'a truncated digest is refused as not being a sha256 at all');
-  ok(treeRowProblems('forge', 'web', goodRow, null).some((p) => /no digest object/.test(p.sentence)),
-    'a row whose digest object is missing from the tree is refused, naming the path');
-  ok(treeRowProblems('forge', 'web', goodRow, `${'f'.repeat(64)}  ${goodRow.file}\n`).some((p) => p.expected === goodRow.sha256),
+  ok(treeRowProblems('forge', 'web', goodRow, null, goodObj).some((p) => /no digest object/.test(p.sentence)),
+    'a row whose stable-key digest object is missing from the tree is refused, naming the path');
+  ok(treeRowProblems('forge', 'web', goodRow, goodObj, null).some((p) => /no content-addressed digest object/.test(p.sentence)),
+    'a row whose content-addressed object is missing is refused too - one key is not the other');
+  ok(treeRowProblems('forge', 'web', goodRow, `${'f'.repeat(64)}  ${goodRow.file}\n`, goodObj).some((p) => p.expected === goodRow.sha256),
     'a digest object stating a different digest is refused, naming both digests');
-  ok(treeRowProblems('forge', 'web', goodRow, `${goodRow.sha256}  forge-web-v5f7fd96.zip\n`).some((p) => /names forge-web-v5f7fd96/.test(p.sentence)),
-    'a digest object naming a different file is refused, because sha256sum -c would then refuse the real download');
+  ok(treeRowProblems('forge', 'web', goodRow, goodObj, `${goodRow.sha256}  forge-web-v5f7fd96.zip\n`).some((p) => /names forge-web-v5f7fd96/.test(p.sentence)),
+    'a content-addressed object naming a different file is refused, because sha256sum -c would then refuse the real download');
+  /* THE TWO OBJECTS MUST AGREE, which is the case main added: both present, both a sha256, and different from
+     each other. It can only be built by hand, which is exactly why it is asserted - a tree assembled by two runs
+     is the shape that produces it. */
+  const otherDigest = 'a'.repeat(64);
+  const disagree = treeRowProblems('forge', 'web', { ...goodRow, sha256: otherDigest }, goodObj, `${otherDigest}  ${goodRow.file}\n`);
+  ok(disagree.some((p) => /the two digest objects for forge\/web disagree/.test(p.sentence)),
+    'two objects that both exist and disagree are refused, naming both documents', JSON.stringify(disagree.map((p) => p.sentence)));
   const treePage = '<h2>FORGE</h2><h2>EON</h2>';
   ok(pageCoverageProblems(treePage, ['FORGE', 'EON'], {}, {}).problems.length === 0, 'a page carrying every expected product passes');
   ok(pageCoverageProblems(treePage, ['FORGE', 'PRISM'], { PRISM: 'prism' }, { prism: { count: 2 } }).problems.some((s) => /no row for PRISM/.test(s)),
@@ -564,12 +595,13 @@ if (IS_PROGRAM && process.argv.includes('--tree')) {
   for (const [prod, body] of Object.entries(treeRows)) {
     for (const [os, row] of Object.entries(body.rows)) {
       const digestText = fromTree(`sha256/${prod}/${os}.txt`);
-      problems.push(...treeRowProblems(prod, os, row, digestText));
+      const addressedText = row && row.sha256 ? fromTree(`sha256/${prod}/${os}/${row.sha256}`) : null;
+      problems.push(...treeRowProblems(prod, os, row, digestText, addressedText));
     }
   }
   for (const p of problems) console.log(`FAIL ${p.row}: ${p.sentence}`);
   if (!problems.length) {
-    console.log(`OK: every one of the ${totalRows} build row(s) in this generation carries version, tag, file, url and sha256, its digest object states that row's own digest and file, and the page carries a row for each of the ${treeExpected.labels.length} product(s) the feed carries - so the router, reading this feed once it is live, has a row it can answer for every product on it`);
+    console.log(`OK: every one of the ${totalRows} build row(s) in this generation carries version, tag, file, url and sha256, its digest object states that row's own digest and file at both keys - the stable one and the one that carries the digest - the two agree with each other, and the page carries a row for each of the ${treeExpected.labels.length} product(s) the feed carries - so the router, reading this feed once it is live, has a row it can answer for every product on it`);
     console.log('NOT MEASURED HERE: whether the router, reading this feed once it is live, agrees with it. That is the post-deploy walk, and it is the only place it can be asked.');
     process.exit(0);
   }
