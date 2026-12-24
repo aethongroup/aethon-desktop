@@ -7441,165 +7441,205 @@ window.CONTENT_ITEMS = {
    },
    {
     "ar": "(القالب) بيتحدث من مكان واحد.",
-    "en": "The template is updated in one place."
+    "en": "The template is updated in one place.",
+    "plain": "القالب بيتحدث من مكان واحد، فكل العروض الجديدة بتاخد التعديل لوحدها.",
    },
    {
     "ar": "(الألوان) في القالب بتتوافق مع هوية المركز.",
-    "en": "The template's colours follow the centre's identity."
+    "en": "The template's colours follow the centre's identity.",
+    "plain": "ألوان القالب بتتوافق مع هوية المركز، فمش كل عرض بيلونه على مزاجه.",
    },
    {
     "ar": "(الخطوط) في القالب بتكون متاحة على أجهزة المركز.",
-    "en": "The template's fonts are available on the centre's machines."
+    "en": "The template's fonts are available on the centre's machines.",
+    "plain": "الخطوط في القالب بتكون موجودة على أجهزة المركز، فالشكل مبيتغيرش.",
    },
    {
     "ar": "(الشعار) في القالب في مكان ثابت.",
-    "en": "The logo sits in a fixed place in the template."
+    "en": "The logo sits in a fixed place in the template.",
+    "plain": "الشعار في القالب في مكان ثابت، فبيظهر في نفس المكان في كل عرض.",
    },
    {
     "ar": "(الغلاف) في القالب جاهز للتعبئة.",
-    "en": "The cover in the template is ready to fill in."
+    "en": "The cover in the template is ready to fill in.",
+    "plain": "الغلاف في القالب جاهز للتعبئة، فمش بتضيع وقت في تصميمه كل مرة.",
    },
    {
     "ar": "(الطباعة) بالأبيض والأسود بتغير التباين.",
-    "en": "Black and white printing changes the contrast."
+    "en": "Black and white printing changes the contrast.",
+    "plain": "الطباعة بالأبيض والأسود بتغير التباين، فالألوان القريبة بتلخبط.",
    },
    {
     "ar": "(الطباعة) التجريبية بتكشف المشاكل.",
-    "en": "A trial print exposes the problems."
+    "en": "A trial print exposes the problems.",
+    "plain": "الطباعة التجريبية بتكشف المشاكل قبل ما تطبع النسخة الكبيرة.",
    },
    {
     "ar": "(الورق) اللامع بيصعب القراءة في القاعة.",
-    "en": "Glossy paper is harder to read in a room."
+    "en": "Glossy paper is harder to read in a room.",
+    "plain": "الورق اللامع بيعكس الضوء في القاعة، والقراءة بتبقى صعبة.",
    },
    {
     "ar": "(النسخ) الورقية بتتوزع قبل العرض لو مطلوبة.",
-    "en": "Paper copies go out before the talk when asked for."
+    "en": "Paper copies go out before the talk when asked for.",
+    "plain": "النسخ الورقية بتتوزع قبل العرض لو مطلوبة، مش في آخره.",
    },
    {
     "ar": "(الشاشة) بتتجرب على البروجكتور الحقيقي.",
-    "en": "The display is tested on the real projector."
+    "en": "The display is tested on the real projector.",
+    "plain": "جرب الشاشة على البروجكتور الحقيقي، لأن الألوان على شاشتك مختلفة.",
    },
    {
     "ar": "(الإضاءة) في القاعة بتأثر على الألوان.",
-    "en": "The room's lighting affects the colours."
+    "en": "The room's lighting affects the colours.",
+    "plain": "إضاءة القاعة بتأثر على الألوان، فالأخضر ممكن يبان أصفر على البروجكتور.",
    },
    {
     "ar": "(الستائر) بتتظبط لو البروجكتور ضعيف.",
-    "en": "Blinds are set when the projector is weak."
+    "en": "Blinds are set when the projector is weak.",
+    "plain": "لو البروجكتور ضعيف، ظبط الستائر عشان الصورة تبان.",
    },
    {
     "ar": "(الصوت) بيتجرب على مكبر القاعة.",
-    "en": "The sound is tested on the room's speaker."
+    "en": "The sound is tested on the room's speaker.",
+    "plain": "الصوت بيتجرب على مكبر القاعة، لأن مستوى اللابتوب مش هو.",
    },
    {
     "ar": "(الميكروفون) بيتجرب قبل البدء.",
-    "en": "The microphone is tested before starting."
+    "en": "The microphone is tested before starting.",
+    "plain": "الميكروفون بيتجرب قبل البدء، لأن أعطاله بتظهر في أول جملة.",
    },
    {
     "ar": "(الريموت) بيتجرب مع الشاشة.",
-    "en": "The clicker is tested with the display."
+    "en": "The clicker is tested with the display.",
+    "plain": "الريموت بيتجرب مع الشاشة، لأنه أحياناً بيتأخر في النقل.",
    },
    {
     "ar": "(الوقت) بيتظبط على الحائط أو الموبايل.",
-    "en": "The clock is set on the wall or the phone."
+    "en": "The clock is set on the wall or the phone.",
+    "plain": "حط ساعة قدامك على الحائط أو الموبايل، عشان تعرف انت فين من الوقت.",
    },
    {
     "ar": "(البداية) بتحدد التوقع في أول دقيقة.",
-    "en": "The first minute sets the expectation."
+    "en": "The first minute sets the expectation.",
+    "plain": "أول دقيقة بتحدد توقع الجمهور، فابدأ بالفكرة مش بالتعريف بنفسك.",
    },
    {
     "ar": "(النهاية) بتلخص وتشكر.",
-    "en": "The end sums up and thanks."
+    "en": "The end sums up and thanks.",
+    "plain": "النهاية بتلخص وتشكر، وبتقفل العرض على حاجة مفهومة.",
    },
    {
     "ar": "(الأسئلة) بتاخد وقتها في الخطة.",
-    "en": "Questions get their time in the plan."
+    "en": "Questions get their time in the plan.",
+    "plain": "الأسئلة بتاخد وقت في الخطة، فمتحسبهاش زيادة على الوقت.",
    },
    {
     "ar": "(الخروج) بعد الوقت المحدد بيعمل مشكلة، فالوقت بيتظبط.",
-    "en": "Running over creates problems, so the time is held."
+    "en": "Running over creates problems, so the time is held.",
+    "plain": "الخروج بعد الوقت المحدد بيعمل مشكلة للقاعة واللي بعدك، فالوقت بيتظبط.",
    },
    {
     "ar": "(الملف) بيتقفل بعد العرض وقبل الخروج.",
-    "en": "The file closes after the talk, before leaving."
+    "en": "The file closes after the talk, before leaving.",
+    "plain": "بعد العرض اقفل الملف قبل ما تفصل الفلاشة، عشان مفيش كتابة ناقصة.",
    },
    {
     "ar": "(الفلاشة) بتتشال بعد النسخ.",
-    "en": "The stick comes out after copying."
+    "en": "The stick comes out after copying.",
+    "plain": "الفلاشة بتتشال بعد ما تتأكد إن النسخ خلص، وإلا الملف بيتلف.",
    },
    {
     "ar": "(الجهاز) بيتقفل بأمان.",
-    "en": "The machine shuts down properly."
+    "en": "The machine shuts down properly.",
+    "plain": "الجهاز بيتقفل بأمان، مش بالسحب من الكهرباء.",
    },
    {
     "ar": "(النسخة) على السحابة بتتزامن قبل الخروج.",
-    "en": "The cloud copy syncs before leaving."
+    "en": "The cloud copy syncs before leaving.",
+    "plain": "النسخة على السحابة بتتزامن قبل الخروج، فالشغل محفوظ في مكانين.",
    },
    {
     "ar": "(الأرشيف) بيحفظ نسخة نهائية.",
-    "en": "The archive keeps a final copy."
+    "en": "The archive keeps a final copy.",
+    "plain": "الأرشيف بيحفظ نسخة نهائية من العرض، فترجع لها في أي وقت.",
    },
    {
     "ar": "(الملاحظات) من العرض بتتكتب في نفس اليوم.",
-    "en": "Notes from the talk are written the same day."
+    "en": "Notes from the talk are written the same day.",
+    "plain": "ملاحظات العرض بتتكتب في نفس اليوم، لأن بعد يوم بتنسى التفاصيل.",
    },
    {
     "ar": "(التحسين) في العرض الجاي بيبدأ من الملاحظات.",
-    "en": "The next version improves from those notes."
+    "en": "The next version improves from those notes.",
+    "plain": "التحسين في العرض الجاي بيبدأ من الملاحظات، مش من الصفر.",
    },
    {
     "ar": "(التدريب) المستمر بيخلي العرض أقوى.",
-    "en": "Repeated rehearsal makes the talk stronger."
+    "en": "Repeated rehearsal makes the talk stronger.",
+    "plain": "التدريب المستمر بيخلي العرض أقوى، لأن كل مرة بتكشف حاجة.",
    },
    {
     "ar": "(الجمهور) بيتظبط على مستواه مش على مستواك.",
-    "en": "The talk is pitched at the room, not at you."
+    "en": "The talk is pitched at the room, not at you.",
+    "plain": "ظبط الشرح على مستوى الجمهور مش على مستواك، وإلا نص الكلام بيضيع.",
    },
    {
     "ar": "(المثال) العملي بيوصل أسرع من الشرح النظري.",
-    "en": "A worked example lands faster than theory."
+    "en": "A worked example lands faster than theory.",
+    "plain": "المثال العملي بيوصل أسرع من الشرح النظري، والناس بتفتكره.",
    },
    {
     "ar": "(السؤال) للجمهور بيفتح انتباههم.",
-    "en": "A question to the room wakes them up."
+    "en": "A question to the room wakes them up.",
+    "plain": "سؤال للجمهور بيفتح انتباههم، خصوصاً بعد عشر دقايق كلام.",
    },
    {
     "ar": "(القصة) القصيرة بتثبت الفكرة.",
-    "en": "A short story fixes the idea."
+    "en": "A short story fixes the idea.",
+    "plain": "قصة قصيرة بتثبت الفكرة، وبتخلي الناس تفتكرها بعد العرض.",
    },
    {
     "ar": "(التكرار) للنقطة المهمة بيساعد الحفظ.",
-    "en": "Repeating the key point helps memory."
+    "en": "Repeating the key point helps memory.",
+    "plain": "تكرار النقطة المهمة بيساعد الحفظ، بشرط تكون مرة أو مرتين مش عشر.",
    },
    {
     "ar": "(الخلاصة) بتتكرر في النهاية.",
-    "en": "The summary repeats at the end."
+    "en": "The summary repeats at the end.",
+    "plain": "الخلاصة بتتكرر في النهاية، فالناس تخرج وهي فاكرة النقاط.",
    },
    {
     "ar": "(العرض) الناجح بيبني على اللي قبله.",
-    "en": "A good talk builds on the one before."
+    "en": "A good talk builds on the one before.",
+    "plain": "كل عرض ناجح بيبني على اللي قبله، فالملاحظات بتتحول لتحسين.",
    },
    {
     "ar": "(الملاحظات) من الجمهور بتوجه العرض الجاي.",
-    "en": "The room's notes steer the next talk."
+    "en": "The room's notes steer the next talk.",
+    "plain": "ملاحظات الجمهور بتوجه العرض الجاي، لأنها بتوري إيه اللي مش واضح.",
    },
    {
     "ar": "(الملف) النهائي بيتأرشف للرجوع.",
-    "en": "The final file is archived for later."
+    "en": "The final file is archived for later.",
+    "plain": "الملف النهائي بيتأرشف للرجوع، فمش محتاج تعيد بناء العرض من الأول.",
    },
    {
     "ar": "(الأرشفة) بتحفظ الجهد لمشاريع مشابهة.",
-    "en": "The archive saves effort on similar work."
+    "en": "The archive saves effort on similar work.",
+    "plain": "الأرشفة بتحفظ الجهد لمشاريع مشابهة، فتعدل بدل ما تبدأ من جديد.",
    }
   ],
   "close": [
    {
     "ar": "(العرض) بيتقفل بعد ما تتأكد إن الملف اتحفظ على السحابة.",
-    "en": "Close the deck once the file is confirmed saved to the cloud."
+    "en": "Close the deck once the file is confirmed saved to the cloud.",
+    "plain": "قبل ما تقفل، اتأكد إن الملف اتحفظ على السحابة، وإلا التعديل الأخير بيضيع.",
    },
    {
     "ar": "(الملاحظات) المكتوبة بعد العرض بتتحول لتعديلات في النسخة الجاية.",
-    "en": "Notes written after the talk become edits in the next version."
+    "en": "Notes written after the talk become edits in the next version.",
+    "plain": "لو العرض هيتكرر، خلي نسخة في مجلد الفصل ونسخة في الأرشيف.",
    }
   ]
  },
