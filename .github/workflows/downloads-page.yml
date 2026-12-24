@@ -112,6 +112,19 @@ on:
         required: false
         default: 'false'
         type: string
+      released_from_run:
+        # Set by the ask-main job below when a release event asks for the deploy it cannot do itself. It exists
+        # so the deploy can be read back to the release that caused it: without it the deploy exists and nobody
+        # can say what asked for it.
+        description: 'Release-event run that asked for this deploy (empty means a person or a push)'
+        required: false
+        default: ''
+        type: string
+      released_tag:
+        description: 'Release tag the asking run published'
+        required: false
+        default: ''
+        type: string
       full_release_list:
         # Read every page of every release list instead of stopping where the previous generation says to.
         # The daily cron does this on its own; this input exists so a full read can be taken and served
@@ -3401,6 +3414,78 @@ jobs:
         shell: bash
         if: always()
         run: bash tools/ci/require-secret.sh --assert-guarded CF_API_TOKEN
+
+  ask-main:
+    # A release event cannot deploy, and must not: the deploy job requires github.ref == refs/heads/main, and a
+    # release run's ref is its tag. That rule stays exactly as it is - it is what stopped 51117076584 on
+    # 2026-12-22 from deploying production out of a product branch's tree. What was missing is the other half:
+    # nothing asked main to publish the row the release had just added, so a release reached the page only when
+    # the next push or the clock happened to rebuild, up to ninety minutes later, while the release-triggered
+    # run reported SUCCESS having skipped its deploy - and that green is the part that hides it. Measured
+    # 2026-12-24 on 51538407577 (alhayat-room-desktop-v1.5.169): decide success, page success, deploy skipped.
+    needs: [decide, page, deploy]
+    if: ${{ !cancelled() && github.event_name == 'release' && needs.deploy.result == 'skipped' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write
+    timeout-minutes: 5
+    steps:
+      - name: Ask main for the deploy this event may not do
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          RUN_ID: ${{ github.run_id }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          test -n "${GH_TOKEN:-}" || { echo "::error::REFUSING: secrets.RELEASE_TOKEN is empty, so the run on main cannot be asked and this release will not reach the page"; exit 1; }
+          # One arrival, not eight. A burst of releases queues behind one deploy rather than each dispatching its
+          # own: the deploy job's feed-rebuild group serialises uploads with cancel-in-progress false, and this
+          # asks only when nothing is already on its way to main.
+          inflight=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow downloads-page.yml --limit 15 \
+            --json databaseId,status,headBranch \
+            --jq '[.[] | select((.status=="queued" or .status=="in_progress" or .status=="waiting" or .status=="pending" or .status=="requested") and .headBranch=="main")] | sort_by(.databaseId) | last | select(. != null) | "\(.databaseId) \(.status)"' 2>/dev/null || true)
+          if [ -n "$inflight" ]; then
+            echo "a run on main is already ${inflight##* } (run ${inflight%% *}), and it will pick this release up; nothing was dispatched."
+            {
+              echo "### Release $TAG asks main"
+              echo
+              echo "A run on main is already ${inflight##* } (run ${inflight%% *}), so this release adds no arrival."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          gh workflow run downloads-page.yml --ref main \
+            -f released_from_run="$RUN_ID" \
+            -f released_tag="$TAG"
+          echo "release $TAG (event run $RUN_ID) asked main to deploy, because a release run may not deploy production itself"
+          {
+            echo "### Release $TAG asks main"
+            echo
+            echo "This release-event run may not deploy production (its ref is the tag). It dispatched a run on main,"
+            echo "carrying this run's id and the tag so the deploy can be read back to the release that asked for it."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  who-asked:
+    # A run dispatched by the mechanism above must say so in its own record, or the next reader finds a
+    # workflow_dispatch nobody admits to. It is its own job so no existing job's steps are touched.
+    if: ${{ inputs.released_from_run != '' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 5
+    steps:
+      - name: Say which release asked for this run
+        env:
+          FROM_RUN: ${{ inputs.released_from_run }}
+          TAG: ${{ inputs.released_tag }}
+        run: |
+          {
+            echo "### This run was asked for by a release, not by a person"
+            echo
+            echo "- release tag: $TAG"
+            echo "- release-event run: https://github.com/$GITHUB_REPOSITORY/actions/runs/$FROM_RUN"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "dispatched by the release mechanism for $TAG, asked for by run $FROM_RUN"
 
   edge:
     # A generation is not finished until the edge answers what the feed says.
