@@ -86,6 +86,12 @@ function verdict(doc, opts) {
   return escalate(page, apk, since, limit);
 }
 
+/* The request says which check made it. A fetch with no user agent arrives at the Worker as "node", a
+   bucket every node script in this repository shares, so an hour of /version traffic cannot be attributed
+   to any of them - measured 2026-12-24, "node" was the second largest bucket on the Worker host after a
+   Cloudflare address, spread over 310 distinct runner IPs. Named, it is attributable on the next reading. */
+const UA = 'aethon-check-apk-pointer/1';
+
 async function served() {
   const file = arg('served-file', '');
   if (file) {
@@ -93,7 +99,7 @@ async function served() {
     return JSON.parse(readFileSync(file, 'utf8'));
   }
   const url = arg('url', URL_DEFAULT);
-  const r = await fetch(url, { signal: AbortSignal.timeout(20000) });
+  const r = await fetch(url, { signal: AbortSignal.timeout(20000), headers: { 'user-agent': UA } });
   if (!r.ok) throw new Error('the served document answered ' + r.status);
   return r.json();
 }

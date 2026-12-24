@@ -77,7 +77,7 @@ for p in $PRODUCTS; do
   # The feed fetch itself can fail, and that is not the same fact as "this product has no Windows
   # route". A 404 is the product's answer; anything else - a timeout, a 5xx, a TLS failure - means the
   # sweep could not look, and it must never be counted as NO_FEED or as CLEAN.
-  code=$(curl -sS -m 20 -o "$T/feed-$p.json" -w '%{http_code}' "$FEED/$p/windows" 2>"$T/feed-$p.err")
+  code=$(curl -sS -m 20 -A 'aethon-installer-sweep/1' -o "$T/feed-$p.json" -w '%{http_code}' "$FEED/$p/windows" 2>"$T/feed-$p.err")
   rc=$?
   if [ $rc -ne 0 ]; then
     unmeasured=$((unmeasured+1))
@@ -97,7 +97,7 @@ for p in $PRODUCTS; do
     continue
   fi
   out="$T/$p.exe"
-  if ! curl -sSL -m 120 -o "$out" "$url" 2>"$T/$p.err"; then
+  if ! curl -sSL -m 120 -A 'aethon-installer-sweep/1' -o "$out" "$url" 2>"$T/$p.err"; then
     unmeasured=$((unmeasured+1))
     rows="$rows$(printf '%-15s %-10s %s' "COULD_NOT_FETCH" "$p" "the feed names $url and it could not be downloaded: $(tail -1 "$T/$p.err" 2>/dev/null)")"$'\n'
     continue

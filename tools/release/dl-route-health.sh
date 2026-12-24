@@ -24,7 +24,7 @@ set -uo pipefail
 probe() { # <host> <route> <platform> -> "<code> <text>"
   if [ -n "${DL_PROBE_STUB:-}" ]; then "$DL_PROBE_STUB" "$1" "$2" "$3"; return $?; fi
   local code text
-  code=$(curl -sS -m 30 -o /tmp/dl-health.out -w '%{http_code}' "https://$1.aethongroup.workers.dev/$2/$3" || echo 000)
+  code=$(curl -sS -m 30 -A 'aethon-dl-route-health/1' -o /tmp/dl-health.out -w '%{http_code}' "https://$1.aethongroup.workers.dev/$2/$3" || echo 000)
   text=$(head -c 200 /tmp/dl-health.out | tr -d '\n')
   printf '%s %s\n' "$code" "$text"
 }

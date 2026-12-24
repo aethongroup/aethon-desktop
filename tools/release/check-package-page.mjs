@@ -226,12 +226,16 @@ function verdict(input) {
   return escalate(page, inside.stamp, age.at, limit, 'from ' + inside.from, age.source);
 }
 
+/* The request says which check made it: with no user agent this arrives at the Worker as "node", which is
+   the bucket every node script here shares. */
+const UA = 'aethon-check-package-page/1';
+
 async function served() {
   const file = arg('served-file', '');
   if (file) return JSON.parse(readFileSync(file, 'utf8'));
   const url = arg('served-url', '');
   if (!url) throw new Error('no --served-url and no --served-file');
-  const r = await fetch(url, { signal: AbortSignal.timeout(20000) });
+  const r = await fetch(url, { signal: AbortSignal.timeout(20000), headers: { 'user-agent': UA } });
   if (!r.ok) throw new Error('the served document answered ' + r.status);
   return r.json();
 }

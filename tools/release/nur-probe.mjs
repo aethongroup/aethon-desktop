@@ -56,7 +56,7 @@ let answer;
 try {
   const r = await fetch(URL, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-aethon-product': 'nur-probe' },
+    headers: { 'content-type': 'application/json', 'x-aethon-product': 'nur-probe', 'user-agent': 'aethon-nur-probe/1' },
     body: JSON.stringify({ source: 'en', target: 'fa', strings: [CELL], purpose: 'background', model: MODEL, max_tokens: 120, product: 'nur-probe' })
   });
   const text = await r.text();
