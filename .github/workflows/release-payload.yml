@@ -295,6 +295,12 @@ jobs:
           VERSION="${{ inputs.version }}"
           SITE_JSON=$(curl -sS -m 30 "$SITE/version.json" 2>/tmp/site.err || true)
           SITE_BUILD=$(printf '%s' "$SITE_JSON" | jq -r '.build // empty' 2>/dev/null || true)
+          # THE TAG NAMES THE TREE THE PAYLOAD HOLDS, NOT THE ONE THE SITE SERVES. For a product packed from
+          # its run's own tree those are different by definition, and on 2026-12-24 lucide-payload-v1.10.156
+          # was tagged with v9d7134e - the 1.10.155 site's build - while holding the 1.10.156 tree, vbc94d55.
+          # A name that describes bytes it does not hold is the defect this step exists to prevent, so the
+          # tree's own id wins whenever the tree step read one.
+          if [ -n "${PACKED_BUILD:-}" ]; then echo "the tag names the packed tree's own build $PACKED_BUILD (the site's is ${SITE_BUILD:-unread})"; SITE_BUILD="$PACKED_BUILD"; fi
           test -n "$SITE_BUILD" || { echo "FAIL: $SITE/version.json did not answer a build id, so this payload's tag cannot name the tree it will hold. curl said: $(head -c 200 /tmp/site.err 2>/dev/null); the body was: $(printf '%s' "$SITE_JSON" | head -c 200)"; exit 1; }
           # A product whose namespace is a COUNTER gets the next number, not the build id. Measured
           # 2026-12-15: PRISM's format was prism-payload-{site_build}, so a payload was published as
