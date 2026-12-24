@@ -32,6 +32,19 @@ extract() {
   ' "$1"
 }
 
+# AND THE IDENTITY OF WHAT FAILED, WHICH IS NOT THE RULE'S NAME. Measured 2026-12-24: rule-fixtures failed because
+# a fixture it had just been given was failing, and the gate inherited that red from main and issued a receipt -
+# the receipt said the tree was measured. The message half of the key above cannot see it: pre-push-consistency.sh
+# prints the rule's DESCRIPTION after the colon, which is the same text on every run of every tree. So the runner
+# now prints a FAIL-AT line carrying the fixture path and the failing case, and this reads it.
+extract_ident() {
+  awk '
+    /^FAIL-AT  / { line=substr($0,10); i=index(line,"  "); if (i>0) { name=substr(line,1,i-1); ident=substr(line,i+2) } else { name=line; ident="" }
+                   gsub(/^[ \t]+|[ \t]+$/,"",name); gsub(/^[ \t]+|[ \t]+$/,"",ident)
+                   if (name != "" && ident != "") print name "\t" ident }
+  ' "$1"
+}
+
 if [ "$MODE" = '--record' ]; then
   # ONLY A FULL CHECKOUT MAY RECORD THE BASELINE. A partial clone lists rules that could not run as if they were
   # red on main, and once that is a JSON file nobody can tell the difference. record-fold.yml runs it on a full
@@ -80,6 +93,7 @@ if [ "$MODE" = '--record' ]; then
   # once for prism and once for lucid - and two entries with the same key is not a JSON document, it is a file
   # that keeps whichever came last. Measured on the first recording: prism's line was silently dropped.
   tmp=$(mktemp)
+  IDENTS=$(mktemp)
   # THE RECORD SAYS WHICH COMMIT AND WHICH KIND OF CHECKOUT IT CAME FROM. A baseline recorded in a partial clone
   # lists rules that could not run there as if they were red on main, and a later reader has no way to tell the
   # difference once it is a JSON file. So the file carries its own provenance: the commit, and whether any rule
@@ -90,6 +104,7 @@ if [ "$MODE" = '--record' ]; then
   # tree could not be measured here - that is true of every full checkout on every day. It reads partial only
   # when a rule that should have run here did not.
   if [ "${CNR_NONEXT:-0}" -gt 0 ]; then CHECKOUT=partial; else CHECKOUT=full; fi
+  extract_ident "$FILE" > "$IDENTS"
   extract "$FILE" | python3 -c '
 import sys, hashlib, json, collections
 d = collections.defaultdict(set)
@@ -98,11 +113,16 @@ for line in sys.stdin:
     if not name: continue
     d[name].add(hashlib.sha256(msg.encode()).hexdigest()[:12])
 unmeasured = [l for l in (sys.argv[3] or "").split("\n") if l.strip()]
+idents = collections.defaultdict(set)
+for line in open(sys.argv[4]):
+    name, _, ident = line.rstrip("\n").partition("\t")
+    if name and ident: idents[name].add(ident)
 doc = {"_commit": sys.argv[1], "_checkout": sys.argv[2],
        "_unmeasured_here": {"count": len(unmeasured), "rules": unmeasured,
                             "why": "these need a tree from another repository, so this checkout cannot measure them; they are not red and they are not passing"},
-       "rules": {k: sorted(v) for k, v in sorted(d.items())}}
-print(json.dumps(doc, indent=2))' "$SHA" "$CHECKOUT" "$(awk '/^COULD-NOT-RUN-external/{f=1;next} /^[A-Z]/{f=0} f && /^  - /{sub(/^  - /,"");print}' "$FILE" 2>/dev/null)" > "$tmp"
+       "rules": {k: sorted(v) for k, v in sorted(d.items())},
+       "_identities": {k: sorted(v) for k, v in sorted(idents.items())}}
+print(json.dumps(doc, indent=2))' "$SHA" "$CHECKOUT" "$(awk '/^COULD-NOT-RUN-external/{f=1;next} /^[A-Z]/{f=0} f && /^  - /{sub(/^  - /,"");print}' "$FILE" 2>/dev/null)" "$IDENTS" > "$tmp"
   # THE COUNT IS THE NUMBER OF RED RULES, NOT THE NUMBER OF LINES IN THE JSON. Measured 2026-12-22: this read
   # "recorded 7 red rule(s) on main" while the file it had just written held none - the seven were the document's
   # own keys and the four unmeasured-rule strings, every one of which contains a quote and a colon. A report that
@@ -131,29 +151,99 @@ print(d.get(sys.argv[1], 'unassigned'))
 PY
 }
 
-new=0; inherited=0
-while IFS=$'\t' read -r name msg; do
-  [ -n "$name" ] || continue
-  h=$(printf '%s' "$msg" | sha256sum | cut -c1-12)
-  was=$(python3 -c '
-import json,sys
-d=json.load(open("tools/ci/gate-baseline-main.json")).get("rules", {})
-v=d.get(sys.argv[1])
-if v is None: print("")
-elif isinstance(v,list): print("same" if sys.argv[2] in v else "different")
-else: print("same" if v==sys.argv[2] else "different")
-' "$name" "$h" 2>/dev/null || true)
-  if [ -z "$was" ]; then
-    echo "NEW RED: $name - $(owner_of "$name") - this change broke it: $msg"
-    new=$((new+1))
-  elif [ "$was" = "same" ]; then
-    echo "INHERITED RED: $name - $(owner_of "$name") - not caused by this change"
-    inherited=$((inherited+1))
-  else
-    echo "CHANGED RED: $name - $(owner_of "$name") - it was red on main and this change fails it differently: $msg"
-    new=$((new+1))
-  fi
-done < <(extract "$FILE")
+# ONE VERDICT PER FAILING RULE, AND THE VERDICT IS ABOUT WHAT FAILED INSIDE IT.
+# The message hash alone could not do this: the FAIL line carries the rule's description, so the hash is the same
+# on every run of every tree and "red the same way" degenerated into "red at all". Measured 2026-12-24, a fixture
+# added to a tree under a rule already red on main rode through as inherited and the gate wrote a receipt.
+# So the comparison uses the identity pre-push-consistency.sh now prints on a FAIL-AT line - the fixture path and
+# the failing case - and three things are this change and never inherited:
+#   - an identity the baseline has never seen;
+#   - an identity whose path is not in the baseline's own commit, because a fixture that did not exist at the base
+#     cannot have been failing there;
+#   - a rule whose message hash differs while its identities match, which means the rule itself changed.
+VERDICTS=$(python3 - "$FILE" "$BASE" "$(command -v git >/dev/null 2>&1 && echo yes || echo no)" <<'GATEIDENT'
+import json, subprocess, sys, hashlib
+
+out_path, base_path, have_git = sys.argv[1], sys.argv[2], sys.argv[3] == "yes"
+fails = []
+for line in open(out_path, errors="replace").read().split("\n"):
+    if line.startswith("FAIL  "):
+        rest = line[6:]
+        name, _, msg = rest.partition(":")
+        # msg is kept EXACTLY as it stands, because the baseline was recorded from the same text: trimming it
+        # here made every rule read as changed, which is the same defect wearing the opposite mask.
+        fails.append([name.strip(), msg, []])
+    elif line.startswith("FAIL-AT  ") and fails:
+        rest = line[9:]
+        name, _, ident = rest.partition("  ")
+        if name.strip() == fails[-1][0] and ident.strip():
+            fails[-1][2].append(ident.strip())
+
+base = json.load(open(base_path))
+rules = base.get("rules", {})
+base_idents = base.get("_identities", {}) or {}
+commit = base.get("_commit", "")
+
+def path_of(ident):
+    return ident.split(" :: ", 1)[0].strip()
+
+def in_base_tree(path):
+    if not (have_git and commit and path):
+        return True
+    try:
+        return subprocess.run(["git", "cat-file", "-e", commit + ":" + path],
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
+    except Exception:
+        return True
+
+new = inherited = 0
+for name, msg, idents in fails:
+    h = hashlib.sha256(msg.encode()).hexdigest()[:12]
+    was = rules.get(name)
+    known = base_idents.get(name)
+    if was is None:
+        print("NEW RED: %s - this change broke it: %s" % (name, msg))
+        new += 1
+        continue
+    hashes = was if isinstance(was, list) else [was]
+    if idents and known is not None:
+        unseen = [i for i in idents if i not in known]
+        absent = [i for i in idents if not in_base_tree(path_of(i))]
+        if unseen or absent:
+            why = []
+            if unseen: why.append("a failure the baseline never saw: " + "; ".join(unseen))
+            if absent: why.append("a path that does not exist at the baseline's commit " + (commit or "(unknown)") + ": " + "; ".join(path_of(i) for i in absent))
+            print("CHANGED RED: %s - it was red on main and this change adds to it: %s" % (name, " / ".join(why)))
+            new += 1
+            continue
+        if h in hashes:
+            print("INHERITED RED: %s - not caused by this change (same %d failure(s): %s)" % (name, len(idents), "; ".join(idents)))
+            inherited += 1
+        else:
+            print("CHANGED RED: %s - it was red on main, on the same fixtures, and this change fails it differently: %s" % (name, msg))
+            new += 1
+        continue
+    if h in hashes:
+        print("INHERITED RED: %s - not caused by this change" % name)
+        inherited += 1
+    else:
+        print("CHANGED RED: %s - it was red on main and this change fails it differently: %s" % (name, msg))
+        new += 1
+print("#COUNTS %d %d" % (new, inherited))
+GATEIDENT
+)
+printf '%s\n' "$VERDICTS" | grep -v '^#COUNTS ' | while IFS= read -r l; do
+  [ -n "$l" ] || continue
+  case $l in
+    "NEW RED: "*)     n=${l#NEW RED: }; n=${n%% - *}; echo "NEW RED: $n - $(owner_of "$n") - this change broke it: ${l#*this change broke it: }" ;;
+    "INHERITED RED: "*) echo "$l" ;;
+    "CHANGED RED: "*) n=${l#CHANGED RED: }; n=${n%% - *}; echo "CHANGED RED: $n - $(owner_of "$n") - ${l#* - }" ;;
+    *) echo "$l" ;;
+  esac
+done
+new=$(printf '%s\n' "$VERDICTS" | sed -n 's/^#COUNTS \([0-9]*\) .*/\1/p')
+inherited=$(printf '%s\n' "$VERDICTS" | sed -n 's/^#COUNTS [0-9]* \([0-9]*\)$/\1/p')
+new=${new:-0}; inherited=${inherited:-0}
 
 # A GATE THAT COULD NOT RUN IS A REFUSAL, IN ITS OWN BUCKET. The three buckets are separate everywhere else, and
 # they stay separate here: a rule that measured nothing in this checkout has not passed, so this push is refused
