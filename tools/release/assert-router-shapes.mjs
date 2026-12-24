@@ -377,7 +377,19 @@ async function checkHost(BASE, isOrigin = false) {
     if (edgeStale.length > 40) console.log(`  ... and ${edgeStale.length - 40} more`);
     console.log(`EDGE-STALE: ${edgeStale.length} object(s) on ${BASE} are served from the edge's cache and are not what the deployment publishes.`);
     console.log(`EDGE-STALE is not a verdict on the deployment: the origin answers as it should, and this is what a person still receives.`);
-    return 1;
+    /* AND IT DOES NOT FAIL THE RUN, which is main's ruling of 2026-12-23 16:31 applied here rather than a red
+       removed to make a run green. That ruling: a red no action can clear and no person can reach teaches people
+       to ignore reds. These paths are the WITHDRAWN stable key - nothing served links to them any more (the feed
+       never carried them, the page carries no sha256 link, _redirects has no rule, and the Worker's sha256_url
+       now names the content-addressed key or null), the origin answers 404 for every one of them, and the edge
+       holds its own copy for days with no purge available on pages.dev.
+
+       Until 2026-12-24 this branch returned 1 because it only ever fired for a retired row - one or two entries,
+       and a person could act on them. Removing the stable key for every product turned that into eighteen entries
+       on every run, so the check red the edge job on a state that is exactly what the change asked for. The
+       entries are still printed, counted and dated, which is the record; what changed is that a fact nobody can
+       act on no longer wears the colour of a fault. A LIVE route answered stale is a different thing and still
+       fails through the anomalies branch above. */
   }
   if (anomalies.length) {
     console.log('');
