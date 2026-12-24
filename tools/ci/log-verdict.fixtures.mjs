@@ -9,7 +9,7 @@
 //   node tools/ci/log-verdict.fixtures.mjs     # run the fixtures
 //   node tools/ci/log-verdict.mjs --self-test  # the same, through the tool
 
-import { logVerdict, PASS, FAILED, COULD_NOT_RUN, SKIPPED } from './log-verdict.mjs';
+import { logVerdict, oneLine, PASS, FAILED, COULD_NOT_RUN, SKIPPED } from './log-verdict.mjs';
 
 export const fixtures = [
   {
@@ -189,6 +189,24 @@ export function selfTest() {
       console.log(`FAIL  ${fixture.name}`);
       console.log(`        expected ${fixture.expect}${fixture.line ? ` with a line containing "${fixture.line}"` : ''}`);
       console.log(`        got      ${result.verdict}${result.line ? ` with line "${result.line}"` : ''} (${result.reason})`);
+    }
+  }
+
+  // The one line a gate writes into its verdict file has to start with the word the fleet greps for, or the
+  // gate's record reads as prose and nobody's tooling can tell a pass from a gap.
+  const onelines = [
+    ['1. refused', fixtures[0], FAILED, /^FAIL\b/],
+    ['3. unreadable', fixtures[2], COULD_NOT_RUN, /^COULD-NOT-RUN: /],
+    ['6. pass', fixtures[5], PASS, /^PASS: /],
+  ];
+  for (const [name, f, wantVerdict, pattern] of onelines) {
+    const r = logVerdict(f.log, { exitCode: f.exitCode, logPath: f.logPath });
+    const line = oneLine(r);
+    if (r.verdict === wantVerdict && pattern.test(line)) {
+      console.log(`ok    oneline ${name} -> ${line.slice(0, 60)}`);
+    } else {
+      failures += 1;
+      console.log(`FAIL  oneline ${name}: verdict ${r.verdict}, line "${line}"`);
     }
   }
 

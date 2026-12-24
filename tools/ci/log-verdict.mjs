@@ -217,15 +217,29 @@ export function logSignals(logText) {
   };
 }
 
+/** One line a gate can write into a verdict file: the verdict, then the evidence. */
+export function oneLine(result) {
+  const evidence = result.line || result.reason;
+  if (result.verdict === FAILED) {
+    // A line that already starts with the fleet's own word is carried as it was written; anything else is
+    // labelled, so a verdict file always begins with FAIL and never with a sentence nobody can grep.
+    return /^FAIL\b/.test(evidence) ? evidence : `FAIL: ${evidence}`;
+  }
+  if (result.verdict === COULD_NOT_RUN) return `COULD-NOT-RUN: ${evidence}`;
+  if (result.verdict === SKIPPED) return `SKIPPED: ${evidence}`;
+  return `PASS: ${evidence}`;
+}
+
 const TOOL_EXIT = { [PASS]: 0, [FAILED]: 1, [COULD_NOT_RUN]: 3, [SKIPPED]: 4 };
 
 function parseArgs(argv) {
-  const out = { log: null, exitCode: null, json: false, selfTest: false };
+  const out = { log: null, exitCode: null, json: false, oneline: false, selfTest: false };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === '--log') out.log = argv[++i];
     else if (a === '--exit') out.exitCode = Number(argv[++i]);
     else if (a === '--json') out.json = true;
+    else if (a === '--oneline') out.oneline = true;
     else if (a === '--self-test') out.selfTest = true;
     else if (a === '--help' || a === '-h') out.help = true;
     else throw new Error(`unknown argument: ${a}`);
@@ -262,12 +276,17 @@ async function main() {
     text = fs.readFileSync(args.log, 'utf8');
   } catch (e) {
     const result = { verdict: COULD_NOT_RUN, line: null, reason: `the log could not be read: ${e.message}`, exitCode: args.exitCode, truncated: false };
-    if (args.json) console.log(JSON.stringify(result));
+    if (args.oneline) console.log(oneLine(result));
+    else if (args.json) console.log(JSON.stringify(result));
     else console.log(`VERDICT: ${result.verdict}\nreason: ${result.reason}`);
     process.exit(TOOL_EXIT[result.verdict]);
   }
 
   const result = logVerdict(text, { exitCode: args.exitCode, logPath: args.log });
+  if (args.oneline) {
+    console.log(oneLine(result));
+    process.exit(TOOL_EXIT[result.verdict]);
+  }
   if (args.json) {
     console.log(JSON.stringify(result));
   } else {

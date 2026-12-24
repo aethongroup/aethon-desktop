@@ -96,7 +96,12 @@ jobs:
           # (run 50777821333) failed at the digest check and left no verdict at all, so a measured red was
           # recorded as "the proof ended without writing a verdict". The last step to end wins, and a step that
           # ends 0 says nothing: only the verdict step below turns an absence into a verdict.
-          trap 'rc=$?; case $rc in 0) ;; 1|2|*) mkdir -p ev; if [ -s ev/verdict.txt ]; then echo "a step ended $rc after writing its own verdict; the line it wrote is the one this row carries"; else sleep 0.5; L=$(grep -E "^(FAIL|COULD-NOT-RUN)" "${STEPLOG:-/dev/null}" 2>/dev/null | tail -1); if [ -n "$L" ]; then printf "%s\n" "$L" > ev/verdict.txt; else if [ "$rc" = "3" ]; then echo "COULD-NOT-RUN: a step ended 3 and printed no line saying what it could not see" > ev/verdict.txt; else echo "FAIL: a step ended $rc and printed no line saying what it saw" > ev/verdict.txt; fi; fi; fi ;; esac' EXIT
+          # THE VERDICT IS THE READER'S, NOT A GREP'S. The trap took the last line starting FAIL or
+          # COULD-NOT-RUN, and when there was none it wrote "a step ended N and printed no line saying what it
+          # saw" - the right sentence for a log that printed nothing and the wrong one for a log that could not
+          # be read at all. tools/ci/log-verdict.mjs answers with the verdict and the line, and says
+          # COULD-NOT-RUN when the log is empty, truncated or unreadable, which is what an exit of 3 means.
+          trap 'rc=$?; case $rc in 0) ;; 1|2|*) mkdir -p ev; if [ -s ev/verdict.txt ]; then echo "a step ended $rc after writing its own verdict; the line it wrote is the one this row carries"; else sleep 0.5; L=$(node tools/ci/log-verdict.mjs --log "${STEPLOG:-/dev/null}" --exit "$rc" --oneline 2>/dev/null || true); if [ -n "$L" ]; then printf "%s\n" "$L" > ev/verdict.txt; else echo "COULD-NOT-RUN: a step ended $rc and the log reader could not answer, so what it saw was not recorded" > ev/verdict.txt; fi; fi ;; esac' EXIT
           curl -fsSL --retry 3 -o older.deb "$FROM_URL"
           got=$(sha256sum older.deb | cut -d' ' -f1)
           echo "older package $(stat -c%s older.deb) bytes sha256 $got"
@@ -117,7 +122,12 @@ jobs:
           # (run 50777821333) failed at the digest check and left no verdict at all, so a measured red was
           # recorded as "the proof ended without writing a verdict". The last step to end wins, and a step that
           # ends 0 says nothing: only the verdict step below turns an absence into a verdict.
-          trap 'rc=$?; case $rc in 0) ;; 1|2|*) mkdir -p ev; if [ -s ev/verdict.txt ]; then echo "a step ended $rc after writing its own verdict; the line it wrote is the one this row carries"; else sleep 0.5; L=$(grep -E "^(FAIL|COULD-NOT-RUN)" "${STEPLOG:-/dev/null}" 2>/dev/null | tail -1); if [ -n "$L" ]; then printf "%s\n" "$L" > ev/verdict.txt; else if [ "$rc" = "3" ]; then echo "COULD-NOT-RUN: a step ended 3 and printed no line saying what it could not see" > ev/verdict.txt; else echo "FAIL: a step ended $rc and printed no line saying what it saw" > ev/verdict.txt; fi; fi; fi ;; esac' EXIT
+          # THE VERDICT IS THE READER'S, NOT A GREP'S. The trap took the last line starting FAIL or
+          # COULD-NOT-RUN, and when there was none it wrote "a step ended N and printed no line saying what it
+          # saw" - the right sentence for a log that printed nothing and the wrong one for a log that could not
+          # be read at all. tools/ci/log-verdict.mjs answers with the verdict and the line, and says
+          # COULD-NOT-RUN when the log is empty, truncated or unreadable, which is what an exit of 3 means.
+          trap 'rc=$?; case $rc in 0) ;; 1|2|*) mkdir -p ev; if [ -s ev/verdict.txt ]; then echo "a step ended $rc after writing its own verdict; the line it wrote is the one this row carries"; else sleep 0.5; L=$(node tools/ci/log-verdict.mjs --log "${STEPLOG:-/dev/null}" --exit "$rc" --oneline 2>/dev/null || true); if [ -n "$L" ]; then printf "%s\n" "$L" > ev/verdict.txt; else echo "COULD-NOT-RUN: a step ended $rc and the log reader could not answer, so what it saw was not recorded" > ev/verdict.txt; fi; fi ;; esac' EXIT
           sudo apt-get update -qq
           sudo apt-get install -y -qq xvfb x11-utils xdotool
           echo "xvfb, xwininfo and xdotool installed"
@@ -145,7 +155,12 @@ jobs:
           # (run 50777821333) failed at the digest check and left no verdict at all, so a measured red was
           # recorded as "the proof ended without writing a verdict". The last step to end wins, and a step that
           # ends 0 says nothing: only the verdict step below turns an absence into a verdict.
-          trap 'rc=$?; case $rc in 0) ;; 1|2|*) mkdir -p ev; if [ -s ev/verdict.txt ]; then echo "a step ended $rc after writing its own verdict; the line it wrote is the one this row carries"; else sleep 0.5; L=$(grep -E "^(FAIL|COULD-NOT-RUN)" "${STEPLOG:-/dev/null}" 2>/dev/null | tail -1); if [ -n "$L" ]; then printf "%s\n" "$L" > ev/verdict.txt; else if [ "$rc" = "3" ]; then echo "COULD-NOT-RUN: a step ended 3 and printed no line saying what it could not see" > ev/verdict.txt; else echo "FAIL: a step ended $rc and printed no line saying what it saw" > ev/verdict.txt; fi; fi; fi ;; esac' EXIT
+          # THE VERDICT IS THE READER'S, NOT A GREP'S. The trap took the last line starting FAIL or
+          # COULD-NOT-RUN, and when there was none it wrote "a step ended N and printed no line saying what it
+          # saw" - the right sentence for a log that printed nothing and the wrong one for a log that could not
+          # be read at all. tools/ci/log-verdict.mjs answers with the verdict and the line, and says
+          # COULD-NOT-RUN when the log is empty, truncated or unreadable, which is what an exit of 3 means.
+          trap 'rc=$?; case $rc in 0) ;; 1|2|*) mkdir -p ev; if [ -s ev/verdict.txt ]; then echo "a step ended $rc after writing its own verdict; the line it wrote is the one this row carries"; else sleep 0.5; L=$(node tools/ci/log-verdict.mjs --log "${STEPLOG:-/dev/null}" --exit "$rc" --oneline 2>/dev/null || true); if [ -n "$L" ]; then printf "%s\n" "$L" > ev/verdict.txt; else echo "COULD-NOT-RUN: a step ended $rc and the log reader could not answer, so what it saw was not recorded" > ev/verdict.txt; fi; fi ;; esac' EXIT
           # A .deb's uninstaller is dpkg itself, so the first fact is the package being registered as installed
           # and its own postinst having left a launcher on PATH. Both are read, not assumed.
           # WHICH PACKAGE THIS IS, ASKED OF DPKG. When the caller could not read the control file it passes no
@@ -234,7 +249,12 @@ jobs:
           # (run 50777821333) failed at the digest check and left no verdict at all, so a measured red was
           # recorded as "the proof ended without writing a verdict". The last step to end wins, and a step that
           # ends 0 says nothing: only the verdict step below turns an absence into a verdict.
-          trap 'rc=$?; case $rc in 0) ;; 1|2|*) mkdir -p ev; if [ -s ev/verdict.txt ]; then echo "a step ended $rc after writing its own verdict; the line it wrote is the one this row carries"; else sleep 0.5; L=$(grep -E "^(FAIL|COULD-NOT-RUN)" "${STEPLOG:-/dev/null}" 2>/dev/null | tail -1); if [ -n "$L" ]; then printf "%s\n" "$L" > ev/verdict.txt; else if [ "$rc" = "3" ]; then echo "COULD-NOT-RUN: a step ended 3 and printed no line saying what it could not see" > ev/verdict.txt; else echo "FAIL: a step ended $rc and printed no line saying what it saw" > ev/verdict.txt; fi; fi; fi ;; esac' EXIT
+          # THE VERDICT IS THE READER'S, NOT A GREP'S. The trap took the last line starting FAIL or
+          # COULD-NOT-RUN, and when there was none it wrote "a step ended N and printed no line saying what it
+          # saw" - the right sentence for a log that printed nothing and the wrong one for a log that could not
+          # be read at all. tools/ci/log-verdict.mjs answers with the verdict and the line, and says
+          # COULD-NOT-RUN when the log is empty, truncated or unreadable, which is what an exit of 3 means.
+          trap 'rc=$?; case $rc in 0) ;; 1|2|*) mkdir -p ev; if [ -s ev/verdict.txt ]; then echo "a step ended $rc after writing its own verdict; the line it wrote is the one this row carries"; else sleep 0.5; L=$(node tools/ci/log-verdict.mjs --log "${STEPLOG:-/dev/null}" --exit "$rc" --oneline 2>/dev/null || true); if [ -n "$L" ]; then printf "%s\n" "$L" > ev/verdict.txt; else echo "COULD-NOT-RUN: a step ended $rc and the log reader could not answer, so what it saw was not recorded" > ev/verdict.txt; fi; fi ;; esac' EXIT
           Xvfb :99 -screen 0 1280x800x24 >/tmp/xvfb.log 2>&1 &
           sleep 3
           export DISPLAY=:99
@@ -271,7 +291,12 @@ jobs:
           # (run 50777821333) failed at the digest check and left no verdict at all, so a measured red was
           # recorded as "the proof ended without writing a verdict". The last step to end wins, and a step that
           # ends 0 says nothing: only the verdict step below turns an absence into a verdict.
-          trap 'rc=$?; case $rc in 0) ;; 1|2|*) mkdir -p ev; if [ -s ev/verdict.txt ]; then echo "a step ended $rc after writing its own verdict; the line it wrote is the one this row carries"; else sleep 0.5; L=$(grep -E "^(FAIL|COULD-NOT-RUN)" "${STEPLOG:-/dev/null}" 2>/dev/null | tail -1); if [ -n "$L" ]; then printf "%s\n" "$L" > ev/verdict.txt; else if [ "$rc" = "3" ]; then echo "COULD-NOT-RUN: a step ended 3 and printed no line saying what it could not see" > ev/verdict.txt; else echo "FAIL: a step ended $rc and printed no line saying what it saw" > ev/verdict.txt; fi; fi; fi ;; esac' EXIT
+          # THE VERDICT IS THE READER'S, NOT A GREP'S. The trap took the last line starting FAIL or
+          # COULD-NOT-RUN, and when there was none it wrote "a step ended N and printed no line saying what it
+          # saw" - the right sentence for a log that printed nothing and the wrong one for a log that could not
+          # be read at all. tools/ci/log-verdict.mjs answers with the verdict and the line, and says
+          # COULD-NOT-RUN when the log is empty, truncated or unreadable, which is what an exit of 3 means.
+          trap 'rc=$?; case $rc in 0) ;; 1|2|*) mkdir -p ev; if [ -s ev/verdict.txt ]; then echo "a step ended $rc after writing its own verdict; the line it wrote is the one this row carries"; else sleep 0.5; L=$(node tools/ci/log-verdict.mjs --log "${STEPLOG:-/dev/null}" --exit "$rc" --oneline 2>/dev/null || true); if [ -n "$L" ]; then printf "%s\n" "$L" > ev/verdict.txt; else echo "COULD-NOT-RUN: a step ended $rc and the log reader could not answer, so what it saw was not recorded" > ev/verdict.txt; fi; fi ;; esac' EXIT
           echo "waiting ${WAIT}s for the app to check its feed and act"
           sleep "$WAIT"
           LOG=$(find "$HOME" -name 'update.log' -type f 2>/dev/null | head -1 || true)
