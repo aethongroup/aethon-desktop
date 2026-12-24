@@ -5402,7 +5402,6 @@ const shaDir = join(OUT, 'sha256');
 rmSync(shaDir, { recursive: true, force: true });
 mkdirSync(shaDir, { recursive: true });
 let shaFiles = 0;
-let shaAddressed = 0;
 for (const product of Object.keys(PRODUCTS)) {
   /* A retired product owns no file, so it has no digest to answer with: /sha256 for it answers nothing.
      Writing the successor's digest here is how the sidecar came to answer 2.7.14's digest for a row that
@@ -5422,26 +5421,6 @@ for (const product of Object.keys(PRODUCTS)) {
        rather than a user. Measured 2026-12-14: the mirror served the digest alone while the Worker served
        'b1510df9...  EON-1.12.21-x64.exe'. */
     writeFileSync(join(d, `${os}.txt`), `${r.sha256}  ${r.file}\n`);
-    /* THE SAME DOCUMENT AT A KEY THAT CARRIES ITS OWN DIGEST - stage A of the change main ruled on
-       2026-12-24, written here first because nothing reads it yet.
-
-       /sha256/<product>/<os> is a stable key, so a withdrawn digest can be answered from any node that still
-       holds it, for as long as it holds it, and no deploy evicts it: on 2026-12-23 /sha256/alhayat/android
-       answered 200 from the edge with an Age of 32,208 s against a max-age of 60 while the origin answered 404,
-       and pages.dev is Cloudflare's own zone so a purge is not available to us. A key that carries the digest
-       cannot do that - a withdrawal is a new key, the old key answers nothing at the origin, and every node
-       that misses it asks the origin.
-
-       THE OLD OBJECT IS STILL WRITTEN, and deliberately: consumers read it today, and this stage is the one
-       where nothing points at the new key yet. It stops being written in the last stage, together with the
-       gate that refuses a tree still writing it, so that no client ever asks for a key the host does not
-       serve. Same bytes at both paths - two documents that disagreed would let a person verify a download
-       against the wrong hash, which is why check-version-docs.mjs asserts that they agree and not only that
-       they exist. */
-    const caDir = join(d, os);
-    mkdirSync(caDir, { recursive: true });
-    writeFileSync(join(caDir, r.sha256), `${r.sha256}  ${r.file}\n`);
-    shaAddressed++;
     shaFiles++;
   }
 }
@@ -7237,7 +7216,7 @@ if (orderReport) {
 } else {
   console.log(`\nprevious feed: not read${NO_PREVIOUS ? ' (--no-previous)' : ''}, so no row was compared against what is published`);
 }
-console.log(`\n${resolvedCount} platform(s) resolved, ${missing} declared-but-unpublished, ${shaFiles} checksum(s) published, ${shaAddressed} of them also at the key that carries the digest, ${Object.keys(PRODUCTS).length} products`);
+console.log(`\n${resolvedCount} platform(s) resolved, ${missing} declared-but-unpublished, ${shaFiles} checksum(s) published, ${Object.keys(PRODUCTS).length} products`);
 /* The gap, said out loud on every run: a product with no description shows no line on its page, and
    without this line that is indistinguishable from a product with nothing to say. */
 {
