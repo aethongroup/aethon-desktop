@@ -1800,10 +1800,22 @@ jobs:
           # four minutes, so four generations in a row were displaced before their deploy started and the
           # feed stood at 11:03:28Z for twenty-five minutes.
           #
-          # Publishing is the part that must happen; the live read-back below is not, and it is what makes
-          # this job long. So a run that is no longer the newest publishes and then stands down, and the
-          # newest run does the reading. If the question cannot be answered the answer is "newest": a
-          # check that cannot see must not skip itself.
+          # WHAT THIS ANSWER DECIDES, AND WHAT IT NO LONGER DECIDES. It used to decide whether this run
+          # read the live site back: a run that was no longer the newest published and stood down, and the
+          # newest run did the reading. Measured 2026-12-24 on run 51558737452: the answer was "yes, a
+          # newer generation is queued" at 10:01:10Z, the deploy finished at 10:07:01Z, and the read-back
+          # was skipped - which it was on every run that published, because a generation arrives every few
+          # minutes and a deploy takes about six. A guard that waits to be the newest run on a repository
+          # that generates this often is a guard that almost never fires, and the measurement it holds is
+          # the only one that says what the site answers. So the read-back now hangs on whether THIS run
+          # published (steps.publish.outcome), which is the event it measures. This answer still decides
+          # the live link-versus-feed check below, and it is still printed and recorded here.
+          # The duration trade is real and named: a publishing run now adds the read-back's minutes to a
+          # job that holds the deploy slot, and on 2026-12-16 four generations were displaced that way. If
+          # that starts starving the queue again, the fix is to move the measurement into its own job, not
+          # to stop measuring.
+          # If the question cannot be answered the answer is "newest": a check that cannot see must not
+          # skip itself.
           # A FULL PAGE IS NOT AN ANSWER. Measured 2026-12-24: this read asked the newest 20 runs whether
           # one newer than this run is queued, and a page of 20 runs newer than this one would have answered
           # "no" while a 21st sat behind it - the same silent cap as the release readers, in the step that
@@ -2897,9 +2909,13 @@ jobs:
           echo "the site's rules answer: /versions/ 200, /dl/ferry/windows ${dl:-could-not-ask}, /gh/... ${gh}"
 
       - name: Read the live page and feeds back
-        # Skipped on a run a newer generation has already superseded: it published, which is the part
-        # the feed needs, and the newest run is the one that reads the live site back.
-        if: steps.queue.outputs.newest != 'no' && env.ALREADY_COVERED != '1'
+        # THE EVENT THIS STEP MEASURES IS PUBLISHING, SO THAT IS WHAT IT WAITS FOR - not this run still
+        # being the newest. Measured 2026-12-24: run 51558737452 published at 10:01-10:07Z and skipped this
+        # step because a newer generation was queued at 10:01:10Z, and that was true of every run that
+        # published, so the one step that reads what the site answers had not run in a deploy since
+        # be1afd6d3. A run that did not deploy has nothing of its own to read, and still says so: see
+        # "Say the read-back did not run" below.
+        if: steps.publish.outcome == 'success' && env.ALREADY_COVERED != '1'
         run: |
           set -euo pipefail
           # A read that times out is the instrument giving up, not a verdict about the door. Measured on run
@@ -3344,18 +3360,20 @@ jobs:
         # generation had superseded it - and that skipped step was the only one that would have caught the
         # held /dl paths falling through to the Worker. The run was green and had measured nothing, which is
         # the same defect as a refusal represented as a value, one layer out.
-        if: steps.queue.outputs.newest == 'no' || env.ALREADY_COVERED == '1'
+        # Since 2026-12-24 this is the exception, not the normal path: every run that publishes reads its
+        # own deployment back, so the only green that reaches this step is one that published nothing.
+        if: env.ALREADY_COVERED == '1'
         run: |
           set -euo pipefail
-          reason="a newer generation is already queued, so this run publishes and stands down and the newest generation's run measures the site"
-          if [ "${ALREADY_COVERED:-0}" = "1" ]; then reason="this run did not deploy, so there was nothing of its own to read back"; fi
-          echo "::warning title=The read-back did not run::The live page and feeds were not read back: $reason. This run's green says the generation it published reached the project; it measured no route."
+          reason="this run did not deploy, so there was nothing of its own to read back"
+          if [ "${ALREADY_COVERED:-0}" != "1" ]; then reason="the read-back was skipped for a reason this step does not name"; fi
+          echo "::warning title=The read-back did not run::The live page and feeds were not read back: $reason. This run's green says nothing about what the site answers."
           {
             echo "### The read-back did not run"
             echo ""
             echo "The live page and feeds were not read back, because $reason."
-            echo "This run's green says the generation it published reached the project. It says nothing about what the site answers -"
-            echo "the newest generation's run is the one that measures that."
+            echo "This run's green says nothing about what the site answers. Every run that publishes reads its own deployment back,"
+            echo "so the run that measures this generation is the one that published it."
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Which generation published
