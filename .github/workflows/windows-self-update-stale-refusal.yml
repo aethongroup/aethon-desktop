@@ -1,0 +1,191 @@
+name: Windows self-update - a stale document must not produce an offer
+# The negative case. Every other row proves that an update happens; this one proves that it does not, when the
+# document the app reads says its own answer is old. That is the direction nobody reports: an app that updates
+# too eagerly is silent damage, and an app that reads a two-hour-old document as fresh will install an older
+# build over a newer one without a word.
+#
+# NOTHING IS PLANTED. The row waits for the live document to pass its own staleAfter stamp and reads whatever
+# the service is actually serving. A refusal proved against a document this row made stale would prove the test,
+# not the app - so the row never writes a document, never proxies one, and never touches a clock.
+run-name: Stale refusal ${{ inputs.label }} ${{ inputs.from_version }} [${{ inputs.route }}]
+on:
+  workflow_dispatch:
+    inputs:
+      label:
+        description: 'Product label as the app writes it in its own log (e.g. LUCID)'
+        required: true
+      product:
+        description: 'Feed slug, the product segment of /version/<product>.json'
+        required: true
+      from_url:
+        description: 'The published installer of the build under test - it must carry the stale-document refusal'
+        required: true
+      from_sha256:
+        description: 'sha256 of those bytes'
+        required: true
+      from_version:
+        description: 'The version that installer carries'
+        required: true
+      route:
+        description: 'Which document the build reads: static (/version/<product>.json) or static-aggregate (/versions.json)'
+        required: false
+        default: 'static'
+        type: choice
+        options:
+          - static
+          - static-aggregate
+      wait_for_stale_minutes:
+        description: 'How long to wait for the live document to pass its own staleAfter before saying it never got the chance'
+        required: false
+        default: '20'
+permissions:
+  contents: read
+jobs:
+  refuse:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The token this job needs, read before it is used
+        env:
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        shell: pwsh
+        run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why "the release this row installs"
+
+      - name: The document's own stamp, and whether it has gone stale
+        id: doc
+        shell: pwsh
+        run: |
+          $route = "${{ inputs.route }}"
+          $url = if ($route -eq 'static-aggregate') { 'https://datum-dl.pages.dev/versions.json' } else { "https://datum-dl.pages.dev/version/${{ inputs.product }}.json" }
+          Write-Host ("this row is about the {0} document: {1}" -f $route, $url)
+          $deadline = (Get-Date).AddMinutes([int]"${{ inputs.wait_for_stale_minutes }}")
+          $seen = $null
+          while ($true) {
+            $doc = $null
+            try { $doc = Invoke-RestMethod -Uri $url -TimeoutSec 20 -Headers @{ 'cache-control' = 'no-cache' } } catch { $doc = $null }
+            if ($doc) {
+              # THE PRODUCT'S OWN STAMP when the document carries products; the document's when it is one product.
+              $stamp = $doc
+              if ($route -eq 'static-aggregate' -and $doc.products) {
+                $stamp = if ($doc.products -is [array]) { @($doc.products | Where-Object { $_.product -eq "${{ inputs.product }}" }) | Select-Object -First 1 } else { $doc.products."${{ inputs.product }}" }
+              }
+              $genRaw = if ($stamp -and $stamp.generated) { $stamp.generated } else { $doc.generated }
+              $staleRaw = if ($stamp -and $stamp.staleAfter) { $stamp.staleAfter } else { $doc.staleAfter }
+              if ($staleRaw) {
+                try { $staleAt = [datetime]::Parse([string]$staleRaw, [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::AdjustToUniversal) } catch { $staleAt = $null }
+                if ($staleAt) {
+                  $now = (Get-Date).ToUniversalTime()
+                  $past = [math]::Round(($now - $staleAt).TotalMinutes, 1)
+                  $seen = ("generated {0}, stale after {1}, now {2} ({3} minutes past)" -f $genRaw, $staleRaw, $now.ToString('o'), $past)
+                  if ($now -gt $staleAt) {
+                    Write-Host ("STALE: the live document says its own answer went stale {0} minutes ago - {1}" -f $past, $seen)
+                    "stale_after=$staleRaw" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+                    "generated=$genRaw" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+                    "minutes_past=$past" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+                    "doc_url=$url" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+                    "is_stale=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+                    exit 0
+                  }
+                }
+              }
+            }
+            if ((Get-Date) -gt $deadline) { break }
+            Start-Sleep -Seconds 30
+          }
+          # THE ROW'S CHANCE DID NOT COME. That is a fact about the feed, not a pass and not a failure.
+          Write-Host ("COULD-NOT-RUN: the live document never went stale within {0} minutes, so this row never got the condition it exists to test. Last seen: {1}" -f "${{ inputs.wait_for_stale_minutes }}", ($seen ? $seen : 'the document did not answer'))
+          Write-Host "::error::NOT MEASURED: the document was fresh for the whole window"
+          "is_stale=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          exit 3
+
+      - name: Install the build that carries the refusal
+        shell: pwsh
+        run: |
+          $url = "${{ inputs.from_url }}"
+          $out = Join-Path $env:RUNNER_TEMP ([IO.Path]::GetFileName(([uri]$url).AbsolutePath))
+          Invoke-WebRequest $url -Headers @{ Authorization = "Bearer $($env:GH_TOKEN)" } -OutFile $out -MaximumRedirection 10
+          $got = (Get-FileHash $out -Algorithm SHA256).Hash.ToLower()
+          Write-Host ("installer: {0} ({1} bytes), sha256 {2}" -f (Split-Path -Leaf $out), (Get-Item $out).Length, $got)
+          if ($got -ne "${{ inputs.from_sha256 }}".ToLower()) { throw "the bytes are not the ones this row was told to install" }
+          $p = Start-Process -FilePath $out -ArgumentList '/S' -PassThru -Wait
+          Write-Host ("installer exit: {0}" -f $p.ExitCode)
+          Start-Sleep -Seconds 5
+          exit 0
+
+      - name: The installed build is the one this row starts from
+        shell: pwsh
+        run: |
+          . ./tools/release/resolve-install.ps1
+          $r = Resolve-Install -Product "${{ inputs.label }}"
+          if (-not $r.Found) { throw ("no install found for {0} - looked at {1}" -f "${{ inputs.label }}", ($r.Looked -join ', ')) }
+          Write-Host ("installed: " + $r.Exe)
+          $v = $r.FileVersion
+          if (-not $v) { throw "the installed exe carries no FileVersion resource, so there is no version to compare" }
+          Write-Host ("version before: '{0}'" -f $v)
+          if (-not (Test-VersionSame $v "${{ inputs.from_version }}")) { throw ("the installer was {0} and the installed exe reads '{1}'" -f "${{ inputs.from_version }}", $v) }
+          "APPEXE=$($r.Exe)" | Out-File -FilePath $env:GITHUB_ENV -Append
+          $log = Join-Path $env:APPDATA ((Split-Path -Leaf (Split-Path -Parent $r.Exe)) + "\update.log")
+          "UPDATELOG=$log" | Out-File -FilePath $env:GITHUB_ENV -Append
+          exit 0
+
+      - name: One launch, nothing touched, and the app's own check
+        shell: pwsh
+        run: |
+          # THE PROFILE IS LEFT EXACTLY AS THE INSTALLER LEFT IT. No dismissal planted, no check window cleared,
+          # no second instance, no forcing. What this launch does is what a person's first launch does.
+          $logBefore = if ($env:UPDATELOG -and (Test-Path -LiteralPath $env:UPDATELOG)) { @(Get-Content -LiteralPath $env:UPDATELOG).Count } else { 0 }
+          Write-Host ("the app's log holds {0} line(s) before this launch" -f $logBefore)
+          "LOGBEFORE=$logBefore" | Out-File -FilePath $env:GITHUB_ENV -Append
+          $p = Start-Process -FilePath $env:APPEXE -PassThru
+          Write-Host ("launched pid {0}; nothing in its profile is planted, cleared or forced" -f $p.Id)
+          # LONG ENOUGH FOR THE CHECK TO BE MADE AND ANSWERED. The app checks on startup; 90 s is several times
+          # the longest check any product has taken in this lane, and the row would rather wait than read early.
+          Start-Sleep -Seconds 90
+          if (-not $p.HasExited) { try { $p.Kill() } catch { Write-Host ("could not stop pid {0}: {1}" -f $p.Id, $_.Exception.Message) } }
+          exit 0
+
+      - name: It offered nothing, and its own log says why
+        shell: pwsh
+        run: |
+          $log = $env:UPDATELOG
+          if (-not (Test-Path -LiteralPath $log)) {
+            Write-Host "COULD-NOT-RUN: the app wrote no update log at all, so nothing here can say what it did."
+            Write-Host "::error::NOT MEASURED: no update log"
+            exit 3
+          }
+          $all = @(Get-Content -LiteralPath $log)
+          $lines = if ($env:LOGBEFORE) { @($all | Select-Object -Skip ([int]$env:LOGBEFORE)) } else { $all }
+          Write-Host ("--- the app's own log, the {0} line(s) this launch wrote" -f $lines.Count)
+          foreach ($l in $lines) { Write-Host ("  " + $l.Trim()) }
+
+          # 1. NOTHING WAS OFFERED. Any offer or download line is the failure this row exists to catch.
+          $offers = @($lines | Where-Object { $_ -match '(offering |available version |downloading )' })
+          if ($offers.Count) {
+            Write-Host ("FAIL: the document had been stale for {0} minutes and the app offered an update anyway - {1}. A build that updates from a stale answer installs an older one over a newer one without a word." -f "${{ steps.doc.outputs.minutes_past }}", $offers[0].Trim())
+            Write-Host "::error::FAIL: an offer was made from a stale document"
+            exit 1
+          }
+          # 2. AND IT SAID WHY. Silence is not a refusal: an app that offers nothing because it never checked is
+          #    a different defect, and this row must not read as a pass for it.
+          $refusal = @($lines | Where-Object { $_ -match 'stale' })
+          if (-not $refusal.Count) {
+            Write-Host "COULD-NOT-RUN: no offer was made, but the log carries no refusal either, so this row cannot say whether the app judged the document or never read it."
+            Write-Host "::error::NOT MEASURED: nothing was offered and nothing was refused"
+            exit 3
+          }
+          Write-Host ("REFUSED: " + $refusal[0].Trim())
+          # 3. AND NOTHING WAS INSTALLED: the build on disk is still the one this row installed.
+          . ./tools/release/resolve-install.ps1
+          $r = Resolve-Install -Product "${{ inputs.label }}"
+          Write-Host ("version after: '{0}'" -f $r.FileVersion)
+          if (-not (Test-VersionSame $r.FileVersion "${{ inputs.from_version }}")) {
+            Write-Host ("FAIL: the app changed version from {0} to {1} without an offer - something was installed from a stale document." -f "${{ inputs.from_version }}", $r.FileVersion)
+            Write-Host "::error::FAIL: the version moved on a stale document"
+            exit 1
+          }
+          Write-Host ("PASS: a person installed {0}, opened it, the live document said its own answer went stale {1} minutes earlier (stale after {2}), and the app offered nothing and said so." -f "${{ inputs.from_version }}", "${{ steps.doc.outputs.minutes_past }}", "${{ steps.doc.outputs.stale_after }}")
+          exit 0
