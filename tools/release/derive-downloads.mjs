@@ -4833,11 +4833,22 @@ if (previousFeed && previousFeed.products) {
            generation, which kept LUCID's 1.10.159 cuts and ORION 0.6.9 off the page. The distinction is the row's
            own version: absent because the row reached the newest is the row claiming MORE, not less; absent while
            the row is still below the newest is a dropped fact and still stops the run. */
+        /* A FIELD THIS RUN COMPUTES CANNOT BE A FIELD THIS RUN DROPPED - the same rule the file already applies to
+           `split`, and for the same reason. Measured 2026-12-24: this guard runs BEFORE annotateRowsBehindProduct
+           attaches the annotation (guard here, the call at the end of the generation), so a windowed run compared a
+           document that had not been annotated yet against a live one that had, and refused itself over 36 then 27
+           fields it was about to write. Two of the three cases are still decided here: a row that CAUGHT UP has
+           nothing to say and is named as cleared, and a row that is genuinely behind gets its annotation from this
+           run's own rows a few hundred lines later. What is never allowed is silence about which case it was. */
         if (field === 'behindProduct') {
-          if (behindProductDropAllowed(nextRow, (all[product] && all[product].platforms) || {})) {
+          const rows = (all[product] && all[product].platforms) || {};
+          if (behindProductDropAllowed(nextRow, rows)) {
             droppedBehindProduct.push(`${product}/${os}.behindProduct (cleared: the row is now ${nextRow.version}, the newest this product published)`);
-            continue;
+          } else {
+            const newest = newestRowOf(rows);
+            droppedBehindProduct.push(`${product}/${os}.behindProduct (recomputed after this guard runs: ${newest ? `this product's newest is ${newest.version} on ${newest.os}` : 'no row of this product carries a version yet'})`);
           }
+          continue;
         }
         if (field === 'successor_tag' && RETIRED_REDIRECTS[product]) {
           droppedRetiredShape.push(`${product}/${os}.successor_tag (the row is retired; the door names the successor, so it owns no file)`);
