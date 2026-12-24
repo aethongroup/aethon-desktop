@@ -145,7 +145,7 @@ jobs:
           FROM="${DAY}T00:00:00Z"; TO="${DAY}T23:59:59Z"
           echo "reading the shape of $HOST on $DAY"
           cat > /tmp/hq.json <<JSON
-          {"query":"query { viewer { accounts(filter:{accountTag:\"${ACCOUNT}\"}) { httpRequestsAdaptiveGroups(limit:10000, filter:{datetime_geq:\"${FROM}\", datetime_leq:\"${TO}\", clientRequestHTTPHost:\"${HOST}\"}, orderBy:[count_DESC]) { count dimensions { datetimeHour userAgent clientRequestPath edgeResponseStatus } } } } }"}
+          {"query":"query { viewer { accounts(filter:{accountTag:\"${ACCOUNT}\"}) { httpRequestsAdaptiveGroups(limit:10000, filter:{datetime_geq:\"${FROM}\", datetime_leq:\"${TO}\", clientRequestHTTPHost:\"${HOST}\"}, orderBy:[count_DESC]) { count dimensions { datetimeHour userAgent clientRequestPath edgeResponseStatus clientIP } } } } }"}
           JSON
           CODE=$(curl -sS -o /tmp/hout.json -w '%{http_code}' --max-time 90 \
             -H "Authorization: Bearer ${CF_API_TOKEN}" -H 'content-type: application/json' \
@@ -168,6 +168,20 @@ jobs:
               hours[h]['ua'][dim.get('userAgent') or '-'] += c
               hours[h]['path'][dim.get('clientRequestPath') or '-'] += c
               hours[h]['st'][dim.get('edgeResponseStatus')] += c
+          # WHO, NOT JUST WHEN. A path asked once a minute all day is either a monitor outside this
+          # account or a runner inside it, and the only field that separates them is the client IP: a
+          # handful of stable addresses is a service, dozens of changing ones are CI. Printed before the
+          # hour table because it answers the bigger question.
+          ips = collections.Counter()
+          for g in rows:
+              ips[(g['dimensions'].get('clientIP') or '-', g['dimensions'].get('userAgent') or '-')] += g['count']
+          print('| client IP | user agent | requests |')
+          print('|---|---|---:|')
+          for (ip, ua), c in ips.most_common(12):
+              print('| %s | %s | %d |' % (ip, (ua or '-')[:40], c))
+          print('')
+          print('distinct client IPs: %d' % len(set(k[0] for k in ips)))
+          print('')
           print('| hour (UTC) | requests | node | no UA | top path | statuses |')
           print('|---|---:|---:|---:|---|---|')
           for h in sorted(hours):
