@@ -53,7 +53,12 @@ const multi = (k) => args.reduce((acc, a, i) => (a === '--' + k ? acc.concat(arg
 /* Shipped page code, not the repository around it: a gate that fails on a test fixture or a build script
    is a gate everyone learns to ignore. tools/, tests/ and the zip-extras payload are not shipped pages. */
 const SKIP_DIR = /(^|\/)(node_modules|i18n|lang|locales|vendor|dist|\.git|tools|tests?|__tests__|scripts|examples|fixtures|zip-extras)(\/|$)/i;
-const SKIP_FILE = /(^|\/)(sw|service-worker)[^/]*\.js$/i;
+const SKIP_FILE = /(^|\/)((sw|service-worker)[^/]*\.js|no-native-dialogs[^/]*\.mjs)$/i;
+/* AN INSTRUMENT THAT COUNTS ITS OWN STRING LITERALS IS MEASURING ITSELF. Measured 2026-12-24 12:50 on run
+   51588571109: another lane keeps a copy of this gate at alhayat-room/check/no-native-dialogs.mjs, the copy
+   carries the literals `alert(` in its patterns, and the count read that as two dead buttons in a product that
+   has none. Recording it in the baseline as debt would have made the debt a lie. A file named for this gate is
+   the gate, wherever it sits, and it is skipped by name. */
 
 /* Strip comments so a line that documents the defect is not counted as the defect. Strings are left in
    place: a page that prints "alert(" inside a string is rare, and stripping strings reliably needs a
@@ -232,14 +237,23 @@ if (baselinePath) {
     try {
       const prev = execFileSync('git', ['show', `HEAD~1:${baselinePath}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
       const before = JSON.parse(prev);
-      const grown = [];
+      const grown = [], born = [];
       for (const [surf, kinds] of Object.entries(base)) {
         if (surf.startsWith('_') || !kinds || typeof kinds !== 'object') continue;
+        const isNew = !(surf in before);
         for (const [kind, n] of Object.entries(kinds)) {
           const was = (before[surf] && before[surf][kind]) || 0;
-          if (Number(n) > Number(was)) grown.push(`${surf}: ${kind} ${was} -> ${n}`);
+          /* A SURFACE APPEARING FOR THE FIRST TIME IS NOT A RAISE. The ratchet exists so a lane cannot lift a
+             number to get green; a product whose pages nobody had counted before is a first record, and
+             refusing it would leave that product either unrecorded or falsely counted as clean. It is printed
+             with the lane that owns it, so the new debt is named rather than absorbed. */
+          if (Number(n) > Number(was)) {
+            if (isNew) born.push(`${surf}: ${kind} ${n} (this surface is not in the previous baseline)`);
+            else grown.push(`${surf}: ${kind} ${was} -> ${n}`);
+          }
         }
       }
+      for (const b of born) console.log(`new surface recorded: ${b} - named in the baseline with its owner, not passed silently`);
       if (grown.length) {
         console.error('no-native-dialogs: the baseline may only shrink, and this commit grew it:');
         for (const g of grown) console.error(`  ${g}`);
