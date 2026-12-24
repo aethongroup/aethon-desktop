@@ -22,10 +22,21 @@
  * compared in memory, thrown away. Not built, and not needed while length plus capability still catches the
  * rotation that did not reach a lane - which is the failure this file was written for.
  *
+ * The lane is DERIVED, not typed. On 2026-12-24 the rows on file carried hand-typed labels ("gates",
+ * "aethon-desktop-builds") that nothing else in the repository or memory had ever heard of, so the ledger
+ * could not say who held anything and one label per secret could never find a second lane. The lane now comes
+ * from facts the runner already has: GITHUB_REPOSITORY/GITHUB_WORKFLOW in a workflow, and in a sandbox the
+ * hostname and the working directory. --lane still overrides it, and a row says which it was.
+ *
  * Usage:
- *   node tools/ci/credential-copies.mjs --record --lane <name>     # appends this lane's row
+ *   node tools/ci/credential-copies.mjs --record --lane <name>     # appends this lane's row (lane optional)
+ *   node tools/ci/credential-copies.mjs --record-env A_TOKEN,B_TOKEN  # records the secrets this job was given
  *   node tools/ci/credential-copies.mjs --report                   # compares every row on file
  *   node tools/ci/credential-copies.mjs --self-test
+ *
+ * --record-env records each named environment variable that is set, under the entry id "secret:<NAME>". That id
+ * is the same for every workflow that reads the same secret, which is what lets the comparison find a second
+ * lane the first time a second workflow reads it - without anybody being found and asked to type a name.
  *
  * Exit codes: 0 every entry agrees across lanes; 1 at least one divergence, each named; 3 nothing was
  * measured (no vault directory, no rows to compare) - never 0.
@@ -40,6 +51,10 @@ import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 
 const LEDGER = 'tools/ci/credential-copies.jsonl';
+/* Where a run writes its rows before they are published. A workflow records into $RUNNER_TEMP and the commit
+   script appends after it has checked out origin, so a row cannot be lost by a checkout and cannot land on
+   another run's push. Defaults to the ledger itself for a sandbox recording straight into its own clone. */
+const OUT = (() => { const i = process.argv.indexOf('--out'); return i > -1 ? process.argv[i + 1] : null; })();
 const VAULT = process.env.CREDENTIAL_VAULT_DIR || join(homedir(), '.vault');
 
 /* Which probe answers "does this copy authenticate", by entry-name pattern. An entry with no probe declared
@@ -62,6 +77,36 @@ const PROBES = [
 
 function probeFor(name) {
   return PROBES.find((p) => p.match.test(name)) || null;
+}
+
+/* Where this lane's identity comes from, and never from somebody typing it. */
+function deriveLane() {
+  if (process.env.GITHUB_ACTIONS === 'true' && process.env.GITHUB_REPOSITORY) {
+    const wf = process.env.GITHUB_WORKFLOW || 'workflow';
+    return { lane: `${process.env.GITHUB_REPOSITORY}/${wf}`, source: 'derived:github' };
+  }
+  let host = 'sandbox';
+  try { host = execFileSync('hostname', [], { encoding: 'utf8' }).trim() || host; } catch {}
+  let cwd = process.cwd();
+  return { lane: `sandbox:${host}:${cwd}`, source: 'derived:sandbox' };
+}
+
+/* Rows for the secrets a job was actually handed, by name. Length, capability and the run - never the value. */
+function envRows(lane, names, nowIso) {
+  const rows = [];
+  for (const name of names) {
+    const v = process.env[name];
+    if (!v) continue;
+    const probe = probeFor(name);
+    let capability = 'not-probed', ok = null;
+    if (probe) {
+      try { const r = probe.run(v); capability = r.capability; ok = r.ok; }
+      catch (e) { capability = `probe-failed ${String(e.message || e).slice(0, 60)}`; ok = false; }
+    }
+    rows.push({ lane, entry: `secret:${name}`, length: v.length, mtime: nowIso, capability, ok, at: nowIso,
+      run: process.env.GITHUB_RUN_ID || null });
+  }
+  return rows;
 }
 
 /* The rows this lane can produce: one per projected entry, length and mtime only. */
@@ -161,13 +206,25 @@ function main(argv) {
   if (argv.includes('--self-test')) return selfTest();
   const laneIdx = argv.indexOf('--lane');
   const lane = laneIdx >= 0 ? argv[laneIdx + 1] : process.env.INSTINCT_LANE || null;
+  if (argv.includes('--record-env')) {
+    const names = (argv[argv.indexOf('--record-env') + 1] || '').split(',').map((x) => x.trim()).filter(Boolean);
+    if (!names.length) { console.log('COULD-NOT-RUN: --record-env needs a comma-separated list of environment variable names'); return 3; }
+    const d = lane ? { lane, source: 'typed' } : deriveLane();
+    const nowIso = new Date().toISOString();
+    const rows = envRows(d.lane, names, nowIso);
+    if (!rows.length) { console.log(`COULD-NOT-RUN: none of ${names.join(', ')} was set in this job, so nothing was recorded`); return 3; }
+    const stamped = rows.map((r) => ({ ...r, lane_source: d.source }));
+    appendFileSync(OUT || LEDGER, stamped.map((r) => JSON.stringify(r)).join('\n') + '\n');
+    console.log(`recorded ${stamped.length} entr(y/ies) from lane ${d.lane} (${d.source}) into ${LEDGER} - length, capability and the run, never a value`);
+    return 0;
+  }
   if (argv.includes('--record')) {
-    if (!lane) { console.log('COULD-NOT-RUN: --record needs --lane <name>, so a row cannot be attributed to nobody'); return 3; }
-    const rows = localRows(lane, new Date().toISOString());
+    const d = lane ? { lane, source: 'typed' } : deriveLane();
+    const rows = localRows(d.lane, new Date().toISOString());
     if (rows === null) { console.log(`COULD-NOT-RUN: there is no vault directory at ${VAULT}, so this lane's copies were not measured`); return 3; }
     if (!rows.length) { console.log(`COULD-NOT-RUN: ${VAULT} holds no projected credential, so this lane recorded nothing`); return 3; }
-    appendFileSync(LEDGER, rows.map((r) => JSON.stringify(r)).join('\n') + '\n');
-    console.log(`recorded ${rows.length} entr(y/ies) from lane ${lane} into ${LEDGER} - length, mtime and capability, never a value`);
+    appendFileSync(OUT || LEDGER, rows.map((r) => JSON.stringify({ ...r, lane_source: d.source })).join('\n') + '\n');
+    console.log(`recorded ${rows.length} entr(y/ies) from lane ${d.lane} (${d.source}) into ${LEDGER} - length, mtime and capability, never a value`);
     return 0;
   }
   if (argv.includes('--report')) {
