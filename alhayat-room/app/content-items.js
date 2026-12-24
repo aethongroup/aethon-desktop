@@ -862,6 +862,428 @@ window.CONTENT_ITEMS = {
                 "ar": "(اللغة) لكل جزء من النص بتخلي التدقيق صح في المستند المختلط.",
                 "en": "Setting the language per run keeps proofing right in a mixed document."
           }
+    ],
+    practice: [
+          {
+                "ar": "Ctrl+Shift+F12 بيفتح الطباعة في بعض النسخ، وCtrl+P في كلها.",
+                "en": "Ctrl+Shift+F12 opens printing in some builds; Ctrl+P works in all."
+          },
+          {
+                "ar": "Alt+Ctrl+Shift+S بيوريك جزء الأنماط لو مش ظاهر.",
+                "en": "Alt+Ctrl+Shift+S shows the Styles pane when it is hidden."
+          },
+          {
+                "ar": "Ctrl+F3 بيقص النص ويحفظه في (البناء التلقائي).",
+                "en": "Ctrl+F3 cuts the text into AutoText."
+          },
+          {
+                "ar": "F3 بيلزق آخر نص محفوظ في البناء التلقائي بعد كتابة أول كلمة.",
+                "en": "F3 pastes the last AutoText entry after you type its first letters."
+          },
+          {
+                "ar": "Alt+F3 بيعمل بناء تلقائي من النص المحدد.",
+                "en": "Alt+F3 creates an AutoText entry from the selection."
+          },
+          {
+                "ar": "Ctrl+Shift+F3 بيلزق محتوى البناء التلقائي كامل.",
+                "en": "Ctrl+Shift+F3 pastes the whole AutoText entry."
+          },
+          {
+                "ar": "Ctrl+Alt+V بيفتح (لصق خاص) في Word.",
+                "en": "Ctrl+Alt+V opens Paste Special in Word."
+          },
+          {
+                "ar": "(لصق خاص) ثم (صورة) بيحول الجدول لصورة مش قابلة للتعديل.",
+                "en": "Paste Special then Picture turns a table into an image you cannot edit."
+          },
+          {
+                "ar": "(لصق خاص) ثم (نص غير منسق) بيمنع تنسيق المصدر.",
+                "en": "Paste Special then Unformatted Text drops the source formatting."
+          },
+          {
+                "ar": "(خيارات اللصق) بتظهر تحت النص بعد اللصق مباشرة.",
+                "en": "Paste Options appear under the text right after pasting."
+          },
+          {
+                "ar": "Ctrl+Shift+V بيلزق كنص عادي في النسخ الحديثة.",
+                "en": "Ctrl+Shift+V pastes as plain text in recent builds."
+          },
+          {
+                "ar": "(تنسيق تلقائي) للجداول من (خيارات الجدول) بعد اللصق.",
+                "en": "Table AutoFormat is under Table Options after pasting."
+          },
+          {
+                "ar": "(إدراج تعليق صوتي) مش موجود في Word، والنص هو الوسيلة.",
+                "en": "There is no voice comment in Word; text is the way."
+          },
+          {
+                "ar": "(مراجعة) ثم (قراءة بصوت عالي) بتقرا النص بالعربي والإنجليزي.",
+                "en": "Read Aloud on the Review tab reads Arabic and English."
+          },
+          {
+                "ar": "(الترجمة) بتفتح مترجم على الإنترنت وبتشتغل مع العربي.",
+                "en": "Translate opens an online translator and works with Arabic."
+          },
+          {
+                "ar": "(البحث الذكي) بيبحث على الويب من داخل المستند.",
+                "en": "Smart Lookup searches the web from inside the document."
+          },
+          {
+                "ar": "(باحث) في (مراجع) بيساعد في المصادر الأكاديمية.",
+                "en": "Researcher on the References tab helps with academic sources."
+          },
+          {
+                "ar": "(الحواشي) بترقّم تلقائي، والترقيم بيتغير لما تضيف واحدة في النص.",
+                "en": "Footnotes renumber themselves when you add one in the middle."
+          },
+          {
+                "ar": "(الحاشية) بتفضل في نفس الصفحة اللي فيها الإشارة.",
+                "en": "A footnote stays on the page as its reference."
+          },
+          {
+                "ar": "(فاصل الحواشي) بيتظبط من (مراجع) ثم (خيارات الحاشية).",
+                "en": "Footnote separators are set from References then Footnote Options."
+          },
+          {
+                "ar": "(حاشية سفلية) في جدول بتحتاج مساحة، فكبر الصف أو افصل الجدول.",
+                "en": "A footnote inside a table needs room, so widen the row or split the table."
+          },
+          {
+                "ar": "(مستند من قالب) من (ملف) ثم (جديد) وبتختار قالب.",
+                "en": "A document from a template comes from File then New."
+          },
+          {
+                "ar": "(حفظ كقالب) من (حفظ باسم) ثم (قالب Word).",
+                "en": "Save as Template is in Save As."
+          },
+          {
+                "ar": "(القالب) بيتحفظ في مجلد القوالب وبيظهر في (جديد).",
+                "en": "A template is saved in the templates folder and appears under New."
+          },
+          {
+                "ar": "(الأنماط) في القالب بتتنقل للمستندات الجديدة.",
+                "en": "Styles in a template carry into new documents."
+          },
+          {
+                "ar": "(الصفحة الرئيسية) للقالب من (إدراج) ثم (ترويسة) ثم (تحرير الترويسة).",
+                "en": "The template's header is edited from Insert then Header then Edit Header."
+          },
+          {
+                "ar": "(حقول) زي {DATE} و{PAGE} بتتحدث مع الطباعة.",
+                "en": "Fields such as DATE and PAGE update when printed."
+          },
+          {
+                "ar": "Ctrl+F11 بيقفل الحقل، وCtrl+Shift+F11 بيفتحه.",
+                "en": "Ctrl+F11 locks a field and Ctrl+Shift+F11 unlocks it."
+          },
+          {
+                "ar": "(تحديث الحقول) قبل الطباعة بـ Ctrl+A ثم F9.",
+                "en": "Update fields before printing with Ctrl+A then F9."
+          },
+          {
+                "ar": "(العناوين) بترقيم تلقائي بـ (ترقيم متعدد المستويات) مربوط بالأنماط.",
+                "en": "Headings number themselves with a multilevel list tied to the styles."
+          },
+          {
+                "ar": "(العنوان 1) في Word بيظهر في مخطط المستند.",
+                "en": "Heading 1 appears in the Navigation Pane."
+          },
+          {
+                "ar": "(مستويات العناوين) بتتحكم في الفهرس وفي شريط التنقل.",
+                "en": "Heading levels drive the table of contents and the navigation bar."
+          },
+          {
+                "ar": "(فهرس المحتويات) بيتحط بعد الغلاف، وبيتحدث بـ F9.",
+                "en": "The table of contents sits after the cover and updates with F9."
+          },
+          {
+                "ar": "(فهرس مخصص) بيختار المستويات اللي تظهر.",
+                "en": "A custom contents picks which levels appear."
+          },
+          {
+                "ar": "(الغلاف) بيتعمل من (إدراج) ثم (غلاف).",
+                "en": "A cover comes from Insert then Cover Page."
+          },
+          {
+                "ar": "(رقم الصفحة) في الغلاف مش مطلوب، و(صفحة أولى مختلفة) بيمنعه.",
+                "en": "The cover usually has no page number; Different First Page handles it."
+          },
+          {
+                "ar": "(فاصل قسم) قبل الغلاف بيخلي الترقيم يبدأ من الصفحة اللي بعده.",
+                "en": "A section break before the cover starts numbering after it."
+          },
+          {
+                "ar": "(ترقيم يبدأ من 1) بعد الغلاف من (تنسيق أرقام الصفحات).",
+                "en": "Numbering restarts at 1 after the cover from Format Page Numbers."
+          },
+          {
+                "ar": "(الاتجاه الأفقي) لصفحة واحدة محتاج فاصل قسم قبلها وبعدها.",
+                "en": "A landscape page needs a section break before and after it."
+          },
+          {
+                "ar": "(الهوامش) بتتظبط لكل قسم لو المستند أقسام.",
+                "en": "Margins are set per section in a multi-section document."
+          },
+          {
+                "ar": "(الطباعة على الوشين) بتخلي الهامش الداخلي أوسع.",
+                "en": "Two-sided printing needs a wider inside margin."
+          },
+          {
+                "ar": "(الهامش المتسع) لليد اللي بتقرا، وبيتحط في (هوامش مخصصة).",
+                "en": "A wider margin suits the reading hand and is set in Custom Margins."
+          },
+          {
+                "ar": "(ترويسة) فيها اسم المركز في كل صفحة من (إدراج).",
+                "en": "A header with the centre's name on every page comes from Insert."
+          },
+          {
+                "ar": "(حقول الترويسة) بتتحدث لوحدها زي رقم الصفحة.",
+                "en": "Header fields such as the page number update on their own."
+          },
+          {
+                "ar": "(الملفات) اللي فيها صور كتير بتحتاج ضغط قبل الإرسال.",
+                "en": "Files with many pictures need compressing before sending."
+          },
+          {
+                "ar": "(حجم الملف) بيتأثر بالخطوط المضمنة كمان.",
+                "en": "Embedded fonts add to the file size too."
+          },
+          {
+                "ar": "(PDF) بيتحفظ من (تصدير) وبيكون أصغر من الملف الأصلي غالباً.",
+                "en": "A PDF exported from the file is usually smaller than the original."
+          },
+          {
+                "ar": "(PDF) بيحافظ على الخطوط لو اتضمنت.",
+                "en": "A PDF keeps the fonts when they are embedded."
+          },
+          {
+                "ar": "(توقيع إلكتروني) من (إدراج) ثم (خط توقيع).",
+                "en": "A signature line comes from Insert then Signature Line."
+          },
+          {
+                "ar": "(التوقيع) المكتوب بيتصور وبيتحط كصورة، وده مش توقيع إلكتروني معتمد.",
+                "en": "A handwritten signature is a picture, not a certified digital signature."
+          },
+          {
+                "ar": "(كلمة سر) على المستند بتمنع الفتح، وحماية التحرير بتمنع التعديل.",
+                "en": "A document password stops opening; Restrict Editing stops editing."
+          },
+          {
+                "ar": "(تشفير) بيستخدم تشفير قوي، ولو نسيت كلمة السر مفيش استرجاع.",
+                "en": "Encryption is strong, and a forgotten password cannot be recovered."
+          },
+          {
+                "ar": "(مسح المعلومات الشخصية) قبل المشاركة من (ملف) ثم (معلومات).",
+                "en": "Remove personal information before sharing, from File then Info."
+          },
+          {
+                "ar": "(مدقق التوافق) بيوري الميزات غير المدعومة في النسخ القديمة.",
+                "en": "The Compatibility Checker lists features old versions do not support."
+          },
+          {
+                "ar": "(وضع القراءة) في (عرض) بيخفي أدوات التحرير.",
+                "en": "Reading View hides the editing tools."
+          },
+          {
+                "ar": "(التركيز) بيخفي كل حاجة إلا الصفحة.",
+                "en": "Focus hides everything but the page."
+          },
+          {
+                "ar": "(الطباعة السريعة) بتطبع بالإعدادات المحفوظة.",
+                "en": "Quick Print uses the saved settings."
+          },
+          {
+                "ar": "(إعدادات الطابعة) بتتحفظ مع المستند.",
+                "en": "Printer settings are saved with the document."
+          },
+          {
+                "ar": "(صفحات محددة) في الطباعة بتكتب 2,5,7-9.",
+                "en": "Print specific pages by typing 2,5,7-9."
+          },
+          {
+                "ar": "(طباعة الوجهين يدوياً) بطلب منك تقلب الورق.",
+                "en": "Manual duplex asks you to turn the paper over."
+          },
+          {
+                "ar": "(معاينة) قبل الطباعة بتوفر الورق والحبر.",
+                "en": "Previewing before printing saves paper and ink."
+          },
+          {
+                "ar": "(التدقيق) قبل الطباعة بيمسك الأخطاء الواضحة.",
+                "en": "Proofing before printing catches the obvious mistakes."
+          },
+          {
+                "ar": "(المراجعة) من شخص تاني بتكشف اللي إنت مش شايفه.",
+                "en": "A second reader sees what you no longer can."
+          },
+          {
+                "ar": "(الحفظ التلقائي) بيمنع الفقد لو الكهرباء قطعت.",
+                "en": "AutoSave prevents loss when the power goes."
+          },
+          {
+                "ar": "(الاسترداد) بيلاقي نسخة لو البرنامج قفل فجأة.",
+                "en": "Recovery finds a copy when the program closes suddenly."
+          },
+          {
+                "ar": "(النسخ الاحتياطي) على OneDrive بيحمي من تلف الجهاز.",
+                "en": "A copy on OneDrive protects against a broken machine."
+          },
+          {
+                "ar": "(الإصدارات) بتوريك كل حفظ، وبتقدر ترجّع أي واحد.",
+                "en": "Version history lists every save and restores any of them."
+          },
+          {
+                "ar": "(التعاون) في الوقت الحقيقي محتاج حفظ على OneDrive.",
+                "en": "Real-time co-authoring needs the file saved on OneDrive."
+          },
+          {
+                "ar": "(التعليقات) في الوقت الحقيقي بتظهر للكل.",
+                "en": "Comments appear for everyone in real time."
+          },
+          {
+                "ar": "(تتبع التغييرات) بيتحفظ مع الملف وبيبان لأي حد يفتحه.",
+                "en": "Track Changes is saved in the file and shows for anyone who opens it."
+          },
+          {
+                "ar": "(قبول الكل) قبل الإرسال للعميل، وإلا هيشوف التعديلات.",
+                "en": "Accept all changes before sending, or the reader sees the edits."
+          },
+          {
+                "ar": "(مقارنة) بتحفظ نسخة تالتة، فخد بالك من اسم الملف.",
+                "en": "Compare saves a third file, so watch the file name."
+          },
+          {
+                "ar": "(دمج) بينسخ التعديلات في نسخة واحدة.",
+                "en": "Combine merges the edits into one copy."
+          },
+          {
+                "ar": "(المراجعة النهائية) بتمسح التعليقات والتغييرات المتتبعة.",
+                "en": "A final review clears comments and tracked changes."
+          },
+          {
+                "ar": "(الأخطاء الشائعة) في المستندات العربية: الاتجاه، والتشكيل، والأرقام.",
+                "en": "Common Arabic document faults: direction, diacritics and digits."
+          },
+          {
+                "ar": "(الكشيدة) مش مدعومة في كل الخطوط، فاختبر الشكل قبل الطباعة.",
+                "en": "Kashida is unsupported in some fonts, so check the look before printing."
+          },
+          {
+                "ar": "(المسافات) الزيادة بين الكلمات بتبان في المحاذاة من الناحيتين.",
+                "en": "Extra word spacing shows in justified text."
+          },
+          {
+                "ar": "(الترقيم) في القوائم العربية بيبدأ من اليمين لو الاتجاه صح.",
+                "en": "Numbering in Arabic lists starts from the right when the direction is right."
+          },
+          {
+                "ar": "(الجدول) العربي بيعكس ترتيب الأعمدة لو المستند من اليمين للشمال.",
+                "en": "An Arabic table reverses the column order when the document runs right to left."
+          },
+          {
+                "ar": "(الترويسة) العربية بتتظبط من (إدراج) زي أي لغة.",
+                "en": "An Arabic header is set from Insert like any other."
+          },
+          {
+                "ar": "(الخط) العربي بيحتاج مسافة أكبر بين السطور للقراءة.",
+                "en": "Arabic text needs more line spacing to read well."
+          },
+          {
+                "ar": "(الحجم) 14 للعربي أنسب من 12 في الطباعة.",
+                "en": "Fourteen point suits Arabic better than twelve in print."
+          },
+          {
+                "ar": "(الطباعة) العربية على ورق A4 بتوفر مساحة أكبر للهوامش.",
+                "en": "Arabic on A4 leaves more room at the margins."
+          },
+          {
+                "ar": "(الملفات) المختلطة عربي وإنجليزي بتحتاج ضبط الاتجاه لكل فقرة.",
+                "en": "Mixed Arabic and English needs the direction set per paragraph."
+          },
+          {
+                "ar": "(الأقواس) والأرقام في النص المختلط بتتقلب، وضبط الاتجاه بيحلها.",
+                "en": "Brackets and digits flip in mixed text, and setting the direction fixes it."
+          },
+          {
+                "ar": "(الفاصلة) العربية «،» بتتكتب من الكيبورد العربي.",
+                "en": "The Arabic comma is typed from the Arabic keyboard."
+          },
+          {
+                "ar": "(الفاصلة المنقوطة) «؛» كذلك من الكيبورد العربي.",
+                "en": "The Arabic semicolon comes from the Arabic keyboard too."
+          },
+          {
+                "ar": "(علامة الاستفهام) «؟» بتتقلب لو الاتجاه غلط.",
+                "en": "The Arabic question mark flips when the direction is wrong."
+          },
+          {
+                "ar": "(التاريخ) في المستند العربي بيتكتب بالشكل المتعارف عليه في المركز.",
+                "en": "Dates in an Arabic document follow the centre's usual form."
+          },
+          {
+                "ar": "(الترقيم) الهندي والعربي بيختار من إعدادات الخط.",
+                "en": "Hindi and Arabic digits are chosen in the font settings."
+          },
+          {
+                "ar": "(الأرقام) في الجداول لازم تكون بنفس الشكل في العمود كله.",
+                "en": "Digits in a table should be the same form down the whole column."
+          },
+          {
+                "ar": "(الخط) Arial وTahoma بيشتغلوا عربي وإنجليزي في نفس السطر.",
+                "en": "Arial and Tahoma handle Arabic and English on the same line."
+          },
+          {
+                "ar": "(الخطوط) المزخرفة العربية بتبان حلوة في العنوان وصعبة في النص.",
+                "en": "Decorative Arabic faces suit a heading and fight the body text."
+          },
+          {
+                "ar": "(الطباعة) بالأبيض والأسود بتحتاج تباين أعلى في الخط.",
+                "en": "Black and white printing needs stronger contrast in the type."
+          },
+          {
+                "ar": "(الفهرس) العربي بيتظبط من (مراجع) زي الإنجليزي.",
+                "en": "An Arabic contents page is set from References like an English one."
+          },
+          {
+                "ar": "(الحواشي) العربية بتظهر من اليمين لو الاتجاه مضبوط.",
+                "en": "Arabic footnotes sit on the right when the direction is right."
+          },
+          {
+                "ar": "(التدقيق) العربي بيحتاج اللغة مضبوطة لكل جزء.",
+                "en": "Arabic proofing needs the language set for each run."
+          },
+          {
+                "ar": "(الملف) النهائي بيتحفظ بصيغة PDF قبل التسليم عشان الشكل.",
+                "en": "The final file is saved as PDF before handover so the look holds."
+          },
+          {
+                "ar": "(النسخة) الورقية بتتطبع وتتراجع بالإيد قبل التسليم.",
+                "en": "The paper copy is printed and checked by hand before handover."
+          },
+          {
+                "ar": "(النسخة) الرقمية بتتبعت بالبريد مع اسم واضح.",
+                "en": "The digital copy is sent with a clear file name."
+          },
+          {
+                "ar": "(اسم الملف) فيه التاريخ والموضوع، وده بيوفر وقت البحث.",
+                "en": "The file name carries the date and the subject, which saves search time."
+          },
+          {
+                "ar": "(المجلد) المنظم بيسهل الرجوع للملفات القديمة.",
+                "en": "An organised folder makes old files easy to find."
+          },
+          {
+                "ar": "(النسخ) المتعددة بتحتاج تسمية واضحة وإلا هتتلخبط.",
+                "en": "Several copies need clear naming or they get confused."
+          },
+          {
+                "ar": "(المراجعة) النهائية على الورق بتكشف أخطاء الشاشة.",
+                "en": "A final paper read catches what the screen hides."
+          },
+          {
+                "ar": "(التسليم) بيشمل الملف الأصلي والـ PDF مع بعض.",
+                "en": "Handover includes the source file and the PDF together."
+          }
     ]
   },
   excel: {
