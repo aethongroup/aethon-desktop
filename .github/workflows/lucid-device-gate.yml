@@ -28,9 +28,27 @@ on:
     inputs:
       # No defaults: a default is how a gate ends up testing last night's build because someone pressed
       # Run without filling the form.
+      #
+      # TWO WAYS IN, AND THE ARTIFACT ONE IS THE ONE TO USE. A test does not need a release: the build run
+      # already carries the APK as its own artifact, so a gate that installs from it needs no tag, no draft
+      # and no publish flag - and there is no leftover tag when a run is never promoted (main's ruling,
+      # 2026-12-24). The release path stays for gating a build that is already attached somewhere.
+      apk_run_id:
+        description: 'The build run whose APK artifact to install (preferred). When set, tag/asset/sha256 are not used.'
+        required: false
+        type: string
+      apk_artifact:
+        description: 'Artifact name inside that run, e.g. lucid-android-1.10.157-release. Empty means the first artifact that carries an .apk.'
+        required: false
+        type: string
+      expect_version:
+        description: 'The version the installed package must report, when installing from an artifact (the tag used to supply this).'
+        required: false
+        type: string
       tag:
-        description: The release tag to install from
-        required: true
+        description: The release tag to install from, when no apk_run_id is given
+        required: false
+        default: ''
         type: string
       asset:
         description: The asset name to install
@@ -111,7 +129,37 @@ jobs:
           command -v magick >/dev/null || command -v convert >/dev/null
           echo "installed: $(command -v magick || command -v convert)"
 
+      - name: Take the APK from the build run's own artifact
+        if: inputs.apk_run_id != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/dl"
+          # THE APK IS AN ARTIFACT OF THE RUN THAT BUILT IT, so a test needs no release, no draft and no
+          # publish flag. Downloading by artifact id, and finding the .apk inside, keeps this gate reading the
+          # build rather than a tag somebody had to create for it.
+          ART=$(gh api "/repos/${{ github.repository }}/actions/runs/${{ inputs.apk_run_id }}/artifacts" \
+            --jq 'if "${{ inputs.apk_artifact }}" != "" then (.[] | select(.name == "${{ inputs.apk_artifact }}") | .id) else (.[] | select(.name | test("apk|android"; "i")) | .id) end' 2>/dev/null | head -1 || true)
+          case "$ART" in ''|null) echo "FAIL: run ${{ inputs.apk_run_id }} has no artifact named '${{ inputs.apk_artifact }}' (or none carrying an APK), so nothing about this build was measured"; exit 1 ;; esac
+          gh api "/repos/${{ github.repository }}/actions/artifacts/$ART/zip" > "$RUNNER_TEMP/dl/apk.zip"
+          mkdir -p "$RUNNER_TEMP/dl/unz"
+          unzip -o -q "$RUNNER_TEMP/dl/apk.zip" -d "$RUNNER_TEMP/dl/unz"
+          FOUND=$(find "$RUNNER_TEMP/dl/unz" -name '*.apk' | head -1)
+          [ -n "$FOUND" ] || { echo "FAIL: the artifact carries no .apk file, so nothing was installed"; exit 1; }
+          GOT=$(sha256sum "$FOUND" | cut -d' ' -f1)
+          echo "downloaded $(basename "$FOUND") from run ${{ inputs.apk_run_id }}: $(stat -c%s "$FOUND") bytes, sha256 $GOT"
+          if [ -n "${{ inputs.sha256 }}" ]; then
+            test "$GOT" = "${{ inputs.sha256 }}" || { echo "FAIL: the artifact is $GOT, not the ${{ inputs.sha256 }} this gate was told to test, so it would be testing a different file"; exit 1; }
+          else
+            echo "no sha256 was given, so the digest above is what this run measured - it is recorded, not compared"
+          fi
+          cp "$FOUND" "$GITHUB_WORKSPACE/release.apk"
+          sha256sum "$GITHUB_WORKSPACE/release.apk"
+
       - name: Take the published asset, and refuse anything that is not it
+        if: inputs.apk_run_id == ''
         shell: bash
         # The build leaves the release a DRAFT on purpose and this gate is what runs before it is
         # published, so this step has to read a draft's asset. gh release download cannot see a draft
@@ -155,7 +203,7 @@ jobs:
           OUT: ${{ github.workspace }}/device-evidence
           # The version the installed package must report, taken from the tag being gated rather than
           # written into the gate: a gate that only knows 1.9.49 cannot gate 1.9.52.
-          EXPECT_VERSION: ${{ inputs.tag }}
+          EXPECT_VERSION: ${{ inputs.expect_version || inputs.tag }}
           EXPECT_LOCALE: ${{ inputs.locale }}
           GATE_INJECT_LAUNCH_FAULT: ${{ inputs.inject_launch_fault && '1' || '' }}
           GATE_INJECT_FOREGROUND_FAULT: ${{ inputs.inject_foreground_fault && '1' || '' }}
@@ -197,7 +245,9 @@ jobs:
       # line carries the asset's own sha256 so it can only ever vouch for the file it measured, and it is
       # written whatever the verdict - NOT RUN and COULD-NOT-RUN are facts a publisher needs, not silence.
       - name: Write this run's verdict onto the release it measured
-        if: always()
+        # ONLY WHEN IT MEASURED A RELEASE. A gate that installed the build run's artifact has no release to
+        # write onto, and inventing one would be the tag-per-test this input exists to remove.
+        if: always() && inputs.tag != ''
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
