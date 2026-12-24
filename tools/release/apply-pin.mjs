@@ -177,6 +177,15 @@ async function selfTest() {
   cases.push(['a fork run is refused', pinRunProblem(run({ head_repository: { full_name: 'someone/fork' } }), 'aethongroup/aethon-desktop', now), /fork/]);
   cases.push(['another branch is refused', pinRunProblem(run({ head_branch: 'feat/x' }), 'aethongroup/aethon-desktop', now), /not main/]);
   cases.push(['a stale run is refused', pinRunProblem(run({ created_at: '2026-12-09T05:00:00Z' }), 'aethongroup/aethon-desktop', now), /six hours/]);
+  /* A REWRITER KEEPS THE KEYS IT DID NOT MEAN TO CHANGE, and that is a case rather than a comment: the document
+     below carries doorMaxAgeSeconds, the pin touches one platform row, and the field must still be there after. */
+  {
+    const doc = { generated: '2026-12-09T14:00:00.000Z', doorMaxAgeSeconds: 300, products: { orion: { platforms: { android: { version: '0.5.1' } } } } };
+    const r = applyToFeedFile(doc, good, '2026-12-09T15:00:00Z');
+    cases.push(['a document keeps the keys it did not mean to change',
+      Object.prototype.hasOwnProperty.call(r.body, 'doorMaxAgeSeconds') ? null : 'doorMaxAgeSeconds was lost',
+      null]);
+  }
   let bad = 0;
   for (const [label, got, want] of cases) {
     const pass = want === null ? got === null : typeof want === 'boolean' ? got === want : typeof got === 'string' && want.test(got);
@@ -254,6 +263,17 @@ async function main() {
     const before = JSON.parse(readFileSync(t, 'utf8'));
     const { body: after, before: was, where } = applyToFeedFile(before, pin, nowIso);
     if (where.startsWith('not a shape')) refuse(`${t} is ${where}; the pin cannot be applied there`);
+    /* A REWRITER PROVES IT KEPT WHAT IT DID NOT MEAN TO CHANGE. This script reads a document, edits one branch and
+       writes the whole thing back, which is the shape that drops a key it does not know about - and on 2026-12-24
+       two consecutive generations of the served feed carried every key the generator writes except
+       doorMaxAgeSeconds, which is exactly what such a drop looks like from outside. This function mutates in place
+       and returns the same object, so it cannot be the one that dropped it; the assertion is here so that the next
+       change to it cannot become the one that does, and so that a drop is refused at the writer rather than
+       discovered days later on the host. */
+    const lost = Object.keys(before).filter((k) => !Object.prototype.hasOwnProperty.call(after, k));
+    if (lost.length) {
+      refuse(`${t} would be written without ${lost.join(', ')}, which it carried before the pin; a rewriter that drops a key it did not mean to change is how a field disappears from a served document`);
+    }
     writeFileSync(t, JSON.stringify(after, null, 2) + '\n');
     changed.push(`${t}: ${where}, ${was || 'nothing'} -> ${pin.version}`);
   }
