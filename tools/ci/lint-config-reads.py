@@ -54,6 +54,19 @@ import tempfile
 ROOTS = ("tools", "tests")
 SKIP_DIRS = {"node_modules", ".git", "fixtures", "__pycache__"}
 EXTS = (".mjs", ".js")
+# SHAPE, NOT A FILE LIST. Ten of the twenty-six findings on 2026-12-24 were the lint reading shape: a page or an
+# asset read as if it were config, a value that came from a command-line argument, a flag parser, and test files.
+# Each exclusion below is a property of the code, so the next file of that kind is covered without being added:
+# a test file is not a check, a path that arrives from an argument is an input and not a config, and a read whose
+# name ends in a page or asset extension is reading what it deploys rather than what it is told to check.
+TEST_FILE = re.compile(r'\.(test|spec)\.(mjs|js)$')
+INPUT_DECL = re.compile(r'\b(flag|arg|opt|argv|process\.argv)\b|=>')
+ASSET_EXT = re.compile(r'\.(html?|png|svg|css|ico|webp|jpe?g|woff2?|ttf)\b', re.I)
+# A path whose last segment is a variable names something the caller chose, not a file this checker was told to
+# read: `join(ASSETS, name)` and `packPath(web, code)` are reads of what is being checked, and the file they land
+# on is the subject, not the instruction. A path ending in a literal - even one with a variable in it - is a
+# named config and stays a finding.
+COMPUTED_PATH = re.compile(r'(?:join|resolve|packPath|packPathFor)\s*\([^)]*,\s*[A-Za-z_$][\w$.]*\s*\)\s*;?\s*$')
 SHAPE = re.compile(
     r"existsSync\s*\(\s*([A-Za-z_$][\w$]*)[^)]*\)[^;\n]*\?[^;\n]*(?:readFileSync|readFile|JSON\.parse)"
 )
@@ -76,6 +89,8 @@ def declared(text, name):
 def scan(paths):
     hits = []
     for path in paths:
+        if TEST_FILE.search(path):
+            continue
         try:
             text = open(path, encoding="utf-8", errors="replace").read()
         except OSError:
@@ -84,8 +99,15 @@ def scan(paths):
             if line.lstrip().startswith(("//", "*", "#")):
                 continue
             m = SHAPE.search(line)
-            if m:
-                hits.append((path, number, m.group(1), declared(text, m.group(1))))
+            if not m:
+                continue
+            name = m.group(1)
+            value = declared(text, name)
+            if (value and INPUT_DECL.search(value)) or INPUT_DECL.search(line):
+                continue
+            if value and (ASSET_EXT.search(value) or COMPUTED_PATH.search(value)):
+                continue
+            hits.append((path, number, name, value))
     return hits
 
 
@@ -119,15 +141,38 @@ def self_test():
         "if (existsSync(ALLOW)) allow = JSON.parse(readFileSync(ALLOW, 'utf8'));\n"
         "else console.log(`note: no allowlist at ${ALLOW}, so nothing is allowed`);\n"
     )
-    hits = scan([bad, good])
-    if len(hits) != 1 or os.path.basename(hits[0][0]) != "bad.mjs":
-        print(f"SELF-TEST FAIL: expected one hit in bad.mjs, got {[(h[0], h[1]) for h in hits]}")
-        return 1
-    if "published-versioncode.txt" not in (hits[0][3] or ""):
+    # THE SHAPE THE RULE EXISTS FOR: a missing floor defaulted, and then a green verdict printed over it. The
+    # fixture above is a default with nothing after it; this one is the whole defect, so the rule is proven to
+    # catch a check that goes green having measured nothing rather than only one that looks untidy.
+    green = os.path.join(tmp, "tools", "green.mjs")
+    open(green, "w").write(
+        "const FLOOR_FILE = 'tools/published-versioncode.txt';\n"
+        "const floor = existsSync(FLOOR_FILE) ? readFileSync(FLOOR_FILE, 'utf8').trim() : null;\n"
+        "console.log('PASS: every versionCode is at or above the floor');\n"
+    )
+    # And the exclusions must not over-exclude: a path computed from what is being checked, and a test file, are
+    # not config reads, while a named config in an ordinary file still is.
+    computed = os.path.join(tmp, "tools", "computed.mjs")
+    open(computed, "w").write(
+        "const p = join(ASSETS, name);\n"
+        "const buf = existsSync(p) ? readFileSync(p) : null;\n"
+    )
+    testfile = os.path.join(tmp, "tools", "bad.test.mjs")
+    open(testfile, "w").write(
+        "const FLOOR_FILE = 'tools/published-versioncode.txt';\n"
+        "const floor = existsSync(FLOOR_FILE) ? readFileSync(FLOOR_FILE, 'utf8') : null;\n"
+    )
+    hits = scan([bad, good, green, computed, testfile])
+    if not any("published-versioncode.txt" in (h[3] or "") for h in hits):
         print(f"SELF-TEST FAIL: the report does not name the file that was defaulted: {hits[0][3]!r}")
         return 1
-    print("SELF-TEST PASS: the planted default is flagged, the file it defaulted is named, and the "
-          "read-or-say-it-is-absent shape stays green")
+    names = {os.path.basename(h[0]) for h in hits}
+    if names != {"bad.mjs", "green.mjs"}:
+        print(f"SELF-TEST FAIL: expected exactly bad.mjs and green.mjs to be flagged, got {sorted(names)}")
+        return 1
+    print("SELF-TEST PASS: a planted default is flagged and the file it defaulted is named; the same default "
+          "with a PASS printed over it is flagged too; the read-or-say-it-is-absent shape stays green, and so do "
+          "a path computed from what is being checked and a test file")
     return 0
 
 

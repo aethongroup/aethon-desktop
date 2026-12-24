@@ -44,7 +44,13 @@ function walk(dir, out = []) {
    converting eight other workflows blind, in one afternoon, would break probes nobody asked me to touch -
    and a rule that is enforced only where it is convenient is not a rule. */
 const BASELINE_FILE = 'tools/release/install-lookup-baseline.json';
-const baseline = existsSync(BASELINE_FILE) ? JSON.parse(readFileSync(BASELINE_FILE, 'utf8')) : { known: [] };
+/* Absent means nothing is excused, which is stricter - and still owes the sentence naming the file. */
+let baseline = { known: [] };
+if (!existsSync(BASELINE_FILE)) {
+  console.log(`note: no baseline at ${BASELINE_FILE}, so no lookup is excused`);
+} else {
+  baseline = JSON.parse(readFileSync(BASELINE_FILE, 'utf8'));
+}
 const known = new Set(baseline.known || []);
 
 const hits = [];

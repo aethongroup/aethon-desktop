@@ -26,7 +26,14 @@ const HERE = dirname(fileURLToPath(import.meta.url));
    of looking the same. A stale entry - one that matches nothing in the files scanned - is itself a failure,
    because a registry that only grows is a registry nobody reads. */
 const REGISTRY = join(HERE, "positional-registry.json");
-const registry = existsSync(REGISTRY) ? JSON.parse(readFileSync(REGISTRY, "utf8")) : [];
+/* An empty registry is the safe direction - every positional selector becomes unexplained rather than excused -
+   but it has to be a fact the reader is told, not one they infer from a count. */
+let registry = [];
+if (!existsSync(REGISTRY)) {
+  console.log(`note: no positional registry at ${REGISTRY}, so every positional selector is unexplained rather than excused`);
+} else {
+  registry = JSON.parse(readFileSync(REGISTRY, "utf8"));
+}
 
 const POSITIONAL = /(:first-child|:last-child|:nth-child\(|:first-of-type|:last-of-type|\s\+\s|\s~\s)/;
 const DISTINGUISHING = /^(background|background-color|border-radius|box-shadow|height|min-height|width|min-width|flex|font-size|font-weight|color|padding)/;

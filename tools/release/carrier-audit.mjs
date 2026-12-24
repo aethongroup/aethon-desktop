@@ -385,7 +385,13 @@ const spec = JSON.parse(readFileSync(join(ROOT, 'tools/release/products.json'), 
  * product that has since gained a derivable id is refused as stale, so the file cannot rot into a hiding
  * place. */
 const EXCL_PATH = join(ROOT, 'tools/release/carrier-audit-exclusions.json');
-const EXCL = existsSync(EXCL_PATH) ? (JSON.parse(readFileSync(EXCL_PATH, 'utf8')).excluded || []) : [];
+/* Absent means nothing is excluded, which is stricter - and still owes the sentence naming the file. */
+let EXCL = [];
+if (!existsSync(EXCL_PATH)) {
+  console.log(`note: no exclusions at ${EXCL_PATH}, so nothing is excluded`);
+} else {
+  EXCL = JSON.parse(readFileSync(EXCL_PATH, 'utf8')).excluded || [];
+}
 const only = argv.includes('--product') ? argv[argv.indexOf('--product') + 1] : '';
 /* --tree product=dir hands this audit a tree the caller checked out, the same way tree-carries-its-id takes
  * one: a product whose tree lives in another repository is only covered if something fetches it. */

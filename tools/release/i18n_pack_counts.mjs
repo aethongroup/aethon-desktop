@@ -59,13 +59,23 @@ for (const f of fs.readdirSync(DIR).filter((f) => f.endsWith('.js') && !['en.js'
   if (map) counts[f.replace(/\.js$/, '')] = countKeys(map);
 }
 
-const prior = fs.existsSync(REC) ? JSON.parse(fs.readFileSync(REC, 'utf8')).packs || {} : null;
+/* Absent, this comparison has nothing to compare against - so it stops as a could-not-run rather than exiting 0
+   having measured nothing, and it names the file either way. */
+let prior = null;
+if (!fs.existsSync(REC)) {
+  console.log(`note: no record at ${REC} yet, so there is nothing to compare these counts against`);
+} else {
+  prior = JSON.parse(fs.readFileSync(REC, 'utf8')).packs || {};
+}
 if (!prior) {
   if (WRITE) {
     fs.writeFileSync(REC, JSON.stringify({ why: 'Key count per pack, so a pack that went backwards is a named event rather than part of a total. A drop is not automatically wrong: a commit that deletes obsolete keys from the source takes them out of every pack on purpose.', measured: new Date().toISOString().slice(0, 10), packs: counts }, null, 1) + '\n');
     console.log(`recorded ${Object.keys(counts).length} pack(s) for the first time`);
   } else {
-    console.log('no record yet: run with --write to start one');
+    /* Exiting 0 having compared nothing is the half of the defect this rule is about: the run reads as a pass
+       and the packs went backwards unmeasured. So it stops as a could-not-run and says which file it needs. */
+    console.log(`COULD-NOT-RUN: no record at ${REC}, so no pack was compared against its last count. Run with --write to start one.`);
+    process.exit(3);
   }
   process.exit(0);
 }

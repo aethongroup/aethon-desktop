@@ -306,7 +306,13 @@ async function main() {
      hold. The record is read back and cells already decided are kept as they are; --limit stops after N new cells
      and the next run continues. A decision, once written, is not re-judged - that would pay twice for it. */
   const limit = Number(opt('limit')) || Infinity;
-  const prior = recordFile && fs.existsSync(recordFile) ? JSON.parse(fs.readFileSync(recordFile, 'utf8')) : null;
+  /* The record is a ledger that starts empty by design; starting one is a fact the run says out loud. */
+  let prior = null;
+  if (recordFile && !fs.existsSync(recordFile)) {
+    console.log(`note: no record at ${recordFile} yet, so this run starts one`);
+  } else if (recordFile) {
+    prior = JSON.parse(fs.readFileSync(recordFile, 'utf8'));
+  }
   const out = prior ? { ...(opt('out') && fs.existsSync(opt('out')) ? JSON.parse(fs.readFileSync(opt('out'), 'utf8')) : {}) } : {};
   /* Carried through untouched: whatever the product put in them, a boolean and a map stay a boolean and a map. */
   for (const k of carried) out[k] = pack[k];

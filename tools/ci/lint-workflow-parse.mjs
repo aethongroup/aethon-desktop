@@ -134,7 +134,13 @@ const root = process.cwd();
 const { findings, stderr } = runActionlint(got.bin, [], root);
 if (findings === null) { console.log('COULD-NOT-RUN: actionlint answered something that is not JSON:\n' + stderr); process.exit(3); }
 
-const base = existsSync(BASELINE) ? JSON.parse(readFileSync(BASELINE, 'utf8')) : { entries: [] };
+/* Absent means nothing is excused, which is stricter - and still owes the sentence naming the file. */
+let base = { entries: [] };
+if (!existsSync(BASELINE)) {
+  console.log(`note: no actionlint baseline at ${BASELINE}, so no finding is excused`);
+} else {
+  base = JSON.parse(readFileSync(BASELINE, 'utf8'));
+}
 const key = (f) => `${f.filepath || f.file_path}|${f.kind}|${f.message}`;
 const allowed = new Set((base.entries || []).map((e) => `${e.file}|${e.kind}|${e.message}`));
 

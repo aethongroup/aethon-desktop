@@ -539,7 +539,14 @@ async function selftest() {
   const pack = JSON.parse(fs.readFileSync(path.join(packDir, 'de.json'), 'utf8'));
   const state = JSON.parse(fs.readFileSync(path.join(dir, 'state.json'), 'utf8'));
   const provFile = path.join(dir, 'tools/release/prism-i18n-provenance.json');
-  const prov = fs.existsSync(provFile) ? JSON.parse(fs.readFileSync(provFile, 'utf8')) : {};
+  /* Inside a self-test a missing provenance would make the cases pass over an empty document, which is the
+     failure this whole rule is about, so it is said rather than defaulted. */
+  let prov = {};
+  if (!fs.existsSync(provFile)) {
+    console.error(`note: no provenance at ${provFile}, so the self-test checks the write path only`);
+  } else {
+    prov = JSON.parse(fs.readFileSync(provFile, 'utf8'));
+  }
   const reasons = state.reasons || {};
   const cases = [
     ['a dropped placeholder is caught by the guard', reasons.placeholder === 1],

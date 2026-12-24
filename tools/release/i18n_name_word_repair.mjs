@@ -118,7 +118,13 @@ for (const c of todo) {
 }
 const by = {};
 for (const r of rows) by[r.state] = (by[r.state] || 0) + 1;
-const prior = fs.existsSync(REC) ? (JSON.parse(fs.readFileSync(REC, 'utf8')).cells || []) : [];
+/* A ledger that starts empty by design still says so, naming the file. */
+let prior = [];
+if (!fs.existsSync(REC)) {
+  console.log(`note: no record at ${REC} yet, so this run starts one`);
+} else {
+  prior = JSON.parse(fs.readFileSync(REC, 'utf8')).cells || [];
+}
 fs.writeFileSync(REC, JSON.stringify({
   why: 'Glued-name cells re-asked from the source and proven by both readers, with the name guard refusing any candidate that keeps the name inside a longer word. Unproven cells are left as they are and recorded.',
   measured: new Date().toISOString().slice(0, 10), write: WRITE, counts: by, cells: prior.concat(rows),

@@ -239,7 +239,13 @@ export function checkRecord(ctx) {
      (none named)" while the fill it guards wrote ident-web/i18n-fill-record.json. A guard reading a different file
      from the one the run writes cannot answer the question it asks. */
   const file = ctx.recordFile || (ctx.dir ? defaultRecordPath(ctx.dir) : '');
-  const rec = file && fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : null;
+  /* A missing record is what this preflight exists to notice, so it is named before anything is judged. */
+  let rec = null;
+  if (file && !fs.existsSync(file)) {
+    return { ok: null, code: 'record', line: `no record at ${file}, so this run has no memory of what was already refused today` };
+  } else if (file) {
+    rec = JSON.parse(fs.readFileSync(file, 'utf8'));
+  }
   if (!rec) return { ok: null, code: 'record', line: `no record at ${file || '(none named)'}, so this run has no memory of what was already refused today` };
   const hits = [];
   for (const [loc, keys] of Object.entries(rec)) {

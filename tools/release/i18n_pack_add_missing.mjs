@@ -164,7 +164,13 @@ async function run() {
   const dry = has('dry');
   const batchSize = Math.min(Number(opt('batch', '100')) || 100, 200);
   const statePath = path.join(ROOT, '.i18n-add-state.json');
-  const state = fs.existsSync(statePath) ? JSON.parse(fs.readFileSync(statePath, 'utf8')) : { done: {}, kept: {}, log: [] };
+  /* A state file that starts empty by design still says so, naming the file. */
+  let state = { done: {}, kept: {}, log: [] };
+  if (!fs.existsSync(statePath)) {
+    console.log(`note: no state at ${statePath} yet, so this run starts one`);
+  } else {
+    state = JSON.parse(fs.readFileSync(statePath, 'utf8'));
+  }
 
   let codes = packCodes(web).sort();
   if (onlyLocales.length) codes = codes.filter((c) => onlyLocales.includes(c));

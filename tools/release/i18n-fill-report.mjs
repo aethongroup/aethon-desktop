@@ -41,7 +41,13 @@ export function unmarkedCells(dir, code, keys) {
   if (!keys || !keys.length) return [];
   const file = resolve(dir, '..', 'tools', 'provenance', code + '.provenance.json');
   let doc = null;
-  try { doc = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : null; } catch (e) { doc = null; }
+  /* No provenance is not the same as proven-by-nobody: absent, every cell is reported as having no recorded
+     origin, and that is a claim this report makes only after naming the file it could not find. */
+  if (!fs.existsSync(file)) {
+    console.error(`${code}: no provenance at ${file}, so every cell is reported as having no recorded origin`);
+  } else {
+    try { doc = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { doc = null; }
+  }
   const origin = (doc && doc.origin) || {};
   return keys.filter((k) => !(k in origin));
 }
@@ -52,7 +58,11 @@ export function markPackProvenance(dir, code, keys) {
   if (!keys || !keys.length) return 0;
   const file = resolve(dir, '..', 'tools', 'provenance', code + '.provenance.json');
   let doc;
-  try { doc = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : { origin: {}, reviewed: [] }; }
+  if (!fs.existsSync(file)) {
+    console.error(`${code}: no provenance at ${file}, so this run starts one and the cells it writes carry no prior origin`);
+    doc = { origin: {}, reviewed: [] };
+  } else
+  try { doc = JSON.parse(fs.readFileSync(file, 'utf8')); }
   catch (e) { console.error(`${code}: the pack's provenance at ${file} could not be read (${e.message}), so ${keys.length} cell(s) were written and NOT marked - the ship gate will refuse them`); return 0; }
   doc.origin = doc.origin || {};
   if (!Array.isArray(doc.reviewed)) doc.reviewed = [];
