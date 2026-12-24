@@ -540,7 +540,11 @@ function nav() {
   ];
   const active = state.route === "classroom" ? "subjects"
     : state.route.startsWith("lesson") || state.route.startsWith("subject") ? "subjects" : state.route;
-  document.getElementById("nav").innerHTML = `<span class="nav-mark" aria-hidden="true"><img src="brand/alhayat-mark-96.png" alt=""></span>`
+  /* THE MARK IS NOT A DESTINATION, SO IT IS NOT IN THE DESTINATION BAR. He said it twice, the second time with
+     «وقولتلك»: the bottom bar carries the five places a student can go, and the app's own mark was a sixth thing sitting
+     at the end of that row that pressed nothing. The mark already sits at the top of every screen; a logo in a nav row
+     teaches a student that pressing it does something. It comes off. */
+  document.getElementById("nav").innerHTML = ""
     + items.map(([r, ic, k]) =>
     `<button data-nav="${r}" class="${active === r ? "on" : ""}">${ic}<span>${t(k)}</span></button>`).join("");
 }
@@ -1092,7 +1096,7 @@ function refSection(s) {
   const en = state.lang === "en";
   const topics = Object.keys(s.items);
   const rows = topics.map((k) => `<div class="ref-topic"><h3 class="unit-h">${escH(k)}</h3>
-    ${s.items[k].map((it) => `<div class="ref-item"><b dir="auto">${escH(en ? it.en : it.ar)}</b>${en ? "" : `<small dir="auto">${escH(it.en)}</small>`}</div>`).join("")}</div>`).join("");
+    ${s.items[k].map((it) => `<div class="ref-item"><b dir="auto">${escH(en ? it.en : it.ar)}</b>${en ? "" : `<small dir="auto">${escH(it.en)}</small>`}${refExplain(it, en)}</div>`).join("")}</div>`).join("");
   return `<div class="fold"><span>${s.itemCount} ${en ? "reference items" : "معلومة مرجعية"}</span></div>
   <div class="ref-wrap">
     <input class="ref-q" type="search" dir="auto" placeholder="${en ? "Search the items" : "دوّر على معلومة"}" oninput="ahRefFilter(this.value)">
@@ -1100,6 +1104,24 @@ function refSection(s) {
     <div class="ref-none" hidden>${en ? "Nothing matches that word. Try another." : "مفيش معلومة بالكلمة دي. جرّب كلمة تانية."}</div>
   </div>`;
 }
+/* EVERY ITEM CAN SAY WHAT IT MEANS, IN PLAIN WORDS.
+   The owner, 25 December: «وكل معلومة يكون ليها شرح في البرنامج ومبسط عشان لو حد مش فاهم». An item that states a
+   rule and nothing else assumes the reader already knows the words in it, which is the one thing a student who is
+   stuck does not. So an item may carry a `plain` line - one or two sentences in the dialect, written for someone who
+   did not understand the item itself - and the row shows a small "اشرح" control that opens it under the item.
+   It opens rather than always showing because five hundred of these in one list is a wall again, and a student who
+   does not understand one item wants that item's sentence, not everyone's. An item with no `plain` shows no control
+   at all: a button that opens nothing is worse than no button. */
+function refExplain(it, en) {
+  const text = en ? (it.plainEn || it.plain || "") : (it.plain || "");
+  if (!text) return "";
+  /* THE EXPLANATION IS TEXT UNDER THE ITEM, NOT SOMETHING BEHIND A BUTTON. The owner corrected the shape on 25
+     December: «اقصد الشرح كتابة تحت كل معلومة» - he wants the plain line sitting under each item as he reads down the
+     list, with nothing to press and no state to open. A button makes a student ask for the meaning; a line gives it.
+     Every explanation already written stays exactly as it is - only the way it is shown changes. */
+  return `<div class="ref-plain"><span dir="auto">${escH(text)}</span></div>`;
+}
+
 /* The filter runs on what is already on the page: five hundred short lines is small enough that hiding and showing
    is faster than re-rendering, and it keeps the search working with no round trip. */
 window.ahRefFilter = function (q) {
@@ -1606,10 +1628,20 @@ function viewCode() {
   const act = (window.WS && window.WS.state ? window.WS.state().active : "") || "";
   const runBtn = `<button class="run-glass" id="wsRun"${act ? "" : ' disabled aria-disabled="true"'}
       title="${act ? t("run") : t("ws_no_file")}" aria-label="${act ? t("run") : t("ws_no_file")}">${I.play}</button>`;
-  return `<div class="codefit"><div class="hd"><div><h1>${t("nav_code")}</h1><span class="lic">${t("code_hint")}</span></div>
+  /* THE FILES ARE TABS ACROSS THE TOP, AND THE LANGUAGE AND THE RUN CONTROL ARE ON THE RIGHT. He said this twice. The
+     first time, 23 December: «الصفحات اللي بشتغل عليها ... يكونو فوق جمب اختيار اللغة». The strip was built then and it
+     works - paintHeaderTabs() fills #codeTabs with a closable tab per open file - but a later redesign of this header
+     stopped drawing the #codeTabs container, so the strip had nowhere to land and his instruction quietly stopped
+     being honoured while the code implementing it sat there unused. This puts the container back in the header, first in
+     the row so it lands on the right in Arabic, with the title stepping aside below it. The second time, 25 December:
+     «الفيلس تكون جمب بعضها صفحات ... اقدر اقفل وارجع ... وزر التشغيل يكون الجمب اليمين جمب اللغة» - which is exactly
+     this arrangement, so it is one change, not two. */
+  return `<div class="codefit"><div class="hd">
     <div class="code-tools">
+      <div class="code-tabs" id="codeTabs" role="tablist"></div>
       ${list.length ? `<select class="lang-pick" id="codeLang" aria-label="${t("code_lang")}" title="${t("code_lang")}">${opts}</select>` : ""}
-      ${runBtn}</div></div>
+      ${runBtn}</div>
+    <div class="code-title"><h1>${t("nav_code")}</h1><span class="lic">${t("code_hint")}</span></div></div>
   <div id="wsHost"></div></div>`;
 }
 
