@@ -1,5 +1,5 @@
 {
- "note": "Draft release bodies that carry the merged sentence - the site's address took the commits' place, so the shell line reads 'built from the shell <name> that <url>; built by linux <sha>; ... was serving when this package fetched it'. Found by the rooms lane on 2026-12-22 in a scan of every release in aethon-desktop; the writer now refuses the malformed input, so nothing published from here carries it. These are DRAFTS and are deliberately left alone: a draft that is never published needs no rewrite. Two published bodies have been corrected without touching their assets: eon-desktop-v1.12.35 on 2026-12-22, and orion-desktop-v0.6.8 on 2026-12-24. The sentence is not confined to drafts: a re-scan on 2026-12-24 of every page of this repository found 15 published bodies carrying it, listed under rescan_2026_12_24, and 0.6.8 was one of them. That scan is the answer to why the 12-22 list missed it - the pattern was run over drafts only, and the one published body was found by asking for its tag, so a published body in the same shape had no route into the record. This list exists so nobody rediscovers the set by hand; if a draft here is published as it stands, its body needs the same correction first.",
+ "note": "Draft release bodies that carry the merged sentence - the site's address took the commits' place, so the shell line reads 'built from the shell <name> that <url>; built by linux <sha>; ... was serving when this package fetched it'. Found by the rooms lane on 2026-12-22 in a scan of every release in aethon-desktop; the writer now refuses the malformed input, so nothing published from here carries it. These are DRAFTS and are deliberately left alone: a draft that is never published needs no rewrite. Two published bodies have been corrected without touching their assets: eon-desktop-v1.12.35 on 2026-12-22, and orion-desktop-v0.6.8 on 2026-12-24. The sentence is not confined to drafts: a re-scan on 2026-12-24 of every page of this repository found 15 published bodies carrying it, 0.6.8 among them, and all 15 were corrected the same day; rescan_2026_12_24 records the set and the read-back. That scan is the answer to why the 12-22 list missed it - the pattern was run over drafts only, and the one published body was found by asking for its tag, so a published body in the same shape had no route into the record. This list exists so nobody rediscovers the set by hand; if a draft here is published as it stands, its body needs the same correction first.",
  "recorded": "2026-12-22",
  "published_and_corrected": [
   {
@@ -76,78 +76,24 @@
   "corrected_since": [
    "orion-desktop-v0.6.8"
   ],
-  "published_bodies_still_carrying_it": [
-   {
-    "tag": "nur-desktop-v0.1.11",
-    "release_id": 488890483,
-    "published_at": "2026-12-19T07:57:02Z"
-   },
-   {
-    "tag": "nur-desktop-v0.1.12",
-    "release_id": 489294515,
-    "published_at": "2026-12-19T17:34:24Z"
-   },
-   {
-    "tag": "alhayat-room-desktop-v1.5.29",
-    "release_id": 489316622,
-    "published_at": "2026-12-19T18:00:50Z"
-   },
-   {
-    "tag": "orion-desktop-v0.6.4",
-    "release_id": 489374983,
-    "published_at": "2026-12-19T19:20:05Z"
-   },
-   {
-    "tag": "alhayat-room-desktop-v1.5.33",
-    "release_id": 489399823,
-    "published_at": "2026-12-19T19:55:34Z"
-   },
-   {
-    "tag": "eon-desktop-v1.12.31",
-    "release_id": 489409096,
-    "published_at": "2026-12-19T20:08:33Z"
-   },
-   {
-    "tag": "alhayat-room-desktop-v1.5.37",
-    "release_id": 489537741,
-    "published_at": "2026-12-19T23:55:19Z"
-   },
-   {
-    "tag": "alhayat-room-desktop-v1.5.38",
-    "release_id": 489571180,
-    "published_at": "2026-12-20T01:14:21Z"
-   },
-   {
-    "tag": "orion-desktop-v0.6.6",
-    "release_id": 489988158,
-    "published_at": "2026-12-20T12:10:28Z"
-   },
-   {
-    "tag": "orion-desktop-v0.6.7",
-    "release_id": 490100079,
-    "published_at": "2026-12-20T14:34:25Z"
-   },
-   {
-    "tag": "eon-desktop-v1.12.33",
-    "release_id": 490949450,
-    "published_at": "2026-12-21T09:15:06Z"
-   },
-   {
-    "tag": "eon-desktop-v1.12.34",
-    "release_id": 491494280,
-    "published_at": "2026-12-21T16:20:40Z"
-   },
-   {
-    "tag": "alhayat-room-desktop-v1.5.58",
-    "release_id": 491635284,
-    "published_at": "2026-12-21T18:32:04Z"
-   },
-   {
-    "tag": "nur-desktop-v1.0.16",
-    "release_id": 492693163,
-    "published_at": "2026-12-23T03:29:17Z"
-   }
-  ],
-  "what_to_do": "each of these is the body of a published release; correcting one is a body-only edit that leaves its assets alone, which is how eon-desktop-v1.12.35 and orion-desktop-v0.6.8 were done. Not corrected here because none of them is the current release of its product except where named - the parent decides which are worth the edit."
+  "published_bodies_still_carrying_it": [],
+  "what_to_do": "the published set is cleared: every published body that carried the merged sentence was corrected on 2026-12-24 by moving the serving clause back onto the shell sentence and the commits into their own sentence. Body-only edits: each body was read back equal to what was written, and each release's assets and published_at are unchanged. A re-scan on the same day found none left. The drafts above are still deliberately untouched - a draft that is never published needs no rewrite, and if one is published as it stands its body needs this correction first.",
+  "corrected_on_2026_12_24": [
+   "alhayat-room-desktop-v1.5.29",
+   "alhayat-room-desktop-v1.5.33",
+   "alhayat-room-desktop-v1.5.37",
+   "alhayat-room-desktop-v1.5.38",
+   "alhayat-room-desktop-v1.5.58",
+   "eon-desktop-v1.12.31",
+   "eon-desktop-v1.12.33",
+   "eon-desktop-v1.12.34",
+   "nur-desktop-v0.1.11",
+   "nur-desktop-v0.1.12",
+   "nur-desktop-v1.0.16",
+   "orion-desktop-v0.6.4",
+   "orion-desktop-v0.6.6",
+   "orion-desktop-v0.6.7",
+   "orion-desktop-v0.6.8"
+  ]
  }
 }
