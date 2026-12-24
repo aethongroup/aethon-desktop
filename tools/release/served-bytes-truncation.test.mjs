@@ -11,6 +11,8 @@ import { spawnSync } from 'node:child_process';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'served-bytes-'));
 const rel = (i) => ({ tag_name: `prism-desktop-v0.0.${i}`, published_at: '2026-01-01T00:00:00Z', draft: false, prerelease: false, assets: [] });
+// pagination-cap-ok: this loop WRITES the fixture's twelve pages rather than reading a listing - the page count is
+// the thing the test plants, and the Link header below says there is a thirteenth so the reader must refuse.
 for (let page = 1; page <= 12; page++) {
   const batch = Array.from({ length: 100 }, (_, i) => rel((page - 1) * 100 + i));
   fs.writeFileSync(path.join(dir, `page-${page}.json`), JSON.stringify(batch));
