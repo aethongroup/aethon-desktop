@@ -26,6 +26,10 @@ name: Job log digest
 # died that way, three seconds each, no issue and no message, which reads exactly
 # like a dispatch that never happened. The step turns errexit off itself. Keep
 # that line, and check any change here under bash -e, not under your own shell.
+#
+# Second shell trap in the same family, and it bit this file too: "$job.txt" is the
+# variable named job.txt, not the job name plus .txt, and it is empty. Write
+# "${job}.txt". Both fail with no message worth reading.
 
 on:
   workflow_dispatch:
@@ -250,10 +254,10 @@ jobs:
               if [ "${jf_hit:-0}" = "1" ]; then :; else
               say "### The step \"$STEP_FILTER\" is not in this run"
               say ""
-              say "The log archive holds $files step file(s) and none of their names contains \"$STEP_FILTER\". Nothing is quoted in its place. The steps this run does have are:"
+              say "The log archive holds $files file(s) and none of their names contains \"$STEP_FILTER\". Nothing is quoted in its place. The archive's own file names are:"
               say ""
               say '```'
-              cut -f1,2 "$steps_tsv" | sed 's/\t/  |  /' | head -60 >> "$body"
+              find /tmp/logs -type f -printf '%P\n' 2>/dev/null | sort | head -60 >> "$body"
               say '```'
               say ""
               title="Job log digest: run $RUN_ID - $wf_name - step not found"
@@ -272,7 +276,7 @@ jobs:
               say "No step was named and the run has no failing step, so there is nothing to quote. Name a step with the step input to quote one from this run. The steps this run has are:"
               say ""
               say '```'
-              cut -f1,2 "$steps_tsv" | sed 's/\t/  |  /' | head -60 >> "$body"
+              find /tmp/logs -type f -printf '%P\n' 2>/dev/null | sort | head -60 >> "$body"
               say '```'
               say ""
             else
@@ -296,7 +300,7 @@ jobs:
                     say ""
                     print_rows "$jobfile" job
                   else
-                    say "The archive holds $files step file(s) and none of them is this step by name, and there is no file named after the job either. Nothing is quoted in its place. The steps this run has are listed at the end of this digest."
+                    say "The archive holds $files file(s) and none of them is this step by name, and no file is named \"${job}.txt\" either. Nothing is quoted in its place. The archive's own file names are listed at the end of this digest."
                     say ""
                   fi
                   continue
@@ -306,7 +310,7 @@ jobs:
               say "### Steps this run has, for checking the names above"
               say ""
               say '```'
-              cut -f1,2 "$steps_tsv" | sed 's/\t/  |  /' | head -60 >> "$body"
+              find /tmp/logs -type f -printf '%P\n' 2>/dev/null | sort | head -60 >> "$body"
               say '```'
               say ""
             fi
