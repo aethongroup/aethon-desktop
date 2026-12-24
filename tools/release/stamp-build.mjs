@@ -447,6 +447,21 @@ async function upstreamSays(sha) {
    * plainly when both streams were empty (tools/ci/child-failure.mjs). */
   const GIT_TIMEOUT_MS = Number(process.env.STAMP_GIT_TIMEOUT_MS || 60000);
   const run = (args) => runBounded(args, GIT_TIMEOUT_MS);
+  /* A FIXTURE MAY NAME THE REF THAT PROVES THE COMMIT, AND THAT IS NOT A HOLE IN THIS GUARD. The gate runs on
+   * an unpushed commit by construction, so a fixture that exercises a deploy is asking a question the world
+   * answers "no" to - correctly, because the remote really does not hold a commit that has not been pushed.
+   * Measured 2026-12-24: prism-label-from-feed.test.sh reddened on every unpushed tree, because it plants a
+   * remote-tracking ref and this guard had two ways to be defeated rather than one - the planted ref covers
+   * the local question, and a reachable remote then answered the second one with a definitive "not our ref".
+   * So the escape hatch is named rather than implicit: a caller may name one ref, and the guard asks that ref
+   * and nothing else. It is a claim by whoever runs the command, exactly like the environment they run it in,
+   * and nothing in CI sets it; a name that does not contain the commit falls through to the real questions
+   * rather than answering them. */
+  const proofRef = process.env.STAMP_BUILD_PROOF_REF || '';
+  if (proofRef) {
+    const proof = await run(['merge-base', '--is-ancestor', sha, proofRef]);
+    if (proof.ok) return { state: 'exists', how: `the ref named by STAMP_BUILD_PROOF_REF (${proofRef}) contains it` };
+  }
   const contained = await run(['branch', '-r', '--contains', sha]);
   if (contained.ok && contained.out) return { state: 'exists', how: 'a remote-tracking branch contains it' };
   /* The local refs cannot answer this on a runner: actions/checkout fetches one commit by sha and creates

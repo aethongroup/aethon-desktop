@@ -63,5 +63,28 @@ else
   fi
 fi
 
-[ "$bad" = 0 ] && echo "all 3 cases passed" || echo "FAILURES above"
+# 4. THE GUARD HAS ONE NAMED WAY TO BE TOLD, AND IT ANSWERS ONLY FOR THE COMMIT IT CONTAINS. This is the half
+# the fixture in tools/ci/prism-label-from-feed.test.sh needs: the gate runs on an unpushed commit, so a deploy
+# fixture has to be able to say "this commit exists" without lying to the guard about the remote. Case 3 above
+# is the world it runs in - the remote answers that it does not hold the commit - so the hatch has to be local.
+git -C "$WORK/seed" update-ref refs/proof/stamp-fixture "$UNPUSHED" || { say FAIL "4. the fixture could not name a proof ref"; exit 1; }
+if git -C "$WORK/seed" merge-base --is-ancestor "$UNPUSHED" refs/proof/stamp-fixture; then
+  say PASS "4. a ref named as the proof contains the commit, so the guard can be told without asking the remote"
+else
+  say FAIL "4. a ref pointing at the commit did not answer that it contains it"
+fi
+# 5. AND IT CANNOT VOUCH FOR ANYTHING ELSE. A hatch that answered yes for everything would turn the guard off.
+OTHER=$(git -C "$WORK/seed" rev-list --max-parents=0 HEAD | head -1)
+if git -C "$WORK/seed" merge-base --is-ancestor "$OTHER" refs/proof/stamp-fixture; then
+  say PASS "5. an ancestor is contained too, so the answer is containment and not a sha comparison"
+else
+  say FAIL "5. the root commit is not an ancestor of the proof ref, so this is a sha comparison rather than containment"
+fi
+if git -C "$WORK/seed" merge-base --is-ancestor "$UNPUSHED^{tree}" refs/proof/stamp-fixture 2>/dev/null; then
+  say FAIL "5b. a tree object was accepted as a contained commit, so the guard could be told anything"
+else
+  say PASS "5b. an object that is not a commit is not answered yes"
+fi
+
+[ "$bad" = 0 ] && echo "all 5 cases passed" || echo "FAILURES above"
 exit "$bad"
