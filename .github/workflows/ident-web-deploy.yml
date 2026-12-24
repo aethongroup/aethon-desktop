@@ -257,6 +257,13 @@ jobs:
           test "$GOT" = "$BUILD" || { echo "FAIL: writing the commit stamp moved the build id from $BUILD to $GOT, so version.json is inside the hashed tree"; exit 1; }
 
       - name: A build carries the version this tree would serve, and this decides it
+        # The token is the same one the release-notes step below uses. Without it the script's gh call has no
+        # credential and answers exit 3 - "the release list could not be read" - which is the honest branch but
+        # the wrong one: measured 2026-12-24 on run 51535628382, the first run of this gate refused in that
+        # branch with GH_TOKEN unset, so the deploy was skipped without the gate ever asking whether
+        # ident-v2.2.90 existed. A gate that cannot look is not a gate that said no.
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         # A label that runs ahead of an installable build is a claim nobody can act on. This step used to say
         # that out loud and decide nothing, which made the rule a sentence in a comment: measured 2026-12-24,
         # the ident-web tree carried 2.2.90 while the download page's ident row still served 2.2.89 and no
@@ -287,6 +294,7 @@ jobs:
         run: node tools/release/check-deploy.mjs ident-web
 
       - name: Deploy
+        id: deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
         run: |
@@ -551,7 +559,13 @@ jobs:
         # before it uploads: their served bytes differ from the committed bytes by design, and the served
         # document is covered by the gate above with its stamp normalised. Excluded is not passed - the run
         # names them and the count says how many were not compared.
-        if: always()
+        #
+        # always() is not enough: when the Deploy step is SKIPPED (a gate above said no) there are no new
+        # bytes on the host to compare against, and this step used to spend its full 302s waiting for a
+        # commit that was never deployed before ending CANNOT MEASURE. Measured 2026-12-24 on 51535628382.
+        # Right words, five wasted minutes, and a red that reads like a failed comparison. It now asks the
+        # deploy step whether it ran.
+        if: always() && steps.deploy.outcome == 'success'
         shell: bash
         run: |
           set -uo pipefail
