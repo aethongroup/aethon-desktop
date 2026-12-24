@@ -9,3 +9,4 @@ android/sentrix/assets/**     -text
 # The phone layer is copied into the APK's page byte for byte, so a CRLF checkout changes the page the
 # phone carries (measured 2026-12-14: 473388 derived on Windows against 472930 committed).
 android/sentrix/phone-layer/** -text
+alhayat-room/classroom/classroom.html -text
