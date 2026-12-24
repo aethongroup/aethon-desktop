@@ -20,6 +20,11 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i >= 0 ? process.argv[i + 1] : d; };
+/* THE WALK SAYS ITS OWN NAME. Measured 2026-12-23 from the account's request table: 61,262 requests to
+   /latest/<product>/<os> arrived with the user agent `node`, the runtime's default, and this walk is one of
+   the things behind that number - 100 /latest paths per run, run 189 times that day by dl-worker-deploy and
+   dl-worker-push-deploy. A fetcher that names nothing cannot be found in that table and cannot be throttled. */
+const UA = 'aethon-route-parity/1 (+https://github.com/aethongroup/aethon-desktop)';
 /* TWO HOSTS SERVE THIS ROUTER, and they do not have to be in the same state. Measured 2026-12-23: a deploy
    removed /versions.json from the worker host while datum-dl.pages.dev kept answering it, so a single-host
    check would have called that parity and a single-host alarm would have been half true. --base takes a
@@ -47,7 +52,7 @@ for (const p of PRODUCTS) {
 let doc = null, docFrom = '';
 for (const u of ['https://datum-dl.pages.dev/versions.json', BASE + '/document/versions.json', BASE + '/versions.json']) {
   try {
-    const r = await fetch(u, { headers: { accept: 'application/json' } });
+    const r = await fetch(u, { headers: { accept: 'application/json', 'user-agent': UA } });
     if (!r.ok) continue;
     doc = await r.json(); docFrom = u; break;
   } catch { /* try the next one */ }
@@ -80,7 +85,7 @@ const sourceCode = async (p) => {
 };
 const liveCode = async (host, p) => {
   try {
-    const res = await fetch(host + p, { headers: { accept: 'application/json' }, redirect: 'manual' });
+    const res = await fetch(host + p, { headers: { accept: 'application/json', 'user-agent': UA }, redirect: 'manual' });
     return res.status;
   } catch { return 0; }
 };
@@ -88,17 +93,33 @@ const liveCode = async (host, p) => {
 const list = LIMIT > 0 ? paths.slice(0, LIMIT) : paths;
 let lost = [], couldNotRun = [], unmeasured = [];
 let anyLost = false;
+let anyRefused = false;
 const perHost = [];
 for (const host of BASES) {
 lost = []; couldNotRun = []; unmeasured = [];
+let refused = '';
 for (const p of list) {
   const [src, live] = [await sourceCode(p), await liveCode(host, p)];
   const serves = (c) => (c >= 200 && c < 400);
+  /* A REFUSAL IS NOT A MEASUREMENT, AND THE WALK STOPS ON ONE. Measured 2026-12-23: 6,760 requests
+     answered 429 to this walk's UA on a day the account's ceiling was spent, and every one of them was
+     spent learning that the ceiling was spent. A 429 on a *.workers.dev host is the account's Workers
+     daily request quota, which has no boundary hour; the walk stops, says so, and exits 3 - it does not
+     carry on asking, and it does not report the rest of the paths as unmeasured when it stopped asking. */
+  if (live === 429) { refused = `${host}${p} answered 429`; break; }
   if (live === 0) { unmeasured.push(`${p} (the live worker did not answer)`); continue; }
   if (src.offline || src.status === 0) { couldNotRun.push(`${p} (live ${live}, source ${src.status} - the source could not reach what it needs offline)`); continue; }
   if (serves(live) && !serves(src.status)) lost.push(`${p} live=${live} source=${src.status}`);
 }
 console.log(`== ${host}`);
+if (refused) {
+  console.log(`COULD-NOT-RUN: the walk stopped at ${refused}. That is the account's Workers daily request`);
+  console.log(`  ceiling, not a verdict on these routes: the paths asked before the refusal are listed above,`);
+  console.log(`  and the rest were never asked. Asking again would spend the ceiling to learn it is spent.`);
+  anyRefused = true;
+  perHost.push({ host, lost: lost.length, couldNotRun: couldNotRun.length, unmeasured: unmeasured.length, refused: true });
+  continue;
+}
 for (const c of couldNotRun) console.log('could-not-run ' + c);
 for (const u of unmeasured) console.log('unmeasured ' + u);
 for (const l of lost) console.log('FAIL ' + l);
@@ -108,4 +129,5 @@ perHost.push({ host, lost: lost.length, couldNotRun: couldNotRun.length, unmeasu
 for (const h of perHost) console.log(`route parity on ${h.host}: ${list.length} paths asked, ${h.lost} lost, ${h.couldNotRun} could not be answered offline, ${h.unmeasured} unmeasured`);
 console.log(`document read from ${docFrom}`);
 if (anyLost) { console.log('FAIL: a route a host serves would not be served by this source'); process.exit(1); }
+if (anyRefused) { console.log('COULD-NOT-RUN: at least one host refused the walk with a 429, so parity on those paths was not measured'); process.exit(3); }
 process.exit(0);
