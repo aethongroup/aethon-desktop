@@ -1,0 +1,27 @@
+# Device pass: things this gate has done to the outside world
+
+Kept here because the gate touches a live server, and a side effect nobody wrote down is a side effect
+nobody can undo.
+
+## An account that may exist on the room server (24 December)
+
+- name `AethonPass`, PIN `4816`
+- created by run 51583319864, a pass that carried a `New account` fallback branch and was cancelled after
+  the gate had already run, so its artifacts were lost with the cancellation
+- I cannot read the room server's account list from this side, so I do not know whether it exists. This
+  note records that it may, rather than asserting that it does not.
+- To remove it: the server needs an admin path that can delete an account, or the room's owner deletes it
+  by hand.
+- The branch that could create another is gone from `device.sh`. A pass can no longer create an account:
+  it fills a name and, only when the dump and the frame agree that a PIN field is there, a PIN. That is
+  the protection, not a promise to be careful.
+
+## What the gate has refused, and why that is the gate working
+
+- 51578712915: `COULD-NOT-RUN: no such APK: candidate.apk` - the identity step read the artifact one step
+  before the step that downloads it. The refusal was right and the order was wrong.
+- 51579123280, 51580419042: the room was never entered because the gate typed a name and then tapped
+  fractions of the display, one of which left `36` in the PIN field. The app answered `The PIN must be 4
+  to 8 digits`, which the frame shows.
+- 51582160520: the dump listed one editable field on a screen whose frame shows a second one. The dump was
+  incomplete. A pass now reconciles the two and stops when they disagree.
