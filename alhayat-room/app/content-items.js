@@ -8788,7 +8788,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "or للاختيار، وalso وtoo للإضافة، وeither في النفي.",
     "en": "Tea or coffee? He also works on Saturday. I don't like it either.",
-    "plain": "or للاختيار، وalso وtoo للإضافة، وeither في النفي.",
+    "plain": "or بين قيمتين بتخلي المستخدم يختار، وtoo في الآخر بمعنى كمان، وeither في النفي.",
     "kind": "rule",
     "topic": "الجملة: أسئلة وروابط ومقارنة",
     "lesson": "e8"
@@ -9052,6 +9052,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الفعل مع حرف الجر الثابت بيتحفظ كوحدة واحدة.",
     "en": "wait for · listen to · look at · ask for · pay for · arrive at (a place) / arrive in (a city).",
+    "plain": "الفعل مع حرف الجر بيتحفظ كوحدة واحدة، لأن المعنى بيتغير لو الحرف اتغير.",
     "kind": "rule",
     "topic": "الجملة: أسئلة وروابط ومقارنة",
     "lesson": "e3"
@@ -9059,6 +9060,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "interested in وgood at وafraid of وresponsible for، وبعدها اسم أو ing.",
     "en": "I am interested in computers. She is good at typing. He is responsible for the reports.",
+    "plain": "الصفة مع حرف الجر الثابت لازم تتحفظ مع بعض، وبعدها اسم أو فعل في صيغة ing.",
     "kind": "rule",
     "topic": "الجملة: أسئلة وروابط ومقارنة",
     "lesson": "e3"
@@ -9066,6 +9068,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الجملة الإنجليزية مابتطولش أكتر من فكرتين، والربط الزيادة بيصعّب القراءة.",
     "en": "I received your email. I will send the file tomorrow.",
+    "plain": "الفكرة الواحدة في الجملة بتخلي القارئ يتابع، والربط الزيادة بيلخبط المعنى.",
     "kind": "rule",
     "topic": "الجملة: أسئلة وروابط ومقارنة",
     "lesson": "e8"
@@ -9073,6 +9076,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "في الإيميل الرسمي بنستخدم جمل قصيرة ومباشرة، مابنلفش حول المعنى.",
     "en": "Please send the signed copy by Thursday.",
+    "plain": "الإيميل الرسمي بيمشي على المباشرة، واللف بيتعب القارئ ومابيوصلش الطلب.",
     "kind": "rule",
     "topic": "الجملة: أسئلة وروابط ومقارنة",
     "lesson": "e8"
@@ -9080,6 +9084,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الطلب بلطف في الشغل بيقلل الأمر: Could you possibly…? بدل Send me…",
     "en": "Could you possibly check the numbers before I send them?",
+    "plain": "كلمة possibly بتخفف الأمر، والطلب بيبقى أسهل في القبول.",
     "kind": "rule",
     "topic": "الجملة: أسئلة وروابط ومقارنة",
     "lesson": "e8"
@@ -9087,6 +9092,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الاعتذار في الإيميل: I am sorry for the delay، وبعده السبب والميعاد الجديد.",
     "en": "I am sorry for the delay. The file is attached now.",
+    "plain": "الاعتذار بيبدأ بالأسف، وبعده سبب قصير وميعاد جديد، وده بيمنع الغضب.",
     "kind": "rule",
     "topic": "الجملة: أسئلة وروابط ومقارنة",
     "lesson": "e8"
@@ -9094,6 +9100,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تتأكد إن حد فاهم: Does that make sense? / Is that clear?",
     "en": "Does that make sense? Is that clear so far?",
+    "plain": "السؤال ده بيتأكد إن الطرف التاني فهم، وبيوفر مشاكل بعدين.",
     "kind": "rule",
     "topic": "الجملة: أسئلة وروابط ومقارنة",
     "lesson": "e7"
@@ -9101,6 +9108,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تطلب توضيح: Could you say that again, please? / What do you mean by …?",
     "en": "Could you say that again, please? What do you mean by \"urgent\"?",
+    "plain": "طلب التوضيح بأدب بيمنع الغلط، والبديل هو إنك تعمل حاجة مش مطلوبة.",
     "kind": "rule",
     "topic": "الجملة: أسئلة وروابط ومقارنة",
     "lesson": "e7"
@@ -9108,6 +9116,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الجملة الواحدة فاعل واحد وفعل واحد أساسي؛ الأفعال التانية بتتحول لـ to + مصدر أو ing.",
     "en": "I want to send the file. (not: I want send the file)",
+    "plain": "الجملة ليها فعل أساسي واحد، والأفعال التانية بتتحول لصيغة تانية.",
     "kind": "rule",
     "topic": "الجملة: أسئلة وروابط ومقارنة",
     "lesson": "e8"
@@ -9115,6 +9124,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الفاعل لازم يظهر في الإنجليزي، مابنشيلوش زي العربي.",
     "en": "He is a student. (not: Is a student)",
+    "plain": "الإنجليزي مابيقبلش جملة من غير فاعل، فلو مفيش فاعل بنستخدم it أو there.",
     "kind": "rule",
     "topic": "الجملة: أسئلة وروابط ومقارنة",
     "lesson": "e2"
@@ -9122,6 +9132,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الجمع بياخد فعل جمع، والمفرد فعل مفرد، والأسماء اللامعدودة فعل مفرد.",
     "en": "The students are here. The student is here. The information is correct.",
+    "plain": "الفعل بيتطابق مع الاسم، فالجمع بياخد فعل جمع، واللامعدود بياخد فعل مفرد.",
     "kind": "rule",
     "topic": "الجملة: أسئلة وروابط ومقارنة",
     "lesson": "e2"
@@ -9129,6 +9140,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الاختصارات في الكتابة الرسمية بتتكتب كاملة: do not، بدل don't.",
     "en": "We do not accept cash. (formal email)",
+    "plain": "الكتابة الرسمية بتكتب الاختصارات كاملة، والاختصار مقبول في الكلام والودّي.",
     "kind": "rule",
     "topic": "الجملة: أسئلة وروابط ومقارنة",
     "lesson": "e8"
@@ -9136,6 +9148,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "النقطتين (:) بتيجي قبل القائمة، والفاصلة (,) بتفصل العناصر.",
     "en": "We need three things: paper, ink and a stapler.",
+    "plain": "النقطتين بتقدم القايمة، والفاصلة بتفصل العناصر، ومكانهم بيفرق في الشكل.",
     "kind": "rule",
     "topic": "الجملة: أسئلة وروابط ومقارنة",
     "lesson": "e8"
@@ -9143,6 +9156,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "علامة الاستفهام بتيجي في آخر السؤال بس، وعلامة التعجب بتقلل الرسمية.",
     "en": "Where is the file? / Thanks! (fine with a colleague, not in a formal report)",
+    "plain": "علامة الاستفهام في آخر السؤال بس، والتعجب الزيادة بيخلي الكتابة أقل رسمية.",
     "kind": "rule",
     "topic": "الجملة: أسئلة وروابط ومقارنة",
     "lesson": "e8"
@@ -9150,6 +9164,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تقترح: Why don't we…? / Shall we…? / We could…",
     "en": "Why don't we meet at ten? Shall we start?",
+    "plain": "الاقتراح بيبدأ بـ why don't we أو shall we، وده بيخلي الطرف التاني يشارك.",
     "kind": "rule",
     "topic": "الجملة: أسئلة وروابط ومقارنة",
     "lesson": "e7"
@@ -9157,6 +9172,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان توافق أو ترفض بأدب: That works for me / I am afraid I can't.",
     "en": "That works for me. — I am afraid I can't on Sunday.",
+    "plain": "الموافقة والرفض بأدب بتحفظ العلاقة، والرفض المباشر بيزعل في الشغل.",
     "kind": "rule",
     "topic": "الجملة: أسئلة وروابط ومقارنة",
     "lesson": "e7"
@@ -9164,6 +9180,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "النية والوعد: I will + فعل، وبعدها تفاصيل الوقت.",
     "en": "I will send it before noon.",
+    "plain": "الوعد بيستخدم will، وبعده تفاصيل الوقت، وإلا الوعد يبقى كلام عام.",
     "kind": "rule",
     "topic": "الجملة: أسئلة وروابط ومقارنة",
     "lesson": "e10"
@@ -9171,6 +9188,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الفرق بين job وwork: job اسم معدود للوظيفة، وwork شغل بمعنى عام.",
     "en": "He has a good job. I have a lot of work today.",
+    "plain": "job وظيفة محددة معدودة، وwork نشاط عام غير معدود، والخلط بينهم غلط شائع.",
     "kind": "rule",
     "topic": "الجملة: أسئلة وروابط ومقارنة",
     "lesson": "e6"
@@ -9180,6 +9198,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "employee = موظف، employer = صاحب العمل. الاتنين بيتلخبطوا.",
     "en": "She is an employee at the bank. The employer pays the salary.",
+    "plain": "الموظف هو اللي بيشتغل، وصاحب العمل هو اللي بيدفع، والخلط بينهم بيعكس المعنى.",
     "kind": "word",
     "topic": "كلمات الشغل والمكتب",
     "lesson": "e6"
@@ -9187,6 +9206,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "salary = المرتب الشهري، wage = الأجر اليومي أو بالساعة.",
     "en": "He gets a good salary. The workers are paid a daily wage.",
+    "plain": "المرتب بيتدفع شهري، والأجر بيتحسب بالساعة أو اليوم، والفرق مهم في العقود.",
     "kind": "word",
     "topic": "كلمات الشغل والمكتب",
     "lesson": "e6"
@@ -9194,6 +9214,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "shift = الوردية، overtime = ساعات إضافية، day off = يوم راحة.",
     "en": "I work the night shift. I did three hours of overtime. Sunday is my day off.",
+    "plain": "الوردية وقت العمل، والساعات الإضافية برة الوقت، ويوم الراحة حق.",
     "kind": "word",
     "topic": "كلمات الشغل والمكتب",
     "lesson": "e6"
@@ -9201,6 +9222,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "colleague = زميل شغل، manager = المدير، supervisor = المشرف.",
     "en": "My colleague helped me. The supervisor checks the work.",
+    "plain": "الزميل في نفس المستوى، والمدير فوقك، والمشرف بيتابع الشغل اليومي.",
     "kind": "word",
     "topic": "كلمات الشغل والمكتب",
     "lesson": "e6"
@@ -9208,6 +9230,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "department = قسم، branch = فرع، head office = الإدارة الرئيسية.",
     "en": "He works in the sales department of the Cairo branch.",
+    "plain": "القسم جزء من الشركة، والفرع مكان تاني، والإدارة الرئيسية المركز.",
     "kind": "word",
     "topic": "كلمات الشغل والمكتب",
     "lesson": "e6"
@@ -9215,6 +9238,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "apply for a job = يقدم على وظيفة، interview = مقابلة، CV = السيرة الذاتية.",
     "en": "I applied for a job at the centre. My interview is on Sunday.",
+    "plain": "التقديم على وظيفة بيبدأ بالسيرة الذاتية، والمقابلة بعدها، والترتيب مهم.",
     "kind": "word",
     "topic": "كلمات الشغل والمكتب",
     "lesson": "e6"
@@ -9222,6 +9246,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "experience = خبرة (لامعدود)، training = تدريب.",
     "en": "She has five years of experience. The training lasts three weeks.",
+    "plain": "الخبرة بتتحسب بالسنين وبتتكتب من غير s، والتدريب حاجة تانية.",
     "kind": "word",
     "topic": "كلمات الشغل والمكتب",
     "lesson": "e6"
@@ -9229,6 +9254,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "contract = عقد، full-time = دوام كامل، part-time = دوام جزئي.",
     "en": "I signed a one-year contract. He works part-time.",
+    "plain": "العقد بيثبت الشروط، والدوام الكامل والجزئي بيتحددوا في العقد.",
     "kind": "word",
     "topic": "كلمات الشغل والمكتب",
     "lesson": "e6"
@@ -9236,6 +9262,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "deadline = آخر ميعاد، task = مهمة، report = تقرير.",
     "en": "The deadline is Thursday. Send me the report today.",
+    "plain": "آخر ميعاد للتسليم هو اللي بيتحدد فيه الالتزام، والمهمة والتقرير شغل.",
     "kind": "word",
     "topic": "كلمات الشغل والمكتب",
     "lesson": "e6"
@@ -9243,6 +9270,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "meeting = اجتماع، agenda = جدول الأعمال، minutes = محضر الاجتماع.",
     "en": "The meeting starts at ten. The agenda has four points. I write the minutes.",
+    "plain": "الاجتماع ليه جدول أعمال قبل، ومحضر بعد، والاتنين بيمنعوا النسيان.",
     "kind": "word",
     "topic": "كلمات الشغل والمكتب",
     "lesson": "e6"
@@ -9250,6 +9278,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "promotion = ترقية، resignation = استقالة، notice = إخطار قبل ترك العمل.",
     "en": "He got a promotion. She handed in her resignation. I gave one month's notice.",
+    "plain": "الترقية والاستقالة والإخطار مصطلحات إدارية، والإخطار قبل ترك العمل شرط في العقود.",
     "kind": "word",
     "topic": "كلمات الشغل والمكتب",
     "lesson": "e6"
@@ -9257,6 +9286,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "customer = عميل بيشتري، client = عميل بخدمة، supplier = مورّد.",
     "en": "The customer paid in cash. Our client needs a report. The supplier delivers on Monday.",
+    "plain": "العميل بيشتري منتج، والعميل التاني بياخد خدمة، والمورّد بيوفر البضاعة.",
     "kind": "word",
     "topic": "كلمات الشغل والمكتب",
     "lesson": "e6"
@@ -9264,6 +9294,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "attach = يرفق، attachment = مرفق، forward = يحوّل.",
     "en": "I attached the file. The attachment is a PDF. Please forward it to the manager.",
+    "plain": "إرفاق الملف حاجة، والمرفق نفسه حاجة، والتحويل بيبعت الرسالة لشخص تاني.",
     "kind": "word",
     "topic": "كلمات الشغل والمكتب",
     "lesson": "e8"
@@ -9271,6 +9302,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "cc = نسخة لشخص، bcc = نسخة مخفية، reply all = رد على الكل.",
     "en": "I cc'd the supervisor. Use bcc for a long list. Don't reply all by mistake.",
+    "plain": "نسخة لشخص معروف، ونسخة مخفية محدش بيشوفها، والرد على الكل بيروح للجميع.",
     "kind": "word",
     "topic": "كلمات الشغل والمكتب",
     "lesson": "e8"
@@ -9278,6 +9310,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "draft = مسودة، signature = توقيع، subject = عنوان الرسالة.",
     "en": "I saved it as a draft. My signature is at the end. The subject is clear.",
+    "plain": "المسودة مسودة قبل الإرسال، والتوقيع في الآخر، والعنوان بيقول الرسالة عن إيه.",
     "kind": "word",
     "topic": "كلمات الشغل والمكتب",
     "lesson": "e8"
@@ -9285,6 +9318,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "urgent = عاجل، as soon as possible = في أقرب وقت، by = بحلول.",
     "en": "This is urgent. Please reply as soon as possible, by Tuesday.",
+    "plain": "العاجل بيلزم برد سريع، وفي أقرب وقت مرن، وبحلول بحدد ميعاد.",
     "kind": "word",
     "topic": "كلمات الشغل والمكتب",
     "lesson": "e8"
@@ -9292,6 +9326,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "confirm = يأكد، cancel = يلغي، reschedule = يغير الميعاد.",
     "en": "Please confirm the booking. We had to cancel the class. Can we reschedule?",
+    "plain": "التأكيد والإلغاء وتغيير الميعاد أفعال إدارية بتتكرر في الشغل.",
     "kind": "word",
     "topic": "كلمات الشغل والمكتب",
     "lesson": "e8"
@@ -9299,6 +9334,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "enclose = يرفق مع الخطاب، regarding = بخصوص، accordingly = على هذا الأساس.",
     "en": "I enclose the invoice. Regarding your email of 3 May, the price is fixed.",
+    "plain": "المصطلحات دي بتتكتب في الخطابات الرسمية، وبتخلي النبرة مهنية.",
     "kind": "word",
     "topic": "كلمات الشغل والمكتب",
     "lesson": "e8"
@@ -9306,6 +9342,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "invoice = فاتورة، receipt = إيصال، quotation = عرض سعر.",
     "en": "Please find the invoice attached. Keep the receipt. Send me a quotation.",
+    "plain": "الفاتورة بتطلب فلوس، والإيصال بيثبت الدفع، وعرض السعر بيقول التكلفة قبل الشغل.",
     "kind": "word",
     "topic": "كلمات الشغل والمكتب",
     "lesson": "e8"
@@ -9313,6 +9350,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "price = السعر، cost = التكلفة، fee = رسم مقابل خدمة.",
     "en": "The price is 200 pounds. The cost includes delivery. There is a small fee.",
+    "plain": "السعر اللي بيدفعه العميل، والتكلفة اللي بتدفعها انت، والرسم مقابل خدمة.",
     "kind": "word",
     "topic": "كلمات الشغل والمكتب",
     "lesson": "e5"
@@ -9320,6 +9358,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "discount = خصم، tax = ضريبة، total = الإجمالي.",
     "en": "We give a 10% discount for students. Tax is added at the end. The total is 550 pounds.",
+    "plain": "الخصم بينزل من السعر، والضريبة بتتضاف، والإجمالي بعد الاتنين.",
     "kind": "word",
     "topic": "كلمات الشغل والمكتب",
     "lesson": "e5"
@@ -9327,6 +9366,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "cash = كاش، card = بطاقة، transfer = تحويل بنكي.",
     "en": "I paid in cash. Can I pay by card? A bank transfer takes one day.",
+    "plain": "الكاش والبطاقة والتحويل طرق دفع، وكل واحدة ليها إيصال.",
     "kind": "word",
     "topic": "كلمات الشغل والمكتب",
     "lesson": "e5"
@@ -9334,6 +9374,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "change = الباقي، balance = الرصيد، deposit = عربون أو إيداع.",
     "en": "Keep the change. Check your balance. We paid a deposit of 100 pounds.",
+    "plain": "الباقي هو الفرق اللي بيرجع، والرصيد اللي في الحساب، والعربون دفعة مقدمة.",
     "kind": "word",
     "topic": "كلمات الشغل والمكتب",
     "lesson": "e5"
@@ -9341,6 +9382,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "expensive = غالي، cheap = رخيص، affordable = في المتناول.",
     "en": "That laptop is expensive. The used one is cheap. We need an affordable option.",
+    "plain": "الغالي والرخيص بيتقاسوا بالنسبة، وفي المتناول معناها مناسب للميزانية.",
     "kind": "word",
     "topic": "كلمات الشغل والمكتب",
     "lesson": "e5"
@@ -9348,6 +9390,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "refund = استرداد الفلوس، warranty = ضمان، installment = قسط.",
     "en": "I asked for a refund. The phone has a one-year warranty. I pay in three installments.",
+    "plain": "الاسترداد بيرجع الفلوس، والضمان بيغطي العيب، والقسط دفع على مرات.",
     "kind": "word",
     "topic": "كلمات الشغل والمكتب",
     "lesson": "e5"
@@ -9355,6 +9398,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "document = مستند، file = ملف، folder = مجلد.",
     "en": "Save the document. Open the file. Put it in the new folder.",
+    "plain": "المستند ورقة أو ملف واحد، والملف ممكن يكون فيه كذا مستند، والمجلد بيجمعهم.",
     "kind": "word",
     "topic": "كلمات الشغل والمكتب",
     "lesson": "e1"
@@ -9362,6 +9406,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "keyboard = كيبورد، mouse = ماوس، screen = شاشة، printer = طابعة.",
     "en": "The keyboard is dirty. Click with the mouse. The screen is off. The printer is out of ink.",
+    "plain": "أجزاء الكمبيوتر الأساسية، وكل واحدة ليها فعل خاص بيها.",
     "kind": "word",
     "topic": "كلمات الشغل والمكتب",
     "lesson": "e1"
@@ -9369,6 +9414,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "save = يحفظ، open = يفتح، close = يقفل، delete = يمسح.",
     "en": "Save the file. Open the folder. Close the window. Delete the old copy.",
+    "plain": "أوامر الملفات الأساسية، والفرق بين الحفظ والإغلاق مهم.",
     "kind": "word",
     "topic": "كلمات الشغل والمكتب",
     "lesson": "e1"
@@ -9376,6 +9422,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "download = ينزّل من النت، upload = يرفع على النت، install = يثبت برنامج.",
     "en": "Download the app. Upload the photo. Install the update.",
+    "plain": "التنزيل من النت، والرفع عليه، والتثبيت على الجهاز، وكل واحد اتجاه مختلف.",
     "kind": "word",
     "topic": "كلمات الشغل والمكتب",
     "lesson": "e1"
@@ -9383,6 +9430,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "password = كلمة السر، username = اسم المستخدم، account = حساب.",
     "en": "Choose a strong password. Your username is your email. Create an account.",
+    "plain": "بيانات الدخول بتتكون من اسم مستخدم وكلمة سر، والحساب بيجمعهم.",
     "kind": "word",
     "topic": "كلمات الشغل والمكتب",
     "lesson": "e1"
@@ -9390,6 +9438,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "click = ضغطة واحدة، double-click = ضغطتين، right-click = ضغطة باليمين.",
     "en": "Click the icon. Double-click to open. Right-click to see the menu.",
+    "plain": "الضغطة الواحدة للاختيار، والضغطتين للفتح، واليمين للقايمة.",
     "kind": "word",
     "topic": "كلمات الشغل والمكتب",
     "lesson": "e1"
@@ -9397,6 +9446,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "type = يكتب على الكيبورد، paste = يلصق، copy = ينسخ، cut = يقص.",
     "en": "Type your name. Copy the text. Paste it here. Cut that line.",
+    "plain": "الكتابة والنسخ والقص واللصق أفعال بتتكرر، وترتيبهم بيفرق في الشغل.",
     "kind": "word",
     "topic": "كلمات الشغل والمكتب",
     "lesson": "e1"
@@ -9404,6 +9454,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "appointment = ميعاد محدد، schedule = الجدول، timetable = جدول المواعيد.",
     "en": "I have an appointment at four. My schedule is full. Check the timetable.",
+    "plain": "الميعاد حدث محدد، والجدول خطة، وجدول المواعيد بيجمعهم.",
     "kind": "word",
     "topic": "كلمات الشغل والمكتب",
     "lesson": "e4"
@@ -9411,6 +9462,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "on time = في الميعاد بالظبط، in time = قبل الميعاد، late = متأخر.",
     "en": "He arrived on time. We finished in time. The bus was late.",
+    "plain": "في الميعاد بالظبط، وقبل الميعاد، والمتأخر بعد الميعاد، والتلاتة مش زي بعض.",
     "kind": "word",
     "topic": "كلمات الشغل والمكتب",
     "lesson": "e4"
@@ -9418,6 +9470,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "early = بدري، delay = تأخير.",
     "en": "Come early. There is a delay of twenty minutes.",
+    "plain": "البدري قبل الميعاد، والتأخير بعده، والفرق في الالتزام.",
     "kind": "word",
     "topic": "كلمات الشغل والمكتب",
     "lesson": "e4"
@@ -9425,6 +9478,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "daily = يومي، weekly = أسبوعي، monthly = شهري، annual = سنوي.",
     "en": "a daily report · a weekly meeting · a monthly payment · an annual review.",
+    "plain": "التكرار اليومي والأسبوعي والشهري والسنوي، وكل واحد ليه ظرف.",
     "kind": "word",
     "topic": "كلمات الشغل والمكتب",
     "lesson": "e4"
@@ -9432,6 +9486,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "hold on = استنى لحظة، call back = يعاود الاتصال، hang up = يقفل.",
     "en": "Hold on a moment, please. I will call you back. Don't hang up.",
+    "plain": "في المكالمة: استنى، عاود الاتصال، اقفل، والتلاتة أفعال مختلفة.",
     "kind": "word",
     "topic": "كلمات الشغل والمكتب",
     "lesson": "e7"
@@ -9439,6 +9494,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "line = الخط، extension = تحويلة، voicemail = رسالة صوتية.",
     "en": "The line is busy. Ask for extension 12. Leave a voicemail.",
+    "plain": "الخط والمحولة والرسالة الصوتية مصطلحات تليفونية بتتكرر في الشغل.",
     "kind": "word",
     "topic": "كلمات الشغل والمكتب",
     "lesson": "e7"
@@ -9446,6 +9502,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "speak up = يتكلم أعلى، break up = الصوت بيقطع، echo = صدى.",
     "en": "Could you speak up? You are breaking up. There is an echo on the line.",
+    "plain": "لما الصوت مش واضح، بتطلب من اللي بيكلمك يتكلم أعلى، والقطع مشكلة شبكة.",
     "kind": "word",
     "topic": "كلمات الشغل والمكتب",
     "lesson": "e7"
@@ -9453,6 +9510,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "take a message = يسجل رسالة، pass on = يبلّغ، get back to = يرد على.",
     "en": "Can I take a message? I will pass it on. I will get back to you today.",
+    "plain": "أخذ رسالة وتسليمها والرد بعدين، كلهم خطوات متابعة.",
     "kind": "word",
     "topic": "كلمات الشغل والمكتب",
     "lesson": "e7"
@@ -9460,6 +9518,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "في التليفون: book, confirm, cancel, reschedule.",
     "en": "I would like to book an appointment. Can we reschedule to Monday?",
+    "plain": "الأفعال دي بتتكرر في المكالمات، وبتتحفظ كوحدة مع حرف الجر.",
     "kind": "word",
     "topic": "كلمات الشغل والمكتب",
     "lesson": "e7"
@@ -9467,6 +9526,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "stationery = أدوات مكتبية، supplies = مستلزمات، stock = مخزون.",
     "en": "Order more stationery. The supplies arrived. Check the stock.",
+    "plain": "الأدوات المكتبية والمستلزمات والمخزون مصطلحات مخزن، والفرق في الاستخدام.",
     "kind": "word",
     "topic": "كلمات الشغل والمكتب",
     "lesson": "e2"
@@ -9474,6 +9534,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "form = استمارة، field = خانة، signature = توقيع.",
     "en": "Fill in the form. Write your name in the first field. Sign here.",
+    "plain": "الاستمارة فيها خانات، والخانة مكان الكتابة، والتوقيع في الآخر.",
     "kind": "word",
     "topic": "كلمات الشغل والمكتب",
     "lesson": "e2"
@@ -9481,6 +9542,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "copy = نسخة، original = الأصل، duplicate = صورة مكررة.",
     "en": "Send two copies. Keep the original. This is a duplicate.",
+    "plain": "النسخة والأصل والمكرر مصطلحات ورقية، والفرق بينهم في الاعتماد.",
     "kind": "word",
     "topic": "كلمات الشغل والمكتب",
     "lesson": "e2"
@@ -9488,6 +9550,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "stamp = ختم، seal = ختم رسمي، reference number = رقم مرجعي.",
     "en": "Put the stamp here. The seal is on the certificate. Write the reference number.",
+    "plain": "الختم والتوقيع الرسمي والرقم المرجعي، والتلاتة بيثبتوا الورقة.",
     "kind": "word",
     "topic": "كلمات الشغل والمكتب",
     "lesson": "e2"
@@ -9495,6 +9558,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "certificate = شهادة، attendance = حضور، grade = درجة.",
     "en": "He got a certificate. Attendance is checked every day. Her grade is excellent.",
+    "plain": "الشهادة بتتاخد بعد الحضور والدرجة، والترتيب في الشهادات مهم.",
     "kind": "word",
     "topic": "كلمات الشغل والمكتب",
     "lesson": "e2"
@@ -9502,6 +9566,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "course = دورة، lesson = درس، unit = وحدة، exam = امتحان.",
     "en": "The course lasts three months. Each unit has four lessons. The exam is on Thursday.",
+    "plain": "الدورة بتتكون من وحدات ودروس، والامتحان في الآخر.",
     "kind": "word",
     "topic": "كلمات الشغل والمكتب",
     "lesson": "e2"
@@ -9509,6 +9574,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "trainer = مدرب، trainee = متدرب، student = طالب.",
     "en": "The trainer explains the lesson. The trainee practises on the computer.",
+    "plain": "المدرب والمتدرب والطالب، وكل واحد ليه دور مختلف في القاعة.",
     "kind": "word",
     "topic": "كلمات الشغل والمكتب",
     "lesson": "e6"
@@ -9516,6 +9582,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "skill = مهارة، tool = أداة، software = برنامج.",
     "en": "Typing is a useful skill. This tool saves time. The software is free.",
+    "plain": "المهارة حاجة بتتعلم، والأداة وسيلة، والبرنامج أداة على الكمبيوتر.",
     "kind": "word",
     "topic": "كلمات الشغل والمكتب",
     "lesson": "e6"
@@ -9523,6 +9590,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "profit = ربح، loss = خسارة، revenue = إيراد.",
     "en": "The shop made a profit. Last year was a loss. Revenue grew in May.",
+    "plain": "الربح اللي بيفضل، والخسارة اللي بتطلع، والإيراد قبل المصاريف.",
     "kind": "word",
     "topic": "كلمات الشغل والمكتب",
     "lesson": "e5"
@@ -9530,6 +9598,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "budget = ميزانية، expense = مصروف، income = دخل.",
     "en": "The budget is limited. Write down every expense. Her income is stable.",
+    "plain": "الميزانية الخطة، والمصروف اللي بيتدفع، والدخل اللي بييجي.",
     "kind": "word",
     "topic": "كلمات الشغل والمكتب",
     "lesson": "e5"
@@ -9537,6 +9606,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "negotiate = يتفاوض، agree = يوافق، refuse = يرفض.",
     "en": "We negotiated the price. They agreed to the terms. He refused the offer.",
+    "plain": "التفاوض والموافقة والرفض مراحل في أي اتفاق.",
     "kind": "word",
     "topic": "كلمات الشغل والمكتب",
     "lesson": "e5"
@@ -9544,6 +9614,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "follow up = يتابع، remind = يذكّر، update = يحدّث.",
     "en": "I will follow up next week. Please remind me on Sunday. Update the file.",
+    "plain": "المتابعة والتذكير والتحديث أفعال إدارية، وكل واحد ليه وقته.",
     "kind": "word",
     "topic": "كلمات الشغل والمكتب",
     "lesson": "e8"
@@ -9551,6 +9622,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "request = طلب، enquiry = استفسار، complaint = شكوى.",
     "en": "We received a request for a quotation. He made an enquiry about the course. The complaint was solved.",
+    "plain": "الطلب حاجة عايزها، والاستفسار سؤال، والشكوى مشكلة.",
     "kind": "word",
     "topic": "كلمات الشغل والمكتب",
     "lesson": "e8"
@@ -9558,6 +9630,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "approve = يوافق على، reject = يرفض، review = يراجع.",
     "en": "The manager approved the leave. The bank rejected the form. Please review the report.",
+    "plain": "الموافقة والرفض والمراجعة، والمراجعة قبل القرار.",
     "kind": "word",
     "topic": "كلمات الشغل والمكتب",
     "lesson": "e8"
@@ -9565,6 +9638,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "start = يبدأ، finish = يخلص، continue = يكمل، stop = يوقف.",
     "en": "We start at nine. We finish at five. Continue from lesson three. Stop the machine.",
+    "plain": "البداية والنهاية والاستمرار والتوقف، وأربعتهم بيوصفوا حالة الشغل.",
     "kind": "word",
     "topic": "كلمات الشغل والمكتب",
     "lesson": "e3"
@@ -9572,6 +9646,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "check = يراجع، fix = يصلح، test = يجرب.",
     "en": "Check the numbers. Fix the error. Test the file before you send it.",
+    "plain": "المراجعة والتصليح والتجربة، والترتيب بينهم مهم.",
     "kind": "word",
     "topic": "كلمات الشغل والمكتب",
     "lesson": "e3"
@@ -9579,6 +9654,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "explain = يشرح، وبنقول explain the rule to me، مش explain me.",
     "en": "Can you explain the rule? He explained the problem to us.",
+    "plain": "الفعل ده بياخد to قبل الشخص، فمابنقولش explain me.",
     "kind": "word",
     "topic": "كلمات الشغل والمكتب",
     "lesson": "e3"
@@ -9586,6 +9662,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "team = فريق، teamwork = العمل الجماعي، leader = قائد.",
     "en": "Our team has five people. Teamwork saves time. The team leader assigns the tasks.",
+    "plain": "الفريق مجموعة، والعمل الجماعي طريقة، والقائد مسؤول.",
     "kind": "word",
     "topic": "كلمات الشغل والمكتب",
     "lesson": "e6"
@@ -9593,6 +9670,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "office hours = ساعات العمل، break = استراحة، lunch break = استراحة الغداء.",
     "en": "Office hours are nine to five. Take a ten-minute break. The lunch break is at one.",
+    "plain": "ساعات العمل والاستراحة واستراحة الغدا، والتلاتة مصطلحات يوم شغل.",
     "kind": "word",
     "topic": "كلمات الشغل والمكتب",
     "lesson": "e6"
@@ -9600,6 +9678,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "مجلد رئيسي وجوّاه مجلد فرعي، والمسار بيوصف مكان الملف.",
     "en": "Create a main folder, a subfolder inside it, and copy the path.",
+    "plain": "المسار بيوصف مكان الملف، والمجلد الرئيسي بيحتوي الفرعي.",
     "kind": "word",
     "topic": "كلمات الشغل والمكتب",
     "lesson": "e1"
@@ -9609,6 +9688,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "family = أسرة، relatives = أقارب، neighbour = جار.",
     "en": "My family is small. My relatives live in Fayoum. My neighbour works at the hospital.",
+    "plain": "الأسرة والأقارب والجار، وكل واحد ليه كلمة مختلفة.",
     "kind": "word",
     "topic": "كلمات الحياة اليومية",
     "lesson": "e1"
@@ -9616,6 +9696,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "parents = الأب والأم، children = أولاد، brother/sister = أخ/أخت.",
     "en": "My parents are teachers. They have three children. My sister is a nurse.",
+    "plain": "أفراد الأسرة المباشرين، والفرق بين الأخ والأخت حسب النوع.",
     "kind": "word",
     "topic": "كلمات الحياة اليومية",
     "lesson": "e1"
@@ -9623,6 +9704,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "married = متجوز، single = أعزب، engaged = خاطب.",
     "en": "He is married with two children. She is single. They are engaged.",
+    "plain": "الحالة الاجتماعية بكلمة واحدة، وكل حالة ليها كلمة مختلفة.",
     "kind": "word",
     "topic": "كلمات الحياة اليومية",
     "lesson": "e1"
@@ -9630,6 +9712,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "son = ابن، daughter = بنت، uncle = عم أو خال، aunt = عمة أو خالة.",
     "en": "My son is ten. My daughter studies English. My uncle lives in Cairo.",
+    "plain": "الأقارب من الدرجة التانية ليهم كلمات خاصة في الإنجليزي.",
     "kind": "word",
     "topic": "كلمات الحياة اليومية",
     "lesson": "e1"
@@ -9637,6 +9720,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "the eldest = الأكبر، the youngest = الأصغر.",
     "en": "I am the eldest of three. She is the youngest in the family.",
+    "plain": "الأكبر والأصغر في الأسرة، وبيتستخدموا بصفة التفضيل.",
     "kind": "word",
     "topic": "كلمات الحياة اليومية",
     "lesson": "e1"
@@ -9644,6 +9728,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "get up = يقوم من النوم، wake up = يصحى، go to bed = ينام.",
     "en": "I get up at six. I wake up before the alarm. I go to bed at eleven.",
+    "plain": "القيام من النوم غير الصحيا، والنوم فعل تالت.",
     "kind": "word",
     "topic": "كلمات الحياة اليومية",
     "lesson": "e3"
@@ -9651,6 +9736,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "have breakfast/lunch/dinner = يتفطر/يتغدى/يتعشى.",
     "en": "I have breakfast at seven. We have lunch at two. They have dinner late.",
+    "plain": "الوجبات التلاتة بأفعال مختلفة، وكل وجبة ليها وقت.",
     "kind": "word",
     "topic": "كلمات الحياة اليومية",
     "lesson": "e3"
@@ -9658,6 +9744,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "take a shower = يستحم، get dressed = يلبس، brush your teeth = يغسل سنانه.",
     "en": "I take a shower, get dressed and brush my teeth.",
+    "plain": "أفعال الروتين الصباحي، وكل واحد بيوصف خطوة.",
     "kind": "word",
     "topic": "كلمات الحياة اليومية",
     "lesson": "e3"
@@ -9665,6 +9752,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "do the housework = يعمل شغل البيت، tidy up = يرتب، wash the dishes = يغسل المواعين.",
     "en": "I do the housework on Friday. Please tidy up your room. He washes the dishes.",
+    "plain": "شغل البيت بأفعال مختلفة، والترتيب بيتحفظ مع الفعل.",
     "kind": "word",
     "topic": "كلمات الحياة اليومية",
     "lesson": "e3"
@@ -9672,6 +9760,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "go shopping = ينزل يشتري، run errands = يقضي مشاوير.",
     "en": "We go shopping on Saturday. I have to run some errands this morning.",
+    "plain": "التسوق وقضاء المشاوير، والفرق في النية.",
     "kind": "word",
     "topic": "كلمات الحياة اليومية",
     "lesson": "e3"
@@ -9679,6 +9768,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "market = سوق، supermarket = سوبر ماركت، shop = محل.",
     "en": "I buy vegetables from the market. The supermarket is open late. The shop closes at nine.",
+    "plain": "السوق والسوبر ماركت والمحل، والفرق في الحجم والنوع.",
     "kind": "word",
     "topic": "كلمات الحياة اليومية",
     "lesson": "e5"
@@ -9686,6 +9776,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "How much is it? = بكام؟ وHow much for two? = الاتنين بكام؟",
     "en": "How much is this bag? How much for two kilos?",
+    "plain": "السؤال عن السعر بصيغة ثابتة، والجمع بيتضاف للكمية.",
     "kind": "word",
     "topic": "كلمات الحياة اليومية",
     "lesson": "e5"
@@ -9693,6 +9784,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "kilo = كيلو، litre = لتر، piece = حتة أو واحدة.",
     "en": "a kilo of rice · two litres of milk · three pieces of bread.",
+    "plain": "وحدات القياس بتتكتب بعد الرقم، والجمع بيتضاف مع الكمية.",
     "kind": "word",
     "topic": "كلمات الحياة اليومية",
     "lesson": "e5"
@@ -9700,6 +9792,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "fresh = طازج، frozen = مجمد، tinned = معلب.",
     "en": "fresh vegetables · frozen chicken · tinned beans.",
+    "plain": "حالة الأكل: طازج أو مجمد أو معلب، وكل واحدة ليها كلمة.",
     "kind": "word",
     "topic": "كلمات الحياة اليومية",
     "lesson": "e5"
@@ -9707,6 +9800,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "size = المقاس، try on = يقيس، fit = يبقى على المقاس.",
     "en": "What size do you wear? Can I try it on? It doesn't fit me.",
+    "plain": "المقاس والقيس والتطابق، والتلاتة بيتلخبطوا في المحلات.",
     "kind": "word",
     "topic": "كلمات الحياة اليومية",
     "lesson": "e5"
@@ -9714,6 +9808,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "receipt = إيصال، exchange = يستبدل، return = يرجّع.",
     "en": "Keep the receipt. Can I exchange this? I want to return it.",
+    "plain": "الإيصال والاستبدال والإرجاع، وكل واحد خطوة مختلفة بعد الشراء.",
     "kind": "word",
     "topic": "كلمات الحياة اليومية",
     "lesson": "e5"
@@ -9721,6 +9816,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "open = يفتح، closed = مقفول، sale = تخفيضات.",
     "en": "The shop is open until ten. It is closed on Friday morning. There is a sale this week.",
+    "plain": "حالة المحل والافتتاح والتخفيضات، والكلمات دي بتتكتب على الباب.",
     "kind": "word",
     "topic": "كلمات الحياة اليومية",
     "lesson": "e5"
@@ -9728,6 +9824,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "in the morning/afternoon/evening، وat night.",
     "en": "I study in the morning. I work in the afternoon. I read at night.",
+    "plain": "أوقات اليوم بتاخد حرف جر مختلف، والليل حالة خاصة.",
     "kind": "word",
     "topic": "كلمات الحياة اليومية",
     "lesson": "e4"
@@ -9735,6 +9832,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "today = النهاردة، tomorrow = بكرة، yesterday = إمبارح.",
     "en": "Today is Sunday. Tomorrow is Monday. Yesterday was Saturday.",
+    "plain": "اليوم والغد والأمس، والتلاتة ظروف زمن.",
     "kind": "word",
     "topic": "كلمات الحياة اليومية",
     "lesson": "e4"
@@ -9742,6 +9840,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "أيام الأسبوع: Sunday, Monday, Tuesday, Wednesday, Thursday, Friday, Saturday.",
     "en": "The week starts on Sunday in Egypt and on Monday in Britain.",
+    "plain": "أيام الأسبوع بتبدأ بـ Sunday في التقويم الإنجليزي، وده مختلف عن العربي.",
     "kind": "word",
     "topic": "كلمات الحياة اليومية",
     "lesson": "e4"
@@ -9749,6 +9848,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الشهور: January, February, March, April, May, June, July, August, September, October, November, December.",
     "en": "My birthday is in August. The course ends in December.",
+    "plain": "أسماء الشهور بتتكتب بحرف كبير، والاختصار في الكتابة الرسمية مقبول.",
     "kind": "word",
     "topic": "كلمات الحياة اليومية",
     "lesson": "e4"
@@ -9756,6 +9856,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "weekend = آخر الأسبوع، weekday = يوم شغل، holiday = أجازة أو عيد.",
     "en": "I rest at the weekend. Weekdays are busy. The holiday starts on Thursday.",
+    "plain": "آخر الأسبوع ويوم الشغل والأجازة، والفرق بينهم مهم في المواعيد.",
     "kind": "word",
     "topic": "كلمات الحياة اليومية",
     "lesson": "e4"
@@ -9763,6 +9864,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "half = نص، quarter = ربع، double = ضعف.",
     "en": "half an hour · a quarter of the price · double the quantity.",
+    "plain": "النص والربع والضعف، والتلاتة بتتستخدم في الأسعار والكميات.",
     "kind": "word",
     "topic": "كلمات الحياة اليومية",
     "lesson": "e4"
@@ -9770,6 +9872,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "weather = الطقس، hot = حر، cold = برد، humid = رطب.",
     "en": "The weather is hot in summer. It is cold at night. It is humid today.",
+    "plain": "وصف الجو بصفات قصيرة، والحرارة والرطوبة حاجات مختلفة.",
     "kind": "word",
     "topic": "كلمات الحياة اليومية",
     "lesson": "e9"
@@ -9777,6 +9880,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "rain = مطر، wind = رياح، cloud = سحابة، sun = شمس.",
     "en": "It rained all night. The wind is strong. There are clouds but no rain.",
+    "plain": "عناصر الجو الأساسية، وكل واحدة ليها اسم وفعل.",
     "kind": "word",
     "topic": "كلمات الحياة اليومية",
     "lesson": "e9"
@@ -9784,6 +9888,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "degrees = درجات، forecast = توقعات الجو.",
     "en": "It is 35 degrees today. The forecast says rain tomorrow.",
+    "plain": "الدرجات وحدة قياس الحرارة، والتوقعات بتتقال قبل اليوم.",
     "kind": "word",
     "topic": "كلمات الحياة اليومية",
     "lesson": "e9"
@@ -9791,6 +9896,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "ill = مريض، tired = تعبان، fine = كويس، better = أحسن.",
     "en": "I am ill today. He looks tired. I feel fine. She is better now.",
+    "plain": "حالات الصحة بصفات قصيرة، والفرق بين مريض وتعبان مهم.",
     "kind": "word",
     "topic": "كلمات الحياة اليومية",
     "lesson": "e6"
@@ -9798,6 +9904,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "headache = صداع، stomach ache = مغص، fever = حرارة، cough = كحة.",
     "en": "I have a headache. She has a fever. He has a bad cough.",
+    "plain": "أعراض شائعة، وكل واحدة ليها كلمة ثابتة في الإنجليزي.",
     "kind": "word",
     "topic": "كلمات الحياة اليومية",
     "lesson": "e6"
@@ -9805,6 +9912,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "medicine = دوا، pharmacy = صيدلية، prescription = روشتة.",
     "en": "Take the medicine after food. The pharmacy is next door. The doctor wrote a prescription.",
+    "plain": "الدوا والصيدلية والروشتة، والترتيب في الرحلة دي مهم.",
     "kind": "word",
     "topic": "كلمات الحياة اليومية",
     "lesson": "e6"
@@ -9812,6 +9920,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "appointment with a doctor = ميعاد عند الدكتور، clinic = عيادة، hospital = مستشفى.",
     "en": "I have an appointment at the clinic at five. The hospital is far.",
+    "plain": "الميعاد عند الدكتور غير العيادة وغير المستشفى، وكل واحد مكان.",
     "kind": "word",
     "topic": "كلمات الحياة اليومية",
     "lesson": "e6"
@@ -9819,6 +9928,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "hurt = بيوجع، pain = وجع، injury = إصابة.",
     "en": "My back hurts. I have a pain in my leg. It is a small injury.",
+    "plain": "الوجع والإصابة، والفعل بيوصف الإحساس.",
     "kind": "word",
     "topic": "كلمات الحياة اليومية",
     "lesson": "e6"
@@ -9826,6 +9936,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "go straight = على طول، turn right/left = يمين/شمال.",
     "en": "Go straight for two streets, then turn right.",
+    "plain": "إرشادات الطريق بجمل قصيرة، والاتجاهات أساس أي وصف.",
     "kind": "word",
     "topic": "كلمات الحياة اليومية",
     "lesson": "e7"
@@ -9833,6 +9944,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "traffic lights = إشارة المرور، roundabout = ميدان، crossroads = تقاطع.",
     "en": "Turn left at the traffic lights. Take the second exit at the roundabout.",
+    "plain": "علامات الطريق الرئيسية، وكل واحدة ليها اسم في الإنجليزي.",
     "kind": "word",
     "topic": "كلمات الحياة اليومية",
     "lesson": "e7"
@@ -9840,6 +9952,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "How do I get to …? = أوصل إزاي لـ …؟",
     "en": "How do I get to the centre from here?",
+    "plain": "سؤال الطريق بصيغة ثابتة، وبعده اسم المكان.",
     "kind": "word",
     "topic": "كلمات الحياة اليومية",
     "lesson": "e7"
@@ -9847,6 +9960,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "nearby = قريب، far = بعيد، five minutes' walk = خمس دقايق مشي.",
     "en": "There is a bank nearby. The station is far. It is a five minutes' walk.",
+    "plain": "القرب والبعد والمسافة بالمشي، والتلاتة بتتستخدم في وصف المكان.",
     "kind": "word",
     "topic": "كلمات الحياة اليومية",
     "lesson": "e7"
@@ -9854,6 +9968,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "bus stop = موقف، metro station = محطة مترو، taxi = تاكسي.",
     "en": "The bus stop is opposite the school. The metro station is close. Take a taxi at night.",
+    "plain": "المواصلات العامة، وكل واحدة ليها كلمة مختلفة.",
     "kind": "word",
     "topic": "كلمات الحياة اليومية",
     "lesson": "e7"
@@ -9861,6 +9976,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "ticket = تذكرة، single = اتجاه واحد، return = رايح جاي.",
     "en": "One ticket, please. A single to Cairo. A return ticket is cheaper.",
+    "plain": "التذكرة ونوعها، والفرق بين اتجاه واحد ورايح جاي.",
     "kind": "word",
     "topic": "كلمات الحياة اليومية",
     "lesson": "e7"
@@ -9868,6 +9984,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "travel = يسافر (فعل)، trip = رحلة، journey = المشوار نفسه.",
     "en": "I travel to Cairo every week. The trip takes two days. The journey was long.",
+    "plain": "السفر فعل، والرحلة اسم، والمشوار حاجة تانية، والخلط بينهم غلط شائع.",
     "kind": "word",
     "topic": "كلمات الحياة اليومية",
     "lesson": "e10"
@@ -9875,6 +9992,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "book a room = يحجز أوضة، check in = يسجل دخول، check out = يسجل خروج.",
     "en": "I booked a room for two nights. We checked in at three. Check out is at noon.",
+    "plain": "حجز الأوضة وتسجيل الدخول والخروج، والترتيب في الفندق.",
     "kind": "word",
     "topic": "كلمات الحياة اليومية",
     "lesson": "e10"
@@ -9882,6 +10000,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "passport = جواز سفر، luggage = شنط، boarding pass = بطاقة صعود.",
     "en": "Show your passport. My luggage is heavy. Print the boarding pass.",
+    "plain": "جواز السفر والشنط وبطاقة الصعود، والتلاتة مطلوبين في المطار.",
     "kind": "word",
     "topic": "كلمات الحياة اليومية",
     "lesson": "e10"
@@ -9889,6 +10008,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "arrive at the airport = يوصل المطار، depart = يقلع، delay = تأخير.",
     "en": "We arrived at the airport early. The flight departs at six. There is a two-hour delay.",
+    "plain": "الوصول والإقلاع والتأخير، والتلاتة مصطلحات مطار.",
     "kind": "word",
     "topic": "كلمات الحياة اليومية",
     "lesson": "e10"
@@ -9896,6 +10016,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "clothes: shirt, trousers, jacket, shoes, socks.",
     "en": "a white shirt · black trousers · a light jacket · new shoes.",
+    "plain": "ملابس أساسية، والجمع بيتضاف للقطع اللي بتتحسب واحدة واحدة.",
     "kind": "word",
     "topic": "كلمات الحياة اليومية",
     "lesson": "e2"
@@ -9903,6 +10024,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "wear = يلبس، put on = يلبس (حركة)، take off = يقلع.",
     "en": "I wear a uniform at work. Put on your jacket. Take off your shoes.",
+    "plain": "اللبس المستمر، واللبس كحركة، والقلع، والتلاتة أفعال مختلفة.",
     "kind": "word",
     "topic": "كلمات الحياة اليومية",
     "lesson": "e2"
@@ -9910,6 +10032,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "clean = نضيف، dirty = وسخ، broken = مكسور.",
     "en": "The room is clean. My hands are dirty. The chair is broken.",
+    "plain": "وصف حالة الحاجة: نضيف أو وسخ أو مكسور.",
     "kind": "word",
     "topic": "كلمات الحياة اليومية",
     "lesson": "e2"
@@ -9917,6 +10040,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "kitchen = مطبخ، bathroom = حمام، bedroom = أوضة نوم، living room = صالة.",
     "en": "The kitchen is small. The bathroom is upstairs. We sit in the living room.",
+    "plain": "أوض البيت الأساسية، وكل واحدة ليها اسم ثابت.",
     "kind": "word",
     "topic": "كلمات الحياة اليومية",
     "lesson": "e2"
@@ -9924,6 +10048,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "furniture = أثاث (لامعدود)، table = ترابيزة، chair = كرسي، cupboard = دولاب.",
     "en": "The furniture is new. Put the books on the table. The plates are in the cupboard.",
+    "plain": "الأثاث لامعدود، والقطع بيتجمعوا على حدتهم.",
     "kind": "word",
     "topic": "كلمات الحياة اليومية",
     "lesson": "e2"
@@ -9931,6 +10056,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "electricity = كهربا، water = مية، gas = غاز، bill = فاتورة.",
     "en": "The electricity was cut. We need water. The gas bill is high.",
+    "plain": "المرافق الأساسية في البيت وفاتورتها، والتلاتة بيتدفعوا شهري.",
     "kind": "word",
     "topic": "كلمات الحياة اليومية",
     "lesson": "e2"
@@ -9938,6 +10064,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "happy = مبسوط، sad = زعلان، angry = متعصب، worried = قلقان.",
     "en": "I am happy with the result. He was sad about the news. Don't be angry. She is worried about the exam.",
+    "plain": "وصف المشاعر بصفات، وكل واحدة ليها درجة مختلفة.",
     "kind": "word",
     "topic": "كلمات الحياة اليومية",
     "lesson": "e9"
@@ -9945,6 +10072,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "busy = مشغول، free = فاضي، available = متاح.",
     "en": "I am busy this morning. I am free after five. Is the room available?",
+    "plain": "مشغول وفاضي ومتاح، والتلاتة بيتستخدموا في المواعيد.",
     "kind": "word",
     "topic": "كلمات الحياة اليومية",
     "lesson": "e9"
@@ -9952,6 +10080,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "borrow = يستلف، lend = يسلّف، owe = عليه فلوس.",
     "en": "Can I borrow your pen? He lent me his car. I owe you ten pounds.",
+    "plain": "الاستلاف والإقراض والمديونية، والفرق في اتجاه الفلوس.",
     "kind": "word",
     "topic": "كلمات الحياة اليومية",
     "lesson": "e9"
@@ -9959,6 +10088,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "lose = يضيع أو يخسر، find = يلاقي، look for = يدور على.",
     "en": "I lost my keys. I found them in the car. I am looking for my phone.",
+    "plain": "الضياع واللقاء والبحث، والترتيب بينهم بيوصف الحكاية.",
     "kind": "word",
     "topic": "كلمات الحياة اليومية",
     "lesson": "e9"
@@ -9966,6 +10096,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "remember = يفتكر، forget = ينسى، remind = يذكّر حد.",
     "en": "I remember your name. Don't forget the file. Remind me at five.",
+    "plain": "الافتكار والنسيان والتذكير، والتلاتة بيتلخبطوا في الاستخدام.",
     "kind": "word",
     "topic": "كلمات الحياة اليومية",
     "lesson": "e9"
@@ -9973,6 +10104,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "cook = يطبخ، eat out = ياكل بره، order = يطلب.",
     "en": "I cook at home. We eat out on Friday. Let's order pizza.",
+    "plain": "الطبخ والأكل بره والطلب، والتلاتة أفعال مختلفة.",
     "kind": "word",
     "topic": "كلمات الحياة اليومية",
     "lesson": "e3"
@@ -9980,6 +10112,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "breakfast = فطار، lunch = غدا، dinner = عشا، snack = سناك.",
     "en": "Breakfast is at seven. Lunch is at two. Dinner is light.",
+    "plain": "وجبات اليوم، وكل واحدة ليها اسم ووقت.",
     "kind": "word",
     "topic": "كلمات الحياة اليومية",
     "lesson": "e3"
@@ -9987,6 +10120,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "tea = شاي، coffee = قهوة، juice = عصير، water = مية.",
     "en": "Two teas and one coffee, please. A glass of juice. Bottled water.",
+    "plain": "المشروبات الأساسية، والفرق بين الشاي والقهوة في النبرة مش في المعنى.",
     "kind": "word",
     "topic": "كلمات الحياة اليومية",
     "lesson": "e3"
@@ -9994,6 +10128,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "sweet = حلو، salty = مالح، spicy = حار، sour = حامض.",
     "en": "The cake is too sweet. The soup is salty. This food is spicy.",
+    "plain": "وصف الطعم بأربع صفات، وكل واحدة بتستخدم في سياق.",
     "kind": "word",
     "topic": "كلمات الحياة اليومية",
     "lesson": "e3"
@@ -10001,6 +10136,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "phone = تليفون، call = مكالمة، message = رسالة، contact = جهة اتصال.",
     "en": "My phone is charging. I missed a call. Send me a message. Save my contact.",
+    "plain": "التليفون والمكالمة والرسالة وجهة الاتصال، وكل واحدة كلمة مختلفة.",
     "kind": "word",
     "topic": "كلمات الحياة اليومية",
     "lesson": "e8"
@@ -10008,6 +10144,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "charge = يشحن، battery = بطارية، signal = شبكة، data = إنترنت.",
     "en": "I need to charge my phone. The battery is low. There is no signal. I ran out of data.",
+    "plain": "الشحن والبطارية والشبكة والإنترنت، والتلاتة بيتكلموا عن نفس الجهاز.",
     "kind": "word",
     "topic": "كلمات الحياة اليومية",
     "lesson": "e8"
@@ -10015,6 +10152,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "photo = صورة، video = فيديو، voice note = رسالة صوتية.",
     "en": "Take a photo of the form. Send a short video. I sent a voice note.",
+    "plain": "الصورة والفيديو والرسالة الصوتية، والجمع بيتضاف لكل واحدة.",
     "kind": "word",
     "topic": "كلمات الحياة اليومية",
     "lesson": "e8"
@@ -10022,6 +10160,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "social media = سوشيال ميديا، post = بوست، share = يشارك.",
     "en": "He posted the news. Share the link with the group.",
+    "plain": "السوشيال ميديا والبوست والمشاركة، والتلاتة أفعال وأسماء متداولة.",
     "kind": "word",
     "topic": "كلمات الحياة اليومية",
     "lesson": "e8"
@@ -10029,6 +10168,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "weekend plans: visit, meet, rest, travel.",
     "en": "This weekend I will visit my family and rest.",
+    "plain": "خطط آخر الأسبوع بأفعال قصيرة، وكل فعل بيوصف نشاط.",
     "kind": "word",
     "topic": "كلمات الحياة اليومية",
     "lesson": "e10"
@@ -10038,6 +10178,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: I am agree with you. الصح: I agree with you. agree فعل، مش صفة.",
     "en": "Wrong: I am agree. / Right: I agree.",
+    "plain": "الفعل agree مابياخدش am، لأن الصفة هي اللي بتاخد فعل be.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e2",
@@ -10046,6 +10187,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: I have 18 years. الصح: I am 18 years old. السن بيتقال بـ be مش have.",
     "en": "Wrong: I have 18 years. / Right: I am 18 years old.",
+    "plain": "السن بيتقال بفعل be، وhave بمعنى عندي ملكية مش سن.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e2",
@@ -10054,6 +10196,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: informations وadvices وfurnitures. الصح: information, advice, furniture من غير s.",
     "en": "Wrong: informations, advices. / Right: information, advice.",
+    "plain": "الأسماء اللامعدودة مابتاخدش s، والغلط فيها بيبان في الكتابة.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e2",
@@ -10062,6 +10205,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: peoples. الصح: people لما نتكلم عن ناس بشكل عام.",
     "en": "Wrong: peoples. / Right: people.",
+    "plain": "people جمع في المعنى، ومابيتجمعش تاني بـ s.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e2",
@@ -10070,6 +10214,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: he/she بيتبدلوا، والنص يبقى ملخبط. الصح: he للولد وshe للبنت في كل مرة.",
     "en": "Wrong: My sister, he is a nurse. / Right: My sister, she is a nurse.",
+    "plain": "الضمير لازم يطابق الشخص، والتبديل بيلخبط القارئ.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e2",
@@ -10078,6 +10223,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: I don't know nothing. الصح: I don't know anything. مفيش نفي مزدوج.",
     "en": "Wrong: I don't know nothing. / Right: I don't know anything.",
+    "plain": "الإنجليزي مابيقبلش نفيين في جملة واحدة، وواحد كفاية.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e3",
@@ -10086,6 +10232,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: He don't work. الصح: He doesn't work.",
     "en": "Wrong: He don't work. / Right: He doesn't work.",
+    "plain": "الفعل المساعد بيتصرف مع الضمير، وdoesn't مع he/she/it.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e3",
@@ -10094,6 +10241,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: She have a car. الصح: She has a car.",
     "en": "Wrong: She have a car. / Right: She has a car.",
+    "plain": "have بتتحول has مع المفرد الغايب، وده تصريف مش اختيار.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e3",
@@ -10102,6 +10250,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: Does he can drive? الصح: Can he drive?",
     "en": "Wrong: Does he can drive? / Right: Can he drive?",
+    "plain": "بعد الفعل المساعد مابنحطش مساعد تاني، والفعل بيرجع للمصدر.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e3",
@@ -10110,6 +10259,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: I didn't went. الصح: I didn't go.",
     "en": "Wrong: I didn't went. / Right: I didn't go.",
+    "plain": "بعد didn't الفعل مصدر، لأن الزمن اتحمل بالفعل المساعد.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e3",
@@ -10118,6 +10268,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: I have went. الصح: I have gone.",
     "en": "Wrong: I have went. / Right: I have gone.",
+    "plain": "التام بياخد التصريف التالت، والتصريف التاني للماضي البسيط.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e3",
@@ -10126,6 +10277,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: He is agree. الصح: He agrees. والصفة بتبقى agreed لو بتوصف حد موافق.",
     "en": "Wrong: He is agree. / Right: He agrees.",
+    "plain": "agree فعل، فبياخد تصريفه العادي، وagreed صفة بتوصف حد.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e3",
@@ -10134,6 +10286,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: I am understand. الصح: I understand.",
     "en": "Wrong: I am understand. / Right: I understand.",
+    "plain": "understand فعل، فمابياخدش am، والجملة بتبدأ بالفاعل والفعل.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e3",
@@ -10142,6 +10295,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: I am living here since 2019. الصح: I have lived here since 2019.",
     "en": "Wrong: I am living here since 2019. / Right: I have lived here since 2019.",
+    "plain": "since بتحتاج مضارع تام، لأن الحاجة بدأت في الماضي ولسه مستمرة.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e3",
@@ -10150,6 +10304,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الخطأ: since three years. الصح: for three years.",
     "en": "Wrong: since three years. / Right: for three years.",
+    "plain": "for بتعد المدة، وsince بتقول نقطة البداية، والخلط بينهم غلط شائع.",
     "kind": "mistake",
     "topic": "أخطاء شائعة عند العربي",
     "lesson": "e3",
