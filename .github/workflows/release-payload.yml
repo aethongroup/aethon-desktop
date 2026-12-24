@@ -405,9 +405,17 @@ jobs:
         run: |
           set -euo pipefail
           if [ -z "${WEBDIR:-}" ]; then echo "no web dir was resolved, so there is nothing to build here"; exit 0; fi
-          case "$WEBDIR" in
-            "$DESKDIR"|"$DESKDIR"/*) ;;
-            *) echo "the page is not inside the desktop source ($WEBDIR), so it is packed as it stands"; exit 0 ;;
+          # BOTH SIDES ARE RESOLVED BEFORE THEY ARE COMPARED. WEBDIR is the absolute worktree path the step
+          # above exported (/tmp/served-tree/prism/desk-src/app) and DESKDIR is the repository-relative one
+          # products.json names (prism/desk-src), so a bare string comparison never matched and this step
+          # exited at its first line for prism: the page WAS inside the desktop source, and it was packed
+          # unstamped instead of built. The stamped tree is where the version the payload claims comes from,
+          # so that early exit is what left every PRISM payload carrying the placeholder.
+          WEBDIR_ABS=$(realpath -m "$WEBDIR")
+          DESKDIR_ABS=$(realpath -m "$DESKDIR")
+          case "$WEBDIR_ABS" in
+            "$DESKDIR_ABS"|"$DESKDIR_ABS"/*) ;;
+            *) echo "the page is not inside the desktop source ($WEBDIR_ABS vs $DESKDIR_ABS), so it is packed as it stands"; exit 0 ;;
           esac
           OUT="$RUNNER_TEMP/served"
           rm -rf "$OUT"
@@ -446,6 +454,9 @@ jobs:
           # tree"). My first attempt required a manifest-files.json in the output, which this stamper does
           # not write - so the run failed on a file I had assumed rather than checked.
           echo "BUILD_ID_FILELIST=$WEBDIR" >> "$GITHUB_ENV"
+          echo "the id for this built tree takes its file list from the source tree ($WEBDIR)"
+          echo "WEBDIR=$OUT" >> "$GITHUB_ENV"
+          echo "the served tree was built from $WEBDIR into $OUT, the way the deploy builds it, so the payload carries the bytes the site will serve and no copy of them is committed"
 
       - name: The packed tree is the version this payload will claim
         shell: bash
@@ -475,9 +486,6 @@ jobs:
             --stamped-version-file "$RUNNER_TEMP/served/version.json" \
             --site-version "${SERVED_VERSION:-}" \
             --want-version "${{ inputs.version }}" $INFO
-          echo "the id for this built tree takes its file list from the source tree ($WEBDIR)"
-          echo "WEBDIR=$OUT" >> "$GITHUB_ENV"
-          echo "the served tree was built from $WEBDIR into $OUT, the way the deploy builds it, so the payload carries the bytes the site will serve and no copy of them is committed"
 
       - name: The version this payload carries is the version in the tree
         shell: bash
