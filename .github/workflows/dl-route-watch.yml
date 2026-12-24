@@ -635,11 +635,35 @@ jobs:
           DOOR = re.compile(r'^https://(?:datum-dl\.pages\.dev|aethon-dl\.aethongroup\.workers\.dev)/gh/([^/]+)/([^/]+)/([^/]+)/(.+)$')
           ASSET = re.compile(r'^https://github\.com/([^/]+)/([^/]+)/releases/download/([^/]+)/(.+)$')
 
+          # A product can be legitimately absent. The router marks a retired product on every one of its
+          # rows - state "retired", retired true, retired_of naming what replaced it - and a retired row
+          # names no address because the router serves none: that is the design, not a broken feed. Measured
+          # 2026-12-24: alhayat is retired in favour of alhayat-room on all six platform rows, and this rule
+          # reported it as twelve missing addresses. The third time that morning a retired thing read as a
+          # broken thing, so the absence now has its own line and its own words, and only a product the
+          # router does NOT mark retired can fail for naming no address.
+          NOTES = []
+          def is_retired(v):
+              return v.get('retired') is True or str(v.get('state') or '') == 'retired'
+
           def problems(name, d):
               out = []
               if 'product' not in d or 'generated' not in d:
                   out.append('/version/%s is missing product or generated' % name)
-              for os_, v in (d.get('platforms') or {}).items():
+              plats = d.get('platforms') or {}
+              retired = sorted(os_ for os_, v in plats.items() if is_retired(v))
+              if retired and len(retired) == len(plats):
+                  target = next((str(plats[o].get('retired_of') or '') for o in retired if plats[o].get('retired_of')), '')
+                  named = sorted(o for o in retired if str(plats[o].get('url') or ''))
+                  NOTES.append('/version/%s: retired%s, no addresses by design - %d platform row(s)%s'
+                               % (name, (' in favour of ' + target) if target else '', len(retired),
+                                  (', and still names an address for ' + ', '.join(named)) if named else ''))
+                  return out
+              for os_, v in plats.items():
+                  if os_ in retired:
+                      NOTES.append('/version/%s: %s is retired%s, so it names no address by design'
+                                   % (name, os_, (' in favour of ' + str(v.get('retired_of'))) if v.get('retired_of') else ''))
+                      continue
                   u = str(v.get('url') or '')
                   asset, door_m = ASSET.match(u), DOOR.match(u)
                   if not u.startswith('https://'):
@@ -694,12 +718,35 @@ jobs:
                  'platforms': {'web': {'version': 'c29e58d', 'url': DOOR_OK}}}
           if problems('prism', web):
               bad.append('a web row with no release behind it is the documented shape and must pass: %r' % problems('prism', web))
+          # The retired case, kept as a case: the router's own marking is what makes an addressless row
+          # correct, and it must not silence a row that carries no such marking.
+          retired_doc = {'product': 'alhayat', 'generated': '2026-12-24T00:00:00.000Z',
+                         'platforms': {o: {'state': 'retired', 'retired': True, 'retired_of': 'alhayat-room',
+                                           'version': '2.6.25', 'tag': 'alhayat-desktop-v2.6.25', 'file': 'Al-Hayat.exe'}
+                                       for o in ('windows', 'linux', 'mac', 'android')}}
+          del NOTES[:]
+          if problems('alhayat', retired_doc):
+              bad.append('a product the router marks retired on every row must pass, got %r' % problems('alhayat', retired_doc))
+          if not any('no addresses by design' in n for n in NOTES):
+              bad.append('a retired product must say so on its own line, got notes %r' % NOTES)
+          if any('retired' in str(x) for x in problems('alhayat', retired_doc)):
+              bad.append('a retired product must not produce a finding')
+          half = {'product': 'x', 'generated': '2026-12-24T00:00:00.000Z',
+                  'platforms': {'windows': {'state': 'retired', 'retired': True},
+                                'linux': {'version': '1', 'tag': 't', 'file': '', 'url': ASSET_OK}}}
+          del NOTES[:]
+          half_found = problems('x', half)
+          if not any('names no file for linux' in x for x in half_found):
+              bad.append('a live row beside a retired one must still be judged, got %r' % half_found)
+          if any('windows' in x for x in half_found):
+              bad.append('the retired row beside a live one must not be a finding, got %r' % half_found)
+          del NOTES[:]
           if bad:
               print('FAIL: the feed-row rule cannot tell a correct row from a broken one, so nothing below was asserted')
               for b in bad:
                   print('  ' + b)
               sys.exit(1)
-          print('feed-row self-test: %d planted cases and the documented web shape, all judged as expected' % len(cases))
+          print('feed-row self-test: %d planted cases, the documented web shape, a fully retired product and a retired row beside a live one, all judged as expected' % len(cases))
 
           try:
               feed = json.load(open(sys.argv[1]))
@@ -710,6 +757,8 @@ jobs:
           failures = []
           for name, d in products.items():
               failures.extend(problems(name, d))
+          for n in NOTES:
+              print(n)
           with open(sys.argv[2], 'w') as f:
               for line in failures:
                   f.write(line + '\n')
