@@ -285,14 +285,15 @@ jobs:
             if (-not $p.HasExited) { try { $p.Kill() } catch { Write-Host ("could not stop pid {0}: {1}" -f $p.Id, $_.Exception.Message) } }
             # NO VERDICT HERE. Whether this is the product or the instrument depends on what the app's own log
             # says, and that is the next step's job: an app that never offered the version under test failed the
-            # promise, and only an app that offered it and could not be pressed is the instrument's fault.
+            # promise, an app that offered it and then erased it failed it too, and only an app that offered it
+            # and could not be pressed is the instrument's fault.
             "pressed=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-            exit 3
+          } else {
+            "pressed=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+            if (-not $p.HasExited) {
+              if (-not $p.WaitForExit(180000)) { Write-Host "the app had not exited 180 s after the press; continuing to read the result" } else { Write-Host "the app exited" }
+            } else { Write-Host "the app had already exited" }
           }
-          "pressed=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-          if (-not $p.HasExited) {
-            if (-not $p.WaitForExit(180000)) { Write-Host "the app had not exited 180 s after the press; continuing to read the result" } else { Write-Host "the app exited" }
-          } else { Write-Host "the app had already exited" }
           # THE LOAD'S OWN COUNTS, whether the update worked or not: how many requests, how many the route
           # answered, which statuses it gave, and which network errors happened. A route that drops requests
           # under load is the finding even when the app happened to win.
@@ -315,6 +316,9 @@ jobs:
               "load_bad=" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
             }
           }
+          # THE LOAD'S COUNTS ARE PRINTED ON EVERY PATH, including a press that never happened: they were lost on
+          # 2026-12-24 (run 51639116704) because this exit came first, and the load had in fact run.
+          if ($rc -ne 0) { exit 3 }
           exit 0
 
       - name: The three things the promise rests on
@@ -401,6 +405,20 @@ jobs:
           }
           Write-Host ("OFFERED: " + $offerLines[-1].Trim())
           if ("${{ steps.press.outputs.pressed }}" -ne 'true') {
+            # AN OFFER THE APP ITSELF ERASED IS THE PRODUCT, NOT THE INSTRUMENT. If the log shows the offer and,
+            # after it, the app's own cadence skip, then the app threw away the answer it had just found and the
+            # page carried no control to press - the person was told nothing. Measured on LUCID 1.10.157 ->
+            # 1.10.158, run 51639116704: "available version 1.10.158" at 17:58:41.106Z, then "skipped by the
+            # cadence (checked-recently)" at 17:58:41.729Z, then a page with no update row at all.
+            $offerAt = -1
+            for ($i = 0; $i -lt $allLines.Count; $i++) { if ($allLines[$i] -match [regex]::Escape($to) -and $allLines[$i] -match '(offering|lists|available version)') { $offerAt = $i; break } }
+            $skipAfter = @()
+            if ($offerAt -ge 0 -and $offerAt -lt ($allLines.Count - 1)) { $skipAfter = @($allLines[($offerAt + 1)..($allLines.Count - 1)] | Where-Object { $_ -match 'skipped by the cadence' }) }
+            if ($offerAt -ge 0 -and $skipAfter.Count) {
+              Write-Host ("FAIL: the app found {0} and then erased its own answer - {1} - so the page it pushed to the window carried no update control and a person had nothing to press. This is the product: the check found the update and the cadence skip took it away, which is also why a build that fixes that skip cannot arrive through this one." -f $to, $skipAfter[0].Trim())
+              "measured=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+              exit 1
+            }
             Write-Host "COULD-NOT-RUN: the app offered the update and the press did not happen, so the download and the version after were never asked for. Nothing here is a verdict about the product."
             Write-Host "::error::NOT MEASURED: the offer was there and the press was not"
             "measured=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
