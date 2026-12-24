@@ -220,7 +220,8 @@ jobs:
           python3 tools/release/version-document.py --tree /tmp/stage/public --product forge \
             --id "${{ steps.id.outputs.id }}" \
             --version-file /tmp/forge-src/VERSION \
-            --commit "${{ steps.forge.outputs.sha }}"
+            --commit "${{ steps.forge.outputs.sha }}" \
+            --owner "$(jq -r '.forge.owner // empty' tools/release/products.json)"
           cat /tmp/stage/public/version.json
 
       # The language picker reads /i18n/index.json and nothing else. That file was never written by any

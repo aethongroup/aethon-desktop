@@ -24,7 +24,7 @@ import os
 import sys
 import tempfile
 
-WRITTEN = ("build", "version", "source_commit")
+WRITTEN = ("build", "version", "source_commit", "source_repo")
 
 
 def refuse(why):
@@ -32,7 +32,7 @@ def refuse(why):
     return 1
 
 
-def write_document(tree, product, build_id, version, commit):
+def write_document(tree, product, build_id, version, commit, owner=None):
     path = os.path.join(tree, "version.json")
     if not os.path.isfile(path):
         return refuse("there is no version.json in %s, so there is no document to name - a deploy that "
@@ -58,13 +58,22 @@ def write_document(tree, product, build_id, version, commit):
     doc["build"] = build_id
     doc["version"] = version
     doc["source_commit"] = commit
+    # WHICH REPOSITORY OWNS THAT COMMIT. products.json already declares an owner per product, because a
+    # path without an owner leaves two repos claiming one tree. The document named the commit and not the
+    # repo, so a reader who assumed it meant the workflow's own repository got it wrong - measured on
+    # 2026-12-24, when forge's source_commit a41aea4a was read as aethon-desktop's and was in fact
+    # aethongroup/forge's. The owner is written only when the caller names it; a document must not invent
+    # a repository any more than it may invent a commit.
+    if owner:
+        doc["source_repo"] = owner
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as fh:
         json.dump(doc, fh, indent=2)
         fh.write("\n")
     os.replace(tmp, path)
-    print("version.json: build %s -> %s, version %s -> %s, source_commit -> %s"
-          % (before.get("build"), build_id, before.get("version"), version, commit))
+    print("version.json: build %s -> %s, version %s -> %s, source_commit -> %s%s"
+          % (before.get("build"), build_id, before.get("version"), version, commit,
+             (" in " + owner) if owner else " (no owner named)"))
     print("   kept as the tree had them: " + ", ".join(
         "%s=%s" % (k, doc[k]) for k in sorted(doc) if k not in WRITTEN))
     return 0
@@ -111,6 +120,27 @@ def self_test():
     case("another product's document is refused", 1,
          tree_with('{"product":"cortex","build":"x","version":"1","server":"v1"}'))
 
+    # THE OWNER, AND THE CASE WHERE THERE IS NONE. A document that names a commit and not the repository
+    # that owns it is the one a reader misreads; a document that invents a repository is worse. So one case
+    # writes the owner and reads it back, and the other writes without one and proves nothing was invented.
+    owned = tree_with('{"product":"forge","build":"x","version":"1","server":"v1"}')
+    write_document(owned, "forge", "vc331498", "1.0.44", "4c96fa19", "aethongroup/forge")
+    doc = json.load(open(os.path.join(owned, "version.json"), encoding="utf-8"))
+    if doc.get("source_repo") != "aethongroup/forge":
+        print("  FAIL a named owner was not written (%r)" % doc.get("source_repo"))
+        fails += 1
+    else:
+        print("  ok   a named owner is written beside the commit")
+
+    unowned = tree_with('{"product":"forge","build":"x","version":"1","server":"v1"}')
+    write_document(unowned, "forge", "vc331498", "1.0.44", "4c96fa19")
+    doc = json.load(open(os.path.join(unowned, "version.json"), encoding="utf-8"))
+    if "source_repo" in doc:
+        print("  FAIL an unnamed owner was invented as %r" % doc.get("source_repo"))
+        fails += 1
+    else:
+        print("  ok   no owner named, so no repository is invented")
+
     untouched = tree_with("not json")
     write_document(untouched, "forge", "vc331498", "1.0.44", "4c96fa19")
     if open(os.path.join(untouched, "version.json"), encoding="utf-8").read() == "not json":
@@ -149,7 +179,7 @@ def main(argv):
         return 3
     with open(version_file, encoding="utf-8") as fh:
         version = fh.read().strip()
-    return write_document(args["tree"], args["product"], args["id"], version, args["commit"])
+    return write_document(args["tree"], args["product"], args["id"], version, args["commit"], args.get("owner"))
 
 
 if __name__ == "__main__":
