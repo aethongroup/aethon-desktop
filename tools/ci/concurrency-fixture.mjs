@@ -231,12 +231,18 @@ const cancelledIn = (r) => r.log.filter((l) => l.includes(': cancelled')).length
 say(cancelledIn(oneBucket) > 0, `with one bucket called deploy, a burst of six cancels ${cancelledIn(oneBucket)} arrival(s) - the measured starvation`);
 say(cancelledIn(namedKey) === 0 && namedKey.finished.length === burst.length, `six arrivals on six different commits cancel nothing and all six regenerate (cancelled ${cancelledIn(namedKey)}, finished ${namedKey.finished.length} of ${burst.length})`);
 /* THE OTHER HALF, AND THE ONE THE SETTING IS FOR: six arrivals about ONE commit are six rebuilds of one page.
-   The key puts them in one group and cancel-in-progress kills the running one, so the page is generated once
-   instead of six times. Without this case the setting is asserted by reading a string; with it, the file's
-   own setting is what the simulation runs on. */
+   The key puts them in one group, so the pending slot keeps only the newest arrival and the page is generated
+   twice instead of six times. TWICE, NOT ONCE: cancel-in-progress is false in this file on purpose - a running
+   generation finishes and deploys rather than being killed mid-write - so the arrival that was already running
+   completes and the newest then runs. This case asserted "one generation, five cancelled" until 2026-12-24,
+   which is what the setting would produce if it were true; it passed only while the key was a constant and the
+   six arrivals collapsed before the setting ever mattered. The expectation now follows the file's own setting,
+   so a lane that flips cancel-in-progress gets the answer for that setting instead of a red that says nothing. */
 const sameCommit = simulate(burst, () => sameReleaseA, { cancelInProgress });
-say(sameCommit.finished.length === 1 && cancelledIn(sameCommit) === burst.length - 1,
-    `six arrivals about one commit collapse to one generation and the other five are cancelled (finished ${sameCommit.finished.length}, cancelled ${cancelledIn(sameCommit)})`);
+const wantFinished = cancelInProgress ? 1 : 2;
+const wantCancelled = burst.length - wantFinished;
+say(sameCommit.finished.length === wantFinished && cancelledIn(sameCommit) === wantCancelled,
+    `six arrivals about one commit produce ${wantFinished} generation(s) and replace the other ${wantCancelled} with the newest, under the file's own cancel-in-progress ${cancelInProgress} (finished ${sameCommit.finished.length}, cancelled ${cancelledIn(sameCommit)})`);
 const withoutCancel = simulate(burst, () => sameReleaseA, { cancelInProgress: false });
 say(withoutCancel.finished.length > 1,
     `and the setting is load-bearing: with cancel-in-progress false the same six would rebuild one commit ${withoutCancel.finished.length} times`);

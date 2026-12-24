@@ -327,7 +327,17 @@ concurrency:
   #
   # cancel-in-progress stays false on purpose: a generation that is running finishes and deploys rather than
   # being killed mid-write, and the next one queues behind it.
-  group: ${{ github.workflow }}-document
+  # ONE GROUP PER COMMIT, FOR EVERY EVENT - and the constant this replaced was not the fix it looked like.
+  # 383d7b70 made this key the literal string "document" because a dispatch ran in "...-manual" while a push,
+  # release or scheduled run ran in "...-commit-<sha>", so two generations of the same document were live at
+  # once. The defect was the "-manual" branch, not the commit: it was the only event that got a group of its
+  # own, and it put a dispatch in a different lane from a push about the very same commit. Keying every event on
+  # the commit keeps the dispatch beside the push that shares its tree, and keeps two different trees apart so
+  # the six-arrivals-on-one-commit collapse still happens and a newer tree is not cancelled by an older arrival.
+  # Two generations of two different commits can still overlap, which is why the deploy step refuses when its
+  # generation is older than the release list it read - that guard is the thing that makes the order safe, and
+  # it is the only reason the constant was ever needed.
+  group: ${{ github.workflow }}-${{ inputs.full_release_list == 'true' && 'full-read' || format('commit-{0}', github.sha) }}
   cancel-in-progress: false
 
 env:
