@@ -134,7 +134,21 @@ js("location.hash = '#/lesson/e1'; 'routed'")
 time.sleep(4)
 n = js("document.querySelectorAll('.cp').length")
 if not n:
-    print("NO-BUTTON"); sys.exit(3)
+    # WHICH PAGE, AND WHAT DID IT DRAW. "no button" alone sent two runs to the wrong question: the socket
+    # answers for every WebView in the process, and a page that never rendered the lesson draws no copy
+    # control either. The route, the view's own length, whether the course reached the page and what the
+    # first element of the view says are the difference between the wrong target and the right target on
+    # the wrong screen.
+    diag = js("""JSON.stringify({
+      url: location.href, hash: location.hash,
+      view: (document.getElementById('view')||{}).innerHTML ? document.getElementById('view').innerHTML.length : 0,
+      ex: document.querySelectorAll('.ex').length,
+      content: !!(window.CONTENT), name: localStorage.getItem('ah.name'),
+      route: (window.state && window.state.route) || null,
+      head: ((document.getElementById('view')||{}).innerHTML||'').slice(0,120)
+    })""")
+    print("NO-BUTTON", diag)
+    sys.exit(3)
 expected = js("""(() => {
   const s = window.CONTENT.subjects.find(x => x.id === 'english');
   for (const u of s.units) for (const l of u.lessons) if (l.id === 'e1') {
