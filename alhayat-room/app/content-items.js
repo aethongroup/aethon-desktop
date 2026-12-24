@@ -5084,39 +5084,48 @@ window.CONTENT_ITEMS = {
    },
    {
     "ar": "(التكبير) بيتم من شريط الحالة أو بـ Ctrl+عجلة الماوس.",
-    "en": "Zoom is on the status bar or with Ctrl+wheel."
+    "en": "Zoom is on the status bar or with Ctrl+wheel.",
+    "plain": "التكبير من شريط الحالة أو بـ Ctrl مع عجلة الماوس، فتشوف الشيت قريب أو بعيد.",
    },
    {
     "ar": "(شريط الحالة) بيوري المجموع والمتوسط للخلايا المحددة.",
-    "en": "The status bar shows the sum and average of the selection."
+    "en": "The status bar shows the sum and average of the selection.",
+    "plain": "وانت محدد نطاق، شريط الحالة بيحسب المجموع والمتوسط من غير ما تكتب معادلة.",
    },
    {
     "ar": "(التحديد) بالسهم مع Shift بيمدد النطاق.",
-    "en": "Shift with the arrow keys extends the selection."
+    "en": "Shift with the arrow keys extends the selection.",
+    "plain": "لو دايس Shift وانت بتنقل بالسهم، التحديد بيتمدد لحد ما تسيب.",
    },
    {
     "ar": "(الانتقال) لآخر خلية مستخدمة بـ Ctrl+End.",
-    "en": "Ctrl+End jumps to the last used cell."
+    "en": "Ctrl+End jumps to the last used cell.",
+    "plain": "Ctrl+End بينقلك لآخر خلية مستخدمة، وده أسرع من النزول بالإيد.",
    },
    {
     "ar": "(الصفوف المخفية) بتظهر مع (تحديد الكل) ثم (إظهار).",
-    "en": "Hidden rows return with Select All then Unhide."
+    "en": "Hidden rows return with Select All then Unhide.",
+    "plain": "الصفوف المخفية بترجع لما تحدد الكل وتختار إظهار، وإلا مش هتلاقيها.",
    },
    {
     "ar": "(العمود المخفي) بيتظهر من (تنسيق) ثم (إظهار).",
-    "en": "A hidden column returns from Format then Unhide."
+    "en": "A hidden column returns from Format then Unhide.",
+    "plain": "العمود المخفي بيترجع من تنسيق ثم إظهار، وبيرجع كله مش جزء منه.",
    },
    {
     "ar": "(العرض التلقائي) للعمود بالدبل كليك على حدوده.",
-    "en": "Double-clicking the column edge autofits the width."
+    "en": "Double-clicking the column edge autofits the width.",
+    "plain": "دبل كليك على حد العمود بيخلي العرض على قد أوسع نص فيه.",
    },
    {
     "ar": "(الارتفاع التلقائي) للصف من (تنسيق) ثم (ارتفاع تلقائي).",
-    "en": "Row height autofits from Format then AutoFit."
+    "en": "Row height autofits from Format then AutoFit.",
+    "plain": "ارتفاع تلقائي بيظبط ارتفاع الصف على قد النص اللي فيه.",
    },
    {
     "ar": "(الخلايا) اللي فيها خطأ بتظهر بمثلث أخضر في الزاوية.",
-    "en": "Cells with a problem show a green triangle in the corner."
+    "en": "Cells with a problem show a green triangle in the corner.",
+    "plain": "لو الأرقام مكتوبة نص، العرض التلقائي بيبان صغير أو غريب، فاتأكد من نوع البيانات الأول.",
    }
   ]
  },
