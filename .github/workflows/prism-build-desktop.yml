@@ -727,31 +727,23 @@ jobs:
           # script that is in the tree - the same defect the desk-identity call two blocks up already
           # documents, in the same step. Measured 2026-12-19 on run 50445175315: everything else passed and
           # the promote never ran.
-          # THE PLATFORM SET IS WRITTEN HERE, NOT DISCOVERED BY A REFUSAL. On 2026-12-24 this step uploaded
-          # every asset, called the promote, and was told "missing mac and its body carries no platform set at
-          # all. Nothing was published" - with the fix printed in the refusal, for a person to run by hand.
-          # That is a step that will be missed again the next time a leg does not build, so the annotation is
-          # part of publishing now: a body without its platform set cannot reach the gate at all. The gate's
-          # refusal stays as the backstop, not as the procedure.
-          bash "$GITHUB_WORKSPACE/tools/release/annotate-platforms.sh" "$RELTAG" --repo ${{ github.repository }} \
-            || { echo "FAIL: the platform set could not be written onto $RELTAG, so the promote would read a body that says nothing about the platform this release lacks"; exit 1; }
-          # AND WHEN A LEG WAS DECLARED MISSING AT DISPATCH, THE PROMOTE IS TOLD SO, IN THE GATE'S OWN TERMS.
-          # Its words: "If the gap is real and the dispatcher knows it - no mac runner was offered - pass
-          # --allow-missing mac from that dispatch input, and the release publishes saying so." The reason goes
-          # on the body in a marked block that is replaced rather than appended, so a re-run cannot grow a pile.
-          PROMOTE_FLAGS=""
+          # THE PLATFORM SET AND THE DECLARED ABSENCE ARE THE PUBLISHER'S JOB, AND THEY LIVE IN ONE PLACE.
+          # On 2026-12-24 this step uploaded every asset, called the promote, and was told "missing mac and its
+          # body carries no platform set at all. Nothing was published" - with the fix printed in the refusal,
+          # for a person to run by hand. A publish path whose missing step is discovered by a refusal will be
+          # missed again the next time a leg does not build, so both duties moved into
+          # tools/release/publish-with-platforms.sh: it writes the platform set from the release's own assets,
+          # writes the reason for a declared absence onto the body in a block that is replaced rather than
+          # appended, and then hands the gate the --allow-missing the dispatcher declared. The gate's refusal
+          # is untouched - it stays the backstop, not the procedure - and the helper fails rather than
+          # publishing around it.
+          PMISSING=""
           if ! printf '%s\n' "$HAVE" | grep -qE '\.dmg$' && [ "${{ inputs.allow_missing_mac }}" = "true" ]; then
-            PROMOTE_FLAGS="--allow-missing mac"
-            gh release view "$RELTAG" --repo ${{ github.repository }} --json body -q .body > /tmp/relbody.md
-            MAC_BLOCK='<!-- mac-missing:start -->'
-            MAC_BLOCK="$MAC_BLOCK"$'\n'"mac is declared missing, and the reason is the runner wall: the macOS job was dispatched and no macOS runner was offered, so this release carries Windows and Linux only. Both Mac routes (arm64 and x64) keep answering the previous release until a Mac build is published."$'\n''<!-- mac-missing:end -->'
-            MAC_BLOCK="$MAC_BLOCK" python3 -c "import os,re;b=open('/tmp/relbody.md',encoding='utf-8').read();blk=os.environ['MAC_BLOCK'];b=re.sub(r'<!-- mac-missing:start -->.*?<!-- mac-missing:end -->',lambda m:blk,b,flags=re.S) if '<!-- mac-missing:start -->' in b else b.rstrip()+'\n\n'+blk+'\n';open('/tmp/relbody.md','w',encoding='utf-8').write(b)"
-            gh release edit "$RELTAG" --repo ${{ github.repository }} --notes-file /tmp/relbody.md >/dev/null \
-              || { echo "FAIL: the mac-missing reason could not be written onto $RELTAG, and a release that publishes without saying why mac is absent is the shape this check exists to stop"; exit 1; }
-            echo "mac is not on this release and the dispatcher declared it missing, so the promote is passed --allow-missing mac and the body says why"
+            PMISSING="--allow-missing mac"
+            echo "mac is not on this release and the dispatcher declared it missing, so the publisher declares it too"
           fi
-          bash "$GITHUB_WORKSPACE/tools/release/promote-release.sh" "$RELTAG" --repo ${{ github.repository }} --draft=false $PROMOTE_FLAGS \
-            || { echo "FAIL: the draft could not be published (the promote's own line above says why)"; exit 1; }
+          bash "$GITHUB_WORKSPACE/tools/release/publish-with-platforms.sh" "$RELTAG" --repo ${{ github.repository }} $PMISSING \
+            || { echo "FAIL: the draft could not be published (the publisher's own line above says why)"; exit 1; }
           # Read back by id: gh release view resolves a tag through the endpoint that 404s on drafts, so it
           # would report the release as absent in the one moment it matters.
           NOW=$(gh api "repos/${{ github.repository }}/releases/$RELID" --jq '.draft')

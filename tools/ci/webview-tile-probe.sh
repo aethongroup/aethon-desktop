@@ -12,8 +12,23 @@
 #      logcat. Writing the file and assuming it took is exactly the kind of unmeasured claim this repo keeps
 #      paying for, so this reports HONOURED, IGNORED or NOT MEASURED by looking for that line.
 #
+# TWO QUESTIONS, TWO EXIT CODES, AND THAT IS THE WHOLE POINT OF THIS FILE.
+#
+# Until 2026-12-24 this probe answered "did the image read the flag file?" and "can this machine draw at all?"
+# with the same exit 3. Both are true readings and they are not the same fact, and an exit code that covers two
+# facts is always read as the worse one. On 2026-12-24 that cost two PRISM runs in opposite directions:
+#   - run 51556857190: the guest's renderer logged "Failed to find ColorBuffer: 149" and "Failed to bind to
+#     texture: invalid color buffer", the probe exited 3 for the flags, and the row a person reads said "the APK
+#     must open and draw a first frame" - a verdict on the APK drawn from a machine fault;
+#   - run 51562038493: a stop added on that exit code halted the run for flags the image simply does not read,
+#     which would have halted every android lane on every such image.
+# So: DRAWING is read from the renderer's own failure lines and is exit 3, the only reading that may stop a run.
+# FLAGS are exit 0 (honoured) or exit 4 (ignored) - a fact about the image, carried on the record, never a stop.
+# The same image that stopped a run then measured the app on the next one, and the APK opened.
+#
 # usage: webview-tile-probe.sh [--pkg com.aethon.nur] [--flags "--disable-gpu-rasterization ..."]
-# Exit 0 measured, 3 could not measure. It never fails a product: it is an instrument reading.
+# Exit 0 measured (flags honoured), 4 measured (the image ignores the flags), 3 this machine cannot be trusted
+# to measure. It never fails a product: it is an instrument reading.
 set -uo pipefail
 PKG=""; FLAGS="--disable-gpu-rasterization --disable-accelerated-2d-canvas --num-raster-threads=1"
 while [ $# -gt 0 ]; do
