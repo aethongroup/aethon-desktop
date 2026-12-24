@@ -126,12 +126,15 @@ def js(expr, awaitp=False):
 # the door. A name in local storage is what the app reads at boot; it creates no account and signs nobody in,
 # because the sign-in only happens when the door's button is pressed and this check never presses it.
 js("localStorage.setItem('ah.name', JSON.stringify('اختبار')); 1")
-c("Page.reload", {"ignoreCache": False})
-time.sleep(6)
-
-# land on the lesson that carries example blocks, then read what the page itself holds
-js("location.hash = '#/lesson/e1'; 'routed'")
-time.sleep(4)
+# NO RELOAD. Measured on the 1.5.167 APK: after Page.reload the page came back with #view empty and no
+# window.CONTENT - the app serves its own assets from a local server and a reload leaves it blank, so the
+# check spent its patience on a page that had nothing on it. The hash alone is enough: the app listens for
+# it and renders the named screen, which is how the same check drives the live site.
+for _ in range(12):
+    js("location.hash = '#/lesson/e1'; 'routed'")
+    time.sleep(2)
+    if js("document.querySelectorAll('.cp').length"):
+        break
 n = js("document.querySelectorAll('.cp').length")
 if not n:
     # WHICH PAGE, AND WHAT DID IT DRAW. "no button" alone sent two runs to the wrong question: the socket
