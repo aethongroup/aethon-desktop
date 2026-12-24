@@ -1,9 +1,9 @@
 {
-  "version": "1.5.169",
-  "webVersion": "1.5.169",
+  "version": "1.5.170",
+  "webVersion": "1.5.170",
   "date": "2026-12-24",
   "notes": {
-    "ar": "لو الكود فيه غلطة، البرنامج بيقولك معناها بالعربي وفي أي سطر وإزاي تصلحها. وفيه قوالب جاهزة لكل مادة: وورد، إكسل، بوربوينت، أكسس، أوتلوك.",
-    "en": "When code fails the app explains the error in Arabic, names the line and says how to fix it. And every subject has a ready template: Word, Excel, PowerPoint, Access, Outlook."
+    "ar": "شريط التنقل على الكمبيوتر بقى زي بتاع التليفون بالظبط: كبسولة عايمة بحواف مدورة في النص تحت. وكل الأزرار في البرنامج بقى ليها شكل واحد.",
+    "en": "On a computer the navigation bar is now the phone's bar exactly: a floating capsule with rounded corners, centred above the bottom edge. And every button in the program shares one shape."
   }
 }

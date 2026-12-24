@@ -1470,7 +1470,7 @@ html[data-theme="light"] .ws .ws-out pre{background:#F7FAFE}
    at 1440 the hero gets a band of its own with the room state beside it, and what is below the line is two
    columns rather than one long scroll. */
 @media (min-width:1080px){
-  .view{max-width:1180px;margin:0 auto;padding:0 34px calc(58px + var(--gap-sect,20px) + 24px)}
+  .view{max-width:1180px;margin:0 auto;padding:0 34px calc(64px + 12px + var(--gap-sect,20px) + 24px)}
   /* the rows take the height the screen has, in proportion: the list is the body of this screen, so its rows grow
      rather than the page ending 260px short and leaving open background under the last one */
   .srow{padding:22px 2px}
@@ -1501,18 +1501,24 @@ html[data-theme="light"] .ws .ws-out pre{background:#F7FAFE}
      the column's leading edge and the last item ends on its trailing edge - the same edges the hero and every rule
      below them take. The inset is the content column's own: .view is 1180 wide with 34 either side, so the bar's
      contents start where the page's contents do (measured at 1440: 164px, and 164 is what this resolves to). */
-  .nav{position:fixed;top:auto;left:0;right:0;bottom:0;height:58px;width:auto;max-width:none;transform:none;
-       border-radius:0;border:0;border-top:1px solid var(--line);box-shadow:none;
-       justify-content:space-between;gap:6px;padding:0 max(34px, calc((100% - 1112px) / 2));
-       background:color-mix(in oklab,var(--bg) 92%,transparent)}
-  /* the light theme drops the pill's top border and paints a shadow upward; on a bar that sits on the window's bottom
-     edge the hairline is what separates it from the page, so it comes back - and the upward shadow is already right. */
-  html[data-theme="light"] .nav{border-top:1px solid var(--line)}
-  /* the filled pill for the current screen is the phone's shape; on a computer the current screen is a word with a
-     rule under it, which is what the header is for. */
-  .nav button{flex-direction:row;gap:8px;font-size:13px;padding:8px 14px;border-radius:0;background:transparent}
-  .nav button.on{background:transparent;color:var(--accent);box-shadow:inset 0 -2px 0 var(--accent)}
-  .nav button svg{width:17px;height:17px}
+  /* THE SAME OBJECT AS THE PHONE'S BAR, AT DESKTOP WIDTH. First it was a floating pill (his 15:02 complaint about a
+     phone control in a 1440 window), then a full-width strip welded to the bottom edge (his 09:01 correction), and on
+     2026-12-24 at 09:51 he named what was wrong with that one: «والشريط أللي تحت زي الشريط اللي في التليفون». So this
+     is the phone's capsule, not a reinterpretation of it: the same 64px height, the same 16px radius, the same
+     hairline and the same drop shadow, the same 12px inset from the edges, the same column items (icon over label,
+     9.5px) and the same active state (the accent-soft pill that grows). It is centred and only as wide as its items
+     instead of being stretched, because a capsule that runs the window is the strip he just rejected. */
+  .nav{position:fixed;top:auto;left:50%;right:auto;bottom:calc(12px + var(--sa-b));transform:translateX(-50%);
+       width:auto;max-width:calc(100% - 24px);height:64px;
+       background:rgba(19,26,35,.97);border:1px solid var(--line);border-radius:16px;
+       -webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);box-shadow:0 10px 30px rgba(0,0,0,.28);
+       justify-content:space-around;gap:0;padding:0 6px}
+  .nav button{flex-direction:column;gap:3px;font-size:9.5px;padding:6px 12px;border-radius:14px;background:transparent}
+  .nav button.on{background:var(--accent-soft);color:var(--accent);box-shadow:none}
+  .nav button svg{width:19px;height:19px}
+  .nav .nav-mark{margin-inline-end:6px}
+  /* the light theme's pill rules are the phone's and apply here unchanged, except the hairline the light theme drops */
+  html[data-theme="light"] .nav{border-top:1px solid var(--line);box-shadow:0 10px 26px rgba(150,163,184,.35)}
   /* THE PAGE OWNS THE WHOLE WINDOW. This reserved 58px at the top for the bar and gave the app height:100dvh on top
      of it, so the bottom 58px of every wide screen was clipped - the app was 958px tall in a 900px window. The bar is
      fixed to the bottom edge now, so the page starts at the top and .view's own bottom inset (above) is what keeps the
@@ -1912,3 +1918,60 @@ html[data-theme] .run-glass[aria-disabled="true"]{
 html[data-theme="light"] .ws .ws-acts .ws-tpl{
   background:hsl(var(--h) var(--s) var(--l) / .26);border:1px solid hsl(var(--h) var(--s) calc(var(--l) - 18%) / .55);
   color:hsl(var(--h) var(--s) calc(var(--l) - 34%))}
+
+/* ---------- ONE SHAPE FOR EVERY BUTTON IN THE PROGRAM ----------
+   «كل الازرار البرنامج لفت زي بعض» (2026-12-24). Measured before this block, at 1440 across room, subjects, code,
+   progress and settings: FIFTEEN distinct shapes, from four radii (0, 10, 16, 999), five heights (20, 29, 32, 35,
+   38, 40, 44, 52, 57) and a mix of bordered, borderless, flat and lifted. None of those differences meant anything -
+   they were the residue of rules written on different days.
+
+   What is unified here is the SHAPE: one corner radius, one border weight, one lift, one press state. What is not
+   unified is SIZE, because a hero action and a small control are not the same control, and pretending otherwise is
+   the same defect in the other direction. Two named sizes carry every button - 40 default, 32 small - and the hero
+   action is the one large member. Pills (a chip, a badge) keep 999 and are named as pills; icon-only controls keep
+   their square and are named as such. Anything that differs from the shape now differs because it is a different
+   KIND of control, not because of when it was written. */
+:root{
+  --r-btn:12px;
+  --r-pill:999px;
+  --btn-h:40px;
+  --btn-h-sm:32px;
+  --btn-lift:0 1px 0 rgba(255,255,255,.10), 0 3px 8px rgba(0,0,0,.22);
+  --btn-lift-light:0 1px 0 #FFFFFF, 0 3px 10px rgba(31,42,58,.16);
+}
+/* the shape: radius, a 1px border edge on every button (transparent where it is a fill), one lift, one press */
+.btn,.btn.ghost,.btn-sm,.btn-sm.ghost,.opt,.go,.banner .go,.banner .go.ghost,.banner .quiet,.hd-act,.hero-btn,
+.ah-btn,.runbtn,.expbtn,.acchip,.sw2,.ws-tpl,.lang-pick,.run-glass,.legal-a,.wel-card .btn{
+  border-radius:var(--r-btn) !important;
+  border-width:1px !important;
+  border-style:solid;
+  transition:transform .12s ease, box-shadow .12s ease, background .2s, color .2s, border-color .2s;
+}
+.btn,.go,.banner .go,.hd-act,.hero-btn,.ah-btn,.runbtn,.expbtn,.acchip,.sw2,.opt{
+  box-shadow:var(--btn-lift) !important;
+}
+html[data-theme="light"] .btn,html[data-theme="light"] .go,html[data-theme="light"] .banner .go,
+html[data-theme="light"] .hd-act,html[data-theme="light"] .hero-btn,html[data-theme="light"] .ah-btn,
+html[data-theme="light"] .runbtn,html[data-theme="light"] .expbtn,html[data-theme="light"] .acchip,
+html[data-theme="light"] .sw2,html[data-theme="light"] .opt{
+  box-shadow:var(--btn-lift-light) !important;
+}
+.btn:active,.btn-sm:active,.go:active,.banner .go:active,.hd-act:active,.hero-btn:active,.ah-btn:active,
+.runbtn:active,.expbtn:active,.acchip:active,.sw2:active,.opt:active,.ws-tpl:active{
+  transform:translateY(1px);box-shadow:none !important;
+}
+/* THE TWO SIZES ARE SIZES, NOT SIDE EFFECTS. min-height left every button its own height - 38, 40, 46, 59 - because
+   each was padding plus whatever its label did. A button in this program is 40 tall or 32 tall; the hero action is the
+   one 48. Anything taller than that is not a button and is named as what it is (a tile, a sheet, a field). */
+.btn,.go,.banner .go,.hd-act,.runbtn,.expbtn,.acchip,.opt{height:var(--btn-h)}
+.btn-sm,.ws-tpl{height:var(--btn-h-sm)}
+.hero-btn{height:48px}
+/* PILLS AND ICON-ONLY CONTROLS ARE DIFFERENT KINDS OF CONTROL, AND SAY SO */
+.chip,.hero-chip,.ah-chip,.lchip{border-radius:var(--r-pill) !important}
+.run-glass{border-radius:var(--r-btn) !important}
+/* a segmented control is one control made of members: the members take the shape, one step inside the group */
+.seg{border-radius:var(--r-btn) !important}
+.seg button{border-radius:calc(var(--r-btn) - 3px) !important}
+/* the bar's items are items, not buttons: no border, no lift, and the active one is the pill inside the capsule */
+.nav button,.seg button{border:0 !important;box-shadow:none !important}
+.nav button:active,.seg button:active{transform:none}
