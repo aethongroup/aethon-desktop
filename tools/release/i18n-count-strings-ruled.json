@@ -113,6 +113,13 @@
     "what": "no noun in the string",
     "reason": "'Extracted {n} to {p}' counts something named outside the string"
    }
+  ],
+  "ident-web": [
+   {
+    "key": "Runs deleted: {count}.",
+    "what": "a label and a value",
+    "reason": "the sentence is a label (\"Runs deleted:\") followed by a number, and nothing in it inflects with the count: English reads the same for 1 and for 30, and the hand-written Arabic in ident-web/index.html renders the same shape (a label, then the number) and is right for every count. The Android copy at android/sentrix/assets/index.html carries the same sentence and the same label:value shape."
+   }
   ]
  }
 }
