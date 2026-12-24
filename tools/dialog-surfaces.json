@@ -1,0 +1,27 @@
+{
+  "_note": "Which shell each surface ships on, with the evidence for it. The gate reads this to label every finding BROKEN or CONSISTENCY, because the three dialogs are not one thing: prompt() is unimplemented in Electron and null in an Android WebView; confirm() and alert() work in Electron and do nothing in an Android WebView whose host does not wire onJsConfirm/onJsAlert. A confirm on an Electron-only page is a consistency item, a prompt anywhere is broken, and anything on an Android page is broken. Platform values: android, electron, web, 'android+web', 'not shipped', 'not deployed'. A surface with no entry is labelled UNKNOWN-SHELL rather than guessed.",
+  "android/sentrix": {
+    "platform": "android",
+    "why": "The APK's own payload: assets/app.js inside SENTRIX-IDENT-Android-2.2.86-a42e419a.apk is byte-identical to this file (20,389 bytes, sha256 54e6292c4f3def6e714370155b4e7211ec0bead4ff4c4f423e60fa5092726b63), and the wrapper is a WebView that does not wire onJsConfirm or onJsPrompt."
+  },
+  "sentrix-desk-src": {
+    "platform": "web",
+    "why": "Served at sentrix.aethongroup.workers.dev: the live page (423,332 bytes) contains 210 of 300 sampled 60-character windows from this file, against 34-41 of 300 for the sentrix-engine copies. Whether a desktop or Android shell also wraps this page is not established; if one does, its confirm calls move to BROKEN."
+  },
+  "site.html": {
+    "platform": "electron",
+    "why": "Title 'ORION by DATUM'; ORION's desktop shell page. The shipping package is not yet verified, so this classification is provisional: on Electron its confirm works today and the replacement is a consistency item."
+  },
+  "sentrix-engine": {
+    "platform": "not shipped",
+    "why": "A port, a deployed snapshot and a dated as-found archive. The live page matches sentrix-desk-src (210/300 sampled windows) and these files at 34-41/300, so the 32 calls here are in files the served page is not built from."
+  },
+  "alhayat-trials": {
+    "platform": "not deployed",
+    "why": "Nothing serves or deploys this tree: its only deployer is a workflow_dispatch workflow that has never run, and there is no Pages project, release or tag for it."
+  },
+  "alhayat-room": {
+    "platform": "android",
+    "why": "The rooms app ships an Android build; its one prompt is the rooms lane's own fix in 1.5.154."
+  }
+}

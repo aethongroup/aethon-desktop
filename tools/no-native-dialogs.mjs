@@ -1,9 +1,17 @@
 #!/usr/bin/env node
 /* Gate: shipped page code must not call a native dialog.
  *
- * Why: prompt() returns null in the Android shell and is unsupported in Electron, so a button wired to it
- * does nothing on the platforms people install while looking fine in a browser. confirm() has the same
- * shell problem. alert() is kept only where it is a plain acknowledgement with no answer to give back.
+ * Why, stated precisely, because the three dialogs are not one thing and saying they are loses the argument:
+ *   - prompt() is not implemented in Electron, and in an Android WebView it returns null. A button wired to
+ *     it does nothing on two of the three shells while looking fine in a browser. Broken everywhere that is
+ *     not a browser.
+ *   - confirm() and alert() ARE implemented in Electron and show a native dialog; in an Android WebView they
+ *     do nothing unless the host wires onJsConfirm/onJsAlert, and ours does not. So they are broken on
+ *     Android and merely the wrong surface on Electron: a consistency item, not a dead button.
+ *   - In a desktop browser all three work.
+ * Each finding is therefore labelled: BROKEN when the call cannot work on a shell that surface ships on, and
+ * CONSISTENCY when it works today and is being replaced so every surface asks the same way. The surface's
+ * platforms come from tools/dialog-surfaces.json, which carries the evidence for each entry.
  *
  * The check reads shipped page code (.js/.html) and ignores translation packs, vendor bundles and
  * node_modules. A call counts when the identifier is bare, or is reached through window/globalThis/self -
@@ -192,6 +200,12 @@ function shadowed(files) {
 
 let total = 0, missing = 0;
 const perSurface = [];
+let surfacePlatform = {};
+{
+  const f = opt('surfaces-file', join(dirname(fileURLToPath(import.meta.url)), 'dialog-surfaces.json'));
+  try { const j = JSON.parse(readFileSync(f, 'utf8')); for (const [k, v] of Object.entries(j)) if (!k.startsWith('_')) surfacePlatform[k] = v.platform || 'unknown'; }
+  catch { /* no manifest: every finding is labelled UNKNOWN-SHELL rather than guessed */ }
+}
 for (const s of surfaces) {
   /* A generated snapshot is not shipped page code: the build replaces it. Print it rather than counting it,
      so the exclusion is visible and names what to edit instead. */
@@ -204,6 +218,22 @@ for (const s of surfaces) {
   const files = st.isDirectory() ? walk(s) : [s];
   const sh = shadowed(files);
   const hits = files.flatMap(scanFile).filter((h) => !sh[h.kind]);
+  /* A prompt cannot work outside a browser. confirm and alert cannot work on Android, and do work in
+     Electron. Severity follows the shell the surface ships on, not the kind alone. */
+  /* Exact name first, then the longest declared prefix: a surface named by directory (android) and one
+     named by its page (android/sentrix) are the same product, and the manifest should not have to list
+     both spellings. */
+  let declared = surfacePlatform[s];
+  if (!declared) {
+    const key = Object.keys(surfacePlatform).filter((k) => s === k || s.startsWith(k + '/') || k.startsWith(s + '/')).sort((a, b) => b.length - a.length)[0];
+    if (key) declared = surfacePlatform[key];
+  }
+  const platform = (declared || 'unknown').toLowerCase();
+  for (const h of hits) {
+    h.severity = platform === 'not shipped' || platform === 'not deployed' ? 'NOT-SHIPPED'
+      : (h.kind === 'prompt' || platform.includes('android')) ? 'BROKEN'
+      : platform === 'unknown' ? 'UNKNOWN-SHELL' : 'CONSISTENCY';
+  }
   for (const [name, at] of Object.entries(sh)) console.log(`   note: ${s} defines its own ${name}() at ${at.file}:${at.line}; calls to it are not native dialogs`);
   perSurface.push([s, hits]);
   total += hits.length;
@@ -211,9 +241,11 @@ for (const s of surfaces) {
 for (const [s, hits] of perSurface) {
   const byKind = hits.reduce((a, h) => (a[h.kind] = (a[h.kind] || 0) + 1, a), {});
   console.log(`${s}: ${hits.length} call(s) ${JSON.stringify(byKind)}`);
-  for (const h of hits) console.log(`   ${h.file}:${h.line}  ${h.kind}(`);
+  for (const h of hits) console.log(`   ${h.file}:${h.line}  ${h.kind}(  [${h.severity}]`);
 }
-console.log(`\ntotal ${total} call(s) across ${perSurface.length} surface(s)` + (missing ? `; ${missing} surface(s) NOT CHECKED` : ''));
+const sev = {};
+for (const [, hits] of perSurface) for (const h of hits) sev[h.severity] = (sev[h.severity] || 0) + 1;
+console.log(`\ntotal ${total} call(s) across ${perSurface.length} surface(s)` + (missing ? `; ${missing} surface(s) NOT CHECKED` : '') + (total ? ` - ${Object.entries(sev).map(([k, n]) => `${k} ${n}`).join(', ')}` : ''));
 
 /* A baseline is a ratchet, not a permission. Each surface may not exceed the count recorded for it, a
    surface that is not recorded may not have any, and a surface that improved is printed so the baseline
