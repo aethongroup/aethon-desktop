@@ -64,6 +64,11 @@ case "$GIT_COMMON" in
   *) GIT_COMMON="$ROOT/$GIT_COMMON" ;;
 esac
 RECEIPT_DIR="$GIT_COMMON/gate-receipts"
+# WHERE THE DETACHED GATE WRITES ITS LOG. It is read by gate_detached_here below and was referenced without ever
+# being set, so a push that had to re-gate after a rebase died on "line 87: GATE_LOG_DIR: unbound variable" under
+# set -u - measured 2026-12-24 14:33, push.sh's own re-gate path refusing a green tree for a reason that had
+# nothing to do with the tree. Every lane that pushes through this script takes that path whenever main has moved.
+GATE_LOG_DIR="${GATE_LOG_DIR:-$GIT_COMMON/gate-logs}"
 RECEIPT_MAX_AGE_MINUTES=180
 
 # WHICH RULES THE GATE ACTUALLY RAN, from the gate's own lines. This is not the same question as "which rules
