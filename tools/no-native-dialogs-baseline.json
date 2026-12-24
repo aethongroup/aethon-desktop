@@ -1,9 +1,23 @@
 {
-  "_note": "Known debt, measured by the gate on main at 98159d7e. A ratchet: a surface may not exceed its count, an unlisted surface may not have any, and an improvement is printed so this file shrinks. When SENTRIX's three surfaces reach zero, delete their entries and the gate becomes a hard fail everywhere.",
-  "android": { "confirm": 3 },
-  "alhayat-room": { "prompt": 1 },
-  "alhayat-trials": { "prompt": 2 },
-  "sentrix-desk-src": { "confirm": 7, "prompt": 7 },
-  "sentrix-engine": { "confirm": 18, "prompt": 14 },
-  "site.html": { "confirm": 1 }
+  "_note": "Known debt, measured by the gate on main at 98159d7e. A ratchet, and it may only shrink: a surface may not exceed its count, an unlisted surface may not have any, the gate compares this file with its own previous commit and fails if a number grew, and an improvement is printed so the file can be tightened. When the last entry goes to zero, delete the file and the baseline flag with it - a zero-entry ratchet is a document.",
+  "android": {
+    "confirm": 3
+  },
+  "alhayat-room": {
+    "prompt": 1
+  },
+  "alhayat-trials": {
+    "prompt": 2
+  },
+  "sentrix-desk-src": {
+    "confirm": 7,
+    "prompt": 7
+  },
+  "sentrix-engine": {
+    "confirm": 18,
+    "prompt": 14
+  },
+  "site.html": {
+    "confirm": 1
+  }
 }

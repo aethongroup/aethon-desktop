@@ -218,6 +218,36 @@ if (baselinePath) {
   let base = {};
   try { base = JSON.parse(readFileSync(baselinePath, 'utf8')); }
   catch (e) { console.error(`no-native-dialogs: cannot read baseline ${baselinePath}: ${e.message}`); process.exit(2); }
+
+  /* The baseline may only shrink: a lane that adds an entry to get green is caught here, not by whoever
+     reads the diff. The same file at the previous commit is the record of what was already owed. */
+  const debt = (b) => {
+    let n = 0;
+    for (const [k, v] of Object.entries(b)) if (!k.startsWith('_') && v && typeof v === 'object') for (const x of Object.values(v)) n += Number(x) || 0;
+    return n;
+  };
+  if (debt(base) === 0) {
+    console.log('baseline: empty - the ratchet is over, this run fails on any call');
+  } else {
+    try {
+      const prev = execFileSync('git', ['show', `HEAD~1:${baselinePath}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+      const before = JSON.parse(prev);
+      const grown = [];
+      for (const [surf, kinds] of Object.entries(base)) {
+        if (surf.startsWith('_') || !kinds || typeof kinds !== 'object') continue;
+        for (const [kind, n] of Object.entries(kinds)) {
+          const was = (before[surf] && before[surf][kind]) || 0;
+          if (Number(n) > Number(was)) grown.push(`${surf}: ${kind} ${was} -> ${n}`);
+        }
+      }
+      if (grown.length) {
+        console.error('no-native-dialogs: the baseline may only shrink, and this commit grew it:');
+        for (const g of grown) console.error(`  ${g}`);
+        console.error('  An entry is not a way to get green. Fix the call, or explain the new debt in the diff.');
+        process.exit(1);
+      }
+    } catch { /* no previous version of the file, or not a git work tree: nothing to compare */ }
+  }
   const worse = [], better = [];
   for (const [s, hits] of perSurface) {
     const now = hits.reduce((a, h) => (a[h.kind] = (a[h.kind] || 0) + 1, a), {});
