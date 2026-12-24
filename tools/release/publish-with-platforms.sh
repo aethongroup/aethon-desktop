@@ -82,6 +82,11 @@ fi
 # own wrapper refused it - "api-flags.sh does not know how to pass '' to gh api" - on a release that was already
 # public. That refusal looked like a bug in the gate; it was a bug here, and an empty string is exactly the kind
 # of argument that turns into a mystery in someone else's error message.
+# A LANE'S OWN OUTPUTS SURVIVE THIS CALL. promote-release.sh writes its step outputs straight to
+# ${GITHUB_OUTPUT:-/dev/null} rather than to stdout, and capturing stdout here does not touch that file, so a
+# caller that reads e.g. steps.promote.outputs.feed_dispatch still gets it. That is what makes converting the
+# android lanes mechanical rather than risky: the door check keeps reading a value that is still written, instead
+# of passing because a value stopped being written at all.
 PROMOTE_ARGS=("$TAG")
 [ -z "$REPO" ] || PROMOTE_ARGS+=(--repo "$REPO")
 PROMOTE_ARGS+=(--draft=false)
