@@ -150,21 +150,33 @@ jobs:
           inst=$(ls dist/*.exe | grep -vi 'uninstall' | head -1)
           [ -n "$inst" ] || { echo "FAIL: the build produced no installer in dist/"; exit 1; }
           echo "reading $inst"
-          payload=$(mktemp /tmp/redline-payload-XXXX.7z)
-          found=0
+          # Read the installer's own payload, not the directory beside it: $PLUGINSDIR/app-64.7z is the
+          # app archive the installer writes to disk on the user's machine. Extract it to a directory and
+          # find the file there - a listing's path separators differ between the Windows and Linux 7-Zip
+          # builds, and a grep that assumes one of them reports a file that is present as absent.
+          x=$(mktemp -d)
+          got_inner=0
           for inner in '$PLUGINSDIR/app-64.7z' '$PLUGINSDIR/app-32.7z'; do
-            7z x -so "$inst" "$inner" > "$payload" 2>/dev/null || continue
-            if 7z l "$payload" 2>/dev/null | grep -qi 'resources/native/redline-fpscap.exe'; then found=1; break; fi
+            rm -f "$x/payload.7z"
+            7z x -so "$inst" "$inner" > "$x/payload.7z" 2>/dev/null || continue
+            [ -s "$x/payload.7z" ] || continue
+            7z l "$x/payload.7z" >/dev/null 2>&1 || continue
+            got_inner=1; break
           done
-          if [ "$found" -ne 1 ]; then
-            echo "FAIL: $inst carries no resources/native/redline-fpscap.exe, so the frame cap row answers 'missing' on every machine that installs it"
-            7z l "$inst" 2>/dev/null | head -20 || true
-            exit 1
-          fi
-          got=$(7z x -so "$payload" 'resources/native/redline-fpscap.exe' | sha256sum | cut -d' ' -f1)
+          [ "$got_inner" -eq 1 ] || { echo "COULD-NOT-RUN: could not extract the app archive out of $inst with 7z, so nothing was read back"; 7z l "$inst" 2>&1 | head -20; exit 3; }
+          7z x -y -o"$x/out" "$x/payload.7z" >/dev/null 2>&1 || { echo "COULD-NOT-RUN: 7z could not unpack $x/payload.7z"; exit 3; }
+          helper=$(find "$x/out" -type f -name 'redline-fpscap.exe' | head -1)
+          [ -n "$helper" ] || { echo "FAIL: $inst carries no redline-fpscap.exe in its payload, so the frame cap row answers 'missing' on every machine that installs it"; find "$x/out/resources" -maxdepth 2 -type d | head -20; exit 1; }
+          echo "helper read back out of $inst at ${helper#$x/out/}"
+          got=$(sha256sum "$helper" | cut -d' ' -f1)
           echo "helper read back out of $inst: sha256 $got, compiled $FPCAP_SHA"
           [ "$got" = "$FPCAP_SHA" ] || { echo "FAIL: the installer carries $got and this run compiled $FPCAP_SHA"; exit 1; }
-          echo "the helper inside the published installer is the one this run compiled"
+          # The app inside the installer must be the app whose tree was checked a step ago, not a different one.
+          packed_asar=$(find "$x/out" -type f -name 'app.asar' | head -1)
+          [ -n "$packed_asar" ] || { echo "FAIL: the installer's payload carries no app.asar"; exit 1; }
+          a=$(sha256sum "$packed_asar" | cut -d' ' -f1); b=$(sha256sum dist/win-unpacked/resources/app.asar | cut -d' ' -f1)
+          [ "$a" = "$b" ] || { echo "FAIL: the installer's app.asar is $a and the packaged tree's is $b"; exit 1; }
+          echo "the helper inside the published installer is the one this run compiled, and its app.asar is the tree this run packaged"
 
       # A reference to a helper the package does not carry is a feature the page offers and the
       # installer lacks. This reads the packaged app for every native/<name>.exe it names and requires
@@ -176,11 +188,20 @@ jobs:
           set -e
           inst=$(ls dist/*.exe | grep -vi 'uninstall' | head -1)
           [ -f dist/win-unpacked/resources/app.asar ] || { echo "FAIL: no app.asar to read the app's references out of"; exit 1; }
-          payload=$(mktemp /tmp/redline-refs-XXXX.7z)
+          # Unpack the installer's payload to a directory and read the names off the files themselves.
+          # A 7-Zip listing's separators differ between the Windows and Linux builds, so matching a
+          # listing for 'resources/native/x.exe' can report a file that is there as missing.
+          x=$(mktemp -d)
+          got_inner=0
           for inner in '$PLUGINSDIR/app-64.7z' '$PLUGINSDIR/app-32.7z'; do
-            7z x -so "$inst" "$inner" > "$payload" 2>/dev/null && break
+            rm -f "$x/payload.7z"
+            7z x -so "$inst" "$inner" > "$x/payload.7z" 2>/dev/null || continue
+            [ -s "$x/payload.7z" ] || continue
+            got_inner=1; break
           done
-          7z l "$payload" > /tmp/redline-installer-list.txt 2>/dev/null || { echo "FAIL: could not list the installer's payload"; exit 1; }
+          [ "$got_inner" -eq 1 ] || { echo "COULD-NOT-RUN: could not extract the app archive out of $inst with 7z"; exit 3; }
+          7z x -y -o"$x/out" "$x/payload.7z" >/dev/null 2>&1 || { echo "COULD-NOT-RUN: 7z could not unpack $x/payload.7z"; exit 3; }
+          find "$x/out" -type f | sed "s|$x/out/||" > /tmp/redline-installer-list.txt
           # The app names its helper by bare file name and looks for it at resources/native/<name>
           # (src/main.js, fpscapPath). So the names to check are the .exe files the product actually
           # carries as helpers - the things under native/ - and each one the packaged app mentions
@@ -194,7 +215,7 @@ jobs:
           [ -n "$named" ] || { echo "COULD-NOT-RUN: the packaged app names no helper that the product carries under native/, so there is nothing to check"; exit 3; }
           missing=0
           for ref in $named; do
-            if grep -qi "resources/native/$ref" /tmp/redline-installer-list.txt; then
+            if grep -qiE "resources[\\/]native[\\/]$ref" /tmp/redline-installer-list.txt; then
               echo "ok  $ref is named by the app and carried by the installer"
             else
               echo "FAIL: the app names $ref and the installer does not carry it"; missing=1
