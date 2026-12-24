@@ -2,6 +2,8 @@
 
 Each line: English // العربي. This file is shown inside the app ("What's new") and used for release notes.
 
+## 2.2.90 - 2026-12-24
+- Counts in the console are written in the form each language actually uses: Arabic now has its own words for zero, one, two, a few, many and other instead of one shape forced onto all six, and a count that is missing a form says so rather than falling back to a number. // الأعداد في الكونسول بقت بتتكتب بالشكل اللي كل لغة بتستعمله فعلاً: العربي بقى ليه كلمة لكل حالة — صفر وواحد واتنين وشوية وكتير وتاني — بدل شكل واحد يتفرض على الستة، والعدد اللي ناقصه حالة بيقول كده بدل ما يرجع لرقم.
 ## 2.2.89 - 2026-12-23
 - The update card now appears whenever a newer version exists, even if you open the app a few seconds after it started, and pressing Update now writes down every step it takes so a failed update can be read instead of guessed at. // كارت التحديث بقى يظهر طول ما فيه نسخة أحدث، حتى لو فتحت التطبيق بعد ثواني من تشغيله، والضغط على تحديث الآن بقى بيسجّل كل خطوة بيعملها، فأي تحديث يفشل ينفع يتقري بدل ما يتخمّن.
 ## 2.2.88 - 2026-12-23
