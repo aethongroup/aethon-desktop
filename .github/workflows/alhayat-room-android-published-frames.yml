@@ -213,32 +213,34 @@ jobs:
             sleep 3
             ensure_app
             capture "the room's chat" frames/2-room-chat.png "$HOME_LABELS"
+            CHAT_LABELS="$SCREEN"
+            require_label "Write a message" "the room's chat"
 
-            # Back to home by the app's own control. The system back key is never pressed: on this build it
-            # leaves the activity, and every frame after it was the phone.
+            # (3) THE REFERENCE LIST. The room's own header carries a "Code" control (frame 2 shows it beside
+            # Back), and the code screen is the reference: the app's i18n gives code_hint "Pick a language,
+            # write, see the output" and code_lang "Language". This is the list the 1.5.176 merge fix makes
+            # draw, so it is photographed from the control the build actually offers.
+            tap_any "the reference list" "Code" "الكود" || true
+            sleep 3
+            ensure_app
+            capture "the reference list" frames/3-code-reference.png "$CHAT_LABELS"
+            require_label "Pick a language" "the reference list"
+
+            # Back to the room, then back to home, by the app's own controls. The system back key is never
+            # pressed: on this build it leaves the activity, and every frame after it was the phone.
+            tap_any "back to the room" "Back" "رجوع" || true
+            sleep 2
+            ensure_app
             tap_any "back to home" "Back" "رجوع" || true
             sleep 2
             ensure_app
 
-            # (3) THE SUBJECTS LIST, by the row the home screen offers.
+            # (4) THE SUBJECTS LIST, by the row the home screen offers.
             tap_any "subjects" "Room lessons" "دروس الغرفة" "دروس" "Subjects" || true
             sleep 3
             ensure_app
-            capture "the subjects list" frames/3-subjects.png "$HOME_LABELS"
+            capture "the subjects list" frames/4-subjects.png "$HOME_LABELS"
             require_label "six subjects" "the subjects list"
-
-            # (4) A SUBJECT, THEN A LESSON - the screen the reference list draws on. The subject screen's own
-            # dump is the baseline for the lesson frame's identity, so a lesson frame that did not open is named
-            # rather than photographed twice.
-            tap_any "a subject" "English" "الإنجليزية" "انجليزي" || true
-            sleep 3
-            ensure_app
-            SUBJ_LABELS=$(labels)
-            echo "labels on screen (the subject): $SUBJ_LABELS"
-            tap_any "a lesson" "Hello, I am" "Hello" "الدرس" || true
-            sleep 3
-            ensure_app
-            capture "the lesson and its reference list" frames/4-lesson-reference.png "$SUBJ_LABELS"
 
             timeout 60 adb logcat -d > frames/logcat.txt || true
             ls -l frames
