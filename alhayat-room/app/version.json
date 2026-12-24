@@ -1,9 +1,9 @@
 {
-  "version": "1.5.172",
-  "webVersion": "1.5.172",
+  "version": "1.5.173",
+  "webVersion": "1.5.173",
   "date": "2026-12-24",
   "notes": {
-    "ar": "شاشة الدخول بقى فيها زرار واحد: «ادخل الغرفة» بيدخّلك، وبيعمل الحساب بالـ PIN اللي كتبته لو الاسم جديد — بدل زرارين للاختيار وزرار للشغل.",
-    "en": "The entry screen has one control: Enter the room signs you in, and makes the account with the PIN you typed when the name is new - instead of two mode buttons and a third that does the work."
+    "ar": "كل مادة بقى فيها قائمة معلومات مرجعية تحت دروسها: العدد فوق، والمواضيع عناوين، وبحث بيلاقي المعلومة، ولو مفيش نتيجة بيقول كده بكلام.",
+    "en": "Every subject now has a reference list under its lessons: the count at the top, topics as headings, a search that finds an item, and a sentence when nothing matches."
   }
 }
