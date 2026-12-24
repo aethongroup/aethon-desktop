@@ -302,7 +302,7 @@ const seq = rows.map((r) => r.kind[0]).join('');
 console.log(`frames: ${rows.length}  sequence: ${seq}`);
 const firstSplash = rows.findIndex((r) => r.kind === 'splash');
 const firstPage = rows.findIndex((r) => r.kind === 'page');
-console.log(`first splash frame: ${firstSplash < 0 ? 'none' : files[firstSplash]}`);
+console.log(`first splash frame: ${firstSplash < 0 ? 'none (no frame classified exactly splash)' : files[firstSplash]}`);
 console.log(`first page frame:   ${firstPage < 0 ? 'none' : files[firstPage]}`);
 
 // A frame that shows a window is not a gap, whatever colour the window happens to paint on screen. The
@@ -343,19 +343,43 @@ if (windowPng) {
   }
 }
 
-if (firstSplash < 0 && firstWindow < 0) {
+/* THE COUNT STARTS AT THE WINDOW, NOT AT FRAME ZERO.
+ *
+ * Measured 2026-12-25 on run 51675451893, EON dark: this block counted from `firstSplash`, which is a
+ * strict kind === 'splash' match. That capture's opening screen classified as splash-wrong, so
+ * firstSplash was -1, slice(0, firstPage) began at the first frame of the capture, and 117 blank frames
+ * were reported as "between the opening screen and the page" - while 89 of them came before the app
+ * process existed at all. The app's own start marker put it at frame ~89, 1484ms into the capture, and
+ * the log printed that number three lines above the count that ignored it.
+ *
+ * A number that charges a product for the runner's launch time is worse than no number: it sends
+ * someone to fix a splash that is doing its job. So the frames before the app existed are printed as
+ * the harness's own time, and the gap is counted from the first frame that shows a window - the same
+ * window-aware rule the check above already uses, so the file has one question and not two. */
+if (firstWindow < 0 && firstPage < 0) {
   console.error('COULD-NOT-RUN: no frame in this capture shows a window before the page, so whether an opening screen appears was not measured. Either the capture missed it or the shell did not draw it; this row cannot tell which, and it is not a pass.');
   process.exit(3);
 }
-if (firstPage < 0) {
+if (firstPageFrame < 0) {
   console.error('COULD-NOT-RUN: no frame in this capture shows the page, so the handover was never reached');
   process.exit(3);
 }
-const between = rows.slice(firstSplash + 1, firstPage).filter((r) => r.kind === 'blank');
+const preLaunch = rows.slice(0, from).filter((r) => r.kind === 'blank').length;
+if (preLaunch) {
+  console.log(`harness time: ${preLaunch} blank frame(s) before the app process existed (${appStartArg - capStartArg}ms of launch, not the product's)`);
+}
+/* THE APP'S OWN TIME BEFORE IT DREW ANYTHING, named separately from the harness's. This is the number
+   to hold a product to: frames from the start marker to the first frame that shows a window. */
+if (appStartArg && firstWindow >= 0) {
+  const startToWindow = firstWindow - from;
+  console.log(`app start to opening screen: ${startToWindow} frame(s) (~${Math.round((startToWindow / fpsArg) * 1000)}ms) - the app's own time before it drew anything`);
+}
+const gapFrom = firstWindow >= 0 ? firstWindow : from;
+const between = rows.slice(gapFrom + 1, firstPageFrame).filter((r) => r.kind === 'blank');
 if (between.length) {
   console.error(`FAIL: ${between.length} blank frame(s) between the opening screen and the page: ${between.map((r) => r.f).join(', ')}`);
   console.error('  That is the gap the opening screen exists to cover, and it was visible.');
   process.exit(1);
 }
-console.log(`PASS: an opening screen was drawn, the page followed, and no blank frame sat between them (${firstPage - firstSplash} frame(s) from splash to page)`);
+console.log(`PASS: an opening screen was drawn, the page followed, and no blank frame sat between them (${firstPageFrame - gapFrom} frame(s) from window to page)`);
 process.exit(0);
