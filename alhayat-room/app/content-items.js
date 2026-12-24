@@ -5474,6 +5474,498 @@ window.CONTENT_ITEMS = {
                 "ar": "(الشريحة) اللي فيها سؤال واحد أوضح من اللي فيها عشرة.",
                 "en": "One question a slide reads clearer than ten."
           }
+    ],
+    delivery: [
+          {
+                "ar": "(مربع النص) بيتكبر بالسحب من زاويته مع Shift للحفاظ على النسبة.",
+                "en": "A text box resizes by its corner, with Shift to keep the proportion."
+          },
+          {
+                "ar": "(الخط) في مربع النص بيتظبط من (الصفحة الرئيسية) زي أي نص.",
+                "en": "Text in a box is formatted from Home like any other text."
+          },
+          {
+                "ar": "(المسافة) بين السطور من (فقرة) وبتأثر على القراءة.",
+                "en": "Line spacing is in Paragraph and affects readability."
+          },
+          {
+                "ar": "(المسافة) قبل وبعد الفقرة أنضف من سطر فاضي.",
+                "en": "Space before and after a paragraph reads cleaner than an empty line."
+          },
+          {
+                "ar": "(النص) في العنصر النائب بياخد تنسيق التخطيط.",
+                "en": "Text in a placeholder takes the layout's formatting."
+          },
+          {
+                "ar": "(إعادة تعيين) بترجّع التنسيق للتخطيط لو اتلخبط.",
+                "en": "Reset returns the formatting to the layout when it drifts."
+          },
+          {
+                "ar": "(التخطيط) بيتغير من (الصفحة الرئيسية) والنص بيفضل.",
+                "en": "Changing the layout from Home keeps the text."
+          },
+          {
+                "ar": "(الشرائح) بترث الخط من النسخة الرئيسية.",
+                "en": "Slides inherit the type from the master."
+          },
+          {
+                "ar": "(الخط) اليدوي بيتغلب على خط النسخة الرئيسية.",
+                "en": "Manual type overrides the master's type."
+          },
+          {
+                "ar": "(إعادة تعيين) بتشيل التنسيق اليدوي.",
+                "en": "Reset removes the manual formatting."
+          },
+          {
+                "ar": "(المخطط التفصيلي) في (عرض) بيسهل كتابة المحتوى بسرعة.",
+                "en": "Outline view makes writing the content fast."
+          },
+          {
+                "ar": "(النسخ) من المخطط التفصيلي بياخد النص بس.",
+                "en": "Copying from the outline takes the text only."
+          },
+          {
+                "ar": "(الاستيراد) من مستند Word بياخد العناوين كشرائح.",
+                "en": "Importing from Word takes the headings as slides."
+          },
+          {
+                "ar": "(التصدير) لمستند Word بيطلع النص والصور.",
+                "en": "Exporting to Word gives the text and the pictures."
+          },
+          {
+                "ar": "(المذكرات) بتتصدر لمستند Word للتوزيع.",
+                "en": "Notes export to Word for handouts."
+          },
+          {
+                "ar": "(الشرائح) في (عرض) بتتقفل وتتفتح بسهولة.",
+                "en": "The slide pane collapses and reopens easily."
+          },
+          {
+                "ar": "(الجزء) الجانبي بيتقفل لمساحة أكبر.",
+                "en": "The side pane closes for more room."
+          },
+          {
+                "ar": "(التكبير) لـ 100% بيرجّع الحجم الطبيعي.",
+                "en": "Zoom to 100% returns the normal size."
+          },
+          {
+                "ar": "(المسطرة) بتظهر من (عرض) وبتساعد في المحاذاة.",
+                "en": "The ruler shows from View and helps alignment."
+          },
+          {
+                "ar": "(الشبكة) بتظهر من (عرض) وبتساعد في التوزيع.",
+                "en": "The grid shows from View and helps spacing."
+          },
+          {
+                "ar": "(الأدلة) الذكية بتظهر لوحدها أثناء السحب.",
+                "en": "Smart guides appear while dragging."
+          },
+          {
+                "ar": "(Alt) مع السحب بيمنع الالتصاق بالشبكة.",
+                "en": "Alt while dragging stops snapping to the grid."
+          },
+          {
+                "ar": "(السهم) بيمشي بكسل واحد مع Ctrl.",
+                "en": "An arrow key moves one step, finer with Ctrl."
+          },
+          {
+                "ar": "(التحديد) المتعدد بـ Shift أو Ctrl.",
+                "en": "Shift and Ctrl select several objects."
+          },
+          {
+                "ar": "(تحديد الكل) بـ Ctrl+A جوه الشريحة.",
+                "en": "Ctrl+A selects everything on the slide."
+          },
+          {
+                "ar": "(ترتيب) العناصر بيتظبط من (ترتيب) في (تنسيق).",
+                "en": "Object order is set from Arrange in Format."
+          },
+          {
+                "ar": "(المحاذاة) للشريحة كلها بتختار (محاذاة للشريحة).",
+                "en": "Align to the slide is an option in the Align menu."
+          },
+          {
+                "ar": "(المركز) الأفقي والرأسي بيتم من (محاذاة) ثم (توسيط).",
+                "en": "Centring both ways comes from Align then Middle."
+          },
+          {
+                "ar": "(النسبة) بين العناصر بتتحافظ بـ Shift أثناء التغيير.",
+                "en": "Shift keeps proportions while resizing."
+          },
+          {
+                "ar": "(القص) للصورة بيتعمل من (قص) وبيتشال من (إعادة تعيين الصورة).",
+                "en": "Crop is undone by Reset Picture."
+          },
+          {
+                "ar": "(الضغط) بيصغّر الملف من غير ما يبان في الشاشة.",
+                "en": "Compression shrinks the file without showing on screen."
+          },
+          {
+                "ar": "(الخلفية) الشفافة للصورة بتتشال من (إزالة الخلفية).",
+                "en": "A picture's background is removed with Remove Background."
+          },
+          {
+                "ar": "(تأثيرات) الصورة من (تنسيق الصورة).",
+                "en": "Picture effects are in Picture Format."
+          },
+          {
+                "ar": "(الحدود) للصورة من (حدود الصورة).",
+                "en": "Picture borders are in Picture Border."
+          },
+          {
+                "ar": "(الظل) للصورة من (تأثيرات الصورة).",
+                "en": "Picture shadows are in Picture Effects."
+          },
+          {
+                "ar": "(الترتيب) بين الصور والنص مهم للقراءة.",
+                "en": "The order of pictures and text matters for reading."
+          },
+          {
+                "ar": "(الوصف) البديل للصورة ضروري للوصول.",
+                "en": "Alt text on a picture is essential for accessibility."
+          },
+          {
+                "ar": "(العنوان) على كل شريحة بيساعد قارئ الشاشة.",
+                "en": "A title on every slide helps a screen reader."
+          },
+          {
+                "ar": "(الترتيب) للقراءة بيتظبط من (تسهيل الوصول).",
+                "en": "Reading order is set under Accessibility."
+          },
+          {
+                "ar": "(الفحص) بيلاقي المشاكل قبل العرض.",
+                "en": "The checker finds the problems before the talk."
+          },
+          {
+                "ar": "(التباين) بيتقاس بأدوات والنسبة 4.5:1 حد أدنى.",
+                "en": "Contrast is measured, and 4.5:1 is the minimum."
+          },
+          {
+                "ar": "(الخط) الصغير صعب على ضعاف البصر، والـ 24 حد أدنى معقول.",
+                "en": "Small type is hard for low vision; 24 point is a sensible floor."
+          },
+          {
+                "ar": "(الألوان) الأحمر والأخضر لوحدهم مش كفاية لعمى الألوان.",
+                "en": "Red and green alone fail for colour blindness."
+          },
+          {
+                "ar": "(النص) على الصورة بيحتاج طبقة تعتيم.",
+                "en": "Text on a picture needs a dimming layer."
+          },
+          {
+                "ar": "(الصوت) والتعليق بيتسجلوا من (تسجيل العرض).",
+                "en": "Narration records with Record Slide Show."
+          },
+          {
+                "ar": "(التوقيت) بيتسجل مع التعليق.",
+                "en": "Timings record alongside the narration."
+          },
+          {
+                "ar": "(الفيديو) المصدر بيتحط من (إدراج) ثم (فيديو).",
+                "en": "A video is added from Insert then Video."
+          },
+          {
+                "ar": "(الفيديو) بيتقص من (تشغيل) ثم (قص الفيديو).",
+                "en": "A video is trimmed from Playback then Trim Video."
+          },
+          {
+                "ar": "(الفيديو) بيبدأ من (تشغيل) ثم (بدء).",
+                "en": "A video starts from Playback then Start."
+          },
+          {
+                "ar": "(الفيديو) بيشتغل تلقائي أو بالنقر حسب الاختيار.",
+                "en": "A video plays automatically or on click."
+          },
+          {
+                "ar": "(الصوت) بيشتغل في الخلفية لو اتظبط كده.",
+                "en": "Audio can play in the background when set that way."
+          },
+          {
+                "ar": "(الوسائط) الكبيرة بتكبر الملف، والضغط بيقلله.",
+                "en": "Big media grows the file, and compression reduces it."
+          },
+          {
+                "ar": "(الرابط) لفيديو خارجي بيتطلب نت.",
+                "en": "A link to an outside video needs the network."
+          },
+          {
+                "ar": "(التضمين) بيضمن التشغيل من غير نت.",
+                "en": "Embedding guarantees playback without the network."
+          },
+          {
+                "ar": "(الرسم) التفاعلي بيتعمل بـ (حركات) على العناصر.",
+                "en": "Interactive diagrams are built with animations on objects."
+          },
+          {
+                "ar": "(الارتباط) لشريحة تانية من (إدراج) ثم (رابط).",
+                "en": "A link to another slide comes from Insert then Link."
+          },
+          {
+                "ar": "(الارتباط) لملف خارجي بيفتح لو الملف موجود.",
+                "en": "A link to a file opens when the file is there."
+          },
+          {
+                "ar": "(الأزرار) التفاعلية بتتعمل من (أشكال) مع ارتباط.",
+                "en": "Interactive buttons are shapes with links."
+          },
+          {
+                "ar": "(العرض) التفاعلي بيتطلب تدريب أكتر.",
+                "en": "An interactive talk needs more rehearsal."
+          },
+          {
+                "ar": "(الشريحة) الأولى بتحدد النبرة.",
+                "en": "The first slide sets the tone."
+          },
+          {
+                "ar": "(الشريحة) الأخيرة بتفضل في الذاكرة.",
+                "en": "The last slide stays in memory."
+          },
+          {
+                "ar": "(الوقت) في العرض التدريبي بيتم قياسه.",
+                "en": "Timing is measured in the rehearsal."
+          },
+          {
+                "ar": "(التعديل) بعد التدريب بيركز على الأجزاء الطويلة.",
+                "en": "After rehearsal, edits target the long parts."
+          },
+          {
+                "ar": "(الشرائح) الطويلة بتتقسم على أكتر من شريحة.",
+                "en": "Long slides split over several."
+          },
+          {
+                "ar": "(النص) الطويل بيتحول لمذكرة.",
+                "en": "Long text becomes a handout."
+          },
+          {
+                "ar": "(المذكرة) بتتطبع للجمهور لو محتاج تفاصيل.",
+                "en": "A handout prints for the room when detail is needed."
+          },
+          {
+                "ar": "(المذكرة) فيها الأرقام والمصادر.",
+                "en": "The handout carries the figures and the sources."
+          },
+          {
+                "ar": "(العرض) بيتسجل لو ناس هتتأخر.",
+                "en": "The talk is recorded when people will miss it."
+          },
+          {
+                "ar": "(التسجيل) بيتشارك برابط بعد العرض.",
+                "en": "The recording is shared by link afterwards."
+          },
+          {
+                "ar": "(الملف) بيتصدّر PDF للمشاركة الواسعة.",
+                "en": "The deck exports to PDF for wide sharing."
+          },
+          {
+                "ar": "(الملف) بيتحفظ في مجلد الفصل.",
+                "en": "The file is saved in the term's folder."
+          },
+          {
+                "ar": "(الاسم) على الملف فيه الموضوع والتاريخ.",
+                "en": "The file name holds the subject and the date."
+          },
+          {
+                "ar": "(النسخة) الاحتياطية على السحابة والفلاشة.",
+                "en": "A backup goes to the cloud and a stick."
+          },
+          {
+                "ar": "(المراجعة) مع مدرس تاني بتكشف الافتراضات.",
+                "en": "A second teacher's review exposes the assumptions."
+          },
+          {
+                "ar": "(التحديث) للبيانات قبل كل عرض.",
+                "en": "The data refreshes before every talk."
+          },
+          {
+                "ar": "(الأرقام) بتتراجع مع المصدر.",
+                "en": "Figures are checked against the source."
+          },
+          {
+                "ar": "(المصادر) بتتكتب في آخر شريحة.",
+                "en": "Sources go on the last slide."
+          },
+          {
+                "ar": "(الأسئلة) المتوقعة بتتحضر في المذكرة.",
+                "en": "Expected questions are prepared in the notes."
+          },
+          {
+                "ar": "(الإجابة) المختصرة أقوى من الطويلة.",
+                "en": "A short answer is stronger than a long one."
+          },
+          {
+                "ar": "(التغذية) الراجعة بتتجمع بعد العرض.",
+                "en": "Feedback is gathered after the talk."
+          },
+          {
+                "ar": "(العرض) الجاي بيبدأ من الملاحظات دي.",
+                "en": "The next talk starts from those notes."
+          },
+          {
+                "ar": "(القالب) الموحد بيوفر الوقت ويحافظ على الشكل.",
+                "en": "The shared template saves time and keeps the look."
+          },
+          {
+                "ar": "(القالب) بيتحدث من مكان واحد.",
+                "en": "The template is updated in one place."
+          },
+          {
+                "ar": "(الألوان) في القالب بتتوافق مع هوية المركز.",
+                "en": "The template's colours follow the centre's identity."
+          },
+          {
+                "ar": "(الخطوط) في القالب بتكون متاحة على أجهزة المركز.",
+                "en": "The template's fonts are available on the centre's machines."
+          },
+          {
+                "ar": "(الشعار) في القالب في مكان ثابت.",
+                "en": "The logo sits in a fixed place in the template."
+          },
+          {
+                "ar": "(الغلاف) في القالب جاهز للتعبئة.",
+                "en": "The cover in the template is ready to fill in."
+          },
+          {
+                "ar": "(الطباعة) بالأبيض والأسود بتغير التباين.",
+                "en": "Black and white printing changes the contrast."
+          },
+          {
+                "ar": "(الطباعة) التجريبية بتكشف المشاكل.",
+                "en": "A trial print exposes the problems."
+          },
+          {
+                "ar": "(الورق) اللامع بيصعب القراءة في القاعة.",
+                "en": "Glossy paper is harder to read in a room."
+          },
+          {
+                "ar": "(النسخ) الورقية بتتوزع قبل العرض لو مطلوبة.",
+                "en": "Paper copies go out before the talk when asked for."
+          },
+          {
+                "ar": "(الشاشة) بتتجرب على البروجكتور الحقيقي.",
+                "en": "The display is tested on the real projector."
+          },
+          {
+                "ar": "(الإضاءة) في القاعة بتأثر على الألوان.",
+                "en": "The room's lighting affects the colours."
+          },
+          {
+                "ar": "(الستائر) بتتظبط لو البروجكتور ضعيف.",
+                "en": "Blinds are set when the projector is weak."
+          },
+          {
+                "ar": "(الصوت) بيتجرب على مكبر القاعة.",
+                "en": "The sound is tested on the room's speaker."
+          },
+          {
+                "ar": "(الميكروفون) بيتجرب قبل البدء.",
+                "en": "The microphone is tested before starting."
+          },
+          {
+                "ar": "(الريموت) بيتجرب مع الشاشة.",
+                "en": "The clicker is tested with the display."
+          },
+          {
+                "ar": "(الوقت) بيتظبط على الحائط أو الموبايل.",
+                "en": "The clock is set on the wall or the phone."
+          },
+          {
+                "ar": "(البداية) بتحدد التوقع في أول دقيقة.",
+                "en": "The first minute sets the expectation."
+          },
+          {
+                "ar": "(النهاية) بتلخص وتشكر.",
+                "en": "The end sums up and thanks."
+          },
+          {
+                "ar": "(الأسئلة) بتاخد وقتها في الخطة.",
+                "en": "Questions get their time in the plan."
+          },
+          {
+                "ar": "(الخروج) بعد الوقت المحدد بيعمل مشكلة، فالوقت بيتظبط.",
+                "en": "Running over creates problems, so the time is held."
+          },
+          {
+                "ar": "(الملف) بيتقفل بعد العرض وقبل الخروج.",
+                "en": "The file closes after the talk, before leaving."
+          },
+          {
+                "ar": "(الفلاشة) بتتشال بعد النسخ.",
+                "en": "The stick comes out after copying."
+          },
+          {
+                "ar": "(الجهاز) بيتقفل بأمان.",
+                "en": "The machine shuts down properly."
+          },
+          {
+                "ar": "(النسخة) على السحابة بتتزامن قبل الخروج.",
+                "en": "The cloud copy syncs before leaving."
+          },
+          {
+                "ar": "(الأرشيف) بيحفظ نسخة نهائية.",
+                "en": "The archive keeps a final copy."
+          },
+          {
+                "ar": "(الملاحظات) من العرض بتتكتب في نفس اليوم.",
+                "en": "Notes from the talk are written the same day."
+          },
+          {
+                "ar": "(التحسين) في العرض الجاي بيبدأ من الملاحظات.",
+                "en": "The next version improves from those notes."
+          },
+          {
+                "ar": "(التدريب) المستمر بيخلي العرض أقوى.",
+                "en": "Repeated rehearsal makes the talk stronger."
+          },
+          {
+                "ar": "(الجمهور) بيتظبط على مستواه مش على مستواك.",
+                "en": "The talk is pitched at the room, not at you."
+          },
+          {
+                "ar": "(المثال) العملي بيوصل أسرع من الشرح النظري.",
+                "en": "A worked example lands faster than theory."
+          },
+          {
+                "ar": "(السؤال) للجمهور بيفتح انتباههم.",
+                "en": "A question to the room wakes them up."
+          },
+          {
+                "ar": "(القصة) القصيرة بتثبت الفكرة.",
+                "en": "A short story fixes the idea."
+          },
+          {
+                "ar": "(التكرار) للنقطة المهمة بيساعد الحفظ.",
+                "en": "Repeating the key point helps memory."
+          },
+          {
+                "ar": "(الخلاصة) بتتكرر في النهاية.",
+                "en": "The summary repeats at the end."
+          },
+          {
+                "ar": "(العرض) الناجح بيبني على اللي قبله.",
+                "en": "A good talk builds on the one before."
+          },
+          {
+                "ar": "(الملاحظات) من الجمهور بتوجه العرض الجاي.",
+                "en": "The room's notes steer the next talk."
+          },
+          {
+                "ar": "(الملف) النهائي بيتأرشف للرجوع.",
+                "en": "The final file is archived for later."
+          },
+          {
+                "ar": "(الأرشفة) بتحفظ الجهد لمشاريع مشابهة.",
+                "en": "The archive saves effort on similar work."
+          }
+    ],
+    close: [
+          {
+                "ar": "(العرض) بيتقفل بعد ما تتأكد إن الملف اتحفظ على السحابة.",
+                "en": "Close the deck once the file is confirmed saved to the cloud."
+          },
+          {
+                "ar": "(الملاحظات) المكتوبة بعد العرض بتتحول لتعديلات في النسخة الجاية.",
+                "en": "Notes written after the talk become edits in the next version."
+          }
     ]
   },
 };
