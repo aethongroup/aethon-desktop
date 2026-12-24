@@ -15,6 +15,12 @@
 #   bash tools/ci/pre-push-consistency.sh --changed     # only what this push touches (base origin/main)
 #   bash tools/ci/pre-push-consistency.sh --changed <sha>
 #   bash tools/ci/pre-push-consistency.sh --only i18n  # the rules whose name contains "i18n"
+#
+# ONE GATE PER WORKTREE AT A TIME. Measured 2026-12-24: a second gate started in the same clone while the
+# first was still running made the runner report that a rule had "rewrote the tree it reads" and named 96
+# i18n packs - two runs sharing one working tree and one .git/gate-receipts, each restoring bytes the other
+# had written. The rule was innocent; the overlap was the defect. A gate run twice for one tree is also a
+# minute nobody gets back, and a receipt is only worth something if the tree has not moved under it.
 #   bash tools/ci/pre-push-consistency.sh --list       # what it would run, and the paths each rule covers
 #
 # Scoping: a rule names the paths it measures. With --changed, a rule whose paths this push does not touch

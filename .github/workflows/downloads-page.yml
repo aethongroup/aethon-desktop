@@ -1809,9 +1809,9 @@ jobs:
           # "no" while a 21st sat behind it - the same silent cap as the release readers, in the step that
           # decides whether this run does the live read-back. A full page with no match is now unknown, and
           # unknown already means "this run reads the site back", so a window that cannot see cannot skip.
+          # pagination-cap-ok: a full page with no newer match answers "unknown", not "no", and unknown already
+          # means this run does the live read-back - so a window that cannot see cannot skip itself
           newer=$(curl -A "$UA" -sS --max-time 20 -H "Authorization: Bearer $GH_TOKEN" \
-            # pagination-cap-ok: a full page with no newer match answers "unknown", not "no", and unknown already
-            # means this run does the live read-back - so a window that cannot see cannot skip itself
             "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/workflows/downloads-page.yml/runs?per_page=20" \
             | jq -r --argjson me "$GITHUB_RUN_ID" '
                 (.workflow_runs | length) as $read
