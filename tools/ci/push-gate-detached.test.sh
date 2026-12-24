@@ -145,13 +145,84 @@ TREE5=$(git -C "$D" rev-parse 'HEAD^{tree}')
 [ -r "$D/.git/gate-receipts/$TREE5.json" ] && fail "case 5: no receipt yet" "a receipt exists before the gate could have passed" \
   || pass "case 5: and nothing was written for it"
 
+# =====================================================================================================
+# CASE 6: a synchronous gate killed by its caller leaves a note, and nothing calls that a refusal.
+# A kill and a refusal used to read the same way - "no gate receipt for this tree" - and one of them means
+# nothing was measured at all. That is the difference this case exists for.
+# =====================================================================================================
+D="$WORK/killedsync"
+lane "$D" 6 0 || fail "case 6 setup" "the clone could not be made"
+# exec, so that $! is push.sh's own pid: a signal to a wrapping subshell never reaches the trap inside it, and
+# the case would then prove nothing about the note while looking like it did.
+( cd "$D" && exec env -u GH_TOKEN bash tools/ci/push.sh gate >"$WORK/sync.out" 2>&1 ) &
+SYNC=$!
+sleep 2
+kill -TERM "$SYNC" 2>/dev/null
+wait "$SYNC" 2>/dev/null
+TREE6=$(git -C "$D" rev-parse 'HEAD^{tree}')
+NOTE="$D/.git/gate-receipts/$TREE6.killed"
+if [ -r "$NOTE" ]; then
+  pass "case 6: a killed gate leaves a note beside the receipt path"
+else
+  fail "case 6: a killed gate leaves a note beside the receipt path" "no note at $NOTE
+$(cat "$WORK/sync.out" 2>/dev/null | tail -5)"
+fi
+if grep -q 'did not finish' "$NOTE" 2>/dev/null; then
+  pass "case 6: and the note says it did not finish rather than that it failed"
+else
+  fail "case 6: and the note says it did not finish" "$(cat "$NOTE" 2>/dev/null)"
+fi
+PUSHOUT=$(cd "$D" && env -u GH_TOKEN bash tools/ci/push.sh push origin main 2>&1); prc=$?
+if [ "$prc" = "3" ] && printf '%s' "$PUSHOUT" | grep -q 'THIS IS NOT A REFUSAL'; then
+  pass "case 6: push says the tree was never measured instead of reporting a missing receipt"
+else
+  fail "case 6: push says the tree was never measured" "exit $prc
+$PUSHOUT"
+fi
+if printf '%s' "$PUSHOUT" | grep -q 'no gate receipt for this tree'; then
+  fail "case 6: and does not also call it a missing receipt" "$PUSHOUT"
+else
+  pass "case 6: and does not also call it a missing receipt"
+fi
+
+# =====================================================================================================
+# CASE 7: a gate that finishes records how long it took, clears any stale note, and warns the next caller
+# whose declared limit is smaller than that. A warning before the kill costs nothing; a note costs a gate.
+# =====================================================================================================
+D="$WORK/duration"
+lane "$D" 1 0 || fail "case 7 setup" "the clone could not be made"
+( cd "$D" && env -u GH_TOKEN bash tools/ci/push.sh gate >"$WORK/d1.out" 2>&1 )
+TREE7=$(git -C "$D" rev-parse 'HEAD^{tree}')
+SECS="$D/.git/gate-receipts/$TREE7.seconds"
+if [ -r "$SECS" ] && [ "$(cat "$SECS")" -ge 1 ] 2>/dev/null; then
+  pass "case 7: a gate that finishes records how long it took"
+else
+  fail "case 7: a gate that finishes records how long it took" "no usable duration at $SECS ($(cat "$SECS" 2>/dev/null))"
+fi
+: > "$D/.git/gate-receipts/$TREE7.killed"
+( cd "$D" && env -u GH_TOKEN bash tools/ci/push.sh gate >"$WORK/d2.out" 2>&1 )
+[ -r "$D/.git/gate-receipts/$TREE7.killed" ] && fail "case 7: a finished gate clears a stale note" "the note is still there" \
+  || pass "case 7: a finished gate clears a stale note"
+OUT=$(cd "$D" && env -u GH_TOKEN GATE_COMMAND_LIMIT_SECONDS=1 bash tools/ci/push.sh gate 2>&1)
+if printf '%s' "$OUT" | grep -q 'likely to be killed' && printf '%s' "$OUT" | grep -q 'gate --detach'; then
+  pass "case 7: a caller that declares a limit smaller than the last gate is warned, and pointed at --detach"
+else
+  fail "case 7: a caller that declares a small limit is warned" "$OUT"
+fi
+OUT=$(cd "$D" && env -u GH_TOKEN GATE_COMMAND_LIMIT_SECONDS=600 bash tools/ci/push.sh gate 2>&1)
+if printf '%s' "$OUT" | grep -q 'likely to be killed'; then
+  fail "case 7: a caller whose limit is generous is not warned" "$OUT"
+else
+  pass "case 7: a caller whose limit is generous is not warned"
+fi
+
 # A SUITE THAT LOSES A CASE MUST NOT GO QUIETER.
-if [ "$cases" -ne 10 ]; then
-  echo "FAIL case count :: $cases case(s) ran and 10 are written down - a case was removed or never ran"
+if [ "$cases" -ne 18 ]; then
+  echo "FAIL case count :: $cases case(s) ran and 18 are written down - a case was removed or never ran"
   fails=$((fails + 1))
 fi
 if [ "$fails" -ne 0 ]; then
   echo "push-gate-detached: $fails case(s) failed, $cases ran"
   exit 1
 fi
-echo "PASS push-gate-detached: $cases case(s) - the gate finishes after its caller is killed, and wait tells a verdict from a failure from no answer yet"
+echo "PASS push-gate-detached: $cases case(s) - the gate finishes after its caller is killed, a kill is never reported as a refusal, and wait tells a verdict from a failure from no answer yet"
