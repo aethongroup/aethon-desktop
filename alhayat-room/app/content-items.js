@@ -6,5966 +6,19182 @@
  * into the app's content, and tools/alhayat-room/check-content-floor.mjs counts it and fails the build when a
  * subject is under the floor.
  *
- * Shape: window.CONTENT_ITEMS = { subject: { topic: [ { ar, en } ] } }
- *   - `ar` is the item in clear Arabic a student can follow; `en` is the same item in English.
- *   - One item is one thing: a shortcut, a rule, a definition, a worked example, or a common mistake and its fix.
- *   - Every shortcut is the real one for that program. A shortcut that does not work gets a student stuck and
- *     gets the app blamed, which is worse than a missing item.
+ * Shape: window.CONTENT_ITEMS = {
+ *
+ * Shape: { subjectId: { topicId: [ { ar, en } ] } } - ar and en are required strings; any other
+ * field on an item travels through untouched and is ignored by the screens.
  */
 window.CONTENT_ITEMS = {
-  word: {
-    shortcuts: [
-      { ar: "Ctrl+N يفتح مستند جديد فارغ.", en: "Ctrl+N opens a new blank document." },
-      { ar: "Ctrl+O يفتح الملفات الموجودة على الجهاز أو على OneDrive.", en: "Ctrl+O opens the files on the device or on OneDrive." },
-      { ar: "Ctrl+S يحفظ، ولو الملف جديد يفتح شاشة الحفظ.", en: "Ctrl+S saves; on a new file it opens the save screen." },
-      { ar: "F12 يفتح (حفظ باسم) حتى لو الملف محفوظ قبل كده.", en: "F12 opens Save As even when the file has been saved before." },
-      { ar: "Ctrl+P يفتح المعاينة قبل الطباعة.", en: "Ctrl+P opens print preview." },
-      { ar: "Ctrl+Z يرجّع آخر خطوة، وCtrl+Y يرجّعها تاني.", en: "Ctrl+Z undoes the last step, and Ctrl+Y redoes it." },
-      { ar: "Ctrl+C وCtrl+V ينسخوا ويلزقوا، وCtrl+X يقص.", en: "Ctrl+C and Ctrl+V copy and paste, and Ctrl+X cuts." },
-      { ar: "Ctrl+Shift+C ينسخ تنسيق النص المحدد من غير النص نفسه.", en: "Ctrl+Shift+C copies the formatting of the selection without the text." },
-      { ar: "Ctrl+Shift+V يلزق النص من غير تنسيقه.", en: "Ctrl+Shift+V pastes text without its formatting." },
-      { ar: "Ctrl+B يخلي النص عريض، وCtrl+I مائل، وCtrl+U تحته خط.", en: "Ctrl+B makes text bold, Ctrl+I italic, and Ctrl+U underlined." },
-      { ar: "Ctrl+E يوسّط الفقرة، وCtrl+R يخليها لليمين، وCtrl+L للشمال.", en: "Ctrl+E centres the paragraph, Ctrl+R aligns it right, and Ctrl+L aligns it left." },
-      { ar: "Ctrl+J يضبط الفقرة من الناحيتين.", en: "Ctrl+J justifies the paragraph on both sides." },
-      { ar: "Ctrl+F يفتح البحث، وCtrl+H يفتح الاستبدال.", en: "Ctrl+F opens Find, and Ctrl+H opens Replace." },
-      { ar: "Ctrl+A يحدد كل المستند.", en: "Ctrl+A selects the whole document." },
-      { ar: "Ctrl+Enter يحط فاصل صفحة في مكان المؤشر.", en: "Ctrl+Enter inserts a page break at the cursor." },
-      { ar: "Shift+Enter ينزل سطر جديد من غير ما يبدأ فقرة جديدة.", en: "Shift+Enter starts a new line without starting a new paragraph." },
-      { ar: "Ctrl+Home يروح لأول المستند، وCtrl+End لآخره.", en: "Ctrl+Home goes to the start of the document and Ctrl+End to the end." },
-      { ar: "Ctrl+السهم يمين أو شمال بينقل المؤشر كلمة كلمة.", en: "Ctrl+Right or Ctrl+Left moves the cursor one word at a time." },
-      { ar: "Shift مع أي سهم بيحدد نص.", en: "Shift with any arrow key selects text." },
-      { ar: "Ctrl+Shift+السهم بيحدد كلمة كلمة.", en: "Ctrl+Shift+Arrow selects a word at a time." },
-      { ar: "F7 يشغّل التدقيق الإملائي والنحوي.", en: "F7 runs the spelling and grammar check." },
-      { ar: "Shift+F7 يفتح المترادفات للكلمة المحددة.", en: "Shift+F7 opens the thesaurus for the selected word." },
-      { ar: "Ctrl+Shift+8 يظهر علامات التنسيق زي المسافات وعلامات الفقرة.", en: "Ctrl+Shift+8 shows formatting marks such as spaces and paragraph marks." },
-      { ar: "Ctrl+K يحوّل النص المحدد إلى رابط.", en: "Ctrl+K turns the selected text into a link." },
-      { ar: "Ctrl+Alt+M يحط تعليق في الهامش.", en: "Ctrl+Alt+M inserts a comment in the margin." },
-      { ar: "Alt+Ctrl+S يقسّم الشاشة لنافذتين على نفس المستند.", en: "Alt+Ctrl+S splits the window into two panes on the same document." },
-      { ar: "Ctrl+D يفتح شاشة الخط لتغيير نوعه وحجمه.", en: "Ctrl+D opens the Font dialog to change typeface and size." },
-      { ar: "Ctrl+Shift+F يفتح شاشة الخط، وCtrl+Shift+P شاشة حجم الخط.", en: "Ctrl+Shift+F opens the Font dialog and Ctrl+Shift+P the font size." },
-      { ar: "Ctrl+M بينزل الفقرة مسافة من الشمال.", en: "Ctrl+M indents the paragraph from the left." },
-      { ar: "Ctrl+Shift+M بيرجّع المسافة.", en: "Ctrl+Shift+M removes that indent." },
-      { ar: "Ctrl+1 بيخلي المسافة بين السطور واحدة، وCtrl+2 الاتنين، وCtrl+5 الواحد ونص.", en: "Ctrl+1 sets single line spacing, Ctrl+2 double, and Ctrl+5 one and a half." },
-      { ar: "Ctrl+Shift+N بيرجّع الفقرة لتنسيق Normal.", en: "Ctrl+Shift+N returns the paragraph to the Normal style." },
-      { ar: "Alt+Shift+السهم لفوق أو لتحت بينقل الفقرة كاملة.", en: "Alt+Shift+Up or Down moves the whole paragraph." },
-      { ar: "Ctrl+Alt+1 أو 2 أو 3 يخلي الفقرة عنوان بمستوى 1 أو 2 أو 3.", en: "Ctrl+Alt+1, 2 or 3 makes the paragraph a Heading 1, 2 or 3." },
-      { ar: "F5 يفتح (الانتقال إلى) للتنقل لصفحة معينة.", en: "F5 opens Go To so you can jump to a page." },
-      { ar: "Ctrl+G نفس (الانتقال إلى).", en: "Ctrl+G does the same as Go To." },
-      { ar: "Alt+Ctrl+P رقم صفحة، وAlt+Ctrl+D التاريخ الحالي.", en: "Alt+Ctrl+P inserts a page number, and Alt+Ctrl+D the current date." },
-      { ar: "Ctrl+W يقفل المستند من غير ما يقفل البرنامج.", en: "Ctrl+W closes the document without closing the program." },
-      { ar: "F1 يفتح المساعدة.", en: "F1 opens Help." },
-      { ar: "Esc بيقفل أي شاشة مفتوحة زي البحث أو الخط.", en: "Esc closes any open dialog such as Find or Font." },
-      { ar: "Ctrl+Alt+V يفتح (لصق خاص) عشان تلزق كنص غير منسق أو كصورة.", en: "Ctrl+Alt+V opens Paste Special to paste as plain text or as a picture." },
-      { ar: "Ctrl+Shift+E يفعّل تتبع التغييرات.", en: "Ctrl+Shift+E turns Track Changes on." },
-      { ar: "Ctrl+Shift+G يفتح عدد الكلمات.", en: "Ctrl+Shift+G opens the word count." },
-      { ar: "Ctrl+F1 يخفي أو يظهر الشريط العلوي.", en: "Ctrl+F1 hides or shows the ribbon." },
-      { ar: "Ctrl+Alt+F يضيف حاشية سفلية.", en: "Ctrl+Alt+F inserts a footnote." },
-      { ar: "Ctrl+Alt+H يفتح الحاشية الجانبية للشرح.", en: "Ctrl+Alt+H inserts a side comment for explanation." },
-      { ar: "Tab في بداية السطر بينزل مسافة، وShift+Tab بيرجّعها.", en: "Tab at the start of a line indents it, and Shift+Tab removes the indent." },
-      { ar: "Alt+Shift+D يحط التاريخ، وAlt+Shift+T يحط الوقت.", en: "Alt+Shift+D inserts the date, and Alt+Shift+T the time." },
-      { ar: "Ctrl+Shift+> بيكبّر الخط، وCtrl+Shift+< بيصغّره.", en: "Ctrl+Shift+> grows the font, and Ctrl+Shift+< shrinks it." },
-    ],
-    typing: [
-      { ar: "علامة الفقرة ¶ مخفية افتراضياً، وبتظهر من Ctrl+Shift+8 عشان تشوف نهاية كل فقرة.", en: "The paragraph mark is hidden by default; Ctrl+Shift+8 shows it so you can see where each paragraph ends." },
-      { ar: "المسافة بعد الفقرة بتتظبط من تنسيق الفقرة، مش بضغط Enter مرتين.", en: "Space after a paragraph is set in paragraph formatting, not by pressing Enter twice." },
-      { ar: "لو الكلمة اتقسمت نصين في آخر السطر، Ctrl+Shift+Space بيمنع القسمة.", en: "If a word splits across a line, Ctrl+Shift+Space keeps it together." },
-      { ar: "الشرطة الطويلة — بتتكتب من Alt+Ctrl+شرطة ناقص على لوحة الأرقام.", en: "The em dash — is typed with Alt+Ctrl+minus on the number pad." },
-    ],
-    more: [
-          {
-                "ar": "Ctrl+Shift+K بيحوّل الحروف لصغيرة (small caps) من شاشة الخط.",
-                "en": "Ctrl+Shift+K switches to small caps from the Font dialog."
-          },
-          {
-                "ar": "Ctrl+= بيعمل خط سفلي (subscript)، وCtrl+Shift+= خط علوي (superscript).",
-                "en": "Ctrl+= makes subscript, and Ctrl+Shift+= superscript."
-          },
-          {
-                "ar": "Ctrl+Shift+W بيحوّل النص المحدد لخط تحتيه خط من غير ما يشيل النص.",
-                "en": "Ctrl+Shift+W underlines words only, not the spaces between them."
-          },
-          {
-                "ar": "Ctrl+Shift+D بيعمل خط مزدوج تحت النص.",
-                "en": "Ctrl+Shift+D applies double underline."
-          },
-          {
-                "ar": "Ctrl+Shift+A بيحوّل النص لحروف كابيتال من غير ما تغير الكتابة نفسها.",
-                "en": "Ctrl+Shift+A switches the selection to capitals without retyping it."
-          },
-          {
-                "ar": "Ctrl+Alt+F في Word بيحط حاشية سفلية مرقّمة.",
-                "en": "Ctrl+Alt+F inserts a numbered footnote."
-          },
-          {
-                "ar": "Ctrl+Alt+D في Word بيحط حاشية نهائية في آخر المستند.",
-                "en": "Ctrl+Alt+D inserts an endnote at the end of the document."
-          },
-          {
-                "ar": "Alt+Ctrl+M بيفتح تعليق في الهامش على النص المحدد.",
-                "en": "Alt+Ctrl+M opens a margin comment on the selection."
-          },
-          {
-                "ar": "Ctrl+Shift+C بينسخ التنسيق، وCtrl+Shift+V بيلزقه على نص تاني.",
-                "en": "Ctrl+Shift+C copies formatting, and Ctrl+Shift+V applies it to other text."
-          },
-          {
-                "ar": "Alt+Shift+السهم لتحت بينقل الفقرة تحت اللي بعدها.",
-                "en": "Alt+Shift+Down moves the paragraph below the next one."
-          },
-          {
-                "ar": "Alt+Shift+السهم لفوق بينقل الفقرة فوق اللي قبلها.",
-                "en": "Alt+Shift+Up moves the paragraph above the one before it."
-          },
-          {
-                "ar": "Ctrl+Shift+S يفتح (حفظ باسم) في بعض النسخ، وF12 في كل النسخ.",
-                "en": "Ctrl+Shift+S opens Save As in some versions; F12 works in all of them."
-          },
-          {
-                "ar": "Ctrl+Alt+S بيقسّم النافذة لنصين فوق بعض.",
-                "en": "Ctrl+Alt+S splits the window into two panes."
-          },
-          {
-                "ar": "Alt+Ctrl+P بيحط رقم الصفحة في مكان المؤشر.",
-                "en": "Alt+Ctrl+P inserts the page number at the cursor."
-          },
-          {
-                "ar": "Ctrl+F9 بيحط قوسين حقل فارغ، وF9 بيحدّث الحقول المحددة.",
-                "en": "Ctrl+F9 inserts an empty field brace, and F9 updates the selected fields."
-          },
-          {
-                "ar": "Alt+F9 بيوري كود الحقول بدل نتايجها.",
-                "en": "Alt+F9 shows field codes instead of their results."
-          },
-          {
-                "ar": "Shift+F5 بيرجّعك لمكان آخر تعديل في المستند.",
-                "en": "Shift+F5 takes you back to where you last edited."
-          },
-          {
-                "ar": "Ctrl+Alt+Z بيروح لآخر مكان اتنقلت منه أربع مرات.",
-                "en": "Ctrl+Alt+Z cycles back through the last four places you edited."
-          },
-          {
-                "ar": "Ctrl+Shift+F5 بيحط إشارة مرجعية في المستند.",
-                "en": "Ctrl+Shift+F5 inserts a bookmark."
-          },
-          {
-                "ar": "F5 ثم (الانتقال إلى) بيخليك تنط لصفحة أو قسم أو إشارة.",
-                "en": "F5 then Go To jumps to a page, a section or a bookmark."
-          },
-          {
-                "ar": "Ctrl+Shift+N بيرجّع التنسيق العادي وبيشيل العناوين.",
-                "en": "Ctrl+Shift+N returns the text to Normal style and removes heading levels."
-          },
-          {
-                "ar": "Ctrl+Alt+Shift+S بيفتح جزء الأنماط.",
-                "en": "Ctrl+Alt+Shift+S opens the Styles pane."
-          },
-          {
-                "ar": "Alt+Ctrl+1 أو 2 أو 3 بيدّي عنوان بمستوى 1 أو 2 أو 3 وبيظهر في فهرس المحتويات.",
-                "en": "Alt+Ctrl+1, 2 or 3 applies Heading 1, 2 or 3, which feeds the table of contents."
-          },
-          {
-                "ar": "لو ضفت عنوان جديد، فهرس المحتويات بيتحدث بـ F9 عليه.",
-                "en": "After adding a heading, update the table of contents with F9 on it."
-          },
-          {
-                "ar": "Ctrl+Enter بيبدأ صفحة جديدة فوراً من غير مسافات.",
-                "en": "Ctrl+Enter starts a new page at once, without stray empty lines."
-          },
-          {
-                "ar": "Ctrl+Shift+Enter بيقسّم المستند لقسم جديد، وده اللي بيسمح بأرقام صفحات مختلفة.",
-                "en": "Ctrl+Shift+Enter starts a new section, which is what allows different page numbering."
-          },
-          {
-                "ar": "Ctrl+Shift+8 بيوري علامات الفقرات والمسافات والجدولة.",
-                "en": "Ctrl+Shift+8 shows paragraph marks, spaces and tabs."
-          },
-          {
-                "ar": "لو المسافات بين السطور مش مظبوطة، التنسيق بيبان من (فقرة) مش من ضغط Enter.",
-                "en": "If line spacing looks wrong, fix it in Paragraph settings, not by pressing Enter."
-          },
-          {
-                "ar": "(لا تفصل) في تنسيق الفقرة بيمنع الصفحة تقطع الفقرة نصين.",
-                "en": "Keep Lines Together stops a paragraph being split across pages."
-          },
-          {
-                "ar": "(لا تفصل مع التالي) بيخلي العنوان ملزوق بالفقرة اللي تحته.",
-                "en": "Keep With Next keeps a heading on the same page as the paragraph under it."
-          },
-          {
-                "ar": "Ctrl+D بيفتح شاشة الخط، ومنها (افتراضي) بيغير الخط لكل مستند جديد.",
-                "en": "Ctrl+D opens the Font dialog, where Set As Default changes the font for new documents."
-          },
-          {
-                "ar": "(قواعد سطر جديدة) بتمنع الكلمات المفردة في آخر الصفحة.",
-                "en": "Widow and orphan control stops single words landing alone on a page."
-          },
-          {
-                "ar": "المسافة قبل الفقرة وبعدها أحسن من أسطر فاضية، وبتتحفظ لما تنسخ المستند.",
-                "en": "Space before and after a paragraph is better than empty lines and survives copying."
-          },
-          {
-                "ar": "Ctrl+Shift+M بيشيل المسافة الزيادة من أول الفقرة.",
-                "en": "Ctrl+Shift+M removes the extra indent at the start of a paragraph."
-          },
-          {
-                "ar": "Alt+Shift+F بيحط رقم الصفحة في الترويسة.",
-                "en": "Alt+Shift+F inserts a page number in the header."
-          },
-          {
-                "ar": "لو الجدول واسع على الورق، (اتجاه النص) أو (حجم الورق) في تخطيط الصفحة بيحلها.",
-                "en": "If a table is too wide for the page, orientation or paper size in Page Layout solves it."
-          },
-          {
-                "ar": "(تكرار صف العنوان) في الجدول بيخلي العنوان يطلع في كل صفحة.",
-                "en": "Repeat Header Rows in a table keeps the header on every page."
-          },
-          {
-                "ar": "(منع تقسيم الصف) بيخلي صف الجدول مايتقطعش بين صفحتين.",
-                "en": "Prevent Row From Breaking keeps a table row from splitting across pages."
-          },
-          {
-                "ar": "Ctrl+Tab جوه الجدول بينقل للخلية اللي بعدها من غير ما يطلع منها.",
-                "en": "Ctrl+Tab moves to the next cell inside a table without leaving it."
-          },
-          {
-                "ar": "Shift+Tab جوه الجدول بيرجّعك للخلية اللي قبلها.",
-                "en": "Shift+Tab moves back to the previous cell inside a table."
-          },
-          {
-                "ar": "(إدراج) ثم (جدول) ثم (تحويل النص إلى جدول) بيحوّل نص مفصول بفواصل لجدول.",
-                "en": "Insert then Table then Convert Text to Table turns comma-separated text into a table."
-          },
-          {
-                "ar": "(تخطيط) ثم (بيانات) ثم (فرز) بيرتب الجدول بأكتر من عمود.",
-                "en": "Sort on the Table Layout tab orders a table by more than one column."
-          },
-          {
-                "ar": "(إدراج صورة) ثم (التفاف النص) بيمنع الصورة من إنها تدفع النص بعيد.",
-                "en": "After inserting a picture, set Text Wrapping so it does not shove the text away."
-          },
-          {
-                "ar": "(ضغط الصور) في (تنسيق الصورة) بيقلل حجم الملف من غير ما تغير الصورة.",
-                "en": "Compress Pictures in Picture Format shrinks the file without changing the picture."
-          },
-          {
-                "ar": "Ctrl+Shift+G في Word بيفتح عدد الكلمات والصفحات.",
-                "en": "Ctrl+Shift+G opens the word and page count in Word."
-          },
-          {
-                "ar": "لو المستند بطيء، (الخيارات) ثم (متقدم) ثم إلغاء (الخلفية المتحركة) بيسرّعه.",
-                "en": "If a document is slow, turn off animations in Options, Advanced."
-          },
-          {
-                "ar": "(إصدارات) في OneDrive بيوريك نسخة قديمة من الملف وتقدر ترجعها.",
-                "en": "Version history in OneDrive shows older copies of the file and lets you restore one."
-          },
-          {
-                "ar": "Ctrl+S على OneDrive بيحفظ ويطلع (محفوظ) جنب العنوان.",
-                "en": "Ctrl+S on a OneDrive file saves and shows Saved next to the title."
-          },
-          {
-                "ar": "(مشاركة) من أعلى النافذة بتبعت رابط بدل ما تبعت الملف نفسه.",
-                "en": "Share at the top of the window sends a link instead of the file itself."
-          },
-          {
-                "ar": "(مراجعة) ثم (مقارنة) بيوريك الفرق بين نسختين من نفس المستند.",
-                "en": "Review then Compare shows the difference between two versions of a document."
-          },
-          {
-                "ar": "(قبول كل التغييرات) بيقفل تتبع التغييرات ويخلي النص نهائي.",
-                "en": "Accept All Changes ends tracked changes and makes the text final."
-          },
-          {
-                "ar": "(تعليقات) ثم (حذف الكل) بيشيل كل التعليقات قبل الطباعة.",
-                "en": "Delete All Comments removes every comment before printing."
-          },
-          {
-                "ar": "(حماية المستند) ثم (تقييد التحرير) بيمنع التعديل ويسيب القراءة.",
-                "en": "Restrict Editing under Protect Document blocks edits and leaves the file readable."
-          },
-          {
-                "ar": "(علامة مائية) من (تصميم) بتطلع على كل صفحة وانت مطبوع.",
-                "en": "A watermark set from Design appears on every printed page."
-          },
-          {
-                "ar": "(فاصل أسطر) ثم (فاصل عمود) بينقل النص للعمود اللي بعده.",
-                "en": "Column Break moves the text to the next column."
-          },
-          {
-                "ar": "(أعمدة) من (تخطيط) بتخلي الصفحة عمودين أو تلاتة.",
-                "en": "Columns on the Layout tab splits the page into two or three."
-          },
-          {
-                "ar": "(ترقيم الصفحات) ثم (تنسيق أرقام الصفحات) بيبدأ الترقيم من رقم تختاره.",
-                "en": "Page Number then Format Page Numbers starts numbering at the number you choose."
-          },
-          {
-                "ar": "(رأس وتذييل مختلف للصفحة الأولى) بيمنع الغلاف من إنه ياخد ترويسة.",
-                "en": "Different First Page keeps the cover free of the header."
-          },
-          {
-                "ar": "(مخطط المستند) في تبويب عرض بيوريك كل العناوين وتنط لأي واحد.",
-                "en": "The Navigation Pane on the View tab lists every heading and jumps to it."
-          },
-          {
-                "ar": "(قراءة بصوت عالي) في (مراجعة) بتقرا النص، ومفيدة للمراجعة السريعة.",
-                "en": "Read Aloud on the Review tab reads the text, which helps a quick check."
-          },
-          {
-                "ar": "(حفظ كـ PDF) من (تصدير) بيثبت الشكل ويمنع التعديل.",
-                "en": "Save as PDF from Export fixes the layout and stops editing."
-          },
-          {
-                "ar": "(أنماط) بدل التنسيق اليدوي: لو غيرت النمط، كل الفقرات بتتغير معاه.",
-                "en": "Use styles instead of hand formatting: change the style and every paragraph follows."
-          },
-          {
-                "ar": "(مسافة بين السطور) 1.15 هي الافتراضي في النسخ الجديدة، وبتتغير من (فقرة).",
-                "en": "Line spacing of 1.15 is the default in newer versions and is changed in Paragraph."
-          },
-          {
-                "ar": "لو النص العربي اتقلب، (اتجاه النص من اليمين للشمال) في (فقرة) بيرجّعه.",
-                "en": "If Arabic text runs the wrong way, Right-to-Left in Paragraph puts it back."
-          },
-          {
-                "ar": "(لغة التحرير) في (مراجعة) بتخلي التدقيق الإملائي يتعامل مع العربي صح.",
-                "en": "Set Editing Language on the Review tab so the spell check handles Arabic correctly."
-          },
-          {
-                "ar": "(ترجمة) في (مراجعة) بتفتح مترجم مايكروسوفت على النص المحدد.",
-                "en": "Translate on the Review tab opens Microsoft Translator on the selection."
-          },
-          {
-                "ar": "(بحث) بـ Ctrl+F بيلاقي الكلمة في المستند كله، و(البحث المتقدم) بيلاقي التنسيق كمان.",
-                "en": "Ctrl+F finds a word anywhere; Advanced Find can look for formatting too."
-          },
-          {
-                "ar": "(استبدال) بـ Ctrl+H بيقدر يشيل سطرين فاضيين ورا بعض.",
-                "en": "Replace with Ctrl+H can remove two blank lines in a row."
-          },
-          {
-                "ar": "لو عايز تحافظ على التنسيق وانت بتلزق، (لصق) ثم (الاحتفاظ بتنسيق المصدر).",
-                "en": "To keep the source formatting when pasting, choose Keep Source Formatting."
-          },
-          {
-                "ar": "(خيارات اللصق) في (متقدم) بتخلي اللصق الافتراضي (نص فقط) وده أنضف للنص المنسوخ من الويب.",
-                "en": "Default paste options in Advanced can be set to Keep Text Only, which is cleaner for text from the web."
-          },
-          {
-                "ar": "(علامة تبويب) بتتظبط من المسطرة أو من (فقرة) ثم (علامات الجدولة).",
-                "en": "Tab stops are set on the ruler or in Paragraph, Tabs."
-          },
-          {
-                "ar": "(إزالة كل التنسيق) بـ Ctrl+Space بترجّع النص لأصله من غير ما تمسحه.",
-                "en": "Clear All Formatting with Ctrl+Space returns text to plain without deleting it."
-          },
-          {
-                "ar": "Ctrl+Q بيشيل تنسيق الفقرة ويرجّعها للنمط العادي.",
-                "en": "Ctrl+Q removes paragraph formatting and returns it to Normal."
-          },
-          {
-                "ar": "(فاصل صفحات) من (إدراج) زي Ctrl+Enter بالظبط.",
-                "en": "Page Break on the Insert tab does exactly what Ctrl+Enter does."
-          },
-          {
-                "ar": "(نص مخفي) بيطلع في الطباعة لو (طباعة النص المخفي) اتفعّلت، وغير كده مخفي.",
-                "en": "Hidden text prints only when Print Hidden Text is turned on."
-          },
-          {
-                "ar": "(مسودة) في (عرض) بتشيل الصور وتسرّع المستند الكبير.",
-                "en": "Draft view on the View tab hides images and speeds up a large document."
-          },
-          {
-                "ar": "(حفظ تلقائي) على OneDrive بيمنع فقد الشغل، لكن (استرداد المستندات) بيلاقي نسخة لو البرنامج قفل.",
-                "en": "AutoSave on OneDrive prevents lost work, and Recover Unsaved Documents finds a copy if the program closed."
-          },
-          {
-                "ar": "(إصدار) ثم (مقارنة) بيوريك بالظبط إيه اللي اتغير بين ملفين.",
-                "en": "Compare shows exactly what changed between two files."
-          },
-          {
-                "ar": "(تحرير) ثم (تحديد الكل) ثم (الخط) بيغير الخط للمستند كله مرة واحدة.",
-                "en": "Select All then Font changes the typeface for the whole document at once."
-          },
-          {
-                "ar": "(جدول محتويات) بيتعمل من (مراجع) ثم (جدول المحتويات) وبيقرا العناوين.",
-                "en": "A table of contents comes from References then Table of Contents and reads the headings."
-          },
-          {
-                "ar": "(مراجع) ثم (إدراج استشهاد) بيمسك مصادرك ويرتّبها في آخر المستند.",
-                "en": "References then Insert Citation keeps your sources and lists them at the end."
-          },
-          {
-                "ar": "(تدقيق) ثم (إحصاءات) بيوريك عدد الكلمات والحروف والفقرات.",
-                "en": "Word Count shows words, characters and paragraphs."
-          },
-          {
-                "ar": "(تحويل لأحرف كبيرة) من (تغيير حالة الأحرف) بيغير شكل النص من غير إعادة كتابة.",
-                "en": "Change Case switches capitals without retyping."
-          },
-          {
-                "ar": "(تتبع التغييرات) بـ Ctrl+Shift+E بيوري كل تعديل ومين عمله.",
-                "en": "Track Changes with Ctrl+Shift+E shows every edit and who made it."
-          },
-          {
-                "ar": "(وضع التركيز) في (عرض) بيخفي كل حاجة إلا الصفحة.",
-                "en": "Focus mode on the View tab hides everything but the page."
-          }
-    ],
-    documents: [
-          {
-                "ar": "(دمج المراسلات) من (مراجعة) ثم (بدء دمج المراسلات) بياخد الأسماء من Excel.",
-                "en": "Mail Merge on the Review tab takes the names from Excel."
-          },
-          {
-                "ar": "(دمج المراسلات) بيحتاج ملف بيانات فيه عمود للاسم على الأقل.",
-                "en": "Mail Merge needs a data file with at least a column for the name."
-          },
-          {
-                "ar": "(معاينة النتائج) في دمج المراسلات بتوريك الشكل قبل الطباعة.",
-                "en": "Preview Results shows the merged look before printing."
-          },
-          {
-                "ar": "(إنهاء ودمج) ثم (تحرير المستندات الفردية) بيعمل ملف لكل شخص.",
-                "en": "Finish and Merge then Edit Individual Documents makes one file per person."
-          },
-          {
-                "ar": "(الحقول) زي MERGEFIELD بتتحدث بـ F9 أو لما تختار (تحديث).",
-                "en": "Fields such as MERGEFIELD update with F9 or when you choose Update."
-          },
-          {
-                "ar": "(الترويسة) و(التذييل) بيتظبطوا من (إدراج) وبيظهروا في كل الصفحات.",
-                "en": "Header and Footer come from Insert and appear on every page."
-          },
-          {
-                "ar": "(رقم الصفحة) من (إدراج) ثم (رقم الصفحة) وبيتحط في الترويسة أو التذييل.",
-                "en": "Page Number on the Insert tab goes into the header or footer."
-          },
-          {
-                "ar": "(الترويسة) بتظهر باهتة وانت شغال، وبتبان عادي في المعاينة والطباعة.",
-                "en": "A header looks faded while you work and normal in preview and print."
-          },
-          {
-                "ar": "(إغلاق الترويسة) بـ Esc أو بالضغط على النص.",
-                "en": "Esc closes the header and returns to the body."
-          },
-          {
-                "ar": "(فاصل صفحات) مش بيعمل صفحة جديدة لو فيه فاصل قسم قبله.",
-                "en": "A page break does not add a page when a section break already ends the page."
-          },
-          {
-                "ar": "(ترقيم تلقائي) للقوائم من (الصفحة الرئيسية) ثم (ترقيم).",
-                "en": "Automatic numbering for lists comes from Home then Numbering."
-          },
-          {
-                "ar": "(قائمة متعددة المستويات) بتربط المستويات بالعناوين وبتعمل ترقيم زي 1.1 و1.2.",
-                "en": "A multilevel list ties levels to headings and numbers them 1.1, 1.2."
-          },
-          {
-                "ar": "لو الترقيم بدأ من رقم غلط، (تعيين قيمة الترقيم) بترجّعه من 1.",
-                "en": "If numbering starts at the wrong number, Set Numbering Value resets it to 1."
-          },
-          {
-                "ar": "(نقطة) بدل الرقم من (قائمة نقطية) وبتختار شكل النقطة.",
-                "en": "Bullets replace numbers from Bulleted List, where you pick the bullet."
-          },
-          {
-                "ar": "(المسافة البادئة) للقائمة بتتظبط من المسطرة أو من (فقرة).",
-                "en": "List indentation is set on the ruler or in Paragraph."
-          },
-          {
-                "ar": "(جدول) بـ (إدراج) ثم (جدول) وبتختار عدد الصفوف والأعمدة.",
-                "en": "A table comes from Insert then Table, where you pick rows and columns."
-          },
-          {
-                "ar": "(إضافة صف) في الجدول من (تخطيط) ثم (إدراج أعلى/أسفل).",
-                "en": "Add a table row from Layout then Insert Above or Below."
-          },
-          {
-                "ar": "(دمج الخلايا) من (تخطيط) ثم (دمج الخلايا).",
-                "en": "Merge cells from Layout then Merge Cells."
-          },
-          {
-                "ar": "(تقسيم الخلايا) من (تخطيط) ثم (تقسيم الخلايا).",
-                "en": "Split cells from Layout then Split Cells."
-          },
-          {
-                "ar": "(توزيع الأعمدة) بالتساوي من (تخطيط) ثم (توزيع الأعمدة).",
-                "en": "Distribute Columns Evenly from Layout equalises the widths."
-          },
-          {
-                "ar": "(اتجاه النص) في الجدول من (تخطيط) ثم (اتجاه النص).",
-                "en": "Text direction in a table comes from Layout then Text Direction."
-          },
-          {
-                "ar": "(محاذاة رأسية) في الخلية من (تخطيط) ثم (محاذاة).",
-                "en": "Vertical alignment in a cell comes from Layout then Align."
-          },
-          {
-                "ar": "(ظل الجدول) و(حدوده) من (تصميم الجدول).",
-                "en": "Table shading and borders live on Table Design."
-          },
-          {
-                "ar": "(الجدول) بياخد نمط جاهز من (تصميم الجدول) وده أسرع من التنسيق اليدوي.",
-                "en": "Table Design gives a ready style, faster than formatting by hand."
-          },
-          {
-                "ar": "(تحويل الجدول لنص) من (تخطيط) ثم (تحويل إلى نص).",
-                "en": "Convert Table to Text is on Layout."
-          },
-          {
-                "ar": "(ترتيب الجدول) من (تخطيط) ثم (فرز) وبيشتغل على عمود واحد أو أكتر.",
-                "en": "Sort on the Table Layout tab works on one column or several."
-          },
-          {
-                "ar": "(تكرار صف العنوان) بيشتغل لما الجدول يتقسم على صفحتين.",
-                "en": "Repeat Header Rows works when the table runs over two pages."
-          },
-          {
-                "ar": "(إدراج صورة) من (إدراج) ثم (صور) ومن (هذا الجهاز) أو (صور Stock).",
-                "en": "Insert a picture from Insert then Pictures, from This Device or Stock Images."
-          },
-          {
-                "ar": "(التفاف النص) حوالين الصورة من (تنسيق الصورة) ثم (التفاف النص).",
-                "en": "Text wrapping around a picture is on Picture Format then Wrap Text."
-          },
-          {
-                "ar": "(محاذاة الصورة) بالسحب مع Alt بتخليها تتحرك بحرية أكتر.",
-                "en": "Dragging a picture with Alt lets it move more freely."
-          },
-          {
-                "ar": "(قص الصورة) من (تنسيق الصورة) ثم (قص).",
-                "en": "Crop a picture from Picture Format then Crop."
-          },
-          {
-                "ar": "(ضغط الصور) بيصغّر الملف من غير ما تشيل الصور.",
-                "en": "Compress Pictures shrinks the file without removing the pictures."
-          },
-          {
-                "ar": "(إدراج رمز) من (إدراج) ثم (رمز) للعلامات اللي مش على الكيبورد.",
-                "en": "Insert then Symbol adds marks that are not on the keyboard."
-          },
-          {
-                "ar": "(معادلة) من (إدراج) ثم (معادلة) وبتتكتب بالكيبورد أو من القوالب.",
-                "en": "An equation comes from Insert then Equation, typed or from a template."
-          },
-          {
-                "ar": "(رسم) من (إدراج) ثم (أشكال) وبعدها (تنسيق الشكل).",
-                "en": "Shapes come from Insert then Shapes, styled from Shape Format."
-          },
-          {
-                "ar": "(مربع نص) من (إدراج) ثم (مربع نص) بيتحرك بحرية أكتر من النص العادي.",
-                "en": "A text box from Insert moves more freely than ordinary text."
-          },
-          {
-                "ar": "(الارتباط التشعبي) بـ Ctrl+K وبيشاور على موقع أو ملف أو مكان في نفس المستند.",
-                "en": "A hyperlink with Ctrl+K can point at a site, a file, or a place in the same document."
-          },
-          {
-                "ar": "(إشارة مرجعية) بـ Ctrl+Shift+F5 وبتنط ليها من Ctrl+K أو F5.",
-                "en": "A bookmark with Ctrl+Shift+F5 is reachable from Ctrl+K or F5."
-          },
-          {
-                "ar": "(المستند الرئيسي) و(المستندات الفرعية) بيتعملوا من (عرض) ثم (مخطط تفصيلي).",
-                "en": "Master and subdocuments are made from View then Outline."
-          },
-          {
-                "ar": "(مخطط تفصيلي) بيوريك العناوين بس وبتنقلها بالأسهم.",
-                "en": "Outline view shows only the headings and moves them with arrows."
-          },
-          {
-                "ar": "(مستند للطباعة على الوشين) من (تخطيط) ثم (هوامش) ثم (هوامش مخصصة).",
-                "en": "Two-sided printing is set in Layout then Margins then Custom Margins."
-          },
-          {
-                "ar": "(الهوامش) بتتظبط من (تخطيط) ثم (هوامش) وبتنفع لكل المستند.",
-                "en": "Margins are set in Layout and apply to the whole document."
-          },
-          {
-                "ar": "(اتجاه الصفحة) أفقي أو رأسي من (تخطيط) ثم (اتجاه).",
-                "en": "Page orientation is on Layout then Orientation."
-          },
-          {
-                "ar": "(مقاس الورق) من (تخطيط) ثم (حجم) وA4 هو المتعارف في مصر.",
-                "en": "Paper size is on Layout then Size; A4 is the usual choice in Egypt."
-          },
-          {
-                "ar": "(فاصل أعمدة) من (تخطيط) ثم (فواصل) ثم (عمود).",
-                "en": "A column break is on Layout then Breaks then Column."
-          },
-          {
-                "ar": "(أرقام الأسطر) في المستندات القانونية من (تخطيط) ثم (أرقام الأسطر).",
-                "en": "Line numbers for legal documents are on Layout then Line Numbers."
-          },
-          {
-                "ar": "(وضع الحماية) بكلمة سر من (ملف) ثم (معلومات) ثم (حماية المستند).",
-                "en": "Password protection is on File then Info then Protect Document."
-          },
-          {
-                "ar": "(قراءة فقط) بيخلي الملف يتفتح للقراءة بس، وده مش تشفير.",
-                "en": "Read Only opens the file for reading only; it is not encryption."
-          },
-          {
-                "ar": "(تشفير بكلمة سر) بيقفل الملف نفسه ومحدش يفتحه من غيرها.",
-                "en": "Encrypt with Password locks the file so nobody opens it without the password."
-          },
-          {
-                "ar": "(إزالة كلمة السر) من نفس المكان، ولو نسيتها مفيش استرجاع.",
-                "en": "Remove the password from the same place; if you forget it there is no recovery."
-          },
-          {
-                "ar": "(التحرير المقيّد) بيسمح بتعديل أجزاء معينة بس.",
-                "en": "Restrict Editing allows edits in chosen parts only."
-          },
-          {
-                "ar": "(علامة مائية) بتتشال من (تصميم) ثم (علامة مائية) ثم (إزالة).",
-                "en": "A watermark is removed from Design then Watermark then Remove."
-          },
-          {
-                "ar": "(لون الصفحة) بيتظبط من (تصميم) ثم (لون الصفحة).",
-                "en": "Page colour is on Design then Page Colour."
-          },
-          {
-                "ar": "(حدود الصفحة) من (تصميم) ثم (حدود الصفحة).",
-                "en": "Page borders are on Design then Page Borders."
-          },
-          {
-                "ar": "(السمة) بتغير الخطوط والألوان مع بعض من (تصميم) ثم (سمات).",
-                "en": "A theme changes fonts and colours together, from Design then Themes."
-          },
-          {
-                "ar": "(مجموعة الأنماط) بتغير شكل العناوين والنص العادي مع بعض.",
-                "en": "A style set changes headings and body text together."
-          },
-          {
-                "ar": "(تحديث النمط) بعد تغييره من (أنماط) ثم (تعديل) بيسألك تحدّث كل الفقرات.",
-                "en": "After editing a style, Word asks whether to update every paragraph that uses it."
-          },
-          {
-                "ar": "(نمط جديد) من (أنماط) ثم (إنشاء نمط) وده أسرع من التنسيق المتكرر.",
-                "en": "Create a new style from the Styles pane instead of formatting the same way repeatedly."
-          },
-          {
-                "ar": "(مسح التنسيق) بـ Ctrl+Space بيرجّع النص للنمط العادي.",
-                "en": "Ctrl+Space clears the formatting back to Normal style."
-          },
-          {
-                "ar": "(الغامق) بيبان على الشاشة أوضح من الطباعة، فاختبر قبل التسليم.",
-                "en": "Bold looks stronger on screen than on paper; check before handing over."
-          },
-          {
-                "ar": "(الخطوط العربية) زي Traditional Arabic وSimplified Arabic مناسبة للنص الطويل.",
-                "en": "Arabic faces such as Traditional Arabic and Simplified Arabic suit long text."
-          },
-          {
-                "ar": "(حجم الخط) 12 للنص العادي و14 للقراءة من بعيد.",
-                "en": "Twelve point suits body text, fourteen for reading at a distance."
-          },
-          {
-                "ar": "(المسافة بين السطور) 1.5 بتخلي النص أسهل في القراءة.",
-                "en": "Line spacing of 1.5 makes text easier to read."
-          },
-          {
-                "ar": "(المحاذاة من الناحيتين) بتخلي النص العربي أحياناً فيه فراغات غريبة، واليسار أنضف.",
-                "en": "Justified Arabic can leave odd gaps; left alignment is often cleaner."
-          },
-          {
-                "ar": "(الكشيدة) بتتمدد تلقائي في بعض الخطوط، ومش كل الخطوط بتدعمها.",
-                "en": "Kashida stretches automatically in some fonts and is unsupported in others."
-          },
-          {
-                "ar": "(الاتجاه) من اليمين للشمال لازم يتظبط لكل قسم لو المستند مختلط.",
-                "en": "Right-to-left must be set per section in a mixed document."
-          },
-          {
-                "ar": "(الأرقام) العربية والهندية بتتغير من (إدراج) ثم (رقم) أو من إعدادات الخط.",
-                "en": "Arabic and Hindi digits are chosen in Insert then Number, or in the font settings."
-          },
-          {
-                "ar": "(التدقيق) العربي بيحتاج (لغة التحرير) عربي في (مراجعة).",
-                "en": "Arabic proofing needs Editing Language set to Arabic on the Review tab."
-          },
-          {
-                "ar": "(المترادفات) العربي مش مدعوم زي الإنجليزي في كل النسخ.",
-                "en": "The thesaurus is not supported for Arabic in every version."
-          },
-          {
-                "ar": "(الترجمة) في (مراجعة) بتفتح مترجم على الإنترنت.",
-                "en": "Translate on the Review tab opens an online translator."
-          },
-          {
-                "ar": "(العدّاد) في (مراجعة) ثم (عدد الكلمات) بيعرض الكلمات بالعربي والإنجليزي.",
-                "en": "Word Count shows counts that include Arabic and English text."
-          },
-          {
-                "ar": "(التشكيل) بيتكتب من لوحة المفاتيح العربية بـ Shift مع أزرار معينة.",
-                "en": "Arabic diacritics are typed from the Arabic keyboard with Shift plus certain keys."
-          },
-          {
-                "ar": "(علامة الاستفهام) العربية بتتقلب لو الاتجاه غلط، وظبط الفقرة بيحلها.",
-                "en": "An Arabic question mark flips when the direction is wrong; setting the paragraph fixes it."
-          },
-          {
-                "ar": "(القوسين) بيتقلبوا في النص المختلط، والحل إدخالهم بالاتجاه الصح.",
-                "en": "Brackets flip in mixed text; typing them in the right direction fixes it."
-          },
-          {
-                "ar": "(الجدول) العربي بيبدأ من اليمين لو المستند من اليمين للشمال.",
-                "en": "A table starts from the right when the document runs right to left."
-          },
-          {
-                "ar": "(الطباعة على الوشين) بتوفر الورق، وبتتظبط من إعدادات الطابعة.",
-                "en": "Two-sided printing saves paper and is set in the printer settings."
-          },
-          {
-                "ar": "(طباعة النطاق) من (طباعة) ثم (الصفحات) بتكتب من 3 لـ 7.",
-                "en": "Print a range by typing 3-7 in the Pages box."
-          },
-          {
-                "ar": "(طباعة التعليقات) من (طباعة) ثم (طباعة العلامات) بتحطها في الهامش.",
-                "en": "Printing markup puts comments in the margin."
-          },
-          {
-                "ar": "(طباعة المسودة) أسرع وأوفر حبر، ومش للنسخة النهائية.",
-                "en": "Draft quality prints faster and uses less ink; it is not for the final copy."
-          },
-          {
-                "ar": "(معاينة قبل الطباعة) بـ Ctrl+F2 أو Ctrl+P.",
-                "en": "Print preview is Ctrl+F2 or Ctrl+P."
-          },
-          {
-                "ar": "(حفظ كـ PDF) من (ملف) ثم (تصدير) وبيحافظ على التنسيق.",
-                "en": "Save as PDF from File then Export keeps the formatting."
-          },
-          {
-                "ar": "(PDF قابل للتعديل) بيتفتح في Word ويترجم لنص، والتنسيق ممكن يتغير.",
-                "en": "An editable PDF opens in Word as text, and the layout may shift."
-          },
-          {
-                "ar": "(حفظ كصفحة ويب) مش مستحسن، وبيطلع ملفات كتير.",
-                "en": "Saving as a web page is not advisable; it produces several files."
-          },
-          {
-                "ar": "(الاسترداد التلقائي) بيلاقي نسخة لو البرنامج قفل فجأة.",
-                "en": "AutoRecover finds a copy when the program closes suddenly."
-          },
-          {
-                "ar": "(إصدارات الملف) في OneDrive بترجّع نسخة قديمة.",
-                "en": "Version history in OneDrive restores an older copy."
-          },
-          {
-                "ar": "(نسخة احتياطية) قبل أي تعديل كبير: Save As باسم جديد.",
-                "en": "Before a big edit, Save As under a new name."
-          },
-          {
-                "ar": "(التعليقات) بتتحول لملاحظات في النسخ الجديدة، والاتنين بيتشالوا من (مراجعة).",
-                "en": "Comments became notes in newer builds; both are removed from Review."
-          },
-          {
-                "ar": "(تتبع التغييرات) بيوري الإضافة بلون والحذف بخط على النص.",
-                "en": "Track Changes shows additions in colour and deletions struck through."
-          },
-          {
-                "ar": "(قبول تغيير واحد) من (مراجعة) ثم (قبول) وبيتنقل للي بعده.",
-                "en": "Accept one change from Review and it moves to the next."
-          },
-          {
-                "ar": "(رفض كل التغييرات) بيرجّع المستند لحالته قبل التعديلات.",
-                "en": "Reject All returns the document to its state before the edits."
-          },
-          {
-                "ar": "(مقارنة النسخ) بتعمل مستند تالت بيوري الفرق بين الاتنين.",
-                "en": "Compare makes a third document showing the differences between two."
-          },
-          {
-                "ar": "(دمج نسختين) من (مراجعة) ثم (دمج) لما يكون فيه تعديلين على نفس الملف.",
-                "en": "Combine on the Review tab merges two sets of edits to the same file."
-          },
-          {
-                "ar": "(حماية القسم) بتمنع التعديل في جزء وتسيب الباقي.",
-                "en": "Protecting a section blocks edits there and leaves the rest open."
-          },
-          {
-                "ar": "(الفهرس) بيتحدث بـ F9، ولو ضفت عنوان جديد لازم تحدّثه.",
-                "en": "The table of contents updates with F9, and a new heading needs an update."
-          },
-          {
-                "ar": "(فهرس الصور) من (مراجع) ثم (إدراج جدول أشكال).",
-                "en": "A table of figures comes from References then Insert Table of Figures."
-          },
-          {
-                "ar": "(المراجع) ثم (نمط) بيثبت شكل الاستشهاد في المستند كله.",
-                "en": "A citation style on the References tab fixes the format across the document."
-          },
-          {
-                "ar": "(قائمة المراجع) بتتعمل في الآخر من (مراجع) ثم (قائمة المراجع).",
-                "en": "The bibliography is made at the end from References then Bibliography."
-          },
-          {
-                "ar": "(حاشية سفلية) بترقّم في كل صفحة أو في المستند كله حسب الاختيار.",
-                "en": "Footnotes number per page or across the document, by your choice."
-          },
-          {
-                "ar": "(حاشية نهائية) بتتجمع في آخر المستند أو آخر القسم.",
-                "en": "Endnotes gather at the end of the document or the section."
-          },
-          {
-                "ar": "(العلامات المرجعية) مفيدة في المستندات الطويلة للتنقل السريع.",
-                "en": "Bookmarks are useful in long documents for quick navigation."
-          },
-          {
-                "ar": "(النص المخفي) بيطلع في الطباعة لو الخيار اتفعّل.",
-                "en": "Hidden text prints only when the option is on."
-          },
-          {
-                "ar": "(الرموز) غير المدعومة في الخط بتظهر كمربعات، وغيّر الخط لو ده حصل.",
-                "en": "Unsupported characters show as boxes; change the font when that happens."
-          },
-          {
-                "ar": "(الخطوط) المضمنة في الملف بتخلي الشكل ثابت على أي جهاز.",
-                "en": "Embedded fonts keep the look the same on any machine."
-          },
-          {
-                "ar": "(حجم الملف) بيكبر بالصور غير المضغوطة، و(ضغط الصور) بيحلها.",
-                "en": "Uncompressed pictures make the file big; Compress Pictures fixes it."
-          },
-          {
-                "ar": "(مسح البيانات الشخصية) من (ملف) ثم (معلومات) قبل المشاركة.",
-                "en": "Remove personal information from File then Info before sharing."
-          },
-          {
-                "ar": "(مدقق التوافق) بيوري الميزات اللي النسخ القديمة مش هتعرضها.",
-                "en": "The Compatibility Checker shows features older versions will not show."
-          },
-          {
-                "ar": "(حفظ بصيغة doc) بيتطلب لما الجهاز التاني قديم، وبيضيع بعض الميزات.",
-                "en": "Saving as .doc is needed for old machines and loses some features."
-          },
-          {
-                "ar": "(وضع التوافق) بيقلل الميزات الحديثة عشان الملف يتفتح في كل مكان.",
-                "en": "Compatibility Mode limits modern features so the file opens anywhere."
-          },
-          {
-                "ar": "(الوصف البديل) للصور من (تنسيق الصورة) ثم (نص بديل).",
-                "en": "Alt text for pictures is on Picture Format then Alt Text."
-          },
-          {
-                "ar": "(مدقق التسهيل) في (مراجعة) بيلاقي الصور من غير وصف.",
-                "en": "The Accessibility Checker on the Review tab finds pictures without alt text."
-          },
-          {
-                "ar": "(العناوين) الحقيقية أهم من التنسيق اليدوي لقارئ الشاشة وللفهرس.",
-                "en": "Real heading styles matter for screen readers and the table of contents."
-          },
-          {
-                "ar": "(اللغة) لكل جزء من النص بتخلي التدقيق صح في المستند المختلط.",
-                "en": "Setting the language per run keeps proofing right in a mixed document."
-          }
-    ],
-    practice: [
-          {
-                "ar": "Ctrl+Shift+F12 بيفتح الطباعة في بعض النسخ، وCtrl+P في كلها.",
-                "en": "Ctrl+Shift+F12 opens printing in some builds; Ctrl+P works in all."
-          },
-          {
-                "ar": "Alt+Ctrl+Shift+S بيوريك جزء الأنماط لو مش ظاهر.",
-                "en": "Alt+Ctrl+Shift+S shows the Styles pane when it is hidden."
-          },
-          {
-                "ar": "Ctrl+F3 بيقص النص ويحفظه في (البناء التلقائي).",
-                "en": "Ctrl+F3 cuts the text into AutoText."
-          },
-          {
-                "ar": "F3 بيلزق آخر نص محفوظ في البناء التلقائي بعد كتابة أول كلمة.",
-                "en": "F3 pastes the last AutoText entry after you type its first letters."
-          },
-          {
-                "ar": "Alt+F3 بيعمل بناء تلقائي من النص المحدد.",
-                "en": "Alt+F3 creates an AutoText entry from the selection."
-          },
-          {
-                "ar": "Ctrl+Shift+F3 بيلزق محتوى البناء التلقائي كامل.",
-                "en": "Ctrl+Shift+F3 pastes the whole AutoText entry."
-          },
-          {
-                "ar": "Ctrl+Alt+V بيفتح (لصق خاص) في Word.",
-                "en": "Ctrl+Alt+V opens Paste Special in Word."
-          },
-          {
-                "ar": "(لصق خاص) ثم (صورة) بيحول الجدول لصورة مش قابلة للتعديل.",
-                "en": "Paste Special then Picture turns a table into an image you cannot edit."
-          },
-          {
-                "ar": "(لصق خاص) ثم (نص غير منسق) بيمنع تنسيق المصدر.",
-                "en": "Paste Special then Unformatted Text drops the source formatting."
-          },
-          {
-                "ar": "(خيارات اللصق) بتظهر تحت النص بعد اللصق مباشرة.",
-                "en": "Paste Options appear under the text right after pasting."
-          },
-          {
-                "ar": "Ctrl+Shift+V بيلزق كنص عادي في النسخ الحديثة.",
-                "en": "Ctrl+Shift+V pastes as plain text in recent builds."
-          },
-          {
-                "ar": "(تنسيق تلقائي) للجداول من (خيارات الجدول) بعد اللصق.",
-                "en": "Table AutoFormat is under Table Options after pasting."
-          },
-          {
-                "ar": "(إدراج تعليق صوتي) مش موجود في Word، والنص هو الوسيلة.",
-                "en": "There is no voice comment in Word; text is the way."
-          },
-          {
-                "ar": "(مراجعة) ثم (قراءة بصوت عالي) بتقرا النص بالعربي والإنجليزي.",
-                "en": "Read Aloud on the Review tab reads Arabic and English."
-          },
-          {
-                "ar": "(الترجمة) بتفتح مترجم على الإنترنت وبتشتغل مع العربي.",
-                "en": "Translate opens an online translator and works with Arabic."
-          },
-          {
-                "ar": "(البحث الذكي) بيبحث على الويب من داخل المستند.",
-                "en": "Smart Lookup searches the web from inside the document."
-          },
-          {
-                "ar": "(باحث) في (مراجع) بيساعد في المصادر الأكاديمية.",
-                "en": "Researcher on the References tab helps with academic sources."
-          },
-          {
-                "ar": "(الحواشي) بترقّم تلقائي، والترقيم بيتغير لما تضيف واحدة في النص.",
-                "en": "Footnotes renumber themselves when you add one in the middle."
-          },
-          {
-                "ar": "(الحاشية) بتفضل في نفس الصفحة اللي فيها الإشارة.",
-                "en": "A footnote stays on the page as its reference."
-          },
-          {
-                "ar": "(فاصل الحواشي) بيتظبط من (مراجع) ثم (خيارات الحاشية).",
-                "en": "Footnote separators are set from References then Footnote Options."
-          },
-          {
-                "ar": "(حاشية سفلية) في جدول بتحتاج مساحة، فكبر الصف أو افصل الجدول.",
-                "en": "A footnote inside a table needs room, so widen the row or split the table."
-          },
-          {
-                "ar": "(مستند من قالب) من (ملف) ثم (جديد) وبتختار قالب.",
-                "en": "A document from a template comes from File then New."
-          },
-          {
-                "ar": "(حفظ كقالب) من (حفظ باسم) ثم (قالب Word).",
-                "en": "Save as Template is in Save As."
-          },
-          {
-                "ar": "(القالب) بيتحفظ في مجلد القوالب وبيظهر في (جديد).",
-                "en": "A template is saved in the templates folder and appears under New."
-          },
-          {
-                "ar": "(الأنماط) في القالب بتتنقل للمستندات الجديدة.",
-                "en": "Styles in a template carry into new documents."
-          },
-          {
-                "ar": "(الصفحة الرئيسية) للقالب من (إدراج) ثم (ترويسة) ثم (تحرير الترويسة).",
-                "en": "The template's header is edited from Insert then Header then Edit Header."
-          },
-          {
-                "ar": "(حقول) زي {DATE} و{PAGE} بتتحدث مع الطباعة.",
-                "en": "Fields such as DATE and PAGE update when printed."
-          },
-          {
-                "ar": "Ctrl+F11 بيقفل الحقل، وCtrl+Shift+F11 بيفتحه.",
-                "en": "Ctrl+F11 locks a field and Ctrl+Shift+F11 unlocks it."
-          },
-          {
-                "ar": "(تحديث الحقول) قبل الطباعة بـ Ctrl+A ثم F9.",
-                "en": "Update fields before printing with Ctrl+A then F9."
-          },
-          {
-                "ar": "(العناوين) بترقيم تلقائي بـ (ترقيم متعدد المستويات) مربوط بالأنماط.",
-                "en": "Headings number themselves with a multilevel list tied to the styles."
-          },
-          {
-                "ar": "(العنوان 1) في Word بيظهر في مخطط المستند.",
-                "en": "Heading 1 appears in the Navigation Pane."
-          },
-          {
-                "ar": "(مستويات العناوين) بتتحكم في الفهرس وفي شريط التنقل.",
-                "en": "Heading levels drive the table of contents and the navigation bar."
-          },
-          {
-                "ar": "(فهرس المحتويات) بيتحط بعد الغلاف، وبيتحدث بـ F9.",
-                "en": "The table of contents sits after the cover and updates with F9."
-          },
-          {
-                "ar": "(فهرس مخصص) بيختار المستويات اللي تظهر.",
-                "en": "A custom contents picks which levels appear."
-          },
-          {
-                "ar": "(الغلاف) بيتعمل من (إدراج) ثم (غلاف).",
-                "en": "A cover comes from Insert then Cover Page."
-          },
-          {
-                "ar": "(رقم الصفحة) في الغلاف مش مطلوب، و(صفحة أولى مختلفة) بيمنعه.",
-                "en": "The cover usually has no page number; Different First Page handles it."
-          },
-          {
-                "ar": "(فاصل قسم) قبل الغلاف بيخلي الترقيم يبدأ من الصفحة اللي بعده.",
-                "en": "A section break before the cover starts numbering after it."
-          },
-          {
-                "ar": "(ترقيم يبدأ من 1) بعد الغلاف من (تنسيق أرقام الصفحات).",
-                "en": "Numbering restarts at 1 after the cover from Format Page Numbers."
-          },
-          {
-                "ar": "(الاتجاه الأفقي) لصفحة واحدة محتاج فاصل قسم قبلها وبعدها.",
-                "en": "A landscape page needs a section break before and after it."
-          },
-          {
-                "ar": "(الهوامش) بتتظبط لكل قسم لو المستند أقسام.",
-                "en": "Margins are set per section in a multi-section document."
-          },
-          {
-                "ar": "(الطباعة على الوشين) بتخلي الهامش الداخلي أوسع.",
-                "en": "Two-sided printing needs a wider inside margin."
-          },
-          {
-                "ar": "(الهامش المتسع) لليد اللي بتقرا، وبيتحط في (هوامش مخصصة).",
-                "en": "A wider margin suits the reading hand and is set in Custom Margins."
-          },
-          {
-                "ar": "(ترويسة) فيها اسم المركز في كل صفحة من (إدراج).",
-                "en": "A header with the centre's name on every page comes from Insert."
-          },
-          {
-                "ar": "(حقول الترويسة) بتتحدث لوحدها زي رقم الصفحة.",
-                "en": "Header fields such as the page number update on their own."
-          },
-          {
-                "ar": "(الملفات) اللي فيها صور كتير بتحتاج ضغط قبل الإرسال.",
-                "en": "Files with many pictures need compressing before sending."
-          },
-          {
-                "ar": "(حجم الملف) بيتأثر بالخطوط المضمنة كمان.",
-                "en": "Embedded fonts add to the file size too."
-          },
-          {
-                "ar": "(PDF) بيتحفظ من (تصدير) وبيكون أصغر من الملف الأصلي غالباً.",
-                "en": "A PDF exported from the file is usually smaller than the original."
-          },
-          {
-                "ar": "(PDF) بيحافظ على الخطوط لو اتضمنت.",
-                "en": "A PDF keeps the fonts when they are embedded."
-          },
-          {
-                "ar": "(توقيع إلكتروني) من (إدراج) ثم (خط توقيع).",
-                "en": "A signature line comes from Insert then Signature Line."
-          },
-          {
-                "ar": "(التوقيع) المكتوب بيتصور وبيتحط كصورة، وده مش توقيع إلكتروني معتمد.",
-                "en": "A handwritten signature is a picture, not a certified digital signature."
-          },
-          {
-                "ar": "(كلمة سر) على المستند بتمنع الفتح، وحماية التحرير بتمنع التعديل.",
-                "en": "A document password stops opening; Restrict Editing stops editing."
-          },
-          {
-                "ar": "(تشفير) بيستخدم تشفير قوي، ولو نسيت كلمة السر مفيش استرجاع.",
-                "en": "Encryption is strong, and a forgotten password cannot be recovered."
-          },
-          {
-                "ar": "(مسح المعلومات الشخصية) قبل المشاركة من (ملف) ثم (معلومات).",
-                "en": "Remove personal information before sharing, from File then Info."
-          },
-          {
-                "ar": "(مدقق التوافق) بيوري الميزات غير المدعومة في النسخ القديمة.",
-                "en": "The Compatibility Checker lists features old versions do not support."
-          },
-          {
-                "ar": "(وضع القراءة) في (عرض) بيخفي أدوات التحرير.",
-                "en": "Reading View hides the editing tools."
-          },
-          {
-                "ar": "(التركيز) بيخفي كل حاجة إلا الصفحة.",
-                "en": "Focus hides everything but the page."
-          },
-          {
-                "ar": "(الطباعة السريعة) بتطبع بالإعدادات المحفوظة.",
-                "en": "Quick Print uses the saved settings."
-          },
-          {
-                "ar": "(إعدادات الطابعة) بتتحفظ مع المستند.",
-                "en": "Printer settings are saved with the document."
-          },
-          {
-                "ar": "(صفحات محددة) في الطباعة بتكتب 2,5,7-9.",
-                "en": "Print specific pages by typing 2,5,7-9."
-          },
-          {
-                "ar": "(طباعة الوجهين يدوياً) بطلب منك تقلب الورق.",
-                "en": "Manual duplex asks you to turn the paper over."
-          },
-          {
-                "ar": "(معاينة) قبل الطباعة بتوفر الورق والحبر.",
-                "en": "Previewing before printing saves paper and ink."
-          },
-          {
-                "ar": "(التدقيق) قبل الطباعة بيمسك الأخطاء الواضحة.",
-                "en": "Proofing before printing catches the obvious mistakes."
-          },
-          {
-                "ar": "(المراجعة) من شخص تاني بتكشف اللي إنت مش شايفه.",
-                "en": "A second reader sees what you no longer can."
-          },
-          {
-                "ar": "(الحفظ التلقائي) بيمنع الفقد لو الكهرباء قطعت.",
-                "en": "AutoSave prevents loss when the power goes."
-          },
-          {
-                "ar": "(الاسترداد) بيلاقي نسخة لو البرنامج قفل فجأة.",
-                "en": "Recovery finds a copy when the program closes suddenly."
-          },
-          {
-                "ar": "(النسخ الاحتياطي) على OneDrive بيحمي من تلف الجهاز.",
-                "en": "A copy on OneDrive protects against a broken machine."
-          },
-          {
-                "ar": "(الإصدارات) بتوريك كل حفظ، وبتقدر ترجّع أي واحد.",
-                "en": "Version history lists every save and restores any of them."
-          },
-          {
-                "ar": "(التعاون) في الوقت الحقيقي محتاج حفظ على OneDrive.",
-                "en": "Real-time co-authoring needs the file saved on OneDrive."
-          },
-          {
-                "ar": "(التعليقات) في الوقت الحقيقي بتظهر للكل.",
-                "en": "Comments appear for everyone in real time."
-          },
-          {
-                "ar": "(تتبع التغييرات) بيتحفظ مع الملف وبيبان لأي حد يفتحه.",
-                "en": "Track Changes is saved in the file and shows for anyone who opens it."
-          },
-          {
-                "ar": "(قبول الكل) قبل الإرسال للعميل، وإلا هيشوف التعديلات.",
-                "en": "Accept all changes before sending, or the reader sees the edits."
-          },
-          {
-                "ar": "(مقارنة) بتحفظ نسخة تالتة، فخد بالك من اسم الملف.",
-                "en": "Compare saves a third file, so watch the file name."
-          },
-          {
-                "ar": "(دمج) بينسخ التعديلات في نسخة واحدة.",
-                "en": "Combine merges the edits into one copy."
-          },
-          {
-                "ar": "(المراجعة النهائية) بتمسح التعليقات والتغييرات المتتبعة.",
-                "en": "A final review clears comments and tracked changes."
-          },
-          {
-                "ar": "(الأخطاء الشائعة) في المستندات العربية: الاتجاه، والتشكيل، والأرقام.",
-                "en": "Common Arabic document faults: direction, diacritics and digits."
-          },
-          {
-                "ar": "(الكشيدة) مش مدعومة في كل الخطوط، فاختبر الشكل قبل الطباعة.",
-                "en": "Kashida is unsupported in some fonts, so check the look before printing."
-          },
-          {
-                "ar": "(المسافات) الزيادة بين الكلمات بتبان في المحاذاة من الناحيتين.",
-                "en": "Extra word spacing shows in justified text."
-          },
-          {
-                "ar": "(الترقيم) في القوائم العربية بيبدأ من اليمين لو الاتجاه صح.",
-                "en": "Numbering in Arabic lists starts from the right when the direction is right."
-          },
-          {
-                "ar": "(الجدول) العربي بيعكس ترتيب الأعمدة لو المستند من اليمين للشمال.",
-                "en": "An Arabic table reverses the column order when the document runs right to left."
-          },
-          {
-                "ar": "(الترويسة) العربية بتتظبط من (إدراج) زي أي لغة.",
-                "en": "An Arabic header is set from Insert like any other."
-          },
-          {
-                "ar": "(الخط) العربي بيحتاج مسافة أكبر بين السطور للقراءة.",
-                "en": "Arabic text needs more line spacing to read well."
-          },
-          {
-                "ar": "(الحجم) 14 للعربي أنسب من 12 في الطباعة.",
-                "en": "Fourteen point suits Arabic better than twelve in print."
-          },
-          {
-                "ar": "(الطباعة) العربية على ورق A4 بتوفر مساحة أكبر للهوامش.",
-                "en": "Arabic on A4 leaves more room at the margins."
-          },
-          {
-                "ar": "(الملفات) المختلطة عربي وإنجليزي بتحتاج ضبط الاتجاه لكل فقرة.",
-                "en": "Mixed Arabic and English needs the direction set per paragraph."
-          },
-          {
-                "ar": "(الأقواس) والأرقام في النص المختلط بتتقلب، وضبط الاتجاه بيحلها.",
-                "en": "Brackets and digits flip in mixed text, and setting the direction fixes it."
-          },
-          {
-                "ar": "(الفاصلة) العربية «،» بتتكتب من الكيبورد العربي.",
-                "en": "The Arabic comma is typed from the Arabic keyboard."
-          },
-          {
-                "ar": "(الفاصلة المنقوطة) «؛» كذلك من الكيبورد العربي.",
-                "en": "The Arabic semicolon comes from the Arabic keyboard too."
-          },
-          {
-                "ar": "(علامة الاستفهام) «؟» بتتقلب لو الاتجاه غلط.",
-                "en": "The Arabic question mark flips when the direction is wrong."
-          },
-          {
-                "ar": "(التاريخ) في المستند العربي بيتكتب بالشكل المتعارف عليه في المركز.",
-                "en": "Dates in an Arabic document follow the centre's usual form."
-          },
-          {
-                "ar": "(الترقيم) الهندي والعربي بيختار من إعدادات الخط.",
-                "en": "Hindi and Arabic digits are chosen in the font settings."
-          },
-          {
-                "ar": "(الأرقام) في الجداول لازم تكون بنفس الشكل في العمود كله.",
-                "en": "Digits in a table should be the same form down the whole column."
-          },
-          {
-                "ar": "(الخط) Arial وTahoma بيشتغلوا عربي وإنجليزي في نفس السطر.",
-                "en": "Arial and Tahoma handle Arabic and English on the same line."
-          },
-          {
-                "ar": "(الخطوط) المزخرفة العربية بتبان حلوة في العنوان وصعبة في النص.",
-                "en": "Decorative Arabic faces suit a heading and fight the body text."
-          },
-          {
-                "ar": "(الطباعة) بالأبيض والأسود بتحتاج تباين أعلى في الخط.",
-                "en": "Black and white printing needs stronger contrast in the type."
-          },
-          {
-                "ar": "(الفهرس) العربي بيتظبط من (مراجع) زي الإنجليزي.",
-                "en": "An Arabic contents page is set from References like an English one."
-          },
-          {
-                "ar": "(الحواشي) العربية بتظهر من اليمين لو الاتجاه مضبوط.",
-                "en": "Arabic footnotes sit on the right when the direction is right."
-          },
-          {
-                "ar": "(التدقيق) العربي بيحتاج اللغة مضبوطة لكل جزء.",
-                "en": "Arabic proofing needs the language set for each run."
-          },
-          {
-                "ar": "(الملف) النهائي بيتحفظ بصيغة PDF قبل التسليم عشان الشكل.",
-                "en": "The final file is saved as PDF before handover so the look holds."
-          },
-          {
-                "ar": "(النسخة) الورقية بتتطبع وتتراجع بالإيد قبل التسليم.",
-                "en": "The paper copy is printed and checked by hand before handover."
-          },
-          {
-                "ar": "(النسخة) الرقمية بتتبعت بالبريد مع اسم واضح.",
-                "en": "The digital copy is sent with a clear file name."
-          },
-          {
-                "ar": "(اسم الملف) فيه التاريخ والموضوع، وده بيوفر وقت البحث.",
-                "en": "The file name carries the date and the subject, which saves search time."
-          },
-          {
-                "ar": "(المجلد) المنظم بيسهل الرجوع للملفات القديمة.",
-                "en": "An organised folder makes old files easy to find."
-          },
-          {
-                "ar": "(النسخ) المتعددة بتحتاج تسمية واضحة وإلا هتتلخبط.",
-                "en": "Several copies need clear naming or they get confused."
-          },
-          {
-                "ar": "(المراجعة) النهائية على الورق بتكشف أخطاء الشاشة.",
-                "en": "A final paper read catches what the screen hides."
-          },
-          {
-                "ar": "(التسليم) بيشمل الملف الأصلي والـ PDF مع بعض.",
-                "en": "Handover includes the source file and the PDF together."
-          }
-    ],
-    centre: [
-          {
-                "ar": "(السيرة الذاتية) بتبدأ بقالب بسيط وبعنوان واضح للاسم.",
-                "en": "A CV starts from a simple template with the name as the clear title."
-          },
-          {
-                "ar": "(السيرة) بتبقى صفحة أو اتنين للخريج الجديد.",
-                "en": "A new graduate's CV runs to one or two pages."
-          },
-          {
-                "ar": "(السيرة) بتستخدم عنوان لكل قسم: التعليم، الخبرة، المهارات.",
-                "en": "A CV gives each section a heading: education, experience, skills."
-          },
-          {
-                "ar": "(الخط) في السيرة واضح زي Calibri أو Arial بحجم 11 أو 12.",
-                "en": "CV type is clear, such as Calibri or Arial at 11 or 12 point."
-          },
-          {
-                "ar": "(التنسيق) الموحد أهم من الزخرفة في السيرة.",
-                "en": "Consistent formatting matters more than decoration on a CV."
-          },
-          {
-                "ar": "(التاريخ) في السيرة بيتكتب بالشكل المتعارف عليه في البلد.",
-                "en": "Dates on a CV follow the local convention."
-          },
-          {
-                "ar": "(الصورة) مش مطلوبة في كل بلد، فاسأل قبل ما تحطها.",
-                "en": "A photo is not wanted everywhere, so ask before adding one."
-          },
-          {
-                "ar": "(البيانات) في السيرة بتتراجع قبل الإرسال، وخصوصاً رقم التليفون.",
-                "en": "CV details get checked before sending, especially the phone number."
-          },
-          {
-                "ar": "(الحفظ) بصيغة PDF بيحمي التنسيق عند الإرسال.",
-                "en": "Saving as PDF protects the layout when you send it."
-          },
-          {
-                "ar": "(الخطاب) بيبدأ بالتاريخ ثم اسم الجهة ثم التحية.",
-                "en": "A letter opens with the date, then the recipient, then the greeting."
-          },
-          {
-                "ar": "(الخطاب) بينتهي بالتوقيع والاسم وبيانات التواصل.",
-                "en": "A letter closes with the signature, the name and the contact details."
-          },
-          {
-                "ar": "(الخطاب) الرسمي بيستخدم لغة واضحة من غير عامية.",
-                "en": "A formal letter uses clear language without slang."
-          },
-          {
-                "ar": "(هوامش) الخطاب 2.5 سم تقريباً من كل ناحية.",
-                "en": "Letter margins run about 2.5 cm on every side."
-          },
-          {
-                "ar": "(الخطاب) في صفحة واحدة بيفضل أوضح، ولو طال قسمه لعناوين.",
-                "en": "A one-page letter reads best; a longer one needs headings."
-          },
-          {
-                "ar": "(التقرير) بيبدأ بملخص ثم التفاصيل ثم التوصيات.",
-                "en": "A report opens with a summary, then the detail, then the recommendations."
-          },
-          {
-                "ar": "(التقرير) بيستخدم عناوين مرقمة عشان الفهرس يشتغل.",
-                "en": "A report numbers its headings so the contents page works."
-          },
-          {
-                "ar": "(التقرير) بيحتاج جدول محتويات لو أكتر من خمس صفحات.",
-                "en": "A report needs a contents page past five pages."
-          },
-          {
-                "ar": "(التقرير) بيوثق مصادره في الآخر.",
-                "en": "A report lists its sources at the end."
-          },
-          {
-                "ar": "(التقرير) بيستخدم جداول للأرقام مش فقرات.",
-                "en": "A report puts figures in tables, not paragraphs."
-          },
-          {
-                "ar": "(الشهادة) بتتعمل بقالب فيه مكان للاسم والتاريخ والتوقيع.",
-                "en": "A certificate uses a template with room for the name, the date and the signature."
-          },
-          {
-                "ar": "(الشهادة) بتحتاج دمج مراسلات لو الأسماء كتير.",
-                "en": "Many certificates need mail merge."
-          },
-          {
-                "ar": "(الشهادة) بتتحفظ نسخة لكل اسم لو هتتبعت لوحدها.",
-                "en": "Save one copy per name when each is sent separately."
-          },
-          {
-                "ar": "(الاستمارة) بتتعمل بجدول بحدود واضحة وخانات واسعة.",
-                "en": "A form is built on a table with clear borders and wide boxes."
-          },
-          {
-                "ar": "(الاستمارة) بتتحمي عشان محدش يعدل الأسئلة.",
-                "en": "A form is protected so nobody edits the questions."
-          },
-          {
-                "ar": "(الاستمارة) على الورق بتحتاج مسافات كافية للكتابة بالإيد.",
-                "en": "A paper form needs enough space to write by hand."
-          },
-          {
-                "ar": "(الملف) اللي بيقفل لوحده بيسأل عن الاسترداد في المرة الجاية.",
-                "en": "A file that closes itself offers recovery next time."
-          },
-          {
-                "ar": "(الملف) البطيء بيبقى فيه صور كبيرة أو مراجعات كتير.",
-                "en": "A slow file usually holds big pictures or too many tracked changes."
-          },
-          {
-                "ar": "(الملف) اللي مش بيفتح ممكن يتصلح بـ (فتح وإصلاح).",
-                "en": "A file that will not open can often be repaired with Open and Repair."
-          },
-          {
-                "ar": "(الخطوط) الناقصة بتظهر بخط تاني، وده بيغير الشكل.",
-                "en": "Missing fonts fall back to another face, which changes the look."
-          },
-          {
-                "ar": "(الطباعة) بتطلع صفحات زيادة لو فيه فواصل أقسام كتير.",
-                "en": "Extra blank pages come from too many section breaks."
-          },
-          {
-                "ar": "(الطباعة) الغلط في مقاس الورق بيقطع الهوامش.",
-                "en": "The wrong paper size cuts the margins."
-          },
-          {
-                "ar": "(الطباعة) على A4 من ملف Letter بتغير تقسيم الصفحات.",
-                "en": "Printing a Letter file on A4 changes the page breaks."
-          },
-          {
-                "ar": "(التعاون) بيحتاج حفظ على OneDrive أو SharePoint.",
-                "en": "Collaboration needs the file saved on OneDrive or SharePoint."
-          },
-          {
-                "ar": "(التعليقات) في الوقت الحقيقي بتظهر للكل فوراً.",
-                "en": "Comments appear for everyone at once in real-time editing."
-          },
-          {
-                "ar": "(التعديل) المتزامن بيحصل من غير تعارض لو الملف على السحابة.",
-                "en": "Simultaneous editing works without conflict on a cloud file."
-          },
-          {
-                "ar": "(النسخة) المحلية بتعمل تعارض لو اتعدلت في نفس الوقت.",
-                "en": "A local copy creates a conflict when edited at the same time."
-          },
-          {
-                "ar": "(التعارض) بيتحل باختيار نسخة، والأفضل تتفقوا على توزيع الأجزاء.",
-                "en": "A conflict is resolved by picking a copy; agreeing who edits what is better."
-          },
-          {
-                "ar": "(المراجعة) بتتم على نسخة واحدة معتمدة.",
-                "en": "Review happens on one agreed copy."
-          },
-          {
-                "ar": "(التعليمات) للقارئ بتتكتب في تعليق على الفقرة نفسها.",
-                "en": "Instructions for the reader go in a comment on that paragraph."
-          },
-          {
-                "ar": "(الأنماط) بتوفر وقت في المستندات الطويلة.",
-                "en": "Styles save time in long documents."
-          },
-          {
-                "ar": "(العنوان) بمستوى واحد بيتكرر في الفهرس وفي شريط التنقل.",
-                "en": "One heading level feeds both the contents page and the navigation pane."
-          },
-          {
-                "ar": "(الفقرة) الجديدة بتاخد نمط اللي قبلها افتراضياً.",
-                "en": "A new paragraph takes the previous paragraph's style by default."
-          },
-          {
-                "ar": "(الفهرس) بيعتمد على الأنماط، فالتنسيق اليدوي مش هيتقرا.",
-                "en": "The contents page reads styles, so hand formatting is invisible to it."
-          },
-          {
-                "ar": "(العنوان) اليدوي مش بيظهر في الفهرس، وده سبب شائع لفهرس ناقص.",
-                "en": "A hand-formatted title does not appear in the contents, a common reason it comes out short."
-          },
-          {
-                "ar": "(الأقسام) بتسمح بترقيم وهوامش مختلفة لكل جزء.",
-                "en": "Sections allow different numbering and margins per part."
-          },
-          {
-                "ar": "(رأس الصفحة) لكل قسم بيتظبط لوحده.",
-                "en": "Each section's header is set separately."
-          },
-          {
-                "ar": "(ربط بالحقل السابق) في الترويسة بيمنع الاتصال بالقسم اللي قبله.",
-                "en": "Link to Previous in a header detaches it from the section before."
-          },
-          {
-                "ar": "(الترقيم) في الأقسام بيتابع أو يبدأ من جديد حسب الاختيار.",
-                "en": "Numbering across sections continues or restarts by your choice."
-          },
-          {
-                "ar": "(الغلاف) من غير ترقيم بيحتاج قسم منفصل.",
-                "en": "A cover without a page number needs its own section."
-          },
-          {
-                "ar": "(المستند) الطويل بيتوثق بشيت غلاف وفهرس ومقدمة.",
-                "en": "A long document gets a cover, a contents page and an introduction."
-          },
-          {
-                "ar": "(المستند) الطويل بيتراجع على مراحل مش مرة واحدة.",
-                "en": "A long document is reviewed in stages, not all at once."
-          },
-          {
-                "ar": "(النسخ) بين المراجعين بتتسمى بوضوح.",
-                "en": "Copies between reviewers are named clearly."
-          },
-          {
-                "ar": "(التغييرات) المتتبعة بتتقبل أو تترفض قبل النشر.",
-                "en": "Tracked changes are accepted or rejected before publishing."
-          },
-          {
-                "ar": "(الحقول) زي اسم الملف والتاريخ بتتحدث تلقائي.",
-                "en": "Fields such as the file name and the date update themselves."
-          },
-          {
-                "ar": "(الحقل) بيتحدث عند الطباعة لو الخيار مفعّل.",
-                "en": "A field updates when printing if the option is on."
-          },
-          {
-                "ar": "(الفهرس) بيتحدث قبل الطباعة دايماً.",
-                "en": "The contents page is updated before printing, always."
-          },
-          {
-                "ar": "(الطباعة) النهائية بتتراجع صفحة صفحة في المعاينة.",
-                "en": "The final print is checked page by page in preview."
-          },
-          {
-                "ar": "(النسخة) المطبوعة بتتراجع بالإيد قبل التوقيع.",
-                "en": "The printed copy is checked by hand before signing."
-          },
-          {
-                "ar": "(التوقيع) في المستندات الرسمية بيتحط في المكان المخصص.",
-                "en": "A signature on an official document goes in its place."
-          },
-          {
-                "ar": "(الختم) بيتحط من غير ما يغطي النص.",
-                "en": "A stamp goes on without covering the text."
-          },
-          {
-                "ar": "(المستند) بيتحفظ بصيغة PDF بعد التوقيع عشان ميتعدلش.",
-                "en": "After signing, the document is saved as PDF so it cannot change."
-          },
-          {
-                "ar": "(الاسم) على الملف بيوصف المحتوى والتاريخ.",
-                "en": "The file name describes the content and the date."
-          },
-          {
-                "ar": "(المجلد) بيتقسم بالمشروع أو السنة.",
-                "en": "Folders split by project or year."
-          },
-          {
-                "ar": "(النسخة) الاحتياطية على السحابة بتنجي من تلف الجهاز.",
-                "en": "A cloud copy survives a broken machine."
-          },
-          {
-                "ar": "(الطباعة) المزدوجة بتوفر الورق في المستندات الطويلة.",
-                "en": "Duplex printing saves paper on long documents."
-          },
-          {
-                "ar": "(الطابعة) المشتركة بتحتاج طابور، فاطبع في وقت هادي.",
-                "en": "A shared printer needs a queue, so print when it is quiet."
-          },
-          {
-                "ar": "(الحبر) بيجف لو الطابعة مشتغلتش فترة، فاطبع صفحة اختبار.",
-                "en": "Ink dries when a printer sits idle, so print a test page."
-          },
-          {
-                "ar": "(المستند) المسحوب بالسكانر بيتحول لـ PDF قابل للبحث.",
-                "en": "A scanned document becomes a searchable PDF."
-          },
-          {
-                "ar": "(الصور) في المستند بتتقص قبل الحجم عشان متتشوهش.",
-                "en": "Pictures are cropped before resizing so they do not distort."
-          },
-          {
-                "ar": "(الجدول) الواسع بيتقسم أو بيتحول لأفقي.",
-                "en": "A wide table is split or the page goes landscape."
-          },
-          {
-                "ar": "(الجدول) الطويل بيتكرر عنوانه في كل صفحة.",
-                "en": "A long table repeats its header on every page."
-          },
-          {
-                "ar": "(الجدول) بيتظبط عرض الأعمدة بالتساوي قبل الطباعة.",
-                "en": "Column widths are evened out before printing a table."
-          },
-          {
-                "ar": "(الرسم) في المستند بيحتاج تسمية ومصدر.",
-                "en": "A figure in a document needs a caption and a source."
-          },
-          {
-                "ar": "(التسمية) بتتحط تحت الصورة أو الجدول.",
-                "en": "The caption goes under the picture or the table."
-          },
-          {
-                "ar": "(المراجع) بتترتب أبجدياً أو بالظهور حسب المطلوب.",
-                "en": "References are ordered alphabetically or by appearance, as required."
-          },
-          {
-                "ar": "(الاقتباس) المباشر بيتحط بين علامتي تنصيص وبيوثق.",
-                "en": "A direct quotation takes quotation marks and a citation."
-          },
-          {
-                "ar": "(السرقة الأدبية) بتتجنب بالتوثيق الكامل.",
-                "en": "Plagiarism is avoided by citing fully."
-          },
-          {
-                "ar": "(الملخص) بيتكتب في الآخر وبيتحط في الأول.",
-                "en": "A summary is written last and placed first."
-          },
-          {
-                "ar": "(المقدمة) بتشرح الغرض من المستند.",
-                "en": "An introduction explains what the document is for."
-          },
-          {
-                "ar": "(الخاتمة) بتلخص النتائج والتوصيات.",
-                "en": "A conclusion sums up the findings and the recommendations."
-          },
-          {
-                "ar": "(العنوان) بيوصف المحتوى في سطر واحد.",
-                "en": "The title describes the content in one line."
-          },
-          {
-                "ar": "(الصياغة) البسيطة بتتوصل أسرع من الطويلة.",
-                "en": "Plain wording lands faster than long sentences."
-          },
-          {
-                "ar": "(الجملة) القصيرة أسهل في القراءة من الطويلة.",
-                "en": "Short sentences read easier than long ones."
-          },
-          {
-                "ar": "(الفعل) المبني للمعلوم أوضح من المبني للمجهول.",
-                "en": "An active verb reads clearer than a passive one."
-          },
-          {
-                "ar": "(المصطلح) الواحد بيتكرر بنفس الشكل في المستند كله.",
-                "en": "One term keeps one form through the document."
-          },
-          {
-                "ar": "(التاريخ) بيتكتب بشكل واحد في المستند كله.",
-                "en": "The date takes one form across the document."
-          },
-          {
-                "ar": "(الاختصارات) بتتعرف أول مرة تظهر.",
-                "en": "An abbreviation is defined the first time it appears."
-          },
-          {
-                "ar": "(الفقرة) بتبدأ بجملة موضوعية توضح فكرتها.",
-                "en": "A paragraph opens with a topic sentence."
-          },
-          {
-                "ar": "(الفقرة) الواحدة لفكرة واحدة.",
-                "en": "One paragraph, one idea."
-          },
-          {
-                "ar": "(المسافات) بين الفقرات أوضح من المسافة البادئة.",
-                "en": "Space between paragraphs reads cleaner than an indent."
-          },
-          {
-                "ar": "(العنوان) مش بيتنقط في آخره.",
-                "en": "A heading does not end with a full stop."
-          },
-          {
-                "ar": "(الفاصلة) العربية «،» بتفصل الجمل القصيرة.",
-                "en": "The Arabic comma separates short clauses."
-          },
-          {
-                "ar": "(الفاصلة المنقوطة) «؛» بتفصل جملتين مرتبطتين.",
-                "en": "The Arabic semicolon joins two related clauses."
-          },
-          {
-                "ar": "(التشكيل) بيستخدم للتوضيح في الكلمات الملتبسة بس.",
-                "en": "Diacritics are used to clarify ambiguous words only."
-          },
-          {
-                "ar": "(المراجعة) اللغوية قبل التسليم بتكشف الأخطاء الصغيرة.",
-                "en": "A language check before handover catches the small slips."
-          },
-          {
-                "ar": "(القراءة) بصوت عالي بتكشف الجمل المتكسرة.",
-                "en": "Reading aloud exposes broken sentences."
-          },
-          {
-                "ar": "(القارئ) التاني بيكشف اللي إنت متعوده.",
-                "en": "A second reader catches what you have stopped seeing."
-          },
-          {
-                "ar": "(التسليم) بيشمل الملف الأصلي والـ PDF.",
-                "en": "Handover includes the source file and the PDF."
-          },
-          {
-                "ar": "(الاسم) على الملف بيسهل الرجوع له.",
-                "en": "A clear file name makes it findable later."
-          },
-          {
-                "ar": "(المستند) النهائي بيتأرشف في مجلد السنة.",
-                "en": "The final document is archived in the year's folder."
-          },
-          {
-                "ar": "(التعليقات) بتتشال قبل التسليم النهائي.",
-                "en": "Comments come out before the final handover."
-          },
-          {
-                "ar": "(التغييرات) المتتبعة بتتقبل قبل الطباعة.",
-                "en": "Tracked changes are accepted before printing."
-          },
-          {
-                "ar": "(الحفظ) المتكرر بيحمي من الفقد.",
-                "en": "Saving often protects against loss."
-          },
-          {
-                "ar": "(النسخة) الاحتياطية ضرورية قبل أي تعديل كبير.",
-                "en": "A backup is essential before a big edit."
-          },
-          {
-                "ar": "(المجلد) المنظم بيسهل الشغل الجماعي.",
-                "en": "An organised folder makes shared work easier."
-          },
-          {
-                "ar": "(الصلاحيات) بتتظبط حسب الدور مش حسب الشخص.",
-                "en": "Permissions follow the role, not the person."
-          },
-          {
-                "ar": "(المشاركة) برابط بتحدد صلاحية القراءة أو التعديل.",
-                "en": "Sharing by link sets read or edit permission."
-          },
-          {
-                "ar": "(الرابط) اللي بيسمح بالتعديل بيتشال بعد انتهاء المراجعة.",
-                "en": "An edit link is withdrawn once the review ends."
-          },
-          {
-                "ar": "(النسخة) المشتركة بتتقفل بعد الاعتماد.",
-                "en": "The shared copy is locked once it is approved."
-          },
-          {
-                "ar": "(الاعتماد) بيتوثق في سجل أو بريد.",
-                "en": "Approval is recorded in a log or an email."
-          },
-          {
-                "ar": "(التغيير) بعد الاعتماد بيحتاج اعتماد جديد.",
-                "en": "A change after approval needs approval again."
-          },
-          {
-                "ar": "(السجل) بيسهل تتبع مين وافق وامتى.",
-                "en": "The log shows who approved and when."
-          },
-          {
-                "ar": "(الأرشفة) بتحفظ الملفات القديمة من الضياع.",
-                "en": "Archiving keeps old files from being lost."
-          },
-          {
-                "ar": "(الاحتفاظ) بالبيانات له مدة حسب سياسة المركز.",
-                "en": "Data retention follows the centre's policy."
-          },
-          {
-                "ar": "(الخصوصية) في بيانات الطلاب مهمة وبتتحمي.",
-                "en": "Student data is private and is protected."
-          },
-          {
-                "ar": "(المشاركة) الخارجية بتحتاج موافقة.",
-                "en": "Sharing outside needs approval."
-          },
-          {
-                "ar": "(الوقت) المخصص للمراجعة جزء من الخطة.",
-                "en": "Review time is part of the plan."
-          },
-          {
-                "ar": "(التسليم) قبل الميعاد بيدي مساحة للمراجعة.",
-                "en": "Delivering early leaves room for review."
-          },
-          {
-                "ar": "(الملف) اللي اتسلم بيتوثق في سجل التسليم.",
-                "en": "A delivered file is recorded in the handover log."
-          },
-          {
-                "ar": "(الملاحظات) من العميل بتتوثق وبتتنفذ.",
-                "en": "The client's notes are recorded and acted on."
-          },
-          {
-                "ar": "(النسخة) اللي بتتسلم هي اللي اتراجعت.",
-                "en": "The copy delivered is the one that was checked."
-          },
-          {
-                "ar": "(الختم) والتوقيع بيتحطوا في الآخر.",
-                "en": "Stamp and signature go on last."
-          },
-          {
-                "ar": "(المسح) الضوئي بعد التوقيع بيحفظ نسخة رقمية موقعة.",
-                "en": "Scanning after signing keeps a signed digital copy."
-          },
-          {
-                "ar": "(النسخ) الاحتياطية بتتراجع كل شهر.",
-                "en": "Backups are checked monthly."
-          },
-          {
-                "ar": "(التوثيق) بيسهل الشغل لو الشخص مش موجود.",
-                "en": "Documentation keeps work moving when a person is away."
-          },
-          {
-                "ar": "(الإجراءات) المكتوبة بتوفر وقت التدريب.",
-                "en": "Written steps save training time."
-          },
-          {
-                "ar": "(القوالب) الجاهزة بتسرّع الشغل المتكرر.",
-                "en": "Ready templates speed up repeated work."
-          },
-          {
-                "ar": "(القالب) بيتحدث لما الإجراء يتغير.",
-                "en": "The template is updated when the process changes."
-          },
-          {
-                "ar": "(المراجعة) المزدوجة بتقلل الأخطاء في المستندات الرسمية.",
-                "en": "A double review cuts errors in official documents."
-          },
-          {
-                "ar": "(الملف) بيتفتح على جهاز تاني للتأكد من الخطوط.",
-                "en": "The file is opened on another machine to check the fonts."
-          },
-          {
-                "ar": "(الطباعة) التجريبية بتكشف مشاكل التنسيق قبل الطباعة الكبيرة.",
-                "en": "A trial print exposes layout problems before a big run."
-          },
-          {
-                "ar": "(الورق) المستعمل بيتحط في السلة المخصصة.",
-                "en": "Used paper goes in the right bin."
-          },
-          {
-                "ar": "(الملفات) القديمة بتتنقل لأرشيف بعد السنة.",
-                "en": "Old files move to the archive after the year."
-          }
-    ],
-    handover: [
-          {
-                "ar": "(المستند) بيتحفظ باسم واضح قبل أول تعديل كبير.",
-                "en": "Save under a clear name before the first big edit."
-          },
-          {
-                "ar": "(النسخة) التجريبية بتتميز بكلمة مسودة في الاسم.",
-                "en": "A trial copy carries the word draft in its name."
-          },
-          {
-                "ar": "(المراجعة) بتتم على نسخة واحدة مش على كذا نسخة متفرقة.",
-                "en": "Review happens on one copy, not several scattered ones."
-          },
-          {
-                "ar": "(الملاحظات) المكتوبة في التعليقات بتتقفل لما تتنفذ.",
-                "en": "A note in a comment is resolved once it is done."
-          },
-          {
-                "ar": "(التغيير) الكبير بيتوثق في سجل مع السبب.",
-                "en": "A big change is logged with its reason."
-          },
-          {
-                "ar": "(الملف) اللي فيه صور كتير بيتحفظ مضغوط قبل الإرسال.",
-                "en": "A file with many pictures is compressed before sending."
-          },
-          {
-                "ar": "(الخط) الافتراضي للمركز بيتظبط في القالب مش في كل مستند.",
-                "en": "The centre's default type is set in the template, not per document."
-          },
-          {
-                "ar": "(الترويسة) فيها اسم المركز ورقم الهاتف.",
-                "en": "The header carries the centre's name and phone number."
-          },
-          {
-                "ar": "(التذييل) فيه رقم الصفحة والتاريخ.",
-                "en": "The footer carries the page number and the date."
-          },
-          {
-                "ar": "(الغلاف) فيه عنوان المستند واسم صاحبه والتاريخ.",
-                "en": "The cover carries the title, its owner and the date."
-          },
-          {
-                "ar": "(الفهرس) بيتولد من العناوين ومش بيتكتب بالإيد.",
-                "en": "The contents page is generated from the headings, not typed."
-          },
-          {
-                "ar": "(الأرقام) في المستند بتتظبط بتنسيق واحد.",
-                "en": "Figures in a document use one format."
-          },
-          {
-                "ar": "(الوحدات) بتتكتب في العنوان أو جنب الرقم.",
-                "en": "Units go in the header or beside the number."
-          },
-          {
-                "ar": "(المصدر) تحت الجدول أو الرسم.",
-                "en": "The source goes under the table or figure."
-          },
-          {
-                "ar": "(الملاحظات) السفلية بترقّم تلقائي وبتتحدث لوحدها.",
-                "en": "Footnotes number and update themselves."
-          },
-          {
-                "ar": "(الاختصار) بيتعرف أول مرة وبيتستخدم بعده.",
-                "en": "An abbreviation is defined once and used after that."
-          },
-          {
-                "ar": "(الملف) النهائي بيتصدّر PDF وبيتبعت مع الأصلي.",
-                "en": "The final file is exported to PDF and sent with the source."
-          },
-          {
-                "ar": "(الاسم) على الملف بيتطابق مع السجل.",
-                "en": "The file name matches the log."
-          },
-          {
-                "ar": "(الأرشفة) بتحفظ نسخة في مجلد السنة.",
-                "en": "Archiving keeps a copy in the year's folder."
-          },
-          {
-                "ar": "(المراجعة) الأخيرة بتتم بعد الطباعة التجريبية.",
-                "en": "The last review comes after the trial print."
-          }
-    ]
-  },
-  excel: {
-      "shortcuts": [
-          {
-              "ar": "Ctrl+N يفتح مصنف جديد.",
-              "en": "Ctrl+N opens a new workbook."
-          },
-          {
-              "ar": "Ctrl+O يفتح ملف موجود.",
-              "en": "Ctrl+O opens an existing file."
-          },
-          {
-              "ar": "Ctrl+S يحفظ، وF12 يفتح (حفظ باسم).",
-              "en": "Ctrl+S saves, and F12 opens Save As."
-          },
-          {
-              "ar": "Ctrl+P يفتح الطباعة مع المعاينة.",
-              "en": "Ctrl+P opens print with preview."
-          },
-          {
-              "ar": "Ctrl+Z يرجّع آخر خطوة، وCtrl+Y يرجّعها تاني.",
-              "en": "Ctrl+Z undoes the last step, and Ctrl+Y redoes it."
-          },
-          {
-              "ar": "Ctrl+C وCtrl+V ينسخوا ويلزقوا، وCtrl+X يقص.",
-              "en": "Ctrl+C and Ctrl+V copy and paste, and Ctrl+X cuts."
-          },
-          {
-              "ar": "Ctrl+Alt+V يفتح (لصق خاص) واختيار (قيم) بيلزق الأرقام من غير المعادلات.",
-              "en": "Ctrl+Alt+V opens Paste Special, and Values pastes the numbers without the formulas."
-          },
-          {
-              "ar": "Ctrl+F يفتح البحث، وCtrl+H الاستبدال.",
-              "en": "Ctrl+F opens Find, and Ctrl+H Replace."
-          },
-          {
-              "ar": "Ctrl+G أو F5 يفتح (الانتقال إلى) للوصول لخلية أو نطاق.",
-              "en": "Ctrl+G or F5 opens Go To for a cell or a range."
-          },
-          {
-              "ar": "Ctrl+A يحدد المنطقة الحالية، ومرة تانية يحدد الشيت كله.",
-              "en": "Ctrl+A selects the current region, and a second press selects the whole sheet."
-          },
-          {
-              "ar": "Ctrl+Space يحدد العمود كله، وShift+Space الصف كله.",
-              "en": "Ctrl+Space selects the whole column, and Shift+Space the whole row."
-          },
-          {
-              "ar": "Ctrl+Shift+* يحدد المنطقة المتصلة حوالين الخلية.",
-              "en": "Ctrl+Shift+* selects the region around the active cell."
-          },
-          {
-              "ar": "Ctrl+Home بيروح للخلية A1، وCtrl+End لآخر خلية مستخدمة.",
-              "en": "Ctrl+Home goes to A1, and Ctrl+End to the last used cell."
-          },
-          {
-              "ar": "Ctrl+السهم بينط لآخر خلية فيها بيانات في الاتجاه ده.",
-              "en": "Ctrl+Arrow jumps to the last cell with data in that direction."
-          },
-          {
-              "ar": "Ctrl+Shift+السهم بيحدد لحد آخر البيانات في الاتجاه.",
-              "en": "Ctrl+Shift+Arrow selects to the end of the data in that direction."
-          },
-          {
-              "ar": "Alt+= بيحط معادلة جمع تلقائي تحت أو جنب الأرقام المحددة.",
-              "en": "Alt+= inserts AutoSum below or beside the selected numbers."
-          },
-          {
-              "ar": "F2 يفتح الخلية للتعديل من غير ما تمسحها.",
-              "en": "F2 opens the cell for editing without clearing it."
-          },
-          {
-              "ar": "F4 بعد تحديد مرجع بيلف بين $A$1 وA$1 و$A1 وA1.",
-              "en": "F4 after selecting a reference cycles between $A$1, A$1, $A1 and A1."
-          },
-          {
-              "ar": "F4 لو مش في معادلة بيكرر آخر أمر عملته.",
-              "en": "F4 outside a formula repeats the last action."
-          },
-          {
-              "ar": "Ctrl+1 يفتح (تنسيق الخلايا).",
-              "en": "Ctrl+1 opens Format Cells."
-          },
-          {
-              "ar": "Ctrl+B عريض، وCtrl+I مائل، وCtrl+U تحته خط.",
-              "en": "Ctrl+B bold, Ctrl+I italic, and Ctrl+U underline."
-          },
-          {
-              "ar": "Ctrl+Shift+1 بيحول لأرقام بفاصلتين عشريتين.",
-              "en": "Ctrl+Shift+1 formats as a number with two decimals."
-          },
-          {
-              "ar": "Ctrl+Shift+4 بيحول لعملة، وCtrl+Shift+5 لنسبة مئوية.",
-              "en": "Ctrl+Shift+4 formats as currency, and Ctrl+Shift+5 as a percentage."
-          },
-          {
-              "ar": "Ctrl+Shift+3 بيحول لتاريخ، وCtrl+Shift+2 للوقت.",
-              "en": "Ctrl+Shift+3 formats as a date, and Ctrl+Shift+2 as time."
-          },
-          {
-              "ar": "Ctrl+; بيحط تاريخ النهاردة كقيمة ثابتة، وCtrl+Shift+; الوقت.",
-              "en": "Ctrl+; inserts today's date as a fixed value, and Ctrl+Shift+; the time."
-          },
-          {
-              "ar": "Ctrl+D بيملا لتحت من الخلية اللي فوق.",
-              "en": "Ctrl+D fills down from the cell above."
-          },
-          {
-              "ar": "Ctrl+R بيملا لليمين من الخلية اللي على الشمال.",
-              "en": "Ctrl+R fills right from the cell to the left."
-          },
-          {
-              "ar": "Ctrl+E بيشغّل (التعبئة السريعة) اللي بتتعلم النمط من الأمثلة.",
-              "en": "Ctrl+E runs Flash Fill, which learns the pattern from your examples."
-          },
-          {
-              "ar": "Ctrl+T بيحول النطاق لجدول.",
-              "en": "Ctrl+T turns the range into a table."
-          },
-          {
-              "ar": "Ctrl+Shift+L بيشغّل أو يقفل الفلتر.",
-              "en": "Ctrl+Shift+L turns the filter on or off."
-          },
-          {
-              "ar": "Alt+السهم لتحت بيفتح قائمة الفلتر في عنوان العمود.",
-              "en": "Alt+Down opens the filter list on a column header."
-          },
-          {
-              "ar": "Alt+Enter بينزل سطر جديد جوه نفس الخلية.",
-              "en": "Alt+Enter starts a new line inside the same cell."
-          },
-          {
-              "ar": "Ctrl+Enter بيكتب نفس القيمة في كل الخلايا المحددة مرة واحدة.",
-              "en": "Ctrl+Enter enters the same value in every selected cell at once."
-          },
-          {
-              "ar": "Shift+F11 بيضيف شيت جديد.",
-              "en": "Shift+F11 adds a new sheet."
-          },
-          {
-              "ar": "Ctrl+PageDown وCtrl+PageUp بينقلوا بين الشيتات.",
-              "en": "Ctrl+PageDown and Ctrl+PageUp move between sheets."
-          },
-          {
-              "ar": "Ctrl+Shift+PageDown بيحدد أكتر من شيت مع بعض.",
-              "en": "Ctrl+Shift+PageDown selects more than one sheet together."
-          },
-          {
-              "ar": "F9 بيحسب كل المعادلات في الملف، وShift+F9 الشيت الحالي بس.",
-              "en": "F9 recalculates the whole workbook, and Shift+F9 only the current sheet."
-          },
-          {
-              "ar": "Ctrl+` بيظهر المعادلات بدل نتايجها، ونفس المفتاح بيرجّع النتايج.",
-              "en": "Ctrl+` shows formulas instead of results, and the same key brings the results back."
-          },
-          {
-              "ar": "Ctrl+' بينسخ المعادلة من الخلية اللي فوق زي ما هي.",
-              "en": "Ctrl+' copies the formula from the cell above as it is."
-          },
-          {
-              "ar": "Ctrl+Shift+\" بينسخ القيمة من الخلية اللي فوق.",
-              "en": "Ctrl+Shift+\" copies the value from the cell above."
-          },
-          {
-              "ar": "Ctrl+K بيحط رابط في الخلية.",
-              "en": "Ctrl+K inserts a link in the cell."
-          },
-          {
-              "ar": "Ctrl+9 بيخفي الصفوف المحددة، وCtrl+Shift+9 بيرجّعها.",
-              "en": "Ctrl+9 hides the selected rows, and Ctrl+Shift+9 unhides them."
-          },
-          {
-              "ar": "Ctrl+0 بيخفي الأعمدة المحددة، وCtrl+Shift+0 بيرجّعها لو الويندوز سامح.",
-              "en": "Ctrl+0 hides the selected columns, and Ctrl+Shift+0 unhides them where Windows allows it."
-          },
-          {
-              "ar": "Alt+; بيحدد الخلايا الظاهرة بس من غير المخفية.",
-              "en": "Alt+; selects only the visible cells, not the hidden ones."
-          },
-          {
-              "ar": "Ctrl+[ بينط للخلية اللي بتغذي المعادلة، وCtrl+] للخلايا اللي بتعتمد عليها.",
-              "en": "Ctrl+[ jumps to the cells a formula uses, and Ctrl+] to the cells that depend on it."
-          },
-          {
-              "ar": "Alt+F1 بيحط رسم بياني في نفس الشيت، وF11 في شيت لوحده.",
-              "en": "Alt+F1 inserts a chart in the same sheet, and F11 on its own sheet."
-          },
-          {
-              "ar": "Ctrl+Shift+$ بيحول لعملة بفاصلتين، وCtrl+Shift+% لنسبة مئوية من غير علامة الضرب.",
-              "en": "Ctrl+Shift+$ formats as currency with two decimals, and Ctrl+Shift+% as a percentage without typing the sign."
-          },
-          {
-              "ar": "Ctrl+Shift+~ بيرجّع التنسيق العام (General).",
-              "en": "Ctrl+Shift+~ returns the cell to General format."
-          },
-          {
-              "ar": "Alt+H+O+I بيظبط عرض العمود على قد المحتوى.",
-              "en": "Alt+H+O+I autofits the column width to its content."
-          },
-          {
-              "ar": "Alt+H+B+A بيحط حدود على الخلايا المحددة.",
-              "en": "Alt+H+B+A applies borders to the selected cells."
-          },
-          {
-              "ar": "Ctrl+Shift+F يفتح تنسيق الخط زي Ctrl+D في الوورد مش هنا؛ هنا Ctrl+1.",
-              "en": "There is no separate font dialog in Excel: Ctrl+1 opens Format Cells and the font tab lives there."
-          },
-          {
-              "ar": "Shift+Enter بينقل المؤشر لفوق، وTab لليمين، وEnter لتحت.",
-              "en": "Shift+Enter moves the cursor up, Tab to the right, and Enter down."
-          },
-          {
-              "ar": "Ctrl+Shift+Enter كان بيعمل معادلة صفيف، ودلوقتي Excel 365 بيعملها لوحده.",
-              "en": "Ctrl+Shift+Enter used to make an array formula; Excel 365 does it on its own."
-          },
-          {
-              "ar": "Esc بيلغي التعديل جوه الخلية ويرجّع القيمة القديمة.",
-              "en": "Esc cancels the edit inside a cell and restores the old value."
-          },
-          {
-              "ar": "Ctrl+Shift+U بيفتح أو يقفل شريط المعادلة الكبير.",
-              "en": "Ctrl+Shift+U expands or collapses the formula bar."
-          },
-          {
-              "ar": "Ctrl+F1 بيخفي أو يظهر الشريط العلوي.",
-              "en": "Ctrl+F1 hides or shows the ribbon."
-          },
-          {
-              "ar": "Alt+Space بيفتح قائمة النافذة، وCtrl+F4 بيقفل الملف.",
-              "en": "Alt+Space opens the window menu, and Ctrl+F4 closes the file."
-          },
-          {
-              "ar": "Ctrl+Shift+P بيغير حجم الخط من شاشة تنسيق الخلايا.",
-              "en": "Ctrl+Shift+P opens the font size box in Format Cells."
-          },
-          {
-              "ar": "F7 بيشغّل التدقيق الإملائي في الشيت.",
-              "en": "F7 runs the spelling check on the sheet."
-          },
-          {
-              "ar": "Ctrl+Shift+E بيفتح (تعبئة سريعة) من الشريط في النسخ الأقدم.",
-              "en": "Ctrl+Shift+E opens Flash Fill from the ribbon in older builds."
-          }
-      ],
-      "rules": [
-          {
-              "ar": "المرجع النسبي زي A1 بيتحرك لما تنسخ المعادلة، والمرجع المطلق زي $A$1 بيثبت.",
-              "en": "A relative reference such as A1 moves when the formula is copied; an absolute one such as $A$1 stays put."
-          },
-          {
-              "ar": "لو نسخت معادلة ونزلت نتايج غلط، أول حاجة تشوفها هي علامات $ في المرجع.",
-              "en": "If a copied formula gives wrong answers, the first thing to check is the $ signs in the reference."
-          },
-          {
-              "ar": "#REF! معناها إن المعادلة بتشاور على خلية أو شيت اتشال.",
-              "en": "#REF! means the formula points at a cell or sheet that was deleted."
-          },
-          {
-              "ar": "#DIV/0! معناها قسمة على صفر أو على خلية فاضية.",
-              "en": "#DIV/0! means division by zero or by an empty cell."
-          },
-          {
-              "ar": "#VALUE! معناها إن المعادلة مستنية رقم ووصلها نص.",
-              "en": "#VALUE! means the formula expected a number and got text."
-          },
-          {
-              "ar": "#N/A في VLOOKUP معناها إن القيمة مش موجودة في العمود الأول من الجدول.",
-              "en": "#N/A from VLOOKUP means the value is not in the first column of the table."
-          },
-          {
-              "ar": "VLOOKUP لازم آخر وسيط فيه FALSE أو 0 لو عايز مطابقة بالظبط.",
-              "en": "VLOOKUP needs FALSE or 0 as its last argument for an exact match."
-          },
-          {
-              "ar": "XLOOKUP بياخد نطاق البحث ونطاق النتيجة، ومش محتاج ترتيب، وبيشتغل شمال زي اليمين.",
-              "en": "XLOOKUP takes the search range and the result range, needs no sorting, and looks left as well as right."
-          },
-          {
-              "ar": "SUM بيجمع كل حاجة حتى المخفية، وSUBTOTAL بيجمع الظاهر بس.",
-              "en": "SUM adds everything including hidden rows, and SUBTOTAL adds only what is visible."
-          },
-          {
-              "ar": "COUNT بيعد الأرقام بس، وCOUNTA بيعد أي خلية فيها حاجة.",
-              "en": "COUNT counts numbers only, and COUNTA counts any cell that has something in it."
-          },
-          {
-              "ar": "IFERROR بيمسك أي خطأ ويعرض بدله قيمة تختارها.",
-              "en": "IFERROR catches any error and shows the value you choose instead."
-          },
-          {
-              "ar": "النص بيلزق على الشمال افتراضياً، والرقم على اليمين: لو رقمك على الشمال يبقى هو نص.",
-              "en": "Text aligns left by default and numbers right: a number sitting on the left is text."
-          },
-          {
-              "ar": "الفاصلة العليا قبل الرقم (') بتخلي الخلية نص حتى لو شبه الرقم.",
-              "en": "A leading apostrophe (') makes the cell text even when it looks like a number."
-          },
-          {
-              "ar": "التاريخ في Excel رقم، و Ctrl+; بيحط تاريخ ثابت مش معادلة.",
-              "en": "A date in Excel is a number, and Ctrl+; inserts a fixed date, not a formula."
-          },
-          {
-              "ar": "لو الخلية ظاهرة ##### يبقى العمود ضيق، مش إن القيمة غلط.",
-              "en": "If a cell shows ##### the column is too narrow; the value is not wrong."
-          },
-          {
-              "ar": "الخلايا المدمجة بتكسر الترتيب والفلتر والنسخ، والأفضل (توسيط عبر التحديد) بدالها.",
-              "en": "Merged cells break sorting, filtering and copying; Centre Across Selection is the safer choice."
-          },
-          {
-              "ar": "لو رتّبت جدول فيه معادلات، حوّله لجدول بـ Ctrl+T الأول عشان المعادلات تتحرك مع الصفوف.",
-              "en": "Before sorting a range that holds formulas, turn it into a table with Ctrl+T so the formulas move with their rows."
-          },
-          {
-              "ar": "تجميد الصفوف من (عرض) ثم (تجميد الأجزاء) بيثبت العناوين وانت بتنزل.",
-              "en": "Freeze Panes on the View tab keeps the headers in place while you scroll."
-          },
-          {
-              "ar": "(منطقة الطباعة) بتحدد اللي هيطلع في الورق، وبيفضل محفوظ مع الملف.",
-              "en": "Print Area sets what goes on paper and is saved with the file."
-          },
-          {
-              "ar": "معاينة فواصل الصفحات بتوريك الورق هيتقسم فين قبل الطباعة.",
-              "en": "Page Break Preview shows where the paper will split before you print."
-          },
-          {
-              "ar": "التنسيق الشرطي بيتنفذ بالترتيب، و(إيقاف إذا صح) بيوقف اللي بعده.",
-              "en": "Conditional formats apply in order, and Stop If True stops the rules below it."
-          },
-          {
-              "ar": "التحقق من البيانات (Data Validation) بيمنع إدخال غلط، والقائمة بتخلي الاختيار من قائمة.",
-              "en": "Data Validation blocks wrong entries, and the list type turns a cell into a drop-down."
-          },
-          {
-              "ar": "الجدول المحوري محتاج تحديث بعد أي تغيير في البيانات: (تحديث) أو Alt+F5.",
-              "en": "A pivot table needs a refresh after the data changes: Refresh, or Alt+F5."
-          },
-          {
-              "ar": "دمج الشيتات بمعادلة على الشيت التاني زي =Sheet2!A1.",
-              "en": "Reference another sheet with =Sheet2!A1."
-          },
-          {
-              "ar": "لو اسم الشيت فيه مسافة، حطه بين علامتي تنصيص: ='Sales 2026'!A1.",
-              "en": "If a sheet name has a space, wrap it in single quotes: ='Sales 2026'!A1."
-          },
-          {
-              "ar": "(لصق خاص) ثم (قيم) بيلزق النتيجة بدل المعادلة، وده اللي بيثبت الأرقام.",
-              "en": "Paste Special then Values pastes the result instead of the formula, which is how numbers get fixed."
-          },
-          {
-              "ar": "(لصق خاص) ثم (تخطي الفراغات) بيلزق من غير ما يمسح الخلايا اللي فيها حاجة.",
-              "en": "Paste Special then Skip Blanks pastes without overwriting cells that already have content."
-          },
-          {
-              "ar": "(لصق خاص) ثم (طرح) بيخصم الرقم اللي نسخته من الخلايا المحددة.",
-              "en": "Paste Special then Subtract takes the copied number away from the selected cells."
-          },
-          {
-              "ar": "Ctrl+Shift+L بيشغّل الفلتر، والفلتر مش بيمسح الصفوف المخفية، بيخفيها بس.",
-              "en": "Ctrl+Shift+L turns the filter on; filtering hides rows rather than deleting them."
-          },
-          {
-              "ar": "لو نسخت صفوف مفلترة ولزقتها، هتلزق المخفي كمان: استخدم Alt+; الأول.",
-              "en": "Copying filtered rows pastes the hidden ones too: select visible cells with Alt+; first."
-          },
-          {
-              "ar": "(إزالة التكرارات) في تبويب البيانات بتشيل الصفوف المكررة وتسيب أول واحد.",
-              "en": "Remove Duplicates on the Data tab drops repeated rows and keeps the first."
-          },
-          {
-              "ar": "(نسخ) و(لصق) بينقلوا التنسيق كمان؛ لو عايز القيمة بس استخدم لصق خاص.",
-              "en": "Copy and paste bring the formatting with them; use Paste Special for the value alone."
-          },
-          {
-              "ar": "المعادلة اللي فيها $ مش بتتغير لما تسحبها، وده الفرق بين جدول بيتحسب صح وجدول بيتحسب غلط.",
-              "en": "A formula with $ does not shift when dragged, which is the difference between a table that calculates and one that lies."
-          },
-          {
-              "ar": "الخلايا اللي فيها معادلة بتتحدث لوحدها، والقيم اللي كتبتها بإيدك لأ.",
-              "en": "Cells with formulas update by themselves; values you typed do not."
-          },
-          {
-              "ar": "لو الشيت بطيء، Ctrl+End بيوريك آخر خلية مستخدمة، وغالباً فيه صفوف فاضية بعيدة بتكبر الملف.",
-              "en": "If a sheet is slow, Ctrl+End shows the last used cell; distant empty rows are usually making the file big."
-          },
-          {
-              "ar": "(إزالة) ثم (مسح الكل) بيمسح الصف كله، لكن Delete بيمسح المحتوى ويسيب التنسيق.",
-              "en": "Delete removes the row entirely; pressing Delete clears the content and keeps the formatting."
-          },
-          {
-              "ar": "الصفوف المخفية بالفلتر مش بتتحسب في SUBTOTAL، وده اللي بيخلي الإجمالي صح.",
-              "en": "Rows hidden by a filter are left out of SUBTOTAL, which is what makes the total honest."
-          },
-          {
-              "ar": "(تجميد) الصف الأول بس أسهل من تجميد الأعمدة كمان لو بتشتغل على جدول طويل.",
-              "en": "Freezing only the top row is simpler than freezing columns too when you work down a long table."
-          },
-          {
-              "ar": "لو حابب تحسب نسبة من إجمالي، اقسم على خلية ثابتة بـ $ قبلها.",
-              "en": "To work out a share of a total, divide by a fixed cell with $ in front of it."
-          },
-          {
-              "ar": "الدالة TODAY() بتتحدث كل يوم، و Ctrl+; بتثبت تاريخ النهاردة للأبد.",
-              "en": "TODAY() updates every day, and Ctrl+; fixes today's date for good."
-          },
-          {
-              "ar": "دالة TEXT بتخلي الرقم يظهر بالشكل اللي عايزه، زي TEXT(A1,\"0.00\").",
-              "en": "The TEXT function formats a number the way you want, as in TEXT(A1,\"0.00\")."
-          },
-          {
-              "ar": "دمج النصوص بـ & أو CONCAT، والمسافة بينهم بتتكتب \" \".",
-              "en": "Join text with & or CONCAT, and put the space in quotes: \" \"."
-          },
-          {
-              "ar": "LEFT وRIGHT وMID بياخدوا جزء من النص، وLEN بيعد حروفه.",
-              "en": "LEFT, RIGHT and MID take part of a text, and LEN counts its characters."
-          },
-          {
-              "ar": "TRIM بيشيل المسافات الزيادة، وده أول حل لما VLOOKUP مابيلاقيش حاجة موجودة.",
-              "en": "TRIM removes extra spaces, and it is the first fix when VLOOKUP cannot find a value that is there."
-          },
-          {
-              "ar": "لو المعادلة طويلة، (تقييم المعادلة) من تبويب المعادلات بيوريك كل خطوة.",
-              "en": "For a long formula, Evaluate Formula on the Formulas tab walks through it step by step."
-          },
-          {
-              "ar": "الأخطاء الخضراء في الزاوية معناها إن Excel شايف حاجة غريبة، مش بالضرورة خطأ.",
-              "en": "The little green triangles mean Excel noticed something odd, not necessarily a mistake."
-          },
-          {
-              "ar": "(تنسيق كجدول) بيخلي المدى يتمدد لوحده لما تضيف صف جديد.",
-              "en": "Format as Table makes the range grow by itself when you add a row."
-          },
-          {
-              "ar": "اسم النطاق من (مدير الأسماء) بيخلي المعادلة تقرا أسهل: =SUM(Sales).",
-              "en": "A named range from Name Manager makes formulas readable: =SUM(Sales)."
-          },
-          {
-              "ar": "الحماية بكلمة سر من (مراجعة) ثم (حماية الورقة) بتمنع التعديل مش الفتح.",
-              "en": "Protect Sheet on the Review tab stops edits, not opening the file."
-          },
-          {
-              "ar": "(حماية المصنف) بكلمة سر هي اللي بتمنع الفتح، ولو نسيتها مش هتفتح.",
-              "en": "Encrypt with Password is what stops the file opening, and if you forget it the file does not open."
-          },
-          {
-              "ar": "لو الأرقام ظهرت كنص بعد الاستيراد، استخدم (بيانات) ثم (نص إلى أعمدة) واختار العام.",
-              "en": "If imported numbers arrive as text, use Data then Text to Columns and choose General."
-          },
-          {
-              "ar": "(إزالة التكرارات) مش بتحافظ على ترتيبك الأصلي لو فيه أعمدة كتير، فخد نسخة قبلها.",
-              "en": "Remove Duplicates can leave a surprising order with many columns, so keep a copy first."
-          },
-          {
-              "ar": "(تجميع) في تبويب البيانات بيجمع الصفوف المتشابهة ويحسب مجموع أو متوسط لكل مجموعة.",
-              "en": "Subtotal on the Data tab groups similar rows and totals or averages each group."
-          },
-          {
-              "ar": "(إزالة الصفوف الفاضية) أسرع بـ (بحث) عن فراغ ثم تحديد الكل ثم حذف الصفوف.",
-              "en": "Deleting blank rows is quicker with Find for a blank, then delete the found rows."
-          }
-      ],
-    functions: [
-          {
-                "ar": "SUM بيجمع نطاق، وSUMIF بيجمع بشرط واحد، وSUMIFS بأكتر من شرط.",
-                "en": "SUM adds a range, SUMIF adds with one condition, and SUMIFS with several."
-          },
-          {
-                "ar": "COUNTIF بيعد بشرط، وCOUNTIFS بأكتر من شرط.",
-                "en": "COUNTIF counts with a condition, and COUNTIFS with several."
-          },
-          {
-                "ar": "AVERAGE بيحسب المتوسط، وAVERAGEIF للمتوسط بشرط.",
-                "en": "AVERAGE gives the mean, and AVERAGEIF the mean under a condition."
-          },
-          {
-                "ar": "MAX وMIN بيجيبوا أكبر وأصغر قيمة في نطاق.",
-                "en": "MAX and MIN give the largest and smallest value in a range."
-          },
-          {
-                "ar": "LARGE وSMALL بيجيبوا التاني أو التالت أكبر، زي LARGE(A1:A9,2).",
-                "en": "LARGE and SMALL give the second or third largest, as in LARGE(A1:A9,2)."
-          },
-          {
-                "ar": "ROUND بيقرّب لعدد خانات، وROUNDUP لفوق، وROUNDDOWN لتحت.",
-                "en": "ROUND rounds to a number of digits, ROUNDUP always up, ROUNDDOWN always down."
-          },
-          {
-                "ar": "INT بياخد الجزء الصحيح، وMOD بيجيب الباقي بعد القسمة.",
-                "en": "INT takes the whole part, and MOD gives the remainder after division."
-          },
-          {
-                "ar": "ABS بيشيل الإشارة السالبة، وده مفيد في فروق الميزانية.",
-                "en": "ABS drops the minus sign, which is useful for budget differences."
-          },
-          {
-                "ar": "IF بيرجّع قيمة لو الشرط صح وقيمة تانية لو غلط.",
-                "en": "IF returns one value when the condition is true and another when it is false."
-          },
-          {
-                "ar": "IFS بيختبر شروط كتير بالترتيب من غير ما تحط IF جوه IF.",
-                "en": "IFS tests several conditions in order without nesting IF inside IF."
-          },
-          {
-                "ar": "AND بيرجّع صح بس لو كل الشروط صح، وOR لو واحد منها صح.",
-                "en": "AND is true only when every condition is true, and OR when any one is."
-          },
-          {
-                "ar": "NOT بيقلب الشرط: NOT(A1>5) صح لو A1 أصغر من أو يساوي 5.",
-                "en": "NOT flips a condition: NOT(A1>5) is true when A1 is 5 or less."
-          },
-          {
-                "ar": "SWITCH بيقارن قيمة واحدة بمجموعة اختيارات ويرجّع المقابل.",
-                "en": "SWITCH compares one value against a set of choices and returns the match."
-          },
-          {
-                "ar": "VLOOKUP بيدور في أول عمود ويرجّع من عمود على اليمين برقمه.",
-                "en": "VLOOKUP searches the first column and returns from a column to the right by number."
-          },
-          {
-                "ar": "HLOOKUP نفس الفكرة لكن في صف بدل عمود.",
-                "en": "HLOOKUP does the same across a row instead of down a column."
-          },
-          {
-                "ar": "INDEX وMATCH مع بعض بيدوروا في أي اتجاه، وده أقوى من VLOOKUP.",
-                "en": "INDEX and MATCH together look in any direction, which is stronger than VLOOKUP."
-          },
-          {
-                "ar": "XLOOKUP بياخد (نطاق البحث، نطاق النتيجة، القيمة لو مش موجودة).",
-                "en": "XLOOKUP takes the search range, the result range, and the value when nothing is found."
-          },
-          {
-                "ar": "CONCAT وTEXTJOIN بيجمعوا نصوص، وTEXTJOIN بيحط فاصل بينهم ويتجاهل الفراغ.",
-                "en": "CONCAT and TEXTJOIN join text, and TEXTJOIN adds a separator and skips blanks."
-          },
-          {
-                "ar": "LEFT وRIGHT وMID وFIND وSEARCH بيقسّموا النص ويستخرجوا منه.",
-                "en": "LEFT, RIGHT, MID, FIND and SEARCH split and extract text."
-          },
-          {
-                "ar": "SUBSTITUTE بيبدل نص بنص، وREPLACE بيبدل بالموقع.",
-                "en": "SUBSTITUTE swaps one text for another, and REPLACE swaps by position."
-          },
-          {
-                "ar": "UPPER وLOWER وPROPER بيغيروا حالة الحروف.",
-                "en": "UPPER, LOWER and PROPER change letter case."
-          },
-          {
-                "ar": "VALUE بيحوّل النص اللي شكله رقم إلى رقم حقيقي.",
-                "en": "VALUE turns text that looks like a number into a real number."
-          },
-          {
-                "ar": "TEXT بيحوّل الرقم لنص بتنسيق تختاره.",
-                "en": "TEXT turns a number into text in the format you choose."
-          },
-          {
-                "ar": "DATE وYEAR وMONTH وDAY بيبنوا ويتعاملوا مع التواريخ.",
-                "en": "DATE, YEAR, MONTH and DAY build and read dates."
-          },
-          {
-                "ar": "TODAY وNOW بيتحدثوا لوحدهم، و Ctrl+; بيثبت التاريخ.",
-                "en": "TODAY and NOW update by themselves; Ctrl+; fixes the date."
-          },
-          {
-                "ar": "EOMONTH بيجيب آخر يوم في الشهر، ومفيد في حساب المدد.",
-                "en": "EOMONTH gives the last day of a month, which is useful for periods."
-          },
-          {
-                "ar": "NETWORKDAYS بيعد أيام العمل بين تاريخين حسب إعداد نهاية الأسبوع.",
-                "en": "NETWORKDAYS counts working days between two dates using the weekend your settings define."
-          },
-          {
-                "ar": "WORKDAY بيحسب تاريخ بعد عدد أيام عمل.",
-                "en": "WORKDAY works out a date a number of working days ahead."
-          },
-          {
-                "ar": "DATEDIF بيحسب الفرق بين تاريخين بالسنين أو الشهور أو الأيام.",
-                "en": "DATEDIF gives the difference between two dates in years, months or days."
-          },
-          {
-                "ar": "ISBLANK وISNUMBER وISTEXT بيختبروا نوع الخلية قبل ما تعمل عليها حساب.",
-                "en": "ISBLANK, ISNUMBER and ISTEXT test a cell's type before you calculate on it."
-          },
-          {
-                "ar": "ISERROR وISNA بيختبروا الخطأ، وIFERROR بيمسكه ويعرض بديل.",
-                "en": "ISERROR and ISNA test for an error, and IFERROR catches it and shows a fallback."
-          },
-          {
-                "ar": "NA() بيحط #N/A بنفسك، وده بيفيد في الرسوم اللي بتتجاهل الأخطاء.",
-                "en": "NA() inserts #N/A deliberately, which charts can be told to ignore."
-          },
-          {
-                "ar": "ROW وCOLUMN بيرجّعوا رقم الصف والعمود، ومفيدين في الترقيم التلقائي.",
-                "en": "ROW and COLUMN return the row and column number, useful for automatic numbering."
-          },
-          {
-                "ar": "ROWS وCOLUMNS بيعدوا عدد الصفوف والأعمدة في نطاق.",
-                "en": "ROWS and COLUMNS count the rows and columns in a range."
-          },
-          {
-                "ar": "OFFSET بيبني نطاق متحرك من نقطة بداية.",
-                "en": "OFFSET builds a moving range from a starting point."
-          },
-          {
-                "ar": "INDIRECT بيبني مرجع من نص، زي INDIRECT(\"A\"&B1).",
-                "en": "INDIRECT builds a reference from text, as in INDIRECT(\"A\"&B1)."
-          },
-          {
-                "ar": "SUMPRODUCT بيضرب صف في صف ويجمع، وبيشتغل كشرط من غير صفيف.",
-                "en": "SUMPRODUCT multiplies row by row and adds, and works as a condition without arrays."
-          },
-          {
-                "ar": "AGGREGATE بيحسب ويتجاهل الأخطاء أو الصفوف المخفية حسب الاختيار.",
-                "en": "AGGREGATE calculates while ignoring errors or hidden rows, by the option you pick."
-          },
-          {
-                "ar": "SEQUENCE بيولّد سلسلة أرقام في نطاق، زي SEQUENCE(10).",
-                "en": "SEQUENCE generates a run of numbers in a range, as in SEQUENCE(10)."
-          },
-          {
-                "ar": "UNIQUE بيشيل التكرار ويرجّع القيم الفريدة.",
-                "en": "UNIQUE drops duplicates and returns the distinct values."
-          },
-          {
-                "ar": "SORT وSORTBY بيرتبوا نطاق أو نتيجة معادلة.",
-                "en": "SORT and SORTBY order a range or a formula's result."
-          },
-          {
-                "ar": "FILTER بيرجّع الصفوف اللي تحقق شرط، زي FILTER(A2:B9,B2:B9>100).",
-                "en": "FILTER returns the rows that meet a condition, as in FILTER(A2:B9,B2:B9>100)."
-          },
-          {
-                "ar": "LET بيدي اسم لقيمة جوه المعادلة عشان متكررهاش.",
-                "en": "LET names a value inside a formula so you do not repeat it."
-          },
-          {
-                "ar": "LAMBDA بيخليك تعمل دالة خاصة بيك من غير ماكرو.",
-                "en": "LAMBDA lets you make your own function without a macro."
-          },
-          {
-                "ar": "(تقييم المعادلة) بيوريك كل خطوة في المعادلة الطويلة.",
-                "en": "Evaluate Formula shows every step of a long formula."
-          },
-          {
-                "ar": "F4 جوه المعادلة بيلف بين أنواع المرجع، وده أسرع من كتابة $ بإيدك.",
-                "en": "F4 inside a formula cycles the reference type, faster than typing $ by hand."
-          },
-          {
-                "ar": "المعادلة بتقدر تشاور على خلية في شيت تاني بـ ='اسم الشيت'!A1.",
-                "en": "A formula can reach another sheet with ='Sheet name'!A1."
-          },
-          {
-                "ar": "(تسمية النطاق) بتحول A1:A100 لاسم زي Sales وتخلي المعادلة مفهومة.",
-                "en": "Naming a range turns A1:A100 into something like Sales and makes formulas readable."
-          },
-          {
-                "ar": "(مدير الأسماء) بيوريك كل الأسماء، ولو اسم اتكرر Excel بيعترض.",
-                "en": "Name Manager lists every name, and Excel refuses a duplicate."
-          },
-          {
-                "ar": "(تدقيق المعادلات) بيرسم أسهم من الخلية للخلايا اللي بتغذيها.",
-                "en": "Trace Precedents draws arrows from a cell to the cells that feed it."
-          },
-          {
-                "ar": "(إظهار المعادلات) بـ Ctrl+` مفيد للمراجعة قبل التسليم.",
-                "en": "Show Formulas with Ctrl+` is useful for a review before handover."
-          },
-          {
-                "ar": "(نافذة مراقبة) بتتابع قيمة خلية وانت شغال في مكان تاني.",
-                "en": "The Watch Window follows a cell's value while you work elsewhere."
-          },
-          {
-                "ar": "(تجميد الأجزاء) بيثبت الصفوف والأعمدة اللي فوق وشمال المؤشر.",
-                "en": "Freeze Panes keeps the rows above and columns left of the cursor in view."
-          },
-          {
-                "ar": "(تنسيق شرطي) ثم (أشرطة البيانات) بيوري الأرقام كأشرطة جوه الخلية.",
-                "en": "Conditional Formatting then Data Bars draws the number as a bar inside the cell."
-          },
-          {
-                "ar": "(قواعد تمييز الخلايا) بتميز الأرقام الكبيرة أو الصغيرة بلون.",
-                "en": "Highlight Cell Rules colour the large or small numbers."
-          },
-          {
-                "ar": "(مقياس الألوان) بيتدرج من لون للون حسب القيمة.",
-                "en": "Color Scales grade from one colour to another by value."
-          },
-          {
-                "ar": "(مسح القواعد) بيمسح التنسيق الشرطي من النطاق المحدد بس.",
-                "en": "Clear Rules removes conditional formatting from the selection only."
-          },
-          {
-                "ar": "(الجدول المحوري) ثم (حقل القيم) بيسمح بالجمع أو المتوسط أو العد.",
-                "en": "In a pivot table, Value Field Settings switch between sum, average and count."
-          },
-          {
-                "ar": "(تجميع التواريخ) في المحوري بيجمع بالشهر أو الربع بدل اليوم.",
-                "en": "Grouping dates in a pivot table groups by month or quarter instead of day."
-          },
-          {
-                "ar": "(شريحة) في المحوري بتخلي الفلتر أزرار جاهزة.",
-                "en": "A slicer in a pivot table turns filtering into buttons."
-          },
-          {
-                "ar": "(تحديث) بـ Alt+F5 بعد أي تغيير في البيانات، وإلا الأرقام قديمة.",
-                "en": "Refresh with Alt+F5 after the data changes, or the numbers are stale."
-          },
-          {
-                "ar": "(رسم بياني) ثم (تغيير نوع الرسم) بيختار الأفضل: خط للزمن وأعمدة للمقارنة.",
-                "en": "Change Chart Type picks what fits: a line for time, columns for comparison."
-          },
-          {
-                "ar": "(محور ثانوي) بيفيد لما القيم مختلفة في الحجم جداً.",
-                "en": "A secondary axis helps when the values differ hugely in size."
-          },
-          {
-                "ar": "(خط الاتجاه) بيوري الاتجاه العام، و(معادلة) بتطلع المعادلة على الرسم.",
-                "en": "A trendline shows the direction, and Display Equation puts the formula on the chart."
-          },
-          {
-                "ar": "(رسم مصغر) في خلية واحدة بيوري اتجاه الأرقام في سطر.",
-                "en": "A sparkline in a single cell shows the trend across a row."
-          },
-          {
-                "ar": "(طباعة) ثم (تكرار العناوين) بيخلي العنوان يطلع في كل صفحة.",
-                "en": "Print Titles repeats the header row on every printed page."
-          },
-          {
-                "ar": "(تحجيم) ثم (ملاءمة كل الأعمدة في صفحة) بيمنع تقسيم الجدول.",
-                "en": "Fit All Columns on One Page stops a table being split across pages."
-          },
-          {
-                "ar": "(تصدير) ثم (PDF) بيثبت الشكل زي ما هو.",
-                "en": "Export to PDF fixes the layout as it stands."
-          },
-          {
-                "ar": "(حماية الورقة) بتمنع التعديل مع السماح بالفرز والفلتر لو اخترت.",
-                "en": "Protect Sheet blocks edits and can still allow sorting and filtering if you tick them."
-          },
-          {
-                "ar": "(قفل الخلايا) ثم (حماية الورقة) هو اللي بيمنع التعديل فعلاً.",
-                "en": "Locked cells plus Protect Sheet is what stops edits; the lock alone does nothing."
-          },
-          {
-                "ar": "(إخفاء المعادلات) في (حماية) بيمنع حد يشوف المعادلة.",
-                "en": "Hide Formulas under Protection stops anyone reading the formula."
-          },
-          {
-                "ar": "(التحقق من البيانات) ثم (قائمة) بيمنع كتابة اسم غلط في عمود.",
-                "en": "Data Validation then List stops a wrong name being typed into a column."
-          },
-          {
-                "ar": "(تجميع) ثم (إجمالي فرعي) بيعمل مجموع لكل مجموعة ويسيب التفاصيل.",
-                "en": "Subtotal totals each group and leaves the detail rows."
-          },
-          {
-                "ar": "(إزالة التكرارات) بتسيب أول ظهور وتحذف الباقي، فخد نسخة الأول.",
-                "en": "Remove Duplicates keeps the first appearance and deletes the rest, so keep a copy first."
-          },
-          {
-                "ar": "(نص إلى أعمدة) بيفصل الاسم الكامل لاسمين لو فيه مسافة.",
-                "en": "Text to Columns splits a full name into two at the space."
-          },
-          {
-                "ar": "(الخلايا الفارغة) في المحوري بتظهر كـ (فارغ)، و(الخيارات) بتسميها.",
-                "en": "Blank cells show as (blank) in a pivot table, and Options lets you name them."
-          },
-          {
-                "ar": "(الفلاتر) بتتخزن مع الجدول، فلو مشارك الملف حد تاني بيشوفها.",
-                "en": "Filters are saved with the file, so anyone opening it sees them."
-          },
-          {
-                "ar": "(الماكرو) بيتخزن في ملف xlsm، والملف xlsx بيمسحه.",
-                "en": "A macro lives in an xlsm file; saving as xlsx removes it."
-          },
-          {
-                "ar": "(تسجيل ماكرو) من (عرض) ثم (وحدات الماكرو) بيسجل خطواتك مرة واحدة.",
-                "en": "Record Macro on the View tab records your steps once."
-          },
-          {
-                "ar": "(Power Query) في (بيانات) بيسحب من ملف أو موقع ويحدّث بضغطة.",
-                "en": "Power Query on the Data tab pulls from a file or a site and refreshes in one click."
-          },
-          {
-                "ar": "(استيراد CSV) عن طريق (بيانات) ثم (من نص/CSV) بيخليك تحدد الفاصل.",
-                "en": "Import a CSV through Data then From Text/CSV, which lets you set the separator."
-          },
-          {
-                "ar": "(الفاصلة) في CSV ممكن تكون فاصلة منقوطة حسب إعداد الجهاز.",
-                "en": "A CSV separator may be a semicolon depending on the machine's settings."
-          },
-          {
-                "ar": "(الأرقام العربية) ممكن تتقرا كنص لو الجهاز بإعداد مختلف، و VALUE بيحلها.",
-                "en": "Arabic-Indic digits can arrive as text on a differently configured machine; VALUE fixes it."
-          },
-          {
-                "ar": "(حماية الملف) بكلمة سر من (ملف) ثم (معلومات) بتمنع الفتح.",
-                "en": "Password protection from File then Info stops the file opening."
-          },
-          {
-                "ar": "(المشاركة) في OneDrive بتخلي كذا واحد يشتغل في نفس الوقت.",
-                "en": "Co-authoring in OneDrive lets several people work at once."
-          },
-          {
-                "ar": "(نسخة احتياطية) قبل أي ترتيب كبير: نسخة الملف أسرع من التراجع.",
-                "en": "Before a big sort, copy the file: a copy is faster than undo."
-          },
-          {
-                "ar": "(تراجع) مش بينفع بعد إغلاق الملف، فالحفظ المتكرر هو الحماية الحقيقية.",
-                "en": "Undo does not survive closing the file, so saving often is the real protection."
-          }
-    ],
-    work: [
-          {
-                "ar": "(الجدول) بيتحول لجدول محوري بضغطة من (إدراج) ثم (الجدول المحوري).",
-                "en": "A range becomes a pivot table from Insert then PivotTable."
-          },
-          {
-                "ar": "(الجدول المحوري) بيحتاج عناوين أعمدة واضحة عشان الحقول تظهر بأسمائها.",
-                "en": "A pivot table needs clear column headers so the fields show with their names."
-          },
-          {
-                "ar": "(مناطق) في المحوري بتخلي التخطيط يتغير بالسحب بين المناطق.",
-                "en": "Areas in a pivot table let the layout change by dragging between them."
-          },
-          {
-                "ar": "(تخطيط التقرير) في المحوري بيخلي الحقول تبان فوق بعض زي التقرير.",
-                "en": "Report Layout stacks the fields like a report."
-          },
-          {
-                "ar": "(إظهار العناصر بدون بيانات) بيفيد في مراجعة الفئات الفاضية.",
-                "en": "Show Items With No Data helps when reviewing empty categories."
-          },
-          {
-                "ar": "(تجميع) في المحوري بيجمع الأرقام لفئات، زي الشهور لفصول.",
-                "en": "Grouping in a pivot table rolls numbers up into categories, such as months into quarters."
-          },
-          {
-                "ar": "(حقل محسوب) في المحوري بيعمل حساب من الحقول الموجودة.",
-                "en": "A calculated field makes a new measure from existing fields."
-          },
-          {
-                "ar": "(عنصر محسوب) بيحسب على مستوى العناصر جوه حقل واحد.",
-                "en": "A calculated item works within the items of one field."
-          },
-          {
-                "ar": "(تحديث عند الفتح) في خيارات المحوري بيمنع الأرقام القديمة.",
-                "en": "Refresh on open in pivot options stops stale numbers."
-          },
-          {
-                "ar": "(الجدول المحوري) مش بياخد تنسيق الخلايا الأصلي، وبيتنسق من (تصميم).",
-                "en": "A pivot table does not inherit the source formatting; style it from Design."
-          },
-          {
-                "ar": "(مخطط محوري) بيتحدث مع المحوري لما تحدّثه.",
-                "en": "A pivot chart updates when the pivot table refreshes."
-          },
-          {
-                "ar": "(نسخ المحوري كقيم) بيمنع حد من تحديثه بالغلط.",
-                "en": "Copying a pivot table as values stops anyone refreshing it by accident."
-          },
-          {
-                "ar": "(تصفية المحوري) بأكتر من حقل بتضيّق النتيجة.",
-                "en": "Filtering a pivot table on several fields narrows the result."
-          },
-          {
-                "ar": "(الشرائح) و(الجدول الزمني) بيتحطوا من (تحليل المحوري).",
-                "en": "Slicers and Timelines are added from PivotTable Analyze."
-          },
-          {
-                "ar": "(الفرز) في المحوري من سهم الحقل، وممكن بالمجموع مش بالاسم.",
-                "en": "Sorting in a pivot table is from the field arrow, by total as well as by name."
-          },
-          {
-                "ar": "(الفلاتر) في المحوري بتتشال من (تحليل) ثم (مسح الفلاتر).",
-                "en": "Clear Filters in PivotTable Analyze removes every filter."
-          },
-          {
-                "ar": "(الجدول المحوري) بيشتغل أسرع لو المصدر جدول مش نطاق عادي.",
-                "en": "A pivot table works better on a table than on a plain range."
-          },
-          {
-                "ar": "(إضافة عمود) في المصدر بيحتاج تحديث المصدر في المحوري.",
-                "en": "A new column in the source needs the pivot's data source refreshed."
-          },
-          {
-                "ar": "(الخلايا الفارغة) في المحوري بتتعامل معاها بـ (خيارات) ثم (تخطيط وشكل).",
-                "en": "Blank cells in a pivot table are handled in Options then Layout and Format."
-          },
-          {
-                "ar": "(التنسيق الشرطي) بيشتغل على المحوري زي أي نطاق.",
-                "en": "Conditional formatting works on a pivot table like any range."
-          },
-          {
-                "ar": "(الرسم البياني) بيتظبط من (تصميم الرسم) و(تنسيق الرسم).",
-                "en": "A chart is styled from Chart Design and Format Chart."
-          },
-          {
-                "ar": "(إضافة عنوان) للرسم من (إضافة عنصر رسم) ثم (عنوان).",
-                "en": "Add a chart title from Chart Elements then Title."
-          },
-          {
-                "ar": "(تسميات البيانات) بتبان فوق الأعمدة، وممكن تتظبط بالخط والحجم.",
-                "en": "Data labels sit above the columns and can be set in font and size."
-          },
-          {
-                "ar": "(محور) بيتظبط من (تنسيق المحور) وبيتغير الحد الأدنى والأقصى.",
-                "en": "An axis is set in Format Axis, where the minimum and maximum change."
-          },
-          {
-                "ar": "(شبكة) الرسم بتتشال من (إضافة عنصر رسم) ثم (خطوط الشبكة).",
-                "en": "Gridlines are removed from Chart Elements."
-          },
-          {
-                "ar": "(نوع الرسم) الدائري للمقارنة بنسبة، والأعمدة للمقارنة بالقيمة.",
-                "en": "A pie suits shares, columns suit comparison by value."
-          },
-          {
-                "ar": "(رسم دائري) بأكتر من ست شرائح بيبقى مش مقروء، استخدم أعمدة.",
-                "en": "A pie with more than six slices stops being readable; use columns."
-          },
-          {
-                "ar": "(الرسم) بيتحفظ كصورة من (حفظ كصورة) بعد ما تحدد الرسم.",
-                "en": "A chart is saved as a picture with Save as Picture."
-          },
-          {
-                "ar": "(رسم مصغر) في خلية واحدة من (إدراج) ثم (رسم مصغر).",
-                "en": "A sparkline goes in one cell from Insert then Sparklines."
-          },
-          {
-                "ar": "(خريطة) من (إدراج) ثم (خرائط) لو البيانات فيها دول أو مدن.",
-                "en": "A map comes from Insert then Maps when the data holds countries or cities."
-          },
-          {
-                "ar": "(الأشكال) في Excel بتتظبط من (تنسيق الشكل) زي أي برنامج.",
-                "en": "Shapes in Excel are styled from Shape Format like anywhere else."
-          },
-          {
-                "ar": "(مربع نص) بيغطي على الأرقام، فخليه بعيد عن الجدول.",
-                "en": "A text box covers the numbers, so keep it away from the table."
-          },
-          {
-                "ar": "(التجميد) بيتطبق على الشيت الحالي بس، وكل شيت بيتظبط لوحده.",
-                "en": "Freezing applies to the current sheet only; each sheet is set separately."
-          },
-          {
-                "ar": "(إخفاء الشيت) من (الشيت) ثم (إخفاء)، وإظهاره من (إظهار).",
-                "en": "Hide a sheet from the Sheet menu, and unhide it from Unhide."
-          },
-          {
-                "ar": "(حماية الشيت) بكلمة سر بتمنع التعديل، و(حماية المصنف) بتمنع إضافة شيتات.",
-                "en": "Protect Sheet with a password blocks edits; Protect Workbook blocks adding sheets."
-          },
-          {
-                "ar": "(حماية المصنف) من (مراجعة) ثم (حماية المصنف).",
-                "en": "Protect Workbook is on the Review tab."
-          },
-          {
-                "ar": "(الخلية المقفولة) بتتقفل افتراضياً، وفك القفل من (تنسيق الخلايا) ثم (حماية).",
-                "en": "Cells are locked by default; unlock from Format Cells then Protection."
-          },
-          {
-                "ar": "(إخفاء الصيغ) مع حماية الورقة بيمنع حد يشوف المعادلة.",
-                "en": "Hiding formulas with sheet protection stops anyone reading them."
-          },
-          {
-                "ar": "(التحقق من البيانات) بيمنع الأرقام اللي برة النطاق، زي الرواتب السالبة.",
-                "en": "Data Validation blocks numbers outside a range, such as negative salaries."
-          },
-          {
-                "ar": "(رسالة الإدخال) في التحقق بتشرح المطلوب قبل الكتابة.",
-                "en": "An input message in validation explains what is wanted before typing."
-          },
-          {
-                "ar": "(تنبيه الخطأ) في التحقق بيحدد لو المنع صارم أو تحذير بس.",
-                "en": "The error alert in validation decides whether the block is strict or only a warning."
-          },
-          {
-                "ar": "(التنسيق الشرطي) بـ (معادلة) بيميز صف كامل بشرط في خلية واحدة.",
-                "en": "A formula rule can highlight a whole row from a condition in one cell."
-          },
-          {
-                "ar": "(المراجع النسبية) في التنسيق الشرطي بتتظبط لو التنسيق على صفوف كتير.",
-                "en": "Relative references in conditional formatting need care when applied to many rows."
-          },
-          {
-                "ar": "(قواعد التنسيق) بتتظبط من (إدارة القواعد) بالترتيب.",
-                "en": "Rules are ordered in Manage Rules."
-          },
-          {
-                "ar": "(أيقونات التنسيق) بتوري الحالة بأيقونة بدل لون.",
-                "en": "Icon sets show status with an icon instead of a colour."
-          },
-          {
-                "ar": "(طباعة منطقة) بتتظبط من (تخطيط الصفحة) ثم (منطقة الطباعة).",
-                "en": "Print Area is set on Page Layout."
-          },
-          {
-                "ar": "(فواصل الصفحات) بتتظبط من (تخطيط الصفحة) ثم (فواصل).",
-                "en": "Page breaks are set on Page Layout then Breaks."
-          },
-          {
-                "ar": "(العناوين) في الطباعة بتتكرر من (تخطيط الصفحة) ثم (طباعة العناوين).",
-                "en": "Print Titles repeats the headers, from Page Layout."
-          },
-          {
-                "ar": "(الترويسة) في الطباعة من (تخطيط الصفحة) ثم (طباعة العناوين) ثم (ترويسة/تذييل).",
-                "en": "The printed header comes from Page Layout then Print Titles."
-          },
-          {
-                "ar": "(المقياس) بيصغّر الطباعة عشان الجدول يدخل في صفحة.",
-                "en": "Scale shrinks the print so the table fits a page."
-          },
-          {
-                "ar": "(توسيط أفقي) في إعداد الصفحة بيمنع الجدول من إنه يبقى في جنب.",
-                "en": "Centre horizontally in Page Setup stops the table sitting to one side."
-          },
-          {
-                "ar": "(الحماية) من الطباعة بتتفعل من (إعداد الصفحة) ثم (ورقة).",
-                "en": "Print options are on Page Setup then Sheet."
-          },
-          {
-                "ar": "(الارتباط) بين الملفات بيتكسر لو الملف التاني اتنقل، وده سبب شائع للأرقام الغلط.",
-                "en": "Links between files break when the other file moves, a common cause of wrong numbers."
-          },
-          {
-                "ar": "(تحديث الارتباطات) بيتسأل عند الفتح، ولو قلت لا الأرقام تفضل قديمة.",
-                "en": "Excel asks about updating links on open; saying no leaves the numbers stale."
-          },
-          {
-                "ar": "(المصنف المشترك) بيسمح بكذا واحد، بس بيقلل الميزات.",
-                "en": "A shared workbook allows several editors but removes features."
-          },
-          {
-                "ar": "(التعاون) في OneDrive أفضل من المشاركة القديمة.",
-                "en": "Co-authoring in OneDrive is better than the old shared workbook."
-          },
-          {
-                "ar": "(مراجعة التغييرات) في OneDrive بتبان بالاسم والوقت.",
-                "en": "Changes in OneDrive show with the name and the time."
-          },
-          {
-                "ar": "(التعليقات) في Excel بتتحول لملاحظات، و(المحادثات) بتبقى في الخيط.",
-                "en": "Comments became notes in Excel, and threads hold the discussion."
-          },
-          {
-                "ar": "(التعليق) على خلية معينة بيفيد في المراجعة قبل التسليم.",
-                "en": "A comment on a cell is useful when reviewing before handover."
-          },
-          {
-                "ar": "(التحقق من الصيغ) بـ (تقييم المعادلة) بيمشي خطوة خطوة.",
-                "en": "Evaluate Formula walks a formula step by step."
-          },
-          {
-                "ar": "(الأخطاء) بتبان بمثلث أخضر، و(خيارات الأخطاء) بتشرحها.",
-                "en": "Errors show as a green triangle, and the options explain them."
-          },
-          {
-                "ar": "(تجاهل الخطأ) ممكن، بس الأفضل تفهمه الأول.",
-                "en": "Ignoring an error is possible, but understanding it comes first."
-          },
-          {
-                "ar": "(تحويل الأرقام) من نص لرقم بـ VALUE أو بـ (نص إلى أعمدة).",
-                "en": "Text numbers become real numbers with VALUE or Text to Columns."
-          },
-          {
-                "ar": "(الفواصل العشرية) بتتظبط من إعدادات النظام مش من Excel.",
-                "en": "Decimal separators come from the system settings, not from Excel."
-          },
-          {
-                "ar": "(التاريخ) بيتحول لرقم لو الخلية نص، والفرق بيبان غلط في الحساب.",
-                "en": "A date stored as text behaves like text, and date arithmetic goes wrong."
-          },
-          {
-                "ar": "(المدة) بين تاريخين بتتحسب بطرح بسيط لو الاتنين تاريخ حقيقي.",
-                "en": "The gap between two dates is a plain subtraction when both are real dates."
-          },
-          {
-                "ar": "(ساعات العمل) بيتحسب بـ (NETWORKDAYS) و(ساعات) في عمود تاني.",
-                "en": "Working hours use NETWORKDAYS plus an hours column."
-          },
-          {
-                "ar": "(الراتب) والخصومات بيتحسبوا بمعادلات مش بإدخال يدوي.",
-                "en": "Salary and deductions belong in formulas, not typed by hand."
-          },
-          {
-                "ar": "(الفواتير) بترقيم تلقائي بـ ROW أو بـ SEQUENCE.",
-                "en": "Invoices number themselves with ROW or SEQUENCE."
-          },
-          {
-                "ar": "(كشف الحساب) بيتعمل من جدول محوري على الحركات.",
-                "en": "A statement comes from a pivot table over the transactions."
-          },
-          {
-                "ar": "(المخزون) بيحتاج عمود للوارد وعمود للمنصرف وعمود للرصيد بمعادلة.",
-                "en": "Stock needs an in column, an out column, and a balance column with a formula."
-          },
-          {
-                "ar": "(الرصيد) بيتحسب بجمع تراكمي: =SUM($D$2:D2).",
-                "en": "A running balance is a growing sum: =SUM($D$2:D2)."
-          },
-          {
-                "ar": "(البحث عن تكرار) بـ COUNTIF أكبر من 1.",
-                "en": "Finding duplicates uses COUNTIF greater than 1."
-          },
-          {
-                "ar": "(دمج بيانات من ملفين) بـ VLOOKUP أو XLOOKUP على عمود مشترك.",
-                "en": "Merging two files uses VLOOKUP or XLOOKUP on a shared column."
-          },
-          {
-                "ar": "(تنظيف المسافات) بـ TRIM قبل أي بحث، وده أهم خطوة في الدمج.",
-                "en": "TRIM before any lookup, and it is the most important step in merging."
-          },
-          {
-                "ar": "(الأسماء) بتتكتب بصيغة واحدة قبل البحث، وإلا مش هتلاقي حاجة.",
-                "en": "Names must be written one way before a lookup, or nothing matches."
-          },
-          {
-                "ar": "(الأرقام) اللي فيها مسافات أو شرطات بتحتاج تنظيف بـ SUBSTITUTE.",
-                "en": "Numbers with spaces or dashes need SUBSTITUTE to clean them."
-          },
-          {
-                "ar": "(التقسيم) لاسمين بـ (نص إلى أعمدة) أو بـ LEFT وFIND.",
-                "en": "Splitting a name uses Text to Columns or LEFT with FIND."
-          },
-          {
-                "ar": "(الدمج) للاسم الأول والأخير بـ & مع مسافة.",
-                "en": "Joining first and last names uses & with a space."
-          },
-          {
-                "ar": "(الحروف الكبيرة) بتوحّد الأسماء بـ UPPER قبل المقارنة.",
-                "en": "UPPER normalises names before a comparison."
-          },
-          {
-                "ar": "(الفرز) بيفصل الأرقام عن النصوص، والنصوص بتترتب أبجدياً.",
-                "en": "Sorting separates numbers from text, and text sorts alphabetically."
-          },
-          {
-                "ar": "(الفرز المخصص) بترتيب أيام الأسبوع من (فرز) ثم (مخصص).",
-                "en": "Custom sort orders the weekdays, from Sort then Custom List."
-          },
-          {
-                "ar": "(الفرز) بيلغي الدمج لو الخلايا مدمجة، وده سبب شائع للفشل.",
-                "en": "Sorting fails on merged cells, a common reason it goes wrong."
-          },
-          {
-                "ar": "(الفلتر) بيشتغل على عمود واحد أو أكتر بـ (تصفية متقدمة).",
-                "en": "Filtering works on one column, or several with Advanced Filter."
-          },
-          {
-                "ar": "(تصفية متقدمة) بتحتاج نطاق معايير فوق البيانات.",
-                "en": "Advanced Filter needs a criteria range above the data."
-          },
-          {
-                "ar": "(نسخ النتيجة) من التصفية المتقدمة بيتحط في مكان تاني.",
-                "en": "Advanced Filter can copy the result somewhere else."
-          },
-          {
-                "ar": "(البيانات) اللي فيها صفوف فاضية بتقطع الفرز والفلتر، فنضّفها الأول.",
-                "en": "Blank rows inside data break sorting and filtering; clear them first."
-          },
-          {
-                "ar": "(الصف الإجمالي) في الجدول بيتحسب لوحده من (تصميم الجدول).",
-                "en": "A table's Total Row calculates on its own from Table Design."
-          },
-          {
-                "ar": "(مراجع الجدول) بتتكتب بالاسم: =SUM(Sales[Amount]).",
-                "en": "Table references are written by name: =SUM(Sales[Amount])."
-          },
-          {
-                "ar": "(الأعمدة المحسوبة) في الجدول بتتكرر تلقائي في كل صف.",
-                "en": "A calculated column in a table fills every row automatically."
-          },
-          {
-                "ar": "(توسيع الجدول) بيحصل لوحده لما تكتب في الصف اللي بعده.",
-                "en": "A table grows by itself when you type in the row below it."
-          },
-          {
-                "ar": "(الجدول) بياخد اسم من (تصميم الجدول) وده بيخلي المعادلات أوضح.",
-                "en": "A table takes a name from Table Design, which makes formulas clearer."
-          },
-          {
-                "ar": "(الفرز داخل الجدول) بيفضل جوه حدود الجدول.",
-                "en": "Sorting inside a table stays within the table."
-          },
-          {
-                "ar": "(تجميد) الجدول مع الفلتر بيخلي الشغل أسرع على البيانات الطويلة.",
-                "en": "A table with a filter and a frozen header is faster work on long data."
-          },
-          {
-                "ar": "(النسخ من الويب) بيلزق تنسيق غريب، و(لصق كنص) أنضف.",
-                "en": "Copying from the web brings odd formatting; paste as text is cleaner."
-          },
-          {
-                "ar": "(الصور) في الشيت بتكبر الملف، والضغط بيحل جزء منها.",
-                "en": "Pictures grow the file, and compressing helps a little."
-          },
-          {
-                "ar": "(الرسوم) الكتير بتقلل سرعة الملف، والرسم الواحد أوضح من عشرة.",
-                "en": "Many charts slow a workbook; one chart is clearer than ten."
-          },
-          {
-                "ar": "(المعادلات الطويلة) بتتقسم لخطوات في أعمدة مساعدة، وده أسهل في المراجعة.",
-                "en": "Long formulas split into steps in helper columns, which are easier to review."
-          },
-          {
-                "ar": "(الأعمدة المساعدة) بتتشال بعد التأكد إن النتيجة صح.",
-                "en": "Helper columns are removed once the result is verified."
-          },
-          {
-                "ar": "(التوثيق) بصف في الأول يشرح كل عمود، وده أهم من التنسيق.",
-                "en": "A header row explaining each column matters more than the formatting."
-          },
-          {
-                "ar": "(النسخة) النهائية بتتحفظ باسم فيه التاريخ، وده بيحمي من التعديل الغلط.",
-                "en": "The final copy is saved with the date in its name, which protects against wrong edits."
-          }
-    ],
-    practice: [
-          {
-                "ar": "(الرصيد التراكمي) بمعادلة =SUM($E$2:E2) وبيزيد مع كل صف.",
-                "en": "A running balance uses =SUM($E$2:E2) and grows row by row."
-          },
-          {
-                "ar": "(الميزانية) بتتقسم لبنود وأرقام فعلية وفرق بمعادلة.",
-                "en": "A budget splits into lines, actuals and a difference formula."
-          },
-          {
-                "ar": "(الفرق) بمعادلة =B2-C2 وبيتلون بالأحمر لو سالب.",
-                "en": "The difference is =B2-C2, coloured red when negative."
-          },
-          {
-                "ar": "(النسبة) بمعادلة =B2/$B$10 وبتتنسق كنسبة مئوية.",
-                "en": "A share is =B2/$B$10, formatted as a percentage."
-          },
-          {
-                "ar": "(الحصة) من الإجمالي محتاجة مرجع مطلق عشان السحب.",
-                "en": "A share of the total needs an absolute reference to drag correctly."
-          },
-          {
-                "ar": "(المتوسط) بيتحسب بـ AVERAGE وبيتجاهل الخلايا الفاضية.",
-                "en": "The mean comes from AVERAGE and ignores empty cells."
-          },
-          {
-                "ar": "(الوسيط) بـ MEDIAN وبيقلل تأثير الأرقام الشاذة.",
-                "en": "MEDIAN reduces the pull of outliers."
-          },
-          {
-                "ar": "(الانحراف) بـ STDEV.P للبيانات الكاملة وSTDEV.S للعينة.",
-                "en": "STDEV.P suits a full set and STDEV.S a sample."
-          },
-          {
-                "ar": "(الترتيب) بـ RANK أو RANK.EQ لترتيب رقم بين مجموعة.",
-                "en": "RANK or RANK.EQ orders a number within a set."
-          },
-          {
-                "ar": "(النسبة المئوية للترتيب) بـ PERCENTRANK بتوري موقع الرقم.",
-                "en": "PERCENTRANK shows where a number sits in the set."
-          },
-          {
-                "ar": "(الربع) بـ QUARTILE لتقسيم البيانات لأربعة.",
-                "en": "QUARTILE splits the data into four parts."
-          },
-          {
-                "ar": "(التوقع) بـ FORECAST.LINEAR بيحسب قيمة متوقعة من اتجاه.",
-                "en": "FORECAST.LINEAR estimates a value from a trend."
-          },
-          {
-                "ar": "(البحث عن أقرب قيمة) بـ INDEX وMATCH مع 1 أو -1.",
-                "en": "The nearest value uses INDEX and MATCH with 1 or -1."
-          },
-          {
-                "ar": "(البحث الجزئي) بـ MATCH مع * بيلاقي أول تطابق جزئي.",
-                "en": "A partial match uses MATCH with a wildcard."
-          },
-          {
-                "ar": "(VLOOKUP) بيرجع أول تطابق بس، ولو فيه تكرار هياخد الأول.",
-                "en": "VLOOKUP returns the first match only."
-          },
-          {
-                "ar": "(XLOOKUP) بيرجع آخر تطابق لو ظبطت (من الآخر).",
-                "en": "XLOOKUP can return the last match when set to search from the end."
-          },
-          {
-                "ar": "(IF) المتداخلة بتبقى صعبة القراءة، وIFS بيحلها.",
-                "en": "Nested IFs get hard to read, and IFS fixes that."
-          },
-          {
-                "ar": "(SWITCH) أنضف من IF المتداخلة لما تقارن قيمة واحدة.",
-                "en": "SWITCH reads cleaner than nested IFs when comparing one value."
-          },
-          {
-                "ar": "(LET) بيخلي المعادلة أقصر وأسرع.",
-                "en": "LET makes a formula shorter and faster."
-          },
-          {
-                "ar": "(LAMBDA) بيعمل دالة باسم، وبتتحفظ في مدير الأسماء.",
-                "en": "LAMBDA makes a named function you save in Name Manager."
-          },
-          {
-                "ar": "(المصفوفة الديناميكية) بترجع نطاق وبيتمدد لوحده.",
-                "en": "A dynamic array returns a range that spills on its own."
-          },
-          {
-                "ar": "(#) بعد مرجع المصفوفة بيشاور على النتيجة كلها.",
-                "en": "The # after a spill reference points at the whole result."
-          },
-          {
-                "ar": "(الخلية الممتدة) لو فيه حاجة في طريقها بتطلع #SPILL!.",
-                "en": "#SPILL! appears when something blocks the spilled range."
-          },
-          {
-                "ar": "(التحقق) من الأخطاء بـ ISERROR قبل ما تعمل حسابات.",
-                "en": "Check for errors with ISERROR before calculating."
-          },
-          {
-                "ar": "(IFERROR) بيغطي كل الأخطاء، وIFNA بيغطي #N/A بس.",
-                "en": "IFERROR covers every error; IFNA covers only #N/A."
-          },
-          {
-                "ar": "(الصيغة النصية) بتتحول برقم بـ VALUE أو بضربها في 1.",
-                "en": "Text numbers convert with VALUE or by multiplying by 1."
-          },
-          {
-                "ar": "(المسافات) الزيادة بتتشال بـ TRIM، والمشاهد غير المرئية بـ CLEAN.",
-                "en": "TRIM removes extra spaces, and CLEAN removes non-printing characters."
-          },
-          {
-                "ar": "(الرموز) غير المرئية زي ALT+160 بتظهر كمسافة عادية، وCLEAN بيشيلها.",
-                "en": "Invisible characters like ALT+160 look like spaces and CLEAN removes them."
-          },
-          {
-                "ar": "(التاريخ) ممكن يكون نص، وISNUMBER بتكشفه.",
-                "en": "A date may be text, and ISNUMBER reveals it."
-          },
-          {
-                "ar": "(الوقت) بيتحسب ككسر من اليوم، و24 ساعة = 1.",
-                "en": "Time is a fraction of a day, and 24 hours equals 1."
-          },
-          {
-                "ar": "(الوقت اللي بيعدي) أكتر من 24 ساعة بيتنسق بـ [h]:mm.",
-                "en": "Elapsed time over 24 hours needs the [h]:mm format."
-          },
-          {
-                "ar": "(أيام العمل) بتتحسب بـ NETWORKDAYS مع قائمة العطلات.",
-                "en": "Working days use NETWORKDAYS with a list of holidays."
-          },
-          {
-                "ar": "(العطلات) بتتحط في نطاق وبتتضاف للمعادلة.",
-                "en": "Holidays go in a range and are added to the formula."
-          },
-          {
-                "ar": "(الأعمار) بتتحسب بـ DATEDIF بالسنين أو الشهور.",
-                "en": "Ages come from DATEDIF in years or months."
-          },
-          {
-                "ar": "(الاستحقاق) بيتحسب بـ EDATE لإضافة شهور.",
-                "en": "A due date uses EDATE to add months."
-          },
-          {
-                "ar": "(آخر يوم في الشهر) بـ EOMONTH ومفيد في الفواتير.",
-                "en": "EOMONTH gives the month end, useful on invoices."
-          },
-          {
-                "ar": "(التقريب لأقرب 5) بـ MROUND.",
-                "en": "MROUND rounds to the nearest five."
-          },
-          {
-                "ar": "(التقريب لأسفل) بـ FLOOR، ولأعلى بـ CEILING.",
-                "en": "FLOOR rounds down and CEILING rounds up."
-          },
-          {
-                "ar": "(الأرقام العشوائية) بـ RANDBETWEEN للاختيار العشوائي.",
-                "en": "RANDBETWEEN gives random numbers."
-          },
-          {
-                "ar": "(الترقيم العشوائي) بيثبت بـ (لصق قيم) بعد التوليد.",
-                "en": "Random numbers freeze when pasted as values."
-          },
-          {
-                "ar": "(الفرز العشوائي) بـ RAND في عمود مساعد ثم فرز.",
-                "en": "A random order uses RAND in a helper column, then sort."
-          },
-          {
-                "ar": "(الاختيار العشوائي) من قائمة بـ INDEX وRANDBETWEEN.",
-                "en": "A random pick from a list uses INDEX and RANDBETWEEN."
-          },
-          {
-                "ar": "(المطابقة التقريبية) في VLOOKUP بتحتاج ترتيب تصاعدي.",
-                "en": "Approximate match in VLOOKUP needs ascending order."
-          },
-          {
-                "ar": "(نطاق البحث) لازم يكون في أقصى الشمال لـ VLOOKUP.",
-                "en": "VLOOKUP's search range must be the leftmost column."
-          },
-          {
-                "ar": "(المرجع) لو غلط بيطلع #REF! وده معناه خلية اتشالت.",
-                "en": "A broken reference gives #REF!, which means a cell was deleted."
-          },
-          {
-                "ar": "(النسخ مع الإشارات) بيحافظ على المراجع، والقص بيغيرها.",
-                "en": "Copy keeps the references and cut changes them."
-          },
-          {
-                "ar": "(التراجع) بـ Ctrl+Z بيشتغل بعد الحفظ كمان قبل الإغلاق.",
-                "en": "Ctrl+Z still works after saving, until the file closes."
-          },
-          {
-                "ar": "(الحفظ) بـ Ctrl+S بيحفظ التغييرات بس، وSave As بيعمل نسخة.",
-                "en": "Ctrl+S saves the changes; Save As makes a copy."
-          },
-          {
-                "ar": "(الاستعادة) من (ملف) ثم (معلومات) لو الملف اتلف.",
-                "en": "Recover a damaged file from File then Info."
-          },
-          {
-                "ar": "(فتح وإصلاح) بيحاول يصلح الملف التالف.",
-                "en": "Open and Repair tries to fix a damaged file."
-          },
-          {
-                "ar": "(النسخ الاحتياطي التلقائي) من OneDrive بيحمي من الفقد.",
-                "en": "OneDrive's automatic copy protects against loss."
-          },
-          {
-                "ar": "(المشاركة) مع زميل بتحتاج صلاحية تعديل مش قراءة.",
-                "en": "Sharing with a colleague needs edit permission, not view."
-          },
-          {
-                "ar": "(القفل) بيظهر لما حد تاني شغال على نفس الملف.",
-                "en": "A lock shows when someone else has the file open."
-          },
-          {
-                "ar": "(الدمج) بين نسختين بيتعمل بـ (مقارنة ودمج المصنفات).",
-                "en": "Two versions merge through Compare and Merge Workbooks."
-          },
-          {
-                "ar": "(التعليقات) بتتحول لملاحظات، والملاحظات مش بتظهر في الطباعة افتراضياً.",
-                "en": "Comments became notes, and notes do not print by default."
-          },
-          {
-                "ar": "(الطباعة) بتحتاج تحديد منطقة عشان متطلعش صفحات فاضية.",
-                "en": "Printing needs a print area or it produces blank pages."
-          },
-          {
-                "ar": "(الصفحات الفاضية) بتيجي من خلايا فيها مسافات بعيدة، وامسحها.",
-                "en": "Blank pages come from distant cells holding spaces; clear them."
-          },
-          {
-                "ar": "(الخلايا الفاضية) بتمدد الطباعة، و(مسح الكل) بيمنعها.",
-                "en": "Empty-looking cells stretch the print; Clear All stops it."
-          },
-          {
-                "ar": "(الأعمدة المخفية) بتطبع مخفية في بعض الإعدادات، فاتأكد.",
-                "en": "Hidden columns can still print in some settings, so check."
-          },
-          {
-                "ar": "(الورق) A4 هو المتعارف في مصر، وLetter في أمريكا.",
-                "en": "A4 is usual in Egypt and Letter in the US."
-          },
-          {
-                "ar": "(الاتجاه) أفقي للجداول الواسعة.",
-                "en": "Landscape suits wide tables."
-          },
-          {
-                "ar": "(التكرار) للعناوين في الطباعة ضروري للجداول الطويلة.",
-                "en": "Repeating headers is essential for long tables on paper."
-          },
-          {
-                "ar": "(الملف) النهائي بيتحفظ باسم فيه التاريخ والموضوع.",
-                "en": "The final file is saved with the date and subject in its name."
-          },
-          {
-                "ar": "(المراجعة) على الورق بتكشف أخطاء الأرقام أسرع.",
-                "en": "A paper review catches number errors faster."
-          },
-          {
-                "ar": "(المعادلات) بتتوثق بتعليق يشرح الغرض منها.",
-                "en": "Formulas are documented with a comment explaining their purpose."
-          },
-          {
-                "ar": "(الأعمدة المساعدة) بتتشال بعد التأكد من النتيجة.",
-                "en": "Helper columns are removed once the result is verified."
-          },
-          {
-                "ar": "(النسخة) النهائية بتتقفل بكلمة سر عشان محدش يعدل.",
-                "en": "The final copy is locked with a password so nobody edits it."
-          },
-          {
-                "ar": "(التسليم) بيشمل ملف البيانات وملف التقارير.",
-                "en": "Handover includes the data file and the report file."
-          },
-          {
-                "ar": "(المصنف) اللي فيه شيتات كتير بيتوثق بشيت فهرس.",
-                "en": "A workbook with many sheets gets an index sheet."
-          },
-          {
-                "ar": "(أسماء الشيتات) بتتوضح بالغرض مش برقم.",
-                "en": "Sheet names state the purpose, not a number."
-          },
-          {
-                "ar": "(الألوان) في التبويبات بتساعد في التنقل.",
-                "en": "Colour on the sheet tabs helps navigation."
-          },
-          {
-                "ar": "(التجميع) في التبويبات بيعمل مجموعة قابلة للطي.",
-                "en": "Grouping sheet tabs makes a collapsible set."
-          },
-          {
-                "ar": "(النوافذ) المتعددة بتسمح بمقارنة شيتين.",
-                "en": "Several windows let you compare two sheets."
-          },
-          {
-                "ar": "(عرض الصفحات) بيفيد في مراجعة الشكل قبل الطباعة.",
-                "en": "Page Layout view helps check the look before printing."
-          },
-          {
-                "ar": "(الرسم) الواحد أوضح من عشرة في التقرير.",
-                "en": "One chart reads clearer than ten in a report."
-          },
-          {
-                "ar": "(الألوان) في التقرير بتعني معنى واحد ثابت.",
-                "en": "Colours in a report keep one fixed meaning."
-          },
-          {
-                "ar": "(الوحدات) لازم تكون مكتوبة في العنوان أو الترويسة.",
-                "en": "Units belong in the title or the header."
-          },
-          {
-                "ar": "(الأرقام) بتتقرب لخانتين عشريتين في التقرير.",
-                "en": "Report figures round to two decimals."
-          },
-          {
-                "ar": "(المصدر) بيتكتب تحت الجدول.",
-                "en": "The source goes under the table."
-          },
-          {
-                "ar": "(التاريخ) على التقرير ضروري لمعرفة الحداثة.",
-                "en": "The date on a report is essential to know how current it is."
-          },
-          {
-                "ar": "(المراجعة) من شخص تاني قبل التسليم بتكشف الأخطاء.",
-                "en": "A second reader before handover catches the mistakes."
-          },
-          {
-                "ar": "(النسخة) الاحتياطية على سحابة أو فلاشة.",
-                "en": "A backup copy goes to cloud storage or a stick."
-          }
-    ],
-    discipline: [
-          {
-                "ar": "(العمود) بيعرض قيمته بعنوان واضح، والوحدة في العنوان.",
-                "en": "A column shows one value with a clear header, and the unit in the header."
-          },
-          {
-                "ar": "(الصف) للعنصر الواحد، والعمود للحقل الواحد، وده أساس الجدول الصح.",
-                "en": "A row is one record and a column one field; that is the basis of a sound table."
-          },
-          {
-                "ar": "(الجدول) لازم يبقى مستطيل كامل من غير صفوف أو أعمدة فاضية.",
-                "en": "A table is a complete rectangle with no blank rows or columns."
-          },
-          {
-                "ar": "(العنوان) في صف واحد بس، والدمج مش مستحسن فوق البيانات.",
-                "en": "One header row only, and merged cells above data are a bad idea."
-          },
-          {
-                "ar": "(البيانات) بتبدأ من صف واحد تحت العنوان على طول.",
-                "en": "Data starts on the row directly under the header."
-          },
-          {
-                "ar": "(الخلايا المدمجة) في البيانات بتمنع الفرز والفلتر.",
-                "en": "Merged cells in data block sorting and filtering."
-          },
-          {
-                "ar": "(التنسيق) بيتطبق على العمود كله مش على خلية واحدة.",
-                "en": "Formatting applies to the whole column, not one cell."
-          },
-          {
-                "ar": "(الأرقام) بتتنسق بفاصل الآلاف عشان تتقري.",
-                "en": "Numbers take a thousands separator so they can be read."
-          },
-          {
-                "ar": "(التاريخ) بتنسيق واحد في العمود كله.",
-                "en": "Dates use one format down the column."
-          },
-          {
-                "ar": "(النصوص) بتتظبط على اليمين لو عربي، والرقم على الشمال أو اليمين حسب الإعداد.",
-                "en": "Text aligns right in Arabic, and numbers follow the sheet's direction setting."
-          },
-          {
-                "ar": "(العناوين) بتتنسق بغامق وخلفية مختلفة عن البيانات.",
-                "en": "Headers are bold with a different fill from the data."
-          },
-          {
-                "ar": "(الصفوف) بتتبادل الألوان لو الجدول طويل، وده بيسهل القراءة.",
-                "en": "Alternating row colour helps on a long table."
-          },
-          {
-                "ar": "(الحدود) بتفصل الجدول عن باقي الشيت.",
-                "en": "Borders separate the table from the rest of the sheet."
-          },
-          {
-                "ar": "(التجميد) للعنوان بيمنع اللخبطة وانت بتنزل.",
-                "en": "Freezing the header stops confusion as you scroll."
-          },
-          {
-                "ar": "(الفلتر) في العنوان بيسهل الوصول لصف معين.",
-                "en": "A filter on the header makes one row easy to reach."
-          },
-          {
-                "ar": "(الفرز) بيتأكد قبل تطبيقه لأنه بيغير ترتيب الصفوف.",
-                "en": "Sorting deserves a check first because it reorders the rows."
-          },
-          {
-                "ar": "(الفرز) على عمود واحد بس لو مش متأكد من العلاقات.",
-                "en": "Sort on one column only unless you are sure of the relationships."
-          },
-          {
-                "ar": "(النسخ) قبل الفرز بيحمي من الترتيب الغلط.",
-                "en": "A copy before sorting protects against the wrong order."
-          },
-          {
-                "ar": "(التكرار) بيتشال بـ (إزالة التكرارات) أو بيتكشف بـ COUNTIF.",
-                "en": "Duplicates are removed with Remove Duplicates or found with COUNTIF."
-          },
-          {
-                "ar": "(القيم الشاذة) بتتكشف بالرسم أو بالانحراف المعياري.",
-                "en": "Outliers show up in a chart or by the standard deviation."
-          },
-          {
-                "ar": "(الفجوات) في البيانات بتتكشف بالفلتر على (فارغ).",
-                "en": "Gaps in data are found by filtering for blanks."
-          },
-          {
-                "ar": "(التحقق) من المدخلات بيوفر وقت التصحيح.",
-                "en": "Validating the input saves correction time later."
-          },
-          {
-                "ar": "(القوائم) المنسدلة بتمنع الأخطاء في الأسماء.",
-                "en": "Drop-down lists stop names being typed wrongly."
-          },
-          {
-                "ar": "(الأسماء) بتتوحد في جدول مرجعي وبتتنادى بـ VLOOKUP.",
-                "en": "Names are kept in one reference table and looked up."
-          },
-          {
-                "ar": "(المراجع) بين الشيتات بتتوثق في شيت فهرس.",
-                "en": "References between sheets are documented on an index sheet."
-          },
-          {
-                "ar": "(الألوان) في التنسيق الشرطي بتوضح الحالة: أحمر متأخر، أخضر مكتمل.",
-                "en": "Conditional colours show status: red late, green done."
-          },
-          {
-                "ar": "(التنسيق الشرطي) على صف كامل بمعادلة على عمود واحد.",
-                "en": "A whole row can be coloured from a formula on one column."
-          },
-          {
-                "ar": "(الطباعة) بتحتاج منطقة محددة وعناوين متكررة.",
-                "en": "Printing needs a set area and repeated headers."
-          },
-          {
-                "ar": "(المراجعة) بالعين على الورق بتكشف الأخطاء أسرع.",
-                "en": "A paper review catches mistakes faster."
-          },
-          {
-                "ar": "(التوثيق) في شيت منفصل بيشرح كل عمود ومصدره.",
-                "en": "A separate sheet documents each column and where it came from."
-          },
-          {
-                "ar": "(النسخة) النهائية بتتقفل ومتتعدلش.",
-                "en": "The final copy is locked and not edited."
-          },
-          {
-                "ar": "(الأرشفة) باسم وتاريخ في مجلد منظم.",
-                "en": "Archiving uses a name and a date in an organised folder."
-          },
-          {
-                "ar": "(الملف) بيتحفظ على السحابة كنسخة احتياطية.",
-                "en": "The file is saved to the cloud as a backup."
-          },
-          {
-                "ar": "(المشاركة) بصلاحية قراءة للتقارير وكتابة للبيانات.",
-                "en": "Sharing gives read access to reports and write access to data."
-          },
-          {
-                "ar": "(التحديث) من المصدر بيتم قبل أي تقرير.",
-                "en": "Refresh from the source before any report."
-          },
-          {
-                "ar": "(الأرقام) في التقرير بتتراجع مع المصدر.",
-                "en": "Report figures are checked against the source."
-          },
-          {
-                "ar": "(الفرق) بين الخطتين بيتحسب بمعادلة واضحة.",
-                "en": "The difference between two plans is a clear formula."
-          },
-          {
-                "ar": "(السيناريوهات) بتتحسب في أعمدة منفصلة عشان المقارنة.",
-                "en": "Scenarios sit in separate columns for comparison."
-          },
-          {
-                "ar": "(الحساسية) بتتحسب بتغيير قيمة واحدة ومشاهدة الأثر.",
-                "en": "Sensitivity is tested by changing one value and watching the effect."
-          },
-          {
-                "ar": "(التحقق) من الإجمالي بمجموع الأجزاء.",
-                "en": "Check the total against the sum of the parts."
-          },
-          {
-                "ar": "(الفروق) الصغيرة في التقريب بتتجمع، فاستخدم ROUND قبل الجمع.",
-                "en": "Small rounding differences accumulate, so ROUND before summing."
-          },
-          {
-                "ar": "(المعادلة) الواحدة أسهل في المراجعة من عشرة أعمدة.",
-                "en": "One clear formula is easier to review than ten columns."
-          },
-          {
-                "ar": "(الأعمدة المساعدة) بتتحط على جنب وبتتشال بعد المراجعة.",
-                "en": "Helper columns sit to one side and come out after review."
-          },
-          {
-                "ar": "(الأخطاء) بتتكشف بـ (تقييم المعادلة) و(تدقيق المعادلات).",
-                "en": "Errors are found with Evaluate Formula and Trace Precedents."
-          },
-          {
-                "ar": "(المراجع) المكسورة بتطلع #REF!، وبتصلح بالبحث عن المصدر.",
-                "en": "#REF! means a broken reference, fixed by finding the source."
-          },
-          {
-                "ar": "(الصيغ) بتبان بـ Ctrl+` قبل التسليم.",
-                "en": "Formulas are shown with Ctrl+` before handover."
-          },
-          {
-                "ar": "(الحماية) بتمنع التعديل الغلط في التقارير النهائية.",
-                "en": "Protection prevents wrong edits on final reports."
-          },
-          {
-                "ar": "(التوقيع) أو الختم على التقرير المطبوع حسب سياسة المركز.",
-                "en": "The printed report carries a signature or stamp per the centre's policy."
-          },
-          {
-                "ar": "(التسليم) بيشمل الملف والنسخة المطبوعة لو مطلوب.",
-                "en": "Handover includes the file and a printed copy when asked."
-          },
-          {
-                "ar": "(الاسم) الواضح للملف بيسهل الرجوع له بعد شهور.",
-                "en": "A clear file name makes it findable months later."
-          },
-          {
-                "ar": "(النسخة) الورقية بتتراجع قبل التوقيع.",
-                "en": "The paper copy is checked before signing."
-          },
-          {
-                "ar": "(التاريخ) على الملف والطبعة لازم يتطابقوا.",
-                "en": "The date on the file and the print must match."
-          },
-          {
-                "ar": "(المسودة) بتتميز بوضوح عن النهائية.",
-                "en": "A draft is clearly marked apart from the final."
-          },
-          {
-                "ar": "(المراجعة) مع الزميل بتكشف العمى الوظيفي.",
-                "en": "A colleague's read catches what you cannot see."
-          },
-          {
-                "ar": "(التعديل) بعد التسليم بيتوثق في سجل تغييرات.",
-                "en": "Changes after handover go in a change log."
-          },
-          {
-                "ar": "(السجل) بيسهل معرفة مين غير إيه وامتى.",
-                "en": "The log shows who changed what and when."
-          },
-          {
-                "ar": "(النسخ) القديمة بتتحفظ في مجلد أرشيف.",
-                "en": "Old copies stay in an archive folder."
-          },
-          {
-                "ar": "(الخصوصية) في الملفات اللي فيها بيانات طلاب لازم تتحمي.",
-                "en": "Files holding student data need protecting."
-          },
-          {
-                "ar": "(كلمة السر) بتتبعت في قناة تانية غير الملف.",
-                "en": "A password goes through a different channel than the file."
-          },
-          {
-                "ar": "(البيانات) الحساسة بتتشال قبل مشاركة الملف خارج المركز.",
-                "en": "Sensitive data comes out before the file leaves the centre."
-          },
-          {
-                "ar": "(الملف) بيتفتح على جهاز تاني للتأكد من التنسيق.",
-                "en": "The file is opened on another machine to check the layout."
-          },
-          {
-                "ar": "(الطباعة) بتتراجع أول صفحة قبل طباعة الباقي.",
-                "en": "The first page is checked before printing the rest."
-          },
-          {
-                "ar": "(الحبر) والورق بيتحسبوا في خطة العمل.",
-                "en": "Ink and paper count in the work plan."
-          },
-          {
-                "ar": "(النسخ) الاحتياطية بتتراجع كل فترة عشان تتأكد إنها تفتح.",
-                "en": "Backups are checked periodically to make sure they open."
-          },
-          {
-                "ar": "(الملف) التالف بيتصلح بـ (فتح وإصلاح).",
-                "en": "A damaged file is repaired with Open and Repair."
-          },
-          {
-                "ar": "(النسخة) الاحتياطية بتنجي في حالة التلف.",
-                "en": "The backup is what saves you when a file is damaged."
-          },
-          {
-                "ar": "(الأرشفة) السنوية بتنقل الملفات القديمة لمجلد منفصل.",
-                "en": "An annual archive moves old files to their own folder."
-          },
-          {
-                "ar": "(الأسماء) في الملفات بتتبع قاعدة واحدة زي السنة_الشهر_الموضوع.",
-                "en": "File names follow one rule, such as year_month_subject."
-          },
-          {
-                "ar": "(المجلدات) بتنظم بالمشروع أو السنة مش بالشخص.",
-                "en": "Folders organise by project or year, not by person."
-          },
-          {
-                "ar": "(البحث) بيلاقي الملف أسرع لو الاسم واضح.",
-                "en": "Search finds a file faster when the name is clear."
-          },
-          {
-                "ar": "(النسخ) المتعددة بتتشال بعد الدمج عشان مفيش لبس.",
-                "en": "Duplicate copies are removed after merging so nothing is ambiguous."
-          },
-          {
-                "ar": "(المراجعة) الأخيرة على الورق هي اللي بتكشف الأخطاء المطبعية.",
-                "en": "The final paper read is what catches the typos."
-          },
-          {
-                "ar": "(التسليم) في الميعاد أهم من الكمال في التفاصيل.",
-                "en": "Delivering on time matters more than perfecting the details."
-          },
-          {
-                "ar": "(النسخة) اللي بتتسلم لازم تكون اللي اتراجعت.",
-                "en": "The copy handed over must be the one that was checked."
-          },
-          {
-                "ar": "(الأرشفة) بتوفر وقت كبير لما تحتاج ترجع لشغل قديم.",
-                "en": "Archiving saves hours when you need old work again."
-          },
-          {
-                "ar": "(الملف) المفتوح على جهازين بيسبب تعارض، فاتأكد مين شغال.",
-                "en": "A file open on two machines conflicts, so check who is working."
-          },
-          {
-                "ar": "(التعاون) بيحتاج اتفاق على الأعمدة قبل الشغل.",
-                "en": "Co-authoring needs the columns agreed before work starts."
-          },
-          {
-                "ar": "(المراجعة) المشتركة بتحتاج نسخة واحدة معتمدة.",
-                "en": "A shared review needs one agreed copy."
-          },
-          {
-                "ar": "(التغييرات) بتتوثق باسم الشخص والتاريخ.",
-                "en": "Changes carry the person's name and the date."
-          },
-          {
-                "ar": "(المسؤولية) واضحة لما كل عمود له مالك.",
-                "en": "Ownership is clear when each column has an owner."
-          },
-          {
-                "ar": "(الجودة) بتتحقق بالمراجعة المزدوجة.",
-                "en": "Quality comes from a double review."
-          },
-          {
-                "ar": "(السرعة) مش بديل عن الدقة في الأرقام.",
-                "en": "Speed is no substitute for accuracy in numbers."
-          },
-          {
-                "ar": "(الملف) الصح بيوفر ساعات، والملف الغلط بيكلف أيام.",
-                "en": "The right file saves hours; the wrong one costs days."
-          }
-    ],
-    basics: [
-          {
-                "ar": "(الخلية النشطة) هي اللي المؤشر عليها، والكتابة بتروحلها.",
-                "en": "The active cell is the one the cursor is on, and typing goes there."
-          },
-          {
-                "ar": "(شريط الصيغة) بيعرض محتوى الخلية، والمعادلة بتظهر كاملة فيه.",
-                "en": "The formula bar shows the cell's content, and a formula shows in full there."
-          },
-          {
-                "ar": "(مربع الاسم) بيعرض عنوان الخلية، وبتكتب فيه للانتقال السريع.",
-                "en": "The Name Box shows the address and accepts a typed jump."
-          },
-          {
-                "ar": "(ورقة العمل) = الشيت، والمصنف = الملف اللي فيه شيتات.",
-                "en": "A worksheet is one sheet; a workbook is the file that holds them."
-          },
-          {
-                "ar": "(الصف) بيتحدد بالضغط على رقمه، والعمود بحرفه.",
-                "en": "A row is selected by its number and a column by its letter."
-          },
-          {
-                "ar": "(نطاق) بيتحدد بالسحب أو بكتابة A1:C10 في مربع الاسم.",
-                "en": "A range is selected by dragging or by typing A1:C10 in the Name Box."
-          },
-          {
-                "ar": "(الخلية) ممكن تحتوي رقم أو نص أو تاريخ أو معادلة، ومش أكتر من نوع.",
-                "en": "A cell holds a number, text, a date or a formula, one of them."
-          },
-          {
-                "ar": "(المحتوى) بيظهر في شريط الصيغة، والقيمة المعروضة ممكن تكون مختلفة.",
-                "en": "The content shows in the formula bar, and the displayed value can differ."
-          },
-          {
-                "ar": "(تنسيق الخلية) بيغير العرض مش القيمة.",
-                "en": "Cell formatting changes the display, not the value."
-          },
-          {
-                "ar": "(التاريخ) بيتحول لرقم لو غيرت التنسيق لرقم.",
-                "en": "A date becomes a number when you switch the format to number."
-          },
-          {
-                "ar": "(النص) الطويل بيمتد على الخلية اللي جنبها لو فاضية.",
-                "en": "Long text spills into the next cell when that cell is empty."
-          },
-          {
-                "ar": "(التفاف النص) من (تنسيق الخلايا) ثم (محاذاة).",
-                "en": "Wrap text is in Format Cells then Alignment."
-          },
-          {
-                "ar": "(دمج وتوسيط) بيوسع الخلية على كذا عمود، وبيصعّب الفرز.",
-                "en": "Merge and Centre spans several columns and makes sorting harder."
-          },
-          {
-                "ar": "(الحدود) بتظهر في الطباعة، والخلفية كذلك.",
-                "en": "Borders and fills both print."
-          },
-          {
-                "ar": "(التعبئة) بالسحب بتنسخ القيمة أو تكمل السلسلة.",
-                "en": "Fill by dragging copies the value or continues a series."
-          },
-          {
-                "ar": "(السلسلة) بتتكمل لو الرقمين متتاليين، زي 1 و2.",
-                "en": "A series continues when the first two numbers step by one."
-          },
-          {
-                "ar": "(التعبئة) بتكمل الشهور والأيام لو كتبت واحد وشديت.",
-                "en": "Fill continues months and weekdays from one entry."
-          },
-          {
-                "ar": "(مقبض التعبئة) هو المربع الصغير في زاوية الخلية.",
-                "en": "The fill handle is the small square at the cell's corner."
-          },
-          {
-                "ar": "(النسخ) بالسحب بيسأل لو عايز تنسخ أو تكمل السلسلة.",
-                "en": "Dragging asks whether to copy or continue the series."
-          },
-          {
-                "ar": "(Alt) مع السحب بيفتح خيارات التعبئة.",
-                "en": "Alt while dragging opens the fill options."
-          },
-          {
-                "ar": "(الحذف) بـ Delete بيمسح المحتوى ويسيب التنسيق.",
-                "en": "Delete clears the content and keeps the formatting."
-          },
-          {
-                "ar": "(مسح الكل) بيمسح المحتوى والتنسيق والتعليقات.",
-                "en": "Clear All removes content, formatting and comments."
-          },
-          {
-                "ar": "(إدراج صف) بيدفع اللي تحته لتحت.",
-                "en": "Inserting a row pushes what is below it down."
-          },
-          {
-                "ar": "(حذف صف) بيقرب اللي تحته لفوق.",
-                "en": "Deleting a row pulls what is below it up."
-          },
-          {
-                "ar": "(إدراج عمود) بيدفع اللي على اليمين.",
-                "en": "Inserting a column pushes what is to the right."
-          },
-          {
-                "ar": "(اختصار الإدراج) بـ Ctrl+Shift+= لإدراج خلايا.",
-                "en": "Ctrl+Shift+= inserts cells."
-          },
-          {
-                "ar": "(اختصار الحذف) بـ Ctrl+- لحذف خلايا.",
-                "en": "Ctrl+- deletes cells."
-          },
-          {
-                "ar": "(نسخ الشيت) بالسحب مع Ctrl.",
-                "en": "Copying a sheet is a drag with Ctrl."
-          },
-          {
-                "ar": "(نقل الشيت) بالسحب في التبويبات.",
-                "en": "Sheets move by dragging their tabs."
-          },
-          {
-                "ar": "(تبويب الشيت) بيتلون من (لون التبويب).",
-                "en": "A sheet tab takes a colour from Tab Color."
-          },
-          {
-                "ar": "(إخفاء الشيت) من (الشيت) ثم (إخفاء).",
-                "en": "Hide a sheet from the Sheet menu."
-          },
-          {
-                "ar": "(حماية الشيت) بتمنع التعديل وبتسمح بالقراءة.",
-                "en": "Protecting a sheet blocks edits and allows reading."
-          },
-          {
-                "ar": "(النافذة) ممكن تتقسم لعرض جزء ثابت.",
-                "en": "The window can split to keep part of the sheet in view."
-          },
-          {
-                "ar": "(التكبير) بيتم من شريط الحالة أو بـ Ctrl+عجلة الماوس.",
-                "en": "Zoom is on the status bar or with Ctrl+wheel."
-          },
-          {
-                "ar": "(شريط الحالة) بيوري المجموع والمتوسط للخلايا المحددة.",
-                "en": "The status bar shows the sum and average of the selection."
-          },
-          {
-                "ar": "(التحديد) بالسهم مع Shift بيمدد النطاق.",
-                "en": "Shift with the arrow keys extends the selection."
-          },
-          {
-                "ar": "(الانتقال) لآخر خلية مستخدمة بـ Ctrl+End.",
-                "en": "Ctrl+End jumps to the last used cell."
-          },
-          {
-                "ar": "(الصفوف المخفية) بتظهر مع (تحديد الكل) ثم (إظهار).",
-                "en": "Hidden rows return with Select All then Unhide."
-          },
-          {
-                "ar": "(العمود المخفي) بيتظهر من (تنسيق) ثم (إظهار).",
-                "en": "A hidden column returns from Format then Unhide."
-          },
-          {
-                "ar": "(العرض التلقائي) للعمود بالدبل كليك على حدوده.",
-                "en": "Double-clicking the column edge autofits the width."
-          },
-          {
-                "ar": "(الارتفاع التلقائي) للصف من (تنسيق) ثم (ارتفاع تلقائي).",
-                "en": "Row height autofits from Format then AutoFit."
-          },
-          {
-                "ar": "(الخلايا) اللي فيها خطأ بتظهر بمثلث أخضر في الزاوية.",
-                "en": "Cells with a problem show a green triangle in the corner."
-          }
-    ]
-  },
-  powerpoint: {
-      "shortcuts": [
-          {
-              "ar": "Ctrl+N بيبدأ عرض جديد.",
-              "en": "Ctrl+N starts a new presentation."
-          },
-          {
-              "ar": "Ctrl+M بيضيف شريحة جديدة بعد الشريحة الحالية.",
-              "en": "Ctrl+M adds a new slide after the current one."
-          },
-          {
-              "ar": "Ctrl+D بينسخ الشريحة المحددة.",
-              "en": "Ctrl+D duplicates the selected slide."
-          },
-          {
-              "ar": "Ctrl+S بيحفظ، وF12 (حفظ باسم).",
-              "en": "Ctrl+S saves, and F12 opens Save As."
-          },
-          {
-              "ar": "Ctrl+P بيطبع، وCtrl+F2 معاينة الطباعة.",
-              "en": "Ctrl+P prints, and Ctrl+F2 opens print preview."
-          },
-          {
-              "ar": "Ctrl+Z يرجّع، وCtrl+Y يرجّع الخطوة.",
-              "en": "Ctrl+Z undoes, and Ctrl+Y redoes."
-          },
-          {
-              "ar": "Ctrl+C وCtrl+V ينسخوا ويلزقوا، وCtrl+X يقص.",
-              "en": "Ctrl+C and Ctrl+V copy and paste, and Ctrl+X cuts."
-          },
-          {
-              "ar": "Ctrl+F يفتح البحث في النص.",
-              "en": "Ctrl+F opens the search in the text."
-          },
-          {
-              "ar": "Ctrl+H بيستبدل نص بنص.",
-              "en": "Ctrl+H replaces text with text."
-          },
-          {
-              "ar": "Ctrl+A بيحدد كل العناصر في الشريحة، ومرة تانية كل الشرائح في الجزء الجانبي.",
-              "en": "Ctrl+A selects every object on the slide, and in the pane every slide."
-          },
-          {
-              "ar": "F5 بيبدأ العرض من الأول.",
-              "en": "F5 starts the show from the beginning."
-          },
-          {
-              "ar": "Shift+F5 بيبدأ العرض من الشريحة الحالية.",
-              "en": "Shift+F5 starts the show from the current slide."
-          },
-          {
-              "ar": "Alt+F5 بيبدأ عرض الحاضر (Presenter View).",
-              "en": "Alt+F5 starts Presenter View."
-          },
-          {
-              "ar": "Esc بيوقف العرض.",
-              "en": "Esc stops the show."
-          },
-          {
-              "ar": "B بيخلي الشاشة سوداء أثناء العرض، ونفس المفتاح بيرجّعها.",
-              "en": "B blacks the screen during a show, and the same key brings it back."
-          },
-          {
-              "ar": "W بيخلي الشاشة بيضاء أثناء العرض.",
-              "en": "W whites the screen during a show."
-          },
-          {
-              "ar": "رقم ثم Enter بينط لشريحة برقمها أثناء العرض.",
-              "en": "Type a number then Enter to jump to that slide during a show."
-          },
-          {
-              "ar": "Ctrl+L بيبدأ العرض من الشريحة الحالية في وضع الليزر.",
-              "en": "Ctrl+L turns the pointer into a laser during a show."
-          },
-          {
-              "ar": "Ctrl+P بيحوّل المؤشر لقلم أثناء العرض، وCtrl+A لسهم.",
-              "en": "Ctrl+P turns the pointer into a pen during a show, and Ctrl+A back to an arrow."
-          },
-          {
-              "ar": "Ctrl+E بيمسح الرسم بالقلم أثناء العرض.",
-              "en": "Ctrl+E erases the pen marks during a show."
-          },
-          {
-              "ar": "Ctrl+T بيفتح شاشة الخط أثناء العرض.",
-              "en": "Ctrl+T opens the font dialog during a show."
-          },
-          {
-              "ar": "Ctrl+Shift+F5 بيفتح (عرض شرائح مخصص).",
-              "en": "Ctrl+Shift+F5 opens a custom slide show."
-          },
-          {
-              "ar": "Ctrl+K بيحط رابط على النص أو الشكل المحدد.",
-              "en": "Ctrl+K puts a link on the selected text or shape."
-          },
-          {
-              "ar": "Ctrl+Shift+C بينسخ التنسيق، وCtrl+Shift+V بيلزقه.",
-              "en": "Ctrl+Shift+C copies formatting, and Ctrl+Shift+V applies it."
-          },
-          {
-              "ar": "Ctrl+Shift+G بيجمّع العناصر المحددة، وCtrl+Shift+H بيفكها.",
-              "en": "Ctrl+Shift+G groups the selection, and Ctrl+Shift+H ungroups it."
-          },
-          {
-              "ar": "Ctrl+G بيفتح (ترتيب) لترتيب العناصر للأمام والخلف.",
-              "en": "Ctrl+G opens Arrange to move objects forward and back."
-          },
-          {
-              "ar": "Alt+Shift+السهم لفوق أو لتحت بينقل الشريحة في الترتيب.",
-              "en": "Alt+Shift+Up or Down moves the slide in the order."
-          },
-          {
-              "ar": "Ctrl+Shift+D بيضيف شريحة بنفس تنسيق الشريحة الحالية.",
-              "en": "Ctrl+Shift+D adds a slide with the current slide's layout."
-          },
-          {
-              "ar": "Tab بينقل بين العناصر في الشريحة، وShift+Tab بيرجّع.",
-              "en": "Tab moves between objects on a slide, and Shift+Tab goes back."
-          },
-          {
-              "ar": "Enter بيدخل جوه العنصر المحدد لتعديل النص.",
-              "en": "Enter goes inside the selected object to edit its text."
-          },
-          {
-              "ar": "F2 بيدخل جوه العنصر المحدد زي Enter.",
-              "en": "F2 goes inside the selected object, like Enter."
-          },
-          {
-              "ar": "Ctrl+Enter بينقل للعنصر اللي بعده في نفس الشريحة.",
-              "en": "Ctrl+Enter moves to the next placeholder on the slide."
-          },
-          {
-              "ar": "Ctrl+Shift+Enter بينقل لآخر عنصر في الشريحة.",
-              "en": "Ctrl+Shift+Enter moves to the last placeholder on the slide."
-          },
-          {
-              "ar": "Ctrl+Space بيمسح التنسيق اليدوي من النص المحدد.",
-              "en": "Ctrl+Space clears manual formatting from the selection."
-          },
-          {
-              "ar": "Ctrl+Shift+> بيكبّر الخط، وCtrl+Shift+< بيصغّره.",
-              "en": "Ctrl+Shift+> grows the font, and Ctrl+Shift+< shrinks it."
-          },
-          {
-              "ar": "Ctrl+B وCtrl+I وCtrl+U للتنسيق الغامق والمائل والتحته خط.",
-              "en": "Ctrl+B, Ctrl+I and Ctrl+U apply bold, italic and underline."
-          },
-          {
-              "ar": "Ctrl+E بيوسّط النص، وCtrl+L وCtrl+R للشمال واليمين.",
-              "en": "Ctrl+E centres text, Ctrl+L aligns left, Ctrl+R aligns right."
-          },
-          {
-              "ar": "Ctrl+J بيضبط النص من الناحيتين.",
-              "en": "Ctrl+J justifies the text."
-          },
-          {
-              "ar": "Ctrl+Shift+8 بيوري علامات التنسيق.",
-              "en": "Ctrl+Shift+8 shows formatting marks."
-          },
-          {
-              "ar": "Ctrl+F1 بيخفي أو يظهر الشريط العلوي.",
-              "en": "Ctrl+F1 hides or shows the ribbon."
-          },
-          {
-              "ar": "Alt+Q بيفتح (قول لي) للوصول لأي أمر بالاسم.",
-              "en": "Alt+Q opens Tell Me to reach any command by name."
-          },
-          {
-              "ar": "F7 بيدقق الإملاء والنحو.",
-              "en": "F7 runs the spelling and grammar check."
-          },
-          {
-              "ar": "Ctrl+Shift+; بيفتح (محرر المعادلات) في بعض النسخ، والأسهل Alt+=.",
-              "en": "Alt+= opens the equation editor."
-          },
-          {
-              "ar": "Ctrl+Shift+Alt+M بيضيف تعليق.",
-              "en": "Ctrl+Shift+Alt+M adds a comment."
-          },
-          {
-              "ar": "Ctrl+Shift+E بيفتح (تنسيق الخلفية) للشريحة.",
-              "en": "Ctrl+Shift+E opens the slide background formatting."
-          },
-          {
-              "ar": "Ctrl+Shift+V بيلزق النص من غير تنسيقه.",
-              "en": "Ctrl+Shift+V pastes text without its formatting."
-          },
-          {
-              "ar": "Ctrl+Alt+M بيدخل تعليق جوه النص في بعض النسخ.",
-              "en": "Ctrl+Alt+M inserts a comment inside the text in some versions."
-          },
-          {
-              "ar": "Ctrl+Alt+Shift+O بيفتح (مخطط تفصيلي) في بعض النسخ.",
-              "en": "Ctrl+Alt+Shift+O opens the outline in some versions."
-          },
-          {
-              "ar": "Ctrl+Shift+Tab بينقل بين علامات تبويب الشريط.",
-              "en": "Ctrl+Shift+Tab moves between ribbon tabs."
-          },
-          {
-              "ar": "F6 بينقل التركيز بين أجزاء النافذة.",
-              "en": "F6 moves focus between parts of the window."
-          },
-          {
-              "ar": "Shift+F3 بيغير حالة الأحرف في النص المحدد.",
-              "en": "Shift+F3 changes the case of the selection."
-          },
-          {
-              "ar": "Ctrl+Shift+W بيعمل تحته خط للنص بس من غير المسافات.",
-              "en": "Ctrl+Shift+W underlines words only, not the spaces."
-          },
-          {
-              "ar": "Ctrl+= وCtrl+Shift+= للخط السفلي والعلوي.",
-              "en": "Ctrl+= and Ctrl+Shift+= give subscript and superscript."
-          },
-          {
-              "ar": "Ctrl+D في وضع العرض بيقفل القلم مش بينسخ شريحة.",
-              "en": "Ctrl+D during a show does not duplicate; the slide pane shortcut is for editing."
-          },
-          {
-              "ar": "Ctrl+Shift+F بيفتح شاشة الخط في الشريحة.",
-              "en": "Ctrl+Shift+F opens the Font dialog on the slide."
-          },
-          {
-              "ar": "Alt+F10 بيفتح جزء التحديد لاختيار العناصر.",
-              "en": "Alt+F10 opens the Selection pane to pick objects."
-          },
-          {
-              "ar": "Ctrl+Shift+Alt+P بيثبت موضع شريط الأدوات السريع.",
-              "en": "Ctrl+Shift+Alt+P pins the Quick Access Toolbar."
-          },
-          {
-              "ar": "Ctrl+Shift+Alt+E بيفتح محرر المعادلات في بعض النسخ.",
-              "en": "Ctrl+Shift+Alt+E opens the equation editor in some versions."
-          },
-          {
-              "ar": "F10 بيروح لقائمة الشريط، والأسهم بينقلوا.",
-              "en": "F10 goes to the ribbon and the arrows move inside it."
-          },
-          {
-              "ar": "Alt+F4 بيقفل البرنامج، وCtrl+F4 بيقفل العرض.",
-              "en": "Alt+F4 closes the program, and Ctrl+F4 closes the presentation."
-          }
-      ],
-      "rules": [
-          {
-              "ar": "(تخطيط الشريحة) هو اللي بيحدد أماكن العناصر، و(إعادة تعيين) بترجّع الشريحة للتخطيط.",
-              "en": "Slide Layout places the placeholders, and Reset puts the slide back to that layout."
-          },
-          {
-              "ar": "(النسخة الرئيسية) بتمسك الخط والألوان لكل الشرائح: عدّل فيها مرة بدل كل شريحة.",
-              "en": "The Slide Master holds the font and colours for every slide: change it once instead of slide by slide."
-          },
-          {
-              "ar": "(نمط التنسيق) في الجزء الجانبي بيعيد استخدام شكل عنصر جاهز.",
-              "en": "The format painter in the pane reuses a ready-made look."
-          },
-          {
-              "ar": "(محاذاة) العناصر من (تنسيق) ثم (محاذاة) بتمنع الأشكال اللي مش مظبوطة.",
-              "en": "Align on the Format tab stops shapes sitting crooked."
-          },
-          {
-              "ar": "(توزيع أفقي) بيساوي المسافات بين العناصر، وده أسرع من السحب بالإيد.",
-              "en": "Distribute Horizontally equalises the gaps, faster than dragging by hand."
-          },
-          {
-              "ar": "(شبكة) و(دليل) بيظهروا من (عرض) وبيساعدوا في الترتيب.",
-              "en": "Gridlines and Guides on the View tab help with alignment."
-          },
-          {
-              "ar": "(تكبير) بـ Ctrl+عجلة الماوس بيغيّر حجم العرض مش حجم النص.",
-              "en": "Ctrl+wheel zooms the view, not the text."
-          },
-          {
-              "ar": "(ملاحظات المتحدث) بتتحفظ مع الشريحة وبتطلع في عرض الحاضر.",
-              "en": "Speaker notes are saved with the slide and show in Presenter View."
-          },
-          {
-              "ar": "(تسجيل العرض) بيحفظ الصوت والتوقيت لكل شريحة.",
-              "en": "Record Slide Show saves narration and timing per slide."
-          },
-          {
-              "ar": "(الانتقالات) للشريحة، و(الحركات) للعناصر جواها؛ الاتنين مش نفس الحاجة.",
-              "en": "Transitions are for slides, animations for the objects on them; they are not the same thing."
-          },
-          {
-              "ar": "(انتقال) على كل الشرائح بيبان احترافي، و(عشوائي) بيبان غير منظم.",
-              "en": "One transition across all slides reads as care; random ones read as noise."
-          },
-          {
-              "ar": "(مدة) الانتقال الطويلة بتضايق، والنصف ثانية عادة كافية.",
-              "en": "A long transition annoys; half a second is usually enough."
-          },
-          {
-              "ar": "(بدء الحركة عند النقر) هو الافتراضي، و(مع السابق) بيمشي مع العنصر اللي قبله.",
-              "en": "Animations start on click by default; With Previous runs alongside the one before."
-          },
-          {
-              "ar": "(جزء النص) مش بيتحرك زي الشكل؛ لازم تحدد السطر أو الكلمة الأول.",
-              "en": "A text paragraph does not animate like a shape: select the line or word first."
-          },
-          {
-              "ar": "(خيارات التأثير) بتحدد اتجاه دخول الحركة.",
-              "en": "Effect Options set the direction an animation enters from."
-          },
-          {
-              "ar": "(جزء الحركة) في الجزء الجانبي بيوريك ترتيب الحركات وبتشيل وتنقل.",
-              "en": "The Animation Pane shows the order, and lets you delete and reorder."
-          },
-          {
-              "ar": "(إعادة ترتيب) الحركة من الجزء الجانبي بالسحب مش من الشريحة.",
-              "en": "Reorder animations by dragging in the pane, not on the slide."
-          },
-          {
-              "ar": "(نص بديل) لكل صورة ضروري لقارئ الشاشة، ومن (تنسيق الصورة) ثم (نص بديل).",
-              "en": "Alt text on every picture matters for screen readers; it lives in Picture Format, Alt Text."
-          },
-          {
-              "ar": "(ترتيب القراءة) في (تسهيل الوصول) بيحدد الترتيب اللي قارئ الشاشة بيمشي بيه.",
-              "en": "Reading Order in Accessibility sets the order a screen reader follows."
-          },
-          {
-              "ar": "(فحص التسهيل) بيلاقي الصور اللي من غير نص بديل والعناوين الناقصة.",
-              "en": "The Accessibility Checker finds pictures without alt text and missing titles."
-          },
-          {
-              "ar": "(الشرائح المخفية) بـ (إخفاء الشريحة) مش بتتشال من الملف، مش هتتعرض في العرض بس.",
-              "en": "Hide Slide does not delete the slide; it just skips it in the show."
-          },
-          {
-              "ar": "(عرض مخصص) بيختار مجموعة شرائح لعرض معين من نفس الملف.",
-              "en": "A custom show picks a set of slides for a particular audience from the same file."
-          },
-          {
-              "ar": "(الوقت التلقائي) من (انتقالات) ثم (بعد) بينقل الشريحة لوحده.",
-              "en": "Timing under Transitions advances the slide on its own."
-          },
-          {
-              "ar": "(تكرار العرض) بـ (إعداد عرض الشرائح) بيفضل يدور لحد ما توقف.",
-              "en": "Loop continuously under Slide Show Setup keeps running until you stop."
-          },
-          {
-              "ar": "(عرض الحاضر) بيوريك الملاحظات والشريحة اللي جاية.",
-              "en": "Presenter View shows your notes and the next slide."
-          },
-          {
-              "ar": "(الشاشة الممتدة) ضرورية لعرض الحاضر على جهازين.",
-              "en": "Extended display is needed for Presenter View across two screens."
-          },
-          {
-              "ar": "(تصدير) ثم (فيديو) بيعمل ملف فيديو بالمواقيت والتعليق.",
-              "en": "Export to Video makes a video with the timings and narration."
-          },
-          {
-              "ar": "(حفظ كـ PDF) بيحافظ على الشكل، و(طباعة) ثم (شرائح) بيطلع كل شريحة في صفحة.",
-              "en": "Save as PDF keeps the layout, and printing slides puts one per page."
-          },
-          {
-              "ar": "(طباعة) ثم (مذكرات) بتطبع الشرائح مع الملاحظات.",
-              "en": "Print Notes Pages puts each slide with its notes."
-          },
-          {
-              "ar": "(دمج المراسلات) في PowerPoint مش موجود؛ الأسماء بتتحط يدوي أو بـ Excel.",
-              "en": "There is no mail merge in PowerPoint; names come from Excel or by hand."
-          },
-          {
-              "ar": "(قص الصورة) بيمسح الأجزاء برة الإطار، و(ضغط) بيصغّر الحجم بس.",
-              "en": "Crop removes what is outside the frame; Compress only shrinks the file."
-          },
-          {
-              "ar": "(إزالة الخلفية) في (تنسيق الصورة) بتشيل الخلفية من غير برنامج خارجي.",
-              "en": "Remove Background in Picture Format drops the background without another program."
-          },
-          {
-              "ar": "(تنسيق الخلفية) بيخلي الصورة خلفية للشريحة، و(تنسيق الصورة) بيحطها كشكل.",
-              "en": "Format Background puts an image behind the slide; inserting a picture makes it an object."
-          },
-          {
-              "ar": "(شعار) على كل الشرائح يتحط في (النسخة الرئيسية) مش شريحة شريحة.",
-              "en": "A logo on every slide goes in the Slide Master, not slide by slide."
-          },
-          {
-              "ar": "(التنسيق السريع) بيعمل الشكل جاهز، و(تنسيق الشكل) بيظبط التفاصيل.",
-              "en": "Quick Styles give a ready look, and Format Shape tunes the details."
-          },
-          {
-              "ar": "(الشكل) و(مربع النص) مختلفين: الشكل بيتقفل ويتلوّن، ومربع النص للكتابة.",
-              "en": "A shape and a text box differ: the shape can be filled and outlined, the text box is for text."
-          },
-          {
-              "ar": "(تحويل النص لعناصر SmartArt) بيدي هيكل بدل قائمة.",
-              "en": "Convert text to SmartArt gives a structure instead of a list."
-          },
-          {
-              "ar": "(SmartArt) بيتظبط من (تصميم) و(تنسيق) و(جزء النص).",
-              "en": "SmartArt is tuned from Design, Format and the Text Pane."
-          },
-          {
-              "ar": "(الجدول) في PowerPoint بيتظبط من (تصميم الجدول)، و(دمج الخلايا) من (تخطيط).",
-              "en": "A table is styled from Table Design, and cells merge from Layout."
-          },
-          {
-              "ar": "(الرسم البياني) بيتفتح من (إدراج) وبياخد بياناته من نافذة صغيرة أو من Excel.",
-              "en": "A chart comes from Insert and takes its data from a small window or from Excel."
-          },
-          {
-              "ar": "(تحديث الرسم) من ملف Excel بيتعمل بـ (تحرير البيانات).",
-              "en": "Refreshing a chart from an Excel file is done through Edit Data."
-          },
-          {
-              "ar": "(الخط) العربي بيحتاج حجم أكبر من اللاتيني عشان يتقري من آخر القاعة.",
-              "en": "Arabic text needs a larger size than Latin to read from the back of a room."
-          },
-          {
-              "ar": "(الأرقام) في الشرائح العربية بتتكتب هندية أو عربية حسب إعداد الخط، واختار واحد وثبت عليه.",
-              "en": "Digits in Arabic slides can be Hindi or Arabic numerals; pick one and stay with it."
-          },
-          {
-              "ar": "(التخطيط من اليمين للشمال) بيتظبط من (فقرة) لكل مربع نص، ومش بيتوارث تلقائي.",
-              "en": "Right-to-left paragraph direction is set per text box and is not inherited automatically."
-          },
-          {
-              "ar": "(الشرائح) من 10 لـ 12 في العرض القصير، وأكتر من كده بيتوه.",
-              "en": "Ten to twelve slides suit a short talk; more than that loses the room."
-          },
-          {
-              "ar": "(قاعدة 6x6) تقريباً: ست نقط في الشريحة وست كلمات في النقطة.",
-              "en": "The 6x6 rule: about six bullets a slide and six words a bullet."
-          },
-          {
-              "ar": "(الخط أقل من 24) صغير على آخر القاعة، فكبره أو قسّم الشريحة.",
-              "en": "Text under 24 point is small at the back of a room: enlarge it or split the slide."
-          },
-          {
-              "ar": "(صور بدل نص) بتوصل أسرع، بس الصورة لازم تخدم الفكرة.",
-              "en": "Pictures land faster than text, but the picture has to serve the point."
-          },
-          {
-              "ar": "(ملاحظات) للتفاصيل مش للشريحة: الشريحة للجمهور والملاحظات ليك.",
-              "en": "Put detail in the notes, not the slide: the slide is for the room, the notes for you."
-          },
-          {
-              "ar": "(ألوان) عالية التباين بتتقري على البروجكتور، والفاتح على الفاتح بيضيع.",
-              "en": "High-contrast colours read on a projector; light on light disappears."
-          },
-          {
-              "ar": "(اختبار) العرض على شاشة العرض نفسها قبل اليوم، لأن الألوان بتختلف.",
-              "en": "Test the deck on the actual projector beforehand, because colours differ."
-          },
-          {
-              "ar": "(حفظ) نسخة PDF احتياطية في حالة إن الجهاز التاني مش فيه الخطوط.",
-              "en": "Keep a PDF copy in case the other machine lacks the fonts."
-          },
-          {
-              "ar": "(الخطوط) المخصصة مش بتتضمن في الملف، فلو الجهاز التاني مش عنده الخط الشكل بيتغير.",
-              "en": "Custom fonts are not embedded, so a machine without them changes the look."
-          },
-          {
-              "ar": "(تضمين الخطوط) من (خيارات) ثم (حفظ) بيمنع تغير الشكل على جهاز تاني.",
-              "en": "Embed fonts in Options, Save, so the deck looks the same elsewhere."
-          },
-          {
-              "ar": "(ضغط الوسائط) من (ملف) ثم (معلومات) بيصغّر الفيديو جوه الملف.",
-              "en": "Compress Media under File then Info shrinks video inside the file."
-          },
-          {
-              "ar": "(روابط الفيديو) على الإنترنت بتفشل في قاعة من غير نت؛ نزّل الفيديو جوه الملف.",
-              "en": "Online video links fail in a room without internet; embed the video in the file."
-          },
-          {
-              "ar": "(التعليقات) بتتشال قبل العرض من (مراجعة) ثم (حذف الكل).",
-              "en": "Delete all comments before presenting, from Review."
-          },
-          {
-              "ar": "(مراجعة) ثم (مقارنة) بتوريك الفرق بين نسختين من العرض.",
-              "en": "Review then Compare shows what changed between two versions."
-          },
-          {
-              "ar": "(التعاون) في OneDrive بيسمح بتعديل نفس العرض من أكتر من شخص.",
-              "en": "Co-authoring in OneDrive lets several people edit the same deck."
-          },
-          {
-              "ar": "(سجل الإصدارات) بيرجّع نسخة قديمة لو حصل خطأ كبير.",
-              "en": "Version history restores an older copy after a big mistake."
-          },
-          {
-              "ar": "(الشرائح الرئيسية) المتعددة بتسمح بأقسام بشكل مختلف في نفس الملف.",
-              "en": "Several masters allow differently styled sections in one file."
-          },
-          {
-              "ar": "(الانتقال من قسم لقسم) من (أقسام) بيخلي الترتيب واضح.",
-              "en": "Sections keep a long deck organised."
-          },
-          {
-              "ar": "(تكرار الشريحة) بـ Ctrl+D أسرع من نسخ ولزق.",
-              "en": "Ctrl+D duplicates a slide faster than copy and paste."
-          },
-          {
-              "ar": "(حذف الشريحة) بـ Delete بعد اختيارها من الجزء الجانبي.",
-              "en": "Delete removes a slide once it is selected in the pane."
-          },
-          {
-              "ar": "(ترتيب الشرائح) بالسحب في الجزء الجانبي، أو Alt+Shift+السهم.",
-              "en": "Reorder slides by dragging in the pane, or with Alt+Shift+arrow."
-          },
-          {
-              "ar": "(نص بديل) للرسوم البيانية كذلك، مش للصور بس.",
-              "en": "Alt text applies to charts too, not only pictures."
-          },
-          {
-              "ar": "(قارئ الشاشة) بيقرا الشريحة بالترتيب اللي في (ترتيب القراءة).",
-              "en": "A screen reader reads the slide in the order set by Reading Order."
-          },
-          {
-              "ar": "(التباين) بيتقاس بأدوات، والنسبة 4.5:1 حد أدنى للنص العادي.",
-              "en": "Contrast is measurable, and 4.5:1 is the minimum for ordinary text."
-          },
-          {
-              "ar": "(حركة كتير) بتشتت، وحركة واحدة لكل شريحة عادة كفاية.",
-              "en": "Too much animation distracts; one animation a slide is usually enough."
-          },
-          {
-              "ar": "(بدون حركة) مقبول تماماً، والمحتوى هو اللي بيقنع.",
-              "en": "No animation at all is fine; the content is what convinces."
-          },
-          {
-              "ar": "(الشريحة الأولى) عنوان واسمك وتاريخ، ومن غير زخرفة.",
-              "en": "The first slide carries the title, your name and the date, without decoration."
-          },
-          {
-              "ar": "(الشريحة الأخيرة) خلاصة أو شكر أو سؤال، مش صورة عشوائية.",
-              "en": "The last slide is a summary, a thank you or a question, not a random picture."
-          },
-          {
-              "ar": "(الطباعة) ثم (مخطط تفصيلي) بتطلع النص كله في صفحات قليلة للمراجعة.",
-              "en": "Print Outline view puts all the text on a few pages for review."
-          },
-          {
-              "ar": "(نسخة احتياطية) على فلاشة، لأن النت في القاعة مش مضمون.",
-              "en": "Carry a copy on a stick: the room's internet is not guaranteed."
-          }
-      ],
-    slides: [
-          {
-                "ar": "(تخطيط الشريحة) من (الصفحة الرئيسية) ثم (تخطيط) وبتختار شكل العناصر.",
-                "en": "Slide Layout on Home lets you pick how the placeholders sit."
-          },
-          {
-                "ar": "(إعادة تعيين) بترجّع الشريحة للتخطيط الأصلي وبتشيل السحب اليدوي.",
-                "en": "Reset puts the slide back to its layout and removes manual dragging."
-          },
-          {
-                "ar": "(تنسيق الخلفية) من (تصميم) ثم (تنسيق الخلفية).",
-                "en": "Format Background is on Design."
-          },
-          {
-                "ar": "(تطبيق على الكل) بعد تنسيق الخلفية بيوحّد شكل كل الشرائح.",
-                "en": "Apply to All after formatting the background makes every slide match."
-          },
-          {
-                "ar": "(صورة كخلفية) بتتحط من (تنسيق الخلفية) ثم (صورة أو نسيج).",
-                "en": "An image background goes in Format Background then Picture or Texture."
-          },
-          {
-                "ar": "(إدراج صورة) من (إدراج) ثم (صور) وبتتظبط من (تنسيق الصورة).",
-                "en": "Insert a picture from Insert then Pictures, and style it in Picture Format."
-          },
-          {
-                "ar": "(قص) الصورة بيتم من (تنسيق الصورة) ثم (قص) وبتسحب الحواف.",
-                "en": "Crop is in Picture Format, and you drag the edges."
-          },
-          {
-                "ar": "(إزالة الخلفية) بتشتغل على الصور البسيطة، والمعقدة بتحتاج برنامج.",
-                "en": "Remove Background works on simple pictures; complex ones need another tool."
-          },
-          {
-                "ar": "(ضغط الصور) من (ملف) ثم (معلومات) أو من (تنسيق الصورة).",
-                "en": "Compress Pictures is under File then Info, or in Picture Format."
-          },
-          {
-                "ar": "(أشكال) من (إدراج) ثم (أشكال)، وبتتظبط من (تنسيق الشكل).",
-                "en": "Shapes come from Insert then Shapes and are styled in Shape Format."
-          },
-          {
-                "ar": "(تعبئة الشكل) ممكن لون واحد أو تدرج أو صورة.",
-                "en": "Shape Fill can be a solid colour, a gradient or a picture."
-          },
-          {
-                "ar": "(حدود الشكل) من (مخطط الشكل) وبتتظبط بالسُمك واللون.",
-                "en": "Shape Outline is where the weight and colour are set."
-          },
-          {
-                "ar": "(تأثيرات الشكل) زي الظل والانعكاس من (تأثيرات الشكل).",
-                "en": "Shape Effects such as shadow and reflection come from Shape Effects."
-          },
-          {
-                "ar": "(محاذاة) العناصر من (تنسيق) ثم (محاذاة) وبتختار الشريحة كمرجع.",
-                "en": "Align from Format can use the slide as its reference."
-          },
-          {
-                "ar": "(توزيع أفقي) بيساوي المسافات، و(توزيع رأسي) كذلك.",
-                "en": "Distribute Horizontally equalises gaps, and Distribute Vertically does the same down the slide."
-          },
-          {
-                "ar": "(ترتيب) العناصر من (تنسيق) ثم (ترتيب) أو (إرسال للخلف).",
-                "en": "Arrange from Format moves objects forward and back."
-          },
-          {
-                "ar": "(تجميع) العناصر بـ Ctrl+G بيمنع تحركهم منفصلين.",
-                "en": "Grouping with Ctrl+G stops the objects moving apart."
-          },
-          {
-                "ar": "(جزء التحديد) من (تنسيق) ثم (جزء التحديد) بيوريك كل العناصر.",
-                "en": "The Selection Pane lists every object on the slide."
-          },
-          {
-                "ar": "(شبكة) و(أدلة) من (عرض) بتساعد في الترتيب.",
-                "en": "Gridlines and Guides on the View tab help alignment."
-          },
-          {
-                "ar": "(دليل أفقي) بيتسحب من المسطرة، وبيتكرر في كل الشرائح.",
-                "en": "A guide is dragged from the ruler and shows on every slide."
-          },
-          {
-                "ar": "(تكبير) بـ Ctrl+عجلة الماوس بيغير العرض مش النص.",
-                "en": "Ctrl+wheel zooms the view, not the text."
-          },
-          {
-                "ar": "(الجزء الجانبي) بيتقفل بـ (إغلاق) وبيتفتح من (عرض).",
-                "en": "The pane closes with Close and reopens from View."
-          },
-          {
-                "ar": "(عرض المصغرات) بيساعد في ترتيب الشرائح بالسحب.",
-                "en": "Thumbnail view helps reorder slides by dragging."
-          },
-          {
-                "ar": "(أقسام) من (إدراج) ثم (قسم) بتنظم عرض طويل.",
-                "en": "Sections from Insert keep a long deck organised."
-          },
-          {
-                "ar": "(شريحة مخفية) مش بتتشال من الملف، وبتتخطى في العرض.",
-                "en": "A hidden slide stays in the file and is skipped in the show."
-          },
-          {
-                "ar": "(تكرار الشريحة) بياخد التنسيق كله معاه.",
-                "en": "Duplicating a slide brings the whole format with it."
-          },
-          {
-                "ar": "(نسخ التنسيق) من شريحة لشريحة بـ (نسخ التنسيق).",
-                "en": "Format Painter copies the look from one slide to another."
-          },
-          {
-                "ar": "(النص) بيتحط في مربع نص أو عنصر نائب، والفرق في السلوك.",
-                "en": "Text lives in a text box or a placeholder, and they behave differently."
-          },
-          {
-                "ar": "(حجم النص) التلقائي بيصغّر النص لو زاد عن الإطار.",
-                "en": "AutoFit shrinks the text when it outgrows the box."
-          },
-          {
-                "ar": "(خيارات الضبط التلقائي) من (تنسيق الشكل) ثم (حجم النص).",
-                "en": "AutoFit options are in Shape Format then Text Size."
-          },
-          {
-                "ar": "(النقاط) بتتظبط من (الصفحة الرئيسية) ثم (قائمة نقطية).",
-                "en": "Bullets are set from Home then Bulleted List."
-          },
-          {
-                "ar": "(مستوى النص) بيتغير بـ Tab وShift+Tab جوه العنصر.",
-                "en": "Text level changes with Tab and Shift+Tab inside the placeholder."
-          },
-          {
-                "ar": "(المسافة بين الأسطر) من (فقرة) وبتأثر على قراءة الشريحة.",
-                "en": "Line spacing is in Paragraph and affects how the slide reads."
-          },
-          {
-                "ar": "(المحاذاة) من (الصفحة الرئيسية) أو من (فقرة).",
-                "en": "Alignment is on Home or in Paragraph."
-          },
-          {
-                "ar": "(الاتجاه من اليمين للشمال) بيتظبط لكل مربع نص عربي.",
-                "en": "Right-to-left is set per Arabic text box."
-          },
-          {
-                "ar": "(الخط العربي) حجمه أكبر من اللاتيني عشان يتقري من آخر القاعة.",
-                "en": "Arabic type needs a larger size than Latin to read from the back."
-          },
-          {
-                "ar": "(الشرائح) لازم تبان بسيطة، والعنوان هو أهم عنصر.",
-                "en": "Slides should read simply, and the title is the most important element."
-          },
-          {
-                "ar": "(التباين) بين النص والخلفية ضروري للقراءة على البروجكتور.",
-                "en": "Contrast between text and background is essential on a projector."
-          },
-          {
-                "ar": "(الخلفية الغامقة) مع نص فاتح بتشتغل في قاعة مظلمة.",
-                "en": "A dark background with light text works in a dark room."
-          },
-          {
-                "ar": "(الخلفية الفاتحة) مع نص غامق بتشتغل في قاعة منورة.",
-                "en": "A light background with dark text works in a bright room."
-          },
-          {
-                "ar": "(الخطوط) الغريبة مش موجودة على كل الأجهزة، فاختار خط شائع.",
-                "en": "Unusual fonts are not on every machine; pick a common one."
-          },
-          {
-                "ar": "(تضمين الخطوط) من (خيارات) ثم (حفظ) بيثبت الشكل.",
-                "en": "Embedding fonts in Options, Save, fixes the look."
-          },
-          {
-                "ar": "(الشرائح) من 10 لـ 15 للعرض النص ساعة، وأقل لو العرض قصير.",
-                "en": "Ten to fifteen slides suit a half-hour talk, fewer for a short one."
-          },
-          {
-                "ar": "(الشريحة الأولى) عنوان واسم المتحدث والتاريخ.",
-                "en": "The first slide carries the title, the speaker and the date."
-          },
-          {
-                "ar": "(الشريحة الأخيرة) خلاصة أو دعوة لسؤال.",
-                "en": "The last slide is a summary or an invitation to questions."
-          },
-          {
-                "ar": "(الانتقالات) من (انتقالات) وبتختار انتقال واحد لكل الشرائح.",
-                "en": "Transitions are on the Transitions tab, one for all slides."
-          },
-          {
-                "ar": "(مدة الانتقال) بتتظبط بالثواني في نفس التاب.",
-                "en": "Transition duration is set in seconds on the same tab."
-          },
-          {
-                "ar": "(الحركات) من (حركات) وبتتظبط لكل عنصر لوحده.",
-                "en": "Animations are on the Animations tab, per object."
-          },
-          {
-                "ar": "(جزء الحركة) بيوريك الترتيب وبيسمح بالسحب.",
-                "en": "The Animation Pane shows the order and allows dragging."
-          },
-          {
-                "ar": "(بدء عند النقر) أو (مع السابق) أو (بعد السابق) خيارات البداية.",
-                "en": "Start On Click, With Previous and After Previous are the start options."
-          },
-          {
-                "ar": "(مدة الحركة) الطويلة بتبطأ العرض، والقصيرة أنضف.",
-                "en": "Long animations slow a talk; short ones read cleaner."
-          },
-          {
-                "ar": "(الحركة) مش ضرورية، والمحتوى هو اللي بيقنع.",
-                "en": "Animation is optional; the content is what convinces."
-          },
-          {
-                "ar": "(عرض الشرائح) بـ F5 من الأول، وShift+F5 من الحالية.",
-                "en": "F5 starts from the beginning and Shift+F5 from the current slide."
-          },
-          {
-                "ar": "(عرض الحاضر) من (عرض الشرائح) ثم (عرض الحاضر).",
-                "en": "Presenter View is on the Slide Show tab."
-          },
-          {
-                "ar": "(الملاحظات) بتظهر في عرض الحاضر بس، مش للجمهور.",
-                "en": "Notes appear in Presenter View only, not to the audience."
-          },
-          {
-                "ar": "(القلم) أثناء العرض بـ Ctrl+P، و(الممحاة) بـ Ctrl+E.",
-                "en": "The pen during a show is Ctrl+P, and the eraser Ctrl+E."
-          },
-          {
-                "ar": "(الشاشة السوداء) بـ B بتخلي الجمهور يركز عليك.",
-                "en": "B blanks the screen so the room looks at you."
-          },
-          {
-                "ar": "(النط لشريحة) بالرقم ثم Enter أثناء العرض.",
-                "en": "Jump to a slide by typing its number then Enter during a show."
-          },
-          {
-                "ar": "(إنهاء العرض) بـ Esc أو Ctrl+Break.",
-                "en": "Esc or Ctrl+Break ends the show."
-          },
-          {
-                "ar": "(عرض مخصص) بيختار شرائح معينة لجمهور معين.",
-                "en": "A custom show picks slides for a particular audience."
-          },
-          {
-                "ar": "(تكرار) من (إعداد عرض الشرائح) بيفضل يدور.",
-                "en": "Loop from Slide Show Setup keeps it running."
-          },
-          {
-                "ar": "(الوقت التلقائي) من (انتقالات) ثم (بعد) بيمشي لوحده.",
-                "en": "Timing under Transitions advances on its own."
-          },
-          {
-                "ar": "(تسجيل) العرض بيحفظ الصوت والتوقيت.",
-                "en": "Recording the show saves narration and timing."
-          },
-          {
-                "ar": "(تصدير فيديو) من (ملف) ثم (تصدير) ثم (إنشاء فيديو).",
-                "en": "Export a video from File then Export then Create a Video."
-          },
-          {
-                "ar": "(حفظ كـ PDF) بيثبت الشكل ومش بيتعدل.",
-                "en": "Save as PDF fixes the layout and stops editing."
-          },
-          {
-                "ar": "(طباعة) ثم (شرائح) بتطبع شريحة في صفحة.",
-                "en": "Printing slides puts one per page."
-          },
-          {
-                "ar": "(طباعة) ثم (مذكرات) بتطبع الشريحة مع الملاحظات.",
-                "en": "Printing notes puts each slide with its notes."
-          },
-          {
-                "ar": "(طباعة) ثم (مخطط تفصيلي) بتطبع النص بس.",
-                "en": "Printing the outline puts the text only."
-          },
-          {
-                "ar": "(حجم الورق) و(الاتجاه) من (تصميم) ثم (حجم الشريحة).",
-                "en": "Paper size and orientation come from Design then Slide Size."
-          },
-          {
-                "ar": "(16:9) هو الافتراضي الحديث، و(4:3) للشاشات القديمة.",
-                "en": "16:9 is the modern default and 4:3 suits old screens."
-          },
-          {
-                "ar": "(حجم الشريحة) بيتغير من (تصميم) وبيسألك تكبّر المحتوى.",
-                "en": "Slide Size is on Design and asks whether to scale the content."
-          },
-          {
-                "ar": "(النسخة الرئيسية) من (عرض) ثم (النسخة الرئيسية للشرائح).",
-                "en": "The Slide Master is on the View tab."
-          },
-          {
-                "ar": "(النسخة الرئيسية) بتمسك الخطوط والألوان لكل الشرائح.",
-                "en": "The master holds the fonts and colours for every slide."
-          },
-          {
-                "ar": "(تخطيطات متعددة) في النسخة الرئيسية بتسمح بأشكال مختلفة.",
-                "en": "Several layouts in the master allow different shapes."
-          },
-          {
-                "ar": "(الشعار) بيتحط في النسخة الرئيسية عشان يظهر في كل شريحة.",
-                "en": "The logo goes in the master so it shows on every slide."
-          },
-          {
-                "ar": "(إخفاء عناصر النسخة الرئيسية) في شريحة معينة من (خلفية) ثم (إخفاء رسومات الخلفية).",
-                "en": "Hide Background Graphics hides the master's items on one slide."
-          },
-          {
-                "ar": "(السمات) من (تصميم) بتغير الخطوط والألوان مع بعض.",
-                "en": "Themes on Design change fonts and colours together."
-          },
-          {
-                "ar": "(تعديل السمة) بيسمح بتغيير الخطوط والألوان لوحدهم.",
-                "en": "Editing the theme lets you change the fonts and colours separately."
-          },
-          {
-                "ar": "(الألوان) في السمة بتتغير من (تنويعات).",
-                "en": "Theme colours change from the Variants list."
-          },
-          {
-                "ar": "(الخطوط) في السمة من (خطوط) ثم (تخصيص الخطوط).",
-                "en": "Theme fonts are set from Fonts then Customize Fonts."
-          },
-          {
-                "ar": "(النمط السريع) للشكل من (تنسيق الشكل).",
-                "en": "Quick Styles for a shape are in Shape Format."
-          },
-          {
-                "ar": "(SmartArt) من (إدراج) وبيتحول من قائمة لهيكل.",
-                "en": "SmartArt comes from Insert and turns a list into a structure."
-          },
-          {
-                "ar": "(جزء نص SmartArt) بيتيح الكتابة بالترتيب.",
-                "en": "The SmartArt Text Pane lets you type in order."
-          },
-          {
-                "ar": "(تحويل قائمة لـ SmartArt) من (تحويل إلى SmartArt).",
-                "en": "Convert to SmartArt turns a bullet list into a diagram."
-          },
-          {
-                "ar": "(الجدول) من (إدراج) ثم (جدول) وبيتنسق من (تصميم الجدول).",
-                "en": "A table comes from Insert and is styled from Table Design."
-          },
-          {
-                "ar": "(دمج خلايا) في جدول العرض من (تخطيط) ثم (دمج).",
-                "en": "Merging cells in a slide table is on Layout."
-          },
-          {
-                "ar": "(الرسم البياني) من (إدراج) ثم (رسم بياني) وبياخد البيانات من نافذة صغيرة.",
-                "en": "A chart comes from Insert and takes data from a small window."
-          },
-          {
-                "ar": "(تحرير البيانات) في الرسم بيفتح النافذة أو Excel.",
-                "en": "Edit Data in a chart opens the window or Excel."
-          },
-          {
-                "ar": "(تحديث الرسم) من Excel بيتعمل من (تحرير البيانات) كمان.",
-                "en": "A chart linked to Excel refreshes through Edit Data as well."
-          },
-          {
-                "ar": "(نوع الرسم) الأعمدة للمقارنة والخط للزمن والدائري للنسب.",
-                "en": "Columns compare, lines show time, pies show shares."
-          },
-          {
-                "ar": "(تسميات البيانات) من (إضافة عنصر رسم).",
-                "en": "Data labels are in Chart Elements."
-          },
-          {
-                "ar": "(شبكة) الرسم بتتشال من (إضافة عنصر رسم).",
-                "en": "Chart gridlines are removed from Chart Elements."
-          },
-          {
-                "ar": "(الوسائط) من (إدراج) ثم (فيديو) ومن (هذا الجهاز) أو (على الإنترنت).",
-                "en": "Media comes from Insert then Video, from This Device or Online."
-          },
-          {
-                "ar": "(فيديو على الإنترنت) بيفشل من غير نت، فالأفضل تضمينه.",
-                "en": "Online video fails without internet, so embedding is safer."
-          },
-          {
-                "ar": "(ضغط الوسائط) من (ملف) ثم (معلومات) بيصغّر الفيديو.",
-                "en": "Compress Media under File then Info shrinks the video."
-          },
-          {
-                "ar": "(التشغيل التلقائي) للفيديو من (تشغيل) ثم (تلقائي).",
-                "en": "Video starts automatically from Playback then Automatically."
-          },
-          {
-                "ar": "(الصوت) بيتسجل من (إدراج) ثم (صوت) ثم (تسجيل الصوت).",
-                "en": "Audio is recorded from Insert then Audio then Record Sound."
-          },
-          {
-                "ar": "(التعليقات) من (مراجعة) ثم (تعليق جديد).",
-                "en": "Comments come from Review then New Comment."
-          },
-          {
-                "ar": "(حذف كل التعليقات) قبل العرض من (مراجعة).",
-                "en": "Delete all comments before presenting, from Review."
-          },
-          {
-                "ar": "(مقارنة) بين نسختين من (مراجعة) ثم (مقارنة).",
-                "en": "Compare two versions from Review."
-          },
-          {
-                "ar": "(التعاون) في OneDrive بيسمح بتعديل نفس الملف.",
-                "en": "Co-authoring in OneDrive lets several people edit the same file."
-          },
-          {
-                "ar": "(سجل الإصدارات) بيرجّع نسخة قديمة.",
-                "en": "Version history restores an older copy."
-          },
-          {
-                "ar": "(حماية بكلمة سر) من (ملف) ثم (معلومات).",
-                "en": "Password protection is under File then Info."
-          },
-          {
-                "ar": "(علامة المسودة) قبل التسليم من (عرض) ثم (رأس وتذييل).",
-                "en": "A draft mark goes in View then Header and Footer."
-          },
-          {
-                "ar": "(ترقيم الشرائح) من (إدراج) ثم (رقم الشريحة).",
-                "en": "Slide numbers come from Insert then Slide Number."
-          },
-          {
-                "ar": "(التاريخ) في التذييل من (إدراج) ثم (رأس وتذييل).",
-                "en": "The date in the footer is set from Insert then Header and Footer."
-          },
-          {
-                "ar": "(الملاحظات) بتتطبع من (طباعة) ثم (مذكرات).",
-                "en": "Notes print from Print then Notes Pages."
-          },
-          {
-                "ar": "(الترويسة) في المذكرات بتتحط من (عرض) ثم (النسخة الرئيسية للمذكرات).",
-                "en": "The notes header is set from View then Notes Master."
-          },
-          {
-                "ar": "(المستند) بيتصدّر كـ (PDF) وبيتبعت قبل اليوم عشان المراجعة.",
-                "en": "Export to PDF and send it ahead of the day for review."
-          },
-          {
-                "ar": "(النسخة الاحتياطية) على فلاشة بتنجي العرض لو النت أو الجهاز فشل.",
-                "en": "A copy on a stick saves the talk when the network or the machine fails."
-          },
-          {
-                "ar": "(اختبار) العرض على شاشة القاعة قبل الوقت بيوري الألوان الحقيقية.",
-                "en": "Testing on the room's own screen beforehand shows the real colours."
-          },
-          {
-                "ar": "(الوقت) لكل شريحة بيساعد في التدريب، وأقل من دقيقة للشريحة عادة.",
-                "en": "Per-slide timing helps rehearsal, and under a minute a slide is usual."
-          },
-          {
-                "ar": "(التدريب) بصوت عالي بيكشف الجمل الطويلة في الشرائح.",
-                "en": "Rehearsing out loud exposes long sentences on the slides."
-          },
-          {
-                "ar": "(الأسئلة) آخر العرض محتاجة شريحة فاضية أو كلمة شكر.",
-                "en": "Questions at the end need a blank slide or a word of thanks."
-          },
-          {
-                "ar": "(الطباعة الورقية) للملاحظات أفضل من الشاشة أثناء التقديم في قاعة صغيرة.",
-                "en": "Printed notes beat a screen during a small-room talk."
-          },
-          {
-                "ar": "(الشرائح) اللي فيها جدول كبير لازم تتقسم على شريحتين.",
-                "en": "A slide with a big table belongs on two slides."
-          },
-          {
-                "ar": "(الصور) الكبيرة بتكبر الملف، والضغط بيقلل الحجم.",
-                "en": "Large pictures grow the file, and compressing reduces it."
-          },
-          {
-                "ar": "(الرسم) بيوضح الأرقام أسرع من الجدول.",
-                "en": "A chart explains numbers faster than a table."
-          },
-          {
-                "ar": "(الجدول) للتفاصيل الدقيقة، والرسم للاتجاه.",
-                "en": "Tables suit exact detail and charts suit the trend."
-          },
-          {
-                "ar": "(الخط) أقل من 18 صغير جداً في القاعة، فكبره.",
-                "en": "Type under 18 point is too small in a room; enlarge it."
-          },
-          {
-                "ar": "(الألوان) الدالة على معنى واحد بتتكرر بنفس اللون في كل الشرائح.",
-                "en": "A colour that means one thing stays that colour on every slide."
-          },
-          {
-                "ar": "(الأيقونات) بتساعد الفهم لو بسيطة ومتسقة.",
-                "en": "Icons help understanding when they are simple and consistent."
-          },
-          {
-                "ar": "(الرسوم) المتحركة الكتير بتشتت، والحركة الواحدة كفاية.",
-                "en": "Too much motion distracts; one animation is enough."
-          },
-          {
-                "ar": "(العرض) من غير قراءة من الشريحة بيبقى أقوى.",
-                "en": "Presenting without reading the slide is stronger."
-          },
-          {
-                "ar": "(الملاحظات) بتتحمل الكلام اللي هتقوله، والشريحة بتحمل الفكرة.",
-                "en": "The notes hold what you will say; the slide holds the idea."
-          }
-    ],
-    presenting: [
-          {
-                "ar": "(الشريحة) الواحدة فكرة واحدة، ولو فيها فكرتين اتقسمت.",
-                "en": "One slide, one idea; two ideas belong on two slides."
-          },
-          {
-                "ar": "(العنوان) بيقول الفكرة مش الموضوع العام.",
-                "en": "The title states the idea, not the general topic."
-          },
-          {
-                "ar": "(الخط) في العنوان أكبر من النص بمرتين تقريباً.",
-                "en": "Title type runs about twice the body size."
-          },
-          {
-                "ar": "(النص) أقل من 6 أسطر في الشريحة.",
-                "en": "Body text stays under six lines a slide."
-          },
-          {
-                "ar": "(السطر) أقل من 8 كلمات في المتوسط.",
-                "en": "A line averages under eight words."
-          },
-          {
-                "ar": "(القراءة) من آخر القاعة هي الاختبار الحقيقي للحجم.",
-                "en": "Reading from the back of the room is the real size test."
-          },
-          {
-                "ar": "(الصور) بتوضح الفكرة أسرع من النص.",
-                "en": "Pictures carry an idea faster than text."
-          },
-          {
-                "ar": "(الصورة) الضعيفة أسوأ من عدمها.",
-                "en": "A weak picture is worse than none."
-          },
-          {
-                "ar": "(الرسم) للأرقام والاتجاه، والجدول للتفاصيل الدقيقة.",
-                "en": "A chart suits numbers and trends, a table suits exact detail."
-          },
-          {
-                "ar": "(الألوان) بتقل عن أربعة في الشريحة.",
-                "en": "Keep to fewer than four colours a slide."
-          },
-          {
-                "ar": "(التباين) بين النص والخلفية لازم يكون واضح على البروجكتور.",
-                "en": "Contrast between text and background must hold on a projector."
-          },
-          {
-                "ar": "(الخلفية) الفاتحة مع نص غامق تنفع في قاعة منورة.",
-                "en": "A light background with dark text suits a bright room."
-          },
-          {
-                "ar": "(الخلفية) الغامقة مع نص فاتح تنفع في قاعة معتمة.",
-                "en": "A dark background with light text suits a dim room."
-          },
-          {
-                "ar": "(الصور) الخلفية الكاملة بتشتت لو النص فوقها.",
-                "en": "A full-bleed background image distracts when text sits on it."
-          },
-          {
-                "ar": "(الشعار) صغير في زاوية ثابتة في كل الشرائح.",
-                "en": "The logo is small, in a fixed corner, on every slide."
-          },
-          {
-                "ar": "(الترقيم) بيساعد اللي بيرجع لشريحة معينة.",
-                "en": "Slide numbers help anyone referring back to a slide."
-          },
-          {
-                "ar": "(التاريخ) على الغلاف بيوري حداثة العرض.",
-                "en": "The date on the cover shows how current the deck is."
-          },
-          {
-                "ar": "(الغلاف) فيه عنوان واضح واسم المتحدث.",
-                "en": "The cover carries a clear title and the speaker's name."
-          },
-          {
-                "ar": "(شريحة الأجندة) بتوري هيكل العرض.",
-                "en": "An agenda slide shows the shape of the talk."
-          },
-          {
-                "ar": "(شريحة الخلاصة) بتلخص النقاط في الآخر.",
-                "en": "A summary slide collects the points at the end."
-          },
-          {
-                "ar": "(شريحة الأسئلة) بتفتح المجال للنقاش.",
-                "en": "A questions slide opens the discussion."
-          },
-          {
-                "ar": "(الانتقالات) واحدة لكل الشرائح، وخفيفة.",
-                "en": "One light transition across the deck."
-          },
-          {
-                "ar": "(الحركة) على عنصر واحد بس في الشريحة عادة.",
-                "en": "One animation an object is usually enough."
-          },
-          {
-                "ar": "(الحركة) بتخدم الشرح مش العكس.",
-                "en": "Animation serves the explanation, not the reverse."
-          },
-          {
-                "ar": "(الحركة) الزايدة بتخلي العرض بطيء.",
-                "en": "Too much motion makes the talk slow."
-          },
-          {
-                "ar": "(العرض) بيمشي بسرعة مناسبة، والشريحة مش سكريبت.",
-                "en": "The talk keeps a steady pace; the slide is not a script."
-          },
-          {
-                "ar": "(المتحدث) بيبص للجمهور مش للشاشة.",
-                "en": "The speaker looks at the room, not the screen."
-          },
-          {
-                "ar": "(الصوت) بيوصل لآخر القاعة، والميكروفون لو القاعة كبيرة.",
-                "en": "The voice reaches the back, with a microphone in a big room."
-          },
-          {
-                "ar": "(الوقت) لكل شريحة دقيقة تقريباً في عرض عادي.",
-                "en": "About a minute a slide suits an ordinary talk."
-          },
-          {
-                "ar": "(التدريب) مرة على الأقل قبل اليوم.",
-                "en": "Rehearse at least once before the day."
-          },
-          {
-                "ar": "(التدريب) بصوت عالي بيكشف الجمل الطويلة.",
-                "en": "Rehearsing aloud exposes long sentences."
-          },
-          {
-                "ar": "(الأسئلة) بتتجاوب باختصار وبدون جدال.",
-                "en": "Questions get short answers, without argument."
-          },
-          {
-                "ar": "(الوقت) بيخلص قبله بخمس دقايق كاحتياط.",
-                "en": "Finish five minutes early as a buffer."
-          },
-          {
-                "ar": "(الملف) بيتحفظ على فلاشة وعلى السحابة.",
-                "en": "The file is saved on a stick and in the cloud."
-          },
-          {
-                "ar": "(الملف) بيتصدّر PDF كنسخة احتياطية.",
-                "en": "The deck is exported to PDF as a backup."
-          },
-          {
-                "ar": "(الملف) بيتفتح على جهاز القاعة قبل الوقت.",
-                "en": "The file is opened on the room's machine beforehand."
-          },
-          {
-                "ar": "(الخطوط) الغريبة بتتغير على الأجهزة التانية.",
-                "en": "Unusual fonts change on other machines."
-          },
-          {
-                "ar": "(الفيديو) بيتضمن جوه الملف لو النت مش مضمون.",
-                "en": "Video is embedded when the network is not guaranteed."
-          },
-          {
-                "ar": "(الصوت) بيتظبط على مكبر القاعة قبل العرض.",
-                "en": "The sound is checked on the room's speaker beforehand."
-          },
-          {
-                "ar": "(الريموت) بيتجرب قبل البدء.",
-                "en": "The clicker is tested before starting."
-          },
-          {
-                "ar": "(الشاشة) الممتدة بتخلي عرض الحاضر يشتغل.",
-                "en": "Extended display is what makes Presenter View work."
-          },
-          {
-                "ar": "(عرض الحاضر) بيوري الملاحظات والوقت.",
-                "en": "Presenter View shows the notes and the clock."
-          },
-          {
-                "ar": "(القلم) أثناء العرض للتوضيح على الشريحة.",
-                "en": "The pen during a show marks up the slide."
-          },
-          {
-                "ar": "(الشاشة السوداء) بتستخدم لما تسأل الجمهور.",
-                "en": "The black screen is for when you ask the room a question."
-          },
-          {
-                "ar": "(النط) لشريحة معينة بالرقم أثناء العرض.",
-                "en": "Jump to a slide by its number during the show."
-          },
-          {
-                "ar": "(الشرائح المخفية) بتحتفظ بالتفاصيل اللي مش هتتعرض.",
-                "en": "Hidden slides keep detail you will not show."
-          },
-          {
-                "ar": "(عرض مخصص) بيختار شرائح لجمهور مختلف.",
-                "en": "A custom show picks slides for a different audience."
-          },
-          {
-                "ar": "(الطباعة) كمذكرات بتدي الجمهور نسخة.",
-                "en": "Printing notes pages gives the room a copy."
-          },
-          {
-                "ar": "(الطباعة) 3 شرائح في الصفحة مع مساحة للكتابة.",
-                "en": "Three slides a page leaves room for notes."
-          },
-          {
-                "ar": "(المذكرات) للمتحدث مش للجمهور.",
-                "en": "Notes pages are for the speaker, not the room."
-          },
-          {
-                "ar": "(الملف) بيتشارك كرابط للمراجعة.",
-                "en": "The deck is shared as a link for review."
-          },
-          {
-                "ar": "(التعليقات) بتتجمع قبل الاعتماد.",
-                "en": "Comments gather before sign-off."
-          },
-          {
-                "ar": "(التعاون) بيحتاج اتفاق على الأقسام.",
-                "en": "Co-authoring needs the sections agreed."
-          },
-          {
-                "ar": "(سجل الإصدارات) بيرجّع نسخة قبل أي تعديل كبير.",
-                "en": "Version history restores a copy before a big edit."
-          },
-          {
-                "ar": "(الأرشفة) باسم وتاريخ في مجلد المشروع.",
-                "en": "Archiving uses a name and date in the project folder."
-          },
-          {
-                "ar": "(الشريحة) الفاضية بتدي وقفة للتنفس.",
-                "en": "A blank slide gives the room a pause."
-          },
-          {
-                "ar": "(النص) الغامق بيتحط على الكلمات المفتاحية بس.",
-                "en": "Bold marks the key words only."
-          },
-          {
-                "ar": "(الخط) المائل بيتقلل، لأنه بيتقري أصعب على البروجكتور.",
-                "en": "Italic is used sparingly; it reads worse on a projector."
-          },
-          {
-                "ar": "(الخط) التحته خط بيتقلل، لأنه بيتلخبط مع الروابط.",
-                "en": "Underline is used sparingly; it reads like a link."
-          },
-          {
-                "ar": "(الحروف) الكابيتال الكتير بتصعب القراءة.",
-                "en": "Long runs of capitals are hard to read."
-          },
-          {
-                "ar": "(المحاذاة) لليسار للعربي ولليمين للإنجليزي حسب اللغة.",
-                "en": "Alignment follows the language: right for Arabic, left for English."
-          },
-          {
-                "ar": "(النص) المختلط عربي وإنجليزي بيتظبط اتجاهه لكل مربع.",
-                "en": "Mixed Arabic and English needs the direction set per text box."
-          },
-          {
-                "ar": "(الأرقام) العربية والهندية بتتوحد في العرض كله.",
-                "en": "Arabic and Hindi digits stay consistent across the deck."
-          },
-          {
-                "ar": "(الخط) العربي الكبير بيحتاج مساحة أكبر بين السطور.",
-                "en": "Large Arabic type needs more line spacing."
-          },
-          {
-                "ar": "(الخط) المزخرف بيتحط في العنوان بس.",
-                "en": "A decorative face belongs in the title only."
-          },
-          {
-                "ar": "(الترجمة) للعرض بتتم قبل اليوم مش فيه.",
-                "en": "Translating a deck happens before the day, not during it."
-          },
-          {
-                "ar": "(الشرائح) العربية بتتقرا من اليمين للشمال في التخطيط.",
-                "en": "Arabic slides read right to left in the layout."
-          },
-          {
-                "ar": "(الجدول) العربي بيعكس ترتيب الأعمدة.",
-                "en": "An Arabic table reverses the column order."
-          },
-          {
-                "ar": "(الرسم) العربي بيحتاج تسميات واضحة.",
-                "en": "An Arabic chart needs clear labels."
-          },
-          {
-                "ar": "(المصدر) تحت الرسم أو الجدول في كل شريحة.",
-                "en": "The source sits under the chart or table on every slide."
-          },
-          {
-                "ar": "(الأرقام) بتتقرب لخانتين في العرض.",
-                "en": "Figures round to two decimals on a slide."
-          },
-          {
-                "ar": "(الوحدة) بتتكتب جنب الرقم في العرض.",
-                "en": "The unit goes beside the number on a slide."
-          },
-          {
-                "ar": "(اللون) الأحمر للتحذير والأخضر للإيجابي في العرض كله.",
-                "en": "Red warns and green confirms, across the whole deck."
-          },
-          {
-                "ar": "(الأيقونات) بسيطة ومتسقة في الحجم.",
-                "en": "Icons stay simple and the same size."
-          },
-          {
-                "ar": "(الصور) بنفس النسبة عشان متتشوهش.",
-                "en": "Pictures keep their aspect ratio so they do not distort."
-          },
-          {
-                "ar": "(الصور) بجودة كافية للطباعة لو هتتطبع.",
-                "en": "Images carry enough resolution if the deck will be printed."
-          },
-          {
-                "ar": "(الخلفية) البسيطة بتخلي النص أوضح.",
-                "en": "A plain background makes the text clearer."
-          },
-          {
-                "ar": "(التصميم) المتسق أهم من الزخرفة.",
-                "en": "A consistent design matters more than decoration."
-          },
-          {
-                "ar": "(الشريحة) الأولى بتحدد التوقع، فخليها واضحة.",
-                "en": "The first slide sets the expectation, so keep it clear."
-          },
-          {
-                "ar": "(الشريحة) الأخيرة بتسيب انطباع، فخليها خلاصة.",
-                "en": "The last slide leaves the impression, so make it a summary."
-          },
-          {
-                "ar": "(العرض) القصير بيفضل على الطويل في التدريب.",
-                "en": "In training, a short deck beats a long one."
-          },
-          {
-                "ar": "(الشرح) بيتم في الكلام مش في الشريحة.",
-                "en": "The explanation happens in speech, not on the slide."
-          },
-          {
-                "ar": "(الشريحة) اللي فيها كلام كتير بتتحول لمذكرة.",
-                "en": "A slide with too much text becomes a handout instead."
-          },
-          {
-                "ar": "(المذكرة) بتتطبع وتتوزع بعد العرض.",
-                "en": "The handout prints and goes out after the talk."
-          },
-          {
-                "ar": "(الأسئلة) الشائعة بتتحضر في المذكرة.",
-                "en": "Common questions are prepared in the notes."
-          },
-          {
-                "ar": "(التغذية) الراجعة بتتجمع بعد العرض للتحسين.",
-                "en": "Feedback is gathered after the talk to improve it."
-          },
-          {
-                "ar": "(العرض) بيتحدث كل ترم بالبيانات الجديدة.",
-                "en": "The deck is updated each term with the new numbers."
-          },
-          {
-                "ar": "(القالب) الموحد للمركز بيوفر وقت كل عرض.",
-                "en": "The centre's own template saves time on every deck."
-          },
-          {
-                "ar": "(القالب) فيه الغلاف والخطوط والألوان.",
-                "en": "The template carries the cover, the fonts and the colours."
-          },
-          {
-                "ar": "(القالب) بيتحدث مرة ويتطبق على الكل.",
-                "en": "The template is updated once and applies everywhere."
-          },
-          {
-                "ar": "(الطباعة) بالأبيض والأسود بتغير الألوان، فاختبر قبلها.",
-                "en": "Black and white printing changes the colours, so test it first."
-          },
-          {
-                "ar": "(الطباعة) على ورق عادي بتوفر في المسودات.",
-                "en": "Plain paper saves money on drafts."
-          },
-          {
-                "ar": "(الملف) الكبير بيتقسم لو المحتوى كتير.",
-                "en": "A big deck splits when there is too much content."
-          },
-          {
-                "ar": "(الوقت) بيتوزع على الأقسام قبل الكتابة.",
-                "en": "Time is allocated to sections before writing."
-          },
-          {
-                "ar": "(الأقسام) بتخلي التنقل أسهل في العرض الطويل.",
-                "en": "Sections make a long deck easier to navigate."
-          },
-          {
-                "ar": "(الملاحظات) بتتكتب لكل شريحة قبل اليوم.",
-                "en": "Notes are written for every slide before the day."
-          },
-          {
-                "ar": "(التدريب) قدام شخص بيوري المشاكل الحقيقية.",
-                "en": "Rehearsing to a person exposes the real problems."
-          },
-          {
-                "ar": "(الأسئلة) الصعبة بتتحضر بإجابة مختصرة.",
-                "en": "Hard questions get a short prepared answer."
-          },
-          {
-                "ar": "(الخطأ) في الشريحة بيتصلح قبل العرض مش فيه.",
-                "en": "A mistake on a slide is fixed before the talk, not during it."
-          },
-          {
-                "ar": "(الملف) بيتفتح من المسار الصحيح مش من الإيميل.",
-                "en": "The file opens from its own folder, not from an email."
-          },
-          {
-                "ar": "(النسخة) الاحتياطية بتتحط على الفلاشة قبل الخروج.",
-                "en": "The backup copy goes on the stick before leaving."
-          },
-          {
-                "ar": "(الشاشة) بتتجرب قبل بداية العرض بعشر دقايق.",
-                "en": "The display is tested ten minutes before the talk."
-          },
-          {
-                "ar": "(الصوت) بيبان على الشاشة إن كان شغال.",
-                "en": "The screen shows whether the sound is working."
-          },
-          {
-                "ar": "(التسجيل) للعرض بيفيد اللي غاب.",
-                "en": "Recording the talk helps whoever missed it."
-          },
-          {
-                "ar": "(الفيديو) المسجل بيتشارك بعد العرض.",
-                "en": "The recorded video is shared after the talk."
-          },
-          {
-                "ar": "(الملف) بيتصدّر كـ PDF للمشاركة الواسعة.",
-                "en": "The deck exports to PDF for wide sharing."
-          },
-          {
-                "ar": "(الرابط) للمشاركة بيحدد صلاحية القراءة.",
-                "en": "A sharing link sets read permission."
-          },
-          {
-                "ar": "(الملف) بيتحفظ باسم فيه الموضوع والتاريخ.",
-                "en": "The file is saved with the subject and the date in its name."
-          },
-          {
-                "ar": "(المجلد) بيتقسم بالفصل أو المشروع.",
-                "en": "Folders split by term or project."
-          },
-          {
-                "ar": "(المراجعة) بتتم مع مدرس تاني قبل العرض.",
-                "en": "A second teacher reviews the deck before the talk."
-          },
-          {
-                "ar": "(التحديث) للبيانات بيتعمل قبل كل عرض.",
-                "en": "The data is refreshed before every talk."
-          },
-          {
-                "ar": "(الأرقام) في الشرائح بتتراجع مع المصدر.",
-                "en": "Figures on the slides are checked against the source."
-          },
-          {
-                "ar": "(الملف) النهائي بيتأرشف بعد العرض.",
-                "en": "The final file is archived after the talk."
-          },
-          {
-                "ar": "(الملاحظات) من الجمهور بتتوثق للتحسين.",
-                "en": "Audience notes are recorded for improvement."
-          },
-          {
-                "ar": "(النسخة) الجاية من العرض بتبدأ من الملاحظات دي.",
-                "en": "The next version starts from those notes."
-          },
-          {
-                "ar": "(الشرائح) اللي فيها صور بس بتوصل أسرع من النص.",
-                "en": "Slides of pictures alone land faster than text."
-          },
-          {
-                "ar": "(العرض) التفاعلي بيسأل الجمهور في النص.",
-                "en": "An interactive talk asks the room questions along the way."
-          },
-          {
-                "ar": "(السؤال) في الشريحة بيفتح نقاش.",
-                "en": "A question on the slide opens the discussion."
-          },
-          {
-                "ar": "(الشريحة) اللي فيها سؤال واحد أوضح من اللي فيها عشرة.",
-                "en": "One question a slide reads clearer than ten."
-          }
-    ],
-    delivery: [
-          {
-                "ar": "(مربع النص) بيتكبر بالسحب من زاويته مع Shift للحفاظ على النسبة.",
-                "en": "A text box resizes by its corner, with Shift to keep the proportion."
-          },
-          {
-                "ar": "(الخط) في مربع النص بيتظبط من (الصفحة الرئيسية) زي أي نص.",
-                "en": "Text in a box is formatted from Home like any other text."
-          },
-          {
-                "ar": "(المسافة) بين السطور من (فقرة) وبتأثر على القراءة.",
-                "en": "Line spacing is in Paragraph and affects readability."
-          },
-          {
-                "ar": "(المسافة) قبل وبعد الفقرة أنضف من سطر فاضي.",
-                "en": "Space before and after a paragraph reads cleaner than an empty line."
-          },
-          {
-                "ar": "(النص) في العنصر النائب بياخد تنسيق التخطيط.",
-                "en": "Text in a placeholder takes the layout's formatting."
-          },
-          {
-                "ar": "(إعادة تعيين) بترجّع التنسيق للتخطيط لو اتلخبط.",
-                "en": "Reset returns the formatting to the layout when it drifts."
-          },
-          {
-                "ar": "(التخطيط) بيتغير من (الصفحة الرئيسية) والنص بيفضل.",
-                "en": "Changing the layout from Home keeps the text."
-          },
-          {
-                "ar": "(الشرائح) بترث الخط من النسخة الرئيسية.",
-                "en": "Slides inherit the type from the master."
-          },
-          {
-                "ar": "(الخط) اليدوي بيتغلب على خط النسخة الرئيسية.",
-                "en": "Manual type overrides the master's type."
-          },
-          {
-                "ar": "(إعادة تعيين) بتشيل التنسيق اليدوي.",
-                "en": "Reset removes the manual formatting."
-          },
-          {
-                "ar": "(المخطط التفصيلي) في (عرض) بيسهل كتابة المحتوى بسرعة.",
-                "en": "Outline view makes writing the content fast."
-          },
-          {
-                "ar": "(النسخ) من المخطط التفصيلي بياخد النص بس.",
-                "en": "Copying from the outline takes the text only."
-          },
-          {
-                "ar": "(الاستيراد) من مستند Word بياخد العناوين كشرائح.",
-                "en": "Importing from Word takes the headings as slides."
-          },
-          {
-                "ar": "(التصدير) لمستند Word بيطلع النص والصور.",
-                "en": "Exporting to Word gives the text and the pictures."
-          },
-          {
-                "ar": "(المذكرات) بتتصدر لمستند Word للتوزيع.",
-                "en": "Notes export to Word for handouts."
-          },
-          {
-                "ar": "(الشرائح) في (عرض) بتتقفل وتتفتح بسهولة.",
-                "en": "The slide pane collapses and reopens easily."
-          },
-          {
-                "ar": "(الجزء) الجانبي بيتقفل لمساحة أكبر.",
-                "en": "The side pane closes for more room."
-          },
-          {
-                "ar": "(التكبير) لـ 100% بيرجّع الحجم الطبيعي.",
-                "en": "Zoom to 100% returns the normal size."
-          },
-          {
-                "ar": "(المسطرة) بتظهر من (عرض) وبتساعد في المحاذاة.",
-                "en": "The ruler shows from View and helps alignment."
-          },
-          {
-                "ar": "(الشبكة) بتظهر من (عرض) وبتساعد في التوزيع.",
-                "en": "The grid shows from View and helps spacing."
-          },
-          {
-                "ar": "(الأدلة) الذكية بتظهر لوحدها أثناء السحب.",
-                "en": "Smart guides appear while dragging."
-          },
-          {
-                "ar": "(Alt) مع السحب بيمنع الالتصاق بالشبكة.",
-                "en": "Alt while dragging stops snapping to the grid."
-          },
-          {
-                "ar": "(السهم) بيمشي بكسل واحد مع Ctrl.",
-                "en": "An arrow key moves one step, finer with Ctrl."
-          },
-          {
-                "ar": "(التحديد) المتعدد بـ Shift أو Ctrl.",
-                "en": "Shift and Ctrl select several objects."
-          },
-          {
-                "ar": "(تحديد الكل) بـ Ctrl+A جوه الشريحة.",
-                "en": "Ctrl+A selects everything on the slide."
-          },
-          {
-                "ar": "(ترتيب) العناصر بيتظبط من (ترتيب) في (تنسيق).",
-                "en": "Object order is set from Arrange in Format."
-          },
-          {
-                "ar": "(المحاذاة) للشريحة كلها بتختار (محاذاة للشريحة).",
-                "en": "Align to the slide is an option in the Align menu."
-          },
-          {
-                "ar": "(المركز) الأفقي والرأسي بيتم من (محاذاة) ثم (توسيط).",
-                "en": "Centring both ways comes from Align then Middle."
-          },
-          {
-                "ar": "(النسبة) بين العناصر بتتحافظ بـ Shift أثناء التغيير.",
-                "en": "Shift keeps proportions while resizing."
-          },
-          {
-                "ar": "(القص) للصورة بيتعمل من (قص) وبيتشال من (إعادة تعيين الصورة).",
-                "en": "Crop is undone by Reset Picture."
-          },
-          {
-                "ar": "(الضغط) بيصغّر الملف من غير ما يبان في الشاشة.",
-                "en": "Compression shrinks the file without showing on screen."
-          },
-          {
-                "ar": "(الخلفية) الشفافة للصورة بتتشال من (إزالة الخلفية).",
-                "en": "A picture's background is removed with Remove Background."
-          },
-          {
-                "ar": "(تأثيرات) الصورة من (تنسيق الصورة).",
-                "en": "Picture effects are in Picture Format."
-          },
-          {
-                "ar": "(الحدود) للصورة من (حدود الصورة).",
-                "en": "Picture borders are in Picture Border."
-          },
-          {
-                "ar": "(الظل) للصورة من (تأثيرات الصورة).",
-                "en": "Picture shadows are in Picture Effects."
-          },
-          {
-                "ar": "(الترتيب) بين الصور والنص مهم للقراءة.",
-                "en": "The order of pictures and text matters for reading."
-          },
-          {
-                "ar": "(الوصف) البديل للصورة ضروري للوصول.",
-                "en": "Alt text on a picture is essential for accessibility."
-          },
-          {
-                "ar": "(العنوان) على كل شريحة بيساعد قارئ الشاشة.",
-                "en": "A title on every slide helps a screen reader."
-          },
-          {
-                "ar": "(الترتيب) للقراءة بيتظبط من (تسهيل الوصول).",
-                "en": "Reading order is set under Accessibility."
-          },
-          {
-                "ar": "(الفحص) بيلاقي المشاكل قبل العرض.",
-                "en": "The checker finds the problems before the talk."
-          },
-          {
-                "ar": "(التباين) بيتقاس بأدوات والنسبة 4.5:1 حد أدنى.",
-                "en": "Contrast is measured, and 4.5:1 is the minimum."
-          },
-          {
-                "ar": "(الخط) الصغير صعب على ضعاف البصر، والـ 24 حد أدنى معقول.",
-                "en": "Small type is hard for low vision; 24 point is a sensible floor."
-          },
-          {
-                "ar": "(الألوان) الأحمر والأخضر لوحدهم مش كفاية لعمى الألوان.",
-                "en": "Red and green alone fail for colour blindness."
-          },
-          {
-                "ar": "(النص) على الصورة بيحتاج طبقة تعتيم.",
-                "en": "Text on a picture needs a dimming layer."
-          },
-          {
-                "ar": "(الصوت) والتعليق بيتسجلوا من (تسجيل العرض).",
-                "en": "Narration records with Record Slide Show."
-          },
-          {
-                "ar": "(التوقيت) بيتسجل مع التعليق.",
-                "en": "Timings record alongside the narration."
-          },
-          {
-                "ar": "(الفيديو) المصدر بيتحط من (إدراج) ثم (فيديو).",
-                "en": "A video is added from Insert then Video."
-          },
-          {
-                "ar": "(الفيديو) بيتقص من (تشغيل) ثم (قص الفيديو).",
-                "en": "A video is trimmed from Playback then Trim Video."
-          },
-          {
-                "ar": "(الفيديو) بيبدأ من (تشغيل) ثم (بدء).",
-                "en": "A video starts from Playback then Start."
-          },
-          {
-                "ar": "(الفيديو) بيشتغل تلقائي أو بالنقر حسب الاختيار.",
-                "en": "A video plays automatically or on click."
-          },
-          {
-                "ar": "(الصوت) بيشتغل في الخلفية لو اتظبط كده.",
-                "en": "Audio can play in the background when set that way."
-          },
-          {
-                "ar": "(الوسائط) الكبيرة بتكبر الملف، والضغط بيقلله.",
-                "en": "Big media grows the file, and compression reduces it."
-          },
-          {
-                "ar": "(الرابط) لفيديو خارجي بيتطلب نت.",
-                "en": "A link to an outside video needs the network."
-          },
-          {
-                "ar": "(التضمين) بيضمن التشغيل من غير نت.",
-                "en": "Embedding guarantees playback without the network."
-          },
-          {
-                "ar": "(الرسم) التفاعلي بيتعمل بـ (حركات) على العناصر.",
-                "en": "Interactive diagrams are built with animations on objects."
-          },
-          {
-                "ar": "(الارتباط) لشريحة تانية من (إدراج) ثم (رابط).",
-                "en": "A link to another slide comes from Insert then Link."
-          },
-          {
-                "ar": "(الارتباط) لملف خارجي بيفتح لو الملف موجود.",
-                "en": "A link to a file opens when the file is there."
-          },
-          {
-                "ar": "(الأزرار) التفاعلية بتتعمل من (أشكال) مع ارتباط.",
-                "en": "Interactive buttons are shapes with links."
-          },
-          {
-                "ar": "(العرض) التفاعلي بيتطلب تدريب أكتر.",
-                "en": "An interactive talk needs more rehearsal."
-          },
-          {
-                "ar": "(الشريحة) الأولى بتحدد النبرة.",
-                "en": "The first slide sets the tone."
-          },
-          {
-                "ar": "(الشريحة) الأخيرة بتفضل في الذاكرة.",
-                "en": "The last slide stays in memory."
-          },
-          {
-                "ar": "(الوقت) في العرض التدريبي بيتم قياسه.",
-                "en": "Timing is measured in the rehearsal."
-          },
-          {
-                "ar": "(التعديل) بعد التدريب بيركز على الأجزاء الطويلة.",
-                "en": "After rehearsal, edits target the long parts."
-          },
-          {
-                "ar": "(الشرائح) الطويلة بتتقسم على أكتر من شريحة.",
-                "en": "Long slides split over several."
-          },
-          {
-                "ar": "(النص) الطويل بيتحول لمذكرة.",
-                "en": "Long text becomes a handout."
-          },
-          {
-                "ar": "(المذكرة) بتتطبع للجمهور لو محتاج تفاصيل.",
-                "en": "A handout prints for the room when detail is needed."
-          },
-          {
-                "ar": "(المذكرة) فيها الأرقام والمصادر.",
-                "en": "The handout carries the figures and the sources."
-          },
-          {
-                "ar": "(العرض) بيتسجل لو ناس هتتأخر.",
-                "en": "The talk is recorded when people will miss it."
-          },
-          {
-                "ar": "(التسجيل) بيتشارك برابط بعد العرض.",
-                "en": "The recording is shared by link afterwards."
-          },
-          {
-                "ar": "(الملف) بيتصدّر PDF للمشاركة الواسعة.",
-                "en": "The deck exports to PDF for wide sharing."
-          },
-          {
-                "ar": "(الملف) بيتحفظ في مجلد الفصل.",
-                "en": "The file is saved in the term's folder."
-          },
-          {
-                "ar": "(الاسم) على الملف فيه الموضوع والتاريخ.",
-                "en": "The file name holds the subject and the date."
-          },
-          {
-                "ar": "(النسخة) الاحتياطية على السحابة والفلاشة.",
-                "en": "A backup goes to the cloud and a stick."
-          },
-          {
-                "ar": "(المراجعة) مع مدرس تاني بتكشف الافتراضات.",
-                "en": "A second teacher's review exposes the assumptions."
-          },
-          {
-                "ar": "(التحديث) للبيانات قبل كل عرض.",
-                "en": "The data refreshes before every talk."
-          },
-          {
-                "ar": "(الأرقام) بتتراجع مع المصدر.",
-                "en": "Figures are checked against the source."
-          },
-          {
-                "ar": "(المصادر) بتتكتب في آخر شريحة.",
-                "en": "Sources go on the last slide."
-          },
-          {
-                "ar": "(الأسئلة) المتوقعة بتتحضر في المذكرة.",
-                "en": "Expected questions are prepared in the notes."
-          },
-          {
-                "ar": "(الإجابة) المختصرة أقوى من الطويلة.",
-                "en": "A short answer is stronger than a long one."
-          },
-          {
-                "ar": "(التغذية) الراجعة بتتجمع بعد العرض.",
-                "en": "Feedback is gathered after the talk."
-          },
-          {
-                "ar": "(العرض) الجاي بيبدأ من الملاحظات دي.",
-                "en": "The next talk starts from those notes."
-          },
-          {
-                "ar": "(القالب) الموحد بيوفر الوقت ويحافظ على الشكل.",
-                "en": "The shared template saves time and keeps the look."
-          },
-          {
-                "ar": "(القالب) بيتحدث من مكان واحد.",
-                "en": "The template is updated in one place."
-          },
-          {
-                "ar": "(الألوان) في القالب بتتوافق مع هوية المركز.",
-                "en": "The template's colours follow the centre's identity."
-          },
-          {
-                "ar": "(الخطوط) في القالب بتكون متاحة على أجهزة المركز.",
-                "en": "The template's fonts are available on the centre's machines."
-          },
-          {
-                "ar": "(الشعار) في القالب في مكان ثابت.",
-                "en": "The logo sits in a fixed place in the template."
-          },
-          {
-                "ar": "(الغلاف) في القالب جاهز للتعبئة.",
-                "en": "The cover in the template is ready to fill in."
-          },
-          {
-                "ar": "(الطباعة) بالأبيض والأسود بتغير التباين.",
-                "en": "Black and white printing changes the contrast."
-          },
-          {
-                "ar": "(الطباعة) التجريبية بتكشف المشاكل.",
-                "en": "A trial print exposes the problems."
-          },
-          {
-                "ar": "(الورق) اللامع بيصعب القراءة في القاعة.",
-                "en": "Glossy paper is harder to read in a room."
-          },
-          {
-                "ar": "(النسخ) الورقية بتتوزع قبل العرض لو مطلوبة.",
-                "en": "Paper copies go out before the talk when asked for."
-          },
-          {
-                "ar": "(الشاشة) بتتجرب على البروجكتور الحقيقي.",
-                "en": "The display is tested on the real projector."
-          },
-          {
-                "ar": "(الإضاءة) في القاعة بتأثر على الألوان.",
-                "en": "The room's lighting affects the colours."
-          },
-          {
-                "ar": "(الستائر) بتتظبط لو البروجكتور ضعيف.",
-                "en": "Blinds are set when the projector is weak."
-          },
-          {
-                "ar": "(الصوت) بيتجرب على مكبر القاعة.",
-                "en": "The sound is tested on the room's speaker."
-          },
-          {
-                "ar": "(الميكروفون) بيتجرب قبل البدء.",
-                "en": "The microphone is tested before starting."
-          },
-          {
-                "ar": "(الريموت) بيتجرب مع الشاشة.",
-                "en": "The clicker is tested with the display."
-          },
-          {
-                "ar": "(الوقت) بيتظبط على الحائط أو الموبايل.",
-                "en": "The clock is set on the wall or the phone."
-          },
-          {
-                "ar": "(البداية) بتحدد التوقع في أول دقيقة.",
-                "en": "The first minute sets the expectation."
-          },
-          {
-                "ar": "(النهاية) بتلخص وتشكر.",
-                "en": "The end sums up and thanks."
-          },
-          {
-                "ar": "(الأسئلة) بتاخد وقتها في الخطة.",
-                "en": "Questions get their time in the plan."
-          },
-          {
-                "ar": "(الخروج) بعد الوقت المحدد بيعمل مشكلة، فالوقت بيتظبط.",
-                "en": "Running over creates problems, so the time is held."
-          },
-          {
-                "ar": "(الملف) بيتقفل بعد العرض وقبل الخروج.",
-                "en": "The file closes after the talk, before leaving."
-          },
-          {
-                "ar": "(الفلاشة) بتتشال بعد النسخ.",
-                "en": "The stick comes out after copying."
-          },
-          {
-                "ar": "(الجهاز) بيتقفل بأمان.",
-                "en": "The machine shuts down properly."
-          },
-          {
-                "ar": "(النسخة) على السحابة بتتزامن قبل الخروج.",
-                "en": "The cloud copy syncs before leaving."
-          },
-          {
-                "ar": "(الأرشيف) بيحفظ نسخة نهائية.",
-                "en": "The archive keeps a final copy."
-          },
-          {
-                "ar": "(الملاحظات) من العرض بتتكتب في نفس اليوم.",
-                "en": "Notes from the talk are written the same day."
-          },
-          {
-                "ar": "(التحسين) في العرض الجاي بيبدأ من الملاحظات.",
-                "en": "The next version improves from those notes."
-          },
-          {
-                "ar": "(التدريب) المستمر بيخلي العرض أقوى.",
-                "en": "Repeated rehearsal makes the talk stronger."
-          },
-          {
-                "ar": "(الجمهور) بيتظبط على مستواه مش على مستواك.",
-                "en": "The talk is pitched at the room, not at you."
-          },
-          {
-                "ar": "(المثال) العملي بيوصل أسرع من الشرح النظري.",
-                "en": "A worked example lands faster than theory."
-          },
-          {
-                "ar": "(السؤال) للجمهور بيفتح انتباههم.",
-                "en": "A question to the room wakes them up."
-          },
-          {
-                "ar": "(القصة) القصيرة بتثبت الفكرة.",
-                "en": "A short story fixes the idea."
-          },
-          {
-                "ar": "(التكرار) للنقطة المهمة بيساعد الحفظ.",
-                "en": "Repeating the key point helps memory."
-          },
-          {
-                "ar": "(الخلاصة) بتتكرر في النهاية.",
-                "en": "The summary repeats at the end."
-          },
-          {
-                "ar": "(العرض) الناجح بيبني على اللي قبله.",
-                "en": "A good talk builds on the one before."
-          },
-          {
-                "ar": "(الملاحظات) من الجمهور بتوجه العرض الجاي.",
-                "en": "The room's notes steer the next talk."
-          },
-          {
-                "ar": "(الملف) النهائي بيتأرشف للرجوع.",
-                "en": "The final file is archived for later."
-          },
-          {
-                "ar": "(الأرشفة) بتحفظ الجهد لمشاريع مشابهة.",
-                "en": "The archive saves effort on similar work."
-          }
-    ],
-    close: [
-          {
-                "ar": "(العرض) بيتقفل بعد ما تتأكد إن الملف اتحفظ على السحابة.",
-                "en": "Close the deck once the file is confirmed saved to the cloud."
-          },
-          {
-                "ar": "(الملاحظات) المكتوبة بعد العرض بتتحول لتعديلات في النسخة الجاية.",
-                "en": "Notes written after the talk become edits in the next version."
-          }
-    ]
-  },
+ "word": {
+  "shortcuts": [
+   {
+    "ar": "Ctrl+N يفتح مستند جديد فارغ.",
+    "en": "Ctrl+N opens a new blank document."
+   },
+   {
+    "ar": "Ctrl+O يفتح الملفات الموجودة على الجهاز أو على OneDrive.",
+    "en": "Ctrl+O opens the files on the device or on OneDrive."
+   },
+   {
+    "ar": "Ctrl+S يحفظ، ولو الملف جديد يفتح شاشة الحفظ.",
+    "en": "Ctrl+S saves; on a new file it opens the save screen."
+   },
+   {
+    "ar": "F12 يفتح (حفظ باسم) حتى لو الملف محفوظ قبل كده.",
+    "en": "F12 opens Save As even when the file has been saved before."
+   },
+   {
+    "ar": "Ctrl+P يفتح المعاينة قبل الطباعة.",
+    "en": "Ctrl+P opens print preview."
+   },
+   {
+    "ar": "Ctrl+Z يرجّع آخر خطوة، وCtrl+Y يرجّعها تاني.",
+    "en": "Ctrl+Z undoes the last step, and Ctrl+Y redoes it."
+   },
+   {
+    "ar": "Ctrl+C وCtrl+V ينسخوا ويلزقوا، وCtrl+X يقص.",
+    "en": "Ctrl+C and Ctrl+V copy and paste, and Ctrl+X cuts."
+   },
+   {
+    "ar": "Ctrl+Shift+C ينسخ تنسيق النص المحدد من غير النص نفسه.",
+    "en": "Ctrl+Shift+C copies the formatting of the selection without the text."
+   },
+   {
+    "ar": "Ctrl+Shift+V يلزق النص من غير تنسيقه.",
+    "en": "Ctrl+Shift+V pastes text without its formatting."
+   },
+   {
+    "ar": "Ctrl+B يخلي النص عريض، وCtrl+I مائل، وCtrl+U تحته خط.",
+    "en": "Ctrl+B makes text bold, Ctrl+I italic, and Ctrl+U underlined."
+   },
+   {
+    "ar": "Ctrl+E يوسّط الفقرة، وCtrl+R يخليها لليمين، وCtrl+L للشمال.",
+    "en": "Ctrl+E centres the paragraph, Ctrl+R aligns it right, and Ctrl+L aligns it left."
+   },
+   {
+    "ar": "Ctrl+J يضبط الفقرة من الناحيتين.",
+    "en": "Ctrl+J justifies the paragraph on both sides."
+   },
+   {
+    "ar": "Ctrl+F يفتح البحث، وCtrl+H يفتح الاستبدال.",
+    "en": "Ctrl+F opens Find, and Ctrl+H opens Replace."
+   },
+   {
+    "ar": "Ctrl+A يحدد كل المستند.",
+    "en": "Ctrl+A selects the whole document."
+   },
+   {
+    "ar": "Ctrl+Enter يحط فاصل صفحة في مكان المؤشر.",
+    "en": "Ctrl+Enter inserts a page break at the cursor."
+   },
+   {
+    "ar": "Shift+Enter ينزل سطر جديد من غير ما يبدأ فقرة جديدة.",
+    "en": "Shift+Enter starts a new line without starting a new paragraph."
+   },
+   {
+    "ar": "Ctrl+Home يروح لأول المستند، وCtrl+End لآخره.",
+    "en": "Ctrl+Home goes to the start of the document and Ctrl+End to the end."
+   },
+   {
+    "ar": "Ctrl+السهم يمين أو شمال بينقل المؤشر كلمة كلمة.",
+    "en": "Ctrl+Right or Ctrl+Left moves the cursor one word at a time."
+   },
+   {
+    "ar": "Shift مع أي سهم بيحدد نص.",
+    "en": "Shift with any arrow key selects text."
+   },
+   {
+    "ar": "Ctrl+Shift+السهم بيحدد كلمة كلمة.",
+    "en": "Ctrl+Shift+Arrow selects a word at a time."
+   },
+   {
+    "ar": "F7 يشغّل التدقيق الإملائي والنحوي.",
+    "en": "F7 runs the spelling and grammar check."
+   },
+   {
+    "ar": "Shift+F7 يفتح المترادفات للكلمة المحددة.",
+    "en": "Shift+F7 opens the thesaurus for the selected word."
+   },
+   {
+    "ar": "Ctrl+Shift+8 يظهر علامات التنسيق زي المسافات وعلامات الفقرة.",
+    "en": "Ctrl+Shift+8 shows formatting marks such as spaces and paragraph marks."
+   },
+   {
+    "ar": "Ctrl+K يحوّل النص المحدد إلى رابط.",
+    "en": "Ctrl+K turns the selected text into a link."
+   },
+   {
+    "ar": "Ctrl+Alt+M يحط تعليق في الهامش.",
+    "en": "Ctrl+Alt+M inserts a comment in the margin."
+   },
+   {
+    "ar": "Alt+Ctrl+S يقسّم الشاشة لنافذتين على نفس المستند.",
+    "en": "Alt+Ctrl+S splits the window into two panes on the same document."
+   },
+   {
+    "ar": "Ctrl+D يفتح شاشة الخط لتغيير نوعه وحجمه.",
+    "en": "Ctrl+D opens the Font dialog to change typeface and size."
+   },
+   {
+    "ar": "Ctrl+Shift+F يفتح شاشة الخط، وCtrl+Shift+P شاشة حجم الخط.",
+    "en": "Ctrl+Shift+F opens the Font dialog and Ctrl+Shift+P the font size."
+   },
+   {
+    "ar": "Ctrl+M بينزل الفقرة مسافة من الشمال.",
+    "en": "Ctrl+M indents the paragraph from the left."
+   },
+   {
+    "ar": "Ctrl+Shift+M بيرجّع المسافة.",
+    "en": "Ctrl+Shift+M removes that indent."
+   },
+   {
+    "ar": "Ctrl+1 بيخلي المسافة بين السطور واحدة، وCtrl+2 الاتنين، وCtrl+5 الواحد ونص.",
+    "en": "Ctrl+1 sets single line spacing, Ctrl+2 double, and Ctrl+5 one and a half."
+   },
+   {
+    "ar": "Ctrl+Shift+N بيرجّع الفقرة لتنسيق Normal.",
+    "en": "Ctrl+Shift+N returns the paragraph to the Normal style."
+   },
+   {
+    "ar": "Alt+Shift+السهم لفوق أو لتحت بينقل الفقرة كاملة.",
+    "en": "Alt+Shift+Up or Down moves the whole paragraph."
+   },
+   {
+    "ar": "Ctrl+Alt+1 أو 2 أو 3 يخلي الفقرة عنوان بمستوى 1 أو 2 أو 3.",
+    "en": "Ctrl+Alt+1, 2 or 3 makes the paragraph a Heading 1, 2 or 3."
+   },
+   {
+    "ar": "F5 يفتح (الانتقال إلى) للتنقل لصفحة معينة.",
+    "en": "F5 opens Go To so you can jump to a page."
+   },
+   {
+    "ar": "Ctrl+G نفس (الانتقال إلى).",
+    "en": "Ctrl+G does the same as Go To."
+   },
+   {
+    "ar": "Alt+Ctrl+P رقم صفحة، وAlt+Ctrl+D التاريخ الحالي.",
+    "en": "Alt+Ctrl+P inserts a page number, and Alt+Ctrl+D the current date."
+   },
+   {
+    "ar": "Ctrl+W يقفل المستند من غير ما يقفل البرنامج.",
+    "en": "Ctrl+W closes the document without closing the program."
+   },
+   {
+    "ar": "F1 يفتح المساعدة.",
+    "en": "F1 opens Help."
+   },
+   {
+    "ar": "Esc بيقفل أي شاشة مفتوحة زي البحث أو الخط.",
+    "en": "Esc closes any open dialog such as Find or Font."
+   },
+   {
+    "ar": "Ctrl+Alt+V يفتح (لصق خاص) عشان تلزق كنص غير منسق أو كصورة.",
+    "en": "Ctrl+Alt+V opens Paste Special to paste as plain text or as a picture."
+   },
+   {
+    "ar": "Ctrl+Shift+E يفعّل تتبع التغييرات.",
+    "en": "Ctrl+Shift+E turns Track Changes on."
+   },
+   {
+    "ar": "Ctrl+Shift+G يفتح عدد الكلمات.",
+    "en": "Ctrl+Shift+G opens the word count."
+   },
+   {
+    "ar": "Ctrl+F1 يخفي أو يظهر الشريط العلوي.",
+    "en": "Ctrl+F1 hides or shows the ribbon."
+   },
+   {
+    "ar": "Ctrl+Alt+F يضيف حاشية سفلية.",
+    "en": "Ctrl+Alt+F inserts a footnote."
+   },
+   {
+    "ar": "Ctrl+Alt+H يفتح الحاشية الجانبية للشرح.",
+    "en": "Ctrl+Alt+H inserts a side comment for explanation."
+   },
+   {
+    "ar": "Tab في بداية السطر بينزل مسافة، وShift+Tab بيرجّعها.",
+    "en": "Tab at the start of a line indents it, and Shift+Tab removes the indent."
+   },
+   {
+    "ar": "Alt+Shift+D يحط التاريخ، وAlt+Shift+T يحط الوقت.",
+    "en": "Alt+Shift+D inserts the date, and Alt+Shift+T the time."
+   },
+   {
+    "ar": "Ctrl+Shift+> بيكبّر الخط، وCtrl+Shift+< بيصغّره.",
+    "en": "Ctrl+Shift+> grows the font, and Ctrl+Shift+< shrinks it."
+   }
+  ],
+  "typing": [
+   {
+    "ar": "علامة الفقرة ¶ مخفية افتراضياً، وبتظهر من Ctrl+Shift+8 عشان تشوف نهاية كل فقرة.",
+    "en": "The paragraph mark is hidden by default; Ctrl+Shift+8 shows it so you can see where each paragraph ends."
+   },
+   {
+    "ar": "المسافة بعد الفقرة بتتظبط من تنسيق الفقرة، مش بضغط Enter مرتين.",
+    "en": "Space after a paragraph is set in paragraph formatting, not by pressing Enter twice."
+   },
+   {
+    "ar": "لو الكلمة اتقسمت نصين في آخر السطر، Ctrl+Shift+Space بيمنع القسمة.",
+    "en": "If a word splits across a line, Ctrl+Shift+Space keeps it together."
+   },
+   {
+    "ar": "الشرطة الطويلة — بتتكتب من Alt+Ctrl+شرطة ناقص على لوحة الأرقام.",
+    "en": "The em dash — is typed with Alt+Ctrl+minus on the number pad."
+   }
+  ],
+  "more": [
+   {
+    "ar": "Ctrl+Shift+K بيحوّل الحروف لصغيرة (small caps) من شاشة الخط.",
+    "en": "Ctrl+Shift+K switches to small caps from the Font dialog."
+   },
+   {
+    "ar": "Ctrl+= بيعمل خط سفلي (subscript)، وCtrl+Shift+= خط علوي (superscript).",
+    "en": "Ctrl+= makes subscript, and Ctrl+Shift+= superscript."
+   },
+   {
+    "ar": "Ctrl+Shift+W بيحوّل النص المحدد لخط تحتيه خط من غير ما يشيل النص.",
+    "en": "Ctrl+Shift+W underlines words only, not the spaces between them."
+   },
+   {
+    "ar": "Ctrl+Shift+D بيعمل خط مزدوج تحت النص.",
+    "en": "Ctrl+Shift+D applies double underline."
+   },
+   {
+    "ar": "Ctrl+Shift+A بيحوّل النص لحروف كابيتال من غير ما تغير الكتابة نفسها.",
+    "en": "Ctrl+Shift+A switches the selection to capitals without retyping it."
+   },
+   {
+    "ar": "Ctrl+Alt+F في Word بيحط حاشية سفلية مرقّمة.",
+    "en": "Ctrl+Alt+F inserts a numbered footnote."
+   },
+   {
+    "ar": "Ctrl+Alt+D في Word بيحط حاشية نهائية في آخر المستند.",
+    "en": "Ctrl+Alt+D inserts an endnote at the end of the document."
+   },
+   {
+    "ar": "Alt+Ctrl+M بيفتح تعليق في الهامش على النص المحدد.",
+    "en": "Alt+Ctrl+M opens a margin comment on the selection."
+   },
+   {
+    "ar": "Ctrl+Shift+C بينسخ التنسيق، وCtrl+Shift+V بيلزقه على نص تاني.",
+    "en": "Ctrl+Shift+C copies formatting, and Ctrl+Shift+V applies it to other text."
+   },
+   {
+    "ar": "Alt+Shift+السهم لتحت بينقل الفقرة تحت اللي بعدها.",
+    "en": "Alt+Shift+Down moves the paragraph below the next one."
+   },
+   {
+    "ar": "Alt+Shift+السهم لفوق بينقل الفقرة فوق اللي قبلها.",
+    "en": "Alt+Shift+Up moves the paragraph above the one before it."
+   },
+   {
+    "ar": "Ctrl+Shift+S يفتح (حفظ باسم) في بعض النسخ، وF12 في كل النسخ.",
+    "en": "Ctrl+Shift+S opens Save As in some versions; F12 works in all of them."
+   },
+   {
+    "ar": "Ctrl+Alt+S بيقسّم النافذة لنصين فوق بعض.",
+    "en": "Ctrl+Alt+S splits the window into two panes."
+   },
+   {
+    "ar": "Alt+Ctrl+P بيحط رقم الصفحة في مكان المؤشر.",
+    "en": "Alt+Ctrl+P inserts the page number at the cursor."
+   },
+   {
+    "ar": "Ctrl+F9 بيحط قوسين حقل فارغ، وF9 بيحدّث الحقول المحددة.",
+    "en": "Ctrl+F9 inserts an empty field brace, and F9 updates the selected fields."
+   },
+   {
+    "ar": "Alt+F9 بيوري كود الحقول بدل نتايجها.",
+    "en": "Alt+F9 shows field codes instead of their results."
+   },
+   {
+    "ar": "Shift+F5 بيرجّعك لمكان آخر تعديل في المستند.",
+    "en": "Shift+F5 takes you back to where you last edited."
+   },
+   {
+    "ar": "Ctrl+Alt+Z بيروح لآخر مكان اتنقلت منه أربع مرات.",
+    "en": "Ctrl+Alt+Z cycles back through the last four places you edited."
+   },
+   {
+    "ar": "Ctrl+Shift+F5 بيحط إشارة مرجعية في المستند.",
+    "en": "Ctrl+Shift+F5 inserts a bookmark."
+   },
+   {
+    "ar": "F5 ثم (الانتقال إلى) بيخليك تنط لصفحة أو قسم أو إشارة.",
+    "en": "F5 then Go To jumps to a page, a section or a bookmark."
+   },
+   {
+    "ar": "Ctrl+Shift+N بيرجّع التنسيق العادي وبيشيل العناوين.",
+    "en": "Ctrl+Shift+N returns the text to Normal style and removes heading levels."
+   },
+   {
+    "ar": "Ctrl+Alt+Shift+S بيفتح جزء الأنماط.",
+    "en": "Ctrl+Alt+Shift+S opens the Styles pane."
+   },
+   {
+    "ar": "Alt+Ctrl+1 أو 2 أو 3 بيدّي عنوان بمستوى 1 أو 2 أو 3 وبيظهر في فهرس المحتويات.",
+    "en": "Alt+Ctrl+1, 2 or 3 applies Heading 1, 2 or 3, which feeds the table of contents."
+   },
+   {
+    "ar": "لو ضفت عنوان جديد، فهرس المحتويات بيتحدث بـ F9 عليه.",
+    "en": "After adding a heading, update the table of contents with F9 on it."
+   },
+   {
+    "ar": "Ctrl+Enter بيبدأ صفحة جديدة فوراً من غير مسافات.",
+    "en": "Ctrl+Enter starts a new page at once, without stray empty lines."
+   },
+   {
+    "ar": "Ctrl+Shift+Enter بيقسّم المستند لقسم جديد، وده اللي بيسمح بأرقام صفحات مختلفة.",
+    "en": "Ctrl+Shift+Enter starts a new section, which is what allows different page numbering."
+   },
+   {
+    "ar": "Ctrl+Shift+8 بيوري علامات الفقرات والمسافات والجدولة.",
+    "en": "Ctrl+Shift+8 shows paragraph marks, spaces and tabs."
+   },
+   {
+    "ar": "لو المسافات بين السطور مش مظبوطة، التنسيق بيبان من (فقرة) مش من ضغط Enter.",
+    "en": "If line spacing looks wrong, fix it in Paragraph settings, not by pressing Enter."
+   },
+   {
+    "ar": "(لا تفصل) في تنسيق الفقرة بيمنع الصفحة تقطع الفقرة نصين.",
+    "en": "Keep Lines Together stops a paragraph being split across pages."
+   },
+   {
+    "ar": "(لا تفصل مع التالي) بيخلي العنوان ملزوق بالفقرة اللي تحته.",
+    "en": "Keep With Next keeps a heading on the same page as the paragraph under it."
+   },
+   {
+    "ar": "Ctrl+D بيفتح شاشة الخط، ومنها (افتراضي) بيغير الخط لكل مستند جديد.",
+    "en": "Ctrl+D opens the Font dialog, where Set As Default changes the font for new documents."
+   },
+   {
+    "ar": "(قواعد سطر جديدة) بتمنع الكلمات المفردة في آخر الصفحة.",
+    "en": "Widow and orphan control stops single words landing alone on a page."
+   },
+   {
+    "ar": "المسافة قبل الفقرة وبعدها أحسن من أسطر فاضية، وبتتحفظ لما تنسخ المستند.",
+    "en": "Space before and after a paragraph is better than empty lines and survives copying."
+   },
+   {
+    "ar": "Ctrl+Shift+M بيشيل المسافة الزيادة من أول الفقرة.",
+    "en": "Ctrl+Shift+M removes the extra indent at the start of a paragraph."
+   },
+   {
+    "ar": "Alt+Shift+F بيحط رقم الصفحة في الترويسة.",
+    "en": "Alt+Shift+F inserts a page number in the header."
+   },
+   {
+    "ar": "لو الجدول واسع على الورق، (اتجاه النص) أو (حجم الورق) في تخطيط الصفحة بيحلها.",
+    "en": "If a table is too wide for the page, orientation or paper size in Page Layout solves it."
+   },
+   {
+    "ar": "(تكرار صف العنوان) في الجدول بيخلي العنوان يطلع في كل صفحة.",
+    "en": "Repeat Header Rows in a table keeps the header on every page."
+   },
+   {
+    "ar": "(منع تقسيم الصف) بيخلي صف الجدول مايتقطعش بين صفحتين.",
+    "en": "Prevent Row From Breaking keeps a table row from splitting across pages."
+   },
+   {
+    "ar": "Ctrl+Tab جوه الجدول بينقل للخلية اللي بعدها من غير ما يطلع منها.",
+    "en": "Ctrl+Tab moves to the next cell inside a table without leaving it."
+   },
+   {
+    "ar": "Shift+Tab جوه الجدول بيرجّعك للخلية اللي قبلها.",
+    "en": "Shift+Tab moves back to the previous cell inside a table."
+   },
+   {
+    "ar": "(إدراج) ثم (جدول) ثم (تحويل النص إلى جدول) بيحوّل نص مفصول بفواصل لجدول.",
+    "en": "Insert then Table then Convert Text to Table turns comma-separated text into a table."
+   },
+   {
+    "ar": "(تخطيط) ثم (بيانات) ثم (فرز) بيرتب الجدول بأكتر من عمود.",
+    "en": "Sort on the Table Layout tab orders a table by more than one column."
+   },
+   {
+    "ar": "(إدراج صورة) ثم (التفاف النص) بيمنع الصورة من إنها تدفع النص بعيد.",
+    "en": "After inserting a picture, set Text Wrapping so it does not shove the text away."
+   },
+   {
+    "ar": "(ضغط الصور) في (تنسيق الصورة) بيقلل حجم الملف من غير ما تغير الصورة.",
+    "en": "Compress Pictures in Picture Format shrinks the file without changing the picture."
+   },
+   {
+    "ar": "Ctrl+Shift+G في Word بيفتح عدد الكلمات والصفحات.",
+    "en": "Ctrl+Shift+G opens the word and page count in Word."
+   },
+   {
+    "ar": "لو المستند بطيء، (الخيارات) ثم (متقدم) ثم إلغاء (الخلفية المتحركة) بيسرّعه.",
+    "en": "If a document is slow, turn off animations in Options, Advanced."
+   },
+   {
+    "ar": "(إصدارات) في OneDrive بيوريك نسخة قديمة من الملف وتقدر ترجعها.",
+    "en": "Version history in OneDrive shows older copies of the file and lets you restore one."
+   },
+   {
+    "ar": "Ctrl+S على OneDrive بيحفظ ويطلع (محفوظ) جنب العنوان.",
+    "en": "Ctrl+S on a OneDrive file saves and shows Saved next to the title."
+   },
+   {
+    "ar": "(مشاركة) من أعلى النافذة بتبعت رابط بدل ما تبعت الملف نفسه.",
+    "en": "Share at the top of the window sends a link instead of the file itself."
+   },
+   {
+    "ar": "(مراجعة) ثم (مقارنة) بيوريك الفرق بين نسختين من نفس المستند.",
+    "en": "Review then Compare shows the difference between two versions of a document."
+   },
+   {
+    "ar": "(قبول كل التغييرات) بيقفل تتبع التغييرات ويخلي النص نهائي.",
+    "en": "Accept All Changes ends tracked changes and makes the text final."
+   },
+   {
+    "ar": "(تعليقات) ثم (حذف الكل) بيشيل كل التعليقات قبل الطباعة.",
+    "en": "Delete All Comments removes every comment before printing."
+   },
+   {
+    "ar": "(حماية المستند) ثم (تقييد التحرير) بيمنع التعديل ويسيب القراءة.",
+    "en": "Restrict Editing under Protect Document blocks edits and leaves the file readable."
+   },
+   {
+    "ar": "(علامة مائية) من (تصميم) بتطلع على كل صفحة وانت مطبوع.",
+    "en": "A watermark set from Design appears on every printed page."
+   },
+   {
+    "ar": "(فاصل أسطر) ثم (فاصل عمود) بينقل النص للعمود اللي بعده.",
+    "en": "Column Break moves the text to the next column."
+   },
+   {
+    "ar": "(أعمدة) من (تخطيط) بتخلي الصفحة عمودين أو تلاتة.",
+    "en": "Columns on the Layout tab splits the page into two or three."
+   },
+   {
+    "ar": "(ترقيم الصفحات) ثم (تنسيق أرقام الصفحات) بيبدأ الترقيم من رقم تختاره.",
+    "en": "Page Number then Format Page Numbers starts numbering at the number you choose."
+   },
+   {
+    "ar": "(رأس وتذييل مختلف للصفحة الأولى) بيمنع الغلاف من إنه ياخد ترويسة.",
+    "en": "Different First Page keeps the cover free of the header."
+   },
+   {
+    "ar": "(مخطط المستند) في تبويب عرض بيوريك كل العناوين وتنط لأي واحد.",
+    "en": "The Navigation Pane on the View tab lists every heading and jumps to it."
+   },
+   {
+    "ar": "(قراءة بصوت عالي) في (مراجعة) بتقرا النص، ومفيدة للمراجعة السريعة.",
+    "en": "Read Aloud on the Review tab reads the text, which helps a quick check."
+   },
+   {
+    "ar": "(حفظ كـ PDF) من (تصدير) بيثبت الشكل ويمنع التعديل.",
+    "en": "Save as PDF from Export fixes the layout and stops editing."
+   },
+   {
+    "ar": "(أنماط) بدل التنسيق اليدوي: لو غيرت النمط، كل الفقرات بتتغير معاه.",
+    "en": "Use styles instead of hand formatting: change the style and every paragraph follows."
+   },
+   {
+    "ar": "(مسافة بين السطور) 1.15 هي الافتراضي في النسخ الجديدة، وبتتغير من (فقرة).",
+    "en": "Line spacing of 1.15 is the default in newer versions and is changed in Paragraph."
+   },
+   {
+    "ar": "لو النص العربي اتقلب، (اتجاه النص من اليمين للشمال) في (فقرة) بيرجّعه.",
+    "en": "If Arabic text runs the wrong way, Right-to-Left in Paragraph puts it back."
+   },
+   {
+    "ar": "(لغة التحرير) في (مراجعة) بتخلي التدقيق الإملائي يتعامل مع العربي صح.",
+    "en": "Set Editing Language on the Review tab so the spell check handles Arabic correctly."
+   },
+   {
+    "ar": "(ترجمة) في (مراجعة) بتفتح مترجم مايكروسوفت على النص المحدد.",
+    "en": "Translate on the Review tab opens Microsoft Translator on the selection."
+   },
+   {
+    "ar": "(بحث) بـ Ctrl+F بيلاقي الكلمة في المستند كله، و(البحث المتقدم) بيلاقي التنسيق كمان.",
+    "en": "Ctrl+F finds a word anywhere; Advanced Find can look for formatting too."
+   },
+   {
+    "ar": "(استبدال) بـ Ctrl+H بيقدر يشيل سطرين فاضيين ورا بعض.",
+    "en": "Replace with Ctrl+H can remove two blank lines in a row."
+   },
+   {
+    "ar": "لو عايز تحافظ على التنسيق وانت بتلزق، (لصق) ثم (الاحتفاظ بتنسيق المصدر).",
+    "en": "To keep the source formatting when pasting, choose Keep Source Formatting."
+   },
+   {
+    "ar": "(خيارات اللصق) في (متقدم) بتخلي اللصق الافتراضي (نص فقط) وده أنضف للنص المنسوخ من الويب.",
+    "en": "Default paste options in Advanced can be set to Keep Text Only, which is cleaner for text from the web."
+   },
+   {
+    "ar": "(علامة تبويب) بتتظبط من المسطرة أو من (فقرة) ثم (علامات الجدولة).",
+    "en": "Tab stops are set on the ruler or in Paragraph, Tabs."
+   },
+   {
+    "ar": "(إزالة كل التنسيق) بـ Ctrl+Space بترجّع النص لأصله من غير ما تمسحه.",
+    "en": "Clear All Formatting with Ctrl+Space returns text to plain without deleting it."
+   },
+   {
+    "ar": "Ctrl+Q بيشيل تنسيق الفقرة ويرجّعها للنمط العادي.",
+    "en": "Ctrl+Q removes paragraph formatting and returns it to Normal."
+   },
+   {
+    "ar": "(فاصل صفحات) من (إدراج) زي Ctrl+Enter بالظبط.",
+    "en": "Page Break on the Insert tab does exactly what Ctrl+Enter does."
+   },
+   {
+    "ar": "(نص مخفي) بيطلع في الطباعة لو (طباعة النص المخفي) اتفعّلت، وغير كده مخفي.",
+    "en": "Hidden text prints only when Print Hidden Text is turned on."
+   },
+   {
+    "ar": "(مسودة) في (عرض) بتشيل الصور وتسرّع المستند الكبير.",
+    "en": "Draft view on the View tab hides images and speeds up a large document."
+   },
+   {
+    "ar": "(حفظ تلقائي) على OneDrive بيمنع فقد الشغل، لكن (استرداد المستندات) بيلاقي نسخة لو البرنامج قفل.",
+    "en": "AutoSave on OneDrive prevents lost work, and Recover Unsaved Documents finds a copy if the program closed."
+   },
+   {
+    "ar": "(إصدار) ثم (مقارنة) بيوريك بالظبط إيه اللي اتغير بين ملفين.",
+    "en": "Compare shows exactly what changed between two files."
+   },
+   {
+    "ar": "(تحرير) ثم (تحديد الكل) ثم (الخط) بيغير الخط للمستند كله مرة واحدة.",
+    "en": "Select All then Font changes the typeface for the whole document at once."
+   },
+   {
+    "ar": "(جدول محتويات) بيتعمل من (مراجع) ثم (جدول المحتويات) وبيقرا العناوين.",
+    "en": "A table of contents comes from References then Table of Contents and reads the headings."
+   },
+   {
+    "ar": "(مراجع) ثم (إدراج استشهاد) بيمسك مصادرك ويرتّبها في آخر المستند.",
+    "en": "References then Insert Citation keeps your sources and lists them at the end."
+   },
+   {
+    "ar": "(تدقيق) ثم (إحصاءات) بيوريك عدد الكلمات والحروف والفقرات.",
+    "en": "Word Count shows words, characters and paragraphs."
+   },
+   {
+    "ar": "(تحويل لأحرف كبيرة) من (تغيير حالة الأحرف) بيغير شكل النص من غير إعادة كتابة.",
+    "en": "Change Case switches capitals without retyping."
+   },
+   {
+    "ar": "(تتبع التغييرات) بـ Ctrl+Shift+E بيوري كل تعديل ومين عمله.",
+    "en": "Track Changes with Ctrl+Shift+E shows every edit and who made it."
+   },
+   {
+    "ar": "(وضع التركيز) في (عرض) بيخفي كل حاجة إلا الصفحة.",
+    "en": "Focus mode on the View tab hides everything but the page."
+   }
+  ],
+  "documents": [
+   {
+    "ar": "(دمج المراسلات) من (مراجعة) ثم (بدء دمج المراسلات) بياخد الأسماء من Excel.",
+    "en": "Mail Merge on the Review tab takes the names from Excel."
+   },
+   {
+    "ar": "(دمج المراسلات) بيحتاج ملف بيانات فيه عمود للاسم على الأقل.",
+    "en": "Mail Merge needs a data file with at least a column for the name."
+   },
+   {
+    "ar": "(معاينة النتائج) في دمج المراسلات بتوريك الشكل قبل الطباعة.",
+    "en": "Preview Results shows the merged look before printing."
+   },
+   {
+    "ar": "(إنهاء ودمج) ثم (تحرير المستندات الفردية) بيعمل ملف لكل شخص.",
+    "en": "Finish and Merge then Edit Individual Documents makes one file per person."
+   },
+   {
+    "ar": "(الحقول) زي MERGEFIELD بتتحدث بـ F9 أو لما تختار (تحديث).",
+    "en": "Fields such as MERGEFIELD update with F9 or when you choose Update."
+   },
+   {
+    "ar": "(الترويسة) و(التذييل) بيتظبطوا من (إدراج) وبيظهروا في كل الصفحات.",
+    "en": "Header and Footer come from Insert and appear on every page."
+   },
+   {
+    "ar": "(رقم الصفحة) من (إدراج) ثم (رقم الصفحة) وبيتحط في الترويسة أو التذييل.",
+    "en": "Page Number on the Insert tab goes into the header or footer."
+   },
+   {
+    "ar": "(الترويسة) بتظهر باهتة وانت شغال، وبتبان عادي في المعاينة والطباعة.",
+    "en": "A header looks faded while you work and normal in preview and print."
+   },
+   {
+    "ar": "(إغلاق الترويسة) بـ Esc أو بالضغط على النص.",
+    "en": "Esc closes the header and returns to the body."
+   },
+   {
+    "ar": "(فاصل صفحات) مش بيعمل صفحة جديدة لو فيه فاصل قسم قبله.",
+    "en": "A page break does not add a page when a section break already ends the page."
+   },
+   {
+    "ar": "(ترقيم تلقائي) للقوائم من (الصفحة الرئيسية) ثم (ترقيم).",
+    "en": "Automatic numbering for lists comes from Home then Numbering."
+   },
+   {
+    "ar": "(قائمة متعددة المستويات) بتربط المستويات بالعناوين وبتعمل ترقيم زي 1.1 و1.2.",
+    "en": "A multilevel list ties levels to headings and numbers them 1.1, 1.2."
+   },
+   {
+    "ar": "لو الترقيم بدأ من رقم غلط، (تعيين قيمة الترقيم) بترجّعه من 1.",
+    "en": "If numbering starts at the wrong number, Set Numbering Value resets it to 1."
+   },
+   {
+    "ar": "(نقطة) بدل الرقم من (قائمة نقطية) وبتختار شكل النقطة.",
+    "en": "Bullets replace numbers from Bulleted List, where you pick the bullet."
+   },
+   {
+    "ar": "(المسافة البادئة) للقائمة بتتظبط من المسطرة أو من (فقرة).",
+    "en": "List indentation is set on the ruler or in Paragraph."
+   },
+   {
+    "ar": "(جدول) بـ (إدراج) ثم (جدول) وبتختار عدد الصفوف والأعمدة.",
+    "en": "A table comes from Insert then Table, where you pick rows and columns."
+   },
+   {
+    "ar": "(إضافة صف) في الجدول من (تخطيط) ثم (إدراج أعلى/أسفل).",
+    "en": "Add a table row from Layout then Insert Above or Below."
+   },
+   {
+    "ar": "(دمج الخلايا) من (تخطيط) ثم (دمج الخلايا).",
+    "en": "Merge cells from Layout then Merge Cells."
+   },
+   {
+    "ar": "(تقسيم الخلايا) من (تخطيط) ثم (تقسيم الخلايا).",
+    "en": "Split cells from Layout then Split Cells."
+   },
+   {
+    "ar": "(توزيع الأعمدة) بالتساوي من (تخطيط) ثم (توزيع الأعمدة).",
+    "en": "Distribute Columns Evenly from Layout equalises the widths."
+   },
+   {
+    "ar": "(اتجاه النص) في الجدول من (تخطيط) ثم (اتجاه النص).",
+    "en": "Text direction in a table comes from Layout then Text Direction."
+   },
+   {
+    "ar": "(محاذاة رأسية) في الخلية من (تخطيط) ثم (محاذاة).",
+    "en": "Vertical alignment in a cell comes from Layout then Align."
+   },
+   {
+    "ar": "(ظل الجدول) و(حدوده) من (تصميم الجدول).",
+    "en": "Table shading and borders live on Table Design."
+   },
+   {
+    "ar": "(الجدول) بياخد نمط جاهز من (تصميم الجدول) وده أسرع من التنسيق اليدوي.",
+    "en": "Table Design gives a ready style, faster than formatting by hand."
+   },
+   {
+    "ar": "(تحويل الجدول لنص) من (تخطيط) ثم (تحويل إلى نص).",
+    "en": "Convert Table to Text is on Layout."
+   },
+   {
+    "ar": "(ترتيب الجدول) من (تخطيط) ثم (فرز) وبيشتغل على عمود واحد أو أكتر.",
+    "en": "Sort on the Table Layout tab works on one column or several."
+   },
+   {
+    "ar": "(تكرار صف العنوان) بيشتغل لما الجدول يتقسم على صفحتين.",
+    "en": "Repeat Header Rows works when the table runs over two pages."
+   },
+   {
+    "ar": "(إدراج صورة) من (إدراج) ثم (صور) ومن (هذا الجهاز) أو (صور Stock).",
+    "en": "Insert a picture from Insert then Pictures, from This Device or Stock Images."
+   },
+   {
+    "ar": "(التفاف النص) حوالين الصورة من (تنسيق الصورة) ثم (التفاف النص).",
+    "en": "Text wrapping around a picture is on Picture Format then Wrap Text."
+   },
+   {
+    "ar": "(محاذاة الصورة) بالسحب مع Alt بتخليها تتحرك بحرية أكتر.",
+    "en": "Dragging a picture with Alt lets it move more freely."
+   },
+   {
+    "ar": "(قص الصورة) من (تنسيق الصورة) ثم (قص).",
+    "en": "Crop a picture from Picture Format then Crop."
+   },
+   {
+    "ar": "(ضغط الصور) بيصغّر الملف من غير ما تشيل الصور.",
+    "en": "Compress Pictures shrinks the file without removing the pictures."
+   },
+   {
+    "ar": "(إدراج رمز) من (إدراج) ثم (رمز) للعلامات اللي مش على الكيبورد.",
+    "en": "Insert then Symbol adds marks that are not on the keyboard."
+   },
+   {
+    "ar": "(معادلة) من (إدراج) ثم (معادلة) وبتتكتب بالكيبورد أو من القوالب.",
+    "en": "An equation comes from Insert then Equation, typed or from a template."
+   },
+   {
+    "ar": "(رسم) من (إدراج) ثم (أشكال) وبعدها (تنسيق الشكل).",
+    "en": "Shapes come from Insert then Shapes, styled from Shape Format."
+   },
+   {
+    "ar": "(مربع نص) من (إدراج) ثم (مربع نص) بيتحرك بحرية أكتر من النص العادي.",
+    "en": "A text box from Insert moves more freely than ordinary text."
+   },
+   {
+    "ar": "(الارتباط التشعبي) بـ Ctrl+K وبيشاور على موقع أو ملف أو مكان في نفس المستند.",
+    "en": "A hyperlink with Ctrl+K can point at a site, a file, or a place in the same document."
+   },
+   {
+    "ar": "(إشارة مرجعية) بـ Ctrl+Shift+F5 وبتنط ليها من Ctrl+K أو F5.",
+    "en": "A bookmark with Ctrl+Shift+F5 is reachable from Ctrl+K or F5."
+   },
+   {
+    "ar": "(المستند الرئيسي) و(المستندات الفرعية) بيتعملوا من (عرض) ثم (مخطط تفصيلي).",
+    "en": "Master and subdocuments are made from View then Outline."
+   },
+   {
+    "ar": "(مخطط تفصيلي) بيوريك العناوين بس وبتنقلها بالأسهم.",
+    "en": "Outline view shows only the headings and moves them with arrows."
+   },
+   {
+    "ar": "(مستند للطباعة على الوشين) من (تخطيط) ثم (هوامش) ثم (هوامش مخصصة).",
+    "en": "Two-sided printing is set in Layout then Margins then Custom Margins."
+   },
+   {
+    "ar": "(الهوامش) بتتظبط من (تخطيط) ثم (هوامش) وبتنفع لكل المستند.",
+    "en": "Margins are set in Layout and apply to the whole document."
+   },
+   {
+    "ar": "(اتجاه الصفحة) أفقي أو رأسي من (تخطيط) ثم (اتجاه).",
+    "en": "Page orientation is on Layout then Orientation."
+   },
+   {
+    "ar": "(مقاس الورق) من (تخطيط) ثم (حجم) وA4 هو المتعارف في مصر.",
+    "en": "Paper size is on Layout then Size; A4 is the usual choice in Egypt."
+   },
+   {
+    "ar": "(فاصل أعمدة) من (تخطيط) ثم (فواصل) ثم (عمود).",
+    "en": "A column break is on Layout then Breaks then Column."
+   },
+   {
+    "ar": "(أرقام الأسطر) في المستندات القانونية من (تخطيط) ثم (أرقام الأسطر).",
+    "en": "Line numbers for legal documents are on Layout then Line Numbers."
+   },
+   {
+    "ar": "(وضع الحماية) بكلمة سر من (ملف) ثم (معلومات) ثم (حماية المستند).",
+    "en": "Password protection is on File then Info then Protect Document."
+   },
+   {
+    "ar": "(قراءة فقط) بيخلي الملف يتفتح للقراءة بس، وده مش تشفير.",
+    "en": "Read Only opens the file for reading only; it is not encryption."
+   },
+   {
+    "ar": "(تشفير بكلمة سر) بيقفل الملف نفسه ومحدش يفتحه من غيرها.",
+    "en": "Encrypt with Password locks the file so nobody opens it without the password."
+   },
+   {
+    "ar": "(إزالة كلمة السر) من نفس المكان، ولو نسيتها مفيش استرجاع.",
+    "en": "Remove the password from the same place; if you forget it there is no recovery."
+   },
+   {
+    "ar": "(التحرير المقيّد) بيسمح بتعديل أجزاء معينة بس.",
+    "en": "Restrict Editing allows edits in chosen parts only."
+   },
+   {
+    "ar": "(علامة مائية) بتتشال من (تصميم) ثم (علامة مائية) ثم (إزالة).",
+    "en": "A watermark is removed from Design then Watermark then Remove."
+   },
+   {
+    "ar": "(لون الصفحة) بيتظبط من (تصميم) ثم (لون الصفحة).",
+    "en": "Page colour is on Design then Page Colour."
+   },
+   {
+    "ar": "(حدود الصفحة) من (تصميم) ثم (حدود الصفحة).",
+    "en": "Page borders are on Design then Page Borders."
+   },
+   {
+    "ar": "(السمة) بتغير الخطوط والألوان مع بعض من (تصميم) ثم (سمات).",
+    "en": "A theme changes fonts and colours together, from Design then Themes."
+   },
+   {
+    "ar": "(مجموعة الأنماط) بتغير شكل العناوين والنص العادي مع بعض.",
+    "en": "A style set changes headings and body text together."
+   },
+   {
+    "ar": "(تحديث النمط) بعد تغييره من (أنماط) ثم (تعديل) بيسألك تحدّث كل الفقرات.",
+    "en": "After editing a style, Word asks whether to update every paragraph that uses it."
+   },
+   {
+    "ar": "(نمط جديد) من (أنماط) ثم (إنشاء نمط) وده أسرع من التنسيق المتكرر.",
+    "en": "Create a new style from the Styles pane instead of formatting the same way repeatedly."
+   },
+   {
+    "ar": "(مسح التنسيق) بـ Ctrl+Space بيرجّع النص للنمط العادي.",
+    "en": "Ctrl+Space clears the formatting back to Normal style."
+   },
+   {
+    "ar": "(الغامق) بيبان على الشاشة أوضح من الطباعة، فاختبر قبل التسليم.",
+    "en": "Bold looks stronger on screen than on paper; check before handing over."
+   },
+   {
+    "ar": "(الخطوط العربية) زي Traditional Arabic وSimplified Arabic مناسبة للنص الطويل.",
+    "en": "Arabic faces such as Traditional Arabic and Simplified Arabic suit long text."
+   },
+   {
+    "ar": "(حجم الخط) 12 للنص العادي و14 للقراءة من بعيد.",
+    "en": "Twelve point suits body text, fourteen for reading at a distance."
+   },
+   {
+    "ar": "(المسافة بين السطور) 1.5 بتخلي النص أسهل في القراءة.",
+    "en": "Line spacing of 1.5 makes text easier to read."
+   },
+   {
+    "ar": "(المحاذاة من الناحيتين) بتخلي النص العربي أحياناً فيه فراغات غريبة، واليسار أنضف.",
+    "en": "Justified Arabic can leave odd gaps; left alignment is often cleaner."
+   },
+   {
+    "ar": "(الكشيدة) بتتمدد تلقائي في بعض الخطوط، ومش كل الخطوط بتدعمها.",
+    "en": "Kashida stretches automatically in some fonts and is unsupported in others."
+   },
+   {
+    "ar": "(الاتجاه) من اليمين للشمال لازم يتظبط لكل قسم لو المستند مختلط.",
+    "en": "Right-to-left must be set per section in a mixed document."
+   },
+   {
+    "ar": "(الأرقام) العربية والهندية بتتغير من (إدراج) ثم (رقم) أو من إعدادات الخط.",
+    "en": "Arabic and Hindi digits are chosen in Insert then Number, or in the font settings."
+   },
+   {
+    "ar": "(التدقيق) العربي بيحتاج (لغة التحرير) عربي في (مراجعة).",
+    "en": "Arabic proofing needs Editing Language set to Arabic on the Review tab."
+   },
+   {
+    "ar": "(المترادفات) العربي مش مدعوم زي الإنجليزي في كل النسخ.",
+    "en": "The thesaurus is not supported for Arabic in every version."
+   },
+   {
+    "ar": "(الترجمة) في (مراجعة) بتفتح مترجم على الإنترنت.",
+    "en": "Translate on the Review tab opens an online translator."
+   },
+   {
+    "ar": "(العدّاد) في (مراجعة) ثم (عدد الكلمات) بيعرض الكلمات بالعربي والإنجليزي.",
+    "en": "Word Count shows counts that include Arabic and English text."
+   },
+   {
+    "ar": "(التشكيل) بيتكتب من لوحة المفاتيح العربية بـ Shift مع أزرار معينة.",
+    "en": "Arabic diacritics are typed from the Arabic keyboard with Shift plus certain keys."
+   },
+   {
+    "ar": "(علامة الاستفهام) العربية بتتقلب لو الاتجاه غلط، وظبط الفقرة بيحلها.",
+    "en": "An Arabic question mark flips when the direction is wrong; setting the paragraph fixes it."
+   },
+   {
+    "ar": "(القوسين) بيتقلبوا في النص المختلط، والحل إدخالهم بالاتجاه الصح.",
+    "en": "Brackets flip in mixed text; typing them in the right direction fixes it."
+   },
+   {
+    "ar": "(الجدول) العربي بيبدأ من اليمين لو المستند من اليمين للشمال.",
+    "en": "A table starts from the right when the document runs right to left."
+   },
+   {
+    "ar": "(الطباعة على الوشين) بتوفر الورق، وبتتظبط من إعدادات الطابعة.",
+    "en": "Two-sided printing saves paper and is set in the printer settings."
+   },
+   {
+    "ar": "(طباعة النطاق) من (طباعة) ثم (الصفحات) بتكتب من 3 لـ 7.",
+    "en": "Print a range by typing 3-7 in the Pages box."
+   },
+   {
+    "ar": "(طباعة التعليقات) من (طباعة) ثم (طباعة العلامات) بتحطها في الهامش.",
+    "en": "Printing markup puts comments in the margin."
+   },
+   {
+    "ar": "(طباعة المسودة) أسرع وأوفر حبر، ومش للنسخة النهائية.",
+    "en": "Draft quality prints faster and uses less ink; it is not for the final copy."
+   },
+   {
+    "ar": "(معاينة قبل الطباعة) بـ Ctrl+F2 أو Ctrl+P.",
+    "en": "Print preview is Ctrl+F2 or Ctrl+P."
+   },
+   {
+    "ar": "(حفظ كـ PDF) من (ملف) ثم (تصدير) وبيحافظ على التنسيق.",
+    "en": "Save as PDF from File then Export keeps the formatting."
+   },
+   {
+    "ar": "(PDF قابل للتعديل) بيتفتح في Word ويترجم لنص، والتنسيق ممكن يتغير.",
+    "en": "An editable PDF opens in Word as text, and the layout may shift."
+   },
+   {
+    "ar": "(حفظ كصفحة ويب) مش مستحسن، وبيطلع ملفات كتير.",
+    "en": "Saving as a web page is not advisable; it produces several files."
+   },
+   {
+    "ar": "(الاسترداد التلقائي) بيلاقي نسخة لو البرنامج قفل فجأة.",
+    "en": "AutoRecover finds a copy when the program closes suddenly."
+   },
+   {
+    "ar": "(إصدارات الملف) في OneDrive بترجّع نسخة قديمة.",
+    "en": "Version history in OneDrive restores an older copy."
+   },
+   {
+    "ar": "(نسخة احتياطية) قبل أي تعديل كبير: Save As باسم جديد.",
+    "en": "Before a big edit, Save As under a new name."
+   },
+   {
+    "ar": "(التعليقات) بتتحول لملاحظات في النسخ الجديدة، والاتنين بيتشالوا من (مراجعة).",
+    "en": "Comments became notes in newer builds; both are removed from Review."
+   },
+   {
+    "ar": "(تتبع التغييرات) بيوري الإضافة بلون والحذف بخط على النص.",
+    "en": "Track Changes shows additions in colour and deletions struck through."
+   },
+   {
+    "ar": "(قبول تغيير واحد) من (مراجعة) ثم (قبول) وبيتنقل للي بعده.",
+    "en": "Accept one change from Review and it moves to the next."
+   },
+   {
+    "ar": "(رفض كل التغييرات) بيرجّع المستند لحالته قبل التعديلات.",
+    "en": "Reject All returns the document to its state before the edits."
+   },
+   {
+    "ar": "(مقارنة النسخ) بتعمل مستند تالت بيوري الفرق بين الاتنين.",
+    "en": "Compare makes a third document showing the differences between two."
+   },
+   {
+    "ar": "(دمج نسختين) من (مراجعة) ثم (دمج) لما يكون فيه تعديلين على نفس الملف.",
+    "en": "Combine on the Review tab merges two sets of edits to the same file."
+   },
+   {
+    "ar": "(حماية القسم) بتمنع التعديل في جزء وتسيب الباقي.",
+    "en": "Protecting a section blocks edits there and leaves the rest open."
+   },
+   {
+    "ar": "(الفهرس) بيتحدث بـ F9، ولو ضفت عنوان جديد لازم تحدّثه.",
+    "en": "The table of contents updates with F9, and a new heading needs an update."
+   },
+   {
+    "ar": "(فهرس الصور) من (مراجع) ثم (إدراج جدول أشكال).",
+    "en": "A table of figures comes from References then Insert Table of Figures."
+   },
+   {
+    "ar": "(المراجع) ثم (نمط) بيثبت شكل الاستشهاد في المستند كله.",
+    "en": "A citation style on the References tab fixes the format across the document."
+   },
+   {
+    "ar": "(قائمة المراجع) بتتعمل في الآخر من (مراجع) ثم (قائمة المراجع).",
+    "en": "The bibliography is made at the end from References then Bibliography."
+   },
+   {
+    "ar": "(حاشية سفلية) بترقّم في كل صفحة أو في المستند كله حسب الاختيار.",
+    "en": "Footnotes number per page or across the document, by your choice."
+   },
+   {
+    "ar": "(حاشية نهائية) بتتجمع في آخر المستند أو آخر القسم.",
+    "en": "Endnotes gather at the end of the document or the section."
+   },
+   {
+    "ar": "(العلامات المرجعية) مفيدة في المستندات الطويلة للتنقل السريع.",
+    "en": "Bookmarks are useful in long documents for quick navigation."
+   },
+   {
+    "ar": "(النص المخفي) بيطلع في الطباعة لو الخيار اتفعّل.",
+    "en": "Hidden text prints only when the option is on."
+   },
+   {
+    "ar": "(الرموز) غير المدعومة في الخط بتظهر كمربعات، وغيّر الخط لو ده حصل.",
+    "en": "Unsupported characters show as boxes; change the font when that happens."
+   },
+   {
+    "ar": "(الخطوط) المضمنة في الملف بتخلي الشكل ثابت على أي جهاز.",
+    "en": "Embedded fonts keep the look the same on any machine."
+   },
+   {
+    "ar": "(حجم الملف) بيكبر بالصور غير المضغوطة، و(ضغط الصور) بيحلها.",
+    "en": "Uncompressed pictures make the file big; Compress Pictures fixes it."
+   },
+   {
+    "ar": "(مسح البيانات الشخصية) من (ملف) ثم (معلومات) قبل المشاركة.",
+    "en": "Remove personal information from File then Info before sharing."
+   },
+   {
+    "ar": "(مدقق التوافق) بيوري الميزات اللي النسخ القديمة مش هتعرضها.",
+    "en": "The Compatibility Checker shows features older versions will not show."
+   },
+   {
+    "ar": "(حفظ بصيغة doc) بيتطلب لما الجهاز التاني قديم، وبيضيع بعض الميزات.",
+    "en": "Saving as .doc is needed for old machines and loses some features."
+   },
+   {
+    "ar": "(وضع التوافق) بيقلل الميزات الحديثة عشان الملف يتفتح في كل مكان.",
+    "en": "Compatibility Mode limits modern features so the file opens anywhere."
+   },
+   {
+    "ar": "(الوصف البديل) للصور من (تنسيق الصورة) ثم (نص بديل).",
+    "en": "Alt text for pictures is on Picture Format then Alt Text."
+   },
+   {
+    "ar": "(مدقق التسهيل) في (مراجعة) بيلاقي الصور من غير وصف.",
+    "en": "The Accessibility Checker on the Review tab finds pictures without alt text."
+   },
+   {
+    "ar": "(العناوين) الحقيقية أهم من التنسيق اليدوي لقارئ الشاشة وللفهرس.",
+    "en": "Real heading styles matter for screen readers and the table of contents."
+   },
+   {
+    "ar": "(اللغة) لكل جزء من النص بتخلي التدقيق صح في المستند المختلط.",
+    "en": "Setting the language per run keeps proofing right in a mixed document."
+   }
+  ],
+  "practice": [
+   {
+    "ar": "Ctrl+Shift+F12 بيفتح الطباعة في بعض النسخ، وCtrl+P في كلها.",
+    "en": "Ctrl+Shift+F12 opens printing in some builds; Ctrl+P works in all."
+   },
+   {
+    "ar": "Alt+Ctrl+Shift+S بيوريك جزء الأنماط لو مش ظاهر.",
+    "en": "Alt+Ctrl+Shift+S shows the Styles pane when it is hidden."
+   },
+   {
+    "ar": "Ctrl+F3 بيقص النص ويحفظه في (البناء التلقائي).",
+    "en": "Ctrl+F3 cuts the text into AutoText."
+   },
+   {
+    "ar": "F3 بيلزق آخر نص محفوظ في البناء التلقائي بعد كتابة أول كلمة.",
+    "en": "F3 pastes the last AutoText entry after you type its first letters."
+   },
+   {
+    "ar": "Alt+F3 بيعمل بناء تلقائي من النص المحدد.",
+    "en": "Alt+F3 creates an AutoText entry from the selection."
+   },
+   {
+    "ar": "Ctrl+Shift+F3 بيلزق محتوى البناء التلقائي كامل.",
+    "en": "Ctrl+Shift+F3 pastes the whole AutoText entry."
+   },
+   {
+    "ar": "Ctrl+Alt+V بيفتح (لصق خاص) في Word.",
+    "en": "Ctrl+Alt+V opens Paste Special in Word."
+   },
+   {
+    "ar": "(لصق خاص) ثم (صورة) بيحول الجدول لصورة مش قابلة للتعديل.",
+    "en": "Paste Special then Picture turns a table into an image you cannot edit."
+   },
+   {
+    "ar": "(لصق خاص) ثم (نص غير منسق) بيمنع تنسيق المصدر.",
+    "en": "Paste Special then Unformatted Text drops the source formatting."
+   },
+   {
+    "ar": "(خيارات اللصق) بتظهر تحت النص بعد اللصق مباشرة.",
+    "en": "Paste Options appear under the text right after pasting."
+   },
+   {
+    "ar": "Ctrl+Shift+V بيلزق كنص عادي في النسخ الحديثة.",
+    "en": "Ctrl+Shift+V pastes as plain text in recent builds."
+   },
+   {
+    "ar": "(تنسيق تلقائي) للجداول من (خيارات الجدول) بعد اللصق.",
+    "en": "Table AutoFormat is under Table Options after pasting."
+   },
+   {
+    "ar": "(إدراج تعليق صوتي) مش موجود في Word، والنص هو الوسيلة.",
+    "en": "There is no voice comment in Word; text is the way."
+   },
+   {
+    "ar": "(مراجعة) ثم (قراءة بصوت عالي) بتقرا النص بالعربي والإنجليزي.",
+    "en": "Read Aloud on the Review tab reads Arabic and English."
+   },
+   {
+    "ar": "(الترجمة) بتفتح مترجم على الإنترنت وبتشتغل مع العربي.",
+    "en": "Translate opens an online translator and works with Arabic."
+   },
+   {
+    "ar": "(البحث الذكي) بيبحث على الويب من داخل المستند.",
+    "en": "Smart Lookup searches the web from inside the document."
+   },
+   {
+    "ar": "(باحث) في (مراجع) بيساعد في المصادر الأكاديمية.",
+    "en": "Researcher on the References tab helps with academic sources."
+   },
+   {
+    "ar": "(الحواشي) بترقّم تلقائي، والترقيم بيتغير لما تضيف واحدة في النص.",
+    "en": "Footnotes renumber themselves when you add one in the middle."
+   },
+   {
+    "ar": "(الحاشية) بتفضل في نفس الصفحة اللي فيها الإشارة.",
+    "en": "A footnote stays on the page as its reference."
+   },
+   {
+    "ar": "(فاصل الحواشي) بيتظبط من (مراجع) ثم (خيارات الحاشية).",
+    "en": "Footnote separators are set from References then Footnote Options."
+   },
+   {
+    "ar": "(حاشية سفلية) في جدول بتحتاج مساحة، فكبر الصف أو افصل الجدول.",
+    "en": "A footnote inside a table needs room, so widen the row or split the table."
+   },
+   {
+    "ar": "(مستند من قالب) من (ملف) ثم (جديد) وبتختار قالب.",
+    "en": "A document from a template comes from File then New."
+   },
+   {
+    "ar": "(حفظ كقالب) من (حفظ باسم) ثم (قالب Word).",
+    "en": "Save as Template is in Save As."
+   },
+   {
+    "ar": "(القالب) بيتحفظ في مجلد القوالب وبيظهر في (جديد).",
+    "en": "A template is saved in the templates folder and appears under New."
+   },
+   {
+    "ar": "(الأنماط) في القالب بتتنقل للمستندات الجديدة.",
+    "en": "Styles in a template carry into new documents."
+   },
+   {
+    "ar": "(الصفحة الرئيسية) للقالب من (إدراج) ثم (ترويسة) ثم (تحرير الترويسة).",
+    "en": "The template's header is edited from Insert then Header then Edit Header."
+   },
+   {
+    "ar": "(حقول) زي {DATE} و{PAGE} بتتحدث مع الطباعة.",
+    "en": "Fields such as DATE and PAGE update when printed."
+   },
+   {
+    "ar": "Ctrl+F11 بيقفل الحقل، وCtrl+Shift+F11 بيفتحه.",
+    "en": "Ctrl+F11 locks a field and Ctrl+Shift+F11 unlocks it."
+   },
+   {
+    "ar": "(تحديث الحقول) قبل الطباعة بـ Ctrl+A ثم F9.",
+    "en": "Update fields before printing with Ctrl+A then F9."
+   },
+   {
+    "ar": "(العناوين) بترقيم تلقائي بـ (ترقيم متعدد المستويات) مربوط بالأنماط.",
+    "en": "Headings number themselves with a multilevel list tied to the styles."
+   },
+   {
+    "ar": "(العنوان 1) في Word بيظهر في مخطط المستند.",
+    "en": "Heading 1 appears in the Navigation Pane."
+   },
+   {
+    "ar": "(مستويات العناوين) بتتحكم في الفهرس وفي شريط التنقل.",
+    "en": "Heading levels drive the table of contents and the navigation bar."
+   },
+   {
+    "ar": "(فهرس المحتويات) بيتحط بعد الغلاف، وبيتحدث بـ F9.",
+    "en": "The table of contents sits after the cover and updates with F9."
+   },
+   {
+    "ar": "(فهرس مخصص) بيختار المستويات اللي تظهر.",
+    "en": "A custom contents picks which levels appear."
+   },
+   {
+    "ar": "(الغلاف) بيتعمل من (إدراج) ثم (غلاف).",
+    "en": "A cover comes from Insert then Cover Page."
+   },
+   {
+    "ar": "(رقم الصفحة) في الغلاف مش مطلوب، و(صفحة أولى مختلفة) بيمنعه.",
+    "en": "The cover usually has no page number; Different First Page handles it."
+   },
+   {
+    "ar": "(فاصل قسم) قبل الغلاف بيخلي الترقيم يبدأ من الصفحة اللي بعده.",
+    "en": "A section break before the cover starts numbering after it."
+   },
+   {
+    "ar": "(ترقيم يبدأ من 1) بعد الغلاف من (تنسيق أرقام الصفحات).",
+    "en": "Numbering restarts at 1 after the cover from Format Page Numbers."
+   },
+   {
+    "ar": "(الاتجاه الأفقي) لصفحة واحدة محتاج فاصل قسم قبلها وبعدها.",
+    "en": "A landscape page needs a section break before and after it."
+   },
+   {
+    "ar": "(الهوامش) بتتظبط لكل قسم لو المستند أقسام.",
+    "en": "Margins are set per section in a multi-section document."
+   },
+   {
+    "ar": "(الطباعة على الوشين) بتخلي الهامش الداخلي أوسع.",
+    "en": "Two-sided printing needs a wider inside margin."
+   },
+   {
+    "ar": "(الهامش المتسع) لليد اللي بتقرا، وبيتحط في (هوامش مخصصة).",
+    "en": "A wider margin suits the reading hand and is set in Custom Margins."
+   },
+   {
+    "ar": "(ترويسة) فيها اسم المركز في كل صفحة من (إدراج).",
+    "en": "A header with the centre's name on every page comes from Insert."
+   },
+   {
+    "ar": "(حقول الترويسة) بتتحدث لوحدها زي رقم الصفحة.",
+    "en": "Header fields such as the page number update on their own."
+   },
+   {
+    "ar": "(الملفات) اللي فيها صور كتير بتحتاج ضغط قبل الإرسال.",
+    "en": "Files with many pictures need compressing before sending."
+   },
+   {
+    "ar": "(حجم الملف) بيتأثر بالخطوط المضمنة كمان.",
+    "en": "Embedded fonts add to the file size too."
+   },
+   {
+    "ar": "(PDF) بيتحفظ من (تصدير) وبيكون أصغر من الملف الأصلي غالباً.",
+    "en": "A PDF exported from the file is usually smaller than the original."
+   },
+   {
+    "ar": "(PDF) بيحافظ على الخطوط لو اتضمنت.",
+    "en": "A PDF keeps the fonts when they are embedded."
+   },
+   {
+    "ar": "(توقيع إلكتروني) من (إدراج) ثم (خط توقيع).",
+    "en": "A signature line comes from Insert then Signature Line."
+   },
+   {
+    "ar": "(التوقيع) المكتوب بيتصور وبيتحط كصورة، وده مش توقيع إلكتروني معتمد.",
+    "en": "A handwritten signature is a picture, not a certified digital signature."
+   },
+   {
+    "ar": "(كلمة سر) على المستند بتمنع الفتح، وحماية التحرير بتمنع التعديل.",
+    "en": "A document password stops opening; Restrict Editing stops editing."
+   },
+   {
+    "ar": "(تشفير) بيستخدم تشفير قوي، ولو نسيت كلمة السر مفيش استرجاع.",
+    "en": "Encryption is strong, and a forgotten password cannot be recovered."
+   },
+   {
+    "ar": "(مسح المعلومات الشخصية) قبل المشاركة من (ملف) ثم (معلومات).",
+    "en": "Remove personal information before sharing, from File then Info."
+   },
+   {
+    "ar": "(مدقق التوافق) بيوري الميزات غير المدعومة في النسخ القديمة.",
+    "en": "The Compatibility Checker lists features old versions do not support."
+   },
+   {
+    "ar": "(وضع القراءة) في (عرض) بيخفي أدوات التحرير.",
+    "en": "Reading View hides the editing tools."
+   },
+   {
+    "ar": "(التركيز) بيخفي كل حاجة إلا الصفحة.",
+    "en": "Focus hides everything but the page."
+   },
+   {
+    "ar": "(الطباعة السريعة) بتطبع بالإعدادات المحفوظة.",
+    "en": "Quick Print uses the saved settings."
+   },
+   {
+    "ar": "(إعدادات الطابعة) بتتحفظ مع المستند.",
+    "en": "Printer settings are saved with the document."
+   },
+   {
+    "ar": "(صفحات محددة) في الطباعة بتكتب 2,5,7-9.",
+    "en": "Print specific pages by typing 2,5,7-9."
+   },
+   {
+    "ar": "(طباعة الوجهين يدوياً) بطلب منك تقلب الورق.",
+    "en": "Manual duplex asks you to turn the paper over."
+   },
+   {
+    "ar": "(معاينة) قبل الطباعة بتوفر الورق والحبر.",
+    "en": "Previewing before printing saves paper and ink."
+   },
+   {
+    "ar": "(التدقيق) قبل الطباعة بيمسك الأخطاء الواضحة.",
+    "en": "Proofing before printing catches the obvious mistakes."
+   },
+   {
+    "ar": "(المراجعة) من شخص تاني بتكشف اللي إنت مش شايفه.",
+    "en": "A second reader sees what you no longer can."
+   },
+   {
+    "ar": "(الحفظ التلقائي) بيمنع الفقد لو الكهرباء قطعت.",
+    "en": "AutoSave prevents loss when the power goes."
+   },
+   {
+    "ar": "(الاسترداد) بيلاقي نسخة لو البرنامج قفل فجأة.",
+    "en": "Recovery finds a copy when the program closes suddenly."
+   },
+   {
+    "ar": "(النسخ الاحتياطي) على OneDrive بيحمي من تلف الجهاز.",
+    "en": "A copy on OneDrive protects against a broken machine."
+   },
+   {
+    "ar": "(الإصدارات) بتوريك كل حفظ، وبتقدر ترجّع أي واحد.",
+    "en": "Version history lists every save and restores any of them."
+   },
+   {
+    "ar": "(التعاون) في الوقت الحقيقي محتاج حفظ على OneDrive.",
+    "en": "Real-time co-authoring needs the file saved on OneDrive."
+   },
+   {
+    "ar": "(التعليقات) في الوقت الحقيقي بتظهر للكل.",
+    "en": "Comments appear for everyone in real time."
+   },
+   {
+    "ar": "(تتبع التغييرات) بيتحفظ مع الملف وبيبان لأي حد يفتحه.",
+    "en": "Track Changes is saved in the file and shows for anyone who opens it."
+   },
+   {
+    "ar": "(قبول الكل) قبل الإرسال للعميل، وإلا هيشوف التعديلات.",
+    "en": "Accept all changes before sending, or the reader sees the edits."
+   },
+   {
+    "ar": "(مقارنة) بتحفظ نسخة تالتة، فخد بالك من اسم الملف.",
+    "en": "Compare saves a third file, so watch the file name."
+   },
+   {
+    "ar": "(دمج) بينسخ التعديلات في نسخة واحدة.",
+    "en": "Combine merges the edits into one copy."
+   },
+   {
+    "ar": "(المراجعة النهائية) بتمسح التعليقات والتغييرات المتتبعة.",
+    "en": "A final review clears comments and tracked changes."
+   },
+   {
+    "ar": "(الأخطاء الشائعة) في المستندات العربية: الاتجاه، والتشكيل، والأرقام.",
+    "en": "Common Arabic document faults: direction, diacritics and digits."
+   },
+   {
+    "ar": "(الكشيدة) مش مدعومة في كل الخطوط، فاختبر الشكل قبل الطباعة.",
+    "en": "Kashida is unsupported in some fonts, so check the look before printing."
+   },
+   {
+    "ar": "(المسافات) الزيادة بين الكلمات بتبان في المحاذاة من الناحيتين.",
+    "en": "Extra word spacing shows in justified text."
+   },
+   {
+    "ar": "(الترقيم) في القوائم العربية بيبدأ من اليمين لو الاتجاه صح.",
+    "en": "Numbering in Arabic lists starts from the right when the direction is right."
+   },
+   {
+    "ar": "(الجدول) العربي بيعكس ترتيب الأعمدة لو المستند من اليمين للشمال.",
+    "en": "An Arabic table reverses the column order when the document runs right to left."
+   },
+   {
+    "ar": "(الترويسة) العربية بتتظبط من (إدراج) زي أي لغة.",
+    "en": "An Arabic header is set from Insert like any other."
+   },
+   {
+    "ar": "(الخط) العربي بيحتاج مسافة أكبر بين السطور للقراءة.",
+    "en": "Arabic text needs more line spacing to read well."
+   },
+   {
+    "ar": "(الحجم) 14 للعربي أنسب من 12 في الطباعة.",
+    "en": "Fourteen point suits Arabic better than twelve in print."
+   },
+   {
+    "ar": "(الطباعة) العربية على ورق A4 بتوفر مساحة أكبر للهوامش.",
+    "en": "Arabic on A4 leaves more room at the margins."
+   },
+   {
+    "ar": "(الملفات) المختلطة عربي وإنجليزي بتحتاج ضبط الاتجاه لكل فقرة.",
+    "en": "Mixed Arabic and English needs the direction set per paragraph."
+   },
+   {
+    "ar": "(الأقواس) والأرقام في النص المختلط بتتقلب، وضبط الاتجاه بيحلها.",
+    "en": "Brackets and digits flip in mixed text, and setting the direction fixes it."
+   },
+   {
+    "ar": "(الفاصلة) العربية «،» بتتكتب من الكيبورد العربي.",
+    "en": "The Arabic comma is typed from the Arabic keyboard."
+   },
+   {
+    "ar": "(الفاصلة المنقوطة) «؛» كذلك من الكيبورد العربي.",
+    "en": "The Arabic semicolon comes from the Arabic keyboard too."
+   },
+   {
+    "ar": "(علامة الاستفهام) «؟» بتتقلب لو الاتجاه غلط.",
+    "en": "The Arabic question mark flips when the direction is wrong."
+   },
+   {
+    "ar": "(التاريخ) في المستند العربي بيتكتب بالشكل المتعارف عليه في المركز.",
+    "en": "Dates in an Arabic document follow the centre's usual form."
+   },
+   {
+    "ar": "(الترقيم) الهندي والعربي بيختار من إعدادات الخط.",
+    "en": "Hindi and Arabic digits are chosen in the font settings."
+   },
+   {
+    "ar": "(الأرقام) في الجداول لازم تكون بنفس الشكل في العمود كله.",
+    "en": "Digits in a table should be the same form down the whole column."
+   },
+   {
+    "ar": "(الخط) Arial وTahoma بيشتغلوا عربي وإنجليزي في نفس السطر.",
+    "en": "Arial and Tahoma handle Arabic and English on the same line."
+   },
+   {
+    "ar": "(الخطوط) المزخرفة العربية بتبان حلوة في العنوان وصعبة في النص.",
+    "en": "Decorative Arabic faces suit a heading and fight the body text."
+   },
+   {
+    "ar": "(الطباعة) بالأبيض والأسود بتحتاج تباين أعلى في الخط.",
+    "en": "Black and white printing needs stronger contrast in the type."
+   },
+   {
+    "ar": "(الفهرس) العربي بيتظبط من (مراجع) زي الإنجليزي.",
+    "en": "An Arabic contents page is set from References like an English one."
+   },
+   {
+    "ar": "(الحواشي) العربية بتظهر من اليمين لو الاتجاه مضبوط.",
+    "en": "Arabic footnotes sit on the right when the direction is right."
+   },
+   {
+    "ar": "(التدقيق) العربي بيحتاج اللغة مضبوطة لكل جزء.",
+    "en": "Arabic proofing needs the language set for each run."
+   },
+   {
+    "ar": "(الملف) النهائي بيتحفظ بصيغة PDF قبل التسليم عشان الشكل.",
+    "en": "The final file is saved as PDF before handover so the look holds."
+   },
+   {
+    "ar": "(النسخة) الورقية بتتطبع وتتراجع بالإيد قبل التسليم.",
+    "en": "The paper copy is printed and checked by hand before handover."
+   },
+   {
+    "ar": "(النسخة) الرقمية بتتبعت بالبريد مع اسم واضح.",
+    "en": "The digital copy is sent with a clear file name."
+   },
+   {
+    "ar": "(اسم الملف) فيه التاريخ والموضوع، وده بيوفر وقت البحث.",
+    "en": "The file name carries the date and the subject, which saves search time."
+   },
+   {
+    "ar": "(المجلد) المنظم بيسهل الرجوع للملفات القديمة.",
+    "en": "An organised folder makes old files easy to find."
+   },
+   {
+    "ar": "(النسخ) المتعددة بتحتاج تسمية واضحة وإلا هتتلخبط.",
+    "en": "Several copies need clear naming or they get confused."
+   },
+   {
+    "ar": "(المراجعة) النهائية على الورق بتكشف أخطاء الشاشة.",
+    "en": "A final paper read catches what the screen hides."
+   },
+   {
+    "ar": "(التسليم) بيشمل الملف الأصلي والـ PDF مع بعض.",
+    "en": "Handover includes the source file and the PDF together."
+   }
+  ],
+  "centre": [
+   {
+    "ar": "(السيرة الذاتية) بتبدأ بقالب بسيط وبعنوان واضح للاسم.",
+    "en": "A CV starts from a simple template with the name as the clear title."
+   },
+   {
+    "ar": "(السيرة) بتبقى صفحة أو اتنين للخريج الجديد.",
+    "en": "A new graduate's CV runs to one or two pages."
+   },
+   {
+    "ar": "(السيرة) بتستخدم عنوان لكل قسم: التعليم، الخبرة، المهارات.",
+    "en": "A CV gives each section a heading: education, experience, skills."
+   },
+   {
+    "ar": "(الخط) في السيرة واضح زي Calibri أو Arial بحجم 11 أو 12.",
+    "en": "CV type is clear, such as Calibri or Arial at 11 or 12 point."
+   },
+   {
+    "ar": "(التنسيق) الموحد أهم من الزخرفة في السيرة.",
+    "en": "Consistent formatting matters more than decoration on a CV."
+   },
+   {
+    "ar": "(التاريخ) في السيرة بيتكتب بالشكل المتعارف عليه في البلد.",
+    "en": "Dates on a CV follow the local convention."
+   },
+   {
+    "ar": "(الصورة) مش مطلوبة في كل بلد، فاسأل قبل ما تحطها.",
+    "en": "A photo is not wanted everywhere, so ask before adding one."
+   },
+   {
+    "ar": "(البيانات) في السيرة بتتراجع قبل الإرسال، وخصوصاً رقم التليفون.",
+    "en": "CV details get checked before sending, especially the phone number."
+   },
+   {
+    "ar": "(الحفظ) بصيغة PDF بيحمي التنسيق عند الإرسال.",
+    "en": "Saving as PDF protects the layout when you send it."
+   },
+   {
+    "ar": "(الخطاب) بيبدأ بالتاريخ ثم اسم الجهة ثم التحية.",
+    "en": "A letter opens with the date, then the recipient, then the greeting."
+   },
+   {
+    "ar": "(الخطاب) بينتهي بالتوقيع والاسم وبيانات التواصل.",
+    "en": "A letter closes with the signature, the name and the contact details."
+   },
+   {
+    "ar": "(الخطاب) الرسمي بيستخدم لغة واضحة من غير عامية.",
+    "en": "A formal letter uses clear language without slang."
+   },
+   {
+    "ar": "(هوامش) الخطاب 2.5 سم تقريباً من كل ناحية.",
+    "en": "Letter margins run about 2.5 cm on every side."
+   },
+   {
+    "ar": "(الخطاب) في صفحة واحدة بيفضل أوضح، ولو طال قسمه لعناوين.",
+    "en": "A one-page letter reads best; a longer one needs headings."
+   },
+   {
+    "ar": "(التقرير) بيبدأ بملخص ثم التفاصيل ثم التوصيات.",
+    "en": "A report opens with a summary, then the detail, then the recommendations."
+   },
+   {
+    "ar": "(التقرير) بيستخدم عناوين مرقمة عشان الفهرس يشتغل.",
+    "en": "A report numbers its headings so the contents page works."
+   },
+   {
+    "ar": "(التقرير) بيحتاج جدول محتويات لو أكتر من خمس صفحات.",
+    "en": "A report needs a contents page past five pages."
+   },
+   {
+    "ar": "(التقرير) بيوثق مصادره في الآخر.",
+    "en": "A report lists its sources at the end."
+   },
+   {
+    "ar": "(التقرير) بيستخدم جداول للأرقام مش فقرات.",
+    "en": "A report puts figures in tables, not paragraphs."
+   },
+   {
+    "ar": "(الشهادة) بتتعمل بقالب فيه مكان للاسم والتاريخ والتوقيع.",
+    "en": "A certificate uses a template with room for the name, the date and the signature."
+   },
+   {
+    "ar": "(الشهادة) بتحتاج دمج مراسلات لو الأسماء كتير.",
+    "en": "Many certificates need mail merge."
+   },
+   {
+    "ar": "(الشهادة) بتتحفظ نسخة لكل اسم لو هتتبعت لوحدها.",
+    "en": "Save one copy per name when each is sent separately."
+   },
+   {
+    "ar": "(الاستمارة) بتتعمل بجدول بحدود واضحة وخانات واسعة.",
+    "en": "A form is built on a table with clear borders and wide boxes."
+   },
+   {
+    "ar": "(الاستمارة) بتتحمي عشان محدش يعدل الأسئلة.",
+    "en": "A form is protected so nobody edits the questions."
+   },
+   {
+    "ar": "(الاستمارة) على الورق بتحتاج مسافات كافية للكتابة بالإيد.",
+    "en": "A paper form needs enough space to write by hand."
+   },
+   {
+    "ar": "(الملف) اللي بيقفل لوحده بيسأل عن الاسترداد في المرة الجاية.",
+    "en": "A file that closes itself offers recovery next time."
+   },
+   {
+    "ar": "(الملف) البطيء بيبقى فيه صور كبيرة أو مراجعات كتير.",
+    "en": "A slow file usually holds big pictures or too many tracked changes."
+   },
+   {
+    "ar": "(الملف) اللي مش بيفتح ممكن يتصلح بـ (فتح وإصلاح).",
+    "en": "A file that will not open can often be repaired with Open and Repair."
+   },
+   {
+    "ar": "(الخطوط) الناقصة بتظهر بخط تاني، وده بيغير الشكل.",
+    "en": "Missing fonts fall back to another face, which changes the look."
+   },
+   {
+    "ar": "(الطباعة) بتطلع صفحات زيادة لو فيه فواصل أقسام كتير.",
+    "en": "Extra blank pages come from too many section breaks."
+   },
+   {
+    "ar": "(الطباعة) الغلط في مقاس الورق بيقطع الهوامش.",
+    "en": "The wrong paper size cuts the margins."
+   },
+   {
+    "ar": "(الطباعة) على A4 من ملف Letter بتغير تقسيم الصفحات.",
+    "en": "Printing a Letter file on A4 changes the page breaks."
+   },
+   {
+    "ar": "(التعاون) بيحتاج حفظ على OneDrive أو SharePoint.",
+    "en": "Collaboration needs the file saved on OneDrive or SharePoint."
+   },
+   {
+    "ar": "(التعليقات) في الوقت الحقيقي بتظهر للكل فوراً.",
+    "en": "Comments appear for everyone at once in real-time editing."
+   },
+   {
+    "ar": "(التعديل) المتزامن بيحصل من غير تعارض لو الملف على السحابة.",
+    "en": "Simultaneous editing works without conflict on a cloud file."
+   },
+   {
+    "ar": "(النسخة) المحلية بتعمل تعارض لو اتعدلت في نفس الوقت.",
+    "en": "A local copy creates a conflict when edited at the same time."
+   },
+   {
+    "ar": "(التعارض) بيتحل باختيار نسخة، والأفضل تتفقوا على توزيع الأجزاء.",
+    "en": "A conflict is resolved by picking a copy; agreeing who edits what is better."
+   },
+   {
+    "ar": "(المراجعة) بتتم على نسخة واحدة معتمدة.",
+    "en": "Review happens on one agreed copy."
+   },
+   {
+    "ar": "(التعليمات) للقارئ بتتكتب في تعليق على الفقرة نفسها.",
+    "en": "Instructions for the reader go in a comment on that paragraph."
+   },
+   {
+    "ar": "(الأنماط) بتوفر وقت في المستندات الطويلة.",
+    "en": "Styles save time in long documents."
+   },
+   {
+    "ar": "(العنوان) بمستوى واحد بيتكرر في الفهرس وفي شريط التنقل.",
+    "en": "One heading level feeds both the contents page and the navigation pane."
+   },
+   {
+    "ar": "(الفقرة) الجديدة بتاخد نمط اللي قبلها افتراضياً.",
+    "en": "A new paragraph takes the previous paragraph's style by default."
+   },
+   {
+    "ar": "(الفهرس) بيعتمد على الأنماط، فالتنسيق اليدوي مش هيتقرا.",
+    "en": "The contents page reads styles, so hand formatting is invisible to it."
+   },
+   {
+    "ar": "(العنوان) اليدوي مش بيظهر في الفهرس، وده سبب شائع لفهرس ناقص.",
+    "en": "A hand-formatted title does not appear in the contents, a common reason it comes out short."
+   },
+   {
+    "ar": "(الأقسام) بتسمح بترقيم وهوامش مختلفة لكل جزء.",
+    "en": "Sections allow different numbering and margins per part."
+   },
+   {
+    "ar": "(رأس الصفحة) لكل قسم بيتظبط لوحده.",
+    "en": "Each section's header is set separately."
+   },
+   {
+    "ar": "(ربط بالحقل السابق) في الترويسة بيمنع الاتصال بالقسم اللي قبله.",
+    "en": "Link to Previous in a header detaches it from the section before."
+   },
+   {
+    "ar": "(الترقيم) في الأقسام بيتابع أو يبدأ من جديد حسب الاختيار.",
+    "en": "Numbering across sections continues or restarts by your choice."
+   },
+   {
+    "ar": "(الغلاف) من غير ترقيم بيحتاج قسم منفصل.",
+    "en": "A cover without a page number needs its own section."
+   },
+   {
+    "ar": "(المستند) الطويل بيتوثق بشيت غلاف وفهرس ومقدمة.",
+    "en": "A long document gets a cover, a contents page and an introduction."
+   },
+   {
+    "ar": "(المستند) الطويل بيتراجع على مراحل مش مرة واحدة.",
+    "en": "A long document is reviewed in stages, not all at once."
+   },
+   {
+    "ar": "(النسخ) بين المراجعين بتتسمى بوضوح.",
+    "en": "Copies between reviewers are named clearly."
+   },
+   {
+    "ar": "(التغييرات) المتتبعة بتتقبل أو تترفض قبل النشر.",
+    "en": "Tracked changes are accepted or rejected before publishing."
+   },
+   {
+    "ar": "(الحقول) زي اسم الملف والتاريخ بتتحدث تلقائي.",
+    "en": "Fields such as the file name and the date update themselves."
+   },
+   {
+    "ar": "(الحقل) بيتحدث عند الطباعة لو الخيار مفعّل.",
+    "en": "A field updates when printing if the option is on."
+   },
+   {
+    "ar": "(الفهرس) بيتحدث قبل الطباعة دايماً.",
+    "en": "The contents page is updated before printing, always."
+   },
+   {
+    "ar": "(الطباعة) النهائية بتتراجع صفحة صفحة في المعاينة.",
+    "en": "The final print is checked page by page in preview."
+   },
+   {
+    "ar": "(النسخة) المطبوعة بتتراجع بالإيد قبل التوقيع.",
+    "en": "The printed copy is checked by hand before signing."
+   },
+   {
+    "ar": "(التوقيع) في المستندات الرسمية بيتحط في المكان المخصص.",
+    "en": "A signature on an official document goes in its place."
+   },
+   {
+    "ar": "(الختم) بيتحط من غير ما يغطي النص.",
+    "en": "A stamp goes on without covering the text."
+   },
+   {
+    "ar": "(المستند) بيتحفظ بصيغة PDF بعد التوقيع عشان ميتعدلش.",
+    "en": "After signing, the document is saved as PDF so it cannot change."
+   },
+   {
+    "ar": "(الاسم) على الملف بيوصف المحتوى والتاريخ.",
+    "en": "The file name describes the content and the date."
+   },
+   {
+    "ar": "(المجلد) بيتقسم بالمشروع أو السنة.",
+    "en": "Folders split by project or year."
+   },
+   {
+    "ar": "(النسخة) الاحتياطية على السحابة بتنجي من تلف الجهاز.",
+    "en": "A cloud copy survives a broken machine."
+   },
+   {
+    "ar": "(الطباعة) المزدوجة بتوفر الورق في المستندات الطويلة.",
+    "en": "Duplex printing saves paper on long documents."
+   },
+   {
+    "ar": "(الطابعة) المشتركة بتحتاج طابور، فاطبع في وقت هادي.",
+    "en": "A shared printer needs a queue, so print when it is quiet."
+   },
+   {
+    "ar": "(الحبر) بيجف لو الطابعة مشتغلتش فترة، فاطبع صفحة اختبار.",
+    "en": "Ink dries when a printer sits idle, so print a test page."
+   },
+   {
+    "ar": "(المستند) المسحوب بالسكانر بيتحول لـ PDF قابل للبحث.",
+    "en": "A scanned document becomes a searchable PDF."
+   },
+   {
+    "ar": "(الصور) في المستند بتتقص قبل الحجم عشان متتشوهش.",
+    "en": "Pictures are cropped before resizing so they do not distort."
+   },
+   {
+    "ar": "(الجدول) الواسع بيتقسم أو بيتحول لأفقي.",
+    "en": "A wide table is split or the page goes landscape."
+   },
+   {
+    "ar": "(الجدول) الطويل بيتكرر عنوانه في كل صفحة.",
+    "en": "A long table repeats its header on every page."
+   },
+   {
+    "ar": "(الجدول) بيتظبط عرض الأعمدة بالتساوي قبل الطباعة.",
+    "en": "Column widths are evened out before printing a table."
+   },
+   {
+    "ar": "(الرسم) في المستند بيحتاج تسمية ومصدر.",
+    "en": "A figure in a document needs a caption and a source."
+   },
+   {
+    "ar": "(التسمية) بتتحط تحت الصورة أو الجدول.",
+    "en": "The caption goes under the picture or the table."
+   },
+   {
+    "ar": "(المراجع) بتترتب أبجدياً أو بالظهور حسب المطلوب.",
+    "en": "References are ordered alphabetically or by appearance, as required."
+   },
+   {
+    "ar": "(الاقتباس) المباشر بيتحط بين علامتي تنصيص وبيوثق.",
+    "en": "A direct quotation takes quotation marks and a citation."
+   },
+   {
+    "ar": "(السرقة الأدبية) بتتجنب بالتوثيق الكامل.",
+    "en": "Plagiarism is avoided by citing fully."
+   },
+   {
+    "ar": "(الملخص) بيتكتب في الآخر وبيتحط في الأول.",
+    "en": "A summary is written last and placed first."
+   },
+   {
+    "ar": "(المقدمة) بتشرح الغرض من المستند.",
+    "en": "An introduction explains what the document is for."
+   },
+   {
+    "ar": "(الخاتمة) بتلخص النتائج والتوصيات.",
+    "en": "A conclusion sums up the findings and the recommendations."
+   },
+   {
+    "ar": "(العنوان) بيوصف المحتوى في سطر واحد.",
+    "en": "The title describes the content in one line."
+   },
+   {
+    "ar": "(الصياغة) البسيطة بتتوصل أسرع من الطويلة.",
+    "en": "Plain wording lands faster than long sentences."
+   },
+   {
+    "ar": "(الجملة) القصيرة أسهل في القراءة من الطويلة.",
+    "en": "Short sentences read easier than long ones."
+   },
+   {
+    "ar": "(الفعل) المبني للمعلوم أوضح من المبني للمجهول.",
+    "en": "An active verb reads clearer than a passive one."
+   },
+   {
+    "ar": "(المصطلح) الواحد بيتكرر بنفس الشكل في المستند كله.",
+    "en": "One term keeps one form through the document."
+   },
+   {
+    "ar": "(التاريخ) بيتكتب بشكل واحد في المستند كله.",
+    "en": "The date takes one form across the document."
+   },
+   {
+    "ar": "(الاختصارات) بتتعرف أول مرة تظهر.",
+    "en": "An abbreviation is defined the first time it appears."
+   },
+   {
+    "ar": "(الفقرة) بتبدأ بجملة موضوعية توضح فكرتها.",
+    "en": "A paragraph opens with a topic sentence."
+   },
+   {
+    "ar": "(الفقرة) الواحدة لفكرة واحدة.",
+    "en": "One paragraph, one idea."
+   },
+   {
+    "ar": "(المسافات) بين الفقرات أوضح من المسافة البادئة.",
+    "en": "Space between paragraphs reads cleaner than an indent."
+   },
+   {
+    "ar": "(العنوان) مش بيتنقط في آخره.",
+    "en": "A heading does not end with a full stop."
+   },
+   {
+    "ar": "(الفاصلة) العربية «،» بتفصل الجمل القصيرة.",
+    "en": "The Arabic comma separates short clauses."
+   },
+   {
+    "ar": "(الفاصلة المنقوطة) «؛» بتفصل جملتين مرتبطتين.",
+    "en": "The Arabic semicolon joins two related clauses."
+   },
+   {
+    "ar": "(التشكيل) بيستخدم للتوضيح في الكلمات الملتبسة بس.",
+    "en": "Diacritics are used to clarify ambiguous words only."
+   },
+   {
+    "ar": "(المراجعة) اللغوية قبل التسليم بتكشف الأخطاء الصغيرة.",
+    "en": "A language check before handover catches the small slips."
+   },
+   {
+    "ar": "(القراءة) بصوت عالي بتكشف الجمل المتكسرة.",
+    "en": "Reading aloud exposes broken sentences."
+   },
+   {
+    "ar": "(القارئ) التاني بيكشف اللي إنت متعوده.",
+    "en": "A second reader catches what you have stopped seeing."
+   },
+   {
+    "ar": "(التسليم) بيشمل الملف الأصلي والـ PDF.",
+    "en": "Handover includes the source file and the PDF."
+   },
+   {
+    "ar": "(الاسم) على الملف بيسهل الرجوع له.",
+    "en": "A clear file name makes it findable later."
+   },
+   {
+    "ar": "(المستند) النهائي بيتأرشف في مجلد السنة.",
+    "en": "The final document is archived in the year's folder."
+   },
+   {
+    "ar": "(التعليقات) بتتشال قبل التسليم النهائي.",
+    "en": "Comments come out before the final handover."
+   },
+   {
+    "ar": "(التغييرات) المتتبعة بتتقبل قبل الطباعة.",
+    "en": "Tracked changes are accepted before printing."
+   },
+   {
+    "ar": "(الحفظ) المتكرر بيحمي من الفقد.",
+    "en": "Saving often protects against loss."
+   },
+   {
+    "ar": "(النسخة) الاحتياطية ضرورية قبل أي تعديل كبير.",
+    "en": "A backup is essential before a big edit."
+   },
+   {
+    "ar": "(المجلد) المنظم بيسهل الشغل الجماعي.",
+    "en": "An organised folder makes shared work easier."
+   },
+   {
+    "ar": "(الصلاحيات) بتتظبط حسب الدور مش حسب الشخص.",
+    "en": "Permissions follow the role, not the person."
+   },
+   {
+    "ar": "(المشاركة) برابط بتحدد صلاحية القراءة أو التعديل.",
+    "en": "Sharing by link sets read or edit permission."
+   },
+   {
+    "ar": "(الرابط) اللي بيسمح بالتعديل بيتشال بعد انتهاء المراجعة.",
+    "en": "An edit link is withdrawn once the review ends."
+   },
+   {
+    "ar": "(النسخة) المشتركة بتتقفل بعد الاعتماد.",
+    "en": "The shared copy is locked once it is approved."
+   },
+   {
+    "ar": "(الاعتماد) بيتوثق في سجل أو بريد.",
+    "en": "Approval is recorded in a log or an email."
+   },
+   {
+    "ar": "(التغيير) بعد الاعتماد بيحتاج اعتماد جديد.",
+    "en": "A change after approval needs approval again."
+   },
+   {
+    "ar": "(السجل) بيسهل تتبع مين وافق وامتى.",
+    "en": "The log shows who approved and when."
+   },
+   {
+    "ar": "(الأرشفة) بتحفظ الملفات القديمة من الضياع.",
+    "en": "Archiving keeps old files from being lost."
+   },
+   {
+    "ar": "(الاحتفاظ) بالبيانات له مدة حسب سياسة المركز.",
+    "en": "Data retention follows the centre's policy."
+   },
+   {
+    "ar": "(الخصوصية) في بيانات الطلاب مهمة وبتتحمي.",
+    "en": "Student data is private and is protected."
+   },
+   {
+    "ar": "(المشاركة) الخارجية بتحتاج موافقة.",
+    "en": "Sharing outside needs approval."
+   },
+   {
+    "ar": "(الوقت) المخصص للمراجعة جزء من الخطة.",
+    "en": "Review time is part of the plan."
+   },
+   {
+    "ar": "(التسليم) قبل الميعاد بيدي مساحة للمراجعة.",
+    "en": "Delivering early leaves room for review."
+   },
+   {
+    "ar": "(الملف) اللي اتسلم بيتوثق في سجل التسليم.",
+    "en": "A delivered file is recorded in the handover log."
+   },
+   {
+    "ar": "(الملاحظات) من العميل بتتوثق وبتتنفذ.",
+    "en": "The client's notes are recorded and acted on."
+   },
+   {
+    "ar": "(النسخة) اللي بتتسلم هي اللي اتراجعت.",
+    "en": "The copy delivered is the one that was checked."
+   },
+   {
+    "ar": "(الختم) والتوقيع بيتحطوا في الآخر.",
+    "en": "Stamp and signature go on last."
+   },
+   {
+    "ar": "(المسح) الضوئي بعد التوقيع بيحفظ نسخة رقمية موقعة.",
+    "en": "Scanning after signing keeps a signed digital copy."
+   },
+   {
+    "ar": "(النسخ) الاحتياطية بتتراجع كل شهر.",
+    "en": "Backups are checked monthly."
+   },
+   {
+    "ar": "(التوثيق) بيسهل الشغل لو الشخص مش موجود.",
+    "en": "Documentation keeps work moving when a person is away."
+   },
+   {
+    "ar": "(الإجراءات) المكتوبة بتوفر وقت التدريب.",
+    "en": "Written steps save training time."
+   },
+   {
+    "ar": "(القوالب) الجاهزة بتسرّع الشغل المتكرر.",
+    "en": "Ready templates speed up repeated work."
+   },
+   {
+    "ar": "(القالب) بيتحدث لما الإجراء يتغير.",
+    "en": "The template is updated when the process changes."
+   },
+   {
+    "ar": "(المراجعة) المزدوجة بتقلل الأخطاء في المستندات الرسمية.",
+    "en": "A double review cuts errors in official documents."
+   },
+   {
+    "ar": "(الملف) بيتفتح على جهاز تاني للتأكد من الخطوط.",
+    "en": "The file is opened on another machine to check the fonts."
+   },
+   {
+    "ar": "(الطباعة) التجريبية بتكشف مشاكل التنسيق قبل الطباعة الكبيرة.",
+    "en": "A trial print exposes layout problems before a big run."
+   },
+   {
+    "ar": "(الورق) المستعمل بيتحط في السلة المخصصة.",
+    "en": "Used paper goes in the right bin."
+   },
+   {
+    "ar": "(الملفات) القديمة بتتنقل لأرشيف بعد السنة.",
+    "en": "Old files move to the archive after the year."
+   }
+  ],
+  "handover": [
+   {
+    "ar": "(المستند) بيتحفظ باسم واضح قبل أول تعديل كبير.",
+    "en": "Save under a clear name before the first big edit."
+   },
+   {
+    "ar": "(النسخة) التجريبية بتتميز بكلمة مسودة في الاسم.",
+    "en": "A trial copy carries the word draft in its name."
+   },
+   {
+    "ar": "(المراجعة) بتتم على نسخة واحدة مش على كذا نسخة متفرقة.",
+    "en": "Review happens on one copy, not several scattered ones."
+   },
+   {
+    "ar": "(الملاحظات) المكتوبة في التعليقات بتتقفل لما تتنفذ.",
+    "en": "A note in a comment is resolved once it is done."
+   },
+   {
+    "ar": "(التغيير) الكبير بيتوثق في سجل مع السبب.",
+    "en": "A big change is logged with its reason."
+   },
+   {
+    "ar": "(الملف) اللي فيه صور كتير بيتحفظ مضغوط قبل الإرسال.",
+    "en": "A file with many pictures is compressed before sending."
+   },
+   {
+    "ar": "(الخط) الافتراضي للمركز بيتظبط في القالب مش في كل مستند.",
+    "en": "The centre's default type is set in the template, not per document."
+   },
+   {
+    "ar": "(الترويسة) فيها اسم المركز ورقم الهاتف.",
+    "en": "The header carries the centre's name and phone number."
+   },
+   {
+    "ar": "(التذييل) فيه رقم الصفحة والتاريخ.",
+    "en": "The footer carries the page number and the date."
+   },
+   {
+    "ar": "(الغلاف) فيه عنوان المستند واسم صاحبه والتاريخ.",
+    "en": "The cover carries the title, its owner and the date."
+   },
+   {
+    "ar": "(الفهرس) بيتولد من العناوين ومش بيتكتب بالإيد.",
+    "en": "The contents page is generated from the headings, not typed."
+   },
+   {
+    "ar": "(الأرقام) في المستند بتتظبط بتنسيق واحد.",
+    "en": "Figures in a document use one format."
+   },
+   {
+    "ar": "(الوحدات) بتتكتب في العنوان أو جنب الرقم.",
+    "en": "Units go in the header or beside the number."
+   },
+   {
+    "ar": "(المصدر) تحت الجدول أو الرسم.",
+    "en": "The source goes under the table or figure."
+   },
+   {
+    "ar": "(الملاحظات) السفلية بترقّم تلقائي وبتتحدث لوحدها.",
+    "en": "Footnotes number and update themselves."
+   },
+   {
+    "ar": "(الاختصار) بيتعرف أول مرة وبيتستخدم بعده.",
+    "en": "An abbreviation is defined once and used after that."
+   },
+   {
+    "ar": "(الملف) النهائي بيتصدّر PDF وبيتبعت مع الأصلي.",
+    "en": "The final file is exported to PDF and sent with the source."
+   },
+   {
+    "ar": "(الاسم) على الملف بيتطابق مع السجل.",
+    "en": "The file name matches the log."
+   },
+   {
+    "ar": "(الأرشفة) بتحفظ نسخة في مجلد السنة.",
+    "en": "Archiving keeps a copy in the year's folder."
+   },
+   {
+    "ar": "(المراجعة) الأخيرة بتتم بعد الطباعة التجريبية.",
+    "en": "The last review comes after the trial print."
+   }
+  ]
+ },
+ "excel": {
+  "shortcuts": [
+   {
+    "ar": "Ctrl+N يفتح مصنف جديد.",
+    "en": "Ctrl+N opens a new workbook."
+   },
+   {
+    "ar": "Ctrl+O يفتح ملف موجود.",
+    "en": "Ctrl+O opens an existing file."
+   },
+   {
+    "ar": "Ctrl+S يحفظ، وF12 يفتح (حفظ باسم).",
+    "en": "Ctrl+S saves, and F12 opens Save As."
+   },
+   {
+    "ar": "Ctrl+P يفتح الطباعة مع المعاينة.",
+    "en": "Ctrl+P opens print with preview."
+   },
+   {
+    "ar": "Ctrl+Z يرجّع آخر خطوة، وCtrl+Y يرجّعها تاني.",
+    "en": "Ctrl+Z undoes the last step, and Ctrl+Y redoes it."
+   },
+   {
+    "ar": "Ctrl+C وCtrl+V ينسخوا ويلزقوا، وCtrl+X يقص.",
+    "en": "Ctrl+C and Ctrl+V copy and paste, and Ctrl+X cuts."
+   },
+   {
+    "ar": "Ctrl+Alt+V يفتح (لصق خاص) واختيار (قيم) بيلزق الأرقام من غير المعادلات.",
+    "en": "Ctrl+Alt+V opens Paste Special, and Values pastes the numbers without the formulas."
+   },
+   {
+    "ar": "Ctrl+F يفتح البحث، وCtrl+H الاستبدال.",
+    "en": "Ctrl+F opens Find, and Ctrl+H Replace."
+   },
+   {
+    "ar": "Ctrl+G أو F5 يفتح (الانتقال إلى) للوصول لخلية أو نطاق.",
+    "en": "Ctrl+G or F5 opens Go To for a cell or a range."
+   },
+   {
+    "ar": "Ctrl+A يحدد المنطقة الحالية، ومرة تانية يحدد الشيت كله.",
+    "en": "Ctrl+A selects the current region, and a second press selects the whole sheet."
+   },
+   {
+    "ar": "Ctrl+Space يحدد العمود كله، وShift+Space الصف كله.",
+    "en": "Ctrl+Space selects the whole column, and Shift+Space the whole row."
+   },
+   {
+    "ar": "Ctrl+Shift+* يحدد المنطقة المتصلة حوالين الخلية.",
+    "en": "Ctrl+Shift+* selects the region around the active cell."
+   },
+   {
+    "ar": "Ctrl+Home بيروح للخلية A1، وCtrl+End لآخر خلية مستخدمة.",
+    "en": "Ctrl+Home goes to A1, and Ctrl+End to the last used cell."
+   },
+   {
+    "ar": "Ctrl+السهم بينط لآخر خلية فيها بيانات في الاتجاه ده.",
+    "en": "Ctrl+Arrow jumps to the last cell with data in that direction."
+   },
+   {
+    "ar": "Ctrl+Shift+السهم بيحدد لحد آخر البيانات في الاتجاه.",
+    "en": "Ctrl+Shift+Arrow selects to the end of the data in that direction."
+   },
+   {
+    "ar": "Alt+= بيحط معادلة جمع تلقائي تحت أو جنب الأرقام المحددة.",
+    "en": "Alt+= inserts AutoSum below or beside the selected numbers."
+   },
+   {
+    "ar": "F2 يفتح الخلية للتعديل من غير ما تمسحها.",
+    "en": "F2 opens the cell for editing without clearing it."
+   },
+   {
+    "ar": "F4 بعد تحديد مرجع بيلف بين $A$1 وA$1 و$A1 وA1.",
+    "en": "F4 after selecting a reference cycles between $A$1, A$1, $A1 and A1."
+   },
+   {
+    "ar": "F4 لو مش في معادلة بيكرر آخر أمر عملته.",
+    "en": "F4 outside a formula repeats the last action."
+   },
+   {
+    "ar": "Ctrl+1 يفتح (تنسيق الخلايا).",
+    "en": "Ctrl+1 opens Format Cells."
+   },
+   {
+    "ar": "Ctrl+B عريض، وCtrl+I مائل، وCtrl+U تحته خط.",
+    "en": "Ctrl+B bold, Ctrl+I italic, and Ctrl+U underline."
+   },
+   {
+    "ar": "Ctrl+Shift+1 بيحول لأرقام بفاصلتين عشريتين.",
+    "en": "Ctrl+Shift+1 formats as a number with two decimals."
+   },
+   {
+    "ar": "Ctrl+Shift+4 بيحول لعملة، وCtrl+Shift+5 لنسبة مئوية.",
+    "en": "Ctrl+Shift+4 formats as currency, and Ctrl+Shift+5 as a percentage."
+   },
+   {
+    "ar": "Ctrl+Shift+3 بيحول لتاريخ، وCtrl+Shift+2 للوقت.",
+    "en": "Ctrl+Shift+3 formats as a date, and Ctrl+Shift+2 as time."
+   },
+   {
+    "ar": "Ctrl+; بيحط تاريخ النهاردة كقيمة ثابتة، وCtrl+Shift+; الوقت.",
+    "en": "Ctrl+; inserts today's date as a fixed value, and Ctrl+Shift+; the time."
+   },
+   {
+    "ar": "Ctrl+D بيملا لتحت من الخلية اللي فوق.",
+    "en": "Ctrl+D fills down from the cell above."
+   },
+   {
+    "ar": "Ctrl+R بيملا لليمين من الخلية اللي على الشمال.",
+    "en": "Ctrl+R fills right from the cell to the left."
+   },
+   {
+    "ar": "Ctrl+E بيشغّل (التعبئة السريعة) اللي بتتعلم النمط من الأمثلة.",
+    "en": "Ctrl+E runs Flash Fill, which learns the pattern from your examples."
+   },
+   {
+    "ar": "Ctrl+T بيحول النطاق لجدول.",
+    "en": "Ctrl+T turns the range into a table."
+   },
+   {
+    "ar": "Ctrl+Shift+L بيشغّل أو يقفل الفلتر.",
+    "en": "Ctrl+Shift+L turns the filter on or off."
+   },
+   {
+    "ar": "Alt+السهم لتحت بيفتح قائمة الفلتر في عنوان العمود.",
+    "en": "Alt+Down opens the filter list on a column header."
+   },
+   {
+    "ar": "Alt+Enter بينزل سطر جديد جوه نفس الخلية.",
+    "en": "Alt+Enter starts a new line inside the same cell."
+   },
+   {
+    "ar": "Ctrl+Enter بيكتب نفس القيمة في كل الخلايا المحددة مرة واحدة.",
+    "en": "Ctrl+Enter enters the same value in every selected cell at once."
+   },
+   {
+    "ar": "Shift+F11 بيضيف شيت جديد.",
+    "en": "Shift+F11 adds a new sheet."
+   },
+   {
+    "ar": "Ctrl+PageDown وCtrl+PageUp بينقلوا بين الشيتات.",
+    "en": "Ctrl+PageDown and Ctrl+PageUp move between sheets."
+   },
+   {
+    "ar": "Ctrl+Shift+PageDown بيحدد أكتر من شيت مع بعض.",
+    "en": "Ctrl+Shift+PageDown selects more than one sheet together."
+   },
+   {
+    "ar": "F9 بيحسب كل المعادلات في الملف، وShift+F9 الشيت الحالي بس.",
+    "en": "F9 recalculates the whole workbook, and Shift+F9 only the current sheet."
+   },
+   {
+    "ar": "Ctrl+` بيظهر المعادلات بدل نتايجها، ونفس المفتاح بيرجّع النتايج.",
+    "en": "Ctrl+` shows formulas instead of results, and the same key brings the results back."
+   },
+   {
+    "ar": "Ctrl+' بينسخ المعادلة من الخلية اللي فوق زي ما هي.",
+    "en": "Ctrl+' copies the formula from the cell above as it is."
+   },
+   {
+    "ar": "Ctrl+Shift+\" بينسخ القيمة من الخلية اللي فوق.",
+    "en": "Ctrl+Shift+\" copies the value from the cell above."
+   },
+   {
+    "ar": "Ctrl+K بيحط رابط في الخلية.",
+    "en": "Ctrl+K inserts a link in the cell."
+   },
+   {
+    "ar": "Ctrl+9 بيخفي الصفوف المحددة، وCtrl+Shift+9 بيرجّعها.",
+    "en": "Ctrl+9 hides the selected rows, and Ctrl+Shift+9 unhides them."
+   },
+   {
+    "ar": "Ctrl+0 بيخفي الأعمدة المحددة، وCtrl+Shift+0 بيرجّعها لو الويندوز سامح.",
+    "en": "Ctrl+0 hides the selected columns, and Ctrl+Shift+0 unhides them where Windows allows it."
+   },
+   {
+    "ar": "Alt+; بيحدد الخلايا الظاهرة بس من غير المخفية.",
+    "en": "Alt+; selects only the visible cells, not the hidden ones."
+   },
+   {
+    "ar": "Ctrl+[ بينط للخلية اللي بتغذي المعادلة، وCtrl+] للخلايا اللي بتعتمد عليها.",
+    "en": "Ctrl+[ jumps to the cells a formula uses, and Ctrl+] to the cells that depend on it."
+   },
+   {
+    "ar": "Alt+F1 بيحط رسم بياني في نفس الشيت، وF11 في شيت لوحده.",
+    "en": "Alt+F1 inserts a chart in the same sheet, and F11 on its own sheet."
+   },
+   {
+    "ar": "Ctrl+Shift+$ بيحول لعملة بفاصلتين، وCtrl+Shift+% لنسبة مئوية من غير علامة الضرب.",
+    "en": "Ctrl+Shift+$ formats as currency with two decimals, and Ctrl+Shift+% as a percentage without typing the sign."
+   },
+   {
+    "ar": "Ctrl+Shift+~ بيرجّع التنسيق العام (General).",
+    "en": "Ctrl+Shift+~ returns the cell to General format."
+   },
+   {
+    "ar": "Alt+H+O+I بيظبط عرض العمود على قد المحتوى.",
+    "en": "Alt+H+O+I autofits the column width to its content."
+   },
+   {
+    "ar": "Alt+H+B+A بيحط حدود على الخلايا المحددة.",
+    "en": "Alt+H+B+A applies borders to the selected cells."
+   },
+   {
+    "ar": "Ctrl+Shift+F يفتح تنسيق الخط زي Ctrl+D في الوورد مش هنا؛ هنا Ctrl+1.",
+    "en": "There is no separate font dialog in Excel: Ctrl+1 opens Format Cells and the font tab lives there."
+   },
+   {
+    "ar": "Shift+Enter بينقل المؤشر لفوق، وTab لليمين، وEnter لتحت.",
+    "en": "Shift+Enter moves the cursor up, Tab to the right, and Enter down."
+   },
+   {
+    "ar": "Ctrl+Shift+Enter كان بيعمل معادلة صفيف، ودلوقتي Excel 365 بيعملها لوحده.",
+    "en": "Ctrl+Shift+Enter used to make an array formula; Excel 365 does it on its own."
+   },
+   {
+    "ar": "Esc بيلغي التعديل جوه الخلية ويرجّع القيمة القديمة.",
+    "en": "Esc cancels the edit inside a cell and restores the old value."
+   },
+   {
+    "ar": "Ctrl+Shift+U بيفتح أو يقفل شريط المعادلة الكبير.",
+    "en": "Ctrl+Shift+U expands or collapses the formula bar."
+   },
+   {
+    "ar": "Ctrl+F1 بيخفي أو يظهر الشريط العلوي.",
+    "en": "Ctrl+F1 hides or shows the ribbon."
+   },
+   {
+    "ar": "Alt+Space بيفتح قائمة النافذة، وCtrl+F4 بيقفل الملف.",
+    "en": "Alt+Space opens the window menu, and Ctrl+F4 closes the file."
+   },
+   {
+    "ar": "Ctrl+Shift+P بيغير حجم الخط من شاشة تنسيق الخلايا.",
+    "en": "Ctrl+Shift+P opens the font size box in Format Cells."
+   },
+   {
+    "ar": "F7 بيشغّل التدقيق الإملائي في الشيت.",
+    "en": "F7 runs the spelling check on the sheet."
+   },
+   {
+    "ar": "Ctrl+Shift+E بيفتح (تعبئة سريعة) من الشريط في النسخ الأقدم.",
+    "en": "Ctrl+Shift+E opens Flash Fill from the ribbon in older builds."
+   }
+  ],
+  "rules": [
+   {
+    "ar": "المرجع النسبي زي A1 بيتحرك لما تنسخ المعادلة، والمرجع المطلق زي $A$1 بيثبت.",
+    "en": "A relative reference such as A1 moves when the formula is copied; an absolute one such as $A$1 stays put."
+   },
+   {
+    "ar": "لو نسخت معادلة ونزلت نتايج غلط، أول حاجة تشوفها هي علامات $ في المرجع.",
+    "en": "If a copied formula gives wrong answers, the first thing to check is the $ signs in the reference."
+   },
+   {
+    "ar": "#REF! معناها إن المعادلة بتشاور على خلية أو شيت اتشال.",
+    "en": "#REF! means the formula points at a cell or sheet that was deleted."
+   },
+   {
+    "ar": "#DIV/0! معناها قسمة على صفر أو على خلية فاضية.",
+    "en": "#DIV/0! means division by zero or by an empty cell."
+   },
+   {
+    "ar": "#VALUE! معناها إن المعادلة مستنية رقم ووصلها نص.",
+    "en": "#VALUE! means the formula expected a number and got text."
+   },
+   {
+    "ar": "#N/A في VLOOKUP معناها إن القيمة مش موجودة في العمود الأول من الجدول.",
+    "en": "#N/A from VLOOKUP means the value is not in the first column of the table."
+   },
+   {
+    "ar": "VLOOKUP لازم آخر وسيط فيه FALSE أو 0 لو عايز مطابقة بالظبط.",
+    "en": "VLOOKUP needs FALSE or 0 as its last argument for an exact match."
+   },
+   {
+    "ar": "XLOOKUP بياخد نطاق البحث ونطاق النتيجة، ومش محتاج ترتيب، وبيشتغل شمال زي اليمين.",
+    "en": "XLOOKUP takes the search range and the result range, needs no sorting, and looks left as well as right."
+   },
+   {
+    "ar": "SUM بيجمع كل حاجة حتى المخفية، وSUBTOTAL بيجمع الظاهر بس.",
+    "en": "SUM adds everything including hidden rows, and SUBTOTAL adds only what is visible."
+   },
+   {
+    "ar": "COUNT بيعد الأرقام بس، وCOUNTA بيعد أي خلية فيها حاجة.",
+    "en": "COUNT counts numbers only, and COUNTA counts any cell that has something in it."
+   },
+   {
+    "ar": "IFERROR بيمسك أي خطأ ويعرض بدله قيمة تختارها.",
+    "en": "IFERROR catches any error and shows the value you choose instead."
+   },
+   {
+    "ar": "النص بيلزق على الشمال افتراضياً، والرقم على اليمين: لو رقمك على الشمال يبقى هو نص.",
+    "en": "Text aligns left by default and numbers right: a number sitting on the left is text."
+   },
+   {
+    "ar": "الفاصلة العليا قبل الرقم (') بتخلي الخلية نص حتى لو شبه الرقم.",
+    "en": "A leading apostrophe (') makes the cell text even when it looks like a number."
+   },
+   {
+    "ar": "التاريخ في Excel رقم، و Ctrl+; بيحط تاريخ ثابت مش معادلة.",
+    "en": "A date in Excel is a number, and Ctrl+; inserts a fixed date, not a formula."
+   },
+   {
+    "ar": "لو الخلية ظاهرة ##### يبقى العمود ضيق، مش إن القيمة غلط.",
+    "en": "If a cell shows ##### the column is too narrow; the value is not wrong."
+   },
+   {
+    "ar": "الخلايا المدمجة بتكسر الترتيب والفلتر والنسخ، والأفضل (توسيط عبر التحديد) بدالها.",
+    "en": "Merged cells break sorting, filtering and copying; Centre Across Selection is the safer choice."
+   },
+   {
+    "ar": "لو رتّبت جدول فيه معادلات، حوّله لجدول بـ Ctrl+T الأول عشان المعادلات تتحرك مع الصفوف.",
+    "en": "Before sorting a range that holds formulas, turn it into a table with Ctrl+T so the formulas move with their rows."
+   },
+   {
+    "ar": "تجميد الصفوف من (عرض) ثم (تجميد الأجزاء) بيثبت العناوين وانت بتنزل.",
+    "en": "Freeze Panes on the View tab keeps the headers in place while you scroll."
+   },
+   {
+    "ar": "(منطقة الطباعة) بتحدد اللي هيطلع في الورق، وبيفضل محفوظ مع الملف.",
+    "en": "Print Area sets what goes on paper and is saved with the file."
+   },
+   {
+    "ar": "معاينة فواصل الصفحات بتوريك الورق هيتقسم فين قبل الطباعة.",
+    "en": "Page Break Preview shows where the paper will split before you print."
+   },
+   {
+    "ar": "التنسيق الشرطي بيتنفذ بالترتيب، و(إيقاف إذا صح) بيوقف اللي بعده.",
+    "en": "Conditional formats apply in order, and Stop If True stops the rules below it."
+   },
+   {
+    "ar": "التحقق من البيانات (Data Validation) بيمنع إدخال غلط، والقائمة بتخلي الاختيار من قائمة.",
+    "en": "Data Validation blocks wrong entries, and the list type turns a cell into a drop-down."
+   },
+   {
+    "ar": "الجدول المحوري محتاج تحديث بعد أي تغيير في البيانات: (تحديث) أو Alt+F5.",
+    "en": "A pivot table needs a refresh after the data changes: Refresh, or Alt+F5."
+   },
+   {
+    "ar": "دمج الشيتات بمعادلة على الشيت التاني زي =Sheet2!A1.",
+    "en": "Reference another sheet with =Sheet2!A1."
+   },
+   {
+    "ar": "لو اسم الشيت فيه مسافة، حطه بين علامتي تنصيص: ='Sales 2026'!A1.",
+    "en": "If a sheet name has a space, wrap it in single quotes: ='Sales 2026'!A1."
+   },
+   {
+    "ar": "(لصق خاص) ثم (قيم) بيلزق النتيجة بدل المعادلة، وده اللي بيثبت الأرقام.",
+    "en": "Paste Special then Values pastes the result instead of the formula, which is how numbers get fixed."
+   },
+   {
+    "ar": "(لصق خاص) ثم (تخطي الفراغات) بيلزق من غير ما يمسح الخلايا اللي فيها حاجة.",
+    "en": "Paste Special then Skip Blanks pastes without overwriting cells that already have content."
+   },
+   {
+    "ar": "(لصق خاص) ثم (طرح) بيخصم الرقم اللي نسخته من الخلايا المحددة.",
+    "en": "Paste Special then Subtract takes the copied number away from the selected cells."
+   },
+   {
+    "ar": "Ctrl+Shift+L بيشغّل الفلتر، والفلتر مش بيمسح الصفوف المخفية، بيخفيها بس.",
+    "en": "Ctrl+Shift+L turns the filter on; filtering hides rows rather than deleting them."
+   },
+   {
+    "ar": "لو نسخت صفوف مفلترة ولزقتها، هتلزق المخفي كمان: استخدم Alt+; الأول.",
+    "en": "Copying filtered rows pastes the hidden ones too: select visible cells with Alt+; first."
+   },
+   {
+    "ar": "(إزالة التكرارات) في تبويب البيانات بتشيل الصفوف المكررة وتسيب أول واحد.",
+    "en": "Remove Duplicates on the Data tab drops repeated rows and keeps the first."
+   },
+   {
+    "ar": "(نسخ) و(لصق) بينقلوا التنسيق كمان؛ لو عايز القيمة بس استخدم لصق خاص.",
+    "en": "Copy and paste bring the formatting with them; use Paste Special for the value alone."
+   },
+   {
+    "ar": "المعادلة اللي فيها $ مش بتتغير لما تسحبها، وده الفرق بين جدول بيتحسب صح وجدول بيتحسب غلط.",
+    "en": "A formula with $ does not shift when dragged, which is the difference between a table that calculates and one that lies."
+   },
+   {
+    "ar": "الخلايا اللي فيها معادلة بتتحدث لوحدها، والقيم اللي كتبتها بإيدك لأ.",
+    "en": "Cells with formulas update by themselves; values you typed do not."
+   },
+   {
+    "ar": "لو الشيت بطيء، Ctrl+End بيوريك آخر خلية مستخدمة، وغالباً فيه صفوف فاضية بعيدة بتكبر الملف.",
+    "en": "If a sheet is slow, Ctrl+End shows the last used cell; distant empty rows are usually making the file big."
+   },
+   {
+    "ar": "(إزالة) ثم (مسح الكل) بيمسح الصف كله، لكن Delete بيمسح المحتوى ويسيب التنسيق.",
+    "en": "Delete removes the row entirely; pressing Delete clears the content and keeps the formatting."
+   },
+   {
+    "ar": "الصفوف المخفية بالفلتر مش بتتحسب في SUBTOTAL، وده اللي بيخلي الإجمالي صح.",
+    "en": "Rows hidden by a filter are left out of SUBTOTAL, which is what makes the total honest."
+   },
+   {
+    "ar": "(تجميد) الصف الأول بس أسهل من تجميد الأعمدة كمان لو بتشتغل على جدول طويل.",
+    "en": "Freezing only the top row is simpler than freezing columns too when you work down a long table."
+   },
+   {
+    "ar": "لو حابب تحسب نسبة من إجمالي، اقسم على خلية ثابتة بـ $ قبلها.",
+    "en": "To work out a share of a total, divide by a fixed cell with $ in front of it."
+   },
+   {
+    "ar": "الدالة TODAY() بتتحدث كل يوم، و Ctrl+; بتثبت تاريخ النهاردة للأبد.",
+    "en": "TODAY() updates every day, and Ctrl+; fixes today's date for good."
+   },
+   {
+    "ar": "دالة TEXT بتخلي الرقم يظهر بالشكل اللي عايزه، زي TEXT(A1,\"0.00\").",
+    "en": "The TEXT function formats a number the way you want, as in TEXT(A1,\"0.00\")."
+   },
+   {
+    "ar": "دمج النصوص بـ & أو CONCAT، والمسافة بينهم بتتكتب \" \".",
+    "en": "Join text with & or CONCAT, and put the space in quotes: \" \"."
+   },
+   {
+    "ar": "LEFT وRIGHT وMID بياخدوا جزء من النص، وLEN بيعد حروفه.",
+    "en": "LEFT, RIGHT and MID take part of a text, and LEN counts its characters."
+   },
+   {
+    "ar": "TRIM بيشيل المسافات الزيادة، وده أول حل لما VLOOKUP مابيلاقيش حاجة موجودة.",
+    "en": "TRIM removes extra spaces, and it is the first fix when VLOOKUP cannot find a value that is there."
+   },
+   {
+    "ar": "لو المعادلة طويلة، (تقييم المعادلة) من تبويب المعادلات بيوريك كل خطوة.",
+    "en": "For a long formula, Evaluate Formula on the Formulas tab walks through it step by step."
+   },
+   {
+    "ar": "الأخطاء الخضراء في الزاوية معناها إن Excel شايف حاجة غريبة، مش بالضرورة خطأ.",
+    "en": "The little green triangles mean Excel noticed something odd, not necessarily a mistake."
+   },
+   {
+    "ar": "(تنسيق كجدول) بيخلي المدى يتمدد لوحده لما تضيف صف جديد.",
+    "en": "Format as Table makes the range grow by itself when you add a row."
+   },
+   {
+    "ar": "اسم النطاق من (مدير الأسماء) بيخلي المعادلة تقرا أسهل: =SUM(Sales).",
+    "en": "A named range from Name Manager makes formulas readable: =SUM(Sales)."
+   },
+   {
+    "ar": "الحماية بكلمة سر من (مراجعة) ثم (حماية الورقة) بتمنع التعديل مش الفتح.",
+    "en": "Protect Sheet on the Review tab stops edits, not opening the file."
+   },
+   {
+    "ar": "(حماية المصنف) بكلمة سر هي اللي بتمنع الفتح، ولو نسيتها مش هتفتح.",
+    "en": "Encrypt with Password is what stops the file opening, and if you forget it the file does not open."
+   },
+   {
+    "ar": "لو الأرقام ظهرت كنص بعد الاستيراد، استخدم (بيانات) ثم (نص إلى أعمدة) واختار العام.",
+    "en": "If imported numbers arrive as text, use Data then Text to Columns and choose General."
+   },
+   {
+    "ar": "(إزالة التكرارات) مش بتحافظ على ترتيبك الأصلي لو فيه أعمدة كتير، فخد نسخة قبلها.",
+    "en": "Remove Duplicates can leave a surprising order with many columns, so keep a copy first."
+   },
+   {
+    "ar": "(تجميع) في تبويب البيانات بيجمع الصفوف المتشابهة ويحسب مجموع أو متوسط لكل مجموعة.",
+    "en": "Subtotal on the Data tab groups similar rows and totals or averages each group."
+   },
+   {
+    "ar": "(إزالة الصفوف الفاضية) أسرع بـ (بحث) عن فراغ ثم تحديد الكل ثم حذف الصفوف.",
+    "en": "Deleting blank rows is quicker with Find for a blank, then delete the found rows."
+   }
+  ],
+  "functions": [
+   {
+    "ar": "SUM بيجمع نطاق، وSUMIF بيجمع بشرط واحد، وSUMIFS بأكتر من شرط.",
+    "en": "SUM adds a range, SUMIF adds with one condition, and SUMIFS with several."
+   },
+   {
+    "ar": "COUNTIF بيعد بشرط، وCOUNTIFS بأكتر من شرط.",
+    "en": "COUNTIF counts with a condition, and COUNTIFS with several."
+   },
+   {
+    "ar": "AVERAGE بيحسب المتوسط، وAVERAGEIF للمتوسط بشرط.",
+    "en": "AVERAGE gives the mean, and AVERAGEIF the mean under a condition."
+   },
+   {
+    "ar": "MAX وMIN بيجيبوا أكبر وأصغر قيمة في نطاق.",
+    "en": "MAX and MIN give the largest and smallest value in a range."
+   },
+   {
+    "ar": "LARGE وSMALL بيجيبوا التاني أو التالت أكبر، زي LARGE(A1:A9,2).",
+    "en": "LARGE and SMALL give the second or third largest, as in LARGE(A1:A9,2)."
+   },
+   {
+    "ar": "ROUND بيقرّب لعدد خانات، وROUNDUP لفوق، وROUNDDOWN لتحت.",
+    "en": "ROUND rounds to a number of digits, ROUNDUP always up, ROUNDDOWN always down."
+   },
+   {
+    "ar": "INT بياخد الجزء الصحيح، وMOD بيجيب الباقي بعد القسمة.",
+    "en": "INT takes the whole part, and MOD gives the remainder after division."
+   },
+   {
+    "ar": "ABS بيشيل الإشارة السالبة، وده مفيد في فروق الميزانية.",
+    "en": "ABS drops the minus sign, which is useful for budget differences."
+   },
+   {
+    "ar": "IF بيرجّع قيمة لو الشرط صح وقيمة تانية لو غلط.",
+    "en": "IF returns one value when the condition is true and another when it is false."
+   },
+   {
+    "ar": "IFS بيختبر شروط كتير بالترتيب من غير ما تحط IF جوه IF.",
+    "en": "IFS tests several conditions in order without nesting IF inside IF."
+   },
+   {
+    "ar": "AND بيرجّع صح بس لو كل الشروط صح، وOR لو واحد منها صح.",
+    "en": "AND is true only when every condition is true, and OR when any one is."
+   },
+   {
+    "ar": "NOT بيقلب الشرط: NOT(A1>5) صح لو A1 أصغر من أو يساوي 5.",
+    "en": "NOT flips a condition: NOT(A1>5) is true when A1 is 5 or less."
+   },
+   {
+    "ar": "SWITCH بيقارن قيمة واحدة بمجموعة اختيارات ويرجّع المقابل.",
+    "en": "SWITCH compares one value against a set of choices and returns the match."
+   },
+   {
+    "ar": "VLOOKUP بيدور في أول عمود ويرجّع من عمود على اليمين برقمه.",
+    "en": "VLOOKUP searches the first column and returns from a column to the right by number."
+   },
+   {
+    "ar": "HLOOKUP نفس الفكرة لكن في صف بدل عمود.",
+    "en": "HLOOKUP does the same across a row instead of down a column."
+   },
+   {
+    "ar": "INDEX وMATCH مع بعض بيدوروا في أي اتجاه، وده أقوى من VLOOKUP.",
+    "en": "INDEX and MATCH together look in any direction, which is stronger than VLOOKUP."
+   },
+   {
+    "ar": "XLOOKUP بياخد (نطاق البحث، نطاق النتيجة، القيمة لو مش موجودة).",
+    "en": "XLOOKUP takes the search range, the result range, and the value when nothing is found."
+   },
+   {
+    "ar": "CONCAT وTEXTJOIN بيجمعوا نصوص، وTEXTJOIN بيحط فاصل بينهم ويتجاهل الفراغ.",
+    "en": "CONCAT and TEXTJOIN join text, and TEXTJOIN adds a separator and skips blanks."
+   },
+   {
+    "ar": "LEFT وRIGHT وMID وFIND وSEARCH بيقسّموا النص ويستخرجوا منه.",
+    "en": "LEFT, RIGHT, MID, FIND and SEARCH split and extract text."
+   },
+   {
+    "ar": "SUBSTITUTE بيبدل نص بنص، وREPLACE بيبدل بالموقع.",
+    "en": "SUBSTITUTE swaps one text for another, and REPLACE swaps by position."
+   },
+   {
+    "ar": "UPPER وLOWER وPROPER بيغيروا حالة الحروف.",
+    "en": "UPPER, LOWER and PROPER change letter case."
+   },
+   {
+    "ar": "VALUE بيحوّل النص اللي شكله رقم إلى رقم حقيقي.",
+    "en": "VALUE turns text that looks like a number into a real number."
+   },
+   {
+    "ar": "TEXT بيحوّل الرقم لنص بتنسيق تختاره.",
+    "en": "TEXT turns a number into text in the format you choose."
+   },
+   {
+    "ar": "DATE وYEAR وMONTH وDAY بيبنوا ويتعاملوا مع التواريخ.",
+    "en": "DATE, YEAR, MONTH and DAY build and read dates."
+   },
+   {
+    "ar": "TODAY وNOW بيتحدثوا لوحدهم، و Ctrl+; بيثبت التاريخ.",
+    "en": "TODAY and NOW update by themselves; Ctrl+; fixes the date."
+   },
+   {
+    "ar": "EOMONTH بيجيب آخر يوم في الشهر، ومفيد في حساب المدد.",
+    "en": "EOMONTH gives the last day of a month, which is useful for periods."
+   },
+   {
+    "ar": "NETWORKDAYS بيعد أيام العمل بين تاريخين حسب إعداد نهاية الأسبوع.",
+    "en": "NETWORKDAYS counts working days between two dates using the weekend your settings define."
+   },
+   {
+    "ar": "WORKDAY بيحسب تاريخ بعد عدد أيام عمل.",
+    "en": "WORKDAY works out a date a number of working days ahead."
+   },
+   {
+    "ar": "DATEDIF بيحسب الفرق بين تاريخين بالسنين أو الشهور أو الأيام.",
+    "en": "DATEDIF gives the difference between two dates in years, months or days."
+   },
+   {
+    "ar": "ISBLANK وISNUMBER وISTEXT بيختبروا نوع الخلية قبل ما تعمل عليها حساب.",
+    "en": "ISBLANK, ISNUMBER and ISTEXT test a cell's type before you calculate on it."
+   },
+   {
+    "ar": "ISERROR وISNA بيختبروا الخطأ، وIFERROR بيمسكه ويعرض بديل.",
+    "en": "ISERROR and ISNA test for an error, and IFERROR catches it and shows a fallback."
+   },
+   {
+    "ar": "NA() بيحط #N/A بنفسك، وده بيفيد في الرسوم اللي بتتجاهل الأخطاء.",
+    "en": "NA() inserts #N/A deliberately, which charts can be told to ignore."
+   },
+   {
+    "ar": "ROW وCOLUMN بيرجّعوا رقم الصف والعمود، ومفيدين في الترقيم التلقائي.",
+    "en": "ROW and COLUMN return the row and column number, useful for automatic numbering."
+   },
+   {
+    "ar": "ROWS وCOLUMNS بيعدوا عدد الصفوف والأعمدة في نطاق.",
+    "en": "ROWS and COLUMNS count the rows and columns in a range."
+   },
+   {
+    "ar": "OFFSET بيبني نطاق متحرك من نقطة بداية.",
+    "en": "OFFSET builds a moving range from a starting point."
+   },
+   {
+    "ar": "INDIRECT بيبني مرجع من نص، زي INDIRECT(\"A\"&B1).",
+    "en": "INDIRECT builds a reference from text, as in INDIRECT(\"A\"&B1)."
+   },
+   {
+    "ar": "SUMPRODUCT بيضرب صف في صف ويجمع، وبيشتغل كشرط من غير صفيف.",
+    "en": "SUMPRODUCT multiplies row by row and adds, and works as a condition without arrays."
+   },
+   {
+    "ar": "AGGREGATE بيحسب ويتجاهل الأخطاء أو الصفوف المخفية حسب الاختيار.",
+    "en": "AGGREGATE calculates while ignoring errors or hidden rows, by the option you pick."
+   },
+   {
+    "ar": "SEQUENCE بيولّد سلسلة أرقام في نطاق، زي SEQUENCE(10).",
+    "en": "SEQUENCE generates a run of numbers in a range, as in SEQUENCE(10)."
+   },
+   {
+    "ar": "UNIQUE بيشيل التكرار ويرجّع القيم الفريدة.",
+    "en": "UNIQUE drops duplicates and returns the distinct values."
+   },
+   {
+    "ar": "SORT وSORTBY بيرتبوا نطاق أو نتيجة معادلة.",
+    "en": "SORT and SORTBY order a range or a formula's result."
+   },
+   {
+    "ar": "FILTER بيرجّع الصفوف اللي تحقق شرط، زي FILTER(A2:B9,B2:B9>100).",
+    "en": "FILTER returns the rows that meet a condition, as in FILTER(A2:B9,B2:B9>100)."
+   },
+   {
+    "ar": "LET بيدي اسم لقيمة جوه المعادلة عشان متكررهاش.",
+    "en": "LET names a value inside a formula so you do not repeat it."
+   },
+   {
+    "ar": "LAMBDA بيخليك تعمل دالة خاصة بيك من غير ماكرو.",
+    "en": "LAMBDA lets you make your own function without a macro."
+   },
+   {
+    "ar": "(تقييم المعادلة) بيوريك كل خطوة في المعادلة الطويلة.",
+    "en": "Evaluate Formula shows every step of a long formula."
+   },
+   {
+    "ar": "F4 جوه المعادلة بيلف بين أنواع المرجع، وده أسرع من كتابة $ بإيدك.",
+    "en": "F4 inside a formula cycles the reference type, faster than typing $ by hand."
+   },
+   {
+    "ar": "المعادلة بتقدر تشاور على خلية في شيت تاني بـ ='اسم الشيت'!A1.",
+    "en": "A formula can reach another sheet with ='Sheet name'!A1."
+   },
+   {
+    "ar": "(تسمية النطاق) بتحول A1:A100 لاسم زي Sales وتخلي المعادلة مفهومة.",
+    "en": "Naming a range turns A1:A100 into something like Sales and makes formulas readable."
+   },
+   {
+    "ar": "(مدير الأسماء) بيوريك كل الأسماء، ولو اسم اتكرر Excel بيعترض.",
+    "en": "Name Manager lists every name, and Excel refuses a duplicate."
+   },
+   {
+    "ar": "(تدقيق المعادلات) بيرسم أسهم من الخلية للخلايا اللي بتغذيها.",
+    "en": "Trace Precedents draws arrows from a cell to the cells that feed it."
+   },
+   {
+    "ar": "(إظهار المعادلات) بـ Ctrl+` مفيد للمراجعة قبل التسليم.",
+    "en": "Show Formulas with Ctrl+` is useful for a review before handover."
+   },
+   {
+    "ar": "(نافذة مراقبة) بتتابع قيمة خلية وانت شغال في مكان تاني.",
+    "en": "The Watch Window follows a cell's value while you work elsewhere."
+   },
+   {
+    "ar": "(تجميد الأجزاء) بيثبت الصفوف والأعمدة اللي فوق وشمال المؤشر.",
+    "en": "Freeze Panes keeps the rows above and columns left of the cursor in view."
+   },
+   {
+    "ar": "(تنسيق شرطي) ثم (أشرطة البيانات) بيوري الأرقام كأشرطة جوه الخلية.",
+    "en": "Conditional Formatting then Data Bars draws the number as a bar inside the cell."
+   },
+   {
+    "ar": "(قواعد تمييز الخلايا) بتميز الأرقام الكبيرة أو الصغيرة بلون.",
+    "en": "Highlight Cell Rules colour the large or small numbers."
+   },
+   {
+    "ar": "(مقياس الألوان) بيتدرج من لون للون حسب القيمة.",
+    "en": "Color Scales grade from one colour to another by value."
+   },
+   {
+    "ar": "(مسح القواعد) بيمسح التنسيق الشرطي من النطاق المحدد بس.",
+    "en": "Clear Rules removes conditional formatting from the selection only."
+   },
+   {
+    "ar": "(الجدول المحوري) ثم (حقل القيم) بيسمح بالجمع أو المتوسط أو العد.",
+    "en": "In a pivot table, Value Field Settings switch between sum, average and count."
+   },
+   {
+    "ar": "(تجميع التواريخ) في المحوري بيجمع بالشهر أو الربع بدل اليوم.",
+    "en": "Grouping dates in a pivot table groups by month or quarter instead of day."
+   },
+   {
+    "ar": "(شريحة) في المحوري بتخلي الفلتر أزرار جاهزة.",
+    "en": "A slicer in a pivot table turns filtering into buttons."
+   },
+   {
+    "ar": "(تحديث) بـ Alt+F5 بعد أي تغيير في البيانات، وإلا الأرقام قديمة.",
+    "en": "Refresh with Alt+F5 after the data changes, or the numbers are stale."
+   },
+   {
+    "ar": "(رسم بياني) ثم (تغيير نوع الرسم) بيختار الأفضل: خط للزمن وأعمدة للمقارنة.",
+    "en": "Change Chart Type picks what fits: a line for time, columns for comparison."
+   },
+   {
+    "ar": "(محور ثانوي) بيفيد لما القيم مختلفة في الحجم جداً.",
+    "en": "A secondary axis helps when the values differ hugely in size."
+   },
+   {
+    "ar": "(خط الاتجاه) بيوري الاتجاه العام، و(معادلة) بتطلع المعادلة على الرسم.",
+    "en": "A trendline shows the direction, and Display Equation puts the formula on the chart."
+   },
+   {
+    "ar": "(رسم مصغر) في خلية واحدة بيوري اتجاه الأرقام في سطر.",
+    "en": "A sparkline in a single cell shows the trend across a row."
+   },
+   {
+    "ar": "(طباعة) ثم (تكرار العناوين) بيخلي العنوان يطلع في كل صفحة.",
+    "en": "Print Titles repeats the header row on every printed page."
+   },
+   {
+    "ar": "(تحجيم) ثم (ملاءمة كل الأعمدة في صفحة) بيمنع تقسيم الجدول.",
+    "en": "Fit All Columns on One Page stops a table being split across pages."
+   },
+   {
+    "ar": "(تصدير) ثم (PDF) بيثبت الشكل زي ما هو.",
+    "en": "Export to PDF fixes the layout as it stands."
+   },
+   {
+    "ar": "(حماية الورقة) بتمنع التعديل مع السماح بالفرز والفلتر لو اخترت.",
+    "en": "Protect Sheet blocks edits and can still allow sorting and filtering if you tick them."
+   },
+   {
+    "ar": "(قفل الخلايا) ثم (حماية الورقة) هو اللي بيمنع التعديل فعلاً.",
+    "en": "Locked cells plus Protect Sheet is what stops edits; the lock alone does nothing."
+   },
+   {
+    "ar": "(إخفاء المعادلات) في (حماية) بيمنع حد يشوف المعادلة.",
+    "en": "Hide Formulas under Protection stops anyone reading the formula."
+   },
+   {
+    "ar": "(التحقق من البيانات) ثم (قائمة) بيمنع كتابة اسم غلط في عمود.",
+    "en": "Data Validation then List stops a wrong name being typed into a column."
+   },
+   {
+    "ar": "(تجميع) ثم (إجمالي فرعي) بيعمل مجموع لكل مجموعة ويسيب التفاصيل.",
+    "en": "Subtotal totals each group and leaves the detail rows."
+   },
+   {
+    "ar": "(إزالة التكرارات) بتسيب أول ظهور وتحذف الباقي، فخد نسخة الأول.",
+    "en": "Remove Duplicates keeps the first appearance and deletes the rest, so keep a copy first."
+   },
+   {
+    "ar": "(نص إلى أعمدة) بيفصل الاسم الكامل لاسمين لو فيه مسافة.",
+    "en": "Text to Columns splits a full name into two at the space."
+   },
+   {
+    "ar": "(الخلايا الفارغة) في المحوري بتظهر كـ (فارغ)، و(الخيارات) بتسميها.",
+    "en": "Blank cells show as (blank) in a pivot table, and Options lets you name them."
+   },
+   {
+    "ar": "(الفلاتر) بتتخزن مع الجدول، فلو مشارك الملف حد تاني بيشوفها.",
+    "en": "Filters are saved with the file, so anyone opening it sees them."
+   },
+   {
+    "ar": "(الماكرو) بيتخزن في ملف xlsm، والملف xlsx بيمسحه.",
+    "en": "A macro lives in an xlsm file; saving as xlsx removes it."
+   },
+   {
+    "ar": "(تسجيل ماكرو) من (عرض) ثم (وحدات الماكرو) بيسجل خطواتك مرة واحدة.",
+    "en": "Record Macro on the View tab records your steps once."
+   },
+   {
+    "ar": "(Power Query) في (بيانات) بيسحب من ملف أو موقع ويحدّث بضغطة.",
+    "en": "Power Query on the Data tab pulls from a file or a site and refreshes in one click."
+   },
+   {
+    "ar": "(استيراد CSV) عن طريق (بيانات) ثم (من نص/CSV) بيخليك تحدد الفاصل.",
+    "en": "Import a CSV through Data then From Text/CSV, which lets you set the separator."
+   },
+   {
+    "ar": "(الفاصلة) في CSV ممكن تكون فاصلة منقوطة حسب إعداد الجهاز.",
+    "en": "A CSV separator may be a semicolon depending on the machine's settings."
+   },
+   {
+    "ar": "(الأرقام العربية) ممكن تتقرا كنص لو الجهاز بإعداد مختلف، و VALUE بيحلها.",
+    "en": "Arabic-Indic digits can arrive as text on a differently configured machine; VALUE fixes it."
+   },
+   {
+    "ar": "(حماية الملف) بكلمة سر من (ملف) ثم (معلومات) بتمنع الفتح.",
+    "en": "Password protection from File then Info stops the file opening."
+   },
+   {
+    "ar": "(المشاركة) في OneDrive بتخلي كذا واحد يشتغل في نفس الوقت.",
+    "en": "Co-authoring in OneDrive lets several people work at once."
+   },
+   {
+    "ar": "(نسخة احتياطية) قبل أي ترتيب كبير: نسخة الملف أسرع من التراجع.",
+    "en": "Before a big sort, copy the file: a copy is faster than undo."
+   },
+   {
+    "ar": "(تراجع) مش بينفع بعد إغلاق الملف، فالحفظ المتكرر هو الحماية الحقيقية.",
+    "en": "Undo does not survive closing the file, so saving often is the real protection."
+   }
+  ],
+  "work": [
+   {
+    "ar": "(الجدول) بيتحول لجدول محوري بضغطة من (إدراج) ثم (الجدول المحوري).",
+    "en": "A range becomes a pivot table from Insert then PivotTable."
+   },
+   {
+    "ar": "(الجدول المحوري) بيحتاج عناوين أعمدة واضحة عشان الحقول تظهر بأسمائها.",
+    "en": "A pivot table needs clear column headers so the fields show with their names."
+   },
+   {
+    "ar": "(مناطق) في المحوري بتخلي التخطيط يتغير بالسحب بين المناطق.",
+    "en": "Areas in a pivot table let the layout change by dragging between them."
+   },
+   {
+    "ar": "(تخطيط التقرير) في المحوري بيخلي الحقول تبان فوق بعض زي التقرير.",
+    "en": "Report Layout stacks the fields like a report."
+   },
+   {
+    "ar": "(إظهار العناصر بدون بيانات) بيفيد في مراجعة الفئات الفاضية.",
+    "en": "Show Items With No Data helps when reviewing empty categories."
+   },
+   {
+    "ar": "(تجميع) في المحوري بيجمع الأرقام لفئات، زي الشهور لفصول.",
+    "en": "Grouping in a pivot table rolls numbers up into categories, such as months into quarters."
+   },
+   {
+    "ar": "(حقل محسوب) في المحوري بيعمل حساب من الحقول الموجودة.",
+    "en": "A calculated field makes a new measure from existing fields."
+   },
+   {
+    "ar": "(عنصر محسوب) بيحسب على مستوى العناصر جوه حقل واحد.",
+    "en": "A calculated item works within the items of one field."
+   },
+   {
+    "ar": "(تحديث عند الفتح) في خيارات المحوري بيمنع الأرقام القديمة.",
+    "en": "Refresh on open in pivot options stops stale numbers."
+   },
+   {
+    "ar": "(الجدول المحوري) مش بياخد تنسيق الخلايا الأصلي، وبيتنسق من (تصميم).",
+    "en": "A pivot table does not inherit the source formatting; style it from Design."
+   },
+   {
+    "ar": "(مخطط محوري) بيتحدث مع المحوري لما تحدّثه.",
+    "en": "A pivot chart updates when the pivot table refreshes."
+   },
+   {
+    "ar": "(نسخ المحوري كقيم) بيمنع حد من تحديثه بالغلط.",
+    "en": "Copying a pivot table as values stops anyone refreshing it by accident."
+   },
+   {
+    "ar": "(تصفية المحوري) بأكتر من حقل بتضيّق النتيجة.",
+    "en": "Filtering a pivot table on several fields narrows the result."
+   },
+   {
+    "ar": "(الشرائح) و(الجدول الزمني) بيتحطوا من (تحليل المحوري).",
+    "en": "Slicers and Timelines are added from PivotTable Analyze."
+   },
+   {
+    "ar": "(الفرز) في المحوري من سهم الحقل، وممكن بالمجموع مش بالاسم.",
+    "en": "Sorting in a pivot table is from the field arrow, by total as well as by name."
+   },
+   {
+    "ar": "(الفلاتر) في المحوري بتتشال من (تحليل) ثم (مسح الفلاتر).",
+    "en": "Clear Filters in PivotTable Analyze removes every filter."
+   },
+   {
+    "ar": "(الجدول المحوري) بيشتغل أسرع لو المصدر جدول مش نطاق عادي.",
+    "en": "A pivot table works better on a table than on a plain range."
+   },
+   {
+    "ar": "(إضافة عمود) في المصدر بيحتاج تحديث المصدر في المحوري.",
+    "en": "A new column in the source needs the pivot's data source refreshed."
+   },
+   {
+    "ar": "(الخلايا الفارغة) في المحوري بتتعامل معاها بـ (خيارات) ثم (تخطيط وشكل).",
+    "en": "Blank cells in a pivot table are handled in Options then Layout and Format."
+   },
+   {
+    "ar": "(التنسيق الشرطي) بيشتغل على المحوري زي أي نطاق.",
+    "en": "Conditional formatting works on a pivot table like any range."
+   },
+   {
+    "ar": "(الرسم البياني) بيتظبط من (تصميم الرسم) و(تنسيق الرسم).",
+    "en": "A chart is styled from Chart Design and Format Chart."
+   },
+   {
+    "ar": "(إضافة عنوان) للرسم من (إضافة عنصر رسم) ثم (عنوان).",
+    "en": "Add a chart title from Chart Elements then Title."
+   },
+   {
+    "ar": "(تسميات البيانات) بتبان فوق الأعمدة، وممكن تتظبط بالخط والحجم.",
+    "en": "Data labels sit above the columns and can be set in font and size."
+   },
+   {
+    "ar": "(محور) بيتظبط من (تنسيق المحور) وبيتغير الحد الأدنى والأقصى.",
+    "en": "An axis is set in Format Axis, where the minimum and maximum change."
+   },
+   {
+    "ar": "(شبكة) الرسم بتتشال من (إضافة عنصر رسم) ثم (خطوط الشبكة).",
+    "en": "Gridlines are removed from Chart Elements."
+   },
+   {
+    "ar": "(نوع الرسم) الدائري للمقارنة بنسبة، والأعمدة للمقارنة بالقيمة.",
+    "en": "A pie suits shares, columns suit comparison by value."
+   },
+   {
+    "ar": "(رسم دائري) بأكتر من ست شرائح بيبقى مش مقروء، استخدم أعمدة.",
+    "en": "A pie with more than six slices stops being readable; use columns."
+   },
+   {
+    "ar": "(الرسم) بيتحفظ كصورة من (حفظ كصورة) بعد ما تحدد الرسم.",
+    "en": "A chart is saved as a picture with Save as Picture."
+   },
+   {
+    "ar": "(رسم مصغر) في خلية واحدة من (إدراج) ثم (رسم مصغر).",
+    "en": "A sparkline goes in one cell from Insert then Sparklines."
+   },
+   {
+    "ar": "(خريطة) من (إدراج) ثم (خرائط) لو البيانات فيها دول أو مدن.",
+    "en": "A map comes from Insert then Maps when the data holds countries or cities."
+   },
+   {
+    "ar": "(الأشكال) في Excel بتتظبط من (تنسيق الشكل) زي أي برنامج.",
+    "en": "Shapes in Excel are styled from Shape Format like anywhere else."
+   },
+   {
+    "ar": "(مربع نص) بيغطي على الأرقام، فخليه بعيد عن الجدول.",
+    "en": "A text box covers the numbers, so keep it away from the table."
+   },
+   {
+    "ar": "(التجميد) بيتطبق على الشيت الحالي بس، وكل شيت بيتظبط لوحده.",
+    "en": "Freezing applies to the current sheet only; each sheet is set separately."
+   },
+   {
+    "ar": "(إخفاء الشيت) من (الشيت) ثم (إخفاء)، وإظهاره من (إظهار).",
+    "en": "Hide a sheet from the Sheet menu, and unhide it from Unhide."
+   },
+   {
+    "ar": "(حماية الشيت) بكلمة سر بتمنع التعديل، و(حماية المصنف) بتمنع إضافة شيتات.",
+    "en": "Protect Sheet with a password blocks edits; Protect Workbook blocks adding sheets."
+   },
+   {
+    "ar": "(حماية المصنف) من (مراجعة) ثم (حماية المصنف).",
+    "en": "Protect Workbook is on the Review tab."
+   },
+   {
+    "ar": "(الخلية المقفولة) بتتقفل افتراضياً، وفك القفل من (تنسيق الخلايا) ثم (حماية).",
+    "en": "Cells are locked by default; unlock from Format Cells then Protection."
+   },
+   {
+    "ar": "(إخفاء الصيغ) مع حماية الورقة بيمنع حد يشوف المعادلة.",
+    "en": "Hiding formulas with sheet protection stops anyone reading them."
+   },
+   {
+    "ar": "(التحقق من البيانات) بيمنع الأرقام اللي برة النطاق، زي الرواتب السالبة.",
+    "en": "Data Validation blocks numbers outside a range, such as negative salaries."
+   },
+   {
+    "ar": "(رسالة الإدخال) في التحقق بتشرح المطلوب قبل الكتابة.",
+    "en": "An input message in validation explains what is wanted before typing."
+   },
+   {
+    "ar": "(تنبيه الخطأ) في التحقق بيحدد لو المنع صارم أو تحذير بس.",
+    "en": "The error alert in validation decides whether the block is strict or only a warning."
+   },
+   {
+    "ar": "(التنسيق الشرطي) بـ (معادلة) بيميز صف كامل بشرط في خلية واحدة.",
+    "en": "A formula rule can highlight a whole row from a condition in one cell."
+   },
+   {
+    "ar": "(المراجع النسبية) في التنسيق الشرطي بتتظبط لو التنسيق على صفوف كتير.",
+    "en": "Relative references in conditional formatting need care when applied to many rows."
+   },
+   {
+    "ar": "(قواعد التنسيق) بتتظبط من (إدارة القواعد) بالترتيب.",
+    "en": "Rules are ordered in Manage Rules."
+   },
+   {
+    "ar": "(أيقونات التنسيق) بتوري الحالة بأيقونة بدل لون.",
+    "en": "Icon sets show status with an icon instead of a colour."
+   },
+   {
+    "ar": "(طباعة منطقة) بتتظبط من (تخطيط الصفحة) ثم (منطقة الطباعة).",
+    "en": "Print Area is set on Page Layout."
+   },
+   {
+    "ar": "(فواصل الصفحات) بتتظبط من (تخطيط الصفحة) ثم (فواصل).",
+    "en": "Page breaks are set on Page Layout then Breaks."
+   },
+   {
+    "ar": "(العناوين) في الطباعة بتتكرر من (تخطيط الصفحة) ثم (طباعة العناوين).",
+    "en": "Print Titles repeats the headers, from Page Layout."
+   },
+   {
+    "ar": "(الترويسة) في الطباعة من (تخطيط الصفحة) ثم (طباعة العناوين) ثم (ترويسة/تذييل).",
+    "en": "The printed header comes from Page Layout then Print Titles."
+   },
+   {
+    "ar": "(المقياس) بيصغّر الطباعة عشان الجدول يدخل في صفحة.",
+    "en": "Scale shrinks the print so the table fits a page."
+   },
+   {
+    "ar": "(توسيط أفقي) في إعداد الصفحة بيمنع الجدول من إنه يبقى في جنب.",
+    "en": "Centre horizontally in Page Setup stops the table sitting to one side."
+   },
+   {
+    "ar": "(الحماية) من الطباعة بتتفعل من (إعداد الصفحة) ثم (ورقة).",
+    "en": "Print options are on Page Setup then Sheet."
+   },
+   {
+    "ar": "(الارتباط) بين الملفات بيتكسر لو الملف التاني اتنقل، وده سبب شائع للأرقام الغلط.",
+    "en": "Links between files break when the other file moves, a common cause of wrong numbers."
+   },
+   {
+    "ar": "(تحديث الارتباطات) بيتسأل عند الفتح، ولو قلت لا الأرقام تفضل قديمة.",
+    "en": "Excel asks about updating links on open; saying no leaves the numbers stale."
+   },
+   {
+    "ar": "(المصنف المشترك) بيسمح بكذا واحد، بس بيقلل الميزات.",
+    "en": "A shared workbook allows several editors but removes features."
+   },
+   {
+    "ar": "(التعاون) في OneDrive أفضل من المشاركة القديمة.",
+    "en": "Co-authoring in OneDrive is better than the old shared workbook."
+   },
+   {
+    "ar": "(مراجعة التغييرات) في OneDrive بتبان بالاسم والوقت.",
+    "en": "Changes in OneDrive show with the name and the time."
+   },
+   {
+    "ar": "(التعليقات) في Excel بتتحول لملاحظات، و(المحادثات) بتبقى في الخيط.",
+    "en": "Comments became notes in Excel, and threads hold the discussion."
+   },
+   {
+    "ar": "(التعليق) على خلية معينة بيفيد في المراجعة قبل التسليم.",
+    "en": "A comment on a cell is useful when reviewing before handover."
+   },
+   {
+    "ar": "(التحقق من الصيغ) بـ (تقييم المعادلة) بيمشي خطوة خطوة.",
+    "en": "Evaluate Formula walks a formula step by step."
+   },
+   {
+    "ar": "(الأخطاء) بتبان بمثلث أخضر، و(خيارات الأخطاء) بتشرحها.",
+    "en": "Errors show as a green triangle, and the options explain them."
+   },
+   {
+    "ar": "(تجاهل الخطأ) ممكن، بس الأفضل تفهمه الأول.",
+    "en": "Ignoring an error is possible, but understanding it comes first."
+   },
+   {
+    "ar": "(تحويل الأرقام) من نص لرقم بـ VALUE أو بـ (نص إلى أعمدة).",
+    "en": "Text numbers become real numbers with VALUE or Text to Columns."
+   },
+   {
+    "ar": "(الفواصل العشرية) بتتظبط من إعدادات النظام مش من Excel.",
+    "en": "Decimal separators come from the system settings, not from Excel."
+   },
+   {
+    "ar": "(التاريخ) بيتحول لرقم لو الخلية نص، والفرق بيبان غلط في الحساب.",
+    "en": "A date stored as text behaves like text, and date arithmetic goes wrong."
+   },
+   {
+    "ar": "(المدة) بين تاريخين بتتحسب بطرح بسيط لو الاتنين تاريخ حقيقي.",
+    "en": "The gap between two dates is a plain subtraction when both are real dates."
+   },
+   {
+    "ar": "(ساعات العمل) بيتحسب بـ (NETWORKDAYS) و(ساعات) في عمود تاني.",
+    "en": "Working hours use NETWORKDAYS plus an hours column."
+   },
+   {
+    "ar": "(الراتب) والخصومات بيتحسبوا بمعادلات مش بإدخال يدوي.",
+    "en": "Salary and deductions belong in formulas, not typed by hand."
+   },
+   {
+    "ar": "(الفواتير) بترقيم تلقائي بـ ROW أو بـ SEQUENCE.",
+    "en": "Invoices number themselves with ROW or SEQUENCE."
+   },
+   {
+    "ar": "(كشف الحساب) بيتعمل من جدول محوري على الحركات.",
+    "en": "A statement comes from a pivot table over the transactions."
+   },
+   {
+    "ar": "(المخزون) بيحتاج عمود للوارد وعمود للمنصرف وعمود للرصيد بمعادلة.",
+    "en": "Stock needs an in column, an out column, and a balance column with a formula."
+   },
+   {
+    "ar": "(الرصيد) بيتحسب بجمع تراكمي: =SUM($D$2:D2).",
+    "en": "A running balance is a growing sum: =SUM($D$2:D2)."
+   },
+   {
+    "ar": "(البحث عن تكرار) بـ COUNTIF أكبر من 1.",
+    "en": "Finding duplicates uses COUNTIF greater than 1."
+   },
+   {
+    "ar": "(دمج بيانات من ملفين) بـ VLOOKUP أو XLOOKUP على عمود مشترك.",
+    "en": "Merging two files uses VLOOKUP or XLOOKUP on a shared column."
+   },
+   {
+    "ar": "(تنظيف المسافات) بـ TRIM قبل أي بحث، وده أهم خطوة في الدمج.",
+    "en": "TRIM before any lookup, and it is the most important step in merging."
+   },
+   {
+    "ar": "(الأسماء) بتتكتب بصيغة واحدة قبل البحث، وإلا مش هتلاقي حاجة.",
+    "en": "Names must be written one way before a lookup, or nothing matches."
+   },
+   {
+    "ar": "(الأرقام) اللي فيها مسافات أو شرطات بتحتاج تنظيف بـ SUBSTITUTE.",
+    "en": "Numbers with spaces or dashes need SUBSTITUTE to clean them."
+   },
+   {
+    "ar": "(التقسيم) لاسمين بـ (نص إلى أعمدة) أو بـ LEFT وFIND.",
+    "en": "Splitting a name uses Text to Columns or LEFT with FIND."
+   },
+   {
+    "ar": "(الدمج) للاسم الأول والأخير بـ & مع مسافة.",
+    "en": "Joining first and last names uses & with a space."
+   },
+   {
+    "ar": "(الحروف الكبيرة) بتوحّد الأسماء بـ UPPER قبل المقارنة.",
+    "en": "UPPER normalises names before a comparison."
+   },
+   {
+    "ar": "(الفرز) بيفصل الأرقام عن النصوص، والنصوص بتترتب أبجدياً.",
+    "en": "Sorting separates numbers from text, and text sorts alphabetically."
+   },
+   {
+    "ar": "(الفرز المخصص) بترتيب أيام الأسبوع من (فرز) ثم (مخصص).",
+    "en": "Custom sort orders the weekdays, from Sort then Custom List."
+   },
+   {
+    "ar": "(الفرز) بيلغي الدمج لو الخلايا مدمجة، وده سبب شائع للفشل.",
+    "en": "Sorting fails on merged cells, a common reason it goes wrong."
+   },
+   {
+    "ar": "(الفلتر) بيشتغل على عمود واحد أو أكتر بـ (تصفية متقدمة).",
+    "en": "Filtering works on one column, or several with Advanced Filter."
+   },
+   {
+    "ar": "(تصفية متقدمة) بتحتاج نطاق معايير فوق البيانات.",
+    "en": "Advanced Filter needs a criteria range above the data."
+   },
+   {
+    "ar": "(نسخ النتيجة) من التصفية المتقدمة بيتحط في مكان تاني.",
+    "en": "Advanced Filter can copy the result somewhere else."
+   },
+   {
+    "ar": "(البيانات) اللي فيها صفوف فاضية بتقطع الفرز والفلتر، فنضّفها الأول.",
+    "en": "Blank rows inside data break sorting and filtering; clear them first."
+   },
+   {
+    "ar": "(الصف الإجمالي) في الجدول بيتحسب لوحده من (تصميم الجدول).",
+    "en": "A table's Total Row calculates on its own from Table Design."
+   },
+   {
+    "ar": "(مراجع الجدول) بتتكتب بالاسم: =SUM(Sales[Amount]).",
+    "en": "Table references are written by name: =SUM(Sales[Amount])."
+   },
+   {
+    "ar": "(الأعمدة المحسوبة) في الجدول بتتكرر تلقائي في كل صف.",
+    "en": "A calculated column in a table fills every row automatically."
+   },
+   {
+    "ar": "(توسيع الجدول) بيحصل لوحده لما تكتب في الصف اللي بعده.",
+    "en": "A table grows by itself when you type in the row below it."
+   },
+   {
+    "ar": "(الجدول) بياخد اسم من (تصميم الجدول) وده بيخلي المعادلات أوضح.",
+    "en": "A table takes a name from Table Design, which makes formulas clearer."
+   },
+   {
+    "ar": "(الفرز داخل الجدول) بيفضل جوه حدود الجدول.",
+    "en": "Sorting inside a table stays within the table."
+   },
+   {
+    "ar": "(تجميد) الجدول مع الفلتر بيخلي الشغل أسرع على البيانات الطويلة.",
+    "en": "A table with a filter and a frozen header is faster work on long data."
+   },
+   {
+    "ar": "(النسخ من الويب) بيلزق تنسيق غريب، و(لصق كنص) أنضف.",
+    "en": "Copying from the web brings odd formatting; paste as text is cleaner."
+   },
+   {
+    "ar": "(الصور) في الشيت بتكبر الملف، والضغط بيحل جزء منها.",
+    "en": "Pictures grow the file, and compressing helps a little."
+   },
+   {
+    "ar": "(الرسوم) الكتير بتقلل سرعة الملف، والرسم الواحد أوضح من عشرة.",
+    "en": "Many charts slow a workbook; one chart is clearer than ten."
+   },
+   {
+    "ar": "(المعادلات الطويلة) بتتقسم لخطوات في أعمدة مساعدة، وده أسهل في المراجعة.",
+    "en": "Long formulas split into steps in helper columns, which are easier to review."
+   },
+   {
+    "ar": "(الأعمدة المساعدة) بتتشال بعد التأكد إن النتيجة صح.",
+    "en": "Helper columns are removed once the result is verified."
+   },
+   {
+    "ar": "(التوثيق) بصف في الأول يشرح كل عمود، وده أهم من التنسيق.",
+    "en": "A header row explaining each column matters more than the formatting."
+   },
+   {
+    "ar": "(النسخة) النهائية بتتحفظ باسم فيه التاريخ، وده بيحمي من التعديل الغلط.",
+    "en": "The final copy is saved with the date in its name, which protects against wrong edits."
+   }
+  ],
+  "practice": [
+   {
+    "ar": "(الرصيد التراكمي) بمعادلة =SUM($E$2:E2) وبيزيد مع كل صف.",
+    "en": "A running balance uses =SUM($E$2:E2) and grows row by row."
+   },
+   {
+    "ar": "(الميزانية) بتتقسم لبنود وأرقام فعلية وفرق بمعادلة.",
+    "en": "A budget splits into lines, actuals and a difference formula."
+   },
+   {
+    "ar": "(الفرق) بمعادلة =B2-C2 وبيتلون بالأحمر لو سالب.",
+    "en": "The difference is =B2-C2, coloured red when negative."
+   },
+   {
+    "ar": "(النسبة) بمعادلة =B2/$B$10 وبتتنسق كنسبة مئوية.",
+    "en": "A share is =B2/$B$10, formatted as a percentage."
+   },
+   {
+    "ar": "(الحصة) من الإجمالي محتاجة مرجع مطلق عشان السحب.",
+    "en": "A share of the total needs an absolute reference to drag correctly."
+   },
+   {
+    "ar": "(المتوسط) بيتحسب بـ AVERAGE وبيتجاهل الخلايا الفاضية.",
+    "en": "The mean comes from AVERAGE and ignores empty cells."
+   },
+   {
+    "ar": "(الوسيط) بـ MEDIAN وبيقلل تأثير الأرقام الشاذة.",
+    "en": "MEDIAN reduces the pull of outliers."
+   },
+   {
+    "ar": "(الانحراف) بـ STDEV.P للبيانات الكاملة وSTDEV.S للعينة.",
+    "en": "STDEV.P suits a full set and STDEV.S a sample."
+   },
+   {
+    "ar": "(الترتيب) بـ RANK أو RANK.EQ لترتيب رقم بين مجموعة.",
+    "en": "RANK or RANK.EQ orders a number within a set."
+   },
+   {
+    "ar": "(النسبة المئوية للترتيب) بـ PERCENTRANK بتوري موقع الرقم.",
+    "en": "PERCENTRANK shows where a number sits in the set."
+   },
+   {
+    "ar": "(الربع) بـ QUARTILE لتقسيم البيانات لأربعة.",
+    "en": "QUARTILE splits the data into four parts."
+   },
+   {
+    "ar": "(التوقع) بـ FORECAST.LINEAR بيحسب قيمة متوقعة من اتجاه.",
+    "en": "FORECAST.LINEAR estimates a value from a trend."
+   },
+   {
+    "ar": "(البحث عن أقرب قيمة) بـ INDEX وMATCH مع 1 أو -1.",
+    "en": "The nearest value uses INDEX and MATCH with 1 or -1."
+   },
+   {
+    "ar": "(البحث الجزئي) بـ MATCH مع * بيلاقي أول تطابق جزئي.",
+    "en": "A partial match uses MATCH with a wildcard."
+   },
+   {
+    "ar": "(VLOOKUP) بيرجع أول تطابق بس، ولو فيه تكرار هياخد الأول.",
+    "en": "VLOOKUP returns the first match only."
+   },
+   {
+    "ar": "(XLOOKUP) بيرجع آخر تطابق لو ظبطت (من الآخر).",
+    "en": "XLOOKUP can return the last match when set to search from the end."
+   },
+   {
+    "ar": "(IF) المتداخلة بتبقى صعبة القراءة، وIFS بيحلها.",
+    "en": "Nested IFs get hard to read, and IFS fixes that."
+   },
+   {
+    "ar": "(SWITCH) أنضف من IF المتداخلة لما تقارن قيمة واحدة.",
+    "en": "SWITCH reads cleaner than nested IFs when comparing one value."
+   },
+   {
+    "ar": "(LET) بيخلي المعادلة أقصر وأسرع.",
+    "en": "LET makes a formula shorter and faster."
+   },
+   {
+    "ar": "(LAMBDA) بيعمل دالة باسم، وبتتحفظ في مدير الأسماء.",
+    "en": "LAMBDA makes a named function you save in Name Manager."
+   },
+   {
+    "ar": "(المصفوفة الديناميكية) بترجع نطاق وبيتمدد لوحده.",
+    "en": "A dynamic array returns a range that spills on its own."
+   },
+   {
+    "ar": "(#) بعد مرجع المصفوفة بيشاور على النتيجة كلها.",
+    "en": "The # after a spill reference points at the whole result."
+   },
+   {
+    "ar": "(الخلية الممتدة) لو فيه حاجة في طريقها بتطلع #SPILL!.",
+    "en": "#SPILL! appears when something blocks the spilled range."
+   },
+   {
+    "ar": "(التحقق) من الأخطاء بـ ISERROR قبل ما تعمل حسابات.",
+    "en": "Check for errors with ISERROR before calculating."
+   },
+   {
+    "ar": "(IFERROR) بيغطي كل الأخطاء، وIFNA بيغطي #N/A بس.",
+    "en": "IFERROR covers every error; IFNA covers only #N/A."
+   },
+   {
+    "ar": "(الصيغة النصية) بتتحول برقم بـ VALUE أو بضربها في 1.",
+    "en": "Text numbers convert with VALUE or by multiplying by 1."
+   },
+   {
+    "ar": "(المسافات) الزيادة بتتشال بـ TRIM، والمشاهد غير المرئية بـ CLEAN.",
+    "en": "TRIM removes extra spaces, and CLEAN removes non-printing characters."
+   },
+   {
+    "ar": "(الرموز) غير المرئية زي ALT+160 بتظهر كمسافة عادية، وCLEAN بيشيلها.",
+    "en": "Invisible characters like ALT+160 look like spaces and CLEAN removes them."
+   },
+   {
+    "ar": "(التاريخ) ممكن يكون نص، وISNUMBER بتكشفه.",
+    "en": "A date may be text, and ISNUMBER reveals it."
+   },
+   {
+    "ar": "(الوقت) بيتحسب ككسر من اليوم، و24 ساعة = 1.",
+    "en": "Time is a fraction of a day, and 24 hours equals 1."
+   },
+   {
+    "ar": "(الوقت اللي بيعدي) أكتر من 24 ساعة بيتنسق بـ [h]:mm.",
+    "en": "Elapsed time over 24 hours needs the [h]:mm format."
+   },
+   {
+    "ar": "(أيام العمل) بتتحسب بـ NETWORKDAYS مع قائمة العطلات.",
+    "en": "Working days use NETWORKDAYS with a list of holidays."
+   },
+   {
+    "ar": "(العطلات) بتتحط في نطاق وبتتضاف للمعادلة.",
+    "en": "Holidays go in a range and are added to the formula."
+   },
+   {
+    "ar": "(الأعمار) بتتحسب بـ DATEDIF بالسنين أو الشهور.",
+    "en": "Ages come from DATEDIF in years or months."
+   },
+   {
+    "ar": "(الاستحقاق) بيتحسب بـ EDATE لإضافة شهور.",
+    "en": "A due date uses EDATE to add months."
+   },
+   {
+    "ar": "(آخر يوم في الشهر) بـ EOMONTH ومفيد في الفواتير.",
+    "en": "EOMONTH gives the month end, useful on invoices."
+   },
+   {
+    "ar": "(التقريب لأقرب 5) بـ MROUND.",
+    "en": "MROUND rounds to the nearest five."
+   },
+   {
+    "ar": "(التقريب لأسفل) بـ FLOOR، ولأعلى بـ CEILING.",
+    "en": "FLOOR rounds down and CEILING rounds up."
+   },
+   {
+    "ar": "(الأرقام العشوائية) بـ RANDBETWEEN للاختيار العشوائي.",
+    "en": "RANDBETWEEN gives random numbers."
+   },
+   {
+    "ar": "(الترقيم العشوائي) بيثبت بـ (لصق قيم) بعد التوليد.",
+    "en": "Random numbers freeze when pasted as values."
+   },
+   {
+    "ar": "(الفرز العشوائي) بـ RAND في عمود مساعد ثم فرز.",
+    "en": "A random order uses RAND in a helper column, then sort."
+   },
+   {
+    "ar": "(الاختيار العشوائي) من قائمة بـ INDEX وRANDBETWEEN.",
+    "en": "A random pick from a list uses INDEX and RANDBETWEEN."
+   },
+   {
+    "ar": "(المطابقة التقريبية) في VLOOKUP بتحتاج ترتيب تصاعدي.",
+    "en": "Approximate match in VLOOKUP needs ascending order."
+   },
+   {
+    "ar": "(نطاق البحث) لازم يكون في أقصى الشمال لـ VLOOKUP.",
+    "en": "VLOOKUP's search range must be the leftmost column."
+   },
+   {
+    "ar": "(المرجع) لو غلط بيطلع #REF! وده معناه خلية اتشالت.",
+    "en": "A broken reference gives #REF!, which means a cell was deleted."
+   },
+   {
+    "ar": "(النسخ مع الإشارات) بيحافظ على المراجع، والقص بيغيرها.",
+    "en": "Copy keeps the references and cut changes them."
+   },
+   {
+    "ar": "(التراجع) بـ Ctrl+Z بيشتغل بعد الحفظ كمان قبل الإغلاق.",
+    "en": "Ctrl+Z still works after saving, until the file closes."
+   },
+   {
+    "ar": "(الحفظ) بـ Ctrl+S بيحفظ التغييرات بس، وSave As بيعمل نسخة.",
+    "en": "Ctrl+S saves the changes; Save As makes a copy."
+   },
+   {
+    "ar": "(الاستعادة) من (ملف) ثم (معلومات) لو الملف اتلف.",
+    "en": "Recover a damaged file from File then Info."
+   },
+   {
+    "ar": "(فتح وإصلاح) بيحاول يصلح الملف التالف.",
+    "en": "Open and Repair tries to fix a damaged file."
+   },
+   {
+    "ar": "(النسخ الاحتياطي التلقائي) من OneDrive بيحمي من الفقد.",
+    "en": "OneDrive's automatic copy protects against loss."
+   },
+   {
+    "ar": "(المشاركة) مع زميل بتحتاج صلاحية تعديل مش قراءة.",
+    "en": "Sharing with a colleague needs edit permission, not view."
+   },
+   {
+    "ar": "(القفل) بيظهر لما حد تاني شغال على نفس الملف.",
+    "en": "A lock shows when someone else has the file open."
+   },
+   {
+    "ar": "(الدمج) بين نسختين بيتعمل بـ (مقارنة ودمج المصنفات).",
+    "en": "Two versions merge through Compare and Merge Workbooks."
+   },
+   {
+    "ar": "(التعليقات) بتتحول لملاحظات، والملاحظات مش بتظهر في الطباعة افتراضياً.",
+    "en": "Comments became notes, and notes do not print by default."
+   },
+   {
+    "ar": "(الطباعة) بتحتاج تحديد منطقة عشان متطلعش صفحات فاضية.",
+    "en": "Printing needs a print area or it produces blank pages."
+   },
+   {
+    "ar": "(الصفحات الفاضية) بتيجي من خلايا فيها مسافات بعيدة، وامسحها.",
+    "en": "Blank pages come from distant cells holding spaces; clear them."
+   },
+   {
+    "ar": "(الخلايا الفاضية) بتمدد الطباعة، و(مسح الكل) بيمنعها.",
+    "en": "Empty-looking cells stretch the print; Clear All stops it."
+   },
+   {
+    "ar": "(الأعمدة المخفية) بتطبع مخفية في بعض الإعدادات، فاتأكد.",
+    "en": "Hidden columns can still print in some settings, so check."
+   },
+   {
+    "ar": "(الورق) A4 هو المتعارف في مصر، وLetter في أمريكا.",
+    "en": "A4 is usual in Egypt and Letter in the US."
+   },
+   {
+    "ar": "(الاتجاه) أفقي للجداول الواسعة.",
+    "en": "Landscape suits wide tables."
+   },
+   {
+    "ar": "(التكرار) للعناوين في الطباعة ضروري للجداول الطويلة.",
+    "en": "Repeating headers is essential for long tables on paper."
+   },
+   {
+    "ar": "(الملف) النهائي بيتحفظ باسم فيه التاريخ والموضوع.",
+    "en": "The final file is saved with the date and subject in its name."
+   },
+   {
+    "ar": "(المراجعة) على الورق بتكشف أخطاء الأرقام أسرع.",
+    "en": "A paper review catches number errors faster."
+   },
+   {
+    "ar": "(المعادلات) بتتوثق بتعليق يشرح الغرض منها.",
+    "en": "Formulas are documented with a comment explaining their purpose."
+   },
+   {
+    "ar": "(الأعمدة المساعدة) بتتشال بعد التأكد من النتيجة.",
+    "en": "Helper columns are removed once the result is verified."
+   },
+   {
+    "ar": "(النسخة) النهائية بتتقفل بكلمة سر عشان محدش يعدل.",
+    "en": "The final copy is locked with a password so nobody edits it."
+   },
+   {
+    "ar": "(التسليم) بيشمل ملف البيانات وملف التقارير.",
+    "en": "Handover includes the data file and the report file."
+   },
+   {
+    "ar": "(المصنف) اللي فيه شيتات كتير بيتوثق بشيت فهرس.",
+    "en": "A workbook with many sheets gets an index sheet."
+   },
+   {
+    "ar": "(أسماء الشيتات) بتتوضح بالغرض مش برقم.",
+    "en": "Sheet names state the purpose, not a number."
+   },
+   {
+    "ar": "(الألوان) في التبويبات بتساعد في التنقل.",
+    "en": "Colour on the sheet tabs helps navigation."
+   },
+   {
+    "ar": "(التجميع) في التبويبات بيعمل مجموعة قابلة للطي.",
+    "en": "Grouping sheet tabs makes a collapsible set."
+   },
+   {
+    "ar": "(النوافذ) المتعددة بتسمح بمقارنة شيتين.",
+    "en": "Several windows let you compare two sheets."
+   },
+   {
+    "ar": "(عرض الصفحات) بيفيد في مراجعة الشكل قبل الطباعة.",
+    "en": "Page Layout view helps check the look before printing."
+   },
+   {
+    "ar": "(الرسم) الواحد أوضح من عشرة في التقرير.",
+    "en": "One chart reads clearer than ten in a report."
+   },
+   {
+    "ar": "(الألوان) في التقرير بتعني معنى واحد ثابت.",
+    "en": "Colours in a report keep one fixed meaning."
+   },
+   {
+    "ar": "(الوحدات) لازم تكون مكتوبة في العنوان أو الترويسة.",
+    "en": "Units belong in the title or the header."
+   },
+   {
+    "ar": "(الأرقام) بتتقرب لخانتين عشريتين في التقرير.",
+    "en": "Report figures round to two decimals."
+   },
+   {
+    "ar": "(المصدر) بيتكتب تحت الجدول.",
+    "en": "The source goes under the table."
+   },
+   {
+    "ar": "(التاريخ) على التقرير ضروري لمعرفة الحداثة.",
+    "en": "The date on a report is essential to know how current it is."
+   },
+   {
+    "ar": "(المراجعة) من شخص تاني قبل التسليم بتكشف الأخطاء.",
+    "en": "A second reader before handover catches the mistakes."
+   },
+   {
+    "ar": "(النسخة) الاحتياطية على سحابة أو فلاشة.",
+    "en": "A backup copy goes to cloud storage or a stick."
+   }
+  ],
+  "discipline": [
+   {
+    "ar": "(العمود) بيعرض قيمته بعنوان واضح، والوحدة في العنوان.",
+    "en": "A column shows one value with a clear header, and the unit in the header."
+   },
+   {
+    "ar": "(الصف) للعنصر الواحد، والعمود للحقل الواحد، وده أساس الجدول الصح.",
+    "en": "A row is one record and a column one field; that is the basis of a sound table."
+   },
+   {
+    "ar": "(الجدول) لازم يبقى مستطيل كامل من غير صفوف أو أعمدة فاضية.",
+    "en": "A table is a complete rectangle with no blank rows or columns."
+   },
+   {
+    "ar": "(العنوان) في صف واحد بس، والدمج مش مستحسن فوق البيانات.",
+    "en": "One header row only, and merged cells above data are a bad idea."
+   },
+   {
+    "ar": "(البيانات) بتبدأ من صف واحد تحت العنوان على طول.",
+    "en": "Data starts on the row directly under the header."
+   },
+   {
+    "ar": "(الخلايا المدمجة) في البيانات بتمنع الفرز والفلتر.",
+    "en": "Merged cells in data block sorting and filtering."
+   },
+   {
+    "ar": "(التنسيق) بيتطبق على العمود كله مش على خلية واحدة.",
+    "en": "Formatting applies to the whole column, not one cell."
+   },
+   {
+    "ar": "(الأرقام) بتتنسق بفاصل الآلاف عشان تتقري.",
+    "en": "Numbers take a thousands separator so they can be read."
+   },
+   {
+    "ar": "(التاريخ) بتنسيق واحد في العمود كله.",
+    "en": "Dates use one format down the column."
+   },
+   {
+    "ar": "(النصوص) بتتظبط على اليمين لو عربي، والرقم على الشمال أو اليمين حسب الإعداد.",
+    "en": "Text aligns right in Arabic, and numbers follow the sheet's direction setting."
+   },
+   {
+    "ar": "(العناوين) بتتنسق بغامق وخلفية مختلفة عن البيانات.",
+    "en": "Headers are bold with a different fill from the data."
+   },
+   {
+    "ar": "(الصفوف) بتتبادل الألوان لو الجدول طويل، وده بيسهل القراءة.",
+    "en": "Alternating row colour helps on a long table."
+   },
+   {
+    "ar": "(الحدود) بتفصل الجدول عن باقي الشيت.",
+    "en": "Borders separate the table from the rest of the sheet."
+   },
+   {
+    "ar": "(التجميد) للعنوان بيمنع اللخبطة وانت بتنزل.",
+    "en": "Freezing the header stops confusion as you scroll."
+   },
+   {
+    "ar": "(الفلتر) في العنوان بيسهل الوصول لصف معين.",
+    "en": "A filter on the header makes one row easy to reach."
+   },
+   {
+    "ar": "(الفرز) بيتأكد قبل تطبيقه لأنه بيغير ترتيب الصفوف.",
+    "en": "Sorting deserves a check first because it reorders the rows."
+   },
+   {
+    "ar": "(الفرز) على عمود واحد بس لو مش متأكد من العلاقات.",
+    "en": "Sort on one column only unless you are sure of the relationships."
+   },
+   {
+    "ar": "(النسخ) قبل الفرز بيحمي من الترتيب الغلط.",
+    "en": "A copy before sorting protects against the wrong order."
+   },
+   {
+    "ar": "(التكرار) بيتشال بـ (إزالة التكرارات) أو بيتكشف بـ COUNTIF.",
+    "en": "Duplicates are removed with Remove Duplicates or found with COUNTIF."
+   },
+   {
+    "ar": "(القيم الشاذة) بتتكشف بالرسم أو بالانحراف المعياري.",
+    "en": "Outliers show up in a chart or by the standard deviation."
+   },
+   {
+    "ar": "(الفجوات) في البيانات بتتكشف بالفلتر على (فارغ).",
+    "en": "Gaps in data are found by filtering for blanks."
+   },
+   {
+    "ar": "(التحقق) من المدخلات بيوفر وقت التصحيح.",
+    "en": "Validating the input saves correction time later."
+   },
+   {
+    "ar": "(القوائم) المنسدلة بتمنع الأخطاء في الأسماء.",
+    "en": "Drop-down lists stop names being typed wrongly."
+   },
+   {
+    "ar": "(الأسماء) بتتوحد في جدول مرجعي وبتتنادى بـ VLOOKUP.",
+    "en": "Names are kept in one reference table and looked up."
+   },
+   {
+    "ar": "(المراجع) بين الشيتات بتتوثق في شيت فهرس.",
+    "en": "References between sheets are documented on an index sheet."
+   },
+   {
+    "ar": "(الألوان) في التنسيق الشرطي بتوضح الحالة: أحمر متأخر، أخضر مكتمل.",
+    "en": "Conditional colours show status: red late, green done."
+   },
+   {
+    "ar": "(التنسيق الشرطي) على صف كامل بمعادلة على عمود واحد.",
+    "en": "A whole row can be coloured from a formula on one column."
+   },
+   {
+    "ar": "(الطباعة) بتحتاج منطقة محددة وعناوين متكررة.",
+    "en": "Printing needs a set area and repeated headers."
+   },
+   {
+    "ar": "(المراجعة) بالعين على الورق بتكشف الأخطاء أسرع.",
+    "en": "A paper review catches mistakes faster."
+   },
+   {
+    "ar": "(التوثيق) في شيت منفصل بيشرح كل عمود ومصدره.",
+    "en": "A separate sheet documents each column and where it came from."
+   },
+   {
+    "ar": "(النسخة) النهائية بتتقفل ومتتعدلش.",
+    "en": "The final copy is locked and not edited."
+   },
+   {
+    "ar": "(الأرشفة) باسم وتاريخ في مجلد منظم.",
+    "en": "Archiving uses a name and a date in an organised folder."
+   },
+   {
+    "ar": "(الملف) بيتحفظ على السحابة كنسخة احتياطية.",
+    "en": "The file is saved to the cloud as a backup."
+   },
+   {
+    "ar": "(المشاركة) بصلاحية قراءة للتقارير وكتابة للبيانات.",
+    "en": "Sharing gives read access to reports and write access to data."
+   },
+   {
+    "ar": "(التحديث) من المصدر بيتم قبل أي تقرير.",
+    "en": "Refresh from the source before any report."
+   },
+   {
+    "ar": "(الأرقام) في التقرير بتتراجع مع المصدر.",
+    "en": "Report figures are checked against the source."
+   },
+   {
+    "ar": "(الفرق) بين الخطتين بيتحسب بمعادلة واضحة.",
+    "en": "The difference between two plans is a clear formula."
+   },
+   {
+    "ar": "(السيناريوهات) بتتحسب في أعمدة منفصلة عشان المقارنة.",
+    "en": "Scenarios sit in separate columns for comparison."
+   },
+   {
+    "ar": "(الحساسية) بتتحسب بتغيير قيمة واحدة ومشاهدة الأثر.",
+    "en": "Sensitivity is tested by changing one value and watching the effect."
+   },
+   {
+    "ar": "(التحقق) من الإجمالي بمجموع الأجزاء.",
+    "en": "Check the total against the sum of the parts."
+   },
+   {
+    "ar": "(الفروق) الصغيرة في التقريب بتتجمع، فاستخدم ROUND قبل الجمع.",
+    "en": "Small rounding differences accumulate, so ROUND before summing."
+   },
+   {
+    "ar": "(المعادلة) الواحدة أسهل في المراجعة من عشرة أعمدة.",
+    "en": "One clear formula is easier to review than ten columns."
+   },
+   {
+    "ar": "(الأعمدة المساعدة) بتتحط على جنب وبتتشال بعد المراجعة.",
+    "en": "Helper columns sit to one side and come out after review."
+   },
+   {
+    "ar": "(الأخطاء) بتتكشف بـ (تقييم المعادلة) و(تدقيق المعادلات).",
+    "en": "Errors are found with Evaluate Formula and Trace Precedents."
+   },
+   {
+    "ar": "(المراجع) المكسورة بتطلع #REF!، وبتصلح بالبحث عن المصدر.",
+    "en": "#REF! means a broken reference, fixed by finding the source."
+   },
+   {
+    "ar": "(الصيغ) بتبان بـ Ctrl+` قبل التسليم.",
+    "en": "Formulas are shown with Ctrl+` before handover."
+   },
+   {
+    "ar": "(الحماية) بتمنع التعديل الغلط في التقارير النهائية.",
+    "en": "Protection prevents wrong edits on final reports."
+   },
+   {
+    "ar": "(التوقيع) أو الختم على التقرير المطبوع حسب سياسة المركز.",
+    "en": "The printed report carries a signature or stamp per the centre's policy."
+   },
+   {
+    "ar": "(التسليم) بيشمل الملف والنسخة المطبوعة لو مطلوب.",
+    "en": "Handover includes the file and a printed copy when asked."
+   },
+   {
+    "ar": "(الاسم) الواضح للملف بيسهل الرجوع له بعد شهور.",
+    "en": "A clear file name makes it findable months later."
+   },
+   {
+    "ar": "(النسخة) الورقية بتتراجع قبل التوقيع.",
+    "en": "The paper copy is checked before signing."
+   },
+   {
+    "ar": "(التاريخ) على الملف والطبعة لازم يتطابقوا.",
+    "en": "The date on the file and the print must match."
+   },
+   {
+    "ar": "(المسودة) بتتميز بوضوح عن النهائية.",
+    "en": "A draft is clearly marked apart from the final."
+   },
+   {
+    "ar": "(المراجعة) مع الزميل بتكشف العمى الوظيفي.",
+    "en": "A colleague's read catches what you cannot see."
+   },
+   {
+    "ar": "(التعديل) بعد التسليم بيتوثق في سجل تغييرات.",
+    "en": "Changes after handover go in a change log."
+   },
+   {
+    "ar": "(السجل) بيسهل معرفة مين غير إيه وامتى.",
+    "en": "The log shows who changed what and when."
+   },
+   {
+    "ar": "(النسخ) القديمة بتتحفظ في مجلد أرشيف.",
+    "en": "Old copies stay in an archive folder."
+   },
+   {
+    "ar": "(الخصوصية) في الملفات اللي فيها بيانات طلاب لازم تتحمي.",
+    "en": "Files holding student data need protecting."
+   },
+   {
+    "ar": "(كلمة السر) بتتبعت في قناة تانية غير الملف.",
+    "en": "A password goes through a different channel than the file."
+   },
+   {
+    "ar": "(البيانات) الحساسة بتتشال قبل مشاركة الملف خارج المركز.",
+    "en": "Sensitive data comes out before the file leaves the centre."
+   },
+   {
+    "ar": "(الملف) بيتفتح على جهاز تاني للتأكد من التنسيق.",
+    "en": "The file is opened on another machine to check the layout."
+   },
+   {
+    "ar": "(الطباعة) بتتراجع أول صفحة قبل طباعة الباقي.",
+    "en": "The first page is checked before printing the rest."
+   },
+   {
+    "ar": "(الحبر) والورق بيتحسبوا في خطة العمل.",
+    "en": "Ink and paper count in the work plan."
+   },
+   {
+    "ar": "(النسخ) الاحتياطية بتتراجع كل فترة عشان تتأكد إنها تفتح.",
+    "en": "Backups are checked periodically to make sure they open."
+   },
+   {
+    "ar": "(الملف) التالف بيتصلح بـ (فتح وإصلاح).",
+    "en": "A damaged file is repaired with Open and Repair."
+   },
+   {
+    "ar": "(النسخة) الاحتياطية بتنجي في حالة التلف.",
+    "en": "The backup is what saves you when a file is damaged."
+   },
+   {
+    "ar": "(الأرشفة) السنوية بتنقل الملفات القديمة لمجلد منفصل.",
+    "en": "An annual archive moves old files to their own folder."
+   },
+   {
+    "ar": "(الأسماء) في الملفات بتتبع قاعدة واحدة زي السنة_الشهر_الموضوع.",
+    "en": "File names follow one rule, such as year_month_subject."
+   },
+   {
+    "ar": "(المجلدات) بتنظم بالمشروع أو السنة مش بالشخص.",
+    "en": "Folders organise by project or year, not by person."
+   },
+   {
+    "ar": "(البحث) بيلاقي الملف أسرع لو الاسم واضح.",
+    "en": "Search finds a file faster when the name is clear."
+   },
+   {
+    "ar": "(النسخ) المتعددة بتتشال بعد الدمج عشان مفيش لبس.",
+    "en": "Duplicate copies are removed after merging so nothing is ambiguous."
+   },
+   {
+    "ar": "(المراجعة) الأخيرة على الورق هي اللي بتكشف الأخطاء المطبعية.",
+    "en": "The final paper read is what catches the typos."
+   },
+   {
+    "ar": "(التسليم) في الميعاد أهم من الكمال في التفاصيل.",
+    "en": "Delivering on time matters more than perfecting the details."
+   },
+   {
+    "ar": "(النسخة) اللي بتتسلم لازم تكون اللي اتراجعت.",
+    "en": "The copy handed over must be the one that was checked."
+   },
+   {
+    "ar": "(الأرشفة) بتوفر وقت كبير لما تحتاج ترجع لشغل قديم.",
+    "en": "Archiving saves hours when you need old work again."
+   },
+   {
+    "ar": "(الملف) المفتوح على جهازين بيسبب تعارض، فاتأكد مين شغال.",
+    "en": "A file open on two machines conflicts, so check who is working."
+   },
+   {
+    "ar": "(التعاون) بيحتاج اتفاق على الأعمدة قبل الشغل.",
+    "en": "Co-authoring needs the columns agreed before work starts."
+   },
+   {
+    "ar": "(المراجعة) المشتركة بتحتاج نسخة واحدة معتمدة.",
+    "en": "A shared review needs one agreed copy."
+   },
+   {
+    "ar": "(التغييرات) بتتوثق باسم الشخص والتاريخ.",
+    "en": "Changes carry the person's name and the date."
+   },
+   {
+    "ar": "(المسؤولية) واضحة لما كل عمود له مالك.",
+    "en": "Ownership is clear when each column has an owner."
+   },
+   {
+    "ar": "(الجودة) بتتحقق بالمراجعة المزدوجة.",
+    "en": "Quality comes from a double review."
+   },
+   {
+    "ar": "(السرعة) مش بديل عن الدقة في الأرقام.",
+    "en": "Speed is no substitute for accuracy in numbers."
+   },
+   {
+    "ar": "(الملف) الصح بيوفر ساعات، والملف الغلط بيكلف أيام.",
+    "en": "The right file saves hours; the wrong one costs days."
+   }
+  ],
+  "basics": [
+   {
+    "ar": "(الخلية النشطة) هي اللي المؤشر عليها، والكتابة بتروحلها.",
+    "en": "The active cell is the one the cursor is on, and typing goes there."
+   },
+   {
+    "ar": "(شريط الصيغة) بيعرض محتوى الخلية، والمعادلة بتظهر كاملة فيه.",
+    "en": "The formula bar shows the cell's content, and a formula shows in full there."
+   },
+   {
+    "ar": "(مربع الاسم) بيعرض عنوان الخلية، وبتكتب فيه للانتقال السريع.",
+    "en": "The Name Box shows the address and accepts a typed jump."
+   },
+   {
+    "ar": "(ورقة العمل) = الشيت، والمصنف = الملف اللي فيه شيتات.",
+    "en": "A worksheet is one sheet; a workbook is the file that holds them."
+   },
+   {
+    "ar": "(الصف) بيتحدد بالضغط على رقمه، والعمود بحرفه.",
+    "en": "A row is selected by its number and a column by its letter."
+   },
+   {
+    "ar": "(نطاق) بيتحدد بالسحب أو بكتابة A1:C10 في مربع الاسم.",
+    "en": "A range is selected by dragging or by typing A1:C10 in the Name Box."
+   },
+   {
+    "ar": "(الخلية) ممكن تحتوي رقم أو نص أو تاريخ أو معادلة، ومش أكتر من نوع.",
+    "en": "A cell holds a number, text, a date or a formula, one of them."
+   },
+   {
+    "ar": "(المحتوى) بيظهر في شريط الصيغة، والقيمة المعروضة ممكن تكون مختلفة.",
+    "en": "The content shows in the formula bar, and the displayed value can differ."
+   },
+   {
+    "ar": "(تنسيق الخلية) بيغير العرض مش القيمة.",
+    "en": "Cell formatting changes the display, not the value."
+   },
+   {
+    "ar": "(التاريخ) بيتحول لرقم لو غيرت التنسيق لرقم.",
+    "en": "A date becomes a number when you switch the format to number."
+   },
+   {
+    "ar": "(النص) الطويل بيمتد على الخلية اللي جنبها لو فاضية.",
+    "en": "Long text spills into the next cell when that cell is empty."
+   },
+   {
+    "ar": "(التفاف النص) من (تنسيق الخلايا) ثم (محاذاة).",
+    "en": "Wrap text is in Format Cells then Alignment."
+   },
+   {
+    "ar": "(دمج وتوسيط) بيوسع الخلية على كذا عمود، وبيصعّب الفرز.",
+    "en": "Merge and Centre spans several columns and makes sorting harder."
+   },
+   {
+    "ar": "(الحدود) بتظهر في الطباعة، والخلفية كذلك.",
+    "en": "Borders and fills both print."
+   },
+   {
+    "ar": "(التعبئة) بالسحب بتنسخ القيمة أو تكمل السلسلة.",
+    "en": "Fill by dragging copies the value or continues a series."
+   },
+   {
+    "ar": "(السلسلة) بتتكمل لو الرقمين متتاليين، زي 1 و2.",
+    "en": "A series continues when the first two numbers step by one."
+   },
+   {
+    "ar": "(التعبئة) بتكمل الشهور والأيام لو كتبت واحد وشديت.",
+    "en": "Fill continues months and weekdays from one entry."
+   },
+   {
+    "ar": "(مقبض التعبئة) هو المربع الصغير في زاوية الخلية.",
+    "en": "The fill handle is the small square at the cell's corner."
+   },
+   {
+    "ar": "(النسخ) بالسحب بيسأل لو عايز تنسخ أو تكمل السلسلة.",
+    "en": "Dragging asks whether to copy or continue the series."
+   },
+   {
+    "ar": "(Alt) مع السحب بيفتح خيارات التعبئة.",
+    "en": "Alt while dragging opens the fill options."
+   },
+   {
+    "ar": "(الحذف) بـ Delete بيمسح المحتوى ويسيب التنسيق.",
+    "en": "Delete clears the content and keeps the formatting."
+   },
+   {
+    "ar": "(مسح الكل) بيمسح المحتوى والتنسيق والتعليقات.",
+    "en": "Clear All removes content, formatting and comments."
+   },
+   {
+    "ar": "(إدراج صف) بيدفع اللي تحته لتحت.",
+    "en": "Inserting a row pushes what is below it down."
+   },
+   {
+    "ar": "(حذف صف) بيقرب اللي تحته لفوق.",
+    "en": "Deleting a row pulls what is below it up."
+   },
+   {
+    "ar": "(إدراج عمود) بيدفع اللي على اليمين.",
+    "en": "Inserting a column pushes what is to the right."
+   },
+   {
+    "ar": "(اختصار الإدراج) بـ Ctrl+Shift+= لإدراج خلايا.",
+    "en": "Ctrl+Shift+= inserts cells."
+   },
+   {
+    "ar": "(اختصار الحذف) بـ Ctrl+- لحذف خلايا.",
+    "en": "Ctrl+- deletes cells."
+   },
+   {
+    "ar": "(نسخ الشيت) بالسحب مع Ctrl.",
+    "en": "Copying a sheet is a drag with Ctrl."
+   },
+   {
+    "ar": "(نقل الشيت) بالسحب في التبويبات.",
+    "en": "Sheets move by dragging their tabs."
+   },
+   {
+    "ar": "(تبويب الشيت) بيتلون من (لون التبويب).",
+    "en": "A sheet tab takes a colour from Tab Color."
+   },
+   {
+    "ar": "(إخفاء الشيت) من (الشيت) ثم (إخفاء).",
+    "en": "Hide a sheet from the Sheet menu."
+   },
+   {
+    "ar": "(حماية الشيت) بتمنع التعديل وبتسمح بالقراءة.",
+    "en": "Protecting a sheet blocks edits and allows reading."
+   },
+   {
+    "ar": "(النافذة) ممكن تتقسم لعرض جزء ثابت.",
+    "en": "The window can split to keep part of the sheet in view."
+   },
+   {
+    "ar": "(التكبير) بيتم من شريط الحالة أو بـ Ctrl+عجلة الماوس.",
+    "en": "Zoom is on the status bar or with Ctrl+wheel."
+   },
+   {
+    "ar": "(شريط الحالة) بيوري المجموع والمتوسط للخلايا المحددة.",
+    "en": "The status bar shows the sum and average of the selection."
+   },
+   {
+    "ar": "(التحديد) بالسهم مع Shift بيمدد النطاق.",
+    "en": "Shift with the arrow keys extends the selection."
+   },
+   {
+    "ar": "(الانتقال) لآخر خلية مستخدمة بـ Ctrl+End.",
+    "en": "Ctrl+End jumps to the last used cell."
+   },
+   {
+    "ar": "(الصفوف المخفية) بتظهر مع (تحديد الكل) ثم (إظهار).",
+    "en": "Hidden rows return with Select All then Unhide."
+   },
+   {
+    "ar": "(العمود المخفي) بيتظهر من (تنسيق) ثم (إظهار).",
+    "en": "A hidden column returns from Format then Unhide."
+   },
+   {
+    "ar": "(العرض التلقائي) للعمود بالدبل كليك على حدوده.",
+    "en": "Double-clicking the column edge autofits the width."
+   },
+   {
+    "ar": "(الارتفاع التلقائي) للصف من (تنسيق) ثم (ارتفاع تلقائي).",
+    "en": "Row height autofits from Format then AutoFit."
+   },
+   {
+    "ar": "(الخلايا) اللي فيها خطأ بتظهر بمثلث أخضر في الزاوية.",
+    "en": "Cells with a problem show a green triangle in the corner."
+   }
+  ]
+ },
+ "powerpoint": {
+  "shortcuts": [
+   {
+    "ar": "Ctrl+N بيبدأ عرض جديد.",
+    "en": "Ctrl+N starts a new presentation."
+   },
+   {
+    "ar": "Ctrl+M بيضيف شريحة جديدة بعد الشريحة الحالية.",
+    "en": "Ctrl+M adds a new slide after the current one."
+   },
+   {
+    "ar": "Ctrl+D بينسخ الشريحة المحددة.",
+    "en": "Ctrl+D duplicates the selected slide."
+   },
+   {
+    "ar": "Ctrl+S بيحفظ، وF12 (حفظ باسم).",
+    "en": "Ctrl+S saves, and F12 opens Save As."
+   },
+   {
+    "ar": "Ctrl+P بيطبع، وCtrl+F2 معاينة الطباعة.",
+    "en": "Ctrl+P prints, and Ctrl+F2 opens print preview."
+   },
+   {
+    "ar": "Ctrl+Z يرجّع، وCtrl+Y يرجّع الخطوة.",
+    "en": "Ctrl+Z undoes, and Ctrl+Y redoes."
+   },
+   {
+    "ar": "Ctrl+C وCtrl+V ينسخوا ويلزقوا، وCtrl+X يقص.",
+    "en": "Ctrl+C and Ctrl+V copy and paste, and Ctrl+X cuts."
+   },
+   {
+    "ar": "Ctrl+F يفتح البحث في النص.",
+    "en": "Ctrl+F opens the search in the text."
+   },
+   {
+    "ar": "Ctrl+H بيستبدل نص بنص.",
+    "en": "Ctrl+H replaces text with text."
+   },
+   {
+    "ar": "Ctrl+A بيحدد كل العناصر في الشريحة، ومرة تانية كل الشرائح في الجزء الجانبي.",
+    "en": "Ctrl+A selects every object on the slide, and in the pane every slide."
+   },
+   {
+    "ar": "F5 بيبدأ العرض من الأول.",
+    "en": "F5 starts the show from the beginning."
+   },
+   {
+    "ar": "Shift+F5 بيبدأ العرض من الشريحة الحالية.",
+    "en": "Shift+F5 starts the show from the current slide."
+   },
+   {
+    "ar": "Alt+F5 بيبدأ عرض الحاضر (Presenter View).",
+    "en": "Alt+F5 starts Presenter View."
+   },
+   {
+    "ar": "Esc بيوقف العرض.",
+    "en": "Esc stops the show."
+   },
+   {
+    "ar": "B بيخلي الشاشة سوداء أثناء العرض، ونفس المفتاح بيرجّعها.",
+    "en": "B blacks the screen during a show, and the same key brings it back."
+   },
+   {
+    "ar": "W بيخلي الشاشة بيضاء أثناء العرض.",
+    "en": "W whites the screen during a show."
+   },
+   {
+    "ar": "رقم ثم Enter بينط لشريحة برقمها أثناء العرض.",
+    "en": "Type a number then Enter to jump to that slide during a show."
+   },
+   {
+    "ar": "Ctrl+L بيبدأ العرض من الشريحة الحالية في وضع الليزر.",
+    "en": "Ctrl+L turns the pointer into a laser during a show."
+   },
+   {
+    "ar": "Ctrl+P بيحوّل المؤشر لقلم أثناء العرض، وCtrl+A لسهم.",
+    "en": "Ctrl+P turns the pointer into a pen during a show, and Ctrl+A back to an arrow."
+   },
+   {
+    "ar": "Ctrl+E بيمسح الرسم بالقلم أثناء العرض.",
+    "en": "Ctrl+E erases the pen marks during a show."
+   },
+   {
+    "ar": "Ctrl+T بيفتح شاشة الخط أثناء العرض.",
+    "en": "Ctrl+T opens the font dialog during a show."
+   },
+   {
+    "ar": "Ctrl+Shift+F5 بيفتح (عرض شرائح مخصص).",
+    "en": "Ctrl+Shift+F5 opens a custom slide show."
+   },
+   {
+    "ar": "Ctrl+K بيحط رابط على النص أو الشكل المحدد.",
+    "en": "Ctrl+K puts a link on the selected text or shape."
+   },
+   {
+    "ar": "Ctrl+Shift+C بينسخ التنسيق، وCtrl+Shift+V بيلزقه.",
+    "en": "Ctrl+Shift+C copies formatting, and Ctrl+Shift+V applies it."
+   },
+   {
+    "ar": "Ctrl+Shift+G بيجمّع العناصر المحددة، وCtrl+Shift+H بيفكها.",
+    "en": "Ctrl+Shift+G groups the selection, and Ctrl+Shift+H ungroups it."
+   },
+   {
+    "ar": "Ctrl+G بيفتح (ترتيب) لترتيب العناصر للأمام والخلف.",
+    "en": "Ctrl+G opens Arrange to move objects forward and back."
+   },
+   {
+    "ar": "Alt+Shift+السهم لفوق أو لتحت بينقل الشريحة في الترتيب.",
+    "en": "Alt+Shift+Up or Down moves the slide in the order."
+   },
+   {
+    "ar": "Ctrl+Shift+D بيضيف شريحة بنفس تنسيق الشريحة الحالية.",
+    "en": "Ctrl+Shift+D adds a slide with the current slide's layout."
+   },
+   {
+    "ar": "Tab بينقل بين العناصر في الشريحة، وShift+Tab بيرجّع.",
+    "en": "Tab moves between objects on a slide, and Shift+Tab goes back."
+   },
+   {
+    "ar": "Enter بيدخل جوه العنصر المحدد لتعديل النص.",
+    "en": "Enter goes inside the selected object to edit its text."
+   },
+   {
+    "ar": "F2 بيدخل جوه العنصر المحدد زي Enter.",
+    "en": "F2 goes inside the selected object, like Enter."
+   },
+   {
+    "ar": "Ctrl+Enter بينقل للعنصر اللي بعده في نفس الشريحة.",
+    "en": "Ctrl+Enter moves to the next placeholder on the slide."
+   },
+   {
+    "ar": "Ctrl+Shift+Enter بينقل لآخر عنصر في الشريحة.",
+    "en": "Ctrl+Shift+Enter moves to the last placeholder on the slide."
+   },
+   {
+    "ar": "Ctrl+Space بيمسح التنسيق اليدوي من النص المحدد.",
+    "en": "Ctrl+Space clears manual formatting from the selection."
+   },
+   {
+    "ar": "Ctrl+Shift+> بيكبّر الخط، وCtrl+Shift+< بيصغّره.",
+    "en": "Ctrl+Shift+> grows the font, and Ctrl+Shift+< shrinks it."
+   },
+   {
+    "ar": "Ctrl+B وCtrl+I وCtrl+U للتنسيق الغامق والمائل والتحته خط.",
+    "en": "Ctrl+B, Ctrl+I and Ctrl+U apply bold, italic and underline."
+   },
+   {
+    "ar": "Ctrl+E بيوسّط النص، وCtrl+L وCtrl+R للشمال واليمين.",
+    "en": "Ctrl+E centres text, Ctrl+L aligns left, Ctrl+R aligns right."
+   },
+   {
+    "ar": "Ctrl+J بيضبط النص من الناحيتين.",
+    "en": "Ctrl+J justifies the text."
+   },
+   {
+    "ar": "Ctrl+Shift+8 بيوري علامات التنسيق.",
+    "en": "Ctrl+Shift+8 shows formatting marks."
+   },
+   {
+    "ar": "Ctrl+F1 بيخفي أو يظهر الشريط العلوي.",
+    "en": "Ctrl+F1 hides or shows the ribbon."
+   },
+   {
+    "ar": "Alt+Q بيفتح (قول لي) للوصول لأي أمر بالاسم.",
+    "en": "Alt+Q opens Tell Me to reach any command by name."
+   },
+   {
+    "ar": "F7 بيدقق الإملاء والنحو.",
+    "en": "F7 runs the spelling and grammar check."
+   },
+   {
+    "ar": "Ctrl+Shift+; بيفتح (محرر المعادلات) في بعض النسخ، والأسهل Alt+=.",
+    "en": "Alt+= opens the equation editor."
+   },
+   {
+    "ar": "Ctrl+Shift+Alt+M بيضيف تعليق.",
+    "en": "Ctrl+Shift+Alt+M adds a comment."
+   },
+   {
+    "ar": "Ctrl+Shift+E بيفتح (تنسيق الخلفية) للشريحة.",
+    "en": "Ctrl+Shift+E opens the slide background formatting."
+   },
+   {
+    "ar": "Ctrl+Shift+V بيلزق النص من غير تنسيقه.",
+    "en": "Ctrl+Shift+V pastes text without its formatting."
+   },
+   {
+    "ar": "Ctrl+Alt+M بيدخل تعليق جوه النص في بعض النسخ.",
+    "en": "Ctrl+Alt+M inserts a comment inside the text in some versions."
+   },
+   {
+    "ar": "Ctrl+Alt+Shift+O بيفتح (مخطط تفصيلي) في بعض النسخ.",
+    "en": "Ctrl+Alt+Shift+O opens the outline in some versions."
+   },
+   {
+    "ar": "Ctrl+Shift+Tab بينقل بين علامات تبويب الشريط.",
+    "en": "Ctrl+Shift+Tab moves between ribbon tabs."
+   },
+   {
+    "ar": "F6 بينقل التركيز بين أجزاء النافذة.",
+    "en": "F6 moves focus between parts of the window."
+   },
+   {
+    "ar": "Shift+F3 بيغير حالة الأحرف في النص المحدد.",
+    "en": "Shift+F3 changes the case of the selection."
+   },
+   {
+    "ar": "Ctrl+Shift+W بيعمل تحته خط للنص بس من غير المسافات.",
+    "en": "Ctrl+Shift+W underlines words only, not the spaces."
+   },
+   {
+    "ar": "Ctrl+= وCtrl+Shift+= للخط السفلي والعلوي.",
+    "en": "Ctrl+= and Ctrl+Shift+= give subscript and superscript."
+   },
+   {
+    "ar": "Ctrl+D في وضع العرض بيقفل القلم مش بينسخ شريحة.",
+    "en": "Ctrl+D during a show does not duplicate; the slide pane shortcut is for editing."
+   },
+   {
+    "ar": "Ctrl+Shift+F بيفتح شاشة الخط في الشريحة.",
+    "en": "Ctrl+Shift+F opens the Font dialog on the slide."
+   },
+   {
+    "ar": "Alt+F10 بيفتح جزء التحديد لاختيار العناصر.",
+    "en": "Alt+F10 opens the Selection pane to pick objects."
+   },
+   {
+    "ar": "Ctrl+Shift+Alt+P بيثبت موضع شريط الأدوات السريع.",
+    "en": "Ctrl+Shift+Alt+P pins the Quick Access Toolbar."
+   },
+   {
+    "ar": "Ctrl+Shift+Alt+E بيفتح محرر المعادلات في بعض النسخ.",
+    "en": "Ctrl+Shift+Alt+E opens the equation editor in some versions."
+   },
+   {
+    "ar": "F10 بيروح لقائمة الشريط، والأسهم بينقلوا.",
+    "en": "F10 goes to the ribbon and the arrows move inside it."
+   },
+   {
+    "ar": "Alt+F4 بيقفل البرنامج، وCtrl+F4 بيقفل العرض.",
+    "en": "Alt+F4 closes the program, and Ctrl+F4 closes the presentation."
+   }
+  ],
+  "rules": [
+   {
+    "ar": "(تخطيط الشريحة) هو اللي بيحدد أماكن العناصر، و(إعادة تعيين) بترجّع الشريحة للتخطيط.",
+    "en": "Slide Layout places the placeholders, and Reset puts the slide back to that layout."
+   },
+   {
+    "ar": "(النسخة الرئيسية) بتمسك الخط والألوان لكل الشرائح: عدّل فيها مرة بدل كل شريحة.",
+    "en": "The Slide Master holds the font and colours for every slide: change it once instead of slide by slide."
+   },
+   {
+    "ar": "(نمط التنسيق) في الجزء الجانبي بيعيد استخدام شكل عنصر جاهز.",
+    "en": "The format painter in the pane reuses a ready-made look."
+   },
+   {
+    "ar": "(محاذاة) العناصر من (تنسيق) ثم (محاذاة) بتمنع الأشكال اللي مش مظبوطة.",
+    "en": "Align on the Format tab stops shapes sitting crooked."
+   },
+   {
+    "ar": "(توزيع أفقي) بيساوي المسافات بين العناصر، وده أسرع من السحب بالإيد.",
+    "en": "Distribute Horizontally equalises the gaps, faster than dragging by hand."
+   },
+   {
+    "ar": "(شبكة) و(دليل) بيظهروا من (عرض) وبيساعدوا في الترتيب.",
+    "en": "Gridlines and Guides on the View tab help with alignment."
+   },
+   {
+    "ar": "(تكبير) بـ Ctrl+عجلة الماوس بيغيّر حجم العرض مش حجم النص.",
+    "en": "Ctrl+wheel zooms the view, not the text."
+   },
+   {
+    "ar": "(ملاحظات المتحدث) بتتحفظ مع الشريحة وبتطلع في عرض الحاضر.",
+    "en": "Speaker notes are saved with the slide and show in Presenter View."
+   },
+   {
+    "ar": "(تسجيل العرض) بيحفظ الصوت والتوقيت لكل شريحة.",
+    "en": "Record Slide Show saves narration and timing per slide."
+   },
+   {
+    "ar": "(الانتقالات) للشريحة، و(الحركات) للعناصر جواها؛ الاتنين مش نفس الحاجة.",
+    "en": "Transitions are for slides, animations for the objects on them; they are not the same thing."
+   },
+   {
+    "ar": "(انتقال) على كل الشرائح بيبان احترافي، و(عشوائي) بيبان غير منظم.",
+    "en": "One transition across all slides reads as care; random ones read as noise."
+   },
+   {
+    "ar": "(مدة) الانتقال الطويلة بتضايق، والنصف ثانية عادة كافية.",
+    "en": "A long transition annoys; half a second is usually enough."
+   },
+   {
+    "ar": "(بدء الحركة عند النقر) هو الافتراضي، و(مع السابق) بيمشي مع العنصر اللي قبله.",
+    "en": "Animations start on click by default; With Previous runs alongside the one before."
+   },
+   {
+    "ar": "(جزء النص) مش بيتحرك زي الشكل؛ لازم تحدد السطر أو الكلمة الأول.",
+    "en": "A text paragraph does not animate like a shape: select the line or word first."
+   },
+   {
+    "ar": "(خيارات التأثير) بتحدد اتجاه دخول الحركة.",
+    "en": "Effect Options set the direction an animation enters from."
+   },
+   {
+    "ar": "(جزء الحركة) في الجزء الجانبي بيوريك ترتيب الحركات وبتشيل وتنقل.",
+    "en": "The Animation Pane shows the order, and lets you delete and reorder."
+   },
+   {
+    "ar": "(إعادة ترتيب) الحركة من الجزء الجانبي بالسحب مش من الشريحة.",
+    "en": "Reorder animations by dragging in the pane, not on the slide."
+   },
+   {
+    "ar": "(نص بديل) لكل صورة ضروري لقارئ الشاشة، ومن (تنسيق الصورة) ثم (نص بديل).",
+    "en": "Alt text on every picture matters for screen readers; it lives in Picture Format, Alt Text."
+   },
+   {
+    "ar": "(ترتيب القراءة) في (تسهيل الوصول) بيحدد الترتيب اللي قارئ الشاشة بيمشي بيه.",
+    "en": "Reading Order in Accessibility sets the order a screen reader follows."
+   },
+   {
+    "ar": "(فحص التسهيل) بيلاقي الصور اللي من غير نص بديل والعناوين الناقصة.",
+    "en": "The Accessibility Checker finds pictures without alt text and missing titles."
+   },
+   {
+    "ar": "(الشرائح المخفية) بـ (إخفاء الشريحة) مش بتتشال من الملف، مش هتتعرض في العرض بس.",
+    "en": "Hide Slide does not delete the slide; it just skips it in the show."
+   },
+   {
+    "ar": "(عرض مخصص) بيختار مجموعة شرائح لعرض معين من نفس الملف.",
+    "en": "A custom show picks a set of slides for a particular audience from the same file."
+   },
+   {
+    "ar": "(الوقت التلقائي) من (انتقالات) ثم (بعد) بينقل الشريحة لوحده.",
+    "en": "Timing under Transitions advances the slide on its own."
+   },
+   {
+    "ar": "(تكرار العرض) بـ (إعداد عرض الشرائح) بيفضل يدور لحد ما توقف.",
+    "en": "Loop continuously under Slide Show Setup keeps running until you stop."
+   },
+   {
+    "ar": "(عرض الحاضر) بيوريك الملاحظات والشريحة اللي جاية.",
+    "en": "Presenter View shows your notes and the next slide."
+   },
+   {
+    "ar": "(الشاشة الممتدة) ضرورية لعرض الحاضر على جهازين.",
+    "en": "Extended display is needed for Presenter View across two screens."
+   },
+   {
+    "ar": "(تصدير) ثم (فيديو) بيعمل ملف فيديو بالمواقيت والتعليق.",
+    "en": "Export to Video makes a video with the timings and narration."
+   },
+   {
+    "ar": "(حفظ كـ PDF) بيحافظ على الشكل، و(طباعة) ثم (شرائح) بيطلع كل شريحة في صفحة.",
+    "en": "Save as PDF keeps the layout, and printing slides puts one per page."
+   },
+   {
+    "ar": "(طباعة) ثم (مذكرات) بتطبع الشرائح مع الملاحظات.",
+    "en": "Print Notes Pages puts each slide with its notes."
+   },
+   {
+    "ar": "(دمج المراسلات) في PowerPoint مش موجود؛ الأسماء بتتحط يدوي أو بـ Excel.",
+    "en": "There is no mail merge in PowerPoint; names come from Excel or by hand."
+   },
+   {
+    "ar": "(قص الصورة) بيمسح الأجزاء برة الإطار، و(ضغط) بيصغّر الحجم بس.",
+    "en": "Crop removes what is outside the frame; Compress only shrinks the file."
+   },
+   {
+    "ar": "(إزالة الخلفية) في (تنسيق الصورة) بتشيل الخلفية من غير برنامج خارجي.",
+    "en": "Remove Background in Picture Format drops the background without another program."
+   },
+   {
+    "ar": "(تنسيق الخلفية) بيخلي الصورة خلفية للشريحة، و(تنسيق الصورة) بيحطها كشكل.",
+    "en": "Format Background puts an image behind the slide; inserting a picture makes it an object."
+   },
+   {
+    "ar": "(شعار) على كل الشرائح يتحط في (النسخة الرئيسية) مش شريحة شريحة.",
+    "en": "A logo on every slide goes in the Slide Master, not slide by slide."
+   },
+   {
+    "ar": "(التنسيق السريع) بيعمل الشكل جاهز، و(تنسيق الشكل) بيظبط التفاصيل.",
+    "en": "Quick Styles give a ready look, and Format Shape tunes the details."
+   },
+   {
+    "ar": "(الشكل) و(مربع النص) مختلفين: الشكل بيتقفل ويتلوّن، ومربع النص للكتابة.",
+    "en": "A shape and a text box differ: the shape can be filled and outlined, the text box is for text."
+   },
+   {
+    "ar": "(تحويل النص لعناصر SmartArt) بيدي هيكل بدل قائمة.",
+    "en": "Convert text to SmartArt gives a structure instead of a list."
+   },
+   {
+    "ar": "(SmartArt) بيتظبط من (تصميم) و(تنسيق) و(جزء النص).",
+    "en": "SmartArt is tuned from Design, Format and the Text Pane."
+   },
+   {
+    "ar": "(الجدول) في PowerPoint بيتظبط من (تصميم الجدول)، و(دمج الخلايا) من (تخطيط).",
+    "en": "A table is styled from Table Design, and cells merge from Layout."
+   },
+   {
+    "ar": "(الرسم البياني) بيتفتح من (إدراج) وبياخد بياناته من نافذة صغيرة أو من Excel.",
+    "en": "A chart comes from Insert and takes its data from a small window or from Excel."
+   },
+   {
+    "ar": "(تحديث الرسم) من ملف Excel بيتعمل بـ (تحرير البيانات).",
+    "en": "Refreshing a chart from an Excel file is done through Edit Data."
+   },
+   {
+    "ar": "(الخط) العربي بيحتاج حجم أكبر من اللاتيني عشان يتقري من آخر القاعة.",
+    "en": "Arabic text needs a larger size than Latin to read from the back of a room."
+   },
+   {
+    "ar": "(الأرقام) في الشرائح العربية بتتكتب هندية أو عربية حسب إعداد الخط، واختار واحد وثبت عليه.",
+    "en": "Digits in Arabic slides can be Hindi or Arabic numerals; pick one and stay with it."
+   },
+   {
+    "ar": "(التخطيط من اليمين للشمال) بيتظبط من (فقرة) لكل مربع نص، ومش بيتوارث تلقائي.",
+    "en": "Right-to-left paragraph direction is set per text box and is not inherited automatically."
+   },
+   {
+    "ar": "(الشرائح) من 10 لـ 12 في العرض القصير، وأكتر من كده بيتوه.",
+    "en": "Ten to twelve slides suit a short talk; more than that loses the room."
+   },
+   {
+    "ar": "(قاعدة 6x6) تقريباً: ست نقط في الشريحة وست كلمات في النقطة.",
+    "en": "The 6x6 rule: about six bullets a slide and six words a bullet."
+   },
+   {
+    "ar": "(الخط أقل من 24) صغير على آخر القاعة، فكبره أو قسّم الشريحة.",
+    "en": "Text under 24 point is small at the back of a room: enlarge it or split the slide."
+   },
+   {
+    "ar": "(صور بدل نص) بتوصل أسرع، بس الصورة لازم تخدم الفكرة.",
+    "en": "Pictures land faster than text, but the picture has to serve the point."
+   },
+   {
+    "ar": "(ملاحظات) للتفاصيل مش للشريحة: الشريحة للجمهور والملاحظات ليك.",
+    "en": "Put detail in the notes, not the slide: the slide is for the room, the notes for you."
+   },
+   {
+    "ar": "(ألوان) عالية التباين بتتقري على البروجكتور، والفاتح على الفاتح بيضيع.",
+    "en": "High-contrast colours read on a projector; light on light disappears."
+   },
+   {
+    "ar": "(اختبار) العرض على شاشة العرض نفسها قبل اليوم، لأن الألوان بتختلف.",
+    "en": "Test the deck on the actual projector beforehand, because colours differ."
+   },
+   {
+    "ar": "(حفظ) نسخة PDF احتياطية في حالة إن الجهاز التاني مش فيه الخطوط.",
+    "en": "Keep a PDF copy in case the other machine lacks the fonts."
+   },
+   {
+    "ar": "(الخطوط) المخصصة مش بتتضمن في الملف، فلو الجهاز التاني مش عنده الخط الشكل بيتغير.",
+    "en": "Custom fonts are not embedded, so a machine without them changes the look."
+   },
+   {
+    "ar": "(تضمين الخطوط) من (خيارات) ثم (حفظ) بيمنع تغير الشكل على جهاز تاني.",
+    "en": "Embed fonts in Options, Save, so the deck looks the same elsewhere."
+   },
+   {
+    "ar": "(ضغط الوسائط) من (ملف) ثم (معلومات) بيصغّر الفيديو جوه الملف.",
+    "en": "Compress Media under File then Info shrinks video inside the file."
+   },
+   {
+    "ar": "(روابط الفيديو) على الإنترنت بتفشل في قاعة من غير نت؛ نزّل الفيديو جوه الملف.",
+    "en": "Online video links fail in a room without internet; embed the video in the file."
+   },
+   {
+    "ar": "(التعليقات) بتتشال قبل العرض من (مراجعة) ثم (حذف الكل).",
+    "en": "Delete all comments before presenting, from Review."
+   },
+   {
+    "ar": "(مراجعة) ثم (مقارنة) بتوريك الفرق بين نسختين من العرض.",
+    "en": "Review then Compare shows what changed between two versions."
+   },
+   {
+    "ar": "(التعاون) في OneDrive بيسمح بتعديل نفس العرض من أكتر من شخص.",
+    "en": "Co-authoring in OneDrive lets several people edit the same deck."
+   },
+   {
+    "ar": "(سجل الإصدارات) بيرجّع نسخة قديمة لو حصل خطأ كبير.",
+    "en": "Version history restores an older copy after a big mistake."
+   },
+   {
+    "ar": "(الشرائح الرئيسية) المتعددة بتسمح بأقسام بشكل مختلف في نفس الملف.",
+    "en": "Several masters allow differently styled sections in one file."
+   },
+   {
+    "ar": "(الانتقال من قسم لقسم) من (أقسام) بيخلي الترتيب واضح.",
+    "en": "Sections keep a long deck organised."
+   },
+   {
+    "ar": "(تكرار الشريحة) بـ Ctrl+D أسرع من نسخ ولزق.",
+    "en": "Ctrl+D duplicates a slide faster than copy and paste."
+   },
+   {
+    "ar": "(حذف الشريحة) بـ Delete بعد اختيارها من الجزء الجانبي.",
+    "en": "Delete removes a slide once it is selected in the pane."
+   },
+   {
+    "ar": "(ترتيب الشرائح) بالسحب في الجزء الجانبي، أو Alt+Shift+السهم.",
+    "en": "Reorder slides by dragging in the pane, or with Alt+Shift+arrow."
+   },
+   {
+    "ar": "(نص بديل) للرسوم البيانية كذلك، مش للصور بس.",
+    "en": "Alt text applies to charts too, not only pictures."
+   },
+   {
+    "ar": "(قارئ الشاشة) بيقرا الشريحة بالترتيب اللي في (ترتيب القراءة).",
+    "en": "A screen reader reads the slide in the order set by Reading Order."
+   },
+   {
+    "ar": "(التباين) بيتقاس بأدوات، والنسبة 4.5:1 حد أدنى للنص العادي.",
+    "en": "Contrast is measurable, and 4.5:1 is the minimum for ordinary text."
+   },
+   {
+    "ar": "(حركة كتير) بتشتت، وحركة واحدة لكل شريحة عادة كفاية.",
+    "en": "Too much animation distracts; one animation a slide is usually enough."
+   },
+   {
+    "ar": "(بدون حركة) مقبول تماماً، والمحتوى هو اللي بيقنع.",
+    "en": "No animation at all is fine; the content is what convinces."
+   },
+   {
+    "ar": "(الشريحة الأولى) عنوان واسمك وتاريخ، ومن غير زخرفة.",
+    "en": "The first slide carries the title, your name and the date, without decoration."
+   },
+   {
+    "ar": "(الشريحة الأخيرة) خلاصة أو شكر أو سؤال، مش صورة عشوائية.",
+    "en": "The last slide is a summary, a thank you or a question, not a random picture."
+   },
+   {
+    "ar": "(الطباعة) ثم (مخطط تفصيلي) بتطلع النص كله في صفحات قليلة للمراجعة.",
+    "en": "Print Outline view puts all the text on a few pages for review."
+   },
+   {
+    "ar": "(نسخة احتياطية) على فلاشة، لأن النت في القاعة مش مضمون.",
+    "en": "Carry a copy on a stick: the room's internet is not guaranteed."
+   }
+  ],
+  "slides": [
+   {
+    "ar": "(تخطيط الشريحة) من (الصفحة الرئيسية) ثم (تخطيط) وبتختار شكل العناصر.",
+    "en": "Slide Layout on Home lets you pick how the placeholders sit."
+   },
+   {
+    "ar": "(إعادة تعيين) بترجّع الشريحة للتخطيط الأصلي وبتشيل السحب اليدوي.",
+    "en": "Reset puts the slide back to its layout and removes manual dragging."
+   },
+   {
+    "ar": "(تنسيق الخلفية) من (تصميم) ثم (تنسيق الخلفية).",
+    "en": "Format Background is on Design."
+   },
+   {
+    "ar": "(تطبيق على الكل) بعد تنسيق الخلفية بيوحّد شكل كل الشرائح.",
+    "en": "Apply to All after formatting the background makes every slide match."
+   },
+   {
+    "ar": "(صورة كخلفية) بتتحط من (تنسيق الخلفية) ثم (صورة أو نسيج).",
+    "en": "An image background goes in Format Background then Picture or Texture."
+   },
+   {
+    "ar": "(إدراج صورة) من (إدراج) ثم (صور) وبتتظبط من (تنسيق الصورة).",
+    "en": "Insert a picture from Insert then Pictures, and style it in Picture Format."
+   },
+   {
+    "ar": "(قص) الصورة بيتم من (تنسيق الصورة) ثم (قص) وبتسحب الحواف.",
+    "en": "Crop is in Picture Format, and you drag the edges."
+   },
+   {
+    "ar": "(إزالة الخلفية) بتشتغل على الصور البسيطة، والمعقدة بتحتاج برنامج.",
+    "en": "Remove Background works on simple pictures; complex ones need another tool."
+   },
+   {
+    "ar": "(ضغط الصور) من (ملف) ثم (معلومات) أو من (تنسيق الصورة).",
+    "en": "Compress Pictures is under File then Info, or in Picture Format."
+   },
+   {
+    "ar": "(أشكال) من (إدراج) ثم (أشكال)، وبتتظبط من (تنسيق الشكل).",
+    "en": "Shapes come from Insert then Shapes and are styled in Shape Format."
+   },
+   {
+    "ar": "(تعبئة الشكل) ممكن لون واحد أو تدرج أو صورة.",
+    "en": "Shape Fill can be a solid colour, a gradient or a picture."
+   },
+   {
+    "ar": "(حدود الشكل) من (مخطط الشكل) وبتتظبط بالسُمك واللون.",
+    "en": "Shape Outline is where the weight and colour are set."
+   },
+   {
+    "ar": "(تأثيرات الشكل) زي الظل والانعكاس من (تأثيرات الشكل).",
+    "en": "Shape Effects such as shadow and reflection come from Shape Effects."
+   },
+   {
+    "ar": "(محاذاة) العناصر من (تنسيق) ثم (محاذاة) وبتختار الشريحة كمرجع.",
+    "en": "Align from Format can use the slide as its reference."
+   },
+   {
+    "ar": "(توزيع أفقي) بيساوي المسافات، و(توزيع رأسي) كذلك.",
+    "en": "Distribute Horizontally equalises gaps, and Distribute Vertically does the same down the slide."
+   },
+   {
+    "ar": "(ترتيب) العناصر من (تنسيق) ثم (ترتيب) أو (إرسال للخلف).",
+    "en": "Arrange from Format moves objects forward and back."
+   },
+   {
+    "ar": "(تجميع) العناصر بـ Ctrl+G بيمنع تحركهم منفصلين.",
+    "en": "Grouping with Ctrl+G stops the objects moving apart."
+   },
+   {
+    "ar": "(جزء التحديد) من (تنسيق) ثم (جزء التحديد) بيوريك كل العناصر.",
+    "en": "The Selection Pane lists every object on the slide."
+   },
+   {
+    "ar": "(شبكة) و(أدلة) من (عرض) بتساعد في الترتيب.",
+    "en": "Gridlines and Guides on the View tab help alignment."
+   },
+   {
+    "ar": "(دليل أفقي) بيتسحب من المسطرة، وبيتكرر في كل الشرائح.",
+    "en": "A guide is dragged from the ruler and shows on every slide."
+   },
+   {
+    "ar": "(تكبير) بـ Ctrl+عجلة الماوس بيغير العرض مش النص.",
+    "en": "Ctrl+wheel zooms the view, not the text."
+   },
+   {
+    "ar": "(الجزء الجانبي) بيتقفل بـ (إغلاق) وبيتفتح من (عرض).",
+    "en": "The pane closes with Close and reopens from View."
+   },
+   {
+    "ar": "(عرض المصغرات) بيساعد في ترتيب الشرائح بالسحب.",
+    "en": "Thumbnail view helps reorder slides by dragging."
+   },
+   {
+    "ar": "(أقسام) من (إدراج) ثم (قسم) بتنظم عرض طويل.",
+    "en": "Sections from Insert keep a long deck organised."
+   },
+   {
+    "ar": "(شريحة مخفية) مش بتتشال من الملف، وبتتخطى في العرض.",
+    "en": "A hidden slide stays in the file and is skipped in the show."
+   },
+   {
+    "ar": "(تكرار الشريحة) بياخد التنسيق كله معاه.",
+    "en": "Duplicating a slide brings the whole format with it."
+   },
+   {
+    "ar": "(نسخ التنسيق) من شريحة لشريحة بـ (نسخ التنسيق).",
+    "en": "Format Painter copies the look from one slide to another."
+   },
+   {
+    "ar": "(النص) بيتحط في مربع نص أو عنصر نائب، والفرق في السلوك.",
+    "en": "Text lives in a text box or a placeholder, and they behave differently."
+   },
+   {
+    "ar": "(حجم النص) التلقائي بيصغّر النص لو زاد عن الإطار.",
+    "en": "AutoFit shrinks the text when it outgrows the box."
+   },
+   {
+    "ar": "(خيارات الضبط التلقائي) من (تنسيق الشكل) ثم (حجم النص).",
+    "en": "AutoFit options are in Shape Format then Text Size."
+   },
+   {
+    "ar": "(النقاط) بتتظبط من (الصفحة الرئيسية) ثم (قائمة نقطية).",
+    "en": "Bullets are set from Home then Bulleted List."
+   },
+   {
+    "ar": "(مستوى النص) بيتغير بـ Tab وShift+Tab جوه العنصر.",
+    "en": "Text level changes with Tab and Shift+Tab inside the placeholder."
+   },
+   {
+    "ar": "(المسافة بين الأسطر) من (فقرة) وبتأثر على قراءة الشريحة.",
+    "en": "Line spacing is in Paragraph and affects how the slide reads."
+   },
+   {
+    "ar": "(المحاذاة) من (الصفحة الرئيسية) أو من (فقرة).",
+    "en": "Alignment is on Home or in Paragraph."
+   },
+   {
+    "ar": "(الاتجاه من اليمين للشمال) بيتظبط لكل مربع نص عربي.",
+    "en": "Right-to-left is set per Arabic text box."
+   },
+   {
+    "ar": "(الخط العربي) حجمه أكبر من اللاتيني عشان يتقري من آخر القاعة.",
+    "en": "Arabic type needs a larger size than Latin to read from the back."
+   },
+   {
+    "ar": "(الشرائح) لازم تبان بسيطة، والعنوان هو أهم عنصر.",
+    "en": "Slides should read simply, and the title is the most important element."
+   },
+   {
+    "ar": "(التباين) بين النص والخلفية ضروري للقراءة على البروجكتور.",
+    "en": "Contrast between text and background is essential on a projector."
+   },
+   {
+    "ar": "(الخلفية الغامقة) مع نص فاتح بتشتغل في قاعة مظلمة.",
+    "en": "A dark background with light text works in a dark room."
+   },
+   {
+    "ar": "(الخلفية الفاتحة) مع نص غامق بتشتغل في قاعة منورة.",
+    "en": "A light background with dark text works in a bright room."
+   },
+   {
+    "ar": "(الخطوط) الغريبة مش موجودة على كل الأجهزة، فاختار خط شائع.",
+    "en": "Unusual fonts are not on every machine; pick a common one."
+   },
+   {
+    "ar": "(تضمين الخطوط) من (خيارات) ثم (حفظ) بيثبت الشكل.",
+    "en": "Embedding fonts in Options, Save, fixes the look."
+   },
+   {
+    "ar": "(الشرائح) من 10 لـ 15 للعرض النص ساعة، وأقل لو العرض قصير.",
+    "en": "Ten to fifteen slides suit a half-hour talk, fewer for a short one."
+   },
+   {
+    "ar": "(الشريحة الأولى) عنوان واسم المتحدث والتاريخ.",
+    "en": "The first slide carries the title, the speaker and the date."
+   },
+   {
+    "ar": "(الشريحة الأخيرة) خلاصة أو دعوة لسؤال.",
+    "en": "The last slide is a summary or an invitation to questions."
+   },
+   {
+    "ar": "(الانتقالات) من (انتقالات) وبتختار انتقال واحد لكل الشرائح.",
+    "en": "Transitions are on the Transitions tab, one for all slides."
+   },
+   {
+    "ar": "(مدة الانتقال) بتتظبط بالثواني في نفس التاب.",
+    "en": "Transition duration is set in seconds on the same tab."
+   },
+   {
+    "ar": "(الحركات) من (حركات) وبتتظبط لكل عنصر لوحده.",
+    "en": "Animations are on the Animations tab, per object."
+   },
+   {
+    "ar": "(جزء الحركة) بيوريك الترتيب وبيسمح بالسحب.",
+    "en": "The Animation Pane shows the order and allows dragging."
+   },
+   {
+    "ar": "(بدء عند النقر) أو (مع السابق) أو (بعد السابق) خيارات البداية.",
+    "en": "Start On Click, With Previous and After Previous are the start options."
+   },
+   {
+    "ar": "(مدة الحركة) الطويلة بتبطأ العرض، والقصيرة أنضف.",
+    "en": "Long animations slow a talk; short ones read cleaner."
+   },
+   {
+    "ar": "(الحركة) مش ضرورية، والمحتوى هو اللي بيقنع.",
+    "en": "Animation is optional; the content is what convinces."
+   },
+   {
+    "ar": "(عرض الشرائح) بـ F5 من الأول، وShift+F5 من الحالية.",
+    "en": "F5 starts from the beginning and Shift+F5 from the current slide."
+   },
+   {
+    "ar": "(عرض الحاضر) من (عرض الشرائح) ثم (عرض الحاضر).",
+    "en": "Presenter View is on the Slide Show tab."
+   },
+   {
+    "ar": "(الملاحظات) بتظهر في عرض الحاضر بس، مش للجمهور.",
+    "en": "Notes appear in Presenter View only, not to the audience."
+   },
+   {
+    "ar": "(القلم) أثناء العرض بـ Ctrl+P، و(الممحاة) بـ Ctrl+E.",
+    "en": "The pen during a show is Ctrl+P, and the eraser Ctrl+E."
+   },
+   {
+    "ar": "(الشاشة السوداء) بـ B بتخلي الجمهور يركز عليك.",
+    "en": "B blanks the screen so the room looks at you."
+   },
+   {
+    "ar": "(النط لشريحة) بالرقم ثم Enter أثناء العرض.",
+    "en": "Jump to a slide by typing its number then Enter during a show."
+   },
+   {
+    "ar": "(إنهاء العرض) بـ Esc أو Ctrl+Break.",
+    "en": "Esc or Ctrl+Break ends the show."
+   },
+   {
+    "ar": "(عرض مخصص) بيختار شرائح معينة لجمهور معين.",
+    "en": "A custom show picks slides for a particular audience."
+   },
+   {
+    "ar": "(تكرار) من (إعداد عرض الشرائح) بيفضل يدور.",
+    "en": "Loop from Slide Show Setup keeps it running."
+   },
+   {
+    "ar": "(الوقت التلقائي) من (انتقالات) ثم (بعد) بيمشي لوحده.",
+    "en": "Timing under Transitions advances on its own."
+   },
+   {
+    "ar": "(تسجيل) العرض بيحفظ الصوت والتوقيت.",
+    "en": "Recording the show saves narration and timing."
+   },
+   {
+    "ar": "(تصدير فيديو) من (ملف) ثم (تصدير) ثم (إنشاء فيديو).",
+    "en": "Export a video from File then Export then Create a Video."
+   },
+   {
+    "ar": "(حفظ كـ PDF) بيثبت الشكل ومش بيتعدل.",
+    "en": "Save as PDF fixes the layout and stops editing."
+   },
+   {
+    "ar": "(طباعة) ثم (شرائح) بتطبع شريحة في صفحة.",
+    "en": "Printing slides puts one per page."
+   },
+   {
+    "ar": "(طباعة) ثم (مذكرات) بتطبع الشريحة مع الملاحظات.",
+    "en": "Printing notes puts each slide with its notes."
+   },
+   {
+    "ar": "(طباعة) ثم (مخطط تفصيلي) بتطبع النص بس.",
+    "en": "Printing the outline puts the text only."
+   },
+   {
+    "ar": "(حجم الورق) و(الاتجاه) من (تصميم) ثم (حجم الشريحة).",
+    "en": "Paper size and orientation come from Design then Slide Size."
+   },
+   {
+    "ar": "(16:9) هو الافتراضي الحديث، و(4:3) للشاشات القديمة.",
+    "en": "16:9 is the modern default and 4:3 suits old screens."
+   },
+   {
+    "ar": "(حجم الشريحة) بيتغير من (تصميم) وبيسألك تكبّر المحتوى.",
+    "en": "Slide Size is on Design and asks whether to scale the content."
+   },
+   {
+    "ar": "(النسخة الرئيسية) من (عرض) ثم (النسخة الرئيسية للشرائح).",
+    "en": "The Slide Master is on the View tab."
+   },
+   {
+    "ar": "(النسخة الرئيسية) بتمسك الخطوط والألوان لكل الشرائح.",
+    "en": "The master holds the fonts and colours for every slide."
+   },
+   {
+    "ar": "(تخطيطات متعددة) في النسخة الرئيسية بتسمح بأشكال مختلفة.",
+    "en": "Several layouts in the master allow different shapes."
+   },
+   {
+    "ar": "(الشعار) بيتحط في النسخة الرئيسية عشان يظهر في كل شريحة.",
+    "en": "The logo goes in the master so it shows on every slide."
+   },
+   {
+    "ar": "(إخفاء عناصر النسخة الرئيسية) في شريحة معينة من (خلفية) ثم (إخفاء رسومات الخلفية).",
+    "en": "Hide Background Graphics hides the master's items on one slide."
+   },
+   {
+    "ar": "(السمات) من (تصميم) بتغير الخطوط والألوان مع بعض.",
+    "en": "Themes on Design change fonts and colours together."
+   },
+   {
+    "ar": "(تعديل السمة) بيسمح بتغيير الخطوط والألوان لوحدهم.",
+    "en": "Editing the theme lets you change the fonts and colours separately."
+   },
+   {
+    "ar": "(الألوان) في السمة بتتغير من (تنويعات).",
+    "en": "Theme colours change from the Variants list."
+   },
+   {
+    "ar": "(الخطوط) في السمة من (خطوط) ثم (تخصيص الخطوط).",
+    "en": "Theme fonts are set from Fonts then Customize Fonts."
+   },
+   {
+    "ar": "(النمط السريع) للشكل من (تنسيق الشكل).",
+    "en": "Quick Styles for a shape are in Shape Format."
+   },
+   {
+    "ar": "(SmartArt) من (إدراج) وبيتحول من قائمة لهيكل.",
+    "en": "SmartArt comes from Insert and turns a list into a structure."
+   },
+   {
+    "ar": "(جزء نص SmartArt) بيتيح الكتابة بالترتيب.",
+    "en": "The SmartArt Text Pane lets you type in order."
+   },
+   {
+    "ar": "(تحويل قائمة لـ SmartArt) من (تحويل إلى SmartArt).",
+    "en": "Convert to SmartArt turns a bullet list into a diagram."
+   },
+   {
+    "ar": "(الجدول) من (إدراج) ثم (جدول) وبيتنسق من (تصميم الجدول).",
+    "en": "A table comes from Insert and is styled from Table Design."
+   },
+   {
+    "ar": "(دمج خلايا) في جدول العرض من (تخطيط) ثم (دمج).",
+    "en": "Merging cells in a slide table is on Layout."
+   },
+   {
+    "ar": "(الرسم البياني) من (إدراج) ثم (رسم بياني) وبياخد البيانات من نافذة صغيرة.",
+    "en": "A chart comes from Insert and takes data from a small window."
+   },
+   {
+    "ar": "(تحرير البيانات) في الرسم بيفتح النافذة أو Excel.",
+    "en": "Edit Data in a chart opens the window or Excel."
+   },
+   {
+    "ar": "(تحديث الرسم) من Excel بيتعمل من (تحرير البيانات) كمان.",
+    "en": "A chart linked to Excel refreshes through Edit Data as well."
+   },
+   {
+    "ar": "(نوع الرسم) الأعمدة للمقارنة والخط للزمن والدائري للنسب.",
+    "en": "Columns compare, lines show time, pies show shares."
+   },
+   {
+    "ar": "(تسميات البيانات) من (إضافة عنصر رسم).",
+    "en": "Data labels are in Chart Elements."
+   },
+   {
+    "ar": "(شبكة) الرسم بتتشال من (إضافة عنصر رسم).",
+    "en": "Chart gridlines are removed from Chart Elements."
+   },
+   {
+    "ar": "(الوسائط) من (إدراج) ثم (فيديو) ومن (هذا الجهاز) أو (على الإنترنت).",
+    "en": "Media comes from Insert then Video, from This Device or Online."
+   },
+   {
+    "ar": "(فيديو على الإنترنت) بيفشل من غير نت، فالأفضل تضمينه.",
+    "en": "Online video fails without internet, so embedding is safer."
+   },
+   {
+    "ar": "(ضغط الوسائط) من (ملف) ثم (معلومات) بيصغّر الفيديو.",
+    "en": "Compress Media under File then Info shrinks the video."
+   },
+   {
+    "ar": "(التشغيل التلقائي) للفيديو من (تشغيل) ثم (تلقائي).",
+    "en": "Video starts automatically from Playback then Automatically."
+   },
+   {
+    "ar": "(الصوت) بيتسجل من (إدراج) ثم (صوت) ثم (تسجيل الصوت).",
+    "en": "Audio is recorded from Insert then Audio then Record Sound."
+   },
+   {
+    "ar": "(التعليقات) من (مراجعة) ثم (تعليق جديد).",
+    "en": "Comments come from Review then New Comment."
+   },
+   {
+    "ar": "(حذف كل التعليقات) قبل العرض من (مراجعة).",
+    "en": "Delete all comments before presenting, from Review."
+   },
+   {
+    "ar": "(مقارنة) بين نسختين من (مراجعة) ثم (مقارنة).",
+    "en": "Compare two versions from Review."
+   },
+   {
+    "ar": "(التعاون) في OneDrive بيسمح بتعديل نفس الملف.",
+    "en": "Co-authoring in OneDrive lets several people edit the same file."
+   },
+   {
+    "ar": "(سجل الإصدارات) بيرجّع نسخة قديمة.",
+    "en": "Version history restores an older copy."
+   },
+   {
+    "ar": "(حماية بكلمة سر) من (ملف) ثم (معلومات).",
+    "en": "Password protection is under File then Info."
+   },
+   {
+    "ar": "(علامة المسودة) قبل التسليم من (عرض) ثم (رأس وتذييل).",
+    "en": "A draft mark goes in View then Header and Footer."
+   },
+   {
+    "ar": "(ترقيم الشرائح) من (إدراج) ثم (رقم الشريحة).",
+    "en": "Slide numbers come from Insert then Slide Number."
+   },
+   {
+    "ar": "(التاريخ) في التذييل من (إدراج) ثم (رأس وتذييل).",
+    "en": "The date in the footer is set from Insert then Header and Footer."
+   },
+   {
+    "ar": "(الملاحظات) بتتطبع من (طباعة) ثم (مذكرات).",
+    "en": "Notes print from Print then Notes Pages."
+   },
+   {
+    "ar": "(الترويسة) في المذكرات بتتحط من (عرض) ثم (النسخة الرئيسية للمذكرات).",
+    "en": "The notes header is set from View then Notes Master."
+   },
+   {
+    "ar": "(المستند) بيتصدّر كـ (PDF) وبيتبعت قبل اليوم عشان المراجعة.",
+    "en": "Export to PDF and send it ahead of the day for review."
+   },
+   {
+    "ar": "(النسخة الاحتياطية) على فلاشة بتنجي العرض لو النت أو الجهاز فشل.",
+    "en": "A copy on a stick saves the talk when the network or the machine fails."
+   },
+   {
+    "ar": "(اختبار) العرض على شاشة القاعة قبل الوقت بيوري الألوان الحقيقية.",
+    "en": "Testing on the room's own screen beforehand shows the real colours."
+   },
+   {
+    "ar": "(الوقت) لكل شريحة بيساعد في التدريب، وأقل من دقيقة للشريحة عادة.",
+    "en": "Per-slide timing helps rehearsal, and under a minute a slide is usual."
+   },
+   {
+    "ar": "(التدريب) بصوت عالي بيكشف الجمل الطويلة في الشرائح.",
+    "en": "Rehearsing out loud exposes long sentences on the slides."
+   },
+   {
+    "ar": "(الأسئلة) آخر العرض محتاجة شريحة فاضية أو كلمة شكر.",
+    "en": "Questions at the end need a blank slide or a word of thanks."
+   },
+   {
+    "ar": "(الطباعة الورقية) للملاحظات أفضل من الشاشة أثناء التقديم في قاعة صغيرة.",
+    "en": "Printed notes beat a screen during a small-room talk."
+   },
+   {
+    "ar": "(الشرائح) اللي فيها جدول كبير لازم تتقسم على شريحتين.",
+    "en": "A slide with a big table belongs on two slides."
+   },
+   {
+    "ar": "(الصور) الكبيرة بتكبر الملف، والضغط بيقلل الحجم.",
+    "en": "Large pictures grow the file, and compressing reduces it."
+   },
+   {
+    "ar": "(الرسم) بيوضح الأرقام أسرع من الجدول.",
+    "en": "A chart explains numbers faster than a table."
+   },
+   {
+    "ar": "(الجدول) للتفاصيل الدقيقة، والرسم للاتجاه.",
+    "en": "Tables suit exact detail and charts suit the trend."
+   },
+   {
+    "ar": "(الخط) أقل من 18 صغير جداً في القاعة، فكبره.",
+    "en": "Type under 18 point is too small in a room; enlarge it."
+   },
+   {
+    "ar": "(الألوان) الدالة على معنى واحد بتتكرر بنفس اللون في كل الشرائح.",
+    "en": "A colour that means one thing stays that colour on every slide."
+   },
+   {
+    "ar": "(الأيقونات) بتساعد الفهم لو بسيطة ومتسقة.",
+    "en": "Icons help understanding when they are simple and consistent."
+   },
+   {
+    "ar": "(الرسوم) المتحركة الكتير بتشتت، والحركة الواحدة كفاية.",
+    "en": "Too much motion distracts; one animation is enough."
+   },
+   {
+    "ar": "(العرض) من غير قراءة من الشريحة بيبقى أقوى.",
+    "en": "Presenting without reading the slide is stronger."
+   },
+   {
+    "ar": "(الملاحظات) بتتحمل الكلام اللي هتقوله، والشريحة بتحمل الفكرة.",
+    "en": "The notes hold what you will say; the slide holds the idea."
+   }
+  ],
+  "presenting": [
+   {
+    "ar": "(الشريحة) الواحدة فكرة واحدة، ولو فيها فكرتين اتقسمت.",
+    "en": "One slide, one idea; two ideas belong on two slides."
+   },
+   {
+    "ar": "(العنوان) بيقول الفكرة مش الموضوع العام.",
+    "en": "The title states the idea, not the general topic."
+   },
+   {
+    "ar": "(الخط) في العنوان أكبر من النص بمرتين تقريباً.",
+    "en": "Title type runs about twice the body size."
+   },
+   {
+    "ar": "(النص) أقل من 6 أسطر في الشريحة.",
+    "en": "Body text stays under six lines a slide."
+   },
+   {
+    "ar": "(السطر) أقل من 8 كلمات في المتوسط.",
+    "en": "A line averages under eight words."
+   },
+   {
+    "ar": "(القراءة) من آخر القاعة هي الاختبار الحقيقي للحجم.",
+    "en": "Reading from the back of the room is the real size test."
+   },
+   {
+    "ar": "(الصور) بتوضح الفكرة أسرع من النص.",
+    "en": "Pictures carry an idea faster than text."
+   },
+   {
+    "ar": "(الصورة) الضعيفة أسوأ من عدمها.",
+    "en": "A weak picture is worse than none."
+   },
+   {
+    "ar": "(الرسم) للأرقام والاتجاه، والجدول للتفاصيل الدقيقة.",
+    "en": "A chart suits numbers and trends, a table suits exact detail."
+   },
+   {
+    "ar": "(الألوان) بتقل عن أربعة في الشريحة.",
+    "en": "Keep to fewer than four colours a slide."
+   },
+   {
+    "ar": "(التباين) بين النص والخلفية لازم يكون واضح على البروجكتور.",
+    "en": "Contrast between text and background must hold on a projector."
+   },
+   {
+    "ar": "(الخلفية) الفاتحة مع نص غامق تنفع في قاعة منورة.",
+    "en": "A light background with dark text suits a bright room."
+   },
+   {
+    "ar": "(الخلفية) الغامقة مع نص فاتح تنفع في قاعة معتمة.",
+    "en": "A dark background with light text suits a dim room."
+   },
+   {
+    "ar": "(الصور) الخلفية الكاملة بتشتت لو النص فوقها.",
+    "en": "A full-bleed background image distracts when text sits on it."
+   },
+   {
+    "ar": "(الشعار) صغير في زاوية ثابتة في كل الشرائح.",
+    "en": "The logo is small, in a fixed corner, on every slide."
+   },
+   {
+    "ar": "(الترقيم) بيساعد اللي بيرجع لشريحة معينة.",
+    "en": "Slide numbers help anyone referring back to a slide."
+   },
+   {
+    "ar": "(التاريخ) على الغلاف بيوري حداثة العرض.",
+    "en": "The date on the cover shows how current the deck is."
+   },
+   {
+    "ar": "(الغلاف) فيه عنوان واضح واسم المتحدث.",
+    "en": "The cover carries a clear title and the speaker's name."
+   },
+   {
+    "ar": "(شريحة الأجندة) بتوري هيكل العرض.",
+    "en": "An agenda slide shows the shape of the talk."
+   },
+   {
+    "ar": "(شريحة الخلاصة) بتلخص النقاط في الآخر.",
+    "en": "A summary slide collects the points at the end."
+   },
+   {
+    "ar": "(شريحة الأسئلة) بتفتح المجال للنقاش.",
+    "en": "A questions slide opens the discussion."
+   },
+   {
+    "ar": "(الانتقالات) واحدة لكل الشرائح، وخفيفة.",
+    "en": "One light transition across the deck."
+   },
+   {
+    "ar": "(الحركة) على عنصر واحد بس في الشريحة عادة.",
+    "en": "One animation an object is usually enough."
+   },
+   {
+    "ar": "(الحركة) بتخدم الشرح مش العكس.",
+    "en": "Animation serves the explanation, not the reverse."
+   },
+   {
+    "ar": "(الحركة) الزايدة بتخلي العرض بطيء.",
+    "en": "Too much motion makes the talk slow."
+   },
+   {
+    "ar": "(العرض) بيمشي بسرعة مناسبة، والشريحة مش سكريبت.",
+    "en": "The talk keeps a steady pace; the slide is not a script."
+   },
+   {
+    "ar": "(المتحدث) بيبص للجمهور مش للشاشة.",
+    "en": "The speaker looks at the room, not the screen."
+   },
+   {
+    "ar": "(الصوت) بيوصل لآخر القاعة، والميكروفون لو القاعة كبيرة.",
+    "en": "The voice reaches the back, with a microphone in a big room."
+   },
+   {
+    "ar": "(الوقت) لكل شريحة دقيقة تقريباً في عرض عادي.",
+    "en": "About a minute a slide suits an ordinary talk."
+   },
+   {
+    "ar": "(التدريب) مرة على الأقل قبل اليوم.",
+    "en": "Rehearse at least once before the day."
+   },
+   {
+    "ar": "(التدريب) بصوت عالي بيكشف الجمل الطويلة.",
+    "en": "Rehearsing aloud exposes long sentences."
+   },
+   {
+    "ar": "(الأسئلة) بتتجاوب باختصار وبدون جدال.",
+    "en": "Questions get short answers, without argument."
+   },
+   {
+    "ar": "(الوقت) بيخلص قبله بخمس دقايق كاحتياط.",
+    "en": "Finish five minutes early as a buffer."
+   },
+   {
+    "ar": "(الملف) بيتحفظ على فلاشة وعلى السحابة.",
+    "en": "The file is saved on a stick and in the cloud."
+   },
+   {
+    "ar": "(الملف) بيتصدّر PDF كنسخة احتياطية.",
+    "en": "The deck is exported to PDF as a backup."
+   },
+   {
+    "ar": "(الملف) بيتفتح على جهاز القاعة قبل الوقت.",
+    "en": "The file is opened on the room's machine beforehand."
+   },
+   {
+    "ar": "(الخطوط) الغريبة بتتغير على الأجهزة التانية.",
+    "en": "Unusual fonts change on other machines."
+   },
+   {
+    "ar": "(الفيديو) بيتضمن جوه الملف لو النت مش مضمون.",
+    "en": "Video is embedded when the network is not guaranteed."
+   },
+   {
+    "ar": "(الصوت) بيتظبط على مكبر القاعة قبل العرض.",
+    "en": "The sound is checked on the room's speaker beforehand."
+   },
+   {
+    "ar": "(الريموت) بيتجرب قبل البدء.",
+    "en": "The clicker is tested before starting."
+   },
+   {
+    "ar": "(الشاشة) الممتدة بتخلي عرض الحاضر يشتغل.",
+    "en": "Extended display is what makes Presenter View work."
+   },
+   {
+    "ar": "(عرض الحاضر) بيوري الملاحظات والوقت.",
+    "en": "Presenter View shows the notes and the clock."
+   },
+   {
+    "ar": "(القلم) أثناء العرض للتوضيح على الشريحة.",
+    "en": "The pen during a show marks up the slide."
+   },
+   {
+    "ar": "(الشاشة السوداء) بتستخدم لما تسأل الجمهور.",
+    "en": "The black screen is for when you ask the room a question."
+   },
+   {
+    "ar": "(النط) لشريحة معينة بالرقم أثناء العرض.",
+    "en": "Jump to a slide by its number during the show."
+   },
+   {
+    "ar": "(الشرائح المخفية) بتحتفظ بالتفاصيل اللي مش هتتعرض.",
+    "en": "Hidden slides keep detail you will not show."
+   },
+   {
+    "ar": "(عرض مخصص) بيختار شرائح لجمهور مختلف.",
+    "en": "A custom show picks slides for a different audience."
+   },
+   {
+    "ar": "(الطباعة) كمذكرات بتدي الجمهور نسخة.",
+    "en": "Printing notes pages gives the room a copy."
+   },
+   {
+    "ar": "(الطباعة) 3 شرائح في الصفحة مع مساحة للكتابة.",
+    "en": "Three slides a page leaves room for notes."
+   },
+   {
+    "ar": "(المذكرات) للمتحدث مش للجمهور.",
+    "en": "Notes pages are for the speaker, not the room."
+   },
+   {
+    "ar": "(الملف) بيتشارك كرابط للمراجعة.",
+    "en": "The deck is shared as a link for review."
+   },
+   {
+    "ar": "(التعليقات) بتتجمع قبل الاعتماد.",
+    "en": "Comments gather before sign-off."
+   },
+   {
+    "ar": "(التعاون) بيحتاج اتفاق على الأقسام.",
+    "en": "Co-authoring needs the sections agreed."
+   },
+   {
+    "ar": "(سجل الإصدارات) بيرجّع نسخة قبل أي تعديل كبير.",
+    "en": "Version history restores a copy before a big edit."
+   },
+   {
+    "ar": "(الأرشفة) باسم وتاريخ في مجلد المشروع.",
+    "en": "Archiving uses a name and date in the project folder."
+   },
+   {
+    "ar": "(الشريحة) الفاضية بتدي وقفة للتنفس.",
+    "en": "A blank slide gives the room a pause."
+   },
+   {
+    "ar": "(النص) الغامق بيتحط على الكلمات المفتاحية بس.",
+    "en": "Bold marks the key words only."
+   },
+   {
+    "ar": "(الخط) المائل بيتقلل، لأنه بيتقري أصعب على البروجكتور.",
+    "en": "Italic is used sparingly; it reads worse on a projector."
+   },
+   {
+    "ar": "(الخط) التحته خط بيتقلل، لأنه بيتلخبط مع الروابط.",
+    "en": "Underline is used sparingly; it reads like a link."
+   },
+   {
+    "ar": "(الحروف) الكابيتال الكتير بتصعب القراءة.",
+    "en": "Long runs of capitals are hard to read."
+   },
+   {
+    "ar": "(المحاذاة) لليسار للعربي ولليمين للإنجليزي حسب اللغة.",
+    "en": "Alignment follows the language: right for Arabic, left for English."
+   },
+   {
+    "ar": "(النص) المختلط عربي وإنجليزي بيتظبط اتجاهه لكل مربع.",
+    "en": "Mixed Arabic and English needs the direction set per text box."
+   },
+   {
+    "ar": "(الأرقام) العربية والهندية بتتوحد في العرض كله.",
+    "en": "Arabic and Hindi digits stay consistent across the deck."
+   },
+   {
+    "ar": "(الخط) العربي الكبير بيحتاج مساحة أكبر بين السطور.",
+    "en": "Large Arabic type needs more line spacing."
+   },
+   {
+    "ar": "(الخط) المزخرف بيتحط في العنوان بس.",
+    "en": "A decorative face belongs in the title only."
+   },
+   {
+    "ar": "(الترجمة) للعرض بتتم قبل اليوم مش فيه.",
+    "en": "Translating a deck happens before the day, not during it."
+   },
+   {
+    "ar": "(الشرائح) العربية بتتقرا من اليمين للشمال في التخطيط.",
+    "en": "Arabic slides read right to left in the layout."
+   },
+   {
+    "ar": "(الجدول) العربي بيعكس ترتيب الأعمدة.",
+    "en": "An Arabic table reverses the column order."
+   },
+   {
+    "ar": "(الرسم) العربي بيحتاج تسميات واضحة.",
+    "en": "An Arabic chart needs clear labels."
+   },
+   {
+    "ar": "(المصدر) تحت الرسم أو الجدول في كل شريحة.",
+    "en": "The source sits under the chart or table on every slide."
+   },
+   {
+    "ar": "(الأرقام) بتتقرب لخانتين في العرض.",
+    "en": "Figures round to two decimals on a slide."
+   },
+   {
+    "ar": "(الوحدة) بتتكتب جنب الرقم في العرض.",
+    "en": "The unit goes beside the number on a slide."
+   },
+   {
+    "ar": "(اللون) الأحمر للتحذير والأخضر للإيجابي في العرض كله.",
+    "en": "Red warns and green confirms, across the whole deck."
+   },
+   {
+    "ar": "(الأيقونات) بسيطة ومتسقة في الحجم.",
+    "en": "Icons stay simple and the same size."
+   },
+   {
+    "ar": "(الصور) بنفس النسبة عشان متتشوهش.",
+    "en": "Pictures keep their aspect ratio so they do not distort."
+   },
+   {
+    "ar": "(الصور) بجودة كافية للطباعة لو هتتطبع.",
+    "en": "Images carry enough resolution if the deck will be printed."
+   },
+   {
+    "ar": "(الخلفية) البسيطة بتخلي النص أوضح.",
+    "en": "A plain background makes the text clearer."
+   },
+   {
+    "ar": "(التصميم) المتسق أهم من الزخرفة.",
+    "en": "A consistent design matters more than decoration."
+   },
+   {
+    "ar": "(الشريحة) الأولى بتحدد التوقع، فخليها واضحة.",
+    "en": "The first slide sets the expectation, so keep it clear."
+   },
+   {
+    "ar": "(الشريحة) الأخيرة بتسيب انطباع، فخليها خلاصة.",
+    "en": "The last slide leaves the impression, so make it a summary."
+   },
+   {
+    "ar": "(العرض) القصير بيفضل على الطويل في التدريب.",
+    "en": "In training, a short deck beats a long one."
+   },
+   {
+    "ar": "(الشرح) بيتم في الكلام مش في الشريحة.",
+    "en": "The explanation happens in speech, not on the slide."
+   },
+   {
+    "ar": "(الشريحة) اللي فيها كلام كتير بتتحول لمذكرة.",
+    "en": "A slide with too much text becomes a handout instead."
+   },
+   {
+    "ar": "(المذكرة) بتتطبع وتتوزع بعد العرض.",
+    "en": "The handout prints and goes out after the talk."
+   },
+   {
+    "ar": "(الأسئلة) الشائعة بتتحضر في المذكرة.",
+    "en": "Common questions are prepared in the notes."
+   },
+   {
+    "ar": "(التغذية) الراجعة بتتجمع بعد العرض للتحسين.",
+    "en": "Feedback is gathered after the talk to improve it."
+   },
+   {
+    "ar": "(العرض) بيتحدث كل ترم بالبيانات الجديدة.",
+    "en": "The deck is updated each term with the new numbers."
+   },
+   {
+    "ar": "(القالب) الموحد للمركز بيوفر وقت كل عرض.",
+    "en": "The centre's own template saves time on every deck."
+   },
+   {
+    "ar": "(القالب) فيه الغلاف والخطوط والألوان.",
+    "en": "The template carries the cover, the fonts and the colours."
+   },
+   {
+    "ar": "(القالب) بيتحدث مرة ويتطبق على الكل.",
+    "en": "The template is updated once and applies everywhere."
+   },
+   {
+    "ar": "(الطباعة) بالأبيض والأسود بتغير الألوان، فاختبر قبلها.",
+    "en": "Black and white printing changes the colours, so test it first."
+   },
+   {
+    "ar": "(الطباعة) على ورق عادي بتوفر في المسودات.",
+    "en": "Plain paper saves money on drafts."
+   },
+   {
+    "ar": "(الملف) الكبير بيتقسم لو المحتوى كتير.",
+    "en": "A big deck splits when there is too much content."
+   },
+   {
+    "ar": "(الوقت) بيتوزع على الأقسام قبل الكتابة.",
+    "en": "Time is allocated to sections before writing."
+   },
+   {
+    "ar": "(الأقسام) بتخلي التنقل أسهل في العرض الطويل.",
+    "en": "Sections make a long deck easier to navigate."
+   },
+   {
+    "ar": "(الملاحظات) بتتكتب لكل شريحة قبل اليوم.",
+    "en": "Notes are written for every slide before the day."
+   },
+   {
+    "ar": "(التدريب) قدام شخص بيوري المشاكل الحقيقية.",
+    "en": "Rehearsing to a person exposes the real problems."
+   },
+   {
+    "ar": "(الأسئلة) الصعبة بتتحضر بإجابة مختصرة.",
+    "en": "Hard questions get a short prepared answer."
+   },
+   {
+    "ar": "(الخطأ) في الشريحة بيتصلح قبل العرض مش فيه.",
+    "en": "A mistake on a slide is fixed before the talk, not during it."
+   },
+   {
+    "ar": "(الملف) بيتفتح من المسار الصحيح مش من الإيميل.",
+    "en": "The file opens from its own folder, not from an email."
+   },
+   {
+    "ar": "(النسخة) الاحتياطية بتتحط على الفلاشة قبل الخروج.",
+    "en": "The backup copy goes on the stick before leaving."
+   },
+   {
+    "ar": "(الشاشة) بتتجرب قبل بداية العرض بعشر دقايق.",
+    "en": "The display is tested ten minutes before the talk."
+   },
+   {
+    "ar": "(الصوت) بيبان على الشاشة إن كان شغال.",
+    "en": "The screen shows whether the sound is working."
+   },
+   {
+    "ar": "(التسجيل) للعرض بيفيد اللي غاب.",
+    "en": "Recording the talk helps whoever missed it."
+   },
+   {
+    "ar": "(الفيديو) المسجل بيتشارك بعد العرض.",
+    "en": "The recorded video is shared after the talk."
+   },
+   {
+    "ar": "(الملف) بيتصدّر كـ PDF للمشاركة الواسعة.",
+    "en": "The deck exports to PDF for wide sharing."
+   },
+   {
+    "ar": "(الرابط) للمشاركة بيحدد صلاحية القراءة.",
+    "en": "A sharing link sets read permission."
+   },
+   {
+    "ar": "(الملف) بيتحفظ باسم فيه الموضوع والتاريخ.",
+    "en": "The file is saved with the subject and the date in its name."
+   },
+   {
+    "ar": "(المجلد) بيتقسم بالفصل أو المشروع.",
+    "en": "Folders split by term or project."
+   },
+   {
+    "ar": "(المراجعة) بتتم مع مدرس تاني قبل العرض.",
+    "en": "A second teacher reviews the deck before the talk."
+   },
+   {
+    "ar": "(التحديث) للبيانات بيتعمل قبل كل عرض.",
+    "en": "The data is refreshed before every talk."
+   },
+   {
+    "ar": "(الأرقام) في الشرائح بتتراجع مع المصدر.",
+    "en": "Figures on the slides are checked against the source."
+   },
+   {
+    "ar": "(الملف) النهائي بيتأرشف بعد العرض.",
+    "en": "The final file is archived after the talk."
+   },
+   {
+    "ar": "(الملاحظات) من الجمهور بتتوثق للتحسين.",
+    "en": "Audience notes are recorded for improvement."
+   },
+   {
+    "ar": "(النسخة) الجاية من العرض بتبدأ من الملاحظات دي.",
+    "en": "The next version starts from those notes."
+   },
+   {
+    "ar": "(الشرائح) اللي فيها صور بس بتوصل أسرع من النص.",
+    "en": "Slides of pictures alone land faster than text."
+   },
+   {
+    "ar": "(العرض) التفاعلي بيسأل الجمهور في النص.",
+    "en": "An interactive talk asks the room questions along the way."
+   },
+   {
+    "ar": "(السؤال) في الشريحة بيفتح نقاش.",
+    "en": "A question on the slide opens the discussion."
+   },
+   {
+    "ar": "(الشريحة) اللي فيها سؤال واحد أوضح من اللي فيها عشرة.",
+    "en": "One question a slide reads clearer than ten."
+   }
+  ],
+  "delivery": [
+   {
+    "ar": "(مربع النص) بيتكبر بالسحب من زاويته مع Shift للحفاظ على النسبة.",
+    "en": "A text box resizes by its corner, with Shift to keep the proportion."
+   },
+   {
+    "ar": "(الخط) في مربع النص بيتظبط من (الصفحة الرئيسية) زي أي نص.",
+    "en": "Text in a box is formatted from Home like any other text."
+   },
+   {
+    "ar": "(المسافة) بين السطور من (فقرة) وبتأثر على القراءة.",
+    "en": "Line spacing is in Paragraph and affects readability."
+   },
+   {
+    "ar": "(المسافة) قبل وبعد الفقرة أنضف من سطر فاضي.",
+    "en": "Space before and after a paragraph reads cleaner than an empty line."
+   },
+   {
+    "ar": "(النص) في العنصر النائب بياخد تنسيق التخطيط.",
+    "en": "Text in a placeholder takes the layout's formatting."
+   },
+   {
+    "ar": "(إعادة تعيين) بترجّع التنسيق للتخطيط لو اتلخبط.",
+    "en": "Reset returns the formatting to the layout when it drifts."
+   },
+   {
+    "ar": "(التخطيط) بيتغير من (الصفحة الرئيسية) والنص بيفضل.",
+    "en": "Changing the layout from Home keeps the text."
+   },
+   {
+    "ar": "(الشرائح) بترث الخط من النسخة الرئيسية.",
+    "en": "Slides inherit the type from the master."
+   },
+   {
+    "ar": "(الخط) اليدوي بيتغلب على خط النسخة الرئيسية.",
+    "en": "Manual type overrides the master's type."
+   },
+   {
+    "ar": "(إعادة تعيين) بتشيل التنسيق اليدوي.",
+    "en": "Reset removes the manual formatting."
+   },
+   {
+    "ar": "(المخطط التفصيلي) في (عرض) بيسهل كتابة المحتوى بسرعة.",
+    "en": "Outline view makes writing the content fast."
+   },
+   {
+    "ar": "(النسخ) من المخطط التفصيلي بياخد النص بس.",
+    "en": "Copying from the outline takes the text only."
+   },
+   {
+    "ar": "(الاستيراد) من مستند Word بياخد العناوين كشرائح.",
+    "en": "Importing from Word takes the headings as slides."
+   },
+   {
+    "ar": "(التصدير) لمستند Word بيطلع النص والصور.",
+    "en": "Exporting to Word gives the text and the pictures."
+   },
+   {
+    "ar": "(المذكرات) بتتصدر لمستند Word للتوزيع.",
+    "en": "Notes export to Word for handouts."
+   },
+   {
+    "ar": "(الشرائح) في (عرض) بتتقفل وتتفتح بسهولة.",
+    "en": "The slide pane collapses and reopens easily."
+   },
+   {
+    "ar": "(الجزء) الجانبي بيتقفل لمساحة أكبر.",
+    "en": "The side pane closes for more room."
+   },
+   {
+    "ar": "(التكبير) لـ 100% بيرجّع الحجم الطبيعي.",
+    "en": "Zoom to 100% returns the normal size."
+   },
+   {
+    "ar": "(المسطرة) بتظهر من (عرض) وبتساعد في المحاذاة.",
+    "en": "The ruler shows from View and helps alignment."
+   },
+   {
+    "ar": "(الشبكة) بتظهر من (عرض) وبتساعد في التوزيع.",
+    "en": "The grid shows from View and helps spacing."
+   },
+   {
+    "ar": "(الأدلة) الذكية بتظهر لوحدها أثناء السحب.",
+    "en": "Smart guides appear while dragging."
+   },
+   {
+    "ar": "(Alt) مع السحب بيمنع الالتصاق بالشبكة.",
+    "en": "Alt while dragging stops snapping to the grid."
+   },
+   {
+    "ar": "(السهم) بيمشي بكسل واحد مع Ctrl.",
+    "en": "An arrow key moves one step, finer with Ctrl."
+   },
+   {
+    "ar": "(التحديد) المتعدد بـ Shift أو Ctrl.",
+    "en": "Shift and Ctrl select several objects."
+   },
+   {
+    "ar": "(تحديد الكل) بـ Ctrl+A جوه الشريحة.",
+    "en": "Ctrl+A selects everything on the slide."
+   },
+   {
+    "ar": "(ترتيب) العناصر بيتظبط من (ترتيب) في (تنسيق).",
+    "en": "Object order is set from Arrange in Format."
+   },
+   {
+    "ar": "(المحاذاة) للشريحة كلها بتختار (محاذاة للشريحة).",
+    "en": "Align to the slide is an option in the Align menu."
+   },
+   {
+    "ar": "(المركز) الأفقي والرأسي بيتم من (محاذاة) ثم (توسيط).",
+    "en": "Centring both ways comes from Align then Middle."
+   },
+   {
+    "ar": "(النسبة) بين العناصر بتتحافظ بـ Shift أثناء التغيير.",
+    "en": "Shift keeps proportions while resizing."
+   },
+   {
+    "ar": "(القص) للصورة بيتعمل من (قص) وبيتشال من (إعادة تعيين الصورة).",
+    "en": "Crop is undone by Reset Picture."
+   },
+   {
+    "ar": "(الضغط) بيصغّر الملف من غير ما يبان في الشاشة.",
+    "en": "Compression shrinks the file without showing on screen."
+   },
+   {
+    "ar": "(الخلفية) الشفافة للصورة بتتشال من (إزالة الخلفية).",
+    "en": "A picture's background is removed with Remove Background."
+   },
+   {
+    "ar": "(تأثيرات) الصورة من (تنسيق الصورة).",
+    "en": "Picture effects are in Picture Format."
+   },
+   {
+    "ar": "(الحدود) للصورة من (حدود الصورة).",
+    "en": "Picture borders are in Picture Border."
+   },
+   {
+    "ar": "(الظل) للصورة من (تأثيرات الصورة).",
+    "en": "Picture shadows are in Picture Effects."
+   },
+   {
+    "ar": "(الترتيب) بين الصور والنص مهم للقراءة.",
+    "en": "The order of pictures and text matters for reading."
+   },
+   {
+    "ar": "(الوصف) البديل للصورة ضروري للوصول.",
+    "en": "Alt text on a picture is essential for accessibility."
+   },
+   {
+    "ar": "(العنوان) على كل شريحة بيساعد قارئ الشاشة.",
+    "en": "A title on every slide helps a screen reader."
+   },
+   {
+    "ar": "(الترتيب) للقراءة بيتظبط من (تسهيل الوصول).",
+    "en": "Reading order is set under Accessibility."
+   },
+   {
+    "ar": "(الفحص) بيلاقي المشاكل قبل العرض.",
+    "en": "The checker finds the problems before the talk."
+   },
+   {
+    "ar": "(التباين) بيتقاس بأدوات والنسبة 4.5:1 حد أدنى.",
+    "en": "Contrast is measured, and 4.5:1 is the minimum."
+   },
+   {
+    "ar": "(الخط) الصغير صعب على ضعاف البصر، والـ 24 حد أدنى معقول.",
+    "en": "Small type is hard for low vision; 24 point is a sensible floor."
+   },
+   {
+    "ar": "(الألوان) الأحمر والأخضر لوحدهم مش كفاية لعمى الألوان.",
+    "en": "Red and green alone fail for colour blindness."
+   },
+   {
+    "ar": "(النص) على الصورة بيحتاج طبقة تعتيم.",
+    "en": "Text on a picture needs a dimming layer."
+   },
+   {
+    "ar": "(الصوت) والتعليق بيتسجلوا من (تسجيل العرض).",
+    "en": "Narration records with Record Slide Show."
+   },
+   {
+    "ar": "(التوقيت) بيتسجل مع التعليق.",
+    "en": "Timings record alongside the narration."
+   },
+   {
+    "ar": "(الفيديو) المصدر بيتحط من (إدراج) ثم (فيديو).",
+    "en": "A video is added from Insert then Video."
+   },
+   {
+    "ar": "(الفيديو) بيتقص من (تشغيل) ثم (قص الفيديو).",
+    "en": "A video is trimmed from Playback then Trim Video."
+   },
+   {
+    "ar": "(الفيديو) بيبدأ من (تشغيل) ثم (بدء).",
+    "en": "A video starts from Playback then Start."
+   },
+   {
+    "ar": "(الفيديو) بيشتغل تلقائي أو بالنقر حسب الاختيار.",
+    "en": "A video plays automatically or on click."
+   },
+   {
+    "ar": "(الصوت) بيشتغل في الخلفية لو اتظبط كده.",
+    "en": "Audio can play in the background when set that way."
+   },
+   {
+    "ar": "(الوسائط) الكبيرة بتكبر الملف، والضغط بيقلله.",
+    "en": "Big media grows the file, and compression reduces it."
+   },
+   {
+    "ar": "(الرابط) لفيديو خارجي بيتطلب نت.",
+    "en": "A link to an outside video needs the network."
+   },
+   {
+    "ar": "(التضمين) بيضمن التشغيل من غير نت.",
+    "en": "Embedding guarantees playback without the network."
+   },
+   {
+    "ar": "(الرسم) التفاعلي بيتعمل بـ (حركات) على العناصر.",
+    "en": "Interactive diagrams are built with animations on objects."
+   },
+   {
+    "ar": "(الارتباط) لشريحة تانية من (إدراج) ثم (رابط).",
+    "en": "A link to another slide comes from Insert then Link."
+   },
+   {
+    "ar": "(الارتباط) لملف خارجي بيفتح لو الملف موجود.",
+    "en": "A link to a file opens when the file is there."
+   },
+   {
+    "ar": "(الأزرار) التفاعلية بتتعمل من (أشكال) مع ارتباط.",
+    "en": "Interactive buttons are shapes with links."
+   },
+   {
+    "ar": "(العرض) التفاعلي بيتطلب تدريب أكتر.",
+    "en": "An interactive talk needs more rehearsal."
+   },
+   {
+    "ar": "(الشريحة) الأولى بتحدد النبرة.",
+    "en": "The first slide sets the tone."
+   },
+   {
+    "ar": "(الشريحة) الأخيرة بتفضل في الذاكرة.",
+    "en": "The last slide stays in memory."
+   },
+   {
+    "ar": "(الوقت) في العرض التدريبي بيتم قياسه.",
+    "en": "Timing is measured in the rehearsal."
+   },
+   {
+    "ar": "(التعديل) بعد التدريب بيركز على الأجزاء الطويلة.",
+    "en": "After rehearsal, edits target the long parts."
+   },
+   {
+    "ar": "(الشرائح) الطويلة بتتقسم على أكتر من شريحة.",
+    "en": "Long slides split over several."
+   },
+   {
+    "ar": "(النص) الطويل بيتحول لمذكرة.",
+    "en": "Long text becomes a handout."
+   },
+   {
+    "ar": "(المذكرة) بتتطبع للجمهور لو محتاج تفاصيل.",
+    "en": "A handout prints for the room when detail is needed."
+   },
+   {
+    "ar": "(المذكرة) فيها الأرقام والمصادر.",
+    "en": "The handout carries the figures and the sources."
+   },
+   {
+    "ar": "(العرض) بيتسجل لو ناس هتتأخر.",
+    "en": "The talk is recorded when people will miss it."
+   },
+   {
+    "ar": "(التسجيل) بيتشارك برابط بعد العرض.",
+    "en": "The recording is shared by link afterwards."
+   },
+   {
+    "ar": "(الملف) بيتصدّر PDF للمشاركة الواسعة.",
+    "en": "The deck exports to PDF for wide sharing."
+   },
+   {
+    "ar": "(الملف) بيتحفظ في مجلد الفصل.",
+    "en": "The file is saved in the term's folder."
+   },
+   {
+    "ar": "(الاسم) على الملف فيه الموضوع والتاريخ.",
+    "en": "The file name holds the subject and the date."
+   },
+   {
+    "ar": "(النسخة) الاحتياطية على السحابة والفلاشة.",
+    "en": "A backup goes to the cloud and a stick."
+   },
+   {
+    "ar": "(المراجعة) مع مدرس تاني بتكشف الافتراضات.",
+    "en": "A second teacher's review exposes the assumptions."
+   },
+   {
+    "ar": "(التحديث) للبيانات قبل كل عرض.",
+    "en": "The data refreshes before every talk."
+   },
+   {
+    "ar": "(الأرقام) بتتراجع مع المصدر.",
+    "en": "Figures are checked against the source."
+   },
+   {
+    "ar": "(المصادر) بتتكتب في آخر شريحة.",
+    "en": "Sources go on the last slide."
+   },
+   {
+    "ar": "(الأسئلة) المتوقعة بتتحضر في المذكرة.",
+    "en": "Expected questions are prepared in the notes."
+   },
+   {
+    "ar": "(الإجابة) المختصرة أقوى من الطويلة.",
+    "en": "A short answer is stronger than a long one."
+   },
+   {
+    "ar": "(التغذية) الراجعة بتتجمع بعد العرض.",
+    "en": "Feedback is gathered after the talk."
+   },
+   {
+    "ar": "(العرض) الجاي بيبدأ من الملاحظات دي.",
+    "en": "The next talk starts from those notes."
+   },
+   {
+    "ar": "(القالب) الموحد بيوفر الوقت ويحافظ على الشكل.",
+    "en": "The shared template saves time and keeps the look."
+   },
+   {
+    "ar": "(القالب) بيتحدث من مكان واحد.",
+    "en": "The template is updated in one place."
+   },
+   {
+    "ar": "(الألوان) في القالب بتتوافق مع هوية المركز.",
+    "en": "The template's colours follow the centre's identity."
+   },
+   {
+    "ar": "(الخطوط) في القالب بتكون متاحة على أجهزة المركز.",
+    "en": "The template's fonts are available on the centre's machines."
+   },
+   {
+    "ar": "(الشعار) في القالب في مكان ثابت.",
+    "en": "The logo sits in a fixed place in the template."
+   },
+   {
+    "ar": "(الغلاف) في القالب جاهز للتعبئة.",
+    "en": "The cover in the template is ready to fill in."
+   },
+   {
+    "ar": "(الطباعة) بالأبيض والأسود بتغير التباين.",
+    "en": "Black and white printing changes the contrast."
+   },
+   {
+    "ar": "(الطباعة) التجريبية بتكشف المشاكل.",
+    "en": "A trial print exposes the problems."
+   },
+   {
+    "ar": "(الورق) اللامع بيصعب القراءة في القاعة.",
+    "en": "Glossy paper is harder to read in a room."
+   },
+   {
+    "ar": "(النسخ) الورقية بتتوزع قبل العرض لو مطلوبة.",
+    "en": "Paper copies go out before the talk when asked for."
+   },
+   {
+    "ar": "(الشاشة) بتتجرب على البروجكتور الحقيقي.",
+    "en": "The display is tested on the real projector."
+   },
+   {
+    "ar": "(الإضاءة) في القاعة بتأثر على الألوان.",
+    "en": "The room's lighting affects the colours."
+   },
+   {
+    "ar": "(الستائر) بتتظبط لو البروجكتور ضعيف.",
+    "en": "Blinds are set when the projector is weak."
+   },
+   {
+    "ar": "(الصوت) بيتجرب على مكبر القاعة.",
+    "en": "The sound is tested on the room's speaker."
+   },
+   {
+    "ar": "(الميكروفون) بيتجرب قبل البدء.",
+    "en": "The microphone is tested before starting."
+   },
+   {
+    "ar": "(الريموت) بيتجرب مع الشاشة.",
+    "en": "The clicker is tested with the display."
+   },
+   {
+    "ar": "(الوقت) بيتظبط على الحائط أو الموبايل.",
+    "en": "The clock is set on the wall or the phone."
+   },
+   {
+    "ar": "(البداية) بتحدد التوقع في أول دقيقة.",
+    "en": "The first minute sets the expectation."
+   },
+   {
+    "ar": "(النهاية) بتلخص وتشكر.",
+    "en": "The end sums up and thanks."
+   },
+   {
+    "ar": "(الأسئلة) بتاخد وقتها في الخطة.",
+    "en": "Questions get their time in the plan."
+   },
+   {
+    "ar": "(الخروج) بعد الوقت المحدد بيعمل مشكلة، فالوقت بيتظبط.",
+    "en": "Running over creates problems, so the time is held."
+   },
+   {
+    "ar": "(الملف) بيتقفل بعد العرض وقبل الخروج.",
+    "en": "The file closes after the talk, before leaving."
+   },
+   {
+    "ar": "(الفلاشة) بتتشال بعد النسخ.",
+    "en": "The stick comes out after copying."
+   },
+   {
+    "ar": "(الجهاز) بيتقفل بأمان.",
+    "en": "The machine shuts down properly."
+   },
+   {
+    "ar": "(النسخة) على السحابة بتتزامن قبل الخروج.",
+    "en": "The cloud copy syncs before leaving."
+   },
+   {
+    "ar": "(الأرشيف) بيحفظ نسخة نهائية.",
+    "en": "The archive keeps a final copy."
+   },
+   {
+    "ar": "(الملاحظات) من العرض بتتكتب في نفس اليوم.",
+    "en": "Notes from the talk are written the same day."
+   },
+   {
+    "ar": "(التحسين) في العرض الجاي بيبدأ من الملاحظات.",
+    "en": "The next version improves from those notes."
+   },
+   {
+    "ar": "(التدريب) المستمر بيخلي العرض أقوى.",
+    "en": "Repeated rehearsal makes the talk stronger."
+   },
+   {
+    "ar": "(الجمهور) بيتظبط على مستواه مش على مستواك.",
+    "en": "The talk is pitched at the room, not at you."
+   },
+   {
+    "ar": "(المثال) العملي بيوصل أسرع من الشرح النظري.",
+    "en": "A worked example lands faster than theory."
+   },
+   {
+    "ar": "(السؤال) للجمهور بيفتح انتباههم.",
+    "en": "A question to the room wakes them up."
+   },
+   {
+    "ar": "(القصة) القصيرة بتثبت الفكرة.",
+    "en": "A short story fixes the idea."
+   },
+   {
+    "ar": "(التكرار) للنقطة المهمة بيساعد الحفظ.",
+    "en": "Repeating the key point helps memory."
+   },
+   {
+    "ar": "(الخلاصة) بتتكرر في النهاية.",
+    "en": "The summary repeats at the end."
+   },
+   {
+    "ar": "(العرض) الناجح بيبني على اللي قبله.",
+    "en": "A good talk builds on the one before."
+   },
+   {
+    "ar": "(الملاحظات) من الجمهور بتوجه العرض الجاي.",
+    "en": "The room's notes steer the next talk."
+   },
+   {
+    "ar": "(الملف) النهائي بيتأرشف للرجوع.",
+    "en": "The final file is archived for later."
+   },
+   {
+    "ar": "(الأرشفة) بتحفظ الجهد لمشاريع مشابهة.",
+    "en": "The archive saves effort on similar work."
+   }
+  ],
+  "close": [
+   {
+    "ar": "(العرض) بيتقفل بعد ما تتأكد إن الملف اتحفظ على السحابة.",
+    "en": "Close the deck once the file is confirmed saved to the cloud."
+   },
+   {
+    "ar": "(الملاحظات) المكتوبة بعد العرض بتتحول لتعديلات في النسخة الجاية.",
+    "en": "Notes written after the talk become edits in the next version."
+   }
+  ]
+ },
+ "english": {
+  "basics": [
+   {
+    "ar": "فعل be في المضارع ليه تلات صور بس: am مع I، وis مع he/she/it، وare مع you/we/they.",
+    "en": "I am · you are · he/she/it is · we are · they are.",
+    "kind": "rule",
+    "topic": "الأساس: be والضمائر والأدوات",
+    "lesson": "e1"
+   },
+   {
+    "ar": "التعريف بالنفس بترتيب ثابت: الاسم، بعدين الشغل، بعدين البلد.",
+    "en": "I am Ahmed. I am a technician from Cairo.",
+    "kind": "example",
+    "topic": "الأساس: be والضمائر والأدوات",
+    "lesson": "e1"
+   },
+   {
+    "ar": "الاختصار في الكلام والكتابة العادية: I'm وhe's وshe's وit's وyou're وwe're وthey're.",
+    "en": "I'm a student. She's a teacher. They're from Fayoum.",
+    "kind": "rule",
+    "topic": "الأساس: be والضمائر والأدوات",
+    "lesson": "e1"
+   },
+   {
+    "ar": "النفي بنحط not بعد be على طول، والاختصار isn't وaren't.",
+    "en": "He is not here. = He isn't here. We are not late. = We aren't late.",
+    "kind": "rule",
+    "topic": "الأساس: be والضمائر والأدوات",
+    "lesson": "e1"
+   },
+   {
+    "ar": "سؤال be بيتقدّم على الفاعل: Are you…? Is he…? والإجابة القصيرة بتعيد الضمير مع be.",
+    "en": "Are you a student? — Yes, I am. / No, I'm not.",
+    "kind": "example",
+    "topic": "الأساس: be والضمائر والأدوات",
+    "lesson": "e1"
+   },
+   {
+    "ar": "في الإجابة القصيرة بالإيجاب مبنختصرش: Yes, I am (مش Yes, I'm).",
+    "en": "Yes, I am. · Yes, she is. · No, they aren't.",
+    "kind": "rule",
+    "topic": "الأساس: be والضمائر والأدوات",
+    "lesson": "e1"
+   },
+   {
+    "ar": "ضمائر الفاعل: I, you, he, she, it, we, they. هي اللي بتبدأ الجملة وبتحل محل الاسم.",
+    "en": "I, you, he, she, it, we, they — the subject of the sentence.",
+    "kind": "def",
+    "topic": "الأساس: be والضمائر والأدوات",
+    "lesson": "e1"
+   },
+   {
+    "ar": "الضمير it بنستخدمه للمكان والحاجة والحيوان، مش بس للجماد: It is a big centre.",
+    "en": "it = a thing, a place, an animal, or the weather/time: It is hot today.",
+    "kind": "rule",
+    "topic": "الأساس: be والضمائر والأدوات",
+    "lesson": "e1"
+   },
+   {
+    "ar": "صفات الملكية بتيجي قبل الاسم: my, your, his, her, its, our, their.",
+    "en": "my book · your phone · his car · her name · our centre · their class.",
+    "kind": "rule",
+    "topic": "الأساس: be والضمائر والأدوات",
+    "lesson": "e2"
+   },
+   {
+    "ar": "her معناها ملكية لبنت، وhis ملكية لولد. الاسم اللي بعدها مش بيتغير.",
+    "en": "Ahmed and his sister Mona and her bag.",
+    "kind": "rule",
+    "topic": "الأساس: be والضمائر والأدوات",
+    "lesson": "e2"
+   },
+   {
+    "ar": "ملكية الأسماء بـ 's: الاسم + 's + الحاجة المملوكة.",
+    "en": "Ahmed's phone · the teacher's room · my sister's car.",
+    "kind": "rule",
+    "topic": "الأساس: be والضمائر والأدوات",
+    "lesson": "e2"
+   },
+   {
+    "ar": "الجمع اللي بياخد ' بره الـ s: the students' books (كتب الطلبة كلهم).",
+    "en": "the student's book (book of one student) / the students' books (books of all students).",
+    "kind": "rule",
+    "topic": "الأساس: be والضمائر والأدوات",
+    "lesson": "e2"
+   },
+   {
+    "ar": "a قبل الكلمة اللي بتبدأ بصوت ساكن، وan قبل الصوت المتحرك (a, e, i, o, u).",
+    "en": "a table, a car, a job / an apple, an engineer, an hour.",
+    "kind": "rule",
+    "topic": "الأساس: be والضمائر والأدوات",
+    "lesson": "e2"
+   },
+   {
+    "ar": "an بتيجي حسب الصوت مش الحرف: an hour (الـ h ساكنة)، وa university (بتبدأ بصوت /ju/).",
+    "en": "an hour, an honest man / a university, a European city.",
+    "kind": "rule",
+    "topic": "الأساس: be والضمائر والأدوات",
+    "lesson": "e2"
+   },
+   {
+    "ar": "the لما الحاجة معروفة أو اتكلمنا عنها قبل كده أو في الدنيا واحدة.",
+    "en": "Close the door. The sun is hot. The teacher is here.",
+    "kind": "rule",
+    "topic": "الأساس: be والضمائر والأدوات",
+    "lesson": "e2"
+   },
+   {
+    "ar": "بنستخدم a/an أول مرة نتكلم عن حاجة، وthe تاني مرة.",
+    "en": "I have a phone. The phone is new.",
+    "kind": "rule",
+    "topic": "الأساس: be والضمائر والأدوات",
+    "lesson": "e2"
+   },
+   {
+    "ar": "مفيش أداة قبل الجمع العام واللامعدود العام.",
+    "en": "I like books. Water is important. Students work hard.",
+    "kind": "rule",
+    "topic": "الأساس: be والضمائر والأدوات",
+    "lesson": "e2"
+   },
+   {
+    "ar": "مفيش أداة قبل أسماء البلدان والمدن والشوارع والوجبات.",
+    "en": "in Egypt, in Cairo, on Tahrir Street, after lunch.",
+    "kind": "rule",
+    "topic": "الأساس: be والضمائر والأدوات",
+    "lesson": "e2"
+   },
+   {
+    "ar": "الجمع العادي بـ s، وبعد ch, sh, s, x, o بنحط es.",
+    "en": "books, chairs / watches, boxes, buses, tomatoes.",
+    "kind": "rule",
+    "topic": "الأساس: be والضمائر والأدوات",
+    "lesson": "e2"
+   },
+   {
+    "ar": "الحرف الساكن + y بيتحول ies: city → cities. لكن متحرك + y بيفضل زي ما هو: boy → boys.",
+    "en": "city → cities, family → families / boy → boys, day → days.",
+    "kind": "rule",
+    "topic": "الأساس: be والضمائر والأدوات",
+    "lesson": "e2"
+   },
+   {
+    "ar": "جمع شاذ لازم يتحفظ: man → men, woman → women, child → children, person → people.",
+    "en": "man → men, woman → women, child → children, person → people, foot → feet.",
+    "kind": "rule",
+    "topic": "الأساس: be والضمائر والأدوات",
+    "lesson": "e2"
+   },
+   {
+    "ar": "الأسماء اللامعدودة زي water, information, money مفيهاش جمع بـ s.",
+    "en": "information (not informations), money, advice, furniture, homework.",
+    "kind": "rule",
+    "topic": "الأساس: be والضمائر والأدوات",
+    "lesson": "e2"
+   },
+   {
+    "ar": "this وthat للمفرد، وthese وthose للجمع. this/these قريبة، وthat/those بعيدة.",
+    "en": "this book / these books · that car / those cars.",
+    "kind": "rule",
+    "topic": "الأساس: be والضمائر والأدوات",
+    "lesson": "e2"
+   },
+   {
+    "ar": "مع this وthat الفعل بيفضل مفرد، ومع these وthose بيفضل جمع.",
+    "en": "This is my bag. These are my books. That is his desk. Those are our files.",
+    "kind": "rule",
+    "topic": "الأساس: be والضمائر والأدوات",
+    "lesson": "e2"
+   },
+   {
+    "ar": "there is للمفرد وthere are للجمع، ومعناها \"فيه\" مش \"هنا\".",
+    "en": "There is a computer in the room. There are ten students in the class.",
+    "kind": "rule",
+    "topic": "الأساس: be والضمائر والأدوات",
+    "lesson": "e1"
+   },
+   {
+    "ar": "نفي there: there isn't / there aren't. والسؤال: Is there…? Are there…?",
+    "en": "There isn't a printer here. Are there any chairs? — Yes, there are.",
+    "kind": "rule",
+    "topic": "الأساس: be والضمائر والأدوات",
+    "lesson": "e1"
+   },
+   {
+    "ar": "have got وhave نفس المعنى في الحاضر: عندي / معايا.",
+    "en": "I have a laptop. = I have got a laptop. She has a new phone.",
+    "kind": "rule",
+    "topic": "الأساس: be والضمائر والأدوات",
+    "lesson": "e2"
+   },
+   {
+    "ar": "he/she/it بياخدوا has، وباقي الضمائر have.",
+    "en": "He has a car. They have a car. I have a car.",
+    "kind": "rule",
+    "topic": "الأساس: be والضمائر والأدوات",
+    "lesson": "e2"
+   },
+   {
+    "ar": "الترتيب في الجملة الإنجليزية ثابت: فاعل + فعل + باقي الجملة. مش بنقدّم الفعل.",
+    "en": "Ahmed writes the report every day. (not: Writes Ahmed the report.)",
+    "kind": "rule",
+    "topic": "الأساس: be والضمائر والأدوات",
+    "lesson": "e2"
+   },
+   {
+    "ar": "الصفة بتيجي قبل الاسم ومش بتاخد جمع: a big room / big rooms.",
+    "en": "a new computer / two new computers (not: news computers).",
+    "kind": "rule",
+    "topic": "الأساس: be والضمائر والأدوات",
+    "lesson": "e2"
+   },
+   {
+    "ar": "لما يبقى في أكتر من صفة: الرأي قبل الحقيقة، والمقاس قبل اللون.",
+    "en": "a nice big black bag.",
+    "kind": "rule",
+    "topic": "الأساس: be والضمائر والأدوات",
+    "lesson": "e2"
+   },
+   {
+    "ar": "عشان تسأل عن الاسم: What is your name? وعن الشغل: What do you do?",
+    "en": "What is your name? — My name is Mona. What do you do? — I am a nurse.",
+    "kind": "rule",
+    "topic": "الأساس: be والضمائر والأدوات",
+    "lesson": "e1"
+   },
+   {
+    "ar": "عشان تسأل عن البلد: Where are you from? والإجابة: I am from + البلد.",
+    "en": "Where are you from? — I'm from Egypt.",
+    "kind": "rule",
+    "topic": "الأساس: be والضمائر والأدوات",
+    "lesson": "e1"
+   },
+   {
+    "ar": "How old are you? بيتسأل عن السن، والإجابة: I am twenty years old.",
+    "en": "How old are you? — I'm eighteen years old.",
+    "kind": "rule",
+    "topic": "الأساس: be والضمائر والأدوات",
+    "lesson": "e1"
+   },
+   {
+    "ar": "الاسم اللي بعد be أو بعد a بيبقى مفرد في الوظيفة: a teacher, an engineer.",
+    "en": "She is a teacher. He is an engineer. They are teachers.",
+    "kind": "rule",
+    "topic": "الأساس: be والضمائر والأدوات",
+    "lesson": "e1"
+   },
+   {
+    "ar": "الوداع والتحية بجمل قصيرة ثابتة، مش ترجمة حرفية.",
+    "en": "Good morning. / Good evening. / Nice to meet you. / See you tomorrow.",
+    "kind": "rule",
+    "topic": "الأساس: be والضمائر والأدوات",
+    "lesson": "e1"
+   },
+   {
+    "ar": "حوار تعارف كامل في أربع جمل: اسم، شغل، بلد، تحية ختام.",
+    "en": "Hello, I'm Salma. I'm a student from Giza. Nice to meet you. — Nice to meet you too.",
+    "kind": "example",
+    "topic": "الأساس: be والضمائر والأدوات",
+    "lesson": "e1"
+   },
+   {
+    "ar": "الأرقام من 13 لـ 19 بتنتهي بـ teen، والعشرات بتنتهي بـ ty، والنطق مختلف: thirteen / thirty.",
+    "en": "thirteen (13) · thirty (30) · fifteen (15) · fifty (50).",
+    "kind": "rule",
+    "topic": "الأساس: be والضمائر والأدوات",
+    "lesson": "e2"
+   },
+   {
+    "ar": "التاريخ بالإنجليزي: الشهر الأول بعدين اليوم، وأيام الشهر بترتيب: the fifth of May.",
+    "en": "5 May 2026 = the fifth of May, twenty twenty-six.",
+    "kind": "rule",
+    "topic": "الأساس: be والضمائر والأدوات",
+    "lesson": "e4"
+   },
+   {
+    "ar": "السنة بتتقري جوزين جوزين: 1998 = nineteen ninety-eight.",
+    "en": "2026 = twenty twenty-six · 1998 = nineteen ninety-eight.",
+    "kind": "rule",
+    "topic": "الأساس: be والضمائر والأدوات",
+    "lesson": "e4"
+   },
+   {
+    "ar": "الساعة: past بعد النص، وto قبل النص. 3:15 = a quarter past three.",
+    "en": "3:15 a quarter past three · 3:30 half past three · 3:45 a quarter to four.",
+    "kind": "rule",
+    "topic": "الأساس: be والضمائر والأدوات",
+    "lesson": "e4"
+   },
+   {
+    "ar": "a.m. من بعد نص الليل للضهر، وp.m. من الضهر لنص الليل.",
+    "en": "The class starts at 9 a.m. and ends at 2 p.m.",
+    "kind": "rule",
+    "topic": "الأساس: be والضمائر والأدوات",
+    "lesson": "e4"
+   },
+   {
+    "ar": "at للساعة بالظبط، وon لليوم والتاريخ، وin للشهر والسنة والفترة.",
+    "en": "at 7 o'clock · on Monday · on 5 May · in June · in 2026 · in the morning.",
+    "kind": "rule",
+    "topic": "الأساس: be والضمائر والأدوات",
+    "lesson": "e4"
+   },
+   {
+    "ar": "استثناءات لازم تتحفظ: at night, at noon, at the weekend (بريطاني), on the weekend (أمريكي).",
+    "en": "at night · at noon · on Friday morning.",
+    "kind": "rule",
+    "topic": "الأساس: be والضمائر والأدوات",
+    "lesson": "e4"
+   },
+   {
+    "ar": "next وlast وthis قبل اليوم مش بياخدوا on.",
+    "en": "next Monday · last week · this morning.",
+    "kind": "rule",
+    "topic": "الأساس: be والضمائر والأدوات",
+    "lesson": "e4"
+   },
+   {
+    "ar": "كلمة please بتحوّل الأمر لطلب مؤدب، وبتيجي في الآخر أو الأول.",
+    "en": "Open the window, please. / Please sit down.",
+    "kind": "rule",
+    "topic": "الأساس: be والضمائر والأدوات",
+    "lesson": "e1"
+   },
+   {
+    "ar": "الطلب المؤدب بـ Could you…? أو Can you…? وبعده الفعل في المصدر.",
+    "en": "Could you help me, please? Can you repeat that?",
+    "kind": "rule",
+    "topic": "الأساس: be والضمائر والأدوات",
+    "lesson": "e1"
+   },
+   {
+    "ar": "الرد على الطلب: Sure / Of course / No problem، والرفض المؤدب: Sorry, I can't.",
+    "en": "Sure. / Of course. / Sorry, I can't right now.",
+    "kind": "rule",
+    "topic": "الأساس: be والضمائر والأدوات",
+    "lesson": "e1"
+   },
+   {
+    "ar": "الضمير after preposition بيبقى مفعول: with me, for him, to her.",
+    "en": "This is for me. Come with us. I spoke to her.",
+    "kind": "rule",
+    "topic": "الأساس: be والضمائر والأدوات",
+    "lesson": "e2"
+   },
+   {
+    "ar": "ضمائر المفعول: me, you, him, her, it, us, them.",
+    "en": "me, you, him, her, it, us, them.",
+    "kind": "def",
+    "topic": "الأساس: be والضمائر والأدوات",
+    "lesson": "e2"
+   },
+   {
+    "ar": "الاسم اللي بعد من/في/على في الإنجليزي بياخد حرف جر، والحرف بيتحدد بالكلمة مش بالعربي.",
+    "en": "listen to music · wait for the bus · depend on the price.",
+    "kind": "rule",
+    "topic": "الأساس: be والضمائر والأدوات",
+    "lesson": "e2"
+   },
+   {
+    "ar": "في السؤال غير المباشر الترتيب بيفضل فاعل + فعل، مش سؤال.",
+    "en": "Do you know where the office is? (not: where is the office).",
+    "kind": "rule",
+    "topic": "الأساس: be والضمائر والأدوات",
+    "lesson": "e2"
+   },
+   {
+    "ar": "الروتين اليومي بيتكتب بالمضارع البسيط مع كلمات زي every day وusually.",
+    "en": "I get up at seven, I have breakfast, and I go to the centre every day.",
+    "kind": "example",
+    "topic": "الأساس: be والضمائر والأدوات",
+    "lesson": "e3"
+   },
+   {
+    "ar": "الاسم اللي بعده رقم مش بيتجمع: a five-year plan، لكن five years.",
+    "en": "a ten-minute break · a twenty-year-old student.",
+    "kind": "rule",
+    "topic": "الأساس: be والضمائر والأدوات",
+    "lesson": "e1"
+   },
+   {
+    "ar": "عشان تنادي حد بإسمه في الأول: Ahmed, come here. والفاصلة بتفصل النداء.",
+    "en": "Mona, this is my teacher.",
+    "kind": "rule",
+    "topic": "الأساس: be والضمائر والأدوات",
+    "lesson": "e1"
+   },
+   {
+    "ar": "both / all / every: both للاتنين، all للجمع كله، every للمفرد.",
+    "en": "Both students passed. All the students passed. Every student has a book.",
+    "kind": "rule",
+    "topic": "الأساس: be والضمائر والأدوات",
+    "lesson": "e2"
+   }
+  ],
+  "tenses": [
+   {
+    "ar": "المضارع البسيط: الفعل بيبقى في المصدر مع I/you/we/they، وبياخد s مع he/she/it.",
+    "en": "I work. You work. He works. She works. It works. We work. They work.",
+    "kind": "rule",
+    "topic": "الأزمنة: من المضارع للمستقبل",
+    "lesson": "e3"
+   },
+   {
+    "ar": "الفعل اللي بينتهي بـ o أو ch أو sh أو ss أو x بياخد es مع he/she/it.",
+    "en": "go → goes · watch → watches · finish → finishes · miss → misses · fix → fixes.",
+    "kind": "rule",
+    "topic": "الأزمنة: من المضارع للمستقبل",
+    "lesson": "e3"
+   },
+   {
+    "ar": "ساكن + y بيتحول ies مع he/she/it، ومتحرك + y بيفضل زي ما هو.",
+    "en": "study → studies · carry → carries / play → plays · buy → buys.",
+    "kind": "rule",
+    "topic": "الأزمنة: من المضارع للمستقبل",
+    "lesson": "e3"
+   },
+   {
+    "ar": "have مع he/she/it بتبقى has، وdo بتبقى does، وgo بتبقى goes.",
+    "en": "She has a car. He does his homework. She goes to work at eight.",
+    "kind": "rule",
+    "topic": "الأزمنة: من المضارع للمستقبل",
+    "lesson": "e3"
+   },
+   {
+    "ar": "النفي في المضارع البسيط: don't / doesn't + الفعل في المصدر (من غير s).",
+    "en": "I don't work on Friday. He doesn't work on Friday. (not: doesn't works)",
+    "kind": "rule",
+    "topic": "الأزمنة: من المضارع للمستقبل",
+    "lesson": "e3"
+   },
+   {
+    "ar": "السؤال في المضارع البسيط: Do / Does + الفاعل + المصدر.",
+    "en": "Do you speak English? Does she live in Cairo?",
+    "kind": "rule",
+    "topic": "الأزمنة: من المضارع للمستقبل",
+    "lesson": "e3"
+   },
+   {
+    "ar": "الإجابة القصيرة: Yes, I do. / No, she doesn't. بنرد بالفعل المساعد مش بالفعل الأصلي.",
+    "en": "Do you work here? — Yes, I do. Does he drive? — No, he doesn't.",
+    "kind": "rule",
+    "topic": "الأزمنة: من المضارع للمستقبل",
+    "lesson": "e3"
+   },
+   {
+    "ar": "المضارع البسيط للعادة والروتين والحقيقة، مش للحاجة اللي بتحصل دلوقتي.",
+    "en": "I drink tea every morning. The centre opens at nine. Water boils at 100°C.",
+    "kind": "rule",
+    "topic": "الأزمنة: من المضارع للمستقبل",
+    "lesson": "e3"
+   },
+   {
+    "ar": "كلمات بتدل على المضارع البسيط: every day, usually, always, sometimes, never, on Mondays.",
+    "en": "She usually finishes at four. We never work on Saturday.",
+    "kind": "rule",
+    "topic": "الأزمنة: من المضارع للمستقبل",
+    "lesson": "e3"
+   },
+   {
+    "ar": "ظرف التكرار بييجي قبل الفعل الأساسي وبعد فعل be.",
+    "en": "He always comes early. He is always early.",
+    "kind": "rule",
+    "topic": "الأزمنة: من المضارع للمستقبل",
+    "lesson": "e3"
+   },
+   {
+    "ar": "ترتيب التكرار من الأكتر للأقل: always, usually, often, sometimes, rarely, never.",
+    "en": "always → usually → often → sometimes → rarely → never.",
+    "kind": "rule",
+    "topic": "الأزمنة: من المضارع للمستقبل",
+    "lesson": "e3"
+   },
+   {
+    "ar": "المضارع المستمر: am/is/are + الفعل + ing، للحاجة اللي بتحصل دلوقتي.",
+    "en": "I am working now. She is studying. They are waiting outside.",
+    "kind": "rule",
+    "topic": "الأزمنة: من المضارع للمستقبل",
+    "lesson": "e3"
+   },
+   {
+    "ar": "قواعد إضافة ing: run → running (نضاعف الساكن)، make → making (نشيل e)، lie → lying.",
+    "en": "stop → stopping · write → writing · sit → sitting · die → dying.",
+    "kind": "rule",
+    "topic": "الأزمنة: من المضارع للمستقبل",
+    "lesson": "e3"
+   },
+   {
+    "ar": "نفي المضارع المستمر: am/is/are + not + ing، والسؤال بيتقدّم be على الفاعل.",
+    "en": "He isn't working today. Are you listening? — Yes, I am.",
+    "kind": "rule",
+    "topic": "الأزمنة: من المضارع للمستقبل",
+    "lesson": "e3"
+   },
+   {
+    "ar": "أفعال الحالة مش بتاخد ing: know, like, want, need, understand, believe, have (ملكية).",
+    "en": "I know the answer. (not: I am knowing) · She wants a coffee. (not: is wanting)",
+    "kind": "rule",
+    "topic": "الأزمنة: من المضارع للمستقبل",
+    "lesson": "e3"
+   },
+   {
+    "ar": "كلمات بتدل على المضارع المستمر: now, right now, at the moment, today, this week.",
+    "en": "At the moment I am learning Access. This week we are reviewing.",
+    "kind": "rule",
+    "topic": "الأزمنة: من المضارع للمستقبل",
+    "lesson": "e3"
+   },
+   {
+    "ar": "الفرق: المضارع البسيط للعادة، والمستمر للحاجة المؤقتة أو اللي بتحصل الآن.",
+    "en": "I work in a centre. / I am working in Cairo this month.",
+    "kind": "rule",
+    "topic": "الأزمنة: من المضارع للمستقبل",
+    "lesson": "e3"
+   },
+   {
+    "ar": "الفعل be نفسه مش بياخد ing في المضارع المستمر العادي.",
+    "en": "She is tired now. (not: She is being tired)",
+    "kind": "rule",
+    "topic": "الأزمنة: من المضارع للمستقبل",
+    "lesson": "e3"
+   },
+   {
+    "ar": "الماضي البسيط المنتظم: الفعل + ed، وبيبقى واحد لكل الضمائر.",
+    "en": "work → worked · play → played · watch → watched · visit → visited.",
+    "kind": "rule",
+    "topic": "الأزمنة: من المضارع للمستقبل",
+    "lesson": "e9"
+   },
+   {
+    "ar": "قواعد ed: ساكن قصير بعد متحرك قصير بنضاعف الحرف (stop → stopped)، والحرف الساكن + y بيتحول ied.",
+    "en": "stop → stopped · plan → planned / study → studied · carry → carried.",
+    "kind": "rule",
+    "topic": "الأزمنة: من المضارع للمستقبل",
+    "lesson": "e9"
+   },
+   {
+    "ar": "نطق ed تلات صور: /t/ بعد الصوت الساكن، /d/ بعد المتحرك، /ɪd/ بعد t أو d.",
+    "en": "worked /t/ · played /d/ · wanted /ɪd/.",
+    "kind": "rule",
+    "topic": "الأزمنة: من المضارع للمستقبل",
+    "lesson": "e9"
+   },
+   {
+    "ar": "أفعال شاذة لازم تتحفظ بالماضي: go → went, have → had, do → did, make → made, take → took.",
+    "en": "go → went · have → had · do → did · make → made · take → took.",
+    "kind": "rule",
+    "topic": "الأزمنة: من المضارع للمستقبل",
+    "lesson": "e9"
+   },
+   {
+    "ar": "أفعال شاذة تانية: see → saw, come → came, get → got, say → said, buy → bought, think → thought.",
+    "en": "see → saw · come → came · get → got · say → said · buy → bought · think → thought.",
+    "kind": "rule",
+    "topic": "الأزمنة: من المضارع للمستقبل",
+    "lesson": "e9"
+   },
+   {
+    "ar": "وأيضًا: write → wrote, eat → ate, drink → drank, speak → spoke, give → gave, find → found, tell → told, know → knew.",
+    "en": "write → wrote · eat → ate · drink → drank · speak → spoke · give → gave · find → found · tell → told · know → knew.",
+    "kind": "rule",
+    "topic": "الأزمنة: من المضارع للمستقبل",
+    "lesson": "e9"
+   },
+   {
+    "ar": "put وread وcut مابيتغيروش في الكتابة، لكن read نطقها بتتغير لـ /red/.",
+    "en": "I put it here yesterday. I read the email this morning. (read = /red/)",
+    "kind": "rule",
+    "topic": "الأزمنة: من المضارع للمستقبل",
+    "lesson": "e9"
+   },
+   {
+    "ar": "نفي الماضي: didn't + الفعل في المصدر، والفعل مابيرجعش ماضي تاني.",
+    "en": "I didn't go yesterday. (not: didn't went) She didn't call me.",
+    "kind": "rule",
+    "topic": "الأزمنة: من المضارع للمستقبل",
+    "lesson": "e9"
+   },
+   {
+    "ar": "سؤال الماضي: Did + الفاعل + المصدر، والإجابة القصيرة بـ did / didn't.",
+    "en": "Did you finish the report? — Yes, I did. / No, I didn't.",
+    "kind": "rule",
+    "topic": "الأزمنة: من المضارع للمستقبل",
+    "lesson": "e9"
+   },
+   {
+    "ar": "فعل be في الماضي: was مع I/he/she/it، وwere مع you/we/they.",
+    "en": "I was at home. They were at the centre. She was tired.",
+    "kind": "rule",
+    "topic": "الأزمنة: من المضارع للمستقبل",
+    "lesson": "e9"
+   },
+   {
+    "ar": "نفي was/were بـ wasn't وweren't، والسؤال بتقديم was/were.",
+    "en": "He wasn't in the office. Were you at the meeting? — Yes, I was.",
+    "kind": "rule",
+    "topic": "الأزمنة: من المضارع للمستقبل",
+    "lesson": "e9"
+   },
+   {
+    "ar": "كلمات بتدل على الماضي البسيط: yesterday, last week, two days ago, in 2020, on Monday.",
+    "en": "I finished the course last month. She called two hours ago.",
+    "kind": "rule",
+    "topic": "الأزمنة: من المضارع للمستقبل",
+    "lesson": "e9"
+   },
+   {
+    "ar": "ago بتيجي بعد الفترة، وlast قبلها.",
+    "en": "three days ago · last year · two weeks ago · last Monday.",
+    "kind": "rule",
+    "topic": "الأزمنة: من المضارع للمستقبل",
+    "lesson": "e9"
+   },
+   {
+    "ar": "الماضي المستمر: was/were + ing، لحاجة كانت شغالة في وقت معين في الماضي.",
+    "en": "At eight o'clock I was driving to work. They were studying all evening.",
+    "kind": "rule",
+    "topic": "الأزمنة: من المضارع للمستقبل",
+    "lesson": "e9"
+   },
+   {
+    "ar": "لما حاجة قطعَت حاجة: المقطع في الماضي البسيط، والخلفية في الماضي المستمر، مع when أو while.",
+    "en": "I was cooking when the phone rang. While I was driving, it started to rain.",
+    "kind": "rule",
+    "topic": "الأزمنة: من المضارع للمستقبل",
+    "lesson": "e9"
+   },
+   {
+    "ar": "while بتجيي قبل الماضي المستمر عادة، وwhen قبل الماضي البسيط.",
+    "en": "While I was waiting, I read the manual. When he arrived, we started.",
+    "kind": "rule",
+    "topic": "الأزمنة: من المضارع للمستقبل",
+    "lesson": "e9"
+   },
+   {
+    "ar": "الماضي البسيط بيسرد الأحداث بالترتيب، والمستمر بيرسم الخلفية.",
+    "en": "I got home, I opened the door, and I saw the letter. It was raining and the street was empty.",
+    "kind": "rule",
+    "topic": "الأزمنة: من المضارع للمستقبل",
+    "lesson": "e9"
+   },
+   {
+    "ar": "الحكاية أو التقرير بيفضل ماضي بسيط من أوله لآخره، مابنخلطش مع المضارع.",
+    "en": "Yesterday I went to the centre, I met the manager, and we talked about the new class.",
+    "kind": "rule",
+    "topic": "الأزمنة: من المضارع للمستقبل",
+    "lesson": "e9"
+   },
+   {
+    "ar": "المضارع التام: have/has + التصريف التالت، وبيربط الماضي بالحاضر.",
+    "en": "I have finished the report. She has left the office.",
+    "kind": "rule",
+    "topic": "الأزمنة: من المضارع للمستقبل",
+    "lesson": "e9"
+   },
+   {
+    "ar": "التصريف التالت المنتظم زي ed، والشاذ بيتحفظ: go → gone, see → seen, do → done, write → written.",
+    "en": "go → gone · see → seen · do → done · write → written · eat → eaten · take → taken.",
+    "kind": "rule",
+    "topic": "الأزمنة: من المضارع للمستقبل",
+    "lesson": "e9"
+   },
+   {
+    "ar": "نفي المضارع التام: haven't / hasn't + التصريف التالت.",
+    "en": "I haven't finished yet. He hasn't called me.",
+    "kind": "rule",
+    "topic": "الأزمنة: من المضارع للمستقبل",
+    "lesson": "e9"
+   },
+   {
+    "ar": "السؤال بـ Have/Has + الفاعل + التصريف التالت.",
+    "en": "Have you seen the new form? Has she sent the file?",
+    "kind": "rule",
+    "topic": "الأزمنة: من المضارع للمستقبل",
+    "lesson": "e9"
+   },
+   {
+    "ar": "للتجربة في العمر: ever في السؤال وnever في النفي، من غير تحديد وقت.",
+    "en": "Have you ever used Access? — No, I have never used it.",
+    "kind": "rule",
+    "topic": "الأزمنة: من المضارع للمستقبل",
+    "lesson": "e9"
+   },
+   {
+    "ar": "just وalready في الإيجابي، وyet في النفي والسؤال.",
+    "en": "I have just sent it. She has already left. I haven't finished yet. Have you eaten yet?",
+    "kind": "rule",
+    "topic": "الأزمنة: من المضارع للمستقبل",
+    "lesson": "e9"
+   },
+   {
+    "ar": "for للمدة (for three years) وsince لنقطة البداية (since 2020).",
+    "en": "I have worked here for two years. I have lived in Cairo since 2020.",
+    "kind": "rule",
+    "topic": "الأزمنة: من المضارع للمستقبل",
+    "lesson": "e9"
+   },
+   {
+    "ar": "المضارع التام مابنستخدمهوش مع وقت ماضي محدد.",
+    "en": "I have seen him yesterday ✗ → I saw him yesterday ✓",
+    "kind": "rule",
+    "topic": "الأزمنة: من المضارع للمستقبل",
+    "lesson": "e9"
+   },
+   {
+    "ar": "الفرق: past simple لحدث منتهي بوقته، present perfect لنتيجة لسه مؤثرة أو تجربة.",
+    "en": "I sent the email at nine. / I have sent the email (so it is done now).",
+    "kind": "rule",
+    "topic": "الأزمنة: من المضارع للمستقبل",
+    "lesson": "e9"
+   },
+   {
+    "ar": "will + المصدر لكل الضمائر، للقرار اللحظي والوعد والتوقع.",
+    "en": "I will call you tonight. Don't worry, I will help you.",
+    "kind": "rule",
+    "topic": "الأزمنة: من المضارع للمستقبل",
+    "lesson": "e10"
+   },
+   {
+    "ar": "نفي will: won't، والسؤال بتقديم will.",
+    "en": "He won't come today. Will you be at the centre tomorrow?",
+    "kind": "rule",
+    "topic": "الأزمنة: من المضارع للمستقبل",
+    "lesson": "e10"
+   },
+   {
+    "ar": "going to + المصدر للخطة اللي اتقررت قبل الكلام، وللدليل الواضح.",
+    "en": "I am going to study Access next month. Look at those clouds — it is going to rain.",
+    "kind": "rule",
+    "topic": "الأزمنة: من المضارع للمستقبل",
+    "lesson": "e10"
+   },
+   {
+    "ar": "الفرق: will للقرار في نفس اللحظة، وgoing to لخطة موجودة.",
+    "en": "The phone is ringing — I will answer it. / I am going to visit my family on Friday.",
+    "kind": "rule",
+    "topic": "الأزمنة: من المضارع للمستقبل",
+    "lesson": "e10"
+   },
+   {
+    "ar": "المضارع المستمر بيستخدم للموعد المتفق عليه في المستقبل.",
+    "en": "I am meeting the manager at ten tomorrow.",
+    "kind": "rule",
+    "topic": "الأزمنة: من المضارع للمستقبل",
+    "lesson": "e10"
+   },
+   {
+    "ar": "بعد when وif في المستقبل بنستخدم المضارع، مش will.",
+    "en": "When I finish, I will call you. If it rains, we will stay at home.",
+    "kind": "rule",
+    "topic": "الأزمنة: من المضارع للمستقبل",
+    "lesson": "e10"
+   },
+   {
+    "ar": "will وgoing to مابيتستخدموش مع بعض في نفس الجملة.",
+    "en": "I will go tomorrow. (not: I will going)",
+    "kind": "rule",
+    "topic": "الأزمنة: من المضارع للمستقبل",
+    "lesson": "e10"
+   },
+   {
+    "ar": "كلمات بتدل على المستقبل: tomorrow, next week, in two days, soon, tonight.",
+    "en": "I will send it tomorrow. We are going to start next week.",
+    "kind": "rule",
+    "topic": "الأزمنة: من المضارع للمستقبل",
+    "lesson": "e10"
+   },
+   {
+    "ar": "الأمر: الفعل في المصدر من غير فاعل، والنفي بـ Don't.",
+    "en": "Open the file. Send the email. Don't close the window.",
+    "kind": "rule",
+    "topic": "الأزمنة: من المضارع للمستقبل",
+    "lesson": "e10"
+   },
+   {
+    "ar": "الأمر المؤدب: Please + الأمر، أو Could you + المصدر.",
+    "en": "Please wait a moment. Could you send it again?",
+    "kind": "rule",
+    "topic": "الأزمنة: من المضارع للمستقبل",
+    "lesson": "e10"
+   },
+   {
+    "ar": "let's + المصدر للاقتراح الجماعي.",
+    "en": "Let's start the meeting. Let's check the numbers together.",
+    "kind": "rule",
+    "topic": "الأزمنة: من المضارع للمستقبل",
+    "lesson": "e10"
+   },
+   {
+    "ar": "الطلب من حد تاني: Ask him to come. Tell her to wait. والنفي: tell him not to wait.",
+    "en": "Ask Ahmed to call me. Tell her not to send it yet.",
+    "kind": "rule",
+    "topic": "الأزمنة: من المضارع للمستقبل",
+    "lesson": "e10"
+   },
+   {
+    "ar": "المبني للمجهول البسيط: be + التصريف التالت، لما الفاعل مش مهم.",
+    "en": "The report was written yesterday. The email is sent automatically.",
+    "kind": "rule",
+    "topic": "الأزمنة: من المضارع للمستقبل",
+    "lesson": "e10"
+   },
+   {
+    "ar": "لو عايز تقول مين عمل الحاجة في المجهول: by + الفاعل في الآخر.",
+    "en": "The form was signed by the manager.",
+    "kind": "rule",
+    "topic": "الأزمنة: من المضارع للمستقبل",
+    "lesson": "e10"
+   },
+   {
+    "ar": "الكلام المنقول: بنرجع الفعل خطوة للماضي.",
+    "en": "\"I am busy.\" → He said he was busy. \"I will call.\" → She said she would call.",
+    "kind": "rule",
+    "topic": "الأزمنة: من المضارع للمستقبل",
+    "lesson": "e10"
+   },
+   {
+    "ar": "في الكلام المنقول الضمائر بتتغير حسب اللي بيتكلم.",
+    "en": "\"I sent you the file.\" → He said he had sent me the file.",
+    "kind": "rule",
+    "topic": "الأزمنة: من المضارع للمستقبل",
+    "lesson": "e10"
+   },
+   {
+    "ar": "would like معناها عايز بأدب، وبعدها اسم أو to + مصدر.",
+    "en": "I would like a coffee. I would like to book a room.",
+    "kind": "rule",
+    "topic": "الأزمنة: من المضارع للمستقبل",
+    "lesson": "e10"
+   },
+   {
+    "ar": "الشرط الأول: If + مضارع، will + مصدر، لاحتمال حقيقي.",
+    "en": "If you finish early, we will go together. If he calls, I will tell him.",
+    "kind": "rule",
+    "topic": "الأزمنة: من المضارع للمستقبل",
+    "lesson": "e10"
+   },
+   {
+    "ar": "الشرط الصفري: If + مضارع، مضارع، للحقيقة العامة.",
+    "en": "If you press F5, the query runs.",
+    "kind": "rule",
+    "topic": "الأزمنة: من المضارع للمستقبل",
+    "lesson": "e10"
+   },
+   {
+    "ar": "قبل ما تحكي حكاية، حدد الوقت من أول جملة، وبعدها كمّل بالماضي.",
+    "en": "Last Thursday I went to the centre. I met the trainer and we started at nine.",
+    "kind": "rule",
+    "topic": "الأزمنة: من المضارع للمستقبل",
+    "lesson": "e9"
+   },
+   {
+    "ar": "still للحاجة اللي لسه مستمرة، وyet للنفي والسؤال.",
+    "en": "He is still working. I haven't finished yet.",
+    "kind": "rule",
+    "topic": "الأزمنة: من المضارع للمستقبل",
+    "lesson": "e9"
+   },
+   {
+    "ar": "soon قريب، وlater بعدين، وin + فترة للمستقبل.",
+    "en": "I will send it soon. I will call you later. I will be there in ten minutes.",
+    "kind": "rule",
+    "topic": "الأزمنة: من المضارع للمستقبل",
+    "lesson": "e10"
+   },
+   {
+    "ar": "عشان تسأل عن الخطط: What are you going to do…? وعن التوقع: What will happen…?",
+    "en": "What are you going to do after the course? What will happen if we are late?",
+    "kind": "rule",
+    "topic": "الأزمنة: من المضارع للمستقبل",
+    "lesson": "e10"
+   },
+   {
+    "ar": "الجملة الواحدة مابتحتويش على زمنين متضاربين: مضارع بسيط ومضارع مستمر مع بعض.",
+    "en": "I study Access and I work at the centre. (not: I study and I am working at the centre.)",
+    "kind": "rule",
+    "topic": "الأزمنة: من المضارع للمستقبل",
+    "lesson": "e3"
+   },
+   {
+    "ar": "عشان تحكي عن خبر جديد: I have got good news، وبعدها التفاصيل في الماضي.",
+    "en": "I have got good news — I passed the exam yesterday.",
+    "kind": "rule",
+    "topic": "الأزمنة: من المضارع للمستقبل",
+    "lesson": "e9"
+   },
+   {
+    "ar": "every day وevery week مابياخدوش on.",
+    "en": "I work every day. (not: on every day)",
+    "kind": "rule",
+    "topic": "الأزمنة: من المضارع للمستقبل",
+    "lesson": "e3"
+   },
+   {
+    "ar": "الوقت في الجملة بييجي في الآخر عادة، وبين الفاعل والفعل لو عايز تشدد عليه.",
+    "en": "I usually start at nine. / At nine I usually start work.",
+    "kind": "rule",
+    "topic": "الأزمنة: من المضارع للمستقبل",
+    "lesson": "e3"
+   },
+   {
+    "ar": "التوقع بدون دليل بـ will، والتوقع بدليل واضح بـ going to.",
+    "en": "I think he will pass. He has studied hard — he is going to pass.",
+    "kind": "rule",
+    "topic": "الأزمنة: من المضارع للمستقبل",
+    "lesson": "e10"
+   }
+  ],
+  "sentence": [
+   {
+    "ar": "أسئلة نعم/لا بتبدأ بفعل مساعد: Do, Does, Did, Is, Are, Was, Were, Have, Can, Will.",
+    "en": "Do you work here? Is she a student? Have you finished? Can he drive?",
+    "kind": "rule",
+    "topic": "الجملة: أسئلة وروابط ومقارنة",
+    "lesson": "e7"
+   },
+   {
+    "ar": "سؤال WH: كلمة السؤال الأول، وبعدها الفعل المساعد، وبعدها الفاعل.",
+    "en": "Where do you live? What did he say? When are you coming?",
+    "kind": "rule",
+    "topic": "الجملة: أسئلة وروابط ومقارنة",
+    "lesson": "e7"
+   },
+   {
+    "ar": "لما who أو what يبقوا فاعل، مابنحتاجش do: Who called you?",
+    "en": "Who called you? What happened? (not: Who did call you?)",
+    "kind": "rule",
+    "topic": "الجملة: أسئلة وروابط ومقارنة",
+    "lesson": "e7"
+   },
+   {
+    "ar": "كلمات السؤال: what, where, when, who, why, which, how, whose, how much, how many.",
+    "en": "what · where · when · who · why · which · how · whose · how much · how many.",
+    "kind": "rule",
+    "topic": "الجملة: أسئلة وروابط ومقارنة",
+    "lesson": "e7"
+   },
+   {
+    "ar": "How far للمسافة، وHow long للمدة، وHow often للتكرار.",
+    "en": "How far is the centre? How long does the class take? How often do you meet?",
+    "kind": "rule",
+    "topic": "الجملة: أسئلة وروابط ومقارنة",
+    "lesson": "e7"
+   },
+   {
+    "ar": "Which للاختيار من مجموعة، وWhat للسؤال العام.",
+    "en": "Which file do you mean, the first or the second? What do you need?",
+    "kind": "rule",
+    "topic": "الجملة: أسئلة وروابط ومقارنة",
+    "lesson": "e7"
+   },
+   {
+    "ar": "السؤال المؤدب في الشغل بيبدأ بـ Could you / Would you mind، وبعده طلب واضح.",
+    "en": "Could you send me the file today? Would you mind checking this?",
+    "kind": "rule",
+    "topic": "الجملة: أسئلة وروابط ومقارنة",
+    "lesson": "e7"
+   },
+   {
+    "ar": "مابنحطش do في السؤال اللي فيه فعل مساعد أو be.",
+    "en": "Are you ready? (not: Do you are ready?) Can you help? (not: Do you can help?)",
+    "kind": "rule",
+    "topic": "الجملة: أسئلة وروابط ومقارنة",
+    "lesson": "e7"
+   },
+   {
+    "ar": "الترتيب في الجملة: الفاعل، الفعل، المفعول، بعدين المكان، بعدين الزمان.",
+    "en": "I sent the report to the manager yesterday. (not: I sent yesterday the report.)",
+    "kind": "rule",
+    "topic": "الجملة: أسئلة وروابط ومقارنة",
+    "lesson": "e8"
+   },
+   {
+    "ar": "الظرف اللي بيحدد الزمن بييجي في الآخر، والزمن المحدد بالظبط ممكن ييجي في الأول.",
+    "en": "We finished the work at five. / At five we finished the work.",
+    "kind": "rule",
+    "topic": "الجملة: أسئلة وروابط ومقارنة",
+    "lesson": "e8"
+   },
+   {
+    "ar": "الصفة قبل الاسم، والظرف بعد الفعل أو بعد المفعول.",
+    "en": "a quick answer / He answered quickly. She speaks clearly.",
+    "kind": "rule",
+    "topic": "الجملة: أسئلة وروابط ومقارنة",
+    "lesson": "e8"
+   },
+   {
+    "ar": "and بتضيف، but بتعارض، because بتشرح السبب، so بتقول النتيجة.",
+    "en": "I called him and he answered. It is small but useful. I was late because the bus was full. It was late, so we went home.",
+    "kind": "rule",
+    "topic": "الجملة: أسئلة وروابط ومقارنة",
+    "lesson": "e8"
+   },
+   {
+    "ar": "although وthough بتبدأ جملة التنازل، ومابنستخدمش معاها but في نفس الجملة.",
+    "en": "Although he was tired, he finished the report. (not: Although he was tired, but he finished.)",
+    "kind": "rule",
+    "topic": "الجملة: أسئلة وروابط ومقارنة",
+    "lesson": "e8"
+   },
+   {
+    "ar": "or للاختيار، وalso وtoo للإضافة، وeither في النفي.",
+    "en": "Tea or coffee? He also works on Saturday. I don't like it either.",
+    "kind": "rule",
+    "topic": "الجملة: أسئلة وروابط ومقارنة",
+    "lesson": "e8"
+   },
+   {
+    "ar": "however بتبدأ جملة جديدة في الكتابة الرسمية، وبعدها فاصلة.",
+    "en": "The price is good. However, delivery takes a week.",
+    "kind": "rule",
+    "topic": "الجملة: أسئلة وروابط ومقارنة",
+    "lesson": "e8"
+   },
+   {
+    "ar": "who للشخص، which للحاجة، that للاتنين في الجملة الموصولة المحددة.",
+    "en": "The man who called is my manager. The file which I sent is open. The form that we need is here.",
+    "kind": "rule",
+    "topic": "الجملة: أسئلة وروابط ومقارنة",
+    "lesson": "e8"
+   },
+   {
+    "ar": "في الجملة الموصولة المحددة مابنحطش فاصلة، وفي غير المحددة بنحط commas.",
+    "en": "The students who passed got certificates. / My brother, who lives in Cairo, is a doctor.",
+    "kind": "rule",
+    "topic": "الجملة: أسئلة وروابط ومقارنة",
+    "lesson": "e8"
+   },
+   {
+    "ar": "where للمكان، وwhen للزمن في الجملة الموصولة.",
+    "en": "The centre where I study is in Fayoum. The day when we met was hot.",
+    "kind": "rule",
+    "topic": "الجملة: أسئلة وروابط ومقارنة",
+    "lesson": "e8"
+   },
+   {
+    "ar": "بعد like وlove وenjoy وhate بنستخدم ing.",
+    "en": "I enjoy learning English. She likes working with numbers.",
+    "kind": "rule",
+    "topic": "الجملة: أسئلة وروابط ومقارنة",
+    "lesson": "e3"
+   },
+   {
+    "ar": "بعد want وneed وdecide وhope وwould like بنستخدم to + مصدر.",
+    "en": "I want to learn Access. He decided to apply. We hope to finish today.",
+    "kind": "rule",
+    "topic": "الجملة: أسئلة وروابط ومقارنة",
+    "lesson": "e3"
+   },
+   {
+    "ar": "بعد can, must, should, will, may الفعل بييجي مصدر من غير to.",
+    "en": "I can swim. You must wait. He will come. (not: can to swim)",
+    "kind": "rule",
+    "topic": "الجملة: أسئلة وروابط ومقارنة",
+    "lesson": "e10"
+   },
+   {
+    "ar": "can للقدرة والطلب، وcould للماضي أو الطلب المؤدب، وmay للإذن.",
+    "en": "I can type fast. Could you repeat? May I come in?",
+    "kind": "rule",
+    "topic": "الجملة: أسئلة وروابط ومقارنة",
+    "lesson": "e7"
+   },
+   {
+    "ar": "must للإلزام القوي من المتكلم، وhave to للإلزام من بره.",
+    "en": "You must stop at the red light. I have to wear a uniform at work.",
+    "kind": "rule",
+    "topic": "الجملة: أسئلة وروابط ومقارنة",
+    "lesson": "e7"
+   },
+   {
+    "ar": "should للنصيحة، وshouldn't للنصيحة بالنفي.",
+    "en": "You should sleep early. You shouldn't send an email when you are angry.",
+    "kind": "rule",
+    "topic": "الجملة: أسئلة وروابط ومقارنة",
+    "lesson": "e7"
+   },
+   {
+    "ar": "mustn't معناها ممنوع، وdon't have to معناها مش لازم.",
+    "en": "You mustn't smoke here. You don't have to come early.",
+    "kind": "rule",
+    "topic": "الجملة: أسئلة وروابط ومقارنة",
+    "lesson": "e7"
+   },
+   {
+    "ar": "نفي can: can't، ونفي could: couldn't.",
+    "en": "I can't open the file. He couldn't come yesterday.",
+    "kind": "rule",
+    "topic": "الجملة: أسئلة وروابط ومقارنة",
+    "lesson": "e7"
+   },
+   {
+    "ar": "المقارنة: صفة قصيرة + er + than، وصفة طويلة بـ more + صفة + than.",
+    "en": "This room is bigger than that one. Access is more difficult than Word.",
+    "kind": "rule",
+    "topic": "الجملة: أسئلة وروابط ومقارنة",
+    "lesson": "e6"
+   },
+   {
+    "ar": "التفضيل: the + صفة + est للقصيرة، وthe most + صفة للطويلة.",
+    "en": "This is the biggest class in the centre. It is the most useful lesson.",
+    "kind": "rule",
+    "topic": "الجملة: أسئلة وروابط ومقارنة",
+    "lesson": "e6"
+   },
+   {
+    "ar": "صفات شاذة: good → better → the best، bad → worse → the worst، far → further.",
+    "en": "good/better/best · bad/worse/worst · far/further/furthest.",
+    "kind": "rule",
+    "topic": "الجملة: أسئلة وروابط ومقارنة",
+    "lesson": "e6"
+   },
+   {
+    "ar": "مضاعفة الحرف الأخير في المقارنة: big → bigger، hot → hotter، thin → thinner.",
+    "en": "big → bigger · hot → hotter · thin → thinner · easy → easier.",
+    "kind": "rule",
+    "topic": "الجملة: أسئلة وروابط ومقارنة",
+    "lesson": "e6"
+   },
+   {
+    "ar": "as + صفة + as للمساواة، وnot as … as للنقص.",
+    "en": "He is as fast as me. This test is not as hard as the last one.",
+    "kind": "rule",
+    "topic": "الجملة: أسئلة وروابط ومقارنة",
+    "lesson": "e6"
+   },
+   {
+    "ar": "more بتستخدم مع الاسم المعدود واللامعدود للتعبير عن الكمية الأكبر.",
+    "en": "We need more chairs. I need more time.",
+    "kind": "rule",
+    "topic": "الجملة: أسئلة وروابط ومقارنة",
+    "lesson": "e6"
+   },
+   {
+    "ar": "much للامعدود، وmany للمعدود، وa lot of للاتنين في الجمل العادية.",
+    "en": "How much money? How many students? A lot of water. A lot of books.",
+    "kind": "rule",
+    "topic": "الجملة: أسئلة وروابط ومقارنة",
+    "lesson": "e5"
+   },
+   {
+    "ar": "some في الإيجابي، وany في النفي والسؤال.",
+    "en": "I have some questions. I don't have any money. Do you have any paper?",
+    "kind": "rule",
+    "topic": "الجملة: أسئلة وروابط ومقارنة",
+    "lesson": "e5"
+   },
+   {
+    "ar": "some بتستخدم في السؤال لو العرض أو الطلب متوقع إنه أيوة.",
+    "en": "Would you like some tea? Can I have some water, please?",
+    "kind": "rule",
+    "topic": "الجملة: أسئلة وروابط ومقارنة",
+    "lesson": "e5"
+   },
+   {
+    "ar": "a few مع المعدود، وa little مع اللامعدود، وfew/little معناها قليل ومش كفاية.",
+    "en": "a few students · a little time · few people came (almost none) · little money (not enough).",
+    "kind": "rule",
+    "topic": "الجملة: أسئلة وروابط ومقارنة",
+    "lesson": "e5"
+   },
+   {
+    "ar": "a lot of وlots of بيتستخدموا في الإيجابي أكتر، وmuch/many في النفي والسؤال.",
+    "en": "I have a lot of work. I don't have much time. Do you have many clients?",
+    "kind": "rule",
+    "topic": "الجملة: أسئلة وروابط ومقارنة",
+    "lesson": "e5"
+   },
+   {
+    "ar": "how much للسعر وللامعدود، وhow many للعدد.",
+    "en": "How much is it? How much sugar? How many copies do you need?",
+    "kind": "rule",
+    "topic": "الجملة: أسئلة وروابط ومقارنة",
+    "lesson": "e5"
+   },
+   {
+    "ar": "enough بعد الصفة وقبل الاسم.",
+    "en": "The room is big enough. We have enough time.",
+    "kind": "rule",
+    "topic": "الجملة: أسئلة وروابط ومقارنة",
+    "lesson": "e5"
+   },
+   {
+    "ar": "too معناها أكتر من اللازم، وvery معناها جدًا بدون معنى الزيادة.",
+    "en": "It is too expensive (more than I can pay). It is very expensive (a fact).",
+    "kind": "rule",
+    "topic": "الجملة: أسئلة وروابط ومقارنة",
+    "lesson": "e5"
+   },
+   {
+    "ar": "in للشهر والسنة والفصل والفترة، وon لليوم والتاريخ، وat للساعة والوقت المحدد.",
+    "en": "in July · in 2026 · in winter · on Monday · on 5 May · at 9 o'clock · at noon.",
+    "kind": "rule",
+    "topic": "الجملة: أسئلة وروابط ومقارنة",
+    "lesson": "e4"
+   },
+   {
+    "ar": "in للداخل، وon على السطح، وat عند نقطة محددة.",
+    "en": "in the office · on the desk · at the door · at the bus stop.",
+    "kind": "rule",
+    "topic": "الجملة: أسئلة وروابط ومقارنة",
+    "lesson": "e4"
+   },
+   {
+    "ar": "under تحت، above فوق من غير لمس، over فوق أو عبر، between بين اتنين، among بين مجموعة.",
+    "en": "under the table · above the door · over the bridge · between the two rooms · among the students.",
+    "kind": "rule",
+    "topic": "الجملة: أسئلة وروابط ومقارنة",
+    "lesson": "e4"
+   },
+   {
+    "ar": "next to جنب، near قريب، opposite قصاد، behind ورا، in front of قدام.",
+    "en": "next to the printer · near the centre · opposite the bank · behind the building · in front of the class.",
+    "kind": "rule",
+    "topic": "الجملة: أسئلة وروابط ومقارنة",
+    "lesson": "e4"
+   },
+   {
+    "ar": "by بمعنى بواسطة أو جنب، ومع المواصلات: by bus, by car.",
+    "en": "written by Ahmed · by the window · by train.",
+    "kind": "rule",
+    "topic": "الجملة: أسئلة وروابط ومقارنة",
+    "lesson": "e4"
+   },
+   {
+    "ar": "from … to … من … لـ …، وuntil لحد.",
+    "en": "from nine to five · until Friday · I work from Sunday to Thursday.",
+    "kind": "rule",
+    "topic": "الجملة: أسئلة وروابط ومقارنة",
+    "lesson": "e4"
+   },
+   {
+    "ar": "الفعل مع حرف الجر الثابت بيتحفظ كوحدة واحدة.",
+    "en": "wait for · listen to · look at · ask for · pay for · arrive at (a place) / arrive in (a city).",
+    "kind": "rule",
+    "topic": "الجملة: أسئلة وروابط ومقارنة",
+    "lesson": "e3"
+   },
+   {
+    "ar": "interested in وgood at وafraid of وresponsible for، وبعدها اسم أو ing.",
+    "en": "I am interested in computers. She is good at typing. He is responsible for the reports.",
+    "kind": "rule",
+    "topic": "الجملة: أسئلة وروابط ومقارنة",
+    "lesson": "e3"
+   },
+   {
+    "ar": "الجملة الإنجليزية مابتطولش أكتر من فكرتين، والربط الزيادة بيصعّب القراءة.",
+    "en": "I received your email. I will send the file tomorrow.",
+    "kind": "rule",
+    "topic": "الجملة: أسئلة وروابط ومقارنة",
+    "lesson": "e8"
+   },
+   {
+    "ar": "في الإيميل الرسمي بنستخدم جمل قصيرة ومباشرة، مابنلفش حول المعنى.",
+    "en": "Please send the signed copy by Thursday.",
+    "kind": "rule",
+    "topic": "الجملة: أسئلة وروابط ومقارنة",
+    "lesson": "e8"
+   },
+   {
+    "ar": "الطلب بلطف في الشغل بيقلل الأمر: Could you possibly…? بدل Send me…",
+    "en": "Could you possibly check the numbers before I send them?",
+    "kind": "rule",
+    "topic": "الجملة: أسئلة وروابط ومقارنة",
+    "lesson": "e8"
+   },
+   {
+    "ar": "الاعتذار في الإيميل: I am sorry for the delay، وبعده السبب والميعاد الجديد.",
+    "en": "I am sorry for the delay. The file is attached now.",
+    "kind": "rule",
+    "topic": "الجملة: أسئلة وروابط ومقارنة",
+    "lesson": "e8"
+   },
+   {
+    "ar": "عشان تتأكد إن حد فاهم: Does that make sense? / Is that clear?",
+    "en": "Does that make sense? Is that clear so far?",
+    "kind": "rule",
+    "topic": "الجملة: أسئلة وروابط ومقارنة",
+    "lesson": "e7"
+   },
+   {
+    "ar": "عشان تطلب توضيح: Could you say that again, please? / What do you mean by …?",
+    "en": "Could you say that again, please? What do you mean by \"urgent\"?",
+    "kind": "rule",
+    "topic": "الجملة: أسئلة وروابط ومقارنة",
+    "lesson": "e7"
+   },
+   {
+    "ar": "الجملة الواحدة فاعل واحد وفعل واحد أساسي؛ الأفعال التانية بتتحول لـ to + مصدر أو ing.",
+    "en": "I want to send the file. (not: I want send the file)",
+    "kind": "rule",
+    "topic": "الجملة: أسئلة وروابط ومقارنة",
+    "lesson": "e8"
+   },
+   {
+    "ar": "الفاعل لازم يظهر في الإنجليزي، مابنشيلوش زي العربي.",
+    "en": "He is a student. (not: Is a student)",
+    "kind": "rule",
+    "topic": "الجملة: أسئلة وروابط ومقارنة",
+    "lesson": "e2"
+   },
+   {
+    "ar": "الجمع بياخد فعل جمع، والمفرد فعل مفرد، والأسماء اللامعدودة فعل مفرد.",
+    "en": "The students are here. The student is here. The information is correct.",
+    "kind": "rule",
+    "topic": "الجملة: أسئلة وروابط ومقارنة",
+    "lesson": "e2"
+   },
+   {
+    "ar": "الاختصارات في الكتابة الرسمية بتتكتب كاملة: do not، بدل don't.",
+    "en": "We do not accept cash. (formal email)",
+    "kind": "rule",
+    "topic": "الجملة: أسئلة وروابط ومقارنة",
+    "lesson": "e8"
+   },
+   {
+    "ar": "النقطتين (:) بتيجي قبل القائمة، والفاصلة (,) بتفصل العناصر.",
+    "en": "We need three things: paper, ink and a stapler.",
+    "kind": "rule",
+    "topic": "الجملة: أسئلة وروابط ومقارنة",
+    "lesson": "e8"
+   },
+   {
+    "ar": "علامة الاستفهام بتيجي في آخر السؤال بس، وعلامة التعجب بتقلل الرسمية.",
+    "en": "Where is the file? / Thanks! (fine with a colleague, not in a formal report)",
+    "kind": "rule",
+    "topic": "الجملة: أسئلة وروابط ومقارنة",
+    "lesson": "e8"
+   },
+   {
+    "ar": "عشان تقترح: Why don't we…? / Shall we…? / We could…",
+    "en": "Why don't we meet at ten? Shall we start?",
+    "kind": "rule",
+    "topic": "الجملة: أسئلة وروابط ومقارنة",
+    "lesson": "e7"
+   },
+   {
+    "ar": "عشان توافق أو ترفض بأدب: That works for me / I am afraid I can't.",
+    "en": "That works for me. — I am afraid I can't on Sunday.",
+    "kind": "rule",
+    "topic": "الجملة: أسئلة وروابط ومقارنة",
+    "lesson": "e7"
+   },
+   {
+    "ar": "النية والوعد: I will + فعل، وبعدها تفاصيل الوقت.",
+    "en": "I will send it before noon.",
+    "kind": "rule",
+    "topic": "الجملة: أسئلة وروابط ومقارنة",
+    "lesson": "e10"
+   },
+   {
+    "ar": "الفرق بين job وwork: job اسم معدود للوظيفة، وwork شغل بمعنى عام.",
+    "en": "He has a good job. I have a lot of work today.",
+    "kind": "rule",
+    "topic": "الجملة: أسئلة وروابط ومقارنة",
+    "lesson": "e6"
+   }
+  ],
+  "vocab_work": [
+   {
+    "ar": "employee = موظف، employer = صاحب العمل. الاتنين بيتلخبطوا.",
+    "en": "She is an employee at the bank. The employer pays the salary.",
+    "kind": "word",
+    "topic": "كلمات الشغل والمكتب",
+    "lesson": "e6"
+   },
+   {
+    "ar": "salary = المرتب الشهري، wage = الأجر اليومي أو بالساعة.",
+    "en": "He gets a good salary. The workers are paid a daily wage.",
+    "kind": "word",
+    "topic": "كلمات الشغل والمكتب",
+    "lesson": "e6"
+   },
+   {
+    "ar": "shift = الوردية، overtime = ساعات إضافية، day off = يوم راحة.",
+    "en": "I work the night shift. I did three hours of overtime. Sunday is my day off.",
+    "kind": "word",
+    "topic": "كلمات الشغل والمكتب",
+    "lesson": "e6"
+   },
+   {
+    "ar": "colleague = زميل شغل، manager = المدير، supervisor = المشرف.",
+    "en": "My colleague helped me. The supervisor checks the work.",
+    "kind": "word",
+    "topic": "كلمات الشغل والمكتب",
+    "lesson": "e6"
+   },
+   {
+    "ar": "department = قسم، branch = فرع، head office = الإدارة الرئيسية.",
+    "en": "He works in the sales department of the Cairo branch.",
+    "kind": "word",
+    "topic": "كلمات الشغل والمكتب",
+    "lesson": "e6"
+   },
+   {
+    "ar": "apply for a job = يقدم على وظيفة، interview = مقابلة، CV = السيرة الذاتية.",
+    "en": "I applied for a job at the centre. My interview is on Sunday.",
+    "kind": "word",
+    "topic": "كلمات الشغل والمكتب",
+    "lesson": "e6"
+   },
+   {
+    "ar": "experience = خبرة (لامعدود)، training = تدريب.",
+    "en": "She has five years of experience. The training lasts three weeks.",
+    "kind": "word",
+    "topic": "كلمات الشغل والمكتب",
+    "lesson": "e6"
+   },
+   {
+    "ar": "contract = عقد، full-time = دوام كامل، part-time = دوام جزئي.",
+    "en": "I signed a one-year contract. He works part-time.",
+    "kind": "word",
+    "topic": "كلمات الشغل والمكتب",
+    "lesson": "e6"
+   },
+   {
+    "ar": "deadline = آخر ميعاد، task = مهمة، report = تقرير.",
+    "en": "The deadline is Thursday. Send me the report today.",
+    "kind": "word",
+    "topic": "كلمات الشغل والمكتب",
+    "lesson": "e6"
+   },
+   {
+    "ar": "meeting = اجتماع، agenda = جدول الأعمال، minutes = محضر الاجتماع.",
+    "en": "The meeting starts at ten. The agenda has four points. I write the minutes.",
+    "kind": "word",
+    "topic": "كلمات الشغل والمكتب",
+    "lesson": "e6"
+   },
+   {
+    "ar": "promotion = ترقية، resignation = استقالة، notice = إخطار قبل ترك العمل.",
+    "en": "He got a promotion. She handed in her resignation. I gave one month's notice.",
+    "kind": "word",
+    "topic": "كلمات الشغل والمكتب",
+    "lesson": "e6"
+   },
+   {
+    "ar": "customer = عميل بيشتري، client = عميل بخدمة، supplier = مورّد.",
+    "en": "The customer paid in cash. Our client needs a report. The supplier delivers on Monday.",
+    "kind": "word",
+    "topic": "كلمات الشغل والمكتب",
+    "lesson": "e6"
+   },
+   {
+    "ar": "attach = يرفق، attachment = مرفق، forward = يحوّل.",
+    "en": "I attached the file. The attachment is a PDF. Please forward it to the manager.",
+    "kind": "word",
+    "topic": "كلمات الشغل والمكتب",
+    "lesson": "e8"
+   },
+   {
+    "ar": "cc = نسخة لشخص، bcc = نسخة مخفية، reply all = رد على الكل.",
+    "en": "I cc'd the supervisor. Use bcc for a long list. Don't reply all by mistake.",
+    "kind": "word",
+    "topic": "كلمات الشغل والمكتب",
+    "lesson": "e8"
+   },
+   {
+    "ar": "draft = مسودة، signature = توقيع، subject = عنوان الرسالة.",
+    "en": "I saved it as a draft. My signature is at the end. The subject is clear.",
+    "kind": "word",
+    "topic": "كلمات الشغل والمكتب",
+    "lesson": "e8"
+   },
+   {
+    "ar": "urgent = عاجل، as soon as possible = في أقرب وقت، by = بحلول.",
+    "en": "This is urgent. Please reply as soon as possible, by Tuesday.",
+    "kind": "word",
+    "topic": "كلمات الشغل والمكتب",
+    "lesson": "e8"
+   },
+   {
+    "ar": "confirm = يأكد، cancel = يلغي، reschedule = يغير الميعاد.",
+    "en": "Please confirm the booking. We had to cancel the class. Can we reschedule?",
+    "kind": "word",
+    "topic": "كلمات الشغل والمكتب",
+    "lesson": "e8"
+   },
+   {
+    "ar": "enclose = يرفق مع الخطاب، regarding = بخصوص، accordingly = على هذا الأساس.",
+    "en": "I enclose the invoice. Regarding your email of 3 May, the price is fixed.",
+    "kind": "word",
+    "topic": "كلمات الشغل والمكتب",
+    "lesson": "e8"
+   },
+   {
+    "ar": "invoice = فاتورة، receipt = إيصال، quotation = عرض سعر.",
+    "en": "Please find the invoice attached. Keep the receipt. Send me a quotation.",
+    "kind": "word",
+    "topic": "كلمات الشغل والمكتب",
+    "lesson": "e8"
+   },
+   {
+    "ar": "price = السعر، cost = التكلفة، fee = رسم مقابل خدمة.",
+    "en": "The price is 200 pounds. The cost includes delivery. There is a small fee.",
+    "kind": "word",
+    "topic": "كلمات الشغل والمكتب",
+    "lesson": "e5"
+   },
+   {
+    "ar": "discount = خصم، tax = ضريبة، total = الإجمالي.",
+    "en": "We give a 10% discount for students. Tax is added at the end. The total is 550 pounds.",
+    "kind": "word",
+    "topic": "كلمات الشغل والمكتب",
+    "lesson": "e5"
+   },
+   {
+    "ar": "cash = كاش، card = بطاقة، transfer = تحويل بنكي.",
+    "en": "I paid in cash. Can I pay by card? A bank transfer takes one day.",
+    "kind": "word",
+    "topic": "كلمات الشغل والمكتب",
+    "lesson": "e5"
+   },
+   {
+    "ar": "change = الباقي، balance = الرصيد، deposit = عربون أو إيداع.",
+    "en": "Keep the change. Check your balance. We paid a deposit of 100 pounds.",
+    "kind": "word",
+    "topic": "كلمات الشغل والمكتب",
+    "lesson": "e5"
+   },
+   {
+    "ar": "expensive = غالي، cheap = رخيص، affordable = في المتناول.",
+    "en": "That laptop is expensive. The used one is cheap. We need an affordable option.",
+    "kind": "word",
+    "topic": "كلمات الشغل والمكتب",
+    "lesson": "e5"
+   },
+   {
+    "ar": "refund = استرداد الفلوس، warranty = ضمان، installment = قسط.",
+    "en": "I asked for a refund. The phone has a one-year warranty. I pay in three installments.",
+    "kind": "word",
+    "topic": "كلمات الشغل والمكتب",
+    "lesson": "e5"
+   },
+   {
+    "ar": "document = مستند، file = ملف، folder = مجلد.",
+    "en": "Save the document. Open the file. Put it in the new folder.",
+    "kind": "word",
+    "topic": "كلمات الشغل والمكتب",
+    "lesson": "e1"
+   },
+   {
+    "ar": "keyboard = كيبورد، mouse = ماوس، screen = شاشة، printer = طابعة.",
+    "en": "The keyboard is dirty. Click with the mouse. The screen is off. The printer is out of ink.",
+    "kind": "word",
+    "topic": "كلمات الشغل والمكتب",
+    "lesson": "e1"
+   },
+   {
+    "ar": "save = يحفظ، open = يفتح، close = يقفل، delete = يمسح.",
+    "en": "Save the file. Open the folder. Close the window. Delete the old copy.",
+    "kind": "word",
+    "topic": "كلمات الشغل والمكتب",
+    "lesson": "e1"
+   },
+   {
+    "ar": "download = ينزّل من النت، upload = يرفع على النت، install = يثبت برنامج.",
+    "en": "Download the app. Upload the photo. Install the update.",
+    "kind": "word",
+    "topic": "كلمات الشغل والمكتب",
+    "lesson": "e1"
+   },
+   {
+    "ar": "password = كلمة السر، username = اسم المستخدم، account = حساب.",
+    "en": "Choose a strong password. Your username is your email. Create an account.",
+    "kind": "word",
+    "topic": "كلمات الشغل والمكتب",
+    "lesson": "e1"
+   },
+   {
+    "ar": "click = ضغطة واحدة، double-click = ضغطتين، right-click = ضغطة باليمين.",
+    "en": "Click the icon. Double-click to open. Right-click to see the menu.",
+    "kind": "word",
+    "topic": "كلمات الشغل والمكتب",
+    "lesson": "e1"
+   },
+   {
+    "ar": "type = يكتب على الكيبورد، paste = يلصق، copy = ينسخ، cut = يقص.",
+    "en": "Type your name. Copy the text. Paste it here. Cut that line.",
+    "kind": "word",
+    "topic": "كلمات الشغل والمكتب",
+    "lesson": "e1"
+   },
+   {
+    "ar": "appointment = ميعاد محدد، schedule = الجدول، timetable = جدول المواعيد.",
+    "en": "I have an appointment at four. My schedule is full. Check the timetable.",
+    "kind": "word",
+    "topic": "كلمات الشغل والمكتب",
+    "lesson": "e4"
+   },
+   {
+    "ar": "on time = في الميعاد بالظبط، in time = قبل الميعاد، late = متأخر.",
+    "en": "He arrived on time. We finished in time. The bus was late.",
+    "kind": "word",
+    "topic": "كلمات الشغل والمكتب",
+    "lesson": "e4"
+   },
+   {
+    "ar": "early = بدري، delay = تأخير.",
+    "en": "Come early. There is a delay of twenty minutes.",
+    "kind": "word",
+    "topic": "كلمات الشغل والمكتب",
+    "lesson": "e4"
+   },
+   {
+    "ar": "daily = يومي، weekly = أسبوعي، monthly = شهري، annual = سنوي.",
+    "en": "a daily report · a weekly meeting · a monthly payment · an annual review.",
+    "kind": "word",
+    "topic": "كلمات الشغل والمكتب",
+    "lesson": "e4"
+   },
+   {
+    "ar": "hold on = استنى لحظة، call back = يعاود الاتصال، hang up = يقفل.",
+    "en": "Hold on a moment, please. I will call you back. Don't hang up.",
+    "kind": "word",
+    "topic": "كلمات الشغل والمكتب",
+    "lesson": "e7"
+   },
+   {
+    "ar": "line = الخط، extension = تحويلة، voicemail = رسالة صوتية.",
+    "en": "The line is busy. Ask for extension 12. Leave a voicemail.",
+    "kind": "word",
+    "topic": "كلمات الشغل والمكتب",
+    "lesson": "e7"
+   },
+   {
+    "ar": "speak up = يتكلم أعلى، break up = الصوت بيقطع، echo = صدى.",
+    "en": "Could you speak up? You are breaking up. There is an echo on the line.",
+    "kind": "word",
+    "topic": "كلمات الشغل والمكتب",
+    "lesson": "e7"
+   },
+   {
+    "ar": "take a message = يسجل رسالة، pass on = يبلّغ، get back to = يرد على.",
+    "en": "Can I take a message? I will pass it on. I will get back to you today.",
+    "kind": "word",
+    "topic": "كلمات الشغل والمكتب",
+    "lesson": "e7"
+   },
+   {
+    "ar": "في التليفون: book, confirm, cancel, reschedule.",
+    "en": "I would like to book an appointment. Can we reschedule to Monday?",
+    "kind": "word",
+    "topic": "كلمات الشغل والمكتب",
+    "lesson": "e7"
+   },
+   {
+    "ar": "stationery = أدوات مكتبية، supplies = مستلزمات، stock = مخزون.",
+    "en": "Order more stationery. The supplies arrived. Check the stock.",
+    "kind": "word",
+    "topic": "كلمات الشغل والمكتب",
+    "lesson": "e2"
+   },
+   {
+    "ar": "form = استمارة، field = خانة، signature = توقيع.",
+    "en": "Fill in the form. Write your name in the first field. Sign here.",
+    "kind": "word",
+    "topic": "كلمات الشغل والمكتب",
+    "lesson": "e2"
+   },
+   {
+    "ar": "copy = نسخة، original = الأصل، duplicate = صورة مكررة.",
+    "en": "Send two copies. Keep the original. This is a duplicate.",
+    "kind": "word",
+    "topic": "كلمات الشغل والمكتب",
+    "lesson": "e2"
+   },
+   {
+    "ar": "stamp = ختم، seal = ختم رسمي، reference number = رقم مرجعي.",
+    "en": "Put the stamp here. The seal is on the certificate. Write the reference number.",
+    "kind": "word",
+    "topic": "كلمات الشغل والمكتب",
+    "lesson": "e2"
+   },
+   {
+    "ar": "certificate = شهادة، attendance = حضور، grade = درجة.",
+    "en": "He got a certificate. Attendance is checked every day. Her grade is excellent.",
+    "kind": "word",
+    "topic": "كلمات الشغل والمكتب",
+    "lesson": "e2"
+   },
+   {
+    "ar": "course = دورة، lesson = درس، unit = وحدة، exam = امتحان.",
+    "en": "The course lasts three months. Each unit has four lessons. The exam is on Thursday.",
+    "kind": "word",
+    "topic": "كلمات الشغل والمكتب",
+    "lesson": "e2"
+   },
+   {
+    "ar": "trainer = مدرب، trainee = متدرب، student = طالب.",
+    "en": "The trainer explains the lesson. The trainee practises on the computer.",
+    "kind": "word",
+    "topic": "كلمات الشغل والمكتب",
+    "lesson": "e6"
+   },
+   {
+    "ar": "skill = مهارة، tool = أداة، software = برنامج.",
+    "en": "Typing is a useful skill. This tool saves time. The software is free.",
+    "kind": "word",
+    "topic": "كلمات الشغل والمكتب",
+    "lesson": "e6"
+   },
+   {
+    "ar": "profit = ربح، loss = خسارة، revenue = إيراد.",
+    "en": "The shop made a profit. Last year was a loss. Revenue grew in May.",
+    "kind": "word",
+    "topic": "كلمات الشغل والمكتب",
+    "lesson": "e5"
+   },
+   {
+    "ar": "budget = ميزانية، expense = مصروف، income = دخل.",
+    "en": "The budget is limited. Write down every expense. Her income is stable.",
+    "kind": "word",
+    "topic": "كلمات الشغل والمكتب",
+    "lesson": "e5"
+   },
+   {
+    "ar": "negotiate = يتفاوض، agree = يوافق، refuse = يرفض.",
+    "en": "We negotiated the price. They agreed to the terms. He refused the offer.",
+    "kind": "word",
+    "topic": "كلمات الشغل والمكتب",
+    "lesson": "e5"
+   },
+   {
+    "ar": "follow up = يتابع، remind = يذكّر، update = يحدّث.",
+    "en": "I will follow up next week. Please remind me on Sunday. Update the file.",
+    "kind": "word",
+    "topic": "كلمات الشغل والمكتب",
+    "lesson": "e8"
+   },
+   {
+    "ar": "request = طلب، enquiry = استفسار، complaint = شكوى.",
+    "en": "We received a request for a quotation. He made an enquiry about the course. The complaint was solved.",
+    "kind": "word",
+    "topic": "كلمات الشغل والمكتب",
+    "lesson": "e8"
+   },
+   {
+    "ar": "approve = يوافق على، reject = يرفض، review = يراجع.",
+    "en": "The manager approved the leave. The bank rejected the form. Please review the report.",
+    "kind": "word",
+    "topic": "كلمات الشغل والمكتب",
+    "lesson": "e8"
+   },
+   {
+    "ar": "start = يبدأ، finish = يخلص، continue = يكمل، stop = يوقف.",
+    "en": "We start at nine. We finish at five. Continue from lesson three. Stop the machine.",
+    "kind": "word",
+    "topic": "كلمات الشغل والمكتب",
+    "lesson": "e3"
+   },
+   {
+    "ar": "check = يراجع، fix = يصلح، test = يجرب.",
+    "en": "Check the numbers. Fix the error. Test the file before you send it.",
+    "kind": "word",
+    "topic": "كلمات الشغل والمكتب",
+    "lesson": "e3"
+   },
+   {
+    "ar": "explain = يشرح، وبنقول explain the rule to me، مش explain me.",
+    "en": "Can you explain the rule? He explained the problem to us.",
+    "kind": "word",
+    "topic": "كلمات الشغل والمكتب",
+    "lesson": "e3"
+   },
+   {
+    "ar": "team = فريق، teamwork = العمل الجماعي، leader = قائد.",
+    "en": "Our team has five people. Teamwork saves time. The team leader assigns the tasks.",
+    "kind": "word",
+    "topic": "كلمات الشغل والمكتب",
+    "lesson": "e6"
+   },
+   {
+    "ar": "office hours = ساعات العمل، break = استراحة، lunch break = استراحة الغداء.",
+    "en": "Office hours are nine to five. Take a ten-minute break. The lunch break is at one.",
+    "kind": "word",
+    "topic": "كلمات الشغل والمكتب",
+    "lesson": "e6"
+   },
+   {
+    "ar": "مجلد رئيسي وجوّاه مجلد فرعي، والمسار بيوصف مكان الملف.",
+    "en": "Create a main folder, a subfolder inside it, and copy the path.",
+    "kind": "word",
+    "topic": "كلمات الشغل والمكتب",
+    "lesson": "e1"
+   }
+  ],
+  "vocab_life": [
+   {
+    "ar": "family = أسرة، relatives = أقارب، neighbour = جار.",
+    "en": "My family is small. My relatives live in Fayoum. My neighbour works at the hospital.",
+    "kind": "word",
+    "topic": "كلمات الحياة اليومية",
+    "lesson": "e1"
+   },
+   {
+    "ar": "parents = الأب والأم، children = أولاد، brother/sister = أخ/أخت.",
+    "en": "My parents are teachers. They have three children. My sister is a nurse.",
+    "kind": "word",
+    "topic": "كلمات الحياة اليومية",
+    "lesson": "e1"
+   },
+   {
+    "ar": "married = متجوز، single = أعزب، engaged = خاطب.",
+    "en": "He is married with two children. She is single. They are engaged.",
+    "kind": "word",
+    "topic": "كلمات الحياة اليومية",
+    "lesson": "e1"
+   },
+   {
+    "ar": "son = ابن، daughter = بنت، uncle = عم أو خال، aunt = عمة أو خالة.",
+    "en": "My son is ten. My daughter studies English. My uncle lives in Cairo.",
+    "kind": "word",
+    "topic": "كلمات الحياة اليومية",
+    "lesson": "e1"
+   },
+   {
+    "ar": "the eldest = الأكبر، the youngest = الأصغر.",
+    "en": "I am the eldest of three. She is the youngest in the family.",
+    "kind": "word",
+    "topic": "كلمات الحياة اليومية",
+    "lesson": "e1"
+   },
+   {
+    "ar": "get up = يقوم من النوم، wake up = يصحى، go to bed = ينام.",
+    "en": "I get up at six. I wake up before the alarm. I go to bed at eleven.",
+    "kind": "word",
+    "topic": "كلمات الحياة اليومية",
+    "lesson": "e3"
+   },
+   {
+    "ar": "have breakfast/lunch/dinner = يتفطر/يتغدى/يتعشى.",
+    "en": "I have breakfast at seven. We have lunch at two. They have dinner late.",
+    "kind": "word",
+    "topic": "كلمات الحياة اليومية",
+    "lesson": "e3"
+   },
+   {
+    "ar": "take a shower = يستحم، get dressed = يلبس، brush your teeth = يغسل سنانه.",
+    "en": "I take a shower, get dressed and brush my teeth.",
+    "kind": "word",
+    "topic": "كلمات الحياة اليومية",
+    "lesson": "e3"
+   },
+   {
+    "ar": "do the housework = يعمل شغل البيت، tidy up = يرتب، wash the dishes = يغسل المواعين.",
+    "en": "I do the housework on Friday. Please tidy up your room. He washes the dishes.",
+    "kind": "word",
+    "topic": "كلمات الحياة اليومية",
+    "lesson": "e3"
+   },
+   {
+    "ar": "go shopping = ينزل يشتري، run errands = يقضي مشاوير.",
+    "en": "We go shopping on Saturday. I have to run some errands this morning.",
+    "kind": "word",
+    "topic": "كلمات الحياة اليومية",
+    "lesson": "e3"
+   },
+   {
+    "ar": "market = سوق، supermarket = سوبر ماركت، shop = محل.",
+    "en": "I buy vegetables from the market. The supermarket is open late. The shop closes at nine.",
+    "kind": "word",
+    "topic": "كلمات الحياة اليومية",
+    "lesson": "e5"
+   },
+   {
+    "ar": "How much is it? = بكام؟ وHow much for two? = الاتنين بكام؟",
+    "en": "How much is this bag? How much for two kilos?",
+    "kind": "word",
+    "topic": "كلمات الحياة اليومية",
+    "lesson": "e5"
+   },
+   {
+    "ar": "kilo = كيلو، litre = لتر، piece = حتة أو واحدة.",
+    "en": "a kilo of rice · two litres of milk · three pieces of bread.",
+    "kind": "word",
+    "topic": "كلمات الحياة اليومية",
+    "lesson": "e5"
+   },
+   {
+    "ar": "fresh = طازج، frozen = مجمد، tinned = معلب.",
+    "en": "fresh vegetables · frozen chicken · tinned beans.",
+    "kind": "word",
+    "topic": "كلمات الحياة اليومية",
+    "lesson": "e5"
+   },
+   {
+    "ar": "size = المقاس، try on = يقيس، fit = يبقى على المقاس.",
+    "en": "What size do you wear? Can I try it on? It doesn't fit me.",
+    "kind": "word",
+    "topic": "كلمات الحياة اليومية",
+    "lesson": "e5"
+   },
+   {
+    "ar": "receipt = إيصال، exchange = يستبدل، return = يرجّع.",
+    "en": "Keep the receipt. Can I exchange this? I want to return it.",
+    "kind": "word",
+    "topic": "كلمات الحياة اليومية",
+    "lesson": "e5"
+   },
+   {
+    "ar": "open = يفتح، closed = مقفول، sale = تخفيضات.",
+    "en": "The shop is open until ten. It is closed on Friday morning. There is a sale this week.",
+    "kind": "word",
+    "topic": "كلمات الحياة اليومية",
+    "lesson": "e5"
+   },
+   {
+    "ar": "in the morning/afternoon/evening، وat night.",
+    "en": "I study in the morning. I work in the afternoon. I read at night.",
+    "kind": "word",
+    "topic": "كلمات الحياة اليومية",
+    "lesson": "e4"
+   },
+   {
+    "ar": "today = النهاردة، tomorrow = بكرة، yesterday = إمبارح.",
+    "en": "Today is Sunday. Tomorrow is Monday. Yesterday was Saturday.",
+    "kind": "word",
+    "topic": "كلمات الحياة اليومية",
+    "lesson": "e4"
+   },
+   {
+    "ar": "أيام الأسبوع: Sunday, Monday, Tuesday, Wednesday, Thursday, Friday, Saturday.",
+    "en": "The week starts on Sunday in Egypt and on Monday in Britain.",
+    "kind": "word",
+    "topic": "كلمات الحياة اليومية",
+    "lesson": "e4"
+   },
+   {
+    "ar": "الشهور: January, February, March, April, May, June, July, August, September, October, November, December.",
+    "en": "My birthday is in August. The course ends in December.",
+    "kind": "word",
+    "topic": "كلمات الحياة اليومية",
+    "lesson": "e4"
+   },
+   {
+    "ar": "weekend = آخر الأسبوع، weekday = يوم شغل، holiday = أجازة أو عيد.",
+    "en": "I rest at the weekend. Weekdays are busy. The holiday starts on Thursday.",
+    "kind": "word",
+    "topic": "كلمات الحياة اليومية",
+    "lesson": "e4"
+   },
+   {
+    "ar": "half = نص، quarter = ربع، double = ضعف.",
+    "en": "half an hour · a quarter of the price · double the quantity.",
+    "kind": "word",
+    "topic": "كلمات الحياة اليومية",
+    "lesson": "e4"
+   },
+   {
+    "ar": "weather = الطقس، hot = حر، cold = برد، humid = رطب.",
+    "en": "The weather is hot in summer. It is cold at night. It is humid today.",
+    "kind": "word",
+    "topic": "كلمات الحياة اليومية",
+    "lesson": "e9"
+   },
+   {
+    "ar": "rain = مطر، wind = رياح، cloud = سحابة، sun = شمس.",
+    "en": "It rained all night. The wind is strong. There are clouds but no rain.",
+    "kind": "word",
+    "topic": "كلمات الحياة اليومية",
+    "lesson": "e9"
+   },
+   {
+    "ar": "degrees = درجات، forecast = توقعات الجو.",
+    "en": "It is 35 degrees today. The forecast says rain tomorrow.",
+    "kind": "word",
+    "topic": "كلمات الحياة اليومية",
+    "lesson": "e9"
+   },
+   {
+    "ar": "ill = مريض، tired = تعبان، fine = كويس، better = أحسن.",
+    "en": "I am ill today. He looks tired. I feel fine. She is better now.",
+    "kind": "word",
+    "topic": "كلمات الحياة اليومية",
+    "lesson": "e6"
+   },
+   {
+    "ar": "headache = صداع، stomach ache = مغص، fever = حرارة، cough = كحة.",
+    "en": "I have a headache. She has a fever. He has a bad cough.",
+    "kind": "word",
+    "topic": "كلمات الحياة اليومية",
+    "lesson": "e6"
+   },
+   {
+    "ar": "medicine = دوا، pharmacy = صيدلية، prescription = روشتة.",
+    "en": "Take the medicine after food. The pharmacy is next door. The doctor wrote a prescription.",
+    "kind": "word",
+    "topic": "كلمات الحياة اليومية",
+    "lesson": "e6"
+   },
+   {
+    "ar": "appointment with a doctor = ميعاد عند الدكتور، clinic = عيادة، hospital = مستشفى.",
+    "en": "I have an appointment at the clinic at five. The hospital is far.",
+    "kind": "word",
+    "topic": "كلمات الحياة اليومية",
+    "lesson": "e6"
+   },
+   {
+    "ar": "hurt = بيوجع، pain = وجع، injury = إصابة.",
+    "en": "My back hurts. I have a pain in my leg. It is a small injury.",
+    "kind": "word",
+    "topic": "كلمات الحياة اليومية",
+    "lesson": "e6"
+   },
+   {
+    "ar": "go straight = على طول، turn right/left = يمين/شمال.",
+    "en": "Go straight for two streets, then turn right.",
+    "kind": "word",
+    "topic": "كلمات الحياة اليومية",
+    "lesson": "e7"
+   },
+   {
+    "ar": "traffic lights = إشارة المرور، roundabout = ميدان، crossroads = تقاطع.",
+    "en": "Turn left at the traffic lights. Take the second exit at the roundabout.",
+    "kind": "word",
+    "topic": "كلمات الحياة اليومية",
+    "lesson": "e7"
+   },
+   {
+    "ar": "How do I get to …? = أوصل إزاي لـ …؟",
+    "en": "How do I get to the centre from here?",
+    "kind": "word",
+    "topic": "كلمات الحياة اليومية",
+    "lesson": "e7"
+   },
+   {
+    "ar": "nearby = قريب، far = بعيد، five minutes' walk = خمس دقايق مشي.",
+    "en": "There is a bank nearby. The station is far. It is a five minutes' walk.",
+    "kind": "word",
+    "topic": "كلمات الحياة اليومية",
+    "lesson": "e7"
+   },
+   {
+    "ar": "bus stop = موقف، metro station = محطة مترو، taxi = تاكسي.",
+    "en": "The bus stop is opposite the school. The metro station is close. Take a taxi at night.",
+    "kind": "word",
+    "topic": "كلمات الحياة اليومية",
+    "lesson": "e7"
+   },
+   {
+    "ar": "ticket = تذكرة، single = اتجاه واحد، return = رايح جاي.",
+    "en": "One ticket, please. A single to Cairo. A return ticket is cheaper.",
+    "kind": "word",
+    "topic": "كلمات الحياة اليومية",
+    "lesson": "e7"
+   },
+   {
+    "ar": "travel = يسافر (فعل)، trip = رحلة، journey = المشوار نفسه.",
+    "en": "I travel to Cairo every week. The trip takes two days. The journey was long.",
+    "kind": "word",
+    "topic": "كلمات الحياة اليومية",
+    "lesson": "e10"
+   },
+   {
+    "ar": "book a room = يحجز أوضة، check in = يسجل دخول، check out = يسجل خروج.",
+    "en": "I booked a room for two nights. We checked in at three. Check out is at noon.",
+    "kind": "word",
+    "topic": "كلمات الحياة اليومية",
+    "lesson": "e10"
+   },
+   {
+    "ar": "passport = جواز سفر، luggage = شنط، boarding pass = بطاقة صعود.",
+    "en": "Show your passport. My luggage is heavy. Print the boarding pass.",
+    "kind": "word",
+    "topic": "كلمات الحياة اليومية",
+    "lesson": "e10"
+   },
+   {
+    "ar": "arrive at the airport = يوصل المطار، depart = يقلع، delay = تأخير.",
+    "en": "We arrived at the airport early. The flight departs at six. There is a two-hour delay.",
+    "kind": "word",
+    "topic": "كلمات الحياة اليومية",
+    "lesson": "e10"
+   },
+   {
+    "ar": "clothes: shirt, trousers, jacket, shoes, socks.",
+    "en": "a white shirt · black trousers · a light jacket · new shoes.",
+    "kind": "word",
+    "topic": "كلمات الحياة اليومية",
+    "lesson": "e2"
+   },
+   {
+    "ar": "wear = يلبس، put on = يلبس (حركة)، take off = يقلع.",
+    "en": "I wear a uniform at work. Put on your jacket. Take off your shoes.",
+    "kind": "word",
+    "topic": "كلمات الحياة اليومية",
+    "lesson": "e2"
+   },
+   {
+    "ar": "clean = نضيف، dirty = وسخ، broken = مكسور.",
+    "en": "The room is clean. My hands are dirty. The chair is broken.",
+    "kind": "word",
+    "topic": "كلمات الحياة اليومية",
+    "lesson": "e2"
+   },
+   {
+    "ar": "kitchen = مطبخ، bathroom = حمام، bedroom = أوضة نوم، living room = صالة.",
+    "en": "The kitchen is small. The bathroom is upstairs. We sit in the living room.",
+    "kind": "word",
+    "topic": "كلمات الحياة اليومية",
+    "lesson": "e2"
+   },
+   {
+    "ar": "furniture = أثاث (لامعدود)، table = ترابيزة، chair = كرسي، cupboard = دولاب.",
+    "en": "The furniture is new. Put the books on the table. The plates are in the cupboard.",
+    "kind": "word",
+    "topic": "كلمات الحياة اليومية",
+    "lesson": "e2"
+   },
+   {
+    "ar": "electricity = كهربا، water = مية، gas = غاز، bill = فاتورة.",
+    "en": "The electricity was cut. We need water. The gas bill is high.",
+    "kind": "word",
+    "topic": "كلمات الحياة اليومية",
+    "lesson": "e2"
+   },
+   {
+    "ar": "happy = مبسوط، sad = زعلان، angry = متعصب، worried = قلقان.",
+    "en": "I am happy with the result. He was sad about the news. Don't be angry. She is worried about the exam.",
+    "kind": "word",
+    "topic": "كلمات الحياة اليومية",
+    "lesson": "e9"
+   },
+   {
+    "ar": "busy = مشغول، free = فاضي، available = متاح.",
+    "en": "I am busy this morning. I am free after five. Is the room available?",
+    "kind": "word",
+    "topic": "كلمات الحياة اليومية",
+    "lesson": "e9"
+   },
+   {
+    "ar": "borrow = يستلف، lend = يسلّف، owe = عليه فلوس.",
+    "en": "Can I borrow your pen? He lent me his car. I owe you ten pounds.",
+    "kind": "word",
+    "topic": "كلمات الحياة اليومية",
+    "lesson": "e9"
+   },
+   {
+    "ar": "lose = يضيع أو يخسر، find = يلاقي، look for = يدور على.",
+    "en": "I lost my keys. I found them in the car. I am looking for my phone.",
+    "kind": "word",
+    "topic": "كلمات الحياة اليومية",
+    "lesson": "e9"
+   },
+   {
+    "ar": "remember = يفتكر، forget = ينسى، remind = يذكّر حد.",
+    "en": "I remember your name. Don't forget the file. Remind me at five.",
+    "kind": "word",
+    "topic": "كلمات الحياة اليومية",
+    "lesson": "e9"
+   },
+   {
+    "ar": "cook = يطبخ، eat out = ياكل بره، order = يطلب.",
+    "en": "I cook at home. We eat out on Friday. Let's order pizza.",
+    "kind": "word",
+    "topic": "كلمات الحياة اليومية",
+    "lesson": "e3"
+   },
+   {
+    "ar": "breakfast = فطار، lunch = غدا، dinner = عشا، snack = سناك.",
+    "en": "Breakfast is at seven. Lunch is at two. Dinner is light.",
+    "kind": "word",
+    "topic": "كلمات الحياة اليومية",
+    "lesson": "e3"
+   },
+   {
+    "ar": "tea = شاي، coffee = قهوة، juice = عصير، water = مية.",
+    "en": "Two teas and one coffee, please. A glass of juice. Bottled water.",
+    "kind": "word",
+    "topic": "كلمات الحياة اليومية",
+    "lesson": "e3"
+   },
+   {
+    "ar": "sweet = حلو، salty = مالح، spicy = حار، sour = حامض.",
+    "en": "The cake is too sweet. The soup is salty. This food is spicy.",
+    "kind": "word",
+    "topic": "كلمات الحياة اليومية",
+    "lesson": "e3"
+   },
+   {
+    "ar": "phone = تليفون، call = مكالمة، message = رسالة، contact = جهة اتصال.",
+    "en": "My phone is charging. I missed a call. Send me a message. Save my contact.",
+    "kind": "word",
+    "topic": "كلمات الحياة اليومية",
+    "lesson": "e8"
+   },
+   {
+    "ar": "charge = يشحن، battery = بطارية، signal = شبكة، data = إنترنت.",
+    "en": "I need to charge my phone. The battery is low. There is no signal. I ran out of data.",
+    "kind": "word",
+    "topic": "كلمات الحياة اليومية",
+    "lesson": "e8"
+   },
+   {
+    "ar": "photo = صورة، video = فيديو، voice note = رسالة صوتية.",
+    "en": "Take a photo of the form. Send a short video. I sent a voice note.",
+    "kind": "word",
+    "topic": "كلمات الحياة اليومية",
+    "lesson": "e8"
+   },
+   {
+    "ar": "social media = سوشيال ميديا، post = بوست، share = يشارك.",
+    "en": "He posted the news. Share the link with the group.",
+    "kind": "word",
+    "topic": "كلمات الحياة اليومية",
+    "lesson": "e8"
+   },
+   {
+    "ar": "weekend plans: visit, meet, rest, travel.",
+    "en": "This weekend I will visit my family and rest.",
+    "kind": "word",
+    "topic": "كلمات الحياة اليومية",
+    "lesson": "e10"
+   }
+  ],
+  "errors": [
+   {
+    "ar": "الخطأ: I am agree with you. الصح: I agree with you. agree فعل، مش صفة.",
+    "en": "Wrong: I am agree. / Right: I agree.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e2",
+    "fix": "شيل am: agree فعل زي work، بياخد فاعل مباشرة."
+   },
+   {
+    "ar": "الخطأ: I have 18 years. الصح: I am 18 years old. السن بيتقال بـ be مش have.",
+    "en": "Wrong: I have 18 years. / Right: I am 18 years old.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e2",
+    "fix": "السن بـ be + عدد + years old، أو I am 18."
+   },
+   {
+    "ar": "الخطأ: informations وadvices وfurnitures. الصح: information, advice, furniture من غير s.",
+    "en": "Wrong: informations, advices. / Right: information, advice.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e2",
+    "fix": "دي أسماء لامعدودة، مفيهاش جمع، والكمية بـ much / a lot of / a piece of."
+   },
+   {
+    "ar": "الخطأ: peoples. الصح: people لما نتكلم عن ناس بشكل عام.",
+    "en": "Wrong: peoples. / Right: people.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e2",
+    "fix": "people جمع أصلاً. peoples بس لو بتتكلم عن شعوب مختلفة، وده نادر."
+   },
+   {
+    "ar": "الخطأ: he/she بيتبدلوا، والنص يبقى ملخبط. الصح: he للولد وshe للبنت في كل مرة.",
+    "en": "Wrong: My sister, he is a nurse. / Right: My sister, she is a nurse.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e2",
+    "fix": "راجع الضمير في الجملة كلها، مش أول كلمة بس، لأن العربي مش بيفرق في النطق."
+   },
+   {
+    "ar": "الخطأ: I don't know nothing. الصح: I don't know anything. مفيش نفي مزدوج.",
+    "en": "Wrong: I don't know nothing. / Right: I don't know anything.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e3",
+    "fix": "لو الفعل منفي، الضمير يبقى anything / anybody / anywhere."
+   },
+   {
+    "ar": "الخطأ: He don't work. الصح: He doesn't work.",
+    "en": "Wrong: He don't work. / Right: He doesn't work.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e3",
+    "fix": "he/she/it بياخدوا doesn't، وباقي الضمائر don't."
+   },
+   {
+    "ar": "الخطأ: She have a car. الصح: She has a car.",
+    "en": "Wrong: She have a car. / Right: She has a car.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e3",
+    "fix": "has مع he/she/it، وhave مع I/you/we/they."
+   },
+   {
+    "ar": "الخطأ: Does he can drive? الصح: Can he drive?",
+    "en": "Wrong: Does he can drive? / Right: Can he drive?",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e3",
+    "fix": "فعل واحد مساعد في السؤال. can مساعد، فمش محتاج does."
+   },
+   {
+    "ar": "الخطأ: I didn't went. الصح: I didn't go.",
+    "en": "Wrong: I didn't went. / Right: I didn't go.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e3",
+    "fix": "بعد didn't الفعل بيرجع للمصدر."
+   },
+   {
+    "ar": "الخطأ: I have went. الصح: I have gone.",
+    "en": "Wrong: I have went. / Right: I have gone.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e3",
+    "fix": "المضارع التام بياخد التصريف التالت: go → went (ماضي) → gone (تالت)."
+   },
+   {
+    "ar": "الخطأ: He is agree. الصح: He agrees. والصفة بتبقى agreed لو بتوصف حد موافق.",
+    "en": "Wrong: He is agree. / Right: He agrees.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e3",
+    "fix": "agree فعل، والصفة المشتقة منه agreed مش agree."
+   },
+   {
+    "ar": "الخطأ: I am understand. الصح: I understand.",
+    "en": "Wrong: I am understand. / Right: I understand.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e3",
+    "fix": "مفيش be مع الأفعال العادية في المضارع البسيط."
+   },
+   {
+    "ar": "الخطأ: I am living here since 2019. الصح: I have lived here since 2019.",
+    "en": "Wrong: I am living here since 2019. / Right: I have lived here since 2019.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e3",
+    "fix": "since وfor مع المضارع التام، مش المضارع المستمر."
+   },
+   {
+    "ar": "الخطأ: since three years. الصح: for three years.",
+    "en": "Wrong: since three years. / Right: for three years.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e3",
+    "fix": "for + مدة (three years)، since + نقطة بداية (2019 / Monday)."
+   },
+   {
+    "ar": "الخطأ: for two hours ago. الصح: two hours ago، من غير for.",
+    "en": "Wrong: for two hours ago. / Right: two hours ago.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e3",
+    "fix": "ago مابتيجيش مع for."
+   },
+   {
+    "ar": "الخطأ: I will do it after two hours. الصح: in two hours.",
+    "en": "Wrong: after two hours (معناها بعد مرور ساعتين في سياق تاني). / Right: in two hours.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e3",
+    "fix": "للمستقبل البعيد عن الآن بـ in + مدة: in two hours, in a week."
+   },
+   {
+    "ar": "الخطأ: in Monday / at Monday. الصح: on Monday.",
+    "en": "Wrong: in Monday. / Right: on Monday.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e4",
+    "fix": "on لليوم والتاريخ، at للساعة، in للشهر والسنة."
+   },
+   {
+    "ar": "الخطأ: on the morning. الصح: in the morning.",
+    "en": "Wrong: on the morning. / Right: in the morning.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e4",
+    "fix": "in the morning / in the afternoon / in the evening، لكن at night."
+   },
+   {
+    "ar": "الخطأ: at 2026 / at May. الصح: in 2026 / in May.",
+    "en": "Wrong: at May. / Right: in May.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e4",
+    "fix": "in للشهر والسنة والفصل."
+   },
+   {
+    "ar": "الخطأ: in the same time. الصح: at the same time.",
+    "en": "Wrong: in the same time. / Right: at the same time.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e4",
+    "fix": "تعبير ثابت بـ at."
+   },
+   {
+    "ar": "الخطأ: in this moment. الصح: at the moment.",
+    "en": "Wrong: in this moment. / Right: at the moment.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e4",
+    "fix": "at the moment معناها دلوقتي، وin a moment معناها بعد لحظة."
+   },
+   {
+    "ar": "الخطأ: in the last week. الصح: last week.",
+    "en": "Wrong: in the last week. / Right: last week.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e4",
+    "fix": "last وnext وthis مابياخدوش حرف جر قبلهم."
+   },
+   {
+    "ar": "الخطأ: next Friday في معنى \"يوم الجمعة الجاي\" و\"الجمعة اللي فاتت\"؟ لازم توضح. الصح: this Friday / Friday next week.",
+    "en": "Use this Friday for the coming one, next week for clarity.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e4",
+    "fix": "next Friday ممكن تتفهم غلط؛ الأوضح this Friday أو Friday next week."
+   },
+   {
+    "ar": "الخطأ: I am student. الصح: I am a student.",
+    "en": "Wrong: I am student. / Right: I am a student.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e2",
+    "fix": "الوظيفة المفردة بتاخد a/an قبلها."
+   },
+   {
+    "ar": "الخطأ: the Egypt, the Cairo. الصح: Egypt, Cairo من غير the.",
+    "en": "Wrong: the Egypt. / Right: Egypt.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e2",
+    "fix": "أسماء البلدان والمدن مابياخدوش the (ما عدا the USA, the UK, the Netherlands)."
+   },
+   {
+    "ar": "الخطأ: I am engineer. الصح: I am an engineer.",
+    "en": "Wrong: I am engineer. / Right: I am an engineer.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e2",
+    "fix": "an قبل الصوت المتحرك: an engineer, an accountant."
+   },
+   {
+    "ar": "الخطأ: The life is hard. الصح: Life is hard.",
+    "en": "Wrong: The life is hard. / Right: Life is hard.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e2",
+    "fix": "الكلام العام عن الحياة أو الشغل من غير the."
+   },
+   {
+    "ar": "الخطأ: I like the music. الصح: I like music.",
+    "en": "Wrong: I like the music. / Right: I like music.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e2",
+    "fix": "الحاجة العامة من غير the، والمحددة بـ the: the music in that film."
+   },
+   {
+    "ar": "الخطأ: a news / a bread. الصح: some news، a loaf of bread.",
+    "en": "Wrong: a news. / Right: some news.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e2",
+    "fix": "news وbread لامعدودين؛ العدد بـ a piece of news، a loaf of bread."
+   },
+   {
+    "ar": "الخطأ: two breads. الصح: two loaves of bread.",
+    "en": "Wrong: two breads. / Right: two loaves of bread.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e2",
+    "fix": "اللامعدود بيتعد بـ وحدة قياس: a cup of tea، two bottles of water."
+   },
+   {
+    "ar": "الخطأ: every students. الصح: every student.",
+    "en": "Wrong: every students. / Right: every student.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e2",
+    "fix": "every وeach بياخدوا اسم مفرد."
+   },
+   {
+    "ar": "الخطأ: one of my friend. الصح: one of my friends.",
+    "en": "Wrong: one of my friend. / Right: one of my friends.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e2",
+    "fix": "one of + جمع."
+   },
+   {
+    "ar": "الخطأ: my all friends. الصح: all my friends.",
+    "en": "Wrong: my all friends. / Right: all my friends.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e2",
+    "fix": "all بتيجي قبل صفة الملكية."
+   },
+   {
+    "ar": "الخطأ: I and my brother went. الصح: My brother and I went.",
+    "en": "Wrong: I and my brother. / Right: My brother and I.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e2",
+    "fix": "الترتيب المؤدب: الشخص التاني الأول، وبعدها I."
+   },
+   {
+    "ar": "الخطأ: me and him went out. الصح: He and I went out.",
+    "en": "Wrong: Me and him went. / Right: He and I went.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e2",
+    "fix": "في الفاعل بنستخدم ضمائر الفاعل I/he/she/we/they."
+   },
+   {
+    "ar": "الخطأ: between you and I. الصح: between you and me.",
+    "en": "Wrong: between you and I. / Right: between you and me.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e2",
+    "fix": "بعد حرف الجر بنستخدم ضمير المفعول."
+   },
+   {
+    "ar": "الخطأ: the people is happy. الصح: the people are happy.",
+    "en": "Wrong: The people is happy. / Right: The people are happy.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e2",
+    "fix": "people جمع، فالفعل جمع."
+   },
+   {
+    "ar": "الخطأ: the news are bad. الصح: the news is bad.",
+    "en": "Wrong: The news are bad. / Right: The news is bad.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e2",
+    "fix": "news شكلها جمع لكنها مفرد."
+   },
+   {
+    "ar": "الخطأ: my hair are long. الصح: my hair is long.",
+    "en": "Wrong: My hair are long. / Right: My hair is long.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e2",
+    "fix": "hair ككتلة واحدة مفرد؛ hairs بس لو بتعد الشعرة."
+   },
+   {
+    "ar": "الخطأ: the money are here. الصح: the money is here.",
+    "en": "Wrong: The money are here. / Right: The money is here.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e2",
+    "fix": "money لامعدودة ومفرد."
+   },
+   {
+    "ar": "الخطأ: I have much friends. الصح: I have many friends.",
+    "en": "Wrong: I have much friends. / Right: I have many friends.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e5",
+    "fix": "many للمعدود، much للامعدود."
+   },
+   {
+    "ar": "الخطأ: too much people. الصح: too many people.",
+    "en": "Wrong: too much people. / Right: too many people.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e5",
+    "fix": "people معدود جمع، فبتاخد many."
+   },
+   {
+    "ar": "الخطأ: less students. الصح: fewer students.",
+    "en": "Wrong: less students. / Right: fewer students.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e5",
+    "fix": "fewer للمعدود، less للامعدود."
+   },
+   {
+    "ar": "الخطأ: the amount of people. الصح: the number of people.",
+    "en": "Wrong: the amount of people. / Right: the number of people.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e5",
+    "fix": "number للمعدود، amount للامعدود."
+   },
+   {
+    "ar": "الخطأ: I am very much tired. الصح: I am very tired.",
+    "en": "Wrong: I am very much tired. / Right: I am very tired.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e5",
+    "fix": "very مع الصفة، very much مع الفعل: I like it very much."
+   },
+   {
+    "ar": "الخطأ: It is so much good. الصح: It is very good / so good.",
+    "en": "Wrong: so much good. / Right: so good.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e5",
+    "fix": "so وvery قبل الصفة، من غير much."
+   },
+   {
+    "ar": "الخطأ: He is more tall than me. الصح: He is taller than me.",
+    "en": "Wrong: more tall. / Right: taller.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e6",
+    "fix": "الصفة القصيرة بتاخد er، مش more."
+   },
+   {
+    "ar": "الخطأ: more better / more easier. الصح: better / easier.",
+    "en": "Wrong: more better. / Right: better.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e6",
+    "fix": "better أصلاً مقارنة، فمش محتاجة more."
+   },
+   {
+    "ar": "الخطأ: the most cheapest. الصح: the cheapest.",
+    "en": "Wrong: the most cheapest. / Right: the cheapest.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e6",
+    "fix": "cheapest أصلاً تفضيل، مابياخدش the most."
+   },
+   {
+    "ar": "الخطأ: different than. الصح: different from.",
+    "en": "Wrong: different than (أمريكي شائع لكن مش قياسي في الامتحان). / Right: different from.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e6",
+    "fix": "في الكتابة والامتحان استخدم different from."
+   },
+   {
+    "ar": "الخطأ: the same like. الصح: the same as.",
+    "en": "Wrong: the same like. / Right: the same as.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e6",
+    "fix": "the same as تعبير ثابت."
+   },
+   {
+    "ar": "الخطأ: good in English. الصح: good at English.",
+    "en": "Wrong: good in English. / Right: good at English.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e6",
+    "fix": "good at + مهارة: good at maths, good at typing."
+   },
+   {
+    "ar": "الخطأ: afraid from dogs. الصح: afraid of dogs.",
+    "en": "Wrong: afraid from. / Right: afraid of.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e6",
+    "fix": "afraid of، interested in، responsible for، proud of."
+   },
+   {
+    "ar": "الخطأ: interested about computers. الصح: interested in computers.",
+    "en": "Wrong: interested about. / Right: interested in.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e6",
+    "fix": "interested in + اسم أو ing."
+   },
+   {
+    "ar": "الخطأ: explain me the rule. الصح: explain the rule to me.",
+    "en": "Wrong: explain me. / Right: explain it to me.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e7",
+    "fix": "explain وdescribe مابياخدوش مفعولين بالترتيب ده؛ بنستخدم to me."
+   },
+   {
+    "ar": "الخطأ: discuss about the problem. الصح: discuss the problem.",
+    "en": "Wrong: discuss about. / Right: discuss.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e7",
+    "fix": "discuss فعل متعدي، مابياخدش about."
+   },
+   {
+    "ar": "الخطأ: depend of the price. الصح: depend on the price.",
+    "en": "Wrong: depend of. / Right: depend on.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e7",
+    "fix": "depend on تعبير ثابت."
+   },
+   {
+    "ar": "الخطأ: listen music. الصح: listen to music.",
+    "en": "Wrong: listen music. / Right: listen to music.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e7",
+    "fix": "listen to دايماً."
+   },
+   {
+    "ar": "الخطأ: reply me soon. الصح: reply to me soon.",
+    "en": "Wrong: reply me. / Right: reply to me.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e7",
+    "fix": "reply to، وanswer من غير to."
+   },
+   {
+    "ar": "الخطأ: call to me. الصح: call me.",
+    "en": "Wrong: call to me. / Right: call me.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e7",
+    "fix": "call وphone مابياخدوش to."
+   },
+   {
+    "ar": "الخطأ: married with a doctor. الصح: married to a doctor.",
+    "en": "Wrong: married with. / Right: married to.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e7",
+    "fix": "married to + الشخص."
+   },
+   {
+    "ar": "الخطأ: arrive to Cairo. الصح: arrive in Cairo، وarrive at the station.",
+    "en": "Wrong: arrive to. / Right: arrive in / arrive at.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e7",
+    "fix": "arrive in للمدينة والبلد، arrive at للمكان المحدد."
+   },
+   {
+    "ar": "الخطأ: go to home. الصح: go home.",
+    "en": "Wrong: go to home. / Right: go home.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e7",
+    "fix": "home من غير to، لكن go to my friend's home."
+   },
+   {
+    "ar": "الخطأ: in the TV / in the internet. الصح: on TV، on the internet.",
+    "en": "Wrong: in the TV. / Right: on TV.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e7",
+    "fix": "on TV، on the internet، on the phone."
+   },
+   {
+    "ar": "الخطأ: I play in the team. الصح: I play on the team.",
+    "en": "Wrong: play in the team. / Right: play on the team.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e7",
+    "fix": "في الفرق الرياضية بـ on: on the team."
+   },
+   {
+    "ar": "الخطأ: I look forward to meet you. الصح: I look forward to meeting you.",
+    "en": "Wrong: look forward to meet. / Right: look forward to meeting.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e8",
+    "fix": "to هنا حرف جر، فبياخد ing."
+   },
+   {
+    "ar": "الخطأ: I am boring in the class. الصح: I am bored in the class.",
+    "en": "Wrong: I am boring. / Right: I am bored.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e8",
+    "fix": "bored = أنا زهقان، boring = الحاجة زهقانة. نفس الفرق مع interested/interesting."
+   },
+   {
+    "ar": "الخطأ: I am interesting in this job. الصح: I am interested in this job.",
+    "en": "Wrong: I am interesting in. / Right: I am interested in.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e8",
+    "fix": "interested للناس، interesting للحاجات."
+   },
+   {
+    "ar": "الخطأ: I need that you help me. الصح: I need you to help me.",
+    "en": "Wrong: I need that you help me. / Right: I need you to help me.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e8",
+    "fix": "need + مفعول + to + مصدر."
+   },
+   {
+    "ar": "الخطأ: I suggest you to go. الصح: I suggest that you go / I suggest going.",
+    "en": "Wrong: I suggest you to go. / Right: I suggest that you go.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e8",
+    "fix": "suggest مابياخدش to + مصدر."
+   },
+   {
+    "ar": "الخطأ: advice me. الصح: advise me (فعل)، والاسم advice.",
+    "en": "Wrong: advice me. / Right: advise me.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e8",
+    "fix": "advice اسم، advise فعل."
+   },
+   {
+    "ar": "الخطأ: I have a doubt. الصح: I have a question.",
+    "en": "Wrong: I have a doubt. / Right: I have a question.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e8",
+    "fix": "doubt معناها شك، والسؤال question."
+   },
+   {
+    "ar": "الخطأ: Can you repeat again? الصح: Can you repeat that?",
+    "en": "Wrong: Can you repeat again? / Right: Can you repeat that?",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e8",
+    "fix": "repeat أصلاً فيها معنى التكرار، فagain زيادة."
+   },
+   {
+    "ar": "الخطأ: according to me. الصح: in my opinion.",
+    "en": "Wrong: according to me. / Right: in my opinion.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e8",
+    "fix": "according to لحد تاني، وin my opinion لرأيك."
+   },
+   {
+    "ar": "الخطأ: in my opinion I think. الصح: In my opinion, … أو I think …",
+    "en": "Wrong: In my opinion I think. / Right: In my opinion, this is better.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e8",
+    "fix": "واحدة تكفي؛ الاتنين مع بعض تكرار."
+   },
+   {
+    "ar": "الخطأ: I will send you the file tomorrow، وتكتبها I will sent. الصح: will + مصدر.",
+    "en": "Wrong: I will sent. / Right: I will send.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e8",
+    "fix": "بعد will الفعل مصدر دايماً."
+   },
+   {
+    "ar": "الخطأ: thank you God. الصح: thank God.",
+    "en": "Wrong: thank you God. / Right: thank God.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e8",
+    "fix": "تعبير ثابت، من غير you."
+   },
+   {
+    "ar": "الخطأ: thanks you. الصح: thank you.",
+    "en": "Wrong: thanks you. / Right: thank you.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e8",
+    "fix": "thank you أو thanks، مش الاتنين مع بعض."
+   },
+   {
+    "ar": "الخطأ: i am ahmed. الصح: I am Ahmed.",
+    "en": "Wrong: i am ahmed. / Right: I am Ahmed.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e1",
+    "fix": "I دايماً capital، وأسماء الناس والأيام والشهور capital."
+   },
+   {
+    "ar": "الخطأ: I'm living in cairo. الصح: I live in Cairo.",
+    "en": "Wrong: cairo. / Right: Cairo.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e1",
+    "fix": "أسماء المدن والبلاد بتبدأ بحرف كبير."
+   },
+   {
+    "ar": "الخطأ: im fine. الصح: I'm fine.",
+    "en": "Wrong: im. / Right: I'm.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e1",
+    "fix": "الاختصار محتاج apostrophe."
+   },
+   {
+    "ar": "الخطأ: alot. الصح: a lot.",
+    "en": "Wrong: alot. / Right: a lot.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e1",
+    "fix": "كلمتين منفصلتين."
+   },
+   {
+    "ar": "الخطأ: becouse. الصح: because.",
+    "en": "Wrong: becouse. / Right: because.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e1",
+    "fix": "because = be + cause."
+   },
+   {
+    "ar": "الخطأ: recieve. الصح: receive.",
+    "en": "Wrong: recieve. / Right: receive.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e1",
+    "fix": "قاعدة: i قبل e إلا بعد c."
+   },
+   {
+    "ar": "الخطأ: writting. الصح: writing.",
+    "en": "Wrong: writting. / Right: writing.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e1",
+    "fix": "write بتشيل الـ e قبل ing، فمفيش تكرار حرف."
+   },
+   {
+    "ar": "الخطأ: definately. الصح: definitely.",
+    "en": "Wrong: definately. / Right: definitely.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e1",
+    "fix": "من definite + ly."
+   },
+   {
+    "ar": "الخطأ: tommorow. الصح: tomorrow.",
+    "en": "Wrong: tommorow. / Right: tomorrow.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e1",
+    "fix": "tomorrow: حرف m واحد وr واحد في النص."
+   },
+   {
+    "ar": "الخطأ: beutiful. الصح: beautiful.",
+    "en": "Wrong: beutiful. / Right: beautiful.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e1",
+    "fix": "beau + ti + ful."
+   },
+   {
+    "ar": "الخطأ: buisness. الصح: business.",
+    "en": "Wrong: buisness. / Right: business.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e1",
+    "fix": "bus + i + ness."
+   },
+   {
+    "ar": "الخطأ: goverment. الصح: government.",
+    "en": "Wrong: goverment. / Right: government.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e1",
+    "fix": "govern + ment، الـ n موجودة."
+   },
+   {
+    "ar": "الخطأ: i have 3 brother. الصح: I have three brothers.",
+    "en": "Wrong: 3 brother. / Right: three brothers.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e1",
+    "fix": "العدد لغاية عشرة بيتكتب بالحروف، والاسم بعده جمع."
+   },
+   {
+    "ar": "الخطأ: I am used to work here. الصح: I used to work here (كنت بشتغل)، وI am used to working here (متعود).",
+    "en": "used to work = past habit · be used to working = accustomed.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e9",
+    "fix": "فرق مهم: used to + مصدر للماضي، be used to + ing للتعود."
+   },
+   {
+    "ar": "الخطأ: I didn't found the file. الصح: I didn't find the file.",
+    "en": "Wrong: didn't found. / Right: didn't find.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e9",
+    "fix": "didn't + مصدر دايماً."
+   },
+   {
+    "ar": "الخطأ: Yesterday I go to the centre. الصح: Yesterday I went to the centre.",
+    "en": "Wrong: Yesterday I go. / Right: Yesterday I went.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e9",
+    "fix": "كلمة زمن ماضي معناها الفعل ماضي."
+   },
+   {
+    "ar": "الخطأ: I have seen him yesterday. الصح: I saw him yesterday.",
+    "en": "Wrong: I have seen him yesterday. / Right: I saw him yesterday.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e9",
+    "fix": "مع وقت ماضي محدد بنستخدم الماضي البسيط."
+   },
+   {
+    "ar": "الخطأ: When I was a child, I have played football. الصح: I played football.",
+    "en": "Wrong: I have played. / Right: I played.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e9",
+    "fix": "الماضي المنتهي ماضي بسيط، مش مضارع تام."
+   },
+   {
+    "ar": "الخطأ: I will going to Cairo. الصح: I will go to Cairo / I am going to Cairo.",
+    "en": "Wrong: I will going. / Right: I will go.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e10",
+    "fix": "اختار مساعد واحد: will + مصدر أو be going to + مصدر."
+   },
+   {
+    "ar": "الخطأ: When I will finish, I will call you. الصح: When I finish, I will call you.",
+    "en": "Wrong: When I will finish. / Right: When I finish.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e10",
+    "fix": "بعد when/if/until في المستقبل بنستخدم المضارع."
+   },
+   {
+    "ar": "الخطأ: If I will see him, I tell him. الصح: If I see him, I will tell him.",
+    "en": "Wrong: If I will see him. / Right: If I see him, I will tell him.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e10",
+    "fix": "الشرط الأول: if + مضارع، والنتيجة will + مصدر."
+   },
+   {
+    "ar": "الخطأ: I am going to home now. الصح: I am going home now.",
+    "en": "Wrong: going to home. / Right: going home.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e10",
+    "fix": "home من غير to."
+   },
+   {
+    "ar": "الخطأ: I have a good news. الصح: I have good news / I have a piece of good news.",
+    "en": "Wrong: a good news. / Right: good news.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e3",
+    "fix": "news لامعدودة، مابتياخدش a."
+   },
+   {
+    "ar": "الخطأ: How much years do you have? الصح: How old are you? / How many years have you worked here?",
+    "en": "Wrong: How much years. / Right: How many years.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e5",
+    "fix": "years معدود، فبتاخد how many، والسن بـ how old."
+   },
+   {
+    "ar": "الخطأ: He is a teacher in the centre، والصح لو بيشتغل هناك: He works at the centre.",
+    "en": "He works at the centre. / He is a teacher at the centre.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e6",
+    "fix": "in the centre ممكن تعني جوّه المكان فيزيائياً؛ at أوضح للشغل."
+   },
+   {
+    "ar": "الخطأ: What means this word? الصح: What does this word mean?",
+    "en": "Wrong: What means this word? / Right: What does this word mean?",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e7",
+    "fix": "الترتيب: كلمة السؤال + does + الفاعل + المصدر."
+   },
+   {
+    "ar": "الخطأ: Where you are from? الصح: Where are you from?",
+    "en": "Wrong: Where you are from? / Right: Where are you from?",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e7",
+    "fix": "الفعل المساعد بيتقدّم على الفاعل في السؤال."
+   },
+   {
+    "ar": "الخطأ: What you do? الصح: What do you do?",
+    "en": "Wrong: What you do? / Right: What do you do?",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e7",
+    "fix": "محتاج do للسؤال في المضارع."
+   },
+   {
+    "ar": "الخطأ: Why you are late? الصح: Why are you late?",
+    "en": "Wrong: Why you are late? / Right: Why are you late?",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e7",
+    "fix": "be بيتقدّم: are you."
+   },
+   {
+    "ar": "الخطأ: How much cost this? الصح: How much does this cost?",
+    "en": "Wrong: How much cost this? / Right: How much does this cost?",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e7",
+    "fix": "كلمة السؤال + does + الفاعل + الفعل."
+   },
+   {
+    "ar": "الخطأ: I am 5 minutes late كل يوم، والصح في الماضي: I was 5 minutes late.",
+    "en": "Wrong: I am late yesterday. / Right: I was late yesterday.",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e7",
+    "fix": "الحدث اللي خلص ماضي بسيط، حتى لو الجملة قصيرة."
+   },
+   {
+    "ar": "الخطأ: Please I want to ask you a question؟ وعلامة استفهام على طلب. الصح: Can I ask you a question?",
+    "en": "Wrong: Please I want to ask you a question? / Right: Can I ask you a question?",
+    "kind": "mistake",
+    "topic": "أخطاء شائعة عند العربي",
+    "lesson": "e8",
+    "fix": "الطلب المؤدب سؤال بـ Can/Could، والاستفهام في الآخر."
+   }
+  ],
+  "phrases": [
+   {
+    "ar": "التحية حسب الوقت: Good morning لحد الضهر، Good afternoon بعد الضهر، Good evening بعد المغرب.",
+    "en": "Good morning. / Good afternoon. / Good evening.",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e1"
+   },
+   {
+    "ar": "الوداع: Goodbye، وSee you tomorrow، وHave a nice day.",
+    "en": "Goodbye. / See you tomorrow. / Have a nice day.",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e1"
+   },
+   {
+    "ar": "السؤال عن الحال: How are you? والرد الطبيعي: Fine, thanks, and you?",
+    "en": "How are you? — Fine, thanks. And you?",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e1"
+   },
+   {
+    "ar": "التعارف: Nice to meet you، والرد: Nice to meet you too.",
+    "en": "Nice to meet you. — Nice to meet you too.",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e1"
+   },
+   {
+    "ar": "تقديم حد تاني: This is my colleague, Ahmed.",
+    "en": "This is my colleague, Ahmed. / Let me introduce you to Mona.",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e1"
+   },
+   {
+    "ar": "عشان تسأل عن الاسم بأدب: Could I have your name, please?",
+    "en": "Could I have your name, please? / What's your name?",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e1"
+   },
+   {
+    "ar": "لما تنسى الاسم: Sorry, I've forgotten your name.",
+    "en": "Sorry, I've forgotten your name. / Remind me of your name, please.",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e1"
+   },
+   {
+    "ar": "كلام مجاملة قصير في الشغل: How was your weekend? / How is the family?",
+    "en": "How was your weekend? / How is your family?",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e1"
+   },
+   {
+    "ar": "قبل ما تسأل عن حاجة: Excuse me, could you help me?",
+    "en": "Excuse me, could you help me, please?",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e1"
+   },
+   {
+    "ar": "الشكر: Thank you so much، والرد: You're welcome / No problem.",
+    "en": "Thank you so much. — You're welcome. / No problem.",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e1"
+   },
+   {
+    "ar": "الاعتذار: I'm sorry, it was my mistake، والرد: That's all right.",
+    "en": "I'm sorry, it was my mistake. — That's all right.",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e1"
+   },
+   {
+    "ar": "عشان تطلب إذن: May I come in? / Can I use your phone?",
+    "en": "May I come in? / Can I use your phone for a minute?",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e1"
+   },
+   {
+    "ar": "لما مش فاهم: Sorry, I don't understand. Could you explain?",
+    "en": "Sorry, I don't understand. Could you explain, please?",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e1"
+   },
+   {
+    "ar": "عشان تطلب التكرار: Could you say that again, please?",
+    "en": "Could you say that again, please? / Sorry, one more time.",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e1"
+   },
+   {
+    "ar": "عشان تطلب التحدث ببطء: Could you speak more slowly, please?",
+    "en": "Could you speak more slowly, please?",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e1"
+   },
+   {
+    "ar": "عشان تتأكد إنك فهمت: So, you mean the class starts at nine?",
+    "en": "So, you mean the class starts at nine?",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e1"
+   },
+   {
+    "ar": "توصف نفسك في سطر: I'm a student at the Al-Hayat centre and I'm learning English.",
+    "en": "I'm a student at the Al-Hayat centre and I'm learning English.",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e2"
+   },
+   {
+    "ar": "تتكلم عن شغلك: I work as a technician in a small company.",
+    "en": "I work as a technician in a small company.",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e2"
+   },
+   {
+    "ar": "تتكلم عن دراستك: I'm studying accounting and I finish next year.",
+    "en": "I'm studying accounting and I finish next year.",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e2"
+   },
+   {
+    "ar": "تتكلم عن هدفك: I want to improve my English for work.",
+    "en": "I want to improve my English for work.",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e2"
+   },
+   {
+    "ar": "تسأل حد عن شغله: What do you do? / Where do you work?",
+    "en": "What do you do? / Where do you work?",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e2"
+   },
+   {
+    "ar": "تسأل عن السكن: Where do you live? — I live in Fayoum.",
+    "en": "Where do you live? — I live in Fayoum.",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e2"
+   },
+   {
+    "ar": "الموافقة: Sure / Of course / That's a good idea.",
+    "en": "Sure. / Of course. / That's a good idea.",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e3"
+   },
+   {
+    "ar": "الرفض بأدب: I'm afraid I can't. / Maybe another time.",
+    "en": "I'm afraid I can't. / Maybe another time.",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e3"
+   },
+   {
+    "ar": "عشان تقترح ميعاد: How about Tuesday at four?",
+    "en": "How about Tuesday at four? / Shall we meet at ten?",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e3"
+   },
+   {
+    "ar": "لما تحتاج وقت تفكر: Let me check and get back to you.",
+    "en": "Let me check and get back to you.",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e3"
+   },
+   {
+    "ar": "تسأل عن الوقت: What time is it? / Could you tell me the time, please?",
+    "en": "What time is it? / Could you tell me the time, please?",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e4"
+   },
+   {
+    "ar": "تحدد ميعاد: Let's meet at half past nine.",
+    "en": "Let's meet at half past nine. / I'll be there at ten to nine.",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e4"
+   },
+   {
+    "ar": "تعتذر عن التأخير: Sorry I'm late — the traffic was terrible.",
+    "en": "Sorry I'm late — the traffic was terrible.",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e4"
+   },
+   {
+    "ar": "تقول إنك مشغول: I'm a bit busy right now. Can we talk later?",
+    "en": "I'm a bit busy right now. Can we talk later?",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e4"
+   },
+   {
+    "ar": "في المحل: How much is this? / Do you have it in a bigger size?",
+    "en": "How much is this? / Do you have it in a bigger size?",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e5"
+   },
+   {
+    "ar": "عشان تطلب حاجة: I'd like two kilos of tomatoes, please.",
+    "en": "I'd like two kilos of tomatoes, please.",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e5"
+   },
+   {
+    "ar": "تسأل عن الخصم: Is there a discount for students?",
+    "en": "Is there a discount for students?",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e5"
+   },
+   {
+    "ar": "عشان تدفع: Can I pay by card? / I'll pay in cash.",
+    "en": "Can I pay by card? / I'll pay in cash.",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e5"
+   },
+   {
+    "ar": "لو السعر غالي: That's a bit expensive. Can you do a better price?",
+    "en": "That's a bit expensive. Can you do a better price?",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e5"
+   },
+   {
+    "ar": "عشان ترجّع حاجة: I'd like to return this, please. Here's the receipt.",
+    "en": "I'd like to return this, please. Here's the receipt.",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e5"
+   },
+   {
+    "ar": "تسأل عن المتوفر: Do you have this in black? / Is this the last one?",
+    "en": "Do you have this in black? / Is this the last one?",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e5"
+   },
+   {
+    "ar": "تطلب الفاتورة: Could I have the receipt, please?",
+    "en": "Could I have the receipt, please?",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e5"
+   },
+   {
+    "ar": "في المطعم: A table for two, please.",
+    "en": "A table for two, please.",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e3"
+   },
+   {
+    "ar": "تطلب الأكل: I'll have the chicken and a salad, please.",
+    "en": "I'll have the chicken and a salad, please.",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e3"
+   },
+   {
+    "ar": "تسأل عن المكونات: Does this contain nuts? / Is it spicy?",
+    "en": "Does this contain nuts? / Is it spicy?",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e3"
+   },
+   {
+    "ar": "في الآخر: Could we have the bill, please?",
+    "en": "Could we have the bill, please? / Can we pay separately?",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e3"
+   },
+   {
+    "ar": "تبدأ مكالمة: Hello, this is Ahmed from Al-Hayat centre.",
+    "en": "Hello, this is Ahmed from Al-Hayat centre.",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e7"
+   },
+   {
+    "ar": "تسأل عن حد: Could I speak to Mr Hassan, please?",
+    "en": "Could I speak to Mr Hassan, please?",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e7"
+   },
+   {
+    "ar": "لما الشخص مش موجود: Could I leave a message?",
+    "en": "Could I leave a message? / When is a good time to call back?",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e7"
+   },
+   {
+    "ar": "تستنى لحظة: Hold on a moment, please. I'll check.",
+    "en": "Hold on a moment, please. I'll check.",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e7"
+   },
+   {
+    "ar": "تأكد من الرقم: Sorry, could you repeat the number, please?",
+    "en": "Sorry, could you repeat the number, please?",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e7"
+   },
+   {
+    "ar": "الصوت مش واضح: I'm sorry, I can't hear you well. Could you speak up?",
+    "en": "I'm sorry, I can't hear you well. Could you speak up?",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e7"
+   },
+   {
+    "ar": "تقفل المكالمة: Thank you for calling. Goodbye.",
+    "en": "Thank you for calling. Goodbye. / Thanks, bye.",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e7"
+   },
+   {
+    "ar": "تسجل رسالة على الفويس ميل: Hi, this is Mona. Please call me back on 010…",
+    "en": "Hi, this is Mona. Please call me back when you can.",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e7"
+   },
+   {
+    "ar": "بداية إيميل رسمي: Dear Mr Hassan, / Dear Sir or Madam,",
+    "en": "Dear Mr Hassan, / Dear Sir or Madam,",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e8"
+   },
+   {
+    "ar": "بداية إيميل غير رسمي: Hi Ahmed, / Hello team,",
+    "en": "Hi Ahmed, / Hello team,",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e8"
+   },
+   {
+    "ar": "سبب الرسالة: I am writing to ask about the course starting in May.",
+    "en": "I am writing to ask about the course starting in May.",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e8"
+   },
+   {
+    "ar": "طلب واضح: Could you please send me the timetable?",
+    "en": "Could you please send me the timetable?",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e8"
+   },
+   {
+    "ar": "إرفاق ملف: Please find the report attached.",
+    "en": "Please find the report attached. / I've attached the file.",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e8"
+   },
+   {
+    "ar": "ختام رسمي: Best regards, / Kind regards, وبعدها اسمك.",
+    "en": "Best regards, / Kind regards, + your name.",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e8"
+   },
+   {
+    "ar": "ختام غير رسمي: Thanks, / See you, / All the best,",
+    "en": "Thanks, / See you, / All the best,",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e8"
+   },
+   {
+    "ar": "متابعة: Just following up on my email from Monday.",
+    "en": "Just following up on my email from Monday.",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e8"
+   },
+   {
+    "ar": "رد على طلب: Thank you for your email. I'll send the details today.",
+    "en": "Thank you for your email. I'll send the details today.",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e8"
+   },
+   {
+    "ar": "تعتذر عن الغلط: I'm sorry for the confusion. The correct date is 12 May.",
+    "en": "I'm sorry for the confusion. The correct date is 12 May.",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e8"
+   },
+   {
+    "ar": "تطلب مهلة: I'll need until Thursday to finish it.",
+    "en": "I'll need until Thursday to finish it.",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e8"
+   },
+   {
+    "ar": "تأكد من الاستلام: Please confirm when you receive this.",
+    "en": "Please confirm when you receive this.",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e8"
+   },
+   {
+    "ar": "في المقابلة، أول سؤال: Tell me about yourself.",
+    "en": "Tell me about yourself.",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e6"
+   },
+   {
+    "ar": "تتكلم عن خبرتك: I have two years of experience in customer service.",
+    "en": "I have two years of experience in customer service.",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e6"
+   },
+   {
+    "ar": "نقطة قوتك: I'm good at working under pressure.",
+    "en": "I'm good at working under pressure.",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e6"
+   },
+   {
+    "ar": "نقطة ضعفك بأمانة: I'm still improving my English, and I take a class twice a week.",
+    "en": "I'm still improving my English, and I take a class twice a week.",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e6"
+   },
+   {
+    "ar": "تسأل عن الوظيفة: What are the working hours? / Is there training?",
+    "en": "What are the working hours? / Is there training?",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e6"
+   },
+   {
+    "ar": "ختام المقابلة: Thank you for your time. I look forward to hearing from you.",
+    "en": "Thank you for your time. I look forward to hearing from you.",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e6"
+   },
+   {
+    "ar": "تسأل عن النتيجة: When will I hear about the result?",
+    "en": "When will I hear about the result?",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e6"
+   },
+   {
+    "ar": "تقدم نفسك في أول يوم شغل: I'm the new assistant. I'll be working with Ahmed.",
+    "en": "I'm the new assistant. I'll be working with Ahmed.",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e6"
+   },
+   {
+    "ar": "تسأل زميل عن حاجة: Could you show me where the printer is?",
+    "en": "Could you show me where the printer is?",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e6"
+   },
+   {
+    "ar": "تطلب مساعدة في مهمة: I'm not sure how to do this. Could you check it with me?",
+    "en": "I'm not sure how to do this. Could you check it with me?",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e6"
+   },
+   {
+    "ar": "عند الدكتور: I have a headache and a sore throat.",
+    "en": "I have a headache and a sore throat.",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e7"
+   },
+   {
+    "ar": "توصف المدة: It started three days ago.",
+    "en": "It started three days ago.",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e7"
+   },
+   {
+    "ar": "عند الصيدلي: Do I need a prescription for this?",
+    "en": "Do I need a prescription for this?",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e7"
+   },
+   {
+    "ar": "تسأل عن الجرعة: How many times a day should I take it?",
+    "en": "How many times a day should I take it?",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e7"
+   },
+   {
+    "ar": "في الطوارئ: I need a doctor. It's urgent.",
+    "en": "I need a doctor. It's urgent.",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e7"
+   },
+   {
+    "ar": "تسأل عن الطريق: Excuse me, how do I get to the metro station?",
+    "en": "Excuse me, how do I get to the metro station?",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e7"
+   },
+   {
+    "ar": "تشرح الطريق: Go straight, then take the second right.",
+    "en": "Go straight, then take the second right. It's on your left.",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e7"
+   },
+   {
+    "ar": "تسأل عن المسافة: Is it far? — No, it's about ten minutes on foot.",
+    "en": "Is it far? — No, about ten minutes on foot.",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e7"
+   },
+   {
+    "ar": "في التاكسي: To the centre, please. How much will it cost?",
+    "en": "To the centre, please. How much will it cost?",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e7"
+   },
+   {
+    "ar": "تسأل عن المحطة: Which line goes to the university?",
+    "en": "Which line goes to the university?",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e7"
+   },
+   {
+    "ar": "في المطار: Where is the check-in desk for flight MS 300?",
+    "en": "Where is the check-in desk for flight MS 300?",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e10"
+   },
+   {
+    "ar": "في الفندق: I have a reservation under the name Kotb.",
+    "en": "I have a reservation under the name Kotb.",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e10"
+   },
+   {
+    "ar": "تسأل عن الخدمات: Is breakfast included? / What time is check-out?",
+    "en": "Is breakfast included? / What time is check-out?",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e10"
+   },
+   {
+    "ar": "لو في مشكلة في الأوضة: The air conditioner isn't working. Could you send someone?",
+    "en": "The air conditioner isn't working. Could you send someone?",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e10"
+   },
+   {
+    "ar": "تطلب توصية: Could you recommend a good restaurant near here?",
+    "en": "Could you recommend a good restaurant near here?",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e10"
+   },
+   {
+    "ar": "في الاجتماع تبدأ: Shall we start? We have three points today.",
+    "en": "Shall we start? We have three points today.",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e8"
+   },
+   {
+    "ar": "تشارك برأي: In my opinion, we should wait one more week.",
+    "en": "In my opinion, we should wait one more week.",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e8"
+   },
+   {
+    "ar": "توافق مع تعديل: I agree with you, but I think the price is the problem.",
+    "en": "I agree with you, but I think the price is the problem.",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e8"
+   },
+   {
+    "ar": "تختلف بأدب: I see your point, however the deadline is fixed.",
+    "en": "I see your point. However, the deadline is fixed.",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e8"
+   },
+   {
+    "ar": "تطلب توضيح في الاجتماع: Could you go over that again, please?",
+    "en": "Could you go over that again, please?",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e8"
+   },
+   {
+    "ar": "تلخص: So we agreed on the date and the budget.",
+    "en": "So we agreed on the date and the budget.",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e8"
+   },
+   {
+    "ar": "تحدد المهام: I'll send the report and you'll check the numbers.",
+    "en": "I'll send the report and you'll check the numbers.",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e8"
+   },
+   {
+    "ar": "تنهي الاجتماع: Let's finish here. Thank you, everyone.",
+    "en": "Let's finish here. Thank you, everyone.",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e8"
+   },
+   {
+    "ar": "في البنك: I'd like to open an account.",
+    "en": "I'd like to open an account.",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e5"
+   },
+   {
+    "ar": "تسأل عن الرسوم: Are there any fees on this account?",
+    "en": "Are there any fees on this account?",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e5"
+   },
+   {
+    "ar": "تحويل فلوس: I want to transfer 500 pounds to this account.",
+    "en": "I want to transfer 500 pounds to this account.",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e5"
+   },
+   {
+    "ar": "لو الكارت مش شغال: My card isn't working. Can you check it?",
+    "en": "My card isn't working. Can you check it?",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e5"
+   },
+   {
+    "ar": "تسأل عن الرصيد: Could you tell me my balance, please?",
+    "en": "Could you tell me my balance, please?",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e5"
+   },
+   {
+    "ar": "تحكي عن يومك: I got up early, I went to the centre, and I studied until two.",
+    "en": "I got up early, I went to the centre, and I studied until two.",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e9"
+   },
+   {
+    "ar": "تحكي عن أجازة: We travelled to Alexandria and stayed for three days.",
+    "en": "We travelled to Alexandria and stayed for three days.",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e9"
+   },
+   {
+    "ar": "تسأل عن حكاية: How was your trip? / What did you do at the weekend?",
+    "en": "How was your trip? / What did you do at the weekend?",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e9"
+   },
+   {
+    "ar": "تخطط مع حد: Are you free on Thursday? We could study together.",
+    "en": "Are you free on Thursday? We could study together.",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e10"
+   },
+   {
+    "ar": "تأكد ميعاد: So, Thursday at five at the centre. See you then.",
+    "en": "So, Thursday at five at the centre. See you then.",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e10"
+   },
+   {
+    "ar": "تلغي ميعاد: I'm sorry, I can't come today. Can we move it to tomorrow?",
+    "en": "I'm sorry, I can't come today. Can we move it to tomorrow?",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e10"
+   },
+   {
+    "ar": "في الفصل تطلب مساعدة المدرس: Could you explain this part again?",
+    "en": "Could you explain this part again?",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e3"
+   },
+   {
+    "ar": "تسأل عن معنى كلمة: What does \"invoice\" mean?",
+    "en": "What does \"invoice\" mean?",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e3"
+   },
+   {
+    "ar": "تسأل عن التهجئة: How do you spell your surname?",
+    "en": "How do you spell your surname?",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e3"
+   },
+   {
+    "ar": "تطلب من زميل يقرضك حاجة: Could I borrow your pen for a moment?",
+    "en": "Could I borrow your pen for a moment?",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e3"
+   },
+   {
+    "ar": "تعتذر عن الغياب: I couldn't come yesterday because I was ill.",
+    "en": "I couldn't come yesterday because I was ill.",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e3"
+   },
+   {
+    "ar": "تطلب تأجيل تسليم: Could I have two more days for the assignment?",
+    "en": "Could I have two more days for the assignment?",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e3"
+   },
+   {
+    "ar": "تقدم حد لمديرك: This is Mona, our new accountant.",
+    "en": "This is Mona, our new accountant.",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e2"
+   },
+   {
+    "ar": "تسأل عن رقم تليفون: Could I have your phone number?",
+    "en": "Could I have your phone number?",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e2"
+   },
+   {
+    "ar": "تقرأ رقم تليفون بالإنجليزي: 0106 058 2201 = oh one oh six, oh five eight, two two oh one.",
+    "en": "oh one oh six, oh five eight, two two oh one (0 is often said \"oh\").",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e2"
+   },
+   {
+    "ar": "تقرأ إيميل بالإنجليزي: ahmed dot kotb at gmail dot com.",
+    "en": "ahmed dot kotb at gmail dot com.",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e2"
+   },
+   {
+    "ar": "تتمنى التوفيق: Good luck with your exam!",
+    "en": "Good luck with your exam! / Well done!",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e1"
+   },
+   {
+    "ar": "تعزي حد: I'm so sorry to hear that.",
+    "en": "I'm so sorry to hear that.",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e1"
+   },
+   {
+    "ar": "تهنئ: Congratulations on your new job!",
+    "en": "Congratulations on your new job!",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e1"
+   },
+   {
+    "ar": "تشجع حد: Don't worry, you can do it.",
+    "en": "Don't worry, you can do it.",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e1"
+   },
+   {
+    "ar": "تطلب من حد يهدى: Take your time. There's no rush.",
+    "en": "Take your time. There's no rush.",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e1"
+   },
+   {
+    "ar": "تسأل عن السبب بأدب: Could you tell me why the price changed?",
+    "en": "Could you tell me why the price changed?",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e8"
+   },
+   {
+    "ar": "تعطي خبر وحش في الشغل: I'm afraid we have a problem with the delivery.",
+    "en": "I'm afraid we have a problem with the delivery.",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e8"
+   },
+   {
+    "ar": "تقترح حل: We could send half the order today and the rest on Monday.",
+    "en": "We could send half the order today and the rest on Monday.",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e8"
+   },
+   {
+    "ar": "تتفاوض على السعر: If we take twenty, can you reduce the price?",
+    "en": "If we take twenty, can you reduce the price?",
+    "kind": "phrase",
+    "topic": "جُمل لكل موقف",
+    "lesson": "e5"
+   }
+  ],
+  "shortcuts": [
+   {
+    "ar": "Ctrl+C ينسخ النص المحدد، وبيفضل في الحافظة لحد ما تلصقه.",
+    "en": "Copy the selected text.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
+    "lesson": "e1",
+    "keys": "Ctrl+C",
+    "where": "ويندوز — أي برنامج فيه كتابة (Word, المتصفح, الإيميل)"
+   },
+   {
+    "ar": "Ctrl+X يقص النص المحدد: بيشيله من مكانه ويحطه في الحافظة.",
+    "en": "Cut the selected text.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
+    "lesson": "e1",
+    "keys": "Ctrl+X",
+    "where": "ويندوز — أي برنامج فيه كتابة"
+   },
+   {
+    "ar": "Ctrl+V يلصق اللي في الحافظة في مكان المؤشر.",
+    "en": "Paste.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
+    "lesson": "e1",
+    "keys": "Ctrl+V",
+    "where": "ويندوز — أي برنامج فيه كتابة"
+   },
+   {
+    "ar": "Ctrl+Z يرجّع آخر خطوة (Undo)، وتقدر تضغطه أكتر من مرة.",
+    "en": "Undo the last action.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
+    "lesson": "e1",
+    "keys": "Ctrl+Z",
+    "where": "ويندوز — Word, Access, Outlook, المتصفح"
+   },
+   {
+    "ar": "Ctrl+Y يعيد الخطوة اللي عملتلها Undo (Redo).",
+    "en": "Redo.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
+    "lesson": "e1",
+    "keys": "Ctrl+Y",
+    "where": "ويندوز — Word, Access, Outlook"
+   },
+   {
+    "ar": "Ctrl+A يحدد كل النص أو كل الصفوف في الجدول.",
+    "en": "Select all.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
+    "lesson": "e1",
+    "keys": "Ctrl+A",
+    "where": "ويندوز — أي برنامج"
+   },
+   {
+    "ar": "Ctrl+B يخلي النص غامق، وCtrl+I مائل، وCtrl+U تحته خط.",
+    "en": "Bold / italic / underline.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
+    "lesson": "e1",
+    "keys": "Ctrl+B · Ctrl+I · Ctrl+U",
+    "where": "Word, Outlook, PowerPoint, Excel (في الخلية)"
+   },
+   {
+    "ar": "Shift مع الحرف بيكتب الحرف الكبير (Capital).",
+    "en": "Hold Shift for a capital letter.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
+    "lesson": "e1",
+    "keys": "Shift + حرف",
+    "where": "ويندوز — أي كتابة"
+   },
+   {
+    "ar": "Caps Lock بيخلي كل الحروف كبيرة لحد ما تقفله تاني، ولمبة على الكيبورد بتوريك إنه شغال.",
+    "en": "Caps Lock = all capitals on.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
+    "lesson": "e1",
+    "keys": "Caps Lock",
+    "where": "ويندوز — أي كتابة"
+   },
+   {
+    "ar": "Shift+F3 بيغيّر حالة الحروف في Word بين كل حروف كبيرة وصغيرة وأول حرف كبير.",
+    "en": "Change case in Word.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
+    "lesson": "e1",
+    "keys": "Shift+F3",
+    "where": "Word — بعد تحديد النص"
+   },
+   {
+    "ar": "Home بيروح لأول السطر، وEnd لآخر السطر.",
+    "en": "Start / end of line.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
+    "lesson": "e1",
+    "keys": "Home · End",
+    "where": "ويندوز — أي كتابة"
+   },
+   {
+    "ar": "Ctrl+Home بيروح لأول المستند، وCtrl+End لآخره.",
+    "en": "Start / end of document.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
+    "lesson": "e1",
+    "keys": "Ctrl+Home · Ctrl+End",
+    "where": "Word, Access (في الحقل), Outlook"
+   },
+   {
+    "ar": "Ctrl+السهم الشمال أو اليمين بينقلك كلمة كلمة بدل حرف حرف.",
+    "en": "Move one word at a time.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
+    "lesson": "e1",
+    "keys": "Ctrl+← / Ctrl+→",
+    "where": "ويندوز — أي كتابة"
+   },
+   {
+    "ar": "Ctrl+Backspace بيمسح الكلمة اللي قبل المؤشر كلها مرة واحدة.",
+    "en": "Delete the previous word.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
+    "lesson": "e1",
+    "keys": "Ctrl+Backspace",
+    "where": "ويندوز — أي كتابة"
+   },
+   {
+    "ar": "Ctrl+Delete بيمسح الكلمة اللي بعد المؤشر.",
+    "en": "Delete the next word.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
+    "lesson": "e1",
+    "keys": "Ctrl+Delete",
+    "where": "ويندوز — Word, Outlook"
+   },
+   {
+    "ar": "Shift+السهم بيحدد النص حرف حرف، وCtrl+Shift+السهم بيحدده كلمة كلمة.",
+    "en": "Select by character / by word.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
+    "lesson": "e1",
+    "keys": "Shift+←/→ · Ctrl+Shift+←/→",
+    "where": "ويندوز — أي كتابة"
+   },
+   {
+    "ar": "Shift+Home بيحدد من المؤشر لأول السطر، وShift+End لآخر السطر.",
+    "en": "Select to start / end of line.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
+    "lesson": "e1",
+    "keys": "Shift+Home · Shift+End",
+    "where": "ويندوز — أي كتابة"
+   },
+   {
+    "ar": "Ctrl+F بيفتح البحث، وCtrl+H البحث والاستبدال في Word.",
+    "en": "Find / Replace.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
+    "lesson": "e1",
+    "keys": "Ctrl+F · Ctrl+H",
+    "where": "Word, Outlook, المتصفح"
+   },
+   {
+    "ar": "Ctrl+S بيحفظ الملف، واعمله عادة بعد كل شوية شغل.",
+    "en": "Save.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
+    "lesson": "e1",
+    "keys": "Ctrl+S",
+    "where": "Word, Excel, Access, PowerPoint"
+   },
+   {
+    "ar": "F7 بيفتح التدقيق الإملائي والنحوي في Word.",
+    "en": "Spelling and grammar check.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
+    "lesson": "e1",
+    "keys": "F7",
+    "where": "Word — تبويب Review"
+   },
+   {
+    "ar": "Shift+F7 بيفتح القاموس/thesaurus للكلمة المحددة.",
+    "en": "Thesaurus.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
+    "lesson": "e1",
+    "keys": "Shift+F7",
+    "where": "Word — Review > Thesaurus"
+   },
+   {
+    "ar": "الفاصلة (,) على الكيبورد الإنجليزي جنب حرف M، والفاصلة النقطية (.) جنبها.",
+    "en": "Comma and full stop on the English layout.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
+    "lesson": "e1",
+    "keys": ", · .",
+    "where": "الكيبورد الإنجليزي (US)"
+   },
+   {
+    "ar": "علامة الاستفهام (?) بـ Shift + / ، وعلامة التعجب (!) بـ Shift + 1.",
+    "en": "Question mark and exclamation mark.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
+    "lesson": "e1",
+    "keys": "Shift+/ · Shift+1",
+    "where": "الكيبورد الإنجليزي (US)"
+   },
+   {
+    "ar": "النقطتين (:) بـ Shift + ; والفاصلة المنقوطة (;) من غير Shift.",
+    "en": "Colon and semicolon.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
+    "lesson": "e1",
+    "keys": "Shift+; · ;",
+    "where": "الكيبورد الإنجليزي (US)"
+   },
+   {
+    "ar": "علامة التنصيص (\" \") بـ Shift + ' ، والـ apostrophe (') من غير Shift.",
+    "en": "Double quote and apostrophe.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
+    "lesson": "e1",
+    "keys": "Shift+' · '",
+    "where": "الكيبورد الإنجليزي (US)"
+   },
+   {
+    "ar": "الأقواس ( ) بـ Shift + 9 وShift + 0.",
+    "en": "Parentheses.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
+    "lesson": "e1",
+    "keys": "Shift+9 · Shift+0",
+    "where": "الكيبورد الإنجليزي (US)"
+   },
+   {
+    "ar": "الشرطة (-) من غير Shift، والشرطة السفلية (_) بـ Shift + -.",
+    "en": "Hyphen and underscore.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
+    "lesson": "e1",
+    "keys": "- · Shift+-",
+    "where": "الكيبورد الإنجليزي (US)"
+   },
+   {
+    "ar": "علامة @ على الكيبورد الأمريكي بـ Shift + 2.",
+    "en": "At sign on the US layout.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
+    "lesson": "e1",
+    "keys": "Shift+2",
+    "where": "الكيبورد الأمريكي (US) — في الكيبورد العربي مكانها مختلف"
+   },
+   {
+    "ar": "علامة & بـ Shift + 7، وعلامة % بـ Shift + 5، وعلامة # بـ Shift + 3.",
+    "en": "Ampersand, percent, hash.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
+    "lesson": "e1",
+    "keys": "Shift+7 · Shift+5 · Shift+3",
+    "where": "الكيبورد الإنجليزي (US)"
+   },
+   {
+    "ar": "علامة $ بـ Shift + 4، وعلامة * بـ Shift + 8.",
+    "en": "Dollar and asterisk.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
+    "lesson": "e1",
+    "keys": "Shift+4 · Shift+8",
+    "where": "الكيبورد الإنجليزي (US)"
+   },
+   {
+    "ar": "الشرطة المائلة / جنب Shift الشمال، والشرطة العكسية \\ فوق Enter في بعض الكيبوردات.",
+    "en": "Forward slash and backslash.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
+    "lesson": "e1",
+    "keys": "/ · \\",
+    "where": "الكيبورد الإنجليزي (US)"
+   },
+   {
+    "ar": "Win+Space بيغيّر لغة الكيبورد بين العربي والإنجليزي، وAlt+Shift نفس الوظيفة لو مفعّلة.",
+    "en": "Switch keyboard language.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
+    "lesson": "e1",
+    "keys": "Win+Space (أو Alt+Shift)",
+    "where": "ويندوز — أي برنامج"
+   },
+   {
+    "ar": "علامة @ لو الكيبورد عربي: أسهل طريقة تكتبها من لوحة الرموز Win+. أو تحوّل للإنجليزي.",
+    "en": "Win+. opens the symbol panel.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
+    "lesson": "e1",
+    "keys": "Win+.",
+    "where": "ويندوز 10 و11 — لوحة الرموز والإيموجي"
+   },
+   {
+    "ar": "Win+V بيفتح تاريخ الحافظة: آخر حاجات نسختها، تختار منها بدل ما تنسخ تاني.",
+    "en": "Clipboard history.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
+    "lesson": "e1",
+    "keys": "Win+V",
+    "where": "ويندوز 10 و11 (لازم تفعّله أول مرة)"
+   },
+   {
+    "ar": "Win+Shift+S بيقص جزء من الشاشة كصورة، مفيد تشرح بيه خطأ في برنامج.",
+    "en": "Snipping tool screenshot.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
+    "lesson": "e1",
+    "keys": "Win+Shift+S",
+    "where": "ويندوز 10 و11"
+   },
+   {
+    "ar": "Ctrl+Enter في Word بيدخل صفحة جديدة، وفي Outlook بيبعت الرسالة.",
+    "en": "Page break in Word / send in Outlook.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
+    "lesson": "e1",
+    "keys": "Ctrl+Enter",
+    "where": "Word (فاصل صفحة) · Outlook (إرسال)"
+   },
+   {
+    "ar": "Shift+Enter بيعمل سطر جديد جوّا نفس الفقرة من غير ما يبدأ فقرة جديدة.",
+    "en": "Line break inside the same paragraph.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
+    "lesson": "e1",
+    "keys": "Shift+Enter",
+    "where": "Word, Outlook"
+   },
+   {
+    "ar": "Enter بيعمل فقرة جديدة كاملة، وده الفرق بينه وبين Shift+Enter.",
+    "en": "New paragraph.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
+    "lesson": "e1",
+    "keys": "Enter",
+    "where": "Word, Outlook"
+   },
+   {
+    "ar": "Tab بينقل بين الخانات والحقول، وفي Word بيزحزح أول السطر.",
+    "en": "Next field / indent.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
+    "lesson": "e1",
+    "keys": "Tab",
+    "where": "Word, Access, Outlook"
+   },
+   {
+    "ar": "Ctrl+Alt+M في Word بيضيف تعليق على الجزء المحدد.",
+    "en": "Insert a comment.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
+    "lesson": "e1",
+    "keys": "Ctrl+Alt+M",
+    "where": "Word — Review > New Comment"
+   },
+   {
+    "ar": "F4 في Word بيكرر آخر أمر عملته، زي التنسيق على كلمة تانية.",
+    "en": "Repeat the last action.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
+    "lesson": "e1",
+    "keys": "F4",
+    "where": "Word (وفي Access بيفتح ورقة الخصائص)"
+   },
+   {
+    "ar": "Alt+F4 بيقفل البرنامج، ولو مش محفوظ بيسألك تحفظ.",
+    "en": "Close the program.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
+    "lesson": "e1",
+    "keys": "Alt+F4",
+    "where": "ويندوز — أي برنامج"
+   },
+   {
+    "ar": "F1 بيفتح المساعدة في أي برنامج أوفيس، وممكن تدور فيها على اسم الأمر.",
+    "en": "Help.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
+    "lesson": "e1",
+    "keys": "F1",
+    "where": "Word, Excel, Access, Outlook"
+   },
+   {
+    "ar": "Esc بيقفل القائمة أو يلغي العملية من غير تنفيذ.",
+    "en": "Cancel / close the menu.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
+    "lesson": "e1",
+    "keys": "Esc",
+    "where": "ويندوز — أي برنامج"
+   },
+   {
+    "ar": "الكتابة باللمس: صوابعك على صف الوسط asdf (الشمال) وjkl; (اليمين)، والفهرسين على f وj.",
+    "en": "Home row: a s d f — j k l ; with the index fingers on f and j.",
+    "kind": "rule",
+    "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
+    "lesson": "e1",
+    "path": "لو مش لاقي العلامتين على f وj، حسّس عليهم بصوابعك"
+   },
+   {
+    "ar": "الشفت بيبقى على Shift الشمال للحركات اليمين، وعلى Shift اليمين للحروف الشمال، عشان ماتتعبش.",
+    "en": "Use the opposite-hand Shift key.",
+    "kind": "rule",
+    "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
+    "lesson": "e1",
+    "path": "اتمرن على a, s, q, z بـ Shift اليمين"
+   },
+   {
+    "ar": "السرعة المفيدة للشغل من 30 لـ 40 كلمة في الدقيقة، وبتيجي بالتمرين اليومي مش بالحفظ.",
+    "en": "30–40 words per minute is a useful office speed.",
+    "kind": "rule",
+    "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
+    "lesson": "e1",
+    "path": "10 دقايق تمرين كل يوم"
+   },
+   {
+    "ar": "ماتكتبش وانت بتبص على الكيبورد: بص على الشاشة، والغلط بيتصلح بعدين.",
+    "en": "Do not look at the keyboard while typing.",
+    "kind": "rule",
+    "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
+    "lesson": "e1",
+    "path": "غطي صوابعك بورقة لو لازم"
+   },
+   {
+    "ar": "المسافة بعد الفاصلة والنقطة: مسافة واحدة بعد الفاصلة، ومسافتين بعد النقطة في الكتابة القديمة وواحدة في الحديثة.",
+    "en": "One space after a comma; one space after a full stop in modern writing.",
+    "kind": "rule",
+    "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
+    "lesson": "e1",
+    "path": "في Word: ملف > خيارات > تدقيق لضبط المسافات"
+   },
+   {
+    "ar": "الحروف الكبيرة: أول الجملة، وأسماء الناس، والبلاد، والأيام، والشهور، واللغات، وI دايماً.",
+    "en": "Capital letters: sentence start, names, countries, days, months, languages, and always I.",
+    "kind": "rule",
+    "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
+    "lesson": "e1",
+    "path": "راجع النص بـ F7 قبل الإرسال"
+   },
+   {
+    "ar": "الاختصارات في الكتابة الرسمية بتتكتب كاملة، والاختصار المسموح بس في الكلام العادي.",
+    "en": "Formal writing: write do not, not don't.",
+    "kind": "rule",
+    "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
+    "lesson": "e1",
+    "path": "في الإيميل الرسمي: do not, cannot, I am"
+   },
+   {
+    "ar": "المراجعة الأخيرة: اقرا النص بصوت عالي، وبعدين بالعكس كلمة كلمة، هتلاقي الأخطاء اللي عينك عدّتها.",
+    "en": "Read it aloud, then read it backwards.",
+    "kind": "rule",
+    "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
+    "lesson": "e1",
+    "path": "Ctrl+F للكلمات المتكررة"
+   },
+   {
+    "ar": "التمرين العملي: اكتب فقرة عشر أسطر عن يومك باستخدام 5 اختصارات من اللي فوق على الأقل.",
+    "en": "Write ten lines about your day using at least five of these shortcuts.",
+    "kind": "rule",
+    "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
+    "lesson": "e1",
+    "path": "Word > مستند جديد"
+   },
+   {
+    "ar": "قبل ما تبعت أي إيميل إنجليزي: تدقيق إملائي، وبعدين قراءة سريعة للاسم والمرفق.",
+    "en": "Spell check, then check the name and the attachment.",
+    "kind": "rule",
+    "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
+    "lesson": "e1",
+    "path": "F7 ثم Ctrl+Enter"
+   }
+  ]
+ },
+ "access": {
+  "basics": [
+   {
+    "ar": "قاعدة البيانات مجموعة بيانات منظمة في جداول مترابطة، بتتخزن في ملف واحد بامتداد .accdb.",
+    "en": "A database is related data stored in one file: .accdb.",
+    "kind": "def",
+    "topic": "قاعدة البيانات وكائناتها",
+    "lesson": "a1",
+    "path": "File > New > Blank database"
+   },
+   {
+    "ar": "الجدول (Table) هو المكان الوحيد اللي البيانات بتتخزن فيه فعلياً. كل حاجة تانية بتقرأ منه.",
+    "en": "A table is where the data actually lives.",
+    "kind": "def",
+    "topic": "قاعدة البيانات وكائناتها",
+    "lesson": "a1"
+   },
+   {
+    "ar": "الاستعلام (Query) سؤال للبيانات بيرجع نتيجة، ومابيخزنش بيانات بنفسه.",
+    "en": "A query asks a question of the data and returns a result set.",
+    "kind": "def",
+    "topic": "قاعدة البيانات وكائناتها",
+    "lesson": "a1"
+   },
+   {
+    "ar": "النموذج (Form) شاشة لإدخال البيانات ومراجعتها، بيعرض صف واحد أو أكتر بشكل مريح.",
+    "en": "A form is a screen for entering and reviewing records.",
+    "kind": "def",
+    "topic": "قاعدة البيانات وكائناتها",
+    "lesson": "a1"
+   },
+   {
+    "ar": "التقرير (Report) ورقة منسقة للطباعة أو التصدير، مش للكتابة فيها.",
+    "en": "A report is a formatted page for printing or export.",
+    "kind": "def",
+    "topic": "قاعدة البيانات وكائناتها",
+    "lesson": "a1"
+   },
+   {
+    "ar": "الماكرو (Macro) خطوات بتتنفذ بأمر واحد، والوحدة (Module) كود VBA للمهام المعقدة.",
+    "en": "A macro runs a series of actions; a module holds VBA code.",
+    "kind": "def",
+    "topic": "قاعدة البيانات وكائناتها",
+    "lesson": "a1"
+   },
+   {
+    "ar": "السجل (Record) صف كامل في الجدول، والحقل (Field) عمود فيه.",
+    "en": "A record is one row; a field is one column.",
+    "kind": "def",
+    "topic": "قاعدة البيانات وكائناتها",
+    "lesson": "a1"
+   },
+   {
+    "ar": "شاشة أكسس: شريط العنوان، الشريط السريع، التبويبات (File, Home, Create, External Data, Database Tools)، ولوحة التنقل.",
+    "en": "Ribbon tabs: File, Home, Create, External Data, Database Tools.",
+    "kind": "def",
+    "topic": "قاعدة البيانات وكائناتها",
+    "lesson": "a1",
+    "path": "أي قاعدة بيانات مفتوحة > الشريط العلوي"
+   },
+   {
+    "ar": "لوحة التنقل (Navigation Pane) على الشمال فيها كل الكائنات، ومجمعة حسب النوع.",
+    "en": "The Navigation Pane lists every object, grouped by type.",
+    "kind": "step",
+    "topic": "قاعدة البيانات وكائناتها",
+    "lesson": "a1",
+    "path": "F11 لإظهارها أو إخفائها"
+   },
+   {
+    "ar": "تغيير شكل لوحة التنقل: من السهم الصغير في عنوانها تختار Object Type أو Tables and Related Views.",
+    "en": "Change the pane grouping from the drop-down at its top.",
+    "kind": "step",
+    "topic": "قاعدة البيانات وكائناتها",
+    "lesson": "a1",
+    "path": "لوحة التنقل > السهم بجانب All Access Objects"
+   },
+   {
+    "ar": "عشان تفتح كائن: دبل كليك عليه في لوحة التنقل، أو كليك يمين > Open.",
+    "en": "Double-click an object to open it.",
+    "kind": "step",
+    "topic": "قاعدة البيانات وكائناتها",
+    "lesson": "a1",
+    "path": "Navigation Pane > double-click"
+   },
+   {
+    "ar": "عشان تعدل تصميم كائن: كليك يمين > Design View، مش Open.",
+    "en": "Right-click > Design View to change the design.",
+    "kind": "step",
+    "topic": "قاعدة البيانات وكائناتها",
+    "lesson": "a1",
+    "path": "Navigation Pane > right-click > Design View"
+   },
+   {
+    "ar": "عشان تعمل قاعدة بيانات جديدة: File > New > Blank database، وتختار الاسم والمكان قبل Create.",
+    "en": "File > New > Blank database.",
+    "kind": "step",
+    "topic": "قاعدة البيانات وكائناتها",
+    "lesson": "a1",
+    "path": "File > New > Blank database > name > Create"
+   },
+   {
+    "ar": "شريط الحالة تحت بيقولك إنت في أي عرض (Datasheet أو Design)، وعدد السجلات.",
+    "en": "The status bar shows the current view and record count.",
+    "kind": "step",
+    "topic": "قاعدة البيانات وكائناتها",
+    "lesson": "a1",
+    "path": "أسفل نافذة أكسس"
+   },
+   {
+    "ar": "Access مابيحفظش تلقائياً زي Word: لازم Ctrl+S بعد كل تعديل في التصميم.",
+    "en": "Save the design with Ctrl+S; Access does not autosave design changes.",
+    "kind": "step",
+    "topic": "قاعدة البيانات وكائناتها",
+    "lesson": "a1",
+    "path": "Ctrl+S"
+   },
+   {
+    "ar": "لو حاولت تقفل وفيه تغيير مش محفوظ، بيسألك Save؛ اختار Yes لو عايز تحتفظ بالتعديل.",
+    "en": "Access asks to save unsaved design changes on close.",
+    "kind": "step",
+    "topic": "قاعدة البيانات وكائناتها",
+    "lesson": "a1",
+    "path": "إغلاق النافذة > Save"
+   },
+   {
+    "ar": "اسم الكائن بيتغير من لوحة التنقل: كليك يمين > Rename، أو F2.",
+    "en": "Rename an object from the Navigation Pane.",
+    "kind": "step",
+    "topic": "قاعدة البيانات وكائناتها",
+    "lesson": "a1",
+    "path": "Navigation Pane > right-click > Rename (F2)"
+   },
+   {
+    "ar": "قبل ما تمسح كائن، شوف مين بيستخدمه: Tools > Object Dependencies في تبويب Database Tools.",
+    "en": "Database Tools > Object Dependencies shows what uses an object.",
+    "kind": "step",
+    "topic": "قاعدة البيانات وكائناتها",
+    "lesson": "a1",
+    "path": "Database Tools > Object Dependencies"
+   },
+   {
+    "ar": "مسح كائن: كليك يمين > Delete، وبيسألك تأكيد، وممكن يتلغي لو الكائن مربوط بعلاقة.",
+    "en": "Delete with right-click > Delete; a related object can block it.",
+    "kind": "step",
+    "topic": "قاعدة البيانات وكائناتها",
+    "lesson": "a1",
+    "path": "Navigation Pane > right-click > Delete"
+   },
+   {
+    "ar": "عشان تنسخ كائن: Ctrl+C وCtrl+V في لوحة التنقل، وبيسألك عن الاسم الجديد.",
+    "en": "Copy and paste an object in the Navigation Pane.",
+    "kind": "step",
+    "topic": "قاعدة البيانات وكائناتها",
+    "lesson": "a1",
+    "path": "Ctrl+C ثم Ctrl+V"
+   },
+   {
+    "ar": "البحث عن كائن بالاسم: صندوق البحث فوق لوحة التنقل.",
+    "en": "Type in the search box above the Navigation Pane.",
+    "kind": "step",
+    "topic": "قاعدة البيانات وكائناتها",
+    "lesson": "a1",
+    "path": "Navigation Pane > Search box"
+   },
+   {
+    "ar": "التبويب Create فيه كل أوامر الإنشاء: Table, Table Design, Query Design, Form, Report, Macro, Module.",
+    "en": "The Create tab holds every New Object command.",
+    "kind": "step",
+    "topic": "قاعدة البيانات وكائناتها",
+    "lesson": "a1",
+    "path": "Create tab"
+   },
+   {
+    "ar": "التبويب External Data للاستيراد والربط والتصدير، ومكانه ثابت في كل الإصدارات الحديثة.",
+    "en": "External Data tab: import, link, export.",
+    "kind": "step",
+    "topic": "قاعدة البيانات وكائناتها",
+    "lesson": "a1",
+    "path": "External Data tab"
+   },
+   {
+    "ar": "التبويب Database Tools فيه Relationships وCompact and Repair وObject Dependencies.",
+    "en": "Database Tools tab: Relationships, Compact and Repair.",
+    "kind": "step",
+    "topic": "قاعدة البيانات وكائناتها",
+    "lesson": "a1",
+    "path": "Database Tools tab"
+   },
+   {
+    "ar": "زر Tell me (أو Alt+Q) بيدور على أي أمر في البرنامج من غير ما تدور في التبويبات.",
+    "en": "Tell me finds any command by name.",
+    "kind": "step",
+    "topic": "قاعدة البيانات وكائناتها",
+    "lesson": "a1",
+    "path": "Alt+Q"
+   },
+   {
+    "ar": "لو ضغطت Alt مرة واحدة، بيظهر مفاتيح التبويبات (KeyTips) على الشريط، وبعدها حرف التبويب.",
+    "en": "Press Alt to show KeyTips on the ribbon.",
+    "kind": "step",
+    "topic": "قاعدة البيانات وكائناتها",
+    "lesson": "a1",
+    "path": "Alt ثم حرف التبويب"
+   },
+   {
+    "ar": "الملف .accde نسخة مقفولة من التطبيق: بيشتغل ومابيتعدلش تصميمه.",
+    "en": ".accde is a locked-down copy for users.",
+    "kind": "def",
+    "topic": "قاعدة البيانات وكائناتها",
+    "lesson": "a1"
+   },
+   {
+    "ar": "الملف .accdb بيجمع كل الكائنات، والجداول المترابطة (Linked) بتفضل في ملف تاني.",
+    "en": ".accdb holds the objects; linked tables stay in another file.",
+    "kind": "def",
+    "topic": "قاعدة البيانات وكائناتها",
+    "lesson": "a1"
+   },
+   {
+    "ar": "عشان تعمل نسخة احتياطية: File > Save As > Save Database As > Back Up Database، وبتحط التاريخ في الاسم.",
+    "en": "File > Save As > Back Up Database.",
+    "kind": "step",
+    "topic": "قاعدة البيانات وكائناتها",
+    "lesson": "a1",
+    "path": "File > Save As > Back Up Database"
+   },
+   {
+    "ar": "Compact and Repair بيصغّر الملف ويصلح التلف البسيط؛ اعملها بعد مسح كتير من السجلات.",
+    "en": "Compact and Repair shrinks and repairs the file.",
+    "kind": "step",
+    "topic": "قاعدة البيانات وكائناتها",
+    "lesson": "a1",
+    "path": "File > Info > Compact & Repair Database"
+   },
+   {
+    "ar": "عشان تشتغل على ملف حد تاني: File > Open > Browse، واختار الملف؛ ولو مقفول بيفتح للقراءة بس.",
+    "en": "File > Open to work on another database file.",
+    "kind": "step",
+    "topic": "قاعدة البيانات وكائناتها",
+    "lesson": "a1",
+    "path": "File > Open > Browse"
+   },
+   {
+    "ar": "خيارات القاعدة: File > Options، وفيها سلوك لوحة التنقل ووضع التحرير والتحقق.",
+    "en": "File > Options changes how the database behaves.",
+    "kind": "step",
+    "topic": "قاعدة البيانات وكائناتها",
+    "lesson": "a1",
+    "path": "File > Options"
+   },
+   {
+    "ar": "Trust Center بيمنع الماكرو في ملف جاي من نت؛ لو الملف بتاعك، ضيف مكانه في Trusted Locations.",
+    "en": "Trust Center controls macros in downloaded files.",
+    "kind": "step",
+    "topic": "قاعدة البيانات وكائناتها",
+    "lesson": "a1",
+    "path": "File > Options > Trust Center > Trust Center Settings"
+   },
+   {
+    "ar": "مفتاح قاعدة البيانات (Database Key) بيشفر الملف، وبيتظبط من File > Info > Encrypt with Password.",
+    "en": "Encrypt with Password protects the whole file.",
+    "kind": "def",
+    "topic": "قاعدة البيانات وكائناتها",
+    "lesson": "a1",
+    "path": "File > Info > Encrypt with Password"
+   },
+   {
+    "ar": "عشان تقسّم القاعدة: Database Tools > Move Data > Access Database، فيبقى فيه ملف بيانات وملف واجهة.",
+    "en": "Split a database into data and front end.",
+    "kind": "step",
+    "topic": "قاعدة البيانات وكائناتها",
+    "lesson": "a1",
+    "path": "Database Tools > Move Data > Access Database"
+   },
+   {
+    "ar": "الكائن اللي بيبدأ بحرف A أو رقم في لوحة التنقل بيترتب قبله في القائمة، فسمّي بالعربي أو الإنجليزي بترتيب مفهوم.",
+    "en": "Objects are listed alphabetically; name them so the order makes sense.",
+    "kind": "def",
+    "topic": "قاعدة البيانات وكائناتها",
+    "lesson": "a1"
+   },
+   {
+    "ar": "عشان تطبع مخطط العلاقات: Relationships > Database Tools > Relationship Report.",
+    "en": "Database Tools > Relationship Report.",
+    "kind": "step",
+    "topic": "قاعدة البيانات وكائناتها",
+    "lesson": "a1",
+    "path": "Database Tools > Relationships > Relationship Report"
+   },
+   {
+    "ar": "كل الكائنات بتتفتح في نوافذ تاب (Tabbed Documents)، وممكن تخليها نوافذ عائمة من File > Options > Current Database.",
+    "en": "Objects open in tabs by default.",
+    "kind": "step",
+    "topic": "قاعدة البيانات وكائناتها",
+    "lesson": "a1",
+    "path": "File > Options > Current Database > Document Window Options"
+   },
+   {
+    "ar": "فيه نوعين من الجداول: محلي (في نفس الملف) ومربوط (Linked) بيشاور على جدول في ملف تاني أو سيرفر.",
+    "en": "Local tables live in the file; linked tables point elsewhere.",
+    "kind": "def",
+    "topic": "قاعدة البيانات وكائناتها",
+    "lesson": "a1"
+   },
+   {
+    "ar": "عشان تحدد نوع الحقل في وضع التصميم: من عمود Data Type، وبتظهر قائمة أنواع جاهزة.",
+    "en": "Pick the field type from the Data Type column.",
+    "kind": "step",
+    "topic": "قاعدة البيانات وكائناتها",
+    "lesson": "a1",
+    "path": "Table Design > Data Type"
+   },
+   {
+    "ar": "Access مابيسمحش بمسافات زيادة في أسماء الحقول لو عايز تستخدمها في تعبيرات؛ استخدم _ بدل المسافة.",
+    "en": "Avoid spaces in field names used in expressions.",
+    "kind": "def",
+    "topic": "قاعدة البيانات وكائناتها",
+    "lesson": "a1"
+   },
+   {
+    "ar": "البيانات في أكسس بتتحفظ أول ما تسيب السجل (Record)، مش لما تضغط Save.",
+    "en": "Record data is saved when you leave the record, not with Save.",
+    "kind": "def",
+    "topic": "قاعدة البيانات وكائناتها",
+    "lesson": "a1"
+   },
+   {
+    "ar": "لو غلطت في سجل وانت بتكتب، Esc مرة واحدة بترجع الحقل، ومرتين بترجع السجل كله.",
+    "en": "Esc reverts the field; Esc twice reverts the whole record.",
+    "kind": "step",
+    "topic": "قاعدة البيانات وكائناتها",
+    "lesson": "a1",
+    "path": "في ورقة البيانات أو النموذج"
+   },
+   {
+    "ar": "مؤشر السجل في ورقة البيانات على الشمال: مثلث صغير معناه السجل الحالي، ونجمة معناها سجل جديد.",
+    "en": "The record selector shows the current record or a new one.",
+    "kind": "def",
+    "topic": "قاعدة البيانات وكائناتها",
+    "lesson": "a1"
+   },
+   {
+    "ar": "عشان تشوف عدد السجلات: آخر ورقة البيانات فيه مربع Record، أو شريط الحالة.",
+    "en": "The record navigation box shows the count.",
+    "kind": "step",
+    "topic": "قاعدة البيانات وكائناتها",
+    "lesson": "a1",
+    "path": "أسفل ورقة البيانات > 1 of 120"
+   },
+   {
+    "ar": "عشان تنسخ سجل كامل: حدد السجل من مربع الاختيار على الشمال، Ctrl+C، وبعدها Paste.",
+    "en": "Select the row, copy, paste to duplicate a record.",
+    "kind": "step",
+    "topic": "قاعدة البيانات وكائناتها",
+    "lesson": "a1",
+    "path": "Record selector > Ctrl+C > Ctrl+V"
+   },
+   {
+    "ar": "الفرز في ورقة البيانات: كليك يمين على العمود > Sort A to Z أو Sort Z to A.",
+    "en": "Right-click a column to sort it.",
+    "kind": "step",
+    "topic": "قاعدة البيانات وكائناتها",
+    "lesson": "a1",
+    "path": "Datasheet > right-click column > Sort A to Z"
+   },
+   {
+    "ar": "التصفية في ورقة البيانات: كليك يمين على القيمة > Filter by Selection، أو Filter by Form للشروط المركبة.",
+    "en": "Filter by Selection, or Filter by Form for combined conditions.",
+    "kind": "step",
+    "topic": "قاعدة البيانات وكائناتها",
+    "lesson": "a1",
+    "path": "Home > Sort & Filter > Filter by Selection"
+   },
+   {
+    "ar": "عشان تلغي التصفية: Home > Sort & Filter > Toggle Filter، أو Remove Filter/Sort.",
+    "en": "Home > Sort & Filter > Toggle Filter.",
+    "kind": "step",
+    "topic": "قاعدة البيانات وكائناتها",
+    "lesson": "a1",
+    "path": "Home > Sort & Filter"
+   },
+   {
+    "ar": "عشان تغير عرض العمود: اسحب حد العمود، أو كليك يمين > Field Width.",
+    "en": "Drag the column edge or use Field Width.",
+    "kind": "step",
+    "topic": "قاعدة البيانات وكائناتها",
+    "lesson": "a1",
+    "path": "Datasheet > right-click column > Field Width"
+   },
+   {
+    "ar": "عشان تخفي عمود: كليك يمين > Hide Fields، ولإرجاعه كليك يمين > Unhide Fields.",
+    "en": "Hide and unhide columns from the right-click menu.",
+    "kind": "step",
+    "topic": "قاعدة البيانات وكائناتها",
+    "lesson": "a1",
+    "path": "Datasheet > right-click column > Hide Fields"
+   },
+   {
+    "ar": "تجميد عمود عشان يفضل ظاهر وانت بتسكرول: كليك يمين > Freeze Fields.",
+    "en": "Freeze a column so it stays visible.",
+    "kind": "step",
+    "topic": "قاعدة البيانات وكائناتها",
+    "lesson": "a1",
+    "path": "Datasheet > right-click column > Freeze Fields"
+   },
+   {
+    "ar": "الورقة البياناتية (Datasheet) بتعرض البيانات في صفوف وأعمدة، وده أسرع عرض للإدخال الجماعي.",
+    "en": "Datasheet view shows rows and columns for fast entry.",
+    "kind": "def",
+    "topic": "قاعدة البيانات وكائناتها",
+    "lesson": "a1"
+   },
+   {
+    "ar": "عشان تضيف حقل جديد من ورقة البيانات: كليك يمين على رأس العمود > Insert Field، وبعدين سميه.",
+    "en": "Right-click a column header > Insert Field.",
+    "kind": "step",
+    "topic": "قاعدة البيانات وكائناتها",
+    "lesson": "a1",
+    "path": "Datasheet > right-click header > Insert Field"
+   },
+   {
+    "ar": "إجمالي سريع في ورقة البيانات: Home > Records > Totals، وبعدها تختار Sum أو Count من صف Total تحت.",
+    "en": "Home > Records > Totals adds a totals row.",
+    "kind": "step",
+    "topic": "قاعدة البيانات وكائناتها",
+    "lesson": "a1",
+    "path": "Home > Records > Totals"
+   },
+   {
+    "ar": "عشان تصدّر الجدول لإكسل: External Data > Export > Excel، وتختار اسم الملف وتحدد Save export steps لو بتكررها.",
+    "en": "External Data > Export > Excel.",
+    "kind": "step",
+    "topic": "قاعدة البيانات وكائناتها",
+    "lesson": "a1",
+    "path": "External Data > Export > Excel"
+   },
+   {
+    "ar": "لو ظهر جدول اسمه Paste Errors أو Import Errors، ده معناه إن فيه صفوف فشلت في الاستيراد ومحتاجة مراجعة.",
+    "en": "A Paste Errors or Import Errors table holds rows that failed.",
+    "kind": "def",
+    "topic": "قاعدة البيانات وكائناتها",
+    "lesson": "a1"
+   }
+  ],
+  "tables": [
+   {
+    "ar": "عشان تعمل جدول جديد: Create > Table، بيفتح ورقة بيانات فاضية باسم Table1، وبعدين Ctrl+S وتسميه.",
+    "en": "Create > Table opens an empty datasheet named Table1.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2",
+    "path": "Create > Table > Ctrl+S > اسم الجدول"
+   },
+   {
+    "ar": "عشان تحدد أنواع الحقول من الأول: Create > Table Design، بتكتب اسم الحقل وتختار نوعه قبل أي بيانات.",
+    "en": "Create > Table Design sets the fields before any data.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2",
+    "path": "Create > Table Design"
+   },
+   {
+    "ar": "في وضع التصميم: عمود Field Name للاسم، وعمود Data Type للنوع، وعمود Description لشرح يظهر في شريط الحالة.",
+    "en": "Design view columns: Field Name, Data Type, Description.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2",
+    "path": "Table Design > الأعمدة الثلاثة"
+   },
+   {
+    "ar": "خصائص الحقل بتتظبط في اللوحة اللي تحت (Field Properties)، وبتختلف حسب النوع المختار.",
+    "en": "Field properties appear in the lower pane.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2",
+    "path": "Table Design > Field Properties (تحت)"
+   },
+   {
+    "ar": "عشان تضيف حقل في النص: علم على الصف > Design tab > Insert Rows.",
+    "en": "Insert Rows adds a field above the selected row.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2",
+    "path": "Table Design > Design > Insert Rows"
+   },
+   {
+    "ar": "عشان تمسح حقل: علم على الصف > Design > Delete Rows، وبيسألك تأكيد لأن البيانات بتتمسح معاه.",
+    "en": "Delete Rows removes the field and its data.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2",
+    "path": "Table Design > Design > Delete Rows"
+   },
+   {
+    "ar": "عشان ترتب الحقول: حدد الصف واسحبه من مربع الاختيار على الشمال لفوق أو تحت.",
+    "en": "Drag a row by its selector to reorder fields.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2",
+    "path": "Table Design > سحب صف الحقل"
+   },
+   {
+    "ar": "Short Text للنص لحد 255 حرف: أسماء، أرقام تليفون، أكواد.",
+    "en": "Short Text: up to 255 characters.",
+    "kind": "def",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2",
+    "path": "Data Type > Short Text"
+   },
+   {
+    "ar": "Long Text للنص الطويل: ملاحظات، وصف، عنوان طويل — أكتر من 255 حرف.",
+    "en": "Long Text: longer than 255 characters.",
+    "kind": "def",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2",
+    "path": "Data Type > Long Text"
+   },
+   {
+    "ar": "Number للأرقام اللي هتتحسب: كميات، أعمار، درجات. مش لأرقام التليفون.",
+    "en": "Number: numeric values you calculate with.",
+    "kind": "def",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2",
+    "path": "Data Type > Number"
+   },
+   {
+    "ar": "Currency للفلوس: بياخد 4 أرقام عشرية وبيمنع أخطاء التقريب في الحسابات المالية.",
+    "en": "Currency: money with 4 decimals and no rounding drift.",
+    "kind": "def",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2",
+    "path": "Data Type > Currency"
+   },
+   {
+    "ar": "Date/Time للتواريخ والأوقات، وبيدعم الحساب بين تاريخين.",
+    "en": "Date/Time: dates and times.",
+    "kind": "def",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2",
+    "path": "Data Type > Date/Time"
+   },
+   {
+    "ar": "Yes/No للحاجة اللي ليها قيمتين بس: حاضر/غايب، مدفوع/مش مدفوع.",
+    "en": "Yes/No: two states only.",
+    "kind": "def",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2",
+    "path": "Data Type > Yes/No"
+   },
+   {
+    "ar": "AutoNumber رقم بيتولد تلقائياً ومابيتكررش، وبيستخدم غالباً كمفتاح أساسي.",
+    "en": "AutoNumber: a unique number generated automatically.",
+    "kind": "def",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2",
+    "path": "Data Type > AutoNumber"
+   },
+   {
+    "ar": "Attachment لتخزين ملفات جوّا السجل نفسه: صور، PDF، مستندات، وأكتر من ملف في نفس الحقل.",
+    "en": "Attachment: store files inside the record.",
+    "kind": "def",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2",
+    "path": "Data Type > Attachment"
+   },
+   {
+    "ar": "Hyperlink لتخزين عنوان موقع أو إيميل كرابط بيفتح بالضغط عليه.",
+    "en": "Hyperlink: a clickable address.",
+    "kind": "def",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2",
+    "path": "Data Type > Hyperlink"
+   },
+   {
+    "ar": "Calculated حقل بيحسب نفسه من حقول تانية بنفس الجدول، زي الإجمالي = السعر × الكمية.",
+    "en": "Calculated: a field computed from other fields.",
+    "kind": "def",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2",
+    "path": "Data Type > Calculated"
+   },
+   {
+    "ar": "Lookup Wizard بيخلي الحقل يختار من قائمة، وبيعمل علاقة بجدول تاني في نفس الوقت.",
+    "en": "Lookup Wizard makes the field pick from a list.",
+    "kind": "def",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2",
+    "path": "Data Type > Lookup Wizard"
+   },
+   {
+    "ar": "OLE Object قديم لتخزين صور ومستندات، والأنسب دلوقتي Attachment.",
+    "en": "OLE Object is the older way; use Attachment.",
+    "kind": "def",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2",
+    "path": "Data Type > OLE Object"
+   },
+   {
+    "ar": "حجم حقل الرقم بيتحدد من Field Size: Byte، Integer، Long Integer، Single، Double، Decimal.",
+    "en": "Field Size decides the range of a Number field.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2",
+    "path": "Field Properties > Field Size"
+   },
+   {
+    "ar": "Byte من 0 لـ 255، وInteger من -32,768 لـ 32,767، وLong Integer لحد حوالي 2.1 مليار.",
+    "en": "Byte 0-255 · Integer ±32,767 · Long Integer ±2.1 billion.",
+    "kind": "def",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2"
+   },
+   {
+    "ar": "لو الرقم أكبر من الحد، Access بيرفض الإدخال وبيقولك القيمة خارج النطاق؛ كبّر Field Size لـ Long Integer أو Double.",
+    "en": "A value outside the field size is rejected.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2",
+    "path": "Field Properties > Field Size > Long Integer"
+   },
+   {
+    "ar": "حقل النص: Field Size بيحدد أقصى عدد حروف؛ خليه مناسب مش 255 على طول.",
+    "en": "Short Text Field Size caps the characters stored.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2",
+    "path": "Field Properties > Field Size (Short Text)"
+   },
+   {
+    "ar": "تنسيق التاريخ: Format = Short Date يعرض 5/12/2026، أو تختار Long Date.",
+    "en": "Format controls how a date displays.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2",
+    "path": "Field Properties > Format > Short Date"
+   },
+   {
+    "ar": "تنسيق مخصص للتاريخ: yyyy-mm-dd بيرتب صح وبيوافق المعايير الدولية.",
+    "en": "Custom date format: yyyy-mm-dd.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2",
+    "path": "Field Properties > Format > yyyy-mm-dd"
+   },
+   {
+    "ar": "تنسيق الفلوس: Format = Currency، وDecimal Places = 2.",
+    "en": "Currency format with two decimals.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2",
+    "path": "Field Properties > Format > Currency"
+   },
+   {
+    "ar": "تنسيق النسبة: Format = Percent، وبتحط الرقم 0.15 فيظهر 15%.",
+    "en": "Percent format shows 0.15 as 15%.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2",
+    "path": "Field Properties > Format > Percent"
+   },
+   {
+    "ar": "تنسيق رقم بمنزلتين: Format = Fixed وDecimal Places = 2.",
+    "en": "Fixed format with two decimals.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2",
+    "path": "Field Properties > Format > Fixed"
+   },
+   {
+    "ar": "Input Mask بتفرض شكل الإدخال، زي 00000 لخمس أرقام بس.",
+    "en": "An input mask forces a pattern.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2",
+    "path": "Field Properties > Input Mask"
+   },
+   {
+    "ar": "عشان تعمل قناع إدخال جاهز: اضغط النقط الثلاثة جنب Input Mask واختار من المعالج.",
+    "en": "The Input Mask Wizard offers ready patterns.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2",
+    "path": "Field Properties > Input Mask > ..."
+   },
+   {
+    "ar": "رموز قناع الإدخال: 0 رقم لازم، 9 رقم اختياري، L حرف لازم، ? حرف اختياري، > يحول لحروف كبيرة.",
+    "en": "Mask symbols: 0 required digit, 9 optional digit, L required letter, > uppercase.",
+    "kind": "def",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2"
+   },
+   {
+    "ar": "Caption بيغير الاسم اللي بيظهر في النماذج والتقارير من غير ما تغير اسم الحقل نفسه.",
+    "en": "Caption changes the label shown, not the field name.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2",
+    "path": "Field Properties > Caption"
+   },
+   {
+    "ar": "Default Value بيحط قيمة جاهزة في السجل الجديد، زي =\"Cairo\" أو =Date().",
+    "en": "Default Value fills a new record.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2",
+    "path": "Field Properties > Default Value"
+   },
+   {
+    "ar": "Validation Rule بيحدد الشروط المقبولة، زي >0 أو <=100.",
+    "en": "Validation Rule restricts accepted values.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a3",
+    "path": "Field Properties > Validation Rule"
+   },
+   {
+    "ar": "Validation Text هي الرسالة اللي بتظهر للمستخدم لما يخالف القاعدة، فاكتبها بالعربي المفهوم.",
+    "en": "Validation Text is the message the user sees.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a3",
+    "path": "Field Properties > Validation Text"
+   },
+   {
+    "ar": "قاعدة نطاق: >=0 And <=100 بتقبل من صفر لمية بس.",
+    "en": "Range rule: >=0 And <=100.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a3",
+    "path": "Validation Rule"
+   },
+   {
+    "ar": "قاعدة نص: Like \"A*\" بتقبل اللي بيبدأ بحرف A.",
+    "en": "Text rule: Like \"A*\".",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a3"
+   },
+   {
+    "ar": "قاعدة اختيار: In(\"مدفوع\";\"غير مدفوع\") بتقبل القيمتين دول بس.",
+    "en": "In(\"Paid\";\"Unpaid\") limits the choices.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a3"
+   },
+   {
+    "ar": "قاعدة تاريخ: <=Date() بتمنع أي تاريخ في المستقبل.",
+    "en": "<=Date() blocks future dates.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a3",
+    "path": "Validation Rule"
+   },
+   {
+    "ar": "لو الحقل مسموح يكون فاضي: Is Null Or >0.",
+    "en": "Allow empty: Is Null Or >0.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a3"
+   },
+   {
+    "ar": "Required = Yes بيمنع حفظ السجل من غير قيمة في الحقل.",
+    "en": "Required = Yes forbids an empty field.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a3",
+    "path": "Field Properties > Required"
+   },
+   {
+    "ar": "Allow Zero Length بيسمح بسلسلة فاضية \"\" في حقل النص، وده مختلف عن Null.",
+    "en": "Allow Zero Length allows an empty string, which is not Null.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a3",
+    "path": "Field Properties > Allow Zero Length"
+   },
+   {
+    "ar": "Indexed = Yes (Duplicates OK) بيسرّع البحث والفرز، وYes (No Duplicates) بيمنع التكرار.",
+    "en": "Indexed speeds search; No Duplicates blocks repeats.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a3",
+    "path": "Field Properties > Indexed"
+   },
+   {
+    "ar": "المفتاح الأساسي: علم على الحقل > Design tab > Primary Key، وبتظهر علامة مفتاح جنبه.",
+    "en": "Design > Primary Key marks the key field.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a3",
+    "path": "Table Design > Design > Primary Key"
+   },
+   {
+    "ar": "المفتاح الأساسي بيمنع التكرار وبيعرف كل سجل بشكل وحيد، ومابيقبلش Null.",
+    "en": "The primary key is unique and never Null.",
+    "kind": "def",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a3"
+   },
+   {
+    "ar": "مفتاح مركب من أكتر من حقل: علم على الصفين بـ Ctrl وبعدها Primary Key.",
+    "en": "Ctrl+click rows, then Primary Key, for a composite key.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a3",
+    "path": "Table Design > Design > Primary Key"
+   },
+   {
+    "ar": "لو الجدول فيه بيانات مكررة، Access بيرفض تحويل الحقل لمفتاح أساسي ويقولك يعمل Compact and Repair الأول.",
+    "en": "Duplicates block setting a primary key; compact first.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a3",
+    "path": "File > Info > Compact & Repair Database"
+   },
+   {
+    "ar": "AutoNumber أسهل مفتاح أساسي: بياخد رقم جديد لكل سجل لوحده.",
+    "en": "AutoNumber is the simplest primary key.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a3",
+    "path": "Data Type > AutoNumber"
+   },
+   {
+    "ar": "الفهرس (Index) جدول مساعد بيرتب القيم، فالبحث بيبقى أسرع في الجداول الكبيرة.",
+    "en": "An index speeds up searching large tables.",
+    "kind": "def",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a3"
+   },
+   {
+    "ar": "عشان تشوف الفهارس: Design tab > Indexes، وبتظهر كل الفهارس وأسماؤها.",
+    "en": "Design > Indexes lists the indexes.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a3",
+    "path": "Table Design > Design > Indexes"
+   },
+   {
+    "ar": "العلاقة بين جدولين بتحتاج عمود مشترك، والمفتاح الأجنبي (Foreign Key) هو العمود اللي بيشاور على المفتاح الأساسي في الجدول التاني.",
+    "en": "A foreign key points at the other table's primary key.",
+    "kind": "def",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a3"
+   },
+   {
+    "ar": "لو الجدول كبير جداً في الحقول، قسّمه: بيانات الطالب في جدول، وبيانات الاتصال في جدول تاني مرتبط بيه.",
+    "en": "Split very wide tables into related ones.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a3"
+   },
+   {
+    "ar": "عشان تحول جدول موجود لتصميم: كليك يمين على الجدول > Design View.",
+    "en": "Right-click the table > Design View.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2",
+    "path": "Navigation Pane > right-click table > Design View"
+   },
+   {
+    "ar": "لو غيرت نوع الحقل، Access بيحذرك إن البيانات ممكن تتفقد؛ خد نسخة احتياطية قبل التغيير في جدول فيه بيانات حقيقية.",
+    "en": "Changing a field type can lose data; back up first.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2",
+    "path": "File > Save As > Back Up Database"
+   },
+   {
+    "ar": "عشان تنسخ هيكل جدول من غير بيانات: Ctrl+C على الجدول، Ctrl+V، واختار Structure Only.",
+    "en": "Paste Table As > Structure Only.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2",
+    "path": "Ctrl+C > Ctrl+V > Structure Only"
+   },
+   {
+    "ar": "Paste Table As فيه تلات اختيارات: الهيكل بس، الهيكل والبيانات، أو الإضافة لجدول موجود.",
+    "en": "Paste Table As: structure, structure and data, or append.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2"
+   },
+   {
+    "ar": "خصائص الجدول نفسه (مش الحقل): Design tab > Property Sheet، وفيها Validation Rule على مستوى الجدول وOrder By.",
+    "en": "Table properties hold a table-level validation rule.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2",
+    "path": "Table Design > Property Sheet (F4)"
+   },
+   {
+    "ar": "حقل Attachment: في ورقة البيانات بتبان خانة فيها عدد الملفات، ودبل كليك بتفتح نافذة الإضافة.",
+    "en": "Double-click an Attachment field to add files.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2",
+    "path": "Datasheet > Attachment field > double-click"
+   },
+   {
+    "ar": "حقل Yes/No بيظهر مربع اختيار، وتقدر تغير شكله من Display Control لـ Text Box أو Combo Box.",
+    "en": "Display Control changes how Yes/No looks.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2",
+    "path": "Field Properties > Lookup > Display Control"
+   },
+   {
+    "ar": "حقل Calculated: اختار Calculated، وبعدها اكتب التعبير في Expression، زي [Price]*[Qty].",
+    "en": "Calculated field: set the Expression property.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2",
+    "path": "Data Type > Calculated > Expression"
+   },
+   {
+    "ar": "Expression Builder بيساعدك تختار الحقول والدوال بدل ما تكتبها، وبيتفتح من زر ... جنب Expression.",
+    "en": "Expression Builder helps you write expressions.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2",
+    "path": "Expression > ... (Expression Builder)"
+   },
+   {
+    "ar": "لو هتحسب في الاستعلام بدل الجدول، الحساب بيبقى وقت التشغيل ومابيتخزنش — وده أفضل لو الأرقام بتتغير.",
+    "en": "Calculating in a query avoids stored results.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2"
+   },
+   {
+    "ar": "أسماء الحقول: بلاش مسافات وبلاش كلمات محجوزة زي Date أو Name أو Value.",
+    "en": "Avoid spaces and reserved words in field names.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2"
+   },
+   {
+    "ar": "لو لازم مسافة، استخدم [الاسم بين أقواس مربعة] في التعبيرات.",
+    "en": "Wrap names with spaces in square brackets in expressions.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2"
+   },
+   {
+    "ar": "عشان تدوّر وتستبدل في البيانات: Ctrl+H، وبتقدر تستبدل في الحقل الحالي أو في الجدول كله.",
+    "en": "Ctrl+H opens Find and Replace.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2",
+    "path": "Home > Find > Replace"
+   },
+   {
+    "ar": "عشان تعمل جدول من قالب جاهز: Create > Table Templates، وفيه Comments وContacts وIssues وTasks.",
+    "en": "Create > Table Templates offers ready tables.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2",
+    "path": "Create > Table Templates"
+   },
+   {
+    "ar": "عشان تستورد جدول من إكسل: External Data > New Data Source > From File > Excel، وتحدد الورقة والصف الأول كعناوين.",
+    "en": "External Data > From File > Excel imports a sheet.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2",
+    "path": "External Data > New Data Source > From File > Excel"
+   },
+   {
+    "ar": "في معالج الاستيراد: First Row Contains Column Headings بيخلي الصف الأول أسماء حقول.",
+    "en": "Tick First Row Contains Column Headings when the sheet has headers.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2"
+   },
+   {
+    "ar": "الاستيراد بيعمل نسخة من البيانات؛ لو عايز البيانات تفضل مربوطة بالملف الأصلي اختار Link بدل Import.",
+    "en": "Import copies the data; Link keeps it live.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2",
+    "path": "External Data > Link to the data source"
+   },
+   {
+    "ar": "عشان تعمل جدول من نص CSV: External Data > From File > Text File، واختار Delimited وحدد الفاصل (Comma).",
+    "en": "Import a text file with Delimited and Comma.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2",
+    "path": "External Data > From File > Text File"
+   },
+   {
+    "ar": "بعد الاستيراد راجع الأنواع: أكسس بيخمن، وممكن يحول رقم التليفون لرقم فيضيع الصفر الأول.",
+    "en": "Check field types after import; leading zeros are easily lost.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2"
+   },
+   {
+    "ar": "خلي أرقام التليفون Short Text دايماً، عشان الصفر الأول والمقدمة الدولية ميتحولوش لرقم.",
+    "en": "Store phone numbers as Short Text.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2"
+   },
+   {
+    "ar": "عشان ترتب بيانات في الجدول نفسه بشكل ثابت: Property Sheet > Order By، وده بيحدد ترتيب الفتح.",
+    "en": "Table Order By sets the default sort.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2",
+    "path": "Table Design > Property Sheet > Order By"
+   },
+   {
+    "ar": "عشان تعرض عمود بمقاس ثابت: ورقة البيانات > كليك يمين على العمود > Field Width، واكتب الرقم.",
+    "en": "Field Width sets a fixed column width.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2",
+    "path": "Datasheet > right-click > Field Width"
+   },
+   {
+    "ar": "لون وحجم الخط في ورقة البيانات: Home > Text Formatting.",
+    "en": "Home > Text Formatting changes the datasheet font.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2",
+    "path": "Home > Text Formatting"
+   },
+   {
+    "ar": "عشان تنسخ البيانات لبرنامج تاني: حدد الصفوف > Ctrl+C، وبعدها الصق في إكسل.",
+    "en": "Select rows, copy, paste into Excel.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2",
+    "path": "Datasheet > Ctrl+C"
+   },
+   {
+    "ar": "قبل ما تسلم قاعدة بيانات: Compact and Repair، وبعدها نسخة احتياطية باسم فيه التاريخ.",
+    "en": "Compact, then back up with the date in the name.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2",
+    "path": "File > Info > Compact & Repair Database"
+   },
+   {
+    "ar": "عشان تمسح سجلات كلها مرة واحدة: حدد السجلات > Delete، أو استخدم استعلام حذف لو الشرط معقد.",
+    "en": "Select and Delete, or use a delete query for a condition.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2",
+    "path": "Datasheet > تحديد السجلات > Delete"
+   },
+   {
+    "ar": "الجدول اللي فيه مفتاح أساسي AutoNumber أسهل في الربط، لأن الرقم مابيتغيرش لو الاسم اتغير.",
+    "en": "An AutoNumber key is stable when names change.",
+    "kind": "def",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2"
+   },
+   {
+    "ar": "عشان تعمل حقل بيحسب العمر من تاريخ الميلاد: DateDiff(\"yyyy\";[BirthDate];Date()).",
+    "en": "Age: DateDiff(\"yyyy\";[BirthDate];Date()).",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2",
+    "path": "Calculated > Expression"
+   },
+   {
+    "ar": "لو حقل Calculated بيعتمد على حقل تاني، الحقل التاني لازم يكون موجود في نفس الجدول.",
+    "en": "A calculated field can only use fields in the same table.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2"
+   },
+   {
+    "ar": "حقل Attachment بيزود حجم الملف بسرعة؛ لو الملفات كبيرة، خزّن مسارها (Hyperlink أو Short Text) بدل الملف نفسه.",
+    "en": "Attachments grow the file fast; store a path instead for big files.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2"
+   },
+   {
+    "ar": "قبل ما توزع القاعدة، شيل السجلات التجريبية بس ماتشيلش الجداول اللي عليها علاقات.",
+    "en": "Remove test records, not related tables, before delivery.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2"
+   },
+   {
+    "ar": "لو ظهرت رسالة إن الحقل مطلوب، معناها Required = Yes ومفيش قيمة؛ املأ الحقل أو غيّر الخاصية.",
+    "en": "A required-field message means Required = Yes and the value is empty.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2",
+    "path": "Field Properties > Required"
+   },
+   {
+    "ar": "لو ظهرت رسالة إن القيمة مش مسموحة، معناها Validation Rule؛ اقرا Validation Text وعدّل الإدخال.",
+    "en": "An invalid-value message comes from the Validation Rule.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2",
+    "path": "Field Properties > Validation Rule"
+   },
+   {
+    "ar": "حقل التاريخ بيقبل اليوم بس لو الإدخال مطابق لإعدادات التاريخ في ويندوز؛ Ctrl+; بيحط تاريخ النهاردة بالشكل الصح.",
+    "en": "Ctrl+; inserts today's date in the right format.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2",
+    "path": "Datasheet > Ctrl+;"
+   },
+   {
+    "ar": "عشان تضيف حقل بسرعة في ورقة البيانات: اضغط على رأس العمود الأخير باسم Add New Field واكتب الاسم.",
+    "en": "Click Add New Field at the end of the datasheet.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2",
+    "path": "Datasheet > Add New Field"
+   },
+   {
+    "ar": "لو الجدول مش بيسمح بالإضافة، ممكن يكون فاضي من غير مفتاح أساسي؛ ضيف AutoNumber وبعدها الإدخال هيمشي.",
+    "en": "A table without a primary key can refuse new rows; add AutoNumber.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2",
+    "path": "Table Design > Primary Key"
+   },
+   {
+    "ar": "جدول الحضور محتاج: رقم الطالب، التاريخ، الحالة (حاضر/غايب)، والملاحظات؛ وكلهم أنواعهم مختلفة.",
+    "en": "An attendance table needs student id, date, status, notes.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2"
+   },
+   {
+    "ar": "الحقل اللي بيتكرر فيه نفس القيمة كتير (زي اسم المادة) أحسن يتحول جدول لوحده ويرتبط برقم.",
+    "en": "A repeated text value belongs in its own table with an id.",
+    "kind": "def",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2"
+   },
+   {
+    "ar": "قبل ما تصمم جدول، اكتب الحقول على ورق وقسّمها: بيانات ثابتة عن الطالب، وبيانات متغيرة عن الحضور.",
+    "en": "Plan fields on paper: fixed student data vs changing attendance data.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2"
+   },
+   {
+    "ar": "عشان تغير اسم الجدول: كليك يمين في لوحة التنقل > Rename، وبيسألك يحدّث الأسماء في الكائنات المرتبطة.",
+    "en": "Renaming a table offers to update related objects.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2",
+    "path": "Navigation Pane > right-click > Rename"
+   },
+   {
+    "ar": "لو رفضت تحديث الأسماء وقت التغيير، العلاقات والاستعلامات هتتكسر؛ اختار Yes.",
+    "en": "Choose Yes when Access offers to update related names.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2"
+   },
+   {
+    "ar": "جدول بلا مفتاح أساسي بيسمح بصفوف متكررة تماماً، وده بيصعّب الحذف والتعديل.",
+    "en": "Without a key, identical duplicate rows are allowed.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2"
+   },
+   {
+    "ar": "عشان تشوف حجم البيانات: Home > Records > Totals بيعرض عدد السجلات، أو استعلام Count.",
+    "en": "The totals row shows the record count.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2",
+    "path": "Home > Records > Totals"
+   },
+   {
+    "ar": "حقل النص الطويل (Long Text) بيقبل أكتر من 255 حرف، وبيفتح نافذة Zoom بـ Shift+F2 للكتابة المريحة.",
+    "en": "Shift+F2 zooms a Long Text field.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2",
+    "path": "Long Text field > Shift+F2"
+   },
+   {
+    "ar": "عشان تعمل حقل بيجمع اسمين: [FirstName] & \" \" & [LastName].",
+    "en": "Concatenate: [FirstName] & \" \" & [LastName].",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2",
+    "path": "Calculated > Expression"
+   },
+   {
+    "ar": "علامة & بتوصل النصوص وبتتعامل مع Null كأنها فاضي، و+ ممكن ترجع Null لو فيه Null.",
+    "en": "& treats Null as empty; + can return Null.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2"
+   },
+   {
+    "ar": "عشان تخلي الحقل بياخد أول حرف كبير بس: Format = > (علامة أكبر من).",
+    "en": "Format > capitalises the entry.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2",
+    "path": "Field Properties > Format"
+   },
+   {
+    "ar": "لو عايز الحقل يظهر بالعربي والإنجليزي حسب اللغة، الأنسب تخزين القيمة مرة واحدة وعرضها بـ Caption واضح.",
+    "en": "Store one value; use Caption for the label.",
+    "kind": "step",
+    "topic": "الجداول وأنواع الحقول وخصائصها",
+    "lesson": "a2"
+   }
+  ],
+  "relationships": [
+   {
+    "ar": "عشان تفتح نافذة العلاقات: Database Tools > Relationships، وبتظهر كل العلاقات المحفوظة.",
+    "en": "Database Tools > Relationships.",
+    "kind": "step",
+    "topic": "العلاقات والتكامل المرجعي",
+    "lesson": "a8",
+    "path": "Database Tools > Relationships"
+   },
+   {
+    "ar": "لو النافذة فاضية أو ناقصها جداول: Design tab > Add Tables واختار الجداول اللي هتترابط.",
+    "en": "Design > Add Tables puts the tables in the window.",
+    "kind": "step",
+    "topic": "العلاقات والتكامل المرجعي",
+    "lesson": "a8",
+    "path": "Relationships > Design > Add Tables"
+   },
+   {
+    "ar": "عشان تعمل علاقة: اسحب حقل المفتاح الأساسي من الجدول الأول وحطه على حقل المفتاح الأجنبي في الجدول التاني.",
+    "en": "Drag the primary key onto the foreign key.",
+    "kind": "step",
+    "topic": "العلاقات والتكامل المرجعي",
+    "lesson": "a8",
+    "path": "Relationships > سحب الحقل"
+   },
+   {
+    "ar": "نافذة Edit Relationships بتظهر بعد السحب، وفيها بتأكد الجدولين والحقلين قبل ما تضغط Create.",
+    "en": "Edit Relationships confirms both fields.",
+    "kind": "step",
+    "topic": "العلاقات والتكامل المرجعي",
+    "lesson": "a8",
+    "path": "Edit Relationships > Create"
+   },
+   {
+    "ar": "علاقة واحد لمتعدد (One-to-Many) هي الأشهر: طالب واحد ليه كذا سجل حضور.",
+    "en": "One-to-many: one student, many attendance rows.",
+    "kind": "def",
+    "topic": "العلاقات والتكامل المرجعي",
+    "lesson": "a8",
+    "path": "Relationships > علامة 1 وعلامة ∞"
+   },
+   {
+    "ar": "علاقة واحد لواحد نادرة، وبتحتاج المفتاحين فريدين، زي بيانات الطالب وبياناته الطبية.",
+    "en": "One-to-one needs both keys unique.",
+    "kind": "def",
+    "topic": "العلاقات والتكامل المرجعي",
+    "lesson": "a8"
+   },
+   {
+    "ar": "علاقة متعدد لمتعدد بتحتاج جدول وسيط فيه مفتاحين أجنبيين، زي تسجيل طالب في دورة.",
+    "en": "Many-to-many uses a junction table with two foreign keys.",
+    "kind": "def",
+    "topic": "العلاقات والتكامل المرجعي",
+    "lesson": "a8"
+   },
+   {
+    "ar": "مفتاح جدول الوسيط مركب من العمودين مع بعض، وده بيمنع تسجيل نفس الطالب في نفس الدورة مرتين.",
+    "en": "A composite key stops duplicate links.",
+    "kind": "step",
+    "topic": "العلاقات والتكامل المرجعي",
+    "lesson": "a8",
+    "path": "Table Design > تحديد الصفين > Primary Key"
+   },
+   {
+    "ar": "عشان تفعّل التكامل المرجعي: علّم على Enforce Referential Integrity في نافذة Edit Relationships.",
+    "en": "Tick Enforce Referential Integrity.",
+    "kind": "step",
+    "topic": "العلاقات والتكامل المرجعي",
+    "lesson": "a8",
+    "path": "Edit Relationships > Enforce Referential Integrity"
+   },
+   {
+    "ar": "التكامل المرجعي معناه إن الابن مايتضافش إلا لو الأب موجود، والأب مايتمسحش وله أبناء.",
+    "en": "Referential integrity blocks orphan records.",
+    "kind": "def",
+    "topic": "العلاقات والتكامل المرجعي",
+    "lesson": "a8"
+   },
+   {
+    "ar": "Cascade Update Related Fields بيحدّث المفتاح الأجنبي لو المفتاح الأساسي اتغير، ومهم لو المفتاح نص.",
+    "en": "Cascade Update follows a key change.",
+    "kind": "step",
+    "topic": "العلاقات والتكامل المرجعي",
+    "lesson": "a8",
+    "path": "Edit Relationships > Cascade Update Related Fields"
+   },
+   {
+    "ar": "Cascade Delete Related Records بيمسح الأبناء مع الأب — خطير، استخدمه بس لو ده المطلوب فعلاً.",
+    "en": "Cascade Delete removes children with the parent.",
+    "kind": "step",
+    "topic": "العلاقات والتكامل المرجعي",
+    "lesson": "a8",
+    "path": "Edit Relationships > Cascade Delete Related Records"
+   },
+   {
+    "ar": "لو التكامل مفعّل وحاولت تمسح أب عنده أبناء، Access بيرفض الحذف ويوضح إن فيه سجلات مرتبطة.",
+    "en": "Access refuses to delete a parent with children.",
+    "kind": "step",
+    "topic": "العلاقات والتكامل المرجعي",
+    "lesson": "a8"
+   },
+   {
+    "ar": "عشان تعرف الأبناء اللي بيمنعوا الحذف: اعمل فلتر على المفتاح الأجنبي في الجدول الابن.",
+    "en": "Filter the child table on the foreign key.",
+    "kind": "step",
+    "topic": "العلاقات والتكامل المرجعي",
+    "lesson": "a8",
+    "path": "الجدول الابن > Filter by Selection"
+   },
+   {
+    "ar": "عشان تعدل علاقة موجودة: دبل كليك على خط العلاقة وبيفتح Edit Relationships.",
+    "en": "Double-click the line to edit the relationship.",
+    "kind": "step",
+    "topic": "العلاقات والتكامل المرجعي",
+    "lesson": "a8",
+    "path": "Relationships > double-click الخط"
+   },
+   {
+    "ar": "عشان تمسح علاقة: علم على الخط > Delete، والبيانات مابتتمسحش، العلاقة بس بتتشال.",
+    "en": "Delete removes the relationship only.",
+    "kind": "step",
+    "topic": "العلاقات والتكامل المرجعي",
+    "lesson": "a8",
+    "path": "Relationships > Delete"
+   },
+   {
+    "ar": "زر Join Type في Edit Relationships بيحدد نوع الربط الافتراضي للاستعلامات الجديدة.",
+    "en": "Join Type sets the default join.",
+    "kind": "step",
+    "topic": "العلاقات والتكامل المرجعي",
+    "lesson": "a8",
+    "path": "Edit Relationships > Join Type"
+   },
+   {
+    "ar": "عشان ترتب الشكل: Design > Clear Layout، والترتيب مابيأثرش على البيانات.",
+    "en": "Clear Layout only tidies the picture.",
+    "kind": "step",
+    "topic": "العلاقات والتكامل المرجعي",
+    "lesson": "a8",
+    "path": "Relationships > Design > Clear Layout"
+   },
+   {
+    "ar": "عشان تطبع المخطط: Design > Relationship Report، وبيتحفظ كتقرير في لوحة التنقل.",
+    "en": "Relationship Report saves a printable report.",
+    "kind": "step",
+    "topic": "العلاقات والتكامل المرجعي",
+    "lesson": "a8",
+    "path": "Relationships > Design > Relationship Report"
+   },
+   {
+    "ar": "قبل أي تعديل في العلاقات على قاعدة فيها بيانات، خد نسخة احتياطية.",
+    "en": "Back up before changing relationships.",
+    "kind": "step",
+    "topic": "العلاقات والتكامل المرجعي",
+    "lesson": "a8",
+    "path": "File > Save As > Back Up Database"
+   },
+   {
+    "ar": "لو المفتاح الأجنبي نص، لازم نفس النوع ونفس الحجم بالظبط في الجدولين، وإلا العلاقة مش بتتعمل.",
+    "en": "Both key fields must share type and size.",
+    "kind": "step",
+    "topic": "العلاقات والتكامل المرجعي",
+    "lesson": "a8"
+   },
+   {
+    "ar": "العلاقة بتظهر بعلامة 1 جنب المفتاح الأساسي وعلامة ∞ جنب المفتاح الأجنبي.",
+    "en": "The 1 and ∞ marks show the sides.",
+    "kind": "def",
+    "topic": "العلاقات والتكامل المرجعي",
+    "lesson": "a8"
+   },
+   {
+    "ar": "حقل المفتاح الأجنبي يفضل Indexed = Yes (Duplicates OK) عشان البحث يبقى أسرع.",
+    "en": "Index the foreign key.",
+    "kind": "step",
+    "topic": "العلاقات والتكامل المرجعي",
+    "lesson": "a8",
+    "path": "Table Design > Indexed"
+   },
+   {
+    "ar": "لو ضفت جدول مش ظاهر في العلاقات: Add Tables، وبعدها اسحب الحقل من جديد.",
+    "en": "Add Tables brings a missing table in.",
+    "kind": "step",
+    "topic": "العلاقات والتكامل المرجعي",
+    "lesson": "a8",
+    "path": "Relationships > Design > Add Tables"
+   },
+   {
+    "ar": "Subdatasheet بيوريك سجلات الابن جوّا الجدول الأب: اضغط + جنب السجل.",
+    "en": "The + sign expands child rows.",
+    "kind": "step",
+    "topic": "العلاقات والتكامل المرجعي",
+    "lesson": "a8",
+    "path": "Datasheet > + جنب السجل"
+   },
+   {
+    "ar": "لو + مش موجود، بيتظبط من Table Design > Property Sheet > Subdatasheet Name.",
+    "en": "Subdatasheet Name sets the expansion.",
+    "kind": "step",
+    "topic": "العلاقات والتكامل المرجعي",
+    "lesson": "a8",
+    "path": "Table Design > Property Sheet"
+   },
+   {
+    "ar": "حقل Lookup بيخزن الرقم ويعرض الاسم، وده بيقلل أخطاء الإدخال في المفتاح الأجنبي.",
+    "en": "A lookup field stores the id and shows the name.",
+    "kind": "step",
+    "topic": "العلاقات والتكامل المرجعي",
+    "lesson": "a8",
+    "path": "Data Type > Lookup Wizard"
+   },
+   {
+    "ar": "لو شلت جدول مرتبط، علاقاته بتتشال معاه، والجداول التانية بتفضل زي ما هي.",
+    "en": "Deleting a table drops its relationships.",
+    "kind": "step",
+    "topic": "العلاقات والتكامل المرجعي",
+    "lesson": "a8"
+   },
+   {
+    "ar": "استيراد جدول من قاعدة تانية: External Data > New Data Source > From Database > Access، واختار Import أو Link.",
+    "en": "Import or link from another Access file.",
+    "kind": "step",
+    "topic": "العلاقات والتكامل المرجعي",
+    "lesson": "a8",
+    "path": "External Data > New Data Source > From Database"
+   },
+   {
+    "ar": "لو ربطت جداول، البيانات بتفضل في الملف الأصلي وأكسس بيقرأ منها.",
+    "en": "Linked tables keep data in the source.",
+    "kind": "step",
+    "topic": "العلاقات والتكامل المرجعي",
+    "lesson": "a8"
+   },
+   {
+    "ar": "عشان تغير مكان الملف المربوط: External Data > Linked Table Manager.",
+    "en": "Linked Table Manager re-points the links.",
+    "kind": "step",
+    "topic": "العلاقات والتكامل المرجعي",
+    "lesson": "a8",
+    "path": "External Data > Linked Table Manager"
+   },
+   {
+    "ar": "تقسيم القاعدة: Database Tools > Move Data > Access Database، فيبقى فيه ملف بيانات وملف واجهة.",
+    "en": "Split into data file and front end.",
+    "kind": "step",
+    "topic": "العلاقات والتكامل المرجعي",
+    "lesson": "a8",
+    "path": "Database Tools > Move Data > Access Database"
+   },
+   {
+    "ar": "في القاعدة المقسمة، كل مستخدم عنده نسخة واجهة، والبيانات واحدة على السيرفر.",
+    "en": "Front end per user, one shared data file.",
+    "kind": "step",
+    "topic": "العلاقات والتكامل المرجعي",
+    "lesson": "a8"
+   },
+   {
+    "ar": "قبل الاستيراد من إكسل: صف عناوين واحد، من غير خلايا مدمجة، ومن غير صفوف فاضية.",
+    "en": "Clean the sheet before importing.",
+    "kind": "step",
+    "topic": "العلاقات والتكامل المرجعي",
+    "lesson": "a8"
+   },
+   {
+    "ar": "معالج الاستيراد يقدر يضيف AutoNumber كمفتاح أساسي لو الجدول المستورد مالوش مفتاح.",
+    "en": "The wizard can add an AutoNumber key.",
+    "kind": "step",
+    "topic": "العلاقات والتكامل المرجعي",
+    "lesson": "a8"
+   },
+   {
+    "ar": "لو صفوف فشلت في الاستيراد، Access بيعمل جدول Import Errors؛ افتحه واعرف سبب كل صف.",
+    "en": "Failed rows land in Import Errors.",
+    "kind": "step",
+    "topic": "العلاقات والتكامل المرجعي",
+    "lesson": "a8",
+    "path": "Navigation Pane > Import Errors"
+   },
+   {
+    "ar": "بعد الاستيراد، راجع العلاقات: الجداول المستوردة مابتجيبش علاقاتها معاها.",
+    "en": "Imported tables arrive without relationships.",
+    "kind": "step",
+    "topic": "العلاقات والتكامل المرجعي",
+    "lesson": "a8"
+   },
+   {
+    "ar": "لتحديث شهري من إكسل: استخدم Append Query بدل المسح والاستيراد من الأول.",
+    "en": "Append for monthly refreshes.",
+    "kind": "step",
+    "topic": "العلاقات والتكامل المرجعي",
+    "lesson": "a8",
+    "path": "External Data > Excel > Append a copy of the records"
+   },
+   {
+    "ar": "عشان تلاقي سجلات يتيمة: Create > Query Wizard > Find Unmatched Query Wizard.",
+    "en": "Find Unmatched Query Wizard finds orphans.",
+    "kind": "step",
+    "topic": "العلاقات والتكامل المرجعي",
+    "lesson": "a8",
+    "path": "Create > Query Wizard"
+   },
+   {
+    "ar": "عشان تلاقي المكرر: Create > Query Wizard > Find Duplicates Query Wizard.",
+    "en": "Find Duplicates Query Wizard lists repeats.",
+    "kind": "step",
+    "topic": "العلاقات والتكامل المرجعي",
+    "lesson": "a8",
+    "path": "Create > Query Wizard"
+   },
+   {
+    "ar": "قبل حذف سجلات مرتبطة، اعمل استعلام Count على المفتاح الأجنبي وشوف عدد الأبناء لكل أب.",
+    "en": "Count children per parent before deleting.",
+    "kind": "step",
+    "topic": "العلاقات والتكامل المرجعي",
+    "lesson": "a8",
+    "path": "Create > Query Design > Totals > Count"
+   },
+   {
+    "ar": "خلي أسماء المفاتيح واحدة في الجدولين: StudentID في الاتنين، مش ID وStudentNo.",
+    "en": "Use one key name in both tables.",
+    "kind": "step",
+    "topic": "العلاقات والتكامل المرجعي",
+    "lesson": "a8"
+   },
+   {
+    "ar": "لو المفتاح الأساسي نص، لازم يكون قصير وثابت، لأن تغييره بيمس كل الأبناء.",
+    "en": "Text keys must be short and stable.",
+    "kind": "step",
+    "topic": "العلاقات والتكامل المرجعي",
+    "lesson": "a8"
+   },
+   {
+    "ar": "العلاقة لوحدها مابتمنعش تكرار السجل الابن؛ المنع بمفتاح مركب أو فهرس No Duplicates.",
+    "en": "A relationship does not stop duplicate child rows.",
+    "kind": "step",
+    "topic": "العلاقات والتكامل المرجعي",
+    "lesson": "a8"
+   },
+   {
+    "ar": "عشان تشوف كل العلاقات المحفوظة: Design > All Relationships.",
+    "en": "All Relationships shows every saved link.",
+    "kind": "step",
+    "topic": "العلاقات والتكامل المرجعي",
+    "lesson": "a8",
+    "path": "Relationships > Design > All Relationships"
+   },
+   {
+    "ar": "عشان تخفي جدول من الشكل من غير مسح العلاقة: كليك يمين > Hide Table.",
+    "en": "Hide Table only hides the box.",
+    "kind": "step",
+    "topic": "العلاقات والتكامل المرجعي",
+    "lesson": "a8",
+    "path": "Relationships > right-click > Hide Table"
+   },
+   {
+    "ar": "الاستعلام ممكن يربط جدولين من غير علاقة محفوظة، لكن العلاقة هي اللي بتحمي البيانات من الغلط.",
+    "en": "Queries can join without a saved relationship; the relationship protects the data.",
+    "kind": "step",
+    "topic": "العلاقات والتكامل المرجعي",
+    "lesson": "a8"
+   },
+   {
+    "ar": "قبل التسليم افتح Relationships وتأكد إن كل خط واصل حقلين صح ومفيش خطوط مقطوعة.",
+    "en": "Check every line before delivery.",
+    "kind": "step",
+    "topic": "العلاقات والتكامل المرجعي",
+    "lesson": "a8",
+    "path": "Database Tools > Relationships"
+   },
+   {
+    "ar": "رسالة \"a related record is required\" معناها إنك بتحاول تضيف ابن من غير أب موجود.",
+    "en": "That error means the parent record is missing.",
+    "kind": "step",
+    "topic": "العلاقات والتكامل المرجعي",
+    "lesson": "a8"
+   },
+   {
+    "ar": "رسالة \"cannot be deleted because related records exist\" معناها إن التكامل المرجعي شغال صح.",
+    "en": "That message means referential integrity is doing its job.",
+    "kind": "step",
+    "topic": "العلاقات والتكامل المرجعي",
+    "lesson": "a8"
+   },
+   {
+    "ar": "جرّب العلاقة بنفسك: ضيف طالب، ضيفله حضور، وحاول تمسح الطالب وشوف الرسالة.",
+    "en": "Test: student, attendance, then delete the student.",
+    "kind": "step",
+    "topic": "العلاقات والتكامل المرجعي",
+    "lesson": "a8"
+   },
+   {
+    "ar": "العلاقات مابينفعش بين ملفين مختلفين؛ لو محتاجها، وحّد الجداول في قاعدة واحدة.",
+    "en": "Relationships only work inside one file.",
+    "kind": "step",
+    "topic": "العلاقات والتكامل المرجعي",
+    "lesson": "a8"
+   },
+   {
+    "ar": "عشان تنقل القاعدة: اقفل الملف الأول وبعدها انسخه، لأن النسخ وقت الفتح ممكن يتلفه.",
+    "en": "Close the file before copying it.",
+    "kind": "step",
+    "topic": "العلاقات والتكامل المرجعي",
+    "lesson": "a8"
+   },
+   {
+    "ar": "في مشروع المركز: Students وAttendance بعلاقة واحد لمتعدد على StudentID، وبعدها استعلام بيجمعهم للتأكد.",
+    "en": "Students 1-to-many Attendance on StudentID.",
+    "kind": "step",
+    "topic": "العلاقات والتكامل المرجعي",
+    "lesson": "a8",
+    "path": "Database Tools > Relationships"
+   },
+   {
+    "ar": "لو السجل الابن لازم يكون له أب دايماً، خلي المفتاح الأجنبي Required = Yes.",
+    "en": "Required = Yes forces a parent.",
+    "kind": "step",
+    "topic": "العلاقات والتكامل المرجعي",
+    "lesson": "a8",
+    "path": "Field Properties > Required"
+   },
+   {
+    "ar": "لو حقل المفتاح الأجنبي بيسمح Null، السجل ممكن يتضاف من غير ربط، وده مصدر بيانات يتيمة.",
+    "en": "A nullable foreign key allows orphans.",
+    "kind": "step",
+    "topic": "العلاقات والتكامل المرجعي",
+    "lesson": "a8"
+   }
+  ],
+  "queries": [
+   {
+    "ar": "عشان تبدأ استعلام: Create > Query Design، وبيفتح Show Table لاختيار الجداول.",
+    "en": "Create > Query Design.",
+    "kind": "step",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5",
+    "path": "Create > Query Design"
+   },
+   {
+    "ar": "اختار الجدول واضغط Add وبعدها Close؛ الجدول بيظهر فوق وشبكة المعايير تحت.",
+    "en": "Add the table, then Close.",
+    "kind": "step",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5",
+    "path": "Query Design > Add > Close"
+   },
+   {
+    "ar": "عشان تضيف جدول بعد ما بدأت: Design tab > Add Tables.",
+    "en": "Design > Add Tables.",
+    "kind": "step",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5",
+    "path": "Query Design > Design > Add Tables"
+   },
+   {
+    "ar": "شبكة التصميم فيها: Field وTable وSort وShow وCriteria وor.",
+    "en": "Grid columns: Field, Table, Sort, Show, Criteria, or.",
+    "kind": "step",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5"
+   },
+   {
+    "ar": "عشان تضيف حقل: دبل كليك عليه في الجدول اللي فوق، أو اختاره من قائمة Field.",
+    "en": "Double-click a field to add it.",
+    "kind": "step",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5"
+   },
+   {
+    "ar": "علامة * بتجيب كل الحقول من غير ما تحدد كل واحد.",
+    "en": "The * brings every field.",
+    "kind": "step",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5"
+   },
+   {
+    "ar": "عشان تشغّل الاستعلام: Design tab > Run (علامة !)، أو View > Datasheet View.",
+    "en": "Design > Run (!).",
+    "kind": "step",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5",
+    "path": "Design > Run"
+   },
+   {
+    "ar": "احفظ بـ Ctrl+S وسمّي الاستعلام باسم واضح زي qryAttendanceToday.",
+    "en": "Ctrl+S and a clear name.",
+    "kind": "step",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5",
+    "path": "Ctrl+S"
+   },
+   {
+    "ar": "شرط النص بين علامتي تنصيص، زي \"Cairo\".",
+    "en": "Text criteria in double quotes.",
+    "kind": "step",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5"
+   },
+   {
+    "ar": "شرط التاريخ بين علامتي #، زي #12/5/2026#.",
+    "en": "Dates between # signs.",
+    "kind": "step",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5"
+   },
+   {
+    "ar": "الأرقام من غير علامات، زي 100 أو >=50.",
+    "en": "Numbers need no delimiters.",
+    "kind": "step",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5"
+   },
+   {
+    "ar": "شرطين في نفس الصف معناها AND: لازم الاتنين.",
+    "en": "Same row = AND.",
+    "kind": "step",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5"
+   },
+   {
+    "ar": "شرطين في صفوف مختلفة معناها OR: يكفي واحد.",
+    "en": "Different rows = OR.",
+    "kind": "step",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5"
+   },
+   {
+    "ar": "Like \"Ah*\" بتجيب كل نص بيبدأ بـ Ah.",
+    "en": "Like \"Ah*\" matches the start.",
+    "kind": "step",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5"
+   },
+   {
+    "ar": "علامة ? بتعوض حرف واحد بالظبط، زي Like \"A?med\".",
+    "en": "? matches exactly one character.",
+    "kind": "step",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5"
+   },
+   {
+    "ar": "علامة # في Like بتعوض رقم واحد، زي Like \"2026##\".",
+    "en": "# matches one digit inside Like.",
+    "kind": "step",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5"
+   },
+   {
+    "ar": "Like \"[A-M]*\" بتحدد أول حرف بين A وM.",
+    "en": "Like \"[A-M]*\" sets a letter range.",
+    "kind": "step",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5"
+   },
+   {
+    "ar": "Like \"[!A]*\" معناها كل اللي مش بيبدأ بـ A.",
+    "en": "Like \"[!A]*\" excludes A.",
+    "kind": "step",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5"
+   },
+   {
+    "ar": "Between 10 And 20 بيحدد مدى، وبيشتغل مع التواريخ كمان.",
+    "en": "Between 10 And 20 sets a range.",
+    "kind": "step",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5"
+   },
+   {
+    "ar": "In(\"A\";\"B\";\"C\") بتقبل قيم محددة وبتوفر كتابة OR كتير.",
+    "en": "In(\"A\";\"B\") lists allowed values.",
+    "kind": "step",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5"
+   },
+   {
+    "ar": "Is Null بيدور على الخانات الفاضية، وIs Not Null على اللي فيها قيمة.",
+    "en": "Is Null / Is Not Null.",
+    "kind": "step",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5"
+   },
+   {
+    "ar": "المعاملات: <> مش يساوي، >= و<= و= .",
+    "en": "Operators: <>, >=, <=, =.",
+    "kind": "step",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5"
+   },
+   {
+    "ar": "الفرز من عمود Sort: Ascending أو Descending، والأولوية من الشمال لليمين.",
+    "en": "Sort priority runs left to right.",
+    "kind": "step",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5"
+   },
+   {
+    "ar": "Show = unchecked بيستخدم الحقل في الشرط من غير ما يظهر في النتيجة.",
+    "en": "Unchecked Show hides a criteria field.",
+    "kind": "step",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5"
+   },
+   {
+    "ar": "استعلام بمعامل: اكتب [Enter the city] في Criteria، وAccess بيسأل وقت التشغيل.",
+    "en": "[Enter the city] asks at run time.",
+    "kind": "step",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5"
+   },
+   {
+    "ar": "عشان تحدد نوع المعامل: Design tab > Parameter، واكتب الاسم والنوع Date/Time.",
+    "en": "Design > Parameter declares the type.",
+    "kind": "step",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5",
+    "path": "Query Design > Design > Parameter"
+   },
+   {
+    "ar": "معامل من غير نوع بيتعامل كنص، وده بيبوّظ مقارنة التواريخ.",
+    "en": "An undeclared parameter is treated as text.",
+    "kind": "step",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5"
+   },
+   {
+    "ar": "حقل محسوب في الاستعلام: Total: [Price]*[Qty]، والاسم قبل النقطتين.",
+    "en": "Total: [Price]*[Qty].",
+    "kind": "step",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5"
+   },
+   {
+    "ar": "الاسم قبل النقطتين لازم يكون جديد، وإلا Access يفهمه كحقل موجود.",
+    "en": "The alias must be new.",
+    "kind": "step",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5"
+   },
+   {
+    "ar": "عشان تجمع: Design tab > Totals وبيظهر صف Total.",
+    "en": "Design > Totals.",
+    "kind": "step",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5",
+    "path": "Query Design > Design > Totals"
+   },
+   {
+    "ar": "في صف Total: Group By للتجميع، وSum للجمع، وCount للعدد، وAvg للمتوسط.",
+    "en": "Group By, Sum, Count, Avg, Min, Max.",
+    "kind": "step",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5"
+   },
+   {
+    "ar": "Where في صف Total بيحط شرط على حقل من غير ما تجمعه.",
+    "en": "Where applies a condition without grouping.",
+    "kind": "step",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5"
+   },
+   {
+    "ar": "عدد السجلات: Count على حقل، أو Count(*) لعدد الصفوف.",
+    "en": "Count counts records.",
+    "kind": "step",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5"
+   },
+   {
+    "ar": "تجميع بالشهر: Group By على Format([Date];\"yyyy-mm\").",
+    "en": "Group by Format([Date];\"yyyy-mm\").",
+    "kind": "step",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5"
+   },
+   {
+    "ar": "أعلى 10 قيم: Property Sheet > Top Values = 10، أو 10% لو نسبة.",
+    "en": "Top Values in the property sheet.",
+    "kind": "step",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5",
+    "path": "Query Design > Property Sheet > Top Values"
+   },
+   {
+    "ar": "منع التكرار: Property Sheet > Unique Values = Yes.",
+    "en": "Unique Values = Yes.",
+    "kind": "step",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5",
+    "path": "Query Design > Property Sheet > Unique Values"
+   },
+   {
+    "ar": "ربط جدولين: اسحب حقل على الحقل المكافئ وبيظهر خط ربط.",
+    "en": "Drag a field onto its match.",
+    "kind": "step",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5"
+   },
+   {
+    "ar": "لو فيه علاقة محفوظة، خط الربط بيظهر لوحده أول ما تضيف الجدولين.",
+    "en": "Saved relationships add the join automatically.",
+    "kind": "step",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5"
+   },
+   {
+    "ar": "عشان تغير نوع الربط: دبل كليك على خط الربط > Join Properties.",
+    "en": "Double-click the join line.",
+    "kind": "step",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5"
+   },
+   {
+    "ar": "الربط الداخلي بيرجع الصفوف اللي ليها تطابق في الجدولين بس.",
+    "en": "Inner join returns matching rows only.",
+    "kind": "def",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5"
+   },
+   {
+    "ar": "الربط الخارجي بيجيب كل صفوف جدول حتى اللي ملهاش تطابق.",
+    "en": "Outer join keeps unmatched rows.",
+    "kind": "def",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5"
+   },
+   {
+    "ar": "في Join Properties: اختيار 2 بيجيب كل سجلات الجدول الأول، و3 كل سجلات التاني.",
+    "en": "Options 2 and 3 are the outer joins.",
+    "kind": "step",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5"
+   },
+   {
+    "ar": "استعلام على استعلام: ضيف استعلام محفوظ بدل جدول، وأكسس بيتعامل معاه كجدول.",
+    "en": "Add a saved query instead of a table.",
+    "kind": "step",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5"
+   },
+   {
+    "ar": "عشان تشوف الكود: Home > View > SQL View.",
+    "en": "Home > View > SQL View.",
+    "kind": "step",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5",
+    "path": "Home > View > SQL View"
+   },
+   {
+    "ar": "بعد تعديل SQL ارجع Design View واختار Yes لتحديث الشبكة.",
+    "en": "Switch back to refresh the grid.",
+    "kind": "step",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5"
+   },
+   {
+    "ar": "شرط على حقل مش ظاهر: ضيفه، شيل Show، وحط الشرط.",
+    "en": "Add the field, uncheck Show.",
+    "kind": "step",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5"
+   },
+   {
+    "ar": "مقارنة بين حقلين: في Criteria اكتب >[ReorderLevel] بدل رقم ثابت.",
+    "en": "Compare fields: >[ReorderLevel].",
+    "kind": "step",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5"
+   },
+   {
+    "ar": "Year([Date])=2026 بيجيب سجلات سنة 2026 بس.",
+    "en": "Year([Date])=2026 filters a year.",
+    "kind": "step",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5"
+   },
+   {
+    "ar": "سجلات النهاردة: =Date().",
+    "en": "=Date() returns today.",
+    "kind": "step",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5"
+   },
+   {
+    "ar": "آخر 30 يوم: >=Date()-30.",
+    "en": ">=Date()-30 is the last thirty days.",
+    "kind": "step",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5"
+   },
+   {
+    "ar": "تدوير على نص جوّا نص: Like \"*ahmed*\".",
+    "en": "Like \"*ahmed*\" finds it anywhere.",
+    "kind": "step",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5"
+   },
+   {
+    "ar": "البحث في النص مش حساس لحالة الحروف: A وa زي بعض.",
+    "en": "Text comparison ignores case.",
+    "kind": "step",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5"
+   },
+   {
+    "ar": "عشان ترجع كل الأعمدة مع شرط: ضيف * وضيف الحقل اللي عليه الشرط في عمود تاني.",
+    "en": "Add * plus the filtered field.",
+    "kind": "step",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5"
+   },
+   {
+    "ar": "لو شرط التاريخ مش لاقي حاجة، اتأكد من شكل التاريخ في ويندوز واستخدم #شهر/يوم/سنة#.",
+    "en": "Date criteria follow the Windows format.",
+    "kind": "step",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5"
+   },
+   {
+    "ar": "رسالة \"Data type mismatch in criteria expression\" معناها شرط نص على حقل رقم أو العكس.",
+    "en": "Data type mismatch = criteria type is wrong.",
+    "kind": "step",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5"
+   },
+   {
+    "ar": "رسالة \"Too few parameters\" معناها اسم معامل مكتوب غلط أو مش معرّف.",
+    "en": "Too few parameters = a bad parameter name.",
+    "kind": "step",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5"
+   },
+   {
+    "ar": "قيمة من نموذج: [Forms]![frmStudents]![txtStudentID].",
+    "en": "Criteria from a form control.",
+    "kind": "step",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5"
+   },
+   {
+    "ar": "النموذج لازم يكون مفتوح وقت تشغيل الاستعلام، وإلا القيمة بتبقى فاضية.",
+    "en": "The form must be open when the query runs.",
+    "kind": "step",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5"
+   },
+   {
+    "ar": "للاختبار السريع: Property Sheet > Top Values = 5 بدل ما تفتح آلاف السجلات.",
+    "en": "Top Values = 5 speeds up testing.",
+    "kind": "step",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5"
+   },
+   {
+    "ar": "قبل تحويل استعلام لاستعلام عمل، اختبر نسخة Select منه الأول.",
+    "en": "Test the select version before an action query.",
+    "kind": "step",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5"
+   },
+   {
+    "ar": "نسخ استعلام: Ctrl+C وCtrl+V، وبعدها غيّر الاسم وعدّل.",
+    "en": "Copy and rename the query.",
+    "kind": "step",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5",
+    "path": "Ctrl+C > Ctrl+V"
+   },
+   {
+    "ar": "الاستعلام بيحفظ السؤال مش النتيجة؛ النتيجة بتتغير مع البيانات.",
+    "en": "A query stores the question, not the answer.",
+    "kind": "step",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5"
+   },
+   {
+    "ar": "لو عايز تحفظ النتيجة نفسها: Make Table Query أو تصدير.",
+    "en": "Make Table or export to keep the result.",
+    "kind": "step",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5"
+   },
+   {
+    "ar": "عشان تلاقي السجلات اللي ملهاش مقابل: ربط خارجي + Is Null على مفتاح الجدول التاني.",
+    "en": "Outer join plus Is Null finds unmatched rows.",
+    "kind": "step",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5"
+   },
+   {
+    "ar": "في المعالج: Create > Query Wizard وفيه Simple وCrosstab وFind Duplicates وFind Unmatched.",
+    "en": "Query Wizard has four ready types.",
+    "kind": "step",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5",
+    "path": "Create > Query Wizard"
+   },
+   {
+    "ar": "من غير Sort ترتيب الصفوف مش مضمون، حتى لو الجدول عنده مفتاح أساسي.",
+    "en": "Without Sort the order is not guaranteed.",
+    "kind": "step",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5"
+   },
+   {
+    "ar": "أسماء الأعمدة المحسوبة خليها واضحة ومن غير مسافات، عشان تظهر صح في النماذج والتقارير.",
+    "en": "Keep calculated column names clean.",
+    "kind": "step",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5"
+   },
+   {
+    "ar": "الفهرسة على حقول الشروط هي أسرع تحسين متاح في أكسس، لأن مفيش خطة تنفيذ تشوفها.",
+    "en": "Index the fields you filter on.",
+    "kind": "step",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5"
+   },
+   {
+    "ar": "شرط على حقل Yes/No: اكتب True أو False.",
+    "en": "Yes/No criteria: True / False.",
+    "kind": "step",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5"
+   },
+   {
+    "ar": "جمع النصوص بـ & مش Sum؛ Sum للأرقام بس.",
+    "en": "Use & for text, Sum for numbers.",
+    "kind": "step",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5"
+   },
+   {
+    "ar": "قبل ما تعتمد الاستعلام في تقرير، جرّبه ببيانات حقيقية وشوف أول 20 صف.",
+    "en": "Test with real data first.",
+    "kind": "step",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5"
+   },
+   {
+    "ar": "لو النتيجة فاضية وانت متأكد إن فيه بيانات، شيل الشروط واحد واحد لحد ما تلاقي المانع.",
+    "en": "Remove criteria one at a time.",
+    "kind": "step",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5"
+   },
+   {
+    "ar": "مقارنة تواريخ من غير وقت: DateValue([DateTime]) بيرجع التاريخ بس.",
+    "en": "DateValue strips the time.",
+    "kind": "step",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5"
+   },
+   {
+    "ar": "سجلات الشهر الحالي: Month([Date])=Month(Date()) And Year([Date])=Year(Date()).",
+    "en": "Current month filter.",
+    "kind": "step",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5"
+   },
+   {
+    "ar": "الاستعلام ممكن يكون مصدر بيانات لنموذج أو تقرير، وأي تعديل فيه بيظهر فيهم.",
+    "en": "A query can be a record source.",
+    "kind": "step",
+    "topic": "تصميم الاستعلامات والمعايير",
+    "lesson": "a5"
+   }
+  ],
+  "expressions": [
+   {
+    "ar": "التعبير (Expression) معادلة بتبدأ بـ = أو باسم حقل، وبترجع قيمة واحدة.",
+    "en": "An expression returns a single value.",
+    "kind": "def",
+    "topic": "التعبيرات والدوال",
+    "lesson": "a5"
+   },
+   {
+    "ar": "عشان تبني تعبير من غير حفظ: Expression Builder من زر ... في أي خانة، وبيوريك الحقول والدوال.",
+    "en": "Expression Builder helps you write one.",
+    "kind": "step",
+    "topic": "التعبيرات والدوال",
+    "lesson": "a5",
+    "path": "أي خانة تعبير > ... (Expression Builder)"
+   },
+   {
+    "ar": "علامة & بتوصل نصين: [FirstName] & \" \" & [LastName].",
+    "en": "& joins text with a space.",
+    "kind": "step",
+    "topic": "التعبيرات والدوال",
+    "lesson": "a5"
+   },
+   {
+    "ar": "& بتتعامل مع Null كأنه نص فاضي، لكن + بترجع Null لو فيه Null؛ فاستخدم & للنصوص دايماً.",
+    "en": "& treats Null as empty; + can return Null.",
+    "kind": "def",
+    "topic": "التعبيرات والدوال",
+    "lesson": "a5"
+   },
+   {
+    "ar": "العمليات الحسابية: + و- و* و/ ، والقوسين بيحددوا الأولوية: ([Price]-[Cost])*[Qty].",
+    "en": "Arithmetic with parentheses for order.",
+    "kind": "step",
+    "topic": "التعبيرات والدوال",
+    "lesson": "a5"
+   },
+   {
+    "ar": "القسمة الصحيحة بـ \\ والباقي بـ Mod: 7 Mod 2 = 1.",
+    "en": "\\ is integer division, Mod is the remainder.",
+    "kind": "step",
+    "topic": "التعبيرات والدوال",
+    "lesson": "a5"
+   },
+   {
+    "ar": "IIf(شرط; قيمة لو صح; قيمة لو غلط) هو الشرط في تعبير واحد.",
+    "en": "IIf(condition; true value; false value).",
+    "kind": "step",
+    "topic": "التعبيرات والدوال",
+    "lesson": "a5"
+   },
+   {
+    "ar": "تقدير الدرجة: IIf([Grade]>=50;\"ناجح\";\"راسب\").",
+    "en": "IIf([Grade]>=50;\"Pass\";\"Fail\").",
+    "kind": "example",
+    "topic": "التعبيرات والدوال",
+    "lesson": "a5"
+   },
+   {
+    "ar": "IIf ممكن يتداخل: IIf([Grade]>=85;\"ممتاز\";IIf([Grade]>=50;\"ناجح\";\"راسب\")).",
+    "en": "Nested IIf for three bands.",
+    "kind": "step",
+    "topic": "التعبيرات والدوال",
+    "lesson": "a5"
+   },
+   {
+    "ar": "Nz([Field];0) بتحول Null لصفر، ومهمة في الجمع لأن Null بيفسد النتيجة.",
+    "en": "Nz([Field];0) turns Null into 0.",
+    "kind": "step",
+    "topic": "التعبيرات والدوال",
+    "lesson": "a5"
+   },
+   {
+    "ar": "Nz على نص: Nz([Notes];\"لا يوجد\") عشان الخانة الفاضية تظهر بكلام مفهوم.",
+    "en": "Nz on text gives a readable default.",
+    "kind": "step",
+    "topic": "التعبيرات والدوال",
+    "lesson": "a5"
+   },
+   {
+    "ar": "IsNull([Field]) بترجع True لو الحقل فاضي، وبتستخدم في IIf.",
+    "en": "IsNull() tests for an empty field.",
+    "kind": "step",
+    "topic": "التعبيرات والدوال",
+    "lesson": "a5"
+   },
+   {
+    "ar": "Date() تاريخ النهاردة من غير وقت، وNow() التاريخ مع الوقت.",
+    "en": "Date() is today; Now() includes the time.",
+    "kind": "step",
+    "topic": "التعبيرات والدوال",
+    "lesson": "a5"
+   },
+   {
+    "ar": "Year([Date]) وMonth([Date]) وDay([Date]) بيرجعوا أجزاء التاريخ كأرقام.",
+    "en": "Year, Month, Day return the parts.",
+    "kind": "step",
+    "topic": "التعبيرات والدوال",
+    "lesson": "a5"
+   },
+   {
+    "ar": "MonthName(Month([Date])) بيرجع اسم الشهر بالعربي أو الإنجليزي حسب إعدادات النظام.",
+    "en": "MonthName(Month([Date])) gives the month name.",
+    "kind": "step",
+    "topic": "التعبيرات والدوال",
+    "lesson": "a5"
+   },
+   {
+    "ar": "WeekdayName(Weekday([Date])) بيرجع اسم اليوم.",
+    "en": "WeekdayName(Weekday([Date])).",
+    "kind": "step",
+    "topic": "التعبيرات والدوال",
+    "lesson": "a5"
+   },
+   {
+    "ar": "DateAdd(\"d\";30;[Date]) بيضيف 30 يوم، و\"m\" بيضيف شهور، و\"yyyy\" سنين.",
+    "en": "DateAdd(\"d\";30;[Date]) adds days.",
+    "kind": "step",
+    "topic": "التعبيرات والدوال",
+    "lesson": "a5"
+   },
+   {
+    "ar": "DateDiff(\"d\";[Start];[End]) بيرجع الفرق بالأيام، و\"yyyy\" بيرجع السنوات.",
+    "en": "DateDiff(\"d\";[Start];[End]).",
+    "kind": "step",
+    "topic": "التعبيرات والدوال",
+    "lesson": "a5"
+   },
+   {
+    "ar": "العمر: DateDiff(\"yyyy\";[BirthDate];Date()).",
+    "en": "Age: DateDiff(\"yyyy\";[BirthDate];Date()).",
+    "kind": "step",
+    "topic": "التعبيرات والدوال",
+    "lesson": "a5"
+   },
+   {
+    "ar": "DateSerial(2026;5;12) بتبني تاريخ من أرقام، مفيدة لو السنة والشهر في حقول منفصلة.",
+    "en": "DateSerial builds a date from parts.",
+    "kind": "step",
+    "topic": "التعبيرات والدوال",
+    "lesson": "a5"
+   },
+   {
+    "ar": "Format([Date];\"yyyy-mm-dd\") بيرتب صح، وFormat([Date];\"dd/mm/yyyy\") للعرض.",
+    "en": "Format sets how a value displays.",
+    "kind": "step",
+    "topic": "التعبيرات والدوال",
+    "lesson": "a5"
+   },
+   {
+    "ar": "في Format، الدقايق بـ nn مش mm، لأن mm معناها الشهر: \"hh:nn\".",
+    "en": "In Format, minutes are nn; mm is the month.",
+    "kind": "def",
+    "topic": "التعبيرات والدوال",
+    "lesson": "a5"
+   },
+   {
+    "ar": "تنسيق الفلوس: Format([Amount];\"Currency\") أو \"#,##0.00\".",
+    "en": "Format([Amount];\"Currency\").",
+    "kind": "step",
+    "topic": "التعبيرات والدوال",
+    "lesson": "a5"
+   },
+   {
+    "ar": "تنسيق النسبة: Format([Rate];\"Percent\") وبيظهر 0.15 كـ 15%.",
+    "en": "Format([Rate];\"Percent\").",
+    "kind": "step",
+    "topic": "التعبيرات والدوال",
+    "lesson": "a5"
+   },
+   {
+    "ar": "Left([Name];3) أول تلات حروف، وRight([Name];2) آخر حرفين.",
+    "en": "Left and Right take characters from each end.",
+    "kind": "step",
+    "topic": "التعبيرات والدوال",
+    "lesson": "a5"
+   },
+   {
+    "ar": "Mid([Code];3;2) بياخد حرفين بداية من الحرف التالت.",
+    "en": "Mid([Code];3;2) starts at the third character.",
+    "kind": "step",
+    "topic": "التعبيرات والدوال",
+    "lesson": "a5"
+   },
+   {
+    "ar": "Len([Name]) عدد الحروف، وبيتستخدم للتحقق من طول الكود.",
+    "en": "Len([Name]) counts characters.",
+    "kind": "step",
+    "topic": "التعبيرات والدوال",
+    "lesson": "a5"
+   },
+   {
+    "ar": "InStr([Name];\" \") مكان أول مسافة، ومفيدة لو عايز تفصل الاسم الأول.",
+    "en": "InStr finds the position of a character.",
+    "kind": "step",
+    "topic": "التعبيرات والدوال",
+    "lesson": "a5"
+   },
+   {
+    "ar": "الاسم الأول: Left([FullName];InStr([FullName];\" \")-1).",
+    "en": "First name: Left([FullName];InStr([FullName];\" \")-1).",
+    "kind": "step",
+    "topic": "التعبيرات والدوال",
+    "lesson": "a5"
+   },
+   {
+    "ar": "Trim([Name]) بيشيل المسافات الزيادة من الأول والآخر.",
+    "en": "Trim removes outer spaces.",
+    "kind": "step",
+    "topic": "التعبيرات والدوال",
+    "lesson": "a5"
+   },
+   {
+    "ar": "UCase([Code]) بيحول لحروف كبيرة، وLCase لحروف صغيرة.",
+    "en": "UCase and LCase change case.",
+    "kind": "step",
+    "topic": "التعبيرات والدوال",
+    "lesson": "a5"
+   },
+   {
+    "ar": "Replace([Phone];\" \";\"\") بيشيل المسافات من رقم التليفون.",
+    "en": "Replace removes spaces from a number.",
+    "kind": "step",
+    "topic": "التعبيرات والدوال",
+    "lesson": "a5"
+   },
+   {
+    "ar": "Val(\"12abc\") بترجع 12، لأنها بتقرا الرقم من أول النص.",
+    "en": "Val reads the number at the start of text.",
+    "kind": "step",
+    "topic": "التعبيرات والدوال",
+    "lesson": "a5"
+   },
+   {
+    "ar": "CStr بيحول لرقم لنص، وCDate لنص لتاريخ، وCLng لرقم صحيح طويل.",
+    "en": "CStr, CDate, CLng convert types.",
+    "kind": "step",
+    "topic": "التعبيرات والدوال",
+    "lesson": "a5"
+   },
+   {
+    "ar": "Round([Price];2) بيدور لعدد المنازل المطلوب، وInt() بيقص الكسر لتحت.",
+    "en": "Round and Int for rounding.",
+    "kind": "step",
+    "topic": "التعبيرات والدوال",
+    "lesson": "a5"
+   },
+   {
+    "ar": "Abs() القيمة المطلقة، وSgn() بتقول الإشارة (سالب أو موجب).",
+    "en": "Abs and Sgn.",
+    "kind": "step",
+    "topic": "التعبيرات والدوال",
+    "lesson": "a5"
+   },
+   {
+    "ar": "DLookup(\"FieldName\";\"TableName\";\"ID=5\") بيجيب قيمة واحدة من جدول تاني.",
+    "en": "DLookup returns one value from another table.",
+    "kind": "step",
+    "topic": "التعبيرات والدوال",
+    "lesson": "a5"
+   },
+   {
+    "ar": "DCount(\"*\";\"Attendance\";\"StudentID=5\") بيعد السجلات المطابقة.",
+    "en": "DCount counts matching records.",
+    "kind": "step",
+    "topic": "التعبيرات والدوال",
+    "lesson": "a5"
+   },
+   {
+    "ar": "DSum(\"Amount\";\"Payments\";\"StudentID=5\") بيجمع من جدول تاني.",
+    "en": "DSum sums from another table.",
+    "kind": "step",
+    "topic": "التعبيرات والدوال",
+    "lesson": "a5"
+   },
+   {
+    "ar": "دوال D بطيئة في الجداول الكبيرة؛ لو بتكررها كتير، استخدم استعلام مجمّع بدلها.",
+    "en": "D functions are slow on big tables; use a grouped query.",
+    "kind": "step",
+    "topic": "التعبيرات والدوال",
+    "lesson": "a5"
+   },
+   {
+    "ar": "الشرط المنطقي: And وOr وNot، وبينهم أقواس عشان الأولوية تبقى واضحة.",
+    "en": "And, Or, Not with parentheses.",
+    "kind": "step",
+    "topic": "التعبيرات والدوال",
+    "lesson": "a5"
+   },
+   {
+    "ar": "المقارنة بترجع True أو False، وبتستخدم جوّا IIf أو في الفلترة.",
+    "en": "Comparisons return True or False.",
+    "kind": "step",
+    "topic": "التعبيرات والدوال",
+    "lesson": "a5"
+   },
+   {
+    "ar": "عشان تكتب علامة تنصيص جوّا نص: كررها \"\" أو استخدم Chr(34).",
+    "en": "Use \"\" or Chr(34) for a quote inside text.",
+    "kind": "step",
+    "topic": "التعبيرات والدوال",
+    "lesson": "a5"
+   },
+   {
+    "ar": "اسم حقل فيه مسافة بيتكتب بين أقواس مربعة: [First Name].",
+    "en": "Names with spaces go in square brackets.",
+    "kind": "step",
+    "topic": "التعبيرات والدوال",
+    "lesson": "a5"
+   },
+   {
+    "ar": "حقل من جدول تاني في تعبير: [TableName]![FieldName].",
+    "en": "Reference another table's field.",
+    "kind": "step",
+    "topic": "التعبيرات والدوال",
+    "lesson": "a5"
+   },
+   {
+    "ar": "في نموذج، قيمة مربوطة بحقل تاني: =[Price]*[Qty] في Control Source.",
+    "en": "A calculated control: =[Price]*[Qty].",
+    "kind": "step",
+    "topic": "التعبيرات والدوال",
+    "lesson": "a5",
+    "path": "Form Design > Control Source"
+   },
+   {
+    "ar": "في تذييل تقرير، الإجمالي: =Sum([Amount])، والعدد: =Count(*).",
+    "en": "In a report footer: =Sum([Amount]).",
+    "kind": "step",
+    "topic": "التعبيرات والدوال",
+    "lesson": "a5",
+    "path": "Report Design > Control Source"
+   },
+   {
+    "ar": "الإجمالي مع Null: =Sum(Nz([Amount];0)) عشان الصفوف الفاضية ماتفسدش الناتج.",
+    "en": "=Sum(Nz([Amount];0)) ignores empty rows.",
+    "kind": "step",
+    "topic": "التعبيرات والدوال",
+    "lesson": "a5"
+   },
+   {
+    "ar": "النسبة من الإجمالي: =[Amount]/Sum([Amount])، وبعدها Format = Percent.",
+    "en": "Share of total: =[Amount]/Sum([Amount]).",
+    "kind": "step",
+    "topic": "التعبيرات والدوال",
+    "lesson": "a5",
+    "path": "Report Design > Format > Percent"
+   },
+   {
+    "ar": "RunningSum في تقرير بيجمع تراكمي من أول الصفحة لحد السطر الحالي.",
+    "en": "RunningSum adds a running total.",
+    "kind": "step",
+    "topic": "التعبيرات والدوال",
+    "lesson": "a5",
+    "path": "Text box > Property Sheet > Running Sum"
+   },
+   {
+    "ar": "لو التعبير بيرجع #Error، فيه اسم حقل غلط أو قسمة على صفر؛ قسم على IIf([Qty]=0;0;[Qty]).",
+    "en": "#Error means a bad name or a divide by zero.",
+    "kind": "step",
+    "topic": "التعبيرات والدوال",
+    "lesson": "a5"
+   },
+   {
+    "ar": "لو التعبير بيرجع #Name?، غالباً حقل أو دالة مكتوبة غلط في Control Source.",
+    "en": "#Name? means a misspelt field or function.",
+    "kind": "step",
+    "topic": "التعبيرات والدوال",
+    "lesson": "a5"
+   },
+   {
+    "ar": "لو التعبير بيرجع #### فالمساحة صغيرة مش التعبير غلط؛ كبّر عرض المربع.",
+    "en": "#### means the control is too narrow.",
+    "kind": "step",
+    "topic": "التعبيرات والدوال",
+    "lesson": "a5"
+   },
+   {
+    "ar": "قبل ما تستخدم تعبير في تقرير، جرّبه في استعلام وشوف أول النتايج.",
+    "en": "Test an expression in a query first.",
+    "kind": "step",
+    "topic": "التعبيرات والدوال",
+    "lesson": "a5"
+   },
+   {
+    "ar": "التعبير في الاستعلام بيتحسب وقت التشغيل، فمابيتخزنش ومابيتحدثش لوحده في الجدول.",
+    "en": "A query expression is computed at run time.",
+    "kind": "step",
+    "topic": "التعبيرات والدوال",
+    "lesson": "a5"
+   },
+   {
+    "ar": "لو عايز القيمة تتخزن، حقل Calculated في الجدول، ولو عايزها تتحسب دلوقتي، استعلام.",
+    "en": "Stored: calculated field. Live: query expression.",
+    "kind": "step",
+    "topic": "التعبيرات والدوال",
+    "lesson": "a5"
+   },
+   {
+    "ar": "تعبير بيجمع نص وتاريخ: \"تم التسجيل في \" & Format([Date];\"dd/mm/yyyy\").",
+    "en": "Text with a formatted date.",
+    "kind": "step",
+    "topic": "التعبيرات والدوال",
+    "lesson": "a5"
+   },
+   {
+    "ar": "عشان تحول رقم لكلام: IIf([Paid]=True;\"مدفوع\";\"غير مدفوع\").",
+    "en": "Turn a Yes/No into words.",
+    "kind": "step",
+    "topic": "التعبيرات والدوال",
+    "lesson": "a5"
+   },
+   {
+    "ar": "حساب الخصم: [Price]*(1-[Discount])، وخلي Discount نسبة 0.1 مش 10.",
+    "en": "Discount: [Price]*(1-[Discount]).",
+    "kind": "step",
+    "topic": "التعبيرات والدوال",
+    "lesson": "a5"
+   },
+   {
+    "ar": "حساب الضريبة: [Price]*1.14 لو الضريبة 14%.",
+    "en": "Tax: [Price]*1.14.",
+    "kind": "step",
+    "topic": "التعبيرات والدوال",
+    "lesson": "a5"
+   },
+   {
+    "ar": "خلي أسماء التعبيرات واضحة ومن غير مسافات: TotalAmount مش Total Amount.",
+    "en": "Name expressions without spaces.",
+    "kind": "step",
+    "topic": "التعبيرات والدوال",
+    "lesson": "a5"
+   }
+  ],
+  "action_queries": [
+   {
+    "ar": "استعلام العمل بيغيّر البيانات: Make Table وAppend وUpdate وDelete، وكلهم بيعدّلوا مش بس بيعرضوا.",
+    "en": "Action queries change data: Make Table, Append, Update, Delete.",
+    "kind": "def",
+    "topic": "استعلامات العمل والتجميع",
+    "lesson": "a5"
+   },
+   {
+    "ar": "قبل أي استعلام عمل: خد نسخة احتياطية من القاعدة، لأن مفيش Undo بعد التشغيل.",
+    "en": "Back up first; there is no Undo after running.",
+    "kind": "step",
+    "topic": "استعلامات العمل والتجميع",
+    "lesson": "a5",
+    "path": "File > Save As > Back Up Database"
+   },
+   {
+    "ar": "عشان تعمل استعلام حذف: Create > Query Design، ضيف الجدول، Design > Delete.",
+    "en": "Design > Delete makes a delete query.",
+    "kind": "step",
+    "topic": "استعلامات العمل والتجميع",
+    "lesson": "a5",
+    "path": "Query Design > Design > Delete"
+   },
+   {
+    "ar": "في استعلام الحذف، صف Criteria بيحدد اللي هيتمسح، وصف Delete بيقول من أنهي جدول.",
+    "en": "Criteria picks the rows; the Delete row picks the table.",
+    "kind": "step",
+    "topic": "استعلامات العمل والتجميع",
+    "lesson": "a5"
+   },
+   {
+    "ar": "قبل تنفيذ الحذف، بدّل لـ Datasheet View وشوف الصفوف اللي هتتمسح بالظبط.",
+    "en": "Switch to Datasheet View to preview the rows.",
+    "kind": "step",
+    "topic": "استعلامات العمل والتجميع",
+    "lesson": "a5",
+    "path": "Home > View > Datasheet View"
+   },
+   {
+    "ar": "لو استعلام الحذف بيربط جدولين، حدد * من الجدول اللي عايز تحذف منه بس، وإلا النتيجة تبقى غلط.",
+    "en": "With a join, delete from one table's * only.",
+    "kind": "step",
+    "topic": "استعلامات العمل والتجميع",
+    "lesson": "a5"
+   },
+   {
+    "ar": "عشان تعمل استعلام تحديث: Design > Update، وبيظهر صف Update To.",
+    "en": "Design > Update adds the Update To row.",
+    "kind": "step",
+    "topic": "استعلامات العمل والتجميع",
+    "lesson": "a5",
+    "path": "Query Design > Design > Update"
+   },
+   {
+    "ar": "زيادة الأسعار 10%: في Update To اكتب [Price]*1.1، وفي Criteria حدد الصفوف اللي تتغير.",
+    "en": "Update To [Price]*1.1 with a criteria row.",
+    "kind": "example",
+    "topic": "استعلامات العمل والتجميع",
+    "lesson": "a5"
+   },
+   {
+    "ar": "لو نسيت تحط Criteria في استعلام تحديث، كل السجلات بتتغير — وده أشهر غلط في أكسس.",
+    "en": "A missing criteria row updates every record.",
+    "kind": "step",
+    "topic": "استعلامات العمل والتجميع",
+    "lesson": "a5"
+   },
+   {
+    "ar": "عشان تعمل استعلام إضافة: Design > Append، وبيظهر صف Append To لربط الحقول.",
+    "en": "Design > Append maps the fields.",
+    "kind": "step",
+    "topic": "استعلامات العمل والتجميع",
+    "lesson": "a5",
+    "path": "Query Design > Design > Append"
+   },
+   {
+    "ar": "في Append، كل حقل لازم يتقابل مع حقل من نفس النوع في الجدول الهدف، وإلا الصف بيفشل.",
+    "en": "Append needs matching field types.",
+    "kind": "step",
+    "topic": "استعلامات العمل والتجميع",
+    "lesson": "a5"
+   },
+   {
+    "ar": "عشان تعمل جدول جديد من نتيجة: Design > Make Table، وتكتب اسم الجدول الجديد.",
+    "en": "Design > Make Table names the new table.",
+    "kind": "step",
+    "topic": "استعلامات العمل والتجميع",
+    "lesson": "a5",
+    "path": "Query Design > Design > Make Table"
+   },
+   {
+    "ar": "لو الجدول الهدف موجود، Make Table بيسألك تأكيد المسح قبل الإنشاء.",
+    "en": "Make Table asks before overwriting.",
+    "kind": "step",
+    "topic": "استعلامات العمل والتجميع",
+    "lesson": "a5"
+   },
+   {
+    "ar": "لما تشغّل استعلام عمل، Access بيقولك عدد الصفوف اللي هتتأثر؛ اقرا الرقم قبل ما تضغط Yes.",
+    "en": "Read the affected row count before confirming.",
+    "kind": "step",
+    "topic": "استعلامات العمل والتجميع",
+    "lesson": "a5"
+   },
+   {
+    "ar": "استعلام CrossTab بيعرض البيانات في جدول: صفوف وأعمدة وقيمة متجمعة.",
+    "en": "A crosstab shows rows, columns and a value.",
+    "kind": "step",
+    "topic": "استعلامات العمل والتجميع",
+    "lesson": "a5",
+    "path": "Query Design > Design > Crosstab"
+   },
+   {
+    "ar": "في CrossTab: Row Heading للصفوف، وColumn Heading للأعمدة، وValue للرقم المتجمع.",
+    "en": "Row Heading, Column Heading, Value.",
+    "kind": "step",
+    "topic": "استعلامات العمل والتجميع",
+    "lesson": "a5"
+   },
+   {
+    "ar": "مثال كروس تاب: الطلاب في الصفوف، والشهور في الأعمدة، وعدد أيام الحضور في القيمة.",
+    "en": "Students by month with attendance counts.",
+    "kind": "step",
+    "topic": "استعلامات العمل والتجميع",
+    "lesson": "a5"
+   },
+   {
+    "ar": "القيمة في CrossTab بتتحدد من صف Total: Count أو Sum أو Avg.",
+    "en": "The Total row sets Count, Sum or Avg.",
+    "kind": "step",
+    "topic": "استعلامات العمل والتجميع",
+    "lesson": "a5"
+   },
+   {
+    "ar": "لو الأعمدة كتير، CrossTab بيبقى عريض؛ حدد Top Values أو فلتر الفترة قبل التشغيل.",
+    "en": "Limit the columns with a filter or Top Values.",
+    "kind": "step",
+    "topic": "استعلامات العمل والتجميع",
+    "lesson": "a5"
+   },
+   {
+    "ar": "عشان تجمع نص واحد من كذا صف، استخدم CrossTab أو تقرير مجمّع، مش Sum.",
+    "en": "Use a crosstab or grouped report, not Sum.",
+    "kind": "step",
+    "topic": "استعلامات العمل والتجميع",
+    "lesson": "a5"
+   },
+   {
+    "ar": "استعلام Union بيدمج نتايج استعلامين، وبيتكتب في SQL View بس.",
+    "en": "Union queries are written in SQL View.",
+    "kind": "step",
+    "topic": "استعلامات العمل والتجميع",
+    "lesson": "a5",
+    "path": "Home > View > SQL View"
+   },
+   {
+    "ar": "شرط Union: نفس عدد الأعمدة ونفس الأنواع وبنفس الترتيب في الاستعلامين.",
+    "en": "Union needs the same columns in the same order.",
+    "kind": "step",
+    "topic": "استعلامات العمل والتجميع",
+    "lesson": "a5"
+   },
+   {
+    "ar": "Union بيشيل الصفوف المكررة، وUnion All بيحتفظ بيها.",
+    "en": "Union removes duplicates; Union All keeps them.",
+    "kind": "step",
+    "topic": "استعلامات العمل والتجميع",
+    "lesson": "a5"
+   },
+   {
+    "ar": "في SQL، اسم الجدول أو الحقل اللي فيه مسافة بيتكتب بين أقواس مربعة [First Name].",
+    "en": "Bracket names with spaces in SQL.",
+    "kind": "step",
+    "topic": "استعلامات العمل والتجميع",
+    "lesson": "a5"
+   },
+   {
+    "ar": "جملة SELECT بتختار الأعمدة، وFROM الجدول، وWHERE الشرط، وORDER BY الترتيب.",
+    "en": "SELECT, FROM, WHERE, ORDER BY.",
+    "kind": "step",
+    "topic": "استعلامات العمل والتجميع",
+    "lesson": "a5"
+   },
+   {
+    "ar": "GROUP BY بيجمع، وHAVING بيحط شرط على المجموع، وWHERE على الصفوف قبل التجميع.",
+    "en": "WHERE filters rows; HAVING filters groups.",
+    "kind": "step",
+    "topic": "استعلامات العمل والتجميع",
+    "lesson": "a5"
+   },
+   {
+    "ar": "استعلام Totals في التصميم بيترجم لـ GROUP BY في SQL، فتقدر تشوف الاتنين وتتعلم منهم.",
+    "en": "The Totals row is a GROUP BY underneath.",
+    "kind": "step",
+    "topic": "استعلامات العمل والتجميع",
+    "lesson": "a5"
+   },
+   {
+    "ar": "استعلام Pass-through بيبعت الكود لسيرفر SQL Server مباشرة، وبيحتاج اتصال ODBC.",
+    "en": "Pass-through queries run on the server via ODBC.",
+    "kind": "step",
+    "topic": "استعلامات العمل والتجميع",
+    "lesson": "a5"
+   },
+   {
+    "ar": "Data Definition Query بيعمل جدول أو يعدل حقول بكود SQL، وبيتستخدم نادراً في الشغل اليومي.",
+    "en": "Data definition queries create or alter tables.",
+    "kind": "step",
+    "topic": "استعلامات العمل والتجميع",
+    "lesson": "a5"
+   },
+   {
+    "ar": "قبل تشغيل استعلام عمل في قاعدة فيها بيانات حقيقية، جرّبه على نسخة من القاعدة.",
+    "en": "Test action queries on a copy first.",
+    "kind": "step",
+    "topic": "استعلامات العمل والتجميع",
+    "lesson": "a5"
+   },
+   {
+    "ar": "لو استعلام الحذف مامسحش حاجة، شوف الشرط: ممكن يكون تاريخ أو نص مش مطابق للشكل.",
+    "en": "If a delete removes nothing, check the criteria format.",
+    "kind": "step",
+    "topic": "استعلامات العمل والتجميع",
+    "lesson": "a5"
+   },
+   {
+    "ar": "بعد استعلام تحديث كبير، اعمل Compact and Repair لأن الملف بيكبر بالحذف والتعديل.",
+    "en": "Compact after big updates and deletes.",
+    "kind": "step",
+    "topic": "استعلامات العمل والتجميع",
+    "lesson": "a5",
+    "path": "File > Info > Compact & Repair Database"
+   },
+   {
+    "ar": "عشان تعمل زر بيشغل استعلام عمل، استخدم Command Button Wizard > Miscellaneous > Run Query.",
+    "en": "A button can run an action query.",
+    "kind": "step",
+    "topic": "استعلامات العمل والتجميع",
+    "lesson": "a5",
+    "path": "Form Design > Command Button > Run Query"
+   },
+   {
+    "ar": "لو عايز المستخدم مايشغّلش الاستعلام بالغلط، خلي الواجهة هي اللي تشغله، وشيله من لوحة التنقل بالاسم (ابدأ بـ usys أو خفيه).",
+    "en": "Run action queries from a form, not the Navigation Pane.",
+    "kind": "step",
+    "topic": "استعلامات العمل والتجميع",
+    "lesson": "a5"
+   },
+   {
+    "ar": "قبل التحديث الجماعي، اعمل استعلام Select بنفس الشروط وعدّ الصفوف، وبعدها حوّله لـ Update.",
+    "en": "Count the rows with a select query first.",
+    "kind": "step",
+    "topic": "استعلامات العمل والتجميع",
+    "lesson": "a5"
+   },
+   {
+    "ar": "لو محتاج ترجع البيانات بعد تحديث غلط، مفيش Undo؛ النسخة الاحتياطية هي الحل الوحيد.",
+    "en": "Only the backup can undo an action query.",
+    "kind": "step",
+    "topic": "استعلامات العمل والتجميع",
+    "lesson": "a5"
+   },
+   {
+    "ar": "استعلام إضافة بيضيف لجدول موجود، ومابيغيّرش السجلات القديمة.",
+    "en": "Append adds rows and leaves existing ones.",
+    "kind": "step",
+    "topic": "استعلامات العمل والتجميع",
+    "lesson": "a5"
+   },
+   {
+    "ar": "لو الجدول الهدف فيه مفتاح أساسي، الصفوف المكررة بترفض، وده بيحميك من التكرار.",
+    "en": "A primary key rejects duplicate appends.",
+    "kind": "step",
+    "topic": "استعلامات العمل والتجميع",
+    "lesson": "a5"
+   },
+   {
+    "ar": "استعلام Make Table بياخد وقت في الجداول الكبيرة، وبيحجز مساحة جديدة في الملف.",
+    "en": "Make Table takes time and space on big data.",
+    "kind": "step",
+    "topic": "استعلامات العمل والتجميع",
+    "lesson": "a5"
+   },
+   {
+    "ar": "عشان تشوف عدد الصفوف قبل وبعد: Home > Records > Totals في ورقة البيانات.",
+    "en": "Totals row shows the count.",
+    "kind": "step",
+    "topic": "استعلامات العمل والتجميع",
+    "lesson": "a5",
+    "path": "Datasheet > Home > Records > Totals"
+   },
+   {
+    "ar": "لو الاستعلام بطيء، شوف الشروط: الدوال على الحقل (زي Year([Date])) بتمنع استخدام الفهرس.",
+    "en": "Functions on a field can stop the index being used.",
+    "kind": "step",
+    "topic": "استعلامات العمل والتجميع",
+    "lesson": "a5"
+   },
+   {
+    "ar": "بدل Year([Date])=2026، استخدم Between #1/1/2026# And #31/12/2026# عشان الفهرس يشتغل.",
+    "en": "A range lets the index work.",
+    "kind": "step",
+    "topic": "استعلامات العمل والتجميع",
+    "lesson": "a5"
+   },
+   {
+    "ar": "عشان تعمل تقرير شهري من بيانات متراكمة: استعلام بفلتر الشهر، والتقرير بيقرأ منه.",
+    "en": "Filter the month in a query, then report on it.",
+    "kind": "step",
+    "topic": "استعلامات العمل والتجميع",
+    "lesson": "a5"
+   },
+   {
+    "ar": "لو استعلام Union بيرفض التشغيل، اتأكد إن عدد الأعمدة متساوي وإن مفيش ORDER BY جوّا أحد الطرفين.",
+    "en": "Union errors usually mean a column mismatch.",
+    "kind": "step",
+    "topic": "استعلامات العمل والتجميع",
+    "lesson": "a5"
+   },
+   {
+    "ar": "بعد ما تخلص، احفظ استعلامات العمل بأسماء واضحة زي qryDeleteOldAttendance.",
+    "en": "Name action queries clearly.",
+    "kind": "step",
+    "topic": "استعلامات العمل والتجميع",
+    "lesson": "a5",
+    "path": "Ctrl+S"
+   }
+  ],
+  "forms": [
+   {
+    "ar": "أسرع نموذج: اختار الجدول في لوحة التنقل > Create > Form، وبيفتح نموذج جاهز بحقوله كلها.",
+    "en": "Select the table, then Create > Form.",
+    "kind": "step",
+    "topic": "النماذج",
+    "lesson": "a6",
+    "path": "Create > Form"
+   },
+   {
+    "ar": "Form Wizard بيسألك عن الحقول والتخطيط والاسم: Create > Form Wizard.",
+    "en": "Create > Form Wizard asks for fields and layout.",
+    "kind": "step",
+    "topic": "النماذج",
+    "lesson": "a6",
+    "path": "Create > Form Wizard"
+   },
+   {
+    "ar": "Blank Form بيفتح نموذج فاضي وانت تسحب الحقول من Field List.",
+    "en": "Create > Blank Form starts empty.",
+    "kind": "step",
+    "topic": "النماذج",
+    "lesson": "a6",
+    "path": "Create > Blank Form"
+   },
+   {
+    "ar": "Form Design بيديك شاشة تصميم كاملة من غير معالج، للمحترفين.",
+    "en": "Create > Form Design is the empty designer.",
+    "kind": "step",
+    "topic": "النماذج",
+    "lesson": "a6",
+    "path": "Create > Form Design"
+   },
+   {
+    "ar": "Multiple Items بيعرض كل السجلات في نفس الشاشة، زي ورقة بيانات بس بتصميم.",
+    "en": "Create > Multiple Items shows every record.",
+    "kind": "step",
+    "topic": "النماذج",
+    "lesson": "a6",
+    "path": "Create > Multiple Items"
+   },
+   {
+    "ar": "Split Form بيعرض نموذج فوق وورقة بيانات تحت، وبتتنقل من أي واحد فيهم.",
+    "en": "Create > Split Form shows both views.",
+    "kind": "step",
+    "topic": "النماذج",
+    "lesson": "a6",
+    "path": "Create > Split Form"
+   },
+   {
+    "ar": "Navigation Form بيعمل تبويبات للتنقل بين نماذج تانية، زي قائمة رئيسية.",
+    "en": "Create > Navigation Form builds a menu.",
+    "kind": "step",
+    "topic": "النماذج",
+    "lesson": "a6",
+    "path": "Create > Navigation Form"
+   },
+   {
+    "ar": "النموذج بيقرأ بياناته من Record Source، وده ممكن يكون جدول أو استعلام.",
+    "en": "Record Source is a table or a query.",
+    "kind": "step",
+    "topic": "النماذج",
+    "lesson": "a6",
+    "path": "Form Design > Property Sheet > Data > Record Source"
+   },
+   {
+    "ar": "لو النموذج مش بيوريك سجلات، أول حاجة تتأكد منها Record Source فاضي ولا لأ.",
+    "en": "An empty form is usually an empty Record Source.",
+    "kind": "step",
+    "topic": "النماذج",
+    "lesson": "a6"
+   },
+   {
+    "ar": "عشان تضيف حقل موجود في المصدر: Design > Add Existing Fields، وبعدها اسحبه على النموذج.",
+    "en": "Design > Add Existing Fields.",
+    "kind": "step",
+    "topic": "النماذج",
+    "lesson": "a6",
+    "path": "Form Design > Design > Add Existing Fields"
+   },
+   {
+    "ar": "Add Existing Fields بيشتغل لو Record Source متحدد، وإلا القائمة بتبقى فاضية.",
+    "en": "The field list needs a Record Source.",
+    "kind": "step",
+    "topic": "النماذج",
+    "lesson": "a6"
+   },
+   {
+    "ar": "عشان تضيف كنترول جديد: Design tab > أدوات زي Text Box وCombo Box وCheck Box وButton.",
+    "en": "Design tab adds controls.",
+    "kind": "step",
+    "topic": "النماذج",
+    "lesson": "a6",
+    "path": "Form Design > Design > Controls"
+   },
+   {
+    "ar": "زر Use Control Wizards بيخلي المعالج يظهر لما تضيف كنترول، ولو مقفول بتحطه يدوي.",
+    "en": "Use Control Wizards toggles the wizard.",
+    "kind": "step",
+    "topic": "النماذج",
+    "lesson": "a6",
+    "path": "Form Design > Design > Use Control Wizards"
+   },
+   {
+    "ar": "الكنترول المربوط (Bound) ليه Control Source بحقل، وغير المربوط (Unbound) بيستخدم للحساب أو البحث.",
+    "en": "Bound controls read a field; unbound ones compute or search.",
+    "kind": "def",
+    "topic": "النماذج",
+    "lesson": "a6"
+   },
+   {
+    "ar": "عشان تربط كنترول بحقل: Property Sheet > Data > Control Source، وبعدها اختار الحقل.",
+    "en": "Control Source binds a control.",
+    "kind": "step",
+    "topic": "النماذج",
+    "lesson": "a6",
+    "path": "Control > Property Sheet > Control Source"
+   },
+   {
+    "ar": "الليبل (Label) نص ثابت، ومابيرتبطش بحقل، وبيتستخدم لعناوين الحقول.",
+    "en": "A label is static text.",
+    "kind": "step",
+    "topic": "النماذج",
+    "lesson": "a6"
+   },
+   {
+    "ar": "عشان تغير الليبل المربوط بحقل: اكتب فيه مباشرة، لكن ده بيغير العنوان بس مش اسم الحقل.",
+    "en": "Editing the label changes only the caption.",
+    "kind": "step",
+    "topic": "النماذج",
+    "lesson": "a6"
+   },
+   {
+    "ar": "عشان تحسب في النموذج: كنترول غير مربوط وControl Source زي =[Price]*[Qty].",
+    "en": "A calculated control: =[Price]*[Qty].",
+    "kind": "step",
+    "topic": "النماذج",
+    "lesson": "a6",
+    "path": "Control > Control Source"
+   },
+   {
+    "ar": "عشان تجمع في التذييل: Form Footer > كنترول بـ =Sum([Amount])، وبتحتاج تظهر التذييل من Design > Form Header/Footer.",
+    "en": "=Sum([Amount]) in the form footer.",
+    "kind": "step",
+    "topic": "النماذج",
+    "lesson": "a6",
+    "path": "Design > Form Header/Footer"
+   },
+   {
+    "ar": "التبويبات: Form Design > Design > Tab Control، وكل صفحة فيها كنترولاتها.",
+    "en": "A Tab Control groups controls in pages.",
+    "kind": "step",
+    "topic": "النماذج",
+    "lesson": "a6",
+    "path": "Design > Tab Control"
+   },
+   {
+    "ar": "عشان تشيل صفحة تبويب: كليك يمين على التبويب > Delete Page، وبيمسح كنترولاتها معاها.",
+    "en": "Delete Page removes its controls too.",
+    "kind": "step",
+    "topic": "النماذج",
+    "lesson": "a6",
+    "path": "Tab Control > right-click > Delete Page"
+   },
+   {
+    "ar": "Combo Box بتخلي المستخدم يختار من قائمة، وRow Source بيحدد مصدر القائمة.",
+    "en": "A combo box picks from a list.",
+    "kind": "step",
+    "topic": "النماذج",
+    "lesson": "a6",
+    "path": "Combo Box > Property Sheet > Row Source"
+   },
+   {
+    "ar": "Row Source Type بيحدد نوع المصدر: Table/Query أو Value List أو Field List.",
+    "en": "Row Source Type: Table/Query, Value List, Field List.",
+    "kind": "step",
+    "topic": "النماذج",
+    "lesson": "a6"
+   },
+   {
+    "ar": "Value List بتكتب فيها القيم بفاصلة منقوطة: \"حاضر\";\"غايب\";\"متأخر\".",
+    "en": "A value list uses semicolons between items.",
+    "kind": "step",
+    "topic": "النماذج",
+    "lesson": "a6"
+   },
+   {
+    "ar": "Bound Column بيحدد أنهي عمود بيتخزن، وColumn Count عدد الأعمدة اللي بتظهر.",
+    "en": "Bound Column and Column Count.",
+    "kind": "step",
+    "topic": "النماذج",
+    "lesson": "a6"
+   },
+   {
+    "ar": "Column Widths بتخفي عمود بكتابة 0 لعرضه: 0cm;3cm بتخفي الأول وتظهر التاني.",
+    "en": "Column Widths 0 hides a column.",
+    "kind": "step",
+    "topic": "النماذج",
+    "lesson": "a6"
+   },
+   {
+    "ar": "Limit To List = Yes بيمنع المستخدم يكتب قيمة مش في القائمة.",
+    "en": "Limit To List = Yes blocks other entries.",
+    "kind": "step",
+    "topic": "النماذج",
+    "lesson": "a6"
+   },
+   {
+    "ar": "List Box زي Combo Box بس بتعرض كل الاختيارات على طول من غير قائمة منسدلة.",
+    "en": "A list box shows every option at once.",
+    "kind": "step",
+    "topic": "النماذج",
+    "lesson": "a6",
+    "path": "Design > List Box"
+   },
+   {
+    "ar": "Check Box مناسب لـ Yes/No، وToggle Button شكل تاني لنفس القيمة.",
+    "en": "Check Box and Toggle Button are Yes/No controls.",
+    "kind": "step",
+    "topic": "النماذج",
+    "lesson": "a6",
+    "path": "Design > Check Box"
+   },
+   {
+    "ar": "Option Group بتحط اختيار واحد من كذا اختيار، زي الحالة: حاضر/غايب/متأخر.",
+    "en": "An option group allows one choice.",
+    "kind": "step",
+    "topic": "النماذج",
+    "lesson": "a6",
+    "path": "Design > Option Group"
+   },
+   {
+    "ar": "Command Button Wizard بيعمل أزرار جاهزة: حفظ، إضافة، حذف، فتح نموذج، تشغيل استعلام.",
+    "en": "The Command Button Wizard writes the action.",
+    "kind": "step",
+    "topic": "النماذج",
+    "lesson": "a6",
+    "path": "Design > Button"
+   },
+   {
+    "ar": "زر إضافة سجل جديد: Command Button > Record Operations > Add New Record.",
+    "en": "Add New Record button.",
+    "kind": "step",
+    "topic": "النماذج",
+    "lesson": "a6",
+    "path": "Design > Button > Record Operations"
+   },
+   {
+    "ar": "زر فتح نموذج تاني: Command Button > Form Operations > Open Form، وبتحدد النموذج.",
+    "en": "Open Form button.",
+    "kind": "step",
+    "topic": "النماذج",
+    "lesson": "a6",
+    "path": "Design > Button > Form Operations"
+   },
+   {
+    "ar": "زر إغلاق: Command Button > Form Operations > Close Form.",
+    "en": "Close Form button.",
+    "kind": "step",
+    "topic": "النماذج",
+    "lesson": "a6",
+    "path": "Design > Button > Form Operations"
+   },
+   {
+    "ar": "لو الكنترولات مش مرتبة، استخدم Arrange tab: Align وSize/Space وTab Order.",
+    "en": "Arrange tab aligns and spaces controls.",
+    "kind": "step",
+    "topic": "النماذج",
+    "lesson": "a6",
+    "path": "Form Design > Arrange"
+   },
+   {
+    "ar": "Tab Order بيحدد ترتيب التنقل بـ Tab بين الحقول، وخليه مطابق لترتيب الإدخال الطبيعي.",
+    "en": "Tab Order sets the Tab sequence.",
+    "kind": "step",
+    "topic": "النماذج",
+    "lesson": "a6",
+    "path": "Arrange > Tab Order"
+   },
+   {
+    "ar": "عشان تحاذي كنترولات: علم عليها كلها > Arrange > Align > Left.",
+    "en": "Align Left lines them up.",
+    "kind": "step",
+    "topic": "النماذج",
+    "lesson": "a6",
+    "path": "Arrange > Align"
+   },
+   {
+    "ar": "Conditional Formatting بيلوّن الحقل حسب قيمته، زي الدرجة الحمرا لو أقل من 50.",
+    "en": "Conditional Formatting colours by value.",
+    "kind": "step",
+    "topic": "النماذج",
+    "lesson": "a6",
+    "path": "Format > Conditional Formatting"
+   },
+   {
+    "ar": "عشان تغير شكل النموذج كله: Design > Themes، وبعدها اختار لون وخط.",
+    "en": "Themes restyle the whole form.",
+    "kind": "step",
+    "topic": "النماذج",
+    "lesson": "a6",
+    "path": "Form Design > Design > Themes"
+   },
+   {
+    "ar": "Default View بيحدد شكل الفتح: Single Form أو Continuous Forms أو Datasheet أو Split Form.",
+    "en": "Default View sets how it opens.",
+    "kind": "step",
+    "topic": "النماذج",
+    "lesson": "a6",
+    "path": "Form > Property Sheet > Format > Default View"
+   },
+   {
+    "ar": "Caption بيحدد العنوان اللي بيظهر في شريط النموذج.",
+    "en": "Caption is the form title.",
+    "kind": "step",
+    "topic": "النماذج",
+    "lesson": "a6",
+    "path": "Form > Property Sheet > Format > Caption"
+   },
+   {
+    "ar": "Data Entry = Yes بيخلي النموذج يفتح على سجل فاضي كل مرة، مفيد لنموذج تسجيل جديد.",
+    "en": "Data Entry = Yes opens on a blank record.",
+    "kind": "step",
+    "topic": "النماذج",
+    "lesson": "a6",
+    "path": "Form > Property Sheet > Data > Data Entry"
+   },
+   {
+    "ar": "Allow Edits وAllow Additions وAllow Deletions بيتحكموا في اللي المستخدم يقدر يعمله.",
+    "en": "Allow Edits, Additions, Deletions.",
+    "kind": "step",
+    "topic": "النماذج",
+    "lesson": "a6"
+   },
+   {
+    "ar": "لو عايز نموذج للعرض بس، خلي Allow Edits = No وAllow Deletions = No.",
+    "en": "Set the Allow properties to No for a read-only form.",
+    "kind": "step",
+    "topic": "النماذج",
+    "lesson": "a6"
+   },
+   {
+    "ar": "Subform بيعرض سجلات الجدول الابن جوّا نموذج الأب، زي حضور الطالب في نموذج الطالب.",
+    "en": "A subform shows child records inside the parent form.",
+    "kind": "step",
+    "topic": "النماذج",
+    "lesson": "a6",
+    "path": "Design > Subform/Subreport"
+   },
+   {
+    "ar": "عشان تربط Subform: Link Master Fields وLink Child Fields بنفس حقل الربط.",
+    "en": "Link Master and Child Fields join them.",
+    "kind": "step",
+    "topic": "النماذج",
+    "lesson": "a6",
+    "path": "Subform Control > Property Sheet > Data"
+   },
+   {
+    "ar": "لو الـ Subform مش بيعرض غير سجلات الأب، اتأكد من Link Master/Child.",
+    "en": "Wrong links show the wrong child rows.",
+    "kind": "step",
+    "topic": "النماذج",
+    "lesson": "a6"
+   },
+   {
+    "ar": "Source Object في الـ Subform بيحدد أنهي نموذج بيتعرض جوّاه.",
+    "en": "Source Object names the subform.",
+    "kind": "step",
+    "topic": "النماذج",
+    "lesson": "a6",
+    "path": "Subform Control > Property Sheet > Data > Source Object"
+   },
+   {
+    "ar": "نموذج بحث: كنترول غير مربوط + زر، والاستعلام بيقرأ منه بـ [Forms]![frmSearch]![txtName].",
+    "en": "A search form feeds the query from its control.",
+    "kind": "step",
+    "topic": "النماذج",
+    "lesson": "a6"
+   },
+   {
+    "ar": "عشان تحدّث النتائج بعد الكتابة في خانة البحث: زر أو After Update ماكرو فيه Requery.",
+    "en": "A Requery refreshes the results.",
+    "kind": "step",
+    "topic": "النماذج",
+    "lesson": "a6",
+    "path": "Control > Event > After Update > Requery"
+   },
+   {
+    "ar": "Modal = Yes بيخلي النموذج لازم يتقفل قبل الرجوع للشاشة اللي وراه، مفيد لرسالة تأكيد.",
+    "en": "Modal = Yes blocks the window behind.",
+    "kind": "step",
+    "topic": "النماذج",
+    "lesson": "a6",
+    "path": "Form > Property Sheet > Other > Modal"
+   },
+   {
+    "ar": "Pop Up = Yes بيخلي النموذج يظهر فوق كل النوافذ.",
+    "en": "Pop Up = Yes keeps the form on top.",
+    "kind": "step",
+    "topic": "النماذج",
+    "lesson": "a6"
+   },
+   {
+    "ar": "عشان تطبع النموذج: Ctrl+P، بس الأفضل تطبع تقرير مش نموذج.",
+    "en": "Ctrl+P prints a form; prefer a report.",
+    "kind": "step",
+    "topic": "النماذج",
+    "lesson": "a6",
+    "path": "Ctrl+P"
+   },
+   {
+    "ar": "في Form View، شريط التنقل تحت فيه أسهم وعدد السجلات وخانة للانتقال لسجل معين.",
+    "en": "The record navigator moves between records.",
+    "kind": "step",
+    "topic": "النماذج",
+    "lesson": "a6",
+    "path": "Form View > أسفل النموذج"
+   },
+   {
+    "ar": "عشان تنقل لسجل معين بسرعة: Alt+F5، اكتب رقم السجل، Enter.",
+    "en": "Alt+F5 jumps to a record number.",
+    "kind": "step",
+    "topic": "النماذج",
+    "lesson": "a6",
+    "path": "Form View > Alt+F5"
+   },
+   {
+    "ar": "عشان تفلتر في النموذج: Home > Sort & Filter > Filter، وبعدها تحط القيم.",
+    "en": "Home > Sort & Filter > Filter.",
+    "kind": "step",
+    "topic": "النماذج",
+    "lesson": "a6",
+    "path": "Home > Sort & Filter"
+   },
+   {
+    "ar": "لو الفلتر ثابت، حطه في Filter property وActivate = Yes، فيتطبق أول ما النموذج يفتح.",
+    "en": "The Filter property with Activate = Yes.",
+    "kind": "step",
+    "topic": "النماذج",
+    "lesson": "a6"
+   },
+   {
+    "ar": "عشان تحفظ النموذج: Ctrl+S، وسمّيه frm + الاسم، زي frmStudents.",
+    "en": "Save as frmName.",
+    "kind": "step",
+    "topic": "النماذج",
+    "lesson": "a6",
+    "path": "Ctrl+S"
+   },
+   {
+    "ar": "Layout View بيسحب ويرتب بسهولة، وDesign View بيحدد الأماكن بالظبط.",
+    "en": "Layout View drags; Design View positions precisely.",
+    "kind": "step",
+    "topic": "النماذج",
+    "lesson": "a6",
+    "path": "Home > View"
+   },
+   {
+    "ar": "لو الكنترول بيتحرك لوحده، شيل Layout من Arrange > Remove Layout، وبعدها رتّب يدوي.",
+    "en": "Remove Layout frees the controls.",
+    "kind": "step",
+    "topic": "النماذج",
+    "lesson": "a6",
+    "path": "Arrange > Remove Layout"
+   },
+   {
+    "ar": "عشان تعمل نموذج حضور سريع: نموذج على جدول Attendance مع Combo Box للطالب وCheck Box للحضور.",
+    "en": "An attendance form with a student combo and a check box.",
+    "kind": "step",
+    "topic": "النماذج",
+    "lesson": "a6"
+   },
+   {
+    "ar": "في نموذج الحضور، Combo Box للطالب بيخزن StudentID ويعرض الاسم — ده أوضح من كتابة الرقم.",
+    "en": "A student combo stores the id and shows the name.",
+    "kind": "step",
+    "topic": "النماذج",
+    "lesson": "a6"
+   },
+   {
+    "ar": "عشان تمنع حفظ سجل ناقص من النموذج: Validation Rule على الحقل، أو Before Update macro برسالة.",
+    "en": "Validate at the field or in Before Update.",
+    "kind": "step",
+    "topic": "النماذج",
+    "lesson": "a6",
+    "path": "Control > Event > Before Update"
+   },
+   {
+    "ar": "قبل ما تسلم نموذج، جرّبه بـ Tab من أول حقل لآخره، وتأكد إن الترتيب منطقي.",
+    "en": "Tab through the form before delivery.",
+    "kind": "step",
+    "topic": "النماذج",
+    "lesson": "a6"
+   },
+   {
+    "ar": "لو النموذج بطيء في الشبكة، قلّل عدد السجلات في Record Source باستعلام مش بجدول كامل.",
+    "en": "A filtered query is faster than a whole table.",
+    "kind": "step",
+    "topic": "النماذج",
+    "lesson": "a6"
+   },
+   {
+    "ar": "عشان تعرض صورة في النموذج: كنترول Image لصورة ثابتة، أو Attachment control لصورة لكل سجل.",
+    "en": "Image for a fixed picture; Attachment per record.",
+    "kind": "step",
+    "topic": "النماذج",
+    "lesson": "a6",
+    "path": "Design > Image"
+   },
+   {
+    "ar": "عشان تخفي كنترول من غير مسحه: Visible = No في Property Sheet.",
+    "en": "Visible = No hides a control.",
+    "kind": "step",
+    "topic": "النماذج",
+    "lesson": "a6"
+   },
+   {
+    "ar": "عشان تقفل نموذج بعد الحفظ: Command Button > Form Operations > Save Record ثم Close Form.",
+    "en": "Save Record then Close Form buttons.",
+    "kind": "step",
+    "topic": "النماذج",
+    "lesson": "a6"
+   },
+   {
+    "ar": "اسم النموذج يظهر في العنوان، فخليه اسم مفهوم للمستخدم مش اسم تقني.",
+    "en": "Make the caption user-facing.",
+    "kind": "step",
+    "topic": "النماذج",
+    "lesson": "a6"
+   }
+  ],
+  "reports": [
+   {
+    "ar": "أسرع تقرير: اختار الجدول أو الاستعلام > Create > Report، وبيفتح تقرير جاهز بكل الحقول.",
+    "en": "Select the source, then Create > Report.",
+    "kind": "step",
+    "topic": "التقارير والطباعة",
+    "lesson": "a7",
+    "path": "Create > Report"
+   },
+   {
+    "ar": "Report Wizard بيسألك عن الحقول والتجميع والترتيب والتخطيط: Create > Report Wizard.",
+    "en": "Create > Report Wizard asks for fields, grouping, layout.",
+    "kind": "step",
+    "topic": "التقارير والطباعة",
+    "lesson": "a7",
+    "path": "Create > Report Wizard"
+   },
+   {
+    "ar": "Blank Report بيبدأ تقرير فاضي وانت تسحب الحقول.",
+    "en": "Create > Blank Report starts empty.",
+    "kind": "step",
+    "topic": "التقارير والطباعة",
+    "lesson": "a7",
+    "path": "Create > Blank Report"
+   },
+   {
+    "ar": "Report Design هو المحرر الكامل للتقرير، وفيه كل الأقسام.",
+    "en": "Create > Report Design is the full editor.",
+    "kind": "step",
+    "topic": "التقارير والطباعة",
+    "lesson": "a7",
+    "path": "Create > Report Design"
+   },
+   {
+    "ar": "Labels بيعمل تقرير ملصقات على مقاسات جاهزة (Avery) للطباعة.",
+    "en": "Create > Labels builds a label sheet.",
+    "kind": "step",
+    "topic": "التقارير والطباعة",
+    "lesson": "a7",
+    "path": "Create > Labels"
+   },
+   {
+    "ar": "Record Source بيحدد مصدر بيانات التقرير، والأفضل استعلام منظّم بدل جدول خام.",
+    "en": "Record Source is a table or query.",
+    "kind": "step",
+    "topic": "التقارير والطباعة",
+    "lesson": "a7",
+    "path": "Report > Property Sheet > Data > Record Source"
+   },
+   {
+    "ar": "أقسام التقرير: Report Header وPage Header وGroup Header وDetail وGroup Footer وPage Footer وReport Footer.",
+    "en": "Report sections: report/page headers and footers, group headers and footers, detail.",
+    "kind": "def",
+    "topic": "التقارير والطباعة",
+    "lesson": "a7"
+   },
+   {
+    "ar": "عشان تظهر الترويسة والتذييل: Design > Group & Sort أو Arrange > Report Header/Footer.",
+    "en": "Design > Report Header/Footer.",
+    "kind": "step",
+    "topic": "التقارير والطباعة",
+    "lesson": "a7",
+    "path": "Report Design > Arrange"
+   },
+   {
+    "ar": "Report Header بيظهر مرة واحدة في أول التقرير، وPage Header في أول كل صفحة.",
+    "en": "Report header once; page header on every page.",
+    "kind": "def",
+    "topic": "التقارير والطباعة",
+    "lesson": "a7"
+   },
+   {
+    "ar": "Detail هو الجزء اللي بيتكرر لكل سجل، وهو قلب التقرير.",
+    "en": "The detail section repeats for each record.",
+    "kind": "def",
+    "topic": "التقارير والطباعة",
+    "lesson": "a7"
+   },
+   {
+    "ar": "عشان تجمّع: Design > Group & Sort > Add a group، واختار الحقل اللي تجمّع عليه.",
+    "en": "Group & Sort > Add a group.",
+    "kind": "step",
+    "topic": "التقارير والطباعة",
+    "lesson": "a7",
+    "path": "Report Design > Design > Group & Sort"
+   },
+   {
+    "ar": "بعد التجميع، Group Header بيظهر مرة لكل مجموعة، وده مكان اسم الطالب أو الشهر.",
+    "en": "The group header prints once per group.",
+    "kind": "step",
+    "topic": "التقارير والطباعة",
+    "lesson": "a7"
+   },
+   {
+    "ar": "عشان تجمع أرقام لكل مجموعة: كنترول في Group Footer بـ =Sum([Amount]).",
+    "en": "=Sum([Amount]) in the group footer.",
+    "kind": "step",
+    "topic": "التقارير والطباعة",
+    "lesson": "a7"
+   },
+   {
+    "ar": "الإجمالي العام في Report Footer، والعدد في أي قسم بـ =Count(*).",
+    "en": "Grand total in the report footer.",
+    "kind": "step",
+    "topic": "التقارير والطباعة",
+    "lesson": "a7"
+   },
+   {
+    "ar": "الترتيب في التقرير بيتظبط من Group & Sort، ومش لازم يكون نفس ترتيب الاستعلام.",
+    "en": "Report sorting lives in Group & Sort.",
+    "kind": "step",
+    "topic": "التقارير والطباعة",
+    "lesson": "a7"
+   },
+   {
+    "ar": "عشان تبدأ كل مجموعة في صفحة جديدة: Group Header > Property Sheet > Force New Page = Before Section.",
+    "en": "Force New Page starts each group on a new page.",
+    "kind": "step",
+    "topic": "التقارير والطباعة",
+    "lesson": "a7",
+    "path": "Group Header > Property Sheet > Force New Page"
+   },
+   {
+    "ar": "Repeat Section = Yes على Group Header بيخلي العنوان يتكرر في أول كل صفحة.",
+    "en": "Repeat Section repeats the group header per page.",
+    "kind": "step",
+    "topic": "التقارير والطباعة",
+    "lesson": "a7"
+   },
+   {
+    "ar": "Hide Duplicates = Yes على كنترول بيمنع تكرار نفس القيمة في صفوف متتالية.",
+    "en": "Hide Duplicates removes repeated values.",
+    "kind": "step",
+    "topic": "التقارير والطباعة",
+    "lesson": "a7",
+    "path": "Control > Property Sheet > Format > Hide Duplicates"
+   },
+   {
+    "ar": "أرقام الصفحات: كنترول في Page Footer بـ =\"صفحة \" & [Page] & \" من \" & [Pages].",
+    "en": "Page numbers: =\"Page \" & [Page] & \" of \" & [Pages].",
+    "kind": "step",
+    "topic": "التقارير والطباعة",
+    "lesson": "a7",
+    "path": "Page Footer > Control Source"
+   },
+   {
+    "ar": "تاريخ الطباعة: كنترول بـ =Date() في Page Header أو Report Header.",
+    "en": "=Date() prints the date.",
+    "kind": "step",
+    "topic": "التقارير والطباعة",
+    "lesson": "a7",
+    "path": "Page Header > Control Source"
+   },
+   {
+    "ar": "عشان تعرض العنوان: Report > Property Sheet > Format > Caption، وبيظهر في Report View.",
+    "en": "The report Caption is its title.",
+    "kind": "step",
+    "topic": "التقارير والطباعة",
+    "lesson": "a7"
+   },
+   {
+    "ar": "عشان تعاين قبل الطباعة: Home > View > Print Preview، أو File > Print > Print Preview.",
+    "en": "Home > View > Print Preview.",
+    "kind": "step",
+    "topic": "التقارير والطباعة",
+    "lesson": "a7",
+    "path": "Home > View > Print Preview"
+   },
+   {
+    "ar": "إعداد الصفحة: Design > Page Setup، وفيها Size وMargins وPrint Columns.",
+    "en": "Design > Page Setup sets size, margins, columns.",
+    "kind": "step",
+    "topic": "التقارير والطباعة",
+    "lesson": "a7",
+    "path": "Report Design > Design > Page Setup"
+   },
+   {
+    "ar": "لو التقرير بيطلع على صفحتين وهو المفروض صفحة واحدة، صغّر الهوامش أو غيّر الاتجاه لـ Landscape.",
+    "en": "Narrow margins or switch to Landscape.",
+    "kind": "step",
+    "topic": "التقارير والطباعة",
+    "lesson": "a7",
+    "path": "Page Setup > Page > Landscape"
+   },
+   {
+    "ar": "Keep Together = Yes على مجموعة بيخليها ماتتقطعش بين صفحتين.",
+    "en": "Keep Together keeps a group on one page.",
+    "kind": "step",
+    "topic": "التقارير والطباعة",
+    "lesson": "a7",
+    "path": "Group > Property Sheet > Keep Together"
+   },
+   {
+    "ar": "Can Grow وCan Shrink بيخلوا الكنترول يكبر أو يصغر حسب النص، ومهم في الملاحظات الطويلة.",
+    "en": "Can Grow and Can Shrink fit long text.",
+    "kind": "step",
+    "topic": "التقارير والطباعة",
+    "lesson": "a7",
+    "path": "Control > Property Sheet > Format"
+   },
+   {
+    "ar": "لو النص بيتقطع، شوف Can Grow = Yes وعرض الكنترول، مش بس حجم الخط.",
+    "en": "Clipped text: check Can Grow and the control width.",
+    "kind": "step",
+    "topic": "التقارير والطباعة",
+    "lesson": "a7"
+   },
+   {
+    "ar": "Alternate Back Color في Detail بيعمل صفوف بلونين، وبيقرا أسهل بكتير.",
+    "en": "Alternate Back Color stripes the rows.",
+    "kind": "step",
+    "topic": "التقارير والطباعة",
+    "lesson": "a7",
+    "path": "Detail > Property Sheet > Format"
+   },
+   {
+    "ar": "Conditional Formatting في التقرير بيلوّن القيمة حسب شرط، زي الغياب بالأحمر.",
+    "en": "Conditional Formatting colours values.",
+    "kind": "step",
+    "topic": "التقارير والطباعة",
+    "lesson": "a7",
+    "path": "Format > Conditional Formatting"
+   },
+   {
+    "ar": "تخطيط Tabular بيحط كل حقل في عمود، وColumnar بيحط كل سجل في بلوك لوحده.",
+    "en": "Tabular vs Columnar layout.",
+    "kind": "step",
+    "topic": "التقارير والطباعة",
+    "lesson": "a7"
+   },
+   {
+    "ar": "في معالج التقرير، Summary Options بتضيف Sum وAvg وMin وMax وعدد السجلات.",
+    "en": "Summary Options adds totals in the wizard.",
+    "kind": "step",
+    "topic": "التقارير والطباعة",
+    "lesson": "a7"
+   },
+   {
+    "ar": "Summary Options فيها Show percent of total لعرض النسبة من الإجمالي.",
+    "en": "Show percent of total adds a percentage.",
+    "kind": "step",
+    "topic": "التقارير والطباعة",
+    "lesson": "a7"
+   },
+   {
+    "ar": "عشان تعمل تقرير ملصقات: Create > Labels، اختار الشركة والمقاس، وبعدها الحقول اللي تتطبع.",
+    "en": "Labels wizard: vendor, size, fields.",
+    "kind": "step",
+    "topic": "التقارير والطباعة",
+    "lesson": "a7",
+    "path": "Create > Labels"
+   },
+   {
+    "ar": "ملصقات العنوان محتاجة الاسم والعنوان والتليفون في نفس السطر أو أسطر متتالية، وده بيتظبط في التصميم.",
+    "en": "Address labels need name, address, phone lines.",
+    "kind": "step",
+    "topic": "التقارير والطباعة",
+    "lesson": "a7"
+   },
+   {
+    "ar": "لو الملصقات طبعت مزحلقة، راجع Margins وColumn Spacing في Page Setup.",
+    "en": "Skewed labels come from margins and column spacing.",
+    "kind": "step",
+    "topic": "التقارير والطباعة",
+    "lesson": "a7"
+   },
+   {
+    "ar": "عشان تصدّر PDF: External Data > Export > PDF or XPS، واختار مكان الملف.",
+    "en": "External Data > Export > PDF or XPS.",
+    "kind": "step",
+    "topic": "التقارير والطباعة",
+    "lesson": "a7",
+    "path": "External Data > Export > PDF or XPS"
+   },
+   {
+    "ar": "عشان تصدّر لإكسل: External Data > Export > Excel، وخلي التنسيق مع البيانات لو محتاج.",
+    "en": "External Data > Export > Excel.",
+    "kind": "step",
+    "topic": "التقارير والطباعة",
+    "lesson": "a7",
+    "path": "External Data > Export > Excel"
+   },
+   {
+    "ar": "الطباعة: Ctrl+P، وبعدها اختار الطابعة وعدد النسخ والمدى.",
+    "en": "Ctrl+P prints.",
+    "kind": "step",
+    "topic": "التقارير والطباعة",
+    "lesson": "a7",
+    "path": "Ctrl+P"
+   },
+   {
+    "ar": "لو عايز تطبع صفحة واحدة للاختبار: في Print Preview اختار صفحة محددة من شريط التنقل.",
+    "en": "Print a single page from Print Preview.",
+    "kind": "step",
+    "topic": "التقارير والطباعة",
+    "lesson": "a7"
+   },
+   {
+    "ar": "Subreport بيحط تقرير جوّا تقرير، زي تفاصيل حضور كل طالب تحت اسمه.",
+    "en": "A subreport nests a report inside another.",
+    "kind": "step",
+    "topic": "التقارير والطباعة",
+    "lesson": "a7",
+    "path": "Design > Subreport"
+   },
+   {
+    "ar": "عشان تربط Subreport: Link Master Fields وLink Child Fields بنفس المفتاح.",
+    "en": "Link Master and Child Fields join it.",
+    "kind": "step",
+    "topic": "التقارير والطباعة",
+    "lesson": "a7"
+   },
+   {
+    "ar": "لو التقرير بيسأل عن معامل، ده لأن الاستعلام المصدر فيه معامل، وده طبيعي وقت الفتح.",
+    "en": "A parameter prompt comes from the source query.",
+    "kind": "step",
+    "topic": "التقارير والطباعة",
+    "lesson": "a7"
+   },
+   {
+    "ar": "عشان تقرير لفترة محددة: استعلام بمعاملين [من تاريخ] و[إلى تاريخ]، والتقرير بيقرأ منه.",
+    "en": "A query with two date parameters drives a period report.",
+    "kind": "step",
+    "topic": "التقارير والطباعة",
+    "lesson": "a7"
+   },
+   {
+    "ar": "لو التقرير فاضي، اتأكد إن الاستعلام المصدر بيرجع صفوف وقت التشغيل، مش بس في التصميم.",
+    "en": "An empty report usually means the source returns nothing.",
+    "kind": "step",
+    "topic": "التقارير والطباعة",
+    "lesson": "a7"
+   },
+   {
+    "ar": "قبل التسليم، اعمل معاينة للصفحات كلها، وشوف آخر صفحة كمان مش الأولى بس.",
+    "en": "Preview every page, not just the first.",
+    "kind": "step",
+    "topic": "التقارير والطباعة",
+    "lesson": "a7"
+   },
+   {
+    "ar": "اسم التقرير خليه rpt + الاسم، زي rptMonthlyAttendance.",
+    "en": "Name reports rptName.",
+    "kind": "step",
+    "topic": "التقارير والطباعة",
+    "lesson": "a7"
+   },
+   {
+    "ar": "لو التقرير بيطبع أعمدة زيادة، شيل الحقول اللي مش مهمة من التصميم مش من الاستعلام.",
+    "en": "Remove unneeded controls from the design.",
+    "kind": "step",
+    "topic": "التقارير والطباعة",
+    "lesson": "a7"
+   },
+   {
+    "ar": "عشان تحاذي الحقول في التقرير: علم عليها > Arrange > Align، وبعدها Size/Space للتوزيع.",
+    "en": "Arrange > Align and Size/Space.",
+    "kind": "step",
+    "topic": "التقارير والطباعة",
+    "lesson": "a7",
+    "path": "Arrange tab"
+   },
+   {
+    "ar": "عشان تغير الخط في التقرير كله: علم على الكنترولات > Format > Font، أو عدّل الـ Theme.",
+    "en": "Format > Font or the theme.",
+    "kind": "step",
+    "topic": "التقارير والطباعة",
+    "lesson": "a7"
+   },
+   {
+    "ar": "عشان تضيف شعار المركز: Design > Logo، وبيدخل صورة في Report Header.",
+    "en": "Design > Logo adds a picture.",
+    "kind": "step",
+    "topic": "التقارير والطباعة",
+    "lesson": "a7",
+    "path": "Report Design > Design > Logo"
+   },
+   {
+    "ar": "Page Break control بيبدأ صفحة جديدة في المكان اللي تحطه فيه.",
+    "en": "A Page Break control starts a new page.",
+    "kind": "step",
+    "topic": "التقارير والطباعة",
+    "lesson": "a7",
+    "path": "Design > Insert Page Break"
+   },
+   {
+    "ar": "في التقرير الطويل، Group Header المتكرر بيساعد القارئ يعرف هو في أنهي قسم.",
+    "en": "Repeating group headers help long reports.",
+    "kind": "step",
+    "topic": "التقارير والطباعة",
+    "lesson": "a7"
+   },
+   {
+    "ar": "لو الإجمالي بيطلع غلط، اتأكد إن كنترول الجمع في القسم الصح: Group Footer للمجموعة وReport Footer للإجمالي.",
+    "en": "Totals must sit in the right section.",
+    "kind": "step",
+    "topic": "التقارير والطباعة",
+    "lesson": "a7"
+   },
+   {
+    "ar": "Report View بيعرض التقرير تفاعلي من غير صفحات، وPrint Preview بيوريك الصفحات زي الطباعة.",
+    "en": "Report View is interactive; Print Preview shows pages.",
+    "kind": "step",
+    "topic": "التقارير والطباعة",
+    "lesson": "a7"
+   },
+   {
+    "ar": "قبل ما تبعت التقرير للمدير، صدّره PDF عشان التنسيق مايتغيرش على جهازه.",
+    "en": "Send a PDF so the layout survives.",
+    "kind": "step",
+    "topic": "التقارير والطباعة",
+    "lesson": "a7"
+   }
+  ],
+  "shortcuts": [
+   {
+    "ar": "F11 بيخفي أو يظهر لوحة التنقل، وده أسرع من أي كليك.",
+    "en": "Show or hide the Navigation Pane.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أكسس",
+    "lesson": "a1",
+    "keys": "F11",
+    "where": "Access — أي نافذة قاعدة بيانات"
+   },
+   {
+    "ar": "F4 بيفتح أو يقفل ورقة الخصائص (Property Sheet) للحقل أو الكنترول أو النموذج.",
+    "en": "Show or hide the property sheet.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أكسس",
+    "lesson": "a2",
+    "keys": "F4",
+    "where": "Access — وضع التصميم أو ورقة البيانات"
+   },
+   {
+    "ar": "F2 بينقل بين وضع التحرير (مؤشر الكتابة) ووضع التنقل (تحديد الخلية) في ورقة البيانات.",
+    "en": "Switch between Edit and Navigation mode.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أكسس",
+    "lesson": "a4",
+    "keys": "F2",
+    "where": "Access — Datasheet View وDesign View"
+   },
+   {
+    "ar": "F5 بينقلك من وضع تصميم النموذج لـ Form View عشان تجربه.",
+    "en": "Switch to Form View from the form's design.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أكسس",
+    "lesson": "a6",
+    "keys": "F5",
+    "where": "Access — نموذج في Design View"
+   },
+   {
+    "ar": "Alt+F5 بيفتح خانة رقم السجل، تكتب الرقم وتضغط Enter فتنتقل له.",
+    "en": "Go to a specific record number.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أكسس",
+    "lesson": "a4",
+    "keys": "Alt+F5",
+    "where": "Access — Datasheet View وForm View"
+   },
+   {
+    "ar": "Ctrl+F بيفتح Find، وبتقدر تدور على قيمة في الجدول أو النموذج.",
+    "en": "Open Find.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أكسس",
+    "lesson": "a4",
+    "keys": "Ctrl+F",
+    "where": "Access — Datasheet View وForm View"
+   },
+   {
+    "ar": "Ctrl+S بيحفظ تصميم الكائن أو تعديلات البيانات.",
+    "en": "Save the object.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أكسس",
+    "lesson": "a1",
+    "keys": "Ctrl+S",
+    "where": "Access — أي كائن"
+   },
+   {
+    "ar": "Ctrl+O بيفتح قاعدة بيانات موجودة.",
+    "en": "Open an existing database.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أكسس",
+    "lesson": "a1",
+    "keys": "Ctrl+O",
+    "where": "Access — أي وقت"
+   },
+   {
+    "ar": "Ctrl+N بيعمل قاعدة بيانات جديدة.",
+    "en": "Create a new database.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أكسس",
+    "lesson": "a1",
+    "keys": "Ctrl+N",
+    "where": "Access — أي وقت"
+   },
+   {
+    "ar": "F12 بيفتح Save As، وده مختلف عن Ctrl+S اللي بيحفظ في نفس المكان.",
+    "en": "Open Save As.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أكسس",
+    "lesson": "a1",
+    "keys": "F12",
+    "where": "Access — أي كائن"
+   },
+   {
+    "ar": "Ctrl+; بيحط تاريخ النهاردة في الحقل بالشكل الصح من غير كتابة.",
+    "en": "Insert the current date.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أكسس",
+    "lesson": "a4",
+    "keys": "Ctrl+;",
+    "where": "Access — Datasheet View وForm View"
+   },
+   {
+    "ar": "Ctrl+Shift+: بيحط الوقت الحالي في الحقل.",
+    "en": "Insert the current time.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أكسس",
+    "lesson": "a4",
+    "keys": "Ctrl+Shift+:",
+    "where": "Access — Datasheet View وForm View"
+   },
+   {
+    "ar": "Ctrl+' بينسخ قيمة نفس الحقل من السجل السابق، مفيد في إدخال حضور متشابه.",
+    "en": "Insert the value from the same field in the previous record.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أكسس",
+    "lesson": "a4",
+    "keys": "Ctrl+'",
+    "where": "Access — Datasheet View"
+   },
+   {
+    "ar": "Ctrl++ بيضيف سجل جديد، وبينقلك ليه على طول.",
+    "en": "Add a new record.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أكسس",
+    "lesson": "a4",
+    "keys": "Ctrl++",
+    "where": "Access — Datasheet View"
+   },
+   {
+    "ar": "Ctrl+- بيمسح السجل الحالي، وبيسألك تأكيد قبل الحذف.",
+    "en": "Delete the current record.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أكسس",
+    "lesson": "a4",
+    "keys": "Ctrl+-",
+    "where": "Access — Datasheet View"
+   },
+   {
+    "ar": "Shift+Enter بيحفظ التغييرات في السجل الحالي من غير ما تسيبه.",
+    "en": "Save changes to the current record.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أكسس",
+    "lesson": "a4",
+    "keys": "Shift+Enter",
+    "where": "Access — Datasheet View"
+   },
+   {
+    "ar": "Ctrl+Alt+Space بيحط القيمة الافتراضية للحقل بدل ما تكتبها.",
+    "en": "Insert the field's default value.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أكسس",
+    "lesson": "a4",
+    "keys": "Ctrl+Alt+Space",
+    "where": "Access — Datasheet View"
+   },
+   {
+    "ar": "Esc مرة بترجع الحقل زي ما كان، ومرتين بترجع السجل كله.",
+    "en": "Undo the field, then the record.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أكسس",
+    "lesson": "a4",
+    "keys": "Esc",
+    "where": "Access — Datasheet View وForm View"
+   },
+   {
+    "ar": "Ctrl+Z بيرجع آخر كتابة، وده Undo في أكسس.",
+    "en": "Undo typing.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أكسس",
+    "lesson": "a4",
+    "keys": "Ctrl+Z",
+    "where": "Access — الحقول وأوراق البيانات"
+   },
+   {
+    "ar": "Ctrl+Home بينقلك لأول حقل في أول سجل، وCtrl+End لآخر حقل في آخر سجل.",
+    "en": "First field of the first record / last field of the last record.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أكسس",
+    "lesson": "a4",
+    "keys": "Ctrl+Home · Ctrl+End",
+    "where": "Access — Datasheet View"
+   },
+   {
+    "ar": "Ctrl+Up بينقلك لنفس الحقل في أول سجل، وCtrl+Down لآخر سجل.",
+    "en": "Same field in the first or last record.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أكسس",
+    "lesson": "a4",
+    "keys": "Ctrl+↑ · Ctrl+↓",
+    "where": "Access — Datasheet View"
+   },
+   {
+    "ar": "Page Up وPage Down بيتنقلوا شاشة كاملة فوق أو تحت في ورقة البيانات.",
+    "en": "Move one screen up or down.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أكسس",
+    "lesson": "a4",
+    "keys": "Page Up · Page Down",
+    "where": "Access — Datasheet View"
+   },
+   {
+    "ar": "Ctrl+Space بيعلم على العمود كله، وبعدها تقدر تنسخه أو تمسحه.",
+    "en": "Select the whole column.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أكسس",
+    "lesson": "a4",
+    "keys": "Ctrl+Space",
+    "where": "Access — Datasheet View (وضع التنقل)"
+   },
+   {
+    "ar": "Ctrl+A بيعلم كل السجلات، مفيد للنسخ لبرنامج تاني.",
+    "en": "Select all records.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أكسس",
+    "lesson": "a4",
+    "keys": "Ctrl+A",
+    "where": "Access — Datasheet View"
+   },
+   {
+    "ar": "F8 بيشغل Extend Mode لتحديد نطاق بالكيبورد، وShift+F8 بيرجع خطوة.",
+    "en": "Turn on Extend mode.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أكسس",
+    "lesson": "a4",
+    "keys": "F8 · Shift+F8",
+    "where": "Access — Datasheet View"
+   },
+   {
+    "ar": "F6 بينقل التركيز بين أجزاء النافذة: لوحة التنقل، الجدول، والشبكة.",
+    "en": "Move focus to another pane.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أكسس",
+    "lesson": "a1",
+    "keys": "F6",
+    "where": "Access — أي نافذة"
+   },
+   {
+    "ar": "Shift+F10 بيفتح قائمة الكليك اليمين للعنصر المحدد.",
+    "en": "Open the shortcut menu.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أكسس",
+    "lesson": "a1",
+    "keys": "Shift+F10",
+    "where": "Access — أي مكان"
+   },
+   {
+    "ar": "Alt+H بيوديك لتبويب Home، وAlt+C لتبويب Create.",
+    "en": "Go to the Home or Create tab.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أكسس",
+    "lesson": "a1",
+    "keys": "Alt+H · Alt+C",
+    "where": "Access — الشريط العلوي"
+   },
+   {
+    "ar": "Alt+X بيوديك لتبويب External Data، وAlt+Y,1 لتبويب Database Tools.",
+    "en": "Go to External Data or Database Tools.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أكسس",
+    "lesson": "a1",
+    "keys": "Alt+X · Alt+Y,1",
+    "where": "Access — الشريط العلوي"
+   },
+   {
+    "ar": "Alt+Q بيفتح Tell me للبحث عن أي أمر بالاسم.",
+    "en": "Open the Tell me box.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أكسس",
+    "lesson": "a1",
+    "keys": "Alt+Q",
+    "where": "Access — الشريط العلوي"
+   },
+   {
+    "ar": "Alt لوحده بيظهر KeyTips على الشريط، وبعدها تضغط حرف التبويب.",
+    "en": "Show the ribbon KeyTips.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أكسس",
+    "lesson": "a1",
+    "keys": "Alt",
+    "where": "Access — الشريط العلوي"
+   },
+   {
+    "ar": "F1 بيفتح نافذة المساعدة، ولو دورت فيها على اسم الأمر بتلاقي مكانه.",
+    "en": "Open Help.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أكسس",
+    "lesson": "a1",
+    "keys": "F1",
+    "where": "Access — أي وقت"
+   },
+   {
+    "ar": "Alt+F4 بيقفل أكسس، وبيسألك تحفظ التعديلات غير المحفوظة.",
+    "en": "Exit Access.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أكسس",
+    "lesson": "a1",
+    "keys": "Alt+F4",
+    "where": "Access — أي وقت"
+   },
+   {
+    "ar": "F2 في لوحة التنقل بيغيّر اسم الكائن المحدد، بشرط يكون مقفول.",
+    "en": "Rename the selected object.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أكسس",
+    "lesson": "a1",
+    "keys": "F2",
+    "where": "Access — لوحة التنقل"
+   },
+   {
+    "ar": "Enter في لوحة التنقل بيفتح الجدول أو الاستعلام في Datasheet View، والنموذج أو التقرير عادي.",
+    "en": "Open the selected object.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أكسس",
+    "lesson": "a1",
+    "keys": "Enter",
+    "where": "Access — لوحة التنقل"
+   },
+   {
+    "ar": "Ctrl+Enter في لوحة التنقل بيفتح الكائن في Design View على طول.",
+    "en": "Open the selected object in Design View.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أكسس",
+    "lesson": "a1",
+    "keys": "Ctrl+Enter",
+    "where": "Access — لوحة التنقل"
+   },
+   {
+    "ar": "Shift+F2 بيفتح Zoom، وده أسهل طريقة تكتب تعبير طويل في خانة صغيرة.",
+    "en": "Open the Zoom box.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أكسس",
+    "lesson": "a2",
+    "keys": "Shift+F2",
+    "where": "Access — أي خانة نص أو تعبير"
+   },
+   {
+    "ar": "Ctrl+Enter في حقل نص طويل بيدخل سطر جديد جوّا نفس الحقل.",
+    "en": "Insert a new line in a Long Text field.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أكسس",
+    "lesson": "a2",
+    "keys": "Ctrl+Enter",
+    "where": "Access — Datasheet View وForm View"
+   },
+   {
+    "ar": "F4 أو Alt+Down بيفتح قائمة الـ Combo Box عشان تختار منها بالكيبورد.",
+    "en": "Open a combo box list.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أكسس",
+    "lesson": "a6",
+    "keys": "F4 · Alt+↓",
+    "where": "Access — نموذج فيه Combo Box"
+   },
+   {
+    "ar": "F9 بيحدّث محتوى قائمة الـ Lookup أو الـ Combo Box لو البيانات اتغيرت.",
+    "en": "Refresh a lookup list.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أكسس",
+    "lesson": "a6",
+    "keys": "F9",
+    "where": "Access — Combo Box أو Lookup field"
+   },
+   {
+    "ar": "Shift+F9 أو F5 بيعيد تشغيل الاستعلام اللي تحت النموذج ويجيب البيانات الحديثة.",
+    "en": "Requery the underlying data.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أكسس",
+    "lesson": "a6",
+    "keys": "Shift+F9 · F5",
+    "where": "Access — Form View"
+   },
+   {
+    "ar": "في تصميم الاستعلام، المسافة بتضيف العمود المحدد للنتيجة، والمسافة تاني بتشيله.",
+    "en": "Space adds or removes the selected column from the output.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أكسس",
+    "lesson": "a5",
+    "keys": "Space",
+    "where": "Access — Query Design (شبكة التصميم)"
+   },
+   {
+    "ar": "Delete في تصميم الاستعلام بيشيل الجدول أو خط الربط المحدد.",
+    "en": "Delete removes the selected table or join.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أكسس",
+    "lesson": "a5",
+    "keys": "Delete",
+    "where": "Access — Query Design"
+   },
+   {
+    "ar": "F2 في شبكة الاستعلام بينقل بين تحرير النص وتحديد الخلية، وبيسهل تعديل الشرط.",
+    "en": "Toggle Edit and cell-selection mode in the query grid.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أكسس",
+    "lesson": "a5",
+    "keys": "F2",
+    "where": "Access — Query Design"
+   },
+   {
+    "ar": "Ctrl+Space في شبكة الاستعلام بيعلم العمود كله، وDelete بيمسح قيمه.",
+    "en": "Select a whole grid column.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أكسس",
+    "lesson": "a5",
+    "keys": "Ctrl+Space",
+    "where": "Access — Query Design"
+   },
+   {
+    "ar": "Ctrl+Down وCtrl+Up بيتنقلوا لآخر أو أول صف في نفس العمود في الشبكة.",
+    "en": "Jump to the last or first row of a column.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أكسس",
+    "lesson": "a5",
+    "keys": "Ctrl+↓ · Ctrl+↑",
+    "where": "Access — Query Design"
+   },
+   {
+    "ar": "Tab وShift+Tab بيتنقلوا بين خانات الشبكة، وبيوفروا وقت كبير في كتابة الشروط.",
+    "en": "Move between grid cells.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أكسس",
+    "lesson": "a5",
+    "keys": "Tab · Shift+Tab",
+    "where": "Access — Query Design"
+   },
+   {
+    "ar": "Ctrl+P بيفتح الطباعة من أي ورقة بيانات أو نموذج أو تقرير.",
+    "en": "Open Print.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أكسس",
+    "lesson": "a7",
+    "keys": "Ctrl+P",
+    "where": "Access — Datasheet, Form, Report"
+   },
+   {
+    "ar": "S بيفتح Page Setup في النموذج أو التقرير في وضع المعاينة.",
+    "en": "Open Page Setup in preview.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أكسس",
+    "lesson": "a7",
+    "keys": "S",
+    "where": "Access — Print Preview وLayout Preview"
+   },
+   {
+    "ar": "Esc بيلغي Print Preview أو Layout Preview ويرجعك للتصميم.",
+    "en": "Cancel preview.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أكسس",
+    "lesson": "a7",
+    "keys": "Esc",
+    "where": "Access — Print Preview"
+   },
+   {
+    "ar": "Alt+F5 في المعاينة بيفتح خانة رقم الصفحة، تكتب الرقم وتضغط Enter.",
+    "en": "Jump to a page number in preview.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أكسس",
+    "lesson": "a7",
+    "keys": "Alt+F5",
+    "where": "Access — Print Preview"
+   },
+   {
+    "ar": "Tab وShift+Tab بينقلوا للحقل التالي أو السابق في ورقة البيانات والنموذج.",
+    "en": "Next or previous field.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أكسس",
+    "lesson": "a4",
+    "keys": "Tab · Shift+Tab",
+    "where": "Access — Datasheet View وForm View"
+   },
+   {
+    "ar": "في Form View، Ctrl+Page Down بينقل للسجل التالي وCtrl+Page Up للسابق.",
+    "en": "Next or previous record in a form.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أكسس",
+    "lesson": "a6",
+    "keys": "Ctrl+Page Down · Ctrl+Page Up",
+    "where": "Access — Form View"
+   },
+   {
+    "ar": "Home وEnd بينقلوا لأول أو آخر كنترول في النموذج من غير ما تغير السجل.",
+    "en": "First or last control on the form.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أكسس",
+    "lesson": "a6",
+    "keys": "Home · End",
+    "where": "Access — Form View"
+   },
+   {
+    "ar": "Ctrl+Tab بينقل من الـ Subform للنموذج الأب، وCtrl+Shift+Tab بيرجع.",
+    "en": "Move between a subform and its parent form.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أكسس",
+    "lesson": "a6",
+    "keys": "Ctrl+Tab · Ctrl+Shift+Tab",
+    "where": "Access — Form View"
+   },
+   {
+    "ar": "Ctrl+G بيفتح Immediate Window في محرر VBA، ومفيد لو بتشتغل بكود.",
+    "en": "Open the Immediate window in the VBA editor.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أكسس",
+    "lesson": "a2",
+    "keys": "Ctrl+G",
+    "where": "Access — Visual Basic Editor"
+   },
+   {
+    "ar": "Alt+F11 بيفتح محرر VBA، وده مكان الأكواد والوحدات.",
+    "en": "Open the VBA editor.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أكسس",
+    "lesson": "a2",
+    "keys": "Alt+F11",
+    "where": "Access — أي وقت"
+   },
+   {
+    "ar": "Print Screen بينسخ صورة الشاشة، وAlt+Print Screen صورة النافذة الحالية بس.",
+    "en": "Copy a screenshot to the clipboard.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أكسس",
+    "lesson": "a1",
+    "keys": "Print Screen · Alt+Print Screen",
+    "where": "Access — أي وقت"
+   },
+   {
+    "ar": "Ctrl+C وCtrl+V بينسخوا ويلزقوا محتوى الخلية، لكن في وضع التحرير (بعد F2).",
+    "en": "Copy and paste inside a cell in Edit mode.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أكسس",
+    "lesson": "a2",
+    "keys": "Ctrl+C · Ctrl+V",
+    "where": "Access — Datasheet وQuery grid"
+   },
+   {
+    "ar": "Insert بينقل بين وضع الإدخال ووضع الكتابة فوق النص (Overtype) جوّا الخلية.",
+    "en": "Toggle Insert and Overtype in a cell.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أكسس",
+    "lesson": "a2",
+    "keys": "Insert",
+    "where": "Access — Datasheet View"
+   },
+   {
+    "ar": "F2 ثم Shift+End وShift+Home بيحددوا نص الخلية بالكامل عشان تستبدله بسرعة.",
+    "en": "Select the cell text in Edit mode.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أكسس",
+    "lesson": "a4",
+    "keys": "F2 · Shift+End",
+    "where": "Access — Datasheet View"
+   },
+   {
+    "ar": "أهم اختصارين للإدخال السريع في أكسس: Ctrl+' لنسخ القيمة من السجل السابق، وCtrl++ لإضافة سجل جديد.",
+    "en": "Ctrl+' copies the previous value; Ctrl++ adds a record.",
+    "kind": "rule",
+    "topic": "اختصارات الكيبورد في أكسس",
+    "lesson": "a4"
+   },
+   {
+    "ar": "في تصميم الاستعلام، المسافة والـ Delete أسرع من الكليك اليمين لما بتظبط الأعمدة.",
+    "en": "Space and Delete beat the right-click menu in the query grid.",
+    "kind": "rule",
+    "topic": "اختصارات الكيبورد في أكسس",
+    "lesson": "a5"
+   },
+   {
+    "ar": "لو نسيت اختصار، اضغط Alt واقرا الـ KeyTips على الشريط، وده بيديك مسار كامل بالكيبورد.",
+    "en": "Press Alt and read the KeyTips.",
+    "kind": "rule",
+    "topic": "اختصارات الكيبورد في أكسس",
+    "lesson": "a1"
+   }
+  ],
+  "project": [
+   {
+    "ar": "قبل ما تفتح أكسس، اكتب على ورق الكائنات المطلوبة: طلاب، دورات، حضور، وشاشة إدخال، وتقرير شهري.",
+    "en": "Plan the objects on paper first: students, courses, attendance, a form, a monthly report.",
+    "kind": "step",
+    "topic": "مشروع: قاعدة بيانات حضور المركز",
+    "lesson": "a9"
+   },
+   {
+    "ar": "حدد الحقول لكل جدول: Students (StudentID, Name, Phone, CourseID) وAttendance (StudentID, Date, Status).",
+    "en": "Students(StudentID, Name, Phone, CourseID); Attendance(StudentID, Date, Status).",
+    "kind": "step",
+    "topic": "مشروع: قاعدة بيانات حضور المركز",
+    "lesson": "a9"
+   },
+   {
+    "ar": "افتح قاعدة جديدة: File > New > Blank database، وسمّيها AlHayatAttendance.accdb.",
+    "en": "File > New > Blank database.",
+    "kind": "step",
+    "topic": "مشروع: قاعدة بيانات حضور المركز",
+    "lesson": "a9",
+    "path": "File > New > Blank database"
+   },
+   {
+    "ar": "اعمل جدول Students: Create > Table Design، StudentID AutoNumber كمفتاح أساسي، والاسم Short Text.",
+    "en": "Create > Table Design for Students.",
+    "kind": "step",
+    "topic": "مشروع: قاعدة بيانات حضور المركز",
+    "lesson": "a9",
+    "path": "Create > Table Design"
+   },
+   {
+    "ar": "خلي Phone من نوع Short Text، عشان الصفر الأول مايضيعش.",
+    "en": "Phone as Short Text keeps the leading zero.",
+    "kind": "step",
+    "topic": "مشروع: قاعدة بيانات حضور المركز",
+    "lesson": "a9"
+   },
+   {
+    "ar": "اعمل جدول Courses: CourseID AutoNumber وCourseName Short Text وHours Number.",
+    "en": "Courses: CourseID, CourseName, Hours.",
+    "kind": "step",
+    "topic": "مشروع: قاعدة بيانات حضور المركز",
+    "lesson": "a9"
+   },
+   {
+    "ar": "اعمل جدول Attendance: StudentID Number وDate Date/Time وStatus Short Text، ومفتاح أساسي مركب من الطالب والتاريخ.",
+    "en": "Attendance: composite key on StudentID + Date.",
+    "kind": "step",
+    "topic": "مشروع: قاعدة بيانات حضور المركز",
+    "lesson": "a9"
+   },
+   {
+    "ar": "المفتاح المركب بيمنع تسجيل نفس الطالب مرتين في نفس اليوم.",
+    "en": "The composite key blocks duplicate daily rows.",
+    "kind": "step",
+    "topic": "مشروع: قاعدة بيانات حضور المركز",
+    "lesson": "a9"
+   },
+   {
+    "ar": "اربط الجداول: Database Tools > Relationships، واسحب StudentID من Students لـ StudentID في Attendance.",
+    "en": "Database Tools > Relationships.",
+    "kind": "step",
+    "topic": "مشروع: قاعدة بيانات حضور المركز",
+    "lesson": "a9",
+    "path": "Database Tools > Relationships"
+   },
+   {
+    "ar": "فعّل Enforce Referential Integrity، وسيب Cascade Delete مقفول، عشان ماتفقدش سجلات بالغلط.",
+    "en": "Enforce integrity; leave cascade delete off.",
+    "kind": "step",
+    "topic": "مشروع: قاعدة بيانات حضور المركز",
+    "lesson": "a9",
+    "path": "Edit Relationships"
+   },
+   {
+    "ar": "لو عندك ملف إكسل بأسماء الطلبة: External Data > From File > Excel، واستوردهم في Students.",
+    "en": "Import the student list from Excel.",
+    "kind": "step",
+    "topic": "مشروع: قاعدة بيانات حضور المركز",
+    "lesson": "a9",
+    "path": "External Data > From File > Excel"
+   },
+   {
+    "ar": "بعد الاستيراد، راجع الحقول: الاسم نص، والتليفون نص، وكود الدورة رقم.",
+    "en": "Check types after import.",
+    "kind": "step",
+    "topic": "مشروع: قاعدة بيانات حضور المركز",
+    "lesson": "a9"
+   },
+   {
+    "ar": "اعمل نموذج الإدخال: اختار Attendance > Create > Form، وشيل الحقول الزيادة.",
+    "en": "Create > Form on Attendance.",
+    "kind": "step",
+    "topic": "مشروع: قاعدة بيانات حضور المركز",
+    "lesson": "a9",
+    "path": "Create > Form"
+   },
+   {
+    "ar": "في النموذج، حوّل حقل StudentID لـ Combo Box بيعرض اسم الطالب ويخزن رقمه.",
+    "en": "Turn StudentID into a combo box showing names.",
+    "kind": "step",
+    "topic": "مشروع: قاعدة بيانات حضور المركز",
+    "lesson": "a9",
+    "path": "Combo Box > Row Source"
+   },
+   {
+    "ar": "حقل Status يبقى Combo Box بقيم: حاضر;غايب;متأخر، مع Limit To List = Yes.",
+    "en": "Status combo with a fixed list.",
+    "kind": "step",
+    "topic": "مشروع: قاعدة بيانات حضور المركز",
+    "lesson": "a9",
+    "path": "Combo Box > Row Source > Value List"
+   },
+   {
+    "ar": "حقل Date ياخد Default Value =Date() عشان يفتح على النهاردة على طول.",
+    "en": "Default Value =Date().",
+    "kind": "step",
+    "topic": "مشروع: قاعدة بيانات حضور المركز",
+    "lesson": "a9",
+    "path": "Field Properties > Default Value"
+   },
+   {
+    "ar": "اعمل استعلام حضور النهاردة: Create > Query Design، وحط Criteria =Date() على حقل Date.",
+    "en": "Query with =Date() on Date.",
+    "kind": "step",
+    "topic": "مشروع: قاعدة بيانات حضور المركز",
+    "lesson": "a9",
+    "path": "Create > Query Design"
+   },
+   {
+    "ar": "اعمل استعلام غياب: كل الطلاب اللي مش ليهم سجل حضور النهاردة، بربط خارجي وIs Null.",
+    "en": "Absent students: outer join plus Is Null.",
+    "kind": "step",
+    "topic": "مشروع: قاعدة بيانات حضور المركز",
+    "lesson": "a9"
+   },
+   {
+    "ar": "اعمل تقرير شهري: Create > Report Wizard على استعلام بيجمع بالطالب، مع Count لأيام الحضور.",
+    "en": "Report Wizard on a grouped query.",
+    "kind": "step",
+    "topic": "مشروع: قاعدة بيانات حضور المركز",
+    "lesson": "a9",
+    "path": "Create > Report Wizard"
+   },
+   {
+    "ar": "في التقرير، جمّع بالطالب (Group & Sort) وحط العدد في Group Footer.",
+    "en": "Group by student; count in the group footer.",
+    "kind": "step",
+    "topic": "مشروع: قاعدة بيانات حضور المركز",
+    "lesson": "a9",
+    "path": "Design > Group & Sort"
+   },
+   {
+    "ar": "ضيف ترويسة فيها اسم المركز والتاريخ، وتذييل فيه رقم الصفحة.",
+    "en": "Header with the centre name and date; footer with page numbers.",
+    "kind": "step",
+    "topic": "مشروع: قاعدة بيانات حضور المركز",
+    "lesson": "a9"
+   },
+   {
+    "ar": "اعمل نموذج قائمة رئيسية فيه أزرار: تسجيل حضور، تقرير شهري، خروج.",
+    "en": "A menu form with three buttons.",
+    "kind": "step",
+    "topic": "مشروع: قاعدة بيانات حضور المركز",
+    "lesson": "a9",
+    "path": "Create > Form Design > Button"
+   },
+   {
+    "ar": "جرّب السيناريو كامل: ضيف طالب، سجّل حضوره، افتح تقرير، وشوف الأرقام صح.",
+    "en": "Test the whole flow with real data.",
+    "kind": "step",
+    "topic": "مشروع: قاعدة بيانات حضور المركز",
+    "lesson": "a9"
+   },
+   {
+    "ar": "اعمل Compact and Repair، وبعدها نسخة احتياطية باسم فيه التاريخ.",
+    "en": "Compact, then back up with the date.",
+    "kind": "step",
+    "topic": "مشروع: قاعدة بيانات حضور المركز",
+    "lesson": "a9",
+    "path": "File > Info > Compact & Repair Database"
+   },
+   {
+    "ar": "لو المركز هيستخدمه على أكتر من جهاز، قسّم القاعدة وحط ملف البيانات في فولدر مشترك.",
+    "en": "Split the database for shared use.",
+    "kind": "step",
+    "topic": "مشروع: قاعدة بيانات حضور المركز",
+    "lesson": "a9",
+    "path": "Database Tools > Move Data > Access Database"
+   }
+  ]
+ },
+ "outlook": {
+  "basics": [
+   {
+    "ar": "أوتلوك الكلاسيكي على ويندوز فيه أربع وحدات أساسية: Mail وCalendar وPeople وTasks، وبتنقل بينهم من الشريط السفلي.",
+    "en": "Classic Outlook on Windows: Mail, Calendar, People, Tasks.",
+    "kind": "def",
+    "topic": "شاشة أوتلوك والتنقل",
+    "lesson": "o1",
+    "path": "شريط التنقل أسفل النافذة"
+   },
+   {
+    "ar": "الشاشة مقسومة تلات أجزاء: مجلدات على الشمال، قائمة الرسايل في النص، ومعاينة القراءة على اليمين.",
+    "en": "Folder pane, message list, reading pane.",
+    "kind": "def",
+    "topic": "شاشة أوتلوك والتنقل",
+    "lesson": "o1",
+    "path": "View > Reading Pane"
+   },
+   {
+    "ar": "عشان تغيّر مكان معاينة القراءة: View > Reading Pane > Right أو Bottom أو Off.",
+    "en": "View > Reading Pane > Right/Bottom/Off.",
+    "kind": "step",
+    "topic": "شاشة أوتلوك والتنقل",
+    "lesson": "o1",
+    "path": "View > Reading Pane"
+   },
+   {
+    "ar": "عشان تقرا الرسالة في نافذة لوحدها: دبل كليك عليها.",
+    "en": "Double-click a message to open it in its own window.",
+    "kind": "step",
+    "topic": "شاشة أوتلوك والتنقل",
+    "lesson": "o1"
+   },
+   {
+    "ar": "عشان تقفل المعاينة وتكبر القائمة: Reading Pane > Off، وده مفيد على الشاشات الصغيرة.",
+    "en": "Turn the reading pane off on small screens.",
+    "kind": "step",
+    "topic": "شاشة أوتلوك والتنقل",
+    "lesson": "o1",
+    "path": "View > Reading Pane > Off"
+   },
+   {
+    "ar": "عشان تخفي لوحة المجلدات: View > Folder Pane > Off، أو اسحب الفاصل بينها وبين القائمة.",
+    "en": "View > Folder Pane.",
+    "kind": "step",
+    "topic": "شاشة أوتلوك والتنقل",
+    "lesson": "o1",
+    "path": "View > Folder Pane"
+   },
+   {
+    "ar": "عشان تطوي الشريط العلوي وتكسب مساحة: دبل كليك على اسم أي تبويب، أو Ctrl+F1.",
+    "en": "Collapse the ribbon with Ctrl+F1.",
+    "kind": "step",
+    "topic": "شاشة أوتلوك والتنقل",
+    "lesson": "o1",
+    "path": "Ctrl+F1"
+   },
+   {
+    "ar": "عشان تغيّر كثافة القائمة (عدد الرسايل اللي تظهر): View > Message Preview، واختار 0 لـ 3 أسطر.",
+    "en": "View > Message Preview sets how many lines show.",
+    "kind": "step",
+    "topic": "شاشة أوتلوك والتنقل",
+    "lesson": "o1",
+    "path": "View > Message Preview"
+   },
+   {
+    "ar": "عشان ترتب الرسايل: View > View Settings > Sort، أو اضغط على رأس العمود.",
+    "en": "View > View Settings > Sort.",
+    "kind": "step",
+    "topic": "شاشة أوتلوك والتنقل",
+    "lesson": "o1",
+    "path": "View > View Settings"
+   },
+   {
+    "ar": "عشان تعرض الرسايل في محادثات: View > Show as Conversations، وبيفيدك تتابع الموضوع كامل.",
+    "en": "View > Show as Conversations.",
+    "kind": "step",
+    "topic": "شاشة أوتلوك والتنقل",
+    "lesson": "o1",
+    "path": "View > Show as Conversations"
+   },
+   {
+    "ar": "عشان تخلي الرسالة غير مقروءة بعد ما تفتحها: Ctrl+U، أو Ctrl+Q لتخليها مقروءة.",
+    "en": "Ctrl+U marks unread; Ctrl+Q marks read.",
+    "kind": "step",
+    "topic": "شاشة أوتلوك والتنقل",
+    "lesson": "o1",
+    "path": "Home > Unread/Read"
+   },
+   {
+    "ar": "عشان تعرف عدد الرسايل غير المقروءة في مجلد: الرقم جنب اسم المجلد، وبيتحدث لوحده.",
+    "en": "The number beside a folder is the unread count.",
+    "kind": "step",
+    "topic": "شاشة أوتلوك والتنقل",
+    "lesson": "o1"
+   },
+   {
+    "ar": "عشان تفتح مجلد بسرعة: Ctrl+Y وبتظهر قائمة كل المجلدات.",
+    "en": "Ctrl+Y opens the folder list.",
+    "kind": "step",
+    "topic": "شاشة أوتلوك والتنقل",
+    "lesson": "o1",
+    "path": "Ctrl+Y"
+   },
+   {
+    "ar": "الوحدات بالكيبورد: Ctrl+1 للبريد، Ctrl+2 للتقويم، Ctrl+4 للأشخاص، Ctrl+5 لـ To Do، Ctrl+8 للمهام.",
+    "en": "Ctrl+1 Mail, Ctrl+2 Calendar, Ctrl+4 People, Ctrl+5 To Do, Ctrl+8 Tasks.",
+    "kind": "step",
+    "topic": "شاشة أوتلوك والتنقل",
+    "lesson": "o1",
+    "path": "Ctrl+1"
+   },
+   {
+    "ar": "Focused Inbox بيقسم البريد لـ Focused (المهم) وOther، وبيتعلم من نقلاتك.",
+    "en": "Focused Inbox splits important mail from the rest.",
+    "kind": "def",
+    "topic": "شاشة أوتلوك والتنقل",
+    "lesson": "o1"
+   },
+   {
+    "ar": "عشان تقفل Focused Inbox: View > Show Focused Inbox، وبيخلي كل الرسايل في قائمة واحدة.",
+    "en": "View > Show Focused Inbox toggles it.",
+    "kind": "step",
+    "topic": "شاشة أوتلوك والتنقل",
+    "lesson": "o1",
+    "path": "View > Show Focused Inbox"
+   },
+   {
+    "ar": "عشان تعمل عمود Category: كليك يمين على رأس الأعمدة > Field Chooser، أو View > Add Columns.",
+    "en": "View > Add Columns shows more fields.",
+    "kind": "step",
+    "topic": "شاشة أوتلوك والتنقل",
+    "lesson": "o1",
+    "path": "View > Add Columns"
+   },
+   {
+    "ar": "عشان تحدد أكتر من رسالة: Ctrl+كليك، أو Shift+كليك لتحديد مدى.",
+    "en": "Ctrl+click or Shift+click to select several messages.",
+    "kind": "step",
+    "topic": "شاشة أوتلوك والتنقل",
+    "lesson": "o1"
+   },
+   {
+    "ar": "عشان تحدد كل الرسايل في المجلد: Ctrl+A، وبعدها تقدر تحركهم أو تحذفهم مرة واحدة.",
+    "en": "Ctrl+A selects the whole folder.",
+    "kind": "step",
+    "topic": "شاشة أوتلوك والتنقل",
+    "lesson": "o1"
+   },
+   {
+    "ar": "عشان تعمل تنبيه لرسالة مهمة: Home > Follow Up > Add Reminder، وبتحدد التاريخ والوقت.",
+    "en": "Home > Follow Up > Add Reminder.",
+    "kind": "step",
+    "topic": "شاشة أوتلوك والتنقل",
+    "lesson": "o1",
+    "path": "Home > Follow Up"
+   },
+   {
+    "ar": "عشان تعرف حجم صندوق البريد: File > Info، وبيظهر المساحة المستخدمة.",
+    "en": "File > Info shows mailbox usage.",
+    "kind": "step",
+    "topic": "شاشة أوتلوك والتنقل",
+    "lesson": "o1",
+    "path": "File > Info"
+   },
+   {
+    "ar": "عشان تفتح إعدادات الحساب: File > Account Settings > Account Settings.",
+    "en": "File > Account Settings.",
+    "kind": "step",
+    "topic": "شاشة أوتلوك والتنقل",
+    "lesson": "o1",
+    "path": "File > Account Settings"
+   },
+   {
+    "ar": "عشان تضيف حساب: File > Add Account، وتختار نوع الحساب (Microsoft 365 أو IMAP).",
+    "en": "File > Add Account.",
+    "kind": "step",
+    "topic": "شاشة أوتلوك والتنقل",
+    "lesson": "o1",
+    "path": "File > Add Account"
+   },
+   {
+    "ar": "عشان تشوف إصدار أوتلوك وتحدّثه: File > Office Account > Update Options.",
+    "en": "File > Office Account > Update Options.",
+    "kind": "step",
+    "topic": "شاشة أوتلوك والتنقل",
+    "lesson": "o1",
+    "path": "File > Office Account"
+   },
+   {
+    "ar": "عشان تعمل بحث سريع من أي مكان: Ctrl+E بيروح لخانة البحث في الوحدة الحالية.",
+    "en": "Ctrl+E jumps to the search box.",
+    "kind": "step",
+    "topic": "شاشة أوتلوك والتنقل",
+    "lesson": "o1",
+    "path": "Ctrl+E"
+   },
+   {
+    "ar": "عشان تعمل مسودة جديدة بسرعة: Ctrl+N في البريد، وCtrl+Shift+M لو انت في وحدة تانية.",
+    "en": "Ctrl+N new mail; Ctrl+Shift+M from any module.",
+    "kind": "step",
+    "topic": "شاشة أوتلوك والتنقل",
+    "lesson": "o1",
+    "path": "Ctrl+N"
+   },
+   {
+    "ar": "عشان تطبع رسالة: Ctrl+P، والأفضل تطبع PDF بدل ورق لو هتحفظها.",
+    "en": "Ctrl+P prints.",
+    "kind": "step",
+    "topic": "شاشة أوتلوك والتنقل",
+    "lesson": "o1",
+    "path": "Ctrl+P"
+   },
+   {
+    "ar": "عشان تحفظ رسالة على الجهاز: File > Save As، واختار .msg أو .txt أو .html.",
+    "en": "File > Save As keeps a message on disk.",
+    "kind": "step",
+    "topic": "شاشة أوتلوك والتنقل",
+    "lesson": "o1",
+    "path": "File > Save As"
+   },
+   {
+    "ar": "عشان تفتح رسالة محفوظة .msg: دبل كليك عليها، وبتفتح في نافذة أوتلوك.",
+    "en": "A saved .msg opens in Outlook.",
+    "kind": "step",
+    "topic": "شاشة أوتلوك والتنقل",
+    "lesson": "o1"
+   },
+   {
+    "ar": "شريط الحالة تحت بيقولك فيه كام رسالة في المجلد وفيه كام غير مقروء.",
+    "en": "The status bar shows item and unread counts.",
+    "kind": "step",
+    "topic": "شاشة أوتلوك والتنقل",
+    "lesson": "o1"
+   },
+   {
+    "ar": "عشان تغيّر شكل القائمة (خط وكثافة): View > View Settings > Other Settings.",
+    "en": "View > View Settings > Other Settings.",
+    "kind": "step",
+    "topic": "شاشة أوتلوك والتنقل",
+    "lesson": "o1",
+    "path": "View > View Settings"
+   },
+   {
+    "ar": "عشان تعمل عرض مخصص لمجلد معين: View > View Settings > Reset View لو باظ، أو Save View.",
+    "en": "View Settings can be reset or saved.",
+    "kind": "step",
+    "topic": "شاشة أوتلوك والتنقل",
+    "lesson": "o1",
+    "path": "View > View Settings > Reset View"
+   },
+   {
+    "ar": "عشان تثبت عمود في القائمة: اسحب رأس العمود لموضعه، وأوتلوك بيحفظ الترتيب للمجلد.",
+    "en": "Drag a column header to reorder.",
+    "kind": "step",
+    "topic": "شاشة أوتلوك والتنقل",
+    "lesson": "o1"
+   },
+   {
+    "ar": "عشان تشوف كل الرسايل بمعاينة مرفقات: View > Message Preview، وبيظهر سطر زيادة لكل رسالة.",
+    "en": "Message Preview shows an extra line per message.",
+    "kind": "step",
+    "topic": "شاشة أوتلوك والتنقل",
+    "lesson": "o1"
+   },
+   {
+    "ar": "عشان تعمل تصنيف سريع بلون: Home > Categorize، واختار لون واسم للتصنيف.",
+    "en": "Home > Categorize colours a message.",
+    "kind": "step",
+    "topic": "شاشة أوتلوك والتنقل",
+    "lesson": "o1",
+    "path": "Home > Categorize"
+   },
+   {
+    "ar": "عشان تشوف الرسايل بلون التصنيف: View > View Settings > Conditional Formatting، وتضيف شرط على الـ Category.",
+    "en": "Conditional Formatting colours rows by category.",
+    "kind": "step",
+    "topic": "شاشة أوتلوك والتنقل",
+    "lesson": "o1",
+    "path": "View > View Settings > Conditional Formatting"
+   },
+   {
+    "ar": "عشان تشتغل أوفلاين: Send/Receive > Work Offline، والرسايل بتتحفظ وتبعت لما ترجع.",
+    "en": "Send/Receive > Work Offline.",
+    "kind": "step",
+    "topic": "شاشة أوتلوك والتنقل",
+    "lesson": "o1",
+    "path": "Send/Receive > Work Offline"
+   },
+   {
+    "ar": "عشان تحدّث الصندوق فوراً: F9 (Send/Receive All Folders).",
+    "en": "F9 sends and receives everything.",
+    "kind": "step",
+    "topic": "شاشة أوتلوك والتنقل",
+    "lesson": "o1",
+    "path": "F9"
+   },
+   {
+    "ar": "عشان تشوف كل الحسابات في نفس الوقت: قائمة المجلدات فيها حساب لكل إيميل، وكل واحد ليه Inbox.",
+    "en": "Each account has its own Inbox under the folder pane.",
+    "kind": "step",
+    "topic": "شاشة أوتلوك والتنقل",
+    "lesson": "o1"
+   },
+   {
+    "ar": "عشان تعرف انت في أنهي حساب وانت بتكتب: خانة From في الرسالة الجديدة.",
+    "en": "The From box shows the sending account.",
+    "kind": "step",
+    "topic": "شاشة أوتلوك والتنقل",
+    "lesson": "o1",
+    "path": "رسالة جديدة > From"
+   },
+   {
+    "ar": "عشان تختار حساب مختلف للإرسال: From > Other E-mail Address، أو من قائمة الحسابات.",
+    "en": "From lets you send from another account.",
+    "kind": "step",
+    "topic": "شاشة أوتلوك والتنقل",
+    "lesson": "o1",
+    "path": "رسالة جديدة > From"
+   },
+   {
+    "ar": "عشان تفتح خانة Bcc: Options > Bcc في نافذة الرسالة.",
+    "en": "Options > Bcc shows the Bcc box.",
+    "kind": "step",
+    "topic": "شاشة أوتلوك والتنقل",
+    "lesson": "o1",
+    "path": "رسالة جديدة > Options > Bcc"
+   },
+   {
+    "ar": "شريط العنوان بيعرض اسم المجلد وعدد العناصر، وده أسرع من فتح خصائص.",
+    "en": "The title bar shows folder and count.",
+    "kind": "step",
+    "topic": "شاشة أوتلوك والتنقل",
+    "lesson": "o1"
+   },
+   {
+    "ar": "عشان تعمل مجلد تحت مجلد تاني: كليك يمين على الأب > New Folder، فيبقى جوّاه.",
+    "en": "Right-click a folder > New Folder nests it.",
+    "kind": "step",
+    "topic": "شاشة أوتلوك والتنقل",
+    "lesson": "o1",
+    "path": "Folder pane > right-click > New Folder"
+   },
+   {
+    "ar": "عشان تطوي مجلد وتفتحه: السهم الصغير جنبه، أو السهم الشمال في الكيبورد.",
+    "en": "The arrow beside a folder expands or collapses it.",
+    "kind": "step",
+    "topic": "شاشة أوتلوك والتنقل",
+    "lesson": "o1"
+   },
+   {
+    "ar": "عشان تضيف مجلد مفضل: كليك يمين > Add to Favorites، وبيظهر في الأعلى.",
+    "en": "Add to Favorites pins a folder on top.",
+    "kind": "step",
+    "topic": "شاشة أوتلوك والتنقل",
+    "lesson": "o1",
+    "path": "Folder pane > right-click > Add to Favorites"
+   },
+   {
+    "ar": "عشان ترجع للحساب الافتراضي بعد التجربة: Ctrl+1، وبعدها اختار المجلد من القائمة.",
+    "en": "Ctrl+1 returns to Mail.",
+    "kind": "step",
+    "topic": "شاشة أوتلوك والتنقل",
+    "lesson": "o1",
+    "path": "Ctrl+1"
+   },
+   {
+    "ar": "لو أوتلوك بيسأل عن كلمة السر كل مرة، الحساب محتاج تسجيل دخول جديد من File > Account Settings.",
+    "en": "A password prompt every time means the account needs re-signing.",
+    "kind": "step",
+    "topic": "شاشة أوتلوك والتنقل",
+    "lesson": "o1",
+    "path": "File > Account Settings"
+   },
+   {
+    "ar": "لو الرسايل واقفة في Outbox، ده معناه إن الإرسال مش قادر يكمل: تحقق من الاتصال، وبعدها F9.",
+    "en": "Stuck in Outbox means sending cannot complete; check the connection, then F9.",
+    "kind": "step",
+    "topic": "شاشة أوتلوك والتنقل",
+    "lesson": "o1",
+    "path": "Outbox"
+   },
+   {
+    "ar": "عشان تمسح رسالة نهائياً: Shift+Delete، وبتروح لـ Deleted Items وبعدها لـ Recoverable Items.",
+    "en": "Shift+Delete removes permanently after confirmation.",
+    "kind": "step",
+    "topic": "شاشة أوتلوك والتنقل",
+    "lesson": "o1",
+    "path": "Shift+Delete"
+   },
+   {
+    "ar": "عشان ترجع رسالة اتمسحت: Deleted Items > Recover Deleted Items، وبتلاقي المحذوف نهائياً لمدة أيام.",
+    "en": "Deleted Items > Recover Deleted Items.",
+    "kind": "step",
+    "topic": "شاشة أوتلوك والتنقل",
+    "lesson": "o1",
+    "path": "Deleted Items > Recover Deleted Items"
+   },
+   {
+    "ar": "عشان تفرّغ المحذوفات: كليك يمين على Deleted Items > Empty Folder.",
+    "en": "Right-click Deleted Items > Empty Folder.",
+    "kind": "step",
+    "topic": "شاشة أوتلوك والتنقل",
+    "lesson": "o1",
+    "path": "Folder pane > Deleted Items"
+   },
+   {
+    "ar": "عشان تعمل Quick Step لخطوة بتكررها: Home > Quick Steps > Create New.",
+    "en": "Quick Steps automate a repeated action.",
+    "kind": "step",
+    "topic": "شاشة أوتلوك والتنقل",
+    "lesson": "o1",
+    "path": "Home > Quick Steps"
+   },
+   {
+    "ar": "عشان تنقل بين الرسايل بالكيبورد: السهم لفوق وتحت، وEnter بيفتح الرسالة المحددة.",
+    "en": "Arrow keys move; Enter opens.",
+    "kind": "step",
+    "topic": "شاشة أوتلوك والتنقل",
+    "lesson": "o1"
+   },
+   {
+    "ar": "عشان ترجع من الرسالة للقائمة: Esc.",
+    "en": "Esc closes the open message.",
+    "kind": "step",
+    "topic": "شاشة أوتلوك والتنقل",
+    "lesson": "o1"
+   },
+   {
+    "ar": "أوتلوك بيحفظ المسودات تلقائياً في Drafts كل شوية، فلو البرنامج قفل مش هتخسر كل حاجة.",
+    "en": "Outlook autosaves drafts in the Drafts folder.",
+    "kind": "def",
+    "topic": "شاشة أوتلوك والتنقل",
+    "lesson": "o1"
+   }
+  ],
+  "mail": [
+   {
+    "ar": "عشان تكتب رسالة جديدة: Home > New Email، أو Ctrl+N من البريد.",
+    "en": "Home > New Email (Ctrl+N).",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2",
+    "path": "Home > New Email"
+   },
+   {
+    "ar": "من أي وحدة تانية: Ctrl+Shift+M بيفتح رسالة جديدة.",
+    "en": "Ctrl+Shift+M opens a new message from anywhere.",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2",
+    "path": "Ctrl+Shift+M"
+   },
+   {
+    "ar": "خانة To للمستلم الأساسي، وCc للنسخة، وBcc للنسخة المخفية.",
+    "en": "To, Cc, Bcc.",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2"
+   },
+   {
+    "ar": "عشان تظهر Bcc: Options > Bcc في نافذة الرسالة.",
+    "en": "Options > Bcc.",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2",
+    "path": "Options > Bcc"
+   },
+   {
+    "ar": "لو كتبت اسم ناقص، Ctrl+K بيتحقق من الأسماء ويحوّلها لعناوين صحيحة.",
+    "en": "Ctrl+K checks names.",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2",
+    "path": "Ctrl+K"
+   },
+   {
+    "ar": "لو الاسم غلط، هيظهر تحته خط أحمر؛ علم عليه وDelete عشان تشيله من الاقتراحات.",
+    "en": "Remove a wrong suggestion with Delete.",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2"
+   },
+   {
+    "ar": "اكتب الموضوع دايماً؛ رسالة بدون موضوع بتبان غير مهنية وسهل تتوه.",
+    "en": "Always write a subject.",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2"
+   },
+   {
+    "ar": "عشان ترفق ملف: Insert > Attach File، أو اسحب الملف على نافذة الرسالة.",
+    "en": "Insert > Attach File or drag a file in.",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2",
+    "path": "Insert > Attach File"
+   },
+   {
+    "ar": "قبل الإرسال، اتأكد إن المرفق موجود فعلاً؛ أوتلوك بيسألك لو كتبت كلمة attach ومفيش مرفق.",
+    "en": "Outlook warns when you mention an attachment and there is none.",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2"
+   },
+   {
+    "ar": "لو الملف كبير، ارفعه على OneDrive وابعت الرابط: Attach File > Upload to OneDrive.",
+    "en": "Attach File > Upload to OneDrive for large files.",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2",
+    "path": "Insert > Attach File > Upload to OneDrive"
+   },
+   {
+    "ar": "حد حجم المرفقات بيتحدد من السيرفر، وغالباً 20 لـ 25 ميجا في الحسابات العادية.",
+    "en": "The attachment limit comes from the mail server, commonly 20–25 MB.",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2"
+   },
+   {
+    "ar": "عشان تبعت رسالة بأهمية عالية: Home > High Importance (علامة !)، ولو عادية سيبها.",
+    "en": "Home > High Importance (!).",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2",
+    "path": "Home > High Importance"
+   },
+   {
+    "ar": "عشان تبعت في وقت لاحق: Options > Delay Delivery، وحدد Do not deliver before.",
+    "en": "Options > Delay Delivery.",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2",
+    "path": "Options > Delay Delivery"
+   },
+   {
+    "ar": "الرسالة المؤجلة بتفضل في Outbox لحد الميعاد، ولازم أوتلوك يبقى مفتوح وقتها.",
+    "en": "A delayed message waits in Outbox; Outlook must be running.",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2"
+   },
+   {
+    "ar": "عشان تطلب إشعار قراءة: Options > Request a Read Receipt، والمستلم ممكن يرفض.",
+    "en": "Options > Request a Read Receipt.",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2",
+    "path": "Options > Request a Read Receipt"
+   },
+   {
+    "ar": "إشعار القراءة مش دليل قاطع، لأن المستلم بيقدر يختار مايبعتش.",
+    "en": "A read receipt is a request, not a guarantee.",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2"
+   },
+   {
+    "ar": "عشان تحفظ الرسالة كمسودة: Ctrl+S، وبتروح لمجلد Drafts.",
+    "en": "Ctrl+S saves to Drafts.",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2",
+    "path": "Ctrl+S"
+   },
+   {
+    "ar": "عشان ترجع لمسودة: افتح مجلد Drafts ودبل كليك على الرسالة.",
+    "en": "Open the Drafts folder.",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2",
+    "path": "Drafts"
+   },
+   {
+    "ar": "عشان ترسل: زر Send، أو Ctrl+Enter لو الخيار مفعّل، أو Alt+S.",
+    "en": "Send, Ctrl+Enter, or Alt+S.",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2",
+    "path": "Send"
+   },
+   {
+    "ar": "الرد: Ctrl+R، والرد على الكل: Ctrl+Shift+R، والتحويل: Ctrl+F.",
+    "en": "Reply Ctrl+R, Reply All Ctrl+Shift+R, Forward Ctrl+F.",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2"
+   },
+   {
+    "ar": "الرد على الكل بيبعت لكل اللي في الرسالة الأصلية، فاستخدمه بس لو الكل محتاج يعرف.",
+    "en": "Reply All goes to every recipient; use it deliberately.",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2"
+   },
+   {
+    "ar": "التحويل بيفضل فيه نص الرسالة الأصلية، وتقدر تشيله أو تعدّل عليه.",
+    "en": "Forward keeps the original text; you can edit it.",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2"
+   },
+   {
+    "ar": "عشان تحوّل رسالة كمرفق: More > Forward as Attachment.",
+    "en": "More > Forward as Attachment.",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2",
+    "path": "More > Forward as Attachment"
+   },
+   {
+    "ar": "عشان تختار صيغة الرسالة: Format Text > HTML أو Plain Text أو Rich Text.",
+    "en": "Format Text > HTML/Plain Text/Rich Text.",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2",
+    "path": "Format Text"
+   },
+   {
+    "ar": "HTML هي المناسبة للشغل لأنها بتحافظ على التنسيق والصور والجداول.",
+    "en": "HTML keeps formatting, pictures and tables.",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2"
+   },
+   {
+    "ar": "Plain Text بيشيل التنسيق كله، وبيستخدم لو في مشاكل في العرض أو مع قوايم بريد قديمة.",
+    "en": "Plain Text strips formatting.",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2"
+   },
+   {
+    "ar": "عشان تنسخ تنسيق نص: Format Painter، ولو عايز تطبقه على أكتر من مكان دبل كليك عليه.",
+    "en": "Format Painter copies formatting.",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2",
+    "path": "Format Text > Format Painter"
+   },
+   {
+    "ar": "التدقيق الإملائي قبل الإرسال: F7، وبيفحص الموضوع والجسم.",
+    "en": "F7 checks spelling.",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2",
+    "path": "F7"
+   },
+   {
+    "ar": "عشان تضيف رابط: Ctrl+K، واكتب النص والعنوان.",
+    "en": "Ctrl+K inserts a hyperlink.",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2",
+    "path": "Ctrl+K"
+   },
+   {
+    "ar": "عشان تضيف جدول: Insert > Table، واختار عدد الصفوف والأعمدة.",
+    "en": "Insert > Table.",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2",
+    "path": "Insert > Table"
+   },
+   {
+    "ar": "عشان تضيف صورة: Insert > Pictures، واختار من الجهاز.",
+    "en": "Insert > Pictures.",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2",
+    "path": "Insert > Pictures"
+   },
+   {
+    "ar": "التوقيع: Insert > Signature، وبتختار توقيع محفوظ أو تعمل جديد.",
+    "en": "Insert > Signature.",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2",
+    "path": "Insert > Signature"
+   },
+   {
+    "ar": "عشان تحدد توقيع افتراضي لكل رسالة جديدة: File > Options > Mail > Signatures.",
+    "en": "File > Options > Mail > Signatures.",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2",
+    "path": "File > Options > Mail > Signatures"
+   },
+   {
+    "ar": "عشان يبقى فيه توقيع للردود كمان: في نفس النافذة تختار New messages وReplies/forwards.",
+    "en": "Set signatures for new messages and replies separately.",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2"
+   },
+   {
+    "ar": "عشان تبعت لشخص في نسخة مخفية: حطه في Bcc، وباقي المستلمين مايشوفوهوش.",
+    "en": "Bcc hides a recipient from the others.",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2"
+   },
+   {
+    "ar": "عشان تحط تصنيف على الرسالة وقت الإرسال: Options > Categorize.",
+    "en": "Options > Categorize.",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2",
+    "path": "Options > Categorize"
+   },
+   {
+    "ar": "عشان تحفظ الرسالة المرسلة في مجلد معين: Options > Save Sent Item To.",
+    "en": "Options > Save Sent Item To.",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2",
+    "path": "Options > Save Sent Item To"
+   },
+   {
+    "ar": "عشان تطلب تصويت: Options > Use Voting Buttons، وبتحدد الاختيارات.",
+    "en": "Options > Use Voting Buttons.",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2",
+    "path": "Options > Use Voting Buttons"
+   },
+   {
+    "ar": "عشان تضيف علامة متابعة للرسالة اللي بتبعتها: Ctrl+Shift+G.",
+    "en": "Ctrl+Shift+G flags the message.",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2",
+    "path": "Home > Follow Up"
+   },
+   {
+    "ar": "الرد التلقائي (Out of Office): File > Info > Automatic Replies، وبيشتغل مع حسابات Exchange.",
+    "en": "File > Info > Automatic Replies.",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2",
+    "path": "File > Info > Automatic Replies"
+   },
+   {
+    "ar": "في الرد التلقائي، حدد المدة والرسالة، وممكن تحدد مرسلين مختلفين (داخلي وخارجي).",
+    "en": "Set the dates, the message, and inside/outside senders.",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2"
+   },
+   {
+    "ar": "عشان تعمل رد تلقائي في حساب IMAP مش Exchange، الأنسب قاعدة (Rule) بدل الرد التلقائي.",
+    "en": "For IMAP accounts use a rule instead.",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2"
+   },
+   {
+    "ar": "قبل الإرسال، راجع: المستلمين، الموضوع، المرفق، والتوقيع. ده بيوفر اعتذار بعد كده.",
+    "en": "Check recipients, subject, attachment, signature.",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2"
+   },
+   {
+    "ar": "لو بعتت لمستلم غلط، فيه Recall في Exchange بس، وبيشتغل جوه نفس المؤسسة غالباً.",
+    "en": "Recall only works inside Exchange, mostly within the organisation.",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2",
+    "path": "Sent Items > open > Actions > Recall This Message"
+   },
+   {
+    "ar": "لو الـ Recall فشل، ابعت رسالة تصحيح قصيرة وواضحة، وده أسرع من المحاولة.",
+    "en": "If recall fails, send a short correction.",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2"
+   },
+   {
+    "ar": "عشان تعيد إرسال رسالة بنفس المحتوى: افتحها من Sent Items > Actions > Resend This Message.",
+    "en": "Actions > Resend This Message.",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2",
+    "path": "Sent Items > Actions"
+   },
+   {
+    "ar": "عشان تضيف جهة اتصال كمرفق: Insert > Outlook Item، واختار Contact.",
+    "en": "Insert > Outlook Item attaches a contact.",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2",
+    "path": "Insert > Outlook Item"
+   },
+   {
+    "ar": "عشان ترسل رسالة لمجموعة: اكتب اسم المجموعة في To، وأوتلوك بيفردها.",
+    "en": "Type a contact group name in To.",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2"
+   },
+   {
+    "ar": "لو عايز تعرف المجموعة فيها مين قبل الإرسال: اضغط السهم جنب الاسم واختار Expand.",
+    "en": "Expand a group to check its members.",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2"
+   },
+   {
+    "ar": "لو الرسالة مش بتتبعت، شوف Outbox: لو فيها رسالة، معناها الإرسال واقف.",
+    "en": "Check Outbox if a message will not send.",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2",
+    "path": "Outbox"
+   },
+   {
+    "ar": "لو ظهرت رسالة \"Undeliverable\"، اقرا السبب: عنوان غلط، أو صندوق المستلم ممتلئ، أو مرفق كبير.",
+    "en": "Read the undeliverable reason: address, full mailbox, or size.",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2"
+   },
+   {
+    "ar": "عشان تمسح رسالة من غير ما تروح للمحذوفات: Shift+Delete، وبيسألك تأكيد.",
+    "en": "Shift+Delete deletes permanently.",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2",
+    "path": "Shift+Delete"
+   },
+   {
+    "ar": "في أوتلوك الكلاسيكي مفيش Undo Send، فالأفضل تراجع قبل ما تضغط Send.",
+    "en": "Classic Outlook has no Undo Send; review before sending.",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2"
+   },
+   {
+    "ar": "عشان تكتب رسالة بالإنجليزي والعربي مع بعض، اتأكد من اتجاه الفقرة من Format Text > Right-to-Left.",
+    "en": "Format Text > Right-to-Left fixes mixed text.",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2",
+    "path": "Format Text > Paragraph"
+   },
+   {
+    "ar": "عشان تحط خط عربي واضح في الرسالة: Format Text > Font، واختار خط زي Cairo أو Arial.",
+    "en": "Pick a clear Arabic font.",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2"
+   },
+   {
+    "ar": "عشان تحفظ قالب رسالة بتكررها: اكتبها وبعدها File > Save As > Outlook Template (.oft).",
+    "en": "Save a template as .oft.",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2",
+    "path": "File > Save As > Outlook Template"
+   },
+   {
+    "ar": "عشان تستخدم قالب محفوظ: New Items > More Items > Choose Form > User Templates.",
+    "en": "New Items > Choose Form > User Templates.",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2",
+    "path": "New Items > Choose Form"
+   },
+   {
+    "ar": "عشان تكتب رد مختصر: اقتطع من نص الرسالة الأصلية الجزء اللي بترد عليه بس.",
+    "en": "Quote only the part you answer.",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2"
+   },
+   {
+    "ar": "عشان تحدد إن الرد يروح لشخص تاني: Forward بدل Reply، وبعدها تكتب المستلم الجديد.",
+    "en": "Use Forward when the reply belongs to someone else.",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2"
+   },
+   {
+    "ar": "قبل ما تبعت لمجموعة كبيرة، حط العناوين في Bcc، عشان ماتكشفش إيميلات الناس لبعض.",
+    "en": "Use Bcc for large groups.",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2"
+   },
+   {
+    "ar": "لو الرسالة فيها بيانات حساسة، شيل الأسماء الزيادة من الـ To، وفكّر قبل ما تبعت.",
+    "en": "Remove extra recipients before sending sensitive data.",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2"
+   },
+   {
+    "ar": "عشان تشوف الرسالة زي ما المستلم هيشوفها، افتحها في نافذة لوحدها ودبل كليك على الرسالة في Sent Items.",
+    "en": "Open the sent copy to see it as delivered.",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2",
+    "path": "Sent Items > double-click"
+   },
+   {
+    "ar": "عشان تضيف ملاحظة داخلية على رسالة وانت بتحوّلها، اكتب فوق النص الأصلي مش جوّاه.",
+    "en": "Write your note above the quoted text.",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2"
+   },
+   {
+    "ar": "عشان تمنع الرد على الكل على رسالة بعتها، مش متاح دايمًا؛ الحل الأفضل توضيح في نص الرسالة.",
+    "en": "You cannot always block Reply All; say it in the message.",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2"
+   },
+   {
+    "ar": "عشان تحفظ مرفقات رسالة مرة واحدة: File > Save All Attachments من نافذة الرسالة.",
+    "en": "File > Save All Attachments.",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2",
+    "path": "Message > File > Save All Attachments"
+   },
+   {
+    "ar": "عشان تفتح مرفق من غير ما تحفظه: دبل كليك عليه، وبيفتح في البرنامج المناسب.",
+    "en": "Double-click an attachment to open it.",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2"
+   },
+   {
+    "ar": "لو أوتلوك منع فتح مرفق، ده حماية من ملفات خطرة، وممكن تحفظه وتفتحه من برنامج الفحص.",
+    "en": "Blocked attachments are a safety feature.",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2"
+   },
+   {
+    "ar": "عشان تعمل رسالة لمجموعة بأسماء مختلفة في كل مرة، استخدم Contact Group أو Distribution List.",
+    "en": "Contact groups keep a fixed list of recipients.",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2"
+   },
+   {
+    "ar": "لو بتكتب نفس الرد كل يوم، استخدم Quick Part: علم على النص > Insert > Quick Parts > Save Selection.",
+    "en": "Insert > Quick Parts saves a reusable block.",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2",
+    "path": "Insert > Quick Parts"
+   },
+   {
+    "ar": "عشان ترسل رسالة لشخص من غير ما تفتح أوتلوك: من الموقع أو الموبايل، بس الأفضل من نفس الحساب.",
+    "en": "Send from the same account to keep the thread.",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2"
+   },
+   {
+    "ar": "في الشغل، الرد في 24 ساعة عادة مقبولة؛ ولو مش هتقدر، ابعت سطر إنك هترد.",
+    "en": "Acknowledge within a day when you cannot answer yet.",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2"
+   },
+   {
+    "ar": "خلي الموضوع واضح ومحدد: \"طلب شهادة حضور — أحمد كامل\" أفضل من \"استفسار\".",
+    "en": "A specific subject line helps the reader.",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2"
+   },
+   {
+    "ar": "في الرسالة الرسمية: تحية، سبب الرسالة، الطلب، الشكر، والتوقيع. خمسة أجزاء بس.",
+    "en": "Greeting, reason, request, thanks, signature.",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2"
+   },
+   {
+    "ar": "قبل ما تبعت شكوى، اكتبها، وبعدها اقراها تاني؛ لو النبرة عصبية، هدّيها.",
+    "en": "Reread a complaint before sending.",
+    "kind": "step",
+    "topic": "كتابة الرسايل وإرسالها",
+    "lesson": "o2"
+   }
+  ],
+  "folders": [
+   {
+    "ar": "عشان تعمل مجلد جديد: Ctrl+Shift+E، أو كليك يمين على Inbox > New Folder.",
+    "en": "Ctrl+Shift+E creates a folder.",
+    "kind": "step",
+    "topic": "المجلدات والقواعد والتنظيم",
+    "lesson": "o3",
+    "path": "Ctrl+Shift+E"
+   },
+   {
+    "ar": "خلي لكل جهة أو مشروع مجلد: Students، Suppliers، Reports، Archive.",
+    "en": "One folder per sender group or project.",
+    "kind": "step",
+    "topic": "المجلدات والقواعد والتنظيم",
+    "lesson": "o3"
+   },
+   {
+    "ar": "عشان تنقل رسالة لمجلد: اسحبها، أو Ctrl+Shift+V واختار المجلد.",
+    "en": "Drag it, or Ctrl+Shift+V to pick a folder.",
+    "kind": "step",
+    "topic": "المجلدات والقواعد والتنظيم",
+    "lesson": "o3",
+    "path": "Ctrl+Shift+V"
+   },
+   {
+    "ar": "عشان تعمل نسخة في مجلد تاني من غير ما تتحرك: كليك يمين > Move > Copy to Folder.",
+    "en": "Right-click > Move > Copy to Folder.",
+    "kind": "step",
+    "topic": "المجلدات والقواعد والتنظيم",
+    "lesson": "o3",
+    "path": "right-click > Move > Copy to Folder"
+   },
+   {
+    "ar": "عشان تمسح مجلد: كليك يمين > Delete Folder، وبينقل محتواه للمحذوفات.",
+    "en": "Right-click > Delete Folder.",
+    "kind": "step",
+    "topic": "المجلدات والقواعد والتنظيم",
+    "lesson": "o3",
+    "path": "Folder pane > right-click > Delete Folder"
+   },
+   {
+    "ar": "عشان تغيّر اسم مجلد: كليك يمين > Rename، والقواعد اللي بتشاور عليه بتتحدث معاه.",
+    "en": "Rename updates the rules that use it.",
+    "kind": "step",
+    "topic": "المجلدات والقواعد والتنظيم",
+    "lesson": "o3",
+    "path": "right-click > Rename"
+   },
+   {
+    "ar": "عشان تخلي مجلد ظاهر فوق: كليك يمين > Add to Favorites.",
+    "en": "Add to Favorites pins it above.",
+    "kind": "step",
+    "topic": "المجلدات والقواعد والتنظيم",
+    "lesson": "o3",
+    "path": "right-click > Add to Favorites"
+   },
+   {
+    "ar": "عشان تعمل قاعدة تنقل رسايل مرسل معين: اختار الرسالة > Home > Rules > Create Rule.",
+    "en": "Home > Rules > Create Rule.",
+    "kind": "step",
+    "topic": "المجلدات والقواعد والتنظيم",
+    "lesson": "o3",
+    "path": "Home > Rules > Create Rule"
+   },
+   {
+    "ar": "في نافذة القاعدة تختار الشرط: من مين، أو في الموضوع كلمة، أو للمجموعة.",
+    "en": "Pick the condition: sender, subject words, recipients.",
+    "kind": "step",
+    "topic": "المجلدات والقواعد والتنظيم",
+    "lesson": "o3"
+   },
+   {
+    "ar": "وبعدها تختار الفعل: نقل لمجلد، أو تعليم كمقروء، أو حذف، أو تنبيه.",
+    "en": "Pick the action: move, mark read, delete, alert.",
+    "kind": "step",
+    "topic": "المجلدات والقواعد والتنظيم",
+    "lesson": "o3"
+   },
+   {
+    "ar": "عشان تعمل قاعدة مركبة: Home > Rules > Manage Rules & Alerts > New Rule.",
+    "en": "Manage Rules & Alerts > New Rule.",
+    "kind": "step",
+    "topic": "المجلدات والقواعد والتنظيم",
+    "lesson": "o3",
+    "path": "Home > Rules > Manage Rules & Alerts"
+   },
+   {
+    "ar": "في القاعدة المركبة، تقدر تجمع شرطين: من مديرك، وفي الموضوع كلمة \"تقرير\".",
+    "en": "Combine conditions: from your manager and a subject word.",
+    "kind": "step",
+    "topic": "المجلدات والقواعد والتنظيم",
+    "lesson": "o3"
+   },
+   {
+    "ar": "Stop processing more rules بيمنع القواعد اللي بعدها من الشغل على نفس الرسالة.",
+    "en": "Stop processing more rules prevents later rules.",
+    "kind": "step",
+    "topic": "المجلدات والقواعد والتنظيم",
+    "lesson": "o3"
+   },
+   {
+    "ar": "عشان تطبق القاعدة على الرسايل الموجودة: Manage Rules & Alerts > Run Rules Now.",
+    "en": "Run Rules Now applies it to existing mail.",
+    "kind": "step",
+    "topic": "المجلدات والقواعد والتنظيم",
+    "lesson": "o3",
+    "path": "Manage Rules & Alerts > Run Rules Now"
+   },
+   {
+    "ar": "عشان تعدل قاعدة: Manage Rules & Alerts > Change Rule > Edit Rule Settings.",
+    "en": "Change Rule > Edit Rule Settings.",
+    "kind": "step",
+    "topic": "المجلدات والقواعد والتنظيم",
+    "lesson": "o3",
+    "path": "Manage Rules & Alerts"
+   },
+   {
+    "ar": "عشان توقف قاعدة مؤقتاً: شيل علامة الصح من جنبها في Manage Rules & Alerts.",
+    "en": "Untick a rule to pause it.",
+    "kind": "step",
+    "topic": "المجلدات والقواعد والتنظيم",
+    "lesson": "o3"
+   },
+   {
+    "ar": "عشان تحظر مرسل: كليك يمين على الرسالة > Junk > Block Sender.",
+    "en": "Right-click > Junk > Block Sender.",
+    "kind": "step",
+    "topic": "المجلدات والقواعد والتنظيم",
+    "lesson": "o3",
+    "path": "right-click > Junk > Block Sender"
+   },
+   {
+    "ar": "عشان تشيل الحظر: Home > Junk > Junk E-mail Options > Blocked Senders، وبعدها تمسح الاسم.",
+    "en": "Junk E-mail Options > Blocked Senders.",
+    "kind": "step",
+    "topic": "المجلدات والقواعد والتنظيم",
+    "lesson": "o3",
+    "path": "Home > Junk > Junk E-mail Options"
+   },
+   {
+    "ar": "عشان تسمح لمرسل دايماً: كليك يمين > Junk > Never Block Sender.",
+    "en": "Junk > Never Block Sender.",
+    "kind": "step",
+    "topic": "المجلدات والقواعد والتنظيم",
+    "lesson": "o3",
+    "path": "right-click > Junk > Never Block Sender"
+   },
+   {
+    "ar": "Junk E-mail Options فيها أربع مستويات: No Automatic Filtering وLow وHigh وSafe Lists Only.",
+    "en": "Junk levels: No Automatic Filtering, Low, High, Safe Lists Only.",
+    "kind": "step",
+    "topic": "المجلدات والقواعد والتنظيم",
+    "lesson": "o3"
+   },
+   {
+    "ar": "عشان تراجع الرسايل اللي اتظنت سبام بالغلط: افتح مجلد Junk E-mail قبل ما تفرغه.",
+    "en": "Check the Junk E-mail folder before emptying it.",
+    "kind": "step",
+    "topic": "المجلدات والقواعد والتنظيم",
+    "lesson": "o3",
+    "path": "Junk E-mail"
+   },
+   {
+    "ar": "عشان تمسح مجلد كامل: كليك يمين > Empty Folder، وبيتحول للمحذوفات.",
+    "en": "Right-click > Empty Folder.",
+    "kind": "step",
+    "topic": "المجلدات والقواعد والتنظيم",
+    "lesson": "o3",
+    "path": "right-click > Empty Folder"
+   },
+   {
+    "ar": "عشان تحفظ رسالة في الأرشيف: Home > Archive، وبتتنقل لمجلد Archive.",
+    "en": "Home > Archive moves it to the Archive folder.",
+    "kind": "step",
+    "topic": "المجلدات والقواعد والتنظيم",
+    "lesson": "o3",
+    "path": "Home > Archive"
+   },
+   {
+    "ar": "AutoArchive بيشتغل تلقائياً على جدول زمني، وبيتظبط من File > Options > Advanced > AutoArchive Settings.",
+    "en": "File > Options > Advanced > AutoArchive Settings.",
+    "kind": "step",
+    "topic": "المجلدات والقواعد والتنظيم",
+    "lesson": "o3",
+    "path": "File > Options > Advanced"
+   },
+   {
+    "ar": "عشان تعمل تنبيه لرسالة: Ctrl+Shift+G، وبعدها تحدد التاريخ والوقت.",
+    "en": "Ctrl+Shift+G sets a follow-up.",
+    "kind": "step",
+    "topic": "المجلدات والقواعد والتنظيم",
+    "lesson": "o3",
+    "path": "Home > Follow Up"
+   },
+   {
+    "ar": "الرسايل اللي عليها علامة متابعة بتظهر في To-Do List، وده بيمنع نسيان الرد.",
+    "en": "Flagged mail appears in the To-Do List.",
+    "kind": "step",
+    "topic": "المجلدات والقواعد والتنظيم",
+    "lesson": "o3"
+   },
+   {
+    "ar": "عشان تعمل تصنيف بلون: Home > Categorize > All Categories > New، وسمّيه بلون واضح.",
+    "en": "Categorize > All Categories > New.",
+    "kind": "step",
+    "topic": "المجلدات والقواعد والتنظيم",
+    "lesson": "o3",
+    "path": "Home > Categorize"
+   },
+   {
+    "ar": "عشان تشوف الرسايل حسب التصنيف: View > View Settings > Group by > Categories.",
+    "en": "Group by Categories.",
+    "kind": "step",
+    "topic": "المجلدات والقواعد والتنظيم",
+    "lesson": "o3",
+    "path": "View > View Settings > Group by"
+   },
+   {
+    "ar": "عشان تلاقي كل الرسايل اللي عليها علامة: افتح To-Do List أو Search Folder للـ Flagged.",
+    "en": "The To-Do List collects flagged items.",
+    "kind": "step",
+    "topic": "المجلدات والقواعد والتنظيم",
+    "lesson": "o3"
+   },
+   {
+    "ar": "عشان تعمل Quick Step بيحوّل رسالة لمجلد ويعلمها مقروءة بضغطة: Home > Quick Steps > Create New.",
+    "en": "Quick Steps automate two or three steps.",
+    "kind": "step",
+    "topic": "المجلدات والقواعد والتنظيم",
+    "lesson": "o3",
+    "path": "Home > Quick Steps"
+   },
+   {
+    "ar": "عشان تعمل Search Folder (مجلد بحث): Folder > New Search Folder، واختار النوع زي Unread Mail أو From a person.",
+    "en": "Folder > New Search Folder.",
+    "kind": "step",
+    "topic": "المجلدات والقواعد والتنظيم",
+    "lesson": "o3",
+    "path": "Folder > New Search Folder"
+   },
+   {
+    "ar": "Search Folder مابيحفظش رسايل، هو عرض حي لنتيجة شرط، فلو الرسالة اتمسحت بتختفي منه.",
+    "en": "A search folder is a live view, not storage.",
+    "kind": "def",
+    "topic": "المجلدات والقواعد والتنظيم",
+    "lesson": "o3"
+   },
+   {
+    "ar": "عشان تتجاهل محادثة: Home > Ignore، وكل الرسايل الجديدة فيها بتروح للمحذوفات.",
+    "en": "Home > Ignore mutes the whole conversation.",
+    "kind": "step",
+    "topic": "المجلدات والقواعد والتنظيم",
+    "lesson": "o3",
+    "path": "Home > Ignore"
+   },
+   {
+    "ar": "عشان توقف التجاهل: افتح Conversation History أو المجلد، واختار Stop Ignoring.",
+    "en": "Stop Ignoring reverses it.",
+    "kind": "step",
+    "topic": "المجلدات والقواعد والتنظيم",
+    "lesson": "o3"
+   },
+   {
+    "ar": "عشان تنظّف محادثة من الردود المكررة: Home > Clean Up > Clean Up Conversation.",
+    "en": "Clean Up Conversation removes redundant copies.",
+    "kind": "step",
+    "topic": "المجلدات والقواعد والتنظيم",
+    "lesson": "o3",
+    "path": "Home > Clean Up"
+   },
+   {
+    "ar": "عشان تشوف المحادثة كلها في مكان واحد: View > Show as Conversations، وبعدها تتوسّع بالأسهم.",
+    "en": "Show as Conversations groups the thread.",
+    "kind": "step",
+    "topic": "المجلدات والقواعد والتنظيم",
+    "lesson": "o3",
+    "path": "View > Show as Conversations"
+   },
+   {
+    "ar": "عشان تحدد الرسايل المقروءة والغير مقروءة: Ctrl+Q مقروء، Ctrl+U غير مقروء.",
+    "en": "Ctrl+Q read, Ctrl+U unread.",
+    "kind": "step",
+    "topic": "المجلدات والقواعد والتنظيم",
+    "lesson": "o3"
+   },
+   {
+    "ar": "عشان تعلم مجموعة كلها مقروءة: علم عليهم > Home > Mark as Read.",
+    "en": "Select several and Mark as Read.",
+    "kind": "step",
+    "topic": "المجلدات والقواعد والتنظيم",
+    "lesson": "o3",
+    "path": "Home > Mark as Read"
+   },
+   {
+    "ar": "عشان ترجع رسالة اتمسحت: Deleted Items > Recover Deleted Items، وبترجع لو لسه في المدة.",
+    "en": "Deleted Items > Recover Deleted Items.",
+    "kind": "step",
+    "topic": "المجلدات والقواعد والتنظيم",
+    "lesson": "o3",
+    "path": "Deleted Items > Recover Deleted Items"
+   },
+   {
+    "ar": "قبل ما تفرّغ المحذوفات، دوّر فيها على أي رسالة مهمة اتمسحت بالغلط.",
+    "en": "Search Deleted Items before emptying.",
+    "kind": "step",
+    "topic": "المجلدات والقواعد والتنظيم",
+    "lesson": "o3"
+   },
+   {
+    "ar": "عشان ترتب المجلدات في مجموعات: كليك يمين على Inbox > New Folder، وحط المجلدات الفرعية تحته.",
+    "en": "Nest folders under Inbox.",
+    "kind": "step",
+    "topic": "المجلدات والقواعد والتنظيم",
+    "lesson": "o3"
+   },
+   {
+    "ar": "عشان تعرف الرسالة رايحة فين بقاعدة: جرّب القاعدة على رسالة واحدة قبل ما تشغلها على الكل.",
+    "en": "Test a rule on one message before running it widely.",
+    "kind": "step",
+    "topic": "المجلدات والقواعد والتنظيم",
+    "lesson": "o3"
+   },
+   {
+    "ar": "عشان تمنع قاعدة غلط، ابدأ بـ Move to folder بدل Delete، وانت بتشوف النتيجة.",
+    "en": "Start a new rule with Move, not Delete.",
+    "kind": "step",
+    "topic": "المجلدات والقواعد والتنظيم",
+    "lesson": "o3"
+   },
+   {
+    "ar": "عشان تعمل قاعدة على موضوع معين: اختار كلمة في الموضوع > Home > Rules > Create Rule > Subject contains.",
+    "en": "Rules can key on subject words.",
+    "kind": "step",
+    "topic": "المجلدات والقواعد والتنظيم",
+    "lesson": "o3"
+   },
+   {
+    "ar": "عشان تخلي رسايل المدير تنبّهك: Create Rule > Display in the New Item Alert window.",
+    "en": "A rule can show a new-item alert.",
+    "kind": "step",
+    "topic": "المجلدات والقواعد والتنظيم",
+    "lesson": "o3"
+   },
+   {
+    "ar": "عشان تعرف القواعد اللي شغالة على حسابك: File > Manage Rules & Alerts، وفيها قائمة كاملة.",
+    "en": "File > Manage Rules & Alerts lists them.",
+    "kind": "step",
+    "topic": "المجلدات والقواعد والتنظيم",
+    "lesson": "o3",
+    "path": "File > Manage Rules & Alerts"
+   },
+   {
+    "ar": "عشان تنسخ قاعدة لحساب تاني: في Manage Rules & Alerts > Copy، وبعدها Change Folder.",
+    "en": "Copy a rule and change its folder.",
+    "kind": "step",
+    "topic": "المجلدات والقواعد والتنظيم",
+    "lesson": "o3",
+    "path": "Manage Rules & Alerts > Copy"
+   },
+   {
+    "ar": "لو القاعدة مش شغالة، اتأكد إنها مفعّلة ومفيش قاعدة قبلها بـ Stop Processing.",
+    "en": "Check the rule is enabled and nothing stops before it.",
+    "kind": "step",
+    "topic": "المجلدات والقواعد والتنظيم",
+    "lesson": "o3"
+   },
+   {
+    "ar": "الرسايل المهمة في الشغل يفضل تفضل في Inbox أو مجلد متابعة، مش تختفي في مجلد بعيد.",
+    "en": "Keep work-critical mail visible.",
+    "kind": "step",
+    "topic": "المجلدات والقواعد والتنظيم",
+    "lesson": "o3"
+   },
+   {
+    "ar": "عشان تعمل مجلد أرشيف شهري: Archive2026-01 وArchive2026-02، وبيسهل البحث بعدين.",
+    "en": "Monthly archive folders make searching easy.",
+    "kind": "step",
+    "topic": "المجلدات والقواعد والتنظيم",
+    "lesson": "o3"
+   },
+   {
+    "ar": "عشان تنقل رسايل كتير مرة واحدة: علم على المدى > Ctrl+Shift+V، واختار المجلد.",
+    "en": "Select a range and Ctrl+Shift+V.",
+    "kind": "step",
+    "topic": "المجلدات والقواعد والتنظيم",
+    "lesson": "o3"
+   },
+   {
+    "ar": "عشان تخلي عمود الحجم ظاهر: View > Add Columns > Size، وبتشوف المرفقات الكبيرة.",
+    "en": "View > Add Columns > Size.",
+    "kind": "step",
+    "topic": "المجلدات والقواعد والتنظيم",
+    "lesson": "o3",
+    "path": "View > Add Columns"
+   },
+   {
+    "ar": "لو صندوقك قرب يمتلئ، رتب حسب Size ونزّل المرفقات الكبيرة أو امسحها.",
+    "en": "Sort by Size to find the big items.",
+    "kind": "step",
+    "topic": "المجلدات والقواعد والتنظيم",
+    "lesson": "o3"
+   },
+   {
+    "ar": "عشان تعمل Clean Up Folder: Home > Clean Up > Clean Up Folder، وبيشيل النسخ المكررة.",
+    "en": "Clean Up Folder removes duplicate copies.",
+    "kind": "step",
+    "topic": "المجلدات والقواعد والتنظيم",
+    "lesson": "o3",
+    "path": "Home > Clean Up"
+   },
+   {
+    "ar": "قبل Clean Up Folder، خد بالك إنه بيمسح الرسايل اللي فيها نفس النص، فراجعه على مجلد تجريبي الأول.",
+    "en": "Try Clean Up on a test folder first.",
+    "kind": "step",
+    "topic": "المجلدات والقواعد والتنظيم",
+    "lesson": "o3"
+   },
+   {
+    "ar": "عشان تصنّف رسالة كمهمة: اسحبها لـ Tasks، أو Home > Follow Up > Add Reminder.",
+    "en": "Drag to Tasks or add a reminder.",
+    "kind": "step",
+    "topic": "المجلدات والقواعد والتنظيم",
+    "lesson": "o3"
+   },
+   {
+    "ar": "عشان تحوّل رسالة لموعد: اسحبها لـ Calendar، وبتفتح كموعد فيه نص الرسالة.",
+    "en": "Drag a message to Calendar to make an appointment.",
+    "kind": "step",
+    "topic": "المجلدات والقواعد والتنظيم",
+    "lesson": "o3"
+   },
+   {
+    "ar": "عشان تعمل مجلد للحاجات اللي مستنية رد: Waiting، وبتحط فيه كل رسالة مستنية إجابة.",
+    "en": "A Waiting folder tracks replies you owe or expect.",
+    "kind": "step",
+    "topic": "المجلدات والقواعد والتنظيم",
+    "lesson": "o3"
+   },
+   {
+    "ar": "عشان تنضّف Inbox كل يوم خمس دقايق: امسح، انقل، علّم كمتابعة، واقفل.",
+    "en": "Five minutes a day keeps the Inbox usable.",
+    "kind": "step",
+    "topic": "المجلدات والقواعد والتنظيم",
+    "lesson": "o3"
+   },
+   {
+    "ar": "لو المجلدات كترت وبقيت مش لاقي حاجة، رجّع التنظيم لخمس مجلدات أساسية بس.",
+    "en": "Five core folders beat thirty unused ones.",
+    "kind": "step",
+    "topic": "المجلدات والقواعد والتنظيم",
+    "lesson": "o3"
+   }
+  ],
+  "calendar": [
+   {
+    "ar": "عشان تفتح التقويم: Ctrl+2، أو كليك على أيقونة التقويم تحت.",
+    "en": "Ctrl+2 opens Calendar.",
+    "kind": "step",
+    "topic": "التقويم والمواعيد والاجتماعات",
+    "lesson": "o6",
+    "path": "Ctrl+2"
+   },
+   {
+    "ar": "عشان تعمل موعد: Ctrl+Shift+A، وبيتفتح على التاريخ والوقت المحدد.",
+    "en": "Ctrl+Shift+A makes an appointment.",
+    "kind": "step",
+    "topic": "التقويم والمواعيد والاجتماعات",
+    "lesson": "o6",
+    "path": "Ctrl+Shift+A"
+   },
+   {
+    "ar": "عشان تعمل اجتماع وتدعو ناس: Ctrl+Shift+Q، وبيفتح نافذة فيها Attendees.",
+    "en": "Ctrl+Shift+Q makes a meeting with attendees.",
+    "kind": "step",
+    "topic": "التقويم والمواعيد والاجتماعات",
+    "lesson": "o6",
+    "path": "Ctrl+Shift+Q"
+   },
+   {
+    "ar": "الموعد (Appointment) على تقويمك بس، والاجتماع (Meeting) بيتبعت دعوة لناس تانية.",
+    "en": "An appointment is yours; a meeting invites others.",
+    "kind": "def",
+    "topic": "التقويم والمواعيد والاجتماعات",
+    "lesson": "o6"
+   },
+   {
+    "ar": "عشان تدعو حد لاجتماع: في خانة To اكتب الإيميل أو اختار من جهات الاتصال.",
+    "en": "Add attendees in the To box.",
+    "kind": "step",
+    "topic": "التقويم والمواعيد والاجتماعات",
+    "lesson": "o6"
+   },
+   {
+    "ar": "عشان تشوف أوقات الناس فاضية إمتى: Meeting > Scheduling Assistant.",
+    "en": "Scheduling Assistant shows everyone's availability.",
+    "kind": "step",
+    "topic": "التقويم والمواعيد والاجتماعات",
+    "lesson": "o6",
+    "path": "Meeting > Scheduling Assistant"
+   },
+   {
+    "ar": "في Scheduling Assistant، الخطوط الخضرا فاضي، والزرقا مشغول، والرمادية بره ساعات العمل.",
+    "en": "Green is free, blue busy, grey outside work hours.",
+    "kind": "step",
+    "topic": "التقويم والمواعيد والاجتماعات",
+    "lesson": "o6"
+   },
+   {
+    "ar": "عشان تختار قاعة اجتماعات: Rooms، وبتضيفها كأنها مشارك.",
+    "en": "Add a room like an attendee.",
+    "kind": "step",
+    "topic": "التقويم والمواعيد والاجتماعات",
+    "lesson": "o6",
+    "path": "Meeting > Rooms"
+   },
+   {
+    "ar": "عشان تخلي الموعد متكرر: Meeting > Recurrence، وتحدد يومي أو أسبوعي أو شهري وعدد المرات.",
+    "en": "Recurrence sets a repeating event.",
+    "kind": "step",
+    "topic": "التقويم والمواعيد والاجتماعات",
+    "lesson": "o6",
+    "path": "Meeting > Recurrence"
+   },
+   {
+    "ar": "لما تعدّل موعد متكرر، أوتلوك بيسألك: السلسلة كلها ولا النسخة دي بس.",
+    "en": "Editing a series asks: this occurrence or the whole series.",
+    "kind": "step",
+    "topic": "التقويم والمواعيد والاجتماعات",
+    "lesson": "o6"
+   },
+   {
+    "ar": "عشان تعمل موعد ليوم كامل: علم على All day event، وبيظهر في الشريط العلوي.",
+    "en": "All day event sits in the top band.",
+    "kind": "step",
+    "topic": "التقويم والمواعيد والاجتماعات",
+    "lesson": "o6"
+   },
+   {
+    "ar": "عشان تعرض يومين أو أسبوع: View > Day أو Work Week أو Week أو Month.",
+    "en": "View > Day / Work Week / Week / Month.",
+    "kind": "step",
+    "topic": "التقويم والمواعيد والاجتماعات",
+    "lesson": "o6",
+    "path": "View > Day/Week/Month"
+   },
+   {
+    "ar": "Schedule View بيعرض تقويمك وتقويم اللي معاك جنب بعض بالعرض الأفقي.",
+    "en": "Schedule View lines up several calendars horizontally.",
+    "kind": "step",
+    "topic": "التقويم والمواعيد والاجتماعات",
+    "lesson": "o6",
+    "path": "View > Schedule View"
+   },
+   {
+    "ar": "عشان تقارن تقويمين فوق بعض: علم على Overlay في تبويب التقويم.",
+    "en": "Overlay stacks two calendars.",
+    "kind": "step",
+    "topic": "التقويم والمواعيد والاجتماعات",
+    "lesson": "o6",
+    "path": "Calendar > Overlay"
+   },
+   {
+    "ar": "عشان تغيّر حالة الموعد: Show As > Free أو Tentative أو Busy أو Out of Office.",
+    "en": "Show As: Free, Tentative, Busy, Out of Office.",
+    "kind": "step",
+    "topic": "التقويم والمواعيد والاجتماعات",
+    "lesson": "o6"
+   },
+   {
+    "ar": "لو عايز الناس تعرف إنك في أجازة، اختار Out of Office مش Busy.",
+    "en": "Use Out of Office for leave, not Busy.",
+    "kind": "step",
+    "topic": "التقويم والمواعيد والاجتماعات",
+    "lesson": "o6"
+   },
+   {
+    "ar": "عشان تخلي الموعد خاص: Private، وباقي الناس تشوف إنك مشغول بس.",
+    "en": "Private hides the details from others.",
+    "kind": "step",
+    "topic": "التقويم والمواعيد والاجتماعات",
+    "lesson": "o6"
+   },
+   {
+    "ar": "عشان تضيف تنبيه: Reminder، وبتحدد قبل الموعد بكام دقيقة.",
+    "en": "A reminder alerts you before the event.",
+    "kind": "step",
+    "topic": "التقويم والمواعيد والاجتماعات",
+    "lesson": "o6"
+   },
+   {
+    "ar": "عشان تغيّر التنبيه الافتراضي: File > Options > Calendar > Calendar options > Default reminders.",
+    "en": "File > Options > Calendar sets the default reminder.",
+    "kind": "step",
+    "topic": "التقويم والمواعيد والاجتماعات",
+    "lesson": "o6",
+    "path": "File > Options > Calendar"
+   },
+   {
+    "ar": "عشان تحدّد ساعات العمل: File > Options > Calendar > Work time، وبتحدد الأيام والساعات.",
+    "en": "Work time sets the working hours.",
+    "kind": "step",
+    "topic": "التقويم والمواعيد والاجتماعات",
+    "lesson": "o6",
+    "path": "File > Options > Calendar > Work time"
+   },
+   {
+    "ar": "عشان تضيف بلد تانية: File > Options > Calendar > Time zones > Show a second time zone.",
+    "en": "A second time zone helps with remote teams.",
+    "kind": "step",
+    "topic": "التقويم والمواعيد والاجتماعات",
+    "lesson": "o6",
+    "path": "File > Options > Calendar"
+   },
+   {
+    "ar": "في الاجتماع، ضيف المرفقات والملاحظات في نفس النافذة قبل ما تبعت الدعوة.",
+    "en": "Add attachments and an agenda before sending.",
+    "kind": "step",
+    "topic": "التقويم والمواعيد والاجتماعات",
+    "lesson": "o6"
+   },
+   {
+    "ar": "عشان تشوف مين رد: افتح الاجتماع من التقويم > Tracking، وفيها حالة كل مشارك.",
+    "en": "The Tracking tab shows every response.",
+    "kind": "step",
+    "topic": "التقويم والمواعيد والاجتماعات",
+    "lesson": "o6",
+    "path": "Meeting > Tracking"
+   },
+   {
+    "ar": "الردود: Accept أو Tentative أو Decline، وبتقدر تضيف تعليق قبل الإرسال.",
+    "en": "Accept, Tentative, Decline.",
+    "kind": "step",
+    "topic": "التقويم والمواعيد والاجتماعات",
+    "lesson": "o6"
+   },
+   {
+    "ar": "عشان تقترح وقت تاني: Propose New Time، وبيروح للمنظّم كاقتراح.",
+    "en": "Propose New Time sends an alternative.",
+    "kind": "step",
+    "topic": "التقويم والمواعيد والاجتماعات",
+    "lesson": "o6",
+    "path": "Meeting > Propose New Time"
+   },
+   {
+    "ar": "الموافقة على دعوة بتحط الموعد في تقويمك، والرفض بيشيله.",
+    "en": "Accept adds it; Decline removes it.",
+    "kind": "step",
+    "topic": "التقويم والمواعيد والاجتماعات",
+    "lesson": "o6"
+   },
+   {
+    "ar": "لو قبلت دعوة واتغير ميعادها، أوتلوك بيحدّث الموعد تلقائياً.",
+    "en": "Accepted meetings update when the organiser changes them.",
+    "kind": "step",
+    "topic": "التقويم والمواعيد والاجتماعات",
+    "lesson": "o6"
+   },
+   {
+    "ar": "عشان تلغي اجتماع انت منظّمه: افتحه > Cancel Meeting، وبيتبعت إلغاء للكل.",
+    "en": "Cancel Meeting notifies everyone.",
+    "kind": "step",
+    "topic": "التقويم والمواعيد والاجتماعات",
+    "lesson": "o6"
+   },
+   {
+    "ar": "لو انت مش المنظّم، تقدر ترفض أو تسيب المنصب بس، مش تلغي الاجتماع.",
+    "en": "Only the organiser can cancel the meeting.",
+    "kind": "step",
+    "topic": "التقويم والمواعيد والاجتماعات",
+    "lesson": "o6"
+   },
+   {
+    "ar": "عشان تحوّل الدعوة لشخص تاني: Forward، مع ملاحظة إنه مش هيبقى مشارك رسمي.",
+    "en": "Forwarding an invitation does not make them a participant.",
+    "kind": "step",
+    "topic": "التقويم والمواعيد والاجتماعات",
+    "lesson": "o6"
+   },
+   {
+    "ar": "عشان تحجز وقت تركيز: اعمل موعد Show As = Busy اسمه Focus Time.",
+    "en": "Block focus time as Busy.",
+    "kind": "step",
+    "topic": "التقويم والمواعيد والاجتماعات",
+    "lesson": "o6"
+   },
+   {
+    "ar": "عشان تنقل موعد: اسحبه لمكان جديد، أو افتحه وعدّل الوقت.",
+    "en": "Drag to move an event.",
+    "kind": "step",
+    "topic": "التقويم والمواعيد والاجتماعات",
+    "lesson": "o6"
+   },
+   {
+    "ar": "عشان تعمل نسخة من موعد: Ctrl+اسحب، وبتطلع نسخة بنفس التفاصيل.",
+    "en": "Ctrl+drag copies an event.",
+    "kind": "step",
+    "topic": "التقويم والمواعيد والاجتماعات",
+    "lesson": "o6"
+   },
+   {
+    "ar": "عشان تطبع التقويم: File > Print، واختار Weekly Style أو Monthly Style.",
+    "en": "File > Print offers weekly and monthly styles.",
+    "kind": "step",
+    "topic": "التقويم والمواعيد والاجتماعات",
+    "lesson": "o6",
+    "path": "File > Print"
+   },
+   {
+    "ar": "عشان تشوف التقويم في الإيميل: Calendar Peek بيظهر لما تحط الماوس على أيقونة التقويم.",
+    "en": "Calendar Peek shows it without switching module.",
+    "kind": "step",
+    "topic": "التقويم والمواعيد والاجتماعات",
+    "lesson": "o6"
+   },
+   {
+    "ar": "عشان تبحث في التقويم: خانة البحث في تبويب التقويم، وتقدر تدور بكلمة في الموضوع.",
+    "en": "The search box works in Calendar too.",
+    "kind": "step",
+    "topic": "التقويم والمواعيد والاجتماعات",
+    "lesson": "o6"
+   },
+   {
+    "ar": "عشان تضيف عطلات رسمية: File > Options > Calendar > Add Holidays.",
+    "en": "File > Options > Calendar > Add Holidays.",
+    "kind": "step",
+    "topic": "التقويم والمواعيد والاجتماعات",
+    "lesson": "o6",
+    "path": "File > Options > Calendar > Add Holidays"
+   },
+   {
+    "ar": "عشان تصنّف المواعيد: Categorize، زي محاضرات واجتماعات وإجازات بألوان مختلفة.",
+    "en": "Categorize appointments by colour.",
+    "kind": "step",
+    "topic": "التقويم والمواعيد والاجتماعات",
+    "lesson": "o6"
+   },
+   {
+    "ar": "عشان تعمل مجموعة تقويمات: Calendar Groups > Create New Calendar Group، وتجمع فيها تقويمات الفريق.",
+    "en": "Calendar Groups collect team calendars.",
+    "kind": "step",
+    "topic": "التقويم والمواعيد والاجتماعات",
+    "lesson": "o6",
+    "path": "Calendar Groups"
+   },
+   {
+    "ar": "عشان تفتح تقويم حد تاني: Open Calendar > From Address Book، وبيظهر جنب تقويمك.",
+    "en": "Open Calendar > From Address Book.",
+    "kind": "step",
+    "topic": "التقويم والمواعيد والاجتماعات",
+    "lesson": "o6",
+    "path": "Open Calendar"
+   },
+   {
+    "ar": "لو مش شايف تفاصيل تقويم زميلك، ده صلاحيات مشاركة، وبيتحدد من عنده.",
+    "en": "Missing details are a sharing permission.",
+    "kind": "step",
+    "topic": "التقويم والمواعيد والاجتماعات",
+    "lesson": "o6"
+   },
+   {
+    "ar": "عشان تشارك تقويمك: Home > Share Calendar، وبتحدد الشخص وصلاحية العرض.",
+    "en": "Share Calendar sets what others can see.",
+    "kind": "step",
+    "topic": "التقويم والمواعيد والاجتماعات",
+    "lesson": "o6",
+    "path": "Home > Share Calendar"
+   },
+   {
+    "ar": "عشان تبعت مواعيدك كصورة أو جدول: Home > E-mail Calendar، وبتختار المدى والتفاصيل.",
+    "en": "E-mail Calendar sends a snapshot.",
+    "kind": "step",
+    "topic": "التقويم والمواعيد والاجتماعات",
+    "lesson": "o6",
+    "path": "Home > E-mail Calendar"
+   },
+   {
+    "ar": "عشان تصدّر التقويم: File > Save Calendar، وبيتحفظ كملف .ics.",
+    "en": "File > Save Calendar exports .ics.",
+    "kind": "step",
+    "topic": "التقويم والمواعيد والاجتماعات",
+    "lesson": "o6",
+    "path": "File > Save Calendar"
+   },
+   {
+    "ar": "عشان تستورد تقويم من ملف .ics: File > Open & Export > Import an iCalendar (.ics).",
+    "en": "File > Open & Export > Import an iCalendar.",
+    "kind": "step",
+    "topic": "التقويم والمواعيد والاجتماعات",
+    "lesson": "o6",
+    "path": "File > Open & Export"
+   },
+   {
+    "ar": "عشان تخلي الموعد متاح للكل من غير دعوة: Publish Online أو Share، حسب نوع الحساب.",
+    "en": "Publishing depends on the account type.",
+    "kind": "step",
+    "topic": "التقويم والمواعيد والاجتماعات",
+    "lesson": "o6"
+   },
+   {
+    "ar": "قبل ما تعمل اجتماع، اسأل نفسك: ينفع إيميل؟ الاجتماع بياكل وقت كل الحاضرين.",
+    "en": "Ask whether an email would do instead.",
+    "kind": "step",
+    "topic": "التقويم والمواعيد والاجتماعات",
+    "lesson": "o6"
+   },
+   {
+    "ar": "خلي مدة الاجتماع 25 أو 50 دقيقة بدل 30 و60، وده بيدي مساحة تنفس بين الاجتماعات.",
+    "en": "25 and 50 minute meetings leave breathing room.",
+    "kind": "step",
+    "topic": "التقويم والمواعيد والاجتماعات",
+    "lesson": "o6"
+   },
+   {
+    "ar": "في الدعوة، اكتب هدف الاجتماع وجدول الأعمال، عشان الناس تيجي مستعدة.",
+    "en": "Put the goal and agenda in the invitation.",
+    "kind": "step",
+    "topic": "التقويم والمواعيد والاجتماعات",
+    "lesson": "o6"
+   },
+   {
+    "ar": "لو الاجتماع هيبقى أونلاين، حط رابط الاجتماع في المكان المخصص أو في نص الدعوة.",
+    "en": "Put the online meeting link in the invitation.",
+    "kind": "step",
+    "topic": "التقويم والمواعيد والاجتماعات",
+    "lesson": "o6"
+   },
+   {
+    "ar": "عشان تعرف الناس هتوصل إمتى: في الرد بتقدر تكتب تعليق، وبيظهر للمنظّم في Tracking.",
+    "en": "Responses with comments show on the Tracking tab.",
+    "kind": "step",
+    "topic": "التقويم والمواعيد والاجتماعات",
+    "lesson": "o6"
+   },
+   {
+    "ar": "لو الموعد اتأجل، حدّثه من التقويم عشان الدعوات تتحدث تلقائياً، مش تبعت إيميل جديد.",
+    "en": "Update the event so invitations refresh.",
+    "kind": "step",
+    "topic": "التقويم والمواعيد والاجتماعات",
+    "lesson": "o6"
+   },
+   {
+    "ar": "عشان تعمل موعد أسبوعي ثابت: Recurrence > Weekly > كل يوم أحد، وعدد المرات أو بدون نهاية.",
+    "en": "Weekly recurrence with an end date.",
+    "kind": "step",
+    "topic": "التقويم والمواعيد والاجتماعات",
+    "lesson": "o6"
+   },
+   {
+    "ar": "لو نسيت تحدد نهاية للتكرار، السلسلة بتفضل للأبد؛ راجع Recurrence وحدد النهاية.",
+    "en": "A series without an end repeats forever.",
+    "kind": "step",
+    "topic": "التقويم والمواعيد والاجتماعات",
+    "lesson": "o6"
+   },
+   {
+    "ar": "عشان تحذف موعد متكرر: Delete > Delete Occurrence أو Delete Series.",
+    "en": "Delete one occurrence or the whole series.",
+    "kind": "step",
+    "topic": "التقويم والمواعيد والاجتماعات",
+    "lesson": "o6"
+   },
+   {
+    "ar": "لو المواعيد كتير ومش لاحق، ابدأ بتقصير المدد وتقليل عدد الحاضرين.",
+    "en": "Shorter meetings with fewer people.",
+    "kind": "step",
+    "topic": "التقويم والمواعيد والاجتماعات",
+    "lesson": "o6"
+   },
+   {
+    "ar": "في التقويم، اللون بيساعد: اجتماعات بلون، تدريب بلون، إجازة بلون تالت.",
+    "en": "Colour-code meeting types.",
+    "kind": "step",
+    "topic": "التقويم والمواعيد والاجتماعات",
+    "lesson": "o6"
+   },
+   {
+    "ar": "عشان تضيف مهمة للتقويم: اسحبها من Tasks للتقويم، وبتظهر كموعد.",
+    "en": "Drag a task onto the calendar.",
+    "kind": "step",
+    "topic": "التقويم والمواعيد والاجتماعات",
+    "lesson": "o6"
+   },
+   {
+    "ar": "قبل ما تقبل دعوة، شوف هل فيه تعارض: أوتلوك بيعرض التعارض في نفس النافذة.",
+    "en": "Outlook shows conflicts before you accept.",
+    "kind": "step",
+    "topic": "التقويم والمواعيد والاجتماعات",
+    "lesson": "o6"
+   },
+   {
+    "ar": "لو قبلت دعوة بالغلط، افتحها واختار Decline، وده بيبلّغ المنظّم.",
+    "en": "Decline notifies the organiser.",
+    "kind": "step",
+    "topic": "التقويم والمواعيد والاجتماعات",
+    "lesson": "o6"
+   },
+   {
+    "ar": "عشان تعمل موعد من رسالة: اسحب الرسالة لتبويب التقويم، وبيتحول لموعد فيه نصها.",
+    "en": "Drag an email to Calendar.",
+    "kind": "step",
+    "topic": "التقويم والمواعيد والاجتماعات",
+    "lesson": "o6"
+   },
+   {
+    "ar": "لو بتشتغل مع فريق في بلد تاني، فعّل الساعة التانية واكتب المواعيد بالتوقيت المحلي للطرفين.",
+    "en": "Show a second time zone and state both times.",
+    "kind": "step",
+    "topic": "التقويم والمواعيد والاجتماعات",
+    "lesson": "o6"
+   }
+  ],
+  "people": [
+   {
+    "ar": "وحدة People (Ctrl+4) فيها جهات الاتصال ومجموعاتها.",
+    "en": "Ctrl+4 opens People.",
+    "kind": "step",
+    "topic": "الأشخاص والمهام",
+    "lesson": "o7",
+    "path": "Ctrl+4"
+   },
+   {
+    "ar": "عشان تضيف جهة اتصال: Ctrl+Shift+C، واكتب الاسم والإيميل والتليفون.",
+    "en": "Ctrl+Shift+C adds a contact.",
+    "kind": "step",
+    "topic": "الأشخاص والمهام",
+    "lesson": "o7",
+    "path": "Ctrl+Shift+C"
+   },
+   {
+    "ar": "عشان تضيف مرسل رسالة لجهات الاتصال: كليك يمين على اسمه > Add to Outlook Contacts.",
+    "en": "Right-click the sender > Add to Outlook Contacts.",
+    "kind": "step",
+    "topic": "الأشخاص والمهام",
+    "lesson": "o7",
+    "path": "right-click > Add to Outlook Contacts"
+   },
+   {
+    "ar": "جهة الاتصال فيها حقول كتير: الاسم الأول والأخير، الشركة، الوظيفة، التليفون، والعنوان.",
+    "en": "A contact holds name, company, phones, address, notes.",
+    "kind": "step",
+    "topic": "الأشخاص والمهام",
+    "lesson": "o7"
+   },
+   {
+    "ar": "خانة Notes مفيدة تسجل فيها أي معلومة عن الشخص، زي إنه بيفضل الاتصال بعد الضهر.",
+    "en": "Notes hold the small facts you would otherwise forget.",
+    "kind": "step",
+    "topic": "الأشخاص والمهام",
+    "lesson": "o7"
+   },
+   {
+    "ar": "عشان تضيف صورة لجهة اتصال: دبل كليك على الصورة > Add Picture.",
+    "en": "Add Picture on the contact card.",
+    "kind": "step",
+    "topic": "الأشخاص والمهام",
+    "lesson": "o7"
+   },
+   {
+    "ar": "Contact Card بتظهر لما تحط الماوس على الاسم في رسالة، وفيها الإيميل والتليفون بسرعة.",
+    "en": "The contact card appears on hover.",
+    "kind": "step",
+    "topic": "الأشخاص والمهام",
+    "lesson": "o7"
+   },
+   {
+    "ar": "عشان تعمل مجموعة: Ctrl+Shift+L، وسمّيها زي team_alhayat، وبعدها Add Members.",
+    "en": "Ctrl+Shift+L makes a contact group.",
+    "kind": "step",
+    "topic": "الأشخاص والمهام",
+    "lesson": "o7",
+    "path": "Ctrl+Shift+L"
+   },
+   {
+    "ar": "المجموعة بتوفر وقت، لكن لو حد فيها اتغير لازم تعدّلها، مش تعتمد على الذاكرة.",
+    "en": "Update the group when a member changes.",
+    "kind": "step",
+    "topic": "الأشخاص والمهام",
+    "lesson": "o7"
+   },
+   {
+    "ar": "في الرسالة، اضغط السهم جنب اسم المجموعة واختار Expand عشان تشوف الأعضاء وتتأكد.",
+    "en": "Expand shows the members before you send.",
+    "kind": "step",
+    "topic": "الأشخاص والمهام",
+    "lesson": "o7"
+   },
+   {
+    "ar": "عشان تصنّف جهات الاتصال: Categorize، زي موردين وطلبة وزملاء.",
+    "en": "Categorize contacts by relationship.",
+    "kind": "step",
+    "topic": "الأشخاص والمهام",
+    "lesson": "o7",
+    "path": "Home > Categorize"
+   },
+   {
+    "ar": "عشان تلاقي حد بسرعة: اكتب حرفين في خانة البحث في People.",
+    "en": "The People search box finds by name.",
+    "kind": "step",
+    "topic": "الأشخاص والمهام",
+    "lesson": "o7"
+   },
+   {
+    "ar": "عشان تشوف جهات الاتصال في قائمة: View > List View، وبتفرز بالأعمدة.",
+    "en": "View > List View sorts by column.",
+    "kind": "step",
+    "topic": "الأشخاص والمهام",
+    "lesson": "o7",
+    "path": "View > List View"
+   },
+   {
+    "ar": "Address Book (Ctrl+Shift+B) بيوريك جهات الاتصال والجالوبال ليست بتاعة الشركة.",
+    "en": "Ctrl+Shift+B opens the address book.",
+    "kind": "step",
+    "topic": "الأشخاص والمهام",
+    "lesson": "o7",
+    "path": "Ctrl+Shift+B"
+   },
+   {
+    "ar": "عشان تحفظ جهة اتصال كملف: افتحها > File > Save As > vCard Files (.vcf).",
+    "en": "Save a contact as .vcf.",
+    "kind": "step",
+    "topic": "الأشخاص والمهام",
+    "lesson": "o7",
+    "path": "File > Save As > vCard"
+   },
+   {
+    "ar": "عشان تبعت جهة اتصال لحد: Forward Contact، أو Insert > Outlook Item في رسالة.",
+    "en": "Forward Contact sends the card.",
+    "kind": "step",
+    "topic": "الأشخاص والمهام",
+    "lesson": "o7"
+   },
+   {
+    "ar": "عشان تستورد جهات اتصال من ملف CSV: File > Open & Export > Import/Export > Import from another program.",
+    "en": "File > Open & Export > Import/Export.",
+    "kind": "step",
+    "topic": "الأشخاص والمهام",
+    "lesson": "o7",
+    "path": "File > Open & Export"
+   },
+   {
+    "ar": "قبل الاستيراد، اربط الأعمدة صح: الاسم في Name، والإيميل في E-mail Address.",
+    "en": "Map the columns before importing.",
+    "kind": "step",
+    "topic": "الأشخاص والمهام",
+    "lesson": "o7"
+   },
+   {
+    "ar": "لو عندك جهات اتصال مكررة، رتب List View بالاسم وامسح المكرر يدوي — أوتلوك مابيدمجهمش لوحده.",
+    "en": "Outlook does not merge duplicates automatically.",
+    "kind": "step",
+    "topic": "الأشخاص والمهام",
+    "lesson": "o7"
+   },
+   {
+    "ar": "عشان تعمل دمج بريدي من جهات الاتصال: Word > Mailings > Select Recipients > Choose from Outlook Contacts.",
+    "en": "Word Mailings uses Outlook contacts.",
+    "kind": "step",
+    "topic": "الأشخاص والمهام",
+    "lesson": "o7",
+    "path": "Word > Mailings > Select Recipients"
+   },
+   {
+    "ar": "المهام: Ctrl+Shift+K بيعمل مهمة جديدة.",
+    "en": "Ctrl+Shift+K makes a task.",
+    "kind": "step",
+    "topic": "الأشخاص والمهام",
+    "lesson": "o7",
+    "path": "Ctrl+Shift+K"
+   },
+   {
+    "ar": "المهمة فيها: الموضوع، البداية، الاستحقاق، الحالة، النسبة المنجزة، والتنبيه.",
+    "en": "A task holds subject, start, due, status, percent, reminder.",
+    "kind": "step",
+    "topic": "الأشخاص والمهام",
+    "lesson": "o7"
+   },
+   {
+    "ar": "To-Do List بتجمع المهام والرسايل اللي عليها علامة متابعة في مكان واحد.",
+    "en": "The To-Do List collects tasks and flagged mail.",
+    "kind": "step",
+    "topic": "الأشخاص والمهام",
+    "lesson": "o7",
+    "path": "Ctrl+4 > To-Do List"
+   },
+   {
+    "ar": "عشان تحوّل رسالة لمهمة: اسحبها لـ Tasks، وبتتحول لمهمة فيها نص الرسالة.",
+    "en": "Drag a message to Tasks.",
+    "kind": "step",
+    "topic": "الأشخاص والمهام",
+    "lesson": "o7"
+   },
+   {
+    "ar": "عشان تعلّم مهمة كاملة: علم عليها واضغط Mark Complete، وبتختفي من القائمة النشطة.",
+    "en": "Mark Complete closes the task.",
+    "kind": "step",
+    "topic": "الأشخاص والمهام",
+    "lesson": "o7",
+    "path": "Home > Mark Complete"
+   },
+   {
+    "ar": "عشان مهمة تتكرر: Task > Recurrence، زي تقرير أسبوعي كل خميس.",
+    "en": "Recurrence repeats a task.",
+    "kind": "step",
+    "topic": "الأشخاص والمهام",
+    "lesson": "o7",
+    "path": "Task > Recurrence"
+   },
+   {
+    "ar": "عشان تسند مهمة لزميل (في Exchange): Task > Assign Task، وبتبعتله طلب.",
+    "en": "Assign Task sends a task request.",
+    "kind": "step",
+    "topic": "الأشخاص والمهام",
+    "lesson": "o7",
+    "path": "Task > Assign Task"
+   },
+   {
+    "ar": "لما تسند مهمة، مابتقدرش تعدّلها عندك بعد كده؛ بتبقى عند الشخص التاني.",
+    "en": "An assigned task belongs to the assignee.",
+    "kind": "step",
+    "topic": "الأشخاص والمهام",
+    "lesson": "o7"
+   },
+   {
+    "ar": "عشان تتابع شغل حد: ابعتله Task Request واطلب تحديث، بدل ما تسأله كل يوم.",
+    "en": "Task requests reduce status chasing.",
+    "kind": "step",
+    "topic": "الأشخاص والمهام",
+    "lesson": "o7"
+   },
+   {
+    "ar": "عشان تعمل تنبيه لمهمة: Reminder، وحدد التاريخ والوقت.",
+    "en": "A reminder on the task.",
+    "kind": "step",
+    "topic": "الأشخاص والمهام",
+    "lesson": "o7"
+   },
+   {
+    "ar": "عشان تصنّف المهام: Categorize، زي إداري وتدريب ومتابعة.",
+    "en": "Categorize tasks.",
+    "kind": "step",
+    "topic": "الأشخاص والمهام",
+    "lesson": "o7"
+   },
+   {
+    "ar": "عشان تشوف المهام المتأخرة: View > Overdue Tasks، أو رتب بعمود Due Date.",
+    "en": "Sort by Due Date to see overdue work.",
+    "kind": "step",
+    "topic": "الأشخاص والمهام",
+    "lesson": "o7"
+   },
+   {
+    "ar": "عشان تخلي المهام ظاهرة وانت في البريد: View > To-Do Bar > Tasks.",
+    "en": "View > To-Do Bar > Tasks.",
+    "kind": "step",
+    "topic": "الأشخاص والمهام",
+    "lesson": "o7",
+    "path": "View > To-Do Bar"
+   },
+   {
+    "ar": "To-Do Bar بيعرض كمان التقويم والرسايل المعلّمة في عمود على اليمين.",
+    "en": "The To-Do Bar shows calendar and flagged mail.",
+    "kind": "step",
+    "topic": "الأشخاص والمهام",
+    "lesson": "o7"
+   },
+   {
+    "ar": "عشان تحدد مهمة كمهمة شخصية: Private، عشان ماتظهرش لحد بيشوف تقويمك.",
+    "en": "Private hides the task details.",
+    "kind": "step",
+    "topic": "الأشخاص والمهام",
+    "lesson": "o7"
+   },
+   {
+    "ar": "لو مهمة كبيرة، قسمها لمهام صغيرة بتاريخ استحقاق لكل واحدة.",
+    "en": "Split big tasks into smaller dated ones.",
+    "kind": "step",
+    "topic": "الأشخاص والمهام",
+    "lesson": "o7"
+   },
+   {
+    "ar": "عشان تشوف المهام حسب الشخص: Group by > Contacts، وبتعرف كل شخص مستني إيه منك.",
+    "en": "Group tasks by contact.",
+    "kind": "step",
+    "topic": "الأشخاص والمهام",
+    "lesson": "o7"
+   },
+   {
+    "ar": "خلي أسماء المهام أفعال واضحة: \"ابعت تقرير الحضور\" أفضل من \"تقرير\".",
+    "en": "Start task names with a verb.",
+    "kind": "step",
+    "topic": "الأشخاص والمهام",
+    "lesson": "o7"
+   },
+   {
+    "ar": "عشان تمسح مهمة: علم عليها > Delete، وبتروح للمحذوفات زي الرسايل.",
+    "en": "Delete moves it to Deleted Items.",
+    "kind": "step",
+    "topic": "الأشخاص والمهام",
+    "lesson": "o7"
+   },
+   {
+    "ar": "عشان ترجع مهمة اتمسحت: Deleted Items > Recover Deleted Items.",
+    "en": "Recover Deleted Items brings it back.",
+    "kind": "step",
+    "topic": "الأشخاص والمهام",
+    "lesson": "o7",
+    "path": "Deleted Items"
+   },
+   {
+    "ar": "لو بتستخدم أوتلوك على أكتر من جهاز، المهام بتتزامن مع السيرفر في حسابات Exchange.",
+    "en": "Tasks sync through Exchange accounts.",
+    "kind": "step",
+    "topic": "الأشخاص والمهام",
+    "lesson": "o7"
+   },
+   {
+    "ar": "في جهات الاتصال، خانة Company مفيدة لو بتتعامل مع شركات، وتقدر تجمّع حسبها.",
+    "en": "Company groups contacts by organisation.",
+    "kind": "step",
+    "topic": "الأشخاص والمهام",
+    "lesson": "o7"
+   },
+   {
+    "ar": "عشان تشوف كل رسايل شخص معين: افتح جهة الاتصال > Activities، أو ابحث بإيميله.",
+    "en": "Contact Activities lists the related items.",
+    "kind": "step",
+    "topic": "الأشخاص والمهام",
+    "lesson": "o7"
+   },
+   {
+    "ar": "عشان تضيف رقم تليفون تاني: Phone numbers فيها Business وHome وMobile وOther.",
+    "en": "Several phone fields are available.",
+    "kind": "step",
+    "topic": "الأشخاص والمهام",
+    "lesson": "o7"
+   },
+   {
+    "ar": "لو بتستخدم جهة الاتصال على الموبايل، تأكد إنها متزامنة مع الحساب مش محفوظة على الجهاز بس.",
+    "en": "Keep contacts on the account, not the device only.",
+    "kind": "step",
+    "topic": "الأشخاص والمهام",
+    "lesson": "o7"
+   },
+   {
+    "ar": "في مقابلة أو اجتماع، سجّل اسم الشخص وشركته في جهة اتصال بعد اللقاء مباشرة.",
+    "en": "Record the contact right after meeting someone.",
+    "kind": "step",
+    "topic": "الأشخاص والمهام",
+    "lesson": "o7"
+   },
+   {
+    "ar": "قبل ما تبعت لمجموعة كبيرة، راجع الأعضاء: مجموعة قديمة ممكن يبقى فيها ناس مش المفروض تشوف الرسالة.",
+    "en": "Review old group membership before sending.",
+    "kind": "step",
+    "topic": "الأشخاص والمهام",
+    "lesson": "o7"
+   },
+   {
+    "ar": "عشان تعمل مجموعة موردين: Contact Group منفصلة، وبتحطها في Bcc لما تبعت للكل.",
+    "en": "Suppliers in their own group, sent via Bcc.",
+    "kind": "step",
+    "topic": "الأشخاص والمهام",
+    "lesson": "o7"
+   },
+   {
+    "ar": "عشان تحتفظ بسجل: خلي Notes في جهة الاتصال فيها ملخص آخر تواصل مع الشخص.",
+    "en": "Keep a short contact history in Notes.",
+    "kind": "step",
+    "topic": "الأشخاص والمهام",
+    "lesson": "o7"
+   }
+  ],
+  "search": [
+   {
+    "ar": "البحث السريع: Ctrl+E بيروح لخانة البحث، واكتب أي كلمة، وEnter.",
+    "en": "Ctrl+E focuses the search box.",
+    "kind": "step",
+    "topic": "البحث في أوتلوك",
+    "lesson": "o5",
+    "path": "Ctrl+E"
+   },
+   {
+    "ar": "البحث بيدور في المجلد الحالي افتراضياً، فلو مش لاقي حاجة غيّر النطاق.",
+    "en": "Search starts in the current folder.",
+    "kind": "step",
+    "topic": "البحث في أوتلوك",
+    "lesson": "o5"
+   },
+   {
+    "ar": "النطاق: Search tab > Scope، واختار Current Folder أو All Folders أو All Outlook Items.",
+    "en": "Scope: Current Folder, All Folders, All Outlook Items.",
+    "kind": "step",
+    "topic": "البحث في أوتلوك",
+    "lesson": "o5",
+    "path": "Search > Scope"
+   },
+   {
+    "ar": "عشان تلاقي مرفق: اكتب hasattachment:yes في خانة البحث.",
+    "en": "hasattachment:yes finds attachments.",
+    "kind": "step",
+    "topic": "البحث في أوتلوك",
+    "lesson": "o5"
+   },
+   {
+    "ar": "عشان تدور على مرسل: from:ahmed@example.com أو from:Ahmed.",
+    "en": "from: filters by sender.",
+    "kind": "step",
+    "topic": "البحث في أوتلوك",
+    "lesson": "o5"
+   },
+   {
+    "ar": "عشان تدور على مستلم: to:ahmed@example.com.",
+    "en": "to: filters by recipient.",
+    "kind": "step",
+    "topic": "البحث في أوتلوك",
+    "lesson": "o5"
+   },
+   {
+    "ar": "عشان تدور في الموضوع بس: subject:فاتورة.",
+    "en": "subject: searches the subject only.",
+    "kind": "step",
+    "topic": "البحث في أوتلوك",
+    "lesson": "o5"
+   },
+   {
+    "ar": "عشان تدور في نص الرسالة: body:\"كلمة محددة\".",
+    "en": "body: searches the message text.",
+    "kind": "step",
+    "topic": "البحث في أوتلوك",
+    "lesson": "o5"
+   },
+   {
+    "ar": "عشان تدور في فترة: received:>=01/05/2026، أو received:this week.",
+    "en": "received:>=01/05/2026 filters by date.",
+    "kind": "step",
+    "topic": "البحث في أوتلوك",
+    "lesson": "o5"
+   },
+   {
+    "ar": "عشان تدور في المرسل: sent:last month.",
+    "en": "sent: filters by send date.",
+    "kind": "step",
+    "topic": "البحث في أوتلوك",
+    "lesson": "o5"
+   },
+   {
+    "ar": "عشان تجمع شرطين: from:ahmed AND subject:تقرير، والـ AND مش لازم تتكتب، لأنها ضمنية.",
+    "en": "Conditions are ANDed by default.",
+    "kind": "step",
+    "topic": "البحث في أوتلوك",
+    "lesson": "o5"
+   },
+   {
+    "ar": "عشان تدور على واحد من اتنين: from:ahmed OR from:mona، والـ OR لازم تكون حروف كبيرة.",
+    "en": "OR must be in capitals.",
+    "kind": "step",
+    "topic": "البحث في أوتلوك",
+    "lesson": "o5"
+   },
+   {
+    "ar": "عشان تستبعد حاجة: NOT كلمة، أو -كلمة.",
+    "en": "NOT or a minus sign excludes a term.",
+    "kind": "step",
+    "topic": "البحث في أوتلوك",
+    "lesson": "o5"
+   },
+   {
+    "ar": "عشان تدور على جملة بالظبط: حطها بين علامتي تنصيص \"تقرير الحضور الشهري\".",
+    "en": "Quotes search an exact phrase.",
+    "kind": "step",
+    "topic": "البحث في أوتلوك",
+    "lesson": "o5"
+   },
+   {
+    "ar": "عشان تدور على رسالة عليها تصنيف: category:Red، أو اسم التصنيف اللي انت عملته.",
+    "en": "category: filters by colour category.",
+    "kind": "step",
+    "topic": "البحث في أوتلوك",
+    "lesson": "o5"
+   },
+   {
+    "ar": "عشان تلاقي الرسايل المهمة: importance:high.",
+    "en": "importance:high filters by priority.",
+    "kind": "step",
+    "topic": "البحث في أوتلوك",
+    "lesson": "o5"
+   },
+   {
+    "ar": "عشان تلاقي اللي عليه علامة: followupflag:followup.",
+    "en": "followupflag:followup finds flagged mail.",
+    "kind": "step",
+    "topic": "البحث في أوتلوك",
+    "lesson": "o5"
+   },
+   {
+    "ar": "Search tab فيه أزرار Refine: From وSubject وHas Attachments وCc وCategory.",
+    "en": "The Refine group builds the query for you.",
+    "kind": "step",
+    "topic": "البحث في أوتلوك",
+    "lesson": "o5",
+    "path": "Search > Refine"
+   },
+   {
+    "ar": "زر This Week أو This Month في Refine بيضيف شرط تاريخ بسرعة.",
+    "en": "Refine adds date conditions.",
+    "kind": "step",
+    "topic": "البحث في أوتلوك",
+    "lesson": "o5"
+   },
+   {
+    "ar": "عشان تمسح البحث وترجع للقائمة: Esc، أو علامة X في خانة البحث.",
+    "en": "Esc clears the search.",
+    "kind": "step",
+    "topic": "البحث في أوتلوك",
+    "lesson": "o5",
+    "path": "Esc"
+   },
+   {
+    "ar": "نتايج البحث بتظهر في نفس القائمة، وبتقدر تفرزها وتجمعها زي أي مجلد.",
+    "en": "Results sort and group like any list.",
+    "kind": "step",
+    "topic": "البحث في أوتلوك",
+    "lesson": "o5"
+   },
+   {
+    "ar": "عشان تحفظ بحث بتكرره: بعد البحث > Search tab > Search Folder.",
+    "en": "Search > Search Folder saves the query.",
+    "kind": "step",
+    "topic": "البحث في أوتلوك",
+    "lesson": "o5",
+    "path": "Search > Search Folder"
+   },
+   {
+    "ar": "عشان تشوف آخر عمليات بحث: اضغط في خانة البحث الفاضية، وبتظهر قائمة Recent Searches.",
+    "en": "Recent Searches appears in the empty search box.",
+    "kind": "step",
+    "topic": "البحث في أوتلوك",
+    "lesson": "o5"
+   },
+   {
+    "ar": "عشان تبحث بحث متقدم: Ctrl+Shift+F، وبتفتح نافذة Advanced Find بتبويبات.",
+    "en": "Ctrl+Shift+F opens Advanced Find.",
+    "kind": "step",
+    "topic": "البحث في أوتلوك",
+    "lesson": "o5",
+    "path": "Ctrl+Shift+F"
+   },
+   {
+    "ar": "في Advanced Find، تبويب Messages فيه From وSent To وSubject وBody.",
+    "en": "Advanced Find has Messages, More Choices and Advanced tabs.",
+    "kind": "step",
+    "topic": "البحث في أوتلوك",
+    "lesson": "o5"
+   },
+   {
+    "ar": "تبويب More Choices فيه Size وOnly items with attachments وCategory.",
+    "en": "More Choices filters size and attachments.",
+    "kind": "step",
+    "topic": "البحث في أوتلوك",
+    "lesson": "o5"
+   },
+   {
+    "ar": "تبويب Advanced بيسمح بشرط زي contains \"تقرير\" على حقل معين.",
+    "en": "The Advanced tab builds field conditions.",
+    "kind": "step",
+    "topic": "البحث في أوتلوك",
+    "lesson": "o5"
+   },
+   {
+    "ar": "لو محتاج wildcard، استخدم Advanced Find مش البحث السريع.",
+    "en": "Use Advanced Find when you need wildcards.",
+    "kind": "step",
+    "topic": "البحث في أوتلوك",
+    "lesson": "o5"
+   },
+   {
+    "ar": "عشان تدور في التقويم: روح لتبويب التقويم واكتب في خانة البحث، وبيبحث في المواعيد.",
+    "en": "Calendar has its own search box.",
+    "kind": "step",
+    "topic": "البحث في أوتلوك",
+    "lesson": "o5"
+   },
+   {
+    "ar": "عشان تدور في جهات الاتصال: تبويب People > خانة البحث.",
+    "en": "People has its own search box.",
+    "kind": "step",
+    "topic": "البحث في أوتلوك",
+    "lesson": "o5"
+   },
+   {
+    "ar": "لو بتدور في أكتر من حساب، اتأكد إن النطاق All Mailboxes أو All Outlook Items.",
+    "en": "Choose All Mailboxes to search every account.",
+    "kind": "step",
+    "topic": "البحث في أوتلوك",
+    "lesson": "o5"
+   },
+   {
+    "ar": "البحث بيعتمد على فهرس ويندوز، فلو النتيجة ناقصة ممكن الفهرس محتاج إعادة بناء.",
+    "en": "Search uses the Windows index.",
+    "kind": "step",
+    "topic": "البحث في أوتلوك",
+    "lesson": "o5"
+   },
+   {
+    "ar": "عشان تراجع إعدادات الفهرس: File > Options > Search > Indexing Options.",
+    "en": "File > Options > Search > Indexing Options.",
+    "kind": "step",
+    "topic": "البحث في أوتلوك",
+    "lesson": "o5",
+    "path": "File > Options > Search"
+   },
+   {
+    "ar": "في Indexing Options > Advanced، فيه Rebuild لإعادة بناء الفهرس، وبياخد وقت.",
+    "en": "Rebuild restarts indexing and takes time.",
+    "kind": "step",
+    "topic": "البحث في أوتلوك",
+    "lesson": "o5"
+   },
+   {
+    "ar": "عشان البحث يشمل محتوى المرفقات: في Indexing Options، تأكد إن Outlook ومكان البريد متحددين.",
+    "en": "Include Outlook in the indexed locations.",
+    "kind": "step",
+    "topic": "البحث في أوتلوك",
+    "lesson": "o5"
+   },
+   {
+    "ar": "لو رسالة جديدة مش بتظهر في البحث، استنى دقايق لحد ما الفهرس يتحدث.",
+    "en": "New mail appears in search after indexing catches up.",
+    "kind": "step",
+    "topic": "البحث في أوتلوك",
+    "lesson": "o5"
+   },
+   {
+    "ar": "عشان تدور على رسالة بعتها: افتح Sent Items أو استخدم sent: في البحث.",
+    "en": "Search Sent Items with sent:.",
+    "kind": "step",
+    "topic": "البحث في أوتلوك",
+    "lesson": "o5"
+   },
+   {
+    "ar": "عشان تلاقي رسالة في المحذوفات: لازم تفتح مجلد Deleted Items وتبحث جوّاه.",
+    "en": "Search inside Deleted Items explicitly.",
+    "kind": "step",
+    "topic": "البحث في أوتلوك",
+    "lesson": "o5"
+   },
+   {
+    "ar": "عشان تلاقي رسالة في الأرشيف: افتح مجلد Archive وابحث، أو استخدم All Outlook Items.",
+    "en": "Search the Archive folder or All Outlook Items.",
+    "kind": "step",
+    "topic": "البحث في أوتلوك",
+    "lesson": "o5"
+   },
+   {
+    "ar": "عشان تلاقي رسايل بمرفق PDF: hasattachment:yes pdf.",
+    "en": "hasattachment:yes pdf.",
+    "kind": "step",
+    "topic": "البحث في أوتلوك",
+    "lesson": "o5"
+   },
+   {
+    "ar": "عشان تلاقي رسايل أكبر من حجم معين: استخدم Advanced Find > Size > greater than.",
+    "en": "Advanced Find filters by size.",
+    "kind": "step",
+    "topic": "البحث في أوتلوك",
+    "lesson": "o5"
+   },
+   {
+    "ar": "عشان تلاقي كل رسايل موضوع معين، اكتب كلمة من الموضوع، وبعدها فعّل Show as Conversations.",
+    "en": "Combine search with conversation view.",
+    "kind": "step",
+    "topic": "البحث في أوتلوك",
+    "lesson": "o5"
+   },
+   {
+    "ar": "لو البحث بيرجع نتايج كتير، ضيف شرط تاريخ أو مرسل بدل ما تدور بكلمة عامة.",
+    "en": "Add a sender or date condition to narrow results.",
+    "kind": "step",
+    "topic": "البحث في أوتلوك",
+    "lesson": "o5"
+   },
+   {
+    "ar": "لو البحث مش بيرجع حاجة خالص، جرّب كلمة واحدة بس، لأن الجملة الطويلة بتضيّق النتيجة.",
+    "en": "Start with one word, then narrow.",
+    "kind": "step",
+    "topic": "البحث في أوتلوك",
+    "lesson": "o5"
+   },
+   {
+    "ar": "البحث مش حساس لحالة الحروف، فـ Ahmed وahmed زي بعض.",
+    "en": "Search ignores case.",
+    "kind": "step",
+    "topic": "البحث في أوتلوك",
+    "lesson": "o5"
+   },
+   {
+    "ar": "عشان تدور على رقم فاتورة: اكتب الرقم كامل بين علامتي تنصيص، لأن الأرقام ممكن تتقسم.",
+    "en": "Quote an invoice number.",
+    "kind": "step",
+    "topic": "البحث في أوتلوك",
+    "lesson": "o5"
+   },
+   {
+    "ar": "في التقويم، البحث بيشتغل على الموضوع والمكان والأشخاص.",
+    "en": "Calendar search covers subject, location and people.",
+    "kind": "step",
+    "topic": "البحث في أوتلوك",
+    "lesson": "o5"
+   },
+   {
+    "ar": "عشان تلاقي ميعاد فات: غيّر عرض التقويم لفترة أوسع قبل البحث، أو استخدم All Outlook Items.",
+    "en": "Widen the calendar range before searching.",
+    "kind": "step",
+    "topic": "البحث في أوتلوك",
+    "lesson": "o5"
+   },
+   {
+    "ar": "عشان تنقل نتيجة بحث لمجلد: علم على النتايج > Ctrl+Shift+V، واختار المجلد.",
+    "en": "Select results and move them.",
+    "kind": "step",
+    "topic": "البحث في أوتلوك",
+    "lesson": "o5"
+   },
+   {
+    "ar": "Search Folder أسرع من البحث المتكرر، لأنه بيفضل موجود في لوحة المجلدات.",
+    "en": "A search folder saves repeated searching.",
+    "kind": "step",
+    "topic": "البحث في أوتلوك",
+    "lesson": "o5"
+   },
+   {
+    "ar": "خلي أسماء المرفقات واضحة من الأول (فاتورة_مايو.pdf)، عشان البحث بعدين يبقى سهل.",
+    "en": "Clear attachment names make search easier later.",
+    "kind": "step",
+    "topic": "البحث في أوتلوك",
+    "lesson": "o5"
+   },
+   {
+    "ar": "لو بتدور على رسالة مهمة وضاعت، اسأل نفسك: مين المرسل؟ إمتى تقريباً؟ فيه مرفق؟ وابحث بالثلاثة.",
+    "en": "Search by sender, rough date and attachment.",
+    "kind": "step",
+    "topic": "البحث في أوتلوك",
+    "lesson": "o5"
+   }
+  ],
+  "settings": [
+   {
+    "ar": "كل الإعدادات في مكان واحد: File > Options، وكل قسم فيه تبويب.",
+    "en": "File > Options holds every setting.",
+    "kind": "step",
+    "topic": "إعدادات أوتلوك وأدب البريد",
+    "lesson": "o8",
+    "path": "File > Options"
+   },
+   {
+    "ar": "عشان تغيّر خط الرسايل الجديدة: File > Options > Mail > Stationery and Fonts.",
+    "en": "File > Options > Mail > Stationery and Fonts.",
+    "kind": "step",
+    "topic": "إعدادات أوتلوك وأدب البريد",
+    "lesson": "o8",
+    "path": "File > Options > Mail"
+   },
+   {
+    "ar": "عشان تمسح قائمة الاقتراحات اللي بتظهر وانت بتكتب إيميل: Options > Mail > Empty Auto-Complete List.",
+    "en": "Empty Auto-Complete List clears the suggestions.",
+    "kind": "step",
+    "topic": "إعدادات أوتلوك وأدب البريد",
+    "lesson": "o8",
+    "path": "File > Options > Mail"
+   },
+   {
+    "ar": "لو بعتت لحد غلط بسبب اقتراح قديم، امسح الاقتراح من نفس القائمة.",
+    "en": "An old suggestion is a common cause of wrong recipients.",
+    "kind": "step",
+    "topic": "إعدادات أوتلوك وأدب البريد",
+    "lesson": "o8"
+   },
+   {
+    "ar": "عشان تحدد إن الرسالة تتبعت فوراً لما تضغط Send: Options > Mail > Send messages immediately when connected.",
+    "en": "Send immediately when connected.",
+    "kind": "step",
+    "topic": "إعدادات أوتلوك وأدب البريد",
+    "lesson": "o8",
+    "path": "File > Options > Mail"
+   },
+   {
+    "ar": "عشان تفرّغ المحذوفات عند الخروج: Options > Advanced > Empty Deleted Items folders when exiting Outlook.",
+    "en": "Empty Deleted Items on exit.",
+    "kind": "step",
+    "topic": "إعدادات أوتلوك وأدب البريد",
+    "lesson": "o8",
+    "path": "File > Options > Advanced"
+   },
+   {
+    "ar": "عشان توقف تنبيهات سطح المكتب: Options > Mail > Message arrival، وشيل علامة Desktop Alert.",
+    "en": "Turn desktop alerts off in Message arrival.",
+    "kind": "step",
+    "topic": "إعدادات أوتلوك وأدب البريد",
+    "lesson": "o8",
+    "path": "File > Options > Mail"
+   },
+   {
+    "ar": "عشان الرسالة تتحول مقروءة بعد ثواني من العرض: Options > Mail > Reading Pane > Mark items as read.",
+    "en": "Reading Pane marks items read after a delay.",
+    "kind": "step",
+    "topic": "إعدادات أوتلوك وأدب البريد",
+    "lesson": "o8",
+    "path": "File > Options > Mail"
+   },
+   {
+    "ar": "لو مش عايز الرسالة تتحول مقروءة بمجرد ما تحددها، خلي الخيار على \"بعد العرض\" مش \"عند التحديد\".",
+    "en": "Choose after display, not on selection.",
+    "kind": "step",
+    "topic": "إعدادات أوتلوك وأدب البريد",
+    "lesson": "o8"
+   },
+   {
+    "ar": "عشان تختار إن الردود تفتح في نافذة منفصلة: Options > Mail > Replies and forwards > Open replies in a new window.",
+    "en": "Open replies in a new window.",
+    "kind": "step",
+    "topic": "إعدادات أوتلوك وأدب البريد",
+    "lesson": "o8",
+    "path": "File > Options > Mail"
+   },
+   {
+    "ar": "عشان تحفظ نسخة من كل رسالة في Sent Items: Options > Mail > Save messages > Save copies of messages in the Sent Items folder.",
+    "en": "Save copies in Sent Items.",
+    "kind": "step",
+    "topic": "إعدادات أوتلوك وأدب البريد",
+    "lesson": "o8",
+    "path": "File > Options > Mail"
+   },
+   {
+    "ar": "عشان تحدد الأهمية الافتراضية: Normal أفضل من High دايماً، لأن High المتكرر بيفقد معناه.",
+    "en": "Keep Normal as the default importance.",
+    "kind": "step",
+    "topic": "إعدادات أوتلوك وأدب البريد",
+    "lesson": "o8"
+   },
+   {
+    "ar": "عشان تطلب إشعار قراءة لكل الرسايل: Options > Mail > Tracking، بس الأفضل تطلبه لما تحتاجه بس.",
+    "en": "Request read receipts only when needed.",
+    "kind": "step",
+    "topic": "إعدادات أوتلوك وأدب البريد",
+    "lesson": "o8",
+    "path": "File > Options > Mail > Tracking"
+   },
+   {
+    "ar": "عشان تختار إن أوتلوك يسألك تأكيد قبل الحذف النهائي: Options > Advanced > Confirm before deleting.",
+    "en": "Confirm before deleting.",
+    "kind": "step",
+    "topic": "إعدادات أوتلوك وأدب البريد",
+    "lesson": "o8",
+    "path": "File > Options > Advanced"
+   },
+   {
+    "ar": "عشان تغيّر ساعات العمل والتنبيهات: File > Options > Calendar.",
+    "en": "File > Options > Calendar.",
+    "kind": "step",
+    "topic": "إعدادات أوتلوك وأدب البريد",
+    "lesson": "o8",
+    "path": "File > Options > Calendar"
+   },
+   {
+    "ar": "عشان تشوف أرقام الأسابيع: Options > Calendar > Show week numbers in the month view.",
+    "en": "Show week numbers.",
+    "kind": "step",
+    "topic": "إعدادات أوتلوك وأدب البريد",
+    "lesson": "o8",
+    "path": "File > Options > Calendar"
+   },
+   {
+    "ar": "عشان تغيّر لغة الواجهة للعربي: File > Options > Language > Office display language.",
+    "en": "File > Options > Language sets the UI language.",
+    "kind": "step",
+    "topic": "إعدادات أوتلوك وأدب البريد",
+    "lesson": "o8",
+    "path": "File > Options > Language"
+   },
+   {
+    "ar": "عشان تضيف لغة تحرير عربية: نفس النافذة > Office authoring languages > Add a Language.",
+    "en": "Add Arabic as an authoring language.",
+    "kind": "step",
+    "topic": "إعدادات أوتلوك وأدب البريد",
+    "lesson": "o8"
+   },
+   {
+    "ar": "عشان تغيّر شكل أوفيس كله (فاتح أو غامق): File > Options > General > Office Theme.",
+    "en": "Office Theme sets light or dark.",
+    "kind": "step",
+    "topic": "إعدادات أوتلوك وأدب البريد",
+    "lesson": "o8",
+    "path": "File > Options > General"
+   },
+   {
+    "ar": "عشان تشوف مساحة الصندوق: File > Info، ولو قربت تمتلئ امسح المرفقات الكبيرة.",
+    "en": "File > Info shows mailbox usage.",
+    "kind": "step",
+    "topic": "إعدادات أوتلوك وأدب البريد",
+    "lesson": "o8",
+    "path": "File > Info"
+   },
+   {
+    "ar": "عشان تشتغل على نسخة محلية أسرع: Account Settings > Change > Use Cached Exchange Mode.",
+    "en": "Cached Exchange Mode keeps a local copy.",
+    "kind": "step",
+    "topic": "إعدادات أوتلوك وأدب البريد",
+    "lesson": "o8",
+    "path": "File > Account Settings"
+   },
+   {
+    "ar": "عشان توقف التحميل للعمل أوفلاين: Send/Receive > Work Offline، وترجع بنفس الزر.",
+    "en": "Work Offline toggles offline mode.",
+    "kind": "step",
+    "topic": "إعدادات أوتلوك وأدب البريد",
+    "lesson": "o8",
+    "path": "Send/Receive > Work Offline"
+   },
+   {
+    "ar": "عشان تتحكم في الإضافات: File > Options > Add-ins، وشيل أي إضافة مش محتاجها لأنها بت slows أوتلوك.",
+    "en": "File > Options > Add-ins manages add-ins.",
+    "kind": "step",
+    "topic": "إعدادات أوتلوك وأدب البريد",
+    "lesson": "o8",
+    "path": "File > Options > Add-ins"
+   },
+   {
+    "ar": "عشان تمنع الماكرو من ملفات خارجية: File > Options > Trust Center > Trust Center Settings.",
+    "en": "Trust Center controls macros and links.",
+    "kind": "step",
+    "topic": "إعدادات أوتلوك وأدب البريد",
+    "lesson": "o8",
+    "path": "File > Options > Trust Center"
+   },
+   {
+    "ar": "عشان تعمل بروفايل جديد لو الحساب باظ: Control Panel > Mail > Show Profiles.",
+    "en": "Control Panel > Mail manages profiles.",
+    "kind": "step",
+    "topic": "إعدادات أوتلوك وأدب البريد",
+    "lesson": "o8"
+   },
+   {
+    "ar": "قبل ما تغير إعدادات كتير، اعرف إن أوتلوك بيحفظها للحساب، فالتغيير بيأثر على كل الرسايل.",
+    "en": "Settings apply to the whole account.",
+    "kind": "step",
+    "topic": "إعدادات أوتلوك وأدب البريد",
+    "lesson": "o8"
+   },
+   {
+    "ar": "أدب البريد الأول: الرد في خلال 24 ساعة، ولو مش هتقدر، ابعت سطر واحد يقول إنك هترد.",
+    "en": "Reply within a day, or acknowledge.",
+    "kind": "rule",
+    "topic": "إعدادات أوتلوك وأدب البريد",
+    "lesson": "o8"
+   },
+   {
+    "ar": "ماتكتبش بالحروف الكبيرة كلها، لأنها بتتقري كصراخ.",
+    "en": "Avoid writing in all capitals.",
+    "kind": "rule",
+    "topic": "إعدادات أوتلوك وأدب البريد",
+    "lesson": "o8"
+   },
+   {
+    "ar": "الموضوع المحدد بيوفر وقت الطرف التاني: \"موعد تدريب الخميس 5/12\" أوضح من \"سؤال\".",
+    "en": "A specific subject saves the reader time.",
+    "kind": "rule",
+    "topic": "إعدادات أوتلوك وأدب البريد",
+    "lesson": "o8"
+   },
+   {
+    "ar": "في المجموعات الكبيرة حط العناوين في Bcc، عشان ماتكشفش إيميلات الناس.",
+    "en": "Use Bcc for large groups.",
+    "kind": "rule",
+    "topic": "إعدادات أوتلوك وأدب البريد",
+    "lesson": "o8"
+   },
+   {
+    "ar": "قبل Reply All، اسأل: كل الناس دي محتاجة الرد فعلاً؟",
+    "en": "Ask whether everyone needs your reply.",
+    "kind": "rule",
+    "topic": "إعدادات أوتلوك وأدب البريد",
+    "lesson": "o8"
+   },
+   {
+    "ar": "سمّي المرفق باسم واضح، واذكره في نص الرسالة، عشان المستلم يلاقيه بسرعة.",
+    "en": "Name attachments clearly and mention them in the text.",
+    "kind": "rule",
+    "topic": "إعدادات أوتلوك وأدب البريد",
+    "lesson": "o8"
+   },
+   {
+    "ar": "الرسالة الرسمية: تحية، سبب، طلب، شكر، توقيع. وماتكتبش فقرة طويلة واحدة.",
+    "en": "Greeting, reason, request, thanks, signature.",
+    "kind": "rule",
+    "topic": "إعدادات أوتلوك وأدب البريد",
+    "lesson": "o8"
+   },
+   {
+    "ar": "في الشكوى، اكتب الحقائق والتواريخ، وسيب المشاعر بره الرسالة.",
+    "en": "Complaints carry facts and dates, not feelings.",
+    "kind": "rule",
+    "topic": "إعدادات أوتلوك وأدب البريد",
+    "lesson": "o8"
+   },
+   {
+    "ar": "ماتفتحش مرفقات مش متوقعها من مرسل غريب، حتى لو الرسالة بتبان رسمية.",
+    "en": "Do not open unexpected attachments from strangers.",
+    "kind": "rule",
+    "topic": "إعدادات أوتلوك وأدب البريد",
+    "lesson": "o8"
+   },
+   {
+    "ar": "لو الرسالة بتطلب كلمة سر أو بيانات بنكية، ده غالباً تصيّد؛ تحقق بالتليفون مش بالرد.",
+    "en": "Never send passwords or bank details by email.",
+    "kind": "rule",
+    "topic": "إعدادات أوتلوك وأدب البريد",
+    "lesson": "o8"
+   },
+   {
+    "ar": "خلي التوقيع قصير: الاسم والوظيفة والتليفون، من غير صور كبيرة.",
+    "en": "Keep signatures short.",
+    "kind": "rule",
+    "topic": "إعدادات أوتلوك وأدب البريد",
+    "lesson": "o8"
+   },
+   {
+    "ar": "لو الرسالة طويلة، ابدأ بملخص سطرين في الأول، وبعدها التفاصيل.",
+    "en": "Put a two-line summary at the top of a long email.",
+    "kind": "rule",
+    "topic": "إعدادات أوتلوك وأدب البريد",
+    "lesson": "o8"
+   },
+   {
+    "ar": "قبل الإرسال، اقرا الرسالة مرة واحدة كأنك المستلم: هل الطلب واضح؟",
+    "en": "Read it once as the recipient would.",
+    "kind": "rule",
+    "topic": "إعدادات أوتلوك وأدب البريد",
+    "lesson": "o8"
+   }
+  ],
+  "sharing": [
+   {
+    "ar": "مشاركة التقويم: Home > Share Calendar، وتختار الشخص وصلاحية العرض.",
+    "en": "Home > Share Calendar.",
+    "kind": "step",
+    "topic": "المشاركة والعمل مع فريق",
+    "lesson": "o9",
+    "path": "Home > Share Calendar"
+   },
+   {
+    "ar": "صلاحيات التقويم: Free/Busy للوقت بس، Reviewer للقراءة، Author للإضافة، Editor للتعديل الكامل.",
+    "en": "Calendar permissions: Free/Busy, Reviewer, Author, Editor.",
+    "kind": "def",
+    "topic": "المشاركة والعمل مع فريق",
+    "lesson": "o9"
+   },
+   {
+    "ar": "عشان تغير صلاحية حد على تقويمك: كليك يمين على التقويم > Properties > Permissions.",
+    "en": "Right-click the calendar > Properties > Permissions.",
+    "kind": "step",
+    "topic": "المشاركة والعمل مع فريق",
+    "lesson": "o9",
+    "path": "Calendar > right-click > Properties"
+   },
+   {
+    "ar": "عشان تفتح تقويم زميل: Open Calendar > From Address Book، وبتشوفه جنب تقويمك.",
+    "en": "Open Calendar > From Address Book.",
+    "kind": "step",
+    "topic": "المشاركة والعمل مع فريق",
+    "lesson": "o9",
+    "path": "Open Calendar"
+   },
+   {
+    "ar": "لو مش شايف تفاصيل المواعيد، ده لأن الصلاحية Free/Busy مش Reviewer.",
+    "en": "Free/Busy hides the details.",
+    "kind": "step",
+    "topic": "المشاركة والعمل مع فريق",
+    "lesson": "o9"
+   },
+   {
+    "ar": "عشان تشارك جهات اتصال: People > كليك يمين على المجلد > Share > Share Contacts.",
+    "en": "Share a contacts folder from People.",
+    "kind": "step",
+    "topic": "المشاركة والعمل مع فريق",
+    "lesson": "o9",
+    "path": "People > right-click > Share"
+   },
+   {
+    "ar": "صندوق بريد مشترك: File > Add Account > اكتب إيميل الصندوق، وبيفتح في لوحة المجلدات.",
+    "en": "File > Add Account with the shared mailbox address.",
+    "kind": "step",
+    "topic": "المشاركة والعمل مع فريق",
+    "lesson": "o9",
+    "path": "File > Add Account"
+   },
+   {
+    "ar": "لو ماعندكش صلاحية على الصندوق المشترك، هيظهر خطأ؛ الصلاحية بتتحدد من مسؤول النظام.",
+    "en": "A missing permission is set by the administrator.",
+    "kind": "step",
+    "topic": "المشاركة والعمل مع فريق",
+    "lesson": "o9"
+   },
+   {
+    "ar": "عشان تبعت من الصندوق المشترك: في الرسالة الجديدة > From > Other E-mail Address > اسم الصندوق.",
+    "en": "From > Other E-mail Address sends as the shared mailbox.",
+    "kind": "step",
+    "topic": "المشاركة والعمل مع فريق",
+    "lesson": "o9",
+    "path": "رسالة جديدة > From"
+   },
+   {
+    "ar": "التفويض (Delegate Access): File > Account Settings > Delegate Access، وبتدي حد حق إدارة بريدك أو تقويمك.",
+    "en": "File > Account Settings > Delegate Access.",
+    "kind": "step",
+    "topic": "المشاركة والعمل مع فريق",
+    "lesson": "o9",
+    "path": "File > Account Settings > Delegate Access"
+   },
+   {
+    "ar": "الفرق: التفويض بيدي شخص تاني يشتغل على صندوقك، والمشاركة بتدي قراءة أو تعديل على مجلد معين.",
+    "en": "Delegation works on your mailbox; sharing works on a folder.",
+    "kind": "def",
+    "topic": "المشاركة والعمل مع فريق",
+    "lesson": "o9"
+   },
+   {
+    "ar": "في التفويض، تقدر تحدد لكل مجلد صلاحية: None وReviewer وAuthor وEditor.",
+    "en": "Each folder gets its own delegate permission.",
+    "kind": "step",
+    "topic": "المشاركة والعمل مع فريق",
+    "lesson": "o9"
+   },
+   {
+    "ar": "Send on behalf معناها الرسالة بتتبعت باسمك وبتوضح إن حد بعتها بدلاً منك.",
+    "en": "Send on behalf shows both names.",
+    "kind": "step",
+    "topic": "المشاركة والعمل مع فريق",
+    "lesson": "o9"
+   },
+   {
+    "ar": "Send as معناها الرسالة بتبان منك انت، ودي صلاحية أقوى بتتحدد من المسؤول.",
+    "en": "Send as hides the sender's own name.",
+    "kind": "step",
+    "topic": "المشاركة والعمل مع فريق",
+    "lesson": "o9"
+   },
+   {
+    "ar": "عشان تفتح مجلد حد تاني عندك: File > Open & Export > Other User's Folder.",
+    "en": "File > Open & Export > Other User's Folder.",
+    "kind": "step",
+    "topic": "المشاركة والعمل مع فريق",
+    "lesson": "o9",
+    "path": "File > Open & Export > Other User's Folder"
+   },
+   {
+    "ar": "لو محتاج تشتغل على بريد زميل في أجازة، التفويض أسهل من مشاركة كل مجلد لوحده.",
+    "en": "Delegation suits holiday cover.",
+    "kind": "step",
+    "topic": "المشاركة والعمل مع فريق",
+    "lesson": "o9"
+   },
+   {
+    "ar": "قبل ما تفوّض حد، حدد بالظبط إيه اللي يقدر يعمله، وخصوصاً الحذف والإرسال.",
+    "en": "Decide what a delegate may delete and send.",
+    "kind": "step",
+    "topic": "المشاركة والعمل مع فريق",
+    "lesson": "o9"
+   },
+   {
+    "ar": "في الاجتماعات، Rooms بتخليك تحجز قاعة، وبتشوف متاحة إمتى.",
+    "en": "Rooms books a meeting room.",
+    "kind": "step",
+    "topic": "المشاركة والعمل مع فريق",
+    "lesson": "o9",
+    "path": "Meeting > Rooms"
+   },
+   {
+    "ar": "لو القاعة بترفض الحجز، ده معناه إنها محجوزة في نفس الوقت أو مش مسموح لك تحجزها.",
+    "en": "A refused room is booked or restricted.",
+    "kind": "step",
+    "topic": "المشاركة والعمل مع فريق",
+    "lesson": "o9"
+   },
+   {
+    "ar": "عشان تشوف كل اللي بيشتغل معاك في وقت واحد: Schedule View في التقويم.",
+    "en": "Schedule View lines up the team.",
+    "kind": "step",
+    "topic": "المشاركة والعمل مع فريق",
+    "lesson": "o9",
+    "path": "View > Schedule View"
+   },
+   {
+    "ar": "عشان تعمل مجموعة تقويمات للفريق: Calendar Groups > Create New Calendar Group.",
+    "en": "Calendar Groups collect the team.",
+    "kind": "step",
+    "topic": "المشاركة والعمل مع فريق",
+    "lesson": "o9",
+    "path": "Calendar Groups"
+   },
+   {
+    "ar": "في الصندوق المشترك، كل واحد بيرد من نفس العنوان، وده بيخلي المتابعة أسهل للعميل.",
+    "en": "A shared mailbox keeps one address for replies.",
+    "kind": "step",
+    "topic": "المشاركة والعمل مع فريق",
+    "lesson": "o9"
+   },
+   {
+    "ar": "لو الرسالة جاية لصندوق مشترك وانت مش متأكد مين المسؤول، حطها في مجلد Follow-up وسيب ملاحظة.",
+    "en": "Flag it for the team instead of guessing.",
+    "kind": "step",
+    "topic": "المشاركة والعمل مع فريق",
+    "lesson": "o9"
+   },
+   {
+    "ar": "عشان تعمل مجلد في الصندوق المشترك: كليك يمين على الصندوق > New Folder، وكل الفريق بيشوفه.",
+    "en": "Folders inside a shared mailbox are shared.",
+    "kind": "step",
+    "topic": "المشاركة والعمل مع فريق",
+    "lesson": "o9",
+    "path": "right-click > New Folder"
+   },
+   {
+    "ar": "القواعد في الصندوق المشترك بتتظبط لكل مستخدم على حدة، مش لكل الفريق.",
+    "en": "Rules in a shared mailbox are per user.",
+    "kind": "step",
+    "topic": "المشاركة والعمل مع فريق",
+    "lesson": "o9"
+   },
+   {
+    "ar": "عشان تبعت دعوة تقويم لفريق كامل: اكتب اسم مجموعة جهات الاتصال في Attendees.",
+    "en": "A contact group in Attendees invites the team.",
+    "kind": "step",
+    "topic": "المشاركة والعمل مع فريق",
+    "lesson": "o9"
+   },
+   {
+    "ar": "قبل ما تشارك تقويمك مع حد بره الشركة، اتأكد من سياسة الشركة، لأن ده بيكشف مواعيدك.",
+    "en": "Sharing outside the company exposes your schedule.",
+    "kind": "step",
+    "topic": "المشاركة والعمل مع فريق",
+    "lesson": "o9"
+   },
+   {
+    "ar": "عشان توقف مشاركة: Properties > Permissions > Remove، أو من نافذة Share Calendar.",
+    "en": "Remove the permission to stop sharing.",
+    "kind": "step",
+    "topic": "المشاركة والعمل مع فريق",
+    "lesson": "o9",
+    "path": "Calendar > Properties > Permissions"
+   },
+   {
+    "ar": "لو شاركت تقويم وحد مش شايفه، اسأله يفتح Open Calendar > From Address Book.",
+    "en": "They may need to open it manually.",
+    "kind": "step",
+    "topic": "المشاركة والعمل مع فريق",
+    "lesson": "o9",
+    "path": "Open Calendar"
+   },
+   {
+    "ar": "خلي رسايل الفريق في صندوق مشترك بدل إيميل شخصي، عشان الشغل مايضيعش لو حد ساب الشركة.",
+    "en": "Team mail belongs in a shared mailbox, not a personal one.",
+    "kind": "step",
+    "topic": "المشاركة والعمل مع فريق",
+    "lesson": "o9"
+   },
+   {
+    "ar": "لو بتشتغل على نفس صندوق مشترك مع كذا شخص، اتفقوا على قاعدة: مين بيرد على إيه.",
+    "en": "Agree who answers what in a shared mailbox.",
+    "kind": "step",
+    "topic": "المشاركة والعمل مع فريق",
+    "lesson": "o9"
+   }
+  ],
+  "shortcuts": [
+   {
+    "ar": "Ctrl+1 بيرجعك للبريد من أي وحدة.",
+    "en": "Switch to Mail.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أوتلوك",
+    "lesson": "o1",
+    "keys": "Ctrl+1",
+    "where": "Outlook — أي وحدة"
+   },
+   {
+    "ar": "Ctrl+2 بيفتح التقويم.",
+    "en": "Switch to Calendar.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أوتلوك",
+    "lesson": "o6",
+    "keys": "Ctrl+2",
+    "where": "Outlook — أي وحدة"
+   },
+   {
+    "ar": "Ctrl+4 بيفتح الأشخاص (People).",
+    "en": "Switch to People.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أوتلوك",
+    "lesson": "o7",
+    "keys": "Ctrl+4",
+    "where": "Outlook — أي وحدة"
+   },
+   {
+    "ar": "Ctrl+5 بيفتح To Do، وCtrl+8 بيفتح Tasks.",
+    "en": "Ctrl+5 To Do, Ctrl+8 Tasks.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أوتلوك",
+    "lesson": "o7",
+    "keys": "Ctrl+5 · Ctrl+8",
+    "where": "Outlook — أي وحدة"
+   },
+   {
+    "ar": "Ctrl+N بيعمل عنصر جديد من نوع الوحدة اللي انت فيها: رسالة في البريد، موعد في التقويم.",
+    "en": "Ctrl+N creates an item of the current type.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أوتلوك",
+    "lesson": "o2",
+    "keys": "Ctrl+N",
+    "where": "Outlook — Mail وCalendar"
+   },
+   {
+    "ar": "Ctrl+Shift+M بيفتح رسالة جديدة من أي وحدة.",
+    "en": "New message from anywhere.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أوتلوك",
+    "lesson": "o2",
+    "keys": "Ctrl+Shift+M",
+    "where": "Outlook — أي وحدة"
+   },
+   {
+    "ar": "Ctrl+Shift+A بيعمل موعد جديد.",
+    "en": "New appointment.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أوتلوك",
+    "lesson": "o6",
+    "keys": "Ctrl+Shift+A",
+    "where": "Outlook — أي وحدة"
+   },
+   {
+    "ar": "Ctrl+Shift+Q بيعمل اجتماع جديد بدعوات.",
+    "en": "New meeting request.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أوتلوك",
+    "lesson": "o6",
+    "keys": "Ctrl+Shift+Q",
+    "where": "Outlook — أي وحدة"
+   },
+   {
+    "ar": "Ctrl+Shift+C بيعمل جهة اتصال جديدة.",
+    "en": "New contact.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أوتلوك",
+    "lesson": "o7",
+    "keys": "Ctrl+Shift+C",
+    "where": "Outlook — أي وحدة"
+   },
+   {
+    "ar": "Ctrl+Shift+L بيعمل مجموعة جهات اتصال.",
+    "en": "New contact group.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أوتلوك",
+    "lesson": "o7",
+    "keys": "Ctrl+Shift+L",
+    "where": "Outlook — أي وحدة"
+   },
+   {
+    "ar": "Ctrl+Shift+K بيعمل مهمة جديدة.",
+    "en": "New task.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أوتلوك",
+    "lesson": "o7",
+    "keys": "Ctrl+Shift+K",
+    "where": "Outlook — أي وحدة"
+   },
+   {
+    "ar": "Ctrl+Shift+E بيعمل مجلد جديد.",
+    "en": "New folder.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أوتلوك",
+    "lesson": "o3",
+    "keys": "Ctrl+Shift+E",
+    "where": "Outlook — البريد"
+   },
+   {
+    "ar": "Ctrl+Shift+P بيعمل Search Folder من بحث محفوظ.",
+    "en": "New search folder.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أوتلوك",
+    "lesson": "o5",
+    "keys": "Ctrl+Shift+P",
+    "where": "Outlook — البريد"
+   },
+   {
+    "ar": "Ctrl+R بيرد على الرسالة، وCtrl+Shift+R بيرد على الكل.",
+    "en": "Reply and Reply All.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أوتلوك",
+    "lesson": "o2",
+    "keys": "Ctrl+R · Ctrl+Shift+R",
+    "where": "Outlook — رسالة مفتوحة أو محددة"
+   },
+   {
+    "ar": "Ctrl+F بيحوّل الرسالة، وده الاختصار الصح مش Ctrl+Shift+F.",
+    "en": "Forward a message.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أوتلوك",
+    "lesson": "o2",
+    "keys": "Ctrl+F",
+    "where": "Outlook — البريد"
+   },
+   {
+    "ar": "Ctrl+Alt+F بيحوّل الرسالة كمرفق بدل نص.",
+    "en": "Forward as attachment.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أوتلوك",
+    "lesson": "o2",
+    "keys": "Ctrl+Alt+F",
+    "where": "Outlook — البريد"
+   },
+   {
+    "ar": "Ctrl+Alt+R بيرد على دعوة اجتماع بموعد جديد.",
+    "en": "Reply with a meeting request.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أوتلوك",
+    "lesson": "o6",
+    "keys": "Ctrl+Alt+R",
+    "where": "Outlook — البريد والتقويم"
+   },
+   {
+    "ar": "Alt+S بيبعت الرسالة، وCtrl+Enter بيبعت كمان لو الخيار مفعّل.",
+    "en": "Send the message.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أوتلوك",
+    "lesson": "o2",
+    "keys": "Alt+S · Ctrl+Enter",
+    "where": "Outlook — نافذة رسالة"
+   },
+   {
+    "ar": "Ctrl+K بيتحقق من الأسماء ويحوّل الاسم لعنوان بريد صحيح.",
+    "en": "Check names.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أوتلوك",
+    "lesson": "o2",
+    "keys": "Ctrl+K",
+    "where": "Outlook — نافذة رسالة"
+   },
+   {
+    "ar": "Ctrl+Q بيعلّم الرسالة مقروءة، وCtrl+U غير مقروءة.",
+    "en": "Mark read / unread.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أوتلوك",
+    "lesson": "o3",
+    "keys": "Ctrl+Q · Ctrl+U",
+    "where": "Outlook — قائمة الرسايل"
+   },
+   {
+    "ar": "Ctrl+Shift+G بيفتح Flag for Follow Up، وبتحدد التاريخ والتنبيه.",
+    "en": "Open the flag dialog.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أوتلوك",
+    "lesson": "o3",
+    "keys": "Ctrl+Shift+G",
+    "where": "Outlook — البريد"
+   },
+   {
+    "ar": "Insert بيحط علامة متابعة سريعة على رسالة مش مفتوحة.",
+    "en": "Quick flag on a closed message.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أوتلوك",
+    "lesson": "o3",
+    "keys": "Insert",
+    "where": "Outlook — قائمة الرسايل"
+   },
+   {
+    "ar": "Ctrl+Shift+V بينقل الرسالة لمجلد، وبتختار المجلد من قائمة.",
+    "en": "Move to folder.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أوتلوك",
+    "lesson": "o3",
+    "keys": "Ctrl+Shift+V",
+    "where": "Outlook — البريد"
+   },
+   {
+    "ar": "Ctrl+Shift+I بيروح لـ Inbox، وCtrl+Shift+O لـ Outbox.",
+    "en": "Jump to Inbox or Outbox.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أوتلوك",
+    "lesson": "o1",
+    "keys": "Ctrl+Shift+I · Ctrl+Shift+O",
+    "where": "Outlook — البريد"
+   },
+   {
+    "ar": "Ctrl+Y بيفتح قائمة المجلدات عشان تنتقل لمجلد معين.",
+    "en": "Go to folder.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أوتلوك",
+    "lesson": "o3",
+    "keys": "Ctrl+Y",
+    "where": "Outlook — البريد"
+   },
+   {
+    "ar": "F2 بيغيّر اسم المجلد المحدد في لوحة المجلدات.",
+    "en": "Rename the selected folder.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أوتلوك",
+    "lesson": "o3",
+    "keys": "F2",
+    "where": "Outlook — لوحة المجلدات"
+   },
+   {
+    "ar": "Ctrl+M أو F9 بيبعت ويستقبل، وده أسرع من تدوير على Send/Receive.",
+    "en": "Check for new messages.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أوتلوك",
+    "lesson": "o1",
+    "keys": "Ctrl+M · F9",
+    "where": "Outlook — أي وحدة"
+   },
+   {
+    "ar": "Ctrl+E أو F3 بيروح لخانة البحث.",
+    "en": "Go to the search box.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أوتلوك",
+    "lesson": "o5",
+    "keys": "Ctrl+E · F3",
+    "where": "Outlook — أي وحدة"
+   },
+   {
+    "ar": "Esc بيمسح نتيجة البحث ويرجعك للقائمة العادية.",
+    "en": "Clear the search.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أوتلوك",
+    "lesson": "o5",
+    "keys": "Esc",
+    "where": "Outlook — نتايج البحث"
+   },
+   {
+    "ar": "Ctrl+Shift+F بيفتح Advanced Find، وده غير التحويل.",
+    "en": "Advanced Find.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أوتلوك",
+    "lesson": "o5",
+    "keys": "Ctrl+Shift+F",
+    "where": "Outlook — البريد"
+   },
+   {
+    "ar": "Ctrl+Alt+K بيوسّع البحث للمجلد الحالي، وCtrl+Alt+Z للمجلدات الفرعية.",
+    "en": "Widen the search scope.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أوتلوك",
+    "lesson": "o5",
+    "keys": "Ctrl+Alt+K · Ctrl+Alt+Z",
+    "where": "Outlook — نتايج البحث"
+   },
+   {
+    "ar": "F4 بيدور على نص جوّا رسالة مفتوحة، وShift+F4 بيدور على النتيجة اللي بعدها.",
+    "en": "Find inside an open item.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أوتلوك",
+    "lesson": "o5",
+    "keys": "F4 · Shift+F4",
+    "where": "Outlook — رسالة أو عنصر مفتوح"
+   },
+   {
+    "ar": "Ctrl+P بيطبع، وF12 بيفتح Save As، وCtrl+S بيحفظ العنصر.",
+    "en": "Print, Save As, Save.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أوتلوك",
+    "lesson": "o2",
+    "keys": "Ctrl+P · F12 · Ctrl+S",
+    "where": "Outlook — أي عنصر"
+   },
+   {
+    "ar": "Alt+Enter بيفتح خصائص العنصر المحدد، وفيها وقت الإرسال والاستلام.",
+    "en": "Show item properties.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أوتلوك",
+    "lesson": "o2",
+    "keys": "Alt+Enter",
+    "where": "Outlook — قائمة العناصر"
+   },
+   {
+    "ar": "Ctrl+Shift+D بيمسح المحادثة ويتجاهلها، فكل ردودها الجديدة بتروح للمحذوفات.",
+    "en": "Delete and ignore the conversation.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أوتلوك",
+    "lesson": "o3",
+    "keys": "Ctrl+Shift+D",
+    "where": "Outlook — البريد"
+   },
+   {
+    "ar": "Ctrl+Shift+B بيفتح دفتر العناوين.",
+    "en": "Open the address book.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أوتلوك",
+    "lesson": "o7",
+    "keys": "Ctrl+Shift+B",
+    "where": "Outlook — أي وحدة"
+   },
+   {
+    "ar": "Alt+السهم الشمال بيرجع للعرض السابق، واليمين للعرض التالي.",
+    "en": "Back and forward between views.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أوتلوك",
+    "lesson": "o1",
+    "keys": "Alt+← · Alt+→",
+    "where": "Outlook — أي وحدة"
+   },
+   {
+    "ar": "Ctrl+النقطة (.) بينقل للرسالة المفتوحة التالية، وCtrl+الفاصلة (,) للسابقة.",
+    "en": "Next or previous open message.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أوتلوك",
+    "lesson": "o1",
+    "keys": "Ctrl+. · Ctrl+,",
+    "where": "Outlook — رسايل مفتوحة"
+   },
+   {
+    "ar": "Space أو Enter بينقلك من لوحة المجلدات لقائمة الرسايل.",
+    "en": "Move from folders to the message list.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أوتلوك",
+    "lesson": "o1",
+    "keys": "Space · Enter",
+    "where": "Outlook — لوحة المجلدات"
+   },
+   {
+    "ar": "Ctrl+Space بيعلّم على العنصر النشط أو يلغي التحديد.",
+    "en": "Select or cancel the active item.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أوتلوك",
+    "lesson": "o1",
+    "keys": "Ctrl+Space",
+    "where": "Outlook — قوائم العناصر"
+   },
+   {
+    "ar": "Shift+السهم بيوسّع التحديد لعنصر واحد، وCtrl+Shift+السهم بيمد التحديد من غير ما تلغي اللي قبله.",
+    "en": "Extend the selection.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أوتلوك",
+    "lesson": "o1",
+    "keys": "Shift+↑/↓",
+    "where": "Outlook — قائمة الرسايل"
+   },
+   {
+    "ar": "F6 بينقل التركيز بين لوحة المجلدات والقائمة والمعاينة.",
+    "en": "Move focus between panes.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أوتلوك",
+    "lesson": "o1",
+    "keys": "F6",
+    "where": "Outlook — البريد والتقويم"
+   },
+   {
+    "ar": "Alt بيظهر مفاتيح التبويبات (KeyTips) على الشريط.",
+    "en": "Show ribbon KeyTips.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أوتلوك",
+    "lesson": "o1",
+    "keys": "Alt",
+    "where": "Outlook — الشريط العلوي"
+   },
+   {
+    "ar": "Alt+H للتبويب Home، وAlt+F للقائمة File، وAlt+V للـ View.",
+    "en": "Go to the Home, File or View tab.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أوتلوك",
+    "lesson": "o1",
+    "keys": "Alt+H · Alt+F · Alt+V",
+    "where": "Outlook — الشريط العلوي"
+   },
+   {
+    "ar": "Alt+Q بيفتح Tell me للبحث عن أمر بالاسم.",
+    "en": "Open Tell me.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أوتلوك",
+    "lesson": "o1",
+    "keys": "Alt+Q",
+    "where": "Outlook — الشريط العلوي"
+   },
+   {
+    "ar": "Alt+1 لـ Alt+0 بيعرضوا من يوم لعشرة أيام في التقويم.",
+    "en": "Show one to ten days.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أوتلوك",
+    "lesson": "o6",
+    "keys": "Alt+1 … Alt+0",
+    "where": "Outlook — التقويم"
+   },
+   {
+    "ar": "Ctrl+Alt+1 لعرض اليوم، وCtrl+Alt+2 لأسبوع العمل، وCtrl+Alt+3 للأسبوع الكامل، وCtrl+Alt+4 للشهر.",
+    "en": "Day, Work Week, Full Week, Month views.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أوتلوك",
+    "lesson": "o6",
+    "keys": "Ctrl+Alt+1 · 2 · 3 · 4",
+    "where": "Outlook — التقويم"
+   },
+   {
+    "ar": "Ctrl+G في التقويم بيروح لتاريخ معين، وفي موعد مفتوح بيفتح التكرار.",
+    "en": "Go to a date, or set recurrence on an open appointment.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أوتلوك",
+    "lesson": "o6",
+    "keys": "Ctrl+G",
+    "where": "Outlook — التقويم"
+   },
+   {
+    "ar": "Alt+Home بيروح لأول الأسبوع، وAlt+End لآخر الأسبوع.",
+    "en": "Start or end of the week.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أوتلوك",
+    "lesson": "o6",
+    "keys": "Alt+Home · Alt+End",
+    "where": "Outlook — التقويم"
+   },
+   {
+    "ar": "Alt+Down للأسبوع اللي بعده، وAlt+Up للأسبوع اللي قبله.",
+    "en": "Next or previous week.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أوتلوك",
+    "lesson": "o6",
+    "keys": "Alt+↓ · Alt+↑",
+    "where": "Outlook — التقويم"
+   },
+   {
+    "ar": "Alt+Page Down للشهر اللي بعده، وAlt+Page Up للشهر اللي قبله.",
+    "en": "Next or previous month.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أوتلوك",
+    "lesson": "o6",
+    "keys": "Alt+Page Down · Alt+Page Up",
+    "where": "Outlook — التقويم"
+   },
+   {
+    "ar": "Ctrl+السهم اليمين لليوم اللي بعده، والشمال لليوم اللي قبله.",
+    "en": "Next or previous day.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أوتلوك",
+    "lesson": "o6",
+    "keys": "Ctrl+→ · Ctrl+←",
+    "where": "Outlook — التقويم"
+   },
+   {
+    "ar": "Ctrl+Period وCtrl+Comma بيتنقلوا بين المواعيد جوه التقويم.",
+    "en": "Next or previous appointment.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أوتلوك",
+    "lesson": "o6",
+    "keys": "Ctrl+. · Ctrl+,",
+    "where": "Outlook — التقويم"
+   },
+   {
+    "ar": "Alt+S بيسنوز التنبيه، وAlt+D بيقفله، وAlt+O بيفتح الموعد من التنبيه.",
+    "en": "Snooze, dismiss or open from a reminder.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أوتلوك",
+    "lesson": "o6",
+    "keys": "Alt+S · Alt+D · Alt+O",
+    "where": "Outlook — نافذة التذكير"
+   },
+   {
+    "ar": "Alt+H, E بيبعت التقويم في إيميل، وAlt+H, S, C بيشارك التقويم.",
+    "en": "Email or share the calendar.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أوتلوك",
+    "lesson": "o6",
+    "keys": "Alt+H, E · Alt+H, S, C",
+    "where": "Outlook — التقويم"
+   },
+   {
+    "ar": "Ctrl+Shift+Alt+U بيعمل طلب مهمة تبعتها لزميل.",
+    "en": "Create a task request.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أوتلوك",
+    "lesson": "o7",
+    "keys": "Ctrl+Shift+Alt+U",
+    "where": "Outlook — Tasks"
+   },
+   {
+    "ar": "Insert في قائمة المهام بيعلّم المهمة كاملة أو بيحط علامة متابعة.",
+    "en": "Mark a task complete.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أوتلوك",
+    "lesson": "o7",
+    "keys": "Insert",
+    "where": "Outlook — قائمة المهام"
+   },
+   {
+    "ar": "Ctrl+D في Tasks بيمسح العنصر، وفي طلب مهمة بيرفض الطلب.",
+    "en": "Delete an item, or decline a task request.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أوتلوك",
+    "lesson": "o7",
+    "keys": "Ctrl+D",
+    "where": "Outlook — Tasks"
+   },
+   {
+    "ar": "Alt+H, X بيتجاهل المحادثة من غير ما يمسحها.",
+    "en": "Ignore a conversation.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أوتلوك",
+    "lesson": "o3",
+    "keys": "Alt+H, X",
+    "where": "Outlook — البريد"
+   },
+   {
+    "ar": "Ctrl+Alt+J بيعلّم الرسالة إنها مش سبام وينقلها للصندوق.",
+    "en": "Mark as not junk.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أوتلوك",
+    "lesson": "o3",
+    "keys": "Ctrl+Alt+J",
+    "where": "Outlook — البريد"
+   },
+   {
+    "ar": "Ctrl+Shift+I في رسالة مفتوحة بيسمح بعرض الصور والمحتوى الخارجي المحجوب.",
+    "en": "Show blocked external content.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أوتلوك",
+    "lesson": "o2",
+    "keys": "Ctrl+Shift+I",
+    "where": "Outlook — رسالة مفتوحة"
+   },
+   {
+    "ar": "Ctrl+Alt+P بيفتح MailTip في الرسالة اللي بتكتبها، وبيقولك لو فيه مشكلة في المستلمين.",
+    "en": "Open the MailTip.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أوتلوك",
+    "lesson": "o2",
+    "keys": "Ctrl+Alt+P",
+    "where": "Outlook — نافذة رسالة"
+   },
+   {
+    "ar": "Ctrl+Tab بيتنقل بين أجزاء رأس الرسالة أو بين الأجزاء في النافذة.",
+    "en": "Move around message headers.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أوتلوك",
+    "lesson": "o1",
+    "keys": "Ctrl+Tab",
+    "where": "Outlook — رسالة مفتوحة"
+   },
+   {
+    "ar": "Space في معاينة القراءة بينزل صفحة، وShift+Space بيطلع صفحة.",
+    "en": "Page through the reading pane.",
+    "kind": "shortcut",
+    "topic": "اختصارات الكيبورد في أوتلوك",
+    "lesson": "o1",
+    "keys": "Space · Shift+Space",
+    "where": "Outlook — معاينة القراءة"
+   },
+   {
+    "ar": "أهم تلات اختصارات في البريد: Ctrl+R للرد، Ctrl+F للتحويل، Ctrl+Shift+V للنقل لمجلد.",
+    "en": "Reply, forward, move: the three you use every hour.",
+    "kind": "rule",
+    "topic": "اختصارات الكيبورد في أوتلوك",
+    "lesson": "o2"
+   },
+   {
+    "ar": "لو نسيت اختصار، اضغط Alt واقرا التبويبات، وبعدها امشي بالحروف لحد الأمر.",
+    "en": "Press Alt and follow the KeyTips.",
+    "kind": "rule",
+    "topic": "اختصارات الكيبورد في أوتلوك",
+    "lesson": "o3"
+   }
+  ],
+  "workflow": [
+   {
+    "ar": "ابدأ يومك بعشر دقايق على البريد: امسح السبام، رد على السريع، وحوّل الباقي لمهام.",
+    "en": "Ten minutes triage: delete junk, answer quick ones, turn the rest into tasks.",
+    "kind": "rule",
+    "topic": "روتين البريد اليومي في الشغل",
+    "lesson": "o1"
+   },
+   {
+    "ar": "اقفل البريد وانت بتشتغل على مهمة محتاجة تركيز، وارجعله في وقت محدد.",
+    "en": "Close mail while doing focused work.",
+    "kind": "rule",
+    "topic": "روتين البريد اليومي في الشغل",
+    "lesson": "o1"
+   },
+   {
+    "ar": "الرد السريع بثلاث جمل: شكر، جواب السؤال، الخطوة الجاية.",
+    "en": "Three-line reply: thanks, answer, next step.",
+    "kind": "step",
+    "topic": "روتين البريد اليومي في الشغل",
+    "lesson": "o2"
+   },
+   {
+    "ar": "لو الطلب كبير ومش هتقدر ترد دلوقتي، ابعت سطر: استلمت، وهرد بالتفاصيل بكرة.",
+    "en": "Acknowledge large requests instead of going silent.",
+    "kind": "rule",
+    "topic": "روتين البريد اليومي في الشغل",
+    "lesson": "o2"
+   },
+   {
+    "ar": "ماتستخدمش البريد كتخزين: نزّل الملفات المهمة في مكانها، وسيب الرسالة كمرجع بس.",
+    "en": "Email is not storage; move files to their home.",
+    "kind": "rule",
+    "topic": "روتين البريد اليومي في الشغل",
+    "lesson": "o3"
+   },
+   {
+    "ar": "أرشفة شهرية: انقل رسايل الشهر اللي فات لمجلد باسم الشهر، وخلي Inbox للشغل الحالي.",
+    "en": "Monthly archive keeps the Inbox current.",
+    "kind": "rule",
+    "topic": "روتين البريد اليومي في الشغل",
+    "lesson": "o3"
+   },
+   {
+    "ar": "قبل الاجتماع، ابعت جدول الأعمال، وبعد الاجتماع ابعت ملخص بثلاث نقط والقرارات.",
+    "en": "Agenda before, three-point summary after.",
+    "kind": "step",
+    "topic": "روتين البريد اليومي في الشغل",
+    "lesson": "o6"
+   },
+   {
+    "ar": "لو الاجتماع ينفع يبقى رسالة، ابعته رسالة، ووفر وقت الناس.",
+    "en": "If a message can replace a meeting, send the message.",
+    "kind": "rule",
+    "topic": "روتين البريد اليومي في الشغل",
+    "lesson": "o6"
+   },
+   {
+    "ar": "كل مهمة ليها تاريخ استحقاق، ولو مالهاش، متبقاش مهمة، تبقى فكرة.",
+    "en": "A task without a due date is a wish.",
+    "kind": "rule",
+    "topic": "روتين البريد اليومي في الشغل",
+    "lesson": "o7"
+   },
+   {
+    "ar": "قبل ما تسأل حد عن رسالة، ابحث عنها؛ أغلب الإجابات موجودة في بريدك.",
+    "en": "Search before asking.",
+    "kind": "rule",
+    "topic": "روتين البريد اليومي في الشغل",
+    "lesson": "o5"
+   },
+   {
+    "ar": "متوسط الرد في الشغل يوم عمل واحد، وأي حاجة أطول من كده تحتاج رسالة توضيح.",
+    "en": "One working day is a fair reply time.",
+    "kind": "rule",
+    "topic": "روتين البريد اليومي في الشغل",
+    "lesson": "o8"
+   },
+   {
+    "ar": "لو الرسالة وصلت بعد ساعات العمل، مفيش التزام بالرد قبل الصبح.",
+    "en": "Mail outside work hours can wait for the morning.",
+    "kind": "rule",
+    "topic": "روتين البريد اليومي في الشغل",
+    "lesson": "o8"
+   },
+   {
+    "ar": "لما تبعت ملف مهم، سمّيه بتاريخ واسم واضح: تقرير_حضور_2026-05.pdf.",
+    "en": "Name files with date and content.",
+    "kind": "step",
+    "topic": "روتين البريد اليومي في الشغل",
+    "lesson": "o2"
+   },
+   {
+    "ar": "خلي مجلد Waiting للرسايل اللي مستني رد، وراجعه كل يومين.",
+    "en": "A Waiting folder tracks replies you expect.",
+    "kind": "rule",
+    "topic": "روتين البريد اليومي في الشغل",
+    "lesson": "o3"
+   },
+   {
+    "ar": "في آخر اليوم، راجع المهام المتأخرة، وحدد أول تلاتة لبكرة.",
+    "en": "End the day with tomorrow's first three tasks.",
+    "kind": "rule",
+    "topic": "روتين البريد اليومي في الشغل",
+    "lesson": "o7"
+   },
+   {
+    "ar": "لو Inbox فيه أكتر من 50 رسالة، ابدأ بمجلد أرشيف جديد وابعتله القديم كله، وابدأ نضيف.",
+    "en": "When the Inbox passes fifty, archive the old and start clean.",
+    "kind": "rule",
+    "topic": "روتين البريد اليومي في الشغل",
+    "lesson": "o1"
+   },
+   {
+    "ar": "قبل ما تبعت مرفق كبير، اسأل: فيه طريقة أسهل؟ رابط سحابي أو ضغط الملف.",
+    "en": "Ask whether a link or a zip is better than a big attachment.",
+    "kind": "step",
+    "topic": "روتين البريد اليومي في الشغل",
+    "lesson": "o4"
+   },
+   {
+    "ar": "لو المرفق مهم، اكتب اسمه في نص الرسالة، عشان المستلم مايدورش عليه.",
+    "en": "Mention the attachment by name in the text.",
+    "kind": "rule",
+    "topic": "روتين البريد اليومي في الشغل",
+    "lesson": "o4"
+   },
+   {
+    "ar": "في الشغل الجماعي، اتفقوا مين بيرد على العميل، عشان مايبقاش فيه ردين مختلفين.",
+    "en": "One owner answers the client.",
+    "kind": "rule",
+    "topic": "روتين البريد اليومي في الشغل",
+    "lesson": "o9"
+   },
+   {
+    "ar": "لو حد في إجازة، فعّل الرد التلقائي وحوّل الرسايل المهمة لزميل قبل ما تسافر.",
+    "en": "Before leave: automatic reply and hand over.",
+    "kind": "rule",
+    "topic": "روتين البريد اليومي في الشغل",
+    "lesson": "o9"
+   },
+   {
+    "ar": "في آخر الأسبوع، راجع القواعد: قاعدة قديمة بتحوّل رسايل مهمة لمجلد مش بتفتحه؟ شيلها.",
+    "en": "Review rules weekly; old ones hide important mail.",
+    "kind": "step",
+    "topic": "روتين البريد اليومي في الشغل",
+    "lesson": "o3"
+   },
+   {
+    "ar": "لو الرسالة هتزعل حد، اكتبها، سيبها عشر دقايق، واقراها تاني قبل الإرسال.",
+    "en": "Write it, wait ten minutes, reread it.",
+    "kind": "rule",
+    "topic": "روتين البريد اليومي في الشغل",
+    "lesson": "o8"
+   },
+   {
+    "ar": "في الشغل الرسمي، الإيميل سجل مكتوب، فاكتب كأنه هيتقرا بعد سنة.",
+    "en": "Work email is a record; write for a future reader.",
+    "kind": "rule",
+    "topic": "روتين البريد اليومي في الشغل",
+    "lesson": "o8"
+   },
+   {
+    "ar": "خلي يوم في الأسبوع من غير اجتماعات، وحطه في التقويم كوقت شغل.",
+    "en": "Keep one meeting-free day for real work.",
+    "kind": "rule",
+    "topic": "روتين البريد اليومي في الشغل",
+    "lesson": "o6"
+   },
+   {
+    "ar": "في أول يوم شغل جديد، ظبط التوقيع والصورة وساعات العمل والتنبيهات قبل ما تبعت أول رسالة.",
+    "en": "Set signature, hours and reminders on day one.",
+    "kind": "step",
+    "topic": "روتين البريد اليومي في الشغل",
+    "lesson": "o1"
+   }
+  ]
+ }
 };

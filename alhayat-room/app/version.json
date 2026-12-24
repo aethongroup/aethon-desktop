@@ -1,9 +1,9 @@
 {
-  "version": "1.5.173",
-  "webVersion": "1.5.173",
+  "version": "1.5.174",
+  "webVersion": "1.5.174",
   "date": "2026-12-24",
   "notes": {
-    "ar": "كل مادة بقى فيها قائمة معلومات مرجعية تحت دروسها: العدد فوق، والمواضيع عناوين، وبحث بيلاقي المعلومة، ولو مفيش نتيجة بيقول كده بكلام.",
-    "en": "Every subject now has a reference list under its lessons: the count at the top, topics as headings, a search that finds an item, and a sentence when nothing matches."
+    "ar": "الست مواد كلها فوق الحد: وورد وإكسل وبوربوينت وإنجليزي وأكسس وأوتلوك، 3243 معلومة، وكل مادة ليها قائمتها وبحثها.",
+    "en": "All six subjects are over the floor: Word, Excel, PowerPoint, English, Access and Outlook, 3,243 items, each subject with its own list and search."
   }
 }
