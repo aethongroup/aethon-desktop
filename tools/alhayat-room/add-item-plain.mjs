@@ -20,6 +20,11 @@ const patchFile = arg("patch");
 if (!patchFile) { console.error("usage: add-item-plain.mjs --patch patch.json [--file content-items.js] [--dry-run]"); process.exit(2); }
 const file = arg("file", path.join("alhayat-room", "app", "content-items.js"));
 const dry = process.argv.includes("--dry-run");
+/* --replace REWRITES AN EXPLANATION THAT IS ALREADY THERE. The first version only ever added, which was right while
+   every item was empty - and wrong the moment the checker caught 51 explanations that repeated their own item word
+   for word: the tool skipped them and its own read-back then failed, which is the tool telling the truth about a
+   job it cannot do. Replacing keeps one code path and one read-back for both cases. */
+const replace = process.argv.includes("--replace");
 
 const patch = JSON.parse(fs.readFileSync(patchFile, "utf8"));
 const sandbox = { window: {} };
@@ -39,7 +44,16 @@ for (const subject of Object.keys(patch)) {
     if (!it) { problems.push(`${subject}[${i}] does not exist`); continue; }
     const plain = String(patch[subject][key]).trim();
     if (!plain) { problems.push(`${subject}[${i}] has an empty explanation`); continue; }
-    if (it.plain) { skipped++; continue; }
+    if (it.plain && !replace) { skipped++; continue; }
+    if (it.plain && replace) {
+      const oldField = '"plain": ' + JSON.stringify(it.plain) + ",";
+      const subjStart0 = text.indexOf('"' + subject + '": {');
+      const at0 = subjStart0 < 0 ? -1 : text.indexOf(oldField, subjStart0);
+      if (at0 < 0) { problems.push(`${subject}[${i}] carries an explanation but its field was not found`); continue; }
+      text = text.slice(0, at0) + '"plain": ' + JSON.stringify(plain) + "," + text.slice(at0 + oldField.length);
+      added++;
+      continue;
+    }
     const anchor = '"ar": ' + JSON.stringify(it.ar);
     /* WITHIN THIS SUBJECT'S OWN BLOCK, NOT THE WHOLE FILE. The two subjects share item text - "Ctrl+Z يرجّع آخر خطوة"
        is in both word and excel - so a search from the top of the file found the word item and wrote the excel

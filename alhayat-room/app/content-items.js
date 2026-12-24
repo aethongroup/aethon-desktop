@@ -2874,561 +2874,700 @@ window.CONTENT_ITEMS = {
   "rules": [
    {
     "ar": "المرجع النسبي زي A1 بيتحرك لما تنسخ المعادلة، والمرجع المطلق زي $A$1 بيثبت.",
-    "en": "A relative reference such as A1 moves when the formula is copied; an absolute one such as $A$1 stays put."
+    "en": "A relative reference such as A1 moves when the formula is copied; an absolute one such as $A$1 stays put.",
+    "plain": "المرجع النسبي بيتحرك لما تنسخ المعادلة، والمرجع المطلق بعلامات $ بيثبت على الخلية نفسها.",
    },
    {
     "ar": "لو نسخت معادلة ونزلت نتايج غلط، أول حاجة تشوفها هي علامات $ في المرجع.",
-    "en": "If a copied formula gives wrong answers, the first thing to check is the $ signs in the reference."
+    "en": "If a copied formula gives wrong answers, the first thing to check is the $ signs in the reference.",
+    "plain": "لو نسخت معادلة وطلعت نتايج غلط، بص على علامات $ في المرجع، لأنها اللي بتثبت الخلية أو تسيبها تتحرك.",
    },
    {
     "ar": "#REF! معناها إن المعادلة بتشاور على خلية أو شيت اتشال.",
-    "en": "#REF! means the formula points at a cell or sheet that was deleted."
+    "en": "#REF! means the formula points at a cell or sheet that was deleted.",
+    "plain": "#REF! بتطلع لما المعادلة بتشاور على خلية أو شيت اتشال من الملف.",
    },
    {
     "ar": "#DIV/0! معناها قسمة على صفر أو على خلية فاضية.",
-    "en": "#DIV/0! means division by zero or by an empty cell."
+    "en": "#DIV/0! means division by zero or by an empty cell.",
+    "plain": "#DIV/0! معناها إنك بتقسم على صفر أو على خلية فاضية.",
    },
    {
     "ar": "#VALUE! معناها إن المعادلة مستنية رقم ووصلها نص.",
-    "en": "#VALUE! means the formula expected a number and got text."
+    "en": "#VALUE! means the formula expected a number and got text.",
+    "plain": "لما تشوف #VALUE! يبقى فيه نص دخل في مكان رقم، زي خلية فيها مسافة أو شرطة بدل صفر.",
    },
    {
     "ar": "#N/A في VLOOKUP معناها إن القيمة مش موجودة في العمود الأول من الجدول.",
-    "en": "#N/A from VLOOKUP means the value is not in the first column of the table."
+    "en": "#N/A from VLOOKUP means the value is not in the first column of the table.",
+    "plain": "#N/A في VLOOKUP معناها إن القيمة اللي بتدور عليها مش في العمود الأول من الجدول.",
    },
    {
     "ar": "VLOOKUP لازم آخر وسيط فيه FALSE أو 0 لو عايز مطابقة بالظبط.",
-    "en": "VLOOKUP needs FALSE or 0 as its last argument for an exact match."
+    "en": "VLOOKUP needs FALSE or 0 as its last argument for an exact match.",
+    "plain": "لو عايز مطابقة بالظبط في VLOOKUP، خلي آخر وسيط FALSE أو 0.",
    },
    {
     "ar": "XLOOKUP بياخد نطاق البحث ونطاق النتيجة، ومش محتاج ترتيب، وبيشتغل شمال زي اليمين.",
-    "en": "XLOOKUP takes the search range and the result range, needs no sorting, and looks left as well as right."
+    "en": "XLOOKUP takes the search range and the result range, needs no sorting, and looks left as well as right.",
+    "plain": "XLOOKUP أحسن من VLOOKUP لما تحتاج تدور على الشمال، أو لما العمود اللي هترجعه قبل عمود البحث.",
    },
    {
     "ar": "SUM بيجمع كل حاجة حتى المخفية، وSUBTOTAL بيجمع الظاهر بس.",
-    "en": "SUM adds everything including hidden rows, and SUBTOTAL adds only what is visible."
+    "en": "SUM adds everything including hidden rows, and SUBTOTAL adds only what is visible.",
+    "plain": "لو عايز مجموع اللي شايفه بس بعد الفلتر، استخدم SUBTOTAL بدل SUM لأنه بيستثني المخفي.",
    },
    {
     "ar": "COUNT بيعد الأرقام بس، وCOUNTA بيعد أي خلية فيها حاجة.",
-    "en": "COUNT counts numbers only, and COUNTA counts any cell that has something in it."
+    "en": "COUNT counts numbers only, and COUNTA counts any cell that has something in it.",
+    "plain": "COUNT بيعد الأرقام بس، وCOUNTA بيعد أي خلية فيها حاجة حتى لو نص.",
    },
    {
     "ar": "IFERROR بيمسك أي خطأ ويعرض بدله قيمة تختارها.",
-    "en": "IFERROR catches any error and shows the value you choose instead."
+    "en": "IFERROR catches any error and shows the value you choose instead.",
+    "plain": "IFERROR بيمسك أي خطأ في المعادلة ويعرض بدله القيمة اللي تختارها.",
    },
    {
     "ar": "النص بيلزق على الشمال افتراضياً، والرقم على اليمين: لو رقمك على الشمال يبقى هو نص.",
-    "en": "Text aligns left by default and numbers right: a number sitting on the left is text."
+    "en": "Text aligns left by default and numbers right: a number sitting on the left is text.",
+    "plain": "النص بيلزق على الشمال والرقم على اليمين، فلو رقمك على الشمال يبقى Excel شايفه نص.",
    },
    {
     "ar": "الفاصلة العليا قبل الرقم (') بتخلي الخلية نص حتى لو شبه الرقم.",
-    "en": "A leading apostrophe (') makes the cell text even when it looks like a number."
+    "en": "A leading apostrophe (') makes the cell text even when it looks like a number.",
+    "plain": "الفاصلة العليا قبل الرقم بتخلي الخلية نص، حتى لو الشكل بتاعها زي الرقم.",
    },
    {
     "ar": "التاريخ في Excel رقم، و Ctrl+; بيحط تاريخ ثابت مش معادلة.",
-    "en": "A date in Excel is a number, and Ctrl+; inserts a fixed date, not a formula."
+    "en": "A date in Excel is a number, and Ctrl+; inserts a fixed date, not a formula.",
+    "plain": "التاريخ في Excel رقم في الحقيقة، و Ctrl+; بيحط تاريخ ثابت مش معادلة بتتحدث.",
    },
    {
     "ar": "لو الخلية ظاهرة ##### يبقى العمود ضيق، مش إن القيمة غلط.",
-    "en": "If a cell shows ##### the column is too narrow; the value is not wrong."
+    "en": "If a cell shows ##### the column is too narrow; the value is not wrong.",
+    "plain": "الـ ##### مش خطأ في الحساب، وسّع العمود أو صغّر الخط والقيمة تبان.",
    },
    {
     "ar": "الخلايا المدمجة بتكسر الترتيب والفلتر والنسخ، والأفضل (توسيط عبر التحديد) بدالها.",
-    "en": "Merged cells break sorting, filtering and copying; Centre Across Selection is the safer choice."
+    "en": "Merged cells break sorting, filtering and copying; Centre Across Selection is the safer choice.",
+    "plain": "الخلايا المدمجة بتكسر الترتيب والفلتر والنسخ، والأفضل توسيط عبر التحديد بدالها.",
    },
    {
     "ar": "لو رتّبت جدول فيه معادلات، حوّله لجدول بـ Ctrl+T الأول عشان المعادلات تتحرك مع الصفوف.",
-    "en": "Before sorting a range that holds formulas, turn it into a table with Ctrl+T so the formulas move with their rows."
+    "en": "Before sorting a range that holds formulas, turn it into a table with Ctrl+T so the formulas move with their rows.",
+    "plain": "الجدول بـ Ctrl+T بيربط المعادلات بالصفوف، فلو رتّبت الصفوف المعادلة تفضل على صاحبها.",
    },
    {
     "ar": "تجميد الصفوف من (عرض) ثم (تجميد الأجزاء) بيثبت العناوين وانت بتنزل.",
-    "en": "Freeze Panes on the View tab keeps the headers in place while you scroll."
+    "en": "Freeze Panes on the View tab keeps the headers in place while you scroll.",
+    "plain": "تجميد الصفوف من عرض ثم تجميد الأجزاء بيثبت العناوين وانت بتنزل في الجدول.",
    },
    {
     "ar": "(منطقة الطباعة) بتحدد اللي هيطلع في الورق، وبيفضل محفوظ مع الملف.",
-    "en": "Print Area sets what goes on paper and is saved with the file."
+    "en": "Print Area sets what goes on paper and is saved with the file.",
+    "plain": "منطقة الطباعة بتحدد اللي هيطلع في الورق، وبيفضل محفوظ مع الملف.",
    },
    {
     "ar": "معاينة فواصل الصفحات بتوريك الورق هيتقسم فين قبل الطباعة.",
-    "en": "Page Break Preview shows where the paper will split before you print."
+    "en": "Page Break Preview shows where the paper will split before you print.",
+    "plain": "معاينة فواصل الصفحات بتوريك الورق هيتقسم فين قبل ما تطبع.",
    },
    {
     "ar": "التنسيق الشرطي بيتنفذ بالترتيب، و(إيقاف إذا صح) بيوقف اللي بعده.",
-    "en": "Conditional formats apply in order, and Stop If True stops the rules below it."
+    "en": "Conditional formats apply in order, and Stop If True stops the rules below it.",
+    "plain": "التنسيق الشرطي بيتنفذ بالترتيب، و إيقاف إذا صح بيوقف القواعد اللي بعده.",
    },
    {
     "ar": "التحقق من البيانات (Data Validation) بيمنع إدخال غلط، والقائمة بتخلي الاختيار من قائمة.",
-    "en": "Data Validation blocks wrong entries, and the list type turns a cell into a drop-down."
+    "en": "Data Validation blocks wrong entries, and the list type turns a cell into a drop-down.",
+    "plain": "التحقق من البيانات بيمنع إدخال غلط، والقائمة بتخلي الاختيار من قايمة جاهزة.",
    },
    {
     "ar": "الجدول المحوري محتاج تحديث بعد أي تغيير في البيانات: (تحديث) أو Alt+F5.",
-    "en": "A pivot table needs a refresh after the data changes: Refresh, or Alt+F5."
+    "en": "A pivot table needs a refresh after the data changes: Refresh, or Alt+F5.",
+    "plain": "الجدول المحوري محتاج تحديث بعد أي تغيير في البيانات، بـ Alt+F5 أو زرار تحديث.",
    },
    {
     "ar": "دمج الشيتات بمعادلة على الشيت التاني زي =Sheet2!A1.",
-    "en": "Reference another sheet with =Sheet2!A1."
+    "en": "Reference another sheet with =Sheet2!A1.",
+    "plain": "دمج الشيتات بمعادلة على الشيت التاني، بكتابة =Sheet2!A1.",
    },
    {
     "ar": "لو اسم الشيت فيه مسافة، حطه بين علامتي تنصيص: ='Sales 2026'!A1.",
-    "en": "If a sheet name has a space, wrap it in single quotes: ='Sales 2026'!A1."
+    "en": "If a sheet name has a space, wrap it in single quotes: ='Sales 2026'!A1.",
+    "plain": "لو اسم الشيت فيه مسافة، حطه بين علامتي تنصيص زي ='Sales 2026'!A1.",
    },
    {
     "ar": "(لصق خاص) ثم (قيم) بيلزق النتيجة بدل المعادلة، وده اللي بيثبت الأرقام.",
-    "en": "Paste Special then Values pastes the result instead of the formula, which is how numbers get fixed."
+    "en": "Paste Special then Values pastes the result instead of the formula, which is how numbers get fixed.",
+    "plain": "لصق خاص ثم قيم بيلزق النتيجة بدل المعادلة، وده اللي بيثبت الأرقام.",
    },
    {
     "ar": "(لصق خاص) ثم (تخطي الفراغات) بيلزق من غير ما يمسح الخلايا اللي فيها حاجة.",
-    "en": "Paste Special then Skip Blanks pastes without overwriting cells that already have content."
+    "en": "Paste Special then Skip Blanks pastes without overwriting cells that already have content.",
+    "plain": "لصق خاص ثم تخطي الفراغات بيلزق من غير ما يمسح الخلايا اللي فيها حاجة.",
    },
    {
     "ar": "(لصق خاص) ثم (طرح) بيخصم الرقم اللي نسخته من الخلايا المحددة.",
-    "en": "Paste Special then Subtract takes the copied number away from the selected cells."
+    "en": "Paste Special then Subtract takes the copied number away from the selected cells.",
+    "plain": "لصق خاص ثم طرح بيخصم الرقم اللي نسخته من الخلايا المحددة.",
    },
    {
     "ar": "Ctrl+Shift+L بيشغّل الفلتر، والفلتر مش بيمسح الصفوف المخفية، بيخفيها بس.",
-    "en": "Ctrl+Shift+L turns the filter on; filtering hides rows rather than deleting them."
+    "en": "Ctrl+Shift+L turns the filter on; filtering hides rows rather than deleting them.",
+    "plain": "الفلتر بيخفي الصفوف مش بيحذفها، فالإجماليات بتتغير بس البيانات لسه موجودة.",
    },
    {
     "ar": "لو نسخت صفوف مفلترة ولزقتها، هتلزق المخفي كمان: استخدم Alt+; الأول.",
-    "en": "Copying filtered rows pastes the hidden ones too: select visible cells with Alt+; first."
+    "en": "Copying filtered rows pastes the hidden ones too: select visible cells with Alt+; first.",
+    "plain": "لو نسخت صفوف مفلترة ولزقتها هتلزق المخفي كمان، فاستخدم Alt+; الأول.",
    },
    {
     "ar": "(إزالة التكرارات) في تبويب البيانات بتشيل الصفوف المكررة وتسيب أول واحد.",
-    "en": "Remove Duplicates on the Data tab drops repeated rows and keeps the first."
+    "en": "Remove Duplicates on the Data tab drops repeated rows and keeps the first.",
+    "plain": "إزالة التكرارات في تبويب البيانات بتشيل الصفوف المكررة وتسيب أول واحد.",
    },
    {
     "ar": "(نسخ) و(لصق) بينقلوا التنسيق كمان؛ لو عايز القيمة بس استخدم لصق خاص.",
-    "en": "Copy and paste bring the formatting with them; use Paste Special for the value alone."
+    "en": "Copy and paste bring the formatting with them; use Paste Special for the value alone.",
+    "plain": "النسخ واللصق بينقلوا التنسيق كمان، فلو عايز القيمة بس استخدم لصق خاص.",
    },
    {
     "ar": "المعادلة اللي فيها $ مش بتتغير لما تسحبها، وده الفرق بين جدول بيتحسب صح وجدول بيتحسب غلط.",
-    "en": "A formula with $ does not shift when dragged, which is the difference between a table that calculates and one that lies."
+    "en": "A formula with $ does not shift when dragged, which is the difference between a table that calculates and one that lies.",
+    "plain": "المعادلة اللي فيها $ مش بتتغير لما تسحبها، وده الفرق بين جدول بيتحسب صح وجدول غلط.",
    },
    {
     "ar": "الخلايا اللي فيها معادلة بتتحدث لوحدها، والقيم اللي كتبتها بإيدك لأ.",
-    "en": "Cells with formulas update by themselves; values you typed do not."
+    "en": "Cells with formulas update by themselves; values you typed do not.",
+    "plain": "الخلايا اللي فيها معادلة بتتحدث لوحدها، والقيم اللي كتبتها بإيدك مش بتتحدث.",
    },
    {
     "ar": "لو الشيت بطيء، Ctrl+End بيوريك آخر خلية مستخدمة، وغالباً فيه صفوف فاضية بعيدة بتكبر الملف.",
-    "en": "If a sheet is slow, Ctrl+End shows the last used cell; distant empty rows are usually making the file big."
+    "en": "If a sheet is slow, Ctrl+End shows the last used cell; distant empty rows are usually making the file big.",
+    "plain": "لو Ctrl+End وداك لصف بعيد جداً، فيه صفوف فاضية شكلها مستخدمة، امسحها والملف يصغر.",
    },
    {
     "ar": "(إزالة) ثم (مسح الكل) بيمسح الصف كله، لكن Delete بيمسح المحتوى ويسيب التنسيق.",
-    "en": "Delete removes the row entirely; pressing Delete clears the content and keeps the formatting."
+    "en": "Delete removes the row entirely; pressing Delete clears the content and keeps the formatting.",
+    "plain": "مسح الكل بيمسح الصف كله، لكن Delete بيمسح المحتوى ويسيب التنسيق.",
    },
    {
     "ar": "الصفوف المخفية بالفلتر مش بتتحسب في SUBTOTAL، وده اللي بيخلي الإجمالي صح.",
-    "en": "Rows hidden by a filter are left out of SUBTOTAL, which is what makes the total honest."
+    "en": "Rows hidden by a filter are left out of SUBTOTAL, which is what makes the total honest.",
+    "plain": "عشان كده الإجمالي في جدول مفلتر بيتحسب بـ SUBTOTAL، لأنه بيعد الظاهر بس.",
    },
    {
     "ar": "(تجميد) الصف الأول بس أسهل من تجميد الأعمدة كمان لو بتشتغل على جدول طويل.",
-    "en": "Freezing only the top row is simpler than freezing columns too when you work down a long table."
+    "en": "Freezing only the top row is simpler than freezing columns too when you work down a long table.",
+    "plain": "تجميد الصف الأول بس أسهل من تجميد الأعمدة كمان لو بتشتغل على جدول طويل.",
    },
    {
     "ar": "لو حابب تحسب نسبة من إجمالي، اقسم على خلية ثابتة بـ $ قبلها.",
-    "en": "To work out a share of a total, divide by a fixed cell with $ in front of it."
+    "en": "To work out a share of a total, divide by a fixed cell with $ in front of it.",
+    "plain": "لو عايز نسبة من الإجمالي، اقسم على خلية ثابتة بعلامة $ قبلها.",
    },
    {
     "ar": "الدالة TODAY() بتتحدث كل يوم، و Ctrl+; بتثبت تاريخ النهاردة للأبد.",
-    "en": "TODAY() updates every day, and Ctrl+; fixes today's date for good."
+    "en": "TODAY() updates every day, and Ctrl+; fixes today's date for good.",
+    "plain": "TODAY() بتتحدث كل يوم لوحدها، و Ctrl+; بتثبت تاريخ النهاردة للأبد.",
    },
    {
     "ar": "دالة TEXT بتخلي الرقم يظهر بالشكل اللي عايزه، زي TEXT(A1,\"0.00\").",
-    "en": "The TEXT function formats a number the way you want, as in TEXT(A1,\"0.00\")."
+    "en": "The TEXT function formats a number the way you want, as in TEXT(A1,\"0.00\").",
+    "plain": "TEXT بتحوّل الرقم لنص بشكل جاهز، زي تاريخ أو نسبة، فتقدر تحطه جوه جملة.",
    },
    {
     "ar": "دمج النصوص بـ & أو CONCAT، والمسافة بينهم بتتكتب \" \".",
-    "en": "Join text with & or CONCAT, and put the space in quotes: \" \"."
+    "en": "Join text with & or CONCAT, and put the space in quotes: \" \".",
+    "plain": "دمج النصوص بـ & أو CONCAT، والمسافة بينهم بتتكتب بين علامتي تنصيص.",
    },
    {
     "ar": "LEFT وRIGHT وMID بياخدوا جزء من النص، وLEN بيعد حروفه.",
-    "en": "LEFT, RIGHT and MID take part of a text, and LEN counts its characters."
+    "en": "LEFT, RIGHT and MID take part of a text, and LEN counts its characters.",
+    "plain": "لو عندك كود فيه أول 3 حروف اسم الفرع، LEFT بتاخدهم وLEN بتقولك طول النص.",
    },
    {
     "ar": "TRIM بيشيل المسافات الزيادة، وده أول حل لما VLOOKUP مابيلاقيش حاجة موجودة.",
-    "en": "TRIM removes extra spaces, and it is the first fix when VLOOKUP cannot find a value that is there."
+    "en": "TRIM removes extra spaces, and it is the first fix when VLOOKUP cannot find a value that is there.",
+    "plain": "المسافة الزيادة في آخر الاسم بتخلي VLOOKUP يفشل، وTRIM بتشيلها في ثانية.",
    },
    {
     "ar": "لو المعادلة طويلة، (تقييم المعادلة) من تبويب المعادلات بيوريك كل خطوة.",
-    "en": "For a long formula, Evaluate Formula on the Formulas tab walks through it step by step."
+    "en": "For a long formula, Evaluate Formula on the Formulas tab walks through it step by step.",
+    "plain": "لو المعادلة طويلة، تقييم المعادلة من تبويب المعادلات بيوريك كل خطوة.",
    },
    {
     "ar": "الأخطاء الخضراء في الزاوية معناها إن Excel شايف حاجة غريبة، مش بالضرورة خطأ.",
-    "en": "The little green triangles mean Excel noticed something odd, not necessarily a mistake."
+    "en": "The little green triangles mean Excel noticed something odd, not necessarily a mistake.",
+    "plain": "المثلث الأخضر تنبيه على احتمال مشكلة، زي رقم متخزن كنص، وبينفع تتجاهله لو متأكد.",
    },
    {
     "ar": "(تنسيق كجدول) بيخلي المدى يتمدد لوحده لما تضيف صف جديد.",
-    "en": "Format as Table makes the range grow by itself when you add a row."
+    "en": "Format as Table makes the range grow by itself when you add a row.",
+    "plain": "تنسيق كجدول بيخلي المدى يتمدد لوحده لما تضيف صف جديد.",
    },
    {
     "ar": "اسم النطاق من (مدير الأسماء) بيخلي المعادلة تقرا أسهل: =SUM(Sales).",
-    "en": "A named range from Name Manager makes formulas readable: =SUM(Sales)."
+    "en": "A named range from Name Manager makes formulas readable: =SUM(Sales).",
+    "plain": "اسم النطاق من مدير الأسماء بيخلي المعادلة تقرا أسهل، زي =SUM(Sales).",
    },
    {
     "ar": "الحماية بكلمة سر من (مراجعة) ثم (حماية الورقة) بتمنع التعديل مش الفتح.",
-    "en": "Protect Sheet on the Review tab stops edits, not opening the file."
+    "en": "Protect Sheet on the Review tab stops edits, not opening the file.",
+    "plain": "الحماية بكلمة سر من مراجعة ثم حماية الورقة بتمنع التعديل مش الفتح.",
    },
    {
     "ar": "(حماية المصنف) بكلمة سر هي اللي بتمنع الفتح، ولو نسيتها مش هتفتح.",
-    "en": "Encrypt with Password is what stops the file opening, and if you forget it the file does not open."
+    "en": "Encrypt with Password is what stops the file opening, and if you forget it the file does not open.",
+    "plain": "حماية المصنف بكلمة سر هي اللي بتمنع الفتح، ولو نسيتها مش هتفتح.",
    },
    {
     "ar": "لو الأرقام ظهرت كنص بعد الاستيراد، استخدم (بيانات) ثم (نص إلى أعمدة) واختار العام.",
-    "en": "If imported numbers arrive as text, use Data then Text to Columns and choose General."
+    "en": "If imported numbers arrive as text, use Data then Text to Columns and choose General.",
+    "plain": "لو الأرقام ظهرت كنص بعد الاستيراد، استخدم بيانات ثم نص إلى أعمدة واختار العام.",
    },
    {
     "ar": "(إزالة التكرارات) مش بتحافظ على ترتيبك الأصلي لو فيه أعمدة كتير، فخد نسخة قبلها.",
-    "en": "Remove Duplicates can leave a surprising order with many columns, so keep a copy first."
+    "en": "Remove Duplicates can leave a surprising order with many columns, so keep a copy first.",
+    "plain": "إزالة التكرارات مش بتحافظ على ترتيبك الأصلي لو فيه أعمدة كتير، فخد نسخة قبلها.",
    },
    {
     "ar": "(تجميع) في تبويب البيانات بيجمع الصفوف المتشابهة ويحسب مجموع أو متوسط لكل مجموعة.",
-    "en": "Subtotal on the Data tab groups similar rows and totals or averages each group."
+    "en": "Subtotal on the Data tab groups similar rows and totals or averages each group.",
+    "plain": "تجميع في تبويب البيانات بيجمع الصفوف المتشابهة ويحسب مجموع أو متوسط لكل مجموعة.",
    },
    {
     "ar": "(إزالة الصفوف الفاضية) أسرع بـ (بحث) عن فراغ ثم تحديد الكل ثم حذف الصفوف.",
-    "en": "Deleting blank rows is quicker with Find for a blank, then delete the found rows."
+    "en": "Deleting blank rows is quicker with Find for a blank, then delete the found rows.",
+    "plain": "أسرع طريقة تشيل الصفوف الفاضية: ابحث عن فراغ، حدد الكل، بعدين احذف الصفوف.",
    }
   ],
   "functions": [
    {
     "ar": "SUM بيجمع نطاق، وSUMIF بيجمع بشرط واحد، وSUMIFS بأكتر من شرط.",
-    "en": "SUM adds a range, SUMIF adds with one condition, and SUMIFS with several."
+    "en": "SUM adds a range, SUMIF adds with one condition, and SUMIFS with several.",
+    "plain": "SUMIF بتحسب مجموع اللي يحقق شرط واحد، وSUMIFS لو عندك شرطين زي الفرع والشهر.",
    },
    {
     "ar": "COUNTIF بيعد بشرط، وCOUNTIFS بأكتر من شرط.",
-    "en": "COUNTIF counts with a condition, and COUNTIFS with several."
+    "en": "COUNTIF counts with a condition, and COUNTIFS with several.",
+    "plain": "COUNTIF بيعد بشرط، وCOUNTIFS بيعد بأكتر من شرط.",
    },
    {
     "ar": "AVERAGE بيحسب المتوسط، وAVERAGEIF للمتوسط بشرط.",
-    "en": "AVERAGE gives the mean, and AVERAGEIF the mean under a condition."
+    "en": "AVERAGE gives the mean, and AVERAGEIF the mean under a condition.",
+    "plain": "AVERAGE بيحسب المتوسط، وAVERAGEIF بيحسب المتوسط بشرط.",
    },
    {
     "ar": "MAX وMIN بيجيبوا أكبر وأصغر قيمة في نطاق.",
-    "en": "MAX and MIN give the largest and smallest value in a range."
+    "en": "MAX and MIN give the largest and smallest value in a range.",
+    "plain": "MAX وMIN بيفيدوك تعرف أعلى وأقل رقم في العمود من غير ما تدور بعينك.",
    },
    {
     "ar": "LARGE وSMALL بيجيبوا التاني أو التالت أكبر، زي LARGE(A1:A9,2).",
-    "en": "LARGE and SMALL give the second or third largest, as in LARGE(A1:A9,2)."
+    "en": "LARGE and SMALL give the second or third largest, as in LARGE(A1:A9,2).",
+    "plain": "LARGE برقم 2 بتجيب تاني أعلى قيمة، وده مفيد في ترتيب النتايج.",
    },
    {
     "ar": "ROUND بيقرّب لعدد خانات، وROUNDUP لفوق، وROUNDDOWN لتحت.",
-    "en": "ROUND rounds to a number of digits, ROUNDUP always up, ROUNDDOWN always down."
+    "en": "ROUND rounds to a number of digits, ROUNDUP always up, ROUNDDOWN always down.",
+    "plain": "ROUND بتقرّب للخانات اللي تحددها، وROUNDUP بترفع دايماً حتى لو الرقم قريب.",
    },
    {
     "ar": "INT بياخد الجزء الصحيح، وMOD بيجيب الباقي بعد القسمة.",
-    "en": "INT takes the whole part, and MOD gives the remainder after division."
+    "en": "INT takes the whole part, and MOD gives the remainder after division.",
+    "plain": "MOD بتعرف بيه إذا الرقم زوجي أو فردي، لأن الباقي من القسمة على 2 بيقولك.",
    },
    {
     "ar": "ABS بيشيل الإشارة السالبة، وده مفيد في فروق الميزانية.",
-    "en": "ABS drops the minus sign, which is useful for budget differences."
+    "en": "ABS drops the minus sign, which is useful for budget differences.",
+    "plain": "ABS بتشيل السالب، فتقدر تجمع الفروق في الميزانية من غير ما يلغي بعضها.",
    },
    {
     "ar": "IF بيرجّع قيمة لو الشرط صح وقيمة تانية لو غلط.",
-    "en": "IF returns one value when the condition is true and another when it is false."
+    "en": "IF returns one value when the condition is true and another when it is false.",
+    "plain": "IF بتستخدمها لما عايز الخلية تقول حاجة حسب شرط، زي ناجح أو راسب.",
    },
    {
     "ar": "IFS بيختبر شروط كتير بالترتيب من غير ما تحط IF جوه IF.",
-    "en": "IFS tests several conditions in order without nesting IF inside IF."
+    "en": "IFS tests several conditions in order without nesting IF inside IF.",
+    "plain": "IFS بتحل محل سلسلة IF المتداخلة، فالمعادلة تبقى أقصر وأسهل في القراءة.",
    },
    {
     "ar": "AND بيرجّع صح بس لو كل الشروط صح، وOR لو واحد منها صح.",
-    "en": "AND is true only when every condition is true, and OR when any one is."
+    "en": "AND is true only when every condition is true, and OR when any one is.",
+    "plain": "AND بتستخدمها لما لازم كل الشروط تتحقق، وOR لما يكفي شرط واحد.",
    },
    {
     "ar": "NOT بيقلب الشرط: NOT(A1>5) صح لو A1 أصغر من أو يساوي 5.",
-    "en": "NOT flips a condition: NOT(A1>5) is true when A1 is 5 or less."
+    "en": "NOT flips a condition: NOT(A1>5) is true when A1 is 5 or less.",
+    "plain": "NOT بيقلب الشرط، فـ NOT(A1>5) صح لو A1 أصغر من أو يساوي 5.",
    },
    {
     "ar": "SWITCH بيقارن قيمة واحدة بمجموعة اختيارات ويرجّع المقابل.",
-    "en": "SWITCH compares one value against a set of choices and returns the match."
+    "en": "SWITCH compares one value against a set of choices and returns the match.",
+    "plain": "SWITCH أسرع من سلسلة IF لما بتقارن نفس الخلية بقيم محددة زي أكواد المحافظات.",
    },
    {
     "ar": "VLOOKUP بيدور في أول عمود ويرجّع من عمود على اليمين برقمه.",
-    "en": "VLOOKUP searches the first column and returns from a column to the right by number."
+    "en": "VLOOKUP searches the first column and returns from a column to the right by number.",
+    "plain": "VLOOKUP بترجّع عمود واحد بس، ورقم العمود بيتحسب من أول عمود البحث.",
    },
    {
     "ar": "HLOOKUP نفس الفكرة لكن في صف بدل عمود.",
-    "en": "HLOOKUP does the same across a row instead of down a column."
+    "en": "HLOOKUP does the same across a row instead of down a column.",
+    "plain": "HLOOKUP نفس فكرة VLOOKUP لكن في صف بدل عمود.",
    },
    {
     "ar": "INDEX وMATCH مع بعض بيدوروا في أي اتجاه، وده أقوى من VLOOKUP.",
-    "en": "INDEX and MATCH together look in any direction, which is stronger than VLOOKUP."
+    "en": "INDEX and MATCH together look in any direction, which is stronger than VLOOKUP.",
+    "plain": "INDEX وMATCH بتدور في أي اتجاه، فمش مضطر تخلي عمود البحث أول عمود.",
    },
    {
     "ar": "XLOOKUP بياخد (نطاق البحث، نطاق النتيجة، القيمة لو مش موجودة).",
-    "en": "XLOOKUP takes the search range, the result range, and the value when nothing is found."
+    "en": "XLOOKUP takes the search range, the result range, and the value when nothing is found.",
+    "plain": "XLOOKUP بياخد نطاق البحث ونطاق النتيجة والقيمة اللي تظهر لو مش موجودة.",
    },
    {
     "ar": "CONCAT وTEXTJOIN بيجمعوا نصوص، وTEXTJOIN بيحط فاصل بينهم ويتجاهل الفراغ.",
-    "en": "CONCAT and TEXTJOIN join text, and TEXTJOIN adds a separator and skips blanks."
+    "en": "CONCAT and TEXTJOIN join text, and TEXTJOIN adds a separator and skips blanks.",
+    "plain": "TEXTJOIN أحسن لما تجمع أسماء بفاصلة، لأنه بيتجاهل الخلايا الفاضية.",
    },
    {
     "ar": "LEFT وRIGHT وMID وFIND وSEARCH بيقسّموا النص ويستخرجوا منه.",
-    "en": "LEFT, RIGHT, MID, FIND and SEARCH split and extract text."
+    "en": "LEFT, RIGHT, MID, FIND and SEARCH split and extract text.",
+    "plain": "لو محتاج تفصل اسم العميل عن الكود، FIND بتلاقي مكان الفاصل وMID بتاخد اللي بعده.",
    },
    {
     "ar": "SUBSTITUTE بيبدل نص بنص، وREPLACE بيبدل بالموقع.",
-    "en": "SUBSTITUTE swaps one text for another, and REPLACE swaps by position."
+    "en": "SUBSTITUTE swaps one text for another, and REPLACE swaps by position.",
+    "plain": "SUBSTITUTE بتبدل كل مرة يظهر فيها النص، وREPLACE بتبدل مكان محدد بالحرف.",
    },
    {
     "ar": "UPPER وLOWER وPROPER بيغيروا حالة الحروف.",
-    "en": "UPPER, LOWER and PROPER change letter case."
+    "en": "UPPER, LOWER and PROPER change letter case.",
+    "plain": "لو البيانات جاية بحروف مختلفة، PROPER بتخلي أول حرف كبير عشان الشكل يبقى واحد.",
    },
    {
     "ar": "VALUE بيحوّل النص اللي شكله رقم إلى رقم حقيقي.",
-    "en": "VALUE turns text that looks like a number into a real number."
+    "en": "VALUE turns text that looks like a number into a real number.",
+    "plain": "VALUE بتنفع لما الأرقام جاية كنص من تصدير نظام تاني، وبعدها تحسب عليها.",
    },
    {
     "ar": "TEXT بيحوّل الرقم لنص بتنسيق تختاره.",
-    "en": "TEXT turns a number into text in the format you choose."
+    "en": "TEXT turns a number into text in the format you choose.",
+    "plain": "TEXT بتستخدمها جوه معادلة عشان تجمع رقم مع كلام، زي 5 قطع في سطر واحد.",
    },
    {
     "ar": "DATE وYEAR وMONTH وDAY بيبنوا ويتعاملوا مع التواريخ.",
-    "en": "DATE, YEAR, MONTH and DAY build and read dates."
+    "en": "DATE, YEAR, MONTH and DAY build and read dates.",
+    "plain": "DATE وYEAR وMONTH وDAY بيبنوا التواريخ ويتعاملوا معاها.",
    },
    {
     "ar": "TODAY وNOW بيتحدثوا لوحدهم، و Ctrl+; بيثبت التاريخ.",
-    "en": "TODAY and NOW update by themselves; Ctrl+; fixes the date."
+    "en": "TODAY and NOW update by themselves; Ctrl+; fixes the date.",
+    "plain": "TODAY بتتغير كل يوم، فلو عايز تاريخ ثابت في فاتورة استخدم Ctrl+;.",
    },
    {
     "ar": "EOMONTH بيجيب آخر يوم في الشهر، ومفيد في حساب المدد.",
-    "en": "EOMONTH gives the last day of a month, which is useful for periods."
+    "en": "EOMONTH gives the last day of a month, which is useful for periods.",
+    "plain": "EOMONTH بترجّع آخر يوم في الشهر، فتقدر تحسب مدة عقد بين تاريخين بسهولة.",
    },
    {
     "ar": "NETWORKDAYS بيعد أيام العمل بين تاريخين حسب إعداد نهاية الأسبوع.",
-    "en": "NETWORKDAYS counts working days between two dates using the weekend your settings define."
+    "en": "NETWORKDAYS counts working days between two dates using the weekend your settings define.",
+    "plain": "NETWORKDAYS بتحسب أيام العمل وتستثني الجمعة والسبت حسب إعداد الجهاز.",
    },
    {
     "ar": "WORKDAY بيحسب تاريخ بعد عدد أيام عمل.",
-    "en": "WORKDAY works out a date a number of working days ahead."
+    "en": "WORKDAY works out a date a number of working days ahead.",
+    "plain": "WORKDAY بتحسب ميعاد التسليم بعد 10 أيام عمل، وتستثني نهاية الأسبوع.",
    },
    {
     "ar": "DATEDIF بيحسب الفرق بين تاريخين بالسنين أو الشهور أو الأيام.",
-    "en": "DATEDIF gives the difference between two dates in years, months or days."
+    "en": "DATEDIF gives the difference between two dates in years, months or days.",
+    "plain": "DATEDIF بتستخدمها لمعرفة العمر بالسنين، أو مدة الخدمة بالشهور.",
    },
    {
     "ar": "ISBLANK وISNUMBER وISTEXT بيختبروا نوع الخلية قبل ما تعمل عليها حساب.",
-    "en": "ISBLANK, ISNUMBER and ISTEXT test a cell's type before you calculate on it."
+    "en": "ISBLANK, ISNUMBER and ISTEXT test a cell's type before you calculate on it.",
+    "plain": "ISNUMBER بتفرق بين رقم حقيقي ونص شكله رقم قبل ما تحسب عليه.",
    },
    {
     "ar": "ISERROR وISNA بيختبروا الخطأ، وIFERROR بيمسكه ويعرض بديل.",
-    "en": "ISERROR and ISNA test for an error, and IFERROR catches it and shows a fallback."
+    "en": "ISERROR and ISNA test for an error, and IFERROR catches it and shows a fallback.",
+    "plain": "IFERROR بتخلي الخلية تبان نضيفة بدل ما تعرض خطأ قدام العميل.",
    },
    {
     "ar": "NA() بيحط #N/A بنفسك، وده بيفيد في الرسوم اللي بتتجاهل الأخطاء.",
-    "en": "NA() inserts #N/A deliberately, which charts can be told to ignore."
+    "en": "NA() inserts #N/A deliberately, which charts can be told to ignore.",
+    "plain": "NA() بتستخدمها في الرسوم عشان النقطة دي تتجاهلها بدل ما ترسم صفر غلط.",
    },
    {
     "ar": "ROW وCOLUMN بيرجّعوا رقم الصف والعمود، ومفيدين في الترقيم التلقائي.",
-    "en": "ROW and COLUMN return the row and column number, useful for automatic numbering."
+    "en": "ROW and COLUMN return the row and column number, useful for automatic numbering.",
+    "plain": "ROW بتستخدمها في الترقيم التلقائي، لأنها بتجيب رقم الصف اللي انت فيه.",
    },
    {
     "ar": "ROWS وCOLUMNS بيعدوا عدد الصفوف والأعمدة في نطاق.",
-    "en": "ROWS and COLUMNS count the rows and columns in a range."
+    "en": "ROWS and COLUMNS count the rows and columns in a range.",
+    "plain": "ROWS بتقولك عدد الصفوف في النطاق، وده مفيد في المعادلات اللي بتتحرك.",
    },
    {
     "ar": "OFFSET بيبني نطاق متحرك من نقطة بداية.",
-    "en": "OFFSET builds a moving range from a starting point."
+    "en": "OFFSET builds a moving range from a starting point.",
+    "plain": "OFFSET بتعمل نطاق بيتحرك مع البيانات الجديدة، بس بتتقل لو الملف كبير.",
    },
    {
     "ar": "INDIRECT بيبني مرجع من نص، زي INDIRECT(\"A\"&B1).",
-    "en": "INDIRECT builds a reference from text, as in INDIRECT(\"A\"&B1)."
+    "en": "INDIRECT builds a reference from text, as in INDIRECT(\"A\"&B1).",
+    "plain": "INDIRECT بتستخدمها لما اسم الشيت نفسه متغير في خلية.",
    },
    {
     "ar": "SUMPRODUCT بيضرب صف في صف ويجمع، وبيشتغل كشرط من غير صفيف.",
-    "en": "SUMPRODUCT multiplies row by row and adds, and works as a condition without arrays."
+    "en": "SUMPRODUCT multiplies row by row and adds, and works as a condition without arrays.",
+    "plain": "SUMPRODUCT بتحسب مجموع مضروب عمودين، زي الكمية في السعر، في خطوة واحدة.",
    },
    {
     "ar": "AGGREGATE بيحسب ويتجاهل الأخطاء أو الصفوف المخفية حسب الاختيار.",
-    "en": "AGGREGATE calculates while ignoring errors or hidden rows, by the option you pick."
+    "en": "AGGREGATE calculates while ignoring errors or hidden rows, by the option you pick.",
+    "plain": "AGGREGATE بتستخدمها لو عايز مجموع من غير ما الأخطاء توقف المعادلة.",
    },
    {
     "ar": "SEQUENCE بيولّد سلسلة أرقام في نطاق، زي SEQUENCE(10).",
-    "en": "SEQUENCE generates a run of numbers in a range, as in SEQUENCE(10)."
+    "en": "SEQUENCE generates a run of numbers in a range, as in SEQUENCE(10).",
+    "plain": "SEQUENCE بتولّد أرقام من 1 لعدد تختاره، فمش محتاج تسحب بإيدك.",
    },
    {
     "ar": "UNIQUE بيشيل التكرار ويرجّع القيم الفريدة.",
-    "en": "UNIQUE drops duplicates and returns the distinct values."
+    "en": "UNIQUE drops duplicates and returns the distinct values.",
+    "plain": "UNIQUE بيشيل التكرار ويرجّع القيم الفريدة بس.",
    },
    {
     "ar": "SORT وSORTBY بيرتبوا نطاق أو نتيجة معادلة.",
-    "en": "SORT and SORTBY order a range or a formula's result."
+    "en": "SORT and SORTBY order a range or a formula's result.",
+    "plain": "SORT بترتب نتيجة معادلة، وSORTBY بترتب بعمود تاني غير اللي بتعرضه.",
    },
    {
     "ar": "FILTER بيرجّع الصفوف اللي تحقق شرط، زي FILTER(A2:B9,B2:B9>100).",
-    "en": "FILTER returns the rows that meet a condition, as in FILTER(A2:B9,B2:B9>100)."
+    "en": "FILTER returns the rows that meet a condition, as in FILTER(A2:B9,B2:B9>100).",
+    "plain": "FILTER بتطلع لك الصفوف اللي تحقق شرط، والباقي يختفي من النتيجة.",
    },
    {
     "ar": "LET بيدي اسم لقيمة جوه المعادلة عشان متكررهاش.",
-    "en": "LET names a value inside a formula so you do not repeat it."
+    "en": "LET names a value inside a formula so you do not repeat it.",
+    "plain": "LET بتحط اسم لقيمة طويلة وتستخدمه كذا مرة، فالمعادلة تبقى أقصر.",
    },
    {
     "ar": "LAMBDA بيخليك تعمل دالة خاصة بيك من غير ماكرو.",
-    "en": "LAMBDA lets you make your own function without a macro."
+    "en": "LAMBDA lets you make your own function without a macro.",
+    "plain": "LAMBDA بتعمل دالة باسم من عندك، فتستخدمها زي أي دالة جاهزة.",
    },
    {
     "ar": "(تقييم المعادلة) بيوريك كل خطوة في المعادلة الطويلة.",
-    "en": "Evaluate Formula shows every step of a long formula."
+    "en": "Evaluate Formula shows every step of a long formula.",
+    "plain": "تقييم المعادلة بيوريك كل خطوة في المعادلة الطويلة.",
    },
    {
     "ar": "F4 جوه المعادلة بيلف بين أنواع المرجع، وده أسرع من كتابة $ بإيدك.",
-    "en": "F4 inside a formula cycles the reference type, faster than typing $ by hand."
+    "en": "F4 inside a formula cycles the reference type, faster than typing $ by hand.",
+    "plain": "F4 بتلف بين المرجع النسبي والمطلق، فمش محتاج تكتب $ بإيدك.",
    },
    {
     "ar": "المعادلة بتقدر تشاور على خلية في شيت تاني بـ ='اسم الشيت'!A1.",
-    "en": "A formula can reach another sheet with ='Sheet name'!A1."
+    "en": "A formula can reach another sheet with ='Sheet name'!A1.",
+    "plain": "علامة التعجب هي اللي بتفصل اسم الشيت عن الخلية، والاسم اللي فيه مسافة بيتحط بين علامتي تنصيص.",
    },
    {
     "ar": "(تسمية النطاق) بتحول A1:A100 لاسم زي Sales وتخلي المعادلة مفهومة.",
-    "en": "Naming a range turns A1:A100 into something like Sales and makes formulas readable."
+    "en": "Naming a range turns A1:A100 into something like Sales and makes formulas readable.",
+    "plain": "تسمية النطاق بتحول A1:A100 لاسم زي Sales وتخلي المعادلة مفهومة.",
    },
    {
     "ar": "(مدير الأسماء) بيوريك كل الأسماء، ولو اسم اتكرر Excel بيعترض.",
-    "en": "Name Manager lists every name, and Excel refuses a duplicate."
+    "en": "Name Manager lists every name, and Excel refuses a duplicate.",
+    "plain": "مدير الأسماء بيوريك كل الأسماء، ولو اسم اتكرر Excel بيعترض.",
    },
    {
     "ar": "(تدقيق المعادلات) بيرسم أسهم من الخلية للخلايا اللي بتغذيها.",
-    "en": "Trace Precedents draws arrows from a cell to the cells that feed it."
+    "en": "Trace Precedents draws arrows from a cell to the cells that feed it.",
+    "plain": "تدقيق المعادلات بيرسم أسهم من الخلية للخلايا اللي بتغذيها.",
    },
    {
     "ar": "(إظهار المعادلات) بـ Ctrl+` مفيد للمراجعة قبل التسليم.",
-    "en": "Show Formulas with Ctrl+` is useful for a review before handover."
+    "en": "Show Formulas with Ctrl+` is useful for a review before handover.",
+    "plain": "إظهار المعادلات بـ Ctrl+` مفيد للمراجعة قبل التسليم.",
    },
    {
     "ar": "(نافذة مراقبة) بتتابع قيمة خلية وانت شغال في مكان تاني.",
-    "en": "The Watch Window follows a cell's value while you work elsewhere."
+    "en": "The Watch Window follows a cell's value while you work elsewhere.",
+    "plain": "نافذة مراقبة بتتابع قيمة خلية وانت شغال في مكان تاني.",
    },
    {
     "ar": "(تجميد الأجزاء) بيثبت الصفوف والأعمدة اللي فوق وشمال المؤشر.",
-    "en": "Freeze Panes keeps the rows above and columns left of the cursor in view."
+    "en": "Freeze Panes keeps the rows above and columns left of the cursor in view.",
+    "plain": "تجميد الأجزاء بيثبت الصفوف والأعمدة اللي فوق وشمال المؤشر.",
    },
    {
     "ar": "(تنسيق شرطي) ثم (أشرطة البيانات) بيوري الأرقام كأشرطة جوه الخلية.",
-    "en": "Conditional Formatting then Data Bars draws the number as a bar inside the cell."
+    "en": "Conditional Formatting then Data Bars draws the number as a bar inside the cell.",
+    "plain": "أشرطة البيانات في التنسيق الشرطي بتوري الأرقام كأشرطة جوه الخلية.",
    },
    {
     "ar": "(قواعد تمييز الخلايا) بتميز الأرقام الكبيرة أو الصغيرة بلون.",
-    "en": "Highlight Cell Rules colour the large or small numbers."
+    "en": "Highlight Cell Rules colour the large or small numbers.",
+    "plain": "قواعد تمييز الخلايا بتميز الأرقام الكبيرة أو الصغيرة بلون.",
    },
    {
     "ar": "(مقياس الألوان) بيتدرج من لون للون حسب القيمة.",
-    "en": "Color Scales grade from one colour to another by value."
+    "en": "Color Scales grade from one colour to another by value.",
+    "plain": "مقياس الألوان بيتدرج من لون للون حسب القيمة.",
    },
    {
     "ar": "(مسح القواعد) بيمسح التنسيق الشرطي من النطاق المحدد بس.",
-    "en": "Clear Rules removes conditional formatting from the selection only."
+    "en": "Clear Rules removes conditional formatting from the selection only.",
+    "plain": "مسح القواعد بيمسح التنسيق الشرطي من النطاق المحدد بس.",
    },
    {
     "ar": "(الجدول المحوري) ثم (حقل القيم) بيسمح بالجمع أو المتوسط أو العد.",
-    "en": "In a pivot table, Value Field Settings switch between sum, average and count."
+    "en": "In a pivot table, Value Field Settings switch between sum, average and count.",
+    "plain": "حقل القيم في الجدول المحوري بيسمح بالجمع أو المتوسط أو العد.",
    },
    {
     "ar": "(تجميع التواريخ) في المحوري بيجمع بالشهر أو الربع بدل اليوم.",
-    "en": "Grouping dates in a pivot table groups by month or quarter instead of day."
+    "en": "Grouping dates in a pivot table groups by month or quarter instead of day.",
+    "plain": "تجميع التواريخ في المحوري بيجمع بالشهر أو الربع بدل اليوم.",
    },
    {
     "ar": "(شريحة) في المحوري بتخلي الفلتر أزرار جاهزة.",
-    "en": "A slicer in a pivot table turns filtering into buttons."
+    "en": "A slicer in a pivot table turns filtering into buttons.",
+    "plain": "الشريحة في المحوري بتخلي الفلتر أزرار جاهزة.",
    },
    {
     "ar": "(تحديث) بـ Alt+F5 بعد أي تغيير في البيانات، وإلا الأرقام قديمة.",
-    "en": "Refresh with Alt+F5 after the data changes, or the numbers are stale."
+    "en": "Refresh with Alt+F5 after the data changes, or the numbers are stale.",
+    "plain": "بعد أي تغيير في البيانات دوس تحديث أو Alt+F5، وإلا الأرقام قديمة.",
    },
    {
     "ar": "(رسم بياني) ثم (تغيير نوع الرسم) بيختار الأفضل: خط للزمن وأعمدة للمقارنة.",
-    "en": "Change Chart Type picks what fits: a line for time, columns for comparison."
+    "en": "Change Chart Type picks what fits: a line for time, columns for comparison.",
+    "plain": "تغيير نوع الرسم بيختار الأفضل: خط للزمن وأعمدة للمقارنة.",
    },
    {
     "ar": "(محور ثانوي) بيفيد لما القيم مختلفة في الحجم جداً.",
-    "en": "A secondary axis helps when the values differ hugely in size."
+    "en": "A secondary axis helps when the values differ hugely in size.",
+    "plain": "المحور الثانوي بيفيد لما القيم مختلفة في الحجم جداً.",
    },
    {
     "ar": "(خط الاتجاه) بيوري الاتجاه العام، و(معادلة) بتطلع المعادلة على الرسم.",
-    "en": "A trendline shows the direction, and Display Equation puts the formula on the chart."
+    "en": "A trendline shows the direction, and Display Equation puts the formula on the chart.",
+    "plain": "خط الاتجاه بيوري الاتجاه العام، ومعادلة بتطلع المعادلة على الرسم.",
    },
    {
     "ar": "(رسم مصغر) في خلية واحدة بيوري اتجاه الأرقام في سطر.",
-    "en": "A sparkline in a single cell shows the trend across a row."
+    "en": "A sparkline in a single cell shows the trend across a row.",
+    "plain": "الرسم المصغر في خلية واحدة بيوري اتجاه الأرقام في سطر.",
    },
    {
     "ar": "(طباعة) ثم (تكرار العناوين) بيخلي العنوان يطلع في كل صفحة.",
-    "en": "Print Titles repeats the header row on every printed page."
+    "en": "Print Titles repeats the header row on every printed page.",
+    "plain": "تكرار العناوين في الطباعة بيخلي العنوان يطلع في كل صفحة.",
    },
    {
     "ar": "(تحجيم) ثم (ملاءمة كل الأعمدة في صفحة) بيمنع تقسيم الجدول.",
-    "en": "Fit All Columns on One Page stops a table being split across pages."
+    "en": "Fit All Columns on One Page stops a table being split across pages.",
+    "plain": "ملاءمة كل الأعمدة في صفحة بتمنع تقسيم الجدول على صفحتين.",
    },
    {
     "ar": "(تصدير) ثم (PDF) بيثبت الشكل زي ما هو.",
-    "en": "Export to PDF fixes the layout as it stands."
+    "en": "Export to PDF fixes the layout as it stands.",
+    "plain": "تصدير ثم PDF بيثبت الشكل زي ما هو على أي جهاز.",
    },
    {
     "ar": "(حماية الورقة) بتمنع التعديل مع السماح بالفرز والفلتر لو اخترت.",
-    "en": "Protect Sheet blocks edits and can still allow sorting and filtering if you tick them."
+    "en": "Protect Sheet blocks edits and can still allow sorting and filtering if you tick them.",
+    "plain": "حماية الورقة بتمنع التعديل مع السماح بالفرز والفلتر لو اخترت.",
    },
    {
     "ar": "(قفل الخلايا) ثم (حماية الورقة) هو اللي بيمنع التعديل فعلاً.",
-    "en": "Locked cells plus Protect Sheet is what stops edits; the lock alone does nothing."
+    "en": "Locked cells plus Protect Sheet is what stops edits; the lock alone does nothing.",
+    "plain": "قفل الخلايا لوحده مش بيمنع حاجة، لازم حماية الورقة معاه.",
    },
    {
     "ar": "(إخفاء المعادلات) في (حماية) بيمنع حد يشوف المعادلة.",
-    "en": "Hide Formulas under Protection stops anyone reading the formula."
+    "en": "Hide Formulas under Protection stops anyone reading the formula.",
+    "plain": "إخفاء المعادلات في حماية بيمنع حد يشوف المعادلة نفسها.",
    },
    {
     "ar": "(التحقق من البيانات) ثم (قائمة) بيمنع كتابة اسم غلط في عمود.",
-    "en": "Data Validation then List stops a wrong name being typed into a column."
+    "en": "Data Validation then List stops a wrong name being typed into a column.",
+    "plain": "التحقق من البيانات ثم قائمة بيمنع كتابة اسم غلط في عمود.",
    },
    {
     "ar": "(تجميع) ثم (إجمالي فرعي) بيعمل مجموع لكل مجموعة ويسيب التفاصيل.",
-    "en": "Subtotal totals each group and leaves the detail rows."
+    "en": "Subtotal totals each group and leaves the detail rows.",
+    "plain": "إجمالي فرعي بيعمل مجموع لكل مجموعة ويسيب التفاصيل تحته.",
    },
    {
     "ar": "(إزالة التكرارات) بتسيب أول ظهور وتحذف الباقي، فخد نسخة الأول.",
-    "en": "Remove Duplicates keeps the first appearance and deletes the rest, so keep a copy first."
+    "en": "Remove Duplicates keeps the first appearance and deletes the rest, so keep a copy first.",
+    "plain": "إزالة التكرارات بتسيب أول ظهور وتحذف الباقي، فخد نسخة الأول.",
    },
    {
     "ar": "(نص إلى أعمدة) بيفصل الاسم الكامل لاسمين لو فيه مسافة.",
-    "en": "Text to Columns splits a full name into two at the space."
+    "en": "Text to Columns splits a full name into two at the space.",
+    "plain": "نص إلى أعمدة بيفصل الاسم الكامل لاسمين لو فيه مسافة بينهم.",
    },
    {
     "ar": "(الخلايا الفارغة) في المحوري بتظهر كـ (فارغ)، و(الخيارات) بتسميها.",
-    "en": "Blank cells show as (blank) in a pivot table, and Options lets you name them."
+    "en": "Blank cells show as (blank) in a pivot table, and Options lets you name them.",
+    "plain": "الخلايا الفارغة في المحوري بتظهر كـ فارغ، والخيارات بتسميها.",
    },
    {
     "ar": "(الفلاتر) بتتخزن مع الجدول، فلو مشارك الملف حد تاني بيشوفها.",
-    "en": "Filters are saved with the file, so anyone opening it sees them."
+    "en": "Filters are saved with the file, so anyone opening it sees them.",
+    "plain": "الفلاتر بتتخزن مع الجدول، فلو شاركت الملف حد تاني بيشوفها.",
    },
    {
     "ar": "(الماكرو) بيتخزن في ملف xlsm، والملف xlsx بيمسحه.",
-    "en": "A macro lives in an xlsm file; saving as xlsx removes it."
+    "en": "A macro lives in an xlsm file; saving as xlsx removes it.",
+    "plain": "الماكرو بيتخزن في ملف xlsm، والملف xlsx بيمسحه.",
    },
    {
     "ar": "(تسجيل ماكرو) من (عرض) ثم (وحدات الماكرو) بيسجل خطواتك مرة واحدة.",
-    "en": "Record Macro on the View tab records your steps once."
+    "en": "Record Macro on the View tab records your steps once.",
+    "plain": "تسجيل ماكرو من عرض ثم وحدات الماكرو بيسجل خطواتك مرة واحدة.",
    },
    {
     "ar": "(Power Query) في (بيانات) بيسحب من ملف أو موقع ويحدّث بضغطة.",
-    "en": "Power Query on the Data tab pulls from a file or a site and refreshes in one click."
+    "en": "Power Query on the Data tab pulls from a file or a site and refreshes in one click.",
+    "plain": "Power Query في بيانات بيسحب من ملف أو موقع ويحدّث بضغطة.",
    },
    {
     "ar": "(استيراد CSV) عن طريق (بيانات) ثم (من نص/CSV) بيخليك تحدد الفاصل.",
-    "en": "Import a CSV through Data then From Text/CSV, which lets you set the separator."
+    "en": "Import a CSV through Data then From Text/CSV, which lets you set the separator.",
+    "plain": "استيراد CSV عن طريق بيانات ثم من نص/CSV بيخليك تحدد الفاصل.",
    },
    {
     "ar": "(الفاصلة) في CSV ممكن تكون فاصلة منقوطة حسب إعداد الجهاز.",
-    "en": "A CSV separator may be a semicolon depending on the machine's settings."
+    "en": "A CSV separator may be a semicolon depending on the machine's settings.",
+    "plain": "الفاصلة في CSV ممكن تكون فاصلة منقوطة حسب إعداد الجهاز.",
    },
    {
     "ar": "(الأرقام العربية) ممكن تتقرا كنص لو الجهاز بإعداد مختلف، و VALUE بيحلها.",
-    "en": "Arabic-Indic digits can arrive as text on a differently configured machine; VALUE fixes it."
+    "en": "Arabic-Indic digits can arrive as text on a differently configured machine; VALUE fixes it.",
+    "plain": "الأرقام العربية ممكن تتقرا كنص لو الجهاز بإعداد مختلف، و VALUE بيحلها.",
    },
    {
     "ar": "(حماية الملف) بكلمة سر من (ملف) ثم (معلومات) بتمنع الفتح.",
-    "en": "Password protection from File then Info stops the file opening."
+    "en": "Password protection from File then Info stops the file opening.",
+    "plain": "حماية الملف بكلمة سر من ملف ثم معلومات بتمنع الفتح.",
    },
    {
     "ar": "(المشاركة) في OneDrive بتخلي كذا واحد يشتغل في نفس الوقت.",
-    "en": "Co-authoring in OneDrive lets several people work at once."
+    "en": "Co-authoring in OneDrive lets several people work at once.",
+    "plain": "المشاركة في OneDrive بتخلي كذا واحد يشتغلوا في نفس الوقت.",
    },
    {
     "ar": "(نسخة احتياطية) قبل أي ترتيب كبير: نسخة الملف أسرع من التراجع.",
