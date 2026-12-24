@@ -88,6 +88,17 @@ jobs:
         env:
           RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why "the release this job publishes"
+
+      - name: Record the copy of RELEASE_TOKEN this job holds, under a lane it did not choose
+        # The second lane for secret:RELEASE_TOKEN. The lane is derived from GITHUB_REPOSITORY and
+        # GITHUB_WORKFLOW, so the comparison can find two lanes the moment two workflows read the same secret,
+        # without anyone being found and asked to type a name. Length, capability and the run only - never a value.
+        env:
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: node tools/ci/credential-copies.mjs --record-env RELEASE_TOKEN --out "$RUNNER_TEMP/copies-rows.jsonl"
+
+      - name: Publish that row
+        run: bash tools/ci/commit-credential-copies.sh "$RUNNER_TEMP/copies-rows.jsonl"
       - uses: actions/checkout@v4
         with:
           # THE HARNESS, FROM THIS RUN'S OWN COMMIT, NEVER FROM THE PRODUCT'S BRANCH. A check must not be
