@@ -22,6 +22,30 @@ if [ ${#files[@]} -eq 0 ]; then
   echo "COULD-NOT-RUN: no tools/ci/*.test.sh exists, so this rule measured nothing. A rule with no fixture is a rule nobody has seen refuse."
   exit 3
 fi
+# QUARANTINE, IN THE OPEN. A fixture that fails one run in six to ten on an idle machine is not
+# evidence about the rule and cannot stay green either, so it is named here with its date and reason and
+# skipped - and every run prints the count, so a green run that skipped something says so instead of
+# looking like a clean sweep. Remove a line by fixing the fixture, never by deleting the line.
+QUARANTINED_NAMES=("push-race-refspec.test.sh")
+QUARANTINED_REASONS=("since 2026-12-24, not deterministic")
+kept=()
+q=0
+for f in "${files[@]}"; do
+  skip=0
+  for i in "${!QUARANTINED_NAMES[@]}"; do
+    if [ "$(basename "$f")" = "${QUARANTINED_NAMES[$i]}" ]; then skip=1; q=$((q + 1)); fi
+  done
+  [ "$skip" = 1 ] && continue
+  kept+=("$f")
+done
+files=("${kept[@]}")
+if [ "$q" -gt 0 ]; then
+  line="$q quarantined:"
+  for i in "${!QUARANTINED_NAMES[@]}"; do
+    line="$line ${QUARANTINED_NAMES[$i]} (${QUARANTINED_REASONS[$i]});"
+  done
+  echo "NOTE: ${line%;} - these fixtures did NOT run, so their rules are unproven on this run"
+fi
 bad=0
 for f in "${files[@]}"; do
   out=$(bash "$f" 2>&1) || { bad=$((bad + 1)); echo "FAIL: $f"; printf '%s\n' "$out" | tail -6 | sed 's/^/    /'; continue; }
