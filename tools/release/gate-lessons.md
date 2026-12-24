@@ -6169,3 +6169,36 @@ The same evening carried a second, plainer lesson from the same script: push.sh 
 "a caller must not wrap this script in a timeout shorter than 900s", and a 115-second wrapper stopped a push
 mid-attempt at 09:07Z. The script reported "NO VERDICT ... must not be read as one - and must not be bypassed
 as one", which is exactly right, and the fix was to stop wrapping it rather than to read the partial output.
+
+## A gate that can only fail is as useless as one that can only pass, and harder to notice because it looks strict (2026-12-24)
+
+The hygiene full run measured lint-finding-shape red on one gate:
+
+  forge-desk-source/forge-desk-source-gate.mjs: exited 1 with no finding findings.parse can read, so a defect
+  it found can never be called pre-existing
+
+The gate was innocent. It prints its findings through the shared formatFinding, in the shared shape, and the
+shared parser could not read them: the shape's extension list was sh|bash|py|mjs|js|yml|yaml|json|md|txt, and
+FORGE's desk source is app/index.html. A shared parser's extension list and a gate's subject had stopped
+overlapping, so every finding the gate printed was invisible and no defect it found could ever be called
+pre-existing. A gate in that state can only ever be red, which reads as strict and is indistinguishable from
+broken until somebody reads the parser.
+
+  when a gate is red and its output looks right, read the thing that reads the output. A check pointed at a
+  subject it cannot see has the same defect as one that answers nothing: both report a verdict about a tree
+  they never measured, and the strict-looking one survives longer because nobody questions a red.
+
+## A receipt-writing process cannot outlive its caller in every sandbox, so a lane without a long window hands the work over (2026-12-24)
+
+push.sh documents the right way to run a slow gate: "Run it detached and poll it: setsid nohup bash
+tools/ci/push.sh origin main > /tmp/push.log 2>&1 < /dev/null & then tail /tmp/push.log". That works where a
+detached process survives the caller. In one sandbox it does not: the runtime printed "detached child
+processes were terminated after bash returned" after a setsid+nohup gate had already reached its twelfth
+rule, and the command ceiling was 120 seconds against a gate that now takes over two minutes on a tools/ci
+diff (the fixture suite alone is about 104s).
+
+  three attempts, then stop. The work was handed to a lane with a longer window as a git format-patch series,
+  one commit per rule so a refusal names which one. A lane that cannot push must say so with the runtime's own
+  line and produce the patches, rather than improvising a fourth route or reading a killed attempt as a
+  verdict - push.sh's own "NO VERDICT ... must not be read as one" is the reason the last two attempts were
+  neither a pass nor a fail.
