@@ -12,7 +12,6 @@ repo=$(cd "$here/../.." && pwd)
 cd "$repo" || exit 3
 
 out=$(mktemp "${TMPDIR:-/tmp}/gate-attribution-XXXXXX.txt")
-trap 'rm -f "$out"' EXIT
 cat > "$out" <<'GATE'
 PASS  shell-parses: every .sh under tools/ parses
 FAIL  tool-absence: no count or a verdict is read out of a tool the script never asserted
@@ -22,6 +21,14 @@ FAIL  tool-absence: no count or a verdict is read out of a tool the script never
       FAIL: a count or a verdict is read out of a tool this script never checked was there.
 PASS  pipe-status: a pipeline used as a verdict reads the command it means to read
 GATE
+
+# THE BASELINE IS AN INPUT, NOT THE REPOSITORY'S MOOD. An empty recorded file means main has nothing red, so the
+# rule below is a NEW RED here and the question is only whose file it names. Without this the fixture reads the
+# real recorded baseline and changes its answer whenever main's own redness changes.
+empty=$(mktemp "${TMPDIR:-/tmp}/gate-empty-baseline-XXXXXX.json")
+printf '{"rules": {}}\n' > "$empty"
+trap 'rm -f "$out" "$empty"' EXIT
+export GATE_BASELINE_FILE="$empty"
 
 failed=0
 theirs=$(CHANGED_PATHS="tools/ci/push.sh
