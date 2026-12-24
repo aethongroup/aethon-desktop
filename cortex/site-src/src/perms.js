@@ -131,7 +131,11 @@ export function renderPerms(host) {
     const s = sig();
     if (s === last) return;   // nothing changed: leave the live rows (and any tap in flight) alone
     last = s;
-    host.innerHTML = permList().map(p => {
+    /* THE LEAD ROW IS NAMED, NOT COUNTED. The card treatment used to be .perm-row:first-child, which made the
+       look of the top permission depend on array order: reorder permList() and the card silently lands on a
+       different permission. The renderer now says which row is the lead one, and the stylesheet styles that
+       name. tools/checks/positional-rules.mjs refuses the positional form and allows this one by name. */
+    host.innerHTML = permList().map((p, i) => {
       const s = p.state(); const [b, c] = BADGE()[s] || BADGE().off;
       // The system page for a permission is reachable from every row that has one, not only from a row that is
       // already blocked: a permission the app has never been asked for is exactly when the user needs to see
@@ -146,7 +150,7 @@ export function renderPerms(host) {
       const cannot = p.canAsk === false && s !== 'on' && s !== 'always' ? `<p class="small perm-hint">${t('This build of CORTEX cannot ask for this permission.')}</p>` : '';
       const open = canOpen ? `<button class="ghost small" data-perms-open="${p.id}">${t('Open settings')}</button>` : '';
       const btn = ask + (open ? ' ' + open : '');
-      return `<div class="perm-row"><div class="perm-t"><b>${p.label}</b><span class="perm-b ${c}">${b}</span></div><p class="muted small">${p.why}</p>${s === 'denied' ? `<p class="small perm-hint">${p.hint}</p>` : ''}${s !== 'denied' && p.said && p.said() ? `<p class="small perm-hint">${p.said()}</p>` : ''}${cannot}${btn}</div>`;
+      return `<div class="perm-row${i === 0 ? ' lead' : ''}"><div class="perm-t"><b>${p.label}</b><span class="perm-b ${c}">${b}</span></div><p class="muted small">${p.why}</p>${s === 'denied' ? `<p class="small perm-hint">${p.hint}</p>` : ''}${s !== 'denied' && p.said && p.said() ? `<p class="small perm-hint">${p.said()}</p>` : ''}${cannot}${btn}</div>`;
     }).join('');
     host.querySelectorAll('[data-perms-ask]').forEach(b => b.onclick = async () => {
       const p = permList().find(x => x.id === b.dataset.permsAsk); if (!p) return;
