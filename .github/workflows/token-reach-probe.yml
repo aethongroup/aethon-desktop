@@ -12,16 +12,30 @@ name: Which secret can reach which repository
 # It never prints a token. The value goes from the secrets context into git's environment, git's output is
 # sanitised before anything is echoed, and the only thing this workflow reports is READ-OK, REFUSED, NOT-PRESENT.
 on:
+  # A REFUSED CREDENTIAL HAS TO BE VISIBLE BEFORE A RELEASE NEEDS IT. Weekly, on Monday morning, against the
+  # repositories the fleet publishes from. A scheduled run has no inputs, so the defaults below name what the
+  # schedule checks: RELEASE_TOKEN against the five repositories it must read. The token in RELEASE_TOKEN is
+  # the fine-grained PAT "AETHON CI agent 2026-12 rotation", which expires FRIDAY 2027-12-24 - rotate it in the
+  # first week of December 2027, per tools/release/rotation-release-token.md.
+  schedule:
+    - cron: '17 5 * * 1'
   workflow_dispatch:
     inputs:
       secrets:
-        description: 'comma-separated secret names to try, e.g. FORGE_ORG_READ_TOKEN,RELEASE_TOKEN'
-        required: true
+        description: 'comma-separated secret names to try, e.g. RELEASE_TOKEN,FORGE_ORG_READ_TOKEN'
+        required: false
         type: string
+        default: 'RELEASE_TOKEN'
       repos:
         description: 'comma-separated owner/name repositories to try them against'
-        required: true
+        required: false
         type: string
+        default: 'aethon-desktop,redline-downloads,overdrive,orion-web,orion-os'
+      must_pass:
+        description: 'comma-separated secret names that must come back READ-OK for this run to be green'
+        required: false
+        type: string
+        default: 'RELEASE_TOKEN'
 permissions:
   contents: read
 jobs:
@@ -34,8 +48,8 @@ jobs:
       - id: m
         shell: bash
         env:
-          SECRETS: ${{ inputs.secrets }}
-          REPOS: ${{ inputs.repos }}
+          SECRETS: ${{ inputs.secrets || 'RELEASE_TOKEN' }}
+          REPOS: ${{ inputs.repos || 'aethon-desktop,redline-downloads,overdrive,orion-web,orion-os' }}
         run: |
           set -euo pipefail
           python3 - "$SECRETS" "$REPOS" <<'PY' >> "$GITHUB_OUTPUT"
@@ -44,7 +58,7 @@ jobs:
           repos = [r.strip() for r in sys.argv[2].split(',') if r.strip()]
           print('matrix=' + json.dumps({'include': [{'secret': s, 'repo': r} for s in secrets for r in repos]}))
           PY
-          echo "asking ${{ inputs.secrets }} about ${{ inputs.repos }}"
+          echo "asking ${SECRETS} about ${REPOS}"
   probe:
     needs: plan
     runs-on: ubuntu-latest
@@ -64,11 +78,22 @@ jobs:
           TOKEN: ${{ secrets[matrix.secret] }}
           SECRET_NAME: ${{ matrix.secret }}
           REPO: ${{ matrix.repo }}
+          MUST_PASS: ${{ inputs.must_pass || 'RELEASE_TOKEN' }}
         run: |
           set +e
           set -uo pipefail
+          case ",${MUST_PASS}," in
+            *",${SECRET_NAME},"*) required=yes ;;
+            *) required=no ;;
+          esac
           if [ -z "${TOKEN:-}" ]; then
             echo "RESULT $SECRET_NAME -> $REPO: NOT-PRESENT (no such secret in this repository)"
+            if [ "$required" = yes ]; then
+              echo "FAIL: $SECRET_NAME is required and is not present, so this repository cannot publish."
+              echo "Nothing was proved. Restore the secret using tools/release/rotation-release-token.md."
+              exit 1
+            fi
+            echo "not required: reporting the verdict and carrying on"
             exit 0
           fi
           out=$(GIT_TERMINAL_PROMPT=0 bash "$GITHUB_WORKSPACE/tools/release/git-auth.sh" "${TOKEN}" ls-remote "https://github.com/${REPO}" HEAD 2>&1)
@@ -79,6 +104,8 @@ jobs:
             echo "RESULT $SECRET_NAME -> $REPO: READ-OK"
           else
             echo "RESULT $SECRET_NAME -> $REPO: REFUSED (git exit $rc)"
+            echo "FAIL: $SECRET_NAME cannot read $REPO. If this is the scheduled run, the fleet publisher is dead: "\
+                 "rotate it with tools/release/rotation-release-token.md."
             printf '%s\n' "$safe"
             exit 1
           fi
