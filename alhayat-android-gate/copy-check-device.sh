@@ -38,15 +38,28 @@ echo "=== the copy control on the phone"
 COMP=$(adb shell cmd package resolve-activity --brief "$PKG" 2>/dev/null | tr -d '\r' | tail -1)
 [ -n "$COMP" ] || { unmeasured "the device named no launchable activity for $PKG"; finish; }
 note "launching $COMP with the devtools socket asked for"
-adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
-adb shell am start -n "$COMP" --ez webdebug true >/dev/null 2>&1 || true
-sleep 6
+# The extra goes before the component: `am start --ez k v -n COMP` is the documented form, and a launch that
+# silently drops the extra is exactly the case where the app opens with no socket and the check reads as
+# "could not measure" when the fault was the command.
+launch_with_socket() {
+  adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+  sleep 1
+  adb shell am start --ez webdebug true -n "$COMP" >/dev/null 2>&1 || true
+  sleep 6
+}
 
 SOCK=""
-for i in 1 2 3 4 5 6 7 8 9 10; do
-  SOCK=$(adb shell cat /proc/net/unix 2>/dev/null | tr -d '\r' | grep -o 'webview_devtools_remote_[0-9]*' | head -1)
+for attempt in 1 2; do
+  launch_with_socket
+  for i in 1 2 3 4 5 6 7 8 9 10; do
+    SOCK=$(adb shell cat /proc/net/unix 2>/dev/null | tr -d '\r' | grep -o 'webview_devtools_remote_[0-9]*' | head -1)
+    [ -n "$SOCK" ] && break
+    sleep 2
+  done
   [ -n "$SOCK" ] && break
-  sleep 2
+  note "no devtools socket after launch attempt $attempt; the process and the sockets it holds:"
+  adb shell pidof "$PKG" 2>/dev/null | tr -d '\r' | sed 's/^/    pid: /' || true
+  adb shell cat /proc/net/unix 2>/dev/null | tr -d '\r' | grep -i webview | head -4 | sed 's/^/    /' || true
 done
 [ -n "$SOCK" ] || { unmeasured "the app opened without a WebView devtools socket, so the page inside it could not be driven and the clipboard was never written to"; finish; }
 note "devtools socket: $SOCK"
