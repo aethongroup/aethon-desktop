@@ -30,8 +30,9 @@ on:
         default: ''
         type: string
       apk_commit:
-        description: 'The commit sha the apk_url must be pinned to; the job fails if the URL does not carry it, so nothing pushed later can change what was installed'
-        required: true
+        description: 'Unused by the run-id path, kept so older dispatches do not break. The bytes are pinned by build_run_id now: a run id names one build, and a release tag names a family.'
+        required: false
+        default: ''
         type: string
       want_sha256:
         description: 'sha256 the candidate must have (a prefix is enough); empty measures whatever the URL serves and says so'
@@ -49,9 +50,8 @@ on:
         default: 'https://alhayat-789.pages.dev/AlHayat.apk'
         type: string
       expect_vcode:
-        description: 'versionCode the installed 2.5 must carry'
-        required: false
-        default: ''
+        description: 'versionCode this pass was asked for. Required: the APK is held to it before anything is installed, and the device is held to it afterwards. A pass that names no number is COULD-NOT-RUN.'
+        required: true
         type: string
       expect_vname:
         description: 'versionName it must carry (optional)'

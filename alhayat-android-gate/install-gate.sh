@@ -23,15 +23,27 @@ set -uo pipefail
 # The identity out of the APK's own manifest. aapt is the SDK's own reader; if it is missing the
 # answer is COULD-NOT-RUN, because a version nobody read is not a version.
 apk_identity() {
-  local apk="$1" out pkg vcode vname
+  local apk="$1" out pkg vcode vname tool=""
   [ -f "$apk" ] || { echo "COULD-NOT-RUN: no such APK: $apk" >&2; return 3; }
-  command -v aapt >/dev/null 2>&1 || { echo "COULD-NOT-RUN: aapt is not installed, so the APK's version cannot be read" >&2; return 3; }
-  out=$(aapt dump badging "$apk" 2>/dev/null | head -1)
-  [ -n "$out" ] || { echo "COULD-NOT-RUN: aapt read nothing from $apk" >&2; return 3; }
-  pkg=$(printf '%s' "$out" | sed -n "s/.*package: name='\([^']*\)'.*/\1/p")
-  vcode=$(printf '%s' "$out" | sed -n "s/.*versionCode='\([^']*\)'.*/\1/p")
-  vname=$(printf '%s' "$out" | sed -n "s/.*versionName='\([^']*\)'.*/\1/p")
-  [ -n "$pkg" ] && [ -n "$vcode" ] || { echo "COULD-NOT-RUN: aapt named no package/versionCode for $apk" >&2; return 3; }
+  # The repository's own reader first: the release lane already trusts it, it needs no SDK install,
+  # and it prints the manifest line this gate wants.
+  for c in "${GITHUB_WORKSPACE:-}/tools/release/apk-identity.py" \
+           "$(cd "$(dirname "$0")/.." 2>/dev/null && pwd)/tools/release/apk-identity.py"; do
+    [ -n "$c" ] && [ -f "$c" ] && { tool="$c"; break; }
+  done
+  if [ -n "$tool" ]; then
+    out=$(python3 "$tool" --file "$apk" 2>/dev/null || true)
+    pkg=$(printf '%s\n' "$out" | sed -n 's/^manifest *package=\(.*\)/\1/p' | head -1)
+    vcode=$(printf '%s\n' "$out" | sed -n 's/^manifest *versionName=.* versionCode=\([0-9]*\).*/\1/p' | head -1)
+    vname=$(printf '%s\n' "$out" | sed -n 's/^manifest *versionName=\([^ ]*\) versionCode=.*/\1/p' | head -1)
+  fi
+  if [ -z "${vcode:-}" ] && command -v aapt >/dev/null 2>&1; then
+    out=$(aapt dump badging "$apk" 2>/dev/null | head -1)
+    pkg=$(printf '%s' "$out" | sed -n "s/.*package: name='\([^']*\)'.*/\1/p")
+    vcode=$(printf '%s' "$out" | sed -n "s/.*versionCode='\([^']*\)'.*/\1/p")
+    vname=$(printf '%s' "$out" | sed -n "s/.*versionName='\([^']*\)'.*/\1/p")
+  fi
+  [ -n "${pkg:-}" ] && [ -n "${vcode:-}" ] || { echo "COULD-NOT-RUN: nothing could read a package/versionCode out of $apk" >&2; return 3; }
   printf '%s %s %s\n' "$pkg" "$vcode" "$vname"
 }
 
