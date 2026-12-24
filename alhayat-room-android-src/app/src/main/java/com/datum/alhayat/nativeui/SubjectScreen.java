@@ -182,9 +182,23 @@ final class SubjectScreen implements NativeRoot.Screen {
                     sub.setTextColor(root.p.textDim);
                     row.addView(sub);
                 }
+                /* the explanation, under the term, always visible, with no control in front of it:
+                   content.json carries a "plain" line for every one of the 3,243 items, and a student
+                   reading the reference list should not have to press anything to reach it. The web
+                   room page already paints these; this is the same line, drawn natively. */
+                String plain = it.optString("plain", "");
+                if (!plain.isEmpty()) {
+                    TextView ex = new TextView(r.act);
+                    ex.setText(plain);
+                    ex.setTextSize(12f);
+                    ex.setTextColor(root.p.textDim);
+                    ex.setLineSpacing(Palette.dp(r.act, 3), 1f);
+                    ex.setPadding(0, Palette.dp(r.act, 4), 0, 0);
+                    row.addView(ex);
+                }
                 col.addView(row);
                 rows.add(row);
-                hay.add((ar + " " + ens).toLowerCase());
+                hay.add((ar + " " + ens + " " + plain).toLowerCase());
             }
         }
 
