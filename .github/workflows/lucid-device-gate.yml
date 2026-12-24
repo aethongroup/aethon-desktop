@@ -51,12 +51,14 @@ on:
         default: ''
         type: string
       asset:
-        description: The asset name to install
-        required: true
+        description: The asset name to install, when installing from a release
+        required: false
+        default: ''
         type: string
       sha256:
-        description: The sha256 that asset must have, so this gate cannot test a different file
-        required: true
+        description: The sha256 that asset must have, when installing from a release. With apk_run_id it is optional - given, it must match; absent, the digest is measured and printed.
+        required: false
+        default: ''
         type: string
       locale:
         # THE LANGUAGE THIS RUN MEASURES. A device gate that cannot set the locale photographs whatever
