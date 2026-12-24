@@ -39,6 +39,37 @@ export function tagIsInFamily(tag, prefixes) {
 
 /* The doubled-prefix case, named. A template that prefixes a letter the id already carries is the defect
    this module exists for, and the sentence should say which letter rather than "not in family". */
+
+/* A RELEASE TAG CARRIES THE VERSION IT PUBLISHES, FROM 2026-12-25.
+ *
+ * main's ruling, 2026-12-24 03:26: a tag is the one piece of provenance a person can read without a feed, and
+ * prism-web-v33b5197 carries none - so the feed could only state "unknown" or drop the row. The grammar
+ * (familyMatch, above) still accepts a version-less web tag, and it must: the ones already published are
+ * honest names for what they published, and rewriting a published tag is not a thing this fleet does.
+ *
+ * So the rule is a dated cut-off, not a grammar change: a tag cut on or after CUTOFF must carry a version,
+ * an older one is left alone. No grandfather list - a list a person maintains is the shape we keep deleting.
+ */
+export const VERSIONED_TAG_CUTOFF = '2026-12-25';
+
+export function tagStatesVersion(tag, publishedAt, prefixes = []) {
+  const when = String(publishedAt || '').slice(0, 10);
+  if (!when) return { ok: false, why: 'the tag has no publication date, so which side of the cut-off it was cut on cannot be read' };
+  if (when < VERSIONED_TAG_CUTOFF) return { ok: true, why: `cut ${when}, before the ${VERSIONED_TAG_CUTOFF} cut-off`, grandfathered: true };
+  const rest = (() => {
+    const pr = (prefixes || []).find((x) => tag.startsWith(x));
+    return pr ? tag.slice(pr.length) : tag.replace(/^[a-z-]*?-v/, '');
+  })();
+  /* A DOTTED VERSION, NOT A DIGIT. The first attempt here accepted anything starting with a digit, and
+     prism-web-v33b5197 walked straight through it - a content id beginning with "33" is not a version. */
+  const first = rest.split('-')[0];
+  if (/^\d+\.\d+\.\d+/.test(first)) return { ok: true, why: `cut ${when}, and ${JSON.stringify(first)} is a dotted version` };
+  return {
+    ok: false,
+    why: `cut ${when}, on or after the ${VERSIONED_TAG_CUTOFF} cut-off, and carries no version (${JSON.stringify(first)} is not a dotted version). Cut it as <family>-v<version>-<id> so the tag names what it publishes.`,
+  };
+}
+
 export function doubledPrefix(tag, prefixes) {
   for (const p of prefixes || []) {
     if (!String(tag).startsWith(p)) continue;
@@ -84,6 +115,14 @@ function selfTest() {
   ok(!familyMatch('orion-sim-v0.3.4', 'orion-v'), 'a different product whose name starts the same way does not');
   ok(familyMatch('lucid-web-vf1764be-s72227a6', 'lucid-web-v'), 'a web tag carrying its site build parses');
   ok(!familyMatch('lucid-web-vszz', 'lucid-web-v'), 'a suffix that is not a build is not claimed');
+  const vCut = tagStatesVersion('prism-web-v1.0.156-33b5197', '2026-12-25T01:00:00Z', ['prism-web-v']);
+  ok(vCut.ok, 'a web tag cut on the cut-off that carries its version is accepted');
+  const vOld = tagStatesVersion('prism-web-v33b5197', '2026-12-23T22:52:08Z', ['prism-web-v']);
+  ok(vOld.ok && vOld.grandfathered, 'a version-less web tag cut before the cut-off is left alone');
+  const vNew = tagStatesVersion('prism-web-v33b5197', '2026-12-25T00:00:01Z', ['prism-web-v']);
+  ok(!vNew.ok, 'a version-less web tag cut on or after the cut-off is refused');
+  const vNoDate = tagStatesVersion('prism-web-v1.0.156-33b5197', '', ['prism-web-v']);
+  ok(!vNoDate.ok, 'a tag with no publication date is refused rather than assumed to be old');
   console.log(`\nself-test: ${n} checks passed`);
 }
 

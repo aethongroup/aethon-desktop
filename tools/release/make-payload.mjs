@@ -38,6 +38,7 @@
 import { createHash } from 'node:crypto';
 import { emitPacks } from '../i18n/pack_source.mjs';
 import { stripComments } from './strip-comments.mjs';
+import { tagStatesVersion } from './tag-family.mjs';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -515,6 +516,22 @@ const pageDigest = args['page-digest'] || (() => {
 })();
 if (!pageCommit) console.error(`note [payload]: ${P}'s packed tree carries no 40-character source_commit in version.json, so page_commit stays null; pass --page-commit <sha> to name the page this payload packs`);
 if (!pageDigest) console.error(`note [payload]: the packed tree carries no index.html, so page_digest stays null`);
+
+/* A RELEASE TAG CARRIES THE VERSION IT PUBLISHES, FROM 2026-12-25.
+ *
+ * main's ruling, 2026-12-24: a tag is the one piece of provenance a person can read without a feed, and
+ * prism-web-v33b5197 carries none - so the feed could only state "unknown" or drop the row. This refuses a
+ * tag cut on or after the cut-off that carries no dotted version. Older tags are left alone: they are honest
+ * names for what they published, and this fleet does not rewrite a published tag. The grammar in tag-family.mjs
+ * still accepts them for that reason; the rule bites where a tag is cut. */
+if (args.tag) {
+  const verdict = tagStatesVersion(String(args.tag), new Date().toISOString());
+  if (!verdict.ok) {
+    console.error('FAIL: ' + verdict.why);
+    console.error('FAIL: nothing was packed. Cut it as <family>-v<version>-<id>.');
+    process.exit(1);
+  }
+}
 
 // 5. The manifest is written from the files this run produced, not from memory.
 const desktopFiles = {};
