@@ -48,7 +48,7 @@
  *
  * Exit 0 clean, 1 findings, 2 nothing to check (a surface that does not exist is reported, never passed).
  */
-import { readFileSync, readdirSync, statSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync, writeFileSync, mkdtempSync, mkdirSync, rmSync } from 'node:fs';
 import { join, extname, dirname } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -143,8 +143,36 @@ if (args.includes('--selftest')) {
   const ok = hits.length === 4 && byKind.prompt === 2 && byKind.confirm === 1 && byKind.alert === 1;
   console.log(`selftest: planted page -> ${hits.length} finding(s) ${JSON.stringify(byKind)} (expected 4: prompt 2, confirm 1, alert 1)`);
   console.log(`selftest: clean page with alert( in a comment -> 0, and dialog.confirm( not counted`);
-  console.log(ok ? 'selftest PASS' : 'selftest FAIL');
-  process.exit(ok ? 0 : 1);
+
+  /* THE SEGMENT RULE, WITH A FIXTURE THAT MUST FAIL IT. A surface named by a path
+     (gateproof/before/sentrix-desk-src) is the same product as the evidence file's key (sentrix-desk-src).
+     Until 2026-12-24 the gate matched the name and its prefixes only, so a path-named surface printed
+     UNKNOWN-SHELL for a product whose platform the file declares - measured on /tmp/gateproof/before/site.html.
+     Two cases, and the second is what keeps the first honest: the same shape of path with NO declared key must
+     still read UNKNOWN-SHELL, so a rule that matched every path would pass the first case and fail the second. */
+  const seg = mkdtempSync(join(tmpdir(), 'nnd-seg-'));
+  const declaredDir = join(seg, 'gateproof/before/sentrix-desk-src');
+  const unlistedDir = join(seg, 'gateproof/before/unlisted-src');
+  mkdirSync(declaredDir, { recursive: true });
+  mkdirSync(unlistedDir, { recursive: true });
+  for (const d of [declaredDir, unlistedDir]) writeFileSync(join(d, 'page.html'), `<script>if (confirm('Sure?')) { }</script>`);
+  writeFileSync(join(seg, 'surfaces.json'), JSON.stringify({ 'sentrix-desk-src': { platform: 'not shipped' } }));
+  const runGate = (surface) => {
+    try {
+      return execFileSync(process.execPath, [fileURLToPath(import.meta.url), '--dir', surface,
+        '--surfaces-file', join(seg, 'surfaces.json'), '--no-completeness', '--quiet'], { encoding: 'utf8' });
+    } catch (e) { return String(e.stdout || ''); }
+  };
+  const declaredOut = runGate(declaredDir);
+  const unlistedOut = runGate(unlistedDir);
+  rmSync(seg, { recursive: true, force: true });
+  const segDeclared = /NOT-SHIPPED/.test(declaredOut) && !/UNKNOWN-SHELL/.test(declaredOut);
+  const segUnlisted = /UNKNOWN-SHELL/.test(unlistedOut) && !/NOT-SHIPPED/.test(unlistedOut);
+  console.log(`selftest: path-named surface with a declared key -> ${segDeclared ? 'NOT-SHIPPED' : 'WRONG LABEL'} (must be NOT-SHIPPED; before the segment rule this read UNKNOWN-SHELL)`);
+  console.log(`selftest: path-named surface with no declared key -> ${segUnlisted ? 'UNKNOWN-SHELL' : 'WRONG LABEL'} (must stay UNKNOWN-SHELL)`);
+  const okSeg = segDeclared && segUnlisted;
+  console.log(ok && okSeg ? 'selftest PASS' : 'selftest FAIL');
+  process.exit(ok && okSeg ? 0 : 1);
 }
 
 /* A narrowed checkout must fail here, not be counted as clean. A snapshot that is not a git work tree
