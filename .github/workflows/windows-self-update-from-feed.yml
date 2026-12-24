@@ -270,6 +270,11 @@ jobs:
           } else {
             Write-Host "no load: this row makes the single request the older rows made"
           }
+          # THE BASELINE IS TAKEN HERE, AFTER THE LOAD IS UP AND BEFORE THE LAUNCH, so every line this launch
+          # writes is distinguishable from what the installer left. It was deleted by the load-block rewrite on
+          # 2026-12-24 and the press script then refused to start ("Missing an argument for parameter 'LogBase'"),
+          # which the row reported as the product never offering the update - a harness fault blamed on the app.
+          $logBefore = if ($env:UPDATELOG -and (Test-Path -LiteralPath $env:UPDATELOG)) { @(Get-Content -LiteralPath $env:UPDATELOG).Count } else { 0 }
           Write-Host ("the app's log holds {0} line(s) before this launch" -f $logBefore)
           $p = Start-Process -FilePath $env:APPEXE -ArgumentList '--remote-debugging-port=9222' -PassThru
           Write-Host ("launched pid {0}; nothing in its profile is planted, cleared or forced" -f $p.Id)
@@ -380,6 +385,16 @@ jobs:
           Write-Host ("the offer is read from the {0} line(s) before the download" -f $beforeDownload.Count)
           $offerLines = @($beforeDownload | Where-Object { $_ -match [regex]::Escape($to) -and $_ -match '(offering|lists|available version)' })
           if (-not $offerLines.Count) {
+            # WHO FAILED DEPENDS ON WHETHER THE PRESS RAN. Measured 2026-12-24, run 51625392515: the press never
+            # started because its own command line was missing an argument, the log held five lines and no offer,
+            # and this row called that the product never offering the update. An app that was never given the
+            # chance to offer anything has not failed the promise - the instrument has.
+            if ("${{ steps.press.outputs.pressed }}" -ne 'true') {
+              Write-Host ("COULD-NOT-RUN: the press never ran ({0} line(s) in the app's log, none of them an offer), so this row cannot say whether this build would have offered {1}. This is the row's fault, not the product's." -f $allLines.Count, $to)
+              Write-Host "::error::NOT MEASURED: the press never ran, so no offer was ever asked for"
+              "measured=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+              exit 3
+            }
             Write-Host ("FAIL: the app never wrote a line offering {0}, so a person opening this build was not offered the update. This is the product, not the press." -f $to)
             "measured=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
             exit 1
