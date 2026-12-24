@@ -455,7 +455,15 @@ runs:
           # and ro.debuggable=1, and no 'Command line:' line anywhere in the log to say whether the flags
           # were honoured. The probe prints the screen, the density, the guest's memory and what the
           # renderer reports, so the next run answers it instead of leaving it to be assumed.
-          bash tools/ci/webview-tile-probe.sh || echo "=== the tile probe did not complete (exit $?), so what this machine gives the renderer is not established"
+          # A MACHINE THAT FAILS ITS OWN HEALTH PROBE IS NOT MEASURED, AND IT IS NOT A VERDICT ON THE APP. This
+          # line used to print "the tile probe did not complete" and carry on to launch the app, so on
+          # 2026-12-24 PRISM's 1.0.156 android row died at "the APK must open and draw a first frame" while the
+          # same log already said the renderer could not get a colour buffer ("Failed to find ColorBuffer: 149",
+          # "Failed to bind to texture: invalid color buffer", probe exit 3). A human reading that row blames the
+          # APK. The probe is the emulator's own check that it can draw at all, so its failure stops the run
+          # before the app is launched, in the vocabulary this gate already uses for a run that measured
+          # nothing: exit 3, COULD NOT MEASURE, with the probe's own output above it.
+          bash tools/ci/webview-tile-probe.sh || { echo "NOT MEASURED: the emulator failed its own health probe (webview-tile-probe.sh exit $?) before the app was launched, so nothing about the app was measured and no row here names it. The probe's own output is above."; echo "::warning title=NOT MEASURED - the emulator failed its health probe::the machine could not draw before the app was launched, so this run measured nothing about the app. Exit 3, not a defect in the APK."; exit 3; }
           # The panel, when a caller asked for one: same dp, fewer pixels, so the renderer draws less and
           # the layout rows measure the same layout. Printed with the reading so no log claims a panel it
           # did not get.
