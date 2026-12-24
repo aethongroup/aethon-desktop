@@ -16789,6 +16789,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "أوتلوك الكلاسيكي على ويندوز فيه أربع وحدات أساسية: Mail وCalendar وPeople وTasks، وبتنقل بينهم من الشريط السفلي.",
     "en": "Classic Outlook on Windows: Mail, Calendar, People, Tasks.",
+    "plain": "أوتلوك الكلاسيكي على ويندوز بيجمع البريد والتقويم والأشخاص والمهام في برنامج واحد.",
     "kind": "def",
     "topic": "شاشة أوتلوك والتنقل",
     "lesson": "o1",
@@ -16797,6 +16798,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الشاشة مقسومة تلات أجزاء: مجلدات على الشمال، قائمة الرسايل في النص، ومعاينة القراءة على اليمين.",
     "en": "Folder pane, message list, reading pane.",
+    "plain": "التقسيم التلاتة ده بيخليك تشوف المجلدات والرسايل والمعاينة في نفس الوقت من غير ما تنقل.",
     "kind": "def",
     "topic": "شاشة أوتلوك والتنقل",
     "lesson": "o1",
@@ -16805,6 +16807,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تغيّر مكان معاينة القراءة: View > Reading Pane > Right أو Bottom أو Off.",
     "en": "View > Reading Pane > Right/Bottom/Off.",
+    "plain": "مكان المعاينة بيغير مساحة القائمة، فلو الرسايل كتير خليها Off أو Bottom.",
     "kind": "step",
     "topic": "شاشة أوتلوك والتنقل",
     "lesson": "o1",
@@ -16813,6 +16816,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تقرا الرسالة في نافذة لوحدها: دبل كليك عليها.",
     "en": "Double-click a message to open it in its own window.",
+    "plain": "النافذة لوحدها بتفيد لو الرسالة طويلة أو فيها مرفقات كتير.",
     "kind": "step",
     "topic": "شاشة أوتلوك والتنقل",
     "lesson": "o1"
@@ -16820,6 +16824,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تقفل المعاينة وتكبر القائمة: Reading Pane > Off، وده مفيد على الشاشات الصغيرة.",
     "en": "Turn the reading pane off on small screens.",
+    "plain": "قفل المعاينة على شاشة صغيرة بيكسب مساحة للقائمة، والرسالة تفتح لما تحتاجها.",
     "kind": "step",
     "topic": "شاشة أوتلوك والتنقل",
     "lesson": "o1",
@@ -16828,6 +16833,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تخفي لوحة المجلدات: View > Folder Pane > Off، أو اسحب الفاصل بينها وبين القائمة.",
     "en": "View > Folder Pane.",
+    "plain": "لوحة المجلدات بتاخد جزء من العرض، ولو مش محتاجها كل وقت سيبها مقفولة.",
     "kind": "step",
     "topic": "شاشة أوتلوك والتنقل",
     "lesson": "o1",
@@ -16836,6 +16842,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تطوي الشريط العلوي وتكسب مساحة: دبل كليك على اسم أي تبويب، أو Ctrl+F1.",
     "en": "Collapse the ribbon with Ctrl+F1.",
+    "plain": "الشريط العلوي بياخد مساحة، وطيه بيسيب مساحة أكبر للرسايل.",
     "kind": "step",
     "topic": "شاشة أوتلوك والتنقل",
     "lesson": "o1",
@@ -16844,6 +16851,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تغيّر كثافة القائمة (عدد الرسايل اللي تظهر): View > Message Preview، واختار 0 لـ 3 أسطر.",
     "en": "View > Message Preview sets how many lines show.",
+    "plain": "عدد أسطر المعاينة بيحدد كم رسالة تشوف، فقلله لو بتستقبل بريد كتير.",
     "kind": "step",
     "topic": "شاشة أوتلوك والتنقل",
     "lesson": "o1",
@@ -16852,6 +16860,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان ترتب الرسايل: View > View Settings > Sort، أو اضغط على رأس العمود.",
     "en": "View > View Settings > Sort.",
+    "plain": "الترتيب بيفرق في القراءة، والأحدث الأول أنسب لو بتتابع شغل يومي.",
     "kind": "step",
     "topic": "شاشة أوتلوك والتنقل",
     "lesson": "o1",
@@ -16860,6 +16869,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تعرض الرسايل في محادثات: View > Show as Conversations، وبيفيدك تتابع الموضوع كامل.",
     "en": "View > Show as Conversations.",
+    "plain": "عرض المحادثات بيجمع الردود مع الأصل، فالموضوع يبقى في مكان واحد.",
     "kind": "step",
     "topic": "شاشة أوتلوك والتنقل",
     "lesson": "o1",
@@ -16868,6 +16878,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تخلي الرسالة غير مقروءة بعد ما تفتحها: Ctrl+U، أو Ctrl+Q لتخليها مقروءة.",
     "en": "Ctrl+U marks unread; Ctrl+Q marks read.",
+    "plain": "Ctrl+U بيرجعها غير مقروءة عشان تفتكر ترجع لها، وCtrl+Q بيعلمها مقروءة.",
     "kind": "step",
     "topic": "شاشة أوتلوك والتنقل",
     "lesson": "o1",
@@ -16876,6 +16887,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تعرف عدد الرسايل غير المقروءة في مجلد: الرقم جنب اسم المجلد، وبيتحدث لوحده.",
     "en": "The number beside a folder is the unread count.",
+    "plain": "الرقم جنب المجلد بيوريك الجديد من غير ما تفتحه، وده أسرع متابعة.",
     "kind": "step",
     "topic": "شاشة أوتلوك والتنقل",
     "lesson": "o1"
@@ -16883,6 +16895,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تفتح مجلد بسرعة: Ctrl+Y وبتظهر قائمة كل المجلدات.",
     "en": "Ctrl+Y opens the folder list.",
+    "plain": "Ctrl+Y بيعرض كل المجلدات مرة واحدة، أسرع من تنزل في الشجرة.",
     "kind": "step",
     "topic": "شاشة أوتلوك والتنقل",
     "lesson": "o1",
@@ -16891,6 +16904,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الوحدات بالكيبورد: Ctrl+1 للبريد، Ctrl+2 للتقويم، Ctrl+4 للأشخاص، Ctrl+5 لـ To Do، Ctrl+8 للمهام.",
     "en": "Ctrl+1 Mail, Ctrl+2 Calendar, Ctrl+4 People, Ctrl+5 To Do, Ctrl+8 Tasks.",
+    "plain": "اختصارات الوحدات بتخليك تتنقل من غير الماوس، وده أسرع في الشغل المتكرر.",
     "kind": "step",
     "topic": "شاشة أوتلوك والتنقل",
     "lesson": "o1",
@@ -16899,6 +16913,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Focused Inbox بيقسم البريد لـ Focused (المهم) وOther، وبيتعلم من نقلاتك.",
     "en": "Focused Inbox splits important mail from the rest.",
+    "plain": "Focused Inbox بيفصل المهم عن الباقي، وبيتعلم من اللي بتنقله بنفسك.",
     "kind": "def",
     "topic": "شاشة أوتلوك والتنقل",
     "lesson": "o1"
@@ -16906,6 +16921,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تقفل Focused Inbox: View > Show Focused Inbox، وبيخلي كل الرسايل في قائمة واحدة.",
     "en": "View > Show Focused Inbox toggles it.",
+    "plain": "لو الإقسام ضايقك، قفله وكل البريد يرجع في قائمة واحدة.",
     "kind": "step",
     "topic": "شاشة أوتلوك والتنقل",
     "lesson": "o1",
@@ -16914,6 +16930,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تعمل عمود Category: كليك يمين على رأس الأعمدة > Field Chooser، أو View > Add Columns.",
     "en": "View > Add Columns shows more fields.",
+    "plain": "عمود التصنيف بيوريك الفئة على طول، فتعرف الرسالة من مين وإيه نوعها.",
     "kind": "step",
     "topic": "شاشة أوتلوك والتنقل",
     "lesson": "o1",
@@ -16922,6 +16939,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تحدد أكتر من رسالة: Ctrl+كليك، أو Shift+كليك لتحديد مدى.",
     "en": "Ctrl+click or Shift+click to select several messages.",
+    "plain": "Ctrl مع الكليك بيحدد رسايل متفرقة، وShift بيحدد مدى متصل.",
     "kind": "step",
     "topic": "شاشة أوتلوك والتنقل",
     "lesson": "o1"
@@ -16929,6 +16947,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تحدد كل الرسايل في المجلد: Ctrl+A، وبعدها تقدر تحركهم أو تحذفهم مرة واحدة.",
     "en": "Ctrl+A selects the whole folder.",
+    "plain": "تحديد الكل وبعدها حركة واحدة بيوفر وقت كبير في تنظيم الصندوق.",
     "kind": "step",
     "topic": "شاشة أوتلوك والتنقل",
     "lesson": "o1"
@@ -16936,6 +16955,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تعمل تنبيه لرسالة مهمة: Home > Follow Up > Add Reminder، وبتحدد التاريخ والوقت.",
     "en": "Home > Follow Up > Add Reminder.",
+    "plain": "التنبيه بيرجع لك الرسالة في وقت تختاره، فمش بتنسی الرد.",
     "kind": "step",
     "topic": "شاشة أوتلوك والتنقل",
     "lesson": "o1",
@@ -16944,6 +16964,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تعرف حجم صندوق البريد: File > Info، وبيظهر المساحة المستخدمة.",
     "en": "File > Info shows mailbox usage.",
+    "plain": "معرفة المساحة المستخدمة بتخليك تعرف لو الصندوق قرب يتملى.",
     "kind": "step",
     "topic": "شاشة أوتلوك والتنقل",
     "lesson": "o1",
@@ -16952,6 +16973,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تفتح إعدادات الحساب: File > Account Settings > Account Settings.",
     "en": "File > Account Settings.",
+    "plain": "إعدادات الحساب هي المكان اللي بيتظبط فيه السيرفر وكلمة السر.",
     "kind": "step",
     "topic": "شاشة أوتلوك والتنقل",
     "lesson": "o1",
@@ -16960,6 +16982,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تضيف حساب: File > Add Account، وتختار نوع الحساب (Microsoft 365 أو IMAP).",
     "en": "File > Add Account.",
+    "plain": "لما تضيف حساب، اختار النوع الصح، لأن Microsoft 365 غير IMAP في الإعداد.",
     "kind": "step",
     "topic": "شاشة أوتلوك والتنقل",
     "lesson": "o1",
@@ -16968,6 +16991,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تشوف إصدار أوتلوك وتحدّثه: File > Office Account > Update Options.",
     "en": "File > Office Account > Update Options.",
+    "plain": "تحديث أوتلوك بيحل مشاكل كتير، فاتأكد من الإصدار قبل ما تدور على حل.",
     "kind": "step",
     "topic": "شاشة أوتلوك والتنقل",
     "lesson": "o1",
@@ -16976,6 +17000,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تعمل بحث سريع من أي مكان: Ctrl+E بيروح لخانة البحث في الوحدة الحالية.",
     "en": "Ctrl+E jumps to the search box.",
+    "plain": "Ctrl+E بينقلك لخانة البحث في الوحدة اللي انت فيها، مش في البريد بس.",
     "kind": "step",
     "topic": "شاشة أوتلوك والتنقل",
     "lesson": "o1",
@@ -16984,6 +17009,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تعمل مسودة جديدة بسرعة: Ctrl+N في البريد، وCtrl+Shift+M لو انت في وحدة تانية.",
     "en": "Ctrl+N new mail; Ctrl+Shift+M from any module.",
+    "plain": "Ctrl+Shift+M بينفع لو انت في التقويم وحابب تبعت رسالة من غير ما تنقل للبريد.",
     "kind": "step",
     "topic": "شاشة أوتلوك والتنقل",
     "lesson": "o1",
@@ -16992,6 +17018,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تطبع رسالة: Ctrl+P، والأفضل تطبع PDF بدل ورق لو هتحفظها.",
     "en": "Ctrl+P prints.",
+    "plain": "طباعة PDF أنفع من الورق لو محتاج تحفظ الرسالة كإثبات.",
     "kind": "step",
     "topic": "شاشة أوتلوك والتنقل",
     "lesson": "o1",
@@ -17000,6 +17027,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تحفظ رسالة على الجهاز: File > Save As، واختار .msg أو .txt أو .html.",
     "en": "File > Save As keeps a message on disk.",
+    "plain": "الـ msg بيحفظ الرسالة بكل بياناتها، والـ txt بيحفظ النص بس.",
     "kind": "step",
     "topic": "شاشة أوتلوك والتنقل",
     "lesson": "o1",
@@ -17008,6 +17036,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تفتح رسالة محفوظة .msg: دبل كليك عليها، وبتفتح في نافذة أوتلوك.",
     "en": "A saved .msg opens in Outlook.",
+    "plain": "ملف msg بيتفتح في أوتلوك وبيفضل زي الرسالة الأصلية بمرفقاتها.",
     "kind": "step",
     "topic": "شاشة أوتلوك والتنقل",
     "lesson": "o1"
@@ -17015,6 +17044,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "شريط الحالة تحت بيقولك فيه كام رسالة في المجلد وفيه كام غير مقروء.",
     "en": "The status bar shows item and unread counts.",
+    "plain": "شريط الحالة بيديك عدد الرسايل وغير المقروء من غير ما تفتح خصائص المجلد.",
     "kind": "step",
     "topic": "شاشة أوتلوك والتنقل",
     "lesson": "o1"
@@ -17022,6 +17052,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تغيّر شكل القائمة (خط وكثافة): View > View Settings > Other Settings.",
     "en": "View > View Settings > Other Settings.",
+    "plain": "الخط والكثافة بيأثروا على القراءة، خصوصاً لو بتقعد ساعات على البريد.",
     "kind": "step",
     "topic": "شاشة أوتلوك والتنقل",
     "lesson": "o1",
@@ -17030,6 +17061,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تعمل عرض مخصص لمجلد معين: View > View Settings > Reset View لو باظ، أو Save View.",
     "en": "View Settings can be reset or saved.",
+    "plain": "لو العرض اتلخبط، Reset View بيرجعه، وSave View بيحفظ الترتيب اللي عاجبك.",
     "kind": "step",
     "topic": "شاشة أوتلوك والتنقل",
     "lesson": "o1",
@@ -17038,6 +17070,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تثبت عمود في القائمة: اسحب رأس العمود لموضعه، وأوتلوك بيحفظ الترتيب للمجلد.",
     "en": "Drag a column header to reorder.",
+    "plain": "أوتلوك بيحفظ ترتيب الأعمدة لكل مجلد، فمش محتاج تعيده كل مرة.",
     "kind": "step",
     "topic": "شاشة أوتلوك والتنقل",
     "lesson": "o1"
@@ -17045,6 +17078,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تشوف كل الرسايل بمعاينة مرفقات: View > Message Preview، وبيظهر سطر زيادة لكل رسالة.",
     "en": "Message Preview shows an extra line per message.",
+    "plain": "سطر المعاينة الزيادة بيوريك أول كلام الرسالة، فتعرف تقراها ولا لأ من غير ما تفتحها.",
     "kind": "step",
     "topic": "شاشة أوتلوك والتنقل",
     "lesson": "o1"
@@ -17052,6 +17086,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تعمل تصنيف سريع بلون: Home > Categorize، واختار لون واسم للتصنيف.",
     "en": "Home > Categorize colours a message.",
+    "plain": "التصنيف بالألوان بيسهل الفلترة، زي أحمر للمهم وأخضر للخلاص.",
     "kind": "step",
     "topic": "شاشة أوتلوك والتنقل",
     "lesson": "o1",
@@ -17060,6 +17095,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تشوف الرسايل بلون التصنيف: View > View Settings > Conditional Formatting، وتضيف شرط على الـ Category.",
     "en": "Conditional Formatting colours rows by category.",
+    "plain": "التنسيق الشرطي بيلون الرسالة على حسب التصنيف، فالعين تلاقي المهم.",
     "kind": "step",
     "topic": "شاشة أوتلوك والتنقل",
     "lesson": "o1",
@@ -17068,6 +17104,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تشتغل أوفلاين: Send/Receive > Work Offline، والرسايل بتتحفظ وتبعت لما ترجع.",
     "en": "Send/Receive > Work Offline.",
+    "plain": "الشغل أوفلاين بيخليك تكتب وترد، وكل حاجة بتتبعت لما الاتصال يرجع.",
     "kind": "step",
     "topic": "شاشة أوتلوك والتنقل",
     "lesson": "o1",
@@ -17076,6 +17113,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تحدّث الصندوق فوراً: F9 (Send/Receive All Folders).",
     "en": "F9 sends and receives everything.",
+    "plain": "F9 بيجبر الإرسال والاستقبال، وده أسرع من تستنى الدورة الجاية.",
     "kind": "step",
     "topic": "شاشة أوتلوك والتنقل",
     "lesson": "o1",
@@ -17084,6 +17122,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تشوف كل الحسابات في نفس الوقت: قائمة المجلدات فيها حساب لكل إيميل، وكل واحد ليه Inbox.",
     "en": "Each account has its own Inbox under the folder pane.",
+    "plain": "كل حساب ليه صندوق مستقل، فخد بالك وانت بتدور على رسالة.",
     "kind": "step",
     "topic": "شاشة أوتلوك والتنقل",
     "lesson": "o1"
@@ -17091,6 +17130,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تعرف انت في أنهي حساب وانت بتكتب: خانة From في الرسالة الجديدة.",
     "en": "The From box shows the sending account.",
+    "plain": "خانة From بتوريك الحساب اللي هتبعت منه، وده مهم لو عندك أكتر من إيميل.",
     "kind": "step",
     "topic": "شاشة أوتلوك والتنقل",
     "lesson": "o1",
@@ -17099,6 +17139,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تختار حساب مختلف للإرسال: From > Other E-mail Address، أو من قائمة الحسابات.",
     "en": "From lets you send from another account.",
+    "plain": "اختيار حساب مختلف من From بيغير عنوان المرسل، وممكن يغيّر التوقيع كمان.",
     "kind": "step",
     "topic": "شاشة أوتلوك والتنقل",
     "lesson": "o1",
@@ -17107,6 +17148,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تفتح خانة Bcc: Options > Bcc في نافذة الرسالة.",
     "en": "Options > Bcc shows the Bcc box.",
+    "plain": "Bcc بتحمي عناوين الناس لما تبعت لمجموعة كبيرة.",
     "kind": "step",
     "topic": "شاشة أوتلوك والتنقل",
     "lesson": "o1",
@@ -17115,6 +17157,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "شريط العنوان بيعرض اسم المجلد وعدد العناصر، وده أسرع من فتح خصائص.",
     "en": "The title bar shows folder and count.",
+    "plain": "شريط العنوان بيقولك انت في أنهي مجلد وكام رسالة، من غير ما تفتح حاجة.",
     "kind": "step",
     "topic": "شاشة أوتلوك والتنقل",
     "lesson": "o1"
@@ -17122,6 +17165,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تعمل مجلد تحت مجلد تاني: كليك يمين على الأب > New Folder، فيبقى جوّاه.",
     "en": "Right-click a folder > New Folder nests it.",
+    "plain": "المجلد اللي جوه مجلد بيمشي مع الأب في النقل والمسح، فخد بالك.",
     "kind": "step",
     "topic": "شاشة أوتلوك والتنقل",
     "lesson": "o1",
@@ -17130,6 +17174,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تطوي مجلد وتفتحه: السهم الصغير جنبه، أو السهم الشمال في الكيبورد.",
     "en": "The arrow beside a folder expands or collapses it.",
+    "plain": "طوي المجلدات بيسهل التنقل لما الشجرة تكبر.",
     "kind": "step",
     "topic": "شاشة أوتلوك والتنقل",
     "lesson": "o1"
@@ -17137,6 +17182,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تضيف مجلد مفضل: كليك يمين > Add to Favorites، وبيظهر في الأعلى.",
     "en": "Add to Favorites pins a folder on top.",
+    "plain": "المفضلة بتحط المجلدات اللي بتستخدمها فوق، فمش بتنزل في الشجرة كل مرة.",
     "kind": "step",
     "topic": "شاشة أوتلوك والتنقل",
     "lesson": "o1",
@@ -17145,6 +17191,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان ترجع للحساب الافتراضي بعد التجربة: Ctrl+1، وبعدها اختار المجلد من القائمة.",
     "en": "Ctrl+1 returns to Mail.",
+    "plain": "Ctrl+1 بيرجعك للبريد، وبعدها تختار المجلد من القائمة.",
     "kind": "step",
     "topic": "شاشة أوتلوك والتنقل",
     "lesson": "o1",
@@ -17153,6 +17200,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو أوتلوك بيسأل عن كلمة السر كل مرة، الحساب محتاج تسجيل دخول جديد من File > Account Settings.",
     "en": "A password prompt every time means the account needs re-signing.",
+    "plain": "لو كلمة السر بتتطلب كل مرة، الحساب محتاج إعادة تسجيل دخول مش بس كتابة الباسورد.",
     "kind": "step",
     "topic": "شاشة أوتلوك والتنقل",
     "lesson": "o1",
@@ -17161,6 +17209,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو الرسايل واقفة في Outbox، ده معناه إن الإرسال مش قادر يكمل: تحقق من الاتصال، وبعدها F9.",
     "en": "Stuck in Outbox means sending cannot complete; check the connection, then F9.",
+    "plain": "الرسالة اللي واقفة في Outbox مش اتبعتت، فشوف الاتصال قبل ما تفتكر إنها راحت.",
     "kind": "step",
     "topic": "شاشة أوتلوك والتنقل",
     "lesson": "o1",
@@ -17169,6 +17218,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تمسح رسالة نهائياً: Shift+Delete، وبتروح لـ Deleted Items وبعدها لـ Recoverable Items.",
     "en": "Shift+Delete removes permanently after confirmation.",
+    "plain": "Shift+Delete بيروح للمحذوفات القابلة للاسترجاع، ومش بيمسح على طول.",
     "kind": "step",
     "topic": "شاشة أوتلوك والتنقل",
     "lesson": "o1",
@@ -17177,6 +17227,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان ترجع رسالة اتمسحت: Deleted Items > Recover Deleted Items، وبتلاقي المحذوف نهائياً لمدة أيام.",
     "en": "Deleted Items > Recover Deleted Items.",
+    "plain": "الرسايل المحذوفة نهائياً بتفضل متاحة أيام، فمش بتضيع على طول.",
     "kind": "step",
     "topic": "شاشة أوتلوك والتنقل",
     "lesson": "o1",
@@ -17185,6 +17236,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تفرّغ المحذوفات: كليك يمين على Deleted Items > Empty Folder.",
     "en": "Right-click Deleted Items > Empty Folder.",
+    "plain": "تفريغ المحذوفات بيمسح المساحة، فمتعملهوش غير لما تتأكد.",
     "kind": "step",
     "topic": "شاشة أوتلوك والتنقل",
     "lesson": "o1",
@@ -17193,6 +17245,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تعمل Quick Step لخطوة بتكررها: Home > Quick Steps > Create New.",
     "en": "Quick Steps automate a repeated action.",
+    "plain": "Quick Step بيعمل خطوة كاملة بضغطة، زي نقل لمجلد مع تعليم كمقروء.",
     "kind": "step",
     "topic": "شاشة أوتلوك والتنقل",
     "lesson": "o1",
@@ -17201,6 +17254,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تنقل بين الرسايل بالكيبورد: السهم لفوق وتحت، وEnter بيفتح الرسالة المحددة.",
     "en": "Arrow keys move; Enter opens.",
+    "plain": "الأسهم وEnter بيمشوا في القائمة من غير الماوس، وده أسرع في المراجعة.",
     "kind": "step",
     "topic": "شاشة أوتلوك والتنقل",
     "lesson": "o1"
@@ -17208,6 +17262,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان ترجع من الرسالة للقائمة: Esc.",
     "en": "Esc closes the open message.",
+    "plain": "Esc بيرجعك للقائمة، فمش محتاج تقفل النافذة.",
     "kind": "step",
     "topic": "شاشة أوتلوك والتنقل",
     "lesson": "o1"
@@ -17215,6 +17270,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "أوتلوك بيحفظ المسودات تلقائياً في Drafts كل شوية، فلو البرنامج قفل مش هتخسر كل حاجة.",
     "en": "Outlook autosaves drafts in the Drafts folder.",
+    "plain": "الحفظ التلقائي للمسودات بيحمي الشغل لو البرنامج قفل، بس متعتمدش عليه.",
     "kind": "def",
     "topic": "شاشة أوتلوك والتنقل",
     "lesson": "o1"
@@ -17224,6 +17280,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تكتب رسالة جديدة: Home > New Email، أو Ctrl+N من البريد.",
     "en": "Home > New Email (Ctrl+N).",
+    "plain": "رسالة جديدة من البريد بـ Ctrl+N، وده أسرع طريق للكتابة.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2",
@@ -17232,6 +17289,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "من أي وحدة تانية: Ctrl+Shift+M بيفتح رسالة جديدة.",
     "en": "Ctrl+Shift+M opens a new message from anywhere.",
+    "plain": "Ctrl+Shift+M بينفع من أي وحدة، زي لو انت في التقويم.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2",
@@ -17240,6 +17298,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "خانة To للمستلم الأساسي، وCc للنسخة، وBcc للنسخة المخفية.",
     "en": "To, Cc, Bcc.",
+    "plain": "To للمستلم الأساسي، وCc للنسخة، وBcc للنسخة المخفية اللي محدش بيشوفها.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2"
@@ -17247,6 +17306,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تظهر Bcc: Options > Bcc في نافذة الرسالة.",
     "en": "Options > Bcc.",
+    "plain": "Bcc مخفية افتراضياً، وبتظهر من خيارات الرسالة.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2",
@@ -17255,6 +17315,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو كتبت اسم ناقص، Ctrl+K بيتحقق من الأسماء ويحوّلها لعناوين صحيحة.",
     "en": "Ctrl+K checks names.",
+    "plain": "Ctrl+K بيتحقق من الاسم ويحوله لعنوان، فبيمنع الأخطاء في العناوين.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2",
@@ -17263,6 +17324,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو الاسم غلط، هيظهر تحته خط أحمر؛ علم عليه وDelete عشان تشيله من الاقتراحات.",
     "en": "Remove a wrong suggestion with Delete.",
+    "plain": "الخط الأحمر معناه إن العنوان مش معروف، فلو غلط امسحه من الاقتراحات.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2"
@@ -17270,6 +17332,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "اكتب الموضوع دايماً؛ رسالة بدون موضوع بتبان غير مهنية وسهل تتوه.",
     "en": "Always write a subject.",
+    "plain": "الموضوع الفاضي بيخلي الرسالة تتوه، والمستلم مش عارف هي عن إيه.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2"
@@ -17277,6 +17340,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان ترفق ملف: Insert > Attach File، أو اسحب الملف على نافذة الرسالة.",
     "en": "Insert > Attach File or drag a file in.",
+    "plain": "السحب على النافذة أسرع من القوايم، والمرفق بيتحط في نفس المكان.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2",
@@ -17285,6 +17349,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "قبل الإرسال، اتأكد إن المرفق موجود فعلاً؛ أوتلوك بيسألك لو كتبت كلمة attach ومفيش مرفق.",
     "en": "Outlook warns when you mention an attachment and there is none.",
+    "plain": "أوتلوك بيسألك لو نسيت المرفق، بس متعتمدش على السؤال، راجع بنفسك.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2"
@@ -17292,6 +17357,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو الملف كبير، ارفعه على OneDrive وابعت الرابط: Attach File > Upload to OneDrive.",
     "en": "Attach File > Upload to OneDrive for large files.",
+    "plain": "الملف الكبير على OneDrive بيبعت رابط بدل مرفق، والمستلم يفتحه من مكانه.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2",
@@ -17300,6 +17366,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "حد حجم المرفقات بيتحدد من السيرفر، وغالباً 20 لـ 25 ميجا في الحسابات العادية.",
     "en": "The attachment limit comes from the mail server, commonly 20–25 MB.",
+    "plain": "حد المرفقات من السيرفر مش من أوتلوك، فحجم أكبر بيترفض.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2"
@@ -17307,6 +17374,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تبعت رسالة بأهمية عالية: Home > High Importance (علامة !)، ولو عادية سيبها.",
     "en": "Home > High Importance (!).",
+    "plain": "علامة الأهمية بتلفت النظر، ولو كل رسالة مهمة يبقى مفيش حاجة مهمة.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2",
@@ -17315,6 +17383,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تبعت في وقت لاحق: Options > Delay Delivery، وحدد Do not deliver before.",
     "en": "Options > Delay Delivery.",
+    "plain": "التأجيل بيبعت في الوقت اللي تحدده، بشرط أوتلوك مفتوح ساعتها.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2",
@@ -17323,6 +17392,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الرسالة المؤجلة بتفضل في Outbox لحد الميعاد، ولازم أوتلوك يبقى مفتوح وقتها.",
     "en": "A delayed message waits in Outbox; Outlook must be running.",
+    "plain": "لو أوتلوك مقفول وقت التأجيل، الرسالة بتفضل في Outbox لحد ما تفتحه.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2"
@@ -17330,6 +17400,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تطلب إشعار قراءة: Options > Request a Read Receipt، والمستلم ممكن يرفض.",
     "en": "Options > Request a Read Receipt.",
+    "plain": "إشعار القراءة طلب مش أمر، والمستلم بيقدر يرفضه.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2",
@@ -17338,6 +17409,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "إشعار القراءة مش دليل قاطع، لأن المستلم بيقدر يختار مايبعتش.",
     "en": "A read receipt is a request, not a guarantee.",
+    "plain": "مفيش إشعار قراءة معناه إن المستلم رفض أو بريده مش بيبعت، فمتعتمدش عليه.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2"
@@ -17345,6 +17417,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تحفظ الرسالة كمسودة: Ctrl+S، وبتروح لمجلد Drafts.",
     "en": "Ctrl+S saves to Drafts.",
+    "plain": "Ctrl+S بيحفظ المسودة في Drafts، وتقدر ترجع لها بعدين.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2",
@@ -17353,6 +17426,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان ترجع لمسودة: افتح مجلد Drafts ودبل كليك على الرسالة.",
     "en": "Open the Drafts folder.",
+    "plain": "المسودة بتفضل زي ما سيبتها، فتقدر تكملها في وقت تاني.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2",
@@ -17361,6 +17435,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان ترسل: زر Send، أو Ctrl+Enter لو الخيار مفعّل، أو Alt+S.",
     "en": "Send, Ctrl+Enter, or Alt+S.",
+    "plain": "Ctrl+Enter بيبعت على طول لو الخيار مفعّل، فخد بالك من الضغط بالغلط.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2",
@@ -17369,6 +17444,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الرد: Ctrl+R، والرد على الكل: Ctrl+Shift+R، والتحويل: Ctrl+F.",
     "en": "Reply Ctrl+R, Reply All Ctrl+Shift+R, Forward Ctrl+F.",
+    "plain": "الرد بيروح للمرسل بس، والرد على الكل بيروح للكل، فاختار بوعي.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2"
@@ -17376,6 +17452,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الرد على الكل بيبعت لكل اللي في الرسالة الأصلية، فاستخدمه بس لو الكل محتاج يعرف.",
     "en": "Reply All goes to every recipient; use it deliberately.",
+    "plain": "الرد على الكل بيكتر الرسايل، فاستخدمه بس لما الكل محتاج يعرف.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2"
@@ -17383,6 +17460,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "التحويل بيفضل فيه نص الرسالة الأصلية، وتقدر تشيله أو تعدّل عليه.",
     "en": "Forward keeps the original text; you can edit it.",
+    "plain": "التحويل بينقل الرسالة زي ما هي، وتقدر تضيف فوقها تعليقك.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2"
@@ -17390,6 +17468,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تحوّل رسالة كمرفق: More > Forward as Attachment.",
     "en": "More > Forward as Attachment.",
+    "plain": "التحويل كمرفق بيحفظ الرسالة الأصلية كاملة، وده أنفع للأرشفة.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2",
@@ -17398,6 +17477,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تختار صيغة الرسالة: Format Text > HTML أو Plain Text أو Rich Text.",
     "en": "Format Text > HTML/Plain Text/Rich Text.",
+    "plain": "الصيغة بتحدد شكل الرسالة عند المستلم، فHTML هي الأنسب للشغل.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2",
@@ -17406,6 +17486,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "HTML هي المناسبة للشغل لأنها بتحافظ على التنسيق والصور والجداول.",
     "en": "HTML keeps formatting, pictures and tables.",
+    "plain": "HTML بتحافظ على التنسيق والجداول، وده اللي بيخلي الرسالة تبان مرتبة.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2"
@@ -17413,6 +17494,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Plain Text بيشيل التنسيق كله، وبيستخدم لو في مشاكل في العرض أو مع قوايم بريد قديمة.",
     "en": "Plain Text strips formatting.",
+    "plain": "Plain Text بيشتغل مع أي بريد، بس بيفقد التنسيق والصور.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2"
@@ -17420,6 +17502,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تنسخ تنسيق نص: Format Painter، ولو عايز تطبقه على أكتر من مكان دبل كليك عليه.",
     "en": "Format Painter copies formatting.",
+    "plain": "Format Painter بينقل التنسيق، والدبل كليك بيخليه شغال على أكتر من مكان.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2",
@@ -17428,6 +17511,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "التدقيق الإملائي قبل الإرسال: F7، وبيفحص الموضوع والجسم.",
     "en": "F7 checks spelling.",
+    "plain": "التدقيق قبل الإرسال بيمسك الأخطاء، وبيشمل الموضوع كمان.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2",
@@ -17436,6 +17520,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تضيف رابط: Ctrl+K، واكتب النص والعنوان.",
     "en": "Ctrl+K inserts a hyperlink.",
+    "plain": "الرابط بـ Ctrl+K بيديك نص تختاره، فمش لازم يبان العنوان الطويل.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2",
@@ -17444,6 +17529,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تضيف جدول: Insert > Table، واختار عدد الصفوف والأعمدة.",
     "en": "Insert > Table.",
+    "plain": "الجدول من إدراج، وبتحدد الصفوف والأعمدة قبل ما يتعمل.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2",
@@ -17452,6 +17538,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تضيف صورة: Insert > Pictures، واختار من الجهاز.",
     "en": "Insert > Pictures.",
+    "plain": "الصورة من إدراج، وبتتظبط بعد كده من أدوات الصورة.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2",
@@ -17460,6 +17547,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "التوقيع: Insert > Signature، وبتختار توقيع محفوظ أو تعمل جديد.",
     "en": "Insert > Signature.",
+    "plain": "التوقيع من إدراج، وبتختار توقيع محفوظ أو تعمل واحد جديد.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2",
@@ -17468,6 +17556,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تحدد توقيع افتراضي لكل رسالة جديدة: File > Options > Mail > Signatures.",
     "en": "File > Options > Mail > Signatures.",
+    "plain": "التوقيع الافتراضي بيتحدد من خيارات البريد، وبيتطبق على كل رسالة جديدة.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2",
@@ -17476,6 +17565,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان يبقى فيه توقيع للردود كمان: في نفس النافذة تختار New messages وReplies/forwards.",
     "en": "Set signatures for new messages and replies separately.",
+    "plain": "لو عايز التوقيع في الردود كمان، اختاره للردود والتحويل في نفس النافذة.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2"
@@ -17483,6 +17573,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تبعت لشخص في نسخة مخفية: حطه في Bcc، وباقي المستلمين مايشوفوهوش.",
     "en": "Bcc hides a recipient from the others.",
+    "plain": "Bcc بيمنع المستلمين إنهم يشوفوا عناوين بعض، وده الأدب في المراسلات الجماعية.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2"
@@ -17490,6 +17581,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تحط تصنيف على الرسالة وقت الإرسال: Options > Categorize.",
     "en": "Options > Categorize.",
+    "plain": "التصنيف وقت الإرسال بيحفظ الرسالة في الفئة، فتلاقيها بعدين بسهولة.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2",
@@ -17498,6 +17590,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تحفظ الرسالة المرسلة في مجلد معين: Options > Save Sent Item To.",
     "en": "Options > Save Sent Item To.",
+    "plain": "لو عايز النسخة المرسلة في مجلد معين، حدده قبل الإرسال.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2",
@@ -17506,6 +17599,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تطلب تصويت: Options > Use Voting Buttons، وبتحدد الاختيارات.",
     "en": "Options > Use Voting Buttons.",
+    "plain": "أزرار التصويت بتخلي المستلمين يختاروا من اختيارات جاهزة، والنتيجة تترجع لك.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2",
@@ -17514,6 +17608,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تضيف علامة متابعة للرسالة اللي بتبعتها: Ctrl+Shift+G.",
     "en": "Ctrl+Shift+G flags the message.",
+    "plain": "علامة المتابعة بتخلي الرسالة في قائمة المهام، فمش بتتنسي.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2",
@@ -17522,6 +17617,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الرد التلقائي (Out of Office): File > Info > Automatic Replies، وبيشتغل مع حسابات Exchange.",
     "en": "File > Info > Automatic Replies.",
+    "plain": "الرد التلقائي بيتظبط بمدة ورسالة، وبيشتغل مع حسابات Exchange.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2",
@@ -17530,6 +17626,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "في الرد التلقائي، حدد المدة والرسالة، وممكن تحدد مرسلين مختلفين (داخلي وخارجي).",
     "en": "Set the dates, the message, and inside/outside senders.",
+    "plain": "تقدر تكتب رسالة مختلفة للداخل والخارج، والفرق مهم في الشغل.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2"
@@ -17537,6 +17634,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تعمل رد تلقائي في حساب IMAP مش Exchange، الأنسب قاعدة (Rule) بدل الرد التلقائي.",
     "en": "For IMAP accounts use a rule instead.",
+    "plain": "في IMAP مش Exchange، القاعدة هي الحل لأن الرد التلقائي مش مدعوم.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2"
@@ -17544,6 +17642,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "قبل الإرسال، راجع: المستلمين، الموضوع، المرفق، والتوقيع. ده بيوفر اعتذار بعد كده.",
     "en": "Check recipients, subject, attachment, signature.",
+    "plain": "مراجعة المستلمين والموضوع والمرفق قبل الإرسال بتوفر اعتذار بعد كده.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2"
@@ -17551,6 +17650,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو بعتت لمستلم غلط، فيه Recall في Exchange بس، وبيشتغل جوه نفس المؤسسة غالباً.",
     "en": "Recall only works inside Exchange, mostly within the organisation.",
+    "plain": "الـ Recall في Exchange بس، وبيشتغل جوه المؤسسة، ومش مضمون.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2",
@@ -17559,6 +17659,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو الـ Recall فشل، ابعت رسالة تصحيح قصيرة وواضحة، وده أسرع من المحاولة.",
     "en": "If recall fails, send a short correction.",
+    "plain": "لو الـ Recall فشل، رسالة تصحيح قصيرة أوضح من محاولات متكررة.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2"
@@ -17566,6 +17667,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تعيد إرسال رسالة بنفس المحتوى: افتحها من Sent Items > Actions > Resend This Message.",
     "en": "Actions > Resend This Message.",
+    "plain": "إعادة الإرسال بتستخدم نفس المحتوى، فتقدر تبعت نسخة معدلة بسرعة.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2",
@@ -17574,6 +17676,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تضيف جهة اتصال كمرفق: Insert > Outlook Item، واختار Contact.",
     "en": "Insert > Outlook Item attaches a contact.",
+    "plain": "إرفاق جهة اتصال بيسهل على المستلم إنه يضيفها، خصوصاً في الشغل.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2",
@@ -17582,6 +17685,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان ترسل رسالة لمجموعة: اكتب اسم المجموعة في To، وأوتلوك بيفردها.",
     "en": "Type a contact group name in To.",
+    "plain": "المجموعة بتتفرد لأسماء لما ترسل، والمستلمين بيشوفوا بعض في To.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2"
@@ -17589,6 +17693,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو عايز تعرف المجموعة فيها مين قبل الإرسال: اضغط السهم جنب الاسم واختار Expand.",
     "en": "Expand a group to check its members.",
+    "plain": "لو مش متأكد مين في المجموعة، Expand بيوريك الأسماء قبل الإرسال.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2"
@@ -17596,6 +17701,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو الرسالة مش بتتبعت، شوف Outbox: لو فيها رسالة، معناها الإرسال واقف.",
     "en": "Check Outbox if a message will not send.",
+    "plain": "الرسالة اللي في Outbox لسه ما اتبعتتش، فشوف الاتصال والإعدادات.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2",
@@ -17604,6 +17710,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو ظهرت رسالة \"Undeliverable\"، اقرا السبب: عنوان غلط، أو صندوق المستلم ممتلئ، أو مرفق كبير.",
     "en": "Read the undeliverable reason: address, full mailbox, or size.",
+    "plain": "سبب عدم التسليم بيقولك المشكلة: عنوان غلط أو صندوق ممتلئ أو مرفق كبير.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2"
@@ -17611,6 +17718,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تمسح رسالة من غير ما تروح للمحذوفات: Shift+Delete، وبيسألك تأكيد.",
     "en": "Shift+Delete deletes permanently.",
+    "plain": "Shift+Delete بيمسح مباشرة، وبيسألك تأكيد عشان متغلطش.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2",
@@ -17619,6 +17727,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "في أوتلوك الكلاسيكي مفيش Undo Send، فالأفضل تراجع قبل ما تضغط Send.",
     "en": "Classic Outlook has no Undo Send; review before sending.",
+    "plain": "مفيش Undo Send في الكلاسيكي، فالمراجعة قبل الإرسال هي الحماية.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2"
@@ -17626,6 +17735,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تكتب رسالة بالإنجليزي والعربي مع بعض، اتأكد من اتجاه الفقرة من Format Text > Right-to-Left.",
     "en": "Format Text > Right-to-Left fixes mixed text.",
+    "plain": "اتجاه الفقرة بيحدد ترتيب الكلام، ولو مش مظبوط العربي بيتقلب.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2",
@@ -17634,6 +17744,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تحط خط عربي واضح في الرسالة: Format Text > Font، واختار خط زي Cairo أو Arial.",
     "en": "Pick a clear Arabic font.",
+    "plain": "الخط العربي الواضح بيمنع الحروف الملزوقة، وCairo أو Arial بيشتغلوا كويس.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2"
@@ -17641,6 +17752,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تحفظ قالب رسالة بتكررها: اكتبها وبعدها File > Save As > Outlook Template (.oft).",
     "en": "Save a template as .oft.",
+    "plain": "القالب .oft بيحفظ الرسالة بشكلها، فتبعت نفس الشكل كل مرة.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2",
@@ -17649,6 +17761,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تستخدم قالب محفوظ: New Items > More Items > Choose Form > User Templates.",
     "en": "New Items > Choose Form > User Templates.",
+    "plain": "القوالب بتتفتح من Choose Form، وبتلاقيها في User Templates.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2",
@@ -17657,6 +17770,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تكتب رد مختصر: اقتطع من نص الرسالة الأصلية الجزء اللي بترد عليه بس.",
     "en": "Quote only the part you answer.",
+    "plain": "اقتطاع الجزء اللي بترد عليه بيخلي الرد واضح، والباقي مش محتاج.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2"
@@ -17664,6 +17778,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تحدد إن الرد يروح لشخص تاني: Forward بدل Reply، وبعدها تكتب المستلم الجديد.",
     "en": "Use Forward when the reply belongs to someone else.",
+    "plain": "التحويل بيغير المستلم، والرد بيرجع للمرسل الأصلي، فاختار حسب اللي عايزه.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2"
@@ -17671,6 +17786,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "قبل ما تبعت لمجموعة كبيرة، حط العناوين في Bcc، عشان ماتكشفش إيميلات الناس لبعض.",
     "en": "Use Bcc for large groups.",
+    "plain": "Bcc للمجموعات الكبيرة بيحمي خصوصية الناس، وده متعارف عليه في الشغل.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2"
@@ -17678,6 +17794,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو الرسالة فيها بيانات حساسة، شيل الأسماء الزيادة من الـ To، وفكّر قبل ما تبعت.",
     "en": "Remove extra recipients before sending sensitive data.",
+    "plain": "البيانات الحساسة محتاجة تفكير قبل الإرسال، لأن البريد مش بيتشال بعد ما يتبعت.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2"
@@ -17685,6 +17802,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تشوف الرسالة زي ما المستلم هيشوفها، افتحها في نافذة لوحدها ودبل كليك على الرسالة في Sent Items.",
     "en": "Open the sent copy to see it as delivered.",
+    "plain": "افتح الرسالة من Sent Items وشوفها زي ما المستلم شافها، وده بيكشف مشاكل التنسيق.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2",
@@ -17693,6 +17811,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تضيف ملاحظة داخلية على رسالة وانت بتحوّلها، اكتب فوق النص الأصلي مش جوّاه.",
     "en": "Write your note above the quoted text.",
+    "plain": "الملاحظة الداخلية بتتكتب فوق النص الأصلي، وإلا المستلم بيقراها على إنها جزء من الرسالة.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2"
@@ -17700,6 +17819,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تمنع الرد على الكل على رسالة بعتها، مش متاح دايمًا؛ الحل الأفضل توضيح في نص الرسالة.",
     "en": "You cannot always block Reply All; say it in the message.",
+    "plain": "منع الرد على الكل مش متاح دايماً، فوضح في النص إن الردود تروح لك بس.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2"
@@ -17707,6 +17827,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تحفظ مرفقات رسالة مرة واحدة: File > Save All Attachments من نافذة الرسالة.",
     "en": "File > Save All Attachments.",
+    "plain": "حفظ كل المرفقات مرة واحدة بيوفر وقت كبير لو الرسالة فيها كذا ملف.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2",
@@ -17715,6 +17836,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تفتح مرفق من غير ما تحفظه: دبل كليك عليه، وبيفتح في البرنامج المناسب.",
     "en": "Double-click an attachment to open it.",
+    "plain": "فتح المرفق من غير حفظ بيخليه في مجلد مؤقت، فلو مهم احفظه.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2"
@@ -17722,6 +17844,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو أوتلوك منع فتح مرفق، ده حماية من ملفات خطرة، وممكن تحفظه وتفتحه من برنامج الفحص.",
     "en": "Blocked attachments are a safety feature.",
+    "plain": "المنع حماية من ملفات خطرة، فافحص الملف قبل ما تفتحه.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2"
@@ -17729,6 +17852,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تعمل رسالة لمجموعة بأسماء مختلفة في كل مرة، استخدم Contact Group أو Distribution List.",
     "en": "Contact groups keep a fixed list of recipients.",
+    "plain": "قائمة التوزيع بتخليك تبعت لمجموعة بأسمائها، وبتتحدث لما يتغيروا.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2"
@@ -17736,6 +17860,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو بتكتب نفس الرد كل يوم، استخدم Quick Part: علم على النص > Insert > Quick Parts > Save Selection.",
     "en": "Insert > Quick Parts saves a reusable block.",
+    "plain": "الـ Quick Part بيحفظ نص متكرر، فترد بنفس الصياغة بضغطة.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2",
@@ -17744,6 +17869,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان ترسل رسالة لشخص من غير ما تفتح أوتلوك: من الموقع أو الموبايل، بس الأفضل من نفس الحساب.",
     "en": "Send from the same account to keep the thread.",
+    "plain": "الرد من الموقع أو الموبايل بيتسجل في نفس الحساب، فمفيش نسخة ناقصة.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2"
@@ -17751,6 +17877,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "في الشغل، الرد في 24 ساعة عادة مقبولة؛ ولو مش هتقدر، ابعت سطر إنك هترد.",
     "en": "Acknowledge within a day when you cannot answer yet.",
+    "plain": "الرد في 24 ساعة عادة مقبولة، وسطر واحد بيمنع اللي بيستنى إنه يفتكرك مهمل.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2"
@@ -17758,6 +17885,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "خلي الموضوع واضح ومحدد: \"طلب شهادة حضور — أحمد كامل\" أفضل من \"استفسار\".",
     "en": "A specific subject line helps the reader.",
+    "plain": "الموضوع المحدد بيخلي الرسالة تلاقي ردها بسرعة، والموضوع العام بيتوه.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2"
@@ -17765,6 +17893,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "في الرسالة الرسمية: تحية، سبب الرسالة، الطلب، الشكر، والتوقيع. خمسة أجزاء بس.",
     "en": "Greeting, reason, request, thanks, signature.",
+    "plain": "الرسالة الرسمية خمسة أجزاء، وأي زيادة بتبعد عن الطلب.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2"
@@ -17772,6 +17901,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "قبل ما تبعت شكوى، اكتبها، وبعدها اقراها تاني؛ لو النبرة عصبية، هدّيها.",
     "en": "Reread a complaint before sending.",
+    "plain": "قراءة الشكوى بعد كتابتها بتكشف النبرة، وتعديلها بيحافظ على العلاقة.",
     "kind": "step",
     "topic": "كتابة الرسايل وإرسالها",
     "lesson": "o2"
@@ -17781,6 +17911,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تعمل مجلد جديد: Ctrl+Shift+E، أو كليك يمين على Inbox > New Folder.",
     "en": "Ctrl+Shift+E creates a folder.",
+    "plain": "Ctrl+Shift+E بيعمل مجلد جديد بسرعة، والمجلد بيبقى جوه اللي انت فيه.",
     "kind": "step",
     "topic": "المجلدات والقواعد والتنظيم",
     "lesson": "o3",
@@ -17789,6 +17920,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "خلي لكل جهة أو مشروع مجلد: Students، Suppliers، Reports، Archive.",
     "en": "One folder per sender group or project.",
+    "plain": "مجلد لكل جهة أو مشروع بيخلي الصندوق منظم، والبحث يبقى أسرع.",
     "kind": "step",
     "topic": "المجلدات والقواعد والتنظيم",
     "lesson": "o3"
@@ -17796,6 +17928,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تنقل رسالة لمجلد: اسحبها، أو Ctrl+Shift+V واختار المجلد.",
     "en": "Drag it, or Ctrl+Shift+V to pick a folder.",
+    "plain": "السحب أو Ctrl+Shift+V بينقل الرسالة، والنسخة الأصلية بتتشال من مكانها.",
     "kind": "step",
     "topic": "المجلدات والقواعد والتنظيم",
     "lesson": "o3",
@@ -17804,6 +17937,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تعمل نسخة في مجلد تاني من غير ما تتحرك: كليك يمين > Move > Copy to Folder.",
     "en": "Right-click > Move > Copy to Folder.",
+    "plain": "Copy to Folder بيسيب الأصل في مكانه، وده بيفيد لو محتاج نسخة للرجوع.",
     "kind": "step",
     "topic": "المجلدات والقواعد والتنظيم",
     "lesson": "o3",
@@ -17812,6 +17946,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تمسح مجلد: كليك يمين > Delete Folder، وبينقل محتواه للمحذوفات.",
     "en": "Right-click > Delete Folder.",
+    "plain": "مسح المجلد بينقل محتواه للمحذوفات، فمش بيتمسح على طول.",
     "kind": "step",
     "topic": "المجلدات والقواعد والتنظيم",
     "lesson": "o3",
@@ -17820,6 +17955,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تغيّر اسم مجلد: كليك يمين > Rename، والقواعد اللي بتشاور عليه بتتحدث معاه.",
     "en": "Rename updates the rules that use it.",
+    "plain": "تغيير اسم المجلد بيحدّث القواعد اللي بتشاور عليه، فمفيش قاعدة بتتكسر.",
     "kind": "step",
     "topic": "المجلدات والقواعد والتنظيم",
     "lesson": "o3",
@@ -17828,6 +17964,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تخلي مجلد ظاهر فوق: كليك يمين > Add to Favorites.",
     "en": "Add to Favorites pins it above.",
+    "plain": "المفضلة بتخلي المجلد في الأعلى، وده أسرع من تدور في الشجرة.",
     "kind": "step",
     "topic": "المجلدات والقواعد والتنظيم",
     "lesson": "o3",
@@ -17836,6 +17973,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تعمل قاعدة تنقل رسايل مرسل معين: اختار الرسالة > Home > Rules > Create Rule.",
     "en": "Home > Rules > Create Rule.",
+    "plain": "القاعدة بتنقل رسايل مرسل معين لمجلد، فالصندوق يفضل نضيف.",
     "kind": "step",
     "topic": "المجلدات والقواعد والتنظيم",
     "lesson": "o3",
@@ -17844,6 +17982,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "في نافذة القاعدة تختار الشرط: من مين، أو في الموضوع كلمة، أو للمجموعة.",
     "en": "Pick the condition: sender, subject words, recipients.",
+    "plain": "الشرط ممكن يكون على المرسل أو الموضوع، وده اللي بيحدد القاعدة بتشتغل امتى.",
     "kind": "step",
     "topic": "المجلدات والقواعد والتنظيم",
     "lesson": "o3"
@@ -17851,6 +17990,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "وبعدها تختار الفعل: نقل لمجلد، أو تعليم كمقروء، أو حذف، أو تنبيه.",
     "en": "Pick the action: move, mark read, delete, alert.",
+    "plain": "الفعل هو اللي بيحصل: نقل أو تعليم أو حذف أو تنبيه.",
     "kind": "step",
     "topic": "المجلدات والقواعد والتنظيم",
     "lesson": "o3"
@@ -17858,6 +17998,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تعمل قاعدة مركبة: Home > Rules > Manage Rules & Alerts > New Rule.",
     "en": "Manage Rules & Alerts > New Rule.",
+    "plain": "القاعدة المركبة بتتظبط من مدير القواعد، وبتسمح بأكتر من شرط.",
     "kind": "step",
     "topic": "المجلدات والقواعد والتنظيم",
     "lesson": "o3",
@@ -17866,6 +18007,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "في القاعدة المركبة، تقدر تجمع شرطين: من مديرك، وفي الموضوع كلمة \"تقرير\".",
     "en": "Combine conditions: from your manager and a subject word.",
+    "plain": "جمع شرطين بيمنع القاعدة من الشغل على رسايل مش مقصودة.",
     "kind": "step",
     "topic": "المجلدات والقواعد والتنظيم",
     "lesson": "o3"
@@ -17873,6 +18015,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Stop processing more rules بيمنع القواعد اللي بعدها من الشغل على نفس الرسالة.",
     "en": "Stop processing more rules prevents later rules.",
+    "plain": "وقف معالجة القواعد بعد كده بيمنع تعارض قاعدتين على نفس الرسالة.",
     "kind": "step",
     "topic": "المجلدات والقواعد والتنظيم",
     "lesson": "o3"
@@ -17880,6 +18023,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تطبق القاعدة على الرسايل الموجودة: Manage Rules & Alerts > Run Rules Now.",
     "en": "Run Rules Now applies it to existing mail.",
+    "plain": "تشغيل القواعد الآن بيطبقها على الرسايل الموجودة، مش على الجاي بس.",
     "kind": "step",
     "topic": "المجلدات والقواعد والتنظيم",
     "lesson": "o3",
@@ -17888,6 +18032,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تعدل قاعدة: Manage Rules & Alerts > Change Rule > Edit Rule Settings.",
     "en": "Change Rule > Edit Rule Settings.",
+    "plain": "تعديل القاعدة من مدير القواعد، وتقدر تغير الشرط أو الفعل.",
     "kind": "step",
     "topic": "المجلدات والقواعد والتنظيم",
     "lesson": "o3",
@@ -17896,6 +18041,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان توقف قاعدة مؤقتاً: شيل علامة الصح من جنبها في Manage Rules & Alerts.",
     "en": "Untick a rule to pause it.",
+    "plain": "إيقاف القاعدة مؤقتاً بيحفظها من غير ما تشتغل، فترجع لها بعدين.",
     "kind": "step",
     "topic": "المجلدات والقواعد والتنظيم",
     "lesson": "o3"
@@ -17903,6 +18049,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تحظر مرسل: كليك يمين على الرسالة > Junk > Block Sender.",
     "en": "Right-click > Junk > Block Sender.",
+    "plain": "حظر المرسل بيمنع رسايله من الوصول للصندوق، وبتلاقيها في Junk.",
     "kind": "step",
     "topic": "المجلدات والقواعد والتنظيم",
     "lesson": "o3",
@@ -17911,6 +18058,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تشيل الحظر: Home > Junk > Junk E-mail Options > Blocked Senders، وبعدها تمسح الاسم.",
     "en": "Junk E-mail Options > Blocked Senders.",
+    "plain": "لو حظرت حد بالغلط، امسحه من قائمة المحظورين والرسايل ترجع.",
     "kind": "step",
     "topic": "المجلدات والقواعد والتنظيم",
     "lesson": "o3",
@@ -17919,6 +18067,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تسمح لمرسل دايماً: كليك يمين > Junk > Never Block Sender.",
     "en": "Junk > Never Block Sender.",
+    "plain": "السماح الدائم لمرسل بيمنع فلتر السبام من تحريك رسايله.",
     "kind": "step",
     "topic": "المجلدات والقواعد والتنظيم",
     "lesson": "o3",
@@ -17927,6 +18076,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Junk E-mail Options فيها أربع مستويات: No Automatic Filtering وLow وHigh وSafe Lists Only.",
     "en": "Junk levels: No Automatic Filtering, Low, High, Safe Lists Only.",
+    "plain": "مستوى الفلترة بيحدد كم رسالة تتوقف، والعالي بيوقف أكتر وممكن يوقف رسايل مهمة.",
     "kind": "step",
     "topic": "المجلدات والقواعد والتنظيم",
     "lesson": "o3"
@@ -17934,6 +18084,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تراجع الرسايل اللي اتظنت سبام بالغلط: افتح مجلد Junk E-mail قبل ما تفرغه.",
     "en": "Check the Junk E-mail folder before emptying it.",
+    "plain": "راجع مجلد السبام قبل ما تفرغه، لأن رسايل مهمة بتقع فيه.",
     "kind": "step",
     "topic": "المجلدات والقواعد والتنظيم",
     "lesson": "o3",
@@ -17942,6 +18093,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تمسح مجلد كامل: كليك يمين > Empty Folder، وبيتحول للمحذوفات.",
     "en": "Right-click > Empty Folder.",
+    "plain": "تفريغ مجلد كامل بيحول محتواه للمحذوفات، وممكن ترجع منه.",
     "kind": "step",
     "topic": "المجلدات والقواعد والتنظيم",
     "lesson": "o3",
@@ -17950,6 +18102,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تحفظ رسالة في الأرشيف: Home > Archive، وبتتنقل لمجلد Archive.",
     "en": "Home > Archive moves it to the Archive folder.",
+    "plain": "الأرشيف بيشيل الرسالة من الصندوق وبيحطها في مكان للرجوع، مش بيحذفها.",
     "kind": "step",
     "topic": "المجلدات والقواعد والتنظيم",
     "lesson": "o3",
@@ -17958,6 +18111,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "AutoArchive بيشتغل تلقائياً على جدول زمني، وبيتظبط من File > Options > Advanced > AutoArchive Settings.",
     "en": "File > Options > Advanced > AutoArchive Settings.",
+    "plain": "الأرشفة التلقائية بتشتغل على جدول، وبتنقل القديم لوحدها.",
     "kind": "step",
     "topic": "المجلدات والقواعد والتنظيم",
     "lesson": "o3",
@@ -17966,6 +18120,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تعمل تنبيه لرسالة: Ctrl+Shift+G، وبعدها تحدد التاريخ والوقت.",
     "en": "Ctrl+Shift+G sets a follow-up.",
+    "plain": "التنبيه بيفتح نافذة تذكير في الوقت اللي تحدده، فمش بتنسی الرد.",
     "kind": "step",
     "topic": "المجلدات والقواعد والتنظيم",
     "lesson": "o3",
@@ -17974,6 +18129,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الرسايل اللي عليها علامة متابعة بتظهر في To-Do List، وده بيمنع نسيان الرد.",
     "en": "Flagged mail appears in the To-Do List.",
+    "plain": "الرسايل اللي عليها متابعة بتظهر في قائمة المهام، وده اللي بيمنع النسيان.",
     "kind": "step",
     "topic": "المجلدات والقواعد والتنظيم",
     "lesson": "o3"
@@ -17981,6 +18137,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تعمل تصنيف بلون: Home > Categorize > All Categories > New، وسمّيه بلون واضح.",
     "en": "Categorize > All Categories > New.",
+    "plain": "التصنيف الجديد بياخد لون، واللون بيساعدك تلاقي الفئة بسرعة.",
     "kind": "step",
     "topic": "المجلدات والقواعد والتنظيم",
     "lesson": "o3",
@@ -17989,6 +18146,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تشوف الرسايل حسب التصنيف: View > View Settings > Group by > Categories.",
     "en": "Group by Categories.",
+    "plain": "التجميع بالتصنيف بيجمع الرسايل المتشابهة، فتشوف كل حاجة عن جهة واحدة مع بعض.",
     "kind": "step",
     "topic": "المجلدات والقواعد والتنظيم",
     "lesson": "o3",
