@@ -46,10 +46,16 @@ _gated_receipt=""
 # tree that changed after the gate has no receipt, so this cannot be used to push an ungated edit: it moves the
 # slow half into its own call, it does not remove it. The legacy single-call form is unchanged.
 MODE=run
+GATE_DETACH=0
 case "${1:-}" in
   gate) MODE=gate; shift ;;
   push) MODE=push; shift ;;
+  wait) MODE=wait; shift ;;
 esac
+if [ "$MODE" = "gate" ] && [ "${1:-}" = "--detach" ]; then GATE_DETACH=1; shift; fi
+# GATE_FOREGROUND is how the detached gate is started: it re-enters this same script with the same arguments,
+# and this is what stops it detaching from itself.
+if [ "${GATE_FOREGROUND:-0}" = "1" ]; then GATE_DETACH=0; fi
 # ONE PATH FOR A WORKTREE AND FOR THE CLONE IT BELONGS TO. A linked worktree's .git is a FILE pointing at the
 # main clone, so "$ROOT/.git/gate-receipts" resolved to a path that could not be created from the worktree: the
 # gate printed a receipt path, the push looked for the same path and found nothing, and the tree could gate
@@ -75,6 +81,67 @@ gate_ran_rules() { # <file with the gate's output>
   awk '/^(PASS|FAIL)  /{ sub(/^(PASS|FAIL)  /,""); print; next }
        /^COULD-NOT-RUN(-external)?  /{ sub(/^COULD-NOT-RUN(-external)?  /,""); sub(/  \(exit 3:.*$/,""); print }' "$1" 2>/dev/null | sort -u
 }
+
+# THE GATE IS ALLOWED TO OUTLIVE THE COMMAND THAT STARTED IT. Measured 2026-12-24: four lanes' gate runs were
+# killed at 110, 115, 118 and 119 seconds. A lane's shell allows 120 and this gate now takes longer than that -
+# rule-fixtures alone is 100 seconds for 33 fixtures - so the gate could not finish in the environment it exists
+# for, and a gate that cannot finish is a wall rather than a gate. The answer is not to check less: it is to stop
+# making the verdict depend on a caller staying alive.
+#   push.sh gate --detach   start the same gate in its own session, write the same receipt, return at once
+#   push.sh wait [seconds]  0 when the receipt exists, 1 when the gate ended without one, 3 when it is still running
+# The synchronous `gate` is unchanged, so nothing that already calls this script behaves differently.
+# It lives here, before anything runs a rule, because both of these modes decide whether to run the gate at all.
+GATE_LOG_DIR="$GIT_COMMON/gate-logs"
+if [ "$MODE" = "wait" ] || { [ "$MODE" = "gate" ] && [ "$GATE_DETACH" = "1" ]; }; then
+  _dtree=$(git rev-parse --verify -q 'HEAD^{tree}' 2>/dev/null || true)
+  if [ -z "$_dtree" ]; then
+    echo "push.sh: COULD-NOT-RUN - no tree sha for HEAD, so there is no receipt to wait for or to write"
+    exit 3
+  fi
+  _dreceipt="$RECEIPT_DIR/$_dtree.json"
+  GATE_LOG="$GATE_LOG_DIR/$_dtree.log"
+  GATE_PID="$GATE_LOG_DIR/$_dtree.pid"
+  if [ "$MODE" = "gate" ]; then
+    mkdir -p "$GATE_LOG_DIR" || { echo "push.sh: COULD-NOT-RUN - no directory for the gate's log at $GATE_LOG_DIR"; exit 3; }
+    _self=$(cd "$(dirname "$0")" && pwd)/$(basename "$0")
+    : > "$GATE_LOG"
+    # setsid, so the gate is not in the caller's process group: a caller killed at its command limit - or a whole
+    # process group killed, which is what a sandbox does - must not take the gate with it. That is the mode.
+    # THE END IS WRITTEN DOWN, NOT INFERRED FROM A PID. A pid can be alive after the gate is gone (a zombie, a
+    # recycled number) and dead before its receipt is flushed, and both mistakes make wait answer the wrong
+    # question - one says "still running" forever, the other says "failed" on a gate that passed. So the
+    # detached shell says when it ended, in the log, and wait reads that.
+    GATE_FOREGROUND=1 setsid nohup bash -c 'GATE_FOREGROUND=1 bash "$0" gate "$@"; rc=$?; echo "GATE-ENDED rc=$rc"' \
+      "$_self" "$@" >>"$GATE_LOG" 2>&1 </dev/null &
+    echo $! > "$GATE_PID"
+    echo "push.sh: the gate is running for tree $_dtree in its own session (pid $(cat "$GATE_PID")), so a caller killed at its command limit does not kill it."
+    echo "push.sh: its output is $GATE_LOG"
+    echo "push.sh: run 'push.sh wait [seconds]' for the verdict: 0 when the receipt exists, 1 when the gate ended without one, 3 when it is still running."
+    exit 0
+  fi
+  _budget=${1:-300}
+  case $_budget in ''|*[!0-9]*) echo "push.sh: FAIL: wait takes a number of seconds, not '$_budget'"; exit 2 ;; esac
+  _end=$(( $(date +%s) + _budget ))
+  while : ; do
+    if [ -r "$_dreceipt" ]; then
+      echo "push.sh: the gate has a verdict for tree $_dtree; its receipt is $_dreceipt"
+      echo "push.sh: run 'push.sh push' to send it."
+      exit 0
+    fi
+    _dpid=$(cat "$GATE_PID" 2>/dev/null || true)
+    if grep -q '^GATE-ENDED' "$GATE_LOG" 2>/dev/null; then
+      echo "push.sh: the gate for tree $_dtree ended without writing a receipt, so it did not pass. Its own words (and how it ended):"
+      tail -25 "$GATE_LOG" 2>/dev/null | sed 's/^/  /' || echo "  (there is no log at $GATE_LOG, so this gate left nothing to read)"
+      exit 1
+    fi
+    if [ "$(date +%s)" -ge "$_end" ]; then
+      echo "push.sh: NO VERDICT YET: the gate for tree $_dtree is still running after ${_budget}s${_dpid:+ (pid $_dpid)}. Nothing is decided; run 'push.sh wait' again."
+      echo "push.sh: its output so far is in $GATE_LOG"
+      exit 3
+    fi
+    sleep 2
+  done
+fi
 
 # WHICH RULES MEASURE THE COMMIT, AND WHICH MEASURE THE WORLD AROUND IT. A rebase leaves the diff alone but moves
 # the base, and a rule that reads the base - a pin row, a drift check, "is this commit in the base's history" - was
@@ -181,6 +248,7 @@ if [ "$MODE" = "push" ]; then
     echo "push.sh: COULD-NOT-RUN - no gate receipt for this tree (${_tree:-unknown})."
     echo "push.sh: looked for $_receipt, which is not readable from here."
     echo "push.sh: run 'push.sh gate' first; this tree has not been proved by this clone."
+    echo "push.sh: if the gate outlives your caller's time limit, run 'push.sh gate --detach' and then 'push.sh wait'; the gate finishes in its own session and writes the same receipt."
     exit 3
   fi
   _age=$(( ( $(date +%s) - $(date -r "$_receipt" +%s) ) / 60 ))
