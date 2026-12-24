@@ -56,5 +56,31 @@ else
   echo "PASS: the same finding refuses when this change touched the file it names"
 fi
 
+# THE BASE'S DELTA IS NOT THIS PUSH'S FILE LIST. push.sh re-checks only the rules the base can reach, so it
+# passes CHANGED_PATHS = what main moved by, and that used to be the list the attribution read - which charged
+# another lane's file to this push. Measured 2026-12-24 15:29: `pipe-status` refused a two-commit stack for
+# .github/workflows/redline-win-installer.yml, a file neither commit touched.
+pipe_out=$(mktemp "${TMPDIR:-/tmp}/gate-pipe-XXXXXX.txt")
+trap 'rm -f "$out" "$empty" "$pipe_out"' EXIT
+cat > "$pipe_out" <<'PIPE'
+FAIL  pipe-status: a pipeline used as a verdict reads the command it means to read
+      RESULT: FAIL - 2 pipeline(s) in this lane read a filter's status instead of the check's.
+      NEW  FAIL .github/workflows/redline-win-installer.yml:166  the pipeline reads head's status
+PIPE
+base_delta=".github/workflows/redline-win-installer.yml"
+out_a=$(CHANGED_PATHS="$base_delta" PUSH_CHANGED_PATHS="tools/ci/push.sh" GATE_BASELINE_FILE="$empty" bash "$here/gate-baseline.sh" --compare "$pipe_out" 2>&1); rc_a=$?
+if [ "$rc_a" -ne 0 ] || ! printf '%s\n' "$out_a" | grep -q "1 inherited by file"; then
+  failed=$((failed+1)); echo "FAIL: a finding in the base's delta but not in this push's files still refused the push (rc=$rc_a)"
+  printf '%s\n' "$out_a" | tail -3 | sed 's/^/    /'
+else
+  echo "PASS: a file the base moved but this push did not touch is INHERITED, not this push's"
+fi
+out_b=$(CHANGED_PATHS="$base_delta" PUSH_CHANGED_PATHS="$base_delta" GATE_BASELINE_FILE="$empty" bash "$here/gate-baseline.sh" --compare "$pipe_out" 2>&1); rc_b=$?
+if [ "$rc_b" -eq 0 ] || ! printf '%s\n' "$out_b" | grep -q "NEW RED: pipe-status"; then
+  failed=$((failed+1)); echo "FAIL: the same finding passed when this push DID touch the file (rc=$rc_b)"
+else
+  echo "PASS: and it refuses when this push touched that file"
+fi
+
 if [ "$failed" -gt 0 ]; then echo "$failed FAILED"; exit 1; fi
 echo "the attribution rule holds in both directions"

@@ -455,7 +455,11 @@ recheck_after_rebase() { # <new base sha> <tree sha now>
       g2=$(mktemp) || { echo "push.sh: COULD-NOT-RUN - no temp file for the re-check's output"; return 3; }
       # PASS ONE: every rule the delta is scoped to, plus every unscoped rule - the runner always runs those,
       # because an unscoped rule is one whose answer does not depend on which paths moved.
-      if ! CHANGED_PATHS=$(printf '%s\n' "$delta") bash tools/ci/pre-push-consistency.sh --changed 2>&1 | tee "$g2"; then
+      # TWO LISTS, TWO QUESTIONS. `delta` is what main moved by, which is what decides which rules must re-run.
+      # The files THIS push touches are what decides whose finding it is, and they were being read off the same
+      # variable - so a rule reporting "lines this push touched" charged another lane's file to this push.
+      if ! PUSH_CHANGED_PATHS=$(git diff --name-only "$new_base" HEAD 2>/dev/null || true) \
+           CHANGED_PATHS=$(printf '%s\n' "$delta") bash tools/ci/pre-push-consistency.sh --changed 2>&1 | tee "$g2"; then
         bash tools/ci/gate-baseline.sh --compare "$g2" || ok=0
       fi
       # PASS TWO: a base-reading rule that also has a scope was skipped by pass one when the delta missed that

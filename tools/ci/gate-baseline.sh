@@ -140,6 +140,13 @@ new=0; inherited=0; unmeasured_now=0; inherited_files=0
 # them by push.sh (CHANGED_PATHS); a caller that runs the gate by hand gets the same answer from git, against
 # the upstream tip when there is one and the parent commit otherwise. No network: a gate line may not wait on a
 # host.
+# WHOSE FILE IS THIS FINDING IN is a different question from WHICH RULES MUST RE-RUN, and push.sh answers the
+# second with the base's delta - the files main moved by - because those are the ones whose change can reach a
+# rule. Using that same list to attribute a finding charged another lane's file to this push: measured 2026-12-24
+# 15:29, `pipe-status` refused a two-commit stack for .github/workflows/redline-win-installer.yml, a file neither
+# commit touches. So the attribution reads PUSH_CHANGED_PATHS when push.sh supplies it, and falls back to
+# CHANGED_PATHS only for a caller that has one list for both questions.
+attrib=$(printf '%s\n' "${PUSH_CHANGED_PATHS:-${CHANGED_PATHS:-}}")
 changed=$(printf '%s\n' "${CHANGED_PATHS:-}")
 if [ -z "$(printf '%s' "$changed" | tr -d '[:space:]')" ]; then
   _base=$(git merge-base HEAD origin/main 2>/dev/null || true)
@@ -213,7 +220,7 @@ print("1" if any(r.split(":")[0].strip()==name for r in d) else "0")
     if [ -n "$paths" ]; then
       while IFS= read -r p; do
         [ -n "$p" ] || continue
-        if printf '%s\n' "$changed" | grep -Fxq -- "$p"; then
+        if printf '%s\n' "$attrib" | grep -Fxq -- "$p"; then
           mine=$((mine+1))
         else
           theirs=$((theirs+1)); their_list="$their_list $p"
