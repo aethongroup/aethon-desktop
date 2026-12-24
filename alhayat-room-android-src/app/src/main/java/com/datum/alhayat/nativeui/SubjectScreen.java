@@ -6,6 +6,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -32,12 +33,87 @@ final class SubjectScreen implements NativeRoot.Screen {
     @Override public NativeRoot.Screen fresh() { return new SubjectScreen(root, subject, progress); }
     @Override public boolean back() { root.go(new SubjectsScreen(root)); return true; }
 
+    private String subjectId() { return subject == null ? "" : subject.optString("id", ""); }
+
+    /* The strip of open subjects: beside each other, each one closable with the x on it, and each one a
+       way back to that subject while it stays open. Drawn natively - a row of views in the screen, not a
+       page and not a control the bundled pages provide. */
+    private View tabStrip(final NativeRoot r) {
+        HorizontalScrollView hs = new HorizontalScrollView(r.act);
+        hs.setHorizontalScrollBarEnabled(false);
+        LinearLayout strip = new LinearLayout(r.act);
+        strip.setOrientation(LinearLayout.HORIZONTAL);
+        final String here = subjectId();
+        for (final String id : new java.util.ArrayList<String>(r.openSubjects)) {
+            LinearLayout tab = new LinearLayout(r.act);
+            tab.setOrientation(LinearLayout.HORIZONTAL);
+            tab.setGravity(Gravity.CENTER_VERTICAL);
+            boolean on = id.equals(here);
+            tab.setBackground(r.p.rounded(on ? r.p.accent : r.p.ground, 12, r.act));
+            int tp = Palette.dp(r.act, 8);
+            tab.setPadding(tp, Palette.dp(r.act, 5), tp, Palette.dp(r.act, 5));
+            TextView label = new TextView(r.act);
+            label.setText(subjectName(id));
+            label.setTextSize(12f);
+            label.setTextColor(on ? r.p.accentInk : r.p.text);
+            tab.addView(label);
+            TextView close = new TextView(r.act);
+            close.setText("\u00d7");
+            close.setTextSize(15f);
+            close.setPadding(Palette.dp(r.act, 8), 0, 0, 0);
+            close.setTextColor(on ? r.p.accentInk : r.p.textDim);
+            close.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    root.closeSubject(id);
+                    if (id.equals(here)) {
+                        if (root.openSubjects.isEmpty()) root.go(new SubjectsScreen(root));
+                        else root.go(new SubjectScreen(root, subjectById(root.openSubjects.get(0))));
+                    } else {
+                        root.go(new SubjectScreen(root, subjectById(id)));
+                    }
+                }
+            });
+            tab.addView(close);
+            tab.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    if (!id.equals(here)) root.go(new SubjectScreen(root, subjectById(id)));
+                }
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            lp.setMarginEnd(Palette.dp(r.act, 6));
+            strip.addView(tab, lp);
+        }
+        hs.addView(strip);
+        return hs;
+    }
+
+    private String subjectName(String id) {
+        JSONObject s = subjectById(id);
+        if (s == null) return id;
+        return Course.text(s, "name", "ar".equals(root.lang()) ? "ar" : "en");
+    }
+
+    private JSONObject subjectById(String id) {
+        if (subject != null && id != null && id.equals(subject.optString("id", ""))) return subject;
+        JSONArray subs = root.course().subjects();
+        for (int i = 0; i < subs.length(); i++) {
+            JSONObject s = subs.optJSONObject(i);
+            if (s != null && id != null && id.equals(s.optString("id", ""))) return s;
+        }
+        return subject;
+    }
+
     @Override public View build(final NativeRoot r) {
+        r.openSubject(subjectId());
         ScrollView sc = new ScrollView(r.act);
         LinearLayout col = r.column();
         int pad = Palette.dp(r.act, 8);
         col.setPadding(pad, pad, pad, pad);
         sc.addView(col);
+
+        /* the strip first: the subjects he has open sit beside each other above the one he is reading */
+        if (!r.openSubjects.isEmpty()) col.addView(tabStrip(r));
 
         LinearLayout head = new LinearLayout(r.act);
         head.setOrientation(LinearLayout.HORIZONTAL);
