@@ -1122,6 +1122,15 @@ if (process.argv.includes('--self-test')) {
     if (retiredRows.alhayat.platforms.mac.behindProduct) {
       failures.push('a retired row was told it is behind live work');
     }
+    /* THE COMPLETENESS MARKER, both ways: a windowed generation must publish marked partial, a full one unmarked. */
+    const partial = releaseListCompleteness(false);
+    const whole = releaseListCompleteness(true);
+    if (partial.complete !== false || !/WINDOWED/.test(partial.note)) {
+      failures.push('a windowed generation did not mark its document partial: ' + JSON.stringify(partial));
+    }
+    if (whole.complete !== true || Object.prototype.hasOwnProperty.call(whole, 'stopRule') && whole.stopRule) {
+      failures.push('a full generation marked its document partial: ' + JSON.stringify(whole));
+    }
   }
 
   // 12. the build stamp: a commit named anywhere is used, and a run that cannot name one is refused
@@ -2386,6 +2395,28 @@ if (TREE_DEPTH === true && !CALLER_ASKED_FULL) {
   console.log('depth: the tree being replaced already holds a full read, so this run reads the full release list too - a regeneration does not downgrade a full read by omission');
 }
 const FULL_RELEASE_LIST = effectiveFullRead(CALLER_ASKED_FULL, TREE_DEPTH);
+
+/* A DOCUMENT THAT CANNOT SAY HOW COMPLETE IT IS WILL BE COMPARED WITH A COMPLETE ONE BY SOMEONE WHO DOES NOT KNOW
+ * THE DIFFERENCE. Measured 2026-12-24: every generation between 14:15 and 17:27 was WINDOWED - the release list is
+ * read only until a page older than the previous generation - and the document it wrote carried no sign of that.
+ * It was missing doorMaxAgeSeconds and 36 behindProduct annotations, a full generation wrote both, and four hours
+ * went into looking for a writer that was dropping fields. Nothing was dropping them: two documents were being
+ * compared as if they were the same kind of thing.
+ *
+ * So the document says which kind it is. A full read is unmarked because it needs no caveat; a windowed read says
+ * so in its own fields, with what it did not read, and every reader of the document can see it. */
+export function releaseListCompleteness(full, detail = {}) {
+  if (full) {
+    return { complete: true, note: 'this generation read the whole release list' };
+  }
+  return {
+    complete: false,
+    note: 'this generation read a WINDOWED release list: it stops paging at the first page older than the previous '
+      + 'generation, so releases outside that window were carried forward from the previous document rather than '
+      + 'read. A field absent from this document may be absent because of the window rather than because of the feed.',
+    ...(detail.stopRule ? { stopRule: detail.stopRule } : {}),
+  };
+}
 
 // The previous generation decides how much of the release list this run has to read, so it is loaded
 // before the list rather than after it. Anything published since that generation is on the pages read
@@ -5445,6 +5476,9 @@ const duplicateBody = {
 /* Parts held out of this generation, by name and reason. Printed at the end of the run so a reader can see what
    was left out without opening this file. */
 const heldParts = [];
+if (!FULL_RELEASE_LIST) {
+  console.log('release list: WINDOWED - this generation stops paging at the first page older than the previous generation, and its document says so in release_list.complete=false. A full read is what the nightly run and a dispatch with full_release_list=true take.');
+}
 async function verifiedParts() {
   const out = {};
   const apiHeaders = { accept: 'application/vnd.github+json', 'user-agent': 'datum-dl-generator' };
@@ -6580,7 +6614,11 @@ if (ASSETS_OUT) {
        the artifact; both write the same body now. */
     addAliasRows();
     attachRetiredRecord(parity, all);
-    writeFileSync(join(OUT, 'versions.json'), JSON.stringify({ generated, staleAfter, doorMaxAgeSeconds: DOOR_MAX_AGE_SECONDS, freshness, generator: GENERATOR, version_parity: parity, products: all, parts }, null, 2) + '\n');
+    writeFileSync(join(OUT, 'versions.json'), JSON.stringify({
+      generated, staleAfter, doorMaxAgeSeconds: DOOR_MAX_AGE_SECONDS,
+      release_list: releaseListCompleteness(FULL_RELEASE_LIST),
+      freshness, generator: GENERATOR, version_parity: parity, products: all, parts,
+    }, null, 2) + '\n');
 
     /* THE REFUSAL IS NOT MADE HERE ANY MORE. It was, and that made it a property of this branch: the deploy
        job regenerates the same tree with --publishes-nothing and no --edge-from-worker, which takes the
