@@ -29,19 +29,49 @@ while [ $# -gt 0 ]; do case "$1" in --repo) REPO=${2:-}; shift 2 ;; *) shift ;; 
 
 # One page per line, because three pages concatenated are not one JSON document - that mistake answered
 # COULD-NOT-RUN on the first live call, which is at least the honest ending for a reader that broke.
+# THE PAGE COUNT IS THE LISTING'S, NOT A NUMBER WRITTEN DOWN HERE. This loop used to stop at three pages of a
+# hundred and then `return 0` - so a tag that existed beyond the three-hundredth release was reported FREE, with
+# a success, which is the one shape of this defect that can publish something wrong instead of merely reporting
+# something wrong. Measured 2026-12-24 in the LUCID lane: a publisher counted releases with a twenty-page cap,
+# the repository reached 2,002, the scan hit the cap on a full page, and a release that was built and uploaded
+# never published. The fix there reads rel="last" out of the Link header and reads to it, falls back to a stated
+# backstop when the listing will not say, and ends in COULD-NOT-RUN rather than a partial count when it outruns
+# what it announced. This is that shape, and the backstop is 200 pages (20,000 releases) rather than 3.
 list_releases() {
   if [ -n "${RELEASES_LIST_CMD:-}" ]; then $RELEASES_LIST_CMD; return; fi
-  local page=1
-  while [ "$page" -le 3 ]; do
-    local body
-    body=$(curl -sS -m 30 -H "Authorization: Bearer ${GH_TOKEN:-}" \
-      "https://api.github.com/repos/$REPO/releases?per_page=100&page=$page") || return 1
-    printf '%s' "$body" | python3 -c 'import json,sys; d=json.load(sys.stdin); sys.exit(0 if isinstance(d,list) else 1)' || return 1
+  local page=1 last="" backstop=200 body hdrs
+  while [ "$page" -le "$backstop" ]; do
+    hdrs=$(mktemp) || return 1
+    body=$(curl -sS -m 30 -D "$hdrs" -H "Authorization: Bearer ${GH_TOKEN:-}" \
+      "https://api.github.com/repos/$REPO/releases?per_page=100&page=$page") || { rm -f "$hdrs"; return 1; }
+    printf '%s' "$body" | python3 -c 'import json,sys; d=json.load(sys.stdin); sys.exit(0 if isinstance(d,list) else 1)' || { rm -f "$hdrs"; return 1; }
     printf '%s' "$body" | python3 -c 'import json,sys; print(json.dumps(json.load(sys.stdin)))'
-    printf '%s' "$body" | python3 -c 'import json,sys; sys.exit(0 if len(json.load(sys.stdin))<100 else 1)' && return 0
+    if [ "$page" -eq 1 ]; then
+      last=$(python3 - "$hdrs" <<'PYLINK'
+import re, sys
+try:
+    h = open(sys.argv[1], encoding='utf-8', errors='replace').read()
+except OSError:
+    h = ''
+m = re.search(r'[?&]page=(\d+)[^>]*>;\s*rel="last"', h)
+print(m.group(1) if m else '')
+PYLINK
+)
+    fi
+    if [ -n "$last" ]; then
+      # The listing said where it ends. Read to that page and stop, and only then claim the list is complete.
+      if [ "$page" -ge "$last" ]; then rm -f "$hdrs"; return 0; fi
+    else
+      # It said nothing about its length: a short page is the end, a full one is not.
+      if ! printf '%s' "$body" | python3 -c 'import json,sys; sys.exit(0 if len(json.load(sys.stdin))>=100 else 1)'; then
+        rm -f "$hdrs"; return 0
+      fi
+    fi
+    rm -f "$hdrs"
     page=$((page+1))
   done
-  return 0
+  echo "COULD-NOT-RUN: the releases listing for $REPO had not ended after ${backstop} page(s) and never named a last page, so this is a count of part of the releases and not the list - whether $TAG is free was not measured." >&2
+  return 3
 }
 
 ref_exists() {

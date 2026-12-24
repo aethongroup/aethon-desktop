@@ -195,7 +195,7 @@ fi
 BEHIND=0; HELD=0; HELD_NAMES=""; NOTMEASURED=0; NOTAPPLICABLE=0; CHECKED=0; FORCED=0; MATCHED=0
 TOKEN=${GH_TOKEN:-${GITHUB_TOKEN:-}}
 TAGS=$(git ls-remote --tags "https://x-access-token:${TOKEN}@github.com/${REPO}.git" 2>/dev/null | sed 's#.*refs/tags/##' | grep -v '\^{}$' || true)
-[ -n "$TAGS" ] || TAGS=$(gh api "repos/$REPO/tags?per_page=100" --jq '.[].name' 2>/dev/null || true)
+[ -n "$TAGS" ] || TAGS=$(gh api --paginate "repos/$REPO/tags?per_page=100" --jq '.[].name' 2>/dev/null || true)
 [ -n "$TAGS" ] || { echo "COULD-NOT-RUN: no tags could be read from $REPO, so no published APK could be found"; exit 3; }
 
 while IFS=$'\t' read -r family site label owner reason; do
@@ -276,7 +276,7 @@ while IFS=$'\t' read -r family site label owner reason; do
     apk_url=$(read_apk_url "repos/$REPO/releases/tags/$tag")
     apk_asset=""
     if [ -z "$apk_url" ]; then
-      rel_id=$(gh api "repos/$REPO/releases?per_page=100" --jq ".[]|select(.tag_name==\"$tag\")|.id" 2>/dev/null | head -1 || true)
+      rel_id=$(gh api --paginate "repos/$REPO/releases?per_page=100" --jq ".[]|select(.tag_name==\"$tag\")|.id" 2>/dev/null | head -1 || true)
       if [ -n "$rel_id" ]; then
         apk_asset=$(read_apk_asset "repos/$REPO/releases/$rel_id")
         [ -n "$apk_asset" ] && echo "   (reading $tag as a draft release, id $rel_id, asset id $apk_asset)"
