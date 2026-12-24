@@ -1975,3 +1975,34 @@ html[data-theme="light"] .sw2,html[data-theme="light"] .opt{
 /* the bar's items are items, not buttons: no border, no lift, and the active one is the pill inside the capsule */
 .nav button,.seg button{border:0 !important;box-shadow:none !important}
 .nav button:active,.seg button:active{transform:none}
+
+/* ---------- the reference list, under the subject's lessons ----------
+   DIRECTION 2, ONE ITEM PER ROW. The section used to draw with no rules at all - there was not one
+   .ref- rule in this sheet - so every item ran together in a single paragraph and the Arabic and the
+   English sat on the same line, which is what the owner saw on 2026-12-24 and called a different
+   design. Here each item is its own row: the Arabic on its own line at reading weight, the English
+   beneath it as a second, quieter line, one hairline between rows so five hundred items read as a
+   list and not as a wall, grouped under its topic heading, the search above all of it.
+   `hidden` is set on the row itself, so nothing here may set display on .ref-item: a display rule
+   beats the attribute and the search would stop hiding anything. */
+.ref-wrap{margin-top:4px}
+.ref-q{width:100%;box-sizing:border-box;margin:0 0 16px;padding:11px 13px;font:inherit;font-size:14px;color:var(--txt);
+  background:var(--glass-2);border:1px solid var(--line-2);border-radius:var(--r-sfc);text-align:start}
+.ref-q::placeholder{color:var(--txt-55)}
+.ref-q:focus{outline:none;border-color:var(--accent-line)}
+.ref-topic{margin:0 0 20px}
+.ref-topic:last-child{margin-bottom:4px}
+.ref-topic .unit-h{margin:0 0 6px}
+.ref-item{padding:11px 0;border-top:1px solid var(--line-2)}
+.ref-topic .ref-item:first-of-type{border-top:0;padding-top:4px}
+.ref-item b{display:block;font-size:14px;line-height:1.8;font-weight:600;color:#fff;text-align:start}
+.ref-item small{display:block;font-size:12px;line-height:1.65;color:var(--txt-55);margin-top:2px;text-align:start;font-weight:400}
+.ref-item[hidden]{display:none}
+.ref-topic[hidden]{display:none}
+.ref-none{color:var(--txt-55);font-size:13px;padding:10px 0}
+@media (max-width:480px){
+  .ref-item{padding:9px 0}
+  .ref-item b{font-size:13.5px;line-height:1.75}
+  .ref-item small{font-size:11.5px;line-height:1.6}
+  .ref-q{font-size:16px} /* 16px keeps iOS from zooming the page when the field takes focus */
+}
