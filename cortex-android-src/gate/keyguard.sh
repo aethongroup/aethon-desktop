@@ -21,6 +21,12 @@ keyguard_settle() {
   else
     note "the unlock swipe is derived from the size the device reports: $swipe"
   fi
+  # A KEYGUARD WITH A CREDENTIAL ON IT CANNOT BE SWIPED AWAY. Run 51605353717 read the same dump five times
+  # ("the screen still says \"password\"") while the derived swipe was correct: the device had a credential on
+  # its lock screen. Turning the lock off is the device-state fix, and its answer is recorded.
+  local lockout
+  lockout=$(adb shell locksettings set-disabled true 2>&1 | tr -d '\r' | head -1)
+  note "locksettings set-disabled true: ${lockout:-no answer}"
   for i in 1 2 3 4 5; do
     adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
     adb shell wm dismiss-keyguard >/dev/null 2>&1 || true

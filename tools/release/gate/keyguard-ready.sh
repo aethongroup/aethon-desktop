@@ -93,6 +93,14 @@ if [ -z "$SWIPE" ]; then
 fi
 say "the swipe is derived from the size the device reports: $SWIPE"
 
+# A KEYGUARD WITH A CREDENTIAL ON IT CANNOT BE SWIPED AWAY. Measured 2026-12-24 on the CORTEX device gate
+# (run 51605353717): five attempts each read the same dump, "the screen still says \"password\" (31 node(s)
+# read)", while the swipe itself was correct. Turning the lock off is the device-state fix; whether it
+# answered is recorded, because a device that will not let us change it is a fact about the run.
+LOCKOUT=$(adb shell locksettings set-disabled true 2>&1 | tr -d '\r' | head -1)
+say "locksettings set-disabled true: ${LOCKOUT:-no answer}"
+echo "locksettings set-disabled true: ${LOCKOUT:-no answer}" >> "$STATE"
+
 ready=0
 for i in $(seq 1 "$ATTEMPTS"); do
   adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
@@ -108,7 +116,11 @@ for i in $(seq 1 "$ATTEMPTS"); do
     say "attempt $i: uiautomator wrote no dump, so whether the keyguard is up was not measured"
     continue
   fi
-  if grep -qiE 'swipe up to unlock|slide up to unlock|enter pin|enter pattern|draw pattern|try again' "$DUMP" 2>/dev/null; then
+  if grep -qiE 'type (your )?password|enter (your )?password|enter pin|enter pattern|draw pattern' "$DUMP" 2>/dev/null; then
+    say "attempt $i: the lock screen is asking for a credential, which a swipe cannot clear - the device needs its lock turned off, not another swipe"
+    continue
+  fi
+  if grep -qiE 'swipe up to unlock|slide up to unlock|try again' "$DUMP" 2>/dev/null; then
     if [ "$ready" = "1" ]; then
       say "attempt $i: the keyguard came back after it had been dismissed - this is a re-lock, not a failed swipe"
     fi

@@ -194,6 +194,9 @@ device_ready() {
   . "$(dirname "${BASH_SOURCE[0]}")/kg-swipe.sh"
   swipe=$(adb shell wm size 2>/dev/null | tr -d '\r' | kg_swipe_from_size) || swipe=""
   [ -n "$swipe" ] && note "the unlock swipe is derived from the size the device reports: $swipe"
+  local lockout
+  lockout=$(adb shell locksettings set-disabled true 2>&1 | tr -d '\r' | head -1)
+  note "locksettings set-disabled true: ${lockout:-no answer}"
   for i in 1 2 3 4 5; do
     adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
     adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
