@@ -91,7 +91,12 @@ function literalCacheNames(file) {
   let m;
   while ((m = decl.exec(src))) {
     const rest = src.slice(m.index + m[0].length - 6, m.index + m[0].length + 42);
-    if (!/\+\s*ver\s*\+/.test(rest)) bad.push(rest.slice(0, 44));
+    // ANY identifier, not the name `ver`. The builder names the variable in each place it writes the
+    // worker, and on 2026-12-24 run 51514766090 went red because one of those places calls it `swVer`
+    // while this matcher only knew `ver`: the name tracked the build exactly as intended and the guard
+    // said it did not. The question is whether the literal is CONCATENATED with something, not what that
+    // something is called - so a bare 'app-v1' still fails and 'app-' + anything passes.
+    if (!/\+\s*[A-Za-z_$][\w$]*\s*\+/.test(rest)) bad.push(rest.slice(0, 44));
   }
   return bad;
 }
