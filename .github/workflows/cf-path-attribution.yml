@@ -29,6 +29,11 @@ on:
         required: false
         default: ''
         type: string
+      path:
+        description: 'one path to read on its own, with the client IPs that asked for it (needs host=)'
+        required: false
+        default: ''
+        type: string
 permissions:
   contents: read
 jobs:
@@ -137,6 +142,7 @@ jobs:
           ACCOUNT_B: ${{ secrets.CF_ACCOUNT_ID }}
           DAY: ${{ inputs.day }}
           HOST: ${{ inputs.host }}
+          ONLYPATH: ${{ inputs.path }}
         run: |
           set -uo pipefail
           CF_API_TOKEN="${CF_API_TOKEN:-${TOKEN_B:-}}"
@@ -145,7 +151,7 @@ jobs:
           FROM="${DAY}T00:00:00Z"; TO="${DAY}T23:59:59Z"
           echo "reading the shape of $HOST on $DAY"
           cat > /tmp/hq.json <<JSON
-          {"query":"query { viewer { accounts(filter:{accountTag:\"${ACCOUNT}\"}) { httpRequestsAdaptiveGroups(limit:10000, filter:{datetime_geq:\"${FROM}\", datetime_leq:\"${TO}\", clientRequestHTTPHost:\"${HOST}\"}, orderBy:[count_DESC]) { count dimensions { datetimeHour userAgent clientRequestPath edgeResponseStatus clientIP } } } } }"}
+          {"query":"query { viewer { accounts(filter:{accountTag:\"${ACCOUNT}\"}) { httpRequestsAdaptiveGroups(limit:10000, filter:{datetime_geq:\"${FROM}\", datetime_leq:\"${TO}\", clientRequestHTTPHost:\"${HOST}\"${ONLYPATH:+, clientRequestPath: \"${ONLYPATH}\"}}, orderBy:[count_DESC]) { count dimensions { datetimeHour userAgent clientRequestPath edgeResponseStatus clientIP } } } } }"}
           JSON
           CODE=$(curl -sS -o /tmp/hout.json -w '%{http_code}' --max-time 90 \
             -H "Authorization: Bearer ${CF_API_TOKEN}" -H 'content-type: application/json' \
