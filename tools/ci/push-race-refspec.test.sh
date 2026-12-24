@@ -187,6 +187,11 @@ control
 
 if [ "$fail" -ne 0 ]; then
   echo "push-race-refspec: $fail case(s) failed, $pass passed"
+  # THE EVIDENCE TRAVELS WITH THE FAILURE. On 2026-12-24 three of four runs failed inside a forty-second
+  # window and twenty-nine runs since have passed, and nothing recorded what was different about those
+  # forty seconds - so the next occurrence has to carry its own context rather than being re-described
+  # from memory. Nothing here decides anything; it is the scene, printed only when a case already failed.
+  echo "push-race-refspec: when this failed - $(date -u +%Y-%m-%dT%H:%M:%SZ), load $(cut -d' ' -f1-3 /proc/loadavg 2>/dev/null || echo '?'), git $(git --version 2>/dev/null | awk '{print $3}'), work dir $WORK"
   exit 1
 fi
 echo "PASS push-race-refspec: $pass case(s) - a refused push is recovered by fetching the branch it pushes, in both refspec forms"
