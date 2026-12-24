@@ -60,6 +60,16 @@ on:
       - 'tools/release/publish-web-release.mjs'
       - 'tools/release/refuse-backwards-deploy.mjs'
       - 'tools/release/stamp-build.mjs'
+      # The hand list above was the same mistake the comment on this filter already names: it named
+      # fifteen tools/release files and missed the rest, so a change to the gate's own tooling (the i18n
+      # key-parity gate and its debt record, for one) landed without running the gate it changed, and
+      # nobody would have seen it until a release. Directories instead of names: a check that changes
+      # runs, and a new check is covered the day it is added rather than the day someone remembers it.
+      - 'tools/release/**'
+      - 'tools/i18n/**'
+      - 'tools/*.py'
+      - 'tests/**'
+      - '.github/workflows/lucid-web-deploy.yml'
       - 'tools/release/version-has-release.sh'
       - 'tools/site-gate.py'
       - '.github/workflows/lucid-web-deploy.yml'
@@ -562,17 +572,34 @@ jobs:
 
       - name: What this deploy is supposed to change
         env:
-          EXPECT_ABSENT: ${{ inputs.expect_absent || 'none' }}
-          EXPECT_PRESENT: ${{ inputs.expect_present || 'none' }}
+          EXPECT_ABSENT: ${{ inputs.expect_absent }}
+          EXPECT_PRESENT: ${{ inputs.expect_present }}
+          EVENT_NAME: ${{ github.event_name }}
         run: |
           set -e
           GOT=$(python3 tools/release/build-id.py lucid lucid-web/sw.js)
           test "$GOT" = "$BUILD" || { echo "FAIL: the tree stamps $GOT and this deploy is $BUILD"; exit 1; }
           echo "deploying build $BUILD"
-          test -n "$EXPECT_ABSENT" && test -n "$EXPECT_PRESENT" || { echo "FAIL: expect_absent and expect_present are both required (pass none to say a deploy adds or removes nothing in index.html)"; exit 1; }
-          if [ "$EXPECT_ABSENT" = none ]; then echo "NOT CHECKED: expect_absent declared none, the tree is not asked to have removed anything from index.html"
+          # AN OMITTED EXPECTATION IS A CHOICE OR A REFUSAL, NEVER A SILENCE. Until 2026-12-24 both
+          # inputs fell back to the literal none, so a caller who passed nothing got the same green as a
+          # caller who stated none on purpose, and the run said NOT CHECKED without saying why. A dispatch
+          # must state both now, because a person who dispatches is asserting something. A push cannot
+          # state one - nobody is present - so it records that as its own fact rather than borrowing the
+          # word none, which belongs to a caller who meant it.
+          if [ -z "$EXPECT_ABSENT" ] || [ -z "$EXPECT_PRESENT" ]; then
+            if [ "$EVENT_NAME" = workflow_dispatch ]; then
+              echo "FAIL: this deploy was dispatched and did not state what it changes - pass a string for expect_present and expect_absent, or none to say it adds and removes nothing in index.html"; exit 1
+            fi
+            EXPECT_ABSENT=none; EXPECT_PRESENT=none
+            STATED="no - this deploy was started by a push, so no caller stated an expectation, and the per-file comparison is the only proof of what changed"
+          else
+            STATED="yes - the caller stated both"
+          fi
+          echo "EXPECT_STATED=$STATED" >> "$GITHUB_ENV"
+          printf 'expectations: present=%s absent=%s | stated by a caller: %s\n' "$EXPECT_PRESENT" "$EXPECT_ABSENT" "$STATED" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$EXPECT_ABSENT" = none ]; then echo "NOT CHECKED: expect_absent is none, the tree is not asked to have removed anything from index.html (stated by a caller: $EXPECT_STATED)"
           else ! grep -qF -- "$EXPECT_ABSENT" lucid-web/index.html || { echo "FAIL: the tree still carries '$EXPECT_ABSENT', so there is nothing to remove"; exit 1; }; fi
-          if [ "$EXPECT_PRESENT" = none ]; then echo "NOT CHECKED: expect_present declared none, the tree is not asked to carry anything new in index.html"
+          if [ "$EXPECT_PRESENT" = none ]; then echo "NOT CHECKED: expect_present is none, the tree is not asked to carry anything new in index.html (stated by a caller: $EXPECT_STATED)"
           else grep -qF -- "$EXPECT_PRESENT" lucid-web/index.html || { echo "FAIL: the tree does not carry '$EXPECT_PRESENT', so the change is not there to ship"; exit 1; }; fi
 
       - name: A published build carries the version this site would serve
