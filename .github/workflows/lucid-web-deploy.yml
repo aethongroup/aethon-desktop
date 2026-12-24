@@ -575,15 +575,17 @@ jobs:
           if [ "$EXPECT_PRESENT" = none ]; then echo "NOT CHECKED: expect_present declared none, the tree is not asked to carry anything new in index.html"
           else grep -qF -- "$EXPECT_PRESENT" lucid-web/index.html || { echo "FAIL: the tree does not carry '$EXPECT_PRESENT', so the change is not there to ship"; exit 1; }; fi
 
-      - name: Whether a build already carries this version, said out loud and not used as a gate
-        # This was a gate until 13 Dec 2026, and it is the second half of the ordering that deadlocked 1.10.32:
-        # with the chain running deploy, then payload, then APK, the site is always ahead of the build for the
-        # few minutes between the deploy and the release, and a gate here would refuse every deploy in that
-        # window. The first half is in the step above; the reasoning is written there.
-        # It stays as a measurement because the log should say whether the label is ahead of a build, and a
-        # person reading a deploy should not have to go and ask. It does not decide anything.
-        # What protects a user from a label with nothing behind it is the feed: it keeps serving the previous
-        # APK until the new release exists, so nobody is promised a build they cannot download.
+      - name: A published build carries the version this site would serve
+        # A GATE AGAIN, and this time it is not the deadlock it was on 13 Dec 2026. The old ordering ran deploy,
+        # then payload, then APK, so the site was always a few minutes ahead of the build and a gate here
+        # refused every deploy in that window. The ordering is now the other way round: the payload is packed
+        # from this tree, the build publishes a release, and only then is the site allowed to serve the number.
+        # A site that advertises a version nobody can download is a claim the person cannot act on, and the
+        # feed holding the previous APK does not fix that - the page itself says "1.10.x" where no 1.10.x
+        # exists to install.
+        #
+        # Endings: 0 a published release carries this version; 1 nothing published carries it; 3 could not
+        # read, which is not a pass either - a check that cannot run must not wave a deploy through.
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -593,7 +595,20 @@ jobs:
           OUT=$(bash tools/release/deploy-version-has-release.sh lucid-web --repo "$REPO" 2>&1); RC=$?
           set -e
           printf '%s\n' "$OUT"
-          echo "informational: exit $RC (0 build exists, 1 nothing published yet, 3 could not measure). This does not gate the deploy - the chain is deploy, then payload, then APK, and the feed holds the previous APK until the new release exists."
+          case "$RC" in
+            0) echo "GATE: a published release carries the version this tree would serve";;
+            1) echo "FAIL: no published release carries the version this site would serve. A site that advertises a number nobody can download is a claim the person cannot act on: pack the payload, build it, publish it, then deploy."; exit 1;;
+            3) # Two things answer 3: the script could not measure, or it named the version-ahead case in its own
+               # words before it was changed to answer 1. Both refuse - a could-not-run is not a pass - and the
+               # message says which one it was.
+               case "$OUT" in
+                 *"no release exists for it"*|*"exists as a draft"*)
+                   echo "FAIL: the version this site would serve has no published build behind it ($OUT). Pack the payload, build it, publish it, then deploy."; exit 1;;
+                 *)
+                   echo "COULD NOT MEASURE: whether a published build carries this version ($OUT), so nothing is deployed on a guess"; exit 3;;
+               esac;;
+            *) echo "FAIL: the version/release check answered $RC, which is neither 'a build exists' nor 'could not measure': $OUT"; exit 1;;
+          esac
 
       - name: What the site served before this deploy, so the read-back can name what changed
         if: env.ALREADY_COVERED != '1' && env.PREVIEW != '1'
