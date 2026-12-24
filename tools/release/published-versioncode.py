@@ -31,7 +31,18 @@ import os
 import re
 import subprocess
 import sys
+import time
 import urllib.request
+
+# THE WALL IS A MEASUREMENT, NOT A MAGIC PAGE NUMBER. Measured 2026-12-24: this repo passed 2000 releases and
+# the guard's old ceiling of 20 pages became a wall every build hit, refusing correctly and uselessly. The
+# listing now runs to a wall-clock deadline with a page ceiling only as a backstop against a loop that never
+# ends, and when it stops early it says how far it got and how much was left, so the sentence is a measurement
+# rather than a shrug. It never falls back to the recorded floor: a fallback that only fires when the read
+# fails is the floor wearing a disguise, and the floor is the thing this guard exists to stop trusting.
+PAGE_DEADLINE_SECONDS = 90
+PAGE_CEILING = 60
+PER_PAGE = 100
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CHECKER = os.path.join(os.path.dirname(HERE), "check-versioncode.py")
@@ -64,8 +75,11 @@ def published(repo, family, token=None):
         raise RuntimeError("no GH_TOKEN or GITHUB_TOKEN in the environment, so the releases cannot be read")
     out = []
     page = 1
+    read = 0
+    total = None
+    started = time.monotonic()
     while True:
-        url = "https://api.github.com/repos/%s/releases?per_page=100&page=%d" % (repo, page)
+        url = "https://api.github.com/repos/%s/releases?per_page=%d&page=%d" % (repo, PER_PAGE, page)
         req = urllib.request.Request(url, headers={
             "Authorization": "Bearer " + token,
             "Accept": "application/vnd.github+json",
@@ -73,22 +87,47 @@ def published(repo, family, token=None):
         })
         try:
             with urllib.request.urlopen(req, timeout=30) as r:
-                rows = json.loads(r.read().decode("utf-8"))
+                body = r.read().decode("utf-8")
+                link = r.headers.get("Link") or ""
+                rows = json.loads(body)
         except Exception as e:  # noqa: BLE001 - every failure here is the instrument, not the product
-            raise RuntimeError("the releases API answered nothing usable on page %d: %s" % (page, e))
+            raise RuntimeError("the releases API answered nothing usable on page %d after %d release(s) were "
+                               "read: %s" % (page, read, e))
+        # How many releases this repo has, from the pagination itself rather than a second call: the last
+        # page number times the page size, minus what the last page does not fill.
+        m = re.search(r'[?&]page=(\d+)>;\s*rel="last"', link)
+        if m:
+            total = (int(m.group(1)) - 1) * PER_PAGE + min(len(rows), PER_PAGE) if len(rows) < PER_PAGE else int(m.group(1)) * PER_PAGE
         if not rows:
+            total = read
             break
+        read += len(rows)
         for rel in rows:
             if rel.get("draft"):
                 continue
             v = version_from_tag(rel.get("tag_name") or "", family)
             if v:
                 out.append((v, rel.get("tag_name")))
-        if len(rows) < 100:
+        if len(rows) < PER_PAGE:
+            total = read
             break
         page += 1
-        if page > 20:
-            raise RuntimeError("more than 2000 releases listed; refusing to page further rather than guess")
+        elapsed = time.monotonic() - started
+        if elapsed > PAGE_DEADLINE_SECONDS:
+            left = "an unknown number" if total is None else str(max(0, total - read))
+            raise RuntimeError("the listing was stopped by the %d s deadline after %d release(s) were read, "
+                               "with %s still unread, so the highest published versionCode is not established"
+                               % (PAGE_DEADLINE_SECONDS, read, left))
+        if page > PAGE_CEILING:
+            left = "an unknown number" if total is None else str(max(0, total - read))
+            raise RuntimeError("the listing was stopped at the hard ceiling of %d pages (%d releases) after %d "
+                               "release(s) were read, with %s still unread, so the highest published "
+                               "versionCode is not established" % (PAGE_CEILING, PAGE_CEILING * PER_PAGE, read, left))
+    if total is not None:
+        print("note: this repo lists %d release(s); %d were read and %d belong to %s"
+              % (total, read, len(out), family))
+    else:
+        print("note: %d release(s) were read; the repo's total count could not be read" % read)
     return out
 
 
