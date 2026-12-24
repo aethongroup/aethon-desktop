@@ -46,8 +46,14 @@ cat > "$TMP/feed.json" <<'JSON'
   "web":{"version":"1.0.155"}}}}}
 JSON
 
+# AND IT NAMES THE REF, BECAUSE PLANTING ONE COVERED ONLY HALF THE WAY THIS COULD BE DEFEATED. Measured
+# 2026-12-24: on a tree whose commit has not been pushed, the planted ref answered the stamper's local question
+# and the stamper then asked the remote, which answered "not our ref" - a definitive no, correctly, about a
+# commit that really is not there - and the deploy stopped one step before the label this fixture is about.
+# STAMP_BUILD_PROOF_REF is the guard's one named way to be told, so the fixture uses it and the remote is never
+# asked. A fixture that only passes after a push is not a fixture, and every lane is unpushed when it runs one.
 run() { # <feed file> -> sets out and rc, stopping at the deploy step
-  out=$(cd "$ROOT" && PRISM_FEED_FILE="$1" PRISM_STOP_AT_DEPLOY=1 bash "$DEPLOY" 2>&1)
+  out=$(cd "$ROOT" && PRISM_FEED_FILE="$1" PRISM_STOP_AT_DEPLOY=1 STAMP_BUILD_PROOF_REF="$PROOF_REF" bash "$DEPLOY" 2>&1)
   rc=$?
 }
 
