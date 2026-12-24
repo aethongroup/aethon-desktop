@@ -41,6 +41,12 @@ SKIP_DIRS = {".git", "node_modules", "dist", "build", ".next", "__pycache__"}
 # the difference between reading a tree and reading its assets.
 SOURCE_SUFFIXES = {".sh", ".bash", ".zsh", ".py", ".mjs", ".cjs", ".js", ".ts", ".json", ".yml", ".yaml",
                    ".toml", ".mk", ".rb", ".pl", ".txt", ".md"}
+# A RECORD IS NOT A CALL, AND NEITHER IS A SENTENCE. fixture-coverage.json lists every fixture it has a record
+# for, fixture-red-proof.json names the gate file each case belongs to, and PUBLISH-GATE.md explains itself in
+# prose - all three name fixtures and none of them runs one. Counting them was the second half of the same
+# defect as counting comments: six correct declarations reported as contradicted on the first real run. What is
+# left is what can actually start a process: a shell, python, node or workflow file.
+RECORDS = {".json", ".md", ".markdown", ".txt", ".csv", ".yml.orig"}
 NOT_SOURCE = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico", ".pdf", ".zip", ".gz", ".tgz", ".mp4", ".mp3",
               ".wav", ".woff", ".woff2", ".ttf", ".otf", ".so", ".a", ".o", ".jar", ".apk", ".class", ".map"}
 
@@ -49,6 +55,12 @@ def die(code, message):
     print("COULD-NOT-RUN: " + message)
     sys.exit(code)
 
+
+COMMENT_PREFIXES = ('#', '//', '*', '<!--', '--', 'REM ', ';')
+
+def is_comment(line):
+    """True when the line is a comment in any of the spellings this fleet writes, indented or not."""
+    return line.lstrip().startswith(COMMENT_PREFIXES)
 
 def tracked_files(root):
     """The files under judgement. git knows which ones are tracked; a plain directory is read as a tree."""
@@ -131,9 +143,19 @@ def main():
             continue
         if os.path.splitext(f)[1].lower() in NOT_SOURCE:
             continue
+        if os.path.splitext(f)[1].lower() in RECORDS:
+            continue
         body = read_text(os.path.join(root, f))
         if not body or pattern is None:
             continue
+        # A COMMENT IS NOT A CALL. tools/release/door-read.sh says "tools/release/door-read.test.sh proves each"
+        # in its header, gate-allowance.sh names its test the same way, and this counted both as invocations - so
+        # six correct run-by-hand declarations were reported as contradicted on the first real run (2026-12-24,
+        # CI run 51519602370). A scanner that reads prose as a call is the same defect as a gate that reads a step
+        # name as evidence: the words are about the thing, not the thing. Only executable positions count now -
+        # a bash or node line, a workflow step, a rule-table entry - and every comment marker this fleet writes is
+        # stripped before the match.
+        body = '\n'.join(ln for ln in body.split('\n') if not is_comment(ln))
         # ONE REGEX FOR THE WHOLE TREE. Matching every basename against every file was the whole cost of this
         # check: on a 172M tree it took 65 seconds, and a rule that costs a minute is a rule somebody deletes.
         for m in pattern.finditer(body):
