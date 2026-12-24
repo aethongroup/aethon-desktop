@@ -1,4 +1,10 @@
 const { ghJson } = await import('./gh-budget.mjs');
+/* THE DOOR IS READ THROUGH ONE PLACE THAT GIVES A TRANSIENT FAILURE A SECOND CHANCE.
+   A 504 at the edge is not a verdict about the route: measured 2026-12-24, the same paths answered
+   cleanly at 8-way concurrency and one in five was canceled at 40-way. The counters this returns are
+   printed at the end, because 'retried then answered' is the number that says whether the door is
+   occasionally unlucky or actually sick. */
+const { doorFetch, summary } = await import('./door-retry.mjs');
 // served-bytes.mjs - what a route actually sends, compared to the asset the release list names.
 // A 302 to the right asset with the wrong body behind it passes every check that only reads headers.
 // Usage: node served-bytes.mjs [base] [--hash] [--only product]
@@ -10,7 +16,7 @@ const { default: fs } = await import('node:fs');
 // The edge's own table on 2026-12-22 could not name 79% of the requests it served. This reads the feed and
 // then every served row, so it names itself: an unattributable request is a request nobody can fix.
 const UA = 'aethon-dl-served-bytes/1 (+https://github.com/aethongroup/aethon-desktop)';
-const feed = await (await fetch(`${BASE}/versions.json`, { cache: 'no-store', headers: { 'user-agent': UA } })).json();
+const feed = await (await doorFetch(`${BASE}/versions.json`, { cache: 'no-store', headers: { 'user-agent': UA } })).json();
 /* The version route is the Worker's, not the static site's. Asking the Pages host for /version/<p>/<os>
    answers the site's 404 page, and because the site's header rules label /version/* as JSON, that page
    arrives as HTML under application/json - which I first reported as a router defect. The router answers
@@ -113,13 +119,13 @@ for (const [p, v] of Object.entries(feed.products)) {
     let head, served = null, sha = null, err = null;
     try {
       if (HASH) {
-        head = await fetch(url, { redirect: 'follow', cache: 'no-store', headers: { 'user-agent': UA } });
+        head = await doorFetch(url, { redirect: 'follow', cache: 'no-store', headers: { 'user-agent': UA } });
       } else {
-        head = await fetch(url, { redirect: 'follow', cache: 'no-store', method: 'HEAD', headers: { 'user-agent': UA } });
+        head = await doorFetch(url, { redirect: 'follow', cache: 'no-store', method: 'HEAD', headers: { 'user-agent': UA } });
       }
       served = Number(head.headers.get('content-length'));
       if (!served) {
-        const r = await fetch(url, { redirect: 'follow', cache: 'no-store', headers: { 'user-agent': UA, range: 'bytes=0-0' } });
+        const r = await doorFetch(url, { redirect: 'follow', cache: 'no-store', headers: { 'user-agent': UA, range: 'bytes=0-0' } });
         const cr = r.headers.get('content-range');
         served = cr ? Number(cr.split('/')[1]) : Number(r.headers.get('content-length'));
         try { await r.arrayBuffer(); } catch {}
@@ -175,4 +181,8 @@ if (missing.length) {
   console.log(`\nMISSING ROWS: ${missing.length} platform(s) whose newest release carries an installer the feed does not offer:`);
   for (const m of missing) console.log('  ' + m);
 }
+/* Both numbers, on every run: first-try reads and reads that only answered after a retry. A retry that
+   never fires is not evidence the door is healthy, and a retry that fires constantly is evidence it is
+   not - which is why the count is printed rather than swallowed. */
+console.log('\n' + summary());
 process.exit(bad || missing.length || withheldDefects.length ? 1 : 0);
