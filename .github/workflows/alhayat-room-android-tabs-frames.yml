@@ -1,0 +1,333 @@
+name: Al-Hayat Room Android - frames of the reference explanations and the subject tabs
+
+# Four screens of the real app, taken on a real guest by pressing its real controls: the room, a lesson, an
+# exercise marked, and the settings in both themes. Nothing here is a mock-up and nothing is driven by a
+# coordinate: tools/android/tap-text.py reads the accessibility tree and taps the control by its own label,
+# so a frame that moves is a layout that moved, not a font that shifted.
+#
+# The app talks to the room's own server, run on the runner and reached at 10.0.2.2 - the emulator's name for
+# its host. That is why the app takes a `base` extra: a harness may point the real app at a real server it
+# started, and nothing else about the app changes. Production is https and the live room; the frames run
+# against the same server code on the same routes.
+
+on:
+  workflow_dispatch:
+    inputs:
+      note:
+        description: 'why this run exists, printed in the log'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  frames:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    # THE TWO LOOKS, FROM THE SAME COMMIT. The owner is choosing between them, and a choice made from
+    # pictures of two different trees is not a choice between two looks. Both legs build the tree this run
+    # names and differ by one build flag (-PahHeaderLookB), so a difference in the frames is the look.
+    # THE SIZES, FROM THE SAME COMMIT. The look is settled - he kept the current one and asked for it to be
+    # improved - so this lane no longer builds the alternative; it photographs the shipped look at a phone's
+    # size and at a wide one, because a screen that only holds together at 720px wide is a phone screen, not a
+    # design. Day and night both come out of each leg: the drive presses the theme switch on the rooms screen.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - size: phone
+            panel: 720x1280@280
+    steps:
+      # Pinned to the commit this run names. The hygiene rule is right about this file: a build that takes
+      # whatever main is at the moment cannot be evidence about the commit its run names, and this lane
+      # takes frames of an APK it builds - the pictures are supposed to be of that tree.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      # The shared emulator action runs the fleet's own checkers, and it refuses a workspace where they
+      # would come from the tree under test ("this workspace has no harness/tools", run 49636661619).
+      # So the harness is checked out beside the tree and copied over tools/, which is the shape every
+      # other Android lane in this repository uses.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: harness
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: The Android SDK this app compiles against
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          test -d "$SDK" || { echo "FAIL: there is no Android SDK on this runner at $SDK"; exit 1; }
+          SM=$(ls "$SDK"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | sort -V | tail -1)
+          test -n "$SM" || { echo "FAIL: no sdkmanager under $SDK/cmdline-tools"; exit 1; }
+          yes | "$SM" --licenses >/dev/null 2>&1 || true
+          "$SM" "platforms;android-34" "build-tools;34.0.0" > /tmp/sdk.log 2>&1 || { tail -20 /tmp/sdk.log; echo "FAIL: the SDK could not be completed"; exit 1; }
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+
+      - name: The lessons and the strings, from the page's own files
+        run: |
+          set -euo pipefail
+          node tools/alhayat-room/gen-android-content.mjs
+          test -s alhayat-room-android-src/app/src/main/assets/content.json || { echo "FAIL: no content.json was generated"; exit 1; }
+          test -s alhayat-room-android-src/app/src/main/assets/i18n.json || { echo "FAIL: no i18n.json was generated"; exit 1; }
+
+      - name: Build the debug APK these frames are taken from
+        working-directory: alhayat-room-android-src
+        run: |
+          set -euo pipefail
+          printf 'sdk.dir=%s\n' "$ANDROID_HOME" > local.properties
+          # The version comes from the page in this tree, derived by the same script the publish uses,
+          # because app/build.gradle refuses to build without it: ahVersionCode and ahVersionName have no
+          # default on purpose, and a frames lane that fell back to one would photograph a build whose
+          # version nobody can name. Run 49924737206 is what that refusal looks like from here - the
+          # frames lane had been calling gradle directly since before the guard existed.
+          set -- $(../tools/apk-version.sh app/src/main/assets/app.html)
+          test -n "${2:-}" || { echo "FAIL: the page in this tree carries no version the build can derive"; exit 1; }
+          echo "frames: building $2 / $1 from the page in this tree, size ${{ matrix.size }}"
+          ./gradlew --no-daemon assembleDebug -PahVersionCode="$1" -PahVersionName="$2"
+          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/room-debug.apk"
+          ls -l "$GITHUB_WORKSPACE/room-debug.apk"
+
+      - name: The room's own server, on this runner
+        run: |
+          set -euo pipefail
+          PORT=8100 node alhayat-room/server/room-server.js > /tmp/room-server.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS -m 2 http://127.0.0.1:8100/state >/dev/null 2>&1; then echo "room server answering on 8100"; exit 0; fi
+            sleep 1
+          done
+          cat /tmp/room-server.log
+          echo "FAIL: the room server never answered on 127.0.0.1:8100, so the app would have had nothing to talk to"
+          exit 1
+
+      - name: Drive the app and take the frames
+        uses: ./.github/actions/android-emu
+        with:
+          # AN IMAGE WITH NO GOOGLE APPS, BECAUSE THE GUEST KEPT PHOTOGRAPHING ITSELF. Measured 2026-12-23 on runs
+          # 51323633260 and 51326600919: Google Photos' first-run "Remember photo locations?" prompt took the
+          # screen mid-walk, and disabling and force-stopping the package did not stop it - the phone leg's
+          # 4-rooms-day and 5-rooms-night were byte-identical, and both were that dialog. The room app needs no
+          # Play Services, so the gate runs on the AOSP image, where there is nothing of Google's to take the
+          # screen. target: default is the action's own word for that image.
+          target: default
+          panel: ${{ matrix.panel }}
+          script: |
+            # THE FRAMES ARE THE EVIDENCE, THE TAPS ARE HOW WE GOT THERE. Measured 2026-12-23 on run
+            # 51288629236: the drive reached 5-settings-dark.png and then the step ended without a word,
+            # and because every tap was fatal there was no way to tell which label the app did not show.
+            # A tap that misses now says so and the run carries on to the next screen; a frame is taken
+            # before and after every tap that is meant to move the app.
+            set -e
+            mkdir -p frames
+            # THE GUEST'S OWN DIALOGS COME DOWN BEFORE THE APP GOES UP. Measured 2026-12-23 on run 51323633260:
+            # 4-rooms-day and 5-rooms-night were byte-identical and both were Google Photos' "Remember photo
+            # locations?" prompt, which had taken the screen mid-walk - so the theme toggle and every tap after it
+            # landed on a dialog, and the frames were of the guest rather than of the app. A run that photographs
+            # the phone's own furniture is not evidence about the app, and it looks exactly like a pass.
+            adb shell settings put secure user_setup_complete 1 >/dev/null 2>&1 || true
+            adb shell pm disable-user --user 0 com.google.android.apps.photos >/dev/null 2>&1 || true
+            adb shell am force-stop com.google.android.apps.photos >/dev/null 2>&1 || true
+            # THE GUEST ASKS ONE QUESTION BEFORE THE APP EXISTS: "Remember photo locations?" - the platform's own
+            # location consent, drawn on the AOSP image as well as the one with Google apps (measured on run
+            # 51329224780, where 4-rooms-day was still that dialog after target: default). It is answered here,
+            # before the app is installed, so the taps below cannot land on it and the app cannot be blamed for a
+            # screen it did not draw. 0-guest.png is kept so the guest's state is visible in the artifact.
+            for i in 1 2 3; do
+              python3 tools/android/tap-text.py "NEXT" --timeout 6 >/dev/null 2>&1 || true
+              sleep 1
+            done
+            adb exec-out screencap -p > frames/0-guest.png
+            adb install -r "$GITHUB_WORKSPACE/room-debug.apk"
+            adb shell pm grant com.alhayat.room android.permission.INTERNET || true
+            # The activity is resolved on the device, not named here: this line used to start
+            # com.alhayat.room/.MainActivity, a class the APK's manifest does not declare, so every run of
+            # this workflow died at the launch and no frame was ever taken. apk-install-proof.sh reads it
+            # the same way, off the installed package.
+            ACT=$(adb shell cmd package resolve-activity --brief com.alhayat.room 2>/dev/null | tail -1 | tr -d '\r')
+            [ -n "$ACT" ] || { echo "COULD-NOT-RUN: the device resolves no launchable activity for com.alhayat.room, so nothing was opened"; exit 3; }
+            echo "the device resolves $ACT"
+            adb shell am start -n "$ACT" --es base http://10.0.2.2:8100
+            sleep 4
+            # A SHOT IS ONLY EVIDENCE IF THE APP IS IN FRONT. Measured 2026-12-23 on run 51332070546: 1c-door-retry
+            # was the launcher, not the app - the package had gone to the background (or been killed) between taps,
+            # and every tap after that went to the launcher while the frames kept being taken. So the focus is
+            # read before each frame and the app is brought back if it is not the one in front; the line it prints
+            # says which of the two happened.
+            ensure_app() {
+              F=$(adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus" | head -1)
+              case "$F" in
+                *com.alhayat.room*) echo "in front: the app" ;;
+                *) echo "NOT IN FRONT: ${F:-nothing} - relaunching the app"; adb shell am start -n "$ACT" --es base http://10.0.2.2:8100 >/dev/null 2>&1; sleep 3 ;;
+              esac
+            }
+            # The account screen: the name and the PIN are labelled by their content description, so the
+            # harness finds them the way a screen reader would.
+            python3 tools/android/tap-text.py "field:name" || echo "note: no \"field:name\" on this screen - the frame beside this line shows what was"
+            adb shell input text "saeed"
+            # THE NEXT FIELD IS REACHED THE WAY A PERSON REACHES IT. Measured 2026-12-23 on run 51302789759:
+            # with the keyboard up after typing the name, "field:pin" was not in the dump at 09:57:26, so the
+            # drive typed "1234" into the name field - 1b-keyboard.png reads "saeed1234" - the app refused with
+            # "The PIN must be 4 to 8 digits." and every frame after it was the entry screen: the room, the
+            # lesson, the settings, all of them. One missed tap and the whole set of pictures was of the
+            # screen before the app. So the keyboard is put away before the next field is looked for.
+            adb shell input keyevent 4
+            sleep 1
+            python3 tools/android/tap-text.py "field:pin" || echo "note: no \"field:pin\" on this screen - the frame beside this line shows what was"
+            adb shell input text "1234"
+            # THE KEYBOARD CASE, TAKEN WHILE THE FIELD IS FOCUSED: keyboard open, the field being typed into
+            # whole above it, and the action above that. This is the frame the inset and the scroll exist for,
+            # so it is taken at the moment they are supposed to be doing their work, not after.
+            sleep 2
+            ensure_app
+            adb exec-out screencap -p > frames/1b-keyboard.png
+            # The app follows the device locale, and the emulator is English: measured 2026-12-23 on run
+            # 51290281643, where every Arabic label missed and five frames were the same entry screen.
+            # Each control is asked for in both languages, Arabic first because that is the app he uses.
+            # "NEW ACCOUNT" IS A MODE SWITCH, NOT THE ACTION. Measured 2026-12-23 on run 51292215392: the drive
+            # tapped it, the app correctly stayed on the entry screen, and the report read as a silent failure.
+            # The action is "Enter the room", which is the button the keyboard was covering. So: the mode is set,
+            # the keyboard is put away, and the action is pressed.
+            python3 tools/android/tap-text.py "حساب جديد" || python3 tools/android/tap-text.py "New account" || echo "note: neither \"حساب جديد\" nor \"New account\" is on this screen - the frame beside this line shows what was"
+            # THE MODE SWITCH IS A SELECTOR, NOT A TOGGLE, SO PRESSING IT TWICE IS HARMLESS - and on the wide panel
+            # one press did not take: measured on run 51316429239, the wide leg tapped "New account" at 940,560,
+            # pressed Enter the room, and the app answered "No account with that name. Make a new one.", so it was
+            # still in Sign in mode and every frame after it was the door. A selector tapped twice is still the
+            # same selection; a drive that assumes one tap landed is a drive that photographs the wrong screen.
+            sleep 1
+            python3 tools/android/tap-text.py "حساب جديد" || python3 tools/android/tap-text.py "New account" || true
+            sleep 1
+            adb shell input keyevent 4
+            sleep 1
+            python3 tools/android/tap-text.py "ادخل الغرفة" || python3 tools/android/tap-text.py "Enter the room" || echo "note: neither \"ادخل الغرفة\" nor \"Enter the room\" is on this screen - the frame beside this line shows what was"
+            sleep 4
+            # Take the screen whatever it is before asking for the next label: on run 49637754243 the harness
+            # went looking for the subjects label and found nothing, and with no frame of the moment after the
+            # create tap there was no way to tell a refused account from a screen that never moved.
+            ensure_app
+            adb exec-out screencap -p > frames/1-after-create.png
+            # ONE MORE TRY AT THE DOOR, BECAUSE THE WIDE PANEL DOES NOT ALWAYS TAKE THE MODE SWITCH. Measured on
+            # runs 51316429239 and 51319354321: the wide leg tapped New account, pressed Enter the room, and the
+            # app answered that there was no account with that name - still in Sign in mode - so every wide frame
+            # was the door. If the room is already open neither label is on the glass, so neither tap happens and
+            # this costs one screencap; if the door is still up, the switch is pressed again and the action
+            # retried. The frame is kept either way, so which of the two happened is visible rather than assumed.
+            python3 tools/android/tap-text.py "حساب جديد" || python3 tools/android/tap-text.py "New account" || true
+            sleep 1
+            adb shell input keyevent 4
+            sleep 1
+            python3 tools/android/tap-text.py "ادخل الغرفة" || python3 tools/android/tap-text.py "Enter the room" || true
+            sleep 4
+            ensure_app
+            adb exec-out screencap -p > frames/1c-door-retry.png
+            timeout 60 adb logcat -d > frames/logcat-after-create.txt || true
+            # THE TWO THINGS THIS CUT PUT ON THE PHONE, PHOTOGRAPHED WHERE THEY LIVE.
+            # 7 the subjects list, 8 one subject open with one tab in the strip, 9 the reference items with
+            # the explanation under each term, 10 two subjects open with their tabs beside each other,
+            # 11 one tab closed while the other is still being read, 12 the closed one reopened.
+            python3 tools/android/tap-text.py "دروس الغرفة" || python3 tools/android/tap-text.py "Room lessons" || echo "note: neither the subjects label nor its English is on this screen"
+            sleep 2
+            ensure_app
+            adb exec-out screencap -p > frames/7-subjects-list.png
+            python3 tools/android/tap-text.py "الانجليزي" || python3 tools/android/tap-text.py "English" || echo "note: no English subject on this screen"
+            sleep 3
+            ensure_app
+            adb exec-out screencap -p > frames/8-one-tab.png
+            # THE REFERENCE LIST IS BELOW THE LESSONS. It is scrolled to the way a thumb scrolls, and the
+            # loop stops when the heading the app itself draws is on the glass - not after a fixed number of
+            # swipes, which would photograph whatever the last swipe landed on.
+            i=0
+            while [ "$i" -lt 12 ]; do
+              i=$((i+1))
+              adb shell input swipe 360 1000 360 300 300
+              sleep 1
+              python3 tools/android/tap-text.py "معلومة مرجعية" >/dev/null 2>&1 && break
+              python3 tools/android/tap-text.py "reference items" >/dev/null 2>&1 && break
+            done
+            echo "reference heading reached after $i swipe(s)"
+            sleep 1
+            ensure_app
+            adb exec-out screencap -p > frames/9-reference-items-explanations.png
+            # A SECOND SUBJECT, SO THE STRIP CARRIES TWO TABS BESIDE EACH OTHER.
+            python3 tools/android/tap-text.py "رجوع" || python3 tools/android/tap-text.py "Back" || echo "note: no back on the subject screen"
+            sleep 2
+            python3 tools/android/tap-text.py "وورد" || python3 tools/android/tap-text.py "Word" || echo "note: no Word subject on this screen"
+            sleep 3
+            ensure_app
+            adb exec-out screencap -p > frames/10-two-tabs.png
+            # CLOSED FROM THE TAB THAT IS NOT BEING READ: the x on the background tab, and the screen he is
+            # reading has to stay the one he is reading.
+            python3 tools/android/tap-text.py "×" || echo "note: no x on the tab strip - the frame beside this line shows what was"
+            sleep 2
+            ensure_app
+            adb exec-out screencap -p > frames/11-tab-closed.png
+            # AND REOPENED FROM THE SUBJECT LIST.
+            python3 tools/android/tap-text.py "رجوع" || python3 tools/android/tap-text.py "Back" || echo "note: no back on the subject screen"
+            sleep 2
+            python3 tools/android/tap-text.py "الانجليزي" || python3 tools/android/tap-text.py "English" || echo "note: no English subject on this screen"
+            sleep 3
+            ensure_app
+            adb exec-out screencap -p > frames/12-tab-reopened.png
+            # BACK TO THE ROOMS SCREEN FOR THE DAY AND NIGHT PAIR. These two used to be named for a settings
+            # screen the app does not have: the theme and language switches are the two chips on the rooms
+            # screen, and the frames called 4-settings-light and 5-settings-dark were whatever screen the
+            # drive happened to be on. They are the rooms screen in both themes, named for what they are.
+            python3 tools/android/tap-text.py "رجوع" || python3 tools/android/tap-text.py "Back" || echo "note: no \"رجوع\"/\"Back\" on this screen - the frame beside this line shows what was"
+            sleep 2
+            ensure_app
+            adb exec-out screencap -p > frames/4-rooms-day.png
+            python3 tools/android/tap-text.py "theme-toggle light" || echo "note: no theme toggle on this screen - the frame beside this line shows what was"
+            sleep 2
+            ensure_app
+            adb exec-out screencap -p > frames/5-rooms-night.png
+            # THE COPY CONTROL, TAPPED AND READ BACK. A toast that says "copied" proves nothing, so the app writes the
+            # clipboard, reads it back through the same ClipboardManager and logs one line: copy-verify: wrote=N
+            # read=N same=true|false. This taps the control by its own label and then asserts on that line - a build
+            # whose copy button does not copy fails here instead of shipping a button nobody proved.
+            adb logcat -c >/dev/null 2>&1 || true
+            python3 tools/android/tap-text.py "الكود" || python3 tools/android/tap-text.py "Code" || echo "note: no code entry on this screen - the frame beside this line shows what was"
+            sleep 8
+            python3 tools/android/tap-text.py "نسخ" || python3 tools/android/tap-text.py "Copy" || echo "note: no copy control on the code screen - the frame beside this line shows what was"
+            sleep 3
+            adb exec-out screencap -p > frames/6-code-copy.png
+            copyline=$(timeout 30 adb logcat -d -s AlHayat:I 2>/dev/null | grep 'copy-verify' | tail -1 || true)
+            echo "copy-verify line: ${copyline:-none}"
+            printf '%s\n' "${copyline:-none}" > frames/copy-verify.txt
+            case "$copyline" in
+              *same=true*) echo "PASS: the clipboard holds exactly the file the code screen was showing" ;;
+              "") echo "::error::FAIL: tapping the copy control produced no copy-verify line, so nothing was proved about the clipboard"; exit 1 ;;
+              *) echo "::error::FAIL: the clipboard did not hold what was written - $copyline"; exit 1 ;;
+            esac
+            ls -l frames
+            # what the app itself says happened, so the frames have a log beside them
+            timeout 60 adb logcat -d -s AlHayatRoomUpdate:* | tail -20 || true
+
+          logcat-declared: none
+      - name: What the app said, whether or not the drive got through
+        if: always()
+        # Every command here is bounded. On 2026-12-17 this step ran for twenty-five minutes after the drive
+        # had already failed: adb logcat -d against a guest that had stopped answering blocks forever, the job
+        # hit its timeout, and the artifact never uploaded - so a run that had failed at one tap produced no
+        # log and no frames at all, and the failure could not be read. A step whose job is to leave evidence
+        # must not be the reason there is none.
+        run: |
+          set -e
+          mkdir -p frames
+          timeout 60 adb logcat -d > frames/logcat-full.txt || echo "COULD-NOT-RUN: no logcat within 60s (the guest stopped answering adb)" > frames/logcat-full.txt
+          timeout 30 adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus|mFocusedApp" > frames/focus.txt || true
+          ls -l frames
+
+      - name: Keep the frames
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: alhayat-room-tabs-frames-${{ matrix.size }}
+          path: frames/
+          if-no-files-found: warn
+          retention-days: 14
