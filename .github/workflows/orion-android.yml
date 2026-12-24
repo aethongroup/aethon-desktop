@@ -53,9 +53,12 @@ on:
         default: ''
         type: string
       version_code:
-        description: versionCode the APK must carry (a whole number, higher than the last published)
-        required: true
-        default: '400'
+        # NO DEFAULT, for the same reason as `version` above: it defaulted to 400, so the run that was
+        # supposed to read the number from the tree refused itself with "this dispatch asks for versionCode
+        # 400 but orion-android-src/app/build.gradle says 611" (2026-12-24, run 51478053093).
+        description: versionCode the APK must carry - leave empty to take the tree's
+        required: false
+        default: ''
         type: string
       site:
         description: URL of the live ORION web the APK carries
