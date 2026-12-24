@@ -1,9 +1,9 @@
 {
-  "version": "1.5.171",
-  "webVersion": "1.5.171",
+  "version": "1.5.172",
+  "webVersion": "1.5.172",
   "date": "2026-12-24",
   "notes": {
-    "ar": "زرار «نسخ» في شاشة الكود على الموبايل بينسخ الملف المفتوح، وبنتأكد إنه اتنسخ فعلاً بقراءته تاني من الحافظة.",
-    "en": "The code screen has a native Copy button on the phone: it copies the open file and reads the clipboard back to prove the bytes landed."
+    "ar": "شاشة الدخول بقى فيها زرار واحد: «ادخل الغرفة» بيدخّلك، وبيعمل الحساب بالـ PIN اللي كتبته لو الاسم جديد — بدل زرارين للاختيار وزرار للشغل.",
+    "en": "The entry screen has one control: Enter the room signs you in, and makes the account with the PIN you typed when the name is new - instead of two mode buttons and a third that does the work."
   }
 }
