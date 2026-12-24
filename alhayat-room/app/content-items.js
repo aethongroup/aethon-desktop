@@ -15961,6 +15961,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو الفلتر ثابت، حطه في Filter property وActivate = Yes، فيتطبق أول ما النموذج يفتح.",
     "en": "The Filter property with Activate = Yes.",
+    "plain": "الفلتر الثابت في خصائص النموذج بيتطبق أول ما يفتح، فمش محتاج المستخدم يفلتر كل مرة.",
     "kind": "step",
     "topic": "النماذج",
     "lesson": "a6"
@@ -15968,6 +15969,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تحفظ النموذج: Ctrl+S، وسمّيه frm + الاسم، زي frmStudents.",
     "en": "Save as frmName.",
+    "plain": "اسم النموذج بمقدمة واضحة بيساعدك تلاقيه في لوحة التنقل، زي frmStudents.",
     "kind": "step",
     "topic": "النماذج",
     "lesson": "a6",
@@ -15976,6 +15978,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Layout View بيسحب ويرتب بسهولة، وDesign View بيحدد الأماكن بالظبط.",
     "en": "Layout View drags; Design View positions precisely.",
+    "plain": "عرض التخطيط للسحب والترتيب، وعرض التصميم للمقاسات الدقيقة.",
     "kind": "step",
     "topic": "النماذج",
     "lesson": "a6",
@@ -15984,6 +15987,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو الكنترول بيتحرك لوحده، شيل Layout من Arrange > Remove Layout، وبعدها رتّب يدوي.",
     "en": "Remove Layout frees the controls.",
+    "plain": "الكنترول بيتحرك لوحده لما يكون في تخطيط، وشيل التخطيط بيديك حرية كاملة.",
     "kind": "step",
     "topic": "النماذج",
     "lesson": "a6",
@@ -15992,6 +15996,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تعمل نموذج حضور سريع: نموذج على جدول Attendance مع Combo Box للطالب وCheck Box للحضور.",
     "en": "An attendance form with a student combo and a check box.",
+    "plain": "نموذج الحضور السريع بيقلل الكتابة: اختيار طالب، علامة حضور، وتاريخ جاهز.",
     "kind": "step",
     "topic": "النماذج",
     "lesson": "a6"
@@ -15999,6 +16004,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "في نموذج الحضور، Combo Box للطالب بيخزن StudentID ويعرض الاسم — ده أوضح من كتابة الرقم.",
     "en": "A student combo stores the id and shows the name.",
+    "plain": "القائمة بتخزن رقم الطالب وتعرض اسمه، فالإدخال يبقى بالاسم والتخزين بالرقم.",
     "kind": "step",
     "topic": "النماذج",
     "lesson": "a6"
@@ -16006,6 +16012,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تمنع حفظ سجل ناقص من النموذج: Validation Rule على الحقل، أو Before Update macro برسالة.",
     "en": "Validate at the field or in Before Update.",
+    "plain": "قاعدة التحقق أو ماكرو قبل الحفظ بيمنعوا السجل الناقص من إنه يتخزن أصلاً.",
     "kind": "step",
     "topic": "النماذج",
     "lesson": "a6",
@@ -16014,6 +16021,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "قبل ما تسلم نموذج، جرّبه بـ Tab من أول حقل لآخره، وتأكد إن الترتيب منطقي.",
     "en": "Tab through the form before delivery.",
+    "plain": "تجربة النموذج بالـ Tab من أول حقل لآخره بتكشف ترتيب مش منطقي قبل التسليم.",
     "kind": "step",
     "topic": "النماذج",
     "lesson": "a6"
@@ -16021,6 +16029,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو النموذج بطيء في الشبكة، قلّل عدد السجلات في Record Source باستعلام مش بجدول كامل.",
     "en": "A filtered query is faster than a whole table.",
+    "plain": "الاستعلام بدل الجدول بيرجع سجلات أقل، فالنموذج بيفتح أسرع على الشبكة.",
     "kind": "step",
     "topic": "النماذج",
     "lesson": "a6"
@@ -16028,6 +16037,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تعرض صورة في النموذج: كنترول Image لصورة ثابتة، أو Attachment control لصورة لكل سجل.",
     "en": "Image for a fixed picture; Attachment per record.",
+    "plain": "صورة ثابتة للشعار، وكنترول مرفقات لصورة لكل سجل، والفرق في النوع.",
     "kind": "step",
     "topic": "النماذج",
     "lesson": "a6",
@@ -16036,6 +16046,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تخفي كنترول من غير مسحه: Visible = No في Property Sheet.",
     "en": "Visible = No hides a control.",
+    "plain": "إخفاء الكنترول بيخليه موجود وشغال، بس مش ظاهر للمستخدم.",
     "kind": "step",
     "topic": "النماذج",
     "lesson": "a6"
@@ -16043,6 +16054,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تقفل نموذج بعد الحفظ: Command Button > Form Operations > Save Record ثم Close Form.",
     "en": "Save Record then Close Form buttons.",
+    "plain": "زر الحفظ ثم الإغلاق بيمنع فقد التعديل، وده أنفع من إغلاق مباشر.",
     "kind": "step",
     "topic": "النماذج",
     "lesson": "a6"
@@ -16050,6 +16062,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "اسم النموذج يظهر في العنوان، فخليه اسم مفهوم للمستخدم مش اسم تقني.",
     "en": "Make the caption user-facing.",
+    "plain": "اسم النموذج بيظهر للمستخدم في العنوان، فخليه مفهوم مش اسم تقني.",
     "kind": "step",
     "topic": "النماذج",
     "lesson": "a6"
@@ -16059,6 +16072,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "أسرع تقرير: اختار الجدول أو الاستعلام > Create > Report، وبيفتح تقرير جاهز بكل الحقول.",
     "en": "Select the source, then Create > Report.",
+    "plain": "التقرير التلقائي أسرع بداية، وبعدها تظبط التجميع والترتيب.",
     "kind": "step",
     "topic": "التقارير والطباعة",
     "lesson": "a7",
@@ -16067,6 +16081,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Report Wizard بيسألك عن الحقول والتجميع والترتيب والتخطيط: Create > Report Wizard.",
     "en": "Create > Report Wizard asks for fields, grouping, layout.",
+    "plain": "المعالج بيسأل عن الحقول والتجميع والتخطيط، وبيطلع تقرير جاهز للتعديل.",
     "kind": "step",
     "topic": "التقارير والطباعة",
     "lesson": "a7",
@@ -16075,6 +16090,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Blank Report بيبدأ تقرير فاضي وانت تسحب الحقول.",
     "en": "Create > Blank Report starts empty.",
+    "plain": "التقرير الفاضي بيديك تحكم كامل، لكن محتاج تسحب الحقول.",
     "kind": "step",
     "topic": "التقارير والطباعة",
     "lesson": "a7",
@@ -16083,6 +16099,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Report Design هو المحرر الكامل للتقرير، وفيه كل الأقسام.",
     "en": "Create > Report Design is the full editor.",
+    "plain": "تصميم التقرير فيه كل الأقسام، وهو المكان اللي بيتظبط فيه الشكل النهائي.",
     "kind": "step",
     "topic": "التقارير والطباعة",
     "lesson": "a7",
@@ -16091,6 +16108,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Labels بيعمل تقرير ملصقات على مقاسات جاهزة (Avery) للطباعة.",
     "en": "Create > Labels builds a label sheet.",
+    "plain": "تقرير الملصقات بيعتمد على مقاس الملصق الجاهز، فالاختيار الصح بيمنع الطباعة المزحلقة.",
     "kind": "step",
     "topic": "التقارير والطباعة",
     "lesson": "a7",
@@ -16099,6 +16117,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Record Source بيحدد مصدر بيانات التقرير، والأفضل استعلام منظّم بدل جدول خام.",
     "en": "Record Source is a table or query.",
+    "plain": "الاستعلام المنظم أسرع وأوضح من الجدول الخام، لأنه بيرجع اللي محتاجه بس.",
     "kind": "step",
     "topic": "التقارير والطباعة",
     "lesson": "a7",
@@ -16107,6 +16126,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "أقسام التقرير: Report Header وPage Header وGroup Header وDetail وGroup Footer وPage Footer وReport Footer.",
     "en": "Report sections: report/page headers and footers, group headers and footers, detail.",
+    "plain": "كل قسم في التقرير بيظهر في مكان مختلف، والفرق بينهم هو اللي بيحدد الشكل.",
     "kind": "def",
     "topic": "التقارير والطباعة",
     "lesson": "a7"
@@ -16114,6 +16134,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تظهر الترويسة والتذييل: Design > Group & Sort أو Arrange > Report Header/Footer.",
     "en": "Design > Report Header/Footer.",
+    "plain": "الترويسة والتذييل مش ظاهرين افتراضياً، ولازم تظهرهم من التصميم.",
     "kind": "step",
     "topic": "التقارير والطباعة",
     "lesson": "a7",
@@ -16122,6 +16143,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Report Header بيظهر مرة واحدة في أول التقرير، وPage Header في أول كل صفحة.",
     "en": "Report header once; page header on every page.",
+    "plain": "ترويسة التقرير مرة واحدة، وترويسة الصفحة في كل صفحة، والفرق مهم في التقارير الطويلة.",
     "kind": "def",
     "topic": "التقارير والطباعة",
     "lesson": "a7"
@@ -16129,6 +16151,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Detail هو الجزء اللي بيتكرر لكل سجل، وهو قلب التقرير.",
     "en": "The detail section repeats for each record.",
+    "plain": "التفاصيل هي اللي بتتكرر لكل سجل، وأي حساب فيها بيتعمل سجل سجل.",
     "kind": "def",
     "topic": "التقارير والطباعة",
     "lesson": "a7"
@@ -16136,6 +16159,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تجمّع: Design > Group & Sort > Add a group، واختار الحقل اللي تجمّع عليه.",
     "en": "Group & Sort > Add a group.",
+    "plain": "التجميع بيخلي التقرير يطلع في مجموعات، زي طالب وطالب، وده أساس التقارير المفيدة.",
     "kind": "step",
     "topic": "التقارير والطباعة",
     "lesson": "a7",
@@ -16144,6 +16168,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "بعد التجميع، Group Header بيظهر مرة لكل مجموعة، وده مكان اسم الطالب أو الشهر.",
     "en": "The group header prints once per group.",
+    "plain": "ترويسة المجموعة بتظهر مرة لكل مجموعة، فاسم الطالب بيتكتب مرة واحدة.",
     "kind": "step",
     "topic": "التقارير والطباعة",
     "lesson": "a7"
@@ -16151,6 +16176,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تجمع أرقام لكل مجموعة: كنترول في Group Footer بـ =Sum([Amount]).",
     "en": "=Sum([Amount]) in the group footer.",
+    "plain": "المجموع في تذييل المجموعة بيجمع سجلات المجموعة بس، مش التقرير كله.",
     "kind": "step",
     "topic": "التقارير والطباعة",
     "lesson": "a7"
@@ -16158,6 +16184,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الإجمالي العام في Report Footer، والعدد في أي قسم بـ =Count(*).",
     "en": "Grand total in the report footer.",
+    "plain": "الإجمالي العام في تذييل التقرير، والعدد بيتحسب بأمر العد.",
     "kind": "step",
     "topic": "التقارير والطباعة",
     "lesson": "a7"
@@ -16165,6 +16192,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الترتيب في التقرير بيتظبط من Group & Sort، ومش لازم يكون نفس ترتيب الاستعلام.",
     "en": "Report sorting lives in Group & Sort.",
+    "plain": "ترتيب التقرير مستقل عن ترتيب الاستعلام، فتظبطه من أدوات التجميع والترتيب.",
     "kind": "step",
     "topic": "التقارير والطباعة",
     "lesson": "a7"
@@ -16172,6 +16200,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تبدأ كل مجموعة في صفحة جديدة: Group Header > Property Sheet > Force New Page = Before Section.",
     "en": "Force New Page starts each group on a new page.",
+    "plain": "بداية صفحة جديدة لكل مجموعة بتخلي كل طالب في صفحة، وده للتقارير الرسمية.",
     "kind": "step",
     "topic": "التقارير والطباعة",
     "lesson": "a7",
@@ -16180,6 +16209,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Repeat Section = Yes على Group Header بيخلي العنوان يتكرر في أول كل صفحة.",
     "en": "Repeat Section repeats the group header per page.",
+    "plain": "تكرار ترويسة المجموعة بيخلي العنوان يظهر في أول كل صفحة، فالقارئ مايتوهش.",
     "kind": "step",
     "topic": "التقارير والطباعة",
     "lesson": "a7"
@@ -16187,6 +16217,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Hide Duplicates = Yes على كنترول بيمنع تكرار نفس القيمة في صفوف متتالية.",
     "en": "Hide Duplicates removes repeated values.",
+    "plain": "إخفاء المكرر بيمنع تكرار نفس القيمة في صفوف متتالية، والتقرير يبقى أنضف.",
     "kind": "step",
     "topic": "التقارير والطباعة",
     "lesson": "a7",
@@ -16195,6 +16226,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "أرقام الصفحات: كنترول في Page Footer بـ =\"صفحة \" & [Page] & \" من \" & [Pages].",
     "en": "Page numbers: =\"Page \" & [Page] & \" of \" & [Pages].",
+    "plain": "أرقام الصفحات بتتكتب بتعبير بيستخدم رقم الصفحة والعدد الكلي.",
     "kind": "step",
     "topic": "التقارير والطباعة",
     "lesson": "a7",
@@ -16203,6 +16235,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تاريخ الطباعة: كنترول بـ =Date() في Page Header أو Report Header.",
     "en": "=Date() prints the date.",
+    "plain": "تاريخ الطباعة بيتحط بتعبير التاريخ في ترويسة الصفحة، فالتقرير يبان حديث.",
     "kind": "step",
     "topic": "التقارير والطباعة",
     "lesson": "a7",
@@ -16211,6 +16244,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تعرض العنوان: Report > Property Sheet > Format > Caption، وبيظهر في Report View.",
     "en": "The report Caption is its title.",
+    "plain": "العنوان في خصائص التقرير بيظهر في العرض والطباعة، ومش بيتكتب في التصميم.",
     "kind": "step",
     "topic": "التقارير والطباعة",
     "lesson": "a7"
@@ -16218,6 +16252,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تعاين قبل الطباعة: Home > View > Print Preview، أو File > Print > Print Preview.",
     "en": "Home > View > Print Preview.",
+    "plain": "المعاينة قبل الطباعة بتوريك الصفحات زي ما هتطلع، وده بيمنع طباعة ناقصة.",
     "kind": "step",
     "topic": "التقارير والطباعة",
     "lesson": "a7",
@@ -16226,6 +16261,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "إعداد الصفحة: Design > Page Setup، وفيها Size وMargins وPrint Columns.",
     "en": "Design > Page Setup sets size, margins, columns.",
+    "plain": "إعداد الصفحة فيه المقاس والهوامش والأعمدة، وكلهم بيأثروا على الشكل.",
     "kind": "step",
     "topic": "التقارير والطباعة",
     "lesson": "a7",
@@ -16234,6 +16270,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو التقرير بيطلع على صفحتين وهو المفروض صفحة واحدة، صغّر الهوامش أو غيّر الاتجاه لـ Landscape.",
     "en": "Narrow margins or switch to Landscape.",
+    "plain": "التقرير اللي بيطلع صفحتين غالباً محتاج هوامش أصغر أو اتجاه أفقي.",
     "kind": "step",
     "topic": "التقارير والطباعة",
     "lesson": "a7",
@@ -16242,6 +16279,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Keep Together = Yes على مجموعة بيخليها ماتتقطعش بين صفحتين.",
     "en": "Keep Together keeps a group on one page.",
+    "plain": "الإبقاء مع بعض بيمنع المجموعة من إنها تتقطع بين صفحتين.",
     "kind": "step",
     "topic": "التقارير والطباعة",
     "lesson": "a7",
@@ -16250,6 +16288,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Can Grow وCan Shrink بيخلوا الكنترول يكبر أو يصغر حسب النص، ومهم في الملاحظات الطويلة.",
     "en": "Can Grow and Can Shrink fit long text.",
+    "plain": "الكبر والصغر التلقائي بيخلي الكنترول يمشي مع طول النص، ومهم في الملاحظات.",
     "kind": "step",
     "topic": "التقارير والطباعة",
     "lesson": "a7",
@@ -16258,6 +16297,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو النص بيتقطع، شوف Can Grow = Yes وعرض الكنترول، مش بس حجم الخط.",
     "en": "Clipped text: check Can Grow and the control width.",
+    "plain": "النص المقطوع سببه غالباً عدم السماح بالكبر، مش حجم الخط.",
     "kind": "step",
     "topic": "التقارير والطباعة",
     "lesson": "a7"
@@ -16265,6 +16305,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Alternate Back Color في Detail بيعمل صفوف بلونين، وبيقرا أسهل بكتير.",
     "en": "Alternate Back Color stripes the rows.",
+    "plain": "تبادل ألوان الصفوف بيسهل القراءة في التقارير الطويلة، وده مش زخرفة.",
     "kind": "step",
     "topic": "التقارير والطباعة",
     "lesson": "a7",
@@ -16273,6 +16314,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Conditional Formatting في التقرير بيلوّن القيمة حسب شرط، زي الغياب بالأحمر.",
     "en": "Conditional Formatting colours values.",
+    "plain": "التنسيق الشرطي بيلوّن القيمة حسب شرط، فالحضور والغياب يبانوا من نظرة.",
     "kind": "step",
     "topic": "التقارير والطباعة",
     "lesson": "a7",
@@ -16281,6 +16323,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تخطيط Tabular بيحط كل حقل في عمود، وColumnar بيحط كل سجل في بلوك لوحده.",
     "en": "Tabular vs Columnar layout.",
+    "plain": "التخطيط الجدولي بيحط الحقول في أعمدة، والعمودي بيحط كل سجل في بلوك.",
     "kind": "step",
     "topic": "التقارير والطباعة",
     "lesson": "a7"
@@ -16288,6 +16331,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "في معالج التقرير، Summary Options بتضيف Sum وAvg وMin وMax وعدد السجلات.",
     "en": "Summary Options adds totals in the wizard.",
+    "plain": "خيارات الملخص بتضيف حسابات جاهزة، فمش محتاج تعمل كنترول لكل حساب.",
     "kind": "step",
     "topic": "التقارير والطباعة",
     "lesson": "a7"
@@ -16295,6 +16339,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Summary Options فيها Show percent of total لعرض النسبة من الإجمالي.",
     "en": "Show percent of total adds a percentage.",
+    "plain": "النسبة من الإجمالي بتظهر في الملخص، وده بيفيد في تقارير الأداء.",
     "kind": "step",
     "topic": "التقارير والطباعة",
     "lesson": "a7"
@@ -16302,6 +16347,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تعمل تقرير ملصقات: Create > Labels، اختار الشركة والمقاس، وبعدها الحقول اللي تتطبع.",
     "en": "Labels wizard: vendor, size, fields.",
+    "plain": "الملصقات بتتعمل من المعالج بمقاس الشركة، وبعدها تضيف الحقول.",
     "kind": "step",
     "topic": "التقارير والطباعة",
     "lesson": "a7",
@@ -16310,6 +16356,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "ملصقات العنوان محتاجة الاسم والعنوان والتليفون في نفس السطر أو أسطر متتالية، وده بيتظبط في التصميم.",
     "en": "Address labels need name, address, phone lines.",
+    "plain": "العنوان على الملصق بيتظبط بترتيب الأسطر، وإلا الملصق يطلع ناقص.",
     "kind": "step",
     "topic": "التقارير والطباعة",
     "lesson": "a7"
@@ -16317,6 +16364,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو الملصقات طبعت مزحلقة، راجع Margins وColumn Spacing في Page Setup.",
     "en": "Skewed labels come from margins and column spacing.",
+    "plain": "الملصقات المزحلقة سببها الهوامش ومسافات الأعمدة في إعداد الصفحة.",
     "kind": "step",
     "topic": "التقارير والطباعة",
     "lesson": "a7"
@@ -16324,6 +16372,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تصدّر PDF: External Data > Export > PDF or XPS، واختار مكان الملف.",
     "en": "External Data > Export > PDF or XPS.",
+    "plain": "التصدير لملف PDF بيثبت الشكل، وده أنفع للإرسال والطباعة.",
     "kind": "step",
     "topic": "التقارير والطباعة",
     "lesson": "a7",
@@ -16332,6 +16381,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تصدّر لإكسل: External Data > Export > Excel، وخلي التنسيق مع البيانات لو محتاج.",
     "en": "External Data > Export > Excel.",
+    "plain": "التصدير لإكسل بيساعد حد تاني يحلل الأرقام، وبتختار إذا التنسيق يمشي مع البيانات.",
     "kind": "step",
     "topic": "التقارير والطباعة",
     "lesson": "a7",
@@ -16340,6 +16390,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الطباعة: Ctrl+P، وبعدها اختار الطابعة وعدد النسخ والمدى.",
     "en": "Ctrl+P prints.",
+    "plain": "الطباعة من أي كائن، وبتختار الطابعة والنسخ والمدى.",
     "kind": "step",
     "topic": "التقارير والطباعة",
     "lesson": "a7",
@@ -16348,6 +16399,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو عايز تطبع صفحة واحدة للاختبار: في Print Preview اختار صفحة محددة من شريط التنقل.",
     "en": "Print a single page from Print Preview.",
+    "plain": "طباعة صفحة واحدة للاختبار بتوفر ورق وحبر، وبتكشف الشكل بسرعة.",
     "kind": "step",
     "topic": "التقارير والطباعة",
     "lesson": "a7"
@@ -16355,6 +16407,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Subreport بيحط تقرير جوّا تقرير، زي تفاصيل حضور كل طالب تحت اسمه.",
     "en": "A subreport nests a report inside another.",
+    "plain": "التقرير الفرعي بيوري تفاصيل تحت كل أب، زي حضور طالب في تقرير الطلاب.",
     "kind": "step",
     "topic": "التقارير والطباعة",
     "lesson": "a7",
@@ -16363,6 +16416,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تربط Subreport: Link Master Fields وLink Child Fields بنفس المفتاح.",
     "en": "Link Master and Child Fields join it.",
+    "plain": "ربط التقرير الفرعي بالمفتاح المشترك بيمنع ظهور تفاصيل مش بتاعت السجل.",
     "kind": "step",
     "topic": "التقارير والطباعة",
     "lesson": "a7"
@@ -16370,6 +16424,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو التقرير بيسأل عن معامل، ده لأن الاستعلام المصدر فيه معامل، وده طبيعي وقت الفتح.",
     "en": "A parameter prompt comes from the source query.",
+    "plain": "سؤال المعامل طبيعي وقت الفتح، لأنه بيجي من الاستعلام المصدر.",
     "kind": "step",
     "topic": "التقارير والطباعة",
     "lesson": "a7"
@@ -16377,6 +16432,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تقرير لفترة محددة: استعلام بمعاملين [من تاريخ] و[إلى تاريخ]، والتقرير بيقرأ منه.",
     "en": "A query with two date parameters drives a period report.",
+    "plain": "تقرير الفترة بيتعمل بمعاملين، والمستخدم بيكتب البداية والنهاية.",
     "kind": "step",
     "topic": "التقارير والطباعة",
     "lesson": "a7"
@@ -16384,6 +16440,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو التقرير فاضي، اتأكد إن الاستعلام المصدر بيرجع صفوف وقت التشغيل، مش بس في التصميم.",
     "en": "An empty report usually means the source returns nothing.",
+    "plain": "التقرير الفاضي سببه غالباً إن الاستعلام المصدر مش بيرجع صفوف بالشروط الحالية.",
     "kind": "step",
     "topic": "التقارير والطباعة",
     "lesson": "a7"
@@ -16391,6 +16448,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "قبل التسليم، اعمل معاينة للصفحات كلها، وشوف آخر صفحة كمان مش الأولى بس.",
     "en": "Preview every page, not just the first.",
+    "plain": "راجع كل الصفحات مش الأولى، لأن الغلط بيظهر في الآخر في الغالب.",
     "kind": "step",
     "topic": "التقارير والطباعة",
     "lesson": "a7"
@@ -16398,6 +16456,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "اسم التقرير خليه rpt + الاسم، زي rptMonthlyAttendance.",
     "en": "Name reports rptName.",
+    "plain": "اسم التقرير بمقدمة واضحة بيساعدك تلاقيه في القايمة زي rptMonthlyAttendance.",
     "kind": "step",
     "topic": "التقارير والطباعة",
     "lesson": "a7"
@@ -16405,6 +16464,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو التقرير بيطبع أعمدة زيادة، شيل الحقول اللي مش مهمة من التصميم مش من الاستعلام.",
     "en": "Remove unneeded controls from the design.",
+    "plain": "شيل الحقول من التصميم مش من الاستعلام، عشان البيانات تفضل متاحة لو احتجتها.",
     "kind": "step",
     "topic": "التقارير والطباعة",
     "lesson": "a7"
@@ -16412,6 +16472,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تحاذي الحقول في التقرير: علم عليها > Arrange > Align، وبعدها Size/Space للتوزيع.",
     "en": "Arrange > Align and Size/Space.",
+    "plain": "المحاذاة والتوزيع في التقرير بتخلي الأعمدة على خط واحد، وده أهم من الزخرفة.",
     "kind": "step",
     "topic": "التقارير والطباعة",
     "lesson": "a7",
@@ -16420,6 +16481,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تغير الخط في التقرير كله: علم على الكنترولات > Format > Font، أو عدّل الـ Theme.",
     "en": "Format > Font or the theme.",
+    "plain": "الخط في التقرير بيتظبط للكنترولات المحددة أو من السمة، والاتنين بيعملوا نفس الشكل.",
     "kind": "step",
     "topic": "التقارير والطباعة",
     "lesson": "a7"
@@ -16427,6 +16489,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تضيف شعار المركز: Design > Logo، وبيدخل صورة في Report Header.",
     "en": "Design > Logo adds a picture.",
+    "plain": "الشعار من زر الشعار بيتحط في ترويسة التقرير، فبيظهر في كل نسخة.",
     "kind": "step",
     "topic": "التقارير والطباعة",
     "lesson": "a7",
@@ -16435,6 +16498,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Page Break control بيبدأ صفحة جديدة في المكان اللي تحطه فيه.",
     "en": "A Page Break control starts a new page.",
+    "plain": "فاصل الصفحة بيبدأ صفحة جديدة في المكان اللي تحطه، وده بيفيد في التقسيم المنطقي.",
     "kind": "step",
     "topic": "التقارير والطباعة",
     "lesson": "a7",
@@ -16443,6 +16507,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "في التقرير الطويل، Group Header المتكرر بيساعد القارئ يعرف هو في أنهي قسم.",
     "en": "Repeating group headers help long reports.",
+    "plain": "الترويسة المتكررة في التقارير الطويلة بتخلي القارئ يعرف هو في أنهي قسم.",
     "kind": "step",
     "topic": "التقارير والطباعة",
     "lesson": "a7"
@@ -16450,6 +16515,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو الإجمالي بيطلع غلط، اتأكد إن كنترول الجمع في القسم الصح: Group Footer للمجموعة وReport Footer للإجمالي.",
     "en": "Totals must sit in the right section.",
+    "plain": "الإجمالي الغلط سببه غالباً مكان كنترول الجمع: مجموعة ولا تقرير كله.",
     "kind": "step",
     "topic": "التقارير والطباعة",
     "lesson": "a7"
@@ -16457,6 +16523,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Report View بيعرض التقرير تفاعلي من غير صفحات، وPrint Preview بيوريك الصفحات زي الطباعة.",
     "en": "Report View is interactive; Print Preview shows pages.",
+    "plain": "عرض التقرير للتصفح، والمعاينة للطباعة، والفرق في الشكل والسرعة.",
     "kind": "step",
     "topic": "التقارير والطباعة",
     "lesson": "a7"
@@ -16464,6 +16531,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "قبل ما تبعت التقرير للمدير، صدّره PDF عشان التنسيق مايتغيرش على جهازه.",
     "en": "Send a PDF so the layout survives.",
+    "plain": "الـ PDF بيثبت الشكل على أي جهاز، فالمدير بيشوف نفس اللي انت شوفته.",
     "kind": "step",
     "topic": "التقارير والطباعة",
     "lesson": "a7"
@@ -16473,6 +16541,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "F11 بيخفي أو يظهر لوحة التنقل، وده أسرع من أي كليك.",
     "en": "Show or hide the Navigation Pane.",
+    "plain": "إخفاء لوحة التنقل بيكسب مساحة للجدول، وده أسرع من تدوير في القوايم.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أكسس",
     "lesson": "a1",
@@ -16482,6 +16551,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "F4 بيفتح أو يقفل ورقة الخصائص (Property Sheet) للحقل أو الكنترول أو النموذج.",
     "en": "Show or hide the property sheet.",
+    "plain": "ورقة الخصائص هي مكان كل الإعدادات، وفتحها وقفلها بالاختصار بيوفر وقت.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أكسس",
     "lesson": "a2",
@@ -16491,6 +16561,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "F2 بينقل بين وضع التحرير (مؤشر الكتابة) ووضع التنقل (تحديد الخلية) في ورقة البيانات.",
     "en": "Switch between Edit and Navigation mode.",
+    "plain": "التبديل بين الكتابة والتنقل بيمنع الغلط، لأن الكتابة فوق خلية مش مقصودة بتغيّر البيانات.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أكسس",
     "lesson": "a4",
@@ -16500,6 +16571,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "F5 بينقلك من وضع تصميم النموذج لـ Form View عشان تجربه.",
     "en": "Switch to Form View from the form's design.",
+    "plain": "التنقل من التصميم للعرض بيخليك تجرب الشكل على طول بعد أي تعديل.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أكسس",
     "lesson": "a6",
@@ -16509,6 +16581,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Alt+F5 بيفتح خانة رقم السجل، تكتب الرقم وتضغط Enter فتنتقل له.",
     "en": "Go to a specific record number.",
+    "plain": "الانتقال لسجل برقمه أسرع من التمرير، خصوصاً في الجداول الكبيرة.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أكسس",
     "lesson": "a4",
@@ -16518,6 +16591,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+F بيفتح Find، وبتقدر تدور على قيمة في الجدول أو النموذج.",
     "en": "Open Find.",
+    "plain": "البحث بيلاقي قيمة في الجدول أو النموذج، وبيوفر تنزل سجل سجل.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أكسس",
     "lesson": "a4",
@@ -16527,6 +16601,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+S بيحفظ تصميم الكائن أو تعديلات البيانات.",
     "en": "Save the object.",
+    "plain": "الحفظ بيشمل التصميم والبيانات، وأكسس مابيحفظش لوحده في التصميم.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أكسس",
     "lesson": "a1",
@@ -16536,6 +16611,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+O بيفتح قاعدة بيانات موجودة.",
     "en": "Open an existing database.",
+    "plain": "فتح قاعدة موجودة من غير ما تقفل البرنامج، وده بيفيد وانت بتقارن قاعدتين.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أكسس",
     "lesson": "a1",
@@ -16545,6 +16621,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+N بيعمل قاعدة بيانات جديدة.",
     "en": "Create a new database.",
+    "plain": "قاعدة جديدة بتفتح من الصفر، ومنها تبدأ التصميم.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أكسس",
     "lesson": "a1",
@@ -16554,6 +16631,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "F12 بيفتح Save As، وده مختلف عن Ctrl+S اللي بيحفظ في نفس المكان.",
     "en": "Open Save As.",
+    "plain": "الحفظ باسم بيعمل نسخة، والحفظ العادي بيكتب في نفس الملف.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أكسس",
     "lesson": "a1",
@@ -16563,6 +16641,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+; بيحط تاريخ النهاردة في الحقل بالشكل الصح من غير كتابة.",
     "en": "Insert the current date.",
+    "plain": "تاريخ النهاردة بيتحط بالشكل الصح من إعدادات النظام، فمش محتاج تكتبه.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أكسس",
     "lesson": "a4",
@@ -16572,6 +16651,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+Shift+: بيحط الوقت الحالي في الحقل.",
     "en": "Insert the current time.",
+    "plain": "الوقت الحالي بيتحط بالشكل الصح، وده بيفيد في سجلات الحضور.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أكسس",
     "lesson": "a4",
@@ -16581,6 +16661,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+' بينسخ قيمة نفس الحقل من السجل السابق، مفيد في إدخال حضور متشابه.",
     "en": "Insert the value from the same field in the previous record.",
+    "plain": "نسخ القيمة من السجل السابق بيوفر كتابة نفس القيمة في سجلات متتالية.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أكسس",
     "lesson": "a4",
@@ -16590,6 +16671,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl++ بيضيف سجل جديد، وبينقلك ليه على طول.",
     "en": "Add a new record.",
+    "plain": "إضافة سجل جديد بتنقلك ليه على طول، فمش محتاج تنزل لآخر الجدول.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أكسس",
     "lesson": "a4",
@@ -16599,6 +16681,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+- بيمسح السجل الحالي، وبيسألك تأكيد قبل الحذف.",
     "en": "Delete the current record.",
+    "plain": "مسح السجل بيسأل تأكيد، وبيمسح السجل اللي انت واقف عليه بس.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أكسس",
     "lesson": "a4",
@@ -16608,6 +16691,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Shift+Enter بيحفظ التغييرات في السجل الحالي من غير ما تسيبه.",
     "en": "Save changes to the current record.",
+    "plain": "حفظ السجل من غير ما تسيبه بيمنع فقد البيانات لو التطبيق قفل.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أكسس",
     "lesson": "a4",
@@ -16617,6 +16701,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+Alt+Space بيحط القيمة الافتراضية للحقل بدل ما تكتبها.",
     "en": "Insert the field's default value.",
+    "plain": "القيمة الافتراضية بتتحط بضغطة، وده أسرع من كتابتها كل مرة.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أكسس",
     "lesson": "a4",
@@ -16626,6 +16711,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Esc مرة بترجع الحقل زي ما كان، ومرتين بترجع السجل كله.",
     "en": "Undo the field, then the record.",
+    "plain": "الرجوع خطوة في الحقل، وخطوتين في السجل كله، وده أنفع من الحفظ بالغلط.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أكسس",
     "lesson": "a4",
@@ -16635,6 +16721,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+Z بيرجع آخر كتابة، وده Undo في أكسس.",
     "en": "Undo typing.",
+    "plain": "التراجع بيرجع آخر كتابة، بس مابيرجعش سجل متمسح بعد الحفظ.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أكسس",
     "lesson": "a4",
@@ -16644,6 +16731,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+Home بينقلك لأول حقل في أول سجل، وCtrl+End لآخر حقل في آخر سجل.",
     "en": "First field of the first record / last field of the last record.",
+    "plain": "أول حقل في أول سجل وآخر حقل في آخر سجل، وده أسرع تنقل في جدول كبير.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أكسس",
     "lesson": "a4",
@@ -16653,6 +16741,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+Up بينقلك لنفس الحقل في أول سجل، وCtrl+Down لآخر سجل.",
     "en": "Same field in the first or last record.",
+    "plain": "الانتقال بين أول وآخر سجل في نفس الحقل، وده بيفيد في المقارنة.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أكسس",
     "lesson": "a4",
@@ -16662,6 +16751,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Page Up وPage Down بيتنقلوا شاشة كاملة فوق أو تحت في ورقة البيانات.",
     "en": "Move one screen up or down.",
+    "plain": "التنقل شاشة كاملة بيسرّع المراجعة، ومش بيتنقل سجل سجل.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أكسس",
     "lesson": "a4",
@@ -16671,6 +16761,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+Space بيعلم على العمود كله، وبعدها تقدر تنسخه أو تمسحه.",
     "en": "Select the whole column.",
+    "plain": "تحديد العمود كله بيساعد في النسخ أو التنسيق، وخد بالك من المسح.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أكسس",
     "lesson": "a4",
@@ -16680,6 +16771,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+A بيعلم كل السجلات، مفيد للنسخ لبرنامج تاني.",
     "en": "Select all records.",
+    "plain": "تحديد كل السجلات مفيد للنسخ، لكنه خطر مع الحذف.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أكسس",
     "lesson": "a4",
@@ -16689,6 +16781,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "F8 بيشغل Extend Mode لتحديد نطاق بالكيبورد، وShift+F8 بيرجع خطوة.",
     "en": "Turn on Extend mode.",
+    "plain": "وضع التمديد بيحدد نطاق بالكيبورد، وده أسرع من السحب بالماوس.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أكسس",
     "lesson": "a4",
@@ -16698,6 +16791,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "F6 بينقل التركيز بين أجزاء النافذة: لوحة التنقل، الجدول، والشبكة.",
     "en": "Move focus to another pane.",
+    "plain": "التنقل بين أجزاء النافذة بيساعدك تشتغل بالكيبورد في الشاشة كلها.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أكسس",
     "lesson": "a1",
@@ -16707,6 +16801,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Shift+F10 بيفتح قائمة الكليك اليمين للعنصر المحدد.",
     "en": "Open the shortcut menu.",
+    "plain": "قائمة الكليك اليمين بتفتح بالكيبورد، فمش محتاج ماوس.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أكسس",
     "lesson": "a1",
@@ -16716,6 +16811,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Alt+H بيوديك لتبويب Home، وAlt+C لتبويب Create.",
     "en": "Go to the Home or Create tab.",
+    "plain": "الاختصارات دي بتفتح تبويبات الشريط، ومنها توصل لكل الأوامر.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أكسس",
     "lesson": "a1",
@@ -16725,6 +16821,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Alt+X بيوديك لتبويب External Data، وAlt+Y,1 لتبويب Database Tools.",
     "en": "Go to External Data or Database Tools.",
+    "plain": "الاختصارين بيفتحوا البيانات الخارجية وأدوات القاعدة، وده أسرع من الماوس.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أكسس",
     "lesson": "a1",
@@ -16734,6 +16831,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Alt+Q بيفتح Tell me للبحث عن أي أمر بالاسم.",
     "en": "Open the Tell me box.",
+    "plain": "Tell me بيدور على الأمر بالاسم، وده أسرع طريقة توصل لحاجة مش عارف مكانها.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أكسس",
     "lesson": "a1",
@@ -16743,6 +16841,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Alt لوحده بيظهر KeyTips على الشريط، وبعدها تضغط حرف التبويب.",
     "en": "Show the ribbon KeyTips.",
+    "plain": "مفاتيح التبويبات بتظهر بالضغط على Alt، وبعدها حرف التبويب.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أكسس",
     "lesson": "a1",
@@ -16752,6 +16851,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "F1 بيفتح نافذة المساعدة، ولو دورت فيها على اسم الأمر بتلاقي مكانه.",
     "en": "Open Help.",
+    "plain": "المساعدة بتبين مكان الأمر، وده أسرع من تدور في التبويبات.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أكسس",
     "lesson": "a1",
@@ -16761,6 +16861,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Alt+F4 بيقفل أكسس، وبيسألك تحفظ التعديلات غير المحفوظة.",
     "en": "Exit Access.",
+    "plain": "إغلاق البرنامج بيسأل عن الحفظ، فمش بتخسر التعديل لو ردت صح.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أكسس",
     "lesson": "a1",
@@ -16770,6 +16871,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "F2 في لوحة التنقل بيغيّر اسم الكائن المحدد، بشرط يكون مقفول.",
     "en": "Rename the selected object.",
+    "plain": "إعادة التسمية بتشتغل على الكائن المقفول بس، لأن الكائن المفتوح ممكن يتعارض.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أكسس",
     "lesson": "a1",
@@ -16779,6 +16881,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Enter في لوحة التنقل بيفتح الجدول أو الاستعلام في Datasheet View، والنموذج أو التقرير عادي.",
     "en": "Open the selected object.",
+    "plain": "الفتح العادي بيوري البيانات أو الشكل، وده اللي المستخدم بيعمله.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أكسس",
     "lesson": "a1",
@@ -16788,6 +16891,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+Enter في لوحة التنقل بيفتح الكائن في Design View على طول.",
     "en": "Open the selected object in Design View.",
+    "plain": "الفتح في التصميم بيديك الهيكل، وده اللي بيتعدل.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أكسس",
     "lesson": "a1",
@@ -16797,6 +16901,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Shift+F2 بيفتح Zoom، وده أسهل طريقة تكتب تعبير طويل في خانة صغيرة.",
     "en": "Open the Zoom box.",
+    "plain": "نافذة التكبير بتديك مساحة أكبر لكتابة تعبير طويل، وده بيقلل الأخطاء.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أكسس",
     "lesson": "a2",
@@ -16806,6 +16911,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+Enter في حقل نص طويل بيدخل سطر جديد جوّا نفس الحقل.",
     "en": "Insert a new line in a Long Text field.",
+    "plain": "السطر الجديد في النص الطويل بيمشي بـ Ctrl+Enter، مش Enter.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أكسس",
     "lesson": "a2",
@@ -16815,6 +16921,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "F4 أو Alt+Down بيفتح قائمة الـ Combo Box عشان تختار منها بالكيبورد.",
     "en": "Open a combo box list.",
+    "plain": "فتح القايمة بالكيبورد بيخليك تختار من غير ما تسيب الكيبورد.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أكسس",
     "lesson": "a6",
@@ -16824,6 +16931,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "F9 بيحدّث محتوى قائمة الـ Lookup أو الـ Combo Box لو البيانات اتغيرت.",
     "en": "Refresh a lookup list.",
+    "plain": "التحديث بيسحب القيم الجديدة من المصدر، ومهم لو القايمة بتتغير.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أكسس",
     "lesson": "a6",
@@ -16833,6 +16941,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Shift+F9 أو F5 بيعيد تشغيل الاستعلام اللي تحت النموذج ويجيب البيانات الحديثة.",
     "en": "Requery the underlying data.",
+    "plain": "إعادة تشغيل الاستعلام بتجيب البيانات الحديثة، وإلا الشكل بيفضل قديم.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أكسس",
     "lesson": "a6",
@@ -16842,6 +16951,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "في تصميم الاستعلام، المسافة بتضيف العمود المحدد للنتيجة، والمسافة تاني بتشيله.",
     "en": "Space adds or removes the selected column from the output.",
+    "plain": "المسافة بتضيف العمود وتشيله، وده أسرع من الكليك اليمين.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أكسس",
     "lesson": "a5",
@@ -16851,6 +16961,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Delete في تصميم الاستعلام بيشيل الجدول أو خط الربط المحدد.",
     "en": "Delete removes the selected table or join.",
+    "plain": "مسح الجدول من الشبكة بيشيله من الاستعلام، والبيانات مش بتتمسح.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أكسس",
     "lesson": "a5",
@@ -16860,6 +16971,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "F2 في شبكة الاستعلام بينقل بين تحرير النص وتحديد الخلية، وبيسهل تعديل الشرط.",
     "en": "Toggle Edit and cell-selection mode in the query grid.",
+    "plain": "التبديل بين الكتابة والتحديد في الشبكة بيمنع تعديل خلية غلط.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أكسس",
     "lesson": "a5",
@@ -16869,6 +16981,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+Space في شبكة الاستعلام بيعلم العمود كله، وDelete بيمسح قيمه.",
     "en": "Select a whole grid column.",
+    "plain": "تحديد العمود كله وبعدها مسح بيفضي الشروط بسرعة.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أكسس",
     "lesson": "a5",
@@ -16878,6 +16991,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+Down وCtrl+Up بيتنقلوا لآخر أو أول صف في نفس العمود في الشبكة.",
     "en": "Jump to the last or first row of a column.",
+    "plain": "التنقل لآخر أو أول صف في العمود بيساعد في الشروط المتعددة.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أكسس",
     "lesson": "a5",
@@ -16887,6 +17001,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Tab وShift+Tab بيتنقلوا بين خانات الشبكة، وبيوفروا وقت كبير في كتابة الشروط.",
     "en": "Move between grid cells.",
+    "plain": "التنقل بالتاب بين خانات الشبكة بيوفر وقت كبير في كتابة الشروط.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أكسس",
     "lesson": "a5",
@@ -16896,6 +17011,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+P بيفتح الطباعة من أي ورقة بيانات أو نموذج أو تقرير.",
     "en": "Open Print.",
+    "plain": "الطباعة من أي كائن بتشتغل بنفس الاختصار، والفرق في اللي بيتطبع.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أكسس",
     "lesson": "a7",
@@ -16905,6 +17021,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "S بيفتح Page Setup في النموذج أو التقرير في وضع المعاينة.",
     "en": "Open Page Setup in preview.",
+    "plain": "إعداد الصفحة في المعاينة بيسهل التعديل قبل الطباعة.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أكسس",
     "lesson": "a7",
@@ -16914,6 +17031,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Esc بيلغي Print Preview أو Layout Preview ويرجعك للتصميم.",
     "en": "Cancel preview.",
+    "plain": "الخروج من المعاينة بيرجعك للتصميم، والتعديل بيبقى محفوظ لو حفظت.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أكسس",
     "lesson": "a7",
@@ -16923,6 +17041,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Alt+F5 في المعاينة بيفتح خانة رقم الصفحة، تكتب الرقم وتضغط Enter.",
     "en": "Jump to a page number in preview.",
+    "plain": "الانتقال لصفحة برقمها في المعاينة بيساعدك تراجع صفحة معينة بس.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أكسس",
     "lesson": "a7",
@@ -16932,6 +17051,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Tab وShift+Tab بينقلوا للحقل التالي أو السابق في ورقة البيانات والنموذج.",
     "en": "Next or previous field.",
+    "plain": "التنقل بين الحقول بالتاب هو اللي المستخدم بيعمله، فخليه منطقي.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أكسس",
     "lesson": "a4",
@@ -16941,6 +17061,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "في Form View، Ctrl+Page Down بينقل للسجل التالي وCtrl+Page Up للسابق.",
     "en": "Next or previous record in a form.",
+    "plain": "التنقل بين السجلات بالكيبورد أسرع من الماوس في الإدخال المتتابع.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أكسس",
     "lesson": "a6",
@@ -16950,6 +17071,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Home وEnd بينقلوا لأول أو آخر كنترول في النموذج من غير ما تغير السجل.",
     "en": "First or last control on the form.",
+    "plain": "الانتقال لأول أو آخر كنترول بيخليك تلف في الشاشة بسرعة.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أكسس",
     "lesson": "a6",
@@ -16959,6 +17081,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+Tab بينقل من الـ Subform للنموذج الأب، وCtrl+Shift+Tab بيرجع.",
     "en": "Move between a subform and its parent form.",
+    "plain": "الخروج من النموذج الفرعي للأب بالاختصار، وده بيمنع اللخبطة في التنقل.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أكسس",
     "lesson": "a6",
@@ -16968,6 +17091,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+G بيفتح Immediate Window في محرر VBA، ومفيد لو بتشتغل بكود.",
     "en": "Open the Immediate window in the VBA editor.",
+    "plain": "نافذة الكود الفورية بتستخدمها في تجربة التعبيرات، وده للمتقدمين.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أكسس",
     "lesson": "a2",
@@ -16977,6 +17101,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Alt+F11 بيفتح محرر VBA، وده مكان الأكواد والوحدات.",
     "en": "Open the VBA editor.",
+    "plain": "محرر الكود هو مكان الوحدات، ومنه تكتب VBA.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أكسس",
     "lesson": "a2",
@@ -16986,6 +17111,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Print Screen بينسخ صورة الشاشة، وAlt+Print Screen صورة النافذة الحالية بس.",
     "en": "Copy a screenshot to the clipboard.",
+    "plain": "تصوير الشاشة أو النافذة بيفيد في توثيق المشاكل للدعم.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أكسس",
     "lesson": "a1",
@@ -16995,6 +17121,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+C وCtrl+V بينسخوا ويلزقوا محتوى الخلية، لكن في وضع التحرير (بعد F2).",
     "en": "Copy and paste inside a cell in Edit mode.",
+    "plain": "النسخ في وضع التحرير بيمشي على النص، مش على الخلية كلها.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أكسس",
     "lesson": "a2",
@@ -17004,6 +17131,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Insert بينقل بين وضع الإدخال ووضع الكتابة فوق النص (Overtype) جوّا الخلية.",
     "en": "Toggle Insert and Overtype in a cell.",
+    "plain": "وضع الكتابة فوق النص بيستبدل الحروف بدل ما يضيفها، فخد بالك.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أكسس",
     "lesson": "a2",
@@ -17013,6 +17141,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "F2 ثم Shift+End وShift+Home بيحددوا نص الخلية بالكامل عشان تستبدله بسرعة.",
     "en": "Select the cell text in Edit mode.",
+    "plain": "تحديد نص الخلية كله بيخلي الاستبدال بضغطة واحدة.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أكسس",
     "lesson": "a4",
@@ -17022,6 +17151,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "أهم اختصارين للإدخال السريع في أكسس: Ctrl+' لنسخ القيمة من السجل السابق، وCtrl++ لإضافة سجل جديد.",
     "en": "Ctrl+' copies the previous value; Ctrl++ adds a record.",
+    "plain": "الاختصارين دول أسرع حاجة في الإدخال المتكرر، وبيوفرا وقت كبير.",
     "kind": "rule",
     "topic": "اختصارات الكيبورد في أكسس",
     "lesson": "a4"
@@ -17029,6 +17159,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "في تصميم الاستعلام، المسافة والـ Delete أسرع من الكليك اليمين لما بتظبط الأعمدة.",
     "en": "Space and Delete beat the right-click menu in the query grid.",
+    "plain": "المسافة والـ Delete أسرع من الكليك اليمين في شبكة التصميم.",
     "kind": "rule",
     "topic": "اختصارات الكيبورد في أكسس",
     "lesson": "a5"
@@ -17036,6 +17167,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو نسيت اختصار، اضغط Alt واقرا الـ KeyTips على الشريط، وده بيديك مسار كامل بالكيبورد.",
     "en": "Press Alt and read the KeyTips.",
+    "plain": "مفاتيح التبويبات بتديك مسار كامل بالكيبورد لأي أمر.",
     "kind": "rule",
     "topic": "اختصارات الكيبورد في أكسس",
     "lesson": "a1"
@@ -17045,6 +17177,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "قبل ما تفتح أكسس، اكتب على ورق الكائنات المطلوبة: طلاب، دورات، حضور، وشاشة إدخال، وتقرير شهري.",
     "en": "Plan the objects on paper first: students, courses, attendance, a form, a monthly report.",
+    "plain": "التخطيط على ورق قبل البناء بيمنع إعادة التصميم بعد الإدخال.",
     "kind": "step",
     "topic": "مشروع: قاعدة بيانات حضور المركز",
     "lesson": "a9"
@@ -17052,6 +17185,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "حدد الحقول لكل جدول: Students (StudentID, Name, Phone, CourseID) وAttendance (StudentID, Date, Status).",
     "en": "Students(StudentID, Name, Phone, CourseID); Attendance(StudentID, Date, Status).",
+    "plain": "الحقول بتتحدد مع أنواعها من الأول، وكل جدول بياخد مفاتيحه.",
     "kind": "step",
     "topic": "مشروع: قاعدة بيانات حضور المركز",
     "lesson": "a9"
@@ -17059,6 +17193,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "افتح قاعدة جديدة: File > New > Blank database، وسمّيها AlHayatAttendance.accdb.",
     "en": "File > New > Blank database.",
+    "plain": "قاعدة جديدة باسم واضح بتمنع اللخبطة بين النسخ بعدين.",
     "kind": "step",
     "topic": "مشروع: قاعدة بيانات حضور المركز",
     "lesson": "a9",
@@ -17067,6 +17202,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "اعمل جدول Students: Create > Table Design، StudentID AutoNumber كمفتاح أساسي، والاسم Short Text.",
     "en": "Create > Table Design for Students.",
+    "plain": "المفتاح التلقائي بيديك تعريف وحيد لكل طالب، والاسم نص.",
     "kind": "step",
     "topic": "مشروع: قاعدة بيانات حضور المركز",
     "lesson": "a9",
@@ -17075,6 +17211,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "خلي Phone من نوع Short Text، عشان الصفر الأول مايضيعش.",
     "en": "Phone as Short Text keeps the leading zero.",
+    "plain": "التليفون نص عشان الصفر الأول مايتحولش رقم.",
     "kind": "step",
     "topic": "مشروع: قاعدة بيانات حضور المركز",
     "lesson": "a9"
@@ -17082,6 +17219,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "اعمل جدول Courses: CourseID AutoNumber وCourseName Short Text وHours Number.",
     "en": "Courses: CourseID, CourseName, Hours.",
+    "plain": "جدول الدورات بيخلي اسم الدورة في مكان واحد، ومش بيتكرر في كل سجل.",
     "kind": "step",
     "topic": "مشروع: قاعدة بيانات حضور المركز",
     "lesson": "a9"
@@ -17089,6 +17227,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "اعمل جدول Attendance: StudentID Number وDate Date/Time وStatus Short Text، ومفتاح أساسي مركب من الطالب والتاريخ.",
     "en": "Attendance: composite key on StudentID + Date.",
+    "plain": "جدول الحضور بيربط الطالب بالتاريخ، والمفتاح المركب بيمنع التكرار.",
     "kind": "step",
     "topic": "مشروع: قاعدة بيانات حضور المركز",
     "lesson": "a9"
@@ -17096,6 +17235,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "المفتاح المركب بيمنع تسجيل نفس الطالب مرتين في نفس اليوم.",
     "en": "The composite key blocks duplicate daily rows.",
+    "plain": "المفتاح المركب بيمنع تسجيل نفس الطالب مرتين في نفس اليوم، وده أهم شرط في الحضور.",
     "kind": "step",
     "topic": "مشروع: قاعدة بيانات حضور المركز",
     "lesson": "a9"
@@ -17103,6 +17243,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "اربط الجداول: Database Tools > Relationships، واسحب StudentID من Students لـ StudentID في Attendance.",
     "en": "Database Tools > Relationships.",
+    "plain": "الربط بيتعمل بالسحب بين الحقلين، وأكسس بيقترح النوع.",
     "kind": "step",
     "topic": "مشروع: قاعدة بيانات حضور المركز",
     "lesson": "a9",
@@ -17111,6 +17252,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "فعّل Enforce Referential Integrity، وسيب Cascade Delete مقفول، عشان ماتفقدش سجلات بالغلط.",
     "en": "Enforce integrity; leave cascade delete off.",
+    "plain": "التكامل المرجعي بيحمي البيانات، وسيبه بدون حذف متسلسل عشان ماتفقدش سجلات.",
     "kind": "step",
     "topic": "مشروع: قاعدة بيانات حضور المركز",
     "lesson": "a9",
@@ -17119,6 +17261,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو عندك ملف إكسل بأسماء الطلبة: External Data > From File > Excel، واستوردهم في Students.",
     "en": "Import the student list from Excel.",
+    "plain": "الاستيراد من إكسل بيوفر إدخال الأسماء يدوي، والأفضل تراجع بعدها.",
     "kind": "step",
     "topic": "مشروع: قاعدة بيانات حضور المركز",
     "lesson": "a9",
@@ -17127,6 +17270,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "بعد الاستيراد، راجع الحقول: الاسم نص، والتليفون نص، وكود الدورة رقم.",
     "en": "Check types after import.",
+    "plain": "مراجعة الأنواع بعد الاستيراد بتمنع أرقام التليفون من إنها تتحول رقم.",
     "kind": "step",
     "topic": "مشروع: قاعدة بيانات حضور المركز",
     "lesson": "a9"
@@ -17134,6 +17278,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "اعمل نموذج الإدخال: اختار Attendance > Create > Form، وشيل الحقول الزيادة.",
     "en": "Create > Form on Attendance.",
+    "plain": "النموذج التلقائي بيجيب كل الحقول، وبعدها تشيل اللي مش محتاجه.",
     "kind": "step",
     "topic": "مشروع: قاعدة بيانات حضور المركز",
     "lesson": "a9",
@@ -17142,6 +17287,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "في النموذج، حوّل حقل StudentID لـ Combo Box بيعرض اسم الطالب ويخزن رقمه.",
     "en": "Turn StudentID into a combo box showing names.",
+    "plain": "القائمة المنسدلة بتخلي الإدخال بالاسم والتخزين بالرقم، وده أنفع للمستخدم.",
     "kind": "step",
     "topic": "مشروع: قاعدة بيانات حضور المركز",
     "lesson": "a9",
@@ -17150,6 +17296,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "حقل Status يبقى Combo Box بقيم: حاضر;غايب;متأخر، مع Limit To List = Yes.",
     "en": "Status combo with a fixed list.",
+    "plain": "حصر الحالة في قايمة بيمنع الأخطاء الإملائية في كلمة حاضر.",
     "kind": "step",
     "topic": "مشروع: قاعدة بيانات حضور المركز",
     "lesson": "a9",
@@ -17158,6 +17305,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "حقل Date ياخد Default Value =Date() عشان يفتح على النهاردة على طول.",
     "en": "Default Value =Date().",
+    "plain": "التاريخ الافتراضي بيخلي السجل يفتح على النهاردة، وده أسرع في التسجيل اليومي.",
     "kind": "step",
     "topic": "مشروع: قاعدة بيانات حضور المركز",
     "lesson": "a9",
@@ -17166,6 +17314,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "اعمل استعلام حضور النهاردة: Create > Query Design، وحط Criteria =Date() على حقل Date.",
     "en": "Query with =Date() on Date.",
+    "plain": "شرط تاريخ النهاردة بيخلي الاستعلام يوريك حضور اليوم بس.",
     "kind": "step",
     "topic": "مشروع: قاعدة بيانات حضور المركز",
     "lesson": "a9",
@@ -17174,6 +17323,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "اعمل استعلام غياب: كل الطلاب اللي مش ليهم سجل حضور النهاردة، بربط خارجي وIs Null.",
     "en": "Absent students: outer join plus Is Null.",
+    "plain": "استعلام الغياب بيربط خارجياً وبيدور على الفراغ، وده اللي بيطلع اللي ماسجلش.",
     "kind": "step",
     "topic": "مشروع: قاعدة بيانات حضور المركز",
     "lesson": "a9"
@@ -17181,6 +17331,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "اعمل تقرير شهري: Create > Report Wizard على استعلام بيجمع بالطالب، مع Count لأيام الحضور.",
     "en": "Report Wizard on a grouped query.",
+    "plain": "التقرير الشهري بيتعمل من استعلام مجمّع، وده أسرع من بناء الحساب في التقرير.",
     "kind": "step",
     "topic": "مشروع: قاعدة بيانات حضور المركز",
     "lesson": "a9",
@@ -17189,6 +17340,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "في التقرير، جمّع بالطالب (Group & Sort) وحط العدد في Group Footer.",
     "en": "Group by student; count in the group footer.",
+    "plain": "التجميع بالطالب والمجموع في تذييل المجموعة بيدي عدد أيام حضور كل طالب.",
     "kind": "step",
     "topic": "مشروع: قاعدة بيانات حضور المركز",
     "lesson": "a9",
@@ -17197,6 +17349,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "ضيف ترويسة فيها اسم المركز والتاريخ، وتذييل فيه رقم الصفحة.",
     "en": "Header with the centre name and date; footer with page numbers.",
+    "plain": "الترويسة والتذييل بيدوا التقرير شكله الرسمي، ورقم الصفحة ضروري لو أكثر من صفحة.",
     "kind": "step",
     "topic": "مشروع: قاعدة بيانات حضور المركز",
     "lesson": "a9"
@@ -17204,6 +17357,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "اعمل نموذج قائمة رئيسية فيه أزرار: تسجيل حضور، تقرير شهري، خروج.",
     "en": "A menu form with three buttons.",
+    "plain": "القائمة الرئيسية بأزرار بتخلي التطبيق يتستخدم من غير ما حد يفتح لوحة التنقل.",
     "kind": "step",
     "topic": "مشروع: قاعدة بيانات حضور المركز",
     "lesson": "a9",
@@ -17212,6 +17366,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "جرّب السيناريو كامل: ضيف طالب، سجّل حضوره، افتح تقرير، وشوف الأرقام صح.",
     "en": "Test the whole flow with real data.",
+    "plain": "تجربة السيناريو كامل بتكشف المشاكل قبل التسليم، وخصوصاً الأرقام في التقرير.",
     "kind": "step",
     "topic": "مشروع: قاعدة بيانات حضور المركز",
     "lesson": "a9"
@@ -17219,6 +17374,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "اعمل Compact and Repair، وبعدها نسخة احتياطية باسم فيه التاريخ.",
     "en": "Compact, then back up with the date.",
+    "plain": "الضغط والإصلاح ثم النسخة الاحتياطية، وده آخر خطوة قبل التسليم.",
     "kind": "step",
     "topic": "مشروع: قاعدة بيانات حضور المركز",
     "lesson": "a9",
