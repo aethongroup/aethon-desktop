@@ -488,6 +488,39 @@ jobs:
             echo "that is inside the ${TOLERANCE_MIN}-minute window a release has to reach the edge, so freshness is not judged yet"
             exit 0
           fi
+          # THE DOCUMENT IS COMPARED WITH THE RELEASE LIST, NOT ONLY WITH THE EDGE. Until 2026-12-24 this step
+          # compared the generated feed with the route the edge serves, and both of them with nothing else - so
+          # a document that named the wrong release AND a route that pointed at the same wrong release read as
+          # fresh. Measured that morning: prism-web-v1a3b2d5 was published at 11:21:10Z, the row still named
+          # prism-web-v33b5197 from the day before, two freshness runs completed GREEN, and the check's own log
+          # line said "the newest release in the feed is prism/web, prism-v1a3b2d5-web.zip, published
+          # 2026-12-24T11:21:10Z" - it could see the release the document did not name and reported it as a note.
+          # A check that notices and does not stop is worse than no check, so a release newer than the row is now
+          # a FAIL that names both and says what to run.
+          FAMILY=$(printf '%s' "$row_tag" | sed -E 's/-v[0-9A-Za-z._-]+$//')
+          if [ -z "$row_tag" ]; then
+            echo "the row names no tag, so the release list cannot be compared with it; the edge comparison below is the only reading this run has"
+          elif [ "$FAMILY" = "$row_tag" ]; then
+            echo "the row's tag $row_tag carries no -v<build> suffix, so no family prefix could be derived from it; the edge comparison below is the only reading this run has"
+          else
+            NEWEST=$(gh api "repos/${{ github.repository }}/releases?per_page=100" --paginate \
+                      --jq "[.[] | select(.draft == false) | select(.tag_name | startswith(\"${FAMILY}-v\"))] | sort_by(.published_at) | .[-1] | \"\(.tag_name)|\(.published_at)\"" 2>/dev/null || true)
+            NEW_TAG=${NEWEST%%|*}; NEW_AT=${NEWEST#*|}
+            if [ -z "$NEW_TAG" ] || [ "$NEW_TAG" = "null" ]; then
+              echo "COULD-NOT-RUN: the release list answered nothing for the family $FAMILY, so whether the document names its newest release was not measured"
+            elif [ "$NEW_TAG" = "$row_tag" ]; then
+              echo "the document names the newest release of $FAMILY ($NEW_TAG, published $NEW_AT), so it is not behind the release list"
+            elif [ "$NEW_AT" \> "$rel_at" ]; then
+              echo "FAIL: $FAMILY has a newer published release than the one this document names."
+              echo "      the release list's newest is $NEW_TAG, published $NEW_AT"
+              echo "      the feed row names $row_tag ($file), published $rel_at"
+              echo "      So the feed is behind the releases, and the edge can only be as fresh as the document it reads."
+              echo "      Run: gh workflow run downloads-page.yml --repo ${{ github.repository }} - and fix the generator if it runs and does not move this row."
+              exit 1
+            else
+              echo "the document names $row_tag and the release list's newest for $FAMILY is $NEW_TAG ($NEW_AT), which is not newer; nothing here says the feed is behind"
+            fi
+          fi
           # Where the chain ENDS, not what its first hop says. Since the /gh shim went in, /latest answers
           # 302 to the router and the router answers 302 to the asset, so the first Location is a different
           # string from the release URL by construction. Comparing that first hop made this step red for
