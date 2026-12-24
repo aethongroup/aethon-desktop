@@ -85,7 +85,14 @@ function createAgent(config) {
     onChange: (np) => emit({ event: 'media', data: np }),
     onVolume: (v) => emit({ event: 'volume', data: v })
   });
-  const perms = new Permissions({ onRequest: () => {} });
+  /* THE ASK HAS TO LEAVE THE AGENT. This callback was an empty function, so `perms.request` waited its
+   * full 120 seconds and then resolved 'deny' - and nothing was ever emitted, so no page, no strip and no
+   * row could know a plan had stopped to ask. Measured on Windows run 51521439561 (1.10.153): the step
+   * went 'running', the agent card updated, and then ninety seconds of nothing, with no permission event
+   * in the trace. A gate nobody can see is a gate that reads as a plan that did nothing. The agent is
+   * built below, so the ask is forwarded through a holder set the moment it exists. */
+  let agentRef = null;
+  const perms = new Permissions({ onRequest: (req) => { if (agentRef) agentRef.emitPermission(req); } });
   if (c.grantsFile) {
     try { perms.load(JSON.parse(fs.readFileSync(c.grantsFile, 'utf8'))); } catch {}
   }
@@ -113,7 +120,9 @@ function createAgent(config) {
     telegramSend: c.telegramSend || (async () => ({ ok: false, reason: 'no_telegram' })),
     win: c.win || { screen, uia, input, clipboard, apps, excel, pdf: pdfBridge }
   };
-  return new Agent(deps);
+  const agent = new Agent(deps);
+  agentRef = agent;
+  return agent;
 }
 
 // The stop chord is the one control that has to work while a game owns the

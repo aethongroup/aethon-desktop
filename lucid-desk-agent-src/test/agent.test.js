@@ -230,3 +230,23 @@ test('a task carrying no instruction refuses and names the field', async () => {
   assert.strictEqual(wrongKey.field, 'instruction');
   assert.strictEqual(h.events.filter((e) => e.event === 'plan').length, 0, 'and no plan was made');
 });
+
+// THE ASK HAS TO LEAVE THE AGENT. createAgent wired Permissions with an empty onRequest, so a gated step
+// waited its full 120 seconds, resolved 'deny', and emitted nothing: on Windows run 51521439561 (1.10.153)
+// the step went 'running' and then ninety seconds passed with no permission event anywhere. A person could
+// not have answered an ask they were never shown. This holds the wiring itself, through createAgent.
+test('a gated step emits its ask, and the answer releases it', async () => {
+  const emitted = [];
+  const { createAgent } = require('../src/index.js');
+  const agent = createAgent({ emit: (e) => emitted.push(e), win: fakeWin(), lang: 'ar' });
+  const wait = agent.deps.perms.request({ id: 's1', kind: 'screenshot', label_ar: 'قراءة الشاشة' });
+  for (let i = 0; i < 40 && !emitted.some((e) => e.event === 'permission'); i++) {
+    await new Promise((r) => setTimeout(r, 25));
+  }
+  const ask = emitted.find((e) => e.event === 'permission');
+  assert.ok(ask, 'the ask must be emitted, or nobody can answer it: ' + JSON.stringify(emitted.map((e) => e.event)));
+  assert.ok(ask.requestId, 'and it must carry the id the answer needs');
+  assert.deepStrictEqual(ask.answers, ['deny', 'once', 'always']);
+  agent.deps.perms.decide(ask.requestId, 'once');
+  assert.strictEqual(await wait, 'once', 'the answer releases the step');
+});

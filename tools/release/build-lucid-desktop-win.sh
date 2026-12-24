@@ -538,13 +538,31 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
     console.log('TRACE: ' + await ev('JSON.stringify(window.__lucidDeskTrace || null)'));
     const clicked = await ev('(function(){var b=document.querySelector(".desk-plan .btn.primary")||document.querySelector(".desk-plan button");if(!b)return "nobutton";b.click();return "ok"})()');
     if (clicked !== 'ok') { console.log('FAIL: the plan card has no approve control'); process.exit(1); }
-    let after = JSON.parse(await readDesk());
+    /* A PLAN THAT STOPS TO ASK IS NOT A PLAN THAT DID NOTHING. The agent asks before a gated step and
+       waits; this row answers the ask the way a person would - allow once - and only then waits for the
+       sentence. Before 1.10.154 the ask never left the agent (index.js wired an empty onRequest), so the
+       row could not have seen it even if it had looked. */
     let w2 = 0;
+    let asked = 0;
+    while (w2 < 3000) {
+      const perm = await ev('(function(){var c=document.querySelector(".desk-permission");if(!c)return "none";var b=c.querySelector("button.btn.primary")||c.querySelector("button");if(!b)return "nobutton";b.click();return "clicked"})()');
+      if (perm === 'clicked') { asked++; console.log('permission ask: clicked allow once'); break; }
+      await sleep(500); w2 += 500;
+    }
+    if (!asked) console.log('permission ask: none appeared');
+    let after = JSON.parse(await readDesk());
     /* NINETY SECONDS, NOT THIRTY. The plan that ran on 51514935928 emitted a step event and then an
        'agent' event and nothing else inside thirty seconds - a screen capture and its OCR on a runner
        can take longer than that, and a row that gives up early reports "no sentence" for a plan that was
        still working. The wait is bounded and the trace says what arrived, so a real hang still fails. */
-    while ((!after.text || after.text.length < 2) && w2 < 90000) { await sleep(500); w2 += 500; after = JSON.parse(await readDesk()); }
+    while ((!after.text || after.text.length < 2) && w2 < 150000) {
+      await sleep(500); w2 += 500; after = JSON.parse(await readDesk());
+      /* The ask can arrive a moment after the click, when the step reaches its gate. */
+      if (!asked) {
+        const perm = await ev('(function(){var c=document.querySelector(".desk-permission");if(!c)return "none";var b=c.querySelector("button.btn.primary")||c.querySelector("button");if(!b)return "nobutton";b.click();return "clicked"})()');
+        if (perm === 'clicked') { asked++; console.log('permission ask: clicked allow once (during the wait)'); }
+      }
+    }
     console.log('waited after approval: ' + w2 + 'ms');
     console.log('after approval: ' + (after.text || '(nothing)').replace(/\s+/g, ' ').slice(0, 300));
     console.log('TRACE after approval: ' + await ev('JSON.stringify(window.__lucidDeskTrace || null)'));
