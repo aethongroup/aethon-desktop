@@ -71,6 +71,18 @@ RECEIPT_DIR="$GIT_COMMON/gate-receipts"
 # the tree. (Fixed on the landing lane in bc4b8a5bf; this is the same default, and the fixture beside it is what
 # keeps it from coming back.)
 GATE_LOG_DIR="${GATE_LOG_DIR:-$RECEIPT_DIR/logs}"
+# A GATE THAT IS KILLED MUST SAY SO WHERE THE READER IS LOOKING. Measured 2026-12-24: a lane ran
+# `timeout 115 bash tools/ci/push.sh gate`, the ceiling fell in the middle of the gate, and the output ended on
+# a rule's PASS line with no verdict under it - which is the same defect as a truncated log read as a pass,
+# one layer out. The trap prints the verdict that is missing, with how long it ran, so a killed gate cannot be
+# mistaken for a green one by whoever opens the run page next. Push mode installs its own trap further down
+# and that one still wins for a push in flight.
+GATE_STARTED_AT=$(date +%s)
+_terminated_without_verdict() {
+  echo "push.sh: COULD-NOT-RUN - the gate was terminated by a signal after $(( $(date +%s) - GATE_STARTED_AT ))s with no verdict, so nothing was measured and nothing was pushed. A caller's ceiling is not a result: run it detached and poll it, or give it a longer one, and do not read this run as a pass."
+  exit 3
+}
+trap _terminated_without_verdict INT TERM
 RECEIPT_MAX_AGE_MINUTES=180
 
 # WHICH RULES THE GATE ACTUALLY RAN, from the gate's own lines. This is not the same question as "which rules
