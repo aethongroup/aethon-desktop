@@ -5000,7 +5000,7 @@ for (const [product, body] of Object.entries(all)) {
     // The same gate as versions.json, applied to the file a client actually reads. A route with both
     // is a row that says "not published" while pointing at a build; a route with neither is the
     // silence, moved down a level.
-    const routeBody = routeAnswer(product, os, asset, reason, body, generated, GENERATOR);
+    const routeBody = routeAnswer(product, os, asset, reason, body, generated, GENERATOR, { staleAfter });
     if (!routeBody) {
       routeGaps.push(`${product}/${os}.json: ` + (asset
         ? `a download and a reason for the same route (it would say "not published" while pointing at ${asset.file})`
@@ -7549,7 +7549,7 @@ for (const [path, product, os] of pendingRoutes) {
   const body = all[product] || {};
   const asset = (body.platforms || {})[os];
   const reason = (body.unavailable || {})[os];
-  const routeBody = routeAnswer(product, os, asset, reason, body, generated, GENERATOR);
+  const routeBody = routeAnswer(product, os, asset, reason, body, generated, GENERATOR, { staleAfter });
   if (!routeBody) {
     console.error(`FAIL: ${product}/${os}.json cannot be written from the finished rows: ` + (asset
       ? `it names a download and a reason for the same route (it would say "not published" while pointing at ${asset.file})`

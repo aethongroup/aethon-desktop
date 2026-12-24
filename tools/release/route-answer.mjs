@@ -10,7 +10,21 @@
 // The generator parameter is the provenance stamp the caller already computes; it is passed rather than
 // imported so this module does not have to know how the generator identifies itself.
 
-export function routeAnswer(product, os, asset, reason, body, generated, generator = 'unknown') {
+/* THE ROW MUST BE ABLE TO SAY HOW OLD IT IS, ON BOTH HOSTS.
+ *
+ * The worker answers /version/<product>/<os> with generated, staleAfter and stale, because it computes them at
+ * request time (documentStaleness). The static file on the pages host carried generated and stopped there, so
+ * on 2026-12-24 an installed app reading the host it actually asks (datum-dl.pages.dev, named in
+ * check-update-card.mjs and in alhayat-room's app.js) got a row that could not say whether it was fresh, while
+ * the same row on the router could. Any stale-refusal built on that row could never fire for a real install.
+ *
+ * It carries staleAfter and NOT stale. stale is a comparison against the clock of whoever is reading, and a
+ * file written once would freeze the answer at generation time - `stale: false` on a row that went stale an
+ * hour later is a false statement, and the null the worker uses for "unknown" reads as falsy to the consumer
+ * that matters. A deadline is a fact that does not age; a verdict is not. The reader compares.
+ */
+export function routeAnswer(product, os, asset, reason, body, generated, generator = 'unknown', freshness = null) {
+  const deadline = freshness && freshness.staleAfter ? { staleAfter: freshness.staleAfter } : {};
   /* A RETIRED PRODUCT'S THREE DOCUMENTS MUST BE UNABLE TO DISAGREE. main's decision, 2026-12-23 04:28:
      /dl keeps its 302 to the successor's file - the door is the one document that still points at a file,
      because that is the retirement instruction of 2026-12-19 and it is what a person clicks - while
@@ -40,18 +54,18 @@ export function routeAnswer(product, os, asset, reason, body, generated, generat
          that is the retirement instruction - but the answer about a retired product carries neither. */
       ...(row.published ? { published: row.published } : {}),
       ...(reason ? { unavailable: reason } : {}),
-      generated, generator
+      generated, generator, ...deadline
     };
   }
   if (Boolean(asset) === Boolean(reason)) return null;
-  if (asset) return { product, os, ...asset, state: 'build', generated, generator };
+  if (asset) return { product, os, ...asset, state: 'build', generated, generator, ...deadline };
   return {
     product, os, state: 'withheld', available: false,
     ...(reason ? { unavailable: reason } : {}),
     // A product with no build at all keeps the marker it has always carried: a consumer that reads
     // no_builds keeps working, and the per-platform reason sits beside it rather than replacing it.
     ...(body.no_builds ? { no_builds: body.no_builds } : {}),
-    generated, generator
+    generated, generator, ...deadline
   };
 }
 

@@ -29,6 +29,7 @@ const buildRow = {
 
 const feed = {
   generated: '2026-12-23T10:37:42.639Z',
+  staleAfter: '2026-12-23T12:07:42.639Z',
   products: {
     alhayat: { product: 'alhayat', retired_of: 'alhayat-room', platforms: { 'linux-deb': retiredRow, windows: retiredWithFile } },
     ident: { product: 'ident', platforms: { linux: buildRow } },
@@ -42,7 +43,8 @@ globalThis.fetch = async (input) => {
 
 const worker = (await import('./datum-dl-worker/worker.js')).default;
 const workerBody = async (p) => (await worker.fetch(new Request(`https://aethon-dl.example/version/${p}`), {}, {})).json();
-const staticBody = (product, os) => routeAnswer(product, os, feed.products[product].platforms[os], null, feed.products[product], 'gen', 'test');
+const staticBody = (product, os, freshness = { staleAfter: feed.staleAfter }) =>
+  routeAnswer(product, os, feed.products[product].platforms[os], null, feed.products[product], 'gen', 'test', freshness);
 
 /* The fields a client reads to decide what it has and what it may fetch. The successor is compared for
    presence only: the static document carries the path (/dl/<successor>/<os>) and the worker expands it into
@@ -79,6 +81,29 @@ const redirects = readFileSync(HERE + '../../downloads/_redirects', 'utf8');
 const routed = (route) => redirects.split('\n').filter((l) => l.trim() && !l.trim().startsWith('#')).some((l) => l.trim().startsWith(route + ' '));
 ok(!routed('/version/alhayat/linux-deb') && !routed('/version/alhayat'), 'the pages host serves the static file for a retired product - no redirect takes that route to the worker');
 ok(routed('/version/sentrix/*'), 'and a route the site does not generate is sent to the worker, so the redirect table is read, not assumed');
+
+/* THE ROW HAS TO SAY HOW OLD IT IS, ON THE HOST THE APP ACTUALLY ASKS. Measured 2026-12-24: the static
+   /version/<product>/<os> file carried `generated` and no staleAfter while the worker carried both, so an
+   installed app reading datum-dl.pages.dev could not tell a fresh row from a stale one and any stale refusal
+   built on that row could never fire. The static file now carries the deadline; these hold it there.
+
+   It carries staleAfter and NOT stale: a verdict computed at generation time is a false statement an hour
+   later, so the planted case below refuses a body that carries one. */
+const freshStatic = (p, o) => staticBody(p, o);
+const buildStatic = freshStatic('ident', 'linux');
+const retiredStatic = freshStatic('alhayat', 'linux-deb');
+ok(buildStatic.staleAfter === feed.staleAfter, 'the static build row carries the document\'s staleAfter', buildStatic.staleAfter);
+ok(retiredStatic.staleAfter === feed.staleAfter, 'and so does a retired row, because an installed 2.6.25 reads that one too', retiredStatic.staleAfter);
+ok(buildStatic.stale === undefined && retiredStatic.stale === undefined, 'and neither carries a verdict: stale is a comparison against the reader\'s clock, and a file written once would freeze it');
+const wBuild = await workerBody('ident/linux');
+ok(wBuild.staleAfter === feed.staleAfter, 'the worker answers the same staleAfter for the same document', wBuild.staleAfter);
+
+/* PLANTED: the same route answered without the deadline is exactly the shape that shipped, and it must be
+   caught rather than read as fresh. */
+const withoutDeadline = staticBody('ident', 'linux', null);
+ok(withoutDeadline.staleAfter === undefined, 'a row built without the deadline carries no staleAfter (the shape that shipped)');
+const caught = withoutDeadline.staleAfter === feed.staleAfter ? 'pass' : 'fail';
+ok(caught === 'fail', 'and the check above calls that shape a failure rather than a fresh row');
 
 console.log(failed ? `\n${failed} case(s) failed` : '\nthe static author and the worker author agree, and the routing still gives each route the author it was tested for');
 process.exit(failed ? 1 : 0);
