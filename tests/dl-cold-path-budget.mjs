@@ -1,17 +1,19 @@
 #!/usr/bin/env node
-// What a person's FIRST click costs, when the cross-check behind it does not answer.
+// What a person's FIRST click costs, and what it may never cost them.
 //
 // Measured 2026-12-19 05:41:50 on the live router: a cold /version/cortex/linux read spent 14.630s in TTFB
 // (DNS 0.010 + TCP 0.012 + TLS 0.035) and the read immediately after spent 0.077s. The 14.6 seconds were
-// the cold invocation paying a release-list read whose own ceiling is 8000ms. This case holds the rule that
-// replaced it: the row the document states is served, the newest-tag cross-check gets a bounded wait, and
-// when the check does not answer the answer goes out marked cross_check "not_answered".
+// the cold invocation paying a release-list read whose own ceiling is 8000ms. The first answer to that was
+// a bounded cross-check; the answer since 2026-12-24 is that there is no cross-check at all. Measured
+// 2026-12-23 from the account's request table, the bounded check still cost 44,015 GitHub GraphQL requests
+// in a day with 42,210 abandoned at the eight-second ceiling, so the bound ended the waiting and not the
+// read. /version now answers the document's row and never asks GitHub.
 //
-// WHAT THE FALLBACK IS, stated here because it decides whether a fallback is allowed at all: the
-// cross-check cannot change the version this route serves. It reads the release list only to decide whether
-// to ADD document_behind (and, when the document is behind, the observed tag beside the same row). So the
-// fallback serves the same answer, with an annotation missing, and says which annotation is missing. It is
-// never a lesser version and never a guess that the person is current.
+// So this file holds the stronger rule, and the assertions below moved with it on purpose: a first click
+// never pays for a release-list read, the answer says cross_check "not_run" rather than pretending a check
+// happened, there is no background read left running for the next caller, and no trace entry claims a read
+// that was never made. A test that asserts a mechanism the worker deliberately removed teaches the next
+// reader that the removal was a mistake, so the mechanism is gone from here too.
 //
 // Run it against the file:
 //   node tests/dl-cold-path-budget.mjs
@@ -88,23 +90,23 @@ async function ask(qs) {
   return { ms, body, status: res.status, waits, timedOut: false };
 }
 
-// --- case 1: the cross-check does not answer -------------------------------------------------------
+// --- case 1: the answer never waits, because there is nothing to wait for ---------------------------
 mode = 'silent';
 const silent = await ask('?trace=1&cb=' + Date.now());
-check('the answer arrives in well under a second when the cross-check is silent', silent.ms < 2000, silent.ms + 'ms');
+check('the answer arrives in well under a second', silent.ms < 2000, silent.ms + 'ms');
 check('it is the row the document states', silent.body.version === '5.85.0' && silent.body.tag === 'cortex-desktop-v5.85.0', 'version ' + silent.body.version);
-check('and it says the cross-check did not answer rather than pretending it did', silent.body.cross_check === 'not_answered', String(silent.body.cross_check));
+check('and it says the cross-check was not run rather than pretending it answered', silent.body.cross_check === 'not_run', String(silent.body.cross_check));
 check('it does not claim document_behind on evidence it never read', silent.body.document_behind === undefined, String(silent.body.document_behind));
-check('the read that was cut short keeps running for the next caller', silent.waits.length === 1, silent.waits.length + ' background read(s)');
-check('the trace names the read that spent the budget', Array.isArray(silent.body._trace) && silent.body._trace.some((t) => t.read === 'newest-tag' && t.outcome === 'not_answered'), JSON.stringify(silent.body._trace));
+check('and nothing is left running behind the answer', silent.waits.length === 0, silent.waits.length + ' background read(s)');
+check('the trace names no release-list read, because none was made', Array.isArray(silent.body._trace) && !silent.body._trace.some((t) => t.read === 'newest-tag'), JSON.stringify(silent.body._trace));
 
-// --- case 2: the cross-check answers, so nothing changes -------------------------------------------
+// --- case 2: a feed that would answer changes nothing, because it is never asked ---------------------
 mode = 'answering';
 const answered = await ask('?trace=1&cb=' + Date.now());
-check('a cross-check that answers still produces the plain row', answered.body.version === '5.85.0' && answered.body.cross_check === undefined, String(answered.body.cross_check));
-check('and no document_behind when the release list carries no newer tag of the family', answered.body.document_behind === undefined, String(answered.body.document_behind));
+check('a feed that would answer still leaves the document row alone', answered.body.version === '5.85.0' && answered.body.cross_check === 'not_run', String(answered.body.cross_check));
+check('and no document_behind, which would be a claim about a read that did not happen', answered.body.document_behind === undefined, String(answered.body.document_behind));
 
 console.log(failures === 0
-  ? 'dl-cold-path-budget: PASS (the answer never waits on the cross-check, and says so when it is missing)'
+  ? 'dl-cold-path-budget: PASS (the answer never waits on a release-list read, because it never makes one)'
   : 'dl-cold-path-budget: FAIL (' + failures + ' case(s))');
 process.exit(failures === 0 ? 0 : 1);
