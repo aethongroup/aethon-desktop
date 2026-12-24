@@ -3225,20 +3225,29 @@ jobs:
             echo "/version/cortex carries the CORS allowance: $ACAO"
           fi
 
-          # /sha256 answers as data too, and the same rule applies: compare the content, not the hop.
+          # /sha256 answers as data too, and the same rule applies: compare the content, not the hop. The
+          # two hosts no longer answer the same ADDRESS, though: the mirror serves the digest at the
+          # content-addressed key and refuses the stable one on purpose, while the Worker computes the
+          # stable key from the row. So the comparison is between the digest each states, which is what
+          # "the same document" means now.
+          DIGEST=$(python3 -c "import json;print(json.load(open('downloads/versions.json'))['products']['eon']['platforms']['windows']['sha256'])")
+          DFILE=$(python3 -c "import json;print(json.load(open('downloads/versions.json'))['products']['eon']['platforms']['windows']['file'])")
+          test -n "$DIGEST" -a -n "$DFILE" || { echo "COULD-NOT-RUN: the feed this deployment wrote names no digest and file for eon/windows, so there is no key to read"; exit 3; }
           WORKER_SHA=$(curl -A "$UA" -sS --max-time 20 "$WORKER_HOST/sha256/eon/windows" | tr -d '\r\n')
-          LIVE_SHA=$(curl -A "$UA" -sS --max-time 20 "$SITE/sha256/eon/windows" | tr -d '\r\n')
-          echo "sha256/eon/windows: live '${LIVE_SHA:0:16}...' worker '${WORKER_SHA:0:16}...'"
-          test -n "$LIVE_SHA" || { echo "FAIL: the mirror answered nothing for /sha256/eon/windows, so the document a client reads at its own path is missing - that is this deployment's own defect and not a comparison"; exit 1; }
+          LIVE_SHA=$(curl -A "$UA" -sS --max-time 20 "$SITE/sha256/eon/windows/$DIGEST?cb=$(date +%s)" | tr -d '\r\n')
+          WORKER_D=${WORKER_SHA%% *}
+          LIVE_D=${LIVE_SHA%% *}
+          echo "sha256: the mirror at the content-addressed key states '${LIVE_D:0:16}...', the Worker at the stable key states '${WORKER_D:0:16}...'"
+          test -n "$LIVE_SHA" || { echo "FAIL: the mirror answered nothing at /sha256/eon/windows/$DIGEST, so the document a client reads at its own path is missing - that is this deployment's own defect and not a comparison"; exit 1; }
           if [ -z "$WORKER_SHA" ]; then
-            echo "FINDING: the Worker answered nothing for /sha256/eon/windows, so there is no second opinion to record; the mirror answered '${LIVE_SHA:0:16}...'"
-          elif [ "$LIVE_SHA" != "$WORKER_SHA" ]; then
+            echo "FINDING: the Worker answered nothing for /sha256/eon/windows, so there is no second opinion to record; the mirror states '${LIVE_D:0:16}...'"
+          elif [ "$LIVE_D" != "$WORKER_D" ]; then
             # Named, not fatal. This row is the one that refused the whole document on 2026-12-14 and
             # left CORTEX Android 5.87.2 unserved: the Worker was the layer that was wrong.
-            echo "FINDING: /sha256/eon/windows disagrees - live '${LIVE_SHA:0:48}...' worker '${WORKER_SHA:0:48}...'. The mirror is what this site serves; the Worker is the fallback and is being removed."
-            echo "::warning::/sha256/eon/windows: the Worker and the mirror disagree. Reported as a finding, not a refusal, so one row cannot stop the document from deploying."
+            echo "FINDING: /sha256 for eon/windows disagrees - mirror '${LIVE_D:0:48}...' worker '${WORKER_D:0:48}...'. The mirror is what this site serves; the Worker is the fallback and is being removed."
+            echo "::warning::/sha256 for eon/windows: the Worker and the mirror disagree. Reported as a finding, not a refusal, so one row cannot stop the document from deploying."
           else
-            echo "the mirror's /sha256/eon/windows body equals the Worker's answer"
+            echo "the mirror and the Worker state the same digest for eon/windows"
           fi
 
           # /latest redirects to /dl on this same host, and /dl redirects to the release asset. Two hops,
@@ -3300,24 +3309,29 @@ jobs:
           echo "unknown path answered $CODE"
           test "$CODE" = "404" || { echo "FAIL: an unknown path answered $CODE, so a missing file cannot be told from a real one"; exit 1; }
           grep -q 'There is no download at this address' /tmp/nf.html || { echo "FAIL: the 404 body is not our 404 page"; head -c 200 /tmp/nf.html; exit 1; }
-          # A checksum route that answers the page is a soft pass, the same defect class as a missing
-          # file that returns 200. A known key must be 64 hex characters and an unknown key a real 404.
-          # Same propagation as the header: the first read after a deploy can still be the previous
-          # deployment, which answered this path with the page. Retry, then judge.
-          SHA=""
-          for i in $(seq 1 12); do
-            SHA=$(curl -A "$UA" -sSL --max-time 20 "$SITE/sha256/eon/windows" | tr -d '\n')
-            case "$SHA" in
-              *'<html'*|'') echo "sha256 route not the new one yet ($i)"; sleep 5;;
-              *) break;;
-            esac
-          done
-          echo "sha256/eon/windows: $SHA"
-          # The body is the Worker's now, and the Worker answers sha256sum's format - the digest, two
-          # spaces, the file name - where the mirror's own file carried the bare digest. Both are read
-          # correctly by the one consumer that parses this (LUCID takes the first field), so the check
-          # accepts either rather than forcing the Worker to imitate a file that no longer answers.
-          grep -qE '^[0-9a-f]{64}([[:space:]]+[^[:space:]]+)?$' <<< "$SHA" || { echo "FAIL: /sha256/eon/windows is not a sha256 line: '$SHA'"; exit 1; }
+          # THE DIGEST DOCUMENT LIVES AT A CONTENT-ADDRESSED KEY, so that is the key this reads. Since
+          # 2026-12-24 the generator writes /sha256/<product>/<os>/<digest> and stops writing the stable
+          # /sha256/<product>/<os>, because a stable key can be answered from a cache for as long as any
+          # node holds it, and a withdrawn digest then never goes away. This probe was left reading the
+          # stable key, and on run 51574759663 (11:53:27Z) it read a "Not found" page there and redded the
+          # read-back, while the same probe on run 51578240987 (12:04:41Z) read a digest from an edge copy
+          # 79,315 seconds old. Both were true about the edge and neither was about this deployment.
+          test -n "$DIGEST" -a -n "$DFILE" || { echo "COULD-NOT-RUN: the feed this deployment wrote names no digest and file for eon/windows, so there is no key to read"; exit 3; }
+          SHA=$(curl -A "$UA" -sS --max-time 20 "$SITE/sha256/eon/windows/$DIGEST?cb=$(date +%s)" | tr -d '\n')
+          echo "sha256/eon/windows/$DIGEST: $SHA"
+          # The document states the digest and the file, two spaces between them - sha256sum's format. The
+          # digest must be the feed's own and the name must be the feed's own, or the document describes
+          # something other than the file this deployment hands out.
+          got_d=${SHA%% *}
+          got_f=$(sed -E 's/^[0-9a-f]{64}[[:space:]]+//' <<< "$SHA")
+          test "$got_d" = "$DIGEST" || { echo "FAIL: the digest document at the content-addressed key states '${got_d:0:64}' and the feed names $DIGEST"; exit 1; }
+          test "$got_f" = "$DFILE" || { echo "FAIL: the digest document names '$got_f' and the feed names $DFILE"; exit 1; }
+          # And the stable key must refuse AT THE ORIGIN - with a cache-buster, because a plain read is the
+          # edge's copy of a deployment that is gone and says nothing about this one. A 200 here would mean
+          # a withdrawn digest still answers at the address a client could ask for.
+          OLD_CODE=$(curl -A "$UA" -sS -o /dev/null -w '%{http_code}' --max-time 20 "$SITE/sha256/eon/windows?cb=$(date +%s)")
+          echo "the stable key /sha256/eon/windows at the origin answered $OLD_CODE (404 is the removal working)"
+          test "$OLD_CODE" = "404" || { echo "FAIL: the stable key /sha256/eon/windows answered $OLD_CODE at the origin; a digest that was withdrawn must not answer at the address clients ask for"; exit 1; }
           SHACODE=$(curl -A "$UA" -sSL -o /dev/null -w '%{http_code}' --max-time 20 "$SITE/sha256/no-such-product/windows")
           echo "sha256 for an unknown key answered $SHACODE"
           test "$SHACODE" = "404" || { echo "FAIL: /sha256 for an unknown key answered $SHACODE instead of 404"; exit 1; }
