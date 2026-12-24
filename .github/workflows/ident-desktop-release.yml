@@ -1820,9 +1820,18 @@ jobs:
           # after creating the draft is a 404 every time (run 49587477499), which turned a correct draft into a
           # red and left the release unreadable by tag. What the draft does carry is target_commitish, which is
           # what --target resolved to; the tag itself is read after the draft is published, below.
-          draft_sha=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
-            --jq "[.[] | select(.draft and .tag_name == \"$TAG\") | .target_commitish] | first // empty")
-          printf 'draft %s carries target %s; dispatch SHA %s\n' "$TAG" "$draft_sha" "$GITHUB_SHA"
+          # EVERY PAGE, AND A MISS IS NOT A MISMATCH. Two defects in one line, both measured on the same fact:
+          # the listing is not ordered newest-first (alhayat-room-desktop-v1.5.177, created 22:26:33Z, was on
+          # page 2 while page 1's newest was 20:16:51Z), and this read took page 1 only, so a draft past page 1
+          # produced an empty value that then failed the comparison below - printing "the draft release does not
+          # carry the dispatch commit (got '')" about a draft that carried it. Not measured is not a mismatch.
+          draft_sha=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq ".[] | select(.draft and .tag_name == \"$TAG\") | .target_commitish" | head -1 || true)
+          printf 'draft %s carries target %s; dispatch SHA %s\n' "$TAG" "${draft_sha:-unread}" "$GITHUB_SHA"
+          if [ -z "$draft_sha" ]; then
+            echo "COULD-NOT-RUN: the draft release $TAG could not be read back from any page of the listing, so whether it carries this commit was not measured; nothing was published"
+            exit 3
+          fi
           if [ "$draft_sha" != "$GITHUB_SHA" ]; then
             echo "FAIL: the draft release does not carry the dispatch commit (got '$draft_sha'), so publishing it would put the tag somewhere else"
             exit 1

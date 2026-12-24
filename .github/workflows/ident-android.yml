@@ -689,8 +689,14 @@ jobs:
           # So: the list, retried, and a value that is not a sha is not accepted as an answer.
           draft_sha=""
           for i in 1 2 3 4 5 6 7 8 9 10; do
-            draft_sha=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
-              --jq "[.[] | select(.draft and .tag_name == \"$TAG\") | .target_commitish] | first // empty" 2>/dev/null || true)
+            # EVERY PAGE, NOT PAGE ONE. The listing is not ordered newest-first - measured 2026-12-24:
+            # alhayat-room-desktop-v1.5.177, created 22:26:33Z, sat on page 2 while page 1's newest entry was
+            # 20:16:51Z. Reading page 1 only meant a draft could never be found there however many times the
+            # loop retried, and the step then reported COULD-NOT-RUN about a draft that was listed all along.
+            # --paginate runs the jq over each page, so the draft is found wherever the list puts it. The
+            # retry below stays: it is for a draft that has not been listed yet, which is a different wait.
+            draft_sha=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+              --jq ".[] | select(.draft and .tag_name == \"$TAG\") | .target_commitish" 2>/dev/null | head -1 || true)
             case "$draft_sha" in
               "") ;;                        # not listed yet: the list has not caught up
               *[!0-9a-f]*) draft_sha="" ;;  # not a sha: the API answered something that is not a target
@@ -785,8 +791,14 @@ jobs:
           # So: the list, retried, and a value that is not a sha is not accepted as an answer.
           draft_sha=""
           for i in 1 2 3 4 5 6 7 8 9 10; do
-            draft_sha=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
-              --jq "[.[] | select(.draft and .tag_name == \"$TAG\") | .target_commitish] | first // empty" 2>/dev/null || true)
+            # EVERY PAGE, NOT PAGE ONE. The listing is not ordered newest-first - measured 2026-12-24:
+            # alhayat-room-desktop-v1.5.177, created 22:26:33Z, sat on page 2 while page 1's newest entry was
+            # 20:16:51Z. Reading page 1 only meant a draft could never be found there however many times the
+            # loop retried, and the step then reported COULD-NOT-RUN about a draft that was listed all along.
+            # --paginate runs the jq over each page, so the draft is found wherever the list puts it. The
+            # retry below stays: it is for a draft that has not been listed yet, which is a different wait.
+            draft_sha=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+              --jq ".[] | select(.draft and .tag_name == \"$TAG\") | .target_commitish" 2>/dev/null | head -1 || true)
             case "$draft_sha" in
               "") ;;                        # not listed yet: the list has not caught up
               *[!0-9a-f]*) draft_sha="" ;;  # not a sha: the API answered something that is not a target
