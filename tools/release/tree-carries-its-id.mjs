@@ -26,6 +26,16 @@ import { execFileSync } from 'node:child_process';
 const here = path.dirname(new URL(import.meta.url).pathname);
 const products = JSON.parse(fs.readFileSync(path.join(here, 'products.json'), 'utf8'));
 
+/* THE VERDICT COMES FROM WHAT THE SITE SERVES, NOT FROM WHAT IS CHECKED OUT. On 2026-12-24 this rule
+   reported CORTEX as a mismatch - sw.js carrying v0fc021e while "its own bytes" derived vd71b828 - and CORTEX
+   was right on all three counts. vd71b828 came from a local worktree holding unlanded site-src edits, so the
+   rule compared a site with a tree that is not the one it serves: it reds a healthy product, and it would go
+   green on a broken one whose worktree happened to match. With --served, a product that declares a site is
+   measured through served-derives-its-stamp.mjs: the commit the site names, fetched, derived with the
+   product's own definition. The local derivation is printed as a note and is never the verdict, and a site
+   that names no commit is COULD-NOT-RUN rather than a pass. */
+const SERVED = process.argv.includes('--served');
+
 const rows = [];
 let failed = 0;
 let unmeasured = 0;
@@ -108,6 +118,22 @@ for (const [name, spec] of Object.entries(products)) {
   if (!fs.existsSync(tree)) {
     unmeasured++;
     rows.push(`${name}: COULD-NOT-MEASURE - the web tree ${dir} is not in this checkout and no --tree ${name}=<dir> was given, so whether it carries its own id was not measured. A skip is not a pass: a tree nothing checks passes forever.`);
+    continue;
+  }
+  if (SERVED && spec.site) {
+    let out = '';
+    let code = 0;
+    try {
+      out = execFileSync('node', [path.join(here, 'served-derives-its-stamp.mjs'), '--product', name, '--root', process.cwd()], { encoding: 'utf8' });
+    } catch (e) {
+      code = typeof e.status === 'number' ? e.status : 3;
+      out = `${(e.stdout || '').toString()}${(e.stderr || '').toString()}`;
+    }
+    const line = out.split('\n').map((l) => l.trim()).filter((l) => l.startsWith(`${name}:`)).pop() || `${name}: COULD-NOT-RUN - the served check printed nothing`;
+    if (code === 0) { agreed++; rows.push(line); continue; }
+    if (code === 1) { failed++; console.log(line); rows.push(line); continue; }
+    unmeasured++;
+    rows.push(line);
     continue;
   }
   const idFile = path.join(tree, build.file || 'sw.js');

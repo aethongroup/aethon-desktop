@@ -218,7 +218,7 @@ version-with-copies: a commit that moves a product's number carries the tree tha
 # row that is behind its product's newest release unless the row is recorded in
 # tools/release/feed-rows-behind-baseline.json - the work list that shrinks as each one is fixed.
 rows-agree: every platform row of a product agrees on which release is newest|node tools/release/feed-rows-agree.mjs --feed https://datum-dl.pages.dev/versions.json|tools/release/feed-rows-agree.mjs tools/release/feed-rows-behind-baseline.json
-build-id: a tree that must carry its id carries the id its own bytes derive|node tools/release/tree-carries-its-id.mjs|lucid-web/ cortex/ prism/ eon-web/ eon-android-src/ ident-web/ sentrix-desk-src/ alhayat-room/ tools/release/
+build-id: a tree that must carry its id carries the id its own bytes derive|node tools/release/tree-carries-its-id.mjs --served|lucid-web/ cortex/ prism/ eon-web/ eon-android-src/ ident-web/ sentrix-desk-src/ alhayat-room/ tools/release/
 # The same invariant, through the guard, for the case that produced a red in the fleet on 2026-12-14: a fill
 # restamped its own tree, then a later edit moved one byte and nothing looked again. --check restamps nothing
 # and names the one command that fixes it. Scoped to the trees a lane can write a pack into.
