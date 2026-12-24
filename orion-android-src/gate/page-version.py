@@ -65,10 +65,16 @@ def selftest():
             if page is not None:
                 with open(os.path.join(tmp, 'version.json'), 'w', encoding='utf-8') as f:
                     json.dump({'version': page}, f)
-            rc = main(['page-version.py', tmp, want])
+            import io
+            import contextlib
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                rc = main(['page-version.py', tmp, want])
             ok = rc == expect
-            print('%s  %s: page %r, cut %r -> exit %d (expected %d)'
-                  % ('ok  ' if ok else 'FAIL', name, page, want, rc, expect))
+            # The case voice, not the verdict's: a real run's log is grepped for FAIL, and these fixtures
+            # printed FAIL three times inside one run on 2026-12-24 (51479941115) and read as findings.
+            print('case %s  %s: page %r, cut %r -> exit %d (expected %d)'
+                  % ('ok  ' if ok else 'BROKEN', name, page, want, rc, expect))
             if not ok:
                 bad += 1
 
