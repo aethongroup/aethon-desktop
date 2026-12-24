@@ -27,6 +27,15 @@ const FEED = arg('feed', 'downloads');
 const WORKER = arg('worker', 'https://aethon-dl.aethongroup.workers.dev');
 const PAGES = arg('pages', 'https://datum-dl.pages.dev');
 const SAMPLE = Number(arg('sample', '0'));
+/* A FIFTH OF THE ROUTES PER RUN, ROTATING. Measured 2026-12-23: feed-freshness ran 200 times in one day and
+ * this walk asks every /latest route on two hosts, 188 requests per walk, against an account whose free
+ * daily allowance is spent by the whole fleet. A freshness check that walks every route on every run finds
+ * a stale edge on its first pass; it does not need to find it on all 200. --slice k/n takes every nth route
+ * starting at k-1 and the caller rotates k, so each run asks a fifth and every route is still walked within
+ * a day. The slice is printed, so a line in the log names what this run covered instead of implying it
+ * covered everything: a partial walk that reads like a full one is the same defect as a skip that reads
+ * like a pass. */
+const SLICE = arg('slice', '');
 /* One route at a time, by default. This read the feed eight routes at once, and a parallel reader
  * against a host that throttles is a proof that can take the product down while it proves the product
  * is up: measured 2026-12-12, a lane's own burst got the host answering 429 and every download link in
@@ -83,6 +92,15 @@ const routes = fs
 if (!routes.length) couldNotMeasure(`${redirectsPath} carries no /latest rule, so there is no route to audit`);
 
 let targets = routes;
+if (SLICE) {
+  const m = /^(\d+)\s*\/\s*(\d+)$/.exec(SLICE);
+  if (!m) couldNotMeasure(`--slice must be k/n with 1 <= k <= n (got "${SLICE}")`);
+  const k = Number(m[1]), n = Number(m[2]);
+  if (!(n >= 1 && k >= 1 && k <= n)) couldNotMeasure(`--slice must be k/n with 1 <= k <= n (got "${SLICE}")`);
+  targets = routes.filter((_, i) => i % n === k - 1);
+  say(`SLICE ${k}/${n}: asking ${targets.length} of ${routes.length} /latest routes this run (every ${n}th, offset ${k - 1}); the other ${routes.length - targets.length} are asked on the other slices, so this run does not cover them`);
+  sum(`slice **${k}/${n}** - ${targets.length} of ${routes.length} /latest routes walked this run`);
+}
 if (SAMPLE > 0) {
   // Evenly spaced, so a sample is not the same three platforms every time.
   const step = Math.max(1, Math.floor(routes.length / SAMPLE));
