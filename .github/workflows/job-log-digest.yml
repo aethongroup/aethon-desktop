@@ -216,17 +216,30 @@ jobs:
             f=$1
             what=${2:-step}
             total=$(wc -l < "$f" | tr -d ' ')
-            shown=$total
-            if [ "$total" -gt "$MAX_LINES" ]; then shown=$MAX_LINES; fi
+            head_n=150
+            tail_n=$MAX_LINES
             if [ "$total" -eq 0 ]; then
               say "The $what file is present and holds 0 line(s): an empty $what, not a missing one."
               say ""
               return 0
             fi
-            say "$total line(s) in this $what's log, showing the last $shown:"
+            strip() { sed -E 's/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z ?//'; }
+            if [ "$total" -le $((head_n + tail_n)) ]; then
+              say "$total line(s) in this $what's log, all of them, numbered:"
+              say ""
+              say '```'
+              strip < "$f" | awk '{printf "%6d  %s\n", NR, $0}' >> "$body"
+              say '```'
+              say ""
+              return 0
+            fi
+            skipped=$((total - head_n - tail_n))
+            say "$total line(s) in this $what's log. The first $head_n and the last $tail_n are below with their line numbers; $skipped line(s) between them are not quoted."
             say ""
             say '```'
-            tail -n "$shown" "$f" | sed -E 's/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z ?//' >> "$body"
+            strip < "$f" | head -n "$head_n" | awk '{printf "%6d  %s\n", NR, $0}' >> "$body"
+            say "... $skipped line(s) not shown: lines $((head_n + 1)) to $((total - tail_n)) ..."
+            strip < "$f" | tail -n "$tail_n" | awk -v off=$((total - tail_n)) '{printf "%6d  %s\n", NR + off, $0}' >> "$body"
             say '```'
             say ""
           }
