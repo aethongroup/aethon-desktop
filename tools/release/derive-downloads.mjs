@@ -1105,6 +1105,23 @@ if (process.argv.includes('--self-test')) {
     if (behindProductDropAllowed({ version: '1.0.59' }, {}) !== false) {
       failures.push('a row was allowed to lose its annotation when the product has no newest to compare with');
     }
+    /* THE FOURTH CASE, and the one that proves the fix rather than its shape: a WINDOWED run whose parity table
+       names nothing - because it was measured over a partial read - still annotates a row that is genuinely
+       behind, because the fact is computed from the document's own rows. */
+    const windowedRows = { prism: { platforms: { windows: { version: '1.2.0' }, mac: { version: '1.1.0' } } } };
+    annotateRowsBehindProduct(windowedRows, { problems: [], lagging: [] }, '2026-12-24T15:00:00Z');
+    const mac = windowedRows.prism.platforms.mac;
+    if (!mac.behindProduct || mac.behindProduct.newest !== '1.2.0' || mac.behindProduct.newestPlatform !== 'windows') {
+      failures.push('a row genuinely behind was not annotated when parity named nothing - the windowed case: ' + JSON.stringify(mac.behindProduct));
+    }
+    if (windowedRows.prism.platforms.windows.behindProduct) {
+      failures.push('the row that carries the newest version was annotated as behind');
+    }
+    const retiredRows = { alhayat: { platforms: { mac: { version: '1.0.0', state: 'retired' }, android: { version: '2.0.0' } } } };
+    annotateRowsBehindProduct(retiredRows, { problems: [] }, null);
+    if (retiredRows.alhayat.platforms.mac.behindProduct) {
+      failures.push('a retired row was told it is behind live work');
+    }
   }
 
   // 12. the build stamp: a commit named anywhere is used, and a run that cannot name one is refused
@@ -5107,26 +5124,23 @@ export function behindProductDropAllowed(nextRow, productRows) {
 }
 
 function annotateRowsBehindProduct(products, parity, measuredAt = null) {
-  const newestOf = (rows) => {
-    let best = null;
+  /* THE FACT IS LOCAL TO THE DOCUMENT, SO IT IS COMPUTED FROM THE DOCUMENT. This used to walk
+     `parity.lagging` - a table computed from the release read - so a WINDOWED run, whose parity is measured over
+     a partial read, annotated nothing, and the drop guard then refused the generation because the live document
+     (from a full read) carried annotations this one did not. That is a row's verdict depending on a table built
+     from a read this run could not take. A row is behind when another row of the SAME PRODUCT is at a higher
+     version: both rows are in this document, so no release list, no window and no parity table is needed.
+     Parity keeps its own table for the product-level statement; the row's annotation stops depending on it. */
+  for (const product of Object.keys(products || {})) {
+    const rows = (products[product] && products[product].platforms) || {};
+    const newest = newestRowOf(rows);
+    if (!newest) continue;
     for (const os of Object.keys(rows)) {
       const row = rows[os];
       if (!row || !row.version) continue;
-      if (!best) { best = { os, version: row.version }; continue; }
-      const cmp = compareVersions(row.version, best.version);
-      if (cmp !== 'unparsed' && cmp > 0) best = { os, version: row.version };
-    }
-    return best;
-  };
-  for (const pr of parity.problems || []) {
-    const product = products[pr.product];
-    const rows = product && product.platforms;
-    if (!rows) continue;
-    const newest = newestOf(rows);
-    if (!newest) continue;
-    for (const lag of pr.lagging || []) {
-      const row = rows[lag.os];
-      if (!row || !row.version) continue;
+      /* A retired row is a frozen record of a family that has a successor: it is not behind live work, and
+         annotating it would tell a reader to wait for a build nobody will make. */
+      if (String(row.state || '') === 'retired') continue;
       const cmp = compareVersions(row.version, newest.version);
       if (cmp === 'unparsed' || cmp >= 0) continue;
       row.behindProduct = {
