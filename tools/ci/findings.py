@@ -36,7 +36,7 @@ import sys
 # The shape gate-vs-base reads. A gate's finding is a repository path with a known extension, a line
 # number, then a separator and the objection. The line number is dropped from the identity a comparison
 # uses, so a defect that only moved lines stays the same defect.
-SHAPE = re.compile(r'^[ \t]*(?:\d+[ \t]+)?([A-Za-z0-9_.\-/]+\.(?:sh|bash|py|mjs|js|yml|yaml|json|md|txt))'
+SHAPE = re.compile(r'^[ \t]*(?:\d+[ \t]+)?([A-Za-z0-9_.\-/]+\.(?:sh|bash|py|mjs|js|yml|yaml|json|md|txt|html|css|svg|xml|toml))'
                    r':(\d+)(?::|[ \t]{1,4})(.+)$')
 
 WHOLE_FILE_NOTE = '(no line: this finding is about the whole file)'

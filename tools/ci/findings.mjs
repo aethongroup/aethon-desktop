@@ -25,7 +25,7 @@ const IS_PROGRAM = Boolean(process.argv[1]) && import.meta.url === pathToFileURL
      emit('tools/release/x.mjs', 12, 'calls the publisher by a relative path');
      emitShaped(`${file}:${line}  ${why}`);   // throws if the line is not in the shape
 */
-const SHAPE = /^[ \t]*(?:\d+[ \t]+)?([A-Za-z0-9_.\-/]+\.(?:sh|bash|py|mjs|js|yml|yaml|json|md|txt)):(\d+)(?::|[ \t]{1,4})(.+)$/;
+const SHAPE = /^[ \t]*(?:\d+[ \t]+)?([A-Za-z0-9_.\-/]+\.(?:sh|bash|py|mjs|js|yml|yaml|json|md|txt|html|css|svg|xml|toml)):(\d+)(?::|[ \t]{1,4})(.+)$/;
 
 const WHOLE_FILE_NOTE = '(no line: this finding is about the whole file)';
 
