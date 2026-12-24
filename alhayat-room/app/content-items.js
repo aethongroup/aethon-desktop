@@ -14740,6 +14740,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "DateDiff(\"d\";[Start];[End]) بيرجع الفرق بالأيام، و\"yyyy\" بيرجع السنوات.",
     "en": "DateDiff(\"d\";[Start];[End]).",
+    "plain": "الفرق بين تاريخين بيتحسب بالوحدة اللي تختارها، فالوحدة هي اللي بتحدد النتيجة.",
     "kind": "step",
     "topic": "التعبيرات والدوال",
     "lesson": "a5"
@@ -14747,6 +14748,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "العمر: DateDiff(\"yyyy\";[BirthDate];Date()).",
     "en": "Age: DateDiff(\"yyyy\";[BirthDate];Date()).",
+    "plain": "العمر بالسنين بيتحسب من تاريخ الميلاد لتاريخ النهاردة، وده اللي بيتكتب في الاستمارات.",
     "kind": "step",
     "topic": "التعبيرات والدوال",
     "lesson": "a5"
@@ -14754,6 +14756,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "DateSerial(2026;5;12) بتبني تاريخ من أرقام، مفيدة لو السنة والشهر في حقول منفصلة.",
     "en": "DateSerial builds a date from parts.",
+    "plain": "بناء تاريخ من سنة وشهر ويوم بيفيد لو البيانات متخزنة في حقول منفصلة.",
     "kind": "step",
     "topic": "التعبيرات والدوال",
     "lesson": "a5"
@@ -14761,6 +14764,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Format([Date];\"yyyy-mm-dd\") بيرتب صح، وFormat([Date];\"dd/mm/yyyy\") للعرض.",
     "en": "Format sets how a value displays.",
+    "plain": "التنسيق yyyy-mm-dd بيرتب صح، والتنسيق dd/mm/yyyy للعرض اليومي.",
     "kind": "step",
     "topic": "التعبيرات والدوال",
     "lesson": "a5"
@@ -14768,6 +14772,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "في Format، الدقايق بـ nn مش mm، لأن mm معناها الشهر: \"hh:nn\".",
     "en": "In Format, minutes are nn; mm is the month.",
+    "plain": "حرف n للدقايق في التنسيق، لأن m بيتفهم كشهر، وده غلط شائع في الأوقات.",
     "kind": "def",
     "topic": "التعبيرات والدوال",
     "lesson": "a5"
@@ -14775,6 +14780,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تنسيق الفلوس: Format([Amount];\"Currency\") أو \"#,##0.00\".",
     "en": "Format([Amount];\"Currency\").",
+    "plain": "تنسيق العملة بيدي شكل الفواتير، والتنسيق الرقمي بيدي منزلتين بدون رمز.",
     "kind": "step",
     "topic": "التعبيرات والدوال",
     "lesson": "a5"
@@ -14782,6 +14788,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تنسيق النسبة: Format([Rate];\"Percent\") وبيظهر 0.15 كـ 15%.",
     "en": "Format([Rate];\"Percent\").",
+    "plain": "النسبة بتتخزن كسر، فالتنسيق بيحولها لعرض مئوي من غير ما تغير القيمة.",
     "kind": "step",
     "topic": "التعبيرات والدوال",
     "lesson": "a5"
@@ -14789,6 +14796,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Left([Name];3) أول تلات حروف، وRight([Name];2) آخر حرفين.",
     "en": "Left and Right take characters from each end.",
+    "plain": "أول حروف الكود بتتاخد بالدالة اليسرى، وآخر الحروف بالدالة اليمنى.",
     "kind": "step",
     "topic": "التعبيرات والدوال",
     "lesson": "a5"
@@ -14796,6 +14804,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Mid([Code];3;2) بياخد حرفين بداية من الحرف التالت.",
     "en": "Mid([Code];3;2) starts at the third character.",
+    "plain": "استخراج جزء من النص بيبدأ من رقم الحرف، وده بيفيد في الأكواد الثابتة الشكل.",
     "kind": "step",
     "topic": "التعبيرات والدوال",
     "lesson": "a5"
@@ -14803,6 +14812,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Len([Name]) عدد الحروف، وبيتستخدم للتحقق من طول الكود.",
     "en": "Len([Name]) counts characters.",
+    "plain": "عدد الحروف بيكشف الأكواد الناقصة، زي رقم تليفون أقل من 11 رقم.",
     "kind": "step",
     "topic": "التعبيرات والدوال",
     "lesson": "a5"
@@ -14810,6 +14820,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "InStr([Name];\" \") مكان أول مسافة، ومفيدة لو عايز تفصل الاسم الأول.",
     "en": "InStr finds the position of a character.",
+    "plain": "مكان أول مسافة هو اللي بيحدد نهاية الاسم الأول، وده أساس فصل الاسم.",
     "kind": "step",
     "topic": "التعبيرات والدوال",
     "lesson": "a5"
@@ -14817,6 +14828,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الاسم الأول: Left([FullName];InStr([FullName];\" \")-1).",
     "en": "First name: Left([FullName];InStr([FullName];\" \")-1).",
+    "plain": "الاسم الأول بيتاخد لحد المسافة، وده بيمنع دخول باقي الاسم في الحساب.",
     "kind": "step",
     "topic": "التعبيرات والدوال",
     "lesson": "a5"
@@ -14824,6 +14836,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Trim([Name]) بيشيل المسافات الزيادة من الأول والآخر.",
     "en": "Trim removes outer spaces.",
+    "plain": "المسافات الزيادة بتكسر المطابقة في البحث، وإزالتها أول خطوة في التنظيف.",
     "kind": "step",
     "topic": "التعبيرات والدوال",
     "lesson": "a5"
@@ -14831,6 +14844,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "UCase([Code]) بيحول لحروف كبيرة، وLCase لحروف صغيرة.",
     "en": "UCase and LCase change case.",
+    "plain": "تحويل الحروف لشكل واحد بيمنع التكرار الوهمي، زي Ali وali.",
     "kind": "step",
     "topic": "التعبيرات والدوال",
     "lesson": "a5"
@@ -14838,6 +14852,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Replace([Phone];\" \";\"\") بيشيل المسافات من رقم التليفون.",
     "en": "Replace removes spaces from a number.",
+    "plain": "المسافات في رقم التليفون بتخلي الأرقام مختلفة، وإزالتها بتوحّد الشكل.",
     "kind": "step",
     "topic": "التعبيرات والدوال",
     "lesson": "a5"
@@ -14845,6 +14860,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Val(\"12abc\") بترجع 12، لأنها بتقرا الرقم من أول النص.",
     "en": "Val reads the number at the start of text.",
+    "plain": "قراءة الرقم من أول النص بتتعامل مع النصوص اللي فيها حروف بعد الرقم.",
     "kind": "step",
     "topic": "التعبيرات والدوال",
     "lesson": "a5"
@@ -14852,6 +14868,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "CStr بيحول لرقم لنص، وCDate لنص لتاريخ، وCLng لرقم صحيح طويل.",
     "en": "CStr, CDate, CLng convert types.",
+    "plain": "التحويل بين الأنواع ضروري لما البيانات جاية كنص من استيراد.",
     "kind": "step",
     "topic": "التعبيرات والدوال",
     "lesson": "a5"
@@ -14859,6 +14876,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Round([Price];2) بيدور لعدد المنازل المطلوب، وInt() بيقص الكسر لتحت.",
     "en": "Round and Int for rounding.",
+    "plain": "التدوير بيحدد عدد المنازل، والقص بيرمي الكسر وياخد الجزء الصحيح.",
     "kind": "step",
     "topic": "التعبيرات والدوال",
     "lesson": "a5"
@@ -14866,6 +14884,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Abs() القيمة المطلقة، وSgn() بتقول الإشارة (سالب أو موجب).",
     "en": "Abs and Sgn.",
+    "plain": "القيمة المطلقة بتشيل الإشارة، والإشارة لوحدها بتقول موجب ولا سالب.",
     "kind": "step",
     "topic": "التعبيرات والدوال",
     "lesson": "a5"
@@ -14873,6 +14892,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "DLookup(\"FieldName\";\"TableName\";\"ID=5\") بيجيب قيمة واحدة من جدول تاني.",
     "en": "DLookup returns one value from another table.",
+    "plain": "البحث المباشر بيجيب قيمة واحدة من جدول تاني، وده أسرع من فتح النموذج.",
     "kind": "step",
     "topic": "التعبيرات والدوال",
     "lesson": "a5"
@@ -14880,6 +14900,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "DCount(\"*\";\"Attendance\";\"StudentID=5\") بيعد السجلات المطابقة.",
     "en": "DCount counts matching records.",
+    "plain": "عد السجلات من جدول تاني بيفيد في المؤشرات، زي عدد أيام الحضور.",
     "kind": "step",
     "topic": "التعبيرات والدوال",
     "lesson": "a5"
@@ -14887,6 +14908,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "DSum(\"Amount\";\"Payments\";\"StudentID=5\") بيجمع من جدول تاني.",
     "en": "DSum sums from another table.",
+    "plain": "الجمع من جدول تاني بيجيب الإجمالي، زي مجموع المدفوعات لطالب.",
     "kind": "step",
     "topic": "التعبيرات والدوال",
     "lesson": "a5"
@@ -14894,6 +14916,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "دوال D بطيئة في الجداول الكبيرة؛ لو بتكررها كتير، استخدم استعلام مجمّع بدلها.",
     "en": "D functions are slow on big tables; use a grouped query.",
+    "plain": "الدوال دي بتشتغل صف صف، فبتبطأ في الجداول الكبيرة، والاستعلام المجمّع أسرع.",
     "kind": "step",
     "topic": "التعبيرات والدوال",
     "lesson": "a5"
@@ -14901,6 +14924,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الشرط المنطقي: And وOr وNot، وبينهم أقواس عشان الأولوية تبقى واضحة.",
     "en": "And, Or, Not with parentheses.",
+    "plain": "المنطق بيتركب بـ And وOr، والأقواس هي اللي تحدد الأولوية.",
     "kind": "step",
     "topic": "التعبيرات والدوال",
     "lesson": "a5"
@@ -14908,6 +14932,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "المقارنة بترجع True أو False، وبتستخدم جوّا IIf أو في الفلترة.",
     "en": "Comparisons return True or False.",
+    "plain": "المقارنة بترجع صح أو خطأ، وده اللي بيتستخدم في الشروط والفلترة.",
     "kind": "step",
     "topic": "التعبيرات والدوال",
     "lesson": "a5"
@@ -14915,6 +14940,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تكتب علامة تنصيص جوّا نص: كررها \"\" أو استخدم Chr(34).",
     "en": "Use \"\" or Chr(34) for a quote inside text.",
+    "plain": "علامة التنصيص جوه نص بتتكرر مرتين، وده أسهل من استخدام كود الحرف.",
     "kind": "step",
     "topic": "التعبيرات والدوال",
     "lesson": "a5"
@@ -14922,6 +14948,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "اسم حقل فيه مسافة بيتكتب بين أقواس مربعة: [First Name].",
     "en": "Names with spaces go in square brackets.",
+    "plain": "اسم الحقل بمسافة لازم يتكتب بين أقواس مربعة، وإلا التعبير يفشل.",
     "kind": "step",
     "topic": "التعبيرات والدوال",
     "lesson": "a5"
@@ -14929,6 +14956,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "حقل من جدول تاني في تعبير: [TableName]![FieldName].",
     "en": "Reference another table's field.",
+    "plain": "الحقل من جدول تاني بيتكتب بمسار الجدول والحقل، وده في الاستعلامات والماكرو.",
     "kind": "step",
     "topic": "التعبيرات والدوال",
     "lesson": "a5"
@@ -14936,6 +14964,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "في نموذج، قيمة مربوطة بحقل تاني: =[Price]*[Qty] في Control Source.",
     "en": "A calculated control: =[Price]*[Qty].",
+    "plain": "مربع النص في النموذج ممكن يحسب من حقول تانية في نفس السجل.",
     "kind": "step",
     "topic": "التعبيرات والدوال",
     "lesson": "a5",
@@ -14944,6 +14973,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "في تذييل تقرير، الإجمالي: =Sum([Amount])، والعدد: =Count(*).",
     "en": "In a report footer: =Sum([Amount]).",
+    "plain": "تذييل التقرير بيجمع أو بيعد السجلات، وده اللي بيطلع في آخر الصفحة.",
     "kind": "step",
     "topic": "التعبيرات والدوال",
     "lesson": "a5",
@@ -14952,6 +14982,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الإجمالي مع Null: =Sum(Nz([Amount];0)) عشان الصفوف الفاضية ماتفسدش الناتج.",
     "en": "=Sum(Nz([Amount];0)) ignores empty rows.",
+    "plain": "الفراغ في الجمع بيفسد النتيجة، فتحويله لصفر قبل الجمع ضروري.",
     "kind": "step",
     "topic": "التعبيرات والدوال",
     "lesson": "a5"
@@ -14959,6 +14990,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "النسبة من الإجمالي: =[Amount]/Sum([Amount])، وبعدها Format = Percent.",
     "en": "Share of total: =[Amount]/Sum([Amount]).",
+    "plain": "النسبة من الإجمالي محتاجة القسمة على المجموع، والتنسيق بيظهرها مئوية.",
     "kind": "step",
     "topic": "التعبيرات والدوال",
     "lesson": "a5",
@@ -14967,6 +14999,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "RunningSum في تقرير بيجمع تراكمي من أول الصفحة لحد السطر الحالي.",
     "en": "RunningSum adds a running total.",
+    "plain": "الجمع التراكمي في التقرير بيتراكم سطر سطر، وده أساس كشف الرصيد.",
     "kind": "step",
     "topic": "التعبيرات والدوال",
     "lesson": "a5",
@@ -14975,6 +15008,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو التعبير بيرجع #Error، فيه اسم حقل غلط أو قسمة على صفر؛ قسم على IIf([Qty]=0;0;[Qty]).",
     "en": "#Error means a bad name or a divide by zero.",
+    "plain": "الخطأ في التعبير بيطلع من اسم حقل غلط أو قسمة على صفر، والحل حماية القسمة.",
     "kind": "step",
     "topic": "التعبيرات والدوال",
     "lesson": "a5"
@@ -14982,6 +15016,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو التعبير بيرجع #Name?، غالباً حقل أو دالة مكتوبة غلط في Control Source.",
     "en": "#Name? means a misspelt field or function.",
+    "plain": "علامة الاستفهام معناها الاسم مش معروف للبرنامج، فراجع اسم الحقل أو الدالة.",
     "kind": "step",
     "topic": "التعبيرات والدوال",
     "lesson": "a5"
@@ -14989,6 +15024,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو التعبير بيرجع #### فالمساحة صغيرة مش التعبير غلط؛ كبّر عرض المربع.",
     "en": "#### means the control is too narrow.",
+    "plain": "المربعات الزيادة معناها العرض ضيق، مش إن التعبير غلط.",
     "kind": "step",
     "topic": "التعبيرات والدوال",
     "lesson": "a5"
@@ -14996,6 +15032,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "قبل ما تستخدم تعبير في تقرير، جرّبه في استعلام وشوف أول النتايج.",
     "en": "Test an expression in a query first.",
+    "plain": "تجربة التعبير في استعلام الأول بتوفر وقت، لأن التقرير بيبطأ الاختبار.",
     "kind": "step",
     "topic": "التعبيرات والدوال",
     "lesson": "a5"
@@ -15003,6 +15040,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "التعبير في الاستعلام بيتحسب وقت التشغيل، فمابيتخزنش ومابيتحدثش لوحده في الجدول.",
     "en": "A query expression is computed at run time.",
+    "plain": "التعبير في الاستعلام بيتحسب كل مرة، فمابيتخزنش ومابيتحدثش في الجدول.",
     "kind": "step",
     "topic": "التعبيرات والدوال",
     "lesson": "a5"
@@ -15010,6 +15048,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو عايز القيمة تتخزن، حقل Calculated في الجدول، ولو عايزها تتحسب دلوقتي، استعلام.",
     "en": "Stored: calculated field. Live: query expression.",
+    "plain": "لو محتاج القيمة تتخزن، حقل محسوب في الجدول، ولو محتاجها دلوقتي، استعلام.",
     "kind": "step",
     "topic": "التعبيرات والدوال",
     "lesson": "a5"
@@ -15017,6 +15056,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تعبير بيجمع نص وتاريخ: \"تم التسجيل في \" & Format([Date];\"dd/mm/yyyy\").",
     "en": "Text with a formatted date.",
+    "plain": "دمج النص مع التاريخ بيتعمل بتنسيق التاريخ الأول، وإلا الشكل يطلع غريب.",
     "kind": "step",
     "topic": "التعبيرات والدوال",
     "lesson": "a5"
@@ -15024,6 +15064,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تحول رقم لكلام: IIf([Paid]=True;\"مدفوع\";\"غير مدفوع\").",
     "en": "Turn a Yes/No into words.",
+    "plain": "تحويل القيمة المنطقية لكلام مفهوم بيخلي التقرير يتقري.",
     "kind": "step",
     "topic": "التعبيرات والدوال",
     "lesson": "a5"
@@ -15031,6 +15072,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "حساب الخصم: [Price]*(1-[Discount])، وخلي Discount نسبة 0.1 مش 10.",
     "en": "Discount: [Price]*(1-[Discount]).",
+    "plain": "الخصم كنسبة كسر بيمنع الغلط، لأن 10% بتتكتب 0.1 مش 10.",
     "kind": "step",
     "topic": "التعبيرات والدوال",
     "lesson": "a5"
@@ -15038,6 +15080,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "حساب الضريبة: [Price]*1.14 لو الضريبة 14%.",
     "en": "Tax: [Price]*1.14.",
+    "plain": "الضريبة بتتحسب بالضرب في واحد زائد النسبة، وده بيجيب السعر النهائي.",
     "kind": "step",
     "topic": "التعبيرات والدوال",
     "lesson": "a5"
@@ -15045,6 +15088,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "خلي أسماء التعبيرات واضحة ومن غير مسافات: TotalAmount مش Total Amount.",
     "en": "Name expressions without spaces.",
+    "plain": "أسماء التعبيرات من غير مسافات بتشتغل في التقارير والاستعلامات من غير أقواس.",
     "kind": "step",
     "topic": "التعبيرات والدوال",
     "lesson": "a5"
@@ -15054,6 +15098,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "استعلام العمل بيغيّر البيانات: Make Table وAppend وUpdate وDelete، وكلهم بيعدّلوا مش بس بيعرضوا.",
     "en": "Action queries change data: Make Table, Append, Update, Delete.",
+    "plain": "استعلامات العمل بتعدل البيانات، فمفيش رجوع بعد التشغيل.",
     "kind": "def",
     "topic": "استعلامات العمل والتجميع",
     "lesson": "a5"
@@ -15061,6 +15106,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "قبل أي استعلام عمل: خد نسخة احتياطية من القاعدة، لأن مفيش Undo بعد التشغيل.",
     "en": "Back up first; there is no Undo after running.",
+    "plain": "النسخة الاحتياطية قبل استعلام العمل هي الحماية الوحيدة، لأن مفيش تراجع.",
     "kind": "step",
     "topic": "استعلامات العمل والتجميع",
     "lesson": "a5",
@@ -15069,6 +15115,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تعمل استعلام حذف: Create > Query Design، ضيف الجدول، Design > Delete.",
     "en": "Design > Delete makes a delete query.",
+    "plain": "استعلام الحذف بيتعمل من تصميم الاستعلام، وبيفتح صف الحذف في الشبكة.",
     "kind": "step",
     "topic": "استعلامات العمل والتجميع",
     "lesson": "a5",
@@ -15077,6 +15124,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "في استعلام الحذف، صف Criteria بيحدد اللي هيتمسح، وصف Delete بيقول من أنهي جدول.",
     "en": "Criteria picks the rows; the Delete row picks the table.",
+    "plain": "الشرط بيحدد الصفوف، وصف الحذف بيحدد الجدول، ولو الجدول غلط البيانات تروح.",
     "kind": "step",
     "topic": "استعلامات العمل والتجميع",
     "lesson": "a5"
@@ -15084,6 +15132,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "قبل تنفيذ الحذف، بدّل لـ Datasheet View وشوف الصفوف اللي هتتمسح بالظبط.",
     "en": "Switch to Datasheet View to preview the rows.",
+    "plain": "معاينة الصفوف قبل التنفيذ بتكشف الشرط الغلط قبل ما البيانات تتمسح.",
     "kind": "step",
     "topic": "استعلامات العمل والتجميع",
     "lesson": "a5",
@@ -15092,6 +15141,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو استعلام الحذف بيربط جدولين، حدد * من الجدول اللي عايز تحذف منه بس، وإلا النتيجة تبقى غلط.",
     "en": "With a join, delete from one table's * only.",
+    "plain": "لو الجدولين مربوطين، حدد النجوم من الجدول الهدف بس، وإلا الحذف يبقى غير متوقع.",
     "kind": "step",
     "topic": "استعلامات العمل والتجميع",
     "lesson": "a5"
@@ -15099,6 +15149,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تعمل استعلام تحديث: Design > Update، وبيظهر صف Update To.",
     "en": "Design > Update adds the Update To row.",
+    "plain": "استعلام التحديث بيغير قيم موجودة، وبيحتاج شرط يحدد الصفوف.",
     "kind": "step",
     "topic": "استعلامات العمل والتجميع",
     "lesson": "a5",
@@ -15107,6 +15158,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "زيادة الأسعار 10%: في Update To اكتب [Price]*1.1، وفي Criteria حدد الصفوف اللي تتغير.",
     "en": "Update To [Price]*1.1 with a criteria row.",
+    "plain": "معادلة الزيادة بتتكتب في عمود التحديث، والشرط بيحدد الصفوف اللي تتغير.",
     "kind": "example",
     "topic": "استعلامات العمل والتجميع",
     "lesson": "a5"
@@ -15114,6 +15166,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو نسيت تحط Criteria في استعلام تحديث، كل السجلات بتتغير — وده أشهر غلط في أكسس.",
     "en": "A missing criteria row updates every record.",
+    "plain": "نسيان الشرط بيغير كل السجلات، وده أشهر غلط في أكسس ومابيرجعش.",
     "kind": "step",
     "topic": "استعلامات العمل والتجميع",
     "lesson": "a5"
@@ -15121,6 +15174,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تعمل استعلام إضافة: Design > Append، وبيظهر صف Append To لربط الحقول.",
     "en": "Design > Append maps the fields.",
+    "plain": "استعلام الإضافة بيضيف صفوف لجدول موجود، وبيحتاج ربط الحقول.",
     "kind": "step",
     "topic": "استعلامات العمل والتجميع",
     "lesson": "a5",
@@ -15129,6 +15183,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "في Append، كل حقل لازم يتقابل مع حقل من نفس النوع في الجدول الهدف، وإلا الصف بيفشل.",
     "en": "Append needs matching field types.",
+    "plain": "في الإضافة كل حقل لازم يتقابل مع حقل من نفس النوع في الجدول الهدف، وإلا الصف بيفشل.",
     "kind": "step",
     "topic": "استعلامات العمل والتجميع",
     "lesson": "a5"
@@ -15136,6 +15191,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تعمل جدول جديد من نتيجة: Design > Make Table، وتكتب اسم الجدول الجديد.",
     "en": "Design > Make Table names the new table.",
+    "plain": "الجدول الجديد بيتعمل من نتيجة الاستعلام، وبيبقى كائن مستقل بعد كده.",
     "kind": "step",
     "topic": "استعلامات العمل والتجميع",
     "lesson": "a5",
@@ -15144,6 +15200,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو الجدول الهدف موجود، Make Table بيسألك تأكيد المسح قبل الإنشاء.",
     "en": "Make Table asks before overwriting.",
+    "plain": "لو الجدول موجود، البرنامج بيسألك تأكيد المسح، فخد بالك من الاسم.",
     "kind": "step",
     "topic": "استعلامات العمل والتجميع",
     "lesson": "a5"
@@ -15151,6 +15208,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لما تشغّل استعلام عمل، Access بيقولك عدد الصفوف اللي هتتأثر؛ اقرا الرقم قبل ما تضغط Yes.",
     "en": "Read the affected row count before confirming.",
+    "plain": "عدد الصفوف اللي هتتأثر هو آخر فرصة تتأكد قبل التنفيذ.",
     "kind": "step",
     "topic": "استعلامات العمل والتجميع",
     "lesson": "a5"
@@ -15158,6 +15216,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "استعلام CrossTab بيعرض البيانات في جدول: صفوف وأعمدة وقيمة متجمعة.",
     "en": "A crosstab shows rows, columns and a value.",
+    "plain": "الكروس تاب بيعرض البيانات في شكل جدول ملخص، وده اللي بيتقرا في التقارير.",
     "kind": "step",
     "topic": "استعلامات العمل والتجميع",
     "lesson": "a5",
@@ -15166,6 +15225,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "في CrossTab: Row Heading للصفوف، وColumn Heading للأعمدة، وValue للرقم المتجمع.",
     "en": "Row Heading, Column Heading, Value.",
+    "plain": "الصفوف والأعمدة والقيمة هي التلاتة اللي بيحددوا شكل الكروس تاب.",
     "kind": "step",
     "topic": "استعلامات العمل والتجميع",
     "lesson": "a5"
@@ -15173,6 +15233,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "مثال كروس تاب: الطلاب في الصفوف، والشهور في الأعمدة، وعدد أيام الحضور في القيمة.",
     "en": "Students by month with attendance counts.",
+    "plain": "الكروس تاب بيدي عدد الحضور لكل طالب في كل شهر، وده أنفع من قايمة طويلة.",
     "kind": "step",
     "topic": "استعلامات العمل والتجميع",
     "lesson": "a5"
@@ -15180,6 +15241,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "القيمة في CrossTab بتتحدد من صف Total: Count أو Sum أو Avg.",
     "en": "The Total row sets Count, Sum or Avg.",
+    "plain": "وظيفة التجميع هي اللي بتحدد القيمة: عد أو جمع أو متوسط.",
     "kind": "step",
     "topic": "استعلامات العمل والتجميع",
     "lesson": "a5"
@@ -15187,6 +15249,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو الأعمدة كتير، CrossTab بيبقى عريض؛ حدد Top Values أو فلتر الفترة قبل التشغيل.",
     "en": "Limit the columns with a filter or Top Values.",
+    "plain": "الأعمدة الكتيرة بتخلي الكروس تاب عريض، فحدد الفترة قبل التشغيل.",
     "kind": "step",
     "topic": "استعلامات العمل والتجميع",
     "lesson": "a5"
@@ -15194,6 +15257,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تجمع نص واحد من كذا صف، استخدم CrossTab أو تقرير مجمّع، مش Sum.",
     "en": "Use a crosstab or grouped report, not Sum.",
+    "plain": "النصوص مش بتتجمع، فلو محتاج نص واحد من كذا صف استخدم طريقة تانية.",
     "kind": "step",
     "topic": "استعلامات العمل والتجميع",
     "lesson": "a5"
@@ -15201,6 +15265,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "استعلام Union بيدمج نتايج استعلامين، وبيتكتب في SQL View بس.",
     "en": "Union queries are written in SQL View.",
+    "plain": "الاتحاد بين استعلامين بيتكتب في عرض الكود، ومابيتعملش من الشبكة.",
     "kind": "step",
     "topic": "استعلامات العمل والتجميع",
     "lesson": "a5",
@@ -15209,6 +15274,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "شرط Union: نفس عدد الأعمدة ونفس الأنواع وبنفس الترتيب في الاستعلامين.",
     "en": "Union needs the same columns in the same order.",
+    "plain": "عدد الأعمدة وأنواعها لازم تتطابق، وإلا الاتحاد بيفشل.",
     "kind": "step",
     "topic": "استعلامات العمل والتجميع",
     "lesson": "a5"
@@ -15216,6 +15282,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Union بيشيل الصفوف المكررة، وUnion All بيحتفظ بيها.",
     "en": "Union removes duplicates; Union All keeps them.",
+    "plain": "الاتحاد بيشيل المكرر، والاتحاد الكامل بيحتفظ بيه، فاختار حسب الحاجة.",
     "kind": "step",
     "topic": "استعلامات العمل والتجميع",
     "lesson": "a5"
@@ -15223,6 +15290,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "في SQL، اسم الجدول أو الحقل اللي فيه مسافة بيتكتب بين أقواس مربعة [First Name].",
     "en": "Bracket names with spaces in SQL.",
+    "plain": "الأقواس المربعة بتخلي الأسماء بمسافات تشتغل في الكود.",
     "kind": "step",
     "topic": "استعلامات العمل والتجميع",
     "lesson": "a5"
@@ -15230,6 +15298,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "جملة SELECT بتختار الأعمدة، وFROM الجدول، وWHERE الشرط، وORDER BY الترتيب.",
     "en": "SELECT, FROM, WHERE, ORDER BY.",
+    "plain": "جملة الاستعلام بتتكون من اختيار وجدول وشرط وترتيب، وكل جزء له وظيفة.",
     "kind": "step",
     "topic": "استعلامات العمل والتجميع",
     "lesson": "a5"
@@ -15237,6 +15306,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "GROUP BY بيجمع، وHAVING بيحط شرط على المجموع، وWHERE على الصفوف قبل التجميع.",
     "en": "WHERE filters rows; HAVING filters groups.",
+    "plain": "التجميع بيجمع، والشرط على المجموع بعد التجميع، والشرط على الصفوف قبله.",
     "kind": "step",
     "topic": "استعلامات العمل والتجميع",
     "lesson": "a5"
@@ -15244,6 +15314,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "استعلام Totals في التصميم بيترجم لـ GROUP BY في SQL، فتقدر تشوف الاتنين وتتعلم منهم.",
     "en": "The Totals row is a GROUP BY underneath.",
+    "plain": "شبكة الإجمالي بتترجم لجملة تجميع، فمش محتاج تكتب الكود بإيدك.",
     "kind": "step",
     "topic": "استعلامات العمل والتجميع",
     "lesson": "a5"
@@ -15251,6 +15322,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "استعلام Pass-through بيبعت الكود لسيرفر SQL Server مباشرة، وبيحتاج اتصال ODBC.",
     "en": "Pass-through queries run on the server via ODBC.",
+    "plain": "الاستعلام المباشر بيشتغل على السيرفر، وبيحتاج اتصال معرّف مسبقاً.",
     "kind": "step",
     "topic": "استعلامات العمل والتجميع",
     "lesson": "a5"
@@ -15258,6 +15330,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Data Definition Query بيعمل جدول أو يعدل حقول بكود SQL، وبيتستخدم نادراً في الشغل اليومي.",
     "en": "Data definition queries create or alter tables.",
+    "plain": "استعلام تعريف البيانات بيغير الهيكل بالكود، وده للحالات المتقدمة بس.",
     "kind": "step",
     "topic": "استعلامات العمل والتجميع",
     "lesson": "a5"
@@ -15265,6 +15338,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "قبل تشغيل استعلام عمل في قاعدة فيها بيانات حقيقية، جرّبه على نسخة من القاعدة.",
     "en": "Test action queries on a copy first.",
+    "plain": "التجربة على نسخة من القاعدة بتحميك من غلط مابيرجعش.",
     "kind": "step",
     "topic": "استعلامات العمل والتجميع",
     "lesson": "a5"
@@ -15272,6 +15346,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو استعلام الحذف مامسحش حاجة، شوف الشرط: ممكن يكون تاريخ أو نص مش مطابق للشكل.",
     "en": "If a delete removes nothing, check the criteria format.",
+    "plain": "لو الحذف مامسحش حاجة، الشرط مش مطابق، وغالباً التاريخ أو النص شكله مختلف.",
     "kind": "step",
     "topic": "استعلامات العمل والتجميع",
     "lesson": "a5"
@@ -15279,6 +15354,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "بعد استعلام تحديث كبير، اعمل Compact and Repair لأن الملف بيكبر بالحذف والتعديل.",
     "en": "Compact after big updates and deletes.",
+    "plain": "الضغط والإصلاح بعد التعديل الكبير بيرجع حجم الملف لطبيعته.",
     "kind": "step",
     "topic": "استعلامات العمل والتجميع",
     "lesson": "a5",
@@ -15287,6 +15363,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تعمل زر بيشغل استعلام عمل، استخدم Command Button Wizard > Miscellaneous > Run Query.",
     "en": "A button can run an action query.",
+    "plain": "زر يشغل استعلام عمل بيمنع المستخدم من فتح الاستعلام بالغلط.",
     "kind": "step",
     "topic": "استعلامات العمل والتجميع",
     "lesson": "a5",
@@ -15295,6 +15372,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو عايز المستخدم مايشغّلش الاستعلام بالغلط، خلي الواجهة هي اللي تشغله، وشيله من لوحة التنقل بالاسم (ابدأ بـ usys أو خفيه).",
     "en": "Run action queries from a form, not the Navigation Pane.",
+    "plain": "إخفاء الاستعلام من لوحة التنقل بيمنع التشغيل بالغلط، والواجهة هي اللي تشغله.",
     "kind": "step",
     "topic": "استعلامات العمل والتجميع",
     "lesson": "a5"
@@ -15302,6 +15380,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "قبل التحديث الجماعي، اعمل استعلام Select بنفس الشروط وعدّ الصفوف، وبعدها حوّله لـ Update.",
     "en": "Count the rows with a select query first.",
+    "plain": "عد الصفوف بنفس الشرط قبل التحديث بيوريك حجم التغيير قبل ما يحصل.",
     "kind": "step",
     "topic": "استعلامات العمل والتجميع",
     "lesson": "a5"
@@ -15309,6 +15388,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو محتاج ترجع البيانات بعد تحديث غلط، مفيش Undo؛ النسخة الاحتياطية هي الحل الوحيد.",
     "en": "Only the backup can undo an action query.",
+    "plain": "مفيش تراجع بعد التحديث الجماعي، فالنسخة الاحتياطية هي الحل الوحيد.",
     "kind": "step",
     "topic": "استعلامات العمل والتجميع",
     "lesson": "a5"
@@ -15316,6 +15396,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "استعلام إضافة بيضيف لجدول موجود، ومابيغيّرش السجلات القديمة.",
     "en": "Append adds rows and leaves existing ones.",
+    "plain": "الإضافة بتزيد سجلات جديدة، والقديم بيفضل زي ما هو.",
     "kind": "step",
     "topic": "استعلامات العمل والتجميع",
     "lesson": "a5"
@@ -15323,6 +15404,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو الجدول الهدف فيه مفتاح أساسي، الصفوف المكررة بترفض، وده بيحميك من التكرار.",
     "en": "A primary key rejects duplicate appends.",
+    "plain": "المفتاح الأساسي بيرفض المكرر، فالإضافة بتفشل لو السجل موجود.",
     "kind": "step",
     "topic": "استعلامات العمل والتجميع",
     "lesson": "a5"
@@ -15330,6 +15412,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "استعلام Make Table بياخد وقت في الجداول الكبيرة، وبيحجز مساحة جديدة في الملف.",
     "en": "Make Table takes time and space on big data.",
+    "plain": "إنشاء جدول بياخد مساحة جديدة في الملف، فاعمل ضغط بعد كده.",
     "kind": "step",
     "topic": "استعلامات العمل والتجميع",
     "lesson": "a5"
@@ -15337,6 +15420,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تشوف عدد الصفوف قبل وبعد: Home > Records > Totals في ورقة البيانات.",
     "en": "Totals row shows the count.",
+    "plain": "عدد الصفوف في ورقة البيانات بيتحسب بالصف الإجمالي، وده أسرع من العد.",
     "kind": "step",
     "topic": "استعلامات العمل والتجميع",
     "lesson": "a5",
@@ -15345,6 +15429,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو الاستعلام بطيء، شوف الشروط: الدوال على الحقل (زي Year([Date])) بتمنع استخدام الفهرس.",
     "en": "Functions on a field can stop the index being used.",
+    "plain": "الدوال على الحقل بتمنع استخدام الفهرس، فالاستعلام بيبطأ.",
     "kind": "step",
     "topic": "استعلامات العمل والتجميع",
     "lesson": "a5"
@@ -15352,6 +15437,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "بدل Year([Date])=2026، استخدم Between #1/1/2026# And #31/12/2026# عشان الفهرس يشتغل.",
     "en": "A range lets the index work.",
+    "plain": "المدى بين تاريخين بيستخدم الفهرس، فبيبقى أسرع من دالة السنة على الحقل.",
     "kind": "step",
     "topic": "استعلامات العمل والتجميع",
     "lesson": "a5"
@@ -15359,6 +15445,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تعمل تقرير شهري من بيانات متراكمة: استعلام بفلتر الشهر، والتقرير بيقرأ منه.",
     "en": "Filter the month in a query, then report on it.",
+    "plain": "فلتر الشهر في الاستعلام هو اللي بيخلي التقرير الشهري صح.",
     "kind": "step",
     "topic": "استعلامات العمل والتجميع",
     "lesson": "a5"
@@ -15366,6 +15453,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو استعلام Union بيرفض التشغيل، اتأكد إن عدد الأعمدة متساوي وإن مفيش ORDER BY جوّا أحد الطرفين.",
     "en": "Union errors usually mean a column mismatch.",
+    "plain": "الاتحاد بيرفض الترتيب جوه أحد الطرفين، فحط الترتيب في الآخر.",
     "kind": "step",
     "topic": "استعلامات العمل والتجميع",
     "lesson": "a5"
@@ -15373,6 +15461,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "بعد ما تخلص، احفظ استعلامات العمل بأسماء واضحة زي qryDeleteOldAttendance.",
     "en": "Name action queries clearly.",
+    "plain": "أسماء استعلامات العمل الواضحة بتمنع تشغيل استعلام حذف بالغلط.",
     "kind": "step",
     "topic": "استعلامات العمل والتجميع",
     "lesson": "a5",
@@ -15383,6 +15472,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "أسرع نموذج: اختار الجدول في لوحة التنقل > Create > Form، وبيفتح نموذج جاهز بحقوله كلها.",
     "en": "Select the table, then Create > Form.",
+    "plain": "النموذج التلقائي أسرع بداية، وبعدها تعدل عليه من التصميم.",
     "kind": "step",
     "topic": "النماذج",
     "lesson": "a6",
@@ -15391,6 +15481,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Form Wizard بيسألك عن الحقول والتخطيط والاسم: Create > Form Wizard.",
     "en": "Create > Form Wizard asks for fields and layout.",
+    "plain": "المعالج بيسأل عن الحقول والتخطيط، وبيطلع نموذج جاهز للتعديل.",
     "kind": "step",
     "topic": "النماذج",
     "lesson": "a6",
@@ -15399,6 +15490,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Blank Form بيفتح نموذج فاضي وانت تسحب الحقول من Field List.",
     "en": "Create > Blank Form starts empty.",
+    "plain": "النموذج الفاضي بيديك تحكم كامل، لكن محتاج تسحب الحقول بنفسك.",
     "kind": "step",
     "topic": "النماذج",
     "lesson": "a6",
@@ -15407,6 +15499,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Form Design بيديك شاشة تصميم كاملة من غير معالج، للمحترفين.",
     "en": "Create > Form Design is the empty designer.",
+    "plain": "تصميم النموذج من الصفر بيحتاج خبرة، وبيوفر وقت بعدين في التعديل.",
     "kind": "step",
     "topic": "النماذج",
     "lesson": "a6",
@@ -15415,6 +15508,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Multiple Items بيعرض كل السجلات في نفس الشاشة، زي ورقة بيانات بس بتصميم.",
     "en": "Create > Multiple Items shows every record.",
+    "plain": "عرض كل السجلات في شاشة واحدة زي ورقة بيانات بس بتصميم أنضف.",
     "kind": "step",
     "topic": "النماذج",
     "lesson": "a6",
@@ -15423,6 +15517,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Split Form بيعرض نموذج فوق وورقة بيانات تحت، وبتتنقل من أي واحد فيهم.",
     "en": "Create > Split Form shows both views.",
+    "plain": "النموذج المقسم بيوريك سجل واحد فوق وكل السجلات تحت، فتقدر تتنقل من أي مكان.",
     "kind": "step",
     "topic": "النماذج",
     "lesson": "a6",
@@ -15431,6 +15526,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Navigation Form بيعمل تبويبات للتنقل بين نماذج تانية، زي قائمة رئيسية.",
     "en": "Create > Navigation Form builds a menu.",
+    "plain": "نموذج التنقل بيعمل تبويبات، وده أنفع للقوايم الرئيسية في التطبيق.",
     "kind": "step",
     "topic": "النماذج",
     "lesson": "a6",
@@ -15439,6 +15535,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "النموذج بيقرأ بياناته من Record Source، وده ممكن يكون جدول أو استعلام.",
     "en": "Record Source is a table or a query.",
+    "plain": "مصدر البيانات هو اللي بيحدد السجلات، ولو فاضي النموذج يبقى بلا بيانات.",
     "kind": "step",
     "topic": "النماذج",
     "lesson": "a6",
@@ -15447,6 +15544,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو النموذج مش بيوريك سجلات، أول حاجة تتأكد منها Record Source فاضي ولا لأ.",
     "en": "An empty form is usually an empty Record Source.",
+    "plain": "لو النموذج فاضي، أول حاجة تتأكد منها مصدر البيانات، مش الحقول.",
     "kind": "step",
     "topic": "النماذج",
     "lesson": "a6"
@@ -15454,6 +15552,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تضيف حقل موجود في المصدر: Design > Add Existing Fields، وبعدها اسحبه على النموذج.",
     "en": "Design > Add Existing Fields.",
+    "plain": "الحقول بتتضاف من قائمة الحقول الموجودة، وبتتسحب على الشاشة.",
     "kind": "step",
     "topic": "النماذج",
     "lesson": "a6",
@@ -15462,6 +15561,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Add Existing Fields بيشتغل لو Record Source متحدد، وإلا القائمة بتبقى فاضية.",
     "en": "The field list needs a Record Source.",
+    "plain": "قائمة الحقول بتبقى فاضية لو مفيش مصدر بيانات، فحدده الأول.",
     "kind": "step",
     "topic": "النماذج",
     "lesson": "a6"
@@ -15469,6 +15569,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تضيف كنترول جديد: Design tab > أدوات زي Text Box وCombo Box وCheck Box وButton.",
     "en": "Design tab adds controls.",
+    "plain": "أدوات التصميم بتضيف مربعات نص وقوايم وأزرار، وكلها كنترولات.",
     "kind": "step",
     "topic": "النماذج",
     "lesson": "a6",
@@ -15477,6 +15578,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "زر Use Control Wizards بيخلي المعالج يظهر لما تضيف كنترول، ولو مقفول بتحطه يدوي.",
     "en": "Use Control Wizards toggles the wizard.",
+    "plain": "المعالج بيسأل خطوة خطوة، ولو قفلته بتحط الكنترول يدوي.",
     "kind": "step",
     "topic": "النماذج",
     "lesson": "a6",
@@ -15485,6 +15587,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الكنترول المربوط (Bound) ليه Control Source بحقل، وغير المربوط (Unbound) بيستخدم للحساب أو البحث.",
     "en": "Bound controls read a field; unbound ones compute or search.",
+    "plain": "الكنترول المربوط بياخد قيمته من حقل، وغير المربوط بيتحسب أو بيتكتب فيه.",
     "kind": "def",
     "topic": "النماذج",
     "lesson": "a6"
@@ -15492,6 +15595,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تربط كنترول بحقل: Property Sheet > Data > Control Source، وبعدها اختار الحقل.",
     "en": "Control Source binds a control.",
+    "plain": "مصدر الكنترول هو اللي بيربطه بالحقل، ولو مش متحدد يبقى كنترول حر.",
     "kind": "step",
     "topic": "النماذج",
     "lesson": "a6",
@@ -15500,6 +15604,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الليبل (Label) نص ثابت، ومابيرتبطش بحقل، وبيتستخدم لعناوين الحقول.",
     "en": "A label is static text.",
+    "plain": "الليبل نص ثابت، ومابيتأثرش بالتنقل بين السجلات.",
     "kind": "step",
     "topic": "النماذج",
     "lesson": "a6"
@@ -15507,6 +15612,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تغير الليبل المربوط بحقل: اكتب فيه مباشرة، لكن ده بيغير العنوان بس مش اسم الحقل.",
     "en": "Editing the label changes only the caption.",
+    "plain": "تغيير الليبل بيغير العنوان بس، واسم الحقل في الجدول بيفضل زي ما هو.",
     "kind": "step",
     "topic": "النماذج",
     "lesson": "a6"
@@ -15514,6 +15620,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تحسب في النموذج: كنترول غير مربوط وControl Source زي =[Price]*[Qty].",
     "en": "A calculated control: =[Price]*[Qty].",
+    "plain": "الكنترول غير المربوط بيحسب من حقول نفس السجل، زي الإجمالي.",
     "kind": "step",
     "topic": "النماذج",
     "lesson": "a6",
@@ -15522,6 +15629,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تجمع في التذييل: Form Footer > كنترول بـ =Sum([Amount])، وبتحتاج تظهر التذييل من Design > Form Header/Footer.",
     "en": "=Sum([Amount]) in the form footer.",
+    "plain": "التذييل لازم يظهر من التصميم الأول، وإلا المجموع مش هيبان.",
     "kind": "step",
     "topic": "النماذج",
     "lesson": "a6",
@@ -15530,6 +15638,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "التبويبات: Form Design > Design > Tab Control، وكل صفحة فيها كنترولاتها.",
     "en": "A Tab Control groups controls in pages.",
+    "plain": "التبويبات بتنظم الشاشة لما الحقول كتير، وكل صفحة فيها حقولها.",
     "kind": "step",
     "topic": "النماذج",
     "lesson": "a6",
@@ -15538,6 +15647,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تشيل صفحة تبويب: كليك يمين على التبويب > Delete Page، وبيمسح كنترولاتها معاها.",
     "en": "Delete Page removes its controls too.",
+    "plain": "مسح الصفحة بيمسح كنترولاتها معاها، فخد بالك قبل الحذف.",
     "kind": "step",
     "topic": "النماذج",
     "lesson": "a6",
@@ -15546,6 +15656,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Combo Box بتخلي المستخدم يختار من قائمة، وRow Source بيحدد مصدر القائمة.",
     "en": "A combo box picks from a list.",
+    "plain": "القائمة المنسدلة بتخلي الاختيار من قايمة، وده بيمنع الأخطاء الإملائية.",
     "kind": "step",
     "topic": "النماذج",
     "lesson": "a6",
@@ -15554,6 +15665,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Row Source Type بيحدد نوع المصدر: Table/Query أو Value List أو Field List.",
     "en": "Row Source Type: Table/Query, Value List, Field List.",
+    "plain": "نوع المصدر بيحدد إذا كانت القايمة من جدول أو قيم مكتوبة أو حقول.",
     "kind": "step",
     "topic": "النماذج",
     "lesson": "a6"
@@ -15561,6 +15673,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Value List بتكتب فيها القيم بفاصلة منقوطة: \"حاضر\";\"غايب\";\"متأخر\".",
     "en": "A value list uses semicolons between items.",
+    "plain": "قايمة القيم بتتكتب بفاصلة منقوطة، وكل قيمة بين علامتي تنصيص.",
     "kind": "step",
     "topic": "النماذج",
     "lesson": "a6"
@@ -15568,6 +15681,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Bound Column بيحدد أنهي عمود بيتخزن، وColumn Count عدد الأعمدة اللي بتظهر.",
     "en": "Bound Column and Column Count.",
+    "plain": "العمود المخزن هو اللي بيتحفظ، والأعمدة المعروضة ممكن تكون أكتر.",
     "kind": "step",
     "topic": "النماذج",
     "lesson": "a6"
@@ -15575,6 +15689,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Column Widths بتخفي عمود بكتابة 0 لعرضه: 0cm;3cm بتخفي الأول وتظهر التاني.",
     "en": "Column Widths 0 hides a column.",
+    "plain": "عرض العمود بصفر بيخفيه، وده اللي بيخلي القايمة تظهر باسم واحد.",
     "kind": "step",
     "topic": "النماذج",
     "lesson": "a6"
@@ -15582,6 +15697,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Limit To List = Yes بيمنع المستخدم يكتب قيمة مش في القائمة.",
     "en": "Limit To List = Yes blocks other entries.",
+    "plain": "منع القيم برة القايمة بيمنع الإدخال الحر، وده أنضف للبيانات.",
     "kind": "step",
     "topic": "النماذج",
     "lesson": "a6"
@@ -15589,6 +15705,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "List Box زي Combo Box بس بتعرض كل الاختيارات على طول من غير قائمة منسدلة.",
     "en": "A list box shows every option at once.",
+    "plain": "القايمة العادية بتعرض الاختيارات كلها، والقائمة المنسدلة بتفتح عند الضغط.",
     "kind": "step",
     "topic": "النماذج",
     "lesson": "a6",
@@ -15597,6 +15714,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Check Box مناسب لـ Yes/No، وToggle Button شكل تاني لنفس القيمة.",
     "en": "Check Box and Toggle Button are Yes/No controls.",
+    "plain": "مربع الاختيار بيستخدم لقيمة نعم/لا، وبيبان كعلامة صح.",
     "kind": "step",
     "topic": "النماذج",
     "lesson": "a6",
@@ -15605,6 +15723,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Option Group بتحط اختيار واحد من كذا اختيار، زي الحالة: حاضر/غايب/متأخر.",
     "en": "An option group allows one choice.",
+    "plain": "مجموعة الخيارات بتخلي المستخدم يختار واحد بس، وده مناسب للحالات.",
     "kind": "step",
     "topic": "النماذج",
     "lesson": "a6",
@@ -15613,6 +15732,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Command Button Wizard بيعمل أزرار جاهزة: حفظ، إضافة، حذف، فتح نموذج، تشغيل استعلام.",
     "en": "The Command Button Wizard writes the action.",
+    "plain": "معالج الأزرار بيعمل الإجراء الجاهز، وممكن تعدل الكود بعدين.",
     "kind": "step",
     "topic": "النماذج",
     "lesson": "a6",
@@ -15621,6 +15741,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "زر إضافة سجل جديد: Command Button > Record Operations > Add New Record.",
     "en": "Add New Record button.",
+    "plain": "زر الإضافة بيفتح سجل جديد فاضي، وده أنفع من التمرير لآخر سجل.",
     "kind": "step",
     "topic": "النماذج",
     "lesson": "a6",
@@ -15629,6 +15750,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "زر فتح نموذج تاني: Command Button > Form Operations > Open Form، وبتحدد النموذج.",
     "en": "Open Form button.",
+    "plain": "زر فتح نموذج بيفتح نموذج تاني، وده أساس التنقل بين الشاشات.",
     "kind": "step",
     "topic": "النماذج",
     "lesson": "a6",
@@ -15637,6 +15759,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "زر إغلاق: Command Button > Form Operations > Close Form.",
     "en": "Close Form button.",
+    "plain": "زر الإغلاق بيقفل النموذج، وممكن يسأل عن الحفظ.",
     "kind": "step",
     "topic": "النماذج",
     "lesson": "a6",
@@ -15645,6 +15768,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو الكنترولات مش مرتبة، استخدم Arrange tab: Align وSize/Space وTab Order.",
     "en": "Arrange tab aligns and spaces controls.",
+    "plain": "المحاذاة والحجم والمسافات من تبويب الترتيب، وبتخلي الشاشة نضيفة.",
     "kind": "step",
     "topic": "النماذج",
     "lesson": "a6",
@@ -15653,6 +15777,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Tab Order بيحدد ترتيب التنقل بـ Tab بين الحقول، وخليه مطابق لترتيب الإدخال الطبيعي.",
     "en": "Tab Order sets the Tab sequence.",
+    "plain": "ترتيب التنقل هو ترتيب الـ Tab، ولو مش منطقي المستخدم بيتوه.",
     "kind": "step",
     "topic": "النماذج",
     "lesson": "a6",
@@ -15661,6 +15786,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تحاذي كنترولات: علم عليها كلها > Arrange > Align > Left.",
     "en": "Align Left lines them up.",
+    "plain": "محاذاة الكنترولات من تبويب الترتيب، وبتشتغل على المحدد بس.",
     "kind": "step",
     "topic": "النماذج",
     "lesson": "a6",
@@ -15669,6 +15795,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Conditional Formatting بيلوّن الحقل حسب قيمته، زي الدرجة الحمرا لو أقل من 50.",
     "en": "Conditional Formatting colours by value.",
+    "plain": "التنسيق الشرطي بيلوّن الحقل حسب قيمته، وده بيوصل المعلومة أسرع.",
     "kind": "step",
     "topic": "النماذج",
     "lesson": "a6",
@@ -15677,6 +15804,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تغير شكل النموذج كله: Design > Themes، وبعدها اختار لون وخط.",
     "en": "Themes restyle the whole form.",
+    "plain": "السمات بتغير شكل النموذج كله، فمش محتاج تنسق كل كنترول.",
     "kind": "step",
     "topic": "النماذج",
     "lesson": "a6",
@@ -15685,6 +15813,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Default View بيحدد شكل الفتح: Single Form أو Continuous Forms أو Datasheet أو Split Form.",
     "en": "Default View sets how it opens.",
+    "plain": "العرض الافتراضي هو اللي بيحدد شكل الفتح: سجل واحد أو كل السجلات.",
     "kind": "step",
     "topic": "النماذج",
     "lesson": "a6",
@@ -15693,6 +15822,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Caption بيحدد العنوان اللي بيظهر في شريط النموذج.",
     "en": "Caption is the form title.",
+    "plain": "العنوان بيظهر في شريط النموذج، فخليه واضح.",
     "kind": "step",
     "topic": "النماذج",
     "lesson": "a6",
@@ -15701,6 +15831,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Data Entry = Yes بيخلي النموذج يفتح على سجل فاضي كل مرة، مفيد لنموذج تسجيل جديد.",
     "en": "Data Entry = Yes opens on a blank record.",
+    "plain": "إدخال البيانات فقط بيفتح سجل جديد كل مرة، وده أنفع لشاشة تسجيل.",
     "kind": "step",
     "topic": "النماذج",
     "lesson": "a6",
@@ -15709,6 +15840,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Allow Edits وAllow Additions وAllow Deletions بيتحكموا في اللي المستخدم يقدر يعمله.",
     "en": "Allow Edits, Additions, Deletions.",
+    "plain": "السماح بالتعديل والإضافة والحذف بيتحكم في صلاحيات المستخدم على النموذج.",
     "kind": "step",
     "topic": "النماذج",
     "lesson": "a6"
@@ -15716,6 +15848,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو عايز نموذج للعرض بس، خلي Allow Edits = No وAllow Deletions = No.",
     "en": "Set the Allow properties to No for a read-only form.",
+    "plain": "النموذج للعرض بس بيقفل التعديل والحذف، وده بيمنع الغلط في بيانات المراجعة.",
     "kind": "step",
     "topic": "النماذج",
     "lesson": "a6"
@@ -15723,6 +15856,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Subform بيعرض سجلات الجدول الابن جوّا نموذج الأب، زي حضور الطالب في نموذج الطالب.",
     "en": "A subform shows child records inside the parent form.",
+    "plain": "النموذج الفرعي بيعرض أبناء السجل الحالي، زي حضور طالب واحد.",
     "kind": "step",
     "topic": "النماذج",
     "lesson": "a6",
@@ -15731,6 +15865,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تربط Subform: Link Master Fields وLink Child Fields بنفس حقل الربط.",
     "en": "Link Master and Child Fields join them.",
+    "plain": "ربط النموذج الفرعي بيتم بحقل مشترك، وإلا بيعرض كل السجلات.",
     "kind": "step",
     "topic": "النماذج",
     "lesson": "a6",
@@ -15739,6 +15874,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو الـ Subform مش بيعرض غير سجلات الأب، اتأكد من Link Master/Child.",
     "en": "Wrong links show the wrong child rows.",
+    "plain": "لو النموذج الفرعي بيعرض كل حاجة، ربط الأب والابن هو المشكلة.",
     "kind": "step",
     "topic": "النماذج",
     "lesson": "a6"
@@ -15746,6 +15882,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Source Object في الـ Subform بيحدد أنهي نموذج بيتعرض جوّاه.",
     "en": "Source Object names the subform.",
+    "plain": "مصدر النموذج الفرعي هو النموذج اللي بيتعرض جوّاه، فاختاره صح.",
     "kind": "step",
     "topic": "النماذج",
     "lesson": "a6",
@@ -15754,6 +15891,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "نموذج بحث: كنترول غير مربوط + زر، والاستعلام بيقرأ منه بـ [Forms]![frmSearch]![txtName].",
     "en": "A search form feeds the query from its control.",
+    "plain": "نموذج البحث بيقرأ من خانة غير مربوطة، والاستعلام بيستخدم قيمتها.",
     "kind": "step",
     "topic": "النماذج",
     "lesson": "a6"
@@ -15761,6 +15899,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تحدّث النتائج بعد الكتابة في خانة البحث: زر أو After Update ماكرو فيه Requery.",
     "en": "A Requery refreshes the results.",
+    "plain": "تحديث النتائج بعد الكتابة بيتعمل بأمر إعادة الاستعلام، وإلا لازم تدوس بحث.",
     "kind": "step",
     "topic": "النماذج",
     "lesson": "a6",
@@ -15769,6 +15908,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Modal = Yes بيخلي النموذج لازم يتقفل قبل الرجوع للشاشة اللي وراه، مفيد لرسالة تأكيد.",
     "en": "Modal = Yes blocks the window behind.",
+    "plain": "النموذج المشروط لازم يتقفل قبل الرجوع، وده مناسب لرسالة التأكيد.",
     "kind": "step",
     "topic": "النماذج",
     "lesson": "a6",
@@ -15777,6 +15917,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Pop Up = Yes بيخلي النموذج يظهر فوق كل النوافذ.",
     "en": "Pop Up = Yes keeps the form on top.",
+    "plain": "النموذج المنبثق بيظهر فوق النوافذ التانية، وده بيلفت النظر.",
     "kind": "step",
     "topic": "النماذج",
     "lesson": "a6"
@@ -15784,6 +15925,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تطبع النموذج: Ctrl+P، بس الأفضل تطبع تقرير مش نموذج.",
     "en": "Ctrl+P prints a form; prefer a report.",
+    "plain": "طباعة النموذج مش أنفع من التقرير، لأن التقرير بيتحكم في الشكل.",
     "kind": "step",
     "topic": "النماذج",
     "lesson": "a6",
@@ -15792,6 +15934,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "في Form View، شريط التنقل تحت فيه أسهم وعدد السجلات وخانة للانتقال لسجل معين.",
     "en": "The record navigator moves between records.",
+    "plain": "شريط التنقل تحت بيوريك انت في سجل كام من كام، وبتتنقل منه.",
     "kind": "step",
     "topic": "النماذج",
     "lesson": "a6",
@@ -15800,6 +15943,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تنقل لسجل معين بسرعة: Alt+F5، اكتب رقم السجل، Enter.",
     "en": "Alt+F5 jumps to a record number.",
+    "plain": "الانتقال لسجل برقمه أسرع من التمرير، وده بيفيد في الجداول الكبيرة.",
     "kind": "step",
     "topic": "النماذج",
     "lesson": "a6",
@@ -15808,6 +15952,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تفلتر في النموذج: Home > Sort & Filter > Filter، وبعدها تحط القيم.",
     "en": "Home > Sort & Filter > Filter.",
+    "plain": "الفلترة في النموذج بتخليك تشوف سجلات معينة بس، والبيانات مش بتتمسح.",
     "kind": "step",
     "topic": "النماذج",
     "lesson": "a6",
