@@ -4,11 +4,17 @@ name: Job log digest
 # as the body of a new issue. The fleet can read issue bodies and cannot read job
 # logs, which is the whole reason this workflow exists.
 #
-# Two rules it keeps:
+# Rules this workflow keeps:
 #
-# It never posts an empty digest. If the log cannot be downloaded it says so and
-# names the failing steps the runs API reported, so a reader can never mistake
-# no rows for no failures.
+# It prints the log download's own facts - the API status, the redirect, the bytes
+# received, the step files unpacked - before it says anything about rows, so an
+# empty body, a refused request, a redirect and a genuinely rowless step are four
+# different sentences and never one.
+#
+# It never substitutes something else for what was asked. With no step named it
+# quotes failing steps only; with a step named it quotes that step or says by name
+# that the step is not in this run, lists the steps that are, and fails. It never
+# falls back to the tail of the log.
 #
 # Every digest names the run, the head sha, the job and the step each row came
 # from, so a row quoted from it can be checked against the run without asking
@@ -21,8 +27,13 @@ on:
         description: Workflow run id to read (the number in the run URL)
         required: true
         type: string
+      step:
+        description: Optional. Quote this step even on a green run (part of the step name)
+        required: false
+        default: ""
+        type: string
       max_lines_per_step:
-        description: How many of the last log lines to keep per failing step
+        description: How many of the last log lines to keep per quoted step
         required: false
         default: "200"
         type: string
@@ -41,6 +52,7 @@ jobs:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       REPO: ${{ github.repository }}
       RUN_ID: ${{ inputs.run_id }}
+      STEP_FILTER: ${{ inputs.step }}
       MAX_LINES: ${{ inputs.max_lines_per_step }}
     steps:
       - name: Read the run, its jobs and its log, then post the digest
@@ -49,6 +61,7 @@ jobs:
           body=/tmp/digest.md
           : > "$body"
           say() { printf '%s\n' "$*" >> "$body"; }
+          norm() { printf '%s' "$1" | tr 'A-Z' 'a-z' | tr -c 'a-z0-9' ' ' | tr -s ' ' | sed 's/^ //; s/ $//'; }
 
           run_json=$(gh api "repos/$REPO/actions/runs/$RUN_ID" 2>/tmp/run.err)
           if [ -z "$run_json" ]; then
@@ -61,10 +74,7 @@ jobs:
             head -20 /tmp/run.err >> "$body"
             say '```'
             title="Job log digest: run $RUN_ID could not be read"
-            if ! gh issue create --repo "$REPO" --title "$title" --body-file "$body"; then
-              echo "::error::could not open the issue either - nothing was published"
-              exit 1
-            fi
+            gh issue create --repo "$REPO" --title "$title" --body-file "$body" || echo "::error::could not open the issue either - nothing was published"
             exit 1
           fi
 
@@ -87,69 +97,186 @@ jobs:
           say "- head sha: $sha on branch $branch"
           say "- status: $status, conclusion: $conclusion, attempt: $attempt"
           say "- jobs in this run: $total_jobs"
+          if [ -n "${STEP_FILTER:-}" ]; then
+            say "- step asked for: \"$STEP_FILTER\""
+          else
+            say "- step asked for: none, so failing steps only"
+          fi
           say ""
 
           failing=/tmp/failing.tsv
           jq -r '.jobs[]? | .name as $job | .id as $jid | .steps[]? | select(.conclusion == "failure" or .conclusion == "timed_out") | [$job, ($jid|tostring), (.number|tostring), .name, .conclusion] | @tsv' <<<"$jobs_json" > "$failing" 2>/dev/null
-          if [ ! -s "$failing" ]; then
-            say "## Failing steps"
-            say ""
-            say "The runs API reports no failing or timed-out step in this run (conclusion: $conclusion)."
-            say ""
-          else
+          if [ -s "$failing" ]; then
             say "## Failing steps, as the runs API reports them"
             say ""
             while IFS=$'\t' read -r job jid num sname sconcl; do
               say "- job \"$job\" (id $jid): step $num \"$sname\" ($sconcl)"
             done < "$failing"
+          else
+            say "## Failing steps, as the runs API reports them"
             say ""
+            say "None. The runs API reports no failing or timed-out step in this run (conclusion: $conclusion)."
+          fi
+          say ""
+
+          api="https://api.github.com/repos/$REPO/actions/runs/$RUN_ID/logs"
+          hdr=/tmp/loghdr.txt
+          blobhdr=/tmp/blobhdr.txt
+          zip=/tmp/logs.zip
+          rm -f "$zip" "$hdr" "$blobhdr"
+          : > "$zip"
+          first_code=$(curl -sS -o "$zip" -D "$hdr" -w '%{http_code}' \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "$api" 2>/tmp/curl1.err) || first_code="${first_code:-000}"
+          loc=$(grep -i '^location:' "$hdr" 2>/dev/null | tr -d '\r' | sed 's/^[Ll]ocation:[[:space:]]*//' | head -1)
+          blob_code="-"
+          blob_len="-"
+          if [ "$first_code" != "200" ] && [ -n "$loc" ]; then
+            blob_code=$(curl -sS -o "$zip" -D "$blobhdr" -w '%{http_code}' "$loc" 2>/tmp/curl2.err) || blob_code="${blob_code:-000}"
+            blob_len=$(grep -i '^content-length:' "$blobhdr" 2>/dev/null | tr -d '\r' | sed 's/^[Cc]ontent-[Ll]ength:[[:space:]]*//' | head -1)
+            blob_len=${blob_len:--}
+          fi
+          api_len=$(grep -i '^content-length:' "$hdr" 2>/dev/null | tr -d '\r' | sed 's/^[Cc]ontent-[Ll]ength:[[:space:]]*//' | head -1)
+          log_bytes=$(wc -c < "$zip" 2>/dev/null | tr -d ' ')
+          log_bytes=${log_bytes:-0}
+
+          rm -rf /tmp/logs
+          mkdir -p /tmp/logs
+          unpacked=no
+          if [ "$log_bytes" -gt 0 ]; then
+            if unzip -o -q "$zip" -d /tmp/logs 2>/tmp/unzip.err; then unpacked=yes; fi
+          fi
+          files=$(find /tmp/logs -type f -name '*.txt' 2>/dev/null | wc -l | tr -d ' ')
+
+          say "## The log download, in its own numbers"
+          say ""
+          say "- request: GET $api"
+          if [ "$first_code" = "302" ] && [ -n "$loc" ]; then api_what="redirect to a signed URL"; elif [ "$first_code" = "200" ]; then api_what="body returned directly, no redirect"; else api_what="no redirect, the API refused it"; fi
+          say "- API response: HTTP $first_code, content-length ${api_len:--}, $api_what"
+          say "- download: HTTP $blob_code, content-length $blob_len, $log_bytes byte(s) actually received"
+          say "- archive: $( [ "$unpacked" = yes ] && echo "$files step file(s) unpacked" || echo "not unpacked" )"
+          say ""
+
+          log_ok=0
+          if [ "$log_bytes" -gt 0 ] && [ "$unpacked" = yes ] && [ "$files" -gt 0 ]; then
+            if [ "$first_code" = "200" ] || { [ "$first_code" = "302" ] && [ "$blob_code" = "200" ]; }; then
+              log_ok=1
+            fi
           fi
 
-          if gh run view "$RUN_ID" --repo "$REPO" --log > /tmp/run.log 2>/tmp/log.err; then
-            say "## Rows read from the log"
+          if [ "$log_ok" != "1" ]; then
+            say "## The log could not be read"
             say ""
-            if [ ! -s "$failing" ]; then
-              say "No failing step to quote. The last 100 lines of the run's log follow, marked as context and not as a finding."
+            if [ "$log_bytes" -eq 0 ]; then
+              why="zero bytes received, which is an empty body and not an empty step"
+            elif [ "$unpacked" != yes ]; then
+              why="bytes arrived but they did not unpack into step files, so this is a broken archive and not an empty step"
+            else
+              why="the archive unpacked to no step files at all, so there is nothing to search"
+            fi
+            say "Nothing inside this run was read, so no row from any step is quoted in this digest. The numbers above are the whole of what the log download gave: $why."
+            say ""
+            say "The error text, if there was any:"
+            say '```'
+            for e in /tmp/curl1.err /tmp/curl2.err /tmp/unzip.err; do
+              if [ -s "$e" ]; then echo "== $e"; head -10 "$e"; fi
+            done >> "$body"
+            say '```'
+            say ""
+            title="Job log digest: run $RUN_ID - $wf_name - log not readable"
+            gh issue create --repo "$REPO" --title "$title" --body-file "$body" || echo "::error::could not open the issue - nothing was published"
+            exit 1
+          fi
+
+          steps_tsv=/tmp/steps.tsv
+          : > "$steps_tsv"
+          while IFS= read -r f; do
+            job=$(basename "$(dirname "$f")")
+            step=$(basename "$f" .txt)
+            step=${step#*_}
+            printf '%s\t%s\t%s\n' "$job" "$step" "$f" >> "$steps_tsv"
+          done < <(find /tmp/logs -type f -name '*.txt' | sort)
+
+          print_rows() {
+            f=$1
+            total=$(wc -l < "$f" | tr -d ' ')
+            shown=$total
+            if [ "$total" -gt "$MAX_LINES" ]; then shown=$MAX_LINES; fi
+            if [ "$total" -eq 0 ]; then
+              say "The step file is present and holds 0 line(s): an empty step, not a missing one."
+              say ""
+              return 0
+            fi
+            say "$total line(s) in this step's log, showing the last $shown:"
+            say ""
+            say '```'
+            tail -n "$shown" "$f" | sed -E 's/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z ?//' >> "$body"
+            say '```'
+            say ""
+          }
+
+          say "## Rows read from the log"
+          say ""
+
+          if [ -n "${STEP_FILTER:-}" ]; then
+            want=$(norm "$STEP_FILTER")
+            match=$(awk -F'\t' -v w="$want" '{ n=tolower($2); gsub(/[^a-z0-9]+/," ",n); gsub(/^ +| +$/,"",n); if (index(n, w) > 0) { print $0; exit } }' "$steps_tsv")
+            if [ -z "$match" ]; then
+              say "### The step \"$STEP_FILTER\" is not in this run"
+              say ""
+              say "The log archive holds $files step file(s) and none of their names contains \"$STEP_FILTER\". Nothing is quoted in its place. The steps this run does have are:"
               say ""
               say '```'
-              tail -100 /tmp/run.log | cut -f3- >> "$body"
+              cut -f1,2 "$steps_tsv" | sed 's/\t/  |  /' | head -60 >> "$body"
+              say '```'
+              say ""
+              title="Job log digest: run $RUN_ID - $wf_name - step not found"
+              gh issue create --repo "$REPO" --title "$title" --body-file "$body" || echo "::error::could not open the issue - nothing was published"
+              exit 1
+            fi
+            job=$(printf '%s' "$match" | cut -f1)
+            step=$(printf '%s' "$match" | cut -f2)
+            f=$(printf '%s' "$match" | cut -f3)
+            say "### job \"$job\" step \"$step\""
+            say ""
+            print_rows "$f"
+          else
+            if [ ! -s "$failing" ]; then
+              say "No step was named and the run has no failing step, so there is nothing to quote. Name a step with the step input to quote one from this run. The steps this run has are:"
+              say ""
+              say '```'
+              cut -f1,2 "$steps_tsv" | sed 's/\t/  |  /' | head -60 >> "$body"
               say '```'
               say ""
             else
               while IFS=$'\t' read -r job jid num sname sconcl; do
                 if [ "$(wc -c < "$body")" -gt 55000 ]; then
-                  say "Further failing steps are not shown: the digest reached GitHub's issue body limit. Read them in the run itself: $run_url"
+                  say "Further steps are not shown: the digest reached GitHub's issue body limit. Read them in the run itself: $run_url"
                   say ""
                   break
                 fi
-                total=$(awk -F'\t' -v j="$job" -v s="$sname" '$1==j && $2==s {c++} END{print c+0}' /tmp/run.log)
+                match=$(awk -F'\t' -v j="$job" -v s="$sname" '$1==j && $2==s {print $0; exit}' "$steps_tsv")
+                if [ -z "$match" ]; then
+                  want=$(norm "$sname")
+                  match=$(awk -F'\t' -v j="$job" -v w="$want" '{ n=tolower($2); gsub(/[^a-z0-9]+/," ",n); gsub(/^ +| +$/,"",n); if ($1==j && index(n, w) > 0) { print $0; exit } }' "$steps_tsv")
+                fi
                 say "### job \"$job\" step $num \"$sname\""
                 say ""
-                if [ "$total" -eq 0 ]; then
-                  say "The log contains no rows for this step: 0 lines matched the job and step names. That is an absence of rows, not a passing step."
+                if [ -z "$match" ]; then
+                  say "The archive holds $files step file(s) and none of them is this step by name. Nothing is quoted in its place. The steps this run has are listed at the end of this digest."
                   say ""
                   continue
                 fi
-                shown=$total
-                if [ "$total" -gt "$MAX_LINES" ]; then shown=$MAX_LINES; fi
-                say "$total line(s) in the log for this step, showing the last $shown:"
-                say ""
-                say '```'
-                awk -F'\t' -v j="$job" -v s="$sname" -v n="$shown" '$1==j && $2==s {line[++c]=$0} END {start=c-n+1; if (start<1) start=1; for (i=start; i<=c; i++) {x=line[i]; sub(/^[^\t]*\t[^\t]*\t/, "", x); sub(/^[0-9T:.Z-]+ /, "", x); print x}}' /tmp/run.log >> "$body"
-                say '```'
-                say ""
+                print_rows "$(printf '%s' "$match" | cut -f3)"
               done < "$failing"
+              say "### Steps this run has, for checking the names above"
+              say ""
+              say '```'
+              cut -f1,2 "$steps_tsv" | sed 's/\t/  |  /' | head -60 >> "$body"
+              say '```'
+              say ""
             fi
-          else
-            say "## The log could not be downloaded"
-            say ""
-            say "GitHub returned an error instead of the log for this run, so nothing inside the failing steps was read. The failing steps listed above are what the runs API reported, and no row from inside them is quoted anywhere in this digest."
-            say ""
-            say "The error was:"
-            say '```'
-            head -20 /tmp/log.err >> "$body"
-            say '```'
-            say ""
           fi
 
           if [ ! -s "$body" ]; then
