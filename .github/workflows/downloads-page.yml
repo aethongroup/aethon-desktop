@@ -823,6 +823,15 @@ jobs:
             tail -5 /tmp/gen.txt
             exit 1
           }
+          # A REFUSAL IS ITS OWN EXIT CODE (4) AND ITS OWN SENTENCE. Both a quarantine and a refusal used to
+          # exit 1, so this step read a refused generation as a quarantined one and carried on: measured
+          # 2026-12-24 in run 51513162607, the step printed "3 row(s) could not state a version ... this run is
+          # red" and the job concluded success, and the deploy published the tree anyway.
+          if [ "$rc" = "4" ]; then
+            echo "FAIL: the generator refused this generation: $(grep -m1 'could not state a version' /tmp/gen.txt)"
+            echo "FAIL: the rows named above were left out of the feed it wrote, and a tree missing rows is not publishable - nothing here was deployed"
+            exit 1
+          fi
           if [ "$rc" != "0" ]; then
             Q=$(jq -c '[.rows[] | {key, verdict, detail, kept}]' quarantine.json 2>/dev/null || echo '')
             if [ -z "$Q" ] || [ "$Q" = "[]" ]; then
@@ -1869,7 +1878,19 @@ jobs:
               ;;
             10)
               echo "regenerating through the same generator, so the tree that deploys carries its receipt"
-              node tools/release/derive-downloads.mjs --out downloads --commit "$GITHUB_SHA" --refuse-unversioned --publishes-nothing --no-check-links | tail -5
+              # NOT PIPED INTO tail. `| tail -5` makes the step's status tail's, so a refusal (4) or a failure
+              # (1) on the left of the pipe reaches nobody - the same swallow as errexit cleared by a later
+              # command. Measured 2026-12-24: this is how the tree that published three unversioned rows got
+              # out while the same command refused by hand. The output is captured, tailed, and the status
+              # is read.
+              REGEN=0
+              node tools/release/derive-downloads.mjs --out downloads --commit "$GITHUB_SHA" --refuse-unversioned --publishes-nothing --no-check-links > /tmp/regen.txt 2>&1 || REGEN=$?
+              tail -5 /tmp/regen.txt
+              if [ "$REGEN" != "0" ]; then
+                echo "FAIL: the regeneration this deploy depends on exited $REGEN: $(grep -m1 -E 'FAIL: .*could not state|could not state a version' /tmp/regen.txt)"
+                echo "FAIL: this deploy has no tree it can prove, so nothing is published from this run"
+                exit 1
+              fi
               echo "regenerated; generated is now $(jq -r '.generated' downloads/versions.json)"
               # A FULL READ'S TWO FILES CARRY ONE STAMP. A windowed generation carries the last full read
               # forward, so its duplicate report is legitimately older than the feed; a full read has
@@ -1968,7 +1989,13 @@ jobs:
               echo "three rounds and the feed is still behind; the gate below decides, and its red will name the row"
               exit 0
             fi
-            node tools/release/derive-downloads.mjs --out downloads --commit "$GITHUB_SHA" --refuse-unversioned --publishes-nothing --no-check-links | tail -3
+            CONV=0
+            node tools/release/derive-downloads.mjs --out downloads --commit "$GITHUB_SHA" --refuse-unversioned --publishes-nothing --no-check-links > /tmp/converge-gen.txt 2>&1 || CONV=$?
+            tail -3 /tmp/converge-gen.txt
+            if [ "$CONV" != "0" ]; then
+              echo "FAIL: the convergence regeneration exited $CONV, so this round's tree is not one the feed gate would publish"
+              exit 1
+            fi
             node tools/release/mirror-version-redirects.mjs --dir downloads >/dev/null 2>&1 || true
             sleep 20
           done
