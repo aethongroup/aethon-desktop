@@ -19,6 +19,10 @@ REPO="${GITHUB_REPOSITORY:-aethongroup/aethon-desktop}"
 TAGS_FILE=""
 RELEASES_FILE=""
 SELFTEST=no
+# The reason a release could not be read. A file, not a variable: identity_of runs inside a command substitution,
+# where anything it assigns dies with the subshell.
+WHY_FILE="${TMPDIR:-/tmp}/desk-identity-why.$$"
+trap 'rm -f "$WHY_FILE"' EXIT
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --repo) REPO=${2:-}; shift 2 ;;
@@ -61,13 +65,38 @@ identity_of() { # <tag> -> the identity asset name, or empty; 3 when the release
   # two are separated here: on 2026-12-22 this function ran without a token in the environment and every family in
   # the fleet reported MISSING, including prism-desktop-v1.0.155 and lucid-desktop-v1.10.119, which do carry the
   # document. An unreadable release is could-not-look and must never be counted as a finding.
-  local tag=$1 json
+  #
+  # AND THE REASON IS CARRIED, not just the fact. On 2026-12-24 this printed "could not be read" for
+  # alhayat-desktop-v2.6.26 and lucid-desktop-v1.10.142 with nothing about what came back, so a person reading the
+  # list could not tell a rate limit from a token scope from a release that is not there - and a MISSING list with
+  # two anonymous holes in it reads as complete. The reason is written to WHY_FILE because this function runs in a
+  # command substitution, where a variable it sets is gone by the time the caller looks at it.
+  local tag=$1 json rc err
+  : > "$WHY_FILE"
   if [ -n "$RELEASES_FILE" ]; then
-    jq -r --arg t "$tag" '[.[] | select(.tag_name==$t) | .assets[].name | select(startswith("build-identity-"))] | first // ""' "$RELEASES_FILE" 2>/dev/null || return 3
+    err=$(mktemp)
+    json=$(jq -r --arg t "$tag" '[.[] | select(.tag_name==$t) | .assets[].name | select(startswith("build-identity-"))] | first // ""' "$RELEASES_FILE" 2>"$err"); rc=$?
+    if [ "$rc" -ne 0 ]; then printf 'jq exited %s on %s: %s' "$rc" "$RELEASES_FILE" "$(head -c 200 "$err" | tr '\n' ' ')" > "$WHY_FILE"; rm -f "$err"; return 3; fi
+    rm -f "$err"
+    if [ -z "$(jq -r --arg t "$tag" '[.[] | select(.tag_name==$t)] | length' "$RELEASES_FILE" 2>/dev/null)" ] \
+       || [ "$(jq -r --arg t "$tag" '[.[] | select(.tag_name==$t)] | length' "$RELEASES_FILE" 2>/dev/null)" = "0" ]; then
+      printf '%s carries no release named %s' "$RELEASES_FILE" "$tag" > "$WHY_FILE"; return 3
+    fi
+    printf '%s' "$json"
   else
-    json=$(timeout -k 10 45 gh api "repos/$REPO/releases/tags/$tag" 2>/dev/null) || return 3
-    [ -n "$json" ] || return 3
-    printf '%s' "$json" | jq -r '[.assets[].name | select(startswith("build-identity-"))] | first // ""' 2>/dev/null || return 3
+    err=$(mktemp)
+    json=$(timeout -k 10 45 gh api "repos/$REPO/releases/tags/$tag" 2>"$err"); rc=$?
+    if [ "$rc" -ne 0 ]; then
+      printf 'gh api repos/%s/releases/tags/%s exited %s: %s' "$REPO" "$tag" "$rc" "$(head -c 300 "$err" | tr '\n' ' ')" > "$WHY_FILE"
+      rm -f "$err"; return 3
+    fi
+    rm -f "$err"
+    if [ -z "$json" ]; then printf 'gh api answered with an empty body and exit 0 for %s' "$tag" > "$WHY_FILE"; return 3; fi
+    err=$(mktemp)
+    json=$(printf '%s' "$json" | jq -r '[.assets[].name | select(startswith("build-identity-"))] | first // ""' 2>"$err"); rc=$?
+    if [ "$rc" -ne 0 ]; then printf 'the body gh returned for %s is not a release object: %s' "$tag" "$(head -c 200 "$err" | tr '\n' ' ')" > "$WHY_FILE"; rm -f "$err"; return 3; fi
+    rm -f "$err"
+    printf '%s' "$json"
   fi
 }
 
@@ -94,12 +123,20 @@ check_all() {
     fi
     id=$(identity_of "$tag"); local rc=$?
     if [ "$rc" -ne 0 ]; then
+      local why=""; [ -r "$WHY_FILE" ] && why=$(cat "$WHY_FILE")
       # A RELEASE NOBODY COULD READ IS NOT A RELEASE THAT CARRIES NOTHING. This branch set bad=1, so the run
       # exited 1 and the mail said "failed" about a family nothing had been measured on. It is unmeasured now,
       # and the run exits 3 with that word when it is the only thing wrong. Measured 2026-12-22, run
       # 51172640338: alhayat-room-desktop-v1.5.130 and nur-desktop-v1.0.16 could not be read and the job went
       # red as if both were missing their document.
-      echo "COULD-NOT-RUN: $fam's newest published release $tag could not be read, so whether it carries an identity document was not measured"; unmeasured=1; continue
+      # A 404 here is not an instrument failure: the tag exists and the release does not, which is what a draft
+      # looks like from outside. It is still unmeasured, but it is a different fact from a rate limit, and the
+      # message has to say which - the tag the check picked is not a published release at all.
+      local tail=""
+      case "$why" in
+        *"HTTP 404"*) tail=" (the tag has no published release: a draft or a bare tag shadows the newest published one, and this check follows tags, not releases)" ;;
+      esac
+      echo "COULD-NOT-RUN: $fam's newest published release $tag could not be read, so whether it carries an identity document was not measured${why:+ - why: $why}${tail}"; unmeasured=1; continue
     fi
     if [ -n "$id" ]; then echo "ok   $fam: $tag carries $id"
     else echo "MISSING: $fam's newest published release $tag carries no build-identity-*.json, so which web build it packaged cannot be read from the release"; bad=1; fi
@@ -132,12 +169,16 @@ J
     echo "FAIL an unreadable release reported success instead of could-not-look"; bad=$((bad+1)); else
     rc=$?; [ "$rc" = 3 ] || { echo "FAIL an unreadable release exited $rc instead of 3"; bad=$((bad+1)); }
   fi
+  # The reason travels with the fact. Without this, "could not be read" is the whole answer and a rate limit
+  # reads the same as a release that is not there.
+  RELEASES_FILE=/nonexistent/rel.json identity_of some-tag >/dev/null 2>&1
+  if [ -s "$WHY_FILE" ]; then echo "ok   an unreadable release records why"; else echo "FAIL an unreadable release recorded no reason"; bad=$((bad+1)); fi
   if RELEASES_FILE=/nonexistent/rel.json check_all >/tmp/dip2.out 2>&1; then
     echo "FAIL an unreadable release list did not stop the run"; bad=$((bad+1)); else
     rc=$?; [ "$rc" = 3 ] || { echo "FAIL an unreadable release list exited $rc instead of 3"; bad=$((bad+1)); }
   fi
   rm -rf "$tmp"
-  [ "$bad" -eq 0 ] && { echo 'SELF-TEST OK: 5 assertions - the document present passes, a release without it is refused by name, a publishing family with no tsv row is named unwatched, and an unreadable release or release list is could-not-look rather than a finding'; exit 0; }
+  [ "$bad" -eq 0 ] && { echo 'SELF-TEST OK: 6 assertions - the document present passes, a release without it is refused by name, a publishing family with no tsv row is named unwatched, and an unreadable release or release list is could-not-look rather than a finding'; exit 0; }
   echo "selftest FAILED: $bad"; exit 1
 fi
 
