@@ -1,8 +1,13 @@
 import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 const script = 'tools/release/assert-router-shapes.mjs';
-const rows = Object.fromEntries(['alpha','beta'].map(p=>[p,{platforms:Object.fromEntries(['windows','linux','web'].map(os=>[os,{tag:`${p}-v1`,file:`${p}.zip`,url:`https://github.com/aethongroup/aethon-desktop/releases/download/${p}-v1/${p}.zip`}]))}]));
+// THE ROWS CARRY A DIGEST, BECAUSE THE DIGEST DOCUMENT'S KEY NOW CARRIES IT (2026-12-24): the origin's
+// per-product probe asks /sha256/<product>/<os>/<digest>, so a fixture row with no sha256 leaves the check
+// with nothing to ask for and it exits 3 - which is what this test caught the moment the change landed.
+const sha = (p,os)=>createHash('sha256').update(`${p}/${os}`).digest('hex');
+const rows = Object.fromEntries(['alpha','beta'].map(p=>[p,{platforms:Object.fromEntries(['windows','linux','web'].map(os=>[os,{tag:`${p}-v1`,file:`${p}.zip`,sha256:sha(p,os),url:`https://github.com/aethongroup/aethon-desktop/releases/download/${p}-v1/${p}.zip`}]))}]));
 let requests = [], mode;
 const server = createServer((req,res)=>{
  const path = req.url;
@@ -29,4 +34,8 @@ async function run(name, expected, count, all=false) {
  if (!all) assert.ok(requests.every(r=>!r.path.endsWith('/web')&&!r.path.endsWith('/linux')));
  console.log(`${name}: ${count} HTTP GETs (1 feed, ${count-1} routes), exit ${rc}; all tagged`);
 }
-try {await run('sample',0,21);await run('all',0,45,true);await run('cap',3,2);await run('peer-cap',3,12);await run('broken',1,21);}finally{server.close();}
+// THE COUNTS MOVED BY TWO ON THE ORIGIN CASES WHEN THE KEY STARTED CARRYING THE DIGEST (2026-12-24): the
+// per-product probe now asks the content-addressed object AND the withdrawn stable key, so each product on
+// the origin costs one read more. 21/45/2/12/21 became 23/47/2/14/23. The numbers are asserted exactly
+// because a check that quietly reads more is a check that quietly costs more - if they move again, say why.
+try {await run('sample',0,23);await run('all',0,47,true);await run('cap',3,2);await run('peer-cap',3,14);await run('broken',1,23);}finally{server.close();}
