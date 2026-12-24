@@ -5148,7 +5148,7 @@ for (const pr of parity.problems) {
     console.log(`  ${pr.product}/${r.os} is on ${r.version}: ${r.held ? `held for ${r.held}, so the release says why` : 'no held marker, so nothing says why'}`);
   }
 }
-console.log(`version parity: ${parity.count} of ${parity.products_checked} product(s) carry more than one version, ${parity.unexplained_count} of them with a platform behind and no held marker saying why`);
+console.log(`version parity: ${parity.count} of ${parity.products_checked} ${parity.count_unit} carry more than one version; ${parity.unexplained_count} ${parity.unexplained_unit} have a platform behind with nothing saying why (${parity.unexplained_rows} row(s)); ${parity.lagging_rows} row(s) behind in total, ${parity.held_declared_rows} of them explained by a declared reason${parity.separate_series_rows ? `, and ${parity.separate_series_rows} row(s) on a declared separate series (${parity.separate_series_direction.ahead} ahead, ${parity.separate_series_direction.behind} behind)` : ''}`);
 
 /* THE GATE RUNS AFTER THE DIAGNOSTICS, so a reader sees every product that is split before the run refuses. */
   /* THE NUMBER THAT MUST REACH ZERO. Every product split today has the same shape: every desktop platform on
