@@ -79,9 +79,15 @@ jobs:
       - name: A FAIL line in the output is a failure, whatever the exit status said
         if: always()
         run: |
-          if grep -qE '^FAIL' /tmp/families.txt 2>/dev/null; then
-            echo 'FAIL: the check printed a FAIL line, so this job does not conclude success'
-            exit 1
-          fi
-          echo 'no FAIL line in the output'
+          # THE READER, NOT A GREP. This asked only for a line starting FAIL, so a log that said
+          # COULD-NOT-RUN - the check could not read what it grades - read as a pass here, which is the
+          # green-over-a-gap this step exists to prevent. tools/ci/log-verdict.mjs answers both: FAILED when a
+          # line says it failed, COULD-NOT-RUN when something it needed could not be read, and the exit code
+          # given here is the step's own 0, because a job's colour is not evidence either.
+          LINE=$(node tools/ci/log-verdict.mjs --log /tmp/families.txt --exit 0 --oneline 2>/dev/null || true)
+          case "$LINE" in
+            PASS:*) echo 'no FAIL line and nothing unreadable in the output' ;;
+            "") echo "COULD-NOT-RUN: the output could not be read at all, so this job cannot conclude success"; exit 3 ;;
+            *) echo "FAIL: the check printed a line that stops a green: $LINE"; exit 1 ;;
+          esac
 
