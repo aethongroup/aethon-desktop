@@ -30,7 +30,7 @@ on:
         description: 'comma-separated owner/name repositories to try them against'
         required: false
         type: string
-        default: 'aethon-desktop,redline-downloads,overdrive,orion-web,orion-os'
+        default: 'aethongroup/aethon-desktop,aethongroup/redline-downloads,aethongroup/overdrive,aethongroup/orion-web,aethongroup/orion-os'
       must_pass:
         description: 'comma-separated secret names that must come back READ-OK for this run to be green'
         required: false
@@ -49,9 +49,26 @@ jobs:
         shell: bash
         env:
           SECRETS: ${{ inputs.secrets || 'RELEASE_TOKEN' }}
-          REPOS: ${{ inputs.repos || 'aethon-desktop,redline-downloads,overdrive,orion-web,orion-os' }}
+          REPOS: ${{ inputs.repos || 'aethongroup/aethon-desktop,aethongroup/redline-downloads,aethongroup/overdrive,aethongroup/orion-web,aethongroup/orion-os' }}
         run: |
           set -euo pipefail
+          # A REPOSITORY WITHOUT AN OWNER IS NOT A REFUSED CREDENTIAL. On 2026-12-24 this workflow was given
+          # "aethon-desktop" instead of "aethongroup/aethon-desktop" and git answered "fatal: repository
+          # 'https://github.com/aethon-desktop/' not found", exit 128 - which the probe reported as REFUSED,
+          # turning a typo into a red credential and a false alarm about the fleet publisher. Check the shape
+          # before asking, and say what is wrong instead of blaming the token.
+          bad=0
+          for r in ${REPOS//,/ }; do
+            case "$r" in
+              */*) ;;
+              *) echo "FAIL: repository '$r' has no owner. Write owner/name, e.g. aethongroup/aethon-desktop."; bad=1 ;;
+            esac
+          done
+          if [ "$bad" = 1 ]; then
+            echo "Nothing was asked. A repository without an owner makes git answer 'not found' with exit 128,"
+            echo "which this probe would report as REFUSED - a red credential for a malformed input."
+            exit 3
+          fi
           python3 - "$SECRETS" "$REPOS" <<'PY' >> "$GITHUB_OUTPUT"
           import json, sys
           secrets = [s.strip() for s in sys.argv[1].split(',') if s.strip()]
@@ -102,10 +119,30 @@ jobs:
           safe=$(printf '%s' "$out" | sed -E 's#https://[^@ ]*@#https://***@#g' | tail -2)
           if [ "$rc" = "0" ]; then
             echo "RESULT $SECRET_NAME -> $REPO: READ-OK"
-          else
-            echo "RESULT $SECRET_NAME -> $REPO: REFUSED (git exit $rc)"
-            echo "FAIL: $SECRET_NAME cannot read $REPO. If this is the scheduled run, the fleet publisher is dead: "\
-                 "rotate it with tools/release/rotation-release-token.md."
+            exit 0
+          fi
+          # ONE EXIT CODE, TWO OPPOSITE FACTS. git answers 128 both for "there is no such repository" and for
+          # "the credential was refused", so a probe that prints REFUSED for every 128 is guessing. On
+          # 2026-12-24 it guessed wrong about the fleet publisher, because the repository name was missing its
+          # owner and git said "not found" - a red credential produced by a typo. Read git's own words and say
+          # which of the three it is. This is the same shape as the 404 that cannot tell a draft from a removed
+          # release (tools/release/token-blast-radius.md): one status code covering two truths.
+          if printf '%s' "$out" | grep -qiE 'remote: Not Found|repository .*not found|does not appear to be a git repository'; then
+            echo "RESULT $SECRET_NAME -> $REPO: INPUT-INVALID (no such repository, or this credential cannot see it at all)"
             printf '%s\n' "$safe"
+            echo "FAIL: $REPO is not a repository this run can ask about. Check that it is written owner/name."
+            echo "This is NOT a verdict on $SECRET_NAME: nothing was proved about the credential."
             exit 1
           fi
+          if printf '%s' "$out" | grep -qiE 'Authentication failed|could not read Username|could not read Password|Invalid username or password|Permission to .* denied'; then
+            echo "RESULT $SECRET_NAME -> $REPO: REFUSED (the credential was rejected)"
+            printf '%s\n' "$safe"
+            echo "FAIL: $SECRET_NAME was rejected by GitHub for $REPO. If this is the scheduled run, the fleet"
+            echo "publisher is dead: rotate it with tools/release/rotation-release-token.md."
+            exit 1
+          fi
+          echo "RESULT $SECRET_NAME -> $REPO: UNCLASSIFIED (git exit $rc, neither a missing repository nor a refused credential)"
+          printf '%s\n' "$safe"
+          echo "FAIL: this run cannot say whether $SECRET_NAME works or whether $REPO exists. The line above is"
+          echo "git's own output with any credential removed. Do not read it as a dead credential or as a typo."
+          exit 1
