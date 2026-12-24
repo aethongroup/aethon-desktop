@@ -102,7 +102,34 @@ jobs:
           set -e
           KIT_ASSET="${KIT_ASSET_PIN}"
           if [ -n "${{ inputs.kit_asset_override }}" ]; then KIT_ASSET="${{ inputs.kit_asset_override }}"; fi
-          KIT_TOKEN="${{ secrets.GITHUB_TOKEN }}" python -c "import json,os,re,urllib.request as u;t=os.environ['KIT_TOKEN'];rs=[];[rs.extend(json.load(u.urlopen(u.Request('https://api.github.com/repos/aethongroup/aethon-desktop/releases?per_page=100&page=%d'%p,headers={'Authorization':'Bearer '+t,'User-Agent':'aethon-desk'})))) for p in (1,2)];k=sorted([r for r in rs if re.match(r'^setup-kit-v[0-9]+$',r['tag_name'])],key=lambda r:int(r['tag_name'].split('-v')[-1]));h=k[-1];print(h['tag_name'],h['assets'][0]['id'] if h['assets'] else 'none')" > kit-head.txt
+          # EVERY PAGE, NOT PAGES 1 AND 2. The listing is not ordered newest-first (measured 2026-12-24:
+          # alhayat-room-desktop-v1.5.177, created 22:26:33Z, sat on page 2 while page 1's newest was
+          # 20:16:51Z), so a hardcoded (1,2) is a fixed page count with the same defect as every other one this
+          # week: the newest setup-kit release could sit past page 2 and this step would print "could not read
+          # the newest setup-kit release" about a release that is listed. It walks to the end of the listing
+          # now, and a listing that never ends is refused by name rather than read forever.
+          KIT_TOKEN="${{ secrets.GITHUB_TOKEN }}" python3 - <<'PY' > kit-head.txt
+          import json, os, re, urllib.request as u
+          token = os.environ['KIT_TOKEN']
+          rows = []
+          for page in range(1, 501):
+              req = u.Request('https://api.github.com/repos/aethongroup/aethon-desktop/releases?per_page=100&page=%d' % page,
+                              headers={'Authorization': 'Bearer ' + token, 'User-Agent': 'aethon-desk'})
+              batch = json.load(u.urlopen(req))
+              rows.extend(batch)
+              if len(batch) < 100:
+                  break
+          else:
+              raise SystemExit('COULD-NOT-RUN: 500 pages of the release listing and it still named another page, '
+                               'so the newest setup-kit release is unknown')
+          kits = sorted([r for r in rows if re.match(r'^setup-kit-v[0-9]+$', r['tag_name'])],
+                        key=lambda r: int(r['tag_name'].split('-v')[-1]))
+          if not kits:
+              raise SystemExit('COULD-NOT-RUN: no setup-kit release appears anywhere in the listing, so the pin '
+                               'cannot be compared with anything')
+          h = kits[-1]
+          print(h['tag_name'], h['assets'][0]['id'] if h['assets'] else 'none')
+          PY
           HEAD_TAG=$(cut -d' ' -f1 kit-head.txt); HEAD_ASSET=$(cut -d' ' -f2 kit-head.txt)
           echo "newest kit: ${HEAD_TAG:-none} asset ${HEAD_ASSET:-none}"
           echo "this run pins kit asset $KIT_ASSET"
