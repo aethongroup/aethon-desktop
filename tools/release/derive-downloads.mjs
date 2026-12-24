@@ -5364,7 +5364,25 @@ async function verifiedParts() {
         continue;
       }
       if (!listed) {
-        heldParts.push({ path: part.path, why: `the by-tag lookup for ${part.tag} in ${part.repo} answered 404 and the release list this run can see does not carry that tag - which is what a draft looks like to a token that cannot see drafts` });
+        /* A 404 FROM THE BY-TAG ENDPOINT IS NOT EVIDENCE THAT A RELEASE DOES NOT EXIST. GitHub's
+           GET /releases/tags/<tag> never returns a draft, even with full repo scope, so the answer says what the
+           lookup could see and nothing about the release. Measured 2026-12-24: orion-v0.9.0-b158 exists as a
+           draft (release 478353704, five assets) and the by-tag lookup answered 404 for it; the previous wording
+           here then said the tag was not carried, which reads as "no such release" about a release that exists.
+           The public tag ref is the honest question, and it does not need draft visibility: if the ref exists, the
+           tag is real and the release is simply not published yet - which is a state to record, not a fault. Only
+           a tag with no ref at all is an absence of the tag itself, and even that is said as what was read. */
+        let tagExists = false;
+        try {
+          const tr = await fetch(`https://api.github.com/repos/${part.repo}/git/ref/tags/${encodeURIComponent(part.tag)}`, { signal: AbortSignal.timeout(FETCH_MS), headers: apiHeaders });
+          tagExists = tr.ok;
+        } catch (e) { tagExists = false; }
+        heldParts.push({
+          path: part.path,
+          why: tagExists
+            ? `the release ${part.tag} in ${part.repo} is not published yet, so this generation does not carry it (the tag exists; a draft is not returned by the by-tag lookup, which is why it is held out rather than verified)`
+            : `no release and no tag named ${part.tag} is visible in ${part.repo} to this run, so this generation does not carry it - that is what was read, not a claim that the release does not exist`,
+        });
         continue;
       }
       throw new Error('refusing to publish ' + part.path + ': ' + relUrl + ' did not answer while the release list carries ' + part.tag + ' as published, so the release is there and the read is what failed');
