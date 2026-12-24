@@ -553,6 +553,8 @@
     "nur-android": "assets/build-identity.json"
   },
   "lucid": {
+    "payload_from_run_tree": true,
+    "_note_payload_from_run_tree": "Added 2026-12-24 on main's ruling. The payload is packed from the dispatched sha's own tree, not from the commit the site currently serves: the site deploy now refuses to serve a version with no published build behind it, so the site cannot go first, and a pack that required the site to be first closed the loop - 1.10.156 could not be packed (tree 1.10.155) and could not be deployed (no published payload). The pack prints the dispatched sha, the version read from that tree, and the version inside the packed payload; the site's own version is information only. PRISM does not carry this key.",
     "version_from": "lucid-desk-src/package.json",
     "bump": {
       "rebuild": [],

@@ -158,6 +158,15 @@ jobs:
             echo "the page comes from another repository at a named ref, so this checkout holds no page tree to move"
             exit 0
           fi
+          # THE PACK IS THE SOURCE FOR A PRODUCT THAT DECLARES IT. products.json's payload_from_run_tree
+          # (LUCID, added 2026-12-24) means the payload carries the tree of the sha this run was dispatched for,
+          # and the site's version is printed as information. The reason: LUCID's site deploy now refuses to
+          # serve a version with no published build behind it, so the site cannot go first - and a pack that
+          # required the site to be first made 1.10.156 impossible to pack (tree 1.10.155) and impossible to
+          # deploy (no payload). Nothing else changes for products that do not declare it.
+          FROM_RUN=$(node -e "const p=require('./tools/release/products.json');const k=process.env.PRODUCT||'';process.stdout.write(String((p[k]||{}).payload_from_run_tree===true))" 2>/dev/null || echo false)
+          echo "payload_from_run_tree=$FROM_RUN for ${PRODUCT:-unknown}"
+          echo "FROM_RUN=$FROM_RUN" >> "$GITHUB_ENV"
           LIVE=$(curl -fsS --max-time 45 "$SITE/version.json" || true)
           # Two names for the same fact. LUCID's page is stamped by tools/release/lucid-stamp.mjs, which writes
           # version.json down to the fields it owns and names the tree it was built from in "commit"; the other
@@ -173,6 +182,23 @@ jobs:
           SERVED_VERSION=$(printf '%s' "$LIVE" | jq -r '.version // empty' 2>/dev/null || true)
           echo "SERVED_VERSION=$SERVED_VERSION" >> "$GITHUB_ENV"
           RUN_COMMIT="${GITHUB_SHA:-}"
+          if [ "$FROM_RUN" = "true" ]; then
+            # THE TREE IS THIS RUN'S. Proven rather than asserted: the version is read out of the tree that is
+            # about to be packed, and printed with the dispatched sha and with what the site currently serves,
+            # so a person reading the log sees all three numbers instead of a claim.
+            TREE_V=$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$WEBDIR/version.json" 2>/dev/null | head -1)
+            echo "dispatched sha $RUN_COMMIT; the packed tree says version ${TREE_V:-unreadable}; the site currently serves ${SERVED_VERSION:-unreadable} (information only for this product)"
+            if [ -z "$TREE_V" ]; then echo "COULD-NOT-RUN: $WEBDIR/version.json names no version, so what this payload would claim cannot be read from the tree it packs"; exit 3; fi
+            TREE_B=$(sed -n 's/.*"build"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$WEBDIR/version.json" 2>/dev/null | head -1)
+            echo "the packed tree's own build id is ${TREE_B:-unreadable}"
+            echo "TREE_VERSION=$TREE_V" >> "$GITHUB_ENV"
+            echo "TREE_COMMIT=$RUN_COMMIT" >> "$GITHUB_ENV"
+            # The tag this product's convention derives from the build, so the run tree's own id is what the
+            # name will carry - not the site's, which is the previous version's by definition here.
+            echo "PACKED_COMMIT=$RUN_COMMIT" >> "$GITHUB_ENV"
+            echo "PACKED_BUILD=$TREE_B" >> "$GITHUB_ENV"
+            exit 0
+          fi
           if [ -z "$SERVED_COMMIT" ]; then
             # A site that cannot name its commit is not a licence to pack main: say what was read and stop,
             # because a payload from an unnamed tree is the provenance hole this step exists to close.
@@ -218,10 +244,16 @@ jobs:
         # pack stops here when they disagree - before a release exists, not after one has been published.
         run: |
           set -e
+          # A product packed from its run's own tree (payload_from_run_tree) does not need the site's number,
+          # so that read is information for it and a requirement for everyone else. Everything else is the
+          # same comparison: the version read out of the tree that was packed, against the version this
+          # payload would claim.
+          INFO=""
+          if [ "${FROM_RUN:-false}" = "true" ]; then INFO="--site-information-only"; fi
           bash tools/release/payload-version-check.sh \
             --tree-version-file "$WEBDIR/version.json" \
             --site-version "${SERVED_VERSION:-}" \
-            --want-version "${{ inputs.version }}"
+            --want-version "${{ inputs.version }}" $INFO
 
       - name: The tag names the tree this payload will hold, and it is derived rather than typed
         shell: bash

@@ -17,11 +17,13 @@ set -uo pipefail
 TREE_VERSION_FILE=""
 SITE_VERSION=""
 WANT_VERSION=""
+SITE_INFO_ONLY=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --tree-version-file) TREE_VERSION_FILE=${2:-}; shift 2 ;;
     --site-version)      SITE_VERSION=${2:-};      shift 2 ;;
     --want-version)      WANT_VERSION=${2:-};      shift 2 ;;
+    --site-information-only) SITE_INFO_ONLY=1;     shift ;;
     *) echo "CANNOT RUN: unknown argument $1"; exit 3 ;;
   esac
 done
@@ -54,7 +56,7 @@ fi
 
 # THE SITE READ IS THE OTHER HALF, and an empty one is a failed read rather than a finding. When the site
 # cannot be read, say so and name the read; the caller knows the URL and prints it.
-if [ -z "$SITE_VERSION" ]; then
+if [ -z "$SITE_VERSION" ] && [ "$SITE_INFO_ONLY" != "1" ]; then
   echo "COULD-NOT-RUN: the site's version.json read returned nothing, so what the site serves was never measured - this is a failed read, not a disagreement"
   exit 3
 fi
@@ -64,5 +66,9 @@ if [ "$TREE_VERSION" != "$WANT_VERSION" ]; then
   exit 1
 fi
 
-echo "PASS: the packed tree says $TREE_VERSION, the site serves $SITE_VERSION, and that is what this payload will claim"
+if [ "$SITE_INFO_ONLY" = "1" ]; then
+  echo "PASS: the packed tree says $TREE_VERSION and that is what this payload will claim; the site serves ${SITE_VERSION:-nothing readable} (information only for this product, which is packed from its run's own tree)"
+else
+  echo "PASS: the packed tree says $TREE_VERSION, the site serves $SITE_VERSION, and that is what this payload will claim"
+fi
 exit 0
