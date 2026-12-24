@@ -897,139 +897,173 @@ window.CONTENT_ITEMS = {
    },
    {
     "ar": "(إشارة مرجعية) بـ Ctrl+Shift+F5 وبتنط ليها من Ctrl+K أو F5.",
-    "en": "A bookmark with Ctrl+Shift+F5 is reachable from Ctrl+K or F5."
+    "en": "A bookmark with Ctrl+Shift+F5 is reachable from Ctrl+K or F5.",
+    "plain": "إشارة مرجعية بـ Ctrl+Shift+F5 بتحط علامة في المستند، وبترجع لها من Ctrl+K أو F5 بدل ما تدور عليها.",
    },
    {
     "ar": "(المستند الرئيسي) و(المستندات الفرعية) بيتعملوا من (عرض) ثم (مخطط تفصيلي).",
-    "en": "Master and subdocuments are made from View then Outline."
+    "en": "Master and subdocuments are made from View then Outline.",
+    "plain": "المستند الرئيسي والمستندات الفرعية بيتعملوا من عرض ثم مخطط تفصيلي، وكل مستند فرعي بيبقى ملف لوحده.",
    },
    {
     "ar": "(مخطط تفصيلي) بيوريك العناوين بس وبتنقلها بالأسهم.",
-    "en": "Outline view shows only the headings and moves them with arrows."
+    "en": "Outline view shows only the headings and moves them with arrows.",
+    "plain": "مخطط تفصيلي بيخفي النص ويسيب العناوين بس، وتنقل العنوان فوق أو تحت بالأسهم.",
    },
    {
     "ar": "(مستند للطباعة على الوشين) من (تخطيط) ثم (هوامش) ثم (هوامش مخصصة).",
-    "en": "Two-sided printing is set in Layout then Margins then Custom Margins."
+    "en": "Two-sided printing is set in Layout then Margins then Custom Margins.",
+    "plain": "الطباعة على الوشين بتتظبط من تخطيط ثم هوامش ثم هوامش مخصصة، وفيه اختيار صفحتين في كل ورقة.",
    },
    {
     "ar": "(الهوامش) بتتظبط من (تخطيط) ثم (هوامش) وبتنفع لكل المستند.",
-    "en": "Margins are set in Layout and apply to the whole document."
+    "en": "Margins are set in Layout and apply to the whole document.",
+    "plain": "الهوامش من تخطيط بتنطبق على المستند كله مرة واحدة، مش على صفحة واحدة.",
    },
    {
     "ar": "(اتجاه الصفحة) أفقي أو رأسي من (تخطيط) ثم (اتجاه).",
-    "en": "Page orientation is on Layout then Orientation."
+    "en": "Page orientation is on Layout then Orientation.",
+    "plain": "اتجاه الصفحة من تخطيط بيخلي الورقة أفقية أو رأسية، وده بيغيّر مكان الهوامش كمان.",
    },
    {
     "ar": "(مقاس الورق) من (تخطيط) ثم (حجم) وA4 هو المتعارف في مصر.",
-    "en": "Paper size is on Layout then Size; A4 is the usual choice in Egypt."
+    "en": "Paper size is on Layout then Size; A4 is the usual choice in Egypt.",
+    "plain": "مقاس الورق من تخطيط ثم حجم، وA4 هو اللي بيتستخدم في مصر في الطباعة العادية.",
    },
    {
     "ar": "(فاصل أعمدة) من (تخطيط) ثم (فواصل) ثم (عمود).",
-    "en": "A column break is on Layout then Breaks then Column."
+    "en": "A column break is on Layout then Breaks then Column.",
+    "plain": "فاصل الأعمدة من تخطيط ثم فواصل بيودّي النص للعمود اللي بعده من غير صفحة جديدة.",
    },
    {
     "ar": "(أرقام الأسطر) في المستندات القانونية من (تخطيط) ثم (أرقام الأسطر).",
-    "en": "Line numbers for legal documents are on Layout then Line Numbers."
+    "en": "Line numbers for legal documents are on Layout then Line Numbers.",
+    "plain": "أرقام الأسطر من تخطيط بتحط رقم جنب كل سطر، وده مطلوب في المستندات القانونية.",
    },
    {
     "ar": "(وضع الحماية) بكلمة سر من (ملف) ثم (معلومات) ثم (حماية المستند).",
-    "en": "Password protection is on File then Info then Protect Document."
+    "en": "Password protection is on File then Info then Protect Document.",
+    "plain": "وضع الحماية بكلمة سر بيتظبط من ملف ثم معلومات ثم حماية المستند.",
    },
    {
     "ar": "(قراءة فقط) بيخلي الملف يتفتح للقراءة بس، وده مش تشفير.",
-    "en": "Read Only opens the file for reading only; it is not encryption."
+    "en": "Read Only opens the file for reading only; it is not encryption.",
+    "plain": "قراءة فقط بتخلي الملف يتفتح للقراءة بس، ومش تشفير، فممكن حد يفتحه ويحفظ نسخة.",
    },
    {
     "ar": "(تشفير بكلمة سر) بيقفل الملف نفسه ومحدش يفتحه من غيرها.",
-    "en": "Encrypt with Password locks the file so nobody opens it without the password."
+    "en": "Encrypt with Password locks the file so nobody opens it without the password.",
+    "plain": "التشفير بكلمة سر بيقفل الملف نفسه، ومحدش يفتحه من غير الكلمة.",
    },
    {
     "ar": "(إزالة كلمة السر) من نفس المكان، ولو نسيتها مفيش استرجاع.",
-    "en": "Remove the password from the same place; if you forget it there is no recovery."
+    "en": "Remove the password from the same place; if you forget it there is no recovery.",
+    "plain": "إزالة كلمة السر من نفس المكان اللي حطيتها فيه، ولو نسيتها مفيش طريقة تسترجعها.",
    },
    {
     "ar": "(التحرير المقيّد) بيسمح بتعديل أجزاء معينة بس.",
-    "en": "Restrict Editing allows edits in chosen parts only."
+    "en": "Restrict Editing allows edits in chosen parts only.",
+    "plain": "التحرير المقيّد بيسمح بتعديل أجزاء معينة بس، والباقي يفضل مقفول.",
    },
    {
     "ar": "(علامة مائية) بتتشال من (تصميم) ثم (علامة مائية) ثم (إزالة).",
-    "en": "A watermark is removed from Design then Watermark then Remove."
+    "en": "A watermark is removed from Design then Watermark then Remove.",
+    "plain": "العلامة المائية بتتشال من تصميم ثم علامة مائية ثم إزالة، مش بتتمسح بالمساحة.",
    },
    {
     "ar": "(لون الصفحة) بيتظبط من (تصميم) ثم (لون الصفحة).",
-    "en": "Page colour is on Design then Page Colour."
+    "en": "Page colour is on Design then Page Colour.",
+    "plain": "لون الصفحة من تصميم بيصبغ الورقة كلها، وبيبان في الطباعة لو الطابعة بتطبع الخلفية.",
    },
    {
     "ar": "(حدود الصفحة) من (تصميم) ثم (حدود الصفحة).",
-    "en": "Page borders are on Design then Page Borders."
+    "en": "Page borders are on Design then Page Borders.",
+    "plain": "حدود الصفحة من تصميم بترسم إطار حوالين كل صفحة، غير حدود الجدول.",
    },
    {
     "ar": "(السمة) بتغير الخطوط والألوان مع بعض من (تصميم) ثم (سمات).",
-    "en": "A theme changes fonts and colours together, from Design then Themes."
+    "en": "A theme changes fonts and colours together, from Design then Themes.",
+    "plain": "السمة بتغيّر الخطوط والألوان مع بعض من تصميم ثم سمات، فالمستند كله ياخد شكل واحد.",
    },
    {
     "ar": "(مجموعة الأنماط) بتغير شكل العناوين والنص العادي مع بعض.",
-    "en": "A style set changes headings and body text together."
+    "en": "A style set changes headings and body text together.",
+    "plain": "مجموعة الأنماط بتغيّر شكل العناوين والنص العادي مع بعض، أسرع من تغيير كل فقرة.",
    },
    {
     "ar": "(تحديث النمط) بعد تغييره من (أنماط) ثم (تعديل) بيسألك تحدّث كل الفقرات.",
-    "en": "After editing a style, Word asks whether to update every paragraph that uses it."
+    "en": "After editing a style, Word asks whether to update every paragraph that uses it.",
+    "plain": "لما تعدّل نمط من أنماط ثم تعديل، بيسألك تحدّث كل الفقرات اللي بتستخدمه ولا لأ.",
    },
    {
     "ar": "(نمط جديد) من (أنماط) ثم (إنشاء نمط) وده أسرع من التنسيق المتكرر.",
-    "en": "Create a new style from the Styles pane instead of formatting the same way repeatedly."
+    "en": "Create a new style from the Styles pane instead of formatting the same way repeatedly.",
+    "plain": "نمط جديد من أنماط ثم إنشاء نمط بيوفر عليك إنك تعيد نفس التنسيق كل مرة.",
    },
    {
     "ar": "(مسح التنسيق) بـ Ctrl+Space بيرجّع النص للنمط العادي.",
-    "en": "Ctrl+Space clears the formatting back to Normal style."
+    "en": "Ctrl+Space clears the formatting back to Normal style.",
+    "plain": "Ctrl+Space بيمسح التنسيق اليدوي ويرجّع النص للنمط العادي.",
    },
    {
     "ar": "(الغامق) بيبان على الشاشة أوضح من الطباعة، فاختبر قبل التسليم.",
-    "en": "Bold looks stronger on screen than on paper; check before handing over."
+    "en": "Bold looks stronger on screen than on paper; check before handing over.",
+    "plain": "الغامق على الشاشة بيبان أقوى من الطباعة، فاطبع صفحة تجربة قبل التسليم.",
    },
    {
     "ar": "(الخطوط العربية) زي Traditional Arabic وSimplified Arabic مناسبة للنص الطويل.",
-    "en": "Arabic faces such as Traditional Arabic and Simplified Arabic suit long text."
+    "en": "Arabic faces such as Traditional Arabic and Simplified Arabic suit long text.",
+    "plain": "الخطوط العربية زي Traditional Arabic وSimplified Arabic مريحة للنص الطويل.",
    },
    {
     "ar": "(حجم الخط) 12 للنص العادي و14 للقراءة من بعيد.",
-    "en": "Twelve point suits body text, fourteen for reading at a distance."
+    "en": "Twelve point suits body text, fourteen for reading at a distance.",
+    "plain": "حجم 12 مناسب للنص العادي، و14 لو حد بيقرأ من بعيد.",
    },
    {
     "ar": "(المسافة بين السطور) 1.5 بتخلي النص أسهل في القراءة.",
-    "en": "Line spacing of 1.5 makes text easier to read."
+    "en": "Line spacing of 1.5 makes text easier to read.",
+    "plain": "المسافة 1.5 بين السطور بتخلي النص أسهل في القراءة من المسافة المفردة.",
    },
    {
     "ar": "(المحاذاة من الناحيتين) بتخلي النص العربي أحياناً فيه فراغات غريبة، واليسار أنضف.",
-    "en": "Justified Arabic can leave odd gaps; left alignment is often cleaner."
+    "en": "Justified Arabic can leave odd gaps; left alignment is often cleaner.",
+    "plain": "المحاذاة من الناحيتين في العربي بتعمل فراغات غريبة بين الكلمات، والمحاذاة لليسار أنضف.",
    },
    {
     "ar": "(الكشيدة) بتتمدد تلقائي في بعض الخطوط، ومش كل الخطوط بتدعمها.",
-    "en": "Kashida stretches automatically in some fonts and is unsupported in others."
+    "en": "Kashida stretches automatically in some fonts and is unsupported in others.",
+    "plain": "الكشيدة بتتمدد لوحدها في بعض الخطوط، وفيه خطوط مش بتدعمها فمش هتلاقيها.",
    },
    {
     "ar": "(الاتجاه) من اليمين للشمال لازم يتظبط لكل قسم لو المستند مختلط.",
-    "en": "Right-to-left must be set per section in a mixed document."
+    "en": "Right-to-left must be set per section in a mixed document.",
+    "plain": "لو المستند فيه عربي وإنجليزي، الاتجاه من اليمين للشمال بيتظبط لكل قسم لوحده.",
    },
    {
     "ar": "(الأرقام) العربية والهندية بتتغير من (إدراج) ثم (رقم) أو من إعدادات الخط.",
-    "en": "Arabic and Hindi digits are chosen in Insert then Number, or in the font settings."
+    "en": "Arabic and Hindi digits are chosen in Insert then Number, or in the font settings.",
+    "plain": "الأرقام العربية والهندية بتتغير من إدراج ثم رقم أو من إعدادات الخط.",
    },
    {
     "ar": "(التدقيق) العربي بيحتاج (لغة التحرير) عربي في (مراجعة).",
-    "en": "Arabic proofing needs Editing Language set to Arabic on the Review tab."
+    "en": "Arabic proofing needs Editing Language set to Arabic on the Review tab.",
+    "plain": "التدقيق العربي مش بيشتغل غير لما لغة التحرير تبقى عربي في تبويب مراجعة.",
    },
    {
     "ar": "(المترادفات) العربي مش مدعوم زي الإنجليزي في كل النسخ.",
-    "en": "The thesaurus is not supported for Arabic in every version."
+    "en": "The thesaurus is not supported for Arabic in every version.",
+    "plain": "المترادفات العربي مش مدعوم في كل نسخ وورد، فممكن تلاقيها فاضية.",
    },
    {
     "ar": "(الترجمة) في (مراجعة) بتفتح مترجم على الإنترنت.",
-    "en": "Translate on the Review tab opens an online translator."
+    "en": "Translate on the Review tab opens an online translator.",
+    "plain": "الترجمة في تبويب مراجعة بتفتح مترجم على الإنترنت، فمحتاجة اتصال.",
    },
    {
     "ar": "(العدّاد) في (مراجعة) ثم (عدد الكلمات) بيعرض الكلمات بالعربي والإنجليزي.",
-    "en": "Word Count shows counts that include Arabic and English text."
+    "en": "Word Count shows counts that include Arabic and English text.",
+    "plain": "عدّاد الكلمات في مراجعة بيعد العربي والإنجليزي مع بعض في نفس الرقم.",
    },
    {
     "ar": "(التشكيل) بيتكتب من لوحة المفاتيح العربية بـ Shift مع أزرار معينة.",
