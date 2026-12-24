@@ -5,6 +5,14 @@
 // /version/<product>               JSON: every platform at once
 // A download route never falls back to an HTML page: a missing asset is a JSON 404.
 //
+// REDEPLOYED ON PURPOSE, 2026-12-24. Issue #3426 records what happened on the night of 23 December:
+// the router was rolled back in production and the Worker went on serving a build older than main,
+// with nothing left to re-deploy it because the next commit that touched this directory was waiting
+// on a release nobody had scheduled. This comment is that commit. It changes no behaviour on purpose -
+// a router deploy has to be provable against the code that was already reviewed, and a "while I am
+// here" fix would make the readback after it say two things at once. The readback that matters is the
+// one dl-worker-push-deploy.yml takes: it must deploy, prove the routes, and not roll back.
+//
 // Every URL this worker hands out is its own /gh path, so a download link in someone's hand names a
 // host we control. What sits behind /gh can change - GitHub's release asset today, R2 next - without
 // a single published string moving. That is the point: on 2026-12-09 aethon-desktop had 186 links in
