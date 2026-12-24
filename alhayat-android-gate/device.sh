@@ -124,6 +124,46 @@ tap_frac() { # x_frac y_frac label before_png after_png
   return 0
 }
 
+# The dump is the screen's own account of itself: it names the fields and the control. A fraction of the
+# display names nothing, and on 24 December a fraction put "36" in the field the screen labels
+# "PIN, 4 to 8 digits" - so the app refused a form the gate had filled in the wrong place.
+ui_dump() { # name -> path of ev/ui-<name>.xml, or fails
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || return 1
+  adb pull /sdcard/ui.xml "ev/ui-$1.xml" >/dev/null 2>&1 || return 1
+  [ -s "ev/ui-$1.xml" ] || return 1
+  printf 'ev/ui-%s.xml\n' "$1"
+}
+
+tap_xy() { # x y label
+  note "tap $3 at $1,$2 px, read from the dump rather than a fraction of the display"
+  adb shell input tap "$1" "$2" >/dev/null 2>&1 || true
+  sleep "$SETTLE_SECONDS"
+}
+
+tap_button() { # regex label before after
+  local want="$1" what="$2" before="$3" after="$4" dump xy
+  dump=$(ui_dump "$before") || { note "no dump of $before, so $what cannot be found by its label"; return 1; }
+  xy=$(python3 "$(dirname "$0")/ui-node.py" "$dump" --button "$want" 2>/dev/null) || { note "no clickable node on $before matches /$want/ (dump kept at $dump)"; return 1; }
+  tap_xy "$(printf '%s' "$xy" | awk '{print $1}')" "$(printf '%s' "$xy" | awk '{print $2}')" "$what"
+  shot "$after"
+  if [ "$(md5of "$before")" = "$(md5of "$after")" ]; then
+    note "the screen did NOT change after the tap on $what"
+    return 1
+  fi
+  return 0
+}
+
+type_field() { # n text what
+  local n="$1" text="$2" what="$3" dump xy
+  dump=$(ui_dump "field-$n") || { note "no dump to find $what in"; return 1; }
+  xy=$(python3 "$(dirname "$0")/ui-node.py" "$dump" --edit "$n" 2>/dev/null) || { note "$what is not on the dump as editable field $n (dump kept at $dump)"; return 1; }
+  note "$what is at $(printf '%s' "$xy" | awk '{print $1}'),$(printf '%s' "$xy" | awk '{print $2}') and the dump labels it '$(printf '%s' "$xy" | cut -f2)'"
+  adb shell input tap "$(printf '%s' "$xy" | awk '{print $1}')" "$(printf '%s' "$xy" | awk '{print $2}')" >/dev/null 2>&1 || true
+  sleep 1
+  adb shell input text "$text" >/dev/null 2>&1 || true
+  sleep 1
+}
+
 # Every input this gate needs is passed in. A missing one stops the run here rather than becoming a
 # plausible number that nobody chose.
 : "${SETTLE_SECONDS:?the gate needs the settle time passed in; it does not default to one}"
@@ -276,20 +316,35 @@ printf '%s\n' "$ROOM1" | head -20 | sed 's/^/    /'
 # A room that asks for a name first is not a room yet: the name is typed and the screen is read
 # again, so what the check compares later is the room and not the form in front of it.
 if printf '%s' "$ROOM1" | grep -qiE 'your name|اسمك'; then
-  note "the room screen asks for a name first; typing one, because a name is not a key or an invite and the check is about reaching a room"
-  adb shell input text "AethonPass" >/dev/null 2>&1 || true
+  note "the room screen asks for a name first; the screen also asks for a PIN of 4 to 8 digits, so both are typed - a name alone is a half-filled form and the app says so"
+  type_field 1 "AethonPass" "the name field" || note "the name field was not found by its label"
+  type_field 2 "4816" "the PIN field" || note "the PIN field was not found by its label"
   adb shell input keyevent 4 >/dev/null 2>&1 || true
   sleep 2
   shot 03b-named
+  ocr 03b-named
+  note "the screen after both fields were typed:"
+  printf '%s\n' "$(readtext 03b-named)" | head -8 | sed 's/^/    /'
   MOVED=0
-  for cand in "0.5 0.62" "0.5 0.56" "0.5 0.68" "0.5 0.75" "0.85 0.55"; do
-    set -- $cand
-    tap_frac "$1" "$2" "the continue control" 03b-named 03c-continued
+  if tap_button 'enter the room|ادخل الغرفة|ابدأ|متابعة|دخول' "the control the screen shows" 03b-named 03c-continued; then
     clear_permission_dialog
     shot 03d-after-dialog
     ocr 03d-after-dialog
-    if grep -qE 'Connected|main\.py|Run' "ev/03d-after-dialog.txt" 2>/dev/null; then MOVED=1; cp ev/03d-after-dialog.png ev/03-room.png; cp ev/03d-after-dialog.txt ev/03-room.txt; break; fi
-  done
+    if grep -qE 'Connected|main\.py|Run' "ev/03d-after-dialog.txt" 2>/dev/null; then MOVED=1; cp ev/03d-after-dialog.png ev/03-room.png; cp ev/03d-after-dialog.txt ev/03-room.txt; fi
+  fi
+  if [ "$MOVED" = "0" ]; then
+    # The fractions stay only to photograph what the screen holds when the label path finds nothing. The
+    # row is unmeasured either way, and the dump in ev/ says what the screen actually offered.
+    note "the label path did not reach a room; the old fractions run now so the frame shows what the screen holds, not to pass anything"
+    for cand in "0.5 0.62" "0.5 0.56" "0.5 0.68" "0.5 0.75" "0.85 0.55"; do
+      set -- $cand
+      tap_frac "$1" "$2" "the continue control" 03b-named 03c-continued || true
+      clear_permission_dialog
+      shot 03d-after-dialog
+      ocr 03d-after-dialog
+      if grep -qE 'Connected|main\.py|Run' "ev/03d-after-dialog.txt" 2>/dev/null; then MOVED=1; cp ev/03d-after-dialog.png ev/03-room.png; cp ev/03d-after-dialog.txt ev/03-room.txt; break; fi
+    done
+  fi
   if [ "$MOVED" = "1" ]; then
     # The prompt that used to appear here belongs at the join. Its absence at creation is the fix,
     # so it is asserted rather than assumed, and the check goes red if a build asks again.

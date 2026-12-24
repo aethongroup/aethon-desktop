@@ -1,0 +1,11 @@
+<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
+<hierarchy rotation="0">
+  <node index="0" text="" resource-id="" class="android.widget.FrameLayout" package="com.alhayat.room" clickable="false" enabled="true" focused="false" bounds="[0,0][1080,1920]">
+    <node index="0" text="Al-Hayat" class="android.widget.TextView" clickable="false" enabled="true" bounds="[300,120][780,200]" />
+    <node index="0" text="What is your name?" class="android.widget.TextView" clickable="false" enabled="true" bounds="[120,600][960,660]" />
+    <node index="0" text="Your name" class="android.widget.EditText" clickable="true" enabled="true" focused="false" bounds="[120,700][960,800]" />
+    <node index="1" text="PIN, 4 to 8 digits" class="android.widget.EditText" clickable="true" enabled="true" focused="false" bounds="[120,820][960,920]" />
+    <node index="0" text="The first sign-in needs a connection" class="android.widget.TextView" clickable="false" enabled="true" bounds="[120,960][960,1100]" />
+    <node index="0" text="Enter the room" resource-id="com.alhayat.room:id/enter" class="android.widget.Button" clickable="true" enabled="true" bounds="[240,1400][840,1500]" />
+  </node>
+</hierarchy>

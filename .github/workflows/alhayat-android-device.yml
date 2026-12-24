@@ -252,6 +252,7 @@ jobs:
           path: |
             ev/*.png
             ev/*.txt
+            ev/*.xml
           if-no-files-found: warn
       - name: Say what was captured
         if: always()

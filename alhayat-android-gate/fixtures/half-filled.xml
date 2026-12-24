@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
+<hierarchy rotation="0">
+  <node index="0" text="" class="android.widget.FrameLayout" package="com.alhayat.room" clickable="false" enabled="true" bounds="[0,0][1080,1920]">
+    <node index="0" text="AethonPass" class="android.widget.EditText" clickable="true" enabled="true" bounds="[120,700][960,800]" />
+    <node index="1" text="36" class="android.widget.EditText" clickable="true" enabled="true" bounds="[120,820][960,920]" />
+    <node index="0" text="The PIN must be 4 to 8 digits." class="android.widget.TextView" clickable="false" enabled="true" bounds="[120,940][960,1000]" />
+    <node index="0" text="Enter the room" resource-id="com.alhayat.room:id/enter" class="android.widget.Button" clickable="true" enabled="true" bounds="[240,1400][840,1500]" />
+  </node>
+</hierarchy>
