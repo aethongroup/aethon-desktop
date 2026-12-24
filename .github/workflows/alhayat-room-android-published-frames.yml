@@ -1,0 +1,201 @@
+name: Al-Hayat Room Android - frames of the PUBLISHED apk
+
+# Frames of the build a person is holding, not of a tree. On 2026-12-24 the owner said the build that went out
+# that night still carries a different design, and the only way to answer that is to photograph the bytes on the
+# release - a frames lane that builds the tree answers a question about the tree, and the tree and the release
+# had already drifted apart once tonight.
+#
+# What it does, in order: downloads the published asset, holds it to the sha256 the release itself publishes,
+# installs that file, drives it by pressing its own controls (tools/android/tap-text.py reads the accessibility
+# tree, so a frame that moves is a layout that moved), and keeps four full-size pictures at a phone's panel.
+#
+# A LABEL THAT IS NOT ON THE GLASS IS NAMED, NEVER GUESSED AT. There is no coordinate fallback here: if the
+# screen the run needs does not offer the label, the run says which labels it looked for, keeps the frame of
+# whatever was there, and ends red naming them. A frame taken by tapping a coordinate is a picture of a guess.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Al-Hayat Room Android version to photograph, as published (e.g. 1.5.175)'
+        required: true
+        default: '1.5.175'
+      note:
+        description: 'why this run exists, printed in the log'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  frames:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      # The harness beside the tree, because the shared emulator action refuses a workspace where its own
+      # checkers would come from the tree under test. Same shape as every other Android lane here.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: harness
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: The published APK, held to the hash the release publishes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          V="${{ inputs.version }}"
+          TAG="alhayat-room-android-v$V"
+          APK="AlHayat-Room-$V.apk"
+          echo "frames: ${{ inputs.note }}"
+          echo "frames: taking $APK from $TAG"
+          gh release download "$TAG" --repo aethongroup/aethon-desktop --pattern "$APK" --pattern "$APK.sha256" --dir .
+          test -s "$APK" || { echo "::error::FAIL: $TAG does not carry $APK - the run would photograph nothing"; exit 1; }
+          # The .sha256 the release publishes is the release's own claim about its own bytes. Checking the
+          # download against it is the smallest possible statement: this file is the one that was published.
+          sha256sum -c "$APK.sha256"
+          ls -l "$APK"
+          # The digest is printed, not just checked: a later reader comparing this run with a downloaded copy
+          # needs the number, and a pass that prints nothing is a pass nobody can re-derive.
+          sha256sum "$APK"
+          echo "APK=$APK" >> "$GITHUB_ENV"
+
+      - name: Drive the published app and take the four frames
+        uses: ./.github/actions/android-emu
+        with:
+          target: default
+          panel: 720x1280@280
+          # This lane keeps its own logcat beside the frames (frames/logcat.txt) and does not read the action's
+          # /tmp/gate-logcat.txt, so it declares that rather than leaving an empty capture to read as a failure.
+          logcat-declared: none
+          script: |
+            set -e
+            mkdir -p frames
+            # THE GUEST'S OWN DIALOGS COME DOWN FIRST, or the frames are of the phone rather than the app.
+            adb shell settings put secure user_setup_complete 1 >/dev/null 2>&1 || true
+            for i in 1 2 3; do
+              python3 tools/android/tap-text.py "NEXT" --timeout 6 >/dev/null 2>&1 || true
+              sleep 1
+            done
+            # ARABIC, DAY, PHONE. The locale is set before the app is installed so its first launch is already
+            # in the language the owner reads; a run that switches language after the first frame photographs
+            # two different apps.
+            adb shell setprop persist.sys.locale ar-EG || true
+            adb shell setprop persist.sys.language ar || true
+            adb shell setprop persist.sys.country EG || true
+            adb shell stop >/dev/null 2>&1 || true
+            sleep 2
+            adb shell start >/dev/null 2>&1 || true
+            for i in $(seq 1 30); do adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' | grep -q 1 && break; sleep 2; done
+            adb exec-out screencap -p > frames/0-guest.png
+
+            adb install -r "$GITHUB_WORKSPACE/$APK"
+            adb shell pm grant com.alhayat.room android.permission.INTERNET || true
+            ACT=$(adb shell cmd package resolve-activity --brief com.alhayat.room 2>/dev/null | tail -1 | tr -d '\r')
+            [ -n "$ACT" ] || { echo "COULD-NOT-RUN: the device resolves no launchable activity for com.alhayat.room, so nothing was opened"; exit 3; }
+            echo "the device resolves $ACT"
+            # THE INSTALLED VERSION IS READ BACK FROM THE DEVICE, so the frames are tied to the build that is
+            # actually on the guest rather than to the file this run downloaded.
+            adb shell dumpsys package com.alhayat.room | grep -E "versionName|versionCode" | head -2 | tee frames/installed-version.txt
+
+            # The room's own server, on this runner, reached at 10.0.2.2 - the emulator's name for its host.
+            # The published app is pointed at it with the `base` extra the app already supports, so the screen
+            # photographed is the published app's own screen while nothing is written to the live room.
+            PORT=8100 node alhayat-room/server/room-server.js > /tmp/room-server.log 2>&1 &
+            for i in $(seq 1 30); do
+              curl -fsS -m 2 http://127.0.0.1:8100/state >/dev/null 2>&1 && break
+              sleep 1
+            done
+            curl -fsS -m 2 http://127.0.0.1:8100/state >/dev/null 2>&1 || { echo "::error::COULD-NOT-RUN: the room server never answered on 127.0.0.1:8100, so the app would have had nothing to talk to"; exit 3; }
+
+            adb shell am start -n "$ACT" --es base http://10.0.2.2:8100
+            sleep 4
+            ensure_app() {
+              F=$(adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus" | head -1)
+              case "$F" in
+                *com.alhayat.room*) echo "in front: the app" ;;
+                *) echo "NOT IN FRONT: ${F:-nothing} - relaunching the app"; adb shell am start -n "$ACT" --es base http://10.0.2.2:8100 >/dev/null 2>&1; sleep 3 ;;
+              esac
+            }
+            # A LABEL THAT IS NOT THERE IS NAMED. tap_any tries the candidates in order, Arabic first because
+            # that is the language the app is in, and returns non-zero without tapping anything if none is on
+            # the glass. The caller records the miss so the run can end red naming it.
+            MISSING=""
+            tap_any() {
+              what="$1"; shift
+              for label in "$@"; do
+                if python3 tools/android/tap-text.py "$label"; then echo "tapped $what by label \"$label\""; return 0; fi
+              done
+              echo "TAP-LABEL-MISSING: $what - none of these labels is on this screen: $*"
+              MISSING="$MISSING; $what ($*)"
+              return 1
+            }
+
+            # The door: a new account, the same walk the frames lane uses, against the local server.
+            tap_any "name field" "field:name" || true
+            adb shell input text "saeed"
+            adb shell input keyevent 4
+            sleep 1
+            tap_any "pin field" "field:pin" || true
+            adb shell input text "1234"
+            adb shell input keyevent 4
+            sleep 1
+            tap_any "new account" "حساب جديد" "New account" || true
+            sleep 1
+            adb shell input keyevent 4
+            sleep 1
+            tap_any "enter the room" "ادخل الغرفة" "Enter the room" || true
+            sleep 4
+            ensure_app
+            adb exec-out screencap -p > frames/1-home.png
+
+            # (2) A SUBJECT WITH ITS LESSONS. The subjects screen, then the first subject the build itself
+            # carries - its name is read from the content the APK was generated from, not typed here, so a
+            # renamed subject does not silently become a frame of the subjects list.
+            tap_any "subjects" "دروس الغرفة" "Room lessons" || true
+            sleep 3
+            ensure_app
+            SUBJ=$(node -e 'const c=require("./alhayat-room-android-src/app/src/main/assets/content.json");const s=(c.subjects||c.rooms||[])[0]||{};process.stdout.write(s.title||s.name||"")' 2>/dev/null || true)
+            echo "the build's first subject is: ${SUBJ:-<none>}"
+            if [ -n "$SUBJ" ]; then tap_any "first subject" "$SUBJ" || true; else echo "TAP-LABEL-MISSING: first subject (the build's content.json names none)"; MISSING="$MISSING; first subject (content.json)"; fi
+            sleep 3
+            ensure_app
+            adb exec-out screencap -p > frames/2-subject-lessons.png
+
+            # (3) THE SAME SUBJECT'S REFERENCE SECTION, which is drawn under the lessons.
+            tap_any "reference section" "معلومة مرجعية" "reference items" "المراجع" "References" || true
+            sleep 3
+            ensure_app
+            adb exec-out screencap -p > frames/3-reference.png
+
+            # (4) THE CHAT.
+            tap_any "chat" "الشات" "Chat" || true
+            sleep 3
+            ensure_app
+            adb exec-out screencap -p > frames/4-chat.png
+
+            timeout 60 adb logcat -d > frames/logcat.txt || true
+            ls -l frames
+            if [ -n "$MISSING" ]; then
+              echo "::error::FAIL: the app did not offer these labels, so these frames are not of the screen they are named for:$MISSING"
+              exit 1
+            fi
+
+      - name: Keep the frames
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: alhayat-room-published-frames-${{ inputs.version }}
+          path: frames/
+          if-no-files-found: warn
+          retention-days: 14
