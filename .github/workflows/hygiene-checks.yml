@@ -243,6 +243,18 @@ jobs:
         # version there, and CORTEX and LUCID already shipped that order. The baseline holds the configs that
         # carry no version at all, a different defect, and can only shrink.
         run: python3 tools/ci/lint-artifact-names.py
+
+      # LUCID's web tree exists twice and only one of them ships. The copy (aethongroup/lucid/lucid-web) is
+      # private and nothing deploys from it, so reading it needs a token that can see it: RELEASE_TOKEN, the
+      # same one the release lanes use. The check fails when the copy moves, and prints how far behind the
+      # source it is as information - the copy is behind by design until it is vendored or removed, and a
+      # check that reds daily for a fact nobody disputes is one people learn to ignore.
+      - name: The copy-drift check still fails when a copy of the shipped tree moves
+        run: node tools/ci/lucid-web-copy-drift.mjs --self-test
+      - name: LUCID's second web tree is a copy, says so, and has not moved
+        env:
+          GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+        run: node tools/ci/lucid-web-copy-drift.mjs
       - name: The unbounded-read ratchet still bites
         if: ${{ !cancelled() }}
         # A read with no deadline does not fail slowly, it hangs, and a hung step holds the concurrency

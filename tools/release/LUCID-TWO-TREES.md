@@ -22,18 +22,33 @@ PARITY.md and its own `aethon-auth.js` and `aethon-splash.js`). It is a copy:
   by 1439 diff lines: the desktop copy carries the datum-tr relay (the spend accounting every AI call goes
   through) and the `x-lucid-source` expose-headers fix, and the lucid copy carries neither.
 
-## What would stop them drifting
+## The ruling, and what now holds it
 
-Not a person remembering. Either:
+**One tree: aethon-desktop's `lucid-web/` is the only source.** The second copy is not deleted - it was not
+asked for, and that repository also holds `lucid-android-src`, `lucid-desk-src` and the parity notes, so it is a
+repository with a dead directory in it rather than a dead repository. What holds the ruling instead:
 
-1. **One tree.** The second copy is removed, and anything that still reads it is pointed at aethon-desktop. This
-   is the answer the fleet settled on for the language packs, and it is the only one with no drift to police.
-2. **A vendored copy with a step and a check.** The second copy stays, but it is *written* by a build step that
-   runs after a change lands in `lucid-web/`, and a check fails when the two differ - the copy carries a header
-   saying which commit it was vendored from, and the check compares that against the source tree's own bytes.
+1. **The copy says what it is.** `lucid-web/_worker.js` and `lucid-web/index.html` in `aethongroup/lucid` now
+   open with a header saying they are not a source, that nothing deploys from that repository, and that the
+   shipped tree is `aethon-desktop/lucid-web`.
+2. **A machine notices drift.** `tools/ci/lucid-web-copy-drift.mjs` fails when any file in the copy changes,
+   appears or disappears against `tools/ci/lucid-web-copy-baseline.json`, and fails when either of those two
+   files stops carrying the header. It also prints how far behind the source the copy is - information, not a
+   failure, because the copy is behind by design until someone vendors it or removes it. It runs with the
+   hygiene checks, and its own fixture plants each case so the check is known to be able to go red.
+3. **Deletion stays his choice.** Removing the directory is the outcome with no drift to police at all. It is
+   offered here as a choice, not taken: say the word and it goes, and this note goes with it.
 
-Until one of those is chosen, **change `lucid-web/` in aethon-desktop.** A change made in the lucid repository is
-a change to a copy, and it will not reach the site, the app, or anyone.
+Until then, **change `lucid-web/` in aethon-desktop.** A change made in the lucid repository is a change to a
+copy, and it will not reach the site, the app, or anyone.
+
+## A cosmetic edit to a shipped file is a version change
+
+Worth writing down where the next person will hit it: `_worker.js` is part of the web tree, and the build id is
+a hash of that tree (`tools/release/build-id.py --from-tree lucid-web`). A comment added to a shipped file moves
+the id of the version being cut, which detaches the payload and the legs from the site in the middle of a cut.
+That is why the header went into the copy first and into this tree's `_worker.js` with the next cut that moves
+the id anyway.
 
 ## Why the note is here and not in the files yet
 
