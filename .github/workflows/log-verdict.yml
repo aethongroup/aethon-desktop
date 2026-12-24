@@ -1,0 +1,38 @@
+name: The log reader's own fixtures
+
+# The instrument every gate is being wired to has to be proved before a gate trusts it, and a suite
+# nobody runs is a suite that rots. This runs the fifteen fixtures on every change to the reader or to
+# them, and it fails when any fixture stops producing its verdict - including the check that a reader
+# which always answers PASS fails all thirteen fixtures that must not be a pass.
+on:
+  push:
+    paths:
+      - 'tools/ci/log-verdict.mjs'
+      - 'tools/ci/log-verdict.fixtures.mjs'
+      - '.github/workflows/log-verdict.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  fixtures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Every fixture produces its own verdict
+        run: node tools/ci/log-verdict.mjs --self-test
+      - name: The tool's exit code carries the verdict, for the gates that call it
+        run: |
+          set +e
+          printf '%s\n' '[deploy] uploading' 'DEPLOY FAILED: the site gate rejected the deployment' > /tmp/refused.log
+          node tools/ci/log-verdict.mjs --log /tmp/refused.log > /tmp/out.txt 2>&1; rc=$?
+          cat /tmp/out.txt
+          [ "$rc" -eq 1 ] || { echo "FAIL: a refused deploy exited $rc, and a gate that calls this would not have stopped"; exit 1; }
+          printf 'ok\n' > /tmp/clean.log
+          node tools/ci/log-verdict.mjs --log /tmp/clean.log --exit 0 > /dev/null 2>&1 || { echo "FAIL: a clean log with exit 0 did not answer PASS"; exit 1; }
+          node tools/ci/log-verdict.mjs --log /tmp/clean.log > /dev/null 2>&1; rc=$?
+          [ "$rc" -eq 3 ] || { echo "FAIL: a clean log with no exit code answered $rc, and it has to be 3 - no exit code is never a pass"; exit 1; }
+          echo "exit codes: PASS 0, FAILED 1, COULD-NOT-RUN 3"
