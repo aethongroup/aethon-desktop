@@ -1091,34 +1091,19 @@ if (process.argv.includes('--self-test')) {
     if (products.forge.platforms.windows.behindProduct) {
       failures.push('a product whose rows agree was marked behind');
     }
-    /* A WINDOWED GENERATION AGAINST A FULL LIVE DOCUMENT, which is the case that stopped the feed deploying on
-       2026-12-24: the run cannot compute behindProduct for rows outside its window, and it must carry the previous
-       feed's answer for a row that did not move rather than publishing a document missing the field. */
-    const windowed = {
-      orion: { platforms: { windows: { version: '0.6.8' }, linux: { version: '0.6.8' }, android: { version: '0.6.9' } } },
-    };
-    const previous = {
-      products: {
-        orion: { platforms: {
-          windows: { version: '0.6.8', behindProduct: { row: '0.6.8', newest: '0.6.9', newestPlatform: 'android', why: 'carried' } },
-          linux: { version: '0.6.7', behindProduct: { row: '0.6.7', newest: '0.6.9', newestPlatform: 'android', why: 'stale row' } },
-          android: { version: '0.6.9' },
-        } },
-      },
-    };
-    const carried = carryBehindProductFromPrevious(windowed, previous);
-    const wrow = windowed.orion.platforms.windows;
-    if (!wrow.behindProduct || wrow.behindProduct.newest !== '0.6.9') {
-      failures.push('a row the windowed run could not judge did not inherit the previous feed\'s verdict: ' + JSON.stringify(wrow));
+    /* THE THREE CASES MAIN ASKED FOR, on the decision the drop guard now makes about a vanished annotation. */
+    const rowsNow = { windows: { version: '1.0.59' }, android: { version: '1.0.59' }, mac: { version: '1.0.58' } };
+    if (behindProductDropAllowed({ version: '1.0.59' }, rowsNow) !== true) {
+      failures.push('a row that CAUGHT UP to the newest lost its annotation and the drop was not allowed - that is the false red that kept 36 rows off the page');
     }
-    if (windowed.orion.platforms.linux.behindProduct) {
-      failures.push('a row whose version MOVED inherited an old verdict instead of being judged again');
+    if (behindProductDropAllowed({ version: '1.0.58' }, rowsNow) !== false) {
+      failures.push('a row still BELOW the newest lost its annotation and the drop was allowed - that is a fact removed');
     }
-    if (windowed.orion.platforms.android.behindProduct) {
-      failures.push('a row the previous feed said nothing about gained a behindProduct');
+    if (behindProductDropAllowed({}, rowsNow) !== false) {
+      failures.push('a row that lost its version was allowed to lose its annotation');
     }
-    if (carried.length !== 1 || carried[0] !== 'orion/windows') {
-      failures.push('the carry named the wrong rows: ' + JSON.stringify(carried));
+    if (behindProductDropAllowed({ version: '1.0.59' }, {}) !== false) {
+      failures.push('a row was allowed to lose its annotation when the product has no newest to compare with');
     }
   }
 
@@ -4534,6 +4519,7 @@ export { carryDisagreement, classifyCarriedLong };
 
 const droppedFields = [];
 const droppedRetiredShape = [];
+const droppedBehindProduct = [];
 /* Notes carried forward unread, listed so the run log says which rows rest on an earlier measurement
    rather than on this generation's. */
 const carriedNotes = [];
@@ -4823,6 +4809,19 @@ if (previousFeed && previousFeed.products) {
            asset. The door now names the successor's /dl path and the row owns no file, so successor_tag is
            not a field this shape has - and counting its absence as a drop refused six rows on every
            generation from 02:16 to 06:15, which is what kept four products on an old download page. */
+        /* A LAG ANNOTATION THAT NO LONGER APPLIES IS NOT A FACT THAT WAS REMOVED. Measured 2026-12-24: the live
+           feed carried behindProduct on 36 rows - "this platform was not built for the newest published release of
+           this product" - and the generation that followed had every one of those rows caught up to the newest
+           version, so the annotation was correctly absent. The guard read that as a lost fact and refused the whole
+           generation, which kept LUCID's 1.10.159 cuts and ORION 0.6.9 off the page. The distinction is the row's
+           own version: absent because the row reached the newest is the row claiming MORE, not less; absent while
+           the row is still below the newest is a dropped fact and still stops the run. */
+        if (field === 'behindProduct') {
+          if (behindProductDropAllowed(nextRow, (all[product] && all[product].platforms) || {})) {
+            droppedBehindProduct.push(`${product}/${os}.behindProduct (cleared: the row is now ${nextRow.version}, the newest this product published)`);
+            continue;
+          }
+        }
         if (field === 'successor_tag' && RETIRED_REDIRECTS[product]) {
           droppedRetiredShape.push(`${product}/${os}.successor_tag (the row is retired; the door names the successor, so it owns no file)`);
           continue;
@@ -5081,6 +5080,32 @@ const parity = parityFromRows(parityRows);
  * its site said 1.10.126). The newest is found among the product's own rows, so a row can only be behind
  * something that was actually published for this product.
  */
+
+/* The newest row a product published, by the same comparison the annotation uses. */
+export function newestRowOf(rows) {
+  let best = null;
+  for (const os of Object.keys(rows || {})) {
+    const row = rows[os];
+    if (!row || !row.version) continue;
+    if (!best) { best = { os, version: row.version }; continue; }
+    const cmp = compareVersions(row.version, best.version);
+    if (cmp !== 'unparsed' && cmp > 0) best = { os, version: row.version };
+  }
+  return best;
+}
+
+/* Whether a behindProduct that vanished may be allowed through the drop guard. It may when the row's own version
+   is now the newest this product published - the annotation no longer applies, and the row is claiming more, not
+   less. It may not when the row is still below the newest, when the row lost its version, or when there is nothing
+   to compare: those are dropped facts and they still stop the run. */
+export function behindProductDropAllowed(nextRow, productRows) {
+  if (!nextRow || typeof nextRow !== 'object') return false;
+  if (!nextRow.version) return false;
+  const newest = newestRowOf(productRows);
+  if (!newest || !newest.version) return false;
+  return String(nextRow.version) === String(newest.version);
+}
+
 function annotateRowsBehindProduct(products, parity, measuredAt = null) {
   const newestOf = (rows) => {
     let best = null;
@@ -5113,37 +5138,6 @@ function annotateRowsBehindProduct(products, parity, measuredAt = null) {
       };
     }
   }
-}
-
-/* A ROW THAT DID NOT MOVE KEEPS THE VERDICT THE PREVIOUS FEED ALREADY REACHED ABOUT IT.
- *
- * 2026-12-24: a WINDOWED generation cannot see the newest release for rows outside its window, so it cannot
- * compute behindProduct for them, so it wrote nothing there - and the drop guard below refused the whole
- * generation, correctly, because the document it was about to publish was missing a field the live one carries.
- * The feed then stopped deploying from 16:32 while every row in it was fine.
- *
- * The field is a statement about a release this run did not read, and the previous feed already answered it for
- * that row. So it is carried forward - but only onto a row whose version is unchanged, because a row that moved
- * has to be judged again rather than inherit an old verdict. Nothing is carried where the row is silent or where
- * the previous feed had nothing to say: an absent answer stays absent rather than becoming a guess. */
-export function carryBehindProductFromPrevious(all, previousFeed) {
-  const prev = (previousFeed && previousFeed.products) || {};
-  const carried = [];
-  for (const product of Object.keys(all || {})) {
-    const rows = (all[product] && all[product].platforms) || {};
-    const prevRows = ((prev[product] || {}).platforms) || {};
-    for (const os of Object.keys(rows)) {
-      const row = rows[os];
-      if (!row || typeof row !== 'object') continue;
-      if (Object.prototype.hasOwnProperty.call(row, 'behindProduct')) continue;
-      const was = prevRows[os] && prevRows[os].behindProduct;
-      if (!was) continue;
-      if (String(row.version || '') !== String((prevRows[os] || {}).version || '')) continue;
-      row.behindProduct = was;
-      carried.push(`${product}/${os}`);
-    }
-  }
-  return carried;
 }
 
 function attachRetiredRecord(parity, all) {
@@ -5547,14 +5541,6 @@ const freshness = {
 addAliasRows();
 attachRetiredRecord(parity, all);
 annotateRowsBehindProduct(all, parity, generated);
-{
-  /* The carry runs after the annotation, so a row this run COULD judge keeps this run's verdict and only the
-     rows it could not reach inherit the previous one. */
-  const carried = carryBehindProductFromPrevious(all, previousFeed);
-  if (carried.length) {
-    console.log(`carried forward: ${carried.length} row(s) keep the previous feed's behindProduct because this generation could not judge them and their version did not move: ${carried.join(', ')}`);
-  }
-}
 const versionsBody = JSON.stringify({ generated, staleAfter, freshness, generator: GENERATOR, version_parity: parity, products: all, parts }, null, 2) + '\n';
 // A windowed generation cannot write the served report, but the tree it deploys must still carry one:
 // the last full read travels with it, or the site answers 404 for /duplicate-names.json (measured
