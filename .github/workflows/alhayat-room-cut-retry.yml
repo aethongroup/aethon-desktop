@@ -80,6 +80,19 @@ jobs:
               continue
             fi
             curl -sSL -H "Authorization: Bearer $GH_TOKEN" "$API/repos/$GITHUB_REPOSITORY/actions/jobs/$JOB/logs" -o "$RUNNER_TEMP/job-$ID.log"
+            # THE READER DECIDES WHETHER THE LOG WAS READ AT ALL; THE SCRIPT BELOW DECIDES WHETHER TO SPEND THE
+            # RETRY. Two instruments, two questions, no overlap: whether a cut should be retried is policy
+            # (which step failed, which shape, which attempt) and the reader has no business in it, while
+            # "this log is empty, truncated or not there" is a log question the policy script cannot answer -
+            # it would find no 'Could not resolve' line and report "not the transient shape", which is a wrong
+            # diagnosis for a log nobody could read.
+            LOGJSON="$RUNNER_TEMP/job-$ID.verdict.json"
+            node tools/ci/log-verdict.mjs --log "$RUNNER_TEMP/job-$ID.log" --json > "$LOGJSON" 2>/dev/null; lv=$?
+            if [ "$lv" -eq 3 ]; then
+              echo "COULD-NOT-RUN: run $ID (attempt $ATTEMPT) - the log could not be read ($(jq -r '.reason' "$LOGJSON" 2>/dev/null || echo 'no reason recorded')), so whether it is a fetch is unknown. Nothing is retried for it."
+              STOPPED=$((STOPPED + 1))
+              continue
+            fi
             code=0
             python3 tools/release/cut-retry-decision.py --step "$STEP" --log "$RUNNER_TEMP/job-$ID.log" --attempt "$ATTEMPT" || code=$?
             if [ "$code" -ne 0 ] && [ "$code" -ne 5 ]; then
