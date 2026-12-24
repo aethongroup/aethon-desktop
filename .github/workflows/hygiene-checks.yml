@@ -74,6 +74,26 @@ permissions:
   contents: read
 
 jobs:
+  # THE FIXTURES RUN ON EVERY EVENT, PUSH INCLUDED. They used to live inside gate-rules, which is
+  # `!= push` because its lints are whole-tree - and we push to main directly, so a fixture that only
+  # ran on pull requests ran never. Measured 2026-12-24: hygiene run 51473124920 on 64bea338 was green
+  # with gate-rules SKIPPED, and the twenty-three fixtures that night had added were not executed by
+  # any CI run at all. A fixture nobody runs is the same defect as the rule it was written for.
+  rule-fixtures:
+    name: Every rule's own fixture passes, and each one refuses when its rule is broken
+    concurrency:
+      group: rule-fixtures-${{ github.ref }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: Every rule's own fixture passes, and each one refuses when its rule is broken
+        shell: bash
+        run: bash tools/ci/run-rule-fixtures.sh
+
   gate-rules:
     name: The gate rules live in one file, and a lane that keeps its own copy says so
     concurrency:
@@ -94,10 +114,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
-      - name: Every rule's own fixture passes, and each one refuses when its rule is broken
-        if: ${{ !cancelled() }}
-        shell: bash
-        run: bash tools/ci/run-rule-fixtures.sh
       - name: The tree is the commit this run was created for
         if: ${{ !cancelled() }}
         shell: bash
