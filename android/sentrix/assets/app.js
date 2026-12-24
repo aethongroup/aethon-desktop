@@ -42,6 +42,7 @@ const $=id=>document.getElementById(id),notice=t=>$('notice').textContent=t;
 const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
 function btn(text,fn,cls){const b=node('button',text,cls);b.onclick=async()=>{try{await fn();}catch(e){notice(T(e.message));}};return b;}
 const card=()=>node('section',undefined,'card');
+const ask=(text,okLabel)=>new Promise(res=>{const box=node('div'),cardEl=card();box.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:99;padding:12px';cardEl.append(node('p',text));const done=v=>{box.remove();res(v)};const row=node('div',undefined,'row');row.append(btn(okLabel||T('Yes'),()=>done(true),'danger'),btn(T('Cancel'),()=>done(false)));cardEl.append(row);box.append(cardEl);document.body.append(box);const f=row.querySelector('button');if(f)f.focus()});
 function field(label,value,tag='input'){const l=node('label',label),i=node(tag);i.value=value||'';l.append(i);return [l,i];}
 const sample=()=>({nodes:[{id:'start',type:'trigger.manual'},{id:'set',type:'set',params:{values:{message:T('Created on this device'),count:3}}},{id:'review',type:'approval',params:{title:T('Approve the local run')}},{id:'result',type:'math',params:{field:'count',op:'multiply',by:4}}],edges:[{from:'start',to:'set'},{from:'set',to:'review'},{from:'review',to:'result'}]});
 function langName(c){try{return new Intl.DisplayNames([c],{type:'language'}).of(c)||c;}catch(e){return c;}}
@@ -189,7 +190,7 @@ function auditView(v){
   const head=card();
   head.append(node('p',T('What this device did, in order. Runs started and finished, and every approval taken - kept here even when the run is gone.'),'muted'));
   if(log.length){
-    const b=btn(T('Clear the log'),()=>{if(!confirm(T('Delete the local log? This cannot be undone.')))return;engine.data.audit=[];engine.save();draw();});
+    const b=btn(T('Clear the log'),async()=>{if(!(await ask(T('Delete the local log? This cannot be undone.'))))return;engine.data.audit=[];engine.save();draw();});
     head.append(b);
   }
   v.append(head);
@@ -217,7 +218,7 @@ function dataView(v){
     const n=(d[key]||[]).length;
     c.append(node('h3',T(label)),node('p',T('{n} stored on this device').replace('{n}',n)));
     if(n){
-      const b=btn(T('Clear'),()=>{if(!confirm(T('Delete these from this device? This cannot be undone.')))return;engine.data[key]=[];engine.save();draw();});
+      const b=btn(T('Clear'),async()=>{if(!(await ask(T('Delete these from this device? This cannot be undone.'))))return;engine.data[key]=[];engine.save();draw();});
       c.append(b);
     }
     v.append(c);
@@ -246,7 +247,7 @@ function editor(v,w){
   const [nl,name]=field(T('Workflow name'),w?.name||T('My workflow'));
   const [gl,graph]=field(T('Workflow graph (JSON)'),JSON.stringify(w?.graph||sample(),null,2),'textarea');
   v.append(nl,gl,btn(T('Save workflow'),()=>{engine.put({id:w?.id,name:name.value,graph:JSON.parse(graph.value)});draw();}),document.createTextNode(' '),btn(T('Cancel'),draw));
-  if(w)v.append(document.createTextNode(' '),btn(T('Delete'),()=>{if(confirm(T('Delete this local workflow? Run history stays.'))){engine.remove(w.id);draw();}},'danger'));
+  if(w)v.append(document.createTextNode(' '),btn(T('Delete'),async()=>{if(await ask(T('Delete this local workflow? Run history stays.'))){engine.remove(w.id);draw();}},'danger'));
   v.append(node('p',T('Edges use from/to node IDs. Set uses params.values. Math uses field, op and by. Text uses {{field}} placeholders. Approval pauses the run until you decide.')));
 }
 function runs(v){
