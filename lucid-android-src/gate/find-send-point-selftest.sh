@@ -42,6 +42,19 @@ want_found "the typed 411 frame finds the send control" "$F/composer-typed-411.p
 # 3. And at 360, which the run also drove.
 want_found "the typed 360 frame finds the send control" "$F/composer-typed-360.png" 692 796 1.0 331 12
 # 4. An empty composer puts the send button at 0x0 and lights the voice button instead: refuse, do not guess.
+# 2b. THE BOX, NOT THE CENTRE PIXEL. The send button's middle is its white arrow glyph, so a single-pixel
+#     reading at the centre is white on a control that is drawn correctly (run 51587992425, 2026-12-24).
+box_case() { # <label> <want rc> <want text> <frame> <l> <t> <r> <b>
+  local label=$1 w=$2 text=$3 out rc
+  shift 3
+  out=$("$FIND" --in-box "$@" 2>&1); rc=$?
+  N=$((N+1))
+  if [ "$rc" != "$w" ] || ! printf '%s' "$out" | grep -qF "$text"; then
+    echo "FAIL $label (exit $rc, wanted $w, said: $out)"; BAD=$((BAD+1))
+  else echo "ok   $label ($out)"; fi
+}
+box_case "the send button box is lit even though its centre is the glyph" 0 "LIT" "$F/composer-typed-411.png" 960 1650 1030 1720
+box_case "a box of page background is not a lit control" 1 "DARK" "$F/composer-typed-411.png" 400 1650 470 1720
 want_exit "an empty composer is refused rather than tapped" 4 \
   "$F/composer-empty-411.png" 1467 1916 2.625 "cannot say which is the send button"
 # 5. A band above the composer holds no control: nothing found, said in words, not a silent tap at a guess.

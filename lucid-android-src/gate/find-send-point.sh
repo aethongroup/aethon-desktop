@@ -23,7 +23,7 @@ FRAME=${1:?usage: find-send-point.sh FRAME TOP BOTTOM [DPR]}
 # --at and --frame-mean carry their own arguments; the band's two are required only for a find.
 TOP=""; BOT=""
 case "$FRAME" in
-  --at|--frame-mean) ;;
+  --at|--frame-mean|--in-box) ;;
   *) TOP=${2:?top}; BOT=${3:?bottom} ;;
 esac
 DPR=${4:-2.628}
@@ -38,6 +38,39 @@ fi
 # The gate asks this about the point the PAGE gave for its own send control: the page cannot be wrong about
 # its geometry, and this says whether a lit control is drawn there or the screen holds background. The colour
 # rule lives here alone so the frame finder and this agree by construction rather than by two copies.
+# A WHOLE BOX, THE SAME ACCENT TEST. usage: find-send-point.sh --in-box FRAME LEFT TOP RIGHT BOTTOM
+#   prints "LIT <share>" or "DARK <share>"; exit 0 when at least 0.30 of the box is accent, 1 when not, 3 when
+#   it cannot look.
+# WHY A BOX AND NOT A POINT. Run 51587992425 (2026-12-24) sampled the exact centre of the send button the page
+# had named - device 262 1599, the button's own middle - and read rgb 255,255,255, because what sits in the
+# middle of that button is the WHITE arrow glyph. Three settled frames agreed, and the gate reported that the
+# page and the screen disagreed about a control that was drawn exactly where the page said. A control is its
+# box, not its centre pixel: the disc around the glyph is accent, and that is what this measures.
+if [ "${1:-}" = "--in-box" ]; then
+  _f=${2:?frame}; _l=${3:?left}; _t=${4:?top}; _r=${5:?right}; _b=${6:?bottom}
+  _w=$(( _r - _l )); _h=$(( _b - _t ))
+  if [ "$_w" -le 0 ] || [ "$_h" -le 0 ]; then echo "COULD-NOT-RUN: the box is ${_w}x${_h} px, so there is nothing to sample" >&2; exit 3; fi
+  [ -s "$_f" ] || { echo "COULD-NOT-RUN: the frame at $_f is missing or empty" >&2; exit 3; }
+  _sh=$("$MAGICK" "$_f" -crop "${_w}x${_h}+${_l}+${_t}" +repage -alpha off txt:- 2>/dev/null \
+    | awk '
+      function h2d(s,   i,c,v) { v=0; for (i=1; i<=length(s); i++) { c=index("0123456789abcdef", tolower(substr(s,i,1))); v=v*16+(c-1) } return v }
+      NR == 1 { next }
+      {
+        hex = $3
+        if (length(hex) == 13) { r = h2d(substr(hex,2,2)); g = h2d(substr(hex,6,2)); b = h2d(substr(hex,10,2)) }
+        else if (length(hex) == 7) { r = h2d(substr(hex,2,2)); g = h2d(substr(hex,4,2)); b = h2d(substr(hex,6,2)) }
+        else next
+        tot++
+        if (b - r > 60 && b - g > 40 && b > 140 && !(r > 230 && g > 230)) acc++
+      }
+      END { if (tot == 0) print "NONE"; else printf "%.2f\n", acc / tot }')
+  case "$_sh" in
+    ''|NONE) echo "COULD-NOT-RUN: the box at ${_l},${_t} could not be sampled in $_f" >&2; exit 3 ;;
+  esac
+  if awk -v s="$_sh" 'BEGIN{exit !(s >= 0.30)}'; then echo "LIT $_sh"; exit 0; fi
+  echo "DARK $_sh"; exit 1
+fi
+
 # THE WHOLE FRAME IN ONE NUMBER, so a frame that is a repaint can be named as one. usage: --frame-mean FRAME
 #   prints the mean channel value 0..1 (a blank white frame is near 1.0), or exits 3 naming what it could not read.
 if [ "${1:-}" = "--frame-mean" ]; then

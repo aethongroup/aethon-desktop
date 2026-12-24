@@ -742,12 +742,19 @@ EOF
   # reported that "the page and the screen disagree" about a control the page had placed exactly right (device
   # 262 1599, which is where the button is in the settled frame). So the frame is retaken up to three times, a
   # blank frame is named as blank rather than as a disagreement, and only a settled frame can refuse.
+  # THE WHOLE BOX THE PAGE GAVE, NOT ITS CENTRE PIXEL. The centre of this control is the white arrow glyph, so
+  # a single-pixel reading there is rgb 255,255,255 on a button that is drawn exactly where the page says
+  # (measured 2026-12-24, run 51587992425, three settled frames in a row). A control is its box: the disc
+  # around the glyph is accent and the share of the box that is accent is what says a lit control is drawn.
+  _bl=$(echo "$_box" | cut -d' ' -f1); _bt=$(echo "$_box" | cut -d' ' -f2)
+  _br=$(echo "$_box" | cut -d' ' -f3); _bb=$(echo "$_box" | cut -d' ' -f4)
   _lit=0; _at=""
   for _try in 1 2 3; do
     adb_t exec-out screencap -p > "$OUT/_send-point.png" 2>/dev/null
-    if _at=$("$(dirname "$0")/find-send-point.sh" --at "$OUT/_send-point.png" $(( _pt_x + ${OX:-0} )) $(( _pt_y + ${OY:-0} )) 2>"$OUT/_send-point.err"); then _lit=1; break; fi
+    if _at=$("$(dirname "$0")/find-send-point.sh" --in-box "$OUT/_send-point.png" \
+        $(( _bl + ${OX:-0} )) $(( _bt + ${OY:-0} )) $(( _br + ${OX:-0} )) $(( _bb + ${OY:-0} )) 2>"$OUT/_send-point.err"); then _lit=1; break; fi
     _mean=$("$(dirname "$0")/find-send-point.sh" --frame-mean "$OUT/_send-point.png" 2>/dev/null || true)
-    note "attempt ${_try}: the frame at the point the page named reads ${_at:-no reading}; the whole frame's mean is ${_mean:-unreadable}"
+    note "attempt ${_try}: the box the page named reads ${_at:-no reading} (accent share of the box); the whole frame's mean is ${_mean:-unreadable}"
     sleep 2
   done
   if [ "$_lit" != 1 ]; then
@@ -757,14 +764,14 @@ EOF
       *) _blank=$(awk -v m="${_mean:-0}" 'BEGIN{print (m > 0.90) ? "blank" : ""}') ;;
     esac
     if [ "$_blank" = blank ]; then
-      echo "COULD-NOT-RUN: three frames in a row were blank at the point the page named for its own send control (device ${xy}, whole-frame mean ${_mean}), so what is drawn there was not measured - a frame mid-repaint is not the app; nothing below is evidence about the build"
+      echo "COULD-NOT-RUN: three frames in a row were blank over the box the page named for its own send control (device ${xy}, whole-frame mean ${_mean}), so what is drawn there was not measured - a frame mid-repaint is not the app; nothing below is evidence about the build"
     else
-      echo "COULD-NOT-RUN: the point the page named for its own send control (device ${xy}) is not a lit control in three settled frames (${_at:-no reading}, whole-frame mean ${_mean:-unreadable}), so the page and the screen disagree about where the control is; nothing below is evidence about the build"
+      echo "COULD-NOT-RUN: the box the page named for its own send control (device ${xy}, box ${_box}) is not a lit control in three settled frames (${_at:-no reading} accent share, whole-frame mean ${_mean:-unreadable}), so the page and the screen disagree about where the control is; nothing below is evidence about the build"
     fi
     HARNESS=1
     return 1
   fi
-  note "the frame at the point the page named: ${_at}"
+  note "the box the page named is a lit control in the frame: ${_at} of its pixels are accent"
   # HOW MANY MESSAGES THE PAGE HOLDS BEFORE THE TAP, from the page's own count line.
   _count_before=$(adb_t logcat -d 2>/dev/null | grep -o 'probe=count msgs=[0-9]* last=[^ ]*.*' | tail -1 || true)
   _n_before=$(printf '%s' "$_count_before" | sed -n 's/.*msgs=\([0-9]*\).*/\1/p')
