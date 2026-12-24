@@ -43,8 +43,21 @@ set -euo pipefail
 # running cannot turn the bound into the failure. Prints the page count and returns 0, or returns 1 when no
 # Link header was served - which is a listing that will not say how long it is, not a listing of one page.
 one_release_page_cap() { # <repo>
-  local r=$1 out total
-  out=$(gh api -i "repos/$r/releases?per_page=1&page=1&_=$RANDOM$$" 2>/dev/null) || return 1
+  local r=$1 out total errf rc err
+  # ASSERTED HERE, NOT INHERITED FROM THE CALLER. Without this a gh that is not on PATH reads as "the
+  # listing named no last page", the bound falls back to a plain number, and nothing in the output says a
+  # measurement was never taken - which is the exact shape this function was written to remove. Absence of
+  # the tool is COULD-NOT-RUN (3) and stops the publish; a listing that answers badly is (1) and falls back.
+  command -v gh >/dev/null 2>&1 || { echo "COULD-NOT-RUN [one-release]: gh is not on PATH, so the number of pages in the releases listing was not read"; return 3; }
+  errf=$(mktemp) || { echo "COULD-NOT-RUN [one-release]: no temp file, so the number of pages in the releases listing was not read"; return 3; }
+  rc=0
+  out=$(gh api -i "repos/$r/releases?per_page=1&page=1&_=$RANDOM$$" 2>"$errf") || rc=$?
+  if [ "$rc" -ne 0 ]; then
+    err=$(tail -1 "$errf")
+    echo "one-release: the releases listing in $r did not answer the page-count read (${err:-no error text}), so the bound is a plain number and not the listing's own length"
+    rm -f "$errf"; return 1
+  fi
+  rm -f "$errf"
   # [^>]* after the page number: gh keeps the cache-buster query this call adds inside the URLs it hands
   # back in the header ("page=2002&_=7>; rel=\"last\""), so a pattern that expects ">" straight after the
   # number reads no page count at all and the bound falls back - which is the same silent miss in a
@@ -55,7 +68,7 @@ one_release_page_cap() { # <repo>
 }
 
 assert_one_release() { # <tag> <repo>
-  local t=$1 r=$2 d page f n_here cap served summary count rl_try rl_cap rl_wait page_err
+  local t=$1 r=$2 d page f n_here cap served summary count rl_try rl_cap rl_wait page_err prc
   # Asserted here as well as at the top of the script: this function is called from the self-test before
   # the script's own assertions have run, and a count read out of a tool nobody checked was there is a
   # measurement of nothing. Run 48725961895 caught exactly that in the first version of this function.
@@ -113,8 +126,14 @@ assert_one_release() { # <tag> <repo>
       [ "$n_here" -lt 100 ] && break
       page=$((page + 1))
       if [ "$cap" -eq 0 ]; then
-        if cap=$(one_release_page_cap "$r"); then
+        prc=0
+        cap=$(one_release_page_cap "$r") || prc=$?
+        if [ "$prc" -eq 0 ]; then
           echo "one-release: the listing in $r is longer than one page, so this reads to its end (up to $cap pages)"
+        elif [ "$prc" -eq 3 ]; then
+          # The function has already said what could not be run. A publish does not go ahead on a bound
+          # nobody read.
+          rm -rf "$d"; return 3
         else
           cap="${ONE_RELEASE_PAGES:-200}"
           echo "one-release: the listing in $r did not say how many pages it has, so this reads up to $cap pages"
@@ -497,6 +516,16 @@ STUB
     echo "PASS self-test: one-release-long-listing -> read 25 pages of a 2500-release listing and found the one release on the last of them"
   else
     bad=$((bad+1)); echo "SELF-TEST FAIL one-release-long-listing: exit $_rc, wanted 0 with the release found on page 25"; printf '%s\n' "$_out" | sed 's/^/    /'
+  fi
+  # THE TOOL ITSELF ABSENT, which is what the fleet's tool-absence lint refuses: a page count read out of a
+  # gh that was never checked to be there. Planted by running the function with no PATH at all.
+  _rc=0
+  _out=$(PATH=/nonexistent one_release_page_cap aethongroup/aethon-desktop 2>&1) || _rc=$?
+  n=$((n+1))
+  if [ "$_rc" = 3 ] && printf '%s' "$_out" | grep -qF "gh is not on PATH, so the number of pages"; then
+    echo "PASS self-test: one-release-no-gh -> a missing gh is COULD-NOT-RUN with the tool named, not a listing that named no page"
+  else
+    bad=$((bad+1)); echo "SELF-TEST FAIL one-release-no-gh: exit $_rc, wanted 3 naming gh"; printf '%s\n' "$_out" | sed 's/^/    /'
   fi
   # AND THE BOUND STILL FAILS LOUDLY when the listing grows past what it said it had: three pages announced,
   # pages that keep coming back full. A count of part of the listing must never pass as a count.
