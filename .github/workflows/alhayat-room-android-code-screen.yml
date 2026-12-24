@@ -230,6 +230,14 @@ jobs:
             # THE CODE SCREEN, AS HE SEES IT ON THE PHONE. The native CodeScreen opens the bundled page
             # at #/code inside the app's own chrome, so this is the screen itself and not a picture of a
             # mock-up: the drive taps the control by its own label and photographs whatever the app draws.
+            # THE CODE SCREEN IS INSIDE THE ROOM, NOT ON THE ROOMS LIST. Measured on run 51686501720: the
+            # rooms screen offers "Open the room", "Room lessons" and "Classroom" and no code control at
+            # all, so the frame came out as the rooms list. The code button is on the room screen, which is
+            # the screen "Open the room" opens.
+            python3 tools/android/tap-text.py "افتح الغرفة" || python3 tools/android/tap-text.py "Open the room" || echo "note: no open-the-room control on this screen"
+            sleep 6
+            ensure_app
+            adb exec-out screencap -p > frames/13a-room-screen.png
             python3 tools/android/tap-text.py "الكود" || python3 tools/android/tap-text.py "Code" || echo "note: neither the code label nor its English is on this screen"
             sleep 10
             ensure_app
