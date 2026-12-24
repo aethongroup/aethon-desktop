@@ -86,12 +86,6 @@
    "why": "the pipeline reads tee's status, not dpkg-deb's"
   },
   {
-   "file": ".github/workflows/cortex-web-deploy.yml",
-   "line": 205,
-   "text": "bash tools/release/deploy-cortex.sh 2>&1 | tee /tmp/cortex-deploy.txt",
-   "why": "the pipeline reads tee's status, not bash's"
-  },
-  {
    "file": ".github/workflows/desktop-release.yml",
    "line": 550,
    "text": "node \"$GITHUB_WORKSPACE/tools/release/check-packaged-requires.mjs\" \"$GITHUB_WORKSPACE/work/app/rb\" | tee /tmp/packaged-requires-linux.log",
@@ -108,18 +102,6 @@
    "line": 1458,
    "text": "node \"$GITHUB_WORKSPACE/tools/release/check-packaged-requires.mjs\" \"$GITHUB_WORKSPACE/work/app/rb\" | tee /tmp/packaged-requires-mac.log",
    "why": "the pipeline reads tee's status, not node's"
-  },
-  {
-   "file": ".github/workflows/eon-android-build.yml",
-   "line": 656,
-   "text": "\"$APKSIGNER\" verify --print-certs \"$APK\" | tee /tmp/certs.txt",
-   "why": "the pipeline reads tee's status, not \"$APKSIGNER\"'s"
-  },
-  {
-   "file": ".github/workflows/eon-android-build.yml",
-   "line": 665,
-   "text": "sha256sum \"$APK\" | tee /tmp/apk.sha256",
-   "why": "the pipeline reads tee's status, not sha256sum's"
   },
   {
    "file": ".github/workflows/ferry-android-release.yml",

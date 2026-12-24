@@ -264,15 +264,26 @@ jobs:
             echo "FAIL: CF_API_TOKEN is not readable in this run, so nothing was deployed and every step below would have graded the previous deployment as if it were this one."
             exit 1
           fi
+          # THE PIPELINE'S STATUS IS THE DEPLOY'S, NOT tee's. This step took the verdict from PIPESTATUS[0],
+          # which is right, but a pipeline under bash alone reports its last command, so tools/ci/lint-pipe-status.py
+          # reads this as a deploy that refuses while the step goes green - and one deleted PIPESTATUS line
+          # later, that is exactly what it would be. pipefail makes the pipeline carry the script's status as
+          # well, so the log still streams as it is written and there are two things that agree instead of one
+          # that can be edited away.
+          set -o pipefail
           set +e
           bash tools/release/deploy-cortex.sh 2>&1 | tee /tmp/cortex-deploy.txt
           RB=${PIPESTATUS[0]}
           set -e
           # 0, 1 or 3 in and one conclusion out, decided in gate-exit.sh so the four deploy paths cannot
           # each invent their own reading of the same numbers. 3 means the deploy published and nothing on
-          # the account would answer as data: that is not a verdict on this deploy, so the step goes green
-          # with the gate's own sentence as a warning - and the two graders below are told to stand down,
-          # because they grade the alias and would blame this deploy for the account's outage.
+          # the account would answer as data. SINCE 2026-12-15 THAT FAILS THIS STEP: until then gate-exit.sh
+          # turned 3 green with a warning, and the branch was removed because a green that means "the
+          # instrument was blind" is the same disease as a check that grades its own inputs. The distinction
+          # from 1 is kept in the words and in the annotation, not in the colour: 1 is "the deploy was
+          # measured and is wrong", 3 is "it could not be measured". The two graders below are still told to
+          # stand down on a 3, through measured=false, because they grade the alias and would blame this
+          # deploy for the account's outage.
           bash tools/release/gate-exit.sh "the CORTEX deploy and its read-back" "$RB" /tmp/cortex-deploy.txt
           if [ "$RB" = "3" ]; then echo "measured=false" >> "$GITHUB_OUTPUT"; else echo "measured=true" >> "$GITHUB_OUTPUT"; fi
 
