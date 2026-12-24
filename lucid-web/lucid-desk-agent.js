@@ -135,15 +135,22 @@
   /* Poll the agent's own state until it says it is up, or the tries run out. It never invents an answer:
      when the last state still says not running, the request goes out anyway and the agent's own refusal is
      what the person sees. */
-  function waitUp(b, tries, every) {
-    var n = 0;
+  function waitUp(b, tries, every, trace) {
+    var n = 0, lastErr = null;
     function one() {
       if (!b.state) return Promise.resolve(true);
       return Promise.resolve(b.state()).then(function (st) {
+        if (trace) trace.state = st;
         if (up(st)) return true;
         if (++n >= tries) return false;
         return new Promise(function (r) { setTimeout(r, every); }).then(one);
-      }).catch(function () { return false; });
+      }).catch(function (e) {
+        /* A state() THAT THROWS IS NOT "THE AGENT IS DOWN": it is the bridge failing, and it is kept so the
+           refusal can say which. Returning false here without recording it is how four runs learned nothing. */
+        lastErr = String(e && e.message || e);
+        if (trace) trace.state = { threw: lastErr };
+        return false;
+      });
     }
     return one();
   }
@@ -165,6 +172,11 @@
       approve: s('approve'),
       deny: s('deny'),
       ask: function () {
+        /* WHAT THE SHELL ACTUALLY SAID, kept for the refusal. Four Windows runs ended on "the agent is not
+           running" and each one cost a build to learn nothing new: the page was throwing away the state,
+           the start answer and the request answer, so nobody could see which of the three was the one that
+           said no. The refusal now carries them, and the win row prints it. */
+        var trace = { state: null, start: null, up: null, request: null };
         /* THE AGENT HAS TO BE RUNNING BEFORE IT CAN BE ASKED. Measured 2026-12-24 on the win leg: the
            sentence routed correctly and the plan never came, because nothing had started the agent and
            the answer was "the agent is not running, so nothing was started". state() first, start() when
@@ -172,6 +184,7 @@
         return Promise.resolve()
           .then(function () { return b.state ? b.state() : { running: true }; })
           .then(function (st) {
+            trace.state = st;
             var up = !!(st && (st.running === true || st.started === true || st.connected === true));
             if (up || !b.start) return null;
             /* A start() THAT THROWS MUST NOT SKIP THE WAIT. Measured on run 51482377810 (1.10.146): the
@@ -179,16 +192,19 @@
                request one second later got a plan back with planId pl89622a49 - so the agent was coming up
                and the page had already given up. The chain's single catch turned a rejected start() into
                "not running" without ever polling. */
-            return Promise.resolve().then(function () { return b.start(); }).catch(function () { return null; });
+            return Promise.resolve().then(function () { return b.start(); })
+              .then(function (r) { trace.start = r; return r; })
+              .catch(function (e) { trace.start = { threw: String(e && e.message || e) }; return null; });
           })
           /* AND THEN WAIT FOR IT. start() returns as soon as the spawn is asked for, not when the pipe is
              connected, and the first request after it answered "The agent is not running, so nothing was
              started" on run 51476892295 even though start() had been called - the shell starts the agent on
              app ready (main.js:560) and the pipe takes a moment. Asking once is asking too early. */
-          .then(function () { return waitUp(b, 40, 500); })
-          .then(function () { return b.request('task', { text: String(text == null ? '' : text) }, 20000); })
+          .then(function () { return waitUp(b, 40, 500, trace); })
+          .then(function (u) { trace.up = u; return b.request('task', { text: String(text == null ? '' : text) }, 20000); })
           .then(function (plan) {
-            if (!plan || plan.ok !== true || !plan.planId) return { ok: false, text: s('notRunning'), raw: plan };
+            trace.request = plan;
+            if (!plan || plan.ok !== true || !plan.planId) return { ok: false, text: s('notRunning') + ' [' + JSON.stringify(trace).slice(0, 600) + ']', raw: plan };
             return { ok: true, planId: plan.planId, steps: plan.steps || c.steps, raw: plan };
           })
           .catch(function (e) { return { ok: false, text: s('notRunning'), error: String(e && e.message || e) }; });
