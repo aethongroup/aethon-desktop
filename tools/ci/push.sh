@@ -187,6 +187,46 @@ if [ "$MODE" = "wait" ] || { [ "$MODE" = "gate" ] && [ "$GATE_DETACH" = "1" ]; }
   done
 fi
 
+# START THE GATE IN ITS OWN SESSION AND WAIT FOR ITS VERDICT.
+# The re-gate after a rebase used to run in the caller's shell, so a lane whose command is limited to about two
+# minutes killed it at 214 seconds of gate time and read the corpse as a refusal - measured 2026-12-24, three
+# refusals on three different fixtures, each of which passed standalone. The gate's own ceiling is the only clock
+# that may decide this, so it runs detached here and this waits for the receipt.
+gate_detached_here() { # <tree>; 0 when a receipt exists for that tree, 1 otherwise
+  _gtree="$1"
+  [ -n "$_gtree" ] || return 1
+  mkdir -p "$GATE_LOG_DIR" || { echo "push.sh: COULD-NOT-RUN - no directory for the gate's log at $GATE_LOG_DIR"; return 1; }
+  _glog="$GATE_LOG_DIR/$_gtree.log"
+  _self=$(cd "$(dirname "$0")" && pwd)/$(basename "$0")
+  : > "$_glog"
+  GATE_FOREGROUND=1 setsid nohup bash -c 'GATE_FOREGROUND=1 bash "$0" gate; rc=$?; echo "GATE-ENDED rc=$rc"' \
+    "$_self" >>"$_glog" 2>&1 </dev/null &
+  echo "push.sh: the gate for tree $_gtree is running in its own session, so a caller killed at its command limit does not kill it; its output is $_glog"
+  _gwait=${GATE_WAIT_BUDGET:-900}
+  _gend=$(( $(date +%s) + _gwait ))
+  while : ; do
+    if [ -r "$RECEIPT_DIR/$_gtree.json" ]; then
+      echo "push.sh: the detached gate wrote its receipt for tree $_gtree"
+      return 0
+    fi
+    if [ -r "$RECEIPT_DIR/$_gtree.killed" ]; then
+      echo "push.sh: the detached gate for tree $_gtree was killed before it reached a verdict - not a refusal, and nothing was measured. Its note:"
+      sed 's/^/  /' "$RECEIPT_DIR/$_gtree.killed"
+      return 1
+    fi
+    if grep -q '^GATE-ENDED' "$_glog" 2>/dev/null; then
+      echo "push.sh: the detached gate for tree $_gtree ended without a receipt, so it did not pass. Its own words:"
+      tail -25 "$_glog" 2>/dev/null | sed 's/^/  /'
+      return 1
+    fi
+    if [ "$(date +%s)" -ge "$_gend" ]; then
+      echo "push.sh: COULD-NOT-RUN - the detached gate for tree $_gtree has not answered after ${_gwait}s, so nothing is decided and nothing is pushed. Its output so far is $_glog"
+      return 1
+    fi
+    sleep 2
+  done
+}
+
 # WHICH RULES MEASURE THE COMMIT, AND WHICH MEASURE THE WORLD AROUND IT. A rebase leaves the diff alone but moves
 # the base, and a rule that reads the base - a pin row, a drift check, "is this commit in the base's history" - was
 # measured against the old main. Re-using that result would be a green from another run wearing this run's name.
@@ -765,28 +805,17 @@ while : ; do
         esac
       fi
       if [ -z "$BYPASS_WHY" ] && [ "$_reproved" != "1" ]; then
-        echo "push.sh: re-running the gate on the rebased tree before trying again"
-        GATE_OUT2=$(mktemp)
-        if ! bash tools/ci/pre-push-consistency.sh --changed 2>&1 | tee "$GATE_OUT2"; then
-          if ! bash tools/ci/gate-baseline.sh --compare "$GATE_OUT2"; then
-            rm -f "$GATE_OUT2"
-            echo "push.sh: refused - the gate failed on the tree this rebase produced, on something this change broke. The commit is still on this clone's HEAD and the remote does not carry it."
-            exit 1
-          fi
+        echo "push.sh: re-running the gate on the rebased tree, in its own session, before trying again"
+        # THE CALLER'S SHELL IS NOT THE GATE'S CLOCK. This re-gate ran inline until 2026-12-24, so a lane whose
+        # command is limited to two minutes killed it at 214 seconds of gate time and the corpse was read as a
+        # refusal - three refusals that night, on three different fixtures, every one of them passing standalone.
+        # The gate is started detached and waited for, and its own ceiling is what decides.
+        if ! gate_detached_here "$_tree_now"; then
+          echo "push.sh: refused - the gate did not pass on the tree this rebase produced. The commit is still on this clone's HEAD and the remote does not carry it."
+          exit 1
         fi
-        # AND THE RECEIPT IS RE-EARNED FOR THE TREE THE REBASE PRODUCED, or the next rebase in this loop would
-        # have nothing to ask. A receipt that is not written here is a verdict the next attempt cannot reuse,
-        # and the loop would spend the whole gate again on the commit after this one.
-        _ran_now=$(gate_ran_rules "$GATE_OUT2")
-        rm -f "$GATE_OUT2"
         GATED_PATCH="$NOW_PATCH"
-        if [ "$MODE" = "push" ] && [ -n "$_tree_now" ] && command -v python3 >/dev/null 2>&1; then
-          python3 tools/ci/gate-receipt-reuse.py --write --receipt "$RECEIPT_DIR/$_tree_now.json" \
-            --tree "$_tree_now" --commit "$(git rev-parse HEAD)" \
-            --base "$(git rev-parse --verify -q "$UPSTREAM" 2>/dev/null || true)" \
-            --ran "$_ran_now" >/dev/null \
-            && _gated_receipt="$RECEIPT_DIR/$_tree_now.json"
-        fi
+        _gated_receipt="$RECEIPT_DIR/$_tree_now.json"
       fi
       # A wait that is not the same every time: three attempts a second apart all land inside the same burst
       # of fleet traffic and lose the same way.
