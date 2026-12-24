@@ -181,7 +181,16 @@ family_version() {
     # because this runs in a loop and a variable would be overwritten by the next tag.
     if ! json=$(timeout -k 10 45 gh api "repos/$repo/releases/tags/$t" 2>"$WHY"); then
       failed=$((failed+1))
-      printf '  could not read %s: %s\n' "$t" "$(tr '\n' ' ' < "$WHY" | cut -c1-160)" >&2
+      # A 404 HERE IS USUALLY A DRAFT, AND IT IS NAMED RATHER THAN NOISED ABOUT. A draft's tag has no ref, so
+      # releases/tags/<tag> answers 404 for a release that exists and was never published - lucid-desktop-v1.10.142
+      # is one, left as a record on 2026-12-23. The read still happens (it is how a published tag is resolved),
+      # and the line says which release could not be read and why that is expected, so a reader is not sent
+      # looking for a missing release that is sitting right there as a draft.
+      if grep -qi 'not found' "$WHY" 2>/dev/null; then
+        printf '  skipped %s: no such tag ref (a draft has none), so this release is not published and not counted\n' "$t" >&2
+      else
+        printf '  could not read %s: %s\n' "$t" "$(tr '\n' ' ' < "$WHY" | cut -c1-160)" >&2
+      fi
       continue
     fi
     ok=$(printf '%s' "$json" | jq -r --arg exts "$exts" '
@@ -240,6 +249,18 @@ check_all() {
           continue
         fi
         if [ -z "$v" ]; then
+          # A BLOCKED PLATFORM THAT HAS NEVER SHIPPED IS BLOCKED, NOT MISSING. Measured 2026-12-24 11:27Z:
+          # lucid-desktop declares mac and no published release has ever carried a mac asset, so this branch
+          # said MISSING and failed - while blocked-platforms.json has declared mac blocked since 2026-12-22
+          # with a reason. The blocked check below only ran for platforms that HAD a number to compare, so the
+          # one case where the block explains everything was the one case it never reached. A declaration with
+          # a reason is read as a decision here too, and the row still prints what is missing.
+          local bent
+          bent=$(blocked_entry "$plat")
+          if [ -n "$bent" ]; then
+            echo "BLOCKED: $f declares $plat and no published release carries a $plat asset; $plat is declared blocked since ${bent%%$'\t'*} - ${bent#*$'\t'}"
+            continue
+          fi
           echo "MISSING: $f declares $plat and no published release carries a $plat asset, so that platform has never shipped at any number"
           bad=1
           continue
