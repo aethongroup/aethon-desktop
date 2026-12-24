@@ -7808,6 +7808,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "جمع شاذ لازم يتحفظ: man → men, woman → women, child → children, person → people.",
     "en": "man → men, woman → women, child → children, person → people, foot → feet.",
+    "plain": "الجمع الشاذ مابياخدش s، وبيتحفظ بالاستماع والتكرار، زي child وchildren.",
     "kind": "rule",
     "topic": "الأساس: be والضمائر والأدوات",
     "lesson": "e2"
@@ -7815,6 +7816,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الأسماء اللامعدودة زي water, information, money مفيهاش جمع بـ s.",
     "en": "information (not informations), money, advice, furniture, homework.",
+    "plain": "الأسماء دي بتتعامل كأنها مفرد، فمابنقولش informations ولا moneys.",
     "kind": "rule",
     "topic": "الأساس: be والضمائر والأدوات",
     "lesson": "e2"
@@ -7822,6 +7824,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "this وthat للمفرد، وthese وthose للجمع. this/these قريبة، وthat/those بعيدة.",
     "en": "this book / these books · that car / those cars.",
+    "plain": "this وthese للمكان القريب أو الحاجة اللي في إيدك، وthat وthose للبعيد.",
     "kind": "rule",
     "topic": "الأساس: be والضمائر والأدوات",
     "lesson": "e2"
@@ -7829,6 +7832,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "مع this وthat الفعل بيفضل مفرد، ومع these وthose بيفضل جمع.",
     "en": "This is my bag. These are my books. That is his desk. Those are our files.",
+    "plain": "الفعل بيتطابق مع الاسم مش مع الكلمة اللي قبلها، فـ these books are صح.",
     "kind": "rule",
     "topic": "الأساس: be والضمائر والأدوات",
     "lesson": "e2"
@@ -7836,6 +7840,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "there is للمفرد وthere are للجمع، ومعناها \"فيه\" مش \"هنا\".",
     "en": "There is a computer in the room. There are ten students in the class.",
+    "plain": "there is بتقول إن فيه حاجة موجودة، ومش بتتكلم عن المكان اللي انت فيه.",
     "kind": "rule",
     "topic": "الأساس: be والضمائر والأدوات",
     "lesson": "e1"
@@ -7843,6 +7848,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "نفي there: there isn't / there aren't. والسؤال: Is there…? Are there…?",
     "en": "There isn't a printer here. Are there any chairs? — Yes, there are.",
+    "plain": "النفي والسؤال بيتبعوا نفس الفعل: is there / there isn't، are there / there aren't.",
     "kind": "rule",
     "topic": "الأساس: be والضمائر والأدوات",
     "lesson": "e1"
@@ -7850,6 +7856,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "have got وhave نفس المعنى في الحاضر: عندي / معايا.",
     "en": "I have a laptop. = I have got a laptop. She has a new phone.",
+    "plain": "have got أكتر شيوعاً في الكلام البريطاني، وhave في الأمريكي، والمعنى واحد.",
     "kind": "rule",
     "topic": "الأساس: be والضمائر والأدوات",
     "lesson": "e2"
@@ -7857,6 +7864,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "he/she/it بياخدوا has، وباقي الضمائر have.",
     "en": "He has a car. They have a car. I have a car.",
+    "plain": "لو نسيت، فكر إن has بتروح للضمير المفرد الغايب، وباقي الضمائر have.",
     "kind": "rule",
     "topic": "الأساس: be والضمائر والأدوات",
     "lesson": "e2"
@@ -7864,6 +7872,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الترتيب في الجملة الإنجليزية ثابت: فاعل + فعل + باقي الجملة. مش بنقدّم الفعل.",
     "en": "Ahmed writes the report every day. (not: Writes Ahmed the report.)",
+    "plain": "العربي بيقدم الفعل ساعات، والإنجليزي مابيعملش كده، فخلي الفاعل الأول دايماً.",
     "kind": "rule",
     "topic": "الأساس: be والضمائر والأدوات",
     "lesson": "e2"
@@ -7871,6 +7880,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الصفة بتيجي قبل الاسم ومش بتاخد جمع: a big room / big rooms.",
     "en": "a new computer / two new computers (not: news computers).",
+    "plain": "الصفة مابتاخدش s أبداً، والجمع بيبان على الاسم اللي بعدها.",
     "kind": "rule",
     "topic": "الأساس: be والضمائر والأدوات",
     "lesson": "e2"
@@ -7878,6 +7888,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لما يبقى في أكتر من صفة: الرأي قبل الحقيقة، والمقاس قبل اللون.",
     "en": "a nice big black bag.",
+    "plain": "رأيك (حلو، غالي) بييجي قبل الوصف الثابت (كبير، أحمر)، والحجم قبل اللون.",
     "kind": "rule",
     "topic": "الأساس: be والضمائر والأدوات",
     "lesson": "e2"
@@ -7885,6 +7896,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تسأل عن الاسم: What is your name? وعن الشغل: What do you do?",
     "en": "What is your name? — My name is Mona. What do you do? — I am a nurse.",
+    "plain": "سؤال الاسم بيرد عليه بـ My name is، وسؤال الشغل بيرد عليه بـ I am a + الوظيفة.",
     "kind": "rule",
     "topic": "الأساس: be والضمائر والأدوات",
     "lesson": "e1"
@@ -7892,6 +7904,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تسأل عن البلد: Where are you from? والإجابة: I am from + البلد.",
     "en": "Where are you from? — I'm from Egypt.",
+    "plain": "البلد بتتكتب بعد from، ومحتاج حرف جر في السؤال والإجابة.",
     "kind": "rule",
     "topic": "الأساس: be والضمائر والأدوات",
     "lesson": "e1"
@@ -7899,6 +7912,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "How old are you? بيتسأل عن السن، والإجابة: I am twenty years old.",
     "en": "How old are you? — I'm eighteen years old.",
+    "plain": "السن بيتقال بـ I am + الرقم + years old، ومش بنقول I have 20 years.",
     "kind": "rule",
     "topic": "الأساس: be والضمائر والأدوات",
     "lesson": "e1"
@@ -7906,6 +7920,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الاسم اللي بعد be أو بعد a بيبقى مفرد في الوظيفة: a teacher, an engineer.",
     "en": "She is a teacher. He is an engineer. They are teachers.",
+    "plain": "الوظيفة بتحتاج a أو an، لأنها اسم معدود مفرد، ومابنقولش I am engineer.",
     "kind": "rule",
     "topic": "الأساس: be والضمائر والأدوات",
     "lesson": "e1"
@@ -7913,6 +7928,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الوداع والتحية بجمل قصيرة ثابتة، مش ترجمة حرفية.",
     "en": "Good morning. / Good evening. / Nice to meet you. / See you tomorrow.",
+    "plain": "التحية والوداع عبارات جاهزة، فاستخدمها زي ما هي بدل ما تترجم من العربي.",
     "kind": "rule",
     "topic": "الأساس: be والضمائر والأدوات",
     "lesson": "e1"
@@ -7920,6 +7936,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "حوار تعارف كامل في أربع جمل: اسم، شغل، بلد، تحية ختام.",
     "en": "Hello, I'm Salma. I'm a student from Giza. Nice to meet you. — Nice to meet you too.",
+    "plain": "أربع جمل بس بتكفي للتعارف، وترتيبهم: اسم، شغل، بلد، تحية.",
     "kind": "example",
     "topic": "الأساس: be والضمائر والأدوات",
     "lesson": "e1"
@@ -7927,6 +7944,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الأرقام من 13 لـ 19 بتنتهي بـ teen، والعشرات بتنتهي بـ ty، والنطق مختلف: thirteen / thirty.",
     "en": "thirteen (13) · thirty (30) · fifteen (15) · fifty (50).",
+    "plain": "teen في الآخر معناها المراهق (13-19)، وty معناها العشرات، والنطق هو اللي بيفرق.",
     "kind": "rule",
     "topic": "الأساس: be والضمائر والأدوات",
     "lesson": "e2"
@@ -7934,6 +7952,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "التاريخ بالإنجليزي: الشهر الأول بعدين اليوم، وأيام الشهر بترتيب: the fifth of May.",
     "en": "5 May 2026 = the fifth of May, twenty twenty-six.",
+    "plain": "الإنجليزي بيقول الشهر الأول، والعربي بيقول اليوم الأول، فخد بالك وانت بترجم.",
     "kind": "rule",
     "topic": "الأساس: be والضمائر والأدوات",
     "lesson": "e4"
@@ -7941,6 +7960,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "السنة بتتقري جوزين جوزين: 1998 = nineteen ninety-eight.",
     "en": "2026 = twenty twenty-six · 1998 = nineteen ninety-eight.",
+    "plain": "السنة بتتقري رقمين رقمين، وده اللي بيخلي 1998 تبقى nineteen ninety-eight.",
     "kind": "rule",
     "topic": "الأساس: be والضمائر والأدوات",
     "lesson": "e4"
@@ -7948,6 +7968,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الساعة: past بعد النص، وto قبل النص. 3:15 = a quarter past three.",
     "en": "3:15 a quarter past three · 3:30 half past three · 3:45 a quarter to four.",
+    "plain": "past معناها عدّى من الساعة، وto معناها فاضل للساعة اللي جاية.",
     "kind": "rule",
     "topic": "الأساس: be والضمائر والأدوات",
     "lesson": "e4"
@@ -7955,6 +7976,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "a.m. من بعد نص الليل للضهر، وp.m. من الضهر لنص الليل.",
     "en": "The class starts at 9 a.m. and ends at 2 p.m.",
+    "plain": "a.m. الصبح، وp.m. بعد الضهر، والفرق بينهم بيفرق في المواعيد.",
     "kind": "rule",
     "topic": "الأساس: be والضمائر والأدوات",
     "lesson": "e4"
@@ -7962,6 +7984,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "at للساعة بالظبط، وon لليوم والتاريخ، وin للشهر والسنة والفترة.",
     "en": "at 7 o'clock · on Monday · on 5 May · in June · in 2026 · in the morning.",
+    "plain": "at للساعة، on لليوم، in للشهر والسنة، وده أشهر غلط في حروف الجر.",
     "kind": "rule",
     "topic": "الأساس: be والضمائر والأدوات",
     "lesson": "e4"
@@ -7969,6 +7992,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "استثناءات لازم تتحفظ: at night, at noon, at the weekend (بريطاني), on the weekend (أمريكي).",
     "en": "at night · at noon · on Friday morning.",
+    "plain": "العبارات دي ثابتة ومابتمشيش على القاعدة، فبتتحفظ زي ما هي.",
     "kind": "rule",
     "topic": "الأساس: be والضمائر والأدوات",
     "lesson": "e4"
@@ -7976,6 +8000,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "next وlast وthis قبل اليوم مش بياخدوا on.",
     "en": "next Monday · last week · this morning.",
+    "plain": "next Monday وlast Monday بيتستخدموا من غير on، لأنهم بيقولوا أي يوم بالظبط.",
     "kind": "rule",
     "topic": "الأساس: be والضمائر والأدوات",
     "lesson": "e4"
@@ -7983,6 +8008,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "كلمة please بتحوّل الأمر لطلب مؤدب، وبتيجي في الآخر أو الأول.",
     "en": "Open the window, please. / Please sit down.",
+    "plain": "كلمة please بتفرق في النبرة، ومكانها في الآخر أكتر شيوعاً في الكلام.",
     "kind": "rule",
     "topic": "الأساس: be والضمائر والأدوات",
     "lesson": "e1"
@@ -7990,6 +8016,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الطلب المؤدب بـ Could you…? أو Can you…? وبعده الفعل في المصدر.",
     "en": "Could you help me, please? Can you repeat that?",
+    "plain": "بعد could you الفعل بيرجع للمصدر، ومابنحطش ing ولا ماضي.",
     "kind": "rule",
     "topic": "الأساس: be والضمائر والأدوات",
     "lesson": "e1"
@@ -7997,6 +8024,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الرد على الطلب: Sure / Of course / No problem، والرفض المؤدب: Sorry, I can't.",
     "en": "Sure. / Of course. / Sorry, I can't right now.",
+    "plain": "الرفض المؤدب بيبدأ بـ Sorry، وبعدها سبب قصير، وده بيحفظ العلاقة.",
     "kind": "rule",
     "topic": "الأساس: be والضمائر والأدوات",
     "lesson": "e1"
@@ -8004,6 +8032,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الضمير after preposition بيبقى مفعول: with me, for him, to her.",
     "en": "This is for me. Come with us. I spoke to her.",
+    "plain": "بعد حرف الجر بنستخدم ضمير المفعول، فـ with me صح وwith I غلط.",
     "kind": "rule",
     "topic": "الأساس: be والضمائر والأدوات",
     "lesson": "e2"
@@ -8011,6 +8040,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "ضمائر المفعول: me, you, him, her, it, us, them.",
     "en": "me, you, him, her, it, us, them.",
+    "plain": "ضمائر المفعول بتيجي بعد الفعل أو حرف الجر، ومش بتيجي فاعل.",
     "kind": "def",
     "topic": "الأساس: be والضمائر والأدوات",
     "lesson": "e2"
@@ -8018,6 +8048,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الاسم اللي بعد من/في/على في الإنجليزي بياخد حرف جر، والحرف بيتحدد بالكلمة مش بالعربي.",
     "en": "listen to music · wait for the bus · depend on the price.",
+    "plain": "حرف الجر بيتحدد بالكلمة الإنجليزية نفسها، فمش بنترجمه من العربي.",
     "kind": "rule",
     "topic": "الأساس: be والضمائر والأدوات",
     "lesson": "e2"
@@ -8025,6 +8056,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "في السؤال غير المباشر الترتيب بيفضل فاعل + فعل، مش سؤال.",
     "en": "Do you know where the office is? (not: where is the office).",
+    "plain": "في السؤال غير المباشر مابنقدّمش الفعل المساعد، والترتيب بيفضل عادي.",
     "kind": "rule",
     "topic": "الأساس: be والضمائر والأدوات",
     "lesson": "e2"
@@ -8032,6 +8064,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الروتين اليومي بيتكتب بالمضارع البسيط مع كلمات زي every day وusually.",
     "en": "I get up at seven, I have breakfast, and I go to the centre every day.",
+    "plain": "الروتين بيتكتب بالمضارع البسيط، لأن الفعل بيتكرر مش بيحصل دلوقتي.",
     "kind": "example",
     "topic": "الأساس: be والضمائر والأدوات",
     "lesson": "e3"
@@ -8039,6 +8072,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الاسم اللي بعده رقم مش بيتجمع: a five-year plan، لكن five years.",
     "en": "a ten-minute break · a twenty-year-old student.",
+    "plain": "لو الرقم جزء من وصف قبل الاسم، خليه مفرد وبشرطات: a five-year plan.",
     "kind": "rule",
     "topic": "الأساس: be والضمائر والأدوات",
     "lesson": "e1"
@@ -8046,6 +8080,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تنادي حد بإسمه في الأول: Ahmed, come here. والفاصلة بتفصل النداء.",
     "en": "Mona, this is my teacher.",
+    "plain": "النداء بيفصل بفاصلة، والاسم في الأول، وده بيمنع اللبس في القراءة.",
     "kind": "rule",
     "topic": "الأساس: be والضمائر والأدوات",
     "lesson": "e1"
@@ -8053,6 +8088,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "both / all / every: both للاتنين، all للجمع كله، every للمفرد.",
     "en": "Both students passed. All the students passed. Every student has a book.",
+    "plain": "both للاتنين بس، all لأكتر من اتنين، every بياخد فعل مفرد.",
     "kind": "rule",
     "topic": "الأساس: be والضمائر والأدوات",
     "lesson": "e2"
@@ -8062,6 +8098,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "المضارع البسيط: الفعل بيبقى في المصدر مع I/you/we/they، وبياخد s مع he/she/it.",
     "en": "I work. You work. He works. She works. It works. We work. They work.",
+    "plain": "القاعدة بتبدأ من الفاعل: هو أو هي أو it بياخدوا s، والباقي مصدر.",
     "kind": "rule",
     "topic": "الأزمنة: من المضارع للمستقبل",
     "lesson": "e3"
@@ -8069,6 +8106,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الفعل اللي بينتهي بـ o أو ch أو sh أو ss أو x بياخد es مع he/she/it.",
     "en": "go → goes · watch → watches · finish → finishes · miss → misses · fix → fixes.",
+    "plain": "الأفعال دي بتاخد es عشان النطق، وإلا الكلمة تبقى صعبة في الكلام.",
     "kind": "rule",
     "topic": "الأزمنة: من المضارع للمستقبل",
     "lesson": "e3"
@@ -8076,6 +8114,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "ساكن + y بيتحول ies مع he/she/it، ومتحرك + y بيفضل زي ما هو.",
     "en": "study → studies · carry → carries / play → plays · buy → buys.",
+    "plain": "القاعدة بتخص الحروف الساكنة بس، والحرف المتحرك + y بيفضل زي ما هو.",
     "kind": "rule",
     "topic": "الأزمنة: من المضارع للمستقبل",
     "lesson": "e3"
@@ -8083,6 +8122,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "have مع he/she/it بتبقى has، وdo بتبقى does، وgo بتبقى goes.",
     "en": "She has a car. He does his homework. She goes to work at eight.",
+    "plain": "التلاتة دول أفعال شاذة في المضارع، فبيتغير شكلهم مع he/she/it بس.",
     "kind": "rule",
     "topic": "الأزمنة: من المضارع للمستقبل",
     "lesson": "e3"
@@ -8090,6 +8130,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "النفي في المضارع البسيط: don't / doesn't + الفعل في المصدر (من غير s).",
     "en": "I don't work on Friday. He doesn't work on Friday. (not: doesn't works)",
+    "plain": "بعد doesn't الفعل بيرجع للمصدر، والـ s بتتشال، وده أشهر غلط.",
     "kind": "rule",
     "topic": "الأزمنة: من المضارع للمستقبل",
     "lesson": "e3"
@@ -8097,6 +8138,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "السؤال في المضارع البسيط: Do / Does + الفاعل + المصدر.",
     "en": "Do you speak English? Does she live in Cairo?",
+    "plain": "الفعل المساعد هو اللي بيشيل الزمن، والفعل الأصلي بيفضل مصدر.",
     "kind": "rule",
     "topic": "الأزمنة: من المضارع للمستقبل",
     "lesson": "e3"
@@ -8104,6 +8146,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الإجابة القصيرة: Yes, I do. / No, she doesn't. بنرد بالفعل المساعد مش بالفعل الأصلي.",
     "en": "Do you work here? — Yes, I do. Does he drive? — No, he doesn't.",
+    "plain": "الإجابة القصيرة بترد بالفعل المساعد، فمابنقولش Yes, I play.",
     "kind": "rule",
     "topic": "الأزمنة: من المضارع للمستقبل",
     "lesson": "e3"
@@ -8111,6 +8154,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "المضارع البسيط للعادة والروتين والحقيقة، مش للحاجة اللي بتحصل دلوقتي.",
     "en": "I drink tea every morning. The centre opens at nine. Water boils at 100°C.",
+    "plain": "لو الحاجة بتحصل وانت بتتكلم، المضارع المستمر هو الصح مش البسيط.",
     "kind": "rule",
     "topic": "الأزمنة: من المضارع للمستقبل",
     "lesson": "e3"
@@ -8118,6 +8162,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "كلمات بتدل على المضارع البسيط: every day, usually, always, sometimes, never, on Mondays.",
     "en": "She usually finishes at four. We never work on Saturday.",
+    "plain": "الكلمات دي علامات على العادة، فلو موجودة يبقى المضارع البسيط.",
     "kind": "rule",
     "topic": "الأزمنة: من المضارع للمستقبل",
     "lesson": "e3"
@@ -8125,6 +8170,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "ظرف التكرار بييجي قبل الفعل الأساسي وبعد فعل be.",
     "en": "He always comes early. He is always early.",
+    "plain": "الظرف بييجي قبل الفعل الأساسي، لكن بعد فعل be، والترتيب ده ثابت.",
     "kind": "rule",
     "topic": "الأزمنة: من المضارع للمستقبل",
     "lesson": "e3"
@@ -8132,6 +8178,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "ترتيب التكرار من الأكتر للأقل: always, usually, often, sometimes, rarely, never.",
     "en": "always → usually → often → sometimes → rarely → never.",
+    "plain": "الترتيب ده بيساعدك تعرف نسبة التكرار، فمش كلهم نفس الحاجة.",
     "kind": "rule",
     "topic": "الأزمنة: من المضارع للمستقبل",
     "lesson": "e3"
@@ -8139,6 +8186,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "المضارع المستمر: am/is/are + الفعل + ing، للحاجة اللي بتحصل دلوقتي.",
     "en": "I am working now. She is studying. They are waiting outside.",
+    "plain": "المستمر بيتكون من فعل مساعد + ing، والفعل المساعد هو اللي بيتصرف.",
     "kind": "rule",
     "topic": "الأزمنة: من المضارع للمستقبل",
     "lesson": "e3"
@@ -8146,6 +8194,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "قواعد إضافة ing: run → running (نضاعف الساكن)، make → making (نشيل e)، lie → lying.",
     "en": "stop → stopping · write → writing · sit → sitting · die → dying.",
+    "plain": "قواعد الـ ing بتتعلق بالحروف الأخيرة، والغلط فيها بيبان في الكتابة.",
     "kind": "rule",
     "topic": "الأزمنة: من المضارع للمستقبل",
     "lesson": "e3"
@@ -8153,6 +8202,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "نفي المضارع المستمر: am/is/are + not + ing، والسؤال بيتقدّم be على الفاعل.",
     "en": "He isn't working today. Are you listening? — Yes, I am.",
+    "plain": "النفي بيحط not بعد الفعل المساعد، والسؤال بيقدمه على الفاعل.",
     "kind": "rule",
     "topic": "الأزمنة: من المضارع للمستقبل",
     "lesson": "e3"
@@ -8160,6 +8210,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "أفعال الحالة مش بتاخد ing: know, like, want, need, understand, believe, have (ملكية).",
     "en": "I know the answer. (not: I am knowing) · She wants a coffee. (not: is wanting)",
+    "plain": "أفعال الحالة بتوصف شعور أو ملكية، فمابتحصلش في لحظة، فمابتاخدش ing.",
     "kind": "rule",
     "topic": "الأزمنة: من المضارع للمستقبل",
     "lesson": "e3"
@@ -8167,6 +8218,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "كلمات بتدل على المضارع المستمر: now, right now, at the moment, today, this week.",
     "en": "At the moment I am learning Access. This week we are reviewing.",
+    "plain": "الكلمات دي بتقول إن الحاجة بتحصل دلوقتي، وده اللي بيفرق عن العادة.",
     "kind": "rule",
     "topic": "الأزمنة: من المضارع للمستقبل",
     "lesson": "e3"
@@ -8174,6 +8226,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الفرق: المضارع البسيط للعادة، والمستمر للحاجة المؤقتة أو اللي بتحصل الآن.",
     "en": "I work in a centre. / I am working in Cairo this month.",
+    "plain": "لو الحاجة مؤقتة أو شغالة دلوقتي، استخدم المستمر، ولو عادة استخدم البسيط.",
     "kind": "rule",
     "topic": "الأزمنة: من المضارع للمستقبل",
     "lesson": "e3"
@@ -8181,6 +8234,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الفعل be نفسه مش بياخد ing في المضارع المستمر العادي.",
     "en": "She is tired now. (not: She is being tired)",
+    "plain": "فعل be نفسه هو الفعل المساعد، فمابيتكررش مع ing.",
     "kind": "rule",
     "topic": "الأزمنة: من المضارع للمستقبل",
     "lesson": "e3"
@@ -8188,6 +8242,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الماضي البسيط المنتظم: الفعل + ed، وبيبقى واحد لكل الضمائر.",
     "en": "work → worked · play → played · watch → watched · visit → visited.",
+    "plain": "الماضي المنتظم أسهل، لأن الفعل واحد مع كل الضمائر ومش بيتصرف.",
     "kind": "rule",
     "topic": "الأزمنة: من المضارع للمستقبل",
     "lesson": "e9"
@@ -8195,6 +8250,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "قواعد ed: ساكن قصير بعد متحرك قصير بنضاعف الحرف (stop → stopped)، والحرف الساكن + y بيتحول ied.",
     "en": "stop → stopped · plan → planned / study → studied · carry → carried.",
+    "plain": "المضاعفة بتحصل لما الكلمة قصيرة، والحرف الساكن + y بيتحول ied.",
     "kind": "rule",
     "topic": "الأزمنة: من المضارع للمستقبل",
     "lesson": "e9"
@@ -8202,6 +8258,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "نطق ed تلات صور: /t/ بعد الصوت الساكن، /d/ بعد المتحرك، /ɪd/ بعد t أو d.",
     "en": "worked /t/ · played /d/ · wanted /ɪd/.",
+    "plain": "نطق ed بيتحدد بالصوت اللي قبلها، وده اللي بيفرق في الكلام.",
     "kind": "rule",
     "topic": "الأزمنة: من المضارع للمستقبل",
     "lesson": "e9"
@@ -8209,6 +8266,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "أفعال شاذة لازم تتحفظ بالماضي: go → went, have → had, do → did, make → made, take → took.",
     "en": "go → went · have → had · do → did · make → made · take → took.",
+    "plain": "الأفعال دي أكتر الأفعال استخداماً، فبتتحفظ من الأول بالماضي.",
     "kind": "rule",
     "topic": "الأزمنة: من المضارع للمستقبل",
     "lesson": "e9"
@@ -8216,6 +8274,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "أفعال شاذة تانية: see → saw, come → came, get → got, say → said, buy → bought, think → thought.",
     "en": "see → saw · come → came · get → got · say → said · buy → bought · think → thought.",
+    "plain": "المجموعة دي بتتكرر في الكلام اليومي، فحفظها بيحل نص المشكلة.",
     "kind": "rule",
     "topic": "الأزمنة: من المضارع للمستقبل",
     "lesson": "e9"
@@ -8223,6 +8282,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "وأيضًا: write → wrote, eat → ate, drink → drank, speak → spoke, give → gave, find → found, tell → told, know → knew.",
     "en": "write → wrote · eat → ate · drink → drank · speak → spoke · give → gave · find → found · tell → told · know → knew.",
+    "plain": "لما تحفظ فعل شاذ، احفظه بتصريفاته التلاتة مرة واحدة.",
     "kind": "rule",
     "topic": "الأزمنة: من المضارع للمستقبل",
     "lesson": "e9"
@@ -8230,6 +8290,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "put وread وcut مابيتغيروش في الكتابة، لكن read نطقها بتتغير لـ /red/.",
     "en": "I put it here yesterday. I read the email this morning. (read = /red/)",
+    "plain": "التلاتة دول شكلهم زي ما هو، لكن النطق بيتغير، فخد بالك وانت بتقرا.",
     "kind": "rule",
     "topic": "الأزمنة: من المضارع للمستقبل",
     "lesson": "e9"
@@ -8237,6 +8298,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "نفي الماضي: didn't + الفعل في المصدر، والفعل مابيرجعش ماضي تاني.",
     "en": "I didn't go yesterday. (not: didn't went) She didn't call me.",
+    "plain": "بعد didn't الفعل بيرجع مصدر، لأن الزمن اتحمل بالفعل المساعد.",
     "kind": "rule",
     "topic": "الأزمنة: من المضارع للمستقبل",
     "lesson": "e9"
@@ -8244,6 +8306,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "سؤال الماضي: Did + الفاعل + المصدر، والإجابة القصيرة بـ did / didn't.",
     "en": "Did you finish the report? — Yes, I did. / No, I didn't.",
+    "plain": "السؤال بيبدأ بالفعل المساعد، والفعل الأصلي بيفضل مصدر.",
     "kind": "rule",
     "topic": "الأزمنة: من المضارع للمستقبل",
     "lesson": "e9"
@@ -8251,6 +8314,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "فعل be في الماضي: was مع I/he/she/it، وwere مع you/we/they.",
     "en": "I was at home. They were at the centre. She was tired.",
+    "plain": "فعل be في الماضي بيتصرف، وده الفرق بينه وبين الأفعال العادية.",
     "kind": "rule",
     "topic": "الأزمنة: من المضارع للمستقبل",
     "lesson": "e9"
@@ -8258,6 +8322,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "نفي was/were بـ wasn't وweren't، والسؤال بتقديم was/were.",
     "en": "He wasn't in the office. Were you at the meeting? — Yes, I was.",
+    "plain": "wasn't وweren't هما النفي، والسؤال بيتقدم فيه الفعل على الفاعل.",
     "kind": "rule",
     "topic": "الأزمنة: من المضارع للمستقبل",
     "lesson": "e9"
@@ -8265,6 +8330,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "كلمات بتدل على الماضي البسيط: yesterday, last week, two days ago, in 2020, on Monday.",
     "en": "I finished the course last month. She called two hours ago.",
+    "plain": "الكلمات دي بتقول إن الحدث انتهى في وقت ماضي، فالماضي البسيط هو الصح.",
     "kind": "rule",
     "topic": "الأزمنة: من المضارع للمستقبل",
     "lesson": "e9"
@@ -8272,6 +8338,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "ago بتيجي بعد الفترة، وlast قبلها.",
     "en": "three days ago · last year · two weeks ago · last Monday.",
+    "plain": "ago بعد الفترة، وlast قبلها، والترتيب بيفرق في المعنى.",
     "kind": "rule",
     "topic": "الأزمنة: من المضارع للمستقبل",
     "lesson": "e9"
@@ -8279,6 +8346,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الماضي المستمر: was/were + ing، لحاجة كانت شغالة في وقت معين في الماضي.",
     "en": "At eight o'clock I was driving to work. They were studying all evening.",
+    "plain": "المستمر في الماضي بيرسم حاجة كانت شغالة، ومش بيقول إنها خلصت.",
     "kind": "rule",
     "topic": "الأزمنة: من المضارع للمستقبل",
     "lesson": "e9"
@@ -8286,6 +8354,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لما حاجة قطعَت حاجة: المقطع في الماضي البسيط، والخلفية في الماضي المستمر، مع when أو while.",
     "en": "I was cooking when the phone rang. While I was driving, it started to rain.",
+    "plain": "المقطع بيبقى ماضي بسيط والخلفية مستمرة، والكلمة when هي اللي بتربط.",
     "kind": "rule",
     "topic": "الأزمنة: من المضارع للمستقبل",
     "lesson": "e9"
@@ -8293,6 +8362,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "while بتجيي قبل الماضي المستمر عادة، وwhen قبل الماضي البسيط.",
     "en": "While I was waiting, I read the manual. When he arrived, we started.",
+    "plain": "while مع الحدث الطويل، وwhen مع القصير، وده بيسهل الحكاية.",
     "kind": "rule",
     "topic": "الأزمنة: من المضارع للمستقبل",
     "lesson": "e9"
@@ -8300,6 +8370,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الماضي البسيط بيسرد الأحداث بالترتيب، والمستمر بيرسم الخلفية.",
     "en": "I got home, I opened the door, and I saw the letter. It was raining and the street was empty.",
+    "plain": "البسيط بيمشي الأحداث واحد ورا التاني، والمستمر بيوصف الجو.",
     "kind": "rule",
     "topic": "الأزمنة: من المضارع للمستقبل",
     "lesson": "e9"
@@ -8307,6 +8378,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الحكاية أو التقرير بيفضل ماضي بسيط من أوله لآخره، مابنخلطش مع المضارع.",
     "en": "Yesterday I went to the centre, I met the manager, and we talked about the new class.",
+    "plain": "الحكاية مابتتنقلش للمضارع في النص، وإلا القارئ يتلخبط في الزمن.",
     "kind": "rule",
     "topic": "الأزمنة: من المضارع للمستقبل",
     "lesson": "e9"
@@ -8314,6 +8386,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "المضارع التام: have/has + التصريف التالت، وبيربط الماضي بالحاضر.",
     "en": "I have finished the report. She has left the office.",
+    "plain": "التام بيربط اللي حصل باللي موجود دلوقتي، ومش بيقول امتى بالظبط.",
     "kind": "rule",
     "topic": "الأزمنة: من المضارع للمستقبل",
     "lesson": "e9"
@@ -8321,6 +8394,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "التصريف التالت المنتظم زي ed، والشاذ بيتحفظ: go → gone, see → seen, do → done, write → written.",
     "en": "go → gone · see → seen · do → done · write → written · eat → eaten · take → taken.",
+    "plain": "التصريف التالت هو اللي بيدخل في التام، والشاذ بيتحفظ.",
     "kind": "rule",
     "topic": "الأزمنة: من المضارع للمستقبل",
     "lesson": "e9"
@@ -8328,6 +8402,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "نفي المضارع التام: haven't / hasn't + التصريف التالت.",
     "en": "I haven't finished yet. He hasn't called me.",
+    "plain": "النفي بيحط not بعد have/has، والفعل بيفضل في التصريف التالت.",
     "kind": "rule",
     "topic": "الأزمنة: من المضارع للمستقبل",
     "lesson": "e9"
@@ -8335,6 +8410,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "السؤال بـ Have/Has + الفاعل + التصريف التالت.",
     "en": "Have you seen the new form? Has she sent the file?",
+    "plain": "السؤال بيتقدم فيه have/has، والفعل بيفضل في التصريف التالت.",
     "kind": "rule",
     "topic": "الأزمنة: من المضارع للمستقبل",
     "lesson": "e9"
@@ -8342,6 +8418,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "للتجربة في العمر: ever في السؤال وnever في النفي، من غير تحديد وقت.",
     "en": "Have you ever used Access? — No, I have never used it.",
+    "plain": "ever في السؤال وnever في النفي، والحاجة من غير وقت محدد.",
     "kind": "rule",
     "topic": "الأزمنة: من المضارع للمستقبل",
     "lesson": "e9"
@@ -8349,6 +8426,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "just وalready في الإيجابي، وyet في النفي والسؤال.",
     "en": "I have just sent it. She has already left. I haven't finished yet. Have you eaten yet?",
+    "plain": "just وalready في الإيجابي، وyet في النفي والسؤال في الآخر.",
     "kind": "rule",
     "topic": "الأزمنة: من المضارع للمستقبل",
     "lesson": "e9"
@@ -8356,6 +8434,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "for للمدة (for three years) وsince لنقطة البداية (since 2020).",
     "en": "I have worked here for two years. I have lived in Cairo since 2020.",
+    "plain": "for بتعد المدة، وsince بتقول نقطة البداية، والغلط فيهم بيفرق في المعنى.",
     "kind": "rule",
     "topic": "الأزمنة: من المضارع للمستقبل",
     "lesson": "e9"
@@ -8363,6 +8442,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "المضارع التام مابنستخدمهوش مع وقت ماضي محدد.",
     "en": "I have seen him yesterday ✗ → I saw him yesterday ✓",
+    "plain": "لو ذكرت وقت ماضي محدد، استخدم الماضي البسيط مش التام.",
     "kind": "rule",
     "topic": "الأزمنة: من المضارع للمستقبل",
     "lesson": "e9"
@@ -8370,6 +8450,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الفرق: past simple لحدث منتهي بوقته، present perfect لنتيجة لسه مؤثرة أو تجربة.",
     "en": "I sent the email at nine. / I have sent the email (so it is done now).",
+    "plain": "لو الوقت انتهى ومش مؤثر، ماضي بسيط، ولو النتيجة لسه، تام.",
     "kind": "rule",
     "topic": "الأزمنة: من المضارع للمستقبل",
     "lesson": "e9"
@@ -8377,6 +8458,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "will + المصدر لكل الضمائر، للقرار اللحظي والوعد والتوقع.",
     "en": "I will call you tonight. Don't worry, I will help you.",
+    "plain": "will بتيجي مع كل الضمائر، والفعل بعدها مصدر من غير to.",
     "kind": "rule",
     "topic": "الأزمنة: من المضارع للمستقبل",
     "lesson": "e10"
@@ -8384,6 +8466,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "نفي will: won't، والسؤال بتقديم will.",
     "en": "He won't come today. Will you be at the centre tomorrow?",
+    "plain": "النفي بـ won't، والسؤال بتقديم will على الفاعل.",
     "kind": "rule",
     "topic": "الأزمنة: من المضارع للمستقبل",
     "lesson": "e10"
@@ -8391,6 +8474,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "going to + المصدر للخطة اللي اتقررت قبل الكلام، وللدليل الواضح.",
     "en": "I am going to study Access next month. Look at those clouds — it is going to rain.",
+    "plain": "going to بتقول إن الخطة موجودة قبل الكلام، أو فيه دليل واضح.",
     "kind": "rule",
     "topic": "الأزمنة: من المضارع للمستقبل",
     "lesson": "e10"
@@ -8398,6 +8482,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الفرق: will للقرار في نفس اللحظة، وgoing to لخطة موجودة.",
     "en": "The phone is ringing — I will answer it. / I am going to visit my family on Friday.",
+    "plain": "لو القرار في نفس اللحظة، will، ولو الخطة قديمة، going to.",
     "kind": "rule",
     "topic": "الأزمنة: من المضارع للمستقبل",
     "lesson": "e10"
@@ -8405,6 +8490,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "المضارع المستمر بيستخدم للموعد المتفق عليه في المستقبل.",
     "en": "I am meeting the manager at ten tomorrow.",
+    "plain": "المضارع المستمر بيستخدم لموعد متفق عليه، زي I am meeting him tomorrow.",
     "kind": "rule",
     "topic": "الأزمنة: من المضارع للمستقبل",
     "lesson": "e10"
@@ -8412,6 +8498,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "بعد when وif في المستقبل بنستخدم المضارع، مش will.",
     "en": "When I finish, I will call you. If it rains, we will stay at home.",
+    "plain": "بعد when وif بنستخدم المضارع، لأن will مابتجيش في الشرط.",
     "kind": "rule",
     "topic": "الأزمنة: من المضارع للمستقبل",
     "lesson": "e10"
@@ -8419,6 +8506,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "will وgoing to مابيتستخدموش مع بعض في نفس الجملة.",
     "en": "I will go tomorrow. (not: I will going)",
+    "plain": "الجملة الواحدة بتحتاج صيغة مستقبل واحدة، والخلط بيلخبط المعنى.",
     "kind": "rule",
     "topic": "الأزمنة: من المضارع للمستقبل",
     "lesson": "e10"
@@ -8426,6 +8514,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "كلمات بتدل على المستقبل: tomorrow, next week, in two days, soon, tonight.",
     "en": "I will send it tomorrow. We are going to start next week.",
+    "plain": "الكلمات دي بتقول إن الحاجة لسه جاية، فالصيغة لازم تبقى مستقبل.",
     "kind": "rule",
     "topic": "الأزمنة: من المضارع للمستقبل",
     "lesson": "e10"
@@ -8433,6 +8522,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الأمر: الفعل في المصدر من غير فاعل، والنفي بـ Don't.",
     "en": "Open the file. Send the email. Don't close the window.",
+    "plain": "الأمر بيبدأ بالفعل، والنفي بـ Don't، ومفيش فاعل في الجملة.",
     "kind": "rule",
     "topic": "الأزمنة: من المضارع للمستقبل",
     "lesson": "e10"
@@ -8440,6 +8530,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الأمر المؤدب: Please + الأمر، أو Could you + المصدر.",
     "en": "Please wait a moment. Could you send it again?",
+    "plain": "please أو could you بيحوّلوا الأمر لطلب، والنبرة بتتغير.",
     "kind": "rule",
     "topic": "الأزمنة: من المضارع للمستقبل",
     "lesson": "e10"
@@ -8447,6 +8538,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "let's + المصدر للاقتراح الجماعي.",
     "en": "Let's start the meeting. Let's check the numbers together.",
+    "plain": "let's بتجمع المتكلم مع اللي بيكلمه، وبعدها الفعل مصدر.",
     "kind": "rule",
     "topic": "الأزمنة: من المضارع للمستقبل",
     "lesson": "e10"
@@ -8454,6 +8546,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الطلب من حد تاني: Ask him to come. Tell her to wait. والنفي: tell him not to wait.",
     "en": "Ask Ahmed to call me. Tell her not to send it yet.",
+    "plain": "الفعل بعد ask/tell بيبقى to + مصدر، والنفي بـ not to.",
     "kind": "rule",
     "topic": "الأزمنة: من المضارع للمستقبل",
     "lesson": "e10"
@@ -8461,6 +8554,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "المبني للمجهول البسيط: be + التصريف التالت، لما الفاعل مش مهم.",
     "en": "The report was written yesterday. The email is sent automatically.",
+    "plain": "المجهول بيستخدم لما الفاعل مش معروف أو مش مهم، والتركيز على الحاجة.",
     "kind": "rule",
     "topic": "الأزمنة: من المضارع للمستقبل",
     "lesson": "e10"
@@ -8468,6 +8562,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو عايز تقول مين عمل الحاجة في المجهول: by + الفاعل في الآخر.",
     "en": "The form was signed by the manager.",
+    "plain": "by + الفاعل في الآخر بيقول مين عمل الحاجة، ولو مش مهم بيتشال.",
     "kind": "rule",
     "topic": "الأزمنة: من المضارع للمستقبل",
     "lesson": "e10"
@@ -8475,6 +8570,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الكلام المنقول: بنرجع الفعل خطوة للماضي.",
     "en": "\"I am busy.\" → He said he was busy. \"I will call.\" → She said she would call.",
+    "plain": "في الكلام المنقول الفعل بيرجع خطوة، لأن الكلام اتقال قبل كده.",
     "kind": "rule",
     "topic": "الأزمنة: من المضارع للمستقبل",
     "lesson": "e10"
@@ -8482,6 +8578,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "في الكلام المنقول الضمائر بتتغير حسب اللي بيتكلم.",
     "en": "\"I sent you the file.\" → He said he had sent me the file.",
+    "plain": "الضمائر بتتغير حسب المتكلم، فـ I في الكلام الأصلي بتتحول he أو she.",
     "kind": "rule",
     "topic": "الأزمنة: من المضارع للمستقبل",
     "lesson": "e10"
@@ -8489,6 +8586,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "would like معناها عايز بأدب، وبعدها اسم أو to + مصدر.",
     "en": "I would like a coffee. I would like to book a room.",
+    "plain": "would like أأدب من want، وبعدها اسم أو to + مصدر.",
     "kind": "rule",
     "topic": "الأزمنة: من المضارع للمستقبل",
     "lesson": "e10"
@@ -8496,6 +8594,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الشرط الأول: If + مضارع، will + مصدر، لاحتمال حقيقي.",
     "en": "If you finish early, we will go together. If he calls, I will tell him.",
+    "plain": "الشرط الأول بيقول احتمال حقيقي، والصيغة: مضارع في الشرط وwill في الجواب.",
     "kind": "rule",
     "topic": "الأزمنة: من المضارع للمستقبل",
     "lesson": "e10"
@@ -8503,6 +8602,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الشرط الصفري: If + مضارع، مضارع، للحقيقة العامة.",
     "en": "If you press F5, the query runs.",
+    "plain": "الشرط الصفري للحقائق العامة، والزمن واحد في الطرفين.",
     "kind": "rule",
     "topic": "الأزمنة: من المضارع للمستقبل",
     "lesson": "e10"
@@ -8510,6 +8610,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "قبل ما تحكي حكاية، حدد الوقت من أول جملة، وبعدها كمّل بالماضي.",
     "en": "Last Thursday I went to the centre. I met the trainer and we started at nine.",
+    "plain": "الوقت في أول الحكاية بيثبت الزمن، وبعدها مفيش داعي تكرره كل جملة.",
     "kind": "rule",
     "topic": "الأزمنة: من المضارع للمستقبل",
     "lesson": "e9"
@@ -8517,6 +8618,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "still للحاجة اللي لسه مستمرة، وyet للنفي والسؤال.",
     "en": "He is still working. I haven't finished yet.",
+    "plain": "still في الإيجابي للحاجة المستمرة، وyet في النفي والسؤال.",
     "kind": "rule",
     "topic": "الأزمنة: من المضارع للمستقبل",
     "lesson": "e9"
@@ -8524,6 +8626,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "soon قريب، وlater بعدين، وin + فترة للمستقبل.",
     "en": "I will send it soon. I will call you later. I will be there in ten minutes.",
+    "plain": "soon قريب من غير رقم، وlater بعد حدث تاني، وin + فترة بتحدد المدة.",
     "kind": "rule",
     "topic": "الأزمنة: من المضارع للمستقبل",
     "lesson": "e10"
@@ -8531,6 +8634,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تسأل عن الخطط: What are you going to do…? وعن التوقع: What will happen…?",
     "en": "What are you going to do after the course? What will happen if we are late?",
+    "plain": "السؤال عن الخطة بـ going to، وعن التوقع بـ will، والفرق في النية.",
     "kind": "rule",
     "topic": "الأزمنة: من المضارع للمستقبل",
     "lesson": "e10"
@@ -8538,6 +8642,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الجملة الواحدة مابتحتويش على زمنين متضاربين: مضارع بسيط ومضارع مستمر مع بعض.",
     "en": "I study Access and I work at the centre. (not: I study and I am working at the centre.)",
+    "plain": "الزمنين المتضاربين بيعملوا جملة مش مفهومة، فاختار زمن واحد للجملة.",
     "kind": "rule",
     "topic": "الأزمنة: من المضارع للمستقبل",
     "lesson": "e3"
@@ -8545,6 +8650,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عشان تحكي عن خبر جديد: I have got good news، وبعدها التفاصيل في الماضي.",
     "en": "I have got good news — I passed the exam yesterday.",
+    "plain": "الخبر الجديد بيبدأ بالتام، والتفاصيل بعدها ماضي بسيط.",
     "kind": "rule",
     "topic": "الأزمنة: من المضارع للمستقبل",
     "lesson": "e9"
@@ -8552,6 +8658,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "every day وevery week مابياخدوش on.",
     "en": "I work every day. (not: on every day)",
+    "plain": "العبارات دي مابتاخدش on، لأنها بتقول التكرار مش اليوم بالظبط.",
     "kind": "rule",
     "topic": "الأزمنة: من المضارع للمستقبل",
     "lesson": "e3"
@@ -8559,6 +8666,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الوقت في الجملة بييجي في الآخر عادة، وبين الفاعل والفعل لو عايز تشدد عليه.",
     "en": "I usually start at nine. / At nine I usually start work.",
+    "plain": "الوقت في الآخر هو الطبيعي، والتقديم بيدّي تشديد على الزمن.",
     "kind": "rule",
     "topic": "الأزمنة: من المضارع للمستقبل",
     "lesson": "e3"
@@ -8566,6 +8674,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "التوقع بدون دليل بـ will، والتوقع بدليل واضح بـ going to.",
     "en": "I think he will pass. He has studied hard — he is going to pass.",
+    "plain": "الدليل الواضح هو اللي بيفرق بين will وgoing to في التوقع.",
     "kind": "rule",
     "topic": "الأزمنة: من المضارع للمستقبل",
     "lesson": "e10"
@@ -8575,6 +8684,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "أسئلة نعم/لا بتبدأ بفعل مساعد: Do, Does, Did, Is, Are, Was, Were, Have, Can, Will.",
     "en": "Do you work here? Is she a student? Have you finished? Can he drive?",
+    "plain": "السؤال بيبدأ بالفعل المساعد، وده اللي بيميزه عن الجملة العادية.",
     "kind": "rule",
     "topic": "الجملة: أسئلة وروابط ومقارنة",
     "lesson": "e7"
@@ -8582,6 +8692,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "سؤال WH: كلمة السؤال الأول، وبعدها الفعل المساعد، وبعدها الفاعل.",
     "en": "Where do you live? What did he say? When are you coming?",
+    "plain": "الترتيب في سؤال WH: كلمة السؤال، الفعل المساعد، الفاعل، وبعدها الفعل.",
     "kind": "rule",
     "topic": "الجملة: أسئلة وروابط ومقارنة",
     "lesson": "e7"
@@ -8589,6 +8700,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لما who أو what يبقوا فاعل، مابنحتاجش do: Who called you?",
     "en": "Who called you? What happened? (not: Who did call you?)",
+    "plain": "لما كلمة السؤال تكون الفاعل، مفيش do، والفعل بياخد زمنه العادي.",
     "kind": "rule",
     "topic": "الجملة: أسئلة وروابط ومقارنة",
     "lesson": "e7"
@@ -8596,6 +8708,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "كلمات السؤال: what, where, when, who, why, which, how, whose, how much, how many.",
     "en": "what · where · when · who · why · which · how · whose · how much · how many.",
+    "plain": "كل كلمة سؤال ليها إجابة مختلفة، فاختار اللي يسأل عن الحاجة المطلوبة.",
     "kind": "rule",
     "topic": "الجملة: أسئلة وروابط ومقارنة",
     "lesson": "e7"
@@ -8603,6 +8716,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "How far للمسافة، وHow long للمدة، وHow often للتكرار.",
     "en": "How far is the centre? How long does the class take? How often do you meet?",
+    "plain": "المسافة والمدة والتكرار كل واحدة ليها كلمة، والغلط بيغير السؤال.",
     "kind": "rule",
     "topic": "الجملة: أسئلة وروابط ومقارنة",
     "lesson": "e7"
@@ -8610,6 +8724,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Which للاختيار من مجموعة، وWhat للسؤال العام.",
     "en": "Which file do you mean, the first or the second? What do you need?",
+    "plain": "which بتديك اختيارات محددة، وwhat سؤال مفتوح.",
     "kind": "rule",
     "topic": "الجملة: أسئلة وروابط ومقارنة",
     "lesson": "e7"
@@ -8617,6 +8732,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "السؤال المؤدب في الشغل بيبدأ بـ Could you / Would you mind، وبعده طلب واضح.",
     "en": "Could you send me the file today? Would you mind checking this?",
+    "plain": "الطلب المؤدب في الشغل بيبدأ بمجاملة، وبعدها الطلب واضح ومحدد.",
     "kind": "rule",
     "topic": "الجملة: أسئلة وروابط ومقارنة",
     "lesson": "e7"
@@ -8624,6 +8740,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "مابنحطش do في السؤال اللي فيه فعل مساعد أو be.",
     "en": "Are you ready? (not: Do you are ready?) Can you help? (not: Do you can help?)",
+    "plain": "فعل مساعد واحد كفاية، فـ Do you can غلط لأن can مساعد أصلاً.",
     "kind": "rule",
     "topic": "الجملة: أسئلة وروابط ومقارنة",
     "lesson": "e7"
@@ -8631,6 +8748,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الترتيب في الجملة: الفاعل، الفعل، المفعول، بعدين المكان، بعدين الزمان.",
     "en": "I sent the report to the manager yesterday. (not: I sent yesterday the report.)",
+    "plain": "الترتيب ده هو الأساس، ولو اتغير المعنى بيتلخبط أو الجملة تبقى غلط.",
     "kind": "rule",
     "topic": "الجملة: أسئلة وروابط ومقارنة",
     "lesson": "e8"
@@ -8638,6 +8756,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الظرف اللي بيحدد الزمن بييجي في الآخر، والزمن المحدد بالظبط ممكن ييجي في الأول.",
     "en": "We finished the work at five. / At five we finished the work.",
+    "plain": "الزمن المحدد بالظبط ممكن ييجي في الأول للتشديد، وغير كده في الآخر.",
     "kind": "rule",
     "topic": "الجملة: أسئلة وروابط ومقارنة",
     "lesson": "e8"
@@ -8645,6 +8764,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الصفة قبل الاسم، والظرف بعد الفعل أو بعد المفعول.",
     "en": "a quick answer / He answered quickly. She speaks clearly.",
+    "plain": "الصفة بتوصف الاسم فبتيجي قبله، والظرف بيوصف الفعل فبييجي بعده.",
     "kind": "rule",
     "topic": "الجملة: أسئلة وروابط ومقارنة",
     "lesson": "e8"
@@ -8652,6 +8772,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "and بتضيف، but بتعارض، because بتشرح السبب، so بتقول النتيجة.",
     "en": "I called him and he answered. It is small but useful. I was late because the bus was full. It was late, so we went home.",
+    "plain": "كل أداة بتقول علاقة مختلفة بين الجملتين، فاختار حسب المعنى.",
     "kind": "rule",
     "topic": "الجملة: أسئلة وروابط ومقارنة",
     "lesson": "e8"
@@ -8659,6 +8780,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "although وthough بتبدأ جملة التنازل، ومابنستخدمش معاها but في نفس الجملة.",
     "en": "Although he was tired, he finished the report. (not: Although he was tired, but he finished.)",
+    "plain": "although وbut بيعملوا نفس الشغل، فمابنستخدمهمش مع بعض.",
     "kind": "rule",
     "topic": "الجملة: أسئلة وروابط ومقارنة",
     "lesson": "e8"
@@ -8666,6 +8788,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "or للاختيار، وalso وtoo للإضافة، وeither في النفي.",
     "en": "Tea or coffee? He also works on Saturday. I don't like it either.",
+    "plain": "or للاختيار، وalso وtoo للإضافة، وeither في النفي.",
     "kind": "rule",
     "topic": "الجملة: أسئلة وروابط ومقارنة",
     "lesson": "e8"
@@ -8673,6 +8796,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "however بتبدأ جملة جديدة في الكتابة الرسمية، وبعدها فاصلة.",
     "en": "The price is good. However, delivery takes a week.",
+    "plain": "however في الكتابة الرسمية بتبدأ جملة جديدة، والفاصلة بعدها.",
     "kind": "rule",
     "topic": "الجملة: أسئلة وروابط ومقارنة",
     "lesson": "e8"
@@ -8680,6 +8804,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "who للشخص، which للحاجة، that للاتنين في الجملة الموصولة المحددة.",
     "en": "The man who called is my manager. The file which I sent is open. The form that we need is here.",
+    "plain": "who للشخص، which للحاجة، وthat بتشتغل للاتنين في الجملة المحددة.",
     "kind": "rule",
     "topic": "الجملة: أسئلة وروابط ومقارنة",
     "lesson": "e8"
@@ -8687,6 +8812,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "في الجملة الموصولة المحددة مابنحطش فاصلة، وفي غير المحددة بنحط commas.",
     "en": "The students who passed got certificates. / My brother, who lives in Cairo, is a doctor.",
+    "plain": "الفاصلة بتفرق بين المعلومة الضرورية والمعلومة الإضافية.",
     "kind": "rule",
     "topic": "الجملة: أسئلة وروابط ومقارنة",
     "lesson": "e8"
@@ -8694,6 +8820,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "where للمكان، وwhen للزمن في الجملة الموصولة.",
     "en": "The centre where I study is in Fayoum. The day when we met was hot.",
+    "plain": "where بتحل محل المكان، وwhen بتحل محل الزمن في الجملة الموصولة.",
     "kind": "rule",
     "topic": "الجملة: أسئلة وروابط ومقارنة",
     "lesson": "e8"
@@ -8701,6 +8828,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "بعد like وlove وenjoy وhate بنستخدم ing.",
     "en": "I enjoy learning English. She likes working with numbers.",
+    "plain": "الأفعال دي بتوصف استمتاع أو كره، فبعدها الفعل بيبقى في صيغة ing.",
     "kind": "rule",
     "topic": "الجملة: أسئلة وروابط ومقارنة",
     "lesson": "e3"
@@ -8708,6 +8836,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "بعد want وneed وdecide وhope وwould like بنستخدم to + مصدر.",
     "en": "I want to learn Access. He decided to apply. We hope to finish today.",
+    "plain": "الأفعال دي بتوصف نية أو قرار، فبعدها to + مصدر.",
     "kind": "rule",
     "topic": "الجملة: أسئلة وروابط ومقارنة",
     "lesson": "e3"
@@ -8715,6 +8844,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "بعد can, must, should, will, may الفعل بييجي مصدر من غير to.",
     "en": "I can swim. You must wait. He will come. (not: can to swim)",
+    "plain": "الأفعال المساعدة مابتاخدش to، والفعل بعدها مصدر على طول.",
     "kind": "rule",
     "topic": "الجملة: أسئلة وروابط ومقارنة",
     "lesson": "e10"
@@ -8722,6 +8852,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "can للقدرة والطلب، وcould للماضي أو الطلب المؤدب، وmay للإذن.",
     "en": "I can type fast. Could you repeat? May I come in?",
+    "plain": "can للقدرة، وcould للماضي أو الأدب، وmay للإذن الرسمي.",
     "kind": "rule",
     "topic": "الجملة: أسئلة وروابط ومقارنة",
     "lesson": "e7"
@@ -8729,6 +8860,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "must للإلزام القوي من المتكلم، وhave to للإلزام من بره.",
     "en": "You must stop at the red light. I have to wear a uniform at work.",
+    "plain": "must من جواك، وhave to من بره (قانون أو شغل)، والمعنى قريب.",
     "kind": "rule",
     "topic": "الجملة: أسئلة وروابط ومقارنة",
     "lesson": "e7"
@@ -8736,6 +8868,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "should للنصيحة، وshouldn't للنصيحة بالنفي.",
     "en": "You should sleep early. You shouldn't send an email when you are angry.",
+    "plain": "should نصيحة مش إلزام، والنفي shouldn't بيقول الأحسن ماتعملش.",
     "kind": "rule",
     "topic": "الجملة: أسئلة وروابط ومقارنة",
     "lesson": "e7"
@@ -8743,6 +8876,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "mustn't معناها ممنوع، وdon't have to معناها مش لازم.",
     "en": "You mustn't smoke here. You don't have to come early.",
+    "plain": "ممنوع ومش لازم معناهم مختلفين تماماً، والخلط بينهم بيعمل مشكلة.",
     "kind": "rule",
     "topic": "الجملة: أسئلة وروابط ومقارنة",
     "lesson": "e7"
@@ -8750,6 +8884,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "نفي can: can't، ونفي could: couldn't.",
     "en": "I can't open the file. He couldn't come yesterday.",
+    "plain": "النفي بيتحط على الفعل المساعد نفسه، والفعل بعده مصدر.",
     "kind": "rule",
     "topic": "الجملة: أسئلة وروابط ومقارنة",
     "lesson": "e7"
@@ -8757,6 +8892,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "المقارنة: صفة قصيرة + er + than، وصفة طويلة بـ more + صفة + than.",
     "en": "This room is bigger than that one. Access is more difficult than Word.",
+    "plain": "الصفة القصيرة بتاخد er، والطويلة بتاخد more، والفرق في عدد الحروف.",
     "kind": "rule",
     "topic": "الجملة: أسئلة وروابط ومقارنة",
     "lesson": "e6"
@@ -8764,6 +8900,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "التفضيل: the + صفة + est للقصيرة، وthe most + صفة للطويلة.",
     "en": "This is the biggest class in the centre. It is the most useful lesson.",
+    "plain": "التفضيل بيحتاج the قبل الصفة، وده اللي بيفرق عن المقارنة.",
     "kind": "rule",
     "topic": "الجملة: أسئلة وروابط ومقارنة",
     "lesson": "e6"
@@ -8771,6 +8908,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "صفات شاذة: good → better → the best، bad → worse → the worst، far → further.",
     "en": "good/better/best · bad/worse/worst · far/further/furthest.",
+    "plain": "الصفات دي شاذة، فمابتمشيش على قاعدة er وest، وبتتحفظ.",
     "kind": "rule",
     "topic": "الجملة: أسئلة وروابط ومقارنة",
     "lesson": "e6"
@@ -8778,6 +8916,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "مضاعفة الحرف الأخير في المقارنة: big → bigger، hot → hotter، thin → thinner.",
     "en": "big → bigger · hot → hotter · thin → thinner · easy → easier.",
+    "plain": "المضاعفة بتحصل في الكلمات القصيرة اللي بتنتهي بحرف ساكن، زي big.",
     "kind": "rule",
     "topic": "الجملة: أسئلة وروابط ومقارنة",
     "lesson": "e6"
@@ -8785,6 +8924,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "as + صفة + as للمساواة، وnot as … as للنقص.",
     "en": "He is as fast as me. This test is not as hard as the last one.",
+    "plain": "المساواة بـ as … as، والنقص بـ not as … as، والصفة في النص.",
     "kind": "rule",
     "topic": "الجملة: أسئلة وروابط ومقارنة",
     "lesson": "e6"
@@ -8792,6 +8932,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "more بتستخدم مع الاسم المعدود واللامعدود للتعبير عن الكمية الأكبر.",
     "en": "We need more chairs. I need more time.",
+    "plain": "more بتستخدم مع الأسماء للكمية، ومع الصفات الطويلة للمقارنة.",
     "kind": "rule",
     "topic": "الجملة: أسئلة وروابط ومقارنة",
     "lesson": "e6"
@@ -8799,6 +8940,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "much للامعدود، وmany للمعدود، وa lot of للاتنين في الجمل العادية.",
     "en": "How much money? How many students? A lot of water. A lot of books.",
+    "plain": "much للامعدود، وmany للمعدود، وa lot of بتشتغل في الحالتين.",
     "kind": "rule",
     "topic": "الجملة: أسئلة وروابط ومقارنة",
     "lesson": "e5"
@@ -8806,6 +8948,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "some في الإيجابي، وany في النفي والسؤال.",
     "en": "I have some questions. I don't have any money. Do you have any paper?",
+    "plain": "some في الإيجابي، وany في النفي والسؤال، وده الترتيب الطبيعي.",
     "kind": "rule",
     "topic": "الجملة: أسئلة وروابط ومقارنة",
     "lesson": "e5"
@@ -8813,6 +8956,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "some بتستخدم في السؤال لو العرض أو الطلب متوقع إنه أيوة.",
     "en": "Would you like some tea? Can I have some water, please?",
+    "plain": "لو بتعرض حاجة أو بتطلب، some مقبولة في السؤال.",
     "kind": "rule",
     "topic": "الجملة: أسئلة وروابط ومقارنة",
     "lesson": "e5"
@@ -8820,6 +8964,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "a few مع المعدود، وa little مع اللامعدود، وfew/little معناها قليل ومش كفاية.",
     "en": "a few students · a little time · few people came (almost none) · little money (not enough).",
+    "plain": "a few وa little معناها شوية، وfew وlittle معناها قليل ومش كافي.",
     "kind": "rule",
     "topic": "الجملة: أسئلة وروابط ومقارنة",
     "lesson": "e5"
@@ -8827,6 +8972,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "a lot of وlots of بيتستخدموا في الإيجابي أكتر، وmuch/many في النفي والسؤال.",
     "en": "I have a lot of work. I don't have much time. Do you have many clients?",
+    "plain": "much وmany في النفي والسؤال أكتر، وa lot of في الإيجابي.",
     "kind": "rule",
     "topic": "الجملة: أسئلة وروابط ومقارنة",
     "lesson": "e5"
@@ -8834,6 +8980,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "how much للسعر وللامعدود، وhow many للعدد.",
     "en": "How much is it? How much sugar? How many copies do you need?",
+    "plain": "how much للسعر والكمية غير المعدودة، وhow many للعدد.",
     "kind": "rule",
     "topic": "الجملة: أسئلة وروابط ومقارنة",
     "lesson": "e5"
@@ -8841,6 +8988,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "enough بعد الصفة وقبل الاسم.",
     "en": "The room is big enough. We have enough time.",
+    "plain": "enough بعد الصفة وقبل الاسم، ومكانها بيفرق في المعنى.",
     "kind": "rule",
     "topic": "الجملة: أسئلة وروابط ومقارنة",
     "lesson": "e5"
@@ -8848,6 +8996,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "too معناها أكتر من اللازم، وvery معناها جدًا بدون معنى الزيادة.",
     "en": "It is too expensive (more than I can pay). It is very expensive (a fact).",
+    "plain": "too معناها زيادة عن اللازم، وvery معناها جداً من غير معنى الزيادة.",
     "kind": "rule",
     "topic": "الجملة: أسئلة وروابط ومقارنة",
     "lesson": "e5"
@@ -8855,6 +9004,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "in للشهر والسنة والفصل والفترة، وon لليوم والتاريخ، وat للساعة والوقت المحدد.",
     "en": "in July · in 2026 · in winter · on Monday · on 5 May · at 9 o'clock · at noon.",
+    "plain": "in للفترة الطويلة، on لليوم، at للساعة، وده الترتيب اللي بيتحفظ.",
     "kind": "rule",
     "topic": "الجملة: أسئلة وروابط ومقارنة",
     "lesson": "e4"
@@ -8862,6 +9012,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "in للداخل، وon على السطح، وat عند نقطة محددة.",
     "en": "in the office · on the desk · at the door · at the bus stop.",
+    "plain": "in للداخل، on للسطح، at للنقطة، والفرق في الصورة الذهنية.",
     "kind": "rule",
     "topic": "الجملة: أسئلة وروابط ومقارنة",
     "lesson": "e4"
@@ -8869,6 +9020,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "under تحت، above فوق من غير لمس، over فوق أو عبر، between بين اتنين، among بين مجموعة.",
     "en": "under the table · above the door · over the bridge · between the two rooms · among the students.",
+    "plain": "under وabove للعلاقة الرأسية، وover معناها فوق أو عبر، وبين للاتنين.",
     "kind": "rule",
     "topic": "الجملة: أسئلة وروابط ومقارنة",
     "lesson": "e4"
@@ -8876,6 +9028,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "next to جنب، near قريب، opposite قصاد، behind ورا، in front of قدام.",
     "en": "next to the printer · near the centre · opposite the bank · behind the building · in front of the class.",
+    "plain": "حروف المكان دي بتوصف القرب والبعد، والاختيار بيعتمد على الصورة.",
     "kind": "rule",
     "topic": "الجملة: أسئلة وروابط ومقارنة",
     "lesson": "e4"
@@ -8883,6 +9036,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "by بمعنى بواسطة أو جنب، ومع المواصلات: by bus, by car.",
     "en": "written by Ahmed · by the window · by train.",
+    "plain": "by مع المواصلات ومعناها بواسطة، وبتيجي كمان بمعنى جنب.",
     "kind": "rule",
     "topic": "الجملة: أسئلة وروابط ومقارنة",
     "lesson": "e4"
@@ -8890,6 +9044,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "from … to … من … لـ …، وuntil لحد.",
     "en": "from nine to five · until Friday · I work from Sunday to Thursday.",
+    "plain": "from … to … بتحدد البداية والنهاية، وuntil بتقول لحد امتى بس.",
     "kind": "rule",
     "topic": "الجملة: أسئلة وروابط ومقارنة",
     "lesson": "e4"
