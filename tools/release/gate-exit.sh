@@ -79,6 +79,12 @@ if [ "${1:-}" = "--self-test" ]; then
   want 1 "a failure fails"                     "reported a failure"        -- "a gate" 1
   printf 'FAIL: 6 of 36 check(s) disagree with the feed - IDENT/web, PRISM/web\n' > "$T/f.txt"
   want 1 "a failure carries the gate's own count" "6 of 36 check(s) disagree" -- "a gate" 1 "$T/f.txt"
+  # A TOOL THAT NEVER SAYS FAIL STILL HAS A FINDING. Run 51467043951 printed "DRIFT: lucid, prism, cortex"
+  # and exited 1, and the annotation carried the colour with no subject.
+  printf 'alhayat-room  MATCH         committed v81c0bc8   served v81c0bc8\nlucid  DRIFT  committed vaa91a8c  served v0349768\nDRIFT: lucid, prism, cortex serve bytes this repository does not commit\n' > "$T/drift.txt"
+  want 1 "a tool that exits 1 without FAIL still carries its finding" "DRIFT: lucid, prism, cortex serve bytes" -- "a gate" 1 "$T/drift.txt"
+  printf 'a header line\nthe tool ended on this sentence\n' > "$T/last.txt"
+  want 1 "and with no finding word at all, the last line is carried" "the tool ended on this sentence" -- "a gate" 1 "$T/last.txt"
   want 3 "could-not-measure fails"              "::error title="            -- "a gate" 3 "$T/nv.txt"
   want 3 "and carries the gate's own sentence" "the bundle shipped and the endpoint did not answer as data" -- "a gate" 3 "$T/nv.txt"
   want 3 "CANNOT MEASURE is carried too"       "the output file is gone"   -- "a gate" 3 "$T/cm.txt"
@@ -130,12 +136,20 @@ case "$CODE" in
     # that reads "every version document the feed describes" turned six failures into "every document
     # failed" in the one sentence anyone saw. The gate knows how many and which; this is the branch that
     # was throwing that away.
+    # A TOOL THAT EXITS 1 WITHOUT THE WORD FAIL LOSES ITS OWN FINDING. Measured 2026-12-24 00:20Z, run
+    # 51467043951: served-vs-committed.mjs printed "DRIFT: lucid, prism, cortex serve bytes this repository
+    # does not commit" and exited 1, and this branch looked only for a line starting with FAIL - so the
+    # annotation said "reported a failure (exit 1)" and the names of the three drifting surfaces never left
+    # the log. A reader at 2am got a colour and no subject. The order is: FAIL first (it is the fleet's own
+    # word), then the other words a finding is actually written with, then whatever the log ends on.
     SENT1=$(grep -E '^FAIL' "$LOG" 2>/dev/null | tail -1)
+    [ -n "${SENT1:-}" ] || SENT1=$(grep -E '^(DRIFT|STALE GAP|STALE|MISSING|UNSERVED|DISAGREE|ERROR|REFUSED|BEHIND)' "$LOG" 2>/dev/null | tail -1)
+    [ -n "${SENT1:-}" ] || SENT1=$(grep -v '^[[:space:]]*$' "$LOG" 2>/dev/null | tail -1)
     if [ -n "${SENT1:-}" ]; then
       ESC1=$(printf '%s' "$SENT1" | sed -e 's/%/%25/g' -e 's/\r/%0D/g' -e 's/$/%0A/')
       echo "::error title=FAILED - $LABEL::$ESC1"
       echo "FAIL: $LABEL reported a failure (exit 1)"
-      echo "  the gate's own last failure line: $SENT1"
+      echo "  the gate's own last finding line: $SENT1"
       exit 1
     fi
     echo "FAIL: $LABEL reported a failure (exit 1)"

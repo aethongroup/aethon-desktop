@@ -188,6 +188,12 @@ jobs:
         if: always()
         run: |
           rc="${{ steps.check.outputs.rc }}"
+          # A STEP THAT NEVER RAN IS NOT A PROCESS THAT DIED. Measured 2026-12-24 00:20Z, run 51467043951: the
+          # step before the check failed (the served-vs-committed gate), so the check was skipped and wrote no
+          # rc - and this step announced "the checker died before it could exit ... a killed or crashed
+          # process", which sent a reader looking for a crash that never happened. The outcome is the fact that
+          # tells the two apart, and it is available even when the step was skipped.
+          outcome="${{ steps.check.outcome }}"
           {
             echo "### Surface provenance"
             echo ''
@@ -204,7 +210,11 @@ jobs:
             # a blank where a result belongs and read as a product finding. A killed process reports a signal,
             # not a code, so the absence of a code is named as exactly that, and the run carries a warning -
             # nothing was measured, and nothing failed either.
-            '') echo "::warning title=COULD-NOT-RUN::the checker died before it could exit: no exit code was recorded at all, which is a killed or crashed process rather than a verdict, so no surface was measured"; exit 0 ;;
+            '') if [ "$outcome" = "skipped" ]; then
+                 echo "::warning title=NOT RUN::the check never ran - an earlier step in this job failed, so this step has no verdict and measured nothing. Read the failing step above; there is no crash to look for."
+                 exit 0
+               fi
+               echo "::warning title=COULD-NOT-RUN::the checker started and left no exit code, which is a killed or crashed process rather than a verdict, so no surface was measured"; exit 0 ;;
             *) echo "::warning title=COULD-NOT-RUN::the checker exited with $rc, which is not one of its verdicts (0 pass, 1 a surface finding, 3 could-not-run), so no surface was measured"; exit 0 ;;
           esac
 
