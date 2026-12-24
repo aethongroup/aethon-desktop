@@ -2644,11 +2644,28 @@ jobs:
               echo "note: the $c leg carries no page stamp in this run, so no build-identity-$c.json was written for it"
               continue
             fi
+            # THE COMMIT IS THE LEG'S, NOT THE DISPATCH'S. This writer used $GITHUB_SHA - the commit the workflow
+            # file came from - while the legs had already been fixed to resolve their own HEAD and export BUILT_SHA
+            # (cdaa9ec2a). On a cut from a tag whose dispatch comes from main, the legs write the tagged commit and
+            # this fallback wrote main's tip: two different truths in one document, and the wrong one reads as true.
+            # The leg's own record is already in this job - source-commits/<job>.txt, downloaded above, one line of
+            # "<job> <sha>" written by the step that resolves HEAD. It is read here, and $GITHUB_SHA is used only
+            # when the leg genuinely recorded nothing, in which case the document says so instead of pretending.
+            leg_sha=""
+            if [ -f "source-commits/$c.txt" ]; then
+              leg_sha=$(awk 'NF{print $2; exit}' "source-commits/$c.txt")
+            fi
+            if [ -n "$leg_sha" ]; then
+              src_sha="$leg_sha"; src_from="leg"
+            else
+              src_sha="$GITHUB_SHA"; src_from="dispatch-fallback"
+              echo "note: the $c leg recorded no source commit in this run, so this document names the dispatch commit $GITHUB_SHA and says so in source_commit_from"
+            fi
             # jq rather than a python heredoc: a heredoc body has to sit at column 0, which ends the YAML block
-            # scalar this step is written in. The document is five fields and jq writes them without a language
+            # scalar this step is written in. The document is six fields and jq writes them without a language
             # that needs its own indentation rules.
-            jq -n --arg p "$PRODUCT" --arg c "$c" --arg b "$stamp" --arg v "$VERSION" --arg s "$GITHUB_SHA" \
-              '{product:$p, container:$c, build:$b, version:$v, source_commit:$s}' > "build-identity-$c.json"
+            jq -n --arg p "$PRODUCT" --arg c "$c" --arg b "$stamp" --arg v "$VERSION" --arg s "$src_sha" --arg f "$src_from" \
+              '{product:$p, container:$c, build:$b, version:$v, source_commit:$s, source_commit_from:$f}' > "build-identity-$c.json"
             cat "build-identity-$c.json"
             bash tools/release/publish-release-asset.sh "$TAG" "build-identity-$c.json" \
               || { echo "FAIL: build-identity-$c.json could not be attached to $TAG"; rc=1; continue; }
