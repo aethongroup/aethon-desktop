@@ -49,6 +49,18 @@ on:
         description: 'How long to wait for the live feed to name the version under test before refusing'
         required: false
         default: '600'
+      route:
+        description: 'Which route the app is expected to ask: worker (/version/<product>/windows) or static (/version/<product>.json). A static row also refuses a document that says it has gone stale.'
+        required: false
+        default: 'worker'
+        type: choice
+        options:
+          - worker
+          - static
+      load_workers:
+        description: 'How many concurrent readers to point at the route while the app updates (0 = a single polite request, which is what the older row does)'
+        required: false
+        default: '0'
 
 permissions:
   contents: read
@@ -72,13 +84,44 @@ jobs:
         id: feed
         shell: pwsh
         run: |
-          $url = "https://datum-dl.pages.dev/version/${{ inputs.product }}/windows"
+          # WHICH ROUTE THIS ROW IS ABOUT. The Worker route answers one platform; the static file answers every
+          # platform and carries the document's own generated/staleAfter stamp. Measured 2026-12-24: the Worker
+          # route 504s at the edge under a burst (13 in five minutes) while the static file answered 120 of 120 at
+          # 40-way. The app's own log names the URL it asked, so this row can say which route was proved.
+          $route = "${{ inputs.route }}"
+          $url = if ($route -eq 'static') { "https://datum-dl.pages.dev/version/${{ inputs.product }}.json" } else { "https://datum-dl.pages.dev/version/${{ inputs.product }}/windows" }
+          Write-Host ("this row is about the {0} route: {1}" -f $route, $url)
           $deadline = (Get-Date).AddSeconds([int]"${{ inputs.feed_wait_seconds }}")
           $row = $null
           while ((Get-Date) -lt $deadline) {
             try { $row = Invoke-RestMethod -Uri $url -TimeoutSec 20 -Headers @{ 'cache-control' = 'no-cache' } } catch { $row = $null }
-            if ($row -and ("$($row.version)" -eq "${{ inputs.to_version }}")) { break }
+            if ($row -and ("$($win.version)" -eq "${{ inputs.to_version }}")) { break }
             Start-Sleep -Seconds 15
+          }
+          # A STATIC DOCUMENT SAYS WHEN IT WAS MADE AND WHEN IT GOES STALE. A row that cannot read that stamp
+          # cannot tell a fresh answer from a two-hour-old one, and proving an update against a stale document
+          # proves the staleness. So the stamp is read first, and a stale document refuses the row.
+          $gen = $null; $stale = $null; $win = $row
+          if ($row -and $route -eq 'static') {
+            $win = $row.platforms.windows
+            if ($row.generated) { try { $gen = [datetime]::Parse($row.generated, [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::AdjustToUniversal) } catch { $gen = $null } }
+            if ($row.staleAfter) { try { $stale = [datetime]::Parse($row.staleAfter, [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::AdjustToUniversal) } catch { $stale = $null } }
+            $nowUtc = (Get-Date).ToUniversalTime()
+            if (-not $gen -or -not $stale) {
+              Write-Host "COULD-NOT-RUN: the static document carries no generated/staleAfter stamp this row can read, so it cannot tell a fresh answer from a stale one - and an updater that cannot tell either has not fixed the problem the move is for."
+              Write-Host "::error::COULD-NOT-RUN: the document has no stamp to judge staleness by"
+              "measured=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+              exit 3
+            }
+            $ageMin = [math]::Round(($nowUtc - $gen).TotalMinutes, 1)
+            Write-Host ("the document was generated {0} ({1} minutes ago) and says it goes stale at {2}" -f $gen.ToString('o'), $ageMin, $stale.ToString('o'))
+            if ($nowUtc -gt $stale) {
+              Write-Host ("COULD-NOT-RUN: the document is stale - generated {0}, stale since {1}, {2} minutes old. Proving an update against it would prove a stale answer, not the update. Nothing was installed and nothing was launched." -f $gen.ToString('o'), $stale.ToString('o'), $ageMin)
+              Write-Host "::error::COULD-NOT-RUN: the route's document is stale"
+              "measured=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+              exit 3
+            }
+            Write-Host ("FRESH: the document is {0} minutes old and not stale until {1}" -f $ageMin, $stale.ToString('o'))
           }
           if (-not $row) {
             Write-Host "COULD-NOT-RUN: the live feed at $url never answered, so this row measured nothing. It does not fall back to a planted document."
@@ -86,17 +129,18 @@ jobs:
             "measured=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
             exit 3
           }
-          if ("$($row.version)" -ne "${{ inputs.to_version }}") {
-            Write-Host ("COULD-NOT-RUN: the feed names {0} and this row proves {1}, so the app would be offered {0} and the version afterwards would not be the one this row names." -f $row.version, "${{ inputs.to_version }}")
+          if ("$($win.version)" -ne "${{ inputs.to_version }}") {
+            Write-Host ("COULD-NOT-RUN: the feed names {0} and this row proves {1}, so the app would be offered {0} and the version afterwards would not be the one this row names." -f $win.version, "${{ inputs.to_version }}")
             Write-Host "               Nothing was installed and nothing was launched. This is the queue, not the product."
             Write-Host "::error::COULD-NOT-RUN: the feed names a version this row does not prove"
             "measured=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
             exit 3
           }
-          Write-Host ("the feed names {0}: {1} bytes, sha256 {2}, file {3}" -f $row.version, $row.size, $row.sha256, $row.file)
-          "feed_file=$($row.file)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-          "feed_size=$($row.size)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-          "feed_sha=$($row.sha256)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          Write-Host ("the feed names {0}: {1} bytes, sha256 {2}, file {3}" -f $win.version, $win.size, $win.sha256, $win.file)
+          "feed_file=$($win.file)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "feed_size=$($win.size)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "feed_sha=$($win.sha256)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "route_url=$url" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           exit 0
 
       - name: This pair can prove something
@@ -156,6 +200,37 @@ jobs:
         run: |
           # THE PROFILE IS LEFT EXACTLY AS THE INSTALLER LEFT IT. No dismissal planted, no check window
           # cleared, no second instance. What this launch does is what a person's first launch does.
+          # THE ROUTE UNDER LOAD WHILE THE APP UPDATES. A single polite request is what every row before this one
+          # made, and a single polite request is exactly what the Worker answered while 504ing 13 times in five
+          # minutes under a burst (2026-12-24). So the load runs while the app is launched, checking and
+          # downloading, and its own counts are reported whether the update works or not.
+          $loadWorkers = [int]"${{ inputs.load_workers }}"
+          $loadUrl = "${{ steps.feed.outputs.route_url }}"
+          $loadJobs = @()
+          if ($loadWorkers -gt 0) {
+            for ($i = 0; $i -lt $loadWorkers; $i++) {
+              $loadJobs += Start-Job -ScriptBlock {
+                param($u, $seconds)
+                $ok = 0; $bad = 0; $codes = @{}
+                $end = (Get-Date).AddSeconds($seconds)
+                while ((Get-Date) -lt $end) {
+                  try { $null = Invoke-WebRequest -Uri $u -TimeoutSec 20 -UseBasicParsing; $ok++ }
+                  catch {
+                    $bad++
+                    $c = ''
+                    try { $c = [string]$_.Exception.Response.StatusCode.value__ } catch { $c = '' }
+                    if (-not $c) { $c = 'no-response' }
+                    if ($codes.ContainsKey($c)) { $codes[$c]++ } else { $codes[$c] = 1 }
+                  }
+                }
+                [pscustomobject]@{ ok = $ok; bad = $bad; codes = $codes }
+              } -ArgumentList $loadUrl, 240
+            }
+            Start-Sleep -Seconds 10
+            Write-Host ("{0} readers are hitting {1} while this app updates" -f $loadJobs.Count, $loadUrl)
+          } else {
+            Write-Host "no load: this row makes the single request the older rows made"
+          }
           $logBefore = if ($env:UPDATELOG -and (Test-Path -LiteralPath $env:UPDATELOG)) { @(Get-Content -LiteralPath $env:UPDATELOG).Count } else { 0 }
           Write-Host ("the app's log holds {0} line(s) before this launch" -f $logBefore)
           $p = Start-Process -FilePath $env:APPEXE -ArgumentList '--remote-debugging-port=9222' -PassThru
@@ -175,6 +250,26 @@ jobs:
           if (-not $p.HasExited) {
             if (-not $p.WaitForExit(180000)) { Write-Host "the app had not exited 180 s after the press; continuing to read the result" } else { Write-Host "the app exited" }
           } else { Write-Host "the app had already exited" }
+          # THE LOAD'S OWN COUNTS, whether the update worked or not: how many answers, how many failures, and of
+          # which kind. A route that drops requests under load is the finding even when the app happened to win.
+          if ($loadJobs.Count) {
+            $null = $loadJobs | Wait-Job -Timeout 260
+            $results = @($loadJobs | Receive-Job)
+            $loadJobs | Remove-Job -Force -ErrorAction SilentlyContinue
+            $ok = 0; $bad = 0; $codes = @{}
+            foreach ($r in $results) {
+              if (-not $r) { continue }
+              $ok += [int]$r.ok; $bad += [int]$r.bad
+              foreach ($k in $r.codes.Keys) { if ($codes.ContainsKey($k)) { $codes[$k] += $r.codes[$k] } else { $codes[$k] = $r.codes[$k] } }
+            }
+            $summary = if ($codes.Count) { ($codes.GetEnumerator() | Sort-Object Name | ForEach-Object { "$($_.Name)=$($_.Value)" }) -join ', ' } else { 'none' }
+            Write-Host ("THE ROUTE UNDER LOAD: {0} answers, {1} failures ({2}) from {3} readers against {4}" -f $ok, $bad, $summary, $loadWorkers, $loadUrl)
+            "load_ok=$ok" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+            "load_bad=$bad" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+            if ($bad -gt 0) {
+              Write-Host ("::warning::the route failed {0} request(s) under load while this app updated" -f $bad)
+            }
+          }
           exit 0
 
       - name: The three things the promise rests on
@@ -206,6 +301,29 @@ jobs:
           $to = "${{ inputs.to_version }}"
           $from = "${{ inputs.from_version }}"
           $allLines = @(Get-Content -LiteralPath $log)
+
+          # WHICH ROUTE DID THE APP ITSELF ASK? A row about the static file that is proved by a build still asking
+          # the Worker route proves the old route. The app writes the URL it asks, so the row reads it: the move is
+          # only shipped when the build under test asks the new route, and that is the difference between a change
+          # on main and a user having it.
+          $wantRoute = "${{ inputs.route }}"
+          $wantPath = if ($wantRoute -eq 'static') { "/version/${{ inputs.product }}.json" } else { "/version/${{ inputs.product }}/windows" }
+          $asked = @($allLines | Where-Object { $_ -match 'https?://\S+' } | ForEach-Object { [regex]::Match($_, 'https?://\S+').Value })
+          $askedPath = @($asked | Where-Object { $_ -like "*$wantPath*" })
+          Write-Host ("the app asked {0} URL(s); {1} of them are the {2} route this row is about" -f $asked.Count, $askedPath.Count, $wantRoute)
+          if ($askedPath.Count) {
+            Write-Host ("ROUTE: this build asked the {0} route this row is about, so the move is in the build as well as on main" -f $wantRoute)
+          } elseif ($asked.Count) {
+            # It named URLs and none of them is the route under test: positive evidence it asked another route.
+            $other = @($asked | Select-Object -Unique | Select-Object -First 3) -join ', '
+            Write-Host ("COULD-NOT-RUN: this build never asked the {0} route ({1}); it asked {2}. The change is on main but not in this build, so an update proved here would prove the old route." -f $wantRoute, $wantPath, $other)
+            Write-Host "::error::COULD-NOT-RUN: the build under test does not ask the route this row is about"
+            "measured=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+            exit 3
+          } else {
+            # Silence is not evidence of the wrong route: this row does not refuse on it, and says so.
+            Write-Host ("::warning::the app's log names no URL at all, so this row cannot tell which route this build asked; the update itself is still proved below")
+          }
 
           # 1. IT WAS OFFERED THE VERSION UNDER TEST, in the app's own words, BEFORE it downloaded anything.
           # A line written by the NEW build after the install is not the offer that was pressed: measured on
