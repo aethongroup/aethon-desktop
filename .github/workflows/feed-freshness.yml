@@ -619,11 +619,21 @@ jobs:
         # than two hours old. The staleness bound is the part that matters: a router that breaks while
         # the feed stands still is exactly the state this audit exists to see, so "nothing changed" is
         # never a reason to skip it for good. A skip prints its own sentence and is not a pass.
+        #
+        # A FIFTH OF THE ROUTES, ROTATING. Measured 2026-12-23: this workflow ran 200 times and each walk
+        # asked all 188 requests, while the account's free daily allowance is spent by the whole fleet.
+        # Finding a stale edge once is the job; finding it on every one of 200 runs is not. The slice is
+        # picked from a two-hour bucket, so consecutive walks (the gate guarantees one at most two hours
+        # apart) never take the same fifth, and every route is walked inside a day. The step prints which
+        # slice it took, and a slice is not a full pass.
         if: always() && steps.audit_gate.outputs.walk == 'yes' && steps.gate.outputs.skip != 'true'
         continue-on-error: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: node tools/release/edge-route-audit.mjs --feed downloads
+        run: |
+          set -euo pipefail
+          SLICE=$(( ( $(date -u +%s) / 7200 ) % 5 + 1 ))
+          node tools/release/edge-route-audit.mjs --feed downloads --slice "$SLICE/5"
       - name: Record that this feed has been walked
         if: always() && steps.audit_gate.outputs.walk == 'yes' && steps.gate.outputs.skip != 'true'
         run: |
