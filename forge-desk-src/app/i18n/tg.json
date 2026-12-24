@@ -3,7 +3,18 @@
   "hand": [],
   "machine": "gemini-3.1-flash-lite",
   "date": "2026-12-06",
-  "note": "Sample content stays in English on purpose: example project names (Nile Coffee, Taskly, Sara Ahmed), the six preset hex colours, and the demo app template names. Do not translate them; a translated \"Nile Coffee\" makes the example look like a real business."
+  "note": "Sample content stays in English on purpose: example project names (Nile Coffee, Taskly, Sara Ahmed), the six preset hex colours, and the demo app template names. Do not translate them; a translated \"Nile Coffee\" makes the example look like a real business.",
+  "machine_fill": {
+   "model": "Instinct language lane (agent-written, unreviewed)",
+   "date": "2026-12-24",
+   "cells": 4,
+   "keys": [
+    "AI is on: text files are sent to Forge AI with your next instruction. The image files themselves are not sent; the text read from them is.",
+    "Files stay on your device. If AI is on, text files go to Forge AI in the cloud. The image files themselves are not sent; the text read from them is. Do not attach private data or secrets.",
+    "Privacy: Files stay on your device. With Forge AI on, what you type and attached text files are sent to the cloud AI services DATUM connects Forge to and processed under their own terms. The image files themselves are not sent; the text read from them is. Optional DATUM sign-in sends only the sign-in code and your token to DATUM's own site (datumhq.pages.dev). Do not send private data or secrets.",
+    "Turn on Forge AI?\n\nForge AI builds your project with cloud AI services connected to DATUM. If you turn it on, what you write, text files you attach and text sent for translation are sent to those services and processed under their own terms. Do not send private data or secrets. The image files themselves are not sent. The text read from them is.\n\nOK = turn on and remember. Cancel = stay in basic mode (nothing leaves your device)."
+   ]
+  }
  },
  "Tell Forge what to build...": "Ба Forge бигӯед, ки чӣ созад...",
  "Send": "Фиристодан",
@@ -441,5 +452,8 @@
  "Site name is now \"": "Номи сайт ҳоло \"",
  "Tell me the real text, e.g. \"change ": "Матни воқеиро ба ман бигӯед, масалан \"тағйир додани ",
  "Tell me the real text, e.g. \"change the text of the ": "Матни воқеиро ба ман бигӯед, масалан \"тағйир додани матни ",
- "Turn on Forge AI?\n\nForge AI builds your project with cloud AI services connected to DATUM. If you turn it on, what you write, text files you attach and text sent for translation are sent to those services and processed under their own terms. Do not send private data or secrets. Images are never sent.\n\nOK = turn on and remember. Cancel = stay in basic mode (nothing leaves your device).": "Forge AI-ро фаъол кунед?\n\nForge AI лоиҳаи шуморо бо хидматҳои абрии AI, ки ба DATUM пайваст шудаанд, месозад. Агар шумо онро фаъол кунед, он чизе, ки шумо менависед, файлҳои матнии замимакарда ва матни барои тарҷума фиристодашуда ба он хидматҳо фиристода шуда, тибқи шартҳои онҳо коркард мешаванд. Маълумоти махфӣ ё сирриро нафиристед. Тасвирҳо ҳеҷ гоҳ фиристода намешаванд.\n\nOK = фаъол кардан ва дар хотир нигоҳ доштан. Cancel = дар ҳолати асосӣ мондан (ҳеҷ чиз аз дастгоҳи шумо берун намеравад)."
+ "AI is on: text files are sent to Forge AI with your next instruction. The image files themselves are not sent; the text read from them is.": "AI фаъол аст: файлҳои матнӣ бо дастури навбатии шумо ба Forge AI фиристода мешаванд. Худи файлҳои тасвирӣ фиристода намешаванд; матни аз онҳо хондашуда фиристода мешавад.",
+ "Files stay on your device. If AI is on, text files go to Forge AI in the cloud. The image files themselves are not sent; the text read from them is. Do not attach private data or secrets.": "Файлҳо дар дастгоҳи шумо мемонанд. Агар AI фаъол бошад, файлҳои матнӣ ба Forge AI дар абр мераванд. Худи файлҳои тасвирӣ фиристода намешаванд; матни аз онҳо хондашуда фиристода мешавад. Маълумоти шахсӣ ё сирро замима накунед.",
+ "Privacy: Files stay on your device. With Forge AI on, what you type and attached text files are sent to the cloud AI services DATUM connects Forge to and processed under their own terms. The image files themselves are not sent; the text read from them is. Optional DATUM sign-in sends only the sign-in code and your token to DATUM's own site (datumhq.pages.dev). Do not send private data or secrets.": "Махфият: Файлҳо дар дастгоҳи шумо мемонанд. Вақте Forge AI фаъол аст, он чи менависед ва файлҳои матнии замимашуда ба хизматрасониҳои AI-и абр фиристода мешаванд, ки DATUM, Forge-ро ба онҳо пайваст мекунад, ва тибқи шартҳои худи онҳо коркард мешаванд. Худи файлҳои тасвирӣ фиристода намешаванд; матни аз онҳо хондашуда фиристода мешавад. Воридшавии ихтиёрии DATUM танҳо рамзи воридшавӣ ва токени шуморо ба сайти худи DATUM (datumhq.pages.dev) мефиристад. Маълумоти шахсӣ ё сирро нафиристед.",
+ "Turn on Forge AI?\n\nForge AI builds your project with cloud AI services connected to DATUM. If you turn it on, what you write, text files you attach and text sent for translation are sent to those services and processed under their own terms. Do not send private data or secrets. The image files themselves are not sent. The text read from them is.\n\nOK = turn on and remember. Cancel = stay in basic mode (nothing leaves your device).": "Forge AI фаъол карда шавад?\n\nForge AI лоиҳаи шуморо бо хизматрасониҳои AI-и абри ба DATUM пайвастшуда месозад. Агар шумо онро фаъол кунед, он чи менависед, файлҳои матнии замимакарда ва матни барои тарҷума фиристодашуда ба он хизматрасониҳо мераванд ва тибқи шартҳои худи онҳо коркард мешаванд. Маълумоти шахсӣ ё сирро нафиристед. Худи файлҳои тасвирӣ фиристода намешаванд. Матни аз онҳо хондашуда фиристода мешавад.\n\nOK = фаъол кун ва ба ёд дор. Cancel = дар ҳолати асосӣ бимон (ҳеҷ чиз аз дастгоҳи шумо берун намеравад).\n"
 }

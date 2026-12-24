@@ -3,7 +3,18 @@
   "hand": [],
   "machine": "gemini-3.1-flash-lite",
   "date": "2026-12-06",
-  "note": "Sample content stays in English on purpose: example project names (Nile Coffee, Taskly, Sara Ahmed), the six preset hex colours, and the demo app template names. Do not translate them; a translated \"Nile Coffee\" makes the example look like a real business."
+  "note": "Sample content stays in English on purpose: example project names (Nile Coffee, Taskly, Sara Ahmed), the six preset hex colours, and the demo app template names. Do not translate them; a translated \"Nile Coffee\" makes the example look like a real business.",
+  "machine_fill": {
+   "model": "Instinct language lane (agent-written, unreviewed)",
+   "date": "2026-12-24",
+   "cells": 4,
+   "keys": [
+    "AI is on: text files are sent to Forge AI with your next instruction. The image files themselves are not sent; the text read from them is.",
+    "Files stay on your device. If AI is on, text files go to Forge AI in the cloud. The image files themselves are not sent; the text read from them is. Do not attach private data or secrets.",
+    "Privacy: Files stay on your device. With Forge AI on, what you type and attached text files are sent to the cloud AI services DATUM connects Forge to and processed under their own terms. The image files themselves are not sent; the text read from them is. Optional DATUM sign-in sends only the sign-in code and your token to DATUM's own site (datumhq.pages.dev). Do not send private data or secrets.",
+    "Turn on Forge AI?\n\nForge AI builds your project with cloud AI services connected to DATUM. If you turn it on, what you write, text files you attach and text sent for translation are sent to those services and processed under their own terms. Do not send private data or secrets. The image files themselves are not sent. The text read from them is.\n\nOK = turn on and remember. Cancel = stay in basic mode (nothing leaves your device)."
+   ]
+  }
  },
  "Tell Forge what to build...": "Nói cho Forge biết cần xây dựng gì...",
  "Send": "Gửi",
@@ -441,5 +452,8 @@
  "Site name is now \"": "Tên trang web hiện là \"",
  "Tell me the real text, e.g. \"change ": "Hãy cho tôi biết văn bản thực, ví dụ: \"thay đổi ",
  "Tell me the real text, e.g. \"change the text of the ": "Hãy cho tôi biết văn bản thực, ví dụ: \"thay đổi văn bản của ",
- "Turn on Forge AI?\n\nForge AI builds your project with cloud AI services connected to DATUM. If you turn it on, what you write, text files you attach and text sent for translation are sent to those services and processed under their own terms. Do not send private data or secrets. Images are never sent.\n\nOK = turn on and remember. Cancel = stay in basic mode (nothing leaves your device).": "Bật Forge AI?\n\nForge AI xây dựng dự án của bạn bằng các dịch vụ AI đám mây kết nối với DATUM. Nếu bạn bật tính năng này, những gì bạn viết, các tệp văn bản bạn đính kèm và văn bản gửi đi để dịch sẽ được gửi đến các dịch vụ đó và xử lý theo điều khoản riêng của họ. Không gửi dữ liệu cá nhân hoặc thông tin bí mật. Hình ảnh không bao giờ được gửi đi."
+ "AI is on: text files are sent to Forge AI with your next instruction. The image files themselves are not sent; the text read from them is.": "AI đang bật: các tệp văn bản được gửi đến Forge AI cùng với chỉ dẫn tiếp theo của bạn. Bản thân các tệp hình ảnh không được gửi; văn bản đọc được từ chúng mới được gửi.",
+ "Files stay on your device. If AI is on, text files go to Forge AI in the cloud. The image files themselves are not sent; the text read from them is. Do not attach private data or secrets.": "Các tệp vẫn ở trên thiết bị của bạn. Nếu AI đang bật, các tệp văn bản sẽ đi đến Forge AI trên đám mây. Bản thân các tệp hình ảnh không được gửi; văn bản đọc được từ chúng mới được gửi. Đừng đính kèm dữ liệu riêng tư hay bí mật.",
+ "Privacy: Files stay on your device. With Forge AI on, what you type and attached text files are sent to the cloud AI services DATUM connects Forge to and processed under their own terms. The image files themselves are not sent; the text read from them is. Optional DATUM sign-in sends only the sign-in code and your token to DATUM's own site (datumhq.pages.dev). Do not send private data or secrets.": "Quyền riêng tư: Các tệp vẫn ở trên thiết bị của bạn. Khi Forge AI đang bật, những gì bạn nhập và các tệp văn bản đính kèm được gửi đến các dịch vụ AI trên đám mây mà DATUM kết nối Forge với chúng và được xử lý theo điều khoản của chính các dịch vụ đó. Bản thân các tệp hình ảnh không được gửi; văn bản đọc được từ chúng mới được gửi. Việc đăng nhập DATUM là tùy chọn và chỉ gửi mã đăng nhập cùng mã thông báo của bạn đến trang riêng của DATUM (datumhq.pages.dev). Đừng gửi dữ liệu riêng tư hay bí mật.",
+ "Turn on Forge AI?\n\nForge AI builds your project with cloud AI services connected to DATUM. If you turn it on, what you write, text files you attach and text sent for translation are sent to those services and processed under their own terms. Do not send private data or secrets. The image files themselves are not sent. The text read from them is.\n\nOK = turn on and remember. Cancel = stay in basic mode (nothing leaves your device).": "Bật Forge AI?\n\nForge AI xây dựng dự án của bạn bằng các dịch vụ AI trên đám mây được kết nối với DATUM. Nếu bạn bật nó, những gì bạn viết, các tệp văn bản bạn đính kèm và văn bản được gửi để dịch sẽ được gửi đến các dịch vụ đó và được xử lý theo điều khoản của chính các dịch vụ đó. Đừng gửi dữ liệu riêng tư hay bí mật. Bản thân các tệp hình ảnh không được gửi. Văn bản đọc được từ chúng sẽ được gửi.\n\nOK = bật và ghi nhớ. Cancel = ở lại chế độ cơ bản (không có gì rời khỏi thiết bị của bạn).\n"
 }
