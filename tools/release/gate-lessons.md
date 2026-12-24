@@ -6239,3 +6239,18 @@ meant it would end on its own at about 16:04Z and free the slot for the next run
   API last changed the row, not when the job last did anything. A run with a dead-looking row and a moving
   heartbeat is working; a run with both still is dead. Cancelling on the row alone throws away the work the
   heartbeat was reporting.
+
+## A 401 on one endpoint is not a credential gap until the other endpoints have been asked (2026-12-24)
+
+An ISO disc's failing steps were reported to the parent as unquotable because "the job-log endpoint answers 401
+to this token", and that sentence stood for two hours and started a task about a dead credential. It was wrong.
+The same token downloads the run's log archive with HTTP 200 - 762,824 bytes, every failing step's own words
+inside. What answers 401 is the ARTIFACT zip, and only because the API answers with a redirect to a signed blob
+host while the request carries the Authorization header through the redirect: the blob host rejects a request
+that presents GitHub's token to it ("InvalidAuthenticationInfo"), and the right download drops the header on the
+redirect. The credential was never the problem.
+
+  before reporting an endpoint as unreadable, ask every sibling endpoint with the same credential and record the
+  status of each: runs, jobs, annotations, logs, artifacts, contents. A 401 on one path is a statement about
+  that path's authentication, not about the credential - and "the logs are unreadable" is a claim that stops
+  other people working, so it needs the same evidence as any other.
