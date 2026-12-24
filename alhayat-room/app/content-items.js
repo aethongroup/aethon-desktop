@@ -11643,6 +11643,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "رد على طلب: Thank you for your email. I'll send the details today.",
     "en": "Thank you for your email. I'll send the details today.",
+    "plain": "الرد على الطلب بيأكد الاستلام ويقول الخطوة الجاية، وده اللي بيطمن الطرف التاني.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e8"
@@ -11650,6 +11651,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تعتذر عن الغلط: I'm sorry for the confusion. The correct date is 12 May.",
     "en": "I'm sorry for the confusion. The correct date is 12 May.",
+    "plain": "الاعتذار عن الغلط بيذكر الصح على طول، وإلا الطرف التاني يفضل مش متأكد.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e8"
@@ -11657,6 +11659,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تطلب مهلة: I'll need until Thursday to finish it.",
     "en": "I'll need until Thursday to finish it.",
+    "plain": "طلب المهلة بيتقال بمدة محددة، ومش بكلمة محتاج وقت من غير رقم.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e8"
@@ -11664,6 +11667,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تأكد من الاستلام: Please confirm when you receive this.",
     "en": "Please confirm when you receive this.",
+    "plain": "تأكيد الاستلام بيقفل الدورة، وده بيمنع المتابعة المتكررة.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e8"
@@ -11671,6 +11675,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "في المقابلة، أول سؤال: Tell me about yourself.",
     "en": "Tell me about yourself.",
+    "plain": "سؤال المقابلة الأول بيقيس وضوح كلامك، فجاوب في سطرين عن الشغل والهدف.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e6"
@@ -11678,6 +11683,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تتكلم عن خبرتك: I have two years of experience in customer service.",
     "en": "I have two years of experience in customer service.",
+    "plain": "الخبرة بتتقال بعدد سنين ومجال، وده أوضح من وصف عام.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e6"
@@ -11685,6 +11691,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "نقطة قوتك: I'm good at working under pressure.",
     "en": "I'm good at working under pressure.",
+    "plain": "نقطة القوة بتبقى مثال عملي، مش صفة لوحدها.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e6"
@@ -11692,6 +11699,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "نقطة ضعفك بأمانة: I'm still improving my English, and I take a class twice a week.",
     "en": "I'm still improving my English, and I take a class twice a week.",
+    "plain": "نقطة الضعف بأمانة مع خطوة تحسين بتدي انطباع نضج، ومش اعتراف بالعجز.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e6"
@@ -11699,6 +11707,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تسأل عن الوظيفة: What are the working hours? / Is there training?",
     "en": "What are the working hours? / Is there training?",
+    "plain": "أسئلة عن ساعات العمل والتدريب بتوري إنك بتفكر في الشغل نفسه.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e6"
@@ -11706,6 +11715,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "ختام المقابلة: Thank you for your time. I look forward to hearing from you.",
     "en": "Thank you for your time. I look forward to hearing from you.",
+    "plain": "ختام المقابلة بشكر واهتمام، وده بيقفل اللقاء بشكل محترم.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e6"
@@ -11713,6 +11723,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تسأل عن النتيجة: When will I hear about the result?",
     "en": "When will I hear about the result?",
+    "plain": "السؤال عن النتيجة مقبول في الآخر، وبيدي ميعاد واضح.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e6"
@@ -11720,6 +11731,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تقدم نفسك في أول يوم شغل: I'm the new assistant. I'll be working with Ahmed.",
     "en": "I'm the new assistant. I'll be working with Ahmed.",
+    "plain": "تعريفك في أول يوم بيربطك بالفريق، وبيخلي الناس تعرف مين انت.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e6"
@@ -11727,6 +11739,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تسأل زميل عن حاجة: Could you show me where the printer is?",
     "en": "Could you show me where the printer is?",
+    "plain": "طلب المساعدة من زميل بجملة قصيرة أسهل من أمر مباشر.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e6"
@@ -11734,6 +11747,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تطلب مساعدة في مهمة: I'm not sure how to do this. Could you check it with me?",
     "en": "I'm not sure how to do this. Could you check it with me?",
+    "plain": "طلب المراجعة معاك بيوري إنك مسؤول، ومش ضعف في الشغل.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e6"
@@ -11741,6 +11755,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عند الدكتور: I have a headache and a sore throat.",
     "en": "I have a headache and a sore throat.",
+    "plain": "وصف الأعراض عند الدكتور بيبدأ بالشكوى الأساسية، وده بيساعد التشخيص.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e7"
@@ -11748,6 +11763,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "توصف المدة: It started three days ago.",
     "en": "It started three days ago.",
+    "plain": "ذكر المدة مهم، لأن نفس العرض معناها مختلف لو بدأ النهاردة ولا من أسبوع.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e7"
@@ -11755,6 +11771,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "عند الصيدلي: Do I need a prescription for this?",
     "en": "Do I need a prescription for this?",
+    "plain": "السؤال عن الروشتة بيمنع شراء دوا غلط، وده أمان.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e7"
@@ -11762,6 +11779,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تسأل عن الجرعة: How many times a day should I take it?",
     "en": "How many times a day should I take it?",
+    "plain": "الجرعة وعدد المرات أهم من اسم الدوا، فالغلط فيها خطر.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e7"
@@ -11769,6 +11787,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "في الطوارئ: I need a doctor. It's urgent.",
     "en": "I need a doctor. It's urgent.",
+    "plain": "في الطوارئ الجملة قصيرة ومباشرة، لأن الوقت مهم.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e7"
@@ -11776,6 +11795,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تسأل عن الطريق: Excuse me, how do I get to the metro station?",
     "en": "Excuse me, how do I get to the metro station?",
+    "plain": "سؤال الطريق بيبدأ بـ Excuse me، وده بيمهد للكلام مع غريب.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e7"
@@ -11783,6 +11803,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تشرح الطريق: Go straight, then take the second right.",
     "en": "Go straight, then take the second right. It's on your left.",
+    "plain": "وصف الطريق بيتقال بخطوات قصيرة، والترتيب هو اللي بيمشي الناس.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e7"
@@ -11790,6 +11811,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تسأل عن المسافة: Is it far? — No, it's about ten minutes on foot.",
     "en": "Is it far? — No, about ten minutes on foot.",
+    "plain": "السؤال عن المسافة بيحولها لوقت، وده أنفع من الأمتار في المدينة.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e7"
@@ -11797,6 +11819,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "في التاكسي: To the centre, please. How much will it cost?",
     "en": "To the centre, please. How much will it cost?",
+    "plain": "في التاكسي بتقول المكان الأول، وبعدها تسأل عن السعر قبل التحرك.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e7"
@@ -11804,6 +11827,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تسأل عن المحطة: Which line goes to the university?",
     "en": "Which line goes to the university?",
+    "plain": "سؤال المحطة بيدور على رقم الخط، والرد بيقول اتجاه السير.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e7"
@@ -11811,6 +11835,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "في المطار: Where is the check-in desk for flight MS 300?",
     "en": "Where is the check-in desk for flight MS 300?",
+    "plain": "في المطار السؤال بيركز على رقم الرحلة، لأنه اللي بيحدد المكتب.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e10"
@@ -11818,6 +11843,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "في الفندق: I have a reservation under the name Kotb.",
     "en": "I have a reservation under the name Kotb.",
+    "plain": "الحجز بيتقال بالاسم، وده اللي بيخليهم يلاقوه.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e10"
@@ -11825,6 +11851,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تسأل عن الخدمات: Is breakfast included? / What time is check-out?",
     "en": "Is breakfast included? / What time is check-out?",
+    "plain": "سؤال الفطار وتسجيل الخروج بيوفر مفاجآت في الفاتورة.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e10"
@@ -11832,6 +11859,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو في مشكلة في الأوضة: The air conditioner isn't working. Could you send someone?",
     "en": "The air conditioner isn't working. Could you send someone?",
+    "plain": "مشكلة في الأوضة بتتقال بوصف العطل وطلب واضح، والوصف بيسرّع الحل.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e10"
@@ -11839,6 +11867,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تطلب توصية: Could you recommend a good restaurant near here?",
     "en": "Could you recommend a good restaurant near here?",
+    "plain": "طلب التوصية بجملة قصيرة، وده عادي في الفنادق.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e10"
@@ -11846,6 +11875,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "في الاجتماع تبدأ: Shall we start? We have three points today.",
     "en": "Shall we start? We have three points today.",
+    "plain": "بداية الاجتماع بتحدد جدول الأعمال، فالناس تعرف عدد النقط.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e8"
@@ -11853,6 +11883,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تشارك برأي: In my opinion, we should wait one more week.",
     "en": "In my opinion, we should wait one more week.",
+    "plain": "الرأي بيبدأ بـ In my opinion، وبعده سبب، وده بيخلي الكلام مقبول.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e8"
@@ -11860,6 +11891,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "توافق مع تعديل: I agree with you, but I think the price is the problem.",
     "en": "I agree with you, but I think the price is the problem.",
+    "plain": "الموافقة الجزئية بتحفظ العلاقة وبتضيف التحفظ، وده أدق من الرفض التام.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e8"
@@ -11867,6 +11899,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تختلف بأدب: I see your point, however the deadline is fixed.",
     "en": "I see your point. However, the deadline is fixed.",
+    "plain": "الاختلاف بأدب بيعترف بوجهة النظر، وبعدها يقول الحقائق.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e8"
@@ -11874,6 +11907,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تطلب توضيح في الاجتماع: Could you go over that again, please?",
     "en": "Could you go over that again, please?",
+    "plain": "طلب التوضيح في الاجتماع بيمنع قرار على فهم غلط.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e8"
@@ -11881,6 +11915,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تلخص: So we agreed on the date and the budget.",
     "en": "So we agreed on the date and the budget.",
+    "plain": "التلخيص في آخر الاجتماع بيثبت اللي اتفق عليه، وده بيمنع الخلاف بعدين.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e8"
@@ -11888,6 +11923,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تحدد المهام: I'll send the report and you'll check the numbers.",
     "en": "I'll send the report and you'll check the numbers.",
+    "plain": "توزيع المهام بضمير واسم بيخلي كل واحد يعرف مسؤوليته.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e8"
@@ -11895,6 +11931,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تنهي الاجتماع: Let's finish here. Thank you, everyone.",
     "en": "Let's finish here. Thank you, everyone.",
+    "plain": "إنهاء الاجتماع بشكر بيدّي إحساس بالإنجاز، وبيمنع الكلام المتفرق.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e8"
@@ -11902,6 +11939,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "في البنك: I'd like to open an account.",
     "en": "I'd like to open an account.",
+    "plain": "في البنك الجملة بتبدأ بـ I'd like، وبعدها الخدمة المطلوبة.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e5"
@@ -11909,6 +11947,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تسأل عن الرسوم: Are there any fees on this account?",
     "en": "Are there any fees on this account?",
+    "plain": "السؤال عن الرسوم بيمنع مفاجأة في الرصيد، وده حقك.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e5"
@@ -11916,6 +11955,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تحويل فلوس: I want to transfer 500 pounds to this account.",
     "en": "I want to transfer 500 pounds to this account.",
+    "plain": "التحويل بيحدد المبلغ والوجهة، والتأكيد بعدها مهم.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e5"
@@ -11923,6 +11963,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو الكارت مش شغال: My card isn't working. Can you check it?",
     "en": "My card isn't working. Can you check it?",
+    "plain": "لو الكارت مش شغال، وصف المشكلة بيساعد الموظف يشخصها أسرع.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e5"
@@ -11930,6 +11971,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تسأل عن الرصيد: Could you tell me my balance, please?",
     "en": "Could you tell me my balance, please?",
+    "plain": "السؤال عن الرصيد مؤدب وبسيط، وبيوفر وقت في الطابور.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e5"
@@ -11937,6 +11979,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تحكي عن يومك: I got up early, I went to the centre, and I studied until two.",
     "en": "I got up early, I went to the centre, and I studied until two.",
+    "plain": "حكاية اليوم بالماضي البسيط وبالترتيب، وكل فعل في ماضيه.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e9"
@@ -11944,6 +11987,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تحكي عن أجازة: We travelled to Alexandria and stayed for three days.",
     "en": "We travelled to Alexandria and stayed for three days.",
+    "plain": "حكاية الأجازة بتذكر المكان والمدة، وده اللي بيسأل عنه الناس.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e9"
@@ -11951,6 +11995,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تسأل عن حكاية: How was your trip? / What did you do at the weekend?",
     "en": "How was your trip? / What did you do at the weekend?",
+    "plain": "سؤال عن الحكاية بيدّي الطرف التاني فرصة يتكلم، وده أدب في الحوار.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e9"
@@ -11958,6 +12003,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تخطط مع حد: Are you free on Thursday? We could study together.",
     "en": "Are you free on Thursday? We could study together.",
+    "plain": "التخطيط المشترك بيبدأ بسؤال عن الوقت، وبعده اقتراح.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e10"
@@ -11965,6 +12011,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تأكد ميعاد: So, Thursday at five at the centre. See you then.",
     "en": "So, Thursday at five at the centre. See you then.",
+    "plain": "تأكيد الميعاد في الآخر بيمنع اللبس، وبيثبت اللي اتفق عليه.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e10"
@@ -11972,6 +12019,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تلغي ميعاد: I'm sorry, I can't come today. Can we move it to tomorrow?",
     "en": "I'm sorry, I can't come today. Can we move it to tomorrow?",
+    "plain": "الإلغاء بيعتذر ويقترح بديل، وده بيحفظ الميعاد والعلاقة.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e10"
@@ -11979,6 +12027,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "في الفصل تطلب مساعدة المدرس: Could you explain this part again?",
     "en": "Could you explain this part again?",
+    "plain": "طلب الشرح تاني مش ضعف، لأنه أسرع من الفهم الغلط.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e3"
@@ -11986,6 +12035,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تسأل عن معنى كلمة: What does \"invoice\" mean?",
     "en": "What does \"invoice\" mean?",
+    "plain": "السؤال عن معنى كلمة بيكتبها بين علامتي تنصيص، فالرد يبقى واضح.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e3"
@@ -11993,6 +12043,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تسأل عن التهجئة: How do you spell your surname?",
     "en": "How do you spell your surname?",
+    "plain": "طلب التهجئة مهم في الأسماء، والغلط فيها بيكسر الملفات الرسمية.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e3"
@@ -12000,6 +12051,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تطلب من زميل يقرضك حاجة: Could I borrow your pen for a moment?",
     "en": "Could I borrow your pen for a moment?",
+    "plain": "الاستلاف بجملة قصيرة ومؤدبة، وبرد الحاجة بعدها.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e3"
@@ -12007,6 +12059,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تعتذر عن الغياب: I couldn't come yesterday because I was ill.",
     "en": "I couldn't come yesterday because I was ill.",
+    "plain": "الاعتذار عن الغياب بيذكر السبب بإيجاز، وده مقبول في الشغل والدراسة.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e3"
@@ -12014,6 +12067,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تطلب تأجيل تسليم: Could I have two more days for the assignment?",
     "en": "Could I have two more days for the assignment?",
+    "plain": "طلب التأجيل بيتقال بمدة محددة، والموافقة بتتوقف على السبب.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e3"
@@ -12021,6 +12075,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تقدم حد لمديرك: This is Mona, our new accountant.",
     "en": "This is Mona, our new accountant.",
+    "plain": "تقديم حد جديد لمديرك بيعرّفه بالاسم والدور، وده بيسهل التعامل.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e2"
@@ -12028,6 +12083,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تسأل عن رقم تليفون: Could I have your phone number?",
     "en": "Could I have your phone number?",
+    "plain": "طلب رقم التليفون بجملة مؤدبة، والرد بيتقال رقم رقم.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e2"
@@ -12035,6 +12091,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تقرأ رقم تليفون بالإنجليزي: 0106 058 2201 = oh one oh six, oh five eight, two two oh one.",
     "en": "oh one oh six, oh five eight, two two oh one (0 is often said \"oh\").",
+    "plain": "الرقم بيتقري رقم رقم، والصفر بيتقال oh، وده المتعارف عليه في التليفون.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e2"
@@ -12042,6 +12099,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تقرأ إيميل بالإنجليزي: ahmed dot kotb at gmail dot com.",
     "en": "ahmed dot kotb at gmail dot com.",
+    "plain": "الإيميل بيتقري بالكلمات: dot وat، والرمز @ اسمه at.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e2"
@@ -12049,6 +12107,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تتمنى التوفيق: Good luck with your exam!",
     "en": "Good luck with your exam! / Well done!",
+    "plain": "التمني بالتوفيق بجملة قصيرة، وده بيشجع قبل الامتحان.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e1"
@@ -12056,6 +12115,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تعزي حد: I'm so sorry to hear that.",
     "en": "I'm so sorry to hear that.",
+    "plain": "التعزية بجملة قصيرة وصادقة، والكلام الكتير بيقلل الأثر.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e1"
@@ -12063,6 +12123,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تهنئ: Congratulations on your new job!",
     "en": "Congratulations on your new job!",
+    "plain": "التهنئة بتبدأ بـ Congratulations، وبعدها المناسبة.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e1"
@@ -12070,6 +12131,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تشجع حد: Don't worry, you can do it.",
     "en": "Don't worry, you can do it.",
+    "plain": "التشجيع بجملة قصيرة بيفرق، وخصوصاً قبل حاجة مخيفة.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e1"
@@ -12077,6 +12139,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تطلب من حد يهدى: Take your time. There's no rush.",
     "en": "Take your time. There's no rush.",
+    "plain": "طلب الهدوء بجملة مطمنة، وده أنفع من الاستعجال.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e1"
@@ -12084,6 +12147,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تسأل عن السبب بأدب: Could you tell me why the price changed?",
     "en": "Could you tell me why the price changed?",
+    "plain": "السؤال عن السبب بأدب بيبدأ بـ could you tell me، وبعده الطلب.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e8"
@@ -12091,6 +12155,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تعطي خبر وحش في الشغل: I'm afraid we have a problem with the delivery.",
     "en": "I'm afraid we have a problem with the delivery.",
+    "plain": "الخبر الوحش في الشغل بيبدأ بـ I'm afraid، وبعده المشكلة.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e8"
@@ -12098,6 +12163,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تقترح حل: We could send half the order today and the rest on Monday.",
     "en": "We could send half the order today and the rest on Monday.",
+    "plain": "الحل المقترح بيفتح باب النقاش، وده أفضل من الشكوى.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e8"
@@ -12105,6 +12171,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "تتفاوض على السعر: If we take twenty, can you reduce the price?",
     "en": "If we take twenty, can you reduce the price?",
+    "plain": "التفاوض على السعر بشرط كمية، وده بيخلي العرض منطقي.",
     "kind": "phrase",
     "topic": "جُمل لكل موقف",
     "lesson": "e5"
@@ -12114,6 +12181,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+C ينسخ النص المحدد، وبيفضل في الحافظة لحد ما تلصقه.",
     "en": "Copy the selected text.",
+    "plain": "النسخ بيسيب النص في مكانه، والحافظة بتحتفظ بيه لحد اللصق.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
     "lesson": "e1",
@@ -12123,6 +12191,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+X يقص النص المحدد: بيشيله من مكانه ويحطه في الحافظة.",
     "en": "Cut the selected text.",
+    "plain": "القص بيشيل النص من مكانه، وده الفرق بينه وبين النسخ.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
     "lesson": "e1",
@@ -12132,6 +12201,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+V يلصق اللي في الحافظة في مكان المؤشر.",
     "en": "Paste.",
+    "plain": "اللصق بيحط اللي في الحافظة عند المؤشر، وممكن يتكرر كذا مرة.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
     "lesson": "e1",
@@ -12141,6 +12211,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+Z يرجّع آخر خطوة (Undo)، وتقدر تضغطه أكتر من مرة.",
     "en": "Undo the last action.",
+    "plain": "التراجع بيرجع خطوة، ولو ضغطته كذا مرة بيرجع خطوات ورا.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
     "lesson": "e1",
@@ -12150,6 +12221,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+Y يعيد الخطوة اللي عملتلها Undo (Redo).",
     "en": "Redo.",
+    "plain": "الإعادة بترجع اللي اتشال بالتراجع، والاتنين بيشتغلوا مع بعض.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
     "lesson": "e1",
@@ -12159,6 +12231,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+A يحدد كل النص أو كل الصفوف في الجدول.",
     "en": "Select all.",
+    "plain": "تحديد الكل بيسرع التنسيق أو النسخ، وخد بالك مع الحذف.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
     "lesson": "e1",
@@ -12168,6 +12241,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+B يخلي النص غامق، وCtrl+I مائل، وCtrl+U تحته خط.",
     "en": "Bold / italic / underline.",
+    "plain": "التنسيقات التلاتة بتتطبق وتتشال بنفس الاختصار، وده بيسرع الكتابة.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
     "lesson": "e1",
@@ -12177,6 +12251,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Shift مع الحرف بيكتب الحرف الكبير (Capital).",
     "en": "Hold Shift for a capital letter.",
+    "plain": "الشفت بيحوّل الحرف لكبير مؤقتاً، وبيرجع لحاله بعد ما تسيبه.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
     "lesson": "e1",
@@ -12186,6 +12261,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Caps Lock بيخلي كل الحروف كبيرة لحد ما تقفله تاني، ولمبة على الكيبورد بتوريك إنه شغال.",
     "en": "Caps Lock = all capitals on.",
+    "plain": "الكابس لوك بيفضل شغال، فلو الحروف كلها كبيرة اطفيه باللمبة.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
     "lesson": "e1",
@@ -12195,6 +12271,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Shift+F3 بيغيّر حالة الحروف في Word بين كل حروف كبيرة وصغيرة وأول حرف كبير.",
     "en": "Change case in Word.",
+    "plain": "تغيير حالة الحروف بيوفر إعادة كتابة، وبيشتغل على النص المحدد.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
     "lesson": "e1",
@@ -12204,6 +12281,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Home بيروح لأول السطر، وEnd لآخر السطر.",
     "en": "Start / end of line.",
+    "plain": "أول السطر وآخره، وده أسرع من تحريك المؤشر حرف حرف.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
     "lesson": "e1",
@@ -12213,6 +12291,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+Home بيروح لأول المستند، وCtrl+End لآخره.",
     "en": "Start / end of document.",
+    "plain": "أول المستند وآخره، وده مفيد في الملفات الطويلة.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
     "lesson": "e1",
@@ -12222,6 +12301,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+السهم الشمال أو اليمين بينقلك كلمة كلمة بدل حرف حرف.",
     "en": "Move one word at a time.",
+    "plain": "التنقل كلمة كلمة أسرع بكتير من حرف حرف في التصحيح.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
     "lesson": "e1",
@@ -12231,6 +12311,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+Backspace بيمسح الكلمة اللي قبل المؤشر كلها مرة واحدة.",
     "en": "Delete the previous word.",
+    "plain": "مسح الكلمة كلها مرة واحدة بيوفر وقت في إعادة الكتابة.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
     "lesson": "e1",
@@ -12240,6 +12321,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+Delete بيمسح الكلمة اللي بعد المؤشر.",
     "en": "Delete the next word.",
+    "plain": "مسح الكلمة اللي بعد المؤشر، وده أنفع لو انت في أول الكلمة.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
     "lesson": "e1",
@@ -12249,6 +12331,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Shift+السهم بيحدد النص حرف حرف، وCtrl+Shift+السهم بيحدده كلمة كلمة.",
     "en": "Select by character / by word.",
+    "plain": "التحديد بالشفت هو اللي بيسمح بالنسخ والتنسيق، وبدونه الاختصارات مش بتشتغل.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
     "lesson": "e1",
@@ -12258,6 +12341,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Shift+Home بيحدد من المؤشر لأول السطر، وShift+End لآخر السطر.",
     "en": "Select to start / end of line.",
+    "plain": "التحديد لأول السطر أو آخره بيسرع التعديل في سطر واحد.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
     "lesson": "e1",
@@ -12267,6 +12351,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+F بيفتح البحث، وCtrl+H البحث والاستبدال في Word.",
     "en": "Find / Replace.",
+    "plain": "البحث والاستبدال بيوفر وقت كبير في الملفات الطويلة.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
     "lesson": "e1",
@@ -12276,6 +12361,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+S بيحفظ الملف، واعمله عادة بعد كل شوية شغل.",
     "en": "Save.",
+    "plain": "الحفظ العادي بيكتب في نفس الملف، وده اللي بيمنع فقد الشغل.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
     "lesson": "e1",
@@ -12285,6 +12371,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "F7 بيفتح التدقيق الإملائي والنحوي في Word.",
     "en": "Spelling and grammar check.",
+    "plain": "التدقيق بيمسك الأخطاء الواضحة، بس مش بيفهم المعنى.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
     "lesson": "e1",
@@ -12294,6 +12381,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Shift+F7 بيفتح القاموس/thesaurus للكلمة المحددة.",
     "en": "Thesaurus.",
+    "plain": "القاموس بيدي كلمات قريبة في المعنى، وده بيفيد في الكتابة الرسمية.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
     "lesson": "e1",
@@ -12303,6 +12391,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الفاصلة (,) على الكيبورد الإنجليزي جنب حرف M، والفاصلة النقطية (.) جنبها.",
     "en": "Comma and full stop on the English layout.",
+    "plain": "مكان الفاصلة والنقطة ثابت على الكيبورد الإنجليزي، وده بيسرع الكتابة.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
     "lesson": "e1",
@@ -12312,6 +12401,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "علامة الاستفهام (?) بـ Shift + / ، وعلامة التعجب (!) بـ Shift + 1.",
     "en": "Question mark and exclamation mark.",
+    "plain": "علامات الترقيم دي بتتكتب بالشفت، ومكانها على الأرقام.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
     "lesson": "e1",
@@ -12321,6 +12411,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "النقطتين (:) بـ Shift + ; والفاصلة المنقوطة (;) من غير Shift.",
     "en": "Colon and semicolon.",
+    "plain": "النقطتين والمنقوطة على نفس الزر، والفرق في الشفت.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
     "lesson": "e1",
@@ -12330,6 +12421,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "علامة التنصيص (\" \") بـ Shift + ' ، والـ apostrophe (') من غير Shift.",
     "en": "Double quote and apostrophe.",
+    "plain": "التنصيص والـ apostrophe على نفس الزر، والفرق في الشفت.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
     "lesson": "e1",
@@ -12339,6 +12431,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الأقواس ( ) بـ Shift + 9 وShift + 0.",
     "en": "Parentheses.",
+    "plain": "الأقواس على الرقمين 9 و0 بالشفت، وده بيتحفظ بسرعة.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
     "lesson": "e1",
@@ -12348,6 +12441,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الشرطة (-) من غير Shift، والشرطة السفلية (_) بـ Shift + -.",
     "en": "Hyphen and underscore.",
+    "plain": "الشرطة والشرطة السفلية على نفس الزر، والفرق في الشفت.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
     "lesson": "e1",
@@ -12357,6 +12451,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "علامة @ على الكيبورد الأمريكي بـ Shift + 2.",
     "en": "At sign on the US layout.",
+    "plain": "علامة @ على الرقم 2 بالشفت في الكيبورد الأمريكي.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
     "lesson": "e1",
@@ -12366,6 +12461,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "علامة & بـ Shift + 7، وعلامة % بـ Shift + 5، وعلامة # بـ Shift + 3.",
     "en": "Ampersand, percent, hash.",
+    "plain": "علامات الحساب والمال على الأرقام بالشفت، وكل واحدة مكانها ثابت.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
     "lesson": "e1",
@@ -12375,6 +12471,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "علامة $ بـ Shift + 4، وعلامة * بـ Shift + 8.",
     "en": "Dollar and asterisk.",
+    "plain": "علامة الدولار والنجمة على نفس الصف، وكل واحدة بالشفت.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
     "lesson": "e1",
@@ -12384,6 +12481,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الشرطة المائلة / جنب Shift الشمال، والشرطة العكسية \\ فوق Enter في بعض الكيبوردات.",
     "en": "Forward slash and backslash.",
+    "plain": "الشرطة المائلة جنب الشفت الشمال، والعكسية في مكان تاني.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
     "lesson": "e1",
@@ -12393,6 +12491,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Win+Space بيغيّر لغة الكيبورد بين العربي والإنجليزي، وAlt+Shift نفس الوظيفة لو مفعّلة.",
     "en": "Switch keyboard language.",
+    "plain": "تبديل اللغة بيتعمل بالاختصار، وده أسرع من الكليك على شريط اللغة.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
     "lesson": "e1",
@@ -12402,6 +12501,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "علامة @ لو الكيبورد عربي: أسهل طريقة تكتبها من لوحة الرموز Win+. أو تحوّل للإنجليزي.",
     "en": "Win+. opens the symbol panel.",
+    "plain": "لو الكيبورد عربي، لوحة الرموز أسهل من تغيير اللغة كل مرة.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
     "lesson": "e1",
@@ -12411,6 +12511,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Win+V بيفتح تاريخ الحافظة: آخر حاجات نسختها، تختار منها بدل ما تنسخ تاني.",
     "en": "Clipboard history.",
+    "plain": "تاريخ الحافظة بيوفر إعادة النسخ، وبيخليك تختار من آخر عشر حاجات.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
     "lesson": "e1",
@@ -12420,6 +12521,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Win+Shift+S بيقص جزء من الشاشة كصورة، مفيد تشرح بيه خطأ في برنامج.",
     "en": "Snipping tool screenshot.",
+    "plain": "قص الشاشة بيوثق المشكلة بصورة، وده أنفع من وصفها بالكلام.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
     "lesson": "e1",
@@ -12429,6 +12531,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+Enter في Word بيدخل صفحة جديدة، وفي Outlook بيبعت الرسالة.",
     "en": "Page break in Word / send in Outlook.",
+    "plain": "الاختصار ده بيعمل حاجة مختلفة حسب البرنامج، فخد بالك وانت فين.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
     "lesson": "e1",
@@ -12438,6 +12541,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Shift+Enter بيعمل سطر جديد جوّا نفس الفقرة من غير ما يبدأ فقرة جديدة.",
     "en": "Line break inside the same paragraph.",
+    "plain": "السطر الجديد جوّا الفقرة بيمنع المسافات الزيادة بين الفقرات.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
     "lesson": "e1",
@@ -12447,6 +12551,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Enter بيعمل فقرة جديدة كاملة، وده الفرق بينه وبين Shift+Enter.",
     "en": "New paragraph.",
+    "plain": "الفرق بين الفقرة والسطر بيفرق في التنسيق والتعداد.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
     "lesson": "e1",
@@ -12456,6 +12561,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Tab بينقل بين الخانات والحقول، وفي Word بيزحزح أول السطر.",
     "en": "Next field / indent.",
+    "plain": "التاب بينقل بين الخانات، وبيزحزح السطر في الكتابة، والاستخدام حسب البرنامج.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
     "lesson": "e1",
@@ -12465,6 +12571,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+Alt+M في Word بيضيف تعليق على الجزء المحدد.",
     "en": "Insert a comment.",
+    "plain": "التعليق بيوضح ملاحظة لمراجع، ومابيتطبعش مع النص في الغالب.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
     "lesson": "e1",
@@ -12474,6 +12581,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "F4 في Word بيكرر آخر أمر عملته، زي التنسيق على كلمة تانية.",
     "en": "Repeat the last action.",
+    "plain": "تكرار آخر أمر بيوفر إعادة التنسيق، وده أسرع طريقة في Word.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
     "lesson": "e1",
@@ -12483,6 +12591,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Alt+F4 بيقفل البرنامج، ولو مش محفوظ بيسألك تحفظ.",
     "en": "Close the program.",
+    "plain": "إغلاق البرنامج بيسأل عن الحفظ، فمش بتخسر الشغل لو ردت صح.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
     "lesson": "e1",
@@ -12492,6 +12601,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "F1 بيفتح المساعدة في أي برنامج أوفيس، وممكن تدور فيها على اسم الأمر.",
     "en": "Help.",
+    "plain": "المساعدة بتوريك مكان الأمر، وده أسرع من تدور في التبويبات.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
     "lesson": "e1",
@@ -12501,6 +12611,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Esc بيقفل القائمة أو يلغي العملية من غير تنفيذ.",
     "en": "Cancel / close the menu.",
+    "plain": "الخروج من القائمة بيلغي العملية، ومش بيحفظ أي تغيير.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
     "lesson": "e1",
@@ -12510,6 +12621,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الكتابة باللمس: صوابعك على صف الوسط asdf (الشمال) وjkl; (اليمين)، والفهرسين على f وj.",
     "en": "Home row: a s d f — j k l ; with the index fingers on f and j.",
+    "plain": "الكتابة باللمس بتبدأ من صف الوسط، والفهرسين هما نقطة الرجوع.",
     "kind": "rule",
     "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
     "lesson": "e1",
@@ -12518,6 +12630,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الشفت بيبقى على Shift الشمال للحركات اليمين، وعلى Shift اليمين للحروف الشمال، عشان ماتتعبش.",
     "en": "Use the opposite-hand Shift key.",
+    "plain": "استخدام الشفت المعاكس بيمنع تعب الإيد، وده اللي بيفرق في السرعة.",
     "kind": "rule",
     "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
     "lesson": "e1",
@@ -12526,6 +12639,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "السرعة المفيدة للشغل من 30 لـ 40 كلمة في الدقيقة، وبتيجي بالتمرين اليومي مش بالحفظ.",
     "en": "30–40 words per minute is a useful office speed.",
+    "plain": "السرعة بتيجي بالتمرين اليومي، والحفظ مش بيكفي.",
     "kind": "rule",
     "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
     "lesson": "e1",
@@ -12534,6 +12648,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "ماتكتبش وانت بتبص على الكيبورد: بص على الشاشة، والغلط بيتصلح بعدين.",
     "en": "Do not look at the keyboard while typing.",
+    "plain": "البص على الشاشة بيبني الذاكرة العضلية، وده اللي بيخلي السرعة تزيد.",
     "kind": "rule",
     "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
     "lesson": "e1",
@@ -12542,6 +12657,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "المسافة بعد الفاصلة والنقطة: مسافة واحدة بعد الفاصلة، ومسافتين بعد النقطة في الكتابة القديمة وواحدة في الحديثة.",
     "en": "One space after a comma; one space after a full stop in modern writing.",
+    "plain": "المسافة بعد علامة الترقيم قاعدة ثابتة، والغلط فيها بيلخبط القراءة.",
     "kind": "rule",
     "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
     "lesson": "e1",
@@ -12550,6 +12666,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الحروف الكبيرة: أول الجملة، وأسماء الناس، والبلاد، والأيام، والشهور، واللغات، وI دايماً.",
     "en": "Capital letters: sentence start, names, countries, days, months, languages, and always I.",
+    "plain": "الحروف الكبيرة قاعدة واضحة، وأي استثناء بيتحفظ.",
     "kind": "rule",
     "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
     "lesson": "e1",
@@ -12558,6 +12675,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الاختصارات في الكتابة الرسمية بتتكتب كاملة، والاختصار المسموح بس في الكلام العادي.",
     "en": "Formal writing: write do not, not don't.",
+    "plain": "الاختصارات في الكتابة الرسمية بتتكتب كاملة، لأن الاختصار بيبان غير مهني.",
     "kind": "rule",
     "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
     "lesson": "e1",
@@ -12566,6 +12684,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "المراجعة الأخيرة: اقرا النص بصوت عالي، وبعدين بالعكس كلمة كلمة، هتلاقي الأخطاء اللي عينك عدّتها.",
     "en": "Read it aloud, then read it backwards.",
+    "plain": "القراءة بصوت عالي بتكشف الجمل المتكسرة، والمراجعة بالعكس بتكشف الأخطاء الصغيرة.",
     "kind": "rule",
     "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
     "lesson": "e1",
@@ -12574,6 +12693,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "التمرين العملي: اكتب فقرة عشر أسطر عن يومك باستخدام 5 اختصارات من اللي فوق على الأقل.",
     "en": "Write ten lines about your day using at least five of these shortcuts.",
+    "plain": "التمرين على اللي اتعلمته هو اللي بيثبته، والفقرة القصيرة كفاية للبداية.",
     "kind": "rule",
     "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
     "lesson": "e1",
@@ -12582,6 +12702,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "قبل ما تبعت أي إيميل إنجليزي: تدقيق إملائي، وبعدين قراءة سريعة للاسم والمرفق.",
     "en": "Spell check, then check the name and the attachment.",
+    "plain": "لما تلاقي حاجة مش فاهمة، اكتبها في قايمة وارجع لها بعدين، وده أسرع من الوقوف عندها.",
     "kind": "rule",
     "topic": "اختصارات الكيبورد للكتابة بالإنجليزي",
     "lesson": "e1",
