@@ -1242,141 +1242,175 @@ window.CONTENT_ITEMS = {
    },
    {
     "ar": "(حفظ بصيغة doc) بيتطلب لما الجهاز التاني قديم، وبيضيع بعض الميزات.",
-    "en": "Saving as .doc is needed for old machines and loses some features."
+    "en": "Saving as .doc is needed for old machines and loses some features.",
+    "plain": "حفظ بصيغة doc بيتطلب لما الجهاز التاني قديم، بس بعض الميزات الحديثة بتضيع في الملف.",
    },
    {
     "ar": "(وضع التوافق) بيقلل الميزات الحديثة عشان الملف يتفتح في كل مكان.",
-    "en": "Compatibility Mode limits modern features so the file opens anywhere."
+    "en": "Compatibility Mode limits modern features so the file opens anywhere.",
+    "plain": "وضع التوافق بيقلل الميزات الحديثة عشان الملف يتفتح في أي نسخة قديمة.",
    },
    {
     "ar": "(الوصف البديل) للصور من (تنسيق الصورة) ثم (نص بديل).",
-    "en": "Alt text for pictures is on Picture Format then Alt Text."
+    "en": "Alt text for pictures is on Picture Format then Alt Text.",
+    "plain": "الوصف البديل للصور من تنسيق الصورة ثم نص بديل، وده اللي قارئ الشاشة بينطقه.",
    },
    {
     "ar": "(مدقق التسهيل) في (مراجعة) بيلاقي الصور من غير وصف.",
-    "en": "The Accessibility Checker on the Review tab finds pictures without alt text."
+    "en": "The Accessibility Checker on the Review tab finds pictures without alt text.",
+    "plain": "مدقق التسهيل في مراجعة بيلاقي الصور اللي من غير وصف بديل ويقولك عليها.",
    },
    {
     "ar": "(العناوين) الحقيقية أهم من التنسيق اليدوي لقارئ الشاشة وللفهرس.",
-    "en": "Real heading styles matter for screen readers and the table of contents."
+    "en": "Real heading styles matter for screen readers and the table of contents.",
+    "plain": "العناوين الحقيقية أهم من التنسيق اليدوي، لأن قارئ الشاشة والفهرس بيعتمدوا عليها.",
    },
    {
     "ar": "(اللغة) لكل جزء من النص بتخلي التدقيق صح في المستند المختلط.",
-    "en": "Setting the language per run keeps proofing right in a mixed document."
+    "en": "Setting the language per run keeps proofing right in a mixed document.",
+    "plain": "لما تحدد اللغة لكل جزء من النص، التدقيق يبقى صح في المستند المختلط عربي وإنجليزي.",
    }
   ],
   "practice": [
    {
     "ar": "Ctrl+Shift+F12 بيفتح الطباعة في بعض النسخ، وCtrl+P في كلها.",
-    "en": "Ctrl+Shift+F12 opens printing in some builds; Ctrl+P works in all."
+    "en": "Ctrl+Shift+F12 opens printing in some builds; Ctrl+P works in all.",
+    "plain": "Ctrl+Shift+F12 بيفتح الطباعة في بعض النسخ بس، وCtrl+P شغال في كلها.",
    },
    {
     "ar": "Alt+Ctrl+Shift+S بيوريك جزء الأنماط لو مش ظاهر.",
-    "en": "Alt+Ctrl+Shift+S shows the Styles pane when it is hidden."
+    "en": "Alt+Ctrl+Shift+S shows the Styles pane when it is hidden.",
+    "plain": "لو جزء الأنماط مش ظاهر، Alt+Ctrl+Shift+S بيوريه لك على الجنب.",
    },
    {
     "ar": "Ctrl+F3 بيقص النص ويحفظه في (البناء التلقائي).",
-    "en": "Ctrl+F3 cuts the text into AutoText."
+    "en": "Ctrl+F3 cuts the text into AutoText.",
+    "plain": "Ctrl+F3 بيقص النص ويحفظه في البناء التلقائي عشان تلزقه بعدين.",
    },
    {
     "ar": "F3 بيلزق آخر نص محفوظ في البناء التلقائي بعد كتابة أول كلمة.",
-    "en": "F3 pastes the last AutoText entry after you type its first letters."
+    "en": "F3 pastes the last AutoText entry after you type its first letters.",
+    "plain": "اكتب أول كلمة من النص المحفوظ ودوس F3، ويرجع لك آخر نص في البناء التلقائي.",
    },
    {
     "ar": "Alt+F3 بيعمل بناء تلقائي من النص المحدد.",
-    "en": "Alt+F3 creates an AutoText entry from the selection."
+    "en": "Alt+F3 creates an AutoText entry from the selection.",
+    "plain": "Alt+F3 بيعمل بناء تلقائي من النص اللي محددّه، فتحفظه لأي مستند تاني.",
    },
    {
     "ar": "Ctrl+Shift+F3 بيلزق محتوى البناء التلقائي كامل.",
-    "en": "Ctrl+Shift+F3 pastes the whole AutoText entry."
+    "en": "Ctrl+Shift+F3 pastes the whole AutoText entry.",
+    "plain": "Ctrl+Shift+F3 بيلزق محتوى البناء التلقائي كامل، مش أول كلمة بس.",
    },
    {
     "ar": "Ctrl+Alt+V بيفتح (لصق خاص) في Word.",
-    "en": "Ctrl+Alt+V opens Paste Special in Word."
+    "en": "Ctrl+Alt+V opens Paste Special in Word.",
+    "plain": "Ctrl+Alt+V بيفتح لصق خاص في Word، ومنه تختار شكل المحتوى اللي جاي.",
    },
    {
     "ar": "(لصق خاص) ثم (صورة) بيحول الجدول لصورة مش قابلة للتعديل.",
-    "en": "Paste Special then Picture turns a table into an image you cannot edit."
+    "en": "Paste Special then Picture turns a table into an image you cannot edit.",
+    "plain": "لصق خاص ثم صورة بيحول الجدول لصورة، فتبقى مش قادر تعدل خلاياها.",
    },
    {
     "ar": "(لصق خاص) ثم (نص غير منسق) بيمنع تنسيق المصدر.",
-    "en": "Paste Special then Unformatted Text drops the source formatting."
+    "en": "Paste Special then Unformatted Text drops the source formatting.",
+    "plain": "لصق خاص ثم نص غير منسق بيمنع تنسيق المصدر وياخد شكل مستندك.",
    },
    {
     "ar": "(خيارات اللصق) بتظهر تحت النص بعد اللصق مباشرة.",
-    "en": "Paste Options appear under the text right after pasting."
+    "en": "Paste Options appear under the text right after pasting.",
+    "plain": "خيارات اللصق بتظهر تحت النص بعد اللصق على طول، تختار منها الشكل.",
    },
    {
     "ar": "Ctrl+Shift+V بيلزق كنص عادي في النسخ الحديثة.",
-    "en": "Ctrl+Shift+V pastes as plain text in recent builds."
+    "en": "Ctrl+Shift+V pastes as plain text in recent builds.",
+    "plain": "Ctrl+Shift+V بيلزق كنص عادي في النسخ الحديثة، من غير تنسيق.",
    },
    {
     "ar": "(تنسيق تلقائي) للجداول من (خيارات الجدول) بعد اللصق.",
-    "en": "Table AutoFormat is under Table Options after pasting."
+    "en": "Table AutoFormat is under Table Options after pasting.",
+    "plain": "تنسيق تلقائي للجداول في خيارات الجدول اللي بتظهر بعد لصق الجدول.",
    },
    {
     "ar": "(إدراج تعليق صوتي) مش موجود في Word، والنص هو الوسيلة.",
-    "en": "There is no voice comment in Word; text is the way."
+    "en": "There is no voice comment in Word; text is the way.",
+    "plain": "مفيش تعليق صوتي في Word، فالوسيلة إنك تكتب التعليق نص.",
    },
    {
     "ar": "(مراجعة) ثم (قراءة بصوت عالي) بتقرا النص بالعربي والإنجليزي.",
-    "en": "Read Aloud on the Review tab reads Arabic and English."
+    "en": "Read Aloud on the Review tab reads Arabic and English.",
+    "plain": "قراءة بصوت عالي في مراجعة بتقرا النص بالعربي والإنجليزي، وتقدر تسمعه قبل التسليم.",
    },
    {
     "ar": "(الترجمة) بتفتح مترجم على الإنترنت وبتشتغل مع العربي.",
-    "en": "Translate opens an online translator and works with Arabic."
+    "en": "Translate opens an online translator and works with Arabic.",
+    "plain": "الترجمة بتفتح مترجم على الإنترنت وبتشتغل مع العربي، فمحتاجة اتصال.",
    },
    {
     "ar": "(البحث الذكي) بيبحث على الويب من داخل المستند.",
-    "en": "Smart Lookup searches the web from inside the document."
+    "en": "Smart Lookup searches the web from inside the document.",
+    "plain": "البحث الذكي بيبحث على الويب من جوه المستند من غير ما تسيبه.",
    },
    {
     "ar": "(باحث) في (مراجع) بيساعد في المصادر الأكاديمية.",
-    "en": "Researcher on the References tab helps with academic sources."
+    "en": "Researcher on the References tab helps with academic sources.",
+    "plain": "باحث في مراجع بيساعدك تلاقي مصادر أكاديمية وتستشهد بيها.",
    },
    {
     "ar": "(الحواشي) بترقّم تلقائي، والترقيم بيتغير لما تضيف واحدة في النص.",
-    "en": "Footnotes renumber themselves when you add one in the middle."
+    "en": "Footnotes renumber themselves when you add one in the middle.",
+    "plain": "الحواشي بترقّم لوحدها، ولما تضيف واحدة في النص الترقيم كله بيتظبط.",
    },
    {
     "ar": "(الحاشية) بتفضل في نفس الصفحة اللي فيها الإشارة.",
-    "en": "A footnote stays on the page as its reference."
+    "en": "A footnote stays on the page as its reference.",
+    "plain": "الحاشية بتفضل في نفس الصفحة اللي فيها إشارتها، مش تروح لصفحة تانية.",
    },
    {
     "ar": "(فاصل الحواشي) بيتظبط من (مراجع) ثم (خيارات الحاشية).",
-    "en": "Footnote separators are set from References then Footnote Options."
+    "en": "Footnote separators are set from References then Footnote Options.",
+    "plain": "فاصل الحواشي بيتظبط من مراجع ثم خيارات الحاشية، لو عايز تغيّر شكله.",
    },
    {
     "ar": "(حاشية سفلية) في جدول بتحتاج مساحة، فكبر الصف أو افصل الجدول.",
-    "en": "A footnote inside a table needs room, so widen the row or split the table."
+    "en": "A footnote inside a table needs room, so widen the row or split the table.",
+    "plain": "لو الحاشية جوه جدول ومفيش مكان، كبّر الصف أو افصل الجدول لجدولين.",
    },
    {
     "ar": "(مستند من قالب) من (ملف) ثم (جديد) وبتختار قالب.",
-    "en": "A document from a template comes from File then New."
+    "en": "A document from a template comes from File then New.",
+    "plain": "مستند من قالب من ملف ثم جديد، وتختار القالب اللي يناسب الشغل.",
    },
    {
     "ar": "(حفظ كقالب) من (حفظ باسم) ثم (قالب Word).",
-    "en": "Save as Template is in Save As."
+    "en": "Save as Template is in Save As.",
+    "plain": "حفظ كقالب موجود في حفظ باسم، وبتختار قالب Word من أنواع الملفات.",
    },
    {
     "ar": "(القالب) بيتحفظ في مجلد القوالب وبيظهر في (جديد).",
-    "en": "A template is saved in the templates folder and appears under New."
+    "en": "A template is saved in the templates folder and appears under New.",
+    "plain": "القالب بيتحفظ في مجلد القوالب وبيظهر تحت جديد لما تعمل مستند.",
    },
    {
     "ar": "(الأنماط) في القالب بتتنقل للمستندات الجديدة.",
-    "en": "Styles in a template carry into new documents."
+    "en": "Styles in a template carry into new documents.",
+    "plain": "الأنماط اللي في القالب بتتنقل للمستندات الجديدة، فالتنسيق يبقى جاهز.",
    },
    {
     "ar": "(الصفحة الرئيسية) للقالب من (إدراج) ثم (ترويسة) ثم (تحرير الترويسة).",
-    "en": "The template's header is edited from Insert then Header then Edit Header."
+    "en": "The template's header is edited from Insert then Header then Edit Header.",
+    "plain": "ترويسة القالب بتتعدل من إدراج ثم ترويسة ثم تحرير الترويسة.",
    },
    {
     "ar": "(حقول) زي {DATE} و{PAGE} بتتحدث مع الطباعة.",
-    "en": "Fields such as DATE and PAGE update when printed."
+    "en": "Fields such as DATE and PAGE update when printed.",
+    "plain": "الحقول زي DATE وPAGE بتتحدث لوحدها مع الطباعة، فالتاريخ بيطلع صح.",
    },
    {
     "ar": "Ctrl+F11 بيقفل الحقل، وCtrl+Shift+F11 بيفتحه.",
-    "en": "Ctrl+F11 locks a field and Ctrl+Shift+F11 unlocks it."
+    "en": "Ctrl+F11 locks a field and Ctrl+Shift+F11 unlocks it.",
+    "plain": "Ctrl+F11 بيقفل الحقل عشان ما يتغيرش، وCtrl+Shift+F11 بيفتحه تاني.",
    },
    {
     "ar": "(تحديث الحقول) قبل الطباعة بـ Ctrl+A ثم F9.",
