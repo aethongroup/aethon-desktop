@@ -42,5 +42,21 @@ python3 "$HERE/permission-sheet.py" screen "$T/settings.xml" com.aethon.omnivers
 [ "$rc" = 1 ] && echo "PASS: a Permissions heading drawn by another package is not the app's screen" \
   || { echo "FAIL: another package's Permissions heading answered $rc, wanted 1"; bad=$((bad+1)); }
 
+
+# CONTRACT 11: THE VERDICT IS ANDROID'S OWN SHEET. After the tap, the action the gate presses has to be the
+# permission controller's own Allow, not a button the app drew that happens to say Allow - the app's screen
+# already carries one, and pressing it would "grant" nothing while the gate reported a pass.
+plant "$T/controller.xml" "com.google.android.permissioncontroller" \
+  '<node index="0" text="Allow" resource-id="com.google.android.permissioncontroller:id/permission_allow_foreground_only_button" class="android.widget.Button" clickable="true" enabled="true" package="com.google.android.permissioncontroller" bounds="[40,800][300,880]" />'
+python3 "$HERE/permission-sheet.py" grant "$T/controller.xml"; rc=$?
+[ "$rc" = 0 ] && echo "PASS: the controller's own Allow button is the action the gate presses" \
+  || { echo "FAIL: the controller's own Allow button was not found (exit $rc)"; bad=$((bad+1)); }
+
+plant "$T/appallow.xml" "com.aethon.omniverse.full" \
+  '<node index="0" text="Allow" class="android.widget.Button" clickable="true" enabled="true" package="com.aethon.omniverse.full" bounds="[40,800][300,880]" />'
+python3 "$HERE/permission-sheet.py" grant "$T/appallow.xml"; rc=$?
+[ "$rc" = 1 ] && echo "PASS: an Allow button the app drew itself is NOT the verdict" \
+  || { echo "FAIL: the app's own Allow button was taken for the sheet's (exit $rc, wanted 1)"; bad=$((bad+1)); }
+
 if [ "$bad" -gt 0 ]; then echo "SELF-TEST FAILED: $bad case(s)"; exit 1; fi
 echo "self-test: the app's package is read from the dump, so the check names the app that is on the device"
