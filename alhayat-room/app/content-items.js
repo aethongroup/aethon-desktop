@@ -71,6 +71,348 @@ window.CONTENT_ITEMS = {
       { ar: "لو الكلمة اتقسمت نصين في آخر السطر، Ctrl+Shift+Space بيمنع القسمة.", en: "If a word splits across a line, Ctrl+Shift+Space keeps it together." },
       { ar: "الشرطة الطويلة — بتتكتب من Alt+Ctrl+شرطة ناقص على لوحة الأرقام.", en: "The em dash — is typed with Alt+Ctrl+minus on the number pad." },
     ],
+    more: [
+          {
+                "ar": "Ctrl+Shift+K بيحوّل الحروف لصغيرة (small caps) من شاشة الخط.",
+                "en": "Ctrl+Shift+K switches to small caps from the Font dialog."
+          },
+          {
+                "ar": "Ctrl+= بيعمل خط سفلي (subscript)، وCtrl+Shift+= خط علوي (superscript).",
+                "en": "Ctrl+= makes subscript, and Ctrl+Shift+= superscript."
+          },
+          {
+                "ar": "Ctrl+Shift+W بيحوّل النص المحدد لخط تحتيه خط من غير ما يشيل النص.",
+                "en": "Ctrl+Shift+W underlines words only, not the spaces between them."
+          },
+          {
+                "ar": "Ctrl+Shift+D بيعمل خط مزدوج تحت النص.",
+                "en": "Ctrl+Shift+D applies double underline."
+          },
+          {
+                "ar": "Ctrl+Shift+A بيحوّل النص لحروف كابيتال من غير ما تغير الكتابة نفسها.",
+                "en": "Ctrl+Shift+A switches the selection to capitals without retyping it."
+          },
+          {
+                "ar": "Ctrl+Alt+F في Word بيحط حاشية سفلية مرقّمة.",
+                "en": "Ctrl+Alt+F inserts a numbered footnote."
+          },
+          {
+                "ar": "Ctrl+Alt+D في Word بيحط حاشية نهائية في آخر المستند.",
+                "en": "Ctrl+Alt+D inserts an endnote at the end of the document."
+          },
+          {
+                "ar": "Alt+Ctrl+M بيفتح تعليق في الهامش على النص المحدد.",
+                "en": "Alt+Ctrl+M opens a margin comment on the selection."
+          },
+          {
+                "ar": "Ctrl+Shift+C بينسخ التنسيق، وCtrl+Shift+V بيلزقه على نص تاني.",
+                "en": "Ctrl+Shift+C copies formatting, and Ctrl+Shift+V applies it to other text."
+          },
+          {
+                "ar": "Alt+Shift+السهم لتحت بينقل الفقرة تحت اللي بعدها.",
+                "en": "Alt+Shift+Down moves the paragraph below the next one."
+          },
+          {
+                "ar": "Alt+Shift+السهم لفوق بينقل الفقرة فوق اللي قبلها.",
+                "en": "Alt+Shift+Up moves the paragraph above the one before it."
+          },
+          {
+                "ar": "Ctrl+Shift+S يفتح (حفظ باسم) في بعض النسخ، وF12 في كل النسخ.",
+                "en": "Ctrl+Shift+S opens Save As in some versions; F12 works in all of them."
+          },
+          {
+                "ar": "Ctrl+Alt+S بيقسّم النافذة لنصين فوق بعض.",
+                "en": "Ctrl+Alt+S splits the window into two panes."
+          },
+          {
+                "ar": "Alt+Ctrl+P بيحط رقم الصفحة في مكان المؤشر.",
+                "en": "Alt+Ctrl+P inserts the page number at the cursor."
+          },
+          {
+                "ar": "Ctrl+F9 بيحط قوسين حقل فارغ، وF9 بيحدّث الحقول المحددة.",
+                "en": "Ctrl+F9 inserts an empty field brace, and F9 updates the selected fields."
+          },
+          {
+                "ar": "Alt+F9 بيوري كود الحقول بدل نتايجها.",
+                "en": "Alt+F9 shows field codes instead of their results."
+          },
+          {
+                "ar": "Shift+F5 بيرجّعك لمكان آخر تعديل في المستند.",
+                "en": "Shift+F5 takes you back to where you last edited."
+          },
+          {
+                "ar": "Ctrl+Alt+Z بيروح لآخر مكان اتنقلت منه أربع مرات.",
+                "en": "Ctrl+Alt+Z cycles back through the last four places you edited."
+          },
+          {
+                "ar": "Ctrl+Shift+F5 بيحط إشارة مرجعية في المستند.",
+                "en": "Ctrl+Shift+F5 inserts a bookmark."
+          },
+          {
+                "ar": "F5 ثم (الانتقال إلى) بيخليك تنط لصفحة أو قسم أو إشارة.",
+                "en": "F5 then Go To jumps to a page, a section or a bookmark."
+          },
+          {
+                "ar": "Ctrl+Shift+N بيرجّع التنسيق العادي وبيشيل العناوين.",
+                "en": "Ctrl+Shift+N returns the text to Normal style and removes heading levels."
+          },
+          {
+                "ar": "Ctrl+Alt+Shift+S بيفتح جزء الأنماط.",
+                "en": "Ctrl+Alt+Shift+S opens the Styles pane."
+          },
+          {
+                "ar": "Alt+Ctrl+1 أو 2 أو 3 بيدّي عنوان بمستوى 1 أو 2 أو 3 وبيظهر في فهرس المحتويات.",
+                "en": "Alt+Ctrl+1, 2 or 3 applies Heading 1, 2 or 3, which feeds the table of contents."
+          },
+          {
+                "ar": "لو ضفت عنوان جديد، فهرس المحتويات بيتحدث بـ F9 عليه.",
+                "en": "After adding a heading, update the table of contents with F9 on it."
+          },
+          {
+                "ar": "Ctrl+Enter بيبدأ صفحة جديدة فوراً من غير مسافات.",
+                "en": "Ctrl+Enter starts a new page at once, without stray empty lines."
+          },
+          {
+                "ar": "Ctrl+Shift+Enter بيقسّم المستند لقسم جديد، وده اللي بيسمح بأرقام صفحات مختلفة.",
+                "en": "Ctrl+Shift+Enter starts a new section, which is what allows different page numbering."
+          },
+          {
+                "ar": "Ctrl+Shift+8 بيوري علامات الفقرات والمسافات والجدولة.",
+                "en": "Ctrl+Shift+8 shows paragraph marks, spaces and tabs."
+          },
+          {
+                "ar": "لو المسافات بين السطور مش مظبوطة، التنسيق بيبان من (فقرة) مش من ضغط Enter.",
+                "en": "If line spacing looks wrong, fix it in Paragraph settings, not by pressing Enter."
+          },
+          {
+                "ar": "(لا تفصل) في تنسيق الفقرة بيمنع الصفحة تقطع الفقرة نصين.",
+                "en": "Keep Lines Together stops a paragraph being split across pages."
+          },
+          {
+                "ar": "(لا تفصل مع التالي) بيخلي العنوان ملزوق بالفقرة اللي تحته.",
+                "en": "Keep With Next keeps a heading on the same page as the paragraph under it."
+          },
+          {
+                "ar": "Ctrl+D بيفتح شاشة الخط، ومنها (افتراضي) بيغير الخط لكل مستند جديد.",
+                "en": "Ctrl+D opens the Font dialog, where Set As Default changes the font for new documents."
+          },
+          {
+                "ar": "(قواعد سطر جديدة) بتمنع الكلمات المفردة في آخر الصفحة.",
+                "en": "Widow and orphan control stops single words landing alone on a page."
+          },
+          {
+                "ar": "المسافة قبل الفقرة وبعدها أحسن من أسطر فاضية، وبتتحفظ لما تنسخ المستند.",
+                "en": "Space before and after a paragraph is better than empty lines and survives copying."
+          },
+          {
+                "ar": "Ctrl+Shift+M بيشيل المسافة الزيادة من أول الفقرة.",
+                "en": "Ctrl+Shift+M removes the extra indent at the start of a paragraph."
+          },
+          {
+                "ar": "Alt+Shift+F بيحط رقم الصفحة في الترويسة.",
+                "en": "Alt+Shift+F inserts a page number in the header."
+          },
+          {
+                "ar": "لو الجدول واسع على الورق، (اتجاه النص) أو (حجم الورق) في تخطيط الصفحة بيحلها.",
+                "en": "If a table is too wide for the page, orientation or paper size in Page Layout solves it."
+          },
+          {
+                "ar": "(تكرار صف العنوان) في الجدول بيخلي العنوان يطلع في كل صفحة.",
+                "en": "Repeat Header Rows in a table keeps the header on every page."
+          },
+          {
+                "ar": "(منع تقسيم الصف) بيخلي صف الجدول مايتقطعش بين صفحتين.",
+                "en": "Prevent Row From Breaking keeps a table row from splitting across pages."
+          },
+          {
+                "ar": "Ctrl+Tab جوه الجدول بينقل للخلية اللي بعدها من غير ما يطلع منها.",
+                "en": "Ctrl+Tab moves to the next cell inside a table without leaving it."
+          },
+          {
+                "ar": "Shift+Tab جوه الجدول بيرجّعك للخلية اللي قبلها.",
+                "en": "Shift+Tab moves back to the previous cell inside a table."
+          },
+          {
+                "ar": "(إدراج) ثم (جدول) ثم (تحويل النص إلى جدول) بيحوّل نص مفصول بفواصل لجدول.",
+                "en": "Insert then Table then Convert Text to Table turns comma-separated text into a table."
+          },
+          {
+                "ar": "(تخطيط) ثم (بيانات) ثم (فرز) بيرتب الجدول بأكتر من عمود.",
+                "en": "Sort on the Table Layout tab orders a table by more than one column."
+          },
+          {
+                "ar": "(إدراج صورة) ثم (التفاف النص) بيمنع الصورة من إنها تدفع النص بعيد.",
+                "en": "After inserting a picture, set Text Wrapping so it does not shove the text away."
+          },
+          {
+                "ar": "(ضغط الصور) في (تنسيق الصورة) بيقلل حجم الملف من غير ما تغير الصورة.",
+                "en": "Compress Pictures in Picture Format shrinks the file without changing the picture."
+          },
+          {
+                "ar": "Ctrl+Shift+G في Word بيفتح عدد الكلمات والصفحات.",
+                "en": "Ctrl+Shift+G opens the word and page count in Word."
+          },
+          {
+                "ar": "لو المستند بطيء، (الخيارات) ثم (متقدم) ثم إلغاء (الخلفية المتحركة) بيسرّعه.",
+                "en": "If a document is slow, turn off animations in Options, Advanced."
+          },
+          {
+                "ar": "(إصدارات) في OneDrive بيوريك نسخة قديمة من الملف وتقدر ترجعها.",
+                "en": "Version history in OneDrive shows older copies of the file and lets you restore one."
+          },
+          {
+                "ar": "Ctrl+S على OneDrive بيحفظ ويطلع (محفوظ) جنب العنوان.",
+                "en": "Ctrl+S on a OneDrive file saves and shows Saved next to the title."
+          },
+          {
+                "ar": "(مشاركة) من أعلى النافذة بتبعت رابط بدل ما تبعت الملف نفسه.",
+                "en": "Share at the top of the window sends a link instead of the file itself."
+          },
+          {
+                "ar": "(مراجعة) ثم (مقارنة) بيوريك الفرق بين نسختين من نفس المستند.",
+                "en": "Review then Compare shows the difference between two versions of a document."
+          },
+          {
+                "ar": "(قبول كل التغييرات) بيقفل تتبع التغييرات ويخلي النص نهائي.",
+                "en": "Accept All Changes ends tracked changes and makes the text final."
+          },
+          {
+                "ar": "(تعليقات) ثم (حذف الكل) بيشيل كل التعليقات قبل الطباعة.",
+                "en": "Delete All Comments removes every comment before printing."
+          },
+          {
+                "ar": "(حماية المستند) ثم (تقييد التحرير) بيمنع التعديل ويسيب القراءة.",
+                "en": "Restrict Editing under Protect Document blocks edits and leaves the file readable."
+          },
+          {
+                "ar": "(علامة مائية) من (تصميم) بتطلع على كل صفحة وانت مطبوع.",
+                "en": "A watermark set from Design appears on every printed page."
+          },
+          {
+                "ar": "(فاصل أسطر) ثم (فاصل عمود) بينقل النص للعمود اللي بعده.",
+                "en": "Column Break moves the text to the next column."
+          },
+          {
+                "ar": "(أعمدة) من (تخطيط) بتخلي الصفحة عمودين أو تلاتة.",
+                "en": "Columns on the Layout tab splits the page into two or three."
+          },
+          {
+                "ar": "(ترقيم الصفحات) ثم (تنسيق أرقام الصفحات) بيبدأ الترقيم من رقم تختاره.",
+                "en": "Page Number then Format Page Numbers starts numbering at the number you choose."
+          },
+          {
+                "ar": "(رأس وتذييل مختلف للصفحة الأولى) بيمنع الغلاف من إنه ياخد ترويسة.",
+                "en": "Different First Page keeps the cover free of the header."
+          },
+          {
+                "ar": "(مخطط المستند) في تبويب عرض بيوريك كل العناوين وتنط لأي واحد.",
+                "en": "The Navigation Pane on the View tab lists every heading and jumps to it."
+          },
+          {
+                "ar": "(قراءة بصوت عالي) في (مراجعة) بتقرا النص، ومفيدة للمراجعة السريعة.",
+                "en": "Read Aloud on the Review tab reads the text, which helps a quick check."
+          },
+          {
+                "ar": "(حفظ كـ PDF) من (تصدير) بيثبت الشكل ويمنع التعديل.",
+                "en": "Save as PDF from Export fixes the layout and stops editing."
+          },
+          {
+                "ar": "(أنماط) بدل التنسيق اليدوي: لو غيرت النمط، كل الفقرات بتتغير معاه.",
+                "en": "Use styles instead of hand formatting: change the style and every paragraph follows."
+          },
+          {
+                "ar": "(مسافة بين السطور) 1.15 هي الافتراضي في النسخ الجديدة، وبتتغير من (فقرة).",
+                "en": "Line spacing of 1.15 is the default in newer versions and is changed in Paragraph."
+          },
+          {
+                "ar": "لو النص العربي اتقلب، (اتجاه النص من اليمين للشمال) في (فقرة) بيرجّعه.",
+                "en": "If Arabic text runs the wrong way, Right-to-Left in Paragraph puts it back."
+          },
+          {
+                "ar": "(لغة التحرير) في (مراجعة) بتخلي التدقيق الإملائي يتعامل مع العربي صح.",
+                "en": "Set Editing Language on the Review tab so the spell check handles Arabic correctly."
+          },
+          {
+                "ar": "(ترجمة) في (مراجعة) بتفتح مترجم مايكروسوفت على النص المحدد.",
+                "en": "Translate on the Review tab opens Microsoft Translator on the selection."
+          },
+          {
+                "ar": "(بحث) بـ Ctrl+F بيلاقي الكلمة في المستند كله، و(البحث المتقدم) بيلاقي التنسيق كمان.",
+                "en": "Ctrl+F finds a word anywhere; Advanced Find can look for formatting too."
+          },
+          {
+                "ar": "(استبدال) بـ Ctrl+H بيقدر يشيل سطرين فاضيين ورا بعض.",
+                "en": "Replace with Ctrl+H can remove two blank lines in a row."
+          },
+          {
+                "ar": "لو عايز تحافظ على التنسيق وانت بتلزق، (لصق) ثم (الاحتفاظ بتنسيق المصدر).",
+                "en": "To keep the source formatting when pasting, choose Keep Source Formatting."
+          },
+          {
+                "ar": "(خيارات اللصق) في (متقدم) بتخلي اللصق الافتراضي (نص فقط) وده أنضف للنص المنسوخ من الويب.",
+                "en": "Default paste options in Advanced can be set to Keep Text Only, which is cleaner for text from the web."
+          },
+          {
+                "ar": "(علامة تبويب) بتتظبط من المسطرة أو من (فقرة) ثم (علامات الجدولة).",
+                "en": "Tab stops are set on the ruler or in Paragraph, Tabs."
+          },
+          {
+                "ar": "(إزالة كل التنسيق) بـ Ctrl+Space بترجّع النص لأصله من غير ما تمسحه.",
+                "en": "Clear All Formatting with Ctrl+Space returns text to plain without deleting it."
+          },
+          {
+                "ar": "Ctrl+Q بيشيل تنسيق الفقرة ويرجّعها للنمط العادي.",
+                "en": "Ctrl+Q removes paragraph formatting and returns it to Normal."
+          },
+          {
+                "ar": "(فاصل صفحات) من (إدراج) زي Ctrl+Enter بالظبط.",
+                "en": "Page Break on the Insert tab does exactly what Ctrl+Enter does."
+          },
+          {
+                "ar": "(نص مخفي) بيطلع في الطباعة لو (طباعة النص المخفي) اتفعّلت، وغير كده مخفي.",
+                "en": "Hidden text prints only when Print Hidden Text is turned on."
+          },
+          {
+                "ar": "(مسودة) في (عرض) بتشيل الصور وتسرّع المستند الكبير.",
+                "en": "Draft view on the View tab hides images and speeds up a large document."
+          },
+          {
+                "ar": "(حفظ تلقائي) على OneDrive بيمنع فقد الشغل، لكن (استرداد المستندات) بيلاقي نسخة لو البرنامج قفل.",
+                "en": "AutoSave on OneDrive prevents lost work, and Recover Unsaved Documents finds a copy if the program closed."
+          },
+          {
+                "ar": "(إصدار) ثم (مقارنة) بيوريك بالظبط إيه اللي اتغير بين ملفين.",
+                "en": "Compare shows exactly what changed between two files."
+          },
+          {
+                "ar": "(تحرير) ثم (تحديد الكل) ثم (الخط) بيغير الخط للمستند كله مرة واحدة.",
+                "en": "Select All then Font changes the typeface for the whole document at once."
+          },
+          {
+                "ar": "(جدول محتويات) بيتعمل من (مراجع) ثم (جدول المحتويات) وبيقرا العناوين.",
+                "en": "A table of contents comes from References then Table of Contents and reads the headings."
+          },
+          {
+                "ar": "(مراجع) ثم (إدراج استشهاد) بيمسك مصادرك ويرتّبها في آخر المستند.",
+                "en": "References then Insert Citation keeps your sources and lists them at the end."
+          },
+          {
+                "ar": "(تدقيق) ثم (إحصاءات) بيوريك عدد الكلمات والحروف والفقرات.",
+                "en": "Word Count shows words, characters and paragraphs."
+          },
+          {
+                "ar": "(تحويل لأحرف كبيرة) من (تغيير حالة الأحرف) بيغير شكل النص من غير إعادة كتابة.",
+                "en": "Change Case switches capitals without retyping."
+          },
+          {
+                "ar": "(تتبع التغييرات) بـ Ctrl+Shift+E بيوري كل تعديل ومين عمله.",
+                "en": "Track Changes with Ctrl+Shift+E shows every edit and who made it."
+          },
+          {
+                "ar": "(وضع التركيز) في (عرض) بيخفي كل حاجة إلا الصفحة.",
+                "en": "Focus mode on the View tab hides everything but the page."
+          }
+    ]
   },
   excel: {
       "shortcuts": [
@@ -532,6 +874,356 @@ window.CONTENT_ITEMS = {
               "ar": "(إزالة الصفوف الفاضية) أسرع بـ (بحث) عن فراغ ثم تحديد الكل ثم حذف الصفوف.",
               "en": "Deleting blank rows is quicker with Find for a blank, then delete the found rows."
           }
-      ]
+      ],
+    functions: [
+          {
+                "ar": "SUM بيجمع نطاق، وSUMIF بيجمع بشرط واحد، وSUMIFS بأكتر من شرط.",
+                "en": "SUM adds a range, SUMIF adds with one condition, and SUMIFS with several."
+          },
+          {
+                "ar": "COUNTIF بيعد بشرط، وCOUNTIFS بأكتر من شرط.",
+                "en": "COUNTIF counts with a condition, and COUNTIFS with several."
+          },
+          {
+                "ar": "AVERAGE بيحسب المتوسط، وAVERAGEIF للمتوسط بشرط.",
+                "en": "AVERAGE gives the mean, and AVERAGEIF the mean under a condition."
+          },
+          {
+                "ar": "MAX وMIN بيجيبوا أكبر وأصغر قيمة في نطاق.",
+                "en": "MAX and MIN give the largest and smallest value in a range."
+          },
+          {
+                "ar": "LARGE وSMALL بيجيبوا التاني أو التالت أكبر، زي LARGE(A1:A9,2).",
+                "en": "LARGE and SMALL give the second or third largest, as in LARGE(A1:A9,2)."
+          },
+          {
+                "ar": "ROUND بيقرّب لعدد خانات، وROUNDUP لفوق، وROUNDDOWN لتحت.",
+                "en": "ROUND rounds to a number of digits, ROUNDUP always up, ROUNDDOWN always down."
+          },
+          {
+                "ar": "INT بياخد الجزء الصحيح، وMOD بيجيب الباقي بعد القسمة.",
+                "en": "INT takes the whole part, and MOD gives the remainder after division."
+          },
+          {
+                "ar": "ABS بيشيل الإشارة السالبة، وده مفيد في فروق الميزانية.",
+                "en": "ABS drops the minus sign, which is useful for budget differences."
+          },
+          {
+                "ar": "IF بيرجّع قيمة لو الشرط صح وقيمة تانية لو غلط.",
+                "en": "IF returns one value when the condition is true and another when it is false."
+          },
+          {
+                "ar": "IFS بيختبر شروط كتير بالترتيب من غير ما تحط IF جوه IF.",
+                "en": "IFS tests several conditions in order without nesting IF inside IF."
+          },
+          {
+                "ar": "AND بيرجّع صح بس لو كل الشروط صح، وOR لو واحد منها صح.",
+                "en": "AND is true only when every condition is true, and OR when any one is."
+          },
+          {
+                "ar": "NOT بيقلب الشرط: NOT(A1>5) صح لو A1 أصغر من أو يساوي 5.",
+                "en": "NOT flips a condition: NOT(A1>5) is true when A1 is 5 or less."
+          },
+          {
+                "ar": "SWITCH بيقارن قيمة واحدة بمجموعة اختيارات ويرجّع المقابل.",
+                "en": "SWITCH compares one value against a set of choices and returns the match."
+          },
+          {
+                "ar": "VLOOKUP بيدور في أول عمود ويرجّع من عمود على اليمين برقمه.",
+                "en": "VLOOKUP searches the first column and returns from a column to the right by number."
+          },
+          {
+                "ar": "HLOOKUP نفس الفكرة لكن في صف بدل عمود.",
+                "en": "HLOOKUP does the same across a row instead of down a column."
+          },
+          {
+                "ar": "INDEX وMATCH مع بعض بيدوروا في أي اتجاه، وده أقوى من VLOOKUP.",
+                "en": "INDEX and MATCH together look in any direction, which is stronger than VLOOKUP."
+          },
+          {
+                "ar": "XLOOKUP بياخد (نطاق البحث، نطاق النتيجة، القيمة لو مش موجودة).",
+                "en": "XLOOKUP takes the search range, the result range, and the value when nothing is found."
+          },
+          {
+                "ar": "CONCAT وTEXTJOIN بيجمعوا نصوص، وTEXTJOIN بيحط فاصل بينهم ويتجاهل الفراغ.",
+                "en": "CONCAT and TEXTJOIN join text, and TEXTJOIN adds a separator and skips blanks."
+          },
+          {
+                "ar": "LEFT وRIGHT وMID وFIND وSEARCH بيقسّموا النص ويستخرجوا منه.",
+                "en": "LEFT, RIGHT, MID, FIND and SEARCH split and extract text."
+          },
+          {
+                "ar": "SUBSTITUTE بيبدل نص بنص، وREPLACE بيبدل بالموقع.",
+                "en": "SUBSTITUTE swaps one text for another, and REPLACE swaps by position."
+          },
+          {
+                "ar": "UPPER وLOWER وPROPER بيغيروا حالة الحروف.",
+                "en": "UPPER, LOWER and PROPER change letter case."
+          },
+          {
+                "ar": "VALUE بيحوّل النص اللي شكله رقم إلى رقم حقيقي.",
+                "en": "VALUE turns text that looks like a number into a real number."
+          },
+          {
+                "ar": "TEXT بيحوّل الرقم لنص بتنسيق تختاره.",
+                "en": "TEXT turns a number into text in the format you choose."
+          },
+          {
+                "ar": "DATE وYEAR وMONTH وDAY بيبنوا ويتعاملوا مع التواريخ.",
+                "en": "DATE, YEAR, MONTH and DAY build and read dates."
+          },
+          {
+                "ar": "TODAY وNOW بيتحدثوا لوحدهم، و Ctrl+; بيثبت التاريخ.",
+                "en": "TODAY and NOW update by themselves; Ctrl+; fixes the date."
+          },
+          {
+                "ar": "EOMONTH بيجيب آخر يوم في الشهر، ومفيد في حساب المدد.",
+                "en": "EOMONTH gives the last day of a month, which is useful for periods."
+          },
+          {
+                "ar": "NETWORKDAYS بيعد أيام العمل بين تاريخين حسب إعداد نهاية الأسبوع.",
+                "en": "NETWORKDAYS counts working days between two dates using the weekend your settings define."
+          },
+          {
+                "ar": "WORKDAY بيحسب تاريخ بعد عدد أيام عمل.",
+                "en": "WORKDAY works out a date a number of working days ahead."
+          },
+          {
+                "ar": "DATEDIF بيحسب الفرق بين تاريخين بالسنين أو الشهور أو الأيام.",
+                "en": "DATEDIF gives the difference between two dates in years, months or days."
+          },
+          {
+                "ar": "ISBLANK وISNUMBER وISTEXT بيختبروا نوع الخلية قبل ما تعمل عليها حساب.",
+                "en": "ISBLANK, ISNUMBER and ISTEXT test a cell's type before you calculate on it."
+          },
+          {
+                "ar": "ISERROR وISNA بيختبروا الخطأ، وIFERROR بيمسكه ويعرض بديل.",
+                "en": "ISERROR and ISNA test for an error, and IFERROR catches it and shows a fallback."
+          },
+          {
+                "ar": "NA() بيحط #N/A بنفسك، وده بيفيد في الرسوم اللي بتتجاهل الأخطاء.",
+                "en": "NA() inserts #N/A deliberately, which charts can be told to ignore."
+          },
+          {
+                "ar": "ROW وCOLUMN بيرجّعوا رقم الصف والعمود، ومفيدين في الترقيم التلقائي.",
+                "en": "ROW and COLUMN return the row and column number, useful for automatic numbering."
+          },
+          {
+                "ar": "ROWS وCOLUMNS بيعدوا عدد الصفوف والأعمدة في نطاق.",
+                "en": "ROWS and COLUMNS count the rows and columns in a range."
+          },
+          {
+                "ar": "OFFSET بيبني نطاق متحرك من نقطة بداية.",
+                "en": "OFFSET builds a moving range from a starting point."
+          },
+          {
+                "ar": "INDIRECT بيبني مرجع من نص، زي INDIRECT(\"A\"&B1).",
+                "en": "INDIRECT builds a reference from text, as in INDIRECT(\"A\"&B1)."
+          },
+          {
+                "ar": "SUMPRODUCT بيضرب صف في صف ويجمع، وبيشتغل كشرط من غير صفيف.",
+                "en": "SUMPRODUCT multiplies row by row and adds, and works as a condition without arrays."
+          },
+          {
+                "ar": "AGGREGATE بيحسب ويتجاهل الأخطاء أو الصفوف المخفية حسب الاختيار.",
+                "en": "AGGREGATE calculates while ignoring errors or hidden rows, by the option you pick."
+          },
+          {
+                "ar": "SEQUENCE بيولّد سلسلة أرقام في نطاق، زي SEQUENCE(10).",
+                "en": "SEQUENCE generates a run of numbers in a range, as in SEQUENCE(10)."
+          },
+          {
+                "ar": "UNIQUE بيشيل التكرار ويرجّع القيم الفريدة.",
+                "en": "UNIQUE drops duplicates and returns the distinct values."
+          },
+          {
+                "ar": "SORT وSORTBY بيرتبوا نطاق أو نتيجة معادلة.",
+                "en": "SORT and SORTBY order a range or a formula's result."
+          },
+          {
+                "ar": "FILTER بيرجّع الصفوف اللي تحقق شرط، زي FILTER(A2:B9,B2:B9>100).",
+                "en": "FILTER returns the rows that meet a condition, as in FILTER(A2:B9,B2:B9>100)."
+          },
+          {
+                "ar": "LET بيدي اسم لقيمة جوه المعادلة عشان متكررهاش.",
+                "en": "LET names a value inside a formula so you do not repeat it."
+          },
+          {
+                "ar": "LAMBDA بيخليك تعمل دالة خاصة بيك من غير ماكرو.",
+                "en": "LAMBDA lets you make your own function without a macro."
+          },
+          {
+                "ar": "(تقييم المعادلة) بيوريك كل خطوة في المعادلة الطويلة.",
+                "en": "Evaluate Formula shows every step of a long formula."
+          },
+          {
+                "ar": "F4 جوه المعادلة بيلف بين أنواع المرجع، وده أسرع من كتابة $ بإيدك.",
+                "en": "F4 inside a formula cycles the reference type, faster than typing $ by hand."
+          },
+          {
+                "ar": "المعادلة بتقدر تشاور على خلية في شيت تاني بـ ='اسم الشيت'!A1.",
+                "en": "A formula can reach another sheet with ='Sheet name'!A1."
+          },
+          {
+                "ar": "(تسمية النطاق) بتحول A1:A100 لاسم زي Sales وتخلي المعادلة مفهومة.",
+                "en": "Naming a range turns A1:A100 into something like Sales and makes formulas readable."
+          },
+          {
+                "ar": "(مدير الأسماء) بيوريك كل الأسماء، ولو اسم اتكرر Excel بيعترض.",
+                "en": "Name Manager lists every name, and Excel refuses a duplicate."
+          },
+          {
+                "ar": "(تدقيق المعادلات) بيرسم أسهم من الخلية للخلايا اللي بتغذيها.",
+                "en": "Trace Precedents draws arrows from a cell to the cells that feed it."
+          },
+          {
+                "ar": "(إظهار المعادلات) بـ Ctrl+` مفيد للمراجعة قبل التسليم.",
+                "en": "Show Formulas with Ctrl+` is useful for a review before handover."
+          },
+          {
+                "ar": "(نافذة مراقبة) بتتابع قيمة خلية وانت شغال في مكان تاني.",
+                "en": "The Watch Window follows a cell's value while you work elsewhere."
+          },
+          {
+                "ar": "(تجميد الأجزاء) بيثبت الصفوف والأعمدة اللي فوق وشمال المؤشر.",
+                "en": "Freeze Panes keeps the rows above and columns left of the cursor in view."
+          },
+          {
+                "ar": "(تنسيق شرطي) ثم (أشرطة البيانات) بيوري الأرقام كأشرطة جوه الخلية.",
+                "en": "Conditional Formatting then Data Bars draws the number as a bar inside the cell."
+          },
+          {
+                "ar": "(قواعد تمييز الخلايا) بتميز الأرقام الكبيرة أو الصغيرة بلون.",
+                "en": "Highlight Cell Rules colour the large or small numbers."
+          },
+          {
+                "ar": "(مقياس الألوان) بيتدرج من لون للون حسب القيمة.",
+                "en": "Color Scales grade from one colour to another by value."
+          },
+          {
+                "ar": "(مسح القواعد) بيمسح التنسيق الشرطي من النطاق المحدد بس.",
+                "en": "Clear Rules removes conditional formatting from the selection only."
+          },
+          {
+                "ar": "(الجدول المحوري) ثم (حقل القيم) بيسمح بالجمع أو المتوسط أو العد.",
+                "en": "In a pivot table, Value Field Settings switch between sum, average and count."
+          },
+          {
+                "ar": "(تجميع التواريخ) في المحوري بيجمع بالشهر أو الربع بدل اليوم.",
+                "en": "Grouping dates in a pivot table groups by month or quarter instead of day."
+          },
+          {
+                "ar": "(شريحة) في المحوري بتخلي الفلتر أزرار جاهزة.",
+                "en": "A slicer in a pivot table turns filtering into buttons."
+          },
+          {
+                "ar": "(تحديث) بـ Alt+F5 بعد أي تغيير في البيانات، وإلا الأرقام قديمة.",
+                "en": "Refresh with Alt+F5 after the data changes, or the numbers are stale."
+          },
+          {
+                "ar": "(رسم بياني) ثم (تغيير نوع الرسم) بيختار الأفضل: خط للزمن وأعمدة للمقارنة.",
+                "en": "Change Chart Type picks what fits: a line for time, columns for comparison."
+          },
+          {
+                "ar": "(محور ثانوي) بيفيد لما القيم مختلفة في الحجم جداً.",
+                "en": "A secondary axis helps when the values differ hugely in size."
+          },
+          {
+                "ar": "(خط الاتجاه) بيوري الاتجاه العام، و(معادلة) بتطلع المعادلة على الرسم.",
+                "en": "A trendline shows the direction, and Display Equation puts the formula on the chart."
+          },
+          {
+                "ar": "(رسم مصغر) في خلية واحدة بيوري اتجاه الأرقام في سطر.",
+                "en": "A sparkline in a single cell shows the trend across a row."
+          },
+          {
+                "ar": "(طباعة) ثم (تكرار العناوين) بيخلي العنوان يطلع في كل صفحة.",
+                "en": "Print Titles repeats the header row on every printed page."
+          },
+          {
+                "ar": "(تحجيم) ثم (ملاءمة كل الأعمدة في صفحة) بيمنع تقسيم الجدول.",
+                "en": "Fit All Columns on One Page stops a table being split across pages."
+          },
+          {
+                "ar": "(تصدير) ثم (PDF) بيثبت الشكل زي ما هو.",
+                "en": "Export to PDF fixes the layout as it stands."
+          },
+          {
+                "ar": "(حماية الورقة) بتمنع التعديل مع السماح بالفرز والفلتر لو اخترت.",
+                "en": "Protect Sheet blocks edits and can still allow sorting and filtering if you tick them."
+          },
+          {
+                "ar": "(قفل الخلايا) ثم (حماية الورقة) هو اللي بيمنع التعديل فعلاً.",
+                "en": "Locked cells plus Protect Sheet is what stops edits; the lock alone does nothing."
+          },
+          {
+                "ar": "(إخفاء المعادلات) في (حماية) بيمنع حد يشوف المعادلة.",
+                "en": "Hide Formulas under Protection stops anyone reading the formula."
+          },
+          {
+                "ar": "(التحقق من البيانات) ثم (قائمة) بيمنع كتابة اسم غلط في عمود.",
+                "en": "Data Validation then List stops a wrong name being typed into a column."
+          },
+          {
+                "ar": "(تجميع) ثم (إجمالي فرعي) بيعمل مجموع لكل مجموعة ويسيب التفاصيل.",
+                "en": "Subtotal totals each group and leaves the detail rows."
+          },
+          {
+                "ar": "(إزالة التكرارات) بتسيب أول ظهور وتحذف الباقي، فخد نسخة الأول.",
+                "en": "Remove Duplicates keeps the first appearance and deletes the rest, so keep a copy first."
+          },
+          {
+                "ar": "(نص إلى أعمدة) بيفصل الاسم الكامل لاسمين لو فيه مسافة.",
+                "en": "Text to Columns splits a full name into two at the space."
+          },
+          {
+                "ar": "(الخلايا الفارغة) في المحوري بتظهر كـ (فارغ)، و(الخيارات) بتسميها.",
+                "en": "Blank cells show as (blank) in a pivot table, and Options lets you name them."
+          },
+          {
+                "ar": "(الفلاتر) بتتخزن مع الجدول، فلو مشارك الملف حد تاني بيشوفها.",
+                "en": "Filters are saved with the file, so anyone opening it sees them."
+          },
+          {
+                "ar": "(الماكرو) بيتخزن في ملف xlsm، والملف xlsx بيمسحه.",
+                "en": "A macro lives in an xlsm file; saving as xlsx removes it."
+          },
+          {
+                "ar": "(تسجيل ماكرو) من (عرض) ثم (وحدات الماكرو) بيسجل خطواتك مرة واحدة.",
+                "en": "Record Macro on the View tab records your steps once."
+          },
+          {
+                "ar": "(Power Query) في (بيانات) بيسحب من ملف أو موقع ويحدّث بضغطة.",
+                "en": "Power Query on the Data tab pulls from a file or a site and refreshes in one click."
+          },
+          {
+                "ar": "(استيراد CSV) عن طريق (بيانات) ثم (من نص/CSV) بيخليك تحدد الفاصل.",
+                "en": "Import a CSV through Data then From Text/CSV, which lets you set the separator."
+          },
+          {
+                "ar": "(الفاصلة) في CSV ممكن تكون فاصلة منقوطة حسب إعداد الجهاز.",
+                "en": "A CSV separator may be a semicolon depending on the machine's settings."
+          },
+          {
+                "ar": "(الأرقام العربية) ممكن تتقرا كنص لو الجهاز بإعداد مختلف، و VALUE بيحلها.",
+                "en": "Arabic-Indic digits can arrive as text on a differently configured machine; VALUE fixes it."
+          },
+          {
+                "ar": "(حماية الملف) بكلمة سر من (ملف) ثم (معلومات) بتمنع الفتح.",
+                "en": "Password protection from File then Info stops the file opening."
+          },
+          {
+                "ar": "(المشاركة) في OneDrive بتخلي كذا واحد يشتغل في نفس الوقت.",
+                "en": "Co-authoring in OneDrive lets several people work at once."
+          },
+          {
+                "ar": "(نسخة احتياطية) قبل أي ترتيب كبير: نسخة الملف أسرع من التراجع.",
+                "en": "Before a big sort, copy the file: a copy is faster than undo."
+          },
+          {
+                "ar": "(تراجع) مش بينفع بعد إغلاق الملف، فالحفظ المتكرر هو الحماية الحقيقية.",
+                "en": "Undo does not survive closing the file, so saving often is the real protection."
+          }
+    ]
   },
 };
