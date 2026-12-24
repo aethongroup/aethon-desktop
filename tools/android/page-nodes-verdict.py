@@ -135,7 +135,7 @@ def verdict_for_dir(directory, required):
     """
     import os
     present = sorted(f for f in os.listdir(directory) if f.endswith(".xml")) if os.path.isdir(directory) else []
-    judged, failed, missing = [], 0, []
+    judged, failed, missing, unmeasured = [], 0, [], []
     for name in required:
         path = os.path.join(directory, name)
         if not os.path.isfile(path):
@@ -147,11 +147,19 @@ def verdict_for_dir(directory, required):
         judged.append(r)
         if r["verdict"] == FAILED:
             failed += 1
+        elif r["verdict"] == COULD_NOT_RUN:
+            # A JUDGED DUMP THAT COULD NOT BE JUDGED IS NOT A PASS. Measured 2026-12-24 on the ALHAYAT
+            # evidence: six dumps with no WebView in them, every one COULD-NOT-RUN, and this function
+            # answered PASS with "every one of the 6 named page dump(s) carries page nodes with text" -
+            # a green over six gaps, which is the exact defect the tool exists to catch.
+            unmeasured.append(name)
     out_of_scope = [f for f in present if f not in required]
     if not judged:
         return {"verdict": COULD_NOT_RUN, "reason": "none of the dumps this gate names as page dumps is in %s, so whether the page exposed nodes was not measured" % directory, "judged": judged, "out_of_scope": out_of_scope, "missing": missing}
     if failed:
         return {"verdict": FAILED, "reason": "%d of %d page dump(s) carry no node with text" % (failed, len(judged)), "judged": judged, "out_of_scope": out_of_scope, "missing": missing}
+    if unmeasured:
+        return {"verdict": COULD_NOT_RUN, "reason": "%d of %d page dump(s) could not be judged at all (%s), so whether the page exposed nodes was not measured" % (len(unmeasured), len(judged), ", ".join(unmeasured)), "judged": judged, "out_of_scope": out_of_scope, "missing": missing}
     if missing:
         return {"verdict": COULD_NOT_RUN, "reason": "%d named page dump(s) are not in %s (%s), so the page was not measured in those phases" % (len(missing), directory, ", ".join(missing)), "judged": judged, "out_of_scope": out_of_scope, "missing": missing}
     return {"verdict": PASS, "reason": "every one of the %d named page dump(s) carries page nodes with text" % len(judged), "judged": judged, "out_of_scope": out_of_scope, "missing": missing}
@@ -219,7 +227,12 @@ def self_test():
         fh.write(PAGE_DUMP)
     with open(_os.path.join(d, "ui-ready.xml"), "w", encoding="utf-8") as fh:
         fh.write(SHELL_ONLY_DUMP)
+    # The bug this fixture was written for: a named dump with no WebView in it judged COULD-NOT-RUN, and the
+    # directory answered PASS because only FAILED was counted. Six such dumps, green.
+    with open(_os.path.join(d, "ui-native.xml"), "w", encoding="utf-8") as fh:
+        fh.write("<?xml version='1.0'?><hierarchy rotation=\"0\"><node class=\"android.widget.FrameLayout\" text=\"\" content-desc=\"\" /></hierarchy>")
     cases = [
+        ("dir: a named dump with no WebView is could-not-run, not a pass", ["ui-native.xml"], COULD_NOT_RUN),
         ("dir: the page dump passes and the pre-app dump is named out of scope", ["ui-open.xml"], PASS),
         ("dir: a page dump with no page nodes fails", ["ui-ready.xml"], FAILED),
         ("dir: a named dump that is not there is could-not-run", ["ui-missing.xml"], COULD_NOT_RUN),
