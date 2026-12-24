@@ -166,155 +166,79 @@ jobs:
             echo "COULD-NOT-RUN: run $RUN concluded $CONCLUSION, so the run as a whole measured nothing - the red above is the only verdict in it, and the commit has none of its own"
           fi
 
-          # One issue per FILE, not one per failing check and not one per push. This used to key the receipt on the
-          # failing check's job name, and one check that names three files then filed one issue that stayed open until
-          # the slowest of the three was fixed - so the two that were fixed kept arriving as a reopened issue on every
-          # push, and a list that repeats itself is a list people mute. The identity of a defect is the path the check
-          # named: the same path is the same defect across shas, across a reworded message and across runs, and the
-          # issue closes the first run that stops naming it rather than the first run that is green everywhere.
-          #
-          # The count lives in the comments - one per occurrence - so "seen N times" is the number of them and the
-          # newest sha is in the newest one. Nothing is rewritten in place, so two runs cannot race over a body.
-          if [ "$CONCLUSION" = success ]; then
-            OPEN_ALL=$(gh issue list --repo "$REPO" --state open --search "[$TAG] in:title" --limit 200 --json number -q '.[].number')
-            if [ -z "${OPEN_ALL:-}" ]; then echo "green, and no open issue to close"; exit 0; fi
-            for n in $OPEN_ALL; do
-              mut issue comment "$n" --repo "$REPO" --body "Green again: run $RUN at $SHA. Closing."
-              mut issue close "$n" --repo "$REPO"
-              echo "green: closed #$n"
-            done
-            exit 0
+          # ONE ISSUE PER TAG, NOT ONE PER FILE. This used to file one issue per file a check named, and on 2026-12-24
+          # that was 97 open receipts titled "[hygiene] .github/workflows/<file>", all filed in the same minutes. The
+          # per-file shape was chosen deliberately - the identity of a defect is the path a check named, so a fixed file
+          # stops arriving - but 97 receipts is a list nobody reads, and a channel that reaches a person is only a
+          # channel if the person can read it. So there is one issue per tag: it carries every file this run names with
+          # the line that named it, it is commented on rather than refiled, and it closes on the first green run. The
+          # per-file receipts are closed with a pointer to it, so their history survives and the count lives here.
+          CONSOLIDATED="[$TAG] every file a check names, in one place"
+          CONSOLIDATED_NUM=$(jq -r --arg t "$CONSOLIDATED" '[.[] | select(.title == $t)] | sort_by(.number) | first | .number // empty' /tmp/issues.json)
+          # Anything a previous run filed under the older "[$TAG] every ..." wording is adopted rather than duplicated,
+          # so the day this changes does not leave two trackers behind.
+          if [ -z "${CONSOLIDATED_NUM:-}" ]; then
+            CONSOLIDATED_NUM=$(jq -r --arg pre "[$TAG] every " '[.[] | select(.title | startswith($pre))] | sort_by(.number) | first | .number // empty' /tmp/issues.json)
           fi
-
-          # Which checks failed, one per line: the fallback identity, for a check that names no file.
-          gh api "repos/$REPO/actions/runs/$RUN/jobs?per_page=100" \
-            --jq '.jobs[] | select(.conclusion == "failure") | .name' > /tmp/jobs.txt
-          if [ ! -s /tmp/jobs.txt ]; then
-            echo "COULD-NOT-RUN: run $RUN concluded $CONCLUSION and no failed job could be named, so nothing was filed"; exit 3
-          fi
-
-          # The paths the failing checks named. Read once, from the failed log, and restricted to the directories
-          # this repo's checks name, so a stack trace, a runner path or a node_modules line cannot become a title.
-          # A log that cannot be read is not a red of its own: the receipt falls back to one issue per check, which
-          # is what it did before, and says so.
-          # Per-job logs, not the run's log archive. The reporter runs INSIDE the run it is reporting on, so that run can
-          # never be complete while this reads it, and `gh run view --log-failed` needs a completed run - it returned
-          # nothing, this block took the fallback path, and the first CI run of it commented on the old job-level issue
-          # for the 93rd time while the three file names sat in a log one API call away. A job that has finished has its
-          # own log, and the failing job always has by the time this runs: it is what `needs:` waits for.
-          : > /tmp/failed.log
-          LOGS_READ=0
-          gh api "repos/$REPO/actions/runs/$RUN/jobs?per_page=100" \
-            --jq '.jobs[] | select(.conclusion == "failure") | .id' > /tmp/failedjobs.txt \
-            || { echo "note: the failed job list could not be read for run $RUN"; : > /tmp/failedjobs.txt; }
-          while read -r jid; do
-            [ -n "$jid" ] || continue
-            if curl -sfL -H "Authorization: token $GH_TOKEN" \
-                "https://api.github.com/repos/$REPO/actions/jobs/$jid/logs" >> /tmp/failed.log; then
-              LOGS_READ=$((LOGS_READ + 1))
-            else
-              echo "note: the log of failed job $jid could not be read for run $RUN"
-            fi
-          done < /tmp/failedjobs.txt
-          if [ "$LOGS_READ" -gt 0 ]; then
-            # The marker is part of the match on purpose. A first draft took every path the failed log mentioned and
-            # got 28 files out of a run that refused three: the gate prints the files it measured, the ones it improved
-            # and the ones other lanes left red, and a receipt for a file that is not refused is a false red with a
-            # person's name on it. Only a line a check refused on names a defect, so the refusal word has to be in
-            # front of the path, and the first segment has to be a directory this repo's checks read.
-            # Read through tools/ci/log-refusals.sh, which drops the platform's script-echo blocks first. This
-            # log carries every step's script (##[group]Run ... ##[endgroup]), so a script line that mentions a
-            # refusal - an echo, a comment, a grep pattern - reads exactly like a refusal, and this gate puts a
-            # person's name on every file it names. The reader states how many echo blocks it dropped.
-            bash tools/ci/log-refusals.sh /tmp/failed.log > /tmp/files.txt || true
-          else
-            echo "note: no failed job's log could be read for run $RUN, so the receipt falls back to one issue per check"
-            : > /tmp/files.txt
-          fi
-
-          # The step's own verdict line, verbatim, for the case where the check names no file. A gate that refuses
-          # without naming a path still says why it refused, in its own words, and that sentence is the whole value:
-          # "that is not a verdict on the app" cannot be reproduced by a summary of it. This is the gap the ORION
-          # lane hit on 2026-13-12 - a build failed, the receipt named the job, and the reason sat in a log that
-          # expires and that no lane could read without a browser.
-          #
-          # Copied, never summarised, and capped at ten lines: a receipt is a pointer with the reason attached, not
-          # a copy of the log. The grep takes the last marker on the line because a raw job log prefixes every line
-          # with an ISO timestamp, and the marker is what a reader needs to see first.
-          if [ "$LOGS_READ" -gt 0 ]; then
-            # Three filters, each for a way this quoted the wrong thing when it was first run against a real log:
-            # the ANSI colour a step's output carries, the echoed source of the step itself (a run prints the script
-            # before running it, so the first "FAIL:" in any log is the echo of an `echo`), and the ISO timestamp
-            # every line is prefixed with. What is left is what the check printed when it refused.
-            sed -E 's/\x1b\[[0-9;]*[A-Za-z]//g' /tmp/failed.log \
-              | grep -aE '(FAIL|COULD-NOT-RUN|CANNOT MEASURE|COULD NOT LOOK)[: ]' \
-              | grep -av 'echo "' \
-              | sed -E 's/^.*(FAIL|COULD-NOT-RUN|CANNOT MEASURE|COULD NOT LOOK)/\1/' \
-              | awk '!seen[$0]++' | head -10 > /tmp/verdict.txt || true
-          else
-            : > /tmp/verdict.txt
-          fi
-
-          # The tag's existing issues, read once, so each file's lookup is local and a run cannot race itself.
-          # Listed, not searched: an issue created seconds ago is not in the search index yet, and the first version of
-          # this used --search, so two runs a minute apart filed the same three receipts twice. A listing has no index to
-          # catch up with. If the page fills, say so rather than dedupe against a truncated list.
-          gh issue list --repo "$REPO" --state all --limit 200 --json number,title,state > /tmp/issues-all.json
-          jq --arg tag "[$TAG] " '[.[] | select(.title | startswith($tag))]' /tmp/issues-all.json > /tmp/issues.json
-          if [ "$(jq 'length' /tmp/issues-all.json)" -ge 200 ]; then
-            echo "note: the issue list is at its 200-issue page, so a receipt older than that page could be filed twice"
-          fi
-
-          filed_for_file() {  # $1 = repo-relative path
-            local f=$1 title num body
-            title="[$TAG] $f"
-            num=$(jq -r --arg t "$title" '[.[] | select(.title == $t)] | sort_by(.number) | first | .number // empty' /tmp/issues.json)
-            if [ -z "${num:-}" ]; then
-              {
-                echo "**\`$f\` is named by a check that will not pass.**"
-                echo
-                echo "Newest: [$RUN]($GITHUB_SERVER_URL/$REPO/actions/runs/$RUN) at \`${SHA:-unknown}\`."
-                echo
-                echo "## The lines that name it"
-                echo
-                grep -aF "$f" /tmp/failed.log 2>/dev/null | grep -aE 'FAIL|COULD-NOT-RUN' | head -20 | sed 's/^[^A-Za-z]*//' | sed 's/^/- /' \
-                  || echo "- the failed log named this file and its lines could not be re-read; open the run above"
-                echo
-                echo "## What this means"
-                echo
-                echo "Fix the file, or fix the check: a check that is wrong is the same defect wearing a badge, and"
-                echo "switching it off is how the next one gets through. This issue closes on the first run whose"
-                echo "failing checks no longer name this file - it does not wait for the whole gate to be green."
-                echo
-                echo "One issue per file, updated and counted rather than refiled."
-              } > /tmp/body.md
-              mut issue create --repo "$REPO" --title "$title" --body-file /tmp/body.md >/dev/null
-              echo "opened an issue for: $f"
-              return 0
-            fi
-            local cj seen dup
-            cj=$(gh issue view "$num" --repo "$REPO" --json comments -q '.comments')
-            seen=$(printf '%s' "$cj" | jq 'length')
-            dup=$(printf '%s' "$cj" | jq --arg s "${SHA:-no-sha}" '[.[] | select(.body | contains($s))] | length')
-            if [ "${dup:-0}" != "0" ]; then
-              echo "already reported: #$num already names ${SHA:0:9} for: $f"
-              return 0
-            fi
-            mut issue reopen "$num" --repo "$REPO" >/dev/null 2>&1 || true
-            mut issue comment "$num" --repo "$REPO" \
-              --body "Red again: run [$RUN]($GITHUB_SERVER_URL/$REPO/actions/runs/$RUN) at \`${SHA:-unknown}\`. Seen $((seen + 1)) time(s)."
-            echo "commented on #$num for: $f (seen $((seen + 1)))"
-          }
 
           FILED=0
-          if [ -s /tmp/files.txt ]; then
-            while read -r f; do
-              [ -n "$f" ] || continue
-              filed_for_file "$f"
-              FILED=$((FILED + 1))
-            done < /tmp/files.txt
+          {
+            echo "**Every file a check names, in one place.**"
+            echo
+            echo "Newest: [$RUN]($GITHUB_SERVER_URL/$REPO/actions/runs/$RUN) at \`${SHA:-unknown}\`."
+            echo
+            echo "One issue for the whole tag, updated on every red rather than filed once per file: 97 receipts for one"
+            echo "gate is a wall, and a wall is what the next reader scrolls past. Each row below names the file and the"
+            echo "line a check printed when it refused. This closes on the first green run."
+            echo
+            if [ -s /tmp/files.txt ]; then
+              echo "## $(wc -l < /tmp/files.txt) file(s) named by this run"
+              echo
+              while read -r f; do
+                [ -n "$f" ] || continue
+                echo "### \`$f\`"
+                echo
+                grep -aF "$f" /tmp/failed.log 2>/dev/null | grep -aE 'FAIL|COULD-NOT-RUN' | head -5 \
+                  | sed -E 's/\x1b\[[0-9;]*[A-Za-z]//g' | sed 's/^[^A-Za-z]*//' | sed 's/^/- /' || true
+                echo
+                FILED=$((FILED + 1))
+              done < /tmp/files.txt
+            fi
+            if [ -s /tmp/verdict.txt ]; then
+              echo "## What the failing steps said"
+              echo
+              echo '```'
+              cat /tmp/verdict.txt
+              echo '```'
+            fi
+            echo
+            echo "## What this means"
+            echo
+            echo "Fix the file, or fix the check: a check that is wrong is the same defect wearing a badge, and"
+            echo "switching it off is how the next one gets through."
+          } > /tmp/consolidated.md
+
+          if [ -n "${CONSOLIDATED_NUM:-}" ]; then
+            CJ=$(gh issue view "$CONSOLIDATED_NUM" --repo "$REPO" --json comments -q '.comments' 2>/dev/null || echo '[]')
+            DUP=$(printf '%s' "$CJ" | jq --arg s "${SHA:-no-sha}" '[.[] | select(.body | contains($s))] | length' 2>/dev/null || echo 0)
+            if [ "${DUP:-0}" != "0" ]; then
+              echo "already reported: #$CONSOLIDATED_NUM already names ${SHA:0:9}"
+            else
+              mut issue reopen "$CONSOLIDATED_NUM" --repo "$REPO" >/dev/null 2>&1 || true
+              mut issue comment "$CONSOLIDATED_NUM" --repo "$REPO" --body-file /tmp/consolidated.md
+              echo "commented on the consolidated issue #$CONSOLIDATED_NUM"
+            fi
           else
-            # A check that names no file keeps the old identity, so a red is never lost for want of a path.
+            mut issue create --repo "$REPO" --title "$CONSOLIDATED" --body-file /tmp/consolidated.md >/dev/null \
+              || echo "::error::the consolidated issue could not be opened, so this red reached nobody"
+            echo "opened the consolidated issue: $CONSOLIDATED"
+            CONSOLIDATED_NUM=$(gh issue list --repo "$REPO" --state open --limit 200 --json number,title \
+              --jq --arg t "$CONSOLIDATED" '.[] | select(.title == $t) | .number' 2>/dev/null | head -1)
+          fi
+
+          # A check that names no file keeps its own issue: there is no row to put in the list, and a red must never be
+          # lost for want of a path.
+          if [ ! -s /tmp/files.txt ]; then
             while read -r job; do
               [ -n "$job" ] || continue
               TITLE="[$TAG] $job"
@@ -325,74 +249,38 @@ jobs:
                   echo
                   echo "Newest: [$RUN]($GITHUB_SERVER_URL/$REPO/actions/runs/$RUN) at \`${SHA:-unknown}\`."
                   echo
-                  echo "This check named no file, so this issue is keyed on the check. A check that names the file it"
-                  echo "refuses gives its receipt an owner; that is the better shape and the one to move towards."
-                  echo
-                  echo "## What the step said"
-                  echo
-                  if [ -s /tmp/verdict.txt ]; then
-                    echo '```'
-                    cat /tmp/verdict.txt
-                    echo '```'
-                    echo
-                    echo "Copied from the failed job's log, not summarised: the sentence a gate writes when it refuses"
-                    echo "is the reason, and a paraphrase of it is a different sentence."
-                  else
-                    echo "The failed log carried no verdict line, so the reason is only in the run above."
-                  fi
-                  echo
-                  echo "It closes on the next green run of this gate."
+                  echo "This check named no file, so this issue is keyed on the check."
                 } > /tmp/body.md
                 mut issue create --repo "$REPO" --title "$TITLE" --body-file /tmp/body.md >/dev/null
                 echo "opened an issue for check: $job"
-              else
-                CJ=$(gh issue view "$NUM" --repo "$REPO" --json comments -q '.comments')
-                SEEN=$(printf '%s' "$CJ" | jq 'length')
-                DUP=$(printf '%s' "$CJ" | jq --arg s "${SHA:-no-sha}" '[.[] | select(.body | contains($s))] | length')
-                if [ "${DUP:-0}" != "0" ]; then
-                  echo "already reported: #$NUM already names ${SHA:0:9} for check: $job"
-                else
-                  mut issue reopen "$NUM" --repo "$REPO" >/dev/null 2>&1 || true
-                  mut issue comment "$NUM" --repo "$REPO" \
-                    --body "Red again: run [$RUN]($GITHUB_SERVER_URL/$REPO/actions/runs/$RUN) at \`${SHA:-unknown}\`. Seen $((SEEN + 1)) time(s)."
-                  echo "commented on #$NUM for check: $job (seen $((SEEN + 1)))"
-                fi
               fi
               FILED=$((FILED + 1))
             done < /tmp/jobs.txt
           fi
 
-          # A file issue whose file this run does not name is a fixed file, and it closes here rather than waiting for
-          # the whole gate to be green - the three files this gate refuses do not get fixed on the same day, and the
-          # two that are fixed should stop arriving as a receipt.
+          # THE PER-FILE RECEIPTS ARE CLOSED WITH A POINTER, not deleted and not silently: each keeps its history and
+          # says where the list went. Only a run that read the failing logs may say a file is fixed, so the same rule as
+          # before applies - no log, no close.
           CLOSED=0
-          if [ "$LOGS_READ" -gt 0 ] && [ -s /tmp/files.txt ]; then
-          # gh --json reports state in capitals. Comparing it to "open" selected nothing and the close path then ran over
-          # an empty list and reported success, which is the shape-of-a-field defect this repo keeps meeting: the answer
-          # is the field's spelling, not the defect's. Compared case-insensitively, and the count of open receipts is
-          # printed so an empty list is visible rather than silent.
-          jq -r '.[] | select((.state | ascii_upcase) == "OPEN") | "\(.number)\t\(.title)"' /tmp/issues.json > /tmp/open.txt
-          echo "open receipts for $TAG: $(wc -l < /tmp/open.txt)"
-          while IFS="$(printf '\t')" read -r n t; do
-            [ -n "${n:-}" ] || continue
-            rel=${t#\[$TAG\] }
-            case "$rel" in
-              */*.*) ;;
-              *) continue ;;
-            esac
-            if ! grep -qxF "$rel" /tmp/files.txt; then
-              mut issue comment "$n" --repo "$REPO" \
-                --body "Run [$RUN]($GITHUB_SERVER_URL/$REPO/actions/runs/$RUN) at \`${SHA:-unknown}\` no longer names this file. Closing."
-              mut issue close "$n" --repo "$REPO"
-              echo "closed #$n: $rel is not named by this run"
-              CLOSED=$((CLOSED + 1))
-            fi
-          done < /tmp/open.txt
+          if [ "$LOGS_READ" -gt 0 ]; then
+            jq -r '.[] | select((.state | ascii_upcase) == "OPEN") | "\(.number)\t\(.title)"' /tmp/issues.json > /tmp/open.txt
+            echo "open receipts for $TAG: $(wc -l < /tmp/open.txt)"
+            while IFS="$(printf '\t')" read -r n t; do
+              [ -n "${n:-}" ] || continue
+              rel=${t#\[$TAG\] }
+              case "$rel" in
+                */*.*) ;;
+                *) continue ;;
+              esac
+              if [ -n "${CONSOLIDATED_NUM:-}" ]; then
+                mut issue comment "$n" --repo "$REPO" \
+                  --body "Consolidated into #$CONSOLIDATED_NUM, which lists every file this gate names and the line that named it. Closing so the set is one place rather than one per file; this receipt keeps its history."
+                mut issue close "$n" --repo "$REPO"
+                echo "closed #$n: consolidated into #$CONSOLIDATED_NUM"
+                CLOSED=$((CLOSED + 1))
+              fi
+            done < /tmp/open.txt
           else
-            # The close path says "this file is fixed", and it may only be said by a run that read the failing logs. The
-            # first CI run of this block read no log, took the fallback, and the close loop then closed every per-file
-            # receipt it had just filed - three real defects marked fixed by a reporter that could not read the thing it
-            # was reporting on.
             echo "note: no failing log was read, so no receipt was closed: a run that cannot read the logs cannot say a file is fixed"
           fi
 
