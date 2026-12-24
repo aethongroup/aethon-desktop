@@ -97,6 +97,7 @@ jobs:
           "feed_file=$($row.file)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           "feed_size=$($row.size)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           "feed_sha=$($row.sha256)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          exit 0
 
       - name: This pair can prove something
         shell: pwsh
@@ -112,6 +113,7 @@ jobs:
             exit 1
           }
           Write-Host ("the pair is {0} -> {1}: a real build behind, and a real one to reach" -f $from, $to)
+          exit 0
 
       - name: Install the build one version behind
         shell: pwsh
@@ -128,6 +130,7 @@ jobs:
           $p = Start-Process -FilePath $out -ArgumentList '/S' -PassThru -Wait
           Write-Host ("installer exit: {0}" -f $p.ExitCode)
           Start-Sleep -Seconds 5
+          exit 0
 
       - name: The installed build is the one this row starts from
         shell: pwsh
@@ -145,6 +148,7 @@ jobs:
           "APPREAD=$($r.Dir)" | Out-File -FilePath $env:GITHUB_ENV -Append
           $log = Join-Path $env:APPDATA ((Split-Path -Leaf (Split-Path -Parent $r.Exe)) + "\update.log")
           "UPDATELOG=$log" | Out-File -FilePath $env:GITHUB_ENV -Append
+          exit 0
 
       - name: One launch, and the app's own startup check
         id: press
@@ -171,14 +175,14 @@ jobs:
           if (-not $p.HasExited) {
             if (-not $p.WaitForExit(180000)) { Write-Host "the app had not exited 180 s after the press; continuing to read the result" } else { Write-Host "the app exited" }
           } else { Write-Host "the app had already exited" }
+          exit 0
 
       - name: The three things the promise rests on
         id: verify
         if: always()
         shell: pwsh
         run: |
-          # NOTHING TO READ IF THE ROW NEVER GOT AS FAR AS A LAUNCH. An install that failed is the row's own
-          # problem, and reporting it as an app that never offered the update would blame the product for it.
+          # NOTHING TO READ IF THE ROW NEVER GOT AS FAR AS A LAUNCH.
           if (-not $env:APPEXE) {
             Write-Host "COULD-NOT-RUN: this row never installed a build, so there was nothing to launch and nothing to measure."
             Write-Host "::error::NOT MEASURED: no build was installed"
@@ -186,12 +190,12 @@ jobs:
             exit 3
           }
           $log = $env:UPDATELOG
-          if (-not (Test-Path -LiteralPath $log)) {
+          if (-not $log -or -not (Test-Path -LiteralPath $log)) {
             $found = Get-ChildItem $env:APPDATA -Filter 'update.log' -Recurse -File -ErrorAction SilentlyContinue | Select-Object -First 1
             if ($found) { $log = $found.FullName }
           }
           if (-not $log -or -not (Test-Path -LiteralPath $log)) {
-            Write-Host "COULD-NOT-RUN: this build keeps no update.log, so the offer and the downloaded bytes cannot be read. The version on disk below is still printed, and it is not a verdict about the updater."
+            Write-Host "COULD-NOT-RUN: this build keeps no update.log, so the offer and the downloaded bytes cannot be read. That is the instrument, not the product."
             Write-Host "::error::NOT MEASURED: no app log to read"
             "measured=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
             exit 3
@@ -199,32 +203,22 @@ jobs:
           Write-Host "--- the app's own log, $log"
           Get-Content -LiteralPath $log | ForEach-Object { Write-Host ("  " + $_) }
 
-          # 1. IT WAS OFFERED THE VERSION UNDER TEST, in the app's own words.
-          #
-          # A SECOND ASK INSIDE ONE LAUNCH CAN ANSWER 304, AND THAT IS NOT A RETRY BY THIS ROW. Measured on
-          # IDENT 2.2.89 -> 2.2.90, run 51549250529: the app's first check logged "offering 2.2.90 (Update now
-          # / Later, in the app)" at 08:51:15.612Z, its second logged "offering 2.2.90 from the remembered row
-          # (304)" at 08:51:18.244Z. Both lines are the app talking to the feed on its own schedule, and the
-          # 304 is its own cache answering - nothing here cleared a check window, planted a row or asked
-          # twice. The row takes the LAST offer line only because it is the most recent thing the app said
-          # before the press; any of them is the same offer. If this row ever starts forcing a check, that is
-          # the day the line below stops meaning what it says.
           $to = "${{ inputs.to_version }}"
-          # ONLY WHAT WAS SAID BEFORE THE DOWNLOAD COUNTS AS THE OFFER. Measured on PRISM 1.0.155 -> 1.0.156,
-          # run 51603868179: the row's OFFERED line quoted "lists 1.0.156; this build is 1.0.156", which the NEW
-          # build wrote after it had installed - true, but not the offer that was pressed. The offer that counts
-          # is the one the build one version behind wrote before it downloaded anything.
+          $from = "${{ inputs.from_version }}"
           $allLines = @(Get-Content -LiteralPath $log)
+
+          # 1. IT WAS OFFERED THE VERSION UNDER TEST, in the app's own words, BEFORE it downloaded anything.
+          # A line written by the NEW build after the install is not the offer that was pressed: measured on
+          # PRISM 1.0.155 -> 1.0.156, run 51603868179, where the row quoted "lists 1.0.156; this build is
+          # 1.0.156" from after the update. A second ask inside one launch answering 304 is the app's own
+          # cache, not a retry by this row.
           $dlAt = -1
-          for ($i = 0; $i -lt $allLines.Count; $i++) { if ($allLines[$i] -match 'downloading |sha256 matches') { $dlAt = $i; break } }
+          for ($i = 0; $i -lt $allLines.Count; $i++) { if ($allLines[$i] -match 'downloading |sha256 matches|installing ') { $dlAt = $i; break } }
           $beforeDownload = if ($dlAt -ge 0) { @($allLines[0..($dlAt - 1)]) } else { $allLines }
           Write-Host ("the offer is read from the {0} line(s) before the download" -f $beforeDownload.Count)
           $offerLines = @($beforeDownload | Where-Object { $_ -match [regex]::Escape($to) -and $_ -match '(offering|lists|available version)' })
           if (-not $offerLines.Count) {
-            # NOT A WAIT AND NOT A RETRY. A person who opens this build is offered whatever the app's own check
-            # found, and if it did not offer the version under test the promise is broken. That is the product,
-            # whatever the press step then managed to do.
-            Write-Host ("FAIL: the app never wrote a line offering {0}, so a person opening this build was not offered the update. The log above is the whole of what it said. This is the product, not the press." -f $to)
+            Write-Host ("FAIL: the app never wrote a line offering {0}, so a person opening this build was not offered the update. This is the product, not the press." -f $to)
             "measured=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
             exit 1
           }
@@ -236,44 +230,84 @@ jobs:
             exit 3
           }
 
-          # 2. THE BYTES ARE THE FEED'S ASSET - file name, size and sha256, against the feed row read at the
-          #    top of this run. The app reports what it downloaded; this compares it to what the feed published
-          #    rather than to what the app says about itself.
-          $dl = @(Get-Content -LiteralPath $log | Where-Object { $_ -match 'sha256 matches\s+([0-9a-fA-F]{64})\s*\(([^,]+),\s*(\d+)\s*bytes\)' })
-          if (-not $dl.Count) {
-            Write-Host "COULD-NOT-RUN: the app wrote no line with the sha256 and size of what it downloaded, so the bytes it took were not measured against the feed's row."
-            Write-Host "::error::NOT MEASURED: the download was not described by the app"
-            "measured=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-            exit 3
-          }
-          $m = [regex]::Match($dl[-1], 'sha256 matches\s+([0-9a-fA-F]{64})\s*\(([^,]+),\s*(\d+)\s*bytes\)')
-          $gotSha = $m.Groups[1].Value.ToLower()
-          $gotFile = $m.Groups[2].Value.Trim()
-          $gotSize = [int64]$m.Groups[3].Value
+          # 2. THE BYTES ARE THE FEED'S ASSET - file name, size and sha256 against the feed row read at the top.
+          # WHERE THE BYTES ARE READ FROM DEPENDS ON THE PRODUCT, and both ways are the same claim. Some builds
+          # say what they hashed ("sha256 matches <hash> (<file>, <n> bytes)"); CORTEX writes the installer it
+          # wrote and hands to the shared command, and hashes internally without saying so (measured on
+          # 5.162.24 -> 5.162.26, run 51609688519, which this row first called not-measured). So the file itself
+          # is looked for first - the installer is still on disk in the temp directory while the update runs -
+          # and the app's own line is the fallback.
           $feedSha = "${{ steps.feed.outputs.feed_sha }}".ToLower()
           $feedSize = [int64]"${{ steps.feed.outputs.feed_size }}"
           $feedFile = "${{ steps.feed.outputs.feed_file }}"
-          Write-Host ("the app downloaded: {0}, {1} bytes, sha256 {2}" -f $gotFile, $gotSize, $gotSha)
-          Write-Host ("the feed publishes: {0}, {1} bytes, sha256 {2}" -f $feedFile, $feedSize, $feedSha)
-          $bad = @()
-          if ($gotSha -ne $feedSha) { $bad += ("sha256: the app took {0} and the feed publishes {1}" -f $gotSha, $feedSha) }
-          if ($gotSize -ne $feedSize) { $bad += ("size: the app took {0} bytes and the feed publishes {1}" -f $gotSize, $feedSize) }
-          if ($gotFile -ne $feedFile) { $bad += ("file: the app took '{0}' and the feed publishes '{1}'" -f $gotFile, $feedFile) }
-          if ($bad.Count) {
-            Write-Host ("FAIL: the bytes this app took are not the asset the feed names - " + ($bad -join '; '))
+          $cands = New-Object System.Collections.ArrayList
+          foreach ($l in $allLines) {
+            if ($l -match 'installing\s+(.+?)\s+\(\d+\s+bytes\)') { [void]$cands.Add($Matches[1].Trim().Trim('"')) }
+            if ($l -match 'downloading\s+(https?://\S+)') { [void]$cands.Add((Join-Path $env:TEMP ([IO.Path]::GetFileName($Matches[1])))) }
+          }
+          [void]$cands.Add((Join-Path $env:TEMP $feedFile))
+          foreach ($d in @($env:APPDATA, $env:LOCALAPPDATA)) { if ($d) { [void]$cands.Add((Join-Path $d ((Split-Path -Leaf (Split-Path -Parent $env:APPEXE)) + "\updates\" + $feedFile))) } }
+          $bytesAt = $cands | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
+          if ($bytesAt) {
+            $gotSha = (Get-FileHash -LiteralPath $bytesAt -Algorithm SHA256).Hash.ToLower()
+            $gotSize = (Get-Item -LiteralPath $bytesAt).Length
+            $gotFile = Split-Path -Leaf $bytesAt
+            Write-Host ("the bytes on disk: {0} at {1}, {2} bytes, sha256 {3}" -f $gotFile, $bytesAt, $gotSize, $gotSha)
+            Write-Host ("the feed publishes: {0}, {1} bytes, sha256 {2}" -f $feedFile, $feedSize, $feedSha)
+            $bad = @()
+            if ($gotSha -ne $feedSha) { $bad += ("sha256: the bytes are {0} and the feed publishes {1}" -f $gotSha, $feedSha) }
+            if ($gotSize -ne $feedSize) { $bad += ("size: the bytes are {0} and the feed publishes {1}" -f $gotSize, $feedSize) }
+            if ($gotFile -ne $feedFile) { $bad += ("file: the bytes are '{0}' and the feed publishes '{1}'" -f $gotFile, $feedFile) }
+            if ($bad.Count) {
+              Write-Host ("FAIL: the bytes this app took are not the asset the feed names - " + ($bad -join '; '))
+              "measured=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+              exit 1
+            }
+            Write-Host "THE FEED'S ASSET: the file name, the size and the sha256 all match the feed row for $to, hashed here from the file the app downloaded"
+          } else {
+            $dl = @($allLines | Where-Object { $_ -match 'sha256 matches\s+([0-9a-fA-F]{64})\s*\(([^,]+),\s*(\d+)\s*bytes\)' })
+            if (-not $dl.Count) {
+              Write-Host "COULD-NOT-RUN: the app wrote no line with the sha256 and size of what it downloaded, and the downloaded file is no longer on disk, so the bytes it took were not measured against the feed's row."
+              Write-Host "::error::NOT MEASURED: the download was neither on disk nor described by the app"
+              "measured=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+              exit 3
+            }
+            $m = [regex]::Match($dl[-1], 'sha256 matches\s+([0-9a-fA-F]{64})\s*\(([^,]+),\s*(\d+)\s*bytes\)')
+            $gotSha = $m.Groups[1].Value.ToLower(); $gotFile = $m.Groups[2].Value.Trim(); $gotSize = [int64]$m.Groups[3].Value
+            Write-Host ("the app downloaded: {0}, {1} bytes, sha256 {2}" -f $gotFile, $gotSize, $gotSha)
+            Write-Host ("the feed publishes: {0}, {1} bytes, sha256 {2}" -f $feedFile, $feedSize, $feedSha)
+            if ($gotSha -ne $feedSha -or $gotSize -ne $feedSize -or $gotFile -ne $feedFile) {
+              Write-Host ("FAIL: the bytes this app took are not the asset the feed names - app: {0}, {1} bytes, {2}; feed: {3}, {4} bytes, {5}" -f $gotFile, $gotSize, $gotSha, $feedFile, $feedSize, $feedSha)
+              "measured=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+              exit 1
+            }
+            Write-Host "THE FEED'S ASSET: the file name, the size and the sha256 all match the feed row for $to, as the app itself reported them"
+          }
+
+          # 3. THE VERSION ON DISK AFTERWARDS IS THE VERSION UNDER TEST, AND THE PROCESS RUNNING IS IT.
+          # The install runs in a detached command after the app quits, so the version does not move the instant
+          # the app exits: FERRY 0.1.24 -> 0.1.25 and Room 1.5.167 -> 1.5.169 both read the old version when this
+          # row looked once (runs 51609699493 and 51609710554) while the update was still installing. So wait for
+          # it, and say how long it took.
+          . ./tools/release/resolve-install.ps1
+          $deadline = (Get-Date).AddSeconds(300)
+          $after = ''; $waited = 0; $i = 0
+          while ($true) {
+            $i++
+            $r2 = Resolve-Install -Product "${{ inputs.label }}"
+            $after = $r2.FileVersion
+            Write-Host ("check {0} ({1}s): installed exe now '{2}' (layout {3}, package '{4}')" -f $i, $waited, $after, $r2.Layout, $r2.PackagedVersion)
+            if ($after -and (Test-VersionSame $after $to)) { break }
+            if ((Get-Date) -ge $deadline) { break }
+            Start-Sleep -Seconds 10; $waited += 10
+          }
+          if (-not $after) {
+            Write-Host "FAIL: there is no installed exe where the resolver looks, so nothing is installed after the update"
             "measured=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
             exit 1
           }
-          Write-Host "THE FEED'S ASSET: the file name, the size and the sha256 all match the feed row for $to"
-
-          # 3. THE VERSION ON DISK AFTERWARDS IS THE VERSION UNDER TEST, and the process that is running is it.
-          . ./tools/release/resolve-install.ps1
-          $r2 = Resolve-Install -Product "${{ inputs.label }}"
-          $after = $r2.FileVersion
-          Write-Host ("version after: '{0}' (layout {1}, package '{2}')" -f $after, $r2.Layout, $r2.PackagedVersion)
-          if (-not $after) { Write-Host "FAIL: there is no installed exe where the resolver looks, so nothing is installed after the update"; "measured=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append; exit 1 }
           if (-not (Test-VersionSame $after $to)) {
-            Write-Host ("FAIL: pressing Update now did not reach {0} from {1} - the exe on disk is '{2}'" -f $to, "${{ inputs.from_version }}", $after)
+            Write-Host ("FAIL: pressing Update now did not reach {0} from {1} - the exe on disk is '{2}' after {3}s" -f $to, $from, $after, $waited)
             "measured=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
             exit 1
           }
@@ -292,7 +326,11 @@ jobs:
             exit 1
           }
           "measured=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-          Write-Host ("PASS: a person installed {0}, opened it, was offered {1} by the live feed, and the app came back as {1}" -f "${{ inputs.from_version }}", $to)
+          Write-Host ("PASS: a person installed {0}, opened it, was offered {1} by the live feed, and the app came back as {1}" -f $from, $to)
+          # AND THE STEP ENDS ON THAT PASS, BY NAME. A pwsh step that falls off the end exits with
+          # $LASTEXITCODE, and resolve-install.ps1 runs native commands: FORGE 1.0.58 -> 1.0.59 (run 51609677133)
+          # printed this PASS and then handed GitHub exit 1.
+          exit 0
 
       - name: Say in the run list what this row did
         if: always()
