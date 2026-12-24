@@ -429,8 +429,27 @@ jobs:
         run: |
           set -euo pipefail
           grep -q 'name = "aethon-dl"' wrangler.toml || { echo "FAIL: wrangler.toml does not deploy the worker the routes live on"; exit 1; }
-          bash "$GITHUB_WORKSPACE/tools/release/wrangler3.sh" deploy --assets ./public 2>&1 | tail -8
-          bash "$GITHUB_WORKSPACE/tools/release/wrangler3.sh" deploy -c wrangler.datum-dl.toml 2>&1 | tail -8
+          # WRANGLER'S OWN EXIT IS NOT THE WHOLE ANSWER, AND ITS LAST EIGHT LINES ARE NOT THE WHOLE LOG.
+          # wrangler writes a banner before its output, and a deploy that prints an error and still exits 0
+          # reads as a pass when the only thing consulted is the exit code - the shape that put four checks
+          # in the fleet onto the create path in one day. So each deploy writes its full output to a log and
+          # the shared reader decides: a line that says it failed is FAILED, something it needed and could
+          # not read is COULD-NOT-RUN, and only an exit of 0 with neither is a pass. tail -8 stays for the
+          # run page; the verdict comes from the file.
+          LOG="$RUNNER_TEMP/router-deploy.log"; : > "$LOG"
+          deploy_logged() {
+            # pipefail inside the function: the subshell does not inherit the step's, so without it the
+            # status would be tee's and a refused deploy would read as success.
+            set -o pipefail
+            bash "$GITHUB_WORKSPACE/tools/release/wrangler3.sh" "$@" 2>&1 | tee -a "$LOG" | tail -8
+            return "${PIPESTATUS[0]}"
+          }
+          rc=0
+          deploy_logged deploy --assets ./public || rc=$?
+          node "$GITHUB_WORKSPACE/tools/ci/log-verdict.mjs" --log "$LOG" --exit "$rc" || exit $?
+          rc=0
+          deploy_logged deploy -c wrangler.datum-dl.toml || rc=$?
+          node "$GITHUB_WORKSPACE/tools/ci/log-verdict.mjs" --log "$LOG" --exit "$rc" || exit $?
           # THE MARKER THE ROLLBACK READS. Without it the rollback step, which has `if: failure()`, cannot tell a
           # deploy that happened and then failed its readback from a run that never deployed at all. Measured
           # 2026-12-23 on run 51232523856: the rules generation failed before this step, nothing was deployed,
