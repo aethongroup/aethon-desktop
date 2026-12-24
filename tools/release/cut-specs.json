@@ -7,7 +7,8 @@
    "linux-ui",
    "publish"
   ],
-  "containers": []
+  "containers": [],
+  "kind": "blessed"
  },
  "cortex-desk-512.yml": {
   "inputs": [],
@@ -17,7 +18,8 @@
    "linux-ui",
    "publish"
   ],
-  "containers": []
+  "containers": [],
+  "kind": "blessed"
  },
  "cortex-desk-578.yml": {
   "inputs": [],
@@ -25,7 +27,8 @@
    "build",
    "publish"
   ],
-  "containers": []
+  "containers": [],
+  "kind": "blessed"
  },
  "cortex-desk-579.yml": {
   "inputs": [
@@ -35,7 +38,8 @@
    "build",
    "publish"
   ],
-  "containers": []
+  "containers": [],
+  "kind": "blessed"
  },
  "cortex-desk-581.yml": {
   "inputs": [
@@ -45,7 +49,8 @@
    "build",
    "publish"
   ],
-  "containers": []
+  "containers": [],
+  "kind": "blessed"
  },
  "cortex-desk-584.yml": {
   "inputs": [
@@ -60,7 +65,8 @@
   ],
   "containers": [
    "win"
-  ]
+  ],
+  "kind": "blessed"
  },
  "prism-desk-1035.yml": {
   "inputs": [],
@@ -70,7 +76,8 @@
    "linux-ui",
    "publish"
   ],
-  "containers": []
+  "containers": [],
+  "kind": "blessed"
  },
  "prism-desk-1037.yml": {
   "inputs": [],
@@ -80,7 +87,8 @@
    "linux-ui",
    "publish"
   ],
-  "containers": []
+  "containers": [],
+  "kind": "blessed"
  },
  "prism-desk-1038.yml": {
   "inputs": [],
@@ -90,7 +98,8 @@
    "linux-ui",
    "publish"
   ],
-  "containers": []
+  "containers": [],
+  "kind": "blessed"
  },
  "prism-desk-1040.yml": {
   "inputs": [],
@@ -100,7 +109,8 @@
    "linux-ui"
   ],
   "containers": [],
-  "note": "recorded as it stands on 2026-12-24: this cut has no publish job. Left exactly as it is rather than corrected, because it is not a shape anyone is cutting any more - and it is not a shape to copy."
+  "note": "recorded as it stands on 2026-12-24: this cut has no publish job. Left exactly as it is rather than corrected, because it is not a shape anyone is cutting any more - and it is not a shape to copy.",
+  "kind": "blessed"
  },
  "prism-desk-1042.yml": {
   "inputs": [],
@@ -110,7 +120,8 @@
    "linux-ui"
   ],
   "containers": [],
-  "note": "recorded as it stands on 2026-12-24: this cut has no publish job. Left exactly as it is rather than corrected, because it is not a shape anyone is cutting any more - and it is not a shape to copy."
+  "note": "recorded as it stands on 2026-12-24: this cut has no publish job. Left exactly as it is rather than corrected, because it is not a shape anyone is cutting any more - and it is not a shape to copy.",
+  "kind": "blessed"
  },
  "prism-desk-1043.yml": {
   "inputs": [],
@@ -120,7 +131,8 @@
    "linux-ui"
   ],
   "containers": [],
-  "note": "recorded as it stands on 2026-12-24: this cut has no publish job. Left exactly as it is rather than corrected, because it is not a shape anyone is cutting any more - and it is not a shape to copy."
+  "note": "recorded as it stands on 2026-12-24: this cut has no publish job. Left exactly as it is rather than corrected, because it is not a shape anyone is cutting any more - and it is not a shape to copy.",
+  "kind": "blessed"
  },
  "prism-desk-1044.yml": {
   "inputs": [],
@@ -130,7 +142,8 @@
    "linux-ui"
   ],
   "containers": [],
-  "note": "recorded as it stands on 2026-12-24: this cut has no publish job. Left exactly as it is rather than corrected, because it is not a shape anyone is cutting any more - and it is not a shape to copy."
+  "note": "recorded as it stands on 2026-12-24: this cut has no publish job. Left exactly as it is rather than corrected, because it is not a shape anyone is cutting any more - and it is not a shape to copy.",
+  "kind": "blessed"
  },
  "prism-desk-1045.yml": {
   "inputs": [],
@@ -140,7 +153,8 @@
    "linux-ui"
   ],
   "containers": [],
-  "note": "recorded as it stands on 2026-12-24: this cut has no publish job. Left exactly as it is rather than corrected, because it is not a shape anyone is cutting any more - and it is not a shape to copy."
+  "note": "recorded as it stands on 2026-12-24: this cut has no publish job. Left exactly as it is rather than corrected, because it is not a shape anyone is cutting any more - and it is not a shape to copy.",
+  "kind": "blessed"
  },
  "prism-desk-1047.yml": {
   "inputs": [],
@@ -150,7 +164,8 @@
    "linux-ui"
   ],
   "containers": [],
-  "note": "recorded as it stands on 2026-12-24: this cut has no publish job. Left exactly as it is rather than corrected, because it is not a shape anyone is cutting any more - and it is not a shape to copy."
+  "note": "recorded as it stands on 2026-12-24: this cut has no publish job. Left exactly as it is rather than corrected, because it is not a shape anyone is cutting any more - and it is not a shape to copy.",
+  "kind": "blessed"
  },
  "prism-desk-1048.yml": {
   "inputs": [],
@@ -160,7 +175,8 @@
    "linux-ui"
   ],
   "containers": [],
-  "note": "recorded as it stands on 2026-12-24: this cut has no publish job. Left exactly as it is rather than corrected, because it is not a shape anyone is cutting any more - and it is not a shape to copy."
+  "note": "recorded as it stands on 2026-12-24: this cut has no publish job. Left exactly as it is rather than corrected, because it is not a shape anyone is cutting any more - and it is not a shape to copy.",
+  "kind": "blessed"
  },
  "prism-desk-1054.yml": {
   "inputs": [],
@@ -170,7 +186,8 @@
    "linux-ui",
    "publish"
   ],
-  "containers": []
+  "containers": [],
+  "kind": "blessed"
  },
  "prism-desk-1055.yml": {
   "inputs": [
@@ -182,7 +199,8 @@
    "linux-ui",
    "publish"
   ],
-  "containers": []
+  "containers": [],
+  "kind": "blessed"
  },
  "prism-desk-1060.yml": {
   "inputs": [
@@ -197,7 +215,8 @@
   "containers": [
    "win",
    "linux"
-  ]
+  ],
+  "kind": "blessed"
  },
  "prism-desk-1061.yml": {
   "inputs": [
@@ -212,7 +231,8 @@
   "containers": [
    "win",
    "linux"
-  ]
+  ],
+  "kind": "blessed"
  },
  "sentrix-desk-213.yml": {
   "inputs": [],
@@ -221,7 +241,8 @@
    "linux",
    "publish"
   ],
-  "containers": []
+  "containers": [],
+  "kind": "blessed"
  },
  "sentrix-desk-214.yml": {
   "inputs": [],
@@ -230,7 +251,8 @@
    "linux",
    "publish"
   ],
-  "containers": []
+  "containers": [],
+  "kind": "blessed"
  },
  "sentrix-desk-2210.yml": {
   "inputs": [],
@@ -239,7 +261,8 @@
    "linux",
    "publish"
   ],
-  "containers": []
+  "containers": [],
+  "kind": "blessed"
  },
  "sentrix-desk-2211.yml": {
   "inputs": [],
@@ -248,7 +271,8 @@
    "linux",
    "publish"
   ],
-  "containers": []
+  "containers": [],
+  "kind": "blessed"
  },
  "sentrix-desk-2212.yml": {
   "inputs": [],
@@ -257,7 +281,8 @@
    "linux",
    "publish"
   ],
-  "containers": []
+  "containers": [],
+  "kind": "blessed"
  },
  "sentrix-desk-2213.yml": {
   "inputs": [],
@@ -266,7 +291,8 @@
    "linux",
    "publish"
   ],
-  "containers": []
+  "containers": [],
+  "kind": "blessed"
  },
  "sentrix-desk-2216.yml": {
   "inputs": [
@@ -280,7 +306,8 @@
    "linux",
    "publish"
   ],
-  "containers": []
+  "containers": [],
+  "kind": "blessed"
  },
  "sentrix-desk-229.yml": {
   "inputs": [],
@@ -289,6 +316,7 @@
    "linux",
    "publish"
   ],
-  "containers": []
+  "containers": [],
+  "kind": "blessed"
  }
 }
