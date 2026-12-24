@@ -3055,6 +3055,7 @@ jobs:
 
           GH_TAG=$(python3 -c "import json;d=json.load(open('downloads/versions.json'));r=d['products']['ident']['platforms']['windows'];print(r.get('tag') or '')")
           GH_FILE=$(python3 -c "import json;d=json.load(open('downloads/versions.json'));r=d['products']['ident']['platforms']['windows'];print(r.get('file') or '')")
+          GH_ROW_URL=$(python3 -c "import json;d=json.load(open('downloads/versions.json'));r=d['products']['ident']['platforms']['windows'];print(r.get('url') or '')")
           test -n "$GH_TAG" -a -n "$GH_FILE" || { echo "FAIL: this tree's own feed names no windows build for IDENT (tag '$GH_TAG', file '$GH_FILE'), so the /gh probe has nothing true to ask for"; exit 1; }
           GH_HDR=$(curl -A "$UA" -sS -o /dev/null -D - --max-time 20 "$SITE/gh/aethongroup/aethon-desktop/$GH_TAG/$GH_FILE" || true)
           GH_CODE=$(printf '%s' "$GH_HDR" | head -1 | awk '{print $2}')
@@ -3063,10 +3064,28 @@ jobs:
           # The host is derived from DL_WORKER_HOST rather than typed: that variable is a base URL
           # ("$WORKER_HOST/version/cortex" above), so the comparison strips the scheme and the path to
           # get the host, and the workflow carries no second copy of the address the hygiene lint refuses.
+          # THE DOOR HAS TWO DOCUMENTED SHAPES AND THIS ASSERTION ONLY KNEW ONE OF THEM. derive-downloads.mjs:6604
+          # writes a static transform - /gh/:owner/:repo/:tag/:file -> github.com/.../releases/download/:tag/:file -
+          # when every row hands out a public release asset (ghDoorStatic, :6603-6612), and only falls back to
+          # /gh/* -> the Worker when some row's url is not one. So the redirect target is the Worker in one tree
+          # and the row's own release asset in the next, and the assertion that demanded the Worker graded a
+          # correct tree as a broken link. Measured 2026-12-24: run 3774 (06:32Z) was green on this line and run
+          # 3775 (06:35Z, same commit 82e0e7df) red on it, because the releases had moved the door from the Worker
+          # shape to the static one between them - and the host answered 302 to github.com for that path when the
+          # next run started. What is asserted now is what both shapes have in common: the /gh path lands on the
+          # release asset the feed names for that row. Anything else is still a red, because it is a link in
+          # someone's hands that goes somewhere the feed does not describe.
           WH=${WORKER_HOST#*://}; WH=${WH%%/*}
           GH_HOST=${GH_LOC#*://}; GH_HOST=${GH_HOST%%/*}
-          case "$GH_HOST" in "$WH") ;; *) echo "FAIL: /gh/aethongroup/aethon-desktop/$GH_TAG/$GH_FILE redirects to '$GH_LOC' (host '$GH_HOST'), which is not the Worker at $WH - the link in someone's hands would stop resolving"; exit 1;; esac
-          echo "/gh/<tag>/<file> answers $GH_CODE to $GH_LOC"
+          GH_LOC_BARE=${GH_LOC%%\?*}
+          ROW_BARE=${GH_ROW_URL%%\?*}
+          if [ "$GH_HOST" = "$WH" ]; then
+            echo "/gh/<tag>/<file> answers $GH_CODE to $GH_LOC - the Worker door, the shape the tree uses while a row's url is not a public release asset"
+          elif [ -n "$ROW_BARE" ] && [ "$GH_LOC_BARE" = "$ROW_BARE" ]; then
+            echo "/gh/<tag>/<file> answers $GH_CODE to $GH_LOC - the static transform the tree writes when every row hands out a public release asset, and it names the same file the feed names for ident/windows"
+          else
+            echo "FAIL: /gh/aethongroup/aethon-desktop/$GH_TAG/$GH_FILE redirects to '$GH_LOC' (host '$GH_HOST'), which is neither the Worker at $WH nor the release asset the feed names for ident/windows ('$GH_ROW_URL') - the link in someone's hands goes somewhere the feed does not describe"; exit 1
+          fi
 
           if [ "$CORTEX_MEASURED" = "1" ]; then
             CT=$(curl -A "$UA" -sSI --max-time 20 "$SITE/version/cortex" | tr -d '\r' | grep -i '^content-type:' || true)
