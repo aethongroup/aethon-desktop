@@ -189,7 +189,6 @@ jobs:
               # the feed, which keeps serving the previous APK until the new release exists, so nobody is
               # promised a build they cannot download. Do not restore this check.
               echo "only the version label moved: deploying, because the chain is deploy, then payload, then APK, and the feed holds the previous APK until the new release exists"
-            else
             elif printf '%s\n' "$CHANGED" | grep -qE '^(tools/release/|tools/i18n/|tools/[^/]+\.py$|tests/|\.github/workflows/)'; then
               # A TOOLING COMMIT RUNS THE GATES AND STOPS. It changed a check, not a version of anything,
               # so it must run the same gates a deploy runs - a change to a gate that never runs is the
@@ -200,6 +199,7 @@ jobs:
               echo "gates_only=yes" >> "$GITHUB_OUTPUT"
               echo "reason=a tooling change: the gates run and nothing is published: $(printf '%s' "$CHANGED" | tr '\n' ' ' | cut -c1-300)" >> "$GITHUB_OUTPUT"
               echo "GATES ONLY: the push changed tooling, not what the site serves"
+            else
               no "nothing the site serves changed; the push touched only: $(printf '%s' "$CHANGED" | tr '\n' ' ' | cut -c1-300)"
             fi
           fi
