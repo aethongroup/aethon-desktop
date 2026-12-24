@@ -496,8 +496,11 @@ async function usageEnsure(env) {
   /* A table created before the neuron column existed gets it added rather than being left behind: the first
      version of this table had five columns, and a database that predates this line would otherwise never
      record a single neuron. On a table that already has it the ALTER fails with "duplicate column", which is
-     the normal case and not an error worth reporting. */
+     the normal case and not an error worth reporting. Same for the token columns, added 2026-12-24 when the
+     neuron count turned out to be underivable without them. */
   try { await env.LUCID_DB.prepare('ALTER TABLE usage ADD COLUMN neurons INTEGER').run(); } catch (e) {}
+  try { await env.LUCID_DB.prepare('ALTER TABLE usage ADD COLUMN prompt_tokens INTEGER').run(); } catch (e) {}
+  try { await env.LUCID_DB.prepare('ALTER TABLE usage ADD COLUMN completion_tokens INTEGER').run(); } catch (e) {}
   usageReady = true;
 }
 /* What the response says the call cost, when it says anything. Current Workers AI models return
@@ -508,13 +511,48 @@ const neuronsOf = (r) => {
   const n = r && r.usage && r.usage.neurons;
   return (typeof n === 'number' && isFinite(n)) ? n : null;
 };
-function usage(env, ctx, route, model, ok, ms, neurons) {
+/* TOKENS, BECAUSE THAT IS WHAT THE RESPONSE ACTUALLY CARRIES. Measured 2026-12-24: every row in the usage
+   table had a null neuron count - build 617, chat 527, tts 138, stt 71, vision 5, image 3, all of them null -
+   because neuronsOf() reads usage.neurons and Workers AI does not return that field. It returns prompt and
+   completion token counts. So the count is derived here, from the published per-model rates already recorded
+   in this file, and the tokens are stored beside it so the derivation can be checked later without guessing
+   which rate was in force. A null neuron count beside a token count is a fact; a null with no tokens is a
+   row nobody can ever price. */
+const tokensOf = (r) => {
+  const u = (r && r.usage) || {};
+  const p = typeof u.prompt_tokens === 'number' ? u.prompt_tokens : null;
+  const c = typeof u.completion_tokens === 'number' ? u.completion_tokens : null;
+  if (p === null && c === null) return null;
+  return { prompt: p || 0, completion: c || 0 };
+};
+/* The published rates, per million tokens, read 2026-12-08 from
+   https://developers.cloudflare.com/workers-ai/platform/pricing/ and recorded in the comment above. Matched
+   by substring so a dated model id still finds its rate; an unmatched model gets no derivation rather than a
+   guess, and its row keeps the tokens for whoever adds the rate. */
+const NEURON_RATES = [
+  ['qwen2.5-coder-32b', 60000, 90909],
+  ['llama-3.3-70b', 26668, 204805],
+  ['mistral-small-3.1-24b', 31876, 50488],
+  ['llama-3.1-8b', 4119, 34868],
+];
+const neuronsFor = (model, tokens) => {
+  if (!tokens) return null;
+  const hit = NEURON_RATES.find(([needle]) => String(model || '').includes(needle));
+  if (!hit) return null;
+  const n = (tokens.prompt * hit[1] + tokens.completion * hit[2]) / 1e6;
+  return Math.round(n * 100) / 100;
+};
+function usage(env, ctx, route, model, ok, ms, what) {
   if (!env || !env.LUCID_DB) return;
+  /* `what` is either a token object from tokensOf() or a number a caller already had. Both are accepted, so a
+     route that learns to pass tokens does not need every other route changed in the same commit. */
+  const tokens = what && typeof what === 'object' ? what : null;
+  const neurons = tokens ? neuronsFor(model, tokens) : (typeof what === 'number' && isFinite(what) ? what : null);
   const p = (async () => {
     try {
       await usageEnsure(env);
-      await env.LUCID_DB.prepare('INSERT INTO usage (ts, route, model, ok, ms, neurons) VALUES (?1,?2,?3,?4,?5,?6)')
-        .bind(Date.now(), String(route).slice(0, 24), String(model).slice(0, 80), ok ? 1 : 0, Math.max(0, Math.round(ms)), neuronsOf({ usage: { neurons } })).run();
+      await env.LUCID_DB.prepare('INSERT INTO usage (ts, route, model, ok, ms, neurons, prompt_tokens, completion_tokens) VALUES (?1,?2,?3,?4,?5,?6,?7,?8)')
+        .bind(Date.now(), String(route).slice(0, 24), String(model).slice(0, 80), ok ? 1 : 0, Math.max(0, Math.round(ms)), neurons, tokens ? tokens.prompt : null, tokens ? tokens.completion : null).run();
     } catch (e) { /* accounting never breaks a reply */ }
   })();
   if (ctx && ctx.waitUntil) { try { ctx.waitUntil(p); } catch (e) {} }
@@ -637,7 +675,7 @@ async function buildAnswer(env, ctx, bm) {
            with a null neuron count is one whose response did not carry a count rather than one nobody looked
            at. The per-model figures above buildAnswer are the estimate for exactly those rows. */
         const u = (r && r.usage) ? (' in=' + (r.usage.prompt_tokens == null ? '?' : r.usage.prompt_tokens) + ' out=' + (r.usage.completion_tokens == null ? '?' : r.usage.completion_tokens)) : '';
-        usage(env, ctx, 'build', (m + u + (ok ? '' : ' no-doc len=' + text.length)).slice(0, 80), ok, Date.now() - t0, neuronsOf(r));
+        usage(env, ctx, 'build', (m + u + (ok ? '' : ' no-doc len=' + text.length)).slice(0, 80), ok, Date.now() - t0, tokensOf(r));
         if (ok) return { text, model: m };
       } catch (e) { usage(env, ctx, 'build', (m + ' ' + String((e && e.message) || e)).slice(0, 80), 0, Date.now() - t0); }
     }
@@ -994,7 +1032,7 @@ async function imagePrompt(env, prompt) {
       if (t && !/[\u0600-\u06FF]/.test(t)) subject = t;
       /* This call cost neurons and was recorded nowhere: the Arabic image path translated the prompt
          through the 70b and no row said so. It is recorded here now, with whatever the response returned. */
-      usage(env, ctx, 'image', '@cf/meta/llama-3.3-70b-instruct-fp8-fast translate', 1, Date.now() - tp0, neuronsOf(r));
+      usage(env, ctx, 'image', '@cf/meta/llama-3.3-70b-instruct-fp8-fast translate', 1, Date.now() - tp0, tokensOf(r));
     } catch (e) { usage(env, ctx, 'image', '@cf/meta/llama-3.3-70b-instruct-fp8-fast translate failed', 0, Date.now() - tp0); }
   }
   return subject + ', highly detailed, sharp focus, beautiful natural lighting, high quality';
@@ -1045,14 +1083,14 @@ async function handleImage(env, body, ctx) {
       const ti = Date.now();
       try {
         const r = await timeout(relayRun(m, args), 40000);
-        if (r && r.image) { usage(env, ctx, 'image', m, 1, Date.now() - ti, neuronsOf(r)); return jsonImg(r.image, m); }
+        if (r && r.image) { usage(env, ctx, 'image', m, 1, Date.now() - ti, tokensOf(r)); return jsonImg(r.image, m); }
         if (r instanceof ReadableStream || (r && r.getReader)) {
           const buf = new Uint8Array(await new Response(r).arrayBuffer());
           let s2 = ''; for (let i = 0; i < buf.length; i += 8192) s2 += String.fromCharCode.apply(null, buf.subarray(i, i + 8192));
           usage(env, ctx, 'image', m, 1, Date.now() - ti);
           return jsonImg(btoa(s2), m);
         }
-        usage(env, ctx, 'image', m, 0, Date.now() - ti, neuronsOf(r));
+        usage(env, ctx, 'image', m, 0, Date.now() - ti, tokensOf(r));
       } catch (e) { usage(env, ctx, 'image', (m + ' ' + String((e && e.message) || e)).slice(0, 80), 0, Date.now() - ti); }
     }
   }
@@ -1097,8 +1135,8 @@ async function handleVision(env, body, ctx) {
     try {
       const r = await timeout(relayRun(m, input), 40000);
       const t = textOf(r).trim() || (r && r.description) || '';
-      if (t) { usage(env, ctx, 'vision', m, 1, Date.now() - tv, neuronsOf(r)); return new Response(JSON.stringify({ text: t }), { headers: { ...CORS, 'content-type': 'application/json', 'x-lucid-source': m } }); }
-      usage(env, ctx, 'vision', m, 0, Date.now() - tv, neuronsOf(r));
+      if (t) { usage(env, ctx, 'vision', m, 1, Date.now() - tv, tokensOf(r)); return new Response(JSON.stringify({ text: t }), { headers: { ...CORS, 'content-type': 'application/json', 'x-lucid-source': m } }); }
+      usage(env, ctx, 'vision', m, 0, Date.now() - tv, tokensOf(r));
       errs.push(m + ': empty');
     } catch (e) { usage(env, ctx, 'vision', m, 0, Date.now() - tv); errs.push(m + ': ' + String(e.message || e).slice(0, 140)); }
   }
@@ -1147,15 +1185,15 @@ async function handleStt(env, body, ctx, via) {
       const tw = Date.now();
       const r = await timeout(relayRun('@cf/openai/whisper-large-v3-turbo', lang ? { audio: b64, language: lang } : { audio: b64 }), 30000);
       const t = (r.text || '').trim();
-      if (t) { usage(env, ctx, 'stt', '@cf/openai/whisper-large-v3-turbo', 1, Date.now() - tw, neuronsOf(r)); return new Response(JSON.stringify({ text: t, via: 'whisper' }), { headers: { ...CORS, 'content-type': 'application/json' } }); }
-      usage(env, ctx, 'stt', '@cf/openai/whisper-large-v3-turbo', 0, Date.now() - tw, neuronsOf(r));
+      if (t) { usage(env, ctx, 'stt', '@cf/openai/whisper-large-v3-turbo', 1, Date.now() - tw, tokensOf(r)); return new Response(JSON.stringify({ text: t, via: 'whisper' }), { headers: { ...CORS, 'content-type': 'application/json' } }); }
+      usage(env, ctx, 'stt', '@cf/openai/whisper-large-v3-turbo', 0, Date.now() - tw, tokensOf(r));
       errs.push('whisper: empty');
     } catch (e) { errs.push(String(e.message || e).slice(0, 140)); }
     const tw1 = Date.now();
     try {
       const r = await timeout(relayRun('@cf/openai/whisper', { audio: [...b64ToBytes(b64)] }), 30000);
       const t1 = (r.text || '').trim();
-      usage(env, ctx, 'stt', '@cf/openai/whisper', t1 ? 1 : 0, Date.now() - tw1, neuronsOf(r));
+      usage(env, ctx, 'stt', '@cf/openai/whisper', t1 ? 1 : 0, Date.now() - tw1, tokensOf(r));
       return new Response(JSON.stringify({ text: t1, via: 'whisper-1' }), { headers: { ...CORS, 'content-type': 'application/json' } });
     } catch (e) { usage(env, ctx, 'stt', '@cf/openai/whisper failed', 0, Date.now() - tw1); errs.push(String(e.message || e).slice(0, 140)); }
   }
