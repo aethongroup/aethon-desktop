@@ -95,15 +95,22 @@ def recv(s, pre=b""):
     need(off + ln)
     return buf[off:off+ln], buf[off+ln:]
 
-page = None
+# THE SOCKET ANSWERS FOR EVERY WEBVIEW IN THE PROCESS, AND ONLY ONE OF THEM IS THE SCREEN. Measured on the
+# 1.5.167 APK: the first page target was empty - no view, no course - because the activity keeps a WebView it
+# does not show when the native screens are up, and the lesson is read in the classroom's own WebView. Every
+# page target is tried, and the one that draws the copy control is the one this check drives.
+pages = []
 for _ in range(20):
     try:
-        ps = [t for t in targets() if t.get("type") == "page" and t.get("webSocketDebuggerUrl")]
-        if ps: page = ps[0]["webSocketDebuggerUrl"]; break
+        pages = [t["webSocketDebuggerUrl"] for t in targets()
+                 if t.get("type") == "page" and t.get("webSocketDebuggerUrl")]
+        if pages: break
     except Exception: pass
     time.sleep(1)
-if not page:
+if not pages:
     print("NO-PAGE"); sys.exit(3)
+print("page targets:", len(pages))
+page = pages[0]
 
 s, pre = ws_connect(page); mid = 0
 def c(method, params=None):
@@ -130,11 +137,20 @@ js("localStorage.setItem('ah.name', JSON.stringify('اختبار')); 1")
 # window.CONTENT - the app serves its own assets from a local server and a reload leaves it blank, so the
 # check spent its patience on a page that had nothing on it. The hash alone is enough: the app listens for
 # it and renders the named screen, which is how the same check drives the live site.
-for _ in range(12):
-    js("location.hash = '#/lesson/e1'; 'routed'")
-    time.sleep(2)
-    if js("document.querySelectorAll('.cp').length"):
-        break
+found = 0
+for url in pages:
+    if url != page:
+        s, pre = ws_connect(url); mid = 0
+        c("Runtime.enable")
+        page = url
+    print("trying page:", js("location.href"))
+    for _ in range(6):
+        js("location.hash = '#/lesson/e1'; 'routed'")
+        time.sleep(2)
+        if js("document.querySelectorAll('.cp').length"):
+            found = 1
+            break
+    if found: break
 n = js("document.querySelectorAll('.cp').length")
 if not n:
     # WHICH PAGE, AND WHAT DID IT DRAW. "no button" alone sent two runs to the wrong question: the socket
