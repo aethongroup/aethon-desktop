@@ -154,9 +154,17 @@ tap_button() { # regex label before after
 }
 
 type_field() { # n text what
-  local n="$1" text="$2" what="$3" dump xy
-  dump=$(ui_dump "field-$n") || { note "no dump to find $what in"; return 1; }
-  xy=$(python3 "$(dirname "$0")/ui-node.py" "$dump" --edit "$n" 2>/dev/null) || { note "$what is not on the dump as editable field $n (dump kept at $dump)"; return 1; }
+  local n="$1" text="$2" what="$3" dump xy try=1
+  while : ; do
+    dump=$(ui_dump "field-$n-try$try") || { note "no dump to find $what in"; return 1; }
+    xy=$(python3 "$(dirname "$0")/ui-node.py" "$dump" --edit "$n" 2>/dev/null) && break
+    if [ "$try" -ge 4 ]; then
+      note "$what is not on the dump as editable field $n after $try dumps (last kept at $dump)"
+      return 1
+    fi
+    note "$what is not on the dump yet (try $try); waiting 2s and dumping again, because a form can reveal a field after the one before it is typed"
+    try=$((try+1)); sleep 2
+  done
   note "$what is at $(printf '%s' "$xy" | awk '{print $1}'),$(printf '%s' "$xy" | awk '{print $2}') and the dump labels it '$(printf '%s' "$xy" | cut -f2)'"
   adb shell input tap "$(printf '%s' "$xy" | awk '{print $1}')" "$(printf '%s' "$xy" | awk '{print $2}')" >/dev/null 2>&1 || true
   sleep 1
@@ -318,9 +326,26 @@ printf '%s\n' "$ROOM1" | head -20 | sed 's/^/    /'
 if printf '%s' "$ROOM1" | grep -qiE 'your name|اسمك'; then
   note "the room screen asks for a name first; the screen also asks for a PIN of 4 to 8 digits, so both are typed - a name alone is a half-filled form and the app says so"
   type_field 1 "AethonPass" "the name field" || note "the name field was not found by its label"
-  type_field 2 "4816" "the PIN field" || note "the PIN field was not found by its label"
+  # The keyboard covers the lower half of the form, so it is put away before anything is read: a tap
+  # taken from a dump with the keyboard up lands where the control was, not where it is.
   adb shell input keyevent 4 >/dev/null 2>&1 || true
   sleep 2
+  PIN_TYPED=0
+  if type_field 2 "4816" "the PIN field"; then PIN_TYPED=1; else note "the screen offers no second field yet"; fi
+  adb shell input keyevent 4 >/dev/null 2>&1 || true
+  sleep 2
+  # The screen names two ways forward, 'Sign in' and 'New account', and the PIN belongs to the account.
+  # A fresh account is the one that cannot already belong to somebody else, so that is the control used
+  # when the PIN field has not appeared on its own.
+  if [ "$PIN_TYPED" = "0" ]; then
+    if tap_button 'new account|حساب جديد' "the new-account control" 03b-named 03c-account; then
+      type_field 2 "4816" "the PIN field after choosing a new account" && PIN_TYPED=1
+      adb shell input keyevent 4 >/dev/null 2>&1 || true
+      sleep 2
+    else
+      note "no control on the screen reads 'new account', so the PIN was never typed"
+    fi
+  fi
   shot 03b-named
   ocr 03b-named
   note "the screen after both fields were typed:"
