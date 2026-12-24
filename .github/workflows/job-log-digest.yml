@@ -168,7 +168,9 @@ jobs:
           if [ "$log_ok" != "1" ]; then
             say "## The log could not be read"
             say ""
-            if [ "$log_bytes" -eq 0 ]; then
+            if [ "$first_code" != "200" ] && [ "$first_code" != "302" ]; then
+              why="the API answered HTTP $first_code and returned no log at all, which is a refusal and not an empty step"
+            elif [ "$log_bytes" -eq 0 ]; then
               why="zero bytes received, which is an empty body and not an empty step"
             elif [ "$unpacked" != yes ]; then
               why="bytes arrived but they did not unpack into step files, so this is a broken archive and not an empty step"
