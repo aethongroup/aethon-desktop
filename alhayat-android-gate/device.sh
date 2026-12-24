@@ -349,10 +349,16 @@ sleep "$SETTLE_SECONDS"
 shot 06-start-again
 ocr 06-start-again
 AR_HIT=0
+MD5_BEFORE_AR=$(md5of 06-start-again)
 tap_frac 0.918 0.348 "the language toggle" 06-start-again 05-arabic || true
 MD5_AR=$(md5of 05-arabic)
-if [ "$MD5_AR" = "$MD5_FIRST" ]; then
-  unmeasured "the language toggle changed nothing on screen, so the Arabic footer was not read"
+# The comparison is against the frame the toggle was tapped on, not against the first screen: on
+# 24 December the app sat on the entry screen, the tap changed nothing, and comparing to 01-first-screen
+# let the unchanged frame through as the Arabic state - so 05-arabic shipped byte-identical to 03-room
+# and was reported as a second screen. An unchanged frame is not an Arabic screen.
+if [ -n "$MD5_BEFORE_AR" ] && [ "$MD5_AR" = "$MD5_BEFORE_AR" ]; then
+  rm -f ev/05-arabic.png ev/05-arabic.txt
+  unmeasured "the language toggle changed nothing on screen (05-arabic was byte-identical to 06-start-again, so it is not published as an Arabic screen), so the Arabic footer was not read"
 else
   ocr 05-arabic
   AR_TEXT=$(readtext 05-arabic)
