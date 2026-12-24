@@ -209,6 +209,42 @@ function documentRows(env, refresh) {
   });
 }
 
+/* ONE FUNCTION DECIDES WHETHER THE DOCUMENT IS STALE. Every route that answers from the document asks it,
+   and no route parses staleAfter for itself.
+
+   Why this exists: until 2026-12-24 the question was asked twice, in two shapes. /version/<product> parsed
+   staleAfter and refused with 503 document_stale when the document was past it; /version/<product>/<os>
+   parsed nothing and answered the row as though the document were fresh. Measured on the served bundle
+   that night: describeFromReleases mentioned staleAfter zero times and document_stale zero times, while
+   handle() and compatibilitySelection() each carried their own copy of the check. Two places deciding one
+   question is the defect, not either answer on its own - the same document was fresh to one route and
+   expired to the other, and which one an app hit depended on the path it happened to call.
+
+   documentRows() also has a `stale`, and it answers a DIFFERENT question: whether the copy this worker
+   holds is older than the door bound and should be replaced from the origin. That is this worker's own
+   cache hygiene. This one is the document's contract with its consumers - the generator saying how long it
+   may be silent - and only the generator's staleAfter can answer it. Keep them apart.
+
+   AN ABSENT OR UNPARSEABLE staleAfter IS NEITHER FRESH NOR STALE: staleAfter and stale both answer null,
+   and the answer says it does not know. Absence is not freshness - false is a claim the document never
+   made - and it is not staleness either, because the publish path has already dropped a field we rely on
+   (doorMaxAgeSeconds is still missing from the document generated 2026-12-24T16:15:43Z) and "no deadline
+   means stale" would turn that same defect into a 503 document_stale for every product and every updater
+   at once. null is falsy, so a reader that asks `if (stale)` behaves exactly as it did when this answered
+   false and nothing goes down; a reader that wants to tell unknown from fresh can. This is the rule
+   applied all night to a missing gate_exit and a missing pack key: a missing value is missing, not
+   passing. main's ruling, 2026-12-24 19:08. */
+function documentStaleness(doc) {
+  var generated = doc && doc.generated ? String(doc.generated) : null;
+  var staleAfter = doc && doc.staleAfter ? String(doc.staleAfter) : null;
+  var at = staleAfter ? Date.parse(staleAfter) : NaN;
+  return {
+    generated: generated,
+    staleAfter: staleAfter,
+    stale: Number.isFinite(at) ? Date.now() > at : null
+  };
+}
+
 /* The row this document states for one product and platform, in the shape this worker already answers.
    The link is rebuilt from the tag and the file rather than taken from the document: the document's url
    is the door's own address, and this route has always handed clients GitHub's release path so a download
@@ -2151,7 +2187,7 @@ function describeFromReleases(product, os, env, origin, refresh, memo, light, up
   if (light) {
     return traced(env, "document", preRead ? Promise.resolve(preRead) : documentRows(env, refresh)).then(function (read) {
       var row = read.ok ? rowFromDocument(read.doc, key, os, repo) : null;
-      if (row) return jsonOut(Object.assign({}, row, { cross_check: "not_run", cross_check_note: "this route answers the row the feed serves; the release list is read by the generator that writes the document, not by a request" }), 200);
+      if (row) return jsonOut(Object.assign({}, row, documentStaleness(read.doc), { cross_check: "not_run", cross_check_note: "this route answers the row the feed serves; the release list is read by the generator that writes the document, not by a request" }), 200);
       return documentMiss(env, product, os, repo, read.ok ? "walk_document_missing" : "walk_document_unreadable", !updateCheck);
     });
   }
@@ -2176,7 +2212,11 @@ function describeFromReleases(product, os, env, origin, refresh, memo, light, up
        What is lost is the annotation, not an answer: document_behind, observed_tag and observed_version are
        absent rather than false, and cross_check says which copy answered and why the check was not run. An
        updater is never told about a build the feed does not serve, before or after this change. */
-    row = Object.assign({}, row, {
+    /* The freshness of the document travels ON the row, from the same function the aggregate asks, so the
+       two answers cannot disagree about what stale means. This route does NOT refuse on a stale document:
+       an updater needs a row to act on, and a 503 here is indistinguishable from a broken route - which is
+       exactly how door-retry was written to read it. The row says stale: true and the client decides. */
+    row = Object.assign({}, row, documentStaleness(read.doc), {
       cross_check: "not_run",
       cross_check_note: "the newest-tag cross-check is not taken on this route: the generator reads the release list when it writes the document, and a GitHub read on the request path is what turned a cache hit into an edge 504 whenever GitHub was slow. This is the row the feed serves - the same row this route answered before - with the document_behind annotation absent rather than false."
     });
@@ -2606,9 +2646,10 @@ async function productPage(request, env, product, refresh) {
 // name that same file, even if an old SENTRIX row still exists or the upstream release list moves.
 async function compatibilitySelection(env, os, refresh) {
   var read = await documentRows(env, refresh);
-  var staleAt = read.ok ? Date.parse(String(read.doc.staleAfter || "")) : NaN;
-  if (Number.isFinite(staleAt) && Date.now() > staleAt) {
+  var st = documentStaleness(read.ok ? read.doc : null);
+  if (st.stale) {
     return { status: 503, body: { error: "document_stale", product: "ident", os: os,
+      generated: st.generated, staleAfter: st.staleAfter, stale: st.stale,
       message: "The IDENT download document is past its own staleAfter; no compatibility build is offered." } };
   }
   var selected = latestFromDocument(read, "ident", os, repoFor("ident"));
@@ -2701,22 +2742,25 @@ async function handle(request, env, sentrixCompat) {
           var row = rowFromDocument(read.doc, product, pl, repoFor(product));
           if (row && (!sentrixCompat || hasTaggedAsset(row))) docOut[pl] = row; else absent.push(pl);
         });
-        var staleAt = Date.parse(String(read.doc.staleAfter || ""));
-        if (Number.isFinite(staleAt) && Date.now() > staleAt) {
+        var st = documentStaleness(read.doc);
+        if (st.stale) {
           return jsonOut({
             error: "document_stale",
             product: product,
             repo: repoFor(product),
-            generated: read.doc.generated || null,
-            staleAfter: read.doc.staleAfter || null,
+            generated: st.generated,
+            staleAfter: st.staleAfter,
+            stale: st.stale,
             platforms: docOut,
-            message: "the download document was generated at " + (read.doc.generated || "an unknown time") + " and is past its own staleAfter, so it is not an answer about the newest build. Retry."
+            message: "the download document was generated at " + (st.generated || "an unknown time") + " and is past its own staleAfter, so it is not an answer about the newest build. Retry."
           }, 503);
         }
         var docBody = {
           product: product,
           repo: repoFor(product),
-          generated: read.doc.generated || null,
+          generated: st.generated,
+          staleAfter: st.staleAfter,
+          stale: st.stale,
           platforms: docOut,
           absent: absent,
           source: "versions.json"
@@ -3416,5 +3460,5 @@ export default {
 
 // Named for the tests: the family boundary is the rule that keeps one product's tags out of
 // another's route, and a rule with no test is a rule that comes back.
-export { familyMatch, routerUrl, githubAssetUrl, boundAsset, unboundUrlIn, staleJson, cdnCache, edgeCached, sentrixPagesRules,
+export { documentStaleness, familyMatch, routerUrl, githubAssetUrl, boundAsset, unboundUrlIn, staleJson, cdnCache, edgeCached, sentrixPagesRules,
          SENTRIX_COMPAT_UNTIL, SENTRIX_COMPAT_REASON };
