@@ -740,6 +740,14 @@ async function fetchFeedRow(manual) {
     // said nothing changed (304), or the host refused the check (429 included, which is a quota answer and
     // is never retried). None of them may read as "the feed lists no build".
     if (r.kind === 'skipped') return { ok: true, checkUrl, entry: null, skipped: r.why };
+    /* A DOCUMENT THAT SAYS IT IS STALE CANNOT ANSWER, and without this branch it fell through to the parse
+       below, which read the whole document as a row, found no version on it, and told the person "the feed
+       lists no build for this platform" - a false sentence about a feed that had just said, in its own words,
+       that its answer was old. The reader refuses with kind 'stale' and the stamp; this hands that on. */
+    if (r.kind === 'stale') {
+      ulog('check refused: the document went stale at ' + (r.staleAfter || 'a stamp this build cannot read') + (r.generated ? (' (generated ' + r.generated + ')') : '') + ', so nothing was measured');
+      return { ok: true, checkUrl, entry: null, stale: r.staleAfter || true, generated: r.generated || null };
+    }
     // The module remembers the row beside the etag, so "unchanged" arrives with the document it means.
     if (r.kind === 'not-modified') return { ok: true, checkUrl, entry: r.row || null, unchanged: true };
     if (r.kind === 'refused') {
@@ -789,6 +797,10 @@ ipcMain.handle('update:ask', async () => {
   const r = await fetchFeedRow(false);
   if (r.ok && r.skipped) return { state: 'quiet', current, checkUrl: r.checkUrl, detail: 'this build checked for updates ' + r.skipped + ' and will not ask again yet' };
   if (r.ok && r.unchanged) return { state: 'uptodate', current, checkUrl: r.checkUrl, detail: 'the feed answered 304, so nothing has changed since the last check' };
+  /* A STALE DOCUMENT IS OUR SERVICE ANSWERING WITH SOMETHING OLD, not a network that failed and not an empty
+     feed. It renders as a failure with that reason, which is the closest a page that knows three states can
+     get to the truth; a page with a state of its own for it can use `stale` below. */
+  if (r.ok && r.stale) return { state: 'error', current, checkUrl: r.checkUrl, stale: true, detail: 'the update service is answering with old information (the document went stale at ' + (typeof r.stale === 'string' ? r.stale : 'its own stamp') + '), so this check could not answer - try again shortly' };
   if (!r.ok) {
     const e = r.error || {};
     const why = e.timedOut ? ('the check timed out after ' + e.seconds + 's') : (e.message || 'the check failed');
