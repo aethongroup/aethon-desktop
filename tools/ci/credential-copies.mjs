@@ -60,13 +60,13 @@ const VAULT = process.env.CREDENTIAL_VAULT_DIR || join(homedir(), '.vault');
 /* Which probe answers "does this copy authenticate", by entry-name pattern. An entry with no probe declared
    is reported as not-probed - never as alive, and never as a divergence, because nothing was measured. */
 const PROBES = [
-  { match: /github|pat|release.token|site.read/i, kind: 'github',
+  { match: /github|pat|release.token|site.read|gh_dl/i, kind: 'github',
     run: (v) => {
       const out = execFileSync('curl', ['-s', '-o', '/dev/null', '-w', '%{http_code}',
         '-H', `Authorization: Bearer ${v}`, 'https://api.github.com/user'], { encoding: 'utf8', timeout: 20000 });
       return { capability: out.trim() === '200' ? 'ok' : `http ${out.trim()}`, ok: out.trim() === '200' };
     } },
-  { match: /cloudflare|pages.token|workers.token|d1/i, kind: 'cloudflare',
+  { match: /cloudflare|pages.token|workers.token|d1|cf_api/i, kind: 'cloudflare',
     run: (v) => {
       const out = execFileSync('curl', ['-s', '-o', '/dev/null', '-w', '%{http_code}',
         '-H', `Authorization: Bearer ${v}`, 'https://api.cloudflare.com/client/v4/user/tokens/verify'],
@@ -132,7 +132,17 @@ function localRows(lane, nowIso) {
 }
 
 /* The comparison, with no filesystem and no network in it, so the self-test can prove every branch. */
-function judge(rows) {
+function judge(rowsAll) {
+  /* ONE ROW PER LANE AND ENTRY: THE NEWEST. A lane that records every day would otherwise look like a crowd of
+     lanes agreeing with each other, and its own yesterday would count as a second opinion. Measured need
+     2026-12-24, the first day the daily probe recorded rows of its own. */
+  const newest = new Map();
+  for (const r of rowsAll) {
+    const k = `${r.lane}\u0000${r.entry}`;
+    const prev = newest.get(k);
+    if (!prev || String(r.at || '') >= String(prev.at || '')) newest.set(k, r);
+  }
+  const rows = [...newest.values()];
   const byEntry = new Map();
   for (const r of rows) {
     if (!byEntry.has(r.entry)) byEntry.set(r.entry, []);
