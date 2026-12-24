@@ -614,6 +614,15 @@ jobs:
         run: |
           rc=0
           AHEAD=""
+          # A PRODUCT THAT PACKS ITS RUN'S OWN TREE CANNOT BE COMPARED TO THE SITE: the site is, by
+          # construction, the version before this one, which is why the pack no longer waits for it
+          # (products.json payload_from_run_tree). What stands in its place is the tree step's own proof,
+          # printed there: dispatched sha, the version read out of the packed tree, and that tree's build id.
+          # The skip is said out loud rather than made silent.
+          if [ "${FROM_RUN:-false}" = "true" ]; then
+            echo "freshness: not compared to the site, because $PRODUCT packs its run's own tree. The tree step proved sha ${TREE_COMMIT:-unread}, version ${TREE_VERSION:-unread}, build ${PACKED_BUILD:-unread}."
+            exit 0
+          fi
           [ -n "$(jq -r --arg p "$PRODUCT" '.[$p].web.from.repo // empty' tools/release/products.json)" ] && AHEAD="--pack-ahead"
           bash tools/release/payload-freshness.sh --product "$PRODUCT" --site "$SITE" --tree "$WEBDIR" $AHEAD > /tmp/fresh.txt 2>&1 || rc=$?
           cat /tmp/fresh.txt
@@ -681,7 +690,12 @@ jobs:
           # The tag was derived from the build the site served a moment before the pack. If the site deployed
           # during the pack, the manifest now names a different tree from the tag - the exact mismatch the
           # derivation exists to make impossible - so it is a refusal and not a note.
-          test "$SITE_BUILD_AT_PACK" = "${SITE_BUILD_DERIVED:-$SITE_BUILD_AT_PACK}" || {
+          CMP_AT_PACK="$SITE_BUILD_AT_PACK"
+          if [ "${FROM_RUN:-false}" = "true" ]; then
+            CMP_AT_PACK="${PACKED_BUILD:-unread}"
+            echo "this product's tag names the packed tree's build ${PACKED_BUILD:-unread}; the site's ${SITE_BUILD_AT_PACK:-unread} is information only"
+          fi
+          test "$CMP_AT_PACK" = "${SITE_BUILD_DERIVED:-$CMP_AT_PACK}" || {
             echo "FAIL: the tag was derived from $SITE_BUILD_DERIVED and the pack measured $SITE_BUILD_AT_PACK, so the site deployed while this was packing. The tag would name a tree the payload does not hold. Re-dispatch."
             exit 1; }
           # The payload's own record, in one place every product writes the same way: the version, the web
