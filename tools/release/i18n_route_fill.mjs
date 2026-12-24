@@ -92,6 +92,7 @@ if (staleFile) {
   console.log('stale-file: ' + staleFile + ' (' + Object.keys(staleByLocale).length + ' locale(s), ' + Object.values(staleByLocale).reduce((n, a) => n + a.length, 0) + ' cell(s) the source drift gate found)');
 }
 const deadline = Date.now() + (Number(budgetMin || 8) * 60000);
+const unmarkedTotal = [];
 const log = { product: name, date: '2026-12-10', proven: process.argv.includes('--no-prove') ? 'OFF: every written cell is unproven (--no-prove)' : 'back-translation per batch', route: resolveRoute(opt('route')).label + ', guard v6', short_label_path: {}, english_kept: {}, filled: {} };
 const load = (p) => {
   if (!fs.existsSync(p)) return null;
@@ -312,6 +313,23 @@ if ((IS_PROGRAM && WANTS_SELF_TEST)) {
   const preOf = (src, out) => proofVerdict(src, 'x', { out }, null);
   ok(preOf('Photo', 'Photo').why === 'short-label', 'a short label must be recognisable before the proof request is built');
   ok(preOf('Calls left today: {n}', 'Heutige Anrufe: {n}').why !== 'short-label', 'a sentence must still be sent for proof');
+  /* A FILL THAT WRITES CELLS AND NOT THE PACK'S PROVENANCE MUST FAIL, and one that writes both must pass. This is
+     the pair that would have caught 2026-12-24's unshippable ORBIT: the fill's own record was complete and the pack
+     had no entry, and nothing compared the two. */
+  {
+    const t = fs.mkdtempSync('/tmp/prov-');
+    fs.mkdirSync(t + '/lang', { recursive: true });
+    fs.mkdirSync(t + '/tools/provenance', { recursive: true });
+    fs.writeFileSync(t + '/tools/provenance/zz.provenance.json', JSON.stringify({ origin: { old: 'authored' }, reviewed: [] }));
+    const wrote = ['new1', 'new2'];
+    ok(unmarkedCells(t + '/lang', 'zz', wrote).length === 2, 'a fill that wrote cells and not their provenance fails the check');
+    const marked = markPackProvenance(t + '/lang', 'zz', wrote);
+    ok(marked === 2, 'marking writes both cells');
+    ok(unmarkedCells(t + '/lang', 'zz', wrote).length === 0, 'a fill that wrote both passes the check');
+    const doc = JSON.parse(fs.readFileSync(t + '/tools/provenance/zz.provenance.json', 'utf8'));
+    ok(doc.origin.old === 'authored', 'a mark that was already there is never overwritten');
+  }
+
   /* The door itself: a cell that cannot be right alone is not in the batch, and a sentence is. */
   const srcList = ['{n} chats', '{n} files', 'Model', '0 tokens', '1 tokens', 'chats.one', 'chats.other'];
   const ru = splitFillable(srcList, srcList, 'ru');
@@ -604,6 +622,46 @@ const refuses = (k, out) => k.length < 2 || !/[A-Za-z]/.test(k) || (k.length <= 
    shape the source needs. The rule lives in i18n_plural_forms.mjs, which owns it; this is the door.
    A whole form set is refused the same way rather than filled in one request: the request would carry the
    English shapes of the forms, and the categories a language has are not in the source to carry. */
+/* THE PACK'S PROVENANCE IS NOT THE FILL'S RECORD, and for two months only the record existed. --provenance
+   remembers what this run paid for, so a later run does not buy the same cell twice; the pack's own file at
+   tools/provenance/<locale>.provenance.json is what says where a shipped string came from, and the ship gate
+   refuses a cell that has no entry there. Measured 2026-12-24: a correct Indonesian fill wrote 27 cells, its
+   record was complete, and the tree could not ship - "missing_entry surf_android: ships with no origin" - because
+   the two files are different files and only one of them was written. So a fill marks the pack as it writes it,
+   with the same mark it records for itself, and never overwrites a mark that is already there: a cell a person
+   wrote is not this run's to relabel. */
+/* WHAT MUST BE TRUE AFTER THE WRITE, checked rather than assumed: every cell this run wrote has an entry in the
+   pack's own provenance. The two files are different records - --provenance is what the run paid for, the pack's
+   file is where a shipped string came from - and a run that writes the first and not the second produces a tree
+   the ship gate refuses with "ships with no origin". Measured 2026-12-24: 27 cells, a complete record, and an
+   unshippable ORBIT. So the run asks the question at the end, and a cell that is still unmarked fails the run
+   rather than being discovered by whoever tries to ship it. */
+export function unmarkedCells(dir, code, keys) {
+  if (!keys || !keys.length) return [];
+  const file = resolve(dir, '..', 'tools', 'provenance', code + '.provenance.json');
+  let doc = null;
+  try { doc = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : null; } catch (e) { doc = null; }
+  const origin = (doc && doc.origin) || {};
+  return keys.filter((k) => !(k in origin));
+}
+
+export function markPackProvenance(dir, code, keys) {
+  if (!keys || !keys.length) return 0;
+  const file = resolve(dir, '..', 'tools', 'provenance', code + '.provenance.json');
+  let doc;
+  try { doc = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : { origin: {}, reviewed: [] }; }
+  catch (e) { console.error(`${code}: the pack's provenance at ${file} could not be read (${e.message}), so ${keys.length} cell(s) were written and NOT marked - the ship gate will refuse them`); return 0; }
+  doc.origin = doc.origin || {};
+  if (!Array.isArray(doc.reviewed)) doc.reviewed = [];
+  let added = 0;
+  for (const k of keys) if (!(k in doc.origin)) { doc.origin[k] = 'machine'; added += 1; }
+  if (!added) return 0;
+  doc.origin = Object.fromEntries(Object.keys(doc.origin).sort().map((k) => [k, doc.origin[k]]));
+  fs.mkdirSync(resolve(dir, '..', 'tools', 'provenance'), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify(doc, null, 1) + '\n');
+  return added;
+}
+
 function splitFillable(keys, allSources, code) {
   const fillable = [], refused = [];
   for (const k of keys) {
@@ -1111,6 +1169,12 @@ for (const code of targets) {
     }
   }
   fs.writeFileSync(p, text);
+  /* the pack says where its strings came from, in the same run that wrote them */
+  const wrote = (add || []).map(([k]) => k);
+  const marked = markPackProvenance(dir, code, wrote);
+  if (marked) console.log(`${code}: ${marked} cell(s) marked machine in the pack's own provenance`);
+  const unmarked = unmarkedCells(dir, code, wrote);
+  if (unmarked.length) { unmarkedTotal.push(...unmarked.map((k) => code + '|' + k)); console.error(`${code}: ${unmarked.length} written cell(s) have no provenance entry (${unmarked.slice(0, 4).join(', ')}) - the pack ships with no origin until they do`); }
   if (prov) { prov._packs_digest = packsDigest(dir); fs.writeFileSync(provFile, JSON.stringify(prov, null, 1)); }
   log.filled[code] = filled;
   log.short_label_path[code] = slp;
@@ -1161,6 +1225,14 @@ if (unreachable.length) {
   console.error('COULD-NOT-RUN: the route did not answer this run, so nothing is claimed about ' + targets.length + ' locale(s): ' + unreachable.join('; '));
   console.error('  Every attempt is booked in the ledger as a refused call with its reason. Dispatch again when the door is reachable; nothing here says the strings cannot be translated.');
   process.exit(3);
+}
+/* A FILL THAT WROTE CELLS IT DID NOT MARK IS A FAILED FILL, however many it wrote: the cells exist, the count
+   went down, and the tree cannot ship. It fails here rather than in the ship gate, where the person who finds
+   it is not the person who can fix it. */
+if (unmarkedTotal.length) {
+  console.error('FAIL: ' + unmarkedTotal.length + ' written cell(s) carry no provenance entry, so the packs ship with no origin: ' + unmarkedTotal.slice(0, 8).join(', '));
+  console.error('  Mark them in tools/provenance/<locale>.provenance.json in this same change; a cell with no origin is a cell nobody can trace.');
+  process.exit(1);
 }
 const wroteTotal = Object.values(log.filled).reduce((a, b) => a + (b || 0), 0);
 const emptyLocales = Object.entries(log.filled).filter(([, n]) => !n).map(([c]) => c);
