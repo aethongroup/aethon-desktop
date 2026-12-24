@@ -87,6 +87,45 @@ function report() {
   }
 }
 
+/* THE SPEND READING BESIDE THE PROBE. A row that says "not yet" says nothing a reader can use; a row that says
+   "not yet at 4,467 neurons" is a point on a curve, and three of those are the answer to "how close is the
+   boundary to a number we can watch". The door keeps the account's own count on POST /spend, behind the
+   x-spend-token header - the same route translation-worker-deploy.yml describes - so the reading is taken from
+   the service that spends, not from a second opinion about it.
+
+   When the token is not in the environment the row records why, not a zero: a spend of 0 beside a live probe
+   would read as "nothing has been spent today", which is the opposite of a missing reading. */
+const SPEND_TOKEN = process.env.SPEND_TOKEN || '';
+const SPEND_URL = opt('spend-url', 'https://datum-tr.aethongroup.workers.dev/spend');
+async function spendReading() {
+  if (!SPEND_TOKEN) return { reading: null, why: 'no SPEND_TOKEN in the environment, so the day\'s spend was not read' };
+  try {
+    const r = await fetch(SPEND_URL, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-spend-token': SPEND_TOKEN, 'user-agent': UA },
+      body: JSON.stringify({ product: 'quota-lane' }),
+      signal: AbortSignal.timeout(15000),
+    });
+    const text = await r.text();
+    let j = null;
+    try { j = JSON.parse(text); } catch (e) { /* a non-JSON answer is recorded as text */ }
+    if (!r.ok) return { reading: null, why: 'spend answered ' + r.status + ': ' + text.slice(0, 120) };
+    if (!j) return { reading: null, why: 'spend answered non-JSON: ' + text.slice(0, 120) };
+    /* Keep the numbers and nothing else: the route may grow fields, and a row in this log is a measurement,
+       not a copy of somebody else's response. */
+    const nums = {};
+    for (const [k, v] of Object.entries(j)) if (typeof v === 'number') nums[k] = v;
+    for (const [k, v] of Object.entries(j || {})) {
+      if (v && typeof v === 'object') for (const [k2, v2] of Object.entries(v)) {
+        if (typeof v2 === 'number' && Object.keys(nums).length < 12) nums[k + '.' + k2] = v2;
+      }
+    }
+    return { reading: Object.keys(nums).length ? nums : null, why: Object.keys(nums).length ? null : 'spend answered without a number: ' + text.slice(0, 120) };
+  } catch (e) {
+    return { reading: null, why: 'spend could not be read: ' + String((e && e.message) || e).slice(0, 120) };
+  }
+}
+
 async function probe() {
   const body = JSON.stringify({ strings: ['Storm'], source: 'en', target: 'ar', model: MODEL, max_tokens: 32 });
   let http = null, code = 'no-response', until = null, detail = '';
@@ -110,10 +149,12 @@ async function probe() {
   } catch (e) {
     code = 'unreachable'; detail = e.message;
   }
-  const row = { ts: new Date().toISOString(), code, http, until, model: MODEL, detail };
+  const spend = await spendReading();
+  const row = { ts: new Date().toISOString(), code, http, until, model: MODEL, detail, spend: spend.reading, spend_why: spend.why };
   fs.mkdirSync(LOG.replace(/\/[^/]+$/, ''), { recursive: true });
   fs.appendFileSync(LOG, JSON.stringify(row) + '\n');
-  console.log(`${row.ts} ${code}${until ? ' until ' + until : ''}${detail ? ' - ' + detail : ''}`);
+  const spendLine = spend.reading ? ' | spend ' + JSON.stringify(spend.reading) : ' | spend not read: ' + spend.why;
+  console.log(`${row.ts} ${code}${until ? ' until ' + until : ''}${detail ? ' - ' + detail : ''}${spendLine}`);
 }
 
 if (argv.includes('--report')) report();
