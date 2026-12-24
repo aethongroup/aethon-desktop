@@ -81,10 +81,17 @@ esac
 exit 0
 GHSTUB
   chmod +x "$ST/bin/gh"
+  # The jq case runs with PATH="$ST/bin" alone, so the interpreter the tool checks first must be here too,
+  # or that case reports the missing python3 instead of the missing jq it exists to prove.
+  p=$(command -v python3 2>/dev/null) && ln -s "$p" "$ST/bin/python3"
 
   # Every binary this file calls except gh, so "gh is not on PATH" can be a real absence.
   mkdir -p "$ST/nogh"
-  for b in mktemp jq sed sort head tr cut cat rm date dirname basename printf env; do
+  # python3 belongs in this list: the tool began requiring it (line 31) after this fixture was written, and a
+  # stub PATH missing it answers "no python3 on this machine" for a case that is about gh being absent. The
+  # list is the fixture's promise that "every binary this file calls except gh" is here, so it has to move
+  # when the tool gains a dependency - otherwise the case fails for a reason that has nothing to do with gh.
+  for b in python3 mktemp jq sed sort head tr cut cat rm date dirname basename printf env; do
     p=$(command -v "$b" 2>/dev/null) && ln -s "$p" "$ST/nogh/$b"
   done
 
