@@ -260,6 +260,21 @@ if not r:
 print(int(round(r["bottom"] * (dens / 160.0))))
 PYEOF
 }
+composer_top_px() {
+  python3 - "$(dirname "$0")/composer-rect.json" "$1" "${DENS:-160}" <<'PYTOP'
+import json, sys
+path, width, dens = sys.argv[1], int(sys.argv[2]), float(sys.argv[3] or 160)
+rects = json.load(open(path))
+r = None
+for k, v in rects.items():
+    if k.isdigit() and abs(int(k) - width) <= 2:
+        r = v.get("composer")
+        break
+if not r:
+    print(""); raise SystemExit
+print(int(round(r["top"] * (dens / 160.0))))
+PYTOP
+}
 composer_xy() {
   python3 - "$(dirname "$0")/composer-rect.json" "$1" "${DENS:-160}" <<'PY'
 import json, sys
@@ -673,183 +688,156 @@ send_message() {
       echo "COULD-NOT-RUN: the page reported its direction as '${dir}', which is not ltr or rtl, so the send control's position is unknown; nothing below is evidence about the build"
       exit 3 ;;
   esac
-  xy=$(send_xy "$CSSW" "$dir")
-  if [ -z "$xy" ]; then
-    fail "no send-button rect is recorded for ${CSSW} CSS px, so the gate does not know where the send button is on this layout; read it from the QA probe (document.getElementById('sendBtn').getBoundingClientRect()) and add it to composer-rect.json"
-    return 1
+  # THE RECORDED RECT IS A LOG LINE NOW, NOT A PRECONDITION. It was a left-to-right measurement taken once
+  # (at 411 it puts the send button at CSS 322, where an Arabic layout has the field's right edge), so a width
+  # with no record used to stop the step before the page was asked anything. The page answers for every width
+  # it is laid out at, so a missing record is worth printing and nothing more.
+  _recorded=$(send_xy "$CSSW" "$dir")
+  if [ -n "$_recorded" ]; then
+    note "composer-rect.json records the send button at device ${_recorded} for ${CSSW} CSS px (an ltr measurement; the point tapped below is the page's own box)"
+  else
+    note "composer-rect.json records no send button for ${CSSW} CSS px, so the recorded centre is not printed; the point tapped below is the page's own box"
   fi
-  note "the send button's recorded centre is device ${xy} (dpr $(awk "BEGIN{printf \"%.3f\", ${DENS:-160}/160}") from ${CSSW} CSS px, composer-rect.json); the frame is checked before anything is tapped"
-  # A recorded coordinate is a claim nobody has re-checked. On 2026-12-12 this step tapped x=314 at 360
-  # CSS px, which was the send button when composer-rect.json was measured and is the voice-call button
-  # since the composer gained one: the run started a call, the microphone dialog took the foreground, and
-  # the gate looked like it had caught the app breaking its own promise. So before tapping, look at what
-  # is actually under the point: the send control is the only accent-filled thing in the composer row.
+  # THE POINT COMES FROM THE PAGE, AND WHAT A SEND LOOKS LIKE IS ASSERTED RATHER THAN INFERRED FROM PIXELS.
+  #
+  # Measured 2026-12-24, run 51583107466. This step used to tap a point the FRAME finder produced by looking
+  # for the accent-filled circle in the composer row, and the finder was measuring the app's own violet
+  # background: at 411 CSS px it printed device 415 1691 with a fill share of 1.03 - more than all of itself,
+  # which is not a thing on a screen - over empty background (sampled rgb 19,15,48) while the send button sat
+  # near 265 1600. At 360 CSS px it printed 43 744, the page named that tap as tag=button id=micBtn, and the
+  # tap opened Settings; the screen changed 74.8% and this step called it "the send took". A navigation is not
+  # a message, and a number that cannot be true is not a coordinate.
+  #
+  # So: the page names its own send box (it cannot be wrong about its geometry), the frame is asked one
+  # question - is a lit control drawn at that point - and the send is then asserted as four facts about the
+  # page and the screen: one more message than before, a bubble carrying the text that was typed, the
+  # composer empty, and the new pixels above the composer on the side this locale puts the sender's messages.
   adb_t exec-out screencap -p > "$OUT/_send-point.png" 2>/dev/null
-  # A recorded coordinate is a claim nobody has re-checked, and a mirror of one is a claim about padding
-  # this gate does not own. So the control is found in the frame instead: the send button is the
-  # accent-filled circle in the composer row, and where it sits on that row is the app's business, in
-  # Arabic or in English. Measured 2026-12-22, the recorded left-to-right point held 0% accent fill in an
-  # Arabic run - a correct measurement of a point the button had moved away from.
   read -r OX OY <<EOF
 $(weborigin)
 EOF
-  # THE BAND RUNS TO THE BOTTOM OF THE SCREEN, NOT TO THE RECORDED BOTTOM OF THE BAR. The composer is a
-  # textarea: it grows with what is in it, and the send control sits at its bottom edge. On run 51075601102
-  # at 411 CSS px the recorded band was device y 1446-1606 and the typed frame held the accent circle at
-  # y 1710 - a correct "no send control in this band" over a band the bar had grown out of. What the band
-  # has to contain is the control, and the row's own bottom is the app's business; the top of the bar is
-  # the only number here that does not move, so it is the only one used. Two accent-filled controls in
-  # that larger band is still exit 4, said plainly, rather than a guess.
-  # THE FRAME'S OWN HEIGHT, OR A NAMED COULD-NOT-RUN. This read "|| echo 4000", so a frame whose header could
-  # not be read produced a screen height of 4000 px - a number nobody measured - and the band built from it was
-  # then a claim about a screen that does not exist. It is read once, here, and a failure names itself.
-  _send_h=$(python3 -c "import struct,sys;d=open(sys.argv[1],'rb').read();print(struct.unpack('>II',d[16:24])[1])" "$OUT/_send-point.png" 2>"$OUT/_send-point-h.err") || _send_h=""
-  if [ -z "$_send_h" ]; then
-    echo "COULD-NOT-RUN: the send-point frame's height could not be read ($(tail -1 "$OUT/_send-point-h.err" 2>/dev/null || echo 'no message')), so the band the send control must sit inside was not computed; nothing below is evidence about the build"
+  if ! _page_all=$(page_send_point 2>"$OUT/_send-point.err"); then
+    echo "  $(cat "$OUT/_send-point.err" 2>/dev/null || true)"
+    echo "COULD-NOT-RUN: the page did not say where its own send control is (the line above says why), so this gate has no point to tap that the page agreed to; nothing below is evidence about the build"
     HARNESS=1
     return 1
   fi
-  BAND=$(python3 - "$(dirname "$0")/composer-rect.json" "$CSSW" "${DENS:-160}" "${OY:-0}" "$_send_h" <<'PYB'
-import json, sys
-path, width, dens, oy, screen_h = sys.argv[1], int(sys.argv[2]), float(sys.argv[3] or 160), int(sys.argv[4] or 0), int(sys.argv[5])
-rects = json.load(open(path))
-for k, v in rects.items():
-    if k.isdigit() and abs(int(k) - width) <= 2:
-        dpr = dens / 160.0
-        top = int(round(v["top"] * dpr)) + oy
-        bottom = max(int(round(v["bottom"] * dpr)) + oy, screen_h - 4)
-        print(top, bottom)
-        break
-PYB
-)
-  if [ -z "$BAND" ]; then
-    # A hard exit here ended the whole gate before its summary, which is how run 51143159217 recorded
-    # COULD-NOT-RUN while its own log already held "the composer is NOT on the keyboard at 411 CSS px" - a
-    # measured product failure. Nothing inside a leg may outrank the failures already recorded; the summary
-    # is the only place that decides, and it reads the file every leg writes to.
-    echo "COULD-NOT-RUN: no composer rect is recorded for ${CSSW} CSS px, so this gate does not know which rows the composer occupies; nothing below is evidence about the build"
+  xy=$(printf '%s\n' "$_page_all" | sed -n '1p')
+  _box=$(printf '%s\n' "$_page_all" | sed -n 's/^BOX //p')
+  case "$xy" in
+    ''|*[!0-9\ ]*) echo "COULD-NOT-RUN: the page's send point came back as '${xy}', which is not a device coordinate; nothing below is evidence about the build"; HARNESS=1; return 1 ;;
+  esac
+  if [ -z "$_box" ]; then
+    echo "COULD-NOT-RUN: the page gave a point for its send control (${xy}) but no box, so whether a tap landed inside it cannot be measured; nothing below is evidence about the build"
     HARNESS=1
     return 1
   fi
-  set -- $BAND
-  found=$("$(dirname "$0")/find-send-point.sh" "$OUT/_send-point.png" "$1" "$2" "$(awk "BEGIN{printf \"%.3f\", ${DENS:-160}/160}")" 2>"$OUT/_send-point.err") || {
-    rc=$?
-    echo "  $(cat "$OUT/_send-point.err")"
-    if [ "$rc" = 3 ]; then
-      echo "COULD-NOT-RUN: the composer row could not be sampled, so nothing below is evidence about the build"
-      HARNESS=1
-      return 1
-    fi
-    if [ "$rc" = 4 ]; then
-      # TWO EQUALLY LIT CIRCLES ARE NOT A REASON TO STOP WHEN THE PAGE CAN NAME WHAT IT RECEIVED.
-      # The send control has had its own identifier all along - the page's <button id="sendBtn">, whose own
-      # rect is what composer-rect.json records - so the frame's ambiguity is the frame's, not the app's.
-      # Measured 2026-12-23 (run 51226762012): at 360 CSS px the microphone and the send control are both
-      # accent-filled and lit to within 0.05 of each other, so find-send-point refuses to choose, and this
-      # gate reported COULD-NOT-RUN over a control it knew the address of. So the tap goes to the recorded
-      # rect and the page is asked which control it reached, through the same probe bridge the keyboard and
-      # direction lines come from. Nothing is weakened: when the page cannot name the control, this is still
-      # COULD-NOT-RUN and never a guess, and the frame-diff proof of the send is unchanged.
-      adb_t exec-out screencap > "$before" 2>/dev/null
-      # THE POINT COMES FROM THE PAGE, NOT FROM A MIRROR OF A RECORD. The recorded point was tried first and the
-      # page named it as div id=app at both widths, which is a correct measurement of an empty place; the mirror
-      # is what put it there. The page's own answer replaces it, and a page that will not give one is still
-      # COULD-NOT-RUN and never a guess.
-      if ! _page_all=$(page_send_point); then
-        echo "COULD-NOT-RUN: the frame holds two equally accent-filled controls in the composer row, and the page did not say where its own send control is (the line above says why), so this gate has no point to tap that the page agreed to; nothing below is evidence about the build"
-        HARNESS=1
-        return 1
-      fi
-      xy=$(printf '%s\n' "$_page_all" | sed -n '1p')
-      _box=$(printf '%s\n' "$_page_all" | sed -n 's/^BOX //p')
-      note "two accent-filled controls are equally lit in the composer row, so the frame cannot say which is the send button; the page says where its own send control is, and the tap goes there: device ${xy}, inside its own box ${_box:-not reported}"
-      # HOW MANY MESSAGES IT HOLDS BEFORE THE TAP, read before the buffer is cleared. After the tap the same
-      # line says how many it holds then; one more is the message, and that is the measurement. The pixel diff
-      # below stays as a second line because a bubble that renders blank is a real failure a count cannot see.
-      _count_before=$(adb_t logcat -d 2>/dev/null | grep -o 'probe=count msgs=[^ ]* last=.*' | tail -1 || true)
-      note "the page held ${_count_before:-no count line} before the tap"
-      adb_t logcat -c 2>/dev/null || true
-      tap_in_app $xy "the send button (located and named by the page)" || return 1
-      sleep 2
-      # WHAT THE TAP REACHED, AND WHAT IT SHOULD HAVE REACHED - two facts, checked apart. The page has to name
-      # a control (any control: this no longer compares against a hardcoded name, because a check that looks for
-      # the word sendBtn fails the day the control is renamed or, as on run 51259243717, when the finger lands on
-      # the icon inside it), and the point this gate tapped has to fall inside the rect the page gave for its own
-      # send control. A tap that reached something is not a tap that reached the right place, and that run is the
-      # proof: it named span#sendIco, which is inside the button, and the gate called it a refusal.
-      _send_hit=$(adb_t logcat -d 2>/dev/null | grep -o 'probe=click tag=[^ ]* id=[^ ]* at=[^ ]*' | tail -1 || true)
-      case "$_send_hit" in
-        ''|*'id=-'*|*'tag=unknown'*)
-          logcat_window "the send tap"
-          echo "COULD-NOT-RUN: the frame holds two equally accent-filled controls in the composer row, and the page named no control for the tap it received (${_send_hit:-no click probe in the log}), so this gate cannot say which is the send button; nothing below is evidence about the build"
-          HARNESS=1
-          return 1 ;;
-      esac
-      if [ -z "$_box" ]; then
-        echo "COULD-NOT-RUN: the page named the control the tap reached (${_send_hit}) but gave no box for its send control, so whether the tap landed inside it was not measured; nothing below is evidence about the build"
-        HARNESS=1
-        return 1
-      fi
-      if ! awk -v x="${xy% *}" -v y="${xy#* }" -v l="$(echo "$_box" | cut -d' ' -f1)" -v t="$(echo "$_box" | cut -d' ' -f2)" -v r="$(echo "$_box" | cut -d' ' -f3)" -v b="$(echo "$_box" | cut -d' ' -f4)" 'BEGIN{exit !(x >= l && x <= r && y >= t && y <= b)}'; then
-        echo "COULD-NOT-RUN: the tap at device ${xy} is outside the box the page gave for its send control (${_box}), so what it reached is not evidence about the send control; nothing below is evidence about the build"
-        HARNESS=1
-        return 1
-      fi
-      note "the page says the tap reached a control (${_send_hit}), and the point ${xy} is inside the send control box (${_box}) that the page reported"
-      sleep 4
-      _count_after=$(adb_t logcat -d 2>/dev/null | grep -o 'probe=count msgs=[^ ]* last=.*' | tail -1 || true)
-      adb_t exec-out screencap > "$after" 2>/dev/null
-      d=$(frame_diff "$before" "$after")
-      note "the screen changed by ${d}% of its pixels"
-      _n_before=$(printf '%s' "$_count_before" | sed -n 's/.*msgs=\([0-9]*\).*/\1/p')
-      _n_after=$(printf '%s' "$_count_after" | sed -n 's/.*msgs=\([0-9]*\).*/\1/p')
-      if [ -n "$_n_before" ] && [ -n "$_n_after" ]; then
-        if [ "$_n_after" -gt "$_n_before" ]; then
-          note "the send took: the page holds ${_n_after} message(s) after the tap, one more than the ${_n_before} before it, and the last one says: $(printf '%s' "$_count_after" | sed -n 's/.*last=//p')"
-          return 0
-        fi
-        # THE COUNT IS THE MEASUREMENT AND THE PIXELS ARE THE SECOND OPINION. A page that holds the same number
-        # of messages after the tap did not send, whatever the screen did; a page that gained one sent, whatever
-        # the percentage says. Measured 2026-12-23 (run 51264045717): 2.7% was a sent message at 360 CSS px.
-        fail "tapping the send button at $xy, the point the page gave for its own send control, left the page holding ${_n_after} message(s), the same as the ${_n_before} before the tap (the screen changed ${d:-0}%), so no message went out"
-        return 1
-      fi
-      # NO COUNT LINE FROM THE PAGE: fall back to the pixels, and say plainly that this is the weaker evidence -
-      # AND SAY WHAT THE BUFFER ACTUALLY HELD, because "the page said nothing" and "this check looked in the
-      # wrong place" are different faults and both look like silence. Measured 2026-12-23 (run 51269306120):
-      # the page's count line was in the device log (probe=count msgs=4 last=... at 06:55:02), and this gate
-      # reported "no count line from the page" at both widths - so the reading, not the page, is what needs
-      # explaining. The pattern above also rejected msgs=- (a page that has not found its message list yet),
-      # which is a fact the gate should print rather than swallow.
-      _count_seen=$(adb_t logcat -d 2>/dev/null | grep -c 'probe=count' || true)
-      _count_last=$(adb_t logcat -d 2>/dev/null | grep -o 'probe=count[^ ]* [^ ]* [^ ]*' | tail -3 || true)
-      note "the page reported no message count this gate could read (${_count_seen:-0} probe=count line(s) in the buffer; last: ${_count_last:-none}), so this verdict rests on the pixels alone"
-      if awk "BEGIN{exit !(${d:-0} > 3)}"; then
-        note "the send took: the screen changed by ${d}% (no count line from the page)"
-        return 0
-      fi
-      fail "tapping the send button at $xy, the point the page gave for its own send control, changed ${d:-0}% of the screen (under 3%), so no message went out"
-      return 1
-    fi
-    fail "$(cat "$OUT/_send-point.err")"
+  _pt_x=$(printf '%s' "$xy" | cut -d' ' -f1)
+  _pt_y=$(printf '%s' "$xy" | cut -d' ' -f2)
+  note "the page says its own send control is at device ${xy}, inside the box ${_box} CSS px (its own DOM rect)"
+  # THE FRAME'S SECOND OPINION, ABOUT THE POINT AND NOT ABOUT WHERE THE CONTROL IS. A page and a screen that
+  # disagree are a finding; they are not a licence to tap where the screen suggests instead.
+  if ! _at=$("$(dirname "$0")/find-send-point.sh" --at "$OUT/_send-point.png" $(( _pt_x + ${OX:-0} )) $(( _pt_y + ${OY:-0} )) 2>"$OUT/_send-point.err"); then
+    echo "  $(cat "$OUT/_send-point.err" 2>/dev/null || true)"
+    echo "COULD-NOT-RUN: the point the page named for its own send control (device ${xy}) is not a lit control in the frame (${_at:-no reading}), so the page and the screen disagree about where the control is; nothing below is evidence about the build"
+    HARNESS=1
     return 1
-  }
-  # The found centre replaces the recorded one for the tap, and the difference is printed: a layout that
-  # moved is worth seeing in the log, and it is how the recorded rect gets corrected next time.
-  note "the send control is at device ${found%% *},$(echo "$found" | cut -d' ' -f2) ($(echo "$found" | cut -d' ' -f3) fill of its own box); the rect recorded for ${CSSW} CSS px put it at ${xy}"
-  xy="${found%% *} $(echo "$found" | cut -d' ' -f2)"
+  fi
+  note "the frame at the point the page named: ${_at}"
+  # HOW MANY MESSAGES THE PAGE HOLDS BEFORE THE TAP, from the page's own count line.
+  _count_before=$(adb_t logcat -d 2>/dev/null | grep -o 'probe=count msgs=[0-9]* last=[^ ]*.*' | tail -1 || true)
+  _n_before=$(printf '%s' "$_count_before" | sed -n 's/.*msgs=\([0-9]*\).*/\1/p')
+  if [ -z "$_n_before" ]; then
+    echo "COULD-NOT-RUN: the page reported no message count before the tap (${_count_before:-no probe=count line in the log}), so whether one more message appeared cannot be measured; nothing below is evidence about the build"
+    HARNESS=1
+    return 1
+  fi
+  note "the page holds ${_n_before} message(s) before the tap; its last one says: $(printf '%s' "$_count_before" | sed -n 's/.*last=//p')"
   adb_t exec-out screencap > "$before" 2>/dev/null
-  tap_in_app $xy "the send button" || return 1
-  sleep 6
+  tap_in_app $xy "the send button (the box the page reported)" || return 1
+  sleep 2
+  # WHAT THE TAP REACHED. A point inside the send box that the page names as a different control is a finding
+  # about the page or about an overlay, and it is never a send.
+  _send_hit=$(adb_t logcat -d 2>/dev/null | grep -o 'probe=click tag=[^ ]* id=[^ ]* at=[^ ]*' | tail -1 || true)
+  case "$_send_hit" in
+    ''|*'id=-'*|*'tag=unknown'*)
+      logcat_window "the send tap"
+      echo "COULD-NOT-RUN: the page named no control for the tap it received (${_send_hit:-no click probe in the log}), so which control the tap reached was not measured; nothing below is evidence about the build"
+      HARNESS=1
+      return 1 ;;
+    *'id=micBtn'*|*'id=callBtn'*|*'id=plusBtn'*|*'id=attachBtn'*|*'id=settingsBtn'*|*'id=cameraBtn'*|*'id=menuBtn'*)
+      echo "COULD-NOT-RUN: the tap at device ${xy} reached ${_send_hit}, which is another control beside the send button, so the send was not driven and nothing below is evidence about the build"
+      HARNESS=1
+      return 1 ;;
+  esac
+  if ! awk -v x="${_pt_x}" -v y="${_pt_y}" -v l="$(echo "$_box" | cut -d' ' -f1)" -v t="$(echo "$_box" | cut -d' ' -f2)" -v r="$(echo "$_box" | cut -d' ' -f3)" -v b="$(echo "$_box" | cut -d' ' -f4)" 'BEGIN{exit !(x >= l && x <= r && y >= t && y <= b)}'; then
+    echo "COULD-NOT-RUN: the tap at device ${xy} is outside the box the page gave for its own send control (${_box}), so what it reached is not evidence about the send control; nothing below is evidence about the build"
+    HARNESS=1
+    return 1
+  fi
+  note "the tap reached a control the page named (${_send_hit}), and ${xy} is inside the send box ${_box}"
+  # ONE MORE MESSAGE, WAITED FOR RATHER THAN ASSUMED AFTER A SLEEP.
+  _count_after=""; _n_after=""; _i=0
+  while [ "$_i" -lt 10 ]; do
+    _count_after=$(adb_t logcat -d 2>/dev/null | grep -o 'probe=count msgs=[0-9]* last=[^ ]*.*' | tail -1 || true)
+    _n_after=$(printf '%s' "$_count_after" | sed -n 's/.*msgs=\([0-9]*\).*/\1/p')
+    if [ -n "$_n_after" ] && [ "$_n_after" -gt "$_n_before" ]; then break; fi
+    sleep 1; _i=$((_i+1))
+  done
   adb_t exec-out screencap > "$after" 2>/dev/null
   d=$(frame_diff "$before" "$after")
-  note "the screen changed by ${d}% of its pixels"
-  if awk "BEGIN{exit !(${d:-0} > 3)}"; then
-    note "the send took: the screen changed by ${d}%"
-    return 0
+  note "the screen changed by ${d}% of its pixels (a second line, never the measurement)"
+  if [ -z "$_n_after" ]; then
+    echo "COULD-NOT-RUN: the page reported no message count after the tap, so whether a message appeared was not measured; nothing below is evidence about the build"
+    HARNESS=1
+    return 1
   fi
-  fail "tapping the send button at $xy, the centre of its own rect at ${CSSW} CSS px, changed ${d:-0}% of the screen (under 3%), so no message went out"
-  return 1
+  if [ "$_n_after" -le "$_n_before" ]; then
+    fail "the page held ${_n_before} message(s) before the tap and holds ${_n_after} after it, so no message went out (the screen changed ${d:-0}%, which is not a message)"
+    return 1
+  fi
+  note "the page holds ${_n_after} message(s) after the tap, one more than the ${_n_before} before it"
+  # THE BUBBLE CARRIES THE TEXT THAT WAS TYPED, from the page's own count lines rather than from a reply that
+  # happened to arrive. The gate typed "gate check" into this composer a few steps ago.
+  _echo=$(adb_t logcat -d 2>/dev/null | grep -o 'probe=count msgs=[0-9]* last=[^ ]*.*' | grep -F 'last=gate check' | tail -1 || true)
+  if [ -z "$_echo" ]; then
+    fail "the page gained a message but no count line carries the text that was typed: the newest last= says '$(printf '%s' "$_count_after" | sed -n 's/.*last=//p')', so what appeared is not the message that was sent"
+    return 1
+  fi
+  note "a bubble carrying the typed text exists: ${_echo}"
+  # THE COMPOSER EMPTIES. The page reports send=none when its send control has no box, which is what an empty
+  # field leaves behind. A page that keeps the control drawn when the field is empty cannot be read this way,
+  # and that is said rather than turned into a red or a pass.
+  _rect_after=$(adb_t logcat -d 2>/dev/null | grep -o 'probe=rect send=[^ ]*' | tail -1 || true)
+  case "$_rect_after" in
+    'probe=rect send=none') note "the composer is empty after the send (the page reports send=none)" ;;
+    '') echo "COULD-NOT-RUN: the page reported no rect line after the tap, so whether the composer emptied was not measured (the send itself is measured above)"; HARNESS=1 ;;
+    *) note "the page still reports a send box (${_rect_after}) after the message went out, so whether the composer emptied is not measured by this page's rect line (a page that keeps its send control drawn when the field is empty reads the same way)" ;;
+  esac
+  # THE BUBBLE IS ON THE SENDING SIDE FOR THIS LOCALE. Own messages sit right in ltr and left in rtl, which is
+  # what mirroring means; the pixels above the composer are where a bubble appears, and a panel that replaces
+  # the screen is caught by the count above, not by this.
+  _above=$(composer_top_px "$CSSW")
+  if [ -n "$_above" ]; then
+    _region=$(python3 "$(dirname "$0")/changed-region.py" "$before" "$after" $(( _above + ${OY:-0} )) 2>/dev/null || true)
+    case "$_region" in
+      NONE|''|UNREADABLE*)
+        echo "COULD-NOT-RUN: the two frames hold no readable change above the composer (${_region:-no reading}), so which side the message appeared on was not measured (the send itself is measured above)"; HARNESS=1 ;;
+      *)
+        _lfrac=$(printf '%s' "$_region" | awk '{print $4}')
+        if [ "$dir" = rtl ]; then _want=left; _ok=$(awk -v f="${_lfrac:-0}" 'BEGIN{print (f >= 0.25) ? 1 : 0}'); else _want=right; _ok=$(awk -v f="${_lfrac:-1}" 'BEGIN{print ((1 - f) >= 0.25) ? 1 : 0}'); fi
+        if [ "$_ok" != 1 ]; then
+          fail "the message that appeared is not on the sending side for ${dir}: the pixels that changed above the composer are ${_region} (left fraction ${_lfrac}), and ${dir} puts the sender's own message on the ${_want}"
+          return 1
+        fi
+        note "the change above the composer is ${_region} and ${dir} puts the sender on the ${_want}, so the bubble is on the sending side" ;;
+    esac
+  else
+    echo "COULD-NOT-RUN: no composer rect is recorded for ${CSSW} CSS px, so the rows above the composer could not be named and the side the message appeared on was not measured (the send itself is measured above)"
+    HARNESS=1
+  fi
+  note "the send took: ${_n_before} message(s) before, ${_n_after} after, a bubble carrying the typed text, on the sending side for ${dir}"
+  return 0
 }
 
 # A TEST SOURCES THIS FILE FOR ITS FUNCTIONS ONLY. With GATE_LIB_ONLY=1 the file defines every helper and stops

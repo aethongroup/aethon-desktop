@@ -28,6 +28,25 @@ if [ -z "$MAGICK" ]; then
   echo "COULD-NOT-RUN: no ImageMagick on this runner, so nothing was sampled" >&2
   exit 3
 fi
+
+# ONE PIXEL, THE SAME ACCENT TEST. usage: find-send-point.sh --at FRAME X Y
+#   prints "LIT r,g,b" or "DARK r,g,b"; exits 0 when lit, 1 when not, 3 when it cannot look.
+# The gate asks this about the point the PAGE gave for its own send control: the page cannot be wrong about
+# its geometry, and this says whether a lit control is drawn there or the screen holds background. The colour
+# rule lives here alone so the frame finder and this agree by construction rather than by two copies.
+if [ "${1:-}" = "--at" ]; then
+  _f=${2:?frame}; _x=${3:?x}; _y=${4:?y}
+  [ -s "$_f" ] || { echo "COULD-NOT-RUN: the frame at $_f is missing or empty, so the point was not sampled" >&2; exit 3; }
+  _px=$("$MAGICK" "$_f" -crop "1x1+${_x}+${_y}" +repage -alpha off txt:- 2>/dev/null \
+        | awk 'NR==2 { hex=$3; if (length(hex)==13) print substr(hex,2,2), substr(hex,6,2), substr(hex,10,2); else print substr(hex,2,2), substr(hex,4,2), substr(hex,6,2) }')
+  [ -n "$_px" ] || { echo "COULD-NOT-RUN: the frame at $_f could not be sampled at ${_x},${_y}" >&2; exit 3; }
+  set -- $_px
+  _r=$(printf '%d' "0x$1"); _g=$(printf '%d' "0x$2"); _b=$(printf '%d' "0x$3")
+  if [ $(( _b - _r )) -gt 60 ] && [ $(( _b - _g )) -gt 40 ] && [ "$_b" -gt 140 ] && ! { [ "$_r" -gt 230 ] && [ "$_g" -gt 230 ]; }; then
+    echo "LIT $_r,$_g,$_b"; exit 0
+  fi
+  echo "DARK $_r,$_g,$_b"; exit 1
+fi
 H=$(( BOT - TOP ))
 if [ "$H" -le 0 ]; then
   echo "COULD-NOT-RUN: the composer band is ${H} px tall (top ${TOP}, bottom ${BOT}), so there is nothing to sample" >&2
@@ -53,7 +72,14 @@ out=$("$MAGICK" "$FRAME" -crop "x${H}+0+${TOP}" +repage -alpha off txt:- 2>/dev/
       else { r = h2d(substr(hex,2,2)); g = h2d(substr(hex,4,2)); b = h2d(substr(hex,6,2)) }
       tot[x]++
       y = xy[2] + 0
-      if (b - r > 25 && b > 60 && b > g + 25) {
+      # THE ACCENT TEST IS BRIGHTNESS AND HUE TOGETHER, NOT HUE ALONE, AND IT IS WRITTEN AGAINST BOTH PALETTES
+      # THIS PRODUCT HAS BEEN SHIPPED IN. It was b-r>25 && b>60 && b>g+25, which the violet background of the
+      # dark theme passes: on run 51583107466 (2026-12-24) that reported a 133px-wide "circle" with a fill
+      # share of 1.03 at x 349-481 of the 411 frame, over background sampled at rgb 19,15,48 and 35,28,75,
+      # while the button there is rgb 124,93,247. The light theme button is rgb 178,197,255 against a white
+      # page (255,255,255) and light grey (239,238,245). So: blue well above red, blue clear of green, bright
+      # enough to be a control, and not white - which is what a page background and a white key both are.
+      if (b - r > 60 && b - g > 40 && b > 140 && !(r > 230 && g > 230)) {
         acc[x]++
         if (!(x in accf)) accf[x] = y
         accl[x] = y
@@ -90,25 +116,42 @@ out=$("$MAGICK" "$FRAME" -crop "x${H}+0+${TOP}" +repage -alpha off txt:- 2>/dev/
           hgt = (y0 >= 0 && y1 >= y0) ? (y1 - y0 + 1) : 0
           s = (hgt > 0 && w > 0) ? sum / (w * hgt) : 0
           cx = runstart + (w - 1) / 2
+          # A FILL SHARE ABOVE 1 IS NOT A CIRCLE, IT IS A BROKEN MEASUREMENT, AND IT IS REPORTED AS ONE.
+          # Run 51583107466 printed 1.03 and the gate tapped it. Nothing that fills more than all of its own
+          # box exists on a screen, so this stops here rather than passing a number that cannot be true on to
+          # a coordinate.
+          if (s > 1.0) { printf "IMPOSSIBLE %.2f %d %d\n", s, runstart, i - 1; exit 0 }
           if (w >= 20 * dpr && w <= 70 * dpr && s > 0.60) {
-            if (s > bestshare) { second = bestshare; secondx = bestx; bestshare = s; bestx = cx }
+            if (s > bestshare) { second = bestshare; secondx = bestx; bestshare = s; bestx = cx; besty0 = y0; besty1 = y1 }
             else if (s > second) { second = s; secondx = cx }
           }
           runstart = -1
         }
       }
       if (bestx < 0) { print "NONE"; exit 0 }
-      if (secondx >= 0 && bestshare - second < 0.05) { printf "AMBIGUOUS %.2f %.2f\n", bestshare, second; exit 0 }
-      printf "FOUND %d %d %.2f\n", int(bestx + 0.5), top + int(h / 2), bestshare
+      # THE BAND IS 0.10, NOT 0.05, AND THE MEASUREMENT IS WHY. On the 411 frame of run 51583107466 the two lit
+      # circles in the composer row are the voice-call button at 0.76 and the send button at 0.70 - 0.06 apart,
+      # so the old band called them distinguishable and tapped the call button. They are not distinguishable
+      # by fill: the call button is a solid disc with a glyph, the send button a disc with a ring and an arrow.
+      # A frame that cannot tell two controls apart says so; the page is what names the send control.
+      if (secondx >= 0 && bestshare - second < 0.10) { printf "AMBIGUOUS %.2f %.2f\n", bestshare, second; exit 0 }
+      # THE CENTRE IS THE CENTRE OF THE CONTROL, NOT THE MIDDLE OF THE BAND. This printed top + h/2, the middle of
+      # the sampled band, and the band runs to the bottom of the screen so a textarea that grows is inside it:
+      # on run 51583107466 at 411 CSS px that put the point at device y 1691 for a button centred near 1600 -
+      # 91 px below the control, on empty background. y0/y1 are the run own first and last accent rows.
+      printf "FOUND %d %d %.2f\n", int(bestx + 0.5), int((besty0 + besty1) / 2 + 0.5), bestshare
     }')
 
 case "${out%% *}" in
   FOUND)     echo "${out#FOUND }" ;;
+  IMPOSSIBLE)
+    echo "COULD-NOT-RUN: the candidate box at device x ${out#IMPOSSIBLE } fills more than all of itself (a share above 1.0), which cannot be a circle on a screen - the sampler is measuring the background, not a control, so no point from this frame is the centre of a control" >&2
+    exit 3 ;;
   NONE)
     echo "the composer row holds no accent-filled circle between device y ${TOP} and ${BOT}, so the send control is not on the row this frame shows" >&2
     exit 1 ;;
   AMBIGUOUS)
-    echo "two accent-filled circles in the composer row are filled to within 0.05 of each other (${out#AMBIGUOUS }), so this cannot say which is the send button; refusing rather than tapping one of them" >&2
+    echo "two accent-filled circles in the composer row are filled to within 0.10 of each other (${out#AMBIGUOUS }), so pixels cannot say which is the send button; the page names the control and this tool does not guess" >&2
     exit 4 ;;
   *)
     echo "COULD-NOT-RUN: the frame at $FRAME could not be sampled (${out:-no output})" >&2
