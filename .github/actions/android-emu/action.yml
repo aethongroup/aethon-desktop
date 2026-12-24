@@ -463,7 +463,12 @@ runs:
           # APK. The probe is the emulator's own check that it can draw at all, so its failure stops the run
           # before the app is launched, in the vocabulary this gate already uses for a run that measured
           # nothing: exit 3, COULD NOT MEASURE, with the probe's own output above it.
-          bash tools/ci/webview-tile-probe.sh || { echo "NOT MEASURED: the emulator failed its own health probe (webview-tile-probe.sh exit $?) before the app was launched, so nothing about the app was measured and no row here names it. The probe's own output is above."; echo "::warning title=NOT MEASURED - the emulator failed its health probe::the machine could not draw before the app was launched, so this run measured nothing about the app. Exit 3, not a defect in the APK."; exit 3; }
+          # THREE OUTCOMES, NOT TWO. The probe exits 0 when the image read the flag file, 4 when it did not - a
+          # fact about the image, not a fault, and the app is measured as before - and 3 only when the machine
+          # cannot be trusted to measure, the one reading that stops a run. Until 2026-12-24 the probe answered
+          # "flags ignored" with 3 as well, so a first attempt at this stop would have halted every android lane
+          # on every image that does not read the file. That is why drawing and flags are separate exits now.
+          PROBE_RC=0; bash tools/ci/webview-tile-probe.sh || PROBE_RC=$?; if [ "$PROBE_RC" = "3" ]; then echo "NOT MEASURED: the emulator cannot be trusted to measure (webview-tile-probe.sh exit 3) before the app was launched, so nothing about the app was measured and no row here names it. The probe's own output is above."; echo "::warning title=NOT MEASURED - the emulator cannot measure::the machine's renderer reported drawing failures before the app was launched, so this run measured nothing about the app. Not a defect in the APK."; exit 3; fi; if [ "$PROBE_RC" = "4" ]; then echo "=== the image does not read the WebView command-line file (probe exit 4): a fact about the image, not a fault, so the app is measured as before"; fi
           # The panel, when a caller asked for one: same dp, fewer pixels, so the renderer draws less and
           # the layout rows measure the same layout. Printed with the reading so no log claims a panel it
           # did not get.

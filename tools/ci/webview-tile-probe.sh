@@ -89,11 +89,26 @@ if [ -n "$RCMD" ]; then
 else
   echo "renderer process: not found by ps, so its command line was not read"
 fi
+# CAN THIS MACHINE DRAW AT ALL? That question and "did it read the flag file?" were answered with one exit
+# code until 2026-12-24, and the difference cost a run: PRISM 1.0.156's android row read "the APK must open
+# and draw a first frame" on a guest whose renderer had logged "Failed to find ColorBuffer: 149" and "Failed
+# to bind to texture: invalid color buffer" - and a reader cannot tell that from a broken APK. The renderer's
+# own failure lines are the signal for drawing; its command line is the signal for flags. Separate readings,
+# separate exit codes.
+DRAW_BAD=$(adb logcat -d -t 600 2>/dev/null | grep -cE 'Failed to find ColorBuffer|Failed to bind to texture|tile memory limits exceeded' || true)
+if [ "${DRAW_BAD:-0}" -gt 0 ]; then
+  echo "NOT MEASURED: this guest's renderer reported $DRAW_BAD drawing failure(s) - 'Failed to find ColorBuffer', 'Failed to bind to texture' or 'tile memory limits exceeded' - so it cannot be trusted to draw a frame and nothing measured on it is evidence about the app."
+  adb logcat -d -t 600 2>/dev/null | grep -E 'Failed to find ColorBuffer|Failed to bind to texture|tile memory limits exceeded' | tail -3
+  exit 3
+fi
 case "$RENDERER" in
   honoured) echo "HONOURED: the flags are on the renderer's own command line"; exit 0 ;;
-  ignored) echo "IGNORED: the renderer runs without the flags, measured from its own command line, not from a log line"; exit 3 ;;
+  # EXIT 4, NOT 3: the image does not read the WebView command-line file, which is a fact about the image and
+  # not a fault in it - the guest can still draw, and no row about the app is affected. Exit 3 is reserved for
+  # "this machine cannot be trusted to measure", the only reading that may stop a run.
+  ignored) echo "IGNORED: the renderer runs without the flags, measured from its own command line, not from a log line"; exit 4 ;;
 esac
-echo "IGNORED or NOT MEASURED: no 'Command line:' line appeared in logcat after the app was started."
-echo "  That is the reading that matters: on this image the file may simply not be read, in which case no flag"
-echo "  set here can change the renderer's budget and the only lever left is the guest's screen size."
-exit 3
+echo "IGNORED: no 'Command line:' line appeared in logcat after the app was started, so on this image the file"
+echo "  is simply not read. That is a fact about the image and not a fault: no flag set here can change this"
+echo "  renderer's budget, and the only lever left is the guest's screen size."
+exit 4
