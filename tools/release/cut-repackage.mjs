@@ -54,7 +54,7 @@ function listReleases(repo, token) {
   const all = [];
   let pagedToEnd = false;
   // pagination-cap-ok: the read ends on a short page, and reaching this ceiling with a full last page is loud - it names the truncated history and refuses to report a total - so a longer list cannot pass as the whole list
-  for (let page = 1; page <= 5; page++) {
+  for (let page = 1; page <= 40; page++) {
     const out = execFileSync('curl', ['-sS', '-H', `authorization: Bearer ${token}`, '-H', 'accept: application/vnd.github+json',
       `https://api.github.com/repos/${repo}/releases?per_page=100&page=${page}`], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
     const j = JSON.parse(out);
@@ -63,10 +63,10 @@ function listReleases(repo, token) {
     if (j.length < 100) { pagedToEnd = true; return all; }
   }
   /* A FULL LAST PAGE IS NOT THE END OF THE LIST. This read pages until a page comes back short; the
-     ceiling of 5 exists only so a host that always answers a full page cannot spin here forever. Reaching
+     ceiling of 40 exists only so a host that always answers a full page cannot spin here forever. Reaching
      it with a full last page means the history is longer than this reader can see, and saying nothing would
      turn the oldest releases into ones that do not exist. */
-  if (!pagedToEnd) throw new Error(`${repo}: five full pages of 100 releases and the list is still not read to the end, so the tag being cut from cannot be chosen from a truncated history`);
+  if (!pagedToEnd) throw new Error(`${repo}: 40 full pages of 100 releases and the list is still not read to the end, so the tag being cut from cannot be chosen from a truncated history`);
   return all;
 }
 

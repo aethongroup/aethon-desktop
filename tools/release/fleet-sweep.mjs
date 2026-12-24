@@ -14,9 +14,18 @@
  *   node tools/release/fleet-sweep.mjs [--base https://datum-dl.pages.dev] [--token-file FILE]
  * Exit 0 when every row was measured, 3 when the release list or the document could not be read.
  */
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeSync } from 'node:fs';
 import { ghJson } from './gh-budget.mjs';
 import { pathToFileURL } from 'node:url';
+
+/* A REASON PRINTED AND THEN EXITED CAN VANISH. Measured 2026-12-24: this script exited 3 with zero bytes on both
+   streams when its output went to a pipe, because stdout to a pipe is asynchronous and process.exit does not wait
+   for it - so every could-not-run in this file reported itself to a terminal and to nobody else. In CI, where
+   stdout is always a pipe, the reason was simply gone. writeSync is the synchronous write; every exit uses it. */
+function die(message) {
+  writeSync(1, message.replace(/\n?$/, '\n'));
+  process.exit(3);
+}
 
 /* THIS FILE'S SELF-TEST RUNS ONLY WHEN THIS FILE IS THE PROGRAM.
    The guard used to be the flag alone, which is true for every importer as well: a module imported by a
@@ -37,7 +46,7 @@ if (!TOKEN && TOKEN_FILE) { try { TOKEN = readFileSync(TOKEN_FILE, 'utf8').trim(
 const WORKER = arg('worker', new URL('./datum-dl-worker/worker.js', import.meta.url).pathname);
 const src = readFileSync(WORKER, 'utf8');
 const block = src.match(/var PRODUCTS = \{([\s\S]*?)\n\};/);
-if (!block) { console.log('COULD-NOT-RUN: the router\'s PRODUCTS table could not be read out of worker.js, so no family is known and nothing was swept.'); process.exit(3); }
+if (!block) { die('COULD-NOT-RUN: the router\'s PRODUCTS table could not be read out of worker.js, so no family is known and nothing was swept.'); }
 const PRODUCTS = {};
 for (const line of block[1].split('\n')) {
   const m = line.match(/^\s{2}([a-z0-9-]+):\s*\{(.*)\},?\s*$/);
@@ -110,7 +119,7 @@ if ((IS_PROGRAM && process.argv.includes('--self-test'))) {
    file fits this platform" would be a second opinion, and the whole point of this sweep is to compare
    opinions. scoreAsset is pure - it reads a name and an os - so the extracted source runs as-is. */
 const scoreSrc = src.match(/function scoreAsset\(name, os\) \{[\s\S]*?\n\}/);
-if (!scoreSrc) { console.log('COULD-NOT-RUN: the router\'s scoreAsset could not be read out of worker.js, so no asset fit could be judged and no row was swept.'); process.exit(3); }
+if (!scoreSrc) { die('COULD-NOT-RUN: the router\'s scoreAsset could not be read out of worker.js, so no asset fit could be judged and no row was swept.'); }
 const scoreAsset = new Function(`${scoreSrc[0]}\nreturn scoreAsset;`)();
 const bestAsset = (assets, os) => {
   let best = null, bestScore = 0;
@@ -128,28 +137,31 @@ async function getJson(url) {
 }
 
 const doc = await getJson(`${BASE}/versions.json?cb=${Date.now()}`);
-if (doc.error) { console.log(`COULD-NOT-RUN: the document could not be read (${doc.error}), so nothing was swept.`); process.exit(3); }
+if (doc.error) { die(`COULD-NOT-RUN: the document could not be read (${doc.error}), so nothing was swept.`); }
 
 /* The releases themselves, so "newest published tag" is a fact and not a third opinion. */
 let releases = [];
 try {
   let pagedToEnd = false;
   // pagination-cap-ok: the read ends on a short page, and reaching this ceiling with a full last page is loud - it names the truncated history and refuses to report a total - so a longer list cannot pass as the whole list
-  for (let page = 1; page <= 5; page++) {
+  for (let page = 1; page <= 40; page++) {
     const r = await ghJson(`https://api.github.com/repos/aethongroup/aethon-desktop/releases?per_page=100&page=${page}`, { token: TOKEN });
-    if (!r.ok) { console.log(`COULD-NOT-RUN: the release list answered ${r.status}, so the newest published tag is unknown and no row was judged.`); process.exit(3); }
+    if (!r.ok) { die(`COULD-NOT-RUN: the release list answered ${r.status}, so the newest published tag is unknown and no row was judged.`); }
     const batch = await r.json();
     releases.push(...batch);
     if (batch.length < 100) { pagedToEnd = true; break; }
   }
   /* A FULL LAST PAGE IS NOT THE END OF THE LIST. This read pages until a page comes back short; the
-     ceiling of 5 exists only so a host that always answers a full page cannot spin here forever. Reaching
+     ceiling of 40 exists only so a host that always answers a full page cannot spin here forever. Reaching
      it with a full last page means the history is longer than this reader can see, and saying nothing would
      turn the oldest releases into ones that do not exist. */
-  if (!pagedToEnd) console.log('COULD-NOT-RUN: five full pages of 100 releases and the list is still not read to the end, so the newest published tag is unknown and no row was judged'); process.exit(3);
+  if (!pagedToEnd) die('COULD-NOT-RUN: 40 full pages of 100 releases and the list is still not read to the end, so the newest published tag is unknown and no row was judged');
 } catch (e) {
-  console.log(e && e.name === 'BudgetSpent' ? e.message : `COULD-NOT-RUN: the release list could not be read (${e && e.message}), so no row was judged.`);
-  process.exit(3);
+  /* A MESSAGE PRINTED AND THEN EXITED CAN VANISH. Measured 2026-12-24: this catch exited 3 with zero bytes on
+     both stdout and stderr, because stdout to a pipe is asynchronous and process.exit does not wait for it - the
+     silent could-not-run this file exists to prevent, produced by the code that reports it. The write is
+     synchronous so the reason always lands before the exit. */
+  die(e && e.name === 'BudgetSpent' ? e.message : `COULD-NOT-RUN: the release list could not be read (${e && e.message}), so no row was judged.`);
 }
 const published = releases.filter((r) => !r.draft && !r.prerelease)
   .sort((a, b) => Date.parse(b.published_at || b.created_at) - Date.parse(a.published_at || a.created_at));

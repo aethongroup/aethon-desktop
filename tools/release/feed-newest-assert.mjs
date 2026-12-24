@@ -291,7 +291,7 @@ async function readRepoReleases(repo) {
   const out = [];
   let pagedToEnd = false;
   // pagination-cap-ok: the read ends on a short page, and reaching this ceiling with a full last page is loud - it names the truncated history and refuses to report a total - so a longer list cannot pass as the whole list
-  for (let page = 1; page <= 10; page++) {
+  for (let page = 1; page <= 40; page++) {
     const res = await fetch(`https://api.github.com/repos/${repo}/releases?per_page=100&page=${page}`, {
       headers: { accept: 'application/vnd.github+json', ...(TOKEN ? { authorization: `Bearer ${TOKEN}` } : {}) },
       signal: AbortSignal.timeout(60000)
@@ -307,10 +307,10 @@ async function readRepoReleases(repo) {
     if (batch.length < 100) { pagedToEnd = true; break; }
   }
   /* A FULL LAST PAGE IS NOT THE END OF THE LIST. This read pages until a page comes back short; the
-     ceiling of 10 exists only so a host that always answers a full page cannot spin here forever. Reaching
+     ceiling of 40 exists only so a host that always answers a full page cannot spin here forever. Reaching
      it with a full last page means the history is longer than this reader can see, and saying nothing would
      turn the oldest releases into ones that do not exist. */
-  if (!pagedToEnd) throw new Error(`${repo}: ten full pages of 100 releases and the list is still not read to the end, so the newest release cannot be named from a truncated history`);
+  if (!pagedToEnd) throw new Error(`${repo}: 40 full pages of 100 releases and the list is still not read to the end, so the newest release cannot be named from a truncated history`);
   return out;
 }
 
