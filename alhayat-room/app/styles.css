@@ -1335,7 +1335,13 @@ html[data-theme="light"] .ws .ws-out pre{background:#F7FAFE}
 .ah-kind{display:flex;gap:5px;padding:4px 0 6px}
 .ah-k{flex:1;height:28px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--txt-55);font-family:inherit;font-size:10px;cursor:pointer}
 .ah-k.on{background:var(--accent-soft);border-color:var(--accent-line);color:var(--accent);font-weight:800}
-.ah-comp{display:flex;gap:6px}
+/* THE COMPOSER SITS ABOVE THE BAR, NOT UNDER IT. The dock floats 64px tall, 12px off the bottom, so anything
+   laid out at the end of a scrolling screen passes behind it while the thread is being read - measured on the
+   live page 2026-12-24: at 390 the composer's quick buttons sat under the dock. The office composer already
+   sits "at the bottom of the screen, directly above the tab bar"; this is the same rule for the room's thread,
+   so the field is never half hidden while a student is typing in it. */
+.ah-comp{display:flex;gap:6px;position:sticky;bottom:calc(64px + 12px + 8px + var(--sa-b));z-index:5;
+  background:var(--glass-2);backdrop-filter:blur(14px);border-radius:14px;padding:6px;margin:0 -6px}
 .ah-comp input{flex:1;min-width:0;height:38px;border-radius:10px;border:1px solid var(--line);background:var(--s3);color:var(--txt);padding:0 11px;font-family:inherit;font-size:12px}
 .ah-comp .ah-btn{flex:0 0 78px}
 .ah-kpis{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:10px}
