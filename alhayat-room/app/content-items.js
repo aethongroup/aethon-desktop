@@ -19807,7 +19807,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو بعتت لحد غلط بسبب اقتراح قديم، امسح الاقتراح من نفس القائمة.",
     "en": "An old suggestion is a common cause of wrong recipients.",
-    "plain": "لو بعتت لحد غلط بسبب اقتراح قديم، امسح الاقتراح من نفس القائمة.",
+    "plain": "الاقتراح القديم هو اللي بيخليك تبعت لحد غلط، فامسحه من القائمة عشان ميتكررش.",
     "kind": "step",
     "topic": "إعدادات أوتلوك وأدب البريد",
     "lesson": "o8"
@@ -20748,6 +20748,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+النقطة (.) بينقل للرسالة المفتوحة التالية، وCtrl+الفاصلة (,) للسابقة.",
     "en": "Next or previous open message.",
+    "plain": "Ctrl مع النقطة بينقل للرسالة اللي بعدها وانت بتقرا، والفاصلة بيرجعك للي قبلها.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أوتلوك",
     "lesson": "o1",
@@ -20757,6 +20758,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Space أو Enter بينقلك من لوحة المجلدات لقائمة الرسايل.",
     "en": "Move from folders to the message list.",
+    "plain": "Space من لوحة المجلدات بينقلك لقائمة الرسايل، فمش محتاج ماوس.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أوتلوك",
     "lesson": "o1",
@@ -20766,6 +20768,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+Space بيعلّم على العنصر النشط أو يلغي التحديد.",
     "en": "Select or cancel the active item.",
+    "plain": "Ctrl+Space بيعلم العنصر النشط، ولو متعلم بيرجع يلغي التحديد.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أوتلوك",
     "lesson": "o1",
@@ -20775,6 +20778,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Shift+السهم بيوسّع التحديد لعنصر واحد، وCtrl+Shift+السهم بيمد التحديد من غير ما تلغي اللي قبله.",
     "en": "Extend the selection.",
+    "plain": "Shift مع السهم بيوسع التحديد، وCtrl+Shift بيمد التحديد من غير ما يلغي اللي قبله.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أوتلوك",
     "lesson": "o1",
@@ -20784,6 +20788,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "F6 بينقل التركيز بين لوحة المجلدات والقائمة والمعاينة.",
     "en": "Move focus between panes.",
+    "plain": "F6 بينقل التركيز بين الأجزاء، فتقدر تتنقل بالكيبورد في النافذة كلها.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أوتلوك",
     "lesson": "o1",
@@ -20793,6 +20798,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Alt بيظهر مفاتيح التبويبات (KeyTips) على الشريط.",
     "en": "Show ribbon KeyTips.",
+    "plain": "Alt بيوري مفاتيح التبويبات، وبعدها تضغط الحرف اللي تحت الأمر.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أوتلوك",
     "lesson": "o1",
@@ -20802,6 +20808,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Alt+H للتبويب Home، وAlt+F للقائمة File، وAlt+V للـ View.",
     "en": "Go to the Home, File or View tab.",
+    "plain": "الاختصارات دي بتفتح التبويبات الرئيسية من غير ما تلمس الشريط.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أوتلوك",
     "lesson": "o1",
@@ -20811,6 +20818,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Alt+Q بيفتح Tell me للبحث عن أمر بالاسم.",
     "en": "Open Tell me.",
+    "plain": "Alt+Q بيفتح Tell me، وبتكتب اسم الأمر وتوصله من غير ما تدور.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أوتلوك",
     "lesson": "o1",
@@ -20820,6 +20828,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Alt+1 لـ Alt+0 بيعرضوا من يوم لعشرة أيام في التقويم.",
     "en": "Show one to ten days.",
+    "plain": "Alt مع رقم من 1 لـ 0 بيعرض التقويم بعدد أيام، فتشوف أكتر أو أقل.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أوتلوك",
     "lesson": "o6",
@@ -20829,6 +20838,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+Alt+1 لعرض اليوم، وCtrl+Alt+2 لأسبوع العمل، وCtrl+Alt+3 للأسبوع الكامل، وCtrl+Alt+4 للشهر.",
     "en": "Day, Work Week, Full Week, Month views.",
+    "plain": "الاختصارات دي بتغير عرض التقويم بين اليوم والأسبوع والشهر.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أوتلوك",
     "lesson": "o6",
@@ -20838,6 +20848,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+G في التقويم بيروح لتاريخ معين، وفي موعد مفتوح بيفتح التكرار.",
     "en": "Go to a date, or set recurrence on an open appointment.",
+    "plain": "Ctrl+G في التقويم بيروح لتاريخ تكتبه، وفي موعد بيفتح التكرار.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أوتلوك",
     "lesson": "o6",
@@ -20847,6 +20858,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Alt+Home بيروح لأول الأسبوع، وAlt+End لآخر الأسبوع.",
     "en": "Start or end of the week.",
+    "plain": "Alt+Home وAlt+End بينقلوك لأول الأسبوع وآخره بسرعة.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أوتلوك",
     "lesson": "o6",
@@ -20856,6 +20868,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Alt+Down للأسبوع اللي بعده، وAlt+Up للأسبوع اللي قبله.",
     "en": "Next or previous week.",
+    "plain": "Alt مع السهم لفوق وتحت بيتنقلوا أسبوع ورا أسبوع.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أوتلوك",
     "lesson": "o6",
@@ -20865,6 +20878,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Alt+Page Down للشهر اللي بعده، وAlt+Page Up للشهر اللي قبله.",
     "en": "Next or previous month.",
+    "plain": "Alt+Page Down وPage Up بيتنقلوا شهر ورا شهر في عرض الشهر.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أوتلوك",
     "lesson": "o6",
@@ -20874,6 +20888,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+السهم اليمين لليوم اللي بعده، والشمال لليوم اللي قبله.",
     "en": "Next or previous day.",
+    "plain": "Ctrl مع السهم بيتنقل يوم ورا يوم وانت في التقويم.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أوتلوك",
     "lesson": "o6",
@@ -20883,6 +20898,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+Period وCtrl+Comma بيتنقلوا بين المواعيد جوه التقويم.",
     "en": "Next or previous appointment.",
+    "plain": "Ctrl مع النقطة والفاصلة بيتنقلوا بين المواعيد في نفس اليوم.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أوتلوك",
     "lesson": "o6",
@@ -20892,6 +20908,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Alt+S بيسنوز التنبيه، وAlt+D بيقفله، وAlt+O بيفتح الموعد من التنبيه.",
     "en": "Snooze, dismiss or open from a reminder.",
+    "plain": "من التنبيه، Alt+S بينيم التنبيه، وAlt+D بيقفله، وAlt+O بيفتح الموعد.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أوتلوك",
     "lesson": "o6",
@@ -20901,6 +20918,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Alt+H, E بيبعت التقويم في إيميل، وAlt+H, S, C بيشارك التقويم.",
     "en": "Email or share the calendar.",
+    "plain": "الاختصارات دي بتبعت التقويم في إيميل أو بتشاركه، من غير ما تدور في القوايم.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أوتلوك",
     "lesson": "o6",
@@ -20910,6 +20928,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+Shift+Alt+U بيعمل طلب مهمة تبعتها لزميل.",
     "en": "Create a task request.",
+    "plain": "طلب مهمة لزميل بيتعمل بالاختصار ده، وبيتبعتله في بريده.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أوتلوك",
     "lesson": "o7",
@@ -20919,6 +20938,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Insert في قائمة المهام بيعلّم المهمة كاملة أو بيحط علامة متابعة.",
     "en": "Mark a task complete.",
+    "plain": "Insert في قائمة المهام بيعلّم المهمة كاملة، ولو رسالة بيحط عليها علامة.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أوتلوك",
     "lesson": "o7",
@@ -20928,6 +20948,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+D في Tasks بيمسح العنصر، وفي طلب مهمة بيرفض الطلب.",
     "en": "Delete an item, or decline a task request.",
+    "plain": "Ctrl+D في المهام بيمسح، وفي طلب مهمة بيرفض الطلب وبيبلّغ المرسل.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أوتلوك",
     "lesson": "o7",
@@ -20937,6 +20958,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Alt+H, X بيتجاهل المحادثة من غير ما يمسحها.",
     "en": "Ignore a conversation.",
+    "plain": "Alt+H ثم X بيتجاهل المحادثة، وكل ردودها الجديدة بتروح للمحذوفات.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أوتلوك",
     "lesson": "o3",
@@ -20946,6 +20968,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+Alt+J بيعلّم الرسالة إنها مش سبام وينقلها للصندوق.",
     "en": "Mark as not junk.",
+    "plain": "Ctrl+Alt+J بيعلم الرسالة إنها مش سبام ويرجعها للصندوق، وده أسرع من تنقلها.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أوتلوك",
     "lesson": "o3",
@@ -20955,6 +20978,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+Shift+I في رسالة مفتوحة بيسمح بعرض الصور والمحتوى الخارجي المحجوب.",
     "en": "Show blocked external content.",
+    "plain": "Ctrl+Shift+I في رسالة مفتوحة بيسمح بتحميل الصور المحجوبة، فخد بالك من المرسل.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أوتلوك",
     "lesson": "o2",
@@ -20964,6 +20988,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+Alt+P بيفتح MailTip في الرسالة اللي بتكتبها، وبيقولك لو فيه مشكلة في المستلمين.",
     "en": "Open the MailTip.",
+    "plain": "MailTip بيحذرك لو المستلم خارج الشركة أو الصندوق ممتلئ، قبل ما تبعت.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أوتلوك",
     "lesson": "o2",
@@ -20973,6 +20998,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Ctrl+Tab بيتنقل بين أجزاء رأس الرسالة أو بين الأجزاء في النافذة.",
     "en": "Move around message headers.",
+    "plain": "Ctrl+Tab بينقل بين أجزاء النافذة، زي خانة الموضوع والجسم.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أوتلوك",
     "lesson": "o1",
@@ -20982,6 +21008,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "Space في معاينة القراءة بينزل صفحة، وShift+Space بيطلع صفحة.",
     "en": "Page through the reading pane.",
+    "plain": "Space في المعاينة بينزل صفحة، وShift+Space بيطلع صفحة، وده أسرع من السكرول.",
     "kind": "shortcut",
     "topic": "اختصارات الكيبورد في أوتلوك",
     "lesson": "o1",
@@ -20991,6 +21018,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "أهم تلات اختصارات في البريد: Ctrl+R للرد، Ctrl+F للتحويل، Ctrl+Shift+V للنقل لمجلد.",
     "en": "Reply, forward, move: the three you use every hour.",
+    "plain": "التلاتة دول أهم اختصارات البريد، وبيغطوا أغلب اللي بتعمله كل يوم.",
     "kind": "rule",
     "topic": "اختصارات الكيبورد في أوتلوك",
     "lesson": "o2"
@@ -20998,6 +21026,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو نسيت اختصار، اضغط Alt واقرا التبويبات، وبعدها امشي بالحروف لحد الأمر.",
     "en": "Press Alt and follow the KeyTips.",
+    "plain": "لو نسيت اختصار، اضغط Alt وامشي بالحروف لحد الأمر اللي عايزه.",
     "kind": "rule",
     "topic": "اختصارات الكيبورد في أوتلوك",
     "lesson": "o3"
@@ -21007,6 +21036,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "ابدأ يومك بعشر دقايق على البريد: امسح السبام، رد على السريع، وحوّل الباقي لمهام.",
     "en": "Ten minutes triage: delete junk, answer quick ones, turn the rest into tasks.",
+    "plain": "عشر دقايق تنضيف في أول اليوم بيمنع الصندوق من إنه يتحول لمهمة كبيرة.",
     "kind": "rule",
     "topic": "روتين البريد اليومي في الشغل",
     "lesson": "o1"
@@ -21014,6 +21044,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "اقفل البريد وانت بتشتغل على مهمة محتاجة تركيز، وارجعله في وقت محدد.",
     "en": "Close mail while doing focused work.",
+    "plain": "اقفل البريد وانت بتشتغل على حاجة محتاجة تركيز، وارجعله في وقت محدد.",
     "kind": "rule",
     "topic": "روتين البريد اليومي في الشغل",
     "lesson": "o1"
@@ -21021,6 +21052,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "الرد السريع بثلاث جمل: شكر، جواب السؤال، الخطوة الجاية.",
     "en": "Three-line reply: thanks, answer, next step.",
+    "plain": "الرد بثلاث جمل: شكر، جواب، خطوة جاية، وده بيوصل الطلب من غير لف.",
     "kind": "step",
     "topic": "روتين البريد اليومي في الشغل",
     "lesson": "o2"
@@ -21028,6 +21060,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو الطلب كبير ومش هتقدر ترد دلوقتي، ابعت سطر: استلمت، وهرد بالتفاصيل بكرة.",
     "en": "Acknowledge large requests instead of going silent.",
+    "plain": "لو الطلب كبير، ابعت سطر استلام وحدد امتى هترد، فمحدش يستنى على الفاضي.",
     "kind": "rule",
     "topic": "روتين البريد اليومي في الشغل",
     "lesson": "o2"
@@ -21035,6 +21068,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "ماتستخدمش البريد كتخزين: نزّل الملفات المهمة في مكانها، وسيب الرسالة كمرجع بس.",
     "en": "Email is not storage; move files to their home.",
+    "plain": "البريد مش مخزن ملفات، فنزّل المهم في مكانه وسيب الرسالة مرجع بس.",
     "kind": "rule",
     "topic": "روتين البريد اليومي في الشغل",
     "lesson": "o3"
@@ -21042,6 +21076,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "أرشفة شهرية: انقل رسايل الشهر اللي فات لمجلد باسم الشهر، وخلي Inbox للشغل الحالي.",
     "en": "Monthly archive keeps the Inbox current.",
+    "plain": "أرشفة شهرية بتنقل القديم لمجلد باسم الشهر، فالصندوق يفضل للشغل الحالي.",
     "kind": "rule",
     "topic": "روتين البريد اليومي في الشغل",
     "lesson": "o3"
@@ -21049,6 +21084,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "قبل الاجتماع، ابعت جدول الأعمال، وبعد الاجتماع ابعت ملخص بثلاث نقط والقرارات.",
     "en": "Agenda before, three-point summary after.",
+    "plain": "قبل الاجتماع ابعت الأجندة، وبعده ابعت ملخص بثلاث نقط والقرارات.",
     "kind": "step",
     "topic": "روتين البريد اليومي في الشغل",
     "lesson": "o6"
@@ -21056,6 +21092,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو الاجتماع ينفع يبقى رسالة، ابعته رسالة، ووفر وقت الناس.",
     "en": "If a message can replace a meeting, send the message.",
+    "plain": "لو الاجتماع مش ضروري، رسالة بتوفر وقت كل اللي كانوا هيحضروا.",
     "kind": "rule",
     "topic": "روتين البريد اليومي في الشغل",
     "lesson": "o6"
@@ -21063,6 +21100,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "كل مهمة ليها تاريخ استحقاق، ولو مالهاش، متبقاش مهمة، تبقى فكرة.",
     "en": "A task without a due date is a wish.",
+    "plain": "المهمة من غير تاريخ استحقاق بتبقى فكرة، ومش هتتعمل في الغالب.",
     "kind": "rule",
     "topic": "روتين البريد اليومي في الشغل",
     "lesson": "o7"
@@ -21070,6 +21108,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "قبل ما تسأل حد عن رسالة، ابحث عنها؛ أغلب الإجابات موجودة في بريدك.",
     "en": "Search before asking.",
+    "plain": "قبل ما تسأل حد عن رسالة، دوّر عليها، لأن الإجابة غالباً في بريدك.",
     "kind": "rule",
     "topic": "روتين البريد اليومي في الشغل",
     "lesson": "o5"
@@ -21077,6 +21116,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "متوسط الرد في الشغل يوم عمل واحد، وأي حاجة أطول من كده تحتاج رسالة توضيح.",
     "en": "One working day is a fair reply time.",
+    "plain": "يوم عمل واحد رد مقبول، وأي حاجة أطول محتاجة رسالة تقول إنك شفتها.",
     "kind": "rule",
     "topic": "روتين البريد اليومي في الشغل",
     "lesson": "o8"
@@ -21084,6 +21124,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو الرسالة وصلت بعد ساعات العمل، مفيش التزام بالرد قبل الصبح.",
     "en": "Mail outside work hours can wait for the morning.",
+    "plain": "لو الرسالة جات بعد ساعات العمل، الرد بيبقى في الصبح، وده متعارف عليه.",
     "kind": "rule",
     "topic": "روتين البريد اليومي في الشغل",
     "lesson": "o8"
@@ -21091,6 +21132,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لما تبعت ملف مهم، سمّيه بتاريخ واسم واضح: تقرير_حضور_2026-05.pdf.",
     "en": "Name files with date and content.",
+    "plain": "اسم الملف بتاريخ وموضوع واضح بيخلي الملف يتلاقى بعد شهور.",
     "kind": "step",
     "topic": "روتين البريد اليومي في الشغل",
     "lesson": "o2"
@@ -21098,6 +21140,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "خلي مجلد Waiting للرسايل اللي مستني رد، وراجعه كل يومين.",
     "en": "A Waiting folder tracks replies you expect.",
+    "plain": "مجلد Waiting للمستني رد، وراجعه كل يومين عشان متسيبش حد معلق.",
     "kind": "rule",
     "topic": "روتين البريد اليومي في الشغل",
     "lesson": "o3"
@@ -21105,6 +21148,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "في آخر اليوم، راجع المهام المتأخرة، وحدد أول تلاتة لبكرة.",
     "en": "End the day with tomorrow's first three tasks.",
+    "plain": "آخر اليوم راجع المتأخرات وحدد أول تلاتة لبكرة، فتبدأ يومك واضح.",
     "kind": "rule",
     "topic": "روتين البريد اليومي في الشغل",
     "lesson": "o7"
@@ -21112,6 +21156,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو Inbox فيه أكتر من 50 رسالة، ابدأ بمجلد أرشيف جديد وابعتله القديم كله، وابدأ نضيف.",
     "en": "When the Inbox passes fifty, archive the old and start clean.",
+    "plain": "لو الصندوق مليان، ابدأ بأرشفة القديم، لأن تنضيف رسالة رسالة بياخد أيام.",
     "kind": "rule",
     "topic": "روتين البريد اليومي في الشغل",
     "lesson": "o1"
@@ -21119,6 +21164,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "قبل ما تبعت مرفق كبير، اسأل: فيه طريقة أسهل؟ رابط سحابي أو ضغط الملف.",
     "en": "Ask whether a link or a zip is better than a big attachment.",
+    "plain": "قبل مرفق كبير، فكر في رابط سحابي أو ضغط، لأن الحد الأقصى من السيرفر.",
     "kind": "step",
     "topic": "روتين البريد اليومي في الشغل",
     "lesson": "o4"
@@ -21126,6 +21172,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو المرفق مهم، اكتب اسمه في نص الرسالة، عشان المستلم مايدورش عليه.",
     "en": "Mention the attachment by name in the text.",
+    "plain": "اسم المرفق في النص بيخلي المستلم يلاقيه، خصوصاً لو الرسالة فيها كذا ملف.",
     "kind": "rule",
     "topic": "روتين البريد اليومي في الشغل",
     "lesson": "o4"
@@ -21133,6 +21180,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "في الشغل الجماعي، اتفقوا مين بيرد على العميل، عشان مايبقاش فيه ردين مختلفين.",
     "en": "One owner answers the client.",
+    "plain": "لو أكتر من واحد بيرد على العميل، اتفقوا مين المسؤول، وإلا العميل يتلخبط.",
     "kind": "rule",
     "topic": "روتين البريد اليومي في الشغل",
     "lesson": "o9"
@@ -21140,6 +21188,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو حد في إجازة، فعّل الرد التلقائي وحوّل الرسايل المهمة لزميل قبل ما تسافر.",
     "en": "Before leave: automatic reply and hand over.",
+    "plain": "قبل الأجازة فعّل الرد التلقائي وحوّل المهم لزميل، وإلا الرسايل تتكدس.",
     "kind": "rule",
     "topic": "روتين البريد اليومي في الشغل",
     "lesson": "o9"
@@ -21147,6 +21196,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "في آخر الأسبوع، راجع القواعد: قاعدة قديمة بتحوّل رسايل مهمة لمجلد مش بتفتحه؟ شيلها.",
     "en": "Review rules weekly; old ones hide important mail.",
+    "plain": "راجع القواعد كل فترة، لأن قاعدة قديمة بتخفي رسايل مهمة في مجلد مش بتفتحه.",
     "kind": "step",
     "topic": "روتين البريد اليومي في الشغل",
     "lesson": "o3"
@@ -21154,6 +21204,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "لو الرسالة هتزعل حد، اكتبها، سيبها عشر دقايق، واقراها تاني قبل الإرسال.",
     "en": "Write it, wait ten minutes, reread it.",
+    "plain": "لو الرسالة هتزعل حد، سيبها عشر دقايق واقراها تاني، ونبرتك بتتعدل.",
     "kind": "rule",
     "topic": "روتين البريد اليومي في الشغل",
     "lesson": "o8"
@@ -21161,6 +21212,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "في الشغل الرسمي، الإيميل سجل مكتوب، فاكتب كأنه هيتقرا بعد سنة.",
     "en": "Work email is a record; write for a future reader.",
+    "plain": "الإيميل سجل مكتوب، فاكتبه كأنه هيتقرا بعد سنة، وده بيحميك.",
     "kind": "rule",
     "topic": "روتين البريد اليومي في الشغل",
     "lesson": "o8"
@@ -21168,6 +21220,7 @@ window.CONTENT_ITEMS = {
    {
     "ar": "خلي يوم في الأسبوع من غير اجتماعات، وحطه في التقويم كوقت شغل.",
     "en": "Keep one meeting-free day for real work.",
+    "plain": "يوم من غير اجتماعات في الأسبوع بيخلي الشغل اللي محتاج تركيز يتعمل.",
     "kind": "rule",
     "topic": "روتين البريد اليومي في الشغل",
     "lesson": "o6"
