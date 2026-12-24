@@ -221,6 +221,7 @@ for (const locale of LOCALES) {
       await send('Runtime.evaluate', { expression: `(()=>{try{localStorage.setItem('sx-theme','${theme}');localStorage.setItem('sx-lang','${locale}')}catch(e){}})()` });
       await send('Page.navigate', { url: URL_ });
       await sleep(3200);
+      let measured = false;
       const tabNames = SCREENS.length ? SCREENS : (await send('Runtime.evaluate', { expression: `[...document.querySelectorAll('#tabs button')].map(b=>b.textContent.trim())`, returnByValue: true })).result.value || [];
       for (const name of tabNames) {
         await send('Runtime.evaluate', { expression: `(()=>{const b=[...document.querySelectorAll('#tabs button')].find(x=>x.textContent.trim()===${JSON.stringify(name)});if(b)b.click();return !!b})()`, returnByValue: true });
@@ -229,6 +230,7 @@ for (const locale of LOCALES) {
         const v = r && r.result && r.result.value;
         if (!v) { console.log('COULD-NOT-MEASURE: the page did not evaluate on ' + name + ' at ' + width); ws.close(); chrome.kill(); process.exit(3); }
         out.push({ screen: name, width, theme, locale, ...v });
+        measured = true;
         if (SHOTS && width === 390 && theme === 'dark') {
           const shot = await send('Page.captureScreenshot', { format: 'png' });
           if (shot && shot.data) writeFileSync(join(SHOTS, `ident-${locale}-${theme}-${width}-${name.replace(/\W+/g, '-')}.png`), Buffer.from(shot.data, 'base64'));
@@ -242,10 +244,15 @@ for (const locale of LOCALES) {
           await sleep(1200);
           const r = await send('Runtime.evaluate', { expression: MEASURE, returnByValue: true });
           const v = r && r.result && r.result.value;
-          if (v) out.push({ screen: 'Workflow detail', width, theme, locale, ...v });
+          if (v) { out.push({ screen: 'Workflow detail', width, theme, locale, ...v }); measured = true; }
         }
       }
-      if (SHOTS) {
+      // A frame with no numbers beside it reads as agreement. This capture used to run whether or
+      // not anything was measured on this iteration - when the Workflows detail click failed, the
+      // picture was written and the row it belonged to was not, so a report pairing the two showed a
+      // frame and an empty row. Measured on 2026-12-24: the numbers and the frame come from the same
+      // page state (no navigation between them), and the only gap was this one.
+      if (SHOTS && measured) {
         const shot = await send('Page.captureScreenshot', { format: 'png' });
         if (shot && shot.data) writeFileSync(join(SHOTS, `ident-${locale}-${theme}-${width}-last.png`), Buffer.from(shot.data, 'base64'));
       }
