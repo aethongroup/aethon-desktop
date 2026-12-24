@@ -1,9 +1,9 @@
 {
-  "version": "1.5.177",
-  "webVersion": "1.5.177",
+  "version": "1.5.178",
+  "webVersion": "1.5.178",
   "date": "2026-12-25",
   "notes": {
-    "ar": "كل معلومة في البرنامج بقى ليها شرح مكتوب تحتيها بالعامية، من غير أي زر: تقرا المعلومة، وتحتها سطر بيقول معناها. 3243 معلومة في الست مواد كلهم ليهم شرح. وكمان ملفات الكود بقت صفحات فوق جمب بعضها، تقدر تقفلها وترجع لها، وزر التشغيل بقى جنب اختيار اللغة.",
-    "en": "Every item now carries a plain-words explanation written under it, with nothing to press: the item, and the line beneath it that says what it means. All 3,243 items across the six subjects have one. The code screen's open files are tabs across the top that can be closed and reopened, with the run button beside the language picker."
+    "ar": "على الموبايل: كل معلومة مرجعية بقى ليها الشرح مكتوب تحتيها على طول، من غير أي زر — نفس السطر اللي في الصفحة. والمواد اللي فتحتها بقت فوق جمب بعضها كتانّات، تقفل أي واحدة وترجع لها تاني في أي وقت.",
+    "en": "On the phone: every reference item now carries its plain-words explanation under it, always visible, with nothing to press - the same line the page draws. And the subjects you open sit as tabs across the top: close one, come back to it whenever you want."
   }
 }
