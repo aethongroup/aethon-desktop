@@ -294,17 +294,59 @@ export const SERIES_DECL = (() => {
  * is still unexplained, so the declaration can never swallow a new failure. An entry is removed when the
  * platform publishes again, and the check's own output names any entry that no longer explains anything.
  */
+/* A REASON IS SCOPED TO THE ROWS IT WAS MEASURED ON.
+ *
+ * Measured 2026-12-24: a declaration was keyed by PLATFORM alone, so writing one reason for "android" wrote
+ * it for every product's android row at once - five products' rows explained by one sentence about one
+ * lane, and the block would read 0 unexplained without a single publish behind it. A declaration that
+ * covers rows nobody measured is a waiver wearing a reason's clothes.
+ *
+ * So a key may name the product too: "forge:android" explains forge's android row and nothing else. A bare
+ * platform key still works and still means every product, which is what the macOS runner wall genuinely is -
+ * one lane, every product. The parsed shape is two maps so a caller can tell which kind it holds, and `keys`
+ * keeps the file's own spelling so held_declarations_unused names the line to delete. */
 export const HELD_DECL = (() => {
   try {
     const doc = JSON.parse(readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), 'parity-held-reasons.json'), 'utf8'));
-    const out = {};
-    for (const [os, v] of Object.entries(doc.held || {})) {
-      if (os.startsWith('_') || !v || !v.reason) continue;
-      out[os] = { reason: String(v.reason), since: v.since || null, source: v.source || null };
+    const platform = {};
+    const product = {};
+    const keys = [];
+    for (const [key, v] of Object.entries(doc.held || {})) {
+      if (key.startsWith('_') || !v || !v.reason) continue;
+      keys.push(key);
+      const entry = { reason: String(v.reason), since: v.since || null, source: v.source || null };
+      const scoped = /^([a-z0-9-]+):([a-z0-9-]+)$/.exec(key);
+      if (scoped) (product[scoped[1]] = product[scoped[1]] || {})[scoped[2]] = entry;
+      else platform[key] = entry;
     }
-    return out;
-  } catch { return {}; }
+    return { platform, product, keys };
+  } catch { return { platform: {}, product: {}, keys: [] }; }
 })();
+
+/* Every key the file declares, in the file's own spelling, for the unused-declaration finding. A caller may
+   also hand parityFromRows a bare { platform: decl } map - the self-tests do - so both shapes read here. */
+const declaredKeysOf = (heldDecl) => {
+  if (!heldDecl) return [];
+  if (heldDecl.product || heldDecl.platform) {
+    return [...Object.keys(heldDecl.platform || {}),
+            ...Object.entries(heldDecl.product || {}).flatMap(([prod, m]) => Object.keys(m || {}).map((os) => `${prod}:${os}`))];
+  }
+  return Object.keys(heldDecl);
+};
+
+/* The declaration that covers one row: the product-scoped one first, because it is the narrower statement,
+   then the platform-wide one. A bare map (the self-tests' shape) is read as platform-wide. */
+const declFor = (heldDecl, product, os) => {
+  if (!heldDecl) return null;
+  if (heldDecl.product || heldDecl.platform) {
+    const scoped = heldDecl.product && heldDecl.product[product] && heldDecl.product[product][os];
+    if (scoped) return { ...scoped, key: `${product}:${os}` };
+    const wide = heldDecl.platform && heldDecl.platform[os];
+    return wide ? { ...wide, key: os } : null;
+  }
+  const legacy = heldDecl[os];
+  return legacy ? { ...legacy, key: os } : null;
+};
 
 export function parityFromRows(products, rows = PRODUCT_ROWS, seriesDecl = SERIES_DECL, heldDecl = HELD_DECL) {
   /* ONE ARRAY, ONE PASS, AND THE COUNT IS ITS LENGTH.
@@ -367,7 +409,7 @@ export function parityFromRows(products, rows = PRODUCT_ROWS, seriesDecl = SERIE
        have been published at or before the moment the declaration says nothing has published since. A row
        published after that is still unexplained, which is what stops a stale declaration hiding a new gap. */
     const declaredFor = (r) => {
-      const d = (heldDecl && heldDecl[r.os]) || null;
+      const d = declFor(heldDecl, product, r.os);
       if (!d) return null;
       /* A row with no published date cannot be matched to the moment a declaration names, and an undated row
          is unknown, not explained. Only a row the declaration actually covers is allowed to use it. */
@@ -404,7 +446,8 @@ export function parityFromRows(products, rows = PRODUCT_ROWS, seriesDecl = SERIE
       unexplained: lagging.filter((r) => whyOf(r) === 'behind'),
       ...(all.some((r) => whyOf(r) === 'held-declared')
         ? { held_declared: all.filter((r) => whyOf(r) === 'held-declared')
-              .map((r) => ({ os: r.os, version: r.version, reason: declaredFor(r).reason, since: declaredFor(r).since })) }
+              .map((r) => ({ os: r.os, version: r.version, reason: declaredFor(r).reason, since: declaredFor(r).since,
+                             declared_key: declaredFor(r).key })) }
         : {}),
       /* BOTH DIRECTIONS, NAMED. A platform on its own release flow can be ahead of the rest of its product
          or behind it, and the two are the same defect seen from different ends. nur was reported as a split
@@ -427,7 +470,9 @@ export function parityFromRows(products, rows = PRODUCT_ROWS, seriesDecl = SERIE
   const seriesAhead = entries.reduce((n, e) => n + (e.separate_series_detail || []).filter((x) => x.direction === 'ahead').length, 0);
   /* A DECLARATION THAT EXPLAINS NOTHING IS ITSELF A FINDING: the platform published, or the row moved, and
      the file still claims a block. It is named here rather than left to rot. */
-  const unusedDeclarations = Object.keys(heldDecl || {}).filter((os) => !entries.some((e) => (e.held_declared || []).some((r) => r.os === os)));
+  const usedDeclaredKeys = new Set();
+  for (const e of entries) for (const r of (e.held_declared || [])) if (r.declared_key) usedDeclaredKeys.add(r.declared_key);
+  const unusedDeclarations = declaredKeysOf(heldDecl).filter((k) => !usedDeclaredKeys.has(k));
   return { products_checked: checked, count: entries.length, unexplained_count, problems: entries,
            count_unit: 'products', unexplained_unit: 'products',
            lagging_rows: behindRows, unexplained_rows: unexplainedRows, held_declared_rows: declaredRows,
@@ -626,6 +671,35 @@ if (!isMain) {
   const unusedDecl = parityFromRows({ forge: { windows: { version: '1.0.59' }, mac: { version: '1.0.59' } } }, undefined, undefined, decl);
   if (!(unusedDecl.count === 0 && (unusedDecl.held_declarations_unused || []).join(',') === 'mac,mac-intel')) {
     failures.push('an unused declaration was not named: ' + JSON.stringify(unusedDecl.held_declarations_unused));
+  }
+
+  // A REASON NAMED FOR ONE PRODUCT'S ROW EXPLAINS THAT ROW AND NOT ANOTHER PRODUCT'S. Measured 2026-12-24: the
+  // key was the platform alone, so one sentence about the android lane explained five products' android rows
+  // and the block could read 0 unexplained with nothing published behind it.
+  const scopedDecl = { platform: { mac: { reason: 'the macOS lane has produced nothing since T', since: '2026-12-23T03:29:17Z' } },
+                       product: { forge: { android: { reason: 'FORGE android: the last cut died on the gate', since: '2026-12-23T03:12:25Z' } } },
+                       keys: ['mac', 'forge:android'] };
+  const scopedRows = parityFromRows({
+    forge: { windows: { version: '1.0.59' }, android: { version: '1.0.57', published: '2026-12-23T03:02:02Z' } },
+    ident: { windows: { version: '2.2.90' }, android: { version: '2.2.86', published: '2026-12-23T03:46:35Z' } },
+  }, undefined, undefined, scopedDecl);
+  const scopedForge = scopedRows.problems.find((e) => e.product === 'forge');
+  const scopedIdent = scopedRows.problems.find((e) => e.product === 'ident');
+  if (!(scopedForge && scopedForge.unexplained.length === 0)) failures.push('a product-scoped reason did not explain its own row: ' + JSON.stringify(scopedForge && scopedForge.unexplained));
+  if (!(scopedIdent && scopedIdent.unexplained.map((r) => r.os).join(',') === 'android')) failures.push("a product-scoped reason explained another product's row: " + JSON.stringify(scopedIdent && scopedIdent.unexplained));
+  if (scopedRows.unexplained_count !== 1) failures.push('the product-scoped unexplained count was not 1: ' + scopedRows.unexplained_count);
+  if (!(scopedForge && (scopedForge.held_declared || [])[0] && scopedForge.held_declared[0].declared_key === 'forge:android')) {
+    failures.push('the declared row did not name the key that explained it: ' + JSON.stringify(scopedForge && scopedForge.held_declared));
+  }
+  // A product-scoped key that explains nothing is named in the file's own spelling, so the line to delete is findable.
+  const scopedUnused = parityFromRows({ forge: { windows: { version: '1.0.59' }, android: { version: '1.0.59' } } }, undefined, undefined, scopedDecl);
+  if ((scopedUnused.held_declarations_unused || []).join(',') !== 'mac,forge:android') {
+    failures.push('an unused product-scoped declaration was not named by its own spelling: ' + JSON.stringify(scopedUnused.held_declarations_unused));
+  }
+  // And a product-scoped reason still cannot explain a row published after the moment it names.
+  const scopedLate = parityFromRows({ forge: { windows: { version: '1.0.59' }, android: { version: '1.0.57', published: '2026-12-24T10:00:00Z' } } }, undefined, undefined, scopedDecl);
+  if ((scopedLate.problems[0].unexplained.map((r) => r.os).join(',') || '') !== 'android') {
+    failures.push('a product-scoped reason explained a row published after the moment it names: ' + JSON.stringify(scopedLate.problems[0].unexplained));
   }
 
   // BOTH DIRECTIONS OF A SEPARATE SERIES ARE COUNTED: a platform ahead of its product is the same defect as
