@@ -399,3 +399,20 @@ Three rules hold for both shapes, and they are the whole point:
   what they wrap; it shrinks by new cuts superseding old ones, never by adding a document to an old
   release after the fact - a document written by hand about a build that has already shipped is a claim
   with no measurement behind it.
+
+## The order of a bump: bump, land the label, derive, stamp
+
+Measured on 2026-12-24, twice in one evening, on LUCID's web tree. The derived id hashes the tree's bytes,
+and `version.json`'s `version` field is one of those bytes (its `build` field is normalised out). So:
+
+1. bump the package (`lucid-desk-src/package.json` for LUCID);
+2. run the stamp once, which lands the new version in `version.json` - an id derived before this belongs to
+   the OLD version's bytes;
+3. derive the id: `python3 tools/release/build-id.py <product> --from-tree <tree>`;
+4. stamp again with that id, and confirm the derivation reads the same id back.
+
+Skipping step 2 is the shape that cost 1.10.158 its deploy and produced a hygiene red the same night:
+carriers that all agreed on one id, a derivation that said another, and the two apart because the stamp
+itself moved the version the id is computed from. `web-tree-stamp.mjs --tree <tree>` prints it as "every
+carrier agrees on X and the tree's own bytes derive Y - they agree with each other and are wrong together".
+A stamp is not a fix for that; the order is.
