@@ -136,6 +136,63 @@ jobs:
           test "$got" = "$FPCAP_SHA" || { echo "FAIL: the packaged helper is $got and this run compiled $FPCAP_SHA, so the installer carries a different binary than the one built here"; exit 1; }
           echo "the helper inside the package is the one this run compiled"
 
+      # The helper has to be inside the INSTALLER that gets published, not only in win-unpacked beside
+      # it. REDLINE-Setup-0.8.59.exe shipped without it: the app's own frame cap row answered
+      # {ok:false, state:'missing', reason:'the frame limiter program is not in this install'} on every
+      # machine, because that installer was cut before this workflow compiled the helper at all. The
+      # check above reads the unpacked directory, which is what the packer reads, not what the person
+      # downloads - so this one opens the artifact itself, the same way the PresentMon path was proved.
+      - name: The helper is inside the installer, read back out of the artifact
+        shell: bash
+        working-directory: product
+        run: |
+          set -e
+          inst=$(ls dist/*.exe | grep -vi 'uninstall' | head -1)
+          [ -n "$inst" ] || { echo "FAIL: the build produced no installer in dist/"; exit 1; }
+          echo "reading $inst"
+          payload=$(mktemp /tmp/redline-payload-XXXX.7z)
+          found=0
+          for inner in '$PLUGINSDIR/app-64.7z' '$PLUGINSDIR/app-32.7z'; do
+            7z x -so "$inst" "$inner" > "$payload" 2>/dev/null || continue
+            if 7z l "$payload" 2>/dev/null | grep -qi 'resources/native/redline-fpscap.exe'; then found=1; break; fi
+          done
+          if [ "$found" -ne 1 ]; then
+            echo "FAIL: $inst carries no resources/native/redline-fpscap.exe, so the frame cap row answers 'missing' on every machine that installs it"
+            7z l "$inst" 2>/dev/null | head -20 || true
+            exit 1
+          fi
+          got=$(7z x -so "$payload" 'resources/native/redline-fpscap.exe' | sha256sum | cut -d' ' -f1)
+          echo "helper read back out of $inst: sha256 $got, compiled $FPCAP_SHA"
+          [ "$got" = "$FPCAP_SHA" ] || { echo "FAIL: the installer carries $got and this run compiled $FPCAP_SHA"; exit 1; }
+          echo "the helper inside the published installer is the one this run compiled"
+
+      # A reference to a helper the package does not carry is a feature the page offers and the
+      # installer lacks. This reads the packaged app for every native/<name>.exe it names and requires
+      # each one to be in the installer - the check that would have caught 0.8.59 before it shipped.
+      - name: Every helper the packaged app names is in the installer
+        shell: bash
+        working-directory: product
+        run: |
+          set -e
+          inst=$(ls dist/*.exe | grep -vi 'uninstall' | head -1)
+          [ -f dist/win-unpacked/resources/app.asar ] || { echo "FAIL: no app.asar to read the app's references out of"; exit 1; }
+          payload=$(mktemp /tmp/redline-refs-XXXX.7z)
+          for inner in '$PLUGINSDIR/app-64.7z' '$PLUGINSDIR/app-32.7z'; do
+            7z x -so "$inst" "$inner" > "$payload" 2>/dev/null && break
+          done
+          7z l "$payload" > /tmp/redline-installer-list.txt 2>/dev/null || { echo "FAIL: could not list the installer's payload"; exit 1; }
+          named=$(grep -ao 'native/[A-Za-z0-9._-]*\.exe' dist/win-unpacked/resources/app.asar | sort -u || true)
+          [ -n "$named" ] || { echo "COULD-NOT-RUN: the packaged app names no native helper, so there is nothing to check"; exit 3; }
+          missing=0
+          for ref in $named; do
+            if grep -qi "resources/$ref" /tmp/redline-installer-list.txt; then
+              echo "ok  $ref is named by the app and carried by the installer"
+            else
+              echo "FAIL: the app names $ref and the installer does not carry it"; missing=1
+            fi
+          done
+          [ "$missing" -eq 0 ] || exit 1
+
       # The dictionary inside the Windows package, read out of the archive rather than out of the tree.
       - name: Every language the desktop asks for is in the Windows package
         shell: bash
