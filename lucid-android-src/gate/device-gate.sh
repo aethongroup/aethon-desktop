@@ -246,6 +246,7 @@ weborigin() {
 # The composer's bottom edge in device pixels, from its own rect: the check that the composer sits on the
 # keyboard needs to know whether the row it cannot see is behind the keys or above them.
 composer_bottom_px() {
+  # Same file, same shape: the width object IS the composer rect (see composer_top_px).
   python3 - "$(dirname "$0")/composer-rect.json" "$1" "${DENS:-160}" <<'PYEOF'
 import json, sys
 path, width, dens = sys.argv[1], int(sys.argv[2]), float(sys.argv[3] or 160)
@@ -253,14 +254,18 @@ rects = json.load(open(path))
 r = None
 for k, v in rects.items():
     if k.isdigit() and abs(int(k) - width) <= 2:
-        r = v.get("composer")
+        r = v
         break
-if not r:
+if not r or "bottom" not in r:
     print(""); raise SystemExit
 print(int(round(r["bottom"] * (dens / 160.0))))
 PYEOF
 }
 composer_top_px() {
+  # THE COMPOSER RECT IS THE WIDTH OBJECT ITSELF. composer-rect.json carries { "412": { top, bottom, w, send },
+  # "360": {...} } - top and bottom are the composer's, and only the send button has a nested object. This read
+  # v.get("composer") and so found nothing, ever: run 51600137854 (2026-12-24) reported "no composer rect is
+  # recorded for 411 CSS px" about a file that has one, and the side the message appeared on went unmeasured.
   python3 - "$(dirname "$0")/composer-rect.json" "$1" "${DENS:-160}" <<'PYTOP'
 import json, sys
 path, width, dens = sys.argv[1], int(sys.argv[2]), float(sys.argv[3] or 160)
@@ -268,9 +273,9 @@ rects = json.load(open(path))
 r = None
 for k, v in rects.items():
     if k.isdigit() and abs(int(k) - width) <= 2:
-        r = v.get("composer")
+        r = v
         break
-if not r:
+if not r or "top" not in r:
     print(""); raise SystemExit
 print(int(round(r["top"] * (dens / 160.0))))
 PYTOP
@@ -866,7 +871,7 @@ EOF
     echo "COULD-NOT-RUN: no composer rect is recorded for ${CSSW} CSS px, so the rows above the composer could not be named and the side the message appeared on was not measured (the send itself is measured above)"
     HARNESS=1
   fi
-  note "the send took: ${_n_before} message(s) before, ${_n_after} after, a bubble carrying the typed text, on the sending side for ${dir}"
+  note "the send took: ${_n_before} message(s) before the tap, ${_n_after} after it, and the change above the composer is where this app puts the sender's own message (the text inside the bubble is not asserted - see the gap named above)"
   return 0
 }
 
