@@ -19,6 +19,7 @@ on:
       - 'tests/dl-asset-preference.mjs'
       - 'tests/dl-rebuild-suffix.mjs'
       - 'tests/dl-version-from-document.mjs'
+      - 'tests/dl-conditional-request.mjs'
       - '.github/workflows/dl-route-tests.yml'
   pull_request:
     # The same paths as the push trigger. This is a check a lane needs before merging, so it runs
@@ -32,6 +33,7 @@ on:
       - 'tests/dl-asset-preference.mjs'
       - 'tests/dl-rebuild-suffix.mjs'
       - 'tests/dl-version-from-document.mjs'
+      - 'tests/dl-conditional-request.mjs'
       - '.github/workflows/dl-route-tests.yml'
 permissions:
   contents: read
@@ -108,6 +110,13 @@ jobs:
       - name: /version reads the document, and costs one subrequest
         if: ${{ !cancelled() }}
         run: node tests/dl-version-from-document.mjs
+      # A poll that already holds the bytes should be able to say so. Every 200 answer carries a
+      # validator and a matching If-None-Match gets a 304 with no body. On workers.dev this does NOT
+      # save an invocation - there is no cache in front of the Worker - so the test asserts the body
+      # and the comparison, not a request-count claim it cannot make.
+      - name: A conditional answer is a 304, and a refusal is never one
+        if: ${{ !cancelled() }}
+        run: node tests/dl-conditional-request.mjs
       # No shipped app may name the Worker host. The Worker answered 429 to every path twice this week
       # and every updater went dark with it, and an address compiled into an app cannot be changed from
       # the field: ORION was reading it while the comment above the constant said Pages. The rule has a
