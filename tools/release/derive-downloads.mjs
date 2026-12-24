@@ -5600,7 +5600,21 @@ const freshness = {
 addAliasRows();
 attachRetiredRecord(parity, all);
 annotateRowsBehindProduct(all, parity, generated);
-const versionsBody = JSON.stringify({ generated, staleAfter, freshness, generator: GENERATOR, version_parity: parity, products: all, parts }, null, 2) + '\n';
+/* ONE BODY, TWO WRITES, AND THE SAME BODY IN BOTH.
+   This document is written twice: here, before the Worker is asked, and again after the edge read has judged
+   every row (the write that carries --edge-from-worker). On 2026-12-24 the two payloads were different: this
+   one carried seven keys and the later one carried nine, so doorMaxAgeSeconds and release_list existed in the
+   generation and vanished from the artifact a visitor reads. Measured on https://datum-dl.pages.dev/versions.json
+   at 23:47 +02:00: generated 2026-12-24T21:39:30.823Z, generator fe0fc31476b3, and neither field present.
+   A field this run computes cannot be a field this run dropped, so the payload is built in one place and both
+   writes stringify it. A function, not a constant, because `all` is mutated in place by the edge read and the
+   second write must carry that state. */
+const versionsPayload = () => ({
+  generated, staleAfter, doorMaxAgeSeconds: DOOR_MAX_AGE_SECONDS,
+  release_list: releaseListCompleteness(FULL_RELEASE_LIST),
+  freshness, generator: GENERATOR, version_parity: parity, products: all, parts,
+});
+const versionsBody = JSON.stringify(versionsPayload(), null, 2) + '\n';
 // A windowed generation cannot write the served report, but the tree it deploys must still carry one:
 // the last full read travels with it, or the site answers 404 for /duplicate-names.json (measured
 // 2026-12-14 11:00, after the first version of this fix shipped the windowed-only tree).
@@ -6614,11 +6628,7 @@ if (ASSETS_OUT) {
        the artifact; both write the same body now. */
     addAliasRows();
     attachRetiredRecord(parity, all);
-    writeFileSync(join(OUT, 'versions.json'), JSON.stringify({
-      generated, staleAfter, doorMaxAgeSeconds: DOOR_MAX_AGE_SECONDS,
-      release_list: releaseListCompleteness(FULL_RELEASE_LIST),
-      freshness, generator: GENERATOR, version_parity: parity, products: all, parts,
-    }, null, 2) + '\n');
+    writeFileSync(join(OUT, 'versions.json'), JSON.stringify(versionsPayload(), null, 2) + '\n');
 
     /* THE REFUSAL IS NOT MADE HERE ANY MORE. It was, and that made it a property of this branch: the deploy
        job regenerates the same tree with --publishes-nothing and no --edge-from-worker, which takes the

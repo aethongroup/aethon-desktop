@@ -204,7 +204,77 @@ if [ "${1:-}" = "--no-gate" ]; then
   fi
   echo "push.sh: the gate was skipped on purpose; the fleet will find out instead"
   echo "push.sh: reason: $BYPASS_WHY"
+elif [ "$MODE" = "gate" ] && [ -r tools/ci/gate-stages.py ] && command -v python3 >/dev/null 2>&1; then
+  # THE GATE IN NAMED STAGES, BECAUSE ONE PROCESS DOES NOT FIT IN A CALLER'S CEILING.
+  # Measured 2026-12-24: the whole gate was still running at 112s on a two-commit tree, and every caller this
+  # lane has - a sandbox shell, a CI step, an agent turn - is limited to about that. Each attempt was killed
+  # mid-gate with no verdict and the next began again at the first rule, so a gate that cannot finish inside one
+  # call never finishes. Gate mode therefore runs the rule table in slices, records each slice against the TREE
+  # sha, and resumes at the first unrecorded one. The slice is the runner's own seam (RULES_FILE, the same one
+  # its self-test uses), not a second rule list that could drift from it. Every stage recorded is a pass; a
+  # pending stage is COULD-NOT-RUN - it has not been measured, which is neither a pass nor a refusal.
+  echo "push.sh: running the pre-push consistency gate in named stages"
+  _stree=$(git rev-parse --verify -q 'HEAD^{tree}' 2>/dev/null || true)
+  if [ -z "$_stree" ]; then echo "push.sh: COULD-NOT-RUN - no tree sha for HEAD, so no stage could be recorded"; exit 3; fi
+  mkdir -p "$RECEIPT_DIR" "$GATE_LOG_DIR"
+  _budget=${GATE_STAGE_BUDGET:-80}
+  _deadline=$(( $(date +%s) + _budget ))
+  while : ; do
+    _plan=$(python3 tools/ci/gate-stages.py plan --tree "$_stree" --dir "$RECEIPT_DIR" 2>&1) || { printf '%s\n' "$_plan"; exit 3; }
+    _state=$(printf '%s\n' "$_plan" | sed -n 's/^STATE=//p')
+    if [ "$_state" = "DONE" ]; then
+      echo "push.sh: every stage of the gate is recorded for tree $_stree"
+      break
+    fi
+    if [ "$_state" = "RED" ]; then
+      printf '%s\n' "$_plan" | sed 's/^/  /'
+      echo "push.sh: refused - a stage of the gate failed on this tree, and the stage list above names which. Nothing was pushed."
+      exit 1
+    fi
+    if [ "$(date +%s)" -ge "$_deadline" ]; then
+      printf '%s\n' "$_plan" | sed 's/^/  /'
+      echo "push.sh: COULD-NOT-RUN - the stages marked DONE above are measured and the pending ones are not, because the ${_budget}s stage budget ran out first. Nothing was pushed. Re-run the same command and it resumes at the first pending stage."
+      exit 3
+    fi
+    _slice=$(python3 tools/ci/gate-stages.py next --tree "$_stree" --dir "$RECEIPT_DIR")
+    _sn=$(basename "$_slice" .rules | sed 's/^slice-//')
+    # A stage that measures ONE fixture file carries its name in the slice line, because the rule is one rule
+    # and the files inside it are what takes the time. The suffix is stripped from the slice this call runs.
+    if grep -q '@@' "$_slice" 2>/dev/null; then
+      RULE_FIXTURES_ONLY=$(sed -n 's/.*@@//p' "$_slice" | head -1)
+      export RULE_FIXTURES_ONLY
+      sed -i 's/@@.*$//' "$_slice"
+    fi
+    _log="$GATE_LOG_DIR/$_stree.stage-$_sn.log"
+    echo "push.sh: stage $_sn of the gate: $(sed 's/|.*//' "$_slice" | paste -sd ';' -)"
+    RULES_FILE="$_slice" bash tools/ci/pre-push-consistency.sh --changed >"$_log" 2>&1
+    _rc=$?
+    cat "$_log"
+    if [ "$_rc" -ne 0 ]; then
+      # The same inherited-red rule as the single-call form: a rule already red on main, red the same way, does
+      # not stop this push; a rule this change broke does. Same baseline file, same comparison.
+      if bash tools/ci/gate-baseline.sh --compare "$_log"; then
+        echo "push.sh: stage $_sn's failures were all inherited from main and are named above; this stage continues"
+        _rc=0
+      fi
+    fi
+    if ! python3 tools/ci/gate-stages.py record --tree "$_stree" --dir "$RECEIPT_DIR" --stage "$_sn" --rc "$_rc" --log "$_log" >/dev/null; then
+      echo "push.sh: COULD-NOT-RUN - stage $_sn ran but its outcome could not be written down, and a stage nobody can read is not one the next call can resume past"
+      exit 3
+    fi
+    if [ "$_rc" -ne 0 ]; then
+      echo "push.sh: refused - stage $_sn of the gate failed on something this change broke, and the lines above name it. Nothing was pushed."
+      exit 1
+    fi
+  done
+  GATE_RAN=$(python3 tools/ci/gate-stages.py union --tree "$_stree" --dir "$RECEIPT_DIR" 2>/dev/null || true)
 elif [ "$MODE" != "push" ]; then
+  # A HELPER THAT IS NOT HERE IS NOT A VERDICT. A sparse checkout or a fixture clone may not carry
+  # tools/ci/gate-stages.py; the gate then runs in one process, exactly as it did before staging existed -
+  # the slow path, never a skip, and never a refusal for a question this clone cannot ask.
+  if [ "$MODE" = "gate" ]; then
+    echo "push.sh: this clone cannot stage the gate (no tools/ci/gate-stages.py or no python3), so the whole gate runs in one process - the slow path, never a skip."
+  fi
   echo "push.sh: running the pre-push consistency gate first"
   GATE_OUT=$(mktemp)
   if ! bash tools/ci/pre-push-consistency.sh --changed 2>&1 | tee "$GATE_OUT"; then
@@ -496,6 +566,23 @@ recheck_body() { # <delta-file> <scoped-base-rules-file> <out-file> <own-paths-f
   # exits 0. Measured 2026-12-24: the runner log of the reuse fixture shows eleven such invocations for two rules.
   while IFS= read -r r; do
     [ -n "$r" ] || continue
+    # A RULE THAT MEASURES MANY FILES IS RE-CHECKED ONE FILE AT A TIME. rule-fixtures runs every
+    # tools/ci/*.test.sh, and on 2026-12-24 the whole set took longer than a caller's command ceiling on its own,
+    # so a re-check naming it could never finish - the same wall as the single-process gate, one layer down. Each
+    # fixture file is measured by the same rule with RULE_FIXTURES_ONLY naming it, and any file that fails still
+    # fails the re-check, exactly as the whole-set run would.
+    case "$r" in
+      rule-fixtures*)
+        for _f in tools/ci/*.test.sh; do
+          RULE_FIXTURES_ONLY="$(basename "$_f")" PUSH_CHANGED_PATHS=$(cat "$op" 2>/dev/null) \
+            bash tools/ci/pre-push-consistency.sh --only rule-fixtures 2>&1 | tee -a "$out"; rrc=${PIPESTATUS[0]}
+          if [ "$rrc" -ne 0 ]; then
+            bash tools/ci/gate-baseline.sh --compare "$out" || ok=0
+          fi
+        done
+        continue
+        ;;
+    esac
     PUSH_CHANGED_PATHS=$(cat "$op" 2>/dev/null) bash tools/ci/pre-push-consistency.sh --only "$r" 2>&1 | tee -a "$out"; rrc=${PIPESTATUS[0]}
     if [ "$rrc" -ne 0 ]; then
       bash tools/ci/gate-baseline.sh --compare "$out" || ok=0

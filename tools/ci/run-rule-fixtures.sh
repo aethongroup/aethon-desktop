@@ -22,6 +22,21 @@ if [ ${#files[@]} -eq 0 ]; then
   echo "COULD-NOT-RUN: no tools/ci/*.test.sh exists, so this rule measured nothing. A rule with no fixture is a rule nobody has seen refuse."
   exit 3
 fi
+# ONE FIXTURE, WHEN THE GATE IS STAGED. The whole set takes longer than a caller's command ceiling on its own
+# (measured 2026-12-24: over 110s, because it includes the gate's own race and receipt fixtures), so the push
+# gate runs this rule once per fixture file and records each as its own stage. RULE_FIXTURES_ONLY names the one
+# file this call measures. A name that matches nothing is COULD-NOT-RUN, never a green run over no files.
+if [ -n "${RULE_FIXTURES_ONLY:-}" ]; then
+  want=$(basename "$RULE_FIXTURES_ONLY")
+  filtered=()
+  for f in "${files[@]}"; do [ "$(basename "$f")" = "$want" ] && filtered+=("$f"); done
+  if [ ${#filtered[@]} -eq 0 ]; then
+    echo "COULD-NOT-RUN: RULE_FIXTURES_ONLY names $want, which is not among this tree's fixture files, so this call measured nothing."
+    exit 3
+  fi
+  files=("${filtered[@]}")
+  echo "rule-fixtures: measuring one fixture file, $want, because the gate is staged"
+fi
 # QUARANTINE, IN THE OPEN. A fixture that fails one run in six to ten on an idle machine is not
 # evidence about the rule and cannot stay green either, so it is named here with its date and reason and
 # skipped - and every run prints the count, so a green run that skipped something says so instead of
